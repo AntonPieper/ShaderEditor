@@ -187,6 +187,39 @@ public class ShaderTreeTest {
 		assertEquals(describe(ShaderTree.read(typed)), describe(after));
 	}
 
+	// An item that ends by recovery has looked at what follows it: the
+	// function whose brace is missing ends before the next function's
+	// head, and only while that is one. A key in that head reads it
+	// again, although its own text has not changed.
+	@Test
+	public void anItemThatEndsByRecoveryIsReadAgainWhenWhatItLookedAtChanges() {
+		int pieces = 0;
+		// The function behind is long, so that the one before it is a
+		// piece of its own.
+		String body = " { " + "a; ".repeat(700) + "}\n";
+		String[][] edits = {
+				{"void f() { float a = 1.0;\nvoid g()" + body, "g()", "g("},
+				{"void f() { float a = 1.0;\nvoid g()" + body, "void g", "void"},
+				{"void f() { float a = 1.0;\nvoid g(" + body, "g(", "g()"},
+				{"x = 1;; y\nuniform float u;\nfloat c;\n", "uniform", "unifor"},
+				{"x = 1;; y\nunifor float u;\nfloat c;\n", "unifor", "uniform"},
+				{"struct S { float a; }\ns;\nfloat c;\n", "s;", ";"}};
+		for (String[] edit : edits) {
+			int at = edit[0].indexOf(edit[1]);
+			String edited = edit[0].substring(0, at) + edit[2] +
+					edit[0].substring(at + edit[1].length());
+			ShaderTree before = ShaderTree.read(edit[0]);
+			ShaderTree after = before.edit(edited, at, at + edit[1].length(),
+					at + edit[2].length());
+			assertEquals(edited, describe(ShaderTree.read(edited)), describe(after));
+			pieces += before.pieces.length;
+			assertReadsAsWhole(edit[0]);
+			assertReadsAsWhole(edited);
+		}
+		// The texts are read in more than one piece each.
+		assertTrue(pieces > 2 * edits.length);
+	}
+
 	@Test
 	public void aPieceFromTheStartOfTheTextIsReadAgainElsewhere() {
 		// Behind the ";" the "#" is not first on its line any more.
