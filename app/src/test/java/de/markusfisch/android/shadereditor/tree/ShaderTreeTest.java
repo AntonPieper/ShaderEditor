@@ -289,6 +289,12 @@ public class ShaderTreeTest {
 		assertEquals("DECLARED " + text.indexOf("f("),
 				meanings(tree, text.indexOf("f(") + 1));
 		assertTrue(!tree.isBroken() && ShaderTree.read("float a = ;").isBroken());
+		// Declared twice, and a call that may mean the language's function.
+		assertEquals("DECLARED_TWICE", meanings(ShaderTree.read(
+				"float a;\nfloat a;\nfloat b = a;\n"), 28));
+		ShaderTree.Meaning max = ShaderTree.read("float max(vec3 v) { return " +
+				"max(v.x, v.y); }\n").meanings(27).get(0);
+		assertTrue(max.orLanguage && max.start == 6);
 	}
 
 	private static String meanings(ShaderTree tree, int offset) {

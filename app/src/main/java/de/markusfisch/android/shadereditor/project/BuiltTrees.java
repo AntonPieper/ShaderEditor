@@ -48,8 +48,11 @@ public final class BuiltTrees {
 	 * @param guess  whether a conditional that could not be decided
 	 *               has a part in the answer, so that a driver may
 	 *               compile something else
+	 * @param orLanguage whether the name is called and may as well
+	 *               mean the function of the language that has it
 	 */
-	public record Definition(List<Place> places, Why why, boolean guess) {
+	public record Definition(List<Place> places, Why why, boolean guess,
+			boolean orLanguage) {
 	}
 
 	private record Program(RenderPlan.Program plan, CompiledSource compiled,
@@ -97,6 +100,7 @@ public final class BuiltTrees {
 		List<Place> places = new ArrayList<>();
 		Why why = Why.NOT_COMPILED;
 		boolean guess = false;
+		boolean orLanguage = false;
 		for (Program program : programs) {
 			List<SourceLocation> origins = program.compiled.sourceMap().lines();
 			for (int n = 0; n < origins.size(); ++n) {
@@ -116,12 +120,13 @@ public final class BuiltTrees {
 				}
 				for (Meaning meaning : meanings) {
 					guess |= meaning.guess;
+					orLanguage |= meaning.orLanguage;
 					Why reason = switch (meaning.kind) {
 						case DECLARED, MACRO -> place(program, meaning, places);
 						case LANGUAGE -> Why.LANGUAGE;
 						case NOT_DECLARED -> program.tree.isBroken()
 								? Why.BROKEN : Why.NOT_DECLARED;
-						case NOT_READ -> Why.BROKEN;
+						case NOT_READ, DECLARED_TWICE -> Why.BROKEN;
 						case UNKNOWN_TYPE -> Why.UNKNOWN_TYPE;
 						default -> Why.NOT_COMPILED;
 					};
@@ -129,7 +134,8 @@ public final class BuiltTrees {
 				}
 			}
 		}
-		return new Definition(places, places.isEmpty() ? why : null, guess);
+		return new Definition(places, places.isEmpty() ? why : null, guess,
+				orLanguage);
 	}
 
 	// Of two reasons, the one to tell: what cannot be told comes before

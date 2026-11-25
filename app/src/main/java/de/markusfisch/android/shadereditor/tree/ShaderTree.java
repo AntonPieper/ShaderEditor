@@ -74,6 +74,8 @@ public final class ShaderTree {
 			UNKNOWN_TYPE,
 			/** It stands in an ERROR node. */
 			NOT_READ,
+			/** Its scope declares it twice, which no valid text does. */
+			DECLARED_TWICE,
 			/** It stands where nothing is compiled. */
 			NOT_COMPILED
 		}
@@ -86,12 +88,23 @@ public final class ShaderTree {
 		 * so that a driver may compile something else there.
 		 */
 		public final boolean guess;
+		/**
+		 * For DECLARED: whether it is a call that means this function
+		 * of the shader or the one of the language that has its name.
+		 */
+		public final boolean orLanguage;
 
 		Meaning(Kind kind, int start, int end, boolean guess) {
+			this(kind, start, end, guess, false);
+		}
+
+		Meaning(Kind kind, int start, int end, boolean guess,
+				boolean orLanguage) {
 			this.kind = kind;
 			this.start = start;
 			this.end = end;
 			this.guess = guess;
+			this.orLanguage = orLanguage;
 		}
 	}
 
@@ -158,10 +171,12 @@ public final class ShaderTree {
 						? new Meaning(Meaning.Kind.LANGUAGE, 0, 0, guess)
 						: d == Meanings.UNDECLARED
 						? new Meaning(Meaning.Kind.NOT_DECLARED, 0, 0, guess)
-						: d == Meanings.UNKNOWN || d.piece == null
-						? new Meaning(Meaning.Kind.UNKNOWN_TYPE, 0, 0, guess)
 						: d == Meanings.UNREAD
 						? new Meaning(Meaning.Kind.NOT_READ, 0, 0, guess)
+						: d == Meanings.REDECLARED
+						? new Meaning(Meaning.Kind.DECLARED_TWICE, 0, 0, guess)
+						: d.piece == null
+						? new Meaning(Meaning.Kind.UNKNOWN_TYPE, 0, 0, guess)
 						: declared(d, guess));
 			}
 		}
@@ -220,7 +235,7 @@ public final class ShaderTree {
 		}
 		return new Meaning(Meaning.Kind.DECLARED, starts[at] + piece.raw.start[raw],
 				starts[at] + piece.raw.end[raw], guess ||
-				piece.raw.is(raw, RawTokens.UNDECIDED));
+				piece.raw.is(raw, RawTokens.UNDECIDED), d.orLanguage);
 	}
 
 	// The macro a name is before raw token r of piece k, as the

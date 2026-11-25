@@ -678,7 +678,8 @@ The tree is read of **the text the engine compiles** (`CompiledSource`), not of 
 | `LANGUAGE` | A name of the language, or one declared in a line the engine wrote |
 | `NOT_COMPILED` | In a branch that is off, in the text of a macro nothing invokes, in a file no program compiles |
 | `NOT_DECLARED` | Nothing before the place declares it, and the text has no error |
-| `BROKEN` | Not declared or not read, and the text has an ERROR or MISSING node or a doubt: the declaration may only not have been read |
+| `BROKEN` | Not declared or not read, and the text has an ERROR or MISSING node or a doubt: the declaration may only not have been read. Also a name its scope declares twice |
+| `orLanguage` beside places | A call of a function that has the name of one of the language: the shader's or the language's |
 | `UNKNOWN_TYPE` | A member of a value whose type the text does not say |
 | `guess` beside any of them | A conditional that could not be decided has a part in it |
 
