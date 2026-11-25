@@ -27,7 +27,7 @@ final class Symbols {
 	}
 
 	/** The symbol of the characters [start, end) of text. */
-	int of(CharSequence text, int start, int end) {
+	int of(String text, int start, int end) {
 		int hash = 0;
 		for (int i = start; i < end; ++i) {
 			hash = hash * 31 + text.charAt(i);
@@ -42,7 +42,7 @@ final class Symbols {
 		if (count == names.length) {
 			names = Arrays.copyOf(names, count * 2);
 		}
-		names[count] = text.subSequence(start, end).toString();
+		names[count] = text.substring(start, end);
 		characters += end - start;
 		slots[slot] = count;
 		if (++count * 2 > slots.length) {
@@ -64,17 +64,9 @@ final class Symbols {
 		return characters;
 	}
 
-	private static boolean spells(String name, CharSequence text, int start,
+	private static boolean spells(String name, String text, int start,
 			int end) {
-		if (name.length() != end - start) {
-			return false;
-		}
-		for (int i = 0, n = name.length(); i < n; ++i) {
-			if (name.charAt(i) != text.charAt(start + i)) {
-				return false;
-			}
-		}
-		return true;
+		return name.length() == end - start && text.startsWith(name, start);
 	}
 
 	private void grow() {
