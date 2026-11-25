@@ -36,7 +36,7 @@ public final class ShaderTree {
 	// no item seems to end.
 	private static final int STRIDE = 1024;
 
-	final CharSequence text;
+	final String text;
 	final Symbols symbols;
 	final Piece[] pieces;
 	/** Where each piece starts in the text, and the text's length last. */
@@ -46,7 +46,7 @@ public final class ShaderTree {
 	/** Conditionals that are still open at the end of the text. */
 	final int openConditionals;
 
-	private ShaderTree(CharSequence text, Symbols symbols, List<Piece> pieces,
+	private ShaderTree(String text, Symbols symbols, List<Piece> pieces,
 			int reused, int openConditionals) {
 		this.text = text;
 		this.symbols = symbols;
@@ -281,7 +281,7 @@ public final class ShaderTree {
 
 	/** Reads a text. */
 	public static ShaderTree read(CharSequence text) {
-		return read(text, new Symbols(), null, 0, 0, 0);
+		return read(text.toString(), new Symbols(), null, 0, 0, 0);
 	}
 
 	/**
@@ -295,7 +295,7 @@ public final class ShaderTree {
 		// far more than the text, start over with a new one.
 		return symbols.characters() > 4 * text.length() + SYMBOLS_SLACK
 				? read(text)
-				: read(text, symbols, this, start, oldEnd, newEnd);
+				: read(text.toString(), symbols, this, start, oldEnd, newEnd);
 	}
 
 	/**
@@ -303,22 +303,24 @@ public final class ShaderTree {
 	 * which only this is known: it is what this tree's text has become.
 	 */
 	public ShaderTree edit(CharSequence text) {
+		String now = text.toString();
+		String was = this.text;
 		int start = 0;
-		int limit = Math.min(text.length(), this.text.length());
-		while (start < limit && text.charAt(start) == this.text.charAt(start)) {
+		int limit = Math.min(now.length(), was.length());
+		while (start < limit && now.charAt(start) == was.charAt(start)) {
 			++start;
 		}
-		int oldEnd = this.text.length();
-		int newEnd = text.length();
+		int oldEnd = was.length();
+		int newEnd = now.length();
 		while (oldEnd > start && newEnd > start &&
-				text.charAt(newEnd - 1) == this.text.charAt(oldEnd - 1)) {
+				now.charAt(newEnd - 1) == was.charAt(oldEnd - 1)) {
 			--oldEnd;
 			--newEnd;
 		}
-		return edit(text, start, oldEnd, newEnd);
+		return edit(now, start, oldEnd, newEnd);
 	}
 
-	private static ShaderTree read(CharSequence text, Symbols symbols,
+	private static ShaderTree read(String text, Symbols symbols,
 			ShaderTree old, int start, int oldEnd, int newEnd) {
 		int length = text.length();
 		int delta = newEnd - oldEnd;
@@ -406,7 +408,7 @@ public final class ShaderTree {
 	// Reads the piece that starts at a place: the items up to the first
 	// place where the parser has read whole items and looked at
 	// nothing behind what was compiled, or to the end of the text.
-	private static Piece readPiece(CharSequence text, int at, Symbols symbols,
+	private static Piece readPiece(String text, int at, Symbols symbols,
 			Environment env) {
 		int versionBefore = env.version;
 		byte[] before = env.conditionals();
