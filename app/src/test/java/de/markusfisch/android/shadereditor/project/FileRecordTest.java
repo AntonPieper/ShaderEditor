@@ -68,6 +68,25 @@ public class FileRecordTest {
 	}
 
 	@Test
+	public void reloadKeepsTheCaretsLineAndColumn() {
+		open("one\ntwo three\nfour", "r1");
+		Document document = record.document();
+		// Before "three" on the second line, and in "four" on a line
+		// the new text no longer has.
+		document.select(8, 16);
+
+		Request reload = record.start(Kind.RELOAD);
+		assertTrue(record.adoptStored(reload, document, document.revision(),
+				Text.of("zero\none two"), "r2", -1, -1));
+		record.end(reload);
+
+		assertEquals(new Document.Selection(9, 12), document.selection());
+		document.undo();
+		assertEquals("one\ntwo three\nfour", document.text().toString());
+		assertEquals(new Document.Selection(8, 16), document.selection());
+	}
+
+	@Test
 	public void startsWhatWaitedOnceTheOperationEnds() {
 		Request save = record.start(Kind.SAVE);
 		List<Request> started = new ArrayList<>();
