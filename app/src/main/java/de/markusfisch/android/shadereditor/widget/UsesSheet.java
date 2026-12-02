@@ -408,7 +408,7 @@ public final class UsesSheet {
 		int from = at + length < columns
 				? 0
 				: length > columns - 2
-				? at - 1
+				? Math.max(0, at - 1)
 				: Math.min(at - (columns - length) / 2, size - columns);
 		int to = Math.min(size, Math.max(from + columns, at + length + 1));
 		StringBuilder sb = new StringBuilder(s.substring(from, to));
