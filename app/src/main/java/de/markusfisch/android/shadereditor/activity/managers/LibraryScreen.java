@@ -477,9 +477,10 @@ public final class LibraryScreen implements ShaderScreen {
 
 	@Override
 	public void onPostCreate() {
-		// A file that comes back keeps its title until it is shown.
-		if (!open.hasText() && (restored == null ||
-				restored.showsLibrary())) {
+		// The title shows what is open, as after every change; a file
+		// that comes back keeps its title until it is shown.
+		if (open.hasText() || restored == null ||
+				restored.showsLibrary()) {
 			showOpenTitle();
 		}
 	}
