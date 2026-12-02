@@ -596,11 +596,11 @@ case generated/596#0 da02ef0764a3333b dc303c86b80c3fe2 refused
 case generated/597#0 57d5f0310c8bc2d0 df02d94aeb50919f refused
 case generated/598#0 399abfd27ca51f62 02267b7ebcce8b0c refused
 case generated/599#0 848a43360e917beb 512f466245faf663 refused
-case definition/a01_builtin_overload_es100.frag 165c46efa5288314 24bdf7ae2769cd0a agrees
-case definition/a02_builtin_overload_es300.frag eeb035c85cbef7a5 27b247883509c65d refused
+case definition/a01_builtin_overload_es100.frag 165c46efa5288314 774b120e9f112b23 agrees
+case definition/a02_builtin_overload_es300.frag eeb035c85cbef7a5 026cc55925bc6c0e refused
 case definition/a03_builtin_redefine_es100.frag 3622b127a9de443e 7a7ff7a709174c72 refused
 case definition/a04_builtin_overload_pow_es100.frag 772aa6aac201f599 9b136551d03955e9 agrees
-case definition/a05_builtin_prototype_overload_es100.frag ffcda5775880de73 a900506a6a9f2ca0 agrees
+case definition/a05_builtin_prototype_overload_es100.frag ffcda5775880de73 d754a68187409403 agrees
 case definition/b01_local_prototype_es100.frag f047e00af2de1935 68f331a2d51d747a refused
 case definition/b02_local_prototype_es300.frag dd82d542d8913f57 11091eda8bb9103a refused
 case definition/c01_ext_types_es100.frag fe739d000adf0fc8 ff696ba7b3f20e59 refused

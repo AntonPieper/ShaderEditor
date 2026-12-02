@@ -347,7 +347,7 @@ final class Meanings {
 
 	// What a call with count arguments means of a function's heads:
 	// those that take as many, or all if none does. One head is the
-	// meaning itself.
+	// meaning itself. Null if only the language's function does.
 	private static Declared called(Declared name, int count) {
 		if (name.heads.size() == 1 && !name.orLanguage) {
 			return name.heads.get(0);
@@ -362,6 +362,10 @@ final class Meanings {
 					heads.add(function);
 				}
 			}
+		}
+		if (heads.isEmpty() && name.orLanguage) {
+			// None of the shader's takes that many: the language's does.
+			return null;
 		}
 		heads = heads.isEmpty() ? all : heads;
 		Declared first = heads.get(0);
