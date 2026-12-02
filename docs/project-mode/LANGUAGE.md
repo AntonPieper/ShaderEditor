@@ -578,26 +578,31 @@ It reads as a compiler does. Each rule was checked against Mesa's `glsl_compiler
 
 ### 9.2 Layer 1: the directives, run
 
-`Preprocessor` pulls raw tokens from the lexer and gives `CompiledTokens`: the tokens the compiler parses. Conditionals are decided, macros are expanded as the C preprocessor does it (arguments expanded before they are put in, the result read again together with what follows, no macro inside its own expansion; the test is example 3 of ISO C 6.10.3.5). `Environment` is what the directives before a place have set up, and what a reading carries on: the version, the macros in force, the conditionals that are open.
+`Preprocessor` pulls raw tokens from the lexer and gives `CompiledTokens`: the tokens the compiler parses. Conditionals are decided, macros are expanded as the C preprocessor does it (each argument expanded once before it is put in, the result read again together with what follows, no macro inside its own expansion until an invocation reads its closing parenthesis behind that expansion's end; the test is example 3 of ISO C 6.10.3.5, and for the last rule Mesa's results for `A()()()()` and `f(2.)(9.)`).
+
+What the language and the app define is defined: `GL_ES`, `__VERSION__`, `GL_FRAGMENT_PRECISION_HIGH` from version 300 on, and `SHADER_EDITOR`, which the engine defines in every program it compiles. In code they are their numbers, as for the compiler. `Environment` is what the directives before a place have set up, and what a reading carries on: the version, the macros in force, the conditionals that are open.
 
 A macro takes arguments when the parenthesis stands right behind its name (the lexer's `SPACED`), and a `GLUED_NAME` is never expanded.
 
-**Every compiled token says where it is written:** the raw token that spells it, or, for a token out of a macro's text, which token of which macro; and the raw token that names the outermost invocation it came through. So a name in an argument (`DECL(k)`) is at the place one sees, and a node made only of a macro's text lies on its invocation.
+**Every compiled token says where it is written:** the raw token that spells it, or, for a token out of a macro's text, which token of which macro; and the raw token that names the outermost invocation it came through. So a name in an argument (`DECL(k)`) is at the place one sees, and a node made only of a macro's text lies on its invocation. Every invocation in the text is written down with its first and last raw token (`invocations`), since one that expands to nothing (`#define UNUSED(a)`) has no compiled token to show for it.
 
 **It never refuses.** What it cannot do as written it does in a stated way and writes down as a doubt:
 
 | What | What it does |
 | --- | --- |
-| A condition it cannot decide: a name only the driver knows (`GL_…`, or with `__`), `__LINE__`, an undefined name, a value that does not fit an int, a division by zero | False, so an `#else` is compiled. Every token of that conditional is marked UNDECIDED, and so is every name an arm of it defines or undefines: a later condition that asks for one is undecided too, and expanding one is a doubt |
-| An invocation whose parenthesis is not closed before the next directive or the end | A plain name |
+| A condition it cannot decide: a name only the driver knows (`GL_…`, or with `__`), `__LINE__`, an undefined name, a value that does not fit an int, a division by zero, where the condition evaluates it; or `defined` out of a macro, or anything else it did not read as written | False, so an `#else` is compiled. Every token of that conditional is marked UNDECIDED, and so is every name an arm of it defines or undefines: a later condition that asks for one is undecided too, and such a name in code is a doubt, expanded or not |
+| An invocation whose parenthesis is not closed before the next directive, the end, or 4,096 tokens | A plain name |
+| The arguments of a name that came out of a macro, behind the end of the line | Not read: a plain name. Mesa reads none there (`#define g f`, then `g`⏎`(2.)` calls the function `f`), the C preprocessor does. Behind a name written in the text they may go over lines for both |
 | A wrong number of arguments | Expanded with what it has |
 | `#` or `##` in a macro's text (GLSL ES has neither) | Expands to nothing |
-| An expansion of more than 131,072 tokens, or arguments nested deeper than 32 | Left as written |
+| An invocation that would make more than 131,072 tokens, or more than what is left of 1,048,576 for the whole reading, or arguments nested deeper than 32 | Left as written, name and arguments; what stands in its arguments is expanded by itself. Work stops with the budget: twenty-four `SQ(` in each other are read in milliseconds |
 | `#else` or `#endif` without `#if`, a second `#else`, a `#define` without a name | Passed over |
 
 `GL_FRAGMENT_PRECISION_HIGH` is defined from version 300 on and undecided in 100, as `DirectiveRun` has it: the usual precision lines of a 1.00 shader are neither on nor off.
 
 Raw tokens of a branch that is not compiled are marked OFF. This is the reading that the dimming of 8 will come from, in place of `DirectiveRun`.
+
+**Conditions as Mesa decides them.** The right side of `||` behind what is true, and of `&&` behind what is false, is not evaluated, so `defined(N) && N > 2` is false and decided where `N` is not defined. Values are computed as Mesa computes them and are undecided where a result leaves the range of an int.
 
 **Checked against Mesa** with the record that `tools/directives/oracle.sh` keeps for the dimming (`directives/mesa.txt`: every program the engine compiles for the examples, the bundled shaders, the ShaderToy fixtures and the directive probes, and 600 generated texts): no line Mesa compiles has a token that is off, and no line Mesa skips has one that is on, outside what is marked UNDECIDED. Of 157,000 tokens, 99,000 are judged; the undecided ones are mostly in the generated texts, whose conditions are made to contain errors. Making the test pass found three rules that are now in the table: `__LINE__` in a condition, values beyond an int, and the names an undecided conditional defines.
 
@@ -647,18 +652,29 @@ With one token broken anywhere, heads and declarations included, 2 of 1,176 brok
 
 **Where a piece ends is the parser's decision.** The preprocessor runs to a place where an item may end (9.2), or 1,024 tokens on where no such place comes. The parser reads the tokens so far as items and says for each whether it looked at the end of the tokens (`Parser.settled`): an item that did not is what it would be with any tokens behind it. The piece ends behind the last such item, if what follows can be read from there as if nothing had been read: no directive behind the place has been run, the place is not inside a macro's expansion or arguments, and the lexer can start there (behind a `;` or `}`, or before a gap). Otherwise the preprocessor runs on. So a function whose closing brace is missing ends its piece before the next function, as its node does, and what is typed in a block that is open is read again alone.
 
-By this a piece's items are the items a reading of the whole text has, and **a piece is a function of three things only**: its text as far as the lexer looked (`reach`, at least its length), where it stands (at the start of the text or not), and what the directives before it have set up (the version, the open conditionals, the macros in force).
+By this a piece's items are the items a reading of the whole text has, and **a piece is a function of four things only**: its text as far as the lexer looked (`reach`, at least its length), where it stands (at the start of the text or not), what the directives before it have set up (the version, the open conditionals, the macros in force), and how much the pieces before it have left of the budget of expansions (9.2), if that is less than its reading used.
 
-**After an edit** the reading goes through the new text from the start. Wherever it stands at a place where a piece of the old tree started, and that piece's text as far as it was looked at lies outside what changed, and it stood at the start of the text or not as now, and the version and the open conditionals are what it was read with, and every macro that either reading has defined or undefined since the two last agreed is the same in both (same parameters, same text, as much a guess), the old piece is taken over. Behind what changed, the first piece taken over takes all that follow with it. Everything else is read as in a reading from nothing. A change to a `#define` therefore reads again what stands behind it, until a later line makes the macros the same again; that could be narrowed to the pieces that name the macro, and is not.
+**A piece holds no place in another piece.** A token out of a macro's text says the macro's name and which token of its text, not where that is: the `#define` line may move while the piece stays. `ShaderTree.written` looks it up in the tree as it is: the last line before the invocation that has a text for the name. A guess made of a macro (9.2) has no text of its own; its text is that line's.
+
+**After an edit** the reading goes through the new text from the start. Wherever it stands at a place where a piece of the old tree started, and that piece's text as far as it was looked at lies outside what changed, and it stood at the start of the text or not as now, and the version and the open conditionals are what it was read with, and every macro that either reading has defined or undefined since the two last agreed is the same in both (`Macro.expandsAs`: the same parameters, the same tokens of the same kinds, as much a guess; a name is a `GLUED_NAME` behind a number and a `NAME` behind a space, and only the second is expanded or stands for a parameter), and as much is left of the budget as its reading used with what it read behind its end (`Piece.needs`; a piece that had too little is never taken over), the old piece is taken over. Behind what changed, the first piece taken over takes all that follow with it, if the budget is enough for all of them. Everything else is read as in a reading from nothing. A change to a `#define` therefore reads again what stands behind it, until a later line makes the macros the same again; that could be narrowed to the pieces that name the macro, and is not.
 
 **The symbol table** of a tree is shared by the trees made of it by edits, and never forgets a spelling. When it holds more than four times the text and 64 KB, `edit` reads from nothing with a new table.
 
 **Tested** (`ShaderTreeTest`):
 
-- *The tree after edits is the tree read from nothing*: 6,000 random edits (keys, deletions, pastes, pieces that change how the rest is read) on the engine's programs, compared in every token, node, step, definition and doubt. For each condition of taking a piece over there is a test that fails without it.
+- *The tree after edits is the tree read from nothing*: 6,000 random edits (keys, deletions, pastes, pieces that change how the rest is read) on the engine's programs, compared in every token and where it is written, node, step, definition, invocation and doubt. For each condition of taking a piece over there is a test that fails without it.
 - *A text read piece by piece is the text read whole*: the same comparison, with offsets counted from the start, between the pieces and one reading of the whole text as a single piece, on the programs, on each damaged six times over, and on 2,000 random texts; and on texts made for each condition of where a piece may end. This is the test that found a fault in the parser of 9.3: every 64th, 128th, … step the link from a scope to its closing step was lost.
 
-**Time**, on a desktop JVM (`tools/tree/times.sh`; a slow phone is taken as twenty times that, and is to be measured before stage 1 lands):
+**`edit` is not for the main thread.** A key costs a fraction of a millisecond when the pieces behind it are taken over, and a whole reading when they are not: a key in a `#define` line, a `/*`, an `#if`. Whoever holds a tree reads and edits it on a worker and answers only from the tree of the text as it is.
+
+**Time on the Android 6 emulator** (API 23, a build that is not debuggable; `TreeTimes`). The limits that would stop this design are 4 ms for a key at 50 KB and 1 s for a paste of 1 MB:
+
+| Text | Read whole | One key anywhere, median (99 %) | One key while a brace is open, median | A `#define` typed at the top |
+| --- | --- | --- | --- | --- |
+| 50 KB | 2.9 ms | 0.16 ms (2.5) | 0.14 ms | 2.8 ms |
+| 1 MB | 73 ms | 0.74 ms (largest 55) | 0.86 ms | 88 ms |
+
+**Time on a desktop JVM** (`tools/tree/times.sh`):
 
 | Text | Read whole | One key anywhere, median (90 %) | One key while a brace is open |
 | --- | --- | --- | --- |

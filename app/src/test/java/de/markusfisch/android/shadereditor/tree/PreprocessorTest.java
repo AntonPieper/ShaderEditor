@@ -46,9 +46,9 @@ public class PreprocessorTest {
 		// "uv" is the fifth token of the macro's text.
 		int uv = 6;
 		int k = -1 - c.tokens.raw[uv];
-		assertEquals("TEX", c.symbols.name(c.tokens.macro[k].name));
+		assertEquals("TEX", c.symbols.name(c.tokens.macro[k]));
 		assertEquals("uv", c.symbols.name(c.raw.symbol[
-				c.tokens.macro[k].bodyAt + c.tokens.bodyIndex[k]]));
+				c.preprocessor.definitions.get(0).bodyAt + c.tokens.bodyIndex[k]]));
 		assertEquals(c.tokens.via[off], c.tokens.via[uv]);
 		// And what is not out of a macro came through none.
 		assertEquals(-1, c.tokens.via[0]);
@@ -81,7 +81,7 @@ public class PreprocessorTest {
 		CompiledTokens tokens = new CompiledTokens();
 		tokens.trim();
 		tokens.add(Words.SEMICOLON, RawTokens.PUNCTUATOR, 0, -1);
-		tokens.add(Words.SEMICOLON, RawTokens.PUNCTUATOR, null, 0, 0);
+		tokens.add(Words.SEMICOLON, RawTokens.PUNCTUATOR, Words.SE, 0, 0);
 		assertEquals(2, tokens.size);
 	}
 
@@ -148,6 +148,10 @@ public class PreprocessorTest {
 		Compiled c = new Compiled(start + "a = A + C;");
 		assertEquals("a = 1 + 2 ;", c.text());
 		assertTrue(c.doubts(Preprocessor.GUESSED_MACRO));
+		// Also where the guess is that it is no macro, and it stays a name.
+		c = new Compiled(start + "b = B;");
+		assertEquals("b = B ;", c.text());
+		assertTrue(c.doubts(Preprocessor.GUESSED_MACRO));
 		// A definition outside settles it again.
 		c = new Compiled(start + "#define B 3\n#ifdef B\nb = B;\n#endif");
 		assertEquals("b = 3 ;", c.text());
@@ -189,6 +193,155 @@ public class PreprocessorTest {
 		assertTrue(c.doubts(Preprocessor.TOO_LARGE));
 		assertEquals("a a a b ;", new Compiled("#define a a b\n#define b a\na b;")
 				.text());
+	}
+
+	// The budget stops the work: Mesa takes 52 s for the second of
+	// these, and 216 bytes of the first ran out of memory here.
+	@Test
+	public void anExpansionBeyondTheBudgetCostsNoMoreThanTheBudget() {
+		long start = System.nanoTime();
+		String sq = "#define SQ(x) ((x)*(x))\n";
+		// Each argument is expanded once: ten deep is 8,185 tokens.
+		Compiled c = new Compiled(sq + "vec4(" + "SQ(".repeat(10) + "a" +
+				")".repeat(10) + ");");
+		assertEquals(8185 + 4, c.tokens.size);
+		assertEquals(0, c.preprocessor.doubts.size);
+		c = new Compiled(sq + "vec4(" + "SQ(".repeat(12) + "a" + ")".repeat(12) +
+				");");
+		assertEquals(0, c.preprocessor.doubts.size);
+		for (String deep : new String[]{
+				sq + "vec4(" + "SQ(".repeat(24) + "a" + ")".repeat(24) + ");",
+				"#define T(x) x x x x\n#define I(x) x\n" + "T(".repeat(12) +
+						"I(1.)" + ")".repeat(12) + ";"}) {
+			c = new Compiled(deep);
+			assertTrue(c.doubts(Preprocessor.TOO_LARGE));
+			assertTrue(c.preprocessor.doubts.size < 100);
+			assertTrue(c.tokens.size < Preprocessor.BUDGET * 2);
+			// What is left as written keeps its arguments, and what is
+			// in them is expanded by itself.
+			assertTrue(c.text().startsWith("vec4 ( SQ ( SQ (") ||
+					c.text().startsWith("T ( T ("));
+			assertTrue(c.text().contains(" a ") || c.text().contains(" 1. "));
+		}
+		// One budget for the whole reading, however many invocations.
+		StringBuilder many = new StringBuilder("#define A0 x x x x\n");
+		for (int i = 1; i < 30; ++i) {
+			many.append("#define A").append(i).append(" A").append(i - 1)
+					.append(" A").append(i - 1).append(" A").append(i - 1)
+					.append(" A").append(i - 1).append('\n');
+		}
+		c = new Compiled(many + "A29;\n".repeat(400));
+		assertTrue(c.tokens.size < Preprocessor.BUDGET * 2);
+		assertTrue(c.text().endsWith("A29 ; A29 ;"));
+		assertTrue(System.nanoTime() - start < 5_000_000_000L);
+	}
+
+	// The engine defines SHADER_EDITOR in every program it compiles.
+	@Test
+	public void whatTheLanguageAndTheAppDefineIsDefined() {
+		Compiled c = new Compiled("#ifdef SHADER_EDITOR\nfloat x = 1.;\n#else\n" +
+				"float x = 2.;\n#endif\n#if SHADER_EDITOR == 1 && defined(GL_ES)\n" +
+				"y;\n#endif");
+		assertEquals("float x = 1. ; y ;", c.text());
+		assertEquals("", c.flagged(RawTokens.UNDECIDED));
+		// And in code they are their numbers, as Mesa compiles them.
+		assertEquals("vec4 ( 300 , 1 , 1 , 1 ) ;", new Compiled("#version 300 es\n" +
+				"vec4(__VERSION__, GL_ES, GL_FRAGMENT_PRECISION_HIGH, SHADER_EDITOR);")
+				.text());
+		assertEquals("vec3 ( 100 , GL_FRAGMENT_PRECISION_HIGH , 7 ) ;",
+				new Compiled("#define GL_ES 7\n" +
+						"vec3(__VERSION__, GL_FRAGMENT_PRECISION_HIGH, GL_ES);").text());
+	}
+
+	// What Mesa makes of them: "A" and "2. * 9. * g".
+	@Test
+	public void aMacroIsHiddenOnlyAsFarAsItsExpansionReaches() {
+		assertEquals("A ;", new Compiled("#define A() B\n#define B() A\n" +
+				"A()()()();").text());
+		assertEquals("2. * 9. * g ;", new Compiled("#define f(a) a*g\n" +
+				"#define g(a) f(a)\nf(2.)(9.);").text());
+	}
+
+	// Mesa reads no arguments behind the end of a line for a name that
+	// came out of a macro; the C preprocessor does. Read as Mesa, and
+	// say so.
+	@Test
+	public void theArgumentsOfANameOutOfAMacroEndWithTheLine() {
+		String f = "#define f(a) a+1.\n";
+		Compiled c = new Compiled(f + "#define g f\nx = g\n(2.);");
+		assertEquals("x = f ( 2. ) ;", c.text());
+		assertTrue(c.doubts(Preprocessor.UNCLOSED_INVOCATION));
+		c = new Compiled(f + "#define h() f\nx = h()\n(2.);");
+		assertEquals("x = f ( 2. ) ;", c.text());
+		c = new Compiled("#define T(a, b) a + b\n#define TT T\nx = TT(1.,\n2.);");
+		assertEquals("x = T ( 1. , 2. ) ;", c.text());
+		assertTrue(c.doubts(Preprocessor.UNCLOSED_INVOCATION));
+		// On one line, and behind a name written in the text, they are read.
+		assertEquals("x = 2. + 1. ;", new Compiled(f + "#define g f\nx = g (2.);")
+				.text());
+		c = new Compiled(f + "x = f\n(\n2.\n);");
+		assertEquals("x = 2. + 1. ;", c.text());
+		assertEquals(0, c.preprocessor.doubts.size);
+	}
+
+	@Test
+	public void anInvocationThatExpandsToNothingIsWrittenDown() {
+		Compiled c = new Compiled("#define UNUSED(a)\n#define E\n" +
+				"UNUSED(k); x E; UNUSED\n(k);");
+		assertEquals("; x ; ;", c.text());
+		StringBuilder invocations = new StringBuilder();
+		for (int i = 0; i < c.preprocessor.invocations.size; i += 2) {
+			invocations.append(c.symbols.name(c.raw.symbol[
+							c.preprocessor.invocations.at[i]])).append("..")
+					.append(c.symbols.name(c.raw.symbol[
+							c.preprocessor.invocations.at[i + 1]])).append(' ');
+		}
+		assertEquals("UNUSED..) E..E UNUSED..) ", invocations.toString());
+	}
+
+	// As Mesa decides them: a side that "&&" or "||" does not evaluate
+	// may have anything in it.
+	@Test
+	public void conditionsDoNotEvaluateWhatTheyDoNotNeed() {
+		for (String decided : new String[]{"!(defined(N) && N > 2)", "1 || M",
+				"!(0 && GL_X)", "1 || 1 / 0", "defined(GL_ES) || GL_X == 2",
+				"(1 || M) && !(0 && M)"}) {
+			Compiled c = new Compiled("#if " + decided + "\na;\n#else\nb;\n#endif");
+			assertEquals(decided, "a ;", c.text());
+			assertEquals(decided, "", c.flagged(RawTokens.UNDECIDED));
+		}
+		for (String undecided : new String[]{"0 || M", "M || 1", "1 && GL_X",
+				"defined(GL_X) || 1", "1 || (", "F(1, 2)", "D"}) {
+			Compiled c = new Compiled("#define F(a) a\n#define D defined(X)\n" +
+					"#if " + undecided + "\na;\n#else\nb;\n#endif");
+			assertEquals(undecided, "b ;", c.text());
+			assertTrue(undecided, c.doubts(Preprocessor.UNDECIDED_CONDITION));
+		}
+	}
+
+	@Test
+	public void manyInvocationsThatAreNotClosedAreReadInTimeForTheirNumber() {
+		long start = System.nanoTime();
+		Compiled c = new Compiled("#define F(a) a\n" + "F( ".repeat(40000));
+		assertTrue(c.doubts(Preprocessor.UNCLOSED_INVOCATION));
+		assertEquals(80000, c.tokens.size);
+		assertTrue(System.nanoTime() - start < 3_000_000_000L);
+		// More than 4,096 tokens are no arguments.
+		c = new Compiled("#define F(a) 1\nx = F(" + "a ".repeat(5000) + ");");
+		assertTrue(c.doubts(Preprocessor.UNCLOSED_INVOCATION));
+		assertEquals("x = 1 ;", new Compiled("#define F(a) 1\nx = F(" +
+				"a ".repeat(4000) + ");").text());
+	}
+
+	@Test
+	public void macrosAreTheSameOnlyIfTheirTokensAreOfTheSameKinds() {
+		Macro glued = new Compiled("#define X 1A").preprocessor.definitions.get(0);
+		Macro apart = new Compiled("#define X 1 A").preprocessor.definitions.get(0);
+		Compiled c = new Compiled("#define X 1 A");
+		assertTrue(apart.expandsAs(apart));
+		// Compared by symbols, each in its own table: only the kinds differ.
+		assertEquals(c.symbols.name(apart.body[1]), "A");
+		assertFalse(java.util.Arrays.equals(glued.kinds, apart.kinds));
 	}
 
 	@Test

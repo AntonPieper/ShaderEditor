@@ -22,6 +22,11 @@ import java.util.Set;
  * as it was is taken over, and only the others are read again: the
  * tree after an edit is the tree a reading from nothing gives.
  *
+ * The tokens that expansions may make are counted for the whole text
+ * ({@link Preprocessor#BUDGET}), so a piece is also read with what the
+ * pieces before it have left. It is taken over only where as much is
+ * left as its reading used, and never if that had too little.
+ *
  * A tree and the trees made of it by edits share one table of
  * symbols: they are read and edited by one thread at a time.
  */
@@ -45,6 +50,9 @@ public final class ShaderTree {
 	final int reused;
 	/** Conditionals that are still open at the end of the text. */
 	final int openConditionals;
+	// What must be left of the budget for the pieces from each on to
+	// be read as they are: more than there is if one had too little.
+	private final int[] needs;
 
 	private ShaderTree(String text, Symbols symbols, List<Piece> pieces,
 			int reused, int openConditionals) {
@@ -57,6 +65,42 @@ public final class ShaderTree {
 		for (int i = 0; i < this.pieces.length; ++i) {
 			starts[i + 1] = starts[i] + this.pieces[i].length;
 		}
+		needs = new int[this.pieces.length + 1];
+		for (int i = this.pieces.length; i-- > 0; ) {
+			Piece piece = this.pieces[i];
+			needs[i] = Math.min(Preprocessor.BUDGET + 1, Math.max(piece.needs,
+					needs[i + 1] + piece.cost));
+		}
+	}
+
+	/**
+	 * Where compiled token i of piece k is written: the piece and the
+	 * raw token in it. A token out of a macro's text is written in the
+	 * #define line that is in force where the macro is invoked. That
+	 * is looked up, not kept: a piece that is taken over was read
+	 * with the line of an earlier tree, which may stand elsewhere now.
+	 */
+	static int[] written(Piece[] pieces, int k, int i) {
+		CompiledTokens tokens = pieces[k].tokens;
+		int raw = tokens.raw[i];
+		if (raw >= 0) {
+			return new int[]{k, raw};
+		}
+		int name = tokens.macro[-1 - raw];
+		// The last line before the invocation that has a text for the
+		// name: a guess has none of its own, it has that line's.
+		int before = tokens.via[i];
+		for (int j = k; j >= 0; --j, before = Integer.MAX_VALUE) {
+			Macro[] definitions = pieces[j].definitions;
+			for (int d = definitions.length; d-- > 0; ) {
+				Macro macro = definitions[d];
+				if (macro.name == name && macro.bodyAt >= 0 &&
+						macro.bodyAt < before) {
+					return new int[]{j, macro.bodyAt + tokens.bodyIndex[-1 - raw]};
+				}
+			}
+		}
+		return new int[]{k, tokens.via[i]};
 	}
 
 	/** What a name means at one of the places where it is compiled. */
@@ -159,8 +203,9 @@ public final class ShaderTree {
 			for (int i = 0; i < tokens.size; ++i) {
 				int raw = tokens.raw[i];
 				if (in == null ? raw != r : raw >= 0 ||
+						tokens.macro[-1 - raw] != in.name ||
 						tokens.bodyIndex[-1 - raw] != r - in.bodyAt ||
-						!in.isSpelledAs(tokens.macro[-1 - raw])) {
+						!Arrays.equals(written(pieces, j, i), new int[]{k, r})) {
 					continue;
 				}
 				if (means == null) {
@@ -218,24 +263,15 @@ public final class ShaderTree {
 	}
 
 	private Meaning declared(Meanings.Declared d, boolean guess) {
-		int at = Arrays.asList(pieces).indexOf(d.piece);
-		Piece piece = pieces[at];
-		int raw = piece.tokens.raw[d.token];
-		if (raw < 0) {
-			// Its name is written in a macro's text: where that is defined.
-			Macro used = piece.tokens.macro[-1 - raw];
-			int index = piece.tokens.bodyIndex[-1 - raw];
-			Macro macro = macro(used.name, at, piece.raw.size, false);
-			if (macro == null || !macro.isSpelledAs(used)) {
-				return new Meaning(Meaning.Kind.UNKNOWN_TYPE, 0, 0, true);
-			}
-			at = pieceOf(macro);
-			piece = pieces[at];
-			raw = macro.bodyAt + index;
-		}
-		return new Meaning(Meaning.Kind.DECLARED, starts[at] + piece.raw.start[raw],
-				starts[at] + piece.raw.end[raw], guess ||
-				piece.raw.is(raw, RawTokens.UNDECIDED), d.orLanguage);
+		// Its name may be written in a macro's text.
+		int[] written = written(pieces, Arrays.asList(pieces).indexOf(d.piece),
+				d.token);
+		int at = written[0];
+		int raw = written[1];
+		return new Meaning(Meaning.Kind.DECLARED,
+				starts[at] + pieces[at].raw.start[raw],
+				starts[at] + pieces[at].raw.end[raw], guess ||
+				pieces[at].raw.is(raw, RawTokens.UNDECIDED), d.orLanguage);
 	}
 
 	// The macro a name is before raw token r of piece k, as the
@@ -326,12 +362,15 @@ public final class ShaderTree {
 		int delta = newEnd - oldEnd;
 		List<Piece> pieces = new ArrayList<>();
 		Environment env = new Environment();
-		// What the directives of the old tree had set up at the same
-		// place, and the macros that may differ between the two.
+		// What the directives of the old tree had set up at the place
+		// in its text up to which its pieces were passed, and the names
+		// of the macros that may differ between the two: every name
+		// that is not among them is the same macro in both.
 		Environment oldEnv = new Environment();
 		Set<Integer> touched = new HashSet<>();
 		int passed = 0;
 		int reused = 0;
+		int budget = Preprocessor.BUDGET;
 		int at = 0;
 		do {
 			// Where this place was in the old text, if it is outside
@@ -354,8 +393,9 @@ public final class ShaderTree {
 					if (unchanged && candidate.first == (at == 0) &&
 							candidate.versionBefore == env.version &&
 							env.has(candidate.conditionalsBefore) &&
+							candidate.needs <= budget &&
 							sameMacros(env, oldEnv, touched)) {
-						if (was >= oldEnd) {
+						if (was >= oldEnd && old.needs[passed] <= budget) {
 							// Behind what changed, and the directives
 							// have set up what they had: from here on
 							// the old tree is the tree.
@@ -372,7 +412,7 @@ public final class ShaderTree {
 				}
 			}
 			if (piece == null) {
-				piece = readPiece(text, at, symbols, env);
+				piece = readPiece(text, at, symbols, env, budget);
 				for (Macro macro : piece.definitions) {
 					touched.add(macro.name);
 				}
@@ -380,6 +420,7 @@ public final class ShaderTree {
 				env.pass(piece);
 			}
 			pieces.add(piece);
+			budget -= piece.cost;
 			at += piece.length;
 		} while (at < length);
 		return new ShaderTree(text, symbols, pieces, reused, env.open);
@@ -409,7 +450,7 @@ public final class ShaderTree {
 	// place where the parser has read whole items and looked at
 	// nothing behind what was compiled, or to the end of the text.
 	private static Piece readPiece(String text, int at, Symbols symbols,
-			Environment env) {
+			Environment env, int budget) {
 		int versionBefore = env.version;
 		byte[] before = env.conditionals();
 		RawTokens raw = new RawTokens();
@@ -417,6 +458,7 @@ public final class ShaderTree {
 		Lexer lexer = new Lexer(text, at, symbols, raw);
 		Preprocessor preprocessor = new Preprocessor(lexer, raw, tokens, env,
 				symbols);
+		preprocessor.budget = budget;
 		// Tokens are parsed where an item may end, and at the latest
 		// every STRIDE tokens, since in a block whose brace is not
 		// closed no item seems to end. Many tokens are parsed again
@@ -438,8 +480,8 @@ public final class ShaderTree {
 			if (more) {
 				last = -1;
 				for (int count = parser.settled; count > 0 && last < 0; --count) {
-					last = end(parser.items.at[count * 3 - 1], raw, tokens,
-							preprocessor);
+					last = lastRawToken(parser.items.at[count * 3 - 1], raw,
+							tokens, preprocessor);
 					if (last >= 0) {
 						parser.keep(count);
 					}
@@ -462,8 +504,8 @@ public final class ShaderTree {
 	// The raw token a piece ends with if it ends before compiled token
 	// end, or -1 if it cannot end there: what stands behind must be
 	// readable from there on as if nothing had been read of it.
-	private static int end(int end, RawTokens raw, CompiledTokens tokens,
-			Preprocessor preprocessor) {
+	private static int lastRawToken(int end, RawTokens raw,
+			CompiledTokens tokens, Preprocessor preprocessor) {
 		int last;
 		if (end == tokens.size) {
 			last = preprocessor.read() - 1;

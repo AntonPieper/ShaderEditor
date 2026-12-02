@@ -5,7 +5,8 @@ import java.util.Arrays;
 /**
  * What a #define line defines. The tokens of its text are the raw
  * tokens from {@link #bodyAt} on in the piece of text that has the
- * line; that place is only good together with that piece.
+ * line; that place is only good together with that piece. So nothing
+ * that is read of other text may keep it: see {@link #guessed}.
  */
 final class Macro {
 	final int name;
@@ -72,16 +73,12 @@ final class Macro {
 		return -1;
 	}
 
-	/** Whether other is defined with the text of this, wherever each is written. */
-	boolean isSpelledAs(Macro other) {
-		return other != null && name == other.name &&
-				function == other.function &&
-				Arrays.equals(parameters, other.parameters) &&
-				Arrays.equals(body, other.body);
-	}
-
-	/** Whether other expands as this does, and is as much a guess. */
+	/** Whether other expands as this does, wherever each is written. */
 	boolean expandsAs(Macro other) {
-		return isSpelledAs(other) && guess == other.guess;
+		return other != null && name == other.name &&
+				guess == other.guess && function == other.function &&
+				Arrays.equals(parameters, other.parameters) &&
+				Arrays.equals(body, other.body) &&
+				Arrays.equals(kinds, other.kinds);
 	}
 }
