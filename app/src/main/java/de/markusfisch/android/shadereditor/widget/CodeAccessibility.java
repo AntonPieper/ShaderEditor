@@ -685,9 +685,13 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 		}
 	}
 
-	// A jump to another file is asked for; jumped() follows once there.
-	void leaving() {
-		arriving = isEnabled();
+	// A jump to another file is asked for, and jumped() follows once
+	// there; or it ended, landed or not: an error held is said then.
+	void arriving(boolean arriving) {
+		this.arriving = arriving && isEnabled();
+		if (!arriving && !landing) {
+			sayHeld();
+		}
 	}
 
 	// A jump is about to move the caret; jumped() follows, or the next
@@ -713,9 +717,8 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 			return;
 		}
 		landing = false;
-		String error = held;
-		held = null;
 		if (!view.isShown()) {
+			sayHeld();
 			return;
 		}
 		AccessibilityNodeInfo info = view.createAccessibilityNodeInfo();
@@ -727,9 +730,17 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 			view.announceForAccessibility(landed);
 			landed = null;
 		}
-		if (error != null) {
-			view.announceForAccessibility(error);
+		sayHeld();
+	}
+
+	// An error held is said, or the next results say it.
+	private void sayHeld() {
+		if (held != null && view.isShown()) {
+			view.announceForAccessibility(held);
+		} else if (held != null) {
+			announced = null;
 		}
+		held = null;
 	}
 
 	private boolean isEnabled() {

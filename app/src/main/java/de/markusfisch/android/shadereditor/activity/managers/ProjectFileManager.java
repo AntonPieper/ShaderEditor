@@ -184,6 +184,7 @@ public final class ProjectFileManager {
 	private int line;
 	// Whether the file asked for last was asked for from a line, as a
 	// jump: shown where its caret is, the landing is said as a jump's.
+	// Until the ask ends, a screen reader hears nothing of the file left.
 	private boolean landing;
 	@Nullable
 	private String key;
@@ -277,6 +278,7 @@ public final class ProjectFileManager {
 		if (open(key, path, shown.isSingle(), false)) {
 			this.line = line;
 			landing = true;
+			editor.arriving(true);
 		}
 	}
 
@@ -298,7 +300,7 @@ public final class ProjectFileManager {
 		}
 		int ask = ++asked;
 		line = 0;
-		landing = false;
+		arrived();
 		holds.open(key, opened -> {
 			OpenProject project = opened.project();
 			if (project == null) {
@@ -340,6 +342,9 @@ public final class ProjectFileManager {
 
 	private void failed(int ask, boolean tapped, @NonNull ProjectPath path,
 			@Nullable String problem) {
+		if (ask == asked) {
+			arrived();
+		}
 		if (ask != asked || destroyed || problem == null) {
 			return;
 		}
@@ -383,12 +388,20 @@ public final class ProjectFileManager {
 		} else if (landing) {
 			editor.landed();
 		}
-		landing = false;
+		arrived();
 		deciding = tapped ? path : null;
 		decide();
 		if (project != built ||
 				!Objects.equals(project.running(), builtEntry)) {
 			run();
+		}
+	}
+
+	// The file asked for from a line was shown or not: the jump ended.
+	private void arrived() {
+		if (landing) {
+			landing = false;
+			editor.arriving(false);
 		}
 	}
 

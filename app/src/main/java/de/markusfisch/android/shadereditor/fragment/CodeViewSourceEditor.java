@@ -469,12 +469,8 @@ final class CodeViewSourceEditor implements SourceEditor {
 		this.links = links;
 		hostOffer = null;
 		if (links != null) {
-			// Going back moves the caret as a jump does, also to another
-			// file.
-			links.setJumping(() -> {
-				view.leaving();
-				view.jumping();
-			});
+			// Going back moves the caret as a jump does.
+			links.setJumping(view::jumping);
 			// A folder listed may name the file a missing one is near.
 			links.setListener(() -> {
 				complete();
@@ -565,7 +561,6 @@ final class CodeViewSourceEditor implements SourceEditor {
 				? ProjectPath.parse(file)
 				: null;
 		if (links != null && (path == null || path.isSuccess())) {
-			view.leaving();
 			links.open(path != null ? path.value() : links.file(),
 					Math.max(0, line), back);
 		} else if (file == null) {
