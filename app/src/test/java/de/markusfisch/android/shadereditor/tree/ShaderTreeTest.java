@@ -326,6 +326,14 @@ public class ShaderTreeTest {
 		ShaderTree after = tree.edit(edited, at, at, at + 8);
 		assertEquals(describe(ShaderTree.read(edited)), describe(after));
 		assertEquals(0, after.reused);
+		// An include guard is decided by its next line: what changes
+		// there reads the "#ifndef" again.
+		String guarded = "float a;\n#ifndef __G__\n#define __G__\nfloat b;\n" +
+				"#endif\nfloat c;\n";
+		assertEditsAsRead(guarded, "#define __G__", "#define __H__");
+		assertEditsAsRead(guarded, "#define __G__\n", "");
+		assertEditsAsRead(guarded.replace("#define __G__\n", ""), "float b",
+				"#define __G__\nfloat b");
 	}
 
 	@Test
@@ -409,8 +417,8 @@ public class ShaderTreeTest {
 		assertEquals("DECLARED " + text.indexOf("pick,") + ", MACRO " +
 				text.indexOf("pick blue"), meanings(ShaderTree.read(text), 13));
 		// What is written and never read is not compiled: the text of
-		// a macro nothing invokes, a parameter, a name asked for
-		// before anything defines it.
+		// a macro nothing invokes, a parameter. A name asked for
+		// before anything defines it is not declared.
 		text = "#define M 0.5\n#define UNUSED M\n#define TAKE(M) 1.0\n" +
 				"#if defined(LATER) || defined(GL_ES) && __VERSION__ > 1\n" +
 				"float a = TAKE(M);\n#endif\n#define LATER\n";
@@ -418,7 +426,7 @@ public class ShaderTreeTest {
 		assertEquals("NOT_COMPILED", meanings(tree, text.indexOf("M\n#define T")));
 		assertEquals("NOT_COMPILED", meanings(tree, text.indexOf("M) 1.0")));
 		assertEquals("NOT_COMPILED", meanings(tree, text.indexOf("M);")));
-		assertEquals("NOT_COMPILED", meanings(tree, text.indexOf("LATER)")));
+		assertEquals("NOT_DECLARED", meanings(tree, text.indexOf("LATER)")));
 		// A condition reads the names of the language as such, and
 		// that it does is no guess.
 		assertEquals("LANGUAGE", meanings(tree, text.indexOf("GL_ES")));
@@ -430,7 +438,8 @@ public class ShaderTreeTest {
 
 	@Test
 	public void aCallMeansTheHeadsThatTakeAsManyArguments() {
-		String text = "float pick(float x);\nfloat pick(vec2 a) { return a.y; }\n" +
+		String text = "float pick(float);\nfloat early = pick(1.0);\n" +
+				"float pick(vec2 a) { return a.y; }\n" +
 				"float pick(float x, float y) { return x; }\n" +
 				"float pick(float x) { return x; }\n" +
 				"float a = pick(1.0) + pick(1.0, 2.0) + pick();\n";
@@ -440,14 +449,19 @@ public class ShaderTreeTest {
 		int two = text.indexOf("pick(float x, float y)");
 		int last = text.indexOf("pick(float x) {");
 		// The name in a head is that head.
+		assertEquals("DECLARED " + first, meanings(tree, first));
 		assertEquals("DECLARED " + vector, meanings(tree, vector));
 		assertEquals("DECLARED " + last, meanings(tree, last));
+		// A prototype and the definition with its parameters, names
+		// apart, are one function: a call means the definition, also
+		// one that comes later.
+		assertEquals("DECLARED " + last, meanings(tree, text.indexOf("pick(1.0);")));
 		// Which of the forms with one parameter is meant, the types
-		// would say: all of them. With no form that fits, every head.
-		assertEquals("DECLARED " + first + ", DECLARED " + vector + ", DECLARED " +
-				last, meanings(tree, text.indexOf("pick(1.0) +")));
+		// would say: all of them. With no form that fits, every one.
+		assertEquals("DECLARED " + last + ", DECLARED " + vector,
+				meanings(tree, text.indexOf("pick(1.0) +")));
 		assertEquals("DECLARED " + two, meanings(tree, text.indexOf("pick(1.0, ")));
-		assertEquals(4, tree.meanings(text.indexOf("pick();")).size());
+		assertEquals(3, tree.meanings(text.indexOf("pick();")).size());
 	}
 
 	@Test
@@ -471,6 +485,18 @@ public class ShaderTreeTest {
 		ShaderTree.Meaning pick = ShaderTree.read(text).meanings(
 				text.indexOf("PICK;")).get(0);
 		assertTrue(pick.guess && pick.start == text.indexOf("PICK red"));
+		// A driver may define a name with two underscores: what hangs
+		// on it is a guess. What an include guard guards is none.
+		text = "#ifndef __FAST__\nfloat slow;\n#endif\nfloat a = slow;\n";
+		ShaderTree.Meaning slow = ShaderTree.read(text).meanings(
+				text.indexOf("slow;\n", 30)).get(0);
+		assertTrue(slow.guess && slow.start == text.indexOf("slow"));
+		text = text.replace("__\n", "__\n#define __FAST__\n");
+		slow = ShaderTree.read(text).meanings(text.indexOf("slow;\n", 50)).get(0);
+		assertTrue(!slow.guess && slow.start == text.indexOf("slow"));
+		assertEquals("NOT_DECLARED", meanings(ShaderTree.read(text), 10));
+		assertEquals("MACRO " + text.indexOf("__FAST__", 12), meanings(
+				ShaderTree.read(text + "#ifdef __FAST__\n"), text.length() + 8));
 	}
 
 	private static String meanings(ShaderTree tree, int offset) {

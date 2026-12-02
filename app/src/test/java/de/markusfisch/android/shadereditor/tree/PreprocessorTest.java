@@ -134,6 +134,28 @@ public class PreprocessorTest {
 	}
 
 	@Test
+	public void aNameWithTwoUnderscoresIsNotDefinedAndAGuess() {
+		// As Mesa compiles it; a driver may define it.
+		for (String asks : new String[]{"#ifndef __FAST__\na;\n#else\nb;",
+				"#if !defined(__FAST__)\na;\n#else\nb;",
+				"#ifdef __FAST__\nb;\n#else\na;"}) {
+			Compiled c = new Compiled(asks + "\n#endif\nx;");
+			assertEquals(asks, "a ; x ;", c.text());
+			assertTrue(asks, c.doubts(Preprocessor.UNDECIDED_CONDITION));
+			assertTrue(asks, c.flagged(RawTokens.UNDECIDED).matches(
+					"# if.* a ;.* # endif"));
+			assertEquals(asks, "b ;", c.flagged(RawTokens.OFF));
+		}
+		// An include guard asks nothing of a driver: its first line
+		// defines the name. The second time the file is left out.
+		String guarded = "#ifndef __LIB__\n#define __LIB__\nfloat lib;\n#endif\n";
+		Compiled c = new Compiled(guarded + guarded + "x;");
+		assertEquals("float lib ; x ;", c.text());
+		assertEquals(0, c.preprocessor.doubts.size);
+		assertEquals("", c.flagged(RawTokens.UNDECIDED));
+	}
+
+	@Test
 	public void whatAnUndecidedConditionalDefinesIsAGuess() {
 		String start = "#define A 1\n#ifdef GL_X\n#define B 1\n#undef A\n#else\n" +
 				"#define C 2\n#endif\n";
