@@ -39,7 +39,10 @@ final class Lexer {
 	// Those of them another character may make a longer operator of.
 	private static final String GROWING = "<>+-*/%&|^=!#";
 
-	private final CharSequence text;
+	// A String and no CharSequence: every character is read through it,
+	// and on Android 6 a call through the interface costs ten times
+	// the read.
+	private final String text;
 	private final int length;
 	private final int base;
 	private final Symbols symbols;
@@ -61,10 +64,11 @@ final class Lexer {
 
 	/**
 	 * @param from where to start: the start of the text, or behind a
-	 *             ";" or "}" that is not in a directive line
+	 *             token that is not in a directive line and is a ";"
+	 *             or "}" or has a gap behind it
 	 * @param out  receives the tokens, with offsets from there
 	 */
-	Lexer(CharSequence text, int from, Symbols symbols, RawTokens out) {
+	Lexer(String text, int from, Symbols symbols, RawTokens out) {
 		this.text = text;
 		this.symbols = symbols;
 		this.out = out;
@@ -342,12 +346,12 @@ final class Lexer {
 	}
 
 	// The token [start, end) as it reads with its lines joined.
-	private CharSequence unjoined(int start, int end) {
+	private String unjoined(int start, int end) {
 		joinedSpelling.setLength(0);
 		for (int i = past(start, true); i < end; i = past(i + 1, true)) {
 			joinedSpelling.append(text.charAt(i));
 		}
-		return joinedSpelling;
+		return joinedSpelling.toString();
 	}
 
 	private static boolean isNameStart(char c) {

@@ -58,7 +58,10 @@ final class Preprocessor {
 
 	// Tokens that the expansions of one reading may make, and those of
 	// one invocation in the text; how deep arguments may nest; and how
-	// many tokens an invocation's arguments may have.
+	// many tokens an invocation's arguments may have. The first is
+	// the same for every text: it bounds what a reading holds in
+	// memory, and a budget that grew with the text would be another
+	// for every piece at every key.
 	static final int BUDGET = 1 << 20;
 	private static final int INVOCATION = 1 << 17;
 	private static final int NESTING = 32;
@@ -141,6 +144,13 @@ final class Preprocessor {
 	}
 
 	/**
+	 * With this many compiled tokens {@link #run} stops at the next
+	 * place between two tokens of the text, wherever that is.
+	 */
+	int stopAt = Integer.MAX_VALUE;
+	/** How many tokens were compiled when the last directive was run; -1 for none. */
+	int directiveAt = -1;
+	/**
 	 * Every #define and #undef line that was compiled, in order; and
 	 * for one in a conditional that could not be decided, compiled or
 	 * not, what its name is guessed to be behind it.
@@ -155,8 +165,9 @@ final class Preprocessor {
 	 */
 	final Ints invocations = new Ints();
 	/**
-	 * How many tokens expansions may still make. Who reads a text in
-	 * several runs hands on what one run leaves to the next.
+	 * How many tokens expansions may make. Who reads a text in several
+	 * parts gives each what the parts before it have left
+	 * ({@link #spent}).
 	 */
 	int budget = BUDGET;
 	/** Whether an invocation was left as written for the budget. */
@@ -187,6 +198,10 @@ final class Preprocessor {
 	private int bracesBefore;
 	private int bracketsBefore;
 	private int nesting;
+	// How many tokens expansions have made; and pairs: a raw token the
+	// text may invoke a macro with, and how many they had made before.
+	private int spent;
+	private final Ints spentBefore = new Ints();
 	// Whether a macro that is only a guess was expanded.
 	private boolean guessed;
 	// The hide set of the parenthesis that closed the last arguments.
@@ -211,6 +226,16 @@ final class Preprocessor {
 		return next;
 	}
 
+	/** How many tokens the expansions in the first count raw tokens made. */
+	int spent(int count) {
+		int spent = this.spent;
+		for (int i = spentBefore.size - 2; i >= 0 &&
+				spentBefore.at[i] >= count; i -= 2) {
+			spent = spentBefore.at[i + 1];
+		}
+		return spent;
+	}
+
 	/**
 	 * Reads on to where an item of the program may end: behind a "}"
 	 * that closes the outermost brace, or behind a ";" outside every
@@ -219,12 +244,17 @@ final class Preprocessor {
 	 * spans a function. False if the text ends first.
 	 *
 	 * This is only where to try: whether an item does end there is
-	 * for the parser to say.
+	 * for the parser to say. So that it gets to say it in a block
+	 * whose brace is not closed, reading also stops once
+	 * {@link #stopAt} tokens are compiled.
 	 */
 	boolean run() {
 		while (true) {
 			Piece piece = pending.pollFirst();
 			if (piece == null) {
+				if (out.size >= stopAt) {
+					return true;
+				}
 				if (!has(next)) {
 					return false;
 				}
@@ -240,7 +270,16 @@ final class Preprocessor {
 					continue;
 				}
 				int symbol = raw.symbol[i];
-				if (raw.kind[i] != RawTokens.NAME || !isSpecial(symbol)) {
+				boolean name = raw.kind[i] == RawTokens.NAME;
+				allowance = Math.min(budget - spent, INVOCATION);
+				// With nothing left a macro is left as it is written,
+				// and there is nothing to go back to.
+				boolean left = allowance == 0 && name && env.macro(symbol) != null;
+				if (left) {
+					starved = true;
+					doubt(i, TOO_LARGE);
+				}
+				if (!name || left || !isSpecial(symbol)) {
 					out.add(symbol, raw.kind[i], i, -1);
 					if (compiled(symbol)) {
 						boundary = false;
@@ -248,7 +287,8 @@ final class Preprocessor {
 					}
 					continue;
 				}
-				allowance = Math.min(budget, INVOCATION);
+				spentBefore.add(i);
+				spentBefore.add(spent);
 				invoked = i;
 				compiledBefore = out.size;
 				doubtsBefore = doubts.size;
@@ -266,10 +306,10 @@ final class Preprocessor {
 				out.truncate(compiledBefore);
 				doubts.size = doubtsBefore;
 				invocations.size = invocationsBefore;
+				starved = true;
 				braces = bracesBefore;
 				brackets = bracketsBefore;
 				next = invoked + 1;
-				starved = true;
 				doubt(invoked, TOO_LARGE);
 				out.add(raw.symbol[invoked], RawTokens.NAME, invoked, -1);
 				compiled(raw.symbol[invoked]);
@@ -289,7 +329,7 @@ final class Preprocessor {
 	// Counts tokens an expansion makes against what it may make.
 	private void charge(int tokens) {
 		allowance -= tokens;
-		budget = Math.max(0, budget - tokens);
+		spent = Math.min(budget, spent + tokens);
 		if (allowance < 0) {
 			throw new TooLarge();
 		}
@@ -447,7 +487,7 @@ final class Preprocessor {
 		if (piece.raw >= 0) {
 			out.add(piece.symbol, piece.kind, piece.raw, piece.via);
 		} else {
-			out.add(piece.symbol, piece.kind, piece.macro, piece.index,
+			out.add(piece.symbol, piece.kind, piece.macro.name, piece.index,
 					piece.via);
 		}
 		compiled(piece.symbol);
@@ -587,6 +627,7 @@ final class Preprocessor {
 			++end;
 		}
 		next = end;
+		directiveAt = out.size;
 		int word = end > hash + 1 ? raw.symbol[hash + 1] : -1;
 		boolean compiling = env.compiling();
 		// Whether the line itself is compiled: a conditional's lines
@@ -752,7 +793,7 @@ final class Preprocessor {
 			i = name + (paren ? 1 : 0);
 		}
 		condition = new ArrayList<>();
-		allowance = Math.min(budget, INVOCATION);
+		allowance = Math.min(budget - spent, INVOCATION);
 		guessed = false;
 		unknown = false;
 		malformed = from >= end;
