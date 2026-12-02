@@ -197,8 +197,9 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
-					public void open(@NonNull ProjectPath path, int line) {
-						files.openAt(path, line);
+					public void open(@NonNull ProjectPath path, int line,
+							int column) {
+						files.openAt(path, line, column);
 					}
 
 					@Override
@@ -329,7 +330,7 @@ public final class LibraryScreen implements ShaderScreen {
 				backTunes);
 		editorFragment.setOnErrorSelectedListener((file, line) -> {
 			if (file != null) {
-				files.openAt(file, line);
+				files.openAt(file, line, -1);
 			} else {
 				editorFragment.navigateToLine(line);
 			}

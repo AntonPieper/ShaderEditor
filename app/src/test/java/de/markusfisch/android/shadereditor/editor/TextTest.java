@@ -52,6 +52,18 @@ public class TextTest {
 		assertEquals(1, text.lineOf(2));
 	}
 
+	// A jump lands on a name: its column of its line, and at the end of
+	// a line that became shorter since the name was found there.
+	@Test
+	public void offsetOfAColumnStaysInItsLine() {
+		Text text = Text.of("float disc(vec2 p);\n\tfloat d;\n");
+		assertEquals(6, text.offsetOf(0, 6));
+		assertEquals("disc", text.substring(6, 10));
+		assertEquals(21, text.offsetOf(1, 1));
+		assertEquals(29, text.offsetOf(1, 40));
+		assertEquals(30, text.offsetOf(2, 3));
+	}
+
 	@Test
 	public void crLfAndLoneCrEndLines() {
 		assertText("a\nb\nc\n\nd", Text.of("a\r\nb\rc\n\r\nd"));

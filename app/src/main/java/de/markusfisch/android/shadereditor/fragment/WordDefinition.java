@@ -193,7 +193,8 @@ final class WordDefinition {
 			case JUMP -> {
 				BuiltTrees.Place place = definition.places().get(0);
 				String to = place.file().toString();
-				host.jump(to.equals(file) ? null : to, place.line() + 1, null);
+				host.jump(to.equals(file) ? null : to, place.line() + 1,
+						place.start(), null);
 				// On its own declaration, so the move is not silent.
 				if (doubt != null || step == Step.USES) {
 					tell(doubt != null ? doubt
@@ -242,7 +243,7 @@ final class WordDefinition {
 		UsesSheet sheet = new UsesSheet(context,
 				ShaderEditorApp.preferences.getFont(), place -> host.jump(
 				place.file().equals(file) ? null : place.file(),
-				place.line() + 1, null));
+				place.line() + 1, place.column(), null));
 		sheet.setOnDismiss(() -> view.post(() -> host.refocus(keyboard)));
 		sheet.show(new UsesSheet.Content(word, file, groups, 0, false, false));
 		String count = context.getResources().getQuantityString(

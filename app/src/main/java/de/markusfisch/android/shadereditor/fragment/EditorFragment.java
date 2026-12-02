@@ -679,6 +679,11 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		editor.navigateToLine(lineNumber);
 	}
 
+	/** Put the caret at column, from 0, of line, from 1, or in it for -1. */
+	public void navigateTo(int line, int column) {
+		editor.navigateTo(line, column);
+	}
+
 	/**
 	 * The file just shown was opened from a line of another, with its
 	 * caret where it was: a screen reader hears the line it is on.
