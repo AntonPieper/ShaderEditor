@@ -1257,6 +1257,8 @@ public class CodeView extends View {
 
 	// Whether the last Alt+Left pressed went back.
 	private boolean wentBack;
+	// Where a click with Ctrl on a name went down, else -1.
+	private int ctrlClick = -1;
 
 	// The keys of other editors for a name: F12 Definition, Shift+F12
 	// Uses, F2 Rename, Ctrl+Q the docs, Alt+Left back, where the way back has a place,
@@ -1266,7 +1268,8 @@ public class CodeView extends View {
 		boolean ctrl = event.isCtrlPressed();
 		boolean alt = event.isAltPressed();
 		boolean once = event.getRepeatCount() == 0;
-		if (keyCode == KeyEvent.KEYCODE_F12 && !ctrl && !alt) {
+		if (keyCode == KeyEvent.KEYCODE_F12 && !ctrl && !alt &&
+				(shift || names.listsUses())) {
 			if (once && shift) {
 				names.uses(false);
 			} else if (once) {
@@ -2484,15 +2487,13 @@ public class CodeView extends View {
 					dragging = 0;
 					contextClick(x, y);
 					return true;
-				} else if (names() != null && (event.getMetaState() &
-						KeyEvent.META_CTRL_ON) != 0) {
-					// With Ctrl held: to where the name is declared.
-					dragging = 0;
-					select(offset, offset);
-					names.definition();
-					return true;
 				}
 				click(event, offset);
+				// A click with Ctrl alone on a name goes where it is
+				// declared, when the button comes up where it went down.
+				ctrlClick = (event.getMetaState() & (KeyEvent.META_CTRL_ON |
+						KeyEvent.META_SHIFT_ON)) == KeyEvent.META_CTRL_ON &&
+						onName(x, offset) ? offset : -1;
 				return true;
 			case MotionEvent.ACTION_MOVE:
 				if (dragging == DRAG_MOUSE) {
@@ -2502,12 +2503,36 @@ public class CodeView extends View {
 				}
 				return true;
 			case MotionEvent.ACTION_UP:
+				Document.Selection selection = document.selection();
+				if (ctrlClick > -1 && selection.isEmpty() &&
+						selection.head() == ctrlClick && names() != null &&
+						names.listsUses()) {
+					names.definition();
+				}
+				// Fall through.
 			case MotionEvent.ACTION_CANCEL:
+				ctrlClick = -1;
 				dragging = 0;
 				return true;
 			default:
 				return false;
 		}
+	}
+
+	// Whether x falls in a character of a name in the line of offset,
+	// the end of a character nearest x.
+	private boolean onName(float x, int offset) {
+		Text text = document.text();
+		int n = text.lineOf(offset);
+		int i = offset - text.lineStart(n);
+		if (x + getScrollX() - textLeft(text.lineCount()) <
+				layoutOf(n).xOf(i)) {
+			--i;
+		}
+		String line = text.line(n);
+		return i >= 0 && i < line.length() &&
+				(Character.isLetterOrDigit(line.charAt(i)) ||
+						line.charAt(i) == '_');
 	}
 
 	private void click(MotionEvent event, int offset) {

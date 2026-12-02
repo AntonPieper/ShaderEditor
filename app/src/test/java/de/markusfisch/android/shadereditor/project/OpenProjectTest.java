@@ -172,6 +172,26 @@ public class OpenProjectTest {
 		assertNull(definition);
 	}
 
+	// A file another app changed shows what storage has once it is
+	// opened, though no generation counts that: what a name means is
+	// read from it then too.
+	@Test
+	public void aNameMeansWhatAFileOpenedSays() throws IOException {
+		write("main.frag", "#include \"lib.glsl\"\n" +
+				"void main() { gl_FragColor = vec4(shade()); }\n");
+		write("lib.glsl", "float shade() { return 1.0; }\n");
+		OpenProject project = open();
+		BuiltTrees.Definition definition = await(done -> project.definition(
+				BuiltinNames.ALL, path("main.frag"), 1, 34, done));
+		assertEquals(0, definition.places().get(0).line());
+
+		write("lib.glsl", "// changed\nfloat shade() { return 1.0; }\n");
+		document(project, "lib.glsl");
+		definition = await(done -> project.definition(BuiltinNames.ALL,
+				path("main.frag"), 1, 34, done));
+		assertEquals(1, definition.places().get(0).line());
+	}
+
 	// A hidden file the build includes is read, as the build reads it; a
 	// file an include names that is not there is no file left unread,
 	// one that is too large to read is.

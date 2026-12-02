@@ -150,6 +150,8 @@ final class CodeViewSourceEditor implements SourceEditor {
 	// The call the strip shows, or null.
 	@Nullable
 	private SignatureView.Signature signature;
+	// Where the name it calls is written.
+	private int callAt;
 	// The fixes of the error row, where docs are.
 	@Nullable
 	private final FileFixes fixes;
@@ -204,8 +206,25 @@ final class CodeViewSourceEditor implements SourceEditor {
 				}
 
 				@Override
-				public void definition(@NonNull String word) {
-					definition.go(word);
+				public int at(@NonNull String word) {
+					Document.Selection selection = document.selection();
+					Text text = document.text();
+					int start = selection.start();
+					int n = text.lineOf(start);
+					int lineStart = text.lineStart(n);
+					if (word.equals(nameAt(styles.runs(n).line(),
+							start - lineStart, lineStart)) &&
+							(selection.isEmpty() || word.equals(text.substring(
+									start, selection.end())))) {
+						return start;
+					}
+					return signature != null &&
+							word.equals(signature.name()) ? callAt : -1;
+				}
+
+				@Override
+				public void definition(@NonNull String word, int offset) {
+					definition.go(word, offset);
 				}
 
 				// The call the caret is in can be shown now.
@@ -1013,7 +1032,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 		public void definition() {
 			String word = name();
 			if (word != null) {
-				definition.go(word);
+				definition.go(word, document.selection().head());
 			}
 		}
 
@@ -1072,6 +1091,8 @@ final class CodeViewSourceEditor implements SourceEditor {
 			Syntax.Call call = styles.syntax().call(
 					n -> styles.runs(n).line(), line, column);
 			if (call != null) {
+				callAt = document.text().lineStart(call.line()) +
+						call.start();
 				// The form by the types of the arguments before the
 				// caret: read from the tokens the call was found in.
 				Analysis analysis = view.getAnalysis();

@@ -65,10 +65,17 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 		int offset();
 
 		/**
-		 * Go where word, the name at the caret, is declared, as the
-		 * syntax trees of what runs say it.
+		 * Where word, which a sheet is about, is written: the name at
+		 * the caret, a name selected, or the call the caret is in; -1
+		 * for nowhere known, as for a completion not written yet.
 		 */
-		void definition(@NonNull String word);
+		int at(@NonNull String word);
+
+		/**
+		 * Go where word, the name written at offset, is declared, as
+		 * the syntax trees of what runs say it.
+		 */
+		void definition(@NonNull String word, int offset);
 
 		/** The docs are read: what waited for them can be asked again. */
 		void onDocsRead();
@@ -116,6 +123,8 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 	private final Host host;
 	private final Handler handler = new Handler(Looper.getMainLooper());
 	private boolean reading;
+	// Where the word of the sheet is written, -1 for nowhere known.
+	private int at = -1;
 	// The word to explain once the docs are read.
 	@Nullable
 	private String asked;
@@ -260,10 +269,11 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 
 	@Override
 	public void lookUp(@NonNull String word) {
+		at = host.at(word);
 		UniformDef uniform = UNIFORMS.get(word);
 		if (uniform != null && !isLocal(host.declared(), host.offset(),
 				word)) {
-			showUniform(uniform);
+			showUniform(uniform, !declared(word).isEmpty());
 		} else if (!declared(word).isEmpty()) {
 			showDeclared(declared(word));
 		} else if (GlslWords.style(word, 0, word.length()) ==
@@ -277,6 +287,26 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 		} else {
 			readDocs(word);
 		}
+	}
+
+	/**
+	 * Explain word as the trees of what runs see it: one of the app's
+	 * uniforms, declared or not, or the language's, with no Definition,
+	 * which would come back here. Returns false for a name without docs.
+	 */
+	boolean explain(@NonNull String word, boolean declared) {
+		at = -1;
+		UniformDef uniform = UNIFORMS.get(word);
+		if (uniform != null) {
+			showUniform(uniform, declared);
+		} else if (docs == null) {
+			readDocs(word);
+		} else if (docs.lookup(word) == null) {
+			return false;
+		} else {
+			showBuiltin(word);
+		}
+		return true;
 	}
 
 	// Reads the docs off the main thread, once, and then explains
@@ -338,11 +368,10 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 				null);
 	}
 
-	private void showUniform(@NonNull UniformDef uniform) {
+	private void showUniform(@NonNull UniformDef uniform, boolean declared) {
 		Context context = view.getContext();
 		String name = uniform.getName();
 		String statement = statement(uniform);
-		boolean declared = !declared(name).isEmpty();
 		show(new DocsSheet.Content(name,
 						context.getString(R.string.docs_kind_versions,
 								context.getString(R.string.docs_builtin_uniform),
@@ -424,10 +453,12 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 			};
 		}
 		// Where a name is declared the sheet does not say: the trees
-		// of what runs know it, and Definition asks them.
-		sheet.setActions(name != null && host.offersUses()
+		// of what runs know it, and Definition asks them where the
+		// name is written, if the sheet knows that.
+		int from = at;
+		sheet.setActions(name != null && from >= 0 && host.offersUses()
 				? view.getContext().getString(R.string.definition) : null,
-				() -> host.definition(name), uses, rename);
+				() -> host.definition(name, from), uses, rename);
 		sheet.setOnDismiss(() -> {
 			if (!handedOn[0]) {
 				view.post(() -> refocus(keyboard));
@@ -619,7 +650,7 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 				context.getString(R.string.definition),
 				R.drawable.ic_arrow_forward,
 				context.getString(R.string.a11y_definition_of, word),
-				() -> host.definition(word));
+				() -> host.definition(word, host.offset()));
 	}
 
 	// "name(a, b)".

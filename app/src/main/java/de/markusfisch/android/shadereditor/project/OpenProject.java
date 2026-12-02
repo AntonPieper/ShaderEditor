@@ -388,11 +388,14 @@ public final class OpenProject {
 	private List<HostDirectives.Reference> references = List.of();
 	// What ran when the files used were built.
 	private ProjectPath usedFor;
-	// The syntax trees of what runs and the generation they were read
-	// at. Only tasks of the worker touch them: trees are read again
-	// from the ones before, by one thread at a time.
+	// The syntax trees of what runs, the generation they were read at
+	// and the texts of the documents then: a file opened shows what
+	// storage has, which no generation counts. Only tasks of the worker
+	// touch them: trees are read again from the ones before, by one
+	// thread at a time.
 	private BuiltTrees trees;
 	private int treesAt = -1;
+	private Map<ProjectPath, Text> treesOf;
 	private ProjectPath running;
 	private ProjectPath shown;
 	// The file chosen to run, and when the project was opened as the
@@ -1943,13 +1946,15 @@ public final class OpenProject {
 			int column, Callback<BuiltTrees.Definition> done) {
 		int generation = this.generation;
 		ProjectPath entry = running;
-		Edited edited = new Edited(snapshot(), journaled());
+		Map<ProjectPath, Text> snapshot = snapshot();
+		Edited edited = new Edited(snapshot, journaled());
 		worker.execute(() -> {
-			if (treesAt != generation) {
+			if (treesAt != generation || !snapshot.equals(treesOf)) {
 				RenderPlan plan = entry == null ? null : Preparation.prepare(
 						edited, entry, ProjectLimits.DEFAULT, builtins).plan();
 				trees = plan == null ? null : BuiltTrees.of(plan, trees);
 				treesAt = generation;
+				treesOf = snapshot;
 			}
 			BuiltTrees.Definition definition = trees == null ? null
 					: trees.definition(path, line, column);

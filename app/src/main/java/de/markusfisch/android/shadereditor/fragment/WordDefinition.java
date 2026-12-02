@@ -55,21 +55,25 @@ final class WordDefinition {
 		this.docs = docs;
 	}
 
-	/** Go where word, the name at the caret, is declared. */
-	void go(@NonNull String word) {
+	/** Go where word, the name written at offset, is declared. */
+	void go(@NonNull String word, int offset) {
 		FileLinks links = host.links();
 		if (links == null) {
 			return;
 		}
 		Document document = host.document();
 		Text text = document.text();
-		int offset = document.selection().head();
+		Document.Selection selection = document.selection();
 		int line = text.lineOf(offset);
 		int column = offset - text.lineStart(line);
 		String file = links.file().toString();
 		links.definition(line, column, definition -> {
-			// Not for a file that is no longer the one shown.
-			if (view.isAttachedToWindow() && host.document() == document) {
+			// Not for a file that is no longer the one shown, nor once
+			// its text or the caret moved on, also within one edit of
+			// a keyboard, which counts no change of text until it ends.
+			if (view.isAttachedToWindow() && host.document() == document &&
+					document.text() == text &&
+					document.selection().equals(selection)) {
 				show(word, file, line, column, definition);
 			}
 		});
@@ -112,10 +116,20 @@ final class WordDefinition {
 				: null;
 		switch (step(definition, file, line, column,
 				WordDocs.uniform(word) != null)) {
-			case LOOK_UP -> docs.lookUp(word);
+			// What the trees say, not what the docs would find in
+			// the text, which knows no #if.
+			case LOOK_UP -> {
+				if (!docs.explain(word,
+						definition.why() == BuiltTrees.Why.LANGUAGE)) {
+					tell(context.getString(R.string.definition_builtin, word));
+				}
+			}
 			case USES -> docs.uses(word, false);
 			case LIST -> list(word, file, definition.places(), doubt);
-			case TELL -> tell(context.getString(why(definition), word));
+			case TELL -> {
+				String why = context.getString(why(definition), word);
+				tell(doubt == null ? why : why + ". " + doubt);
+			}
 			case JUMP -> {
 				BuiltTrees.Place place = definition.places().get(0);
 				String to = place.file().toString();
