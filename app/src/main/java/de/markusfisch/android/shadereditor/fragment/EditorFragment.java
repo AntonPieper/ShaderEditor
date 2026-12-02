@@ -689,6 +689,13 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		}
 	}
 
+	/** A file is opened from a line of another, or that ended. */
+	public void arriving(boolean arriving) {
+		if (editor.getView() instanceof CodeView code) {
+			code.arriving(arriving);
+		}
+	}
+
 
 	public String getText() {
 		// Before the view is made, the text it will show.
