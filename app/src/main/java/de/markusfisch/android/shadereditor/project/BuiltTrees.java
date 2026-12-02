@@ -6,6 +6,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.project.legacy.LegacyShaderConverter;
 import de.markusfisch.android.shadereditor.tree.ShaderTree;
 import de.markusfisch.android.shadereditor.tree.ShaderTree.Meaning;
 
@@ -170,6 +171,39 @@ public final class BuiltTrees {
 		return new Definition(new ArrayList<>(places),
 				places.isEmpty() ? why : null, guess,
 				orLanguage || (language && !places.isEmpty()));
+	}
+
+	/**
+	 * Return what the name written in a 0-based line of written, the
+	 * lines of a shader of the database, at column means in the build
+	 * of conversion, its conversion: the lines go through its line map
+	 * both ways. Null where the conversion changed the line before
+	 * column, or did not keep it.
+	 */
+	public Definition definition(LegacyShaderConverter.Result conversion,
+			List<String> written, int line, int column) {
+		List<Integer> lines = conversion.lines();
+		List<String> converted = SourceText.lines(conversion.shader());
+		for (int n = 0; n < lines.size(); ++n) {
+			if (lines.get(n) != line + 1 ||
+					!converted.get(n).regionMatches(0, written.get(line), 0, column)) {
+				continue;
+			}
+			Definition asked = definition(LegacyShaderConverter.SHADER, n, column);
+			List<Place> places = new ArrayList<>();
+			for (Place place : asked.places) {
+				int to = place.file().equals(LegacyShaderConverter.SHADER)
+						? conversion.originalLine(place.line() + 1) : 0;
+				if (to > 0) {
+					places.add(new Place(place.file(), to - 1, place.start(),
+							place.end(), written.get(to - 1)));
+				}
+			}
+			// Declared only where the conversion wrote: the app has it.
+			return new Definition(places, places.isEmpty() && asked.why == null
+					? Why.LANGUAGE : asked.why, asked.guess, asked.orLanguage);
+		}
+		return null;
 	}
 
 	// Of two reasons, the one to tell: what cannot be told comes before

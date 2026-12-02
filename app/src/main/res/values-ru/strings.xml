@@ -554,9 +554,11 @@
 	<string name="definition_or_language">%1$s can also be the built-in one here</string>
 	<string name="definition_unbuilt">Cannot find %1$s until the shader\'s files fit together</string>
 	<string name="definition_not_compiled">%1$s is not compiled here</string>
+	<string name="definition_not_compiled_guess">%1$s may not be compiled here: an #if only the device decides</string>
 	<string name="definition_broken">Cannot tell where %1$s is declared while the code has errors</string>
 	<string name="definition_unknown_type">Cannot tell which type %1$s belongs to</string>
 	<string name="definition_none">%1$s is not declared</string>
+	<string name="definition_none_guess">%1$s may be declared in an #if only the device decides</string>
 	<string name="definition_builtin">%1$s is built in</string>
 	<string name="a11y_completion_function">%1$s, function</string>
 	<string name="a11y_signature">%1$s, argument %2$d of %3$d, %4$s</string>

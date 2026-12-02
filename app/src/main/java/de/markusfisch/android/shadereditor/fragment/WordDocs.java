@@ -86,10 +86,7 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 		 */
 		void addUniforms(@NonNull List<String> statements);
 
-		/**
-		 * Whether Uses can list the places of a name, and Definition
-		 * go to where it is declared: in a folder.
-		 */
+		/** Whether Uses can list the places of a name: in a folder. */
 		boolean offersUses();
 
 		/**
@@ -123,6 +120,9 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 	private final Host host;
 	private final Handler handler = new Handler(Looper.getMainLooper());
 	private boolean reading;
+	// What runs when the docs, once read, lack the word asked.
+	@Nullable
+	private Runnable unexplained;
 	// Where the word of the sheet is written, -1 for nowhere known.
 	private int at = -1;
 	// The word to explain once the docs are read.
@@ -292,21 +292,23 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 	/**
 	 * Explain word as the trees of what runs see it: one of the app's
 	 * uniforms, declared or not, or the language's, with no Definition,
-	 * which would come back here. Returns false for a name without docs.
+	 * which would come back here. none runs for a name without docs,
+	 * also once the docs are read.
 	 */
-	boolean explain(@NonNull String word, boolean declared) {
+	void explain(@NonNull String word, boolean declared,
+			@NonNull Runnable none) {
 		at = -1;
 		UniformDef uniform = UNIFORMS.get(word);
 		if (uniform != null) {
 			showUniform(uniform, declared);
 		} else if (docs == null) {
 			readDocs(word);
+			unexplained = none;
 		} else if (docs.lookup(word) == null) {
-			return false;
+			none.run();
 		} else {
 			showBuiltin(word);
 		}
-		return true;
 	}
 
 	// Reads the docs off the main thread, once, and then explains
@@ -314,6 +316,7 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 	private void readDocs(@Nullable String word) {
 		if (word != null) {
 			asked = word;
+			unexplained = null;
 		}
 		if (reading) {
 			return;
@@ -325,11 +328,17 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 			handler.post(() -> {
 				reading = false;
 				String explain = asked;
+				Runnable none = unexplained;
 				asked = null;
+				unexplained = null;
 				if (read != null) {
 					docs = read;
 					if (explain != null && view.isAttachedToWindow()) {
-						showBuiltin(explain);
+						if (none != null && docs.lookup(explain) == null) {
+							none.run();
+						} else {
+							showBuiltin(explain);
+						}
 					}
 					host.onDocsRead();
 				}
@@ -456,7 +465,7 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 		// of what runs know it, and Definition asks them where the
 		// name is written, if the sheet knows that.
 		int from = at;
-		sheet.setActions(name != null && from >= 0 && host.offersUses()
+		sheet.setActions(name != null && from >= 0
 				? view.getContext().getString(R.string.definition) : null,
 				() -> host.definition(name, from), uses, rename);
 		sheet.setOnDismiss(() -> {
@@ -596,9 +605,9 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 	/**
 	 * What the strip shows for word, a name the caret rests in, see
 	 * {@link NameView.Name}: how it is declared, as far as the editor
-	 * knows, and Definition in a folder; for a built-in or an app
-	 * uniform the file lacks, no action. A tap on the form looks it
-	 * up. Null while the docs a built-in needs are read.
+	 * knows, and Definition; for a built-in or an app uniform the
+	 * file lacks, no action. A tap on the form looks it up. Null while
+	 * the docs a built-in needs are read.
 	 */
 	@Nullable
 	NameView.Name name(@NonNull String word) {
@@ -642,7 +651,7 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 				? context.getString(R.string.a11y_takes_nothing, word)
 				: context.getString(R.string.a11y_takes, word,
 				list(context, parameters));
-		if (!listsUses(word)) {
+		if (!definable(word)) {
 			return new NameView.Name(word, form, spoken, open, null, 0, null,
 					null);
 		}
@@ -690,9 +699,16 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 	 * of the file or the files around, or declared nowhere, in a folder.
 	 */
 	boolean listsUses(@NonNull String word) {
-		return host.offersUses() && (GlslWords.style(word, 0,
-				word.length()) == Style.IDENTIFIER ||
-				!declared(word).isEmpty());
+		return host.offersUses() && definable(word);
+	}
+
+	/**
+	 * Return whether word at the caret may be declared in the text: a
+	 * name of the file or the files around, or declared nowhere.
+	 */
+	boolean definable(@NonNull String word) {
+		return GlslWords.style(word, 0, word.length()) == Style.IDENTIFIER ||
+				!declared(word).isEmpty();
 	}
 
 	/**

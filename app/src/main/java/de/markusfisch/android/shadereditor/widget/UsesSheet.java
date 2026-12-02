@@ -295,9 +295,13 @@ public final class UsesSheet {
 		}
 	}
 
-	/** Say count where the sheet says how many places it lists. */
+	/**
+	 * Say count where the sheet says how many places it lists, and in
+	 * its title, which TalkBack reads as it opens.
+	 */
 	public void setCount(@NonNull String count) {
 		((TextView) view.findViewById(R.id.uses_count)).setText(count);
+		dialog.setTitle(content.word() + ". " + count);
 	}
 
 	private void setRenaming(boolean renaming) {

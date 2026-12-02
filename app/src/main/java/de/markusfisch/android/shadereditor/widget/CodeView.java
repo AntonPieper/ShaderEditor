@@ -128,6 +128,9 @@ public class CodeView extends View {
 		/** List its uses (Shift+F12), renaming at once (F2). */
 		void uses(boolean rename);
 
+		/** Whether it may be declared in the text: F12, a click with Ctrl. */
+		boolean definable();
+
 		/** Whether its uses can be listed, and whether renamed there. */
 		boolean listsUses();
 
@@ -1269,7 +1272,7 @@ public class CodeView extends View {
 		boolean alt = event.isAltPressed();
 		boolean once = event.getRepeatCount() == 0;
 		if (keyCode == KeyEvent.KEYCODE_F12 && !ctrl && !alt &&
-				(shift || names.listsUses())) {
+				(shift || names.definable())) {
 			if (once && shift) {
 				names.uses(false);
 			} else if (once) {
@@ -2448,8 +2451,9 @@ public class CodeView extends View {
 
 	// A click places the caret, a double click selects a word, with
 	// Shift held a click extends the selection; a drag after each
-	// selects by character or by word. A secondary click opens the
-	// context menu. A mouse shows no handles.
+	// selects by character or by word. A click with Ctrl on a name goes
+	// where it is declared. A secondary click opens the context menu.
+	// A mouse shows no handles.
 	private boolean mouse(MotionEvent event) {
 		if (document == null) {
 			return false;
@@ -2492,7 +2496,8 @@ public class CodeView extends View {
 				// A click with Ctrl alone on a name goes where it is
 				// declared, when the button comes up where it went down.
 				ctrlClick = (event.getMetaState() & (KeyEvent.META_CTRL_ON |
-						KeyEvent.META_SHIFT_ON)) == KeyEvent.META_CTRL_ON &&
+						KeyEvent.META_SHIFT_ON | KeyEvent.META_ALT_ON |
+						KeyEvent.META_META_ON)) == KeyEvent.META_CTRL_ON &&
 						onName(x, offset) ? offset : -1;
 				return true;
 			case MotionEvent.ACTION_MOVE:
@@ -2506,7 +2511,7 @@ public class CodeView extends View {
 				Document.Selection selection = document.selection();
 				if (ctrlClick > -1 && selection.isEmpty() &&
 						selection.head() == ctrlClick && names() != null &&
-						names.listsUses()) {
+						names.definable()) {
 					names.definition();
 				}
 				// Fall through.

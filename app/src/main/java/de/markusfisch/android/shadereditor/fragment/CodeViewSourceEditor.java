@@ -1053,6 +1053,12 @@ final class CodeViewSourceEditor implements SourceEditor {
 		}
 
 		@Override
+		public boolean definable() {
+			String word = name();
+			return word != null && docs.definable(word);
+		}
+
+		@Override
 		public boolean listsUses() {
 			String word = name();
 			return word != null && docs.listsUses(word);
