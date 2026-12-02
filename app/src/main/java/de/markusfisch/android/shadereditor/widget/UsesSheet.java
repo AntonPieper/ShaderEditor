@@ -144,7 +144,20 @@ public final class UsesSheet {
 		this.actions = actions;
 		view = LayoutInflater.from(context).inflate(R.layout.sheet_uses,
 				null);
-		dialog = new BottomSheetDialog(context);
+		dialog = new BottomSheetDialog(context) {
+			@Override
+			public void dismiss() {
+				// Out of touch mode the drag handle has the focus and lets
+				// it go as the sheet is taken off, to the first row, which
+				// TalkBack would read: a closing sheet gives no focus.
+				ViewGroup sheet = (ViewGroup) view;
+				int was = sheet.getDescendantFocusability();
+				sheet.setDescendantFocusability(
+						ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+				super.dismiss();
+				sheet.setDescendantFocusability(was);
+			}
+		};
 		word = view.findViewById(R.id.uses_word);
 		word.setTypeface(font);
 		ViewCompat.setAccessibilityHeading(word, true);
