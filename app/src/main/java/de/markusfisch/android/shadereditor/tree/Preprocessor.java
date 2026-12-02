@@ -22,17 +22,29 @@ import java.util.List;
  * expanding one is a doubt.
  *
  * An invocation whose parenthesis is not closed before the next
- * directive or the end of the text is a plain name. One with the
- * wrong number of arguments is expanded with what it has.
+ * directive, the end of the text or 4,096 tokens is a plain name. One
+ * with the wrong number of arguments is expanded with what it has.
  *
  * A macro whose text has "#" or "##" expands to nothing; GLSL ES has
  * neither operator.
  *
- * Expansion is that of the C preprocessor: arguments are expanded
- * before they are put in, the result is read again together with what
- * follows it, and a macro is not expanded inside its own expansion.
- * A name the lexer found inside a preprocessing number (GLUED_NAME) is
- * no macro, here as for the compiler.
+ * Expansions may make so many tokens and no more, each of them and
+ * all of a reading together ({@link #budget}). An invocation in the
+ * text that would go beyond is left as it is written, name and
+ * arguments, and what stands in its arguments is expanded by itself.
+ *
+ * Expansion is that of the C preprocessor: each argument is expanded
+ * once before it is put in, the result is read again together with
+ * what follows it, and a macro is not expanded inside its own
+ * expansion, until an invocation reads its closing parenthesis behind
+ * the end of that expansion. A name the lexer found inside a
+ * preprocessing number (GLUED_NAME) is no macro, here as for the
+ * compiler.
+ *
+ * Where compilers differ, it reads as Mesa does and writes down a
+ * doubt: the arguments of a name that came out of a macro are read
+ * on in the text only up to the end of the line; Mesa reads no
+ * further, the C preprocessor does.
  */
 final class Preprocessor {
 	// Why a token was not read as written; see doubts.
@@ -44,10 +56,22 @@ final class Preprocessor {
 	static final int BROKEN_DIRECTIVE = 6;
 	static final int GUESSED_MACRO = 7;
 
-	// Tokens one invocation in the text may expand to, and how deep
-	// arguments may nest, before it is left as it is.
-	private static final int BUDGET = 1 << 17;
+	// Tokens that the expansions of one reading may make, and those of
+	// one invocation in the text; how deep arguments may nest; and how
+	// many tokens an invocation's arguments may have.
+	static final int BUDGET = 1 << 20;
+	private static final int INVOCATION = 1 << 17;
 	private static final int NESTING = 32;
+	private static final int ARGUMENTS = 4096;
+
+	// An invocation would make more tokens than it may. It is only a
+	// way out of the expansion, so it takes no stack trace.
+	private static final class TooLarge extends RuntimeException {
+		@Override
+		public Throwable fillInStackTrace() {
+			return this;
+		}
+	}
 
 	// A token on its way through expansion.
 	private static final class Piece {
@@ -93,6 +117,27 @@ final class Preprocessor {
 			}
 			return false;
 		}
+
+		// The names that are in both.
+		static Hide both(Hide a, Hide b) {
+			Hide both = null;
+			for (; a != null; a = a.rest) {
+				if (has(b, a.name)) {
+					both = new Hide(a.name, both);
+				}
+			}
+			return both;
+		}
+
+		// The names of a and those of b.
+		static Hide plus(Hide a, Hide b) {
+			for (; b != null; b = b.rest) {
+				if (!has(a, b.name)) {
+					a = new Hide(b.name, a);
+				}
+			}
+			return a;
+		}
 	}
 
 	/**
@@ -102,10 +147,27 @@ final class Preprocessor {
 	int stopAt = Integer.MAX_VALUE;
 	/** How many tokens were compiled when the last directive was run; -1 for none. */
 	int directiveAt = -1;
-	/** Every #define and #undef line that was compiled, in order. */
+	/**
+	 * Every #define and #undef line that was compiled, in order; and
+	 * for one in a conditional that could not be decided, compiled or
+	 * not, what its name is guessed to be behind it.
+	 */
 	final List<Macro> definitions = new ArrayList<>();
 	/** Pairs: a raw token and why it was not read as written. */
 	final Ints doubts = new Ints();
+	/**
+	 * Pairs: the raw token that names a macro where the text invokes
+	 * it, and the last raw token of that invocation. An invocation
+	 * that expands to nothing has no compiled token to show for it.
+	 */
+	final Ints invocations = new Ints();
+	/**
+	 * How many tokens expansions may still make. Who reads a text in
+	 * several runs hands on what one run leaves to the next.
+	 */
+	int budget = BUDGET;
+	/** Whether an invocation was left as written for the budget. */
+	boolean starved;
 
 	private final Lexer lexer;
 	private final RawTokens raw;
@@ -121,10 +183,20 @@ final class Preprocessor {
 	private int braces;
 	private int brackets;
 	private boolean boundary;
-	private int budget;
+	// What the invocation being expanded may still make, and what to
+	// go back to if that is not enough: the raw token of its name and
+	// how much was compiled and written down before it.
+	private int allowance;
+	private int invoked;
+	private int compiledBefore;
+	private int doubtsBefore;
+	private int bracesBefore;
+	private int bracketsBefore;
 	private int nesting;
 	// Whether a macro that is only a guess was expanded.
 	private boolean guessed;
+	// The hide set of the parenthesis that closed the last arguments.
+	private Hide closer;
 
 	/**
 	 * @param raw receives the tokens of the text as the lexer reads
@@ -179,7 +251,7 @@ final class Preprocessor {
 					continue;
 				}
 				int symbol = raw.symbol[i];
-				if (raw.kind[i] != RawTokens.NAME || !expands(symbol)) {
+				if (raw.kind[i] != RawTokens.NAME || !isSpecial(symbol)) {
 					out.add(symbol, raw.kind[i], i, -1);
 					if (compiled(symbol)) {
 						boundary = false;
@@ -187,14 +259,43 @@ final class Preprocessor {
 					}
 					continue;
 				}
-				budget = BUDGET;
+				allowance = Math.min(budget, INVOCATION);
+				invoked = i;
+				compiledBefore = out.size;
+				doubtsBefore = doubts.size;
+				bracesBefore = braces;
+				bracketsBefore = brackets;
 				piece = new Piece(symbol, RawTokens.NAME, i, null, 0, -1, null);
 			}
-			step(piece, pending, null);
+			try {
+				step(piece, pending, null);
+			} catch (TooLarge e) {
+				// Leave the invocation as it is written: its name, and
+				// then what follows the name in the text.
+				pending.clear();
+				out.truncate(compiledBefore);
+				doubts.size = doubtsBefore;
+				braces = bracesBefore;
+				brackets = bracketsBefore;
+				next = invoked + 1;
+				starved = true;
+				doubt(invoked, TOO_LARGE);
+				out.add(raw.symbol[invoked], RawTokens.NAME, invoked, -1);
+				compiled(raw.symbol[invoked]);
+			}
 			if (pending.isEmpty() && boundary) {
 				boundary = false;
 				return true;
 			}
+		}
+	}
+
+	// Counts tokens an expansion makes against what it may make.
+	private void charge(int tokens) {
+		allowance -= tokens;
+		budget = Math.max(0, budget - tokens);
+		if (allowance < 0) {
+			throw new TooLarge();
 		}
 	}
 
@@ -205,9 +306,38 @@ final class Preprocessor {
 		return index < raw.size;
 	}
 
-	private boolean expands(int symbol) {
-		return env.macro(symbol) != null || symbol == Words.LINE_NUMBER ||
-				symbol == Words.FILE_NUMBER;
+	// Whether a name is more than a name: a macro, a name a
+	// conditional that could not be decided may have defined, or one
+	// that the language or the app defines.
+	private boolean isSpecial(int symbol) {
+		return env.known(symbol) != null || symbol == Words.LINE_NUMBER ||
+				symbol == Words.FILE_NUMBER || symbol == Words.GL_ES ||
+				symbol == Words.VERSION_NUMBER ||
+				symbol == Words.PRECISION_HIGH || symbol == Words.SHADER_EDITOR;
+	}
+
+	// A name that is no macro, as it is compiled: a name the language
+	// or the app defines is its number. __LINE__ and __FILE__ stay as
+	// they are spelled: which numbers they are depends on where the
+	// text stands in its file, and no condition is decided by them.
+	private Piece plain(Piece piece) {
+		int symbol = piece.symbol;
+		int number = symbol == Words.GL_ES || symbol == Words.SHADER_EDITOR ||
+				(symbol == Words.PRECISION_HIGH && env.version >= 300)
+				? Words.ONE : symbol == Words.VERSION_NUMBER
+				? symbols.of(String.valueOf(env.version), 0,
+						String.valueOf(env.version).length())
+				: symbol == Words.LINE_NUMBER || symbol == Words.FILE_NUMBER
+				? symbol : -1;
+		Macro known = env.known(symbol);
+		if (known != null && known.guess) {
+			// With another outcome of a condition it is a macro.
+			guessed = true;
+			doubt(piece.via >= 0 ? piece.via : piece.raw, GUESSED_MACRO);
+		}
+		return number < 0 || (known != null && !known.guess) ? piece
+				: new Piece(number, RawTokens.NUMBER, piece.raw, piece.macro,
+						piece.index, piece.via, piece.hide);
 	}
 
 	private void mark(int index) {
@@ -249,19 +379,14 @@ final class Preprocessor {
 		Macro macro = hidden ? null : env.macro(piece.symbol);
 		int via = piece.via >= 0 ? piece.via : piece.raw;
 		if (macro == null) {
-			if (!hidden && (piece.symbol == Words.LINE_NUMBER ||
-					piece.symbol == Words.FILE_NUMBER)) {
-				// A number; which one depends on where the text stands
-				// in its file, so a condition cannot be decided by it.
-				piece = new Piece(piece.symbol, RawTokens.NUMBER, piece.raw,
-						piece.macro, piece.index, piece.via, piece.hide);
-			}
-			pass(piece, sink);
+			pass(hidden ? piece : plain(piece), sink);
 			return;
 		}
+		charge(1);
 		List<List<Piece>> arguments = List.of();
+		Hide hide = piece.hide;
 		if (macro.function) {
-			arguments = arguments(input, sink == null);
+			arguments = arguments(piece, input, sink == null);
 			if (arguments == null) {
 				pass(piece, sink);
 				return;
@@ -271,6 +396,14 @@ final class Preprocessor {
 							arguments.get(0).isEmpty())) {
 				doubt(via, ARGUMENT_COUNT);
 			}
+			// A macro is hidden in its expansion only up to where an
+			// invocation reads its closing parenthesis behind the
+			// expansion's end.
+			hide = Hide.both(hide, closer);
+		}
+		if (sink == null && piece.via < 0) {
+			invocations.add(piece.raw);
+			invocations.add(next - 1);
 		}
 		if (macro.pastes) {
 			doubt(via, PASTING);
@@ -280,8 +413,10 @@ final class Preprocessor {
 			guessed = true;
 			doubt(via, GUESSED_MACRO);
 		}
-		Hide hide = new Hide(macro.name, piece.hide);
+		hide = new Hide(macro.name, hide);
 		List<Piece> result = new ArrayList<>();
+		// Each argument with its own macros expanded, once.
+		List<List<Piece>> expanded = new ArrayList<>();
 		for (int k = 0; k < macro.body.length; ++k) {
 			int parameter = macro.kinds[k] == RawTokens.NAME
 					? macro.parameter(macro.body[k]) : -1;
@@ -289,18 +424,20 @@ final class Preprocessor {
 				result.add(new Piece(macro.body[k], macro.kinds[k], -1, macro,
 						k, via, hide));
 			} else if (parameter < arguments.size()) {
-				for (Piece a : expanded(arguments.get(parameter))) {
-					result.add(new Piece(a.symbol, a.kind, a.raw, a.macro,
-							a.index, via, new Hide(macro.name, a.hide)));
+				while (expanded.size() <= parameter) {
+					expanded.add(null);
 				}
+				if (expanded.get(parameter) == null) {
+					expanded.set(parameter, expanded(arguments.get(parameter)));
+				}
+				for (Piece a : expanded.get(parameter)) {
+					result.add(new Piece(a.symbol, a.kind, a.raw, a.macro,
+							a.index, via, Hide.plus(a.hide, hide)));
+				}
+				charge(expanded.get(parameter).size());
 			}
 		}
-		budget -= result.size() + 1;
-		if (budget < 0) {
-			doubt(via, TOO_LARGE);
-			pass(piece, sink);
-			return;
-		}
+		charge(macro.body.length);
 		for (int k = result.size() - 1; k >= 0; --k) {
 			input.addFirst(result.get(k));
 		}
@@ -324,33 +461,46 @@ final class Preprocessor {
 	private List<Piece> expanded(List<Piece> argument) {
 		boolean any = false;
 		for (Piece piece : argument) {
-			any |= piece.kind == RawTokens.NAME && expands(piece.symbol);
+			any |= piece.kind == RawTokens.NAME && isSpecial(piece.symbol);
 		}
 		if (!any) {
 			return argument;
 		}
 		if (nesting == NESTING) {
-			doubt(Math.max(0, next - 1), TOO_LARGE);
-			return argument;
+			throw new TooLarge();
 		}
 		++nesting;
-		ArrayDeque<Piece> input = new ArrayDeque<>(argument);
-		List<Piece> sink = new ArrayList<>();
-		for (Piece piece; (piece = input.pollFirst()) != null; ) {
-			step(piece, input, sink);
+		try {
+			ArrayDeque<Piece> input = new ArrayDeque<>(argument);
+			List<Piece> sink = new ArrayList<>();
+			for (Piece piece; (piece = input.pollFirst()) != null; ) {
+				step(piece, input, sink);
+			}
+			return sink;
+		} finally {
+			--nesting;
 		}
-		--nesting;
-		return sink;
 	}
 
 	// The arguments that follow a macro's name: first in input, then,
 	// if it may, on in the text. Null, and nothing taken, if no "("
-	// follows or it is not closed.
-	private List<List<Piece>> arguments(ArrayDeque<Piece> input, boolean text) {
+	// follows or it is not closed. Behind a name that is written in
+	// the text the arguments may go over lines; behind one out of a
+	// macro they end with the line, as for Mesa.
+	private List<List<Piece>> arguments(Piece name, ArrayDeque<Piece> input,
+			boolean text) {
+		boolean lines = name.via < 0;
+		int at = name.via >= 0 ? name.via : name.raw;
 		Piece first = input.peekFirst();
-		if (first != null ? first.symbol != Words.LEFT_PAREN
-				: !(text && has(next) && !raw.is(next, RawTokens.DIRECTIVE) &&
-						raw.symbol[next] == Words.LEFT_PAREN)) {
+		if (first != null) {
+			if (first.symbol != Words.LEFT_PAREN) {
+				return null;
+			}
+		} else if (!text || !has(next) || raw.is(next, RawTokens.DIRECTIVE) ||
+				raw.symbol[next] != Words.LEFT_PAREN) {
+			return null;
+		} else if (!lines && raw.is(next, RawTokens.LINE_START)) {
+			doubt(at, UNCLOSED_INVOCATION);
 			return null;
 		}
 		List<List<Piece>> arguments = new ArrayList<>();
@@ -365,13 +515,13 @@ final class Preprocessor {
 				taken.add(piece);
 			} else {
 				if (close < 0 && text) {
-					close = closing(level);
+					close = closing(level, lines);
 				}
 				if (close < 0) {
 					for (int k = taken.size() - 1; k >= 0; --k) {
 						input.addFirst(taken.get(k));
 					}
-					doubt(Math.max(0, next - 1), UNCLOSED_INVOCATION);
+					doubt(at, UNCLOSED_INVOCATION);
 					return null;
 				}
 				mark(next);
@@ -386,6 +536,7 @@ final class Preprocessor {
 			} else if (piece.symbol == Words.RIGHT_PAREN) {
 				if (--level == 0) {
 					arguments.add(argument);
+					closer = piece.hide;
 					return arguments;
 				}
 			} else if (piece.symbol == Words.COMMA && level == 1) {
@@ -398,9 +549,13 @@ final class Preprocessor {
 	}
 
 	// The raw token that closes an invocation with level parentheses
-	// open, from next on; -1 if a directive or the end comes first.
-	private int closing(int level) {
-		for (int i = next; has(i) && !raw.is(i, RawTokens.DIRECTIVE); ++i) {
+	// open, from next on; -1 if a directive, the end of the text, too
+	// many tokens or, unless the arguments may go over lines, the end
+	// of the line comes first.
+	private int closing(int level, boolean lines) {
+		for (int i = next; i < next + ARGUMENTS && has(i) &&
+				!raw.is(i, RawTokens.DIRECTIVE) &&
+				(lines || i == next || !raw.is(i, RawTokens.LINE_START)); ++i) {
 			if (raw.symbol[i] == Words.LEFT_PAREN) {
 				++level;
 			} else if (raw.symbol[i] == Words.RIGHT_PAREN && --level == 0) {
@@ -521,7 +676,7 @@ final class Preprocessor {
 		}
 		if (env.macro(symbol) != null || symbol == Words.GL_ES ||
 				symbol == Words.VERSION_NUMBER || symbol == Words.LINE_NUMBER ||
-				symbol == Words.FILE_NUMBER ||
+				symbol == Words.FILE_NUMBER || symbol == Words.SHADER_EDITOR ||
 				(symbol == Words.PRECISION_HIGH && env.version >= 300)) {
 			return Boolean.TRUE;
 		}
@@ -542,13 +697,18 @@ final class Preprocessor {
 		return value ^ not;
 	}
 
+	// The condition's tokens with its macros expanded, and where in
+	// them the reading is. A value may be unknown: a name nothing
+	// defines, a name only the driver knows, what does not fit an int.
+	// That does not matter where "&&" and "||" do not evaluate it. A
+	// condition that cannot be read at all is malformed.
 	private List<Piece> condition;
 	private int at;
-	private boolean undecidable;
+	private boolean unknown;
+	private boolean malformed;
 
 	private Boolean condition(int from, int end) {
 		ArrayDeque<Piece> input = new ArrayDeque<>();
-		undecidable = from >= end;
 		for (int i = from; i < end; ++i) {
 			if (raw.symbol[i] != Words.DEFINED) {
 				input.add(new Piece(raw.symbol[i], raw.kind[i], i, null, 0, -1,
@@ -559,20 +719,32 @@ final class Preprocessor {
 			int name = i + (paren ? 2 : 1);
 			Boolean value = name < end && raw.kind[name] == RawTokens.NAME
 					? isDefined(raw.symbol[name]) : null;
-			undecidable |= value == null;
-			input.add(new Piece(Boolean.TRUE.equals(value) ? Words.ONE
-					: Words.ZERO, RawTokens.NUMBER, i, null, 0, -1, null));
+			// A number, or for what cannot be told the word itself.
+			input.add(value == null
+					? new Piece(Words.DEFINED, RawTokens.INVALID, i, null, 0, -1,
+							null)
+					: new Piece(value ? Words.ONE : Words.ZERO, RawTokens.NUMBER,
+							i, null, 0, -1, null));
 			i = name + (paren ? 1 : 0);
 		}
 		condition = new ArrayList<>();
-		budget = BUDGET;
+		allowance = Math.min(budget, INVOCATION);
 		guessed = false;
-		for (Piece piece; (piece = input.pollFirst()) != null; ) {
-			step(piece, input, condition);
+		unknown = false;
+		malformed = from >= end;
+		int doubtsBefore = doubts.size;
+		try {
+			for (Piece piece; (piece = input.pollFirst()) != null; ) {
+				step(piece, input, condition);
+			}
+		} catch (TooLarge e) {
+			starved = true;
+			doubt(from - 2, TOO_LARGE);
 		}
 		at = 0;
 		long value = binary(1, 0);
-		if (undecidable || guessed || at != condition.size()) {
+		if (unknown || malformed || guessed || at != condition.size() ||
+				doubts.size > doubtsBefore) {
 			doubt(from - 2, UNDECIDED_CONDITION);
 			return null;
 		}
@@ -587,7 +759,12 @@ final class Preprocessor {
 		while (at < condition.size() &&
 				Words.level(condition.get(at).symbol) == level) {
 			String operator = symbols.name(condition.get(at++).symbol);
+			// The right side of "||" behind what is true, and of "&&"
+			// behind what is false, is not evaluated.
+			boolean idle = !unknown && (operator.equals("||") ? left != 0
+					: operator.equals("&&") && left == 0);
 			long right = binary(level + 1, depth);
+			unknown &= !idle;
 			switch (operator) {
 				case "||" -> left = left != 0 || right != 0 ? 1 : 0;
 				case "&&" -> left = left != 0 && right != 0 ? 1 : 0;
@@ -602,7 +779,7 @@ final class Preprocessor {
 				case ">=" -> left = left >= right ? 1 : 0;
 				case "<<", ">>" -> {
 					if (right < 0 || right > 31) {
-						undecidable = true;
+						unknown |= !idle;
 					} else {
 						left = operator.equals("<<") ? left << right : left >> right;
 					}
@@ -612,22 +789,21 @@ final class Preprocessor {
 				case "*" -> left *= right;
 				default -> {
 					if (right == 0) {
-						undecidable = true;
+						unknown = true;
 					} else {
 						left = operator.equals("/") ? left / right : left % right;
 					}
 				}
 			}
-			// A condition is an int: what does not fit one is the
-			// compiler's to say.
-			undecidable |= left != (int) left;
+			// A value an int does not hold is the compiler's to say.
+			unknown |= left != (int) left;
 		}
 		return left;
 	}
 
 	private long unary(int depth) {
 		if (at >= condition.size() || depth > 64) {
-			undecidable = true;
+			malformed = true;
 			return 0;
 		}
 		Piece piece = condition.get(at++);
@@ -646,20 +822,23 @@ final class Preprocessor {
 					condition.get(at).symbol == Words.RIGHT_PAREN) {
 				++at;
 			} else {
-				undecidable = true;
+				malformed = true;
 			}
 			return value;
 		} else if (piece.kind == RawTokens.NUMBER) {
 			long value = number(symbol);
-			undecidable |= value < 0 || value > Integer.MAX_VALUE;
+			if (value < 0 || value > Integer.MAX_VALUE) {
+				// __LINE__, a number with a point, one beyond an int.
+				unknown = true;
+				return 0;
+			}
 			return value;
-		} else if (symbol == Words.GL_ES || (symbol == Words.PRECISION_HIGH &&
-				env.version >= 300)) {
-			return 1;
-		} else if (symbol == Words.VERSION_NUMBER) {
-			return env.version;
+		} else if (piece.kind == RawTokens.NAME || symbol == Words.DEFINED) {
+			// A name nothing defines, or that only the driver knows.
+			unknown = true;
+			return 0;
 		}
-		undecidable = true;
+		malformed = true;
 		return 0;
 	}
 
