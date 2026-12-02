@@ -506,7 +506,7 @@ public final class UsesSheet {
 				}
 				boolean folds = kind == Group.Kind.OTHER ||
 						kind == Group.Kind.COMMENTS;
-				if (folds || !group.name().isEmpty()) {
+				if (folds || group.headed()) {
 					list.add(new Row(folds ? FOLD : HEADING, group, null, null));
 				}
 				if (folds && !unfolded.contains(kind)) {

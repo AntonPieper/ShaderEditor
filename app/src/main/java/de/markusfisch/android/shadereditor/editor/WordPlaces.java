@@ -47,6 +47,12 @@ public final class WordPlaces {
 				return this == FUNCTION || this == FILE;
 			}
 		}
+
+		// Whether it has a heading: all but the FILE group of a database
+		// shader, whose name is empty.
+		public boolean headed() {
+			return kind != Kind.FILE || !name.isEmpty();
+		}
 	}
 
 	private WordPlaces() {
