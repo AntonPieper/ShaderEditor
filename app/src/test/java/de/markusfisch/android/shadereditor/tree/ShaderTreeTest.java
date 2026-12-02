@@ -326,6 +326,14 @@ public class ShaderTreeTest {
 		ShaderTree after = tree.edit(edited, at, at, at + 8);
 		assertEquals(describe(ShaderTree.read(edited)), describe(after));
 		assertEquals(0, after.reused);
+		// An include guard is decided by its next line: what changes
+		// there reads the "#ifndef" again.
+		String guarded = "float a;\n#ifndef __G__\n#define __G__\nfloat b;\n" +
+				"#endif\nfloat c;\n";
+		assertEditsAsRead(guarded, "#define __G__", "#define __H__");
+		assertEditsAsRead(guarded, "#define __G__\n", "");
+		assertEditsAsRead(guarded.replace("#define __G__\n", ""), "float b",
+				"#define __G__\nfloat b");
 	}
 
 	@Test
