@@ -583,7 +583,7 @@ What the language and the app define is defined: `GL_ES`, `__VERSION__`, `GL_FRA
 
 A macro takes arguments when the parenthesis stands right behind its name (the lexer's `SPACED`), and a `GLUED_NAME` is never expanded.
 
-**Every compiled token says where it is written:** the raw token that spells it, or, for a token out of a macro's text, which token of which macro; and the raw token that names the outermost invocation it came through. So a name in an argument (`DECL(k)`) is at the place one sees, and a node made only of a macro's text lies on its invocation. Every invocation in the text is written down with its first and last raw token (`invocations`), since one that expands to nothing (`#define UNUSED(a)`) has no compiled token to show for it.
+**Every compiled token says where it is written:** the raw token that spells it, or, for a token out of a macro's text, which token of which macro; and the raw token that names the outermost invocation it came through. So a name in an argument (`DECL(k)`) is at the place one sees, and a node made only of a macro's text lies on its invocation. Every invocation in the text is written down with its first and last raw token (`invocations`; the last is where the reading stands once all it expands to is read, so with `#define DEBUG LOG` the `(k)` of `DEBUG(k)` belongs to it), since one that expands to nothing (`#define UNUSED(a)`) has no compiled token to show for it.
 
 **It never refuses.** What it cannot do as written it does in a stated way and writes down as a doubt:
 
@@ -591,7 +591,7 @@ A macro takes arguments when the parenthesis stands right behind its name (the l
 | --- | --- |
 | A condition it cannot decide: a name only the driver knows (`GL_…`, or with `__`), `__LINE__`, an undefined name, a value that does not fit an int, a division by zero, where the condition evaluates it; or `defined` out of a macro, or anything else it did not read as written | False, so an `#else` is compiled. Every token of that conditional is marked UNDECIDED, and so is every name an arm of it defines or undefines: a later condition that asks for one is undecided too, and such a name in code is a doubt, expanded or not |
 | An invocation whose parenthesis is not closed before the next directive, the end, or 4,096 tokens | A plain name |
-| The arguments of a name that came out of a macro, behind the end of the line | Not read: a plain name. Mesa reads none there (`#define g f`, then `g`⏎`(2.)` calls the function `f`), the C preprocessor does. Behind a name written in the text they may go over lines for both |
+| The arguments of a name that came out of a macro, behind the end of the line | Not read: a plain name. Mesa reads none there (`#define g f`, then `g`⏎`(2.)` calls the function `f`), the C preprocessor does. Behind a name written in the text they may go over lines for both. A line does not end where Mesa joins it to the next: from the name of a macro that takes arguments, written in the text, to where its parentheses close (`h(1)(ID`⏎`(2.))` is one line) |
 | A wrong number of arguments | Expanded with what it has |
 | `#` or `##` in a macro's text (GLSL ES has neither) | Expands to nothing |
 | An invocation that would make more than 131,072 tokens, or more than what is left of 1,048,576 for the whole reading, or arguments nested deeper than 32 | Left as written, name and arguments; what stands in its arguments is expanded by itself. Work stops with the budget: twenty-four `SQ(` in each other are read in milliseconds |
