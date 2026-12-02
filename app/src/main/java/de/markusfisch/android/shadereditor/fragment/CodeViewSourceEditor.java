@@ -561,7 +561,6 @@ final class CodeViewSourceEditor implements SourceEditor {
 				? ProjectPath.parse(file)
 				: null;
 		if (links != null && (path == null || path.isSuccess())) {
-			view.leaving();
 			links.open(path != null ? path.value() : links.file(),
 					Math.max(0, line), back);
 		} else if (file == null) {

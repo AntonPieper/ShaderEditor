@@ -839,9 +839,9 @@ public class CodeView extends View {
 	}
 
 	// A jump to another file is asked for: a service hears nothing of the
-	// file it leaves, then its landing.
-	public void leaving() {
-		accessibility.leaving();
+	// file it leaves, then its landing; or it ended, landed or not.
+	public void arriving(boolean arriving) {
+		accessibility.arriving(arriving);
 	}
 
 	// The document shown is where a jump to another file landed, with the

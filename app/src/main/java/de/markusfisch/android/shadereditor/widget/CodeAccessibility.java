@@ -62,13 +62,15 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 	private Document.Change told;
 	// The error announced last, while results have errors.
 	private String announced;
-	// A jump made while a sheet over the view had focus: it lands when the
-	// view's window has focus again, after the service put its focus back.
+	// An error to announce once the landing of a jump is said.
+	private String held;
+	// A jump landed and the service's focus is not on its landing yet: it
+	// lands when the view's window has focus again, after the service put
+	// its focus back. The code's focus coming back says nothing meanwhile.
 	private boolean landing;
 	// What the landing of a jump says, while the caret stays where it
-	// landed and until it is said: the code's focus coming back says it
-	// then, not the lines around the caret, and a service's focus on the
-	// code reads it first, as the code's state.
+	// landed and the service's focus stays on the code: a service's focus
+	// on the code reads it first, as the code's state.
 	private String landed;
 	private int landedAt = -1;
 	// A jump to another file is under way: the code's focus coming back
@@ -266,6 +268,14 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 		if (eventType ==
 				AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUS_CLEARED) {
 			view.forgetExplored();
+			if (!landing) {
+				landed = null;
+			}
+		} else if (eventType == AccessibilityEvent.TYPE_VIEW_FOCUSED &&
+				(arriving || landing)) {
+			// A service would read the lines of the file left, or the
+			// landing before land() says it again.
+			return;
 		}
 		super.sendAccessibilityEvent(host, eventType);
 	}
@@ -276,14 +286,6 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 		super.onPopulateAccessibilityEvent(host, event);
 		Document document = view.getDocument();
 		if (document == null) {
-			return;
-		}
-		if ((landed != null || arriving) &&
-				event.getEventType() == AccessibilityEvent.TYPE_VIEW_FOCUSED) {
-			if (landed != null) {
-				event.getText().add(landed);
-				landed = null;
-			}
 			return;
 		}
 		Document.Selection selection = document.selection();
@@ -638,13 +640,19 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 	void errorsChanged(String first) {
 		if (first == null) {
 			announced = null;
+			held = null;
 		}
 		if (!isEnabled()) {
 			return;
 		}
 		if (first != null && !first.equals(announced) && view.isShown()) {
 			announced = first;
-			view.announceForAccessibility(first);
+			// The landing would cut it off.
+			if (arriving || landing) {
+				held = first;
+			} else {
+				view.announceForAccessibility(first);
+			}
 		}
 		ViewParent parent = view.getParent();
 		if (parent != null) {
@@ -671,16 +679,19 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 				line + 1)
 				: view.getContext().getString(R.string.a11y_landed, line + 1,
 				content);
+		landing = true;
 		if (view.hasWindowFocus()) {
 			land();
-		} else {
-			landing = true;
 		}
 	}
 
-	// A jump to another file is asked for; jumped() follows once there.
-	void leaving() {
-		arriving = isEnabled();
+	// A jump to another file is asked for, and jumped() follows once
+	// there; or it ended, landed or not: an error held is said then.
+	void arriving(boolean arriving) {
+		this.arriving = arriving && isEnabled();
+		if (!arriving && !landing) {
+			sayHeld();
+		}
 	}
 
 	// A jump is about to move the caret; jumped() follows, or the next
@@ -694,16 +705,20 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 
 	void windowFocused() {
 		if (landing) {
-			landing = false;
 			view.post(this::land);
 		}
 	}
 
 	// The service's focus coming to the code reads the landing first; to
-	// a code that has it already the landing is announced, unless the
-	// code's focus coming back said it.
+	// a code that has it already the landing is announced. An error held
+	// meanwhile follows it.
 	private void land() {
+		if (!landing) {
+			return;
+		}
+		landing = false;
 		if (!view.isShown()) {
+			sayHeld();
 			return;
 		}
 		AccessibilityNodeInfo info = view.createAccessibilityNodeInfo();
@@ -715,6 +730,17 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 			view.announceForAccessibility(landed);
 			landed = null;
 		}
+		sayHeld();
+	}
+
+	// An error held is said, or the next results say it.
+	private void sayHeld() {
+		if (held != null && view.isShown()) {
+			view.announceForAccessibility(held);
+		} else if (held != null) {
+			announced = null;
+		}
+		held = null;
 	}
 
 	private boolean isEnabled() {
