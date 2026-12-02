@@ -376,6 +376,14 @@ public class ShaderTreeTest {
 		ShaderTree more = less.edit(big, at, at + 1, at + 1);
 		assertEquals(describe(tree), describe(more));
 		assertEquals(7, more.reused);
+		// With exactly what it had, a piece that had too little is
+		// what it was: a key before it that uses as much as was used
+		// lets it be taken over.
+		at = macros.length() + 2;
+		String typed = big.substring(0, at) + " " + big.substring(at);
+		ShaderTree spaced = tree.edit(typed, at, at, at + 1);
+		assertEquals(describe(ShaderTree.read(typed)), describe(spaced));
+		assertEquals(8, spaced.reused);
 	}
 
 	@Test

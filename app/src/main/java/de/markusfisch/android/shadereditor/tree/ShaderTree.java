@@ -52,7 +52,9 @@ public final class ShaderTree {
 	final int openConditionals;
 	// What must be left of the budget for the pieces from each on to
 	// be read as they are: more than there is if one had too little.
+	// And what was left of it for each.
 	private final int[] needs;
+	private final int[] left;
 
 	private ShaderTree(String text, Symbols symbols, List<Piece> pieces,
 			int reused, int openConditionals) {
@@ -70,6 +72,11 @@ public final class ShaderTree {
 			Piece piece = this.pieces[i];
 			needs[i] = Math.min(Preprocessor.BUDGET + 1, Math.max(piece.needs,
 					needs[i + 1] + piece.cost));
+		}
+		left = new int[this.pieces.length + 1];
+		left[0] = Preprocessor.BUDGET;
+		for (int i = 0; i < this.pieces.length; ++i) {
+			left[i + 1] = left[i] - this.pieces[i].cost;
 		}
 	}
 
@@ -156,12 +163,17 @@ public final class ShaderTree {
 					Piece candidate = old.pieces[passed];
 					boolean unchanged = was >= oldEnd ||
 							was + candidate.reach <= start;
+					// A reading is a function of what is left of the
+					// budget: with exactly as much as there was, the
+					// pieces are what they were, also those that had
+					// too little.
+					boolean same = budget == old.left[passed];
 					if (unchanged && candidate.first == (at == 0) &&
 							candidate.versionBefore == env.version &&
 							env.has(candidate.conditionalsBefore) &&
-							candidate.needs <= budget &&
+							(same || candidate.needs <= budget) &&
 							sameMacros(env, oldEnv, touched)) {
-						if (was >= oldEnd && old.needs[passed] <= budget) {
+						if (was >= oldEnd && (same || old.needs[passed] <= budget)) {
 							// Behind what changed, and the directives
 							// have set up what they had: from here on
 							// the old tree is the tree.

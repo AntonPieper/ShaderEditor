@@ -58,7 +58,10 @@ final class Preprocessor {
 
 	// Tokens that the expansions of one reading may make, and those of
 	// one invocation in the text; how deep arguments may nest; and how
-	// many tokens an invocation's arguments may have.
+	// many tokens an invocation's arguments may have. The first is
+	// the same for every text: it bounds what a reading holds in
+	// memory, and a budget that grew with the text would be another
+	// for every piece at every key.
 	static final int BUDGET = 1 << 20;
 	private static final int INVOCATION = 1 << 17;
 	private static final int NESTING = 32;
@@ -267,7 +270,16 @@ final class Preprocessor {
 					continue;
 				}
 				int symbol = raw.symbol[i];
-				if (raw.kind[i] != RawTokens.NAME || !isSpecial(symbol)) {
+				boolean name = raw.kind[i] == RawTokens.NAME;
+				allowance = Math.min(budget - spent, INVOCATION);
+				// With nothing left a macro is left as it is written,
+				// and there is nothing to go back to.
+				boolean left = allowance == 0 && name && env.macro(symbol) != null;
+				if (left) {
+					starved = true;
+					doubt(i, TOO_LARGE);
+				}
+				if (!name || left || !isSpecial(symbol)) {
 					out.add(symbol, raw.kind[i], i, -1);
 					if (compiled(symbol)) {
 						boundary = false;
@@ -275,7 +287,6 @@ final class Preprocessor {
 					}
 					continue;
 				}
-				allowance = Math.min(budget - spent, INVOCATION);
 				spentBefore.add(i);
 				spentBefore.add(spent);
 				invoked = i;
