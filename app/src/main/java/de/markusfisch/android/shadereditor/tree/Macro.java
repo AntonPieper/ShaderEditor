@@ -69,6 +69,7 @@ final class Macro {
 		return other != null && name == other.name &&
 				guess == other.guess && function == other.function &&
 				Arrays.equals(parameters, other.parameters) &&
-				Arrays.equals(body, other.body);
+				Arrays.equals(body, other.body) &&
+				Arrays.equals(kinds, other.kinds);
 	}
 }
