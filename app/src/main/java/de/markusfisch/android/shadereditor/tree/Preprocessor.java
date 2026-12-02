@@ -183,6 +183,7 @@ final class Preprocessor {
 	private int invoked;
 	private int compiledBefore;
 	private int doubtsBefore;
+	private int invocationsBefore;
 	private int bracesBefore;
 	private int bracketsBefore;
 	private int nesting;
@@ -251,6 +252,7 @@ final class Preprocessor {
 				invoked = i;
 				compiledBefore = out.size;
 				doubtsBefore = doubts.size;
+				invocationsBefore = invocations.size;
 				bracesBefore = braces;
 				bracketsBefore = brackets;
 				piece = new Piece(symbol, RawTokens.NAME, i, null, 0, -1, null);
@@ -263,6 +265,7 @@ final class Preprocessor {
 				pending.clear();
 				out.truncate(compiledBefore);
 				doubts.size = doubtsBefore;
+				invocations.size = invocationsBefore;
 				braces = bracesBefore;
 				brackets = bracketsBefore;
 				next = invoked + 1;
@@ -270,6 +273,11 @@ final class Preprocessor {
 				doubt(invoked, TOO_LARGE);
 				out.add(raw.symbol[invoked], RawTokens.NAME, invoked, -1);
 				compiled(raw.symbol[invoked]);
+			}
+			if (pending.isEmpty() && invocations.size > invocationsBefore) {
+				// What it expands to may have read on in the text: with
+				// "#define DEBUG LOG", the (k) of DEBUG(k).
+				invocations.at[invocations.size - 1] = next - 1;
 			}
 			if (pending.isEmpty() && boundary) {
 				boundary = false;
@@ -539,14 +547,31 @@ final class Preprocessor {
 	// The raw token that closes an invocation with level parentheses
 	// open, from next on; -1 if a directive, the end of the text, too
 	// many tokens or, unless the arguments may go over lines, the end
-	// of the line comes first.
+	// of the line comes first. A line does not end where Mesa joins
+	// it to the next: from the name of a macro that takes arguments to
+	// where its parentheses close, or to another token before one opens.
 	private int closing(int level, boolean lines) {
+		// Whether a join is open, and how many parentheses are in it.
+		boolean joined = false;
+		int parens = 0;
 		for (int i = next; i < next + ARGUMENTS && has(i) &&
 				!raw.is(i, RawTokens.DIRECTIVE) &&
-				(lines || i == next || !raw.is(i, RawTokens.LINE_START)); ++i) {
-			if (raw.symbol[i] == Words.LEFT_PAREN) {
+				(lines || joined || !raw.is(i, RawTokens.LINE_START)); ++i) {
+			int symbol = raw.symbol[i];
+			if (!joined) {
+				Macro macro = raw.kind[i] == RawTokens.NAME ? env.macro(symbol)
+						: null;
+				joined = macro != null && macro.function;
+				parens = 0;
+			} else if (symbol == Words.LEFT_PAREN) {
+				++parens;
+			} else {
+				parens -= symbol == Words.RIGHT_PAREN ? 1 : 0;
+				joined = parens != 0;
+			}
+			if (symbol == Words.LEFT_PAREN) {
 				++level;
-			} else if (raw.symbol[i] == Words.RIGHT_PAREN && --level == 0) {
+			} else if (symbol == Words.RIGHT_PAREN && --level == 0) {
 				return i;
 			}
 		}
