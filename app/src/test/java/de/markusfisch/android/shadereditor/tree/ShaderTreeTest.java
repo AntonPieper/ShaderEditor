@@ -417,8 +417,8 @@ public class ShaderTreeTest {
 		assertEquals("DECLARED " + text.indexOf("pick,") + ", MACRO " +
 				text.indexOf("pick blue"), meanings(ShaderTree.read(text), 13));
 		// What is written and never read is not compiled: the text of
-		// a macro nothing invokes, a parameter, a name asked for
-		// before anything defines it.
+		// a macro nothing invokes, a parameter. A name asked for
+		// before anything defines it is not declared.
 		text = "#define M 0.5\n#define UNUSED M\n#define TAKE(M) 1.0\n" +
 				"#if defined(LATER) || defined(GL_ES) && __VERSION__ > 1\n" +
 				"float a = TAKE(M);\n#endif\n#define LATER\n";
@@ -426,7 +426,7 @@ public class ShaderTreeTest {
 		assertEquals("NOT_COMPILED", meanings(tree, text.indexOf("M\n#define T")));
 		assertEquals("NOT_COMPILED", meanings(tree, text.indexOf("M) 1.0")));
 		assertEquals("NOT_COMPILED", meanings(tree, text.indexOf("M);")));
-		assertEquals("NOT_COMPILED", meanings(tree, text.indexOf("LATER)")));
+		assertEquals("NOT_DECLARED", meanings(tree, text.indexOf("LATER)")));
 		// A condition reads the names of the language as such, and
 		// that it does is no guess.
 		assertEquals("LANGUAGE", meanings(tree, text.indexOf("GL_ES")));
@@ -479,6 +479,18 @@ public class ShaderTreeTest {
 		ShaderTree.Meaning pick = ShaderTree.read(text).meanings(
 				text.indexOf("PICK;")).get(0);
 		assertTrue(pick.guess && pick.start == text.indexOf("PICK red"));
+		// A driver may define a name with two underscores: what hangs
+		// on it is a guess. What an include guard guards is none.
+		text = "#ifndef __FAST__\nfloat slow;\n#endif\nfloat a = slow;\n";
+		ShaderTree.Meaning slow = ShaderTree.read(text).meanings(
+				text.indexOf("slow;\n", 30)).get(0);
+		assertTrue(slow.guess && slow.start == text.indexOf("slow"));
+		text = text.replace("__\n", "__\n#define __FAST__\n");
+		slow = ShaderTree.read(text).meanings(text.indexOf("slow;\n", 50)).get(0);
+		assertTrue(!slow.guess && slow.start == text.indexOf("slow"));
+		assertEquals("NOT_DECLARED", meanings(ShaderTree.read(text), 10));
+		assertEquals("MACRO " + text.indexOf("__FAST__", 12), meanings(
+				ShaderTree.read(text + "#ifdef __FAST__\n"), text.length() + 8));
 	}
 
 	private static String meanings(ShaderTree tree, int offset) {

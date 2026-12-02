@@ -282,16 +282,17 @@ public final class ShaderTree {
 					continue;
 				}
 				boolean used = guessed || (as & Preprocessor.GUESS) != 0;
-				meanings.add((as & Preprocessor.MACRO) == 0
-						? new Meaning(Meaning.Kind.LANGUAGE, 0, 0, used)
-						: macro(inForce(pieces, in == null ? raw.symbol[r]
-								: in.body[index], j, at), used));
+				meanings.add((as & Preprocessor.MACRO) != 0
+						? macro(inForce(pieces, in == null ? raw.symbol[r]
+								: in.body[index], j, at), used)
+						: new Meaning((as & Preprocessor.LANGUAGE) != 0
+								? Meaning.Kind.LANGUAGE
+								: Meaning.Kind.NOT_DECLARED, 0, 0, used));
 			}
 		}
 		if (meanings.isEmpty()) {
 			// Nothing a compiler sees: a branch that is off, the text of
-			// a macro nothing invokes, an argument its macro leaves out,
-			// a name a condition asks for that nothing defines.
+			// a macro nothing invokes, an argument its macro leaves out.
 			meanings.add(new Meaning(Meaning.Kind.NOT_COMPILED, 0, 0, guess));
 		}
 		return meanings;

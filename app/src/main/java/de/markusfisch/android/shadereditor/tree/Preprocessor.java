@@ -60,12 +60,16 @@ final class Preprocessor {
 	static final int BROKEN_DIRECTIVE = 6;
 	static final int GUESSED_MACRO = 7;
 
-	// What a name was used as; see uses.
+	// What a name was used as; see uses. Neither a macro nor a name of
+	// the language: asked for with "defined", and nothing defines it.
 	/** A macro: expanded, or asked for with "defined" and defined. */
 	static final int MACRO = 1;
 	/** A name of the language, the app or the driver. */
 	static final int LANGUAGE = 2;
-	/** Added to either: in a conditional that could not be decided. */
+	/**
+	 * Added to any: in a conditional that could not be decided, or a
+	 * name a driver may define.
+	 */
 	static final int GUESS = 4;
 
 	// Tokens that the expansions of one reading may make, and those of
@@ -177,9 +181,9 @@ final class Preprocessor {
 	 */
 	final Ints invocations = new Ints();
 	/**
-	 * Every name that was used as a macro or as a name of the language
-	 * instead of being compiled as it is written, in order, four ints
-	 * each: the raw token at which it happened (the name itself, or the
+	 * Every name that was used as a macro or as a name of the language,
+	 * or asked for by a condition, instead of being compiled as it is
+	 * written, in order, four ints each: the raw token at which it happened (the name itself, or the
 	 * name of the outermost invocation it came through); where the name
 	 * is written, a raw token, or -1 - the name of the macro whose text
 	 * has it and then which token of that text; and what it was used as.
@@ -837,6 +841,9 @@ final class Preprocessor {
 			use(at, at, 0, MACRO);
 		} else if (language || name.startsWith("GL_")) {
 			use(at, at, 0, LANGUAGE);
+		} else {
+			use(at, at, 0, name.contains("__") ||
+					(known != null && known.guess) ? GUESS : 0);
 		}
 		if (known != null && known.guess) {
 			return null;
