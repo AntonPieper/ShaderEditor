@@ -92,6 +92,21 @@ public class WordDocsTest {
 				WordDocs.code(known.at(-1, "SAT")));
 	}
 
+	// A prototype and its definition are one form; an overload is its
+	// own.
+	@Test
+	public void writesAPrototypeAndItsDefinitionOnce() {
+		GlslKnowledge known = GlslKnowledge.of("float tri(float x);\n" +
+				"float tri(float x) { return abs(fract(x) - 0.5); }\n" +
+				"float wave(float x);\n" +
+				"float wave(float x) { return x; }\n" +
+				"vec2 wave(vec2 x) { return x; }\n");
+		assertEquals("float tri(float x)",
+				WordDocs.code(known.at(-1, "tri")));
+		assertEquals("float wave(float x)\nvec2 wave(vec2 x)",
+				WordDocs.code(known.at(-1, "wave")));
+	}
+
 	// The form the strip shows is chosen by the argument the caret is
 	// in: the first with that many parameters.
 	@Test
