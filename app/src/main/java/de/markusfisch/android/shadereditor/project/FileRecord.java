@@ -556,16 +556,27 @@ final class FileRecord {
 			}
 			this.at = -1;
 		}
+		Text before = document.text();
 		document.beginBatch();
-		document.replace(0, document.text().length(), text);
-		document.select(Math.min(selection.anchor(), text.length()),
-				Math.min(selection.head(), text.length()));
+		document.replace(0, before.length(), text);
+		document.select(sameLine(before, selection.anchor(), text),
+				sameLine(before, selection.head(), text));
 		document.markSaved(document.state());
 		base = revision;
 		see(FileTexts.Found.SAME, revision);
 		kept = false;
 		document.endBatch();
 		return true;
+	}
+
+	// The offset in to at the line and column offset has in from, as
+	// far as that line goes; past its last line, the end of to.
+	private static int sameLine(Text from, int offset, Text to) {
+		int line = from.lineOf(offset);
+		if (line >= to.lineCount()) {
+			return to.length();
+		}
+		return to.offsetOf(line, offset - from.lineStart(line));
 	}
 
 	/**
