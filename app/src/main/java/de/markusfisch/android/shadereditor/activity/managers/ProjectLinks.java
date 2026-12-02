@@ -32,6 +32,8 @@ import de.markusfisch.android.shadereditor.fragment.FileLinks;
 import de.markusfisch.android.shadereditor.graphics.OldPlaceholder;
 import de.markusfisch.android.shadereditor.navigation.Face;
 import de.markusfisch.android.shadereditor.navigation.Moves;
+import de.markusfisch.android.shadereditor.opengl.UniformTable;
+import de.markusfisch.android.shadereditor.project.BuiltTrees;
 import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.HostCompletion;
@@ -433,6 +435,15 @@ final class ProjectLinks implements FileLinks {
 			@NonNull FileTexts.Callback<OpenProject.FolderTexts> done) {
 		if (project != null) {
 			project.folderTexts(done);
+		}
+	}
+
+	@Override
+	public void definition(int line, int column,
+			@NonNull FileTexts.Callback<BuiltTrees.Definition> done) {
+		if (project != null && file != null) {
+			project.definition(UniformTable.builtins(), file, line, column,
+					done);
 		}
 	}
 

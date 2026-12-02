@@ -81,8 +81,11 @@ public class BuiltTreesTest {
 		// One meaning for all uses, and two.
 		assertEquals("main.frag:4:12-17", at(trees, "main.frag", main, "scale)"));
 		BuiltTrees.Definition x = trees.definition(path("main.frag"), 3, 16);
-		assertEquals(List.of(new BuiltTrees.Place(path("main.frag"), 5, 14, 15),
-				new BuiltTrees.Place(path("main.frag"), 6, 18, 19)), x.places());
+		assertEquals(List.of(new BuiltTrees.Place(path("main.frag"), 5, 14, 15,
+						"float a(float x) { return SCALED; }"),
+				new BuiltTrees.Place(path("main.frag"), 6, 18, 19,
+						"float b() { float x = 1.0; return SCALED; }")),
+				x.places());
 		assertNull(x.why());
 	}
 
@@ -138,8 +141,8 @@ public class BuiltTreesTest {
 		BuiltTrees.Definition sin = BuiltTrees.of(Preparation.prepare(files,
 				path("main.frag"), ProjectLimits.DEFAULT, BuiltinNames.ALL).plan(),
 				null).definition(path("lib.glsl"), 0, 29);
-		assertEquals(List.of(new BuiltTrees.Place(path("main.frag"), 6, 8, 11)),
-				sin.places());
+		assertEquals(List.of(new BuiltTrees.Place(path("main.frag"), 6, 8, 11,
+				"#define sin own")), sin.places());
 		assertTrue(sin.orLanguage());
 	}
 

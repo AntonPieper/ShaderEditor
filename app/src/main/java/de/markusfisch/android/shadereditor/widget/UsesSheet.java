@@ -68,22 +68,29 @@ public final class UsesSheet {
 		/** Go to place; the sheet has closed. */
 		void go(@NonNull WordPlaces.Place place);
 
+		// The rest is for a sheet that renames.
+
 		/**
 		 * Return why name cannot replace the word, "" when it is no
 		 * other name, or null when it can.
 		 */
 		@Nullable
-		String problem(@NonNull String name);
+		default String problem(@NonNull String name) {
+			return null;
+		}
 
 		/** Tell warn where name is written already, null for nowhere. */
-		void used(@NonNull String name, @NonNull Warn warn);
+		default void used(@NonNull String name, @NonNull Warn warn) {
+		}
 
 		/** Write name in places of the word. */
-		void rename(@NonNull String name,
-				@NonNull Set<WordPlaces.Place> places);
+		default void rename(@NonNull String name,
+				@NonNull Set<WordPlaces.Place> places) {
+		}
 
 		/** Write the word of the content in place, which was left. */
-		void renameLeft(@NonNull WordPlaces.Place place);
+		default void renameLeft(@NonNull WordPlaces.Place place) {
+		}
 	}
 
 	public interface Warn {
@@ -286,6 +293,11 @@ public final class UsesSheet {
 			word.post(() -> word.performAccessibilityAction(
 					AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null));
 		}
+	}
+
+	/** Say count where the sheet says how many places it lists. */
+	public void setCount(@NonNull String count) {
+		((TextView) view.findViewById(R.id.uses_count)).setText(count);
 	}
 
 	private void setRenaming(boolean renaming) {

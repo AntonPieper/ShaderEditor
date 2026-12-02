@@ -388,6 +388,11 @@ public final class OpenProject {
 	private List<HostDirectives.Reference> references = List.of();
 	// What ran when the files used were built.
 	private ProjectPath usedFor;
+	// The syntax trees of what runs and the generation they were read
+	// at. Only tasks of the worker touch them: trees are read again
+	// from the ones before, by one thread at a time.
+	private BuiltTrees trees;
+	private int treesAt = -1;
 	private ProjectPath running;
 	private ProjectPath shown;
 	// The file chosen to run, and when the project was opened as the
@@ -1923,6 +1928,37 @@ public final class OpenProject {
 	 */
 	public List<Used> used() {
 		return used;
+	}
+
+	/**
+	 * Tell done what the name written at column of the line, from 0,
+	 * of path means in what runs: read from the syntax trees of its
+	 * programs, which are read off the main thread from the texts of
+	 * the documents as they are now. done gets null when nothing runs
+	 * or what runs cannot be put together, and is not called when a
+	 * text changes before the answer: an answer is never of an older
+	 * text.
+	 */
+	public void definition(Builtins builtins, ProjectPath path, int line,
+			int column, Callback<BuiltTrees.Definition> done) {
+		int generation = this.generation;
+		ProjectPath entry = running;
+		Edited edited = new Edited(snapshot(), journaled());
+		worker.execute(() -> {
+			if (treesAt != generation) {
+				RenderPlan plan = entry == null ? null : Preparation.prepare(
+						edited, entry, ProjectLimits.DEFAULT, builtins).plan();
+				trees = plan == null ? null : BuiltTrees.of(plan, trees);
+				treesAt = generation;
+			}
+			BuiltTrees.Definition definition = trees == null ? null
+					: trees.definition(path, line, column);
+			main.execute(() -> {
+				if (generation == this.generation) {
+					done.done(definition);
+				}
+			});
+		});
 	}
 
 	/**

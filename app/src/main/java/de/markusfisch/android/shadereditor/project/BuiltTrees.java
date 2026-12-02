@@ -28,8 +28,12 @@ import de.markusfisch.android.shadereditor.tree.ShaderTree.Meaning;
  * that this text lacks: it is not what to read here.
  */
 public final class BuiltTrees {
-	/** A name in a file: its 0-based line, and where it starts and ends in it. */
-	public record Place(ProjectPath file, int line, int start, int end) {
+	/**
+	 * A name in a file: its 0-based line, where it starts and ends in
+	 * it, and the line as it is written.
+	 */
+	public record Place(ProjectPath file, int line, int start, int end,
+			String code) {
 	}
 
 	/** Why a name has no place it is declared at. */
@@ -194,7 +198,8 @@ public final class BuiltTrees {
 		String written = program.written(n);
 		places.add(new Place(origin.file(), origin.line() - 1,
 				written.offsetByCodePoints(0, meaning.start - program.lineStarts[n]),
-				written.offsetByCodePoints(0, end - program.lineStarts[n])));
+				written.offsetByCodePoints(0, end - program.lineStarts[n]),
+				written));
 		return null;
 	}
 

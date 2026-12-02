@@ -52,9 +52,9 @@ final class WordUses {
 		/**
 		 * Go to line, from 1, of file, a path of the project, or of the
 		 * file shown for null; the key back leads to where the caret
-		 * was, then runs back.
+		 * was, then runs back, if not null.
 		 */
-		void jump(@Nullable String file, int line, @NonNull Runnable back);
+		void jump(@Nullable String file, int line, @Nullable Runnable back);
 
 		/** The code takes the focus again, and the keyboard if it was up. */
 		void refocus(boolean keyboard);

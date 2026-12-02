@@ -122,6 +122,9 @@ public class CodeView extends View {
 		@Nullable
 		String name();
 
+		/** Go where it is declared (F12, a click with Ctrl). */
+		void definition();
+
 		/** List its uses (Shift+F12), renaming at once (F2). */
 		void uses(boolean rename);
 
@@ -1255,17 +1258,19 @@ public class CodeView extends View {
 	// Whether the last Alt+Left pressed went back.
 	private boolean wentBack;
 
-	// The keys of other editors for a name: Shift+F12 Uses, F2 Rename,
-	// Ctrl+Q the docs, Alt+Left back, where the way back has a place,
+	// The keys of other editors for a name: F12 Definition, Shift+F12
+	// Uses, F2 Rename, Ctrl+Q the docs, Alt+Left back, where the way back has a place,
 	// else the caret moves as without Alt. A key held down does it once.
 	private boolean nameKey(int keyCode, KeyEvent event) {
 		boolean shift = event.isShiftPressed();
 		boolean ctrl = event.isCtrlPressed();
 		boolean alt = event.isAltPressed();
 		boolean once = event.getRepeatCount() == 0;
-		if (keyCode == KeyEvent.KEYCODE_F12 && shift && !ctrl && !alt) {
-			if (once) {
+		if (keyCode == KeyEvent.KEYCODE_F12 && !ctrl && !alt) {
+			if (once && shift) {
 				names.uses(false);
+			} else if (once) {
+				names.definition();
 			}
 			return true;
 		} else if (keyCode == KeyEvent.KEYCODE_F2 && !shift && !ctrl &&
@@ -2478,6 +2483,13 @@ public class CodeView extends View {
 				if (event.isButtonPressed(MotionEvent.BUTTON_SECONDARY)) {
 					dragging = 0;
 					contextClick(x, y);
+					return true;
+				} else if (names() != null && (event.getMetaState() &
+						KeyEvent.META_CTRL_ON) != 0) {
+					// With Ctrl held: to where the name is declared.
+					dragging = 0;
+					select(offset, offset);
+					names.definition();
 					return true;
 				}
 				click(event, offset);

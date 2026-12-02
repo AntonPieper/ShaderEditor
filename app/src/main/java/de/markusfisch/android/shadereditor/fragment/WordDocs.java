@@ -64,14 +64,11 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 		/** Where the caret is, for what a word means there. */
 		int offset();
 
-		/** The line, from 0, of an offset of the file's text. */
-		int lineOf(int offset);
-
-		/** Put the caret in line, from 0. */
-		void goToLine(int line);
-
-		/** Show file, a path of the project, at line, from 0. */
-		void open(@NonNull String file, int line);
+		/**
+		 * Go where word, the name at the caret, is declared, as the
+		 * syntax trees of what runs say it.
+		 */
+		void definition(@NonNull String word);
 
 		/** The docs are read: what waited for them can be asked again. */
 		void onDocsRead();
@@ -82,7 +79,10 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 		 */
 		void addUniforms(@NonNull List<String> statements);
 
-		/** Whether Uses can list the places of a name. */
+		/**
+		 * Whether Uses can list the places of a name, and Definition
+		 * go to where it is declared: in a folder.
+		 */
 		boolean offersUses();
 
 		/**
@@ -271,7 +271,7 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 			// Declared nowhere the editor knows: its Uses and Rename.
 			show(new DocsSheet.Content(word, view.getContext().getString(
 					R.string.docs_name), null, null, null, null, null, null),
-					null, null, null, null, word, null);
+					null, null, word, null);
 		} else if (docs != null) {
 			showBuiltin(word);
 		} else {
@@ -335,7 +335,7 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 		show(new DocsSheet.Content(word, kind, entry.text(),
 				lines(entry.forms()), spoken(context, entry), entry.detail(),
 				entry.note(), lines(entry.example())), null, null, null,
-				null, null, null);
+				null);
 	}
 
 	private void showUniform(@NonNull UniformDef uniform) {
@@ -352,7 +352,7 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 						declared ? null : context.getString(
 								R.string.docs_not_declared), null),
 				declared ? null : context.getString(R.string.docs_add_uniform),
-				() -> host.addUniforms(List.of(statement)), null, null,
+				() -> host.addUniforms(List.of(statement)),
 				declared ? name : null, null);
 	}
 
@@ -403,7 +403,6 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 	// up, unless a sheet follows, which does that when it goes.
 	private void show(@NonNull DocsSheet.Content content,
 			@Nullable String action, @Nullable Runnable onAction,
-			@Nullable String goTo, @Nullable Runnable onGoTo,
 			@Nullable String name, @Nullable String file) {
 		WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(view);
 		boolean keyboard = insets != null &&
@@ -424,7 +423,11 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 				host.uses(name, file, keyboard, true, true);
 			};
 		}
-		sheet.setActions(goTo, onGoTo, uses, rename);
+		// Where a name is declared the sheet does not say: the trees
+		// of what runs know it, and Definition asks them.
+		sheet.setActions(name != null && host.offersUses()
+				? view.getContext().getString(R.string.definition) : null,
+				() -> host.definition(name), uses, rename);
 		sheet.setOnDismiss(() -> {
 			if (!handedOn[0]) {
 				view.post(() -> refocus(keyboard));
@@ -546,38 +549,24 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 		return found;
 	}
 
-	// What the file or a file around it declares: the declaration, the
-	// comment that belongs to it, and the way to it.
+	// What the file or a file around it declares: the declarations of
+	// the name and the comments that belong to them.
 	private void showDeclared(@NonNull List<Knowledge.Symbol> forms) {
 		if (forms.isEmpty()) {
 			return;
 		}
-		Context context = view.getContext();
 		Knowledge.Symbol first = forms.get(0);
-		String file = first.file();
-		int line = file != null
-				? host.scope().line(first)
-				: host.lineOf(first.start());
-		String where = line < 0 ? file : file != null
-				? context.getString(R.string.docs_where, file, line + 1)
-				: context.getString(R.string.docs_where_line, line + 1);
-		String kind = context.getString(kindName(first.kind()));
-		String action = line < 0 ? null : file != null
-				? context.getString(R.string.docs_open, file)
-				: context.getString(R.string.docs_go_to_line, line + 1);
-		show(new DocsSheet.Content(first.name(), where == null ? kind
-						: context.getString(R.string.docs_kind_versions, kind,
-								where), documentation(forms), code(forms),
-						null, null, null, null), null, null, action,
-				file != null ? () -> host.open(file, line)
-						: () -> host.goToLine(line), first.name(), file);
+		show(new DocsSheet.Content(first.name(), view.getContext().getString(
+				kindName(first.kind())), documentation(forms), code(forms),
+				null, null, null, null), null, null, first.name(),
+				first.file());
 	}
 
 	/**
 	 * What the strip shows for word, a name the caret rests in, see
 	 * {@link NameView.Name}: how it is declared, as far as the editor
-	 * knows, and Uses where the folder lists uses; for a built-in or an
-	 * app uniform the file lacks, no action. A tap on the form looks it
+	 * knows, and Definition in a folder; for a built-in or an app
+	 * uniform the file lacks, no action. A tap on the form looks it
 	 * up. Null while the docs a built-in needs are read.
 	 */
 	@Nullable
@@ -627,9 +616,10 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 					null);
 		}
 		return new NameView.Name(word, form, spoken, open,
-				context.getString(R.string.uses), R.drawable.ic_list,
-				context.getString(R.string.a11y_uses_of, word),
-				() -> uses(word, false));
+				context.getString(R.string.definition),
+				R.drawable.ic_arrow_forward,
+				context.getString(R.string.a11y_definition_of, word),
+				() -> host.definition(word));
 	}
 
 	// "name(a, b)".

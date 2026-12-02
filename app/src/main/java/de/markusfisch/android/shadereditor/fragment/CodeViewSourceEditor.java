@@ -156,6 +156,8 @@ final class CodeViewSourceEditor implements SourceEditor {
 	// Where docs are.
 	@Nullable
 	private final WordUses uses;
+	@Nullable
+	private final WordDefinition definition;
 	// The files a file of a folder names, or null.
 	@Nullable
 	private FileLinks links;
@@ -202,21 +204,8 @@ final class CodeViewSourceEditor implements SourceEditor {
 				}
 
 				@Override
-				public int lineOf(int offset) {
-					Text text = document.text();
-					return text.lineOf(Math.max(0, Math.min(offset,
-							text.length())));
-				}
-
-				@Override
-				public void goToLine(int line) {
-					jump(null, line + 1);
-				}
-
-				@Override
-				public void open(@NonNull String file, int line) {
-					// As Open in the strip does, with the way back.
-					jump(file, line + 1);
+				public void definition(@NonNull String word) {
+					definition.go(word);
 				}
 
 				// The call the caret is in can be shown now.
@@ -241,7 +230,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 					uses.show(word, file, keyboard, renamable, rename);
 				}
 			});
-			uses = new WordUses(view, new WordUses.Host() {
+			WordUses.Host host = new WordUses.Host() {
 				@Nullable
 				@Override
 				public FileLinks links() {
@@ -256,7 +245,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 
 				@Override
 				public void jump(@Nullable String file, int line,
-						@NonNull Runnable back) {
+						@Nullable Runnable back) {
 					CodeViewSourceEditor.this.jump(file, line, back);
 				}
 
@@ -271,7 +260,9 @@ final class CodeViewSourceEditor implements SourceEditor {
 					view.removeCallbacks(editPaused);
 					editPaused();
 				}
-			});
+			};
+			uses = new WordUses(view, host);
+			definition = new WordDefinition(view, host, docs);
 			fixes = new FileFixes(view.getContext(), new FileFixes.Host() {
 				@Nullable
 				@Override
@@ -289,6 +280,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 			docs = null;
 			fixes = null;
 			uses = null;
+			definition = null;
 		}
 		show(new Document(Text.EMPTY), DATABASE);
 	}
@@ -1015,6 +1007,14 @@ final class CodeViewSourceEditor implements SourceEditor {
 			int lineStart = text.lineStart(n);
 			return nameAt(styles.runs(n).line(), selection.head() - lineStart,
 					lineStart);
+		}
+
+		@Override
+		public void definition() {
+			String word = name();
+			if (word != null) {
+				definition.go(word);
+			}
 		}
 
 		@Override
