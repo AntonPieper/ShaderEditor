@@ -385,9 +385,13 @@ public class ShaderTreeTest {
 		// Declared twice, and a call that may mean the language's function.
 		assertEquals("DECLARED_TWICE", meanings(ShaderTree.read(
 				"float a;\nfloat a;\nfloat b = a;\n"), 28));
-		ShaderTree.Meaning max = ShaderTree.read("float max(vec3 v) { return " +
-				"max(v.x, v.y); }\n").meanings(27).get(0);
-		assertTrue(max.orLanguage && max.start == 6);
+		// A call that only the language's form takes means that one.
+		String max = "float max(vec3 v) { return v.x; }\n" +
+				"float b = max(vec3(1.0)) + max(1.0, 2.0);\n";
+		tree = ShaderTree.read(max);
+		ShaderTree.Meaning one = tree.meanings(max.indexOf("max(vec3(")).get(0);
+		assertTrue(one.orLanguage && one.start == 6);
+		assertEquals("LANGUAGE", meanings(tree, max.indexOf("max(1.0")));
 		// Two lines that define the same: a name in the text of each is
 		// compiled where that line is in force, and the name declared
 		// through one is written in that one.
@@ -485,6 +489,20 @@ public class ShaderTreeTest {
 		ShaderTree.Meaning pick = ShaderTree.read(text).meanings(
 				text.indexOf("PICK;")).get(0);
 		assertTrue(pick.guess && pick.start == text.indexOf("PICK red"));
+		// And so is what its text means there.
+		ShaderTree.Meaning red = ShaderTree.read(text).meanings(
+				text.indexOf("red\n")).get(0);
+		assertTrue(red.guess && red.start == text.indexOf("red,"));
+		// An arm that is compiled for a guess ends a macro: behind it
+		// the name may be the macro or not, and its text may be
+		// compiled or not.
+		text = "float M, a;\n#define M a\n#ifdef GL_X\n#else\n#undef M\n" +
+				"#endif\nfloat b = M;\n";
+		ShaderTree.Meaning m = ShaderTree.read(text).meanings(
+				text.indexOf("M;")).get(0);
+		assertTrue(m.guess && m.start == text.indexOf("M,"));
+		m = ShaderTree.read(text).meanings(text.indexOf("a\n")).get(0);
+		assertTrue(m.guess && m.kind == ShaderTree.Meaning.Kind.NOT_COMPILED);
 		// A driver may define a name with two underscores: what hangs
 		// on it is a guess. What an include guard guards is none.
 		text = "#ifndef __FAST__\nfloat slow;\n#endif\nfloat a = slow;\n";
@@ -564,6 +582,11 @@ public class ShaderTreeTest {
 		assertTrue(tree.pieces[7].needs <= Preprocessor.BUDGET &&
 				tree.pieces[8].needs > Preprocessor.BUDGET);
 		assertReadsAsWhole(big);
+		// A macro left as written is the name only for a guess.
+		String left = big + "float v, w;\n#define v w\nfloat b = v;\n";
+		ShaderTree.Meaning v = ShaderTree.read(left).meanings(
+				left.indexOf("v;\n")).get(0);
+		assertTrue(v.guess && v.start == left.indexOf("v,"));
 		int at = macros.length() + 1;
 		// With less used before it, the tenth is expanded too.
 		ShaderTree less = tree.edit(small, at, at + 1, at + 1);

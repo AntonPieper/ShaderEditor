@@ -155,7 +155,8 @@ public final class ShaderTree {
 		public final int end;
 		/**
 		 * Whether it stands in a conditional that could not be decided,
-		 * so that a driver may compile something else there.
+		 * so that a driver may compile something else there; or a
+		 * macro on the way was left as written for the budget.
 		 */
 		public final boolean guess;
 		/**
@@ -245,6 +246,8 @@ public final class ShaderTree {
 		int last = k;
 		int lastAt = Integer.MAX_VALUE;
 		boolean guessed = in != null && in.guess;
+		// Whether what ends the text is only a guess.
+		boolean ends = false;
 		if (in != null) {
 			last = pieces.length - 1;
 			search:
@@ -254,6 +257,7 @@ public final class ShaderTree {
 							(macro.bodyAt >= 0 || !macro.isDefined())) {
 						last = j;
 						lastAt = macro.nameAt;
+						ends = macro.guess;
 						break search;
 					}
 				}
@@ -270,8 +274,8 @@ public final class ShaderTree {
 				if (at > from && at < to && (t >= 0 ? t == where : in != null &&
 						tokens.macro[-1 - t] == in.name &&
 						tokens.bodyIndex[-1 - t] == index)) {
-					compiled(j, i, guessed || read.raw.is(at, RawTokens.UNDECIDED),
-							meanings);
+					compiled(j, i, guessed || read.raw.is(at, RawTokens.UNDECIDED) ||
+							doubted(read, at), meanings);
 				}
 			}
 			for (int i = 0; i < read.uses.length; i += 4) {
@@ -293,9 +297,24 @@ public final class ShaderTree {
 		if (meanings.isEmpty()) {
 			// Nothing a compiler sees: a branch that is off, the text of
 			// a macro nothing invokes, an argument its macro leaves out.
-			meanings.add(new Meaning(Meaning.Kind.NOT_COMPILED, 0, 0, guess));
+			meanings.add(new Meaning(Meaning.Kind.NOT_COMPILED, 0, 0,
+					guess || ends));
 		}
 		return meanings;
+	}
+
+	// Whether a token compiled at raw token at of piece may be other
+	// for a driver: a macro there is only a guess, or it was left as
+	// written for the budget.
+	private static boolean doubted(Piece piece, int at) {
+		for (int i = 0; i < piece.doubts.length; i += 2) {
+			if (piece.doubts[i] == at &&
+					(piece.doubts[i + 1] == Preprocessor.GUESSED_MACRO ||
+							piece.doubts[i + 1] == Preprocessor.TOO_LARGE)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	// Adds what compiled token i of piece j means.

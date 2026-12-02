@@ -57,7 +57,8 @@ public final class BuiltTrees {
 	 * @param why    with no place: why
 	 * @param guess  whether a conditional that could not be decided
 	 *               has a part in the answer, so that a driver may
-	 *               compile something else
+	 *               compile something else; or a macro on the way was
+	 *               left as written for the budget
 	 * @param orLanguage whether the name may as well be the language's:
 	 *               a call of a function that has the name of one of its
 	 *               own, or a name that is the language's in another

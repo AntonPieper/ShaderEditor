@@ -75,9 +75,9 @@ public class ParserTest {
 				"void main() { gl_FragColor = vec4(max(vec3(0.1)), max(0.1, 0.3)); }\n")
 				.meanings();
 		assertTrue(meanings, meanings.startsWith("max 2 -> 2\nv 2 -> 2\n" +
-				"max 2 -> 2 or language\n"));
+				"max 2 -> language\n"));
 		assertTrue(meanings, meanings.endsWith("max 3 -> 2 or language\n" +
-				"max 3 -> 2 or language\n"));
+				"max 3 -> language\n"));
 	}
 
 	// No text a compiler takes declares a name twice in one scope.
