@@ -70,7 +70,10 @@ final class Preprocessor {
 
 	// Tokens that the expansions of one reading may make, and those of
 	// one invocation in the text; how deep arguments may nest; and how
-	// many tokens an invocation's arguments may have.
+	// many tokens an invocation's arguments may have. The first is
+	// the same for every text: it bounds what a reading holds in
+	// memory, and a budget that grew with the text would be another
+	// for every piece at every key.
 	static final int BUDGET = 1 << 20;
 	private static final int INVOCATION = 1 << 17;
 	private static final int NESTING = 32;
@@ -311,7 +314,16 @@ final class Preprocessor {
 					continue;
 				}
 				int symbol = raw.symbol[i];
-				if (raw.kind[i] != RawTokens.NAME || !isSpecial(symbol)) {
+				boolean name = raw.kind[i] == RawTokens.NAME;
+				allowance = Math.min(budget - spent, INVOCATION);
+				// With nothing left a macro is left as it is written,
+				// and there is nothing to go back to.
+				boolean left = allowance == 0 && name && env.macro(symbol) != null;
+				if (left) {
+					starved = true;
+					doubt(i, TOO_LARGE);
+				}
+				if (!name || left || !isSpecial(symbol)) {
 					out.add(symbol, raw.kind[i], i, -1);
 					if (compiled(symbol)) {
 						boundary = false;
@@ -319,7 +331,6 @@ final class Preprocessor {
 					}
 					continue;
 				}
-				allowance = Math.min(budget - spent, INVOCATION);
 				spentBefore.add(i);
 				spentBefore.add(spent);
 				invoked = i;
@@ -348,6 +359,11 @@ final class Preprocessor {
 				doubt(invoked, TOO_LARGE);
 				out.add(raw.symbol[invoked], RawTokens.NAME, invoked, -1);
 				compiled(raw.symbol[invoked]);
+			}
+			if (pending.isEmpty() && invocations.size > invocationsBefore) {
+				// What it expands to may have read on in the text: with
+				// "#define DEBUG LOG", the (k) of DEBUG(k).
+				invocations.at[invocations.size - 1] = next - 1;
 			}
 			if (pending.isEmpty() && boundary) {
 				boundary = false;
@@ -661,14 +677,31 @@ final class Preprocessor {
 	// The raw token that closes an invocation with level parentheses
 	// open, from next on; -1 if a directive, the end of the text, too
 	// many tokens or, unless the arguments may go over lines, the end
-	// of the line comes first.
+	// of the line comes first. A line does not end where Mesa joins
+	// it to the next: from the name of a macro that takes arguments to
+	// where its parentheses close, or to another token before one opens.
 	private int closing(int level, boolean lines) {
+		// Whether a join is open, and how many parentheses are in it.
+		boolean joined = false;
+		int parens = 0;
 		for (int i = next; i < next + ARGUMENTS && has(i) &&
 				!raw.is(i, RawTokens.DIRECTIVE) &&
-				(lines || i == next || !raw.is(i, RawTokens.LINE_START)); ++i) {
-			if (raw.symbol[i] == Words.LEFT_PAREN) {
+				(lines || joined || !raw.is(i, RawTokens.LINE_START)); ++i) {
+			int symbol = raw.symbol[i];
+			if (!joined) {
+				Macro macro = raw.kind[i] == RawTokens.NAME ? env.macro(symbol)
+						: null;
+				joined = macro != null && macro.function;
+				parens = 0;
+			} else if (symbol == Words.LEFT_PAREN) {
+				++parens;
+			} else {
+				parens -= symbol == Words.RIGHT_PAREN ? 1 : 0;
+				joined = parens != 0;
+			}
+			if (symbol == Words.LEFT_PAREN) {
 				++level;
-			} else if (raw.symbol[i] == Words.RIGHT_PAREN && --level == 0) {
+			} else if (symbol == Words.RIGHT_PAREN && --level == 0) {
 				return i;
 			}
 		}

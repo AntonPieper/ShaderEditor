@@ -50,9 +50,11 @@ final class CompiledTokens {
 	/** Forgets every token from index on. */
 	void truncate(int index) {
 		size = index;
+		// Tokens out of macros' texts are numbered in order: the last
+		// one left says how many there are.
 		bodies = 0;
-		for (int i = 0; i < size; ++i) {
-			bodies = Math.max(bodies, -raw[i]);
+		for (int i = size; i-- > 0 && bodies == 0; ) {
+			bodies = Math.max(0, -raw[i]);
 		}
 	}
 
