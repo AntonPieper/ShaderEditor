@@ -182,12 +182,12 @@ final class Parser {
 	}
 
 	private int open() {
-		return names.add(Names.OPEN, 0, 0);
+		return names.add(Names.OPEN, 0, p);
 	}
 
 	private void close(int open) {
 		// First the step, which may move the steps to a larger array.
-		int close = names.add(Names.CLOSE, 0, 0);
+		int close = names.add(Names.CLOSE, 0, p - 1);
 		names.a[open] = close;
 	}
 
@@ -320,11 +320,13 @@ final class Parser {
 		names.add(Names.FUNCTION, p, returns);
 		p += 2;
 		int open = open();
+		int parameters = 0;
 		if (at(Words.VOID) && at(1, Words.RIGHT_PAREN)) {
 			++p;
 		} else if (!at(Words.RIGHT_PAREN)) {
 			do {
 				int start = p;
+				++parameters;
 				qualifiers();
 				int type = type(true);
 				if (type == NO_TYPE) {
@@ -347,6 +349,7 @@ final class Parser {
 				node(Nodes.PARAMETER, start);
 			} while (accept(Words.COMMA));
 		}
+		names.add(Names.PARAMETERS, parameters, 0);
 		expect(Words.RIGHT_PAREN);
 		byte kind = Nodes.PROTOTYPE;
 		if (!accept(Words.SEMICOLON)) {
@@ -806,8 +809,10 @@ final class Parser {
 		}
 	}
 
-	private void arguments() {
+	// The arguments of a call; returns how many.
+	private int arguments() {
 		++p;
+		int count = 0;
 		if (at(Words.VOID) && at(1, Words.RIGHT_PAREN)) {
 			++p;
 		} else if (!at(Words.RIGHT_PAREN)) {
@@ -817,10 +822,12 @@ final class Parser {
 					miss();
 					break;
 				}
+				++count;
 				assignment();
 			} while (accept(Words.COMMA));
 		}
 		expect(Words.RIGHT_PAREN);
+		return count;
 	}
 
 	private int primary() {
@@ -856,7 +863,9 @@ final class Parser {
 			miss();
 		} else if (at(1, Words.LEFT_PAREN)) {
 			value = names.add(Names.CALL, p++, 0);
-			arguments();
+			// After the arguments, which may move the steps to a larger array.
+			int count = arguments();
+			names.b[value] = count;
 			node(Nodes.CALL, from);
 		} else if (at(1, Words.LEFT_BRACKET) &&
 				sym(behindBrackets(p + 1)) == Words.LEFT_PAREN) {

@@ -8,7 +8,10 @@ final class Whole {
 	final Compiled compiled;
 	final Parser parser;
 	final Piece piece;
+	/** What each compiled token means; of the heads a call means, the first. */
 	final Meanings.Declared[] means;
+	/** Which tokens are calls that may mean a function of the language. */
+	final boolean[] orLanguage;
 
 	Whole(String text) {
 		this.text = text;
@@ -20,7 +23,14 @@ final class Whole {
 		piece = new Piece(compiled.symbols, compiled.raw, compiled.tokens, nodes,
 				names, parser, compiled.preprocessor, text.length(),
 				text.length() + 1, true, 100, new byte[0], compiled.env);
-		means = Meanings.of(List.of(piece));
+		means = Meanings.of(List.of(piece)).declared[0];
+		orLanguage = new boolean[means.length];
+		for (int i = 0; i < means.length; ++i) {
+			if (means[i] != null && means[i].heads != null) {
+				orLanguage[i] = means[i].orLanguage;
+				means[i] = means[i].heads.get(0);
+			}
+		}
 	}
 
 	/** Where compiled token i is written in the text. */
@@ -66,7 +76,7 @@ final class Whole {
 							: d == Meanings.UNREAD ? "unread"
 							: d == Meanings.REDECLARED ? "redeclared"
 							: d.piece == null ? "unnamed"
-							: line(at(d.token)) + (d.orLanguage ? " or language" : ""))
+							: line(at(d.token)) + (orLanguage[i] ? " or language" : ""))
 					.append('\n');
 		}
 		return sb.toString();

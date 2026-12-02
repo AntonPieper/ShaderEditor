@@ -13,6 +13,20 @@ import de.markusfisch.android.shadereditor.syntax.Style;
  * ({@link Names}) and the rules of the language: a name means the
  * declaration of it that is nearest around the place and stands
  * before it.
+ *
+ * A function may have several heads: prototypes, definitions, other
+ * forms. The name in a head means that head. A call means the heads
+ * that take as many arguments as it has, all of them: which of two
+ * forms with as many parameters is meant, the types of the arguments
+ * say, and those are not worked out. A prototype and a definition
+ * whose parameters are spelled alike, their names apart, are one
+ * function, and a call means its definition.
+ *
+ * Where an arm that is off may be compiled by a driver and may
+ * declare a name ({@link Preprocessor#maybe}), every later use of
+ * that name which such a declaration would reach is marked a guess,
+ * and so is what follows from its type. Behind a macro whose text is
+ * not read, any name nothing declares is a guess.
  */
 final class Meanings {
 	/** Something declared: a variable, a function or a struct. */
@@ -22,8 +36,12 @@ final class Meanings {
 		static final byte STRUCT = 3;
 
 		final byte kind;
-		/** Where its name is written: a compiled token of a piece; null for a struct without a name. */
+		/**
+		 * Where its name is written: a compiled token of a piece, and
+		 * which of the pieces that is; null for a struct without a name.
+		 */
 		final Piece piece;
+		final int at;
 		final int token;
 		/**
 		 * A variable's struct or what a function returns: null for a
@@ -33,144 +51,167 @@ final class Meanings {
 		Declared type;
 		/** A struct's fields, by symbol. */
 		HashMap<Integer, Declared> fields;
-		/** A function's further heads: prototypes, definitions, other forms. */
-		List<Declared> heads;
 		/**
-		 * For a function with the name of one the language has: what
-		 * a call of the name means, {@link #orLanguage}. GLSL ES 1.00
-		 * lets a shader add forms to a function of the language, and
-		 * which form a call means its arguments say.
+		 * The heads of a function's name, or those a call means: then
+		 * this is no declaration itself.
 		 */
-		Declared call;
-		/** Whether a call means this function or the language's own. */
+		List<Declared> heads;
+		/** How many parameters a head has. */
+		int parameters;
+		// How they are spelled, without their names.
+		private String spelled;
+		/**
+		 * Of a prototype: the head that stands for it in a call, the
+		 * definition with the same parameters once the text has one.
+		 */
+		Declared definition;
+		/**
+		 * Whether a call means these heads or the function of the
+		 * language that has their name. GLSL ES 1.00 lets a shader add
+		 * forms to a function of the language, and which form a call
+		 * means its arguments say.
+		 */
 		boolean orLanguage;
+		/** Whether its type is a guess. */
+		boolean guess;
 
-		Declared(byte kind, Piece piece, int token, Declared type) {
+		Declared(byte kind, Piece piece, int at, int token, Declared type) {
 			this.kind = kind;
 			this.piece = piece;
+			this.at = at;
 			this.token = token;
 			this.type = type;
+		}
+
+		private Declared() {
+			this((byte) 0, null, -1, -1, null);
 		}
 	}
 
 	// In place of a declaration.
 	/** A name the language itself has. */
-	static final Declared LANGUAGE = new Declared((byte) 0, null, -1, null);
+	static final Declared LANGUAGE = new Declared();
 	/** A name nothing before the place declares. */
-	static final Declared UNDECLARED = new Declared((byte) 0, null, -1, null);
+	static final Declared UNDECLARED = new Declared();
 	/** A member of a value whose type the text does not say. */
-	static final Declared UNKNOWN = new Declared((byte) 0, null, -1, null);
+	static final Declared UNKNOWN = new Declared();
 	/** A name inside an ERROR node. */
-	static final Declared UNREAD = new Declared((byte) 0, null, -1, null);
+	static final Declared UNREAD = new Declared();
 	/**
 	 * A name that one scope declares twice. No text a compiler takes
 	 * does; in one with a brace missing, a local may have come to
 	 * stand beside a global, and which of them is meant cannot be told.
 	 */
-	static final Declared REDECLARED = new Declared((byte) 0, null, -1, null);
+	static final Declared REDECLARED = new Declared();
 
+	/**
+	 * What every compiled token of every piece means: its declaration,
+	 * the heads a call means, one of the five above, or null for a
+	 * token that is no name or a word of the language.
+	 */
+	final Declared[][] declared;
+	/** For the pieces that have any: which of its tokens mean a guess. */
+	final boolean[][] guess;
+
+	// A scope has a declaration by its name's symbol, and by ~symbol
+	// what a driver may declare in it.
 	private final ArrayList<HashMap<Integer, Declared>> scopes =
 			new ArrayList<>();
 	private final ArrayList<Declared> structs = new ArrayList<>();
+	// How many names a driver may declare, the head read last, and
+	// whether the name looked up last may be declared otherwise.
+	private int maybes;
+	private boolean anything;
+	private Declared head;
+	private boolean guessed;
 
-	private Meanings() {
+	private Meanings(int pieces) {
+		declared = new Declared[pieces][];
+		guess = new boolean[pieces][];
 		scopes.add(new HashMap<>());
 	}
 
-	/**
-	 * What every compiled token of the last of pieces means: its
-	 * declaration, one of the four above, or null for a token that is
-	 * no name or a word of the language. The pieces before it are
-	 * read only for what they declare outside functions.
-	 */
-	static Declared[] of(List<Piece> pieces) {
-		Meanings meanings = new Meanings();
-		Declared[] last = null;
+	/** Reads what the names of all the pieces of a text mean. */
+	static Meanings of(List<Piece> pieces) {
+		Meanings meanings = new Meanings(pieces.size());
 		for (int i = 0; i < pieces.size(); ++i) {
-			Piece piece = pieces.get(i);
-			last = i < pieces.size() - 1 ? null
-					: new Declared[piece.tokens.size];
-			meanings.read(piece, last);
+			meanings.declared[i] = new Declared[pieces.get(i).tokens.size];
+			meanings.read(pieces.get(i), i);
 		}
-		return last;
+		return meanings;
 	}
 
-	/** As {@link #of}, for every one of pieces. */
-	static List<Declared[]> ofAll(List<Piece> pieces) {
-		Meanings meanings = new Meanings();
-		List<Declared[]> all = new ArrayList<>();
-		for (Piece piece : pieces) {
-			Declared[] means = new Declared[piece.tokens.size];
-			meanings.read(piece, means);
-			all.add(means);
-		}
-		return all;
-	}
-
-	// Takes the steps of a piece. Without means, only what it declares
-	// outside functions.
-	private void read(Piece piece, Declared[] means) {
+	// Takes the steps of the piece at.
+	private void read(Piece piece, int at) {
 		Names names = piece.names;
 		int[] symbol = piece.tokens.symbol;
-		// The type of the value of each step.
+		int[] maybe = piece.maybe;
+		int m = 0;
+		// The type of the value of each step, and whether it is a guess.
 		Declared[] types = new Declared[names.size];
+		boolean[] unsure = new boolean[names.size];
 		for (int i = 0; i < names.size; ++i) {
 			int a = names.a[i];
 			int b = names.b[i];
+			byte step = names.step[i];
+			// What a driver may declare before the token of this step.
+			int token = step == Names.OPEN || step == Names.CLOSE ? b
+					: step == Names.END || step == Names.EITHER ||
+							step == Names.PARAMETERS ? -1 : a;
+			for (; m < maybe.length && maybe[m] <= token; m += 2) {
+				mayDeclare(maybe[m + 1]);
+			}
 			Declared is = null;
-			switch (names.step[i]) {
+			boolean guess = false;
+			switch (step) {
 				case Names.OPEN:
-					if (means == null) {
-						i = a;
-					} else {
-						scopes.add(new HashMap<>());
-					}
+					scopes.add(new HashMap<>());
 					continue;
 				case Names.CLOSE:
 					scopes.remove(scopes.size() - 1);
 					continue;
 				case Names.VARIABLE:
 					is = declare(symbol[a], new Declared(Declared.VARIABLE,
-							piece, a, b < 0 ? null : types[b]));
+							piece, at, a, b < 0 ? null : types[b]));
+					is.guess = b >= 0 && unsure[b];
 					break;
 				case Names.FUNCTION: {
-					Declared type = b < 0 ? null : types[b];
-					is = new Declared(Declared.FUNCTION, piece, a, type);
-					Declared first = scopes.get(0).get(symbol[a]);
-					if (first == null) {
-						is.heads = new ArrayList<>();
-						if (isBuiltin(piece.spelling(a))) {
-							is.call = new Declared(Declared.FUNCTION, piece, a,
-									UNKNOWN);
-							is.call.orLanguage = true;
-						}
-						scopes.get(0).put(symbol[a], is);
-					} else if (first.kind != Declared.FUNCTION) {
+					is = head = new Declared(Declared.FUNCTION, piece, at, a,
+							b < 0 ? null : types[b]);
+					is.guess = b >= 0 && unsure[b];
+					Declared name = scopes.get(0).get(symbol[a]);
+					if (name == null) {
+						name = new Declared();
+						name.heads = new ArrayList<>();
+						name.orLanguage = isBuiltin(piece.spelling(a));
+						scopes.get(0).put(symbol[a], name);
+					}
+					if (name.heads == null) {
 						scopes.get(0).put(symbol[a], REDECLARED);
 					} else {
-						// Every head of a name is one function.
-						first.heads.add(is);
-						if (first.type != type) {
-							first.type = UNKNOWN;
-						}
-						is = first;
+						name.heads.add(is);
 					}
 					break;
 				}
+				case Names.PARAMETERS:
+					head.parameters = a;
+					spell(piece, i);
+					continue;
 				case Names.STRUCT:
 				case Names.BLOCK:
-					is = new Declared(Declared.STRUCT, a < 0 ? null : piece, a,
-							null);
+					is = new Declared(Declared.STRUCT, a < 0 ? null : piece, at,
+							a, null);
 					is.fields = new HashMap<>();
-					if (a >= 0 && names.step[i] == Names.STRUCT) {
+					if (a >= 0 && step == Names.STRUCT) {
 						declare(symbol[a], is);
 					}
 					structs.add(is);
 					types[i] = is;
 					break;
 				case Names.FIELD:
-					is = new Declared(Declared.VARIABLE, piece, a,
+					is = new Declared(Declared.VARIABLE, piece, at, a,
 							b < 0 ? null : types[b]);
+					is.guess = b >= 0 && unsure[b];
 					structs.get(structs.size() - 1).fields.put(symbol[a], is);
 					break;
 				case Names.END: {
@@ -186,35 +227,47 @@ final class Meanings {
 				case Names.TYPE:
 					// Only a struct is a type.
 					is = find(symbol[a]);
+					guess = guessed;
 					is = is == REDECLARED || (is != null &&
 							is.kind == Declared.STRUCT) ? is : null;
 					types[i] = is == null || is == REDECLARED ? UNKNOWN : is;
+					if (is == null && piece.spelling(a).startsWith("gl_")) {
+						// gl_DepthRangeParameters.
+						is = LANGUAGE;
+						types[i] = null;
+					}
+					unsure[i] = guess;
 					break;
 				case Names.VALUE:
 					is = find(symbol[a]);
+					guess = guessed;
 					types[i] = is == null ? UNKNOWN
 							: is.kind == Declared.VARIABLE ? is.type : UNKNOWN;
 					if (is == null && piece.spelling(a).startsWith("gl_")) {
 						is = LANGUAGE;
 						types[i] = null;
 					}
+					unsure[i] = guess || (is != null && is.guess);
 					break;
 				case Names.CALL:
 					// Only a function or a struct is called: a variable
 					// of the name does not hide a function of the language.
 					is = find(symbol[a]);
+					guess = guessed;
 					is = is == REDECLARED || (is != null &&
 							is.kind != Declared.VARIABLE) ? is : null;
-					is = is != null && is.call != null ? is.call : is;
+					is = is != null && is.heads != null ? called(is, b) : is;
 					types[i] = is == null || is == REDECLARED ? UNKNOWN
 							: is.kind == Declared.FUNCTION ? is.type : is;
 					if (is == null && isBuiltin(piece.spelling(a))) {
 						is = LANGUAGE;
 						types[i] = null;
 					}
+					unsure[i] = guess || (is != null && is.guess);
 					break;
 				case Names.MEMBER: {
 					Declared of = types[b];
+					guess = unsure[b];
 					if (of == null) {
 						is = LANGUAGE;
 					} else if (of == UNKNOWN || of.fields == null) {
@@ -224,19 +277,113 @@ final class Meanings {
 						is = of.fields.get(symbol[a]);
 						types[i] = is == null ? UNKNOWN : is.type;
 					}
+					unsure[i] = guess || (is != null && is.guess);
 					break;
 				}
 				case Names.EITHER:
 					types[i] = types[a] == types[b] ? types[a] : UNKNOWN;
+					unsure[i] = unsure[a] || unsure[b];
 					continue;
 				default:
 					is = UNREAD;
 					break;
 			}
-			if (means != null && a >= 0) {
-				means[a] = is == null ? UNDECLARED : is;
+			if (a >= 0) {
+				declared[at][a] = is == null ? UNDECLARED : is;
+				if (guess) {
+					if (this.guess[at] == null) {
+						this.guess[at] = new boolean[declared[at].length];
+					}
+					this.guess[at][a] = true;
+				}
 			}
 		}
+		for (; m < maybe.length; m += 2) {
+			mayDeclare(maybe[m + 1]);
+		}
+	}
+
+	// A driver may declare a name here, or ~name for all that follows.
+	private void mayDeclare(int name) {
+		anything |= Math.min(name, ~name) == Preprocessor.ANYTHING;
+		scopes.get(name < 0 ? 0 : scopes.size() - 1).put(Math.min(name, ~name),
+				UNDECLARED);
+		++maybes;
+	}
+
+	// Writes down how the parameters of the head read last are
+	// spelled: the tokens of its parentheses but for the names the
+	// steps before step i declare there. A head with the same spelling
+	// is the same function: its definition stands for its prototypes.
+	private void spell(Piece piece, int i) {
+		Names names = piece.names;
+		int[] symbol = piece.tokens.symbol;
+		StringBuilder spelled = new StringBuilder();
+		int t = head.token + 1;
+		for (int depth = 0; t < piece.tokens.size; ++t) {
+			boolean name = false;
+			for (int k = i - 1; k >= 0 && names.step[k] != Names.FUNCTION; --k) {
+				name |= names.step[k] == Names.VARIABLE && names.a[k] == t;
+			}
+			spelled.append(name ? "" : symbol[t] + " ");
+			depth += symbol[t] == Words.LEFT_PAREN ? 1
+					: symbol[t] == Words.RIGHT_PAREN ? -1 : 0;
+			if (depth == 0) {
+				break;
+			}
+		}
+		head.spelled = spelled.toString();
+		boolean body = t + 1 < piece.tokens.size &&
+				symbol[t + 1] == Words.LEFT_BRACE;
+		Declared name = scopes.get(0).get(symbol[head.token]);
+		for (Declared other : name.heads == null ? List.of(head) : name.heads) {
+			if (other == head || !head.spelled.equals(other.spelled)) {
+				continue;
+			} else if (body) {
+				other.definition = head;
+			} else if (head.definition == null) {
+				head.definition = other.definition != null ? other.definition
+						: other;
+			}
+		}
+	}
+
+	// What a call with count arguments means of a function's heads:
+	// those that take as many, or all if none does. One head is the
+	// meaning itself. Null if only the language's function does.
+	private static Declared called(Declared name, int count) {
+		if (name.heads.size() == 1 && !name.orLanguage) {
+			return name.heads.get(0);
+		}
+		List<Declared> all = new ArrayList<>();
+		List<Declared> heads = new ArrayList<>();
+		for (Declared head : name.heads) {
+			Declared function = head.definition != null ? head.definition : head;
+			if (!all.contains(function)) {
+				all.add(function);
+				if (function.parameters == count) {
+					heads.add(function);
+				}
+			}
+		}
+		if (heads.isEmpty() && name.orLanguage) {
+			// None of the shader's takes that many: the language's does.
+			return null;
+		}
+		heads = heads.isEmpty() ? all : heads;
+		Declared first = heads.get(0);
+		if (heads.size() == 1 && !name.orLanguage) {
+			return first;
+		}
+		Declared call = new Declared(Declared.FUNCTION, null, -1, -1,
+				name.orLanguage ? UNKNOWN : first.type);
+		call.heads = heads;
+		call.orLanguage = name.orLanguage;
+		for (Declared head : heads) {
+			call.type = head.type == call.type ? call.type : UNKNOWN;
+			call.guess |= head.guess;
+		}
+		return call;
 	}
 
 	private Declared declare(int symbol, Declared declared) {
@@ -245,13 +392,20 @@ final class Meanings {
 		return declared;
 	}
 
+	// The declaration a name means, or null; sets guessed if a driver
+	// may declare the name in its scope or in one inside that, or if
+	// it is not declared and a macro may have declared anything.
 	private Declared find(int symbol) {
+		guessed = false;
 		for (int i = scopes.size() - 1; i >= 0; --i) {
-			Declared declared = scopes.get(i).get(symbol);
+			HashMap<Integer, Declared> scope = scopes.get(i);
+			guessed |= maybes > 0 && scope.containsKey(~symbol);
+			Declared declared = scope.get(symbol);
 			if (declared != null) {
 				return declared;
 			}
 		}
+		guessed |= anything;
 		return null;
 	}
 

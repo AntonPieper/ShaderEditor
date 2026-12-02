@@ -16,7 +16,10 @@ final class Macro {
 	/** The symbols and kinds of the tokens of its text. */
 	final int[] body;
 	final byte[] kinds;
+	/** Or -1: see {@link #guessed}. */
 	final int bodyAt;
+	/** The raw token that is its name in the #define or #undef line. */
+	final int nameAt;
 	/** Whether its text has "#" or "##", which GLSL ES does not have. */
 	final boolean pastes;
 	/**
@@ -25,9 +28,10 @@ final class Macro {
 	 */
 	final boolean guess;
 
-	Macro(int name, boolean function, int[] parameters, int[] body,
-			byte[] kinds, int bodyAt, boolean guess) {
+	Macro(int name, int nameAt, boolean function, int[] parameters,
+			int[] body, byte[] kinds, int bodyAt, boolean guess) {
 		this.name = name;
+		this.nameAt = nameAt;
 		this.guess = guess;
 		this.function = function;
 		this.parameters = parameters;
@@ -42,16 +46,17 @@ final class Macro {
 	}
 
 	/** What #undef leaves of a name: nothing; it has no text. */
-	static Macro undefined(int name, boolean guess) {
-		return new Macro(name, false, null, null, null, -1, guess);
+	static Macro undefined(int name, int nameAt, boolean guess) {
+		return new Macro(name, nameAt, false, null, null, null, -1, guess);
 	}
 
 	/**
-	 * The same, as a guess, for a line elsewhere that may define or
-	 * undefine the name. Its text is not written there: bodyAt is -1.
+	 * The same as a guess, for the line at nameAt that may define or
+	 * undefine it. Its text is not written there: bodyAt is -1.
 	 */
-	Macro guessed() {
-		return new Macro(name, function, parameters, body, kinds, -1, true);
+	Macro guessed(int nameAt) {
+		return new Macro(name, nameAt, function, parameters, body, kinds, -1,
+				true);
 	}
 
 	boolean isDefined() {

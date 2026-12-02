@@ -553,6 +553,7 @@ Five reviews of "go to definition from the tokenizer" each found new kinds of wr
 | 1: the directives run, every compiled token mapped to where it is written | Built (9.2) |
 | 2: the tree, ERROR and MISSING nodes, what every name means | Built (9.3) |
 | Re-reading only what an edit touches | Built (9.4) |
+| Several files: the programs of a build | Built (9.5) |
 
 ### 9.1 Layer 0: tokens
 
@@ -584,6 +585,10 @@ What the language and the app define is defined: `GL_ES`, `__VERSION__`, `GL_FRA
 A macro takes arguments when the parenthesis stands right behind its name (the lexer's `SPACED`), and a `GLUED_NAME` is never expanded.
 
 **Every compiled token says where it is written:** the raw token that spells it, or, for a token out of a macro's text, which token of which macro; and the raw token that names the outermost invocation it came through. So a name in an argument (`DECL(k)`) is at the place one sees, and a node made only of a macro's text lies on its invocation. Every invocation in the text is written down with its first and last raw token (`invocations`; the last is where the reading stands once all it expands to is read, so with `#define DEBUG LOG` the `(k)` of `DEBUG(k)` belongs to it), since one that expands to nothing (`#define UNUSED(a)`) has no compiled token to show for it.
+
+**What it does with a name that is not compiled as a name it writes down when it does it** (`uses`): the name was expanded as a macro, also one in another macro's text that vanishes on the way; `defined` or `#ifdef` asked for it, and it is a macro or nothing defines it; or it is a name of the language, the app or the driver (`GL_ES`, `__VERSION__`, `__LINE__`, a `GL_…` name in a condition). Each entry says where it happened, where the name is written (a raw token, or which token of which macro's text), and whether it is a guess: inside a conditional that could not be decided, or asked for and not defined where a driver may define it (a name with `__`). A name that is written and never read (the text of a macro nothing invokes, a parameter, an argument its macro leaves out) has no entry. Which `#define` line was in force is not kept as a place, since a piece outlives the line (9.4); it is what the `#define` and `#undef` lines before the entry say, in order, and that is how the reading had it.
+
+**What a driver may declare** (`maybe`): the names in an arm that is off but that a driver may compile, since its condition could not be decided, with how many tokens were compiled before the arm. Only names outside the braces the arm opens and closes can outlive it; an arm whose braces do not match may declare for all that follows.
 
 **It never refuses.** What it cannot do as written it does in a stated way and writes down as a doubt:
 
@@ -622,7 +627,11 @@ Raw tokens of a branch that is not compiled are marked OFF. This is the reading 
 
 Statements, expressions and structs nest at most 100 deep; what is deeper is skipped token by token. A whole shader of calls in calls is read on a stack of 256 KB. What it does with names the parser writes down as steps, in order (`Names`): a scope opens or closes, a token declares a variable, a function, a struct or a field, a token is used as a type, a value, a call or a member of the value of an earlier step.
 
-**What a name means** follows from those steps and the rules of the language (`Meanings`): the nearest declaration around the place that stands before it; a variable is declared behind its initializer; a member is the field of the struct of its value, through variables, calls, fields, indexing and `?:`. Only a function or a struct is called, and only a struct is a type: a variable named `step` does not take the calls of `step(…)`. All heads of a function's name are one function.
+**What a name means** follows from those steps and the rules of the language (`Meanings`): the nearest declaration around the place that stands before it; a variable is declared behind its initializer; a member is the field of the struct of its value, through variables, calls, fields, indexing and `?:`. Only a function or a struct is called, and only a struct is a type: a variable named `step` does not take the calls of `step(…)`.
+
+**A function may have several heads:** prototypes, definitions, other forms. The name in a head means that head. A call means the heads that take as many arguments as it has (all heads, if none does), every one of them: which of two forms with as many parameters is meant, the types of the arguments say, and the tree works out no types. A prototype and a definition whose parameters are spelled alike, their names apart (`float pick(float);` and `float pick(float x) { … }`), are one function: a call means its definition, also one that comes later in the text, and a prototype without one its first. `in float x` against `float x` is spelled otherwise, so those stay two and are both listed. The prototype's own name still means the prototype.
+
+**A name a driver may declare otherwise is a guess.** Where an arm that is off may be compiled by a driver (9.2), every later use of a name written in it is marked a guess, as far as a declaration there would reach: to the end of the scope the arm stands in, and in the scopes inside it up to a declaration of their own. So is what follows from the type of such a name. The arm is not parsed: any name in it counts, which errs towards "guess".
 
 In place of a declaration the answer can be: a name of the language; not declared; a member of a value whose type the text does not say (cannot tell); inside an ERROR node (not read); or **declared twice in one scope** (cannot tell). No text a compiler takes declares a name twice in one scope. In a text with a brace missing a function's body may end early, so that its locals stand outside it, beside a global of the same name; then neither the first nor the second can be said to be meant, and saying one would be a wrong answer.
 
@@ -637,10 +646,10 @@ A `Piece` is one or more whole items with everything read of them: raw tokens, c
 | Mesa compiles the text, and agrees with every name | 174 | 256 |
 | Mesa does not compile the text as it is | 494 (479 of them generated with errors on purpose) | 134 |
 | Mesa disagrees | 0 | 0 |
-| Declarations renamed, names renamed | 2,190 / 5,963 | 7,569 / 31,100 |
-| Deliberately wrong renames (one name of a class left out) that Mesa saw | 415 of 415 | 758 of 758 |
+| Declarations renamed, names renamed | 2,190 / 5,963 | 9,759 / 37,063 |
+| Deliberately wrong renames (one name of a class left out) that Mesa saw | 415 of 415 | 1,173 of 1,173 |
 
-A text Mesa compiles has no ERROR or MISSING node and no name without a declaration: the oracle counts either as a disagreement. `MeaningsOracleTest` checks without Mesa that the tree still reads every recorded case as it did when Mesa judged it; when a reading changes, the script has to be run again. Of the 45 probes of the reviews of Go to definition, 41 agree (the three with a name across a line continuation among them) and Mesa refuses 4 (a name declared twice in one scope, a parameter without a type). The 26 shaders of the review of this layer are cases too: 18 agree, among them the three that add a form to `max` and `pow`, and Mesa refuses 8. A class is left as it is only where one of its places is not to be renamed: a writing in a macro's text that means the language in one expansion, or a call that may mean the language's function.
+A text Mesa compiles has no ERROR or MISSING node and no name without a declaration: the oracle counts either as a disagreement. `MeaningsOracleTest` checks without Mesa that the tree still reads every recorded case as it did when Mesa judged it; when a reading changes, the script has to be run again. Of the 45 probes of the reviews of Go to definition, 41 agree (the three with a name across a line continuation among them) and Mesa refuses 4 (a name declared twice in one scope, a parameter without a type). The 26 shaders of the review of this layer are cases too: 18 agree, among them the three that add a form to `max` and `pow`, and Mesa refuses 8. A class is left as it is only where one of its places is not to be renamed: a writing in a macro's text that means the language in one expansion, or a call that may mean the language's function. All heads of a function's name are renamed together. That keeps the program, and it is why this oracle cannot see a call sent to the wrong form: the rule about heads has a test of its own.
 
 **Recovery, tested as the study measured it** (`ParserTest`, on the programs above; a name of the language counts as a meaning): with one function's body broken in one of five ways, no name outside that function gets another meaning (1,056 broken texts: 0, and in 1 some names lose theirs). The generator does not make the shape that the review of this layer found, a brace deleted or doubled before a local with a global's name, a local struct with a global struct's name, or a local named `step`; those three are a test of their own, and the rule about names declared twice is what answers them.
 
@@ -681,4 +690,31 @@ By this a piece's items are the items a reading of the whole text has, and **a p
 | 21.5 KB, the longest program in the tests | 0.4 ms | 0.02 ms (0.2) | 0.02 ms (0.2) |
 | 50 KB | 1.0 ms | 0.06 ms (0.4) | 0.09 ms (0.2) |
 | 1 MB | 36 ms | 0.2 ms (0.8) | 0.2 ms (0.7) |
+
+### 9.5 Several files: the trees of a build
+
+The tree is read of **the text the engine compiles** (`CompiledSource`), not of a file: with the includes in it where the build puts them, the host lines blanked, the engine's own lines in. So there is no second reader of `#include`, and a name means what it means to the compiler, in whatever file it is declared. `BuiltTrees` (in `project`, the one class that knows both files and trees) reads the programs of a `RenderPlan` and answers for a place in a file: every compiled line that comes from that line of that file, in every program, is asked (`ShaderTree.meanings`), and the places found go back to files by the origin of their lines. A file that several programs compile, or that is included twice, is read in each place and the answers are put together.
+
+`ShaderTree.meanings(offset)` gives what the name written there means, once for every place where it is compiled: a name in a macro's text is compiled wherever the macro is invoked, and may mean one declaration here and another there. **It answers from what the reading wrote down and from nothing else:** the compiled tokens that are written there (what each means, 9.3); the uses of the name as a macro or as a name of the language (9.2); and, for the name of a `#define` or `#undef` line, the line. A name none of these has is not compiled. For a name in a macro's text only the readings count for which that line was in force.
+
+| Answer | When |
+| --- | --- |
+| One place or several | The declarations, or the `#define` of a macro. Several: a name in a macro's text that means one thing here and another there, programs that differ, or a call that several heads of a function fit |
+| `LANGUAGE` | A name of the language, or one declared in a line the engine wrote |
+| `NOT_COMPILED` | In a branch that is off, in the text of a macro nothing invokes, a macro's parameter, an argument its macro leaves out, in a file no program compiles |
+| `NOT_DECLARED` | Nothing before the place declares it, and the text has no error. Also a name a condition asks for (`defined(X)`, `#ifdef X`) that nothing defines |
+| `BROKEN` | Not declared or not read, and the text has an ERROR or MISSING node or a doubt: the declaration may only not have been read. Also a name its scope declares twice |
+| `orLanguage` beside places | The name may as well be the language's: a call of a function that has the name of one of the language, or a name that is the language's in another place where the text is compiled (`sin` in a file two passes include, one of which defines `sin`; `.x` of a struct in one pass and of a vector in the other) |
+| `UNKNOWN_TYPE` | A member of a value whose type the text does not say |
+| `guess` beside any of them | A conditional that could not be decided has a part in it: the name stands in one, is invoked in one, a macro on the way is a guess, or a driver may declare the name otherwise (9.3). A condition's own names are no guess: it reads them before it is decided or not |
+
+**Columns** are those of the file. The compiled text has one space for every character a compiler cannot read, also where the editor counts two (a surrogate pair), so columns are counted over by the line as it is written, in both directions. Of a name that goes on in the next line behind a backslash the place is its part in the first line. A column before a line is no place.
+
+**Cost.** What the names of a program mean is read once per tree, when first asked for, and kept with the tree: on a desktop JVM a lookup in a text of 1 MB then takes 0.1 to 0.6 ms, also for a line that is included 64 times (before: 390 ms and 787 MiB), and 4,096 places of one macro's text take 2.5 ms. A program whose lines did not change is kept whole by the next build, tree and all; one whose text is the same in another place keeps its tree.
+
+**Not for a temporary build.** The trees are those of the build of the texts as they are. A build that tuning makes has uniforms the engine adds (`se_tune0`) which this text lacks, and columns that differ from the file's: it is not read here, and a consumer asks the build of the texts.
+
+`BuiltTrees.of(plan, before)` reads again from the trees of an earlier build: the compiled text of each program is compared with what it was, and the tree is edited by what changed (9.4).
+
+Not done here: a parameter of a macro in the macro's own text has no answer (it is not compiled as written); a project whose build has errors of its own (a missing include, a cycle) has no plan and so no trees; `#line` is not followed, so a condition on `__LINE__` or `__FILE__` stays undecided and what hangs on it is a guess (which number a line has after `#line` differs between versions of the language, and a piece would have to know its line); a call is not matched to a form by the types of its arguments.
 

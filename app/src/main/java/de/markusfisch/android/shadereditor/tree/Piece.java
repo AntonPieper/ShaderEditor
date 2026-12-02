@@ -26,6 +26,9 @@ final class Piece {
 	final int[] doubts;
 	/** Pairs: the first and the last raw token of an invocation in its text. */
 	final int[] invocations;
+	/** What its names were used as, and what a driver may declare in it ({@link Preprocessor}). */
+	final int[] uses;
+	final int[] maybe;
 	/**
 	 * How many tokens its expansions made; and how many must be left
 	 * of the budget for it to be read as it is. That counts what was
@@ -68,8 +71,11 @@ final class Piece {
 		conditionalsAfter = env.conditionals();
 		definitions = preprocessor.definitions.toArray(new Macro[0]);
 		// What was read behind the piece is not the piece's.
-		doubts = before(preprocessor.doubts, raw.size);
-		invocations = before(preprocessor.invocations, raw.size);
+		doubts = before(preprocessor.doubts, raw.size, 2);
+		invocations = before(preprocessor.invocations, raw.size, 2);
+		uses = before(preprocessor.uses, raw.size, 4);
+		// No arm ends behind the piece: no directive is run there.
+		maybe = preprocessor.maybe.toArray();
 		cost = preprocessor.spent(raw.size);
 		needs = preprocessor.starved ? Preprocessor.BUDGET + 1
 				: preprocessor.spent(Integer.MAX_VALUE);
@@ -86,13 +92,12 @@ final class Piece {
 		missing = parser.missing;
 	}
 
-	// The pairs whose first is a raw token before count.
-	private static int[] before(Ints pairs, int count) {
+	// The entries, of width ints each, whose first is a raw token before count.
+	private static int[] before(Ints entries, int count, int width) {
 		Ints before = new Ints();
-		for (int i = 0; i < pairs.size; i += 2) {
-			if (pairs.at[i] < count) {
-				before.add(pairs.at[i]);
-				before.add(pairs.at[i + 1]);
+		for (int i = 0; i < entries.size; ++i) {
+			if (entries.at[i - i % width] < count) {
+				before.add(entries.at[i]);
 			}
 		}
 		return before.toArray();

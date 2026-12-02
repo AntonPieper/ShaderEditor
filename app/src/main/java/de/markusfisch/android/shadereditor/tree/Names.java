@@ -15,7 +15,10 @@ import java.util.Arrays;
  * NO_STRUCT stands for a value of a type of the language.
  */
 final class Names {
-	/** A scope opens; a is the step that closes it. */
+	/**
+	 * A scope opens before token b; a is the step that closes it. It
+	 * closes with token b of that step.
+	 */
 	static final byte OPEN = 1;
 	static final byte CLOSE = 2;
 	/** Token a declares a variable; b is the step of its type. */
@@ -37,7 +40,7 @@ final class Names {
 	static final byte TYPE = 9;
 	/** Token a is a name used as a value. */
 	static final byte VALUE = 10;
-	/** Token a is a name that is called. */
+	/** Token a is a name that is called, with b arguments. */
 	static final byte CALL = 11;
 	/** Token a selects a member of the value of step b. */
 	static final byte MEMBER = 12;
@@ -45,6 +48,8 @@ final class Names {
 	static final byte EITHER = 13;
 	/** Token a is a name inside an ERROR node. */
 	static final byte SKIPPED = 14;
+	/** The head of the last FUNCTION step has a parameters. */
+	static final byte PARAMETERS = 15;
 
 	/** In place of a step: a type of the language. */
 	static final int NO_STRUCT = -1;

@@ -80,7 +80,7 @@ public final class MeaningOracle {
 			Meanings.Declared d = whole.means[i];
 			if (d != null && d != Meanings.LANGUAGE) {
 				sb.append(whole.at(i)).append(isDeclared(d)
-						? (d.orLanguage ? "~" : ">") + whole.at(d.token) : "?")
+						? (whole.orLanguage[i] ? "~" : ">") + whole.at(d.token) : "?")
 						.append(' ');
 			}
 		}
@@ -175,6 +175,7 @@ public final class MeaningOracle {
 		// declaration where it is compiled again; and a call that
 		// means a function of the shader or one of the language.
 		java.util.Set<Integer> fixed = new java.util.HashSet<>();
+		Map<String, Meanings.Declared> functions = new HashMap<>();
 		for (int i = 0; i < whole.means.length; ++i) {
 			Meanings.Declared d = whole.means[i];
 			String spelling = whole.piece.spelling(i);
@@ -188,9 +189,16 @@ public final class MeaningOracle {
 				}
 				fixed.add(whole.at(i));
 				continue;
-			} else if (d.orLanguage) {
+			} else if (whole.orLanguage[i]) {
 				fixed.add(whole.at(i));
 				fixed.add(whole.at(d.token));
+			}
+			// Every head of a function's name is renamed with it: which
+			// of them a call means, the tree does not say.
+			Meanings.Declared head = d.kind != Meanings.Declared.FUNCTION ? null
+					: functions.putIfAbsent(spelling, d);
+			if (head != null && root(same, head) != root(same, d)) {
+				same.put(root(same, d), root(same, head));
 			}
 			ends.put(whole.at(i), whole.end(i));
 			Meanings.Declared other = places.put(whole.at(i), d);
