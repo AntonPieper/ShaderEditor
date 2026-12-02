@@ -382,6 +382,8 @@ public final class OpenProject {
 	private List<Used> used = List.of();
 	// What the files of the last build know of each other.
 	private ProjectKnowledge knowledge = ProjectKnowledge.NONE;
+	// See wayBack().
+	private Object wayBack;
 	// The lines of the last build of what runs that name its files.
 	private List<HostDirectives.Reference> references = List.of();
 	// What ran when the files used were built.
@@ -1934,9 +1936,11 @@ public final class OpenProject {
 
 	/**
 	 * Tell done the text of every file of the folder and its folders
-	 * that is read as GLSL: its document's, else its journal's, else
-	 * the stored one, as a build reads it. Pictures are left out. Read
-	 * on the worker.
+	 * that is read as GLSL, and of every file one of these names that a
+	 * build reads, hidden or not: its document's, else its journal's,
+	 * else the stored one, as a build reads it. Pictures are left out,
+	 * and a named file that is not there, as a build fails on it; one
+	 * that cannot be read counts as not read. Read on the worker.
 	 */
 	public void folderTexts(Callback<FolderTexts> done) {
 		Map<ProjectPath, Text> snapshot = snapshot();
@@ -1950,7 +1954,9 @@ public final class OpenProject {
 			if (lone != null) {
 				paths.add(lone);
 			}
-			for (ProjectPath path : paths) {
+			int walked = paths.size();
+			for (int i = 0; i < paths.size(); ++i) {
+				ProjectPath path = paths.get(i);
 				if (!snapshot.containsKey(path) &&
 						!journaled.contains(path)) {
 					byte[] head = store.head(path, FileKind.HEAD);
@@ -1958,15 +1964,22 @@ public final class OpenProject {
 						continue;
 					}
 				}
-				String text = files.read(path) instanceof Content content
+				ProjectFiles.Read got = files.read(path);
+				String text = got instanceof Content content
 						? SourceText.decode(content.bytes())
 						: null;
 				if (text != null) {
 					Text read = Text.of(text);
 					texts.put(path, read);
-					names.put(path, ShaderLanguage.of(path.toString())
-							.named(path, read));
-				} else {
+					List<ProjectPath> named = ShaderLanguage.of(
+							path.toString()).named(path, read);
+					names.put(path, named);
+					for (ProjectPath include : named) {
+						if (!paths.contains(include)) {
+							paths.add(include);
+						}
+					}
+				} else if (i < walked || got != null) {
 					++unread;
 				}
 			}
@@ -1992,6 +2005,28 @@ public final class OpenProject {
 			}
 		}
 		return unlisted;
+	}
+
+	/**
+	 * Return what the last build of what runs knows of the text of path,
+	 * or null where it did not read it; see {@link ProjectKnowledge#of}.
+	 */
+	public Knowledge knowledge(ProjectPath path) {
+		return knowledge.of(path);
+	}
+
+	/**
+	 * Return what the screen keeps of its way back while this project
+	 * is open, or null: the screen made again after a configuration
+	 * change takes it. Nothing here reads it.
+	 */
+	public Object wayBack() {
+		return wayBack;
+	}
+
+	/** Keep way as the way back, see {@link #wayBack}. */
+	public void setWayBack(Object way) {
+		wayBack = way;
 	}
 
 	/**

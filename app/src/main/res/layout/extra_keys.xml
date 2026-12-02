@@ -48,14 +48,15 @@
 		it ends at the edge of the screen, in the strip's own padding -->
 	<de.markusfisch.android.shadereditor.widget.SignatureView
 		android:id="@+id/signature"
+		style="@style/StripInfo"
 		android:layout_width="0dp"
 		android:layout_height="match_parent"
 		android:layout_marginEnd="-4dp"
 		android:layout_weight="1"
 		android:background="?attr/selectableItemBackground"
 		android:gravity="center_vertical|end"
+		android:paddingStart="8dp"
 		android:paddingEnd="2dp"
-		android:textColor="?attr/colorOnSurface"
 		android:visibility="gone" />
 
 	<LinearLayout
@@ -75,30 +76,74 @@
 			android:layout_marginEnd="12dp"
 			app:shapeAppearance="?attr/shapeAppearanceCornerSmall" />
 
+		<!-- The names a code file declares; empty beside a picture, it
+			keeps the actions at the end. -->
+		<TextView
+			android:id="@+id/reference_names"
+			style="@style/StripInfo"
+			android:layout_width="0dp"
+			android:layout_height="wrap_content"
+			android:layout_weight="1"
+			android:ellipsize="end"
+			android:paddingHorizontal="8dp"
+			android:singleLine="true" />
+
 		<Button
 			android:id="@+id/reference_show"
 			style="@style/BarButton.Action"
 			android:layout_width="wrap_content"
 			android:layout_height="match_parent"
-			android:text="@string/reference_show" />
+			android:text="@string/reference_show"
+			app:icon="@drawable/ic_visibility" />
 
 		<Button
 			android:id="@+id/reference_open"
 			style="@style/BarButton.Action"
 			android:layout_width="wrap_content"
 			android:layout_height="match_parent"
-			android:text="@string/reference_open" />
+			android:text="@string/reference_open"
+			app:icon="@drawable/ic_arrow_forward" />
 
 	</LinearLayout>
+	<!-- The name the caret rests in, in place of the keys: its form,
+		which looks it up, and its one action, see ExtraKeysManager. -->
+	<LinearLayout
+		android:id="@+id/name"
+		android:layout_width="0dp"
+		android:layout_height="match_parent"
+		android:layout_weight="1"
+		android:gravity="center_vertical"
+		android:orientation="horizontal"
+		android:visibility="gone">
+
+		<de.markusfisch.android.shadereditor.widget.NameView
+			android:id="@+id/name_form"
+			style="@style/StripInfo"
+			android:layout_width="0dp"
+			android:layout_height="match_parent"
+			android:layout_weight="1"
+			android:background="?attr/selectableItemBackground"
+			android:gravity="center_vertical"
+			android:paddingHorizontal="8dp" />
+
+		<com.google.android.material.button.MaterialButton
+			android:id="@+id/name_action"
+			style="@style/BarButton.Action"
+			android:layout_width="wrap_content"
+			android:layout_height="match_parent" />
+	</LinearLayout>
+
 	<!-- Tune the number the caret is on, offered only then, after the
 		keys, which keep their places. -->
 	<Button
 		android:id="@+id/tune"
-		style="@style/BarButton"
+		style="@style/BarButton.Action"
 		android:layout_width="wrap_content"
 		android:layout_height="match_parent"
 		android:layout_weight="0"
-		android:visibility="gone" />
+		android:text="@string/tune_offer"
+		android:visibility="gone"
+		app:icon="@drawable/ic_tune" />
 
 
 </LinearLayout>
