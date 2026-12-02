@@ -283,6 +283,19 @@ public class PreprocessorTest {
 		c = new Compiled(f + "x = f\n(\n2.\n);");
 		assertEquals("x = 2. + 1. ;", c.text());
 		assertEquals(0, c.preprocessor.doubts.size);
+		// Mesa joins the lines from the name of a macro that takes
+		// arguments to where its parentheses close: there the line of
+		// a name out of a macro does not end.
+		f += "#define h(a) f\n#define ID(a) a\n#define OPEN f(\n";
+		for (String joined : new String[]{"h(1)(ID\n(2.))", "h(1)(ID(\n2.))",
+				"OPEN ID\n(2.))", "h(1)(ID(ID(2.)\n))"}) {
+			c = new Compiled(f + "x = " + joined + ";");
+			assertEquals(joined, "x = 2. + 1. ;", c.text());
+			assertEquals(joined, 0, c.preprocessor.doubts.size);
+		}
+		// And nowhere else: Mesa refuses this.
+		assertTrue(new Compiled(f + "x = OPEN\n2.);").doubts(
+				Preprocessor.UNCLOSED_INVOCATION));
 	}
 
 	@Test
@@ -298,6 +311,10 @@ public class PreprocessorTest {
 							c.preprocessor.invocations.at[i + 1]])).append(' ');
 		}
 		assertEquals("UNUSED..) E..E UNUSED..) ", invocations.toString());
+		// One that forwards to another ends where that one's arguments end.
+		c = new Compiled("#define LOG(x)\n#define DEBUG LOG\nDEBUG(k); y;");
+		assertEquals(")", c.symbols.name(c.raw.symbol[
+				c.preprocessor.invocations.at[1]]));
 	}
 
 	// As Mesa decides them: a side that "&&" or "||" does not evaluate
