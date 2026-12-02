@@ -730,12 +730,18 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 
 	/**
 	 * How forms are written, each in a line: the forms of a function,
-	 * or one declaration; a struct with its fields.
+	 * or one declaration; a struct with its fields. A form written as
+	 * one before, as a prototype and its definition, is not repeated.
 	 */
 	@NonNull
 	static String code(@NonNull List<Knowledge.Symbol> forms) {
 		StringBuilder sb = new StringBuilder();
+		List<String> written = new ArrayList<>();
 		for (Knowledge.Symbol form : forms) {
+			if (written.contains(form.detail())) {
+				continue;
+			}
+			written.add(form.detail());
 			if (sb.length() > 0) {
 				sb.append('\n');
 			}
