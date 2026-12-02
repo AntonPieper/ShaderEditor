@@ -59,6 +59,8 @@ final class Preprocessor {
 	static final int TOO_LARGE = 5;
 	static final int BROKEN_DIRECTIVE = 6;
 	static final int GUESSED_MACRO = 7;
+	/** In maybe: any name, a macro may declare it. */
+	static final int ANYTHING = Integer.MIN_VALUE;
 
 	// What a name was used as; see uses. Neither a macro nor a name of
 	// the language: asked for with "defined", and nothing defines it.
@@ -199,6 +201,8 @@ final class Preprocessor {
 	 * may declare in the scope that is open there. Or ~name: its braces
 	 * do not match, so it may declare the name for all that follows.
 	 * Only names outside the braces of the arm can outlive it.
+	 * ANYTHING where the arm names a macro, or where a macro that is a
+	 * guess is taken: what it declares is not read.
 	 */
 	final Ints maybe = new Ints();
 	/**
@@ -418,8 +422,7 @@ final class Preprocessor {
 		Macro known = env.known(symbol);
 		if (known != null && known.guess) {
 			// With another outcome of a condition it is a macro.
-			guessed = true;
-			doubt(piece.via >= 0 ? piece.via : piece.raw, GUESSED_MACRO);
+			guessedMacro(piece.via >= 0 ? piece.via : piece.raw);
 		}
 		if (number < 0 || (known != null && !known.guess)) {
 			return piece;
@@ -450,7 +453,7 @@ final class Preprocessor {
 			armBroken |= --armBraces < 0;
 		} else if (raw.kind[index] == RawTokens.NAME &&
 				Words.cls(symbol, env.version) == 0) {
-			arm.add(symbol);
+			arm.add(env.known(symbol) != null ? ANYTHING : symbol);
 			arm.add(armBraces);
 		}
 	}
@@ -472,6 +475,15 @@ final class Preprocessor {
 	private void mark(int index) {
 		raw.flags[index] |= (env.compiling() ? 0 : RawTokens.OFF) |
 				(env.undecided > 0 ? RawTokens.UNDECIDED : 0);
+	}
+
+	// With another outcome of a condition the macro may expand to
+	// something else, a declaration too.
+	private void guessedMacro(int at) {
+		guessed = true;
+		doubt(at, GUESSED_MACRO);
+		maybe.add(out.size);
+		maybe.add(ANYTHING);
 	}
 
 	private void doubt(int index, int why) {
@@ -540,8 +552,7 @@ final class Preprocessor {
 			return;
 		}
 		if (macro.guess) {
-			guessed = true;
-			doubt(via, GUESSED_MACRO);
+			guessedMacro(via);
 		}
 		hide = new Hide(macro.name, hide);
 		List<Piece> result = new ArrayList<>();

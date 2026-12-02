@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.project;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -73,6 +74,28 @@ public class BuiltTreesTest {
 		assertEquals("BROKEN", at(build(broken.replace("vec4(TWICE", "vec4(zz + TWICE"),
 				SHAPES, null), "main.frag",
 				broken.replace("vec4(TWICE", "vec4(zz + TWICE"), "zz +"));
+	}
+
+	@Test
+	public void aDeclarationAMacroMayWriteMakesNotDeclaredAGuess() {
+		String head = "#version 100\nprecision mediump float;\n";
+		String tail = "void main() { gl_FragColor = vec4(f); }\n";
+		String derivatives = "#ifdef GL_OES_standard_derivatives\n";
+		for (String text : new String[]{
+				derivatives + "#define DECLARE float f = 1.0;\n#else\n" +
+						"#define DECLARE\n#endif\nDECLARE\n",
+				derivatives + "#define D(n) float n = 1.0;\n#else\n" +
+						"#define D(n)\n#endif\nD(f)\n",
+				"#define F float f = 1.0;\n" + derivatives + "F\n#endif\n"}) {
+			String main = head + text + tail;
+			BuiltTrees.Definition f = definition(build(main, SHAPES, null),
+					main, "f);");
+			assertEquals(BuiltTrees.Why.NOT_DECLARED, f.why());
+			assertTrue(f.guess());
+		}
+		// Not so where no macro is a guess.
+		String main = head + "#define F float g = 1.0;\nF\n" + tail;
+		assertFalse(definition(build(main, SHAPES, null), main, "f);").guess());
 	}
 
 	@Test
@@ -159,6 +182,14 @@ public class BuiltTreesTest {
 		files.put("lib/shapes.glsl", shapes);
 		return BuiltTrees.of(Preparation.prepare(files, path("main.frag"),
 				ProjectLimits.DEFAULT, BuiltinNames.ALL).plan(), before);
+	}
+
+	private static BuiltTrees.Definition definition(BuiltTrees trees,
+			String text, String find) {
+		int offset = text.indexOf(find);
+		int line = text.substring(0, offset).split("\n", -1).length - 1;
+		return trees.definition(path("main.frag"), line,
+				offset - text.lastIndexOf('\n', offset) - 1);
 	}
 
 	// What the name at the first place of find in text means: its
