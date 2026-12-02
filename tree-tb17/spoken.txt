@@ -1,0 +1,165 @@
+12-02 22:28:09.566 "TalkBack on"
+12-02 22:28:11.604 "	Circle c = Circle(vec2(0.5), RADIUS);
+"
+12-02 22:28:15.255 "	float d = disc(uv, c);
+"
+12-02 22:28:17.299 "#ifdef GL_OES_standard_derivatives"
+12-02 22:28:21.979 "Showing Password keyboard"
+12-02 22:28:23.586 "Shader Editor"
+12-02 22:28:24.724 "Line 32 of 43. Editing. 	Circle c = Circle(vec2(0.5), RADIUS);
+	float d = disc(uv, c);
+#ifdef GL_OES_standard_derivatives. Edit box"
+12-02 22:28:28.753 "TalkBack menu"
+12-02 22:28:29.951 "Actions. 1 of 11. In list. 11 items"
+12-02 22:28:33.813 "Double-tap to activate"
+12-02 22:28:38.611 "Actions"
+12-02 22:28:39.561 "Look up disc. 1 of 9. In list. 9 items"
+12-02 22:28:43.461 "Double-tap to activate"
+12-02 22:28:50.635 "Go to definition of disc. 2 of 9"
+12-02 22:28:53.506 "Double-tap to activate"
+12-02 22:28:56.181 "	Circle c = Circle(vec2(0.5), RADIUS);
+"
+12-02 22:28:56.652 "Line 12: float disc(vec2 p, Circle c) {. Editing. 
+float disc(vec2 p, Circle c) {
+	return length(p - c.center) - c.radius;. Edit box. Out of list"
+12-02 22:29:07.455 "TB17/main.frag:41: 'missingValue' : undeclared identifier. Details. Button"
+12-02 22:29:14.937 "TalkBack menu"
+12-02 22:29:16.141 "Actions. 1 of 11. In list. 11 items"
+12-02 22:29:17.867 "Actions"
+12-02 22:29:18.762 "Back to main.frag, line 32. 1 of 6. In list. 6 items"
+12-02 22:29:24.336 "Double-tap to activate"
+12-02 22:29:28.669 "
+"
+12-02 22:29:28.699 "float disc(vec2 p, Circle c) {
+"
+12-02 22:29:28.882 "Line 32: 	float d = disc(uv, c);. Editing. 	Circle c = Circle(vec2(0.5), RADIUS);
+	float d = disc(uv, c);
+#ifdef GL_OES_standard_derivatives. Edit box. Out of list"
+12-02 22:29:44.650 "Shader Editor"
+12-02 22:29:47.615 "TalkBack off"
+12-02 22:30:07.269 "TalkBack on"
+12-02 22:30:09.224 "Line 32: 	float d = disc(uv, c);"
+12-02 22:30:11.652 "Line 41 of 43, error. Editing. 	float w = wave(uv.x) + tri(time) + ring(0.1) + pulse(0.1);
+	gl_FragColor = vec4(vec3(shade) * w, 1.0) + missingValue;
+}. Edit box. Window Shader Editor"
+12-02 22:30:20.288 "TalkBack menu"
+12-02 22:30:21.490 "Actions. 1 of 11. In list. 11 items"
+12-02 22:30:23.168 "Actions"
+12-02 22:30:24.126 "Look up missingValue. 1 of 9. In list. 9 items"
+12-02 22:30:28.441 "Double-tap to activate"
+12-02 22:30:33.275 "Go to definition of missingValue. 2 of 9"
+12-02 22:30:35.694 "missingValue is not declared"
+12-02 22:30:37.626 "	float w = wave(uv.x) + tri(time) + ring(0.1) + pulse(0.1);
+"
+12-02 22:30:44.325 "	gl_FragColor = vec4(vec3(shade) * w, 1.0) + missingValue;
+"
+12-02 22:30:48.561 "TalkBack off"
+12-02 22:30:54.412 "TalkBack on"
+12-02 22:30:56.174 "#if 0
+"
+12-02 22:30:57.670 "	shade = hidden(shade);
+"
+12-02 22:30:58.917 "Line 38 of 43. Editing. #if 0
+	shade = hidden(shade);
+#endif. Edit box. Window Shader Editor"
+12-02 22:31:02.322 "TalkBack menu"
+12-02 22:31:03.531 "Actions. 1 of 11. In list. 11 items"
+12-02 22:31:05.370 "Actions"
+12-02 22:31:06.384 "Look up hidden. 1 of 9. In list. 9 items"
+12-02 22:31:10.345 "Double-tap to activate"
+12-02 22:31:13.074 "Go to definition of hidden. 2 of 9"
+12-02 22:31:15.549 "hidden is not compiled here"
+12-02 22:31:17.324 "#if 0
+"
+12-02 22:31:18.773 "	shade = hidden(shade);
+"
+12-02 22:31:20.378 "#endif"
+12-02 22:31:21.747 "Shader Editor"
+12-02 22:31:22.875 "Line 38 of 43. Editing. #if 0
+	shade = hidden(shade);
+#endif. Edit box. Out of list"
+12-02 22:31:28.653 "TalkBack off"
+12-02 22:31:34.115 "TalkBack on"
+12-02 22:31:35.854 "#endif
+"
+12-02 22:31:37.194 "	float shade = smoothstep(edge, -edge, d);
+"
+12-02 22:31:38.728 "Line 36 of 43. Editing. #endif
+	float shade = smoothstep(edge, -edge, d);
+#if 0. Edit box. Window Shader Editor"
+12-02 22:31:42.246 "TalkBack menu"
+12-02 22:31:43.454 "Actions. 1 of 11. In list. 11 items"
+12-02 22:31:45.036 "Actions"
+12-02 22:31:45.998 "Look up edge. 1 of 9. In list. 9 items"
+12-02 22:31:49.887 "Double-tap to activate"
+12-02 22:31:52.877 "Go to definition of edge. 2 of 9"
+12-02 22:31:55.432 "Where edge is declared depends on an #if that only the device decides"
+12-02 22:31:59.315 "Line 8 of 43. Editing. 
+float edge = 0.01;
+"
+12-02 22:32:03.892 "Edit box. Out of list"
+12-02 22:32:05.838 "Shader Editor"
+12-02 22:32:16.122 "Back to line 36. Button"
+12-02 22:32:18.863 "Double-tap to activate"
+12-02 22:32:19.041 "Line 36: 	float shade = smoothstep(edge, -edge, d);. Editing. #endif
+	float shade = smoothstep(edge, -edge, d);
+#if 0. Edit box"
+12-02 22:32:29.850 "Double-tap and hold to long press. Actions available, use Tap with 3 fingers to view"
+12-02 22:32:35.045 "TalkBack off"
+12-02 22:32:51.508 "TalkBack on"
+12-02 22:32:53.570 "Line 36: 	float shade = smoothstep(edge, -edge, d);"
+12-02 22:32:56.075 "Line 40 of 43. Editing. #endif
+	float w = wave(uv.x) + tri(time) + ring(0.1) + pulse(0.1);
+	gl_FragColor = vec4(vec3(shade) * w, 1.0) + missingValue;. Edit box. Window Shader Editor"
+12-02 22:32:59.422 "TalkBack menu"
+12-02 22:33:00.622 "Actions. 1 of 11. In list. 11 items"
+12-02 22:33:02.243 "Actions"
+12-02 22:33:03.188 "Look up tri. 1 of 9. In list. 9 items"
+12-02 22:33:07.178 "Double-tap to activate"
+12-02 22:33:12.772 "keyboard hidden"
+12-02 22:33:14.750 "tri"
+12-02 22:33:15.474 "Expanded. Drag handle. Button. Drag handle. Out of list"
+12-02 22:33:19.916 "Double-tap to activate. Actions available, use Tap with 3 fingers to view"
+12-02 22:33:27.094 "tri. Heading"
+12-02 22:33:29.816 "Function"
+12-02 22:33:32.532 "Definition. Button"
+12-02 22:33:34.595 "Double-tap to activate"
+12-02 22:33:40.177 "Line 20: float tri(float x) {"
+12-02 22:33:40.187 "Line 20 of 43. Editing. 
+float tri(float x) {
+	return abs(fract(x) - 0.5);. Edit box"
+12-02 22:33:47.775 "Double-tap and hold to long press. Actions available, use Tap with 3 fingers to view"
+12-02 22:33:52.712 "Showing Password keyboard"
+12-02 22:33:54.311 "Shader Editor"
+12-02 22:33:56.421 "TalkBack off"
+12-02 22:34:32.228 "TalkBack on"
+12-02 22:34:34.314 "#define RADIUS 0.3
+"
+12-02 22:34:36.471 "Line 5 of 22. Editing. #define RADIUS 0.3
+#define SCALED(x) ((x) * k)
+"
+12-02 22:34:39.909 "TalkBack menu"
+12-02 22:34:41.124 "Actions. 1 of 11. In list. 11 items"
+12-02 22:34:42.723 "Actions"
+12-02 22:34:43.662 "Look up k. 1 of 10. In list. 10 items"
+12-02 22:34:47.457 "Double-tap to activate"
+12-02 22:34:54.889 "Go to definition of k. 2 of 10"
+12-02 22:34:59.257 "keyboard hidden"
+12-02 22:35:01.449 "k. 2 definitions"
+12-02 22:35:03.161 "Expanded. Drag handle. Button. Drag handle. Out of list"
+12-02 22:35:07.593 "Double-tap to activate. Actions available, use Tap with 3 fingers to view"
+12-02 22:35:13.646 "k. Heading"
+12-02 22:35:16.781 "2 definitions"
+12-02 22:35:19.915 "TB17/lib/shapes.glsl. Heading. In list"
+12-02 22:35:23.071 "Line 17: float k = 2.0;"
+12-02 22:35:26.213 "TB17/main.frag. Heading"
+12-02 22:35:29.328 "TB17/main.frag, line 25: float k = 3.0;"
+12-02 22:35:44.566 "Line 41: 'missingValue' : undeclared identifier"
+12-02 22:35:44.836 "Line 25: 	float k = 3.0;"
+12-02 22:35:44.850 "Line 25 of 43. Editing. float pulse(float t) {
+	float k = 3.0;
+	return SCALED(t);. Edit box. Out of list"
+12-02 22:35:53.892 "Double-tap and hold to long press. Actions available, use Tap with 3 fingers to view"
+12-02 22:35:58.813 "Showing Password keyboard"
+12-02 22:36:00.414 "Shader Editor"
+12-02 22:37:18.469 "TalkBack off"

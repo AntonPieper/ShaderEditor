@@ -1,0 +1,101 @@
+=== 22:26:34 TB on
+=== 22:27:08 S1 TalkBack's own notification prompt: one Back key (dismiss); pm set-permission-flags user-set user-fixed to stop re-asks (restore: clear-permission-flags)
+=== 22:27:42 S0 TalkBack Developer settings: Log output level ERROR -> VERBOSE (restore ERROR)
+=== 22:28:09 TB on (log VERBOSE)
+=== 22:28:28 R1-menu down-right: path 450 300 400 300 900 850 900
+=== 22:28:39 R1-actions dt: dt 300 578
+=== 22:28:51 shot R1-a-actions
+=== 22:28:51 R1-explore GoTo: tap 400 836
+=== 22:28:56 R1-activate GoTo disc: dt 400 836
+=== 22:29:01 shot R1-b-landed
+=== 22:29:14 R5-menu down-right: path 450 300 400 300 900 850 900
+=== 22:29:18 R5-actions dt: dt 300 578
+=== 22:29:22 shot R5-a-actions
+=== 22:29:29 R5-activate Back: dt 400 900
+=== 22:29:34 shot R5-b-back
+=== 22:29:48 TB off (place caret R3)
+=== 22:29:50 R3 scroll: sw 540 1000 540 500 400
+=== 22:29:52 shot R3-scrolled
+=== 22:29:58 R3a caret missingValue: tap 1000 1198
+=== 22:29:59 shot R3a-caret
+=== 22:30:06 TB on (R3a)
+=== 22:30:12 R3a explore code: tap 540 600
+=== 22:30:20 R3a-menu: path 450 300 400 300 900 850 900
+=== 22:30:23 R3a-actions dt: dt 300 578
+=== 22:30:27 shot R3a-actions
+=== 22:30:33 R3a-explore GoTo: tap 400 836
+=== 22:30:36 R3a-activate GoTo missingValue: dt 400 836
+=== 22:30:41 shot R3a-message
+=== 22:30:49 TB off (place caret R3b)
+=== 22:30:51 R3b caret hidden: tap 330 1087
+=== 22:30:53 shot R3b-caret
+=== 22:30:54 TB on (R3b)
+=== 22:30:59 R3b explore code: tap 540 600
+=== 22:31:02 R3b-menu: path 450 300 400 300 900 850 900
+=== 22:31:05 R3b-actions dt: dt 300 578
+=== 22:31:09 shot R3b-actions
+=== 22:31:13 R3b-explore GoTo: tap 400 836
+=== 22:31:16 R3b-activate GoTo hidden: dt 400 836
+=== 22:31:18 shot R3b-message
+=== 22:31:29 TB off (place caret R3c)
+=== 22:31:31 R3c caret edge: tap 625 1013
+=== 22:31:33 shot R3c-caret
+=== 22:31:33 TB on (R3c)
+=== 22:31:39 R3c explore code: tap 540 600
+=== 22:31:42 R3c-menu: path 450 300 400 300 900 850 900
+=== 22:31:45 R3c-actions dt: dt 300 578
+=== 22:31:49 shot R3c-actions
+=== 22:31:53 R3c-explore GoTo: tap 400 836
+=== 22:31:55 R3c-activate GoTo edge: dt 400 836
+=== 22:31:57 shot R3c-message
+=== 22:32:06 shot R3c-after
+=== 22:32:16 R5b explore chip: tap 168 1370
+=== 22:32:19 R5b activate chip: dt 168 1370
+=== 22:32:24 shot R5b-chip-back
+=== 22:32:36 TB off (place caret R4)
+=== 22:32:38 R4 scroll: sw 540 1000 540 700 400
+=== 22:32:40 shot R4-scrolled
+=== 22:32:49 R4 caret tri: tap 590 1086
+=== 22:32:51 shot R4-caret
+=== 22:32:51 TB on (R4)
+=== 22:32:56 R4 explore code: tap 540 600
+=== 22:32:59 R4-menu: path 450 300 400 300 900 850 900
+=== 22:33:02 R4-actions dt: dt 300 578
+=== 22:33:06 shot R4-actions
+=== 22:33:11 R4-activate Look up tri: dt 400 708
+=== 22:33:16 shot R4-lookup
+=== 22:33:27 R4 swipe right 1: sw 250 2150 800 2150 150
+=== 22:33:30 R4 swipe right 2: sw 250 2150 800 2150 150
+=== 22:33:33 R4 swipe right 3: sw 250 2150 800 2150 150
+=== 22:33:36 shot R4-def-focus
+=== 22:33:40 R4 activate Definition: dt 207 1948
+=== 22:33:45 shot R4-landed
+=== 22:33:57 TB off (R2 setup)
+=== 22:33:59 R2 caret include path: tap 408 413
+=== 22:34:01 shot R2-include
+=== 22:34:08 R2 tap Open: tap 970 1370
+=== 22:34:11 shot R2-shapes
+=== 22:34:21 R2 caret k: tap 566 487
+=== 22:34:23 shot R2-caret
+=== 22:34:31 TB on (R2)
+=== 22:34:36 R2 explore code: tap 540 600
+=== 22:34:39 R2-menu: path 450 300 400 300 900 850 900
+=== 22:34:43 R2-actions dt: dt 300 578
+=== 22:34:47 shot R2-actions
+=== 22:34:55 R2-explore GoTo: tap 400 772
+=== 22:34:57 R2-activate GoTo k: dt 400 772
+=== 22:35:03 shot R2-list
+=== 22:35:14 R2 swipe right 1: sw 250 1000 800 1000 150
+=== 22:35:17 R2 swipe right 2: sw 250 1000 800 1000 150
+=== 22:35:20 R2 swipe right 3: sw 250 1000 800 1000 150
+=== 22:35:23 R2 swipe right 4: sw 250 1000 800 1000 150
+=== 22:35:26 R2 swipe right 5: sw 250 1000 800 1000 150
+=== 22:35:30 R2 swipe right 6: sw 250 1000 800 1000 150
+=== 22:35:33 R2 swipe right 7: sw 250 1000 800 1000 150
+=== 22:35:36 shot R2-swiped
+=== 22:35:44 shot R2-row-focus
+=== 22:35:45 R2 activate row main.frag 25: dt 400 2191
+=== 22:35:51 shot R2-landed
+=== 22:37:19 TB off (rest measure + restore)
+=== 22:39:21 RESTORE: log ERROR, permission flags cleared
+=== 22:40:17 RESTORE: new_editor false via Settings; TB17 folder deleted; app force-stopped
