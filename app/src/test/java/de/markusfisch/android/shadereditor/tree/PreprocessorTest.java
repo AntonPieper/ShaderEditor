@@ -188,6 +188,8 @@ public class PreprocessorTest {
 		Compiled c = new Compiled(sb + "A29;");
 		assertTrue(c.doubts(Preprocessor.TOO_LARGE));
 		assertTrue(c.tokens.size < 1 << 20);
+		// What is left as written was not used as a macro.
+		assertEquals(0, c.preprocessor.uses.size);
 		c = new Compiled("#define A(x) x\n" + "A(".repeat(100) + "1" +
 				")".repeat(100) + ";");
 		assertTrue(c.doubts(Preprocessor.TOO_LARGE));

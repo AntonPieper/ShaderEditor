@@ -45,6 +45,10 @@ import java.util.List;
  * doubt: the arguments of a name that came out of a macro are read
  * on in the text only up to the end of the line; Mesa reads no
  * further, the C preprocessor does.
+ *
+ * What it does with a name that is not compiled as a name it writes
+ * down when it does it ({@link #uses}): nobody has to work out
+ * afterwards what a name in a macro's text or in a condition was.
  */
 final class Preprocessor {
 	// Why a token was not read as written; see doubts.
@@ -55,6 +59,14 @@ final class Preprocessor {
 	static final int TOO_LARGE = 5;
 	static final int BROKEN_DIRECTIVE = 6;
 	static final int GUESSED_MACRO = 7;
+
+	// What a name was used as; see uses.
+	/** A macro: expanded, or asked for with "defined" and defined. */
+	static final int MACRO = 1;
+	/** A name of the language, the app or the driver. */
+	static final int LANGUAGE = 2;
+	/** Added to either: in a conditional that could not be decided. */
+	static final int GUESS = 4;
 
 	// Tokens that the expansions of one reading may make, and those of
 	// one invocation in the text; how deep arguments may nest; and how
@@ -162,6 +174,27 @@ final class Preprocessor {
 	 */
 	final Ints invocations = new Ints();
 	/**
+	 * Every name that was used as a macro or as a name of the language
+	 * instead of being compiled as it is written, in order, four ints
+	 * each: the raw token at which it happened (the name itself, or the
+	 * name of the outermost invocation it came through); where the name
+	 * is written, a raw token, or -1 - the name of the macro whose text
+	 * has it and then which token of that text; and what it was used as.
+	 * A name that is written and never read, as in the text of a macro
+	 * nothing invokes or in an argument its macro leaves out, is not
+	 * among them.
+	 */
+	final Ints uses = new Ints();
+	/**
+	 * Pairs, for the names in an arm that is off but that a driver may
+	 * compile, since its condition could not be decided: how many
+	 * tokens were compiled before the arm, and the name, which the arm
+	 * may declare in the scope that is open there. Or ~name: its braces
+	 * do not match, so it may declare the name for all that follows.
+	 * Only names outside the braces of the arm can outlive it.
+	 */
+	final Ints maybe = new Ints();
+	/**
 	 * How many tokens expansions may make. Who reads a text in several
 	 * parts gives each what the parts before it have left
 	 * ({@link #spent}).
@@ -192,6 +225,7 @@ final class Preprocessor {
 	private int compiledBefore;
 	private int doubtsBefore;
 	private int invocationsBefore;
+	private int usesBefore;
 	private int bracesBefore;
 	private int bracketsBefore;
 	private int nesting;
@@ -203,6 +237,12 @@ final class Preprocessor {
 	private boolean guessed;
 	// The hide set of the parenthesis that closed the last arguments.
 	private Hide closer;
+	// The names of the arm that is off and may be compiled, each with
+	// how many of its braces are open; how many are open now, and
+	// whether it closed one it did not open.
+	private final Ints arm = new Ints();
+	private int armBraces;
+	private boolean armBroken;
 
 	/**
 	 * @param raw receives the tokens of the text as the lexer reads
@@ -253,6 +293,7 @@ final class Preprocessor {
 					return true;
 				}
 				if (!has(next)) {
+					settle();
 					return false;
 				}
 				int i = next++;
@@ -264,6 +305,9 @@ final class Preprocessor {
 				}
 				mark(i);
 				if (!env.compiling()) {
+					if (env.undecided > 0) {
+						skipped(i);
+					}
 					continue;
 				}
 				int symbol = raw.symbol[i];
@@ -282,6 +326,7 @@ final class Preprocessor {
 				compiledBefore = out.size;
 				doubtsBefore = doubts.size;
 				invocationsBefore = invocations.size;
+				usesBefore = uses.size;
 				bracesBefore = braces;
 				bracketsBefore = brackets;
 				piece = new Piece(symbol, RawTokens.NAME, i, null, 0, -1, null);
@@ -295,6 +340,7 @@ final class Preprocessor {
 				out.truncate(compiledBefore);
 				doubts.size = doubtsBefore;
 				invocations.size = invocationsBefore;
+				uses.size = usesBefore;
 				starved = true;
 				braces = bracesBefore;
 				brackets = bracketsBefore;
@@ -355,9 +401,52 @@ final class Preprocessor {
 			guessed = true;
 			doubt(piece.via >= 0 ? piece.via : piece.raw, GUESSED_MACRO);
 		}
-		return number < 0 || (known != null && !known.guess) ? piece
-				: new Piece(number, RawTokens.NUMBER, piece.raw, piece.macro,
-						piece.index, piece.via, piece.hide);
+		if (number < 0 || (known != null && !known.guess)) {
+			return piece;
+		}
+		use(piece, LANGUAGE);
+		return new Piece(number, RawTokens.NUMBER, piece.raw, piece.macro,
+				piece.index, piece.via, piece.hide);
+	}
+
+	private void use(Piece piece, int as) {
+		use(piece.via >= 0 ? piece.via : piece.raw, piece.raw >= 0 ? piece.raw
+				: -1 - piece.macro.name, piece.index, as);
+	}
+
+	private void use(int at, int where, int index, int as) {
+		uses.add(at);
+		uses.add(where);
+		uses.add(index);
+		uses.add(as | (env.undecided > 0 ? GUESS : 0));
+	}
+
+	// Takes a token of an arm that is off and may be compiled.
+	private void skipped(int index) {
+		int symbol = raw.symbol[index];
+		if (symbol == Words.LEFT_BRACE) {
+			++armBraces;
+		} else if (symbol == Words.RIGHT_BRACE) {
+			armBroken |= --armBraces < 0;
+		} else if (raw.kind[index] == RawTokens.NAME &&
+				Words.cls(symbol, env.version) == 0) {
+			arm.add(symbol);
+			arm.add(armBraces);
+		}
+	}
+
+	// The arm that is off ends: writes down what it may declare.
+	private void settle() {
+		boolean whole = armBraces == 0 && !armBroken;
+		for (int i = 0; i < arm.size; i += 2) {
+			if (!whole || arm.at[i + 1] == 0) {
+				maybe.add(out.size);
+				maybe.add(whole ? arm.at[i] : ~arm.at[i]);
+			}
+		}
+		arm.size = 0;
+		armBraces = 0;
+		armBroken = false;
 	}
 
 	private void mark(int index) {
@@ -425,6 +514,7 @@ final class Preprocessor {
 			invocations.add(piece.raw);
 			invocations.add(next - 1);
 		}
+		use(piece, MACRO);
 		if (macro.pastes) {
 			doubt(via, PASTING);
 			return;
@@ -601,6 +691,10 @@ final class Preprocessor {
 		// are when the code around it is.
 		boolean line = compiling;
 		boolean undecided = env.undecided > 0;
+		if (word == Words.IF || word == Words.IFDEF || word == Words.IFNDEF ||
+				word == Words.ELIF || word == Words.ELSE || word == Words.ENDIF) {
+			settle();
+		}
 		if (word == Words.IF || word == Words.IFDEF || word == Words.IFNDEF) {
 			Boolean value = !compiling ? Boolean.FALSE
 					: word == Words.IF ? condition(hash + 2, end)
@@ -690,27 +784,35 @@ final class Preprocessor {
 
 	// Conditions. Null is "cannot be decided".
 
-	private Boolean isDefined(int symbol) {
+	// Whether the name that is raw token at is defined.
+	private Boolean isDefined(int at) {
+		int symbol = raw.symbol[at];
 		Macro known = env.known(symbol);
+		String name = symbols.name(symbol);
+		boolean language = symbol == Words.GL_ES ||
+				symbol == Words.VERSION_NUMBER || symbol == Words.LINE_NUMBER ||
+				symbol == Words.FILE_NUMBER || symbol == Words.SHADER_EDITOR ||
+				(symbol == Words.PRECISION_HIGH && env.version >= 300);
+		if (known != null && known.isDefined()) {
+			use(at, at, 0, MACRO);
+		} else if (language || name.startsWith("GL_")) {
+			use(at, at, 0, LANGUAGE);
+		}
 		if (known != null && known.guess) {
 			return null;
 		}
-		if (env.macro(symbol) != null || symbol == Words.GL_ES ||
-				symbol == Words.VERSION_NUMBER || symbol == Words.LINE_NUMBER ||
-				symbol == Words.FILE_NUMBER || symbol == Words.SHADER_EDITOR ||
-				(symbol == Words.PRECISION_HIGH && env.version >= 300)) {
+		if (env.macro(symbol) != null || language) {
 			return Boolean.TRUE;
 		}
 		// What only the driver defines: its names start with GL_ or
 		// have two underscores in a row.
-		String name = symbols.name(symbol);
 		return name.startsWith("GL_") || name.contains("__")
 				? null : Boolean.FALSE;
 	}
 
 	private Boolean defined(int from, int end, boolean not) {
 		Boolean value = from < end && raw.kind[from] == RawTokens.NAME
-				? isDefined(raw.symbol[from]) : null;
+				? isDefined(from) : null;
 		if (value == null) {
 			doubt(from - 2, UNDECIDED_CONDITION);
 			return null;
@@ -739,7 +841,7 @@ final class Preprocessor {
 			boolean paren = i + 1 < end && raw.symbol[i + 1] == Words.LEFT_PAREN;
 			int name = i + (paren ? 2 : 1);
 			Boolean value = name < end && raw.kind[name] == RawTokens.NAME
-					? isDefined(raw.symbol[name]) : null;
+					? isDefined(name) : null;
 			// A number, or for what cannot be told the word itself.
 			input.add(value == null
 					? new Piece(Words.DEFINED, RawTokens.INVALID, i, null, 0, -1,

@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.tree;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -98,6 +99,7 @@ public class ShaderTreeTest {
 		StringBuilder items = new StringBuilder("\nitems");
 		StringBuilder doubts = new StringBuilder("\ndoubts");
 		StringBuilder invocations = new StringBuilder("\ninvocations");
+		StringBuilder uses = new StringBuilder("\nuses");
 		StringBuilder macros = new StringBuilder("\nmacros");
 		int cost = 0;
 		int at = 0;
@@ -140,15 +142,29 @@ public class ShaderTreeTest {
 				byte step = p.names.step[i];
 				int a = p.names.a[i];
 				int b = p.names.b[i];
-				boolean steps2 = step == Names.OPEN || step == Names.EITHER;
+				// Each is a step, a token or a plain number.
+				boolean stepA = step == Names.OPEN || step == Names.EITHER;
+				boolean plainA = step == Names.CLOSE || step == Names.END ||
+						step == Names.PARAMETERS || a < 0;
+				boolean tokenB = step == Names.OPEN || step == Names.CLOSE;
+				boolean stepB = b >= 0 && (step == Names.VARIABLE ||
+						step == Names.FUNCTION || step == Names.FIELD ||
+						step == Names.MEMBER || step == Names.EITHER);
 				names.append(' ').append(step).append(':')
-						.append(step == Names.CLOSE || step == Names.END || a < 0
-								? a : a + (steps2 ? steps : compiled)).append(':')
-						.append(step == Names.END || step == Names.OPEN ||
-								step == Names.CLOSE || b < 0 ||
-								(b == 0 && step != Names.VARIABLE && step != Names.FUNCTION
-										&& step != Names.FIELD && step != Names.MEMBER
-										&& step != Names.EITHER) ? b : b + steps);
+						.append(plainA ? a : a + (stepA ? steps : compiled)).append(':')
+						.append(tokenB ? b + compiled : stepB ? b + steps : b);
+			}
+			for (int i = 0; i < p.uses.length; i += 4) {
+				int where = p.uses[i + 1];
+				uses.append(' ').append(p.uses[i] + raws).append(':')
+						.append(where >= 0 ? String.valueOf(where + raws)
+								: s.name(-1 - where)).append(':').append(p.uses[i + 2])
+						.append(':').append(p.uses[i + 3]);
+			}
+			for (int i = 0; i < p.maybe.length; i += 2) {
+				int name = p.maybe[i + 1];
+				uses.append(' ').append(p.maybe[i] + compiled).append(
+						name < 0 ? "~" + s.name(~name) : "?" + s.name(name));
 			}
 			for (int i = 0; i < p.items.length; i += 3) {
 				items.append(' ').append(p.items[i]).append(':')
@@ -181,7 +197,8 @@ public class ShaderTreeTest {
 			steps += p.names.size;
 		}
 		return raw.append(tokens).append(nodes).append(names).append(items)
-				.append(doubts).append(invocations).append(macros).append('\n')
+				.append(doubts).append(invocations).append(uses).append(macros)
+				.append('\n')
 				.append(errors).append(' ').append(cost).append(' ').append(at)
 				.toString();
 	}
@@ -375,6 +392,85 @@ public class ShaderTreeTest {
 				meanings(tree, twice.lastIndexOf("a;")));
 		assertEquals(meanings(tree, twice.indexOf("a;")),
 				meanings(tree, twice.indexOf("a\n")));
+	}
+
+	@Test
+	public void aNameTheDirectivesUsedMeansWhatTheyUsedItAs() {
+		// A macro's name in another macro's text is the macro in force
+		// where the text is expanded: here one, there another.
+		String text = "#define READ PICK\n#define PICK red\nfloat a = READ;\n" +
+				"#undef PICK\n#define PICK green\nfloat b = READ;\n";
+		ShaderTree tree = ShaderTree.read(text);
+		assertEquals("MACRO " + text.indexOf("PICK red") + ", MACRO " +
+				text.indexOf("PICK green"), meanings(tree, text.indexOf("PICK\n")));
+		// And a variable where no macro has the name.
+		text = "#define READ pick\nfloat pick, blue;\nfloat a = READ;\n" +
+				"#define pick blue\nfloat b = READ;\n";
+		assertEquals("DECLARED " + text.indexOf("pick,") + ", MACRO " +
+				text.indexOf("pick blue"), meanings(ShaderTree.read(text), 13));
+		// What is written and never read is not compiled: the text of
+		// a macro nothing invokes, a parameter, a name asked for
+		// before anything defines it.
+		text = "#define M 0.5\n#define UNUSED M\n#define TAKE(M) 1.0\n" +
+				"#if defined(LATER) || defined(GL_ES) && __VERSION__ > 1\n" +
+				"float a = TAKE(M);\n#endif\n#define LATER\n";
+		tree = ShaderTree.read(text);
+		assertEquals("NOT_COMPILED", meanings(tree, text.indexOf("M\n#define T")));
+		assertEquals("NOT_COMPILED", meanings(tree, text.indexOf("M) 1.0")));
+		assertEquals("NOT_COMPILED", meanings(tree, text.indexOf("M);")));
+		assertEquals("NOT_COMPILED", meanings(tree, text.indexOf("LATER)")));
+		// A condition reads the names of the language as such, and
+		// that it does is no guess.
+		assertEquals("LANGUAGE", meanings(tree, text.indexOf("GL_ES")));
+		assertEquals("LANGUAGE", meanings(tree, text.indexOf("__VERSION__")));
+		text = "#if __FILE__ == 4\n#endif\n";
+		ShaderTree.Meaning file = ShaderTree.read(text).meanings(5).get(0);
+		assertTrue(file.kind == ShaderTree.Meaning.Kind.LANGUAGE && !file.guess);
+	}
+
+	@Test
+	public void aCallMeansTheHeadsThatTakeAsManyArguments() {
+		String text = "float pick(float x);\nfloat pick(vec2 a) { return a.y; }\n" +
+				"float pick(float x, float y) { return x; }\n" +
+				"float pick(float x) { return x; }\n" +
+				"float a = pick(1.0) + pick(1.0, 2.0) + pick();\n";
+		ShaderTree tree = ShaderTree.read(text);
+		int first = text.indexOf("pick");
+		int vector = text.indexOf("pick(vec2");
+		int two = text.indexOf("pick(float x, float y)");
+		int last = text.indexOf("pick(float x) {");
+		// The name in a head is that head.
+		assertEquals("DECLARED " + vector, meanings(tree, vector));
+		assertEquals("DECLARED " + last, meanings(tree, last));
+		// Which of the forms with one parameter is meant, the types
+		// would say: all of them. With no form that fits, every head.
+		assertEquals("DECLARED " + first + ", DECLARED " + vector + ", DECLARED " +
+				last, meanings(tree, text.indexOf("pick(1.0) +")));
+		assertEquals("DECLARED " + two, meanings(tree, text.indexOf("pick(1.0, ")));
+		assertEquals(4, tree.meanings(text.indexOf("pick();")).size());
+	}
+
+	@Test
+	public void whatADriverMayDeclareMakesAUseAGuess() {
+		// The arm is off here; a driver that compiles it has a local
+		// shade from there to the end of f, and nowhere else.
+		String text = "uniform float shade;\nfloat f() {\n" +
+				"#ifdef GL_OES_standard_derivatives\nfloat shade = 0.5;\n#endif\n" +
+				"return shade;\n}\nfloat g() { return shade; }\n";
+		ShaderTree tree = ShaderTree.read(text);
+		ShaderTree.Meaning in = tree.meanings(text.indexOf("shade;\n}")).get(0);
+		assertTrue(in.guess && in.start == text.indexOf("shade"));
+		assertFalse(tree.meanings(text.indexOf("shade; }")).get(0).guess);
+		// An arm whose braces do not match may declare for all that follows.
+		tree = ShaderTree.read(text.replace("float shade = 0.5;",
+				"float shade = 0.5; }\nfloat h() {"));
+		assertTrue(tree.meanings(text.indexOf("shade; }") + 14).get(0).guess);
+		// What a macro in a guessed line gives is a guess where it is used.
+		text = "#define PICK red\n#ifdef GL_X\n#undef PICK\n#define PICK green\n" +
+				"#endif\nfloat red, green, a = PICK;\n";
+		ShaderTree.Meaning pick = ShaderTree.read(text).meanings(
+				text.indexOf("PICK;")).get(0);
+		assertTrue(pick.guess && pick.start == text.indexOf("PICK red"));
 	}
 
 	private static String meanings(ShaderTree tree, int offset) {

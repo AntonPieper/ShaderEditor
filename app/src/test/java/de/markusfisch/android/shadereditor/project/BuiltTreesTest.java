@@ -102,6 +102,47 @@ public class BuiltTreesTest {
 		assertTrue(extra.guess());
 	}
 
+	@Test
+	public void columnsAreThoseOfTheFileNotOfTheCompiledText() {
+		// The compiled text has one space where the editor counts two
+		// characters, and a name may go on in the next line.
+		String shapes = "/*\uD83D\uDE00\uD83D\uDE00*/uniform float x;\n" +
+				"uniform float amo\\\nunt;\n";
+		String main = "#version 300 es\nprecision highp float;\nout vec4 color;\n" +
+				"#include \"lib/shapes.glsl\"\n" +
+				"void main() { color = vec4(/*\uD83D\uDE00*/x + amount); }\n";
+		BuiltTrees trees = build(main, shapes, null);
+		assertEquals("lib/shapes.glsl:0:22-23", at(trees, "main.frag", main, "x +"));
+		assertEquals("lib/shapes.glsl:0:22-23",
+				at(trees, "lib/shapes.glsl", shapes, "x;"));
+		assertEquals("lib/shapes.glsl:1:14-17", at(trees, "main.frag", main, "amount"));
+		assertEquals("lib/shapes.glsl:1:14-17",
+				at(trees, "lib/shapes.glsl", shapes, "unt;"));
+		// No column before a line is a place in the line before it.
+		assertEquals(BuiltTrees.Why.NOT_COMPILED,
+				trees.definition(path("main.frag"), 4, -2).why());
+	}
+
+	@Test
+	public void aNameOfTheLanguageInOneProgramStaysOneInTheAnswer() {
+		// Two passes compile the file: sin is the language's in one and
+		// a macro in the other.
+		MemoryProjectFiles files = new MemoryProjectFiles();
+		String head = "#version 300 es\nprecision highp float;\nout vec4 color;\n";
+		String tail = "#include \"lib.glsl\"\nvoid main() { color = vec4(wave(1.0)); }\n";
+		files.put("main.frag", head + "#pragma se input \"pass.frag\"\n" +
+				"uniform sampler2D previous;\nfloat own(float v) { return -v; }\n" +
+				"#define sin own\n" + tail);
+		files.put("pass.frag", head + tail);
+		files.put("lib.glsl", "float wave(float v) { return sin(v); }\n");
+		BuiltTrees.Definition sin = BuiltTrees.of(Preparation.prepare(files,
+				path("main.frag"), ProjectLimits.DEFAULT, BuiltinNames.ALL).plan(),
+				null).definition(path("lib.glsl"), 0, 29);
+		assertEquals(List.of(new BuiltTrees.Place(path("main.frag"), 6, 8, 11)),
+				sin.places());
+		assertTrue(sin.orLanguage());
+	}
+
 	private static ProjectPath path(String path) {
 		return ProjectPath.parse(path).value();
 	}

@@ -2,7 +2,9 @@ package de.markusfisch.android.shadereditor.project;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 import de.markusfisch.android.shadereditor.tree.ShaderTree;
 import de.markusfisch.android.shadereditor.tree.ShaderTree.Meaning;
@@ -16,6 +18,14 @@ import de.markusfisch.android.shadereditor.tree.ShaderTree.Meaning;
  *
  * A file that several programs compile, or that is included more than
  * once, is read in each place; the answers are put together.
+ *
+ * The compiled text has one space for each character a compiler
+ * cannot read, also for one the editor counts as two (a surrogate
+ * pair); columns are counted over here, in both directions.
+ *
+ * The trees are those of the build of the texts as they are. A
+ * temporary build, as tuning makes one, has uniforms the engine adds
+ * that this text lacks: it is not what to read here.
  */
 public final class BuiltTrees {
 	/** A name in a file: its 0-based line, and where it starts and ends in it. */
@@ -48,8 +58,10 @@ public final class BuiltTrees {
 	 * @param guess  whether a conditional that could not be decided
 	 *               has a part in the answer, so that a driver may
 	 *               compile something else
-	 * @param orLanguage whether the name is called and may as well
-	 *               mean the function of the language that has it
+	 * @param orLanguage whether the name may as well be the language's:
+	 *               a call of a function that has the name of one of its
+	 *               own, or a name that is the language's in another
+	 *               place where the text is compiled
 	 */
 	public record Definition(List<Place> places, Why why, boolean guess,
 			boolean orLanguage) {
@@ -57,6 +69,13 @@ public final class BuiltTrees {
 
 	private record Program(RenderPlan.Program plan, CompiledSource compiled,
 			ShaderTree tree, int[] lineStarts) {
+		// Compiled line n as it is written in its file. The engine's
+		// own lines stand behind the head.
+		String written(int n) {
+			int generated = compiled.sourceMap().lines().size() -
+					plan.lines().size();
+			return plan.lines().get(n < plan.head() ? n : n - generated);
+		}
 	}
 
 	private final List<Program> programs = new ArrayList<>();
@@ -73,21 +92,25 @@ public final class BuiltTrees {
 	public static BuiltTrees of(RenderPlan plan, BuiltTrees before) {
 		BuiltTrees built = new BuiltTrees();
 		for (RenderPlan.Program program : plan.programs()) {
+			Program old = null;
+			for (int i = 0; before != null && i < before.programs.size(); ++i) {
+				Program was = before.programs.get(i);
+				old = was.plan.file().equals(program.file()) ? was : old;
+			}
+			if (old != null && old.plan.equals(program)) {
+				// Nothing of it changed.
+				built.programs.add(old);
+				continue;
+			}
 			CompiledSource compiled = CompiledSource.of(program.lines(),
 					program.head(), program.sourceMap());
 			String text = compiled.text();
-			ShaderTree old = null;
-			for (int i = 0; before != null && i < before.programs.size(); ++i) {
-				Program was = before.programs.get(i);
-				if (was.plan.file().equals(program.file())) {
-					old = was.tree;
-					text = was.compiled.text().equals(text)
-							? was.compiled.text() : text;
-				}
-			}
+			// A text that did not change keeps its tree as it is.
+			boolean same = old != null && old.compiled.text().equals(text);
 			built.programs.add(new Program(program, compiled,
-					old == null ? ShaderTree.read(text) : old.edit(text),
-					lineStarts(text)));
+					same ? old.tree : old == null ? ShaderTree.read(text)
+							: old.tree.edit(text),
+					same ? old.lineStarts : lineStarts(text)));
 		}
 		return built;
 	}
@@ -97,24 +120,28 @@ public final class BuiltTrees {
 	 * file at column.
 	 */
 	public Definition definition(ProjectPath file, int line, int column) {
-		List<Place> places = new ArrayList<>();
+		Set<Place> places = new LinkedHashSet<>();
 		Why why = Why.NOT_COMPILED;
 		boolean guess = false;
 		boolean orLanguage = false;
+		boolean language = false;
 		for (Program program : programs) {
 			List<SourceLocation> origins = program.compiled.sourceMap().lines();
 			for (int n = 0; n < origins.size(); ++n) {
 				SourceLocation origin = origins.get(n);
+				if (origin.isGenerated() || !origin.file().equals(file) ||
+						origin.line() != line + 1 || column < 0 ||
+						column > program.written(n).length()) {
+					continue;
+				}
 				// A line that ends in what a compiler cannot read is
 				// compiled without it.
-				if (origin.isGenerated() || !origin.file().equals(file) ||
-						origin.line() != line + 1 ||
-						column > program.lineStarts[n + 1] - 1 -
-								program.lineStarts[n]) {
+				int at = program.written(n).codePointCount(0, column);
+				if (at > program.lineStarts[n + 1] - 1 - program.lineStarts[n]) {
 					continue;
 				}
 				List<Meaning> meanings = program.tree.meanings(
-						program.lineStarts[n] + column);
+						program.lineStarts[n] + at);
 				if (meanings.isEmpty()) {
 					why = worse(why, Why.NO_NAME);
 				}
@@ -131,11 +158,13 @@ public final class BuiltTrees {
 						default -> Why.NOT_COMPILED;
 					};
 					why = worse(why, reason);
+					language |= reason == Why.LANGUAGE;
 				}
 			}
 		}
-		return new Definition(places, places.isEmpty() ? why : null, guess,
-				orLanguage);
+		return new Definition(new ArrayList<>(places),
+				places.isEmpty() ? why : null, guess,
+				orLanguage || (language && !places.isEmpty()));
 	}
 
 	// Of two reasons, the one to tell: what cannot be told comes before
@@ -150,19 +179,22 @@ public final class BuiltTrees {
 	// Adds the place of a declaration, unless it is in a line the
 	// engine wrote: then the app has the name.
 	private static Why place(Program program, Meaning meaning,
-			List<Place> places) {
+			Set<Place> places) {
 		int n = Arrays.binarySearch(program.lineStarts, meaning.start);
 		n = n >= 0 ? n : -n - 2;
 		SourceLocation origin = program.compiled.sourceMap().lines().get(n);
 		if (origin.isGenerated()) {
 			return Why.LANGUAGE;
 		}
-		Place place = new Place(origin.file(), origin.line() - 1,
-				meaning.start - program.lineStarts[n],
-				meaning.end - program.lineStarts[n]);
-		if (!places.contains(place)) {
-			places.add(place);
-		}
+		// Of a name that goes on in the next line behind a backslash,
+		// the part in its first line.
+		int cut = program.compiled.text().substring(meaning.start, meaning.end)
+				.indexOf("\\\n");
+		int end = cut < 0 ? meaning.end : meaning.start + cut;
+		String written = program.written(n);
+		places.add(new Place(origin.file(), origin.line() - 1,
+				written.offsetByCodePoints(0, meaning.start - program.lineStarts[n]),
+				written.offsetByCodePoints(0, end - program.lineStarts[n])));
 		return null;
 	}
 

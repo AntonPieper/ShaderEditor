@@ -53,6 +53,8 @@ public final class ShaderTree {
 	// What must be left of the budget for the pieces from each on to
 	// be read as they are: more than there is if one had too little.
 	private final int[] needs;
+	// What its names mean, read when first asked for.
+	private Meanings means;
 
 	private ShaderTree(String text, Symbols symbols, List<Piece> pieces,
 			int reused, int openConditionals) {
@@ -86,21 +88,38 @@ public final class ShaderTree {
 		if (raw >= 0) {
 			return new int[]{k, raw};
 		}
-		int name = tokens.macro[-1 - raw];
-		// The last line before the invocation that has a text for the
-		// name: a guess has none of its own, it has that line's.
-		int before = tokens.via[i];
+		int[] line = inForce(pieces, tokens.macro[-1 - raw], k, tokens.via[i]);
+		return line == null ? new int[]{k, tokens.via[i]} : new int[]{line[0],
+				pieces[line[0]].definitions[line[1]].bodyAt +
+						tokens.bodyIndex[-1 - raw]};
+	}
+
+	/**
+	 * The #define line that gives a name its text before raw token
+	 * before of piece k: the piece, which of its definitions, and 1 if
+	 * that the line is in force there is a guess. Null if the name is
+	 * no macro there. It is what the directives had set up when the
+	 * token was read: every #define and #undef line before it, in order.
+	 */
+	private static int[] inForce(Piece[] pieces, int name, int k, int before) {
+		int guess = 0;
 		for (int j = k; j >= 0; --j, before = Integer.MAX_VALUE) {
 			Macro[] definitions = pieces[j].definitions;
 			for (int d = definitions.length; d-- > 0; ) {
 				Macro macro = definitions[d];
-				if (macro.name == name && macro.bodyAt >= 0 &&
-						macro.bodyAt < before) {
-					return new int[]{j, macro.bodyAt + tokens.bodyIndex[-1 - raw]};
+				if (macro.name != name || macro.nameAt >= before) {
+					continue;
+				} else if (!macro.isDefined()) {
+					return null;
 				}
+				guess |= macro.guess ? 1 : 0;
+				if (macro.bodyAt >= 0) {
+					return new int[]{j, d, guess};
+				}
+				// A guess has the text of the line before it.
 			}
 		}
-		return new int[]{k, tokens.via[i]};
+		return null;
 	}
 
 	/** What a name means at one of the places where it is compiled. */
@@ -169,78 +188,155 @@ public final class ShaderTree {
 	/**
 	 * What the name that is written at offset means: once for every
 	 * place where it is compiled, since a name in a macro's text is
-	 * compiled wherever the macro is invoked. Empty if no name is
-	 * written there.
+	 * compiled wherever the macro is invoked, and once for every time
+	 * the directives used it as a macro or as a name of the language.
+	 * A call that several heads of a function fit means each of them.
+	 * Empty if no name is written there.
+	 *
+	 * The answers come from what the reading wrote down and from
+	 * nothing else: the compiled tokens, the uses of names
+	 * ({@link Preprocessor#uses}) and the #define and #undef lines. A
+	 * name none of them has is not compiled.
 	 */
 	public List<Meaning> meanings(int offset) {
 		List<Meaning> meanings = new ArrayList<>();
 		int k = Math.max(0, pieceAt(offset));
 		Piece piece = pieces[k];
-		int r = tokenAt(piece.raw, offset - starts[k]);
-		if (r > 0 && !isName(piece.raw, r) &&
-				piece.raw.end[r - 1] == offset - starts[k]) {
+		RawTokens raw = piece.raw;
+		int r = tokenAt(raw, offset - starts[k]);
+		if (r > 0 && !isName(raw, r) && raw.end[r - 1] == offset - starts[k]) {
 			// Right behind a name, before what follows it.
 			--r;
 		}
-		if (r < 0 || !isName(piece.raw, r)) {
+		if (r < 0 || !isName(raw, r)) {
 			return meanings;
 		}
-		boolean guess = piece.raw.is(r, RawTokens.UNDECIDED);
-		boolean directive = piece.raw.is(r, RawTokens.DIRECTIVE);
-		// The macro whose text it is in, and where in it.
+		// Whether the place itself stands in a conditional that could
+		// not be decided. That is not what a use of it is: a condition
+		// reads its names before it is decided or not.
+		boolean guess = raw.is(r, RawTokens.UNDECIDED);
+		// The macro whose text it is in.
 		Macro in = null;
-		for (Macro macro : piece.definitions) {
-			if (macro.bodyAt >= 0 && r >= macro.bodyAt &&
+		for (int d = 0; d < piece.definitions.length &&
+				!raw.is(r, RawTokens.OFF); ++d) {
+			Macro macro = piece.definitions[d];
+			if (macro.nameAt == r) {
+				// The name of a #define line is the macro; that of an
+				// #undef line, the macro it ends.
+				meanings.add(macro(macro.bodyAt >= 0 ? new int[]{k, d, 0}
+						: inForce(pieces, macro.name, k, r), guess));
+				return meanings;
+			} else if (macro.bodyAt >= 0 && r >= macro.bodyAt &&
 					r < macro.bodyAt + macro.body.length) {
 				in = macro;
 			}
 		}
-		// Every place where it is compiled, in this piece or, out of a
-		// macro's text, in any behind it.
-		List<Meanings.Declared[]> means = null;
-		for (int j = k; j < (in != null ? pieces.length : k + 1); ++j) {
-			CompiledTokens tokens = pieces[j].tokens;
+		// What is written there is read in this piece; or, in the text
+		// of a macro, up to the line that ends or replaces the macro.
+		int where = in == null ? r : -1 - in.name;
+		int index = in == null ? 0 : r - in.bodyAt;
+		int last = k;
+		int lastAt = Integer.MAX_VALUE;
+		boolean guessed = in != null && in.guess;
+		if (in != null) {
+			last = pieces.length - 1;
+			search:
+			for (int j = k; j < pieces.length; ++j) {
+				for (Macro macro : pieces[j].definitions) {
+					if (macro.name == in.name && (j > k || macro.nameAt > in.nameAt) &&
+							(macro.bodyAt >= 0 || !macro.isDefined())) {
+						last = j;
+						lastAt = macro.nameAt;
+						break search;
+					}
+				}
+			}
+		}
+		for (int j = k; j <= last; ++j) {
+			Piece read = pieces[j];
+			int from = in != null && j == k ? in.nameAt : -1;
+			int to = j == last ? lastAt : Integer.MAX_VALUE;
+			CompiledTokens tokens = read.tokens;
 			for (int i = 0; i < tokens.size; ++i) {
-				int raw = tokens.raw[i];
-				if (in == null ? raw != r : raw >= 0 ||
-						tokens.macro[-1 - raw] != in.name ||
-						tokens.bodyIndex[-1 - raw] != r - in.bodyAt ||
-						!Arrays.equals(written(pieces, j, i), new int[]{k, r})) {
+				int t = tokens.raw[i];
+				int at = tokens.via[i] >= 0 ? tokens.via[i] : t;
+				if (at > from && at < to && (t >= 0 ? t == where : in != null &&
+						tokens.macro[-1 - t] == in.name &&
+						tokens.bodyIndex[-1 - t] == index)) {
+					compiled(j, i, guessed || read.raw.is(at, RawTokens.UNDECIDED),
+							meanings);
+				}
+			}
+			for (int i = 0; i < read.uses.length; i += 4) {
+				int at = read.uses[i];
+				int as = read.uses[i + 3];
+				if (at <= from || at >= to || read.uses[i + 1] != where ||
+						read.uses[i + 2] != index) {
 					continue;
 				}
-				if (means == null) {
-					means = Meanings.ofAll(Arrays.asList(pieces));
-				}
-				Meanings.Declared d = means.get(j)[i];
-				meanings.add(d == null || d == Meanings.LANGUAGE
-						? new Meaning(Meaning.Kind.LANGUAGE, 0, 0, guess)
-						: d == Meanings.UNDECLARED
-						? new Meaning(Meaning.Kind.NOT_DECLARED, 0, 0, guess)
-						: d == Meanings.UNREAD
-						? new Meaning(Meaning.Kind.NOT_READ, 0, 0, guess)
-						: d == Meanings.REDECLARED
-						? new Meaning(Meaning.Kind.DECLARED_TWICE, 0, 0, guess)
-						: d.piece == null
-						? new Meaning(Meaning.Kind.UNKNOWN_TYPE, 0, 0, guess)
-						: declared(d, guess));
+				boolean used = guessed || (as & Preprocessor.GUESS) != 0;
+				meanings.add((as & Preprocessor.MACRO) == 0
+						? new Meaning(Meaning.Kind.LANGUAGE, 0, 0, used)
+						: macro(inForce(pieces, in == null ? raw.symbol[r]
+								: in.body[index], j, at), used));
 			}
 		}
 		if (meanings.isEmpty()) {
-			// Not compiled as it is written: a macro's name where it is
-			// invoked, defined or asked for; or nothing a compiler
-			// sees, as in a branch that is off, in the text of a macro
-			// nothing invokes, or an argument its macro leaves out.
-			Macro macro = piece.raw.is(r, RawTokens.OFF) ? null
-					: macro(piece.raw.symbol[r], k, r, directive);
-			int at = macro == null ? 0 : pieceOf(macro);
-			meanings.add(macro == null
-					? new Meaning(Meaning.Kind.NOT_COMPILED, 0, 0, guess)
-					: new Meaning(Meaning.Kind.MACRO,
-							starts[at] + pieces[at].raw.start[macro.nameAt],
-							starts[at] + pieces[at].raw.end[macro.nameAt],
-							guess || macro.guess));
+			// Nothing a compiler sees: a branch that is off, the text of
+			// a macro nothing invokes, an argument its macro leaves out,
+			// a name a condition asks for that nothing defines.
+			meanings.add(new Meaning(Meaning.Kind.NOT_COMPILED, 0, 0, guess));
 		}
 		return meanings;
+	}
+
+	// Adds what compiled token i of piece j means.
+	private void compiled(int j, int i, boolean guess, List<Meaning> meanings) {
+		if (means == null) {
+			means = Meanings.of(Arrays.asList(pieces));
+		}
+		Meanings.Declared d = means.declared[j][i];
+		guess |= means.guess[j] != null && means.guess[j][i];
+		if (d != null && d.heads != null) {
+			for (Meanings.Declared head : d.heads) {
+				meanings.add(declared(head, guess, d.orLanguage));
+			}
+			return;
+		}
+		meanings.add(d == null || d == Meanings.LANGUAGE
+				? new Meaning(Meaning.Kind.LANGUAGE, 0, 0, guess)
+				: d == Meanings.UNDECLARED
+				? new Meaning(Meaning.Kind.NOT_DECLARED, 0, 0, guess)
+				: d == Meanings.UNREAD
+				? new Meaning(Meaning.Kind.NOT_READ, 0, 0, guess)
+				: d == Meanings.REDECLARED
+				? new Meaning(Meaning.Kind.DECLARED_TWICE, 0, 0, guess)
+				: d.piece == null
+				? new Meaning(Meaning.Kind.UNKNOWN_TYPE, 0, 0, guess)
+				: declared(d, guess, false));
+	}
+
+	private Meaning declared(Meanings.Declared d, boolean guess,
+			boolean orLanguage) {
+		// Its name may be written in a macro's text.
+		int[] written = written(pieces, d.at, d.token);
+		int at = written[0];
+		int raw = written[1];
+		return new Meaning(Meaning.Kind.DECLARED,
+				starts[at] + pieces[at].raw.start[raw],
+				starts[at] + pieces[at].raw.end[raw], guess ||
+				pieces[at].raw.is(raw, RawTokens.UNDECIDED), orLanguage);
+	}
+
+	// The macro of a #define line, as {@link #inForce} gives it.
+	private Meaning macro(int[] line, boolean guess) {
+		if (line == null) {
+			return new Meaning(Meaning.Kind.NOT_COMPILED, 0, 0, guess);
+		}
+		RawTokens raw = pieces[line[0]].raw;
+		int name = pieces[line[0]].definitions[line[1]].nameAt;
+		return new Meaning(Meaning.Kind.MACRO, starts[line[0]] + raw.start[name],
+				starts[line[0]] + raw.end[name], guess || line[2] != 0);
 	}
 
 	private static boolean isName(RawTokens raw, int r) {
@@ -260,59 +356,6 @@ public final class ShaderTree {
 		int i = Arrays.binarySearch(raw.start, 0, raw.size, offset);
 		i = i >= 0 ? i : -i - 2;
 		return i >= 0 && offset <= raw.end[i] ? i : -1;
-	}
-
-	private Meaning declared(Meanings.Declared d, boolean guess) {
-		// Its name may be written in a macro's text.
-		int[] written = written(pieces, Arrays.asList(pieces).indexOf(d.piece),
-				d.token);
-		int at = written[0];
-		int raw = written[1];
-		return new Meaning(Meaning.Kind.DECLARED,
-				starts[at] + pieces[at].raw.start[raw],
-				starts[at] + pieces[at].raw.end[raw], guess ||
-				pieces[at].raw.is(raw, RawTokens.UNDECIDED), d.orLanguage);
-	}
-
-	// The macro a name is before raw token r of piece k, as the
-	// #define line has it that its text is written in; null if the
-	// name is not defined there. For a directive's own tokens, also
-	// the first that follows: a macro's text is read where it is
-	// invoked.
-	private Macro macro(int name, int k, int r, boolean orLater) {
-		for (int j = k; j >= 0; --j) {
-			Macro[] definitions = pieces[j].definitions;
-			for (int i = definitions.length - 1; i >= 0; --i) {
-				Macro macro = definitions[i];
-				if (macro.name != name || (j == k && (macro.nameAt > r ||
-						(macro.nameAt == r && !macro.isDefined())))) {
-					// Another name, a later line, or the #undef asked from.
-					continue;
-				} else if (macro.isDefined() && macro.bodyAt >= 0) {
-					return macro;
-				} else if (!macro.isDefined() && !macro.guess) {
-					return null;
-				}
-				// A guess says nothing of where the text is written.
-			}
-		}
-		for (int j = orLater ? k : pieces.length; j < pieces.length; ++j) {
-			for (Macro macro : pieces[j].definitions) {
-				if (macro.name == name && macro.isDefined() && macro.bodyAt >= 0) {
-					return macro;
-				}
-			}
-		}
-		return null;
-	}
-
-	private int pieceOf(Macro macro) {
-		for (int j = 0; j < pieces.length; ++j) {
-			if (Arrays.asList(pieces[j].definitions).contains(macro)) {
-				return j;
-			}
-		}
-		throw new IllegalStateException();
 	}
 
 	/** Reads a text. */
