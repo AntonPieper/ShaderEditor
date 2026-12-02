@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.project.legacy;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -145,6 +146,37 @@ public class StoredFilesTest {
 	public void removedTextureSaysToOpenTheShaderAgain() {
 		assertTrue(StoredFiles.reason(Problem.REMOVED, "seed")
 				.contains("open the shader again"));
+	}
+
+	@Test
+	public void storedPngOfTheUsedSizeIsServedWithoutDecoding() {
+		// A 2048x2048 photo: its header says so, and nothing has to be
+		// decoded to serve the bytes as they are stored.
+		Stored photo = new Stored(7L, "photo", 2048, 2048, false);
+		assertTrue(StoredFiles.png(photo, png(2048, 2048)));
+		// Replaced by another size, it goes the way that says so.
+		assertFalse(StoredFiles.png(photo, png(2048, 1024)));
+		assertFalse(StoredFiles.png(new Stored(7L, "photo", 1024, 2048,
+				false), png(2048, 2048)));
+		// Not a PNG, or no header: decoded as before.
+		byte[] jpeg = png(2048, 2048);
+		jpeg[0] = (byte) 0xff;
+		assertFalse(StoredFiles.png(photo, jpeg));
+		byte[] noHeader = png(2048, 2048);
+		noHeader[12] = 'i';
+		assertFalse(StoredFiles.png(photo, noHeader));
+		assertFalse(StoredFiles.png(photo, java.util.Arrays.copyOf(
+				png(2048, 2048), 23)));
+	}
+
+	// The signature and the IHDR chunk of a PNG of this size.
+	private static byte[] png(int width, int height) {
+		java.nio.ByteBuffer png = java.nio.ByteBuffer.allocate(33);
+		png.put(new byte[]{(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a,
+				'\n'});
+		png.putInt(13).put("IHDR".getBytes(StandardCharsets.US_ASCII));
+		png.putInt(width).putInt(height).put(new byte[]{8, 6, 0, 0, 0});
+		return png.array();
 	}
 
 	private static TextureInfo info(long id, String name, int width,
