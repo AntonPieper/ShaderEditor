@@ -162,8 +162,9 @@ final class Preprocessor {
 	 */
 	final Ints invocations = new Ints();
 	/**
-	 * How many tokens expansions may still make. Who reads a text in
-	 * several runs hands on what one run leaves to the next.
+	 * How many tokens expansions may make. Who reads a text in several
+	 * parts gives each what the parts before it have left
+	 * ({@link #spent}).
 	 */
 	int budget = BUDGET;
 	/** Whether an invocation was left as written for the budget. */
@@ -190,9 +191,14 @@ final class Preprocessor {
 	private int invoked;
 	private int compiledBefore;
 	private int doubtsBefore;
+	private int invocationsBefore;
 	private int bracesBefore;
 	private int bracketsBefore;
 	private int nesting;
+	// How many tokens expansions have made; and pairs: a raw token the
+	// text may invoke a macro with, and how many they had made before.
+	private int spent;
+	private final Ints spentBefore = new Ints();
 	// Whether a macro that is only a guess was expanded.
 	private boolean guessed;
 	// The hide set of the parenthesis that closed the last arguments.
@@ -215,6 +221,16 @@ final class Preprocessor {
 	/** How many raw tokens were read. */
 	int read() {
 		return next;
+	}
+
+	/** How many tokens the expansions in the first count raw tokens made. */
+	int spent(int count) {
+		int spent = this.spent;
+		for (int i = spentBefore.size - 2; i >= 0 &&
+				spentBefore.at[i] >= count; i -= 2) {
+			spent = spentBefore.at[i + 1];
+		}
+		return spent;
 	}
 
 	/**
@@ -259,10 +275,13 @@ final class Preprocessor {
 					}
 					continue;
 				}
-				allowance = Math.min(budget, INVOCATION);
+				allowance = Math.min(budget - spent, INVOCATION);
+				spentBefore.add(i);
+				spentBefore.add(spent);
 				invoked = i;
 				compiledBefore = out.size;
 				doubtsBefore = doubts.size;
+				invocationsBefore = invocations.size;
 				bracesBefore = braces;
 				bracketsBefore = brackets;
 				piece = new Piece(symbol, RawTokens.NAME, i, null, 0, -1, null);
@@ -275,10 +294,11 @@ final class Preprocessor {
 				pending.clear();
 				out.truncate(compiledBefore);
 				doubts.size = doubtsBefore;
+				invocations.size = invocationsBefore;
+				starved = true;
 				braces = bracesBefore;
 				brackets = bracketsBefore;
 				next = invoked + 1;
-				starved = true;
 				doubt(invoked, TOO_LARGE);
 				out.add(raw.symbol[invoked], RawTokens.NAME, invoked, -1);
 				compiled(raw.symbol[invoked]);
@@ -293,7 +313,7 @@ final class Preprocessor {
 	// Counts tokens an expansion makes against what it may make.
 	private void charge(int tokens) {
 		allowance -= tokens;
-		budget = Math.max(0, budget - tokens);
+		spent = Math.min(budget, spent + tokens);
 		if (allowance < 0) {
 			throw new TooLarge();
 		}
@@ -728,7 +748,7 @@ final class Preprocessor {
 			i = name + (paren ? 1 : 0);
 		}
 		condition = new ArrayList<>();
-		allowance = Math.min(budget, INVOCATION);
+		allowance = Math.min(budget - spent, INVOCATION);
 		guessed = false;
 		unknown = false;
 		malformed = from >= end;

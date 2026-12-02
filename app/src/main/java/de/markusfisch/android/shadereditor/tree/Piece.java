@@ -24,6 +24,16 @@ final class Piece {
 	final Macro[] definitions;
 	/** Pairs: a raw token and why it was not read as written ({@link Preprocessor}). */
 	final int[] doubts;
+	/** Pairs: the first and the last raw token of an invocation in its text. */
+	final int[] invocations;
+	/**
+	 * How many tokens its expansions made; and how many must be left
+	 * of the budget for it to be read as it is. That counts what was
+	 * read behind it to find its end, and is more than the budget if
+	 * anything there was left as written for want of it.
+	 */
+	final int cost;
+	final int needs;
 	/** How many characters it covers, and how many were looked at to read it. */
 	final int length;
 	final int reach;
@@ -57,15 +67,12 @@ final class Piece {
 		versionAfter = env.version;
 		conditionalsAfter = env.conditionals();
 		definitions = preprocessor.definitions.toArray(new Macro[0]);
-		// A doubt about a token behind the piece is not the piece's.
-		Ints doubts = new Ints();
-		for (int i = 0; i < preprocessor.doubts.size; i += 2) {
-			if (preprocessor.doubts.at[i] < raw.size) {
-				doubts.add(preprocessor.doubts.at[i]);
-				doubts.add(preprocessor.doubts.at[i + 1]);
-			}
-		}
-		this.doubts = doubts.toArray();
+		// What was read behind the piece is not the piece's.
+		doubts = before(preprocessor.doubts, raw.size);
+		invocations = before(preprocessor.invocations, raw.size);
+		cost = preprocessor.spent(raw.size);
+		needs = preprocessor.starved ? Preprocessor.BUDGET + 1
+				: preprocessor.spent(Integer.MAX_VALUE);
 		raw.trim();
 		tokens.trim();
 		nodes.trim();
@@ -77,6 +84,18 @@ final class Piece {
 		items = parser.items.toArray();
 		errors = parser.errors;
 		missing = parser.missing;
+	}
+
+	// The pairs whose first is a raw token before count.
+	private static int[] before(Ints pairs, int count) {
+		Ints before = new Ints();
+		for (int i = 0; i < pairs.size; i += 2) {
+			if (pairs.at[i] < count) {
+				before.add(pairs.at[i]);
+				before.add(pairs.at[i + 1]);
+			}
+		}
+		return before.toArray();
 	}
 
 	/** How a compiled token is spelled. */

@@ -215,7 +215,6 @@ public class PreprocessorTest {
 						"I(1.)" + ")".repeat(12) + ";"}) {
 			c = new Compiled(deep);
 			assertTrue(c.doubts(Preprocessor.TOO_LARGE));
-			assertTrue(c.preprocessor.starved);
 			assertTrue(c.preprocessor.doubts.size < 100);
 			assertTrue(c.tokens.size < Preprocessor.BUDGET * 2);
 			// What is left as written keeps its arguments, and what is

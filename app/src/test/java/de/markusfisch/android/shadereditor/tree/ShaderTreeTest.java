@@ -97,7 +97,9 @@ public class ShaderTreeTest {
 		StringBuilder names = new StringBuilder("\nnames");
 		StringBuilder items = new StringBuilder("\nitems");
 		StringBuilder doubts = new StringBuilder("\ndoubts");
+		StringBuilder invocations = new StringBuilder("\ninvocations");
 		StringBuilder macros = new StringBuilder("\nmacros");
+		int cost = 0;
 		int at = 0;
 		int raws = 0;
 		int compiled = 0;
@@ -148,11 +150,15 @@ public class ShaderTreeTest {
 				doubts.append(' ').append(p.doubts[i] + raws).append(':')
 						.append(p.doubts[i + 1]);
 			}
+			for (int i = 0; i < p.invocations.length; ++i) {
+				invocations.append(' ').append(p.invocations[i] + raws);
+			}
 			for (Macro m : p.definitions) {
 				macros.append(' ').append(s.name(m.name)).append(m.function)
 						.append(m.guess).append(m.isDefined() ? m.bodyAt + raws : -1)
 						.append(m.isDefined() ? m.body.length : 0);
 			}
+			cost += p.cost;
 			errors += p.errors * 100000 + p.missing;
 			at += p.length;
 			raws += p.raw.size;
@@ -160,8 +166,9 @@ public class ShaderTreeTest {
 			steps += p.names.size;
 		}
 		return raw.append(tokens).append(nodes).append(names).append(items)
-				.append(doubts).append(macros).append('\n').append(errors)
-				.append(' ').append(at).toString();
+				.append(doubts).append(invocations).append(macros).append('\n')
+				.append(errors).append(' ').append(cost).append(' ').append(at)
+				.toString();
 	}
 
 	@Test
@@ -277,6 +284,38 @@ public class ShaderTreeTest {
 		assertTrue(reused + " of " + pieces, reused * 3 > pieces);
 	}
 
+	// Expansions may make so many tokens in the whole text. Here nine
+	// invocations fit and the tenth does not; what the first uses
+	// decides how the tenth is read, far behind it.
+	@Test
+	public void aPieceIsReadWithWhatThePiecesBeforeItLeftOfTheBudget() {
+		StringBuilder macros = new StringBuilder("#define A0 x x x x\n");
+		for (int i = 1; i < 8; ++i) {
+			macros.append("#define A").append(i).append(" A").append(i - 1)
+					.append(" A").append(i - 1).append(" A").append(i - 1)
+					.append(" A").append(i - 1).append('\n');
+		}
+		String big = macros + "A7;\n" + "A7;\n".repeat(11);
+		String small = macros + "A6;\n" + "A7;\n".repeat(11);
+		ShaderTree tree = ShaderTree.read(big);
+		// The ninth piece has the ninth and all that is left as written.
+		assertEquals(9, tree.pieces.length);
+		assertTrue(tree.pieces[7].needs <= Preprocessor.BUDGET &&
+				tree.pieces[8].needs > Preprocessor.BUDGET);
+		assertReadsAsWhole(big);
+		int at = macros.length() + 1;
+		// With less used before it, the tenth is expanded too.
+		ShaderTree less = tree.edit(small, at, at + 1, at + 1);
+		assertEquals(describe(ShaderTree.read(small)), describe(less));
+		assertEquals(10, less.pieces.length);
+		assertEquals(7, less.reused);
+		// And the ninth, read with enough for the tenth behind it, is
+		// not taken over when there is too little for that again.
+		ShaderTree more = less.edit(big, at, at + 1, at + 1);
+		assertEquals(describe(tree), describe(more));
+		assertEquals(7, more.reused);
+	}
+
 	@Test
 	public void aTableOfSymbolsDoesNotOutgrowTheText() {
 		String head = "float ";
@@ -300,7 +339,8 @@ public class ShaderTreeTest {
 					.append(' ').append(p.first).append(' ').append(p.versionBefore)
 					.append(Arrays.toString(p.conditionalsBefore)).append(p.versionAfter)
 					.append(Arrays.toString(p.conditionalsAfter)).append(p.errors)
-					.append(' ').append(p.missing).append('\n');
+					.append(' ').append(p.missing).append(' ').append(p.cost)
+					.append(' ').append(p.needs).append('\n');
 			for (int i = 0; i < p.raw.size; ++i) {
 				sb.append(p.raw.kind[i]).append(':').append(p.raw.start[i]).append(':')
 						.append(p.raw.end[i]).append(':').append(p.raw.flags[i])
@@ -326,7 +366,8 @@ public class ShaderTreeTest {
 						.append(':').append(p.names.b[i]).append(' ');
 			}
 			sb.append('\n').append(Arrays.toString(p.items))
-					.append(Arrays.toString(p.doubts));
+					.append(Arrays.toString(p.doubts))
+					.append(Arrays.toString(p.invocations));
 			for (Macro m : p.definitions) {
 				sb.append(' ').append(s.name(m.name)).append(m.function)
 						.append(m.guess).append(m.bodyAt).append('(');

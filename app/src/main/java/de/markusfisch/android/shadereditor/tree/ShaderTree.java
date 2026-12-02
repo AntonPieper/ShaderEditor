@@ -22,6 +22,11 @@ import java.util.Set;
  * as it was is taken over, and only the others are read again: the
  * tree after an edit is the tree a reading from nothing gives.
  *
+ * The tokens that expansions may make are counted for the whole text
+ * ({@link Preprocessor#BUDGET}), so a piece is also read with what the
+ * pieces before it have left. It is taken over only where as much is
+ * left as its reading used, and never if that had too little.
+ *
  * A tree and the trees made of it by edits share one table of
  * symbols: they are read and edited by one thread at a time.
  */
@@ -45,6 +50,9 @@ public final class ShaderTree {
 	final int reused;
 	/** Conditionals that are still open at the end of the text. */
 	final int openConditionals;
+	// What must be left of the budget for the pieces from each on to
+	// be read as they are: more than there is if one had too little.
+	private final int[] needs;
 
 	private ShaderTree(String text, Symbols symbols, List<Piece> pieces,
 			int reused, int openConditionals) {
@@ -56,6 +64,12 @@ public final class ShaderTree {
 		starts = new int[this.pieces.length + 1];
 		for (int i = 0; i < this.pieces.length; ++i) {
 			starts[i + 1] = starts[i] + this.pieces[i].length;
+		}
+		needs = new int[this.pieces.length + 1];
+		for (int i = this.pieces.length; i-- > 0; ) {
+			Piece piece = this.pieces[i];
+			needs[i] = Math.min(Preprocessor.BUDGET + 1, Math.max(piece.needs,
+					needs[i + 1] + piece.cost));
 		}
 	}
 
@@ -90,6 +104,7 @@ public final class ShaderTree {
 		Set<Integer> touched = new HashSet<>();
 		int passed = 0;
 		int reused = 0;
+		int budget = Preprocessor.BUDGET;
 		int at = 0;
 		do {
 			// Where this place was in the old text, if it is outside
@@ -112,8 +127,9 @@ public final class ShaderTree {
 					if (unchanged && candidate.first == (at == 0) &&
 							candidate.versionBefore == env.version &&
 							env.has(candidate.conditionalsBefore) &&
+							candidate.needs <= budget &&
 							sameMacros(env, oldEnv, touched)) {
-						if (was >= oldEnd) {
+						if (was >= oldEnd && old.needs[passed] <= budget) {
 							// Behind what changed, and the directives
 							// have set up what they had: from here on
 							// the old tree is the tree.
@@ -130,7 +146,7 @@ public final class ShaderTree {
 				}
 			}
 			if (piece == null) {
-				piece = readPiece(text, at, symbols, env);
+				piece = readPiece(text, at, symbols, env, budget);
 				for (Macro macro : piece.definitions) {
 					touched.add(macro.name);
 				}
@@ -138,6 +154,7 @@ public final class ShaderTree {
 				env.pass(piece);
 			}
 			pieces.add(piece);
+			budget -= piece.cost;
 			at += piece.length;
 		} while (at < length);
 		return new ShaderTree(text, symbols, pieces, reused, env.open);
@@ -167,7 +184,7 @@ public final class ShaderTree {
 	// place where the parser has read whole items and looked at
 	// nothing behind what was compiled, or to the end of the text.
 	private static Piece readPiece(String text, int at, Symbols symbols,
-			Environment env) {
+			Environment env, int budget) {
 		int versionBefore = env.version;
 		byte[] before = env.conditionals();
 		RawTokens raw = new RawTokens();
@@ -175,6 +192,7 @@ public final class ShaderTree {
 		Lexer lexer = new Lexer(text, at, symbols, raw);
 		Preprocessor preprocessor = new Preprocessor(lexer, raw, tokens, env,
 				symbols);
+		preprocessor.budget = budget;
 		// Tokens are parsed where an item may end, and at the latest
 		// every STRIDE tokens, since in a block whose brace is not
 		// closed no item seems to end. Many tokens are parsed again
