@@ -63,6 +63,11 @@ public class BuiltTreesTest {
 		assertEquals("NOT_COMPILED", at(trees, "other.glsl", "float a;\n", "a;"));
 		assertEquals("NOT_DECLARED", at(build(MAIN.replace("radius)", "radios)"),
 				SHAPES, null), "main.frag", MAIN, "radius)"));
+		// A condition only the driver decides is no error in the text.
+		String undecided = MAIN.replace("out vec4", "#ifdef GL_OES_standard_derivatives\n" +
+				"float fine = 1.0;\n#endif\nout vec4").replace("radius)", "radios)");
+		assertEquals("NOT_DECLARED", at(build(undecided, SHAPES, null),
+				"main.frag", undecided, "radios)"));
 		// With an error in the text it may only not have been read.
 		String broken = MAIN.replace("float d =", "float d = = (");
 		assertEquals("BROKEN", at(build(broken.replace("vec4(TWICE", "vec4(zz + TWICE"),

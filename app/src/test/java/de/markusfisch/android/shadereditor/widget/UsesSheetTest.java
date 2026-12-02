@@ -51,4 +51,13 @@ public class UsesSheetTest {
 		assertEquals("…" + name + "…", cut.text());
 		assertEquals(1, cut.at());
 	}
+
+	@Test
+	public void aLongNameThatStartsTheLinesCodeIsShownFromItsStart() {
+		String name = "accumulatedAmbientOcclusionSample";
+		UsesSheet.Cut cut = UsesSheet.cut("\t" + name + " = 0.5;", 1,
+				name.length(), 32);
+		assertEquals(name + "…", cut.text());
+		assertEquals(0, cut.at());
+	}
 }

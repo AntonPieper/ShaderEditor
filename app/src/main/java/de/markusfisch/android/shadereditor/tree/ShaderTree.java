@@ -182,12 +182,20 @@ public final class ShaderTree {
 	/**
 	 * Whether the text has an ERROR or MISSING node or a directive
 	 * that was not read as written: then "not declared" may only mean
-	 * that the declaration was not read.
+	 * that the declaration was not read. A condition only the driver
+	 * decides, or a macro it may change, is no error: the uses it
+	 * reaches are marked a guess.
 	 */
 	public boolean isBroken() {
 		for (Piece piece : pieces) {
-			if (piece.errors + piece.missing + piece.doubts.length > 0) {
+			if (piece.errors + piece.missing > 0) {
 				return true;
+			}
+			for (int i = 1; i < piece.doubts.length; i += 2) {
+				if (piece.doubts[i] != Preprocessor.UNDECIDED_CONDITION &&
+						piece.doubts[i] != Preprocessor.GUESSED_MACRO) {
+					return true;
+				}
 			}
 		}
 		return openConditionals > 0;
