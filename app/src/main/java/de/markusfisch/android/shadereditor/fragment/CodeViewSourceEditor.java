@@ -28,6 +28,7 @@ import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.DimmedLines;
 import de.markusfisch.android.shadereditor.editor.LineMarks;
 import de.markusfisch.android.shadereditor.editor.LineStyles;
+import de.markusfisch.android.shadereditor.editor.NameFilter;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.opengl.UniformDef;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
@@ -40,6 +41,7 @@ import de.markusfisch.android.shadereditor.project.ProjectParseResult;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.syntax.GlslCompletion;
+import de.markusfisch.android.shadereditor.syntax.GlslWords;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.syntax.LexedLine;
 import de.markusfisch.android.shadereditor.syntax.MissingSemicolon;
@@ -48,6 +50,7 @@ import de.markusfisch.android.shadereditor.syntax.Syntax;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.GoToSheet;
+import de.markusfisch.android.shadereditor.widget.NameView;
 import de.markusfisch.android.shadereditor.widget.SignatureView;
 import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyJson;
 import de.markusfisch.android.shadereditor.widget.ShaderToySource;
@@ -234,8 +237,8 @@ final class CodeViewSourceEditor implements SourceEditor {
 
 				@Override
 				public void uses(@NonNull String word, @Nullable String file,
-						boolean keyboard, boolean renamable) {
-					uses.show(word, file, keyboard, renamable);
+						boolean keyboard, boolean renamable, boolean rename) {
+					uses.show(word, file, keyboard, renamable, rename);
 				}
 			});
 			uses = new WordUses(view, new WordUses.Host() {
@@ -450,10 +453,13 @@ final class CodeViewSourceEditor implements SourceEditor {
 		if (this.links != null) {
 			this.links.point(null);
 			this.links.setListener(null);
+			this.links.setJumping(null);
 		}
 		this.links = links;
 		hostOffer = null;
 		if (links != null) {
+			// Going back moves the caret as a jump does.
+			links.setJumping(view::jumping);
 			// A folder listed may name the file a missing one is near.
 			links.setListener(() -> {
 				complete();
@@ -544,6 +550,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 				? ProjectPath.parse(file)
 				: null;
 		if (links != null && (path == null || path.isSuccess())) {
+			view.leaving();
 			links.open(path != null ? path.value() : links.file(),
 					Math.max(0, line), back);
 		} else if (file == null) {
@@ -560,9 +567,10 @@ final class CodeViewSourceEditor implements SourceEditor {
 			return;
 		}
 		int start = text.lineStart(line - 1);
+		int end = start + text.line(line - 1).length();
 		Document.Selection selection = document.selection();
-		if (selection.start() < start ||
-				selection.end() > start + text.line(line - 1).length()) {
+		view.jumping();
+		if (selection.start() < start || selection.end() > end) {
 			document.select(start, start);
 		}
 		view.jumped();
@@ -737,9 +745,14 @@ final class CodeViewSourceEditor implements SourceEditor {
 		seenRevision = -1;
 		typing = false;
 		errors = Collections.emptyList();
+		// The name of the file before is not under the caret.
+		if (listener != null) {
+			listener.onName(null);
+		}
 		styles = new LineStyles(document, syntax, STYLE_BUDGET);
 		// GLSL's words, in GLSL only.
 		view.setLookUp(syntax == DATABASE ? docs : null);
+		view.setNames(syntax == DATABASE && docs != null ? names : null);
 		view.setLineLink(syntax == DATABASE ? lineLink : null);
 		marks = new LineMarks(document);
 		again = null;
@@ -764,9 +777,10 @@ final class CodeViewSourceEditor implements SourceEditor {
 	}
 
 	private void updated() {
-		complete();
 		boolean edited = document.revision() != revision;
+		// The number to tune first: the strip shows it, not the call.
 		offerTuning(edited);
+		complete();
 		if (!edited) {
 			return;
 		}
@@ -880,6 +894,11 @@ final class CodeViewSourceEditor implements SourceEditor {
 		} else if (!selection.isEmpty()) {
 			signature(-1, 0);
 			point(null);
+			listener.onName(null);
+			// The keys, whose Tab indents the lines selected.
+			if (docs != null && styles.syntax() == DATABASE) {
+				listener.onCompletions(GlslCompletion.KEYS, 0);
+			}
 			return;
 		}
 		Text text = document.text();
@@ -898,6 +917,17 @@ final class CodeViewSourceEditor implements SourceEditor {
 		LexedLine line = styles.runs(n).line();
 		int column = caret - lineStart;
 		if (completeHostLine(line, column, caret)) {
+			listener.onName(null);
+			return;
+		}
+		NameView.Name name = !typing && analysis.revision() ==
+				document.revision() ? name(line, column, lineStart) : null;
+		listener.onName(name);
+		if (name != null) {
+			signature(-1, 0);
+			// Behind the name the keys wait, not the completions of
+			// before, which would show for a moment when it goes.
+			listener.onCompletions(GlslCompletion.KEYS, 0);
 			return;
 		}
 		// Functions with their parenthesis, unless one follows already.
@@ -908,15 +938,128 @@ final class CodeViewSourceEditor implements SourceEditor {
 				lineStart, known,
 				analysis.revision() == document.revision(), extraWords(),
 				scope, (words, position) -> {
-					// The call shows behind the keys, not behind words.
-					signature(words == GlslCompletion.KEYS ? n : -1, column);
+					// The call shows behind the keys, not behind words,
+					// nor on a number, which offers to tune it instead:
+					// one thing at the end of the strip.
+					signature(words == GlslCompletion.KEYS && tunable == null
+							? n : -1, column);
 					// What stands behind a "." is a member, no call.
 					int before = column - position - 1;
-					listener.onCompletions(parentheses && (before < 0 ||
+					// The keys go as they are: the strip knows them.
+					listener.onCompletions(words != GlslCompletion.KEYS &&
+							parentheses && (before < 0 ||
 							line.text().charAt(before) != '.')
 							? withParentheses(words, known)
 							: words, position);
 				});
+	}
+
+	// The name the caret at column of line, which starts at lineStart,
+	// rests in, as the strip shows it, or null: in GLSL where there are
+	// docs, for an identifier, a built-in function or variable; not for
+	// a field, behind a "." or where its struct declares it, nor a
+	// qualifier in "layout(...)", nor in a directive but #define.
+	// Lookups only, as on every caret move.
+	@Nullable
+	private NameView.Name name(@NonNull LexedLine line, int column,
+			int lineStart) {
+		String word = nameAt(line, column, lineStart);
+		return word != null ? docs.name(word) : null;
+	}
+
+	// The word of that name, or null.
+	@Nullable
+	private String nameAt(@NonNull LexedLine line, int column,
+			int lineStart) {
+		if (docs == null || styles.syntax() != DATABASE) {
+			return null;
+		}
+		String text = line.text();
+		int start = column;
+		while (start > 0 && isWordChar(text.charAt(start - 1))) {
+			--start;
+		}
+		int end = column;
+		while (end < text.length() && isWordChar(text.charAt(end))) {
+			++end;
+		}
+		int i = start < end ? line.indexAt(start) : -1;
+		Style style = i < 0 ? null : line.style(i);
+		if ((style != Style.IDENTIFIER && style != Style.TYPE &&
+				style != Style.BUILTIN_FUNCTION) ||
+				(line.inDirective(i) && !text.trim().startsWith("#define")) ||
+				NameFilter.noName(view.getAnalysis().knowledge(),
+						document.text(), lineStart + start)) {
+			return null;
+		}
+		String word = text.substring(start, end);
+		Style kind = GlslWords.style(word, 0, word.length());
+		return kind == Style.IDENTIFIER || kind == Style.BUILTIN_FUNCTION
+				? word
+				: null;
+	}
+
+	// The name the caret rests in, typed or not, for keys and TalkBack;
+	// none while the analysis is of an older text, as for the strip.
+	private final CodeView.Names names = new CodeView.Names() {
+		@Nullable
+		@Override
+		public String name() {
+			Document.Selection selection = document.selection();
+			if (!selection.isEmpty() ||
+					view.getAnalysis().revision() != document.revision()) {
+				return null;
+			}
+			Text text = document.text();
+			int n = text.lineOf(selection.head());
+			int lineStart = text.lineStart(n);
+			return nameAt(styles.runs(n).line(), selection.head() - lineStart,
+					lineStart);
+		}
+
+		@Override
+		public void uses(boolean rename) {
+			String word = name();
+			if (word != null) {
+				docs.uses(word, rename);
+			}
+		}
+
+		@Override
+		public void lookUp() {
+			String word = name();
+			if (word != null) {
+				docs.lookUp(word);
+			}
+		}
+
+		@Override
+		public boolean listsUses() {
+			String word = name();
+			return word != null && docs.listsUses(word);
+		}
+
+		@Override
+		public boolean renames() {
+			String word = name();
+			return word != null && docs.renames(word);
+		}
+
+		@Override
+		public boolean back() {
+			return links != null && links.back();
+		}
+
+		@Nullable
+		@Override
+		public String wayBack() {
+			return links != null ? links.wayBack() : null;
+		}
+	};
+
+	private static boolean isWordChar(char c) {
+		return c == '_' || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+				(c >= '0' && c <= '9');
 	}
 
 	// Tells the listener the call the caret at column of line is an
