@@ -682,9 +682,12 @@ final class Preprocessor {
 	}
 
 	// What an arm with a condition of value adds to its conditional.
-	private static int arm(Boolean value) {
+	// One that asked for a name the driver may define stays a guess.
+	private int arm(Boolean value) {
+		int guess = driver ? Environment.UNDECIDED : 0;
+		driver = false;
 		return value == null ? Environment.UNDECIDED
-				: value ? Environment.TAKEN | Environment.COMPILING : 0;
+				: guess | (value ? Environment.TAKEN | Environment.COMPILING : 0);
 	}
 
 	private void define(Macro macro) {
@@ -722,6 +725,10 @@ final class Preprocessor {
 
 	// Conditions. Null is "cannot be decided".
 
+	// Whether the condition being read asked whether a name with two
+	// underscores in a row is defined, which nothing here defines.
+	private boolean driver;
+
 	private Boolean isDefined(int symbol) {
 		Macro known = env.known(symbol);
 		if (known != null && known.guess) {
@@ -733,21 +740,26 @@ final class Preprocessor {
 				(symbol == Words.PRECISION_HIGH && env.version >= 300)) {
 			return Boolean.TRUE;
 		}
-		// What only the driver defines: its names start with GL_ or
-		// have two underscores in a row.
+		// What only the driver defines starts with GL_. A name with two
+		// underscores in a row it may define as well: that is taken as
+		// not defined, as Mesa compiles it, and is a guess.
 		String name = symbols.name(symbol);
-		return name.startsWith("GL_") || name.contains("__")
-				? null : Boolean.FALSE;
+		driver |= name.contains("__");
+		return name.startsWith("GL_") ? null : Boolean.FALSE;
 	}
 
 	private Boolean defined(int from, int end, boolean not) {
 		Boolean value = from < end && raw.kind[from] == RawTokens.NAME
 				? isDefined(raw.symbol[from]) : null;
-		if (value == null) {
+		// An include guard asks nothing of the driver: "#ifndef X" with
+		// "#define X" as its next line.
+		driver &= !(not && has(end + 2) && raw.is(end + 1, RawTokens.DIRECTIVE) &&
+				raw.symbol[end + 1] == Words.DEFINE &&
+				raw.symbol[end + 2] == raw.symbol[from]);
+		if (value == null || driver) {
 			doubt(from - 2, UNDECIDED_CONDITION);
-			return null;
 		}
-		return value ^ not;
+		return value == null ? null : value ^ not;
 	}
 
 	// The condition's tokens with its macros expanded, and where in
@@ -796,12 +808,12 @@ final class Preprocessor {
 		}
 		at = 0;
 		long value = binary(1, 0);
-		if (unknown || malformed || guessed || at != condition.size() ||
-				doubts.size > doubtsBefore) {
+		boolean undecided = unknown || malformed || guessed ||
+				at != condition.size() || doubts.size > doubtsBefore;
+		if (undecided || driver) {
 			doubt(from - 2, UNDECIDED_CONDITION);
-			return null;
 		}
-		return value != 0;
+		return undecided ? null : value != 0;
 	}
 
 	private long binary(int level, int depth) {
