@@ -41,6 +41,8 @@ final class Words {
 	static final int LINE_NUMBER = word("__LINE__");
 	static final int FILE_NUMBER = word("__FILE__");
 	static final int PRECISION_HIGH = word("GL_FRAGMENT_PRECISION_HIGH");
+	/** What the engine defines before the first line of every program. */
+	static final int SHADER_EDITOR = word("SHADER_EDITOR");
 	static final int ZERO = word("0");
 	static final int ONE = word("1");
 	static final int NOT = word("!");
