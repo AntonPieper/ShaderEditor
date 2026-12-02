@@ -169,9 +169,10 @@ public final class DatabaseProjectFiles implements ProjectFiles {
 		}
 	}
 
-	// Serves the row the conversion used, decoded at the size it used,
-	// so a texture replaced since then fails instead of mixing the two.
-	// Both sizes are checked before the pixels are decoded.
+	// Serves the row the conversion used, at the size it used, so a
+	// texture replaced since then fails instead of mixing the two. A
+	// PNG of that size is served as stored; anything else is decoded,
+	// after both sizes are checked.
 	@NonNull
 	private Read readTexture(@NonNull TextureFile file) {
 		Stored stored = used.get(file.name());
@@ -189,6 +190,11 @@ public final class DatabaseProjectFiles implements ProjectFiles {
 			return failed(textures.getTextureInfo(id) == null
 					? Problem.REMOVED
 					: Problem.UNREADABLE, file);
+		}
+		if (!file.cubemap() && StoredFiles.png(stored, data)) {
+			// Its bytes as stored: nothing is decoded, and a file made
+			// of it holds the row's own image.
+			return content(data);
 		}
 		BitmapFactory.Options options = new BitmapFactory.Options();
 		options.inJustDecodeBounds = true;
