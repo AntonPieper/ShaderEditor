@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.project.legacy;
 
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HashMap;
@@ -7,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 
 import de.markusfisch.android.shadereditor.database.DataRecords.TextureInfo;
+import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.legacy.LegacyShaderConverter.LibraryTexture;
 
 /**
@@ -83,6 +85,24 @@ public final class StoredFiles {
 					info.width(), info.height(), atlases.contains(info)));
 		}
 		return library;
+	}
+
+	/**
+	 * Return whether data is a PNG whose header gives the stored size:
+	 * then it is the image the conversion used, as it is stored.
+	 */
+	public static boolean png(Stored stored, byte[] data) {
+		return data.length >= 24 &&
+				"PNG".equals(FileKind.picture(data)) &&
+				new String(data, 12, 4, StandardCharsets.US_ASCII)
+						.equals("IHDR") &&
+				bigEndian(data, 16) == stored.width() &&
+				bigEndian(data, 20) == stored.height();
+	}
+
+	private static int bigEndian(byte[] data, int at) {
+		return (data[at] & 0xff) << 24 | (data[at + 1] & 0xff) << 16 |
+				(data[at + 2] & 0xff) << 8 | data[at + 3] & 0xff;
 	}
 
 	/**
