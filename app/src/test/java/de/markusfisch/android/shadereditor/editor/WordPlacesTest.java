@@ -112,6 +112,19 @@ public class WordPlacesTest {
 		assertTrue(groups.get(0).kind().ticked());
 		assertFalse(elsewhere.kind().ticked());
 		assertFalse(groups.get(2).kind().ticked());
+		// Elsewhere has no name but a heading of its own.
+		assertNull(elsewhere.name());
+		assertTrue(elsewhere.headed());
+	}
+
+	@Test
+	public void theFileOfADatabaseShaderHasNoHeading() {
+		List<WordPlaces.Group> groups = WordPlaces.group(WordPlaces.in("",
+				Text.of(MAIN), "radius2"), "", null, null, null);
+		assertEquals(1, groups.size());
+		assertFalse(groups.get(0).headed());
+		assertTrue(WordPlaces.group(WordPlaces.in("main.frag", Text.of(MAIN),
+				"radius2"), "main.frag", null, null, null).get(0).headed());
 	}
 
 	@Test
