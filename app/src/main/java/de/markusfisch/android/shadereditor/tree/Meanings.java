@@ -25,7 +25,8 @@ import de.markusfisch.android.shadereditor.syntax.Style;
  * Where an arm that is off may be compiled by a driver and may
  * declare a name ({@link Preprocessor#maybe}), every later use of
  * that name which such a declaration would reach is marked a guess,
- * and so is what follows from its type.
+ * and so is what follows from its type. Behind a macro whose text is
+ * not read, any name nothing declares is a guess.
  */
 final class Meanings {
 	/** Something declared: a variable, a function or a struct. */
@@ -120,6 +121,7 @@ final class Meanings {
 	// How many names a driver may declare, the head read last, and
 	// whether the name looked up last may be declared otherwise.
 	private int maybes;
+	private boolean anything;
 	private Declared head;
 	private boolean guessed;
 
@@ -303,6 +305,7 @@ final class Meanings {
 
 	// A driver may declare a name here, or ~name for all that follows.
 	private void mayDeclare(int name) {
+		anything |= Math.min(name, ~name) == Preprocessor.ANYTHING;
 		scopes.get(name < 0 ? 0 : scopes.size() - 1).put(Math.min(name, ~name),
 				UNDECLARED);
 		++maybes;
@@ -390,7 +393,8 @@ final class Meanings {
 	}
 
 	// The declaration a name means, or null; sets guessed if a driver
-	// may declare the name in its scope or in one inside that.
+	// may declare the name in its scope or in one inside that, or if
+	// it is not declared and a macro may have declared anything.
 	private Declared find(int symbol) {
 		guessed = false;
 		for (int i = scopes.size() - 1; i >= 0; --i) {
@@ -401,6 +405,7 @@ final class Meanings {
 				return declared;
 			}
 		}
+		guessed |= anything;
 		return null;
 	}
 

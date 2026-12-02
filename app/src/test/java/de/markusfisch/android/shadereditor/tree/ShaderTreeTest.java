@@ -164,7 +164,8 @@ public class ShaderTreeTest {
 			for (int i = 0; i < p.maybe.length; i += 2) {
 				int name = p.maybe[i + 1];
 				uses.append(' ').append(p.maybe[i] + compiled).append(
-						name < 0 ? "~" + s.name(~name) : "?" + s.name(name));
+						Math.min(name, ~name) == Preprocessor.ANYTHING ? "*"
+								: name < 0 ? "~" + s.name(~name) : "?" + s.name(name));
 			}
 			for (int i = 0; i < p.items.length; i += 3) {
 				items.append(' ').append(p.items[i]).append(':')
