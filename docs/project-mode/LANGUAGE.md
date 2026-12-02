@@ -716,5 +716,11 @@ The tree is read of **the text the engine compiles** (`CompiledSource`), not of 
 
 `BuiltTrees.of(plan, before)` reads again from the trees of an earlier build: the compiled text of each program is compared with what it was, and the tree is edited by what changed (9.4).
 
+### 9.6 The consumer: Go to definition
+
+`OpenProject.definition(path, line, column)` is the one place the app asks: it prepares what runs from the texts of the documents as they are, as an ordinary build does (also while a number is tuned), reads `BuiltTrees` from the plan and from the trees before, and answers. **The trees belong to the project's worker**: they are made, read again and asked there and nowhere else, so two threads never share the symbols of a tree (9.4). **The answer is of the current text or does not come**: each change of a text counts the project's generation, the trees are read again when it differs from the one they were read at, and an answer whose generation is no longer the project's is dropped on the main thread. What cannot be put together (a missing include, a cycle) has no plan and answers null.
+
+`WordDefinition` turns the answer into what the editor does (EDITOR.md, "Go to definition"): one place is gone to, several are listed, none says why, a name of the language is looked up. It has no other source: the strip's key, F12, a click with Ctrl, TalkBack's action and Look up's button all end there, and Look up's sheet no longer names a file and a line of its own.
+
 Not done here: a parameter of a macro in the macro's own text has no answer (it is not compiled as written); a project whose build has errors of its own (a missing include, a cycle) has no plan and so no trees; `#line` is not followed, so a condition on `__LINE__` or `__FILE__` stays undecided and what hangs on it is a guess (which number a line has after `#line` differs between versions of the language, and a piece would have to know its line); a call is not matched to a form by the types of its arguments.
 

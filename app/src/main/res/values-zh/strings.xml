@@ -503,10 +503,23 @@
 	<string name="docs_macro">Macro</string>
 	<string name="docs_struct">Struct</string>
 	<string name="docs_variable">Variable</string>
-	<string name="docs_where">%1$s, line %2$d</string>
-	<string name="docs_where_line">line %1$d</string>
-	<string name="docs_open">Open %1$s</string>
-	<string name="docs_go_to_line">Go to line %1$d</string>
+	<string name="a11y_definition_of">Go to definition of %1$s</string>
+	<string name="definition">Definition</string>
+	<plurals name="definitions">
+		<item quantity="other">%1$d definitions</item>
+	</plurals>
+	<string name="definition_guess">Where %1$s is declared depends on an #if that only the device decides</string>
+	<string name="definition_or_language">%1$s can also be the built-in one here</string>
+	<string name="definition_unbuilt">Cannot find %1$s until the shader\'s files fit together</string>
+	<string name="definition_converted">Cannot find %1$s: the app changes this line to run the shader</string>
+	<string name="definition_here">This is where %1$s is declared</string>
+	<string name="definition_not_compiled">%1$s is not compiled here</string>
+	<string name="definition_not_compiled_guess">%1$s may not be compiled here: an #if only the device decides</string>
+	<string name="definition_broken">Cannot tell where %1$s is declared while the code has errors</string>
+	<string name="definition_unknown_type">Cannot tell which type %1$s belongs to</string>
+	<string name="definition_none">%1$s is not declared</string>
+	<string name="definition_none_guess">%1$s may be declared in an #if only the device decides</string>
+	<string name="definition_builtin">%1$s is built in</string>
 	<string name="a11y_completion_function">%1$s, function</string>
 	<string name="a11y_signature">%1$s, argument %2$d of %3$d, %4$s</string>
 	<string name="a11y_signature_open">%1$s: %2$s</string>

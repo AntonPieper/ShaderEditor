@@ -128,6 +128,10 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 		// and the keys offer.
 		if (name != null) {
 			Context context = host.getContext();
+			if (names.definable()) {
+				info.addAction(new AccessibilityAction(R.id.name_definition,
+						context.getString(R.string.a11y_definition_of, name)));
+			}
 			if (names.listsUses()) {
 				info.addAction(new AccessibilityAction(R.id.name_uses,
 						context.getString(R.string.a11y_uses_of, name)));
@@ -405,12 +409,16 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 			}
 			names.lookUp();
 			return true;
-		} else if (action == R.id.name_uses || action == R.id.name_rename) {
+		} else if (action == R.id.name_definition ||
+				action == R.id.name_uses || action == R.id.name_rename) {
 			CodeView.Names names = view.names();
 			if (names == null || names.name() == null) {
 				return false;
+			} else if (action == R.id.name_definition) {
+				names.definition();
+			} else {
+				names.uses(action == R.id.name_rename);
 			}
-			names.uses(action == R.id.name_rename);
 			return true;
 		} else if (action == R.id.way_back) {
 			CodeView.Names names = view.names();

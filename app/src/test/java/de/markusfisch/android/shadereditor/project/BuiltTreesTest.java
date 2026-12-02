@@ -9,6 +9,8 @@ import org.junit.Test;
 
 import java.util.List;
 
+import de.markusfisch.android.shadereditor.project.legacy.LegacyShaderConverter;
+
 public class BuiltTreesTest {
 	private static final String MAIN = "#version 300 es\n" +
 			"precision highp float;\n" +
@@ -109,8 +111,11 @@ public class BuiltTreesTest {
 		// One meaning for all uses, and two.
 		assertEquals("main.frag:4:12-17", at(trees, "main.frag", main, "scale)"));
 		BuiltTrees.Definition x = trees.definition(path("main.frag"), 3, 16);
-		assertEquals(List.of(new BuiltTrees.Place(path("main.frag"), 5, 14, 15),
-				new BuiltTrees.Place(path("main.frag"), 6, 18, 19)), x.places());
+		assertEquals(List.of(new BuiltTrees.Place(path("main.frag"), 5, 14, 15,
+						"float a(float x) { return SCALED; }"),
+				new BuiltTrees.Place(path("main.frag"), 6, 18, 19,
+						"float b() { float x = 1.0; return SCALED; }")),
+				x.places());
 		assertNull(x.why());
 	}
 
@@ -166,9 +171,56 @@ public class BuiltTreesTest {
 		BuiltTrees.Definition sin = BuiltTrees.of(Preparation.prepare(files,
 				path("main.frag"), ProjectLimits.DEFAULT, BuiltinNames.ALL).plan(),
 				null).definition(path("lib.glsl"), 0, 29);
-		assertEquals(List.of(new BuiltTrees.Place(path("main.frag"), 6, 8, 11)),
-				sin.places());
+		assertEquals(List.of(new BuiltTrees.Place(path("main.frag"), 6, 8, 11,
+				"#define sin own")), sin.places());
 		assertTrue(sin.orLanguage());
+	}
+
+	@Test
+	public void aShaderOfTheDatabaseIsAskedInItsLinesAsItsBuildConvertsIt() {
+		// The conversion writes a line for the library's texture before
+		// its sampler, and makes the author's #pragma a comment. It drops
+		// what is not ASCII, and hoists a sampler out of an #if.
+		String text = "precision mediump float;\n" +
+				"#pragma se clear\n" +
+				"uniform sampler2D noise;\n" +
+				"float shade(vec2 p) { return texture2D(noise, p).r; }\n" +
+				"/* \u00e4 */ float h = 1.0;\n" +
+				"#ifdef GL_ES\n\tuniform sampler2D grain;\n#endif\n" +
+				"void main() { gl_FragColor = vec4(shade(gl_FragCoord.xy)) *\n" +
+				"\t\ttexture2D(grain, vec2(h)); }\n";
+		LegacyShaderConverter.Result conversion = LegacyShaderConverter.convert(
+				text, name -> name.equals("noise")
+						? new LegacyShaderConverter.LibraryTexture(false, 4, 4)
+						: null, BuiltinNames.ALL.names());
+		MemoryProjectFiles files = new MemoryProjectFiles();
+		conversion.files().forEach((path, t) -> files.put(path.toString(), t));
+		// Built as a question builds it: no image is read.
+		BuiltTrees trees = BuiltTrees.of(Preparation.prepare(
+				DatabaseProjectFiles.texts(path -> {
+					assertFalse(path.toString(), path.toString().endsWith(".png"));
+					return files.read(path);
+				}, conversion), LegacyShaderConverter.SHADER,
+				ProjectLimits.DEFAULT, BuiltinNames.ALL).plan(), null);
+		List<String> lines = SourceText.lines(text);
+		assertEquals(List.of(new BuiltTrees.Place(LegacyShaderConverter.SHADER,
+						3, 6, 11, lines.get(3))),
+				trees.definition(conversion, lines, 8, 34).places());
+		assertEquals(List.of(new BuiltTrees.Place(LegacyShaderConverter.SHADER,
+						2, 18, 23, lines.get(2))),
+				trees.definition(conversion, lines, 3, 39).places());
+		// The column is the one of the line as written.
+		assertEquals(List.of(new BuiltTrees.Place(LegacyShaderConverter.SHADER,
+						4, 14, 15, lines.get(4))),
+				trees.definition(conversion, lines, 9, 24).places());
+		assertEquals(List.of(new BuiltTrees.Place(LegacyShaderConverter.SHADER,
+						6, 19, 24, lines.get(6))),
+				trees.definition(conversion, lines, 9, 13).places());
+		// Not in a line the conversion changed before the name.
+		assertEquals(BuiltTrees.Why.CONVERTED,
+				trees.definition(conversion, lines, 1, 11).why());
+		assertEquals(BuiltTrees.Why.CONVERTED,
+				trees.definition(conversion, lines, 4, 14).why());
 	}
 
 	private static ProjectPath path(String path) {

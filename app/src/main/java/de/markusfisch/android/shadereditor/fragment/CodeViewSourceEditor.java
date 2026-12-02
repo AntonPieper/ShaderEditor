@@ -150,12 +150,16 @@ final class CodeViewSourceEditor implements SourceEditor {
 	// The call the strip shows, or null.
 	@Nullable
 	private SignatureView.Signature signature;
+	// Where the name it calls is written.
+	private int callAt;
 	// The fixes of the error row, where docs are.
 	@Nullable
 	private final FileFixes fixes;
 	// Where docs are.
 	@Nullable
 	private final WordUses uses;
+	@Nullable
+	private final WordDefinition definition;
 	// The files a file of a folder names, or null.
 	@Nullable
 	private FileLinks links;
@@ -202,21 +206,25 @@ final class CodeViewSourceEditor implements SourceEditor {
 				}
 
 				@Override
-				public int lineOf(int offset) {
+				public int at(@NonNull String word) {
+					Document.Selection selection = document.selection();
 					Text text = document.text();
-					return text.lineOf(Math.max(0, Math.min(offset,
-							text.length())));
+					int start = selection.start();
+					int n = text.lineOf(start);
+					int lineStart = text.lineStart(n);
+					if (word.equals(nameAt(styles.runs(n).line(),
+							start - lineStart, lineStart)) &&
+							(selection.isEmpty() || word.equals(text.substring(
+									start, selection.end())))) {
+						return start;
+					}
+					return signature != null &&
+							word.equals(signature.name()) ? callAt : -1;
 				}
 
 				@Override
-				public void goToLine(int line) {
-					jump(null, line + 1);
-				}
-
-				@Override
-				public void open(@NonNull String file, int line) {
-					// As Open in the strip does, with the way back.
-					jump(file, line + 1);
+				public void definition(@NonNull String word, int offset) {
+					definition.go(word, offset);
 				}
 
 				// The call the caret is in can be shown now.
@@ -241,7 +249,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 					uses.show(word, file, keyboard, renamable, rename);
 				}
 			});
-			uses = new WordUses(view, new WordUses.Host() {
+			WordUses.Host host = new WordUses.Host() {
 				@Nullable
 				@Override
 				public FileLinks links() {
@@ -256,7 +264,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 
 				@Override
 				public void jump(@Nullable String file, int line,
-						@NonNull Runnable back) {
+						@Nullable Runnable back) {
 					CodeViewSourceEditor.this.jump(file, line, back);
 				}
 
@@ -271,7 +279,9 @@ final class CodeViewSourceEditor implements SourceEditor {
 					view.removeCallbacks(editPaused);
 					editPaused();
 				}
-			});
+			};
+			uses = new WordUses(view, host);
+			definition = new WordDefinition(view, host, docs);
 			fixes = new FileFixes(view.getContext(), new FileFixes.Host() {
 				@Nullable
 				@Override
@@ -289,6 +299,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 			docs = null;
 			fixes = null;
 			uses = null;
+			definition = null;
 		}
 		show(new Document(Text.EMPTY), DATABASE);
 	}
@@ -1018,6 +1029,14 @@ final class CodeViewSourceEditor implements SourceEditor {
 		}
 
 		@Override
+		public void definition() {
+			String word = name();
+			if (word != null) {
+				definition.go(word, document.selection().head());
+			}
+		}
+
+		@Override
 		public void uses(boolean rename) {
 			String word = name();
 			if (word != null) {
@@ -1031,6 +1050,12 @@ final class CodeViewSourceEditor implements SourceEditor {
 			if (word != null) {
 				docs.lookUp(word);
 			}
+		}
+
+		@Override
+		public boolean definable() {
+			String word = name();
+			return word != null && docs.definable(word);
 		}
 
 		@Override
@@ -1072,6 +1097,8 @@ final class CodeViewSourceEditor implements SourceEditor {
 			Syntax.Call call = styles.syntax().call(
 					n -> styles.runs(n).line(), line, column);
 			if (call != null) {
+				callAt = document.text().lineStart(call.line()) +
+						call.start();
 				// The form by the types of the arguments before the
 				// caret: read from the tokens the call was found in.
 				Analysis analysis = view.getAnalysis();

@@ -138,6 +138,60 @@ public class OpenProjectTest {
 		assertEquals(1, read.unread());
 	}
 
+	// What a name means is read from the texts the documents have now,
+	// in whatever file it is declared; an answer that a change of a
+	// text overtakes is not given.
+	@Test
+	public void aNameMeansWhatTheTextsNowSay() throws IOException {
+		write("main.frag", "#include \"lib.glsl\"\n" +
+				"void main() { gl_FragColor = vec4(shade()); }\n");
+		write("lib.glsl", "float shade() { return 1.0; }\n");
+		OpenProject project = open();
+		BuiltTrees.Definition definition = await(done -> project.definition(
+				BuiltinNames.ALL, path("main.frag"), 1, 34, done));
+		assertEquals(List.of(new BuiltTrees.Place(path("lib.glsl"), 0, 6, 11,
+				"float shade() { return 1.0; }")), definition.places());
+
+		Document lib = document(project, "lib.glsl");
+		lib.replace(0, 0, Text.of("// unsaved\n"));
+		definition = await(done -> project.definition(BuiltinNames.ALL,
+				path("main.frag"), 1, 34, done));
+		assertEquals(1, definition.places().get(0).line());
+
+		Object[] late = {null};
+		project.definition(BuiltinNames.ALL, path("main.frag"), 1, 34,
+				found -> late[0] = found);
+		lib.replace(0, 0, Text.of("// more\n"));
+		settle();
+		assertNull(late[0]);
+
+		// What cannot be put together has no trees.
+		lib.replace(0, 0, Text.of("#include \"gone.glsl\"\n"));
+		definition = await(done -> project.definition(BuiltinNames.ALL,
+				path("main.frag"), 1, 34, done));
+		assertNull(definition);
+	}
+
+	// A file another app changed shows what storage has once it is
+	// opened, though no generation counts that: what a name means is
+	// read from it then too.
+	@Test
+	public void aNameMeansWhatAFileOpenedSays() throws IOException {
+		write("main.frag", "#include \"lib.glsl\"\n" +
+				"void main() { gl_FragColor = vec4(shade()); }\n");
+		write("lib.glsl", "float shade() { return 1.0; }\n");
+		OpenProject project = open();
+		BuiltTrees.Definition definition = await(done -> project.definition(
+				BuiltinNames.ALL, path("main.frag"), 1, 34, done));
+		assertEquals(0, definition.places().get(0).line());
+
+		write("lib.glsl", "// changed\nfloat shade() { return 1.0; }\n");
+		document(project, "lib.glsl");
+		definition = await(done -> project.definition(BuiltinNames.ALL,
+				path("main.frag"), 1, 34, done));
+		assertEquals(1, definition.places().get(0).line());
+	}
+
 	// A hidden file the build includes is read, as the build reads it; a
 	// file an include names that is not there is no file left unread,
 	// one that is too large to read is.

@@ -122,8 +122,14 @@ public class CodeView extends View {
 		@Nullable
 		String name();
 
+		/** Go where it is declared (F12, a click with Ctrl). */
+		void definition();
+
 		/** List its uses (Shift+F12), renaming at once (F2). */
 		void uses(boolean rename);
+
+		/** Whether it may be declared in the text: F12, a click with Ctrl. */
+		boolean definable();
 
 		/** Whether its uses can be listed, and whether renamed there. */
 		boolean listsUses();
@@ -1254,18 +1260,23 @@ public class CodeView extends View {
 
 	// Whether the last Alt+Left pressed went back.
 	private boolean wentBack;
+	// Where a click with Ctrl on a name went down, else -1.
+	private int ctrlClick = -1;
 
-	// The keys of other editors for a name: Shift+F12 Uses, F2 Rename,
-	// Ctrl+Q the docs, Alt+Left back, where the way back has a place,
+	// The keys of other editors for a name: F12 Definition, Shift+F12
+	// Uses, F2 Rename, Ctrl+Q the docs, Alt+Left back, where the way back has a place,
 	// else the caret moves as without Alt. A key held down does it once.
 	private boolean nameKey(int keyCode, KeyEvent event) {
 		boolean shift = event.isShiftPressed();
 		boolean ctrl = event.isCtrlPressed();
 		boolean alt = event.isAltPressed();
 		boolean once = event.getRepeatCount() == 0;
-		if (keyCode == KeyEvent.KEYCODE_F12 && shift && !ctrl && !alt) {
-			if (once) {
+		if (keyCode == KeyEvent.KEYCODE_F12 && !ctrl && !alt &&
+				(shift || names.definable())) {
+			if (once && shift) {
 				names.uses(false);
+			} else if (once) {
+				names.definition();
 			}
 			return true;
 		} else if (keyCode == KeyEvent.KEYCODE_F2 && !shift && !ctrl &&
@@ -2440,8 +2451,9 @@ public class CodeView extends View {
 
 	// A click places the caret, a double click selects a word, with
 	// Shift held a click extends the selection; a drag after each
-	// selects by character or by word. A secondary click opens the
-	// context menu. A mouse shows no handles.
+	// selects by character or by word. A click with Ctrl on a name goes
+	// where it is declared. A secondary click opens the context menu.
+	// A mouse shows no handles.
 	private boolean mouse(MotionEvent event) {
 		if (document == null) {
 			return false;
@@ -2481,6 +2493,12 @@ public class CodeView extends View {
 					return true;
 				}
 				click(event, offset);
+				// A click with Ctrl alone on a name goes where it is
+				// declared, when the button comes up where it went down.
+				ctrlClick = (event.getMetaState() & (KeyEvent.META_CTRL_ON |
+						KeyEvent.META_SHIFT_ON | KeyEvent.META_ALT_ON |
+						KeyEvent.META_META_ON)) == KeyEvent.META_CTRL_ON &&
+						onName(x, offset) ? offset : -1;
 				return true;
 			case MotionEvent.ACTION_MOVE:
 				if (dragging == DRAG_MOUSE) {
@@ -2490,12 +2508,36 @@ public class CodeView extends View {
 				}
 				return true;
 			case MotionEvent.ACTION_UP:
+				Document.Selection selection = document.selection();
+				if (ctrlClick > -1 && selection.isEmpty() &&
+						selection.head() == ctrlClick && names() != null &&
+						names.definable()) {
+					names.definition();
+				}
+				// Fall through.
 			case MotionEvent.ACTION_CANCEL:
+				ctrlClick = -1;
 				dragging = 0;
 				return true;
 			default:
 				return false;
 		}
+	}
+
+	// Whether x falls in a character of a name in the line of offset,
+	// the end of a character nearest x.
+	private boolean onName(float x, int offset) {
+		Text text = document.text();
+		int n = text.lineOf(offset);
+		int i = offset - text.lineStart(n);
+		if (x + getScrollX() - textLeft(text.lineCount()) <
+				layoutOf(n).xOf(i)) {
+			--i;
+		}
+		String line = text.line(n);
+		return i >= 0 && i < line.length() &&
+				(Character.isLetterOrDigit(line.charAt(i)) ||
+						line.charAt(i) == '_');
 	}
 
 	private void click(MotionEvent event, int offset) {

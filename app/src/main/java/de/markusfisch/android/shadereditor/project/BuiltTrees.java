@@ -6,6 +6,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.project.legacy.LegacyShaderConverter;
 import de.markusfisch.android.shadereditor.tree.ShaderTree;
 import de.markusfisch.android.shadereditor.tree.ShaderTree.Meaning;
 
@@ -28,8 +29,12 @@ import de.markusfisch.android.shadereditor.tree.ShaderTree.Meaning;
  * that this text lacks: it is not what to read here.
  */
 public final class BuiltTrees {
-	/** A name in a file: its 0-based line, and where it starts and ends in it. */
-	public record Place(ProjectPath file, int line, int start, int end) {
+	/**
+	 * A name in a file: its 0-based line, where it starts and ends in
+	 * it, and the line as it is written.
+	 */
+	public record Place(ProjectPath file, int line, int start, int end,
+			String code) {
 	}
 
 	/** Why a name has no place it is declared at. */
@@ -45,7 +50,9 @@ public final class BuiltTrees {
 		/** The text has errors: its declaration may not have been read. */
 		BROKEN,
 		/** It is a member of a value whose type the text does not say. */
-		UNKNOWN_TYPE
+		UNKNOWN_TYPE,
+		/** A shader of the database: the build changed its line before it. */
+		CONVERTED
 	}
 
 	/**
@@ -168,6 +175,47 @@ public final class BuiltTrees {
 				orLanguage || (language && !places.isEmpty()));
 	}
 
+	/**
+	 * Return what the name written in a 0-based line of written, the
+	 * lines of a shader of the database, at column means in the build
+	 * of conversion, its conversion: the lines go through its line map
+	 * both ways. CONVERTED where the conversion changed the line before
+	 * column, or did not keep it.
+	 */
+	public Definition definition(LegacyShaderConverter.Result conversion,
+			List<String> written, int line, int column) {
+		List<Integer> lines = conversion.lines();
+		List<String> converted = SourceText.lines(conversion.shader());
+		for (int n = 0; n < lines.size(); ++n) {
+			if (lines.get(n) != line + 1 || !converted.get(n)
+					.regionMatches(0, written.get(line), 0, column)) {
+				continue;
+			}
+			Definition asked = definition(LegacyShaderConverter.SHADER, n, column);
+			List<Place> places = new ArrayList<>();
+			for (Place place : asked.places) {
+				int to = place.file().equals(LegacyShaderConverter.SHADER)
+						? conversion.originalLine(place.line() + 1) : 0;
+				if (to > 0) {
+					// Where the name is in the line as written: as in the
+					// build where the text before it is the same, else
+					// counted from the end; else nowhere.
+					String in = written.get(to - 1);
+					String built = converted.get(place.line());
+					int start = built.regionMatches(0, in, 0, place.start())
+							? place.start() : in.endsWith(built.substring(place.start()))
+							? in.length() - built.length() + place.start() : in.length();
+					places.add(new Place(place.file(), to - 1, start,
+							start + place.end() - place.start(), in));
+				}
+			}
+			// Declared only where the conversion wrote: the app has it.
+			return new Definition(places, places.isEmpty() && asked.why == null
+					? Why.LANGUAGE : asked.why, asked.guess, asked.orLanguage);
+		}
+		return new Definition(List.of(), Why.CONVERTED, false, false);
+	}
+
 	// Of two reasons, the one to tell: what cannot be told comes before
 	// what is surely so.
 	private static Why worse(Why a, Why b) {
@@ -195,7 +243,8 @@ public final class BuiltTrees {
 		String written = program.written(n);
 		places.add(new Place(origin.file(), origin.line() - 1,
 				written.offsetByCodePoints(0, meaning.start - program.lineStarts[n]),
-				written.offsetByCodePoints(0, end - program.lineStarts[n])));
+				written.offsetByCodePoints(0, end - program.lineStarts[n]),
+				written));
 		return null;
 	}
 

@@ -6,6 +6,7 @@ import androidx.annotation.Nullable;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.project.BuiltTrees;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.HostCompletion;
 import de.markusfisch.android.shadereditor.project.OpenProject;
@@ -89,6 +90,15 @@ public interface FileLinks extends HostCompletion.Listing {
 	 * them, read off the main thread.
 	 */
 	void folderTexts(@NonNull FileTexts.Callback<OpenProject.FolderTexts> done);
+
+	/**
+	 * Tell done what the name at column of line, both from 0, of the
+	 * file shown means in what runs, see {@link OpenProject#definition}:
+	 * null when what runs cannot be put together, and nothing when a
+	 * text changes before the answer.
+	 */
+	void definition(int line, int column,
+			@NonNull FileTexts.Callback<BuiltTrees.Definition> done);
 
 	/**
 	 * Bring the documents of paths into memory; done gets null once all

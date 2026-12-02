@@ -68,22 +68,29 @@ public final class UsesSheet {
 		/** Go to place; the sheet has closed. */
 		void go(@NonNull WordPlaces.Place place);
 
+		// The rest is for a sheet that renames.
+
 		/**
 		 * Return why name cannot replace the word, "" when it is no
 		 * other name, or null when it can.
 		 */
 		@Nullable
-		String problem(@NonNull String name);
+		default String problem(@NonNull String name) {
+			return null;
+		}
 
 		/** Tell warn where name is written already, null for nowhere. */
-		void used(@NonNull String name, @NonNull Warn warn);
+		default void used(@NonNull String name, @NonNull Warn warn) {
+		}
 
 		/** Write name in places of the word. */
-		void rename(@NonNull String name,
-				@NonNull Set<WordPlaces.Place> places);
+		default void rename(@NonNull String name,
+				@NonNull Set<WordPlaces.Place> places) {
+		}
 
 		/** Write the word of the content in place, which was left. */
-		void renameLeft(@NonNull WordPlaces.Place place);
+		default void renameLeft(@NonNull WordPlaces.Place place) {
+		}
 	}
 
 	public interface Warn {
@@ -288,6 +295,15 @@ public final class UsesSheet {
 		}
 	}
 
+	/**
+	 * Say count where the sheet says how many places it lists, and in
+	 * its title, which TalkBack reads as it opens.
+	 */
+	public void setCount(@NonNull String count) {
+		((TextView) view.findViewById(R.id.uses_count)).setText(count);
+		dialog.setTitle(content.word() + ". " + count);
+	}
+
 	private void setRenaming(boolean renaming) {
 		leave.setEnabled(renaming);
 		word.setVisibility(renaming ? View.GONE : View.VISIBLE);
@@ -490,7 +506,9 @@ public final class UsesSheet {
 				}
 				boolean folds = kind == Group.Kind.OTHER ||
 						kind == Group.Kind.COMMENTS;
-				list.add(new Row(folds ? FOLD : HEADING, group, null, null));
+				if (folds || !group.name().isEmpty()) {
+					list.add(new Row(folds ? FOLD : HEADING, group, null, null));
+				}
 				if (folds && !unfolded.contains(kind)) {
 					continue;
 				}
