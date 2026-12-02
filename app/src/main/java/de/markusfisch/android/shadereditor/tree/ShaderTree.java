@@ -307,9 +307,16 @@ public final class ShaderTree {
 		guess |= means.guess[j] != null && means.guess[j][i];
 		if (d != null && d.heads != null) {
 			for (Meanings.Declared head : d.heads) {
-				meanings.add(declared(head, guess, d.orLanguage));
+				meanings.add(declared(head.definition != null
+						? head.definition : head, guess, d.orLanguage));
 			}
 			return;
+		} else if (d != null && d.definition != null &&
+				(d.at != j || d.token != i)) {
+			// A call of a prototype means the definition the text has
+			// for it, also one that comes later; the prototype's own
+			// name means itself.
+			d = d.definition;
 		}
 		meanings.add(d == null || d == Meanings.LANGUAGE
 				? new Meaning(Meaning.Kind.LANGUAGE, 0, 0, guess)

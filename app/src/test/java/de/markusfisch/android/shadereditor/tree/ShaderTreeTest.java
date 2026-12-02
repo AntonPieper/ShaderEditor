@@ -438,7 +438,8 @@ public class ShaderTreeTest {
 
 	@Test
 	public void aCallMeansTheHeadsThatTakeAsManyArguments() {
-		String text = "float pick(float x);\nfloat pick(vec2 a) { return a.y; }\n" +
+		String text = "float pick(float);\nfloat early = pick(1.0);\n" +
+				"float pick(vec2 a) { return a.y; }\n" +
 				"float pick(float x, float y) { return x; }\n" +
 				"float pick(float x) { return x; }\n" +
 				"float a = pick(1.0) + pick(1.0, 2.0) + pick();\n";
@@ -448,14 +449,19 @@ public class ShaderTreeTest {
 		int two = text.indexOf("pick(float x, float y)");
 		int last = text.indexOf("pick(float x) {");
 		// The name in a head is that head.
+		assertEquals("DECLARED " + first, meanings(tree, first));
 		assertEquals("DECLARED " + vector, meanings(tree, vector));
 		assertEquals("DECLARED " + last, meanings(tree, last));
+		// A prototype and the definition with its parameters, names
+		// apart, are one function: a call means the definition, also
+		// one that comes later.
+		assertEquals("DECLARED " + last, meanings(tree, text.indexOf("pick(1.0);")));
 		// Which of the forms with one parameter is meant, the types
-		// would say: all of them. With no form that fits, every head.
-		assertEquals("DECLARED " + first + ", DECLARED " + vector + ", DECLARED " +
-				last, meanings(tree, text.indexOf("pick(1.0) +")));
+		// would say: all of them. With no form that fits, every one.
+		assertEquals("DECLARED " + last + ", DECLARED " + vector,
+				meanings(tree, text.indexOf("pick(1.0) +")));
 		assertEquals("DECLARED " + two, meanings(tree, text.indexOf("pick(1.0, ")));
-		assertEquals(4, tree.meanings(text.indexOf("pick();")).size());
+		assertEquals(3, tree.meanings(text.indexOf("pick();")).size());
 	}
 
 	@Test

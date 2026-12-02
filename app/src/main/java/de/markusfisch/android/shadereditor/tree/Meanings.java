@@ -18,7 +18,9 @@ import de.markusfisch.android.shadereditor.syntax.Style;
  * forms. The name in a head means that head. A call means the heads
  * that take as many arguments as it has, all of them: which of two
  * forms with as many parameters is meant, the types of the arguments
- * say, and those are not worked out.
+ * say, and those are not worked out. A prototype and a definition
+ * whose parameters are spelled alike, their names apart, are one
+ * function, and a call means its definition.
  *
  * Where an arm that is off may be compiled by a driver and may
  * declare a name ({@link Preprocessor#maybe}), every later use of
@@ -55,6 +57,13 @@ final class Meanings {
 		List<Declared> heads;
 		/** How many parameters a head has. */
 		int parameters;
+		// How they are spelled, without their names.
+		private String spelled;
+		/**
+		 * Of a prototype: the head that stands for it in a call, the
+		 * definition with the same parameters once the text has one.
+		 */
+		Declared definition;
 		/**
 		 * Whether a call means these heads or the function of the
 		 * language that has their name. GLSL ES 1.00 lets a shader add
@@ -184,6 +193,7 @@ final class Meanings {
 				}
 				case Names.PARAMETERS:
 					head.parameters = a;
+					spell(piece, i);
 					continue;
 				case Names.STRUCT:
 				case Names.BLOCK:
@@ -298,6 +308,43 @@ final class Meanings {
 		++maybes;
 	}
 
+	// Writes down how the parameters of the head read last are
+	// spelled: the tokens of its parentheses but for the names the
+	// steps before step i declare there. A head with the same spelling
+	// is the same function: its definition stands for its prototypes.
+	private void spell(Piece piece, int i) {
+		Names names = piece.names;
+		int[] symbol = piece.tokens.symbol;
+		StringBuilder spelled = new StringBuilder();
+		int t = head.token + 1;
+		for (int depth = 0; t < piece.tokens.size; ++t) {
+			boolean name = false;
+			for (int k = i - 1; k >= 0 && names.step[k] != Names.FUNCTION; --k) {
+				name |= names.step[k] == Names.VARIABLE && names.a[k] == t;
+			}
+			spelled.append(name ? "" : symbol[t] + " ");
+			depth += symbol[t] == Words.LEFT_PAREN ? 1
+					: symbol[t] == Words.RIGHT_PAREN ? -1 : 0;
+			if (depth == 0) {
+				break;
+			}
+		}
+		head.spelled = spelled.toString();
+		boolean body = t + 1 < piece.tokens.size &&
+				symbol[t + 1] == Words.LEFT_BRACE;
+		Declared name = scopes.get(0).get(symbol[head.token]);
+		for (Declared other : name.heads == null ? List.of(head) : name.heads) {
+			if (other == head || !head.spelled.equals(other.spelled)) {
+				continue;
+			} else if (body) {
+				other.definition = head;
+			} else if (head.definition == null) {
+				head.definition = other.definition != null ? other.definition
+						: other;
+			}
+		}
+	}
+
 	// What a call with count arguments means of a function's heads:
 	// those that take as many, or all if none does. One head is the
 	// meaning itself.
@@ -305,13 +352,18 @@ final class Meanings {
 		if (name.heads.size() == 1 && !name.orLanguage) {
 			return name.heads.get(0);
 		}
+		List<Declared> all = new ArrayList<>();
 		List<Declared> heads = new ArrayList<>();
 		for (Declared head : name.heads) {
-			if (head.parameters == count) {
-				heads.add(head);
+			Declared function = head.definition != null ? head.definition : head;
+			if (!all.contains(function)) {
+				all.add(function);
+				if (function.parameters == count) {
+					heads.add(function);
+				}
 			}
 		}
-		heads = heads.isEmpty() ? name.heads : heads;
+		heads = heads.isEmpty() ? all : heads;
 		Declared first = heads.get(0);
 		if (heads.size() == 1 && !name.orLanguage) {
 			return first;
