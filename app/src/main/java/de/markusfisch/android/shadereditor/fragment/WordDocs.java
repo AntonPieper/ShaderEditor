@@ -37,6 +37,7 @@ import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.syntax.Style;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.DocsSheet;
+import de.markusfisch.android.shadereditor.widget.NameView;
 import de.markusfisch.android.shadereditor.widget.SignatureView;
 
 /**
@@ -89,10 +90,10 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 		 * project, or in this one for null; keyboard tells whether the
 		 * keyboard comes back after, renamable whether Rename is
 		 * offered: not for one of the app's uniforms, which the app
-		 * sets by its name.
+		 * sets by its name; rename whether the sheet opens renaming.
 		 */
 		void uses(@NonNull String word, @Nullable String file,
-				boolean keyboard, boolean renamable);
+				boolean keyboard, boolean renamable, boolean rename);
 	}
 
 	private static final String ASSET = "glsl-docs.txt";
@@ -263,9 +264,14 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 		if (uniform != null && !isLocal(host.declared(), host.offset(),
 				word)) {
 			showUniform(uniform);
+		} else if (!declared(word).isEmpty()) {
+			showDeclared(declared(word));
 		} else if (GlslWords.style(word, 0, word.length()) ==
 				Style.IDENTIFIER) {
-			showDeclared(declared(word));
+			// Declared nowhere the editor knows: its Uses and Rename.
+			show(new DocsSheet.Content(word, view.getContext().getString(
+					R.string.docs_name), null, null, null, null, null, null),
+					null, null, null, null, word, null);
 		} else if (docs != null) {
 			showBuiltin(word);
 		} else {
@@ -328,8 +334,8 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 						: R.string.docs_es_300));
 		show(new DocsSheet.Content(word, kind, entry.text(),
 				lines(entry.forms()), spoken(context, entry), entry.detail(),
-				entry.note(), lines(entry.example())), null, null, false,
-				null, null);
+				entry.note(), lines(entry.example())), null, null, null,
+				null, null, null);
 	}
 
 	private void showUniform(@NonNull UniformDef uniform) {
@@ -346,7 +352,7 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 						declared ? null : context.getString(
 								R.string.docs_not_declared), null),
 				declared ? null : context.getString(R.string.docs_add_uniform),
-				() -> host.addUniforms(List.of(statement)), false,
+				() -> host.addUniforms(List.of(statement)), null, null,
 				declared ? name : null, null);
 	}
 
@@ -388,27 +394,37 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 				names.get(last));
 	}
 
-	// Opens the sheet, with Uses of the name uses, declared in file, or
-	// without for null; when it closes, the code view has the focus
-	// again, and the keyboard, which the sheet sends down, comes back
-	// if it was up, unless Uses follows, which does that when it goes.
+	// Opens the sheet: with action, which changes the text, at its end;
+	// with goTo, which goes where the name is declared, and for name,
+	// declared in file or in this one for null, Uses and Rename where
+	// the folder lists uses, Rename not for one of the app's uniforms,
+	// as peers. When it closes, the code view has the focus again, and
+	// the keyboard, which the sheet sends down, comes back if it was
+	// up, unless a sheet follows, which does that when it goes.
 	private void show(@NonNull DocsSheet.Content content,
 			@Nullable String action, @Nullable Runnable onAction,
-			boolean leads, @Nullable String uses, @Nullable String file) {
+			@Nullable String goTo, @Nullable Runnable onGoTo,
+			@Nullable String name, @Nullable String file) {
 		WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(view);
 		boolean keyboard = insets != null &&
 				insets.isVisible(WindowInsetsCompat.Type.ime());
 		DocsSheet sheet = new DocsSheet(view.getContext(), content, action,
-				onAction, leads);
+				onAction);
 		boolean[] handedOn = {false};
-		if (uses != null && host.offersUses()) {
-			boolean renamable = !UNIFORMS.containsKey(uses) ||
-					isLocal(host.declared(), host.offset(), uses);
-			sheet.setUses(() -> {
+		Runnable uses = null;
+		Runnable rename = null;
+		if (name != null && listsUses(name)) {
+			boolean renamable = renames(name);
+			uses = () -> {
 				handedOn[0] = true;
-				host.uses(uses, file, keyboard, renamable);
-			});
+				host.uses(name, file, keyboard, renamable, false);
+			};
+			rename = !renamable ? null : () -> {
+				handedOn[0] = true;
+				host.uses(name, file, keyboard, true, true);
+			};
 		}
+		sheet.setActions(goTo, onGoTo, uses, rename);
 		sheet.setOnDismiss(() -> {
 			if (!handedOn[0]) {
 				view.post(() -> refocus(keyboard));
@@ -502,12 +518,9 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 		List<Form> found = new ArrayList<>();
 		if (GlslWords.style(name, 0, name.length()) == Style.IDENTIFIER) {
 			for (Knowledge.Symbol form : declared(name)) {
-				List<String> names = new ArrayList<>();
+				List<String> names = names(form);
 				List<String> types = new ArrayList<>();
 				for (Knowledge.Symbol part : form.parts()) {
-					// A parameter without a name shows its type.
-					names.add(part.name().isEmpty() && part.type() != null
-							? part.type() : part.name());
 					types.add(part.type());
 				}
 				if (!names.isEmpty()) {
@@ -555,10 +568,127 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 		show(new DocsSheet.Content(first.name(), where == null ? kind
 						: context.getString(R.string.docs_kind_versions, kind,
 								where), documentation(forms), code(forms),
-						null, null, null, null), action,
+						null, null, null, null), null, null, action,
 				file != null ? () -> host.open(file, line)
-						: () -> host.goToLine(line), true, first.name(),
-				file);
+						: () -> host.goToLine(line), first.name(), file);
+	}
+
+	/**
+	 * What the strip shows for word, a name the caret rests in, see
+	 * {@link NameView.Name}: how it is declared, as far as the editor
+	 * knows, and Uses where the folder lists uses; for a built-in or an
+	 * app uniform the file lacks, no action. A tap on the form looks it
+	 * up. Null while the docs a built-in needs are read.
+	 */
+	@Nullable
+	NameView.Name name(@NonNull String word) {
+		Context context = view.getContext();
+		Runnable open = () -> lookUp(word);
+		List<Knowledge.Symbol> declared = declared(word);
+		// A built-in, unless the file declares a macro of its name.
+		if (GlslWords.style(word, 0, word.length()) != Style.IDENTIFIER &&
+				declared.isEmpty()) {
+			GlslDocs.Entry entry = docs != null ? docs.lookup(word) : null;
+			if (docs == null) {
+				readDocs(null);
+			}
+			if (entry == null || entry.forms().isEmpty()) {
+				return null;
+			}
+			String form = entry.forms().get(0);
+			if (entry.kind() == GlslDocs.Kind.FUNCTION) {
+				form = call(word, GlslDocs.parameterNames(form));
+			}
+			String spoken = spoken(context, entry);
+			return new NameView.Name(word, form,
+					spoken != null ? spoken : form, open, null, 0, null,
+					null);
+		}
+		UniformDef uniform = UNIFORMS.get(word);
+		if (declared.isEmpty() && uniform != null) {
+			String form = uniform.getType().getKeyword() + " " +
+					uniform.getDeclarator();
+			return new NameView.Name(word, form, form, open, null, 0, null,
+					null);
+		}
+		Knowledge.Symbol first = declared.isEmpty() ? null : declared.get(0);
+		String form = first == null ? word : first.kind() ==
+				Knowledge.Kind.FUNCTION ? call(word, names(first))
+				: first.detail();
+		// A function as TalkBack says a built-in one: "disc takes p and r".
+		List<String> parameters = first != null &&
+				first.kind() == Knowledge.Kind.FUNCTION ? names(first) : null;
+		String spoken = parameters == null ? form : parameters.isEmpty()
+				? context.getString(R.string.a11y_takes_nothing, word)
+				: context.getString(R.string.a11y_takes, word,
+				list(context, parameters));
+		if (!listsUses(word)) {
+			return new NameView.Name(word, form, spoken, open, null, 0, null,
+					null);
+		}
+		return new NameView.Name(word, form, spoken, open,
+				context.getString(R.string.uses), R.drawable.ic_list,
+				context.getString(R.string.a11y_uses_of, word),
+				() -> uses(word, false));
+	}
+
+	// "name(a, b)".
+	@NonNull
+	private static String call(@NonNull String name,
+			@NonNull List<String> parameters) {
+		return name + "(" + TextUtils.join(", ", parameters) + ")";
+	}
+
+	// The names of the parameters of function, of one without a name
+	// its type.
+	@NonNull
+	private static List<String> names(@NonNull Knowledge.Symbol function) {
+		List<String> names = new ArrayList<>();
+		for (Knowledge.Symbol part : function.parts()) {
+			names.add(part.name().isEmpty() && part.type() != null
+					? part.type() : part.name());
+		}
+		return names;
+	}
+
+	/**
+	 * List the uses of word at the caret, renaming at once when rename
+	 * and word can be renamed: not for a built-in, and only where the
+	 * folder lists uses.
+	 */
+	void uses(@NonNull String word, boolean rename) {
+		if (!listsUses(word)) {
+			return;
+		}
+		boolean renamable = renames(word);
+		host.uses(word, null, keyboardUp(), renamable, rename && renamable);
+	}
+
+	/**
+	 * Return whether the uses of word at the caret can be listed: a name
+	 * of the file or the files around, or declared nowhere, in a folder.
+	 */
+	boolean listsUses(@NonNull String word) {
+		return host.offersUses() && (GlslWords.style(word, 0,
+				word.length()) == Style.IDENTIFIER ||
+				!declared(word).isEmpty());
+	}
+
+	/**
+	 * Return whether word at the caret can be renamed where its uses are
+	 * listed: not an app uniform, which the app sets by its name, unless
+	 * a local or parameter of the name hides it.
+	 */
+	boolean renames(@NonNull String word) {
+		return listsUses(word) && (!UNIFORMS.containsKey(word) ||
+				isLocal(host.declared(), host.offset(), word));
+	}
+
+	// Whether the keyboard is up.
+	private boolean keyboardUp() {
+		WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(view);
+		return insets != null &&
+				insets.isVisible(WindowInsetsCompat.Type.ime());
 	}
 
 	/**
