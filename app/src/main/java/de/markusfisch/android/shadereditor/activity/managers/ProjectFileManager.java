@@ -180,8 +180,10 @@ public final class ProjectFileManager {
 	private OpenProject built;
 	@Nullable
 	private ProjectPath builtEntry;
-	// The line to go to once the file asked for last is shown, or 0.
+	// The line to go to once the file asked for last is shown, or 0, and
+	// the column of it, or -1.
 	private int line;
+	private int column;
 	// Whether the file asked for last was asked for from a line, as a
 	// jump: shown where its caret is, the landing is said as a jump's.
 	// Until the ask ends, a screen reader hears nothing of the file left.
@@ -264,19 +266,23 @@ public final class ProjectFileManager {
 
 	/**
 	 * Show the file at path of the project of the file in the editor at
-	 * line, from 1, as an error does that the list leads to; what runs
-	 * stays.
+	 * line, from 1, as an error does that the list leads to, with the
+	 * caret at column, from 0, of it, or in it for -1; what runs stays.
 	 */
-	public void openAt(@NonNull ProjectPath path, int line) {
+	public void openAt(@NonNull ProjectPath path, int line, int column) {
 		ProjectFile shown = file;
 		if (shown == null) {
 			return;
 		} else if (path.equals(shown.getPath())) {
-			editor.navigateToLine(line);
+			// A file asked for before no longer comes.
+			++asked;
+			arrived();
+			editor.navigateTo(line, column);
 			return;
 		}
 		if (open(key, path, shown.isSingle(), false)) {
 			this.line = line;
+			this.column = column;
 			landing = true;
 			editor.arriving(true);
 		}
@@ -383,7 +389,7 @@ public final class ProjectFileManager {
 		listener.onShown(shown);
 		showOutside();
 		if (line > 0) {
-			editor.navigateToLine(line);
+			editor.navigateTo(line, column);
 			line = 0;
 		} else if (landing) {
 			editor.landed();

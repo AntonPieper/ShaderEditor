@@ -464,13 +464,10 @@ final class CodeViewSourceEditor implements SourceEditor {
 		if (this.links != null) {
 			this.links.point(null);
 			this.links.setListener(null);
-			this.links.setJumping(null);
 		}
 		this.links = links;
 		hostOffer = null;
 		if (links != null) {
-			// Going back moves the caret as a jump does.
-			links.setJumping(view::jumping);
 			// A folder listed may name the file a missing one is near.
 			links.setListener(() -> {
 				complete();
@@ -576,9 +573,8 @@ final class CodeViewSourceEditor implements SourceEditor {
 		navigateTo(line, -1);
 	}
 
-	// Puts the caret at column, from 0, of line, from 1; for -1 one in the
-	// line stays, else it goes to the line's start.
-	private void navigateTo(int line, int column) {
+	@Override
+	public void navigateTo(int line, int column) {
 		Text text = document.text();
 		if (line < 1 || line > text.lineCount()) {
 			return;

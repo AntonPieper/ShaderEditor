@@ -77,10 +77,6 @@ public interface FileLinks extends HostCompletion.Listing {
 		return false;
 	}
 
-	/** Run jumping before going back moves the caret, none for null. */
-	default void setJumping(@Nullable Runnable jumping) {
-	}
-
 	/** What going back is called, as its key says it, or null. */
 	@Nullable
 	default String wayBack() {

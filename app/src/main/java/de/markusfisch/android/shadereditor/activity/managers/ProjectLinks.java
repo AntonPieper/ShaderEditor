@@ -65,9 +65,10 @@ final class ProjectLinks implements FileLinks {
 
 		/**
 		 * Open path of the project in the editor at line, from 1, or
-		 * where its caret is when 0.
+		 * where its caret is when 0, with the caret at column, from 0,
+		 * of it, or in it for -1.
 		 */
-		void open(@NonNull ProjectPath path, int line);
+		void open(@NonNull ProjectPath path, int line, int column);
 
 		/**
 		 * Show the key back to the file named name at line, from 1, or
@@ -133,9 +134,6 @@ final class ProjectLinks implements FileLinks {
 	private Runnable changed;
 	@Nullable
 	private HostCompletion.Named pointed;
-	// Runs before going back moves the caret, or null.
-	@Nullable
-	private Runnable jumping;
 	// The way back of the project shown, or null.
 	@Nullable
 	private WayBack way;
@@ -505,24 +503,15 @@ final class ProjectLinks implements FileLinks {
 	}
 
 	@Override
-	public void setJumping(@Nullable Runnable jumping) {
-		this.jumping = jumping;
-	}
-
-	@Override
 	public boolean back() {
 		WayBack.Place place = top();
 		if (place == null) {
 			return false;
 		}
 		way.pop();
-		// The caret goes where it was; the jump keeps it in its line.
-		if (jumping != null) {
-			jumping.run();
-		}
-		place.document.select(place.offset, place.offset);
-		host.open(place.path, place.document.text().lineOf(place.offset) +
-				1);
+		Text text = place.document.text();
+		int line = text.lineOf(place.offset);
+		host.open(place.path, line + 1, place.offset - text.lineStart(line));
 		showWay();
 		if (place.then != null) {
 			place.then.run();
@@ -607,34 +596,8 @@ final class ProjectLinks implements FileLinks {
 				line != text.lineOf(caret) + 1 || then != null)) {
 			way.push(this, from, document, caret, then);
 		}
-		// The caret goes to the column first, as going back does; the jump
-		// keeps it in its line. A file not in memory is read for it.
-		if (column > -1 && open.document(path) == null) {
-			open.load(path, ProjectFiles.UNKNOWN, problem -> {
-				if (project == open) {
-					land(open.document(path), line, column);
-					host.open(path, line);
-				}
-			});
-		} else {
-			land(column > -1 ? open.document(path) : null, line, column);
-			host.open(path, line);
-		}
+		host.open(path, line, column);
 		showWay();
-	}
-
-	// Puts the caret of document, none for null, at column of line, from
-	// 1, before a jump there.
-	private void land(@Nullable Document document, int line, int column) {
-		if (document == null || line < 1 ||
-				line > document.text().lineCount()) {
-			return;
-		}
-		if (jumping != null) {
-			jumping.run();
-		}
-		int at = document.text().offsetOf(line - 1, column);
-		document.select(at, at);
 	}
 
 	// The picture of the pass as it ran last, or null. Off the main

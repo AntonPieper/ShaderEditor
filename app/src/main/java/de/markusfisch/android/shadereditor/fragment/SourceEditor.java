@@ -218,6 +218,14 @@ interface SourceEditor {
 	/** Put the caret at the start of line, from 1, unless it is in it. */
 	void navigateToLine(int line);
 
+	/**
+	 * Put the caret at column, from 0, of line, from 1, as above for -1;
+	 * by default as above.
+	 */
+	default void navigateTo(int line, int column) {
+		navigateToLine(line);
+	}
+
 	/** Return whether goTo can list where to go; none can by default. */
 	default boolean canGoTo() {
 		return false;
