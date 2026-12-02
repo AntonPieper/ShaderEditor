@@ -7,13 +7,16 @@ import android.view.View;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.Executor;
-import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
@@ -51,7 +54,8 @@ import de.markusfisch.android.shadereditor.widget.UsesSheet;
  * The trees are read off the main thread, from the texts as they are
  * when asked; the answer to a text that changed meanwhile never comes.
  * Outside a folder, for a shader of the database, they are those of
- * its build: the text converted from the old conventions.
+ * its build: the text converted from the old conventions, its textures
+ * not read. A question still waiting gives way to a later one.
  */
 final class WordDefinition {
 	/** What to do with what a name means. */
@@ -59,9 +63,11 @@ final class WordDefinition {
 		JUMP, LIST, USES, LOOK_UP, TELL
 	}
 
-	// Where the trees of a shader of the database are read.
-	private static final Executor SHADERS =
-			Executors.newSingleThreadExecutor();
+	// Where the trees of a shader of the database are read; a question
+	// that waits there gives way to the next.
+	private static final Executor SHADERS = new ThreadPoolExecutor(1, 1, 0,
+			TimeUnit.SECONDS, new ArrayBlockingQueue<>(1),
+			new ThreadPoolExecutor.DiscardOldestPolicy());
 
 	private final View view;
 	private final WordUses.Host host;
@@ -118,9 +124,9 @@ final class WordDefinition {
 				DatabaseProjectFiles files = DatabaseProjectFiles.convert(
 						Database.getInstance(app).getDataSource().texture,
 						source, ProjectLimits.DEFAULT, builtins.names());
-				RenderPlan plan = Preparation.prepare(files,
-						LegacyShaderConverter.SHADER, ProjectLimits.DEFAULT,
-						builtins).plan();
+				RenderPlan plan = Preparation.prepare(DatabaseProjectFiles.texts(
+						files, files.conversion()), LegacyShaderConverter.SHADER,
+						ProjectLimits.DEFAULT, builtins).plan();
 				trees = plan == null ? null : BuiltTrees.of(plan, trees);
 				definition = trees == null ? null : trees.definition(
 						files.conversion(), SourceText.lines(source), line,
@@ -129,7 +135,9 @@ final class WordDefinition {
 				// The textures cannot be read: nothing is built.
 			}
 			BuiltTrees.Definition answer = definition;
-			view.post(() -> done.done(answer));
+			// Not view.post: before API 24 a detached view's queue is the
+			// worker's, where it never runs and holds the activity.
+			ContextCompat.getMainExecutor(app).execute(() -> done.done(answer));
 		});
 	}
 
@@ -186,8 +194,10 @@ final class WordDefinition {
 				BuiltTrees.Place place = definition.places().get(0);
 				String to = place.file().toString();
 				host.jump(to.equals(file) ? null : to, place.line() + 1, null);
-				if (doubt != null) {
-					tell(doubt);
+				// On its own declaration, so the move is not silent.
+				if (doubt != null || step == Step.USES) {
+					tell(doubt != null ? doubt
+							: context.getString(R.string.definition_here, word));
 				}
 			}
 		}
@@ -203,23 +213,24 @@ final class WordDefinition {
 			case NOT_COMPILED -> guess ? R.string.definition_not_compiled_guess
 					: R.string.definition_not_compiled;
 			case BROKEN -> R.string.definition_broken;
+			case CONVERTED -> R.string.definition_converted;
 			case UNKNOWN_TYPE -> R.string.definition_unknown_type;
 			default -> guess ? R.string.definition_none_guess
 					: R.string.definition_none;
 		};
 	}
 
-	// Lists the places in the rows of Uses, each file's under its name;
-	// a tap goes there.
+	// Lists the places in the rows of Uses, each file's under its name,
+	// but for the one file of a shader of the database; a tap goes there.
 	private void list(@NonNull String word, @NonNull String file,
 			@NonNull List<BuiltTrees.Place> places, @Nullable String doubt) {
 		List<WordPlaces.Group> groups = new ArrayList<>();
 		for (BuiltTrees.Place place : places) {
 			String in = place.file().toString();
-			if (groups.isEmpty() ||
-					!groups.get(groups.size() - 1).name().equals(in)) {
+			if (groups.isEmpty() || !groups.get(groups.size() - 1).places()
+					.get(0).file().equals(in)) {
 				groups.add(new WordPlaces.Group(WordPlaces.Group.Kind.FILE,
-						in, new ArrayList<>()));
+						host.links() == null ? "" : in, new ArrayList<>()));
 			}
 			groups.get(groups.size() - 1).places().add(new WordPlaces.Place(
 					in, 0, place.line(), place.start(), place.code(), false));

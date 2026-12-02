@@ -32,6 +32,10 @@ import de.markusfisch.android.shadereditor.project.legacy.StoredFiles.Stored;
  * off the main thread.
  */
 public final class DatabaseProjectFiles implements ProjectFiles {
+	// What a build that needs no pixels reads of a texture.
+	private static final Content PICTURE = new Content(new byte[]{
+			(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'}, "picture");
+
 	@NonNull
 	private final TextureDao textures;
 	@NonNull
@@ -114,6 +118,20 @@ public final class DatabaseProjectFiles implements ProjectFiles {
 				}, reserved);
 		return new DatabaseProjectFiles(textures, conversion, text, used,
 				limits);
+	}
+
+	/**
+	 * Return files, but every texture of conversion is the head of a
+	 * PNG: a build of them reads the texts, and no image.
+	 */
+	@NonNull
+	public static ProjectFiles texts(@NonNull ProjectFiles files,
+			@NonNull LegacyShaderConverter.Result conversion) {
+		Map<ProjectPath, Content> textures = new HashMap<>();
+		for (TextureFile file : conversion.textures()) {
+			textures.put(file.path(), PICTURE);
+		}
+		return path -> textures.containsKey(path) ? PICTURE : files.read(path);
 	}
 
 	/** The conversion, with its line map and diagnostics. */

@@ -179,31 +179,48 @@ public class BuiltTreesTest {
 	@Test
 	public void aShaderOfTheDatabaseIsAskedInItsLinesAsItsBuildConvertsIt() {
 		// The conversion writes a line for the library's texture before
-		// its sampler, and makes the author's #pragma a comment.
+		// its sampler, and makes the author's #pragma a comment. It drops
+		// what is not ASCII, and hoists a sampler out of an #if.
 		String text = "precision mediump float;\n" +
 				"#pragma se clear\n" +
 				"uniform sampler2D noise;\n" +
 				"float shade(vec2 p) { return texture2D(noise, p).r; }\n" +
-				"void main() { gl_FragColor = vec4(shade(gl_FragCoord.xy)); }\n";
+				"/* \u00e4 */ float h = 1.0;\n" +
+				"#ifdef GL_ES\n\tuniform sampler2D grain;\n#endif\n" +
+				"void main() { gl_FragColor = vec4(shade(gl_FragCoord.xy)) *\n" +
+				"\t\ttexture2D(grain, vec2(h)); }\n";
 		LegacyShaderConverter.Result conversion = LegacyShaderConverter.convert(
 				text, name -> name.equals("noise")
 						? new LegacyShaderConverter.LibraryTexture(false, 4, 4)
 						: null, BuiltinNames.ALL.names());
 		MemoryProjectFiles files = new MemoryProjectFiles();
 		conversion.files().forEach((path, t) -> files.put(path.toString(), t));
-		files.put("textures/noise.png", Pictures.png());
-		BuiltTrees trees = BuiltTrees.of(Preparation.prepare(files,
-				LegacyShaderConverter.SHADER, ProjectLimits.DEFAULT,
-				BuiltinNames.ALL).plan(), null);
+		// Built as a question builds it: no image is read.
+		BuiltTrees trees = BuiltTrees.of(Preparation.prepare(
+				DatabaseProjectFiles.texts(path -> {
+					assertFalse(path.toString(), path.toString().endsWith(".png"));
+					return files.read(path);
+				}, conversion), LegacyShaderConverter.SHADER,
+				ProjectLimits.DEFAULT, BuiltinNames.ALL).plan(), null);
 		List<String> lines = SourceText.lines(text);
 		assertEquals(List.of(new BuiltTrees.Place(LegacyShaderConverter.SHADER,
 						3, 6, 11, lines.get(3))),
-				trees.definition(conversion, lines, 4, 34).places());
+				trees.definition(conversion, lines, 8, 34).places());
 		assertEquals(List.of(new BuiltTrees.Place(LegacyShaderConverter.SHADER,
 						2, 18, 23, lines.get(2))),
 				trees.definition(conversion, lines, 3, 39).places());
+		// The column is the one of the line as written.
+		assertEquals(List.of(new BuiltTrees.Place(LegacyShaderConverter.SHADER,
+						4, 14, 15, lines.get(4))),
+				trees.definition(conversion, lines, 9, 24).places());
+		assertEquals(List.of(new BuiltTrees.Place(LegacyShaderConverter.SHADER,
+						6, 19, 24, lines.get(6))),
+				trees.definition(conversion, lines, 9, 13).places());
 		// Not in a line the conversion changed before the name.
-		assertNull(trees.definition(conversion, lines, 1, 11));
+		assertEquals(BuiltTrees.Why.CONVERTED,
+				trees.definition(conversion, lines, 1, 11).why());
+		assertEquals(BuiltTrees.Why.CONVERTED,
+				trees.definition(conversion, lines, 4, 14).why());
 	}
 
 	private static ProjectPath path(String path) {
