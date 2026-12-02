@@ -25,22 +25,12 @@ final class Whole {
 
 	/** Where compiled token i is written in the text. */
 	int at(int i) {
-		int raw = piece.tokens.raw[i];
-		if (raw < 0) {
-			int k = -1 - raw;
-			raw = piece.tokens.macro[k].bodyAt + piece.tokens.bodyIndex[k];
-		}
-		return piece.raw.start[raw];
+		return piece.raw.start[ShaderTree.written(new Piece[]{piece}, 0, i)[1]];
 	}
 
 	/** Where the writing of compiled token i ends. */
 	int end(int i) {
-		int raw = piece.tokens.raw[i];
-		if (raw < 0) {
-			int k = -1 - raw;
-			raw = piece.tokens.macro[k].bodyAt + piece.tokens.bodyIndex[k];
-		}
-		return piece.raw.end[raw];
+		return piece.raw.end[ShaderTree.written(new Piece[]{piece}, 0, i)[1]];
 	}
 
 	/** Where compiled token i counts as standing: where its outermost macro is invoked. */

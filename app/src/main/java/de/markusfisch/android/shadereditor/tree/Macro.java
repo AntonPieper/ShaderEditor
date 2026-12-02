@@ -5,7 +5,8 @@ import java.util.Arrays;
 /**
  * What a #define line defines. The tokens of its text are the raw
  * tokens from {@link #bodyAt} on in the piece of text that has the
- * line; that place is only good together with that piece.
+ * line; that place is only good together with that piece. So nothing
+ * that is read of other text may keep it: see {@link #guessed}.
  */
 final class Macro {
 	final int name;
@@ -45,9 +46,12 @@ final class Macro {
 		return new Macro(name, false, null, null, null, -1, guess);
 	}
 
-	/** The same, as a guess. */
+	/**
+	 * The same, as a guess, for a line elsewhere that may define or
+	 * undefine the name. Its text is not written there: bodyAt is -1.
+	 */
 	Macro guessed() {
-		return new Macro(name, function, parameters, body, kinds, bodyAt, true);
+		return new Macro(name, function, parameters, body, kinds, -1, true);
 	}
 
 	boolean isDefined() {

@@ -471,7 +471,7 @@ final class Preprocessor {
 		if (piece.raw >= 0) {
 			out.add(piece.symbol, piece.kind, piece.raw, piece.via);
 		} else {
-			out.add(piece.symbol, piece.kind, piece.macro, piece.index,
+			out.add(piece.symbol, piece.kind, piece.macro.name, piece.index,
 					piece.via);
 		}
 		compiled(piece.symbol);

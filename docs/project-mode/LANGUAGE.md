@@ -651,18 +651,29 @@ With one token broken anywhere, heads and declarations included, 2 of 1,176 brok
 
 **Where a piece ends is the parser's decision.** The preprocessor runs to a place where an item may end (9.2), or 1,024 tokens on where no such place comes. The parser reads the tokens so far as items and says for each whether it looked at the end of the tokens (`Parser.settled`): an item that did not is what it would be with any tokens behind it. The piece ends behind the last such item, if what follows can be read from there as if nothing had been read: no directive behind the place has been run, the place is not inside a macro's expansion or arguments, and the lexer can start there (behind a `;` or `}`, or before a gap). Otherwise the preprocessor runs on. So a function whose closing brace is missing ends its piece before the next function, as its node does, and what is typed in a block that is open is read again alone.
 
-By this a piece's items are the items a reading of the whole text has, and **a piece is a function of three things only**: its text as far as the lexer looked (`reach`, at least its length), where it stands (at the start of the text or not), and what the directives before it have set up (the version, the open conditionals, the macros in force).
+By this a piece's items are the items a reading of the whole text has, and **a piece is a function of four things only**: its text as far as the lexer looked (`reach`, at least its length), where it stands (at the start of the text or not), what the directives before it have set up (the version, the open conditionals, the macros in force), and how much the pieces before it have left of the budget of expansions (9.2), if that is less than its reading used.
 
-**After an edit** the reading goes through the new text from the start. Wherever it stands at a place where a piece of the old tree started, and that piece's text as far as it was looked at lies outside what changed, and it stood at the start of the text or not as now, and the version and the open conditionals are what it was read with, and every macro that either reading has defined or undefined since the two last agreed is the same in both (same parameters, same text, as much a guess), the old piece is taken over. Behind what changed, the first piece taken over takes all that follow with it. Everything else is read as in a reading from nothing. A change to a `#define` therefore reads again what stands behind it, until a later line makes the macros the same again; that could be narrowed to the pieces that name the macro, and is not.
+**A piece holds no place in another piece.** A token out of a macro's text says the macro's name and which token of its text, not where that is: the `#define` line may move while the piece stays. `ShaderTree.written` looks it up in the tree as it is: the last line before the invocation that has a text for the name. A guess made of a macro (9.2) has no text of its own; its text is that line's.
+
+**After an edit** the reading goes through the new text from the start. Wherever it stands at a place where a piece of the old tree started, and that piece's text as far as it was looked at lies outside what changed, and it stood at the start of the text or not as now, and the version and the open conditionals are what it was read with, and every macro that either reading has defined or undefined since the two last agreed is the same in both (`Macro.expandsAs`: the same parameters, the same tokens of the same kinds, as much a guess; a name is a `GLUED_NAME` behind a number and a `NAME` behind a space, and only the second is expanded or stands for a parameter), and as much is left of the budget as its reading used with what it read behind its end (`Piece.needs`; a piece that had too little is never taken over), the old piece is taken over. Behind what changed, the first piece taken over takes all that follow with it, if the budget is enough for all of them. Everything else is read as in a reading from nothing. A change to a `#define` therefore reads again what stands behind it, until a later line makes the macros the same again; that could be narrowed to the pieces that name the macro, and is not.
 
 **The symbol table** of a tree is shared by the trees made of it by edits, and never forgets a spelling. When it holds more than four times the text and 64 KB, `edit` reads from nothing with a new table.
 
 **Tested** (`ShaderTreeTest`):
 
-- *The tree after edits is the tree read from nothing*: 6,000 random edits (keys, deletions, pastes, pieces that change how the rest is read) on the engine's programs, compared in every token, node, step, definition and doubt. For each condition of taking a piece over there is a test that fails without it.
+- *The tree after edits is the tree read from nothing*: 6,000 random edits (keys, deletions, pastes, pieces that change how the rest is read) on the engine's programs, compared in every token and where it is written, node, step, definition, invocation and doubt. For each condition of taking a piece over there is a test that fails without it.
 - *A text read piece by piece is the text read whole*: the same comparison, with offsets counted from the start, between the pieces and one reading of the whole text as a single piece, on the programs, on each damaged six times over, and on 2,000 random texts; and on texts made for each condition of where a piece may end. This is the test that found a fault in the parser of 9.3: every 64th, 128th, … step the link from a scope to its closing step was lost.
 
-**Time**, on a desktop JVM (`tools/tree/times.sh`; a slow phone is taken as twenty times that, and is to be measured before stage 1 lands):
+**`edit` is not for the main thread.** A key costs a fraction of a millisecond when the pieces behind it are taken over, and a whole reading when they are not: a key in a `#define` line, a `/*`, an `#if`. Whoever holds a tree reads and edits it on a worker and answers only from the tree of the text as it is.
+
+**Time on the Android 6 emulator** (API 23, a build that is not debuggable; `TreeTimes`). The limits that would stop this design are 4 ms for a key at 50 KB and 1 s for a paste of 1 MB:
+
+| Text | Read whole | One key anywhere, median (99 %) | One key while a brace is open, median | A `#define` typed at the top |
+| --- | --- | --- | --- | --- |
+| 50 KB | 2.9 ms | 0.16 ms (2.5) | 0.14 ms | 2.8 ms |
+| 1 MB | 73 ms | 0.74 ms (largest 55) | 0.86 ms | 88 ms |
+
+**Time on a desktop JVM** (`tools/tree/times.sh`):
 
 | Text | Read whole | One key anywhere, median (90 %) | One key while a brace is open |
 | --- | --- | --- | --- |

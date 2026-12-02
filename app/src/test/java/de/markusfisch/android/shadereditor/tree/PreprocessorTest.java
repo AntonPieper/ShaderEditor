@@ -46,9 +46,9 @@ public class PreprocessorTest {
 		// "uv" is the fifth token of the macro's text.
 		int uv = 6;
 		int k = -1 - c.tokens.raw[uv];
-		assertEquals("TEX", c.symbols.name(c.tokens.macro[k].name));
+		assertEquals("TEX", c.symbols.name(c.tokens.macro[k]));
 		assertEquals("uv", c.symbols.name(c.raw.symbol[
-				c.tokens.macro[k].bodyAt + c.tokens.bodyIndex[k]]));
+				c.preprocessor.definitions.get(0).bodyAt + c.tokens.bodyIndex[k]]));
 		assertEquals(c.tokens.via[off], c.tokens.via[uv]);
 		// And what is not out of a macro came through none.
 		assertEquals(-1, c.tokens.via[0]);
@@ -81,7 +81,7 @@ public class PreprocessorTest {
 		CompiledTokens tokens = new CompiledTokens();
 		tokens.trim();
 		tokens.add(Words.SEMICOLON, RawTokens.PUNCTUATOR, 0, -1);
-		tokens.add(Words.SEMICOLON, RawTokens.PUNCTUATOR, null, 0, 0);
+		tokens.add(Words.SEMICOLON, RawTokens.PUNCTUATOR, Words.SE, 0, 0);
 		assertEquals(2, tokens.size);
 	}
 

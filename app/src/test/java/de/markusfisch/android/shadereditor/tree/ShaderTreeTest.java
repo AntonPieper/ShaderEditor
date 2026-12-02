@@ -105,7 +105,13 @@ public class ShaderTreeTest {
 		int compiled = 0;
 		int steps = 0;
 		int errors = 0;
-		for (Piece p : pieces) {
+		// How many raw tokens stand before each piece.
+		int[] rawsBefore = new int[pieces.length];
+		for (int k = 1; k < pieces.length; ++k) {
+			rawsBefore[k] = rawsBefore[k - 1] + pieces[k - 1].raw.size;
+		}
+		for (int k = 0; k < pieces.length; ++k) {
+			Piece p = pieces[k];
 			Symbols s = p.symbols;
 			for (int i = 0; i < p.raw.size; ++i) {
 				raw.append(' ').append(p.raw.kind[i]).append(':')
@@ -114,11 +120,14 @@ public class ShaderTreeTest {
 						.append(':').append(s.name(p.raw.symbol[i]));
 			}
 			for (int i = 0; i < p.tokens.size; ++i) {
+				// Where it is written, and for one out of a macro's
+				// text also which token of which macro that is.
 				int r = p.tokens.raw[i];
+				int[] written = ShaderTree.written(pieces, k, i);
 				tokens.append(' ').append(p.tokens.kind[i]).append(':')
-						.append(p.spelling(i)).append(':').append(r >= 0
-								? String.valueOf(r + raws)
-								: s.name(p.tokens.macro[-1 - r].name) + "." +
+						.append(p.spelling(i)).append(':')
+						.append(rawsBefore[written[0]] + written[1]).append(r >= 0
+								? "" : "=" + s.name(p.tokens.macro[-1 - r]) + "." +
 										p.tokens.bodyIndex[-1 - r]).append(':')
 						.append(p.tokens.via[i] < 0 ? -1 : p.tokens.via[i] + raws);
 			}
@@ -155,8 +164,14 @@ public class ShaderTreeTest {
 			}
 			for (Macro m : p.definitions) {
 				macros.append(' ').append(s.name(m.name)).append(m.function)
-						.append(m.guess).append(m.isDefined() ? m.bodyAt + raws : -1)
-						.append(m.isDefined() ? m.body.length : 0);
+						.append(m.guess).append(m.bodyAt < 0 ? -1 : m.bodyAt + raws)
+						.append('(');
+				for (int i = 0; m.isDefined() && i < m.parameters.length; ++i) {
+					macros.append(s.name(m.parameters[i])).append(',');
+				}
+				for (int i = 0; m.isDefined() && i < m.body.length; ++i) {
+					macros.append(' ').append(s.name(m.body[i])).append(m.kinds[i]);
+				}
 			}
 			cost += p.cost;
 			errors += p.errors * 100000 + p.missing;
@@ -224,6 +239,53 @@ public class ShaderTreeTest {
 		}
 		// The texts are read in more than one piece each.
 		assertTrue(pieces > 2 * edits.length);
+	}
+
+	// A macro is the same only if its tokens are of the same kinds: a
+	// name right behind a number is no macro and no parameter.
+	@Test
+	public void aNameGluedToANumberInAMacroIsReadAgainWhereItIsUsed() {
+		String[][] edits = {
+				{"#define oo 2.0\n#define A 1.0f oo\nfloat y;\nfloat x = A;\n",
+						"1.0f oo", "1.0foo"},
+				{"#define A 1.0f oo\nfloat y;\nfloat x = A;\n", "1.0f oo", "1.0foo"},
+				{"#define B 5\n#define A 0x1e +B\nfloat y;\nfloat x = A;\n",
+						"0x1e +B", "0x1e+B"},
+				{"#define F(k) 1 k\nfloat y;\nfloat x = F(2);\n", "1 k", "1k"}};
+		for (String[] edit : edits) {
+			assertEditsAsRead(edit[0], edit[1], edit[2]);
+			assertEditsAsRead(edit[0].replace(edit[1], edit[2]), edit[2], edit[1]);
+		}
+	}
+
+	// Where a macro's text is written is looked up in the tree as it
+	// is now, so a line that moves leaves the pieces behind it as they
+	// are, also where a guess was made of it.
+	@Test
+	public void aDefineLineThatMovesLeavesWhatUsesItAsItIs() {
+		String guess = "#pragma x\n#define M 1\nfloat a;\n#ifdef GL_X\n" +
+				"#define M 2\n#endif\nfloat b = M;\n";
+		assertEquals(2, assertEditsAsRead(guess, "x", "x z"));
+		String used = "#pragma x\n#define S 2.0\nfloat y;\nfloat x = S;\n";
+		assertEquals(2, assertEditsAsRead(used, "x", "x z"));
+		// The "2.0" of "float x = S;" is written in the line as it stands now.
+		ShaderTree tree = ShaderTree.read(used);
+		String edited = used.replace("x\n", "x z\n");
+		ShaderTree after = tree.edit(edited, 9, 9, 11);
+		int[] written = ShaderTree.written(after.pieces, 1, 3);
+		assertEquals(0, written[0]);
+		assertEquals(edited.indexOf("2.0"), after.pieces[0].raw.start[written[1]]);
+	}
+
+	// Replaces the first "from" in text and gives how many pieces the
+	// tree took over; it is the tree a reading from nothing gives.
+	private static int assertEditsAsRead(String text, String from, String to) {
+		int at = text.indexOf(from);
+		String edited = text.substring(0, at) + to + text.substring(at + from.length());
+		ShaderTree after = ShaderTree.read(text).edit(edited, at,
+				at + from.length(), at + to.length());
+		assertEquals(edited, describe(ShaderTree.read(edited)), describe(after));
+		return after.reused;
 	}
 
 	@Test
@@ -330,56 +392,25 @@ public class ShaderTreeTest {
 		assertEquals(describe(ShaderTree.read(head + name + ";")), describe(tree));
 	}
 
-	// Everything a tree holds, with symbols as they are spelled.
+	// Everything a tree holds: where its pieces end and what each was
+	// read with, and all that is in them.
 	static String describe(ShaderTree tree) {
 		StringBuilder sb = new StringBuilder();
-		Symbols s = tree.symbols;
 		for (Piece p : tree.pieces) {
 			sb.append("piece ").append(p.length).append(' ').append(p.reach)
 					.append(' ').append(p.first).append(' ').append(p.versionBefore)
 					.append(Arrays.toString(p.conditionalsBefore)).append(p.versionAfter)
 					.append(Arrays.toString(p.conditionalsAfter)).append(p.errors)
 					.append(' ').append(p.missing).append(' ').append(p.cost)
-					.append(' ').append(p.needs).append('\n');
-			for (int i = 0; i < p.raw.size; ++i) {
-				sb.append(p.raw.kind[i]).append(':').append(p.raw.start[i]).append(':')
-						.append(p.raw.end[i]).append(':').append(p.raw.flags[i])
-						.append(':').append(s.name(p.raw.symbol[i])).append(' ');
-			}
-			sb.append('\n');
-			for (int i = 0; i < p.tokens.size; ++i) {
-				int raw = p.tokens.raw[i];
-				sb.append(p.tokens.kind[i]).append(':').append(p.spelling(i))
-						.append(':').append(raw >= 0 ? String.valueOf(raw)
-								: s.name(p.tokens.macro[-1 - raw].name) + "." +
-										p.tokens.bodyIndex[-1 - raw])
-						.append(':').append(p.tokens.via[i]).append(' ');
-			}
-			sb.append('\n');
-			for (int i = 0; i < p.nodes.size; ++i) {
-				sb.append(p.nodes.kind[i]).append(':').append(p.nodes.first[i])
-						.append(':').append(p.nodes.end[i]).append(' ');
-			}
-			sb.append('\n');
-			for (int i = 0; i < p.names.size; ++i) {
-				sb.append(p.names.step[i]).append(':').append(p.names.a[i])
-						.append(':').append(p.names.b[i]).append(' ');
-			}
-			sb.append('\n').append(Arrays.toString(p.items))
-					.append(Arrays.toString(p.doubts))
-					.append(Arrays.toString(p.invocations));
-			for (Macro m : p.definitions) {
-				sb.append(' ').append(s.name(m.name)).append(m.function)
-						.append(m.guess).append(m.bodyAt).append('(');
-				for (int i = 0; m.isDefined() && i < m.parameters.length; ++i) {
-					sb.append(s.name(m.parameters[i])).append(',');
-				}
-				for (int i = 0; m.isDefined() && i < m.body.length; ++i) {
-					sb.append(' ').append(s.name(m.body[i])).append(m.kinds[i]);
-				}
-			}
-			sb.append('\n');
+					.append(' ').append(p.needs).append(' ').append(p.raw.size)
+					.append(' ').append(p.tokens.size).append(' ')
+					.append(p.nodes.size).append(' ').append(p.names.size)
+					.append(' ').append(p.items.length).append(' ')
+					.append(p.doubts.length).append(' ')
+					.append(p.invocations.length).append(' ')
+					.append(p.definitions.length).append('\n');
 		}
-		return sb.append(tree.openConditionals).toString();
+		return sb.append(tree.openConditionals).append('\n')
+				.append(normal(tree.pieces)).toString();
 	}
 }

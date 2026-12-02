@@ -73,6 +73,36 @@ public final class ShaderTree {
 		}
 	}
 
+	/**
+	 * Where compiled token i of piece k is written: the piece and the
+	 * raw token in it. A token out of a macro's text is written in the
+	 * #define line that is in force where the macro is invoked. That
+	 * is looked up, not kept: a piece that is taken over was read
+	 * with the line of an earlier tree, which may stand elsewhere now.
+	 */
+	static int[] written(Piece[] pieces, int k, int i) {
+		CompiledTokens tokens = pieces[k].tokens;
+		int raw = tokens.raw[i];
+		if (raw >= 0) {
+			return new int[]{k, raw};
+		}
+		int name = tokens.macro[-1 - raw];
+		// The last line before the invocation that has a text for the
+		// name: a guess has none of its own, it has that line's.
+		int before = tokens.via[i];
+		for (int j = k; j >= 0; --j, before = Integer.MAX_VALUE) {
+			Macro[] definitions = pieces[j].definitions;
+			for (int d = definitions.length; d-- > 0; ) {
+				Macro macro = definitions[d];
+				if (macro.name == name && macro.bodyAt >= 0 &&
+						macro.bodyAt < before) {
+					return new int[]{j, macro.bodyAt + tokens.bodyIndex[-1 - raw]};
+				}
+			}
+		}
+		return new int[]{k, tokens.via[i]};
+	}
+
 	/** Reads a text. */
 	public static ShaderTree read(CharSequence text) {
 		return read(text.toString(), new Symbols(), null, 0, 0, 0);
@@ -98,8 +128,10 @@ public final class ShaderTree {
 		int delta = newEnd - oldEnd;
 		List<Piece> pieces = new ArrayList<>();
 		Environment env = new Environment();
-		// What the directives of the old tree had set up at the same
-		// place, and the macros that may differ between the two.
+		// What the directives of the old tree had set up at the place
+		// in its text up to which its pieces were passed, and the names
+		// of the macros that may differ between the two: every name
+		// that is not among them is the same macro in both.
 		Environment oldEnv = new Environment();
 		Set<Integer> touched = new HashSet<>();
 		int passed = 0;
@@ -214,8 +246,8 @@ public final class ShaderTree {
 			if (more) {
 				last = -1;
 				for (int count = parser.settled; count > 0 && last < 0; --count) {
-					last = end(parser.items.at[count * 3 - 1], raw, tokens,
-							preprocessor);
+					last = lastRawToken(parser.items.at[count * 3 - 1], raw,
+							tokens, preprocessor);
 					if (last >= 0) {
 						parser.keep(count);
 					}
@@ -238,8 +270,8 @@ public final class ShaderTree {
 	// The raw token a piece ends with if it ends before compiled token
 	// end, or -1 if it cannot end there: what stands behind must be
 	// readable from there on as if nothing had been read of it.
-	private static int end(int end, RawTokens raw, CompiledTokens tokens,
-			Preprocessor preprocessor) {
+	private static int lastRawToken(int end, RawTokens raw,
+			CompiledTokens tokens, Preprocessor preprocessor) {
 		int last;
 		if (end == tokens.size) {
 			last = preprocessor.read() - 1;
