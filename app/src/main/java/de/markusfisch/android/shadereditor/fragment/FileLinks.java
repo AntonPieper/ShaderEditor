@@ -58,14 +58,16 @@ public interface FileLinks extends HostCompletion.Listing {
 	 * where the caret was goes on the way back.
 	 */
 	default void open(@NonNull ProjectPath path, int line) {
-		open(path, line, null);
+		open(path, line, -1, null);
 	}
 
 	/**
-	 * Open path at line as above; the key back is "Uses" and runs then
-	 * after leading back, when then is not null.
+	 * Open path at line as above, with the caret at column, from 0, of
+	 * it, as above for -1; the key back is "Uses" and runs then after
+	 * leading back, when then is not null.
 	 */
-	void open(@NonNull ProjectPath path, int line, @Nullable Runnable then);
+	void open(@NonNull ProjectPath path, int line, int column,
+			@Nullable Runnable then);
 
 	/**
 	 * Go back one place on the way back, as its key does; return

@@ -591,7 +591,7 @@ final class ProjectLinks implements FileLinks {
 	}
 
 	@Override
-	public void open(@NonNull ProjectPath path, int line,
+	public void open(@NonNull ProjectPath path, int line, int column,
 			@Nullable Runnable then) {
 		OpenProject open = project;
 		ProjectPath from = file;
@@ -607,8 +607,34 @@ final class ProjectLinks implements FileLinks {
 				line != text.lineOf(caret) + 1 || then != null)) {
 			way.push(this, from, document, caret, then);
 		}
-		host.open(path, line);
+		// The caret goes to the column first, as going back does; the jump
+		// keeps it in its line. A file not in memory is read for it.
+		if (column > -1 && open.document(path) == null) {
+			open.load(path, ProjectFiles.UNKNOWN, problem -> {
+				if (project == open) {
+					land(open.document(path), line, column);
+					host.open(path, line);
+				}
+			});
+		} else {
+			land(column > -1 ? open.document(path) : null, line, column);
+			host.open(path, line);
+		}
 		showWay();
+	}
+
+	// Puts the caret of document, none for null, at column of line, from
+	// 1, before a jump there.
+	private void land(@Nullable Document document, int line, int column) {
+		if (document == null || line < 1 ||
+				line > document.text().lineCount()) {
+			return;
+		}
+		if (jumping != null) {
+			jumping.run();
+		}
+		int at = document.text().offsetOf(line - 1, column);
+		document.select(at, at);
 	}
 
 	// The picture of the pass as it ran last, or null. Off the main

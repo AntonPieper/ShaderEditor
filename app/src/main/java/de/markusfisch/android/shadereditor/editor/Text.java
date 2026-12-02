@@ -68,6 +68,11 @@ public abstract class Text {
 		return startOf(n);
 	}
 
+	/** Return the offset of column, from 0, of line n, at most its end. */
+	public final int offsetOf(int n, int column) {
+		return lineStart(n) + Math.min(column, line(n).length());
+	}
+
 	// A line break belongs to the line it ends.
 	public final int lineOf(int offset) {
 		checkIndex(offset, length);

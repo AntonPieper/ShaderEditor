@@ -264,8 +264,8 @@ final class CodeViewSourceEditor implements SourceEditor {
 
 				@Override
 				public void jump(@Nullable String file, int line,
-						@Nullable Runnable back) {
-					CodeViewSourceEditor.this.jump(file, line, back);
+						int column, @Nullable Runnable back) {
+					CodeViewSourceEditor.this.jump(file, line, column, back);
 				}
 
 				@Override
@@ -551,20 +551,21 @@ final class CodeViewSourceEditor implements SourceEditor {
 	// of the project, or of the file shown for null, as Open does: the
 	// strip's key leads back.
 	private void jump(@Nullable String file, int line) {
-		jump(file, line, null);
+		jump(file, line, -1, null);
 	}
 
-	// As above; the key back runs back after leading back.
-	private void jump(@Nullable String file, int line,
+	// As above, with the caret at column, from 0, of the line, as above
+	// for -1; the key back runs back after leading back.
+	private void jump(@Nullable String file, int line, int column,
 			@Nullable Runnable back) {
 		ProjectParseResult<ProjectPath> path = file != null
 				? ProjectPath.parse(file)
 				: null;
 		if (links != null && (path == null || path.isSuccess())) {
 			links.open(path != null ? path.value() : links.file(),
-					Math.max(0, line), back);
+					Math.max(0, line), column, back);
 		} else if (file == null) {
-			navigateToLine(line);
+			navigateTo(line, column);
 		} else if (listener != null) {
 			listener.onOpenFile(file, line);
 		}
@@ -572,6 +573,12 @@ final class CodeViewSourceEditor implements SourceEditor {
 
 	@Override
 	public void navigateToLine(int line) {
+		navigateTo(line, -1);
+	}
+
+	// Puts the caret at column, from 0, of line, from 1; for -1 one in the
+	// line stays, else it goes to the line's start.
+	private void navigateTo(int line, int column) {
 		Text text = document.text();
 		if (line < 1 || line > text.lineCount()) {
 			return;
@@ -580,7 +587,10 @@ final class CodeViewSourceEditor implements SourceEditor {
 		int end = start + text.line(line - 1).length();
 		Document.Selection selection = document.selection();
 		view.jumping();
-		if (selection.start() < start || selection.end() > end) {
+		if (column > -1) {
+			int at = text.offsetOf(line - 1, column);
+			document.select(at, at);
+		} else if (selection.start() < start || selection.end() > end) {
 			document.select(start, start);
 		}
 		view.jumped();

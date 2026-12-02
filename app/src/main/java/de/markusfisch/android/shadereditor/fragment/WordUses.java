@@ -50,11 +50,12 @@ final class WordUses {
 		Document document();
 
 		/**
-		 * Go to line, from 1, of file, a path of the project, or of the
-		 * file shown for null; the key back leads to where the caret
-		 * was, then runs back, if not null.
+		 * Go to column, from 0, of line, from 1, of file, a path of the
+		 * project, or of the file shown for null; the key back leads to
+		 * where the caret was, then runs back, if not null.
 		 */
-		void jump(@Nullable String file, int line, @Nullable Runnable back);
+		void jump(@Nullable String file, int line, int column,
+				@Nullable Runnable back);
 
 		/** The code takes the focus again, and the keyboard if it was up. */
 		void refocus(boolean keyboard);
@@ -339,7 +340,7 @@ final class WordUses {
 		}
 		host.jump(place.file().equals(links.file().toString())
 				? null
-				: place.file(), place.line() + 1, () -> {
+				: place.file(), place.line() + 1, place.column(), () -> {
 			if (sheet == was) {
 				back = this::find;
 				shown(host.document());
