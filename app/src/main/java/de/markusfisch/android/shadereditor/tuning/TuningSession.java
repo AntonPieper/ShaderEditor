@@ -694,9 +694,10 @@ public final class TuningSession {
 				parts.add(new OpenProject.Replacement(path, n.from, n.to,
 						"(" + n.uniform.name() + ")"));
 				uniforms.add(n.uniform);
+				// Each is read again: a text build can turn an arm.
+				literals.add(literal(n));
 				if (!n.drawn) {
 					trying.add(n);
-					literals.add(literal(n));
 				}
 			} else if (n.constant || n == tuned ||
 					!shown(n).equals(written(n))) {
@@ -782,21 +783,25 @@ public final class TuningSession {
 		}
 		var ready = (TunedPreparation.Ready) result;
 		known = true;
-		for (Number n : build.trying) {
-			if (ready.notCompiled().contains(literal(n)) && build.has(n)) {
-				n.off = true;
+		boolean again = false;
+		for (Number n : numbers) {
+			if (n.uniform == null || !build.uniforms.contains(n.uniform)) {
+				continue;
+			}
+			boolean off = ready.notCompiled().contains(literal(n));
+			if (n.off != off) {
+				n.off = off;
 				if (n == tuned) {
-					listener.onNote(Note.NOT_COMPILED);
+					listener.onNote(n.note());
 				}
+			}
+			// GLSL needs these as constants: built again without them.
+			if (ready.constants().contains(literal(n)) && build.has(n)) {
+				constant(n);
+				again = true;
 			}
 		}
-		if (!ready.constants().isEmpty()) {
-			// GLSL needs these as constants: built again without them.
-			for (Number n : build.trying) {
-				if (ready.constants().contains(literal(n)) && build.has(n)) {
-					constant(n);
-				}
-			}
+		if (again) {
 			host.rest(this::build);
 			return;
 		}

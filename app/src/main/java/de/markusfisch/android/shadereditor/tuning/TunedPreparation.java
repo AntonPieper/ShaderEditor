@@ -62,7 +62,7 @@ public final class TunedPreparation {
 	}
 
 	/**
-	 * constants are those of tried that GLSL needs as constants, and
+	 * constants are those of asked that GLSL needs as constants, and
 	 * notCompiled those that no program compiles.
 	 */
 	public record Ready(@NonNull Preparation preparation,
@@ -90,18 +90,18 @@ public final class TunedPreparation {
 
 	/**
 	 * parts replace numbers of path, each by a {@link #name} in
-	 * parentheses or a text; tried are the literals' offsets of uniforms
-	 * new to the build. worker reads the whole text; done runs on main.
+	 * parentheses or a text; asked are the literals' offsets of the
+	 * uniforms in the build. worker reads the whole text; done runs on main.
 	 */
 	public static void prepare(@NonNull Project project,
 			@NonNull ProjectPath path,
 			@NonNull List<OpenProject.Replacement> parts,
-			@NonNull List<Integer> tried, @NonNull Executor worker,
+			@NonNull List<Integer> asked, @NonNull Executor worker,
 			@NonNull Executor main, @NonNull Callback<Result> done) {
 		project.prepare(parts, preparation -> {
 			Text text = project.text(path);
 			worker.execute(() -> {
-				Result result = result(preparation, path, text, parts, tried);
+				Result result = result(preparation, path, text, parts, asked);
 				main.execute(() -> done.done(result));
 			});
 		});
@@ -111,7 +111,7 @@ public final class TunedPreparation {
 	private static Result result(@Nullable Preparation preparation,
 			@NonNull ProjectPath path, @Nullable Text file,
 			@NonNull List<OpenProject.Replacement> parts,
-			@NonNull List<Integer> tried) {
+			@NonNull List<Integer> asked) {
 		String text = file != null ? file.toString() : null;
 		int at = parts.isEmpty() ? 0 : parts.get(0).start();
 		if (preparation == null) {
@@ -142,14 +142,14 @@ public final class TunedPreparation {
 		// The programs that read the file, as the engine compiles them.
 		List<ShaderTree> trees = new ArrayList<>();
 		for (RenderPlan.Program program : plan.programs()) {
-			if (!tried.isEmpty() && reads(program, path)) {
+			if (!asked.isEmpty() && reads(program, path)) {
 				trees.add(ShaderTree.read(CompiledSource.of(program.lines(),
 						program.head(), program.sourceMap()).text()));
 			}
 		}
 		List<Integer> constants = new ArrayList<>();
 		List<Integer> notCompiled = new ArrayList<>();
-		for (int offset : tried) {
+		for (int offset : asked) {
 			ShaderTree.Place place = ShaderTree.Place.NOT_COMPILED;
 			for (OpenProject.Replacement part : parts) {
 				Matcher name = NAMES.matcher(part.text());
