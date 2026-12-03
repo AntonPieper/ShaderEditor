@@ -20,6 +20,11 @@ final class Words {
 	static final int RIGHT_BRACKET = word("]");
 	static final int SEMICOLON = word(";");
 	static final int COMMA = word(",");
+	// What a parameter may say that changes nothing of a function.
+	static final int IN = word("in");
+	static final int LOWP = word("lowp");
+	static final int MEDIUMP = word("mediump");
+	static final int HIGHP = word("highp");
 	// The directives that may have a quoted path.
 	static final int INCLUDE = word("include");
 	static final int PRAGMA = word("pragma");

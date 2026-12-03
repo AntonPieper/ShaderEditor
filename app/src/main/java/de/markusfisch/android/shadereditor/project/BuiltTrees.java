@@ -4,9 +4,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -55,6 +55,9 @@ public final class BuiltTrees {
 	 */
 	public record Place(ProjectPath file, int line, int start, int end,
 			String code) {
+		String spelled() {
+			return code.substring(start, end);
+		}
 	}
 
 	/** Why a name has no place it is declared at. */
@@ -126,13 +129,11 @@ public final class BuiltTrees {
 							lineStarts[n]), written);
 		}
 
-		// Adds what each place of word in its files means here.
+		// Adds what each place of word in its files means here; those
+		// in lines the engine wrote under null.
 		void index(String word, Map<Place, Told> index) {
 			for (ShaderTree.Reference reference : tree.references(word)) {
 				Place place = place(reference.start, reference.end);
-				if (place == null) {
-					continue;
-				}
 				Told told = index.get(place);
 				if (told == null) {
 					told = new Told();
@@ -249,60 +250,6 @@ public final class BuiltTrees {
 	}
 
 	/**
-	 * Return which of places a rename of the name at places[asked]
-	 * changes, by index; meanings are what the places mean, null for
-	 * nothing known. Those are the places that mean what it means
-	 * there, and with them those that mean a declaration one of them
-	 * means, as a name in a macro's text that means two. None where it
-	 * cannot be told exactly: the name at asked, or at one of those,
-	 * may mean something else as well, being maybe the language's, or
-	 * what a program cannot tell; a place is a guess, as in an arm an
-	 * #if the device decides may compile; or a declaration is written
-	 * at none of places, so that a rename cannot reach it. Then doubt
-	 * is the place that says why, else -1.
-	 */
-	public static Together together(List<Place> places,
-			List<Definition> meanings, int asked) {
-		Set<Integer> together = new TreeSet<>();
-		if (asked < 0 || !exact(meanings.get(asked))) {
-			return new Together(together, asked);
-		}
-		for (int i = 0; i < places.size(); ++i) {
-			if (meanings.get(i) != null && meanings.get(i).guess) {
-				return new Together(together, i);
-			}
-		}
-		Set<Place> declared = new HashSet<>(meanings.get(asked).places);
-		for (boolean grew = true; grew; ) {
-			grew = false;
-			for (int i = 0; i < places.size(); ++i) {
-				Definition meaning = meanings.get(i);
-				if (meaning == null || together.contains(i) ||
-						Collections.disjoint(meaning.places, declared)) {
-					continue;
-				} else if (!exact(meaning)) {
-					return new Together(Set.of(), i);
-				}
-				together.add(i);
-				grew |= declared.addAll(meaning.places);
-			}
-		}
-		for (int i : together) {
-			declared.remove(places.get(i));
-		}
-		return declared.isEmpty() ? new Together(together, -1)
-				: new Together(Set.of(), asked);
-	}
-
-	/** What a rename changes, see {@link #together}. */
-	public record Together(Set<Integer> places, int doubt) {
-	}
-
-	private static boolean exact(Definition meaning) {
-		return meaning != null && meaning.why == null && !meaning.guess &&
-				!meaning.orLanguage;
-	}
-	/**
 	 * Return what the name means that is written in a 0-based line of
 	 * file at column.
 	 */
@@ -337,46 +284,188 @@ public final class BuiltTrees {
 	}
 
 	/**
-	 * Return what the names written at places mean in the programs of
-	 * builds, in their order, read in one pass over each program for
-	 * each word the places spell; null for a place that tells nothing,
-	 * as a word of #extension. A place no program compiles is not
-	 * compiled; one in a file a program compiles where it reads no name
-	 * as the place has it is NO_NAME, as in a comment.
+	 * What Uses tells of the places of a word, and what a rename of the
+	 * name at one of them changes.
+	 *
+	 * @param meanings what the name written at each place means, in
+	 *                 order; null for one that tells nothing, as a word
+	 *                 of #extension
+	 * @param renamed  the places a rename changes, by index; none where
+	 *                 it is refused
+	 * @param refused  why none, else null
+	 * @param files    those of what a rename changes, and of the place
+	 *                 asked
 	 */
-	public static List<Definition> meanings(List<BuiltTrees> builds,
-			List<Place> places) {
-		Map<Place, Told> index = new HashMap<>();
+	public record Uses(List<Definition> meanings, Set<Integer> renamed,
+			Refusal refused, Set<ProjectPath> files) {
+		Uses refuse(Refusal refusal) {
+			return refused != null ? this
+					: new Uses(meanings, Set.of(), refusal, files);
+		}
+	}
+
+	/** Why a rename changes nothing, and the 0-based line that says it. */
+	public record Refusal(Refused why, ProjectPath file, int line) {
+	}
+
+	/** See {@link Refusal}. */
+	public enum Refused {
+		/** The name asked is not compiled. */
+		NOT_COMPILED,
+		/** It may be the language's: a call of a built-in's name. */
+		BUILT_IN,
+		/** What it means cannot be told exactly: a guess, errors. */
+		UNTOLD,
+		/**
+		 * It is not written as one name there: a line continuation
+		 * splits it, a macro pastes it, or the engine wrote it.
+		 */
+		UNWRITTEN,
+		/** A declaration is global and has the name of an app uniform. */
+		APP_UNIFORM,
+		/** A shader that compiles a file of it cannot be put together. */
+		UNREAD
+	}
+
+	/**
+	 * Return what the names written at places mean in the programs of
+	 * builds, read in one pass over each program for each word the
+	 * places spell, and what a rename of the name at places[anchor]
+	 * changes. A place no program compiles is NOT_COMPILED; one in a
+	 * file a program compiles where it reads no name as the place has
+	 * it is NO_NAME, as in a comment.
+	 *
+	 * The rename is a class of declarations: those the name at anchor
+	 * means, and every one a name means together with one of them, as
+	 * a name in a macro's text that means two, or a place that means
+	 * one thing in one program and another in another. It changes
+	 * every place where a program compiles a name that means one of
+	 * them, and the declarations. It changes none if one of those is
+	 * not one of places, or not written there as one name; if one may
+	 * mean something else as well, or cannot be told; if a name of the
+	 * word anywhere is a guess, as in an arm an #if the device decides
+	 * may compile; or if the name is one of uniforms, the app's, and a
+	 * declaration is global.
+	 */
+	public static Uses uses(List<BuiltTrees> builds, List<Place> places,
+			int anchor, Set<String> uniforms) {
+		Map<String, Map<Place, Told>> index = new HashMap<>();
 		Set<ProjectPath> compiled = new HashSet<>();
-		Set<String> words = new HashSet<>();
 		for (Place place : places) {
-			words.add(place.code.substring(place.start, place.end));
+			index.put(place.spelled(), new LinkedHashMap<>());
 		}
 		for (BuiltTrees build : builds) {
 			for (Program program : build.programs) {
 				for (SourceLocation origin : program.compiled.sourceMap().lines()) {
 					compiled.add(origin.isGenerated() ? null : origin.file());
 				}
-				for (String word : words) {
-					program.index(word, index);
+				for (Map.Entry<String, Map<Place, Told>> word : index.entrySet()) {
+					program.index(word.getKey(), word.getValue());
 				}
 			}
 		}
 		List<Definition> meanings = new ArrayList<>();
+		Map<Place, Integer> rows = new HashMap<>();
 		for (Place place : places) {
-			Told told = index.get(place);
+			Told told = index.get(place.spelled()).get(place);
+			rows.put(place, meanings.size());
 			meanings.add(told != null ? told.any ? told.definition() : null
 					: new Definition(
 					List.of(), compiled.contains(place.file) ? Why.NO_NAME
 					: Why.NOT_COMPILED, false, false));
 		}
-		return meanings;
+		if (anchor < 0) {
+			return new Uses(meanings, Set.of(), null, Set.of());
+		}
+		Place asked = places.get(anchor);
+		Definition at = meanings.get(anchor);
+		Refusal refused = at == null || at.guess || at.orLanguage ||
+				(at.why != null && at.why != Why.NOT_COMPILED)
+				? refusal(asked, at) : at.why != null ? new Refusal(
+				Refused.NOT_COMPILED, asked.file, asked.line) : null;
+		// The declarations meant together, by the one that stands for
+		// them all.
+		Map<Place, Place> up = new HashMap<>();
+		Map<Place, Told> told = index.get(asked.spelled());
+		for (Told one : told.values()) {
+			for (Place declared : one.places) {
+				Place a = root(up, one.places.iterator().next());
+				Place b = root(up, declared);
+				if (!a.equals(b)) {
+					up.put(a, b);
+				}
+			}
+		}
+		Place root = at == null || at.places.isEmpty() ? null
+				: root(up, at.places.get(0));
+		Set<Integer> renamed = new TreeSet<>();
+		Set<ProjectPath> files = new HashSet<>(Set.of(asked.file));
+		Set<Place> declared = new LinkedHashSet<>();
+		Set<Place> globals = new HashSet<>();
+		for (Map.Entry<Place, Told> one : told.entrySet()) {
+			Place place = one.getKey() != null ? one.getKey() : asked;
+			Told t = one.getValue();
+			if (refused == null && t.guess) {
+				refused = new Refusal(Refused.UNTOLD, place.file, place.line);
+			}
+			if (root == null || t.places.isEmpty() ||
+					!root(up, t.places.iterator().next()).equals(root)) {
+				continue;
+			}
+			files.add(place.file);
+			declared.addAll(t.places);
+			globals.addAll(t.globals);
+			Integer row = one.getKey() == null ? null : rows.get(place);
+			Definition d = t.definition();
+			if (refused == null && (row == null || d.why != null || d.orLanguage)) {
+				refused = row == null ? new Refusal(Refused.UNWRITTEN,
+						place.file, place.line) : refusal(place, d);
+			}
+			if (row != null) {
+				renamed.add(row);
+			}
+		}
+		for (Place place : declared) {
+			files.add(place.file);
+			Integer row = rows.get(place);
+			if (refused == null && (row == null || (globals.contains(place) &&
+					uniforms.contains(asked.spelled())))) {
+				refused = new Refusal(row == null ? Refused.UNWRITTEN
+						: Refused.APP_UNIFORM, place.file, place.line);
+			}
+			if (row != null) {
+				renamed.add(row);
+			}
+		}
+		return new Uses(meanings, refused == null ? renamed : Set.of(),
+				refused, files);
+	}
+
+	// Why a rename of what d says a name at place means changes nothing.
+	private static Refusal refusal(Place place, Definition d) {
+		return new Refusal(d != null && !d.guess && (d.orLanguage ||
+				d.why == Why.LANGUAGE) ? Refused.BUILT_IN : Refused.UNTOLD,
+				place.file, place.line);
+	}
+
+	// The declaration that stands for those meant together with place.
+	private static Place root(Map<Place, Place> up, Place place) {
+		Place root = place;
+		for (Place next; (next = up.get(root)) != null; ) {
+			root = next;
+		}
+		for (Place next; (next = up.get(place)) != null; place = next) {
+			up.put(place, root);
+		}
+		return root;
 	}
 
 	// What the meanings of a name add up to, in every program and at
 	// every place it is compiled.
 	private static final class Told {
 		final Set<Place> places = new LinkedHashSet<>();
+		// Those of places that are global variables.
+		final Set<Place> globals = new HashSet<>();
 		Why why = Why.NOT_COMPILED;
 		boolean guess;
 		boolean orLanguage;
@@ -392,6 +481,9 @@ public final class BuiltTrees {
 					Place place = program.place(meaning.start, meaning.end);
 					if (place != null) {
 						places.add(place);
+						if (meaning.global) {
+							globals.add(place);
+						}
 					}
 					yield place == null ? Why.LANGUAGE : null;
 				}

@@ -26,10 +26,12 @@ import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.editor.WordPlaces;
 import de.markusfisch.android.shadereditor.project.BuiltTrees;
+import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectParseResult;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.syntax.GlslKnowledge;
 import de.markusfisch.android.shadereditor.syntax.GlslWords;
+import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.syntax.Style;
 import de.markusfisch.android.shadereditor.widget.UsesSheet;
 
@@ -70,11 +72,11 @@ final class WordUses {
 	}
 
 	// The places of a word, the texts they were found in by file, and
-	// the scope a rename stays in: the function of a local, else the
-	// files connected to the shown one.
+	// the scope a rename stays in: for a local the functions that hold
+	// what a rename changes, else the files connected to the shown one.
 	private record Found(@NonNull UsesSheet.Content content,
 			@NonNull Map<String, Text> texts,
-			@Nullable WordPlaces.Function function,
+			@Nullable List<WordPlaces.Function> functions,
 			@NonNull Set<String> connected) {
 	}
 
@@ -149,6 +151,12 @@ final class WordUses {
 	@Nullable
 	private Document asking;
 	private boolean renamable;
+	// Where the name asked is written in the shown file, else -1 for
+	// at the caret; the functions a rename that left the word left was
+	// in, by name, or null.
+	private int at = -1;
+	@Nullable
+	private Set<String> regions;
 	// What the sheet lists, or null before it does.
 	@Nullable
 	private Found found;
@@ -167,14 +175,17 @@ final class WordUses {
 
 	/**
 	 * Show the places of word, declared in file, a path of the project,
-	 * or in the file shown for null; keyboard tells whether the keyboard
-	 * comes back when the sheet goes; renamable whether Rename is
-	 * offered; rename whether the sheet opens renaming.
+	 * or in the file shown for null, and written at offset at, or at the
+	 * caret for -1; keyboard tells whether the keyboard comes back when
+	 * the sheet goes; renamable whether Rename is offered; rename
+	 * whether the sheet opens renaming.
 	 */
-	void show(@NonNull String word, @Nullable String file, boolean keyboard,
-			boolean renamable, boolean rename) {
+	void show(@NonNull String word, @Nullable String file, int at,
+			boolean keyboard, boolean renamable, boolean rename) {
 		this.word = word;
+		this.at = at;
 		left = null;
+		regions = null;
 		declared = file;
 		this.renamable = renamable;
 		asking = host.document();
@@ -270,11 +281,12 @@ final class WordUses {
 		Document document = host.document();
 		String file = links.file().toString();
 		Text text = document.text();
-		int offset = document.selection().start();
+		int offset = at >= 0 ? at : document.selection().start();
 		String word = this.word;
 		String left = this.left;
 		String declared = this.declared != null ? this.declared : file;
 		boolean renamable = this.renamable;
+		Set<String> regions = this.regions;
 		int ask = ++asked;
 		links.folderTexts(folder -> FINDER.execute(() -> {
 			Map<String, Text> texts = new LinkedHashMap<>();
@@ -305,17 +317,25 @@ final class WordUses {
 			Set<String> connected = WordPlaces.connected(names, file);
 			List<WordPlaces.Group> groups = WordPlaces.group(places, file,
 					declared, function, connected);
-			List<WordPlaces.Place> leftOver = left != null
-					? WordPlaces.inScope(places(texts, left), file, function,
-					connected)
-					: List.of();
+			List<WordPlaces.Place> leftOver = new ArrayList<>();
+			List<WordPlaces.Function> scopes = functions(known, regions,
+					null, file);
+			for (WordPlaces.Function in : left == null ? List.<WordPlaces.Function>of()
+					: scopes.isEmpty() ? Collections.singletonList(function)
+					: scopes) {
+				for (WordPlaces.Place place : WordPlaces.inScope(
+						places(texts, left), file, in, connected)) {
+					if (!leftOver.contains(place)) {
+						leftOver.add(place);
+					}
+				}
+			}
 			if (!leftOver.isEmpty()) {
 				groups.add(0, new WordPlaces.Group(
 						WordPlaces.Group.Kind.LEFT, left, leftOver));
 			}
-			// What each place means, asked of the trees of the texts it
-			// was found in: one in a comment only where they compile a
-			// name there.
+			// What each place means and what a rename of the one asked
+			// changes, told by the trees of the texts it was found in.
 			List<WordPlaces.Place> rows = new ArrayList<>();
 			List<BuiltTrees.Place> spelled = new ArrayList<>();
 			Map<ProjectPath, Text> read = new HashMap<>();
@@ -326,7 +346,6 @@ final class WordUses {
 					read.put(path.value(), entry.getValue());
 				}
 			}
-			Set<Integer> code = new HashSet<>();
 			int caret = -1;
 			for (WordPlaces.Group group : groups) {
 				boolean leftGroup = group.kind() == WordPlaces.Group.Kind.LEFT;
@@ -336,13 +355,10 @@ final class WordUses {
 							place.file());
 					if (!path.isSuccess()) {
 						continue;
-					} else if (!leftGroup && !place.comment()) {
-						if (place.file().equals(file) &&
-								place.start() <= offset &&
-								offset <= place.start() + length) {
-							caret = rows.size();
-						}
-						code.add(rows.size());
+					} else if (!leftGroup && place.file().equals(file) &&
+							place.start() <= offset &&
+							offset <= place.start() + length) {
+						caret = rows.size();
 					}
 					rows.add(place);
 					spelled.add(new BuiltTrees.Place(path.value(),
@@ -352,8 +368,8 @@ final class WordUses {
 			}
 			boolean glues = glued;
 			WordPlaces.Function in = function;
-			int at = caret;
-			view.post(() -> links.uses(folder, read, spelled, meanings -> {
+			int anchor = caret;
+			view.post(() -> links.uses(folder, read, spelled, anchor, uses -> {
 				if (ask != asked || !view.isAttachedToWindow()) {
 					return;
 				} else if (document.text() != text) {
@@ -363,19 +379,8 @@ final class WordUses {
 				}
 				Map<WordPlaces.Place, BuiltTrees.Definition> means =
 						new HashMap<>();
-				List<WordPlaces.Place> words = new ArrayList<>();
-				List<BuiltTrees.Place> wordPlaces = new ArrayList<>();
-				List<BuiltTrees.Definition> each = new ArrayList<>();
-				int anchor = -1;
-				for (int i = 0; i < rows.size(); ++i) {
-					BuiltTrees.Definition d = meanings != null
-							? meanings.get(i) : null;
-					if (code.contains(i)) {
-						anchor = i == at ? words.size() : anchor;
-						words.add(rows.get(i));
-						wordPlaces.add(spelled.get(i));
-						each.add(d);
-					}
+				for (int i = 0; uses != null && i < rows.size(); ++i) {
+					BuiltTrees.Definition d = uses.meanings().get(i);
 					if (d != null && (!rows.get(i).comment() ||
 							d.why() == null ||
 							(d.why() != BuiltTrees.Why.NO_NAME &&
@@ -383,24 +388,49 @@ final class WordUses {
 						means.put(rows.get(i), d);
 					}
 				}
-				// A rename changes what means the same as the name at the
-				// caret.
-				BuiltTrees.Together together = BuiltTrees.together(
-						wordPlaces, each, anchor);
 				Set<WordPlaces.Place> ticked = new HashSet<>();
-				for (int i : together.places()) {
-					ticked.add(words.get(i));
+				for (int i : uses != null ? uses.renamed() : Set.<Integer>of()) {
+					ticked.add(rows.get(i));
+				}
+				List<WordPlaces.Function> held = in == null ? null
+						: functions(known, null, ticked, file);
+				if (held != null && held.isEmpty()) {
+					held.add(in);
 				}
 				// Empty where nothing could be read, null where nothing
 				// is told.
 				found = new Found(new UsesSheet.Content(word, file, groups,
-						folder.unread(), glues, renamable, meanings == null
+						folder.unread(), glues, renamable, uses == null
 						? Map.of() : means.isEmpty() ? null : means, ticked,
-						together.doubt() >= 0 ? words.get(together.doubt())
-								: null), texts, in, connected);
+						uses != null ? uses.refused() : null), texts, held,
+						connected);
 				shown.show(found.content());
 			}));
 		}));
+	}
+
+	// The functions of known, the analysis of file, that are named in
+	// names, or that hold one of places, in order.
+	@NonNull
+	private static List<WordPlaces.Function> functions(
+			@NonNull Knowledge known, @Nullable Set<String> names,
+			@Nullable Collection<WordPlaces.Place> places,
+			@NonNull String file) {
+		List<WordPlaces.Function> functions = new ArrayList<>();
+		for (Knowledge.Symbol symbol : known.symbols()) {
+			boolean holds = names != null && names.contains(symbol.name());
+			for (WordPlaces.Place place : places != null ? places
+					: List.<WordPlaces.Place>of()) {
+				holds |= place.file().equals(file) &&
+						symbol.from() <= place.start() &&
+						place.start() < symbol.to();
+			}
+			if (holds && symbol.kind() == Knowledge.Kind.FUNCTION) {
+				functions.add(new WordPlaces.Function(symbol.name(),
+						symbol.from(), symbol.to()));
+			}
+		}
+		return functions;
 	}
 
 	@NonNull
@@ -439,13 +469,17 @@ final class WordUses {
 		}
 		String shown = now.content().shown();
 		FINDER.execute(() -> {
-			WordPlaces.Place first = WordPlaces.firstInScope(
-					places(now.texts(), name), shown, now.function(),
-					now.connected());
+			WordPlaces.Place first = null;
+			for (WordPlaces.Function in : now.functions() != null
+					? now.functions() : Collections.<WordPlaces.Function>singletonList(null)) {
+				WordPlaces.Place one = WordPlaces.firstInScope(
+						places(now.texts(), name), shown, in, now.connected());
+				first = first != null ? first : one;
+			}
 			Context context = context();
 			String where = first == null
 					? null
-					: now.function() != null
+					: now.functions() != null
 					? context.getString(R.string.name_used_function, name,
 					first.line() + 1)
 					: first.file().equals(shown)
@@ -491,59 +525,81 @@ final class WordUses {
 				tell(context().getString(R.string.uses_not_renamed, problem));
 				return;
 			}
-			List<Document> documents = new ArrayList<>();
-			List<Text> texts = new ArrayList<>();
-			for (ProjectPath path : paths) {
-				Document document = links.document(path);
-				Text text = was.texts().get(path.toString());
-				if (document == null || text == null) {
-					tell(context().getString(R.string.uses_not_renamed,
-							path));
-					return;
-				}
-				documents.add(document);
-				texts.add(text);
-			}
-			if (!unchanged(documents, texts)) {
-				find();
-				tell(context().getString(R.string.uses_changed));
-				return;
-			}
-			boolean built = links.builtWithoutErrors();
-			Rename rename = new Rename(from, word, left);
-			for (int i = 0; i < paths.size(); ++i) {
-				write(documents.get(i), byFile.get(paths.get(i).toString()),
-						from, to, rename);
-				rename.changed.put(documents.get(i), paths.get(i));
-			}
-			renamed(rename, places.size(), false);
-			// What built before and fails now says so, with Undo.
-			if (built) {
-				links.afterBuild(builds -> {
-					if (!builds && rename.changed.keySet().iterator().next()
-							.endsWith(rename)) {
-						renamed(rename, places.size(), true);
-					}
-				});
-			}
-			host.run();
-			word = to;
-			left = from;
-			find();
+			links.folderTexts(folder -> write(links, was, from, to, places,
+					paths, byFile, folder));
 		});
 	}
 
-	/** Return whether each of documents has the text of texts there. */
-	static boolean unchanged(@NonNull List<Document> documents,
-			@NonNull List<Text> texts) {
-		for (int i = 0; i < documents.size(); ++i) {
-			Text now = documents.get(i).text();
-			Text then = texts.get(i);
-			if (now != then && !now.toString().equals(then.toString())) {
+	// Writes to in places of from, by file, unless a text of folder, or
+	// of a document of paths now, is not the one it was found in.
+	private void write(@NonNull FileLinks links, @NonNull Found was,
+			@NonNull String from, @NonNull String to,
+			@NonNull Set<WordPlaces.Place> places,
+			@NonNull List<ProjectPath> paths,
+			@NonNull Map<String, List<WordPlaces.Place>> byFile,
+			@NonNull OpenProject.FolderTexts folder) {
+		if (found != was) {
+			return;
+		}
+		Map<String, Text> now = new HashMap<>();
+		for (Map.Entry<ProjectPath, Text> entry : folder.texts().entrySet()) {
+			now.put(entry.getKey().toString(), entry.getValue());
+		}
+		now.put(links.file().toString(), host.document().text());
+		List<Document> documents = new ArrayList<>();
+		for (ProjectPath path : paths) {
+			Document document = links.document(path);
+			if (document == null) {
+				tell(context().getString(R.string.uses_not_renamed, path));
+				return;
+			}
+			documents.add(document);
+			now.put(path.toString(), document.text());
+		}
+		if (!unchanged(was.texts(), now)) {
+			find();
+			tell(context().getString(R.string.uses_changed));
+			return;
+		}
+		boolean built = links.builtWithoutErrors();
+		Rename rename = new Rename(from, word, left);
+		for (int i = 0; i < paths.size(); ++i) {
+			write(documents.get(i), byFile.get(paths.get(i).toString()),
+					from, to, rename);
+			rename.changed.put(documents.get(i), paths.get(i));
+		}
+		renamed(rename, places.size(), false);
+		// What built before and fails now says so, with Undo.
+		if (built) {
+			links.afterBuild(builds -> {
+				if (!builds && rename.changed.keySet().iterator().next()
+						.endsWith(rename)) {
+					renamed(rename, places.size(), true);
+				}
+			});
+		}
+		host.run();
+		word = to;
+		left = from;
+		regions = new HashSet<>();
+		for (WordPlaces.Function function : was.functions() != null
+				? was.functions() : List.<WordPlaces.Function>of()) {
+			regions.add(function.name());
+		}
+		find();
+	}
+
+	/** Return whether now has the texts of then, by file, and no other. */
+	static boolean unchanged(@NonNull Map<String, Text> then,
+			@NonNull Map<String, Text> now) {
+		for (Map.Entry<String, Text> entry : now.entrySet()) {
+			Text was = then.get(entry.getKey());
+			if (was == null || (was != entry.getValue() &&
+					!was.toString().equals(entry.getValue().toString()))) {
 				return false;
 			}
 		}
-		return true;
+		return then.size() == now.size();
 	}
 
 	/**

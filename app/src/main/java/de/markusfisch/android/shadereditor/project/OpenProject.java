@@ -1969,15 +1969,20 @@ public final class OpenProject {
 	}
 
 	/**
-	 * Tell done what the names written at places in texts mean in what
-	 * runs, in their order, as {@link BuiltTrees#meanings} says it. The
-	 * trees are read from texts, and from folder for every other file,
-	 * so the places and what they mean are of one moment. done gets
-	 * null when nothing runs or what runs cannot be put together.
+	 * Tell done what the names written at places in texts mean, and
+	 * what a rename of the one at places[anchor] changes, as
+	 * {@link BuiltTrees#uses} says it, in the programs of what runs and
+	 * of every other shader of texts that compiles a file of the
+	 * rename: a file that defines what runs starts at and that no other
+	 * file names, prepared as Run this file prepares it. Where one
+	 * cannot be put together, the rename is refused. The trees are read
+	 * from texts, and from folder for every other file, so the places
+	 * and what they mean are of one moment. done gets null when nothing
+	 * runs or what runs cannot be put together.
 	 */
 	public void uses(Builtins builtins, FolderTexts folder,
 			Map<ProjectPath, Text> texts, List<BuiltTrees.Place> places,
-			Callback<List<BuiltTrees.Definition>> done) {
+			int anchor, Callback<BuiltTrees.Uses> done) {
 		ProjectPath entry = running;
 		ProjectFiles files = path -> {
 			Text text = texts.get(path);
@@ -1988,11 +1993,60 @@ public final class OpenProject {
 		worker.execute(() -> {
 			RenderPlan plan = entry == null ? null : Preparation.prepare(
 					files, entry, ProjectLimits.DEFAULT, builtins).plan();
-			List<BuiltTrees.Definition> meanings = plan == null ? null
-					: BuiltTrees.meanings(List.of(BuiltTrees.of(plan, trees)),
-							places);
-			main.execute(() -> done.done(meanings));
+			List<BuiltTrees> builds = new ArrayList<>();
+			Set<ProjectPath> named = new HashSet<>();
+			for (List<ProjectPath> names : folder.names().values()) {
+				named.addAll(names);
+			}
+			List<ProjectPath> others = new ArrayList<>();
+			for (Map.Entry<ProjectPath, Text> text : texts.entrySet()) {
+				ProjectPath path = text.getKey();
+				if (!path.equals(entry) && !named.contains(path) &&
+						ShaderLanguage.of(path.toString()).runnable(
+								text.getValue())) {
+					others.add(path);
+				}
+			}
+			BuiltTrees.Uses uses = null;
+			for (ProjectPath next = entry; plan != null; ) {
+				builds.add(BuiltTrees.of(plan, next == entry ? trees : null));
+				uses = BuiltTrees.uses(builds, places, anchor,
+						builtins.names());
+				next = null;
+				for (ProjectPath other : others) {
+					next = next == null && reaches(folder.names(), other,
+							uses.files()) ? other : next;
+				}
+				others.remove(next);
+				plan = next == null ? null : Preparation.prepare(files, next,
+						ProjectLimits.DEFAULT, builtins).plan();
+				if (next != null && plan == null) {
+					uses = uses.refuse(new BuiltTrees.Refusal(
+							BuiltTrees.Refused.UNREAD, next, -1));
+				}
+			}
+			BuiltTrees.Uses told = uses;
+			main.execute(() -> done.done(told));
 		});
+	}
+
+	// Whether from, or a file it names, or one those name and so on, is
+	// one of to.
+	private static boolean reaches(Map<ProjectPath, List<ProjectPath>> names,
+			ProjectPath from, Set<ProjectPath> to) {
+		List<ProjectPath> reached = new ArrayList<>(List.of(from));
+		for (int i = 0; i < reached.size(); ++i) {
+			if (to.contains(reached.get(i))) {
+				return true;
+			}
+			for (ProjectPath named : names.getOrDefault(reached.get(i),
+					List.of())) {
+				if (!reached.contains(named)) {
+					reached.add(named);
+				}
+			}
+		}
+		return false;
 	}
 
 	// The trees of what runs of the texts edited has, which are those

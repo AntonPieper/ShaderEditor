@@ -269,9 +269,10 @@ public class BuiltTreesTest {
 				uses(trees, "lib/shapes.glsl", SHAPES, "radius"));
 		assertEquals("5:20 NO_NAME\n", uses(trees, "main.frag", main, "rad"));
 		// A line the build has otherwise cannot be told.
-		assertEquals(BuiltTrees.Why.NO_NAME, BuiltTrees.meanings(List.of(trees),
+		assertEquals(BuiltTrees.Why.NO_NAME, BuiltTrees.uses(List.of(trees),
 				List.of(new BuiltTrees.Place(path("main.frag"), 5, 11, 17,
-						"\tfloat s = radius;"))).get(0).why());
+						"\tfloat s = radius;")), -1, Set.of()).meanings().get(0)
+				.why());
 		// A name the old lexer reads as a comment, behind a closer split
 		// by a continuation, is told; a word of #extension tells nothing.
 		String other = """
@@ -321,59 +322,126 @@ public class BuiltTreesTest {
 		assertEquals("4:6 15:27 16:6", renamed(trees, "shade",
 				"shade(float x);", "main.frag", main));
 		// None where a place means it only by a guess, or where the
-		// name asked is not compiled: the place says why.
-		assertEquals("doubt 10:10", renamed(trees, "r", "r = 1.0",
+		// name asked is not compiled: the line says why.
+		assertEquals("UNTOLD 10", renamed(trees, "r", "r = 1.0",
 				"main.frag", main));
-		assertEquals("doubt 13:16", renamed(trees, "r", "r);", "main.frag",
-				main));
+		assertEquals("NOT_COMPILED 13", renamed(trees, "r", "r);",
+				"main.frag", main));
 		// Across the files of a build.
 		assertEquals("10:48 lib/shapes.glsl:0:12", renamed(build(MAIN, SHAPES,
 				null), "radius", "radius);", "main.frag", MAIN,
 				"lib/shapes.glsl", SHAPES));
 		// None for a call that may be the built-in function, nor for a
-		// declaration that no place writes as the name.
+		// declaration or a use not written as one name.
 		String old = "precision mediump float;\n" +
 				"float mix(float a) { return a; }\n" +
 				"float rad\\\nius = 1.0;\n" +
-				"void main() { gl_FragColor = vec4(mix(radius)); }\n";
+				"float size = 1.0;\n" +
+				"void main() { gl_FragColor = vec4(mix(radius) + si\\\nze); }\n";
 		BuiltTrees es1 = build(old, "", null);
-		assertEquals("doubt 4:34", renamed(es1, "mix", "mix(float a)",
+		assertEquals("BUILT_IN 5", renamed(es1, "mix", "mix(float a)",
 				"main.frag", old));
-		assertEquals("doubt 4:38", renamed(es1, "radius", "radius)",
+		assertEquals("UNWRITTEN 2", renamed(es1, "radius", "radius)",
 				"main.frag", old));
+		assertEquals("UNWRITTEN 5", renamed(es1, "size", "size",
+				"main.frag", old));
+	}
+
+	// Each a case a review found Rename wrong in, with Mesa.
+	@Test
+	public void aRenameKeepsValidTextValid() {
+		String head = "#version 300 es\nprecision highp float;\nout vec4 color;\n";
+		// A use the editor's lexer reads as a comment is changed.
+		String split = head + "#include \"lib/shapes.glsl\"\n" +
+				"void main() { /* split *\\\n/ color = vec4(radius); } // */\n";
+		assertEquals("lib/shapes.glsl:0:12 5:15", renamed(build(split, SHAPES,
+				null), "radius", "radius", "lib/shapes.glsl", SHAPES, "main.frag",
+				split));
+		// "in" and a precision change nothing of a function.
+		String prototype = head + "float shade(in highp float x);\n" +
+				"float f() { return shade(1.); }\n" +
+				"float shade(float x) { return x; }\n" +
+				"void main() { color = vec4(f()); }\n";
+		assertEquals("3:6 4:19 5:6", renamed(build(prototype, "", null),
+				"shade", "shade(float", "main.frag", prototype));
+		// Forms of one function with as many parameters are one rename.
+		String forms = head + "float pick(float x) { return x; }\n" +
+				"vec2 pick(vec2 x) { return -x; }\n" +
+				"void main() { color = vec4(pick(1.), pick(vec2(1.)), 1.); }\n";
+		assertEquals("3:6 4:5 5:27 5:37", renamed(build(forms, "", null),
+				"pick", "pick", "main.frag", forms));
+		// A #define like the one before it goes on with its macro.
+		String again = head + "#define LEVEL 1\n#define LEVEL 1\n" +
+				"const int one = LEVEL;\n#undef LEVEL\n#define LEVEL 2\n" +
+				"void main() { color = vec4(float(one + LEVEL)); }\n";
+		assertEquals("3:8 4:8 5:16 6:7", renamed(build(again, "", null),
+				"LEVEL", "LEVEL 1\nconst", "main.frag", again));
+		// A #line its macros are left in for the budget is a guess, and
+		// the macros of a #line declare nothing.
+		String line = head + "#define ID(x) x\n#define N 20\n#line " +
+				"ID(".repeat(35) + "N" + ")".repeat(35) + "\n" +
+				"void main() { color = vec4(float(__LINE__)); }\n";
+		assertEquals("UNTOLD 5", renamed(build(line, "", null), "N", "N 20",
+				"main.frag", line));
+		String number = head + "#define N 10\n" +
+				"#ifdef GL_EXT_shader_texture_lod\n#undef N\n#define N 20\n#endif\n" +
+				"#line N\nfloat own() { float sin = 1.; return sin; }\n" +
+				"void main() { color = vec4(own() + sin(1.)); }\n";
+		assertEquals("9:20 9:37", renamed(build(number, "", null), "sin",
+				"sin = 1.", "main.frag", number));
+		// Not an app uniform, though a local hides it.
+		String time = head + "uniform float time;\n#define CLOCK time\n" +
+				"float local() { float time = 1.; return CLOCK; }\n" +
+				"void main() { color = vec4(local() + CLOCK); }\n";
+		assertEquals("APP_UNIFORM 3", renamed(build(time, "", null), "time",
+				"time = 1.", "main.frag", time));
+		// A chain of macros through 64 functions is one rename.
+		StringBuilder chain = new StringBuilder(head);
+		for (int i = 0; i < 63; ++i) {
+			chain.append("#define M").append(i).append(" x\n");
+		}
+		for (int i = 0; i < 64; ++i) {
+			chain.append("float f").append(i).append("() { float x = 1.; return ")
+					.append(i > 0 ? "M" + (i - 1) + " + " : "")
+					.append(i < 63 ? "M" + i : "0.").append("; }\n");
+		}
+		chain.append("void main() { color = vec4(f0()); }\n");
+		assertEquals(127, renamed(build(chain.toString(), "", null), "x",
+				"x = 1.; return M62 + 0.", "main.frag", chain.toString())
+				.split(" ").length);
 	}
 
 	// What a rename of word changes, asked at the place of find in the
 	// first of files, paths and texts by turns: line:column of each
-	// place, after its path outside main.frag, or the place in doubt.
+	// place, after its path outside main.frag, or why none and the
+	// line that says it.
 	private static String renamed(BuiltTrees trees, String word, String find,
 			String... files) {
-		List<WordPlaces.Place> code = new ArrayList<>();
+		List<WordPlaces.Place> rows = new ArrayList<>();
 		List<BuiltTrees.Place> places = new ArrayList<>();
 		int asked = -1;
 		for (int f = 0; f < files.length; f += 2) {
 			for (WordPlaces.Place place : WordPlaces.in(files[f],
 					Text.of(files[f + 1]), word)) {
-				if (place.comment()) {
-					continue;
-				}
 				asked = f == 0 && place.start() == files[1].indexOf(find)
-						? code.size() : asked;
-				code.add(place);
+						? rows.size() : asked;
+				rows.add(place);
 				places.add(new BuiltTrees.Place(path(files[f]), place.line(),
 						place.column(), place.column() + word.length(),
 						place.code()));
 			}
 		}
-		List<BuiltTrees.Definition> meanings = BuiltTrees.meanings(
-				List.of(trees), places);
-		BuiltTrees.Together together = BuiltTrees.together(places, meanings,
-				asked);
-		StringBuilder sb = new StringBuilder(together.places().isEmpty()
-				? "doubt" : "");
-		for (int i : together.places().isEmpty() ? Set.of(together.doubt())
-				: together.places()) {
-			WordPlaces.Place place = code.get(i);
+		BuiltTrees.Uses uses = BuiltTrees.uses(List.of(trees), places, asked,
+				BuiltinNames.ALL.names());
+		BuiltTrees.Refusal refused = uses.refused();
+		if (refused != null) {
+			return refused.why() + " " + (refused.file().equals(
+					path("main.frag")) ? "" : refused.file() + ":") +
+					refused.line();
+		}
+		StringBuilder sb = new StringBuilder();
+		for (int i : uses.renamed()) {
+			WordPlaces.Place place = rows.get(i);
 			sb.append(' ').append(place.file().equals("main.frag") ? ""
 					: place.file() + ":").append(place.line()).append(':')
 					.append(place.column());
@@ -391,8 +459,8 @@ public class BuiltTreesTest {
 					place.column(), place.column() + word.length(),
 					place.code()));
 		}
-		List<BuiltTrees.Definition> meanings = BuiltTrees.meanings(
-				List.of(trees), places);
+		List<BuiltTrees.Definition> meanings = BuiltTrees.uses(
+				List.of(trees), places, -1, Set.of()).meanings();
 		StringBuilder sb = new StringBuilder();
 		for (int i = 0; i < places.size(); ++i) {
 			BuiltTrees.Definition d = meanings.get(i);

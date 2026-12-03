@@ -17,7 +17,7 @@ import de.markusfisch.android.shadereditor.syntax.Style;
  * What Rename ticks in a text, read as the one file of a project, for
  * MeaningOracle to judge with Mesa: of every name, asked at each of its
  * places in code in turn, the places a rename changes together, as
- * Uses ticks them ({@link BuiltTrees#together}).
+ * Uses ticks them ({@link BuiltTrees#uses}).
  */
 public final class RenameClasses {
 	private static final Pattern NAME = Pattern.compile(
@@ -29,7 +29,7 @@ public final class RenameClasses {
 	/**
 	 * Return every class a rename changes together, as the offsets
 	 * where its names start and end, in pairs. totals count the places
-	 * of each class, and the places where a rename changes none, by why.
+	 * where a rename changes none, by why.
 	 */
 	public static List<int[]> of(String text, Map<String, Integer> totals) {
 		MemoryProjectFiles files = new MemoryProjectFiles();
@@ -53,42 +53,33 @@ public final class RenameClasses {
 					word.length()) != Style.IDENTIFIER) {
 				continue;
 			}
-			List<WordPlaces.Place> code = new ArrayList<>();
+			List<WordPlaces.Place> rows = WordPlaces.in("main.frag",
+					Text.of(text), word);
 			List<BuiltTrees.Place> places = new ArrayList<>();
-			for (WordPlaces.Place place : WordPlaces.in("main.frag",
-					Text.of(text), word)) {
-				if (!place.comment()) {
-					code.add(place);
-					places.add(new BuiltTrees.Place(main, place.line(),
-							place.column(), place.column() + word.length(),
-							place.code()));
-				}
+			for (WordPlaces.Place place : rows) {
+				places.add(new BuiltTrees.Place(main, place.line(),
+						place.column(), place.column() + word.length(),
+						place.code()));
 			}
-			List<BuiltTrees.Definition> meanings = BuiltTrees.meanings(
-					List.of(trees), places);
-			boolean[] asked = new boolean[code.size()];
-			for (int i = 0; i < code.size(); ++i) {
-				if (asked[i]) {
+			boolean[] asked = new boolean[rows.size()];
+			for (int i = 0; i < rows.size(); ++i) {
+				if (asked[i] || rows.get(i).comment()) {
 					continue;
 				}
 				asked[i] = true;
-				BuiltTrees.Together together = BuiltTrees.together(places,
-						meanings, i);
-				if (together.places().isEmpty()) {
-					BuiltTrees.Definition d = meanings.get(together.doubt());
-					totals.merge("rename none at a place: " + (d.guess()
-							? "guess" : d.orLanguage() ||
-							d.why() == BuiltTrees.Why.LANGUAGE ? "built-in"
-							: d.why() == BuiltTrees.Why.NOT_COMPILED
-							? "not compiled" : "cannot tell"), 1, Integer::sum);
+				BuiltTrees.Uses uses = BuiltTrees.uses(List.of(trees), places,
+						i, BuiltinNames.ALL.names());
+				if (uses.refused() != null) {
+					totals.merge("rename none at a place: " +
+							uses.refused().why(), 1, Integer::sum);
 					continue;
 				}
-				int[] one = new int[together.places().size() * 2];
+				int[] one = new int[uses.renamed().size() * 2];
 				int k = 0;
-				for (int j : together.places()) {
+				for (int j : uses.renamed()) {
 					asked[j] = true;
-					one[k++] = code.get(j).start();
-					one[k++] = code.get(j).start() + word.length();
+					one[k++] = rows.get(j).start();
+					one[k++] = rows.get(j).start() + word.length();
 				}
 				classes.add(one);
 			}

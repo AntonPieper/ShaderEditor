@@ -482,8 +482,10 @@ final class Preprocessor {
 	private void guessedMacro(int at) {
 		guessed = true;
 		doubt(at, GUESSED_MACRO);
-		maybe.add(out.size);
-		maybe.add(ANYTHING);
+		if (!numbering) {
+			maybe.add(out.size);
+			maybe.add(ANYTHING);
+		}
 	}
 
 	private void doubt(int index, int why) {
@@ -887,6 +889,9 @@ final class Preprocessor {
 		return value == null ? null : value ^ not;
 	}
 
+	// Whether the operands of a #line are expanded: they declare nothing.
+	private boolean numbering;
+
 	// Expands the macros of the tokens from to end, for what they use.
 	private void expand(int from, int end) {
 		ArrayDeque<Piece> input = new ArrayDeque<>();
@@ -896,6 +901,7 @@ final class Preprocessor {
 		}
 		allowance = Math.min(budget - spent, INVOCATION);
 		List<Piece> out = new ArrayList<>();
+		numbering = true;
 		try {
 			for (Piece piece; (piece = input.pollFirst()) != null; ) {
 				step(piece, input, out);
@@ -903,7 +909,14 @@ final class Preprocessor {
 		} catch (TooLarge e) {
 			starved = true;
 			doubt(from - 2, TOO_LARGE);
+			// What was left as written may use any of its macros.
+			for (int i = from; i < end; ++i) {
+				if (env.macro(raw.symbol[i]) != null) {
+					use(i, i, 0, MACRO | GUESS);
+				}
+			}
 		}
+		numbering = false;
 	}
 
 	// The condition's tokens with its macros expanded, and where in

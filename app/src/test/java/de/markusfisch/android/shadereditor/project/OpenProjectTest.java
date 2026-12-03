@@ -29,6 +29,7 @@ import java.util.function.Consumer;
 
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
+import de.markusfisch.android.shadereditor.editor.WordPlaces;
 import de.markusfisch.android.shadereditor.project.FileTexts.Callback;
 import de.markusfisch.android.shadereditor.project.OpenProject.Conflict;
 import de.markusfisch.android.shadereditor.project.OpenProject.Failed;
@@ -189,10 +190,47 @@ public class OpenProjectTest {
 		List<BuiltTrees.Place> places = List.of(new BuiltTrees.Place(
 				path("main.frag"), 1, 34, 39, main), lib);
 		opened.replace(0, 0, Text.of("// more\n"));
-		List<BuiltTrees.Definition> meanings = await(done -> project.uses(
-				BuiltinNames.ALL, folder, folder.texts(), places, done));
-		assertEquals(List.of(lib), meanings.get(0).places());
-		assertEquals(List.of(lib), meanings.get(1).places());
+		BuiltTrees.Uses uses = await(done -> project.uses(BuiltinNames.ALL,
+				folder, folder.texts(), places, 1, done));
+		assertEquals(List.of(lib), uses.meanings().get(0).places());
+		assertEquals(List.of(lib), uses.meanings().get(1).places());
+		assertEquals(Set.of(0, 1), uses.renamed());
+	}
+
+	// A rename of what a file other shaders include as well reads them
+	// too: here one where the name means another field. One that
+	// cannot be put together refuses it.
+	@Test
+	public void aRenameReadsEveryShaderThatCompilesItsFiles()
+			throws IOException {
+		String shade = "#include \"lib.glsl\"\n" +
+				"void main() { gl_FragColor = vec4(shade()); }\n";
+		String lib = "struct A { float tone; };\nstruct B { float tone; };\n" +
+				"float shade() { T s = T(0.75); return s.tone; }\n";
+		write("main.frag", "#define T A\n" + shade);
+		write("other.frag", "#define T B\n" + shade);
+		write("lib.glsl", lib);
+		OpenProject project = open();
+		assertEquals(Set.of(0, 1, 2), renamed(project, lib, "tone").renamed());
+		write("other.frag", "#include \"gone.glsl\"\n#define T B\n" + shade);
+		assertEquals(new BuiltTrees.Refusal(BuiltTrees.Refused.UNREAD,
+				path("other.frag"), -1), renamed(project, lib, "tone").refused());
+	}
+
+	// What Uses tells of the places of word in lib.glsl, of text, asked
+	// at the first.
+	private BuiltTrees.Uses renamed(OpenProject project, String text,
+			String word) {
+		OpenProject.FolderTexts folder = await(project::folderTexts);
+		List<BuiltTrees.Place> places = new ArrayList<>();
+		for (WordPlaces.Place place : WordPlaces.in("lib.glsl",
+				Text.of(text), word)) {
+			places.add(new BuiltTrees.Place(path("lib.glsl"), place.line(),
+					place.column(), place.column() + word.length(),
+					place.code()));
+		}
+		return await(done -> project.uses(BuiltinNames.ALL, folder,
+				folder.texts(), places, 0, done));
 	}
 
 	// A file another app changed shows what storage has once it is

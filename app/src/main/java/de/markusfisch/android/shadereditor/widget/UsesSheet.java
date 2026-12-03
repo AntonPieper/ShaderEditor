@@ -62,8 +62,9 @@ import de.markusfisch.android.shadereditor.project.BuiltTrees;
  * <p>
  * Rename turns the sheet into the rename: the name becomes a field,
  * each place a box, ticked where it means what the name at the caret
- * means, and the button says how many places change. A note says why
- * none is ticked, or how many that may mean it as well are not.
+ * means, and the button says how many places change. While the boxes
+ * are as they came, a note says why none is ticked, or how many that
+ * may mean it as well are not.
  */
 public final class UsesSheet {
 	/** What the sheet asks of whoever shows it. */
@@ -111,14 +112,14 @@ public final class UsesSheet {
 	 *                  place, empty when that cannot be told, or null
 	 *                  for places that say nothing of it
 	 * @param ticked    the places a rename changes unless told otherwise
-	 * @param doubt     with none ticked, the place that says why, if any
+	 * @param refused   with none ticked, why, if that is known
 	 */
 	public record Content(@NonNull String word, @NonNull String shown,
 			@NonNull List<Group> groups, int unread, boolean glued,
 			boolean renamable,
 			@Nullable Map<WordPlaces.Place, BuiltTrees.Definition> meanings,
 			@NonNull Set<WordPlaces.Place> ticked,
-			@Nullable WordPlaces.Place doubt) {
+			@Nullable BuiltTrees.Refusal refused) {
 	}
 
 	/** Where the line is cut so that the name shows, see {@link #cut}. */
@@ -372,7 +373,8 @@ public final class UsesSheet {
 
 	// Shows the notes, and while renaming what it says of the places.
 	private void note() {
-		String said = adapter.renaming && renameNote != null
+		String said = adapter.renaming && renameNote != null &&
+				content != null && adapter.ticked.equals(content.ticked())
 				? (notes.isEmpty() ? "" : notes + " ") + renameNote
 				: notes;
 		TextView note = view.findViewById(R.id.uses_note);
@@ -382,9 +384,10 @@ public final class UsesSheet {
 
 	/**
 	 * Return what renaming says of the places content ticks: why none
-	 * is, or how many in code that is connected and that may mean the
-	 * word as well are not, as the trees cannot tell what they mean;
-	 * one that is the language's, as a swizzle, is not one of them.
+	 * is, and on which line, or how many in code that is connected and
+	 * that may mean the word as well are not, as the trees cannot tell
+	 * what they mean; one that is the language's, as a swizzle, is not
+	 * one of them.
 	 */
 	@Nullable
 	static String renameNote(@NonNull Context context,
@@ -410,18 +413,26 @@ public final class UsesSheet {
 			}
 		}
 		String word = content.word();
+		BuiltTrees.Refusal refused = content.refused();
 		if (code == 0) {
 			return null;
+		} else if (content.ticked().isEmpty() && refused != null) {
+			String file = refused.file().toString();
+			String line = refused.why() == BuiltTrees.Refused.UNREAD ? file
+					: file.equals(content.shown())
+					? context.getString(R.string.uses_line, refused.line() + 1)
+					: context.getString(R.string.rename_also_line,
+					refused.line() + 1, file);
+			return context.getString(switch (refused.why()) {
+				case NOT_COMPILED -> R.string.rename_not_compiled;
+				case BUILT_IN -> R.string.rename_built_in;
+				case UNWRITTEN -> R.string.rename_unwritten;
+				case APP_UNIFORM -> R.string.rename_app_uniform;
+				case UNREAD -> R.string.rename_unread;
+				default -> R.string.rename_untold;
+			}, word, line);
 		} else if (content.ticked().isEmpty()) {
-			BuiltTrees.Definition d = content.doubt() == null ? null
-					: meanings.get(content.doubt());
-			return context.getString(d == null ? R.string.rename_untold
-					: d.guess() ? R.string.rename_guess
-					: d.orLanguage() || d.why() == BuiltTrees.Why.LANGUAGE
-					? R.string.rename_built_in
-					: d.why() == BuiltTrees.Why.NOT_COMPILED
-					? R.string.rename_not_compiled
-					: R.string.rename_untold, word);
+			return null;
 		}
 		return left == 0 ? null : context.getResources().getQuantityString(
 				R.plurals.rename_left_out, left, left, word);
@@ -446,6 +457,7 @@ public final class UsesSheet {
 	}
 
 	private void countTicked() {
+		note();
 		int count = adapter.ticked.size();
 		rename.setText(view.getResources().getQuantityString(
 				R.plurals.uses_rename_places, count, count));

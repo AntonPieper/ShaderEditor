@@ -32,7 +32,9 @@ import de.markusfisch.android.shadereditor.project.RenameClasses;
  * the tree still reads every case as it did when Mesa judged it.
  *
  * Then it judges Rename the same way, as the app ticks places
- * ({@link RenameClasses}), and prints its counts, "rename" first.
+ * ({@link RenameClasses}), one class at a time, linked with a vertex
+ * shader where the text links, records that verdict too, and prints
+ * its counts, "rename" first.
  */
 public final class MeaningOracle {
 	private static final String MESA = "/opt/homebrew/bin/glsl_compiler";
@@ -117,6 +119,7 @@ public final class MeaningOracle {
 				writer.println("case " + c.name() + " " +
 						DirectiveOracle.sha(c.text()) + " " +
 						DirectiveOracle.sha(reading(whole)) + " " + verdict);
+				writer.println("rename " + renames);
 				if (verdict.startsWith("WRONG")) {
 					System.out.println(c.name() + ": " + verdict);
 				}
@@ -294,69 +297,51 @@ public final class MeaningOracle {
 		return "agrees";
 	}
 
-	// What Rename does to a text: every class it ticks gets a new name,
-	// all at once; "agrees" if Mesa compiles that to the same program,
-	// "refused" if Mesa does not compile the text, else "WRONG" and the
-	// class.
+	// What Rename does to a text: each class it ticks gets a new name,
+	// one at a time; "agrees" if Mesa compiles each to the same program
+	// and links it where the text links, "refused" if Mesa does not
+	// compile the text, else "WRONG" and the class.
 	private static String renames(String name, String text, int version,
 			File work, Map<String, Integer> totals) throws Exception {
 		String before = mesa(work, text, version);
 		if (before == null) {
 			return "refused";
 		}
+		boolean links = links(work, text, version);
 		List<int[]> classes = RenameClasses.of(text, totals);
-		Map<Integer, String> edits = new TreeMap<>();
-		Map<Integer, Integer> ends = new HashMap<>();
-		Map<String, String> back = new HashMap<>();
-		for (int k = 0; k < classes.size(); ++k) {
-			int[] one = classes.get(k);
-			String old = text.substring(one[0], one[1]);
-			back.put(old + "_R" + k, old);
-			for (int i = 0; i < one.length; i += 2) {
-				edits.put(one[i], old + "_R" + k);
-				ends.put(one[i], one[i + 1]);
-			}
-		}
 		totals.merge("rename classes", classes.size(), Integer::sum);
-		totals.merge("rename names", edits.size(), Integer::sum);
 		String original = judged(before, Map.of());
-		String renamed = mesa(work, replace(text, edits, ends),
-				version);
-		if (!original.equals(judged(renamed, back))) {
-			// Which class: each by itself.
-			for (int[] one : classes) {
-				Map<Integer, String> alone = new TreeMap<>();
-				for (int i = 0; i < one.length; i += 2) {
-					alone.put(one[i], edits.get(one[i]));
-				}
-				String mutant = mesa(work, replace(text, alone,
-						ends), version);
-				if (!original.equals(judged(mutant, back))) {
-					return "WRONG: " + text.substring(one[0], one[1]) +
-							" on line " + line(text, one[0]);
-				}
-			}
-			return "WRONG: the classes together";
-		}
-		// The judge must see a wrong rename: leave one place of a class
-		// of several as it was, in up to three classes.
 		int tried = 0;
 		for (int[] one : classes) {
+			String old = text.substring(one[0], one[1]);
+			Map<String, String> back = Map.of(old + "_R", old);
+			Map<Integer, String> edits = new TreeMap<>();
+			Map<Integer, Integer> ends = new HashMap<>();
+			for (int i = 0; i < one.length; i += 2) {
+				edits.put(one[i], old + "_R");
+				ends.put(one[i], one[i + 1]);
+			}
+			totals.merge("rename names", edits.size(), Integer::sum);
+			String renamed = replace(text, edits, ends);
+			if (!original.equals(judged(mesa(work, renamed, version), back)) ||
+					(links && !links(work, renamed, version))) {
+				return "WRONG: " + old + " on line " + line(text, one[0]);
+			}
+			// The judge must see a wrong rename: leave one place of a
+			// class of several as it was, in up to three classes.
 			if (one.length < 4 || tried == 3) {
 				continue;
 			}
 			++tried;
-			Map<Integer, String> wrong = new TreeMap<>(edits);
-			wrong.remove(one[one.length - 2]);
-			String mutant = mesa(work, replace(text, wrong, ends),
-					version);
+			edits.remove(one[one.length - 2]);
+			String mutant = replace(text, edits, ends);
 			totals.merge("rename wrong tried", 1, Integer::sum);
-			boolean seen = !original.equals(judged(mutant, back));
+			boolean seen = !original.equals(judged(mesa(work, mutant, version),
+					back)) || (links && !links(work, mutant, version));
 			totals.merge(seen ? "rename wrong Mesa saw"
 					: "rename wrong Mesa did not see", 1, Integer::sum);
 			if (!seen) {
-				System.out.println(name + ": not seen: " + text.substring(
-						one[one.length - 2], one[one.length - 1]) +
+				System.out.println(name + ": not seen: " + old +
 						" left on line " + line(text, one[one.length - 2]));
 			}
 		}
@@ -448,6 +433,26 @@ public final class MeaningOracle {
 			last = ends.get(edit.getKey());
 		}
 		return sb.append(text.substring(last)).toString();
+	}
+
+	// Whether Mesa links a fragment shader with a vertex shader.
+	private static boolean links(File work, String text, int version)
+			throws IOException, InterruptedException {
+		File vertex = File.createTempFile("case", ".vert", work);
+		File file = File.createTempFile("case", ".frag", work);
+		Files.writeString(vertex.toPath(), (version == 300
+				? "#version 300 es\n" : "") +
+				"void main() { gl_Position = vec4(0.); }\n");
+		Files.writeString(file.toPath(), text);
+		Process process = new ProcessBuilder(MESA, "--version",
+				String.valueOf(version), "--link", vertex.getPath(),
+				file.getPath()).redirectErrorStream(true).start();
+		String out = new String(process.getInputStream().readAllBytes(),
+				StandardCharsets.UTF_8);
+		process.waitFor();
+		Files.delete(vertex.toPath());
+		Files.delete(file.toPath());
+		return !out.contains("error");
 	}
 
 	// Mesa's IR of a fragment shader, or null if it does not compile.
