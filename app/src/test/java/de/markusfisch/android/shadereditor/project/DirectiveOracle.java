@@ -22,7 +22,7 @@ import java.util.regex.Pattern;
 /**
  * Asks Mesa's compiler what it compiles of every case of
  * {@link DirectiveCases} and records it for
- * {@link DirectiveRunOracleTest}; run by tools/directives/oracle.sh,
+ * {@link OffLinesOracleTest}; run by tools/directives/oracle.sh,
  * not by the unit tests, which need no Mesa.
  * <p>
  * Which lines Mesa compiles: a line "#error M<n>" is put in front of
@@ -46,7 +46,7 @@ public final class DirectiveOracle {
 		for (DirectiveCases.Case c : cases) {
 			records.add(pool.submit(() -> judge(c, work)));
 		}
-		int[] totals = new int[7];
+		int[] totals = new int[6];
 		try (PrintWriter writer = new PrintWriter(out,
 				StandardCharsets.UTF_8)) {
 			writer.println("# Written by tools/directives/oracle.sh from " +
@@ -63,10 +63,9 @@ public final class DirectiveOracle {
 						"preprocessor without error %d)%n" +
 						"lines called off %d, of them checked by Mesa %d, " +
 						"disagreements %d%n" +
-						"lines called on, checked %d, Mesa disagrees %d%n" +
-						"lines that cannot be told %d%n",
+						"lines not called off, checked %d, Mesa skips %d%n",
 				cases.size(), totals[0], totals[1], totals[2], totals[3],
-				totals[4], totals[5], totals[6]);
+				totals[4], totals[5]);
 	}
 
 	private static void count(String record, int[] totals) {
@@ -83,7 +82,6 @@ public final class DirectiveOracle {
 					totals[4] += Integer.parseInt(f[1].split(" ")[0]);
 					totals[5] += Integer.parseInt(f[1].split(" ")[1]);
 				}
-				case "unknown" -> totals[6] += Integer.parseInt(f[1]);
 				default -> {
 				}
 			}
@@ -151,19 +149,14 @@ public final class DirectiveOracle {
 				.append('\n');
 		int on = 0;
 		int onWrong = 0;
-		int unknown = 0;
 		for (int n = 0; n < lines.length; ++n) {
-			DirectiveRun.State state = c.states().get(n);
-			if (state == DirectiveRun.State.UNKNOWN) {
-				++unknown;
-			} else if (state == DirectiveRun.State.ON && marked.contains(n)) {
+			if (!c.treeOff().get(n) && marked.contains(n)) {
 				++on;
 				onWrong += inactive.contains(n) ? 1 : 0;
 			}
 		}
 		record.append("on ").append(on).append(' ').append(onWrong)
 				.append('\n');
-		record.append("unknown ").append(unknown).append('\n');
 		return record.append("end\n").toString();
 	}
 

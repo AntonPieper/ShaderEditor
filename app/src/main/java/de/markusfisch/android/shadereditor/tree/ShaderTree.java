@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.tree;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.BitSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -199,6 +200,48 @@ public final class ShaderTree {
 			}
 		}
 		return openConditionals > 0;
+	}
+
+	/**
+	 * Return the lines of the text, from 0, that are surely not
+	 * compiled: in a branch that is off and in no conditional that
+	 * could not be decided. A line without a token is told by the
+	 * token after it, which owns the gap before it. From a broken
+	 * directive on, as an #endif that closes nothing, none is: a
+	 * compiler refuses it. As the directives, it reads the text in
+	 * order: what a line is depends only on the text up to it.
+	 */
+	public BitSet offLines() {
+		BitSet off = new BitSet();
+		int line = 0;
+		// Where the first line that is not told yet starts.
+		int next = 0;
+		for (int k = 0; k < pieces.length; ++k) {
+			RawTokens raw = pieces[k].raw;
+			int broken = Integer.MAX_VALUE;
+			for (int i = 0; i < pieces[k].doubts.length; i += 2) {
+				if (pieces[k].doubts[i + 1] == Preprocessor.BROKEN_DIRECTIVE) {
+					broken = Math.min(broken, pieces[k].doubts[i]);
+				}
+			}
+			for (int t = 0; t < raw.size; ++t) {
+				int start = starts[k] + raw.start[t];
+				if (t >= broken) {
+					return off;
+				}
+				while (next <= start) {
+					int end = text.indexOf('\n', next);
+					// A line the token is on, else one in its gap, which
+					// ends the code before a directive line.
+					boolean on = end < 0 || start <= end;
+					off.set(line++, !raw.is(t, RawTokens.UNDECIDED) &&
+							raw.is(t, on || !raw.is(t, RawTokens.DIRECTIVE)
+									? RawTokens.OFF : RawTokens.OFF_BEFORE));
+					next = end < 0 ? Integer.MAX_VALUE : end + 1;
+				}
+			}
+		}
+		return off;
 	}
 
 	/**

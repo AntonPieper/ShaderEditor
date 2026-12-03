@@ -14,11 +14,11 @@ import java.util.Map;
 import java.util.TreeSet;
 
 /**
- * What {@link DirectiveRun} says of the cases of {@link DirectiveCases},
+ * What the trees say is off in the cases of {@link DirectiveCases},
  * against what Mesa's compiler did with them, as tools/directives/oracle.sh
  * recorded it: no line is off that Mesa compiles.
  */
-public class DirectiveRunOracleTest {
+public class OffLinesOracleTest {
 	private static final String RERUN = ": run tools/directives/oracle.sh";
 
 	@Test

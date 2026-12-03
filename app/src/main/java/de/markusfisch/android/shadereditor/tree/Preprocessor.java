@@ -787,6 +787,7 @@ final class Preprocessor {
 		undecided |= env.undecided > 0;
 		for (int i = hash; i < end; ++i) {
 			raw.flags[i] |= (line ? 0 : RawTokens.OFF) |
+					(compiling ? 0 : RawTokens.OFF_BEFORE) |
 					(undecided ? RawTokens.UNDECIDED : 0);
 		}
 	}

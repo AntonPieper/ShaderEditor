@@ -603,9 +603,9 @@ A macro takes arguments when the parenthesis stands right behind its name (the l
 | An invocation that would make more than 131,072 tokens, or more than what is left of 1,048,576 for the whole reading, or arguments nested deeper than 32 | Left as written, name and arguments; what stands in its arguments is expanded by itself. Work stops with the budget: twenty-four `SQ(` in each other are read in milliseconds, and once nothing is left a macro's name is passed on as written without any work. The budget is the same for every text: it bounds what a reading holds in memory, and one that grew with the text would be another for every piece at every key, so that no piece that had too little could be taken over. The most macro-heavy text of the corpus makes one token per character; a megabyte of that kind runs short, and says so (`TOO_LARGE`) |
 | `#else` or `#endif` without `#if`, a second `#else`, a `#define` without a name | Passed over |
 
-`GL_FRAGMENT_PRECISION_HIGH` is defined from version 300 on and undecided in 100, as `DirectiveRun` has it: the usual precision lines of a 1.00 shader are neither on nor off.
+`GL_FRAGMENT_PRECISION_HIGH` is defined from version 300 on and undecided in 100: the usual precision lines of a 1.00 shader are neither on nor off.
 
-Raw tokens of a branch that is not compiled are marked OFF. This is the reading that the dimming of 8 will come from, in place of `DirectiveRun`.
+Raw tokens of a branch that is not compiled are marked OFF, and the tokens of a directive line also OFF_BEFORE when the code before it is not compiled, which an `#else` or `#endif` that closes a branch that is off is not itself. The editor's dimmed lines are these marks, line by line (`ShaderTree.offLines`, EDITOR.md 15).
 
 **Conditions as Mesa decides them.** The right side of `||` behind what is true, and of `&&` behind what is false, is not evaluated, so `defined(N) && N > 2` is false and decided where `N` is not defined. Values are computed as Mesa computes them and are undecided where a result leaves the range of an int.
 

@@ -25,7 +25,7 @@ import de.markusfisch.android.shadereditor.adapter.ErrorAdapter;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
-import de.markusfisch.android.shadereditor.project.BuiltLines;
+import de.markusfisch.android.shadereditor.project.BuiltTrees;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectParseResult;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -516,7 +516,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 
 	/** See SourceEditor.setBuilt. */
 	public void setBuilt(@Nullable List<Integer> off, @Nullable Text text,
-			@Nullable BuiltLines.Again again) {
+			@Nullable BuiltTrees.Again again) {
 		if (editor != null) {
 			editor.setBuilt(off, text, again);
 		}

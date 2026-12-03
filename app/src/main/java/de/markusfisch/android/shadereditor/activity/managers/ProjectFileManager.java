@@ -455,8 +455,8 @@ public final class ProjectFileManager {
 			// Delivered only for the texts as they are now.
 			ProjectPath at = now.getPath();
 			int gles = glesVersion();
-			editor.setBuilt(prepared.lines() != null
-							? prepared.lines().off(at, gles)
+			editor.setBuilt(prepared.trees() != null
+							? prepared.trees().off(at, gles)
 							: null,
 					prepared.texts().get(at),
 					prepared.again(project, at, gles));

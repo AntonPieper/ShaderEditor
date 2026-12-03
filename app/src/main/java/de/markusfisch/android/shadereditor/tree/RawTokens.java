@@ -40,6 +40,13 @@ final class RawTokens {
 	 * could not be decided, so whether it is compiled is a guess.
 	 */
 	static final byte UNDECIDED = 16;
+	/**
+	 * Flag, set by the directives on a directive line: the code before
+	 * it, up to the directive line before that, is not compiled. It is
+	 * OFF but on an #elif, #else or #endif that ends a branch that is
+	 * off in code that is compiled.
+	 */
+	static final byte OFF_BEFORE = 32;
 
 	int size;
 	byte[] kind = new byte[64];

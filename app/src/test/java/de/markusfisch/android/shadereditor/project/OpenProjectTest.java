@@ -491,12 +491,12 @@ public class OpenProjectTest {
 		OpenProject.Build build = await(done -> project.prepare(
 				BuiltinNames.ALL, done));
 		assertSame(main.text(), build.texts().get(path("main.frag")));
-		assertEquals(List.of(3), build.lines().off(path("main.frag"), 3));
+		assertEquals(List.of(3), build.trees().off(path("main.frag"), 3));
 		int at = text.indexOf("1.0");
 		OpenProject.Build tuned = await(done -> project.prepare(
 				BuiltinNames.ALL, List.of(new OpenProject.Replacement(
 						path("main.frag"), at, at + 3, "se_tune0")), done));
-		assertNull(tuned.lines());
+		assertNull(tuned.trees());
 		assertNull(tuned.again(project, path("main.frag"), 3));
 	}
 
@@ -516,7 +516,7 @@ public class OpenProjectTest {
 		lib.replace(0, 0, Text.of("// one\n"));
 		OpenProject.Build build = await(done -> project.prepare(
 				BuiltinNames.ALL, done));
-		BuiltLines.Again again = build.again(project, path("main.frag"), 3);
+		BuiltTrees.Again again = build.again(project, path("main.frag"), 3);
 		assertTrue(again.holds());
 		lib.replace(0, 0, Text.of("// two\n"));
 		assertFalse(again.holds());
@@ -541,7 +541,7 @@ public class OpenProjectTest {
 		ProjectPath at = path("pass.frag");
 		assertTrue(build.holds(project, at));
 		assertSame(pass.text(), build.texts().get(at));
-		assertEquals(List.of(4), build.lines().off(at, 3));
+		assertEquals(List.of(4), build.trees().off(at, 3));
 		assertEquals(List.of(), build.again(project, at, 3).off(
 				text.replace("#if 0", "#if 1")));
 		// Its own text the editor checks; any other drops it.

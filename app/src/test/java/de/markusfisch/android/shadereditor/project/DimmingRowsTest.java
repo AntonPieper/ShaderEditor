@@ -52,7 +52,7 @@ public class DimmingRowsTest {
 
 	private Document document;
 	private DimmedLines dimmed;
-	private BuiltLines.Again again;
+	private BuiltTrees.Again again;
 	private boolean asked;
 	// The grey lines right after the last key.
 	private String afterKey;
@@ -100,7 +100,7 @@ public class DimmingRowsTest {
 		assertEquals("[17, 34, 37, 38, 51]", key(soft, soft + 1, ""));
 		// A build of the text now says the same: it changes nothing.
 		String now = document.text().toString();
-		assertEquals(lines(BuiltLines.of(plan(files(MAIN, now)))
+		assertEquals(lines(BuiltTrees.of(plan(files(MAIN, now)), null)
 				.off(MAIN, 3)), grey());
 	}
 
@@ -173,12 +173,13 @@ public class DimmingRowsTest {
 	public void eachFileShowsOnlyItsOwnLines() throws IOException {
 		String switches = probe("example-switches.frag");
 		String template = probe("example-template.frag");
-		assertEquals(List.of(17), BuiltLines.of(plan(files(MAIN, template)))
+		assertEquals(List.of(17), BuiltTrees.of(plan(files(MAIN, template)),
+				null).off(MAIN, 3));
+		assertEquals(List.of(14, 33, 36, 37, 50), BuiltTrees.of(
+				plan(files(MAIN, switches)), null).off(MAIN, 3));
+		assertEquals(BuiltTrees.of(plan(files(MAIN, switches)), null)
+				.off(MAIN, 3), BuiltTrees.of(plan(files(MAIN, switches)), null)
 				.off(MAIN, 3));
-		assertEquals(List.of(14, 33, 36, 37, 50), BuiltLines.of(
-				plan(files(MAIN, switches))).off(MAIN, 3));
-		assertEquals(BuiltLines.of(plan(files(MAIN, switches))).off(MAIN, 3),
-				BuiltLines.of(plan(files(MAIN, switches))).off(MAIN, 3));
 	}
 
 	// Row 15: on OpenGL ES 2.0, which refuses #version 300 es, nothing of
@@ -195,7 +196,8 @@ public class DimmingRowsTest {
 		assertEquals("[14]", grey());
 		MemoryProjectFiles passes = files(path("Main.frag"), PASSES_MAIN);
 		passes.put("Pass.frag", probe("example-pass.frag"));
-		BuiltLines built = BuiltLines.of(plan(passes, path("Main.frag")));
+		BuiltTrees built = BuiltTrees.of(plan(passes, path("Main.frag")),
+				null);
 		assertEquals(List.of(), built.off(path("Main.frag"), 2));
 		assertEquals(List.of(), built.off(path("Pass.frag"), 2));
 	}
@@ -259,7 +261,7 @@ public class DimmingRowsTest {
 					continue;
 				}
 				List<Integer> wrong = dimmedLines();
-				for (int n : BuiltLines.of(fresh.plan()).off(MAIN, 3)) {
+				for (int n : BuiltTrees.of(fresh.plan(), null).off(MAIN, 3)) {
 					wrong.remove(Integer.valueOf(n + 1));
 				}
 				assertEquals("seed " + seed + " step " + step + "\n" +
@@ -280,9 +282,9 @@ public class DimmingRowsTest {
 		assertEquals(List.of(), preparation.diagnostics());
 		document = new Document(Text.of(text));
 		dimmed = new DimmedLines(document, () -> asked = true);
-		assertTrue(dimmed.set(document.text(), BuiltLines.of(
-				preparation.plan()).off(path, gles)));
-		again = BuiltLines.again(preparation, entry, BuiltinNames.ALL, path,
+		assertTrue(dimmed.set(document.text(), BuiltTrees.of(
+				preparation.plan(), null).off(path, gles)));
+		again = BuiltTrees.again(preparation, entry, BuiltinNames.ALL, path,
 				gles);
 	}
 
