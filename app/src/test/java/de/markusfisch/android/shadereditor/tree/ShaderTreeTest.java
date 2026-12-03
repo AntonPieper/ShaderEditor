@@ -656,6 +656,8 @@ public class ShaderTreeTest {
 				"void main() { color = vec4(TWO); }\n"));
 		assertEquals("none", error(head + "#define F(x) x\n" +
 				"void main() { color = vec4(F(1.0 2.0)); }\n"));
+		assertEquals("none", error(head + "#define F(x) vec4(x)\n" +
+				"void main() {\n\tcolor = F(1.0)\n}\n"));
 		String broken = "void main() { color = vec4(1.0)); }\n";
 		assertEquals("none", error(head + "#line 20\n" + broken));
 		assertEquals("none", error(head + "#ifdef GL_EXT_x\n#line 20\n#endif\n" +
@@ -689,11 +691,110 @@ public class ShaderTreeTest {
 				"precision lowp sampler3D;\nvoid main() {}\n"));
 	}
 
+	// The engine's semicolon fix: the token a ';' is missing behind, as
+	// [token], where the parser is sure of it (Parser.end), whatever the
+	// directives elsewhere, as a compile decides; and nothing where a ';'
+	// there may mean something else than the one that is missing.
+	@Test
+	public void aSemicolonIsMissingBehindTheTokenItsNodeFollows() {
+		String head = "#version 300 es\nprecision highp float;\nout vec4 color;\n" +
+				"#define F(x) vec4(x)\n#define ONE vec4(1.0)\n#define E\n";
+		String main = "void main() {\n";
+		assertEquals("\tfloat a = [1.0]", semicolon(head + main +
+				"\tfloat a = 1.0\n\tfloat b = a;\n}\n"));
+		assertEquals("\tcolor = vec4(1.0[)]", semicolon(head + main +
+				"\tcolor = vec4(1.0)\n}\n"));
+		assertEquals("\tvec4 c = vec4(1.0[)]", semicolon(head + main +
+				"\tvec4 c = vec4(1.0)\n\tc.x *= 0.5;\n\tcolor = c;\n}\n"));
+		assertEquals("\tcolor.x = a * [2.0]\r", semicolon(head + "void main() {\r\n" +
+				"\tfloat a = 0.5;\r\n\tcolor.x = a * 2.0\r\n\tcolor.y = a;\r\n}\r\n"));
+		assertEquals("float f(float a[)]", semicolon(head +
+				"float f(float a)\nvoid main() { color = vec4(f(1.0)); }\n"));
+		// Of two on one line, the first; also where the driver decides a
+		// condition.
+		assertEquals("\tfloat a = [1.0] float b = 2.0 float c = a;", semicolon(head +
+				"#ifdef GL_EXT_x\nfloat e;\n#endif\n" + main +
+				"\tfloat a = 1.0 float b = 2.0 float c = a;\n}\n"));
+		// Not where an operator or a ')' is missing, nor inside an
+		// invocation.
+		assertEquals("none", semicolon(head + main +
+				"\tfloat t = 1.0 2.0;\n\tcolor = vec4(t);\n}\n"));
+		assertEquals("none", semicolon(head + main +
+				"\tvec4 c = color vec4(0.5);\n}\n"));
+		assertEquals("none", semicolon(head + main +
+				"\tcolor = vec4(1.0;\n}\n"));
+		assertEquals("none", semicolon(head + main +
+				"\tcolor = vec4(1.0\n}\n"));
+		assertEquals("none", semicolon(head + main +
+				"\tif (color.x < 0.5 {\n\t\tcolor = ONE;\n\t}\n}\n"));
+		assertEquals("none", semicolon(head + main +
+				"\tcolor = F(1.0 2.0);\n}\n"));
+		// 1. Not where the tokens on both sides are not written next to
+		// each other: a directive between; an invocation before, after,
+		// or empty; the #endif of two arms, also behind an empty
+		// invocation.
+		assertEquals("none", semicolon(head + main +
+				"\tfloat a = 1.0\n#define B 2.0\n\tfloat b = B;\n}\n"));
+		assertEquals("none", semicolon(head + main +
+				"\tcolor = F(1.0)\n}\n"));
+		assertEquals("none", semicolon(head + "#define P() color.g = 1.0;\n" + main +
+				"\tcolor = vec4(0.0) P()\n\tcolor.g = 0.0;\n\tif (false) P()\n}\n"));
+		assertEquals("none", semicolon(head + main +
+				"\tcolor = vec4(1.0) E\n}\n"));
+		assertEquals("none", semicolon(head + main + "\tcolor =\n#ifdef NIGHT\n" +
+				"\tvec4(0.0)\n#else\n\tvec4(1.0)\n#endif\n}\n"));
+		assertEquals("none", semicolon(head + main + "\tcolor =\n#ifdef NIGHT\n" +
+				"\tvec4(0.0)\n#else\n\tvec4(1.0) E\n#endif\n}\n"));
+		// 2. Not where a statement on either side would do nothing, as
+		// where an operator, a '=' or a '.' is missing, or while one is
+		// typed.
+		assertEquals("none", semicolon(head + main +
+				"\tcolor.r\n\tfloat b = 1.0;\n}\n"));
+		assertEquals("none", semicolon(head + main +
+				"\tbool b = false true;\n}\n"));
+		assertEquals("none", semicolon(head + main +
+				"\tfloat x = 1.0 float[2](2.0, 3.0)[0];\n}\n"));
+		assertEquals("none", semicolon(head + main +
+				"\tvec2 v = vec2(0.0);\n\tcolor.r v.x = 1.0;\n}\n"));
+		assertEquals("none", semicolon(head + main +
+				"\tfloat x = 0.0;\n\tcolor.xy x = 1.0;\n}\n"));
+		// 3. Not where a ',' or a '=' in its place would join both: in
+		// the body of an if, between declarators, and in a chain of
+		// assignments. Between expressions in a block a ',' means what
+		// a ';' does, and a declarator cannot declare a name again.
+		assertEquals("none", semicolon(head + main +
+				"\tif (false) color.x = 1.0 color.y = 2.0;\n}\n"));
+		assertEquals("none", semicolon(head + main +
+				"\tfloat a = 1.0\n\tcolor = vec4(a);\n}\n"));
+		assertEquals("none", semicolon(head + main +
+				"\tfloat x = 0.0;\n\tcolor.r = color.g x = 1.0;\n}\n"));
+		// Nor before an assignment that no ';' of its own ends: the
+		// arm of a "?:" whose '?' is missing.
+		assertEquals("none", semicolon(head + main + "\tbool hit = true;\n" +
+				"\tany(bvec2(hit))\n\t\tcolor.r = 1.0\n\t\t: color.g = 1.0;\n}\n"));
+		assertEquals("\tcolor.x = [1.0]", semicolon(head + main +
+				"\tcolor.x = 1.0\n\tcolor.y = 2.0;\n}\n"));
+		assertEquals("\tvec2 v = vec2(0.0[)]", semicolon(head + main +
+				"\tvec2 v = vec2(0.0)\n\tv = vec2(1.0);\n\tcolor = vec4(v, v);\n}\n"));
+		// A name a backslash goes on in, and GLSL ES 3.10.
+		assertEquals("none", semicolon(head + main +
+				"\tfloat value = 1.0;\n\tfloat a = val\\\nue\n\tfloat b = a;\n}\n"));
+		assertEquals("none", semicolon(head.replace("300", "310") + main +
+				"\tfloat a = 1.0\n\tfloat b = a;\n}\n"));
+	}
+
+	private static String semicolon(String text) {
+		int[] at = ShaderTree.read(text).missingSemicolon();
+		return at == null ? "none" : mark(text, at);
+	}
+
 	private static String error(String text) {
 		int[] at = ShaderTree.read(text).firstError();
-		if (at == null) {
-			return "none";
-		}
+		return at == null ? "none" : mark(text, at);
+	}
+
+	// The line of at, with what is at in brackets.
+	private static String mark(String text, int[] at) {
 		String marked = text.substring(0, at[0]) + "[" +
 				text.substring(at[0], at[1]) + "]" + text.substring(at[1]);
 		int start = marked.lastIndexOf('\n', at[0]) + 1;

@@ -443,30 +443,49 @@ public final class ShaderTree {
 	 * one of GLSL ES 3.10 or later, which the parser does not read.
 	 */
 	public int[] firstError() {
+		return first(true);
+	}
+
+	/**
+	 * The token a ';' is missing behind, from its start to its end, if
+	 * the first node is a MISSING ';', which the parser writes only
+	 * where it is sure that the ';' is missing there (Parser.end); null
+	 * otherwise. As {@link #firstError}, but whatever the directives, as
+	 * a compile with the ';' put in decides; and null behind a token a
+	 * backslash goes on in, which is not written as it is compiled, and
+	 * in GLSL ES 3.10 and later, which the parser does not read.
+	 */
+	public int[] missingSemicolon() {
+		return first(false);
+	}
+
+	// The first ERROR, MISSING or MISSING ';' node, as firstError says
+	// if strict, and as missingSemicolon says if not.
+	private int[] first(boolean strict) {
 		for (int k = 0; k < pieces.length; ++k) {
 			Piece piece = pieces[k];
 			Nodes nodes = piece.nodes;
 			// Of an ERROR and a MISSING node at one place, the token the
-			// ERROR skips is what does not fit.
+			// ERROR skips is what does not fit, and a ';' is not what is
+			// missing if another token is.
 			int first = Integer.MAX_VALUE;
 			for (int i = 0; i < nodes.size; ++i) {
-				if (nodes.kind[i] == Nodes.ERROR || nodes.kind[i] == Nodes.MISSING) {
-					first = Math.min(first, nodes.first[i] * 2 +
-							(nodes.kind[i] == Nodes.MISSING ? 1 : 0));
-				}
+				int kind = nodes.kind[i] - Nodes.ERROR;
+				first = kind < 0 || kind > 2 ? first : Math.min(first, nodes.first[i] * 4 + kind);
 			}
 			if (first == Integer.MAX_VALUE) {
 				continue;
 			}
-			int token = (first >> 1) - (first & 1);
-			int raw = token < 0 || token >= piece.tokens.size ||
+			int token = (first >> 2) - ((first & 3) > 0 ? 1 : 0);
+			int r = token < 0 || token >= piece.tokens.size ||
 					piece.tokens.via[token] >= 0 ? -1 : piece.tokens.raw[token];
-			if (raw < 0 || readInDoubt()) {
+			if (r < 0 || (strict ? readInDoubt() : (first & 3) != 2 || piece.versionAfter > 300)) {
 				return null;
 			}
-			int end = starts[k] + piece.raw.end[raw];
-			return (first & 1) == 1 ? new int[]{end, end}
-					: new int[]{starts[k] + piece.raw.start[raw], end};
+			int start = starts[k] + piece.raw.start[r];
+			int end = starts[k] + piece.raw.end[r];
+			return strict ? new int[]{(first & 3) > 0 ? end : start, end}
+					: text.substring(start, end).indexOf('\\') < 0 ? new int[]{start, end} : null;
 		}
 		return null;
 	}

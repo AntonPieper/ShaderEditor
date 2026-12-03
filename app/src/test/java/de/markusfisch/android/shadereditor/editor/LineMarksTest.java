@@ -91,7 +91,7 @@ public class LineMarksTest {
 
 	// The missing ';' lives as long as the first error's marks: it moves
 	// with edits elsewhere, is changed by an edit on its line, and goes
-	// with the next build's result.
+	// with the next build's result, as does the column its trees gave.
 	@Test
 	public void missingSemicolonLivesUntilTheNextResult() {
 		Document document = new Document(Text.of(TEXT));
@@ -100,6 +100,8 @@ public class LineMarksTest {
 				ProjectDiagnostic.missingSemicolon(null, 2, "a")));
 		assertEquals(1, marks.hintFor(2));
 		assertEquals(-1, marks.hintFor(1));
+		assertEquals(-1, marks.semicolonColumn());
+		marks.placeSemicolon(1);
 		document.replace(0, 0, Text.of("\n"));
 		assertEquals(2, marks.hintFor(3));
 		assertFalse(marks.hintChanged());
@@ -107,9 +109,11 @@ public class LineMarksTest {
 		document.replace(b1 + 1, b1 + 2, Text.of("x"));
 		assertEquals(2, marks.hintFor(3));
 		assertTrue(marks.hintChanged());
+		assertEquals(1, marks.semicolonColumn());
 		marks.set(document.revision(), List.of(error(4), warning(3)));
 		assertEquals(-1, marks.hintFor(3));
 		assertFalse(marks.hintChanged());
+		assertEquals(-1, marks.semicolonColumn());
 	}
 
 	@Test

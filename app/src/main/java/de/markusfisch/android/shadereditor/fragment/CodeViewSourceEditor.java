@@ -44,7 +44,6 @@ import de.markusfisch.android.shadereditor.syntax.GlslCompletion;
 import de.markusfisch.android.shadereditor.syntax.GlslWords;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.syntax.LexedLine;
-import de.markusfisch.android.shadereditor.syntax.MissingSemicolon;
 import de.markusfisch.android.shadereditor.syntax.Style;
 import de.markusfisch.android.shadereditor.syntax.Syntax;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
@@ -611,21 +610,34 @@ final class CodeViewSourceEditor implements SourceEditor {
 	@Override
 	public void markErrors() {
 		marks.set(document.revision(), errors);
-		// The first error, if the compiler of the build reported it and
-		// the text is the one the build read; and the line as shown up to
-		// the place is the line it compiled (a pasted BOM is not).
+		// The first error, if the compiler of the build reported it, and
+		// the ';' its row says is missing, where the trees place them.
 		for (ProjectDiagnostic error : errors) {
 			if (error.severity() == ProjectDiagnostic.Severity.ERROR) {
-				BuiltTrees.Place at = located != null && error.fromCompiler() &&
-						document.text() == builtText ? located.at(error) : null;
-				if (at != null && document.text().line(at.line())
-						.regionMatches(0, at.code(), 0, at.end())) {
+				BuiltTrees.Place at = error.fromCompiler() ? placed(error) : null;
+				if (at != null) {
 					marks.locate(error.line() - 1, at.line(), at.start(), at.end());
 				}
 				break;
 			}
 		}
+		int hint = errors.isEmpty() ? -1 : marks.hintFor(errors.get(0).line() - 1);
+		BuiltTrees.Place semicolon = hint >= 0 ? placed(errors.get(1)) : null;
+		if (semicolon != null && semicolon.line() == hint) {
+			marks.placeSemicolon(semicolon.end());
+		}
 		view.marksChanged();
+	}
+
+	// Where the trees of the build place what it reported: only in the
+	// text the build read, and where the line as shown up to the place
+	// is the line it compiled (a pasted BOM is not).
+	@Nullable
+	private BuiltTrees.Place placed(@NonNull ProjectDiagnostic diagnostic) {
+		BuiltTrees.Place at = located != null && document.text() == builtText
+				? located.at(diagnostic) : null;
+		return at != null && document.text().line(at.line())
+				.regionMatches(0, at.code(), 0, at.end()) ? at : null;
 	}
 
 	@Override
@@ -1345,40 +1357,31 @@ final class CodeViewSourceEditor implements SourceEditor {
 				@NonNull List<String> messages) {
 			List<CodeView.Fix> fixes = new ArrayList<>(
 					other.fixes(line, messages));
-			if (marks.hintFor(line) >= 0) {
+			if (offered(line)) {
 				fixes.add(0, CodeView.Fix.of(view.getContext().getString(
 						R.string.fix_insert_semicolon)));
 			}
 			return fixes;
 		}
 
+		// Inserts at the column the trees gave, while the hint's line is
+		// as built; else it does nothing until the next result.
 		@Override
 		public void apply(int line, @NonNull List<String> messages,
 				int index) {
-			int at = semicolonAt(line, messages);
-			if (at >= 0 && index-- == 0) {
+			if (!offered(line) || index > 0) {
+				other.apply(line, messages, offered(line) ? index - 1 : index);
+			} else if (!marks.hintChanged()) {
+				int at = document.text().lineStart(marks.hintFor(line)) +
+						marks.semicolonColumn();
 				document.replace(at, at, Text.of(";"));
-			} else {
-				other.apply(line, messages, index);
 			}
 		}
-	}
 
-	// Where the build showed a ';' missing for the error on line, while
-	// that line is as built; else -1, and the fix does nothing until the
-	// next build. Diagnostics have no column.
-	private int semicolonAt(int line, @NonNull List<String> messages) {
-		int missing = marks.hintFor(line);
-		if (missing < 0 || marks.hintChanged()) {
-			return -1;
+		// Where the trees of the build placed the ';' the row of line
+		// says is missing.
+		private boolean offered(int line) {
+			return marks.hintFor(line) >= 0 && marks.semicolonColumn() >= 0;
 		}
-		Text text = document.text();
-		int start = text.lineStart(missing);
-		int at = MissingSemicolon.place(text.substring(start,
-						text.lineStart(line) + text.line(line).length()),
-				line - missing, messages.get(0));
-		return at >= 0 && at <= text.line(missing).length()
-				? start + at
-				: -1;
 	}
 }

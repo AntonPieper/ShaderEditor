@@ -21,7 +21,7 @@ import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.RenderPlan.Sampling;
 import de.markusfisch.android.shadereditor.project.SourceLocation;
 import de.markusfisch.android.shadereditor.project.SourceMap;
-import de.markusfisch.android.shadereditor.syntax.MissingSemicolon;
+import de.markusfisch.android.shadereditor.tree.ShaderTree;
 
 // Every GL call the engine makes, so that tests can drive the engine
 // with a device of their own.
@@ -685,17 +685,28 @@ class GlDevice {
 				java.util.Collections.emptyList());
 	}
 
-	// A ';' that a trial compile shows missing before the first error.
+	// A ';' that a trial compile shows missing before the first error,
+	// where the syntax tree's first node is a MISSING ';'. Not in a line
+	// that is compiled twice, as of a file included twice: the trial
+	// puts it in one, and an edit of the file in both.
 	@Nullable
 	private ProjectDiagnostic missingSemicolon(@NonNull String log,
 			@NonNull String source, @NonNull SourceMap sourceMap) {
 		ProjectDiagnostic first = DriverLog.firstError(
 				DriverLog.parse(log, null));
-		int place = first != null
-				? MissingSemicolon.place(source, first.line() - 1,
-				first.message())
-				: -1;
-		if (place < 0) {
+		int[] token = first != null
+				? ShaderTree.read(source).missingSemicolon()
+				: null;
+		int place = token != null ? token[1] : 0;
+		int line = source.substring(0, place).split("\n", -1).length;
+		SourceLocation at = sourceMap.locate(line);
+		int copies = 0;
+		for (SourceLocation compiled : sourceMap.lines()) {
+			copies += at != null && !at.isGenerated() &&
+					at.file().equals(compiled.file()) &&
+					at.line() == compiled.line() ? 1 : 0;
+		}
+		if (token == null || line > first.line() || copies != 1) {
 			return null;
 		}
 		ShaderCompileResult trial = compileShader(GLES20.GL_FRAGMENT_SHADER,
@@ -703,15 +714,11 @@ class GlDevice {
 				null);
 		deleteShader(trial.shader);
 		ProjectDiagnostic error = DriverLog.firstError(trial.infoLog);
-		SourceLocation at = trial.shader != null ||
+		return trial.shader != null ||
 				(error != null && error.line() > first.line())
-				? sourceMap.locate(
-				source.substring(0, place).split("\n", -1).length)
+				? ProjectDiagnostic.missingSemicolon(at.file(), at.line(),
+						source.substring(token[0], place))
 				: null;
-		return at == null || at.isGenerated()
-				? null
-				: ProjectDiagnostic.missingSemicolon(at.file(), at.line(),
-						MissingSemicolon.before(source, place));
 	}
 
 	private void deleteShader(@Nullable GlShader shader) {

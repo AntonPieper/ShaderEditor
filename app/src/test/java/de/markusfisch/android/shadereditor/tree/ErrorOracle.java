@@ -14,8 +14,6 @@ import java.util.concurrent.Future;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import de.markusfisch.android.shadereditor.syntax.MissingSemicolon;
-
 /**
  * Asks Mesa's compiler where texts it compiles fail once they are
  * broken, and compares that with where the tree places the error
@@ -23,11 +21,23 @@ import de.markusfisch.android.shadereditor.syntax.MissingSemicolon;
  * study of the tree broke them (ParserTest): one function's body in
  * one of five ways, and one token anywhere in one of three, twelve
  * times each with seed 7. Then every text loses one ';' at a time, up
- * to twelve of them, and the place the lexer guesses for it
- * ({@link MissingSemicolon}, given the message a driver of the
- * "'x' : syntax error" kind writes for Mesa's token) is compared with
- * the place of a MISSING ';' node, and Mesa judges each with the ';'
- * put in.
+ * to twelve of them, the engine's semicolon fix proposes a place for
+ * it ({@link ShaderTree#missingSemicolon}, at or before Mesa's line),
+ * and Mesa judges it with the ';' put in.
+ *
+ * Then texts lose a token where a ';' put in may compile but mean
+ * something else, so that each proposal the engine would show is
+ * wrong: a binary operator between two operands, up to twelve per
+ * text; and, in variants of the text that Mesa compiles, a statement
+ * put in whose operator goes before a literal or a constructor, the
+ * ',' of an expression statement doubled in the body of an if or an
+ * else, the ';' in the text of a macro that takes the place of an
+ * expression statement and is invoked twice, the ';' of an
+ * assignment whose value is in both arms of an #ifdef and the ';'
+ * behind the #endif, also with a macro that makes no token before the
+ * #endif, the ';' that starts the text of a macro invoked behind a
+ * statement and in the body of an if, and a '=' of a chain of
+ * assignments or a '.' before a field; up to four of each per text.
  *
  * tools/tree/errors.sh runs it on the recorded cases that Mesa
  * compiles and on any further files or folders it is given; it prints
@@ -44,6 +54,10 @@ public final class ErrorOracle {
 	/** A broken text, where it was changed, and how it was broken. */
 	private record Broken(String text, int from, int to, int version,
 			String kind) {
+	}
+
+	/** A text broken where no ';' is missing; valid, if not null, must compile. */
+	private record Wrong(String valid, String text, int version, String kind) {
 	}
 
 	public static void main(String[] args) throws Exception {
@@ -112,6 +126,23 @@ public final class ErrorOracle {
 		for (Future<Void> f : done) {
 			f.get();
 		}
+		List<Wrong> wrong = new ArrayList<>();
+		random = new Random(7);
+		for (String text : valid) {
+			Whole whole = new Whole(text);
+			deleteOperators(whole, random, wrong);
+			variants(whole, random, wrong);
+		}
+		done.clear();
+		for (Wrong w : wrong) {
+			done.add(pool.submit(() -> {
+				wrong(w, work, semicolons);
+				return null;
+			}));
+		}
+		for (Future<Void> f : done) {
+			f.get();
+		}
 		pool.shutdown();
 		counts.putAll(semicolons);
 		for (Map.Entry<String, Integer> count : counts.entrySet()) {
@@ -156,6 +187,145 @@ public final class ErrorOracle {
 			deleted.add(new Broken(whole.text.substring(0, at) +
 					whole.text.substring(at + 1), at, at,
 					whole.compiled.env.version, "semicolon"));
+		}
+	}
+
+	// Up to twelve texts of whole, each without one binary operator
+	// between two operands.
+	private static void deleteOperators(Whole whole, Random random,
+			List<Wrong> wrong) {
+		CompiledTokens tokens = whole.piece.tokens;
+		List<Integer> places = new ArrayList<>();
+		for (int i = 1; i + 1 < tokens.size; ++i) {
+			int s = tokens.symbol[i - 1];
+			int next = tokens.symbol[i + 1];
+			int cls = Words.cls(next, whole.compiled.env.version);
+			if (Words.precedence(tokens.symbol[i]) > 0 && tokens.raw[i] >= 0 &&
+					tokens.via[i] < 0 && (tokens.kind[i - 1] == RawTokens.NUMBER ||
+					s == Words.RIGHT_PAREN || s == Words.RIGHT_BRACKET ||
+					(tokens.kind[i - 1] == RawTokens.NAME &&
+							Words.cls(s, whole.compiled.env.version) == 0)) &&
+					(tokens.kind[i + 1] == RawTokens.NUMBER ||
+							next == Words.LEFT_PAREN || (tokens.kind[i + 1] ==
+							RawTokens.NAME && (cls == 0 || cls == Words.TYPE ||
+							next == Words.TRUE || next == Words.FALSE)))) {
+				places.add(i);
+			}
+		}
+		for (int k = 0; k < 12 && !places.isEmpty(); ++k) {
+			int i = places.remove(random.nextInt(places.size()));
+			int next = tokens.symbol[i + 1];
+			boolean literal = next == Words.TRUE || next == Words.FALSE ||
+					Words.cls(next, whole.compiled.env.version) == Words.TYPE;
+			wrong.add(new Wrong(null, whole.text.substring(0, whole.at(i)) + " " +
+					whole.text.substring(whole.end(i)), whole.compiled.env.version,
+					literal ? "operator before a literal or a type"
+							: "operator before another operand"));
+		}
+	}
+
+	// Variants of whole, each broken where a ';' put in means otherwise.
+	private static void variants(Whole whole, Random random,
+			List<Wrong> wrong) {
+		int version = whole.compiled.env.version;
+		Nodes nodes = whole.piece.nodes;
+		CompiledTokens tokens = whole.piece.tokens;
+		String text = whole.text;
+		// Expression statements written in one line, without macros.
+		List<int[]> statements = new ArrayList<>();
+		for (int n = 0; n < nodes.size; ++n) {
+			boolean plain = nodes.kind[n] == Nodes.EXPRESSION_STATEMENT &&
+					nodes.end[n] > nodes.first[n] + 1 &&
+					tokens.symbol[nodes.end[n] - 1] == Words.SEMICOLON;
+			for (int i = nodes.first[n]; plain && i < nodes.end[n]; ++i) {
+				plain = tokens.raw[i] >= 0 && tokens.via[i] < 0;
+			}
+			if (plain && text.substring(whole.at(nodes.first[n]),
+					whole.end(nodes.end[n] - 1)).indexOf('\n') < 0) {
+				statements.add(new int[]{nodes.first[n], nodes.end[n] - 1});
+			}
+		}
+		String[][] inserted = {
+				{"bool oracleB = false || true; ", "||", "100"},
+				{"float oracleF = 1.0 + float(2.0); ", "+", "100"},
+				{"float oracleA = 1.0 + float[2](2.0, 3.0)[0]; ", "+", "300"}};
+		for (int k = 0; k < 4 && !statements.isEmpty(); ++k) {
+			int[] st = statements.get(random.nextInt(statements.size()));
+			int at = whole.at(st[0]);
+			int semi = whole.at(st[1]);
+			String e = text.substring(at, semi);
+			String before = text.substring(0, at);
+			String after = text.substring(semi + 1);
+			for (String[] row : inserted) {
+				if (version >= Integer.parseInt(row[2])) {
+					String v = before + row[0] + e + ";" + after;
+					int op = at + row[0].indexOf(" " + row[1] + " ") + 1;
+					wrong.add(new Wrong(v, v.substring(0, op) + " " +
+							v.substring(op + row[1].length()), version,
+							"operator before a literal or a constructor, put in"));
+				}
+			}
+			String head = k % 2 == 0 ? "if (true) " : "if (false) {} else ";
+			String v = before + head + e + ", " + e + ";" + after;
+			int comma = at + head.length() + e.length();
+			wrong.add(new Wrong(v, v.substring(0, comma) + " " +
+					v.substring(comma + 1), version, "',' in the body of an if"));
+			int line = text.lastIndexOf('\n', at) + 1;
+			String define = "#define ORACLE_M() " + e + ";\n";
+			v = text.substring(0, line) + define + text.substring(line, at) +
+					"ORACLE_M() ORACLE_M()" + after;
+			int in = line + define.length() - 2;
+			wrong.add(new Wrong(v, v.substring(0, in) + v.substring(in + 1),
+					version, "';' in a macro's text, invoked twice"));
+			int assign = -1;
+			for (int i = st[0], depth = 0; i < st[1] && assign < 0; ++i) {
+				int s = tokens.symbol[i];
+				depth += s == Words.LEFT_PAREN || s == Words.LEFT_BRACKET ? 1
+						: s == Words.RIGHT_PAREN || s == Words.RIGHT_BRACKET ? -1 : 0;
+				assign = depth == 0 && Words.assigns(s) ? i : -1;
+			}
+			if (assign >= 0) {
+				String value = text.substring(whole.end(assign), semi);
+				v = text.substring(0, whole.end(assign)) +
+						"\n#ifdef ORACLE_NIGHT\n" + value + "\n#else\n" + value +
+						"\n#endif\n;" + after;
+				int last = v.length() - after.length() - 1;
+				wrong.add(new Wrong(v, v.substring(0, last) + v.substring(last + 1),
+						version, "';' behind an #endif"));
+				// The same with a macro that makes no token at the
+				// end of the arm.
+				String empty = k % 2 == 0 ? "ORACLE_E" : "ORACLE_E()";
+				v = text.substring(0, line) + "#define " + empty + "\n" +
+						text.substring(line, whole.end(assign)) +
+						"\n#ifdef ORACLE_NIGHT\n" + value + "\n#else\n" + value +
+						" " + empty + "\n#endif\n;" + after;
+				last = v.length() - after.length() - 1;
+				wrong.add(new Wrong(v, v.substring(0, last) + v.substring(last + 1),
+						version, "';' behind an #endif, an empty macro before it"));
+			}
+			// The ';' that starts a macro's text and ends the statement
+			// before its invocation; another invocation needs it.
+			String lead = "#define ORACLE_P() ; " + e + ";\n";
+			v = text.substring(0, line) + lead + text.substring(line, at) + e +
+					" ORACLE_P() if (false) ORACLE_P()" + after;
+			in = line + lead.indexOf(';');
+			wrong.add(new Wrong(v, v.substring(0, in) + v.substring(in + 1),
+					version, "';' leading a macro's text, behind a statement"));
+			// A '=' deleted in a chain of assignments or in a
+			// declaration, and a '.' before a field ('|' marks it), in
+			// a block of their own.
+			for (String chain : new String[]{"oracleC.x |= oracleX = 1.0;",
+					"oracleX = oracleC.y |= oracleC.z = 2.0;",
+					"oracleC.xy|.s = 3.0;", "float oracleD |= oracleC.w = 4.0;",
+					"float oracleD = oracleX |= oracleC.w = 5.0;"}) {
+				String block = "{ float oracleX = 0.0; vec4 oracleC = " +
+						"vec4(0.0); float s = 0.0; " + chain + " } ";
+				v = before + block.replace("|", "") + e + ";" + after;
+				int cut = at + block.indexOf('|');
+				wrong.add(new Wrong(v, v.substring(0, cut) + " " +
+						v.substring(cut + 1), version,
+						"'=' or '.' in a chain of assignments"));
+			}
 		}
 	}
 
@@ -223,64 +393,72 @@ public final class ErrorOracle {
 			return;
 		}
 		count(counts, "semicolon: deleted");
-		int mesaLine = Integer.parseInt(m.group(1)) - 1;
-		Whole whole = new Whole(b.text);
-		int mesaAt = offset(b.text, mesaLine, Integer.parseInt(m.group(2)));
-		int token = tokenAt(whole, mesaAt);
-		String message = token < 0 ? m.group(3) : "'" + b.text.substring(
-				whole.piece.raw.start[token], whole.piece.raw.end[token]) +
-				"' : syntax error";
-		int old = MissingSemicolon.place(b.text, mesaLine, message);
-		int now = missingSemicolon(b.text, mesaLine);
-		int gap = previousEnd(whole, b.from);
-		// Whether the engine shows each: the trial compiles, or its
-		// first error is on a later line.
-		boolean[] shown = new boolean[2];
-		for (String which : new String[]{"lexer guess", "MISSING ';' node"}) {
-			int place = which.startsWith("lexer") ? old : now;
-			String kind = "semicolon: " + which + " ";
-			if (place < 0) {
-				count(counts, kind + "proposes nothing");
-				continue;
-			}
-			count(counts, kind + "proposes");
-			if (place >= gap && place <= b.from) {
-				count(counts, kind + "proposes the deleted place");
-			}
-			String trial = b.text.substring(0, place) + ";" +
-					b.text.substring(place);
-			String after = mesa(work, trial, b.version);
-			Matcher e = after == null ? null : ERROR.matcher(after);
-			if (e == null || !e.find()) {
-				count(counts, kind + "Mesa compiles it so");
-			} else if (Integer.parseInt(e.group(1)) - 1 > mesaLine) {
-				count(counts, kind + "Mesa's first error moves to a later line");
-			} else {
-				count(counts, kind + "Mesa refuses it so");
-				continue;
-			}
-			shown[which.startsWith("lexer") ? 0 : 1] = true;
+		// As the engine asks: the lines a line feed starts.
+		int mesaLine = Integer.parseInt(m.group(1));
+		int[] token = ShaderTree.read(b.text).missingSemicolon();
+		int place = token == null ? -1 : token[1];
+		if (place < 0 || b.text.substring(0, place).split("\n", -1).length >
+				mesaLine) {
+			count(counts, "semicolon: proposes nothing");
+			return;
 		}
-		count(counts, "semicolon: shown by " + (shown[0] ? shown[1] ? "both"
-				: "the lexer guess only" : shown[1] ? "the node only" : "neither"));
-		if (shown[0] && !shown[1]) {
-			System.out.println("differ: guess " + old + " node " + now +
-					" deleted " + b.from + "\n" + lines(b.text,
-					line(b.text, b.from), mesaLine));
+		boolean deleted = place >= previousEnd(new Whole(b.text), b.from) &&
+				place <= b.from;
+		String kind = "semicolon: proposes " + (deleted ? "the deleted place"
+				: "another place") + ", ";
+		String after = mesa(work, b.text.substring(0, place) + ";" +
+				b.text.substring(place), b.version);
+		Matcher e = after == null ? null : ERROR.matcher(after);
+		if (e == null || !e.find()) {
+			count(counts, kind + "Mesa compiles it so");
+		} else if (Integer.parseInt(e.group(1)) > mesaLine) {
+			count(counts, kind + "Mesa's first error moves to a later line");
+		} else {
+			count(counts, kind + "Mesa refuses it so");
+			return;
+		}
+		if (!deleted) {
+			System.out.println("shown elsewhere: " + place + ", deleted " +
+					b.from + "\n" + lines(b.text, line(b.text, b.from),
+					mesaLine - 1));
 		}
 	}
 
-	// Where a MISSING ';' node stands that is the first node of the
-	// tree, at or before line; -1 for none. A MISSING node is one of a
-	// ';' where the tree, with a ';' put there, has no node there.
-	private static int missingSemicolon(String text, int line) {
-		int[] at = ShaderTree.read(text).firstError();
-		if (at == null || at[0] != at[1] || line(text, at[0]) > line) {
-			return -1;
+	// Whether the engine would show a ';' for w, which is wrong, as no
+	// ';' is missing there.
+	private static void wrong(Wrong w, File work, Map<String, Integer> counts)
+			throws Exception {
+		String kind = "wrong, " + w.kind + ": ";
+		if (w.valid != null && mesa(work, w.valid, w.version) != null) {
+			count(counts, kind + "variant Mesa refuses");
+			return;
 		}
-		int[] then = ShaderTree.read(text.substring(0, at[0]) + ";" +
-				text.substring(at[0])).firstError();
-		return then == null || then[0] > at[0] + 1 ? at[0] : -1;
+		String log = mesa(work, w.text, w.version);
+		Matcher m = log == null ? null : ERROR.matcher(log);
+		if (m == null || !m.find()) {
+			count(counts, kind + "still compiles");
+			return;
+		}
+		count(counts, kind + "broken");
+		int mesaLine = Integer.parseInt(m.group(1));
+		int[] token = ShaderTree.read(w.text).missingSemicolon();
+		int place = token == null ? -1 : token[1];
+		if (place < 0 || w.text.substring(0, place).split("\n", -1).length >
+				mesaLine) {
+			count(counts, kind + "proposes nothing");
+			return;
+		}
+		String after = mesa(work, w.text.substring(0, place) + ";" +
+				w.text.substring(place), w.version);
+		Matcher e = after == null ? null : ERROR.matcher(after);
+		if (e != null && e.find() && Integer.parseInt(e.group(1)) <= mesaLine) {
+			count(counts, kind + "proposes, Mesa refuses it so");
+			return;
+		}
+		count(counts, kind + "SHOWN");
+		int line = line(w.text, place);
+		System.out.println("wrong, shown: " + w.kind + "\n" +
+				lines(w.text, line, line + 1));
 	}
 
 	private static synchronized void count(Map<String, Integer> counts,
@@ -318,16 +496,6 @@ public final class ErrorOracle {
 			start = text.lastIndexOf('\n', start - 2) + 1;
 		}
 		return line;
-	}
-
-	// The raw token that starts at offset, -1 for none.
-	private static int tokenAt(Whole whole, int offset) {
-		for (int i = 0; i < whole.piece.raw.size; ++i) {
-			if (whole.piece.raw.start[i] == offset) {
-				return i;
-			}
-		}
-		return -1;
 	}
 
 	// Where the first raw token at or behind offset starts, or the end.

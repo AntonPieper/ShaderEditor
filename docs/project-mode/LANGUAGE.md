@@ -617,7 +617,7 @@ Raw tokens of a branch that is not compiled are marked OFF, and the tokens of a 
 
 ### 9.3 Layer 2: the tree, and what names mean
 
-`Parser` reads compiled tokens into `Nodes`: a kind and the tokens it covers for each, children before their parent. It is a hand-written parser of GLSL ES 1.00 and 3.00 that never stops. Where the grammar does not allow what stands there it writes an ERROR node over tokens it skips, or an empty MISSING node where a token should be, and reads on. Where GLSL needs a constant expression it writes a CONSTANT node over it (9.9).
+`Parser` reads compiled tokens into `Nodes`: a kind and the tokens it covers for each, children before their parent. It is a hand-written parser of GLSL ES 1.00 and 3.00 that never stops. Where the grammar does not allow what stands there it writes an ERROR node over tokens it skips, or an empty MISSING node where a token should be, and reads on. A MISSING `;` is a kind of its own where the parser is sure that the `;` is missing there (9.10, the semicolon fix). Where GLSL needs a constant expression it writes a CONSTANT node over it (9.9).
 
 **It recovers by facts of the language, not by guesses:**
 
@@ -802,7 +802,7 @@ When the driver refuses a build, the new editor underlines where the trees place
 
 **Where.** `ShaderTree.firstError` is the first ERROR or MISSING node of a text: the first token an ERROR node skips, or, for a MISSING node, the empty place right behind the token before it (where a `;`, `)` or `}` that is missing belongs). Of an ERROR and a MISSING node at one place, the ERROR's token, which is what does not fit. It is read with the build's trees, on the worker (`BuiltTrees.of`). Nothing, and so what is shown today, where:
 
-- the token comes through a macro, its text or an argument of its invocation;
+- the token comes through a macro, its text or an argument of its invocation; but a token missing right behind an invocation stands behind the invocation's last token, its `)` or the macro's name;
 - the text has a directive that was not read as written (an `#if` left open, an `#endif` without `#if`, an invocation not closed, a wrong number of arguments, `#` or `##`): a compiler may refuse that first, and it has no token to stand at;
 - a `#line` is compiled, or may be: it renumbers the lines a compiler reports;
 - a condition only the driver decides, or a macro it may change, anywhere in the text: the driver may read another arm than the tree. But for an `#if` that only chooses the default precision, before any code of its piece: each arm holds whole `precision` statements and no directive but conditionals, as the template's `#ifdef GL_FRAGMENT_PRECISION_HIGH`, so the text reads the same with either;
@@ -832,17 +832,57 @@ Before stage 3a's fix round, which added the conditions and macros the driver de
 
 What it cannot see: the generator breaks syntax, so a type error with a syntax error after it (which a driver that checks as it parses reports first) is not produced; nor are drivers whose messages or line numbers differ from Mesa's, a `#line`, or an include (the cases are whole programs; `BuiltTreesTest` covers an error in an included file).
 
-**The semicolon fix, compared** (the same texts, each without one `;` at a time, up to twelve per text, seed 7; the lexer's guess, `MissingSemicolon`, is given the message a driver of the `'x' : syntax error` kind writes for Mesa's token, as Mesa's own words name no token; a MISSING `;` node is the tree's first node, at or before Mesa's line, where a `;` put in leaves no node there; "shown" is the engine's rule: the trial compiles, or its first error is on a later line):
+**The semicolon fix (2026-12-03).** When a fragment compile fails, the engine (`GlDevice`) reads the tree of the source it compiled, on the GL thread, and asks `ShaderTree.missingSemicolon`: the token a `;` is missing behind, if the tree's first ERROR or MISSING node is a MISSING `;`. If that place is on or before the driver's first error line, and its line is compiled once (a file included twice is one edit for both copies, and the trial would put the `;` in one), the engine compiles the text once more with the `;` put there; if that compiles, or its first error is on a later line, a warning "';' is missing after 'x'" follows the driver's error, on the line of the place. Nothing of the trial is kept: the program is the one compiled before, byte for byte. The lexer's guess that proposed the place before (`MissingSemicolon`) is gone, and so is the editor's second guess of it: "Insert ';'" takes the place from the build's trees, as the error wave does (`BuiltTrees.located` for the warning; EDITOR.md 14, rule 9).
+
+The trial compile cannot tell a `;` that was missing from one that compiles but means something else, or that stands in another place than the one that is missing. So the parser writes a MISSING `;` only where three rules make it sure, and a plain MISSING node elsewhere (`Parser.end`); where in doubt, the hint abstains:
+
+1. **Written next to each other.** The token before the gap is written in the text, not out of a macro, and the next token compiled is the next token written: between them stand only blanks and comments, no directive, no invocation of a macro (also one that makes no token), no arm that is off. Any of those may hold the `;` that is missing: a macro's text, which another invocation needs as it is (`color = F(1.0)`; `PAINT()` whose text starts with the `;`); the line of a conditional, where the `;` may belong in one arm or behind all of them, as one shared by two arms (`color =` before an `#ifdef` with a value in each arm, also with an empty macro ending an arm).
+2. **Both statements do something.** A `;` that leaves a statement without effect is never what was meant. The one before must be a declaration, an assignment, a call or a jump (`return`, `break`, …); a function's head without a body is a prototype that lacks its `;`. The one after must be a declaration, an assignment as the next rule allows, a block, a statement of a word of the language (`if`, `return`, …), or `}` or `else`; outside functions, any item, which the trial compile judges. So nothing is placed in `float t = time 2.0;` or `false true` (an operator missing: `time; 2.0;` and `false; true;` would compile), nor in `color.r v.x = 1.0` (a `=` missing: `color.r; v.x = 1.0;` would drop the write to red). A `++` or `--` alone is not counted: 8 of 104,171 `;` in the corpus end one. Between two fields of a struct declared in a function nothing is placed either, as no statement follows; the lexer's guess found that place, and a struct is rarely declared in a function.
+3. **A `;`, not a `,` or a `=`.** Where a `,` or a `=` in its place joins both statements into one that compiles, the `;` is in doubt. Between two expressions in a block a `,` means what a `;` does, and the `;` is placed. In the body of an `if`, an `else` or a loop that is no block, a `,` would keep the assignment behind in the body (`if (c) a = 1.0, b = 2.0;`), and behind `return` in the return: only a declaration or a statement of the language may follow. Behind a declaration, a `,` before `b = …` or `b[i] = …` starts a declarator, which shadows a `b` of an outer scope that the `;` would assign to: nothing is placed, unless `b` is declared in the same scope, which a declarator cannot declare again (`vec2 v = vec2(0.0)`⏎`v = vec2(1.0);`); before `b.x = …` or `b += …` no declarator stands. And where the statement ends in a name, a field, an element or parentheses, as its value, the value of its last `=` or the last arm of `?:`, or in a declarator without a value, a `=` could take the assignment behind as its value (`a = b = c = 1.0` with the second `=` missing): nothing is placed before an assignment. An assignment behind counts only where its own `;` ends it: one that a `:` follows may be the middle arm of a `?:` whose `?` is missing (`any(bvec2(hit))`⏎`color.r = 1.0`⏎`: color.g = 1.0;`, where the `;` behind `)` would compile up to the `:`).
+
+- **Whatever the directives elsewhere.** `firstError` places nothing where the text is read in doubt (a condition or a macro the driver decides, a `#line`, the limit of depth); `missingSemicolon` places anyway, since the trial compile decides.
+- **Not in GLSL ES 3.10 and later**, which the parser does not read, and not behind a token a backslash goes on in, whose end is not in the line it starts in.
+- **Cost.** One reading of the compiled source on the GL thread, only when a fragment compile fails. On the desktop JVM, for a failing shader: 50 KB 0.84 ms (the lexer's guess took 0.99 ms), 1 MB 18.4 ms (19.1 ms). On the Android 6 emulator a whole read is 2.9 ms for 50 KB and 73 ms for 1 MB (9.4); the trial compile after it compiles the whole text again. The three rules cost nothing measurable against the second version (alternating runs, 50 KB and 1 MB).
+
+**Compared with Mesa** (`tools/tree/errors.sh`: the texts above, each without one `;` at a time, up to twelve per text, seed 7. "Finds" is: proposes the deleted place, and Mesa compiles the text with the `;` put there. The corpus is the 256 GLSL ES texts of a copy of the libretro corpus, with `FRAGMENT` defined, read after the recorded texts; the lexer's guess is measured on the same deletions):
 
 | | Recorded | Corpus |
 | --- | --- | --- |
 | Texts with a `;` deleted that Mesa refuses | 1,280 | 2,900 |
-| The lexer's guess proposes the deleted place, Mesa compiles it so | 888 | 1,330 |
-| A MISSING `;` node proposes the deleted place, Mesa compiles it so | 1,202 | 2,661 |
-| A MISSING `;` node proposes another place (Mesa refuses it so) | 17 | 0 |
-| Shown by both | 874 | 1,245 |
-| Shown by the node only | 328 | 1,416 |
-| Shown by the guess only | 14 | 85 |
+| The lexer's guess finds the place | 888 | 1,330 |
+| The tree, first version (no abstain but the operator) | 1,204 | 2,867 |
+| The tree, second version (an abstention for each case a review found) | 1,063 | 2,546 |
+| **The tree now (the three rules)** | **1,038** | **2,126** |
+| A proposal elsewhere that the trial would show | 0 | 0 |
 
-Where only the guess is right, the tree places nothing for a condition or a macro the driver decides (since the fix round), or the `;` belongs behind a macro's invocation (`vec4 C = TEX( 0, 0)`⏎), whose last token comes out of the macro, and in texts with a directive not read as written; and three shapes the parser reads otherwise (`invariant uv` without its `;` before `uniform`, `S` alone before `float;`, `uniform VEC(k)`). The semicolon fix itself still reads the lexer's guess: it runs in the engine for every build, the release build and today's editor included, and moving it is a decision of its own.
-||||||| 5c52e6c9b
+Against the second version, the rules give up 61 finds on the recorded texts and 467 on the corpus, and win 36 and 47, of which 15 and 46 by the name of the same scope in rule 3. Rule 1 accounts for about 36 and 280 of the losses: the corpus spells its storage words through macros (`COMPAT_VARYING vec4 TEX0`). The other losses are where rule 3 doubts a `=`: a value that ends in a field of a call (`texture(t, uv).rgb`) or in parentheses around no name is taken as one an assignment could have, which it is not.
+
+**Places only the lexer's guess finds**, by what stands before and behind the place:
+
+| | Recorded | Corpus |
+| --- | --- | --- |
+| A declaration before an assignment to a name declared outside (rule 3) | 27 | 6 |
+| The next token comes out of a macro (rule 1) | 0 | 47 |
+| The end of a macro's invocation | 7 | 17 |
+| An assignment that ends in a name or a field, before an assignment (rule 3) | 8 | 14 |
+| A `++` before `}` (rule 2) | 1 | 0 |
+| Other: a prototype, the `while` of a `do`, and four the parser reads otherwise | 6 | 0 |
+| **All** | **49** | **84** |
+
+**Where a `;` would be wrong** (`tools/tree/errors.sh` as well: each text broken where no `;` is missing, so each proposal the engine would show is wrong; the variants are of texts Mesa compiles, and must compile themselves; a variant Mesa refuses is left out, 4 to 65 per class):
+
+| A text that loses | Recorded: broken | second version shows | now | Corpus: broken | second version shows | now |
+| --- | --- | --- | --- | --- | --- | --- |
+| a binary operator between two operands (up to 12 per text) | 710 | 0 | 0 | 2,288 | 0 | 0 |
+| an operator before a literal or a type | 48 | 0 | 0 | 211 | 0 | 0 |
+| the operator of a statement put in, before `true`, `float(…)` or `float[2](…)` | 1,548 | 0 | 0 | 1,478 | 0 | 0 |
+| the `,` of `if (true) e, e;` or `else e, e;` | 623 | 0 | 0 | 752 | 0 | 0 |
+| the `;` of a macro's text, the macro in place of an expression statement and invoked twice | 628 | 0 | 0 | 739 | 0 | 0 |
+| the `;` behind an `#endif`, of an assignment whose value is in both arms | 591 | 0 | 0 | 748 | 0 | 0 |
+| the same, with an empty macro ending an arm | 591 | 587 | 0 | 748 | 722 | 0 |
+| the `;` that starts a macro's text, its invocation behind a statement and invoked again | 624 | 570 | 0 | 739 | 690 | 0 |
+| a `=` of a chain of assignments, or a `.` before a field | 3,120 | 3,045 | 0 | 3,695 | 3,695 | 0 |
+
+The first version showed 901, 572, 536 and 587 of the recorded texts in the third to sixth rows; the second version held those with a rule for each, and a review found the last three rows beside them.
+
+What the generator cannot produce: two `;` missing (on one line the first is proposed, and the trial compile still fails on that line, so nothing is shown, as before); a `;` missing in a `for` header; a driver other than Mesa (the message's words no longer matter); an include or a `#line` (the engine's source is the assembled one; a `#line` the author writes renumbers the driver's line and may keep a place from being tried; `BuiltTreesTest` covers a line included twice); a `,` missing behind `return` or in a declarator list, or a declarator that shadows (no `,` is deleted in a declaration: test rows show the declarator and the name of the same scope); a macro whose text ends in a `;` and is used in an expression, as `PAINT()` before `+ vec4(0.5)`; a `;` deleted inside a macro's argument; a `++` or `--` statement; and any type the variants would need beyond what Mesa takes.

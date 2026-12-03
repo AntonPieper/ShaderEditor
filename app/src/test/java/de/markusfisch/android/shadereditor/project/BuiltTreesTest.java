@@ -510,8 +510,34 @@ public class BuiltTreesTest {
 		assertEquals("lib.glsl:1:10-11", located(trees, "lib.glsl", 2));
 	}
 
+	// Where the engine showed a ';' missing: behind the token before it,
+	// as it is written; the editor counts two for what the compiler
+	// reads as one space. Not in a line compiled twice: an edit there
+	// changes both.
+	@Test
+	public void aMissingSemicolonIsPlacedInTheLineAsWritten() {
+		MemoryProjectFiles files = new MemoryProjectFiles();
+		String head = "#version 300 es\nprecision highp float;\nout vec4 color;\n";
+		files.put("main.frag", head + "void main() {\n" +
+				"/*\uD83D\uDE42*/ color = vec4(float(1))\n}\n");
+		BuiltTrees trees = BuiltTrees.of(Preparation.prepare(files,
+				path("main.frag"), ProjectLimits.DEFAULT, BuiltinNames.ALL).plan(), null);
+		assertEquals("main.frag:4:28-29", located(trees, "main.frag", 5, true));
+		files.put("main.frag", head + "void main() {\n#include \"lib.glsl\"\n" +
+				"#include \"lib.glsl\"\n}\n");
+		files.put("lib.glsl", "color = vec4(1.0)\n");
+		trees = BuiltTrees.of(Preparation.prepare(files, path("main.frag"),
+				ProjectLimits.DEFAULT, BuiltinNames.ALL).plan(), null);
+		assertEquals("null", located(trees, "lib.glsl", 1, true));
+	}
+
 	private static String located(BuiltTrees trees, String file, int line) {
-		BuiltTrees.Place place = trees.located(path(file), line, 3);
+		return located(trees, file, line, false);
+	}
+
+	private static String located(BuiltTrees trees, String file, int line,
+			boolean semicolon) {
+		BuiltTrees.Place place = trees.located(path(file), line, 3, semicolon);
 		return place == null ? "null" : place.file() + ":" + place.line() + ":" +
 				place.start() + "-" + place.end();
 	}
