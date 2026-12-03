@@ -189,17 +189,6 @@ public final class LineMarks {
 		int first = before.lineOf(start);
 		int last = first + change.removed().lineCount() - 1;
 		hintChanged |= hint >= first && hint <= last;
-		int[] l = located;
-		if (l != null) {
-			int shift = change.inserted().lineCount() - last + first - 1;
-			located = (l[0] >= first && l[0] <= last) ||
-					(l[1] >= first && l[1] <= last) ? null : new int[]{
-					l[0] > last ? l[0] + shift : l[0],
-					l[1] > last ? l[1] + shift : l[1], l[2], l[3]};
-		}
-		if (size == 0 || reindents(change)) {
-			return;
-		}
 		int end = start + change.removed().length();
 		// Where what follows the change starts, how far the lines below
 		// it move, and whether text stands in front of it on its line.
@@ -208,6 +197,23 @@ public final class LineMarks {
 		int shift = after - last;
 		boolean joined = !inserted.line(inserted.lineCount() - 1).isEmpty() ||
 				(after == first && start > before.lineStart(first));
+		int[] l = located;
+		if (l != null) {
+			// Its lines stay where their text is as it was: above or below
+			// the change, or a whole line right behind it.
+			located = l.clone();
+			for (int i = 0; i < 2 && located != null; ++i) {
+				if (l[i] > last || (l[i] == last && !joined &&
+						before.lineStart(l[i]) == end)) {
+					located[i] += shift;
+				} else if (l[i] >= first) {
+					located = null;
+				}
+			}
+		}
+		if (size == 0 || reindents(change)) {
+			return;
+		}
 		int count = size;
 		int oldHint = hint;
 		size = 0;

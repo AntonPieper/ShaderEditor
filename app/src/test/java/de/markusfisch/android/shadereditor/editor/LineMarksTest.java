@@ -76,6 +76,15 @@ public class LineMarksTest {
 		marks.locate(3, 3, 0, 0);
 		document.replace(b1, b1, Text.of("x"));
 		assertArrayEquals(new int[]{3, 3, 0, 0}, marks.located());
+		// A whole line taken out or put in right in front of its line
+		// moves it; joined to the line before, it goes.
+		document.replace(b1, document.text().lineStart(3), Text.of(""));
+		assertArrayEquals(new int[]{2, 2, 0, 0}, marks.located());
+		document.replace(b1, b1, Text.of("y\n"));
+		assertArrayEquals(new int[]{3, 3, 0, 0}, marks.located());
+		document.replace(b1 + 1, b1 + 2, Text.of(""));
+		assertEquals(null, marks.located());
+		marks.locate(3, 3, 0, 0);
 		marks.set(document.revision(), List.of(error(4)));
 		assertEquals(null, marks.located());
 	}

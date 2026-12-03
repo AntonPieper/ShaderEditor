@@ -209,18 +209,27 @@ public final class ShaderTree {
 		return misread(false);
 	}
 
-	// Whether a directive was not read as written, and with lines, a
-	// #line is compiled or may be, which renumbers the lines.
-	private boolean misread(boolean lines) {
+	// Whether a directive was not read as written; and with strict,
+	// whether anything else was read in doubt (a condition the driver
+	// decides, but for a choice of precision, a macro it may change,
+	// the limit of depth), or a #line is compiled or may be, which
+	// renumbers the lines.
+	private boolean misread(boolean strict) {
 		for (Piece piece : pieces) {
+			if (strict && piece.deep > 0) {
+				return true;
+			}
 			for (int i = 1; i < piece.doubts.length; i += 2) {
-				if (piece.doubts[i] != Preprocessor.UNDECIDED_CONDITION &&
-						piece.doubts[i] != Preprocessor.GUESSED_MACRO) {
+				int why = piece.doubts[i];
+				if (strict ? why != Preprocessor.UNDECIDED_CONDITION ||
+						!choosesPrecision(piece.raw)
+						: why != Preprocessor.UNDECIDED_CONDITION &&
+						why != Preprocessor.GUESSED_MACRO) {
 					return true;
 				}
 			}
 			RawTokens raw = piece.raw;
-			for (int i = 1; lines && i < raw.size; ++i) {
+			for (int i = 1; strict && i < raw.size; ++i) {
 				if (raw.symbol[i] == Words.LINE && raw.symbol[i - 1] == Words.HASH &&
 						raw.is(i - 1, RawTokens.LINE_START) &&
 						raw.is(i - 1, RawTokens.DIRECTIVE) &&
@@ -230,6 +239,39 @@ public final class ShaderTree {
 			}
 		}
 		return openConditionals > 0;
+	}
+
+	// Whether what the driver decides is only a default precision, as
+	// "#ifdef GL_FRAGMENT_PRECISION_HIGH" of the template: before any
+	// code of the piece, so where an item starts, its arms hold whole
+	// precision statements and no directive but conditionals. The text
+	// reads the same with either arm.
+	private static boolean choosesPrecision(RawTokens raw) {
+		int k = 0;
+		boolean code = false;
+		for (int i = 0; i < raw.size; ++i) {
+			int s = raw.symbol[i];
+			boolean bad;
+			if (!raw.is(i, RawTokens.UNDECIDED)) {
+				code |= !raw.is(i, RawTokens.DIRECTIVE) &&
+						!raw.is(i, RawTokens.OFF);
+				continue;
+			} else if (raw.is(i, RawTokens.DIRECTIVE)) {
+				bad = k > 0 || (i > 0 && raw.is(i - 1, RawTokens.LINE_START) &&
+						s != Words.IF && s != Words.IFDEF && s != Words.IFNDEF &&
+						s != Words.ELIF && s != Words.ELSE && s != Words.ENDIF);
+			} else {
+				bad = code || (k == 0 && s != Words.PRECISION) ||
+						(k == 1 && s != Words.LOWP && s != Words.MEDIUMP &&
+								s != Words.HIGHP) ||
+						(k == 3 && s != Words.SEMICOLON);
+				k = (k + 1) % 4;
+			}
+			if (bad) {
+				return false;
+			}
+		}
+		return k == 0;
 	}
 
 	/**
@@ -281,8 +323,10 @@ public final class ShaderTree {
 	 * for a MISSING node, the empty range right behind the token before
 	 * it. Null for none, for a token that comes through a macro, in a
 	 * text with a directive that was not read as written, which a
-	 * compiler may refuse first, and in one that compiles a #line, which
-	 * renumbers the lines it reports.
+	 * compiler may refuse first, with a condition or a macro the driver
+	 * decides, which may make it read other tokens, where the parser
+	 * reached its limit of depth, which valid text may, and in one that
+	 * compiles a #line, which renumbers the lines it reports.
 	 */
 	public int[] firstError() {
 		for (int k = 0; k < pieces.length; ++k) {

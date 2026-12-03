@@ -611,13 +611,15 @@ final class CodeViewSourceEditor implements SourceEditor {
 	@Override
 	public void markErrors() {
 		marks.set(document.revision(), errors);
-		// The first error, while the text is the one the build read.
+		// The first error, if the compiler of the build reported it and
+		// the text is the one the build read; and the line as shown up to
+		// the place is the line it compiled (a pasted BOM is not).
 		for (ProjectDiagnostic error : errors) {
 			if (error.severity() == ProjectDiagnostic.Severity.ERROR) {
-				BuiltTrees.Place at = located != null && error.line() > 0 &&
-						document.text() == builtText
-						? located.at(error.line()) : null;
-				if (at != null) {
+				BuiltTrees.Place at = located != null && error.fromCompiler() &&
+						document.text() == builtText ? located.at(error) : null;
+				if (at != null && document.text().line(at.line())
+						.regionMatches(0, at.code(), 0, at.end())) {
 					marks.locate(error.line() - 1, at.line(), at.start(), at.end());
 				}
 				break;

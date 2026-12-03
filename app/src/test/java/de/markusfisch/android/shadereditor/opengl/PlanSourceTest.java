@@ -148,6 +148,8 @@ public class PlanSourceTest {
 		assertEquals(List.of(new ProjectDiagnostic(Severity.ERROR,
 				"FTIME_PERIOD 1..2 is not a number", path("period.glsl"), 2)),
 				errors);
+		// The app refused it, not a compiler: no place in the code.
+		assertFalse(errors.get(0).fromCompiler());
 	}
 
 	@Test

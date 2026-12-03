@@ -49,9 +49,12 @@ public final class BuiltTrees {
 		}
 	}
 
-	/** Where the trees place an error a driver reported on a 1-based line. */
+	/**
+	 * Where the trees of a build place an error its driver reported;
+	 * null for an error of another build.
+	 */
 	public interface Located {
-		Place at(int line);
+		Place at(ProjectDiagnostic error);
 	}
 
 	/**
@@ -261,20 +264,31 @@ public final class BuiltTrees {
 	 * 1-based line of file: the first ERROR or MISSING node of every
 	 * program that compiles the line on OpenGL ES glesVersion, if it is
 	 * the same in all and written in file at or before the line; else
-	 * null, as the driver may have refused what no tree can see.
+	 * null, as the driver may have refused what no tree can see. Where
+	 * the line is surely off, a program does not compile it; one that
+	 * compiles it twice, as a file included twice, cannot tell which of
+	 * the two the driver meant.
 	 */
 	public Place located(ProjectPath file, int line, int glesVersion) {
 		Place found = null;
 		for (Program program : programs) {
+			if (!CompiledSource.compiles(program.compiled.version(),
+					glesVersion)) {
+				continue;
+			}
 			List<SourceLocation> origins = program.compiled.sourceMap().lines();
 			int last = -1;
 			for (int n = 0; n < origins.size(); ++n) {
 				SourceLocation origin = origins.get(n);
-				last = !origin.isGenerated() && origin.file().equals(file) &&
-						origin.line() == line ? n : last;
+				if (!origin.isGenerated() && origin.file().equals(file) &&
+						origin.line() == line && !program.off.get(n)) {
+					if (last >= 0) {
+						return null;
+					}
+					last = n;
+				}
 			}
-			if (last < 0 || !CompiledSource.compiles(program.compiled.version(),
-					glesVersion)) {
+			if (last < 0) {
 				continue;
 			}
 			int[] error = program.error;

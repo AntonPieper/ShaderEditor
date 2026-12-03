@@ -47,8 +47,11 @@ final class Parser {
 	int settled;
 	int errors;
 	int missing;
+	// How often a token was skipped for DEPTH: a limit of this parser,
+	// not a sign that the text is wrong.
+	int deep;
 	// For each item: how many nodes, steps, ERROR and MISSING nodes
-	// there are up to its end.
+	// and skips for DEPTH there are up to its end.
 	private final Ints marks = new Ints();
 
 	private final CompiledTokens tokens;
@@ -86,6 +89,7 @@ final class Parser {
 			marks.add(names.size);
 			marks.add(errors);
 			marks.add(missing);
+			marks.add(deep);
 			settled += !wantsMore ? 1 : 0;
 			bail = false;
 			bodies = 0;
@@ -99,10 +103,11 @@ final class Parser {
 	 */
 	void keep(int count) {
 		items.size = count * 3;
-		nodes.size = count == 0 ? 0 : marks.at[count * 4 - 4];
-		names.size = count == 0 ? 0 : marks.at[count * 4 - 3];
-		errors = count == 0 ? 0 : marks.at[count * 4 - 2];
-		missing = count == 0 ? 0 : marks.at[count * 4 - 1];
+		nodes.size = count == 0 ? 0 : marks.at[count * 5 - 5];
+		names.size = count == 0 ? 0 : marks.at[count * 5 - 4];
+		errors = count == 0 ? 0 : marks.at[count * 5 - 3];
+		missing = count == 0 ? 0 : marks.at[count * 5 - 2];
+		deep = count == 0 ? 0 : marks.at[count * 5 - 1];
 		wantsMore = false;
 	}
 
@@ -181,6 +186,17 @@ final class Parser {
 		nodes.add(Nodes.ERROR, from, p);
 	}
 
+	// One level deeper; beyond DEPTH the token is skipped instead.
+	private boolean deeper() {
+		if (++depth <= DEPTH) {
+			return true;
+		}
+		--depth;
+		++deep;
+		skip(1);
+		return false;
+	}
+
 	private int open() {
 		return names.add(Names.OPEN, 0, p);
 	}
@@ -241,9 +257,10 @@ final class Parser {
 			node(Nodes.STRUCT, from);
 			return Nodes.STRUCT;
 		}
-		// Outside functions a name before ";" is a type: "S;" declares
-		// nothing, and a compiler takes it.
-		int type = type(name(p) && at(1, Words.SEMICOLON));
+		// Outside functions a name before ";" is a type: "S;" and "S[2];"
+		// declare nothing, and a compiler takes them.
+		int type = type(name(p) &&
+				sym(behindBrackets(p + 1)) == Words.SEMICOLON);
 		if (type == NO_TYPE) {
 			skipItem();
 			return Nodes.ERROR;
@@ -401,9 +418,7 @@ final class Parser {
 	}
 
 	private void statement() {
-		if (++depth > DEPTH) {
-			--depth;
-			skip(1);
+		if (!deeper()) {
 			return;
 		}
 		int from = p;
@@ -525,9 +540,11 @@ final class Parser {
 	// a declaration.
 	private boolean simple() {
 		int c = cls(p);
-		// "float;" declares nothing, and a compiler takes it.
+		// "float;" and "float[2];" declare nothing, and a compiler takes
+		// them.
 		boolean declares = (c & Words.QUALIFIER) != 0 || at(Words.STRUCT) ||
-				((c & Words.TYPE) != 0 && at(1, Words.SEMICOLON)) ||
+				((c & Words.TYPE) != 0 &&
+						sym(behindBrackets(p + 1)) == Words.SEMICOLON) ||
 				(((c & Words.TYPE) != 0 || name(p)) &&
 						name(behindBrackets(p + 1)));
 		if (!declares) {
@@ -573,7 +590,8 @@ final class Parser {
 		} else {
 			miss();
 		}
-		if ((cls(p) & Words.TYPE) != 0) {
+		// A type of an extension, as sampler3D in GLSL ES 1.00, is a name.
+		if ((cls(p) & Words.TYPE) != 0 || name(p)) {
 			++p;
 		} else {
 			miss();
@@ -637,9 +655,7 @@ final class Parser {
 
 	// The fields between braces.
 	private void members() {
-		if (++depth > DEPTH) {
-			--depth;
-			skip(1);
+		if (!deeper()) {
 			return;
 		}
 		++p;
@@ -717,9 +733,7 @@ final class Parser {
 	// Every expression inside another comes through here: an argument,
 	// an index, an arm of "?:", what is assigned.
 	private int assignment() {
-		if (++depth > DEPTH) {
-			--depth;
-			skip(1);
+		if (!deeper()) {
 			return Names.NO_STRUCT;
 		}
 		int from = p;
@@ -764,9 +778,7 @@ final class Parser {
 		if (s == Words.PLUS || s == Words.MINUS || s == Words.NOT ||
 				s == Words.COMPLEMENT || s == Words.INCREMENT ||
 				s == Words.DECREMENT) {
-			if (++depth > DEPTH) {
-				--depth;
-				skip(1);
+			if (!deeper()) {
 				return Names.NO_STRUCT;
 			}
 			int from = p++;
@@ -839,9 +851,7 @@ final class Parser {
 			++p;
 			node(Nodes.LITERAL, from);
 		} else if (s == Words.LEFT_PAREN) {
-			if (++depth > DEPTH) {
-				--depth;
-				skip(1);
+			if (!deeper()) {
 				return value;
 			}
 			++p;

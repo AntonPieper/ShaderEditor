@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.opengl;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -103,6 +104,7 @@ public class DriverLogTest {
 		assertEquals(path("lib/b.glsl"), error.file());
 		assertEquals(2, error.line());
 		assertEquals("`noise' undeclared", error.message());
+		assertTrue(error.fromCompiler());
 	}
 
 	@Test

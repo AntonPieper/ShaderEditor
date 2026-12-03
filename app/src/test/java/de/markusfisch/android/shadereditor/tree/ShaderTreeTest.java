@@ -662,6 +662,25 @@ public class ShaderTreeTest {
 				broken));
 		assertEquals("void main() { color = vec4(1.0)[)]; }", error(head +
 				"#if 0\n#line 20\n#endif\n" + broken));
+		// A condition only the driver decides, or the parser's limit of
+		// depth, which valid text may reach, places nothing either.
+		assertEquals("none", error(head + "#ifdef GL_EXT_x\nfloat e;\n#endif\n" +
+				broken));
+		// But for the template's choice of a precision before any code.
+		String high = "#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n";
+		String main = "void main() { gl_FragColor = vec4(1.0)); }\n";
+		assertEquals("void main() { gl_FragColor = vec4(1.0)[)]; }", error(high +
+				"#else\nprecision mediump float;\n#endif\n" + main));
+		assertEquals("none", error(high + "float e;\n#endif\n" + main));
+		assertEquals("none", error("void main() {\n" + high +
+				"#endif\n\tgl_FragColor = vec4(1.0));\n}\n"));
+		assertEquals("none", error(head + "void main() { color = vec4(" +
+				"(".repeat(60) + "1.0" + ")".repeat(60) + "); color = ; }\n"));
+		// Declarations of nothing that a compiler takes have no node.
+		assertEquals("none", error(head + "struct S { float x; };\nS[2];\n" +
+				"void main() { float[2]; }\n"));
+		assertEquals("none", error("#extension GL_OES_texture_3D : require\n" +
+				"precision lowp sampler3D;\nvoid main() {}\n"));
 	}
 
 	private static String error(String text) {

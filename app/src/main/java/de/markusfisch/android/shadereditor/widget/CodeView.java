@@ -814,10 +814,13 @@ public class CodeView extends View {
 		}
 		int line = document.text().lineOf(document.selection().head());
 		List<String> messages = marks.messages(line);
-		return messages.isEmpty()
-				? null
-				: withLocated(line, errorOnLine(line,
-						TextUtils.join("\n", messages)));
+		if (messages.isEmpty()) {
+			return null;
+		}
+		// The place belongs to the first error of the line.
+		List<String> said = new ArrayList<>(messages);
+		said.set(0, withLocated(line, errorOnLine(line, said.get(0))));
+		return TextUtils.join("\n", said);
 	}
 
 	private String errorOnLine(int line, String message) {
