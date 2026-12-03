@@ -7,7 +7,9 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.editor.WordPlaces;
@@ -268,6 +270,97 @@ public class BuiltTreesTest {
 		assertEquals("5:20 NO_NAME\n", uses(trees, "main.frag", main, "rad"));
 		assertEquals(BuiltTrees.Why.NO_NAME, trees.definition(new BuiltTrees.Place(
 				path("main.frag"), 5, 11, 17, "\tfloat s = radius;")).why());
+	}
+
+	@Test
+	public void aRenameChangesWhatMeansTheSameAndNothingWhereItCannotTell() {
+		String main = "#version 300 es\n" +
+				"precision mediump float;\n" +
+				"out vec4 color;\n" +
+				"#define R radius\n" +
+				"float shade(float x);\n" +
+				"float f() { float radius = 1.0; return R; }\n" +
+				"float g() { float radius = 2.0; return R; }\n" +
+				"float h() { float radius = 3.0; return radius; }\n" +
+				"float r = 1.0;\n" +
+				"#ifdef GL_EXT_shader_texture_lod\n" +
+				"float s = r;\n" +
+				"#endif\n" +
+				"#if 0\n" +
+				"float t = shade(r);\n" +
+				"#endif\n" +
+				"void main() { color = vec4(shade(f() + g() + h())); }\n" +
+				"float shade(float x) { return x; }\n";
+		BuiltTrees trees = build(main, "", null);
+		// Two locals of one name are two; a macro's text that means two
+		// makes them one rename, with the text.
+		assertEquals("7:18 7:39", renamed(trees, "radius", "radius = 3.0",
+				"main.frag", main));
+		assertEquals("3:10 5:18 6:18", renamed(trees, "radius",
+				"radius = 1.0", "main.frag", main));
+		// A prototype goes with its function; a call that is not
+		// compiled is not changed.
+		assertEquals("4:6 15:27 16:6", renamed(trees, "shade",
+				"shade(float x);", "main.frag", main));
+		// None where a place means it only by a guess, or where the
+		// name asked is not compiled: the place says why.
+		assertEquals("doubt 10:10", renamed(trees, "r", "r = 1.0",
+				"main.frag", main));
+		assertEquals("doubt 13:16", renamed(trees, "r", "r);", "main.frag",
+				main));
+		// Across the files of a build.
+		assertEquals("10:48 lib/shapes.glsl:0:12", renamed(build(MAIN, SHAPES,
+				null), "radius", "radius);", "main.frag", MAIN,
+				"lib/shapes.glsl", SHAPES));
+		// None for a call that may be the built-in function, nor for a
+		// declaration that no place writes as the name.
+		String old = "precision mediump float;\n" +
+				"float mix(float a) { return a; }\n" +
+				"float rad\\\nius = 1.0;\n" +
+				"void main() { gl_FragColor = vec4(mix(radius)); }\n";
+		BuiltTrees es1 = build(old, "", null);
+		assertEquals("doubt 4:34", renamed(es1, "mix", "mix(float a)",
+				"main.frag", old));
+		assertEquals("doubt 4:38", renamed(es1, "radius", "radius)",
+				"main.frag", old));
+	}
+
+	// What a rename of word changes, asked at the place of find in the
+	// first of files, paths and texts by turns: line:column of each
+	// place, after its path outside main.frag, or the place in doubt.
+	private static String renamed(BuiltTrees trees, String word, String find,
+			String... files) {
+		List<WordPlaces.Place> code = new ArrayList<>();
+		List<BuiltTrees.Place> places = new ArrayList<>();
+		List<BuiltTrees.Definition> meanings = new ArrayList<>();
+		int asked = -1;
+		for (int f = 0; f < files.length; f += 2) {
+			for (WordPlaces.Place place : WordPlaces.in(files[f],
+					Text.of(files[f + 1]), word)) {
+				if (place.comment()) {
+					continue;
+				}
+				asked = f == 0 && place.start() == files[1].indexOf(find)
+						? code.size() : asked;
+				code.add(place);
+				places.add(new BuiltTrees.Place(path(files[f]), place.line(),
+						place.column(), place.column() + word.length(),
+						place.code()));
+				meanings.add(trees.definition(places.get(places.size() - 1)));
+			}
+		}
+		BuiltTrees.Together together = BuiltTrees.together(places, meanings,
+				asked);
+		StringBuilder sb = new StringBuilder(together.places().isEmpty()
+				? "doubt" : "");
+		for (int i : together.places().isEmpty() ? Set.of(together.doubt())
+				: together.places()) {
+			WordPlaces.Place place = code.get(i);
+			sb.append(' ').append(place.file().equals("main.frag") ? ""
+					: place.file() + ":").append(place.line()).append(':')
+					.append(place.column());
+		}
+		return sb.toString().trim();
 	}
 
 	// What each place in code of word in text means, as Uses asks it:

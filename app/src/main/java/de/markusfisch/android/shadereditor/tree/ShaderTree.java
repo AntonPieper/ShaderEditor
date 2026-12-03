@@ -390,11 +390,10 @@ public final class ShaderTree {
 						? head.definition : head, guess, d.orLanguage));
 			}
 			return;
-		} else if (d != null && d.definition != null &&
-				(d.at != j || d.token != i)) {
-			// A call of a prototype means the definition the text has
-			// for it, also one that comes later; the prototype's own
-			// name means itself.
+		} else if (d != null && d.definition != null) {
+			// A prototype, its own name as a call of it, means the
+			// definition the text has for it, also one that comes later:
+			// the two are one function.
 			d = d.definition;
 		}
 		meanings.add(d == null || d == Meanings.LANGUAGE

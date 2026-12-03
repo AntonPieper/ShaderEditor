@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -313,25 +314,28 @@ final class WordUses {
 						WordPlaces.Group.Kind.LEFT, left, leftOver));
 			}
 			// What each place in code means, asked of the name written
-			// there in the line as it was found.
+			// there in the line as it was found: the word's places, the
+			// one at the caret among them, then those of the word left.
 			List<WordPlaces.Place> code = new ArrayList<>();
 			List<BuiltTrees.Place> spelled = new ArrayList<>();
 			for (WordPlaces.Group group : groups) {
-				int length = (group.kind() == WordPlaces.Group.Kind.LEFT
-						? group.name() : word).length();
-				for (WordPlaces.Place place : group.places()) {
-					ProjectParseResult<ProjectPath> path = ProjectPath.parse(
-							place.file());
-					if (!place.comment() && path.isSuccess()) {
-						code.add(place);
-						spelled.add(new BuiltTrees.Place(path.value(),
-								place.line(), place.column(),
-								place.column() + length, place.code()));
-					}
+				if (group.kind() != WordPlaces.Group.Kind.LEFT) {
+					spell(group.places(), word.length(), code, spelled);
 				}
 			}
+			int words = code.size();
+			int caret = -1;
+			for (int i = 0; i < words; ++i) {
+				WordPlaces.Place place = code.get(i);
+				if (place.file().equals(file) && place.start() <= offset &&
+						offset <= place.start() + word.length()) {
+					caret = i;
+				}
+			}
+			spell(leftOver, left != null ? left.length() : 0, code, spelled);
 			boolean glues = glued;
 			WordPlaces.Function in = function;
+			int at = caret;
 			view.post(() -> links.meanings(spelled, meanings -> {
 				if (ask != asked || !view.isAttachedToWindow()) {
 					return;
@@ -342,15 +346,45 @@ final class WordUses {
 				}
 				Map<WordPlaces.Place, BuiltTrees.Definition> means =
 						new HashMap<>();
-				for (int i = 0; meanings != null && i < code.size(); ++i) {
-					means.put(code.get(i), meanings.get(i));
+				List<BuiltTrees.Definition> each = new ArrayList<>();
+				for (int i = 0; i < code.size(); ++i) {
+					each.add(meanings != null ? meanings.get(i) : null);
+					if (meanings != null) {
+						means.put(code.get(i), meanings.get(i));
+					}
+				}
+				// A rename changes what means the same as the name at the
+				// caret.
+				BuiltTrees.Together together = BuiltTrees.together(
+						spelled.subList(0, words), each.subList(0, words), at);
+				Set<WordPlaces.Place> ticked = new HashSet<>();
+				for (int i : together.places()) {
+					ticked.add(code.get(i));
 				}
 				found = new Found(new UsesSheet.Content(word, file, groups,
-						read.unread(), glues, renamable, means), texts, in,
-						connected);
+						read.unread(), glues, renamable, means, ticked,
+						together.doubt() >= 0 ? code.get(together.doubt())
+								: null), texts, in, connected);
 				shown.show(found.content());
 			}));
 		}));
+	}
+
+	// Adds the places in code of a name of length to code, and to
+	// spelled as the syntax trees ask them.
+	private static void spell(@NonNull List<WordPlaces.Place> places,
+			int length, @NonNull List<WordPlaces.Place> code,
+			@NonNull List<BuiltTrees.Place> spelled) {
+		for (WordPlaces.Place place : places) {
+			ProjectParseResult<ProjectPath> path = ProjectPath.parse(
+					place.file());
+			if (!place.comment() && path.isSuccess()) {
+				code.add(place);
+				spelled.add(new BuiltTrees.Place(path.value(), place.line(),
+						place.column(), place.column() + length,
+						place.code()));
+			}
+		}
 	}
 
 	@NonNull

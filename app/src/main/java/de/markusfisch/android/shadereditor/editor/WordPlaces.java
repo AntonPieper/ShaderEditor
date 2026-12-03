@@ -40,12 +40,7 @@ public final class WordPlaces {
 	public record Group(Kind kind, String name, List<Place> places) {
 		public enum Kind {
 			// LEFT: the places a rename left with the old name.
-			FUNCTION, ELSEWHERE, FILE, OTHER, COMMENTS, LEFT;
-
-			// Whether a rename changes its places unless told otherwise.
-			public boolean ticked() {
-				return this == FUNCTION || this == FILE;
-			}
+			FUNCTION, ELSEWHERE, FILE, OTHER, COMMENTS, LEFT
 		}
 
 		// Whether it has a heading: all but the FILE group of a database
@@ -126,8 +121,9 @@ public final class WordPlaces {
 
 	// For a local, the places in its function and those elsewhere; for any
 	// other name, the places by file, that of the declaration first, then the
-	// shown one, then the others by path, files not in connected (null for
-	// all) together apart. Places in comments come last, apart.
+	// shown one, then the others by path. Either way the files not in
+	// connected (null for all) come together apart, and the places in
+	// comments last, apart.
 	public static List<Group> group(List<Place> places, String shown,
 			String declared, Function function, Set<String> connected) {
 		List<Place> sorted = new ArrayList<>(places);
@@ -140,8 +136,7 @@ public final class WordPlaces {
 		for (Place place : sorted) {
 			if (place.comment()) {
 				comments.add(place);
-			} else if (function == null && !inScope(place, shown, null,
-					connected)) {
+			} else if (!inScope(place, shown, null, connected)) {
 				other.add(place);
 			} else if (function == null) {
 				List<Place> inFile = files.get(place.file());

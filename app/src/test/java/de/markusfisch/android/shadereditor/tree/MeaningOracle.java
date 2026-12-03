@@ -17,6 +17,7 @@ import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.project.DirectiveCases;
 import de.markusfisch.android.shadereditor.project.DirectiveOracle;
+import de.markusfisch.android.shadereditor.project.RenameClasses;
 
 /**
  * Asks Mesa's compiler whether the tree is right about what names
@@ -29,6 +30,9 @@ import de.markusfisch.android.shadereditor.project.DirectiveOracle;
  * tools/tree/oracle.sh runs this where glsl_compiler is and records
  * the verdicts; {@link MeaningsOracleTest} checks without Mesa that
  * the tree still reads every case as it did when Mesa judged it.
+ *
+ * Then it judges Rename the same way, as the app ticks places
+ * ({@link RenameClasses}), and prints its counts, "rename" first.
  */
 public final class MeaningOracle {
 	private static final String MESA = "/opt/homebrew/bin/glsl_compiler";
@@ -36,6 +40,7 @@ public final class MeaningOracle {
 			"\\(declare \\([^)]*\\) \\S+ ([A-Za-z_0-9@]+)\\)");
 	private static final Pattern NAME = Pattern.compile(
 			"[A-Za-z_][A-Za-z_0-9]*(@\\d+)?");
+	private static final Pattern LOCAL = Pattern.compile("\\bL\\d+\\b");
 
 	/** A text and what it is called. */
 	record Case(String name, String text) {
@@ -103,6 +108,12 @@ public final class MeaningOracle {
 				Whole whole = new Whole(c.text());
 				String verdict = judge(whole, work, totals);
 				totals.merge(verdict.split(":")[0], 1, Integer::sum);
+				String renames = renames(c.name(), c.text(),
+						whole.compiled.env.version, work, totals);
+				totals.merge("rename " + renames.split(":")[0], 1, Integer::sum);
+				if (renames.startsWith("WRONG")) {
+					System.out.println(c.name() + ": rename " + renames);
+				}
 				writer.println("case " + c.name() + " " +
 						DirectiveOracle.sha(c.text()) + " " +
 						DirectiveOracle.sha(reading(whole)) + " " + verdict);
@@ -133,6 +144,13 @@ public final class MeaningOracle {
 				totals.merge("other " + verdict.split(":")[0], 1, Integer::sum);
 				if (verdict.startsWith("WRONG")) {
 					System.out.println(file + ": " + verdict);
+				}
+				String renames = renames(file.toString(), text, version, work,
+						totals);
+				totals.merge("rename other " + renames.split(":")[0], 1,
+						Integer::sum);
+				if (renames.startsWith("WRONG")) {
+					System.out.println(file + ": rename " + renames);
 				}
 			}
 		}
@@ -274,6 +292,142 @@ public final class MeaningOracle {
 					1, Integer::sum);
 		}
 		return "agrees";
+	}
+
+	// What Rename does to a text: every class it ticks gets a new name,
+	// all at once; "agrees" if Mesa compiles that to the same program,
+	// "refused" if Mesa does not compile the text, else "WRONG" and the
+	// class.
+	private static String renames(String name, String text, int version,
+			File work, Map<String, Integer> totals) throws Exception {
+		String before = mesa(work, text, version);
+		if (before == null) {
+			return "refused";
+		}
+		List<int[]> classes = RenameClasses.of(text, totals);
+		Map<Integer, String> edits = new TreeMap<>();
+		Map<Integer, Integer> ends = new HashMap<>();
+		Map<String, String> back = new HashMap<>();
+		for (int k = 0; k < classes.size(); ++k) {
+			int[] one = classes.get(k);
+			String old = text.substring(one[0], one[1]);
+			back.put(old + "_R" + k, old);
+			for (int i = 0; i < one.length; i += 2) {
+				edits.put(one[i], old + "_R" + k);
+				ends.put(one[i], one[i + 1]);
+			}
+		}
+		totals.merge("rename classes", classes.size(), Integer::sum);
+		totals.merge("rename names", edits.size(), Integer::sum);
+		String original = judged(before, Map.of());
+		String renamed = mesa(work, replace(text, edits, ends),
+				version);
+		if (!original.equals(judged(renamed, back))) {
+			// Which class: each by itself.
+			for (int[] one : classes) {
+				Map<Integer, String> alone = new TreeMap<>();
+				for (int i = 0; i < one.length; i += 2) {
+					alone.put(one[i], edits.get(one[i]));
+				}
+				String mutant = mesa(work, replace(text, alone,
+						ends), version);
+				if (!original.equals(judged(mutant, back))) {
+					return "WRONG: " + text.substring(one[0], one[1]) +
+							" on line " + line(text, one[0]);
+				}
+			}
+			return "WRONG: the classes together";
+		}
+		// The judge must see a wrong rename: leave one place of a class
+		// of several as it was, in up to three classes.
+		int tried = 0;
+		for (int[] one : classes) {
+			if (one.length < 4 || tried == 3) {
+				continue;
+			}
+			++tried;
+			Map<Integer, String> wrong = new TreeMap<>(edits);
+			wrong.remove(one[one.length - 2]);
+			String mutant = mesa(work, replace(text, wrong, ends),
+					version);
+			totals.merge("rename wrong tried", 1, Integer::sum);
+			boolean seen = !original.equals(judged(mutant, back));
+			totals.merge(seen ? "rename wrong Mesa saw"
+					: "rename wrong Mesa did not see", 1, Integer::sum);
+			if (!seen) {
+				System.out.println(name + ": not seen: " + text.substring(
+						one[one.length - 2], one[one.length - 1]) +
+						" left on line " + line(text, one[one.length - 2]));
+			}
+		}
+		return "agrees";
+	}
+
+	// The IR as canon gives it, null for none, but with a function of
+	// its own for each signature, the functions in an order of their
+	// own and their variables numbered in each: Mesa puts the signatures
+	// of a name together where the name is first declared, and renaming
+	// one overload, as Rename may, takes it out of them.
+	private static String judged(String dump, Map<String, String> back) {
+		if (dump == null) {
+			return null;
+		}
+		List<String> functions = new ArrayList<>();
+		StringBuilder rest = new StringBuilder();
+		StringBuilder function = null;
+		for (String line : canon(bySignature(dump), back).split("\n")) {
+			if (line.startsWith("( function ")) {
+				function = new StringBuilder();
+				functions.add(null);
+			} else if (line.startsWith("(")) {
+				function = null;
+			}
+			(function != null && !line.equals(")") ? function : rest)
+					.append(line).append('\n');
+			if (function != null) {
+				functions.set(functions.size() - 1, function.toString());
+			}
+		}
+		for (int i = 0; i < functions.size(); ++i) {
+			Map<String, String> own = new HashMap<>();
+			Matcher m = LOCAL.matcher(functions.get(i));
+			StringBuilder sb = new StringBuilder();
+			while (m.find()) {
+				if (!own.containsKey(m.group())) {
+					own.put(m.group(), "L" + own.size());
+				}
+				m.appendReplacement(sb, own.get(m.group()));
+			}
+			functions.set(i, m.appendTail(sb).toString());
+		}
+		java.util.Collections.sort(functions);
+		return rest + String.join("", functions);
+	}
+
+	// The IR with a function of its own for each signature, without the
+	// blank lines between them.
+	private static String bySignature(String dump) {
+		StringBuilder split = new StringBuilder();
+		String function = null;
+		for (String line : dump.split("\n")) {
+			if (line.isBlank()) {
+				continue;
+			} else if (line.startsWith("( function ")) {
+				function = line;
+				continue;
+			} else if (function != null && line.equals(")")) {
+				function = null;
+				continue;
+			} else if (function != null && line.startsWith("  (signature")) {
+				split.append(function).append('\n');
+			}
+			split.append(line).append('\n');
+		}
+		return split.toString();
+	}
+
+	private static int line(String text, int offset) {
+		return text.substring(0, offset).split("\n", -1).length;
 	}
 
 	private static Meanings.Declared root(

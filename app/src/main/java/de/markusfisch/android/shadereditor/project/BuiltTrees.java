@@ -4,6 +4,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -224,6 +226,61 @@ public final class BuiltTrees {
 	 */
 	public Definition definition(Place name) {
 		return definition(name.file, name.line, name.start, name);
+	}
+
+	/**
+	 * Return which of places a rename of the name at places[asked]
+	 * changes, by index; meanings are what the places mean, null for
+	 * nothing known. Those are the places that mean what it means
+	 * there, and with them those that mean a declaration one of them
+	 * means, as a name in a macro's text that means two. None where it
+	 * cannot be told exactly: the name at asked, or at one of those,
+	 * may mean something else as well, being maybe the language's, or
+	 * what a program cannot tell; a place is a guess, as in an arm an
+	 * #if the device decides may compile; or a declaration is written
+	 * at none of places, so that a rename cannot reach it. Then doubt
+	 * is the place that says why, else -1.
+	 */
+	public static Together together(List<Place> places,
+			List<Definition> meanings, int asked) {
+		Set<Integer> together = new TreeSet<>();
+		if (asked < 0 || !exact(meanings.get(asked))) {
+			return new Together(together, asked);
+		}
+		for (int i = 0; i < places.size(); ++i) {
+			if (meanings.get(i) != null && meanings.get(i).guess) {
+				return new Together(together, i);
+			}
+		}
+		Set<Place> declared = new HashSet<>(meanings.get(asked).places);
+		for (boolean grew = true; grew; ) {
+			grew = false;
+			for (int i = 0; i < places.size(); ++i) {
+				Definition meaning = meanings.get(i);
+				if (meaning == null || together.contains(i) ||
+						Collections.disjoint(meaning.places, declared)) {
+					continue;
+				} else if (!exact(meaning)) {
+					return new Together(Set.of(), i);
+				}
+				together.add(i);
+				grew |= declared.addAll(meaning.places);
+			}
+		}
+		for (int i : together) {
+			declared.remove(places.get(i));
+		}
+		return declared.isEmpty() ? new Together(together, -1)
+				: new Together(Set.of(), asked);
+	}
+
+	/** What a rename changes, see {@link #together}. */
+	public record Together(Set<Integer> places, int doubt) {
+	}
+
+	private static boolean exact(Definition meaning) {
+		return meaning != null && meaning.why == null && !meaning.guess &&
+				!meaning.orLanguage;
 	}
 
 	private Definition definition(ProjectPath file, int line, int column,

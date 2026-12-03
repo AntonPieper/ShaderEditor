@@ -352,16 +352,18 @@ public class ShaderTreeTest {
 	@Test
 	public void whatANameMeansByWhereItIsWritten() {
 		String text = "#define K 3\n#define USE (a + K)\n#ifdef K\nfloat a;\n" +
-				"#endif\n#undef K\nfloat f(float a) { return USE; }\n" +
+				"#endif\n#line K\n#undef K\nfloat f(float a) { return USE; }\n" +
 				"float g() { return USE + sin(K) + b; }\n#if 0\nfloat c;\n#endif\n";
 		ShaderTree tree = ShaderTree.read(text);
 		// The a of the macro's text: the parameter in f, the global in g.
 		assertEquals("DECLARED " + text.indexOf("a) {") + ", DECLARED " +
 				text.indexOf("a;"), meanings(tree, text.indexOf("a + K")));
-		// K where it is defined, asked for and undefined.
+		// K where it is defined, asked for, expanded in #line and
+		// undefined.
 		String k = "MACRO " + text.indexOf("K 3");
 		assertEquals(k, meanings(tree, text.indexOf("K 3")));
 		assertEquals(k, meanings(tree, text.indexOf("K\nfloat")));
+		assertEquals(k, meanings(tree, text.indexOf("K\n#undef")));
 		assertEquals(k, meanings(tree, text.indexOf("K\nfloat f")));
 		// Behind its #undef it is a name like any other, also the K of
 		// the macro's text where the macro is invoked.
@@ -453,13 +455,13 @@ public class ShaderTreeTest {
 		int vector = text.indexOf("pick(vec2");
 		int two = text.indexOf("pick(float x, float y)");
 		int last = text.indexOf("pick(float x) {");
-		// The name in a head is that head.
-		assertEquals("DECLARED " + first, meanings(tree, first));
+		// The name in a head is that head; a prototype and the
+		// definition with its parameters, names apart, are one function:
+		// the prototype's name and a call mean the definition, also one
+		// that comes later.
+		assertEquals("DECLARED " + last, meanings(tree, first));
 		assertEquals("DECLARED " + vector, meanings(tree, vector));
 		assertEquals("DECLARED " + last, meanings(tree, last));
-		// A prototype and the definition with its parameters, names
-		// apart, are one function: a call means the definition, also
-		// one that comes later.
 		assertEquals("DECLARED " + last, meanings(tree, text.indexOf("pick(1.0);")));
 		// Which of the forms with one parameter is meant, the types
 		// would say: all of them. With no form that fits, every one.

@@ -767,6 +767,16 @@
 	<string name="uses_untold">Cannot tell what %1$s means here</string>
 	<string name="uses_unbuilt">Cannot tell what the places mean until the shader\'s files fit together.</string>
 	<string name="a11y_use_meaning">%1$s. %2$s</string>
+	<string name="rename_not_compiled">Nothing is ticked: %1$s is not compiled here.</string>
+	<string name="rename_guess">Nothing is ticked: what %1$s means depends on an #if the device decides.</string>
+	<string name="rename_built_in">Nothing is ticked: %1$s may be the built-in one.</string>
+	<string name="rename_untold">Nothing is ticked: cannot tell which places mean the same %1$s.</string>
+	<plurals name="rename_left_out">
+		<item quantity="one">%1$d place that may mean %2$s too is not ticked.</item>
+		<item quantity="few">%1$d places that may mean %2$s too are not ticked.</item>
+		<item quantity="many">%1$d places that may mean %2$s too are not ticked.</item>
+		<item quantity="other">%1$d places that may mean %2$s too are not ticked.</item>
+	</plurals>
 	<string name="a11y_collapsed">Collapsed</string>
 	<string name="a11y_expanded">Expanded</string>
 	<string name="uses_new_name">New name</string>
