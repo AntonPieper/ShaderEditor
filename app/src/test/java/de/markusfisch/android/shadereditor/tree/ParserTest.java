@@ -405,7 +405,7 @@ public class ParserTest {
 	// The items that no macro has a part in: where each starts and ends
 	// in the text, and the tokens that may be broken; of functions only
 	// the bodies, unless every token of any item may be.
-	private static List<int[]> items(Whole whole, boolean anywhere) {
+	static List<int[]> items(Whole whole, boolean anywhere) {
 		List<int[]> items = new ArrayList<>();
 		Piece piece = whole.piece;
 		for (int i = 0; i < piece.items.length; i += 3) {
@@ -432,7 +432,7 @@ public class ParserTest {
 	// ways of: deleted, doubled, replaced by punctuation, everything up
 	// to the last token cut off, the last token deleted. Null if that
 	// changes nothing. cut gets where the text changes.
-	private static String broken(Whole whole, int[] item, Random random,
+	static String broken(Whole whole, int[] item, Random random,
 			int ways, int[] cut) {
 		Piece piece = whole.piece;
 		int token = item[2] + 1 + random.nextInt(item[3] - item[2] - 2);

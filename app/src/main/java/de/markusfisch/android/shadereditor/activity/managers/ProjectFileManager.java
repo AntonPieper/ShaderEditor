@@ -37,6 +37,7 @@ import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.Tap;
 import de.markusfisch.android.shadereditor.opengl.Tuning;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
+import de.markusfisch.android.shadereditor.project.BuiltTrees;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.Library;
 import de.markusfisch.android.shadereditor.project.OpenProject;
@@ -104,6 +105,13 @@ public final class ProjectFileManager {
 
 		/** Return the OpenGL ES major it compiles for, 0 while unknown. */
 		int glesVersion();
+
+		/**
+		 * Return whether error is of the last report, and that is of
+		 * the build of preparation.
+		 */
+		boolean reported(@Nullable Preparation preparation,
+				@NonNull ProjectDiagnostic error);
 	}
 
 	// How long the finger rests before a constant is built again.
@@ -455,12 +463,15 @@ public final class ProjectFileManager {
 			// Delivered only for the texts as they are now.
 			ProjectPath at = now.getPath();
 			int gles = glesVersion();
-			editor.setBuilt(prepared.trees() != null
-							? prepared.trees().off(at, gles)
-							: null,
-					prepared.texts().get(at),
-					prepared.again(project, at, gles));
+			BuiltTrees trees = prepared.trees();
 			Preparation preparation = prepared.preparation();
+			// Only for what the build of these trees reported.
+			BuiltTrees.Located located = trees == null ? null : error ->
+					engine.reported(preparation, error)
+							? trees.located(at, error.line(), gles) : null;
+			editor.setBuilt(trees != null ? trees.off(at, gles) : null,
+					prepared.texts().get(at), prepared.again(project, at, gles),
+					located);
 			if (goesOn && preparation != null) {
 				engine.continuePlan(preparation, now.getQuality(),
 						Arrays.asList(key, project.running()), List.of(),
@@ -792,7 +803,7 @@ public final class ProjectFileManager {
 		OpenProject.Build last = build;
 		if (shown != null && last != null &&
 				!last.holds(shown.getProject(), shown.getPath())) {
-			editor.setBuilt(null, null, null);
+			editor.setBuilt(null, null, null, null);
 		}
 	}
 

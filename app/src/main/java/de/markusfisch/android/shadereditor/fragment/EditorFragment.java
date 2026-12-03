@@ -516,9 +516,10 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 
 	/** See SourceEditor.setBuilt. */
 	public void setBuilt(@Nullable List<Integer> off, @Nullable Text text,
-			@Nullable BuiltTrees.Again again) {
+			@Nullable BuiltTrees.Again again,
+			@Nullable BuiltTrees.Located located) {
 		if (editor != null) {
-			editor.setBuilt(off, text, again);
+			editor.setBuilt(off, text, again, located);
 		}
 	}
 

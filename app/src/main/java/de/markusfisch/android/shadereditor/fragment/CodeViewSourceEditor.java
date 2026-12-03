@@ -113,6 +113,10 @@ final class CodeViewSourceEditor implements SourceEditor {
 	// The last build's run for another text, and the text asked for last.
 	@Nullable
 	private BuiltTrees.Again again;
+	// Where the last build's trees place its errors, in the text it read.
+	@Nullable
+	private BuiltTrees.Located located;
+	private Text builtText;
 	private final AtomicReference<Text> asked = new AtomicReference<>();
 	// Clears stale lines STALE_MILLIS after the edit that made them stale.
 	private final Runnable distrust = this::distrust;
@@ -607,12 +611,29 @@ final class CodeViewSourceEditor implements SourceEditor {
 	@Override
 	public void markErrors() {
 		marks.set(document.revision(), errors);
+		// The first error, if the compiler of the build reported it and
+		// the text is the one the build read; and the line as shown up to
+		// the place is the line it compiled (a pasted BOM is not).
+		for (ProjectDiagnostic error : errors) {
+			if (error.severity() == ProjectDiagnostic.Severity.ERROR) {
+				BuiltTrees.Place at = located != null && error.fromCompiler() &&
+						document.text() == builtText ? located.at(error) : null;
+				if (at != null && document.text().line(at.line())
+						.regionMatches(0, at.code(), 0, at.end())) {
+					marks.locate(error.line() - 1, at.line(), at.start(), at.end());
+				}
+				break;
+			}
+		}
 		view.marksChanged();
 	}
 
 	@Override
 	public void setBuilt(@Nullable List<Integer> off, @Nullable Text text,
-			@Nullable BuiltTrees.Again again) {
+			@Nullable BuiltTrees.Again again,
+			@Nullable BuiltTrees.Located located) {
+		this.located = located;
+		builtText = text;
 		boolean set = off != null && text != null && dimmed.set(text, off);
 		if (!set) {
 			dimmed.clear();

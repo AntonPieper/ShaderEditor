@@ -625,9 +625,9 @@ Raw tokens of a branch that is not compiled are marked OFF, and the tokens of a 
 - A word that only starts an item outside functions (`uniform`, `varying`, `attribute`, `layout`, and in 3.00 `in`, `out` and the interpolation words) means the same.
 - Otherwise nothing is skipped for a token that is missing, and a token that fits nowhere is skipped alone. Outside functions, what starts no item is skipped up to where an item ends or must start.
 
-**It needs no table of names.** Whether a name is a type shows in the text: two names in a row are a declaration, a name before `(` is called (a function or a struct's constructor; the difference is not syntax), and outside functions a name before `;` is a type (`S;` declares nothing, and a compiler takes it). So the tree of an item depends on its tokens alone, unless it ends by recovery: then it has also looked at tokens behind its end, as at the head of the function it stops before. That is what lets a piece of the tree be read by itself (9.4), which counts what was looked at.
+**It needs no table of names.** Whether a name is a type shows in the text: two names in a row are a declaration, a name before `(` is called (a function or a struct's constructor; the difference is not syntax), and outside functions a name before `;`, or before brackets and `;`, is a type (`S;` and `S[2];` declare nothing, and a compiler takes them; so it takes `float[2];` in a body of 3.00). A name after `precision` and its qualifier is a type as well: a type of an extension, as `sampler3D` of `GL_OES_texture_3D`, is a name in GLSL ES 1.00. So the tree of an item depends on its tokens alone, unless it ends by recovery: then it has also looked at tokens behind its end, as at the head of the function it stops before. That is what lets a piece of the tree be read by itself (9.4), which counts what was looked at.
 
-Statements, expressions and structs nest at most 100 deep; what is deeper is skipped token by token. A whole shader of calls in calls is read on a stack of 256 KB. What it does with names the parser writes down as steps, in order (`Names`): a scope opens or closes, a token declares a variable, a function, a struct or a field, a token is used as a type, a value, a call or a member of the value of an earlier step.
+Statements, expressions and structs nest at most 100 deep; what is deeper is skipped token by token. Valid text can reach that, so those ERROR nodes are counted apart (`Piece.deep`): a limit of this parser, not a sign that the text is wrong. (Before stage 3a's fix round they were plain ERROR nodes.) A whole shader of calls in calls is read on a stack of 256 KB. What it does with names the parser writes down as steps, in order (`Names`): a scope opens or closes, a token declares a variable, a function, a struct or a field, a token is used as a type, a value, a call or a member of the value of an earlier step.
 
 **What a name means** follows from those steps and the rules of the language (`Meanings`): the nearest declaration around the place that stands before it; a variable is declared behind its initializer; a member is the field of the struct of its value, through variables, calls, fields, indexing and `?:`. Only a function or a struct is called, and only a struct is a type: a variable named `step` does not take the calls of `step(…)`.
 
@@ -795,3 +795,53 @@ So no number the old walk called constant correctly is free now, and the tree ca
 The script itself judges the tree alone, on a sample of 3,000 numbers of all of them (the same on every run): constant and Mesa refuses 198, constant and Mesa takes 749 (directive lines tuning never offers, and Appendix A), free and Mesa takes 1,781, not compiled and Mesa takes 268, free and Mesa refuses 4.
 
 **Cost.** On a desktop JVM, for a file of 2,000 lines (48 KB): the walk took 0.57 ms for each number tried; the tree takes 2.7 ms for each program that compiles the file (1.55 ms to make the text the driver gets, `CompiledSource`, and 1.05 ms to read it), once for each build that tries a new uniform, on the worker after the preparation. A drag sets uniforms and builds nothing; a constant's build when the finger rests tries no uniform and reads no tree.
+
+### 9.10 The consumer: errors at the token
+
+When the driver refuses a build, the new editor underlines where the trees place the error (EDITOR.md 14, rule 8). The driver's message stays the message; the trees add only a place, and only for an error the driver reported.
+
+**Where.** `ShaderTree.firstError` is the first ERROR or MISSING node of a text: the first token an ERROR node skips, or, for a MISSING node, the empty place right behind the token before it (where a `;`, `)` or `}` that is missing belongs). Of an ERROR and a MISSING node at one place, the ERROR's token, which is what does not fit. It is read with the build's trees, on the worker (`BuiltTrees.of`). Nothing, and so what is shown today, where:
+
+- the token comes through a macro, its text or an argument of its invocation;
+- the text has a directive that was not read as written (an `#if` left open, an `#endif` without `#if`, an invocation not closed, a wrong number of arguments, `#` or `##`): a compiler may refuse that first, and it has no token to stand at;
+- a `#line` is compiled, or may be: it renumbers the lines a compiler reports;
+- a condition only the driver decides, or a macro it may change, anywhere in the text: the driver may read another arm than the tree. But for an `#if` that only chooses the default precision, before any code of its piece: each arm holds whole `precision` statements and no directive but conditionals, as the template's `#ifdef GL_FRAGMENT_PRECISION_HIGH`, so the text reads the same with either;
+- the parser reached its limit of depth (9.3): valid text may do that.
+
+**For which error.** `BuiltTrees.located(file, line, gles)` takes the line of the first error the driver reported in the file shown, and answers only if every program that compiles that line on the device's OpenGL ES has its first node written in that file, at or before that line, and at the same place. A program in which the line is surely off (its off lines, 9.2) has no say; one that compiles the line twice (a file included twice) answers nothing, as which of the two the driver meant cannot be told. It is asked only for an error read from the compiler's log (`ProjectDiagnostic.fromCompiler`), not for one the app refuses the build with (a target the device lacks, `FTIME_PERIOD`), and only for the newest report of the build whose trees these are (`ShaderEngine.reported`): an older result never takes a newer build's place. The editor then compares the line as shown, up to the end of the place, with the line as it was compiled: where they differ (a byte order mark pasted in front; any conversion that changes the line before the place) nothing is placed. A line a backslash continues counts as the line it continues, as Mesa counts it (Mesa numbers `3.0` in `float a = 1.0 + \`⏎`2.0 3.0;` with the first line, and the lines after it as they are). A node behind the driver's line, in another file, or one where programs differ is an error the driver did not report first: nothing is placed.
+
+**Checked against Mesa** (`tools/tree/errors.sh`, `ErrorOracle`): every text Mesa compiles of the recorded cases (174) and of the libretro corpus (256 GLSL ES texts, `DEFINE=FRAGMENT`) is broken as the study broke them (seed 7, twelve times each): one function's body in one of five ways (a token deleted, doubled, replaced by punctuation, the body cut off up to its last token, the last token deleted), and one token anywhere in one of three. Mesa gives the line of its first error and the column of its token; the tree gives `firstError`. "At the break" is from the end of the token before the change to the start of the token after it.
+
+| | Body broken, recorded | Body broken, corpus | Token anywhere, recorded | Token anywhere, corpus |
+| --- | --- | --- | --- | --- |
+| Broken texts Mesa refuses | 1,626 | 882 | 1,790 | 1,969 |
+| The place on Mesa's line | 1,131 | 628 | 1,395 | 1,209 |
+| … before it | 342 | 192 | 37 | 24 |
+| … after it | **0** | **0** | **0** | **0** |
+| A node, no place (a macro, a directive not read as written, a condition or macro the driver decides, the limit of depth) | 50 | 9 | 55 | 42 |
+| No node (the break left valid syntax: a type error, an undeclared name) | 103 | 53 | 303 | 694 |
+| The place at the break | 1,319 of 1,473 | 726 of 820 | 1,336 of 1,432 | 1,168 of 1,233 |
+| The place at Mesa's token (an ERROR's token, or the token behind a MISSING node) | 907 | 232 | 1,259 | 962 |
+
+Before stage 3a's fix round, which added the conditions and macros the driver decides and the limit of depth to what places nothing, the place was on Mesa's line 1,142, 628, 1,421 and 1,251 times, and at the break 4,626 times of 5,045 (now 4,549 of 4,958). Without the exception for a choice of precision, which the template and 22 bundled samples make, it would be 1,891 of 2,063: nothing would be placed in a shader made from the template.
+
+"Before" is mostly a `}` that is missing: the place is behind the last statement of the function, where Mesa complains only at the `{` of the next one, or at the end of the text. Before the rule about directives, 6 texts placed an error behind Mesa's line: the body was cut off with the `#endif` of an `#if` in it, and Mesa's first error is "Unterminated #if" at that line; before the rule about continued lines, 6 more: a name continued by a backslash, which Mesa counts on its first line.
+
+**Where recovery reads otherwise.** The place is not at the break in 409 of the 4,958 placed (154, 94, 96 and 65 above): the parser recovers into another reading than the one the text was broken from. `invariant uv` with its `;` deleted before a `uniform` underlines `uv`, and a `}` deleted puts the gap behind a later global instead of behind the function's last statement. It is the cost of any recovering parser; the place still stands at or before the driver's line. No one simple rule was found that removes such a class without moving places that are at the break now, so it is left.
+
+What it cannot see: the generator breaks syntax, so a type error with a syntax error after it (which a driver that checks as it parses reports first) is not produced; nor are drivers whose messages or line numbers differ from Mesa's, a `#line`, or an include (the cases are whole programs; `BuiltTreesTest` covers an error in an included file).
+
+**The semicolon fix, compared** (the same texts, each without one `;` at a time, up to twelve per text, seed 7; the lexer's guess, `MissingSemicolon`, is given the message a driver of the `'x' : syntax error` kind writes for Mesa's token, as Mesa's own words name no token; a MISSING `;` node is the tree's first node, at or before Mesa's line, where a `;` put in leaves no node there; "shown" is the engine's rule: the trial compiles, or its first error is on a later line):
+
+| | Recorded | Corpus |
+| --- | --- | --- |
+| Texts with a `;` deleted that Mesa refuses | 1,280 | 2,900 |
+| The lexer's guess proposes the deleted place, Mesa compiles it so | 888 | 1,330 |
+| A MISSING `;` node proposes the deleted place, Mesa compiles it so | 1,202 | 2,661 |
+| A MISSING `;` node proposes another place (Mesa refuses it so) | 17 | 0 |
+| Shown by both | 874 | 1,245 |
+| Shown by the node only | 328 | 1,416 |
+| Shown by the guess only | 14 | 85 |
+
+Where only the guess is right, the tree places nothing for a condition or a macro the driver decides (since the fix round), or the `;` belongs behind a macro's invocation (`vec4 C = TEX( 0, 0)`⏎), whose last token comes out of the macro, and in texts with a directive not read as written; and three shapes the parser reads otherwise (`invariant uv` without its `;` before `uniform`, `S` alone before `float;`, `uniform VEC(k)`). The semicolon fix itself still reads the lexer's guess: it runs in the engine for every build, the release build and today's editor included, and moving it is a decision of its own.
+||||||| 5c52e6c9b
