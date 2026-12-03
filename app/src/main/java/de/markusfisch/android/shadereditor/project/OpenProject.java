@@ -2039,10 +2039,11 @@ public final class OpenProject {
 			if (to.contains(reached.get(i))) {
 				return true;
 			}
-			for (ProjectPath named : names.getOrDefault(reached.get(i),
-					List.of())) {
-				if (!reached.contains(named)) {
-					reached.add(named);
+			List<ProjectPath> named = names.get(reached.get(i));
+			for (ProjectPath one : named != null ? named
+					: List.<ProjectPath>of()) {
+				if (!reached.contains(one)) {
+					reached.add(one);
 				}
 			}
 		}
