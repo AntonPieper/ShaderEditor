@@ -55,7 +55,6 @@ public final class RenameClasses {
 			}
 			List<WordPlaces.Place> code = new ArrayList<>();
 			List<BuiltTrees.Place> places = new ArrayList<>();
-			List<BuiltTrees.Definition> meanings = new ArrayList<>();
 			for (WordPlaces.Place place : WordPlaces.in("main.frag",
 					Text.of(text), word)) {
 				if (!place.comment()) {
@@ -63,9 +62,10 @@ public final class RenameClasses {
 					places.add(new BuiltTrees.Place(main, place.line(),
 							place.column(), place.column() + word.length(),
 							place.code()));
-					meanings.add(trees.definition(places.get(places.size() - 1)));
 				}
 			}
+			List<BuiltTrees.Definition> meanings = BuiltTrees.meanings(
+					List.of(trees), places);
 			boolean[] asked = new boolean[code.size()];
 			for (int i = 0; i < code.size(); ++i) {
 				if (asked[i]) {

@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.tree;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -93,13 +94,22 @@ public final class ShaderTree {
 	static int[] written(Piece[] pieces, int k, int i) {
 		CompiledTokens tokens = pieces[k].tokens;
 		int raw = tokens.raw[i];
-		if (raw >= 0) {
-			return new int[]{k, raw};
-		}
-		int[] line = inForce(pieces, tokens.macro[-1 - raw], k, tokens.via[i]);
-		return line == null ? new int[]{k, tokens.via[i]} : new int[]{line[0],
-				pieces[line[0]].definitions[line[1]].bodyAt +
-						tokens.bodyIndex[-1 - raw]};
+		int[] text = raw >= 0 ? null : text(pieces, tokens.macro[-1 - raw],
+				tokens.bodyIndex[-1 - raw], k, tokens.via[i]);
+		return text != null ? text : new int[]{k, raw >= 0 ? raw
+				: tokens.via[i], 0};
+	}
+
+	/**
+	 * Where token index of the text of macro name is written before raw
+	 * token before of piece k: the piece, the raw token and 1 if that is
+	 * a guess, as {@link #inForce} has it; null if no #define is in force.
+	 */
+	private static int[] text(Piece[] pieces, int name, int index, int k,
+			int before) {
+		int[] line = inForce(pieces, name, k, before);
+		return line == null ? null : new int[]{line[0],
+				pieces[line[0]].definitions[line[1]].bodyAt + index, line[2]};
 	}
 
 	/**
@@ -234,9 +244,10 @@ public final class ShaderTree {
 					// A line the token is on, else one in its gap, which
 					// ends the code before a directive line.
 					boolean on = end < 0 || start <= end;
-					off.set(line++, !raw.is(t, RawTokens.UNDECIDED) &&
-							raw.is(t, on || !raw.is(t, RawTokens.DIRECTIVE)
-									? RawTokens.OFF : RawTokens.OFF_BEFORE));
+					off.set(line++, on || !raw.is(t, RawTokens.DIRECTIVE)
+							? raw.is(t, RawTokens.OFF) &&
+									!raw.is(t, RawTokens.UNDECIDED)
+							: raw.is(t, RawTokens.OFF_BEFORE));
 					next = end < 0 ? Integer.MAX_VALUE : end + 1;
 				}
 			}
@@ -354,13 +365,104 @@ public final class ShaderTree {
 		return meanings;
 	}
 
-	/** Return where the name that starts at offset ends, else -1. */
-	public int nameEnd(int offset) {
-		int k = Math.max(0, pieceAt(offset));
-		RawTokens raw = pieces[k].raw;
-		int r = tokenAt(raw, offset - starts[k]);
-		return r >= 0 && isName(raw, r) && raw.start[r] == offset - starts[k]
-				? starts[k] + raw.end[r] : -1;
+	/**
+	 * A name written in the text, from start to end, and what it means
+	 * there; null for a word of a directive that reads no names, as
+	 * #extension. A name that goes on behind a line continuation is
+	 * written from its first character to its last.
+	 */
+	public static final class Reference {
+		public final int start;
+		public final int end;
+		public final Meaning meaning;
+
+		Reference(int start, int end, Meaning meaning) {
+			this.start = start;
+			this.end = end;
+			this.meaning = meaning;
+		}
+	}
+
+	/**
+	 * Every place the name word is written, with what it means there as
+	 * {@link #meanings} says it, in one pass over the reading: once for
+	 * every place where it is compiled (a name in a macro's text where
+	 * the macro is invoked), every time the directives used it, and for
+	 * its #define and #undef lines; and once, as not compiled, for each
+	 * other place it is written.
+	 */
+	public List<Reference> references(String word) {
+		int symbol = symbols.of(word, 0, word.length());
+		List<Reference> found = new ArrayList<>();
+		BitSet[] told = new BitSet[pieces.length];
+		for (int k = 0; k < pieces.length; ++k) {
+			told[k] = new BitSet();
+		}
+		for (int k = 0; k < pieces.length; ++k) {
+			Piece piece = pieces[k];
+			for (int i = 0; i < piece.tokens.size; ++i) {
+				if (piece.tokens.symbol[i] != symbol) {
+					continue;
+				}
+				int at = piece.tokens.via[i] >= 0 ? piece.tokens.via[i]
+						: piece.tokens.raw[i];
+				int[] written = written(pieces, k, i);
+				List<Meaning> meanings = new ArrayList<>();
+				compiled(k, i, written[2] != 0 || doubted(piece, at) ||
+						piece.raw.is(at, RawTokens.UNDECIDED), meanings);
+				refer(written, meanings, told, found);
+			}
+			for (int i = 0; i < piece.uses.length; i += 4) {
+				int at = piece.uses[i];
+				int as = piece.uses[i + 3];
+				int[] written = piece.uses[i + 1] >= 0
+						? new int[]{k, piece.uses[i + 1], 0}
+						: text(pieces, -1 - piece.uses[i + 1], piece.uses[i + 2], k, at);
+				if (written == null ||
+						pieces[written[0]].raw.symbol[written[1]] != symbol) {
+					continue;
+				}
+				boolean used = (as & Preprocessor.GUESS) != 0 || written[2] != 0;
+				refer(written, List.of((as & Preprocessor.MACRO) != 0
+						? macro(inForce(pieces, symbol, k, at), used)
+						: new Meaning((as & Preprocessor.LANGUAGE) != 0
+								? Meaning.Kind.LANGUAGE
+								: Meaning.Kind.NOT_DECLARED, 0, 0, used)),
+						told, found);
+			}
+		}
+		for (int k = 0; k < pieces.length; ++k) {
+			RawTokens raw = pieces[k].raw;
+			for (int r = 0; r < raw.size; ++r) {
+				if (raw.symbol[r] != symbol || !isName(raw, r) || told[k].get(r)) {
+					continue;
+				}
+				// A #define or #undef line's name, or the text of a
+				// macro that is compiled nowhere it is invoked.
+				boolean macro = false;
+				for (Macro m : pieces[k].definitions) {
+					macro |= m.nameAt == r || (m.bodyAt >= 0 &&
+							r >= m.bodyAt && r < m.bodyAt + m.body.length);
+				}
+				refer(new int[]{k, r}, macro || !raw.is(r, RawTokens.DIRECTIVE) ||
+						raw.is(r, RawTokens.OFF) ? meanings(starts[k] + raw.start[r])
+						: Collections.singletonList(null), told, found);
+			}
+		}
+		return found;
+	}
+
+	// Adds what the name written at raw token written[1] of piece
+	// written[0] means, and marks it told.
+	private void refer(int[] written, List<Meaning> meanings, BitSet[] told,
+			List<Reference> found) {
+		told[written[0]].set(written[1]);
+		RawTokens raw = pieces[written[0]].raw;
+		int start = starts[written[0]];
+		for (Meaning meaning : meanings) {
+			found.add(new Reference(start + raw.start[written[1]],
+					start + raw.end[written[1]], meaning));
+		}
 	}
 
 	// Whether a token compiled at raw token at of piece may be other

@@ -669,6 +669,17 @@ public class ShaderTreeTest {
 				b
 				#endif
 				""");
+		// The gap before an #elif only the device decides is in the arm
+		// before it, which is decided.
+		assertOff("""
+				#if 0
+				X a
+				X
+				X // for devices with derivatives
+				#elif defined(GL_OES_standard_derivatives)
+				b
+				#endif
+				""");
 		assertOff("""
 				#ifdef GL_FRAGMENT_PRECISION_HIGH
 				high

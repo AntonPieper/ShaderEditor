@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -105,6 +106,42 @@ public final class BuiltTrees {
 			int generated = compiled.sourceMap().lines().size() -
 					plan.lines().size();
 			return plan.lines().get(n < plan.head() ? n : n - generated);
+		}
+
+		// Where the name from start to end of the compiled text is
+		// written in its file, of one that goes on behind a backslash
+		// the part in its first line; null in a line the engine wrote.
+		Place place(int start, int end) {
+			int n = Arrays.binarySearch(lineStarts, start);
+			n = n >= 0 ? n : -n - 2;
+			SourceLocation origin = compiled.sourceMap().lines().get(n);
+			if (origin.isGenerated()) {
+				return null;
+			}
+			int cut = compiled.text().substring(start, end).indexOf("\\\n");
+			String written = written(n);
+			return new Place(origin.file(), origin.line() - 1,
+					written.offsetByCodePoints(0, start - lineStarts[n]),
+					written.offsetByCodePoints(0, (cut < 0 ? end : start + cut) -
+							lineStarts[n]), written);
+		}
+
+		// Adds what each place of word in its files means here.
+		void index(String word, Map<Place, Told> index) {
+			for (ShaderTree.Reference reference : tree.references(word)) {
+				Place place = place(reference.start, reference.end);
+				if (place == null) {
+					continue;
+				}
+				Told told = index.get(place);
+				if (told == null) {
+					told = new Told();
+					index.put(place, told);
+				}
+				if (reference.meaning != null) {
+					told.add(this, reference.meaning);
+				}
+			}
 		}
 	}
 
@@ -212,23 +249,6 @@ public final class BuiltTrees {
 	}
 
 	/**
-	 * Return what the name means that is written in a 0-based line of
-	 * file at column.
-	 */
-	public Definition definition(ProjectPath file, int line, int column) {
-		return definition(file, line, column, null);
-	}
-
-	/**
-	 * Return what the name written at a place means, as at its start:
-	 * only where a program has the place's line as its code is and
-	 * reads one name from start to end there, else NO_NAME.
-	 */
-	public Definition definition(Place name) {
-		return definition(name.file, name.line, name.start, name);
-	}
-
-	/**
 	 * Return which of places a rename of the name at places[asked]
 	 * changes, by index; meanings are what the places mean, null for
 	 * nothing known. Those are the places that mean what it means
@@ -282,14 +302,12 @@ public final class BuiltTrees {
 		return meaning != null && meaning.why == null && !meaning.guess &&
 				!meaning.orLanguage;
 	}
-
-	private Definition definition(ProjectPath file, int line, int column,
-			Place name) {
-		Set<Place> places = new LinkedHashSet<>();
-		Why why = Why.NOT_COMPILED;
-		boolean guess = false;
-		boolean orLanguage = false;
-		boolean language = false;
+	/**
+	 * Return what the name means that is written in a 0-based line of
+	 * file at column.
+	 */
+	public Definition definition(ProjectPath file, int line, int column) {
+		Told told = new Told();
 		for (Program program : programs) {
 			List<SourceLocation> origins = program.compiled.sourceMap().lines();
 			for (int n = 0; n < origins.size(); ++n) {
@@ -305,38 +323,94 @@ public final class BuiltTrees {
 				if (at > program.lineStarts[n + 1] - 1 - program.lineStarts[n]) {
 					continue;
 				}
-				int offset = program.lineStarts[n] + at;
-				String written = program.written(n);
-				if (name != null && (!written.equals(name.code) ||
-						program.tree.nameEnd(offset) != program.lineStarts[n] +
-								written.codePointCount(0, name.end))) {
-					why = worse(why, Why.NO_NAME);
-					continue;
-				}
-				List<Meaning> meanings = program.tree.meanings(offset);
+				List<Meaning> meanings = program.tree.meanings(
+						program.lineStarts[n] + at);
 				if (meanings.isEmpty()) {
-					why = worse(why, Why.NO_NAME);
+					told.why = worse(told.why, Why.NO_NAME);
 				}
 				for (Meaning meaning : meanings) {
-					guess |= meaning.guess;
-					orLanguage |= meaning.orLanguage;
-					Why reason = switch (meaning.kind) {
-						case DECLARED, MACRO -> place(program, meaning, places);
-						case LANGUAGE -> Why.LANGUAGE;
-						case NOT_DECLARED -> program.tree.isBroken()
-								? Why.BROKEN : Why.NOT_DECLARED;
-						case NOT_READ, DECLARED_TWICE -> Why.BROKEN;
-						case UNKNOWN_TYPE -> Why.UNKNOWN_TYPE;
-						default -> Why.NOT_COMPILED;
-					};
-					why = worse(why, reason);
-					language |= reason == Why.LANGUAGE;
+					told.add(program, meaning);
 				}
 			}
 		}
-		return new Definition(new ArrayList<>(places), places.isEmpty() ||
-				worse(why, Why.LANGUAGE) != Why.LANGUAGE ? why : null, guess,
-				orLanguage || (language && !places.isEmpty()));
+		return told.definition();
+	}
+
+	/**
+	 * Return what the names written at places mean in the programs of
+	 * builds, in their order, read in one pass over each program for
+	 * each word the places spell; null for a place that tells nothing,
+	 * as a word of #extension. A place no program compiles is not
+	 * compiled; one in a file a program compiles where it reads no name
+	 * as the place has it is NO_NAME, as in a comment.
+	 */
+	public static List<Definition> meanings(List<BuiltTrees> builds,
+			List<Place> places) {
+		Map<Place, Told> index = new HashMap<>();
+		Set<ProjectPath> compiled = new HashSet<>();
+		Set<String> words = new HashSet<>();
+		for (Place place : places) {
+			words.add(place.code.substring(place.start, place.end));
+		}
+		for (BuiltTrees build : builds) {
+			for (Program program : build.programs) {
+				for (SourceLocation origin : program.compiled.sourceMap().lines()) {
+					compiled.add(origin.isGenerated() ? null : origin.file());
+				}
+				for (String word : words) {
+					program.index(word, index);
+				}
+			}
+		}
+		List<Definition> meanings = new ArrayList<>();
+		for (Place place : places) {
+			Told told = index.get(place);
+			meanings.add(told != null ? told.any ? told.definition() : null
+					: new Definition(
+					List.of(), compiled.contains(place.file) ? Why.NO_NAME
+					: Why.NOT_COMPILED, false, false));
+		}
+		return meanings;
+	}
+
+	// What the meanings of a name add up to, in every program and at
+	// every place it is compiled.
+	private static final class Told {
+		final Set<Place> places = new LinkedHashSet<>();
+		Why why = Why.NOT_COMPILED;
+		boolean guess;
+		boolean orLanguage;
+		boolean language;
+		boolean any;
+
+		void add(Program program, Meaning meaning) {
+			any = true;
+			guess |= meaning.guess;
+			orLanguage |= meaning.orLanguage;
+			Why reason = switch (meaning.kind) {
+				case DECLARED, MACRO -> {
+					Place place = program.place(meaning.start, meaning.end);
+					if (place != null) {
+						places.add(place);
+					}
+					yield place == null ? Why.LANGUAGE : null;
+				}
+				case LANGUAGE -> Why.LANGUAGE;
+				case NOT_DECLARED -> program.tree.isBroken()
+						? Why.BROKEN : Why.NOT_DECLARED;
+				case NOT_READ, DECLARED_TWICE -> Why.BROKEN;
+				case UNKNOWN_TYPE -> Why.UNKNOWN_TYPE;
+				default -> Why.NOT_COMPILED;
+			};
+			why = worse(why, reason);
+			language |= reason == Why.LANGUAGE;
+		}
+
+		Definition definition() {
+			return new Definition(new ArrayList<>(places), places.isEmpty() ||
+					worse(why, Why.LANGUAGE) != Why.LANGUAGE ? why : null,
+					guess, orLanguage || (language && !places.isEmpty()));
+		}
 	}
 
 	/**
@@ -374,8 +448,9 @@ public final class BuiltTrees {
 				}
 			}
 			// Declared only where the conversion wrote: the app has it.
-			return new Definition(places, places.isEmpty() && asked.why == null
-					? Why.LANGUAGE : asked.why, asked.guess, asked.orLanguage);
+			return new Definition(places, places.isEmpty() &&
+					!asked.places.isEmpty() ? Why.LANGUAGE : asked.why,
+					asked.guess, asked.orLanguage);
 		}
 		return new Definition(List.of(), Why.CONVERTED, false, false);
 	}
@@ -387,29 +462,6 @@ public final class BuiltTrees {
 				Why.NOT_DECLARED, Why.UNKNOWN_TYPE, Why.BROKEN);
 		return a == null ? b : b == null ? a
 				: order.indexOf(a) >= order.indexOf(b) ? a : b;
-	}
-
-	// Adds the place of a declaration, unless it is in a line the
-	// engine wrote: then the app has the name.
-	private static Why place(Program program, Meaning meaning,
-			Set<Place> places) {
-		int n = Arrays.binarySearch(program.lineStarts, meaning.start);
-		n = n >= 0 ? n : -n - 2;
-		SourceLocation origin = program.compiled.sourceMap().lines().get(n);
-		if (origin.isGenerated()) {
-			return Why.LANGUAGE;
-		}
-		// Of a name that goes on in the next line behind a backslash,
-		// the part in its first line.
-		int cut = program.compiled.text().substring(meaning.start, meaning.end)
-				.indexOf("\\\n");
-		int end = cut < 0 ? meaning.end : meaning.start + cut;
-		String written = program.written(n);
-		places.add(new Place(origin.file(), origin.line() - 1,
-				written.offsetByCodePoints(0, meaning.start - program.lineStarts[n]),
-				written.offsetByCodePoints(0, end - program.lineStarts[n]),
-				written));
-		return null;
 	}
 
 	// Where each line of a text starts, and the text's length last.

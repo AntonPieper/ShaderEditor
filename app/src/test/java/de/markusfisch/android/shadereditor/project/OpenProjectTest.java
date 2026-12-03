@@ -173,29 +173,26 @@ public class OpenProjectTest {
 	}
 
 	// Uses asks what the names at many places mean at once, in their
-	// order; it is always answered, with null where it cannot be told,
-	// so that the list it waits for shows.
+	// order, of the texts it found them in: an edit meanwhile does not
+	// change what they are told.
 	@Test
-	public void namesAtPlacesMeanWhatTheTextsNowSay() throws IOException {
+	public void namesAtPlacesMeanWhatTheTextsTheyWereFoundInSay()
+			throws IOException {
 		String main = "void main() { gl_FragColor = vec4(shade()); }";
 		write("main.frag", "#include \"lib.glsl\"\n" + main + "\n");
 		write("lib.glsl", "float shade() { return 1.0; }\n");
 		OpenProject project = open();
+		Document opened = document(project, "lib.glsl");
+		OpenProject.FolderTexts folder = await(project::folderTexts);
 		BuiltTrees.Place lib = new BuiltTrees.Place(path("lib.glsl"), 0, 6,
 				11, "float shade() { return 1.0; }");
-		List<BuiltTrees.Definition> meanings = await(done -> project.meanings(
-				BuiltinNames.ALL, List.of(new BuiltTrees.Place(
-						path("main.frag"), 1, 34, 39, main), lib), done));
+		List<BuiltTrees.Place> places = List.of(new BuiltTrees.Place(
+				path("main.frag"), 1, 34, 39, main), lib);
+		opened.replace(0, 0, Text.of("// more\n"));
+		List<BuiltTrees.Definition> meanings = await(done -> project.uses(
+				BuiltinNames.ALL, folder, folder.texts(), places, done));
 		assertEquals(List.of(lib), meanings.get(0).places());
 		assertEquals(List.of(lib), meanings.get(1).places());
-
-		Document opened = document(project, "lib.glsl");
-		Object[] late = {List.of()};
-		project.meanings(BuiltinNames.ALL, List.of(lib),
-				found -> late[0] = found);
-		opened.replace(0, 0, Text.of("// more\n"));
-		settle();
-		assertNull(late[0]);
 	}
 
 	// A file another app changed shows what storage has once it is

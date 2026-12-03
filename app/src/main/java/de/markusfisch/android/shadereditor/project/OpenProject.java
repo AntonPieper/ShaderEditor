@@ -1969,26 +1969,29 @@ public final class OpenProject {
 	}
 
 	/**
-	 * Tell done what the names written at places mean in what runs, in
-	 * their order, as {@link BuiltTrees#definition(BuiltTrees.Place)}
-	 * says it, read as definition reads them. done gets null when
-	 * nothing runs or what runs cannot be put together, or when a text
-	 * changes before the answer: it is always called.
+	 * Tell done what the names written at places in texts mean in what
+	 * runs, in their order, as {@link BuiltTrees#meanings} says it. The
+	 * trees are read from texts, and from folder for every other file,
+	 * so the places and what they mean are of one moment. done gets
+	 * null when nothing runs or what runs cannot be put together.
 	 */
-	public void meanings(Builtins builtins, List<BuiltTrees.Place> places,
+	public void uses(Builtins builtins, FolderTexts folder,
+			Map<ProjectPath, Text> texts, List<BuiltTrees.Place> places,
 			Callback<List<BuiltTrees.Definition>> done) {
-		int generation = this.generation;
-		Edited edited = new Edited(snapshot(), journaled());
 		ProjectPath entry = running;
+		ProjectFiles files = path -> {
+			Text text = texts.get(path);
+			return text == null ? folder.files().read(path)
+					: new Content(text.toString().getBytes(
+							StandardCharsets.UTF_8), "uses");
+		};
 		worker.execute(() -> {
-			BuiltTrees read = trees(builtins, entry, edited, generation);
-			List<BuiltTrees.Definition> meanings = read == null ? null
-					: new ArrayList<>();
-			for (int i = 0; read != null && i < places.size(); ++i) {
-				meanings.add(read.definition(places.get(i)));
-			}
-			main.execute(() -> done.done(generation == this.generation
-					? meanings : null));
+			RenderPlan plan = entry == null ? null : Preparation.prepare(
+					files, entry, ProjectLimits.DEFAULT, builtins).plan();
+			List<BuiltTrees.Definition> meanings = plan == null ? null
+					: BuiltTrees.meanings(List.of(BuiltTrees.of(plan, trees)),
+							places);
+			main.execute(() -> done.done(meanings));
 		});
 	}
 
@@ -2008,11 +2011,13 @@ public final class OpenProject {
 
 	/**
 	 * The texts of the folder's GLSL files as the editor has them, by
-	 * path, the files each names as its language reads them, and how
-	 * many files or folders could not be read.
+	 * path, the files each names as its language reads them, how many
+	 * files or folders could not be read, and the project as it was
+	 * when they were asked for, which a build of them reads.
 	 */
 	public record FolderTexts(Map<ProjectPath, Text> texts,
-			Map<ProjectPath, List<ProjectPath>> names, int unread) {
+			Map<ProjectPath, List<ProjectPath>> names, int unread,
+			ProjectFiles files) {
 	}
 
 	/**
@@ -2066,7 +2071,7 @@ public final class OpenProject {
 			}
 			int count = unread;
 			main.execute(() -> done.done(new FolderTexts(texts, names,
-					count)));
+					count, files)));
 		});
 	}
 
