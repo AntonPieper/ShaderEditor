@@ -122,6 +122,21 @@ public class DriverLogTest {
 	}
 
 	@Test
+	public void aLineInTheMessageStaysInTheMessage() {
+		// A compiled "#error see 1:6: x" on line 5, in each format read.
+		for (String log : List.of(
+				"ERROR: 0:5: #error see 1:6: x",
+				"WARNING: 0:5: #error see 1:6: x",
+				"0:5(1): preprocessor error: #error see 1:6: x",
+				"0:5(1): error: #error see 1:6: x",
+				"0(5) : error C0000: #error see 1:6: x")) {
+			ProjectDiagnostic diagnostic = single(log, null);
+			assertEquals(log, 5, diagnostic.line());
+			assertEquals(log, "#error see 1:6: x", diagnostic.message());
+		}
+	}
+
+	@Test
 	public void unfamiliarFormatIsKeptRaw() {
 		String log = "Info log for /tmp/typo.frag:";
 		ProjectDiagnostic error = single(log, null);
