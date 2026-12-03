@@ -49,6 +49,11 @@ public final class BuiltTrees {
 		}
 	}
 
+	/** Where the trees place an error a driver reported on a 1-based line. */
+	public interface Located {
+		Place at(int line);
+	}
+
 	/**
 	 * A name in a file: its 0-based line, where it starts and ends in
 	 * it, and the line as it is written.
@@ -100,9 +105,10 @@ public final class BuiltTrees {
 			boolean orLanguage) {
 	}
 
-	// The compiled lines of a program that are surely not compiled.
+	// The compiled lines of a program that are surely not compiled, and
+	// where its first error is (ShaderTree.firstError).
 	private record Program(RenderPlan.Program plan, CompiledSource compiled,
-			ShaderTree tree, int[] lineStarts, BitSet off) {
+			ShaderTree tree, int[] lineStarts, BitSet off, int[] error) {
 		// Compiled line n as it is written in its file. The engine's
 		// own lines stand behind the head.
 		String written(int n) {
@@ -179,7 +185,8 @@ public final class BuiltTrees {
 					? ShaderTree.read(text) : old.tree.edit(text);
 			built.programs.add(new Program(program, compiled, tree,
 					same ? old.lineStarts : lineStarts(text),
-					same ? old.off : tree.offLines()));
+					same ? old.off : tree.offLines(),
+					same ? old.error : tree.firstError()));
 		}
 		return built;
 	}
@@ -247,6 +254,46 @@ public final class BuiltTrees {
 			}
 		}
 		return off != null ? new ArrayList<>(off) : List.of();
+	}
+
+	/**
+	 * Return where the trees place the error a driver reported on a
+	 * 1-based line of file: the first ERROR or MISSING node of every
+	 * program that compiles the line on OpenGL ES glesVersion, if it is
+	 * the same in all and written in file at or before the line; else
+	 * null, as the driver may have refused what no tree can see.
+	 */
+	public Place located(ProjectPath file, int line, int glesVersion) {
+		Place found = null;
+		for (Program program : programs) {
+			List<SourceLocation> origins = program.compiled.sourceMap().lines();
+			int last = -1;
+			for (int n = 0; n < origins.size(); ++n) {
+				SourceLocation origin = origins.get(n);
+				last = !origin.isGenerated() && origin.file().equals(file) &&
+						origin.line() == line ? n : last;
+			}
+			if (last < 0 || !CompiledSource.compiles(program.compiled.version(),
+					glesVersion)) {
+				continue;
+			}
+			int[] error = program.error;
+			Place place = error == null ? null : program.place(error[0], error[1]);
+			int at = error == null ? 0 : Arrays.binarySearch(program.lineStarts,
+					error[0]);
+			// A compiler counts a line a backslash continues as the first.
+			at = at >= 0 ? at : -at - 2;
+			while (at > 0 && program.compiled.text().startsWith("\\\n",
+					program.lineStarts[at] - 2)) {
+				--at;
+			}
+			if (place == null || !place.file().equals(file) || at > last ||
+					(found != null && !found.equals(place))) {
+				return null;
+			}
+			found = place;
+		}
+		return found;
 	}
 
 	/**

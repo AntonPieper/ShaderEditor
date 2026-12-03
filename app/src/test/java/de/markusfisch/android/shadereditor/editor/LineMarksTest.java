@@ -56,6 +56,30 @@ public class LineMarksTest {
 		assertEquals(-1, marks.lineOf(1, "z"));
 	}
 
+	// The token the trees place an error at moves with edits of other
+	// lines, goes once its line or the error's is edited, and goes with
+	// the next result.
+	@Test
+	public void theLocatedTokenMovesUntilItsLineIsEdited() {
+		Document document = new Document(Text.of(TEXT));
+		LineMarks marks = new LineMarks(document);
+		marks.set(document.revision(), List.of(error(3)));
+		marks.locate(2, 1, 1, 2);
+		document.replace(0, 0, Text.of("\n"));
+		assertArrayEquals(new int[]{3, 2, 1, 2}, marks.located());
+		int d3 = document.text().lineStart(4);
+		document.replace(d3, d3 + 1, Text.of("x"));
+		assertArrayEquals(new int[]{3, 2, 1, 2}, marks.located());
+		int b1 = document.text().lineStart(2);
+		document.replace(b1 + 1, b1 + 2, Text.of("x"));
+		assertEquals(null, marks.located());
+		marks.locate(3, 3, 0, 0);
+		document.replace(b1, b1, Text.of("x"));
+		assertArrayEquals(new int[]{3, 3, 0, 0}, marks.located());
+		marks.set(document.revision(), List.of(error(4)));
+		assertEquals(null, marks.located());
+	}
+
 	// The missing ';' lives as long as the first error's marks: it moves
 	// with edits elsewhere, is changed by an edit on its line, and goes
 	// with the next build's result.

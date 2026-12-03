@@ -205,9 +205,26 @@ public final class ShaderTree {
 			if (piece.errors + piece.missing > 0) {
 				return true;
 			}
+		}
+		return misread(false);
+	}
+
+	// Whether a directive was not read as written, and with lines, a
+	// #line is compiled or may be, which renumbers the lines.
+	private boolean misread(boolean lines) {
+		for (Piece piece : pieces) {
 			for (int i = 1; i < piece.doubts.length; i += 2) {
 				if (piece.doubts[i] != Preprocessor.UNDECIDED_CONDITION &&
 						piece.doubts[i] != Preprocessor.GUESSED_MACRO) {
+					return true;
+				}
+			}
+			RawTokens raw = piece.raw;
+			for (int i = 1; lines && i < raw.size; ++i) {
+				if (raw.symbol[i] == Words.LINE && raw.symbol[i - 1] == Words.HASH &&
+						raw.is(i - 1, RawTokens.LINE_START) &&
+						raw.is(i - 1, RawTokens.DIRECTIVE) &&
+						(!raw.is(i, RawTokens.OFF) || raw.is(i, RawTokens.UNDECIDED))) {
 					return true;
 				}
 			}
@@ -256,6 +273,44 @@ public final class ShaderTree {
 			}
 		}
 		return off;
+	}
+
+	/**
+	 * Where the first ERROR or MISSING node stands in the text: the
+	 * first token an ERROR node skips, from its start to its end, or,
+	 * for a MISSING node, the empty range right behind the token before
+	 * it. Null for none, for a token that comes through a macro, in a
+	 * text with a directive that was not read as written, which a
+	 * compiler may refuse first, and in one that compiles a #line, which
+	 * renumbers the lines it reports.
+	 */
+	public int[] firstError() {
+		for (int k = 0; k < pieces.length; ++k) {
+			Piece piece = pieces[k];
+			Nodes nodes = piece.nodes;
+			// Of an ERROR and a MISSING node at one place, the token the
+			// ERROR skips is what does not fit.
+			int first = Integer.MAX_VALUE;
+			for (int i = 0; i < nodes.size; ++i) {
+				if (nodes.kind[i] == Nodes.ERROR || nodes.kind[i] == Nodes.MISSING) {
+					first = Math.min(first, nodes.first[i] * 2 +
+							(nodes.kind[i] == Nodes.MISSING ? 1 : 0));
+				}
+			}
+			if (first == Integer.MAX_VALUE) {
+				continue;
+			}
+			int token = (first >> 1) - (first & 1);
+			int raw = token < 0 || token >= piece.tokens.size ||
+					piece.tokens.via[token] >= 0 ? -1 : piece.tokens.raw[token];
+			if (raw < 0 || misread(true)) {
+				return null;
+			}
+			int end = starts[k] + piece.raw.end[raw];
+			return (first & 1) == 1 ? new int[]{end, end}
+					: new int[]{starts[k] + piece.raw.start[raw], end};
+		}
+		return null;
 	}
 
 	/**

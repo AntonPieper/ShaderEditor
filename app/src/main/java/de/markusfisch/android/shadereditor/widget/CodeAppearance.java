@@ -44,6 +44,10 @@ final class CodeAppearance {
 	// Of the bar and the number of a line with an error.
 	final int markColor;
 	final float markWidth;
+	// Of the wavy line under the token the syntax trees place an error
+	// at, in markColor: how high it is, and each of its strokes as wide.
+	final Paint wavePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+	final float wave;
 	// Of the row under a line that shows the messages of its errors,
 	// whose text is in markColor.
 	final TextPaint rowPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
@@ -168,6 +172,10 @@ final class CodeAppearance {
 		fixLineGap = res.getDimensionPixelSize(R.dimen.editor_fix_line_gap);
 		caretWidth = res.getDimension(R.dimen.editor_caret_width);
 		underline = res.getDimension(R.dimen.editor_composing_underline);
+		wave = res.getDimension(R.dimen.editor_error_wave);
+		wavePaint.setStyle(Paint.Style.STROKE);
+		wavePaint.setStrokeWidth(underline);
+		wavePaint.setColor(markColor);
 		padding = res.getDimension(R.dimen.editor_padding);
 		paint.setTypeface(Typeface.MONOSPACE);
 		paint.setTextSize(res.getDimension(R.dimen.editor_text_size));

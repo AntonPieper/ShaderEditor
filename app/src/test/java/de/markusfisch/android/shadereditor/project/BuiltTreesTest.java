@@ -478,6 +478,28 @@ public class BuiltTreesTest {
 		return sb.toString();
 	}
 
+	// Where the first ERROR or MISSING node stands, if it is at or
+	// before the line the driver named, in that file.
+	@Test
+	public void anErrorIsPlacedAtTheFirstNodeAtOrBeforeTheDriversLine() {
+		BuiltTrees trees = build(MAIN.replace("radius);", "radius)"), SHAPES, null);
+		// The driver names the line after the missing ';'.
+		assertEquals("main.frag:10:55-55", located(trees, "main.frag", 12));
+		assertEquals("main.frag:10:55-55", located(trees, "main.frag", 11));
+		assertEquals("null", located(trees, "main.frag", 10));
+		assertEquals("null", located(trees, "lib/shapes.glsl", 3));
+		trees = build(MAIN, SHAPES.replace("- r;", "- r"), null);
+		assertEquals("lib/shapes.glsl:2:21-21", located(trees, "lib/shapes.glsl", 4));
+		assertEquals("null", located(trees, "main.frag", 11));
+		assertEquals("null", located(build(MAIN, SHAPES, null), "main.frag", 11));
+	}
+
+	private static String located(BuiltTrees trees, String file, int line) {
+		BuiltTrees.Place place = trees.located(path(file), line, 3);
+		return place == null ? "null" : place.file() + ":" + place.line() + ":" +
+				place.start() + "-" + place.end();
+	}
+
 	private static ProjectPath path(String path) {
 		return ProjectPath.parse(path).value();
 	}

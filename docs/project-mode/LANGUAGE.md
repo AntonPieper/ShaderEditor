@@ -744,3 +744,46 @@ Rename ticks by meaning (stage 2, PR 3), from the same call: `BuiltTrees.uses(bu
 Mesa judges the rename as it judges the meanings: `RenameClasses` reads each case as the one file of a project and asks the rename at every place of a name not yet in a class, as the sheet would. `MeaningOracle` judges **each class on its own**: the text with that class given a new name against the text as it is, by Mesa's IR (one function per signature, so that renaming one overload compares) and, where the text links with a plain vertex shader, by linking. It then leaves one place of up to three classes of a case as it was, which Mesa must see. Each case's verdict is recorded in `tree/mesa.txt` (`rename AGREES` and the like), and `MeaningsOracleTest` fails on a recorded `WRONG`. On the 174 cases Mesa compiles it agrees on every text, 0 WRONG, with 2,134 classes and 5,851 names renamed. Mesa sees 424 of 434 wrong renames; the 10 it does not see leave a place where the program comes out the same: an `#undef` with no use of the macro behind it, `0 * defined(AA)`, an `#ifdef MODE` whose two arms declare the same `int x;`. Asked at each place, Rename ticks nothing at 580 places that are not compiled, 780 that may be the language's (swizzles, `GL_ES`, `__VERSION__`, the engine's `SHADER_EDITOR`; a call that may be the built-in function), 1,129 it cannot tell (a guess, a word of a directive), 594 global names of app uniforms, and 3 not written as one name (the three continuation probes).
 
 Before the fix round the judge renamed every class of a case at once, so that a wrong class could hide behind another, and nothing was recorded; it counted 2,463 classes and 6,564 names. Of the 329 classes fewer, 116 are the engine's `#define SHADER_EDITOR 1`, a line the case texts hold and no file of a folder does, now refused as the language's; 210 are in the 71 cases with global names of app uniforms (`time`, `resolution`, `mouse`, …), which a rename would cut off from their values; 3 are not dropped but joined: a `#define` the same as the one in force goes on with its macro (9.2), so its two lines are one class. On the 256 GLSL ES texts of the libretro corpus Mesa compiles (`DEFINE=FRAGMENT`), this judge agrees on every text, 0 WRONG, with 11,040 classes and 41,920 names renamed, and sees 768 of 768 wrong renames.
+
+### 9.8 The consumer: errors at the token
+
+When the driver refuses a build, the new editor underlines where the trees place the error (EDITOR.md 14, rule 8). The driver's message stays the message; the trees add only a place, and only for an error the driver reported.
+
+**Where.** `ShaderTree.firstError` is the first ERROR or MISSING node of a text: the first token an ERROR node skips, or, for a MISSING node, the empty place right behind the token before it (where a `;`, `)` or `}` that is missing belongs). Of an ERROR and a MISSING node at one place, the ERROR's token, which is what does not fit. It is read with the build's trees, on the worker (`BuiltTrees.of`). Nothing, and so what is shown today, where:
+
+- the token comes through a macro, its text or an argument of its invocation;
+- the text has a directive that was not read as written (an `#if` left open, an `#endif` without `#if`, an invocation not closed, a wrong number of arguments, `#` or `##`): a compiler may refuse that first, and it has no token to stand at;
+- a `#line` is compiled, or may be: it renumbers the lines a compiler reports.
+
+**For which error.** `BuiltTrees.located(file, line, gles)` takes the line of the first error the driver reported in the file shown, and answers only if every program that compiles that line on the device's OpenGL ES has its first node written in that file, at or before that line, and at the same place. A line a backslash continues counts as the line it continues, as Mesa counts it (Mesa numbers `3.0` in `float a = 1.0 + \`⏎`2.0 3.0;` with the first line, and the lines after it as they are). A node behind the driver's line, in another file, or one where programs differ is an error the driver did not report first: nothing is placed.
+
+**Checked against Mesa** (`tools/tree/errors.sh`, `ErrorOracle`): every text Mesa compiles of the recorded cases (174) and of the libretro corpus (256 GLSL ES texts, `DEFINE=FRAGMENT`) is broken as the study broke them (seed 7, twelve times each): one function's body in one of five ways (a token deleted, doubled, replaced by punctuation, the body cut off up to its last token, the last token deleted), and one token anywhere in one of three. Mesa gives the line of its first error and the column of its token; the tree gives `firstError`. "At the break" is from the end of the token before the change to the start of the token after it.
+
+| | Body broken, recorded | Body broken, corpus | Token anywhere, recorded | Token anywhere, corpus |
+| --- | --- | --- | --- | --- |
+| Broken texts Mesa refuses | 1,626 | 882 | 1,790 | 1,969 |
+| The place on Mesa's line | 1,142 | 628 | 1,421 | 1,251 |
+| … before it | 346 | 196 | 37 | 24 |
+| … after it | **0** | **0** | **0** | **0** |
+| A node, no place (a macro, a directive not read as written) | 36 | 5 | 29 | 0 |
+| No node (the break left valid syntax: a type error, an undeclared name) | 102 | 53 | 303 | 694 |
+| The place at the break | 1,330 of 1,488 | 726 of 824 | 1,360 of 1,458 | 1,210 of 1,275 |
+| The place at Mesa's token (an ERROR's token, or the token behind a MISSING node) | 917 | 232 | 1,280 | 1,003 |
+
+"Before" is mostly a `}` that is missing: the place is behind the last statement of the function, where Mesa complains only at the `{` of the next one, or at the end of the text. Before the rule about directives, 6 texts placed an error behind Mesa's line: the body was cut off with the `#endif` of an `#if` in it, and Mesa's first error is "Unterminated #if" at that line; before the rule about continued lines, 6 more: a name continued by a backslash, which Mesa counts on its first line.
+
+What it cannot see: the generator breaks syntax, so a type error with a syntax error after it (which a driver that checks as it parses reports first) is not produced; nor are drivers whose messages or line numbers differ from Mesa's, a `#line`, or an include (the cases are whole programs; `BuiltTreesTest` covers an error in an included file).
+
+**The semicolon fix, compared** (the same texts, each without one `;` at a time, up to twelve per text, seed 7; the lexer's guess, `MissingSemicolon`, is given the message a driver of the `'x' : syntax error` kind writes for Mesa's token, as Mesa's own words name no token; a MISSING `;` node is the tree's first node, at or before Mesa's line, where a `;` put in leaves no node there; "shown" is the engine's rule: the trial compiles, or its first error is on a later line):
+
+| | Recorded | Corpus |
+| --- | --- | --- |
+| Texts with a `;` deleted that Mesa refuses | 1,280 | 2,900 |
+| The lexer's guess proposes the deleted place, Mesa compiles it so | 888 | 1,330 |
+| A MISSING `;` node proposes the deleted place, Mesa compiles it so | 1,219 | 2,783 |
+| A MISSING `;` node proposes another place (Mesa refuses it so) | 17 | 0 |
+| Shown by both | 879 | 1,313 |
+| Shown by the node only | 340 | 1,470 |
+| Shown by the guess only | 9 | 17 |
+
+Where only the guess is right, the `;` belongs behind a macro's invocation (`vec4 C = TEX( 0, 0)`⏎), whose last token comes out of the macro, and in texts with a directive not read as written; and three shapes the parser reads otherwise (`invariant uv` without its `;` before `uniform`, `S` alone before `float;`, `uniform VEC(k)`). The semicolon fix itself still reads the lexer's guess: it runs in the engine for every build, the release build and today's editor included, and moving it is a decision of its own.

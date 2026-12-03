@@ -37,6 +37,7 @@ import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.Tap;
 import de.markusfisch.android.shadereditor.opengl.Tuning;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
+import de.markusfisch.android.shadereditor.project.BuiltTrees;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.Library;
 import de.markusfisch.android.shadereditor.project.OpenProject;
@@ -455,11 +456,10 @@ public final class ProjectFileManager {
 			// Delivered only for the texts as they are now.
 			ProjectPath at = now.getPath();
 			int gles = glesVersion();
-			editor.setBuilt(prepared.trees() != null
-							? prepared.trees().off(at, gles)
-							: null,
-					prepared.texts().get(at),
-					prepared.again(project, at, gles));
+			BuiltTrees trees = prepared.trees();
+			editor.setBuilt(trees != null ? trees.off(at, gles) : null,
+					prepared.texts().get(at), prepared.again(project, at, gles),
+					trees != null ? line -> trees.located(at, line, gles) : null);
 			Preparation preparation = prepared.preparation();
 			if (goesOn && preparation != null) {
 				engine.continuePlan(preparation, now.getQuality(),
@@ -792,7 +792,7 @@ public final class ProjectFileManager {
 		OpenProject.Build last = build;
 		if (shown != null && last != null &&
 				!last.holds(shown.getProject(), shown.getPath())) {
-			editor.setBuilt(null, null, null);
+			editor.setBuilt(null, null, null, null);
 		}
 	}
 
