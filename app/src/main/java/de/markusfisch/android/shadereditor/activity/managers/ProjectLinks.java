@@ -448,10 +448,11 @@ final class ProjectLinks implements FileLinks {
 	@Override
 	public void uses(@NonNull OpenProject.FolderTexts folder,
 			@NonNull Map<ProjectPath, Text> texts,
-			@NonNull List<BuiltTrees.Place> places,
-			@NonNull FileTexts.Callback<List<BuiltTrees.Definition>> done) {
+			@NonNull List<BuiltTrees.Place> places, int anchor,
+			@NonNull FileTexts.Callback<BuiltTrees.Uses> done) {
 		if (project != null) {
-			project.uses(UniformTable.builtins(), folder, texts, places, done);
+			project.uses(UniformTable.builtins(), folder, texts, places,
+					anchor, done);
 		} else {
 			done.done(null);
 		}

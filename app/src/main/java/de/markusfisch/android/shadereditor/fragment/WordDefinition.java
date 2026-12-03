@@ -13,6 +13,7 @@ import androidx.core.view.WindowInsetsCompat;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -246,7 +247,7 @@ final class WordDefinition {
 				place.line() + 1, place.column(), null));
 		sheet.setOnDismiss(() -> view.post(() -> host.refocus(keyboard)));
 		sheet.show(new UsesSheet.Content(word, file, groups, 0, false, false,
-				null));
+				null, Set.of(), null));
 		String count = context.getResources().getQuantityString(
 				R.plurals.definitions, places.size(), places.size());
 		sheet.setCount(doubt == null ? count : count + ". " + doubt);

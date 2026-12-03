@@ -9,6 +9,7 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 import java.util.List;
+import java.util.Map;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.Document;
@@ -73,14 +74,17 @@ public class WordUsesTest {
 
 	@Test
 	public void aTextChangedSinceThePlacesWereFoundIsNoticed() {
-		Text found = Text.of(MAIN);
-		Document main = new Document(found);
-		assertTrue(WordUses.unchanged(List.of(main), List.of(found)));
+		Map<String, Text> found = Map.of("main.frag", Text.of(MAIN),
+				"lib.glsl", Text.of(LIB));
+		assertTrue(WordUses.unchanged(found, found));
 		// The same text again is no change.
-		assertTrue(WordUses.unchanged(List.of(main),
-				List.of(Text.of(MAIN))));
-		main.replace(0, 0, Text.of(" "));
-		assertFalse(WordUses.unchanged(List.of(main), List.of(found)));
+		assertTrue(WordUses.unchanged(found, Map.of("main.frag",
+				Text.of(MAIN), "lib.glsl", Text.of(LIB))));
+		// Any file that changed counts, also one with no place ticked.
+		assertFalse(WordUses.unchanged(found, Map.of("main.frag",
+				Text.of(MAIN), "lib.glsl", Text.of(LIB + " "))));
+		assertFalse(WordUses.unchanged(found, Map.of("main.frag",
+				Text.of(MAIN))));
 	}
 
 	@Test

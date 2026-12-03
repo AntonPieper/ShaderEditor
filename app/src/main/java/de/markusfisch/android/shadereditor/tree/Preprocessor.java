@@ -482,8 +482,10 @@ final class Preprocessor {
 	private void guessedMacro(int at) {
 		guessed = true;
 		doubt(at, GUESSED_MACRO);
-		maybe.add(out.size);
-		maybe.add(ANYTHING);
+		if (!numbering) {
+			maybe.add(out.size);
+			maybe.add(ANYTHING);
+		}
 	}
 
 	private void doubt(int index, int why) {
@@ -778,6 +780,9 @@ final class Preprocessor {
 			define(hash, hash + 2, end, undecided);
 		} else if (compiling && word == Words.UNDEF && hash + 2 < end) {
 			define(Macro.undefined(raw.symbol[hash + 2], hash + 2, undecided));
+		} else if (compiling && word == Words.LINE) {
+			// Its macros are expanded, as Mesa does: they are used there.
+			expand(hash + 2, end);
 		} else if (compiling && word == Words.VERSION && hash + 2 < end) {
 			long version = number(raw.symbol[hash + 2]);
 			if (version > 0 && version < Integer.MAX_VALUE) {
@@ -882,6 +887,36 @@ final class Preprocessor {
 			doubt(from - 2, UNDECIDED_CONDITION);
 		}
 		return value == null ? null : value ^ not;
+	}
+
+	// Whether the operands of a #line are expanded: they declare nothing.
+	private boolean numbering;
+
+	// Expands the macros of the tokens from to end, for what they use.
+	private void expand(int from, int end) {
+		ArrayDeque<Piece> input = new ArrayDeque<>();
+		for (int i = from; i < end; ++i) {
+			input.add(new Piece(raw.symbol[i], raw.kind[i], i, null, 0, -1,
+					null));
+		}
+		allowance = Math.min(budget - spent, INVOCATION);
+		List<Piece> out = new ArrayList<>();
+		numbering = true;
+		try {
+			for (Piece piece; (piece = input.pollFirst()) != null; ) {
+				step(piece, input, out);
+			}
+		} catch (TooLarge e) {
+			starved = true;
+			doubt(from - 2, TOO_LARGE);
+			// What was left as written may use any of its macros.
+			for (int i = from; i < end; ++i) {
+				if (env.macro(raw.symbol[i]) != null) {
+					use(i, i, 0, MACRO | GUESS);
+				}
+			}
+		}
+		numbering = false;
 	}
 
 	// The condition's tokens with its macros expanded, and where in

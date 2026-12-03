@@ -102,13 +102,14 @@ public interface FileLinks extends HostCompletion.Listing {
 
 	/**
 	 * Tell done what the names written at places in texts, read with
-	 * folder, mean in what runs, see {@link OpenProject#uses}; null
-	 * when that cannot be told.
+	 * folder, mean, and what a rename of the one at places[anchor]
+	 * changes, see {@link OpenProject#uses}; null when that cannot be
+	 * told.
 	 */
 	void uses(@NonNull OpenProject.FolderTexts folder,
 			@NonNull Map<ProjectPath, Text> texts,
-			@NonNull List<BuiltTrees.Place> places,
-			@NonNull FileTexts.Callback<List<BuiltTrees.Definition>> done);
+			@NonNull List<BuiltTrees.Place> places, int anchor,
+			@NonNull FileTexts.Callback<BuiltTrees.Uses> done);
 
 	/**
 	 * Bring the documents of paths into memory; done gets null once all

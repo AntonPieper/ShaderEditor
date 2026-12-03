@@ -19,7 +19,8 @@ import de.markusfisch.android.shadereditor.project.DirectiveOracle;
  * What the tree says the names of the cases of {@link MeaningOracle}
  * mean, against what Mesa's compiler did with them when
  * tools/tree/oracle.sh recorded it: Mesa agreed with every reading
- * that is recorded, and the tree still reads each case that way.
+ * that is recorded, and the tree still reads each case that way; and
+ * with every rename of one class that was recorded.
  */
 public class MeaningsOracleTest {
 	private static final String RERUN = ": run tools/tree/oracle.sh";
@@ -39,6 +40,10 @@ public class MeaningsOracleTest {
 			assertEquals(c.name() + " is read differently" + RERUN, parts[3],
 					DirectiveOracle.sha(MeaningOracle.reading(new Whole(c.text()))));
 			assertFalse(c.name() + ": " + parts[4], parts[4].startsWith("WRONG"));
+			assertTrue("No rename of " + c.name() + RERUN, record.size() > 1 &&
+					record.get(1).startsWith("rename "));
+			assertFalse(c.name() + ": " + record.get(1),
+					record.get(1).startsWith("rename WRONG"));
 			agreed += parts[4].equals("agrees") ? 1 : 0;
 		}
 		assertTrue("agreed: " + agreed, agreed > 100);

@@ -109,12 +109,15 @@ public class WordPlacesTest {
 		assertEquals("lib/radius.glsl", elsewhere.places().get(5).file());
 		assertEquals(WordPlaces.Group.Kind.COMMENTS, groups.get(2).kind());
 		assertEquals(List.of(2, 4), lines(groups.get(2).places()));
-		assertTrue(groups.get(0).kind().ticked());
-		assertFalse(elsewhere.kind().ticked());
-		assertFalse(groups.get(2).kind().ticked());
 		// Elsewhere has no name but a heading of its own.
 		assertNull(elsewhere.name());
 		assertTrue(elsewhere.headed());
+		// A file not connected to the shown one cannot reach the local.
+		groups = WordPlaces.group(places, "main.frag", null, ring,
+				Set.of("main.frag"));
+		assertEquals(List.of(2, 6, 7, 8, 15), lines(groups.get(1).places()));
+		assertEquals(WordPlaces.Group.Kind.OTHER, groups.get(2).kind());
+		assertEquals("lib/radius.glsl", groups.get(2).places().get(0).file());
 	}
 
 	@Test
@@ -170,11 +173,10 @@ public class WordPlacesTest {
 				"lib/sdf.glsl", null, connected);
 		List<String> names2 = new ArrayList<>();
 		for (WordPlaces.Group group : groups) {
-			names2.add(group.kind() + " " + group.name() + " " +
-					group.kind().ticked());
+			names2.add(group.kind() + " " + group.name());
 		}
-		assertEquals(List.of("FILE lib/sdf.glsl true", "FILE Rings.frag true",
-				"FILE blobs.glsl true", "OTHER null false"), names2);
+		assertEquals(List.of("FILE lib/sdf.glsl", "FILE Rings.frag",
+				"FILE blobs.glsl", "OTHER null"), names2);
 		assertEquals("Lone.frag", groups.get(3).places().get(0).file());
 		// Lone's own sdf is no name a rename there would clash with.
 		assertNull(WordPlaces.firstInScope(groups.get(3).places(),

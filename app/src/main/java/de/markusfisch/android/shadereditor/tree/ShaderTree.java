@@ -175,18 +175,21 @@ public final class ShaderTree {
 		 * of the shader or the one of the language that has its name.
 		 */
 		public final boolean orLanguage;
+		/** For DECLARED: whether it is a variable outside every function. */
+		public final boolean global;
 
 		Meaning(Kind kind, int start, int end, boolean guess) {
-			this(kind, start, end, guess, false);
+			this(kind, start, end, guess, false, false);
 		}
 
 		Meaning(Kind kind, int start, int end, boolean guess,
-				boolean orLanguage) {
+				boolean orLanguage, boolean global) {
 			this.kind = kind;
 			this.start = start;
 			this.end = end;
 			this.guess = guess;
 			this.orLanguage = orLanguage;
+			this.global = global;
 		}
 	}
 
@@ -444,10 +447,10 @@ public final class ShaderTree {
 				}
 				// A #define or #undef line's name, or the text of a
 				// macro that is compiled nowhere it is invoked; or a
-				// name of a condition not read.
+				// name of a condition or a #line not read.
 				boolean macro = directive == Words.IF ||
 						directive == Words.ELIF || directive == Words.IFDEF ||
-						directive == Words.IFNDEF;
+						directive == Words.IFNDEF || directive == Words.LINE;
 				for (Macro m : pieces[k].definitions) {
 					macro |= m.nameAt == r || (m.bodyAt >= 0 &&
 							r >= m.bodyAt && r < m.bodyAt + m.body.length);
@@ -500,11 +503,10 @@ public final class ShaderTree {
 						? head.definition : head, guess, d.orLanguage));
 			}
 			return;
-		} else if (d != null && d.definition != null &&
-				(d.at != j || d.token != i)) {
-			// A call of a prototype means the definition the text has
-			// for it, also one that comes later; the prototype's own
-			// name means itself.
+		} else if (d != null && d.definition != null) {
+			// A prototype, its own name as a call of it, means the
+			// definition the text has for it, also one that comes later:
+			// the two are one function.
 			d = d.definition;
 		}
 		meanings.add(d == null || d == Meanings.LANGUAGE
@@ -529,7 +531,7 @@ public final class ShaderTree {
 		return new Meaning(Meaning.Kind.DECLARED,
 				starts[at] + pieces[at].raw.start[raw],
 				starts[at] + pieces[at].raw.end[raw], guess ||
-				pieces[at].raw.is(raw, RawTokens.UNDECIDED), orLanguage);
+				pieces[at].raw.is(raw, RawTokens.UNDECIDED), orLanguage, d.global);
 	}
 
 	// The macro of a #define line, as {@link #inForce} gives it.
@@ -537,10 +539,19 @@ public final class ShaderTree {
 		if (line == null) {
 			return new Meaning(Meaning.Kind.NOT_COMPILED, 0, 0, guess);
 		}
+		// A #define like the one in force goes on with its macro.
+		for (int[] was; (was = inForce(pieces, name(line).name, line[0],
+				name(line).nameAt)) != null && name(was).expandsAs(name(line)); ) {
+			line = new int[]{was[0], was[1], line[2] | was[2]};
+		}
 		RawTokens raw = pieces[line[0]].raw;
 		int name = pieces[line[0]].definitions[line[1]].nameAt;
 		return new Meaning(Meaning.Kind.MACRO, starts[line[0]] + raw.start[name],
 				starts[line[0]] + raw.end[name], guess || line[2] != 0);
+	}
+
+	private Macro name(int[] line) {
+		return pieces[line[0]].definitions[line[1]];
 	}
 
 	private static boolean isName(RawTokens raw, int r) {

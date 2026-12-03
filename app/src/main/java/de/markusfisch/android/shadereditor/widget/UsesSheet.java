@@ -61,8 +61,10 @@ import de.markusfisch.android.shadereditor.project.BuiltTrees;
  * on a place goes there. Shown again, it keeps where it was scrolled to.
  * <p>
  * Rename turns the sheet into the rename: the name becomes a field,
- * each place a box, ticked where its group says so, and the button says
- * how many places change.
+ * each place a box, ticked where it means what the name at the caret
+ * means, and the button says how many places change. While the boxes
+ * are as they came, a note says why none is ticked, or how many that
+ * may mean it as well are not.
  */
 public final class UsesSheet {
 	/** What the sheet asks of whoever shows it. */
@@ -109,11 +111,15 @@ public final class UsesSheet {
 	 * @param meanings  what the name means at each place in code, by
 	 *                  place, empty when that cannot be told, or null
 	 *                  for places that say nothing of it
+	 * @param ticked    the places a rename changes unless told otherwise
+	 * @param refused   with none ticked, why, if that is known
 	 */
 	public record Content(@NonNull String word, @NonNull String shown,
 			@NonNull List<Group> groups, int unread, boolean glued,
 			boolean renamable,
-			@Nullable Map<WordPlaces.Place, BuiltTrees.Definition> meanings) {
+			@Nullable Map<WordPlaces.Place, BuiltTrees.Definition> meanings,
+			@NonNull Set<WordPlaces.Place> ticked,
+			@Nullable BuiltTrees.Refusal refused) {
 	}
 
 	/** Where the line is cut so that the name shows, see {@link #cut}. */
@@ -140,6 +146,11 @@ public final class UsesSheet {
 	};
 	@Nullable
 	private Content content;
+	// The notes of the content, and what renaming says of it, or null.
+	@NonNull
+	private String notes = "";
+	@Nullable
+	private String renameNote;
 	// Whether the sheet opens renaming.
 	private boolean renameFirst;
 
@@ -296,13 +307,13 @@ public final class UsesSheet {
 				places > 0) {
 			notes.add(context.getString(R.string.uses_unbuilt));
 		}
-		TextView note = view.findViewById(R.id.uses_note);
-		note.setText(String.join(" ", notes));
-		note.setVisibility(notes.isEmpty() ? View.GONE : View.VISIBLE);
+		this.notes = String.join(" ", notes);
+		renameNote = renameNote(context, content);
 		view.findViewById(R.id.uses_bar).setVisibility(content.renamable()
 				? View.VISIBLE
 				: View.GONE);
 		adapter.show(content);
+		note();
 		if (!dialog.isShowing()) {
 			dialog.show();
 			if (renameFirst && content.renamable()) {
@@ -342,6 +353,7 @@ public final class UsesSheet {
 				: View.GONE);
 		rename.setVisibility(renaming ? View.VISIBLE : View.GONE);
 		adapter.setRenaming(renaming);
+		note();
 		if (renaming && content != null) {
 			name.setText(content.word());
 			name.selectAll();
@@ -357,6 +369,73 @@ public final class UsesSheet {
 				keyboard.hide(WindowInsetsCompat.Type.ime());
 			}
 		}
+	}
+
+	// Shows the notes, and while renaming what it says of the places.
+	private void note() {
+		String said = adapter.renaming && renameNote != null &&
+				content != null && adapter.ticked.equals(content.ticked())
+				? (notes.isEmpty() ? "" : notes + " ") + renameNote
+				: notes;
+		TextView note = view.findViewById(R.id.uses_note);
+		note.setText(said);
+		note.setVisibility(said.isEmpty() ? View.GONE : View.VISIBLE);
+	}
+
+	/**
+	 * Return what renaming says of the places content ticks: why none
+	 * is, and on which line, or how many in code that is connected and
+	 * that may mean the word as well are not, as the trees cannot tell
+	 * what they mean; one that is the language's, as a swizzle, is not
+	 * one of them.
+	 */
+	@Nullable
+	static String renameNote(@NonNull Context context,
+			@NonNull Content content) {
+		Map<WordPlaces.Place, BuiltTrees.Definition> meanings =
+				content.meanings();
+		int code = 0;
+		int left = 0;
+		for (Group group : content.groups()) {
+			Group.Kind kind = group.kind();
+			if (meanings == null || kind == Group.Kind.OTHER ||
+					kind == Group.Kind.COMMENTS || kind == Group.Kind.LEFT) {
+				continue;
+			}
+			for (WordPlaces.Place place : group.places()) {
+				BuiltTrees.Definition d = meanings.get(place);
+				++code;
+				if (!content.ticked().contains(place) && (d == null ||
+						d.guess() || d.orLanguage() || (d.why() != null &&
+						d.why() != BuiltTrees.Why.LANGUAGE))) {
+					++left;
+				}
+			}
+		}
+		String word = content.word();
+		BuiltTrees.Refusal refused = content.refused();
+		if (code == 0) {
+			return null;
+		} else if (content.ticked().isEmpty() && refused != null) {
+			String file = refused.file().toString();
+			String line = refused.why() == BuiltTrees.Refused.UNREAD ? file
+					: file.equals(content.shown())
+					? context.getString(R.string.uses_line, refused.line() + 1)
+					: context.getString(R.string.rename_also_line,
+					refused.line() + 1, file);
+			return context.getString(switch (refused.why()) {
+				case NOT_COMPILED -> R.string.rename_not_compiled;
+				case BUILT_IN -> R.string.rename_built_in;
+				case UNWRITTEN -> R.string.rename_unwritten;
+				case APP_UNIFORM -> R.string.rename_app_uniform;
+				case UNREAD -> R.string.rename_unread;
+				default -> R.string.rename_untold;
+			}, word, line);
+		} else if (content.ticked().isEmpty()) {
+			return null;
+		}
+		return left == 0 ? null : context.getResources().getQuantityString(
+				R.plurals.rename_left_out, left, left, word);
 	}
 
 	// Says what is wrong with the name typed, or where it is written.
@@ -378,6 +457,7 @@ public final class UsesSheet {
 	}
 
 	private void countTicked() {
+		note();
 		int count = adapter.ticked.size();
 		rename.setText(view.getResources().getQuantityString(
 				R.plurals.uses_rename_places, count, count));
@@ -542,12 +622,10 @@ public final class UsesSheet {
 		private void show(@NonNull Content content) {
 			int last = 0;
 			ticked.clear();
+			ticked.addAll(content.ticked());
 			for (Group group : content.groups()) {
 				for (WordPlaces.Place place : group.places()) {
 					last = Math.max(last, place.line() + 1);
-				}
-				if (group.kind().ticked()) {
-					ticked.addAll(group.places());
 				}
 			}
 			digits = String.valueOf(last).length();

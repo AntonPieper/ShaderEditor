@@ -20,7 +20,8 @@ import de.markusfisch.android.shadereditor.syntax.Style;
  * forms with as many parameters is meant, the types of the arguments
  * say, and those are not worked out. A prototype and a definition
  * whose parameters are spelled alike, their names apart, are one
- * function, and a call means its definition.
+ * function, and a call means its definition. As for Mesa, "in" and a
+ * precision say nothing there: "in highp float x" is "float".
  *
  * Where an arm that is off may be compiled by a driver and may
  * declare a name ({@link Preprocessor#maybe}), every later use of
@@ -74,6 +75,8 @@ final class Meanings {
 		boolean orLanguage;
 		/** Whether its type is a guess. */
 		boolean guess;
+		/** Whether it is a variable outside every function. */
+		boolean global;
 
 		Declared(byte kind, Piece piece, int at, int token, Declared type) {
 			this.kind = kind;
@@ -174,6 +177,7 @@ final class Meanings {
 					is = declare(symbol[a], new Declared(Declared.VARIABLE,
 							piece, at, a, b < 0 ? null : types[b]));
 					is.guess = b >= 0 && unsure[b];
+					is.global = scopes.size() == 1;
 					break;
 				case Names.FUNCTION: {
 					is = head = new Declared(Declared.FUNCTION, piece, at, a,
@@ -313,8 +317,9 @@ final class Meanings {
 
 	// Writes down how the parameters of the head read last are
 	// spelled: the tokens of its parentheses but for the names the
-	// steps before step i declare there. A head with the same spelling
-	// is the same function: its definition stands for its prototypes.
+	// steps before step i declare there, and "in" and precisions. A
+	// head with the same spelling is the same function: its definition
+	// stands for its prototypes.
 	private void spell(Piece piece, int i) {
 		Names names = piece.names;
 		int[] symbol = piece.tokens.symbol;
@@ -325,7 +330,9 @@ final class Meanings {
 			for (int k = i - 1; k >= 0 && names.step[k] != Names.FUNCTION; --k) {
 				name |= names.step[k] == Names.VARIABLE && names.a[k] == t;
 			}
-			spelled.append(name ? "" : symbol[t] + " ");
+			int s = symbol[t];
+			spelled.append(name || s == Words.IN || s == Words.LOWP ||
+					s == Words.MEDIUMP || s == Words.HIGHP ? "" : s + " ");
 			depth += symbol[t] == Words.LEFT_PAREN ? 1
 					: symbol[t] == Words.RIGHT_PAREN ? -1 : 0;
 			if (depth == 0) {

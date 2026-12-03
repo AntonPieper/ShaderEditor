@@ -91,12 +91,13 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 
 		/**
 		 * List the places of word, declared in file, a path of the
-		 * project, or in this one for null; keyboard tells whether the
-		 * keyboard comes back after, renamable whether Rename is
-		 * offered: not for one of the app's uniforms, which the app
-		 * sets by its name; rename whether the sheet opens renaming.
+		 * project, or in this one for null, written at offset at, or at
+		 * the caret for -1; keyboard tells whether the keyboard comes
+		 * back after, renamable whether Rename is offered: not for one
+		 * of the app's uniforms, which the app sets by its name; rename
+		 * whether the sheet opens renaming.
 		 */
-		void uses(@NonNull String word, @Nullable String file,
+		void uses(@NonNull String word, @Nullable String file, int at,
 				boolean keyboard, boolean renamable, boolean rename);
 	}
 
@@ -450,21 +451,21 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 		boolean[] handedOn = {false};
 		Runnable uses = null;
 		Runnable rename = null;
+		// Where the sheet's name is written, if it knows that.
+		int from = at;
 		if (name != null && listsUses(name)) {
 			boolean renamable = renames(name);
 			uses = () -> {
 				handedOn[0] = true;
-				host.uses(name, file, keyboard, renamable, false);
+				host.uses(name, file, from, keyboard, renamable, false);
 			};
 			rename = !renamable ? null : () -> {
 				handedOn[0] = true;
-				host.uses(name, file, keyboard, true, true);
+				host.uses(name, file, from, keyboard, true, true);
 			};
 		}
 		// Where a name is declared the sheet does not say: the trees
-		// of what runs know it, and Definition asks them where the
-		// name is written, if the sheet knows that.
-		int from = at;
+		// of what runs know it, and Definition asks them there.
 		sheet.setActions(name != null && from >= 0
 				? view.getContext().getString(R.string.definition) : null,
 				() -> host.definition(name, from), uses, rename);
@@ -691,7 +692,8 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 			return;
 		}
 		boolean renamable = renames(word);
-		host.uses(word, null, keyboardUp(), renamable, rename && renamable);
+		host.uses(word, null, -1, keyboardUp(), renamable,
+				rename && renamable);
 	}
 
 	/**
