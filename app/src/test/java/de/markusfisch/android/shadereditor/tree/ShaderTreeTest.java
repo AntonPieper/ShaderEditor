@@ -672,6 +672,9 @@ public class ShaderTreeTest {
 		assertEquals("void main() { gl_FragColor = vec4(1.0)[)]; }", error(high +
 				"#else\nprecision mediump float;\n#endif\n" + main));
 		assertEquals("none", error(high + "float e;\n#endif\n" + main));
+		// An arm that goes on after its first precision statement.
+		assertEquals("none", error(high + "#else\nprecision mediump float;\n" +
+				"float e = );\n#endif\n" + main));
 		assertEquals("none", error("void main() {\n" + high +
 				"#endif\n\tgl_FragColor = vec4(1.0));\n}\n"));
 		assertEquals("none", error(head + "void main() { color = vec4(" +

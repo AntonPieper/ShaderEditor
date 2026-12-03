@@ -206,39 +206,53 @@ public final class ShaderTree {
 				return true;
 			}
 		}
-		return misread(false);
+		return notReadAsWritten();
 	}
 
-	// Whether a directive was not read as written; and with strict,
-	// whether anything else was read in doubt (a condition the driver
-	// decides, but for a choice of precision, a macro it may change,
-	// the limit of depth), or a #line is compiled or may be, which
-	// renumbers the lines.
-	private boolean misread(boolean strict) {
+	// Whether a directive was not read as written.
+	private boolean notReadAsWritten() {
 		for (Piece piece : pieces) {
-			if (strict && piece.deep > 0) {
-				return true;
-			}
 			for (int i = 1; i < piece.doubts.length; i += 2) {
 				int why = piece.doubts[i];
-				if (strict ? why != Preprocessor.UNDECIDED_CONDITION ||
-						!choosesPrecision(piece.raw)
-						: why != Preprocessor.UNDECIDED_CONDITION &&
+				if (why != Preprocessor.UNDECIDED_CONDITION &&
 						why != Preprocessor.GUESSED_MACRO) {
-					return true;
-				}
-			}
-			RawTokens raw = piece.raw;
-			for (int i = 1; strict && i < raw.size; ++i) {
-				if (raw.symbol[i] == Words.LINE && raw.symbol[i - 1] == Words.HASH &&
-						raw.is(i - 1, RawTokens.LINE_START) &&
-						raw.is(i - 1, RawTokens.DIRECTIVE) &&
-						(!raw.is(i, RawTokens.OFF) || raw.is(i, RawTokens.UNDECIDED))) {
 					return true;
 				}
 			}
 		}
 		return openConditionals > 0;
+	}
+
+	// Whether anything was read in doubt: a directive not read as
+	// written, a macro the driver may change, the limit of depth, a
+	// condition the driver decides but for a choice of precision, or a
+	// #line that is compiled or may be, which renumbers the lines.
+	private boolean readInDoubt() {
+		for (Piece piece : pieces) {
+			// Every piece: an arm may go on in a later piece than its #if.
+			if (piece.deep > 0 || !choosesPrecision(piece.raw) ||
+					numbersLines(piece.raw)) {
+				return true;
+			}
+			for (int i = 1; i < piece.doubts.length; i += 2) {
+				if (piece.doubts[i] != Preprocessor.UNDECIDED_CONDITION) {
+					return true;
+				}
+			}
+		}
+		return openConditionals > 0;
+	}
+
+	private static boolean numbersLines(RawTokens raw) {
+		for (int i = 1; i < raw.size; ++i) {
+			if (raw.symbol[i] == Words.LINE && raw.symbol[i - 1] == Words.HASH &&
+					raw.is(i - 1, RawTokens.LINE_START) &&
+					raw.is(i - 1, RawTokens.DIRECTIVE) &&
+					(!raw.is(i, RawTokens.OFF) || raw.is(i, RawTokens.UNDECIDED))) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	// Whether what the driver decides is only a default precision, as
@@ -445,7 +459,7 @@ public final class ShaderTree {
 			int token = (first >> 1) - (first & 1);
 			int raw = token < 0 || token >= piece.tokens.size ||
 					piece.tokens.via[token] >= 0 ? -1 : piece.tokens.raw[token];
-			if (raw < 0 || misread(true)) {
+			if (raw < 0 || readInDoubt()) {
 				return null;
 			}
 			int end = starts[k] + piece.raw.end[raw];
