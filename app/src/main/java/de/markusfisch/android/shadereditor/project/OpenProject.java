@@ -79,27 +79,30 @@ public final class OpenProject {
 		private final Preparation preparation;
 		private final List<ProjectDiagnostic> nothingRuns;
 		private final int generation;
-		private final BuiltLines lines;
+		private final BuiltTrees trees;
 		private final Map<ProjectPath, Text> texts;
 		private final ProjectPath entry;
 		private final Builtins builtins;
 
 		private Build(Preparation preparation,
 				List<ProjectDiagnostic> nothingRuns, int generation,
-				BuiltLines lines, Map<ProjectPath, Text> texts,
+				BuiltTrees trees, Map<ProjectPath, Text> texts,
 				ProjectPath entry, Builtins builtins) {
 			this.preparation = preparation;
 			this.nothingRuns = nothingRuns;
 			this.generation = generation;
-			this.lines = lines;
+			this.trees = trees;
 			this.texts = Collections.unmodifiableMap(texts);
 			this.entry = entry;
 			this.builtins = builtins;
 		}
 
-		/** Return the lines not compiled, null for tuning or nothing. */
-		public BuiltLines lines() {
-			return lines;
+		/**
+		 * Return the trees of what runs, which tell the lines not
+		 * compiled, null for tuning or nothing.
+		 */
+		public BuiltTrees trees() {
+			return trees;
 		}
 
 		/** Return the texts of the documents the build was made of. */
@@ -108,17 +111,17 @@ public final class OpenProject {
 		}
 
 		/**
-		 * See BuiltLines.again; null when it tells no lines. It holds while
+		 * See BuiltTrees.again; null when it tells no lines. It holds while
 		 * this build does for path in project.
 		 */
-		public BuiltLines.Again again(OpenProject project, ProjectPath path,
+		public BuiltTrees.Again again(OpenProject project, ProjectPath path,
 				int glesVersion) {
-			if (lines == null) {
+			if (trees == null) {
 				return null;
 			}
-			BuiltLines.Again run = BuiltLines.again(preparation, entry,
+			BuiltTrees.Again run = BuiltTrees.again(preparation, entry,
 					builtins, path, glesVersion);
-			return new BuiltLines.Again() {
+			return new BuiltTrees.Again() {
 				@Override
 				public List<Integer> off(String text) {
 					return run.off(text);
@@ -1866,11 +1869,17 @@ public final class OpenProject {
 			List<ProjectDiagnostic> nothingRuns = entry == null
 					? Preparation.checkManifest(edited)
 					: List.of();
-			// Off the main thread, as it reads every program once more.
-			BuiltLines lines = preparation != null && !temporary &&
+			// Off the main thread, as it reads every program once more;
+			// Definition reads them as long as the texts are these.
+			BuiltTrees lines = preparation != null && !temporary &&
 					preparation.plan() != null
-					? BuiltLines.of(preparation.plan())
+					? BuiltTrees.of(preparation.plan(), trees)
 					: null;
+			if (lines != null) {
+				trees = lines;
+				treesAt = generation;
+				treesOf = snapshot;
+			}
 			List<Used> read = new ArrayList<>();
 			Map<ProjectPath, byte[]> texts = new LinkedHashMap<>();
 			if (preparation != null) {

@@ -10,7 +10,7 @@ import java.util.List;
 
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
-import de.markusfisch.android.shadereditor.project.BuiltLines;
+import de.markusfisch.android.shadereditor.project.BuiltTrees;
 import de.markusfisch.android.shadereditor.preference.Preferences;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
@@ -253,7 +253,7 @@ interface SourceEditor {
 	 * for another text; null for off forgets them.
 	 */
 	default void setBuilt(@Nullable List<Integer> off, @Nullable Text text,
-			@Nullable BuiltLines.Again again) {
+			@Nullable BuiltTrees.Again again) {
 	}
 
 	/**

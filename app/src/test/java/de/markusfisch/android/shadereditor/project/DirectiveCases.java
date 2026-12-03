@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.BitSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -15,22 +16,23 @@ import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.project.shadertoy.Fixtures;
 import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyProject;
+import de.markusfisch.android.shadereditor.tree.ShaderTree;
 
 /**
  * The texts the engine compiles for the examples, the bundled shaders,
  * the ShaderToy fixtures, review probes and generated texts, with what
- * {@link BuiltLines} says of their lines: the cases that Mesa's compiler
+ * {@link BuiltTrees#off} says of their lines: the cases that Mesa's compiler
  * judges in {@link DirectiveOracle}, and the recorded verdicts of which
- * {@link DirectiveRunOracleTest} checks.
+ * {@link OffLinesOracleTest} checks.
  */
 public final class DirectiveCases {
 	static final int GENERATED = 600;
 	/**
-	 * One compiled program: its text, the 0-based lines BuiltLines says
-	 * are off, and the states of all lines.
+	 * One compiled program: its text, the 0-based lines BuiltTrees says
+	 * are off, and the lines its own tree says are off.
 	 */
 	public record Case(String name, int version, String text, List<Integer> off,
-			List<DirectiveRun.State> states) {
+			BitSet treeOff) {
 	}
 
 	private DirectiveCases() {
@@ -87,19 +89,16 @@ public final class DirectiveCases {
 		if (plan == null) {
 			return;
 		}
-		BuiltLines built = BuiltLines.of(plan);
+		BuiltTrees built = BuiltTrees.of(plan, null);
 		Map<ProjectPath, List<Integer>> offs = new java.util.HashMap<>();
 		for (int p = 0; p < plan.programs().size(); ++p) {
 			RenderPlan.Program program = plan.programs().get(p);
 			CompiledSource compiled = CompiledSource.of(program.lines(),
 					program.head(), program.sourceMap());
 			String text = compiled.text();
-			DirectiveRun run = DirectiveRun.of(text, compiled.version());
 			String[] lines = text.split("\n", -1);
 			List<Integer> off = new ArrayList<>();
-			List<DirectiveRun.State> states = new ArrayList<>();
 			for (int n = 0; n < lines.length; ++n) {
-				states.add(run.state(n));
 				SourceLocation at = compiled.sourceMap().locate(n + 1);
 				if (at == null || at.isGenerated() ||
 						at.includedFrom() != null) {
@@ -115,7 +114,7 @@ public final class DirectiveCases {
 				}
 			}
 			cases.add(new Case(name + "#" + p, compiled.version(), text,
-					off, states));
+					off, ShaderTree.read(text).offLines()));
 		}
 	}
 

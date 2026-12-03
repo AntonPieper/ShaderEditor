@@ -1,10 +1,14 @@
 package de.markusfisch.android.shadereditor.project;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.BitSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 
 import de.markusfisch.android.shadereditor.project.legacy.LegacyShaderConverter;
 import de.markusfisch.android.shadereditor.tree.ShaderTree;
@@ -27,8 +31,21 @@ import de.markusfisch.android.shadereditor.tree.ShaderTree.Meaning;
  * The trees are those of the build of the texts as they are. A
  * temporary build, as tuning makes one, has uniforms the engine adds
  * that this text lacks: it is not what to read here.
+ *
+ * Once read, the trees of a build may be asked for the lines that are
+ * not compiled ({@link #off}) on any thread.
  */
 public final class BuiltTrees {
+	/** What finds the off lines of one file for another text of it. */
+	public interface Again {
+		List<Integer> off(String text);
+
+		/** Whether the other files still have the texts it reads. */
+		default boolean holds() {
+			return true;
+		}
+	}
+
 	/**
 	 * A name in a file: its 0-based line, where it starts and ends in
 	 * it, and the line as it is written.
@@ -75,8 +92,9 @@ public final class BuiltTrees {
 			boolean orLanguage) {
 	}
 
+	// The compiled lines of a program that are surely not compiled.
 	private record Program(RenderPlan.Program plan, CompiledSource compiled,
-			ShaderTree tree, int[] lineStarts) {
+			ShaderTree tree, int[] lineStarts, BitSet off) {
 		// Compiled line n as it is written in its file. The engine's
 		// own lines stand behind the head.
 		String written(int n) {
@@ -115,12 +133,78 @@ public final class BuiltTrees {
 			String text = compiled.text();
 			// A text that did not change keeps its tree as it is.
 			boolean same = old != null && old.compiled.text().equals(text);
-			built.programs.add(new Program(program, compiled,
-					same ? old.tree : old == null ? ShaderTree.read(text)
-							: old.tree.edit(text),
-					same ? old.lineStarts : lineStarts(text)));
+			ShaderTree tree = same ? old.tree : old == null
+					? ShaderTree.read(text) : old.tree.edit(text);
+			built.programs.add(new Program(program, compiled, tree,
+					same ? old.lineStarts : lineStarts(text),
+					same ? old.off : tree.offLines()));
 		}
 		return built;
+	}
+
+	/**
+	 * Return what prepares again what preparation, the build of entry,
+	 * prepared, from the files it read and the text it is given for path,
+	 * and returns the lines of path that no program compiles on OpenGL
+	 * ES glesVersion. It does a build's work but compiling, so it runs
+	 * off the main thread, on one thread at a time: it reads the trees
+	 * again from those it read last.
+	 */
+	public static Again again(Preparation preparation, ProjectPath entry,
+			Builtins builtins, ProjectPath path, int glesVersion) {
+		Map<ProjectPath, ProjectFiles.Content> read = preparation.files();
+		BuiltTrees[] last = {null};
+		return text -> {
+			ProjectFiles files = p -> p.equals(path)
+					? new ProjectFiles.Content(
+							text.getBytes(StandardCharsets.UTF_8), "edited")
+					: read.get(p);
+			RenderPlan plan = Preparation.prepare(files, entry,
+					ProjectLimits.DEFAULT, builtins).plan();
+			if (plan == null) {
+				return List.of();
+			}
+			last[0] = of(plan, last[0]);
+			return last[0].off(path, glesVersion);
+		};
+	}
+
+	/**
+	 * Return the 0-based lines of file that no program compiles on OpenGL
+	 * ES glesVersion, in order; none for a file that is included, as
+	 * another shader may include it with other macros, or that is not
+	 * compiled. A program the engine refuses before compiling it, as one
+	 * of GLSL ES 3.00 on OpenGL ES 2.0, was not compiled.
+	 */
+	public List<Integer> off(ProjectPath file, int glesVersion) {
+		Set<Integer> off = null;
+		for (Program program : programs) {
+			List<SourceLocation> origins = program.compiled.sourceMap().lines();
+			boolean compiles = CompiledSource.compiles(
+					program.compiled.version(), glesVersion);
+			Set<Integer> lines = new TreeSet<>();
+			boolean has = false;
+			for (int n = 0; n < origins.size(); ++n) {
+				SourceLocation origin = origins.get(n);
+				if (origin.isGenerated() || !origin.file().equals(file)) {
+					continue;
+				} else if (origin.includedFrom() != null) {
+					return List.of();
+				}
+				has = true;
+				if (program.off.get(n)) {
+					lines.add(origin.line() - 1);
+				}
+			}
+			if (!has || !compiles) {
+				continue;
+			} else if (off == null) {
+				off = lines;
+			} else {
+				off.retainAll(lines);
+			}
+		}
+		return off != null ? new ArrayList<>(off) : List.of();
 	}
 
 	/**

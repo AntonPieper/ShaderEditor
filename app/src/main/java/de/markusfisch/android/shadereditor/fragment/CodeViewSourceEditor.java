@@ -33,7 +33,7 @@ import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.opengl.UniformDef;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.preference.Preferences;
-import de.markusfisch.android.shadereditor.project.BuiltLines;
+import de.markusfisch.android.shadereditor.project.BuiltTrees;
 import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.HostCompletion;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
@@ -112,7 +112,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 	private DimmedLines dimmed;
 	// The last build's run for another text, and the text asked for last.
 	@Nullable
-	private BuiltLines.Again again;
+	private BuiltTrees.Again again;
 	private final AtomicReference<Text> asked = new AtomicReference<>();
 	// Clears stale lines STALE_MILLIS after the edit that made them stale.
 	private final Runnable distrust = this::distrust;
@@ -611,7 +611,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 
 	@Override
 	public void setBuilt(@Nullable List<Integer> off, @Nullable Text text,
-			@Nullable BuiltLines.Again again) {
+			@Nullable BuiltTrees.Again again) {
 		boolean set = off != null && text != null && dimmed.set(text, off);
 		if (!set) {
 			dimmed.clear();
@@ -635,7 +635,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 	// Runs the directives of the text in the background; the answer counts
 	// only for the same text.
 	private void stale() {
-		BuiltLines.Again run = again;
+		BuiltTrees.Again run = again;
 		DimmedLines lines = dimmed;
 		// Another file the build read may have changed unheard.
 		if (run == null || !run.holds()) {

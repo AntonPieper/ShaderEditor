@@ -12,7 +12,8 @@ import de.markusfisch.android.shadereditor.editor.DimmedLines;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 
-public class BuiltLinesTest {
+/** The lines the trees of a build say are not compiled, as the editor dims them. */
+public class OffLinesTest {
 	private static final ProjectPath MAIN = ProjectPath.parse("main.frag")
 			.value();
 	private static final ProjectPath LIB = ProjectPath.parse("lib.glsl")
@@ -34,7 +35,7 @@ public class BuiltLinesTest {
 				"#define S(x) (x)\n" +
 				"#endif\n" +
 				"void main() { color = vec4(S(1.0)); }\n");
-		BuiltLines built = built(files);
+		BuiltTrees built = built(files);
 		assertEquals(List.of(8), built.off(MAIN, 3));
 		// The guard is off the second time; nothing of a file that is
 		// included is told.
@@ -52,7 +53,7 @@ public class BuiltLinesTest {
 				"uniform sampler2D a;\nout vec4 color;\n" +
 				"#ifdef SHADER_EDITOR\n#else\nnot\n#endif\n" +
 				"void main() { color = texture(a, vec2(0.0)); }\n");
-		BuiltLines built = built(files);
+		BuiltTrees built = built(files);
 		assertEquals(List.of(7), built.off(MAIN, 3));
 		assertEquals(List.of(4), built.off(ProjectPath.parse("a.frag")
 				.value(), 3));
@@ -86,12 +87,12 @@ public class BuiltLinesTest {
 		files.put("lib.glsl", "#define QUALITY 2\n");
 		files.put("main.frag", SWITCHED);
 		Preparation preparation = prepared(files);
-		BuiltLines.Again again = BuiltLines.again(preparation, MAIN,
+		BuiltTrees.Again again = BuiltTrees.again(preparation, MAIN,
 				BuiltinNames.ALL, MAIN, 3);
 		Document document = new Document(Text.of(SWITCHED));
 		DimmedLines dimmed = new DimmedLines(document, () -> asked = true);
 		assertTrue(dimmed.set(document.text(),
-				BuiltLines.of(preparation.plan()).off(MAIN, 3)));
+				BuiltTrees.of(preparation.plan(), null).off(MAIN, 3)));
 		assertEquals("______X______X___", marked(dimmed, document));
 		// What the build read is read from its copy, not from storage.
 		files.delete(LIB);
@@ -105,7 +106,8 @@ public class BuiltLinesTest {
 		assertEquals("________X____X___", marked(dimmed, document));
 		files.put("lib.glsl", "#define QUALITY 2\n");
 		files.put("main.frag", document.text().toString());
-		assertEquals(BuiltLines.of(prepared(files).plan()).off(MAIN, 3), off);
+		assertEquals(BuiltTrees.of(prepared(files).plan(), null)
+				.off(MAIN, 3), off);
 	}
 
 	@Test
@@ -117,11 +119,11 @@ public class BuiltLinesTest {
 		Document document = new Document(Text.of(SWITCHED));
 		DimmedLines dimmed = new DimmedLines(document, () -> asked = true);
 		dimmed.set(document.text(),
-				BuiltLines.of(preparation.plan()).off(MAIN, 3));
+				BuiltTrees.of(preparation.plan(), null).off(MAIN, 3));
 		document.replace(0, 0, Text.of("// note\n"));
 		assertTrue(asked);
 		assertEquals("_______X______X___", marked(dimmed, document));
-		assertTrue(dimmed.answer(document.text(), BuiltLines.again(preparation,
+		assertTrue(dimmed.answer(document.text(), BuiltTrees.again(preparation,
 				MAIN, BuiltinNames.ALL, MAIN, 3).off(document.text()
 				.toString())));
 		assertEquals("_______X______X___", marked(dimmed, document));
@@ -132,11 +134,11 @@ public class BuiltLinesTest {
 		MemoryProjectFiles files = new MemoryProjectFiles();
 		files.put("lib.glsl", "#define QUALITY 2\n");
 		files.put("main.frag", SWITCHED);
-		BuiltLines.Again again = BuiltLines.again(prepared(files), MAIN,
+		BuiltTrees.Again again = BuiltTrees.again(prepared(files), MAIN,
 				BuiltinNames.ALL, LIB, 3);
 		assertEquals(List.of(), again.off("#if 0\nx\n#endif\n"));
 		// Nor a text that does not prepare.
-		assertFalse(BuiltLines.again(prepared(files), MAIN, BuiltinNames.ALL,
+		assertFalse(BuiltTrees.again(prepared(files), MAIN, BuiltinNames.ALL,
 				MAIN, 3).off(SWITCHED.replace("#endif", "")).iterator()
 				.hasNext());
 	}
@@ -157,14 +159,14 @@ public class BuiltLinesTest {
 				"void main() { gl_FragColor = texture2D(a, vec2(0.0)); }\n");
 		ProjectPath a = ProjectPath.parse("a.frag").value();
 		Preparation preparation = prepared(files);
-		BuiltLines built = BuiltLines.of(preparation.plan());
+		BuiltTrees built = BuiltTrees.of(preparation.plan(), null);
 		assertEquals(List.of(5), built.off(a, 3));
 		assertEquals(List.of(), built.off(a, 2));
 		assertEquals(List.of(4), built.off(MAIN, 2));
 		String edited = pass.replace("#if 0", "#if 1 - 1");
-		assertEquals(List.of(), BuiltLines.again(preparation, MAIN,
+		assertEquals(List.of(), BuiltTrees.again(preparation, MAIN,
 				BuiltinNames.ALL, a, 2).off(edited));
-		assertEquals(List.of(5), BuiltLines.again(preparation, MAIN,
+		assertEquals(List.of(5), BuiltTrees.again(preparation, MAIN,
 				BuiltinNames.ALL, a, 3).off(edited));
 	}
 
@@ -215,10 +217,10 @@ public class BuiltLinesTest {
 		assertEquals(List.of(4, 10, 14), built(files).off(MAIN, 3));
 	}
 
-	private static BuiltLines built(MemoryProjectFiles files) {
+	private static BuiltTrees built(MemoryProjectFiles files) {
 		Preparation preparation = Preparation.prepare(files, MAIN,
 				ProjectLimits.DEFAULT, BuiltinNames.ALL);
 		assertEquals(List.of(), preparation.diagnostics());
-		return BuiltLines.of(preparation.plan());
+		return BuiltTrees.of(preparation.plan(), null);
 	}
 }

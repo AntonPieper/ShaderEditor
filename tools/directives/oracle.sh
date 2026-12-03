@@ -1,7 +1,7 @@
 #!/bin/sh
 # Asks Mesa's offline compiler which lines of the cases of DirectiveCases it
 # compiles, and records the verdicts in
-# app/src/test/resources/directives/mesa.txt, which DirectiveRunOracleTest
+# app/src/test/resources/directives/mesa.txt, which OffLinesOracleTest
 # checks without Mesa. Needs glsl_compiler (brew install mesa), the Android
 # SDK in ANDROID_HOME and a JDK 17. Prints the totals.
 set -e
