@@ -7,6 +7,7 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.editor.Text;
@@ -266,23 +267,48 @@ public class BuiltTreesTest {
 		assertEquals("0:12 lib/shapes.glsl:0:12-18\n",
 				uses(trees, "lib/shapes.glsl", SHAPES, "radius"));
 		assertEquals("5:20 NO_NAME\n", uses(trees, "main.frag", main, "rad"));
-		assertEquals(BuiltTrees.Why.NO_NAME, trees.definition(new BuiltTrees.Place(
-				path("main.frag"), 5, 11, 17, "\tfloat s = radius;")).why());
+		// A line the build has otherwise cannot be told.
+		assertEquals(BuiltTrees.Why.NO_NAME, BuiltTrees.meanings(List.of(trees),
+				List.of(new BuiltTrees.Place(path("main.frag"), 5, 11, 17,
+						"\tfloat s = radius;"))).get(0).why());
+		// A name the old lexer reads as a comment, behind a closer split
+		// by a continuation, is told; a word of #extension tells nothing.
+		String other = """
+				#version 300 es
+				#extension GL_OES_standard_derivatives : enable
+				precision highp float;
+				#include "lib/shapes.glsl"
+				out vec4 color;
+				void main() { /* split *\\
+				/ color = vec4(radius); } // */
+				""";
+		BuiltTrees split = build(other, SHAPES, null);
+		assertEquals("6:15 lib/shapes.glsl:0:12-18\n",
+				uses(split, "main.frag", other, "radius"));
+		assertEquals("1:11 null\n", uses(split, "main.frag", other,
+				"GL_OES_standard_derivatives"));
 	}
 
-	// What each place in code of word in text means, as Uses asks it:
-	// line:column and what at says.
+	// What each place of word in text means, as Uses asks it, but in
+	// comments where nothing is compiled: line:column and what at says.
 	private static String uses(BuiltTrees trees, String file, String text,
 			String word) {
-		StringBuilder sb = new StringBuilder();
+		List<BuiltTrees.Place> places = new ArrayList<>();
 		for (WordPlaces.Place place : WordPlaces.in(file, Text.of(text), word)) {
-			if (!place.comment()) {
-				sb.append(place.line()).append(':').append(place.column())
-						.append(' ').append(said(trees.definition(
-								new BuiltTrees.Place(path(file), place.line(),
-										place.column(), place.column() +
-										word.length(), place.code()))))
-						.append('\n');
+			places.add(new BuiltTrees.Place(path(file), place.line(),
+					place.column(), place.column() + word.length(),
+					place.code()));
+		}
+		List<BuiltTrees.Definition> meanings = BuiltTrees.meanings(
+				List.of(trees), places);
+		StringBuilder sb = new StringBuilder();
+		for (int i = 0; i < places.size(); ++i) {
+			BuiltTrees.Definition d = meanings.get(i);
+			if (d == null || d.why() != BuiltTrees.Why.NO_NAME ||
+					!WordPlaces.in(file, Text.of(text), word).get(i).comment()) {
+				sb.append(places.get(i).line()).append(':')
+						.append(places.get(i).start()).append(' ')
+						.append(d == null ? "null" : said(d)).append('\n');
 			}
 		}
 		return sb.toString();

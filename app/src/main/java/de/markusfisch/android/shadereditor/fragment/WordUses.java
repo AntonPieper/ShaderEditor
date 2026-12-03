@@ -275,15 +275,15 @@ final class WordUses {
 		String declared = this.declared != null ? this.declared : file;
 		boolean renamable = this.renamable;
 		int ask = ++asked;
-		links.folderTexts(read -> FINDER.execute(() -> {
+		links.folderTexts(folder -> FINDER.execute(() -> {
 			Map<String, Text> texts = new LinkedHashMap<>();
 			Map<String, List<String>> names = new LinkedHashMap<>();
 			for (Map.Entry<ProjectPath, Text> entry :
-					read.texts().entrySet()) {
+					folder.texts().entrySet()) {
 				String path = entry.getKey().toString();
 				texts.put(path, entry.getValue());
 				List<String> named = new ArrayList<>();
-				for (ProjectPath to : read.names().get(entry.getKey())) {
+				for (ProjectPath to : folder.names().get(entry.getKey())) {
 					named.add(to.toString());
 				}
 				names.put(path, named);
@@ -312,18 +312,27 @@ final class WordUses {
 				groups.add(0, new WordPlaces.Group(
 						WordPlaces.Group.Kind.LEFT, left, leftOver));
 			}
-			// What each place in code means, asked of the name written
-			// there in the line as it was found.
-			List<WordPlaces.Place> code = new ArrayList<>();
+			// What each place means, asked of the trees of the texts it
+			// was found in: one in a comment only where they compile a
+			// name there.
+			List<WordPlaces.Place> rows = new ArrayList<>();
 			List<BuiltTrees.Place> spelled = new ArrayList<>();
+			Map<ProjectPath, Text> read = new HashMap<>();
+			for (Map.Entry<String, Text> entry : texts.entrySet()) {
+				ProjectParseResult<ProjectPath> path = ProjectPath.parse(
+						entry.getKey());
+				if (path.isSuccess()) {
+					read.put(path.value(), entry.getValue());
+				}
+			}
 			for (WordPlaces.Group group : groups) {
 				int length = (group.kind() == WordPlaces.Group.Kind.LEFT
 						? group.name() : word).length();
 				for (WordPlaces.Place place : group.places()) {
 					ProjectParseResult<ProjectPath> path = ProjectPath.parse(
 							place.file());
-					if (!place.comment() && path.isSuccess()) {
-						code.add(place);
+					if (path.isSuccess()) {
+						rows.add(place);
 						spelled.add(new BuiltTrees.Place(path.value(),
 								place.line(), place.column(),
 								place.column() + length, place.code()));
@@ -332,22 +341,31 @@ final class WordUses {
 			}
 			boolean glues = glued;
 			WordPlaces.Function in = function;
-			view.post(() -> links.meanings(spelled, meanings -> {
+			view.post(() -> links.uses(folder, read, spelled, meanings -> {
 				if (ask != asked || !view.isAttachedToWindow()) {
 					return;
-				} else if (meanings == null && document.text() != text) {
+				} else if (document.text() != text) {
 					// The text changed on the way: find them again.
 					find();
 					return;
 				}
 				Map<WordPlaces.Place, BuiltTrees.Definition> means =
 						new HashMap<>();
-				for (int i = 0; meanings != null && i < code.size(); ++i) {
-					means.put(code.get(i), meanings.get(i));
+				for (int i = 0; meanings != null && i < rows.size(); ++i) {
+					BuiltTrees.Definition d = meanings.get(i);
+					if (d != null && (!rows.get(i).comment() ||
+							d.why() == null ||
+							(d.why() != BuiltTrees.Why.NO_NAME &&
+									d.why() != BuiltTrees.Why.NOT_COMPILED))) {
+						means.put(rows.get(i), d);
+					}
 				}
+				// Empty where nothing could be read, null where nothing
+				// is told.
 				found = new Found(new UsesSheet.Content(word, file, groups,
-						read.unread(), glues, renamable, means), texts, in,
-						connected);
+						folder.unread(), glues, renamable, meanings == null
+						? Map.of() : means.isEmpty() ? null : means), texts,
+						in, connected);
 				shown.show(found.content());
 			}));
 		}));
