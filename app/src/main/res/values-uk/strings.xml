@@ -771,7 +771,7 @@
 	<string name="rename_built_in">Nothing is ticked: %1$s on %2$s may be the built-in one.</string>
 	<string name="rename_untold">Nothing is ticked: cannot tell for sure what %1$s means on %2$s.</string>
 	<string name="rename_unwritten">Nothing is ticked: %1$s on %2$s is not written as one name.</string>
-	<string name="rename_app_uniform">Nothing is ticked: %1$s on %2$s is global, and the app sets the uniform %1$s.</string>
+	<string name="rename_app_uniform">Nothing is ticked: %1$s on %2$s is global, and the app sets a uniform named %1$s.</string>
 	<string name="rename_unread">Nothing is ticked: cannot tell what %1$s means in %2$s until its files fit together.</string>
 	<string name="uses_line">line %1$d</string>
 	<plurals name="rename_left_out">

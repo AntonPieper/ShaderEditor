@@ -579,6 +579,22 @@ final class WordUses {
 			});
 		}
 		host.run();
+		// Where the name was asked moves with the places renamed before
+		// it, and into the name it was in.
+		if (at >= 0) {
+			List<WordPlaces.Place> shown = byFile.get(links.file().toString());
+			int shift = 0;
+			int in = -1;
+			for (WordPlaces.Place place : shown != null ? shown
+					: List.<WordPlaces.Place>of()) {
+				if (place.start() + from.length() <= at) {
+					shift += to.length() - from.length();
+				} else if (place.start() <= at) {
+					in = place.start();
+				}
+			}
+			at = (in >= 0 ? in : at) + shift;
+		}
 		word = to;
 		left = from;
 		regions = new HashSet<>();

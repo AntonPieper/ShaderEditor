@@ -1972,10 +1972,11 @@ public final class OpenProject {
 	 * Tell done what the names written at places in texts mean, and
 	 * what a rename of the one at places[anchor] changes, as
 	 * {@link BuiltTrees#uses} says it, in the programs of what runs and
-	 * of every other shader of texts that compiles a file of the
-	 * rename: a file that defines what runs starts at and that no other
-	 * file names, prepared as Run this file prepares it. Where one
-	 * cannot be put together, the rename is refused. The trees are read
+	 * of every other shader of texts that compiles a file of places: a
+	 * file that defines what runs starts at and that no other file
+	 * names, prepared as Run this file prepares it, once. Where one that
+	 * compiles a file of the rename cannot be put together, the rename
+	 * is refused. The trees are read
 	 * from texts, and from folder for every other file, so the places
 	 * and what they mean are of one moment. done gets null when nothing
 	 * runs or what runs cannot be put together.
@@ -2007,22 +2008,35 @@ public final class OpenProject {
 					others.add(path);
 				}
 			}
-			BuiltTrees.Uses uses = null;
-			for (ProjectPath next = entry; plan != null; ) {
-				builds.add(BuiltTrees.of(plan, next == entry ? trees : null));
-				uses = BuiltTrees.uses(builds, places, anchor,
-						builtins.names());
-				next = null;
+			// Each shader that compiles a file of places is read once, so
+			// what a place means does not depend on the one asked.
+			Set<ProjectPath> written = new HashSet<>();
+			for (BuiltTrees.Place place : places) {
+				written.add(place.file());
+			}
+			List<ProjectPath> unread = new ArrayList<>();
+			if (plan != null) {
+				builds.add(BuiltTrees.of(plan, trees));
 				for (ProjectPath other : others) {
-					next = next == null && reaches(folder.names(), other,
-							uses.files()) ? other : next;
+					if (!reaches(folder.names(), other, written)) {
+						continue;
+					}
+					RenderPlan its = Preparation.prepare(files, other,
+							ProjectLimits.DEFAULT, builtins).plan();
+					if (its != null) {
+						builds.add(BuiltTrees.of(its, null));
+					} else {
+						unread.add(other);
+					}
 				}
-				others.remove(next);
-				plan = next == null ? null : Preparation.prepare(files, next,
-						ProjectLimits.DEFAULT, builtins).plan();
-				if (next != null && plan == null) {
+			}
+			BuiltTrees.Uses uses = plan == null ? null : BuiltTrees.uses(
+					builds, places, anchor, builtins.names());
+			for (ProjectPath other : uses != null ? unread
+					: List.<ProjectPath>of()) {
+				if (reaches(folder.names(), other, uses.files())) {
 					uses = uses.refuse(new BuiltTrees.Refusal(
-							BuiltTrees.Refused.UNREAD, next, -1));
+							BuiltTrees.Refused.UNREAD, other, -1));
 				}
 			}
 			BuiltTrees.Uses told = uses;
