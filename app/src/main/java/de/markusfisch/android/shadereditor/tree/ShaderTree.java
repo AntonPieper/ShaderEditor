@@ -234,9 +234,10 @@ public final class ShaderTree {
 					// A line the token is on, else one in its gap, which
 					// ends the code before a directive line.
 					boolean on = end < 0 || start <= end;
-					off.set(line++, !raw.is(t, RawTokens.UNDECIDED) &&
-							raw.is(t, on || !raw.is(t, RawTokens.DIRECTIVE)
-									? RawTokens.OFF : RawTokens.OFF_BEFORE));
+					off.set(line++, on || !raw.is(t, RawTokens.DIRECTIVE)
+							? raw.is(t, RawTokens.OFF) &&
+									!raw.is(t, RawTokens.UNDECIDED)
+							: raw.is(t, RawTokens.OFF_BEFORE));
 					next = end < 0 ? Integer.MAX_VALUE : end + 1;
 				}
 			}
