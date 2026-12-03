@@ -225,13 +225,14 @@ public final class ShaderTree {
 
 	// Whether anything was read in doubt: a directive not read as
 	// written, a macro the driver may change, the limit of depth, a
-	// condition the driver decides but for a choice of precision, or a
-	// #line that is compiled or may be, which renumbers the lines.
+	// condition the driver decides but for a choice of precision, a
+	// #line that is compiled or may be, which renumbers the lines, or
+	// a version above GLSL ES 3.00, whose words the parser does not know.
 	private boolean readInDoubt() {
 		for (Piece piece : pieces) {
 			// Every piece: an arm may go on in a later piece than its #if.
 			if (piece.deep > 0 || !choosesPrecision(piece.raw) ||
-					numbersLines(piece.raw)) {
+					numbersLines(piece.raw) || piece.versionAfter > 300) {
 				return true;
 			}
 			for (int i = 1; i < piece.doubts.length; i += 2) {
@@ -437,8 +438,9 @@ public final class ShaderTree {
 	 * text with a directive that was not read as written, which a
 	 * compiler may refuse first, with a condition or a macro the driver
 	 * decides, which may make it read other tokens, where the parser
-	 * reached its limit of depth, which valid text may, and in one that
-	 * compiles a #line, which renumbers the lines it reports.
+	 * reached its limit of depth, which valid text may, in one that
+	 * compiles a #line, which renumbers the lines it reports, and in
+	 * one of GLSL ES 3.10 or later, which the parser does not read.
 	 */
 	public int[] firstError() {
 		int[] at = first(true);

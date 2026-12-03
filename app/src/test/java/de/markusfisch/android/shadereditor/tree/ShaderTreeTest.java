@@ -681,6 +681,9 @@ public class ShaderTreeTest {
 				"#endif\n\tgl_FragColor = vec4(1.0));\n}\n"));
 		assertEquals("none", error(head + "void main() { color = vec4(" +
 				"(".repeat(60) + "1.0" + ")".repeat(60) + "); color = ; }\n"));
+		// Nor GLSL ES 3.10, whose image qualifiers the parser does not read.
+		assertEquals("none", error(head.replace("300", "310") +
+				"uniform highp readonly image2D im;\nvoid main() { color = ; }\n"));
 		// Declarations of nothing that a compiler takes have no node.
 		assertEquals("none", error(head + "struct S { float x; };\nS[2];\n" +
 				"void main() { float[2]; }\n"));
