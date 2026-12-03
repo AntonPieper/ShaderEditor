@@ -67,8 +67,8 @@ final class Parser {
 	// Whether the qualifiers read last say const.
 	private boolean qualifiedConst;
 	// The MISSING node behind the statement read last, if it does
-	// something (see end), and whether an assignment may follow it.
-	private int gap;
+	// something, and which assignment may follow it (see end).
+	private int gap = -1;
 	private int assigned;
 
 	Parser(CompiledTokens tokens, int version, Nodes nodes, Names names) {
@@ -162,21 +162,21 @@ final class Parser {
 	// one before not through a macro, and the next one the next token
 	// written, with no directive, invocation or arm that is off
 	// between. Any of them may hold the ';' that is missing.
-	// 2. Both statements do something. This one does unless assigned
-	// is -1: an expression that is no assignment or call. The next one
+	// 2. Both statements do something. This one does unless ends is
+	// -1: an expression that is no assignment or call. The next one
 	// is "}", else, an item outside functions, which a compile judges,
 	// or a statement that statement says does.
 	// 3. A ',' or a '=' in place of the ';' would not join them: an
-	// assignment may follow if assigned is 2, behind an expression in
-	// a block, where a ',' means what a ';' does; if 1, behind a
+	// assignment may follow if ends is 2, behind an expression in a
+	// block, where a ',' means what a ';' does; if 1, behind a
 	// declaration, where it joins nothing (see joins); not behind the
 	// body of an if, an else or a loop (see inner); and not where a '='
 	// could take the end of this statement as what it assigns.
-	private void end(int assigned) {
+	private void end(int ends) {
 		if (accept(Words.SEMICOLON)) {
 			return;
 		} else if (p >= n || tokens.via[p - 1] >= 0 || tokens.raw[p] != tokens.raw[p - 1] + 1) {
-			assigned = -1;
+			ends = -1;
 		}
 		// What a '=' could take: a declarator without a value, or a
 		// name, a field or an element, also in parentheses, that is the
@@ -187,11 +187,11 @@ final class Parser {
 			kind = --i < 0 ? 0 : nodes.kind[i];
 		} while (kind == Nodes.ASSIGNMENT || kind == Nodes.TERNARY || (kind == Nodes.DECLARATOR &&
 				sym(behindBrackets(nodes.first[i] + 1)) == Words.ASSIGN));
-		this.assigned = kind == Nodes.DECLARATOR || kind == Nodes.NAME || kind == Nodes.MEMBER ||
-				kind == Nodes.INDEX || kind == Nodes.PARENTHESES ? 0 : assigned;
-		miss(assigned >= 0 && (bodies == 0 || at(Words.RIGHT_BRACE) || at(Words.ELSE))
+		assigned = kind == Nodes.DECLARATOR || kind == Nodes.NAME || kind == Nodes.MEMBER ||
+				kind == Nodes.INDEX || kind == Nodes.PARENTHESES ? 0 : ends;
+		miss(ends >= 0 && (bodies == 0 || at(Words.RIGHT_BRACE) || at(Words.ELSE))
 				? Nodes.MISSING_SEMICOLON : Nodes.MISSING);
-		gap = assigned >= 0 ? nodes.size - 1 : -1;
+		gap = ends >= 0 ? nodes.size - 1 : -1;
 	}
 
 	private int cls(int q) {
@@ -566,11 +566,13 @@ final class Parser {
 		} else {
 			boolean declares = simple();
 			int top = nodes.kind[nodes.size - 1];
-			// This one does too, and is no assignment that a ',' or a
-			// '=' in place of the ';' would join to the one before.
-			missing = declares || top == Nodes.ASSIGNMENT && (assigned == 2 || assigned == 1 &&
-					!joins(from)) ? missing : -1;
-			end(declares || top == Nodes.ASSIGNMENT || top == Nodes.CALL ? declares ? 1 : 2 : -1);
+			// This one does too: a declaration, or an assignment that is
+			// all its statement, as its own ';' ends it, and that a ','
+			// or a '=' in place of the ';' would not join to the one
+			// before. One that does not end may be the arm of a "?:".
+			missing = declares || top == Nodes.ASSIGNMENT && at(Words.SEMICOLON) &&
+					(assigned == 2 || assigned == 1 && !joins(from)) ? missing : -1;
+			end(declares ? 1 : top == Nodes.ASSIGNMENT || top == Nodes.CALL ? 2 : -1);
 			node(declares ? Nodes.DECLARATION : Nodes.EXPRESSION_STATEMENT, from);
 		}
 		// Any other statement does something. An ERROR there comes first

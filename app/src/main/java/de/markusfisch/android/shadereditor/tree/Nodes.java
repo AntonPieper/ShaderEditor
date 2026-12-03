@@ -38,6 +38,8 @@ final class Nodes {
 	static final byte PARENTHESES = 25;
 	static final byte NAME = 26;
 	static final byte LITERAL = 27;
+	// ERROR, MISSING and MISSING_SEMICOLON follow each other, in this
+	// order: ShaderTree.first counts them from ERROR.
 	static final byte ERROR = 28;
 	static final byte MISSING = 29;
 	/** A MISSING node of a ';'. */

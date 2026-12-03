@@ -768,6 +768,10 @@ public class ShaderTreeTest {
 				"\tfloat a = 1.0\n\tcolor = vec4(a);\n}\n"));
 		assertEquals("none", semicolon(head + main +
 				"\tfloat x = 0.0;\n\tcolor.r = color.g x = 1.0;\n}\n"));
+		// Nor before an assignment that no ';' of its own ends: the
+		// arm of a "?:" whose '?' is missing.
+		assertEquals("none", semicolon(head + main + "\tbool hit = true;\n" +
+				"\tany(bvec2(hit))\n\t\tcolor.r = 1.0\n\t\t: color.g = 1.0;\n}\n"));
 		assertEquals("\tcolor.x = [1.0]", semicolon(head + main +
 				"\tcolor.x = 1.0\n\tcolor.y = 2.0;\n}\n"));
 		assertEquals("\tvec2 v = vec2(0.0[)]", semicolon(head + main +
