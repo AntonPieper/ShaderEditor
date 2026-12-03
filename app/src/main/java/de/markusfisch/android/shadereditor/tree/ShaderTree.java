@@ -447,10 +447,10 @@ public final class ShaderTree {
 				}
 				// A #define or #undef line's name, or the text of a
 				// macro that is compiled nowhere it is invoked; or a
-				// name of a condition not read.
+				// name of a condition or a #line not read.
 				boolean macro = directive == Words.IF ||
 						directive == Words.ELIF || directive == Words.IFDEF ||
-						directive == Words.IFNDEF;
+						directive == Words.IFNDEF || directive == Words.LINE;
 				for (Macro m : pieces[k].definitions) {
 					macro |= m.nameAt == r || (m.bodyAt >= 0 &&
 							r >= m.bodyAt && r < m.bodyAt + m.body.length);

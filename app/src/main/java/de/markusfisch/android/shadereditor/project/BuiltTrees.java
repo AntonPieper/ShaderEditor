@@ -400,8 +400,7 @@ public final class BuiltTrees {
 				: root(up, at.places.get(0));
 		Set<Integer> renamed = new TreeSet<>();
 		Set<ProjectPath> files = new HashSet<>(Set.of(asked.file));
-		Set<Place> declared = new LinkedHashSet<>();
-		Set<Place> globals = new HashSet<>();
+		// A declaration is a reference of the word too, that means it.
 		for (Map.Entry<Place, Told> one : told.entrySet()) {
 			Place place = one.getKey() != null ? one.getKey() : asked;
 			Told t = one.getValue();
@@ -413,25 +412,16 @@ public final class BuiltTrees {
 				continue;
 			}
 			files.add(place.file);
-			declared.addAll(t.places);
-			globals.addAll(t.globals);
 			Integer row = one.getKey() == null ? null : rows.get(place);
 			Definition d = t.definition();
 			if (refused == null && (row == null || d.why != null || d.orLanguage)) {
 				refused = row == null ? new Refusal(Refused.UNWRITTEN,
 						place.file, place.line) : refusal(place, d);
-			}
-			if (row != null) {
-				renamed.add(row);
-			}
-		}
-		for (Place place : declared) {
-			files.add(place.file);
-			Integer row = rows.get(place);
-			if (refused == null && (row == null || (globals.contains(place) &&
-					uniforms.contains(asked.spelled())))) {
-				refused = new Refusal(row == null ? Refused.UNWRITTEN
-						: Refused.APP_UNIFORM, place.file, place.line);
+			} else if (refused == null && !t.globals.isEmpty() &&
+					uniforms.contains(asked.spelled())) {
+				Place global = t.globals.iterator().next();
+				refused = new Refusal(Refused.APP_UNIFORM, global.file,
+						global.line);
 			}
 			if (row != null) {
 				renamed.add(row);
