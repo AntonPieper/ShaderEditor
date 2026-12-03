@@ -936,6 +936,26 @@ public class TuningSessionTest {
 		assertEquals(List.of(), runs);
 	}
 
+	// A number in an arm that is off is compiled by no program: a uniform
+	// nothing reads, and the bar says so.
+	@Test
+	public void aNumberInAnArmThatIsOffIsNotCompiled() {
+		document.replace(0, text().length(), Text.of(lines(PRECISION,
+				"#if 0",
+				"const float k = 0.75;",
+				"#endif",
+				"void main(void) {",
+				"	gl_FragColor = vec4(0.5);",
+				"}")));
+		var session = begin("0.75");
+		assertEquals(List.of("not compiled"), heard);
+		assertEquals(1, runs.size());
+		session.set("0.25");
+		rest();
+		assertEquals(1, runs.size());
+		assertEquals("se_tune0=0.25", runs.get(0).values());
+	}
+
 	// Previous and next go through the numbers of #define lines too, and
 	// past those of other directives.
 	@Test
@@ -1342,9 +1362,11 @@ public class TuningSessionTest {
 			}
 
 			@Override
-			public void onConstant(boolean constant) {
-				if (constant) {
+			public void onNote(@NonNull TuningSession.Note note) {
+				if (note == TuningSession.Note.CONSTANT) {
 					heard.add("constant");
+				} else if (note == TuningSession.Note.NOT_COMPILED) {
+					heard.add("not compiled");
 				}
 			}
 

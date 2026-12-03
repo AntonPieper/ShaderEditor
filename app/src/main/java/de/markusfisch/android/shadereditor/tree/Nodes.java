@@ -7,7 +7,8 @@ import java.util.Arrays;
  * tokens it covers, [first, end); a node's children come before it,
  * so the last node of an item is the item. An ERROR node holds tokens
  * that fit nowhere; a MISSING node is empty and stands where a token
- * should be.
+ * should be; a CONSTANT node holds an expression GLSL needs as a
+ * constant.
  */
 final class Nodes {
 	static final byte FUNCTION = 1;
@@ -39,6 +40,13 @@ final class Nodes {
 	static final byte LITERAL = 27;
 	static final byte ERROR = 28;
 	static final byte MISSING = 29;
+	/**
+	 * An expression where GLSL needs a constant: an array's size, a
+	 * value in layout(), a case label, the initializer of a const or a
+	 * global variable, and in GLSL ES 1.00 an index and the header of a
+	 * for loop (Appendix A).
+	 */
+	static final byte CONSTANT = 30;
 
 	int size;
 	byte[] kind = new byte[64];

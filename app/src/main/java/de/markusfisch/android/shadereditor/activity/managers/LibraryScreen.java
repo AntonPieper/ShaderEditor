@@ -802,8 +802,8 @@ public final class LibraryScreen implements ShaderScreen {
 			}
 
 			@Override
-			public void onConstant(boolean constant) {
-				tuningBar.setConstant(constant);
+			public void onNote(@NonNull TuningSession.Note note) {
+				tuningBar.setNote(note);
 			}
 
 			@Override
