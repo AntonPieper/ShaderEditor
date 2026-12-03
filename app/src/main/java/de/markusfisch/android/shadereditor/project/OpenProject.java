@@ -1955,18 +1955,11 @@ public final class OpenProject {
 			int column, Callback<BuiltTrees.Definition> done) {
 		int generation = this.generation;
 		ProjectPath entry = running;
-		Map<ProjectPath, Text> snapshot = snapshot();
-		Edited edited = new Edited(snapshot, journaled());
+		Edited edited = new Edited(snapshot(), journaled());
 		worker.execute(() -> {
-			if (treesAt != generation || !snapshot.equals(treesOf)) {
-				RenderPlan plan = entry == null ? null : Preparation.prepare(
-						edited, entry, ProjectLimits.DEFAULT, builtins).plan();
-				trees = plan == null ? null : BuiltTrees.of(plan, trees);
-				treesAt = generation;
-				treesOf = snapshot;
-			}
-			BuiltTrees.Definition definition = trees == null ? null
-					: trees.definition(path, line, column);
+			BuiltTrees read = trees(builtins, entry, edited, generation);
+			BuiltTrees.Definition definition = read == null ? null
+					: read.definition(path, line, column);
 			main.execute(() -> {
 				if (generation == this.generation) {
 					done.done(definition);
@@ -1976,12 +1969,55 @@ public final class OpenProject {
 	}
 
 	/**
+	 * Tell done what the names written at places in texts mean in what
+	 * runs, in their order, as {@link BuiltTrees#meanings} says it. The
+	 * trees are read from texts, and from folder for every other file,
+	 * so the places and what they mean are of one moment. done gets
+	 * null when nothing runs or what runs cannot be put together.
+	 */
+	public void uses(Builtins builtins, FolderTexts folder,
+			Map<ProjectPath, Text> texts, List<BuiltTrees.Place> places,
+			Callback<List<BuiltTrees.Definition>> done) {
+		ProjectPath entry = running;
+		ProjectFiles files = path -> {
+			Text text = texts.get(path);
+			return text == null ? folder.files().read(path)
+					: new Content(text.toString().getBytes(
+							StandardCharsets.UTF_8), "uses");
+		};
+		worker.execute(() -> {
+			RenderPlan plan = entry == null ? null : Preparation.prepare(
+					files, entry, ProjectLimits.DEFAULT, builtins).plan();
+			List<BuiltTrees.Definition> meanings = plan == null ? null
+					: BuiltTrees.meanings(List.of(BuiltTrees.of(plan, trees)),
+							places);
+			main.execute(() -> done.done(meanings));
+		});
+	}
+
+	// The trees of what runs of the texts edited has, which are those
+	// of generation, read again on the worker when they are not these.
+	private BuiltTrees trees(Builtins builtins, ProjectPath entry,
+			Edited edited, int generation) {
+		if (treesAt != generation || !edited.snapshot.equals(treesOf)) {
+			RenderPlan plan = entry == null ? null : Preparation.prepare(
+					edited, entry, ProjectLimits.DEFAULT, builtins).plan();
+			trees = plan == null ? null : BuiltTrees.of(plan, trees);
+			treesAt = generation;
+			treesOf = edited.snapshot;
+		}
+		return trees;
+	}
+
+	/**
 	 * The texts of the folder's GLSL files as the editor has them, by
-	 * path, the files each names as its language reads them, and how
-	 * many files or folders could not be read.
+	 * path, the files each names as its language reads them, how many
+	 * files or folders could not be read, and the project as it was
+	 * when they were asked for, which a build of them reads.
 	 */
 	public record FolderTexts(Map<ProjectPath, Text> texts,
-			Map<ProjectPath, List<ProjectPath>> names, int unread) {
+			Map<ProjectPath, List<ProjectPath>> names, int unread,
+			ProjectFiles files) {
 	}
 
 	/**
@@ -2035,7 +2071,7 @@ public final class OpenProject {
 			}
 			int count = unread;
 			main.execute(() -> done.done(new FolderTexts(texts, names,
-					count)));
+					count, files)));
 		});
 	}
 

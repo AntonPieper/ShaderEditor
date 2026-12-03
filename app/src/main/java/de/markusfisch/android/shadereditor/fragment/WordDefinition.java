@@ -245,7 +245,8 @@ final class WordDefinition {
 				place.file().equals(file) ? null : place.file(),
 				place.line() + 1, place.column(), null));
 		sheet.setOnDismiss(() -> view.post(() -> host.refocus(keyboard)));
-		sheet.show(new UsesSheet.Content(word, file, groups, 0, false, false));
+		sheet.show(new UsesSheet.Content(word, file, groups, 0, false, false,
+				null));
 		String count = context.getResources().getQuantityString(
 				R.plurals.definitions, places.size(), places.size());
 		sheet.setCount(doubt == null ? count : count + ". " + doubt);

@@ -749,6 +749,20 @@
 	</plurals>
 	<string name="a11y_use">Line %1$d: %2$s</string>
 	<string name="a11y_use_in">%1$s, line %2$d: %3$s</string>
+	<string name="uses_declared_here">Declared here</string>
+	<string name="uses_declared_line">Declared on line %1$d</string>
+	<string name="uses_declared_in">Declared on line %1$d of %2$s</string>
+	<plurals name="uses_declared_places">
+		<item quantity="one">Declared in %1$d place</item>
+		<item quantity="few">Declared in %1$d places</item>
+		<item quantity="many">Declared in %1$d places</item>
+		<item quantity="other">Declared in %1$d places</item>
+	</plurals>
+	<string name="uses_guess">%1$s, unless the device decides an #if otherwise</string>
+	<string name="uses_or_built_in">%1$s, or the built-in one</string>
+	<string name="uses_untold">Cannot tell what %1$s means here</string>
+	<string name="uses_unbuilt">Cannot tell what the places mean until the shader\'s files fit together.</string>
+	<string name="a11y_use_meaning">%1$s. %2$s</string>
 	<string name="a11y_collapsed">Collapsed</string>
 	<string name="a11y_expanded">Expanded</string>
 	<string name="uses_new_name">New name</string>

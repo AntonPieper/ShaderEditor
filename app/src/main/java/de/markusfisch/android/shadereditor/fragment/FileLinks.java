@@ -4,8 +4,10 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.util.List;
+import java.util.Map;
 
 import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.BuiltTrees;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.HostCompletion;
@@ -97,6 +99,16 @@ public interface FileLinks extends HostCompletion.Listing {
 	 */
 	void definition(int line, int column,
 			@NonNull FileTexts.Callback<BuiltTrees.Definition> done);
+
+	/**
+	 * Tell done what the names written at places in texts, read with
+	 * folder, mean in what runs, see {@link OpenProject#uses}; null
+	 * when that cannot be told.
+	 */
+	void uses(@NonNull OpenProject.FolderTexts folder,
+			@NonNull Map<ProjectPath, Text> texts,
+			@NonNull List<BuiltTrees.Place> places,
+			@NonNull FileTexts.Callback<List<BuiltTrees.Definition>> done);
 
 	/**
 	 * Bring the documents of paths into memory; done gets null once all

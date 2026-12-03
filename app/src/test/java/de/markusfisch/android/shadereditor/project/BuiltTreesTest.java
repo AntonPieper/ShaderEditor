@@ -7,8 +7,11 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 
+import de.markusfisch.android.shadereditor.editor.Text;
+import de.markusfisch.android.shadereditor.editor.WordPlaces;
 import de.markusfisch.android.shadereditor.project.legacy.LegacyShaderConverter;
 
 public class BuiltTreesTest {
@@ -223,6 +226,98 @@ public class BuiltTreesTest {
 				trees.definition(conversion, lines, 4, 14).why());
 	}
 
+	// Uses asks for every place a word is written: two loops' own i are
+	// two meanings, a place in an #if that is off is not compiled, a
+	// name in an included file means what the program reads there. A
+	// place where the tree reads another name, as one that goes on
+	// behind a backslash, or another line than the one asked of, cannot
+	// be told.
+	@Test
+	public void eachPlaceOfAWordMeansWhatItsNameMeansThere() {
+		String main = """
+				#version 300 es
+				precision highp float;
+				#include "lib/shapes.glsl"
+				out vec4 color;
+				void main() {
+					float s = radius + rad\\
+				ius;
+					for (int i = 0; i < 2; ++i) { s += float(i); }
+					for (int i = 0; i < 3; ++i) { s -= float(i); }
+				#if 0
+					s = float(i);
+				#endif
+					color = vec4(s);
+				}
+				""";
+		BuiltTrees trees = build(main, SHAPES, null);
+		assertEquals("""
+				7:10 main.frag:7:10-11
+				7:17 main.frag:7:10-11
+				7:26 main.frag:7:10-11
+				7:42 main.frag:7:10-11
+				8:10 main.frag:8:10-11
+				8:17 main.frag:8:10-11
+				8:26 main.frag:8:10-11
+				8:42 main.frag:8:10-11
+				10:11 NOT_COMPILED
+				""", uses(trees, "main.frag", main, "i"));
+		assertEquals("5:11 lib/shapes.glsl:0:12-18\n",
+				uses(trees, "main.frag", main, "radius"));
+		assertEquals("0:12 lib/shapes.glsl:0:12-18\n",
+				uses(trees, "lib/shapes.glsl", SHAPES, "radius"));
+		assertEquals("5:20 NO_NAME\n", uses(trees, "main.frag", main, "rad"));
+		// A line the build has otherwise cannot be told.
+		assertEquals(BuiltTrees.Why.NO_NAME, BuiltTrees.meanings(List.of(trees),
+				List.of(new BuiltTrees.Place(path("main.frag"), 5, 11, 17,
+						"\tfloat s = radius;"))).get(0).why());
+		// A name the old lexer reads as a comment, behind a closer split
+		// by a continuation, is told; a word of #extension tells nothing.
+		String other = """
+				#version 300 es
+				#extension GL_OES_standard_derivatives : enable
+				precision highp float;
+				#include "lib/shapes.glsl"
+				out vec4 color;
+				void main() { /* split *\\
+				/ color = vec4(radius); } // */
+				""";
+		BuiltTrees split = build(other, SHAPES, null);
+		assertEquals("6:15 lib/shapes.glsl:0:12-18\n",
+				uses(split, "main.frag", other, "radius"));
+		assertEquals("1:11 null\n", uses(split, "main.frag", other,
+				"GL_OES_standard_derivatives"));
+		// A name of a condition that is not read is not compiled there.
+		String elif = "#if 1\n#elif radius\n#endif\nvoid main() {}\n";
+		assertEquals("1:6 NOT_COMPILED\n", uses(build(elif, "", null),
+				"main.frag", elif, "radius"));
+	}
+
+	// What each place of word in text means, as Uses asks it, but in
+	// comments where nothing is compiled: line:column and what at says.
+	private static String uses(BuiltTrees trees, String file, String text,
+			String word) {
+		List<BuiltTrees.Place> places = new ArrayList<>();
+		for (WordPlaces.Place place : WordPlaces.in(file, Text.of(text), word)) {
+			places.add(new BuiltTrees.Place(path(file), place.line(),
+					place.column(), place.column() + word.length(),
+					place.code()));
+		}
+		List<BuiltTrees.Definition> meanings = BuiltTrees.meanings(
+				List.of(trees), places);
+		StringBuilder sb = new StringBuilder();
+		for (int i = 0; i < places.size(); ++i) {
+			BuiltTrees.Definition d = meanings.get(i);
+			if (d == null || d.why() != BuiltTrees.Why.NO_NAME ||
+					!WordPlaces.in(file, Text.of(text), word).get(i).comment()) {
+				sb.append(places.get(i).line()).append(':')
+						.append(places.get(i).start()).append(' ')
+						.append(d == null ? "null" : said(d)).append('\n');
+			}
+		}
+		return sb.toString();
+	}
+
 	private static ProjectPath path(String path) {
 		return ProjectPath.parse(path).value();
 	}
@@ -258,8 +353,10 @@ public class BuiltTreesTest {
 				lineStart = i + 1;
 			}
 		}
-		BuiltTrees.Definition definition = trees.definition(path(file), line,
-				offset - lineStart);
+		return said(trees.definition(path(file), line, offset - lineStart));
+	}
+
+	private static String said(BuiltTrees.Definition definition) {
 		StringBuilder sb = new StringBuilder();
 		for (BuiltTrees.Place place : definition.places()) {
 			sb.append(sb.length() > 0 ? " " : "").append(place.file()).append(':')

@@ -445,6 +445,18 @@ final class ProjectLinks implements FileLinks {
 		}
 	}
 
+	@Override
+	public void uses(@NonNull OpenProject.FolderTexts folder,
+			@NonNull Map<ProjectPath, Text> texts,
+			@NonNull List<BuiltTrees.Place> places,
+			@NonNull FileTexts.Callback<List<BuiltTrees.Definition>> done) {
+		if (project != null) {
+			project.uses(UniformTable.builtins(), folder, texts, places, done);
+		} else {
+			done.done(null);
+		}
+	}
+
 	// Shows the key back to the place on top of the way back: "Uses"
 	// where going back shows Uses again, a line of this file, or another
 	// file at a line; none without a way back.
