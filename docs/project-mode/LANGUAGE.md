@@ -745,6 +745,28 @@ Mesa judges the rename as it judges the meanings: `RenameClasses` reads each cas
 
 Before the fix round the judge renamed every class of a case at once, so that a wrong class could hide behind another, and nothing was recorded; it counted 2,463 classes and 6,564 names. Of the 329 classes fewer, 116 are the engine's `#define SHADER_EDITOR 1`, a line the case texts hold and no file of a folder does, now refused as the language's; 210 are in the 71 cases with global names of app uniforms (`time`, `resolution`, `mouse`, …), which a rename would cut off from their values; 3 are not dropped but joined: a `#define` the same as the one in force goes on with its macro (9.2), so its two lines are one class. On the 256 GLSL ES texts of the libretro corpus Mesa compiles (`DEFINE=FRAGMENT`), this judge agrees on every text, 0 WRONG, with 11,040 classes and 41,920 names renamed, and sees 768 of 768 wrong renames.
 
+### 9.8 The consumer: Run this file
+
+Whether a file can run (`ShaderLanguage.runnable`: Run this file is offered, a tap runs it, Uses reads it as an entry) is the tree's answer about the file's own text, read alone: **a function `main` with a body, where the text is compiled** (`ShaderTree.definesMain`). It replaces a walk over the lexer's tokens that skipped only `#if 0` and counted braces. So a `main` in any arm that is off does not count, nor one in a comment, a prototype, a field or a variable named `main`, nor a `#define` whose text would make one that nothing invokes; a `main` a macro names (`void ENTRY() {}`) counts.
+
+**An arm that only the device decides** (a condition on `GL_OES_standard_derivatives`, 9.2) counts: where such an arm may declare `main` (`Piece.maybe`, the names it may declare in the scope around it), the file can run, and its build says whether the device compiles it. The other choice would hide Run on a file that runs on the device; this one offers it on a file whose build may then say that `main` is missing. A `main` named only through a macro whose `#define` is in such an arm (`#ifdef GL_OES_standard_derivatives`, `#define E main`, then `void E() {}`) does not count: counting every macro such an arm may define would make 139 of the 668 recorded cases and 11 corpus texts runnable with `main` renamed away.
+
+**The text of its own, not with its includes.** The answer decides which files of a folder are entries (Uses, Rename, the tap), and an entry that takes its `main` from an include is as before (NAVIGATION.md §10): it is run by hand. Reading the includes would cost a build's assembly per file of the folder and make the answer depend on other files' revisions.
+
+**Cost.** Uses reads every text of the folder this way. On a desktop JVM, Uses on a folder of 100 entry shaders of 2 KB each took 3.3 to 5.0 ms before (median of 41) and 7.3 to 7.7 ms with the tree. Per document revision asked, `OpenProject.runs` reads the text once on the worker, as before, and only the newest: a read that starts after a newer revision was asked does nothing. Twenty keys into a 1 MB text, each asking, queued 20 reads (about 465 ms of the worker on a desktop JVM) and now read 1 (about 23 ms), or 2 where the worker takes the first before the next key.
+
+**Checked against Mesa** (`tools/tree/main.sh`, `MainOracle`): each text is linked with a plain vertex shader; Mesa says "no main" where it reports the fragment shader lacks one, "main" where it compiles the text and does not. Besides each text as it is, each with every word `main` renamed, and each with all but its `#version` line inside `#if 0`.
+
+| | Recorded cases (668) | The libretro corpus, GLSL ES texts (390) |
+| --- | --- | --- |
+| As it is: Mesa "main", the tree main | 174 | 256 |
+| `main` renamed: Mesa "no main", the tree none | 174 | 256 |
+| Inside `#if 0`: Mesa "no main", the tree none | 666 | 390 |
+| Mesa refuses the text (the tree's answer not judged) | 494 + 494 + 2 | 134 + 134 + 0 |
+| The tree disagrees with Mesa | 0 | 0 |
+
+The lexer walk it replaces, on the same texts: agreed with the tree on all but 5 of the recorded cases. In all 5 the walk said no `main` and the tree one: a probe with `struct S{int x;}; void main(){...}` on one line, which Mesa compiles with its `main`, and 4 generated texts whose directives the walk misread (an `#if` inside a block comment, a condition continued over two lines) and which Mesa refuses for their preprocessor errors. On the corpus and every variant the two agree.
+
 ### 9.9 The consumer: tuning's constants
 
 Whether a number of the code can be tuned as a uniform (EDITOR.md §16) is the tree's answer about the programs that compile its file, read with the uniform in the number's place (`TunedPreparation`, once for each build that has a uniform, on the worker): `ShaderTree.placeOf(name, readAsText)` finds every compiled token of the uniform's name and says **CONSTANT** where one stands in a **CONSTANT node**. The parser writes that node over each expression GLSL needs as a constant: an array's size (behind a type, a name, a constructor's type, in a parameter, a field or a block's instance), a value in `layout()`, a `case` label, the initializer of a `const` or of a global variable, and in GLSL ES 1.00 an index and the header of a `for` loop, which Appendix A asks to be constant and a driver may enforce. A number in a directive other than `#define` (`#if`, `#line`) is constant too, and so is one in the text of a macro the app reads itself (`FTIME_PERIOD`).

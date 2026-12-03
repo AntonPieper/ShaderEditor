@@ -216,6 +216,39 @@ public final class ShaderTree {
 	}
 
 	/**
+	 * Whether the text defines a function main, with a body, where it
+	 * is compiled; or an arm that only a driver decides may declare
+	 * main: whether it is compiled, the driver says.
+	 */
+	public boolean definesMain() {
+		for (Piece piece : pieces) {
+			CompiledTokens tokens = piece.tokens;
+			Names names = piece.names;
+			for (int s = 0; s < names.size; ++s) {
+				if (names.step[s] != Names.FUNCTION ||
+						tokens.symbol[names.a[s]] != Words.MAIN) {
+					continue;
+				}
+				// Behind its parameters: a "(" follows its name.
+				int q = names.a[s] + 2;
+				for (int level = 1; q < tokens.size && level > 0; ++q) {
+					level += tokens.symbol[q] == Words.LEFT_PAREN ? 1
+							: tokens.symbol[q] == Words.RIGHT_PAREN ? -1 : 0;
+				}
+				if (q < tokens.size && tokens.symbol[q] == Words.LEFT_BRACE) {
+					return true;
+				}
+			}
+			for (int i = 1; i < piece.maybe.length; i += 2) {
+				if (piece.maybe[i] == Words.MAIN || piece.maybe[i] == ~Words.MAIN) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * What GLSL allows where a name is compiled ({@link #placeOf}),
 	 * from the least it asks for to the most.
 	 */

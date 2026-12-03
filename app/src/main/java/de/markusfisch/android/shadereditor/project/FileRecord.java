@@ -94,7 +94,8 @@ final class FileRecord {
 	// Whether the text at revision runs, and the revision asked for.
 	OpenProject.Runs runs = OpenProject.Runs.UNKNOWN;
 	int runsRevision = -1;
-	int runsAsked = -1;
+	// Read on the worker too.
+	volatile int runsAsked = -1;
 	// The revision and the selection of the document its history was
 	// kept at.
 	int historyAt;
