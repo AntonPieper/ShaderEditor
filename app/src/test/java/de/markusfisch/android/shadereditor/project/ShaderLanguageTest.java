@@ -98,6 +98,32 @@ public class ShaderLanguageTest {
 		assertEquals("main", language.entryPoint());
 	}
 
+	// As the syntax tree reads the text: main is a function with a body
+	// where the text is compiled, also one a macro names. An arm only
+	// a driver decides may compile it, so it runs there.
+	@Test
+	public void aFileRunsWhereItsMainIsCompiled() {
+		ShaderLanguage language = ShaderLanguage.GLSL;
+		for (String text : new String[]{
+				"#define FOO\n#ifdef FOO\nvoid main() {}\n#endif\n",
+				"#define ENTRY main\nvoid ENTRY() {}\n",
+				"#define BODY void main() {}\nBODY\n",
+				"#if 0\nvoid main();\n#else\nvoid main(void) {}\n#endif\n",
+				"#ifdef GL_OES_standard_derivatives\nvoid main() {}\n#endif\n",
+				"void main()\r\n{\r\n}\r\n"}) {
+			assertTrue(text, language.runnable(Text.of(text)));
+		}
+		for (String text : new String[]{
+				"#if 0\nvoid main() {}\n#endif\n",
+				"#ifdef FOO\nvoid main() {}\n#endif\n",
+				"void main();\n",
+				"struct S { float main; };\nvoid f() { float main = 1.0; }\n",
+				"#define M void main() {}\n",
+				"void f() {}\n/*\nvoid main() {}\n*/\n"}) {
+			assertFalse(text, language.runnable(Text.of(text)));
+		}
+	}
+
 	@Test
 	public void theLanguageReadsAPassFile() {
 		ProjectPath main = ProjectPath.parse("main.frag").value();

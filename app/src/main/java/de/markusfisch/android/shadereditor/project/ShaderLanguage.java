@@ -9,6 +9,7 @@ import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
 import de.markusfisch.android.shadereditor.syntax.JsonSyntax;
 import de.markusfisch.android.shadereditor.syntax.PlainSyntax;
 import de.markusfisch.android.shadereditor.syntax.Syntax;
+import de.markusfisch.android.shadereditor.tree.ShaderTree;
 
 /**
  * What a text file is written in, from its name: the one place where
@@ -118,7 +119,7 @@ public enum ShaderLanguage {
 	 * language starts at, so that the file can run.
 	 */
 	boolean runnable(Text text) {
-		return this == GLSL && Glsl.definesMain(text);
+		return this == GLSL && ShaderTree.read(text.toString()).definesMain();
 	}
 
 	/**
