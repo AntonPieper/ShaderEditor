@@ -34,6 +34,10 @@ public class ShaderTreeTest {
 	// text. So where the pieces end changes nothing.
 	@Test
 	public void piecesReadAsTheWholeText() {
+		// What an arm may declare is in an earlier piece than a macro's use.
+		assertReadsAsWhole("#ifdef GL_FRAGMENT_PRECISION_HIGH\n" +
+				"precision highp flo;\n#else\nprecision mediump float;\n" +
+				"#endif\n#define A 1\nfloat x = A;\n");
 		Random random = new Random(13);
 		int pieces = 0;
 		for (String text : ParserTest.programs()) {
@@ -100,6 +104,7 @@ public class ShaderTreeTest {
 		StringBuilder doubts = new StringBuilder("\ndoubts");
 		StringBuilder invocations = new StringBuilder("\ninvocations");
 		StringBuilder uses = new StringBuilder("\nuses");
+		StringBuilder maybe = new StringBuilder("\nmaybe");
 		StringBuilder macros = new StringBuilder("\nmacros");
 		int cost = 0;
 		int at = 0;
@@ -163,7 +168,7 @@ public class ShaderTreeTest {
 			}
 			for (int i = 0; i < p.maybe.length; i += 2) {
 				int name = p.maybe[i + 1];
-				uses.append(' ').append(p.maybe[i] + compiled).append(
+				maybe.append(' ').append(p.maybe[i] + compiled).append(
 						Math.min(name, ~name) == Preprocessor.ANYTHING ? "*"
 								: name < 0 ? "~" + s.name(~name) : "?" + s.name(name));
 			}
@@ -198,7 +203,8 @@ public class ShaderTreeTest {
 			steps += p.names.size;
 		}
 		return raw.append(tokens).append(nodes).append(names).append(items)
-				.append(doubts).append(invocations).append(uses).append(macros)
+				.append(doubts).append(invocations).append(uses).append(maybe)
+				.append(macros)
 				.append('\n')
 				.append(errors).append(' ').append(cost).append(' ').append(at)
 				.toString();
