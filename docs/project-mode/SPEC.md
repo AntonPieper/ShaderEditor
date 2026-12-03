@@ -105,7 +105,7 @@ This table is the only place where the ending of a file name has meaning, and it
 
 **A hint is not the truth.** A list of files may show an icon from the type a provider reports or from the name, because reading the first bytes of every listed file is too slow on document providers. That hint decides nothing: when a file is opened or used, its kind is read from its bytes. A picture named like a shader shows a text icon in the list and opens as a picture.
 
-**Run this file** is offered on every text file whose own text defines an entry point, `main` in GLSL, whatever its name.
+**Run this file** is offered on every text file whose own text defines an entry point, `main` in GLSL, whatever its name: a function `main` with a body where the text is compiled, so not one in an `#if 0` or another arm that is off. One in an arm that only the device decides counts; the build says whether the device compiles it.
 
 ## 3. GLSL and host directives
 
