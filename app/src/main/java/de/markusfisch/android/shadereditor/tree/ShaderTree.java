@@ -433,13 +433,21 @@ public final class ShaderTree {
 		}
 		for (int k = 0; k < pieces.length; ++k) {
 			RawTokens raw = pieces[k].raw;
+			// The directive of the line, as raw token r is read.
+			int directive = -1;
 			for (int r = 0; r < raw.size; ++r) {
+				directive = !raw.is(r, RawTokens.LINE_START) ? directive
+						: raw.symbol[r] == Words.HASH && r + 1 < raw.size
+						? raw.symbol[r + 1] : -1;
 				if (raw.symbol[r] != symbol || !isName(raw, r) || told[k].get(r)) {
 					continue;
 				}
 				// A #define or #undef line's name, or the text of a
-				// macro that is compiled nowhere it is invoked.
-				boolean macro = false;
+				// macro that is compiled nowhere it is invoked; or a
+				// name of a condition not read.
+				boolean macro = directive == Words.IF ||
+						directive == Words.ELIF || directive == Words.IFDEF ||
+						directive == Words.IFNDEF;
 				for (Macro m : pieces[k].definitions) {
 					macro |= m.nameAt == r || (m.bodyAt >= 0 &&
 							r >= m.bodyAt && r < m.bodyAt + m.body.length);
