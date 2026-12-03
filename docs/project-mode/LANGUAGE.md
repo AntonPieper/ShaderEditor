@@ -420,7 +420,7 @@ Half 2 reads the statements of bodies and answers three things half 1 cannot: wh
 6. **Positions stay UTF-16 offsets** into the text a knowledge was made of.
 7. **Bodies are read by the same statement and the same recogniser.** A statement of a body that starts as a declaration does (`type name` and then `=`, `,`, `;` or `[`) is collected in the `GlslStatement` the reader already has, and `GlslSymbols` says what it declares; any other statement is dropped at its second or third token, so reading bodies costs their declarations, not their expressions. Scopes are the braces, the header of a `for`, and the parameters for the body. **The window of two words that half 1 first had in bodies is gone since half 1's rework and is not coming back**: what remains beside the statement is the one recovery candidate of all contexts (the words since the start of a line or statement), which also has to see a function head at the start of a line in the middle of a statement, where no statement begins. The editor release builds ship asks for no locals and its bodies are skipped as before.
 8. **No scope type in the seam beyond `Knowledge.Scope`**, which is what a file sees of other files. Scopes inside a text stay inside its knowledge.
-9. **`tuning/ConstantContext` stays its own scan.** It asks, for one offset, what kind of bracket encloses it (the header of a `for`, `layout(...)`, an array size, a `case` label). The reader keeps declarations and scopes, not the roles of brackets; the one fact it could give, "inside a function", is three lines of that scan.
+9. **`tuning/ConstantContext` stays its own scan.** It asks, for one offset, what kind of bracket encloses it (the header of a `for`, `layout(...)`, an array size, a `case` label). The reader keeps declarations and scopes, not the roles of brackets; the one fact it could give, "inside a function", is three lines of that scan. (Since stage 3 of the syntax tree the scan is gone: the tree's CONSTANT nodes answer it, 9.9.)
 
 #### Half 2, reworked: certain means proven
 
@@ -617,7 +617,7 @@ Raw tokens of a branch that is not compiled are marked OFF, and the tokens of a 
 
 ### 9.3 Layer 2: the tree, and what names mean
 
-`Parser` reads compiled tokens into `Nodes`: a kind and the tokens it covers for each, children before their parent. It is a hand-written parser of GLSL ES 1.00 and 3.00 that never stops. Where the grammar does not allow what stands there it writes an ERROR node over tokens it skips, or an empty MISSING node where a token should be, and reads on.
+`Parser` reads compiled tokens into `Nodes`: a kind and the tokens it covers for each, children before their parent. It is a hand-written parser of GLSL ES 1.00 and 3.00 that never stops. Where the grammar does not allow what stands there it writes an ERROR node over tokens it skips, or an empty MISSING node where a token should be, and reads on. Where GLSL needs a constant expression it writes a CONSTANT node over it (9.9).
 
 **It recovers by facts of the language, not by guesses:**
 
@@ -745,7 +745,58 @@ Mesa judges the rename as it judges the meanings: `RenameClasses` reads each cas
 
 Before the fix round the judge renamed every class of a case at once, so that a wrong class could hide behind another, and nothing was recorded; it counted 2,463 classes and 6,564 names. Of the 329 classes fewer, 116 are the engine's `#define SHADER_EDITOR 1`, a line the case texts hold and no file of a folder does, now refused as the language's; 210 are in the 71 cases with global names of app uniforms (`time`, `resolution`, `mouse`, …), which a rename would cut off from their values; 3 are not dropped but joined: a `#define` the same as the one in force goes on with its macro (9.2), so its two lines are one class. On the 256 GLSL ES texts of the libretro corpus Mesa compiles (`DEFINE=FRAGMENT`), this judge agrees on every text, 0 WRONG, with 11,040 classes and 41,920 names renamed, and sees 768 of 768 wrong renames.
 
-### 9.8 The consumer: errors at the token
+### 9.8 The consumer: Run this file
+
+Whether a file can run (`ShaderLanguage.runnable`: Run this file is offered, a tap runs it, Uses reads it as an entry) is the tree's answer about the file's own text, read alone: **a function `main` with a body, where the text is compiled** (`ShaderTree.definesMain`). It replaces a walk over the lexer's tokens that skipped only `#if 0` and counted braces. So a `main` in any arm that is off does not count, nor one in a comment, a prototype, a field or a variable named `main`, nor a `#define` whose text would make one that nothing invokes; a `main` a macro names (`void ENTRY() {}`) counts.
+
+**An arm that only the device decides** (a condition on `GL_OES_standard_derivatives`, 9.2) counts: where such an arm may declare `main` (`Piece.maybe`, the names it may declare in the scope around it), the file can run, and its build says whether the device compiles it. The other choice would hide Run on a file that runs on the device; this one offers it on a file whose build may then say that `main` is missing. A `main` named only through a macro whose `#define` is in such an arm (`#ifdef GL_OES_standard_derivatives`, `#define E main`, then `void E() {}`) does not count: counting every macro such an arm may define would make 139 of the 668 recorded cases and 11 corpus texts runnable with `main` renamed away.
+
+**The text of its own, not with its includes.** The answer decides which files of a folder are entries (Uses, Rename, the tap), and an entry that takes its `main` from an include is as before (NAVIGATION.md §10): it is run by hand. Reading the includes would cost a build's assembly per file of the folder and make the answer depend on other files' revisions.
+
+**Cost.** Uses reads every text of the folder this way. On a desktop JVM, Uses on a folder of 100 entry shaders of 2 KB each took 3.3 to 5.0 ms before (median of 41) and 7.3 to 7.7 ms with the tree. Per document revision asked, `OpenProject.runs` reads the text once on the worker, as before, and only the newest: a read that starts after a newer revision was asked does nothing. Twenty keys into a 1 MB text, each asking, queued 20 reads (about 465 ms of the worker on a desktop JVM) and now read 1 (about 23 ms), or 2 where the worker takes the first before the next key.
+
+**Checked against Mesa** (`tools/tree/main.sh`, `MainOracle`): each text is linked with a plain vertex shader; Mesa says "no main" where it reports the fragment shader lacks one, "main" where it compiles the text and does not. Besides each text as it is, each with every word `main` renamed, and each with all but its `#version` line inside `#if 0`.
+
+| | Recorded cases (668) | The libretro corpus, GLSL ES texts (390) |
+| --- | --- | --- |
+| As it is: Mesa "main", the tree main | 174 | 256 |
+| `main` renamed: Mesa "no main", the tree none | 174 | 256 |
+| Inside `#if 0`: Mesa "no main", the tree none | 666 | 390 |
+| Mesa refuses the text (the tree's answer not judged) | 494 + 494 + 2 | 134 + 134 + 0 |
+| The tree disagrees with Mesa | 0 | 0 |
+
+The lexer walk it replaces, on the same texts: agreed with the tree on all but 5 of the recorded cases. In all 5 the walk said no `main` and the tree one: a probe with `struct S{int x;}; void main(){...}` on one line, which Mesa compiles with its `main`, and 4 generated texts whose directives the walk misread (an `#if` inside a block comment, a condition continued over two lines) and which Mesa refuses for their preprocessor errors. On the corpus and every variant the two agree.
+
+### 9.9 The consumer: tuning's constants
+
+Whether a number of the code can be tuned as a uniform (EDITOR.md §16) is the tree's answer about the programs that compile its file, read with the uniform in the number's place (`TunedPreparation`, once for each build that has a uniform, on the worker): `ShaderTree.placeOf(name, readAsText)` finds every compiled token of the uniform's name and says **CONSTANT** where one stands in a **CONSTANT node**. The parser writes that node over each expression GLSL needs as a constant: an array's size (behind a type, a name, a constructor's type, in a parameter, a field or a block's instance), a value in `layout()`, a `case` label, the initializer of a `const` or of a global variable, and in GLSL ES 1.00 an index and the header of a `for` loop, which Appendix A asks to be constant and a driver may enforce. A number in a directive other than `#define` (`#if`, `#line`) is constant too, and so is one in the text of a macro the app reads itself (`FTIME_PERIOD`).
+
+It replaces `tuning/ConstantContext`, a walk over the lexer's tokens of the one file that kept a stack of brackets and looked for `const`, `=` and `case` in the statement so far. What the tree adds: a number in a macro's text counts wherever the macro is invoked (`#define N 3` and `float a[N];`), also through a macro's arguments; a number that is in the file but in no program's compiled text is known; the version is each program's, not the file's.
+
+**A number in an arm that is surely off** (`#if 0`, `#ifdef` of a name nothing defines) is **NOT_COMPILED**: no program compiles it. Tuning keeps it a uniform that nothing reads, so its value changes nothing and costs no build, and the bar says so under the ruler ("Not compiled: an #if leaves this number out, so the picture stays as it is"). Every build reads it again for every uniform, so the note follows an arm that a number built as text turns on or off (`#define MODE 1` read by `#if MODE == 1`). An arm only the device decides is not surely off: the number is tried as any other and the device's compiler judges.
+
+**What the tree cannot see** stays the compiler's to judge, as before: a macro read by an `#if` condition (`#define MODE 2` and `#if MODE == 2`), whose number as a uniform breaks the condition. Its build fails, and the number is built as text from then on.
+
+**Checked against Mesa** (`tools/tree/constants.sh`, `ConstantOracle`): a number is replaced by a uniform of its type, declared as the engine declares it, and Mesa says whether it takes the text so. The texts are the recorded cases (668) and the libretro corpus' GLSL ES texts (390): 64,694 numbers, of which the tree calls 13,639 constant, 44,672 free and 6,383 not compiled.
+
+**Against the old walk**, on every number: the two agree on 62,379 (the tree's NOT_COMPILED counts as not constant). Of the 2,315 where they differ, 1,703 are in texts Mesa refuses as they are (most generated with errors on purpose); Mesa judged the other 612:
+
+| Old walk | Tree | Mesa with a uniform there | Numbers | Who is right |
+| --- | --- | --- | --- | --- |
+| constant | not compiled | takes it | 382 | the tree: an arm that is off (the corpus' vertex arm, `#if __VERSION__ >= 130` inside it) |
+| free | constant | refuses it | 28 | the tree: a macro used as an array's size or a const initializer (`#define BG_TEXTURE_SIZE 2048.0`), a block's instance array, `T[2](t, t)` |
+| free | constant | takes it | 201 | by design: 199 indices and loop headers of GLSL ES 1.00 reached through macros (Appendix A, which Mesa does not ask); 2 numbers in a continued `#elif` of generated texts that Mesa never reads |
+| constant | free | takes it | 1 | the tree: `const m = 1.0;` without a type, an ERROR node |
+
+So no number the old walk called constant correctly is free now, and the tree calls no number free that Mesa refuses among the 612.
+
+**A sample of 2,500 numbers where the two agree** (the same on every run), judged the same way: both constant and Mesa refuses 172; both constant and Mesa takes 624 (392 `#pragma parameter` lines, which Mesa ignores and tuning never offers, and indices and loop headers of GLSL ES 1.00); both free and Mesa takes 1,521, and 180 more the tree calls not compiled; **both free and Mesa refuses 3**, each a macro read by an `#if` (`#define COMPOSITE 0`, `#define N 44`, `#define SHADER_EDITOR 1`). That last kind costs the user a build that fails and a rebuild with the number as text, as it did before: about 0.2 % of free numbers.
+
+The script itself judges the tree alone, on a sample of 3,000 numbers of all of them (the same on every run): constant and Mesa refuses 198, constant and Mesa takes 749 (directive lines tuning never offers, and Appendix A), free and Mesa takes 1,781, not compiled and Mesa takes 268, free and Mesa refuses 4.
+
+**Cost.** On a desktop JVM, for a file of 2,000 lines (48 KB): the walk took 0.57 ms for each number tried; the tree takes 2.7 ms for each program that compiles the file (1.55 ms to make the text the driver gets, `CompiledSource`, and 1.05 ms to read it), once for each build that tries a new uniform, on the worker after the preparation. A drag sets uniforms and builds nothing; a constant's build when the finger rests tries no uniform and reads no tree.
+
+### 9.10 The consumer: errors at the token
 
 When the driver refuses a build, the new editor underlines where the trees place the error (EDITOR.md 14, rule 8). The driver's message stays the message; the trees add only a place, and only for an error the driver reported.
 
@@ -793,3 +844,4 @@ What it cannot see: the generator breaks syntax, so a type error with a syntax e
 | Shown by the guess only | 14 | 85 |
 
 Where only the guess is right, the tree places nothing for a condition or a macro the driver decides (since the fix round), or the `;` belongs behind a macro's invocation (`vec4 C = TEX( 0, 0)`⏎), whose last token comes out of the macro, and in texts with a directive not read as written; and three shapes the parser reads otherwise (`invariant uv` without its `;` before `uniform`, `S` alone before `float;`, `uniform VEC(k)`). The semicolon fix itself still reads the lexer's guess: it runs in the engine for every build, the release build and today's editor included, and moving it is a decision of its own.
+||||||| 5c52e6c9b

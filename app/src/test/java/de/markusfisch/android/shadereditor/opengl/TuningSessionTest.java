@@ -74,6 +74,8 @@ public class TuningSessionTest {
 	private final List<Run> runs = new ArrayList<>();
 	private final List<Runnable> preparing = new ArrayList<>();
 	private final List<String> heard = new ArrayList<>();
+	@Nullable
+	private TuningSession.Note note;
 	private int applied;
 	private int edits;
 	@Nullable
@@ -936,6 +938,64 @@ public class TuningSessionTest {
 		assertEquals(List.of(), runs);
 	}
 
+	// A number in an arm that is off is compiled by no program: a uniform
+	// nothing reads, and the bar says so.
+	@Test
+	public void aNumberInAnArmThatIsOffIsNotCompiled() {
+		document.replace(0, text().length(), Text.of(lines(PRECISION,
+				"#if 0",
+				"const float k = 0.75;",
+				"#endif",
+				"void main(void) {",
+				"	gl_FragColor = vec4(0.5);",
+				"}")));
+		var session = begin("0.75");
+		assertEquals(List.of("not compiled"), heard);
+		assertEquals(1, runs.size());
+		session.set("0.25");
+		rest();
+		assertEquals(1, runs.size());
+		assertEquals("se_tune0=0.25", runs.get(0).values());
+	}
+
+	// A #define number an #if reads is built as text, which turns the
+	// arms: whether a number is compiled follows the newest build.
+	@Test
+	public void aNumberIsCompiledAsTheNewestBuildSays() {
+		document.replace(0, text().length(), Text.of(lines(PRECISION,
+				"#define MODE 1",
+				"void main(void) {",
+				"#if MODE == 1",
+				"	gl_FragColor = vec4(0.25);",
+				"#else",
+				"	gl_FragColor = vec4(0.75);",
+				"#endif",
+				"}")));
+		var session = begin("0.25");
+		live();
+		session.set("0.3");
+		move("0.75");
+		rest();
+		settle();
+		assertEquals(TuningSession.Note.NOT_COMPILED, note);
+		live();
+		session.set("0.8");
+		session.move(text().indexOf("MODE 1") + 5);
+		session.set("0");
+		rest();
+		settle();
+		// Its uniform in the #if is refused: it is built as text.
+		runs.get(runs.size() - 1).heard.onRefused(List.of(
+				ProjectDiagnostic.error("undefined macro in expression")));
+		rest();
+		settle();
+		assertTrue(runs.get(runs.size() - 1).text.contains("#define MODE 0"));
+		move("0.8");
+		assertEquals(TuningSession.Note.NONE, note);
+		move("0.3");
+		assertEquals(TuningSession.Note.NOT_COMPILED, note);
+	}
+
 	// Previous and next go through the numbers of #define lines too, and
 	// past those of other directives.
 	@Test
@@ -1342,9 +1402,12 @@ public class TuningSessionTest {
 			}
 
 			@Override
-			public void onConstant(boolean constant) {
-				if (constant) {
+			public void onNote(@NonNull TuningSession.Note note) {
+				TuningSessionTest.this.note = note;
+				if (note == TuningSession.Note.CONSTANT) {
 					heard.add("constant");
+				} else if (note == TuningSession.Note.NOT_COMPILED) {
+					heard.add("not compiled");
 				}
 			}
 

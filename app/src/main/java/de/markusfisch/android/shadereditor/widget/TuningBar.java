@@ -966,7 +966,7 @@ public class TuningBar extends LinearLayout {
 		session = null;
 		typing = false;
 		showBefore();
-		setConstant(false);
+		setNote(TuningSession.Note.NONE);
 		setBuilding(false);
 		SoftKeyboard.hide(getContext(), valueView);
 		valueView.clearFocus();
@@ -991,12 +991,16 @@ public class TuningBar extends LinearLayout {
 	}
 
 	/**
-	 * Say that GLSL needs a constant where the number is: the picture
-	 * follows when the finger rests.
+	 * Say that GLSL needs a constant where the number is, so that the
+	 * picture follows when the finger rests; or that an arm that is off
+	 * holds it, so that the picture stays as it is.
 	 */
-	public void setConstant(boolean constant) {
-		findViewById(R.id.tuning_note).setVisibility(
-				constant ? VISIBLE : GONE);
+	public void setNote(@NonNull TuningSession.Note note) {
+		TextView view = findViewById(R.id.tuning_note);
+		view.setVisibility(note == TuningSession.Note.NONE ? GONE : VISIBLE);
+		view.setText(note == TuningSession.Note.NOT_COMPILED
+				? R.string.tuning_not_compiled
+				: R.string.tuning_constant);
 	}
 
 	/** Show the progress line while a build of the number runs. */

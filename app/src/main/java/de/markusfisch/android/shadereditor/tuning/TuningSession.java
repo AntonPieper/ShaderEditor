@@ -48,9 +48,19 @@ public final class TuningSession {
 		int lineState(int line);
 	}
 
+	/** What the bar says of the tuned number. */
+	public enum Note {
+		/** Nothing: its value shows with the next frame. */
+		NONE,
+		/** GLSL needs a constant there: it is built when the finger rests. */
+		CONSTANT,
+		/** It is in an arm that is off: no program compiles it. */
+		NOT_COMPILED
+	}
+
 	/** Hears on the main thread what the bar must show. */
 	public interface Listener {
-		void onConstant(boolean constant);
+		void onNote(@NonNull Note note);
 
 		void onBuilding(boolean building);
 
@@ -113,6 +123,8 @@ public final class TuningSession {
 		boolean drawn;
 		// GLSL needs a constant here: it is built as text.
 		boolean constant;
+		// No program compiles it: a uniform nothing reads.
+		boolean off;
 
 		Number(@NonNull TunedPlace place, @NonNull String start, int id) {
 			this.place = place;
@@ -121,6 +133,11 @@ public final class TuningSession {
 			from = place.signStart;
 			to = place.end;
 			seen = start;
+		}
+
+		Note note() {
+			return constant ? Note.CONSTANT : off ? Note.NOT_COMPILED
+					: Note.NONE;
 		}
 	}
 
@@ -265,7 +282,7 @@ public final class TuningSession {
 				leave(left);
 			}
 			tuned = next;
-			listener.onConstant(next.constant);
+			listener.onNote(next.note());
 			if (next.uniform == null) {
 				host.rest(this::build);
 			}
@@ -577,7 +594,7 @@ public final class TuningSession {
 					left.uniform = null;
 					left.drawn = false;
 				}
-				listener.onConstant(n.constant);
+				listener.onNote(n.note());
 			}
 		}
 		for (Number n : replaced) {
@@ -677,9 +694,10 @@ public final class TuningSession {
 				parts.add(new OpenProject.Replacement(path, n.from, n.to,
 						"(" + n.uniform.name() + ")"));
 				uniforms.add(n.uniform);
+				// Each is read again: a text build can turn an arm.
+				literals.add(literal(n));
 				if (!n.drawn) {
 					trying.add(n);
-					literals.add(literal(n));
 				}
 			} else if (n.constant || n == tuned ||
 					!shown(n).equals(written(n))) {
@@ -765,13 +783,25 @@ public final class TuningSession {
 		}
 		var ready = (TunedPreparation.Ready) result;
 		known = true;
-		if (!ready.constants().isEmpty()) {
-			// GLSL needs these as constants: built again without them.
-			for (Number n : build.trying) {
-				if (ready.constants().contains(literal(n)) && build.has(n)) {
-					constant(n);
+		boolean again = false;
+		for (Number n : numbers) {
+			if (n.uniform == null || !build.uniforms.contains(n.uniform)) {
+				continue;
+			}
+			boolean off = ready.notCompiled().contains(literal(n));
+			if (n.off != off) {
+				n.off = off;
+				if (n == tuned) {
+					listener.onNote(n.note());
 				}
 			}
+			// GLSL needs these as constants: built again without them.
+			if (ready.constants().contains(literal(n)) && build.has(n)) {
+				constant(n);
+				again = true;
+			}
+		}
+		if (again) {
 			host.rest(this::build);
 			return;
 		}
@@ -849,7 +879,7 @@ public final class TuningSession {
 		n.uniform = null;
 		n.constant = true;
 		if (n == tuned) {
-			listener.onConstant(true);
+			listener.onNote(Note.CONSTANT);
 		}
 	}
 
