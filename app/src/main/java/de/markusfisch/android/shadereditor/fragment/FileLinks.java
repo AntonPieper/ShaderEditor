@@ -99,6 +99,13 @@ public interface FileLinks extends HostCompletion.Listing {
 			@NonNull FileTexts.Callback<BuiltTrees.Definition> done);
 
 	/**
+	 * Tell done what the names written at places mean in what runs, see
+	 * {@link OpenProject#meanings}; null when that cannot be told.
+	 */
+	void meanings(@NonNull List<BuiltTrees.Place> places,
+			@NonNull FileTexts.Callback<List<BuiltTrees.Definition>> done);
+
+	/**
 	 * Bring the documents of paths into memory; done gets null once all
 	 * are, or why one cannot be opened.
 	 */

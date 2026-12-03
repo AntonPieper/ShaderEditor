@@ -354,6 +354,15 @@ public final class ShaderTree {
 		return meanings;
 	}
 
+	/** Return where the name that starts at offset ends, else -1. */
+	public int nameEnd(int offset) {
+		int k = Math.max(0, pieceAt(offset));
+		RawTokens raw = pieces[k].raw;
+		int r = tokenAt(raw, offset - starts[k]);
+		return r >= 0 && isName(raw, r) && raw.start[r] == offset - starts[k]
+				? starts[k] + raw.end[r] : -1;
+	}
+
 	// Whether a token compiled at raw token at of piece may be other
 	// for a driver: a macro there is only a guess, or it was left as
 	// written for the budget.

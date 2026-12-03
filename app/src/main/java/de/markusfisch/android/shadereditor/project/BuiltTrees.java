@@ -78,7 +78,9 @@ public final class BuiltTrees {
 	 * @param places where it is declared: one place, or several for a
 	 *               name in a macro's text that means one thing here
 	 *               and another there, or in programs that differ
-	 * @param why    with no place: why
+	 * @param why    with no place: why; with places, a program where
+	 *               it is compiled that cannot tell, as with BROKEN,
+	 *               or says it is declared nowhere; else null
 	 * @param guess  whether a conditional that could not be decided
 	 *               has a part in the answer, so that a driver may
 	 *               compile something else; or a macro on the way was
@@ -212,6 +214,20 @@ public final class BuiltTrees {
 	 * file at column.
 	 */
 	public Definition definition(ProjectPath file, int line, int column) {
+		return definition(file, line, column, null);
+	}
+
+	/**
+	 * Return what the name written at a place means, as at its start:
+	 * only where a program has the place's line as its code is and
+	 * reads one name from start to end there, else NO_NAME.
+	 */
+	public Definition definition(Place name) {
+		return definition(name.file, name.line, name.start, name);
+	}
+
+	private Definition definition(ProjectPath file, int line, int column,
+			Place name) {
 		Set<Place> places = new LinkedHashSet<>();
 		Why why = Why.NOT_COMPILED;
 		boolean guess = false;
@@ -232,8 +248,15 @@ public final class BuiltTrees {
 				if (at > program.lineStarts[n + 1] - 1 - program.lineStarts[n]) {
 					continue;
 				}
-				List<Meaning> meanings = program.tree.meanings(
-						program.lineStarts[n] + at);
+				int offset = program.lineStarts[n] + at;
+				String written = program.written(n);
+				if (name != null && (!written.equals(name.code) ||
+						program.tree.nameEnd(offset) != program.lineStarts[n] +
+								written.codePointCount(0, name.end))) {
+					why = worse(why, Why.NO_NAME);
+					continue;
+				}
+				List<Meaning> meanings = program.tree.meanings(offset);
 				if (meanings.isEmpty()) {
 					why = worse(why, Why.NO_NAME);
 				}
@@ -254,8 +277,8 @@ public final class BuiltTrees {
 				}
 			}
 		}
-		return new Definition(new ArrayList<>(places),
-				places.isEmpty() ? why : null, guess,
+		return new Definition(new ArrayList<>(places), places.isEmpty() ||
+				worse(why, Why.LANGUAGE) != Why.LANGUAGE ? why : null, guess,
 				orLanguage || (language && !places.isEmpty()));
 	}
 

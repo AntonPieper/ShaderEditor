@@ -1955,24 +1955,55 @@ public final class OpenProject {
 			int column, Callback<BuiltTrees.Definition> done) {
 		int generation = this.generation;
 		ProjectPath entry = running;
-		Map<ProjectPath, Text> snapshot = snapshot();
-		Edited edited = new Edited(snapshot, journaled());
+		Edited edited = new Edited(snapshot(), journaled());
 		worker.execute(() -> {
-			if (treesAt != generation || !snapshot.equals(treesOf)) {
-				RenderPlan plan = entry == null ? null : Preparation.prepare(
-						edited, entry, ProjectLimits.DEFAULT, builtins).plan();
-				trees = plan == null ? null : BuiltTrees.of(plan, trees);
-				treesAt = generation;
-				treesOf = snapshot;
-			}
-			BuiltTrees.Definition definition = trees == null ? null
-					: trees.definition(path, line, column);
+			BuiltTrees read = trees(builtins, entry, edited, generation);
+			BuiltTrees.Definition definition = read == null ? null
+					: read.definition(path, line, column);
 			main.execute(() -> {
 				if (generation == this.generation) {
 					done.done(definition);
 				}
 			});
 		});
+	}
+
+	/**
+	 * Tell done what the names written at places mean in what runs, in
+	 * their order, as {@link BuiltTrees#definition(BuiltTrees.Place)}
+	 * says it, read as definition reads them. done gets null when
+	 * nothing runs or what runs cannot be put together, or when a text
+	 * changes before the answer: it is always called.
+	 */
+	public void meanings(Builtins builtins, List<BuiltTrees.Place> places,
+			Callback<List<BuiltTrees.Definition>> done) {
+		int generation = this.generation;
+		Edited edited = new Edited(snapshot(), journaled());
+		ProjectPath entry = running;
+		worker.execute(() -> {
+			BuiltTrees read = trees(builtins, entry, edited, generation);
+			List<BuiltTrees.Definition> meanings = read == null ? null
+					: new ArrayList<>();
+			for (int i = 0; read != null && i < places.size(); ++i) {
+				meanings.add(read.definition(places.get(i)));
+			}
+			main.execute(() -> done.done(generation == this.generation
+					? meanings : null));
+		});
+	}
+
+	// The trees of what runs of the texts edited has, which are those
+	// of generation, read again on the worker when they are not these.
+	private BuiltTrees trees(Builtins builtins, ProjectPath entry,
+			Edited edited, int generation) {
+		if (treesAt != generation || !edited.snapshot.equals(treesOf)) {
+			RenderPlan plan = entry == null ? null : Preparation.prepare(
+					edited, entry, ProjectLimits.DEFAULT, builtins).plan();
+			trees = plan == null ? null : BuiltTrees.of(plan, trees);
+			treesAt = generation;
+			treesOf = edited.snapshot;
+		}
+		return trees;
 	}
 
 	/**

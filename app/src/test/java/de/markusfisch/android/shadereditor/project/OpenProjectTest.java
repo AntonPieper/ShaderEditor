@@ -172,6 +172,32 @@ public class OpenProjectTest {
 		assertNull(definition);
 	}
 
+	// Uses asks what the names at many places mean at once, in their
+	// order; it is always answered, with null where it cannot be told,
+	// so that the list it waits for shows.
+	@Test
+	public void namesAtPlacesMeanWhatTheTextsNowSay() throws IOException {
+		String main = "void main() { gl_FragColor = vec4(shade()); }";
+		write("main.frag", "#include \"lib.glsl\"\n" + main + "\n");
+		write("lib.glsl", "float shade() { return 1.0; }\n");
+		OpenProject project = open();
+		BuiltTrees.Place lib = new BuiltTrees.Place(path("lib.glsl"), 0, 6,
+				11, "float shade() { return 1.0; }");
+		List<BuiltTrees.Definition> meanings = await(done -> project.meanings(
+				BuiltinNames.ALL, List.of(new BuiltTrees.Place(
+						path("main.frag"), 1, 34, 39, main), lib), done));
+		assertEquals(List.of(lib), meanings.get(0).places());
+		assertEquals(List.of(lib), meanings.get(1).places());
+
+		Document opened = document(project, "lib.glsl");
+		Object[] late = {List.of()};
+		project.meanings(BuiltinNames.ALL, List.of(lib),
+				found -> late[0] = found);
+		opened.replace(0, 0, Text.of("// more\n"));
+		settle();
+		assertNull(late[0]);
+	}
+
 	// A file another app changed shows what storage has once it is
 	// opened, though no generation counts that: what a name means is
 	// read from it then too.

@@ -44,19 +44,21 @@ import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.WordPlaces;
 import de.markusfisch.android.shadereditor.editor.WordPlaces.Group;
+import de.markusfisch.android.shadereditor.project.BuiltTrees;
 
 /**
  * Every place a name is written in the folder, in the groups
  * {@link WordPlaces#group} makes: each place its line and the line's
- * code, cut around the name, which is in the accent colour. The other
- * files of the folder and the comments are folded. A tap on a place
- * goes there. Nothing in it says that a place means what the name means
- * elsewhere. Shown again, it keeps where it was scrolled to.
+ * code, cut around the name, which is in the accent colour, and under
+ * it what the name means there, as the syntax trees of what runs say
+ * it. The other files of the folder and the comments are folded. A tap
+ * on a place goes there. Shown again, it keeps where it was scrolled to.
  * <p>
  * Rename turns the sheet into the rename: the name becomes a field,
  * each place a box, ticked where its group says so, and the button says
@@ -104,10 +106,14 @@ public final class UsesSheet {
 	 * @param unread    how many files could not be read
 	 * @param glued     whether a file glues names together with ##
 	 * @param renamable whether Rename is offered
+	 * @param meanings  what the name means at each place in code, by
+	 *                  place, empty when that cannot be told, or null
+	 *                  for places that say nothing of it
 	 */
 	public record Content(@NonNull String word, @NonNull String shown,
 			@NonNull List<Group> groups, int unread, boolean glued,
-			boolean renamable) {
+			boolean renamable,
+			@Nullable Map<WordPlaces.Place, BuiltTrees.Definition> meanings) {
 	}
 
 	/** Where the line is cut so that the name shows, see {@link #cut}. */
@@ -286,6 +292,10 @@ public final class UsesSheet {
 			notes.add(res.getQuantityString(R.plurals.uses_unread,
 					content.unread(), content.unread()));
 		}
+		if (content.meanings() != null && content.meanings().isEmpty() &&
+				places > 0) {
+			notes.add(context.getString(R.string.uses_unbuilt));
+		}
 		TextView note = view.findViewById(R.id.uses_note);
 		note.setText(String.join(" ", notes));
 		note.setVisibility(notes.isEmpty() ? View.GONE : View.VISIBLE);
@@ -411,6 +421,52 @@ public final class UsesSheet {
 			window.setSoftInputMode(WindowManager.LayoutParams
 					.SOFT_INPUT_ADJUST_RESIZE);
 		}
+	}
+
+	/**
+	 * Return what word, written at place, means there by definition,
+	 * in a few words; null for nothing known.
+	 */
+	@Nullable
+	static String meaning(@NonNull Context context,
+			@Nullable BuiltTrees.Definition definition,
+			@NonNull WordPlaces.Place place, @NonNull String word) {
+		if (definition == null) {
+			return null;
+		}
+		List<BuiltTrees.Place> places = definition.places();
+		boolean guess = definition.guess();
+		if (definition.why() != null) {
+			return context.getString(!places.isEmpty()
+					? R.string.uses_untold
+					: switch (definition.why()) {
+				case NOT_COMPILED -> guess
+						? R.string.definition_not_compiled_guess
+						: R.string.definition_not_compiled;
+				case LANGUAGE -> R.string.definition_builtin;
+				case NOT_DECLARED -> guess ? R.string.definition_none_guess
+						: R.string.definition_none;
+				case BROKEN -> R.string.definition_broken;
+				case UNKNOWN_TYPE -> R.string.definition_unknown_type;
+				default -> R.string.uses_untold;
+			}, word);
+		}
+		BuiltTrees.Place at = places.get(0);
+		String file = at.file().toString();
+		String said = places.size() > 1
+				? context.getResources().getQuantityString(
+				R.plurals.uses_declared_places, places.size(),
+				places.size())
+				: !file.equals(place.file())
+				? context.getString(R.string.uses_declared_in, at.line() + 1,
+				file)
+				: at.line() != place.line() || at.start() != place.column()
+				? context.getString(R.string.uses_declared_line, at.line() + 1)
+				: context.getString(R.string.uses_declared_here);
+		return guess ? context.getString(R.string.uses_guess, said)
+				: definition.orLanguage()
+				? context.getString(R.string.uses_or_built_in, said)
+				: said;
 	}
 
 	/**
@@ -630,6 +686,12 @@ public final class UsesSheet {
 			Button renameOne = view.findViewById(R.id.use_rename);
 			boolean left = group.kind() == Group.Kind.LEFT;
 			String word = left ? group.name() : content.word();
+			String meaning = content.meanings() == null ? null
+					: meaning(context, content.meanings().get(place), place,
+					word);
+			TextView means = view.findViewById(R.id.use_meaning);
+			means.setText(meaning);
+			means.setVisibility(meaning != null ? View.VISIBLE : View.GONE);
 			number.setText(String.valueOf(place.line() + 1));
 			number.setMinWidth(Math.round(number.getPaint().measureText(
 					"0") * digits));
@@ -649,11 +711,14 @@ public final class UsesSheet {
 					Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
 			code.setText(sb);
 			String line = place.code().trim();
-			view.setContentDescription(place.file().equals(content.shown())
+			String said = place.file().equals(content.shown())
 					? context.getString(R.string.a11y_use,
 					place.line() + 1, line)
 					: context.getString(R.string.a11y_use_in, place.file(),
-					place.line() + 1, line));
+					place.line() + 1, line);
+			view.setContentDescription(meaning == null ? said
+					: context.getString(R.string.a11y_use_meaning, said,
+					meaning));
 			// Renaming, the row is its box.
 			boolean checks = renaming;
 			ViewCompat.setAccessibilityDelegate(view,

@@ -9,6 +9,8 @@ import org.junit.Test;
 
 import java.util.List;
 
+import de.markusfisch.android.shadereditor.editor.Text;
+import de.markusfisch.android.shadereditor.editor.WordPlaces;
 import de.markusfisch.android.shadereditor.project.legacy.LegacyShaderConverter;
 
 public class BuiltTreesTest {
@@ -223,6 +225,69 @@ public class BuiltTreesTest {
 				trees.definition(conversion, lines, 4, 14).why());
 	}
 
+	// Uses asks for every place a word is written: two loops' own i are
+	// two meanings, a place in an #if that is off is not compiled, a
+	// name in an included file means what the program reads there. A
+	// place where the tree reads another name, as one that goes on
+	// behind a backslash, or another line than the one asked of, cannot
+	// be told.
+	@Test
+	public void eachPlaceOfAWordMeansWhatItsNameMeansThere() {
+		String main = """
+				#version 300 es
+				precision highp float;
+				#include "lib/shapes.glsl"
+				out vec4 color;
+				void main() {
+					float s = radius + rad\\
+				ius;
+					for (int i = 0; i < 2; ++i) { s += float(i); }
+					for (int i = 0; i < 3; ++i) { s -= float(i); }
+				#if 0
+					s = float(i);
+				#endif
+					color = vec4(s);
+				}
+				""";
+		BuiltTrees trees = build(main, SHAPES, null);
+		assertEquals("""
+				7:10 main.frag:7:10-11
+				7:17 main.frag:7:10-11
+				7:26 main.frag:7:10-11
+				7:42 main.frag:7:10-11
+				8:10 main.frag:8:10-11
+				8:17 main.frag:8:10-11
+				8:26 main.frag:8:10-11
+				8:42 main.frag:8:10-11
+				10:11 NOT_COMPILED
+				""", uses(trees, "main.frag", main, "i"));
+		assertEquals("5:11 lib/shapes.glsl:0:12-18\n",
+				uses(trees, "main.frag", main, "radius"));
+		assertEquals("0:12 lib/shapes.glsl:0:12-18\n",
+				uses(trees, "lib/shapes.glsl", SHAPES, "radius"));
+		assertEquals("5:20 NO_NAME\n", uses(trees, "main.frag", main, "rad"));
+		assertEquals(BuiltTrees.Why.NO_NAME, trees.definition(new BuiltTrees.Place(
+				path("main.frag"), 5, 11, 17, "\tfloat s = radius;")).why());
+	}
+
+	// What each place in code of word in text means, as Uses asks it:
+	// line:column and what at says.
+	private static String uses(BuiltTrees trees, String file, String text,
+			String word) {
+		StringBuilder sb = new StringBuilder();
+		for (WordPlaces.Place place : WordPlaces.in(file, Text.of(text), word)) {
+			if (!place.comment()) {
+				sb.append(place.line()).append(':').append(place.column())
+						.append(' ').append(said(trees.definition(
+								new BuiltTrees.Place(path(file), place.line(),
+										place.column(), place.column() +
+										word.length(), place.code()))))
+						.append('\n');
+			}
+		}
+		return sb.toString();
+	}
+
 	private static ProjectPath path(String path) {
 		return ProjectPath.parse(path).value();
 	}
@@ -258,8 +323,10 @@ public class BuiltTreesTest {
 				lineStart = i + 1;
 			}
 		}
-		BuiltTrees.Definition definition = trees.definition(path(file), line,
-				offset - lineStart);
+		return said(trees.definition(path(file), line, offset - lineStart));
+	}
+
+	private static String said(BuiltTrees.Definition definition) {
 		StringBuilder sb = new StringBuilder();
 		for (BuiltTrees.Place place : definition.places()) {
 			sb.append(sb.length() > 0 ? " " : "").append(place.file()).append(':')

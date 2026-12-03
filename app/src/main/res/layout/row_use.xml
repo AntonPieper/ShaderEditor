@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A place a name is written: its line and the line's code. -->
+<!-- A place a name is written: its line, the line's code and what the name
+means there. -->
 <LinearLayout
 	xmlns:android="http://schemas.android.com/apk/res/android"
 	android:layout_width="match_parent"
@@ -22,15 +23,29 @@
 		android:textAppearance="?attr/textAppearanceBodyMedium"
 		android:textColor="?attr/colorOnSurfaceVariant" />
 
-	<TextView
-		android:id="@+id/use_code"
+	<LinearLayout
 		android:layout_width="0dp"
 		android:layout_height="wrap_content"
 		android:layout_weight="1"
-		android:paddingVertical="4dp"
-		android:singleLine="true"
-		android:textColor="?attr/colorOnSurface"
-		android:textSize="14sp" />
+		android:orientation="vertical"
+		android:paddingVertical="4dp">
+
+		<TextView
+			android:id="@+id/use_code"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:singleLine="true"
+			android:textColor="?attr/colorOnSurface"
+			android:textSize="14sp" />
+
+		<TextView
+			android:id="@+id/use_meaning"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:textAppearance="?attr/textAppearanceBodyMedium"
+			android:textColor="?attr/colorOnSurfaceVariant"
+			android:visibility="gone" />
+	</LinearLayout>
 
 	<Button
 		android:id="@+id/use_rename"
