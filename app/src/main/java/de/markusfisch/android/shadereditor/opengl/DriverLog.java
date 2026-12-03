@@ -21,9 +21,11 @@ import de.markusfisch.android.shadereditor.project.SourceMap;
  */
 final class DriverLog {
 	// "ERROR: 0:12: 'foo' : undeclared identifier", as most Android
-	// drivers write it; severity is the word in front.
+	// drivers write it; severity is the word in front. Only a word may
+	// stand there: in Mesa's "0:5(1): preprocessor error: #error see
+	// 1:6: x" the 1:6 is part of the message.
 	private static final Pattern LOCATED = Pattern.compile(
-			"^.*(\\d+):(\\d+):\\s+(.*)$");
+			"^\\s*(?:[A-Za-z][\\w ]*:\\s*)?(\\d+):(\\d+):\\s+(.*)$");
 	// "0:12(5): error: `foo' undeclared" or "0:4(1): preprocessor
 	// error: #error ...", as Mesa writes it.
 	private static final Pattern MESA = Pattern.compile(
