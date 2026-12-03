@@ -686,7 +686,9 @@ class GlDevice {
 	}
 
 	// A ';' that a trial compile shows missing before the first error,
-	// where the syntax tree's first node is a MISSING ';'.
+	// where the syntax tree's first node is a MISSING ';'. Not in a line
+	// that is compiled twice, as of a file included twice: the trial
+	// puts it in one, and an edit of the file in both.
 	@Nullable
 	private ProjectDiagnostic missingSemicolon(@NonNull String log,
 			@NonNull String source, @NonNull SourceMap sourceMap) {
@@ -697,7 +699,14 @@ class GlDevice {
 				: null;
 		int place = token != null ? token[1] : 0;
 		int line = source.substring(0, place).split("\n", -1).length;
-		if (token == null || line > first.line()) {
+		SourceLocation at = sourceMap.locate(line);
+		int copies = 0;
+		for (SourceLocation compiled : sourceMap.lines()) {
+			copies += at != null && !at.isGenerated() &&
+					at.file().equals(compiled.file()) &&
+					at.line() == compiled.line() ? 1 : 0;
+		}
+		if (token == null || line > first.line() || copies != 1) {
 			return null;
 		}
 		ShaderCompileResult trial = compileShader(GLES20.GL_FRAGMENT_SHADER,
@@ -705,14 +714,11 @@ class GlDevice {
 				null);
 		deleteShader(trial.shader);
 		ProjectDiagnostic error = DriverLog.firstError(trial.infoLog);
-		SourceLocation at = trial.shader != null ||
+		return trial.shader != null ||
 				(error != null && error.line() > first.line())
-				? sourceMap.locate(line)
+				? ProjectDiagnostic.missingSemicolon(at.file(), at.line(),
+						source.substring(token[0], place))
 				: null;
-		return at == null || at.isGenerated()
-				? null
-				: ProjectDiagnostic.missingSemicolon(at.file(), at.line(),
-						source, token[0], place);
 	}
 
 	private void deleteShader(@Nullable GlShader shader) {

@@ -433,8 +433,7 @@ public final class ShaderTree {
 	 * Where the first ERROR or MISSING node stands in the text: the
 	 * first token an ERROR node skips, from its start to its end, or,
 	 * for a MISSING node, the empty range right behind the token before
-	 * it, or behind the macro's invocation that token comes out of. Null
-	 * for none, for a token inside a macro's invocation, in a
+	 * it. Null for none, for a token that comes through a macro, in a
 	 * text with a directive that was not read as written, which a
 	 * compiler may refuse first, with a condition or a macro the driver
 	 * decides, which may make it read other tokens, where the parser
@@ -449,8 +448,12 @@ public final class ShaderTree {
 	/**
 	 * The token a ';' is missing behind, from its start to its end, if
 	 * the first node is a MISSING ';'; null otherwise. As
-	 * {@link #firstError}, but whatever the directives: a compile with
-	 * the ';' put in decides.
+	 * {@link #firstError}, but whatever the directives, as a compile
+	 * with the ';' put in decides; and null where that ';' may mean
+	 * something else than the one that is missing: in GLSL ES 3.10 and
+	 * later, which the parser does not read, before a conditional's
+	 * line, as it may end one arm or all, and behind a token a
+	 * backslash goes on in, whose end is not in the line it starts in.
 	 */
 	public int[] missingSemicolon() {
 		int[] at = first(false);
@@ -464,10 +467,9 @@ public final class ShaderTree {
 		for (int k = 0; k < pieces.length; ++k) {
 			Piece piece = pieces[k];
 			Nodes nodes = piece.nodes;
-			CompiledTokens tokens = piece.tokens;
 			// Of an ERROR and a MISSING node at one place, the token the
-			// ERROR skips is what does not fit; a ';' goes behind any
-			// other token missing there.
+			// ERROR skips is what does not fit, and a ';' is not what is
+			// missing if another token is.
 			int first = Integer.MAX_VALUE;
 			for (int i = 0; i < nodes.size; ++i) {
 				int kind = nodes.kind[i] - Nodes.ERROR;
@@ -476,22 +478,37 @@ public final class ShaderTree {
 			if (first == Integer.MAX_VALUE) {
 				continue;
 			}
-			int kind = first & 3;
-			int next = first >> 2;
-			int token = next - (kind > 0 ? 1 : 0);
-			int via = token < 0 || token >= tokens.size ? -2 : tokens.via[token];
-			int r = via == -1 ? tokens.raw[token] : -1;
-			// What is missing right behind an invocation goes behind it.
-			for (int i = 0; kind > 0 && via >= 0 && (next >= tokens.size ||
-					tokens.via[next] != via) && i < piece.invocations.length; i += 2) {
-				r = piece.invocations[i] == via ? piece.invocations[i + 1] : r;
-			}
-			if (r < 0 || (strict && readInDoubt())) {
+			int token = (first >> 2) - ((first & 3) > 0 ? 1 : 0);
+			int r = token < 0 || token >= piece.tokens.size ||
+					piece.tokens.via[token] >= 0 ? -1 : piece.tokens.raw[token];
+			int start = r < 0 ? 0 : starts[k] + piece.raw.start[r];
+			int end = r < 0 ? 0 : starts[k] + piece.raw.end[r];
+			if (r < 0 || (strict ? readInDoubt() : piece.versionAfter > 300 ||
+					armsBehind(k, r) || text.substring(start, end).indexOf('\\') >= 0)) {
 				return null;
 			}
-			return new int[]{starts[k] + piece.raw.start[r], starts[k] + piece.raw.end[r], kind};
+			return new int[]{start, end, first & 3};
 		}
 		return null;
+	}
+
+	// Whether a conditional stands between raw token r of piece k and
+	// the next token that is compiled: a ';' there may go in one arm or
+	// behind them all. Another directive leaves the tokens as they are.
+	private boolean armsBehind(int k, int r) {
+		for (int j = r + 1; k < pieces.length; j = 0, ++k) {
+			RawTokens raw = pieces[k].raw;
+			// The words of a conditional are numbered from #if to #endif.
+			for (int w; j < raw.size; ++j) {
+				if (raw.is(j, RawTokens.OFF) || (j > 0 && raw.symbol[j - 1] == Words.HASH &&
+						(w = raw.symbol[j]) >= Words.IF && w <= Words.ENDIF)) {
+					return true;
+				} else if (!raw.is(j, RawTokens.DIRECTIVE)) {
+					return false;
+				}
+			}
+		}
+		return false;
 	}
 
 	/**

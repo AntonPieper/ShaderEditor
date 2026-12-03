@@ -468,7 +468,8 @@ public final class ProjectFileManager {
 			// Only for what the build of these trees reported.
 			BuiltTrees.Located located = trees == null ? null : error ->
 					engine.reported(preparation, error)
-							? trees.located(at, error.line(), gles) : null;
+							? trees.located(at, error.line(), gles,
+							error.isMissingSemicolon()) : null;
 			editor.setBuilt(trees != null ? trees.off(at, gles) : null,
 					prepared.texts().get(at), prepared.again(project, at, gles),
 					located);

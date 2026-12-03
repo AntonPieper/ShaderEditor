@@ -4,17 +4,15 @@ import java.util.Locale;
 
 /**
  * A problem shown to the user, found in project files or reported by
- * the driver. {@code file} may be null, {@code line} and {@code column}
- * are 1-based, or 0 when unknown, and {@code raw} is the text it was
- * made from.
+ * the driver. {@code file} may be null, {@code line} is 1-based, or 0
+ * when unknown, and {@code raw} is the text it was made from.
  */
 public record ProjectDiagnostic(
 		Severity severity,
 		String message,
 		ProjectPath file,
 		int line,
-		String raw,
-		int column) {
+		String raw) {
 	private static final String MISSING_SEMICOLON = "';' is missing after '";
 
 	public enum Severity {
@@ -26,41 +24,15 @@ public record ProjectDiagnostic(
 			Severity severity,
 			String message,
 			ProjectPath file,
-			int line,
-			String raw) {
-		this(severity, message, file, line, raw, 0);
-	}
-
-	public ProjectDiagnostic(
-			Severity severity,
-			String message,
-			ProjectPath file,
 			int line) {
 		this(severity, message, file, line, message);
 	}
 
-	/**
-	 * A compile showed that a ';' is missing behind the token from start
-	 * to end of source, which is on line of file.
-	 */
+	/** A compile showed that a ';' after token on line is missing. */
 	public static ProjectDiagnostic missingSemicolon(ProjectPath file,
-			int line, String source, int start, int end) {
-		String message = MISSING_SEMICOLON + source.substring(start, end) + "'";
-		return new ProjectDiagnostic(Severity.WARNING, message, file, line,
-				message, end - source.lastIndexOf('\n', end - 1));
-	}
-
-	/**
-	 * Where in line the ';' of {@link #missingSemicolon} goes, if the
-	 * token it is missing behind ends there; else -1.
-	 */
-	public int semicolonIn(String line) {
-		String token = message.substring(MISSING_SEMICOLON.length(),
-				message.length() - 1);
-		return isMissingSemicolon() &&
-				line.startsWith(token, column - 1 - token.length())
-				? column - 1
-				: -1;
+			int line, String token) {
+		return new ProjectDiagnostic(Severity.WARNING,
+				MISSING_SEMICOLON + token + "'", file, line);
 	}
 
 	/**

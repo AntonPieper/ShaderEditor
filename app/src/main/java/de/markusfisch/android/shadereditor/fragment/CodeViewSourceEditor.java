@@ -610,21 +610,34 @@ final class CodeViewSourceEditor implements SourceEditor {
 	@Override
 	public void markErrors() {
 		marks.set(document.revision(), errors);
-		// The first error, if the compiler of the build reported it and
-		// the text is the one the build read; and the line as shown up to
-		// the place is the line it compiled (a pasted BOM is not).
+		// The first error, if the compiler of the build reported it, and
+		// the ';' its row says is missing, where the trees place them.
 		for (ProjectDiagnostic error : errors) {
 			if (error.severity() == ProjectDiagnostic.Severity.ERROR) {
-				BuiltTrees.Place at = located != null && error.fromCompiler() &&
-						document.text() == builtText ? located.at(error) : null;
-				if (at != null && document.text().line(at.line())
-						.regionMatches(0, at.code(), 0, at.end())) {
+				BuiltTrees.Place at = error.fromCompiler() ? placed(error) : null;
+				if (at != null) {
 					marks.locate(error.line() - 1, at.line(), at.start(), at.end());
 				}
 				break;
 			}
 		}
+		int hint = errors.isEmpty() ? -1 : marks.hintFor(errors.get(0).line() - 1);
+		BuiltTrees.Place semicolon = hint >= 0 ? placed(errors.get(1)) : null;
+		if (semicolon != null && semicolon.line() == hint) {
+			marks.placeSemicolon(semicolon.end());
+		}
 		view.marksChanged();
+	}
+
+	// Where the trees of the build place what it reported: only in the
+	// text the build read, and where the line as shown up to the place
+	// is the line it compiled (a pasted BOM is not).
+	@Nullable
+	private BuiltTrees.Place placed(@NonNull ProjectDiagnostic diagnostic) {
+		BuiltTrees.Place at = located != null && document.text() == builtText
+				? located.at(diagnostic) : null;
+		return at != null && document.text().line(at.line())
+				.regionMatches(0, at.code(), 0, at.end()) ? at : null;
 	}
 
 	@Override
@@ -1344,34 +1357,31 @@ final class CodeViewSourceEditor implements SourceEditor {
 				@NonNull List<String> messages) {
 			List<CodeView.Fix> fixes = new ArrayList<>(
 					other.fixes(line, messages));
-			if (marks.hintFor(line) >= 0) {
+			if (offered(line)) {
 				fixes.add(0, CodeView.Fix.of(view.getContext().getString(
 						R.string.fix_insert_semicolon)));
 			}
 			return fixes;
 		}
 
+		// Inserts at the column the trees gave, while the hint's line is
+		// as built; else it does nothing until the next result.
 		@Override
 		public void apply(int line, @NonNull List<String> messages,
 				int index) {
-			int at = semicolonAt(line);
-			if (at >= 0 && index-- == 0) {
+			if (!offered(line) || index > 0) {
+				other.apply(line, messages, offered(line) ? index - 1 : index);
+			} else if (!marks.hintChanged()) {
+				int at = document.text().lineStart(marks.hintFor(line)) +
+						marks.semicolonColumn();
 				document.replace(at, at, Text.of(";"));
-			} else {
-				other.apply(line, messages, index);
 			}
 		}
-	}
 
-	// Where the build showed a ';' missing for the error on line, while
-	// that line is as built and the token before it is where the build
-	// had it (a pasted BOM is not); else -1, and the fix does nothing
-	// until the next build.
-	private int semicolonAt(int line) {
-		int missing = marks.hintFor(line);
-		Text text = document.text();
-		int at = missing < 0 || marks.hintChanged() ? -1
-				: marks.semicolon().semicolonIn(text.line(missing));
-		return at < 0 ? -1 : text.lineStart(missing) + at;
+		// Where the trees of the build placed the ';' the row of line
+		// says is missing.
+		private boolean offered(int line) {
+			return marks.hintFor(line) >= 0 && marks.semicolonColumn() >= 0;
+		}
 	}
 }

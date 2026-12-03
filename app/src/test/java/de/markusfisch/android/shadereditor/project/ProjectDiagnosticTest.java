@@ -23,27 +23,6 @@ public class ProjectDiagnosticTest {
 		assertEquals("bad", ProjectDiagnostic.error("bad").raw());
 	}
 
-	// The column the engine gives a missing ';' finds the place on the
-	// shown line again, while the token before it is still there.
-	@Test
-	public void aMissingSemicolonIsFoundAgainOnItsLine() {
-		String source = "void main() {\n\tfloat a = F(1.0)\n\tfloat b = a;\n}\n";
-		int end = source.indexOf(")\n") + 1;
-		ProjectDiagnostic hint = ProjectDiagnostic.missingSemicolon(null, 2,
-				source, end - 1, end);
-		assertEquals("';' is missing after ')'", hint.message());
-		assertTrue(hint.isMissingSemicolon());
-		assertEquals(17, hint.semicolonIn("\tfloat a = F(1.0)"));
-		assertEquals(17, hint.semicolonIn("\tfloat a = F(1.0) // x"));
-		assertEquals(-1, hint.semicolonIn("\tfloat a = F(1.0"));
-		assertEquals(-1, hint.semicolonIn(""));
-		ProjectDiagnostic first = ProjectDiagnostic.missingSemicolon(null, 1,
-				"x = 12\n", 4, 6);
-		assertEquals(6, first.semicolonIn("x = 12"));
-		// A byte order mark pasted in front moves the token.
-		assertEquals(-1, first.semicolonIn("\uFEFFx = 12"));
-	}
-
 	// "Untitled 2.frag:1: syntax error" under a new Untitled 3.frag:
 	// a report of the file that ran before is not told.
 	@Test

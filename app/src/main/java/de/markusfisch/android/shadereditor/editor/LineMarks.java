@@ -34,10 +34,12 @@ public final class LineMarks {
 	private int changes;
 	private int open = -1;
 	// A missing ';' that the first error's row tells; its line moves like a
-	// mark, and hintChanged once that line is edited.
+	// mark, and hintChanged once that line is edited. And where in that
+	// line the ';' goes, if known.
 	private int hint = -1;
 	private int hinted = -1;
-	private ProjectDiagnostic semicolon;
+	private String hintMessage;
+	private int hintColumn = -1;
 	private boolean hintChanged;
 	// The line of an error, and the line, start and end of the token the
 	// syntax trees place it at; they move like marks, and go once either
@@ -90,13 +92,13 @@ public final class LineMarks {
 		if (severity(open) != Severity.ERROR) {
 			open = -1;
 		}
-		hint = hinted = -1;
+		hint = hinted = hintColumn = -1;
 		hintChanged = false;
 		located = null;
 		if (n > 1 && diagnostics.get(1).isMissingSemicolon()) {
 			hinted = diagnostics.get(0).line() - 1;
 			hint = diagnostics.get(1).line() - 1;
-			semicolon = diagnostics.get(1);
+			hintMessage = diagnostics.get(1).message();
 		}
 		return true;
 	}
@@ -138,8 +140,18 @@ public final class LineMarks {
 		return found;
 	}
 
-	public ProjectDiagnostic semicolon() {
-		return semicolon;
+	public String hintMessage() {
+		return hintMessage;
+	}
+
+	// Until the marks are set again; see semicolonColumn.
+	public void placeSemicolon(int column) {
+		hintColumn = column;
+	}
+
+	// Where in its line the missing ';' goes; -1 if that is not known.
+	public int semicolonColumn() {
+		return hintColumn;
 	}
 
 	// Until the marks are set again.

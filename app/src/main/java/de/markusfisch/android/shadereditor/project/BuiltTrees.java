@@ -50,8 +50,8 @@ public final class BuiltTrees {
 	}
 
 	/**
-	 * Where the trees of a build place an error its driver reported;
-	 * null for an error of another build.
+	 * Where the trees of a build place an error its driver reported, or
+	 * the ';' its engine showed missing; null for one of another build.
 	 */
 	public interface Located {
 		Place at(ProjectDiagnostic error);
@@ -108,10 +108,12 @@ public final class BuiltTrees {
 			boolean orLanguage) {
 	}
 
-	// The compiled lines of a program that are surely not compiled, and
-	// where its first error is (ShaderTree.firstError).
+	// The compiled lines of a program that are surely not compiled, where
+	// its first error is (ShaderTree.firstError), and the token a ';' is
+	// missing behind (ShaderTree.missingSemicolon).
 	private record Program(RenderPlan.Program plan, CompiledSource compiled,
-			ShaderTree tree, int[] lineStarts, BitSet off, int[] error) {
+			ShaderTree tree, int[] lineStarts, BitSet off, int[] error,
+			int[] semicolon) {
 		// Compiled line n as it is written in its file. The engine's
 		// own lines stand behind the head.
 		String written(int n) {
@@ -189,7 +191,8 @@ public final class BuiltTrees {
 			built.programs.add(new Program(program, compiled, tree,
 					same ? old.lineStarts : lineStarts(text),
 					same ? old.off : tree.offLines(),
-					same ? old.error : tree.firstError()));
+					same ? old.error : tree.firstError(),
+					same ? old.semicolon : tree.missingSemicolon()));
 		}
 		return built;
 	}
@@ -261,7 +264,9 @@ public final class BuiltTrees {
 
 	/**
 	 * Return where the trees place the error a driver reported on a
-	 * 1-based line of file: the first ERROR or MISSING node of every
+	 * 1-based line of file, or for semicolon, the token the engine
+	 * showed a ';' missing behind on that line: the first ERROR or
+	 * MISSING node, or the token before the MISSING ';' it is, of every
 	 * program that compiles the line on OpenGL ES glesVersion, if it is
 	 * the same in all and written in file at or before the line; else
 	 * null, as the driver may have refused what no tree can see. Where
@@ -269,7 +274,8 @@ public final class BuiltTrees {
 	 * compiles it twice, as a file included twice, cannot tell which of
 	 * the two the driver meant.
 	 */
-	public Place located(ProjectPath file, int line, int glesVersion) {
+	public Place located(ProjectPath file, int line, int glesVersion,
+			boolean semicolon) {
 		Place found = null;
 		for (Program program : programs) {
 			if (!CompiledSource.compiles(program.compiled.version(),
@@ -291,7 +297,7 @@ public final class BuiltTrees {
 			if (last < 0) {
 				continue;
 			}
-			int[] error = program.error;
+			int[] error = semicolon ? program.semicolon : program.error;
 			Place place = error == null ? null : program.place(error[0], error[1]);
 			int at = error == null ? 0 : Arrays.binarySearch(program.lineStarts,
 					error[0]);

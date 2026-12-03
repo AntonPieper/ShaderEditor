@@ -656,6 +656,8 @@ public class ShaderTreeTest {
 				"void main() { color = vec4(TWO); }\n"));
 		assertEquals("none", error(head + "#define F(x) x\n" +
 				"void main() { color = vec4(F(1.0 2.0)); }\n"));
+		assertEquals("none", error(head + "#define F(x) vec4(x)\n" +
+				"void main() {\n\tcolor = F(1.0)\n}\n"));
 		String broken = "void main() { color = vec4(1.0)); }\n";
 		assertEquals("none", error(head + "#line 20\n" + broken));
 		assertEquals("none", error(head + "#ifdef GL_EXT_x\n#line 20\n#endif\n" +
@@ -688,32 +690,31 @@ public class ShaderTreeTest {
 
 	// The engine's semicolon fix: the token a ';' is missing behind, as
 	// [token], where the first node is a MISSING ';' and what follows
-	// starts a statement that is no bare expression. Behind a macro's
-	// invocation too, and whatever the directives: a compile decides.
+	// starts a statement that is no bare expression, whatever the
+	// directives, as a compile decides; and nothing where a ';' there
+	// may mean something else than the one that is missing.
 	@Test
 	public void aSemicolonIsMissingBehindTheTokenItsNodeFollows() {
 		String head = "#version 300 es\nprecision highp float;\nout vec4 color;\n" +
 				"#define F(x) vec4(x)\n#define ONE vec4(1.0)\n";
 		String main = "void main() {\n";
 		assertEquals("\tfloat a = [1.0]", semicolon(head + main +
-				"\tfloat a = 1.0\n\tcolor = vec4(a);\n}\n"));
+				"\tfloat a = 1.0\n\tfloat b = a;\n}\n"));
 		assertEquals("\tcolor = vec4(1.0[)]", semicolon(head + main +
 				"\tcolor = vec4(1.0)\n}\n"));
 		assertEquals("\tvec4 c = vec4(1.0[)]", semicolon(head + main +
 				"\tvec4 c = vec4(1.0)\n\tc.x *= 0.5;\n\tcolor = c;\n}\n"));
-		assertEquals("\tcolor = F(1.0[)]", semicolon(head + main +
-				"\tcolor = F(1.0)\n}\n"));
-		assertEquals("\tcolor = [ONE]\r", semicolon(head + "void main() {\r\n" +
-				"\tcolor = ONE\r\n}\r\n"));
+		assertEquals("\tcolor.x = [a]\r", semicolon(head + "void main() {\r\n" +
+				"\tfloat a = 0.5;\r\n\tcolor.x = a\r\n\tcolor.y = a;\r\n}\r\n"));
 		assertEquals("float f(float a[)]", semicolon(head +
 				"float f(float a)\nvoid main() { color = vec4(f(1.0)); }\n"));
 		// Of two on one line, the first; where the driver decides a
-		// condition, too.
+		// condition, too; and across a #define, which changes no token.
 		assertEquals("\tfloat a = [1.0] float b = 2.0 float c = a;", semicolon(head +
 				main + "\tfloat a = 1.0 float b = 2.0 float c = a;\n}\n"));
 		assertEquals("\tfloat a = [1.0]", semicolon(head +
 				"#ifdef GL_EXT_x\nfloat e;\n#endif\n" + main +
-				"\tfloat a = 1.0\n\tcolor = vec4(a);\n}\n"));
+				"\tfloat a = 1.0\n#define B 2.0\n\tfloat b = B;\n}\n"));
 		// Not where an operator or a ')' is missing, nor inside an
 		// invocation.
 		assertEquals("none", semicolon(head + main +
@@ -728,6 +729,31 @@ public class ShaderTreeTest {
 				"\tif (color.x < 0.5 {\n\t\tcolor = ONE;\n\t}\n}\n"));
 		assertEquals("none", semicolon(head + main +
 				"\tcolor = F(1.0 2.0);\n}\n"));
+		// An operator missing before a literal or a constructor.
+		assertEquals("none", semicolon(head + main +
+				"\tbool b = false true;\n}\n"));
+		assertEquals("none", semicolon(head + main +
+				"\tfloat x = 1.0 float[2](2.0, 3.0)[0];\n}\n"));
+		// A ',' may be missing before an assignment: in the body of an
+		// if, or between declarators; between expressions in a block it
+		// means what a ';' does.
+		assertEquals("none", semicolon(head + main +
+				"\tif (false) color.x = 1.0 color.y = 2.0;\n}\n"));
+		assertEquals("none", semicolon(head + main +
+				"\tfloat a = 1.0\n\tcolor = vec4(a);\n}\n"));
+		assertEquals("\tcolor.x = [1.0]", semicolon(head + main +
+				"\tcolor.x = 1.0\n\tcolor.y = 2.0;\n}\n"));
+		// The ';' may be missing in a macro's text, which another
+		// invocation needs, or behind the #endif of two arms.
+		assertEquals("none", semicolon(head + main +
+				"\tcolor = F(1.0)\n}\n"));
+		assertEquals("none", semicolon(head + main + "\tcolor =\n#ifdef NIGHT\n" +
+				"\tvec4(0.0)\n#else\n\tvec4(1.0)\n#endif\n}\n"));
+		// A name a backslash goes on in, and GLSL ES 3.10.
+		assertEquals("none", semicolon(head + main +
+				"\tfloat value = 1.0;\n\tfloat a = val\\\nue\n\tfloat b = a;\n}\n"));
+		assertEquals("none", semicolon(head.replace("300", "310") + main +
+				"\tfloat a = 1.0\n\tfloat b = a;\n}\n"));
 	}
 
 	private static String semicolon(String text) {

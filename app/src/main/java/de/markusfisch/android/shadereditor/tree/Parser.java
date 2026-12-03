@@ -146,20 +146,33 @@ final class Parser {
 	}
 
 	private void expect(int symbol) {
-		if (!accept(symbol)) {
-			miss(symbol == Words.SEMICOLON && starts() ? Nodes.MISSING_SEMICOLON : Nodes.MISSING);
+		if (symbol == Words.SEMICOLON) {
+			end(0);
+		} else if (!accept(symbol)) {
+			miss(Nodes.MISSING);
 		}
 	}
 
-	// Whether a statement that is no bare expression starts at p, so
-	// that a ';' rather than an operator is missing before it: "}", a
-	// word of the language but a type that is called, or a name that
-	// is declared or assigned to.
-	private boolean starts() {
-		int q = name(p) ? behindBrackets(p + 1) : -1;
-		q = sym(q) == Words.DOT && word(q + 1) ? behindBrackets(q + 2) : q;
-		return at(Words.RIGHT_BRACE) || name(q) || Words.assigns(sym(q)) ||
-				(cls(p) != 0 && ((cls(p) & Words.TYPE) == 0 || !at(1, Words.LEFT_PAREN)));
+	// The ';' that ends a statement: a MISSING ';' where it is missing
+	// and a statement that is no bare expression starts at p, so that
+	// no operator is: "}", a word of the language but a literal or a
+	// type that is called, a name that is declared, or one assigned to,
+	// also through an index or a field. A missing ',' would read that
+	// assignment too: assigned is 2 behind an expression in a block,
+	// where a ',' means what a ';' does; 1 behind a declaration, whose
+	// declarators are assigned with '=' and without a field; else 0.
+	private void end(int assigned) {
+		if (accept(Words.SEMICOLON)) {
+			return;
+		}
+		int named = name(p) ? behindBrackets(p + 1) : -1;
+		int q = sym(named) == Words.DOT && word(named + 1) ? behindBrackets(named + 2) : named;
+		boolean declarator = q == named && sym(q) == Words.ASSIGN;
+		miss(at(Words.RIGHT_BRACE) || name(q) || (Words.assigns(sym(q)) &&
+				(assigned == 2 || (assigned == 1 && !declarator))) ||
+				(cls(p) != 0 && !at(Words.TRUE) && !at(Words.FALSE) &&
+						((cls(p) & Words.TYPE) == 0 || sym(behindBrackets(p + 1)) != Words.LEFT_PAREN))
+				? Nodes.MISSING_SEMICOLON : Nodes.MISSING);
 	}
 
 	private int cls(int q) {
@@ -394,7 +407,7 @@ final class Parser {
 				++bodies;
 				body(p);
 			} else {
-				miss(starts() ? Nodes.MISSING_SEMICOLON : Nodes.MISSING);
+				end(0);
 			}
 		}
 		close(open);
@@ -410,7 +423,7 @@ final class Parser {
 				break;
 			}
 			int before = p;
-			statement();
+			statement(false);
 			if (bail) {
 				break;
 			}
@@ -430,7 +443,8 @@ final class Parser {
 		close(open);
 	}
 
-	private void statement() {
+	// One statement; alone if it is all the body of an if, an else or a loop.
+	private void statement(boolean alone) {
 		if (!deeper()) {
 			return;
 		}
@@ -530,7 +544,7 @@ final class Parser {
 			skip(1);
 		} else {
 			boolean declares = simple();
-			expect(Words.SEMICOLON);
+			end(declares ? 1 : alone ? 0 : 2);
 			node(declares ? Nodes.DECLARATION : Nodes.EXPRESSION_STATEMENT,
 					from);
 		}
@@ -545,7 +559,7 @@ final class Parser {
 		}
 		int open = open();
 		int before = p;
-		statement();
+		statement(true);
 		if (p == before && !bail) {
 			miss(Nodes.MISSING);
 		}
