@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -96,6 +97,9 @@ public class ExamplesTest {
 			List<ProjectPath> shaders) {
 		File[] files = dir.listFiles();
 		assertNotNull(files);
+		// In the same order on every file system, so that tests which
+		// draw random numbers over the list draw the same ones.
+		Arrays.sort(files);
 		boolean hasMain = new File(dir, "main.frag").isFile();
 		for (File file : files) {
 			String name = file.getName();
