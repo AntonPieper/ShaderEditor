@@ -289,6 +289,10 @@ public class BuiltTreesTest {
 				uses(split, "main.frag", other, "radius"));
 		assertEquals("1:11 null\n", uses(split, "main.frag", other,
 				"GL_OES_standard_derivatives"));
+		// A name of a condition that is not read is not compiled there.
+		String elif = "#if 1\n#elif radius\n#endif\nvoid main() {}\n";
+		assertEquals("1:6 NOT_COMPILED\n", uses(build(elif, "", null),
+				"main.frag", elif, "radius"));
 	}
 
 	@Test
