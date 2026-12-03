@@ -249,6 +249,71 @@ public final class ShaderTree {
 	}
 
 	/**
+	 * What GLSL allows where a name is compiled ({@link #placeOf}),
+	 * from the least it asks for to the most.
+	 */
+	public enum Place {
+		/** It is written, and only in arms that are surely off. */
+		NOT_COMPILED,
+		/** Any value, as a uniform's. */
+		FREE,
+		/** A constant expression, at one place at least. */
+		CONSTANT
+	}
+
+	/**
+	 * What GLSL allows where the name is compiled: a constant where it
+	 * stands in a CONSTANT node ({@link Nodes#CONSTANT}). A name in a
+	 * macro's text is compiled wherever the macro is invoked. One that
+	 * a directive reads, or that is in the text of one of the macros
+	 * readAsText, which are read as text before anything is compiled,
+	 * is constant too.
+	 */
+	public Place placeOf(String name, Set<String> readAsText) {
+		int symbol = symbols.of(name, 0, name.length());
+		boolean on = false;
+		boolean off = false;
+		boolean compiled = false;
+		for (Piece piece : pieces) {
+			RawTokens raw = piece.raw;
+			// The directive of the line, as raw token r is read, and the
+			// name it defines.
+			int directive = -1;
+			String defines = null;
+			for (int r = 0; r < raw.size; ++r) {
+				if (raw.is(r, RawTokens.LINE_START)) {
+					boolean hash = raw.symbol[r] == Words.HASH && r + 2 < raw.size;
+					directive = hash ? raw.symbol[r + 1] : -1;
+					defines = hash ? symbols.name(raw.symbol[r + 2]) : null;
+				}
+				if (raw.symbol[r] != symbol) {
+					continue;
+				} else if (raw.is(r, RawTokens.OFF) &&
+						!raw.is(r, RawTokens.UNDECIDED)) {
+					off = true;
+					continue;
+				}
+				on = true;
+				if (raw.is(r, RawTokens.DIRECTIVE) && (directive != Words.DEFINE ||
+						readAsText.contains(defines))) {
+					return Place.CONSTANT;
+				}
+			}
+			Nodes nodes = piece.nodes;
+			for (int i = 0; i < piece.tokens.size; ++i) {
+				compiled |= piece.tokens.symbol[i] == symbol;
+				for (int j = 0; j < nodes.size && piece.tokens.symbol[i] == symbol; ++j) {
+					if (nodes.kind[j] == Nodes.CONSTANT && nodes.first[j] <= i &&
+							i < nodes.end[j]) {
+						return Place.CONSTANT;
+					}
+				}
+			}
+		}
+		return off && !on && !compiled ? Place.NOT_COMPILED : Place.FREE;
+	}
+
+	/**
 	 * Return the lines of the text, from 0, that are surely not
 	 * compiled: in a branch that is off and in no conditional that
 	 * could not be decided. A line without a token is told by the
