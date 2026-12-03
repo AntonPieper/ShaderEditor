@@ -9,6 +9,7 @@ import android.content.ContextWrapper;
 import android.content.Intent;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.RecordingCanvas;
@@ -248,6 +249,7 @@ public class CodeView extends View {
 	private final CodeAppearance appearance;
 	private final LineGeometry lines = new LineGeometry();
 	private final Paint fill = new Paint();
+	private final Path wave = new Path();
 	private final LineCache cache;
 	private final char[] digits = new char[10];
 	private final Handler handler = new Handler(Looper.getMainLooper());
@@ -784,9 +786,9 @@ public class CodeView extends View {
 		placeRow();
 		invalidate();
 		accessibility.errorsChanged(failing.length > 0
-				? withFix(withHint(failing[0], errorOnLine(failing[0],
-				marks.messages(failing[0]).get(0))), failing[0],
-				marks.messages(failing[0]))
+				? withFix(withHint(failing[0], withLocated(failing[0],
+				errorOnLine(failing[0], marks.messages(failing[0]).get(0)))),
+				failing[0], marks.messages(failing[0]))
 				: null);
 	}
 
@@ -812,14 +814,46 @@ public class CodeView extends View {
 		}
 		int line = document.text().lineOf(document.selection().head());
 		List<String> messages = marks.messages(line);
-		return messages.isEmpty()
-				? null
-				: errorOnLine(line, TextUtils.join("\n", messages));
+		if (messages.isEmpty()) {
+			return null;
+		}
+		// The place belongs to the first error of the line.
+		List<String> said = new ArrayList<>(messages);
+		said.set(0, withLocated(line, errorOnLine(line, said.get(0))));
+		return TextUtils.join("\n", said);
 	}
 
 	private String errorOnLine(int line, String message) {
 		return getResources().getString(R.string.error_on_line, line + 1,
 				message);
+	}
+
+	// With the line and column of the token the syntax trees place the
+	// error of line at.
+	private String withLocated(int line, String said) {
+		int[] at = marks.located();
+		return at == null || at[0] != line ? said : said + "\n" +
+				getResources().getString(R.string.error_at, at[1] + 1,
+						document.text().line(at[1]).codePointCount(0, at[2]) + 1);
+	}
+
+	// A wavy line under a token of a line, from start to end, or one
+	// character wide behind start where nothing is between them.
+	private void drawWave(Canvas canvas, LineLayout layout, int length,
+			int start, int end) {
+		CodeAppearance a = appearance;
+		float from = layout.xOf(Math.min(start, length));
+		float to = start < end ? layout.xOf(Math.min(end, length))
+				: from + a.charWidth;
+		int n = Math.max(2, Math.round((to - from) / a.wave));
+		float bottom = a.lineHeight - a.underline / 2;
+		wave.rewind();
+		wave.moveTo(from, bottom - a.wave);
+		for (int i = 1; i <= n; ++i) {
+			wave.lineTo(from + (to - from) * i / n,
+					bottom - (i % 2 == 0 ? a.wave : 0));
+		}
+		canvas.drawPath(wave, a.wavePaint);
 	}
 
 	public int getLineHeight() {
@@ -1517,6 +1551,7 @@ public class CodeView extends View {
 		caretShown = false;
 		caretClipLeft = clipLeft;
 		int lineStart = text.lineStart(first);
+		int[] located = marks != null ? marks.located() : null;
 		int recordable = RecordBudget.lines(last - first + 1);
 		boolean unrecorded = false;
 		shownWidest = 0;
@@ -1571,6 +1606,9 @@ public class CodeView extends View {
 				}
 				line.draw(canvas, clipLeft - textLeft, right - textLeft,
 						lineHeight, record);
+			}
+			if (located != null && located[1] == n) {
+				drawWave(canvas, layout, s.length(), located[2], located[3]);
 			}
 			if (composingStart < composingEnd &&
 					composingStart <= lineEnd && composingEnd > lineStart) {

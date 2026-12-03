@@ -205,14 +205,185 @@ public final class ShaderTree {
 			if (piece.errors + piece.missing > 0) {
 				return true;
 			}
+		}
+		return notReadAsWritten();
+	}
+
+	// Whether a directive was not read as written.
+	private boolean notReadAsWritten() {
+		for (Piece piece : pieces) {
 			for (int i = 1; i < piece.doubts.length; i += 2) {
-				if (piece.doubts[i] != Preprocessor.UNDECIDED_CONDITION &&
-						piece.doubts[i] != Preprocessor.GUESSED_MACRO) {
+				int why = piece.doubts[i];
+				if (why != Preprocessor.UNDECIDED_CONDITION &&
+						why != Preprocessor.GUESSED_MACRO) {
 					return true;
 				}
 			}
 		}
 		return openConditionals > 0;
+	}
+
+	// Whether anything was read in doubt: a directive not read as
+	// written, a macro the driver may change, the limit of depth, a
+	// condition the driver decides but for a choice of precision, or a
+	// #line that is compiled or may be, which renumbers the lines.
+	private boolean readInDoubt() {
+		for (Piece piece : pieces) {
+			// Every piece: an arm may go on in a later piece than its #if.
+			if (piece.deep > 0 || !choosesPrecision(piece.raw) ||
+					numbersLines(piece.raw)) {
+				return true;
+			}
+			for (int i = 1; i < piece.doubts.length; i += 2) {
+				if (piece.doubts[i] != Preprocessor.UNDECIDED_CONDITION) {
+					return true;
+				}
+			}
+		}
+		return openConditionals > 0;
+	}
+
+	private static boolean numbersLines(RawTokens raw) {
+		for (int i = 1; i < raw.size; ++i) {
+			if (raw.symbol[i] == Words.LINE && raw.symbol[i - 1] == Words.HASH &&
+					raw.is(i - 1, RawTokens.LINE_START) &&
+					raw.is(i - 1, RawTokens.DIRECTIVE) &&
+					(!raw.is(i, RawTokens.OFF) || raw.is(i, RawTokens.UNDECIDED))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	// Whether what the driver decides is only a default precision, as
+	// "#ifdef GL_FRAGMENT_PRECISION_HIGH" of the template: before any
+	// code of the piece, so where an item starts, its arms hold whole
+	// precision statements and no directive but conditionals. The text
+	// reads the same with either arm.
+	private static boolean choosesPrecision(RawTokens raw) {
+		int k = 0;
+		boolean code = false;
+		for (int i = 0; i < raw.size; ++i) {
+			int s = raw.symbol[i];
+			boolean bad;
+			if (!raw.is(i, RawTokens.UNDECIDED)) {
+				code |= !raw.is(i, RawTokens.DIRECTIVE) &&
+						!raw.is(i, RawTokens.OFF);
+				continue;
+			} else if (raw.is(i, RawTokens.DIRECTIVE)) {
+				bad = k > 0 || (i > 0 && raw.is(i - 1, RawTokens.LINE_START) &&
+						s != Words.IF && s != Words.IFDEF && s != Words.IFNDEF &&
+						s != Words.ELIF && s != Words.ELSE && s != Words.ENDIF);
+			} else {
+				bad = code || (k == 0 && s != Words.PRECISION) ||
+						(k == 1 && s != Words.LOWP && s != Words.MEDIUMP &&
+								s != Words.HIGHP) ||
+						(k == 3 && s != Words.SEMICOLON);
+				k = (k + 1) % 4;
+			}
+			if (bad) {
+				return false;
+			}
+		}
+		return k == 0;
+	}
+
+	/**
+	 * Whether the text defines a function main, with a body, where it
+	 * is compiled; or an arm that only a driver decides may declare
+	 * main: whether it is compiled, the driver says.
+	 */
+	public boolean definesMain() {
+		for (Piece piece : pieces) {
+			CompiledTokens tokens = piece.tokens;
+			Names names = piece.names;
+			for (int s = 0; s < names.size; ++s) {
+				if (names.step[s] != Names.FUNCTION ||
+						tokens.symbol[names.a[s]] != Words.MAIN) {
+					continue;
+				}
+				// Behind its parameters: a "(" follows its name.
+				int q = names.a[s] + 2;
+				for (int level = 1; q < tokens.size && level > 0; ++q) {
+					level += tokens.symbol[q] == Words.LEFT_PAREN ? 1
+							: tokens.symbol[q] == Words.RIGHT_PAREN ? -1 : 0;
+				}
+				if (q < tokens.size && tokens.symbol[q] == Words.LEFT_BRACE) {
+					return true;
+				}
+			}
+			for (int i = 1; i < piece.maybe.length; i += 2) {
+				if (piece.maybe[i] == Words.MAIN || piece.maybe[i] == ~Words.MAIN) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * What GLSL allows where a name is compiled ({@link #placeOf}),
+	 * from the least it asks for to the most.
+	 */
+	public enum Place {
+		/** It is written, and only in arms that are surely off. */
+		NOT_COMPILED,
+		/** Any value, as a uniform's. */
+		FREE,
+		/** A constant expression, at one place at least. */
+		CONSTANT
+	}
+
+	/**
+	 * What GLSL allows where the name is compiled: a constant where it
+	 * stands in a CONSTANT node ({@link Nodes#CONSTANT}). A name in a
+	 * macro's text is compiled wherever the macro is invoked. One that
+	 * a directive reads, or that is in the text of one of the macros
+	 * readAsText, which are read as text before anything is compiled,
+	 * is constant too.
+	 */
+	public Place placeOf(String name, Set<String> readAsText) {
+		int symbol = symbols.of(name, 0, name.length());
+		boolean on = false;
+		boolean off = false;
+		boolean compiled = false;
+		for (Piece piece : pieces) {
+			RawTokens raw = piece.raw;
+			// The directive of the line, as raw token r is read, and the
+			// name it defines.
+			int directive = -1;
+			String defines = null;
+			for (int r = 0; r < raw.size; ++r) {
+				if (raw.is(r, RawTokens.LINE_START)) {
+					boolean hash = raw.symbol[r] == Words.HASH && r + 2 < raw.size;
+					directive = hash ? raw.symbol[r + 1] : -1;
+					defines = hash ? symbols.name(raw.symbol[r + 2]) : null;
+				}
+				if (raw.symbol[r] != symbol) {
+					continue;
+				} else if (raw.is(r, RawTokens.OFF) &&
+						!raw.is(r, RawTokens.UNDECIDED)) {
+					off = true;
+					continue;
+				}
+				on = true;
+				if (raw.is(r, RawTokens.DIRECTIVE) && (directive != Words.DEFINE ||
+						readAsText.contains(defines))) {
+					return Place.CONSTANT;
+				}
+			}
+			Nodes nodes = piece.nodes;
+			for (int i = 0; i < piece.tokens.size; ++i) {
+				compiled |= piece.tokens.symbol[i] == symbol;
+				for (int j = 0; j < nodes.size && piece.tokens.symbol[i] == symbol; ++j) {
+					if (nodes.kind[j] == Nodes.CONSTANT && nodes.first[j] <= i &&
+							i < nodes.end[j]) {
+						return Place.CONSTANT;
+					}
+				}
+			}
+		}
+		return off && !on && !compiled ? Place.NOT_COMPILED : Place.FREE;
 	}
 
 	/**
@@ -256,6 +427,46 @@ public final class ShaderTree {
 			}
 		}
 		return off;
+	}
+
+	/**
+	 * Where the first ERROR or MISSING node stands in the text: the
+	 * first token an ERROR node skips, from its start to its end, or,
+	 * for a MISSING node, the empty range right behind the token before
+	 * it. Null for none, for a token that comes through a macro, in a
+	 * text with a directive that was not read as written, which a
+	 * compiler may refuse first, with a condition or a macro the driver
+	 * decides, which may make it read other tokens, where the parser
+	 * reached its limit of depth, which valid text may, and in one that
+	 * compiles a #line, which renumbers the lines it reports.
+	 */
+	public int[] firstError() {
+		for (int k = 0; k < pieces.length; ++k) {
+			Piece piece = pieces[k];
+			Nodes nodes = piece.nodes;
+			// Of an ERROR and a MISSING node at one place, the token the
+			// ERROR skips is what does not fit.
+			int first = Integer.MAX_VALUE;
+			for (int i = 0; i < nodes.size; ++i) {
+				if (nodes.kind[i] == Nodes.ERROR || nodes.kind[i] == Nodes.MISSING) {
+					first = Math.min(first, nodes.first[i] * 2 +
+							(nodes.kind[i] == Nodes.MISSING ? 1 : 0));
+				}
+			}
+			if (first == Integer.MAX_VALUE) {
+				continue;
+			}
+			int token = (first >> 1) - (first & 1);
+			int raw = token < 0 || token >= piece.tokens.size ||
+					piece.tokens.via[token] >= 0 ? -1 : piece.tokens.raw[token];
+			if (raw < 0 || readInDoubt()) {
+				return null;
+			}
+			int end = starts[k] + piece.raw.end[raw];
+			return (first & 1) == 1 ? new int[]{end, end}
+					: new int[]{starts[k] + piece.raw.start[raw], end};
+		}
+		return null;
 	}
 
 	/**

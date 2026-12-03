@@ -478,6 +478,44 @@ public class BuiltTreesTest {
 		return sb.toString();
 	}
 
+	// Where the first ERROR or MISSING node stands, if it is at or
+	// before the line the driver named, in that file.
+	@Test
+	public void anErrorIsPlacedAtTheFirstNodeAtOrBeforeTheDriversLine() {
+		BuiltTrees trees = build(MAIN.replace("radius);", "radius)"), SHAPES, null);
+		// The driver names the line after the missing ';'.
+		assertEquals("main.frag:10:55-55", located(trees, "main.frag", 12));
+		assertEquals("main.frag:10:55-55", located(trees, "main.frag", 11));
+		assertEquals("null", located(trees, "main.frag", 10));
+		assertEquals("null", located(trees, "lib/shapes.glsl", 3));
+		trees = build(MAIN, SHAPES.replace("- r;", "- r"), null);
+		assertEquals("lib/shapes.glsl:2:21-21", located(trees, "lib/shapes.glsl", 4));
+		assertEquals("null", located(trees, "main.frag", 11));
+		assertEquals("null", located(build(MAIN, SHAPES, null), "main.frag", 11));
+		// A file included twice: which of the two the driver meant is
+		// not known.
+		trees = build(MAIN.replace("uniform vec2", "#include \"lib/shapes.glsl\"\n" +
+				"uniform vec2"), SHAPES.replace("- r;", "- r"), null);
+		assertEquals("null", located(trees, "lib/shapes.glsl", 4));
+		// A pass in which the line is surely off has no say.
+		MemoryProjectFiles files = new MemoryProjectFiles();
+		String head = "#version 300 es\nprecision highp float;\nout vec4 color;\n";
+		files.put("main.frag", head + "#pragma se input \"pass.frag\"\n" +
+				"uniform sampler2D previous;\n#define BAD\n" +
+				"#include \"lib.glsl\"\nvoid main() {}\n");
+		files.put("pass.frag", head + "#include \"lib.glsl\"\nvoid main() {}\n");
+		files.put("lib.glsl", "#ifdef BAD\nfloat x = );\n#endif\n");
+		trees = BuiltTrees.of(Preparation.prepare(files, path("main.frag"),
+				ProjectLimits.DEFAULT, BuiltinNames.ALL).plan(), null);
+		assertEquals("lib.glsl:1:10-11", located(trees, "lib.glsl", 2));
+	}
+
+	private static String located(BuiltTrees trees, String file, int line) {
+		BuiltTrees.Place place = trees.located(path(file), line, 3);
+		return place == null ? "null" : place.file() + ":" + place.line() + ":" +
+				place.start() + "-" + place.end();
+	}
+
 	private static ProjectPath path(String path) {
 		return ProjectPath.parse(path).value();
 	}

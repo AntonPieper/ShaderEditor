@@ -39,6 +39,10 @@ public final class LineMarks {
 	private int hinted = -1;
 	private String hintMessage;
 	private boolean hintChanged;
+	// The line of an error, and the line, start and end of the token the
+	// syntax trees place it at; they move like marks, and go once either
+	// line is edited.
+	private int[] located;
 
 	public LineMarks(Document document) {
 		this.document = document;
@@ -88,6 +92,7 @@ public final class LineMarks {
 		}
 		hint = hinted = -1;
 		hintChanged = false;
+		located = null;
 		if (n > 1 && diagnostics.get(1).isMissingSemicolon()) {
 			hinted = diagnostics.get(0).line() - 1;
 			hint = diagnostics.get(1).line() - 1;
@@ -137,6 +142,16 @@ public final class LineMarks {
 		return hintMessage;
 	}
 
+	// Until the marks are set again.
+	public void locate(int line, int at, int start, int end) {
+		located = new int[]{line, at, start, end};
+	}
+
+	// See locate; null for none.
+	public int[] located() {
+		return located;
+	}
+
 	// The line of the missing ';' the row of line tells, or -1.
 	public int hintFor(int line) {
 		return line == hinted ? hint : -1;
@@ -174,9 +189,6 @@ public final class LineMarks {
 		int first = before.lineOf(start);
 		int last = first + change.removed().lineCount() - 1;
 		hintChanged |= hint >= first && hint <= last;
-		if (size == 0 || reindents(change)) {
-			return;
-		}
 		int end = start + change.removed().length();
 		// Where what follows the change starts, how far the lines below
 		// it move, and whether text stands in front of it on its line.
@@ -185,6 +197,23 @@ public final class LineMarks {
 		int shift = after - last;
 		boolean joined = !inserted.line(inserted.lineCount() - 1).isEmpty() ||
 				(after == first && start > before.lineStart(first));
+		int[] l = located;
+		if (l != null) {
+			// Its lines stay where their text is as it was: above or below
+			// the change, or a whole line right behind it.
+			located = l.clone();
+			for (int i = 0; i < 2 && located != null; ++i) {
+				if (l[i] > last || (l[i] == last && !joined &&
+						before.lineStart(l[i]) == end)) {
+					located[i] += shift;
+				} else if (l[i] >= first) {
+					located = null;
+				}
+			}
+		}
+		if (size == 0 || reindents(change)) {
+			return;
+		}
 		int count = size;
 		int oldHint = hint;
 		size = 0;

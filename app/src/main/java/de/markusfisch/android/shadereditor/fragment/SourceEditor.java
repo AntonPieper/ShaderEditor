@@ -250,10 +250,12 @@ interface SourceEditor {
 	/**
 	 * Take the lines of the file shown that the last build does not
 	 * compile, as of text, the text it read, and again, which tells them
-	 * for another text; null for off forgets them.
+	 * for another text; null for off forgets them. located places the
+	 * errors of the build in text.
 	 */
 	default void setBuilt(@Nullable List<Integer> off, @Nullable Text text,
-			@Nullable BuiltTrees.Again again) {
+			@Nullable BuiltTrees.Again again,
+			@Nullable BuiltTrees.Located located) {
 	}
 
 	/**

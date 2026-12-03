@@ -47,8 +47,11 @@ final class Parser {
 	int settled;
 	int errors;
 	int missing;
+	// How often a token was skipped for DEPTH: a limit of this parser,
+	// not a sign that the text is wrong.
+	int deep;
 	// For each item: how many nodes, steps, ERROR and MISSING nodes
-	// there are up to its end.
+	// and skips for DEPTH there are up to its end.
 	private final Ints marks = new Ints();
 
 	private final CompiledTokens tokens;
@@ -61,6 +64,8 @@ final class Parser {
 	private int bodies;
 	private boolean bail;
 	private int depth;
+	// Whether the qualifiers read last say const.
+	private boolean qualifiedConst;
 
 	Parser(CompiledTokens tokens, int version, Nodes nodes, Names names) {
 		this.tokens = tokens;
@@ -86,6 +91,7 @@ final class Parser {
 			marks.add(names.size);
 			marks.add(errors);
 			marks.add(missing);
+			marks.add(deep);
 			settled += !wantsMore ? 1 : 0;
 			bail = false;
 			bodies = 0;
@@ -99,10 +105,11 @@ final class Parser {
 	 */
 	void keep(int count) {
 		items.size = count * 3;
-		nodes.size = count == 0 ? 0 : marks.at[count * 4 - 4];
-		names.size = count == 0 ? 0 : marks.at[count * 4 - 3];
-		errors = count == 0 ? 0 : marks.at[count * 4 - 2];
-		missing = count == 0 ? 0 : marks.at[count * 4 - 1];
+		nodes.size = count == 0 ? 0 : marks.at[count * 5 - 5];
+		names.size = count == 0 ? 0 : marks.at[count * 5 - 4];
+		errors = count == 0 ? 0 : marks.at[count * 5 - 3];
+		missing = count == 0 ? 0 : marks.at[count * 5 - 2];
+		deep = count == 0 ? 0 : marks.at[count * 5 - 1];
 		wantsMore = false;
 	}
 
@@ -181,6 +188,17 @@ final class Parser {
 		nodes.add(Nodes.ERROR, from, p);
 	}
 
+	// One level deeper; beyond DEPTH the token is skipped instead.
+	private boolean deeper() {
+		if (++depth <= DEPTH) {
+			return true;
+		}
+		--depth;
+		++deep;
+		skip(1);
+		return false;
+	}
+
 	private int open() {
 		return names.add(Names.OPEN, 0, p);
 	}
@@ -234,16 +252,17 @@ final class Parser {
 			if (name(p)) {
 				names.b[end] = 0;
 				int instance = p++;
-				arrays();
+				arrays(true);
 				names.add(Names.VARIABLE, instance, block);
 			}
 			expect(Words.SEMICOLON);
 			node(Nodes.STRUCT, from);
 			return Nodes.STRUCT;
 		}
-		// Outside functions a name before ";" is a type: "S;" declares
-		// nothing, and a compiler takes it.
-		int type = type(name(p) && at(1, Words.SEMICOLON));
+		// Outside functions a name before ";" is a type: "S;" and "S[2];"
+		// declare nothing, and a compiler takes them.
+		int type = type(name(p) &&
+				sym(behindBrackets(p + 1)) == Words.SEMICOLON);
 		if (type == NO_TYPE) {
 			skipItem();
 			return Nodes.ERROR;
@@ -343,7 +362,7 @@ final class Parser {
 					}
 				} else if (name(p)) {
 					int name = p++;
-					arrays();
+					arrays(true);
 					names.add(Names.VARIABLE, name, type);
 				}
 				node(Nodes.PARAMETER, start);
@@ -401,9 +420,7 @@ final class Parser {
 	}
 
 	private void statement() {
-		if (++depth > DEPTH) {
-			--depth;
-			skip(1);
+		if (!deeper()) {
 			return;
 		}
 		int from = p;
@@ -426,6 +443,7 @@ final class Parser {
 			++p;
 			expect(Words.LEFT_PAREN);
 			int open = open();
+			int header = p;
 			if (!accept(Words.SEMICOLON)) {
 				simple();
 				expect(Words.SEMICOLON);
@@ -437,6 +455,7 @@ final class Parser {
 			if (!at(Words.RIGHT_PAREN) && !at(Words.LEFT_BRACE)) {
 				expression();
 			}
+			constant(version < 300, header);
 			expect(Words.RIGHT_PAREN);
 			inner();
 			close(open);
@@ -476,6 +495,7 @@ final class Parser {
 			++p;
 			if (s == Words.CASE) {
 				expression();
+				constant(true, from + 1);
 			}
 			expect(Words.COLON);
 			node(Nodes.LABEL, from);
@@ -525,9 +545,11 @@ final class Parser {
 	// a declaration.
 	private boolean simple() {
 		int c = cls(p);
-		// "float;" declares nothing, and a compiler takes it.
+		// "float;" and "float[2];" declare nothing, and a compiler takes
+		// them.
 		boolean declares = (c & Words.QUALIFIER) != 0 || at(Words.STRUCT) ||
-				((c & Words.TYPE) != 0 && at(1, Words.SEMICOLON)) ||
+				((c & Words.TYPE) != 0 &&
+						sym(behindBrackets(p + 1)) == Words.SEMICOLON) ||
 				(((c & Words.TYPE) != 0 || name(p)) &&
 						name(behindBrackets(p + 1)));
 		if (!declares) {
@@ -573,7 +595,8 @@ final class Parser {
 		} else {
 			miss();
 		}
-		if ((cls(p) & Words.TYPE) != 0) {
+		// A type of an extension, as sampler3D in GLSL ES 1.00, is a name.
+		if ((cls(p) & Words.TYPE) != 0 || name(p)) {
 			++p;
 		} else {
 			miss();
@@ -584,7 +607,9 @@ final class Parser {
 
 	private boolean qualifiers() {
 		int from = p;
+		qualifiedConst = false;
 		while ((cls(p) & Words.QUALIFIER) != 0) {
+			qualifiedConst |= tokens.symbol[p] == Words.CONST;
 			if (tokens.symbol[p++] == Words.LAYOUT) {
 				if (accept(Words.LEFT_PAREN)) {
 					while (!ended() && !at(Words.RIGHT_PAREN) &&
@@ -593,7 +618,9 @@ final class Parser {
 						if (word(p)) {
 							++p;
 							if (accept(Words.ASSIGN)) {
+								int value = p;
 								ternary();
+								constant(true, value);
 							}
 						} else if (!accept(Words.COMMA)) {
 							skip(1);
@@ -630,18 +657,17 @@ final class Parser {
 		} else {
 			return NO_TYPE;
 		}
-		arrays();
+		arrays(true);
 		node(Nodes.TYPE, from);
 		return type;
 	}
 
 	// The fields between braces.
 	private void members() {
-		if (++depth > DEPTH) {
-			--depth;
-			skip(1);
+		if (!deeper()) {
 			return;
 		}
+		boolean outer = qualifiedConst;
 		++p;
 		while (!ended() && !at(Words.RIGHT_BRACE) && !functionHead(p)) {
 			int from = p;
@@ -664,7 +690,7 @@ final class Parser {
 					break;
 				}
 				int name = p++;
-				arrays();
+				arrays(true);
 				names.add(Names.FIELD, name, type);
 				node(Nodes.DECLARATOR, name);
 			} while (accept(Words.COMMA));
@@ -672,6 +698,7 @@ final class Parser {
 			node(Nodes.FIELD, from);
 		}
 		expect(Words.RIGHT_BRACE);
+		qualifiedConst = outer;
 		--depth;
 	}
 
@@ -682,9 +709,11 @@ final class Parser {
 				return;
 			}
 			int name = p++;
-			arrays();
+			arrays(true);
 			if (accept(Words.ASSIGN)) {
+				int from = p;
 				assignment();
+				constant(qualifiedConst || bodies == 0, from);
 			}
 			// A name is declared behind its initializer.
 			names.add(Names.VARIABLE, name, type);
@@ -692,12 +721,22 @@ final class Parser {
 		} while (accept(Words.COMMA));
 	}
 
-	private void arrays() {
+	// Sizes or indices in brackets, each a constant if constants says so.
+	private void arrays(boolean constants) {
 		while (accept(Words.LEFT_BRACKET)) {
 			if (!at(Words.RIGHT_BRACKET)) {
+				int from = p;
 				expression();
+				constant(constants, from);
 			}
 			expect(Words.RIGHT_BRACKET);
+		}
+	}
+
+	// What was read from token from on is a constant, if it is.
+	private void constant(boolean is, int from) {
+		if (is) {
+			node(Nodes.CONSTANT, from);
 		}
 	}
 
@@ -717,9 +756,7 @@ final class Parser {
 	// Every expression inside another comes through here: an argument,
 	// an index, an arm of "?:", what is assigned.
 	private int assignment() {
-		if (++depth > DEPTH) {
-			--depth;
-			skip(1);
+		if (!deeper()) {
 			return Names.NO_STRUCT;
 		}
 		int from = p;
@@ -764,9 +801,7 @@ final class Parser {
 		if (s == Words.PLUS || s == Words.MINUS || s == Words.NOT ||
 				s == Words.COMPLEMENT || s == Words.INCREMENT ||
 				s == Words.DECREMENT) {
-			if (++depth > DEPTH) {
-				--depth;
-				skip(1);
+			if (!deeper()) {
 				return Names.NO_STRUCT;
 			}
 			int from = p++;
@@ -783,7 +818,7 @@ final class Parser {
 		int value = primary();
 		while (true) {
 			if (at(Words.LEFT_BRACKET)) {
-				arrays();
+				arrays(version < 300);
 				node(Nodes.INDEX, from);
 			} else if (accept(Words.DOT)) {
 				if (!word(p)) {
@@ -839,9 +874,7 @@ final class Parser {
 			++p;
 			node(Nodes.LITERAL, from);
 		} else if (s == Words.LEFT_PAREN) {
-			if (++depth > DEPTH) {
-				--depth;
-				skip(1);
+			if (!deeper()) {
 				return value;
 			}
 			++p;
@@ -852,7 +885,7 @@ final class Parser {
 		} else if ((cls(p) & Words.TYPE) != 0) {
 			// A constructor of a type of the language.
 			++p;
-			arrays();
+			arrays(true);
 			if (at(Words.LEFT_PAREN)) {
 				arguments();
 			} else {
@@ -871,7 +904,7 @@ final class Parser {
 				sym(behindBrackets(p + 1)) == Words.LEFT_PAREN) {
 			// The constructor of an array of structs: S[2](a, b).
 			value = names.add(Names.TYPE, p++, 0);
-			arrays();
+			arrays(true);
 			arguments();
 			node(Nodes.CALL, from);
 		} else {

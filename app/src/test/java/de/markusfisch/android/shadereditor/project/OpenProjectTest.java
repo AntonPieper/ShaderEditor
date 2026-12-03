@@ -4173,6 +4173,32 @@ public class OpenProjectTest {
 		assertEquals(OpenProject.Runs.NO, project.runs(path("big.glsl")));
 	}
 
+	// Typed faster than it is read: only the newest text asked is read.
+	@Test
+	public void findsWhetherAFileRunsForTheNewestTextAskedOnly()
+			throws IOException {
+		OpenProject project = open();
+		Document a = shown(project, "a.glsl", "void f() {}");
+		ProjectPath path = path("a.glsl");
+		List<Runnable> posted = new ArrayList<>();
+		project.setListener(posted::add, () -> {
+		});
+		project.runs(path);
+		settle(posted);
+		assertEquals(OpenProject.Runs.NO, project.runs(path));
+
+		for (String text : List.of("void main() {}", "void g() {}",
+				"void main() {}")) {
+			edit(project, a, text);
+			assertEquals(OpenProject.Runs.NO, project.runs(path));
+		}
+		assertEquals(3, worker.size());
+		worker.run();
+		assertEquals(1, main.size());
+		settle(posted);
+		assertEquals(OpenProject.Runs.YES, project.runs(path));
+	}
+
 	// The bar of the editor: a key costs no work in proportion to the
 	// text or the folder. The journal needs only its timers, a delay
 	// after the last key and a limit after the first, which post one

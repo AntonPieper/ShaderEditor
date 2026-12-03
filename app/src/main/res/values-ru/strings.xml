@@ -35,6 +35,7 @@
 	<string name="warning_message">Предупреждение: %1$s</string>
 	<string name="error_row_more">+ещё %1$d</string>
 	<string name="error_on_line">Строка %1$d: %2$s</string>
+	<string name="error_at">At line %1$d, column %2$d</string>
 	<string name="shader_saved">Шейдер сохранен</string>
 	<string name="shader_disabled_after_crash">Предыдущий шейдер вызвал сбой Shader Editor и был закомментирован.</string>
 
@@ -651,6 +652,7 @@
 	<string name="tuning_not_a_number">Not a number of this type</string>
 	<string name="tuning_failed">This number cannot be tuned: %1$s</string>
 	<string name="tuning_constant">A constant here: the picture follows when your finger rests</string>
+	<string name="tuning_not_compiled">Not compiled: an #if leaves this number out, so the picture stays as it is</string>
 	<string name="tuning_colour">Colour</string>
 	<string name="tuning_as_numbers">As numbers</string>
 	<string name="tuning_part">%1$s %2$s</string>

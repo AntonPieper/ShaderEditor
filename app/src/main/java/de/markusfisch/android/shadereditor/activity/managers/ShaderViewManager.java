@@ -199,6 +199,12 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		return shaderView.getEngine().glesVersion();
 	}
 
+	@Override
+	public boolean reported(@Nullable Preparation preparation,
+			@NonNull ProjectDiagnostic error) {
+		return shaderView.getEngine().reported(preparation, error);
+	}
+
 	/**
 	 * Show no picture until the next shader or plan is set, as when
 	 * what is open runs nothing; the engine cannot clear its picture.

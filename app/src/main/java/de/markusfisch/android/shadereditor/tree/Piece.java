@@ -17,9 +17,13 @@ final class Piece {
 	final Names names;
 	/** Its items: kind (as a node's), first compiled token and end for each. */
 	final int[] items;
-	/** How many ERROR and MISSING nodes it has. */
+	/**
+	 * How many ERROR and MISSING nodes it has, and how many of the
+	 * ERROR nodes are for the parser's limit of depth.
+	 */
 	final int errors;
 	final int missing;
+	final int deep;
 	/** The #define and #undef lines compiled in it, in order. */
 	final Macro[] definitions;
 	/** Pairs: a raw token and why it was not read as written ({@link Preprocessor}). */
@@ -90,6 +94,7 @@ final class Piece {
 		items = parser.items.toArray();
 		errors = parser.errors;
 		missing = parser.missing;
+		deep = parser.deep;
 	}
 
 	// The entries, of width ints each, whose first is a raw token before count.

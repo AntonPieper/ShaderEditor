@@ -226,6 +226,32 @@ public class TunedBuildTest {
 				"loop.glsl", "3;", "se_tune0")).constants());
 	}
 
+	// The syntax tree of what runs says where a constant is needed: a
+	// macro's number wherever the macro is used as one, and no program
+	// compiles one in an arm that is off.
+	@Test
+	public void theTreeOfWhatRunsSaysWhereAConstantIsNeeded() {
+		String text = lines(PRECISION,
+				"#define N 3",
+				"#if 0",
+				"float g = 2.5;",
+				"#endif",
+				"void main(void) {",
+				"	float a[N];",
+				"	a[0] = float(N);",
+				"	gl_FragColor = vec4(0.25);",
+				"}");
+		texts.put("main.frag", text);
+		assertEquals(List.of(text.indexOf("3")),
+				ready("main.frag", "3").constants());
+		var off = ready("main.frag", "2.5");
+		assertEquals(List.of(), off.constants());
+		assertEquals(List.of(text.indexOf("2.5")), off.notCompiled());
+		var free = ready("main.frag", "0.25");
+		assertEquals(List.of(), free.constants());
+		assertEquals(List.of(), free.notCompiled());
+	}
+
 	// A file that is not read by what runs.
 	@Test
 	public void whatCannotBeTunedFailsOnItsLine() {

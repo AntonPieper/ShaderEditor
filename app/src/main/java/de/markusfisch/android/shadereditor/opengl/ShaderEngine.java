@@ -112,6 +112,11 @@ public final class ShaderEngine {
 			boolean continues) {
 	}
 
+	// What the engine reported last, and the owner of the plan it is of.
+	private record Reported(@NonNull Object origin,
+			@NonNull List<ProjectDiagnostic> diagnostics) {
+	}
+
 	// The ceiling of PictureLimit a host asked for, of 1, and whether the
 	// picture eases there.
 	private record Limit(float ceiling, boolean fade) {
@@ -161,6 +166,8 @@ public final class ShaderEngine {
 	// in, still valid when a source warns later.
 	@NonNull
 	private List<ProjectDiagnostic> built = List.of();
+	@Nullable
+	private volatile Reported reported;
 	@NonNull
 	private TargetFormats formats = TargetFormats.of(2, "");
 	@NonNull
@@ -733,9 +740,20 @@ public final class ShaderEngine {
 			return;
 		}
 		if (revision != null && shaders.report(revision)) {
-			submitErrors(revision.shader().reporting().locate(errors),
-					shaders.showsEarlier(revision));
+			var located = revision.shader().reporting().locate(errors);
+			reported = new Reported(revision.shader().origin(), located);
+			submitErrors(located, shaders.showsEarlier(revision));
 		}
+	}
+
+	// Any thread. Whether diagnostic is one of the last report, and that
+	// is of a plan of owner (setPlan): so a report of an older plan
+	// that arrives late is told apart.
+	public boolean reported(@Nullable Object owner,
+			@NonNull ProjectDiagnostic diagnostic) {
+		var last = reported;
+		return last != null && last.origin() == owner &&
+				last.diagnostics().contains(diagnostic);
 	}
 
 	private float limitAt(long now) {

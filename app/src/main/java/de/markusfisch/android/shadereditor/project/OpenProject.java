@@ -2269,7 +2269,8 @@ public final class OpenProject {
 	 * whose own text defines what its language starts at. Until that is
 	 * known for its text, the answer for its text before, or UNKNOWN
 	 * before the first, and the text is read on the worker, once per
-	 * revision; the listener hears when the answer changed.
+	 * revision and only the newest asked; the listener hears when the
+	 * answer changed.
 	 */
 	public Runs runs(ProjectPath path) {
 		FileRecord record = loaded(path);
@@ -2283,6 +2284,10 @@ public final class OpenProject {
 			record.runsAsked = revision;
 			Text text = document.text();
 			worker.execute(() -> {
+				// A newer text was asked meanwhile: only that one is read.
+				if (record.runsAsked != revision) {
+					return;
+				}
 				Runs runs = ShaderLanguage.of(path.toString())
 						.runnable(text) ? Runs.YES : Runs.NO;
 				main.execute(() -> {

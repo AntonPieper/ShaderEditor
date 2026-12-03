@@ -35,6 +35,15 @@ public record ProjectDiagnostic(
 				MISSING_SEMICOLON + token + "'", file, line);
 	}
 
+	/**
+	 * Whether the log of a driver's compiler reported it: it was read
+	 * from a line of the log, which holds more than its message. What
+	 * the app itself refuses holds its message alone.
+	 */
+	public boolean fromCompiler() {
+		return !raw.equals(message);
+	}
+
 	/** Whether this was made by {@link #missingSemicolon}. */
 	public boolean isMissingSemicolon() {
 		return severity == Severity.WARNING &&
