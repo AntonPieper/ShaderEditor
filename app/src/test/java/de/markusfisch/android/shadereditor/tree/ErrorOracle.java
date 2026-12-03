@@ -32,9 +32,12 @@ import java.util.regex.Pattern;
  * put in whose operator goes before a literal or a constructor, the
  * ',' of an expression statement doubled in the body of an if or an
  * else, the ';' in the text of a macro that takes the place of an
- * expression statement and is invoked twice, and the ';' of an
+ * expression statement and is invoked twice, the ';' of an
  * assignment whose value is in both arms of an #ifdef and the ';'
- * behind the #endif; up to four of each per text.
+ * behind the #endif, also with a macro that makes no token before the
+ * #endif, the ';' that starts the text of a macro invoked behind a
+ * statement and in the body of an if, and a '=' of a chain of
+ * assignments or a '.' before a field; up to four of each per text.
  *
  * tools/tree/errors.sh runs it on the recorded cases that Mesa
  * compiles and on any further files or folders it is given; it prints
@@ -289,6 +292,39 @@ public final class ErrorOracle {
 				int last = v.length() - after.length() - 1;
 				wrong.add(new Wrong(v, v.substring(0, last) + v.substring(last + 1),
 						version, "';' behind an #endif"));
+				// The same with a macro that makes no token at the
+				// end of the arm.
+				String empty = k % 2 == 0 ? "ORACLE_E" : "ORACLE_E()";
+				v = text.substring(0, line) + "#define " + empty + "\n" +
+						text.substring(line, whole.end(assign)) +
+						"\n#ifdef ORACLE_NIGHT\n" + value + "\n#else\n" + value +
+						" " + empty + "\n#endif\n;" + after;
+				last = v.length() - after.length() - 1;
+				wrong.add(new Wrong(v, v.substring(0, last) + v.substring(last + 1),
+						version, "';' behind an #endif, an empty macro before it"));
+			}
+			// The ';' that starts a macro's text and ends the statement
+			// before its invocation; another invocation needs it.
+			String lead = "#define ORACLE_P() ; " + e + ";\n";
+			v = text.substring(0, line) + lead + text.substring(line, at) + e +
+					" ORACLE_P() if (false) ORACLE_P()" + after;
+			in = line + lead.indexOf(';');
+			wrong.add(new Wrong(v, v.substring(0, in) + v.substring(in + 1),
+					version, "';' leading a macro's text, behind a statement"));
+			// A '=' deleted in a chain of assignments or in a
+			// declaration, and a '.' before a field ('|' marks it), in
+			// a block of their own.
+			for (String chain : new String[]{"oracleC.x |= oracleX = 1.0;",
+					"oracleX = oracleC.y |= oracleC.z = 2.0;",
+					"oracleC.xy|.s = 3.0;", "float oracleD |= oracleC.w = 4.0;",
+					"float oracleD = oracleX |= oracleC.w = 5.0;"}) {
+				String block = "{ float oracleX = 0.0; vec4 oracleC = " +
+						"vec4(0.0); float s = 0.0; " + chain + " } ";
+				v = before + block.replace("|", "") + e + ";" + after;
+				int cut = at + block.indexOf('|');
+				wrong.add(new Wrong(v, v.substring(0, cut) + " " +
+						v.substring(cut + 1), version,
+						"'=' or '.' in a chain of assignments"));
 			}
 		}
 	}

@@ -66,6 +66,10 @@ final class Parser {
 	private int depth;
 	// Whether the qualifiers read last say const.
 	private boolean qualifiedConst;
+	// The MISSING node behind the statement read last, if it does
+	// something (see end), and whether an assignment may follow it.
+	private int gap;
+	private int assigned;
 
 	Parser(CompiledTokens tokens, int version, Nodes nodes, Names names) {
 		this.tokens = tokens;
@@ -96,6 +100,7 @@ final class Parser {
 			bail = false;
 			bodies = 0;
 			depth = 0;
+			gap = -1;
 		}
 	}
 
@@ -146,33 +151,47 @@ final class Parser {
 	}
 
 	private void expect(int symbol) {
-		if (symbol == Words.SEMICOLON) {
-			end(0);
-		} else if (!accept(symbol)) {
+		if (!accept(symbol)) {
 			miss(Nodes.MISSING);
 		}
 	}
 
-	// The ';' that ends a statement: a MISSING ';' where it is missing
-	// and a statement that is no bare expression starts at p, so that
-	// no operator is: "}", a word of the language but a literal or a
-	// type that is called, a name that is declared, or one assigned to,
-	// also through an index or a field. A missing ',' would read that
-	// assignment too: assigned is 2 behind an expression in a block,
-	// where a ',' means what a ';' does; 1 behind a declaration, whose
-	// declarators are assigned with '=' and without a field; else 0.
+	// The ';' that ends a statement. Where it is missing, a MISSING
+	// node, which is a MISSING ';' only where that is sure:
+	// 1. The tokens on both sides are written next to each other: the
+	// one before not through a macro, and the next one the next token
+	// written, with no directive, invocation or arm that is off
+	// between. Any of them may hold the ';' that is missing.
+	// 2. Both statements do something. This one does unless assigned
+	// is -1: an expression that is no assignment or call. The next one
+	// is "}", else, an item outside functions, which a compile judges,
+	// or a statement that statement says does.
+	// 3. A ',' or a '=' in place of the ';' would not join them: an
+	// assignment may follow if assigned is 2, behind an expression in
+	// a block, where a ',' means what a ';' does; if 1, behind a
+	// declaration, where it joins nothing (see joins); not behind the
+	// body of an if, an else or a loop (see inner); and not where a '='
+	// could take the end of this statement as what it assigns.
 	private void end(int assigned) {
 		if (accept(Words.SEMICOLON)) {
 			return;
+		} else if (p >= n || tokens.via[p - 1] >= 0 || tokens.raw[p] != tokens.raw[p - 1] + 1) {
+			assigned = -1;
 		}
-		int named = name(p) ? behindBrackets(p + 1) : -1;
-		int q = sym(named) == Words.DOT && word(named + 1) ? behindBrackets(named + 2) : named;
-		boolean declarator = q == named && sym(q) == Words.ASSIGN;
-		miss(at(Words.RIGHT_BRACE) || name(q) || (Words.assigns(sym(q)) &&
-				(assigned == 2 || (assigned == 1 && !declarator))) ||
-				(cls(p) != 0 && !at(Words.TRUE) && !at(Words.FALSE) &&
-						((cls(p) & Words.TYPE) == 0 || sym(behindBrackets(p + 1)) != Words.LEFT_PAREN))
+		// What a '=' could take: a declarator without a value, or a
+		// name, a field or an element, also in parentheses, that is the
+		// value of what ends, of its last '=' or of the last arm of "?:".
+		int i = nodes.size;
+		int kind;
+		do {
+			kind = --i < 0 ? 0 : nodes.kind[i];
+		} while (kind == Nodes.ASSIGNMENT || kind == Nodes.TERNARY || (kind == Nodes.DECLARATOR &&
+				sym(behindBrackets(nodes.first[i] + 1)) == Words.ASSIGN));
+		this.assigned = kind == Nodes.DECLARATOR || kind == Nodes.NAME || kind == Nodes.MEMBER ||
+				kind == Nodes.INDEX || kind == Nodes.PARENTHESES ? 0 : assigned;
+		miss(assigned >= 0 && (bodies == 0 || at(Words.RIGHT_BRACE) || at(Words.ELSE))
 				? Nodes.MISSING_SEMICOLON : Nodes.MISSING);
+		gap = assigned >= 0 ? nodes.size - 1 : -1;
 	}
 
 	private int cls(int q) {
@@ -265,7 +284,7 @@ final class Parser {
 					miss(Nodes.MISSING);
 				}
 			} while (accept(Words.COMMA));
-			expect(Words.SEMICOLON);
+			end(0);
 			node(Nodes.DECLARATION, from);
 			return Nodes.DECLARATION;
 		}
@@ -279,7 +298,7 @@ final class Parser {
 				arrays(true);
 				names.add(Names.VARIABLE, instance, block);
 			}
-			expect(Words.SEMICOLON);
+			end(0);
 			node(Nodes.STRUCT, from);
 			return Nodes.STRUCT;
 		}
@@ -299,7 +318,7 @@ final class Parser {
 			return function(from, type);
 		}
 		declarators(type);
-		expect(Words.SEMICOLON);
+		end(0);
 		node(Nodes.DECLARATION, from);
 		return Nodes.DECLARATION;
 	}
@@ -423,7 +442,7 @@ final class Parser {
 				break;
 			}
 			int before = p;
-			statement(false);
+			statement();
 			if (bail) {
 				break;
 			}
@@ -443,13 +462,15 @@ final class Parser {
 		close(open);
 	}
 
-	// One statement; alone if it is all the body of an if, an else or a loop.
-	private void statement(boolean alone) {
+	private void statement() {
 		if (!deeper()) {
 			return;
 		}
 		int from = p;
 		int s = sym(p);
+		// The MISSING node in front, if the statement it ends does
+		// something (see end).
+		int missing = gap >= 0 && nodes.first[gap] == p ? gap : -1;
 		if (s == Words.LEFT_BRACE) {
 			block();
 		} else if (s == Words.SEMICOLON) {
@@ -471,12 +492,12 @@ final class Parser {
 			int header = p;
 			if (!accept(Words.SEMICOLON)) {
 				simple();
-				expect(Words.SEMICOLON);
+				end(0);
 			}
 			if (!at(Words.SEMICOLON) && !at(Words.RIGHT_PAREN)) {
 				simple();
 			}
-			expect(Words.SEMICOLON);
+			end(0);
 			if (!at(Words.RIGHT_PAREN) && !at(Words.LEFT_BRACE)) {
 				expression();
 			}
@@ -502,7 +523,7 @@ final class Parser {
 				expect(Words.LEFT_PAREN);
 				expression();
 				expect(Words.RIGHT_PAREN);
-				expect(Words.SEMICOLON);
+				end(0);
 			}
 			node(Nodes.LOOP, from);
 		} else if (s == Words.SWITCH && version >= 300) {
@@ -529,12 +550,12 @@ final class Parser {
 			if (!at(Words.SEMICOLON) && !at(Words.RIGHT_BRACE)) {
 				expression();
 			}
-			expect(Words.SEMICOLON);
+			end(0);
 			node(Nodes.JUMP, from);
 		} else if (s == Words.BREAK || s == Words.CONTINUE ||
 				s == Words.DISCARD) {
 			++p;
-			expect(Words.SEMICOLON);
+			end(0);
 			node(Nodes.JUMP, from);
 		} else if (s == Words.PRECISION) {
 			precision();
@@ -544,11 +565,34 @@ final class Parser {
 			skip(1);
 		} else {
 			boolean declares = simple();
-			end(declares ? 1 : alone ? 0 : 2);
-			node(declares ? Nodes.DECLARATION : Nodes.EXPRESSION_STATEMENT,
-					from);
+			int top = nodes.kind[nodes.size - 1];
+			// This one does too, and is no assignment that a ',' or a
+			// '=' in place of the ';' would join to the one before.
+			missing = declares || top == Nodes.ASSIGNMENT && (assigned == 2 || assigned == 1 &&
+					!joins(from)) ? missing : -1;
+			end(declares || top == Nodes.ASSIGNMENT || top == Nodes.CALL ? declares ? 1 : 2 : -1);
+			node(declares ? Nodes.DECLARATION : Nodes.EXPRESSION_STATEMENT, from);
+		}
+		// Any other statement does something. An ERROR there comes first
+		// anyway, as what does not fit (ShaderTree.first).
+		if (missing >= 0) {
+			nodes.kind[missing] = Nodes.MISSING_SEMICOLON;
 		}
 		--depth;
+	}
+
+	// Whether a ',' in front of the assignment to name q could make it
+	// a declarator of the declaration before: if it has that form, and
+	// q is not declared in the scope that is open, as it could not be
+	// declared again.
+	private boolean joins(int q) {
+		for (int i = names.size, open = 0; i-- > 0 && open >= 0; ) {
+			open += names.step[i] == Names.CLOSE ? 1 : names.step[i] == Names.OPEN ? -1 : 0;
+			if (open == 0 && names.step[i] == Names.VARIABLE && sym(names.a[i]) == sym(q)) {
+				return false;
+			}
+		}
+		return sym(behindBrackets(q + 1)) == Words.ASSIGN;
 	}
 
 	// The statement of if, else and the loops, in its own scope.
@@ -559,10 +603,12 @@ final class Parser {
 		}
 		int open = open();
 		int before = p;
-		statement(true);
+		statement();
 		if (p == before && !bail) {
 			miss(Nodes.MISSING);
 		}
+		// A ',' would take an assignment behind into the body.
+		assigned = 0;
 		close(open);
 	}
 
@@ -626,7 +672,7 @@ final class Parser {
 		} else {
 			miss(Nodes.MISSING);
 		}
-		expect(Words.SEMICOLON);
+		end(0);
 		node(Nodes.PRECISION, from);
 	}
 
@@ -719,7 +765,7 @@ final class Parser {
 				names.add(Names.FIELD, name, type);
 				node(Nodes.DECLARATOR, name);
 			} while (accept(Words.COMMA));
-			expect(Words.SEMICOLON);
+			end(0);
 			node(Nodes.FIELD, from);
 		}
 		expect(Words.RIGHT_BRACE);

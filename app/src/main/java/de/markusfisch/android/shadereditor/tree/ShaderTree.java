@@ -443,28 +443,24 @@ public final class ShaderTree {
 	 * one of GLSL ES 3.10 or later, which the parser does not read.
 	 */
 	public int[] firstError() {
-		int[] at = first(true);
-		return at == null ? null : new int[]{at[2] == 0 ? at[0] : at[1], at[1]};
+		return first(true);
 	}
 
 	/**
 	 * The token a ';' is missing behind, from its start to its end, if
-	 * the first node is a MISSING ';'; null otherwise. As
-	 * {@link #firstError}, but whatever the directives, as a compile
-	 * with the ';' put in decides; and null where that ';' may mean
-	 * something else than the one that is missing: in GLSL ES 3.10 and
-	 * later, which the parser does not read, before a conditional's
-	 * line, as it may end one arm or all, and behind a token a
-	 * backslash goes on in, whose end is not in the line it starts in.
+	 * the first node is a MISSING ';', which the parser writes only
+	 * where it is sure that the ';' is missing there (Parser.end); null
+	 * otherwise. As {@link #firstError}, but whatever the directives, as
+	 * a compile with the ';' put in decides; and null behind a token a
+	 * backslash goes on in, which is not written as it is compiled, and
+	 * in GLSL ES 3.10 and later, which the parser does not read.
 	 */
 	public int[] missingSemicolon() {
-		int[] at = first(false);
-		return at == null || at[2] != 2 ? null : new int[]{at[0], at[1]};
+		return first(false);
 	}
 
-	// The first node: the token an ERROR skips or a MISSING node stands
-	// behind, from its start to its end, and 0 for an ERROR, 1 for a
-	// MISSING node, 2 for a MISSING ';'.
+	// The first ERROR, MISSING or MISSING ';' node, as firstError says
+	// if strict, and as missingSemicolon says if not.
 	private int[] first(boolean strict) {
 		for (int k = 0; k < pieces.length; ++k) {
 			Piece piece = pieces[k];
@@ -483,34 +479,15 @@ public final class ShaderTree {
 			int token = (first >> 2) - ((first & 3) > 0 ? 1 : 0);
 			int r = token < 0 || token >= piece.tokens.size ||
 					piece.tokens.via[token] >= 0 ? -1 : piece.tokens.raw[token];
-			int start = r < 0 ? 0 : starts[k] + piece.raw.start[r];
-			int end = r < 0 ? 0 : starts[k] + piece.raw.end[r];
-			if (r < 0 || (strict ? readInDoubt() : piece.versionAfter > 300 ||
-					armsBehind(k, r) || text.substring(start, end).indexOf('\\') >= 0)) {
+			if (r < 0 || (strict ? readInDoubt() : (first & 3) != 2 || piece.versionAfter > 300)) {
 				return null;
 			}
-			return new int[]{start, end, first & 3};
+			int start = starts[k] + piece.raw.start[r];
+			int end = starts[k] + piece.raw.end[r];
+			return strict ? new int[]{(first & 3) > 0 ? end : start, end}
+					: text.substring(start, end).indexOf('\\') < 0 ? new int[]{start, end} : null;
 		}
 		return null;
-	}
-
-	// Whether a conditional stands between raw token r of piece k and
-	// the next token that is compiled: a ';' there may go in one arm or
-	// behind them all. Another directive leaves the tokens as they are.
-	private boolean armsBehind(int k, int r) {
-		for (int j = r + 1; k < pieces.length; j = 0, ++k) {
-			RawTokens raw = pieces[k].raw;
-			// The words of a conditional are numbered from #if to #endif.
-			for (int w; j < raw.size; ++j) {
-				if (raw.is(j, RawTokens.OFF) || (j > 0 && raw.symbol[j - 1] == Words.HASH &&
-						(w = raw.symbol[j]) >= Words.IF && w <= Words.ENDIF)) {
-					return true;
-				} else if (!raw.is(j, RawTokens.DIRECTIVE)) {
-					return false;
-				}
-			}
-		}
-		return false;
 	}
 
 	/**

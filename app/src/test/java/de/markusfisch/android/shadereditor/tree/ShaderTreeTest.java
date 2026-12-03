@@ -692,14 +692,13 @@ public class ShaderTreeTest {
 	}
 
 	// The engine's semicolon fix: the token a ';' is missing behind, as
-	// [token], where the first node is a MISSING ';' and what follows
-	// starts a statement that is no bare expression, whatever the
-	// directives, as a compile decides; and nothing where a ';' there
-	// may mean something else than the one that is missing.
+	// [token], where the parser is sure of it (Parser.end), whatever the
+	// directives elsewhere, as a compile decides; and nothing where a ';'
+	// there may mean something else than the one that is missing.
 	@Test
 	public void aSemicolonIsMissingBehindTheTokenItsNodeFollows() {
 		String head = "#version 300 es\nprecision highp float;\nout vec4 color;\n" +
-				"#define F(x) vec4(x)\n#define ONE vec4(1.0)\n";
+				"#define F(x) vec4(x)\n#define ONE vec4(1.0)\n#define E\n";
 		String main = "void main() {\n";
 		assertEquals("\tfloat a = [1.0]", semicolon(head + main +
 				"\tfloat a = 1.0\n\tfloat b = a;\n}\n"));
@@ -707,17 +706,15 @@ public class ShaderTreeTest {
 				"\tcolor = vec4(1.0)\n}\n"));
 		assertEquals("\tvec4 c = vec4(1.0[)]", semicolon(head + main +
 				"\tvec4 c = vec4(1.0)\n\tc.x *= 0.5;\n\tcolor = c;\n}\n"));
-		assertEquals("\tcolor.x = [a]\r", semicolon(head + "void main() {\r\n" +
-				"\tfloat a = 0.5;\r\n\tcolor.x = a\r\n\tcolor.y = a;\r\n}\r\n"));
+		assertEquals("\tcolor.x = a * [2.0]\r", semicolon(head + "void main() {\r\n" +
+				"\tfloat a = 0.5;\r\n\tcolor.x = a * 2.0\r\n\tcolor.y = a;\r\n}\r\n"));
 		assertEquals("float f(float a[)]", semicolon(head +
 				"float f(float a)\nvoid main() { color = vec4(f(1.0)); }\n"));
-		// Of two on one line, the first; where the driver decides a
-		// condition, too; and across a #define, which changes no token.
+		// Of two on one line, the first; also where the driver decides a
+		// condition.
 		assertEquals("\tfloat a = [1.0] float b = 2.0 float c = a;", semicolon(head +
-				main + "\tfloat a = 1.0 float b = 2.0 float c = a;\n}\n"));
-		assertEquals("\tfloat a = [1.0]", semicolon(head +
 				"#ifdef GL_EXT_x\nfloat e;\n#endif\n" + main +
-				"\tfloat a = 1.0\n#define B 2.0\n\tfloat b = B;\n}\n"));
+				"\tfloat a = 1.0 float b = 2.0 float c = a;\n}\n"));
 		// Not where an operator or a ')' is missing, nor inside an
 		// invocation.
 		assertEquals("none", semicolon(head + main +
@@ -732,26 +729,49 @@ public class ShaderTreeTest {
 				"\tif (color.x < 0.5 {\n\t\tcolor = ONE;\n\t}\n}\n"));
 		assertEquals("none", semicolon(head + main +
 				"\tcolor = F(1.0 2.0);\n}\n"));
-		// An operator missing before a literal or a constructor.
+		// 1. Not where the tokens on both sides are not written next to
+		// each other: a directive between; an invocation before, after,
+		// or empty; the #endif of two arms, also behind an empty
+		// invocation.
+		assertEquals("none", semicolon(head + main +
+				"\tfloat a = 1.0\n#define B 2.0\n\tfloat b = B;\n}\n"));
+		assertEquals("none", semicolon(head + main +
+				"\tcolor = F(1.0)\n}\n"));
+		assertEquals("none", semicolon(head + "#define P() color.g = 1.0;\n" + main +
+				"\tcolor = vec4(0.0) P()\n\tcolor.g = 0.0;\n\tif (false) P()\n}\n"));
+		assertEquals("none", semicolon(head + main +
+				"\tcolor = vec4(1.0) E\n}\n"));
+		assertEquals("none", semicolon(head + main + "\tcolor =\n#ifdef NIGHT\n" +
+				"\tvec4(0.0)\n#else\n\tvec4(1.0)\n#endif\n}\n"));
+		assertEquals("none", semicolon(head + main + "\tcolor =\n#ifdef NIGHT\n" +
+				"\tvec4(0.0)\n#else\n\tvec4(1.0) E\n#endif\n}\n"));
+		// 2. Not where a statement on either side would do nothing, as
+		// where an operator, a '=' or a '.' is missing, or while one is
+		// typed.
+		assertEquals("none", semicolon(head + main +
+				"\tcolor.r\n\tfloat b = 1.0;\n}\n"));
 		assertEquals("none", semicolon(head + main +
 				"\tbool b = false true;\n}\n"));
 		assertEquals("none", semicolon(head + main +
 				"\tfloat x = 1.0 float[2](2.0, 3.0)[0];\n}\n"));
-		// A ',' may be missing before an assignment: in the body of an
-		// if, or between declarators; between expressions in a block it
-		// means what a ';' does.
+		assertEquals("none", semicolon(head + main +
+				"\tvec2 v = vec2(0.0);\n\tcolor.r v.x = 1.0;\n}\n"));
+		assertEquals("none", semicolon(head + main +
+				"\tfloat x = 0.0;\n\tcolor.xy x = 1.0;\n}\n"));
+		// 3. Not where a ',' or a '=' in its place would join both: in
+		// the body of an if, between declarators, and in a chain of
+		// assignments. Between expressions in a block a ',' means what
+		// a ';' does, and a declarator cannot declare a name again.
 		assertEquals("none", semicolon(head + main +
 				"\tif (false) color.x = 1.0 color.y = 2.0;\n}\n"));
 		assertEquals("none", semicolon(head + main +
 				"\tfloat a = 1.0\n\tcolor = vec4(a);\n}\n"));
+		assertEquals("none", semicolon(head + main +
+				"\tfloat x = 0.0;\n\tcolor.r = color.g x = 1.0;\n}\n"));
 		assertEquals("\tcolor.x = [1.0]", semicolon(head + main +
 				"\tcolor.x = 1.0\n\tcolor.y = 2.0;\n}\n"));
-		// The ';' may be missing in a macro's text, which another
-		// invocation needs, or behind the #endif of two arms.
-		assertEquals("none", semicolon(head + main +
-				"\tcolor = F(1.0)\n}\n"));
-		assertEquals("none", semicolon(head + main + "\tcolor =\n#ifdef NIGHT\n" +
-				"\tvec4(0.0)\n#else\n\tvec4(1.0)\n#endif\n}\n"));
+		assertEquals("\tvec2 v = vec2(0.0[)]", semicolon(head + main +
+				"\tvec2 v = vec2(0.0)\n\tv = vec2(1.0);\n\tcolor = vec4(v, v);\n}\n"));
 		// A name a backslash goes on in, and GLSL ES 3.10.
 		assertEquals("none", semicolon(head + main +
 				"\tfloat value = 1.0;\n\tfloat a = val\\\nue\n\tfloat b = a;\n}\n"));
