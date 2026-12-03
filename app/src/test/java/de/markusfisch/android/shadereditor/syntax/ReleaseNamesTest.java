@@ -108,8 +108,7 @@ public class ReleaseNamesTest {
 	// The names the release editor has of a text.
 	private static Set<String> names(String text) {
 		Set<String> names = new TreeSet<>();
-		for (Knowledge.Symbol symbol : GlslKnowledge.of(GlslLexer.lex(text),
-				text).symbols()) {
+		for (Knowledge.Symbol symbol : GlslDeclarationsTest.released(text).symbols()) {
 			if (!symbol.name().isEmpty()) {
 				names.add(symbol.name());
 			}

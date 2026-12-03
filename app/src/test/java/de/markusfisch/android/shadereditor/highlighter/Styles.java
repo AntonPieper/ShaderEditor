@@ -6,14 +6,14 @@ import androidx.annotation.NonNull;
 
 import java.util.Arrays;
 
-import de.markusfisch.android.shadereditor.syntax.GlslKnowledge;
-import de.markusfisch.android.shadereditor.syntax.GlslLexer;
+import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
 import de.markusfisch.android.shadereditor.syntax.Style;
+import de.markusfisch.android.shadereditor.syntax.Syntax;
 import de.markusfisch.android.shadereditor.syntax.Tokens;
 
 /**
  * Turns a text into one letter per character for the colour the editor
- * gives it, declared types included, so expectations read like the source
+ * gives it, the names of the tree included, so expectations read like the source
  * they describe.
  *
  * <pre>
@@ -39,8 +39,8 @@ final class Styles {
 	static String of(@NonNull String source) {
 		char[] styles = new char[source.length()];
 		Arrays.fill(styles, '.');
-		Tokens tokens = GlslLexer.lex(source);
-		tokens = GlslKnowledge.of(source).colourTypes(tokens, source);
+		Tokens tokens = GlslSyntax.named(GlslSyntax.lex(source), source,
+				GlslSyntax.INSTANCE.names(source, Syntax.Names.NONE).colours());
 		for (int t = 0; t < tokens.size(); ++t) {
 			char letter = letter(tokens.style(t));
 			for (int i = tokens.start(t); i < tokens.end(t); ++i) {

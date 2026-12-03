@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.Executor;
@@ -22,6 +23,7 @@ import de.markusfisch.android.shadereditor.syntax.BundledShaders;
 import de.markusfisch.android.shadereditor.syntax.GlslKnowledge;
 import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
+import de.markusfisch.android.shadereditor.syntax.Style;
 import de.markusfisch.android.shadereditor.syntax.Syntax;
 import de.markusfisch.android.shadereditor.syntax.Tokens;
 
@@ -34,7 +36,7 @@ public class AnalysisTest {
 				"struct Ray { vec3 o; };\nRay\nr;\nfloat f() { return 1.; }"),
 				7, Analysis.NONE);
 		assertEquals(7, analysis.revision());
-		assertEquals(Set.of("Ray"), analysis.typeNames());
+		assertEquals(Map.of("Ray", Style.TYPE), analysis.names());
 		assertEquals(List.of("Ray", "r", "f"), names(analysis));
 	}
 
@@ -61,15 +63,10 @@ public class AnalysisTest {
 			text = document.toString();
 			List<Knowledge.Symbol> declarations =
 					GlslKnowledge.of(text).symbols();
-			Set<String> typeNames = new HashSet<>();
-			for (Knowledge.Symbol declaration : declarations) {
-				if (declaration.kind() == Knowledge.Kind.TYPE) {
-					typeNames.add(declaration.name());
-				}
-			}
 			assertEquals(text, declarations,
 					analysis.knowledge().symbols());
-			assertEquals(text, typeNames, analysis.typeNames());
+			assertEquals(text, GlslSyntax.INSTANCE.names(text, Syntax.Names.NONE).colours(),
+					analysis.names());
 		}
 	}
 
@@ -143,19 +140,19 @@ public class AnalysisTest {
 		assertEquals(1, analysis.revision());
 		assertEquals(List.of(), analysis.knowledge().symbols());
 		assertEquals(List.of(), analysis.knowledge().at(-1, "a"));
-		assertEquals(Set.of(), analysis.typeNames());
+		assertEquals(Map.of(), analysis.names());
 	}
 
 	@Test
-	public void keepsTheSetOfTypeNamesWhileTheyStayTheSame() {
+	public void keepsTheNamesWhileTheyStayTheSame() {
 		Analysis first = Analysis.of(GLSL, Text.of("struct A { int a; };"), 0,
 				Analysis.NONE);
 		Analysis second = Analysis.of(GLSL, Text.of("struct A { int b; };"), 1,
 				first);
-		assertSame(first.typeNames(), second.typeNames());
+		assertSame(first.names(), second.names());
 		Analysis third = Analysis.of(GLSL, Text.of("struct B { int b; };"), 2,
 				second);
-		assertEquals(Set.of("B"), third.typeNames());
+		assertEquals(Map.of("B", Style.TYPE), third.names());
 	}
 
 	@Test

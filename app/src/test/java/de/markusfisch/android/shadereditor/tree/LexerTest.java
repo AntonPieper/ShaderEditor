@@ -202,33 +202,32 @@ public class LexerTest {
 		}
 	}
 
-	// On the app's own shaders the editor's tokenizer and this one agree
-	// on what is white space or a comment, on every name and number, and
-	// on what belongs to a directive.
+	// On the app's own shaders the build's comments and directives
+	// (GlslLexer, PreprocessorScan reads them) are this one's: a comment
+	// lies between its tokens, and a "#" that starts a directive is one.
 	@Test
-	public void agreesWithTheEditorsTokenizer() {
+	public void agreesWithTheBuildsComments() {
 		for (String text : TreeTexts.own()) {
-			Tokens editor = GlslLexer.lex(text);
-			StringBuilder theirs = new StringBuilder();
-			for (int i = 0; i < editor.size(); ++i) {
-				Style style = editor.style(i);
-				if (style == Style.COMMENT) {
-					continue;
-				}
-				boolean word = style != Style.OPERATOR && style != Style.INVALID;
-				for (int at = editor.start(i); at < editor.end(i); ++at) {
-					theirs.append(at).append(word && at > editor.start(i) ? '-' : ' ')
-							.append(editor.inDirective(i) ? '#' : ' ');
-				}
-			}
+			Tokens build = GlslLexer.lex(text);
 			RawTokens tokens = lex(text);
+			boolean[] covered = new boolean[text.length()];
+			StringBuilder theirs = new StringBuilder();
 			StringBuilder ours = new StringBuilder();
 			for (int i = 0; i < tokens.size; ++i) {
-				boolean word = tokens.kind[i] != RawTokens.PUNCTUATOR &&
-						tokens.kind[i] != RawTokens.INVALID;
-				for (int at = tokens.start[i]; at < tokens.end[i]; ++at) {
-					ours.append(at).append(word && at > tokens.start[i] ? '-' : ' ')
-							.append(tokens.is(i, RawTokens.DIRECTIVE) ? '#' : ' ');
+				java.util.Arrays.fill(covered, tokens.start[i], tokens.end[i], true);
+				if (tokens.is(i, RawTokens.DIRECTIVE) &&
+						text.charAt(tokens.start[i]) == '#' &&
+						(i == 0 || !tokens.is(i - 1, RawTokens.DIRECTIVE) ||
+								tokens.is(i, RawTokens.LINE_START))) {
+					ours.append(tokens.start[i]).append(' ');
+				}
+			}
+			for (int i = 0; i < build.size(); ++i) {
+				if (build.style(i) == Style.DIRECTIVE) {
+					theirs.append(build.start(i)).append(' ');
+				}
+				for (int at = build.start(i); at < build.end(i); ++at) {
+					assertTrue(text, build.style(i) != Style.COMMENT || !covered[at]);
 				}
 			}
 			assertEquals(theirs.toString(), ours.toString());

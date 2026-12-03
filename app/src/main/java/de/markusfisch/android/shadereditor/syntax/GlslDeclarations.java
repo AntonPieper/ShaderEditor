@@ -14,7 +14,7 @@ import de.markusfisch.android.shadereditor.syntax.Knowledge.Symbol;
 
 /**
  * The declarations half of the parser for GLSL ES 1.00 and 3.00: reads a
- * text line by line, with the tokens {@link GlslLexer#lexLine} gives,
+ * text line by line, with the tokens {@link GlslSyntax#lexLine} gives,
  * for its top-level declarations. A function is read with its parameters,
  * a struct with its fields, a macro with its text and parameters, and
  * each with its range and the comment that belongs to it. Of a function

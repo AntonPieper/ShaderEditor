@@ -17,7 +17,7 @@ import de.markusfisch.android.shadereditor.editor.LineStylesScheduler;
 
 // The background work for the document a CodeView shows, on one thread that
 // ends when it has nothing to do: the continuations of its line styles, and its
-// analysis, whose type names colour the lines.
+// analysis, whose names colour the lines.
 final class DocumentWork {
 	private static final long ANALYSIS_DELAY = 50;
 
@@ -52,7 +52,7 @@ final class DocumentWork {
 				thread, main, restyled::run);
 		analysisScheduler = new AnalysisScheduler(document, styles.syntax(),
 				ANALYSIS_DELAY, thread, main, analysis -> {
-			if (styles.setTypeNames(analysis.typeNames())) {
+			if (styles.setNames(analysis.names())) {
 				restyled.run();
 			}
 			analysed.onAnalysis(analysis);

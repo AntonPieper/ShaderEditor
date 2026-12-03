@@ -54,8 +54,10 @@ import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.syntax.GlslCompletion;
 import de.markusfisch.android.shadereditor.syntax.GlslKnowledge;
-import de.markusfisch.android.shadereditor.syntax.GlslLexer;
+import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
+import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.syntax.Style;
+import de.markusfisch.android.shadereditor.syntax.Syntax;
 import de.markusfisch.android.shadereditor.syntax.Tokens;
 import de.markusfisch.android.shadereditor.view.UndoRedo;
 
@@ -69,7 +71,7 @@ public class ShaderEditor extends LineNumberEditText {
 					"precision\\s+(?:lowp|mediump|highp)\\s+\\w+\\s*;)");
 	private static final Pattern PATTERN_NO_BREAK_SPACE = Pattern.compile(
 			"\\xA0");
-	private static final Tokens NO_TOKENS = GlslLexer.lex("");
+	private static final Tokens NO_TOKENS = GlslSyntax.lex("");
 	private static final Analysis NO_ANALYSIS = new Analysis(NO_TOKENS,
 			GlslKnowledge.NONE);
 	private static final List<String> BUILTIN_UNIFORMS = new ArrayList<>();
@@ -936,23 +938,30 @@ public class ShaderEditor extends LineNumberEditText {
 		private final String text;
 		private final int revision;
 		@NonNull
+		private final TokenListUpdater updater;
+		@NonNull
 		private final OnTokenized onTokenized;
 
 		public TokenizeCalculation(
 				int revision,
 				@NonNull String text,
+				@NonNull TokenListUpdater updater,
 				@NonNull OnTokenized onTokenized) {
 			this.revision = revision;
 			this.text = text;
+			this.updater = updater;
 			this.onTokenized = onTokenized;
 		}
 
 		@Override
 		public Analysis call() {
-			Tokens tokens = GlslLexer.lex(text);
-			GlslKnowledge knowledge = GlslKnowledge.of(tokens, text);
-			Analysis analysis = new Analysis(
-					knowledge.colourTypes(tokens, text), knowledge);
+			Knowledge.Builder builder = GlslKnowledge.outline();
+			Tokens tokens = GlslSyntax.lex(text, Syntax.TEXT_START, 0,
+					builder);
+			// From what the calculation before read, on the same thread.
+			updater.names = GlslSyntax.INSTANCE.names(text, updater.names);
+			Analysis analysis = new Analysis(GlslSyntax.named(tokens, text,
+					updater.names.colours()), (GlslKnowledge) builder.build());
 			onTokenized.onTokens(revision, analysis, text);
 			return analysis;
 		}
@@ -969,6 +978,9 @@ public class ShaderEditor extends LineNumberEditText {
 		private Analysis completed;
 		private int revision = -1;
 		private int completedRevision = -1;
+		// Only on the executor's thread.
+		@NonNull
+		private Syntax.Names names = Syntax.Names.NONE;
 
 		public TokenListUpdater(@NonNull OnTokenized onTokenized) {
 			this.onTokenized = onTokenized;
@@ -1019,6 +1031,7 @@ public class ShaderEditor extends LineNumberEditText {
 				task = new FutureTask<>(new TokenizeCalculation(
 						revision,
 						text.toString(),
+						this,
 						(tokenRevision, analysis, tokenText) -> {
 							setCompleted(tokenRevision, analysis);
 							onTokenized.onTokens(tokenRevision, analysis, tokenText);

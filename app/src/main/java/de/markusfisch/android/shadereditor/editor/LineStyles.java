@@ -2,7 +2,7 @@ package de.markusfisch.android.shadereditor.editor;
 
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.Set;
+import java.util.Map;
 
 import de.markusfisch.android.shadereditor.syntax.LexedLine;
 import de.markusfisch.android.shadereditor.syntax.LineTokens;
@@ -45,7 +45,7 @@ public final class LineStyles {
 			}
 		}
 	};
-	private Set<String> typeNames = Collections.emptySet();
+	private Map<String, Style> names = Collections.emptyMap();
 	private DimmedLines dimmed;
 	// The state every line ends in, with a gap at the last edit.
 	private byte[] states;
@@ -112,14 +112,14 @@ public final class LineStyles {
 		this.dimmed = dimmed;
 	}
 
-	// names must not change afterwards; another set, even an equal one, is a
-	// change, so pass Analysis.typeNames. Returns whether runs may have
-	// changed.
-	public boolean setTypeNames(Set<String> names) {
-		if (names == typeNames) {
+	// The colours of identifiers by spelling. names must not change
+	// afterwards; another map, even an equal one, is a change, so pass
+	// Analysis.names. Returns whether runs may have changed.
+	public boolean setNames(Map<String, Style> names) {
+		if (names == this.names) {
 			return false;
 		}
-		typeNames = names;
+		this.names = names;
 		Arrays.fill(cache, null);
 		return true;
 	}
@@ -233,9 +233,10 @@ public final class LineStyles {
 			int start = lexed.start(i);
 			int end = lexed.end(i);
 			Style style = lexed.style(i);
-			if (style == Style.IDENTIFIER && !typeNames.isEmpty() &&
-					typeNames.contains(line.substring(start, end))) {
-				style = Style.TYPE;
+			Style named = style == Style.IDENTIFIER && !names.isEmpty()
+					? names.get(line.substring(start, end)) : null;
+			if (named != null) {
+				style = named;
 			}
 			// What lies between two tokens of one style joins their run.
 			if (size > 0 && runs[size - 1] == style.ordinal()) {

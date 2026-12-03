@@ -4,8 +4,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -803,6 +805,42 @@ public final class ShaderTree {
 		int i = Arrays.binarySearch(raw.start, 0, raw.size, offset);
 		i = i >= 0 ? i : -i - 2;
 		return i >= 0 && offset <= raw.end[i] ? i : -1;
+	}
+
+	/** The names that stand where a type stands, or name a struct or a block. */
+	public Set<String> typeNames() {
+		Set<String> types = new HashSet<>();
+		for (Piece piece : pieces) {
+			Names names = piece.names;
+			for (int i = 0; i < names.size; ++i) {
+				byte step = names.step[i];
+				if ((step == Names.TYPE || step == Names.STRUCT ||
+						step == Names.BLOCK) && names.a[i] >= 0) {
+					types.add(piece.spelling(names.a[i]));
+				}
+			}
+		}
+		return types;
+	}
+
+	/**
+	 * The macros whose text is one name, with that name, as the #define
+	 * and #undef lines that are compiled leave them.
+	 */
+	public Map<String, String> oneWordMacros() {
+		Map<String, String> macros = new HashMap<>();
+		for (Piece piece : pieces) {
+			for (Macro macro : piece.definitions) {
+				String name = symbols.name(macro.name);
+				if (macro.body != null && macro.body.length == 1 &&
+						macro.kinds[0] == RawTokens.NAME) {
+					macros.put(name, symbols.name(macro.body[0]));
+				} else {
+					macros.remove(name);
+				}
+			}
+		}
+		return macros;
 	}
 
 	/** Reads a text. */

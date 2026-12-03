@@ -1,0 +1,32 @@
+668 texts, 16 differ: before -> now, characters, runs, texts
+IDENTIFIER -> CONTROL_FLOW	9	3	3
+	return-macro.frag#0: RET
+	silent-after.frag#0: RET
+	silent-before.frag#0: RET
+IDENTIFIER -> PRIMITIVE	2	2	1
+	macro-dep.frag#0: T
+IDENTIFIER -> TYPE	30	13	7
+	conditional-block-whole.frag#0: B
+	conditional-block.frag#0: B
+	e03_blocks_es300.frag: Camera
+	e03_blocks_es300.frag: Lights
+	e03_blocks_es300.frag: Material
+	f02_macro_struct_es100.frag: A
+	f02_macro_struct_es100.frag: B
+	release-colour.frag#0: S
+IDENTIFIER -> TYPE_VECTOR	12	4	1
+	f02_macro_struct_es100.frag: VEC
+INVALID -> OPERATOR	2	1	1
+	paste.frag#0: ##
+TYPE -> CONTROL_FLOW	9	3	3
+	return-macro.frag#0: RET
+	silent-after.frag#0: RET
+	silent-before.frag#0: RET
+TYPE -> IDENTIFIER	16	5	4
+	170#0: says
+	170#0: the
+	171#0: the
+	19#0: and
+	225#0: and
+TYPE -> PRIMITIVE	1	1	1
+	macro-dep.frag#0: T

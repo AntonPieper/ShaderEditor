@@ -296,12 +296,12 @@ public class GlslLocalsTest {
 		// The editor release builds ship reads from the tokens of the
 		// whole text: the same declarations, and no body is read.
 		String text = "float d;\nvoid main() {\n\tvec3 d = vec3(1.0);\n}\n";
-		GlslKnowledge whole = GlslKnowledge.of(GlslLexer.lex(text), text);
+		GlslKnowledge whole = GlslDeclarationsTest.released(text);
 		assertEquals("float", whole.at(text.indexOf("d = vec3"), "d").get(0)
 				.type());
 		for (String shader : BundledShaders.read().values()) {
 			assertEquals(GlslKnowledge.of(shader).symbols(),
-					GlslKnowledge.of(GlslLexer.lex(shader), shader)
+					GlslDeclarationsTest.released(shader)
 							.symbols());
 		}
 	}
@@ -381,11 +381,11 @@ public class GlslLocalsTest {
 		Knowledge.Builder builder = GlslKnowledge.builder(maxSymbols,
 				maxChars);
 		LineTokens tokens = new LineTokens();
-		int state = GlslLexer.TEXT_START;
+		int state = Syntax.TEXT_START;
 		int start = 0;
 		String[] lines = text.split("\n", -1);
 		for (int n = 0; n < lines.length; ++n) {
-			state = GlslLexer.lexLine(lines[n], n < lines.length - 1, state,
+			state = GlslSyntax.INSTANCE.lexLine(lines[n], n < lines.length - 1, state,
 					tokens);
 			builder.addLine(lines[n], start, tokens);
 			start += lines[n].length() + 1;

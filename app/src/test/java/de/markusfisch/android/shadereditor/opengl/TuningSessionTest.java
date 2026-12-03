@@ -27,7 +27,7 @@ import java.util.Map;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.BuiltinNames;
-import de.markusfisch.android.shadereditor.syntax.GlslLexer;
+import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
 import de.markusfisch.android.shadereditor.syntax.LineTokens;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.OpenProject;
@@ -36,6 +36,7 @@ import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectLimits;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.syntax.Syntax;
 import de.markusfisch.android.shadereditor.tuning.Statement;
 import de.markusfisch.android.shadereditor.tuning.TunedPlace;
 import de.markusfisch.android.shadereditor.tuning.Tuner;
@@ -1489,9 +1490,9 @@ public class TuningSessionTest {
 		public int lineState(int line) {
 			var text = document.text();
 			var scratch = new LineTokens();
-			int state = GlslLexer.TEXT_START;
+			int state = Syntax.TEXT_START;
 			for (int n = 0; n < line; ++n) {
-				state = GlslLexer.lexLine(text.line(n), true, state, scratch);
+				state = GlslSyntax.INSTANCE.lexLine(text.line(n), true, state, scratch);
 			}
 			return state;
 		}
