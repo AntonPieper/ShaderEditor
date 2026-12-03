@@ -796,7 +796,7 @@ public class CodeView extends View {
 	private String withHint(int line, String said) {
 		int hint = marks.hintFor(line);
 		return hint >= 0
-				? said + "\n" + errorOnLine(hint, marks.hintMessage())
+				? said + "\n" + errorOnLine(hint, marks.semicolon().message())
 				: said;
 	}
 
@@ -3080,7 +3080,7 @@ public class CodeView extends View {
 		int hintFrom = text.length;
 		if (hint >= 0) {
 			List<String> both = new ArrayList<>(shown);
-			both.add(errorOnLine(hint, marks.hintMessage()));
+			both.add(errorOnLine(hint, marks.semicolon().message()));
 			text = MessageRow.lines(both, Math.max(1, width), rowStyle);
 		}
 		List<MessageRow.Placed> placed = MessageRow.place(fixes(line,

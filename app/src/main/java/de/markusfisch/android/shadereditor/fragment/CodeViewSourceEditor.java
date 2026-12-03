@@ -44,7 +44,6 @@ import de.markusfisch.android.shadereditor.syntax.GlslCompletion;
 import de.markusfisch.android.shadereditor.syntax.GlslWords;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.syntax.LexedLine;
-import de.markusfisch.android.shadereditor.syntax.MissingSemicolon;
 import de.markusfisch.android.shadereditor.syntax.Style;
 import de.markusfisch.android.shadereditor.syntax.Syntax;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
@@ -1355,7 +1354,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 		@Override
 		public void apply(int line, @NonNull List<String> messages,
 				int index) {
-			int at = semicolonAt(line, messages);
+			int at = semicolonAt(line);
 			if (at >= 0 && index-- == 0) {
 				document.replace(at, at, Text.of(";"));
 			} else {
@@ -1365,20 +1364,14 @@ final class CodeViewSourceEditor implements SourceEditor {
 	}
 
 	// Where the build showed a ';' missing for the error on line, while
-	// that line is as built; else -1, and the fix does nothing until the
-	// next build. Diagnostics have no column.
-	private int semicolonAt(int line, @NonNull List<String> messages) {
+	// that line is as built and the token before it is where the build
+	// had it (a pasted BOM is not); else -1, and the fix does nothing
+	// until the next build.
+	private int semicolonAt(int line) {
 		int missing = marks.hintFor(line);
-		if (missing < 0 || marks.hintChanged()) {
-			return -1;
-		}
 		Text text = document.text();
-		int start = text.lineStart(missing);
-		int at = MissingSemicolon.place(text.substring(start,
-						text.lineStart(line) + text.line(line).length()),
-				line - missing, messages.get(0));
-		return at >= 0 && at <= text.line(missing).length()
-				? start + at
-				: -1;
+		int at = missing < 0 || marks.hintChanged() ? -1
+				: marks.semicolon().semicolonIn(text.line(missing));
+		return at < 0 ? -1 : text.lineStart(missing) + at;
 	}
 }

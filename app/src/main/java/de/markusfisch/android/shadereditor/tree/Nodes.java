@@ -40,13 +40,15 @@ final class Nodes {
 	static final byte LITERAL = 27;
 	static final byte ERROR = 28;
 	static final byte MISSING = 29;
+	/** A MISSING node of a ';'. */
+	static final byte MISSING_SEMICOLON = 30;
 	/**
 	 * An expression where GLSL needs a constant: an array's size, a
 	 * value in layout(), a case label, the initializer of a const or a
 	 * global variable, and in GLSL ES 1.00 an index and the header of a
 	 * for loop (Appendix A).
 	 */
-	static final byte CONSTANT = 30;
+	static final byte CONSTANT = 31;
 
 	int size;
 	byte[] kind = new byte[64];

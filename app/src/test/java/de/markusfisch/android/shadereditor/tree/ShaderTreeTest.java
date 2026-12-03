@@ -686,11 +686,62 @@ public class ShaderTreeTest {
 				"precision lowp sampler3D;\nvoid main() {}\n"));
 	}
 
+	// The engine's semicolon fix: the token a ';' is missing behind, as
+	// [token], where the first node is a MISSING ';' and what follows
+	// starts a statement that is no bare expression. Behind a macro's
+	// invocation too, and whatever the directives: a compile decides.
+	@Test
+	public void aSemicolonIsMissingBehindTheTokenItsNodeFollows() {
+		String head = "#version 300 es\nprecision highp float;\nout vec4 color;\n" +
+				"#define F(x) vec4(x)\n#define ONE vec4(1.0)\n";
+		String main = "void main() {\n";
+		assertEquals("\tfloat a = [1.0]", semicolon(head + main +
+				"\tfloat a = 1.0\n\tcolor = vec4(a);\n}\n"));
+		assertEquals("\tcolor = vec4(1.0[)]", semicolon(head + main +
+				"\tcolor = vec4(1.0)\n}\n"));
+		assertEquals("\tvec4 c = vec4(1.0[)]", semicolon(head + main +
+				"\tvec4 c = vec4(1.0)\n\tc.x *= 0.5;\n\tcolor = c;\n}\n"));
+		assertEquals("\tcolor = F(1.0[)]", semicolon(head + main +
+				"\tcolor = F(1.0)\n}\n"));
+		assertEquals("\tcolor = [ONE]\r", semicolon(head + "void main() {\r\n" +
+				"\tcolor = ONE\r\n}\r\n"));
+		assertEquals("float f(float a[)]", semicolon(head +
+				"float f(float a)\nvoid main() { color = vec4(f(1.0)); }\n"));
+		// Of two on one line, the first; where the driver decides a
+		// condition, too.
+		assertEquals("\tfloat a = [1.0] float b = 2.0 float c = a;", semicolon(head +
+				main + "\tfloat a = 1.0 float b = 2.0 float c = a;\n}\n"));
+		assertEquals("\tfloat a = [1.0]", semicolon(head +
+				"#ifdef GL_EXT_x\nfloat e;\n#endif\n" + main +
+				"\tfloat a = 1.0\n\tcolor = vec4(a);\n}\n"));
+		// Not where an operator or a ')' is missing, nor inside an
+		// invocation.
+		assertEquals("none", semicolon(head + main +
+				"\tfloat t = 1.0 2.0;\n\tcolor = vec4(t);\n}\n"));
+		assertEquals("none", semicolon(head + main +
+				"\tvec4 c = color vec4(0.5);\n}\n"));
+		assertEquals("none", semicolon(head + main +
+				"\tcolor = vec4(1.0;\n}\n"));
+		assertEquals("none", semicolon(head + main +
+				"\tcolor = vec4(1.0\n}\n"));
+		assertEquals("none", semicolon(head + main +
+				"\tif (color.x < 0.5 {\n\t\tcolor = ONE;\n\t}\n}\n"));
+		assertEquals("none", semicolon(head + main +
+				"\tcolor = F(1.0 2.0);\n}\n"));
+	}
+
+	private static String semicolon(String text) {
+		int[] at = ShaderTree.read(text).missingSemicolon();
+		return at == null ? "none" : mark(text, at);
+	}
+
 	private static String error(String text) {
 		int[] at = ShaderTree.read(text).firstError();
-		if (at == null) {
-			return "none";
-		}
+		return at == null ? "none" : mark(text, at);
+	}
+
+	// The line of at, with what is at in brackets.
+	private static String mark(String text, int[] at) {
 		String marked = text.substring(0, at[0]) + "[" +
 				text.substring(at[0], at[1]) + "]" + text.substring(at[1]);
 		int start = marked.lastIndexOf('\n', at[0]) + 1;

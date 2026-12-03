@@ -37,7 +37,7 @@ public final class LineMarks {
 	// mark, and hintChanged once that line is edited.
 	private int hint = -1;
 	private int hinted = -1;
-	private String hintMessage;
+	private ProjectDiagnostic semicolon;
 	private boolean hintChanged;
 	// The line of an error, and the line, start and end of the token the
 	// syntax trees place it at; they move like marks, and go once either
@@ -96,7 +96,7 @@ public final class LineMarks {
 		if (n > 1 && diagnostics.get(1).isMissingSemicolon()) {
 			hinted = diagnostics.get(0).line() - 1;
 			hint = diagnostics.get(1).line() - 1;
-			hintMessage = diagnostics.get(1).message();
+			semicolon = diagnostics.get(1);
 		}
 		return true;
 	}
@@ -138,8 +138,8 @@ public final class LineMarks {
 		return found;
 	}
 
-	public String hintMessage() {
-		return hintMessage;
+	public ProjectDiagnostic semicolon() {
+		return semicolon;
 	}
 
 	// Until the marks are set again.

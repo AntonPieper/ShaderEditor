@@ -97,9 +97,10 @@ public class LineMarksTest {
 		Document document = new Document(Text.of(TEXT));
 		LineMarks marks = new LineMarks(document);
 		marks.set(document.revision(), List.of(error(3, "'x' : syntax error"),
-				ProjectDiagnostic.missingSemicolon(null, 2, "a")));
+				ProjectDiagnostic.missingSemicolon(null, 2, TEXT, 3, 4)));
 		assertEquals(1, marks.hintFor(2));
 		assertEquals(-1, marks.hintFor(1));
+		assertEquals("';' is missing after 'b'", marks.semicolon().message());
 		document.replace(0, 0, Text.of("\n"));
 		assertEquals(2, marks.hintFor(3));
 		assertFalse(marks.hintChanged());

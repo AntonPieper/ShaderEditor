@@ -433,7 +433,8 @@ public final class ShaderTree {
 	 * Where the first ERROR or MISSING node stands in the text: the
 	 * first token an ERROR node skips, from its start to its end, or,
 	 * for a MISSING node, the empty range right behind the token before
-	 * it. Null for none, for a token that comes through a macro, in a
+	 * it, or behind the macro's invocation that token comes out of. Null
+	 * for none, for a token inside a macro's invocation, in a
 	 * text with a directive that was not read as written, which a
 	 * compiler may refuse first, with a condition or a macro the driver
 	 * decides, which may make it read other tokens, where the parser
@@ -441,30 +442,54 @@ public final class ShaderTree {
 	 * compiles a #line, which renumbers the lines it reports.
 	 */
 	public int[] firstError() {
+		int[] at = first(true);
+		return at == null ? null : new int[]{at[2] == 0 ? at[0] : at[1], at[1]};
+	}
+
+	/**
+	 * The token a ';' is missing behind, from its start to its end, if
+	 * the first node is a MISSING ';'; null otherwise. As
+	 * {@link #firstError}, but whatever the directives: a compile with
+	 * the ';' put in decides.
+	 */
+	public int[] missingSemicolon() {
+		int[] at = first(false);
+		return at == null || at[2] != 2 ? null : new int[]{at[0], at[1]};
+	}
+
+	// The first node: the token an ERROR skips or a MISSING node stands
+	// behind, from its start to its end, and 0 for an ERROR, 1 for a
+	// MISSING node, 2 for a MISSING ';'.
+	private int[] first(boolean strict) {
 		for (int k = 0; k < pieces.length; ++k) {
 			Piece piece = pieces[k];
 			Nodes nodes = piece.nodes;
+			CompiledTokens tokens = piece.tokens;
 			// Of an ERROR and a MISSING node at one place, the token the
-			// ERROR skips is what does not fit.
+			// ERROR skips is what does not fit; a ';' goes behind any
+			// other token missing there.
 			int first = Integer.MAX_VALUE;
 			for (int i = 0; i < nodes.size; ++i) {
-				if (nodes.kind[i] == Nodes.ERROR || nodes.kind[i] == Nodes.MISSING) {
-					first = Math.min(first, nodes.first[i] * 2 +
-							(nodes.kind[i] == Nodes.MISSING ? 1 : 0));
-				}
+				int kind = nodes.kind[i] - Nodes.ERROR;
+				first = kind < 0 || kind > 2 ? first : Math.min(first, nodes.first[i] * 4 + kind);
 			}
 			if (first == Integer.MAX_VALUE) {
 				continue;
 			}
-			int token = (first >> 1) - (first & 1);
-			int raw = token < 0 || token >= piece.tokens.size ||
-					piece.tokens.via[token] >= 0 ? -1 : piece.tokens.raw[token];
-			if (raw < 0 || readInDoubt()) {
+			int kind = first & 3;
+			int next = first >> 2;
+			int token = next - (kind > 0 ? 1 : 0);
+			int via = token < 0 || token >= tokens.size ? -2 : tokens.via[token];
+			int r = via == -1 ? tokens.raw[token] : -1;
+			// What is missing right behind an invocation goes behind it.
+			for (int i = 0; kind > 0 && via >= 0 && (next >= tokens.size ||
+					tokens.via[next] != via) && i < piece.invocations.length; i += 2) {
+				r = piece.invocations[i] == via ? piece.invocations[i + 1] : r;
+			}
+			if (r < 0 || (strict && readInDoubt())) {
 				return null;
 			}
-			int end = starts[k] + piece.raw.end[raw];
-			return (first & 1) == 1 ? new int[]{end, end}
-					: new int[]{starts[k] + piece.raw.start[raw], end};
+			return new int[]{starts[k] + piece.raw.start[r], starts[k] + piece.raw.end[r], kind};
 		}
 		return null;
 	}

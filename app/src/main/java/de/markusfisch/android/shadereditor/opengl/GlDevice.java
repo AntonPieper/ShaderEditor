@@ -21,7 +21,7 @@ import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.RenderPlan.Sampling;
 import de.markusfisch.android.shadereditor.project.SourceLocation;
 import de.markusfisch.android.shadereditor.project.SourceMap;
-import de.markusfisch.android.shadereditor.syntax.MissingSemicolon;
+import de.markusfisch.android.shadereditor.tree.ShaderTree;
 
 // Every GL call the engine makes, so that tests can drive the engine
 // with a device of their own.
@@ -685,17 +685,19 @@ class GlDevice {
 				java.util.Collections.emptyList());
 	}
 
-	// A ';' that a trial compile shows missing before the first error.
+	// A ';' that a trial compile shows missing before the first error,
+	// where the syntax tree's first node is a MISSING ';'.
 	@Nullable
 	private ProjectDiagnostic missingSemicolon(@NonNull String log,
 			@NonNull String source, @NonNull SourceMap sourceMap) {
 		ProjectDiagnostic first = DriverLog.firstError(
 				DriverLog.parse(log, null));
-		int place = first != null
-				? MissingSemicolon.place(source, first.line() - 1,
-				first.message())
-				: -1;
-		if (place < 0) {
+		int[] token = first != null
+				? ShaderTree.read(source).missingSemicolon()
+				: null;
+		int place = token != null ? token[1] : 0;
+		int line = source.substring(0, place).split("\n", -1).length;
+		if (token == null || line > first.line()) {
 			return null;
 		}
 		ShaderCompileResult trial = compileShader(GLES20.GL_FRAGMENT_SHADER,
@@ -705,13 +707,12 @@ class GlDevice {
 		ProjectDiagnostic error = DriverLog.firstError(trial.infoLog);
 		SourceLocation at = trial.shader != null ||
 				(error != null && error.line() > first.line())
-				? sourceMap.locate(
-				source.substring(0, place).split("\n", -1).length)
+				? sourceMap.locate(line)
 				: null;
 		return at == null || at.isGenerated()
 				? null
 				: ProjectDiagnostic.missingSemicolon(at.file(), at.line(),
-						MissingSemicolon.before(source, place));
+						source, token[0], place);
 	}
 
 	private void deleteShader(@Nullable GlShader shader) {

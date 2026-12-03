@@ -147,8 +147,19 @@ final class Parser {
 
 	private void expect(int symbol) {
 		if (!accept(symbol)) {
-			miss();
+			miss(symbol == Words.SEMICOLON && starts() ? Nodes.MISSING_SEMICOLON : Nodes.MISSING);
 		}
+	}
+
+	// Whether a statement that is no bare expression starts at p, so
+	// that a ';' rather than an operator is missing before it: "}", a
+	// word of the language but a type that is called, or a name that
+	// is declared or assigned to.
+	private boolean starts() {
+		int q = name(p) ? behindBrackets(p + 1) : -1;
+		q = sym(q) == Words.DOT && word(q + 1) ? behindBrackets(q + 2) : q;
+		return at(Words.RIGHT_BRACE) || name(q) || Words.assigns(sym(q)) ||
+				(cls(p) != 0 && ((cls(p) & Words.TYPE) == 0 || !at(1, Words.LEFT_PAREN)));
 	}
 
 	private int cls(int q) {
@@ -172,9 +183,9 @@ final class Parser {
 		nodes.add(kind, first, p);
 	}
 
-	private void miss() {
+	private void miss(byte kind) {
 		++missing;
-		nodes.add(Nodes.MISSING, p, p);
+		nodes.add(kind, p, p);
 	}
 
 	private void skip(int count) {
@@ -238,7 +249,7 @@ final class Parser {
 				if (name(p)) {
 					names.add(Names.VALUE, p++, 0);
 				} else {
-					miss();
+					miss(Nodes.MISSING);
 				}
 			} while (accept(Words.COMMA));
 			expect(Words.SEMICOLON);
@@ -358,7 +369,7 @@ final class Parser {
 					if (q > p) {
 						skip(q - p);
 					} else {
-						miss();
+						miss(Nodes.MISSING);
 					}
 				} else if (name(p)) {
 					int name = p++;
@@ -379,11 +390,11 @@ final class Parser {
 			} else if (!ended() && !at(Words.RIGHT_BRACE) && !top(p)) {
 				// The opening brace is missing: the body starts here.
 				kind = Nodes.FUNCTION;
-				miss();
+				miss(Nodes.MISSING);
 				++bodies;
 				body(p);
 			} else {
-				miss();
+				miss(starts() ? Nodes.MISSING_SEMICOLON : Nodes.MISSING);
 			}
 		}
 		close(open);
@@ -408,7 +419,7 @@ final class Parser {
 			}
 		}
 		if (bail || !accept(Words.RIGHT_BRACE)) {
-			miss();
+			miss(Nodes.MISSING);
 		}
 		node(Nodes.BLOCK, from);
 	}
@@ -488,7 +499,7 @@ final class Parser {
 			if (at(Words.LEFT_BRACE)) {
 				block();
 			} else {
-				miss();
+				miss(Nodes.MISSING);
 			}
 			node(Nodes.SWITCH, from);
 		} else if ((s == Words.CASE || s == Words.DEFAULT) && version >= 300) {
@@ -529,14 +540,14 @@ final class Parser {
 	// The statement of if, else and the loops, in its own scope.
 	private void inner() {
 		if (ended() || at(Words.RIGHT_BRACE) || top(p)) {
-			miss();
+			miss(Nodes.MISSING);
 			return;
 		}
 		int open = open();
 		int before = p;
 		statement();
 		if (p == before && !bail) {
-			miss();
+			miss(Nodes.MISSING);
 		}
 		close(open);
 	}
@@ -559,7 +570,7 @@ final class Parser {
 		qualifiers();
 		int type = type(false);
 		if (type == NO_TYPE) {
-			miss();
+			miss(Nodes.MISSING);
 		} else if (!at(Words.SEMICOLON)) {
 			declarators(type);
 		}
@@ -593,13 +604,13 @@ final class Parser {
 		if ((cls(p) & Words.QUALIFIER) != 0) {
 			++p;
 		} else {
-			miss();
+			miss(Nodes.MISSING);
 		}
 		// A type of an extension, as sampler3D in GLSL ES 1.00, is a name.
 		if ((cls(p) & Words.TYPE) != 0 || name(p)) {
 			++p;
 		} else {
-			miss();
+			miss(Nodes.MISSING);
 		}
 		expect(Words.SEMICOLON);
 		node(Nodes.PRECISION, from);
@@ -647,7 +658,7 @@ final class Parser {
 			if (at(Words.LEFT_BRACE)) {
 				members();
 			} else {
-				miss();
+				miss(Nodes.MISSING);
 			}
 			names.add(Names.END, 0, 0);
 		} else if ((cls(p) & Words.TYPE) != 0) {
@@ -686,7 +697,7 @@ final class Parser {
 			}
 			do {
 				if (!name(p)) {
-					miss();
+					miss(Nodes.MISSING);
 					break;
 				}
 				int name = p++;
@@ -705,7 +716,7 @@ final class Parser {
 	private void declarators(int type) {
 		do {
 			if (!name(p)) {
-				miss();
+				miss(Nodes.MISSING);
 				return;
 			}
 			int name = p++;
@@ -822,7 +833,7 @@ final class Parser {
 				node(Nodes.INDEX, from);
 			} else if (accept(Words.DOT)) {
 				if (!word(p)) {
-					miss();
+					miss(Nodes.MISSING);
 				} else if (at(Words.LENGTH) && at(1, Words.LEFT_PAREN) &&
 						at(2, Words.RIGHT_PAREN)) {
 					p += 3;
@@ -854,7 +865,7 @@ final class Parser {
 			do {
 				if (ended() || at(Words.RIGHT_PAREN) || at(Words.SEMICOLON) ||
 						at(Words.RIGHT_BRACE)) {
-					miss();
+					miss(Nodes.MISSING);
 					break;
 				}
 				++count;
@@ -889,11 +900,11 @@ final class Parser {
 			if (at(Words.LEFT_PAREN)) {
 				arguments();
 			} else {
-				miss();
+				miss(Nodes.MISSING);
 			}
 			node(Nodes.CALL, from);
 		} else if (!name(p)) {
-			miss();
+			miss(Nodes.MISSING);
 		} else if (at(1, Words.LEFT_PAREN)) {
 			value = names.add(Names.CALL, p++, 0);
 			// After the arguments, which may move the steps to a larger array.

@@ -14,8 +14,6 @@ import java.util.concurrent.Future;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import de.markusfisch.android.shadereditor.syntax.MissingSemicolon;
-
 /**
  * Asks Mesa's compiler where texts it compiles fail once they are
  * broken, and compares that with where the tree places the error
@@ -23,11 +21,9 @@ import de.markusfisch.android.shadereditor.syntax.MissingSemicolon;
  * study of the tree broke them (ParserTest): one function's body in
  * one of five ways, and one token anywhere in one of three, twelve
  * times each with seed 7. Then every text loses one ';' at a time, up
- * to twelve of them, and the place the lexer guesses for it
- * ({@link MissingSemicolon}, given the message a driver of the
- * "'x' : syntax error" kind writes for Mesa's token) is compared with
- * the place of a MISSING ';' node, and Mesa judges each with the ';'
- * put in.
+ * to twelve of them, the engine's semicolon fix proposes a place for
+ * it ({@link ShaderTree#missingSemicolon}, at or before Mesa's line),
+ * and Mesa judges it with the ';' put in.
  *
  * tools/tree/errors.sh runs it on the recorded cases that Mesa
  * compiles and on any further files or folders it is given; it prints
@@ -223,64 +219,35 @@ public final class ErrorOracle {
 			return;
 		}
 		count(counts, "semicolon: deleted");
-		int mesaLine = Integer.parseInt(m.group(1)) - 1;
-		Whole whole = new Whole(b.text);
-		int mesaAt = offset(b.text, mesaLine, Integer.parseInt(m.group(2)));
-		int token = tokenAt(whole, mesaAt);
-		String message = token < 0 ? m.group(3) : "'" + b.text.substring(
-				whole.piece.raw.start[token], whole.piece.raw.end[token]) +
-				"' : syntax error";
-		int old = MissingSemicolon.place(b.text, mesaLine, message);
-		int now = missingSemicolon(b.text, mesaLine);
-		int gap = previousEnd(whole, b.from);
-		// Whether the engine shows each: the trial compiles, or its
-		// first error is on a later line.
-		boolean[] shown = new boolean[2];
-		for (String which : new String[]{"lexer guess", "MISSING ';' node"}) {
-			int place = which.startsWith("lexer") ? old : now;
-			String kind = "semicolon: " + which + " ";
-			if (place < 0) {
-				count(counts, kind + "proposes nothing");
-				continue;
-			}
-			count(counts, kind + "proposes");
-			if (place >= gap && place <= b.from) {
-				count(counts, kind + "proposes the deleted place");
-			}
-			String trial = b.text.substring(0, place) + ";" +
-					b.text.substring(place);
-			String after = mesa(work, trial, b.version);
-			Matcher e = after == null ? null : ERROR.matcher(after);
-			if (e == null || !e.find()) {
-				count(counts, kind + "Mesa compiles it so");
-			} else if (Integer.parseInt(e.group(1)) - 1 > mesaLine) {
-				count(counts, kind + "Mesa's first error moves to a later line");
-			} else {
-				count(counts, kind + "Mesa refuses it so");
-				continue;
-			}
-			shown[which.startsWith("lexer") ? 0 : 1] = true;
+		// As the engine asks: the lines a line feed starts.
+		int mesaLine = Integer.parseInt(m.group(1));
+		int[] token = ShaderTree.read(b.text).missingSemicolon();
+		int place = token == null ? -1 : token[1];
+		if (place < 0 || b.text.substring(0, place).split("\n", -1).length >
+				mesaLine) {
+			count(counts, "semicolon: proposes nothing");
+			return;
 		}
-		count(counts, "semicolon: shown by " + (shown[0] ? shown[1] ? "both"
-				: "the lexer guess only" : shown[1] ? "the node only" : "neither"));
-		if (shown[0] && !shown[1]) {
-			System.out.println("differ: guess " + old + " node " + now +
-					" deleted " + b.from + "\n" + lines(b.text,
-					line(b.text, b.from), mesaLine));
+		boolean deleted = place >= previousEnd(new Whole(b.text), b.from) &&
+				place <= b.from;
+		String kind = "semicolon: proposes " + (deleted ? "the deleted place"
+				: "another place") + ", ";
+		String after = mesa(work, b.text.substring(0, place) + ";" +
+				b.text.substring(place), b.version);
+		Matcher e = after == null ? null : ERROR.matcher(after);
+		if (e == null || !e.find()) {
+			count(counts, kind + "Mesa compiles it so");
+		} else if (Integer.parseInt(e.group(1)) > mesaLine) {
+			count(counts, kind + "Mesa's first error moves to a later line");
+		} else {
+			count(counts, kind + "Mesa refuses it so");
+			return;
 		}
-	}
-
-	// Where a MISSING ';' node stands that is the first node of the
-	// tree, at or before line; -1 for none. A MISSING node is one of a
-	// ';' where the tree, with a ';' put there, has no node there.
-	private static int missingSemicolon(String text, int line) {
-		int[] at = ShaderTree.read(text).firstError();
-		if (at == null || at[0] != at[1] || line(text, at[0]) > line) {
-			return -1;
+		if (!deleted) {
+			System.out.println("shown elsewhere: " + place + ", deleted " +
+					b.from + "\n" + lines(b.text, line(b.text, b.from),
+					mesaLine - 1));
 		}
-		int[] then = ShaderTree.read(text.substring(0, at[0]) + ";" +
-				text.substring(at[0])).firstError();
-		return then == null || then[0] > at[0] + 1 ? at[0] : -1;
 	}
 
 	private static synchronized void count(Map<String, Integer> counts,
@@ -318,16 +285,6 @@ public final class ErrorOracle {
 			start = text.lastIndexOf('\n', start - 2) + 1;
 		}
 		return line;
-	}
-
-	// The raw token that starts at offset, -1 for none.
-	private static int tokenAt(Whole whole, int offset) {
-		for (int i = 0; i < whole.piece.raw.size; ++i) {
-			if (whole.piece.raw.start[i] == offset) {
-				return i;
-			}
-		}
-		return -1;
 	}
 
 	// Where the first raw token at or behind offset starts, or the end.
