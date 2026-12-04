@@ -834,9 +834,22 @@ public final class ShaderTree {
 	public interface Declarations {
 		/**
 		 * The compiler sees name from offset from up to offset to of
-		 * the text; function says whether it names a function.
+		 * the text; function says whether it names a function. type is
+		 * the type of a variable or what a function returns, as its
+		 * word and the brackets of an array behind it or behind the
+		 * name ("vec3[2]"); null for a macro, a struct, or a struct
+		 * without a name as the type.
 		 */
-		void declare(String name, int from, int to, boolean function);
+		void declare(String name, int from, int to, boolean function,
+				String type);
+
+		/**
+		 * The struct or the block named struct has a field name of
+		 * type, in their order; a struct is told before its fields.
+		 * struct is null for a struct without a name.
+		 */
+		default void field(String struct, String name, String type) {
+		}
 	}
 
 	/**
@@ -852,7 +865,9 @@ public final class ShaderTree {
 	public void declarations(Declarations out) {
 		Map<String, Integer> macros = new HashMap<>();
 		Ints ends = new Ints();
+		// The fields of the struct or block that is read: name, type.
 		List<String> fields = new ArrayList<>();
+		String owner = null;
 		int read = 0;
 		for (int k = 0; k < pieces.length; ++k) {
 			Piece piece = pieces[k];
@@ -864,7 +879,7 @@ public final class ShaderTree {
 				// An #undef that may not be compiled leaves it.
 				if (from != null && (macro.isDefined() || !macro.guess())) {
 					macros.remove(name);
-					out.declare(name, from, at, false);
+					out.declare(name, from, at, false, null);
 				}
 				if (macro.isDefined()) {
 					macros.put(name, at);
@@ -886,8 +901,8 @@ public final class ShaderTree {
 					int name = piece.maybe[m + 1], at = piece.maybe[m];
 					if (Math.min(name, ~name) != Preprocessor.ANYTHING) {
 						out.declare(symbols.name(Math.max(name, ~name)),
-								at > 0 ? base + end(piece, at - 1) : base,
-								name < 0 ? Integer.MAX_VALUE : end, false);
+								at > 0 ? base + end(piece, at - 1, false) : base,
+								name < 0 ? Integer.MAX_VALUE : end, false, null);
 					}
 				}
 				if (step == Names.OPEN) {
@@ -911,44 +926,174 @@ public final class ShaderTree {
 											Words.cls(symbol[next + 1], version) == 0 &&
 											symbol[next + 2] == Words.LEFT_PAREN));
 					ends.add(close < 0 || (missing && next == piece.tokens.size)
-							? Integer.MAX_VALUE : base + end(piece, missing ? next : close));
+							? Integer.MAX_VALUE : base + end(piece, missing ? next : close, false));
 				} else if (step == Names.CLOSE) {
 					--ends.size;
 				} else if (step == Names.STRUCT || step == Names.BLOCK) {
 					fields.clear();
+					owner = a < 0 ? null : piece.spelling(a);
 				}
 				// The fields of a block without an instance are variables.
 				for (int f = 0; step == Names.END && steps.b[i] == 1 &&
-						f < fields.size(); ++f) {
-					out.declare(fields.get(f), read, end, false);
+						f < fields.size(); f += 2) {
+					out.declare(fields.get(f), read, end, false, fields.get(f + 1));
 				}
 				if (a < 0 || step <= Names.CLOSE || step == Names.END ||
 						step == Names.EITHER || step == Names.PARAMETERS) {
 					continue;
 				}
-				read = Math.max(read, base + end(piece, a));
+				read = Math.max(read, base + end(piece, a, false));
+				String name = piece.spelling(a);
 				if (step == Names.FIELD) {
-					fields.add(piece.spelling(a));
+					Collections.addAll(fields, name, type(piece, i));
+					out.field(owner, name, type(piece, i));
 				} else if (step == Names.VARIABLE || step == Names.STRUCT ||
 						step == Names.FUNCTION) {
 					boolean function = step == Names.FUNCTION;
-					out.declare(piece.spelling(a), read,
-							function ? Integer.MAX_VALUE : end, function);
+					out.declare(name, read, function ? Integer.MAX_VALUE : end,
+							function, step == Names.STRUCT ? null : type(piece, i));
 				}
 			}
 		}
 		for (Map.Entry<String, Integer> macro : macros.entrySet()) {
 			out.declare(macro.getKey(), macro.getValue(), Integer.MAX_VALUE,
-					false);
+					false, null);
 		}
 	}
 
-	// Where compiled token i ends in the text of its piece; one out of
-	// a macro's text where the macro's name does.
-	private static int end(Piece piece, int i) {
+	// Where compiled token i ends in the text of its piece, or with
+	// start where it starts; one out of a macro's text where the
+	// macro's name does.
+	private static int end(Piece piece, int i, boolean start) {
 		int raw = piece.tokens.raw[i] >= 0 ? piece.tokens.raw[i]
 				: piece.tokens.via[i];
-		return raw >= 0 ? piece.raw.end[raw] : 0;
+		return raw < 0 ? 0 : start ? piece.raw.start[raw] : piece.raw.end[raw];
+	}
+
+	// The type of step i, which names the step of its type: the word of
+	// the language, or the name of a struct, a block or a type; with
+	// "[]" for an array. Null for a struct without a name.
+	private static String type(Piece piece, int i) {
+		int b = piece.names.b[i];
+		int word = b >= 0 ? piece.names.a[b] : -2 - b;
+		int name = piece.names.a[i] + 1;
+		boolean array = piece.tokens.symbol[word + 1] == Words.LEFT_BRACKET || name <
+				piece.tokens.size && piece.tokens.symbol[name] == Words.LEFT_BRACKET;
+		return word < 0 ? null : piece.spelling(word) + (array ? "[]" : "");
+	}
+
+	/**
+	 * An expression of the text as its nodes have it ({@link Nodes}),
+	 * for a reader of types outside of the tree: its kind, its own
+	 * tokens, where it is written from its first token to its last one,
+	 * and the expressions it is made of, in their order. "a[i].xy" is a
+	 * MEMBER of the tokens ".", "xy", made of an INDEX of "[", "]", made
+	 * of the NAMEs "a" and "i".
+	 */
+	public record Expression(byte kind, List<String> tokens, int start,
+			int end, List<Expression> parts) {
+	}
+
+	/**
+	 * The value the compiler reads last before offset, or behind the "."
+	 * it reads last there: the innermost expression whose last token is
+	 * that one. Null where none is, a token goes on over offset, or what
+	 * follows comes out of a macro's text. The text of a macro whose
+	 * invocation goes on over offset is neither before nor behind it.
+	 */
+	public Expression valueBefore(int offset) {
+		return find(offset, false);
+	}
+
+	/** The call whose name starts at offset, or null. */
+	public Expression callAt(int offset) {
+		return find(offset, true);
+	}
+
+	// See valueBefore and callAt. The ends of nodes never go down, as a
+	// node is made where it ends.
+	private Expression find(int offset, boolean call) {
+		int k = Math.max(0, pieceAt(call ? offset : offset - 1));
+		Piece piece = pieces[k];
+		Nodes nodes = piece.nodes;
+		int at = offset - starts[k];
+		int t = piece.tokens.size - 1;
+		for (; t >= 0 && (end(piece, t, false) > at || inText(piece, t, at)); --t) {
+		}
+		// A macro may put its arguments in another order: of the tokens
+		// of its invocation that goes on over at, the one nearest before
+		// at, or the name.
+		for (int u = t, via = t < 0 ? -1 : piece.tokens.via[t]; u >= 0 &&
+				piece.tokens.via[u] == via && around(piece, via, at); --u) {
+			if (call ? end(piece, u, true) == at : end(piece, u, false) <= at &&
+					end(piece, u, false) > end(piece, t, false) && !inText(piece, u, at)) {
+				t = call ? u - 1 : u;
+			}
+		}
+		// What follows a value in the compiled tokens is written at
+		// offset or behind it, unless it is the "." read last.
+		int next = t >= 0 && piece.tokens.symbol[t] == Words.DOT ? t : t + 1;
+		if (!call && (t < 0 || next > t && next < piece.tokens.size &&
+				(piece.tokens.raw[next] < 0 || end(piece, next, true) < at))) {
+			return null;
+		}
+		t = call ? t + 1 : next - 1;
+		int j = Arrays.binarySearch(nodes.end, 0, nodes.size, t + 1);
+		for (j = j < 0 ? -1 - j : j; j > 0 && nodes.end[j - 1] > t; ) {
+			--j;
+		}
+		for (; t >= 0 && j < nodes.size && (call ? nodes.first[j] >= t
+				: nodes.end[j] == t + 1); ++j) {
+			if (call ? nodes.first[j] == t && nodes.kind[j] == Nodes.CALL &&
+					end(piece, t, true) == at : nodes.first[j] <= t) {
+				return expression(k, j);
+			}
+		}
+		return null;
+	}
+
+	// Whether compiled token i of piece is out of the text of a macro
+	// whose invocation goes on behind offset at of its text.
+	private static boolean inText(Piece piece, int i, int at) {
+		return piece.tokens.raw[i] < 0 && around(piece, piece.tokens.via[i], at);
+	}
+
+	// Whether the invocation of the macro whose name is raw token via
+	// of piece goes on behind offset at of its text.
+	private static boolean around(Piece piece, int via, int at) {
+		for (int v = 0; v < piece.invocations.length; v += 2) {
+			if (piece.invocations[v] == via &&
+					piece.raw.end[piece.invocations[v + 1]] > at) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	// Node j of piece k as an Expression. The nodes of a part stand
+	// before it, and start where it starts or behind.
+	private Expression expression(int k, int j) {
+		Piece piece = pieces[k];
+		Nodes nodes = piece.nodes;
+		List<Expression> parts = new ArrayList<>();
+		List<String> own = new ArrayList<>();
+		for (int c = j - 1, t = nodes.end[j]; ; ) {
+			boolean part = c >= 0 && nodes.first[c] >= nodes.first[j];
+			while (t > (part ? nodes.end[c] : nodes.first[j])) {
+				own.add(0, piece.spelling(--t));
+			}
+			if (!part) {
+				int start = starts[k] + end(piece, Math.min(nodes.first[j],
+						piece.tokens.size - 1), true);
+				return new Expression(nodes.kind[j], own, start, nodes.end[j] >
+						nodes.first[j] ? starts[k] + end(piece, nodes.end[j] - 1,
+						false) : start, parts);
+			}
+			parts.add(0, expression(k, c));
+			for (t = nodes.first[c]; c >= 0 && nodes.first[c] >= t; ) {
+				--c;
+			}
+		}
 	}
 
 	/** Reads a text. */

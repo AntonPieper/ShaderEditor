@@ -16,7 +16,7 @@ jar() {
 }
 sdk=${ANDROID_HOME:-$HOME/Library/Android/sdk}
 build=build/intermediates
-java ${DEFINE:+-Ddefine=$DEFINE} -cp "$build/javac/debug/compileDebugJavaWithJavac/classes:\
+java ${DEFINE:+-Ddefine=$DEFINE} ${PLACES:+-Dplaces=1} -cp "$build/javac/debug/compileDebugJavaWithJavac/classes:\
 $build/javac/debugUnitTest/compileDebugUnitTestJavaWithJavac/classes:\
 src/test/resources:$(jar 'junit-4.13*.jar'):$(jar 'hamcrest-core-1.3.jar'):\
 $(jar 'json-2018*.jar'):$(ls -d "$sdk"/platforms/android-*/android.jar | tail -1):\

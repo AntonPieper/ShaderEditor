@@ -292,21 +292,6 @@ final class GlslStatement {
 		return i;
 	}
 
-	/** Return the bracket that the closing one at i closes, or -1. */
-	int opening(int i) {
-		int nesting = 0;
-		for (; i >= 0; --i) {
-			char c = punct(i);
-			if (c == ')' || c == ']' || c == '}') {
-				++nesting;
-			} else if ((c == '(' || c == '[' || c == '{') &&
-					--nesting == 0) {
-				return i;
-			}
-		}
-		return -1;
-	}
-
 	/**
 	 * Return the type the words from from up to the name at token name
 	 * say, as GLSL writes it without qualifiers: the last type or name

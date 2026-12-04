@@ -485,31 +485,29 @@ public class GlslCompletionTest {
 				members(text, "gl_FragCoord."));
 		// A local hides what the file declares: d is a float here.
 		assertEquals(KEYS, members(text, "d."));
-		// What has no members, what is not known, and a number: as
-		// without a dot.
+		// What has no members, what is not known, and a number. Behind
+		// a "." nothing but a member compiles: no names are offered.
 		assertEquals(KEYS, members(text, "unknown."));
 		assertEquals(KEYS, members(text, "ray.last.d."));
 		assertEquals(KEYS, members(text, "1."));
-		assertEquals("resolution reflect refract return @2",
-				members(text, "unknown.re"));
+		assertEquals(KEYS, members(text, "unknown.re"));
 		// Nothing else starts with what is typed.
 		assertEquals(KEYS, members(text, "ray.origin"));
 		assertEquals(KEYS, members(text, "ray.q"));
 	}
 
-	// A value with more tokens before its "." than are read: the rest
-	// of it would be told as another value, so nothing is offered.
+	// The value before a "." is read from the tree, however long it is.
 	@Test
-	public void aValueLongerThanIsReadHasNoMembers() {
+	public void aLongValueHasItsMembers() {
 		String text = "struct S { vec2 a[9]; };\nstruct W { S a[9]; };\n" +
 				"void main() {\n\tW w;\n\tvec3 a[9];\n\t|\n}\n";
 		String index = "0" + " + 0".repeat(120);
 		assertEquals("x y r g s t xy @0", members(text, "w.a[0].a[0]."));
 		assertEquals("x y z r g b s t p xy xyz rgb @0",
 				members(text, "a[" + "0" + " + 0".repeat(40) + "]."));
-		// Cut behind "w.", what is left reads as the local "a".
-		assertEquals(KEYS, members(text, "w.a[" + index + "]."));
-		assertEquals(KEYS, members(text, "w.a[0].a[" + index + "]."));
+		assertEquals("a @0", members(text, "w.a[" + index + "]."));
+		assertEquals("x y r g s t xy @0",
+				members(text, "w.a[0].a[" + index + "]."));
 	}
 
 	private static final String KEYS = String.join(" ",
@@ -526,7 +524,6 @@ public class GlslCompletionTest {
 				LexedLine.of(GlslSyntax.INSTANCE, whole.substring(lineStart,
 						lineEnd), true, Syntax.TEXT_START,
 						new LineTokens()), caret - lineStart, lineStart,
-				GlslKnowledge.of(whole),
 				GlslSyntax.INSTANCE.names(whole, Syntax.Names.NONE),
 				Syntax.CURRENT, List.of(), Knowledge.Scope.NONE);
 		return String.join(" ", found.words()) + " @" + found.position();
@@ -551,7 +548,8 @@ public class GlslCompletionTest {
 				"mix(uv, ray.origin"));
 		assertEquals("[vec2, vec3, null]", argumentTypes(text,
 				"mix(uv, ray.dir, unk"));
-		assertEquals("[vec2, float]", argumentTypes(text, "mix(uv, 0.5 + "));
+		// What is not written yet has no type.
+		assertEquals("[vec2, null]", argumentTypes(text, "mix(uv, 0.5 + "));
 		// Calls inside, and over lines.
 		assertEquals("[float, vec3]", argumentTypes(text,
 				"x = max(sd(ray.origin, t), normalize(ray.dir), "));
@@ -563,9 +561,24 @@ public class GlslCompletionTest {
 
 	private static String argumentTypes(String text, String typed) {
 		int at = text.indexOf('|');
-		String[] lines = (text.substring(0, at) + typed +
-				text.substring(at + 1)).split("\n", -1);
-		int caret = at + typed.length();
+		String whole = text.substring(0, at) + typed + text.substring(at + 1);
+		return String.valueOf(argumentTypes(whole, at + typed.length(),
+				GlslSyntax.INSTANCE.names(whole, Syntax.Names.NONE),
+				Syntax.CURRENT));
+	}
+
+	// The types of the arguments before the caret of the call it is in,
+	// as reading has them.
+	static List<String> argumentTypes(String text, int caret,
+			Syntax.Names reading, int alike) {
+		return argumentTypes(text, caret, reading, alike,
+				Knowledge.Scope.NONE);
+	}
+
+	// As above, with what the files around the text declare.
+	static List<String> argumentTypes(String text, int caret,
+			Syntax.Names reading, int alike, Knowledge.Scope outside) {
+		String[] lines = text.split("\n", -1);
 		LexedLine[] lexed = new LexedLine[lines.length];
 		int state = Syntax.TEXT_START;
 		int[] starts = new int[lines.length];
@@ -582,11 +595,8 @@ public class GlslCompletionTest {
 		}
 		Syntax.Call call = GlslCompletion.call(n -> lexed[n], line,
 				caret - starts[line]);
-		// The knowledge is of the text before this was typed.
-		return String.valueOf(GlslCompletion.argumentTypes(n -> lexed[n],
-				call, line, caret - starts[line], starts[call.line()],
-				GlslKnowledge.of(text.replace("|", "")), false,
-				Knowledge.Scope.NONE));
+		return GlslCompletion.argumentTypes(starts[call.line()] +
+				call.start(), caret, reading, alike, outside);
 	}
 
 	@Test
@@ -625,29 +635,15 @@ public class GlslCompletionTest {
 		return call == null ? null : call.name() + " " + call.argument();
 	}
 
-	// The tokens before the name called are not looked at: every token
-	// looked at takes of a budget of 400, so a call behind 60,000
-	// tokens would have no types if they were.
+	// The call is found in the tree however much stands before it.
 	@Test
 	public void argumentTypesStartAtTheCall() {
 		for (int count : new int[]{0, 10000, 30000}) {
-			String text = "x;".repeat(count) + "mix(1., vec2(0.), ";
-			LexedLine line = LexedLine.of(GlslSyntax.INSTANCE, text, false,
-					Syntax.TEXT_START, new LineTokens());
-			Syntax.Call call = GlslCompletion.call(n -> line, 0,
-					text.length());
-			assertEquals(List.of("float", "vec2"),
-					GlslCompletion.argumentTypes(n -> line, call, 0,
-							text.length(), 0, GlslKnowledge.NONE, true,
-							Knowledge.Scope.NONE));
+			String text = "void main() {\n" + "x;".repeat(count) +
+					"mix(1., vec2(0.), ";
+			assertEquals(List.of("float", "vec2"), argumentTypes(text,
+					text.length(), GlslSyntax.INSTANCE.names(text,
+							Syntax.Names.NONE), Syntax.CURRENT));
 		}
-		// Arguments of more tokens than are read tell no type at all.
-		String text = "mix(" + "1.+".repeat(300) + "1., vec2(0.), ";
-		LexedLine line = LexedLine.of(GlslSyntax.INSTANCE, text, false,
-				Syntax.TEXT_START, new LineTokens());
-		Syntax.Call call = new Syntax.Call("mix", 0, 0, 1);
-		assertEquals(List.of(), GlslCompletion.argumentTypes(n -> line,
-				call, 0, text.length(), 0, GlslKnowledge.NONE, true,
-				Knowledge.Scope.NONE));
 	}
 }

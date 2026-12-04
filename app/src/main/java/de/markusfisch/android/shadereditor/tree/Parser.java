@@ -709,8 +709,8 @@ final class Parser {
 		return p > from;
 	}
 
-	// A type; gives the step that is the type, NO_STRUCT for one of
-	// the language, or NO_TYPE if none stands here. A name is a type
+	// A type; gives the step that is the type, -2 - t for one of the
+	// language whose word is token t, or NO_TYPE if none stands here. A name is a type
 	// when a name follows it, or alone if lone says so.
 	private int type(boolean lone) {
 		int from = p;
@@ -724,7 +724,7 @@ final class Parser {
 			}
 			names.add(Names.END, 0, 0);
 		} else if ((cls(p) & Words.TYPE) != 0) {
-			++p;
+			type = -2 - p++;
 		} else if (name(p) && (lone || name(behindBrackets(p + 1)))) {
 			type = names.add(Names.TYPE, p++, 0);
 		} else {

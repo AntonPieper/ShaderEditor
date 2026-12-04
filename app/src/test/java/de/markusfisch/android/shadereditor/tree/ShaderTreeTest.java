@@ -155,9 +155,13 @@ public class ShaderTreeTest {
 				boolean stepB = b >= 0 && (step == Names.VARIABLE ||
 						step == Names.FUNCTION || step == Names.FIELD ||
 						step == Names.MEMBER || step == Names.EITHER);
+				// A type of the language is -2 - its token.
+				boolean word = b < -1 && (step == Names.VARIABLE ||
+						step == Names.FUNCTION || step == Names.FIELD);
 				names.append(' ').append(step).append(':')
 						.append(plainA ? a : a + (stepA ? steps : compiled)).append(':')
-						.append(tokenB ? b + compiled : stepB ? b + steps : b);
+						.append(tokenB ? b + compiled : stepB ? b + steps
+								: word ? b - compiled : b);
 			}
 			for (int i = 0; i < p.uses.length; i += 4) {
 				int where = p.uses[i + 1];

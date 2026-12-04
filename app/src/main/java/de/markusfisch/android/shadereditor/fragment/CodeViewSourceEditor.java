@@ -1131,15 +1131,12 @@ final class CodeViewSourceEditor implements SourceEditor {
 				callAt = document.text().lineStart(call.line()) +
 						call.start();
 				// The form by the types of the arguments before the
-				// caret: read from the tokens the call was found in.
-				Analysis analysis = view.getAnalysis();
+				// caret, as the last analysis read them.
 				found = docs.signature(call.name(), call.argument(),
-						styles.syntax().argumentTypes(
-								n -> styles.runs(n).line(), call, line,
-								column, document.text().lineStart(
-										call.line()),
-								analysis.knowledge(), analysis.revision() ==
-										document.revision(), scope));
+						styles.syntax().argumentTypes(callAt,
+								document.text().lineStart(line) + column,
+								view.getAnalysis().reading(),
+								view.getAnalysedAlike(), scope));
 			}
 		}
 		if (!Objects.equals(found, signature)) {
