@@ -984,9 +984,8 @@ final class CodeViewSourceEditor implements SourceEditor {
 		boolean parentheses = docs != null && styles.syntax() == DATABASE &&
 				(column == line.text().length() ||
 						line.text().charAt(column) != '(');
-		styles.syntax().complete(line, column,
-				lineStart, known,
-				analysis.revision() == document.revision(), extraWords(),
+		styles.syntax().complete(line, column, lineStart, known,
+				analysis.reading(), view.getAnalysedAlike(), extraWords(),
 				scope, (words, position) -> {
 					// The call shows behind the keys, not behind words,
 					// nor on a number, which offers to tune it instead:
@@ -999,7 +998,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 					listener.onCompletions(words != GlslCompletion.KEYS &&
 							parentheses && (before < 0 ||
 							line.text().charAt(before) != '.')
-							? withParentheses(words, known)
+							? withParentheses(words, analysis.reading())
 							: words, position);
 				});
 	}
@@ -1179,8 +1178,8 @@ final class CodeViewSourceEditor implements SourceEditor {
 	// a file it includes.
 	@NonNull
 	private List<String> withParentheses(@NonNull List<String> words,
-			@NonNull Knowledge known) {
-		List<String> result = GlslCompletion.withParentheses(words, known);
+			@NonNull Syntax.Names reading) {
+		List<String> result = GlslCompletion.withParentheses(words, reading);
 		if (outside.isEmpty()) {
 			return result;
 		}

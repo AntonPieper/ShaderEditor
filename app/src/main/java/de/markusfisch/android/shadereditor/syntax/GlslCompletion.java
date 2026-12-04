@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Set;
 
 import de.markusfisch.android.shadereditor.tree.RawLine;
+import de.markusfisch.android.shadereditor.tree.ShaderTree;
 
 /**
  * What the editor completes: the word that ends at the cursor, nothing
@@ -41,10 +42,11 @@ public final class GlslCompletion {
 	 * other word that starts with it, else the words of
 	 * {@link #words}.
 	 *
-	 * @param tokens the tokens of text
+	 * @param tokens  the tokens of text
+	 * @param reading what {@link GlslSyntax#names} read of text
 	 */
 	public static Completions atOffset(Tokens tokens, CharSequence text,
-			int cursor, GlslKnowledge known, List<String> extraWords) {
+			int cursor, Syntax.Names reading, List<String> extraWords) {
 		int index = tokenBefore(tokens, cursor);
 		if (index < 0) {
 			return NO_WORD;
@@ -52,37 +54,31 @@ public final class GlslCompletion {
 			return IN_COMMENT;
 		}
 		int start = tokens.start(index);
-		return of(text.subSequence(start, cursor).toString(),
-				tokens.inDirective(index), known, start, extraWords);
+		String prefix = text.subSequence(start, cursor).toString();
+		return of(prefix, words(prefix, tokens.inDirective(index),
+				GlslSyntax.scopes(reading), start, extraWords));
 	}
 
 	/**
 	 * What {@link #atOffset} gives for the same cursor, from the cursor's
-	 * line alone, but at most {@link #MAX_WORDS} words. The names may be
-	 * of an older text; its declarations then complete what they
-	 * declared then, the one being typed included.
+	 * line alone. The reading may be of an older text, which begins with
+	 * the first alike characters of this one: it is asked where the word
+	 * starts if that is among them, else where they end.
+	 *
+	 * With what is declared outside of the text, if not null, behind a
+	 * "." it offers what the value before it has, the fields of a struct
+	 * or the components of a vector, when its type can be told.
 	 *
 	 * @param line      the cursor's line as it was tokenized
 	 * @param column    the cursor's offset in line
 	 * @param lineStart the offset of the line in the text
-	 * @param current   whether names are of the current text
+	 * @param alike     {@link Syntax#CURRENT} if reading and known are
+	 *                  of the current text
 	 */
 	public static Completions atColumn(LexedLine line, int column,
-			int lineStart, Names names, boolean current,
-			List<String> extraWords) {
-		return atColumn(line, column, lineStart, names, current, extraWords,
-				null);
-	}
-
-	/**
-	 * As {@link #atColumn}, with what is declared outside of the text,
-	 * if not null: behind a "." it then offers what the value before it
-	 * has, the fields of a struct or the components of a vector, when
-	 * its type can be told.
-	 */
-	public static Completions atColumn(LexedLine line, int column,
-			int lineStart, Names names, boolean current,
-			List<String> extraWords, Knowledge.Scope outside) {
+			int lineStart, GlslKnowledge known, Syntax.Names reading,
+			int alike, List<String> extraWords, Knowledge.Scope outside) {
+		boolean current = alike == Syntax.CURRENT;
 		int state = line.state();
 		boolean continued = (state & (RawLine.BLOCK_COMMENT |
 				RawLine.LINE_COMMENT)) != 0;
@@ -116,14 +112,15 @@ public final class GlslCompletion {
 				isDot(line, index - 1) && line.end(index - 1) == start &&
 				line.style(index) != Style.NUMBER ? index - 1 : -1;
 		if (outside != null && dot >= 0 && !line.inDirective(dot)) {
-			List<String> members = members(line, dot, lineStart, names.known,
+			List<String> members = members(line, dot, lineStart, known,
 					current, outside);
 			if (members != null) {
 				return ofMembers(dot == index ? "" : prefix, members);
 			}
 		}
-		return of(prefix, names.words(prefix, line.inDirective(index),
-				current ? lineStart + start : -1, extraWords));
+		return of(prefix, words(prefix, line.inDirective(index),
+				GlslSyntax.scopes(reading), Math.min(lineStart + start, alike),
+				extraWords));
 	}
 
 	/**
@@ -344,13 +341,12 @@ public final class GlslCompletion {
 
 	/**
 	 * The words with a parenthesis after each that names a function,
-	 * built-in or declared as known tells, but main: what a tap inserts.
+	 * built-in or declared in the text reading read, but main: what a
+	 * tap inserts.
 	 */
 	public static List<String> withParentheses(List<String> words,
-			Knowledge known) {
-		GlslKnowledge declared = known instanceof GlslKnowledge glsl
-				? glsl
-				: GlslKnowledge.NONE;
+			Syntax.Names reading) {
+		Scopes declared = GlslSyntax.scopes(reading);
 		List<String> result = new ArrayList<>(words.size());
 		for (String word : words) {
 			// GlslWords styles the gl_ variables as functions.
@@ -392,42 +388,34 @@ public final class GlslCompletion {
 	}
 
 	/**
-	 * Words that start with prefix, each once: in a directive the directive
-	 * names, then the names the text declares, then the language words,
-	 * then the extra words in their order. A declaration whose name starts
-	 * at wordStart is the word being typed and is left out.
+	 * Words that start with prefix, each once, at most
+	 * {@link #MAX_WORDS}: in a directive the directive names, then the
+	 * names the text declares that the compiler sees at offset place,
+	 * sorted, then the language words, then the extra words in their
+	 * order.
 	 */
-	public static List<String> words(String prefix, boolean inDirective,
-			GlslKnowledge known, int wordStart, List<String> extraWords) {
+	static List<String> words(String prefix, boolean inDirective,
+			Scopes scopes, int place, List<String> extraWords) {
+		Set<String> words = new LinkedHashSet<>();
 		if (prefix.isEmpty()) {
 			return new ArrayList<>();
+		} else if (inDirective) {
+			add(words, GlslWords.matchingDirectives(prefix), prefix);
 		}
-		Set<String> words = new LinkedHashSet<>();
-		if (inDirective) {
-			words.addAll(GlslWords.matchingDirectives(prefix));
-		}
-		List<String> names = new ArrayList<>();
-		for (Knowledge.Symbol declaration : known.symbols()) {
-			if (declaration.start() != wordStart &&
-					declaration.name().startsWith(prefix)) {
-				names.add(declaration.name());
-			}
-		}
-		Collections.sort(names);
-		words.addAll(names);
-		words.addAll(GlslWords.matching(prefix));
-		for (String word : extraWords) {
-			if (word.startsWith(prefix)) {
-				words.add(word);
-			}
-		}
+		scopes.add(words, prefix, place);
+		add(words, GlslWords.matching(prefix), prefix);
+		add(words, extraWords, prefix);
 		return new ArrayList<>(words);
 	}
 
-	private static Completions of(String prefix, boolean inDirective,
-			GlslKnowledge known, int wordStart, List<String> extraWords) {
-		return of(prefix, words(prefix, inDirective, known, wordStart,
-				extraWords));
+	private static void add(Set<String> words, List<String> more,
+			String prefix) {
+		for (int i = 0, n = more.size(); i < n && words.size() < MAX_WORDS;
+				++i) {
+			if (more.get(i).startsWith(prefix)) {
+				words.add(more.get(i));
+			}
+		}
 	}
 
 	private static Completions of(String prefix, List<String> words) {
@@ -439,76 +427,66 @@ public final class GlslCompletion {
 	}
 
 	/**
-	 * The names a text declares, sorted, for completing them without
-	 * looking at every declaration. Immutable; its knowledge sorted them.
+	 * The names a text declares, sorted, each with where the compiler
+	 * sees it ({@link ShaderTree#declarations}), for completing them
+	 * without looking at every declaration. Immutable.
 	 */
-	public static final class Names {
-		private final GlslKnowledge known;
-		// Each name once, sorted, and how many declarations have it.
-		private final String[] names;
-		private final int[] counts;
+	public static final class Scopes {
+		public static final Scopes NONE = new Scopes(new ArrayList<>());
 
-		private Names(GlslKnowledge known, String[] names, int[] counts) {
-			this.known = known;
-			this.names = names;
-			this.counts = counts;
+		private record Declared(String name, int from, int to,
+				boolean function) {
 		}
 
-		public static Names of(GlslKnowledge known) {
-			return new Names(known, known.names, known.counts);
+		private final List<Declared> declared;
+
+		private Scopes(List<Declared> declared) {
+			this.declared = declared;
 		}
 
-		// Returns what words returns, but at most MAX_WORDS of them.
-		private List<String> words(String prefix, boolean inDirective,
-				int wordStart, List<String> extraWords) {
-			if (prefix.isEmpty()) {
-				return new ArrayList<>();
-			}
-			Set<String> words = new LinkedHashSet<>();
-			if (inDirective) {
-				add(words, GlslWords.matchingDirectives(prefix), prefix);
-			}
-			String typed = wordStart < 0 ? null : declaredAt(wordStart);
-			int i = Arrays.binarySearch(names, prefix);
-			for (i = i < 0 ? -i - 1 : i; i < names.length &&
+		public static Scopes of(ShaderTree tree) {
+			List<Declared> declared = new ArrayList<>();
+			tree.declarations((name, from, to, function) ->
+					declared.add(new Declared(name, from, to, function)));
+			Collections.sort(declared, (a, b) -> a.name.compareTo(b.name));
+			return new Scopes(declared);
+		}
+
+		// Adds the names that start with prefix and are seen at offset
+		// while words has fewer than MAX_WORDS.
+		private void add(Set<String> words, String prefix, int offset) {
+			for (int i = first(prefix); i < declared.size() &&
 					words.size() < MAX_WORDS &&
-					names[i].startsWith(prefix); ++i) {
-				if (counts[i] > 1 || !names[i].equals(typed)) {
-					words.add(names[i]);
+					declared.get(i).name.startsWith(prefix); ++i) {
+				Declared name = declared.get(i);
+				if (name.from <= offset && offset < name.to) {
+					words.add(name.name);
 				}
 			}
-			add(words, GlslWords.matching(prefix), prefix);
-			add(words, extraWords, prefix);
-			return new ArrayList<>(words);
 		}
 
-		// Returns the name declared at start, or null.
-		private String declaredAt(int start) {
-			List<Knowledge.Symbol> declarations = known.symbols();
+		private boolean isFunction(String word) {
+			for (int i = first(word); i < declared.size() &&
+					declared.get(i).name.equals(word); ++i) {
+				if (declared.get(i).function) {
+					return true;
+				}
+			}
+			return false;
+		}
+
+		// The first declaration whose name is not before prefix.
+		private int first(String prefix) {
 			int low = 0;
-			int high = declarations.size() - 1;
-			while (low <= high) {
+			for (int high = declared.size(); low < high; ) {
 				int mid = (low + high) >>> 1;
-				Knowledge.Symbol declaration = declarations.get(mid);
-				if (declaration.start() < start) {
+				if (declared.get(mid).name.compareTo(prefix) < 0) {
 					low = mid + 1;
-				} else if (declaration.start() > start) {
-					high = mid - 1;
 				} else {
-					return declaration.name();
+					high = mid;
 				}
 			}
-			return null;
-		}
-
-		private static void add(Set<String> words, List<String> more,
-				String prefix) {
-			for (int i = 0, n = more.size(); i < n &&
-					words.size() < MAX_WORDS; ++i) {
-				if (more.get(i).startsWith(prefix)) {
-					words.add(more.get(i));
-				}
-			}
+			return low;
 		}
 	}
 }

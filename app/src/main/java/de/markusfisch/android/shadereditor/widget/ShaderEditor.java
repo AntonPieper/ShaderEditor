@@ -53,9 +53,7 @@ import de.markusfisch.android.shadereditor.opengl.UniformDef;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.syntax.GlslCompletion;
-import de.markusfisch.android.shadereditor.syntax.GlslKnowledge;
 import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
-import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.syntax.Style;
 import de.markusfisch.android.shadereditor.syntax.Syntax;
 import de.markusfisch.android.shadereditor.syntax.Tokens;
@@ -73,7 +71,7 @@ public class ShaderEditor extends LineNumberEditText {
 			"\\xA0");
 	private static final Tokens NO_TOKENS = GlslSyntax.lex("");
 	private static final Analysis NO_ANALYSIS = new Analysis(NO_TOKENS,
-			GlslKnowledge.NONE);
+			Syntax.Names.NONE);
 	private static final List<String> BUILTIN_UNIFORMS = new ArrayList<>();
 
 	static {
@@ -704,7 +702,7 @@ public class ShaderEditor extends LineNumberEditText {
 		}
 		GlslCompletion.Completions completions = GlslCompletion.atOffset(
 				analysis.tokens(), text, getSelectionStart(),
-				analysis.knowledge(), BUILTIN_UNIFORMS);
+				analysis.reading(), BUILTIN_UNIFORMS);
 		listener.onCodeCompletions(completions.words(),
 				completions.position());
 	}
@@ -869,8 +867,7 @@ public class ShaderEditor extends LineNumberEditText {
 		void onTokens(int revision, @NonNull Analysis analysis, @NonNull CharSequence text);
 	}
 
-	record Analysis(@NonNull Tokens tokens,
-			@NonNull GlslKnowledge knowledge) {
+	record Analysis(@NonNull Tokens tokens, @NonNull Syntax.Names reading) {
 	}
 
 	/**
@@ -955,13 +952,11 @@ public class ShaderEditor extends LineNumberEditText {
 
 		@Override
 		public Analysis call() {
-			Knowledge.Builder builder = GlslKnowledge.outline();
-			Tokens tokens = GlslSyntax.lex(text, Syntax.TEXT_START, 0,
-					builder);
+			Tokens tokens = GlslSyntax.lex(text);
 			// From what the calculation before read, on the same thread.
 			updater.names = GlslSyntax.INSTANCE.names(text, updater.names);
 			Analysis analysis = new Analysis(GlslSyntax.named(tokens, text,
-					updater.names.colours()), (GlslKnowledge) builder.build());
+					updater.names.colours()), updater.names);
 			onTokenized.onTokens(revision, analysis, text);
 			return analysis;
 		}

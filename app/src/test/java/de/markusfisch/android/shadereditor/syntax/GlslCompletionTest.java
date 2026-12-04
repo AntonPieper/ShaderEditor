@@ -113,6 +113,57 @@ public class GlslCompletionTest {
 				completeAt(text, text.length()));
 	}
 
+	// Only what the compiler takes at the caret: the owner's answer 4a.
+	@Test
+	public void completeWhatTheCompilerSeesAtTheCaret() {
+		// Locals and parameters.
+		assertEquals(Arrays.asList("radius", "ratio", "radians"),
+				seen("float f(float radius) {\n\tfloat ratio = 1.0;\n" +
+						"\treturn ra|;\n}\n"));
+		// A function below the caret; one above.
+		assertEquals(List.of(), seen("void main() { zz| }\n" +
+				"float zzTop() { return 1.0; }"));
+		assertEquals(List.of("zzTop"), seen("float zzTop() { return 1.0; }\n" +
+				"void main() { zz| }"));
+		// An arm that is off.
+		assertEquals(List.of("zzOn"), seen("#if 0\nfloat zzOff;\n#else\n" +
+				"float zzOn;\n#endif\nvoid main() { zz| }"));
+		// A for header, and behind the loop.
+		assertEquals(List.of("zzi"), seen("void main() { for (int zzi = 0; zz|"));
+		assertEquals(List.of(), seen("void main() { for (int zzi = 0; " +
+				"zzi < 2; ++zzi) {} zz| }"));
+		// Behind its initializer, not in it.
+		assertEquals(List.of(), seen("void main() { float zzx = zz| }"));
+		assertEquals(List.of("zzx"),
+				seen("void main() { float zzx = 1.0, zzy = zz| }"));
+		// Up to the name in an #undef line.
+		assertEquals(List.of(), seen("#define ZZA 1\n#undef ZZA\nZZ|"));
+		assertEquals(List.of("ZZA"), seen("#define ZZA 1\n#undef ZZ|"));
+		// An #undef in a conditional a driver decides may not be run.
+		assertEquals(List.of("ZZA"), seen("#define ZZA 1\n" +
+				"#ifdef GL_OES_standard_derivatives\n#else\n#undef ZZA\n" +
+				"#endif\nZZ|"));
+		// The fields of a block without an instance, not of a struct.
+		assertEquals(List.of("zzField"), seen("uniform B { float zzField; };" +
+				"\nvoid main() { zz| }"));
+		assertEquals(List.of(), seen("struct S { float zzField; };\n" +
+				"void main() { zz| }"));
+		// The first line; a macro's argument; behind #include; mid-word.
+		assertEquals(List.of(), seen("zz|\nfloat zzLater;"));
+		assertEquals(List.of("zzv"), seen("#define F(x) x\nfloat zzv;\n" +
+				"void main() { F(zz|); }"));
+		assertEquals(List.of("zzv"), seen("#include \"a.glsl\"\n" +
+				"float zzv;\nvoid main() { zz| }"));
+		assertEquals(List.of("zzv"), seen("float zzv;\nvoid main() { zz|v; }"));
+	}
+
+	// What completeAt offers at the "|" of text.
+	private static List<String> seen(String text) {
+		int caret = text.indexOf('|');
+		return completeAt(text.substring(0, caret) + text.substring(caret + 1),
+				caret);
+	}
+
 	@Test
 	public void completeBuiltinUniformsAfterLanguageWords() {
 		List<String> table = Arrays.asList("mouse", "resolution", "time",
@@ -229,12 +280,12 @@ public class GlslCompletionTest {
 				"float disc(vec2 p) { return 0.0; }\n" +
 				"uniform float dim;\n" +
 				"void main() {}\n";
-		GlslKnowledge outline = GlslKnowledge.of(text);
 		assertEquals(Arrays.asList("mix(", "max(", "disc(", "dim", "main",
 						"mat2", "Ray", "gl_FragCoord", "{"),
 				GlslCompletion.withParentheses(Arrays.asList("mix", "max",
 						"disc", "dim", "main", "mat2", "Ray", "gl_FragCoord",
-						"{"), outline));
+						"{"), GlslSyntax.INSTANCE.names(text,
+						Syntax.Names.NONE)));
 	}
 
 	@NonNull
@@ -246,7 +297,7 @@ public class GlslCompletionTest {
 	private static List<String> words(@NonNull String prefix,
 			boolean inDirective) {
 		return GlslCompletion.words(prefix, inDirective,
-				GlslKnowledge.NONE, -1, Collections.emptyList());
+				GlslCompletion.Scopes.NONE, 0, Collections.emptyList());
 	}
 
 	/**
@@ -265,7 +316,8 @@ public class GlslCompletionTest {
 		return GlslCompletion.words(
 				text.substring(tokens.start(index), cursor),
 				tokens.inDirective(index),
-				GlslKnowledge.of(text),
+				GlslSyntax.scopes(GlslSyntax.INSTANCE.names(text,
+						Syntax.Names.NONE)),
 				tokens.start(index),
 				uniforms);
 	}
@@ -395,8 +447,9 @@ public class GlslCompletionTest {
 				LexedLine.of(GlslSyntax.INSTANCE, whole.substring(lineStart,
 						lineEnd), true, Syntax.TEXT_START,
 						new LineTokens()), caret - lineStart, lineStart,
-				GlslCompletion.Names.of(GlslKnowledge.of(text.replace("|",
-						""))), false, List.of(), Knowledge.Scope.NONE);
+				GlslKnowledge.of(text.replace("|", "")),
+				GlslSyntax.INSTANCE.names(text.replace("|", ""),
+						Syntax.Names.NONE), at, List.of(), Knowledge.Scope.NONE);
 		return String.join(" ", found.words()) + " @" + found.position();
 	}
 

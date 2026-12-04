@@ -855,6 +855,97 @@ public final class ShaderTree {
 		return macros;
 	}
 
+	/** Is told the names a text declares, see {@link #declarations}. */
+	public interface Declarations {
+		/**
+		 * The compiler sees name from offset from up to offset to of
+		 * the text; function says whether it names a function.
+		 */
+		void declare(String name, int from, int to, boolean function);
+	}
+
+	/**
+	 * Tells out every name the text declares and where the compiler
+	 * sees it: from where the steps the parser wrote, walked in order
+	 * as {@link Meanings} does, have read the declaration and every
+	 * name before it, to the end of the scope that holds it. So a
+	 * variable is seen behind its initializer, and a macro from its
+	 * name in the #define line to an #undef line. What an arm that is
+	 * off declares is not read, so it is not told.
+	 */
+	public void declarations(Declarations out) {
+		Map<String, Integer> macros = new HashMap<>();
+		Ints ends = new Ints();
+		List<String> fields = new ArrayList<>();
+		int read = 0;
+		for (int k = 0; k < pieces.length; ++k) {
+			Piece piece = pieces[k];
+			int base = starts[k];
+			for (Macro macro : piece.definitions) {
+				String name = piece.symbols.name(macro.name);
+				Integer from = macros.get(name);
+				int at = base + piece.raw.end[macro.nameAt];
+				// An #undef that may not be compiled leaves it.
+				if (from != null && (macro.isDefined() || !macro.guess)) {
+					macros.remove(name);
+					out.declare(name, from, at, false);
+				}
+				if (macro.isDefined()) {
+					macros.put(name, at);
+				}
+			}
+			Names steps = piece.names;
+			for (int i = 0; i < steps.size; ++i) {
+				byte step = steps.step[i];
+				int a = steps.a[i];
+				int end = ends.size > 0 ? ends.at[ends.size - 1]
+						: Integer.MAX_VALUE;
+				if (step == Names.OPEN) {
+					int close = a > i ? steps.b[a] : -1;
+					// A scope the text ends in goes on behind it.
+					ends.add(close < 0 || (k == pieces.length - 1 &&
+							close == piece.tokens.size - 1 &&
+							piece.tokens.symbol[close] != Words.RIGHT_BRACE)
+							? Integer.MAX_VALUE : base + end(piece, close));
+				} else if (step == Names.CLOSE) {
+					--ends.size;
+				} else if (step == Names.STRUCT || step == Names.BLOCK) {
+					fields.clear();
+				}
+				// The fields of a block without an instance are variables.
+				for (int f = 0; step == Names.END && steps.b[i] == 1 &&
+						f < fields.size(); ++f) {
+					out.declare(fields.get(f), read, end, false);
+				}
+				if (a < 0 || step <= Names.CLOSE || step == Names.END ||
+						step == Names.EITHER || step == Names.PARAMETERS) {
+					continue;
+				}
+				read = Math.max(read, base + end(piece, a));
+				if (step == Names.FIELD) {
+					fields.add(piece.spelling(a));
+				} else if (step == Names.VARIABLE || step == Names.STRUCT ||
+						step == Names.FUNCTION) {
+					boolean function = step == Names.FUNCTION;
+					out.declare(piece.spelling(a), read,
+							function ? Integer.MAX_VALUE : end, function);
+				}
+			}
+		}
+		for (Map.Entry<String, Integer> macro : macros.entrySet()) {
+			out.declare(macro.getKey(), macro.getValue(), Integer.MAX_VALUE,
+					false);
+		}
+	}
+
+	// Where compiled token i ends in the text of its piece; one out of
+	// a macro's text where the macro's name does.
+	private static int end(Piece piece, int i) {
+		int raw = piece.tokens.raw[i] >= 0 ? piece.tokens.raw[i]
+				: piece.tokens.via[i];
+		return raw >= 0 ? piece.raw.end[raw] : 0;
+	}
+
 	/** Reads a text. */
 	public static ShaderTree read(CharSequence text) {
 		return read(text.toString(), new Symbols(), null, 0, 0, 0);

@@ -189,6 +189,24 @@ public class AnalysisTest {
 		assertEquals(2, results.size());
 	}
 
+	// How much of the text the latest analysis's text begins with.
+	@Test
+	public void tellsWhereTheTextStoppedBeingTheAnalysedOne() {
+		Document document = new Document(Text.of("float a;\nfloat b;"));
+		Main main = new Main();
+		AnalysisScheduler scheduler = new AnalysisScheduler(document, 50,
+				Runnable::run, main, analysis -> {
+		}, () -> main.now, AnalysisTest::analyse);
+		main.advance(0);
+		assertEquals(Syntax.CURRENT, scheduler.alike());
+		document.replace(15, 15, Text.of("x"));
+		document.replace(3, 4, Text.of("o"));
+		document.replace(16, 16, Text.of("y"));
+		assertEquals(3, scheduler.alike());
+		main.advance(50);
+		assertEquals(Syntax.CURRENT, scheduler.alike());
+	}
+
 	@Test
 	public void dropsResultsForRevisionsNoLongerCurrent() {
 		Document document = new Document(Text.of("float a;"));

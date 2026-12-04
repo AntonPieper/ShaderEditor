@@ -114,11 +114,19 @@ public final class GlslSyntax implements Syntax {
 		ShaderTree tree = previous instanceof TreeNames read
 				? read.tree.edit(text)
 				: ShaderTree.read(text);
-		return new TreeNames(tree, names(tree));
+		return new TreeNames(tree, names(tree),
+				GlslCompletion.Scopes.of(tree));
 	}
 
-	private record TreeNames(ShaderTree tree, Map<String, Style> colours)
-			implements Names {
+	private record TreeNames(ShaderTree tree, Map<String, Style> colours,
+			GlslCompletion.Scopes scopes) implements Names {
+	}
+
+	/** What reading, which {@link #names} gave, tells completion. */
+	static GlslCompletion.Scopes scopes(Names reading) {
+		return reading instanceof TreeNames read
+				? read.scopes
+				: GlslCompletion.Scopes.NONE;
 	}
 
 	// The colours names have in the text of tree, by spelling: what
@@ -202,21 +210,20 @@ public final class GlslSyntax implements Syntax {
 	public void complete(LexedLine line, int column, int lineStart,
 			Knowledge known, boolean current, List<String> extraWords,
 			Offer offer) {
-		complete(line, column, lineStart, known, current, extraWords,
-				Knowledge.Scope.NONE, offer);
+		complete(line, column, lineStart, known, Names.NONE,
+				current ? CURRENT : 0, extraWords, Knowledge.Scope.NONE, offer);
 	}
 
 	@Override
 	public void complete(LexedLine line, int column, int lineStart,
-			Knowledge known, boolean current, List<String> extraWords,
-			Knowledge.Scope outside, Offer offer) {
+			Knowledge known, Names reading, int alike,
+			List<String> extraWords, Knowledge.Scope outside, Offer offer) {
 		// Knowledge of another language declares nothing GLSL completes.
 		GlslCompletion.Completions completions = GlslCompletion.atColumn(
-				line, column, lineStart, GlslCompletion.Names.of(
-						known instanceof GlslKnowledge glsl
-								? glsl
-								: GlslKnowledge.NONE),
-				current, extraWords, outside);
+				line, column, lineStart, known instanceof GlslKnowledge glsl
+						? glsl
+						: GlslKnowledge.NONE, reading, alike, extraWords,
+				outside);
 		offer.offer(completions.words(), completions.position());
 	}
 

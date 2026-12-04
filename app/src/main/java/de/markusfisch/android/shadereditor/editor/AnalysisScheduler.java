@@ -41,6 +41,11 @@ public final class AnalysisScheduler {
 	private final Runnable start = this::start;
 	private final Document.Listener listener = new Document.Listener() {
 		@Override
+		public void onChange(Document.Change change, Text before) {
+			alike = Math.min(alike, change.start());
+		}
+
+		@Override
 		public void onUpdate() {
 			if (document.revision() != scheduled) {
 				wanted = -1;
@@ -57,6 +62,7 @@ public final class AnalysisScheduler {
 	private boolean running;
 	private boolean closed;
 	private Analysis latest = Analysis.NONE;
+	private int alike = Syntax.CURRENT;
 
 	// Now, and delayMillis after each change, until close().
 	public AnalysisScheduler(Document document, Syntax syntax,
@@ -86,6 +92,12 @@ public final class AnalysisScheduler {
 	// Its revision may be older than the document's.
 	public Analysis latest() {
 		return latest;
+	}
+
+	// How many characters the document's text begins with as the text of
+	// latest did: Syntax.CURRENT while it is of the document's revision.
+	public int alike() {
+		return alike;
 	}
 
 	// Results still on their way are dropped.
@@ -130,6 +142,7 @@ public final class AnalysisScheduler {
 		idleUntil = clock.millis() + SPACING * took;
 		if (analysis != null && analysis.revision() == document.revision()) {
 			latest = analysis;
+			alike = Syntax.CURRENT;
 			callback.onAnalysis(analysis);
 		} else {
 			schedule();
