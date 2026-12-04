@@ -48,11 +48,11 @@ final class Environment {
 
 	/** Takes a #define line, or a #undef as {@link Macro#undefined}. */
 	void define(Macro macro) {
-		if (macro.name >= macros.length) {
-			macros = Arrays.copyOf(macros, Math.max(macro.name + 1,
+		if (macro.name() >= macros.length) {
+			macros = Arrays.copyOf(macros, Math.max(macro.name() + 1,
 					macros.length * 2));
 		}
-		macros[macro.name] = macro;
+		macros[macro.name()] = macro;
 	}
 
 	/** The innermost open conditional. */

@@ -285,9 +285,9 @@ public class DeclarationsTest {
 			Piece p = tree.pieces[k];
 			int base = tree.starts[k];
 			for (Macro d : p.definitions) {
-				if (base + p.raw.start[d.nameAt] < at &&
-						(d.isDefined() || !d.guess)) {
-					macros.put(p.symbols.name(d.name), d.isDefined());
+				if (base + p.raw.start[d.nameAt()] < at &&
+						(d.isDefined() || !d.guess())) {
+					macros.put(p.symbols.name(d.name()), d.isDefined());
 				}
 			}
 			if (base > at) {

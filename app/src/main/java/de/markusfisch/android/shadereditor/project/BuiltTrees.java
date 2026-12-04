@@ -144,14 +144,14 @@ public final class BuiltTrees {
 		// in lines the engine wrote under null.
 		void index(String word, Map<Place, Told> index) {
 			for (ShaderTree.Reference reference : tree.references(word)) {
-				Place place = place(reference.start, reference.end);
+				Place place = place(reference.start(), reference.end());
 				Told told = index.get(place);
 				if (told == null) {
 					told = new Told();
 					index.put(place, told);
 				}
-				if (reference.meaning != null) {
-					told.add(this, reference.meaning);
+				if (reference.meaning() != null) {
+					told.add(this, reference.meaning());
 				}
 			}
 		}
@@ -531,14 +531,14 @@ public final class BuiltTrees {
 
 		void add(Program program, Meaning meaning) {
 			any = true;
-			guess |= meaning.guess;
-			orLanguage |= meaning.orLanguage;
-			Why reason = switch (meaning.kind) {
+			guess |= meaning.guess();
+			orLanguage |= meaning.orLanguage();
+			Why reason = switch (meaning.kind()) {
 				case DECLARED, MACRO -> {
-					Place place = program.place(meaning.start, meaning.end);
+					Place place = program.place(meaning.start(), meaning.end());
 					if (place != null) {
 						places.add(place);
-						if (meaning.global) {
+						if (meaning.global()) {
 							globals.add(place);
 						}
 					}

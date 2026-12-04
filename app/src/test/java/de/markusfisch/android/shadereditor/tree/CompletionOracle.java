@@ -143,7 +143,7 @@ public final class CompletionOracle {
 		for (Piece piece : tree.pieces) {
 			for (Macro macro : piece.definitions) {
 				if (macro.isDefined()) {
-					macros.add(piece.symbols.name(macro.name));
+					macros.add(piece.symbols.name(macro.name()));
 				}
 			}
 		}

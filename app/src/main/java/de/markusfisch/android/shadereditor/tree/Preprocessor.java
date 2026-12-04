@@ -95,42 +95,16 @@ final class Preprocessor {
 		}
 	}
 
-	// A token on its way through expansion.
-	private static final class Piece {
-		final int symbol;
-		final byte kind;
-		// The raw token that spells it; or -1, and then which token of
-		// which macro's text it is.
-		final int raw;
-		final Macro macro;
-		final int index;
-		// The raw token that names the outermost invocation it came
-		// through, or -1.
-		final int via;
-		final Hide hide;
-
-		Piece(int symbol, byte kind, int raw, Macro macro, int index, int via,
-				Hide hide) {
-			this.symbol = symbol;
-			this.kind = kind;
-			this.raw = raw;
-			this.macro = macro;
-			this.index = index;
-			this.via = via;
-			this.hide = hide;
-		}
+	// A token on its way through expansion. raw is the raw token that
+	// spells it; or -1, and then it is token index of macro's text. via
+	// is the raw token that names the outermost invocation it came
+	// through, or -1.
+	private record Piece(int symbol, byte kind, int raw, Macro macro, int index,
+			int via, Hide hide) {
 	}
 
 	// The macros a piece is inside the expansion of.
-	private static final class Hide {
-		final int name;
-		final Hide rest;
-
-		Hide(int name, Hide rest) {
-			this.name = name;
-			this.rest = rest;
-		}
-
+	private record Hide(int name, Hide rest) {
 		static boolean has(Hide hide, int name) {
 			for (; hide != null; hide = hide.rest) {
 				if (hide.name == name) {
@@ -422,11 +396,11 @@ final class Preprocessor {
 				: symbol == Words.LINE_NUMBER || symbol == Words.FILE_NUMBER
 				? symbol : -1;
 		Macro known = env.known(symbol);
-		if (known != null && known.guess) {
+		if (known != null && known.guess()) {
 			// With another outcome of a condition it is a macro.
 			guessedMacro(piece.via >= 0 ? piece.via : piece.raw);
 		}
-		if (number < 0 || (known != null && !known.guess)) {
+		if (number < 0 || (known != null && !known.guess())) {
 			return piece;
 		}
 		use(piece, LANGUAGE);
@@ -436,7 +410,7 @@ final class Preprocessor {
 
 	private void use(Piece piece, int as) {
 		use(piece.via >= 0 ? piece.via : piece.raw, piece.raw >= 0 ? piece.raw
-				: -1 - piece.macro.name, piece.index, as);
+				: -1 - piece.macro.name(), piece.index, as);
 	}
 
 	private void use(int at, int where, int index, int as) {
@@ -530,14 +504,14 @@ final class Preprocessor {
 		charge(1);
 		List<List<Piece>> arguments = List.of();
 		Hide hide = piece.hide;
-		if (macro.function) {
+		if (macro.function()) {
 			arguments = arguments(piece, input, sink == null);
 			if (arguments == null) {
 				pass(piece, sink);
 				return;
 			}
-			if (arguments.size() != macro.parameters.length &&
-					!(macro.parameters.length == 0 && arguments.size() == 1 &&
+			if (arguments.size() != macro.parameters().length &&
+					!(macro.parameters().length == 0 && arguments.size() == 1 &&
 							arguments.get(0).isEmpty())) {
 				doubt(via, ARGUMENT_COUNT);
 			}
@@ -551,22 +525,22 @@ final class Preprocessor {
 			invocations.add(next - 1);
 		}
 		use(piece, MACRO);
-		if (macro.pastes) {
+		if (macro.pastes()) {
 			doubt(via, PASTING);
 			return;
 		}
-		if (macro.guess) {
+		if (macro.guess()) {
 			guessedMacro(via);
 		}
-		hide = new Hide(macro.name, hide);
+		hide = new Hide(macro.name(), hide);
 		List<Piece> result = new ArrayList<>();
 		// Each argument with its own macros expanded, once.
 		List<List<Piece>> expanded = new ArrayList<>();
-		for (int k = 0; k < macro.body.length; ++k) {
-			int parameter = macro.kinds[k] == RawTokens.NAME
-					? macro.parameter(macro.body[k]) : -1;
+		for (int k = 0; k < macro.body().length; ++k) {
+			int parameter = macro.kinds()[k] == RawTokens.NAME
+					? macro.parameter(macro.body()[k]) : -1;
 			if (parameter < 0) {
-				result.add(new Piece(macro.body[k], macro.kinds[k], -1, macro,
+				result.add(new Piece(macro.body()[k], macro.kinds()[k], -1, macro,
 						k, via, hide));
 			} else if (parameter < arguments.size()) {
 				while (expanded.size() <= parameter) {
@@ -582,7 +556,7 @@ final class Preprocessor {
 				charge(expanded.get(parameter).size());
 			}
 		}
-		charge(macro.body.length);
+		charge(macro.body().length);
 		for (int k = result.size() - 1; k >= 0; --k) {
 			input.addFirst(result.get(k));
 		}
@@ -596,7 +570,7 @@ final class Preprocessor {
 		if (piece.raw >= 0) {
 			out.add(piece.symbol, piece.kind, piece.raw, piece.via);
 		} else {
-			out.add(piece.symbol, piece.kind, piece.macro.name, piece.index,
+			out.add(piece.symbol, piece.kind, piece.macro.name(), piece.index,
 					piece.via);
 		}
 		compiled(piece.symbol);
@@ -710,7 +684,7 @@ final class Preprocessor {
 			if (!joined) {
 				Macro macro = raw.kind[i] == RawTokens.NAME ? env.macro(symbol)
 						: null;
-				joined = macro != null && macro.function;
+				joined = macro != null && macro.function();
 				parens = 0;
 			} else if (symbol == Words.LEFT_PAREN) {
 				++parens;
@@ -865,9 +839,9 @@ final class Preprocessor {
 		} else if (language || name.startsWith("GL_")) {
 			use(at, at, 0, LANGUAGE);
 		} else {
-			use(at, at, 0, outside || (known != null && known.guess) ? GUESS : 0);
+			use(at, at, 0, outside || (known != null && known.guess()) ? GUESS : 0);
 		}
-		if (known != null && known.guess) {
+		if (known != null && known.guess()) {
 			return null;
 		}
 		if (env.macro(symbol) != null || language) {

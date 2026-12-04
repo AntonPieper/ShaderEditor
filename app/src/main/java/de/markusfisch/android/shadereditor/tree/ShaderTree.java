@@ -111,7 +111,7 @@ public final class ShaderTree {
 			int before) {
 		int[] line = inForce(pieces, name, k, before);
 		return line == null ? null : new int[]{line[0],
-				pieces[line[0]].definitions[line[1]].bodyAt + index, line[2]};
+				pieces[line[0]].definitions[line[1]].bodyAt() + index, line[2]};
 	}
 
 	/**
@@ -127,13 +127,13 @@ public final class ShaderTree {
 			Macro[] definitions = pieces[j].definitions;
 			for (int d = definitions.length; d-- > 0; ) {
 				Macro macro = definitions[d];
-				if (macro.name != name || macro.nameAt >= before) {
+				if (macro.name() != name || macro.nameAt() >= before) {
 					continue;
 				} else if (!macro.isDefined()) {
 					return null;
 				}
-				guess |= macro.guess ? 1 : 0;
-				if (macro.bodyAt >= 0) {
+				guess |= macro.guess() ? 1 : 0;
+				if (macro.bodyAt() >= 0) {
 					return new int[]{j, d, guess};
 				}
 				// A guess has the text of the line before it.
@@ -142,8 +142,19 @@ public final class ShaderTree {
 		return null;
 	}
 
-	/** What a name means at one of the places where it is compiled. */
-	public static final class Meaning {
+	/**
+	 * What a name means at one of the places where it is compiled: for
+	 * DECLARED, the declaration from start to end of the text; for
+	 * MACRO, the name of its #define. guess says whether it stands in a
+	 * conditional that could not be decided, so that a driver may
+	 * compile something else there, or a macro on the way was left as
+	 * written for the budget. For DECLARED, orLanguage says whether it
+	 * is a call that means this function of the shader or the one of
+	 * the language that has its name, and global whether it is a
+	 * variable outside every function.
+	 */
+	public record Meaning(Kind kind, int start, int end, boolean guess,
+			boolean orLanguage, boolean global) {
 		public enum Kind {
 			/** A declaration, from start to end of the text. */
 			DECLARED,
@@ -163,35 +174,8 @@ public final class ShaderTree {
 			NOT_COMPILED
 		}
 
-		public final Kind kind;
-		public final int start;
-		public final int end;
-		/**
-		 * Whether it stands in a conditional that could not be decided,
-		 * so that a driver may compile something else there; or a
-		 * macro on the way was left as written for the budget.
-		 */
-		public final boolean guess;
-		/**
-		 * For DECLARED: whether it is a call that means this function
-		 * of the shader or the one of the language that has its name.
-		 */
-		public final boolean orLanguage;
-		/** For DECLARED: whether it is a variable outside every function. */
-		public final boolean global;
-
 		Meaning(Kind kind, int start, int end, boolean guess) {
 			this(kind, start, end, guess, false, false);
-		}
-
-		Meaning(Kind kind, int start, int end, boolean guess,
-				boolean orLanguage, boolean global) {
-			this.kind = kind;
-			this.start = start;
-			this.end = end;
-			this.guess = guess;
-			this.orLanguage = orLanguage;
-			this.global = global;
 		}
 	}
 
@@ -527,24 +511,24 @@ public final class ShaderTree {
 		for (int d = 0; d < piece.definitions.length &&
 				!raw.is(r, RawTokens.OFF); ++d) {
 			Macro macro = piece.definitions[d];
-			if (macro.nameAt == r) {
+			if (macro.nameAt() == r) {
 				// The name of a #define line is the macro; that of an
 				// #undef line, the macro it ends.
-				meanings.add(macro(macro.bodyAt >= 0 ? new int[]{k, d, 0}
-						: inForce(pieces, macro.name, k, r), guess));
+				meanings.add(macro(macro.bodyAt() >= 0 ? new int[]{k, d, 0}
+						: inForce(pieces, macro.name(), k, r), guess));
 				return meanings;
-			} else if (macro.bodyAt >= 0 && r >= macro.bodyAt &&
-					r < macro.bodyAt + macro.body.length) {
+			} else if (macro.bodyAt() >= 0 && r >= macro.bodyAt() &&
+					r < macro.bodyAt() + macro.body().length) {
 				in = macro;
 			}
 		}
 		// What is written there is read in this piece; or, in the text
 		// of a macro, up to the line that ends or replaces the macro.
-		int where = in == null ? r : -1 - in.name;
-		int index = in == null ? 0 : r - in.bodyAt;
+		int where = in == null ? r : -1 - in.name();
+		int index = in == null ? 0 : r - in.bodyAt();
 		int last = k;
 		int lastAt = Integer.MAX_VALUE;
-		boolean guessed = in != null && in.guess;
+		boolean guessed = in != null && in.guess();
 		// Whether what ends the text is only a guess.
 		boolean ends = false;
 		if (in != null) {
@@ -552,11 +536,11 @@ public final class ShaderTree {
 			search:
 			for (int j = k; j < pieces.length; ++j) {
 				for (Macro macro : pieces[j].definitions) {
-					if (macro.name == in.name && (j > k || macro.nameAt > in.nameAt) &&
-							(macro.bodyAt >= 0 || !macro.isDefined())) {
+					if (macro.name() == in.name() && (j > k || macro.nameAt() > in.nameAt()) &&
+							(macro.bodyAt() >= 0 || !macro.isDefined())) {
 						last = j;
-						lastAt = macro.nameAt;
-						ends = macro.guess;
+						lastAt = macro.nameAt();
+						ends = macro.guess();
 						break search;
 					}
 				}
@@ -564,14 +548,14 @@ public final class ShaderTree {
 		}
 		for (int j = k; j <= last; ++j) {
 			Piece read = pieces[j];
-			int from = in != null && j == k ? in.nameAt : -1;
+			int from = in != null && j == k ? in.nameAt() : -1;
 			int to = j == last ? lastAt : Integer.MAX_VALUE;
 			CompiledTokens tokens = read.tokens;
 			for (int i = 0; i < tokens.size; ++i) {
 				int t = tokens.raw[i];
 				int at = tokens.via[i] >= 0 ? tokens.via[i] : t;
 				if (at > from && at < to && (t >= 0 ? t == where : in != null &&
-						tokens.macro[-1 - t] == in.name &&
+						tokens.macro[-1 - t] == in.name() &&
 						tokens.bodyIndex[-1 - t] == index)) {
 					compiled(j, i, guessed || read.raw.is(at, RawTokens.UNDECIDED) ||
 							doubted(read, at), meanings);
@@ -587,7 +571,7 @@ public final class ShaderTree {
 				boolean used = guessed || (as & Preprocessor.GUESS) != 0;
 				meanings.add((as & Preprocessor.MACRO) != 0
 						? macro(inForce(pieces, in == null ? raw.symbol[r]
-								: in.body[index], j, at), used)
+								: in.body()[index], j, at), used)
 						: new Meaning((as & Preprocessor.LANGUAGE) != 0
 								? Meaning.Kind.LANGUAGE
 								: Meaning.Kind.NOT_DECLARED, 0, 0, used));
@@ -608,16 +592,7 @@ public final class ShaderTree {
 	 * #extension. A name that goes on behind a line continuation is
 	 * written from its first character to its last.
 	 */
-	public static final class Reference {
-		public final int start;
-		public final int end;
-		public final Meaning meaning;
-
-		Reference(int start, int end, Meaning meaning) {
-			this.start = start;
-			this.end = end;
-			this.meaning = meaning;
-		}
+	public record Reference(int start, int end, Meaning meaning) {
 	}
 
 	/**
@@ -686,8 +661,8 @@ public final class ShaderTree {
 						directive == Words.ELIF || directive == Words.IFDEF ||
 						directive == Words.IFNDEF || directive == Words.LINE;
 				for (Macro m : pieces[k].definitions) {
-					macro |= m.nameAt == r || (m.bodyAt >= 0 &&
-							r >= m.bodyAt && r < m.bodyAt + m.body.length);
+					macro |= m.nameAt() == r || (m.bodyAt() >= 0 &&
+							r >= m.bodyAt() && r < m.bodyAt() + m.body().length);
 				}
 				refer(new int[]{k, r}, macro || !raw.is(r, RawTokens.DIRECTIVE) ||
 						raw.is(r, RawTokens.OFF) ? meanings(starts[k] + raw.start[r])
@@ -774,12 +749,12 @@ public final class ShaderTree {
 			return new Meaning(Meaning.Kind.NOT_COMPILED, 0, 0, guess);
 		}
 		// A #define like the one in force goes on with its macro.
-		for (int[] was; (was = inForce(pieces, name(line).name, line[0],
-				name(line).nameAt)) != null && name(was).expandsAs(name(line)); ) {
+		for (int[] was; (was = inForce(pieces, name(line).name(), line[0],
+				name(line).nameAt())) != null && name(was).expandsAs(name(line)); ) {
 			line = new int[]{was[0], was[1], line[2] | was[2]};
 		}
 		RawTokens raw = pieces[line[0]].raw;
-		int name = pieces[line[0]].definitions[line[1]].nameAt;
+		int name = pieces[line[0]].definitions[line[1]].nameAt();
 		return new Meaning(Meaning.Kind.MACRO, starts[line[0]] + raw.start[name],
 				starts[line[0]] + raw.end[name], guess || line[2] != 0);
 	}
@@ -843,10 +818,10 @@ public final class ShaderTree {
 		Map<String, String> macros = new HashMap<>();
 		for (Piece piece : pieces) {
 			for (Macro macro : piece.definitions) {
-				String name = symbols.name(macro.name);
-				if (macro.body != null && macro.body.length == 1 &&
-						macro.kinds[0] == RawTokens.NAME) {
-					macros.put(name, symbols.name(macro.body[0]));
+				String name = symbols.name(macro.name());
+				if (macro.body() != null && macro.body().length == 1 &&
+						macro.kinds()[0] == RawTokens.NAME) {
+					macros.put(name, symbols.name(macro.body()[0]));
 				} else {
 					macros.remove(name);
 				}
@@ -883,11 +858,11 @@ public final class ShaderTree {
 			Piece piece = pieces[k];
 			int base = starts[k];
 			for (Macro macro : piece.definitions) {
-				String name = piece.symbols.name(macro.name);
+				String name = piece.symbols.name(macro.name());
 				Integer from = macros.get(name);
-				int at = base + piece.raw.end[macro.nameAt];
+				int at = base + piece.raw.end[macro.nameAt()];
 				// An #undef that may not be compiled leaves it.
-				if (from != null && (macro.isDefined() || !macro.guess)) {
+				if (from != null && (macro.isDefined() || !macro.guess())) {
 					macros.remove(name);
 					out.declare(name, from, at, false);
 				}
@@ -1044,7 +1019,7 @@ public final class ShaderTree {
 						++passed) {
 					for (Macro macro : old.pieces[passed].definitions) {
 						oldEnv.define(macro);
-						touched.add(macro.name);
+						touched.add(macro.name());
 					}
 				}
 				if (passed < old.pieces.length && old.starts[passed] == was) {
@@ -1081,7 +1056,7 @@ public final class ShaderTree {
 			if (piece == null) {
 				piece = readPiece(text, at, symbols, env, budget);
 				for (Macro macro : piece.definitions) {
-					touched.add(macro.name);
+					touched.add(macro.name());
 				}
 			} else {
 				env.pass(piece);
@@ -1103,8 +1078,8 @@ public final class ShaderTree {
 			boolean same = now != null && now.isDefined()
 					? now.expandsAs(then)
 					: (then == null || !then.isDefined()) &&
-							(now != null && now.guess) ==
-									(then != null && then.guess);
+							(now != null && now.guess()) ==
+									(then != null && then.guess());
 			if (!same) {
 				return false;
 			}

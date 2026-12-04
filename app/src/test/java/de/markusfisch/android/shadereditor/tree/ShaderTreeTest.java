@@ -185,14 +185,14 @@ public class ShaderTreeTest {
 				invocations.append(' ').append(p.invocations[i] + raws);
 			}
 			for (Macro m : p.definitions) {
-				macros.append(' ').append(s.name(m.name)).append(m.function)
-						.append(m.guess).append(m.nameAt + raws).append(':')
-						.append(m.bodyAt < 0 ? -1 : m.bodyAt + raws).append('(');
-				for (int i = 0; m.isDefined() && i < m.parameters.length; ++i) {
-					macros.append(s.name(m.parameters[i])).append(',');
+				macros.append(' ').append(s.name(m.name())).append(m.function())
+						.append(m.guess()).append(m.nameAt() + raws).append(':')
+						.append(m.bodyAt() < 0 ? -1 : m.bodyAt() + raws).append('(');
+				for (int i = 0; m.isDefined() && i < m.parameters().length; ++i) {
+					macros.append(s.name(m.parameters()[i])).append(',');
 				}
-				for (int i = 0; m.isDefined() && i < m.body.length; ++i) {
-					macros.append(' ').append(s.name(m.body[i])).append(m.kinds[i]);
+				for (int i = 0; m.isDefined() && i < m.body().length; ++i) {
+					macros.append(' ').append(s.name(m.body()[i])).append(m.kinds()[i]);
 				}
 			}
 			cost += p.cost;
@@ -406,7 +406,7 @@ public class ShaderTreeTest {
 				"float b = max(vec3(1.0)) + max(1.0, 2.0);\n";
 		tree = ShaderTree.read(max);
 		ShaderTree.Meaning one = tree.meanings(max.indexOf("max(vec3(")).get(0);
-		assertTrue(one.orLanguage && one.start == 6);
+		assertTrue(one.orLanguage() && one.start() == 6);
 		assertEquals("LANGUAGE", meanings(tree, max.indexOf("max(1.0")));
 		// Two lines that define the same: a name in the text of each is
 		// compiled where that line is in force, and the name declared
@@ -453,7 +453,7 @@ public class ShaderTreeTest {
 		assertEquals("LANGUAGE", meanings(tree, text.indexOf("__VERSION__")));
 		text = "#if __FILE__ == 4\n#endif\n";
 		ShaderTree.Meaning file = ShaderTree.read(text).meanings(5).get(0);
-		assertTrue(file.kind == ShaderTree.Meaning.Kind.LANGUAGE && !file.guess);
+		assertTrue(file.kind() == ShaderTree.Meaning.Kind.LANGUAGE && !file.guess());
 	}
 
 	@Test
@@ -493,22 +493,22 @@ public class ShaderTreeTest {
 				"return shade;\n}\nfloat g() { return shade; }\n";
 		ShaderTree tree = ShaderTree.read(text);
 		ShaderTree.Meaning in = tree.meanings(text.indexOf("shade;\n}")).get(0);
-		assertTrue(in.guess && in.start == text.indexOf("shade"));
-		assertFalse(tree.meanings(text.indexOf("shade; }")).get(0).guess);
+		assertTrue(in.guess() && in.start() == text.indexOf("shade"));
+		assertFalse(tree.meanings(text.indexOf("shade; }")).get(0).guess());
 		// An arm whose braces do not match may declare for all that follows.
 		tree = ShaderTree.read(text.replace("float shade = 0.5;",
 				"float shade = 0.5; }\nfloat h() {"));
-		assertTrue(tree.meanings(text.indexOf("shade; }") + 14).get(0).guess);
+		assertTrue(tree.meanings(text.indexOf("shade; }") + 14).get(0).guess());
 		// What a macro in a guessed line gives is a guess where it is used.
 		text = "#define PICK red\n#ifdef GL_X\n#undef PICK\n#define PICK green\n" +
 				"#endif\nfloat red, green, a = PICK;\n";
 		ShaderTree.Meaning pick = ShaderTree.read(text).meanings(
 				text.indexOf("PICK;")).get(0);
-		assertTrue(pick.guess && pick.start == text.indexOf("PICK red"));
+		assertTrue(pick.guess() && pick.start() == text.indexOf("PICK red"));
 		// And so is what its text means there.
 		ShaderTree.Meaning red = ShaderTree.read(text).meanings(
 				text.indexOf("red\n")).get(0);
-		assertTrue(red.guess && red.start == text.indexOf("red,"));
+		assertTrue(red.guess() && red.start() == text.indexOf("red,"));
 		// An arm that is compiled for a guess ends a macro: behind it
 		// the name may be the macro or not, and its text may be
 		// compiled or not.
@@ -516,18 +516,18 @@ public class ShaderTreeTest {
 				"#endif\nfloat b = M;\n";
 		ShaderTree.Meaning m = ShaderTree.read(text).meanings(
 				text.indexOf("M;")).get(0);
-		assertTrue(m.guess && m.start == text.indexOf("M,"));
+		assertTrue(m.guess() && m.start() == text.indexOf("M,"));
 		m = ShaderTree.read(text).meanings(text.indexOf("a\n")).get(0);
-		assertTrue(m.guess && m.kind == ShaderTree.Meaning.Kind.NOT_COMPILED);
+		assertTrue(m.guess() && m.kind() == ShaderTree.Meaning.Kind.NOT_COMPILED);
 		// A driver may define a name with two underscores: what hangs
 		// on it is a guess. What an include guard guards is none.
 		text = "#ifndef __FAST__\nfloat slow;\n#endif\nfloat a = slow;\n";
 		ShaderTree.Meaning slow = ShaderTree.read(text).meanings(
 				text.indexOf("slow;\n", 30)).get(0);
-		assertTrue(slow.guess && slow.start == text.indexOf("slow"));
+		assertTrue(slow.guess() && slow.start() == text.indexOf("slow"));
 		text = text.replace("__\n", "__\n#define __FAST__\n");
 		slow = ShaderTree.read(text).meanings(text.indexOf("slow;\n", 50)).get(0);
-		assertTrue(!slow.guess && slow.start == text.indexOf("slow"));
+		assertTrue(!slow.guess() && slow.start() == text.indexOf("slow"));
 		assertEquals("NOT_DECLARED", meanings(ShaderTree.read(text), 10));
 		assertEquals("MACRO " + text.indexOf("__FAST__", 12), meanings(
 				ShaderTree.read(text + "#ifdef __FAST__\n"), text.length() + 8));
@@ -536,9 +536,9 @@ public class ShaderTreeTest {
 	private static String meanings(ShaderTree tree, int offset) {
 		StringBuilder sb = new StringBuilder();
 		for (ShaderTree.Meaning meaning : tree.meanings(offset)) {
-			sb.append(sb.length() > 0 ? ", " : "").append(meaning.kind);
-			if (meaning.end > 0) {
-				sb.append(' ').append(meaning.start);
+			sb.append(sb.length() > 0 ? ", " : "").append(meaning.kind());
+			if (meaning.end() > 0) {
+				sb.append(' ').append(meaning.start());
 			}
 		}
 		return sb.toString();
@@ -602,7 +602,7 @@ public class ShaderTreeTest {
 		String left = big + "float v, w;\n#define v w\nfloat b = v;\n";
 		ShaderTree.Meaning v = ShaderTree.read(left).meanings(
 				left.indexOf("v;\n")).get(0);
-		assertTrue(v.guess && v.start == left.indexOf("v,"));
+		assertTrue(v.guess() && v.start() == left.indexOf("v,"));
 		int at = macros.length() + 1;
 		// With less used before it, the tenth is expanded too.
 		ShaderTree less = tree.edit(small, at, at + 1, at + 1);
