@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.fragment;
 
 import android.graphics.Typeface;
 import android.os.Bundle;
+import android.text.Editable;
 import android.util.TypedValue;
 import android.view.View;
 
@@ -12,6 +13,7 @@ import java.util.List;
 
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.editor.EditCommands;
 import de.markusfisch.android.shadereditor.preference.Preferences;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
@@ -119,6 +121,22 @@ final class EditTextSourceEditor implements SourceEditor {
 	@Override
 	public void insert(@NonNull CharSequence text) {
 		shaderEditor.insert(text);
+	}
+
+	// The rest of the name behind the caret goes too, as a keyboard's
+	// suggestion takes it: selected, the insert replaces it.
+	@Override
+	public void complete(@NonNull String word, int typed) {
+		Editable e = shaderEditor.getText();
+		int head = shaderEditor.getSelectionStart();
+		if (typed < 1 || head != shaderEditor.getSelectionEnd() || e == null) {
+			SourceEditor.super.complete(word, typed);
+			return;
+		}
+		shaderEditor.setSelection(head, EditCommands.nameEnd(e, head));
+		SourceEditor.super.complete(word, typed);
+		// The replace keeps the selection's start; the caret goes behind.
+		shaderEditor.setSelection(head + word.length() - typed);
 	}
 
 	@Override

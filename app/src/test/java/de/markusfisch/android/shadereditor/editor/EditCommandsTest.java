@@ -1,6 +1,8 @@
 package de.markusfisch.android.shadereditor.editor;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -324,6 +326,59 @@ public class EditCommandsTest {
 		document.redo();
 		assertEquals(4, changes[0]);
 		assertEquals("a\n".repeat(1000), document.text().toString());
+	}
+
+	@Test
+	public void completionReplacesTheWholeName() {
+		// Mid-word, as a keyboard's suggestion: the rest goes too.
+		assertCompleted("x = zzSecond| + 1.;", "x = zzSe|cond + 1.;",
+				"zzSecond", 4);
+		assertCompleted("zzSecond|", "zzSe|cnd", "zzSecond", 4);
+		// At the word's end, unchanged.
+		assertCompleted("x = zzSecond| + 1.;", "x = zzSe| + 1.;",
+				"zzSecond", 4);
+		// A function's "(" is not doubled.
+		assertCompleted("zzFoo(|", "zzF|oo", "zzFoo(", 3);
+		assertCompleted("zzFoo|(1.)", "zzF|oo(1.)", "zzFoo(", 3);
+		assertCompleted("zzFoo|(1.)", "zzF|(1.)", "zzFoo(", 3);
+		// The name ends the line.
+		assertCompleted("zzFoo(|\nzz", "zzF|oo\nzz", "zzFoo(", 3);
+	}
+
+	@Test
+	public void completionLeavesWhatItCannotReplace() {
+		// A selection, nothing typed, or other text before the caret.
+		for (String state : new String[]{"zz^Se|cond", "|zzSecond",
+				"zzX|cond"}) {
+			Document document = documentOf(state);
+			assertFalse(new EditCommands(document).complete(
+					"zzSecond", state.startsWith("|") ? 0 : 2));
+			assertEquals(state, stateOf(document));
+		}
+	}
+
+	@Test
+	public void nameEndStopsAtTheFirstOtherCharacter() {
+		assertEquals(11, EditCommands.nameEnd("vec4(zz_S1c);", 5));
+		assertEquals(4, EditCommands.nameEnd("vec4(zz", 4));
+		assertEquals(7, EditCommands.nameEnd("vec4(zz", 7));
+	}
+
+	@Test
+	public void completionIsOneUndoStep() {
+		Document document = documentOf("zzS|co");
+		document.type(3, 3, Text.of("e"));
+		new EditCommands(document).complete("zzSecond", 4);
+		assertEquals("zzSecond|", stateOf(document));
+		document.undo();
+		assertEquals("zzSe|co", stateOf(document));
+	}
+
+	private static void assertCompleted(String expected, String state,
+			String word, int typed) {
+		Document document = documentOf(state);
+		assertTrue(new EditCommands(document).complete(word, typed));
+		assertEquals(expected, stateOf(document));
 	}
 
 	// Returns a document of state: '|' marks the head of the selection
