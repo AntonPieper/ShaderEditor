@@ -855,6 +855,127 @@ public final class ShaderTree {
 		return macros;
 	}
 
+	/** Is told the names a text declares, see {@link #declarations}. */
+	public interface Declarations {
+		/**
+		 * The compiler sees name from offset from up to offset to of
+		 * the text; function says whether it names a function.
+		 */
+		void declare(String name, int from, int to, boolean function);
+	}
+
+	/**
+	 * Tells out every name the text declares and where the compiler
+	 * sees it: from where the steps the parser wrote, walked in order
+	 * as {@link Meanings} does, have read the declaration and every
+	 * name before it, to the end of the scope that holds it. So a
+	 * variable is seen behind its initializer, and a macro from its
+	 * name in the #define line to an #undef line. What an arm that is
+	 * off declares is not read, so it is not told; but every name of
+	 * an arm a driver may compile is ({@link Preprocessor#maybe}).
+	 */
+	public void declarations(Declarations out) {
+		Map<String, Integer> macros = new HashMap<>();
+		Ints ends = new Ints();
+		List<String> fields = new ArrayList<>();
+		int read = 0;
+		for (int k = 0; k < pieces.length; ++k) {
+			Piece piece = pieces[k];
+			int base = starts[k];
+			for (Macro macro : piece.definitions) {
+				String name = piece.symbols.name(macro.name);
+				Integer from = macros.get(name);
+				int at = base + piece.raw.end[macro.nameAt];
+				// An #undef that may not be compiled leaves it.
+				if (from != null && (macro.isDefined() || !macro.guess)) {
+					macros.remove(name);
+					out.declare(name, from, at, false);
+				}
+				if (macro.isDefined()) {
+					macros.put(name, at);
+				}
+			}
+			Names steps = piece.names;
+			// One step more than there are: the end of the piece.
+			for (int i = 0, m = 0; i <= steps.size; ++i) {
+				byte step = i < steps.size ? steps.step[i] : 0;
+				int a = i < steps.size ? steps.a[i] : -1;
+				int end = ends.size > 0 ? ends.at[ends.size - 1] : Integer.MAX_VALUE;
+				// What an arm a driver may compile before the token of
+				// the step may declare; with unmatched braces, for all
+				// that follows (Preprocessor.maybe).
+				int before = i == steps.size ? Integer.MAX_VALUE
+						: step <= Names.CLOSE ? steps.b[i] : step == Names.END ||
+						step == Names.EITHER || step == Names.PARAMETERS ? -1 : a;
+				for (; m < piece.maybe.length && piece.maybe[m] <= before; m += 2) {
+					int name = piece.maybe[m + 1], at = piece.maybe[m];
+					if (Math.min(name, ~name) != Preprocessor.ANYTHING) {
+						out.declare(symbols.name(Math.max(name, ~name)),
+								at > 0 ? base + end(piece, at - 1) : base,
+								name < 0 ? Integer.MAX_VALUE : end, false);
+					}
+				}
+				if (step == Names.OPEN) {
+					int close = a > i ? steps.b[a] : -1;
+					int next = close + 1;
+					int[] symbol = piece.tokens.symbol;
+					int version = piece.versionAfter;
+					// A function or a block whose "}" is missing goes on
+					// up to the end of the text, or to the end of the word
+					// it ends at: one that only starts an item outside
+					// functions, as "in" does while "int" is typed, or the
+					// type of a function's head, as "r" in front of
+					// "length(p)". An unbraced body ends at its ";".
+					boolean missing = close >= 0 && symbol[close] != Words.RIGHT_BRACE &&
+							(ends.size == 0 || steps.b[i] < close &&
+									symbol[steps.b[i]] == Words.LEFT_BRACE) &&
+							(next >= piece.tokens.size ? k == pieces.length - 1
+									: (Words.cls(symbol[next], version) & Words.TOP) != 0 ||
+									(next + 2 < piece.tokens.size &&
+											(Words.cls(symbol[next], version) & ~Words.TYPE) == 0 &&
+											Words.cls(symbol[next + 1], version) == 0 &&
+											symbol[next + 2] == Words.LEFT_PAREN));
+					ends.add(close < 0 || (missing && next == piece.tokens.size)
+							? Integer.MAX_VALUE : base + end(piece, missing ? next : close));
+				} else if (step == Names.CLOSE) {
+					--ends.size;
+				} else if (step == Names.STRUCT || step == Names.BLOCK) {
+					fields.clear();
+				}
+				// The fields of a block without an instance are variables.
+				for (int f = 0; step == Names.END && steps.b[i] == 1 &&
+						f < fields.size(); ++f) {
+					out.declare(fields.get(f), read, end, false);
+				}
+				if (a < 0 || step <= Names.CLOSE || step == Names.END ||
+						step == Names.EITHER || step == Names.PARAMETERS) {
+					continue;
+				}
+				read = Math.max(read, base + end(piece, a));
+				if (step == Names.FIELD) {
+					fields.add(piece.spelling(a));
+				} else if (step == Names.VARIABLE || step == Names.STRUCT ||
+						step == Names.FUNCTION) {
+					boolean function = step == Names.FUNCTION;
+					out.declare(piece.spelling(a), read,
+							function ? Integer.MAX_VALUE : end, function);
+				}
+			}
+		}
+		for (Map.Entry<String, Integer> macro : macros.entrySet()) {
+			out.declare(macro.getKey(), macro.getValue(), Integer.MAX_VALUE,
+					false);
+		}
+	}
+
+	// Where compiled token i ends in the text of its piece; one out of
+	// a macro's text where the macro's name does.
+	private static int end(Piece piece, int i) {
+		int raw = piece.tokens.raw[i] >= 0 ? piece.tokens.raw[i]
+				: piece.tokens.via[i];
+		return raw >= 0 ? piece.raw.end[raw] : 0;
+	}
+
 	/** Reads a text. */
 	public static ShaderTree read(CharSequence text) {
 		return read(text.toString(), new Symbols(), null, 0, 0, 0);
@@ -938,6 +1059,7 @@ public final class ShaderTree {
 					if (unchanged && candidate.first == (at == 0) &&
 							candidate.versionBefore == env.version &&
 							env.has(candidate.conditionalsBefore) &&
+							env.included == (passed > 0 && old.pieces[passed - 1].included) &&
 							(same || candidate.needs <= budget) &&
 							sameMacros(env, oldEnv, touched)) {
 						if (was >= oldEnd && (same || old.needs[passed] <= budget)) {

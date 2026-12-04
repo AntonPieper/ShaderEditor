@@ -14,6 +14,8 @@ import java.util.Map;
 public interface Syntax {
 	/** The state the first line of a text starts in. */
 	int TEXT_START = 0;
+	/** How much of the current text a reading of it is alike with. */
+	int CURRENT = Integer.MAX_VALUE;
 
 	/** Receives the words completion offers. */
 	interface Offer {
@@ -65,14 +67,18 @@ public interface Syntax {
 			Offer offer);
 
 	/**
-	 * As {@link #complete}, for a host that knows what is declared
-	 * outside of the text for it: a language that tells types asks it
-	 * what a name of another file is.
+	 * As {@link #complete}, with what {@link #names} read of the text
+	 * the last analysis was of, which begins with the first alike
+	 * characters of the current text ({@link #CURRENT} for all of it),
+	 * and for a host that knows what is declared outside of the text for
+	 * it: a language that tells types asks it what a name of another
+	 * file is.
 	 */
 	default void complete(LexedLine line, int column, int lineStart,
-			Knowledge known, boolean current, List<String> extraWords,
-			Knowledge.Scope outside, Offer offer) {
-		complete(line, column, lineStart, known, current, extraWords, offer);
+			Knowledge known, Names reading, int alike,
+			List<String> extraWords, Knowledge.Scope outside, Offer offer) {
+		complete(line, column, lineStart, known, alike == CURRENT,
+				extraWords, offer);
 	}
 
 	/**

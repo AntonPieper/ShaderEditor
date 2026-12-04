@@ -7,7 +7,6 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -289,21 +288,6 @@ public class GlslLocalsTest {
 	private static String type(String text, GlslExpression.Names names) {
 		GlslStatement s = GlslStatementTest.statement(text);
 		return GlslExpression.type(s, 0, s.size(), names);
-	}
-
-	@Test
-	public void whoReadsNoBodiesHasNoLocals() throws IOException {
-		// The editor release builds ship reads from the tokens of the
-		// whole text: the same declarations, and no body is read.
-		String text = "float d;\nvoid main() {\n\tvec3 d = vec3(1.0);\n}\n";
-		GlslKnowledge whole = GlslDeclarationsTest.released(text);
-		assertEquals("float", whole.at(text.indexOf("d = vec3"), "d").get(0)
-				.type());
-		for (String shader : BundledShaders.read().values()) {
-			assertEquals(GlslKnowledge.of(shader).symbols(),
-					GlslDeclarationsTest.released(shader)
-							.symbols());
-		}
 	}
 
 	@Test

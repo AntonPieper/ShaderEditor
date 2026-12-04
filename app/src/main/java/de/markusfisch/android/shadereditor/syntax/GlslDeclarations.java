@@ -168,7 +168,6 @@ final class GlslDeclarations implements Knowledge.Builder {
 	// characters of text, of which a quarter is for names alone.
 	private final int maxSymbols;
 	private final int maxChars;
-	private final int maxLocals;
 	private final List<Draft> drafts = new ArrayList<>();
 	private final List<Symbol> links = new ArrayList<>();
 	private final Set<String> structs = new HashSet<>();
@@ -260,14 +259,12 @@ final class GlslDeclarations implements Knowledge.Builder {
 	private final int[] braceLines = new int[MAX_NESTING];
 
 	/**
-	 * A reader that keeps at most maxSymbols declarations and maxLocals
-	 * locals with maxChars characters; with no locals asked for, bodies
-	 * are passed over but for their braces.
+	 * A reader that keeps at most maxSymbols declarations and as many
+	 * locals with maxChars characters.
 	 */
-	GlslDeclarations(int maxSymbols, int maxChars, int maxLocals) {
+	GlslDeclarations(int maxSymbols, int maxChars) {
 		this.maxSymbols = maxSymbols;
 		this.maxChars = maxChars;
-		this.maxLocals = maxLocals;
 	}
 
 	@Override
@@ -693,9 +690,7 @@ final class GlslDeclarations implements Knowledge.Builder {
 			head.clear();
 		}
 		if (mode == Mode.BODY) {
-			if (maxLocals > 0) {
-				local(line, lineStart, start, end, kind, c, word);
-			}
+			local(line, lineStart, start, end, kind, c, word);
 			body(c, lineStart + end);
 		} else {
 			top(line, lineStart, start, end, kind, c, word, lineFirst);
@@ -908,22 +903,20 @@ final class GlslDeclarations implements Knowledge.Builder {
 		}
 		mode = Mode.BODY;
 		braces = 1;
-		if (maxLocals > 0) {
-			// The body is a block, and the parameters are its first
-			// locals: as the head declared them, whatever the budget
-			// left of them in the symbol.
-			frames = 0;
-			untracked = 0;
-			parens = 0;
-			local = Local.START;
-			push(BLOCK, SUBSTATEMENT);
-			for (int i = 0, n = parameters.size(); i < n; ++i) {
-				Symbol parameter = parameters.get(i);
-				if (!parameter.name().isEmpty()) {
-					addLocal(parameter.name(), Kind.PARAMETER,
-							parameter.type(), parameter.start(),
-							parameter.end(), offset);
-				}
+		// The body is a block, and the parameters are its first
+		// locals: as the head declared them, whatever the budget
+		// left of them in the symbol.
+		frames = 0;
+		untracked = 0;
+		parens = 0;
+		local = Local.START;
+		push(BLOCK, SUBSTATEMENT);
+		for (int i = 0, n = parameters.size(); i < n; ++i) {
+			Symbol parameter = parameters.get(i);
+			if (!parameter.name().isEmpty()) {
+				addLocal(parameter.name(), Kind.PARAMETER,
+						parameter.type(), parameter.start(),
+						parameter.end(), offset);
 			}
 		}
 	}
@@ -1221,7 +1214,7 @@ final class GlslDeclarations implements Knowledge.Builder {
 	// before it, so it takes of what they leave.
 	private void addLocal(String name, Kind kind, String type, int start,
 			int end, int from) {
-		if (cut || locals.size() >= maxLocals || name.length() > room()) {
+		if (cut || locals.size() >= maxSymbols || name.length() > room()) {
 			cut = true;
 			return;
 		}
@@ -1257,17 +1250,15 @@ final class GlslDeclarations implements Knowledge.Builder {
 		function = null;
 		mode = Mode.TOP;
 		braces = 0;
-		if (maxLocals > 0) {
-			// Statements that did not end end with the body.
-			unsure |= frames > 1 || local == Local.WORDS ||
-					local == Local.DECLARATION;
-			locals.close(frames > 0 ? frameFirst[0] : locals.size(), offset);
-			frames = 0;
-			untracked = 0;
-			statement.clear();
-			local = Local.START;
-			nesting = 0;
-		}
+		// Statements that did not end end with the body.
+		unsure |= frames > 1 || local == Local.WORDS ||
+				local == Local.DECLARATION;
+		locals.close(frames > 0 ? frameFirst[0] : locals.size(), offset);
+		frames = 0;
+		untracked = 0;
+		statement.clear();
+		local = Local.START;
+		nesting = 0;
 	}
 
 	// ---- What was read --------------------------------------------------

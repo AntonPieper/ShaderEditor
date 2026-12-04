@@ -14,6 +14,7 @@ import de.markusfisch.android.shadereditor.editor.AnalysisScheduler;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.LineStyles;
 import de.markusfisch.android.shadereditor.editor.LineStylesScheduler;
+import de.markusfisch.android.shadereditor.syntax.Syntax;
 
 // The background work for the document a CodeView shows, on one thread that
 // ends when it has nothing to do: the continuations of its line styles, and its
@@ -64,6 +65,13 @@ final class DocumentWork {
 		return analysisScheduler != null
 				? analysisScheduler.latest()
 				: Analysis.NONE;
+	}
+
+	// See AnalysisScheduler.alike.
+	int alike() {
+		return analysisScheduler != null
+				? analysisScheduler.alike()
+				: Syntax.CURRENT;
 	}
 
 	// Results still on their way are dropped.

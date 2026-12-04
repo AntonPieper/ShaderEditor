@@ -104,6 +104,11 @@ public final class Analysis {
 		return knowledge;
 	}
 
+	// What the syntax read of the text (Syntax.names), for completion.
+	public Syntax.Names reading() {
+		return reading;
+	}
+
 	// The colours names have by spelling (Syntax.names); the same map as the
 	// analysis before had while they stay the same.
 	public Map<String, Style> names() {

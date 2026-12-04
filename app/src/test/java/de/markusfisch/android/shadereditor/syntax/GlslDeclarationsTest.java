@@ -524,54 +524,11 @@ public class GlslDeclarationsTest {
 		}
 	}
 
-	// The old editor has the tokens of the whole text and reads from
-	// them: the same as from the lines.
+	// Lines that end in "\r\n" have the same names.
 	@Test
-	public void readsFromTheTokensOfTheWholeText() throws IOException {
-		List<String> texts = new ArrayList<>(BundledShaders.read().values());
-		texts.addAll(Arrays.asList("", "\n\n", "/* open\n\nfloat x;",
-				"/* a\n\n b */\nfloat x; // behind\n",
-				"// one \\\n two\nfloat x;\n",
-				"#define A(x) \\\n\tx + \\\n\t1 // doc\nfloat y;\n",
-				"#define B /* over\nlines */ float z;\n",
-				"#if 0\nfloat hidden;\n#else\nfloat shown;\n#endif",
-				"struct S {\n\tfloat a;\n};\nS f(S s) {\n\treturn s;\n}"));
-		Random random = new Random(7);
-		for (int i = 0, n = texts.size(); i < n; ++i) {
-			String text = texts.get(i);
-			for (int k = 0; k < 20 && text.length() > 0; ++k) {
-				int at = random.nextInt(text.length());
-				texts.add(text.substring(0, at) + (k % 2 == 0 ? ""
-						: "/*") + text.substring(at + 1));
-			}
-		}
-		for (String text : texts) {
-			GlslKnowledge lines = GlslKnowledge.of(text);
-			GlslKnowledge whole = released(text);
-			assertEquals(text, lines.symbols(), whole.symbols());
-			assertEquals(text, lines.links(), whole.links());
-			assertEquals(text, Arrays.toString(lines.folds()),
-					Arrays.toString(whole.folds()));
-		}
-		// Lines that end in "\r\n" have the same names.
+	public void readsLinesThatEndInCarriageReturns() {
 		assertEquals(outline("uniform float a; // A.\nvoid main() {\n}\n"),
-				whole("uniform float a; // A.\r\nvoid main() {\r\n}\r\n"));
-	}
-
-	/** The knowledge the release editor has of text: no locals. */
-	static GlslKnowledge released(String text) {
-		Knowledge.Builder builder = GlslKnowledge.outline();
-		GlslSyntax.lex(text, Syntax.TEXT_START, 0, builder);
-		return (GlslKnowledge) builder.build();
-	}
-
-	private static List<String> whole(String text) {
-		List<String> list = new ArrayList<>();
-		for (Symbol symbol : released(text)
-				.symbols()) {
-			list.add(symbol.kind() + " " + symbol.name());
-		}
-		return list;
+				outline("uniform float a; // A.\r\nvoid main() {\r\n}\r\n"));
 	}
 
 	// Any text gives symbols that lie in it.

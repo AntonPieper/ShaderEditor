@@ -22,6 +22,8 @@ final class Environment {
 
 	/** 100 until a #version line says another. */
 	int version = 100;
+	/** Whether an #include line was compiled: it may define any name. */
+	boolean included;
 	/** How many conditionals are open, and how many of them are undecided. */
 	int open;
 	int undecided;
@@ -67,9 +69,8 @@ final class Environment {
 	}
 
 	void replace(int conditional) {
-		undecided += ((conditional & UNDECIDED) != 0 ? 1 : 0) -
-				((top() & UNDECIDED) != 0 ? 1 : 0);
-		conditionals[open - 1] = (byte) conditional;
+		pop();
+		push(conditional);
 	}
 
 	void pop() {
@@ -101,6 +102,7 @@ final class Environment {
 			define(macro);
 		}
 		version = piece.versionAfter;
+		included = piece.included;
 		open = 0;
 		undecided = 0;
 		for (byte conditional : piece.conditionalsAfter) {

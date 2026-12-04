@@ -720,6 +720,11 @@ public class CodeView extends View {
 		return work.latest();
 	}
 
+	// How many characters the text begins with as the analysis's text did.
+	public int getAnalysedAlike() {
+		return work.alike();
+	}
+
 	// True by default; false leaves Tab to move the focus, as the platform
 	// does.
 	public void setTabIndents(boolean tabIndents) {

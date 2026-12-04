@@ -984,10 +984,10 @@ final class CodeViewSourceEditor implements SourceEditor {
 		boolean parentheses = docs != null && styles.syntax() == DATABASE &&
 				(column == line.text().length() ||
 						line.text().charAt(column) != '(');
-		styles.syntax().complete(line, column,
-				lineStart, known,
-				analysis.revision() == document.revision(), extraWords(),
-				scope, (words, position) -> {
+		int alike = view.getAnalysedAlike();
+		styles.syntax().complete(line, column, lineStart, known,
+				analysis.reading(), alike, extraWords(), scope,
+				(words, position) -> {
 					// The call shows behind the keys, not behind words,
 					// nor on a number, which offers to tune it instead:
 					// one thing at the end of the strip.
@@ -999,7 +999,9 @@ final class CodeViewSourceEditor implements SourceEditor {
 					listener.onCompletions(words != GlslCompletion.KEYS &&
 							parentheses && (before < 0 ||
 							line.text().charAt(before) != '.')
-							? withParentheses(words, known)
+							? GlslCompletion.withParentheses(words,
+									analysis.reading(), GlslCompletion.place(
+											caret - position, alike), scope)
 							: words, position);
 				});
 	}
@@ -1173,29 +1175,6 @@ final class CodeViewSourceEditor implements SourceEditor {
 			}
 		}
 		return extraWords;
-	}
-
-	// A function gets its parenthesis whether this file declares it or
-	// a file it includes.
-	@NonNull
-	private List<String> withParentheses(@NonNull List<String> words,
-			@NonNull Knowledge known) {
-		List<String> result = GlslCompletion.withParentheses(words, known);
-		if (outside.isEmpty()) {
-			return result;
-		}
-		for (int i = 0, n = result.size(); i < n; ++i) {
-			String word = result.get(i);
-			if (word.endsWith("(")) {
-				continue;
-			}
-			List<Knowledge.Symbol> found = scope.find(word);
-			if (!found.isEmpty() && found.get(0).kind() ==
-					Knowledge.Kind.FUNCTION) {
-				result.set(i, word + "(");
-			}
-		}
-		return result;
 	}
 
 	// Offers what a line naming files takes at the caret, from its text

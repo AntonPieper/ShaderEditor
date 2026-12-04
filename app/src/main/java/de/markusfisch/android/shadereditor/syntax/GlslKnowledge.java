@@ -22,9 +22,6 @@ public final class GlslKnowledge implements Knowledge {
 	private final int[] folds;
 	// The symbols by name, those of one name in the order of the text.
 	private final Symbol[] byName;
-	// Each name once, sorted, and how many symbols have it.
-	final String[] names;
-	final int[] counts;
 	// For each symbol the last one up to it that is no macro, or -1.
 	private final int[] outer;
 	private final GlslLocals locals;
@@ -53,19 +50,6 @@ public final class GlslKnowledge implements Knowledge {
 		}
 		// The sort is stable, so one name keeps the order of the text.
 		Arrays.sort(byName, (a, b) -> a.name().compareTo(b.name()));
-		String[] names = new String[byName.length];
-		int[] counts = new int[byName.length];
-		int size = 0;
-		for (Symbol symbol : byName) {
-			if (size > 0 && names[size - 1].equals(symbol.name())) {
-				++counts[size - 1];
-			} else {
-				names[size] = symbol.name();
-				counts[size++] = 1;
-			}
-		}
-		this.names = Arrays.copyOf(names, size);
-		this.counts = Arrays.copyOf(counts, size);
 	}
 
 	/**
@@ -73,15 +57,7 @@ public final class GlslKnowledge implements Knowledge {
 	 * {@link Syntax#knowledge}.
 	 */
 	public static Knowledge.Builder builder(int maxSymbols, int maxChars) {
-		return new GlslDeclarations(maxSymbols, maxChars, maxSymbols);
-	}
-
-	/**
-	 * Return a builder of the knowledge of a text that does not know
-	 * locals: bodies are passed over but for their braces.
-	 */
-	public static Knowledge.Builder outline() {
-		return new GlslDeclarations(Integer.MAX_VALUE, Integer.MAX_VALUE, 0);
+		return new GlslDeclarations(maxSymbols, maxChars);
 	}
 
 	/**
@@ -90,7 +66,7 @@ public final class GlslKnowledge implements Knowledge {
 	 */
 	public static GlslKnowledge of(CharSequence text) {
 		GlslDeclarations builder = new GlslDeclarations(Integer.MAX_VALUE,
-				Integer.MAX_VALUE, Integer.MAX_VALUE);
+				Integer.MAX_VALUE);
 		GlslSyntax.lex(text, Syntax.TEXT_START, 0, builder);
 		return builder.build();
 	}
@@ -98,17 +74,6 @@ public final class GlslKnowledge implements Knowledge {
 	@Override
 	public List<Symbol> symbols() {
 		return symbols;
-	}
-
-	/** Return whether a declared function has name. */
-	public boolean isFunction(String name) {
-		for (int i = first(name); i > -1 && i < byName.length &&
-				byName[i].name().equals(name); ++i) {
-			if (byName[i].kind() == Kind.FUNCTION) {
-				return true;
-			}
-		}
-		return false;
 	}
 
 	/**

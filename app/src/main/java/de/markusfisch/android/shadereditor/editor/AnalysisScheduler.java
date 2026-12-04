@@ -30,6 +30,13 @@ public final class AnalysisScheduler {
 	}
 
 	static final int SPACING = 8;
+	// The longest span that alike() reads.
+	private static final int WORD = 400;
+	// What a span may hold: anything that opens or closes no scope, no
+	// comment, no directive and no string. "(" and ")" change scopes
+	// only where "type name (" stands in a function's body, which the
+	// compiler refuses anyway, and the next analysis corrects that.
+	private static final String SPAN = "[^{};#/\"\\\\]*";
 
 	private final Document document;
 	private final long delayMillis;
@@ -40,6 +47,27 @@ public final class AnalysisScheduler {
 	private final Pass pass;
 	private final Runnable start = this::start;
 	private final Document.Listener listener = new Document.Listener() {
+		@Override
+		public void onChange(Document.Change change, Text before) {
+			from = Math.min(from, change.start());
+			tail = Math.min(tail, before.length() - change.start() -
+					change.removed().length());
+			Text now = document.text();
+			// A longer difference is not copied on the main thread,
+			// however large the edit.
+			if (Math.max(now.length(), analysed.length()) - tail - from > WORD) {
+				alike = -1;
+				return;
+			}
+			String was = analysed.substring(from, analysed.length() - tail);
+			String is = now.substring(from, now.length() - tail);
+			alike = was.matches(SPAN) && is.matches(SPAN) ? from : -1;
+			// Back to the text of latest, as by an undo, it is current.
+			if (was.equals(is)) {
+				from = tail = alike = Syntax.CURRENT;
+			}
+		}
+
 		@Override
 		public void onUpdate() {
 			if (document.revision() != scheduled) {
@@ -57,6 +85,12 @@ public final class AnalysisScheduler {
 	private boolean running;
 	private boolean closed;
 	private Analysis latest = Analysis.NONE;
+	// The text of latest: the document's text but for the characters
+	// between the first from and the last tail ones.
+	private Text analysed;
+	private int from = Syntax.CURRENT;
+	private int tail = Syntax.CURRENT;
+	private int alike = Syntax.CURRENT;
 
 	// Now, and delayMillis after each change, until close().
 	public AnalysisScheduler(Document document, Syntax syntax,
@@ -78,6 +112,7 @@ public final class AnalysisScheduler {
 		this.callback = callback;
 		this.clock = clock;
 		this.pass = pass;
+		analysed = document.text();
 		document.addListener(listener);
 		changedAt = clock.millis() - delayMillis;
 		schedule();
@@ -86,6 +121,16 @@ public final class AnalysisScheduler {
 	// Its revision may be older than the document's.
 	public Analysis latest() {
 		return latest;
+	}
+
+	// How many characters the document's text begins with as the text of
+	// latest did, if the caret is before them, or if the two differ only
+	// in what a SPAN holds and a SPAN follows up to the caret, else -1:
+	// Syntax.CURRENT while they are the same.
+	public int alike() {
+		int caret = document.selection().head();
+		return caret <= from ? from : alike >= 0 && caret - alike < WORD &&
+				document.text().substring(alike, caret).matches(SPAN) ? alike : -1;
 	}
 
 	// Results still on their way are dropped.
@@ -130,6 +175,8 @@ public final class AnalysisScheduler {
 		idleUntil = clock.millis() + SPACING * took;
 		if (analysis != null && analysis.revision() == document.revision()) {
 			latest = analysis;
+			analysed = document.text();
+			from = tail = alike = Syntax.CURRENT;
 			callback.onAnalysis(analysis);
 		} else {
 			schedule();

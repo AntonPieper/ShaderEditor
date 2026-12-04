@@ -28,6 +28,7 @@ final class Symbols {
 
 	/** The symbol of the characters [start, end) of text. */
 	int of(String text, int start, int end) {
+		// String.hashCode of the spelling, without making the String.
 		int hash = 0;
 		for (int i = start; i < end; ++i) {
 			hash = hash * 31 + text.charAt(i);
@@ -74,11 +75,7 @@ final class Symbols {
 		Arrays.fill(slots, -1);
 		int mask = slots.length - 1;
 		for (int id = 0; id < count; ++id) {
-			int hash = 0;
-			String name = names[id];
-			for (int i = 0, n = name.length(); i < n; ++i) {
-				hash = hash * 31 + name.charAt(i);
-			}
+			int hash = names[id].hashCode();
 			int slot = (hash ^ (hash >>> 15)) & mask;
 			while (slots[slot] >= 0) {
 				slot = (slot + 1) & mask;

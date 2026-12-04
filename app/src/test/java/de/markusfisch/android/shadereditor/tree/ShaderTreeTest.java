@@ -341,6 +341,13 @@ public class ShaderTreeTest {
 		assertEditsAsRead(guarded, "#define __G__\n", "");
 		assertEditsAsRead(guarded.replace("#define __G__\n", ""), "float b",
 				"#define __G__\nfloat b");
+		// Behind an #include line, what the text does not define the
+		// file may.
+		String included = "#pragma x\nfloat a;\n#ifdef A\nfloat b;\n" +
+				"#endif\nfloat c;\n";
+		assertEditsAsRead(included, "#pragma x", "#include \"a\"");
+		assertEditsAsRead(included.replace("#pragma x", "#include \"a\""),
+				"#include", "#pragma");
 	}
 
 	@Test
