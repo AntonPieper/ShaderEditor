@@ -511,7 +511,7 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 	 */
 	@Nullable
 	SignatureView.Signature signature(@NonNull String name, int argument,
-			@NonNull List<String> types) {
+			@NonNull List<String> types, @NonNull Map<String, String> aliases) {
 		// What the file declares may have changed with its text.
 		Knowledge known = host.declared();
 		if (!name.equals(formsOf) || known != formsKnown) {
@@ -523,7 +523,7 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 			formsKnown = known;
 			forms = read;
 		}
-		List<String> names = form(forms, argument, types);
+		List<String> names = form(forms, argument, types, aliases);
 		return names == null ? null
 				: new SignatureView.Signature(name, names, argument);
 	}
@@ -533,17 +533,18 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 	 * before it having these types as far as they can be told: the
 	 * first that has that many parameters and takes them; else the
 	 * first that has that many, else the one with the most. Null when
-	 * there is none.
+	 * there is none. A parameter type a macro of aliases spells is the
+	 * type it stands for ({@link GlslCompletion#takes}).
 	 */
 	@Nullable
 	static List<String> form(@NonNull List<Form> forms, int argument,
-			@NonNull List<String> types) {
+			@NonNull List<String> types, @NonNull Map<String, String> aliases) {
 		List<String> first = null;
 		List<String> longest = null;
 		for (Form form : forms) {
 			List<String> names = form.names();
 			if (names.size() > argument) {
-				if (GlslCompletion.takes(form.types(), types)) {
+				if (GlslCompletion.takes(form.types(), types, aliases)) {
 					return names;
 				} else if (first == null) {
 					first = names;

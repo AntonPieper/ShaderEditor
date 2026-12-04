@@ -128,20 +128,31 @@ public interface Syntax {
 	}
 
 	/**
-	 * Return the types of the arguments of call that are written before
-	 * the caret at column of line, in their order and as the language
-	 * names types; null for one whose type cannot be told. A language
-	 * without types has none. It reads no more than {@link #call} did.
+	 * Return the types of the arguments of a call that are written
+	 * before the caret, in their order and as the language names types;
+	 * null for one whose type cannot be told. A language without types
+	 * has none.
 	 *
-	 * @param lineStart the offset in the text of the line the name
-	 *                  called stands in
-	 * @param known     what the last analysis knows of the text
-	 * @param current   whether known is of the current text
-	 * @param outside   what is declared outside of the text for it
+	 * @param callAt  the offset in the text of the name called, as
+	 *                {@link #call} found it
+	 * @param caret   the caret's offset in the text
+	 * @param reading what {@link #names} read of the text the last
+	 *                analysis was of
+	 * @param alike   how much of the current text that is alike with,
+	 *                as for {@link #complete}
+	 * @param outside what is declared outside of the text for it
 	 */
-	default List<String> argumentTypes(Lines lines, Call call, int line,
-			int column, int lineStart, Knowledge known, boolean current,
-			Knowledge.Scope outside) {
+	default List<String> argumentTypes(int callAt, int caret, Names reading,
+			int alike, Knowledge.Scope outside) {
 		return java.util.Collections.emptyList();
+	}
+
+	/**
+	 * Return the names that stand for a type in the text reading is
+	 * of, each with the type it stands for: a macro whose text is one
+	 * word. A language without types has none.
+	 */
+	default java.util.Map<String, String> typeAliases(Names reading) {
+		return java.util.Collections.emptyMap();
 	}
 }

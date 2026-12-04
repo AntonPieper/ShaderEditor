@@ -38,14 +38,163 @@ public final class CompletionOracle {
 	final Map<String, List<String>> samples = new TreeMap<>();
 	/** The places where the name is not offered. */
 	final List<String> missed = new ArrayList<>();
+	/** Every member place, offered or missed. */
+	final List<String> places = new ArrayList<>();
 
 	public static void main(String[] args) throws Exception {
 		CompletionOracle oracle = new CompletionOracle();
-		oracle.run(ConstantOracle.texts(args), true);
+		List<MeaningOracle.Case> texts = ConstantOracle.texts(args);
+		oracle.run(texts, true);
+		oracle.members(texts);
 		for (Map.Entry<String, Integer> total : oracle.totals.entrySet()) {
 			System.out.println(total.getValue() + "\t" + total.getKey());
 			for (String sample : oracle.samples.get(total.getKey())) {
 				System.out.println("\t\t" + sample);
+			}
+		}
+		if (System.getProperty("places") != null) {
+			oracle.places.forEach(System.out::println);
+		}
+	}
+
+	/**
+	 * Members and argument types (stage 4, PR 3), over cases the tree
+	 * reads without error:
+	 * - at every place where a member is written as a name, cut to its
+	 *   first two letters (to none of one letter), the new editor's
+	 *   strip offers it ({@link GlslCompletion#atColumn}), counted by
+	 *   what the value before the "." is of;
+	 * - at every call of a function the text declares, the types the
+	 *   strip's argument types give ({@link GlslCompletion#argumentTypes})
+	 *   for the arguments, with the caret before its ")", against the
+	 *   parameters' types of the reader before the tree, of the form
+	 *   with as many parameters.
+	 */
+	void members(List<MeaningOracle.Case> cases) {
+		for (MeaningOracle.Case c : cases) {
+			ShaderTree tree = ShaderTree.read(c.text());
+			if (tree.isBroken()) {
+				continue;
+			}
+			count("member texts", null);
+			Meanings meanings = Meanings.of(Arrays.asList(tree.pieces));
+			for (int k = 0; k < tree.pieces.length; ++k) {
+				Piece piece = tree.pieces[k];
+				for (int j = 0; j < piece.nodes.size; ++j) {
+					byte kind = piece.nodes.kind[j];
+					int last = piece.nodes.end[j] - 1;
+					if (kind == Nodes.MEMBER && last >= 0) {
+						member(c, tree, k, last, meanings.declared[k][last]);
+					} else if (kind == Nodes.CALL) {
+						call(c, tree, k, j, meanings.declared[k][piece.nodes.first[j]]);
+					}
+				}
+			}
+		}
+	}
+
+	private void member(MeaningOracle.Case c, ShaderTree tree, int k, int t,
+			Meanings.Declared d) {
+		Piece piece = tree.pieces[k];
+		int r = piece.tokens.raw[t];
+		// The "." written right before it: one in a macro's text has
+		// the strip behind no "." where the member is written.
+		int dot = t > 0 ? piece.tokens.raw[t - 1] : -1;
+		if (r < 0 || piece.raw.kind[r] != RawTokens.NAME ||
+				piece.raw.is(r, RawTokens.DIRECTIVE) || dot < 0 ||
+				piece.raw.symbol[dot] != Words.DOT) {
+			return;
+		}
+		String text = c.text();
+		int start = tree.starts[k] + piece.raw.start[r];
+		int end = tree.starts[k] + piece.raw.end[r];
+		String word = text.substring(start, end);
+		if (word.length() != end - start || word.equals("length")) {
+			return;
+		}
+		int caret = start + Math.min(2, word.length() - 1);
+		String cut = text.substring(0, caret) + text.substring(end);
+		String what = d == null || d == Meanings.LANGUAGE ? "of a type of the language"
+				: d.piece != null ? "a field of a struct"
+				: "of a type the text does not say";
+		String where = c.name().replaceAll(".*/", "") + ":" +
+				text.substring(0, start).split("\n", -1).length + "@" + word;
+		List<String> words = LineCompletionTest.strip(cut, caret,
+				GlslSyntax.INSTANCE.names(cut, Syntax.Names.NONE),
+				Syntax.CURRENT, List.of(), Knowledge.Scope.NONE);
+		places.add((words.contains(word) ? "offered\t" : "missed\t") + where);
+		if (words.contains(word)) {
+			count("members: offered, " + what, null);
+		} else {
+			count("members: missed, " + what, where);
+			missed.add("member " + c.name() + ":" + where);
+		}
+	}
+
+	private void call(MeaningOracle.Case c, ShaderTree tree, int k, int j,
+			Meanings.Declared d) {
+		Piece piece = tree.pieces[k];
+		int callee = piece.nodes.first[j];
+		int close = piece.nodes.end[j] - 1;
+		int r = piece.tokens.raw[callee];
+		// A call the text's function may not take means the language's
+		// function of the name (GLSL ES 1.00): not one to judge here.
+		if (d == null || d.kind != Meanings.Declared.FUNCTION && d.heads == null ||
+				d.orLanguage ||
+				r < 0 || piece.tokens.via[callee] >= 0 || close <= callee ||
+				piece.tokens.raw[close] < 0 ||
+				piece.tokens.symbol[close] != Words.RIGHT_PAREN) {
+			return;
+		}
+		String text = c.text();
+		String name = piece.spelling(callee);
+		int callAt = tree.starts[k] + piece.raw.start[r];
+		int caret = tree.starts[k] + piece.raw.start[piece.tokens.raw[close]];
+		List<String> types = GlslCompletion.argumentTypes(callAt, caret,
+				GlslSyntax.INSTANCE.names(text, Syntax.Names.NONE),
+				Syntax.CURRENT, Knowledge.Scope.NONE);
+		String where = c.name().replaceAll(".*/", "") + ":" +
+				text.substring(0, callAt).split("\n", -1).length + "@" + name;
+		List<List<String>> forms = new ArrayList<>();
+		// That reader spells a type a macro writes as the macro.
+		Map<String, String> macros = tree.oneWordMacros();
+		for (Knowledge.Symbol symbol : GlslKnowledge.of(text).symbols()) {
+			if (symbol.kind() == Knowledge.Kind.FUNCTION &&
+					symbol.name().equals(name) &&
+					symbol.parts().size() == types.size()) {
+				List<String> parameters = new ArrayList<>();
+				for (Knowledge.Symbol part : symbol.parts()) {
+					String type = part.type() == null ? null
+							: part.type().replaceAll("\\[[^\\]]*\\]", "[]");
+					for (int i = 0; i < 4 && type != null; ++i) {
+						String word = type.replace("[]", "");
+						type = macros.containsKey(word) ? type.replace(word,
+								macros.get(word)) : type;
+					}
+					parameters.add(type);
+				}
+				forms.add(parameters);
+			}
+		}
+		if (forms.isEmpty()) {
+			count("calls: no form with as many parameters", where + " " + types);
+			return;
+		}
+		count("calls", null);
+		for (int i = 0; i < types.size(); ++i) {
+			boolean same = false;
+			for (List<String> form : forms) {
+				same |= types.get(i) != null && types.get(i).equals(form.get(i));
+			}
+			if (same) {
+				count("arguments: the parameter's type", null);
+			} else if (types.get(i) == null) {
+				count("arguments: not told", where + " " + i + " " + forms);
+				missed.add("argument not told " + c.name() + ":" + where + " " + i);
+			} else {
+				count("arguments: another type", where + " " + i + " " +
+						types.get(i) + " " + forms);
+				missed.add("argument " + c.name() + ":" + where + " " + i);
 			}
 		}
 	}
@@ -91,7 +240,7 @@ public final class CompletionOracle {
 		Set<String> off = new HashSet<>();
 		Set<String> anywhere = new HashSet<>();
 		ShaderTree whole = ShaderTree.read(cut);
-		whole.declarations((name, from, to, function) -> anywhere.add(name));
+		whole.declarations((name, from, to, function, type) -> anywhere.add(name));
 		for (Piece piece : whole.pieces) {
 			for (int r = 0; r < piece.raw.size; ++r) {
 				if (piece.raw.is(r, RawTokens.OFF)) {
@@ -126,7 +275,7 @@ public final class CompletionOracle {
 	/** The names that start with prefix the compiler sees at offset. */
 	static Set<String> visible(ShaderTree tree, String prefix, int offset) {
 		Set<String> names = new HashSet<>();
-		tree.declarations((name, from, to, function) -> {
+		tree.declarations((name, from, to, function, type) -> {
 			if (name.startsWith(prefix) && from <= offset && offset < to) {
 				names.add(name);
 			}
@@ -143,7 +292,7 @@ public final class CompletionOracle {
 		for (Piece piece : tree.pieces) {
 			for (Macro macro : piece.definitions) {
 				if (macro.isDefined()) {
-					macros.add(piece.symbols.name(macro.name));
+					macros.add(piece.symbols.name(macro.name()));
 				}
 			}
 		}

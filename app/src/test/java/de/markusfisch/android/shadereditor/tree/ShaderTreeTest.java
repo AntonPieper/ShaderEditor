@@ -155,9 +155,13 @@ public class ShaderTreeTest {
 				boolean stepB = b >= 0 && (step == Names.VARIABLE ||
 						step == Names.FUNCTION || step == Names.FIELD ||
 						step == Names.MEMBER || step == Names.EITHER);
+				// A type of the language is -2 - its token.
+				boolean word = b < -1 && (step == Names.VARIABLE ||
+						step == Names.FUNCTION || step == Names.FIELD);
 				names.append(' ').append(step).append(':')
 						.append(plainA ? a : a + (stepA ? steps : compiled)).append(':')
-						.append(tokenB ? b + compiled : stepB ? b + steps : b);
+						.append(tokenB ? b + compiled : stepB ? b + steps
+								: word ? b - compiled : b);
 			}
 			for (int i = 0; i < p.uses.length; i += 4) {
 				int where = p.uses[i + 1];
@@ -185,14 +189,14 @@ public class ShaderTreeTest {
 				invocations.append(' ').append(p.invocations[i] + raws);
 			}
 			for (Macro m : p.definitions) {
-				macros.append(' ').append(s.name(m.name)).append(m.function)
-						.append(m.guess).append(m.nameAt + raws).append(':')
-						.append(m.bodyAt < 0 ? -1 : m.bodyAt + raws).append('(');
-				for (int i = 0; m.isDefined() && i < m.parameters.length; ++i) {
-					macros.append(s.name(m.parameters[i])).append(',');
+				macros.append(' ').append(s.name(m.name())).append(m.function())
+						.append(m.guess()).append(m.nameAt() + raws).append(':')
+						.append(m.bodyAt() < 0 ? -1 : m.bodyAt() + raws).append('(');
+				for (int i = 0; m.isDefined() && i < m.parameters().length; ++i) {
+					macros.append(s.name(m.parameters()[i])).append(',');
 				}
-				for (int i = 0; m.isDefined() && i < m.body.length; ++i) {
-					macros.append(' ').append(s.name(m.body[i])).append(m.kinds[i]);
+				for (int i = 0; m.isDefined() && i < m.body().length; ++i) {
+					macros.append(' ').append(s.name(m.body()[i])).append(m.kinds()[i]);
 				}
 			}
 			cost += p.cost;
@@ -406,7 +410,7 @@ public class ShaderTreeTest {
 				"float b = max(vec3(1.0)) + max(1.0, 2.0);\n";
 		tree = ShaderTree.read(max);
 		ShaderTree.Meaning one = tree.meanings(max.indexOf("max(vec3(")).get(0);
-		assertTrue(one.orLanguage && one.start == 6);
+		assertTrue(one.orLanguage() && one.start() == 6);
 		assertEquals("LANGUAGE", meanings(tree, max.indexOf("max(1.0")));
 		// Two lines that define the same: a name in the text of each is
 		// compiled where that line is in force, and the name declared
@@ -453,7 +457,7 @@ public class ShaderTreeTest {
 		assertEquals("LANGUAGE", meanings(tree, text.indexOf("__VERSION__")));
 		text = "#if __FILE__ == 4\n#endif\n";
 		ShaderTree.Meaning file = ShaderTree.read(text).meanings(5).get(0);
-		assertTrue(file.kind == ShaderTree.Meaning.Kind.LANGUAGE && !file.guess);
+		assertTrue(file.kind() == ShaderTree.Meaning.Kind.LANGUAGE && !file.guess());
 	}
 
 	@Test
@@ -493,22 +497,22 @@ public class ShaderTreeTest {
 				"return shade;\n}\nfloat g() { return shade; }\n";
 		ShaderTree tree = ShaderTree.read(text);
 		ShaderTree.Meaning in = tree.meanings(text.indexOf("shade;\n}")).get(0);
-		assertTrue(in.guess && in.start == text.indexOf("shade"));
-		assertFalse(tree.meanings(text.indexOf("shade; }")).get(0).guess);
+		assertTrue(in.guess() && in.start() == text.indexOf("shade"));
+		assertFalse(tree.meanings(text.indexOf("shade; }")).get(0).guess());
 		// An arm whose braces do not match may declare for all that follows.
 		tree = ShaderTree.read(text.replace("float shade = 0.5;",
 				"float shade = 0.5; }\nfloat h() {"));
-		assertTrue(tree.meanings(text.indexOf("shade; }") + 14).get(0).guess);
+		assertTrue(tree.meanings(text.indexOf("shade; }") + 14).get(0).guess());
 		// What a macro in a guessed line gives is a guess where it is used.
 		text = "#define PICK red\n#ifdef GL_X\n#undef PICK\n#define PICK green\n" +
 				"#endif\nfloat red, green, a = PICK;\n";
 		ShaderTree.Meaning pick = ShaderTree.read(text).meanings(
 				text.indexOf("PICK;")).get(0);
-		assertTrue(pick.guess && pick.start == text.indexOf("PICK red"));
+		assertTrue(pick.guess() && pick.start() == text.indexOf("PICK red"));
 		// And so is what its text means there.
 		ShaderTree.Meaning red = ShaderTree.read(text).meanings(
 				text.indexOf("red\n")).get(0);
-		assertTrue(red.guess && red.start == text.indexOf("red,"));
+		assertTrue(red.guess() && red.start() == text.indexOf("red,"));
 		// An arm that is compiled for a guess ends a macro: behind it
 		// the name may be the macro or not, and its text may be
 		// compiled or not.
@@ -516,18 +520,18 @@ public class ShaderTreeTest {
 				"#endif\nfloat b = M;\n";
 		ShaderTree.Meaning m = ShaderTree.read(text).meanings(
 				text.indexOf("M;")).get(0);
-		assertTrue(m.guess && m.start == text.indexOf("M,"));
+		assertTrue(m.guess() && m.start() == text.indexOf("M,"));
 		m = ShaderTree.read(text).meanings(text.indexOf("a\n")).get(0);
-		assertTrue(m.guess && m.kind == ShaderTree.Meaning.Kind.NOT_COMPILED);
+		assertTrue(m.guess() && m.kind() == ShaderTree.Meaning.Kind.NOT_COMPILED);
 		// A driver may define a name with two underscores: what hangs
 		// on it is a guess. What an include guard guards is none.
 		text = "#ifndef __FAST__\nfloat slow;\n#endif\nfloat a = slow;\n";
 		ShaderTree.Meaning slow = ShaderTree.read(text).meanings(
 				text.indexOf("slow;\n", 30)).get(0);
-		assertTrue(slow.guess && slow.start == text.indexOf("slow"));
+		assertTrue(slow.guess() && slow.start() == text.indexOf("slow"));
 		text = text.replace("__\n", "__\n#define __FAST__\n");
 		slow = ShaderTree.read(text).meanings(text.indexOf("slow;\n", 50)).get(0);
-		assertTrue(!slow.guess && slow.start == text.indexOf("slow"));
+		assertTrue(!slow.guess() && slow.start() == text.indexOf("slow"));
 		assertEquals("NOT_DECLARED", meanings(ShaderTree.read(text), 10));
 		assertEquals("MACRO " + text.indexOf("__FAST__", 12), meanings(
 				ShaderTree.read(text + "#ifdef __FAST__\n"), text.length() + 8));
@@ -536,9 +540,9 @@ public class ShaderTreeTest {
 	private static String meanings(ShaderTree tree, int offset) {
 		StringBuilder sb = new StringBuilder();
 		for (ShaderTree.Meaning meaning : tree.meanings(offset)) {
-			sb.append(sb.length() > 0 ? ", " : "").append(meaning.kind);
-			if (meaning.end > 0) {
-				sb.append(' ').append(meaning.start);
+			sb.append(sb.length() > 0 ? ", " : "").append(meaning.kind());
+			if (meaning.end() > 0) {
+				sb.append(' ').append(meaning.start());
 			}
 		}
 		return sb.toString();
@@ -602,7 +606,7 @@ public class ShaderTreeTest {
 		String left = big + "float v, w;\n#define v w\nfloat b = v;\n";
 		ShaderTree.Meaning v = ShaderTree.read(left).meanings(
 				left.indexOf("v;\n")).get(0);
-		assertTrue(v.guess && v.start == left.indexOf("v,"));
+		assertTrue(v.guess() && v.start() == left.indexOf("v,"));
 		int at = macros.length() + 1;
 		// With less used before it, the tenth is expanded too.
 		ShaderTree less = tree.edit(small, at, at + 1, at + 1);
@@ -890,6 +894,81 @@ public class ShaderTreeTest {
 			read.append(lines.get(n) ? 'X' : '_');
 		}
 		assertEquals(text.toString(), off.toString(), read.toString());
+	}
+
+	// The value before a ".", also at the top of a long function; none
+	// where the "." follows an argument a macro drops, as nothing
+	// compiled is in front of it there, or where the value has more
+	// than 400 compiled tokens or the call more than 2,000.
+	@Test
+	public void theValueBeforeADot() {
+		StringBuilder text = new StringBuilder("#define KEEP(x, y) x\n" +
+				"#define ID(x) x\nvoid main() {\n\tvec4 v = vec4(1.);\n" +
+				"\tKEEP(v, w.x); ID(w.x); v.x;\n");
+		// Values of 399 and 401 compiled tokens, calls of 2,000 and 2,002.
+		for (int terms = 199; terms <= 200; ++terms) {
+			text.append("\t(v");
+			for (int i = 1; i < terms; ++i) {
+				text.append(" + v");
+			}
+			text.append(").x;\n\tmax(v");
+			for (int i = 1; i < terms + 800; ++i) {
+				text.append(", v");
+			}
+			text.append(");\n");
+		}
+		for (int i = 0; i < 3000; ++i) {
+			text.append("\tv.xy = normalize(v.xy);\n");
+		}
+		String s = text.append("}\n").toString();
+		ShaderTree tree = ShaderTree.read(s);
+		assertEquals(null, tree.valueBefore(s.indexOf("w.x);") + 1));
+		assertEquals("w", shape(tree.valueBefore(s.indexOf("w.x); v") + 1)));
+		assertEquals("v", shape(tree.valueBefore(s.indexOf("v.x;") + 1)));
+		String sum = shape(tree.valueBefore(s.indexOf(").x;") + 1));
+		assertEquals(199, sum.split("v", -1).length - 1);
+		assertTrue(sum.startsWith("( ) [+ [+ [+ ") &&
+				sum.contains("[+ [+ [v] [v]] [v]] [v]]"));
+		assertEquals(999, shape(tree.callAt(s.indexOf("max("))).split("v",
+				-1).length - 1);
+		assertEquals(null, tree.valueBefore(s.lastIndexOf(").x;") + 1));
+		assertEquals(null, tree.callAt(s.lastIndexOf("max(")));
+		assertEquals("normalize ( ) [. xy [v]]", shape(tree.callAt(
+				s.lastIndexOf("normalize"))));
+	}
+
+	// An expression: its own tokens, then its parts in brackets.
+	private static String shape(ShaderTree.Expression e) {
+		if (e == null) {
+			return null;
+		}
+		StringBuilder sb = new StringBuilder(String.join(" ", e.tokens()));
+		for (ShaderTree.Expression part : e.parts()) {
+			sb.append(" [").append(shape(part)).append(']');
+		}
+		return sb.toString();
+	}
+
+	// A head tells how many parameters it has, behind those that have a
+	// name.
+	@Test
+	public void declarationsTellTheParametersOfAHead() {
+		List<String> told = new java.util.ArrayList<>();
+		ShaderTree.read("vec2 f(float, float y);\nvec4 g(int a) { float b; " +
+				"return vec4(a); }\nvoid h(void) {}\n").declarations(
+				new ShaderTree.Declarations() {
+					@Override
+					public void declare(String name, int from, int to,
+							boolean function, String type) {
+						told.add(name);
+					}
+
+					@Override
+					public void parameters(int count) {
+						told.add(String.valueOf(count));
+					}
+				});
+		assertEquals("[f, y, 2, g, a, 1, b, h, 0]", told.toString());
 	}
 
 	// Everything a tree holds: where its pieces end and what each was

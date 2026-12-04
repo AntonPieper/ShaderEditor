@@ -12,7 +12,9 @@ import java.util.Arrays;
  * Where a step needs the type of a value, it names the step that has
  * it: a use (the variable's type), a call (what the function returns,
  * or the struct it constructs), a member (the field's type), a type.
- * NO_STRUCT stands for a value of a type of the language.
+ * NO_STRUCT stands for a value of a type of the language. Where a
+ * step names the step of a type that is one of the language, it names
+ * -2 - t instead, t the token of its word.
  */
 final class Names {
 	/**

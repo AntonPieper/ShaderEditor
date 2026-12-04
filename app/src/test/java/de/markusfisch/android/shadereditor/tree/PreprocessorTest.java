@@ -48,7 +48,7 @@ public class PreprocessorTest {
 		int k = -1 - c.tokens.raw[uv];
 		assertEquals("TEX", c.symbols.name(c.tokens.macro[k]));
 		assertEquals("uv", c.symbols.name(c.raw.symbol[
-				c.preprocessor.definitions.get(0).bodyAt + c.tokens.bodyIndex[k]]));
+				c.preprocessor.definitions.get(0).bodyAt() + c.tokens.bodyIndex[k]]));
 		assertEquals(c.tokens.via[off], c.tokens.via[uv]);
 		// And what is not out of a macro came through none.
 		assertEquals(-1, c.tokens.via[0]);
@@ -381,8 +381,8 @@ public class PreprocessorTest {
 		Compiled c = new Compiled("#define X 1 A");
 		assertTrue(apart.expandsAs(apart));
 		// Compared by symbols, each in its own table: only the kinds differ.
-		assertEquals(c.symbols.name(apart.body[1]), "A");
-		assertFalse(java.util.Arrays.equals(glued.kinds, apart.kinds));
+		assertEquals(c.symbols.name(apart.body()[1]), "A");
+		assertFalse(java.util.Arrays.equals(glued.kinds(), apart.kinds()));
 	}
 
 	@Test

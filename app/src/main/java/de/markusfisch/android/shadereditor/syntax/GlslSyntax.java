@@ -12,7 +12,8 @@ import de.markusfisch.android.shadereditor.tree.ShaderTree;
  */
 public final class GlslSyntax implements Syntax {
 	public static final GlslSyntax INSTANCE = new GlslSyntax();
-	private static final int DOT = 0x80;
+	/** Of a line's state: the last token of code before it is a ".". */
+	static final int DOT = 0x80;
 	// The lexer's reading of a line, one per thread.
 	private static final ThreadLocal<RawLine> LINES = new ThreadLocal<>() {
 		@Override
@@ -122,6 +123,11 @@ public final class GlslSyntax implements Syntax {
 			GlslCompletion.Scopes scopes) implements Names {
 	}
 
+	/** The tree reading has, which {@link #names} gave, or null. */
+	static ShaderTree tree(Names reading) {
+		return reading instanceof TreeNames read ? read.tree : null;
+	}
+
 	/** What reading, which {@link #names} gave, tells completion. */
 	static GlslCompletion.Scopes scopes(Names reading) {
 		return reading instanceof TreeNames read
@@ -218,12 +224,8 @@ public final class GlslSyntax implements Syntax {
 	public void complete(LexedLine line, int column, int lineStart,
 			Knowledge known, Names reading, int alike,
 			List<String> extraWords, Knowledge.Scope outside, Offer offer) {
-		// Knowledge of another language declares nothing GLSL completes.
 		GlslCompletion.Completions completions = GlslCompletion.atColumn(
-				line, column, lineStart, known instanceof GlslKnowledge glsl
-						? glsl
-						: GlslKnowledge.NONE, reading, alike, extraWords,
-				outside);
+				line, column, lineStart, reading, alike, extraWords, outside);
 		offer.offer(completions.words(), completions.position());
 	}
 
@@ -233,12 +235,15 @@ public final class GlslSyntax implements Syntax {
 	}
 
 	@Override
-	public List<String> argumentTypes(Lines lines, Call call, int line,
-			int column, int lineStart, Knowledge known, boolean current,
-			Knowledge.Scope outside) {
-		return GlslCompletion.argumentTypes(lines, call, line, column,
-				lineStart, known instanceof GlslKnowledge glsl ? glsl
-						: GlslKnowledge.NONE, current, outside);
+	public List<String> argumentTypes(int callAt, int caret, Names reading,
+			int alike, Knowledge.Scope outside) {
+		return GlslCompletion.argumentTypes(callAt, caret, reading, alike,
+				outside);
+	}
+
+	@Override
+	public Map<String, String> typeAliases(Names reading) {
+		return scopes(reading).aliases;
 	}
 
 	@Override

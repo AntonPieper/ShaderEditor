@@ -3,46 +3,27 @@ package de.markusfisch.android.shadereditor.tree;
 import java.util.Arrays;
 
 /**
- * What a #define line defines. The tokens of its text are the raw
- * tokens from {@link #bodyAt} on in the piece of text that has the
- * line; that place is only good together with that piece. So nothing
- * that is read of other text may keep it: see {@link #guessed}.
+ * What a #define line defines: the symbol name, from the raw token
+ * nameAt of the #define or #undef line. function says whether it takes
+ * arguments, a "(" right behind its name. body and kinds are the
+ * symbols and kinds of the tokens of its text; those are the raw tokens
+ * from bodyAt on in the piece of text that has the line, a place only
+ * good together with that piece. So nothing that is read of other text
+ * may keep it: see {@link #guessed}. guess says whether this is only a
+ * guess of what the name is: a conditional that could not be decided
+ * defines or undefines it. Its equals compares the arrays as objects;
+ * {@link #expandsAs} compares what they hold.
  */
-final class Macro {
-	final int name;
-	/** Whether it takes arguments: a "(" right behind its name. */
-	final boolean function;
-	final int[] parameters;
-	/** The symbols and kinds of the tokens of its text. */
-	final int[] body;
-	final byte[] kinds;
-	/** Or -1: see {@link #guessed}. */
-	final int bodyAt;
-	/** The raw token that is its name in the #define or #undef line. */
-	final int nameAt;
+record Macro(int name, int nameAt, boolean function, int[] parameters,
+		int[] body, byte[] kinds, int bodyAt, boolean guess) {
 	/** Whether its text has "#" or "##", which GLSL ES does not have. */
-	final boolean pastes;
-	/**
-	 * Whether this is only a guess of what the name is: a conditional
-	 * that could not be decided defines or undefines it.
-	 */
-	final boolean guess;
-
-	Macro(int name, int nameAt, boolean function, int[] parameters,
-			int[] body, byte[] kinds, int bodyAt, boolean guess) {
-		this.name = name;
-		this.nameAt = nameAt;
-		this.guess = guess;
-		this.function = function;
-		this.parameters = parameters;
-		this.body = body;
-		this.kinds = kinds;
-		this.bodyAt = bodyAt;
-		boolean pastes = false;
+	boolean pastes() {
 		for (int i = 0; body != null && i < body.length; ++i) {
-			pastes |= body[i] == Words.HASH || body[i] == Words.PASTE;
+			if (body[i] == Words.HASH || body[i] == Words.PASTE) {
+				return true;
+			}
 		}
-		this.pastes = pastes;
+		return false;
 	}
 
 	/** What #undef leaves of a name: nothing; it has no text. */

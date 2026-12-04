@@ -117,11 +117,47 @@ public final class TreeTimes {
 				complete[i] = System.nanoTime() - start;
 			}
 		}
-		Arrays.sort(complete);
-		System.out.printf(Locale.ROOT, "  completing \"c\" at a word: median " +
-						"%.3f ms, 99%% %.3f ms, largest %.3f ms%n",
-				complete[keys / 2] / 1e6, complete[keys * 99 / 100] / 1e6,
-				complete[keys - 1] / 1e6);
+		print("completing \"c\" at a word", complete);
+		// Opening the strip behind a "." of the text, cut behind it, and
+		// the argument types of a call before its first "," or ")".
+		long[] members = new long[keys];
+		long[] arguments = new long[keys];
+		for (int round = 0; round < 3; ++round) {
+			for (int i = 0; i < keys; ++i) {
+				int dot = text.indexOf('.', random.nextInt(text.length()));
+				while (dot > 0 && !Character.isLetter(text.charAt(dot - 1))) {
+					dot = text.indexOf('.', dot + 1);
+				}
+				if (dot < 0) {
+					dot = text.indexOf('.');
+				}
+				int lineStart = text.lastIndexOf('\n', dot) + 1;
+				String line = text.substring(lineStart, dot + 1);
+				LexedLine lexed = LexedLine.of(GlslSyntax.INSTANCE, line, true,
+						Syntax.TEXT_START, new LineTokens());
+				long start = System.nanoTime();
+				GlslSyntax.INSTANCE.complete(lexed, line.length(), lineStart,
+						Knowledge.NONE, reading, Syntax.CURRENT, List.of(),
+						Knowledge.Scope.NONE, (words, position) -> {
+						});
+				members[i] = System.nanoTime() - start;
+				int open = text.indexOf('(', random.nextInt(text.length()));
+				int name = open;
+				while (name > 0 && Character.isLetterOrDigit(text.charAt(name - 1))) {
+					--name;
+				}
+				int caret = open < 0 ? 0 : open + 1;
+				while (caret < text.length() && ",)".indexOf(text.charAt(caret)) < 0) {
+					++caret;
+				}
+				start = System.nanoTime();
+				GlslSyntax.INSTANCE.argumentTypes(Math.max(0, name), caret,
+						reading, Syntax.CURRENT, Knowledge.Scope.NONE);
+				arguments[i] = System.nanoTime() - start;
+			}
+		}
+		print("the strip behind a \".\"", members);
+		print("argument types of a call", arguments);
 		Arrays.sort(names);
 		Arrays.sort(scopes);
 		Arrays.sort(whole);
@@ -131,6 +167,14 @@ public final class TreeTimes {
 						"%.3f ms%n", names[keys / 2] / 1e6,
 				names[keys * 9 / 10] / 1e6, scopes[keys / 2] / 1e6,
 				whole[keys / 2] / 1e6);
+	}
+
+	private static void print(String what, long[] times) {
+		Arrays.sort(times);
+		System.out.printf(Locale.ROOT, "  %s: median %.3f ms, 99%% %.3f ms, " +
+						"largest %.3f ms%n", what, times[times.length / 2] / 1e6,
+				times[times.length * 99 / 100] / 1e6,
+				times[times.length - 1] / 1e6);
 	}
 
 	private static void keys(String what, String text, ShaderTree tree) {

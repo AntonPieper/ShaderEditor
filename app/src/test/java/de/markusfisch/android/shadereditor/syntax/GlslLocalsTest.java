@@ -166,94 +166,6 @@ public class GlslLocalsTest {
 		}
 	}
 
-	@Test
-	public void theTypeOfAnExpressionAtAPlace() {
-		String text = "struct Ray { vec3 o; vec3 d; };\n" +
-				"uniform vec2 resolution;\n" +
-				"float map(vec3 p);\n" +
-				"vec3 shade(Ray r, float t) {\n" +
-				"\tvec3 p = r.o + r.d * t;\n" +
-				"\tfloat t = map(p);\n" +
-				"\t|\n" +
-				"}\n" +
-				"void main() {\n" +
-				"\tvec2 t = gl_FragCoord.xy / resolution;\n" +
-				"\t|\n" +
-				"}\n";
-		List<Integer> marks = new ArrayList<>();
-		text = unmark(text, marks);
-		GlslKnowledge known = GlslKnowledge.of(text);
-		GlslExpression.Names inShade = known.names(marks.get(0),
-				Knowledge.Scope.NONE);
-		assertEquals("vec3", type("p", inShade));
-		assertEquals("float", type("t", inShade));
-		assertEquals("vec3", type("r.d * t + p", inShade));
-		assertEquals("float", type("map(r.o)", inShade));
-		assertEquals("vec3", type("shade(r, t)", inShade));
-		assertEquals("vec2", type("resolution", inShade));
-		GlslExpression.Names inMain = known.names(marks.get(1),
-				Knowledge.Scope.NONE);
-		assertEquals("vec2", type("t", inMain));
-		assertEquals("float", type("t.x * resolution.y", inMain));
-		assertEquals("vec4", type("gl_FragCoord", inMain));
-		assertEquals(null, type("p", inMain));
-		assertEquals(null, type("r.o", inMain));
-	}
-
-	// A type a macro writes is whatever the macro makes of it: it is
-	// not known, and neither is a function with such a type.
-	@Test
-	public void aTypeWrittenWithAMacroIsNotKnown() {
-		String text = "#define VEC vec2\n#define vec3 vec2\n" +
-				"struct S { float x; };\n#define SS S\n" +
-				"float f(VEC p);\nfloat g(vec2 p);\n" +
-				"void main() {\n\tVEC a;\n\tvec3 b;\n\tSS s;\n\tS t;\n" +
-				"\tvec2 c;\n\tVEC d[2];\n\t|\n}\n";
-		List<Integer> marks = new ArrayList<>();
-		text = unmark(text, marks);
-		GlslExpression.Names names = GlslKnowledge.of(text).names(
-				marks.get(0), Knowledge.Scope.NONE);
-		assertEquals(null, type("a", names));
-		assertEquals(null, type("b", names));
-		assertEquals(null, type("s", names));
-		assertEquals(null, type("s.x", names));
-		assertEquals(null, type("d[0]", names));
-		assertEquals(null, type("f(c)", names));
-		assertEquals("float", type("t.x", names));
-		assertEquals("vec2", type("c", names));
-		assertEquals("float", type("g(c)", names));
-		// Also a macro of a file around, which is asked about a type
-		// word that neither the language nor the text knows.
-		String[] asked = {""};
-		Knowledge.Scope outside = new Knowledge.Scope() {
-			@Override
-			public List<String> names() {
-				return List.of("REAL");
-			}
-
-			@Override
-			public List<Symbol> find(CharSequence word) {
-				asked[0] += word + " ";
-				return word.toString().equals("REAL")
-						? GlslKnowledge.of("#define REAL float\n").symbols()
-						: List.of();
-			}
-
-			@Override
-			public int line(Symbol symbol) {
-				return 0;
-			}
-		};
-		text = "void main() {\n\tREAL r;\n\tvec3 v;\n\tOther o;\n\t|\n}\n";
-		marks.clear();
-		text = unmark(text, marks);
-		names = GlslKnowledge.of(text).names(marks.get(0), outside);
-		assertEquals(null, type("r", names));
-		assertEquals("vec3", type("v", names));
-		assertEquals("Other", type("o", names));
-		assertEquals("REAL Other ", asked[0]);
-	}
-
 	// Of several declarations of a name outside of functions, a place
 	// means the one declared last before it.
 	@Test
@@ -283,11 +195,6 @@ public class GlslLocalsTest {
 			}
 			assertEquals("mark " + i, expected[i], found.toString());
 		}
-	}
-
-	private static String type(String text, GlslExpression.Names names) {
-		GlslStatement s = GlslStatementTest.statement(text);
-		return GlslExpression.type(s, 0, s.size(), names);
 	}
 
 	@Test
@@ -442,41 +349,6 @@ public class GlslLocalsTest {
 	}
 
 	// ---- Cost, as counts ------------------------------------------------
-
-	@Test
-	public void externalLookupIsNotAskedForALocal() {
-		int[] calls = {0};
-		Knowledge.Scope outside = new Knowledge.Scope() {
-			@Override
-			public List<String> names() {
-				return List.of();
-			}
-
-			@Override
-			public List<Symbol> find(CharSequence word) {
-				calls[0]++;
-				return List.of();
-			}
-
-			@Override
-			public int line(Symbol s) {
-				return 0;
-			}
-		};
-		String text = "void f(){vec3 p; p;}";
-		GlslKnowledge k = GlslKnowledge.of(text);
-		GlslExpression.Names names = k.names(text.lastIndexOf("p;"),
-				outside);
-		assertEquals("vec3", names.variable("p"));
-		assertEquals(0, calls[0]);
-		// What the text does not know is asked outside once, however
-		// often it is written.
-		for (int i = 0; i < 5; ++i) {
-			assertNull(names.variable("q"));
-			assertTrue(names.functions("q").isEmpty());
-		}
-		assertEquals(1, calls[0]);
-	}
 
 	// A word that counts how often it is read.
 	private static final class Word implements CharSequence {

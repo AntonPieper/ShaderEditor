@@ -64,7 +64,7 @@ public class LineCompletionTest {
 		assertEquals(new GlslCompletion.Completions(List.of("time"), 3),
 				GlslCompletion.atColumn(LexedLine.of(GLSL, text, false,
 						Syntax.TEXT_START, new LineTokens()), 9, 0,
-						GlslKnowledge.NONE, read(text), Syntax.CURRENT, EXTRA,
+						read(text), Syntax.CURRENT, EXTRA,
 						null));
 	}
 
@@ -139,12 +139,240 @@ public class LineCompletionTest {
 				read(text), Syntax.CURRENT, extra));
 	}
 
+	// From an older analysis, the value before a "." and the arguments
+	// before the caret are typed only where it read them unchanged;
+	// else nothing is told until the text is analysed.
+	@Test
+	public void anOlderAnalysisTypesOnlyWhatItReadUnchanged() {
+		String pre = "#version 300 es\nout vec4 color;\n" +
+				"struct S { vec2 zzA; };\n";
+		String text = pre + "void main() { S s; vec3 v; color = vec4(s); }";
+		Query members = (t, offset, reading, alike) -> strip(t, offset,
+				reading, alike, List.of(), Knowledge.Scope.NONE);
+		// A "." typed behind a value it read.
+		assertEquals("[zzA] then [zzA]", lagging(text, "vec4(s)",
+				"vec4(s.)", false, "s.", members));
+		assertEquals("[zzA] then [zzA]", lagging(pre + "void main() { " +
+				"S s; color = vec4(s.); }", "s.)", "s.z)", false, "s.z",
+				members));
+		// The value is what changed, or what declares it.
+		assertEquals("[] then [x, xy, xyz]", lagging(text, "vec4(s)",
+				"vec4(v.x)", false, "v.x", members));
+		assertEquals("[] then [x, xy, xyz]", lagging(pre + "void main() { " +
+				"S s; vec2 x = s.xy; }", "S s;", "vec3 s;", false, "s.x",
+				members));
+		assertEquals("[] then [zzB]", lagging(pre + "struct T { vec2 zzB; };" +
+				"\nvoid main() { S s; vec2 x = s.zzA; }", "S s;", "T s;",
+				false, "s.zz", members));
+		// The arguments: the one being typed is not read yet.
+		String call = pre + "void main() { vec2 uv; float t; " +
+				"color = vec4(mix(uv, t, t)); }";
+		Query arguments = (t, offset, reading, alike) -> {
+			List<String> types = GlslCompletionTest.argumentTypes(t, offset,
+					reading, alike);
+			return types.toString().equals("[]") ? List.of()
+					: List.of(types.toString());
+		};
+		assertEquals("[[vec2]] then [[vec2, float]]", lagging(call,
+				"uv, t,", "uv, -t,", false, "uv, -t", arguments));
+		// Typed on, where the ")" is not written yet.
+		assertEquals("[[vec2]] then [[vec2, null]]", lagging(pre +
+						"void main() { vec2 uv; float t; mix(uv, t\n}",
+				"uv, t\n", "uv, tt\n", false, "uv, tt", arguments));
+		assertEquals("[] then [[vec3, float]]", lagging(call, "vec2 uv",
+				"vec3 uv", false, "uv, t", arguments));
+	}
+
+	// Members at places that are easy to get wrong.
+	@Test
+	public void membersWhereTheValueIsHardToFind() {
+		String pre = "#version 300 es\nout vec4 color;\n" +
+				"#define F(x) x\nstruct S { vec2 zzA; };\nvec3 g;\n";
+		// The member on the line below the ".", and inside a macro's
+		// arguments.
+		assertEquals("[zzA]", members(pre + "void main() { S s; " +
+				"vec2 x = s.\n\tzz; }", "\tzz"));
+		assertEquals("[zzA]", members(pre + "void main() { S s; " +
+				"vec2 x = F(s.zz); }", "s.zz"));
+		// One that puts its arguments in another order.
+		String swap = pre + "#define M(a, b) (b * a)\nvoid main() { S s; ";
+		assertEquals("[zzA]", members(swap + "vec2 x = M(g.x, s.zz); }",
+				"s.zz"));
+		assertEquals("[x, xy, xyz]", members(swap + "vec2 x = M(g.x, " +
+				"s.zzA); }", "g.x"));
+		// A value out of a macro inside another's arguments: its last
+		// tokens have no place of their own, so it has no members.
+		String nested = pre + "#define M(a, b) (b * a)\n" +
+				"#define T(x) vec4(x.xy, x.xy)\n" +
+				"void main() { vec4 v = F(T(g).zw + g.xyzz); }";
+		assertEquals("[]", members(nested, "T(g)."));
+		assertEquals("[]", members(nested.replace("F(T", "M(1., T"), "T(g)."));
+		assertEquals("[x, xy, xyz]", members(nested, "+ g.x"));
+		String call = swap + "vec2 x = M(g.x, mix(s.zzA, 1., s.zzA)); }";
+		assertEquals("[vec2, float]", GlslCompletionTest.argumentTypes(call,
+				call.indexOf("1., ") + 4, read(call), Syntax.CURRENT)
+				.toString());
+		// A local hides a global of another type, only where it is seen.
+		assertEquals("[zzA]", members(pre + "void main() { S g; " +
+				"vec2 x = g.zz; }", "g.zz"));
+		assertEquals("[x, xy, xyz]", members(pre + "void main() { " +
+				"{ S g; } vec3 x = g.x; }", "g.x"));
+		// A struct declared below, or in an arm that is off, has no
+		// fields here.
+		assertEquals("[]", members("#version 300 es\nvoid main() { T t; " +
+				"t.zz; }\nstruct T { float zzB; };\n", "t.zz"));
+		assertEquals("[]", members("#version 300 es\n#if 0\n" +
+				"struct T { float zzB; };\n#endif\n" +
+				"void main() { T t; t.zz; }\n", "t.zz"));
+	}
+
+	// The fields are those of the struct seen where the type word is
+	// written, and a call has what the head that takes its arguments
+	// returns: as the compiler reads them.
+	@Test
+	public void membersOfWhatTheCompilerMeans() {
+		String pre = "#version 300 es\nout vec4 color;\n";
+		String light = pre + "struct Light { vec2 zzRay; }; Light sun;\n";
+		// A struct named alike in another function, or later in the
+		// scope where the value is used.
+		assertEquals("[zzRay]", members(light + "void f() { struct Light " +
+				"{ vec4 zzOther; }; }\nvoid main() { sun.zz; }", "sun.zz"));
+		assertEquals("[zzRay]", members(light + "void main() { struct Light " +
+				"{ vec4 zzOther; }; Light l; sun.zz; }", "sun.zz"));
+		assertEquals("[zzRay]", members(pre + "void f() { struct Light " +
+				"{ vec2 zzRay; }; Light a; a.zz; }\nvoid main() { " +
+				"struct Light { vec4 zzOther; }; Light a; }", "a.zz"));
+		// A field's type is the struct seen where the field is written.
+		assertEquals("[zzRay]", members(light + "struct Beam { Light zzL; };" +
+				"\nvoid main() { struct Light { vec4 zzOther; }; Beam b; " +
+				"b.zzL.zz; }", "zzL.zz"));
+		// A variable or parameter named like its struct: the type word
+		// is read before the name hides the struct.
+		assertEquals("[zzRay]", members(light + "void main() { Light Light; " +
+				"color.xy = Light.zz; }", "Light.zz"));
+		assertEquals("[zzRay]", members(light + "void f(Light Light) { " +
+				"color.xy = Light.zz; }\nvoid main() {}", "Light.zz"));
+		// Also from an older analysis that still has such a struct.
+		assertEquals("[zzRay] then [zzRay]", lagging(light +
+						"void main() { color.xy = sun.zz; }\nvoid later() " +
+						"{ struct Light { float zzWrong; }; }",
+				"struct Light { float zzWrong; };", "", false, "sun.zz",
+				(t, offset, reading, alike) -> strip(t, offset, reading,
+						alike, List.of(), Knowledge.Scope.NONE)));
+		// Of two heads, the one that takes the argument; none where a
+		// variable hides the function.
+		String make = pre + "vec2 zzMake(float a) { return vec2(a); }\n" +
+				"vec4 zzMake(int a) { return vec4(a); }\n";
+		assertEquals("[x, xy]", members(make + "void main() { " +
+				"color.xy = zzMake(1.).x; }", "(1.).x"));
+		assertEquals("[x, xy, xyz]", members(make + "void main() { " +
+				"color = zzMake(1).x; }", "(1).x"));
+		assertEquals("[]", members(make + "void main() { float zzMake; " +
+				"color = zzMake(1).x; }", "(1).x"));
+		// A head with a parameter without a name takes any argument
+		// there: with another head that takes it, nothing is told.
+		String unnamed = pre + "vec2 zzF(float);\nvec4 zzF(int a) " +
+				"{ return vec4(a); }\n";
+		assertEquals("[x, xy]", members(unnamed + "void main() { " +
+				"color.xy = zzF(1.).x; }", "(1.).x"));
+		assertEquals("[]", members(unnamed + "void main() { " +
+				"color = zzF(1).x; }", "(1).x"));
+		// A "." behind an argument a macro drops follows nothing that
+		// is compiled.
+		assertEquals("[]", members(pre + "struct A { float zzApple; }; " +
+				"struct B { float zzBerry; }; A a; B b;\n" +
+				"#define KEEP(x, y) x\nvoid main() { A c = KEEP(a, b.zz); }",
+				"b.zz"));
+		// One that follows the value out of a macro inside another
+		// macro's arguments does.
+		assertEquals("[zzRay]", members(light + "#define FIRST(a, b) a\n" +
+				"#define ID(a) a\nvoid main() { color.xy = ID(FIRST(sun, 1.).zz); }",
+				"1.).zz"));
+	}
+
+	// What the new editor offers behind the end of caret in text.
+	private static String members(String text, String caret) {
+		List<String> words = new ArrayList<>(strip(text,
+				text.indexOf(caret) + caret.length(), read(text),
+				Syntax.CURRENT, List.of(), Knowledge.Scope.NONE));
+		words.removeAll(GlslCompletion.KEYS);
+		return words.toString();
+	}
+
+	// In a project, a struct or a function of an included file types as
+	// the files around the text tell it.
+	@Test
+	public void typesWhatAnIncludedFileDeclares() {
+		String text = "#version 300 es\nout vec4 color;\n" +
+				"#include \"lib.glsl\"\n" +
+				// Its own struct of that name is not seen in main.
+				"void f() { struct Light { vec4 zzOther; }; }\n" +
+				"vec4 zzMix(int a) { return vec4(a); }\n" +
+				"void main() { Light l; color = vec4(l.zzColour, 1.);\n" +
+				"\tcolor.x = sun().power;\n" +
+				"\tcolor.xy = zzMix(1.).x;\n" +
+				"\tmix(l.zzColour, sun().power, \n}\n";
+		ProjectPath main = ProjectPath.parse("main.frag").value();
+		ProjectKnowledge knowledge = ProjectKnowledge.of(Map.of(main,
+				text.getBytes(StandardCharsets.UTF_8),
+				ProjectPath.parse("lib.glsl").value(),
+				("struct Light { vec3 zzColour; float power; };\n" +
+						"Light sun() { return Light(vec3(1.), 1.); }\n" +
+						"vec2 zzMix(float a) { return vec2(a); }\n")
+						.getBytes(StandardCharsets.UTF_8)),
+				ProjectKnowledge.NONE);
+		Knowledge.Scope outside = new Knowledge.Scope() {
+			@Override
+			public List<String> names() {
+				return knowledge.names(main);
+			}
+
+			@Override
+			public List<Knowledge.Symbol> find(CharSequence word) {
+				return knowledge.find(main, word);
+			}
+
+			@Override
+			public int line(Knowledge.Symbol symbol) {
+				return -1;
+			}
+		};
+		Syntax.Names reading = read(text);
+		assertEquals(List.of("zzColour"), strip(text,
+				text.indexOf("l.zz") + 4, reading, Syntax.CURRENT, List.of(),
+				outside));
+		assertEquals(List.of("power"), strip(text,
+				text.indexOf("sun().p") + 7, reading, Syntax.CURRENT,
+				List.of(), outside));
+		assertEquals(List.of("vec3", "float"), GlslCompletionTest
+				.argumentTypes(text, text.indexOf("power, ") + 7, reading,
+						Syntax.CURRENT, outside));
+		// Of the heads of both files, the one that takes the argument.
+		assertEquals(List.of("x", "xy"), strip(text,
+				text.indexOf("(1.).x") + 6, reading, Syntax.CURRENT,
+				List.of(), outside));
+	}
+
+	// What is told at offset of text from reading, as old as alike says.
+	private interface Query {
+		List<String> at(String text, int offset, Syntax.Names reading,
+				int alike);
+	}
+
 	// What the new editor offers behind caret, the end of the first
 	// one in the text that replacing at from with to (then undone if
 	// undo) makes of before: while before's analysis is the latest,
 	// and once the text is analysed.
 	private static String lagging(String before, String from, String to,
 			boolean undo, String caret) {
+		return lagging(before, from, to, undo, caret, (text, offset,
+				reading, alike) -> strip(text, offset, reading, alike,
+				List.of()));
+	}
+
+	// As above, with what query tells.
+	private static String lagging(String before, String from, String to,
+			boolean undo, String caret, Query query) {
 		Document document = new Document(Text.of(before));
 		List<Runnable> tasks = new ArrayList<>();
 		AnalysisScheduler scheduler = new AnalysisScheduler(document, GLSL,
@@ -185,12 +413,12 @@ public class LineCompletionTest {
 		String text = document.text().toString();
 		int offset = text.indexOf(caret) + caret.length();
 		document.select(offset, offset);
-		List<String> older = new ArrayList<>(strip(text, offset, scheduler.latest().reading(),
-				scheduler.alike(), List.of()));
+		List<String> older = new ArrayList<>(query.at(text, offset,
+				scheduler.latest().reading(), scheduler.alike()));
 		drain.run();
 		assertEquals(Syntax.CURRENT, scheduler.alike());
-		List<String> analysed = new ArrayList<>(strip(text, offset,
-				scheduler.latest().reading(), Syntax.CURRENT, List.of()));
+		List<String> analysed = new ArrayList<>(query.at(text, offset,
+				scheduler.latest().reading(), Syntax.CURRENT));
 		scheduler.close();
 		older.removeAll(GlslCompletion.KEYS);
 		analysed.removeAll(GlslCompletion.KEYS);
@@ -200,6 +428,13 @@ public class LineCompletionTest {
 	// What the new editor offers at offset of text from reading.
 	public static List<String> strip(String text, int offset,
 			Syntax.Names reading, int alike, List<String> extraWords) {
+		return strip(text, offset, reading, alike, extraWords, null);
+	}
+
+	// As above, with members behind a "." if outside is not null.
+	public static List<String> strip(String text, int offset,
+			Syntax.Names reading, int alike, List<String> extraWords,
+			Knowledge.Scope outside) {
 		int lineStart = text.lastIndexOf('\n', offset - 1) + 1;
 		int lineEnd = text.indexOf('\n', offset);
 		LineTokens tokens = new LineTokens();
@@ -213,7 +448,7 @@ public class LineCompletionTest {
 				: lineEnd);
 		return GlslCompletion.atColumn(LexedLine.of(GLSL, line, lineEnd >= 0,
 						state, tokens), offset - lineStart, lineStart,
-				GlslKnowledge.NONE, reading, alike, extraWords, null).words();
+				reading, alike, extraWords, outside).words();
 	}
 
 	@Test
@@ -225,7 +460,7 @@ public class LineCompletionTest {
 		String text = sb.toString();
 		List<String> words = GlslCompletion.atColumn(LexedLine.of(GLSL, "v",
 				false, Syntax.TEXT_START, new LineTokens()), 1, text.length(),
-				GlslKnowledge.NONE, read(text), Syntax.CURRENT, List.of(),
+				read(text), Syntax.CURRENT, List.of(),
 				null).words();
 		assertEquals(50, words.size());
 		assertEquals("v0", words.get(0));
@@ -249,7 +484,7 @@ public class LineCompletionTest {
 				line.state() & RawLine.BLOCK_COMMENT);
 		assertEquals(GlslCompletion.atOffset(tokens, text, 12, read(text),
 						EXTRA),
-				GlslCompletion.atColumn(line, 7, 5, GlslKnowledge.NONE,
+				GlslCompletion.atColumn(line, 7, 5,
 						read(text), Syntax.CURRENT, EXTRA, null));
 	}
 
@@ -276,8 +511,7 @@ public class LineCompletionTest {
 						GlslCompletion.atOffset(tokens, text, offset, reading,
 								EXTRA),
 						GlslCompletion.atColumn(lexed, column, lineStart,
-								GlslKnowledge.NONE, reading, Syntax.CURRENT,
-								EXTRA, null));
+								reading, Syntax.CURRENT, EXTRA, null));
 			}
 			state = lexed.endState();
 			lineStart += line.length() + 1;

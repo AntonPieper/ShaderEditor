@@ -18,6 +18,35 @@ public class CompletionOracleTest {
 	private static final List<String> MISSED = List.of(
 			"new editor probes/example-long.frag#0:example-long.frag#0:1998@f247");
 
+	// Members the strip does not offer where they are written, and
+	// arguments whose type is not the parameter's, by class:
+	private static final List<String> MEMBERS_MISSED = List.of(
+			// A swizzle of components in an order the strip does not
+			// list: it lists each component, and xy, xyz and rgb.
+			"member examples/Ink/main.frag#0:main.frag#0:134@bgr",
+			"member examples/Window.frag#0:Window.frag#0:20@yz",
+			"member examples/Window.frag#0:Window.frag#0:20@zx",
+			"member raw/sample_window.glsl#0:sample_window.glsl#0:20@yz",
+			"member raw/sample_window.glsl#0:sample_window.glsl#0:20@zx",
+			"member shadertoy/pace.json#0:pace.json#0:60@zw",
+			// A struct declared twice, which the compiler refuses: the
+			// fields are those of the last one.
+			"member definition/d01_global_redeclared_es300.frag:d01_global_redeclared_es300.frag:8@a",
+			// A field of a struct without a name, whose variables have
+			// no type word.
+			"member definition/e09_struct_variable_names_es300.frag:e09_struct_variable_names_es300.frag:11@v",
+			"member definition/e09_struct_variable_names_es300.frag:e09_struct_variable_names_es300.frag:12@v");
+
+	@Test
+	public void everyMemberUsedIsOffered() {
+		CompletionOracle oracle = new CompletionOracle();
+		oracle.members(MeaningOracle.cases());
+		assertEquals(MEMBERS_MISSED, oracle.missed);
+		assertTrue(oracle.totals.toString(), oracle.totals.get(
+				"members: offered, of a type of the language") > 500 &&
+				oracle.totals.get("arguments: the parameter's type") > 400);
+	}
+
 	@Test
 	public void everyNameUsedIsOffered() {
 		CompletionOracle oracle = new CompletionOracle();

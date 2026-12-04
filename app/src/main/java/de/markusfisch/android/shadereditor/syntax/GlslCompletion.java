@@ -3,10 +3,14 @@ package de.markusfisch.android.shadereditor.syntax;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.tree.Nodes;
 import de.markusfisch.android.shadereditor.tree.RawLine;
 import de.markusfisch.android.shadereditor.tree.ShaderTree;
 
@@ -66,20 +70,22 @@ public final class GlslCompletion {
 	 * be of an older text ({@link #place}).
 	 *
 	 * With what is declared outside of the text, if not null, behind a
-	 * "." it offers what the value before it has, the fields of a struct
-	 * or the components of a vector, when its type can be told.
+	 * ".", also one that ends the line before, it offers what the value
+	 * before it has, the fields of a struct or the components of a
+	 * vector, when the reading tells its type ({@link GlslTyper}); else
+	 * nothing.
 	 *
 	 * @param line      the cursor's line as it was tokenized
 	 * @param column    the cursor's offset in line
 	 * @param lineStart the offset of the line in the text
-	 * @param alike     {@link Syntax#CURRENT} if reading and known are
-	 *                  of the current text, else where the two stop
-	 *                  being alike, or -1 ({@link #place})
+	 * @param alike     {@link Syntax#CURRENT} if reading is of the
+	 *                  current text, else where the two stop being
+	 *                  alike, or -1 ({@link #place})
+	 * @param outside   what is declared outside of the text for it
 	 */
 	public static Completions atColumn(LexedLine line, int column,
-			int lineStart, GlslKnowledge known, Syntax.Names reading,
-			int alike, List<String> extraWords, Knowledge.Scope outside) {
-		boolean current = alike == Syntax.CURRENT;
+			int lineStart, Syntax.Names reading, int alike,
+			List<String> extraWords, Knowledge.Scope outside) {
 		int state = line.state();
 		boolean continued = (state & (RawLine.BLOCK_COMMENT |
 				RawLine.LINE_COMMENT)) != 0;
@@ -108,16 +114,17 @@ public final class GlslCompletion {
 			}
 		}
 		String prefix = text.substring(start, column);
-		// Behind a ".", or in a word behind one.
+		boolean word = line.style(index) != Style.NUMBER;
+		// Behind a ".", or in a word behind one; a word first in its
+		// line may be behind one that ends the line before.
 		int dot = isDot(line, index) ? index : index > 0 &&
 				isDot(line, index - 1) && line.end(index - 1) == start &&
-				line.style(index) != Style.NUMBER ? index - 1 : -1;
-		if (outside != null && dot >= 0 && !line.inDirective(dot)) {
-			List<String> members = members(line, dot, lineStart, known,
-					current, outside);
-			if (members != null) {
-				return ofMembers(dot == index ? "" : prefix, members);
-			}
+				word ? index - 1 : -1;
+		boolean below = dot < 0 && word && (state & GlslSyntax.DOT) != 0 &&
+				isFirst(line, index);
+		if (outside != null && (dot >= 0 || below) && !line.inDirective(index)) {
+			return ofMembers(dot == index ? "" : prefix, members(reading,
+					lineStart + (below ? 0 : line.start(dot)), alike, outside));
 		}
 		return of(prefix, words(prefix, line.inDirective(index),
 				GlslSyntax.scopes(reading), place(lineStart + start, alike),
@@ -125,53 +132,34 @@ public final class GlslCompletion {
 	}
 
 	/**
-	 * The types of the arguments of call that stand before the caret at
-	 * column of line, see {@link Syntax#argumentTypes}: read from the
-	 * tokens between the name called and the caret, which {@link #call}
-	 * bounded, with what names mean where the caret is.
+	 * The types of the arguments written before the caret of the call
+	 * whose name starts at callAt, see {@link Syntax#argumentTypes}: of
+	 * the call as reading has it, by {@link GlslTyper}. Of a reading of
+	 * an older text, only those it read as they are now: up to where the
+	 * texts stop being alike, and each with the "," or ")" behind it.
 	 */
-	public static List<String> argumentTypes(Syntax.Lines lines,
-			Syntax.Call call, int line, int column, int lineStart,
-			GlslKnowledge known, boolean current, Knowledge.Scope outside) {
-		GlslStatement statement = new GlslStatement();
-		int budget = CALL_TOKENS;
-		// Where a line starts only has to grow from line to line.
-		int offset = 0;
-		for (int n = call.line(); n <= line && budget > 0; ++n) {
-			LexedLine tokens = lines.line(n);
-			String text = tokens.text();
-			// From the name called on: what stands before it in its
-			// line is not looked at, however much that is.
-			int i = n == call.line() ? tokens.indexAt(call.start()) : 0;
-			if (i < 0) {
-				return Collections.emptyList();
-			}
-			for (int size = tokens.size(); i < size && budget > 0; ++i) {
-				int start = tokens.start(i);
-				if (n == line && start >= column) {
-					break;
-				}
-				// Every token looked at counts, whatever it is.
-				--budget;
-				if (tokens.style(i) == Style.COMMENT) {
-					continue;
-				}
-				// A word the caret is in ends at the caret.
-				int end = n == line ? Math.min(column, tokens.end(i))
-						: tokens.end(i);
-				statement.add(text, start, end, offset + start,
-						GlslStatement.Token.of(tokens.style(i), text, start,
-								tokens.end(i)));
-			}
-			offset += text.length() + 1;
+	public static List<String> argumentTypes(int callAt, int caret,
+			Syntax.Names reading, int alike, Knowledge.Scope outside) {
+		boolean current = alike == Syntax.CURRENT;
+		ShaderTree tree = GlslSyntax.tree(reading);
+		ShaderTree.Expression call = tree == null || !current && callAt > alike
+				? null : tree.callAt(callAt);
+		List<String> types = new ArrayList<>();
+		if (call == null) {
+			return types;
 		}
-		// The name, the "(", and the arguments. Of more than is read
-		// no type is told: half an argument has another one.
-		return budget <= 0 || statement.size() < 2
-				? Collections.emptyList()
-				: GlslExpression.arguments(statement, 2, statement.size(),
-						known.names(place(lineStart, call.start(), current),
-								outside));
+		GlslTyper typer = new GlslTyper(GlslSyntax.scopes(reading), outside);
+		List<ShaderTree.Expression> arguments = GlslTyper.arguments(call.parts());
+		for (int i = 0; i < arguments.size() && arguments.get(i).start() < caret; ++i) {
+			ShaderTree.Expression argument = arguments.get(i);
+			int behind = i + 1 < arguments.size() ? arguments.get(i + 1).start()
+					: call.end();
+			if (!current && (behind > alike || behind == argument.end())) {
+				break;
+			}
+			types.add(typer.type(argument));
+		}
+		return types;
 	}
 
 	/**
@@ -179,82 +167,65 @@ public final class GlslCompletion {
 	 * arguments of these types as its first ones; a type that is null
 	 * is not known and fits. A parameter type of one capital letter, as
 	 * the documentation writes a function for many types, stands for
-	 * one type throughout.
+	 * one type throughout. A parameter type that is one of aliases, a
+	 * macro as {@link Syntax#typeAliases} gives them, is the type it
+	 * stands for.
 	 */
 	public static boolean takes(List<String> parameters,
-			List<String> arguments) {
-		return GlslTypes.accepts(parameters, arguments);
+			List<String> arguments, Map<String, String> aliases) {
+		List<String> types = new ArrayList<>(parameters.size());
+		for (String type : parameters) {
+			for (int i = 0; i < 4 && type != null && aliases.containsKey(type); ++i) {
+				type = aliases.get(type);
+			}
+			types.add(type);
+		}
+		return GlslTypes.accepts(types, arguments);
 	}
-
-	/** The most tokens before a "." that are read for its value. */
-	private static final int MEMBER_TOKENS = 200;
 
 	private static boolean isDot(LexedLine line, int index) {
 		return line.style(index) == Style.OPERATOR &&
 				line.text().charAt(line.start(index)) == '.';
 	}
 
-	// What the value before the "." at token dot has: the names of the
-	// fields of a struct, the components of a vector; null when its type
-	// cannot be told or has none. It reads the tokens of the line before
-	// the ".", no more than MEMBER_TOKENS of them.
-	private static List<String> members(LexedLine line, int dot,
-			int lineStart, GlslKnowledge known, boolean current,
-			Knowledge.Scope outside) {
-		GlslStatement statement = new GlslStatement();
-		String text = line.text();
-		int first = Math.max(0, dot - MEMBER_TOKENS);
-		for (int i = first; i < dot; ++i) {
-			Style style = line.style(i);
-			if (style != Style.COMMENT) {
-				statement.add(text, line.start(i), line.end(i),
-						lineStart + line.start(i), GlslStatement.Token.of(
-								style, text, line.start(i), line.end(i)));
+	// Whether only comments stand before token index of line.
+	private static boolean isFirst(LexedLine line, int index) {
+		for (int i = 0; i < index; ++i) {
+			if (line.style(i) != Style.COMMENT) {
+				return false;
 			}
 		}
-		int size = statement.size();
-		int start = GlslExpression.valueStart(statement, size);
-		if (start >= size || (first > 0 && start == 0)) {
-			// No value; or one that begins before what is read, whose
-			// rest would be told as the type of another value.
-			return null;
-		}
-		GlslExpression.Names names = known.names(place(lineStart,
-				line.start(dot), current), outside);
-		String type = GlslExpression.type(statement, start, size, names);
-		if (type == null) {
-			return null;
-		}
-		Knowledge.Symbol struct = names.struct(type);
-		List<String> members;
-		if (struct != null) {
-			members = new ArrayList<>(struct.parts().size());
-			for (Knowledge.Symbol field : struct.parts()) {
-				members.add(field.name());
-			}
-		} else {
-			members = GlslTypes.swizzles(type);
-		}
-		return members.isEmpty() ? null : members;
+		return true;
 	}
 
-	/**
-	 * Return the offset to ask a knowledge at for what stands at column
-	 * of the line that starts at lineStart. One of the current text is
-	 * asked there. One of the text a moment ago is asked at the start of
-	 * the line: what was typed in the line since moved everything behind
-	 * it, and at the end of a body the place itself would lie behind it.
-	 */
-	static int place(int lineStart, int column, boolean current) {
-		return current ? lineStart + column : lineStart;
+	// What the value before offset has behind a "." ({@link
+	// ShaderTree#valueBefore}), as the reading tells it; null when its
+	// type cannot be told or has none. A reading of an older text tells
+	// it only of a value before where the texts stop being alike: that
+	// value it read as it is now.
+	private static List<String> members(Syntax.Names reading, int before,
+			int alike, Knowledge.Scope outside) {
+		ShaderTree tree = GlslSyntax.tree(reading);
+		ShaderTree.Expression value = tree == null || alike != Syntax.CURRENT &&
+				before > alike ? null : tree.valueBefore(before);
+		if (value == null || !VALUES.contains(value.kind())) {
+			return null;
+		}
+		GlslTyper typer = new GlslTyper(GlslSyntax.scopes(reading), outside);
+		return typer.members(value);
 	}
+
+	// What a value before a "." is.
+	private static final List<Byte> VALUES = Arrays.asList(Nodes.NAME,
+			Nodes.LITERAL, Nodes.CALL, Nodes.INDEX, Nodes.MEMBER,
+			Nodes.PARENTHESES);
 
 	// The members that start with prefix; the keys when it is one of
 	// them and nothing else starts with it.
 	private static Completions ofMembers(String prefix,
 			List<String> members) {
 		List<String> words = new ArrayList<>();
-		for (String member : members) {
+		for (String member : members == null ? Collections.<String>emptyList() : members) {
 			if (member.startsWith(prefix) && !words.contains(member)) {
 				words.add(member);
 			}
@@ -366,7 +337,8 @@ public final class GlslCompletion {
 		Scopes declared = GlslSyntax.scopes(reading);
 		List<String> result = new ArrayList<>(words.size());
 		for (String word : words) {
-			Boolean seen = declared.isFunction(word, place);
+			Scopes.Declared here = declared.seen(word, place);
+			Boolean seen = here != null ? here.function() : null;
 			List<Knowledge.Symbol> found =
 					seen != null ? Collections.emptyList() : outside.find(word);
 			// GlslWords styles the gl_ variables as functions.
@@ -444,28 +416,85 @@ public final class GlslCompletion {
 
 	/**
 	 * The names a text declares, sorted, each with where the compiler
-	 * sees it ({@link ShaderTree#declarations}), for completing them
-	 * without looking at every declaration. Immutable.
+	 * sees it ({@link ShaderTree#declarations}) and its type, for
+	 * completing them without looking at every declaration; and the
+	 * fields of its structs and blocks. Immutable.
 	 */
 	public static final class Scopes {
-		public static final Scopes NONE = new Scopes(new ArrayList<>());
+		public static final Scopes NONE = new Scopes(new ArrayList<>(),
+				new HashMap<>(), new HashMap<>());
 
-		private record Declared(String name, int from, int to,
-				boolean function) {
+		/**
+		 * A name declared, see {@link ShaderTree.Declarations}; for a
+		 * function's head the types of its parameters, each null if
+		 * one of them has no name.
+		 */
+		record Declared(String name, int from, int to, boolean function,
+				String type, List<String> parameters) {
 		}
 
 		private final List<Declared> declared;
+		// The fields of each struct by its declaration, of each block
+		// by its name.
+		private final Map<Object, Map<String, String>> fields;
+		/** The macros whose text is one name, see {@link ShaderTree#oneWordMacros}. */
+		final Map<String, String> aliases;
 
-		private Scopes(List<Declared> declared) {
+		private Scopes(List<Declared> declared,
+				Map<Object, Map<String, String>> fields,
+				Map<String, String> aliases) {
 			this.declared = declared;
+			this.fields = fields;
+			this.aliases = aliases;
 		}
 
 		public static Scopes of(ShaderTree tree) {
 			List<Declared> declared = new ArrayList<>();
-			tree.declarations((name, from, to, function) ->
-					declared.add(new Declared(name, from, to, function)));
+			Map<Object, Map<String, String>> fields = new HashMap<>();
+			// The struct told last by each name: its fields follow.
+			Map<String, Declared> structs = new HashMap<>();
+			tree.declarations(new ShaderTree.Declarations() {
+				// The head whose parameters are told.
+				private Declared head;
+
+				@Override
+				public void declare(String name, int from, int to,
+						boolean function, String type) {
+					Declared told = new Declared(name, from, to, function,
+							type, function ? new ArrayList<>() : null);
+					declared.add(told);
+					if (function) {
+						head = told;
+					} else if (type == null) {
+						structs.put(name, told);
+					} else if (head != null) {
+						head.parameters.add(type);
+					}
+				}
+
+				@Override
+				public void parameters(int count) {
+					if (head != null && head.parameters.size() != count) {
+						head.parameters.clear();
+						head.parameters.addAll(Collections.nCopies(count,
+								(String) null));
+					}
+					head = null;
+				}
+
+				@Override
+				public void field(String struct, String name, String type) {
+					Object owner = structs.containsKey(struct)
+							? structs.get(struct) : struct;
+					Map<String, String> of = fields.get(owner);
+					if (of == null) {
+						fields.put(owner, of = new LinkedHashMap<>());
+					}
+					of.put(name, type);
+				}
+			});
 			Collections.sort(declared, (a, b) -> a.name.compareTo(b.name));
-			return new Scopes(declared);
+			return new Scopes(declared, fields, tree.oneWordMacros());
 		}
 
 		// Adds the names that start with prefix and are seen at offset
@@ -480,9 +509,8 @@ public final class GlslCompletion {
 			}
 		}
 
-		// Whether word as it is seen at offset, its declaration read
-		// last there, names a function; null where none is seen.
-		private Boolean isFunction(String word, int offset) {
+		/** The declaration of word seen at offset, read last there, or null. */
+		Declared seen(String word, int offset) {
 			Declared seen = null;
 			for (int i = first(word); i < declared.size() &&
 					declared.get(i).name.equals(word); ++i) {
@@ -492,7 +520,30 @@ public final class GlslCompletion {
 					seen = name;
 				}
 			}
-			return seen != null ? seen.function : null;
+			return seen;
+		}
+
+		/** The heads of the functions named word that are seen at offset. */
+		List<Declared> heads(String word, int offset) {
+			List<Declared> heads = new ArrayList<>();
+			for (int i = first(word); i < declared.size() &&
+					declared.get(i).name.equals(word); ++i) {
+				Declared name = declared.get(i);
+				if (name.function && name.from <= offset && offset < name.to) {
+					heads.add(name);
+				}
+			}
+			return heads;
+		}
+
+		/**
+		 * The fields of the struct named type seen at offset, or of the
+		 * block named so, by name in their order, with their types.
+		 * Null for none.
+		 */
+		Map<String, String> fields(String type, int offset) {
+			Declared struct = seen(type, offset);
+			return fields.get(struct != null ? struct : type);
 		}
 
 		// The first declaration whose name is not before prefix.
