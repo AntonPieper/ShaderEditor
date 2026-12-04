@@ -358,6 +358,13 @@ public class EditCommandsTest {
 	}
 
 	@Test
+	public void nameEndStopsAtTheFirstOtherCharacter() {
+		assertEquals(11, EditCommands.nameEnd("vec4(zz_S1c);", 5));
+		assertEquals(4, EditCommands.nameEnd("vec4(zz", 4));
+		assertEquals(7, EditCommands.nameEnd("vec4(zz", 7));
+	}
+
+	@Test
 	public void completionIsOneUndoStep() {
 		Document document = documentOf("zzS|co");
 		document.type(3, 3, Text.of("e"));

@@ -176,14 +176,19 @@ public final class EditCommands {
 			return false;
 		}
 		String rest = text.substring(head, motion.lineEnd(text, head));
-		int end = 0;
-		while (end < rest.length() && (rest.charAt(end) == '_' ||
-				Character.isLetterOrDigit(rest.charAt(end)))) {
-			++end;
-		}
+		int end = nameEnd(rest, 0);
 		document.replace(start, head + end, Text.of(rest.startsWith("(", end)
 				? word.replace("(", "") : word));
 		return true;
+	}
+
+	// Where the run of name characters from offset on ends.
+	public static int nameEnd(CharSequence s, int offset) {
+		while (offset < s.length() && (s.charAt(offset) == '_' ||
+				Character.isLetterOrDigit(s.charAt(offset)))) {
+			++offset;
+		}
+		return offset;
 	}
 
 	// Unindents if level is null. An end of the selection at the start of a
