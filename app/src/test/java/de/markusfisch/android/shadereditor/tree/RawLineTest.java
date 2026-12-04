@@ -31,6 +31,9 @@ public class RawLineTest {
 			"#\\\ndefine A 1\n#\\\n\\\ninclude \"a\"\n",
 			"# pragma \\\n se \"a\"\n#pragma\\\nse \"b\"\n",
 			"#pragma parameter A \"Label (Hz)\" 1.0\n#error \"no\"\n",
+			"#pragma x \"a /* b\" 1.0\ny\n#error \"x // y\"\nz",
+			"#pragma \\\n/* x\ny\n#error a /\\\n/ b\nc\n#pragma /\\\n* d\ne",
+			"#pragma se \"a\" /* b\n*/ c\n#include \"d\" // e\nf",
 			"a\r\nb\rc\nd\n\re\\\r\n#f\\\n\r#g",
 			"\uFEFF#version 300 es\n\tfloat\tx;\n",
 			"float x; /* c\n\tmore\t*/ y",
@@ -79,7 +82,7 @@ public class RawLineTest {
 	public void statesAreEqualExactlyWhenTheRestIsTheSame() {
 		String[] probes = {"x", "define x", "/ x", "* x", "/x", "*/x",
 				"*/define", "\"a\" x", "se \"a\"", "\\\nx", "#x", "\nx",
-				"*/#x", "*/\"a\" x", "*/se \"a\"", "*/define x"};
+				"*/#x", "*/\"a\" x", "*/se \"a\"", "*/define x", "// x"};
 		Map<Integer, String> prefixes = new HashMap<>();
 		List<String> texts = new ArrayList<>(List.of(AWKWARD));
 		Random random = new Random(47);
