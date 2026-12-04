@@ -171,6 +171,10 @@ public class GlslCompletionTest {
 		assertEquals(List.of("zzFog"), seen(fog));
 		assertEquals(List.of("zzFog"),
 				seen("#include \"a.glsl\"\n#undef FOG" + fog));
+		// Such an arm's function, not its parameters.
+		assertEquals(List.of("zzF"), seen("#include \"a.glsl\"\n" +
+				"struct S { float zzField; };\n#ifdef FOG\n" +
+				"void zzF(S zzS) { }\n#endif\nvoid main() { zz| }"));
 		// A word that only starts an item outside functions, as "in"
 		// while "int" is typed, ends the function behind it.
 		String in = "#version 300 es\nvoid main() { float inner;";
@@ -179,6 +183,11 @@ public class GlslCompletionTest {
 		assertFalse(seen(in + " in x; i| }").contains("inner"));
 		assertFalse(seen(in + " { float inside; } in| }").contains("inside"));
 		assertFalse(seen(in + " }\nin|").contains("inner"));
+		assertTrue(seen("#version 300 es\nfloat f(float p) { float inner;" +
+				" in| }").contains("inner"));
+		// Not a loop's: its scope ended at its ";".
+		assertFalse(seen("#version 300 es\nvoid main() { for (int index = 0;" +
+				" index < 3; ++index) index;\n in| }").contains("index"));
 	}
 
 	// What completeAt offers at the "|" of text.

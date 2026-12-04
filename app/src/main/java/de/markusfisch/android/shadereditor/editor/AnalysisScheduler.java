@@ -30,8 +30,13 @@ public final class AnalysisScheduler {
 	}
 
 	static final int SPACING = 8;
-	// The longest blanks and word that alike() reads.
+	// The longest span that alike() reads.
 	private static final int WORD = 400;
+	// What a span may hold: anything that opens or closes no scope, no
+	// comment, no directive and no string. "(" and ")" change scopes
+	// only where "type name (" stands in a function's body, which the
+	// compiler refuses anyway, and the next analysis corrects that.
+	private static final String SPAN = "[^{};#/\"\\\\]*";
 
 	private final Document document;
 	private final long delayMillis;
@@ -48,16 +53,15 @@ public final class AnalysisScheduler {
 			tail = Math.min(tail, before.length() - change.start() -
 					change.removed().length());
 			Text now = document.text();
-			// Blanks and a word are short: a longer difference is not
-			// copied on the main thread, however large the edit.
+			// A longer difference is not copied on the main thread,
+			// however large the edit.
 			if (Math.max(now.length(), analysed.length()) - tail - from > WORD) {
 				alike = -1;
 				return;
 			}
 			String was = analysed.substring(from, analysed.length() - tail);
 			String is = now.substring(from, now.length() - tail);
-			// Blanks and then a word in both.
-			alike = was.matches("\\s*\\w*") && is.matches("\\s*\\w*") ? from : -1;
+			alike = was.matches(SPAN) && is.matches(SPAN) ? from : -1;
 			// Back to the text of latest, as by an undo, it is current.
 			if (was.equals(is)) {
 				from = tail = alike = Syntax.CURRENT;
@@ -120,14 +124,13 @@ public final class AnalysisScheduler {
 	}
 
 	// How many characters the document's text begins with as the text of
-	// latest did, if only blanks and the caret's word follow up to the
-	// caret and the two differ in those alone, else -1: Syntax.CURRENT
-	// while they are the same.
+	// latest did, if the caret is before them, or if the two differ only
+	// in what a SPAN holds and a SPAN follows up to the caret, else -1:
+	// Syntax.CURRENT while they are the same.
 	public int alike() {
 		int caret = document.selection().head();
-		return alike == Syntax.CURRENT || (alike >= 0 && alike <= caret &&
-				caret - alike < WORD && document.text().substring(alike, caret)
-				.matches("\\s*\\w*")) ? alike : -1;
+		return caret <= from ? from : alike >= 0 && caret - alike < WORD &&
+				document.text().substring(alike, caret).matches(SPAN) ? alike : -1;
 	}
 
 	// Results still on their way are dropped.

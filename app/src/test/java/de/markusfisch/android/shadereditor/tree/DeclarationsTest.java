@@ -316,7 +316,8 @@ public class DeclarationsTest {
 				}
 				if (step == Names.OPEN || step == Names.CLOSE) {
 					if (step == Names.OPEN ? b > caret
-							: (missing(p, b) ? b + 1 : b) >= caret) {
+							: (missing(p, scopes.size() == 2 || block(p, i), b)
+							? b + 1 : b) >= caret) {
 						break walk;
 					}
 				} else if (step != Names.END && step != Names.EITHER &&
@@ -371,14 +372,27 @@ public class DeclarationsTest {
 		}
 	}
 
-	// Whether the scope that compiled token close of p ends is missing
-	// its "}" and goes on over the next token: a word that only starts
-	// an item outside functions, or the type of a function's head.
-	private static boolean missing(Piece p, int close) {
+	// Whether the scope that step close of p closes opens at a "{".
+	private static boolean block(Piece p, int close) {
+		int i = close;
+		while (p.names.step[i] != Names.OPEN || p.names.a[i] != close) {
+			--i;
+		}
+		int open = p.names.b[i];
+		return open < p.tokens.size &&
+				p.tokens.symbol[open] == Words.LEFT_BRACE;
+	}
+
+	// Whether a function or a block (body) that compiled token close of p
+	// ends is missing its "}" and goes on over the next token: a word
+	// that only starts an item outside functions, or the type of a
+	// function's head.
+	private static boolean missing(Piece p, boolean body, int close) {
 		int[] symbol = p.tokens.symbol;
 		int v = p.versionAfter;
 		int next = close + 1;
-		return symbol[close] != Words.RIGHT_BRACE && next < p.tokens.size &&
+		return body && symbol[close] != Words.RIGHT_BRACE &&
+				next < p.tokens.size &&
 				((Words.cls(symbol[next], v) & Words.TOP) != 0 ||
 						(next + 2 < p.tokens.size &&
 								(Words.cls(symbol[next], v) & ~Words.TYPE) == 0 &&

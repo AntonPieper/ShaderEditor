@@ -92,6 +92,11 @@ public class LineCompletionTest {
 		// In the first line, before what it declares.
 		assertEquals("[] then []", lagging("zz\nfloat zzLater;", "zz\n",
 				"zzL\n", false, "zzL"));
+		// Behind a "(" typed with it; with the caret before the edit.
+		assertEquals("[zzSecond] then [zzSecond]",
+				lagging(two, "vec4(z)", "vec4((zz)", false, "((zz"));
+		assertEquals("[zzSecond] then [zzSecond]", lagging(two + "\n}",
+				"\n}", "\nfloat x; }", false, "vec4(z"));
 		// An edit in another function: nothing until it is analysed.
 		assertEquals("[] then [zzSecond]", lagging(two, "return 1.",
 				"return 2.", false, "vec4(z"));

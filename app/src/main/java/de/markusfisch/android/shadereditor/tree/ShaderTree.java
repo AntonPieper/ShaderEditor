@@ -920,12 +920,15 @@ public final class ShaderTree {
 					int next = close + 1;
 					int[] symbol = piece.tokens.symbol;
 					int version = piece.versionAfter;
-					// A scope whose "}" is missing goes on up to the end
-					// of the text, or to the end of the word it ends at:
-					// one that only starts an item outside functions, as
-					// "in" does while "int" is typed, or the type of a
-					// function's head, as "r" in front of "length(p)".
+					// A function or a block whose "}" is missing goes on
+					// up to the end of the text, or to the end of the word
+					// it ends at: one that only starts an item outside
+					// functions, as "in" does while "int" is typed, or the
+					// type of a function's head, as "r" in front of
+					// "length(p)". An unbraced body ends at its ";".
 					boolean missing = close >= 0 && symbol[close] != Words.RIGHT_BRACE &&
+							(ends.size == 0 || steps.b[i] < close &&
+									symbol[steps.b[i]] == Words.LEFT_BRACE) &&
 							(next >= piece.tokens.size ? k == pieces.length - 1
 									: (Words.cls(symbol[next], version) & Words.TOP) != 0 ||
 									(next + 2 < piece.tokens.size &&

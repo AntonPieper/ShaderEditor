@@ -120,8 +120,8 @@ public final class GlslCompletion {
 			}
 		}
 		return of(prefix, words(prefix, line.inDirective(index),
-				GlslSyntax.scopes(reading), place(lineStart + start,
-						lineStart + column, alike), MAX_WORDS, extraWords));
+				GlslSyntax.scopes(reading), place(lineStart + start, alike),
+				MAX_WORDS, extraWords));
 	}
 
 	/**
@@ -342,17 +342,17 @@ public final class GlslCompletion {
 
 	/**
 	 * Where a reading of an older text is asked what is seen at the
-	 * start of the word that ends at caret: at the start, or where the
-	 * texts stop being alike if that is before it (alike, see
-	 * {@link #atColumn}), if they differ only in blanks before the word
-	 * and in the word, else nowhere (-1). What is seen there is then
-	 * what is seen at the word. A difference anywhere else may not
-	 * be: a "}" before the word, a "(" behind it, which makes it the
-	 * head of a function, closes the scopes before it.
+	 * word that starts at start: there, or where the texts stop being
+	 * alike if that is before it (alike, see {@link #atColumn}), if the
+	 * word is before that or they differ only in what opens or closes
+	 * no scope before it (AnalysisScheduler.alike), else nowhere (-1).
+	 * {@link Syntax#CURRENT} is never before it. What is seen there is
+	 * then what is seen at the word. A difference
+	 * anywhere else may not be: a "}" or a ";" before the word closes
+	 * the scopes before it.
 	 */
-	public static int place(int start, int caret, int alike) {
-		return alike == Syntax.CURRENT ? start
-				: alike >= 0 && alike <= caret ? Math.min(start, alike) : -1;
+	public static int place(int start, int alike) {
+		return alike >= 0 ? Math.min(start, alike) : -1;
 	}
 
 	/**

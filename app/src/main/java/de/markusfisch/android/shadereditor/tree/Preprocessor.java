@@ -250,7 +250,8 @@ final class Preprocessor {
 	// The hide set of the parenthesis that closed the last arguments.
 	private Hide closer;
 	// The names of the arm that is off and may be compiled, each with
-	// how many of its braces are open; how many are open now, and
+	// how many of its braces and parentheses are open, so a parameter
+	// is not taken for a name of the top; how many are open now, and
 	// whether it closed one it did not open.
 	private final Ints arm = new Ints();
 	private int armBraces;
@@ -448,9 +449,9 @@ final class Preprocessor {
 	// Takes a token of an arm that is off and may be compiled.
 	private void skipped(int index) {
 		int symbol = raw.symbol[index];
-		if (symbol == Words.LEFT_BRACE) {
+		if (symbol == Words.LEFT_BRACE || symbol == Words.LEFT_PAREN) {
 			++armBraces;
-		} else if (symbol == Words.RIGHT_BRACE) {
+		} else if (symbol == Words.RIGHT_BRACE || symbol == Words.RIGHT_PAREN) {
 			armBroken |= --armBraces < 0;
 		} else if (raw.kind[index] == RawTokens.NAME &&
 				Words.cls(symbol, env.version) == 0) {

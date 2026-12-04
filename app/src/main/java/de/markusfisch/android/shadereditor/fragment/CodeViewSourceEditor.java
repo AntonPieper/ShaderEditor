@@ -1001,7 +1001,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 							line.text().charAt(before) != '.')
 							? GlslCompletion.withParentheses(words,
 									analysis.reading(), GlslCompletion.place(
-											caret - position, caret, alike), scope)
+											caret - position, alike), scope)
 							: words, position);
 				});
 	}

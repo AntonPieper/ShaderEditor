@@ -190,7 +190,8 @@ public class AnalysisTest {
 	}
 
 	// How much of the text the latest analysis's text begins with,
-	// while the two differ in characters of names alone.
+	// while the two differ in characters that open or close no scope or
+	// the caret is before the difference.
 	@Test
 	public void tellsWhereTheTextStoppedBeingTheAnalysedOne() {
 		Document document = new Document(Text.of("float a;\nfloat b;"));
@@ -221,8 +222,16 @@ public class AnalysisTest {
 		document.replace(8, 8, Text.of("\n z"));
 		document.select(11, 11);
 		assertEquals(8, scheduler.alike());
+		// Before the change the texts are alike, whatever it holds.
 		document.select(0, 0);
+		assertEquals(8, scheduler.alike());
+		document.replace(8, 8, Text.of(";"));
+		assertEquals(8, scheduler.alike());
+		document.select(12, 12);
 		assertEquals(-1, scheduler.alike());
+		// A parenthesis opens no scope there.
+		document.replace(8, 9, Text.of("("));
+		assertEquals(8, scheduler.alike());
 	}
 
 	@Test
