@@ -93,7 +93,22 @@ public class LexerTest {
 		// comment starts behind it: Mesa compiles the A below as 2.
 		assertEquals("# define Q \" const int A = 2 ;",
 				words("#define Q \"/*\n#define A 9\n*/\nconst int A=2;"));
-		assertEquals("# pragma x \" y", words("#pragma x \"// c\ny"));
+	}
+
+	@Test
+	public void noCommentStartsInAPragmaOrErrorLine() {
+		// Mesa takes the rest of these lines raw, as glcpp-lex.l says.
+		assertEquals("# pragma x \" / / c y", words("#pragma x \"// c\ny"));
+		assertEquals("# pragma / * x y", words("#pragma/* x\ny"));
+		assertEquals("# pragma x / * c * / y", words("#pragma x /* c */ y"));
+		assertEquals("# error \" x / / y \" z", words("#error \"x // y\"\nz"));
+		assertEquals("# error a / * b c", words("# /**/ error a \\\n/* b\nc"));
+		// The app's own lines keep their paths and comments.
+		assertEquals("# pragma se \"a\" x", words("#pragma se \"a\" /* b\n*/ x"));
+		assertEquals("# include \"a\" x", words("#include \"a\" // b\nx"));
+		// Mesa reads no directive in a pragma a macro makes.
+		assertEquals("# define P pragma # P y",
+				words("#define P pragma\n#P /* c\n*/ y"));
 	}
 
 	@Test

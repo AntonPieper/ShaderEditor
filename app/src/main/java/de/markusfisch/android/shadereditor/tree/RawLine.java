@@ -20,7 +20,7 @@ public final class RawLine {
 	// its line goes on behind a token, whether a "/" or, in a block
 	// comment, a "*" stands right before that continuation, and how far
 	// into a directive the line is (0: none, 1: "#", 2: "# pragma", 3:
-	// the name or more, 4: a quote starts a path).
+	// the name or more, 4: a quote starts a path, 5: no comment starts).
 	public static final int BLOCK_COMMENT = 1;
 	public static final int LINE_COMMENT = 2;
 	/** The bits of a state that say it is in a directive line. */

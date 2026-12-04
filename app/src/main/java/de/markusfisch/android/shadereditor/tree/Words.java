@@ -41,6 +41,7 @@ final class Words {
 	static final int ENDIF = word("endif");
 	static final int VERSION = word("version");
 	static final int LINE = word("line");
+	static final int ERROR = word("error");
 	static final int DEFINED = word("defined");
 	static final int GL_ES = word("GL_ES");
 	static final int VERSION_NUMBER = word("__VERSION__");
