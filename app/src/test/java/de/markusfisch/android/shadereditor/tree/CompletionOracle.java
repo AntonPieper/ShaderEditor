@@ -8,8 +8,12 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 
+import de.markusfisch.android.shadereditor.syntax.GlslCompletion;
 import de.markusfisch.android.shadereditor.syntax.GlslKnowledge;
+import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
+import de.markusfisch.android.shadereditor.syntax.LineCompletionTest;
+import de.markusfisch.android.shadereditor.syntax.Syntax;
 
 /**
  * Word completion against the text: at a place where a name is used,
@@ -18,8 +22,10 @@ import de.markusfisch.android.shadereditor.syntax.Knowledge;
  * a value, a call, a type or a macro expanded there, written as one
  * name in a text the tree reads without error, that the text itself
  * declares; at most 40 places per text, spread evenly. What is
- * offered is what the text's declarations ({@link
- * ShaderTree#declarations}) say the compiler sees there.
+ * offered is what the strip of each editor offers there: the old
+ * editor's ({@link GlslCompletion#atOffset}), and the new editor's
+ * from the line ({@link GlslCompletion#atColumn}), which offers at
+ * most {@link GlslCompletion#MAX_WORDS} words.
  *
  * {@link CompletionOracleTest} runs it over the cases of
  * {@link MeaningOracle}; tools/tree/complete.sh over the files given
@@ -67,20 +73,21 @@ public final class CompletionOracle {
 		String prefix = word.substring(0, Math.min(2, word.length() - 1));
 		String cut = text.substring(0, start + prefix.length()) +
 				text.substring(place[1]);
-		Set<String> offered = visible(ShaderTree.read(cut), prefix, start);
+		int caret = start + prefix.length();
+		Syntax.Names reading = GlslSyntax.INSTANCE.names(cut,
+				Syntax.Names.NONE);
 		String where = c.name().replaceAll(".*/", "") + ":" +
 				text.substring(0, start).split("\n", -1).length + "@" + word;
 		count("places", null);
-		if (offered.contains(word)) {
-			count(place[2] == 1 ? "offered, a local or a parameter"
-					: "offered, declared at the top", null);
-		} else {
-			count("missed", where);
-			missed.add(c.name() + ":" + where);
-		}
+		judge("old editor", GlslCompletion.atOffset(GlslSyntax.lex(cut), cut,
+				caret, reading, List.of()).words(), word, place, where, c);
+		judge("new editor", LineCompletionTest.strip(cut, caret, reading,
+				Syntax.CURRENT, List.of()), word, place, where,
+				c);
 		if (!today) {
 			return;
 		}
+		Set<String> offered = visible(ShaderTree.read(cut), prefix, start);
 		Set<String> off = new HashSet<>();
 		Set<String> anywhere = new HashSet<>();
 		ShaderTree whole = ShaderTree.read(cut);
@@ -102,6 +109,17 @@ public final class CompletionOracle {
 						? "dropped (4a): declared only in an arm that is off"
 						: "dropped: other", where + " " + name);
 			}
+		}
+	}
+
+	private void judge(String editor, List<String> words, String word,
+			int[] place, String where, MeaningOracle.Case c) {
+		if (words.contains(word)) {
+			count(editor + ": offered, " + (place[2] == 1
+					? "a local or a parameter" : "declared at the top"), null);
+		} else {
+			count(editor + ": missed", where + " " + words.size() + " words");
+			missed.add(editor + " " + c.name() + ":" + where);
 		}
 	}
 

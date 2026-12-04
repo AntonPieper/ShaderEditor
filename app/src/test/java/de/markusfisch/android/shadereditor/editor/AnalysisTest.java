@@ -189,7 +189,8 @@ public class AnalysisTest {
 		assertEquals(2, results.size());
 	}
 
-	// How much of the text the latest analysis's text begins with.
+	// How much of the text the latest analysis's text begins with,
+	// while the two differ in characters of names alone.
 	@Test
 	public void tellsWhereTheTextStoppedBeingTheAnalysedOne() {
 		Document document = new Document(Text.of("float a;\nfloat b;"));
@@ -199,12 +200,29 @@ public class AnalysisTest {
 		}, () -> main.now, AnalysisTest::analyse);
 		main.advance(0);
 		assertEquals(Syntax.CURRENT, scheduler.alike());
-		document.replace(15, 15, Text.of("x"));
-		document.replace(3, 4, Text.of("o"));
-		document.replace(16, 16, Text.of("y"));
+		document.replace(4, 5, Text.of("o"));
+		document.replace(3, 3, Text.of("x"));
+		document.replace(5, 5, Text.of("_9"));
+		document.select(7, 7);
 		assertEquals(3, scheduler.alike());
+		// Back to the text that was analysed.
+		document.replace(3, 8, Text.of("at"));
+		assertEquals(Syntax.CURRENT, scheduler.alike());
+		document.replace(3, 3, Text.of("x"));
+		document.replace(16, 16, Text.of("y"));
+		document.select(17, 17);
+		assertEquals(-1, scheduler.alike());
+		// What lies between two changes counts as changed.
+		document.replace(16, 17, Text.of(""));
+		assertEquals(-1, scheduler.alike());
 		main.advance(50);
 		assertEquals(Syntax.CURRENT, scheduler.alike());
+		// Blanks before a word count too.
+		document.replace(8, 8, Text.of("\n z"));
+		document.select(11, 11);
+		assertEquals(8, scheduler.alike());
+		document.select(0, 0);
+		assertEquals(-1, scheduler.alike());
 	}
 
 	@Test

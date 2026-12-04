@@ -40,7 +40,7 @@ public final class GlslCompletion {
 	 * Completions for the cursor at offset cursor of text: nothing inside
 	 * a comment, the keys where there is no word before the cursor or no
 	 * other word that starts with it, else the words of
-	 * {@link #words}.
+	 * {@link #words}, all of them.
 	 *
 	 * @param tokens  the tokens of text
 	 * @param reading what {@link GlslSyntax#names} read of text
@@ -56,14 +56,14 @@ public final class GlslCompletion {
 		int start = tokens.start(index);
 		String prefix = text.subSequence(start, cursor).toString();
 		return of(prefix, words(prefix, tokens.inDirective(index),
-				GlslSyntax.scopes(reading), start, extraWords));
+				GlslSyntax.scopes(reading), start, Integer.MAX_VALUE,
+				extraWords));
 	}
 
 	/**
 	 * What {@link #atOffset} gives for the same cursor, from the cursor's
-	 * line alone. The reading may be of an older text, which begins with
-	 * the first alike characters of this one: it is asked where the word
-	 * starts if that is among them, else where they end.
+	 * line alone, but at most {@link #MAX_WORDS} words. The reading may
+	 * be of an older text ({@link #place}).
 	 *
 	 * With what is declared outside of the text, if not null, behind a
 	 * "." it offers what the value before it has, the fields of a struct
@@ -73,7 +73,8 @@ public final class GlslCompletion {
 	 * @param column    the cursor's offset in line
 	 * @param lineStart the offset of the line in the text
 	 * @param alike     {@link Syntax#CURRENT} if reading and known are
-	 *                  of the current text
+	 *                  of the current text, else where the two stop
+	 *                  being alike, or -1 ({@link #place})
 	 */
 	public static Completions atColumn(LexedLine line, int column,
 			int lineStart, GlslKnowledge known, Syntax.Names reading,
@@ -119,8 +120,8 @@ public final class GlslCompletion {
 			}
 		}
 		return of(prefix, words(prefix, line.inDirective(index),
-				GlslSyntax.scopes(reading), Math.min(lineStart + start, alike),
-				extraWords));
+				GlslSyntax.scopes(reading), place(lineStart + start,
+						lineStart + column, alike), MAX_WORDS, extraWords));
 	}
 
 	/**
@@ -340,21 +341,39 @@ public final class GlslCompletion {
 	}
 
 	/**
+	 * Where a reading of an older text is asked what is seen at the
+	 * start of the word that ends at caret: at the start, or where the
+	 * texts stop being alike if that is before it (alike, see
+	 * {@link #atColumn}), if they differ only in blanks before the word
+	 * and in the word, else nowhere (-1). What is seen there is then
+	 * what is seen at the word. A difference anywhere else may not
+	 * be: a "}" before the word, a "(" behind it, which makes it the
+	 * head of a function, closes the scopes before it.
+	 */
+	public static int place(int start, int caret, int alike) {
+		return alike == Syntax.CURRENT ? start
+				: alike >= 0 && alike <= caret ? Math.min(start, alike) : -1;
+	}
+
+	/**
 	 * The words with a parenthesis after each that names a function,
-	 * built-in or declared in the text reading read, but main: what a
-	 * tap inserts.
+	 * but main: what a tap inserts. A name the text declares is what
+	 * its declaration seen at offset place of the text reading read
+	 * is; else a function of the language, or one declared outside.
 	 */
 	public static List<String> withParentheses(List<String> words,
-			Syntax.Names reading) {
+			Syntax.Names reading, int place, Knowledge.Scope outside) {
 		Scopes declared = GlslSyntax.scopes(reading);
 		List<String> result = new ArrayList<>(words.size());
 		for (String word : words) {
+			Boolean seen = declared.isFunction(word, place);
+			List<Knowledge.Symbol> found =
+					seen != null ? Collections.emptyList() : outside.find(word);
 			// GlslWords styles the gl_ variables as functions.
-			boolean function = !word.startsWith("gl_") &&
-					(GlslWords.style(word, 0, word.length()) ==
-							Style.BUILTIN_FUNCTION ||
-							(declared.isFunction(word) &&
-									!"main".equals(word)));
+			boolean function = seen != null ? seen && !"main".equals(word)
+					: (!word.startsWith("gl_") && GlslWords.style(word, 0, word.length()) ==
+					Style.BUILTIN_FUNCTION) ||
+					(!found.isEmpty() && found.get(0).kind() == Knowledge.Kind.FUNCTION);
 			result.add(function ? word + "(" : word);
 		}
 		return result;
@@ -388,30 +407,27 @@ public final class GlslCompletion {
 	}
 
 	/**
-	 * Words that start with prefix, each once, at most
-	 * {@link #MAX_WORDS}: in a directive the directive names, then the
-	 * names the text declares that the compiler sees at offset place,
-	 * sorted, then the language words, then the extra words in their
-	 * order.
+	 * Words that start with prefix, each once, at most limit: in a
+	 * directive the directive names, then the names the text declares
+	 * that the compiler sees at offset place, sorted, then the language
+	 * words, then the extra words in their order.
 	 */
 	static List<String> words(String prefix, boolean inDirective,
-			Scopes scopes, int place, List<String> extraWords) {
+			Scopes scopes, int place, int limit, List<String> extraWords) {
 		Set<String> words = new LinkedHashSet<>();
 		if (prefix.isEmpty()) {
 			return new ArrayList<>();
 		} else if (inDirective) {
-			add(words, GlslWords.matchingDirectives(prefix), prefix);
+			add(words, GlslWords.matchingDirectives(prefix), prefix, limit);
 		}
-		scopes.add(words, prefix, place);
-		add(words, GlslWords.matching(prefix), prefix);
-		add(words, extraWords, prefix);
+		scopes.add(words, prefix, place, limit);
+		add(words, GlslWords.matching(prefix), prefix, limit);
+		add(words, extraWords, prefix, limit);
 		return new ArrayList<>(words);
 	}
 
-	private static void add(Set<String> words, List<String> more,
-			String prefix) {
-		for (int i = 0, n = more.size(); i < n && words.size() < MAX_WORDS;
-				++i) {
+	private static void add(Set<String> words, List<String> more, String prefix, int limit) {
+		for (int i = 0, n = more.size(); i < n && words.size() < limit; ++i) {
 			if (more.get(i).startsWith(prefix)) {
 				words.add(more.get(i));
 			}
@@ -453,10 +469,9 @@ public final class GlslCompletion {
 		}
 
 		// Adds the names that start with prefix and are seen at offset
-		// while words has fewer than MAX_WORDS.
-		private void add(Set<String> words, String prefix, int offset) {
-			for (int i = first(prefix); i < declared.size() &&
-					words.size() < MAX_WORDS &&
+		// while words has fewer than limit.
+		private void add(Set<String> words, String prefix, int offset, int limit) {
+			for (int i = first(prefix); i < declared.size() && words.size() < limit &&
 					declared.get(i).name.startsWith(prefix); ++i) {
 				Declared name = declared.get(i);
 				if (name.from <= offset && offset < name.to) {
@@ -465,14 +480,19 @@ public final class GlslCompletion {
 			}
 		}
 
-		private boolean isFunction(String word) {
+		// Whether word as it is seen at offset, its declaration read
+		// last there, names a function; null where none is seen.
+		private Boolean isFunction(String word, int offset) {
+			Declared seen = null;
 			for (int i = first(word); i < declared.size() &&
 					declared.get(i).name.equals(word); ++i) {
-				if (declared.get(i).function) {
-					return true;
+				Declared name = declared.get(i);
+				if (name.from <= offset && offset < name.to &&
+						(seen == null || name.from > seen.from)) {
+					seen = name;
 				}
 			}
-			return false;
+			return seen != null ? seen.function : null;
 		}
 
 		// The first declaration whose name is not before prefix.

@@ -155,6 +155,30 @@ public class GlslCompletionTest {
 		assertEquals(List.of("zzv"), seen("#include \"a.glsl\"\n" +
 				"float zzv;\nvoid main() { zz| }"));
 		assertEquals(List.of("zzv"), seen("float zzv;\nvoid main() { zz|v; }"));
+		// An arm a driver may compile, in its scope.
+		assertEquals(List.of("zzOn"), seen("#ifdef GL_OES_standard_derivatives\n" +
+				"float zzOn;\n#endif\nvoid main() { zz| }"));
+		String arm = "void f() {\n#ifdef GL_OES_standard_derivatives\n" +
+				"float zzIn;\n#endif\n";
+		assertEquals(List.of("zzIn"), seen(arm + "zz| }"));
+		assertEquals(List.of(), seen(arm + "}\nvoid main() { zz| }"));
+		// Behind an #include a flag the text does not define may be
+		// defined; not if the text undefines it.
+		String fog = "\n#if FOG\nfloat zzFog;\n#endif\n" +
+				"#ifdef FOG\nfloat zzFogged;\n#endif\nvoid main() { zz| }";
+		assertEquals(List.of("zzFog", "zzFogged"),
+				seen("#include \"a.glsl\"" + fog));
+		assertEquals(List.of("zzFog"), seen(fog));
+		assertEquals(List.of("zzFog"),
+				seen("#include \"a.glsl\"\n#undef FOG" + fog));
+		// A word that only starts an item outside functions, as "in"
+		// while "int" is typed, ends the function behind it.
+		String in = "#version 300 es\nvoid main() { float inner;";
+		assertTrue(seen(in + " in| }").contains("inner"));
+		assertTrue(seen(in + " in|").contains("inner"));
+		assertFalse(seen(in + " in x; i| }").contains("inner"));
+		assertFalse(seen(in + " { float inside; } in| }").contains("inside"));
+		assertFalse(seen(in + " }\nin|").contains("inner"));
 	}
 
 	// What completeAt offers at the "|" of text.
@@ -285,7 +309,53 @@ public class GlslCompletionTest {
 				GlslCompletion.withParentheses(Arrays.asList("mix", "max",
 						"disc", "dim", "main", "mat2", "Ray", "gl_FragCoord",
 						"{"), GlslSyntax.INSTANCE.names(text,
-						Syntax.Names.NONE)));
+						Syntax.Names.NONE), text.length(),
+						Knowledge.Scope.NONE));
+	}
+
+	// What is seen at the caret says whether a name is called: a local
+	// that hides a function is not, here nor in an included file.
+	@Test
+	public void theNameSeenAtTheCaretGetsTheParenthesis() {
+		String function = "float zzValue() { return 2.0; }\n";
+		String local = "void main() { float zzValue = 1.0; x = zz| }\n";
+		assertEquals(List.of("zzValue"), inserted(function + local, NONE));
+		assertEquals(List.of("zzValue"), inserted(local + function, NONE));
+		assertEquals(List.of("zzValue("),
+				inserted(function + "void main() { x = zz| }", NONE));
+		Knowledge.Scope included = new Knowledge.Scope() {
+			@Override
+			public List<String> names() {
+				return List.of("zzValue");
+			}
+
+			@Override
+			public List<Knowledge.Symbol> find(CharSequence word) {
+				return List.of(new Knowledge.Symbol("zzValue",
+						Knowledge.Kind.FUNCTION, "", "", "a.glsl", 0, 0, 0,
+						0, List.of()));
+			}
+
+			@Override
+			public int line(Knowledge.Symbol symbol) {
+				return 0;
+			}
+		};
+		assertEquals(List.of("zzValue"), inserted(local, included));
+		assertEquals(List.of("zzValue("),
+				inserted("void main() { x = zz| }", included));
+	}
+
+	private static final Knowledge.Scope NONE = Knowledge.Scope.NONE;
+
+	// What a tap on each name the text declares inserts at its "|".
+	private static List<String> inserted(String text,
+			Knowledge.Scope outside) {
+		int caret = text.indexOf('|');
+		String read = text.substring(0, caret) + text.substring(caret + 1);
+		return GlslCompletion.withParentheses(List.of("zzValue"),
+				GlslSyntax.INSTANCE.names(read, Syntax.Names.NONE),
+				caret - 2, outside);
 	}
 
 	@NonNull
@@ -297,7 +367,8 @@ public class GlslCompletionTest {
 	private static List<String> words(@NonNull String prefix,
 			boolean inDirective) {
 		return GlslCompletion.words(prefix, inDirective,
-				GlslCompletion.Scopes.NONE, 0, Collections.emptyList());
+				GlslCompletion.Scopes.NONE, 0, Integer.MAX_VALUE,
+				Collections.emptyList());
 	}
 
 	/**
@@ -318,8 +389,7 @@ public class GlslCompletionTest {
 				tokens.inDirective(index),
 				GlslSyntax.scopes(GlslSyntax.INSTANCE.names(text,
 						Syntax.Names.NONE)),
-				tokens.start(index),
-				uniforms);
+				tokens.start(index), Integer.MAX_VALUE, uniforms);
 	}
 
 	/**
@@ -447,9 +517,9 @@ public class GlslCompletionTest {
 				LexedLine.of(GlslSyntax.INSTANCE, whole.substring(lineStart,
 						lineEnd), true, Syntax.TEXT_START,
 						new LineTokens()), caret - lineStart, lineStart,
-				GlslKnowledge.of(text.replace("|", "")),
-				GlslSyntax.INSTANCE.names(text.replace("|", ""),
-						Syntax.Names.NONE), at, List.of(), Knowledge.Scope.NONE);
+				GlslKnowledge.of(whole),
+				GlslSyntax.INSTANCE.names(whole, Syntax.Names.NONE),
+				Syntax.CURRENT, List.of(), Knowledge.Scope.NONE);
 		return String.join(" ", found.words()) + " @" + found.position();
 	}
 

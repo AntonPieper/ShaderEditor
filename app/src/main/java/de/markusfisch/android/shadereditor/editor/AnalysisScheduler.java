@@ -42,7 +42,18 @@ public final class AnalysisScheduler {
 	private final Document.Listener listener = new Document.Listener() {
 		@Override
 		public void onChange(Document.Change change, Text before) {
-			alike = Math.min(alike, change.start());
+			from = Math.min(from, change.start());
+			tail = Math.min(tail, before.length() - change.start() -
+					change.removed().length());
+			Text now = document.text();
+			String was = analysed.substring(from, analysed.length() - tail);
+			String is = now.substring(from, now.length() - tail);
+			// Blanks and then a word in both.
+			alike = was.matches("\\s*\\w*") && is.matches("\\s*\\w*") ? from : -1;
+			// Back to the text of latest, as by an undo, it is current.
+			if (was.equals(is)) {
+				from = tail = alike = Syntax.CURRENT;
+			}
 		}
 
 		@Override
@@ -62,6 +73,11 @@ public final class AnalysisScheduler {
 	private boolean running;
 	private boolean closed;
 	private Analysis latest = Analysis.NONE;
+	// The text of latest: the document's text but for the characters
+	// between the first from and the last tail ones.
+	private Text analysed;
+	private int from = Syntax.CURRENT;
+	private int tail = Syntax.CURRENT;
 	private int alike = Syntax.CURRENT;
 
 	// Now, and delayMillis after each change, until close().
@@ -84,6 +100,7 @@ public final class AnalysisScheduler {
 		this.callback = callback;
 		this.clock = clock;
 		this.pass = pass;
+		analysed = document.text();
 		document.addListener(listener);
 		changedAt = clock.millis() - delayMillis;
 		schedule();
@@ -95,9 +112,14 @@ public final class AnalysisScheduler {
 	}
 
 	// How many characters the document's text begins with as the text of
-	// latest did: Syntax.CURRENT while it is of the document's revision.
+	// latest did, if only blanks and the caret's word follow up to the
+	// caret and the two differ in those alone, else -1: Syntax.CURRENT
+	// while they are the same.
 	public int alike() {
-		return alike;
+		int caret = document.selection().head();
+		return alike == Syntax.CURRENT || (alike >= 0 && alike <= caret &&
+				caret - alike < 400 && document.text().substring(alike, caret)
+				.matches("\\s*\\w*")) ? alike : -1;
 	}
 
 	// Results still on their way are dropped.
@@ -142,7 +164,8 @@ public final class AnalysisScheduler {
 		idleUntil = clock.millis() + SPACING * took;
 		if (analysis != null && analysis.revision() == document.revision()) {
 			latest = analysis;
-			alike = Syntax.CURRENT;
+			analysed = document.text();
+			from = tail = alike = Syntax.CURRENT;
 			callback.onAnalysis(analysis);
 		} else {
 			schedule();

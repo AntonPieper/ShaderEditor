@@ -14,7 +14,8 @@ import java.util.List;
  * does in a stated way and writes down as a doubt:
  *
  * A condition it cannot decide (a name only the driver knows, as
- * GL_OES_standard_derivatives, or something no condition may have)
+ * GL_OES_standard_derivatives, one behind an #include line that the
+ * text does not define, or something no condition may have)
  * counts as false, so an #else is compiled. Every token of such a
  * conditional is marked UNDECIDED: what is compiled there is a guess.
  * So is every name an arm of it defines or undefines, compiled or
@@ -789,6 +790,7 @@ final class Preprocessor {
 				env.version = (int) version;
 			}
 		}
+		env.included |= compiling && word == Words.INCLUDE;
 		int before = compiling || undecided ? 0 : RawTokens.OFF_BEFORE;
 		undecided |= env.undecided > 0;
 		for (int i = hash; i < end; ++i) {
@@ -854,13 +856,15 @@ final class Preprocessor {
 				symbol == Words.VERSION_NUMBER || symbol == Words.LINE_NUMBER ||
 				symbol == Words.FILE_NUMBER || symbol == Words.SHADER_EDITOR ||
 				(symbol == Words.PRECISION_HIGH && env.version >= 300);
+		// A name with two underscores in a row a driver may define, and
+		// one the text has not defined an include may.
+		boolean outside = name.contains("__") || (env.included && known == null);
 		if (known != null && known.isDefined()) {
 			use(at, at, 0, MACRO);
 		} else if (language || name.startsWith("GL_")) {
 			use(at, at, 0, LANGUAGE);
 		} else {
-			use(at, at, 0, name.contains("__") ||
-					(known != null && known.guess) ? GUESS : 0);
+			use(at, at, 0, outside || (known != null && known.guess) ? GUESS : 0);
 		}
 		if (known != null && known.guess) {
 			return null;
@@ -868,10 +872,10 @@ final class Preprocessor {
 		if (env.macro(symbol) != null || language) {
 			return Boolean.TRUE;
 		}
-		// What only the driver defines starts with GL_. A name with two
-		// underscores in a row it may define as well: that is taken as
-		// not defined, as Mesa compiles it, and is a guess.
-		driver |= name.contains("__");
+		// What only the driver defines starts with GL_. Another it may
+		// define is taken as not defined, as Mesa compiles it, and is a
+		// guess.
+		driver |= outside;
 		return name.startsWith("GL_") ? null : Boolean.FALSE;
 	}
 

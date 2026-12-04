@@ -54,6 +54,7 @@ final class Piece {
 	final boolean first;
 	final int versionAfter;
 	final byte[] conditionalsAfter;
+	final boolean included;
 
 	/**
 	 * @param length the characters from where the reading started to
@@ -73,6 +74,7 @@ final class Piece {
 		conditionalsBefore = before;
 		versionAfter = env.version;
 		conditionalsAfter = env.conditionals();
+		included = env.included;
 		definitions = preprocessor.definitions.toArray(new Macro[0]);
 		// What was read behind the piece is not the piece's.
 		doubts = before(preprocessor.doubts, raw.size, 2);

@@ -871,7 +871,8 @@ public final class ShaderTree {
 	 * name before it, to the end of the scope that holds it. So a
 	 * variable is seen behind its initializer, and a macro from its
 	 * name in the #define line to an #undef line. What an arm that is
-	 * off declares is not read, so it is not told.
+	 * off declares is not read, so it is not told; but every name of
+	 * an arm a driver may compile is ({@link Preprocessor#maybe}).
 	 */
 	public void declarations(Declarations out) {
 		Map<String, Integer> macros = new HashMap<>();
@@ -895,18 +896,44 @@ public final class ShaderTree {
 				}
 			}
 			Names steps = piece.names;
-			for (int i = 0; i < steps.size; ++i) {
-				byte step = steps.step[i];
-				int a = steps.a[i];
-				int end = ends.size > 0 ? ends.at[ends.size - 1]
-						: Integer.MAX_VALUE;
+			// One step more than there are: the end of the piece.
+			for (int i = 0, m = 0; i <= steps.size; ++i) {
+				byte step = i < steps.size ? steps.step[i] : 0;
+				int a = i < steps.size ? steps.a[i] : -1;
+				int end = ends.size > 0 ? ends.at[ends.size - 1] : Integer.MAX_VALUE;
+				// What an arm a driver may compile before the token of
+				// the step may declare; with unmatched braces, for all
+				// that follows (Preprocessor.maybe).
+				int before = i == steps.size ? Integer.MAX_VALUE
+						: step <= Names.CLOSE ? steps.b[i] : step == Names.END ||
+						step == Names.EITHER || step == Names.PARAMETERS ? -1 : a;
+				for (; m < piece.maybe.length && piece.maybe[m] <= before; m += 2) {
+					int name = piece.maybe[m + 1], at = piece.maybe[m];
+					if (Math.min(name, ~name) != Preprocessor.ANYTHING) {
+						out.declare(symbols.name(Math.max(name, ~name)),
+								at > 0 ? base + end(piece, at - 1) : base,
+								name < 0 ? Integer.MAX_VALUE : end, false);
+					}
+				}
 				if (step == Names.OPEN) {
 					int close = a > i ? steps.b[a] : -1;
-					// A scope the text ends in goes on behind it.
-					ends.add(close < 0 || (k == pieces.length - 1 &&
-							close == piece.tokens.size - 1 &&
-							piece.tokens.symbol[close] != Words.RIGHT_BRACE)
-							? Integer.MAX_VALUE : base + end(piece, close));
+					int next = close + 1;
+					int[] symbol = piece.tokens.symbol;
+					int version = piece.versionAfter;
+					// A scope whose "}" is missing goes on up to the end
+					// of the text, or to the end of the word it ends at:
+					// one that only starts an item outside functions, as
+					// "in" does while "int" is typed, or the type of a
+					// function's head, as "r" in front of "length(p)".
+					boolean missing = close >= 0 && symbol[close] != Words.RIGHT_BRACE &&
+							(next >= piece.tokens.size ? k == pieces.length - 1
+									: (Words.cls(symbol[next], version) & Words.TOP) != 0 ||
+									(next + 2 < piece.tokens.size &&
+											(Words.cls(symbol[next], version) & ~Words.TYPE) == 0 &&
+											Words.cls(symbol[next + 1], version) == 0 &&
+											symbol[next + 2] == Words.LEFT_PAREN));
+					ends.add(close < 0 || (missing && next == piece.tokens.size)
+							? Integer.MAX_VALUE : base + end(piece, missing ? next : close));
 				} else if (step == Names.CLOSE) {
 					--ends.size;
 				} else if (step == Names.STRUCT || step == Names.BLOCK) {
@@ -1029,6 +1056,7 @@ public final class ShaderTree {
 					if (unchanged && candidate.first == (at == 0) &&
 							candidate.versionBefore == env.version &&
 							env.has(candidate.conditionalsBefore) &&
+							env.included == (passed > 0 && old.pieces[passed - 1].included) &&
 							(same || candidate.needs <= budget) &&
 							sameMacros(env, oldEnv, touched)) {
 						if (was >= oldEnd && (same || old.needs[passed] <= budget)) {
