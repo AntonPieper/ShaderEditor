@@ -128,7 +128,7 @@ final class GlslTyper {
 	private Typed variable(String name, int offset) {
 		Declared seen = scopes.seen(name, offset);
 		if (seen != null) {
-			return seen.function() ? null : typed(seen.type(), seen.from());
+			return seen.function() ? null : typed(seen.type(), seen.from() - 1);
 		}
 		for (Symbol symbol : outside.find(name)) {
 			if (symbol.kind() != Kind.FUNCTION && symbol.kind() != Kind.TYPE &&
@@ -192,7 +192,7 @@ final class GlslTyper {
 				taken = taken != null ? taken : head;
 			}
 		}
-		return taken == null ? null : typed(taken.type(), taken.from());
+		return taken == null ? null : typed(taken.type(), taken.from() - 1);
 	}
 
 	// The field of a struct, the components of a vector, or the length

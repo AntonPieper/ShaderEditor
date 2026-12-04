@@ -896,18 +896,27 @@ public class ShaderTreeTest {
 		assertEquals(text.toString(), off.toString(), read.toString());
 	}
 
-	// The value before a ".", also at the top of a long function and
-	// however long the value is; none where the "." follows an argument
-	// a macro drops, as nothing compiled is in front of it there.
+	// The value before a ".", also at the top of a long function; none
+	// where the "." follows an argument a macro drops, as nothing
+	// compiled is in front of it there, or where the value has more
+	// than 400 compiled tokens or the call more than 2,000.
 	@Test
 	public void theValueBeforeADot() {
 		StringBuilder text = new StringBuilder("#define KEEP(x, y) x\n" +
 				"#define ID(x) x\nvoid main() {\n\tvec4 v = vec4(1.);\n" +
-				"\tKEEP(v, w.x); ID(w.x); v.x;\n\t(v");
-		for (int i = 1; i < 2000; ++i) {
-			text.append(" + v");
+				"\tKEEP(v, w.x); ID(w.x); v.x;\n");
+		// Values of 399 and 401 compiled tokens, calls of 2,000 and 2,002.
+		for (int terms = 199; terms <= 200; ++terms) {
+			text.append("\t(v");
+			for (int i = 1; i < terms; ++i) {
+				text.append(" + v");
+			}
+			text.append(").x;\n\tmax(v");
+			for (int i = 1; i < terms + 800; ++i) {
+				text.append(", v");
+			}
+			text.append(");\n");
 		}
-		text.append(").x;\n");
 		for (int i = 0; i < 3000; ++i) {
 			text.append("\tv.xy = normalize(v.xy);\n");
 		}
@@ -917,9 +926,13 @@ public class ShaderTreeTest {
 		assertEquals("w", shape(tree.valueBefore(s.indexOf("w.x); v") + 1)));
 		assertEquals("v", shape(tree.valueBefore(s.indexOf("v.x;") + 1)));
 		String sum = shape(tree.valueBefore(s.indexOf(").x;") + 1));
-		assertEquals(2000, sum.split("v", -1).length - 1);
+		assertEquals(199, sum.split("v", -1).length - 1);
 		assertTrue(sum.startsWith("( ) [+ [+ [+ ") &&
 				sum.contains("[+ [+ [v] [v]] [v]] [v]]"));
+		assertEquals(999, shape(tree.callAt(s.indexOf("max("))).split("v",
+				-1).length - 1);
+		assertEquals(null, tree.valueBefore(s.lastIndexOf(").x;") + 1));
+		assertEquals(null, tree.callAt(s.lastIndexOf("max(")));
 		assertEquals("normalize ( ) [. xy [v]]", shape(tree.callAt(
 				s.lastIndexOf("normalize"))));
 	}

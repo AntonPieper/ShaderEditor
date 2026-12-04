@@ -246,6 +246,12 @@ public class LineCompletionTest {
 		assertEquals("[zzRay]", members(light + "struct Beam { Light zzL; };" +
 				"\nvoid main() { struct Light { vec4 zzOther; }; Beam b; " +
 				"b.zzL.zz; }", "zzL.zz"));
+		// A variable or parameter named like its struct: the type word
+		// is read before the name hides the struct.
+		assertEquals("[zzRay]", members(light + "void main() { Light Light; " +
+				"color.xy = Light.zz; }", "Light.zz"));
+		assertEquals("[zzRay]", members(light + "void f(Light Light) { " +
+				"color.xy = Light.zz; }\nvoid main() {}", "Light.zz"));
 		// Also from an older analysis that still has such a struct.
 		assertEquals("[zzRay] then [zzRay]", lagging(light +
 						"void main() { color.xy = sun.zz; }\nvoid later() " +
@@ -277,6 +283,11 @@ public class LineCompletionTest {
 				"struct B { float zzBerry; }; A a; B b;\n" +
 				"#define KEEP(x, y) x\nvoid main() { A c = KEEP(a, b.zz); }",
 				"b.zz"));
+		// One that follows the value out of a macro inside another
+		// macro's arguments does.
+		assertEquals("[zzRay]", members(light + "#define FIRST(a, b) a\n" +
+				"#define ID(a) a\nvoid main() { color.xy = ID(FIRST(sun, 1.).zz); }",
+				"1.).zz"));
 	}
 
 	// What the new editor offers behind the end of caret in text.

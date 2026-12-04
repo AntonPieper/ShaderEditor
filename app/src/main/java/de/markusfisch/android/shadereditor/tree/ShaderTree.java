@@ -45,6 +45,12 @@ public final class ShaderTree {
 	// After how many more compiled tokens a piece is parsed even where
 	// no item seems to end.
 	private static final int STRIDE = 1024;
+	// The most compiled tokens of a value and of a call that are read
+	// as an expression, so that reading one costs little however long
+	// it is. Completion types only the arguments of a call before the
+	// caret, so the rest of a call costs only its reading.
+	private static final int LONGEST_VALUE = 400;
+	private static final int LONGEST_CALL = 2000;
 
 	final String text;
 	final Symbols symbols;
@@ -1008,14 +1014,18 @@ public final class ShaderTree {
 	 * The value the compiler reads last before offset, or behind the "."
 	 * it reads last there: the innermost expression whose last token is
 	 * that one. Null where none is, a token goes on over offset, or what
-	 * follows comes out of a macro's text. The text of a macro whose
-	 * invocation goes on over offset is neither before nor behind it.
+	 * follows comes out of a macro's text, and where the value has more
+	 * than 400 compiled tokens. The text of a macro whose invocation
+	 * goes on over offset is neither before nor behind it.
 	 */
 	public Expression valueBefore(int offset) {
 		return find(offset, false);
 	}
 
-	/** The call whose name starts at offset, or null. */
+	/**
+	 * The call whose name starts at offset; null where none does or it
+	 * has more than 2,000 compiled tokens.
+	 */
 	public Expression callAt(int offset) {
 		return find(offset, true);
 	}
@@ -1050,13 +1060,13 @@ public final class ShaderTree {
 		}
 		// What follows a value in the compiled tokens is written at
 		// offset or behind it, unless it is the "." read last. In an
-		// invocation that goes on over at, nothing is written between
-		// the value and at: else it is not what the "." follows.
+		// invocation that goes on over at, it is the one written at at:
+		// else the "." does not follow the value in what is compiled.
 		int next = t >= 0 && piece.tokens.symbol[t] == Words.DOT ? t : t + 1;
 		if (!call && (t < 0 || next > t && next < piece.tokens.size &&
 				(piece.tokens.raw[next] < 0 || end(piece, next, true) < at) ||
-				piece.tokens.raw[t] >= 0 && around(piece, piece.tokens.via[t], at) &&
-				piece.raw.end[piece.tokens.raw[t] + 1] <= at)) {
+				next > t && around(piece, piece.tokens.via[t], at) &&
+				(next == piece.tokens.size || end(piece, next, true) > at))) {
 			return null;
 		}
 		t = call ? t + 1 : next - 1;
@@ -1068,7 +1078,8 @@ public final class ShaderTree {
 				: nodes.end[j] == t + 1); ++j) {
 			if (call ? nodes.first[j] == t && nodes.kind[j] == Nodes.CALL &&
 					end(piece, t, true) == at : nodes.first[j] <= t) {
-				return expression(k, new int[]{j});
+				return nodes.end[j] - nodes.first[j] > (call ? LONGEST_CALL
+						: LONGEST_VALUE) ? null : expression(k, new int[]{j});
 			}
 		}
 		return null;
