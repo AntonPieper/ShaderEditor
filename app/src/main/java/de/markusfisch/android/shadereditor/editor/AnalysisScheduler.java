@@ -30,6 +30,8 @@ public final class AnalysisScheduler {
 	}
 
 	static final int SPACING = 8;
+	// The longest blanks and word that alike() reads.
+	private static final int WORD = 400;
 
 	private final Document document;
 	private final long delayMillis;
@@ -46,6 +48,12 @@ public final class AnalysisScheduler {
 			tail = Math.min(tail, before.length() - change.start() -
 					change.removed().length());
 			Text now = document.text();
+			// Blanks and a word are short: a longer difference is not
+			// copied on the main thread, however large the edit.
+			if (Math.max(now.length(), analysed.length()) - tail - from > WORD) {
+				alike = -1;
+				return;
+			}
 			String was = analysed.substring(from, analysed.length() - tail);
 			String is = now.substring(from, now.length() - tail);
 			// Blanks and then a word in both.
@@ -118,7 +126,7 @@ public final class AnalysisScheduler {
 	public int alike() {
 		int caret = document.selection().head();
 		return alike == Syntax.CURRENT || (alike >= 0 && alike <= caret &&
-				caret - alike < 400 && document.text().substring(alike, caret)
+				caret - alike < WORD && document.text().substring(alike, caret)
 				.matches("\\s*\\w*")) ? alike : -1;
 	}
 
