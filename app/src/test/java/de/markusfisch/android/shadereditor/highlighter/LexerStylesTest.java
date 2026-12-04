@@ -294,6 +294,29 @@ public class LexerStylesTest {
 	}
 
 	@Test
+	public void quoteInPragma() {
+		// The owner's 3b: a string, as before the tree's lexer. Mesa
+		// takes the rest of a #pragma line raw, so no comment starts.
+		assertStyles(
+				"#pragma parameter X \"a /* b\" 1.0\nfloat x;",
+				"ddddddd.............gggggggg.nnn.ppppp...");
+	}
+
+	@Test
+	public void quoteInError() {
+		assertStyles(
+				"#error \"x // y\"\nfloat x;",
+				"dddddd.gggggggg.ppppp...");
+	}
+
+	@Test
+	public void commentBehindAPathInPragmaSe() {
+		assertStyles(
+				"#pragma se input \"a.png\" /* b\n*/",
+				"ddddddd..........ggggggg.ccccccc");
+	}
+
+	@Test
 	public void pathInInclude() {
 		// "a//b.glsl" is one string, not the start of a comment.
 		assertStyles(

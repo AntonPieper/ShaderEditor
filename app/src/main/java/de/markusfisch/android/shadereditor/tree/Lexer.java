@@ -32,7 +32,8 @@ package de.markusfisch.android.shadereditor.tree;
  *
  * In #include and #pragma se a quote starts a path that ends at the
  * next quote or with the line. GLSL has no strings; in any other line
- * a quote is a character no token starts with.
+ * a quote is a character no token starts with. Behind "# pragma" but
+ * for #pragma se, and behind "# error", no comment starts.
  *
  * It also reads one line by itself, from the state the line before
  * ends in (see {@link RawLine}); it then gives its comments too.
@@ -55,11 +56,12 @@ final class Lexer {
 	private int reach;
 	private boolean lineStart;
 	private boolean spaced;
-	// In a directive line: how many tokens it has so far, and whether
-	// a quote starts a path in it.
+	// In a directive line: how many tokens it has so far, whether a
+	// quote starts a path in it, and whether no comment starts.
 	private boolean directive;
 	private int directiveTokens;
 	private boolean paths;
+	private boolean raw;
 	// Whether the token being read is written across a line continuation.
 	private boolean joined;
 	// Where the number ends that the preprocessor sees at this place.
@@ -99,6 +101,7 @@ final class Lexer {
 		directive = progress != 0;
 		directiveTokens = Math.min(progress, 3);
 		pragma = progress == 2;
+		raw = pragma || progress == 5;
 		paths = progress == 4;
 		half = (state & RawLine.HALF) != 0;
 		int from = half ? past(0, (state & RawLine.BLOCK_COMMENT) == 0) : 0;
@@ -107,7 +110,7 @@ final class Lexer {
 					? from + 1 : blockCommentEnd(0);
 		} else if ((state & RawLine.LINE_COMMENT) != 0) {
 			position = lineCommentEnd(0);
-		} else if (half && (at(from) == '/' || at(from) == '*')) {
+		} else if (half && !raw && (at(from) == '/' || at(from) == '*')) {
 			// The "/" the line before ends with starts a comment.
 			position = at(from) == '/'
 					? lineCommentEnd(from + 1) : blockCommentEnd(from + 1);
@@ -129,7 +132,7 @@ final class Lexer {
 				text.charAt(out.start[last]) == '/' &&
 				past(out.end[last], true) == length;
 		int progress = !directive ? 0 : paths ? 4 : directiveTokens == 1 ? 1
-				: pragma ? 2 : 3;
+				: pragma ? 2 : raw ? 5 : 3;
 		return open | (lineStart ? 0 : RawLine.GOES_ON) |
 				progress << RawLine.DIRECTIVE_SHIFT | (goesOn ? RawLine.HALF : 0);
 	}
@@ -192,6 +195,8 @@ final class Lexer {
 			paths |= directiveTokens == 2 ? symbol == Words.INCLUDE
 					: directiveTokens == 3 && symbol == Words.SE && pragma;
 			pragma = directiveTokens == 2 && symbol == Words.PRAGMA;
+			raw = directiveTokens == 2 ? pragma || symbol == Words.ERROR
+					: directiveTokens == 3 && raw && !paths;
 		}
 		return true;
 	}
@@ -264,7 +269,7 @@ final class Lexer {
 			} else if (c == '/') {
 				int j = past(i + 1, true);
 				char d = at(j);
-				if (d != '/' && d != '*') {
+				if ((d != '/' && d != '*') || (directive && raw)) {
 					return i;
 				}
 				int end = d == '/' ? lineCommentEnd(j + 1)
