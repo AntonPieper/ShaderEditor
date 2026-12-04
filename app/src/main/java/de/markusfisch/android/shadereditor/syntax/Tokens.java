@@ -84,16 +84,21 @@ public final class Tokens {
 				ends[size - 1] = lineStart + (line.size() > 0 &&
 						line.starts[0] == 0 ? line.ends[i++] : 0);
 			}
-			for (int n = line.size(); i < n; ++i, ++size) {
-				if (size == starts.length) {
-					starts = Arrays.copyOf(starts, size * 2);
-					ends = Arrays.copyOf(ends, size * 2);
-					kinds = Arrays.copyOf(kinds, size * 2);
-				}
-				starts[size] = lineStart + line.starts[i];
-				ends[size] = lineStart + line.ends[i];
-				kinds[size] = line.kinds[i];
+			for (int n = line.size(); i < n; ++i) {
+				add(lineStart + line.starts[i], lineStart + line.ends[i],
+						line.kinds[i]);
 			}
+		}
+
+		void add(int start, int end, int kind) {
+			if (size == starts.length) {
+				starts = Arrays.copyOf(starts, size * 2);
+				ends = Arrays.copyOf(ends, size * 2);
+				kinds = Arrays.copyOf(kinds, size * 2);
+			}
+			starts[size] = start;
+			ends[size] = end;
+			kinds[size++] = kind;
 		}
 
 		Tokens build() {

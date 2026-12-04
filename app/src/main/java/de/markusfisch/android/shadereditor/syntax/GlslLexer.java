@@ -1,7 +1,5 @@
 package de.markusfisch.android.shadereditor.syntax;
 
-import java.util.Arrays;
-
 /**
  * The comments and directive lines of a GLSL text, as the build reads
  * them (PreprocessorScan); the editor reads the tree's lexer
@@ -18,26 +16,20 @@ import java.util.Arrays;
 public final class GlslLexer {
 	private final CharSequence text;
 	private final int length;
-	private int[] starts;
-	private int[] ends;
-	private int[] kinds;
-	private int size;
+	private final Tokens.Builder tokens;
 	private boolean directive;
 	private boolean lineStart = true;
 
 	private GlslLexer(CharSequence text) {
 		this.text = text;
 		length = text.length();
-		int capacity = length / 32 + 16;
-		starts = new int[capacity];
-		ends = new int[capacity];
-		kinds = new int[capacity];
+		tokens = new Tokens.Builder(length / 32 + 16);
 	}
 
 	public static Tokens lex(CharSequence text) {
 		GlslLexer lexer = new GlslLexer(text);
 		lexer.run();
-		return new Tokens(lexer.starts, lexer.ends, lexer.kinds, lexer.size);
+		return lexer.tokens.build();
 	}
 
 	private void run() {
@@ -56,8 +48,9 @@ public final class GlslLexer {
 			} else if (c == '/' && charAt(i + 1) == '/') {
 				i = add(i, lineCommentEnd(i + 2), Style.COMMENT);
 			} else if (c == '/' && charAt(i + 1) == '*') {
-				add(i, i + 2, Style.COMMENT);
-				i = ends[size - 1] = blockCommentEnd(i + 2);
+				// The kind before the end: the comment may end the directive.
+				int kind = kind(Style.COMMENT);
+				tokens.add(i, i = blockCommentEnd(i + 2), kind);
 			} else if (c == '#' && first && !directive) {
 				directive = true;
 				lineStart = false;
@@ -112,17 +105,12 @@ public final class GlslLexer {
 	}
 
 	private int add(int start, int end, Style style) {
-		if (size == starts.length) {
-			int capacity = size * 2;
-			starts = Arrays.copyOf(starts, capacity);
-			ends = Arrays.copyOf(ends, capacity);
-			kinds = Arrays.copyOf(kinds, capacity);
-		}
-		starts[size] = start;
-		ends[size] = end;
-		kinds[size] = style.ordinal() | (directive ? LineTokens.IN_DIRECTIVE : 0);
-		++size;
+		tokens.add(start, end, kind(style));
 		return end;
+	}
+
+	private int kind(Style style) {
+		return style.ordinal() | (directive ? LineTokens.IN_DIRECTIVE : 0);
 	}
 
 	private boolean isLineEnd(int i) {

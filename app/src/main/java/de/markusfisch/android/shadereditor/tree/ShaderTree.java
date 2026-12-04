@@ -807,19 +807,31 @@ public final class ShaderTree {
 		return i >= 0 && offset <= raw.end[i] ? i : -1;
 	}
 
-	/** The names that stand where a type stands, or name a struct or a block. */
+	/**
+	 * The names of structs and blocks, and the names that stand where a
+	 * type stands which the text neither declares nor uses as a value:
+	 * in a line being typed, "color" above "x = 2.0;" stands where a
+	 * type stands, but the variable color is no type.
+	 */
 	public Set<String> typeNames() {
 		Set<String> types = new HashSet<>();
+		Set<String> structs = new HashSet<>();
+		Set<String> values = new HashSet<>();
 		for (Piece piece : pieces) {
 			Names names = piece.names;
 			for (int i = 0; i < names.size; ++i) {
 				byte step = names.step[i];
-				if ((step == Names.TYPE || step == Names.STRUCT ||
-						step == Names.BLOCK) && names.a[i] >= 0) {
-					types.add(piece.spelling(names.a[i]));
+				Set<String> to = step == Names.TYPE ? types
+						: step == Names.STRUCT || step == Names.BLOCK ? structs
+						: step == Names.VARIABLE || step == Names.FUNCTION ||
+								step == Names.VALUE ? values : null;
+				if (to != null && names.a[i] >= 0) {
+					to.add(piece.spelling(names.a[i]));
 				}
 			}
 		}
+		types.removeAll(values);
+		types.addAll(structs);
 		return types;
 	}
 

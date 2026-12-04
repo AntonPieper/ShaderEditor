@@ -117,23 +117,21 @@ final class Lexer {
 
 	/** After the last token of a line read by itself: the state it ends in. */
 	int state() {
-		int progress = !directive ? 0 : paths ? 4 : directiveTokens == 1 ? 1
-				: pragma ? 2 : 3;
-		int goesOn = (lineStart ? 0 : RawLine.GOES_ON) |
-				progress << RawLine.DIRECTIVE_SHIFT;
-		int last = out.size - 1;
-		if (open == RawLine.LINE_COMMENT) {
-			return RawLine.LINE_COMMENT;
-		} else if (open == RawLine.BLOCK_COMMENT) {
-			return RawLine.BLOCK_COMMENT | goesOn |
-					(continues ? RawLine.HALF : 0);
+		if (open == RawLine.LINE_COMMENT || (open == 0 && !continues)) {
+			return open;
 		}
-		// Whether a "/" goes on into the next line.
-		boolean slash = last < 0 ? half : out.kind[last] ==
-				RawTokens.PUNCTUATOR && out.end[last] - out.start[last] == 1 &&
+		// Whether a "*" in a block comment, or a "/" in code, goes on
+		// into the next line.
+		int last = out.size - 1;
+		boolean goesOn = open != 0 ? continues : last < 0 ? half
+				: out.kind[last] == RawTokens.PUNCTUATOR &&
+				out.end[last] - out.start[last] == 1 &&
 				text.charAt(out.start[last]) == '/' &&
 				past(out.end[last], true) == length;
-		return !continues ? 0 : goesOn | (slash ? RawLine.HALF : 0);
+		int progress = !directive ? 0 : paths ? 4 : directiveTokens == 1 ? 1
+				: pragma ? 2 : 3;
+		return open | (lineStart ? 0 : RawLine.GOES_ON) |
+				progress << RawLine.DIRECTIVE_SHIFT | (goesOn ? RawLine.HALF : 0);
 	}
 
 	/**
@@ -186,9 +184,8 @@ final class Lexer {
 		position = end;
 		int symbol = joined ? symbols.of(unjoined(start, end), 0,
 				joinedSpelling.length()) : symbols.of(text, start, end);
-		if (line && directive) {
-			flags |= Math.min(directiveTokens + 1, 3) << RawTokens.PLACE;
-		}
+		flags |= line && directive
+				? Math.min(directiveTokens + 1, 3) << RawTokens.PLACE : 0;
 		out.add(kind, start - base, end - base, symbol, flags);
 		if (directive && ++directiveTokens <= 3) {
 			// "# include", or "# pragma se".

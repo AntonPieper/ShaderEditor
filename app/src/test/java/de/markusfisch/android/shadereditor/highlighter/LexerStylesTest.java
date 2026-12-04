@@ -464,4 +464,56 @@ public class LexerStylesTest {
 				"// a \\\r\nfloat x;",
 				"cccccccccccccccc");
 	}
+
+	@Test
+	public void aOneWordMacroIsPaintedAsItsWord() {
+		// The owner's decision 2b: a type, a qualifier, a keyword.
+		assertStyles(
+				"#define T vec3\n#define Q varying\n#define RET return\n" +
+						"Q T x; RET;",
+				"ddddddd.v.vvvv.ddddddd.q.qqqqqqq.ddddddd.ooo.oooooo." +
+						"q.v....ooo.");
+	}
+
+	@Test
+	public void aBlockNameIsAType() {
+		assertStyles(
+				"uniform Lights { vec3 c; } l; Lights m;",
+				"qqqqqqq.tttttt...vvvv.........tttttt...");
+	}
+
+	@Test
+	public void aNameWhereATypeStandsIsAType() {
+		// Light comes from an include the text does not have.
+		assertStyles(
+				"Light l;",
+				"ttttt...");
+	}
+
+	@Test
+	public void aVariableTypedAboveAStatementStaysAVariable() {
+		// The tree reads "color x = 2.0;", but the text declares color,
+		// and uses iTime as a value.
+		assertStyles(
+				"vec3 color;\ncolor\nx = 2.0;",
+				"vvvv..................nnn.");
+		assertStyles(
+				"void f() { p = iTime;\niTime\nx = 2.0; }",
+				"pppp............................nnn...");
+	}
+
+	@Test
+	public void tokenPastingIsOneOperator() {
+		assertStyles(
+				"#define C(a, b) a ## b",
+				"ddddddd...............");
+	}
+
+	@Test
+	public void aNameBeforeANameIsNoTypeByItself() {
+		// No guess: in a macro's text, "says" stands where nothing stands.
+		assertStyles(
+				"#define A says the note",
+				"ddddddd................");
+	}
 }

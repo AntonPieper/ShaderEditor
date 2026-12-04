@@ -84,11 +84,17 @@ public class ShaderEditor extends LineNumberEditText {
 	}
 
 	private int revision = 0;
+	private int shownRevision = -1;
 	private final int[] colors = new int[Style.values().length];
 	private final TokenListUpdater tokenListUpdater = new TokenListUpdater(
 			(tokenRevision, analysis, text) -> post(() -> {
 				if (tokenRevision == revision) {
 					provideCompletions(analysis, text);
+					// The names of the tree come after the colours shown.
+					if (shownRevision == revision &&
+							analysis.tokens() != this.tokens) {
+						updateHighlighting();
+					}
 				}
 			}));
 	private final Runnable updateRunnable = new Runnable() {
@@ -690,6 +696,7 @@ public class ShaderEditor extends LineNumberEditText {
 		}
 
 		tokens = newTokens;
+		shownRevision = revision;
 		editedRange.reset();
 
 		return e;
@@ -941,6 +948,9 @@ public class ShaderEditor extends LineNumberEditText {
 		private final TokenListUpdater updater;
 		@NonNull
 		private final OnTokenized onTokenized;
+		// From call to name, on the executor's thread.
+		private Tokens tokens;
+		private GlslKnowledge knowledge;
 
 		public TokenizeCalculation(
 				int revision,
@@ -956,14 +966,28 @@ public class ShaderEditor extends LineNumberEditText {
 		@Override
 		public Analysis call() {
 			Knowledge.Builder builder = GlslKnowledge.outline();
-			Tokens tokens = GlslSyntax.lex(text, Syntax.TEXT_START, 0,
-					builder);
-			// From what the calculation before read, on the same thread.
-			updater.names = GlslSyntax.INSTANCE.names(text, updater.names);
+			tokens = GlslSyntax.lex(text, Syntax.TEXT_START, 0, builder);
+			knowledge = (GlslKnowledge) builder.build();
+			// With the names the calculation before read: the main thread
+			// waits for this, and name reads the tree after it.
 			Analysis analysis = new Analysis(GlslSyntax.named(tokens, text,
-					updater.names.colours()), (GlslKnowledge) builder.build());
+					updater.names.colours()), knowledge);
 			onTokenized.onTokens(revision, analysis, text);
 			return analysis;
+		}
+
+		// After call, on the same thread: reads the tree, and colours
+		// again only when its names changed, so that nothing flashes.
+		void name() {
+			Syntax.Names before = updater.names;
+			if (tokens == null) {
+				return;
+			}
+			updater.names = GlslSyntax.INSTANCE.names(text, before);
+			if (!updater.names.colours().equals(before.colours())) {
+				onTokenized.onTokens(revision, new Analysis(GlslSyntax.named(
+						tokens, text, updater.names.colours()), knowledge), text);
+			}
 		}
 	}
 
@@ -1013,8 +1037,9 @@ public class ShaderEditor extends LineNumberEditText {
 			}
 			try {
 				Analysis analysis = futureTask.get();
-				setCompleted(revision, analysis);
-				return analysis;
+				// Named since, if the names changed.
+				Analysis named = getCompleted(revision);
+				return named != null ? named : analysis;
 			} catch (ExecutionException | InterruptedException e) {
 				throw new RuntimeException(e);
 			}
@@ -1022,25 +1047,28 @@ public class ShaderEditor extends LineNumberEditText {
 
 		public void update(@NonNull CharSequence text, int revision) {
 			FutureTask<Analysis> currentTask;
+			TokenizeCalculation calculation;
 			synchronized (this) {
 				if (revision == this.revision && task != null) {
 					return;
 				}
 				currentTask = task;
 				this.revision = revision;
-				task = new FutureTask<>(new TokenizeCalculation(
+				calculation = new TokenizeCalculation(
 						revision,
 						text.toString(),
 						this,
 						(tokenRevision, analysis, tokenText) -> {
 							setCompleted(tokenRevision, analysis);
 							onTokenized.onTokens(tokenRevision, analysis, tokenText);
-						}));
+						});
+				task = new FutureTask<>(calculation);
 			}
 			if (currentTask != null) {
 				currentTask.cancel(false);
 			}
 			executor.submit(task);
+			executor.submit(calculation::name);
 		}
 
 		public void shutdown() {
