@@ -896,6 +896,68 @@ public class ShaderTreeTest {
 		assertEquals(text.toString(), off.toString(), read.toString());
 	}
 
+	// The value before a ".", also at the top of a long function and
+	// however long the value is; none where the "." follows an argument
+	// a macro drops, as nothing compiled is in front of it there.
+	@Test
+	public void theValueBeforeADot() {
+		StringBuilder text = new StringBuilder("#define KEEP(x, y) x\n" +
+				"#define ID(x) x\nvoid main() {\n\tvec4 v = vec4(1.);\n" +
+				"\tKEEP(v, w.x); ID(w.x); v.x;\n\t(v");
+		for (int i = 1; i < 2000; ++i) {
+			text.append(" + v");
+		}
+		text.append(").x;\n");
+		for (int i = 0; i < 3000; ++i) {
+			text.append("\tv.xy = normalize(v.xy);\n");
+		}
+		String s = text.append("}\n").toString();
+		ShaderTree tree = ShaderTree.read(s);
+		assertEquals(null, tree.valueBefore(s.indexOf("w.x);") + 1));
+		assertEquals("w", shape(tree.valueBefore(s.indexOf("w.x); v") + 1)));
+		assertEquals("v", shape(tree.valueBefore(s.indexOf("v.x;") + 1)));
+		String sum = shape(tree.valueBefore(s.indexOf(").x;") + 1));
+		assertEquals(2000, sum.split("v", -1).length - 1);
+		assertTrue(sum.startsWith("( ) [+ [+ [+ ") &&
+				sum.contains("[+ [+ [v] [v]] [v]] [v]]"));
+		assertEquals("normalize ( ) [. xy [v]]", shape(tree.callAt(
+				s.lastIndexOf("normalize"))));
+	}
+
+	// An expression: its own tokens, then its parts in brackets.
+	private static String shape(ShaderTree.Expression e) {
+		if (e == null) {
+			return null;
+		}
+		StringBuilder sb = new StringBuilder(String.join(" ", e.tokens()));
+		for (ShaderTree.Expression part : e.parts()) {
+			sb.append(" [").append(shape(part)).append(']');
+		}
+		return sb.toString();
+	}
+
+	// A head tells how many parameters it has, behind those that have a
+	// name.
+	@Test
+	public void declarationsTellTheParametersOfAHead() {
+		List<String> told = new java.util.ArrayList<>();
+		ShaderTree.read("vec2 f(float, float y);\nvec4 g(int a) { float b; " +
+				"return vec4(a); }\nvoid h(void) {}\n").declarations(
+				new ShaderTree.Declarations() {
+					@Override
+					public void declare(String name, int from, int to,
+							boolean function, String type) {
+						told.add(name);
+					}
+
+					@Override
+					public void parameters(int count) {
+						told.add(String.valueOf(count));
+					}
+				});
+		assertEquals("[f, y, 2, g, a, 1, b, h, 0]", told.toString());
+	}
+
 	// Everything a tree holds: where its pieces end and what each was
 	// read with, and all that is in them.
 	static String describe(ShaderTree tree) {

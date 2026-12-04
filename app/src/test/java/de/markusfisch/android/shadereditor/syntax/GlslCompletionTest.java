@@ -557,6 +557,16 @@ public class GlslCompletionTest {
 				"mix(a, sd(ray.origin +\n\t\tray.dir * t, "));
 		assertEquals("[null, vec4]", argumentTypes(text,
 				"f(unknown,\n\t\tvec4(uv, 0.0, 1.0),\n\t\t"));
+		// A call has what the head that takes its arguments returns; of
+		// GLSL ES 1.00, the language's function where none of the
+		// text's takes them.
+		String heads = "vec2 zzMake(float a) { return vec2(a); }\n" +
+				"vec4 zzMake(int a) { return vec4(a); }\n" +
+				"vec3 clamp(vec3 x) { return x; }\nvoid main() {\n\t|\n}\n";
+		assertEquals("[vec2]", argumentTypes(heads, "f(zzMake(1.), "));
+		assertEquals("[vec4]", argumentTypes(heads, "f(zzMake(1), "));
+		assertEquals("[float, vec3]", argumentTypes(heads,
+				"f(clamp(2., 0., 1.), clamp(vec3(2.)), "));
 	}
 
 	private static String argumentTypes(String text, String typed) {

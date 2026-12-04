@@ -190,6 +190,7 @@ public final class CompletionOracle {
 				count("arguments: the parameter's type", null);
 			} else if (types.get(i) == null) {
 				count("arguments: not told", where + " " + i + " " + forms);
+				missed.add("argument not told " + c.name() + ":" + where + " " + i);
 			} else {
 				count("arguments: another type", where + " " + i + " " +
 						types.get(i) + " " + forms);

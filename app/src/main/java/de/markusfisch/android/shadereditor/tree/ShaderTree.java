@@ -6,6 +6,7 @@ import java.util.BitSet;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -844,6 +845,13 @@ public final class ShaderTree {
 				String type);
 
 		/**
+		 * The head of the function told last has count parameters;
+		 * those with a name were told as its variables before.
+		 */
+		default void parameters(int count) {
+		}
+
+		/**
 		 * The struct or the block named struct has a field name of
 		 * type, in their order; a struct is told before its fields.
 		 * struct is null for a struct without a name.
@@ -932,6 +940,8 @@ public final class ShaderTree {
 				} else if (step == Names.STRUCT || step == Names.BLOCK) {
 					fields.clear();
 					owner = a < 0 ? null : piece.spelling(a);
+				} else if (step == Names.PARAMETERS) {
+					out.parameters(a);
 				}
 				// The fields of a block without an instance are variables.
 				for (int f = 0; step == Names.END && steps.b[i] == 1 &&
@@ -1017,8 +1027,16 @@ public final class ShaderTree {
 		Piece piece = pieces[k];
 		Nodes nodes = piece.nodes;
 		int at = offset - starts[k];
-		int t = piece.tokens.size - 1;
-		for (; t >= 0 && (end(piece, t, false) > at || inText(piece, t, at)); --t) {
+		// The tokens of an invocation stand where its name does: from
+		// the first that stands behind at on, none ends before it.
+		int t = piece.tokens.size;
+		for (int lo = 0; lo < t; ) {
+			int mid = (lo + t) >>> 1, via = piece.tokens.via[mid];
+			boolean behind = piece.raw.end[via >= 0 ? via : piece.tokens.raw[mid]] > at;
+			lo = behind ? lo : mid + 1;
+			t = behind ? mid : t;
+		}
+		for (--t; t >= 0 && (end(piece, t, false) > at || inText(piece, t, at)); --t) {
 		}
 		// A macro may put its arguments in another order: of the tokens
 		// of its invocation that goes on over at, the one nearest before
@@ -1031,10 +1049,14 @@ public final class ShaderTree {
 			}
 		}
 		// What follows a value in the compiled tokens is written at
-		// offset or behind it, unless it is the "." read last.
+		// offset or behind it, unless it is the "." read last. In an
+		// invocation that goes on over at, nothing is written between
+		// the value and at: else it is not what the "." follows.
 		int next = t >= 0 && piece.tokens.symbol[t] == Words.DOT ? t : t + 1;
 		if (!call && (t < 0 || next > t && next < piece.tokens.size &&
-				(piece.tokens.raw[next] < 0 || end(piece, next, true) < at))) {
+				(piece.tokens.raw[next] < 0 || end(piece, next, true) < at) ||
+				piece.tokens.raw[t] >= 0 && around(piece, piece.tokens.via[t], at) &&
+				piece.raw.end[piece.tokens.raw[t] + 1] <= at)) {
 			return null;
 		}
 		t = call ? t + 1 : next - 1;
@@ -1046,7 +1068,7 @@ public final class ShaderTree {
 				: nodes.end[j] == t + 1); ++j) {
 			if (call ? nodes.first[j] == t && nodes.kind[j] == Nodes.CALL &&
 					end(piece, t, true) == at : nodes.first[j] <= t) {
-				return expression(k, j);
+				return expression(k, new int[]{j});
 			}
 		}
 		return null;
@@ -1059,28 +1081,29 @@ public final class ShaderTree {
 	}
 
 	// Whether the invocation of the macro whose name is raw token via
-	// of piece goes on behind offset at of its text.
+	// of piece goes on behind offset at of its text. The invocations
+	// follow each other: their names and last tokens only go up, and
+	// a last token that is a name is its own invocation's.
 	private static boolean around(Piece piece, int via, int at) {
-		for (int v = 0; v < piece.invocations.length; v += 2) {
-			if (piece.invocations[v] == via &&
-					piece.raw.end[piece.invocations[v + 1]] > at) {
-				return true;
-			}
-		}
-		return false;
+		int v = Arrays.binarySearch(piece.invocations, via);
+		v -= v & 1;
+		return v >= 0 && piece.raw.end[piece.invocations[v + 1]] > at;
 	}
 
-	// Node j of piece k as an Expression. The nodes of a part stand
-	// before it, and start where it starts or behind.
-	private Expression expression(int k, int j) {
+	// Node at[0] of piece k as an Expression; leaves at[0] at the node
+	// before its own. The nodes of a part stand before it, and start
+	// where it starts or behind.
+	private Expression expression(int k, int[] at) {
 		Piece piece = pieces[k];
 		Nodes nodes = piece.nodes;
-		List<Expression> parts = new ArrayList<>();
-		List<String> own = new ArrayList<>();
-		for (int c = j - 1, t = nodes.end[j]; ; ) {
+		int j = at[0]--;
+		LinkedList<Expression> parts = new LinkedList<>();
+		LinkedList<String> own = new LinkedList<>();
+		for (int t = nodes.end[j]; ; ) {
+			int c = at[0];
 			boolean part = c >= 0 && nodes.first[c] >= nodes.first[j];
 			while (t > (part ? nodes.end[c] : nodes.first[j])) {
-				own.add(0, piece.spelling(--t));
+				own.addFirst(piece.spelling(--t));
 			}
 			if (!part) {
 				int start = starts[k] + end(piece, Math.min(nodes.first[j],
@@ -1089,10 +1112,8 @@ public final class ShaderTree {
 						nodes.first[j] ? starts[k] + end(piece, nodes.end[j] - 1,
 						false) : start, parts);
 			}
-			parts.add(0, expression(k, c));
-			for (t = nodes.first[c]; c >= 0 && nodes.first[c] >= t; ) {
-				--c;
-			}
+			parts.addFirst(expression(k, at));
+			t = nodes.first[c];
 		}
 	}
 

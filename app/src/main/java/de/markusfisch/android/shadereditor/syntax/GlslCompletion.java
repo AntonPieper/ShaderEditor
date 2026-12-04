@@ -167,11 +167,20 @@ public final class GlslCompletion {
 	 * arguments of these types as its first ones; a type that is null
 	 * is not known and fits. A parameter type of one capital letter, as
 	 * the documentation writes a function for many types, stands for
-	 * one type throughout.
+	 * one type throughout. A parameter type that is one of aliases, a
+	 * macro as {@link Syntax#typeAliases} gives them, is the type it
+	 * stands for.
 	 */
 	public static boolean takes(List<String> parameters,
-			List<String> arguments) {
-		return GlslTypes.accepts(parameters, arguments);
+			List<String> arguments, Map<String, String> aliases) {
+		List<String> types = new ArrayList<>(parameters.size());
+		for (String type : parameters) {
+			for (int i = 0; i < 4 && type != null && aliases.containsKey(type); ++i) {
+				type = aliases.get(type);
+			}
+			types.add(type);
+		}
+		return GlslTypes.accepts(types, arguments);
 	}
 
 	private static boolean isDot(LexedLine line, int index) {
@@ -203,7 +212,7 @@ public final class GlslCompletion {
 			return null;
 		}
 		GlslTyper typer = new GlslTyper(GlslSyntax.scopes(reading), outside);
-		return typer.members(typer.type(value), before);
+		return typer.members(value);
 	}
 
 	// What a value before a "." is.
@@ -413,47 +422,79 @@ public final class GlslCompletion {
 	 */
 	public static final class Scopes {
 		public static final Scopes NONE = new Scopes(new ArrayList<>(),
-				new HashMap<>());
+				new HashMap<>(), new HashMap<>());
 
-		/** A name declared, see {@link ShaderTree.Declarations}. */
+		/**
+		 * A name declared, see {@link ShaderTree.Declarations}; for a
+		 * function's head the types of its parameters, each null if
+		 * one of them has no name.
+		 */
 		record Declared(String name, int from, int to, boolean function,
-				String type) {
+				String type, List<String> parameters) {
 		}
 
 		private final List<Declared> declared;
-		private final Map<String, Map<String, String>> fields;
+		// The fields of each struct by its declaration, of each block
+		// by its name.
+		private final Map<Object, Map<String, String>> fields;
+		/** The macros whose text is one name, see {@link ShaderTree#oneWordMacros}. */
+		final Map<String, String> aliases;
 
 		private Scopes(List<Declared> declared,
-				Map<String, Map<String, String>> fields) {
+				Map<Object, Map<String, String>> fields,
+				Map<String, String> aliases) {
 			this.declared = declared;
 			this.fields = fields;
+			this.aliases = aliases;
 		}
 
 		public static Scopes of(ShaderTree tree) {
 			List<Declared> declared = new ArrayList<>();
-			Map<String, Map<String, String>> fields = new HashMap<>();
+			Map<Object, Map<String, String>> fields = new HashMap<>();
+			// The struct told last by each name: its fields follow.
+			Map<String, Declared> structs = new HashMap<>();
 			tree.declarations(new ShaderTree.Declarations() {
+				// The head whose parameters are told.
+				private Declared head;
+
 				@Override
 				public void declare(String name, int from, int to,
 						boolean function, String type) {
-					declared.add(new Declared(name, from, to, function, type));
-					if (type == null && !function) {
-						// A struct told again has the fields told then.
-						fields.remove(name);
+					Declared told = new Declared(name, from, to, function,
+							type, function ? new ArrayList<>() : null);
+					declared.add(told);
+					if (function) {
+						head = told;
+					} else if (type == null) {
+						structs.put(name, told);
+					} else if (head != null) {
+						head.parameters.add(type);
 					}
 				}
 
 				@Override
+				public void parameters(int count) {
+					if (head != null && head.parameters.size() != count) {
+						head.parameters.clear();
+						head.parameters.addAll(Collections.nCopies(count,
+								(String) null));
+					}
+					head = null;
+				}
+
+				@Override
 				public void field(String struct, String name, String type) {
-					Map<String, String> of = fields.get(struct);
+					Object owner = structs.containsKey(struct)
+							? structs.get(struct) : struct;
+					Map<String, String> of = fields.get(owner);
 					if (of == null) {
-						fields.put(struct, of = new LinkedHashMap<>());
+						fields.put(owner, of = new LinkedHashMap<>());
 					}
 					of.put(name, type);
 				}
 			});
 			Collections.sort(declared, (a, b) -> a.name.compareTo(b.name));
-			return new Scopes(declared, fields);
+			return new Scopes(declared, fields, tree.oneWordMacros());
 		}
 
 		// Adds the names that start with prefix and are seen at offset
@@ -482,33 +523,27 @@ public final class GlslCompletion {
 			return seen;
 		}
 
-		/** What each function named word that is seen at offset returns. */
-		List<String> returns(String word, int offset) {
-			List<String> types = new ArrayList<>();
+		/** The heads of the functions named word that are seen at offset. */
+		List<Declared> heads(String word, int offset) {
+			List<Declared> heads = new ArrayList<>();
 			for (int i = first(word); i < declared.size() &&
 					declared.get(i).name.equals(word); ++i) {
 				Declared name = declared.get(i);
 				if (name.function && name.from <= offset && offset < name.to) {
-					types.add(name.type);
+					heads.add(name);
 				}
 			}
-			return types;
-		}
-
-		/** Whether the text declares word anywhere. */
-		boolean declares(String word) {
-			int i = first(word);
-			return i < declared.size() && declared.get(i).name.equals(word);
+			return heads;
 		}
 
 		/**
-		 * The fields of the struct or the block named type, by name in
-		 * their order, with their types: of a struct only where it is
-		 * seen at offset. Null for none.
+		 * The fields of the struct named type seen at offset, or of the
+		 * block named so, by name in their order, with their types.
+		 * Null for none.
 		 */
 		Map<String, String> fields(String type, int offset) {
 			Declared struct = seen(type, offset);
-			return struct != null || !declares(type) ? fields.get(type) : null;
+			return fields.get(struct != null ? struct : type);
 		}
 
 		// The first declaration whose name is not before prefix.

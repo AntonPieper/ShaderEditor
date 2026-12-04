@@ -226,6 +226,59 @@ public class LineCompletionTest {
 				"void main() { T t; t.zz; }\n", "t.zz"));
 	}
 
+	// The fields are those of the struct seen where the type word is
+	// written, and a call has what the head that takes its arguments
+	// returns: as the compiler reads them.
+	@Test
+	public void membersOfWhatTheCompilerMeans() {
+		String pre = "#version 300 es\nout vec4 color;\n";
+		String light = pre + "struct Light { vec2 zzRay; }; Light sun;\n";
+		// A struct named alike in another function, or later in the
+		// scope where the value is used.
+		assertEquals("[zzRay]", members(light + "void f() { struct Light " +
+				"{ vec4 zzOther; }; }\nvoid main() { sun.zz; }", "sun.zz"));
+		assertEquals("[zzRay]", members(light + "void main() { struct Light " +
+				"{ vec4 zzOther; }; Light l; sun.zz; }", "sun.zz"));
+		assertEquals("[zzRay]", members(pre + "void f() { struct Light " +
+				"{ vec2 zzRay; }; Light a; a.zz; }\nvoid main() { " +
+				"struct Light { vec4 zzOther; }; Light a; }", "a.zz"));
+		// A field's type is the struct seen where the field is written.
+		assertEquals("[zzRay]", members(light + "struct Beam { Light zzL; };" +
+				"\nvoid main() { struct Light { vec4 zzOther; }; Beam b; " +
+				"b.zzL.zz; }", "zzL.zz"));
+		// Also from an older analysis that still has such a struct.
+		assertEquals("[zzRay] then [zzRay]", lagging(light +
+						"void main() { color.xy = sun.zz; }\nvoid later() " +
+						"{ struct Light { float zzWrong; }; }",
+				"struct Light { float zzWrong; };", "", false, "sun.zz",
+				(t, offset, reading, alike) -> strip(t, offset, reading,
+						alike, List.of(), Knowledge.Scope.NONE)));
+		// Of two heads, the one that takes the argument; none where a
+		// variable hides the function.
+		String make = pre + "vec2 zzMake(float a) { return vec2(a); }\n" +
+				"vec4 zzMake(int a) { return vec4(a); }\n";
+		assertEquals("[x, xy]", members(make + "void main() { " +
+				"color.xy = zzMake(1.).x; }", "(1.).x"));
+		assertEquals("[x, xy, xyz]", members(make + "void main() { " +
+				"color = zzMake(1).x; }", "(1).x"));
+		assertEquals("[]", members(make + "void main() { float zzMake; " +
+				"color = zzMake(1).x; }", "(1).x"));
+		// A head with a parameter without a name takes any argument
+		// there: with another head that takes it, nothing is told.
+		String unnamed = pre + "vec2 zzF(float);\nvec4 zzF(int a) " +
+				"{ return vec4(a); }\n";
+		assertEquals("[x, xy]", members(unnamed + "void main() { " +
+				"color.xy = zzF(1.).x; }", "(1.).x"));
+		assertEquals("[]", members(unnamed + "void main() { " +
+				"color = zzF(1).x; }", "(1).x"));
+		// A "." behind an argument a macro drops follows nothing that
+		// is compiled.
+		assertEquals("[]", members(pre + "struct A { float zzApple; }; " +
+				"struct B { float zzBerry; }; A a; B b;\n" +
+				"#define KEEP(x, y) x\nvoid main() { A c = KEEP(a, b.zz); }",
+				"b.zz"));
+	}
+
 	// What the new editor offers behind the end of caret in text.
 	private static String members(String text, String caret) {
 		List<String> words = new ArrayList<>(strip(text,
@@ -241,15 +294,20 @@ public class LineCompletionTest {
 	public void typesWhatAnIncludedFileDeclares() {
 		String text = "#version 300 es\nout vec4 color;\n" +
 				"#include \"lib.glsl\"\n" +
+				// Its own struct of that name is not seen in main.
+				"void f() { struct Light { vec4 zzOther; }; }\n" +
+				"vec4 zzMix(int a) { return vec4(a); }\n" +
 				"void main() { Light l; color = vec4(l.zzColour, 1.);\n" +
 				"\tcolor.x = sun().power;\n" +
+				"\tcolor.xy = zzMix(1.).x;\n" +
 				"\tmix(l.zzColour, sun().power, \n}\n";
 		ProjectPath main = ProjectPath.parse("main.frag").value();
 		ProjectKnowledge knowledge = ProjectKnowledge.of(Map.of(main,
 				text.getBytes(StandardCharsets.UTF_8),
 				ProjectPath.parse("lib.glsl").value(),
 				("struct Light { vec3 zzColour; float power; };\n" +
-						"Light sun() { return Light(vec3(1.), 1.); }\n")
+						"Light sun() { return Light(vec3(1.), 1.); }\n" +
+						"vec2 zzMix(float a) { return vec2(a); }\n")
 						.getBytes(StandardCharsets.UTF_8)),
 				ProjectKnowledge.NONE);
 		Knowledge.Scope outside = new Knowledge.Scope() {
@@ -278,6 +336,10 @@ public class LineCompletionTest {
 		assertEquals(List.of("vec3", "float"), GlslCompletionTest
 				.argumentTypes(text, text.indexOf("power, ") + 7, reading,
 						Syntax.CURRENT, outside));
+		// Of the heads of both files, the one that takes the argument.
+		assertEquals(List.of("x", "xy"), strip(text,
+				text.indexOf("(1.).x") + 6, reading, Syntax.CURRENT,
+				List.of(), outside));
 	}
 
 	// What is told at offset of text from reading, as old as alike says.

@@ -1132,11 +1132,12 @@ final class CodeViewSourceEditor implements SourceEditor {
 						call.start();
 				// The form by the types of the arguments before the
 				// caret, as the last analysis read them.
+				Syntax.Names reading = view.getAnalysis().reading();
 				found = docs.signature(call.name(), call.argument(),
 						styles.syntax().argumentTypes(callAt,
 								document.text().lineStart(line) + column,
-								view.getAnalysis().reading(),
-								view.getAnalysedAlike(), scope));
+								reading, view.getAnalysedAlike(), scope),
+						styles.syntax().typeAliases(reading));
 			}
 		}
 		if (!Objects.equals(found, signature)) {

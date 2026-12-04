@@ -146,4 +146,13 @@ public interface Syntax {
 			int alike, Knowledge.Scope outside) {
 		return java.util.Collections.emptyList();
 	}
+
+	/**
+	 * Return the names that stand for a type in the text reading is
+	 * of, each with the type it stands for: a macro whose text is one
+	 * word. A language without types has none.
+	 */
+	default java.util.Map<String, String> typeAliases(Names reading) {
+		return java.util.Collections.emptyMap();
+	}
 }

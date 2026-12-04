@@ -11,7 +11,8 @@ import java.util.Arrays;
  * good together with that piece. So nothing that is read of other text
  * may keep it: see {@link #guessed}. guess says whether this is only a
  * guess of what the name is: a conditional that could not be decided
- * defines or undefines it.
+ * defines or undefines it. Its equals compares the arrays as objects;
+ * {@link #expandsAs} compares what they hold.
  */
 record Macro(int name, int nameAt, boolean function, int[] parameters,
 		int[] body, byte[] kinds, int bodyAt, boolean guess) {

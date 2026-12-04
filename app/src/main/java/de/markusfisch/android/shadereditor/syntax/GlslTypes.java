@@ -345,7 +345,8 @@ final class GlslTypes {
 	 * is not known fits any parameter. A parameter type of one capital
 	 * letter, as the documentation writes a function for many types,
 	 * stands for one type throughout; "T" is a number or vector of
-	 * floats, "B" one of bools of T's size.
+	 * floats, "B" one of bools of T's size. An array whose size is not
+	 * written ("vec2[]") fits one of any size of its element type.
 	 */
 	static boolean accepts(List<String> parameters, List<String> arguments) {
 		if (arguments.size() > parameters.size()) {
@@ -360,7 +361,7 @@ final class GlslTypes {
 			}
 			char letter = parameter.length() == 1 ? parameter.charAt(0) : 0;
 			if (letter < 'A' || letter > 'Z') {
-				if (!parameter.equals(argument)) {
+				if (!same(parameter, argument)) {
 					return false;
 				}
 			} else if (letter == 'B') {
@@ -376,5 +377,13 @@ final class GlslTypes {
 			}
 		}
 		return true;
+	}
+
+	// Whether types a and b are the same; the size of an array only
+	// where both write it.
+	private static boolean same(String a, String b) {
+		return a.equals(b) || isArray(a) && isArray(b) &&
+				element(a).equals(element(b)) &&
+				(a.endsWith("[]") || b.endsWith("[]"));
 	}
 }

@@ -242,6 +242,11 @@ public final class GlslSyntax implements Syntax {
 	}
 
 	@Override
+	public Map<String, String> typeAliases(Names reading) {
+		return scopes(reading).aliases;
+	}
+
+	@Override
 	public Indentation indentation() {
 		return Indentation.C;
 	}

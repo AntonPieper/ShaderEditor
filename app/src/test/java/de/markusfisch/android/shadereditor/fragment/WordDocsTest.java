@@ -8,6 +8,7 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 import java.util.List;
+import java.util.Map;
 
 import de.markusfisch.android.shadereditor.opengl.UniformDef;
 import de.markusfisch.android.shadereditor.syntax.GlslDocs;
@@ -115,12 +116,12 @@ public class WordDocsTest {
 				form("T atan(T y_over_x)"), form("T atan(T y, T x)"),
 				form("float f(float a, float b, float c)"));
 		List<String> none = List.of();
-		assertEquals(List.of("y_over_x"), WordDocs.form(forms, 0, none));
-		assertEquals(List.of("y", "x"), WordDocs.form(forms, 1, none));
-		assertEquals(List.of("a", "b", "c"), WordDocs.form(forms, 2, none));
+		assertEquals(List.of("y_over_x"), WordDocs.form(forms, 0, none, Map.of()));
+		assertEquals(List.of("y", "x"), WordDocs.form(forms, 1, none, Map.of()));
+		assertEquals(List.of("a", "b", "c"), WordDocs.form(forms, 2, none, Map.of()));
 		// More arguments than any form takes: the longest.
-		assertEquals(List.of("a", "b", "c"), WordDocs.form(forms, 5, none));
-		assertNull(WordDocs.form(List.of(), 0, none));
+		assertEquals(List.of("a", "b", "c"), WordDocs.form(forms, 5, none, Map.of()));
+		assertNull(WordDocs.form(List.of(), 0, none, Map.of()));
 	}
 
 	// Among the forms with that many parameters, the first that takes
@@ -148,6 +149,22 @@ public class WordDocsTest {
 		assertEquals("vec3 vec3 float", types(own, 2, null, null));
 		assertEquals(List.of("float", "vec3"), GlslDocs.parameterTypes(
 				"float f(in float a, const highp vec3 b)"));
+		// The size of an array counts where both write it.
+		List<WordDocs.Form> arrays = List.of(
+				new WordDocs.Form(List.of("wrong"), List.of("vec4[3]")),
+				new WordDocs.Form(List.of("right"), List.of("vec2[2]")),
+				new WordDocs.Form(List.of("short"), List.of("vec2[1]")));
+		assertEquals("vec2[2]", types(arrays, 0, "vec2[]"));
+		assertEquals("vec2[1]", types(arrays, 0, "vec2[1]"));
+		assertEquals("vec4[3]", types(arrays, 0, "vec3[]"));
+		// A macro whose text is a type stands for it.
+		List<WordDocs.Form> gather = List.of(
+				form("void gather(Pixel v, Pixel c, out float e)"),
+				form("Pixel gather(Pixel v, float c)"));
+		assertEquals("Pixel float", typesWith(Map.of("Pixel", "vec4"),
+				gather, 1, "vec4", "float"));
+		assertEquals("Pixel Pixel float", types(gather, 1, "vec4",
+				"float"));
 	}
 
 	private static WordDocs.Form form(String declaration) {
@@ -159,8 +176,14 @@ public class WordDocsTest {
 	// apart.
 	private static String types(List<WordDocs.Form> forms, int argument,
 			String... types) {
+		return typesWith(Map.of(), forms, argument, types);
+	}
+
+	// As above, with the macros that stand for types.
+	private static String typesWith(Map<String, String> aliases,
+			List<WordDocs.Form> forms, int argument, String... types) {
 		List<String> names = WordDocs.form(forms, argument,
-				java.util.Arrays.asList(types));
+				java.util.Arrays.asList(types), aliases);
 		for (WordDocs.Form form : forms) {
 			if (form.names() == names) {
 				return String.join(" ", form.types());
