@@ -1,20 +1,196 @@
 package de.markusfisch.android.shadereditor.syntax;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+
+import de.markusfisch.android.shadereditor.tree.RawLine;
+import de.markusfisch.android.shadereditor.tree.ShaderTree;
 
 /**
  * GLSL as the editor treats it.
  */
 public final class GlslSyntax implements Syntax {
 	public static final GlslSyntax INSTANCE = new GlslSyntax();
+	private static final int DOT = 0x80;
+	// The lexer's reading of a line, one per thread.
+	private static final ThreadLocal<RawLine> LINES = new ThreadLocal<>() {
+		@Override
+		protected RawLine initialValue() {
+			return new RawLine();
+		}
+	};
 
 	private GlslSyntax() {
 	}
 
+	/**
+	 * Reads line with the lexer of the tree, see {@link RawLine}. Bit 7
+	 * of a state says that the last token of code before is a ".", so a
+	 * name first in the line is a member.
+	 */
 	@Override
 	public int lexLine(CharSequence line, boolean breakFollows, int state,
 			LineTokens out) {
-		return GlslLexer.lexLine(line, breakFollows, state, out);
+		String text = line.toString();
+		RawLine raw = LINES.get();
+		int next = raw.read(text, state & ~DOT);
+		boolean dot = (state & DOT) != 0;
+		out.clear();
+		for (int i = 0, size = raw.size(); i < size; ++i) {
+			int kind = raw.kind(i);
+			int start = raw.start(i);
+			int end = raw.end(i);
+			boolean directive = raw.inDirective(i);
+			Style style = style(text, kind, start, end, raw.place(i),
+					dot && !directive);
+			// An operator is a token per character, as the readers of
+			// lines before the tree's lexer take them.
+			for (; kind == RawLine.PUNCTUATOR && start < end - 1; ++start) {
+				out.add(start, start + 1, style, directive);
+			}
+			if (directive && isQuote(raw, text, i)) {
+				// The owner's decision 3, b: in a directive line, what
+				// stands from a quote to the next is painted as a string,
+				// though GLSL has none but paths.
+				style = Style.STRING;
+				while (i + 1 < size && raw.kind(i + 1) != RawLine.COMMENT) {
+					end = raw.end(++i);
+					if (isQuote(raw, text, i)) {
+						break;
+					}
+				}
+			}
+			out.add(start, end, style, directive);
+			if (kind != RawLine.COMMENT && !directive) {
+				dot = kind == RawLine.PUNCTUATOR && text.charAt(end - 1) == '.';
+			}
+		}
+		out.goOn((next & (RawLine.BLOCK_COMMENT | RawLine.LINE_COMMENT)) != 0,
+				(next & RawLine.DIRECTIVE) != 0);
+		return breakFollows ? next | (dot ? DOT : 0) : TEXT_START;
+	}
+
+	/** The tokens of a whole text, see {@link #lex(CharSequence, int, int, Knowledge.Builder)}. */
+	public static Tokens lex(CharSequence text) {
+		return lex(text, TEXT_START, 0, null);
+	}
+
+	/**
+	 * The tokens of text, lines that start in state read as
+	 * {@link #lexLine} reads them, at offsets from base; builder, if not
+	 * null, is given every line. A line ends at "\r" or "\n", or at both
+	 * together in either order, as for the tree's lexer.
+	 */
+	public static Tokens lex(CharSequence text, int state, int base,
+			Knowledge.Builder builder) {
+		LineTokens line = new LineTokens();
+		Tokens.Builder tokens = new Tokens.Builder(text.length() / 3 + 16);
+		for (int start = 0, length = text.length(); ; ) {
+			int end = start;
+			for (char c; end < length && (c = text.charAt(end)) != '\n' &&
+					c != '\r'; ) {
+				++end;
+			}
+			CharSequence s = text.subSequence(start, end);
+			boolean inComment = line.commentGoesOn();
+			state = INSTANCE.lexLine(s, end < length, state, line);
+			if (builder != null) {
+				builder.addLine(s, base + start, line);
+			}
+			tokens.addLine(base + start, line, inComment);
+			if (end == length) {
+				return tokens.build();
+			}
+			char other = text.charAt(end) == '\r' ? '\n' : '\r';
+			start = end + 1 < length && text.charAt(end + 1) == other
+					? end + 2 : end + 1;
+		}
+	}
+
+	/** Reads the syntax tree of text, or edits that of previous. */
+	@Override
+	public Names names(CharSequence text, Names previous) {
+		ShaderTree tree = previous instanceof TreeNames read
+				? read.tree.edit(text)
+				: ShaderTree.read(text);
+		return new TreeNames(tree, names(tree));
+	}
+
+	private record TreeNames(ShaderTree tree, Map<String, Style> colours)
+			implements Names {
+	}
+
+	// The colours names have in the text of tree, by spelling: what
+	// stands where a type stands, or names a struct or a block, is a type.
+	private static Map<String, Style> names(ShaderTree tree) {
+		Map<String, Style> names = new HashMap<>();
+		for (String type : tree.typeNames()) {
+			if (GlslWords.style(type, 0, type.length()) == Style.IDENTIFIER) {
+				names.put(type, Style.TYPE);
+			}
+		}
+		// The owner's decision 2, answered b: a macro whose text is one
+		// word is painted as that word.
+		Map<String, Style> macros = new HashMap<>();
+		for (Map.Entry<String, String> macro :
+				tree.oneWordMacros().entrySet()) {
+			String word = macro.getValue();
+			Style style = names.containsKey(word) ? Style.TYPE
+					: GlslWords.style(word, 0, word.length());
+			if (style != Style.IDENTIFIER) {
+				macros.put(macro.getKey(), style);
+			}
+		}
+		names.putAll(macros);
+		return names;
+	}
+
+	/** Tokens with the identifiers names has a colour for in that colour. */
+	public static Tokens named(Tokens tokens, CharSequence text,
+			Map<String, Style> names) {
+		int[] kinds = null;
+		for (int i = 0, size = tokens.size(); i < size && !names.isEmpty();
+				++i) {
+			Style style = tokens.style(i) == Style.IDENTIFIER ? names.get(
+					text.subSequence(tokens.start(i), tokens.end(i))
+							.toString()) : null;
+			if (style != null) {
+				kinds = kinds != null ? kinds : tokens.kinds.clone();
+				kinds[i] = kinds[i] & ~0xff | style.ordinal();
+			}
+		}
+		return kinds != null ? new Tokens(tokens, kinds) : tokens;
+	}
+
+	private static boolean isQuote(RawLine raw, String line, int index) {
+		return raw.kind(index) == RawLine.INVALID &&
+				line.charAt(raw.start(index)) == '"';
+	}
+
+	// What a token of the tree's lexer is painted as. Of the
+	// directive's tokens the "#" and the name have a colour of their own.
+	private static Style style(String line, int kind, int start, int end,
+			int place, boolean member) {
+		switch (kind) {
+			case RawLine.COMMENT:
+				return Style.COMMENT;
+			case RawLine.NUMBER:
+				return Style.NUMBER;
+			case RawLine.PATH:
+				return Style.STRING;
+			case RawLine.INVALID:
+				return Style.INVALID;
+			case RawLine.PUNCTUATOR:
+				return place == 1 ? Style.DIRECTIVE : Style.OPERATOR;
+			default:
+				if (place == 2 && GlslWords.isDirective(line, start, end)) {
+					return Style.DIRECTIVE;
+				}
+				Style style = GlslWords.style(line, start, end);
+				return member && style == Style.IDENTIFIER
+						? Style.FIELD_SELECTION : style;
+		}
 	}
 
 	@Override

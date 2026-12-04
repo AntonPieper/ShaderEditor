@@ -4,8 +4,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -803,6 +805,54 @@ public final class ShaderTree {
 		int i = Arrays.binarySearch(raw.start, 0, raw.size, offset);
 		i = i >= 0 ? i : -i - 2;
 		return i >= 0 && offset <= raw.end[i] ? i : -1;
+	}
+
+	/**
+	 * The names of structs and blocks, and the names that stand where a
+	 * type stands which the text neither declares nor uses as a value:
+	 * in a line being typed, "color" above "x = 2.0;" stands where a
+	 * type stands, but the variable color is no type.
+	 */
+	public Set<String> typeNames() {
+		Set<String> types = new HashSet<>();
+		Set<String> structs = new HashSet<>();
+		Set<String> values = new HashSet<>();
+		for (Piece piece : pieces) {
+			Names names = piece.names;
+			for (int i = 0; i < names.size; ++i) {
+				byte step = names.step[i];
+				Set<String> to = step == Names.TYPE ? types
+						: step == Names.STRUCT || step == Names.BLOCK ? structs
+						: step == Names.VARIABLE || step == Names.FUNCTION ||
+								step == Names.VALUE ? values : null;
+				if (to != null && names.a[i] >= 0) {
+					to.add(piece.spelling(names.a[i]));
+				}
+			}
+		}
+		types.removeAll(values);
+		types.addAll(structs);
+		return types;
+	}
+
+	/**
+	 * The macros whose text is one name, with that name, as the #define
+	 * and #undef lines that are compiled leave them.
+	 */
+	public Map<String, String> oneWordMacros() {
+		Map<String, String> macros = new HashMap<>();
+		for (Piece piece : pieces) {
+			for (Macro macro : piece.definitions) {
+				String name = symbols.name(macro.name);
+				if (macro.body != null && macro.body.length == 1 &&
+						macro.kinds[0] == RawTokens.NAME) {
+					macros.put(name, symbols.name(macro.body[0]));
+				} else {
+					macros.remove(name);
+				}
+			}
+		}
+		return macros;
 	}
 
 	/** Reads a text. */

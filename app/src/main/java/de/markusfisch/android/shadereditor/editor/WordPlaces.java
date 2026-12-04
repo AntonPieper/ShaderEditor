@@ -11,7 +11,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
-import de.markusfisch.android.shadereditor.syntax.GlslLexer;
+import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.syntax.Style;
 import de.markusfisch.android.shadereditor.syntax.Tokens;
@@ -60,7 +60,7 @@ public final class WordPlaces {
 		if (word.isEmpty() || !s.contains(word)) {
 			return places;
 		}
-		Tokens tokens = GlslLexer.lex(s);
+		Tokens tokens = GlslSyntax.lex(s);
 		int length = word.length();
 		for (int i = 0, n = tokens.size(); i < n; ++i) {
 			int start = tokens.start(i);
@@ -89,7 +89,7 @@ public final class WordPlaces {
 		if (at < 0) {
 			return false;
 		}
-		Tokens tokens = GlslLexer.lex(s);
+		Tokens tokens = GlslSyntax.lex(s);
 		for (; at > -1; at = s.indexOf("##", at + 2)) {
 			int i = tokens.indexAt(at);
 			if (i < 0 || (tokens.style(i) != Style.COMMENT &&

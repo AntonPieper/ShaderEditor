@@ -68,24 +68,26 @@ public class LexerStylesTest {
 
 	@Test
 	public void numbers() {
+		// "019" is the octal "01" and "9", as for the compiler.
 		assertStyles(
 				"1 1u 0x1F 017 019 0 1. .5 1e3 1.5e-3 2.0f 1E+2",
-				"n.nn.nnnn.nnn.xxx.n.nn.nn.nnn.nnnnnn.nnnn.nnnn");
+				"n.nn.nnnn.nnn.nnn.n.nn.nn.nnn.nnnnnn.nnnn.nnnn");
 	}
 
 	@Test
 	public void unsignedSuffixBelongsToTheNumber() {
-		// "0xu" has no hex digit, so the "u" stays a name.
+		// "0xu" has no hex digit: it is "0" and the name "xu".
 		assertStyles(
 				"0x7fu 0X1FU 017u 1u 0xFFFFFFFFu 1.0f 1e3 .5 0xu",
-				"nnnnn.nnnnn.nnnn.nn.nnnnnnnnnnn.nnnn.nnn.nn.nn.");
+				"nnnnn.nnnnn.nnnn.nn.nnnnnnnnnnn.nnnn.nnn.nn.n..");
 	}
 
 	@Test
 	public void exponentWithoutDigits() {
+		// The number "1" and the name "e" behind it.
 		assertStyles(
 				"1e x;",
-				"xx...");
+				"n....");
 	}
 
 	@Test
@@ -168,9 +170,10 @@ public class LexerStylesTest {
 
 	@Test
 	public void hashInsideALine() {
+		// Not first on its line, a "#" is an operator.
 		assertStyles(
 				"x # y",
-				"..x..");
+				".....");
 	}
 
 	@Test
@@ -237,12 +240,11 @@ public class LexerStylesTest {
 
 	@Test
 	public void lineContinuationInsideAWord() {
-		// A token never spans a line continuation, so these are two
-		// identifiers. The type guess stops at the line end, so only oat
-		// is taken for a type name.
+		// Each line has its half of a name written across a line
+		// continuation, and neither half is a type.
 		assertStyles(
 				"fl\\\noat x;",
-				"....ttt...");
+				"..........");
 	}
 
 	@Test
@@ -256,7 +258,7 @@ public class LexerStylesTest {
 	public void emojiInCodeAndComment() {
 		assertStyles(
 				"// 😀\nx = 😀;",
-				"ccccc.....xx.");
+				"ccccc........");
 	}
 
 	@Test
@@ -277,11 +279,11 @@ public class LexerStylesTest {
 
 	@Test
 	public void misspelledSamplerAndImageTypes() {
-		// None is a type in GLSL ES 3.00, so each is taken for a type name
-		// before the name that follows it.
+		// None of the middle two is a word of GLSL ES 3.00, and no guess
+		// makes a type of a name before a name.
 		assertStyles(
 				"samplerbuffer samplerBuffer uimage1DArray iimage1DArray",
-				"ttttttttttttt.ttttttttttttt.ttttttttttttt..............");
+				"ttttttttttttt...............ttttttttttttt..............");
 	}
 
 	@Test
@@ -315,10 +317,11 @@ public class LexerStylesTest {
 	}
 
 	@Test
-	public void lineEndInsideACommentEndsTheDirective() {
+	public void aCommentOverALineEndDoesNotEndTheDirective() {
+		// "b c" is the text of the macro, as for the compiler.
 		assertStyles(
 				"#define A /* c\n */ b c",
-				"ddddddd...cccccccc.t..");
+				"ddddddd...cccccccc....");
 	}
 
 	@Test
@@ -355,23 +358,24 @@ public class LexerStylesTest {
 	public void structDeclaredAfterItsUse() {
 		assertStyles(
 				"Ray[2] rs;\n#define R Ray\nstruct Ray { float t; };",
-				"ttt.n......ddddddd...ttt.kkkkkk.ttt...ppppp......");
+				"ttt.n......ddddddd.t.ttt.kkkkkk.ttt...ppppp......");
 	}
 
 	@Test
-	public void structInDisabledCodeIsNoType() {
+	public void typeWhereTheTreeReadsOne() {
+		// The struct is not compiled, but Ray stands where a type stands.
 		assertStyles(
 				"#if 0\nstruct Ray {};\n#endif\nRay[2] rs;",
-				"ddd.n.kkkkkk.ttt.....dddddd.....n.....");
+				"ddd.n.kkkkkk.ttt.....dddddd.ttt.n.....");
 	}
 
 	@Test
 	public void typeGuessForStructs() {
-		// Wrong while Ray is not declared: all three Ray are the same type
-		// name.
+		// A name the tree reads where a type stands is a type by its
+		// spelling: all three Ray.
 		assertStyles(
 				"Ray r = Ray(o, d); Ray[2] rs;",
-				"ttt....................n.....");
+				"ttt.....ttt........ttt.n.....");
 	}
 
 	@Test
@@ -384,10 +388,11 @@ public class LexerStylesTest {
 
 	@Test
 	public void hashAfterAContinuedLine() {
-		// The # is first on its physical line, though not on its logical one.
+		// The # is first on its physical line, but not on its logical one,
+		// so it starts no directive.
 		assertStyles(
 				"x \\\n#define Y 1",
-				"....ddddddd...n");
+				"..............n");
 	}
 
 	@Test
@@ -423,15 +428,92 @@ public class LexerStylesTest {
 
 	@Test
 	public void nulCharacter() {
+		// What a compiler cannot read is white space: "a b" declares b.
 		assertStyles(
 				"a\u0000b",
-				".x.");
+				"t..");
 	}
 
 	@Test
 	public void lowSurrogateDcdc() {
+		// What a compiler cannot read is white space.
 		assertStyles(
 				"a\uDCDC float",
-				".x.ppppp");
+				"...ppppp");
+	}
+
+	@Test
+	public void aMemberOnTheLineAfterItsDot() {
+		assertStyles(
+				"p.\nxy;",
+				"...ff.");
+	}
+
+	@Test
+	public void aQuoteToTheNextInADirectiveIsAString() {
+		// The owner's decision 3b: a colour only.
+		assertStyles(
+				"#pragma parameter G \"Gamma (Hz)\" 2.2",
+				"ddddddd.............gggggggggggg.nnn");
+	}
+
+	@Test
+	public void carriageReturnAndLineFeedAreOneLineEnd() {
+		// Else the line between them would end the continued comment.
+		assertStyles(
+				"// a \\\r\nfloat x;",
+				"cccccccccccccccc");
+	}
+
+	@Test
+	public void aOneWordMacroIsPaintedAsItsWord() {
+		// The owner's decision 2b: a type, a qualifier, a keyword.
+		assertStyles(
+				"#define T vec3\n#define Q varying\n#define RET return\n" +
+						"Q T x; RET;",
+				"ddddddd.v.vvvv.ddddddd.q.qqqqqqq.ddddddd.ooo.oooooo." +
+						"q.v....ooo.");
+	}
+
+	@Test
+	public void aBlockNameIsAType() {
+		assertStyles(
+				"uniform Lights { vec3 c; } l; Lights m;",
+				"qqqqqqq.tttttt...vvvv.........tttttt...");
+	}
+
+	@Test
+	public void aNameWhereATypeStandsIsAType() {
+		// Light comes from an include the text does not have.
+		assertStyles(
+				"Light l;",
+				"ttttt...");
+	}
+
+	@Test
+	public void aVariableTypedAboveAStatementStaysAVariable() {
+		// The tree reads "color x = 2.0;", but the text declares color,
+		// and uses iTime as a value.
+		assertStyles(
+				"vec3 color;\ncolor\nx = 2.0;",
+				"vvvv..................nnn.");
+		assertStyles(
+				"void f() { p = iTime;\niTime\nx = 2.0; }",
+				"pppp............................nnn...");
+	}
+
+	@Test
+	public void tokenPastingIsOneOperator() {
+		assertStyles(
+				"#define C(a, b) a ## b",
+				"ddddddd...............");
+	}
+
+	@Test
+	public void aNameBeforeANameIsNoTypeByItself() {
+		// No guess: in a macro's text, "says" stands where nothing stands.
+		assertStyles(
+				"#define A says the note",
+				"ddddddd................");
 	}
 }

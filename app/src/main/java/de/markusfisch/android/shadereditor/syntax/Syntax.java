@@ -1,6 +1,8 @@
 package de.markusfisch.android.shadereditor.syntax;
 
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 /**
  * How the editor treats the text of one language: what it colours, what
@@ -71,6 +73,28 @@ public interface Syntax {
 			Knowledge known, boolean current, List<String> extraWords,
 			Knowledge.Scope outside, Offer offer) {
 		complete(line, column, lineStart, known, current, extraWords, offer);
+	}
+
+	/**
+	 * What a reading of a whole text tells of the colours of names by
+	 * their spelling. The reading of the file after an edit may start
+	 * from it.
+	 */
+	interface Names {
+		/** Tells nothing. */
+		Names NONE = Collections::emptyMap;
+
+		/** Return the colours of identifiers by spelling; never changed. */
+		Map<String, Style> colours();
+	}
+
+	/**
+	 * Return what text tells of names, read anew or from previous, what
+	 * this returned for an older text of the same file, or NONE. It reads
+	 * the whole text, so not on the main thread for a long one.
+	 */
+	default Names names(CharSequence text, Names previous) {
+		return Names.NONE;
 	}
 
 	/** Return how a new line is indented. */

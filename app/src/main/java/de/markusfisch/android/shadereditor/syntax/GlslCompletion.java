@@ -7,6 +7,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.tree.RawLine;
+
 /**
  * What the editor completes: the word that ends at the cursor, nothing
  * inside a comment.
@@ -82,8 +84,8 @@ public final class GlslCompletion {
 			int lineStart, Names names, boolean current,
 			List<String> extraWords, Knowledge.Scope outside) {
 		int state = line.state();
-		boolean continued = (state & (GlslLexer.BLOCK_COMMENT |
-				GlslLexer.LINE_COMMENT)) != 0;
+		boolean continued = (state & (RawLine.BLOCK_COMMENT |
+				RawLine.LINE_COMMENT)) != 0;
 		if (column == 0) {
 			// The character before is the line break, which only a
 			// comment can hold.
@@ -100,7 +102,7 @@ public final class GlslCompletion {
 			continued &= index == 0 && start == 0;
 			int end = line.end(index);
 			if ((continued
-					? (state & GlslLexer.LINE_COMMENT) != 0
+					? (state & RawLine.LINE_COMMENT) != 0
 					: text.charAt(start + 1) == '/') ||
 					column < end || end - start < (continued ? 2 : 4) ||
 					text.charAt(end - 2) != '*' ||

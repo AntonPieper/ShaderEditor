@@ -14,11 +14,11 @@ import org.junit.Test;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 
 import de.markusfisch.android.shadereditor.syntax.BundledShaders;
-import de.markusfisch.android.shadereditor.syntax.GlslLexer;
 import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
 import de.markusfisch.android.shadereditor.syntax.LineTokens;
 import de.markusfisch.android.shadereditor.syntax.Style;
@@ -213,9 +213,9 @@ public class LineStylesTest {
 		Document document = new Document(Text.of("x = Light(1.0);"));
 		LineStyles styles = new LineStyles(document, GLSL, 100);
 		assertEquals(Style.IDENTIFIER, styles.runs(0).style(2));
-		Set<String> names = Set.of("Light");
-		assertTrue(styles.setTypeNames(names));
-		assertFalse(styles.setTypeNames(names));
+		Map<String, Style> names = Map.of("Light", Style.TYPE);
+		assertTrue(styles.setNames(names));
+		assertFalse(styles.setNames(names));
 		assertEquals(Style.TYPE, styles.runs(0).style(2));
 		assertEquals(Style.IDENTIFIER, styles.runs(0).style(0));
 	}
@@ -313,10 +313,10 @@ public class LineStylesTest {
 		int lines = text.lineCount();
 		int[] states = new int[lines];
 		LineTokens tokens = new LineTokens();
-		int state = GlslLexer.TEXT_START;
+		int state = Syntax.TEXT_START;
 		for (int line = 0; line < lines; ++line) {
 			states[line] = state;
-			state = GlslLexer.lexLine(text.line(line), line < lines - 1,
+			state = GlslSyntax.INSTANCE.lexLine(text.line(line), line < lines - 1,
 					state, tokens);
 		}
 		return states;

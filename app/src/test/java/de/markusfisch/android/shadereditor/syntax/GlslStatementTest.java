@@ -13,12 +13,12 @@ public class GlslStatementTest {
 	static GlslStatement statement(String text) {
 		GlslStatement statement = new GlslStatement();
 		LineTokens tokens = new LineTokens();
-		int state = GlslLexer.TEXT_START;
+		int state = Syntax.TEXT_START;
 		for (int start = 0, length = text.length(); start <= length; ) {
 			int end = text.indexOf('\n', start);
 			end = end < 0 ? length : end;
 			String line = text.substring(start, end);
-			state = GlslLexer.lexLine(line, end < length, state, tokens);
+			state = GlslSyntax.INSTANCE.lexLine(line, end < length, state, tokens);
 			for (int i = 0; i < tokens.size(); ++i) {
 				Style style = tokens.style(i);
 				if (style != Style.COMMENT) {

@@ -63,7 +63,7 @@ public final class LexedLine {
 	}
 
 	public boolean inDirective(int index) {
-		return (tokens[index * 3 + 2] & Tokens.IN_DIRECTIVE) != 0;
+		return (tokens[index * 3 + 2] & LineTokens.IN_DIRECTIVE) != 0;
 	}
 
 	// -1 if there is none.

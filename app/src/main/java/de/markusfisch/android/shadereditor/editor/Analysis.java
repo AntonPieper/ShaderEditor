@@ -1,20 +1,21 @@
 package de.markusfisch.android.shadereditor.editor;
 
 import java.util.Collections;
-import java.util.HashSet;
-import java.util.Set;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.syntax.LineTokens;
+import de.markusfisch.android.shadereditor.syntax.Style;
 import de.markusfisch.android.shadereditor.syntax.Syntax;
 
 // What needs the whole text of a document, for one revision. Immutable, so it
 // can be made on any thread. It reads the text line by line and keeps neither
 // the text nor its tokens; what it knows is capped by MAX_SYMBOLS and
 // MAX_CHARS, and is nothing if a line is longer than MAX_LINE_LENGTH, since
-// tokenizing a line takes memory in proportion to its length.
+// tokenizing a line takes memory in proportion to its length. It keeps what
+// the syntax reads of names, which the next analysis reads on from.
 public final class Analysis {
 	static final int MAX_SYMBOLS = 10000;
 	static final int MAX_CHARS = 1 << 19;
@@ -29,20 +30,22 @@ public final class Analysis {
 	}
 
 	public static final Analysis NONE = new Analysis(-1, Knowledge.NONE,
-			Collections.emptySet());
+			Syntax.Names.NONE, Collections.emptyMap());
 
 	private final int revision;
 	private final Knowledge knowledge;
-	private final Set<String> typeNames;
+	private final Syntax.Names reading;
+	private final Map<String, Style> names;
 
 	private Analysis(int revision, Knowledge knowledge,
-			Set<String> typeNames) {
+			Syntax.Names reading, Map<String, Style> names) {
 		this.revision = revision;
 		this.knowledge = knowledge;
-		this.typeNames = typeNames;
+		this.reading = reading;
+		this.names = names;
 	}
 
-	// Shares the type names of previous if they are the same.
+	// Shares the names of previous if they are the same.
 	public static Analysis of(Syntax syntax, Text text, int revision,
 			Analysis previous) {
 		return of(syntax, text, revision, previous, () -> false);
@@ -70,17 +73,14 @@ public final class Analysis {
 		Knowledge knowledge = builder != null
 				? builder.build()
 				: Knowledge.NONE;
-		Set<String> typeNames = new HashSet<>();
-		for (Knowledge.Symbol symbol : knowledge.symbols()) {
-			if (symbol.kind() == Knowledge.Kind.TYPE) {
-				typeNames.add(symbol.name());
-			}
-		}
-		boolean same = previous != null &&
-				previous.typeNames.equals(typeNames);
-		return new Analysis(revision, knowledge, same
-				? previous.typeNames
-				: Collections.unmodifiableSet(typeNames));
+		Syntax.Names reading = outlined ? syntax.names(text.toString(),
+				previous != null ? previous.reading : Syntax.Names.NONE)
+				: Syntax.Names.NONE;
+		Map<String, Style> names = reading.colours();
+		boolean same = previous != null && previous.names.equals(names);
+		return new Analysis(revision, knowledge, reading, same
+				? previous.names
+				: Collections.unmodifiableMap(names));
 	}
 
 	// The end of the last uniform line, before its line break, or -1. Add
@@ -104,9 +104,10 @@ public final class Analysis {
 		return knowledge;
 	}
 
-	// The same set as the analysis before had while the names stay the same.
-	public Set<String> typeNames() {
-		return typeNames;
+	// The colours names have by spelling (Syntax.names); the same map as the
+	// analysis before had while they stay the same.
+	public Map<String, Style> names() {
+		return names;
 	}
 
 	// Return offset plus the end of the last match of m, or end if there

@@ -11,6 +11,7 @@ import java.util.Map;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.LineStyles;
 import de.markusfisch.android.shadereditor.editor.Text;
+import de.markusfisch.android.shadereditor.tree.RawLine;
 
 /**
  * {@link GlslCompletion#atColumn} against {@link GlslCompletion#atOffset}:
@@ -58,7 +59,7 @@ public class LineCompletionTest {
 		GlslKnowledge outline = GlslKnowledge.of(text);
 		assertEquals(new GlslCompletion.Completions(List.of("time"), 3),
 				GlslCompletion.atColumn(LexedLine.of(GLSL, text, false,
-						GlslLexer.TEXT_START, new LineTokens()), 9, 0,
+						Syntax.TEXT_START, new LineTokens()), 9, 0,
 						GlslCompletion.Names.of(outline), true, EXTRA));
 	}
 
@@ -69,7 +70,7 @@ public class LineCompletionTest {
 				GlslKnowledge.of(text));
 		// The declaration started at 6, where "ta" starts now.
 		LexedLine line = LexedLine.of(GLSL, "      ta", false,
-				GlslLexer.TEXT_START, new LineTokens());
+				Syntax.TEXT_START, new LineTokens());
 		assertEquals(List.of("target", "tan", "tanh"),
 				GlslCompletion.atColumn(line, 8, 0, names, false,
 						List.of()).words());
@@ -88,7 +89,7 @@ public class LineCompletionTest {
 		GlslCompletion.Names names = GlslCompletion.Names.of(
 				GlslKnowledge.of(text));
 		List<String> words = GlslCompletion.atColumn(LexedLine.of(GLSL, "v",
-				false, GlslLexer.TEXT_START, new LineTokens()), 1, 0, names,
+				false, Syntax.TEXT_START, new LineTokens()), 1, 0, names,
 				true, List.of()).words();
 		assertEquals(50, words.size());
 		assertEquals("v0", words.get(0));
@@ -99,12 +100,12 @@ public class LineCompletionTest {
 	@Test
 	public void completesFromTheLinesOfADocument() {
 		String text = "/* a\nb */ fl";
-		Tokens tokens = GlslLexer.lex(text);
+		Tokens tokens = GlslSyntax.lex(text);
 		GlslKnowledge outline = GlslKnowledge.of(text);
 		LexedLine line = new LineStyles(new Document(Text.of(text)), GLSL, 10)
 				.runs(1).line();
-		assertEquals(GlslLexer.BLOCK_COMMENT,
-				line.state() & GlslLexer.BLOCK_COMMENT);
+		assertEquals(RawLine.BLOCK_COMMENT,
+				line.state() & RawLine.BLOCK_COMMENT);
 		assertEquals(GlslCompletion.atOffset(tokens, text, 12, outline,
 						EXTRA),
 				GlslCompletion.atColumn(line, 7, 5,
@@ -113,12 +114,12 @@ public class LineCompletionTest {
 
 	private static void assertEveryOffset(String name, String source) {
 		String text = source.replace("\r\n", "\n").replace('\r', '\n');
-		Tokens tokens = GlslLexer.lex(text);
+		Tokens tokens = GlslSyntax.lex(text);
 		GlslKnowledge outline = GlslKnowledge.of(text);
 		GlslCompletion.Names names = GlslCompletion.Names.of(outline);
 		String[] lines = text.split("\n", -1);
 		LineTokens lineTokens = new LineTokens();
-		int state = GlslLexer.TEXT_START;
+		int state = Syntax.TEXT_START;
 		int lineStart = 0;
 		for (int n = 0; n < lines.length; ++n) {
 			String line = lines[n];

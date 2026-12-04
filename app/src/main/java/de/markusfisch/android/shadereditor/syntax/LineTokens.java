@@ -5,6 +5,8 @@ import java.util.Arrays;
 // The tokens of one line, with UTF-16 offsets into it. One instance is filled
 // again for every line.
 public final class LineTokens {
+	// A flag of a token's kind: it is in a directive line.
+	static final int IN_DIRECTIVE = 1 << 8;
 	private static final Style[] STYLES = Style.values();
 
 	int[] starts = new int[16];
@@ -31,7 +33,7 @@ public final class LineTokens {
 	}
 
 	public boolean inDirective(int index) {
-		return (kinds[index] & Tokens.IN_DIRECTIVE) != 0;
+		return (kinds[index] & IN_DIRECTIVE) != 0;
 	}
 
 	public boolean commentGoesOn() {
@@ -71,7 +73,7 @@ public final class LineTokens {
 	void add(int start, int end, Style style, boolean inDirective) {
 		add(start, end, style);
 		if (inDirective) {
-			kinds[size - 1] |= Tokens.IN_DIRECTIVE;
+			kinds[size - 1] |= IN_DIRECTIVE;
 		}
 	}
 

@@ -15,7 +15,7 @@ import java.util.List;
 public class GlslCompletionTest {
 	@Test
 	public void indexAtReturnsTheTokenContainingTheOffset() {
-		Tokens tokens = GlslLexer.lex("float x;");
+		Tokens tokens = GlslSyntax.lex("float x;");
 		assertEquals(Style.PRIMITIVE, tokens.style(tokens.indexAt(0)));
 		assertEquals(Style.PRIMITIVE, tokens.style(tokens.indexAt(4)));
 		assertEquals(Style.IDENTIFIER, tokens.style(tokens.indexAt(6)));
@@ -24,22 +24,22 @@ public class GlslCompletionTest {
 
 	@Test
 	public void indexAtReturnsNoneBetweenTokensAndAtTheEnd() {
-		Tokens tokens = GlslLexer.lex("float x;");
+		Tokens tokens = GlslSyntax.lex("float x;");
 		assertEquals(-1, tokens.indexAt(5));
 		assertEquals(-1, tokens.indexAt(8));
-		assertEquals(-1, GlslLexer.lex("").indexAt(0));
+		assertEquals(-1, GlslSyntax.lex("").indexAt(0));
 	}
 
 	@Test
 	public void tokenBeforeTheCursor() {
-		Tokens tokens = GlslLexer.lex("float x;");
+		Tokens tokens = GlslSyntax.lex("float x;");
 		assertEquals(0, GlslCompletion.tokenBefore(tokens, 1));
 		assertEquals(0, GlslCompletion.tokenBefore(tokens, 5));
 		assertEquals(-1, GlslCompletion.tokenBefore(tokens, 6));
 		assertEquals(1, GlslCompletion.tokenBefore(tokens, 7));
 		assertEquals(2, GlslCompletion.tokenBefore(tokens, 8));
 		assertEquals(-1, GlslCompletion.tokenBefore(tokens, 0));
-		assertEquals(-1, GlslCompletion.tokenBefore(GlslLexer.lex(""), 0));
+		assertEquals(-1, GlslCompletion.tokenBefore(GlslSyntax.lex(""), 0));
 	}
 
 	@Test
@@ -197,11 +197,11 @@ public class GlslCompletionTest {
 
 	@Test
 	public void prefixInADirective() {
-		Tokens tokens = GlslLexer.lex("#def");
+		Tokens tokens = GlslSyntax.lex("#def");
 		int index = GlslCompletion.tokenBefore(tokens, 4);
 		assertEquals("def", prefixAt("#def", 4));
 		assertTrue(tokens.inDirective(index));
-		assertFalse(GlslLexer.lex("x = def").inDirective(2));
+		assertFalse(GlslSyntax.lex("x = def").inDirective(2));
 	}
 
 	@Test
@@ -260,7 +260,7 @@ public class GlslCompletionTest {
 	@NonNull
 	private static List<String> completeAt(@NonNull String text, int cursor,
 			@NonNull List<String> uniforms) {
-		Tokens tokens = GlslLexer.lex(text);
+		Tokens tokens = GlslSyntax.lex(text);
 		int index = GlslCompletion.tokenBefore(tokens, cursor);
 		return GlslCompletion.words(
 				text.substring(tokens.start(index), cursor),
@@ -275,7 +275,7 @@ public class GlslCompletionTest {
 	 */
 	@NonNull
 	private static String prefixAt(@NonNull String text, int cursor) {
-		Tokens tokens = GlslLexer.lex(text);
+		Tokens tokens = GlslSyntax.lex(text);
 		int index = GlslCompletion.tokenBefore(tokens, cursor);
 		if (index < 0) {
 			return "";
@@ -284,7 +284,7 @@ public class GlslCompletionTest {
 	}
 
 	private static boolean inComment(@NonNull String text, int cursor) {
-		Tokens tokens = GlslLexer.lex(text);
+		Tokens tokens = GlslSyntax.lex(text);
 		int index = GlslCompletion.tokenBefore(tokens, cursor);
 		return index > -1 &&
 				GlslCompletion.isInComment(tokens, text, index, cursor);
@@ -393,7 +393,7 @@ public class GlslCompletionTest {
 		int lineEnd = whole.indexOf('\n', caret);
 		GlslCompletion.Completions found = GlslCompletion.atColumn(
 				LexedLine.of(GlslSyntax.INSTANCE, whole.substring(lineStart,
-						lineEnd), true, GlslLexer.TEXT_START,
+						lineEnd), true, Syntax.TEXT_START,
 						new LineTokens()), caret - lineStart, lineStart,
 				GlslCompletion.Names.of(GlslKnowledge.of(text.replace("|",
 						""))), false, List.of(), Knowledge.Scope.NONE);
@@ -435,7 +435,7 @@ public class GlslCompletionTest {
 				text.substring(at + 1)).split("\n", -1);
 		int caret = at + typed.length();
 		LexedLine[] lexed = new LexedLine[lines.length];
-		int state = GlslLexer.TEXT_START;
+		int state = Syntax.TEXT_START;
 		int[] starts = new int[lines.length];
 		int line = 0;
 		for (int n = 0, start = 0; n < lines.length; ++n) {
@@ -476,7 +476,7 @@ public class GlslCompletionTest {
 		String[] lines = (text.substring(0, caret) +
 				text.substring(caret + 1)).split("\n", -1);
 		LexedLine[] lexed = new LexedLine[lines.length];
-		int state = GlslLexer.TEXT_START;
+		int state = Syntax.TEXT_START;
 		int line = 0;
 		int column = caret;
 		for (int n = 0; n < lines.length; ++n) {

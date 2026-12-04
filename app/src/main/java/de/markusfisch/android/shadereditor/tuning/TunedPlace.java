@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Set;
 
 import de.markusfisch.android.shadereditor.opengl.Tuning;
-import de.markusfisch.android.shadereditor.syntax.GlslLexer;
+import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
 import de.markusfisch.android.shadereditor.syntax.Style;
 import de.markusfisch.android.shadereditor.syntax.Tokens;
 
@@ -82,7 +82,7 @@ public final class TunedPlace {
 	 */
 	@Nullable
 	public static TunedPlace at(@NonNull CharSequence text, int offset) {
-		return at(text, GlslLexer.lex(text), offset);
+		return at(text, GlslSyntax.lex(text), offset);
 	}
 
 	/** As {@link #at(CharSequence, int)}, with the tokens of text. */

@@ -215,13 +215,6 @@ public class GlslDeclarationsTest {
 	}
 
 	@Test
-	public void colourTypesKeepsTokensWithoutTypes() {
-		String text = "float x; vec3 f() { return vec3(x); }";
-		Tokens tokens = GlslLexer.lex(text);
-		assertSame(tokens, GlslKnowledge.of(text).colourTypes(tokens, text));
-	}
-
-	@Test
 	public void macroWithArguments() {
 		assertEquals(Arrays.asList(
 						"MACRO SQUARE",
@@ -423,7 +416,7 @@ public class GlslDeclarationsTest {
 				4 * 3 * "v0".length());
 		int start = 0;
 		for (String line : sb.toString().split("\n")) {
-			GlslLexer.lexLine(line, true, GlslLexer.TEXT_START, tokens);
+			GlslSyntax.INSTANCE.lexLine(line, true, Syntax.TEXT_START, tokens);
 			few.addLine(line, start, tokens);
 			short_.addLine(line, start, tokens);
 			start += line.length() + 1;
@@ -554,8 +547,7 @@ public class GlslDeclarationsTest {
 		}
 		for (String text : texts) {
 			GlslKnowledge lines = GlslKnowledge.of(text);
-			GlslKnowledge whole = GlslKnowledge.of(GlslLexer.lex(text),
-					text);
+			GlslKnowledge whole = released(text);
 			assertEquals(text, lines.symbols(), whole.symbols());
 			assertEquals(text, lines.links(), whole.links());
 			assertEquals(text, Arrays.toString(lines.folds()),
@@ -566,9 +558,16 @@ public class GlslDeclarationsTest {
 				whole("uniform float a; // A.\r\nvoid main() {\r\n}\r\n"));
 	}
 
+	/** The knowledge the release editor has of text: no locals. */
+	static GlslKnowledge released(String text) {
+		Knowledge.Builder builder = GlslKnowledge.outline();
+		GlslSyntax.lex(text, Syntax.TEXT_START, 0, builder);
+		return (GlslKnowledge) builder.build();
+	}
+
 	private static List<String> whole(String text) {
 		List<String> list = new ArrayList<>();
-		for (Symbol symbol : GlslKnowledge.of(GlslLexer.lex(text), text)
+		for (Symbol symbol : released(text)
 				.symbols()) {
 			list.add(symbol.kind() + " " + symbol.name());
 		}

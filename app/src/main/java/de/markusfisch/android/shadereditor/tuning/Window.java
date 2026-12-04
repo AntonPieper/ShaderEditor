@@ -4,8 +4,9 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import de.markusfisch.android.shadereditor.editor.Text;
-import de.markusfisch.android.shadereditor.syntax.GlslLexer;
+import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
 import de.markusfisch.android.shadereditor.syntax.Style;
+import de.markusfisch.android.shadereditor.syntax.Syntax;
 import de.markusfisch.android.shadereditor.syntax.Tokens;
 
 /**
@@ -15,7 +16,7 @@ import de.markusfisch.android.shadereditor.syntax.Tokens;
  * whole text; outside the lines, a character reads as a line end.
  */
 public final class Window implements CharSequence {
-	/** The lexer state each line starts in, as GlslLexer.lexLine gives it. */
+	/** The lexer state each line starts in, as GlslSyntax.lexLine gives it. */
 	public interface Lines {
 		/** Return the state line starts in, or -1 when it is not known. */
 		int state(int line);
@@ -33,7 +34,7 @@ public final class Window implements CharSequence {
 	private Window(@NonNull String lines, int base, int state) {
 		this.lines = lines;
 		this.base = base;
-		tokens = GlslLexer.lex(lines, state, base);
+		tokens = GlslSyntax.lex(lines, state, base, null);
 	}
 
 	/**
@@ -50,7 +51,7 @@ public final class Window implements CharSequence {
 		if (state < 0) {
 			first = 0;
 			last = text.lineCount() - 1;
-			state = GlslLexer.TEXT_START;
+			state = Syntax.TEXT_START;
 		}
 		int from = text.lineStart(first);
 		int to = text.lineStart(last) + text.line(last).length();

@@ -11,10 +11,11 @@ import org.junit.Test;
 import java.math.BigDecimal;
 
 import de.markusfisch.android.shadereditor.editor.Text;
-import de.markusfisch.android.shadereditor.syntax.GlslLexer;
+import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
 import de.markusfisch.android.shadereditor.syntax.LineTokens;
 
 import de.markusfisch.android.shadereditor.opengl.Tuning;
+import de.markusfisch.android.shadereditor.syntax.Syntax;
 
 public class TunedPlaceTest {
 	@Test
@@ -127,9 +128,9 @@ public class TunedPlaceTest {
 		Text t = Text.of(text);
 		Window.Lines states = line -> {
 			LineTokens scratch = new LineTokens();
-			int state = GlslLexer.TEXT_START;
+			int state = Syntax.TEXT_START;
 			for (int n = 0; n < line; ++n) {
-				state = GlslLexer.lexLine(t.line(n), true, state, scratch);
+				state = GlslSyntax.INSTANCE.lexLine(t.line(n), true, state, scratch);
 			}
 			return state;
 		};

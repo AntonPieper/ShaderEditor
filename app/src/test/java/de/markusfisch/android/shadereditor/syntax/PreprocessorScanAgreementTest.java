@@ -7,6 +7,8 @@ import org.junit.Test;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
@@ -136,21 +138,24 @@ public class PreprocessorScanAgreementTest {
 	private static String lexed(String text) {
 		int lineCount = lines(text).size();
 		Tokens tokens = GlslLexer.lex(text);
-		assertTrue(tokens.lineCount() == lineCount ||
-				tokens.lineCount() == lineCount + 1);
+		int[] starts = lineStarts(text);
+		assertTrue(starts.length == lineCount ||
+				starts.length == lineCount + 1);
 		char[] code = text.toCharArray();
 		int[] cut = new int[lineCount];
 		String[] marks = new String[lineCount];
+		int[] hashes = new int[lineCount];
 		for (int i = 0; i < lineCount; ++i) {
-			cut[i] = lineEnd(text, tokens, i);
+			cut[i] = lineEnd(text, starts, i);
+			hashes[i] = -1;
 		}
 		for (int t = 0; t < tokens.size(); ++t) {
 			int start = tokens.start(t);
-			int line = tokens.lineOf(start);
+			int line = lineOf(starts, start);
 			if (tokens.style(t) == Style.COMMENT) {
 				boolean lineComment = text.startsWith("//", start);
 				for (int i = start; i < tokens.end(t); ++i) {
-					int l = tokens.lineOf(i);
+					int l = lineOf(starts, i);
 					if (lineComment) {
 						cut[l] = Math.min(cut[l], i);
 					} else {
@@ -159,42 +164,58 @@ public class PreprocessorScanAgreementTest {
 				}
 			} else if (tokens.style(t) == Style.DIRECTIVE &&
 					text.charAt(start) == '#') {
-				marks[line] = "#" + directiveName(text, tokens, t);
+				hashes[line] = start;
 			}
+		}
+		for (int i = 0; i < lineCount; ++i) {
+			marks[i] = hashes[i] < 0 ? null : "#" + directiveName(code, hashes[i]);
 		}
 		StringBuilder sb = new StringBuilder();
 		for (int i = 0; i < lineCount; ++i) {
 			sb.append(marks[i] == null ? "" : marks[i]).append('|')
-					.append(code, tokens.lineStart(i),
-							cut[i] - tokens.lineStart(i))
+					.append(code, starts[i], cut[i] - starts[i])
 					.append('\n');
 		}
 		return sb.toString();
 	}
 
-	// The first token after the # that is not a comment.
-	private static String directiveName(String text, Tokens tokens, int hash) {
-		for (int t = hash + 1; t < tokens.size() && tokens.inDirective(t); ++t) {
-			if (tokens.style(t) == Style.COMMENT) {
-				continue;
-			}
-			if (text.charAt(tokens.start(t)) == '#') {
-				break;
-			}
-			return text.substring(tokens.start(t), tokens.end(t));
+	// The word after the #, comments blanked in code.
+	private static String directiveName(char[] code, int hash) {
+		int start = hash + 1;
+		while (start < code.length && (code[start] == ' ' || code[start] == '\t')) {
+			++start;
 		}
-		return "";
+		int end = start;
+		while (end < code.length && Character.isLetterOrDigit(code[end])) {
+			++end;
+		}
+		return new String(code, start, end - start);
 	}
 
 	// End of the line without its line end.
-	private static int lineEnd(String text, Tokens tokens, int line) {
-		int end = line + 1 < tokens.lineCount()
-				? tokens.lineStart(line + 1)
-				: text.length();
-		while (end > tokens.lineStart(line) &&
+	private static int lineEnd(String text, int[] starts, int line) {
+		int end = line + 1 < starts.length ? starts[line + 1] : text.length();
+		while (end > starts[line] &&
 				(text.charAt(end - 1) == '\n' || text.charAt(end - 1) == '\r')) {
 			--end;
 		}
 		return end;
+	}
+
+	// Where each line starts: behind "\n", or "\r" without "\n" behind.
+	private static int[] lineStarts(String text) {
+		List<Integer> starts = new ArrayList<>(List.of(0));
+		for (int i = 0; i < text.length(); ++i) {
+			char c = text.charAt(i);
+			if (c == '\n' || (c == '\r' && !text.startsWith("\n", i + 1))) {
+				starts.add(i + 1);
+			}
+		}
+		return starts.stream().mapToInt(Integer::intValue).toArray();
+	}
+
+	private static int lineOf(int[] starts, int offset) {
+		int i = Arrays.binarySearch(starts, offset);
+		return i >= 0 ? i : -i - 2;
 	}
 }

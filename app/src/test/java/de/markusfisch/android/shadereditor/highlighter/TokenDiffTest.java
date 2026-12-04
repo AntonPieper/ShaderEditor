@@ -6,7 +6,7 @@ import androidx.annotation.NonNull;
 
 import org.junit.Test;
 
-import de.markusfisch.android.shadereditor.syntax.GlslLexer;
+import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
 import de.markusfisch.android.shadereditor.syntax.Tokens;
 
 /**
@@ -101,8 +101,8 @@ public class TokenDiffTest {
 			int deleteEnd,
 			int insertEnd,
 			@NonNull String restyled) {
-		Tokens edited = GlslLexer.lex(after);
-		TokenDiff diff = TokenDiff.of(GlslLexer.lex(before), edited);
+		Tokens edited = GlslSyntax.lex(after);
+		TokenDiff diff = TokenDiff.of(GlslSyntax.lex(before), edited);
 		assertEquals("start", start, diff.start);
 		assertEquals("deleteEnd", deleteEnd, diff.deleteEnd);
 		assertEquals("insertEnd", insertEnd, diff.insertEnd);

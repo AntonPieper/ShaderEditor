@@ -77,72 +77,21 @@ public final class GlslKnowledge implements Knowledge {
 	}
 
 	/**
-	 * Return the knowledge of a whole text, whose lines end in "\n".
-	 * It reads every line, so not on the main thread for a long text.
+	 * Return a builder of the knowledge of a text that does not know
+	 * locals: bodies are passed over but for their braces.
+	 */
+	public static Knowledge.Builder outline() {
+		return new GlslDeclarations(Integer.MAX_VALUE, Integer.MAX_VALUE, 0);
+	}
+
+	/**
+	 * Return the knowledge of a whole text. It reads every line, so not
+	 * on the main thread for a long text.
 	 */
 	public static GlslKnowledge of(CharSequence text) {
 		GlslDeclarations builder = new GlslDeclarations(Integer.MAX_VALUE,
 				Integer.MAX_VALUE, Integer.MAX_VALUE);
-		LineTokens tokens = new LineTokens();
-		int state = GlslLexer.TEXT_START;
-		for (int start = 0, length = text.length(); start <= length; ) {
-			int end = start;
-			while (end < length && text.charAt(end) != '\n') {
-				++end;
-			}
-			CharSequence line = text.subSequence(start, end);
-			state = GlslLexer.lexLine(line, end < length, state, tokens);
-			builder.addLine(line, start, tokens);
-			start = end + 1;
-		}
-		return builder.build();
-	}
-
-	/**
-	 * Return the knowledge of a whole text from the tokens
-	 * {@link GlslLexer#lex} gave for it, without tokenizing it again.
-	 */
-	public static GlslKnowledge of(Tokens tokens, CharSequence text) {
-		// Whoever has the tokens of the whole text asks for names and
-		// types of declarations, not for locals: bodies are passed over.
-		GlslDeclarations builder = new GlslDeclarations(Integer.MAX_VALUE,
-				Integer.MAX_VALUE, 0);
-		LineTokens line = new LineTokens();
-		int size = tokens.size();
-		int length = text.length();
-		for (int n = 0, lines = tokens.lineCount(), i = 0; n < lines; ++n) {
-			int start = tokens.lineStart(n);
-			int end = n + 1 < lines ? tokens.lineStart(n + 1) : length;
-			// Without its line end.
-			while (end > start && (text.charAt(end - 1) == '\n' ||
-					text.charAt(end - 1) == '\r')) {
-				--end;
-			}
-			line.clear();
-			// Only a comment reaches over a line end: the line has its
-			// piece of it.
-			boolean open = false;
-			for (int k = i; k < size && tokens.start(k) < end; ++k) {
-				int from = Math.max(start, tokens.start(k));
-				int to = Math.min(end, tokens.end(k));
-				if (to > from) {
-					line.add(from - start, to - start, tokens.style(k),
-							tokens.inDirective(k));
-				}
-				open = tokens.end(k) > end;
-				if (!open) {
-					i = k + 1;
-				}
-			}
-			// A directive goes on if the next line starts inside it.
-			int next = open ? i + 1 : i;
-			line.goOn(open, n + 1 < lines && next < size &&
-					tokens.inDirective(next) && !(tokens.style(next) ==
-					Style.DIRECTIVE && text.charAt(tokens.start(next)) ==
-					'#') && tokens.start(next) < (n + 2 < lines
-					? tokens.lineStart(n + 2) : length + 1));
-			builder.addLine(text.subSequence(start, end), start, line);
-		}
+		GlslSyntax.lex(text, Syntax.TEXT_START, 0, builder);
 		return builder.build();
 	}
 
@@ -160,41 +109,6 @@ public final class GlslKnowledge implements Knowledge {
 			}
 		}
 		return false;
-	}
-
-	/**
-	 * Returns the tokens with every identifier that names a declared type
-	 * styled as {@link Style#TYPE}.
-	 *
-	 * @param tokens The tokens of the text this knowledge was made of.
-	 * @param text   That text.
-	 */
-	public Tokens colourTypes(Tokens tokens, CharSequence text) {
-		String[] types = new String[symbols.size()];
-		int count = 0;
-		for (Symbol symbol : symbols) {
-			if (symbol.kind() == Kind.TYPE) {
-				types[count++] = symbol.name();
-			}
-		}
-		if (count == 0) {
-			return tokens;
-		}
-		Arrays.sort(types, 0, count);
-		int[] indices = new int[16];
-		int retyped = 0;
-		for (int i = 0, size = tokens.size(); i < size; ++i) {
-			if (tokens.style(i) == Style.IDENTIFIER && GlslWords.contains(
-					types, count, text, tokens.start(i), tokens.end(i))) {
-				if (retyped == indices.length) {
-					indices = Arrays.copyOf(indices, retyped * 2);
-				}
-				indices[retyped++] = i;
-			}
-		}
-		return retyped == 0
-				? tokens
-				: tokens.withStyle(indices, retyped, Style.TYPE);
 	}
 
 	/**

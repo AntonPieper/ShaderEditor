@@ -23,6 +23,13 @@ final class RawTokens {
 	 * language it is a name like any other.
 	 */
 	static final byte GLUED_NAME = 6;
+	/** A comment; only a line read by itself has them (RawLine). */
+	static final byte COMMENT = 7;
+	/**
+	 * In a line read by itself, the flags from this bit on hold which
+	 * token of its directive a token is (RawLine#place).
+	 */
+	static final int PLACE = 6;
 
 	/** Flag: the first token on its line. */
 	static final byte LINE_START = 1;
