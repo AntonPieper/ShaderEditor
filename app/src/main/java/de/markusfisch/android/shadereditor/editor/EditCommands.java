@@ -164,6 +164,28 @@ public final class EditCommands {
 		shiftLines(null);
 	}
 
+	// A word offered replaces what was typed of it, so it is heard whole, and
+	// the rest of the name behind the caret, as on keyboards; no "(" before
+	// one. False, and nothing done, unless typed before an empty selection.
+	public boolean complete(String word, int typed) {
+		Selection selection = document.selection();
+		Text text = document.text();
+		int head = selection.head(), start = head - typed;
+		if (typed < 1 || start < 0 || !selection.isEmpty() ||
+				!word.startsWith(text.substring(start, head))) {
+			return false;
+		}
+		String rest = text.substring(head, motion.lineEnd(text, head));
+		int end = 0;
+		while (end < rest.length() && (rest.charAt(end) == '_' ||
+				Character.isLetterOrDigit(rest.charAt(end)))) {
+			++end;
+		}
+		document.replace(start, head + end, Text.of(rest.startsWith("(", end)
+				? word.replace("(", "") : word));
+		return true;
+	}
+
 	// Unindents if level is null. An end of the selection at the start of a
 	// line stays there; one inside a line moves with its text.
 	private void shiftLines(String level) {

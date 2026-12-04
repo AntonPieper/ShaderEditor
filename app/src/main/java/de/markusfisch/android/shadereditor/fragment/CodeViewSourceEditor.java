@@ -26,6 +26,7 @@ import de.markusfisch.android.shadereditor.editor.AddUniform;
 import de.markusfisch.android.shadereditor.editor.Analysis;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.DimmedLines;
+import de.markusfisch.android.shadereditor.editor.EditCommands;
 import de.markusfisch.android.shadereditor.editor.LineMarks;
 import de.markusfisch.android.shadereditor.editor.LineStyles;
 import de.markusfisch.android.shadereditor.editor.NameFilter;
@@ -434,7 +435,11 @@ final class CodeViewSourceEditor implements SourceEditor {
 				? offer.choice(word)
 				: null;
 		if (choice == null) {
-			completeWord(word, typed);
+			if (new EditCommands(document).complete(word, typed)) {
+				view.bringCaretIntoView();
+			} else {
+				SourceEditor.super.complete(word, typed);
+			}
 			return;
 		}
 		int lineStart = document.text().lineStart(
@@ -445,21 +450,6 @@ final class CodeViewSourceEditor implements SourceEditor {
 		document.select(lineStart + choice.caret(),
 				lineStart + choice.caret());
 		document.endBatch();
-		view.bringCaretIntoView();
-	}
-
-	// The word replaces what was typed of it, so that a screen reader hears
-	// the word and not only its rest.
-	private void completeWord(@NonNull String word, int typed) {
-		Document.Selection selection = document.selection();
-		int start = selection.head() - typed;
-		if (!selection.isEmpty() || typed > word.length() || start < 0 ||
-				!document.text().substring(start, selection.head())
-						.equals(word.substring(0, typed))) {
-			SourceEditor.super.complete(word, typed);
-			return;
-		}
-		document.replace(start, selection.head(), Text.of(word));
 		view.bringCaretIntoView();
 	}
 
