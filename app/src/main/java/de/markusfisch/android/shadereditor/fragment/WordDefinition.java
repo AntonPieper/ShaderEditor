@@ -190,7 +190,11 @@ final class WordDefinition {
 			case USES -> docs.uses(word, false);
 			case LIST -> list(word, file, definition.places(), doubt);
 			// A guess is in the sentence: one sentence fits a message.
-			case TELL -> tell(context.getString(why(definition), word));
+			case TELL -> tell(definition != null &&
+					definition.why() == BuiltTrees.Why.UNREAD
+					? context.getString(R.string.definition_unread, word,
+							definition.unread().toString())
+					: context.getString(why(definition), word));
 			case JUMP -> {
 				BuiltTrees.Place place = definition.places().get(0);
 				String to = place.file().toString();

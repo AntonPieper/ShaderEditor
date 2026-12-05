@@ -34,18 +34,95 @@ public final class LookUpOracle {
 	private final Map<String, List<String>> examples = new TreeMap<>();
 
 	public static void main(String[] args) throws IOException {
-		LookUpOracle oracle = run();
-		oracle.totals.forEach((name, count) -> {
-			System.out.printf("%7d  %s%n", count, name);
-			for (String example : oracle.examples.get(name)) {
-				System.out.println("           " + example);
-			}
-		});
+		for (LookUpOracle oracle : List.of(run(), runUnread())) {
+			oracle.totals.forEach((name, count) -> {
+				System.out.printf("%7d  %s%n", count, name);
+				for (String example : oracle.examples.get(name)) {
+					System.out.println("           " + example);
+				}
+			});
+		}
 	}
 
 	/** The totals by class over the examples. */
 	static Map<String, Integer> totals() throws IOException {
 		return run().totals;
+	}
+
+	/**
+	 * Go to definition while a file cannot be read, against the same
+	 * with every file: in each example, for each file it is made of but
+	 * the one that runs, at every name of the files left that the whole program declares,
+	 * the answer of the programs that can be put together without it
+	 * ({@link Preparation#programs}). A class that starts with "defect"
+	 * says a name is declared nowhere that is.
+	 */
+	static Map<String, Integer> unread() throws IOException {
+		return runUnread().totals;
+	}
+
+	private static LookUpOracle runUnread() throws IOException {
+		LookUpOracle oracle = new LookUpOracle();
+		File folder = ExamplesTest.folder();
+		DirectoryProjectFiles files = new DirectoryProjectFiles(folder);
+		for (ProjectPath entry : ExamplesTest.shaders()) {
+			RenderPlan plan = Preparation.prepare(files, entry,
+					ProjectLimits.DEFAULT, BuiltinNames.ALL).plan();
+			if (plan == null) {
+				continue;
+			}
+			BuiltTrees whole = BuiltTrees.of(plan, null);
+			TreeSet<String> read = files(plan.programs());
+			for (String gone : read) {
+				if (gone.equals(entry.toString())) {
+					continue;
+				}
+				BuiltTrees without = BuiltTrees.of(Preparation.programs(
+						path -> path.toString().equals(gone) ? null
+								: files.read(path), entry,
+						ProjectLimits.DEFAULT, BuiltinNames.ALL), null);
+				for (String file : read) {
+					if (!file.equals(gone)) {
+						oracle.unread(whole, without, folder, file, gone);
+					}
+				}
+			}
+		}
+		return oracle;
+	}
+
+	private void unread(BuiltTrees whole, BuiltTrees without, File folder,
+			String file, String gone) throws IOException {
+		String text = read(folder, file);
+		ProjectPath path = ProjectPath.parse(file).value();
+		int line = 0;
+		int lineStart = 0;
+		for (Matcher m = NAME.matcher(text); m.find(); ) {
+			for (int i = lineStart; i < m.start(); ++i) {
+				if (text.charAt(i) == '\n') {
+					++line;
+					lineStart = i + 1;
+				}
+			}
+			int column = m.start() - lineStart;
+			List<BuiltTrees.Place> places = whole.definition(path, line,
+					column).places();
+			if (places.isEmpty()) {
+				continue;
+			}
+			BuiltTrees.Definition told = without.definition(path, line,
+					column);
+			String where = gone + " gone: " + file + ":" + (line + 1) +
+					" " + m.group();
+			count(told.places().equals(places) ? "unread: alike"
+					: !told.places().isEmpty() ? "unread: elsewhere"
+					: told.why() == BuiltTrees.Why.UNREAD &&
+					told.unread().toString().equals(gone)
+					? "unread: may be declared in the file gone"
+					: told.why() == BuiltTrees.Why.NOT_DECLARED
+					? "defect: declared nowhere"
+					: "unread: " + told.why(), where);
+		}
 	}
 
 	private static LookUpOracle run() throws IOException {
@@ -59,15 +136,7 @@ public final class LookUpOracle {
 				continue;
 			}
 			BuiltTrees trees = BuiltTrees.of(plan, null);
-			TreeSet<String> read = new TreeSet<>();
-			for (RenderPlan.Program program : plan.programs()) {
-				for (SourceLocation at : program.sourceMap().lines()) {
-					if (!at.isGenerated()) {
-						read.add(at.file().toString());
-					}
-				}
-			}
-			for (String file : read) {
+			for (String file : files(plan.programs())) {
 				oracle.file(trees, IncludedNames.of(trees, ProjectPath.parse(
 						file).value()), folder, file, entry.toString());
 			}
@@ -127,6 +196,19 @@ public final class LookUpOracle {
 				count(alike ? "alike" : "defect: another declaration", where);
 			}
 		}
+	}
+
+	// The files programs are made of.
+	private static TreeSet<String> files(List<RenderPlan.Program> programs) {
+		TreeSet<String> read = new TreeSet<>();
+		for (RenderPlan.Program program : programs) {
+			for (SourceLocation at : program.sourceMap().lines()) {
+				if (!at.isGenerated()) {
+					read.add(at.file().toString());
+				}
+			}
+		}
+		return read;
 	}
 
 	// Whether symbol is named at place of text.

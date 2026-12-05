@@ -24,4 +24,19 @@ public class LookUpOracleTest {
 		assertTrue(totals.toString(), totals.containsKey(
 				"include: alike, from the included file"));
 	}
+
+	// With a file an example is made of gone, a name the whole program
+	// declares is never said to be declared nowhere.
+	@Test
+	public void aNameIsNotDeclaredNowhereWhileAFileIsGone()
+			throws IOException {
+		Map<String, Integer> totals = LookUpOracle.unread();
+		Map<String, Integer> defects = new TreeMap<>(totals);
+		defects.keySet().removeIf(name -> !name.startsWith("defect"));
+		assertEquals(Map.of(), defects);
+		assertTrue(totals.toString(), totals.getOrDefault("unread: alike",
+				0) > 100);
+		assertTrue(totals.toString(), totals.containsKey(
+				"unread: may be declared in the file gone"));
+	}
 }

@@ -43,7 +43,8 @@ final class Glsl {
 		return new PassSource(directives.lines(), code,
 				directives.sourceMap(), assembly.versionLine(),
 				directives.inputs(), directives.target(),
-				directives.references(), directives.diagnostics(), main);
+				directives.references(), directives.diagnostics(),
+				assembly.unread(), main);
 	}
 
 	/** Return how a texture read as kind is declared under name. */
