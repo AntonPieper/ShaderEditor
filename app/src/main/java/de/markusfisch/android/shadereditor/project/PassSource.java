@@ -22,6 +22,7 @@ import de.markusfisch.android.shadereditor.project.HostDirective.Target;
  *                    inputs nor the target because they are invalid;
  *                    they are still dependencies
  * @param diagnostics problems with file and line
+ * @param unread      the first file named that cannot be read, or null
  * @param entryPoint  whether the code has what could be an entry
  *                    point; the compiler is the judge of whether it
  *                    is one
@@ -35,6 +36,7 @@ record PassSource(
 		Target target,
 		List<HostDirectives.Reference> references,
 		List<ProjectDiagnostic> diagnostics,
+		ProjectPath unread,
 		boolean entryPoint) {
 	PassSource {
 		lines = List.copyOf(lines);

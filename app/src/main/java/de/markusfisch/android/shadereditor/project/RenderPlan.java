@@ -52,14 +52,25 @@ public record RenderPlan(
 	 * @param head      how many of the lines must stay first; an engine
 	 *                  adds the lines it generates after them, at the
 	 *                  top when 0
+	 * @param lacks     null for a whole program, as every one of a plan;
+	 *                  else, of one read where a plan cannot be made,
+	 *                  the first file its includes name that cannot be
+	 *                  read, or file where its text has errors but every
+	 *                  file named could be read
 	 */
 	public record Program(
 			ProjectPath file,
 			List<String> lines,
 			SourceMap sourceMap,
-			int head) {
+			int head,
+			ProjectPath lacks) {
 		public Program {
 			lines = List.copyOf(lines);
+		}
+
+		public Program(ProjectPath file, List<String> lines,
+				SourceMap sourceMap, int head) {
+			this(file, lines, sourceMap, head, null);
 		}
 
 		public String text() {
