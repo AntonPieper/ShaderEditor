@@ -47,7 +47,7 @@ final class ContextEngineHost implements EngineHost {
 
 	@Override
 	public boolean onPermissionNeeded(@NonNull String permission,
-			@NonNull Runnable denied) {
+			@NonNull Runnable granted, @NonNull Runnable denied) {
 		if (isGranted(permission)) {
 			return true;
 		}
@@ -55,13 +55,17 @@ final class ContextEngineHost implements EngineHost {
 			return false;
 		}
 		mainHandler.post(() -> {
-			if (isGranted(permission) || activity.isFinishing()) {
+			if (activity.isFinishing()) {
+				return;
+			}
+			if (isGranted(permission)) {
+				granted.run();
 				return;
 			}
 			if (asking.contains(permission)) {
 				// Asked by the activity before this one, as before a
 				// rotation: its answer comes here.
-				listen(activity, permission, denied);
+				listen(activity, permission, granted, denied);
 				return;
 			}
 			if (!requested.add(permission)) {
@@ -69,7 +73,7 @@ final class ContextEngineHost implements EngineHost {
 				return;
 			}
 			asking.add(permission);
-			listen(activity, permission, denied).launch(permission);
+			listen(activity, permission, granted, denied).launch(permission);
 		});
 		return true;
 	}
@@ -78,20 +82,18 @@ final class ContextEngineHost implements EngineHost {
 	@NonNull
 	private static ActivityResultLauncher<String> listen(
 			@NonNull ComponentActivity activity, @NonNull String permission,
-			@NonNull Runnable denied) {
+			@NonNull Runnable granted, @NonNull Runnable denied) {
 		var launcher = new AtomicReference<ActivityResultLauncher<String>>();
 		Handler main = new Handler(Looper.getMainLooper());
 		launcher.set(activity.getActivityResultRegistry().register(
 				"engine_permission_" + permission,
 				new ActivityResultContracts.RequestPermission(),
-				granted -> {
+				allowed -> {
 					// A result kept for a screen made again is delivered
 					// within register, before launcher is set.
 					main.post(() -> launcher.get().unregister());
 					asking.remove(permission);
-					if (!granted) {
-						denied.run();
-					}
+					(allowed ? granted : denied).run();
 				}));
 		return launcher.get();
 	}

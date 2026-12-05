@@ -5,12 +5,18 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.res.Configuration;
 import android.media.AudioManager;
+import android.media.AudioRecordingConfiguration;
 import android.os.BatteryManager;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.RequiresApi;
 
 import java.util.Calendar;
+import java.util.List;
 
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.hardware.MicInputListener;
@@ -215,28 +221,60 @@ final class SystemSources {
 		private MicInputListener listener;
 		@Nullable
 		private Retry retry;
+		// Unregisters the callback that tries again when a recording ends.
+		@Nullable
+		private Runnable stopWaiting;
 		private UniformSources sources;
 		// Set on the main thread when the user did not allow recording.
 		private volatile boolean denied;
 
-		// Without the permission, or while the microphone is busy, it
-		// tries again until it records.
+		// Without the permission, or while another app records, it tries
+		// again when the user grants it, and on Android 7 and later when
+		// a recording ends. Android 6 tells no app that a recording
+		// ended: there it tries again when the host starts again.
 		@Override
 		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
 			this.sources = sources;
 			var listener = new MicInputListener(host.context());
 			this.listener = listener;
-			if (listener.register()) {
+			var retry = new Retry(listener::register);
+			if (retry.again()) {
 				return;
 			}
+			this.retry = retry;
 			if (!host.onPermissionNeeded(
 					android.Manifest.permission.RECORD_AUDIO,
+					retry::again,
 					() -> denied = true)) {
 				sources.warn("The microphone may not record; run this " +
 						"shader in the app once to allow it");
 			}
-			retry = new Retry(listener::register);
-			retry.later();
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+				waitForRecordingEnd(host.context(), retry);
+			}
+		}
+
+		@RequiresApi(Build.VERSION_CODES.N)
+		private void waitForRecordingEnd(@NonNull Context context,
+				@NonNull Retry retry) {
+			var audioManager = (AudioManager) context.getSystemService(
+					Context.AUDIO_SERVICE);
+			if (audioManager == null) {
+				return;
+			}
+			var callback = new AudioManager.AudioRecordingCallback() {
+				@Override
+				public void onRecordingConfigChanged(
+						List<AudioRecordingConfiguration> configs) {
+					if (retry.again()) {
+						audioManager.unregisterAudioRecordingCallback(this);
+					}
+				}
+			};
+			audioManager.registerAudioRecordingCallback(callback,
+					new Handler(Looper.getMainLooper()));
+			stopWaiting = () ->
+					audioManager.unregisterAudioRecordingCallback(callback);
 		}
 
 		@Override
@@ -244,6 +282,10 @@ final class SystemSources {
 			if (retry != null) {
 				retry.stop();
 				retry = null;
+			}
+			if (stopWaiting != null) {
+				stopWaiting.run();
+				stopWaiting = null;
 			}
 			if (listener != null) {
 				listener.unregister();

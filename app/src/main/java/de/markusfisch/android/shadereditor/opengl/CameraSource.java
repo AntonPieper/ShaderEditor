@@ -85,6 +85,7 @@ final class CameraSource implements UniformSource {
 		this.listener = listener;
 		listener.register(owner, () -> {
 			if (!host.onPermissionNeeded(Manifest.permission.CAMERA,
+					listener::permissionGranted,
 					() -> listener.fail(PERMISSION_MISSING))) {
 				listener.fail(PERMISSION_MISSING +
 						"; run this shader in the app once to allow it");
