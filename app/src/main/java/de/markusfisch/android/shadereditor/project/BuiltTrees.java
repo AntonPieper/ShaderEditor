@@ -275,12 +275,13 @@ public final class BuiltTrees {
 					? new ProjectFiles.Content(
 							text.getBytes(StandardCharsets.UTF_8), "edited")
 					: read.get(p);
-			RenderPlan plan = Preparation.prepare(files, entry,
-					ProjectLimits.DEFAULT, builtins).plan();
-			if (plan == null) {
+			List<RenderPlan.Program> programs = Preparation.prepare(files,
+					entry, ProjectLimits.DEFAULT, builtins).offLinesOf(files,
+					entry, ProjectLimits.DEFAULT, builtins);
+			if (programs == null) {
 				return List.of();
 			}
-			last[0] = of(plan, last[0]);
+			last[0] = of(programs, last[0]);
 			return last[0].off(path, glesVersion);
 		};
 	}

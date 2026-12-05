@@ -138,6 +138,34 @@ public record Preparation(
 		return programs;
 	}
 
+	/**
+	 * Return the programs that tell the lines not compiled: the plan's,
+	 * or where every error is of a line that reads a file in, which
+	 * then reads as nothing, what source, of which this was prepared,
+	 * puts together; else null.
+	 */
+	public List<RenderPlan.Program> offLinesOf(ProjectFiles source,
+			ProjectPath entry, ProjectLimits limits, Builtins builtins) {
+		if (plan != null) {
+			return plan.programs();
+		}
+		for (ProjectDiagnostic diagnostic : diagnostics) {
+			ProjectFiles.Content content = files.get(diagnostic.file());
+			String text = content != null
+					? SourceText.decode(content.bytes()) : null;
+			List<String> lines = text != null
+					? SourceText.lines(text) : List.of();
+			int line = diagnostic.line() - 1;
+			if (diagnostic.severity() == ProjectDiagnostic.Severity.ERROR &&
+					(line < 0 || line >= lines.size() ||
+							!ShaderLanguage.of(diagnostic.file().toString())
+									.readsIn(lines.get(line)))) {
+				return null;
+			}
+		}
+		return programs(source, entry, limits, builtins);
+	}
+
 	// The lines that name a file, in the order the graph read them.
 	private static List<HostDirectives.Reference> references(
 			PassGraph graph) {

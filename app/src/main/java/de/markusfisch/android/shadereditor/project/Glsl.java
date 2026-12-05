@@ -18,6 +18,7 @@ final class Glsl {
 	static final String ENTRY_POINT = "main";
 
 	private static final Pattern MAIN = Pattern.compile("\\bmain\\b");
+	static final Pattern INCLUDE = Pattern.compile("\\s*#\\s*include\\b");
 
 	private Glsl() {
 	}
