@@ -7,8 +7,8 @@ import java.util.regex.Pattern;
 // The lines of a document the last build did not compile, set for the very
 // text it read. They follow an edit that cannot change what is compiled; a
 // line typed inside them is one of them. After any other edit the lines above
-// it stay and the ones below are stale until answer replaces them. An edit
-// that may change which programs there are drops them all.
+// it stay and the ones below are stale until answer replaces them. After an
+// edit that may change which programs there are, all are stale.
 public final class DimmedLines {
 	private static final int LIMIT = 4096;
 	private static final Pattern PROGRAMS = Pattern.compile(
@@ -116,10 +116,7 @@ public final class DimmedLines {
 		int risk = change.removed().length() + change.inserted().length() >
 				LIMIT ? 2 : Math.max(risk(before, first, last),
 				risk(after, first, last + delta));
-		if (risk == 2) {
-			clear();
-			return;
-		} else if (risk == 0 && (first == 0 ||
+		if (risk == 0 && (first == 0 ||
 				!before.line(first - 1).endsWith("\\")) &&
 				move(first, last, delta, true)) {
 			if (staleFrom < 0) {
@@ -129,7 +126,7 @@ public final class DimmedLines {
 					: Math.min(staleFrom, first);
 		} else {
 			move(first, last, delta, false);
-			staleFrom = staleFrom >= 0 && staleFrom < first
+			staleFrom = risk == 2 ? 0 : staleFrom >= 0 && staleFrom < first
 					? staleFrom
 					: first;
 		}

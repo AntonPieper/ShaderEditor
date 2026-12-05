@@ -168,8 +168,11 @@ public class DimmingRowsTest {
 		key(tint, tint + 1, "1");
 		int pragma = document.text().toString().indexOf("\"Pass.frag\"") +
 				11;
-		assertEquals("[]", key(pragma, pragma, " "));
-		assertFalse(asked);
+		// The #pragma line may change the passes: asked, and grey till the
+		// answer.
+		assertEquals("[18]", key(pragma, pragma, " "));
+		assertEquals("[18]", afterKey);
+		assertTrue(asked);
 	}
 
 	// Rows 8 and 9: each file's build tells its own lines, the same
