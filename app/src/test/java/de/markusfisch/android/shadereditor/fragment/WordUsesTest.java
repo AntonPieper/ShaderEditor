@@ -8,13 +8,16 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.editor.WordPlaces;
+import de.markusfisch.android.shadereditor.syntax.GlslKnowledge;
 
 public class WordUsesTest {
 	private static final String LIB = "float sdCircle(vec2 p, float r) {\n" +
@@ -107,6 +110,36 @@ public class WordUsesTest {
 				"r"));
 		assertEquals(R.string.name_gl, WordUses.problem("gl_Thing", "r"));
 		assertEquals(R.string.name_reserved, WordUses.problem("a__b", "r"));
+	}
+
+	@Test
+	public void theFunctionsHoldingPlacesOrNamedAreInOrder() {
+		String code = "float a(float x) {\n\treturn x;\n}\n" +
+				"float b(float x) {\n\treturn x;\n}\n" +
+				"float c(float x) {\n\treturn x;\n}\n";
+		Text text = Text.of(code);
+		List<WordPlaces.Place> places = WordPlaces.in("m.frag", text, "x");
+		// The places of c, then of a, a place of c in another file, and
+		// none in b: b is held by none of them, only named.
+		List<WordPlaces.Place> asked = List.of(places.get(5),
+				places.get(1), places.get(0),
+				new WordPlaces.Place("other.frag", places.get(2).start(), 0,
+						0, "", false));
+		GlslKnowledge known = GlslKnowledge.of(code);
+		assertEquals(List.of("a", "c"), names(WordUses.functions(known,
+				null, asked, "m.frag")));
+		assertEquals(List.of("a", "b", "c"), names(WordUses.functions(
+				known, Set.of("b"), asked, "m.frag")));
+		assertEquals(List.of("b"), names(WordUses.functions(known,
+				Set.of("b"), null, "m.frag")));
+	}
+
+	private static List<String> names(List<WordPlaces.Function> functions) {
+		List<String> names = new ArrayList<>();
+		for (WordPlaces.Function function : functions) {
+			names.add(function.name());
+		}
+		return names;
 	}
 
 	private static List<WordPlaces.Place> code(String file,
