@@ -3,7 +3,9 @@ package de.markusfisch.android.shadereditor.syntax;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import de.markusfisch.android.shadereditor.tree.ShaderTree;
 
@@ -30,6 +32,12 @@ public final class GlslKnowledge implements Knowledge {
 	private final int[] ats;
 	private final Symbol[] declared;
 	private final int[] seen;
+	// The same by name, so a word not written where it is asked about
+	// costs no walk over the whole text: the indices into declared, the
+	// symbols in their order, and the macros.
+	private final Map<String, List<Integer>> declaredByName = new HashMap<>();
+	private final Map<String, List<Symbol>> symbolsByName = new HashMap<>();
+	private final List<Symbol> macros = new ArrayList<>();
 
 	private GlslKnowledge(ShaderTree tree, String text, Reader reader) {
 		this.tree = tree;
@@ -50,12 +58,19 @@ public final class GlslKnowledge implements Knowledge {
 		// A macro is told before the declarations of its piece.
 		Collections.sort(symbols, (a, b) -> Integer.compare(a.from(), b.from()));
 		this.symbols = Collections.unmodifiableList(symbols);
+		for (Symbol symbol : symbols) {
+			named(symbolsByName, symbol.name()).add(symbol);
+			if (symbol.kind() == Kind.MACRO) {
+				macros.add(symbol);
+			}
+		}
 		this.links = Collections.unmodifiableList(reader.links);
 		Collections.sort(all, (a, b) -> Integer.compare(a.start(), b.start()));
 		ats = new int[all.size()];
 		declared = all.toArray(new Symbol[0]);
 		seen = new int[2 * ats.length];
 		for (int i = 0; i < ats.length; ++i) {
+			named(declaredByName, declared[i].name()).add(i);
 			ats[i] = declared[i].start();
 			int[] range = reader.seen.get(ats[i]);
 			seen[2 * i] = range != null ? range[0] : 0;
@@ -121,9 +136,9 @@ public final class GlslKnowledge implements Knowledge {
 				meant.add(declared[i]);
 			}
 		}
-		for (Symbol symbol : meant.isEmpty() ? symbols
+		for (Symbol symbol : meant.isEmpty() ? macros
 				: Collections.<Symbol>emptyList()) {
-			if (symbol.kind() == Kind.MACRO && symbol.from() <= offset &&
+			if (symbol.from() <= offset &&
 					offset < symbol.to()) {
 				for (Symbol part : symbol.parts()) {
 					if (part.name().equals(name)) {
@@ -134,18 +149,16 @@ public final class GlslKnowledge implements Knowledge {
 		}
 		if (meant.isEmpty() && !compiled) {
 			int best = -1;
-			for (int i = 0; offset >= 0 && i < declared.length; ++i) {
+			for (int i : offset < 0 ? Collections.<Integer>emptyList()
+					: get(declaredByName, name)) {
 				if (seen[2 * i] <= offset && offset < seen[2 * i + 1] &&
-						(best < 0 || seen[2 * i] >= seen[2 * best]) &&
-						declared[i].name().equals(name)) {
+						(best < 0 || seen[2 * i] >= seen[2 * best])) {
 					best = i;
 				}
 			}
-			for (int i = 0; best < 0 && i < symbols.size(); ++i) {
-				if (symbols.get(i).name().equals(name)) {
-					meant.add(symbols.get(i));
-					break;
-				}
+			List<Symbol> outside = get(symbolsByName, name);
+			if (best < 0 && !outside.isEmpty()) {
+				meant.add(outside.get(0));
 			}
 			if (best >= 0) {
 				meant.add(declared[best]);
@@ -165,13 +178,26 @@ public final class GlslKnowledge implements Knowledge {
 	// mean first, then the others in the order of the text.
 	private List<Symbol> forms(List<Symbol> meant) {
 		List<Symbol> forms = new ArrayList<>(meant);
-		for (Symbol symbol : symbols) {
-			if (symbol.kind() == Kind.FUNCTION && symbol.name().equals(
-					meant.get(0).name()) && !meant.contains(symbol)) {
+		for (Symbol symbol : get(symbolsByName, meant.get(0).name())) {
+			if (symbol.kind() == Kind.FUNCTION && !meant.contains(symbol)) {
 				forms.add(symbol);
 			}
 		}
 		return forms;
+	}
+
+	private static <T> List<T> named(Map<String, List<T>> map, String name) {
+		List<T> list = map.get(name);
+		if (list == null) {
+			list = new ArrayList<>();
+			map.put(name, list);
+		}
+		return list;
+	}
+
+	private static <T> List<T> get(Map<String, List<T>> map, String name) {
+		List<T> list = map.get(name);
+		return list != null ? list : Collections.<T>emptyList();
 	}
 
 	// The name written around offset, or right before it.

@@ -221,6 +221,13 @@ public final class LibraryScreen implements ShaderScreen {
 					public void failed(@NonNull String message) {
 						Message.show(activity, message);
 					}
+
+					@Override
+					public void undo(@NonNull Document.Link link) {
+						if (drawer != null) {
+							drawer.undo(link);
+						}
+					}
 				});
 		libraryAdd = new LibraryAdd(activity, holds.projects(), dataSource,
 				new LibraryAdd.Listener() {

@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.editor;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import org.junit.Test;
 
@@ -472,22 +473,38 @@ public class DocumentHistoryTest {
 		assertFalse(document.isModified());
 	}
 
-	// The lines a rename changed are a step of the rename: Undo asks it
-	// and changes nothing by itself.
+	// The lines a rename changed are a step of the rename: Undo asks
+	// who listens then, not who made it, and changes nothing by itself.
 	@Test
-	public void undoOfALinkedStepAsksItsAction() {
+	public void undoOfALinkedStepAsksTheListenersOfThen() {
 		Document document = document("input \"wide.frag\"\n");
 		document.type(0, 0, Text.of("x"));
-		int[] asked = {0};
-		Document.Link link = d -> ++asked[0];
+		List<Document.Link> asked = new ArrayList<>();
+		Document.Listener gone = new Document.Listener() {
+			@Override
+			public void onUndoLinked(Document.Link link) {
+				fail("asked a listener that left");
+			}
+		};
+		document.addListener(gone);
+		Document.Link link = new Document.Link() {
+		};
 		document.beginBatch();
 		document.replace(8, 12, Text.of("range"));
 		document.link(link);
 		document.endBatch();
+		// The screen that renamed is made again.
+		document.removeListener(gone);
+		document.addListener(new Document.Listener() {
+			@Override
+			public void onUndoLinked(Document.Link linked) {
+				asked.add(linked);
+			}
+		});
 
 		document.undo();
 
-		assertEquals(1, asked[0]);
+		assertEquals(List.of(link), asked);
 		assertEquals("xinput \"range.frag\"\n", document.text().toString());
 		assertTrue(document.endsWith(link));
 	}
@@ -498,7 +515,8 @@ public class DocumentHistoryTest {
 	public void aLinkedStepTakenBackCannotBeRedone() {
 		Document document = document("input \"wide.frag\"\n");
 		document.type(0, 0, Text.of("x"));
-		Document.Link link = d -> d.undoLinked(null);
+		Document.Link link = new Document.Link() {
+		};
 		document.beginBatch();
 		document.replace(8, 12, Text.of("range"));
 		document.link(link);
@@ -520,7 +538,7 @@ public class DocumentHistoryTest {
 		document.type(0, 0, Text.of("x"));
 		document.beginBatch();
 		document.replace(8, 12, Text.of("range"));
-		document.link(d -> {
+		document.link(new Document.Link() {
 		});
 		document.endBatch();
 		now[0] += 2000;

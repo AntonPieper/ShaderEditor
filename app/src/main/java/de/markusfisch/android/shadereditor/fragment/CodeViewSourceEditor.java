@@ -103,6 +103,18 @@ final class CodeViewSourceEditor implements SourceEditor {
 			Snackbar.make(view, R.string.text_too_large,
 					Snackbar.LENGTH_LONG).show();
 		}
+
+		// What this screen did is undone by what is on it now.
+		@Override
+		public void onUndoLinked(Document.Link link) {
+			if (link instanceof WordUses.Rename rename) {
+				if (uses != null) {
+					uses.undo(rename);
+				}
+			} else if (links != null) {
+				links.undo(link);
+			}
+		}
 	};
 	@Nullable
 	private Listener listener;

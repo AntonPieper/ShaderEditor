@@ -27,11 +27,13 @@ public class WordUsesTest {
 		Document lib = new Document(Text.of(LIB));
 		Document main = new Document(Text.of(MAIN));
 		Document.Link rename = new Document.Link() {
-			@Override
-			public void undo(Document document) {
-				assertNull(WordUses.takeBack(List.of(lib, main), this));
-			}
 		};
+		main.addListener(new Document.Listener() {
+			@Override
+			public void onUndoLinked(Document.Link link) {
+				assertNull(WordUses.takeBack(List.of(lib, main), link));
+			}
+		});
 		WordUses.write(lib, code("lib.glsl", lib), "sdCircle", "circle",
 				rename);
 		WordUses.write(main, code("main.frag", main), "sdCircle", "circle",
@@ -54,11 +56,13 @@ public class WordUsesTest {
 		Document main = new Document(Text.of(MAIN));
 		Document[] stuck = {null};
 		Document.Link rename = new Document.Link() {
-			@Override
-			public void undo(Document document) {
-				stuck[0] = WordUses.takeBack(List.of(lib, main), this);
-			}
 		};
+		main.addListener(new Document.Listener() {
+			@Override
+			public void onUndoLinked(Document.Link link) {
+				stuck[0] = WordUses.takeBack(List.of(lib, main), link);
+			}
+		});
 		WordUses.write(lib, code("lib.glsl", lib), "sdCircle", "circle",
 				rename);
 		WordUses.write(main, code("main.frag", main), "sdCircle", "circle",
