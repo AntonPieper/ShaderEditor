@@ -5,6 +5,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.RandomAccessFile;
 
@@ -33,9 +34,9 @@ interface Disk {
 	 * missing from the file, and nothing may be concluded from them.
 	 */
 	static byte[] whole(Disk disk, File file, long max) throws IOException {
-		long expected = Math.min(file.length(), max);
+		long expected = Math.min(disk.length(file), max);
 		byte[] bytes = disk.read(file, max);
-		if (bytes.length < expected || file.length() < expected) {
+		if (bytes.length < expected || disk.length(file) < expected) {
 			throw new IOException(file.getName() + ": read " +
 					bytes.length + " of " + expected + " bytes");
 		}
@@ -63,6 +64,27 @@ interface Disk {
 
 	/** Remove file; return whether it is gone now. */
 	boolean delete(File file);
+
+	// What a session asks about its files without changing them, here
+	// so that a test can keep them in memory; none of these fails.
+
+	boolean exists(File file);
+
+	boolean isFile(File file);
+
+	/** Return how many bytes file holds, 0 when it is not there. */
+	long length(File file);
+
+	/** Return when file was last written, 0 when it is not there. */
+	long lastModified(File file);
+
+	/** Return the names in dir, or null when it cannot be listed. */
+	String[] names(File dir);
+
+	InputStream open(File file) throws IOException;
+
+	/** Return the path of file with every link resolved. */
+	String canonical(File file) throws IOException;
 
 	/** The files of the device. */
 	Disk REAL = new Disk() {
@@ -128,6 +150,41 @@ interface Disk {
 		@Override
 		public boolean delete(File file) {
 			return !file.exists() || file.delete();
+		}
+
+		@Override
+		public boolean exists(File file) {
+			return file.exists();
+		}
+
+		@Override
+		public boolean isFile(File file) {
+			return file.isFile();
+		}
+
+		@Override
+		public long length(File file) {
+			return file.length();
+		}
+
+		@Override
+		public long lastModified(File file) {
+			return file.lastModified();
+		}
+
+		@Override
+		public String[] names(File dir) {
+			return dir.list();
+		}
+
+		@Override
+		public InputStream open(File file) throws IOException {
+			return new FileInputStream(file);
+		}
+
+		@Override
+		public String canonical(File file) throws IOException {
+			return file.getCanonicalPath();
 		}
 	};
 }

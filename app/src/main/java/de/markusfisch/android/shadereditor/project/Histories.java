@@ -84,7 +84,7 @@ final class Histories {
 
 	/** Return whether path has a history kept. */
 	boolean has(ProjectPath path) {
-		return file(path).isFile();
+		return disk.isFile(file(path));
 	}
 
 	/**
@@ -139,7 +139,7 @@ final class Histories {
 	 */
 	History find(ProjectPath path, String hash) {
 		File file = file(path);
-		if (!file.isFile() || file.length() > Document.MAX_BYTES) {
+		if (!disk.isFile(file) || disk.length(file) > Document.MAX_BYTES) {
 			return null;
 		}
 		try {
@@ -161,7 +161,7 @@ final class Histories {
 	 */
 	void follow(Journal.Move move) {
 		for (File file : list()) {
-			byte[] body = file.length() <= Document.MAX_BYTES
+			byte[] body = disk.length(file) <= Document.MAX_BYTES
 					? body(file)
 					: null;
 			ProjectPath path = null;
@@ -214,7 +214,7 @@ final class Histories {
 				new ByteArrayInputStream(disk.read(file,
 						Document.MAX_BYTES)))) {
 			int length = in.readInt() == MAGIC ? in.readInt() : -1;
-			if (length < 0 || length > file.length() - 12) {
+			if (length < 0 || length > disk.length(file) - 12) {
 				return null;
 			}
 			byte[] body = new byte[length];
@@ -247,11 +247,11 @@ final class Histories {
 	 */
 	void trim() {
 		File[] files = list();
-		Arrays.sort(files, (a, b) -> Long.compare(b.lastModified(),
-				a.lastModified()));
+		Arrays.sort(files, (a, b) -> Long.compare(disk.lastModified(b),
+				disk.lastModified(a)));
 		long total = 0;
 		for (File file : files) {
-			total += file.length();
+			total += disk.length(file);
 			if (total > MAX_BYTES) {
 				disk.delete(file);
 			}
@@ -269,7 +269,7 @@ final class Histories {
 				new ByteArrayInputStream(disk.read(file,
 						Document.MAX_BYTES)))) {
 			int length = in.readInt() == MAGIC ? in.readInt() : -1;
-			if (length < 0 || length > file.length() - 12) {
+			if (length < 0 || length > disk.length(file) - 12) {
 				return null;
 			}
 			body = new byte[length];
