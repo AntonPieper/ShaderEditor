@@ -558,7 +558,10 @@ public final class PassesSheet {
 	 * build before it keeps drawing.
 	 */
 	public void setProblems(@NonNull List<ProjectDiagnostic> problems) {
-		set(state.withProblems(List.copyOf(problems)));
+		// Every run reports: the same problems show the same sheet.
+		if (!problems.equals(state.problems)) {
+			set(state.withProblems(List.copyOf(problems)));
+		}
 	}
 
 	/** The screen stops: the sheet closes. */
