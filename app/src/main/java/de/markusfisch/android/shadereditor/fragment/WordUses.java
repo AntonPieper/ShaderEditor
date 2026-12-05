@@ -707,6 +707,9 @@ final class WordUses {
 			return;
 		}
 		tell(context().getString(R.string.rename_undone, rename.from));
+		// As the rename ran: the file shown may not be one it changed,
+		// and only a change of that one runs by itself.
+		host.run();
 		if (sheet != null && sheet.isShowing()) {
 			word = rename.word;
 			left = rename.left;
