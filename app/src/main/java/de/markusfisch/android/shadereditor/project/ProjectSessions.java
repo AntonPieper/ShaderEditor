@@ -416,8 +416,13 @@ public final class ProjectSessions {
 			return false;
 		}
 		// Its pictures go with it: they show it among the recent ones.
-		delete(new File(dir, PREVIEWS));
-		delete(new File(dir, FOLLOWING));
+		try {
+			File resolved = resolved(id);
+			delete(new File(resolved, PREVIEWS));
+			delete(new File(resolved, FOLLOWING));
+		} catch (IOException e) {
+			// They stay; it is no longer listed all the same.
+		}
 		// A project open on the session may write its journal yet.
 		Journal.ifAbandoned(disk, new File(dir, DRAFTS), () -> discard(id));
 		return true;
@@ -437,8 +442,7 @@ public final class ProjectSessions {
 		}
 		File dir;
 		try {
-			// Resolved, so a link inside is told apart and not followed.
-			dir = new File(disk.canonical(root), id);
+			dir = resolved(id);
 		} catch (IOException e) {
 			return false;
 		}
@@ -523,6 +527,12 @@ public final class ProjectSessions {
 		}
 		File dir = new File(root, id);
 		return name != null ? new File(dir, name) : dir;
+	}
+
+	// Return the folder of session id under the resolved root, so a
+	// link inside is told apart and not followed.
+	private File resolved(String id) throws IOException {
+		return new File(disk.canonical(root), id);
 	}
 
 	// Delete file and, of a folder, what is in it: what a session
