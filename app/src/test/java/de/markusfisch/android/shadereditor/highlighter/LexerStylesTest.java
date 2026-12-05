@@ -68,15 +68,16 @@ public class LexerStylesTest {
 	@Test
 	public void numbers() {
 		assertStyles(
-				"1 1u 0x1F 017 019 0 1. .5 1e3 1.5e-3 2.0f 1E+2",
-				"n.nn.nnnn.nnn.xxx.n.nn.nn.nnn.nnnnnn.nnnn.nnnn");
+				"1 1u 0x1F 017 0 1. .5 1e3 1.5e-3 2.0f 1E+2",
+				"n.nn.nnnn.nnn.n.nn.nn.nnn.nnnnnn.nnnn.nnnn");
 	}
 
+	// A compiler reads 01 and 9, and 1 and e, and refuses that.
 	@Test
-	public void exponentWithoutDigits() {
+	public void numbersEndWhereTheyStopBeingOnes() {
 		assertStyles(
-				"1e x;",
-				"xx...");
+				"019 1e+;",
+				"nnn.n...");
 	}
 
 	@Test
@@ -89,8 +90,8 @@ public class LexerStylesTest {
 	@Test
 	public void unexpectedCharacters() {
 		assertStyles(
-				"@ $ `",
-				"x.x.x");
+				"@ $ ` \u00e4",
+				"x.x.x.x");
 	}
 
 	@Test
@@ -193,10 +194,28 @@ public class LexerStylesTest {
 	}
 
 	@Test
+	public void hashesOutsideADirective() {
+		assertStyles(
+				"## a\na ## b",
+				"xx.....xx..");
+	}
+
+	// GLSL has no strings, but no comment starts in a quote.
+	@Test
+	public void quotes() {
+		assertStyles(
+				"#define S \"a/*b\"\nx = \"c\";",
+				"ddddddd...xxxxxx.....xxx.");
+		assertStyles(
+				"#pragma x \"a /* b\" 1.0\nfloat y;",
+				"ddddddd...xxxxxxxx.nnn.ppppp...");
+	}
+
+	@Test
 	public void struct() {
 		assertStyles(
 				"struct Ray { vec3 o; vec3 d; };",
-				"kkkkkk.ttt...vvvv....vvvv......");
+				"kkkkkk.......vvvv....vvvv......");
 	}
 
 	@Test

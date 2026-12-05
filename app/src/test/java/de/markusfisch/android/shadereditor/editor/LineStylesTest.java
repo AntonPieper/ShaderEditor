@@ -18,7 +18,6 @@ import java.util.Random;
 import java.util.Set;
 
 import de.markusfisch.android.shadereditor.syntax.BundledShaders;
-import de.markusfisch.android.shadereditor.syntax.GlslLexer;
 import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
 import de.markusfisch.android.shadereditor.syntax.LineTokens;
 import de.markusfisch.android.shadereditor.syntax.Style;
@@ -305,8 +304,8 @@ public class LineStylesTest {
 		int state = Syntax.TEXT_START;
 		for (int line = 0; line < lines; ++line) {
 			states[line] = state;
-			state = GlslLexer.lexLine(text.line(line), line < lines - 1,
-					state, tokens);
+			state = GlslSyntax.INSTANCE.lexLine(text.line(line),
+					line < lines - 1, state, tokens);
 		}
 		return states;
 	}

@@ -46,7 +46,7 @@ import de.markusfisch.android.shadereditor.highlighter.Highlight;
 import de.markusfisch.android.shadereditor.highlighter.TokenDiff;
 import de.markusfisch.android.shadereditor.opengl.ShaderError;
 import de.markusfisch.android.shadereditor.syntax.GlslCompletion;
-import de.markusfisch.android.shadereditor.syntax.GlslLexer;
+import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
 import de.markusfisch.android.shadereditor.syntax.Style;
 import de.markusfisch.android.shadereditor.syntax.Tokens;
 import de.markusfisch.android.shadereditor.view.UndoRedo;
@@ -67,7 +67,7 @@ public class ShaderEditor extends LineNumberEditText {
 	private static final Pattern PATTERN_NO_BREAK_SPACE = Pattern.compile(
 			"\\xA0");
 	private static final ArrayList<String> DEFAULT_COMPLETIONS = new ArrayList<>();
-	private static final Tokens NO_TOKENS = GlslLexer.lex("");
+	private static final Tokens NO_TOKENS = GlslSyntax.lex("");
 
 	static {
 		DEFAULT_COMPLETIONS.add("{");
@@ -902,7 +902,7 @@ public class ShaderEditor extends LineNumberEditText {
 
 		@Override
 		public Tokens call() {
-			Tokens tokens = GlslLexer.lex(text);
+			Tokens tokens = GlslSyntax.lex(text);
 			onTokenized.onTokens(revision, tokens, text);
 			return tokens;
 		}
