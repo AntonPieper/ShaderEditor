@@ -155,7 +155,8 @@ final class FolderActions {
 						shown[0].dismiss();
 						if (moved instanceof OpenProject.Renamed && follow) {
 							RenameReferences.change(project, named, path, to,
-									undoable(key, project, path, to));
+									new RenameReferences.Rename(key, project,
+											path, to));
 						}
 						if (moved instanceof OpenProject.Renamed) {
 							follow(project, running, path, to);
@@ -168,45 +169,37 @@ final class FolderActions {
 	// One Undo in a file whose lines the rename changed renames the file
 	// back and takes back those lines in every file, or does nothing and
 	// says why: a file changed since, or the old name is taken.
-	@NonNull
-	private RenameReferences.Rename undoable(@NonNull String key,
-			@NonNull OpenProject project, @NonNull ProjectPath from,
-			@NonNull ProjectPath to) {
-		return new RenameReferences.Rename() {
-			private boolean taking;
-
-			@Override
-			public void undo(Document document) {
-				if (taking) {
-					return;
-				}
-				for (Map.Entry<Document, ProjectPath> entry :
-						changed.entrySet()) {
-					Document changedOne = entry.getKey();
-					ProjectPath file = entry.getValue();
-					if (project.document(file) != changedOne ||
-							!changedOne.endsWith(this)) {
-						host.tell(activity.getString(R.string.rename_not_undone,
-								from.getFileName(), file.getFileName()));
-						return;
-					}
-				}
-				taking = true;
-				ProjectPath running = project.running();
-				project.rename(to, from, moved -> {
-					taking = false;
-					if (moved instanceof OpenProject.Renamed) {
-						for (Document changedOne : changed.keySet()) {
-							changedOne.undoLinked(this);
-						}
-						follow(project, running, to, from);
-						host.tell(activity.getString(R.string.rename_undone,
-								from.getFileName()));
-					}
-					answered(key, to, moved, R.string.nav_cannot_rename);
-				});
+	void undo(@NonNull Document.Link link) {
+		if (!(link instanceof RenameReferences.Rename rename) ||
+				rename.taking) {
+			return;
+		}
+		OpenProject project = rename.project;
+		for (Map.Entry<Document, ProjectPath> entry :
+				rename.changed.entrySet()) {
+			Document changedOne = entry.getKey();
+			ProjectPath file = entry.getValue();
+			if (project.document(file) != changedOne ||
+					!changedOne.endsWith(rename)) {
+				host.tell(activity.getString(R.string.rename_not_undone,
+						rename.from.getFileName(), file.getFileName()));
+				return;
 			}
-		};
+		}
+		rename.taking = true;
+		ProjectPath running = project.running();
+		project.rename(rename.to, rename.from, moved -> {
+			rename.taking = false;
+			if (moved instanceof OpenProject.Renamed) {
+				for (Document changedOne : rename.changed.keySet()) {
+					changedOne.undoLinked(rename);
+				}
+				follow(project, running, rename.to, rename.from);
+				host.tell(activity.getString(R.string.rename_undone,
+						rename.from.getFileName()));
+			}
+			answered(rename.key, rename.to, moved, R.string.nav_cannot_rename);
+		});
 	}
 
 	// What ran by the rule, as main.frag, keeps running under its new

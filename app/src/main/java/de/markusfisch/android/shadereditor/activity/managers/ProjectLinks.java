@@ -86,6 +86,9 @@ final class ProjectLinks implements FileLinks {
 
 		/** Tell message, about what failed. */
 		void failed(@NonNull String message);
+
+		/** Undo was asked of a step of link; see FileLinks.undo. */
+		void undo(@NonNull Document.Link link);
 	}
 
 	/**
@@ -513,6 +516,11 @@ final class ProjectLinks implements FileLinks {
 			places.pop();
 		}
 		return null;
+	}
+
+	@Override
+	public void undo(@NonNull Document.Link link) {
+		host.undo(link);
 	}
 
 	@Override
