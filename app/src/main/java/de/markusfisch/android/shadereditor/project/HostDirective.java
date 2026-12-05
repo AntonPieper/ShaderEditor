@@ -82,7 +82,7 @@ public record HostDirective(
 	static final List<String> TARGET_KEYS = List.of(
 			"scale", "size", "format", "initial", "present");
 	private static final Pattern MISSPELLED = Pattern.compile(
-			"se(\\.|::|_)(input|target)\\b.*");
+			"se(\\.|::|_)(input|target)\\b.*", Pattern.DOTALL);
 	private static final Pattern DECIMAL = Pattern.compile(
 			"[0-9]+(\\.[0-9]*)?|\\.[0-9]+");
 	private static final Pattern SIZE = Pattern.compile(

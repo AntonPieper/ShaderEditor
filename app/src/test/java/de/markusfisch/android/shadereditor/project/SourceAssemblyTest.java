@@ -58,9 +58,15 @@ public class SourceAssemblyTest {
 	// first word of the rest.
 	@Test
 	public void warnsAboutPragmaOnceWithACommentBehind() {
-		assertWarnsAboutPragmaOnce(assemble(new MemoryProjectFiles()
-				.put("main.frag", "#include \"a.glsl\"\n")
-				.put("a.glsl", "float a;\n#pragma once // guard\n")));
+		for (String once : List.of("once // guard", "once//guard",
+				"once/*guard*/")) {
+			assertWarnsAboutPragmaOnce(assemble(new MemoryProjectFiles()
+					.put("main.frag", "#include \"a.glsl\"\n")
+					.put("a.glsl", "float a;\n#pragma " + once + "\n")));
+		}
+		assertTrue(assemble(new MemoryProjectFiles()
+				.put("main.frag", "#pragma onceSuffix\n")).diagnostics()
+				.isEmpty());
 	}
 
 	private static void assertWarnsAboutPragmaOnce(SourceAssembly assembly) {
