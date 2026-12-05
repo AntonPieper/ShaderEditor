@@ -113,7 +113,7 @@ This section and section 8 describe GLSL, the one language of v1 (section 2.1). 
 
 Keep ordinary GLSL declarations, precision statements, functions, and version directives. Do not inject declarations for `time`, `resolution`, or other engine uniforms. Preserve the existing engine's supported language versions and builtin uniform API; never silently translate GLSL ES 1.00 to 3.00. A shader requiring an unavailable GLSL version fails with a capability diagnostic.
 
-The engine generates only the source lines it generates today: `#define SHADER_EDITOR 1`, and the external-image extension that a camera sampler needs. Both follow `#version` and map to the generated-source origin of section 8. `#define FTIME_PERIOD` keeps its existing meaning for `ftime` and is read from each pass's assembled source.
+The engine generates only the source lines it generates today: `#define SHADER_EDITOR 1`, and the external-image extension that a camera sampler needs. Both follow `#version` and map to the generated-source origin of section 8. `#define FTIME_PERIOD` keeps its existing meaning for `ftime` and is read from each pass's assembled source: the first `#define FTIME_PERIOD` directive whose value is digits and dots counts, and comments mean nothing there, as for the compiler (`#define FTIME_PERIOD 4.0 // seconds` is 4; a definition inside a comment is none).
 
 Only two host directives exist in v1:
 
