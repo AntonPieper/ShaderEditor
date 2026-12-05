@@ -23,8 +23,9 @@ import de.markusfisch.android.shadereditor.tree.RawLine;
  * or an #error; and a quote starts no string, but in #include and
  * #pragma se. GLSL ES 1.00 has no line continuation, but a file says
  * which version it is only on its #version line, after the first comment
- * may already have been read. The rest of a #pragma (but #pragma se) is
- * no code: {@code code} has spaces there, and keeps its backslashes.
+ * may already have been read. The rest of a #pragma (but #pragma se)
+ * or an #error is no code: {@code code} has spaces there, and keeps its
+ * backslashes.
  */
 public record PreprocessorScan(
 		List<String> code,
@@ -183,9 +184,10 @@ public record PreprocessorScan(
 			int opened = 0;
 			// The last line with a token, which a "/" may end.
 			int tokenLine = 0;
-			// 1 behind "# pragma", 2 behind its first word but "se".
+			// 1 behind "# pragma", 2 in a rest that is no code: behind
+			// "# error", or behind a pragma's first word but "se".
 			int pragma = 0;
-			int longest = 0;
+			int tokens = 0;
 			for (int i = 0; i < n; ++i) {
 				String line = lines.get(i).replace('\r', ' ');
 				int from = state;
@@ -197,7 +199,7 @@ public record PreprocessorScan(
 					continue;
 				}
 				state = states[i] = raw.read(line, from);
-				longest = Math.max(longest, line.length());
+				tokens = Math.max(tokens, raw.size());
 				boolean half = (from & RawLine.HALF) != 0;
 				if ((from & RawLine.DIRECTIVE) == 0) {
 					pragma = 0;
@@ -213,7 +215,9 @@ public record PreprocessorScan(
 						if (place == 1) {
 							hash = start;
 						} else if (place == 2) {
-							pragma = is(line, raw, t, "pragma") ? 1 : 0;
+							pragma = is(line, raw, t, "pragma") ? 1
+									: is(line, raw, t, "error") ? 2 : 0;
+							blank = pragma == 2 ? raw.end(t) : cut;
 						} else if (place == 3 && pragma == 1) {
 							pragma = is(line, raw, t, "se") ? 0 : 2;
 							blank = pragma == 2 ? start : cut;
@@ -252,9 +256,9 @@ public record PreprocessorScan(
 				openComments.add((state & RawLine.BLOCK_COMMENT) != 0);
 			}
 			unclosed = (state & RawLine.BLOCK_COMMENT) != 0 ? opened : 0;
-			if (longest > 1 << 10) {
-				// Its arrays grew to the tokens of the longest line, and
-				// would stay so; ordinary lines are far shorter.
+			if (tokens > 1 << 13) {
+				// Its arrays grew to the tokens of the longest line, 14
+				// bytes each, and would stay so: up to 112 KiB is kept.
 				RAW.remove();
 			}
 		}

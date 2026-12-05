@@ -52,7 +52,15 @@ record PlanSource(
 		var scan = PreprocessorScan.scan(program.lines(), null);
 		int version = CompiledSource.version(scan);
 		if (!CompiledSource.compiles(version, glesVersion)) {
-			SourceLocation at = program.sourceMap().locate(program.head());
+			// The first line of the #version, which head is the last of.
+			int line = program.head();
+			for (var directive : scan.directives()) {
+				if (directive.kind() == PreprocessorScan.Kind.VERSION) {
+					line = directive.line();
+					break;
+				}
+			}
+			SourceLocation at = program.sourceMap().locate(line);
 			errors.add(new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
 					"#version " + version + " es needs OpenGL ES 3.0, but " +
 							"this device only has OpenGL ES 2.0",

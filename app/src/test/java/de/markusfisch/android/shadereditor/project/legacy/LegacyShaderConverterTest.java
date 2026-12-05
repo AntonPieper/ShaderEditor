@@ -896,6 +896,7 @@ public class LegacyShaderConverterTest {
 				"#define K 0.5",
 				"  #pragma se_target present=linear",
 				"#pragma optimize(off)",
+				"#pragma /* x */ se target scale=0.5",
 				"uniform sampler2D tex;",
 				"uniform sampler2D noise;"));
 		assertEquals(lines(
@@ -903,6 +904,7 @@ public class LegacyShaderConverterTest {
 				"#define K 0.5",
 				"  //#pragma se_target present=linear",
 				"#pragma optimize(off)",
+				"//#pragma /* x */ se target scale=0.5",
 				"uniform sampler2D tex;",
 				NOISE_DEFAULT,
 				"uniform sampler2D noise;"), result.shader());

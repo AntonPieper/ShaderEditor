@@ -120,20 +120,13 @@ public record HostDirectives(
 					continue;
 				}
 				String argument = directive.argument();
-				// No comment starts behind "pragma", but a host directive
-				// refuses one before "se": its line has no code there, so
-				// it has a block comment.
-				for (int closed; argument.startsWith("/*") &&
-						(closed = argument.indexOf("*/", 2)) > 0; ) {
-					argument = argument.substring(closed + 2).strip();
-				}
 				ProjectDiagnostic misspelled = HostDirective.checkSpelling(
 						argument, at);
 				if (misspelled != null) {
 					diagnostics.add(misspelled);
-				}
-				if (argument.endsWith("\\") &&
-						HostDirective.isHostPragma(continued(line))) {
+					continue;
+				} else if (argument.endsWith("\\") &&
+						HostDirective.readsAsHost(continued(line))) {
 					error(at, "#pragma se cannot be continued with \\, " +
 							"write the host directive on one line");
 					continue;
@@ -171,13 +164,17 @@ public record HostDirectives(
 		// code the author is told, and the stored text stays as it is.
 		private void checkCharacters() {
 			for (int i = 0; i < source.size(); ++i) {
+				String raw = source.get(i).raw();
 				String code = source.get(i).code();
+				int tail = SourceText.afterContinuation(raw, code);
+				// What the line leaves out behind its backslash, also
+				// where the rest of a pragma is blank.
+				code = tail < 0 ? code
+						: code.substring(0, tail) + raw.substring(tail);
 				for (int c = 0; !lines.get(i).isEmpty() && c < code.length(); ) {
 					int character = code.codePointAt(c);
 					if (character > 0x7e || (character < 0x20 &&
 							WHITESPACE.indexOf(character) < 0)) {
-						int tail = SourceText.afterContinuation(
-								source.get(i).raw(), code);
 						diagnostics.add(new ProjectDiagnostic(
 								ProjectDiagnostic.Severity.WARNING,
 								String.format(Locale.ROOT,

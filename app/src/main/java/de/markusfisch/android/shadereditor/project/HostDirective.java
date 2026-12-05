@@ -83,6 +83,10 @@ public record HostDirective(
 			"scale", "size", "format", "initial", "present");
 	private static final Pattern MISSPELLED = Pattern.compile(
 			"se(\\.|::|_)(input|target)\\b.*", Pattern.DOTALL);
+	// se input or se target behind other text, such as a comment, which
+	// starts none in a pragma: the compiler would ignore the line.
+	private static final Pattern MISPLACED = Pattern.compile(
+			"\\bse(\\s+|\\.|::|_)(input|target)\\b");
 	private static final Pattern DECIMAL = Pattern.compile(
 			"[0-9]+(\\.[0-9]*)?|\\.[0-9]+");
 	private static final Pattern SIZE = Pattern.compile(
@@ -102,25 +106,34 @@ public record HostDirective(
 
 	/**
 	 * Whether a pragma argument is read as a host directive, also one
-	 * spelled like {@code se_input}, which is an error.
+	 * spelled like {@code se_input} or behind other text, which is an
+	 * error.
 	 */
 	public static boolean readsAsHost(String argument) {
 		return isHostPragma(argument) ||
-				MISSPELLED.matcher(argument).matches();
+				MISSPELLED.matcher(argument).matches() ||
+				MISPLACED.matcher(argument).find();
 	}
 
 	/**
 	 * Return the error for a pragma argument spelled like
-	 * {@code se.input}, {@code se::input} or {@code se_input}, or null.
+	 * {@code se.input}, {@code se::input} or {@code se_input}, or with
+	 * {@code se input} or {@code se target} behind other text, or null.
 	 */
 	public static ProjectDiagnostic checkSpelling(
 			String argument,
 			SourceLocation at) {
 		Matcher misspelled = MISSPELLED.matcher(argument);
-		return misspelled.matches()
-				? error(at, "Unsupported spelling se" + misspelled.group(1) +
-						misspelled.group(2) + ", write #pragma se " +
-						misspelled.group(2))
+		if (misspelled.matches()) {
+			return error(at, "Unsupported spelling se" + misspelled.group(1) +
+					misspelled.group(2) + ", write #pragma se " +
+					misspelled.group(2));
+		}
+		Matcher misplaced = MISPLACED.matcher(argument);
+		return !isHostPragma(argument) && misplaced.find()
+				? error(at, "Nothing may stand between #pragma and se " +
+						misplaced.group(2) + ", write the host directive " +
+						"right after #pragma")
 				: null;
 	}
 
