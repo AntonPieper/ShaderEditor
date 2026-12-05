@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.pm.PackageManager;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.View;
 
 import androidx.activity.ComponentActivity;
 import androidx.activity.result.ActivityResultLauncher;
@@ -14,9 +15,12 @@ import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 import androidx.lifecycle.LifecycleOwner;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.concurrent.atomic.AtomicReference;
 
+import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.opengl.EngineHost;
 import de.markusfisch.android.shadereditor.service.NotificationService;
 
@@ -47,7 +51,7 @@ final class ContextEngineHost implements EngineHost {
 
 	@Override
 	public boolean onPermissionNeeded(@NonNull String permission,
-			@NonNull Runnable denied) {
+			@NonNull Runnable granted, @NonNull Runnable denied) {
 		if (isGranted(permission)) {
 			return true;
 		}
@@ -55,21 +59,25 @@ final class ContextEngineHost implements EngineHost {
 			return false;
 		}
 		mainHandler.post(() -> {
-			if (isGranted(permission) || activity.isFinishing()) {
+			if (activity.isFinishing()) {
+				return;
+			}
+			if (isGranted(permission)) {
+				granted.run();
 				return;
 			}
 			if (asking.contains(permission)) {
 				// Asked by the activity before this one, as before a
 				// rotation: its answer comes here.
-				listen(activity, permission, denied);
+				listen(activity, permission, granted, denied);
 				return;
 			}
 			if (!requested.add(permission)) {
-				denied.run();
+				refused(activity, permission, granted, denied);
 				return;
 			}
 			asking.add(permission);
-			listen(activity, permission, denied).launch(permission);
+			listen(activity, permission, granted, denied).launch(permission);
 		});
 		return true;
 	}
@@ -78,22 +86,57 @@ final class ContextEngineHost implements EngineHost {
 	@NonNull
 	private static ActivityResultLauncher<String> listen(
 			@NonNull ComponentActivity activity, @NonNull String permission,
-			@NonNull Runnable denied) {
+			@NonNull Runnable granted, @NonNull Runnable denied) {
 		var launcher = new AtomicReference<ActivityResultLauncher<String>>();
 		Handler main = new Handler(Looper.getMainLooper());
 		launcher.set(activity.getActivityResultRegistry().register(
 				"engine_permission_" + permission,
 				new ActivityResultContracts.RequestPermission(),
-				granted -> {
+				allowed -> {
 					// A result kept for a screen made again is delivered
 					// within register, before launcher is set.
 					main.post(() -> launcher.get().unregister());
 					asking.remove(permission);
-					if (!granted) {
-						denied.run();
+					if (allowed) {
+						granted.run();
+					} else {
+						refused(activity, permission, granted, denied);
 					}
 				}));
 		return launcher.get();
+	}
+
+	// Main thread only. Runs denied, and the latest granted for the
+	// permission once the window gets the focus back with it granted,
+	// as after the user allowed it in the settings: no other event says
+	// so, and a screen that was only paused, or shares the display, does
+	// not start again. One listener per window keeps only the latest.
+	private static void refused(@NonNull Activity activity,
+			@NonNull String permission, @NonNull Runnable granted,
+			@NonNull Runnable denied) {
+		denied.run();
+		View decor = activity.getWindow().getDecorView();
+		@SuppressWarnings("unchecked")
+		var pending = (HashMap<String, Runnable>) decor.getTag(
+				R.id.engine_permission_pending);
+		if (pending == null) {
+			var waiting = new HashMap<String, Runnable>();
+			pending = waiting;
+			decor.setTag(R.id.engine_permission_pending, waiting);
+			decor.getViewTreeObserver().addOnWindowFocusChangeListener(
+					hasFocus -> {
+						if (!hasFocus) {
+							return;
+						}
+						for (var p : new ArrayList<>(waiting.keySet())) {
+							if (ContextCompat.checkSelfPermission(activity, p) ==
+									PackageManager.PERMISSION_GRANTED) {
+								waiting.remove(p).run();
+							}
+						}
+					});
+		}
+		pending.put(permission, granted);
 	}
 
 	@Override

@@ -12,4 +12,6 @@
 	<!-- The code view's accessibility action that fixes the caret's line. -->
 	<item name="row_fix" type="id" />
 	<item name="row_fix_2" type="id" />
+	<!-- The permissions a screen waits for after a denial. -->
+	<item name="engine_permission_pending" type="id" />
 </resources>

@@ -96,18 +96,22 @@ public class CameraListener {
 		this.deviceRotation = deviceRotation;
 	}
 
+	// Without the permission, it runs requestPermission on the main
+	// thread, and starts on permissionGranted().
 	public void register(
 			@NonNull LifecycleOwner lifecycleOwner,
 			@NonNull Runnable requestPermission) {
 		mainHandler.post(() -> {
 			this.lifecycleOwner = lifecycleOwner;
-			if (hasPermission()) {
-				ARBITER.request(client);
-				return;
+			if (!waitForPermission.again()) {
+				requestPermission.run();
 			}
-			requestPermission.run();
-			waitForPermission.later();
 		});
+	}
+
+	// Main thread, after register().
+	public void permissionGranted() {
+		waitForPermission.again();
 	}
 
 	public void unregister() {
