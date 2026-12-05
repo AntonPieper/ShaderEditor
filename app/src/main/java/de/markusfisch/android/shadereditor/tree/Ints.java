@@ -2,7 +2,6 @@ package de.markusfisch.android.shadereditor.tree;
 
 import java.util.Arrays;
 
-/** Ints, one after another. */
 final class Ints {
 	int size;
 	int[] at = new int[8];

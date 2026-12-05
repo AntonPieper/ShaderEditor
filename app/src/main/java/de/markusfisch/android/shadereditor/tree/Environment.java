@@ -2,29 +2,21 @@ package de.markusfisch.android.shadereditor.tree;
 
 import java.util.Arrays;
 
-/**
- * What the directives before a place have set up: the version, the
- * macros in force and the conditionals that are open. A reading
- * carries it through the text.
- */
+// What the directives before a place have set up: the version, the
+// macros in force and the open conditionals.
 final class Environment {
 	// What is known of an open conditional.
 	/** The code around it is compiled. */
 	static final byte AROUND = 1;
 	/** An arm of it is or was compiled. */
 	static final byte TAKEN = 2;
-	/** The arm being read is compiled. */
 	static final byte COMPILING = 4;
-	/** Its #else was read. */
 	static final byte ELSE = 8;
-	/** A condition of it could not be decided; see {@link Preprocessor}. */
 	static final byte UNDECIDED = 16;
 
-	/** 100 until a #version line says another. */
 	int version = 100;
 	/** Whether an #include line was compiled: it may define any name. */
 	boolean included;
-	/** How many conditionals are open, and how many of them are undecided. */
 	int open;
 	int undecided;
 	private byte[] conditionals = new byte[8];
@@ -55,7 +47,6 @@ final class Environment {
 		macros[macro.name()] = macro;
 	}
 
-	/** The innermost open conditional. */
 	byte top() {
 		return conditionals[open - 1];
 	}
@@ -78,12 +69,10 @@ final class Environment {
 		--open;
 	}
 
-	/** The open conditionals, the outermost first. */
 	byte[] conditionals() {
 		return Arrays.copyOf(conditionals, open);
 	}
 
-	/** Whether exactly these conditionals are open. */
 	boolean has(byte[] conditionals) {
 		if (conditionals.length != open) {
 			return false;

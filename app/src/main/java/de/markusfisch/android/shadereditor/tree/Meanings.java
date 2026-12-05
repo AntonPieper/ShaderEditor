@@ -9,25 +9,9 @@ import de.markusfisch.android.shadereditor.syntax.Style;
 
 /**
  * What the names in pieces of the tree mean: for a token, the
- * declaration it names. It follows from the steps the parser wrote
- * ({@link Names}) and the rules of the language: a name means the
- * declaration of it that is nearest around the place and stands
- * before it.
- *
- * A function may have several heads: prototypes, definitions, other
- * forms. The name in a head means that head. A call means the heads
- * that take as many arguments as it has, all of them: which of two
- * forms with as many parameters is meant, the types of the arguments
- * say, and those are not worked out. A prototype and a definition
- * whose parameters are spelled alike, their names apart, are one
- * function, and a call means its definition. As for Mesa, "in" and a
- * precision say nothing there: "in highp float x" is "float".
- *
- * Where an arm that is off may be compiled by a driver and may
- * declare a name ({@link Preprocessor#maybe}), every later use of
- * that name which such a declaration would reach is marked a guess,
- * and so is what follows from its type. Behind a macro whose text is
- * not read, any name nothing declares is a guess.
+ * declaration it names, from the parser's steps ({@link Names}) and
+ * the rules of LANGUAGE.md 9.3 (heads of functions, guesses). Behind a
+ * macro whose text is not read, any name nothing declares is a guess.
  */
 final class Meanings {
 	/** Something declared: a variable, a function or a struct. */
@@ -37,45 +21,30 @@ final class Meanings {
 		static final byte STRUCT = 3;
 
 		final byte kind;
-		/**
-		 * Where its name is written: a compiled token of a piece, and
-		 * which of the pieces that is; null for a struct without a name.
-		 */
+		// Where its name is written: a compiled token of piece, the at-th
+		// piece; null for a struct without a name.
 		final Piece piece;
 		final int at;
 		final int token;
-		/**
-		 * A variable's struct or what a function returns: null for a
-		 * type of the language, {@link #UNKNOWN} if the text does not
-		 * say.
-		 */
+		// A variable's struct or what a function returns: null for a type of
+		// the language, UNKNOWN if the text does not say.
 		Declared type;
 		/** A struct's fields, by symbol. */
 		HashMap<Integer, Declared> fields;
-		/**
-		 * The heads of a function's name, or those a call means: then
-		 * this is no declaration itself.
-		 */
+		// The heads of a function's name, or those a call means: then this
+		// is no declaration itself.
 		List<Declared> heads;
-		/** How many parameters a head has. */
 		int parameters;
 		// How they are spelled, without their names.
 		private String spelled;
-		/**
-		 * Of a prototype: the head that stands for it in a call, the
-		 * definition with the same parameters once the text has one.
-		 */
+		// Of a prototype: the head standing for it in a call, the definition
+		// with the same parameters once the text has one.
 		Declared definition;
-		/**
-		 * Whether a call means these heads or the function of the
-		 * language that has their name. GLSL ES 1.00 lets a shader add
-		 * forms to a function of the language, and which form a call
-		 * means its arguments say.
-		 */
+		// Whether a call means these heads or the language's function of the
+		// name: GLSL ES 1.00 lets a shader add forms to one of the language.
 		boolean orLanguage;
 		/** Whether its type is a guess. */
 		boolean guess;
-		/** Whether it is a variable outside every function. */
 		boolean global;
 
 		Declared(byte kind, Piece piece, int at, int token, Declared type) {
@@ -92,7 +61,6 @@ final class Meanings {
 	}
 
 	// In place of a declaration.
-	/** A name the language itself has. */
 	static final Declared LANGUAGE = new Declared();
 	/** A name nothing before the place declares. */
 	static final Declared UNDECLARED = new Declared();
@@ -100,18 +68,13 @@ final class Meanings {
 	static final Declared UNKNOWN = new Declared();
 	/** A name inside an ERROR node. */
 	static final Declared UNREAD = new Declared();
-	/**
-	 * A name that one scope declares twice. No text a compiler takes
-	 * does; in one with a brace missing, a local may have come to
-	 * stand beside a global, and which of them is meant cannot be told.
-	 */
+	// A name one scope declares twice: no valid text does, but with a
+	// brace missing a local may stand beside a global (LANGUAGE.md 9.3).
 	static final Declared REDECLARED = new Declared();
 
-	/**
-	 * What every compiled token of every piece means: its declaration,
-	 * the heads a call means, one of the five above, or null for a
-	 * token that is no name or a word of the language.
-	 */
+	// What every compiled token of every piece means: its declaration, the
+	// heads a call means, one of the five above; null for no name or a
+	// word of the language.
 	final Declared[][] declared;
 	/** For the pieces that have any: which of its tokens mean a guess. */
 	final boolean[][] guess;
@@ -134,7 +97,6 @@ final class Meanings {
 		scopes.add(new HashMap<>());
 	}
 
-	/** Reads what the names of all the pieces of a text mean. */
 	static Meanings of(List<Piece> pieces) {
 		Meanings meanings = new Meanings(pieces.size());
 		for (int i = 0; i < pieces.size(); ++i) {
@@ -144,7 +106,6 @@ final class Meanings {
 		return meanings;
 	}
 
-	// Takes the steps of the piece at.
 	private void read(Piece piece, int at) {
 		Names names = piece.names;
 		int[] symbol = piece.tokens.symbol;
