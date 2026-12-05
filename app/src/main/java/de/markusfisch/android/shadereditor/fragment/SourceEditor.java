@@ -115,9 +115,8 @@ interface SourceEditor {
 	 *                  mainImage and no main is converted from
 	 *                  ShaderToy's form, as the text of a shader of the
 	 *                  database is
-	 * @return false when this editor cannot show a document
 	 */
-	boolean showDocument(@NonNull Document document, @NonNull Syntax syntax,
+	void showDocument(@NonNull Document document, @NonNull Syntax syntax,
 			@NonNull Knowledge.Scope scope, @Nullable Object state,
 			boolean shaderToy);
 
