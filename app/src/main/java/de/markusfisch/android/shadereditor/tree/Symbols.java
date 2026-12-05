@@ -3,14 +3,11 @@ package de.markusfisch.android.shadereditor.tree;
 import java.util.Arrays;
 
 /**
- * Every different spelling of a token, as a number. Two tokens are the
- * same word exactly when their symbols are equal, so the layers above
- * the lexer compare ints and keep no String per token. The words of
- * the language come first and have the same number in every table
- * ({@link Words}).
- *
- * A table belongs to the trees of one text and only grows; it is used
- * by one thread at a time.
+ * Every spelling of a token as a number, so the layers above the lexer
+ * compare ints and keep no String per token. The words of the language
+ * come first, with the same numbers in every table ({@link Words}). A
+ * table belongs to the trees of one text, only grows, and is used by
+ * one thread at a time.
  */
 final class Symbols {
 	private String[] names = new String[512];
@@ -26,7 +23,6 @@ final class Symbols {
 		}
 	}
 
-	/** The symbol of the characters [start, end) of text. */
 	int of(String text, int start, int end) {
 		// String.hashCode of the spelling, without making the String.
 		int hash = 0;
@@ -56,11 +52,8 @@ final class Symbols {
 		return names[symbol];
 	}
 
-	/**
-	 * How many characters the spellings hold. A table never forgets
-	 * one; who keeps a table over many edits reads the text anew with
-	 * a fresh one when this has grown far beyond the text.
-	 */
+	// How many characters the spellings hold: a table never forgets one,
+	// so who keeps it over many edits starts anew when this outgrows the text.
 	int characters() {
 		return characters;
 	}
