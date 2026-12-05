@@ -47,6 +47,8 @@ public final class IncludedNames {
 	private final Map<String, List<Symbol>> found = new HashMap<>();
 	private final Map<String, List<Symbol>> around = new HashMap<>();
 	private List<String> names = Collections.emptyList();
+	// Whether a program that compiles path with another file was read.
+	private boolean told;
 
 	private IncludedNames(ProjectPath path) {
 		this.path = path;
@@ -92,6 +94,7 @@ public final class IncludedNames {
 				// No other file to tell of.
 				continue;
 			}
+			read.told = true;
 			Set<SourceLocation> before = new HashSet<>();
 			for (SourceLocation at : lines.subList(0, last + 1)) {
 				before.add(new SourceLocation(at.file(), at.line(), null));
@@ -173,6 +176,15 @@ public final class IncludedNames {
 	public List<Symbol> declared(ProjectPath file) {
 		List<Symbol> symbols = declared.get(file);
 		return symbols != null ? symbols : Collections.emptyList();
+	}
+
+	/**
+	 * Return what path itself declares, as {@link #declared}, where
+	 * a program that compiles it with another file tells; else null, as
+	 * its own text tells as much.
+	 */
+	public List<Symbol> compiled(ProjectPath path) {
+		return told && path.equals(this.path) ? declared(path) : null;
 	}
 
 	/**

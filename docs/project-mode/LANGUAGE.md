@@ -314,7 +314,7 @@ What stays as decided: no incremental parsing (a whole file of 5,000 lines is mi
 
 | `Knowledge` | Answers | Used for |
 | --- | --- | --- |
-| `symbols()` | The declarations of the text in its order, each a `Symbol` | The outline, Go to name. The names completion offers come from the syntax tree since stage 4 (`ShaderTree.declarations`), the struct names that are coloured since stage 4's first PR. Completion offers neither a macro's parameters inside its replacement text nor a local that a macro's expansion declares, before stage 4 or since |
+| `symbols()` | The declarations of the text in its order, each a `Symbol` | The outline, Go to name where the scope cannot tell what the programs compile (`Scope.compiled()`, below). The names completion offers come from the syntax tree since stage 4 (`ShaderTree.declarations`), the struct names that are coloured since stage 4's first PR. Completion offers neither a macro's parameters inside its replacement text nor a local that a macro's expansion declares, before stage 4 or since |
 | `at(offset, word)` | What `word`, which stands at `offset`, refers to: a function with every form it is declared in, else one symbol, or nothing. Since stage 4 the tree's `Meanings` say it (9.12) | Look up, go to definition, the call in the strip |
 | `links()` | The files the text includes (its text is part of this one) | Files knowing each other (8.5), following a path |
 
@@ -322,7 +322,7 @@ What stays as decided: no incremental parsing (a whole file of 5,000 lines is mi
 
 For the strip `Syntax` has a fifth method, `call(lines, line, column)`: the call the caret is an argument of, as the name called and the number of the argument, from the tokens before the caret alone, on the main thread, per keystroke. GLSL scans back to the open parenthesis that follows a name, over at most 20 lines and 400 tokens, so its work does not grow with the file (0.2 µs on a desktop JVM); a language without calls answers null. What is called is then asked of the knowledge and the scope, and for a built-in of the docs.
 
-Beside it stands `Knowledge.Scope`: what is declared outside of a text and known in it. The editor is given one with the document it shows and asks it at the moment it needs to: `names()` for completion, `find(word)` for what a word refers to in another file. Plain text and a shader of the database have the empty one.
+Beside it stands `Knowledge.Scope`: what is declared outside of a text and known in it. The editor is given one with the document it shows and asks it at the moment it needs to: `names()` for completion, `find(word)` for what a word refers to in another file, `compiled()` for what the text itself declares in the arms the programs compile with what its includes define, which Go to lists before the included files (null where no program compiles it with another file; then Go to lists `symbols()`). Plain text and a shader of the database have the empty one.
 
 A `Symbol` is a name, a kind (function, variable, uniform, constant, macro, type, parameter, field, include), its **detail** (how the language writes it: `vec2 flow(vec2 p)`, `uniform vec2 resolution`, the line of a macro), its **documentation** (the comment that belongs to it, 8.4), the place of its name and of the whole declaration, its **parts** (the parameters of a function or macro, the fields of a struct) and, once it is handed to another file, the file it comes from.
 

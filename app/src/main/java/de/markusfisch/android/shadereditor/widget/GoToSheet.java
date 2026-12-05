@@ -164,7 +164,9 @@ public final class GoToSheet {
 
 	/**
 	 * Return what Go to lists for a file of text that knows known and
-	 * sees scope: its declarations in its order, then each included
+	 * sees scope: its declarations in its order, as the programs that
+	 * compile it with the files around it compile them where scope
+	 * tells, else as known tells, then each included
 	 * file's under its path, from folder when the file is in it, the
 	 * paths in order, each file's declarations by their lines. A macro
 	 * that stands for nothing, as an include guard, is not listed.
@@ -174,10 +176,14 @@ public final class GoToSheet {
 			@NonNull Text text, @NonNull Knowledge.Scope scope,
 			@NonNull String folder) {
 		List<Row> rows = new ArrayList<>();
-		for (Knowledge.Symbol symbol : known.symbols()) {
+		List<Knowledge.Symbol> compiled = scope.compiled();
+		for (Knowledge.Symbol symbol : compiled != null ? compiled
+				: known.symbols()) {
 			if (!isFlag(symbol)) {
-				rows.add(row(symbol, text.lineOf(Math.max(0,
-						Math.min(symbol.start(), text.length())))));
+				rows.add(row(symbol.in(null), compiled != null
+						? scope.line(symbol)
+						: text.lineOf(Math.max(0, Math.min(symbol.start(),
+								text.length())))));
 			}
 		}
 		Map<String, List<Row>> files = new TreeMap<>();
