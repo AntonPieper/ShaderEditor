@@ -86,7 +86,9 @@ public final class BuiltTrees {
 		/** It is a member of a value whose type the text does not say. */
 		UNKNOWN_TYPE,
 		/** A shader of the database: the build changed its line before it. */
-		CONVERTED
+		CONVERTED,
+		/** A file the program includes cannot be read: it may declare it. */
+		UNREAD
 	}
 
 	/**
@@ -106,9 +108,14 @@ public final class BuiltTrees {
 	 *               a call of a function that has the name of one of its
 	 *               own, or a name that is the language's in another
 	 *               place where the text is compiled
+	 * @param unread with why UNREAD, the file that cannot be read
 	 */
 	public record Definition(List<Place> places, Why why, boolean guess,
-			boolean orLanguage) {
+			boolean orLanguage, ProjectPath unread) {
+		public Definition(List<Place> places, Why why, boolean guess,
+				boolean orLanguage) {
+			this(places, why, guess, orLanguage, null);
+		}
 	}
 
 	// The compiled lines of a program that are surely not compiled, where
@@ -583,6 +590,7 @@ public final class BuiltTrees {
 		boolean orLanguage;
 		boolean language;
 		boolean any;
+		ProjectPath unread;
 
 		void add(Program program, Meaning meaning) {
 			any = true;
@@ -600,8 +608,15 @@ public final class BuiltTrees {
 					yield place == null ? Why.LANGUAGE : null;
 				}
 				case LANGUAGE -> Why.LANGUAGE;
-				case NOT_DECLARED -> program.tree.isBroken()
-						? Why.BROKEN : Why.NOT_DECLARED;
+				// Of a program that is not whole, read while the shader
+				// cannot be put together, it may be in what it lacks.
+				case NOT_DECLARED -> {
+					ProjectPath lacks = program.plan.lacks();
+					yield lacks != null && !lacks.equals(program.plan.file())
+							? unread(lacks)
+							: lacks != null || program.tree.isBroken()
+							? Why.BROKEN : Why.NOT_DECLARED;
+				}
 				case NOT_READ, DECLARED_TWICE -> Why.BROKEN;
 				case UNKNOWN_TYPE -> Why.UNKNOWN_TYPE;
 				default -> Why.NOT_COMPILED;
@@ -610,10 +625,17 @@ public final class BuiltTrees {
 			language |= reason == Why.LANGUAGE;
 		}
 
+		Why unread(ProjectPath file) {
+			unread = unread == null ? file : unread;
+			return Why.UNREAD;
+		}
+
 		Definition definition() {
-			return new Definition(new ArrayList<>(places), places.isEmpty() ||
-					worse(why, Why.LANGUAGE) != Why.LANGUAGE ? why : null,
-					guess, orLanguage || (language && !places.isEmpty()));
+			Why told = places.isEmpty() ||
+					worse(why, Why.LANGUAGE) != Why.LANGUAGE ? why : null;
+			return new Definition(new ArrayList<>(places), told, guess,
+					orLanguage || (language && !places.isEmpty()),
+					told == Why.UNREAD ? unread : null);
 		}
 	}
 
@@ -663,7 +685,7 @@ public final class BuiltTrees {
 	// what is surely so.
 	private static Why worse(Why a, Why b) {
 		List<Why> order = List.of(Why.NOT_COMPILED, Why.NO_NAME, Why.LANGUAGE,
-				Why.NOT_DECLARED, Why.UNKNOWN_TYPE, Why.BROKEN);
+				Why.NOT_DECLARED, Why.UNKNOWN_TYPE, Why.BROKEN, Why.UNREAD);
 		return a == null ? b : b == null ? a
 				: order.indexOf(a) >= order.indexOf(b) ? a : b;
 	}
