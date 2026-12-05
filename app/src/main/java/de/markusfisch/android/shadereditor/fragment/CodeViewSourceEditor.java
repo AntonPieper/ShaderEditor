@@ -62,8 +62,6 @@ import de.markusfisch.android.shadereditor.widget.ShaderToySource;
 final class CodeViewSourceEditor implements SourceEditor {
 	// Runs the directives of an edited text, the latest asked only.
 	private static final Executor AGAIN = Executors.newSingleThreadExecutor();
-	// How long dimmed lines that an edit made stale may stay.
-	private static final int STALE_MILLIS = 50;
 	private static final String SELECTION = "code_view_selection";
 	// The lines LineStyles tokenizes per edit: a screen and a margin.
 	private static final int STYLE_BUDGET = 200;
@@ -130,9 +128,6 @@ final class CodeViewSourceEditor implements SourceEditor {
 	private BuiltTrees.Located located;
 	private Text builtText;
 	private final AtomicReference<Text> asked = new AtomicReference<>();
-	// Clears stale lines STALE_MILLIS after the edit that made them stale.
-	private final Runnable distrust = this::distrust;
-	private boolean distrusting;
 	private int revision;
 	// The next change starts no run: its maker runs it.
 	private boolean skipRun;
@@ -678,23 +673,11 @@ final class CodeViewSourceEditor implements SourceEditor {
 			dimmed.clear();
 		}
 		this.again = set ? again : null;
-		trust();
 		view.invalidate();
-	}
-
-	private void distrust() {
-		distrusting = false;
-		dimmed.clearStale();
-		view.invalidate();
-	}
-
-	private void trust() {
-		distrusting = false;
-		view.removeCallbacks(distrust);
 	}
 
 	// Runs the directives of the text in the background; the answer counts
-	// only for the same text.
+	// only for the same text. The stale lines stay as they are until then.
 	private void stale() {
 		BuiltTrees.Again run = again;
 		DimmedLines lines = dimmed;
@@ -705,10 +688,6 @@ final class CodeViewSourceEditor implements SourceEditor {
 		}
 		Text text = document.text();
 		asked.set(text);
-		if (!distrusting) {
-			distrusting = true;
-			view.postDelayed(distrust, STALE_MILLIS);
-		}
 		AGAIN.execute(() -> {
 			if (asked.get() != text) {
 				return;
@@ -717,7 +696,6 @@ final class CodeViewSourceEditor implements SourceEditor {
 			view.post(() -> {
 				if (again == run && dimmed == lines &&
 						lines.answer(text, off)) {
-					trust();
 					view.invalidate();
 				}
 			});
@@ -833,7 +811,6 @@ final class CodeViewSourceEditor implements SourceEditor {
 		view.setLineLink(syntax == GLSL ? lineLink : null);
 		marks = new LineMarks(document);
 		again = null;
-		trust();
 		dimmed = new DimmedLines(document, this::stale);
 		styles.setDimmed(dimmed);
 		view.setDocument(document, styles, marks);

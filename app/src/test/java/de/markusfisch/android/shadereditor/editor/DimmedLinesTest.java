@@ -78,7 +78,8 @@ public class DimmedLinesTest {
 			insert(document, edit[0], edit[1]);
 			assertEquals(edit[1], edit[2], marked(dimmed, document));
 			assertEquals(edit[1], 1, asked);
-			dimmed.clearStale();
+			// An answer that cannot tell.
+			assertTrue(dimmed.answer(document.text(), List.of()));
 			assertEquals(edit[1], edit[3], marked(dimmed, document));
 		}
 		// Behind a line that a backslash joins to it.
@@ -117,7 +118,7 @@ public class DimmedLinesTest {
 		dimmed.set(document.text(), List.of(3, 4));
 		insert(document, "#else", " ");
 		document.replace(0, 0, Text.of("// x\n// y\n"));
-		dimmed.clearStale();
+		assertTrue(dimmed.answer(document.text(), List.of()));
 		assertEquals("_____XX____", marked(dimmed, document));
 	}
 
@@ -135,7 +136,6 @@ public class DimmedLinesTest {
 		assertTrue(dimmed.answer(document.text(), List.of(6)));
 		assertEquals("______X__", marked(dimmed, document));
 		// Exact again: nothing is stale, and a second answer is late.
-		dimmed.clearStale();
 		assertFalse(dimmed.answer(document.text(), List.of()));
 		assertEquals("______X__", marked(dimmed, document));
 	}
@@ -152,10 +152,9 @@ public class DimmedLinesTest {
 		insert(document, "#else", " ");
 		assertTrue(dimmed.answer(document.text(), List.of(0, 4, 6)));
 		assertEquals("___XX_X__", marked(dimmed, document));
-		// After the time ran out, too.
+		// The stale lines stay until the answer comes.
 		insert(document, "#define AA 1", "0");
-		dimmed.clearStale();
-		assertEquals("_________", marked(dimmed, document));
+		assertEquals("___XX_X__", marked(dimmed, document));
 		assertTrue(dimmed.answer(document.text(), List.of(6)));
 		assertEquals("______X__", marked(dimmed, document));
 	}
