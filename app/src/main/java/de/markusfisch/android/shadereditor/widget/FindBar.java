@@ -582,12 +582,20 @@ public class FindBar extends LinearLayout {
 
 	// Replaces every match as one change, one step of undo: from the
 	// first match to the end of the last, the text between them kept.
+	// A complete count of the text shown is used as it is, so the main
+	// thread reads the text again only when there is none.
 	private void replaceAll() {
 		if (document == null || state.query().isEmpty()) {
 			return;
 		}
-		Search.Replace all = Search.replaceAll(Search.all(document.text(),
-				state.query(), Integer.MAX_VALUE, () -> false),
+		Text text = document.text();
+		Search.Matches matches = state.matches();
+		if (matches == null || matches.text() != text || matches.more() ||
+				!matches.query().equals(state.query())) {
+			matches = Search.all(text, state.query(), Integer.MAX_VALUE,
+					() -> false);
+		}
+		Search.Replace all = Search.replaceAll(matches,
 				replacement.getText());
 		if (all != null && code != null) {
 			document.replace(all.from(), all.to(), all.text());
