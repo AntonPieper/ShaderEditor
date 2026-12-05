@@ -1,11 +1,11 @@
 package de.markusfisch.android.shadereditor.tree;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
-
-import de.markusfisch.android.shadereditor.syntax.GlslWords;
-import de.markusfisch.android.shadereditor.syntax.Style;
+import java.util.Set;
 
 /**
  * What the names in pieces of the tree mean: for a token, the
@@ -377,8 +377,27 @@ final class Meanings {
 		return null;
 	}
 
+	// The functions of GLSL ES 1.00 and 3.00 that a fragment shader can
+	// call.
+	static final Set<String> FUNCTIONS = new HashSet<>(Arrays.asList((
+			"radians degrees sin cos tan asin acos atan sinh cosh tanh " +
+			"asinh acosh atanh pow exp log exp2 log2 sqrt inversesqrt abs " +
+			"sign floor trunc round roundEven ceil fract mod modf min max " +
+			"clamp mix step smoothstep isnan isinf floatBitsToInt " +
+			"floatBitsToUint intBitsToFloat uintBitsToFloat packSnorm2x16 " +
+			"unpackSnorm2x16 packUnorm2x16 unpackUnorm2x16 packHalf2x16 " +
+			"unpackHalf2x16 length distance dot cross normalize faceforward " +
+			"reflect refract matrixCompMult outerProduct transpose " +
+			"determinant inverse lessThan lessThanEqual greaterThan " +
+			"greaterThanEqual equal notEqual any all not texture2D " +
+			"texture2DProj textureCube textureSize texture textureProj " +
+			"textureLod textureOffset texelFetch texelFetchOffset " +
+			"textureProjOffset textureLodOffset textureProjLod " +
+			"textureProjLodOffset textureGrad textureGradOffset " +
+			"textureProjGrad textureProjGradOffset dFdx dFdy fwidth"
+	).split(" ")));
+
 	private static boolean isBuiltin(String name) {
-		return name.startsWith("gl_") || GlslWords.style(name, 0,
-				name.length()) == Style.BUILTIN_FUNCTION;
+		return name.startsWith("gl_") || FUNCTIONS.contains(name);
 	}
 }
