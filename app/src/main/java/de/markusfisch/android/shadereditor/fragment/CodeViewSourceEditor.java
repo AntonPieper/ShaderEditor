@@ -394,10 +394,17 @@ final class CodeViewSourceEditor implements SourceEditor {
 		return new int[]{view.getScrollX(), view.getScrollY()};
 	}
 
+	// What is kept in memory over a rotation: the history, and the sheet
+	// of Uses shown, or null.
+	private record Retained(@NonNull Document.History history,
+			@Nullable Object uses) {
+	}
+
 	@Nullable
 	@Override
 	public Object getRetainedState() {
-		return document.history();
+		return new Retained(document.history(),
+				uses != null ? uses.kept() : null);
 	}
 
 	@Override
@@ -413,8 +420,11 @@ final class CodeViewSourceEditor implements SourceEditor {
 		Document restored = new Document(Text.of(text));
 		int[] selection = state != null ? state.getIntArray(SELECTION) : null;
 		int length = restored.text().length();
-		if (!(retained instanceof Document.History history &&
-				restored.restore(history)) &&
+		if (retained instanceof Retained kept && uses != null) {
+			uses.restore(kept.uses());
+		}
+		if (!(retained instanceof Retained kept &&
+				restored.restore(kept.history())) &&
 				selection != null && selection.length == 2 &&
 				selection[0] >= 0 && selection[0] <= length &&
 				selection[1] >= 0 && selection[1] <= length) {
