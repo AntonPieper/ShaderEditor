@@ -837,6 +837,28 @@ public class OpenProjectTest {
 		assertNull(tuned.again(project, path("main.frag"), 3));
 	}
 
+	// A half typed #include reads as nothing: the build and a run again
+	// still tell the lines not compiled of what can be read.
+	@Test
+	public void aBrokenIncludeLeavesTheLinesNotCompiled() throws IOException {
+		String text = SHADER.replace("void main", "#include \"lib.glsl\n" +
+				"#if 0\nfloat off;\n#endif\nvoid main");
+		write("main.frag", text);
+		OpenProject project = open();
+		document(project, "main.frag");
+		OpenProject.Build build = await(done -> project.prepare(
+				BuiltinNames.ALL, done));
+		ProjectPath at = path("main.frag");
+		assertNull(build.preparation().plan());
+		assertEquals(List.of(5), build.trees().off(at, 3));
+		BuiltTrees.Again again = build.again(project, at, 3);
+		assertEquals(List.of(6), again.off(text.replace("#if 0",
+				"// x\n#if 0")));
+		assertEquals(List.of(), again.off(text.replace("#if 0", "#if 1")));
+		// Not where another line fails.
+		assertEquals(List.of(), again.off(text.replace("#endif", "")));
+	}
+
 	// A run again after a key holds while the other documents have the
 	// texts the build read, also after a second edit of one that is
 	// unsaved already, which the project's listener does not tell.

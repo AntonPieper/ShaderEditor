@@ -131,6 +131,11 @@ public enum ShaderLanguage {
 		return this == GLSL ? Glsl.named(file, text) : List.of();
 	}
 
+	/** Return whether line, in this language, reads a file in. */
+	boolean readsIn(String line) {
+		return this == GLSL && Glsl.INCLUDE.matcher(line).lookingAt();
+	}
+
 	/** Return what a file must define to run, as a message names it. */
 	String entryPoint() {
 		return Glsl.ENTRY_POINT;
