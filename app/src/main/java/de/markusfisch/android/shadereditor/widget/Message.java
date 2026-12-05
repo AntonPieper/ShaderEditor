@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.widget;
 
 import android.app.Activity;
 import android.view.View;
+import android.view.ViewTreeObserver;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -32,10 +33,29 @@ public final class Message {
 	public static Snackbar make(@NonNull Activity activity,
 			@NonNull CharSequence text, int duration) {
 		Snackbar snackbar = Snackbar.make(root(activity), text, duration);
-		View anchor = anchor(activity);
-		if (anchor != null) {
-			snackbar.setAnchorView(anchor);
-		}
+		snackbar.setAnchorView(anchor(activity));
+		// The keyboard, coming or going while it shows, moves the strip
+		// and shows or hides the extra keys: it moves with them.
+		snackbar.setAnchorViewLayoutListenerEnabled(true);
+		ViewTreeObserver.OnGlobalLayoutListener follow = () -> {
+			View anchor = anchor(activity);
+			if (anchor != snackbar.getAnchorView()) {
+				snackbar.setAnchorView(anchor);
+				snackbar.getView().requestLayout();
+			}
+		};
+		snackbar.getView().addOnAttachStateChangeListener(
+				new View.OnAttachStateChangeListener() {
+					@Override
+					public void onViewAttachedToWindow(@NonNull View v) {
+						v.getViewTreeObserver().addOnGlobalLayoutListener(follow);
+					}
+
+					@Override
+					public void onViewDetachedFromWindow(@NonNull View v) {
+						v.getViewTreeObserver().removeOnGlobalLayoutListener(follow);
+					}
+				});
 		return snackbar;
 	}
 
