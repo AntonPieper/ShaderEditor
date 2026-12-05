@@ -370,7 +370,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 	}
 
 	@Override
-	public boolean showDocument(@NonNull Document document,
+	public void showDocument(@NonNull Document document,
 			@NonNull Syntax syntax, @NonNull Knowledge.Scope scope,
 			@Nullable Object state, boolean shaderToy) {
 		show(document, syntax);
@@ -387,7 +387,6 @@ final class CodeViewSourceEditor implements SourceEditor {
 		} else {
 			view.bringCaretIntoView();
 		}
-		return true;
 	}
 
 	// What is in the document now is as it was written; only what is
