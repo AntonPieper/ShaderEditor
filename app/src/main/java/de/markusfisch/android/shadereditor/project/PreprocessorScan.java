@@ -20,8 +20,8 @@ import de.markusfisch.android.shadereditor.tree.RawLine;
  * backslash at the end of a line joins the next line to it, where a "#"
  * starts no directive; a block comment that spans lines does not end a
  * directive; no comment starts in the rest of a #pragma (but #pragma se)
- * or an #error; and a quote starts no string, but in #include and
- * #pragma se. GLSL ES 1.00 has no line continuation, but a file says
+ * or an #error; and no comment starts in a quote closed on its line
+ * (see the tree's Lexer). GLSL ES 1.00 has no line continuation, but a file says
  * which version it is only on its #version line, after the first comment
  * may already have been read. The rest of a #pragma (but #pragma se)
  * or an #error is no code: {@code code} has spaces there, and keeps its

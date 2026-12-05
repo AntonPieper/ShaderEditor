@@ -510,6 +510,14 @@ public class GlslCompletionTest {
 				members(text, "w.a[0].a[" + index + "]."));
 	}
 
+	// A quote closed on its line is one token: no name is in it.
+	@Test
+	public void nothingIsOfferedInAQuote() {
+		String text = "float abc;\nvoid main() {\n\tx = |c\";\n}\n";
+		assertEquals(KEYS, members(text, "\"ab"));
+		assertEquals("abc abs @2", members(text.replace("c\"", "c"), "ab"));
+	}
+
 	private static final String KEYS = String.join(" ",
 			GlslCompletion.KEYS) + " @0";
 

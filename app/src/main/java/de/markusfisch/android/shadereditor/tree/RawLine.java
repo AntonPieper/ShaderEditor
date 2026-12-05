@@ -13,6 +13,7 @@ public final class RawLine {
 	public static final int NUMBER = RawTokens.NUMBER;
 	public static final int PUNCTUATOR = RawTokens.PUNCTUATOR;
 	public static final int PATH = RawTokens.STRING;
+	public static final int QUOTE = RawTokens.QUOTE;
 	public static final int INVALID = RawTokens.INVALID;
 	public static final int COMMENT = RawTokens.COMMENT;
 

@@ -436,10 +436,24 @@ public class LexerStylesTest {
 
 	@Test
 	public void quoteOutsideADirective() {
-		// Quotes start a string only in a directive.
+		// A quote closed on its line is one token in any line, as the
+		// preprocessor reads it; the compiler refuses it in code.
 		assertStyles(
 				"x = \"a//b\";",
-				"....x.ccccc");
+				"....gggggg.");
+		assertStyles(
+				"x = \"a<b//c\";",
+				"....x...ccccc");
+	}
+
+	@Test
+	public void aQuoteClosedOnItsLineInADefineOpensNoComment() {
+		assertStyles(
+				"#define S \"a/*b\"\nfloat x;",
+				"ddddddd...gggggg.ppppp...");
+		assertStyles(
+				"#define S \"a//b\" // note",
+				"ddddddd...gggggg.ccccccc");
 	}
 
 	@Test

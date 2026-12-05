@@ -305,6 +305,30 @@ public class ShaderTreeTest {
 		assertEquals(edited.indexOf("2.0"), after.pieces[0].raw.start[written[1]]);
 	}
 
+	// A quote closed on its line is one token (Mesa's preprocessor):
+	// opening or closing one far above, in a comment, or across a
+	// continuation reads the rest again as a reading from nothing does.
+	@Test
+	public void aQuoteOpenedOrClosedFarAboveIsReadAgain() {
+		String below = "float a;\n".repeat(60) + "*/ float z = a;\n";
+		String quoted = "#define S \"a/*b\"\n" + below;
+		assertEditsAsRead(quoted, "b\"", "b");
+		assertEditsAsRead(quoted.replace("b\"", "b"), "b", "b\"");
+		assertEditsAsRead(quoted, "#define S \"", "#define S ");
+		assertEditsAsRead(quoted, "\"a", "\"a<");
+		String comment = "/* a */ float x;\n" + below.replace("*/", "/* */");
+		assertEditsAsRead(comment, "/* a", "/* \"a");
+		assertEditsAsRead(comment, "a */", "a */ \"");
+		String continued = "#define S \"a\\\nb/*c\"\n" + below;
+		assertEditsAsRead(continued, "\\\n", "");
+		assertEditsAsRead(continued.replace("\\\n", ""), "a", "a\\\n");
+		// No name is in a quote.
+		String used = "float abc;\n#define S \"abc\"\nfloat d = abc;\n";
+		ShaderTree tree = ShaderTree.read(used);
+		assertEquals("", meanings(tree, used.indexOf("bc\"")));
+		assertEquals("DECLARED 6", meanings(tree, used.lastIndexOf("abc")));
+	}
+
 	// Replaces the first "from" in text and gives how many pieces the
 	// tree took over; it is the tree a reading from nothing gives.
 	private static int assertEditsAsRead(String text, String from, String to) {

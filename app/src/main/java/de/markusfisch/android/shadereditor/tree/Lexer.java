@@ -31,9 +31,11 @@ package de.markusfisch.android.shadereditor.tree;
  * and the comment ends with its line.
  *
  * In #include and #pragma se a quote starts a path that ends at the
- * next quote or with the line. GLSL has no strings; in any other line
- * a quote is a character no token starts with. Behind "# pragma" but
- * for #pragma se, and behind "# error", no comment starts.
+ * next quote or with the line. GLSL has no strings, but the
+ * preprocessor reads a quote closed on its line as one token, in any
+ * line, if it holds none of UNQUOTED: no comment starts in it. Any
+ * other quote is a character no token starts with. Behind "# pragma"
+ * but for #pragma se, and behind "# error", no comment starts.
  *
  * It also reads one line by itself, from the state the line before
  * ends in (see {@link RawLine}); it then gives its comments too.
@@ -42,6 +44,9 @@ final class Lexer {
 	private static final String PUNCTUATORS = "<>+-*/%&|^=!,~;:?(){}[].#";
 	// Those of them another character may make a longer operator of.
 	private static final String GROWING = "<>+-*/%&|^=!#";
+	// What a quote of the preprocessor cannot hold (Mesa's PATH): a
+	// backslash also where it joins the next line.
+	private static final String UNQUOTED = "#$'<>@\\`\t\n\r";
 
 	// A String and no CharSequence: every character is read through it,
 	// and on Android 6 a call through the interface costs ten times
@@ -115,6 +120,8 @@ final class Lexer {
 			position = at(from) == '/'
 					? lineCommentEnd(from + 1) : blockCommentEnd(from + 1);
 		}
+		// What stands before a continuation of the line ends the half.
+		half &= from == length;
 		comment(0, position);
 	}
 
@@ -178,6 +185,8 @@ final class Lexer {
 		} else if (c == '"' && paths) {
 			kind = RawTokens.STRING;
 			end = stringEnd(end);
+		} else if (c == '"' && (end = quoteEnd(end)) > start + 1) {
+			kind = RawTokens.QUOTE;
 		} else if (GROWING.indexOf(c) >= 0) {
 			end = operator(end, c);
 		} else if (PUNCTUATORS.indexOf(c) < 0) {
@@ -328,6 +337,18 @@ final class Lexer {
 		}
 		at(length);
 		return length;
+	}
+
+	// Behind the quote that closes one opened before i, or i.
+	private int quoteEnd(int i) {
+		for (int j = i; ; ++j) {
+			char c = at(j);
+			if (c == '"') {
+				return j + 1;
+			} else if (j >= length || UNQUOTED.indexOf(c) >= 0) {
+				return i;
+			}
+		}
 	}
 
 	// The end of the number of the language that starts at start with

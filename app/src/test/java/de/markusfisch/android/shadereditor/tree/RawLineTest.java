@@ -48,6 +48,8 @@ public class RawLineTest {
 			"#define S \"a\\\nb\"",
 			"x = 1.0e\\\n5 + 0x1\\\nF;",
 			"fooä = 1; \\ä\ny",
+			"x /\\\n \\\n\\\n* y",
+			"#define S \"a/*b\" x\n\"a\\\nb//c\" d \"e<\" // f\nz",
 	};
 
 	@Test

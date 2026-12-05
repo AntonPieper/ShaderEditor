@@ -52,8 +52,8 @@ public final class GlslSyntax implements Syntax {
 			}
 			if (directive && isQuote(raw, text, i)) {
 				// The owner's decision 3, b: in a directive line, what
-				// stands from a quote to the next is painted as a string,
-				// though GLSL has none but paths.
+				// stands from a quote the lexer reads as no token to the
+				// next is painted as a string too.
 				style = Style.STRING;
 				while (i + 1 < size && raw.kind(i + 1) != RawLine.COMMENT) {
 					end = raw.end(++i);
@@ -196,6 +196,7 @@ public final class GlslSyntax implements Syntax {
 			case RawLine.NUMBER:
 				return Style.NUMBER;
 			case RawLine.PATH:
+			case RawLine.QUOTE:
 				return Style.STRING;
 			case RawLine.INVALID:
 				return Style.INVALID;
