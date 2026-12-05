@@ -308,6 +308,9 @@ public class MainActivity extends AppCompatActivity {
 			private final View toolbar = findViewById(R.id.toolbar);
 			// Warnings show once, not again on every run.
 			private List<ProjectDiagnostic> shownWarnings = List.of();
+			// The bar telling the first of them, while it may be up.
+			@Nullable
+			private Snackbar warningBar;
 			// The first error of the last result. While a number is tuned
 			// the code is hidden and every step is built again: the same
 			// error is not shown again then.
@@ -396,8 +399,18 @@ public class MainActivity extends AppCompatActivity {
 						}
 					} else if (!infoLog.equals(shownWarnings)) {
 						shownWarnings = infoLog;
+						// One that no longer holds goes at once, as when
+						// the permission was allowed while the app was
+						// away: hidden, it is not animated out over the
+						// picture that runs now.
+						if (warningBar != null) {
+							warningBar.getView().setVisibility(View.GONE);
+							warningBar.dismiss();
+							warningBar = null;
+						}
 						if (!infoLog.isEmpty()) {
-							showError(getString(R.string.warning_message,
+							warningBar = showError(getString(
+									R.string.warning_message,
 									infoLog.get(0).toString()));
 						}
 					}
@@ -409,12 +422,13 @@ public class MainActivity extends AppCompatActivity {
 				screen.onQualityChanged(quality);
 			}
 
-			private void showError(String error) {
+			@Nullable
+			private Snackbar showError(String error) {
 				// Not over the few lines of code left while the toolbar
 				// steps aside: the code marks the error, and the error
 				// button is back with the toolbar.
 				if (uiManager.areTopBarsAside()) {
-					return;
+					return null;
 				}
 				Snackbar snackbar = Snackbar.make(mainCoordinator,
 								error,
@@ -423,6 +437,7 @@ public class MainActivity extends AppCompatActivity {
 								v -> editorFragment.showErrors());
 				moveSnackBarOverActionBar(snackbar.getView());
 				snackbar.show();
+				return snackbar;
 			}
 
 			private void moveSnackBarOverActionBar(View snackbarView) {
