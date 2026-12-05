@@ -1,5 +1,8 @@
 package de.markusfisch.android.shadereditor.widget;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Rect;
 import android.os.Bundle;
@@ -12,6 +15,7 @@ import android.util.AttributeSet;
 import android.util.TypedValue;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
@@ -65,6 +69,8 @@ public class FindBar extends LinearLayout {
 	private static final int MAIN_LINES = 200;
 	// The longest selection Find starts with.
 	private static final int MAX_SELECTED = 200;
+	private static final long FADE_OUT = 50;
+	private static final long FADE_IN = 100;
 
 	private final Handler handler = new Handler(Looper.getMainLooper());
 	private final Executor thread = new ThreadPoolExecutor(0, 1, 1,
@@ -102,6 +108,8 @@ public class FindBar extends LinearLayout {
 	private int revision;
 	// Counts the counts started; a result of an older one is dropped.
 	private volatile int counts;
+	@Nullable
+	private ValueAnimator fade;
 	private boolean matchCase;
 	private boolean wholeWord;
 	@Nullable
@@ -267,9 +275,8 @@ public class FindBar extends LinearLayout {
 			row.setMinimumHeight(toolbar.getHeight() -
 					toolbar.getPaddingTop());
 		}
-		toolbar.setVisibility(GONE);
-		setVisibility(VISIBLE);
-		SoftKeyboard.show(getContext(), field);
+		fadeThrough(toolbar, this, () -> SoftKeyboard.show(getContext(),
+				field));
 		if (openChanged != null) {
 			openChanged.run();
 		}
@@ -298,9 +305,8 @@ public class FindBar extends LinearLayout {
 				shown.requestFocus();
 			}
 		}
-		setVisibility(GONE);
 		if (toolbar != null) {
-			toolbar.setVisibility(VISIBLE);
+			fadeThrough(this, toolbar, null);
 		}
 	}
 
@@ -637,6 +643,61 @@ public class FindBar extends LinearLayout {
 						}
 					}
 				});
+	}
+
+	// Fades the content of out away, puts in in its place when that ends
+	// and fades its content in: 150 ms. A call while a fade runs goes on
+	// from where that fade is, so the last call wins.
+	private void fadeThrough(@NonNull View out, @NonNull View in,
+			@Nullable Runnable shown) {
+		if (fade != null) {
+			fade.removeAllListeners();
+			fade.cancel();
+		}
+		if (out.getVisibility() != View.VISIBLE) {
+			// The fade before has not swapped yet: in still shows.
+			fadeIn(in, shown);
+			return;
+		}
+		fade = fade((ViewGroup) out, 0, FADE_OUT);
+		fade.addListener(new AnimatorListenerAdapter() {
+			@Override
+			public void onAnimationEnd(Animator animation) {
+				out.setVisibility(View.GONE);
+				setChildAlpha((ViewGroup) out, 1);
+				in.setVisibility(View.VISIBLE);
+				setChildAlpha((ViewGroup) in, 0);
+				fadeIn(in, shown);
+			}
+		});
+		fade.start();
+	}
+
+	private void fadeIn(@NonNull View in, @Nullable Runnable shown) {
+		fade = fade((ViewGroup) in, 1, FADE_IN);
+		fade.start();
+		if (shown != null) {
+			shown.run();
+		}
+	}
+
+	// Animates the alpha of group's children from where they are to to.
+	private static ValueAnimator fade(@NonNull ViewGroup group, float to,
+			long duration) {
+		float from = group.getChildCount() > 0
+				? group.getChildAt(0).getAlpha()
+				: to;
+		ValueAnimator animator = ValueAnimator.ofFloat(from, to);
+		animator.setDuration(Math.round(duration * Math.abs(to - from)));
+		animator.addUpdateListener(a ->
+				setChildAlpha(group, (float) a.getAnimatedValue()));
+		return animator;
+	}
+
+	private static void setChildAlpha(@NonNull ViewGroup group, float alpha) {
+		for (int i = group.getChildCount(); i-- > 0; ) {
+			group.getChildAt(i).setAlpha(alpha);
+		}
 	}
 
 	// A letter or _, then letters, digits and _.
