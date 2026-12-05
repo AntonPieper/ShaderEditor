@@ -191,6 +191,8 @@ public class HostDirectivesTest {
 		assertError("#pragma se target", "#pragma se.target scale=1");
 		assertError("#pragma se target", "#pragma se::target scale=1");
 		assertError("#pragma se target", "#pragma se_target scale=1");
+		// No comment starts behind it: se_input is not se.
+		assertError("#pragma se input", "#pragma se_input \"a.png\" // b");
 	}
 
 	@Test

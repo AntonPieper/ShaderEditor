@@ -172,7 +172,7 @@ public final class SourceAssembly {
 			List<PreprocessorScan.Directive> directives =
 					source.scan.directives();
 			int next = 0;
-			boolean versionComment = false;
+			int versionEnd = 0;
 			for (int i = 0; i < source.lines.size() && !stopped; ++i) {
 				SourceLocation here = new SourceLocation(file, i + 1, from);
 				PreprocessorScan.Directive directive = null;
@@ -195,11 +195,10 @@ public final class SourceAssembly {
 				}
 				if (directive != null && from == null && versionLine == 0 &&
 						directive.kind() == PreprocessorScan.Kind.VERSION) {
-					versionComment = true;
+					versionEnd = directive.end();
 				}
-				if (versionComment) {
+				if (i + 1 == versionEnd) {
 					versionLine = assembled.size() + 1;
-					versionComment = source.scan.openComments().get(i);
 				}
 				emit(line);
 			}
@@ -296,7 +295,7 @@ public final class SourceAssembly {
 					error(at, "#version belongs in the running shader, " +
 							"not in an included file");
 				} else if (directive.kind() == PreprocessorScan.Kind.PRAGMA &&
-						"once".equals(directive.argument())) {
+						"once".equals(directive.argument().split("\\s", 2)[0])) {
 					report(ProjectDiagnostic.Severity.WARNING, at,
 							"#pragma once is not supported, use an include " +
 									"guard: #ifndef NAME, #define NAME, #endif");

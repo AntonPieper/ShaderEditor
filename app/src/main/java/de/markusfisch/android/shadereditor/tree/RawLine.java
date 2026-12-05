@@ -26,7 +26,7 @@ public final class RawLine {
 	/** The bits of a state that say it is in a directive line. */
 	public static final int DIRECTIVE = 0x70;
 	static final int GOES_ON = 4;
-	static final int HALF = 8;
+	public static final int HALF = 8;
 	static final int DIRECTIVE_SHIFT = 4;
 
 	private final RawTokens tokens = new RawTokens();
