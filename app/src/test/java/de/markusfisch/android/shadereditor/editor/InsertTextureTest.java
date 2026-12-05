@@ -140,6 +140,20 @@ public class InsertTextureTest {
 				path("textures/paper.png")));
 	}
 
+	// Comments are those the build reads: a "//" comment goes on
+	// behind a backslash.
+	@Test
+	public void commentsAreThoseOfTheBuild() {
+		assertEquals(InsertTexture.Offer.OFFERED, InsertTexture.offer(
+				new InsertTexture.Target(path("Ink/main.frag"),
+						"// read below \\\n" +
+								"#pragma se input \"../textures/paper.png\"",
+						ShaderLanguage.GLSL, true, false, false),
+				path("textures/paper.png")));
+		assertEquals("noise", InsertTexture.name(
+				"// old \\\nuniform sampler2D noise;", "noise.png"));
+	}
+
 	// A word in a comment or in a path is no use of a name: no noise2
 	// where no noise is declared.
 	@Test

@@ -24,7 +24,7 @@ public class HostDirectiveTest {
 
 	@Test
 	public void parsesInputWithoutOptions() {
-		Input input = input("\"assets/noise.png\" // noise");
+		Input input = input("\"assets/noise.png\"");
 		assertEquals(path("shaders/assets/noise.png"), input.source());
 		assertEquals(path("shaders/main.frag"), input.file());
 		assertEquals(3, input.line());
@@ -161,15 +161,11 @@ public class HostDirectiveTest {
 	}
 
 	@Test
-	public void rejectsTrailingTokensButAllowsTrailingComment() {
+	public void rejectsTrailingTokens() {
 		assertError("Unexpected 'extra'",
 				"se input \"a.png\" filter=linear extra");
 		assertError("before any option", "se input filter=linear \"a.png\"");
 		assertError("Unexpected 'assets/a.png'", "se input assets/a.png");
-		assertError("Block comments",
-				"se input \"a.png\" /* c */ filter=linear");
-		assertEquals(Filter.LINEAR,
-				input("\"a.png\" filter=linear// comment").min());
 	}
 
 	@Test
@@ -192,7 +188,7 @@ public class HostDirectiveTest {
 		assertError("at most 1", "se target scale=1.5");
 		assertError("positive", "se target size=0x10");
 		assertError("too large", "se target size=99999999999x1");
-		assertError("at least one property", "se target // empty");
+		assertError("at least one property", "se target");
 	}
 
 	@Test
