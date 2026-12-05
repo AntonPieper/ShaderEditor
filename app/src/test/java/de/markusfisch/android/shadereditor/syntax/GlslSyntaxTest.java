@@ -36,8 +36,22 @@ public class GlslSyntaxTest {
 		}
 	}
 
+	@Test
+	public void aBackslashEndsALineOnlyIfALineBreakFollows() {
+		LineTokens tokens = new LineTokens();
+		assertEquals(Syntax.TEXT_START, GlslSyntax.INSTANCE.lexLine("/* a",
+				false, Syntax.TEXT_START, tokens));
+		assertEquals(1, tokens.size());
+		GlslSyntax.INSTANCE.lexLine("x \\", true, Syntax.TEXT_START, tokens);
+		assertEquals(1, tokens.size());
+		LexedLine line = LexedLine.of(GlslSyntax.INSTANCE, "x \\", false,
+				Syntax.TEXT_START, tokens);
+		assertEquals(2, line.size());
+		assertEquals(Style.INVALID, line.style(1));
+	}
+
 	private static void assertSameEverywhere(String where, String text) {
-		Tokens tokens = GlslLexer.lex(text);
+		Tokens tokens = GlslSyntax.lex(text);
 		List<String> lines = Arrays.asList(text.split("\n", -1));
 		LineTokens scratch = new LineTokens();
 		int state = Syntax.TEXT_START;
@@ -58,7 +72,8 @@ public class GlslSyntaxTest {
 						oldEditor(tokens, text, lineStart + column),
 						offered);
 			}
-			state = GlslLexer.lexLine(s, breakFollows, state, scratch);
+			state = GlslSyntax.INSTANCE.lexLine(s, breakFollows, state,
+					scratch);
 			lineStart += s.length() + 1;
 		}
 	}

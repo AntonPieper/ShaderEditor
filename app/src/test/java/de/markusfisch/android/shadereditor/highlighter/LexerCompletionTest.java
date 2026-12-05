@@ -13,14 +13,14 @@ import java.util.Collections;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.syntax.GlslCompletion;
-import de.markusfisch.android.shadereditor.syntax.GlslLexer;
+import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
 import de.markusfisch.android.shadereditor.syntax.Style;
 import de.markusfisch.android.shadereditor.syntax.Tokens;
 
 public class LexerCompletionTest {
 	@Test
 	public void findTokenReturnsTheTokenContainingTheOffset() {
-		Tokens tokens = GlslLexer.lex("float x;");
+		Tokens tokens = GlslSyntax.lex("float x;");
 		assertEquals(Style.PRIMITIVE, tokens.style(tokens.indexAt(0)));
 		assertEquals(Style.PRIMITIVE, tokens.style(tokens.indexAt(4)));
 		assertEquals(Style.IDENTIFIER, tokens.style(tokens.indexAt(6)));
@@ -29,10 +29,10 @@ public class LexerCompletionTest {
 
 	@Test
 	public void findTokenReturnsNullBetweenTokensAndAtTheEnd() {
-		Tokens tokens = GlslLexer.lex("float x;");
+		Tokens tokens = GlslSyntax.lex("float x;");
 		assertEquals(-1, tokens.indexAt(5));
 		assertEquals(-1, tokens.indexAt(8));
-		assertEquals(-1, GlslLexer.lex("").indexAt(0));
+		assertEquals(-1, GlslSyntax.lex("").indexAt(0));
 	}
 
 	@Test
@@ -114,7 +114,7 @@ public class LexerCompletionTest {
 	 */
 	@NonNull
 	private static String prefixAt(@NonNull String text, int cursor) {
-		Tokens tokens = GlslLexer.lex(text);
+		Tokens tokens = GlslSyntax.lex(text);
 		int index = GlslCompletion.tokenBefore(tokens, cursor);
 		if (index < 0) {
 			return "";
@@ -123,7 +123,7 @@ public class LexerCompletionTest {
 	}
 
 	private static boolean inComment(@NonNull String text, int cursor) {
-		Tokens tokens = GlslLexer.lex(text);
+		Tokens tokens = GlslSyntax.lex(text);
 		int index = GlslCompletion.tokenBefore(tokens, cursor);
 		return index > -1 &&
 				GlslCompletion.isInComment(tokens, text, index, cursor);
