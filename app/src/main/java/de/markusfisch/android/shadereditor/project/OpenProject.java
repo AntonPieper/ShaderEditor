@@ -409,8 +409,12 @@ public final class OpenProject {
 	private boolean unscanned;
 	private List<ProjectDiagnostic> diagnostics = List.of();
 	private List<Used> used = List.of();
-	// What the files of the last build know of each other.
-	private ProjectKnowledge knowledge = ProjectKnowledge.NONE;
+	// What the file shown sees of the files around it, as last read;
+	// the last reading asked, and how many were.
+	private IncludedNames included = IncludedNames.NONE;
+	private Runnable reading = () -> {
+	};
+	private volatile int readings;
 	// See wayBack().
 	private Object wayBack;
 	// The lines of the last build of what runs that name its files.
@@ -419,12 +423,14 @@ public final class OpenProject {
 	private ProjectPath usedFor;
 	// The syntax trees of what runs, the generation they were read at
 	// and the texts of the documents then: a file opened shows what
-	// storage has, which no generation counts. Only tasks of the worker
-	// touch them: trees are read again from the ones before, by one
-	// thread at a time.
+	// storage has, which no generation counts; -1 after a reading, whose
+	// programs may be of no plan. Only tasks of the worker touch them:
+	// trees are read again from the ones before, by one thread at a time.
 	private BuiltTrees trees;
 	private int treesAt = -1;
 	private Map<ProjectPath, Text> treesOf;
+	// The same of the file shown where what runs does not compile it.
+	private BuiltTrees aside;
 	private ProjectPath running;
 	private ProjectPath shown;
 	// The file chosen to run, and when the project was opened as the
@@ -1821,6 +1827,7 @@ public final class OpenProject {
 		++generation;
 		changed();
 		persist();
+		reading.run();
 	}
 
 	/**
@@ -1885,7 +1892,6 @@ public final class OpenProject {
 		ProjectPath entry = running;
 		Edited edited = new Edited(snapshot, journaled());
 		boolean temporary = !replacements.isEmpty();
-		ProjectKnowledge known = knowledge;
 		worker.execute(() -> {
 			Preparation prepared = entry != null
 					? Preparation.prepare(edited, entry,
@@ -1909,7 +1915,6 @@ public final class OpenProject {
 				treesOf = snapshot;
 			}
 			List<Used> read = new ArrayList<>();
-			Map<ProjectPath, byte[]> texts = new LinkedHashMap<>();
 			if (preparation != null) {
 				for (SourceAssembly.Dependency dependency :
 						preparation.uses()) {
@@ -1922,20 +1927,9 @@ public final class OpenProject {
 								content.bytes()) != null;
 						read.add(new Used(path, image,
 								preparation.roles().get(path)));
-						if (!image) {
-							texts.put(path, content.bytes());
-						}
 					}
 				}
 			}
-			// The texts the build read, as their languages read them;
-			// only a file that changed since the last build is read. A
-			// build for tuning has one number replaced and declares
-			// what the build before it declared: nothing is read for
-			// it, and what is known stays.
-			ProjectKnowledge built = temporary
-					? null
-					: ProjectKnowledge.of(texts, known);
 			List<HostDirectives.Reference> named = preparation != null
 					? preparation.references()
 					: List.of();
@@ -1947,9 +1941,6 @@ public final class OpenProject {
 								generation, lines, snapshot, entry, builtins));
 					}
 					return;
-				}
-				if (built != null) {
-					knowledge = built;
 				}
 				used = Collections.unmodifiableList(read);
 				references = named;
@@ -2191,11 +2182,13 @@ public final class OpenProject {
 	}
 
 	/**
-	 * Return what the last build of what runs knows of the text of path,
-	 * or null where it did not read it; see {@link ProjectKnowledge#of}.
+	 * Return what file declares outside of functions, and its macros, as
+	 * the programs that compile the file shown compile it, when they
+	 * were last read; see {@link #scope}. None for a file they do not
+	 * compile.
 	 */
-	public Knowledge knowledge(ProjectPath path) {
-		return knowledge.of(path);
+	public List<Knowledge.Symbol> declared(ProjectPath file) {
+		return included.declared(file);
 	}
 
 	/**
@@ -2213,14 +2206,19 @@ public final class OpenProject {
 	}
 
 	/**
-	 * Return what the file at path sees of the other files of the last
-	 * build of what runs: the names the files it includes declare, and
-	 * what a word refers to there. It answers for the last build at the
-	 * moment it is asked, on the thread the project is used on; a file
-	 * the build did not read sees nothing. A file that is renamed, or
-	 * moved with a folder above it, stays the file that is asked about.
+	 * Return what the file at path sees of the other files: the names
+	 * the files it includes declare, and what a word refers to there,
+	 * as {@link IncludedNames} tells. They are read, when the scope is
+	 * asked to read, from the texts as they are then, whether or not
+	 * they can run: the programs of what runs if one compiles path,
+	 * else path's own, as Run this file would prepare it, with builtins.
+	 * It answers from the last reading at the moment it is asked, on
+	 * the thread the project is used on. The project reads again by
+	 * itself when it looked for changes made elsewhere, renamed a file
+	 * or what runs changed. A file that is renamed, or moved with a
+	 * folder above it, stays the file that is asked about.
 	 */
-	public Knowledge.Scope scope(ProjectPath path) {
+	public Knowledge.Scope scope(ProjectPath path, Builtins builtins) {
 		return new Knowledge.Scope() {
 			private ProjectPath at = path;
 			private int heard = moves;
@@ -2243,24 +2241,62 @@ public final class OpenProject {
 
 			@Override
 			public List<String> names() {
-				return knowledge.names(path());
+				return included.names(path());
 			}
 
 			@Override
 			public List<Knowledge.Symbol> find(CharSequence word) {
-				return knowledge.find(path(), word);
+				return included.find(path(), word);
 			}
 
 			@Override
 			public List<Knowledge.Symbol> declarations() {
-				return knowledge.declarations(path());
+				return included.declarations(path());
 			}
 
 			@Override
 			public int line(Knowledge.Symbol symbol) {
-				return knowledge.line(symbol);
+				return included.line(symbol);
+			}
+
+			@Override
+			public void read(Runnable heard) {
+				reading = () -> OpenProject.this.read(path(), builtins, heard);
+				reading.run();
 			}
 		};
+	}
+
+	// Reads what path sees of the files around it from the texts now on
+	// the worker; heard runs once it is what the scope answers. A
+	// reading asked later makes this one end before it reads.
+	private void read(ProjectPath path, Builtins builtins, Runnable heard) {
+		int asked = ++readings;
+		ProjectPath entry = running;
+		Edited edited = new Edited(snapshot(), journaled());
+		worker.execute(() -> {
+			if (asked != readings) {
+				return;
+			}
+			trees = BuiltTrees.of(entry == null ? List.of() : Preparation
+					.programs(edited, entry, ProjectLimits.DEFAULT, builtins),
+					trees);
+			// Of no build: Go to definition prepares its own.
+			treesAt = -1;
+			IncludedNames read = IncludedNames.of(trees, path);
+			if (read == null) {
+				aside = BuiltTrees.of(Preparation.programs(edited, path,
+						ProjectLimits.DEFAULT, builtins), aside);
+				read = IncludedNames.of(aside, path);
+			}
+			IncludedNames names = read != null ? read : IncludedNames.NONE;
+			main.execute(() -> {
+				if (asked == readings) {
+					included = names;
+					heard.run();
+				}
+			});
+		});
 	}
 
 	/**
@@ -2511,6 +2547,10 @@ public final class OpenProject {
 				if (document.revision() != revision) {
 					revision = document.revision();
 					++generation;
+					// The file shown asks itself after its analysis.
+					if (!record.path.equals(shown)) {
+						reading.run();
+					}
 					// Clean again, it is dropped first; not while its
 					// listeners are called.
 					if (!document.isModified()) {
@@ -2933,6 +2973,8 @@ public final class OpenProject {
 					++this.generation;
 				}
 				changed();
+				// The last reading again, of what runs now.
+				reading.run();
 				then.run();
 			});
 		});

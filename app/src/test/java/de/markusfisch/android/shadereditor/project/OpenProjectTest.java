@@ -399,7 +399,8 @@ public class OpenProjectTest {
 		assertNull(destination.text("big.glsl"));
 	}
 
-	// What a file sees of the others is what the last build read.
+	// What a file sees of the others is read from the texts as they
+	// are, after each analysis of the file shown: no build is asked for.
 	@Test
 	public void aFileSeesTheNamesOfTheFilesItIncludes() throws IOException {
 		write("main.frag", "#include \"lib/common.glsl\"\n" + SHADER);
@@ -407,24 +408,108 @@ public class OpenProjectTest {
 				"{ return x * 0.5; }\n");
 		OpenProject project = open();
 		shown(project, "main.frag");
-		Knowledge.Scope scope = project.scope(path("main.frag"));
-		// Nothing is built yet.
+		Knowledge.Scope scope = scope(project, "main.frag");
+		// Nothing is read yet.
 		assertEquals(List.of(), scope.names());
 
-		prepare(project);
+		read(scope);
 		assertEquals(List.of("half"), scope.names());
 		Knowledge.Symbol half = scope.find("half").get(0);
 		assertEquals("lib/common.glsl", half.file());
 		assertEquals("float half(float x)", half.detail());
 		assertEquals("Half of x.", half.documentation());
-		assertEquals(List.of(), project.scope(path("lib/common.glsl"))
-				.names());
+		assertEquals(1, scope.line(half));
+		assertEquals(List.of(half), scope.declarations());
+		assertEquals(List.of(half), project.declared(path("lib/common.glsl")));
+		Knowledge.Scope lib = scope(project, "lib/common.glsl");
+		read(lib);
+		assertEquals(List.of(), lib.names());
 
-		// The text of an edit is what the next build reads.
+		// The text of an edit, unsaved and not built, is what the next
+		// reading reads.
 		edit(project, document(project, "lib/common.glsl"),
 				"float third(float x) { return x / 3.0; }\n");
-		prepare(project);
+		read(scope);
 		assertEquals(List.of("third"), scope.names());
+		assertEquals(List.of(), project.used());
+	}
+
+	// The macros of the file that includes, as its document has them
+	// unsaved, decide what the included file declares at once.
+	@Test
+	public void anUnsavedDefineDecidesWhatAnIncludeDeclares()
+			throws IOException {
+		String lib = "#if QUALITY > 1\nfloat hq(float x) { return x; }\n" +
+				"#else\nfloat lq(float x) { return x; }\n#endif\n";
+		write("main.frag", "#define QUALITY 2\n#include \"lib.glsl\"\n" +
+				SHADER);
+		write("lib.glsl", lib);
+		OpenProject project = open();
+		Document main = shown(project, "main.frag");
+		Knowledge.Scope scope = scope(project, "main.frag");
+		read(scope);
+		assertEquals(List.of("hq"), scope.names());
+		assertEquals(List.of(), scope.find("lq"));
+
+		main.replace(0, "#define QUALITY 2".length(),
+				Text.of("#define QUALITY 0"));
+		read(scope);
+		assertEquals(List.of("lq"), scope.names());
+		assertEquals(List.of(), scope.find("hq"));
+		// The included file, shown, finds what its includer declares.
+		Knowledge.Scope included = scope(project, "lib.glsl");
+		read(included);
+		assertEquals("main.frag", included.find("main").get(0).file());
+	}
+
+	// What runs is read while it cannot run, as a line names a file
+	// that is not there yet.
+	@Test
+	public void whatCannotRunIsReadAllTheSame() throws IOException {
+		write("main.frag", "#include \"lib.glsl\"\n" + SHADER);
+		write("lib.glsl", "float noise(float x) { return x; }\n");
+		OpenProject project = open();
+		Document main = shown(project, "main.frag");
+		Knowledge.Scope scope = scope(project, "main.frag");
+		main.replace(0, 0, Text.of("#include \"li\n"));
+		read(scope);
+		assertNull(prepare(project).plan());
+		assertEquals(List.of("noise"), scope.names());
+	}
+
+	// A file saved elsewhere is read when the project looks for changes;
+	// a file that runs, chosen, is read without being asked.
+	@Test
+	public void readsAgainWhatChangedElsewhereAndWhatRuns()
+			throws IOException {
+		write("main.frag", "#include \"lib.glsl\"\n" + SHADER);
+		write("other.frag", "#define OTHER\n#include \"lib.glsl\"\n" +
+				SHADER);
+		write("lib.glsl", "float noise;\n#ifdef OTHER\nfloat other;\n" +
+				"#endif\n");
+		OpenProject project = open();
+		shown(project, "lib.glsl");
+		Knowledge.Scope scope = scope(project, "lib.glsl");
+		int[] heard = {0};
+		scope.read(() -> ++heard[0]);
+		settle();
+		assertEquals(1, heard[0]);
+		assertEquals(List.of("noise"), names(project.declared(
+				path("lib.glsl"))));
+
+		write("lib.glsl", "float noise;\nfloat saved;\n");
+		refresh(project);
+		assertEquals(2, heard[0]);
+		assertEquals(List.of("noise", "saved"), names(project.declared(
+				path("lib.glsl"))));
+
+		write("lib.glsl", "float noise;\n#ifdef OTHER\nfloat other;\n" +
+				"#endif\n");
+		refresh(project);
+		project.runThisFile(path("other.frag"));
+		settle();
+		assertEquals(List.of("noise", "other"), names(project.declared(
+				path("lib.glsl"))));
 	}
 
 	// Go to lists every declaration of a big include on its line, more
@@ -440,9 +525,10 @@ public class OpenProjectTest {
 		write("lib/big.glsl", lib.toString());
 		OpenProject project = open();
 		shown(project, "main.frag");
-		prepare(project);
+		Knowledge.Scope scope = scope(project, "main.frag");
+		read(scope);
 		List<GoToSheet.Row> rows = GoToSheet.outline(GlslKnowledge.of(main),
-				Text.of(main), project.scope(path("main.frag")), "");
+				Text.of(main), scope, "");
 		int at = rows.indexOf(new GoToSheet.Row(GoToSheet.Row.Kind.HEADING,
 				"lib/big.glsl", "lib/big.glsl", "", -1));
 		assertEquals(2001, rows.size() - at - 1);
@@ -462,41 +548,151 @@ public class OpenProjectTest {
 		OpenProject project = open();
 		shown(project, "main.frag");
 		project.runThisFile(path("main.frag"));
-		Knowledge.Scope scope = project.scope(path("main.frag"));
-		prepare(project);
+		Knowledge.Scope scope = scope(project, "main.frag");
+		read(scope);
 		assertEquals(List.of("half"), scope.names());
 
 		OpenProject.Moved moved = await(done -> project.rename(
 				path("main.frag"), path("image.frag"), done));
 		assertTrue(moved instanceof OpenProject.Renamed);
-		prepare(project);
 		assertEquals(List.of("half"), scope.names());
 		assertEquals("lib/common.glsl", scope.find("half").get(0).file());
 		// What is asked for the old path sees nothing, as before.
-		assertEquals(List.of(), project.scope(path("main.frag")).names());
+		assertEquals(List.of(), scope(project, "main.frag").names());
 	}
 
-	// A build for tuning has one number replaced: what the files know
-	// of each other stays as the build before it left it.
+	// A build, also one for tuning, reads nothing for what files see of
+	// each other: it stays as the last reading left it.
 	@Test
-	public void aBuildForTuningLeavesWhatFilesKnowOfEachOther()
+	public void aBuildLeavesWhatFilesKnowOfEachOther()
 			throws IOException {
 		write("main.frag", "#include \"lib/common.glsl\"\n" + SHADER);
 		write("lib/common.glsl", "float half(float x) { return x * 0.5; }\n");
 		OpenProject project = open();
 		shown(project, "main.frag");
-		Knowledge.Scope scope = project.scope(path("main.frag"));
-		prepare(project);
+		Knowledge.Scope scope = scope(project, "main.frag");
+		read(scope);
 		List<String> names = scope.names();
 		assertEquals(List.of("half"), names);
 
+		prepare(project);
 		int at = ("#include \"lib/common.glsl\"\n" + SHADER).indexOf("1.0");
 		OpenProject.Build tuned = await(done -> project.prepare(
 				BuiltinNames.ALL, List.of(new OpenProject.Replacement(
 						path("main.frag"), at, at + 3, "se_tune0")), done));
 		assertTrue(tuned.preparation().temporary());
-		// The same list: nothing was read again.
 		assertSame(names, scope.names());
+	}
+
+	// Go to definition answers from a build's programs: a reading of
+	// the same texts, which takes what cannot be put together too, does
+	// not change its answer.
+	@Test
+	public void goToDefinitionIsTheSameAfterAReading() throws IOException {
+		write("main.frag", "#include \"lib.glsl\"\n#include \"gone.glsl\"\n" +
+				"void main() { gl_FragColor = vec4(shade()); }\n");
+		write("lib.glsl", "float shade() { return 1.0; }\n");
+		OpenProject project = open();
+		shown(project, "main.frag");
+		BuiltTrees.Definition first = await(done -> project.definition(
+				BuiltinNames.ALL, path("main.frag"), 2, 34, done));
+		assertNull(first);
+		read(scope(project, "main.frag"));
+		BuiltTrees.Definition second = await(done -> project.definition(
+				BuiltinNames.ALL, path("main.frag"), 2, 34, done));
+		assertNull(second);
+	}
+
+	// A reading of a file that what runs does not compile leaves Go to
+	// definition of what runs as it was.
+	@Test
+	public void aReadingOfAnotherShaderLeavesGoToDefinition()
+			throws IOException {
+		write("main.frag", "#include \"lib.glsl\"\n" +
+				"void main() { gl_FragColor = vec4(shade()); }\n");
+		write("lib.glsl", "float shade() { return 1.0; }\n");
+		write("other.frag", "float shade() { return 2.0; }\n" +
+				"void main() { gl_FragColor = vec4(shade()); }\n");
+		OpenProject project = open();
+		project.runThisFile(path("main.frag"));
+		settle();
+		shown(project, "other.frag");
+		assertNotNull(prepare(project).plan());
+		read(scope(project, "other.frag"));
+		BuiltTrees.Definition definition = await(done -> project.definition(
+				BuiltinNames.ALL, path("main.frag"), 1, 34, done));
+		assertEquals(List.of(new BuiltTrees.Place(path("lib.glsl"), 0, 6, 11,
+				"float shade() { return 1.0; }")), definition.places());
+	}
+
+	// A shader that does not run, shown, is read on its own.
+	@Test
+	public void aFileWhatRunsDoesNotCompileIsReadOnItsOwn()
+			throws IOException {
+		write("main.frag", SHADER);
+		write("other.frag", "#include \"lib.glsl\"\n" + SHADER);
+		write("lib.glsl", "float noise;\n");
+		OpenProject project = open();
+		shown(project, "other.frag");
+		assertEquals(path("main.frag"), project.running());
+		Knowledge.Scope scope = scope(project, "other.frag");
+		read(scope);
+		assertEquals(List.of("noise"), scope.names());
+	}
+
+	// The unsaved text of a file not in memory is its journal's.
+	@Test
+	public void aReadingTakesTheJournalOfAFileNotInMemory()
+			throws IOException {
+		write("main.frag", "#include \"lib.glsl\"\n" + SHADER);
+		write("lib.glsl", "float stored;\n");
+		OpenProject before = open();
+		edit(before, document(before, "lib.glsl"), "float unsaved;\n");
+		flush(before);
+		OpenProject project = open();
+		assertNull(project.document(path("lib.glsl")));
+		shown(project, "main.frag");
+		Knowledge.Scope scope = scope(project, "main.frag");
+		read(scope);
+		assertEquals(List.of("unsaved"), scope.names());
+	}
+
+	// An include renamed, and the line naming it changed in the file
+	// shown before the worker read what the rename asked: what it
+	// declares is still seen, under its new name.
+	@Test
+	public void aRenamedIncludeStillDeclaresItsNames() throws IOException {
+		write("main.frag", "#include \"lib.glsl\"\n" + SHADER);
+		write("lib.glsl", "float half(float x) { return x * 0.5; }\n");
+		OpenProject project = open();
+		Document main = shown(project, "main.frag");
+		Knowledge.Scope scope = scope(project, "main.frag");
+		read(scope);
+		project.rename(path("lib.glsl"), path("noise.glsl"), moved -> {
+			main.replace(0, "#include \"lib.glsl\"".length(),
+					Text.of("#include \"noise.glsl\""));
+			scope.read(() -> {
+			});
+		});
+		settle();
+		assertEquals(List.of("half"), scope.names());
+		assertEquals("noise.glsl", scope.find("half").get(0).file());
+	}
+
+	// An edit of another file's document, as a rename of the include
+	// alone makes, is read without a key in the file shown.
+	@Test
+	public void anEditOfAnotherDocumentIsRead() throws IOException {
+		write("main.frag", "#include \"lib.glsl\"\n" + SHADER);
+		write("lib.glsl", "float half(float x) { return x * 0.5; }\n");
+		OpenProject project = open();
+		shown(project, "main.frag");
+		Knowledge.Scope scope = scope(project, "main.frag");
+		read(scope);
+		edit(project, document(project, "lib.glsl"),
+				"float halve(float x) { return x * 0.5; }\n");
+		settle();
+		assertEquals(List.of("halve"), scope.names());
 	}
 
 	@Test
@@ -4779,6 +4975,26 @@ public class OpenProjectTest {
 
 	private Set<ProjectPath> refresh(OpenProject project) {
 		return await(project::refresh);
+	}
+
+	private static Knowledge.Scope scope(OpenProject project, String path) {
+		return project.scope(path(path), BuiltinNames.ALL);
+	}
+
+	// Read what scope sees, as the editor asks after an analysis.
+	private void read(Knowledge.Scope scope) {
+		boolean[] heard = {false};
+		scope.read(() -> heard[0] = true);
+		settle();
+		assertTrue(heard[0]);
+	}
+
+	private static List<String> names(List<Knowledge.Symbol> symbols) {
+		List<String> names = new ArrayList<>();
+		for (Knowledge.Symbol symbol : symbols) {
+			names.add(symbol.name());
+		}
+		return names;
 	}
 
 	private Preparation prepare(OpenProject project) {

@@ -91,9 +91,30 @@ public final class GlslKnowledge implements Knowledge {
 	 * all of the tree, so not on the main thread for a long text.
 	 */
 	public static GlslKnowledge of(ShaderTree tree, String text) {
-		Reader reader = new Reader(text);
+		Reader reader = new Reader(text, new int[0]);
 		tree.declarations(reader);
 		return new GlslKnowledge(tree, text, reader);
+	}
+
+	/**
+	 * Return what {@link #symbols} has for tree and nothing else, for a
+	 * text put together of parts that start at the offsets parts holds:
+	 * a comment of one part belongs to no declaration of the next. text
+	 * may have another character than the tree's in a comment or a
+	 * detail, as one the compiler cannot read.
+	 */
+	public static List<Symbol> outline(ShaderTree tree, CharSequence text,
+			int[] parts) {
+		Reader reader = new Reader(text.toString(), parts);
+		tree.declarations(reader);
+		List<Symbol> symbols = new ArrayList<>();
+		for (Draft draft : reader.drafts) {
+			if (draft.outline) {
+				symbols.add(draft.symbol());
+			}
+		}
+		Collections.sort(symbols, (a, b) -> Integer.compare(a.from(), b.from()));
+		return symbols;
 	}
 
 	/** Return the knowledge of a text, see {@link #of(ShaderTree, String)}. */
@@ -245,6 +266,8 @@ public final class GlslKnowledge implements Knowledge {
 	 */
 	private static final class Reader implements ShaderTree.Declarations {
 		final String text;
+		// Where the parts of the text start.
+		final int[] parts;
 		final List<Draft> drafts = new ArrayList<>();
 		final List<Symbol> links = new ArrayList<>();
 		// Where the compiler sees each declaration from and up to, by
@@ -267,8 +290,9 @@ public final class GlslKnowledge implements Knowledge {
 		private int statement = -1;
 		private int declarator;
 
-		Reader(String text) {
+		Reader(String text, int[] parts) {
 			this.text = text;
+			this.parts = parts;
 		}
 
 		@Override
@@ -528,6 +552,9 @@ public final class GlslKnowledge implements Knowledge {
 			int line = text.lastIndexOf('\n', from - 1) + 1;
 			int behind = text.indexOf('\n', gap);
 			int top = gap == 0 ? 0 : behind < 0 ? Integer.MAX_VALUE : behind + 1;
+			int part = Arrays.binarySearch(parts, line);
+			part = part >= 0 ? part : -part - 2;
+			top = Math.max(top, part >= 0 ? parts[part] : 0);
 			StringBuilder sb = new StringBuilder();
 			if (top <= line && text.substring(line, from).trim().isEmpty()) {
 				List<int[]> comments = new ArrayList<>();

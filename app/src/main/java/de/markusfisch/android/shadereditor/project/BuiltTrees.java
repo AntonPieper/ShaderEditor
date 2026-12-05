@@ -12,8 +12,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.concurrent.atomic.AtomicReference;
 
 import de.markusfisch.android.shadereditor.project.legacy.LegacyShaderConverter;
+import de.markusfisch.android.shadereditor.syntax.GlslKnowledge;
+import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.tree.ShaderTree;
 import de.markusfisch.android.shadereditor.tree.ShaderTree.Meaning;
 
@@ -109,11 +112,12 @@ public final class BuiltTrees {
 	}
 
 	// The compiled lines of a program that are surely not compiled, where
-	// its first error is (ShaderTree.firstError), and the token a ';' is
-	// missing behind (ShaderTree.missingSemicolon).
-	private record Program(RenderPlan.Program plan, CompiledSource compiled,
+	// its first error is (ShaderTree.firstError), the token a ';' is
+	// missing behind (ShaderTree.missingSemicolon), and what it declares,
+	// read when first asked for.
+	record Program(RenderPlan.Program plan, CompiledSource compiled,
 			ShaderTree tree, int[] lineStarts, BitSet off, int[] error,
-			int[] semicolon) {
+			int[] semicolon, AtomicReference<Map<Place, Knowledge.Symbol>> outline) {
 		// Compiled line n as it is written in its file. The engine's
 		// own lines stand behind the head.
 		String written(int n) {
@@ -140,6 +144,47 @@ public final class BuiltTrees {
 							lineStarts[n]), written);
 		}
 
+		// What it declares outside of functions and its macros, by where
+		// each name is written, in the order of its text, but those of
+		// lines the engine wrote; the offsets of a symbol are of the
+		// compiled text. Its detail and comment are as written, where the
+		// compiled text has spaces; and of a file's comments none goes
+		// to a declaration of the file that includes it.
+		Map<Place, Knowledge.Symbol> declared() {
+			Map<Place, Knowledge.Symbol> found = outline.get();
+			if (found != null) {
+				return found;
+			}
+			String compiledText = compiled.text();
+			StringBuilder text = new StringBuilder(compiledText.length());
+			List<SourceLocation> origins = compiled.sourceMap().lines();
+			int[] parts = new int[origins.size()];
+			int count = 0;
+			for (int n = 0; n < origins.size(); ++n) {
+				SourceLocation at = origins.get(n);
+				SourceLocation before = n > 0 ? origins.get(n - 1) : null;
+				if (at.isGenerated() || before == null || before.isGenerated() ||
+						!before.file().equals(at.file()) ||
+						before.line() + 1 != at.line()) {
+					parts[count++] = lineStarts[n];
+				}
+				int start = lineStarts[n], end = lineStarts[n + 1] - 1;
+				if (!at.isGenerated() && written(n).length() == end - start) {
+					text.append(written(n)).append('\n');
+				} else {
+					text.append(compiledText, start, end + 1);
+				}
+			}
+			found = new LinkedHashMap<>();
+			for (Knowledge.Symbol symbol : GlslKnowledge.outline(tree, text,
+					Arrays.copyOf(parts, count))) {
+				found.put(place(symbol.start(), symbol.end()), symbol);
+			}
+			found.remove(null);
+			outline.set(found);
+			return found;
+		}
+
 		// Adds what each place of word in its files means here; those
 		// in lines the engine wrote under null.
 		void index(String word, Map<Place, Told> index) {
@@ -157,7 +202,7 @@ public final class BuiltTrees {
 		}
 	}
 
-	private final List<Program> programs = new ArrayList<>();
+	final List<Program> programs = new ArrayList<>();
 
 	private BuiltTrees() {
 	}
@@ -169,8 +214,14 @@ public final class BuiltTrees {
 	 * a time.
 	 */
 	public static BuiltTrees of(RenderPlan plan, BuiltTrees before) {
+		return of(plan.programs(), before);
+	}
+
+	/** As {@link #of(RenderPlan, BuiltTrees)}, of programs. */
+	public static BuiltTrees of(List<RenderPlan.Program> programs,
+			BuiltTrees before) {
 		BuiltTrees built = new BuiltTrees();
-		for (RenderPlan.Program program : plan.programs()) {
+		for (RenderPlan.Program program : programs) {
 			Program old = null;
 			for (int i = 0; before != null && i < before.programs.size(); ++i) {
 				Program was = before.programs.get(i);
@@ -184,7 +235,9 @@ public final class BuiltTrees {
 			CompiledSource compiled = CompiledSource.of(program.lines(),
 					program.head(), program.sourceMap());
 			String text = compiled.text();
-			// A text that did not change keeps its tree as it is.
+			// A text that did not change keeps its tree as it is; not
+			// what it declares, whose files, lines and comments the
+			// compiled text does not hold.
 			boolean same = old != null && old.compiled.text().equals(text);
 			ShaderTree tree = same ? old.tree : old == null
 					? ShaderTree.read(text) : old.tree.edit(text);
@@ -192,7 +245,8 @@ public final class BuiltTrees {
 					same ? old.lineStarts : lineStarts(text),
 					same ? old.off : tree.offLines(),
 					same ? old.error : tree.firstError(),
-					same ? old.semicolon : tree.missingSemicolon()));
+					same ? old.semicolon : tree.missingSemicolon(),
+					new AtomicReference<>()));
 		}
 		return built;
 	}

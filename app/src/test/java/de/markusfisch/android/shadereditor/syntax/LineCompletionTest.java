@@ -5,7 +5,6 @@ import static org.junit.Assert.assertEquals;
 import org.junit.Test;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -14,7 +13,8 @@ import de.markusfisch.android.shadereditor.editor.AnalysisScheduler;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.LineStyles;
 import de.markusfisch.android.shadereditor.editor.Text;
-import de.markusfisch.android.shadereditor.project.ProjectKnowledge;
+import de.markusfisch.android.shadereditor.project.IncludedNames;
+import de.markusfisch.android.shadereditor.project.IncludedNamesTest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.tree.RawLine;
 
@@ -128,12 +128,9 @@ public class LineCompletionTest {
 				"#include \"lib.glsl\"\n#if ENABLE_FOG\nfloat zzFog;\n" +
 				"#endif\nvoid main() { color = vec4(zz); }\n";
 		ProjectPath main = ProjectPath.parse("main.frag").value();
-		List<String> extra = ProjectKnowledge.of(Map.of(main,
-				text.getBytes(StandardCharsets.UTF_8),
-				ProjectPath.parse("lib.glsl").value(),
-				"#define ENABLE_FOG 1\nfloat zzImported;\n".getBytes(
-						StandardCharsets.UTF_8)), ProjectKnowledge.NONE).names(
-				main);
+		List<String> extra = IncludedNamesTest.read("main.frag",
+				"main.frag", text, "lib.glsl",
+				"#define ENABLE_FOG 1\nfloat zzImported;\n").names(main);
 		int caret = text.indexOf("zz)") + 2;
 		assertEquals(List.of("zzFog", "zzImported"), strip(text, caret,
 				read(text), Syntax.CURRENT, extra));
@@ -313,14 +310,11 @@ public class LineCompletionTest {
 				"\tcolor.xy = zzMix(1.).x;\n" +
 				"\tmix(l.zzColour, sun().power, \n}\n";
 		ProjectPath main = ProjectPath.parse("main.frag").value();
-		ProjectKnowledge knowledge = ProjectKnowledge.of(Map.of(main,
-				text.getBytes(StandardCharsets.UTF_8),
-				ProjectPath.parse("lib.glsl").value(),
-				("struct Light { vec3 zzColour; float power; };\n" +
+		IncludedNames knowledge = IncludedNamesTest.read("main.frag",
+				"main.frag", text, "lib.glsl",
+				"struct Light { vec3 zzColour; float power; };\n" +
 						"Light sun() { return Light(vec3(1.), 1.); }\n" +
-						"vec2 zzMix(float a) { return vec2(a); }\n")
-						.getBytes(StandardCharsets.UTF_8)),
-				ProjectKnowledge.NONE);
+						"vec2 zzMix(float a) { return vec2(a); }\n");
 		Knowledge.Scope outside = new Knowledge.Scope() {
 			@Override
 			public List<String> names() {
