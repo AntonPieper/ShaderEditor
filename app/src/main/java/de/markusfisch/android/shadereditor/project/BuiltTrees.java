@@ -408,6 +408,18 @@ public final class BuiltTrees implements BuiltLines {
 		return found;
 	}
 
+	/** Whether a program compiles a line of file. */
+	public boolean compiles(ProjectPath file) {
+		for (Program program : programs) {
+			for (SourceLocation origin : program.compiled.sourceMap().lines()) {
+				if (file.equals(origin.file())) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
 	/**
 	 * Return what the name means that is written in a 0-based line of
 	 * file at column.
