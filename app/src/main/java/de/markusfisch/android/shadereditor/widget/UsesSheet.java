@@ -302,6 +302,7 @@ public final class UsesSheet {
 	public void show(@NonNull Content content) {
 		boolean again = this.content != null &&
 				this.content.word().equals(content.word());
+		boolean top = leftBy(this.content, content);
 		this.content = content;
 		Context context = view.getContext();
 		Resources res = context.getResources();
@@ -367,9 +368,22 @@ public final class UsesSheet {
 			checkName();
 		} else {
 			setRenaming(false);
+			if (top) {
+				list.scrollToPosition(0);
+			}
 			word.post(() -> word.performAccessibilityAction(
 					AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null));
 		}
+	}
+
+	/**
+	 * Return whether now lists first the places a rename of the word of
+	 * was left, which the sheet then starts with.
+	 */
+	static boolean leftBy(@Nullable Content was, @NonNull Content now) {
+		return was != null && !now.groups().isEmpty() &&
+				now.groups().get(0).kind() == Group.Kind.LEFT &&
+				now.groups().get(0).name().equals(was.word());
 	}
 
 	/**

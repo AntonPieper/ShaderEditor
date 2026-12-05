@@ -1,8 +1,17 @@
 package de.markusfisch.android.shadereditor.widget;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+
+import de.markusfisch.android.shadereditor.editor.WordPlaces.Group;
+import de.markusfisch.android.shadereditor.editor.WordPlaces.Place;
 
 public class UsesSheetTest {
 	@Test
@@ -59,5 +68,40 @@ public class UsesSheetTest {
 				name.length(), 32);
 		assertEquals(name + "…", cut.text());
 		assertEquals(0, cut.at());
+	}
+
+	@Test
+	public void aRenameThatLeftPlacesStartsAtThem() {
+		UsesSheet.Content radius = content("radius", null);
+		UsesSheet.Content size = content("size", "radius");
+		assertTrue(UsesSheet.leftBy(radius, size));
+	}
+
+	@Test
+	public void otherListingsKeepWhereTheyWere() {
+		UsesSheet.Content radius = content("radius", null);
+		UsesSheet.Content size = content("size", "radius");
+		// Opened, as after a rotation.
+		assertFalse(UsesSheet.leftBy(null, size));
+		// A rename that left nothing.
+		assertFalse(UsesSheet.leftBy(radius, content("size", null)));
+		// The left place renamed, or the same word found again.
+		assertFalse(UsesSheet.leftBy(size, size));
+		// Undone.
+		assertFalse(UsesSheet.leftBy(size, radius));
+		// Undone, a second rename: the left group is the first one's.
+		assertFalse(UsesSheet.leftBy(content("big", "size"), size));
+	}
+
+	private static UsesSheet.Content content(String word, String left) {
+		List<Group> groups = new ArrayList<>();
+		if (left != null) {
+			groups.add(new Group(Group.Kind.LEFT, left, List.of(
+					new Place("a.frag", 40, 11, 6, "float " + left, false))));
+		}
+		groups.add(new Group(Group.Kind.FUNCTION, word, List.of(
+				new Place("a.frag", 20, 7, 6, "float " + word, false))));
+		return new UsesSheet.Content(word, "a.frag", groups, 0, false, true,
+				null, Set.of(), null);
 	}
 }
