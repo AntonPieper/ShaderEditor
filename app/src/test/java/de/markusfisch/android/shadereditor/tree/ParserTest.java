@@ -194,10 +194,10 @@ public class ParserTest {
 		}
 		assertCovered(new Whole("(".repeat(5000) + "{".repeat(5000) + "-".repeat(5000)));
 		assertCovered(new Whole("void f(){" + "if(a)".repeat(5000) + "x;}"));
-		// What looks for a function's head looks a bounded way.
-		long start = System.nanoTime();
 		assertCovered(new Whole("x ( a b ".repeat(60000)));
-		assertTrue(System.nanoTime() - start < 2_000_000_000L);
+		// What looks for a function's head looks a bounded way: as
+		// many items looked at the end of a text four times as long.
+		assertEquals(lookedAtTheEnd(2000), lookedAtTheEnd(8000));
 		for (int statements = 0; statements < 300; ++statements) {
 			assertCovered(new Whole("void f(){" + "{x;}".repeat(statements) + "}"));
 		}
@@ -368,6 +368,13 @@ public class ParserTest {
 	}
 
 	// Every compiled token is in exactly the items, in order.
+	// Each "b x (" is looked at as a head, and each "uniform" starts
+	// an item.
+	private static int lookedAtTheEnd(int heads) {
+		Parser parser = new Whole("x ( a b x ( uniform ".repeat(heads)).parser;
+		return parser.items.size / 3 - parser.settled;
+	}
+
 	private static void assertCovered(Whole whole) {
 		int at = 0;
 		for (int i = 0; i < whole.piece.items.length; i += 3) {

@@ -34,7 +34,7 @@ public final class PassRail {
 	public static final float TEXT = 56;
 	// A search that tries more complete assignments stops with the best
 	// so far; real shaders stay far below.
-	private static final int MOST_TRIES = 50000;
+	static final int MOST_TRIES = 50000;
 
 	/**
 	 * A read: reader reads producer, its last frame or not. A first
@@ -140,6 +140,13 @@ public final class PassRail {
 	@NonNull
 	public static Layout layout(@NonNull boolean[] first,
 			@NonNull List<Read> reads, int selected) {
+		return layout(first, reads, selected, new int[1]);
+	}
+
+	// tries[0] is set to how many complete assignments the search tried.
+	@NonNull
+	static Layout layout(@NonNull boolean[] first, @NonNull List<Read> reads,
+			int selected, @NonNull int[] tries) {
 		int rows = first.length;
 		var distinct = new ArrayList<Read>();
 		for (var read : reads) {
@@ -189,6 +196,7 @@ public final class PassRail {
 		}
 		var search = new Search(first, distinct, laneReads);
 		int[] lanes = search.best();
+		tries[0] = search.tries;
 		// Renumbered from the inside, with no empty lane between.
 		int used = 0;
 		var renumbered = new int[lanes.length];

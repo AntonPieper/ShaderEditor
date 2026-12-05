@@ -5,7 +5,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.security.SecureRandom;
@@ -117,7 +116,7 @@ public final class ProjectSessions {
 		}
 		do {
 			id = newId();
-		} while (new File(root, id).exists());
+		} while (disk.exists(new File(root, id)));
 		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
 		try (DataOutputStream out = new DataOutputStream(bytes)) {
 			out.writeInt(MAGIC);
@@ -154,7 +153,7 @@ public final class ProjectSessions {
 
 	/** Return the id of the session of locator, or null when none. */
 	public synchronized String find(Locator locator) {
-		String[] names = root.list();
+		String[] names = disk.names(root);
 		if (names != null) {
 			for (String name : names) {
 				if (locator.equals(locator(name))) {
@@ -168,10 +167,10 @@ public final class ProjectSessions {
 	/** Return the locator of session id, or null when there is none. */
 	public Locator locator(String id) {
 		File file = file(id, LOCATOR);
-		if (file == null || !file.isFile()) {
+		if (file == null || !disk.isFile(file)) {
 			return null;
 		}
-		try (InputStream in = new FileInputStream(file)) {
+		try (InputStream in = disk.open(file)) {
 			byte[] data = new byte[small(file)];
 			new DataInputStream(in).readFully(data);
 			DataInputStream locator = new DataInputStream(
@@ -260,7 +259,7 @@ public final class ProjectSessions {
 	/** Return the recent projects, the one opened last first. */
 	public List<Recent> recent() {
 		List<Recent> recent = new ArrayList<>();
-		String[] names = root.list();
+		String[] names = disk.names(root);
 		if (names != null) {
 			for (String name : names) {
 				Recent session = recent(name);
@@ -282,10 +281,10 @@ public final class ProjectSessions {
 	public Recent recent(String id) {
 		File file = file(id, RECENT);
 		Locator locator = locator(id);
-		if (file == null || locator == null || !file.isFile()) {
+		if (file == null || locator == null || !disk.isFile(file)) {
 			return null;
 		}
-		try (InputStream in = new FileInputStream(file)) {
+		try (InputStream in = disk.open(file)) {
 			byte[] data = new byte[small(file)];
 			new DataInputStream(in).readFully(data);
 			DataInputStream recent = new DataInputStream(
@@ -366,11 +365,11 @@ public final class ProjectSessions {
 	 */
 	public String last() {
 		File file = new File(root, LAST);
-		if (!file.isFile()) {
+		if (!disk.isFile(file)) {
 			return null;
 		}
 		try (DataInputStream in = new DataInputStream(
-				new FileInputStream(file))) {
+				disk.open(file))) {
 			String id = in.readInt() == MAGIC ? in.readUTF() : null;
 			return locator(id) != null ? id : null;
 		} catch (IOException e) {
@@ -407,7 +406,7 @@ public final class ProjectSessions {
 	 */
 	public synchronized boolean remove(String id) {
 		File dir = file(id, null);
-		if (dir == null || !dir.exists()) {
+		if (dir == null || !disk.exists(dir)) {
 			return true;
 		}
 		if (id.equals(last()) && !setLast(null)) {
@@ -439,11 +438,11 @@ public final class ProjectSessions {
 		File dir;
 		try {
 			// Resolved, so a link inside is told apart and not followed.
-			dir = new File(root.getCanonicalFile(), id);
+			dir = new File(disk.canonical(root), id);
 		} catch (IOException e) {
 			return false;
 		}
-		if (!dir.exists()) {
+		if (!disk.exists(dir)) {
 			return true;
 		} else if (!isLink(dir) && !disk.delete(new File(dir, DRAFTS))) {
 			// It holds a file: unsaved text, for all that is known.
@@ -452,11 +451,11 @@ public final class ProjectSessions {
 		return delete(dir);
 	}
 
-	private static ProjectPath readPath(File file) {
-		if (file == null || !file.isFile()) {
+	private ProjectPath readPath(File file) {
+		if (file == null || !disk.isFile(file)) {
 			return null;
 		}
-		try (InputStream in = new FileInputStream(file)) {
+		try (InputStream in = disk.open(file)) {
 			byte[] data = new byte[small(file)];
 			new DataInputStream(in).readFully(data);
 			DataInputStream path = new DataInputStream(
@@ -500,8 +499,8 @@ public final class ProjectSessions {
 
 	// Return the length of file, which holds a few names: anything
 	// longer is not what was written here and is not read.
-	private static int small(File file) throws IOException {
-		long length = file.length();
+	private int small(File file) throws IOException {
+		long length = disk.length(file);
 		if (length > MAX_BYTES) {
 			throw new IOException("too large");
 		}
@@ -539,9 +538,10 @@ public final class ProjectSessions {
 		return disk.delete(file);
 	}
 
-	private static boolean isLink(File file) {
+	private boolean isLink(File file) {
 		try {
-			return DirectoryProjectFiles.isLink(file);
+			return !disk.exists(file) ||
+					!new File(disk.canonical(file)).equals(file);
 		} catch (IOException e) {
 			return true;
 		}

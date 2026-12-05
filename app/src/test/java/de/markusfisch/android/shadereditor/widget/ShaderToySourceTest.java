@@ -10,6 +10,7 @@ import org.junit.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.IntFunction;
 
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
@@ -44,17 +45,53 @@ public class ShaderToySourceTest {
 		assertFalse(ShaderToySource.needsConversion(""));
 	}
 
-	@Test(timeout = 1000)
+	// The check reads a line in time for its length, with or without
+	// an entry point: twice the line, at most twice the reading.
+	@Test
 	public void longLineWithoutEntryPoint() {
-		assertFalse(ShaderToySource.needsConversion(
-				"float x = " + "1.0 + ".repeat(10000) + "1.0;"));
+		assertLinear(n -> "float x = " + "1.0 + ".repeat(n) + "1.0;", false);
 	}
 
-	@Test(timeout = 1000)
+	@Test
 	public void longLineWithEntryPoint() {
-		assertTrue(ShaderToySource.needsConversion(
-				"void mainImage(out vec4 c, in vec2 p) { c = vec4(" +
-						"1.0 + ".repeat(10000) + "1.0); }"));
+		assertLinear(n -> "void mainImage(out vec4 c, in vec2 p) { c = vec4(" +
+				"1.0 + ".repeat(n) + "1.0); }", true);
+	}
+
+	private static void assertLinear(IntFunction<String> line,
+			boolean converts) {
+		long once = reads(line.apply(5000), converts);
+		long twice = reads(line.apply(10000), converts);
+		assertTrue(once + " then " + twice, twice <= 2 * once + 1000);
+	}
+
+	// How many chars needsConversion reads of text.
+	private static long reads(String text, boolean converts) {
+		long[] reads = {0};
+		CharSequence counted = new CharSequence() {
+			@Override
+			public int length() {
+				return text.length();
+			}
+
+			@Override
+			public char charAt(int index) {
+				++reads[0];
+				return text.charAt(index);
+			}
+
+			@Override
+			public CharSequence subSequence(int start, int end) {
+				return text.subSequence(start, end);
+			}
+
+			@Override
+			public String toString() {
+				return text;
+			}
+		};
+		assertEquals(converts, ShaderToySource.needsConversion(counted));
+		return reads[0];
 	}
 
 	@Test

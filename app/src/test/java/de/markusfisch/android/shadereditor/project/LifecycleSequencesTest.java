@@ -5,7 +5,6 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
-import static org.junit.Assume.assumeTrue;
 
 import org.junit.Assert;
 import org.junit.Before;
@@ -39,8 +38,9 @@ import de.markusfisch.android.shadereditor.project.ProjectSessions.Locator;
  * of the journal: once the timers fired and both threads are idle, the
  * journal holds the text, unless a write failed.
  *
- * The files of the journal are those of a {@link FaultyDisk}: in the
- * sequences that say so every single operation on them fails once,
+ * The files of the journal are those of a {@link FaultyDisk}, in
+ * memory but for one start: in the sequences that say so every single
+ * operation on them fails once,
  * goes on failing for a step, for the steps that follow or through the
  * next opening, in which the user then goes on, and the process dies
  * after every one; in the others one of them does one of these, by a
@@ -259,7 +259,10 @@ public class LifecycleSequencesTest {
 	private int sequences;
 	// The sequences run again with a failing operation or a death.
 	private int injected;
-	private final FaultyDisk disk = new FaultyDisk();
+	// The files of the sessions, in memory but in one test, and the
+	// same files where operations fail.
+	private Disk files;
+	private FaultyDisk disk;
 	// What did not hold, by what was told of it, with the first
 	// sequence it was told of and how many there were.
 	private final Map<String, String> broken = new java.util.TreeMap<>();
@@ -268,22 +271,42 @@ public class LifecycleSequencesTest {
 
 	@Before
 	public void setUp() throws IOException {
-		sessionsDir = temp.newFolder("sessions");
-		id = new ProjectSessions(sessionsDir).open(new Locator(
-				Kind.DIRECTORY, temp.newFolder("project").getPath()));
+		// Under a folder the device does not have, so that nothing
+		// written past the memory goes unseen.
+		use(new MemoryDisk(), new File(temp.getRoot(), "sessions"));
+	}
+
+	private void use(Disk files, File sessionsDir) throws IOException {
+		this.files = files;
+		disk = new FaultyDisk(files);
+		this.sessionsDir = sessionsDir;
+		id = sessions(files).open(new Locator(Kind.DIRECTORY,
+				temp.newFolder().getPath()));
 		drafts = new File(new File(sessionsDir, id), "drafts");
 		history = new File(new File(sessionsDir, id), "history");
-		assertTrue(drafts.mkdirs() && history.mkdirs());
-		// The disk fails by refusing to write; not for a superuser.
-		setWritable(false);
-		boolean refuses;
-		try {
-			refuses = !new File(drafts, "probe").createNewFile();
-		} catch (IOException e) {
-			refuses = true;
+		for (File dir : new File[]{drafts, history}) {
+			assertTrue(files.delete(files.temp(dir, "made", "")));
 		}
-		setWritable(true);
-		assumeTrue(refuses);
+	}
+
+	// Return the sessions, whose files are read and written through.
+	private ProjectSessions sessions(Disk through) {
+		ProjectSessions sessions = new ProjectSessions(sessionsDir);
+		sessions.disk = through;
+		return sessions;
+	}
+
+	// The same on the files of the device, with the start that takes a
+	// reload, its history and writes of the journal furthest in the
+	// fewest sequences: what holds in memory holds on files too.
+	@Test
+	public void filesOfTheDeviceDoWhatMemoryDoes() throws IOException {
+		use(Disk.REAL, temp.newFolder("sessions"));
+		sequences = 0;
+		explore(Start.TYPED_TWICE, new ArrayList<>());
+		assertEquals(told(), 0, broken.size());
+		assertEquals(Start.TYPED_TWICE.sequences, sequences);
+		assertEquals(40, injected);
 	}
 
 	@Test
@@ -370,14 +393,13 @@ public class LifecycleSequencesTest {
 				// app deleted, in a session whose process died.
 				disk.reset();
 				for (File dir : new File[]{drafts, history}) {
-					for (File file : dir.listFiles()) {
-						assertTrue(file.delete());
+					for (File file : files.list(dir)) {
+						assertTrue(files.delete(file));
 					}
 				}
 				MemoryProjectFiles store = new MemoryProjectFiles();
 				store.writable = true;
-				ProjectSessions sessions = new ProjectSessions(sessionsDir);
-				sessions.disk = disk;
+				ProjectSessions sessions = sessions(disk);
 				Steps steps = new Steps();
 				OpenProject project = OpenProject.open(id, store, null, null,
 						sessions, steps.worker, steps.main, steps.timers,
@@ -445,7 +467,7 @@ public class LifecycleSequencesTest {
 		}
 		Steps steps = new Steps();
 		OpenProject project = OpenProject.open(id, store, null, null,
-				new ProjectSessions(sessionsDir), steps.worker, steps.main,
+				sessions(files), steps.worker, steps.main,
 				steps.timers, OpenProject.MAX_BUDGET);
 		for (String name : List.of("clean", "mine", "gone", "lost")) {
 			project.load(path(name), ProjectFiles.UNKNOWN, problem -> {
@@ -511,7 +533,7 @@ public class LifecycleSequencesTest {
 		store.put("other.glsl", "stored");
 		Steps steps = new Steps();
 		OpenProject project = OpenProject.open(id, store, null, null,
-				new ProjectSessions(sessionsDir), steps.worker, steps.main,
+				sessions(files), steps.worker, steps.main,
 				steps.timers, OpenProject.MAX_BUDGET);
 		Set<ProjectPath> gone = new HashSet<>();
 		for (String name : edited) {
@@ -542,7 +564,7 @@ public class LifecycleSequencesTest {
 		// The process dies. Each is still told, and opens with its text.
 		Steps next = new Steps();
 		OpenProject restarted = OpenProject.open(id, store, null, null,
-				new ProjectSessions(sessionsDir), next.worker, next.main,
+				sessions(files), next.worker, next.main,
 				next.timers, OpenProject.MAX_BUDGET);
 		assertEquals(gone, restarted.missing());
 		assertEquals(gone, restarted.conflicts().keySet());
@@ -714,7 +736,7 @@ public class LifecycleSequencesTest {
 	}
 
 	private String journaled(ProjectPath path) {
-		Journal.Recovered recovered = new ProjectSessions(sessionsDir)
+		Journal.Recovered recovered = sessions(files)
 				.journal(id).read(path);
 		return recovered == null ? null : recovered.text() == null
 				? "(cannot be read: " + recovered.problem() + ")"
@@ -724,7 +746,7 @@ public class LifecycleSequencesTest {
 	// Return the texts reloads replaced that are kept beside the journal.
 	private Set<String> putAside() {
 		Set<String> texts = new HashSet<>();
-		Journal journal = new ProjectSessions(sessionsDir).journal(id);
+		Journal journal = sessions(files).journal(id);
 		for (ProjectPath path : List.of(A, B)) {
 			for (Journal.Replaced replaced : journal.replaced(path)) {
 				texts.add(replaced.text().toString());
@@ -781,15 +803,14 @@ public class LifecycleSequencesTest {
 		setWritable(writable, drafts, history);
 	}
 
-	private static void setWritable(boolean writable, File... dirs) {
+	// Let nothing be written in dirs, or everything again.
+	private void setWritable(boolean writable, File... dirs) {
 		for (File dir : dirs) {
-			File[] files = dir.listFiles();
-			if (files != null) {
-				for (File file : files) {
-					assertTrue(file.setWritable(writable));
-				}
+			if (writable) {
+				disk.readOnly.remove(dir);
+			} else {
+				disk.readOnly.add(dir);
 			}
-			assertTrue(dir.setWritable(writable));
 		}
 	}
 
@@ -872,8 +893,8 @@ public class LifecycleSequencesTest {
 					: new File[]{drafts, history};
 			setWritable(true);
 			for (File dir : new File[]{drafts, history}) {
-				for (File file : dir.listFiles()) {
-					assertTrue(file.delete());
+				for (File file : files.list(dir)) {
+					assertTrue(files.delete(file));
 				}
 			}
 			stored = start == Start.LARGE ? LARGE_STORED : "stored";
@@ -971,16 +992,9 @@ public class LifecycleSequencesTest {
 			written.put(store.read(A).revision(), text);
 		}
 
-		// Return the sessions, whose files are those that may fail.
-		private ProjectSessions sessions() {
-			ProjectSessions sessions = new ProjectSessions(sessionsDir);
-			sessions.disk = disk;
-			return sessions;
-		}
-
 		private void open() {
 			steps = new Steps();
-			project = OpenProject.open(id, store, null, null, sessions(),
+			project = OpenProject.open(id, store, null, null, sessions(disk),
 					steps.worker, steps.main, steps.timers,
 					OpenProject.MAX_BUDGET);
 			closed = false;
@@ -1003,7 +1017,7 @@ public class LifecycleSequencesTest {
 		// Return whether what is left under the name before a rename
 		// is only left to be deleted: its text is under the new one.
 		private boolean followed() {
-			Journal.Note note = new ProjectSessions(sessionsDir)
+			Journal.Note note = sessions(files)
 					.journal(id).note();
 			boolean followed = note != null;
 			for (Journal.Noted noted : note != null
@@ -1546,7 +1560,7 @@ public class LifecycleSequencesTest {
 			}
 			steps = new Steps();
 			OpenProject failing = OpenProject.open(id, store, null, null,
-					sessions(), steps.worker, steps.main, steps.timers,
+					sessions(disk), steps.worker, steps.main, steps.timers,
 					OpenProject.MAX_BUDGET);
 			for (ProjectPath path : List.of(A, B)) {
 				failing.load(path, ProjectFiles.UNKNOWN, problem -> {
@@ -1592,7 +1606,7 @@ public class LifecycleSequencesTest {
 		// Return whether there is a file to go on with.
 		private boolean moved(String sequence, Set<String> may) {
 			steps = new Steps();
-			project = OpenProject.open(id, store, null, null, sessions(),
+			project = OpenProject.open(id, store, null, null, sessions(disk),
 					steps.worker, steps.main, steps.timers,
 					OpenProject.MAX_BUDGET);
 			closed = false;
@@ -1614,7 +1628,7 @@ public class LifecycleSequencesTest {
 				// under the new name while the journal was still under
 				// the old one: then both stay, each as its own.
 				assertTrue(state, unsaved.size() <= (acted ? 2 : 1));
-				assertNull(state, new ProjectSessions(sessionsDir)
+				assertNull(state, sessions(files)
 						.journal(id).note());
 				// No conflict of the app's own making; but the text of
 				// a deleted file whose journal could not go is, under a

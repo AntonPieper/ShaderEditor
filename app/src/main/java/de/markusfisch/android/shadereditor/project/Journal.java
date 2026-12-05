@@ -263,12 +263,12 @@ final class Journal {
 	Journal(File dir, Disk disk) {
 		this.dir = dir;
 		this.disk = disk;
-		key = key(dir);
+		key = key(disk, dir);
 	}
 
-	private static String key(File dir) {
+	private static String key(Disk disk, File dir) {
 		try {
-			return dir.getCanonicalPath();
+			return disk.canonical(dir);
 		} catch (IOException e) {
 			return dir.getAbsolutePath();
 		}
@@ -309,9 +309,9 @@ final class Journal {
 	static void ifAbandoned(Disk disk, File dir, Runnable abandon) {
 		synchronized (OWNERS) {
 			File[] kept = disk.list(dir);
-			if (!OWNERS.containsKey(key(dir)) && (kept != null
+			if (!OWNERS.containsKey(key(disk, dir)) && (kept != null
 					? kept.length == 0
-					: !dir.exists())) {
+					: !disk.exists(dir))) {
 				abandon.run();
 			}
 		}
@@ -354,7 +354,7 @@ final class Journal {
 	// Return whether path has no journal, or one of identity id.
 	private boolean earlier(ProjectPath path, long id) {
 		File file = file(path);
-		if (!file.exists()) {
+		if (!disk.exists(file)) {
 			return true;
 		}
 		try {
@@ -413,7 +413,7 @@ final class Journal {
 		// or with bytes of no record after the last one. Nothing is
 		// appended after those, and nothing is cut: the whole text is
 		// written anew and takes the name.
-		if (file.length() != tail.length()) {
+		if (disk.length(file) != tail.length()) {
 			tails.remove(path);
 			return Appended.SNAPSHOT;
 		}
@@ -488,7 +488,7 @@ final class Journal {
 		}
 		tails.remove(path);
 		File file = file(path);
-		if (!file.exists()) {
+		if (!disk.exists(file)) {
 			return true;
 		}
 		File[] all = list(name -> name.endsWith(REPLACED));
@@ -522,9 +522,9 @@ final class Journal {
 		File file = file(path);
 		tails.remove(path);
 		ids.remove(path);
-		if (!kept.isFile()) {
+		if (!disk.isFile(kept)) {
 			return;
-		} else if (file.exists()) {
+		} else if (disk.exists(file)) {
 			delete(kept, Gone.SUCCEEDED, file);
 		} else {
 			move(kept, file);
@@ -540,8 +540,8 @@ final class Journal {
 	boolean promote(ProjectPath path) {
 		File file = file(path);
 		File[] kept = owns() ? replacedFiles(path) : null;
-		if (file.exists() || kept == null || kept.length < 1) {
-			return file.exists();
+		if (disk.exists(file) || kept == null || kept.length < 1) {
+			return disk.exists(file);
 		}
 		tails.remove(path);
 		ids.remove(path);
@@ -652,7 +652,7 @@ final class Journal {
 	// Return whether file is gone.
 	private boolean delete(File file, Gone why, File successor) {
 		if (why == Gone.SUCCEEDED && (successor == null ||
-				!successor.isFile() || !whole(successor))) {
+				!disk.isFile(successor) || !whole(successor))) {
 			return false;
 		}
 		return disk.delete(file);
@@ -661,7 +661,7 @@ final class Journal {
 	// The one place a file of the folder is renamed: never onto one
 	// that is there. Return whether from has the name to now.
 	private boolean move(File from, File to) {
-		return !to.exists() && disk.rename(from, to);
+		return !disk.exists(to) && disk.rename(from, to);
 	}
 
 	// Return whether file can be read now and holds a header and a
@@ -750,7 +750,7 @@ final class Journal {
 
 	/** Return whether a note is there, also one that cannot be read. */
 	boolean moving() {
-		return new File(dir, MOVE).exists();
+		return disk.exists(new File(dir, MOVE));
 	}
 
 	/**
@@ -775,7 +775,7 @@ final class Journal {
 	 */
 	Note note() {
 		File file = new File(dir, MOVE);
-		if (!file.isFile() || file.length() > MAX_HEAD) {
+		if (!disk.isFile(file) || disk.length(file) > MAX_HEAD) {
 			return null;
 		}
 		try (DataInputStream in = new DataInputStream(
@@ -835,7 +835,7 @@ final class Journal {
 			try {
 				File file = new File(dir, noted.name());
 				Header header = head(file);
-				if (!file.exists() ||
+				if (!disk.exists(file) ||
 						(header != null ? header.id() : 0) != noted.id()) {
 					// Not there, or another text now. The one noted
 					// may have been put aside by the text that took
@@ -929,7 +929,7 @@ final class Journal {
 				: null;
 		boolean unread = mine != null && mine.text() == null &&
 				!mine.damaged();
-		if (target.exists()) {
+		if (disk.exists(target)) {
 			// That one is there proves nothing: only when it holds this
 			// very text, read now, is it this one's successor. Anything
 			// else is another text, and both stay.
@@ -980,7 +980,7 @@ final class Journal {
 	// Return the header of file, null when it is not there or holds
 	// none that is whole; it throws when file cannot be read now.
 	private Header head(File file) throws IOException {
-		if (!file.isFile()) {
+		if (!disk.isFile(file)) {
 			return null;
 		}
 		byte[] bytes = Disk.whole(disk, file, MAX_HEAD + 16);
@@ -997,7 +997,7 @@ final class Journal {
 	/** Return what the journal of path holds, or null when none. */
 	Recovered read(ProjectPath path) {
 		File file = file(path);
-		if (!file.isFile()) {
+		if (!disk.isFile(file)) {
 			return null;
 		}
 		Parsed parsed;
@@ -1192,7 +1192,7 @@ final class Journal {
 	// the folder is there and cannot be listed now.
 	private File[] list(Named named) {
 		File[] files = disk.list(dir);
-		if (files == null && dir.exists()) {
+		if (files == null && disk.exists(dir)) {
 			return null;
 		}
 		List<File> listed = new ArrayList<>();
