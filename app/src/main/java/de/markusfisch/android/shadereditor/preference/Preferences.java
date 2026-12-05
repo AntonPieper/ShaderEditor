@@ -178,11 +178,9 @@ public class Preferences {
 		showLineNumbers = preferences.getBoolean(
 				SHOW_LINE_NUMBERS,
 				showLineNumbers);
-		// Files of a folder open in the new editor only, so it is the
-		// default wherever folders are.
-		newEditor = preferences.getBoolean(
-				NEW_EDITOR,
-				context.getResources().getBoolean(R.bool.project_mode));
+		newEditor = newEditor(
+				context.getResources().getBoolean(R.bool.project_mode),
+				preferences);
 		showExtraKeys = preferences.getBoolean(
 				SHOW_EXTRA_KEYS,
 				showExtraKeys);
@@ -441,10 +439,14 @@ public class Preferences {
 		return newEditor;
 	}
 
-	/** As the switch in Settings does. */
-	public void setUseNewEditor(boolean use) {
-		newEditor = use;
-		preferences.edit().putBoolean(NEW_EDITOR, use).apply();
+	/**
+	 * Return whether the new editor is used: always where the shaders
+	 * are files, which open in it only, whatever stored says; else as
+	 * the switch in Settings stored it.
+	 */
+	static boolean newEditor(boolean projectMode,
+			@NonNull SharedPreferences stored) {
+		return projectMode || stored.getBoolean(NEW_EDITOR, false);
 	}
 
 	public boolean showExtraKeys() {

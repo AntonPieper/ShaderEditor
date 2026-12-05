@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -38,12 +39,14 @@ import de.markusfisch.android.shadereditor.project.OpenProject.Saved;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic.Severity;
 import de.markusfisch.android.shadereditor.project.ProjectSessions.Kind;
 import de.markusfisch.android.shadereditor.project.ProjectSessions.Locator;
+import de.markusfisch.android.shadereditor.syntax.GlslKnowledge;
 import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
 import de.markusfisch.android.shadereditor.syntax.JsonSyntax;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.syntax.LexedLine;
 import de.markusfisch.android.shadereditor.syntax.LineTokens;
 import de.markusfisch.android.shadereditor.syntax.Syntax;
+import de.markusfisch.android.shadereditor.widget.GoToSheet;
 
 public class OpenProjectTest {
 	private static final String SHADER = """
@@ -424,6 +427,32 @@ public class OpenProjectTest {
 		assertEquals(List.of("third"), scope.names());
 	}
 
+	// Go to lists every declaration of a big include on its line, more
+	// than completion offers.
+	@Test
+	public void goToListsEveryDeclarationOfAnInclude() throws IOException {
+		StringBuilder lib = new StringBuilder();
+		for (int i = 0; i <= 2000; ++i) {
+			lib.append(String.format(Locale.ROOT, "float d%04d;\n", i));
+		}
+		String main = "#include \"lib/big.glsl\"\n" + SHADER;
+		write("main.frag", main);
+		write("lib/big.glsl", lib.toString());
+		OpenProject project = open();
+		shown(project, "main.frag");
+		prepare(project);
+		List<GoToSheet.Row> rows = GoToSheet.outline(GlslKnowledge.of(main),
+				Text.of(main), project.scope(path("main.frag")), "");
+		int at = rows.indexOf(new GoToSheet.Row(GoToSheet.Row.Kind.HEADING,
+				"lib/big.glsl", "lib/big.glsl", "", -1));
+		assertEquals(2001, rows.size() - at - 1);
+		for (int i = 0; i <= 2000; ++i) {
+			GoToSheet.Row row = rows.get(at + 1 + i);
+			assertEquals(String.format(Locale.ROOT, "d%04d", i), row.name());
+			assertEquals(i, row.line());
+		}
+	}
+
 	// The editor asks once for what the file it shows sees, and keeps
 	// showing that file when it is renamed.
 	@Test
@@ -611,6 +640,51 @@ public class OpenProjectTest {
 		assertFalse(build.holds(project, path("main.frag")));
 		main.replace(0, 0, Text.of("// x\n"));
 		assertFalse(build.holds(project, at));
+	}
+
+	// What a build tells of a file holds while the files it read are as
+	// it read them: an include opened after the build holds until it is
+	// edited, and does not once saved and closed.
+	@Test
+	public void aBuildDoesNotHoldOnceAnIncludeOpenedAfterItIsEdited()
+			throws IOException {
+		budget = 0;
+		write("defs.glsl", "#define FLAG 1\n");
+		write("main.frag", SHADER.replace("void main",
+				"#include \"defs.glsl\"\n#if FLAG\nfloat one;\n" +
+						"#else\nfloat two;\n#endif\nvoid main"));
+		OpenProject project = open();
+		shown(project, "main.frag");
+		OpenProject.Build build = await(done -> project.prepare(
+				BuiltinNames.ALL, done));
+		ProjectPath main = path("main.frag");
+		shown(project, "defs.glsl");
+		assertTrue(build.holds(project, main));
+		shown(project, "main.frag");
+		assertNull(project.document(path("defs.glsl")));
+		assertTrue(build.holds(project, main));
+		edit(project, shown(project, "defs.glsl"), "#define FLAG 0\n");
+		assertFalse(build.holds(project, main));
+		save(project, true);
+		assertFalse(build.holds(project, main));
+		shown(project, "main.frag");
+		assertNull(project.document(path("defs.glsl")));
+		assertFalse(build.holds(project, main));
+	}
+
+	// A file the build did not read changes nothing it tells.
+	@Test
+	public void aBuildHoldsWhenAFileItDidNotReadIsEdited()
+			throws IOException {
+		write("other.glsl", "float u;\n");
+		write("main.frag", SHADER);
+		OpenProject project = open();
+		document(project, "main.frag");
+		Document other = document(project, "other.glsl");
+		OpenProject.Build build = await(done -> project.prepare(
+				BuiltinNames.ALL, done));
+		edit(project, other, "float v;\n");
+		assertTrue(build.holds(project, path("main.frag")));
 	}
 
 	// A build with one range of a document replaced: the build has it,

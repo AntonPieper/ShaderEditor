@@ -134,12 +134,32 @@ public final class OpenProject {
 			};
 		}
 
-		/** Whether every document but path has the text this build read. */
+		/**
+		 * Whether every file this build read but path is as it read it,
+		 * as far as the project knows: the text of its document, an
+		 * unmodified document of the revision read, or not in memory and
+		 * not closed since but as that revision.
+		 */
 		public boolean holds(OpenProject project, ProjectPath path) {
-			for (Map.Entry<ProjectPath, Text> read : texts.entrySet()) {
-				Document document = project.document(read.getKey());
-				if (!read.getKey().equals(path) && (document == null ||
-						document.text() != read.getValue())) {
+			if (preparation == null) {
+				return true;
+			}
+			for (SourceAssembly.Dependency read : preparation.uses()) {
+				ProjectPath at = read.path();
+				FileRecord record = project.records.get(at);
+				Document document = record != null ? record.document() : null;
+				Closed closed = project.left.get(at);
+				if (at.equals(path) || document == null && (closed == null ||
+						closed.at() <= generation) || document != null &&
+						shown(record) && document.text() == texts.get(at)) {
+					continue;
+				}
+				String now = document == null
+						? closed.base()
+						: shown(record) && !document.isModified()
+								? record.base()
+								: null;
+				if (now == null || !now.equals(read.revision())) {
 					return false;
 				}
 			}
@@ -340,6 +360,12 @@ public final class OpenProject {
 
 	// The files opened, being opened or worked on in storage.
 	private final Map<ProjectPath, FileRecord> records = new HashMap<>();
+	// The stored revision of each file closed or deleted, null when
+	// unknown or unsaved, and the generation then.
+	private record Closed(String base, int at) {
+	}
+
+	private final Map<ProjectPath, Closed> left = new HashMap<>();
 	// The callbacks of the opens in flight, which later ones join.
 	private final Map<ProjectPath, List<Callback<String>>> opening =
 			new HashMap<>();
@@ -1575,6 +1601,8 @@ public final class OpenProject {
 				held.entrySet()) {
 			FileRecord record = entry.getKey();
 			if (record.discarded()) {
+				// After every build before: the generation goes up next.
+				left.put(record.path, new Closed(null, generation + 1));
 				Document document = record.document();
 				if (document != null) {
 					document.removeListener(record.listener);
@@ -2224,6 +2252,11 @@ public final class OpenProject {
 			}
 
 			@Override
+			public List<Knowledge.Symbol> declarations() {
+				return knowledge.declarations(path());
+			}
+
+			@Override
 			public int line(Knowledge.Symbol symbol) {
 				return knowledge.line(symbol);
 			}
@@ -2729,6 +2762,9 @@ public final class OpenProject {
 		record.state = null;
 		record.runs = Runs.UNKNOWN;
 		record.runsRevision = record.runsAsked = -1;
+		left.put(record.path, new Closed(record.document().isModified()
+				? null
+				: record.base(), generation));
 		record.drop().removeListener(record.listener);
 		if (!record.needed()) {
 			records.remove(record.path);
@@ -2855,15 +2891,20 @@ public final class OpenProject {
 		return journaled;
 	}
 
+	// Whether a build reads the document of record: a file gone from
+	// storage is not built from what was shown.
+	private static boolean shown(FileRecord record) {
+		Document document = record.document();
+		return document != null && (document.isModified() ||
+				record.found == FileTexts.Found.SAME ||
+				record.found == FileTexts.Found.CHANGED);
+	}
+
 	private Map<ProjectPath, Text> snapshot() {
 		Map<ProjectPath, Text> snapshot = new HashMap<>();
 		for (FileRecord record : records.values()) {
-			Document document = record.document();
-			// A file gone from storage is not built from what was shown.
-			if (document != null && (document.isModified() ||
-					record.found == FileTexts.Found.SAME ||
-					record.found == FileTexts.Found.CHANGED)) {
-				snapshot.put(record.path, document.text());
+			if (shown(record)) {
+				snapshot.put(record.path, record.document().text());
 			}
 		}
 		return snapshot;

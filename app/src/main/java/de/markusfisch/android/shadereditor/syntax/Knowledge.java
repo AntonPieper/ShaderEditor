@@ -98,9 +98,18 @@ public interface Knowledge {
 
 		/**
 		 * Return the line, from 0, the name of symbol stands in in its
-		 * file, for a symbol find gave; -1 if it cannot be told.
+		 * file, for a symbol find or declarations gave; -1 if it cannot
+		 * be told.
 		 */
 		int line(Symbol symbol);
+
+		/**
+		 * Return every declaration outside, each with its file, by
+		 * file; none by default.
+		 */
+		default List<Symbol> declarations() {
+			return Collections.emptyList();
+		}
 	}
 
 	/** Knows nothing. */
