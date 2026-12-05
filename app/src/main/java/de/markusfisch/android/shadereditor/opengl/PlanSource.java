@@ -14,7 +14,6 @@ import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
 import de.markusfisch.android.shadereditor.project.SourceLocation;
 import de.markusfisch.android.shadereditor.project.SourceMap;
-import de.markusfisch.android.shadereditor.project.SourceText;
 
 // What a program of a plan compiles to: its text with the lines the
 // engine generates after #version, and the declaration of a tuned
@@ -96,12 +95,12 @@ record PlanSource(
 			// After every #extension, which no declaration may precede.
 			after = declarationLine(scan, program.head());
 		}
+		List<String> lines = new ArrayList<>();
 		CompiledSource compiled = CompiledSource.of(program.lines(), scan,
-				program.head(), program.sourceMap(), after, declaration);
+				program.head(), program.sourceMap(), after, declaration, lines);
 		return new PlanSource(
 				compiled.text(),
-				String.join("\n", PreprocessorScan.scan(
-						SourceText.lines(compiled.text()), null).code()),
+				String.join("\n", PreprocessorScan.scan(lines, null).code()),
 				version >= 300
 						? "#version " + version + " es\n" +
 						FullScreenQuad.VERTEX_SHADER_3

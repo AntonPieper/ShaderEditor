@@ -100,6 +100,8 @@ public class CompiledSourceTest {
 						"\t2.0; // a \\é\nvoid main() {}\n",
 				"float 😀x;\nvoid main() {}\n",
 				"\tfloat\tx;\r\nvoid main() {}\r\n",
+				"#extension GL_OES_standard_derivatives : enable\n" +
+						"float x = se_tune0; /* é\n*/ void main() {}\n",
 		};
 		for (String text : texts) {
 			programs += same(text, TestProjects.prepare("main.frag", text)
@@ -130,6 +132,15 @@ public class CompiledSourceTest {
 			assertEquals(about + " " + program.file(), program.sourceMap()
 					.insertGenerated(program.head(), generated.size()),
 					source.sourceMap());
+			// The code is the text's, with its comments blanked, also
+			// with the declaration of a tuned number put in.
+			PlanSource tuned = PlanSource.of(program, 3, List.of(new Tuning(
+					"se_tune0", Tuning.Type.FLOAT, .5)), errors);
+			for (PlanSource made : new PlanSource[]{source, tuned}) {
+				assertEquals(about + " " + program.file(), String.join("\n",
+						PreprocessorScan.scan(SourceText.lines(
+								made.fragment()), null).code()), made.code());
+			}
 		}
 		return plan.programs().size();
 	}
