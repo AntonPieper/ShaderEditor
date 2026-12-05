@@ -27,7 +27,7 @@ import de.markusfisch.android.shadereditor.project.OpenProject.Failed;
 import de.markusfisch.android.shadereditor.project.OpenProject.Saved;
 
 public class FileTextsTest {
-	private static final ProjectPath MAIN = OpenProject.MAIN;
+	private static final ProjectPath MAIN = ProjectManifest.MAIN;
 
 	@Rule
 	public final TemporaryFolder temp = new TemporaryFolder();

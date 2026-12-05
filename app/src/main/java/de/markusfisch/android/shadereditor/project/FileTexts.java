@@ -274,14 +274,6 @@ public final class FileTexts {
 		});
 	}
 
-	/** Count the journals whose header cannot be read. */
-	void damaged(Callback<Integer> done) {
-		run(() -> {
-			int damaged = journal.scan().damaged();
-			main.execute(() -> done.done(damaged));
-		});
-	}
-
 	/**
 	 * Rename a file or folder in storage as move tells, or delete it,
 	 * as one task: note in the journal's folder that it is under way,
