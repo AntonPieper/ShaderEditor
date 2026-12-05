@@ -181,18 +181,16 @@ public final class GoToSheet {
 			}
 		}
 		Map<String, List<Row>> files = new TreeMap<>();
-		for (String name : scope.names()) {
-			for (Knowledge.Symbol symbol : scope.find(name)) {
-				if (symbol.file() == null || isFlag(symbol)) {
-					continue;
-				}
-				List<Row> declared = files.get(symbol.file());
-				if (declared == null) {
-					declared = new ArrayList<>();
-					files.put(symbol.file(), declared);
-				}
-				declared.add(row(symbol, scope.line(symbol)));
+		for (Knowledge.Symbol symbol : scope.declarations()) {
+			if (symbol.file() == null || isFlag(symbol)) {
+				continue;
 			}
+			List<Row> declared = files.get(symbol.file());
+			if (declared == null) {
+				declared = new ArrayList<>();
+				files.put(symbol.file(), declared);
+			}
+			declared.add(row(symbol, scope.line(symbol)));
 		}
 		for (Map.Entry<String, List<Row>> file : files.entrySet()) {
 			String path = file.getKey();

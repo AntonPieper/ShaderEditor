@@ -55,6 +55,8 @@ public final class ProjectKnowledge {
 	private final Map<ProjectPath, Set<ProjectPath>> included =
 			new HashMap<>();
 	private final Map<ProjectPath, List<String>> names = new HashMap<>();
+	// Where the newlines of a file's text stand, once asked for a line.
+	private final Map<ProjectPath, int[]> newlines = new HashMap<>();
 
 	private ProjectKnowledge(Map<ProjectPath, Entry> entries) {
 		this.entries = entries;
@@ -225,6 +227,23 @@ public final class ProjectKnowledge {
 	}
 
 	/**
+	 * Return the declarations of the files path includes, all of them,
+	 * by file in the order of {@link #includes}, each with its file.
+	 */
+	public List<Symbol> declarations(ProjectPath path) {
+		List<Symbol> found = new ArrayList<>();
+		for (ProjectPath included : includes(path)) {
+			Knowledge knowledge = of(included);
+			if (knowledge != null) {
+				for (Symbol symbol : knowledge.symbols()) {
+					found.add(symbol.in(included.toString()));
+				}
+			}
+		}
+		return found;
+	}
+
+	/**
 	 * Return what word refers to in path as other files tell, each
 	 * symbol with its file: what the files path includes declare, a
 	 * function with every form; else, for a file that is included
@@ -246,24 +265,39 @@ public final class ProjectKnowledge {
 
 	/**
 	 * Return the line, from 0, the name of symbol stands in in its
-	 * file, for a symbol find gave; -1 if the file is not known.
+	 * file, for a symbol find or declarations gave; -1 if the file is
+	 * not known.
 	 */
 	public int line(Symbol symbol) {
 		ProjectParseResult<ProjectPath> path = symbol.file() != null
 				? ProjectPath.parse(symbol.file()) : null;
 		Entry entry = path != null && path.isSuccess()
 				? entries.get(path.value()) : null;
-		String text = entry != null ? SourceText.decode(entry.bytes) : null;
-		if (text == null) {
+		if (entry == null) {
 			return -1;
 		}
-		int line = 0;
-		for (int i = Math.min(symbol.start(), text.length()); i-- > 0; ) {
-			if (text.charAt(i) == '\n') {
-				++line;
-			}
+		int[] at = newlines.get(path.value());
+		if (at == null) {
+			String text = SourceText.decode(entry.bytes);
+			// What cannot be read declares nothing.
+			at = newlines(text != null ? text : "");
+			newlines.put(path.value(), at);
 		}
-		return line;
+		int line = Arrays.binarySearch(at, symbol.start());
+		return line < 0 ? -line - 1 : line;
+	}
+
+	private static int[] newlines(String text) {
+		int[] at = new int[64];
+		int count = 0;
+		for (int i = text.indexOf('\n'); i > -1;
+				i = text.indexOf('\n', i + 1)) {
+			if (count == at.length) {
+				at = Arrays.copyOf(at, count * 2);
+			}
+			at[count++] = i;
+		}
+		return Arrays.copyOf(at, count);
 	}
 
 	private List<Symbol> find(Set<ProjectPath> files, CharSequence word) {
