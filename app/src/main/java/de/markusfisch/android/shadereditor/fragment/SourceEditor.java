@@ -219,7 +219,8 @@ interface SourceEditor {
 	void navigateToLine(int line);
 
 	/**
-	 * Put the caret at column, from 0, of line, from 1, as above for -1;
+	 * Put the caret at column, from 0, of line, from 1, as above for -1,
+	 * at the start of the wave of its error for EditorFragment.AT_ERROR;
 	 * by default as above.
 	 */
 	default void navigateTo(int line, int column) {

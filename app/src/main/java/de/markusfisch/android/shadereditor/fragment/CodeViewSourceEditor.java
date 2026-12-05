@@ -599,6 +599,14 @@ final class CodeViewSourceEditor implements SourceEditor {
 
 	@Override
 	public void navigateTo(int line, int column) {
+		int[] wave = column == EditorFragment.AT_ERROR
+				? marks.waveOf(line - 1) : null;
+		if (wave != null) {
+			line = wave[0] + 1;
+			column = wave[1];
+		} else if (column == EditorFragment.AT_ERROR) {
+			column = -1;
+		}
 		Text text = document.text();
 		if (line < 1 || line > text.lineCount()) {
 			return;

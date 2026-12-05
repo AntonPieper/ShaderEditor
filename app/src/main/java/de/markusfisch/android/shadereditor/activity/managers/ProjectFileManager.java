@@ -275,7 +275,8 @@ public final class ProjectFileManager {
 	/**
 	 * Show the file at path of the project of the file in the editor at
 	 * line, from 1, as an error does that the list leads to, with the
-	 * caret at column, from 0, of it, or in it for -1; what runs stays.
+	 * caret at column, from 0, of it, or in it for -1, or at its error
+	 * for EditorFragment.AT_ERROR; what runs stays.
 	 */
 	public void openAt(@NonNull ProjectPath path, int line, int column) {
 		ProjectFile shown = file;

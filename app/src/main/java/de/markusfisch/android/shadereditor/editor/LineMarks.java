@@ -164,6 +164,13 @@ public final class LineMarks {
 		return located;
 	}
 
+	// The line and column where the wave of line's error starts, or null
+	// where it has none.
+	public int[] waveOf(int line) {
+		int[] l = located;
+		return l != null && l[0] == line ? new int[]{l[1], l[2]} : null;
+	}
+
 	// The line of the missing ';' the row of line tells, or -1.
 	public int hintFor(int line) {
 		return line == hinted ? hint : -1;
