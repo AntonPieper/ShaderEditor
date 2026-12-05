@@ -84,7 +84,7 @@ public final class ShaderToySource {
 	/**
 	 * @return True if {@code src} defines mainImage() but no main().
 	 */
-	static boolean needsConversion(String src) {
+	static boolean needsConversion(CharSequence src) {
 		return PATTERN_SHADER_TOY.matcher(src).find() &&
 				!PATTERN_MAIN.matcher(src).find();
 	}

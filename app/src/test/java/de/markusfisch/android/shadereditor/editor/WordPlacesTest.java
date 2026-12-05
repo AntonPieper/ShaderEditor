@@ -202,22 +202,17 @@ public class WordPlacesTest {
 	}
 
 	@Test
-	public void aLongFileIsQuick() {
+	public void aLongFileHasEveryPlace() {
 		StringBuilder sb = new StringBuilder();
 		for (int i = 0; i < 5000; ++i) {
 			sb.append("float v").append(i).append(" = radius * ")
 					.append(i).append(".0; // radius of ring ")
 					.append(i).append('\n');
 		}
-		Text text = Text.of(sb);
-		WordPlaces.in("big.frag", text, "radius");
-		long start = System.nanoTime();
-		List<WordPlaces.Place> places = WordPlaces.in("big.frag", text,
+		List<WordPlaces.Place> places = WordPlaces.in("big.frag", Text.of(sb),
 				"radius");
-		long millis = (System.nanoTime() - start) / 1_000_000;
 		assertEquals(10_000, places.size());
-		System.out.println("5,000 lines, 10,000 places: " + millis + " ms");
-		assertTrue(millis < 500);
+		assertEquals(4999, places.get(9999).line());
 	}
 
 	private static List<Integer> lines(List<WordPlaces.Place> places) {

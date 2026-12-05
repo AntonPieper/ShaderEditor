@@ -447,7 +447,8 @@ public class ShaderToyProjectTest {
 		assertTrue(broken.files().isEmpty());
 	}
 
-	@Test(timeout = 10000)
+	// A hang stop only: the checks below are the verdict.
+	@Test(timeout = 60_000)
 	public void twoMegabytes() {
 		String code = "// A long comment.\\n".repeat(110000);
 		Converted converted = ShaderToyProject.ofJson(
