@@ -116,12 +116,42 @@ public class IncludedNamesTest {
 		// What its own includes declare comes first.
 		assertEquals("lib/noise.glsl", shapes.find(
 				path("lib/shapes.glsl"), "hash").get(0).file());
-		// Completion offers only what is certain: the includes.
+		// Completion offers what is declared before its #include, here
+		// nothing: time is declared after it.
 		assertEquals(List.of("OCTAVES", "hash"),
 				shapes.names(path("lib/shapes.glsl")));
 		// The file that runs is included by nothing.
 		assertEquals(List.of(), read(project(), "main.frag", "main.frag")
 				.find(path("main.frag"), "blur"));
+	}
+
+	// main.frag includes noise.glsl, then use.glsl: use.glsl completes
+	// what the compiler has read before its #include, of the includer
+	// and of the files included earlier; not what comes after it, nor
+	// what an arm that is off declares.
+	@Test
+	public void aFileCompletesWhatItsIncluderDeclaresBeforeIt() {
+		MemoryProjectFiles files = new MemoryProjectFiles()
+				.put("main.frag", "#define FINE\nuniform float time;\n" +
+						"#include \"noise.glsl\"\n#include \"use.glsl\"\n" +
+						"float after;\nvoid main() {}\n")
+				.put("noise.glsl", "#ifdef FINE\nfloat fineStep(float x) " +
+						"{ return x; }\n#else\nfloat coarse;\n#endif\n")
+				.put("use.glsl", "#include \"own.glsl\"\n" +
+						"float use() { return fineStep(time); }\n")
+				.put("own.glsl", "float own;\n");
+		IncludedNames use = read(files, "main.frag", "use.glsl");
+		assertEquals(List.of("FINE", "fineStep", "own", "time"),
+				use.names(path("use.glsl")));
+		// Nothing is before noise.glsl but the includer's lines.
+		assertEquals(List.of("FINE", "time"), read(files, "main.frag",
+				"noise.glsl").names(path("noise.glsl")));
+
+		// Included twice: what is before any of the two, each once.
+		files.put("main.frag", "#include \"use.glsl\"\nfloat mid;\n" +
+				"#include \"use.glsl\"\nfloat after;\nvoid main() {}\n");
+		assertEquals(List.of("mid", "own"), read(files, "main.frag",
+				"use.glsl").names(path("use.glsl")));
 	}
 
 	@Test
