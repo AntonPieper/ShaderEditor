@@ -2206,7 +2206,8 @@ public final class OpenProject {
 	 * the thread the project is used on. The project reads again by
 	 * itself when it looked for changes made elsewhere, renamed a file
 	 * or what runs changed. A file that is renamed, or moved with a
-	 * folder above it, stays the file that is asked about.
+	 * folder above it, stays the file that is asked about. A file that
+	 * is not GLSL, such as a README or the manifest, reads nothing.
 	 */
 	public Knowledge.Scope scope(ProjectPath path, Builtins builtins) {
 		return new Knowledge.Scope() {
@@ -2251,7 +2252,13 @@ public final class OpenProject {
 
 			@Override
 			public void read(Runnable heard) {
-				reading = () -> OpenProject.this.read(path(), builtins, heard);
+				// Only GLSL names what other files declare.
+				reading = () -> {
+					if (ShaderLanguage.of(path().toString()) ==
+							ShaderLanguage.GLSL) {
+						OpenProject.this.read(path(), builtins, heard);
+					}
+				};
 				reading.run();
 			}
 		};

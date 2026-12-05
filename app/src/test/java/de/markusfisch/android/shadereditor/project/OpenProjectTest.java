@@ -9,6 +9,7 @@ import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -714,6 +715,23 @@ public class OpenProjectTest {
 		Knowledge.Scope scope = scope(project, "other.frag");
 		read(scope);
 		assertEquals(List.of("noise"), scope.names());
+	}
+
+	// A README being edited names nothing of other files: the scope
+	// asks the worker for no reading, which would prepare what runs again
+	// and the README as a shader.
+	@Test
+	public void editingAReadmeAsksNoReading() throws IOException {
+		write("main.frag", "#include \"lib.glsl\"\n" + SHADER);
+		write("lib.glsl", "float noise;\n");
+		OpenProject project = open();
+		Document readme = shown(project, "README.md", "# Noise\n");
+		Knowledge.Scope scope = scope(project, "README.md");
+		edit(project, readme, "# Noise\n\nfloat noise;\n");
+		settle();
+		scope.read(() -> fail("heard"));
+		assertEquals(0, worker.size());
+		assertEquals(List.of(), scope.names());
 	}
 
 	// The unsaved text of a file not in memory is its journal's.
