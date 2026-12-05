@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.project;
 
 import android.content.ContentResolver;
+import android.content.res.AssetFileDescriptor;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
@@ -88,11 +89,18 @@ public final class ContentDocumentResolver implements DocumentResolver {
 
 	@Override
 	public byte[] read(String id, long limit) throws IOException {
-		try (InputStream in = resolver.openInputStream(uri(id))) {
+		// As openInputStream opens it, with the length the provider
+		// tells, so a file is read into one array of its size.
+		try (AssetFileDescriptor file = resolver.openAssetFileDescriptor(
+				uri(id), "r");
+				InputStream in = file != null
+						? file.createInputStream()
+						: null) {
 			if (in == null) {
 				throw new FileNotFoundException(id);
 			}
-			return DirectoryProjectFiles.readBytes(in, 8192, limit);
+			return DirectoryProjectFiles.readBytes(in, file.getLength(),
+					limit);
 		}
 	}
 
