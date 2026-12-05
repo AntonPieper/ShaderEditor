@@ -73,7 +73,6 @@ public final class LibraryScreen implements ShaderScreen {
 
 	private static final String OPEN = "open";
 	private static final String ASKS_IMPORT = "asks_shadertoy_import";
-	private static final int NEEDS_NEW_EDITOR_MILLIS = 10000;
 
 	private final AppCompatActivity activity;
 	private final EditorFragment editorFragment;
@@ -1215,7 +1214,8 @@ public final class LibraryScreen implements ShaderScreen {
 						if (ShaderEditorApp.preferences.autoSave()) {
 							open.save(false);
 						}
-						return files.open(key, path, single);
+						files.open(key, path, single);
+						return true;
 					}
 
 					@Override
@@ -1391,22 +1391,6 @@ public final class LibraryScreen implements ShaderScreen {
 					paths.add(file.getPath());
 				}
 				libraryAdd.saveCopy(project, paths.get(0), paths);
-			}
-
-			// Long enough to be read after the drawer closed, and to be
-			// acted on.
-			@Override
-			public void onNeedsNewEditor(@NonNull Runnable turnOn) {
-				Message.make(activity,
-								activity.getText(R.string.file_needs_new_editor),
-								NEEDS_NEW_EDITOR_MILLIS)
-						.setAction(R.string.turn_on, v -> {
-							// The file asked for takes its place once the
-							// screen is made again, not the shader.
-							leaveNotMoved();
-							turnOn.run();
-						})
-						.show();
 			}
 		};
 	}

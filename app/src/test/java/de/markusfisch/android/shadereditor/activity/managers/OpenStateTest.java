@@ -20,7 +20,6 @@ public class OpenStateTest {
 				OpenState.file("examples", "Ink/main.frag", false, 1f),
 				OpenState.file("9z8y7x6w", "a b/\u00e4.frag", true, .25f),
 				OpenState.file("a1b2c3d4", "New.frag", false, 1f).undecided(),
-				OpenState.asked("a1b2c3d4", "lib/sdf.glsl", false, true),
 				OpenState.notMoved(42, "Old one", .125f, true),
 				OpenState.notMoved(7, "two\nlines", 1f, false),
 				OpenState.notMoved(8, "", 1f, false))) {
@@ -39,11 +38,8 @@ public class OpenStateTest {
 		assertTrue(OpenState.MOVING.showsLibrary());
 		assertFalse(OpenState.NOTHING.showsLibrary());
 		assertFalse(OpenState.file("k", "A.frag", false, 1f).showsLibrary());
-		assertFalse(OpenState.asked("k", "A.frag", false, true)
-				.showsLibrary());
 		assertFalse(OpenState.notMoved(3, "t", 1f, false).showsLibrary());
 		assertTrue(OpenState.file("k", "A.frag", false, 1f).isFile());
-		assertTrue(OpenState.asked("k", "A.frag", false, true).isFile());
 		assertFalse(OpenState.notMoved(3, "t", 1f, false).isFile());
 	}
 
@@ -68,6 +64,8 @@ public class OpenStateTest {
 				"FILE\n\n\nfalse\nfalse\n1.0\n0\nfalse\n",
 				"FILE\nkey\n\nfalse\nfalse\n1.0\n0\nfalse\n",
 				"NOT_MOVED\n\n\nfalse\nfalse\n1.0\n0\nfalse\nTitle",
+				// Kept by a build that asked to turn the new editor on.
+				"ASKED\nkey\nA.frag\nfalse\ntrue\n1.0\n0\nfalse\n",
 				"FILE\nkey\nA.frag\nfalse\nfalse\nfast\n0\nfalse\n"}) {
 			assertEquals(String.valueOf(text), OpenState.STARTING,
 					OpenState.decode(text));
