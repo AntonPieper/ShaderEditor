@@ -193,6 +193,8 @@ public class HostDirectivesTest {
 		assertError("#pragma se target", "#pragma se_target scale=1");
 		// No comment starts behind it: se_input is not se.
 		assertError("#pragma se input", "#pragma se_input \"a.png\" // b");
+		assertError("#pragma se input",
+				"#pragma se_input \"a.png\" // b\u2028c");
 	}
 
 	@Test
@@ -251,6 +253,7 @@ public class HostDirectivesTest {
 		assertError("Block comments", "/* hello",
 				"*/ #pragma se input \"a.png\"", TEX);
 		assertError("Block comments", "#/**/pragma se input \"a.png\"", TEX);
+		assertError("Block comments", "#pragma /* a */ se target scale=0.5");
 		assertError("Block comments", "#pragma se target scale=0.5 /* a",
 				"b */");
 		assertEquals(Filter.LINEAR,

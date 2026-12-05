@@ -16,13 +16,15 @@ import de.markusfisch.android.shadereditor.tree.RawLine;
  * whether a block comment is still open at its end.
  *
  * Comments and directive lines are those of the tree's lexer
- * ({@link RawLine}), so the build reads a file as the editor does, and
- * as Mesa does for every file: a backslash at the end of a line joins
- * the next line to it, where a "#" starts no directive; a block comment
- * that spans lines does not end a directive; and no comment starts in
- * the rest of a #pragma (but #pragma se) or an #error. GLSL ES 1.00 has
- * no line continuation, but a file says which version it is only on its
- * #version line, after the first comment may already have been read.
+ * ({@link RawLine}), so the build reads a file as the editor does: a
+ * backslash at the end of a line joins the next line to it, where a "#"
+ * starts no directive; a block comment that spans lines does not end a
+ * directive; no comment starts in the rest of a #pragma (but #pragma se)
+ * or an #error; and a quote starts no string, but in #include and
+ * #pragma se. GLSL ES 1.00 has no line continuation, but a file says
+ * which version it is only on its #version line, after the first comment
+ * may already have been read. The rest of a #pragma (but #pragma se) is
+ * no code: {@code code} has spaces there, and keeps its backslashes.
  */
 public record PreprocessorScan(
 		List<String> code,
@@ -77,11 +79,10 @@ public record PreprocessorScan(
 		List<ProjectDiagnostic> diagnostics = new ArrayList<>();
 		Deque<Integer> open = new ArrayDeque<>();
 		for (int i = 0; i < lines.size(); ++i) {
-			int hash = lexed.hashes[i];
-			Directive directive = hash < 0
+			String text = lexed.directives[i];
+			Directive directive = text == null
 					? null
-					: parse(lexed.code.get(i).substring(hash + 1), i + 1,
-							lexed.end(i + 1), open.size());
+					: parse(text, i + 1, lexed.end(i + 1), open.size());
 			depths.add(directive != null ? directive.depth : open.size());
 			if (directive == null) {
 				continue;
@@ -165,7 +166,8 @@ public record PreprocessorScan(
 		};
 		private final List<String> code;
 		private final List<Boolean> openComments;
-		private final int[] hashes;
+		// The text behind the "#" that starts a directive, or null.
+		private final String[] directives;
 		// The state each line ends in: 0 when the next one is on its own.
 		private final int[] states;
 		private int unclosed;
@@ -174,15 +176,19 @@ public record PreprocessorScan(
 			int n = lines.size();
 			code = new ArrayList<>(n);
 			openComments = new ArrayList<>(n);
-			hashes = new int[n];
+			directives = new String[n];
 			states = new int[n];
 			RawLine raw = RAW.get();
 			int state = 0;
 			int opened = 0;
+			// The last line with a token, which a "/" may end.
+			int tokenLine = 0;
+			// 1 behind "# pragma", 2 behind its first word but "se".
+			int pragma = 0;
+			int longest = 0;
 			for (int i = 0; i < n; ++i) {
 				String line = lines.get(i).replace('\r', ' ');
 				int from = state;
-				hashes[i] = -1;
 				if (fast && from == 0 && line.indexOf('/') < 0 &&
 						line.indexOf('#') < 0 && line.indexOf('\\') < 0) {
 					// No comment, directive or continuation starts here.
@@ -191,14 +197,26 @@ public record PreprocessorScan(
 					continue;
 				}
 				state = states[i] = raw.read(line, from);
+				longest = Math.max(longest, line.length());
 				boolean half = (from & RawLine.HALF) != 0;
+				if ((from & RawLine.DIRECTIVE) == 0) {
+					pragma = 0;
+				}
 				char[] chars = null;
 				int cut = line.length();
+				int hash = -1;
+				int blank = pragma == 2 ? 0 : cut;
 				for (int t = 0; t < raw.size(); ++t) {
 					int start = raw.start(t);
 					if (raw.kind(t) != RawLine.COMMENT) {
-						if (raw.place(t) == 1) {
-							hashes[i] = start;
+						int place = raw.place(t);
+						if (place == 1) {
+							hash = start;
+						} else if (place == 2) {
+							pragma = is(line, raw, t, "pragma") ? 1 : 0;
+						} else if (place == 3 && pragma == 1) {
+							pragma = is(line, raw, t, "se") ? 0 : 2;
+							blank = pragma == 2 ? start : cut;
 						}
 						continue;
 					}
@@ -216,14 +234,35 @@ public record PreprocessorScan(
 					}
 					Arrays.fill(chars, start, raw.end(t), ' ');
 					if (start > 0 || (from & RawLine.BLOCK_COMMENT) == 0) {
-						opened = half && start == 0 ? i : i + 1;
+						opened = half && start == 0 ? tokenLine : i + 1;
 					}
 				}
-				code.add(chars == null ? line.substring(0, cut)
-						: new String(chars, 0, cut));
+				tokenLine = raw.size() > 0 ? i + 1 : tokenLine;
+				String text = chars == null ? line.substring(0, cut)
+						: new String(chars, 0, cut);
+				directives[i] = hash < 0 ? null : text.substring(hash + 1);
+				if (blank < cut) {
+					chars = text.toCharArray();
+					for (int c = blank; c < cut; ++c) {
+						chars[c] = chars[c] == '\\' ? '\\' : ' ';
+					}
+					text = new String(chars);
+				}
+				code.add(text);
 				openComments.add((state & RawLine.BLOCK_COMMENT) != 0);
 			}
 			unclosed = (state & RawLine.BLOCK_COMMENT) != 0 ? opened : 0;
+			if (longest > 1 << 10) {
+				// Its arrays grew to the tokens of the longest line, and
+				// would stay so; ordinary lines are far shorter.
+				RAW.remove();
+			}
+		}
+
+		private static boolean is(String line, RawLine raw, int t,
+				String word) {
+			return raw.end(t) - raw.start(t) == word.length() &&
+					line.startsWith(word, raw.start(t));
 		}
 
 		// The 1-based last line of what starts on line: it goes on while

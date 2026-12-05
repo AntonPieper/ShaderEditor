@@ -120,6 +120,13 @@ public record HostDirectives(
 					continue;
 				}
 				String argument = directive.argument();
+				// No comment starts behind "pragma", but a host directive
+				// refuses one before "se": its line has no code there, so
+				// it has a block comment.
+				for (int closed; argument.startsWith("/*") &&
+						(closed = argument.indexOf("*/", 2)) > 0; ) {
+					argument = argument.substring(closed + 2).strip();
+				}
 				ProjectDiagnostic misspelled = HostDirective.checkSpelling(
 						argument, at);
 				if (misspelled != null) {
@@ -194,7 +201,8 @@ public record HostDirectives(
 			}
 		}
 
-		// The pragma text that backslashes at line ends join to a line.
+		// The pragma text that backslashes at line ends join to a line,
+		// as written: the code of a pragma but se is blank.
 		private String continued(int line) {
 			StringBuilder text = new StringBuilder();
 			String part = source.get(line - 1).directive().argument();
@@ -203,7 +211,7 @@ public record HostDirectives(
 				if (line >= source.size() || source.get(line).boundary()) {
 					return text.toString().strip();
 				}
-				part = source.get(line++).code();
+				part = source.get(line++).raw();
 			}
 			return text.append(part).toString().strip();
 		}

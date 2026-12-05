@@ -1,12 +1,15 @@
 package de.markusfisch.android.shadereditor.project;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
 import java.io.File;
 import java.io.IOException;
+import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
@@ -141,7 +144,7 @@ public class PreprocessorScanTest {
 	public void aHashBehindAContinuedLineStartsNoDirective() {
 		assertEquals("|x \\\n|#define Y 1\n", rows("x \\\n#define Y 1"));
 		assertEquals("|float x; #define Y 1\n", rows("float x; #define Y 1"));
-		assertEquals("#define|  #  define X 1\n#pragma|\t# pragma x\n",
+		assertEquals("#define|  #  define X 1\n#pragma|\t# pragma  \n",
 				rows("  #  define X 1\n\t# pragma x"));
 	}
 
@@ -168,7 +171,7 @@ public class PreprocessorScanTest {
 	// /* a", "*/" is a syntax error at the "*" of the second line.
 	@Test
 	public void noCommentStartsBehindAPragmaOrAnError() {
-		assertEquals("#pragma|#pragma once /* a\n|*/\n",
+		assertEquals("#pragma|#pragma          \n|*/\n",
 				rows("#pragma once /* a\n*/"));
 		PreprocessorScan scan = scan("#pragma once // guard", "#error x // y",
 				"#pragma se input \"a.png\" // b");
@@ -176,6 +179,18 @@ public class PreprocessorScanTest {
 		assertEquals("x // y", scan.directives().get(1).argument());
 		assertEquals("se input \"a.png\"",
 				scan.directives().get(2).argument());
+	}
+
+	// The rest of a pragma but se is no code for what searches GLSL
+	// code: a note behind it names no extension, entry or uniform.
+	@Test
+	public void theRestOfAPragmaButSeIsNoCode() {
+		String text = "#pragma optimize(on) // main \\\nmain\n" +
+				"#pragma se input // main";
+		assertEquals("#pragma|#pragma " + " ".repeat(21) + "\\\n|    \n" +
+				"#pragma|#pragma se input \n", rows(text));
+		assertEquals("optimize(on) // main \\", PreprocessorScan.scan(
+				SourceText.lines(text), FILE).directives().get(0).argument());
 	}
 
 	// Mesa reads "\\é" at a line end as an invalid token, but no engine
@@ -236,6 +251,28 @@ public class PreprocessorScanTest {
 			assertEquals(text, PreprocessorScan.scan(lines, null, false),
 					PreprocessorScan.scan(lines, null, true));
 		}
+	}
+
+	// The slash of "/\\" opens the comment, past a lone "\\".
+	@Test
+	public void aCommentSplitAtItsOpenerStartsAtItsSlash() {
+		assertEquals(1, scan("/\\", "\\", "* a").diagnostics().get(0).line());
+	}
+
+	// A lexer that read a long line leaves the thread: its arrays would
+	// stay that long.
+	@Test
+	public void aLongLineLeavesNoLexerBehind() throws Exception {
+		Field field = Class.forName(PreprocessorScan.class.getName() +
+				"$Lexed").getDeclaredField("RAW");
+		field.setAccessible(true);
+		ThreadLocal<?> raw = (ThreadLocal<?>) field.get(null);
+		scan("// a");
+		Object kept = raw.get();
+		scan("// a");
+		assertSame(kept, raw.get());
+		scan(";".repeat(5000) + "//");
+		assertNotSame(kept, raw.get());
 	}
 
 	// One lexer serves every scan on a thread.
