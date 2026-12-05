@@ -27,11 +27,7 @@ public final class GlslDocs {
 		FUNCTION, TYPE, QUALIFIER, KEYWORD, VARIABLE, CONSTANT
 	}
 
-	/**
-	 * The documentation of one word: its forms, what the forms leave to
-	 * say, one sentence, a note and an example, each but the sentence
-	 * possibly empty.
-	 */
+	// Each but the text may be empty.
 	public record Entry(@NonNull String name, @NonNull Kind kind,
 			boolean es100, boolean es300, @NonNull List<String> forms,
 			@Nullable String detail, @NonNull String text,
@@ -44,10 +40,8 @@ public final class GlslDocs {
 		this.entries = entries;
 	}
 
-	/**
-	 * Read the blocks of reader; throw an IOException that names the
-	 * line of the first block that does not read.
-	 */
+	// The IOException names the line of the first block that does not
+	// read.
 	@NonNull
 	public static GlslDocs read(@NonNull Reader reader) throws IOException {
 		BufferedReader lines = new BufferedReader(reader);
@@ -71,16 +65,12 @@ public final class GlslDocs {
 		return new GlslDocs(entries);
 	}
 
-	/** Return the documentation of word, or null if it has none. */
 	@Nullable
 	public Entry lookup(@NonNull String word) {
 		return entries.get(word);
 	}
 
-	/**
-	 * Return the names of the parameters of form, a declaration such
-	 * as "T step(T edge, T x)".
-	 */
+	// Of a form such as "T step(T edge, T x)".
 	@NonNull
 	public static List<String> parameterNames(@NonNull String form) {
 		List<String> names = new ArrayList<>();
@@ -99,11 +89,7 @@ public final class GlslDocs {
 		return names;
 	}
 
-	/**
-	 * Return the types of the parameters of a form, in their order: the
-	 * word before each name, without what qualifies it, or the type
-	 * alone where a parameter has no name.
-	 */
+	// Without qualifiers; the type alone where a parameter has no name.
 	@NonNull
 	public static List<String> parameterTypes(@NonNull String form) {
 		List<String> types = new ArrayList<>();

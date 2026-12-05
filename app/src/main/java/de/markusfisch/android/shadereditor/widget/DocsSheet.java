@@ -37,21 +37,12 @@ import de.markusfisch.android.shadereditor.syntax.Style;
 import de.markusfisch.android.shadereditor.syntax.Syntax;
 
 /**
- * What a word of the code is, in a sheet: the word, what kind of word
- * it is, what it means, its forms or declaration, the notes on them and
- * an example; under the kind what can be done with a name, go where it
- * is declared, Uses and Rename, as peers, and at the end a filled
- * button for what changes the text. Code is in the editor's font and colours, laid out
- * to fit its box (see wrap); no line is wider than the box. A part that
- * is null is not
- * shown. The sheet opens fitted to its content, at most 90 % of the
- * screen high, and scrolls inside.
+ * What a word of the code is, in a sheet. Code is in the editor's font and
+ * colours, laid out to fit its box: no line is wider than the box. A part
+ * that is null is not shown.
  */
 public final class DocsSheet {
-	/**
-	 * What the sheet says; only word and kind are needed. spoken
-	 * is what TalkBack says for code instead of its characters.
-	 */
+	// spoken is what TalkBack says for code instead of its characters.
 	public record Content(@NonNull String word, @NonNull String kind,
 			@Nullable String text, @Nullable String code,
 			@Nullable String spoken, @Nullable String detail,
@@ -73,10 +64,6 @@ public final class DocsSheet {
 	private final BottomSheetDialog dialog;
 	private final View view;
 
-	/**
-	 * @param action   the label of the button, or null for none
-	 * @param onAction what it does; the sheet closes first
-	 */
 	// The sheet gives its content a parent only once it is set.
 	@SuppressLint("InflateParams")
 	public DocsSheet(@NonNull Context context, @NonNull Content content,
@@ -154,13 +141,8 @@ public final class DocsSheet {
 		dialog.show();
 	}
 
-	/**
-	 * Offer what can be done with the name under its kind, each where
-	 * it is not null: goTo, labelled so, with onGoTo; the sheet closes
-	 * first. Where the three do not
-	 * fit side by side, as at the largest text sizes, they stand one
-	 * under the other.
-	 */
+	// Each where it is not null. Where the three do not fit side by side,
+	// as at the largest text sizes, they stand one under the other.
 	public void setActions(@Nullable String goTo, @Nullable Runnable onGoTo,
 			@Nullable Runnable uses, @Nullable Runnable rename) {
 		LinearLayout row = view.findViewById(R.id.docs_actions);
@@ -202,23 +184,15 @@ public final class DocsSheet {
 		});
 	}
 
-	/** Run when the sheet goes, however it goes. */
 	public void setOnDismiss(@NonNull Runnable gone) {
 		dialog.setOnDismissListener(d -> gone.run());
 	}
 
 	/**
-	 * Return code with each line wider than width in paint laid out to
-	 * fit, as a code formatter does: a statement breaks after the last
-	 * comma or operator that fits; a #define has its head on a line, or
-	 * broken after a comma, and its body under it; anything else is laid
-	 * out by its parts, the arguments of a call, the statements of a
-	 * block, the operands of its operators of the lowest precedence, a
-	 * part a line each a step further in and laid out so again, so that a
-	 * part that fits stays whole. The step is four characters, two or
-	 * one: the one that gives the fewest lines that all fit, the wider on
-	 * a tie. A line that fits at no step is cut after its last blank,
-	 * comma or opening bracket that fits, the rest one column further in.
+	 * Lays out each line too wide as a code formatter does: by its parts
+	 * (the arguments of a call, the statements of a block, the operands of
+	 * its lowest operators), each a step further in, so that a part that
+	 * fits stays whole. A line that fits at no step is cut.
 	 */
 	@NonNull
 	static String wrap(@NonNull String code, @NonNull TextPaint paint,
@@ -226,7 +200,6 @@ public final class DocsSheet {
 		return wrap(code, paint::measureText, width);
 	}
 
-	/** See wrap(String, TextPaint, float). */
 	@NonNull
 	static String wrap(@NonNull String code,
 			@NonNull MessageRow.Measure measure, float width) {
