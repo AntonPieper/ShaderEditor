@@ -18,25 +18,11 @@ import java.util.regex.Pattern;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 
-/**
- * The name the caret rests in, in the strip: its form, cut at its end
- * with "…" where it is too long. It looks as what explains does in the
- * strip: the form grey, the name in it bright, no syntax colours; see
- * the style StripInfo and its text appearance Bright.
- */
+// The form of the name the caret rests in, in the strip. It looks as what
+// explains does there: the form grey, the name bright, no syntax colours.
 public final class NameView extends AppCompatTextView {
-	/**
-	 * What the strip shows of a name.
-	 *
-	 * @param word         the name
-	 * @param form         how it is declared, "disc(p, center, radius)"
-	 * @param spoken       what TalkBack says for the form
-	 * @param open         what a tap on the form does: Look up
-	 * @param action       the label of the one action, or null for none
-	 * @param icon         the action's icon
-	 * @param actionSpoken what TalkBack says for it
-	 * @param act          what it does
-	 */
+	// form: how it is declared, "disc(p, center, radius)"; open: what a tap
+	// on it does; action: the label of the one action, or null.
 	public record Name(@NonNull String word, @NonNull String form,
 			@NonNull String spoken, @NonNull Runnable open,
 			@Nullable String action, @DrawableRes int icon,
@@ -56,7 +42,6 @@ public final class NameView extends AppCompatTextView {
 		setSingleLine(true);
 	}
 
-	/** Show form of word. */
 	public void setForm(@NonNull String word, @NonNull String form) {
 		this.word = word;
 		this.form = form;

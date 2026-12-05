@@ -6,14 +6,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The types of GLSL ES 1.00 and 3.00 as their names, and what the
- * language says of them: the members of a vector, what an index and an
- * operator give, what a built-in function returns.
- *
- * A type is the text GLSL writes for it without qualifiers, an array
- * with its brackets behind it: "vec3", "float[2]", "Ray". Null is a
- * type that is not known, and whatever is asked of it is not known
- * either; nothing here guesses.
+ * What GLSL ES 1.00 and 3.00 say of types. A type is the text GLSL writes
+ * for it without qualifiers: "vec3", "float[2]", "Ray". Null is a type
+ * that is not known, and whatever is asked of it is not known either;
+ * nothing here guesses.
  */
 final class GlslTypes {
 	private static final String[] SETS = {"xyzw", "rgba", "stpq"};
@@ -51,8 +47,7 @@ final class GlslTypes {
 		rule('s', "textureSize");
 	}
 
-	// The names of the types GLSL has itself, each once: a text of a
-	// thousand floats keeps one "float".
+	// Each once: a text of a thousand floats keeps one "float".
 	private static final Map<String, String> NAMES = new HashMap<>();
 
 	static {
@@ -67,7 +62,6 @@ final class GlslTypes {
 	private GlslTypes() {
 	}
 
-	/** Return type, as the one text all its uses share if it has one. */
 	static String shared(String type) {
 		String shared = type == null ? null : NAMES.get(type);
 		return shared != null ? shared : type;
@@ -79,10 +73,7 @@ final class GlslTypes {
 		}
 	}
 
-	/**
-	 * Return how many numbers a scalar or a vector has, 1 to 4; 0 for
-	 * any other type.
-	 */
+	// 1 to 4 for a scalar or a vector, else 0.
 	static int components(String type) {
 		if (type == null) {
 			return 0;
@@ -104,10 +95,7 @@ final class GlslTypes {
 		}
 	}
 
-	/**
-	 * Return what the numbers of a scalar or vector are: 'f', 'i', 'u'
-	 * or 'b'; 0 for any other type.
-	 */
+	// 'f', 'i', 'u' or 'b' for a scalar or a vector, else 0.
 	static char base(String type) {
 		if (components(type) == 0) {
 			return 0;
@@ -116,7 +104,6 @@ final class GlslTypes {
 		return c == 'v' ? 'f' : c;
 	}
 
-	/** Return the scalar or vector of components numbers of base. */
 	static String vector(char base, int components) {
 		if (components == 1) {
 			return base == 'f' ? "float" : base == 'i' ? "int"
@@ -125,7 +112,6 @@ final class GlslTypes {
 		return (base == 'f' ? "" : String.valueOf(base)) + "vec" + components;
 	}
 
-	/** Return how many columns a matrix has; 0 for any other type. */
 	static int columns(String type) {
 		return type != null && type.length() >= 4 && type.startsWith("mat") &&
 				type.charAt(3) >= '2' && type.charAt(3) <= '4' &&
@@ -134,7 +120,6 @@ final class GlslTypes {
 				? type.charAt(3) - '0' : 0;
 	}
 
-	/** Return how many rows a matrix has; 0 for any other type. */
 	static int rows(String type) {
 		int columns = columns(type);
 		return columns == 0 ? 0 : type.length() == 6
@@ -142,22 +127,17 @@ final class GlslTypes {
 				? type.charAt(5) - '0' : 0 : columns;
 	}
 
-	/** Return the matrix of so many columns and rows. */
 	static String matrix(int columns, int rows) {
 		return columns == rows ? "mat" + columns
 				: "mat" + columns + "x" + rows;
 	}
 
-	/** Return whether type is an array. */
 	static boolean isArray(String type) {
 		return type != null && type.endsWith("]");
 	}
 
-	/**
-	 * Return the type of the components name selects of a vector, "xy"
-	 * of a vec3 a vec2, or null when type is no vector or has no such
-	 * components.
-	 */
+	// "xy" of a vec3 is a vec2; null where the vector has no such
+	// components.
 	static String swizzle(String type, CharSequence name) {
 		int size = components(type);
 		int length = name.length();
@@ -180,11 +160,8 @@ final class GlslTypes {
 		return vector(base(type), length);
 	}
 
-	/**
-	 * Return what may stand behind a "." after a vector of type: its
-	 * components by each of their names, and the usual groups of them;
-	 * nothing for any other type.
-	 */
+	// A vector's components by each of their names, and the usual groups
+	// of them.
 	static List<String> swizzles(String type) {
 		List<String> out = new ArrayList<>();
 		int size = components(type);
@@ -204,10 +181,7 @@ final class GlslTypes {
 		return out;
 	}
 
-	/**
-	 * Return what an index gives: the element of an array, a number of
-	 * a vector, a column of a matrix; null for any other type.
-	 */
+	// The element of an array, a number of a vector, a column of a matrix.
 	static String element(String type) {
 		if (isArray(type)) {
 			return type.substring(0, type.lastIndexOf('['));
@@ -225,13 +199,8 @@ final class GlslTypes {
 		return null;
 	}
 
-	/**
-	 * Return what "+", "-", "*", "/" or "%" between a and b gives, or
-	 * null when GLSL does not allow it or a type is not known. A vector
-	 * or a matrix with a number of its kind stays what it is; a matrix
-	 * times a vector or a matrix follows its columns and rows, which
-	 * differ for a matrix that is not square. Nothing is converted.
-	 */
+	// Of "+", "-", "*", "/" or "%"; null where GLSL does not allow it.
+	// Nothing is converted: GLSL ES has no implicit conversions.
 	static String arithmetic(String a, char operator, String b) {
 		if (a == null || b == null) {
 			return null;
@@ -266,7 +235,6 @@ final class GlslTypes {
 		return na == nb || nb == 1 ? a : na == 1 ? b : null;
 	}
 
-	/** Return the type of a number as it is written. */
 	static String literal(CharSequence text) {
 		int length = text.length();
 		if (length == 0) {
@@ -287,11 +255,6 @@ final class GlslTypes {
 		return "int";
 	}
 
-	/**
-	 * Return what the built-in function name returns for arguments of
-	 * these types, or null when it is no built-in function or the type
-	 * it follows is not known.
-	 */
 	static String builtin(String name, List<String> arguments) {
 		Character rule = BUILTINS.get(name);
 		if (rule == null) {
@@ -340,13 +303,11 @@ final class GlslTypes {
 	}
 
 	/**
-	 * Tell whether arguments of these types can be the first arguments
-	 * of a function with these parameter types. An argument whose type
-	 * is not known fits any parameter. A parameter type of one capital
-	 * letter, as the documentation writes a function for many types,
-	 * stands for one type throughout; "T" is a number or vector of
-	 * floats, "B" one of bools of T's size. An array whose size is not
-	 * written ("vec2[]") fits one of any size of its element type.
+	 * Whether arguments of these types can be the first ones of a function
+	 * with these parameters. An argument whose type is not known fits. A
+	 * parameter type of one capital letter, as the documentation writes a
+	 * function for many types, stands for one type throughout; "B" is
+	 * bools of T's size. "vec2[]" fits an array of any size.
 	 */
 	static boolean accepts(List<String> parameters, List<String> arguments) {
 		if (arguments.size() > parameters.size()) {

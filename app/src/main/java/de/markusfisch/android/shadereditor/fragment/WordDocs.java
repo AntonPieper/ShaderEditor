@@ -42,61 +42,38 @@ import de.markusfisch.android.shadereditor.widget.SignatureView;
 
 /**
  * Explains a word in a sheet: a built-in word of GLSL ES from the docs
- * asset, which is read on the first request, off the main thread; one
- * of the app's uniforms with its text of Add uniform, and Add uniform
- * while the file does not declare it; or what the file or a file it
- * includes declares, with its declaration, the comment that belongs to
- * it and the way to it. Nothing happens per
- * keystroke; a word is looked up only on request. The same certain fix
- * goes into the row of a line where the compiler quotes one of the
- * app's uniforms as undeclared and the file does not declare it.
+ * asset, one of the app's uniforms, or what the file or a file it
+ * includes declares. The asset is read on the first request, off the main
+ * thread; nothing happens per keystroke.
  */
 final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 	interface Host {
-		/** What is known of the file, possibly of an older text. */
+		// Possibly of an older text.
 		@NonNull
 		Knowledge declared();
 
-		/** What the file sees of other files. */
 		@NonNull
 		Knowledge.Scope scope();
 
-		/** Where the caret is, for what a word means there. */
 		int offset();
 
-		/**
-		 * Where word, which a sheet is about, is written: the name at
-		 * the caret, a name selected, or the call the caret is in; -1
-		 * for nowhere known, as for a completion not written yet.
-		 */
+		// -1 for nowhere known, as for a completion not written yet.
 		int at(@NonNull String word);
 
-		/**
-		 * Go where word, the name written at offset, is declared, as
-		 * the syntax trees of what runs say it.
-		 */
+		// As the syntax trees of what runs say it.
 		void definition(@NonNull String word, int offset);
 
-		/** The docs are read: what waited for them can be asked again. */
+		// What waited for the docs can be asked again.
 		void onDocsRead();
 
-		/**
-		 * Add statements as Add uniform does, in this order, as one
-		 * undo step.
-		 */
+		// As one undo step.
 		void addUniforms(@NonNull List<String> statements);
 
-		/** Whether Uses can list the places of a name: in a folder. */
+		// Only in a folder.
 		boolean offersUses();
 
-		/**
-		 * List the places of word, declared in file, a path of the
-		 * project, or in this one for null, written at offset at, or at
-		 * the caret for -1; keyboard tells whether the keyboard comes
-		 * back after, renamable whether Rename is offered: not for one
-		 * of the app's uniforms, which the app sets by its name; rename
-		 * whether the sheet opens renaming.
-		 */
+		// file is null for this one, at -1 for the caret. renamable is
+		// false for the app's uniforms, which the app sets by their name.
 		void uses(@NonNull String word, @Nullable String file, int at,
 				boolean keyboard, boolean renamable, boolean rename);
 	}
@@ -135,24 +112,19 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 		this.host = host;
 	}
 
-	/** The statement Add uniform adds for uniform. */
 	@NonNull
 	static String statement(@NonNull UniformDef uniform) {
 		return "uniform " + uniform.getType().getKeyword() + " " +
 				uniform.getDeclarator() + ";";
 	}
 
-	/** The app's uniform called name, or null. */
 	@Nullable
 	static UniformDef uniform(@NonNull String name) {
 		return UNIFORMS.get(name);
 	}
 
-	/**
-	 * The app's uniforms messages say are undeclared, while the
-	 * declarations do not have their names, each once, in the order the
-	 * messages name them.
-	 */
+	// Those messages say are undeclared and the declarations lack, each
+	// once, in the order the messages name them.
 	@NonNull
 	static List<UniformDef> undeclaredUniforms(@NonNull List<String> messages,
 			@NonNull Knowledge declarations) {
@@ -174,10 +146,7 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 		return found;
 	}
 
-	/**
-	 * items joined by ", " but the last, which and joins, a format of
-	 * two strings such as "%1$s and %2$s".
-	 */
+	// and is a format such as "%1$s and %2$s".
 	@NonNull
 	static String joinAnd(@NonNull List<String> items, @NonNull String and) {
 		int last = items.size() - 1;
@@ -247,8 +216,7 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 				!declared(word).isEmpty();
 	}
 
-	// What word is declared as, as seen from the caret: in the file,
-	// else in the files around it.
+	// In the file, else in the files around it, as seen from the caret.
 	@NonNull
 	private List<Knowledge.Symbol> declared(@NonNull String word) {
 		List<Knowledge.Symbol> found = host.declared().at(host.offset(),
@@ -256,12 +224,8 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 		return found.isEmpty() ? host.scope().find(word) : found;
 	}
 
-	/**
-	 * Whether word at offset means a local or a parameter: something
-	 * else than the name alone means in the file. Such a word is what
-	 * its function declares, also when it is named like one of the
-	 * app's uniforms.
-	 */
+	// Such a word is what its function declares, also when it is named
+	// like one of the app's uniforms.
 	static boolean isLocal(@NonNull Knowledge known, int offset,
 			@NonNull String word) {
 		List<Knowledge.Symbol> here = known.at(offset, word);
@@ -290,12 +254,8 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 		}
 	}
 
-	/**
-	 * Explain word as the trees of what runs see it: one of the app's
-	 * uniforms, declared or not, or the language's, with no Definition,
-	 * which would come back here. none runs for a name without docs,
-	 * also once the docs are read.
-	 */
+	// With no Definition, which would come back here. none runs for a name
+	// without docs, also once the docs are read.
 	void explain(@NonNull String word, boolean declared,
 			@NonNull Runnable none) {
 		at = -1;
@@ -312,8 +272,6 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 		}
 	}
 
-	// Reads the docs off the main thread, once, and then explains
-	// word, if any.
 	private void readDocs(@Nullable String word) {
 		if (word != null) {
 			asked = word;
@@ -395,11 +353,7 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 				declared ? name : null, null);
 	}
 
-	/**
-	 * What TalkBack says for the forms of a function: the names of its
-	 * parameters, as "smoothstep takes edge0, edge1 and x", once for
-	 * each list of names; null for anything else.
-	 */
+	// "smoothstep takes edge0, edge1 and x", once for each list of names.
 	@Nullable
 	static String spoken(@NonNull Context context,
 			@NonNull GlslDocs.Entry entry) {
@@ -433,13 +387,9 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 				names.get(last));
 	}
 
-	// Opens the sheet: with action, which changes the text, at its end;
-	// with goTo, which goes where the name is declared, and for name,
-	// declared in file or in this one for null, Uses and Rename where
-	// the folder lists uses, Rename not for one of the app's uniforms,
-	// as peers. When it closes, the code view has the focus again, and
-	// the keyboard, which the sheet sends down, comes back if it was
-	// up, unless a sheet follows, which does that when it goes.
+	// When it closes, the code view has the focus again, and the keyboard,
+	// which the sheet sends down, comes back if it was up, unless a sheet
+	// follows, which does that when it goes.
 	private void show(@NonNull DocsSheet.Content content,
 			@Nullable String action, @Nullable Runnable onAction,
 			@Nullable String name, @Nullable String file) {
@@ -497,18 +447,11 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 	@NonNull
 	private List<Form> forms = new ArrayList<>();
 
-	/** A form of a function: its parameters' names and their types. */
 	record Form(@NonNull List<String> names, @NonNull List<String> types) {
 	}
 
-	/**
-	 * The call of name the strip shows while the caret is in argument,
-	 * from 0: the function with the names of its parameters, or null
-	 * for a name that is no function with parameters. An own function
-	 * or macro is what the file or a file around it declares; a
-	 * built-in comes from the docs, which are read at the first call
-	 * and answer from the next key on.
-	 */
+	// A built-in comes from the docs, which are read at the first call and
+	// answer from the next key on.
 	@Nullable
 	SignatureView.Signature signature(@NonNull String name, int argument,
 			@NonNull List<String> types, @NonNull Map<String, String> aliases) {
@@ -528,14 +471,8 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 				: new SignatureView.Signature(name, names, argument);
 	}
 
-	/**
-	 * The form the strip shows for the caret in argument, the arguments
-	 * before it having these types as far as they can be told: the
-	 * first that has that many parameters and takes them; else the
-	 * first that has that many, else the one with the most. Null when
-	 * there is none. A parameter type a macro of aliases spells is the
-	 * type it stands for ({@link GlslCompletion#takes}).
-	 */
+	// The first that has that many parameters and takes the arguments;
+	// else the first that has that many, else the one with the most.
 	@Nullable
 	static List<String> form(@NonNull List<Form> forms, int argument,
 			@NonNull List<String> types, @NonNull Map<String, String> aliases) {
@@ -591,8 +528,6 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 		return found;
 	}
 
-	// What the file or a file around it declares: the declarations of
-	// the name and the comments that belong to them.
 	private void showDeclared(@NonNull List<Knowledge.Symbol> forms) {
 		if (forms.isEmpty()) {
 			return;
@@ -604,13 +539,8 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 				first.file());
 	}
 
-	/**
-	 * What the strip shows for word, a name the caret rests in, see
-	 * {@link NameView.Name}: how it is declared, as far as the editor
-	 * knows, and Definition; for a built-in or an app uniform the
-	 * file lacks, no action. A tap on the form looks it up. Null while
-	 * the docs a built-in needs are read.
-	 */
+	// For a built-in or an app uniform the file lacks, no action. Null
+	// while the docs a built-in needs are read.
 	@Nullable
 	NameView.Name name(@NonNull String word) {
 		Context context = view.getContext();
@@ -664,7 +594,6 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 				() -> host.definition(word, host.offset()));
 	}
 
-	// "name(a, b)".
 	@NonNull
 	private static String call(@NonNull String name,
 			@NonNull List<String> parameters) {
@@ -683,11 +612,7 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 		return names;
 	}
 
-	/**
-	 * List the uses of word at the caret, renaming at once when rename
-	 * and word can be renamed: not for a built-in, and only where the
-	 * folder lists uses.
-	 */
+	// Renaming at once when rename and word can be renamed.
 	void uses(@NonNull String word, boolean rename) {
 		if (!listsUses(word)) {
 			return;
@@ -697,45 +622,32 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 				rename && renamable);
 	}
 
-	/**
-	 * Return whether the uses of word at the caret can be listed: a name
-	 * of the file or the files around, or declared nowhere, in a folder.
-	 */
+	// A name of the file or the files around, or declared nowhere.
 	boolean listsUses(@NonNull String word) {
 		return host.offersUses() && definable(word);
 	}
 
-	/**
-	 * Return whether word at the caret may be declared in the text: a
-	 * name of the file or the files around, or declared nowhere.
-	 */
+	// A name of the file or the files around, or declared nowhere.
 	boolean definable(@NonNull String word) {
 		return GlslWords.style(word, 0, word.length()) == Style.IDENTIFIER ||
 				!declared(word).isEmpty();
 	}
 
-	/**
-	 * Return whether word at the caret can be renamed where its uses are
-	 * listed: not an app uniform, which the app sets by its name, unless
-	 * a local or parameter of the name hides it.
-	 */
+	// Not an app uniform, which the app sets by its name, unless a local
+	// or parameter of the name hides it.
 	boolean renames(@NonNull String word) {
 		return listsUses(word) && (!UNIFORMS.containsKey(word) ||
 				isLocal(host.declared(), host.offset(), word));
 	}
 
-	// Whether the keyboard is up.
 	private boolean keyboardUp() {
 		WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(view);
 		return insets != null &&
 				insets.isVisible(WindowInsetsCompat.Type.ime());
 	}
 
-	/**
-	 * How forms are written, each in a line: the forms of a function,
-	 * or one declaration; a struct with its fields. A form written as
-	 * one before, as a prototype and its definition, is not repeated.
-	 */
+	// A form written as one before, as a prototype and its definition, is
+	// not repeated.
 	@NonNull
 	static String code(@NonNull List<Knowledge.Symbol> forms) {
 		StringBuilder sb = new StringBuilder();

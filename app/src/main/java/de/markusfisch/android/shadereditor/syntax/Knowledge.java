@@ -5,16 +5,10 @@ import java.util.List;
 
 /**
  * What a language knows about one version of one text, in words no
- * language owns. The syntax of a file makes one off the main thread, see
- * {@link Syntax#knowledge}; the editor then asks it about the text it
- * was made of. It never changes, so it may be asked on any thread, and
- * its offsets are UTF-16 offsets into that text.
- *
- * A language answers what it can. One that knows nothing has none, and
- * the editor holds {@link #NONE}.
+ * language owns. It never changes, so it may be asked on any thread. Its
+ * offsets are UTF-16 offsets into that text.
  */
 public interface Knowledge {
-	/** What a symbol is. */
 	enum Kind {
 		FUNCTION,
 		VARIABLE,
@@ -29,29 +23,12 @@ public interface Knowledge {
 	}
 
 	/**
-	 * Something with a name: a declaration, a parameter or field of
-	 * one, or a file the text names.
-	 *
-	 * @param detail        how the language writes it: a signature, a
-	 *                      type and a name, the line of a macro; for a
-	 *                      file what names it. Never null
-	 * @param documentation the comment that belongs to it, or null
-	 * @param file          null for a symbol of this text; whoever hands
-	 *                      a symbol to another file names its file here
-	 * @param start         where its name stands, for a file its path;
-	 *                      in the text it was read from, which for a
-	 *                      symbol of another file is not its file: its
-	 *                      line there is {@link Scope#line}
-	 * @param end           the end of the name
-	 * @param from          where the whole declaration starts
-	 * @param to            where the whole declaration ends
-	 * @param parts         the parameters of a function or a macro, the
-	 *                      fields of a type, in their order; a parameter
-	 *                      without a name has an empty one
-	 * @param type          what the language calls its type, whole and
-	 *                      without qualifiers: of a variable, a parameter
-	 *                      or a field its own, of a function what it
-	 *                      returns; null where there is none to tell
+	 * A declaration, a parameter or field of one, or a file the text
+	 * names. detail is never null. file is null for a symbol of this text;
+	 * start and end are offsets in the text it was read from, which for a
+	 * symbol of another file is not its file. A parameter without a name
+	 * has an empty one. type is without qualifiers, for a function what it
+	 * returns, or null.
 	 */
 	record Symbol(String name, Kind kind, String detail,
 			String documentation, String file, int start, int end, int from,
@@ -150,7 +127,6 @@ public interface Knowledge {
 		void heard(List<Integer> lines);
 	}
 
-	/** Knows nothing. */
 	Knowledge NONE = new Knowledge() {
 		@Override
 		public List<Symbol> symbols() {
@@ -168,16 +144,13 @@ public interface Knowledge {
 		}
 	};
 
-	/** Return the declarations of the text in its order: the outline. */
+	// The outline.
 	List<Symbol> symbols();
 
 	/**
-	 * Return what word, which stands at offset, refers to: a function
-	 * with every form it is declared in, else one symbol, or nothing.
-	 * The word says what is asked for, the offset from where, so that a
-	 * local or a parameter is found where it can be seen and hides what
-	 * is declared outside; an offset of -1 asks from outside of the
-	 * text, by the name alone.
+	 * What word refers to: a function with every form, else one symbol,
+	 * or nothing. The offset says from where, so that a local hides what
+	 * is declared outside; -1 asks by the name alone.
 	 */
 	List<Symbol> at(int offset, CharSequence word);
 

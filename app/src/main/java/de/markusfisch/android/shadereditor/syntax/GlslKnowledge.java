@@ -10,12 +10,9 @@ import java.util.Map;
 import de.markusfisch.android.shadereditor.tree.ShaderTree;
 
 /**
- * What the editor knows about one version of a GLSL text, as its syntax
- * tree tells it: the declarations outside of functions, with their
- * parameters or fields and the comments that belong to them, what a
- * name means where it is written ({@link ShaderTree#meanings}), and the
- * files the text includes. What an arm that is off declares or
- * includes, the compiler does not see, and neither does this. Immutable.
+ * What the syntax tree tells of one version of a GLSL text. What an arm
+ * that is off declares or includes, the compiler does not see, and
+ * neither does this. Immutable.
  */
 public final class GlslKnowledge implements Knowledge {
 	// The most characters of a detail and of a comment.
@@ -33,8 +30,7 @@ public final class GlslKnowledge implements Knowledge {
 	private final Symbol[] declared;
 	private final int[] seen;
 	// The same by name, so a word not written where it is asked about
-	// costs no walk over the whole text: the indices into declared, the
-	// symbols in their order, and the macros.
+	// costs no walk over the whole text.
 	private final Map<String, List<Integer>> declaredByName = new HashMap<>();
 	private final Map<String, List<Symbol>> symbolsByName = new HashMap<>();
 	private final List<Symbol> macros = new ArrayList<>();
@@ -86,23 +82,15 @@ public final class GlslKnowledge implements Knowledge {
 		}
 	}
 
-	/**
-	 * Return the knowledge of the text of tree, which is text. It reads
-	 * all of the tree, so not on the main thread for a long text.
-	 */
+	// Reads all of the tree: not on the main thread.
 	public static GlslKnowledge of(ShaderTree tree, String text) {
 		Reader reader = new Reader(text, new int[0]);
 		tree.declarations(reader);
 		return new GlslKnowledge(tree, text, reader);
 	}
 
-	/**
-	 * Return what {@link #symbols} has for tree and nothing else, for a
-	 * text put together of parts that start at the offsets parts holds:
-	 * a comment of one part belongs to no declaration of the next. text
-	 * may have another character than the tree's in a comment or a
-	 * detail, as one the compiler cannot read.
-	 */
+	// The symbols alone, of a text put together of parts that start at
+	// parts: a comment of one part belongs to no declaration of the next.
 	public static List<Symbol> outline(ShaderTree tree, CharSequence text,
 			int[] parts) {
 		Reader reader = new Reader(text.toString(), parts);
@@ -117,7 +105,6 @@ public final class GlslKnowledge implements Knowledge {
 		return symbols;
 	}
 
-	/** Return the knowledge of a text, see {@link #of(ShaderTree, String)}. */
 	public static GlslKnowledge of(CharSequence text) {
 		String s = text.toString();
 		return of(ShaderTree.read(s), s);
@@ -129,15 +116,10 @@ public final class GlslKnowledge implements Knowledge {
 	}
 
 	/**
-	 * Return what word means at offset, where it is written, as the
-	 * tree tells it: a local, a parameter, a field, a declaration
-	 * outside of functions or a macro; a parameter of a macro in its
-	 * #define line. A function answers with every form it is declared
-	 * in, those the tree says it may mean first. Where word is not
-	 * written at offset, or not as code (in a comment), the declaration
-	 * of it the compiler sees there that was read last; where it sees
-	 * none, or for an offset of -1, what the text declares outside of
-	 * functions by that name, the first.
+	 * A function answers with every form, those the tree says it may mean
+	 * first. Where word is not written at offset as code (in a comment),
+	 * the declaration of it the compiler sees there that was read last;
+	 * where it sees none, the first outside of functions.
 	 */
 	@Override
 	public List<Symbol> at(int offset, CharSequence word) {
@@ -239,7 +221,7 @@ public final class GlslKnowledge implements Knowledge {
 				(c >= '0' && c <= '9') || c == '_';
 	}
 
-	/** A symbol while what the tree tells after it may still add to it. */
+	// A symbol while what the tree tells after it may still add to it.
 	private static final class Draft {
 		String name;
 		Kind kind;
@@ -260,13 +242,10 @@ public final class GlslKnowledge implements Knowledge {
 		}
 	}
 
-	/**
-	 * Takes what the tree tells of the declarations of a text, in the
-	 * order of the text but for macros, which a piece tells first.
-	 */
+	// The tree tells declarations in the order of the text but for macros,
+	// which a piece tells first.
 	private static final class Reader implements ShaderTree.Declarations {
 		final String text;
-		// Where the parts of the text start.
 		final int[] parts;
 		final List<Draft> drafts = new ArrayList<>();
 		final List<Symbol> links = new ArrayList<>();
@@ -540,12 +519,8 @@ public final class GlslKnowledge implements Knowledge {
 			return i;
 		}
 
-		/**
-		 * The comment that belongs to a declaration from from to to,
-		 * which the white space and comments from gap on stand before:
-		 * the comments on the lines right above its first one, up to an
-		 * empty line; else one behind it on the line it ends in.
-		 */
+		// The comments on the lines right above the declaration, up to an
+		// empty line; else one behind it on the line it ends in.
 		private String documentation(int gap, int from, int to) {
 			// Where its first line starts, and the first line of the gap
 			// that has nothing of the code before.

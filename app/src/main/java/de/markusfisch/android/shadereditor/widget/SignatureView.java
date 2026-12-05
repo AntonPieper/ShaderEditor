@@ -20,32 +20,18 @@ import java.util.List;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 
-/**
- * The call being written, in the strip behind its keys: the name called
- * and the names of its parameters, the one the caret is in in the
- * accent. It ends at the end of the strip, so the closing parenthesis
- * never moves; what does not fit is cut from the left, down to the
- * current parameter, and nothing is shown where fewer than six
- * characters fit.
- */
+// The call being written, in the strip behind its keys. It ends at the end
+// of the strip, so the closing parenthesis never moves while typing.
 public final class SignatureView extends AppCompatTextView {
-	/**
-	 * A call being written.
-	 *
-	 * @param name       the function called
-	 * @param parameters the names of its parameters
-	 * @param argument   which of them the caret is in, from 0; past the
-	 *                   last when the call has too many arguments
-	 */
+	// argument: the caret's, from 0; past the last parameter when the call
+	// has too many arguments.
 	public record Signature(@NonNull String name,
 			@NonNull List<String> parameters, int argument) {
-		/** Return the call as it is written: "mix(x, y, a)". */
 		@NonNull
 		public String text() {
 			return name + "(" + String.join(", ", parameters) + ")";
 		}
 
-		/** Return where the current parameter starts in text, or -1. */
 		public int start() {
 			if (argument >= parameters.size()) {
 				return -1;
@@ -58,7 +44,6 @@ public final class SignatureView extends AppCompatTextView {
 		}
 	}
 
-	/** The fewest characters that are worth showing. */
 	static final int MIN_CHARS = 6;
 	private static final String CUT = "…";
 
@@ -72,7 +57,6 @@ public final class SignatureView extends AppCompatTextView {
 		setSingleLine(true);
 	}
 
-	/** Show signature, or nothing for null. */
 	public void setSignature(@Nullable Signature signature) {
 		this.signature = signature;
 		update();
@@ -126,17 +110,11 @@ public final class SignatureView extends AppCompatTextView {
 		setText(sb);
 	}
 
-	/** What is shown of a call, and where its current parameter is. */
 	record Shown(@NonNull String text, int from, int to) {
 	}
 
-	/**
-	 * Return what of signature is shown where room characters fit, or
-	 * null where fewer than {@link #MIN_CHARS} do. The closing
-	 * parenthesis is always shown, at the end. A call too long is cut
-	 * from the left; where that would cut the current parameter away,
-	 * the parameter is kept and what follows it is cut instead.
-	 */
+	// A call too long is cut from the left; where that would cut the
+	// current parameter away, what follows it is cut instead.
 	@Nullable
 	static Shown fit(@NonNull Signature signature, int room) {
 		String text = signature.text();
@@ -162,7 +140,6 @@ public final class SignatureView extends AppCompatTextView {
 				1 + parameter.length());
 	}
 
-	/** What TalkBack says for signature. */
 	@NonNull
 	public static String description(@NonNull Context context,
 			@NonNull Signature signature) {

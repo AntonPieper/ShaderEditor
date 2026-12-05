@@ -13,15 +13,10 @@ import de.markusfisch.android.shadereditor.tree.Nodes;
 import de.markusfisch.android.shadereditor.tree.ShaderTree.Expression;
 
 /**
- * The types of the expressions of the syntax tree, as the language
- * names them: a name has the type its declaration seen where it is
- * written says, a call the type it constructs or what its function
- * returns ({@link GlslTypes#builtin} for one of the language), a member
- * or an index what the field of a struct or {@link GlslTypes} says.
- *
- * What the text does not declare where a name is written is asked of
- * the files around it, then of the variables of the language. A type
- * that cannot be told is null; nothing is guessed.
+ * The types of the expressions of the syntax tree. What the text does not
+ * declare where a name is written is asked of the files around it, then
+ * of the variables of the language. A type that cannot be told is null;
+ * nothing is guessed.
  */
 final class GlslTyper {
 	private final GlslCompletion.Scopes scopes;
@@ -37,13 +32,11 @@ final class GlslTyper {
 		this.outside = outside;
 	}
 
-	/** The type of value, or null. */
 	String type(Expression value) {
 		Typed typed = typed(value);
 		return typed == null ? null : typed.type;
 	}
 
-	/** The types of the arguments of call, in their order. */
 	List<String> arguments(Expression call) {
 		List<String> types = new ArrayList<>();
 		for (Expression argument : arguments(call.parts())) {
@@ -52,10 +45,7 @@ final class GlslTyper {
 		return types;
 	}
 
-	/**
-	 * The names of the members of value, a struct's fields in their
-	 * order or a vector's components; null for none.
-	 */
+	// Null for none.
 	List<String> members(Expression value) {
 		Typed typed = typed(value);
 		Map<String, String> fields = struct(typed);
@@ -65,7 +55,7 @@ final class GlslTyper {
 		return members.isEmpty() ? null : members;
 	}
 
-	/** The arguments of parts of a call: no array's size, nothing missing. */
+	// Without an array's size or a missing argument.
 	static List<Expression> arguments(List<Expression> parts) {
 		List<Expression> arguments = new ArrayList<>(parts.size());
 		for (Expression part : parts) {
@@ -124,7 +114,6 @@ final class GlslTyper {
 		return type == null ? null : new Typed(type, at);
 	}
 
-	// The type of the variable name as it is seen at offset.
 	private Typed variable(String name, int offset) {
 		Declared seen = scopes.seen(name, offset);
 		if (seen != null) {
@@ -139,10 +128,7 @@ final class GlslTyper {
 		return typed(builtinVariable(name), -1);
 	}
 
-	// What call constructs or returns: of the heads of its function the
-	// text has where it is written and those of the files around it,
-	// the ones that take its arguments. A variable seen there hides
-	// the function.
+	// A variable seen where the call is written hides the function.
 	private Typed call(Expression call) {
 		List<String> tokens = call.tokens();
 		String name = tokens.get(0);
@@ -168,10 +154,9 @@ final class GlslTyper {
 		return returns(name, heads, arguments(call));
 	}
 
-	// What the heads that take arguments of these types return, as far
-	// as they are known, if they all return the same; if none takes
-	// them, what the function of the language named name returns, else
-	// what every head returns.
+	// What the heads that take these arguments return, if they all return
+	// the same; if none takes them, what the language's function returns,
+	// else what every head returns.
 	private static Typed returns(String name, List<Declared> heads,
 			List<String> arguments) {
 		Declared taken = null;
@@ -195,9 +180,8 @@ final class GlslTyper {
 		return taken == null ? null : typed(taken.type(), taken.from() - 1);
 	}
 
-	// The field of a struct, the components of a vector, or the length
-	// of an array that member selects of value. A field's type is
-	// written in its struct.
+	// A field's type is written in its struct, so a struct name in it
+	// means the struct seen there.
 	private Typed member(Typed value, Expression member) {
 		List<String> tokens = member.tokens();
 		if (tokens.size() != 2) {
@@ -214,10 +198,7 @@ final class GlslTyper {
 				struct != null ? struct.from() : value.at);
 	}
 
-	// The fields of the struct or block value names, by name in their
-	// order, with their types; null for another type. What the text
-	// does not declare where the name is written, the files around it
-	// may.
+	// Null for a type that is no struct or block.
 	private Map<String, String> struct(Typed value) {
 		if (value == null || isType(value.type)) {
 			return null;
@@ -237,7 +218,6 @@ final class GlslTyper {
 		}
 		return null;
 	}
-	// Whether word is a type of the language.
 	private static boolean isType(String word) {
 		Style style = GlslWords.style(word, 0, word.length());
 		return style == Style.PRIMITIVE || style == Style.TYPE_VECTOR ||
@@ -245,7 +225,6 @@ final class GlslTyper {
 				style == Style.TYPE;
 	}
 
-	// The type of a variable of the language a fragment shader has.
 	private static String builtinVariable(String name) {
 		switch (name) {
 			case "gl_FragCoord":

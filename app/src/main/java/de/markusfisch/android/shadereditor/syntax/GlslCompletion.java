@@ -14,22 +14,16 @@ import de.markusfisch.android.shadereditor.tree.Nodes;
 import de.markusfisch.android.shadereditor.tree.RawLine;
 import de.markusfisch.android.shadereditor.tree.ShaderTree;
 
-/**
- * What the editor completes: the word that ends at the cursor, nothing
- * inside a comment.
- */
+// Completes the word that ends at the cursor, nothing inside a comment.
 public final class GlslCompletion {
-	/** What the editor offers where there is no word to complete. */
+	// Offered where there is no word to complete.
 	public static final List<String> KEYS = Collections.unmodifiableList(
 			Arrays.asList("{", "}", "(", ")", "[", "]"));
 
-	/** The most words {@link #atColumn} offers. */
 	public static final int MAX_WORDS = 50;
 
-	/**
-	 * Words to offer and how many characters of the word at the cursor
-	 * each of them repeats: the position the insertion starts at.
-	 */
+	// position: how many characters of the word at the cursor each word
+	// repeats.
 	public record Completions(List<String> words, int position) {
 	}
 
@@ -40,15 +34,8 @@ public final class GlslCompletion {
 	private GlslCompletion() {
 	}
 
-	/**
-	 * Completions for the cursor at offset cursor of text: nothing inside
-	 * a comment, the keys where there is no word before the cursor or no
-	 * other word that starts with it, else the words of
-	 * {@link #words}, all of them.
-	 *
-	 * @param tokens  the tokens of text
-	 * @param reading what {@link GlslSyntax#names} read of text
-	 */
+	// Nothing inside a comment, the keys where there is no word before the
+	// cursor or no other word that starts with it, else every word.
 	public static Completions atOffset(Tokens tokens, CharSequence text,
 			int cursor, Syntax.Names reading, List<String> extraWords) {
 		int index = tokenBefore(tokens, cursor);
@@ -65,23 +52,13 @@ public final class GlslCompletion {
 	}
 
 	/**
-	 * What {@link #atOffset} gives for the same cursor, from the cursor's
-	 * line alone, but at most {@link #MAX_WORDS} words. The reading may
-	 * be of an older text ({@link #place}).
+	 * What atOffset gives for the same cursor, from the cursor's line
+	 * alone, but at most MAX_WORDS words, so that a key costs the same in
+	 * any length of text. The reading may be of an older text (place).
 	 *
-	 * With what is declared outside of the text, if not null, behind a
-	 * ".", also one that ends the line before, it offers what the value
-	 * before it has, the fields of a struct or the components of a
-	 * vector, when the reading tells its type ({@link GlslTyper}); else
-	 * nothing.
-	 *
-	 * @param line      the cursor's line as it was tokenized
-	 * @param column    the cursor's offset in line
-	 * @param lineStart the offset of the line in the text
-	 * @param alike     {@link Syntax#CURRENT} if reading is of the
-	 *                  current text, else where the two stop being
-	 *                  alike, or -1 ({@link #place})
-	 * @param outside   what is declared outside of the text for it
+	 * With outside not null, behind a ".", also one that ends the line
+	 * before, it offers the members of the value before it when the
+	 * reading tells its type; else nothing.
 	 */
 	public static Completions atColumn(LexedLine line, int column,
 			int lineStart, Syntax.Names reading, int alike,
@@ -131,13 +108,9 @@ public final class GlslCompletion {
 				MAX_WORDS, extraWords));
 	}
 
-	/**
-	 * The types of the arguments written before the caret of the call
-	 * whose name starts at callAt, see {@link Syntax#argumentTypes}: of
-	 * the call as reading has it, by {@link GlslTyper}. Of a reading of
-	 * an older text, only those it read as they are now: up to where the
-	 * texts stop being alike, and each with the "," or ")" behind it.
-	 */
+	// Of a reading of an older text, only the arguments it read as they
+	// are now: up to where the texts stop being alike, and each with the
+	// "," or ")" behind it.
 	public static List<String> argumentTypes(int callAt, int caret,
 			Syntax.Names reading, int alike, Knowledge.Scope outside) {
 		boolean current = alike == Syntax.CURRENT;
@@ -162,15 +135,8 @@ public final class GlslCompletion {
 		return types;
 	}
 
-	/**
-	 * Tell whether a function with parameters of these types takes
-	 * arguments of these types as its first ones; a type that is null
-	 * is not known and fits. A parameter type of one capital letter, as
-	 * the documentation writes a function for many types, stands for
-	 * one type throughout. A parameter type that is one of aliases, a
-	 * macro as {@link Syntax#typeAliases} gives them, is the type it
-	 * stands for.
-	 */
+	// GlslTypes.accepts, with a parameter type that is a macro of one word
+	// read as the type it stands for.
 	public static boolean takes(List<String> parameters,
 			List<String> arguments, Map<String, String> aliases) {
 		List<String> types = new ArrayList<>(parameters.size());
@@ -198,9 +164,7 @@ public final class GlslCompletion {
 		return true;
 	}
 
-	// What the value before offset has behind a "." ({@link
-	// ShaderTree#valueBefore}), as the reading tells it; null when its
-	// type cannot be told or has none. A reading of an older text tells
+	// Null when the type cannot be told. A reading of an older text tells
 	// it only of a value before where the texts stop being alike: that
 	// value it read as it is now.
 	private static List<String> members(Syntax.Names reading, int before,
@@ -215,7 +179,6 @@ public final class GlslCompletion {
 		return typer.members(value);
 	}
 
-	// What a value before a "." is.
 	private static final List<Byte> VALUES = Arrays.asList(Nodes.NAME,
 			Nodes.LITERAL, Nodes.CALL, Nodes.INDEX, Nodes.MEMBER,
 			Nodes.PARENTHESES);
@@ -233,17 +196,12 @@ public final class GlslCompletion {
 		return of(prefix, words);
 	}
 
-	/** How many lines above the caret's a call may begin. */
 	static final int CALL_LINES = 20;
 	private static final int CALL_TOKENS = 400;
 
-	/**
-	 * The call the caret at column of line is an argument of, or null:
-	 * the nearest "(" before it that is still open and follows a name,
-	 * and how many commas of that call stand before the caret. It looks
-	 * back no further than the statement, {@link #CALL_LINES} lines and
-	 * 400 tokens, so its work does not grow with the text.
-	 */
+	// The nearest "(" before the caret that is still open and follows a
+	// name. It looks back no further than the statement, CALL_LINES lines
+	// and CALL_TOKENS tokens, so its work does not grow with the text.
 	public static Syntax.Call call(Syntax.Lines lines, int line,
 			int column) {
 		int nesting = 0;
@@ -312,26 +270,20 @@ public final class GlslCompletion {
 	}
 
 	/**
-	 * Where a reading of an older text is asked what is seen at the
-	 * word that starts at start: there, or where the texts stop being
-	 * alike if that is before it (alike, see {@link #atColumn}), if the
-	 * word is before that or they differ only in what opens or closes
-	 * no scope before it (AnalysisScheduler.alike), else nowhere (-1).
-	 * {@link Syntax#CURRENT} is never before it. What is seen there is
-	 * then what is seen at the word. A difference
-	 * anywhere else may not be: a "}" or a ";" before the word closes
-	 * the scopes before it.
+	 * Where a reading of an older text is asked what is seen at the word
+	 * that starts at start: there, or where the texts stop being alike if
+	 * that is before it; nowhere (-1) for an alike of -1. AnalysisScheduler
+	 * gives -1 unless the texts differ only behind the word or in what
+	 * opens or closes no scope, so what is seen there is what is seen at
+	 * the word. A difference anywhere else may not be: a "}" or a ";"
+	 * before the word closes the scopes before it.
 	 */
 	public static int place(int start, int alike) {
 		return alike >= 0 ? Math.min(start, alike) : -1;
 	}
 
-	/**
-	 * The words with a parenthesis after each that names a function,
-	 * but main: what a tap inserts. A name the text declares is what
-	 * its declaration seen at offset place of the text reading read
-	 * is; else a function of the language, or one declared outside.
-	 */
+	// What a tap inserts: "(" behind each word that names a function, but
+	// main, as its declaration seen at place has it.
 	public static List<String> withParentheses(List<String> words,
 			Syntax.Names reading, int place, Knowledge.Scope outside) {
 		Scopes declared = GlslSyntax.scopes(reading);
@@ -351,19 +303,11 @@ public final class GlslCompletion {
 		return result;
 	}
 
-	/**
-	 * Index of the token that holds the character before the cursor, or
-	 * -1 if there is none. The text to complete runs from its start to the
-	 * cursor.
-	 */
+	// The text to complete runs from the start of this token to the cursor.
 	public static int tokenBefore(Tokens tokens, int cursor) {
 		return cursor > 0 ? tokens.indexAt(cursor - 1) : -1;
 	}
 
-	/**
-	 * True if the cursor is inside the comment at index, the token that
-	 * holds the character before the cursor.
-	 */
 	public static boolean isInComment(Tokens tokens, CharSequence text,
 			int index, int cursor) {
 		if (tokens.style(index) != Style.COMMENT) {
@@ -378,12 +322,8 @@ public final class GlslCompletion {
 				text.charAt(end - 1) != '/';
 	}
 
-	/**
-	 * Words that start with prefix, each once, at most limit: in a
-	 * directive the directive names, then the names the text declares
-	 * that the compiler sees at offset place, sorted, then the language
-	 * words, then the extra words in their order.
-	 */
+	// In a directive the directive names, then the names seen at place,
+	// sorted, then the language's words, then the extra words.
 	static List<String> words(String prefix, boolean inDirective,
 			Scopes scopes, int place, int limit, List<String> extraWords) {
 		Set<String> words = new LinkedHashSet<>();
@@ -414,21 +354,14 @@ public final class GlslCompletion {
 		return new Completions(words, prefix.length());
 	}
 
-	/**
-	 * The names a text declares, sorted, each with where the compiler
-	 * sees it ({@link ShaderTree#declarations}) and its type, for
-	 * completing them without looking at every declaration; and the
-	 * fields of its structs and blocks. Immutable.
-	 */
+	// The names a text declares, sorted, so that completing them does not
+	// look at every declaration. Immutable.
 	public static final class Scopes {
 		public static final Scopes NONE = new Scopes(new ArrayList<>(),
 				new HashMap<>(), new HashMap<>());
 
-		/**
-		 * A name declared, see {@link ShaderTree.Declarations}; for a
-		 * function's head the types of its parameters, each null if
-		 * one of them has no name.
-		 */
+		// parameters: of a function's head, each null if one of them has
+		// no name.
 		record Declared(String name, int from, int to, boolean function,
 				String type, List<String> parameters) {
 		}
@@ -437,7 +370,6 @@ public final class GlslCompletion {
 		// The fields of each struct by its declaration, of each block
 		// by its name.
 		private final Map<Object, Map<String, String>> fields;
-		/** The macros whose text is one name, see {@link ShaderTree#oneWordMacros}. */
 		final Map<String, String> aliases;
 
 		private Scopes(List<Declared> declared,
@@ -510,7 +442,7 @@ public final class GlslCompletion {
 			}
 		}
 
-		/** The declaration of word seen at offset, read last there, or null. */
+		// The one read last of those seen there.
 		Declared seen(String word, int offset) {
 			Declared seen = null;
 			for (int i = first(word); i < declared.size() &&
@@ -524,7 +456,6 @@ public final class GlslCompletion {
 			return seen;
 		}
 
-		/** The heads of the functions named word that are seen at offset. */
 		List<Declared> heads(String word, int offset) {
 			List<Declared> heads = new ArrayList<>();
 			for (int i = first(word); i < declared.size() &&
@@ -537,11 +468,8 @@ public final class GlslCompletion {
 			return heads;
 		}
 
-		/**
-		 * The fields of the struct named type seen at offset, or of the
-		 * block named so, by name in their order, with their types.
-		 * Null for none.
-		 */
+		// Of the struct named type seen at offset, or of the block named so;
+		// null for none.
 		Map<String, String> fields(String type, int offset) {
 			Declared struct = seen(type, offset);
 			return fields.get(struct != null ? struct : type);
