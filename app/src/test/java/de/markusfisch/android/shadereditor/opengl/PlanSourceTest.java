@@ -106,6 +106,12 @@ public class PlanSourceTest {
 				"#version 310 es needs OpenGL ES 3.0, but this device only " +
 						"has OpenGL ES 2.0", path("main.frag"), 2)), errors);
 		assertNotNull(PlanSource.of(plan.programs().get(0), 3, errors));
+		// At the first line of a continued #version.
+		errors.clear();
+		plan = plan("main.frag", lines("#version 300 es // \\", "x",
+				"void main() {}"));
+		assertNull(PlanSource.of(plan.programs().get(0), 2, errors));
+		assertEquals(1, errors.get(0).line());
 	}
 
 	@Test

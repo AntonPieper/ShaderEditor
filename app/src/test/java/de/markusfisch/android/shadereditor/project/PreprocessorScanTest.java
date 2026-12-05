@@ -193,6 +193,15 @@ public class PreprocessorScanTest {
 				SourceText.lines(text), FILE).directives().get(0).argument());
 	}
 
+	// The rest of an #error is no code either.
+	@Test
+	public void theRestOfAnErrorIsNoCode() {
+		String text = "#error needs ES // main";
+		assertEquals("#error|#error" + " ".repeat(17) + "\n", rows(text));
+		assertEquals("needs ES // main", PreprocessorScan.scan(
+				SourceText.lines(text), FILE).directives().get(0).argument());
+	}
+
 	// Mesa reads "\\é" at a line end as an invalid token, but no engine
 	// gets that: CompiledSource leaves the "é" out, and of the text left
 	// Mesa says what it says of "float a = 1.0; \\", "#define Y 1".
@@ -259,8 +268,8 @@ public class PreprocessorScanTest {
 		assertEquals(1, scan("/\\", "\\", "* a").diagnostics().get(0).line());
 	}
 
-	// A lexer that read a long line leaves the thread: its arrays would
-	// stay that long.
+	// A lexer that read a line of many tokens leaves the thread: its
+	// arrays would stay that long. A minified shader's line keeps it.
 	@Test
 	public void aLongLineLeavesNoLexerBehind() throws Exception {
 		Field field = Class.forName(PreprocessorScan.class.getName() +
@@ -272,6 +281,8 @@ public class PreprocessorScanTest {
 		scan("// a");
 		assertSame(kept, raw.get());
 		scan(";".repeat(5000) + "//");
+		assertSame(kept, raw.get());
+		scan(";".repeat(10000) + "//");
 		assertNotSame(kept, raw.get());
 	}
 

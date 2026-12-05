@@ -64,9 +64,11 @@ public class SourceAssemblyTest {
 					.put("main.frag", "#include \"a.glsl\"\n")
 					.put("a.glsl", "float a;\n#pragma " + once + "\n")));
 		}
-		assertTrue(assemble(new MemoryProjectFiles()
-				.put("main.frag", "#pragma onceSuffix\n")).diagnostics()
-				.isEmpty());
+		for (String other : List.of("onceSuffix", "once(1)", "once.x")) {
+			assertTrue(assemble(new MemoryProjectFiles()
+					.put("main.frag", "#pragma " + other + "\n"))
+					.diagnostics().isEmpty());
+		}
 	}
 
 	private static void assertWarnsAboutPragmaOnce(SourceAssembly assembly) {

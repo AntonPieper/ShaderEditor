@@ -295,7 +295,8 @@ public final class SourceAssembly {
 					error(at, "#version belongs in the running shader, " +
 							"not in an included file");
 				} else if (directive.kind() == PreprocessorScan.Kind.PRAGMA &&
-						directive.argument().matches("(?s)once\\b.*")) {
+						directive.argument().matches(
+								"(?s)once(?:(?:\\s|//|/\\*).*)?")) {
 					report(ProjectDiagnostic.Severity.WARNING, at,
 							"#pragma once is not supported, use an include " +
 									"guard: #ifndef NAME, #define NAME, #endif");
