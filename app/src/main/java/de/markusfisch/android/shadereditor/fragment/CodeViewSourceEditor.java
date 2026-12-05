@@ -267,6 +267,14 @@ final class CodeViewSourceEditor implements SourceEditor {
 					return document;
 				}
 
+				@Nullable
+				@Override
+				public Knowledge known() {
+					Analysis analysis = view.getAnalysis();
+					return analysis.revision() == document.revision()
+							? analysis.knowledge() : null;
+				}
+
 				@Override
 				public void jump(@Nullable String file, int line,
 						int column, @Nullable Runnable back) {

@@ -342,7 +342,7 @@ public class GlslCompletionTest {
 			public List<Knowledge.Symbol> find(CharSequence word) {
 				return List.of(new Knowledge.Symbol("zzValue",
 						Knowledge.Kind.FUNCTION, "", "", "a.glsl", 0, 0, 0,
-						0, List.of()));
+						0, List.of(), null));
 			}
 
 			@Override

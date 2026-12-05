@@ -67,7 +67,7 @@ public final class TreeTimes {
 	// The editor's analysis after one key: what the syntax reads of the
 	// text (the tree edited, its type set and its declarations for
 	// completion), the declarations alone, and the whole analysis, which
-	// still reads the outline with GlslDeclarations.
+	// also reads the outline from the tree (GlslKnowledge).
 	private static void analysis(String text) {
 		Random random = new Random(2);
 		int keys = text.length() > 300_000 ? 60 : 200;

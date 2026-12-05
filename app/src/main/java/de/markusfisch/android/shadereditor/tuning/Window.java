@@ -34,7 +34,7 @@ public final class Window implements CharSequence {
 	private Window(@NonNull String lines, int base, int state) {
 		this.lines = lines;
 		this.base = base;
-		tokens = GlslSyntax.lex(lines, state, base, null);
+		tokens = GlslSyntax.lex(lines, state, base);
 	}
 
 	/**

@@ -458,7 +458,7 @@ public final class GlslCompletion {
 				private Declared head;
 
 				@Override
-				public void declare(String name, int from, int to,
+				public void declare(String name, int at, int from, int to,
 						boolean function, String type) {
 					Declared told = new Declared(name, from, to, function,
 							type, function ? new ArrayList<>() : null);
@@ -483,7 +483,8 @@ public final class GlslCompletion {
 				}
 
 				@Override
-				public void field(String struct, String name, String type) {
+				public void field(String struct, String name, int at,
+						String type) {
 					Object owner = structs.containsKey(struct)
 							? structs.get(struct) : struct;
 					Map<String, String> of = fields.get(owner);

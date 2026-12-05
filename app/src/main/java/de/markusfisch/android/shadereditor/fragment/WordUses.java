@@ -57,6 +57,13 @@ final class WordUses {
 		Document document();
 
 		/**
+		 * What the document's last analysis knows of its text, or null
+		 * while that is of an older text.
+		 */
+		@Nullable
+		Knowledge known();
+
+		/**
 		 * Go to column, from 0, of line, from 1, of file, a path of the
 		 * project, or of the file shown for null; the key back leads to
 		 * where the caret was, then runs back, if not null.
@@ -287,6 +294,7 @@ final class WordUses {
 		String declared = this.declared != null ? this.declared : file;
 		boolean renamable = this.renamable;
 		Set<String> regions = this.regions;
+		Knowledge analysed = host.known();
 		int ask = ++asked;
 		links.folderTexts(folder -> FINDER.execute(() -> {
 			Map<String, Text> texts = new LinkedHashMap<>();
@@ -308,7 +316,10 @@ final class WordUses {
 			for (Text one : texts.values()) {
 				glued |= WordPlaces.glues(one);
 			}
-			GlslKnowledge known = GlslKnowledge.of(text.toString());
+			// The analysis' reading of the text, or one as the analysis
+			// will read it.
+			Knowledge known = analysed != null ? analysed
+					: GlslKnowledge.of(text.toString());
 			WordPlaces.Function function = WordPlaces.functionOf(known,
 					offset, word);
 			if (function == null && left != null) {

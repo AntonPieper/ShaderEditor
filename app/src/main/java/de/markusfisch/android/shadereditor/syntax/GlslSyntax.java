@@ -72,19 +72,18 @@ public final class GlslSyntax implements Syntax {
 		return breakFollows ? next | (dot ? DOT : 0) : TEXT_START;
 	}
 
-	/** The tokens of a whole text, see {@link #lex(CharSequence, int, int, Knowledge.Builder)}. */
+	/** The tokens of a whole text, see {@link #lex(CharSequence, int, int)}. */
 	public static Tokens lex(CharSequence text) {
-		return lex(text, TEXT_START, 0, null);
+		return lex(text, TEXT_START, 0);
 	}
 
 	/**
 	 * The tokens of text, lines that start in state read as
-	 * {@link #lexLine} reads them, at offsets from base; builder, if not
-	 * null, is given every line. A line ends at "\r" or "\n", or at both
-	 * together in either order, as for the tree's lexer.
+	 * {@link #lexLine} reads them, at offsets from base. A line ends at
+	 * "\r" or "\n", or at both together in either order, as for the
+	 * tree's lexer.
 	 */
-	public static Tokens lex(CharSequence text, int state, int base,
-			Knowledge.Builder builder) {
+	public static Tokens lex(CharSequence text, int state, int base) {
 		LineTokens line = new LineTokens();
 		Tokens.Builder tokens = new Tokens.Builder(text.length() / 3 + 16);
 		for (int start = 0, length = text.length(); ; ) {
@@ -96,9 +95,6 @@ public final class GlslSyntax implements Syntax {
 			CharSequence s = text.subSequence(start, end);
 			boolean inComment = line.commentGoesOn();
 			state = INSTANCE.lexLine(s, end < length, state, line);
-			if (builder != null) {
-				builder.addLine(s, base + start, line);
-			}
 			tokens.addLine(base + start, line, inComment);
 			if (end == length) {
 				return tokens.build();
@@ -112,15 +108,23 @@ public final class GlslSyntax implements Syntax {
 	/** Reads the syntax tree of text, or edits that of previous. */
 	@Override
 	public Names names(CharSequence text, Names previous) {
+		String s = text.toString();
 		ShaderTree tree = previous instanceof TreeNames read
-				? read.tree.edit(text)
-				: ShaderTree.read(text);
+				? read.tree.edit(s)
+				: ShaderTree.read(s);
 		return new TreeNames(tree, names(tree),
-				GlslCompletion.Scopes.of(tree));
+				GlslCompletion.Scopes.of(tree), GlslKnowledge.of(tree, s));
 	}
 
 	private record TreeNames(ShaderTree tree, Map<String, Style> colours,
-			GlslCompletion.Scopes scopes) implements Names {
+			GlslCompletion.Scopes scopes, GlslKnowledge knowledge)
+			implements Names {
+	}
+
+	@Override
+	public Knowledge knowledge(Names reading) {
+		return reading instanceof TreeNames read ? read.knowledge
+				: Knowledge.NONE;
 	}
 
 	/** The tree reading has, which {@link #names} gave, or null. */
@@ -205,11 +209,6 @@ public final class GlslSyntax implements Syntax {
 				return member && style == Style.IDENTIFIER
 						? Style.FIELD_SELECTION : style;
 		}
-	}
-
-	@Override
-	public Knowledge.Builder knowledge(int maxSymbols, int maxChars) {
-		return GlslKnowledge.builder(maxSymbols, maxChars);
 	}
 
 	@Override

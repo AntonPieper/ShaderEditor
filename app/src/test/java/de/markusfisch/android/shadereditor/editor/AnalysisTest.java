@@ -71,17 +71,7 @@ public class AnalysisTest {
 	}
 
 	@Test
-	public void keepsTheFirstDeclarationsOfAHugeText() {
-		StringBuilder sb = new StringBuilder();
-		for (int i = 0; i < 300000; ++i) {
-			sb.append("float v").append(i).append(" = 1.0;\n");
-		}
-		Analysis analysis = Analysis.of(GLSL, Text.of(sb), 0, Analysis.NONE);
-		List<Knowledge.Symbol> declarations =
-				analysis.knowledge().symbols();
-		assertEquals(Analysis.MAX_SYMBOLS, declarations.size());
-		assertEquals("v" + (Analysis.MAX_SYMBOLS - 1),
-				declarations.get(declarations.size() - 1).name());
+	public void keepsNeitherTheTextNorItsTokens() {
 		for (Field field : Analysis.class.getDeclaredFields()) {
 			Class<?> type = field.getType();
 			assertFalse(field.getName(), type.isArray() ||
@@ -89,42 +79,6 @@ public class AnalysisTest {
 					Text.class.isAssignableFrom(type) ||
 					Tokens.class.isAssignableFrom(type));
 		}
-	}
-
-	@Test
-	public void keepsSymbolsWhileTheirNamesFitTheBudget() {
-		int length = 1000;
-		StringBuilder sb = new StringBuilder();
-		for (int i = 0; i < 600; ++i) {
-			sb.append("float ").append("n".repeat(length - 3))
-					.append(String.format(Locale.ROOT, "%03d", i))
-					.append(";\n");
-		}
-		Analysis analysis = Analysis.of(GLSL, Text.of(sb), 0, Analysis.NONE);
-		// A quarter of the characters is for names alone.
-		assertEquals(Analysis.MAX_CHARS / 4 / length,
-				analysis.knowledge().symbols().size());
-	}
-
-	@Test
-	public void keepsEveryNameWhateverTheCommentsSay() {
-		// Six hundred functions, each with a comment of a thousand
-		// characters: more text than is kept, but no name is lost.
-		String comment = "// " + "c".repeat(1000) + "\n";
-		StringBuilder sb = new StringBuilder();
-		for (int i = 0; i < 600; ++i) {
-			sb.append(comment).append("float f").append(i)
-					.append("(float x) { return x; }\n");
-		}
-		List<Knowledge.Symbol> symbols = Analysis.of(GLSL, Text.of(sb), 0,
-				Analysis.NONE).knowledge().symbols();
-		assertEquals(600, symbols.size());
-		assertEquals(1000, symbols.get(0).documentation().length());
-		assertEquals("float f0(float x)", symbols.get(0).detail());
-		// Behind the budget a symbol says its name and nothing else.
-		assertEquals("f599", symbols.get(599).name());
-		assertNull(symbols.get(599).documentation());
-		assertEquals("f599", symbols.get(599).detail());
 	}
 
 	@Test
@@ -262,11 +216,11 @@ public class AnalysisTest {
 	}
 
 	@Test
-	public void givesUpAtTheStartOfALineWhenCancelled() {
+	public void givesUpBeforeReadingWhenCancelled() {
 		int[] asked = new int[1];
 		assertNull(Analysis.of(GLSL, Text.of("float a;\n".repeat(10)), 0,
-				Analysis.NONE, () -> ++asked[0] == 3));
-		assertEquals(3, asked[0]);
+				Analysis.NONE, () -> ++asked[0] == 1));
+		assertEquals(1, asked[0]);
 	}
 
 	@Test

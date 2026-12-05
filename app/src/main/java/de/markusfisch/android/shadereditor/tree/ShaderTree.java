@@ -841,14 +841,17 @@ public final class ShaderTree {
 	public interface Declarations {
 		/**
 		 * The compiler sees name from offset from up to offset to of
-		 * the text; function says whether it names a function. type is
-		 * the type of a variable or what a function returns, as its
-		 * word and the brackets of an array behind it or behind the
-		 * name ("vec3[2]"); null for a macro, a struct, or a struct
-		 * without a name as the type.
+		 * the text; function says whether it names a function. at is
+		 * where its name is written, as a {@link Meaning} has it; -1 for
+		 * a macro ({@link #defined}), a field of a block without an
+		 * instance ({@link #field}) and what an arm a driver may compile
+		 * declares. type is the type of a variable or what a
+		 * function returns, as its word and the brackets of an array
+		 * behind it or behind the name ("vec3[2]"); null for a macro, a
+		 * struct, or a struct without a name as the type.
 		 */
-		void declare(String name, int from, int to, boolean function,
-				String type);
+		void declare(String name, int at, int from, int to,
+				boolean function, String type);
 
 		/**
 		 * The head of the function told last has count parameters;
@@ -859,10 +862,38 @@ public final class ShaderTree {
 
 		/**
 		 * The struct or the block named struct has a field name of
-		 * type, in their order; a struct is told before its fields.
-		 * struct is null for a struct without a name.
+		 * type, written at at, in their order; a struct is told before
+		 * its fields. struct is null for a struct without a name.
 		 */
-		default void field(String struct, String name, String type) {
+		default void field(String struct, String name, int at,
+				String type) {
+		}
+
+		/**
+		 * Where the variable, function, struct or field told last is
+		 * written: from start to end its declarator, its parameter,
+		 * the head of a function up to its body or the type of a
+		 * struct; from from to to the declaration, field, parameter or
+		 * function that holds it, which the white space and comments
+		 * from gap on stand before.
+		 */
+		default void written(int gap, int from, int start, int end, int to) {
+		}
+
+		/**
+		 * A #define line that is compiled, written from from to to
+		 * behind the white space and comments from gap on, defines
+		 * name, written at at, with these parameters.
+		 */
+		default void defined(String name, int at, int gap, int from, int to,
+				List<String> parameters) {
+		}
+
+		/**
+		 * An #include line that may be compiled names the file whose
+		 * path, in quotes, is written from start to end.
+		 */
+		default void included(int start, int end) {
 		}
 	}
 
@@ -893,10 +924,27 @@ public final class ShaderTree {
 				// An #undef that may not be compiled leaves it.
 				if (from != null && (macro.isDefined() || !macro.guess())) {
 					macros.remove(name);
-					out.declare(name, from, at, false, null);
+					out.declare(name, -1, from, at, false, null);
 				}
 				if (macro.isDefined()) {
 					macros.put(name, at);
+				}
+				if (macro.bodyAt() >= 0) {
+					List<String> parameters = new ArrayList<>();
+					for (int parameter : macro.parameters()) {
+						parameters.add(symbols.name(parameter));
+					}
+					int hash = macro.nameAt() - 2;
+					out.defined(name, base + piece.raw.start[macro.nameAt()], base + (hash > 0
+							? piece.raw.end[hash - 1] : 0), base + piece.raw.start[hash], base +
+							piece.raw.end[macro.bodyAt() + macro.body().length - 1], parameters);
+				}
+			}
+			for (int r = 1; r < piece.raw.size; ++r) {
+				if (piece.raw.kind[r] == RawTokens.STRING && piece.raw.symbol[r - 1] ==
+						Words.INCLUDE && (!piece.raw.is(r, RawTokens.OFF) ||
+						piece.raw.is(r, RawTokens.UNDECIDED))) {
+					out.included(base + piece.raw.start[r], base + piece.raw.end[r]);
 				}
 			}
 			Names steps = piece.names;
@@ -914,7 +962,7 @@ public final class ShaderTree {
 				for (; m < piece.maybe.length && piece.maybe[m] <= before; m += 2) {
 					int name = piece.maybe[m + 1], at = piece.maybe[m];
 					if (Math.min(name, ~name) != Preprocessor.ANYTHING) {
-						out.declare(symbols.name(Math.max(name, ~name)),
+						out.declare(symbols.name(Math.max(name, ~name)), -1,
 								at > 0 ? base + end(piece, at - 1, false) : base,
 								name < 0 ? Integer.MAX_VALUE : end, false, null);
 					}
@@ -952,7 +1000,7 @@ public final class ShaderTree {
 				// The fields of a block without an instance are variables.
 				for (int f = 0; step == Names.END && steps.b[i] == 1 &&
 						f < fields.size(); f += 2) {
-					out.declare(fields.get(f), read, end, false, fields.get(f + 1));
+					out.declare(fields.get(f), -1, read, end, false, fields.get(f + 1));
 				}
 				if (a < 0 || step <= Names.CLOSE || step == Names.END ||
 						step == Names.EITHER || step == Names.PARAMETERS) {
@@ -960,21 +1008,57 @@ public final class ShaderTree {
 				}
 				read = Math.max(read, base + end(piece, a, false));
 				String name = piece.spelling(a);
+				int[] w = written(pieces, k, a);
+				int at = starts[w[0]] + pieces[w[0]].raw.start[w[1]];
 				if (step == Names.FIELD) {
 					Collections.addAll(fields, name, type(piece, i));
-					out.field(owner, name, type(piece, i));
+					out.field(owner, name, at, type(piece, i));
+					written(out, piece, base, a);
 				} else if (step == Names.VARIABLE || step == Names.STRUCT ||
 						step == Names.FUNCTION) {
 					boolean function = step == Names.FUNCTION;
-					out.declare(name, read, function ? Integer.MAX_VALUE : end,
+					out.declare(name, at, read, function ? Integer.MAX_VALUE : end,
 							function, step == Names.STRUCT ? null : type(piece, i));
+					written(out, piece, base, a);
 				}
 			}
 		}
 		for (Map.Entry<String, Integer> macro : macros.entrySet()) {
-			out.declare(macro.getKey(), macro.getValue(), Integer.MAX_VALUE,
-					false, null);
+			out.declare(macro.getKey(), -1, macro.getValue(),
+					Integer.MAX_VALUE, false, null);
 		}
+	}
+
+	// Tells out where the declaration whose name is compiled token a of
+	// piece, which starts at base, is written (Declarations.written):
+	// of the nodes that end behind it the innermost that holds its name,
+	// up to a declarator, and the innermost that holds it whole, up to
+	// a parameter; precision statements and qualifiers hold no name. A
+	// function's body is the node before it.
+	private static void written(Declarations out, Piece piece, int base, int a) {
+		Nodes nodes = piece.nodes;
+		int s = Arrays.binarySearch(nodes.end, 0, nodes.size, a + 1);
+		for (s = s < 0 ? -1 - s : s; s > 0 && nodes.end[s - 1] > a; ) {
+			--s;
+		}
+		s = holder(nodes, s, a, Nodes.DECLARATOR);
+		int j = holder(nodes, s, a, Nodes.PARAMETER);
+		if (j < nodes.size) {
+			int r = tokenAt(piece.raw, end(piece, nodes.first[j], true));
+			out.written(base + (r > 0 ? piece.raw.end[r - 1] : 0), base + piece.raw.start[r],
+					base + end(piece, nodes.first[s], true), base + (nodes.kind[s] == Nodes.FUNCTION
+					? end(piece, Math.min(nodes.first[s - 1], piece.tokens.size - 1), true)
+					: end(piece, nodes.end[s] - 1, false)), base + end(piece, nodes.end[j] - 1, false));
+		}
+	}
+
+	// The first node from j on of a kind up to most that starts at token
+	// a or before it.
+	private static int holder(Nodes nodes, int j, int a, int most) {
+		while (j < nodes.size && (nodes.first[j] > a || nodes.kind[j] > most)) {
+			++j;
+		}
+		return j;
 	}
 
 	// Where compiled token i ends in the text of its piece, or with
@@ -1153,16 +1237,12 @@ public final class ShaderTree {
 	 */
 	public ShaderTree edit(CharSequence text) {
 		String now = text.toString();
-		String was = this.text;
-		int start = 0;
-		int limit = Math.min(now.length(), was.length());
-		while (start < limit && now.charAt(start) == was.charAt(start)) {
+		int start = 0, oldEnd = this.text.length(), newEnd = now.length();
+		while (start < Math.min(oldEnd, newEnd) && now.charAt(start) == this.text.charAt(start)) {
 			++start;
 		}
-		int oldEnd = was.length();
-		int newEnd = now.length();
 		while (oldEnd > start && newEnd > start &&
-				now.charAt(newEnd - 1) == was.charAt(oldEnd - 1)) {
+				now.charAt(newEnd - 1) == this.text.charAt(oldEnd - 1)) {
 			--oldEnd;
 			--newEnd;
 		}

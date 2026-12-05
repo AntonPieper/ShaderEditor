@@ -67,7 +67,7 @@ public final class CompletionOracle {
 	 * - at every call of a function the text declares, the types the
 	 *   strip's argument types give ({@link GlslCompletion#argumentTypes})
 	 *   for the arguments, with the caret before its ")", against the
-	 *   parameters' types of the reader before the tree, of the form
+	 *   parameters' types of the outline (GlslKnowledge), of the form
 	 *   with as many parameters.
 	 */
 	void members(List<MeaningOracle.Case> cases) {
@@ -183,10 +183,15 @@ public final class CompletionOracle {
 		count("calls", null);
 		for (int i = 0; i < types.size(); ++i) {
 			boolean same = false;
+			boolean told = false;
 			for (List<String> form : forms) {
 				same |= types.get(i) != null && types.get(i).equals(form.get(i));
+				told |= form.get(i) != null;
 			}
-			if (same) {
+			if (!told) {
+				count("arguments: the outline tells no type (a parameter without a name)",
+						where + " " + i);
+			} else if (same) {
 				count("arguments: the parameter's type", null);
 			} else if (types.get(i) == null) {
 				count("arguments: not told", where + " " + i + " " + forms);
@@ -199,7 +204,7 @@ public final class CompletionOracle {
 		}
 	}
 
-	/** With today, also what the reader before the tree offers. */
+	/** With today, also what the outline declares that is not offered. */
 	void run(List<MeaningOracle.Case> cases, boolean today) {
 		for (MeaningOracle.Case c : cases) {
 			ShaderTree tree = ShaderTree.read(c.text());
@@ -240,7 +245,7 @@ public final class CompletionOracle {
 		Set<String> off = new HashSet<>();
 		Set<String> anywhere = new HashSet<>();
 		ShaderTree whole = ShaderTree.read(cut);
-		whole.declarations((name, from, to, function, type) -> anywhere.add(name));
+		whole.declarations((name, at, from, to, function, type) -> anywhere.add(name));
 		for (Piece piece : whole.pieces) {
 			for (int r = 0; r < piece.raw.size; ++r) {
 				if (piece.raw.is(r, RawTokens.OFF)) {
@@ -275,7 +280,7 @@ public final class CompletionOracle {
 	/** The names that start with prefix the compiler sees at offset. */
 	static Set<String> visible(ShaderTree tree, String prefix, int offset) {
 		Set<String> names = new HashSet<>();
-		tree.declarations((name, from, to, function, type) -> {
+		tree.declarations((name, at, from, to, function, type) -> {
 			if (name.startsWith(prefix) && from <= offset && offset < to) {
 				names.add(name);
 			}
