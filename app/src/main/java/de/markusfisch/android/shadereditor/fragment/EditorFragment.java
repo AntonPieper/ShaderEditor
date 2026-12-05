@@ -352,7 +352,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	 */
 	@Nullable
 	public CodeView findableCode() {
-		return newEditor && getResources().getBoolean(R.bool.project_mode) &&
+		return getResources().getBoolean(R.bool.project_mode) &&
 				!codeShown.covered() && !codeShown.aside()
 				? (CodeView) editor.getView()
 				: null;

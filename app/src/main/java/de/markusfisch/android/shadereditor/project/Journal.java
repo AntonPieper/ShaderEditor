@@ -595,14 +595,6 @@ final class Journal {
 	}
 
 	/**
-	 * Return the files that have a text a reload replaced kept, as far
-	 * as the folder can be read now.
-	 */
-	Set<ProjectPath> replacedPaths() {
-		return kept().paths();
-	}
-
-	/**
 	 * Forget the text a reload replaced that is kept for path under
 	 * number: nothing leads back to it anymore.
 	 */
