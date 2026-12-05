@@ -31,9 +31,23 @@ final class RenameReferences {
 	 * A rename and the lines it changed, one action: Undo in any of
 	 * those files asks it, and it takes back all of itself or nothing.
 	 */
-	abstract static class Rename implements Document.Link {
+	static final class Rename implements Document.Link {
 		// The documents changed, with their files when they changed.
 		final Map<Document, ProjectPath> changed = new LinkedHashMap<>();
+		final String key;
+		final OpenProject project;
+		final ProjectPath from;
+		final ProjectPath to;
+		// Whether it is being taken back.
+		boolean taking;
+
+		Rename(@NonNull String key, @NonNull OpenProject project,
+				@NonNull ProjectPath from, @NonNull ProjectPath to) {
+			this.key = key;
+			this.project = project;
+			this.from = from;
+			this.to = to;
+		}
 	}
 
 	private RenameReferences() {

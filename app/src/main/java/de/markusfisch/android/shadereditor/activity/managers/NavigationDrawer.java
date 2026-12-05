@@ -69,6 +69,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.graphics.OldPlaceholder;
 import de.markusfisch.android.shadereditor.adapter.NavigationAdapter;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
+import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.navigation.FolderListing;
 import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Level;
@@ -612,6 +613,11 @@ public class NavigationDrawer implements ShaderList {
 		if (Readme.is(path.getFileName())) {
 			reread(key, path);
 		}
+	}
+
+	/** Undo was asked of a step of link, an action of the drawer's. */
+	public void undo(@NonNull Document.Link link) {
+		folderActions.undo(link);
 	}
 
 	public void reread(@NonNull String key) {

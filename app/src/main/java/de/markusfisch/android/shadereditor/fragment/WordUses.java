@@ -91,7 +91,7 @@ final class WordUses {
 	 * A rename of from, and the word and the word left that were listed
 	 * before it: Undo in any file it changed takes back all of it.
 	 */
-	private final class Rename implements Document.Link {
+	static final class Rename implements Document.Link {
 		private final String from;
 		private final String word;
 		@Nullable
@@ -104,34 +104,6 @@ final class WordUses {
 			this.from = from;
 			this.word = word;
 			this.left = left;
-		}
-
-		@Override
-		public void undo(Document document) {
-			FileLinks links = host.links();
-			Document stuck = null;
-			for (Map.Entry<Document, ProjectPath> entry :
-					changed.entrySet()) {
-				if (links == null ||
-						links.document(entry.getValue()) != entry.getKey()) {
-					stuck = entry.getKey();
-					break;
-				}
-			}
-			if (stuck == null) {
-				stuck = takeBack(changed.keySet(), this);
-			}
-			if (stuck != null) {
-				tell(context().getString(R.string.rename_not_undone, from,
-						changed.get(stuck).getFileName()));
-				return;
-			}
-			tell(context().getString(R.string.rename_undone, from));
-			if (sheet != null && sheet.isShowing()) {
-				WordUses.this.word = word;
-				WordUses.this.left = left;
-				find();
-			}
 		}
 	}
 
@@ -711,6 +683,37 @@ final class WordUses {
 		return null;
 	}
 
+	/**
+	 * Take back all of rename in the files around the file shown now,
+	 * or nothing, and say which.
+	 */
+	void undo(@NonNull Rename rename) {
+		FileLinks links = host.links();
+		Document stuck = null;
+		for (Map.Entry<Document, ProjectPath> entry :
+				rename.changed.entrySet()) {
+			if (links == null ||
+					links.document(entry.getValue()) != entry.getKey()) {
+				stuck = entry.getKey();
+				break;
+			}
+		}
+		if (stuck == null) {
+			stuck = takeBack(rename.changed.keySet(), rename);
+		}
+		if (stuck != null) {
+			tell(context().getString(R.string.rename_not_undone, rename.from,
+					rename.changed.get(stuck).getFileName()));
+			return;
+		}
+		tell(context().getString(R.string.rename_undone, rename.from));
+		if (sheet != null && sheet.isShowing()) {
+			word = rename.word;
+			left = rename.left;
+			find();
+		}
+	}
+
 	// Says that count places were renamed, and that the shader no
 	// longer builds when broke, with Undo.
 	private void renamed(@NonNull Rename rename, int count, boolean broke) {
@@ -718,8 +721,7 @@ final class WordUses {
 						? R.plurals.uses_renamed_broke
 						: R.plurals.uses_renamed, count, count),
 				broke ? BROKE_MILLIS : Snackbar.LENGTH_LONG).setAction(
-				R.string.undo, v ->
-				rename.undo(rename.changed.keySet().iterator().next())).show();
+				R.string.undo, v -> undo(rename)).show();
 	}
 
 	private void tell(@NonNull String message) {

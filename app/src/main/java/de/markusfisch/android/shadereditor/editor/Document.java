@@ -50,13 +50,17 @@ public final class Document {
 
 		default void onRefused(String reason) {
 		}
+
+		// Undo was asked of a step of link; see Link.
+		default void onUndoLinked(Link link) {
+		}
 	}
 
 	// An action beyond the text that a step belongs to, such as a rename of a
-	// file: Undo of that step asks the action, which takes back all of itself
-	// through undoLinked, or nothing.
+	// file: Undo of that step asks the listeners, of which the one that knows
+	// the action takes back all of it through undoLinked, or nothing. It
+	// holds what the action did, not who did it, since it outlives them.
 	public interface Link {
-		void undo(Document document);
 	}
 
 	// What a document keeps besides its text, for a document of the same text.
@@ -349,12 +353,14 @@ public final class Document {
 		redo.clear();
 	}
 
-	// A step that belongs to a Link asks it instead.
+	// A step that belongs to a Link asks the listeners instead.
 	public void undo() {
 		endStep();
 		Step last = undo.peekLast();
 		if (last != null && last.link != null) {
-			last.link.undo(this);
+			for (Listener listener : listeners) {
+				listener.onUndoLinked(last.link);
+			}
 			return;
 		}
 		takeBack();

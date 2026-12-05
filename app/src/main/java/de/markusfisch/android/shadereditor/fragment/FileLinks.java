@@ -71,6 +71,10 @@ public interface FileLinks extends HostCompletion.Listing {
 	void open(@NonNull ProjectPath path, int line, int column,
 			@Nullable Runnable then);
 
+	/** Undo was asked of a step of link, an action on the files. */
+	default void undo(@NonNull Document.Link link) {
+	}
+
 	/**
 	 * Go back one place on the way back, as its key does; return
 	 * whether there was one.
