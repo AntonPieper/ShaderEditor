@@ -169,11 +169,61 @@ public class OpenProjectTest {
 		settle();
 		assertNull(late[0]);
 
-		// What cannot be put together has no trees.
+		// What cannot be put together is read as far as it can be.
 		lib.replace(0, 0, Text.of("#include \"gone.glsl\"\n"));
 		definition = await(done -> project.definition(BuiltinNames.ALL,
 				path("main.frag"), 1, 34, done));
-		assertNull(definition);
+		assertEquals(List.of(new BuiltTrees.Place(path("lib.glsl"), 3, 6, 11,
+				"float shade() { return 1.0; }")), definition.places());
+	}
+
+	// While the files do not fit together, a name means what the trees of
+	// what can be put together say: one declared is gone to; one that is
+	// not may be declared in the file that cannot be read, or behind an
+	// #include line that names none, and is never declared nowhere. A
+	// reading of the same texts changes no answer.
+	@Test
+	public void aNameMeansWhatCanBePutTogether() throws IOException {
+		String use = "void main() { gl_FragColor = vec4(near + far); }\n";
+		write("main.frag", "#include \"gone.glsl\"\nfloat near;\n" + use);
+		OpenProject project = open();
+		Document main = shown(project, "main.frag");
+		BuiltTrees.Place near = new BuiltTrees.Place(path("main.frag"), 1, 6,
+				10, "float near;");
+		assertEquals(List.of(near), definition(project, 2, 34).places());
+		BuiltTrees.Definition far = definition(project, 2, 41);
+		assertEquals(List.of(), far.places());
+		assertEquals(BuiltTrees.Why.UNREAD, far.why());
+		assertEquals(path("gone.glsl"), far.unread());
+		read(scope(project, "main.frag"));
+		assertEquals(far, definition(project, 2, 41));
+		assertEquals(List.of(near), definition(project, 2, 34).places());
+
+		// A half-typed line above and below.
+		edit(project, main, "#include \"gone.glsl\"\nfloat near;\n" +
+				"void main() {\n\tfloat a = 0.5 *\n" +
+				"\tgl_FragColor = vec4(near + far);\n\tvec3 c = vec3(\n}\n");
+		assertEquals(List.of(near), definition(project, 4, 21).places());
+		assertEquals(far, definition(project, 4, 28));
+
+		// An #include line that names no file.
+		edit(project, main, "#include \"gone.glsl\nfloat near;\n" + use);
+		assertEquals(List.of(near), definition(project, 2, 34).places());
+		far = definition(project, 2, 41);
+		assertEquals(List.of(), far.places());
+		assertEquals(BuiltTrees.Why.BROKEN, far.why());
+		assertNull(far.unread());
+
+		// Once the files fit together, nowhere is nowhere.
+		edit(project, main, "float near;\n" + use);
+		assertEquals(BuiltTrees.Why.NOT_DECLARED, definition(project, 1, 41).why());
+	}
+
+	// What the name at column of a 0-based line of main.frag means.
+	private BuiltTrees.Definition definition(OpenProject project,
+			int line, int column) {
+		return await(done -> project.definition(BuiltinNames.ALL,
+				path("main.frag"), line, column, done));
 	}
 
 	// Uses asks what the names at many places mean at once, in their
@@ -584,8 +634,8 @@ public class OpenProjectTest {
 		assertSame(names, scope.names());
 	}
 
-	// Go to definition answers from a build's programs: a reading of
-	// the same texts, which takes what cannot be put together too, does
+	// Go to definition and a reading of the same texts read the same
+	// programs, also of what cannot be put together: the reading does
 	// not change its answer.
 	@Test
 	public void goToDefinitionIsTheSameAfterAReading() throws IOException {
@@ -596,11 +646,12 @@ public class OpenProjectTest {
 		shown(project, "main.frag");
 		BuiltTrees.Definition first = await(done -> project.definition(
 				BuiltinNames.ALL, path("main.frag"), 2, 34, done));
-		assertNull(first);
+		assertEquals(List.of(new BuiltTrees.Place(path("lib.glsl"), 0, 6, 11,
+				"float shade() { return 1.0; }")), first.places());
 		read(scope(project, "main.frag"));
 		BuiltTrees.Definition second = await(done -> project.definition(
 				BuiltinNames.ALL, path("main.frag"), 2, 34, done));
-		assertNull(second);
+		assertEquals(first, second);
 	}
 
 	// A reading of a file that what runs does not compile leaves Go to

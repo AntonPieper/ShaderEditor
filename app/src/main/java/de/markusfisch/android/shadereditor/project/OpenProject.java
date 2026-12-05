@@ -421,11 +421,11 @@ public final class OpenProject {
 	private List<HostDirectives.Reference> references = List.of();
 	// What ran when the files used were built.
 	private ProjectPath usedFor;
-	// The syntax trees of what runs, the generation they were read at
-	// and the texts of the documents then: a file opened shows what
-	// storage has, which no generation counts; -1 after a reading, whose
-	// programs may be of no plan. Only tasks of the worker touch them:
-	// trees are read again from the ones before, by one thread at a time.
+	// The syntax trees of what runs, of each pass what could be put
+	// together, the generation they were read at and the texts of the
+	// documents then: a file opened shows what storage has, which no
+	// generation counts. Only tasks of the worker touch them: trees are
+	// read again from the ones before, by one thread at a time.
 	private BuiltTrees trees;
 	private int treesAt = -1;
 	private Map<ProjectPath, Text> treesOf;
@@ -1965,10 +1965,10 @@ public final class OpenProject {
 	 * Tell done what the name written at column of the line, from 0,
 	 * of path means in what runs: read from the syntax trees of its
 	 * programs, which are read off the main thread from the texts of
-	 * the documents as they are now. done gets null when nothing runs
-	 * or what runs cannot be put together, and is not called when a
-	 * text changes before the answer: an answer is never of an older
-	 * text.
+	 * the documents as they are now, also where they cannot be put
+	 * together: each pass with what could be. done gets null when
+	 * nothing of what runs can be read, and is not called when a text
+	 * changes before the answer: an answer is never of an older text.
 	 */
 	public void definition(Builtins builtins, ProjectPath path, int line,
 			int column, Callback<BuiltTrees.Definition> done) {
@@ -1977,8 +1977,8 @@ public final class OpenProject {
 		Edited edited = new Edited(snapshot(), journaled());
 		worker.execute(() -> {
 			BuiltTrees read = trees(builtins, entry, edited, generation);
-			BuiltTrees.Definition definition = read == null ? null
-					: read.definition(path, line, column);
+			BuiltTrees.Definition definition = read.programs.isEmpty()
+					? null : read.definition(path, line, column);
 			main.execute(() -> {
 				if (generation == this.generation) {
 					done.done(definition);
@@ -2084,13 +2084,14 @@ public final class OpenProject {
 	}
 
 	// The trees of what runs of the texts edited has, which are those
-	// of generation, read again on the worker when they are not these.
+	// of generation, read again on the worker when they are not these:
+	// where a plan can be made, its programs.
 	private BuiltTrees trees(Builtins builtins, ProjectPath entry,
 			Edited edited, int generation) {
 		if (treesAt != generation || !edited.snapshot.equals(treesOf)) {
-			RenderPlan plan = entry == null ? null : Preparation.prepare(
-					edited, entry, ProjectLimits.DEFAULT, builtins).plan();
-			trees = plan == null ? null : BuiltTrees.of(plan, trees);
+			trees = BuiltTrees.of(entry == null ? List.of() : Preparation
+					.programs(edited, entry, ProjectLimits.DEFAULT, builtins),
+					trees);
 			treesAt = generation;
 			treesOf = edited.snapshot;
 		}
@@ -2272,18 +2273,15 @@ public final class OpenProject {
 	// reading asked later makes this one end before it reads.
 	private void read(ProjectPath path, Builtins builtins, Runnable heard) {
 		int asked = ++readings;
+		int generation = this.generation;
 		ProjectPath entry = running;
 		Edited edited = new Edited(snapshot(), journaled());
 		worker.execute(() -> {
 			if (asked != readings) {
 				return;
 			}
-			trees = BuiltTrees.of(entry == null ? List.of() : Preparation
-					.programs(edited, entry, ProjectLimits.DEFAULT, builtins),
-					trees);
-			// Of no build: Go to definition prepares its own.
-			treesAt = -1;
-			IncludedNames read = IncludedNames.of(trees, path);
+			IncludedNames read = IncludedNames.of(trees(builtins, entry,
+					edited, generation), path);
 			if (read == null) {
 				aside = BuiltTrees.of(Preparation.programs(edited, path,
 						ProjectLimits.DEFAULT, builtins), aside);

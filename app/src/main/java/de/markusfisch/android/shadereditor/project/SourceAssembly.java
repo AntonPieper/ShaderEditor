@@ -39,17 +39,20 @@ public final class SourceAssembly {
 	private final List<ProjectDiagnostic> diagnostics;
 	private final List<Dependency> dependencies;
 	private final int versionLine;
+	private final ProjectPath unread;
 	private final SourceMap sourceMap;
 
 	private SourceAssembly(
 			List<Line> source,
 			List<ProjectDiagnostic> diagnostics,
 			List<Dependency> dependencies,
-			int versionLine) {
+			int versionLine,
+			ProjectPath unread) {
 		this.source = List.copyOf(source);
 		this.diagnostics = List.copyOf(diagnostics);
 		this.dependencies = List.copyOf(dependencies);
 		this.versionLine = versionLine;
+		this.unread = unread;
 		List<String> lines = new ArrayList<>(source.size());
 		List<SourceLocation> map = new ArrayList<>(source.size());
 		for (Line line : source) {
@@ -67,7 +70,8 @@ public final class SourceAssembly {
 		Assembler assembler = new Assembler(files, entry, limits);
 		assembler.expand(entry, null);
 		return new SourceAssembly(assembler.assembled, assembler.diagnostics,
-				assembler.dependencies, assembler.versionLine);
+				assembler.dependencies, assembler.versionLine,
+				assembler.unread);
 	}
 
 	/** Assembled lines; incomplete when diagnostics contain an error. */
@@ -102,6 +106,14 @@ public final class SourceAssembly {
 		return versionLine;
 	}
 
+	/**
+	 * The first file named that could not be read, as one absent or not
+	 * UTF-8 text; null when every one could.
+	 */
+	public ProjectPath unread() {
+		return unread;
+	}
+
 	List<Line> source() {
 		return source;
 	}
@@ -132,7 +144,7 @@ public final class SourceAssembly {
 		}
 		updated.addAll(versionLine, inserted);
 		return new SourceAssembly(updated, diagnostics, dependencies,
-				versionLine);
+				versionLine, unread);
 	}
 
 	private record LoadedFile(List<String> lines, PreprocessorScan scan) {
@@ -149,6 +161,7 @@ public final class SourceAssembly {
 		private final ProjectPath entry;
 		private final ProjectLimits limits;
 		private int versionLine;
+		private ProjectPath unread;
 		private int expansions;
 		private long bytes;
 		private boolean stopped;
@@ -312,6 +325,7 @@ public final class SourceAssembly {
 				ProjectPath file,
 				String message) {
 			unreadable.put(file, message);
+			unread = unread == null ? file : unread;
 			error(site, message);
 			return null;
 		}
