@@ -284,10 +284,11 @@ public final class BuiltTrees {
 			}
 			List<SourceLocation> origins = program.compiled.sourceMap().lines();
 			int last = -1;
-			for (int n = 0; n < origins.size(); ++n) {
+			// Every line of the program is looked at: the line first.
+			for (int n = 0, size = origins.size(); n < size; ++n) {
 				SourceLocation origin = origins.get(n);
-				if (!origin.isGenerated() && origin.file().equals(file) &&
-						origin.line() == line && !program.off.get(n)) {
+				if (origin.line() == line && !origin.isGenerated() &&
+						origin.file().equals(file) && !program.off.get(n)) {
 					if (last >= 0) {
 						return null;
 					}

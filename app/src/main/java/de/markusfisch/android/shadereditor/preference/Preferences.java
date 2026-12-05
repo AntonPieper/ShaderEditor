@@ -217,6 +217,10 @@ public class Preferences {
 	}
 
 	public void setPendingCrashShaderId(long shaderId) {
+		// Every run that draws or fails clears it: no write when it is.
+		if (shaderId == pendingCrashShaderId) {
+			return;
+		}
 		pendingCrashShaderId = shaderId;
 		preferences.edit()
 				.putLong(PENDING_CRASH_SHADER, shaderId)

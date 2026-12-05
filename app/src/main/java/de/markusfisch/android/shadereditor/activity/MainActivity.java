@@ -312,6 +312,8 @@ public class MainActivity extends AppCompatActivity {
 			// the code is hidden and every step is built again: the same
 			// error is not shown again then.
 			private ProjectDiagnostic lastError;
+			// A new icon is a new drawable and a layout: only on a change.
+			private int shownIcon;
 
 			@Override
 			public void onFramesPerSecond(int fps) {
@@ -371,9 +373,13 @@ public class MainActivity extends AppCompatActivity {
 					showErrors.setVisibility(infoLog.isEmpty()
 							? View.GONE
 							: View.VISIBLE);
-					showErrors.setIconResource(editorFragment.hasErrors()
+					int icon = editorFragment.hasErrors()
 							? R.drawable.ic_error
-							: R.drawable.ic_warning);
+							: R.drawable.ic_warning;
+					if (icon != shownIcon) {
+						shownIcon = icon;
+						showErrors.setIconResource(icon);
+					}
 					if (editorFragment.hasErrors()) {
 						shownWarnings = List.of();
 						for (var diagnostic : infoLog) {
