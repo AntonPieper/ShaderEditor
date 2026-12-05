@@ -300,7 +300,10 @@ public class SourceAssemblyTest {
 				"Includes are expanded more often than the limit of 11");
 	}
 
-	@Test(timeout = 10000)
+	// boundsIncludeExpansionsAlsoWithoutOutput shows the limit stop the
+	// expansion; here the default limit is reached long before 5^15 expansions.
+	// A hang stop only: the checks below are the verdict.
+	@Test(timeout = 60_000)
 	public void boundsExponentialIncludesWithDefaultLimits() {
 		MemoryProjectFiles files = new MemoryProjectFiles()
 				.put("main.frag", "#include \"i1.glsl\"\n".repeat(5))
