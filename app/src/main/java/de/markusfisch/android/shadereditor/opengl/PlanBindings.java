@@ -31,8 +31,6 @@ import de.markusfisch.android.shadereditor.project.RenderPlan.Source;
 // from the pass's inputs and the samplers the program reflects. A sampler
 // without an input or an engine provider keeps the empty texture.
 final class PlanBindings {
-	private static final Pattern COMMENT = Pattern.compile(
-			"//[^\n]*|/\\*.*?(\\*/|$)", Pattern.DOTALL);
 	private static final Pattern EXTERNAL = Pattern.compile(
 			"\\bsamplerExternalOES\\s+(\\w+)");
 
@@ -112,16 +110,16 @@ final class PlanBindings {
 		this.warnings = List.copyOf(warnings);
 	}
 
-	// self is the index of the pass in its plan, text what its program
-	// compiles.
+	// self is the index of the pass in its plan, code what its program
+	// compiles with its comments blanked (PlanSource.code).
 	@NonNull
 	static PlanBindings of(
 			@NonNull RenderPlan plan,
 			int self,
 			@NonNull List<GlUniform> reflected,
-			@NonNull String text) {
+			@NonNull String code) {
 		var active = new HashMap<String, GlUniform>();
-		var external = externalSamplers(text);
+		var external = externalSamplers(code);
 		var samplers = new ArrayList<GlUniform>();
 		for (var sampler : reflected) {
 			var declared = declared(sampler, external);
@@ -429,12 +427,12 @@ final class PlanBindings {
 				sampler.textureTarget() == GLES11Ext.GL_TEXTURE_EXTERNAL_OES;
 	}
 
-	// The names text declares as samplerExternalOES outside of comments,
-	// in the order declared.
+	// The names code, which has no comments, declares as
+	// samplerExternalOES, in the order declared.
 	@NonNull
-	static Set<String> externalSamplers(@NonNull String text) {
+	static Set<String> externalSamplers(@NonNull String code) {
 		var names = new LinkedHashSet<String>();
-		Matcher m = EXTERNAL.matcher(COMMENT.matcher(text).replaceAll(" "));
+		Matcher m = EXTERNAL.matcher(code);
 		while (m.find()) {
 			names.add(m.group(1));
 		}

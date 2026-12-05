@@ -14,13 +14,16 @@ import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
 import de.markusfisch.android.shadereditor.project.SourceLocation;
 import de.markusfisch.android.shadereditor.project.SourceMap;
+import de.markusfisch.android.shadereditor.project.SourceText;
 
 // What a program of a plan compiles to: its text with the lines the
 // engine generates after #version, and the declaration of a tuned
 // number's uniform where the text uses it, a vertex shader of the same
-// version, and the origin of every line of the fragment shader.
+// version, and the origin of every line of the fragment shader. code is
+// the fragment with its comments blanked, which the GL thread reads.
 record PlanSource(
 		@NonNull String fragment,
+		@NonNull String code,
 		@NonNull String vertex,
 		@NonNull SourceMap sourceMap,
 		float fTimeMax) {
@@ -28,8 +31,7 @@ record PlanSource(
 	// The macro whose number is the period of ftime.
 	static final String FTIME_PERIOD = "FTIME_PERIOD";
 	private static final Pattern FTIME = Pattern.compile(
-			"^#define[ \\t]+" + FTIME_PERIOD + "[ \\t]+([0-9.]+)[ \\t]*$",
-			Pattern.MULTILINE);
+			FTIME_PERIOD + "[ \\t]+([0-9.]+)");
 
 	// Returns null and adds why when this context cannot compile it.
 	@Nullable
@@ -47,7 +49,6 @@ record PlanSource(
 			int glesVersion,
 			@NonNull List<Tuning> tunings,
 			@NonNull List<ProjectDiagnostic> errors) {
-		String text = program.text();
 		// What the compiler reads: comments mean nothing.
 		var scan = PreprocessorScan.scan(program.lines(), null);
 		int version = CompiledSource.version(scan);
@@ -68,10 +69,19 @@ record PlanSource(
 					at != null ? at.line() : 0));
 			return null;
 		}
-		float fTimeMax = fTimeMax(text);
-		if (Float.isNaN(fTimeMax)) {
-			errors.add(fTimeError(program));
-			return null;
+		// The first #define of the period whose value is digits and dots.
+		float fTimeMax = DEFAULT_FTIME_MAX;
+		for (var directive : scan.directives()) {
+			Matcher period = FTIME.matcher(directive.argument());
+			if (directive.name().equals("define") && period.matches()) {
+				fTimeMax = fTimeMax(period.group(1));
+				if (Float.isNaN(fTimeMax)) {
+					errors.add(fTimeError(program, directive.line(),
+							period.group(1)));
+					return null;
+				}
+				break;
+			}
 		}
 		// The text itself is made where everybody who has to know what
 		// the compiler reads can make it too.
@@ -90,6 +100,8 @@ record PlanSource(
 				program.head(), program.sourceMap(), after, declaration);
 		return new PlanSource(
 				compiled.text(),
+				String.join("\n", PreprocessorScan.scan(
+						SourceText.lines(compiled.text()), null).code()),
 				version >= 300
 						? "#version " + version + " es\n" +
 						FullScreenQuad.VERTEX_SHADER_3
@@ -139,39 +151,28 @@ record PlanSource(
 		return after;
 	}
 
-	// NaN when the period is not a number, the default without a period
-	// and for one that is zero or too large, which would make ftime NaN.
-	private static float fTimeMax(@NonNull String text) {
-		Matcher matcher = FTIME.matcher(text);
-		if (matcher.find()) {
-			float value;
-			try {
-				value = Float.parseFloat(matcher.group(1));
-			} catch (NumberFormatException e) {
-				return Float.NaN;
-			}
-			if (value > 0f && value < Float.POSITIVE_INFINITY) {
-				return value;
-			}
+	// NaN when the period is not a number, the default for one that is
+	// zero or too large, which would make ftime NaN.
+	private static float fTimeMax(@NonNull String period) {
+		float value;
+		try {
+			value = Float.parseFloat(period);
+		} catch (NumberFormatException e) {
+			return Float.NaN;
 		}
-		return DEFAULT_FTIME_MAX;
+		return value > 0f && value < Float.POSITIVE_INFINITY
+				? value
+				: DEFAULT_FTIME_MAX;
 	}
 
+	// At line of the program, where the period is defined.
 	@NonNull
-	private static ProjectDiagnostic fTimeError(@NonNull RenderPlan.Program program) {
-		String text = program.text();
-		Matcher matcher = FTIME.matcher(text);
-		boolean found = matcher.find();
-		int line = 1;
-		for (int i = 0, end = found ? matcher.start() : 0; i < end; ++i) {
-			if (text.charAt(i) == '\n') {
-				++line;
-			}
-		}
-		SourceLocation at = found ? program.sourceMap().locate(line) : null;
+	private static ProjectDiagnostic fTimeError(
+			@NonNull RenderPlan.Program program, int line,
+			@NonNull String period) {
+		SourceLocation at = program.sourceMap().locate(line);
 		return new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
-				"FTIME_PERIOD " + (found ? matcher.group(1) + " " : "") +
-						"is not a number",
+				"FTIME_PERIOD " + period + " is not a number",
 				at != null ? at.file() : program.file(),
 				at != null ? at.line() : 0);
 	}

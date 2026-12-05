@@ -276,7 +276,7 @@ public class BuildRecordTest {
 								source.sourceMap() + "\n" +
 								source.fTimeMax());
 				if (source != null && gles == 3) {
-					record(name, kind + "gl", glReads(source.fragment()));
+					record(name, kind + "gl", glReads(source));
 				}
 			}
 			List<ProjectDiagnostic> errors = new ArrayList<>();
@@ -288,17 +288,18 @@ public class BuildRecordTest {
 	}
 
 	// What the GL thread reads of the text after linking.
-	private static String glReads(String text) {
+	private static String glReads(PlanSource source) {
 		TreeSet<String> uniforms = new TreeSet<>();
-		for (Matcher m = UNIFORM.matcher(text); m.find(); ) {
+		for (Matcher m = UNIFORM.matcher(source.fragment()); m.find(); ) {
 			uniforms.add(m.group(1));
 		}
 		StringBuilder sb = new StringBuilder();
 		for (String uniform : uniforms) {
 			sb.append(uniform).append(':').append(
-					UniformWarnings.declarationLine(text, uniform)).append(' ');
+					UniformWarnings.declarationLine(source.code(), uniform))
+					.append(' ');
 		}
-		return sb + "\n" + PlanBindings.externalSamplers(text);
+		return sb + "\n" + PlanBindings.externalSamplers(source.code());
 	}
 
 	private void record(String name, String kind, String output) {
