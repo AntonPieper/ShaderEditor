@@ -71,7 +71,7 @@ public final class DimmedLines {
 	}
 
 	// Drops the stale lines and keeps the ones above them.
-	public void clearStale() {
+	private void clearStale() {
 		if (staleFrom >= 0) {
 			move(staleFrom, Integer.MAX_VALUE - 1, 0, false);
 		}
