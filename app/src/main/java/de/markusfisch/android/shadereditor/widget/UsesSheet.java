@@ -60,45 +60,36 @@ import de.markusfisch.android.shadereditor.project.BuiltTrees;
 
 /**
  * Every place a name is written in the folder, in the groups
- * {@link WordPlaces#group} makes: each place its line and the line's
- * code, cut around the name, which is in the accent colour, and under
- * it what the name means there, as the syntax trees of what runs say
- * it. The other files of the folder and the comments are folded. A tap
- * on a place goes there. Shown again, it keeps where it was scrolled to.
+ * {@link WordPlaces#group} makes, each with what the name means there as
+ * the syntax trees of what runs say it. Shown again, it keeps where it was
+ * scrolled to.
  * <p>
- * Rename turns the sheet into the rename: the name becomes a field,
- * each place a box, ticked where it means what the name at the caret
- * means, and the button says how many places change. While the boxes
- * are as they came, a note says why none is ticked, or how many that
- * may mean it as well are not.
+ * Renaming, each place is a box, ticked where it means what the name at
+ * the caret means. While the boxes are as they came, a note says why none
+ * is ticked, or how many that may mean it as well are not.
  */
 public final class UsesSheet {
-	/** What the sheet asks of whoever shows it. */
 	public interface Actions {
-		/** Go to place; the sheet has closed. */
+		// The sheet has closed.
 		void go(@NonNull WordPlaces.Place place);
 
 		// The rest is for a sheet that renames.
 
-		/**
-		 * Return why name cannot replace the word, "" when it is no
-		 * other name, or null when it can.
-		 */
+		// "" when name is the word itself, null when it can replace it.
 		@Nullable
 		default String problem(@NonNull String name) {
 			return null;
 		}
 
-		/** Tell warn where name is written already, null for nowhere. */
+		// Tells warn where name is written already, null for nowhere.
 		default void used(@NonNull String name, @NonNull Warn warn) {
 		}
 
-		/** Write name in places of the word. */
 		default void rename(@NonNull String name,
 				@NonNull Set<WordPlaces.Place> places) {
 		}
 
-		/** Write the word of the content in place, which was left. */
+		// Writes the content's word in place, which the rename left.
 		default void renameLeft(@NonNull WordPlaces.Place place) {
 		}
 	}
@@ -107,19 +98,11 @@ public final class UsesSheet {
 		void warn(@Nullable String where);
 	}
 
-	/**
-	 * What the sheet lists.
-	 *
-	 * @param shown     the file in the editor, whose places name no file
-	 * @param unread    how many files could not be read
-	 * @param glued     whether a file glues names together with ##
-	 * @param renamable whether Rename is offered
-	 * @param meanings  what the name means at each place in code, by
-	 *                  place, empty when that cannot be told, or null
-	 *                  for places that say nothing of it
-	 * @param ticked    the places a rename changes unless told otherwise
-	 * @param refused   with none ticked, why, if that is known
-	 */
+	// shown is the file in the editor, whose places name no file. glued: a
+	// file glues names together with ##. meanings is by place, empty where
+	// that cannot be told, null for places that say nothing of it. ticked
+	// are the places a rename changes unless told otherwise; refused, with
+	// none ticked, says why, if that is known.
 	public record Content(@NonNull String word, @NonNull String shown,
 			@NonNull List<Group> groups, int unread, boolean glued,
 			boolean renamable,
@@ -128,11 +111,7 @@ public final class UsesSheet {
 			@Nullable BuiltTrees.Refusal refused) {
 	}
 
-	/**
-	 * What was done in a sheet, to show it again so after a rotation:
-	 * renaming, the name typed and its selection, the places ticked, the
-	 * groups unfolded and where the list was scrolled to.
-	 */
+	// To show a sheet again as it was, after a rotation.
 	public record State(boolean renaming, @NonNull String typed, int from,
 			int to, @NonNull Set<WordPlaces.Place> ticked,
 			@NonNull Set<Group.Kind> unfolded, @Nullable Parcelable scroll) {
@@ -277,7 +256,6 @@ public final class UsesSheet {
 		restoring = state;
 	}
 
-	/** Return what was done in the sheet, for {@link #restore}. */
 	@NonNull
 	public State state() {
 		return new State(adapter.renaming, name.getText().toString(),
@@ -292,10 +270,7 @@ public final class UsesSheet {
 		return view;
 	}
 
-	/**
-	 * Return the bar of buttons at the foot of the sheet, for a message
-	 * to sit above, or null while it is not shown.
-	 */
+	// For a message to sit above; null while it is not shown.
 	@Nullable
 	public View getBar() {
 		View bar = view.findViewById(R.id.uses_bar);
@@ -306,11 +281,8 @@ public final class UsesSheet {
 		return dialog.isShowing();
 	}
 
-	/**
-	 * List content, and show the sheet if it is not shown. The same word
-	 * again keeps renaming with the name typed; another word, as after a
-	 * rename, is listed, and TalkBack goes on from it.
-	 */
+	// The same word again keeps renaming with the name typed; another word,
+	// as after a rename, is listed, and TalkBack goes on from it.
 	public void show(@NonNull Content content) {
 		boolean again = this.content != null &&
 				this.content.word().equals(content.word());
@@ -407,20 +379,15 @@ public final class UsesSheet {
 		return dialog.isShowing();
 	}
 
-	/**
-	 * Return whether now lists first the places a rename of the word of
-	 * was left, which the sheet then starts with.
-	 */
+	// Whether now lists first the places a rename of was's word left, which
+	// the sheet then starts with.
 	static boolean leftBy(@Nullable Content was, @NonNull Content now) {
 		return was != null && !now.groups().isEmpty() &&
 				now.groups().get(0).kind() == Group.Kind.LEFT &&
 				now.groups().get(0).name().equals(was.word());
 	}
 
-	/**
-	 * Say count where the sheet says how many places it lists, and in
-	 * its title, which TalkBack reads as it opens.
-	 */
+	// Also in the title, which TalkBack reads as it opens.
 	public void setCount(@NonNull String count) {
 		((TextView) view.findViewById(R.id.uses_count)).setText(count);
 		dialog.setTitle(content.word() + ". " + count);
@@ -459,7 +426,6 @@ public final class UsesSheet {
 		}
 	}
 
-	// Shows the notes, and while renaming what it says of the places.
 	private void note() {
 		String said = adapter.renaming && renameNote != null &&
 				content != null && adapter.ticked.equals(content.ticked())
@@ -470,13 +436,9 @@ public final class UsesSheet {
 		note.setVisibility(said.isEmpty() ? View.GONE : View.VISIBLE);
 	}
 
-	/**
-	 * Return what renaming says of the places content ticks: why none
-	 * is, and on which line, or how many in code that is connected and
-	 * that may mean the word as well are not, as the trees cannot tell
-	 * what they mean; one that is the language's, as a swizzle, is not
-	 * one of them.
-	 */
+	// Why none is ticked, and on which line, or how many places in
+	// connected code that may mean the word as well are not, as the trees
+	// cannot tell; the language's, as a swizzle, are not counted.
 	@Nullable
 	static String renameNote(@NonNull Context context,
 			@NonNull Content content) {
@@ -526,7 +488,6 @@ public final class UsesSheet {
 				R.plurals.rename_left_out, left, left, word);
 	}
 
-	// Says what is wrong with the name typed, or where it is written.
 	private void checkName() {
 		String typed = name.getText().toString();
 		String problem = actions.problem(typed);
@@ -591,10 +552,7 @@ public final class UsesSheet {
 		}
 	}
 
-	/**
-	 * Return what word, written at place, means there by definition,
-	 * in a few words; null for nothing known.
-	 */
+	// By definition, in a few words; null for nothing known.
 	@Nullable
 	static String meaning(@NonNull Context context,
 			@Nullable BuiltTrees.Definition definition,
