@@ -584,6 +584,117 @@ public class OpenProjectTest {
 		assertSame(names, scope.names());
 	}
 
+	// Go to definition answers from a build's programs: a reading of
+	// the same texts, which takes what cannot be put together too, does
+	// not change its answer.
+	@Test
+	public void goToDefinitionIsTheSameAfterAReading() throws IOException {
+		write("main.frag", "#include \"lib.glsl\"\n#include \"gone.glsl\"\n" +
+				"void main() { gl_FragColor = vec4(shade()); }\n");
+		write("lib.glsl", "float shade() { return 1.0; }\n");
+		OpenProject project = open();
+		shown(project, "main.frag");
+		BuiltTrees.Definition first = await(done -> project.definition(
+				BuiltinNames.ALL, path("main.frag"), 2, 34, done));
+		assertNull(first);
+		read(scope(project, "main.frag"));
+		BuiltTrees.Definition second = await(done -> project.definition(
+				BuiltinNames.ALL, path("main.frag"), 2, 34, done));
+		assertNull(second);
+	}
+
+	// A reading of a file that what runs does not compile leaves Go to
+	// definition of what runs as it was.
+	@Test
+	public void aReadingOfAnotherShaderLeavesGoToDefinition()
+			throws IOException {
+		write("main.frag", "#include \"lib.glsl\"\n" +
+				"void main() { gl_FragColor = vec4(shade()); }\n");
+		write("lib.glsl", "float shade() { return 1.0; }\n");
+		write("other.frag", "float shade() { return 2.0; }\n" +
+				"void main() { gl_FragColor = vec4(shade()); }\n");
+		OpenProject project = open();
+		project.runThisFile(path("main.frag"));
+		settle();
+		shown(project, "other.frag");
+		assertNotNull(prepare(project).plan());
+		read(scope(project, "other.frag"));
+		BuiltTrees.Definition definition = await(done -> project.definition(
+				BuiltinNames.ALL, path("main.frag"), 1, 34, done));
+		assertEquals(List.of(new BuiltTrees.Place(path("lib.glsl"), 0, 6, 11,
+				"float shade() { return 1.0; }")), definition.places());
+	}
+
+	// A shader that does not run, shown, is read on its own.
+	@Test
+	public void aFileWhatRunsDoesNotCompileIsReadOnItsOwn()
+			throws IOException {
+		write("main.frag", SHADER);
+		write("other.frag", "#include \"lib.glsl\"\n" + SHADER);
+		write("lib.glsl", "float noise;\n");
+		OpenProject project = open();
+		shown(project, "other.frag");
+		assertEquals(path("main.frag"), project.running());
+		Knowledge.Scope scope = scope(project, "other.frag");
+		read(scope);
+		assertEquals(List.of("noise"), scope.names());
+	}
+
+	// The unsaved text of a file not in memory is its journal's.
+	@Test
+	public void aReadingTakesTheJournalOfAFileNotInMemory()
+			throws IOException {
+		write("main.frag", "#include \"lib.glsl\"\n" + SHADER);
+		write("lib.glsl", "float stored;\n");
+		OpenProject before = open();
+		edit(before, document(before, "lib.glsl"), "float unsaved;\n");
+		flush(before);
+		OpenProject project = open();
+		assertNull(project.document(path("lib.glsl")));
+		shown(project, "main.frag");
+		Knowledge.Scope scope = scope(project, "main.frag");
+		read(scope);
+		assertEquals(List.of("unsaved"), scope.names());
+	}
+
+	// An include renamed, and the line naming it changed in the file
+	// shown before the worker read what the rename asked: what it
+	// declares is still seen, under its new name.
+	@Test
+	public void aRenamedIncludeStillDeclaresItsNames() throws IOException {
+		write("main.frag", "#include \"lib.glsl\"\n" + SHADER);
+		write("lib.glsl", "float half(float x) { return x * 0.5; }\n");
+		OpenProject project = open();
+		Document main = shown(project, "main.frag");
+		Knowledge.Scope scope = scope(project, "main.frag");
+		read(scope);
+		project.rename(path("lib.glsl"), path("noise.glsl"), moved -> {
+			main.replace(0, "#include \"lib.glsl\"".length(),
+					Text.of("#include \"noise.glsl\""));
+			scope.read(() -> {
+			});
+		});
+		settle();
+		assertEquals(List.of("half"), scope.names());
+		assertEquals("noise.glsl", scope.find("half").get(0).file());
+	}
+
+	// An edit of another file's document, as a rename of the include
+	// alone makes, is read without a key in the file shown.
+	@Test
+	public void anEditOfAnotherDocumentIsRead() throws IOException {
+		write("main.frag", "#include \"lib.glsl\"\n" + SHADER);
+		write("lib.glsl", "float half(float x) { return x * 0.5; }\n");
+		OpenProject project = open();
+		shown(project, "main.frag");
+		Knowledge.Scope scope = scope(project, "main.frag");
+		read(scope);
+		edit(project, document(project, "lib.glsl"),
+				"float halve(float x) { return x * 0.5; }\n");
+		settle();
+		assertEquals(List.of("halve"), scope.names());
+	}
+
 	@Test
 	public void editingAnotherFileKeepsWhatRunsU10() throws IOException {
 		write("main.frag", "#include \"lib/common.glsl\"\n" + SHADER);

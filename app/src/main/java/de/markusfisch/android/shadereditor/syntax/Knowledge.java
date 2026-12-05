@@ -38,7 +38,10 @@ public interface Knowledge {
 	 * @param documentation the comment that belongs to it, or null
 	 * @param file          null for a symbol of this text; whoever hands
 	 *                      a symbol to another file names its file here
-	 * @param start         where its name stands, for a file its path
+	 * @param start         where its name stands, for a file its path;
+	 *                      in the text it was read from, which for a
+	 *                      symbol of another file is not its file: its
+	 *                      line there is {@link Scope#line}
 	 * @param end           the end of the name
 	 * @param from          where the whole declaration starts
 	 * @param to            where the whole declaration ends

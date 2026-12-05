@@ -295,7 +295,6 @@ public final class GlslKnowledge implements Knowledge {
 			this.parts = parts;
 		}
 
-
 		@Override
 		public void declare(String name, int at, int from, int to,
 				boolean function, String type) {

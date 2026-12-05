@@ -226,6 +226,50 @@ public class IncludedNamesTest {
 				"other.glsl").names(path("other.glsl")));
 	}
 
+	// Read again from the trees before, what changed only where the
+	// compiled text does not show is read as it is now: a renamed
+	// include named by its new name, a comment in other letters, a line
+	// moved into the include right where it is included.
+	@Test
+	public void whatTheCompiledTextDoesNotShowIsReadAgain() {
+		MemoryProjectFiles files = new MemoryProjectFiles()
+				.put("main.frag", "#include \"lib.glsl\"\nfloat moved;\n" +
+						"void main() {}\n")
+				.put("lib.glsl", "// Größe.\nfloat size;\n");
+		BuiltTrees before = trees(files, null);
+		IncludedNames main = IncludedNames.of(before, path("main.frag"));
+		assertEquals(List.of("size"), main.names(path("main.frag")));
+		assertEquals("Größe.", main.find(path("main.frag"), "size").get(0)
+				.documentation());
+
+		files.put("lib.glsl", "// Grüße.\nfloat size;\n");
+		before = trees(files, before);
+		assertEquals("Grüße.", IncludedNames.of(before, path("main.frag"))
+				.find(path("main.frag"), "size").get(0).documentation());
+
+		files.put("main.frag", "#include \"lib.glsl\"\nvoid main() {}\n");
+		files.put("lib.glsl", "// Grüße.\nfloat size;\nfloat moved;\n");
+		before = trees(files, before);
+		assertEquals(List.of("moved", "size"), IncludedNames.of(before,
+				path("main.frag")).names(path("main.frag")));
+
+		MemoryProjectFiles renamed = new MemoryProjectFiles()
+				.put("main.frag", "#include \"noise.glsl\"\nvoid main() {}\n")
+				.put("noise.glsl", "// Grüße.\nfloat size;\nfloat moved;\n");
+		List<Symbol> size = IncludedNames.of(trees(renamed, before),
+				path("main.frag")).find(path("main.frag"), "size");
+		assertEquals("noise.glsl", size.get(0).file());
+	}
+
+	// A shader of one file has no other file to tell of.
+	@Test
+	public void aShaderOfOneFileTellsNothing() {
+		IncludedNames alone = read("main.frag", "main.frag",
+				"float x;\nvoid main() {}\n");
+		assertEquals(List.of(), alone.names(path("main.frag")));
+		assertEquals(List.of(), alone.declared(path("main.frag")));
+	}
+
 	/**
 	 * Return what the program of entry tells of its files, each a path
 	 * followed by its text.
@@ -243,6 +287,12 @@ public class IncludedNamesTest {
 		return IncludedNames.of(BuiltTrees.of(Preparation.programs(files,
 				path(entry), ProjectLimits.DEFAULT, BuiltinNames.ALL), null),
 				path(path));
+	}
+
+	private static BuiltTrees trees(MemoryProjectFiles files,
+			BuiltTrees before) {
+		return BuiltTrees.of(Preparation.programs(files, path("main.frag"),
+				ProjectLimits.DEFAULT, BuiltinNames.ALL), before);
 	}
 
 	private static List<String> details(List<Symbol> symbols) {

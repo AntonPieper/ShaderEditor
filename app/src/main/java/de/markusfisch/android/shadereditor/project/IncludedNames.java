@@ -77,6 +77,10 @@ public final class IncludedNames {
 				above.addAll(files);
 			}
 			compiled = true;
+			if (files.size() == 1) {
+				// No other file to tell of.
+				continue;
+			}
 			for (Map.Entry<BuiltTrees.Place, Symbol> d :
 					program.declared().entrySet()) {
 				if (!places.containsKey(d.getKey())) {

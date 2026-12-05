@@ -235,7 +235,9 @@ public final class BuiltTrees {
 			CompiledSource compiled = CompiledSource.of(program.lines(),
 					program.head(), program.sourceMap());
 			String text = compiled.text();
-			// A text that did not change keeps its tree as it is.
+			// A text that did not change keeps its tree as it is; not
+			// what it declares, whose files, lines and comments the
+			// compiled text does not hold.
 			boolean same = old != null && old.compiled.text().equals(text);
 			ShaderTree tree = same ? old.tree : old == null
 					? ShaderTree.read(text) : old.tree.edit(text);
@@ -244,7 +246,7 @@ public final class BuiltTrees {
 					same ? old.off : tree.offLines(),
 					same ? old.error : tree.firstError(),
 					same ? old.semicolon : tree.missingSemicolon(),
-					same ? old.outline : new AtomicReference<>()));
+					new AtomicReference<>()));
 		}
 		return built;
 	}

@@ -423,9 +423,9 @@ public final class OpenProject {
 	private ProjectPath usedFor;
 	// The syntax trees of what runs, the generation they were read at
 	// and the texts of the documents then: a file opened shows what
-	// storage has, which no generation counts. Only tasks of the worker
-	// touch them: trees are read again from the ones before, by one
-	// thread at a time.
+	// storage has, which no generation counts; -1 after a reading, whose
+	// programs may be of no plan. Only tasks of the worker touch them:
+	// trees are read again from the ones before, by one thread at a time.
 	private BuiltTrees trees;
 	private int treesAt = -1;
 	private Map<ProjectPath, Text> treesOf;
@@ -2281,6 +2281,8 @@ public final class OpenProject {
 			trees = BuiltTrees.of(entry == null ? List.of() : Preparation
 					.programs(edited, entry, ProjectLimits.DEFAULT, builtins),
 					trees);
+			// Of no build: Go to definition prepares its own.
+			treesAt = -1;
 			IncludedNames read = IncludedNames.of(trees, path);
 			if (read == null) {
 				aside = BuiltTrees.of(Preparation.programs(edited, path,
@@ -2545,6 +2547,10 @@ public final class OpenProject {
 				if (document.revision() != revision) {
 					revision = document.revision();
 					++generation;
+					// The file shown asks itself after its analysis.
+					if (!record.path.equals(shown)) {
+						reading.run();
+					}
 					// Clean again, it is dropped first; not while its
 					// listeners are called.
 					if (!document.isModified()) {
