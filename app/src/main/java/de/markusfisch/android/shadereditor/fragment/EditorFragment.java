@@ -96,8 +96,9 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	@Nullable
 	private DraftHolder draftHolder;
 	private boolean textRestored;
-	// Whether the code had the input focus when the screen was saved:
-	// what covers it then takes the platform's one try to give it back.
+	// Whether the code had the input focus when the screen was saved, or
+	// when the code button hid it: what covers it then takes the
+	// platform's one try to give it back, and showing it gives it back.
 	private boolean refocusCode;
 	// The diagnostics of every file while the editor shows a file of a
 	// folder, else null: then all are of the text shown.
@@ -261,7 +262,8 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		holder.retained = editor.getRetainedState();
 		outState.putString(DRAFT_KEY, holder.key);
 		View code = editor.getView();
-		outState.putBoolean(CODE_FOCUSED, code != null && code.isFocused());
+		outState.putBoolean(CODE_FOCUSED, refocusCode ||
+				(code != null && code.isFocused()));
 		editor.saveInstanceState(outState);
 	}
 
@@ -851,7 +853,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 			whenFindable = null;
 			found.found(code);
 		}
-		if (!covered && refocusCode) {
+		if (!covered && refocusCode && !codeShown.hidden()) {
 			refocusCode = false;
 			focusCode();
 		}
@@ -896,15 +898,24 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 
 	public boolean toggleCode() {
 		boolean visible = isCodeVisible();
+		View code = editor.getView();
+		if (visible) {
+			// Before it goes, which takes the focus.
+			refocusCode = code != null && code.isFocused();
+		}
 		editorContainer.setVisibility(visible
 				? View.GONE
 				: editorContainer == getView() && codeShown.aside()
 						? View.INVISIBLE
 						: View.VISIBLE);
 		if (visible) {
-			SoftKeyboard.hide(getActivity(), editor.getView());
+			SoftKeyboard.hide(getActivity(), code);
 		}
 		codeShown.setHidden(visible);
+		if (!visible && refocusCode && !codeShown.covered()) {
+			refocusCode = false;
+			focusCode();
+		}
 		return visible;
 	}
 
