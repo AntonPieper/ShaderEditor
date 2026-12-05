@@ -4,8 +4,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.tree.ShaderTree;
 
@@ -109,14 +107,17 @@ public final class GlslKnowledge implements Knowledge {
 	public List<Symbol> at(int offset, CharSequence word) {
 		String name = word.toString();
 		List<ShaderTree.Meaning> meanings = offset < 0 ||
-				!name.equals(nameAt(offset)) ? Collections.emptyList()
+				!name.equals(nameAt(text, offset)) ? Collections.emptyList()
 				: tree.meanings(offset);
 		List<Symbol> meant = new ArrayList<>();
+		boolean compiled = false;
 		for (ShaderTree.Meaning meaning : meanings) {
+			compiled |= meaning.kind() != ShaderTree.Meaning.Kind.NOT_COMPILED;
 			int i = meaning.kind() == ShaderTree.Meaning.Kind.DECLARED ||
 					meaning.kind() == ShaderTree.Meaning.Kind.MACRO
 					? Arrays.binarySearch(ats, meaning.start()) : -1;
-			if (i >= 0) {
+			// A name in a macro's text means once per invocation.
+			if (i >= 0 && !meant.contains(declared[i])) {
 				meant.add(declared[i]);
 			}
 		}
@@ -131,7 +132,7 @@ public final class GlslKnowledge implements Knowledge {
 				}
 			}
 		}
-		if (meant.isEmpty() && meanings.isEmpty()) {
+		if (meant.isEmpty() && !compiled) {
 			int best = -1;
 			for (int i = 0; offset >= 0 && i < declared.length; ++i) {
 				if (seen[2 * i] <= offset && offset < seen[2 * i + 1] &&
@@ -165,8 +166,8 @@ public final class GlslKnowledge implements Knowledge {
 	private List<Symbol> forms(List<Symbol> meant) {
 		List<Symbol> forms = new ArrayList<>(meant);
 		for (Symbol symbol : symbols) {
-			if (symbol.kind() == Kind.FUNCTION && !meant.contains(symbol) &&
-					symbol.name().equals(meant.get(0).name())) {
+			if (symbol.kind() == Kind.FUNCTION && symbol.name().equals(
+					meant.get(0).name()) && !meant.contains(symbol)) {
 				forms.add(symbol);
 			}
 		}
@@ -174,7 +175,7 @@ public final class GlslKnowledge implements Knowledge {
 	}
 
 	// The name written around offset, or right before it.
-	private String nameAt(int offset) {
+	private static String nameAt(String text, int offset) {
 		int start = Math.min(offset, text.length());
 		while (start > 0 && isNameChar(text.charAt(start - 1))) {
 			--start;
@@ -232,6 +233,7 @@ public final class GlslKnowledge implements Knowledge {
 		// The function whose parameters are told, the struct or the
 		// block whose fields are, and the fields of that block.
 		private Draft head;
+		private int headEnd;
 		private Draft struct;
 		private String block;
 		private List<Draft> blockFields = new ArrayList<>();
@@ -281,13 +283,44 @@ public final class GlslKnowledge implements Knowledge {
 
 		@Override
 		public void parameters(int count) {
-			// A parameter without a name is one all the same.
+			// A parameter without a name is one all the same: each stands
+			// between the commas of the head's parentheses, in its order.
+			List<Symbol> parts = new ArrayList<>();
+			int named = 0;
+			for (int i = head == null || head.parts.size() == count ? headEnd
+					: head.start, from = i, depth = 0; i < headEnd; ++i) {
+				char c = text.charAt(i);
+				int skip = c == '/' && i + 1 < headEnd ? comment(i, headEnd) : i;
+				if (skip > i) {
+					i = skip - 1;
+				} else if (c == '(' && ++depth == 1) {
+					from = i + 1;
+				} else if ((c == ',' && depth == 1) || (c == ')' && --depth == 0)) {
+					parts.add(named < head.parts.size() && head.parts.get(named).start() < i
+							? head.parts.get(named++) : unnamed(from, i));
+					from = i + 1;
+					i = depth == 0 ? headEnd : i;
+				}
+			}
+			if (parts.size() == count && head != null && named == head.parts.size()) {
+				head.parts.clear();
+				head.parts.addAll(parts);
+			}
 			for (int i = head == null ? count : head.parts.size(); i < count; ++i) {
-				head.parts.add(new Symbol("", Kind.PARAMETER, "", null, null,
-						head.to, head.to, head.to, head.to,
-						Collections.emptyList(), null));
+				head.parts.add(unnamed(head.to, head.to));
 			}
 			head = null;
+		}
+
+		// A parameter without a name written from from to to, of the
+		// type written there.
+		private Symbol unnamed(int from, int to) {
+			String detail = text(from, to);
+			String bare = detail.replaceFirst("\\[.*", "");
+			String type = bare.substring(bare.lastIndexOf(' ') + 1);
+			return new Symbol("", Kind.PARAMETER, limit(detail), null, null,
+					from, from, from, to, Collections.emptyList(), type.isEmpty() ? null
+					: type + (bare.length() < detail.length() ? "[]" : ""));
 		}
 
 		@Override
@@ -327,6 +360,7 @@ public final class GlslKnowledge implements Knowledge {
 				}
 			}
 			if (draft.kind == Kind.FUNCTION) {
+				headEnd = end;
 				String head = text(from, end);
 				draft.detail = limit(head.endsWith(";")
 						? head.substring(0, head.length() - 1).trim() : head);
@@ -340,13 +374,11 @@ public final class GlslKnowledge implements Knowledge {
 				head.parts.add(draft.symbol());
 				return;
 			} else if (start == from && draft.type != null) {
-				// The instance of a block: the block is its type, that of
-				// an array without the brackets.
-				String block = draft.type.replaceFirst("\\[.*", "");
-				int name = text.indexOf(block, from);
-				name = name < 0 ? from : name + block.length();
-				draft.detail = limit(text(from, name) + " " + draft.name);
-				draft.kind = kind(text(from, name));
+				// The instance of a block: what stands before its first
+				// brace names the block and qualifies it.
+				String block = text(from, to).split("\\{", 2)[0].trim();
+				draft.detail = limit(block + " " + draft.name);
+				draft.kind = kind(block);
 				for (Draft field : blockFields) {
 					draft.parts.add(field.symbol());
 				}
@@ -382,7 +414,7 @@ public final class GlslKnowledge implements Knowledge {
 
 		@Override
 		public void defined(String name, int at, int gap, int from, int to,
-				List<String> parameters) {
+				int[] parameters) {
 			Draft macro = new Draft();
 			macro.name = name;
 			macro.kind = Kind.MACRO;
@@ -391,17 +423,14 @@ public final class GlslKnowledge implements Knowledge {
 			macro.to = to;
 			macro.detail = limit(text(from, to));
 			macro.outline = true;
-			// The parameters stand in the parentheses behind the name,
-			// in their order.
-			int end = at + name.length();
-			for (String parameter : parameters) {
-				Matcher m = Pattern.compile("\\b" + parameter + "\\b")
-						.matcher(text).region(end, to);
-				int start = m.find() ? m.start() : end;
-				end = start + parameter.length();
-				macro.parts.add(new Symbol(parameter, Kind.PARAMETER, parameter,
-						null, null, start, end, start, end,
-						Collections.emptyList(), null));
+			for (int start : parameters) {
+				String parameter = start < 0 ? "" : nameAt(text, start);
+				int end = start + parameter.length();
+				if (!parameter.isEmpty()) {
+					macro.parts.add(new Symbol(parameter, Kind.PARAMETER, parameter,
+							null, null, start, end, start, end,
+							Collections.emptyList(), null));
+				}
 			}
 			macro.documentation = documentation(gap, from, to);
 			drafts.add(macro);

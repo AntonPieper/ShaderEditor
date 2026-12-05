@@ -883,10 +883,12 @@ public final class ShaderTree {
 		/**
 		 * A #define line that is compiled, written from from to to
 		 * behind the white space and comments from gap on, defines
-		 * name, written at at, with these parameters.
+		 * name, written at at. Where the names of its parameters are
+		 * written, in their order, stands in parameters; -1 for a token
+		 * of their list that is not a name.
 		 */
 		default void defined(String name, int at, int gap, int from, int to,
-				List<String> parameters) {
+				int[] parameters) {
 		}
 
 		/**
@@ -930,14 +932,14 @@ public final class ShaderTree {
 					macros.put(name, at);
 				}
 				if (macro.bodyAt() >= 0) {
-					List<String> parameters = new ArrayList<>();
-					for (int parameter : macro.parameters()) {
-						parameters.add(symbols.name(parameter));
+					Ints parameters = new Ints();
+					for (int r = macro.nameAt() + 1; r < macro.bodyAt(); ++r) {
+						parameters.add(piece.raw.kind[r] == RawTokens.NAME ? base + piece.raw.start[r] : -1);
 					}
 					int hash = macro.nameAt() - 2;
 					out.defined(name, base + piece.raw.start[macro.nameAt()], base + (hash > 0
 							? piece.raw.end[hash - 1] : 0), base + piece.raw.start[hash], base +
-							piece.raw.end[macro.bodyAt() + macro.body().length - 1], parameters);
+							piece.raw.end[macro.bodyAt() + macro.body().length - 1], parameters.toArray());
 				}
 			}
 			for (int r = 1; r < piece.raw.size; ++r) {

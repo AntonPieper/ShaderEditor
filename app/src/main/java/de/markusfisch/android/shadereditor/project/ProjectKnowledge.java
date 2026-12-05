@@ -110,14 +110,12 @@ public final class ProjectKnowledge {
 	// What the language of path knows of its text, and its includes.
 	private static Entry read(ProjectPath path, byte[] bytes) {
 		String text = SourceText.decode(bytes);
-		Knowledge knowledge = text == null
-				? Knowledge.NONE
-				: knowledge(ShaderLanguage.of(path.toString()).syntax(), text);
+		// From its reading as the editor's analysis has it.
+		Syntax syntax = ShaderLanguage.of(path.toString()).syntax();
+		Knowledge knowledge = text == null ? Knowledge.NONE
+				: syntax.knowledge(syntax.names(text, Syntax.Names.NONE));
 		List<ProjectPath> includes = new ArrayList<>();
 		for (Symbol link : knowledge.links()) {
-			if (link.kind() != Knowledge.Kind.INCLUDE) {
-				continue;
-			}
 			ProjectParseResult<ProjectPath> target =
 					ProjectPath.resolve(path, link.name());
 			if (target.isSuccess() && !includes.contains(target.value())) {
@@ -126,12 +124,6 @@ public final class ProjectKnowledge {
 		}
 		return new Entry(bytes, knowledge,
 				Collections.unmodifiableList(includes));
-	}
-
-	// What syntax knows of text, from its reading as the editor's
-	// analysis has it.
-	private static Knowledge knowledge(Syntax syntax, String text) {
-		return syntax.knowledge(syntax.names(text, Syntax.Names.NONE));
 	}
 
 	private static boolean mentions(byte[] bytes, byte[] word) {

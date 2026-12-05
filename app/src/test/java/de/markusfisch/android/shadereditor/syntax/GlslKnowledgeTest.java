@@ -106,7 +106,8 @@ public class GlslKnowledgeTest {
 				"float f(Ray r, in vec2 uv, const float w[3]) {}\n" +
 				"#define MIX(a, b) mix(a, b, 0.5)\n" +
 				"void main(void) {}\n" +
-				"vec2 g(float, float y);\n";
+				"vec2 g(float, float y);\n" +
+				"vec2 h(in float /* , */, S[2] s, highp vec3[2]);\n";
 		List<Symbol> symbols = GlslKnowledge.of(text).symbols();
 		assertEquals(Arrays.asList("FIELD o: vec3 o: vec3",
 				"FIELD d: vec3 d: vec3",
@@ -119,10 +120,12 @@ public class GlslKnowledgeTest {
 		assertEquals(Arrays.asList("PARAMETER a: a: null",
 				"PARAMETER b: b: null"), parts(symbols.get(2)));
 		assertEquals(Arrays.asList(), parts(symbols.get(3)));
-		// A parameter without a name is one all the same, but the tree
-		// does not tell its type.
-		assertEquals(Arrays.asList("PARAMETER y: float y: float",
-				"PARAMETER : : null"), parts(symbols.get(4)));
+		// A parameter without a name is one all the same, in its place.
+		assertEquals(Arrays.asList("PARAMETER : float: float",
+				"PARAMETER y: float y: float"), parts(symbols.get(4)));
+		assertEquals(Arrays.asList("PARAMETER : in float: float",
+				"PARAMETER s: S[2] s: S[]", "PARAMETER : highp vec3[2]: vec3[]"),
+				parts(symbols.get(5)));
 		assertRanges(text, GlslKnowledge.of(text));
 	}
 
@@ -258,7 +261,8 @@ public class GlslKnowledgeTest {
 		assertEquals(Arrays.asList("FIELD v"), outline(known.at(
 				anonymous.indexOf("v = b"), "v")));
 		String text = "#version 300 es\nuniform Named { vec4 inside; } block;\n" +
-				"uniform Many { float f; } many[2];\n";
+				"uniform Many { float f; } many[2];\n" +
+				"layout(std140) uniform n /* { */ { float nf; } ni;\n";
 		List<Symbol> symbols = GlslKnowledge.of(text).symbols();
 		assertEquals("uniform Named block", symbols.get(0).detail());
 		assertEquals(Arrays.asList("FIELD inside: vec4 inside: vec4"),
@@ -266,6 +270,10 @@ public class GlslKnowledgeTest {
 		assertEquals("UNIFORM many: uniform Many many: Many[]", symbols.get(1).kind() +
 				" " + symbols.get(1).name() + ": " + symbols.get(1).detail() + ": " +
 				symbols.get(1).type());
+		// The block's name is the word before its brace, not an "n" of
+		// what qualifies it.
+		assertEquals("UNIFORM layout(std140) uniform n ni", symbols.get(2).kind() + " " +
+				symbols.get(2).detail());
 	}
 
 	@Test
@@ -280,6 +288,10 @@ public class GlslKnowledgeTest {
 				"# define EMPTY", "#define texture texture2D",
 				"#define NONE() 0"), details(GlslKnowledge.of(text).symbols()));
 		assertRanges(text, GlslKnowledge.of(text));
+		// A parameter is where its list writes it, not in a comment.
+		String commented = "#define H(/* x */ x) x\n";
+		assertEquals(commented.indexOf("x)"), GlslKnowledge.of(commented)
+				.at(commented.lastIndexOf("x"), "x").get(0).start());
 	}
 
 	@Test
@@ -375,6 +387,35 @@ public class GlslKnowledgeTest {
 				edge.length(), "b")));
 		assertEquals(Arrays.asList("VARIABLE a"), outline(edges.at(
 				edge.indexOf("a = 1.0") + 1, "a")));
+	}
+
+	// Where the tree says a name is not compiled, as in an arm that is
+	// off or undecided, or a #pragma, what is seen there answers, as in
+	// a comment.
+	@Test
+	public void aNameInALineThatIsNotCompiled() {
+		String text = "uniform vec2 resolution;\nfloat g;\n" +
+				"#if 0\nvoid old() { g = 1.0; }\n#endif\n" +
+				"#ifdef GL_OES_standard_derivatives\n" +
+				"void aa() { resolution.x; }\n#endif\n" +
+				"#pragma g\n";
+		Knowledge known = GlslKnowledge.of(text);
+		assertEquals(Arrays.asList("float g"), details(known.at(
+				text.indexOf("g = 1.0"), "g")));
+		assertEquals(Arrays.asList("uniform vec2 resolution"), details(known.at(
+				text.indexOf("resolution.x"), "resolution")));
+		assertEquals(Arrays.asList("float g"), details(known.at(
+				text.lastIndexOf("g"), "g")));
+	}
+
+	// A name in a macro's text means once per invocation; Look up tells
+	// each declaration once.
+	@Test
+	public void aNameInAMacroInvokedOften() {
+		String text = "float f(float v) { return v; }\n#define CALL(v) f(v)\n" +
+				"void main() { CALL(1.0); CALL(2.0); CALL(3.0); }\n";
+		assertEquals(Arrays.asList("float f(float v)"), details(GlslKnowledge
+				.of(text).at(text.indexOf("f(v)"), "f")));
 	}
 
 	// A knowledge a key behind the text: where the key moved the name
