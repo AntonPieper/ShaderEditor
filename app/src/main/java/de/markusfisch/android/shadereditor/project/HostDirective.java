@@ -138,8 +138,9 @@ public record HostDirective(
 	}
 
 	/**
-	 * Parse the raw text after {@code #pragma}, comments included, of a
-	 * host directive at the given location.
+	 * Parse the text after {@code #pragma}, its comments cut as
+	 * {@link PreprocessorScan} cuts them, of a host directive at the
+	 * given location.
 	 */
 	public static HostDirective parse(String text, SourceLocation at) {
 		Reader reader = new Reader(at);
@@ -201,14 +202,7 @@ public record HostDirective(
 				int start = i;
 				for (; i < n && text.charAt(i) != ' ' &&
 						text.charAt(i) != '\t'; ++i) {
-					if (text.startsWith("/*", i)) {
-						error("Block comments are not allowed in host " +
-								"directives, use a trailing // comment");
-						return null;
-					} else if (text.startsWith("//", i)) {
-						n = i;
-						break;
-					} else if (text.charAt(i) == '"') {
+					if (text.charAt(i) == '"') {
 						int close = text.indexOf('"', i + 1);
 						if (close < 0) {
 							error("Path has no closing quote");

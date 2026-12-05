@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import de.markusfisch.android.shadereditor.project.PreprocessorScan;
+
 /**
  * Puts a uniform statement into a document as Add uniform does: in
  * place of a line that declares the same uniform, else after the last
@@ -87,7 +89,7 @@ public final class AddUniform {
 	public static Change change(String text, String statement) {
 		// A uniform in a comment is not the one declared.
 		Matcher m = sameUniform(statement).matcher(
-				CodeText.blank(text, false));
+				PreprocessorScan.code(text));
 		int removeStart = 0;
 		int removeEnd = 0;
 		if (m.find()) {
@@ -122,7 +124,7 @@ public final class AddUniform {
 	 * one written over several lines.
 	 */
 	public static Place place(String text) {
-		String code = CodeText.blank(text, false);
+		String code = PreprocessorScan.code(text);
 		int depth = 0;
 		int lastUniform = -1;
 		int head = -1;

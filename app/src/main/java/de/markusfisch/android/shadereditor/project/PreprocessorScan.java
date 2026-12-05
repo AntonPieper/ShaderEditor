@@ -117,6 +117,24 @@ public record PreprocessorScan(
 				List.copyOf(lexed.openComments), List.copyOf(diagnostics));
 	}
 
+	/**
+	 * text as {@code code} reads it, at the same offsets: what is no
+	 * code blanked, its line ends kept.
+	 */
+	public static String code(String text) {
+		String[] lines = text.split("\n", -1);
+		List<String> code = scan(Arrays.asList(lines), null).code();
+		StringBuilder blanked = new StringBuilder(text.length());
+		for (int i = 0; i < lines.length; ++i) {
+			blanked.append(i > 0 ? "\n" : "").append(code.get(i));
+			// A comment at the end of a line is cut from it.
+			for (int c = code.get(i).length(); c < lines[i].length(); ++c) {
+				blanked.append(' ');
+			}
+		}
+		return blanked.toString();
+	}
+
 	/** Number of conditional blocks around a 1-based line. */
 	public int depthAt(int line) {
 		return depths.get(line - 1);

@@ -5,13 +5,14 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.project.HostDirective;
+import de.markusfisch.android.shadereditor.project.PreprocessorScan;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.project.SourceLocation;
+import de.markusfisch.android.shadereditor.project.SourceText;
+import de.markusfisch.android.shadereditor.tree.RawLine;
 
 /**
  * The two lines that make an image a texture of a shader (UX 4): the
@@ -36,9 +37,6 @@ public final class InsertTexture {
 			ShaderLanguage language, Boolean runs, boolean included,
 			boolean readOnly) {
 	}
-
-	private static final Pattern PRAGMA = Pattern.compile(
-			"^[ \\t]*#[ \\t]*pragma(.*)$", Pattern.MULTILINE);
 
 	// Words a sampler cannot be named, besides what the text uses: the
 	// keywords and reserved words of GLSL ES 1.00 and 3.00, and the
@@ -152,14 +150,15 @@ public final class InsertTexture {
 	 */
 	public static boolean reads(String text, ProjectPath edited,
 			ProjectPath image) {
-		Matcher pragma = PRAGMA.matcher(CodeText.blank(text, false));
-		while (pragma.find()) {
-			String argument = pragma.group(1).trim();
-			if (!HostDirective.isHostPragma(argument)) {
+		for (PreprocessorScan.Directive pragma : PreprocessorScan.scan(
+				SourceText.lines(text), edited).directives()) {
+			String argument = pragma.argument();
+			if (pragma.kind() != PreprocessorScan.Kind.PRAGMA ||
+					!HostDirective.isHostPragma(argument)) {
 				continue;
 			}
 			HostDirective directive = HostDirective.parse(argument,
-					new SourceLocation(edited, 1, null));
+					new SourceLocation(edited, pragma.line(), null));
 			if (directive.command() == HostDirective.Command.INPUT &&
 					image.equals(directive.path())) {
 				return true;
@@ -231,12 +230,28 @@ public final class InsertTexture {
 		return candidate;
 	}
 
-	// A word in a comment or a string, such as the path of a directive,
+	// A word in a comment or a quote, such as the path of a directive,
 	// is no use of a name.
 	private static boolean used(String text, String name) {
-		return RESERVED.contains(name) ||
-				name.toLowerCase(Locale.ROOT).startsWith("gl_") ||
-				Pattern.compile("\\b" + Pattern.quote(name) + "\\b")
-						.matcher(CodeText.blank(text, true)).find();
+		if (RESERVED.contains(name) ||
+				name.toLowerCase(Locale.ROOT).startsWith("gl_")) {
+			return true;
+		}
+		RawLine raw = new RawLine();
+		int state = 0;
+		for (String line : text.split("\n", -1)) {
+			line = line.replace('\r', ' ');
+			state = raw.read(line, state);
+			for (int t = 0; t < raw.size(); ++t) {
+				int kind = raw.kind(t);
+				if (kind != RawLine.COMMENT && kind != RawLine.QUOTE &&
+						kind != RawLine.PATH &&
+						raw.end(t) - raw.start(t) == name.length() &&
+						line.startsWith(name, raw.start(t))) {
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 }
