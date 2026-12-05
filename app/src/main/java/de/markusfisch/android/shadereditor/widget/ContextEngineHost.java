@@ -6,7 +6,6 @@ import android.content.pm.PackageManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
-import android.view.ViewTreeObserver;
 
 import androidx.activity.ComponentActivity;
 import androidx.activity.result.ActivityResultLauncher;
@@ -16,9 +15,12 @@ import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 import androidx.lifecycle.LifecycleOwner;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.concurrent.atomic.AtomicReference;
 
+import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.opengl.EngineHost;
 import de.markusfisch.android.shadereditor.service.NotificationService;
 
@@ -104,28 +106,37 @@ final class ContextEngineHost implements EngineHost {
 		return launcher.get();
 	}
 
-	// Main thread only. Runs denied, and granted once the window gets
-	// the focus back with the permission granted, as after the user
-	// allowed it in the settings: no other event says so, and a screen
-	// that was only paused, or shares the display, does not start again.
+	// Main thread only. Runs denied, and the latest granted for the
+	// permission once the window gets the focus back with it granted,
+	// as after the user allowed it in the settings: no other event says
+	// so, and a screen that was only paused, or shares the display, does
+	// not start again. One listener per window keeps only the latest.
 	private static void refused(@NonNull Activity activity,
 			@NonNull String permission, @NonNull Runnable granted,
 			@NonNull Runnable denied) {
 		denied.run();
 		View decor = activity.getWindow().getDecorView();
-		decor.getViewTreeObserver().addOnWindowFocusChangeListener(
-				new ViewTreeObserver.OnWindowFocusChangeListener() {
-					@Override
-					public void onWindowFocusChanged(boolean hasFocus) {
-						if (hasFocus && ContextCompat.checkSelfPermission(
-								activity, permission) ==
-								PackageManager.PERMISSION_GRANTED) {
-							decor.getViewTreeObserver()
-									.removeOnWindowFocusChangeListener(this);
-							granted.run();
+		@SuppressWarnings("unchecked")
+		var pending = (HashMap<String, Runnable>) decor.getTag(
+				R.id.engine_permission_pending);
+		if (pending == null) {
+			var waiting = new HashMap<String, Runnable>();
+			pending = waiting;
+			decor.setTag(R.id.engine_permission_pending, waiting);
+			decor.getViewTreeObserver().addOnWindowFocusChangeListener(
+					hasFocus -> {
+						if (!hasFocus) {
+							return;
 						}
-					}
-				});
+						for (var p : new ArrayList<>(waiting.keySet())) {
+							if (ContextCompat.checkSelfPermission(activity, p) ==
+									PackageManager.PERMISSION_GRANTED) {
+								waiting.remove(p).run();
+							}
+						}
+					});
+		}
+		pending.put(permission, granted);
 	}
 
 	@Override
