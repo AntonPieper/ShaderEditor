@@ -20,7 +20,6 @@ import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.FileTexts.Callback;
 import de.markusfisch.android.shadereditor.project.ProjectFiles.Content;
 import de.markusfisch.android.shadereditor.project.ProjectFiles.Read;
-import de.markusfisch.android.shadereditor.project.legacy.StoredFiles;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.syntax.Syntax;
 
@@ -38,10 +37,6 @@ import de.markusfisch.android.shadereditor.syntax.Syntax;
  * listener hears when what the screens mark changes.
  */
 public final class OpenProject {
-	/** The file that runs when nothing else was chosen. */
-	public static final ProjectPath MAIN = ProjectPath.parse("main.frag")
-			.value();
-
 	/**
 	 * The fewest and the most bytes the documents in memory may take
 	 * besides the one shown, see {@link #budget}. Beyond them documents
@@ -326,7 +321,7 @@ public final class OpenProject {
 			String unkept,
 			Map<ProjectPath, FileTexts.Found> found,
 			Map<ProjectPath, Runs> runs, Map<ProjectPath, String> unreadable,
-			int damaged, int moves) {
+			int moves) {
 	}
 
 	// The files opened, being opened or worked on in storage.
@@ -424,8 +419,6 @@ public final class OpenProject {
 	private int moves;
 	private boolean pending;
 	private boolean closed;
-	// How many journals have a header that cannot be read.
-	private int damaged;
 	// Counts the changes of text and of what runs, and the choices of
 	// what runs alone; a result asked for before is stale.
 	private int generation;
@@ -550,7 +543,6 @@ public final class OpenProject {
 	// Take what a look at the journals found: a record for each file
 	// with unsaved text that has none, and whether the look was whole.
 	private void take(FileTexts.Journals journals) {
-		damaged = journals.damaged();
 		unscanned = !journals.complete();
 		for (FileTexts.Unsaved unsaved : journals.unsaved()) {
 			ProjectPath path = unsaved.header().path();
@@ -1371,20 +1363,6 @@ public final class OpenProject {
 			}
 			changed();
 		});
-		texts.damaged(count -> {
-			damaged = count;
-			changed();
-		});
-	}
-
-	/**
-	 * Return how many journals of the session have a header that cannot
-	 * be read, so their unsaved text is lost and the file it was of is
-	 * not known: each stays until its file is opened, which then tells
-	 * {@link #unreadable}, and dismissed.
-	 */
-	public int damagedJournals() {
-		return damaged;
 	}
 
 	/**
@@ -3033,8 +3011,8 @@ public final class OpenProject {
 			}
 			if (manifest != null && manifest.isSuccess()) {
 				found = manifest.value().entry();
-			} else if (files.read(MAIN, limit) instanceof Content) {
-				found = MAIN;
+			} else if (files.read(ProjectManifest.MAIN, limit) instanceof Content) {
+				found = ProjectManifest.MAIN;
 			}
 		}
 		return found;
@@ -3065,7 +3043,7 @@ public final class OpenProject {
 		}
 		return new State(unsaved(), conflicts, running, used,
 				diagnostics, unprotected(), unkept, found, runs, unreadable,
-				damaged, moves);
+				moves);
 	}
 
 	// Call the listener, unless nothing it hears about changed or a call
@@ -3152,7 +3130,7 @@ public final class OpenProject {
 			if (bytes.length > limit) {
 				return new Failed(TOO_LARGE);
 			}
-			String revision = StoredFiles.revision(bytes);
+			String revision = ProjectFiles.revision(bytes);
 			return revision != null
 					? new Content(bytes, "editor:" + revision)
 					: new Failed("SHA-256 is not available");

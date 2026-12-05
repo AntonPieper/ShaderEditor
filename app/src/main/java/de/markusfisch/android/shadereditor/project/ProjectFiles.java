@@ -3,6 +3,8 @@ package de.markusfisch.android.shadereditor.project;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.List;
 
 /**
@@ -248,5 +250,33 @@ public interface ProjectFiles {
 
 	private static Change unsupported() {
 		return new Refused(Refusal.UNSUPPORTED, "this storage is read-only");
+	}
+
+	/**
+	 * Return a revision of these bytes that changes whenever they do, or
+	 * null when SHA-256 is not available.
+	 */
+	static String revision(byte[] bytes) {
+		MessageDigest digest;
+		try {
+			digest = MessageDigest.getInstance("SHA-256");
+		} catch (NoSuchAlgorithmException e) {
+			return null;
+		}
+		digest.update(bytes);
+		return revision(digest);
+	}
+
+	/**
+	 * Return the revision of the bytes digest, a SHA-256 digest, was
+	 * updated with, as {@link #revision(byte[])} returns it.
+	 */
+	static String revision(MessageDigest digest) {
+		StringBuilder sb = new StringBuilder("sha256:");
+		for (byte b : digest.digest()) {
+			sb.append(Character.forDigit((b >> 4) & 15, 16))
+					.append(Character.forDigit(b & 15, 16));
+		}
+		return sb.toString();
 	}
 }

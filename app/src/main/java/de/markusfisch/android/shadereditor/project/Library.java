@@ -15,7 +15,6 @@ import java.util.Map;
 
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.project.legacy.LegacyShaderConverter;
-import de.markusfisch.android.shadereditor.project.legacy.StoredFiles;
 
 /**
  * The library: the folder of the app's own user files that holds the
@@ -504,7 +503,7 @@ public final class Library {
 		return write(files, Naming.stem(title, untitled), bytes, path -> {
 			boolean kept = settings().setQuality(path, quality);
 			boolean drawn = picture == null || previews().put(path,
-					StoredFiles.revision(bytes), picture);
+					ProjectFiles.revision(bytes), picture);
 			return kept && drawn
 					? null
 					: "the quality or the picture of " + path +
@@ -877,7 +876,7 @@ public final class Library {
 				? template.picture
 				: picture != null
 						? new Previews.Picture(picture,
-								StoredFiles.revision(builtIn))
+								ProjectFiles.revision(builtIn))
 						: null;
 		boolean kept = settings().setQuality(path,
 				template != null ? template.quality : 1f);

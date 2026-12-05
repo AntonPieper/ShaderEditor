@@ -8,6 +8,7 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 
 public class SourceAssemblyTest {
@@ -175,27 +176,29 @@ public class SourceAssemblyTest {
 
 	@Test
 	public void insertsGeneratedLinesAfterVersion() {
-		SourceAssembly assembly = assemble(new MemoryProjectFiles()
+		CompiledSource compiled = compiled(assemble(new MemoryProjectFiles()
 				.put("main.frag", lines(
 						"// header",
 						"#version 300 es",
 						"#extension GL_EXT_shader_texture_lod : enable",
-						"void main() {}"))).withGeneratedLines(List.of(
-				"#define SHADER_EDITOR 1",
-				"#extension GL_OES_EGL_image_external_essl3 : require"));
+						"uniform samplerExternalOES cam;",
+						"void main() {}"))));
 		assertEquals(lines(
 				"// header",
 				"#version 300 es",
 				"#define SHADER_EDITOR 1",
 				"#extension GL_OES_EGL_image_external_essl3 : require",
 				"#extension GL_EXT_shader_texture_lod : enable",
-				"void main() {}"), assembly.text());
-		assertLocation(assembly, 2, "main.frag", 2);
-		assertTrue(assembly.sourceMap().locate(3).isGenerated());
-		assertTrue(assembly.sourceMap().locate(4).isGenerated());
-		assertLocation(assembly, 5, "main.frag", 3);
-		assertLocation(assembly, 6, "main.frag", 4);
-		assertNull(assembly.sourceMap().locate(7));
+				"uniform samplerExternalOES cam;",
+				"void main() {}"), compiled.text());
+		SourceMap map = compiled.sourceMap();
+		assertLocation(map, 2, "main.frag", 2);
+		assertTrue(map.locate(3).isGenerated());
+		assertTrue(map.locate(4).isGenerated());
+		assertLocation(map, 5, "main.frag", 3);
+		assertLocation(map, 6, "main.frag", 4);
+		assertLocation(map, 7, "main.frag", 5);
+		assertNull(map.locate(8));
 	}
 
 	@Test
@@ -212,8 +215,7 @@ public class SourceAssemblyTest {
 				"still the note",
 				"*/",
 				"#define SHADER_EDITOR 1",
-				"void main() {}"), assembly.withGeneratedLines(
-				List.of("#define SHADER_EDITOR 1")).text());
+				"void main() {}"), compiled(assembly).text());
 		assertEquals(1, assemble(new MemoryProjectFiles()
 				.put("main.frag", "#version 300 es /* a */\n/* b\n*/\n"))
 				.versionLine());
@@ -221,13 +223,12 @@ public class SourceAssemblyTest {
 
 	@Test
 	public void insertsGeneratedLinesAtTopWithoutVersion() {
-		SourceAssembly assembly = assemble(new MemoryProjectFiles()
-				.put("main.frag", "void main() {}\n"))
-				.withGeneratedLines(List.of("#define SHADER_EDITOR 1"));
+		CompiledSource compiled = compiled(assemble(new MemoryProjectFiles()
+				.put("main.frag", "void main() {}\n")));
 		assertEquals("#define SHADER_EDITOR 1\nvoid main() {}\n",
-				assembly.text());
-		assertTrue(assembly.sourceMap().locate(1).isGenerated());
-		assertLocation(assembly, 2, "main.frag", 1);
+				compiled.text());
+		assertTrue(compiled.sourceMap().locate(1).isGenerated());
+		assertLocation(compiled.sourceMap(), 2, "main.frag", 1);
 	}
 
 	@Test
@@ -387,15 +388,30 @@ public class SourceAssemblyTest {
 			int preparedLine,
 			String file,
 			int line) {
-		SourceLocation location = assembly.sourceMap().locate(preparedLine);
+		assertLocation(assembly.sourceMap(), preparedLine, file, line);
+	}
+
+	private static void assertLocation(SourceMap map, int preparedLine,
+			String file, int line) {
+		SourceLocation location = map.locate(preparedLine);
 		assertEquals(path(file), location.file());
 		assertEquals(line, location.line());
 	}
 
+	// What the driver gets: the engine's lines go after the version line.
+	private static CompiledSource compiled(SourceAssembly assembly) {
+		return CompiledSource.of(assembly.lines(), assembly.versionLine(),
+				assembly.sourceMap());
+	}
+
+	// The #include lines that led to line, outermost first.
 	private static List<String> chain(SourceAssembly assembly, int line) {
-		return assembly.sourceMap().locate(line).includeChain().stream()
-				.map(SourceLocation::toString)
-				.toList();
+		List<String> chain = new ArrayList<>();
+		for (SourceLocation site = assembly.sourceMap().locate(line)
+				.includedFrom(); site != null; site = site.includedFrom()) {
+			chain.add(0, site.toString());
+		}
+		return chain;
 	}
 
 	private static String lines(String... lines) {

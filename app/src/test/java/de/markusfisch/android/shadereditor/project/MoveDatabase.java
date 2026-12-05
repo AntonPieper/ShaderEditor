@@ -12,7 +12,6 @@ import de.markusfisch.android.shadereditor.project.legacy.KeptText;
 import de.markusfisch.android.shadereditor.project.legacy.LegacyShaderConverter;
 import de.markusfisch.android.shadereditor.project.legacy.LegacyShaderConverter.LibraryTexture;
 import de.markusfisch.android.shadereditor.project.legacy.LegacyShaderConverter.TextureFile;
-import de.markusfisch.android.shadereditor.project.legacy.StoredFiles;
 
 /**
  * A database of shaders and library textures as the move reads one,
@@ -97,6 +96,6 @@ final class MoveDatabase implements LibraryMove.Source {
 
 	private static ProjectFiles.Read content(byte[] bytes) {
 		return bytes != null ? new ProjectFiles.Content(bytes,
-				StoredFiles.revision(bytes)) : null;
+				ProjectFiles.revision(bytes)) : null;
 	}
 }

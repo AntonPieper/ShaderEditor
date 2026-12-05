@@ -12,7 +12,6 @@ import java.util.List;
 import java.util.Map;
 
 import de.markusfisch.android.shadereditor.project.DocumentResolver.Document;
-import de.markusfisch.android.shadereditor.project.legacy.StoredFiles;
 
 /**
  * A project root that is a folder granted through the Storage Access
@@ -389,7 +388,7 @@ public final class SafProjectFiles implements ProjectFiles {
 	}
 
 	static String revision(byte[] bytes) throws IOException {
-		String revision = StoredFiles.revision(bytes);
+		String revision = ProjectFiles.revision(bytes);
 		if (revision == null) {
 			throw new IOException("SHA-256 is not available");
 		}

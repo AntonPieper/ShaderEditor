@@ -9,9 +9,12 @@ import java.util.Map;
 public record ProjectManifest(int projectVersion, ProjectPath entry) {
 	public static final ProjectPath FILE = ProjectPath.parse(
 			"shader-project.json").value();
+	/** The file that runs when nothing else was chosen. */
+	public static final ProjectPath MAIN = ProjectPath.parse("main.frag")
+			.value();
 	/** What a missing manifest means, permanently. */
 	public static final ProjectManifest DEFAULT = new ProjectManifest(
-			1, OpenProject.MAIN);
+			1, MAIN);
 
 	static final String VERSION_KEY = "projectVersion";
 	static final String ENTRY_KEY = "entry";
