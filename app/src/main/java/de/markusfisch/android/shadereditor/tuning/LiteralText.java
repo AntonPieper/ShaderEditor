@@ -130,12 +130,6 @@ public final class LiteralText {
 		return e < 0 ? 0 : Integer.parseInt(stripPlus(digits.substring(e + 1)));
 	}
 
-	/** Return whether literal is a float in exponent form. */
-	static boolean hasExponent(@NonNull String literal) {
-		return type(literal) == Tuning.Type.FLOAT &&
-				exponentAt(withoutSuffix(literal)) > -1;
-	}
-
 	@NonNull
 	private static String writeFloat(@NonNull String literal,
 			@NonNull BigDecimal value, @NonNull BigDecimal step) {
