@@ -37,45 +37,33 @@ import de.markusfisch.android.shadereditor.syntax.Style;
 import de.markusfisch.android.shadereditor.widget.UsesSheet;
 
 /**
- * Uses: every place a word is written in the folder of the file shown,
- * in a sheet, and Rename in it. The places are found off the main thread
- * in the texts of the moment the sheet is shown, and the sheet shows
- * once the syntax trees of what runs said what each place in code
- * means. After a tap on a place,
- * the strip's key leads back to where Uses was asked and shows the
- * sheet again, found again. A rename changes the places ticked in every
- * file in one turn, one step in each file, all of which one Undo takes
- * back; it changes nothing where a text is no longer the one its places
- * were found in, and finds them again instead.
+ * Uses, and Rename in its sheet. The places are found off the main thread
+ * in the texts of the moment the sheet is shown. A rename changes every
+ * file in one turn, one step in each, all of which one Undo takes back;
+ * where a text is no longer the one its places were found in, it changes
+ * nothing and finds them again instead.
  */
 final class WordUses {
 	interface Host {
-		/** The files around the file shown, or null outside a folder. */
+		// null outside a folder.
 		@Nullable
 		FileLinks links();
 
 		@NonNull
 		Document document();
 
-		/**
-		 * What the document's last analysis knows of its text, or null
-		 * while that is of an older text.
-		 */
+		// null while the last analysis is of an older text.
 		@Nullable
 		Knowledge known();
 
-		/**
-		 * Go to column, from 0, of line, from 1, of file, a path of the
-		 * project, or of the file shown for null; the key back leads to
-		 * where the caret was, then runs back, if not null.
-		 */
+		// line from 1, column from 0, file null for the file shown; the key
+		// back leads to where the caret was, then runs back, if not null.
 		void jump(@Nullable String file, int line, int column,
 				@Nullable Runnable back);
 
-		/** The code takes the focus again, and the keyboard if it was up. */
 		void refocus(boolean keyboard);
 
-		/** Run what runs from the texts now, if edits run it. */
+		// Runs what runs from the texts now, if edits run it.
 		void run();
 	}
 
@@ -88,10 +76,8 @@ final class WordUses {
 			@NonNull Set<String> connected) {
 	}
 
-	/**
-	 * A rename of from, and the word and the word left that were listed
-	 * before it: Undo in any file it changed takes back all of it.
-	 */
+	// word and left are what was listed before it. Undo in any file it
+	// changed takes back all of it.
 	static final class Rename implements Document.Link {
 		private final String from;
 		private final String word;
@@ -162,22 +148,14 @@ final class WordUses {
 		return host.links() != null;
 	}
 
-	/**
-	 * Show the places of word, declared in file, a path of the project,
-	 * or in the file shown for null, and written at offset at, or at the
-	 * caret for -1; keyboard tells whether the keyboard comes back when
-	 * the sheet goes; renamable whether Rename is offered; rename
-	 * whether the sheet opens renaming.
-	 */
+	// file is null for the file shown, at -1 for the caret; keyboard tells
+	// whether the keyboard comes back when the sheet goes.
 	void show(@NonNull String word, @Nullable String file, int at,
 			boolean keyboard, boolean renamable, boolean rename) {
 		show(word, file, at, keyboard, renamable, rename, null, null);
 	}
 
-	/**
-	 * Return the sheet shown, for {@link #restore} after a rotation, or
-	 * null.
-	 */
+	// For restore after a rotation; null when none is shown.
 	@Nullable
 	Object kept() {
 		return sheet != null && sheet.isShowing() && asking != null
@@ -186,10 +164,7 @@ final class WordUses {
 				: null;
 	}
 
-	/**
-	 * Show the sheet of kept again, as it was, once the document it was
-	 * asked in is shown.
-	 */
+	// Once the document it was asked in is shown.
 	void restore(@Nullable Object kept) {
 		if (kept instanceof Kept k) {
 			asking = k.asking();
@@ -259,7 +234,6 @@ final class WordUses {
 		find();
 	}
 
-	/** The editor shows document now. */
 	void shown(@NonNull Document document) {
 		Runnable again = back;
 		if (again != null && document == asking) {
@@ -269,10 +243,8 @@ final class WordUses {
 		}
 	}
 
-	/**
-	 * Return the text of why name cannot replace word: -1 when it is
-	 * no other name, 0 when it can.
-	 */
+	// A string's id; -1 when name is empty or word itself, 0 when it can
+	// replace word.
 	static int problem(@NonNull String name, @NonNull String word) {
 		if (name.isEmpty() || name.equals(word)) {
 			return -1;
@@ -481,7 +453,7 @@ final class WordUses {
 		return places;
 	}
 
-	// Goes to place; the key back shows the sheet again.
+	// The key back shows the sheet again.
 	private void go(@NonNull WordPlaces.Place place) {
 		FileLinks links = host.links();
 		UsesSheet was = sheet;
@@ -498,7 +470,6 @@ final class WordUses {
 		});
 	}
 
-	// Tells warn where name is written in the scope of the rename.
 	private void used(@NonNull String name, @NonNull UsesSheet.Warn warn) {
 		Found now = found;
 		if (now == null) {
@@ -642,7 +613,6 @@ final class WordUses {
 		find();
 	}
 
-	/** Return whether now has the texts of then, by file, and no other. */
 	static boolean unchanged(@NonNull Map<String, Text> then,
 			@NonNull Map<String, Text> now) {
 		for (Map.Entry<String, Text> entry : now.entrySet()) {
@@ -655,10 +625,7 @@ final class WordUses {
 		return then.size() == now.size();
 	}
 
-	/**
-	 * Write to in places of from in document, as one step of link,
-	 * from the last place on, so that the offsets before stay.
-	 */
+	// From the last place on, so that the offsets before stay.
 	static void write(@NonNull Document document,
 			@NonNull List<WordPlaces.Place> places, @NonNull String from,
 			@NonNull String to, @NonNull Document.Link link) {
@@ -674,10 +641,8 @@ final class WordUses {
 		document.endBatch();
 	}
 
-	/**
-	 * Take back the step of link in every one of documents, or in none
-	 * when one has another step after it: return that one, else null.
-	 */
+	// In every one of documents, or in none when one has another step
+	// after link: returns that one, else null.
 	@Nullable
 	static Document takeBack(@NonNull Collection<Document> documents,
 			@NonNull Document.Link link) {
@@ -692,10 +657,8 @@ final class WordUses {
 		return null;
 	}
 
-	/**
-	 * Take back all of rename in the files around the file shown now,
-	 * or nothing, and say which.
-	 */
+	// All of rename, in the files around the file shown now, or nothing;
+	// says which.
 	void undo(@NonNull Rename rename) {
 		FileLinks links = host.links();
 		Document stuck = null;
