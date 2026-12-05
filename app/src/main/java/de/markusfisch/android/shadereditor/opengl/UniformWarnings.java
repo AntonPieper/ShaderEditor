@@ -33,26 +33,24 @@ final class UniformWarnings {
 			@Nullable UniformDef builtin) {
 	}
 
-	private static final Pattern COMMENT = Pattern.compile(
-			"//[^\n]*|/\\*.*?(\\*/|$)", Pattern.DOTALL);
-
 	private UniformWarnings() {
 	}
 
 	// GL thread, once per build. Locates each warning at its declaration
-	// in text, the source the program was compiled from.
+	// in code, the source the program was compiled from with its comments
+	// blanked (PlanSource.code).
 	@NonNull
 	static List<ProjectDiagnostic> check(
 			@NonNull Collection<GlUniform> reflected,
 			@NonNull Set<String> provided,
 			@NonNull String textureFix,
-			@NonNull String text,
+			@NonNull String code,
 			@Nullable SourceMap sourceMap) {
 		var warnings = new ArrayList<ProjectDiagnostic>();
 		for (var finding : find(reflected, UniformTable.BUILTINS, provided)) {
 			warnings.add(locate(
 					message(finding, UniformTable.BUILTINS, textureFix),
-					declarationLine(text, finding.name()),
+					declarationLine(code, finding.name()),
 					sourceMap));
 		}
 		return warnings;
@@ -145,18 +143,10 @@ final class UniformWarnings {
 		return d[x.length()][y.length()];
 	}
 
-	// The 1-based line of the first uniform declaration of name outside
-	// of comments, or 0. Preprocessor conditions are not evaluated.
-	static int declarationLine(@NonNull String text, @NonNull String name) {
-		var code = new StringBuilder(text);
-		Matcher comment = COMMENT.matcher(text);
-		while (comment.find()) {
-			for (int i = comment.start(); i < comment.end(); ++i) {
-				if (code.charAt(i) != '\n') {
-					code.setCharAt(i, ' ');
-				}
-			}
-		}
+	// The 1-based line of the first uniform declaration of name in code,
+	// which has no comments, or 0. Preprocessor conditions are not
+	// evaluated.
+	static int declarationLine(@NonNull String code, @NonNull String name) {
 		Matcher declaration = Pattern.compile("\\buniform\\b[^;{}]*?\\b(" +
 				Pattern.quote(name) + ")\\b").matcher(code);
 		if (!declaration.find()) {
@@ -164,7 +154,7 @@ final class UniformWarnings {
 		}
 		int line = 1;
 		for (int i = declaration.start(1); i-- > 0; ) {
-			if (text.charAt(i) == '\n') {
+			if (code.charAt(i) == '\n') {
 				++line;
 			}
 		}

@@ -273,10 +273,10 @@ public class PlanBindingsTest {
 		var camera = PlanBindings.of(plan, 0, reported,
 				"uniform lowp samplerExternalOES cameraBack;\n" + MAIN);
 		assertEquals("cameraBack", camera.camera.name());
-		assertNull(PlanBindings.of(plan, 0, reported,
+		assertNull(PlanBindings.of(plan, 0, reported, code(
 				"// uniform samplerExternalOES cameraBack;\n" +
 						"/* samplerExternalOES cameraBack */\n" +
-						"uniform sampler2D cameraBack;\n" + MAIN).camera);
+						"uniform sampler2D cameraBack;\n" + MAIN)).camera);
 		assertNull(PlanBindings.of(plan, 0,
 				List.of(sampler("other", GLES20.GL_SAMPLER_2D).withUnit(0)),
 				"uniform samplerExternalOES other;\n" + MAIN).camera);
@@ -318,10 +318,10 @@ public class PlanBindingsTest {
 				"uniform samplerExternalOES cameraFront;\n" +
 						"uniform samplerExternalOES cameraBack;\n" + MAIN)
 				.camera.name());
-		assertEquals("cameraBack", PlanBindings.of(plan, 0, samplers,
+		assertEquals("cameraBack", PlanBindings.of(plan, 0, samplers, code(
 				"// uniform samplerExternalOES cameraFront;\n" +
 						"uniform samplerExternalOES cameraBack;\n" +
-						"uniform samplerExternalOES cameraFront;\n" + MAIN)
+						"uniform samplerExternalOES cameraFront;\n" + MAIN))
 				.camera.name());
 	}
 
@@ -589,6 +589,12 @@ public class PlanBindingsTest {
 		}
 		return PlanBindings.of(plan, 0,
 				new GlProgram(1, uniforms).getSamplers(), main);
+	}
+
+	// What the GL thread reads of a program of text: its code.
+	private static String code(String text) {
+		var program = plan("main.frag", text).programs().get(0);
+		return PlanSource.of(program, 3, new ArrayList<>()).code();
 	}
 
 	private static String text(RenderPlan plan) {

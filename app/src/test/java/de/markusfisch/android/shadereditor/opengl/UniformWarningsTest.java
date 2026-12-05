@@ -180,16 +180,23 @@ public class UniformWarningsTest {
 				"uniform float tmie;\n" +
 				"#endif\n" +
 				"void main() { gl_FragColor = vec4(tmie); }\n";
-		assertEquals(7, UniformWarnings.declarationLine(text, "tmie"));
-		assertEquals(6, UniformWarnings.declarationLine(text, "tmiex"));
+		assertEquals(7, declared(text, "tmie"));
+		assertEquals(6, declared(text, "tmiex"));
 	}
 
 	@Test
 	public void declarationOverLinesIsFoundAtItsName() {
 		assertEquals(3, UniformWarnings.declarationLine(
 				"uniform\nsampler2D\nphoto;\n", "photo"));
-		assertEquals(0, UniformWarnings.declarationLine(
-				"/* unterminated\nuniform float tmie;", "tmie"));
+	}
+
+	// The line of the file where the GL thread finds the declaration of
+	// name in the code of the program compiled from text, or 0.
+	private static int declared(@NonNull String text, @NonNull String name) {
+		var program = TestProjects.plan("main.frag", text).programs().get(0);
+		var source = PlanSource.of(program, 2, new ArrayList<>());
+		int line = UniformWarnings.declarationLine(source.code(), name);
+		return line > 0 ? source.sourceMap().locate(line).line() : 0;
 	}
 
 	@Test

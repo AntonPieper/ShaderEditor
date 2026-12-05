@@ -133,6 +133,46 @@ public class PlanSourceTest {
 		}
 	}
 
+	// The period comes from its #define line as the compiler reads it.
+	@Test
+	public void fTimePeriodIsReadFromItsDefineWithoutComments() {
+		assertEquals(4f, periodOf(lines(
+				"#define FTIME_PERIOD 4.0 // seconds",
+				"void main() {}")), 0f);
+		assertEquals(4f, periodOf(lines(
+				"#define FTIME_PERIOD /* seconds */ 4.0",
+				"void main() {}")), 0f);
+		assertEquals(4f, periodOf(lines(
+				"  #  define\tFTIME_PERIOD 4.0",
+				"void main() {}")), 0f);
+	}
+
+	@Test
+	public void fTimePeriodInACommentDoesNotCount() {
+		assertEquals(3f, periodOf(lines(
+				"/*",
+				"#define FTIME_PERIOD 4.0",
+				"*/",
+				"void main() {}")), 0f);
+		assertEquals(3f, periodOf(lines(
+				"// #define FTIME_PERIOD 4.0",
+				"void main() {}")), 0f);
+		assertEquals(5f, periodOf(lines(
+				"/* #define FTIME_PERIOD 4.0 */",
+				"#define FTIME_PERIOD 5.0",
+				"void main() {}")), 0f);
+	}
+
+	// The first #define whose value is digits and dots counts.
+	@Test
+	public void firstFTimePeriodOfDigitsAndDotsCounts() {
+		assertEquals(5f, periodOf(lines(
+				"#define FTIME_PERIOD (2.0 * 2.0)",
+				"#define FTIME_PERIOD 5.0",
+				"#define FTIME_PERIOD 6.0",
+				"void main() {}")), 0f);
+	}
+
 	@Test
 	public void malformedFTimePeriodIsAnErrorAtItsLine() {
 		var errors = new ArrayList<ProjectDiagnostic>();
@@ -231,8 +271,12 @@ public class PlanSourceTest {
 	}
 
 	private static float fTimeMax(String period) {
-		return source(2, plan("main.frag", lines(
+		return periodOf(lines(
 				"#define FTIME_PERIOD " + period,
-				"void main() {}"))).fTimeMax();
+				"void main() {}"));
+	}
+
+	private static float periodOf(String text) {
+		return source(2, plan("main.frag", text)).fTimeMax();
 	}
 }

@@ -98,7 +98,7 @@ final class PlanPass {
 			return null;
 		}
 		var bindings = PlanBindings.of(plan, index, program.getSamplers(),
-				source.fragment());
+				source.code());
 		var uniforms = bindings.declared(program.getUniforms());
 		var warnings = new ArrayList<>(bindings.warnings);
 		var inputs = new HashSet<String>();
@@ -110,7 +110,7 @@ final class PlanPass {
 			inputs.add(tuning.name);
 		}
 		warnings.addAll(UniformWarnings.check(uniforms.values(), inputs,
-				textureFix, source.fragment(), source.sourceMap()));
+				textureFix, source.code(), source.sourceMap()));
 		return new PlanPass(device, pass, program, bindings, uniforms,
 				warnings, source);
 	}
@@ -143,7 +143,7 @@ final class PlanPass {
 	@NonNull
 	ProjectDiagnostic warning(@NonNull String name, @NonNull String message) {
 		return UniformWarnings.locate(message,
-				UniformWarnings.declarationLine(source.fragment(), name),
+				UniformWarnings.declarationLine(source.code(), name),
 				source.sourceMap());
 	}
 
