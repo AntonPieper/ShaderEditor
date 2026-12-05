@@ -84,7 +84,7 @@ public class UniformSourcesTest {
 
 		@Override
 		public boolean onPermissionNeeded(@NonNull String permission,
-				@NonNull Runnable denied) {
+				@NonNull Runnable granted, @NonNull Runnable denied) {
 			return false;
 		}
 
