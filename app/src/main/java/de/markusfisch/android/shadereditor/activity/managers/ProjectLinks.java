@@ -356,13 +356,13 @@ final class ProjectLinks implements FileLinks {
 	}
 
 	// The names the file at path declares, each once, in its order, as
-	// the last build read it; null where it did not, or they are none.
+	// the programs of the file shown compile it; null where they do not,
+	// or they are none.
 	@Nullable
 	private String names(@NonNull ProjectPath path) {
 		OpenProject open = project;
-		Knowledge known = open != null ? open.knowledge(path) : null;
 		Set<String> names = new LinkedHashSet<>();
-		for (Knowledge.Symbol symbol : known != null ? known.symbols()
+		for (Knowledge.Symbol symbol : open != null ? open.declared(path)
 				: List.<Knowledge.Symbol>of()) {
 			if (names.size() == MAX_NAMES) {
 				break;

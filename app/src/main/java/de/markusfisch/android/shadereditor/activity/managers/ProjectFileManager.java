@@ -347,7 +347,8 @@ public final class ProjectFileManager {
 				this::changed);
 		project.setBeforeReading(() -> endTuning(true));
 		editor.showDocument(document, project.syntax(path),
-				project.scope(path), project.editorState(path),
+				project.scope(path, UniformTable.builtins()),
+				project.editorState(path),
 				holds.projects().isLibrary(key) &&
 						Library.convertsShaderToy(path));
 		listener.onShown(shown);

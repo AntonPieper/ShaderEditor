@@ -62,7 +62,8 @@ public interface Knowledge {
 
 	/**
 	 * What is declared outside of a text and known in it, as the files
-	 * around it tell at the moment it is asked.
+	 * around it tell at the moment it is asked: as they were when they
+	 * were last read ({@link #read}).
 	 */
 	interface Scope {
 		/** Nothing is declared outside. */
@@ -109,6 +110,14 @@ public interface Knowledge {
 		 */
 		default List<Symbol> declarations() {
 			return Collections.emptyList();
+		}
+
+		/**
+		 * Read the files around the text again as they are now, off the
+		 * main thread; heard runs on the main thread once the answers
+		 * are of them. Asked after each reading of the text itself.
+		 */
+		default void read(Runnable heard) {
 		}
 	}
 

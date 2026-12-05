@@ -20,8 +20,9 @@ import de.markusfisch.android.shadereditor.syntax.Knowledge;
  * Look up shows from the file's own knowledge ({@link Knowledge#at}),
  * and the place Go to definition goes to in the program
  * ({@link BuiltTrees#definition}). Where Go to definition goes to
- * another file, Look up answers from that file's knowledge by the name
- * ({@link Knowledge.Scope}): that is compared too. Prints the totals by
+ * another file, Look up answers from what the file sees of the others
+ * in the program ({@link IncludedNames}, behind {@link Knowledge.Scope}):
+ * that is compared too. Prints the totals by
  * class with examples; a class that is not "alike" or "include" is a
  * defect.
  */
@@ -67,14 +68,15 @@ public final class LookUpOracle {
 				}
 			}
 			for (String file : read) {
-				oracle.file(trees, folder, file, entry.toString());
+				oracle.file(trees, IncludedNames.of(trees, ProjectPath.parse(
+						file).value()), folder, file, entry.toString());
 			}
 		}
 		return oracle;
 	}
 
-	private void file(BuiltTrees trees, File folder, String file, String entry)
-			throws IOException {
+	private void file(BuiltTrees trees, IncludedNames outside, File folder,
+			String file, String entry) throws IOException {
 		String text = read(folder, file);
 		Knowledge known = GlslKnowledge.of(text);
 		ProjectPath path = ProjectPath.parse(file).value();
@@ -107,13 +109,12 @@ public final class LookUpOracle {
 						: "defect: only Look up has a declaration, " +
 						definition.why(), where);
 			} else if (!place.file().equals(path)) {
-				// Look up asks the included file by the name.
+				// Look up asks what the file sees of the others.
 				List<Knowledge.Symbol> there = look.isEmpty()
-						? GlslKnowledge.of(read(folder, place.file().toString()))
-						.at(-1, word) : look;
+						? outside.find(path, word) : look;
 				count(look.isEmpty() && !there.isEmpty() &&
-						at(read(folder, place.file().toString()), place,
-								there.get(0))
+						place.file().toString().equals(there.get(0).file()) &&
+						place.line() == outside.line(there.get(0))
 						? "include: alike, from the included file"
 						: "include: other", where);
 			} else if (look.isEmpty()) {

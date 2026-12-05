@@ -925,6 +925,8 @@ final class CodeViewSourceEditor implements SourceEditor {
 
 	private void analysed(@NonNull Analysis analysis) {
 		complete();
+		// What other files declare follows the text as the analysis does.
+		scope.read(this::complete);
 		if (convert && isShaderToySource(analysis.knowledge())) {
 			String source = getText();
 			// Only if an edit put its mainImage() in (#122), and not
