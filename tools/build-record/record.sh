@@ -1,9 +1,9 @@
 #!/bin/sh
 # Writes what the build makes, one line per build, "name sha", as
 # BuildRecordTest compares it. With no arguments it writes the record of
-# the repository's texts, app/src/test/resources/build/record.txt.
+# the repository's texts, app/src/test/resources/build-record/record.txt.
 #
-#   tools/build/record.sh OUT FILE|@LIST...
+#   tools/build-record/record.sh OUT FILE|@LIST...
 #
 # writes the record of shader files instead (@LIST: a file of paths, one
 # per line) to OUT. DEFINE=NAME defines NAME in each of them (the libretro
@@ -16,7 +16,7 @@ app=$root/app
 [ -z "$DUMP" ] || mkdir -p "$DUMP"
 (cd "$root" && ./gradlew -q :app:compileDebugUnitTestJavaWithJavac)
 # The repository's texts are found from app; files given, from here.
-[ $# -gt 0 ] || { cd "$app"; set -- src/test/resources/build/record.txt; }
+[ $# -gt 0 ] || { cd "$app"; set -- src/test/resources/build-record/record.txt; }
 jar() {
 	find "$HOME/.gradle/caches/modules-2" -name "$1" | head -1
 }

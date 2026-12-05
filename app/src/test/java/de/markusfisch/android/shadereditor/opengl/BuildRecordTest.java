@@ -41,9 +41,9 @@ import de.markusfisch.android.shadereditor.syntax.BundledShaders;
 
 /**
  * Everything the build makes of the repository's texts is what
- * build/record.txt says it made: one line per build, "name sha", the
+ * build-record/record.txt says it made: one line per build, "name sha", the
  * hash of every output of that build and of its text. A PR that means
- * to change what the build makes runs tools/build/record.sh, which
+ * to change what the build makes runs tools/build-record/record.sh, which
  * also writes the outputs in full to diff, and says why.
  *
  * <p>The texts: the examples as projects; the bundled shaders, the
@@ -52,7 +52,7 @@ import de.markusfisch.android.shadereditor.syntax.BundledShaders;
  * the ShaderToy fixtures through their import.
  */
 public class BuildRecordTest {
-	private static final String RECORD = "src/test/resources/build/record.txt";
+	private static final String RECORD = "src/test/resources/build-record/record.txt";
 	private static final int SHOWN = 20;
 	private static final Pattern UNIFORM = Pattern.compile(
 			"\\buniform\\s+(?:\\w+\\s+)*?(\\w+)\\s*[;\\[,=]");
@@ -102,7 +102,7 @@ public class BuildRecordTest {
 		fail("The build makes something else than " + RECORD + " says." +
 				names("changed", changed) + names("new", added) +
 				names("gone", gone) + "\nIf that is meant, run " +
-				"tools/build/record.sh and say why in the PR.");
+				"tools/build-record/record.sh and say why in the PR.");
 	}
 
 	/**
