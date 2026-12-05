@@ -613,6 +613,51 @@ public class OpenProjectTest {
 		assertFalse(build.holds(project, at));
 	}
 
+	// What a build tells of a file holds while the files it read are as
+	// it read them: an include opened after the build holds until it is
+	// edited, and does not once saved and closed.
+	@Test
+	public void aBuildDoesNotHoldOnceAnIncludeOpenedAfterItIsEdited()
+			throws IOException {
+		budget = 0;
+		write("defs.glsl", "#define FLAG 1\n");
+		write("main.frag", SHADER.replace("void main",
+				"#include \"defs.glsl\"\n#if FLAG\nfloat one;\n" +
+						"#else\nfloat two;\n#endif\nvoid main"));
+		OpenProject project = open();
+		shown(project, "main.frag");
+		OpenProject.Build build = await(done -> project.prepare(
+				BuiltinNames.ALL, done));
+		ProjectPath main = path("main.frag");
+		shown(project, "defs.glsl");
+		assertTrue(build.holds(project, main));
+		shown(project, "main.frag");
+		assertNull(project.document(path("defs.glsl")));
+		assertTrue(build.holds(project, main));
+		edit(project, shown(project, "defs.glsl"), "#define FLAG 0\n");
+		assertFalse(build.holds(project, main));
+		save(project, true);
+		assertFalse(build.holds(project, main));
+		shown(project, "main.frag");
+		assertNull(project.document(path("defs.glsl")));
+		assertFalse(build.holds(project, main));
+	}
+
+	// A file the build did not read changes nothing it tells.
+	@Test
+	public void aBuildHoldsWhenAFileItDidNotReadIsEdited()
+			throws IOException {
+		write("other.glsl", "float u;\n");
+		write("main.frag", SHADER);
+		OpenProject project = open();
+		document(project, "main.frag");
+		Document other = document(project, "other.glsl");
+		OpenProject.Build build = await(done -> project.prepare(
+				BuiltinNames.ALL, done));
+		edit(project, other, "float v;\n");
+		assertTrue(build.holds(project, path("main.frag")));
+	}
+
 	// A build with one range of a document replaced: the build has it,
 	// the document, the journal and the file do not, and the next build
 	// is of the text as it is.
