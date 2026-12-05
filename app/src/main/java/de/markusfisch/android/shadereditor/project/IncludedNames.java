@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.project;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -21,6 +22,8 @@ import de.markusfisch.android.shadereditor.syntax.Knowledge.Symbol;
  * an arm that is off declares is not there. It sees what the files it
  * includes declare, directly or through other includes; where those do
  * not explain a word, what the programs that include it declare.
+ * Its names are those of its includes, then what the programs that
+ * include it declare before the line that includes it.
  *
  * A file that several programs compile, or that is included twice,
  * declares what any of them compiles, each declaration once. Made on
@@ -58,12 +61,20 @@ public final class IncludedNames {
 		Map<BuiltTrees.Place, Symbol> places = new LinkedHashMap<>();
 		boolean compiled = false;
 		Set<ProjectPath> above = new LinkedHashSet<>();
+		// The places compiled before path is included.
+		Set<BuiltTrees.Place> early = new HashSet<>();
 		for (BuiltTrees.Program program : trees.programs) {
 			Set<ProjectPath> files = new LinkedHashSet<>();
 			boolean included = false;
-			for (SourceLocation at : program.plan().sourceMap().lines()) {
+			List<SourceLocation> lines = program.plan().sourceMap().lines();
+			int last = -1;
+			for (int n = 0; n < lines.size(); ++n) {
+				SourceLocation at = lines.get(n);
 				files.add(at.file());
-				included |= path.equals(at.file()) && at.includedFrom() != null;
+				if (path.equals(at.file()) && at.includedFrom() != null) {
+					included = true;
+					last = n;
+				}
 				for (SourceLocation site = at.includedFrom(); site != null &&
 						!path.equals(at.file()); site = site.includedFrom()) {
 					if (path.equals(site.file())) {
@@ -81,8 +92,17 @@ public final class IncludedNames {
 				// No other file to tell of.
 				continue;
 			}
+			Set<SourceLocation> before = new HashSet<>();
+			for (SourceLocation at : lines.subList(0, last + 1)) {
+				before.add(new SourceLocation(at.file(), at.line(), null));
+			}
 			for (Map.Entry<BuiltTrees.Place, Symbol> d :
 					program.declared().entrySet()) {
+				if (!path.equals(d.getKey().file()) && before.contains(
+						new SourceLocation(d.getKey().file(),
+								d.getKey().line() + 1, null))) {
+					early.add(d.getKey());
+				}
 				if (!places.containsKey(d.getKey())) {
 					places.put(d.getKey(), d.getValue().in(
 							d.getKey().file().toString()));
@@ -116,6 +136,16 @@ public final class IncludedNames {
 				index(read.around, symbol);
 			}
 		}
+		Set<String> more = new TreeSet<>();
+		for (BuiltTrees.Place place : early) {
+			more.add(places.get(place).name());
+		}
+		for (String name : more) {
+			if (names.size() >= MAX_NAMES) {
+				break;
+			}
+			names.add(name);
+		}
 		read.names = Collections.unmodifiableList(new ArrayList<>(names)
 				.subList(0, Math.min(names.size(), MAX_NAMES)));
 		return compiled ? read : null;
@@ -146,9 +176,10 @@ public final class IncludedNames {
 	}
 
 	/**
-	 * Return the names path sees of the files it includes, each once,
-	 * sorted, at most {@link #MAX_NAMES}; none for another file than
-	 * the one read.
+	 * Return the names path sees of the files it includes and, before
+	 * its {@code #include}, of the programs that include it, each once,
+	 * sorted, at most {@link #MAX_NAMES}, those of its includes first;
+	 * none for another file than the one read.
 	 */
 	public List<String> names(ProjectPath path) {
 		return path.equals(this.path) ? names : Collections.emptyList();
