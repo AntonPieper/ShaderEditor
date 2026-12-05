@@ -42,6 +42,11 @@ import de.markusfisch.android.shadereditor.widget.SignatureView;
 public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		PassesSheet.Code {
 	public static final String TAG = "EditorFragment";
+	/**
+	 * The column of navigateTo that puts the caret at the start of the
+	 * wave under the line's error, or in the line where it has none.
+	 */
+	public static final int AT_ERROR = -2;
 
 	private static final String DRAFT_KEY = "editor_draft_key";
 
@@ -627,7 +632,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 			errorListener.onItemClick(file, line);
 		} else {
 			// The editor shows a single file, so the file is ignored.
-			navigateToLine(line);
+			navigateTo(line, AT_ERROR);
 		}
 	}
 

@@ -89,6 +89,21 @@ public class LineMarksTest {
 		assertEquals(null, marks.located());
 	}
 
+	// Going to an error goes to its wave: its line and column, which may
+	// be on the line before; an error without one has none.
+	@Test
+	public void waveOfAnErrorIsWhereItsTokenIs() {
+		Document document = new Document(Text.of(TEXT));
+		LineMarks marks = new LineMarks(document);
+		marks.set(document.revision(), List.of(error(3), error(4)));
+		assertEquals(null, marks.waveOf(2));
+		marks.locate(2, 1, 1, 2);
+		assertArrayEquals(new int[]{1, 1}, marks.waveOf(2));
+		assertEquals(null, marks.waveOf(3));
+		document.replace(0, 0, Text.of("\n"));
+		assertArrayEquals(new int[]{2, 1}, marks.waveOf(3));
+	}
+
 	// The missing ';' lives as long as the first error's marks: it moves
 	// with edits elsewhere, is changed by an edit on its line, and goes
 	// with the next build's result, as does the column its trees gave.

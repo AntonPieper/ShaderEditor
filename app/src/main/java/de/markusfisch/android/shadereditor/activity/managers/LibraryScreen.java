@@ -337,9 +337,9 @@ public final class LibraryScreen implements ShaderScreen {
 				backTunes);
 		editorFragment.setOnErrorSelectedListener((file, line) -> {
 			if (file != null) {
-				files.openAt(file, line, -1);
+				files.openAt(file, line, EditorFragment.AT_ERROR);
 			} else {
-				editorFragment.navigateToLine(line);
+				editorFragment.navigateTo(line, EditorFragment.AT_ERROR);
 			}
 		});
 		editorFragment.setOnShaderToyShaderListener(this::askToImport);
