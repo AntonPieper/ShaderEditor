@@ -11,8 +11,10 @@ import de.markusfisch.android.shadereditor.tree.RawLine;
 public final class GlslSyntax implements Syntax {
 	public static final GlslSyntax INSTANCE = new GlslSyntax();
 	// Of a state: the last token of code before the line is a ".", so a name
-	// first on it is a field. RawLine's states take the bits below.
+	// first on it is a field, or "struct", so it is a type. RawLine's states
+	// take the bits below.
 	static final int DOT = 0x80;
+	static final int STRUCT = 0x40;
 
 	private static final List<String> BRACKETS = Collections.unmodifiableList(
 			Arrays.asList("{", "}", "(", ")", "[", "]"));
@@ -33,8 +35,11 @@ public final class GlslSyntax implements Syntax {
 			LineTokens out) {
 		String text = line.toString();
 		RawLine raw = LINES.get();
-		int next = raw.read(text, state & ~DOT, breakFollows);
+		int next = raw.read(text, state & ~(DOT | STRUCT), breakFollows);
 		boolean dot = (state & DOT) != 0;
+		boolean struct = (state & STRUCT) != 0;
+		// The token of a name right before, which another name makes a type.
+		int name = -1;
 		out.clear();
 		for (int i = 0, size = raw.size(); i < size; ++i) {
 			int kind = raw.kind(i);
@@ -44,6 +49,14 @@ public final class GlslSyntax implements Syntax {
 			Style style = style(text, kind, start, end, raw.place(i),
 					directive, dot);
 			if (kind != RawLine.COMMENT && !directive) {
+				if (style == Style.IDENTIFIER && struct) {
+					style = Style.TYPE;
+				} else if (style == Style.IDENTIFIER && name > -1) {
+					out.kinds[name] = Style.TYPE.ordinal();
+				}
+				struct = style == Style.KEYWORD && end - start == 6 &&
+						text.startsWith("struct", start);
+				name = style == Style.IDENTIFIER ? out.size() : -1;
 				dot = kind == RawLine.PUNCTUATOR && text.charAt(start) == '.';
 			}
 			int flags = style.ordinal() | (directive ? Tokens.IN_DIRECTIVE : 0);
@@ -54,7 +67,9 @@ public final class GlslSyntax implements Syntax {
 			}
 			out.add(start, end, flags);
 		}
-		return breakFollows ? next | (dot ? DOT : 0) : TEXT_START;
+		return breakFollows
+				? next | (dot ? DOT : 0) | (struct ? STRUCT : 0)
+				: TEXT_START;
 	}
 
 	// The tokens of a whole text, as lexLine gives them line by line, but

@@ -194,7 +194,7 @@ public class LexerStylesTest {
 	public void struct() {
 		assertStyles(
 				"struct Ray { vec3 o; vec3 d; };",
-				"kkkkkk.......vvvv....vvvv......");
+				"kkkkkk.ttt...vvvv....vvvv......");
 	}
 
 	@Test
@@ -235,10 +235,23 @@ public class LexerStylesTest {
 	}
 
 	@Test
+	public void typeGuess() {
+		assertStyles(
+				"Ray r; Ray /* c */ r;",
+				"ttt....ttt.ccccccc...");
+		assertStyles(
+				"struct\nRay {};",
+				"kkkkkk.ttt....");
+	}
+
+	@Test
 	public void typeGuessStopsAtALineEnd() {
 		assertStyles(
 				"x = y\nz = 1;",
 				"..........n.");
+		assertStyles(
+				"Ray\nr; a.\nb;",
+				"..........f.");
 	}
 
 	@Test
