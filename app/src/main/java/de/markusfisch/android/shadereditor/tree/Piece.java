@@ -1,26 +1,18 @@
 package de.markusfisch.android.shadereditor.tree;
 
-/**
- * A piece of the tree: one or more whole items of the program, with
- * everything that was read of them. It is made once and never
- * changes. Its offsets count from where its text starts and its
- * indices from its own first token, so it stays good when text before
- * it changes.
- */
+// One or more whole items of the program with everything read of them,
+// never changed. Offsets count from where its text starts and indices
+// from its first token, so it stays good when text before it changes.
 final class Piece {
 	final Symbols symbols;
 	/** The tokens of its text; the gap before each belongs to it. */
 	final RawTokens raw;
-	/** The tokens the compiler parses of it. */
 	final CompiledTokens tokens;
 	final Nodes nodes;
 	final Names names;
 	/** Its items: kind (as a node's), first compiled token and end for each. */
 	final int[] items;
-	/**
-	 * How many ERROR and MISSING nodes it has, and how many of the
-	 * ERROR nodes are for the parser's limit of depth.
-	 */
+	// ERROR and MISSING nodes, and the ERROR nodes for the limit of depth.
 	final int errors;
 	final int missing;
 	final int deep;
@@ -33,22 +25,16 @@ final class Piece {
 	/** What its names were used as, and what a driver may declare in it ({@link Preprocessor}). */
 	final int[] uses;
 	final int[] maybe;
-	/**
-	 * How many tokens its expansions made; and how many must be left
-	 * of the budget for it to be read as it is. That counts what was
-	 * read behind it to find its end, and is more than the budget if
-	 * anything there was left as written for want of it.
-	 */
+	// Tokens its expansions made, and what must be left of the budget to
+	// read it as it is: counting what was read behind it to find its end,
+	// more than the budget if anything was left as written for want of it.
 	final int cost;
 	final int needs;
 	/** How many characters it covers, and how many were looked at to read it. */
 	final int length;
 	final int reach;
-	/**
-	 * What it was read with: the version and the open conditionals
-	 * before it, and whether it stood at the start of the text. And
-	 * what it leaves behind.
-	 */
+	// What it was read with (version, open conditionals, whether it
+	// stood first) and what it leaves behind.
 	final int versionBefore;
 	final byte[] conditionalsBefore;
 	final boolean first;
@@ -56,12 +42,8 @@ final class Piece {
 	final byte[] conditionalsAfter;
 	final boolean included;
 
-	/**
-	 * @param length the characters from where the reading started to
-	 *               where the piece ends
-	 * @param before the conditionals that were open where it started
-	 * @param env    what the directives have set up behind it
-	 */
+	// length: from where the reading started to where the piece ends;
+	// before: the conditionals open there; env: set up behind it.
 	Piece(Symbols symbols, RawTokens raw, CompiledTokens tokens, Nodes nodes,
 			Names names, Parser parser, Preprocessor preprocessor, int length,
 			int reach, boolean first, int versionBefore, byte[] before,
@@ -110,7 +92,6 @@ final class Piece {
 		return before.toArray();
 	}
 
-	/** How a compiled token is spelled. */
 	String spelling(int token) {
 		return symbols.name(tokens.symbol[token]);
 	}

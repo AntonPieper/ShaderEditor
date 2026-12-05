@@ -51,9 +51,9 @@ public final class GlslSyntax implements Syntax {
 				out.add(start, start + 1, style, directive);
 			}
 			if (directive && isQuote(raw, text, i)) {
-				// The owner's decision 3, b: in a directive line, what
-				// stands from a quote the lexer reads as no token to the
-				// next is painted as a string too.
+				// In a directive line, what stands from a quote the lexer
+				// reads as no token to the next is painted as a string too:
+				// it is a label or a message (#pragma, #error), not code.
 				style = Style.STRING;
 				while (i + 1 < size && raw.kind(i + 1) != RawLine.COMMENT) {
 					end = raw.end(++i);
@@ -148,8 +148,8 @@ public final class GlslSyntax implements Syntax {
 				names.put(type, Style.TYPE);
 			}
 		}
-		// The owner's decision 2, answered b: a macro whose text is one
-		// word is painted as that word.
+		// A macro whose text is one word is painted as that word, since the
+		// compiler reads it as that word.
 		Map<String, Style> macros = new HashMap<>();
 		for (Map.Entry<String, String> macro :
 				tree.oneWordMacros().entrySet()) {

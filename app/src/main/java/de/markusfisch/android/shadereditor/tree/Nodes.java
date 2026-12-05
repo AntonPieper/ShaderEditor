@@ -3,12 +3,9 @@ package de.markusfisch.android.shadereditor.tree;
 import java.util.Arrays;
 
 /**
- * The nodes of a piece of the tree. A node is a kind and the compiled
- * tokens it covers, [first, end); a node's children come before it,
- * so the last node of an item is the item. An ERROR node holds tokens
- * that fit nowhere; a MISSING node is empty and stands where a token
- * should be; a CONSTANT node holds an expression GLSL needs as a
- * constant.
+ * The nodes of a piece of the tree: a kind and the compiled tokens
+ * [first, end) it covers. Children come before their parent, so an
+ * item's last node is the item (ERROR, MISSING: LANGUAGE.md 9.3).
  */
 public final class Nodes {
 	public static final byte FUNCTION = 1;
@@ -42,14 +39,8 @@ public final class Nodes {
 	// order: ShaderTree.first counts them from ERROR.
 	public static final byte ERROR = 28;
 	public static final byte MISSING = 29;
-	/** A MISSING node of a ';'. */
 	public static final byte MISSING_SEMICOLON = 30;
-	/**
-	 * An expression where GLSL needs a constant: an array's size, a
-	 * value in layout(), a case label, the initializer of a const or a
-	 * global variable, and in GLSL ES 1.00 an index and the header of a
-	 * for loop (Appendix A).
-	 */
+	/** An expression GLSL needs as a constant (LANGUAGE.md 9.9). */
 	public static final byte CONSTANT = 31;
 
 	int size;

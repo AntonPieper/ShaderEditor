@@ -99,7 +99,6 @@ final class Words {
 	static final int CONST = word("const");
 	static final int VOID = word("void");
 	static final int LENGTH = word("length");
-	/** The function a shader starts at. */
 	static final int MAIN = word("main");
 	static final int DOT = word(".");
 	static final int ASSIGN = word("=");

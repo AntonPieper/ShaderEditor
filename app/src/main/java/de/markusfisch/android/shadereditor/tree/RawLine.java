@@ -9,7 +9,6 @@ package de.markusfisch.android.shadereditor.tree;
  * per thread, read again for every line.
  */
 public final class RawLine {
-	/** The kinds of token. */
 	public static final int NUMBER = RawTokens.NUMBER;
 	public static final int PUNCTUATOR = RawTokens.PUNCTUATOR;
 	public static final int PATH = RawTokens.STRING;
@@ -33,12 +32,9 @@ public final class RawLine {
 	private final RawTokens tokens = new RawTokens();
 	private Symbols symbols = new Symbols();
 
-	/**
-	 * Reads line, without its line end, that starts in state: 0 for the
-	 * first line or one behind a line that ends in nothing; else what
-	 * the line before returned, which a line break follows. Returns the
-	 * state the next line starts in, less than 128.
-	 */
+	// Reads line, without its line end, from state: 0 for the first line or
+	// one behind a line ending in nothing, else what the line before
+	// returned. Returns the state the next line starts in, less than 128.
 	public int read(String line, int state) {
 		tokens.truncate(0);
 		if (symbols.characters() > 1 << 16) {
@@ -73,11 +69,8 @@ public final class RawLine {
 		return tokens.is(index, RawTokens.DIRECTIVE);
 	}
 
-	/**
-	 * Which token of its directive line it is: 1 for the "#", 2 for the
-	 * name of the directive, 3 for any behind; 0 outside of one and for
-	 * a comment.
-	 */
+	// Which token of its directive line it is: 1 the "#", 2 the name, 3
+	// any behind; 0 outside of one and for a comment.
 	public int place(int index) {
 		return tokens.flags[index] >> RawTokens.PLACE & 3;
 	}

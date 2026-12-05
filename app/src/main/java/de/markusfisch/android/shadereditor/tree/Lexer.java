@@ -1,44 +1,11 @@
 package de.markusfisch.android.shadereditor.tree;
 
 /**
- * Layer 0 of the tree: reads a text into tokens, one at a time. It
- * accepts any text and never throws.
- *
- * It reads as a compiler does (each rule checked against Mesa):
- *
- * A backslash that ends its line joins the next line to it before
- * anything else is read, in every version of the language. So a name,
- * a number, an operator or a comment marker may be written across it,
- * and is one token. A backslash that ends the text ends a line too:
- * the engine compiles the text with a line end behind it.
- *
- * A comment is white space. A block comment does not end the line it
- * starts on: a directive goes on behind one that spans lines.
- *
- * A directive starts at a "#" that is the first token on its line and
- * ends with the line.
- *
- * The tokens are those of the language: "1.0foo" is "1.0f" and "oo",
- * "09" is "0" and "9". But the preprocessor takes a number and every
- * letter, digit, dot and signed exponent that follows it without a
- * gap for one number, and expands no macro there: such a name is a
- * GLUED_NAME.
- *
- * A character a compiler cannot read (anything but a tab, a line end
- * and printable ASCII) is white space, as it is in the text the engine
- * compiles. Behind a backslash that ends a line of code it is left
- * out, and the line still goes on; in a comment it is a space there,
- * and the comment ends with its line.
- *
- * In #include and #pragma se a quote starts a path that ends at the
- * next quote or with the line. GLSL has no strings, but the
- * preprocessor reads a quote closed on its line as one token, in any
- * line, if it holds none of UNQUOTED: no comment starts in it. Any
- * other quote is a character no token starts with. Behind "# pragma"
- * but for #pragma se, and behind "# error", no comment starts.
- *
- * It also reads one line by itself, from the state the line before
- * ends in (see {@link RawLine}); it then gives its comments too.
+ * Layer 0 of the tree: reads a text into tokens, one at a time, as a
+ * compiler does; the rules, each checked against Mesa, are in
+ * LANGUAGE.md 9.1. It accepts any text and never throws. It also reads
+ * one line by itself from the state the line before ends in
+ * ({@link RawLine}), and then gives its comments too.
  */
 final class Lexer {
 	private static final String PUNCTUATORS = "<>+-*/%&|^=!,~;:?(){}[].#";
@@ -80,12 +47,9 @@ final class Lexer {
 	private boolean continues;
 	private int open;
 
-	/**
-	 * @param from where to start: the start of the text, or behind a
-	 *             token that is not in a directive line and is a ";"
-	 *             or "}" or has a gap behind it
-	 * @param out  receives the tokens, with offsets from there
-	 */
+	// from: the start of the text, or behind a token that is not in a
+	// directive line and is a ";" or "}" or has a gap behind it. out gets
+	// the tokens, with offsets from there.
 	Lexer(String text, int from, Symbols symbols, RawTokens out) {
 		this.text = text;
 		this.symbols = symbols;
@@ -144,11 +108,8 @@ final class Lexer {
 				progress << RawLine.DIRECTIVE_SHIFT | (goesOn ? RawLine.HALF : 0);
 	}
 
-	/**
-	 * How many characters from the start were looked at, the end of
-	 * the text counted as one. The tokens read so far stay the same
-	 * whatever follows these.
-	 */
+	// How many characters from the start were looked at, the end counted
+	// as one: the tokens so far stay the same whatever follows these.
 	int reach() {
 		return reach + 1 - base;
 	}

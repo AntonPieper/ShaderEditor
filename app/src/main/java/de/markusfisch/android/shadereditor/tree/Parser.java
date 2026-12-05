@@ -2,30 +2,10 @@ package de.markusfisch.android.shadereditor.tree;
 
 /**
  * Layer 2 of the tree: a parser of GLSL ES 1.00 and 3.00 over compiled
- * tokens. It never stops: where the grammar does not allow what
- * stands there, it writes an ERROR node over tokens it skips or a
- * MISSING node where a token should be, and reads on.
- *
- * It recovers by facts of the language, not by guesses:
- *
- * A function cannot stand in a function. A function's head at the
- * start of a statement means that braces are missing: every block
- * that is open ends there, and reading goes on outside.
- *
- * A word that only starts an item outside functions (uniform,
- * varying, attribute, layout and the like) means the same.
- *
- * Otherwise nothing is skipped for a token that is missing, and a
- * token that fits nowhere is skipped alone. Outside functions, what
- * starts no item is skipped up to where an item ends or must start.
- *
- * It needs no table of names. Whether a name is a type shows in the
- * text: two names in a row are a declaration, a name before "(" is
- * called. So the tree of an item depends on its tokens alone, and
- * what the names mean is worked out from {@link Names} afterwards.
- * An item that ends by recovery has also looked at tokens behind its
- * end: who reads the items of a part of a text by themselves has to
- * count those as read.
+ * tokens that never stops (ERROR and MISSING nodes) and needs no table
+ * of names; how it recovers is in LANGUAGE.md 9.3. An item that ends by
+ * recovery has looked at tokens behind its end, which a reader of part
+ * of a text must count as read.
  */
 final class Parser {
 	private static final int NO_TYPE = Integer.MIN_VALUE;
@@ -38,11 +18,8 @@ final class Parser {
 
 	/** The items read: kind, first token and end for each. */
 	final Ints items = new Ints();
-	/**
-	 * Whether an item looked at the end of the tokens: with tokens
-	 * behind them it might read otherwise. And how many items from
-	 * the first on did not.
-	 */
+	// Whether an item looked at the end of the tokens, and might read
+	// otherwise with tokens behind them; how many from the first did not.
 	boolean wantsMore;
 	int settled;
 	int errors;
@@ -64,7 +41,6 @@ final class Parser {
 	private int bodies;
 	private boolean bail;
 	private int depth;
-	// Whether the qualifiers read last say const.
 	private boolean qualifiedConst;
 	// The MISSING node behind the statement read last, if it does
 	// something, and which assignment may follow it (see end).
@@ -104,10 +80,8 @@ final class Parser {
 		}
 	}
 
-	/**
-	 * Forgets all but the first count items, which must be settled:
-	 * they are as they would be with any tokens behind them.
-	 */
+	// Forgets all but the first count items, which must be settled: as
+	// they would be with any tokens behind them.
 	void keep(int count) {
 		items.size = count * 3;
 		nodes.size = count == 0 ? 0 : marks.at[count * 5 - 5];
@@ -209,8 +183,6 @@ final class Parser {
 		return word(q) && Words.cls(tokens.symbol[q], version) == 0;
 	}
 
-	// Nodes.
-
 	private void node(byte kind, int first) {
 		nodes.add(kind, first, p);
 	}
@@ -251,8 +223,6 @@ final class Parser {
 		int close = names.add(Names.CLOSE, 0, p - 1);
 		names.a[open] = close;
 	}
-
-	// Items.
 
 	private byte item() {
 		int from = p;
@@ -735,7 +705,6 @@ final class Parser {
 		return type;
 	}
 
-	// The fields between braces.
 	private void members() {
 		if (!deeper()) {
 			return;

@@ -3,16 +3,11 @@ package de.markusfisch.android.shadereditor.tree;
 import java.util.Arrays;
 
 /**
- * What a #define line defines: the symbol name, from the raw token
- * nameAt of the #define or #undef line. function says whether it takes
- * arguments, a "(" right behind its name. body and kinds are the
- * symbols and kinds of the tokens of its text; those are the raw tokens
- * from bodyAt on in the piece of text that has the line, a place only
- * good together with that piece. So nothing that is read of other text
- * may keep it: see {@link #guessed}. guess says whether this is only a
- * guess of what the name is: a conditional that could not be decided
- * defines or undefines it. Its equals compares the arrays as objects;
- * {@link #expandsAs} compares what they hold.
+ * What a #define line defines. body and kinds are its text: the raw
+ * tokens from bodyAt on in the piece that has the line, a place good
+ * only with that piece, so other text keeps only {@link #guessed}.
+ * guess: an undecided conditional defines or undefines it. equals
+ * compares the arrays as objects, {@link #expandsAs} what they hold.
  */
 record Macro(int name, int nameAt, boolean function, int[] parameters,
 		int[] body, byte[] kinds, int bodyAt, boolean guess) {
@@ -31,10 +26,8 @@ record Macro(int name, int nameAt, boolean function, int[] parameters,
 		return new Macro(name, nameAt, false, null, null, null, -1, guess);
 	}
 
-	/**
-	 * The same as a guess, for the line at nameAt that may define or
-	 * undefine it. Its text is not written there: bodyAt is -1.
-	 */
+	// The same as a guess, for the line at nameAt that may define or
+	// undefine it; its text is not written there, so bodyAt is -1.
 	Macro guessed(int nameAt) {
 		return new Macro(name, nameAt, function, parameters, body, kinds, -1,
 				true);
@@ -44,7 +37,6 @@ record Macro(int name, int nameAt, boolean function, int[] parameters,
 		return body != null;
 	}
 
-	/** Which parameter a symbol names, or -1. */
 	int parameter(int symbol) {
 		for (int i = 0; i < parameters.length; ++i) {
 			if (parameters[i] == symbol) {
