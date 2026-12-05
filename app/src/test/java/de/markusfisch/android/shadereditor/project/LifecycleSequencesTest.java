@@ -1372,7 +1372,8 @@ public class LifecycleSequencesTest {
 			}
 			if (!disk.happened()) {
 				assertNull(sequence, project.unreadable(at));
-				assertEquals(sequence, 0, project.damagedJournals());
+				assertEquals(sequence, 0,
+						sessions(files).journal(id).scan().damaged());
 			}
 			theirsKept(sequence);
 			if (!document.isModified() && steps.main.size() == 0 &&

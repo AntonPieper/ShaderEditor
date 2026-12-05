@@ -1440,7 +1440,6 @@ public class OpenProjectTest {
 		OpenProject restarted = open();
 
 		// No file is known for it yet, but it is not gone.
-		assertEquals(1, restarted.damagedJournals());
 		assertTrue(restarted.unsaved().isEmpty());
 		assertTrue(new ProjectSessions(sessionsDir).remember(id, "n", "l",
 				1));
@@ -1453,7 +1452,7 @@ public class OpenProjectTest {
 		restarted.dismiss(a);
 		settle();
 		assertFalse(file.exists());
-		assertEquals(0, restarted.damagedJournals());
+		assertFalse(new ProjectSessions(sessionsDir).recent(id).unsaved());
 		assertTrue(restarted.unsaved().isEmpty());
 	}
 

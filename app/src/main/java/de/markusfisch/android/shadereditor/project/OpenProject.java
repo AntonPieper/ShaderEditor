@@ -355,7 +355,7 @@ public final class OpenProject {
 			String unkept,
 			Map<ProjectPath, FileTexts.Found> found,
 			Map<ProjectPath, Runs> runs, Map<ProjectPath, String> unreadable,
-			int damaged, int moves) {
+			int moves) {
 	}
 
 	// The files opened, being opened or worked on in storage.
@@ -451,8 +451,6 @@ public final class OpenProject {
 	private int moves;
 	private boolean pending;
 	private boolean closed;
-	// How many journals have a header that cannot be read.
-	private int damaged;
 	// Counts the changes of text and of what runs, and the choices of
 	// what runs alone; a result asked for before is stale.
 	private int generation;
@@ -577,7 +575,6 @@ public final class OpenProject {
 	// Take what a look at the journals found: a record for each file
 	// with unsaved text that has none, and whether the look was whole.
 	private void take(FileTexts.Journals journals) {
-		damaged = journals.damaged();
 		unscanned = !journals.complete();
 		for (FileTexts.Unsaved unsaved : journals.unsaved()) {
 			ProjectPath path = unsaved.header().path();
@@ -1398,20 +1395,6 @@ public final class OpenProject {
 			}
 			changed();
 		});
-		texts.damaged(count -> {
-			damaged = count;
-			changed();
-		});
-	}
-
-	/**
-	 * Return how many journals of the session have a header that cannot
-	 * be read, so their unsaved text is lost and the file it was of is
-	 * not known: each stays until its file is opened, which then tells
-	 * {@link #unreadable}, and dismissed.
-	 */
-	public int damagedJournals() {
-		return damaged;
 	}
 
 	/**
@@ -3044,7 +3027,7 @@ public final class OpenProject {
 		}
 		return new State(unsaved(), conflicts, running, used,
 				diagnostics, unprotected(), unkept, found, runs, unreadable,
-				damaged, moves);
+				moves);
 	}
 
 	// Call the listener, unless nothing it hears about changed or a call
