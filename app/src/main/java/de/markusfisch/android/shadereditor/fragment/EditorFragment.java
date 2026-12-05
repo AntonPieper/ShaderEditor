@@ -49,6 +49,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	public static final int AT_ERROR = -2;
 
 	private static final String DRAFT_KEY = "editor_draft_key";
+	private static final String CODE_FOCUSED = "editor_code_focused";
 
 	private View editorContainer;
 	private SourceEditor editor;
@@ -95,6 +96,9 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	@Nullable
 	private DraftHolder draftHolder;
 	private boolean textRestored;
+	// Whether the code had the input focus when the screen was saved:
+	// what covers it then takes the platform's one try to give it back.
+	private boolean refocusCode;
 	// The diagnostics of every file while the editor shows a file of a
 	// folder, else null: then all are of the text shown.
 	@Nullable
@@ -213,6 +217,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 				holder.key.equals(state.getString(DRAFT_KEY));
 		String restored = restoreDraft(state);
 		textRestored = restored != null;
+		refocusCode = state != null && state.getBoolean(CODE_FOCUSED);
 		if (restored != null) {
 			editor.restoreText(restored, inMemory ? holder.retained : null,
 					state);
@@ -255,6 +260,8 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		}
 		holder.retained = editor.getRetainedState();
 		outState.putString(DRAFT_KEY, holder.key);
+		View code = editor.getView();
+		outState.putBoolean(CODE_FOCUSED, code != null && code.isFocused());
 		editor.saveInstanceState(outState);
 	}
 
@@ -843,6 +850,10 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		if (found != null && code != null) {
 			whenFindable = null;
 			found.found(code);
+		}
+		if (!covered && refocusCode) {
+			refocusCode = false;
+			focusCode();
 		}
 	}
 
