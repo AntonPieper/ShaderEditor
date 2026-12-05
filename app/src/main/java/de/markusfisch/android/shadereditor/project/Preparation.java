@@ -114,6 +114,27 @@ public record Preparation(
 				false);
 	}
 
+	/**
+	 * Return the programs of the passes of the shader entry that can be
+	 * read, as {@link #prepare} puts them in its plan, also where an
+	 * error leaves no plan: each pass with what its assembly could put
+	 * together. The editor reads names from them while the shader
+	 * cannot run.
+	 */
+	public static List<RenderPlan.Program> programs(ProjectFiles files,
+			ProjectPath entry, ProjectLimits limits, Builtins builtins) {
+		List<RenderPlan.Program> programs = new ArrayList<>();
+		for (PassGraph.Node node : PassGraph.discover(new CapturedFiles(files,
+				limits), entry, limits, builtins).nodes) {
+			if (node.source != null) {
+				programs.add(new RenderPlan.Program(node.file,
+						node.source.lines(), node.source.sourceMap(),
+						node.source.head()));
+			}
+		}
+		return programs;
+	}
+
 	// The lines that name a file, in the order the graph read them.
 	private static List<HostDirectives.Reference> references(
 			PassGraph graph) {
