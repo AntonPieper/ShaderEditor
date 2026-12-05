@@ -324,7 +324,11 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	public void setQuality(float quality) {
 		for (int i = 0; i < qualityValues.length; ++i) {
 			if (qualityValues[i] == quality) {
-				qualitySpinner.setSelection(i);
+				// Every run sets it; choosing the chosen one again would
+				// still lay the toolbar out.
+				if (qualitySpinner.getSelectedItemPosition() != i) {
+					qualitySpinner.setSelection(i);
+				}
 				this.quality = quality;
 				return;
 			}
