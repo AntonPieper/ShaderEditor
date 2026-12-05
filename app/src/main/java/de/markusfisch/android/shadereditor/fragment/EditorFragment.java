@@ -539,6 +539,13 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		}
 	}
 
+	/** See SourceEditor.forgetBuilt. */
+	public void forgetBuilt() {
+		if (editor != null) {
+			editor.forgetBuilt();
+		}
+	}
+
 	/** A build reported errors, perhaps none. */
 	public void setErrors(@NonNull List<ProjectDiagnostic> errors) {
 		allErrors = null;

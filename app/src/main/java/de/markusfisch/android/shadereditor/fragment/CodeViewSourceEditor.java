@@ -670,6 +670,15 @@ final class CodeViewSourceEditor implements SourceEditor {
 		view.invalidate();
 	}
 
+	@Override
+	public void forgetBuilt() {
+		located = null;
+		builtText = null;
+		if (dimmed.allStale()) {
+			askOff();
+		}
+	}
+
 	// Asks what the files as they are now leave off, after the edit, as
 	// the project counts it then; the answer counts only for the same
 	// text. The stale lines stay as they are until then.
