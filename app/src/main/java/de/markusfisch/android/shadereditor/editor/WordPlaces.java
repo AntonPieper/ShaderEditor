@@ -57,7 +57,10 @@ public final class WordPlaces {
 	public static List<Place> in(String file, Text text, String word) {
 		List<Place> places = new ArrayList<>();
 		String s = text.toString();
-		if (word.isEmpty() || !s.contains(word)) {
+		// The next place of word from the token on: the tokens come in
+		// order, so the text is searched once, not to its end per comment.
+		int next = word.isEmpty() ? -1 : s.indexOf(word);
+		if (next < 0) {
 			return places;
 		}
 		Tokens tokens = GlslSyntax.lex(s);
@@ -67,10 +70,13 @@ public final class WordPlaces {
 			int end = tokens.end(i);
 			Style style = tokens.style(i);
 			if (style == Style.COMMENT) {
-				for (int at = s.indexOf(word, start); at > -1 &&
-						at + length <= end; at = s.indexOf(word, at + 1)) {
-					if (isWhole(s, at, at + length)) {
-						places.add(place(file, text, at, true));
+				if (next > -1 && next < start) {
+					next = s.indexOf(word, start);
+				}
+				for (; next > -1 && next + length <= end;
+						next = s.indexOf(word, next + 1)) {
+					if (isWhole(s, next, next + length)) {
+						places.add(place(file, text, next, true));
 					}
 				}
 			} else if (style != Style.STRING && end - start == length &&

@@ -9,6 +9,7 @@ import androidx.annotation.Nullable;
 import com.google.android.material.snackbar.Snackbar;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
@@ -440,19 +441,27 @@ final class WordUses {
 	// The functions of known, the analysis of file, that are named in
 	// names, or that hold one of places, in order.
 	@NonNull
-	private static List<WordPlaces.Function> functions(
+	static List<WordPlaces.Function> functions(
 			@NonNull Knowledge known, @Nullable Set<String> names,
 			@Nullable Collection<WordPlaces.Place> places,
 			@NonNull String file) {
 		List<WordPlaces.Function> functions = new ArrayList<>();
-		for (Knowledge.Symbol symbol : known.symbols()) {
-			boolean holds = names != null && names.contains(symbol.name());
-			for (WordPlaces.Place place : places != null ? places
-					: List.<WordPlaces.Place>of()) {
-				holds |= place.file().equals(file) &&
-						symbol.from() <= place.start() &&
-						place.start() < symbol.to();
+		// The starts of places in file, sorted: a function holds one when
+		// the first start from its beginning on lies before its end.
+		int[] starts = new int[places != null ? places.size() : 0];
+		int count = 0;
+		for (WordPlaces.Place place : places != null ? places
+				: List.<WordPlaces.Place>of()) {
+			if (place.file().equals(file)) {
+				starts[count++] = place.start();
 			}
+		}
+		Arrays.sort(starts, 0, count);
+		for (Knowledge.Symbol symbol : known.symbols()) {
+			int first = Arrays.binarySearch(starts, 0, count, symbol.from());
+			first = first < 0 ? -first - 1 : first;
+			boolean holds = (names != null && names.contains(symbol.name())) ||
+					(first < count && starts[first] < symbol.to());
 			if (holds && symbol.kind() == Knowledge.Kind.FUNCTION) {
 				functions.add(new WordPlaces.Function(symbol.name(),
 						symbol.from(), symbol.to()));
