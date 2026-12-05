@@ -33,11 +33,6 @@ public record OpenState(@NonNull Kind kind, @Nullable String key,
 		MOVING,
 		/** A file of a folder. */
 		FILE,
-		/**
-		 * A file that was asked for while the old editor was in use,
-		 * to open once the screen is made again with the new one.
-		 */
-		ASKED,
 		/** A shader of the database that was not moved. */
 		NOT_MOVED
 	}
@@ -67,13 +62,6 @@ public record OpenState(@NonNull Kind kind, @Nullable String key,
 	}
 
 	@NonNull
-	public static OpenState asked(@NonNull String key, @NonNull String path,
-			boolean single, boolean tapped) {
-		return new OpenState(Kind.ASKED, key, path, single, tapped, 1f, 0,
-				false, null);
-	}
-
-	@NonNull
 	public static OpenState notMoved(long shader, @NonNull String title,
 			float quality, boolean modified) {
 		return new OpenState(Kind.NOT_MOVED, null, null, false, false,
@@ -88,9 +76,9 @@ public record OpenState(@NonNull Kind kind, @Nullable String key,
 		return kind == Kind.STARTING || kind == Kind.MOVING;
 	}
 
-	/** Return whether a file of a folder is open or asked for. */
+	/** Return whether a file of a folder is open. */
 	public boolean isFile() {
-		return kind == Kind.FILE || kind == Kind.ASKED;
+		return kind == Kind.FILE;
 	}
 
 	/** Return this state as one text, which {@link #decode} reads. */

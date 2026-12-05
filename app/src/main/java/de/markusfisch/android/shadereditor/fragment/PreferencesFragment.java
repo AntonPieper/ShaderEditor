@@ -156,6 +156,12 @@ public class PreferencesFragment
 				getPreferenceScreen().removePreference(wallpaper);
 			}
 		}
+		// Where the shaders are files, the new editor is always used.
+		Preference newEditor = findPreference(Preferences.NEW_EDITOR);
+		if (newEditor != null &&
+				getResources().getBoolean(R.bool.project_mode)) {
+			newEditor.setVisible(false);
+		}
 		wireFontLicences();
 		wireImportExport();
 		setDatabaseOperationInProgress(databaseOperationInProgress);

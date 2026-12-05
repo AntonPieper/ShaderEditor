@@ -11,7 +11,6 @@ import org.junit.Test;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
 
 // F2: no call to a watcher starts once it was replaced, from another
 // thread or from inside one of its own calls.
@@ -64,7 +63,7 @@ public class PassWatchingTest {
 
 	// Replaced from another thread while a call is under way: the
 	// replacing call waits for it, and none starts after.
-	@Test
+	@Test(timeout = 10_000)
 	public void replacedWhileItHearsItWaitsForTheCallToEnd()
 			throws InterruptedException {
 		var watching = new PassWatching();
@@ -75,7 +74,7 @@ public class PassWatchingTest {
 			public void onPictures(@NonNull List<PassPicture> pictures) {
 				inCall.countDown();
 				try {
-					release.await(5, TimeUnit.SECONDS);
+					release.await();
 				} catch (InterruptedException e) {
 					Thread.currentThread().interrupt();
 				}
@@ -87,7 +86,7 @@ public class PassWatchingTest {
 		watching.set(watcher);
 		var gl = new Thread(() -> watching.pictures(watcher, List.of()));
 		gl.start();
-		assertTrue(inCall.await(5, TimeUnit.SECONDS));
+		inCall.await();
 		var main = new Thread(() -> {
 			watching.set(null);
 			synchronized (heard) {
@@ -95,14 +94,18 @@ public class PassWatchingTest {
 			}
 		});
 		main.start();
-		// It is still in the call: set() has not returned.
-		Thread.sleep(100);
+		// It is still in the call: set() blocks on the lock the call holds
+		// (or, when it does not wait, has already returned).
+		for (Thread.State state; (state = main.getState()) != Thread.State.BLOCKED &&
+				state != Thread.State.TERMINATED; ) {
+			Thread.onSpinWait();
+		}
 		synchronized (heard) {
 			assertEquals(List.of(), heard);
 		}
 		release.countDown();
-		gl.join(5000);
-		main.join(5000);
+		gl.join();
+		main.join();
 		assertEquals(List.of("pictures ended", "replaced"), heard);
 		assertFalse(watching.pictures(watcher, List.of()));
 	}

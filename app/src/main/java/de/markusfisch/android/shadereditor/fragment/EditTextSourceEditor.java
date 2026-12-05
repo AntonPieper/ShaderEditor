@@ -89,12 +89,12 @@ final class EditTextSourceEditor implements SourceEditor {
 				shaderEditor.getSelectionEnd()});
 	}
 
-	// Its text is the EditText's own.
+	// Its text is the EditText's own; it is never used where the
+	// shaders are files, which are documents.
 	@Override
-	public boolean showDocument(@NonNull Document document,
+	public void showDocument(@NonNull Document document,
 			@NonNull Syntax syntax, @NonNull Knowledge.Scope scope,
 			@Nullable Object state, boolean shaderToy) {
-		return false;
 	}
 
 	@Nullable
