@@ -14,6 +14,7 @@ import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewStub;
 import android.view.Window;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -802,9 +803,11 @@ public final class UsesSheet {
 			Context context = view.getContext();
 			TextView number = view.findViewById(R.id.use_line);
 			TextView code = view.findViewById(R.id.use_code);
-			CheckBox tick = view.findViewById(R.id.use_tick);
-			Button renameOne = view.findViewById(R.id.use_rename);
 			boolean left = group.kind() == Group.Kind.LEFT;
+			CheckBox tick = stubbed(view, R.id.use_tick_stub, R.id.use_tick,
+					renaming);
+			Button renameOne = stubbed(view, R.id.use_rename_stub,
+					R.id.use_rename, left);
 			String word = left ? group.name() : content.word();
 			String meaning = content.meanings() == null ? null
 					: meaning(context, content.meanings().get(place), place,
@@ -815,12 +818,14 @@ public final class UsesSheet {
 			number.setText(String.valueOf(place.line() + 1));
 			number.setMinWidth(Math.round(number.getPaint().measureText(
 					"0") * digits));
-			tick.setVisibility(renaming ? View.VISIBLE : View.GONE);
-			tick.setChecked(ticked.contains(place));
-			renameOne.setVisibility(left ? View.VISIBLE : View.GONE);
-			renameOne.setContentDescription(context.getString(
-					R.string.a11y_use_rename, place.line() + 1));
-			renameOne.setOnClickListener(v -> actions.renameLeft(place));
+			if (tick != null) {
+				tick.setChecked(ticked.contains(place));
+			}
+			if (renameOne != null) {
+				renameOne.setContentDescription(context.getString(
+						R.string.a11y_use_rename, place.line() + 1));
+				renameOne.setOnClickListener(v -> actions.renameLeft(place));
+			}
 			// After the views beside it are shown, so its room is known.
 			Cut cut = cut(place.code(), place.column(), word.length(),
 					columns(view, number, renaming ? tick : renameOne));
@@ -870,10 +875,26 @@ public final class UsesSheet {
 			});
 		}
 
+		// Shows the view of stub in row, made at first, or hides it; null
+		// while it was never shown.
+		@Nullable
+		@SuppressWarnings("unchecked")
+		private <T extends View> T stubbed(@NonNull View row, int stub, int id,
+				boolean show) {
+			View view = row.findViewById(id);
+			if (view == null && show) {
+				view = ((ViewStub) row.findViewById(stub)).inflate();
+			}
+			if (view != null) {
+				view.setVisibility(show ? View.VISIBLE : View.GONE);
+			}
+			return (T) view;
+		}
+
 		// How many characters of code fit in row beside number and
 		// beside.
 		private int columns(@NonNull View row, @NonNull TextView number,
-				@NonNull View beside) {
+				@Nullable View beside) {
 			if (width <= 0) {
 				return Integer.MAX_VALUE;
 			}
@@ -881,7 +902,7 @@ public final class UsesSheet {
 					row.getPaddingEnd() - number.getMinWidth() -
 					TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 12,
 							row.getResources().getDisplayMetrics());
-			if (beside.getVisibility() == View.VISIBLE) {
+			if (beside != null && beside.getVisibility() == View.VISIBLE) {
 				beside.measure(View.MeasureSpec.UNSPECIFIED,
 						View.MeasureSpec.UNSPECIFIED);
 				room -= beside.getMeasuredWidth() +
