@@ -50,13 +50,34 @@ public class SourceAssemblyTest {
 		SourceAssembly assembly = assemble(new MemoryProjectFiles()
 				.put("main.frag", "#include \"a.glsl\"\n")
 				.put("a.glsl", "float a;\n  #  pragma once\n"));
+		assertWarnsAboutPragmaOnce(assembly);
+		assertEquals("float a;\n  #  pragma once\n", assembly.text());
+	}
+
+	// No comment starts behind #pragma, so the warning reads the
+	// first word of the rest.
+	@Test
+	public void warnsAboutPragmaOnceWithACommentBehind() {
+		for (String once : List.of("once // guard", "once//guard",
+				"once/*guard*/")) {
+			assertWarnsAboutPragmaOnce(assemble(new MemoryProjectFiles()
+					.put("main.frag", "#include \"a.glsl\"\n")
+					.put("a.glsl", "float a;\n#pragma " + once + "\n")));
+		}
+		for (String other : List.of("onceSuffix", "once(1)", "once.x")) {
+			assertTrue(assemble(new MemoryProjectFiles()
+					.put("main.frag", "#pragma " + other + "\n"))
+					.diagnostics().isEmpty());
+		}
+	}
+
+	private static void assertWarnsAboutPragmaOnce(SourceAssembly assembly) {
 		ProjectDiagnostic warning = single(assembly);
 		assertEquals(ProjectDiagnostic.Severity.WARNING, warning.severity());
 		assertEquals(path("a.glsl"), warning.file());
 		assertEquals(2, warning.line());
 		assertTrue(warning.message().contains("include guard"));
 		assertFalse(assembly.hasErrors());
-		assertEquals("float a;\n  #  pragma once\n", assembly.text());
 	}
 
 	@Test

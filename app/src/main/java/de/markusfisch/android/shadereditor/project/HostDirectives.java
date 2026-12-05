@@ -124,9 +124,9 @@ public record HostDirectives(
 						argument, at);
 				if (misspelled != null) {
 					diagnostics.add(misspelled);
-				}
-				if (argument.endsWith("\\") &&
-						HostDirective.isHostPragma(continued(line))) {
+					continue;
+				} else if (argument.endsWith("\\") &&
+						HostDirective.readsAsHost(continued(line))) {
 					error(at, "#pragma se cannot be continued with \\, " +
 							"write the host directive on one line");
 					continue;
@@ -164,13 +164,17 @@ public record HostDirectives(
 		// code the author is told, and the stored text stays as it is.
 		private void checkCharacters() {
 			for (int i = 0; i < source.size(); ++i) {
+				String raw = source.get(i).raw();
 				String code = source.get(i).code();
+				int tail = SourceText.afterContinuation(raw, code);
+				// What the line leaves out behind its backslash, also
+				// where the rest of a pragma is blank.
+				code = tail < 0 ? code
+						: code.substring(0, tail) + raw.substring(tail);
 				for (int c = 0; !lines.get(i).isEmpty() && c < code.length(); ) {
 					int character = code.codePointAt(c);
 					if (character > 0x7e || (character < 0x20 &&
 							WHITESPACE.indexOf(character) < 0)) {
-						int tail = SourceText.afterContinuation(
-								source.get(i).raw(), code);
 						diagnostics.add(new ProjectDiagnostic(
 								ProjectDiagnostic.Severity.WARNING,
 								String.format(Locale.ROOT,
@@ -194,7 +198,8 @@ public record HostDirectives(
 			}
 		}
 
-		// The pragma text that backslashes at line ends join to a line.
+		// The pragma text that backslashes at line ends join to a line,
+		// as written: the code of a pragma but se is blank.
 		private String continued(int line) {
 			StringBuilder text = new StringBuilder();
 			String part = source.get(line - 1).directive().argument();
@@ -203,7 +208,7 @@ public record HostDirectives(
 				if (line >= source.size() || source.get(line).boundary()) {
 					return text.toString().strip();
 				}
-				part = source.get(line++).code();
+				part = source.get(line++).raw();
 			}
 			return text.append(part).toString().strip();
 		}

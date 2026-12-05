@@ -191,6 +191,10 @@ public class HostDirectivesTest {
 		assertError("#pragma se target", "#pragma se.target scale=1");
 		assertError("#pragma se target", "#pragma se::target scale=1");
 		assertError("#pragma se target", "#pragma se_target scale=1");
+		// No comment starts behind it: se_input is not se.
+		assertError("#pragma se input", "#pragma se_input \"a.png\" // b");
+		assertError("#pragma se input",
+				"#pragma se_input \"a.png\" // b\u2028c");
 	}
 
 	@Test
@@ -253,6 +257,17 @@ public class HostDirectivesTest {
 				"b */");
 		assertEquals(Filter.LINEAR,
 				input("\"a.png\" filter=linear // a /* b").min());
+	}
+
+	// Mesa reads such a line as an unknown pragma.
+	@Test
+	public void rejectsAHostDirectiveBehindOtherText() {
+		assertError("right after #pragma",
+				"#pragma /* a */ se target scale=0.5");
+		assertError("right after #pragma", "#pragma /**/se input \"a.png\"",
+				TEX);
+		assertError("one line", "#pragma \\", "/* x */ se input \"a.png\"",
+				TEX);
 	}
 
 	@Test
@@ -519,6 +534,12 @@ public class HostDirectivesTest {
 				"WARNING 3 Character \u00e9 (U+00E9) outside a comment is " +
 						"read as a space: shader compilers read only ASCII " +
 						"code; replace it"), told(result));
+		// Also where the rest of a pragma is no code.
+		assertEquals(List.of("WARNING 1 Character \u00a0 (U+00A0) outside " +
+						"a comment is left out, so that the line goes on " +
+						"behind its backslash: shader compilers read only " +
+						"ASCII code; replace it"),
+				told(parse("#pragma optimize(on) \\\u00a0", "float a;")));
 	}
 
 	@Test

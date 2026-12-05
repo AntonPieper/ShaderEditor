@@ -294,18 +294,19 @@ public class PreparationTest {
 	}
 
 	@Test
-	public void quoteOnContinuedDirectiveLineOpensNoComment() {
+	public void quoteOnAContinuedDirectiveLineStartsNoPath() {
+		// A quote starts a path only in #include and #pragma se, so the
+		// comment opened in the define swallows the rest of the file.
+		// Mesa reads "a/*b" as one token and opens no comment
+		// (PreprocessorScanTest.aQuoteInADefineStartsNoPath).
 		Preparation preparation = prepare(new MemoryProjectFiles()
 				.put("main.frag", lines("#define S \\", "\"a/*b\"",
 						"#pragma se input \"a.png\"", "uniform sampler2D a;",
 						MAIN))
 				.put("a.png", Pictures.png(1)));
-		assertTrue(preparation.diagnostics().isEmpty());
-		assertEquals(List.of(new RenderPlan.Input("a", TextureKind.FLAT,
-						Source.image(path("a.png")), Frame.CURRENT,
-						new Sampling(Filter.LINEAR, Filter.LINEAR, Mipmap.NONE,
-								Wrap.CLAMP, Wrap.CLAMP), path("main.frag"), 3)),
-				preparation.plan().passes().get(0).inputs());
+		assertNull(preparation.plan());
+		assertEquals(List.of("ERROR main.frag:2 Block comment is not " +
+				"closed in this file"), messages(preparation));
 	}
 
 	@Test

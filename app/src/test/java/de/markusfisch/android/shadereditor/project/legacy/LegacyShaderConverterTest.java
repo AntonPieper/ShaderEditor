@@ -642,9 +642,7 @@ public class LegacyShaderConverterTest {
 		for (String text : new String[]{
 				lines("float a = 1.0; \\", "uniform sampler2D noise;"),
 				lines("float a = 1.0; \\",
-						"uniform samplerExternalOES cameraBack; ///min:l;"),
-				lines("float a = 1.0; \\", "#ifdef A",
-						"uniform sampler2D noise;", "#endif")}) {
+						"uniform samplerExternalOES cameraBack; ///min:l;")}) {
 			Result result = convert(text);
 			assertEquals(text, result.shader());
 			assertTrue(result.textures().isEmpty());
@@ -652,6 +650,17 @@ public class LegacyShaderConverterTest {
 			assertTrue(messages(result).toString(),
 					messages(result).get(0).contains("backslash"));
 		}
+	}
+
+	// The "#" is joined to the line before and starts no directive (Mesa:
+	// a syntax error there), so the declaration behind is outside of
+	// any #if and on a line of its own.
+	@Test
+	public void aHashBehindABackslashStartsNoConditional() {
+		assertEquals(lines("float a = 1.0; \\", "#ifdef A", NOISE_DEFAULT,
+						"uniform sampler2D noise;", "#endif"),
+				convert(lines("float a = 1.0; \\", "#ifdef A",
+						"uniform sampler2D noise;", "#endif")).shader());
 	}
 
 	@Test
@@ -887,6 +896,7 @@ public class LegacyShaderConverterTest {
 				"#define K 0.5",
 				"  #pragma se_target present=linear",
 				"#pragma optimize(off)",
+				"#pragma /* x */ se target scale=0.5",
 				"uniform sampler2D tex;",
 				"uniform sampler2D noise;"));
 		assertEquals(lines(
@@ -894,6 +904,7 @@ public class LegacyShaderConverterTest {
 				"#define K 0.5",
 				"  //#pragma se_target present=linear",
 				"#pragma optimize(off)",
+				"//#pragma /* x */ se target scale=0.5",
 				"uniform sampler2D tex;",
 				NOISE_DEFAULT,
 				"uniform sampler2D noise;"), result.shader());

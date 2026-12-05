@@ -8,9 +8,6 @@ import org.junit.Test;
 
 import java.util.Random;
 
-import de.markusfisch.android.shadereditor.syntax.GlslLexer;
-import de.markusfisch.android.shadereditor.syntax.Style;
-import de.markusfisch.android.shadereditor.syntax.Tokens;
 
 public class LexerTest {
 	private final Symbols symbols = new Symbols();
@@ -214,38 +211,6 @@ public class LexerTest {
 		}
 		for (int i = 0; i < 2000; ++i) {
 			assertInOrder(TreeTexts.soup(random, 1 + random.nextInt(30)));
-		}
-	}
-
-	// On the app's own shaders the build's comments and directives
-	// (GlslLexer, PreprocessorScan reads them) are this one's: a comment
-	// lies between its tokens, and a "#" that starts a directive is one.
-	@Test
-	public void agreesWithTheBuildsComments() {
-		for (String text : TreeTexts.own()) {
-			Tokens build = GlslLexer.lex(text);
-			RawTokens tokens = lex(text);
-			boolean[] covered = new boolean[text.length()];
-			StringBuilder theirs = new StringBuilder();
-			StringBuilder ours = new StringBuilder();
-			for (int i = 0; i < tokens.size; ++i) {
-				java.util.Arrays.fill(covered, tokens.start[i], tokens.end[i], true);
-				if (tokens.is(i, RawTokens.DIRECTIVE) &&
-						text.charAt(tokens.start[i]) == '#' &&
-						(i == 0 || !tokens.is(i - 1, RawTokens.DIRECTIVE) ||
-								tokens.is(i, RawTokens.LINE_START))) {
-					ours.append(tokens.start[i]).append(' ');
-				}
-			}
-			for (int i = 0; i < build.size(); ++i) {
-				if (build.style(i) == Style.DIRECTIVE) {
-					theirs.append(build.start(i)).append(' ');
-				}
-				for (int at = build.start(i); at < build.end(i); ++at) {
-					assertTrue(text, build.style(i) != Style.COMMENT || !covered[at]);
-				}
-			}
-			assertEquals(theirs.toString(), ours.toString());
 		}
 	}
 

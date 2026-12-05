@@ -52,7 +52,15 @@ record PlanSource(
 		var scan = PreprocessorScan.scan(program.lines(), null);
 		int version = CompiledSource.version(scan);
 		if (!CompiledSource.compiles(version, glesVersion)) {
-			SourceLocation at = program.sourceMap().locate(program.head());
+			// The first line of the #version, which head is the last of.
+			int line = program.head();
+			for (var directive : scan.directives()) {
+				if (directive.kind() == PreprocessorScan.Kind.VERSION) {
+					line = directive.line();
+					break;
+				}
+			}
+			SourceLocation at = program.sourceMap().locate(line);
 			errors.add(new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
 					"#version " + version + " es needs OpenGL ES 3.0, but " +
 							"this device only has OpenGL ES 2.0",
@@ -76,7 +84,7 @@ record PlanSource(
 		}
 		if (!declaration.isEmpty()) {
 			// After every #extension, which no declaration may precede.
-			after = declarationLine(scan, program.lines(), program.head());
+			after = declarationLine(scan, program.head());
 		}
 		CompiledSource compiled = CompiledSource.of(program.lines(), scan,
 				program.head(), program.sourceMap(), after, declaration);
@@ -105,10 +113,9 @@ record PlanSource(
 	// The 1-based line after which a declaration goes: after head and
 	// after the last #extension, or after the #endif that closes the
 	// outermost conditional around it, so that it is never left out;
-	// and past a block comment or a backslash continuation that goes on
-	// from that line, so that it is not swallowed by them.
-	static int declarationLine(@NonNull PreprocessorScan scan,
-			@NonNull List<String> lines, int head) {
+	// and at the end of that directive, past a comment or a backslash
+	// continuation that goes on from it, so that it is not swallowed.
+	static int declarationLine(@NonNull PreprocessorScan scan, int head) {
 		int after = head;
 		var directives = scan.directives();
 		for (int i = 0; i < directives.size(); ++i) {
@@ -116,23 +123,18 @@ record PlanSource(
 			if (directive.kind() != PreprocessorScan.Kind.EXTENSION) {
 				continue;
 			}
-			int line = directive.line();
+			int line = directive.end();
 			if (directive.depth() > 0) {
 				for (int j = i + 1; j < directives.size(); ++j) {
 					var closing = directives.get(j);
 					if (closing.kind() == PreprocessorScan.Kind.ENDIF &&
 							closing.depth() == 0) {
-						line = closing.line();
+						line = closing.end();
 						break;
 					}
 				}
 			}
 			after = Math.max(after, line);
-		}
-		var open = scan.openComments();
-		while (after > 0 && after < lines.size() &&
-				(open.get(after - 1) || lines.get(after - 1).endsWith("\\"))) {
-			++after;
 		}
 		return after;
 	}

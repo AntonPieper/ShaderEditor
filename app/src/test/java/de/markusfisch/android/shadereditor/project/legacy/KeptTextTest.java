@@ -30,6 +30,9 @@ public class KeptTextTest {
 						.shader());
 		// No line end at the end stays none.
 		assertEquals("// é", keep("// é").shader());
+		// The rest of a pragma is no code, where no comment starts.
+		assertEquals("#pragma optimize(on) // caféine\n",
+				keep("#pragma optimize(on) // caféine\n").shader());
 	}
 
 	@Test
