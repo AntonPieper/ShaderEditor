@@ -3,72 +3,88 @@ package de.markusfisch.android.shadereditor.syntax;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
+
+import de.markusfisch.android.shadereditor.tree.ShaderTree;
 
 /**
- * What the editor knows about one version of a GLSL text: its top-level
- * declarations as {@link GlslDeclarations} read them, the files it
- * names and what folds. Immutable.
+ * What the editor knows about one version of a GLSL text, as its syntax
+ * tree tells it: the declarations outside of functions, with their
+ * parameters or fields and the comments that belong to them, what a
+ * name means where it is written ({@link ShaderTree#meanings}), and the
+ * files the text includes. What an arm that is off declares or
+ * includes, the compiler does not see, and neither does this. Immutable.
  */
 public final class GlslKnowledge implements Knowledge {
-	/** The knowledge of the empty text. */
-	public static final GlslKnowledge NONE = new GlslKnowledge(
-			Collections.emptyList(), Collections.emptyList(), new int[0]);
+	// The most characters of a detail and of a comment.
+	private static final int MAX_DETAIL = 240;
+	private static final int MAX_DOCUMENTATION = 1000;
 
+	private final ShaderTree tree;
+	private final String text;
 	private final List<Symbol> symbols;
 	private final List<Symbol> links;
-	private final int[] folds;
-	// The symbols by name, those of one name in the order of the text.
-	private final Symbol[] byName;
-	// For each symbol the last one up to it that is no macro, or -1.
-	private final int[] outer;
-	private final GlslLocals locals;
-	private final boolean complete;
+	// Every declaration the tree tells, also of a local, a parameter or
+	// a field, by where its name is written; and where the compiler sees
+	// it from and up to, from and to alike for a field.
+	private final int[] ats;
+	private final Symbol[] declared;
+	private final int[] seen;
 
-	GlslKnowledge(List<Symbol> symbols, List<Symbol> links, int[] folds) {
-		this(symbols, links, folds, GlslLocals.NONE, true);
-	}
-
-	GlslKnowledge(List<Symbol> symbols, List<Symbol> links, int[] folds,
-			GlslLocals locals, boolean complete) {
-		this.locals = locals;
-		this.complete = complete;
-		// Its own copies: whoever made it may go on with theirs.
-		this.symbols = Collections.unmodifiableList(
-				new ArrayList<>(symbols));
-		this.links = Collections.unmodifiableList(new ArrayList<>(links));
-		this.folds = folds.clone();
-		byName = symbols.toArray(new Symbol[0]);
-		outer = new int[byName.length];
-		for (int i = 0, last = -1; i < outer.length; ++i) {
-			if (byName[i].kind() != Kind.MACRO) {
-				last = i;
+	private GlslKnowledge(ShaderTree tree, String text, Reader reader) {
+		this.tree = tree;
+		this.text = text;
+		List<Symbol> symbols = new ArrayList<>();
+		List<Symbol> all = new ArrayList<>();
+		for (Draft draft : reader.drafts) {
+			Symbol symbol = draft.symbol();
+			all.add(symbol);
+			if (draft.outline) {
+				symbols.add(symbol);
 			}
-			outer[i] = last;
+			for (Symbol part : symbol.kind() == Kind.MACRO
+					? Collections.<Symbol>emptyList() : symbol.parts()) {
+				all.add(part);
+			}
 		}
-		// The sort is stable, so one name keeps the order of the text.
-		Arrays.sort(byName, (a, b) -> a.name().compareTo(b.name()));
+		// A macro is told before the declarations of its piece.
+		Collections.sort(symbols, (a, b) -> Integer.compare(a.from(), b.from()));
+		this.symbols = Collections.unmodifiableList(symbols);
+		this.links = Collections.unmodifiableList(reader.links);
+		Collections.sort(all, (a, b) -> Integer.compare(a.start(), b.start()));
+		ats = new int[all.size()];
+		declared = all.toArray(new Symbol[0]);
+		seen = new int[2 * ats.length];
+		for (int i = 0; i < ats.length; ++i) {
+			ats[i] = declared[i].start();
+			int[] range = reader.seen.get(ats[i]);
+			seen[2 * i] = range != null ? range[0] : 0;
+			seen[2 * i + 1] = range != null ? range[1] : 0;
+		}
+		// What names mean is read when first asked for: here, off the
+		// main thread.
+		for (Symbol symbol : symbols) {
+			if (symbol.kind() != Kind.MACRO) {
+				tree.meanings(symbol.start());
+				break;
+			}
+		}
 	}
 
 	/**
-	 * Return a builder of the knowledge of a text, see
-	 * {@link Syntax#knowledge}.
+	 * Return the knowledge of the text of tree, which is text. It reads
+	 * all of the tree, so not on the main thread for a long text.
 	 */
-	public static Knowledge.Builder builder(int maxSymbols, int maxChars) {
-		return new GlslDeclarations(maxSymbols, maxChars);
+	public static GlslKnowledge of(ShaderTree tree, String text) {
+		Reader reader = new Reader(text);
+		tree.declarations(reader);
+		return new GlslKnowledge(tree, text, reader);
 	}
 
-	/**
-	 * Return the knowledge of a whole text. It reads every line, so not
-	 * on the main thread for a long text.
-	 */
+	/** Return the knowledge of a text, see {@link #of(ShaderTree, String)}. */
 	public static GlslKnowledge of(CharSequence text) {
-		GlslDeclarations builder = new GlslDeclarations(Integer.MAX_VALUE,
-				Integer.MAX_VALUE);
-		GlslSyntax.lex(text, Syntax.TEXT_START, 0, builder);
-		return builder.build();
+		String s = text.toString();
+		return of(ShaderTree.read(s), s);
 	}
 
 	@Override
@@ -77,70 +93,67 @@ public final class GlslKnowledge implements Knowledge {
 	}
 
 	/**
-	 * Return what word refers to at offset: a parameter of the function
-	 * or macro around offset, else what is declared with that name. A
-	 * local variable is not known yet, so a word that names one answers
-	 * with the declaration of that name outside the function, if any.
+	 * Return what word means at offset, where it is written, as the
+	 * tree tells it: a local, a parameter, a field, a declaration
+	 * outside of functions or a macro; a parameter of a macro in its
+	 * #define line. A function answers with every form it is declared
+	 * in, those the tree says it may mean first. Where word is not
+	 * written at offset, or not as code (in a comment), the declaration
+	 * of it the compiler sees there that was read last; where it sees
+	 * none, or for an offset of -1, what the text declares outside of
+	 * functions by that name, the first.
 	 */
 	@Override
 	public List<Symbol> at(int offset, CharSequence word) {
-		int local = offset < 0 ? -1 : locals.find(word, offset);
-		if (local >= 0) {
-			return Collections.singletonList(locals.symbol(local));
+		String name = word.toString();
+		List<ShaderTree.Meaning> meanings = offset < 0 ||
+				!name.equals(nameAt(text, offset)) ? Collections.emptyList()
+				: tree.meanings(offset);
+		List<Symbol> meant = new ArrayList<>();
+		boolean compiled = false;
+		for (ShaderTree.Meaning meaning : meanings) {
+			compiled |= meaning.kind() != ShaderTree.Meaning.Kind.NOT_COMPILED;
+			int i = meaning.kind() == ShaderTree.Meaning.Kind.DECLARED ||
+					meaning.kind() == ShaderTree.Meaning.Kind.MACRO
+					? Arrays.binarySearch(ats, meaning.start()) : -1;
+			// A name in a macro's text means once per invocation.
+			if (i >= 0 && !meant.contains(declared[i])) {
+				meant.add(declared[i]);
+			}
 		}
-		Symbol around = around(offset);
-		if (around != null) {
-			for (Symbol part : around.parts()) {
-				if (part.kind() == Kind.PARAMETER &&
-						part.name().contentEquals(word)) {
-					return Collections.singletonList(part);
+		for (Symbol symbol : meant.isEmpty() ? symbols
+				: Collections.<Symbol>emptyList()) {
+			if (symbol.kind() == Kind.MACRO && symbol.from() <= offset &&
+					offset < symbol.to()) {
+				for (Symbol part : symbol.parts()) {
+					if (part.name().equals(name)) {
+						return Collections.singletonList(part);
+					}
 				}
 			}
 		}
-		int i = first(word);
-		if (i < 0) {
-			return Collections.emptyList();
-		}
-		boolean function = byName[i].kind() == Kind.FUNCTION;
-		if (offset >= 0 && i + 1 < byName.length &&
-				byName[i + 1].name().contentEquals(word)) {
-			// Declared more than once: the one whose name stands there,
-			// else what is declared last before the place, as a macro
-			// defined behind a variable of its name is, and a variable
-			// declared behind the "#undef" of one. A function is
-			// answered with every form the text has.
-			for (int k = i; k < byName.length &&
-					byName[k].name().contentEquals(word); ++k) {
-				if (byName[k].kind() != Kind.FUNCTION &&
-						offset >= byName[k].start() &&
-						offset <= byName[k].end()) {
-					return Collections.singletonList(byName[k]);
+		if (meant.isEmpty() && !compiled) {
+			int best = -1;
+			for (int i = 0; offset >= 0 && i < declared.length; ++i) {
+				if (seen[2 * i] <= offset && offset < seen[2 * i + 1] &&
+						(best < 0 || seen[2 * i] >= seen[2 * best]) &&
+						declared[i].name().equals(name)) {
+					best = i;
 				}
 			}
-			List<Symbol> before = before(offset, word.toString());
-			if (!before.isEmpty()) {
-				function = before.get(0).kind() == Kind.FUNCTION;
-				if (!function) {
-					return before;
+			for (int i = 0; best < 0 && i < symbols.size(); ++i) {
+				if (symbols.get(i).name().equals(name)) {
+					meant.add(symbols.get(i));
+					break;
 				}
 			}
-		}
-		if (!function) {
-			return Collections.singletonList(byName[i]);
-		}
-		List<Symbol> forms = new ArrayList<>();
-		for (; i < byName.length && byName[i].name().contentEquals(word);
-				++i) {
-			if (byName[i].kind() == Kind.FUNCTION) {
-				forms.add(byName[i]);
+			if (best >= 0) {
+				meant.add(declared[best]);
 			}
 		}
-		return forms;
-	}
-
-	@Override
-	public boolean complete() {
-		return complete;
+		return meant.isEmpty() ? Collections.emptyList()
+				: meant.get(0).kind() == Kind.FUNCTION ? forms(meant)
+				: Collections.singletonList(meant.get(0));
 	}
 
 	@Override
@@ -148,126 +161,398 @@ public final class GlslKnowledge implements Knowledge {
 		return links;
 	}
 
-	@Override
-	public int[] folds() {
-		return folds.clone();
-	}
-
-	// Returns the function or macro whose range holds offset, or null.
-	// Symbols are in the order they start, and only a macro may stand
-	// inside a function.
-	private Symbol around(int offset) {
-		int low = 0;
-		int high = symbols.size() - 1;
-		while (low <= high) {
-			int mid = (low + high) >>> 1;
-			if (symbols.get(mid).from() <= offset) {
-				low = mid + 1;
-			} else {
-				high = mid - 1;
+	// The forms of the function meant, those the tree says a call may
+	// mean first, then the others in the order of the text.
+	private List<Symbol> forms(List<Symbol> meant) {
+		List<Symbol> forms = new ArrayList<>(meant);
+		for (Symbol symbol : symbols) {
+			if (symbol.kind() == Kind.FUNCTION && symbol.name().equals(
+					meant.get(0).name()) && !meant.contains(symbol)) {
+				forms.add(symbol);
 			}
 		}
-		if (high < 0) {
-			return null;
-		} else if (offset < symbols.get(high).to()) {
-			return symbols.get(high);
+		return forms;
+	}
+
+	// The name written around offset, or right before it.
+	private static String nameAt(String text, int offset) {
+		int start = Math.min(offset, text.length());
+		while (start > 0 && isNameChar(text.charAt(start - 1))) {
+			--start;
 		}
-		// Macros do not overlap: behind the last one that starts before
-		// offset, only what they stand in can hold it.
-		int i = outer[high];
-		return i >= 0 && offset < symbols.get(i).to() ? symbols.get(i)
-				: null;
+		int end = start;
+		while (end < text.length() && isNameChar(text.charAt(end))) {
+			++end;
+		}
+		return text.substring(start, end);
+	}
+
+	private static boolean isNameChar(char c) {
+		return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+				(c >= '0' && c <= '9') || c == '_';
+	}
+
+	/** A symbol while what the tree tells after it may still add to it. */
+	private static final class Draft {
+		String name;
+		Kind kind;
+		String detail;
+		String documentation;
+		int start;
+		int from;
+		int to;
+		final List<Symbol> parts = new ArrayList<>();
+		String type;
+		// Whether it is a declaration outside of functions.
+		boolean outline;
+
+		Symbol symbol() {
+			return new Symbol(name, kind, detail, documentation, null, start,
+					start + name.length(), from, to,
+					Collections.unmodifiableList(parts), type);
+		}
 	}
 
 	/**
-	 * Return the local or parameter name means at offset, or null: no
-	 * guess of the function around a place, only what the scopes say.
+	 * Takes what the tree tells of the declarations of a text, in the
+	 * order of the text but for macros, which a piece tells first.
 	 */
-	Symbol local(int offset, CharSequence name) {
-		int local = locals.find(name, offset);
-		return local < 0 ? null : locals.symbol(local);
-	}
+	private static final class Reader implements ShaderTree.Declarations {
+		final String text;
+		final List<Draft> drafts = new ArrayList<>();
+		final List<Symbol> links = new ArrayList<>();
+		// Where the compiler sees each declaration from and up to, by
+		// where its name is written.
+		final java.util.Map<Integer, int[]> seen = new java.util.HashMap<>();
+		// The declaration told last, until where it is written is told.
+		private Draft told;
+		private boolean field;
+		private boolean parameter;
+		// Whether a declaration was told since the last field.
+		private boolean fresh;
+		// The function whose parameters are told, the struct or the
+		// block whose fields are, and the fields of that block.
+		private Draft head;
+		private int headEnd;
+		private Draft struct;
+		private String block;
+		private List<Draft> blockFields = new ArrayList<>();
+		// The statement told last, and where its first declarator starts.
+		private int statement = -1;
+		private int declarator;
 
-	/**
-	 * Return what name means outside of functions for code at offset,
-	 * as GLSL binds it: of what is declared before the place, the
-	 * functions of the name if the last one is a function, else that
-	 * last one alone; nothing if none is declared before it.
-	 */
-	List<Symbol> before(int offset, String name) {
-		List<Symbol> found = new ArrayList<>();
-		for (int i = first(name); i > -1 && i < byName.length &&
-				byName[i].name().equals(name); ++i) {
-			Symbol symbol = byName[i];
-			// A function is seen from its name on, in its own body
-			// too; anything else behind its declarator.
-			if (symbol.kind() == Kind.FUNCTION ? symbol.start() < offset
-					: symbol.to() <= offset) {
-				if (symbol.kind() != Kind.FUNCTION || (!found.isEmpty() &&
-						found.get(0).kind() != Kind.FUNCTION)) {
-					found.clear();
+		Reader(String text) {
+			this.text = text;
+		}
+
+		@Override
+		public void declare(String name, int at, int from, int to,
+				boolean function, String type) {
+			told = null;
+			if (at < 0) {
+				// A field of a block without an instance is a variable,
+				// of a uniform block, the only one GLSL ES 3.00 has.
+				for (Draft draft : type != null ? blockFields
+						: Collections.<Draft>emptyList()) {
+					if (draft.name.equals(name)) {
+						draft.kind = Kind.UNIFORM;
+						draft.outline = to == Integer.MAX_VALUE;
+						drafts.add(draft);
+					}
 				}
-				found.add(symbol);
+				return;
+			}
+			seen.put(at, new int[]{from, to});
+			fresh = true;
+			told = new Draft();
+			told.name = name;
+			told.start = at;
+			told.type = type;
+			told.outline = to == Integer.MAX_VALUE;
+			field = false;
+			parameter = !function && head != null;
+			if (function) {
+				told.kind = Kind.FUNCTION;
+				head = told;
+			} else if (type == null) {
+				told.kind = Kind.TYPE;
+				struct = told;
+				block = null;
 			}
 		}
-		return found;
-	}
 
-	/**
-	 * Return the declaration outside of functions whose range holds
-	 * offset, or null: of those that start together the first, a
-	 * struct before the variables declared with it.
-	 */
-	Symbol holder(int offset) {
-		int low = 0;
-		int high = symbols.size() - 1;
-		while (low <= high) {
-			int mid = (low + high) >>> 1;
-			if (symbols.get(mid).from() <= offset) {
-				low = mid + 1;
+		@Override
+		public void parameters(int count) {
+			// A parameter without a name is one all the same: each stands
+			// between the commas of the head's parentheses, in its order.
+			List<Symbol> parts = new ArrayList<>();
+			int named = 0;
+			for (int i = head == null || head.parts.size() == count ? headEnd
+					: head.start, from = i, depth = 0; i < headEnd; ++i) {
+				char c = text.charAt(i);
+				int skip = c == '/' && i + 1 < headEnd ? comment(i, headEnd) : i;
+				if (skip > i) {
+					i = skip - 1;
+				} else if (c == '(' && ++depth == 1) {
+					from = i + 1;
+				} else if ((c == ',' && depth == 1) || (c == ')' && --depth == 0)) {
+					parts.add(named < head.parts.size() && head.parts.get(named).start() < i
+							? head.parts.get(named++) : unnamed(from, i));
+					from = i + 1;
+					i = depth == 0 ? headEnd : i;
+				}
+			}
+			if (parts.size() == count && head != null && named == head.parts.size()) {
+				head.parts.clear();
+				head.parts.addAll(parts);
+			}
+			for (int i = head == null ? count : head.parts.size(); i < count; ++i) {
+				head.parts.add(unnamed(head.to, head.to));
+			}
+			head = null;
+		}
+
+		// A parameter without a name written from from to to, of the
+		// type written there.
+		private Symbol unnamed(int from, int to) {
+			String detail = text(from, to);
+			String bare = detail.replaceFirst("\\[.*", "");
+			String type = bare.substring(bare.lastIndexOf(' ') + 1);
+			return new Symbol("", Kind.PARAMETER, limit(detail), null, null,
+					from, from, from, to, Collections.emptyList(), type.isEmpty() ? null
+					: type + (bare.length() < detail.length() ? "[]" : ""));
+		}
+
+		@Override
+		public void field(String owner, String name, int at, String type) {
+			told = new Draft();
+			told.name = name;
+			told.start = at;
+			told.type = type;
+			told.kind = Kind.FIELD;
+			field = true;
+			parameter = false;
+			if (struct == null || !struct.name.equals(owner)) {
+				struct = null;
+				if (fresh || !java.util.Objects.equals(owner, block)) {
+					block = owner;
+					blockFields = new ArrayList<>();
+				}
+			}
+			fresh = false;
+		}
+
+		@Override
+		public void written(int gap, int from, int start, int end, int to) {
+			Draft draft = told;
+			told = null;
+			if (draft == null) {
+				return;
+			}
+			draft.from = from;
+			draft.to = to;
+			if (draft.kind == Kind.TYPE && start == draft.start) {
+				// Not a struct but an instance of one without a name,
+				// whose fields were told before.
+				draft.kind = null;
+				for (Draft field : blockFields) {
+					draft.parts.add(field.symbol());
+				}
+			}
+			if (draft.kind == Kind.FUNCTION) {
+				headEnd = end;
+				String head = text(from, end);
+				draft.detail = limit(head.endsWith(";")
+						? head.substring(0, head.length() - 1).trim() : head);
+			} else if (draft.kind == Kind.TYPE) {
+				draft.detail = limit(text(from, draft.start + draft.name.length()));
+			} else if (parameter) {
+				draft.kind = Kind.PARAMETER;
+				draft.detail = limit(text(start, end));
+				draft.from = start;
+				draft.to = end;
+				head.parts.add(draft.symbol());
+				return;
+			} else if (start == from && draft.type != null) {
+				// The instance of a block: what stands before its first
+				// brace names the block and qualifies it.
+				String block = text(from, to).split("\\{", 2)[0].trim();
+				draft.detail = limit(block + " " + draft.name);
+				draft.kind = kind(block);
+				for (Draft field : blockFields) {
+					draft.parts.add(field.symbol());
+				}
+			} else if (!draft.outline && !field && draft.type != null) {
+				// A local: its type and its name.
+				draft.detail = draft.type + " " + draft.name;
+				draft.kind = kind(text(from, start));
 			} else {
-				high = mid - 1;
+				if (from != statement) {
+					statement = from;
+					declarator = start;
+				} else {
+					draft.from = draft.start;
+				}
+				draft.detail = limit(text(from, declarator) + " " +
+						text(start, end));
+				draft.kind = field ? Kind.FIELD : kind(text(from, declarator));
+				draft.to = end;
 			}
-		}
-		if (high < 0) {
-			return null;
-		}
-		Symbol found = null;
-		for (int i = high, from = symbols.get(high).from(); i >= 0 &&
-				symbols.get(i).from() == from; --i) {
-			if (offset < symbols.get(i).to()) {
-				found = symbols.get(i);
+			if (field) {
+				if (struct != null) {
+					struct.parts.add(draft.symbol());
+				} else {
+					blockFields.add(draft);
+				}
+				return;
 			}
+			if (draft.outline) {
+				draft.documentation = documentation(gap, from, to);
+			}
+			drafts.add(draft);
 		}
-		int i = outer[high];
-		return found != null ? found : i >= 0 &&
-				offset < symbols.get(i).to() ? symbols.get(i) : null;
-	}
 
-	// Returns the index of the first symbol named word, or -1.
-	private int first(CharSequence word) {
-		int low = 0;
-		int high = byName.length - 1;
-		while (low <= high) {
-			int mid = (low + high) >>> 1;
-			if (compare(byName[mid].name(), word) < 0) {
-				low = mid + 1;
-			} else {
-				high = mid - 1;
+		@Override
+		public void defined(String name, int at, int gap, int from, int to,
+				int[] parameters) {
+			Draft macro = new Draft();
+			macro.name = name;
+			macro.kind = Kind.MACRO;
+			macro.start = at;
+			macro.from = from;
+			macro.to = to;
+			macro.detail = limit(text(from, to));
+			macro.outline = true;
+			for (int start : parameters) {
+				String parameter = start < 0 ? "" : nameAt(text, start);
+				int end = start + parameter.length();
+				if (!parameter.isEmpty()) {
+					macro.parts.add(new Symbol(parameter, Kind.PARAMETER, parameter,
+							null, null, start, end, start, end,
+							Collections.emptyList(), null));
+				}
 			}
+			macro.documentation = documentation(gap, from, to);
+			drafts.add(macro);
 		}
-		return low < byName.length && byName[low].name().contentEquals(word)
-				? low : -1;
-	}
 
-	private static int compare(String name, CharSequence word) {
-		int length = Math.min(name.length(), word.length());
-		for (int i = 0; i < length; ++i) {
-			int d = name.charAt(i) - word.charAt(i);
-			if (d != 0) {
-				return d;
+		@Override
+		public void included(int start, int end) {
+			int to = end > start + 1 && text.charAt(end - 1) == '"' ? end - 1 : end;
+			if (to > start + 1) {
+				links.add(new Symbol(text.substring(start + 1, to), Kind.INCLUDE,
+						"#include", null, null, start + 1, to, start, end,
+						Collections.emptyList(), null));
 			}
 		}
-		return name.length() - word.length();
+
+		// What the qualifiers in head make of a variable.
+		private static Kind kind(String head) {
+			List<String> words = Arrays.asList(head.split("[^A-Za-z0-9_]+"));
+			return words.contains("uniform") ? Kind.UNIFORM
+					: words.contains("const") ? Kind.CONSTANT : Kind.VARIABLE;
+		}
+
+		// The code from from to to as one line: white space, comments
+		// and line continuations are one space each.
+		private String text(int from, int to) {
+			StringBuilder sb = new StringBuilder();
+			for (int i = Math.max(0, from), end = Math.min(to, text.length()); i < end; ++i) {
+				char c = text.charAt(i);
+				int skip = c == '/' && i + 1 < end ? comment(i, end) : i;
+				if (skip > i || c <= ' ' || (c == '\\' && i + 1 < end &&
+						(text.charAt(i + 1) == '\n' || text.charAt(i + 1) == '\r'))) {
+					i = Math.max(i, skip - 1);
+					if (sb.length() > 0 && sb.charAt(sb.length() - 1) != ' ') {
+						sb.append(' ');
+					}
+				} else {
+					sb.append(c);
+				}
+			}
+			return sb.toString().trim();
+		}
+
+		// Where the comment that starts at i ends, before end; i if none
+		// starts there.
+		private int comment(int i, int end) {
+			char next = text.charAt(i + 1);
+			if (next == '/') {
+				int line = i;
+				while (line < end && text.charAt(line) != '\n' && text.charAt(line) != '\r') {
+					++line;
+				}
+				return line;
+			} else if (next == '*') {
+				int close = text.indexOf("*/", i + 2);
+				return close < 0 || close + 2 > end ? end : close + 2;
+			}
+			return i;
+		}
+
+		/**
+		 * The comment that belongs to a declaration from from to to,
+		 * which the white space and comments from gap on stand before:
+		 * the comments on the lines right above its first one, up to an
+		 * empty line; else one behind it on the line it ends in.
+		 */
+		private String documentation(int gap, int from, int to) {
+			// Where its first line starts, and the first line of the gap
+			// that has nothing of the code before.
+			int line = text.lastIndexOf('\n', from - 1) + 1;
+			int behind = text.indexOf('\n', gap);
+			int top = gap == 0 ? 0 : behind < 0 ? Integer.MAX_VALUE : behind + 1;
+			StringBuilder sb = new StringBuilder();
+			if (top <= line && text.substring(line, from).trim().isEmpty()) {
+				List<int[]> comments = new ArrayList<>();
+				for (int i = gap; i < line; ++i) {
+					int end = text.charAt(i) == '/' && i + 1 < line ? comment(i, line) : i;
+					if (end > i) {
+						comments.add(new int[]{i, end});
+						i = end - 1;
+					}
+				}
+				int first = comments.size();
+				for (int below = line; first > 0 && comments.get(first - 1)[0] >= top &&
+						text.substring(comments.get(first - 1)[1], below)
+								.split("\n", -1).length < 3; --first) {
+					below = comments.get(first - 1)[0];
+				}
+				for (int[] c : comments.subList(first, comments.size())) {
+					append(sb, c[0], c[1]);
+				}
+			}
+			if (sb.length() == 0) {
+				int i = to;
+				while (i < text.length() && (text.charAt(i) == ' ' || text.charAt(i) == '\t')) {
+					++i;
+				}
+				int end = text.startsWith("/", i) && i + 1 < text.length()
+						? comment(i, text.length()) : i;
+				int eol = text.indexOf('\n', i);
+				append(sb, i, eol < 0 || text.startsWith("//", i) ? end : Math.min(end, eol));
+			}
+			return sb.length() > 0 ? sb.toString() : null;
+		}
+
+		// Appends the text of the comment from from to to without its
+		// marks, a line at a time; lines are joined by a space.
+		private void append(StringBuilder out, int from, int to) {
+			for (String line : text.substring(from, to).split("\n")) {
+				// Without "//", "/*", "/**", "///", "//!", the "*" that
+				// leads a line, and the "*/" or "\\" that ends it.
+				line = line.trim().replaceFirst("^(//|/\\*)?[*/!]*", "")
+						.replaceFirst("(\\*/|\\\\)$", "").trim();
+				if (!line.isEmpty() && out.length() < MAX_DOCUMENTATION) {
+					out.append(out.length() > 0 ? " " : "").append(line, 0,
+							Math.min(line.length(), MAX_DOCUMENTATION - out.length()));
+				}
+			}
+		}
+
+		private static String limit(String text) {
+			return text.length() <= MAX_DETAIL ? text
+					: text.substring(0, MAX_DETAIL - 1) + "…";
+		}
 	}
 }

@@ -958,7 +958,7 @@ public class ShaderTreeTest {
 				"return vec4(a); }\nvoid h(void) {}\n").declarations(
 				new ShaderTree.Declarations() {
 					@Override
-					public void declare(String name, int from, int to,
+					public void declare(String name, int at, int from, int to,
 							boolean function, String type) {
 						told.add(name);
 					}

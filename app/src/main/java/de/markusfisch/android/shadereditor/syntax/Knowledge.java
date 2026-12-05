@@ -25,9 +25,7 @@ public interface Knowledge {
 		PARAMETER,
 		FIELD,
 		/** A file whose text is part of this one. */
-		INCLUDE,
-		/** Another file the text names. */
-		FILE
+		INCLUDE
 	}
 
 	/**
@@ -55,14 +53,6 @@ public interface Knowledge {
 	record Symbol(String name, Kind kind, String detail,
 			String documentation, String file, int start, int end, int from,
 			int to, List<Symbol> parts, String type) {
-		/** A symbol whose type is not told. */
-		public Symbol(String name, Kind kind, String detail,
-				String documentation, String file, int start, int end,
-				int from, int to, List<Symbol> parts) {
-			this(name, kind, detail, documentation, file, start, end, from,
-					to, parts, null);
-		}
-
 		/** Return this symbol as one of file. */
 		public Symbol in(String file) {
 			return new Symbol(name, kind, detail, documentation, file, start,
@@ -113,18 +103,6 @@ public interface Knowledge {
 		int line(Symbol symbol);
 	}
 
-	/** Reads a text line by line. */
-	interface Builder {
-		/**
-		 * Add the next line, which starts at offset lineStart, with the
-		 * tokens the language gave it.
-		 */
-		void addLine(CharSequence line, int lineStart, LineTokens tokens);
-
-		/** Return the knowledge of the lines added; call it once, last. */
-		Knowledge build();
-	}
-
 	/** Knows nothing. */
 	Knowledge NONE = new Knowledge() {
 		@Override
@@ -140,11 +118,6 @@ public interface Knowledge {
 		@Override
 		public List<Symbol> links() {
 			return Collections.emptyList();
-		}
-
-		@Override
-		public int[] folds() {
-			return new int[0];
 		}
 	};
 
@@ -162,24 +135,8 @@ public interface Knowledge {
 	List<Symbol> at(int offset, CharSequence word);
 
 	/**
-	 * Return the files the text names, in its order, each with the path
-	 * as written for a name and where the path stands.
+	 * Return the files the text includes, in its order, each with the
+	 * path as written for a name and where the path stands.
 	 */
 	List<Symbol> links();
-
-	/**
-	 * Return whether this is all there is to know of the text: false
-	 * when a limit cut it short. What is not complete still answers
-	 * what it knows, but nothing that has to be certain may be built on
-	 * it.
-	 */
-	default boolean complete() {
-		return true;
-	}
-
-	/**
-	 * Return the regions that fold, as pairs of the first and the last
-	 * line, counted from 0, in the order they start.
-	 */
-	int[] folds();
 }

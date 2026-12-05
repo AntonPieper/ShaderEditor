@@ -38,11 +38,6 @@ final class ManifestSyntax implements Syntax {
 	}
 
 	@Override
-	public Knowledge.Builder knowledge(int maxSymbols, int maxChars) {
-		return null;
-	}
-
-	@Override
 	public void complete(LexedLine line, int column, int lineStart,
 			Knowledge known, boolean current, List<String> extraWords,
 			Offer offer) {

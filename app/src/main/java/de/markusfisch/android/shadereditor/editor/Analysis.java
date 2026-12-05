@@ -6,26 +6,21 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
-import de.markusfisch.android.shadereditor.syntax.LineTokens;
 import de.markusfisch.android.shadereditor.syntax.Style;
 import de.markusfisch.android.shadereditor.syntax.Syntax;
 
 // What needs the whole text of a document, for one revision. Immutable, so it
-// can be made on any thread. It reads the text line by line and keeps neither
-// the text nor its tokens; what it knows is capped by MAX_SYMBOLS and
-// MAX_CHARS, and is nothing if a line is longer than MAX_LINE_LENGTH, since
-// tokenizing a line takes memory in proportion to its length. It keeps what
-// the syntax reads of names, which the next analysis reads on from.
+// can be made on any thread. It is nothing if a line is longer than
+// MAX_LINE_LENGTH. It keeps what the syntax reads of the text, which the next
+// analysis reads on from, and what the syntax knows of it from that reading.
 public final class Analysis {
-	static final int MAX_SYMBOLS = 10000;
-	static final int MAX_CHARS = 1 << 19;
 	static final int MAX_LINE_LENGTH = 1 << 16;
 	private static final Pattern UNIFORM_LINE = Pattern.compile(
 			"^([ \t]*uniform.+)$",
 			Pattern.MULTILINE);
 	private static final Pattern ENDIF = Pattern.compile("(#endif)\\b");
 	interface Cancel {
-		// Called between lines, on the thread that analyses.
+		// Called before the text is read, on the thread that analyses.
 		boolean cancelled();
 	}
 
@@ -51,31 +46,17 @@ public final class Analysis {
 		return of(syntax, text, revision, previous, () -> false);
 	}
 
-	// Null as soon as cancel says so at the start of a line.
+	// Null if cancel says so before the text is read.
 	static Analysis of(Syntax syntax, Text text, int revision,
 			Analysis previous, Cancel cancel) {
-		Knowledge.Builder builder = syntax.knowledge(MAX_SYMBOLS,
-				MAX_CHARS);
-		boolean outlined = builder != null &&
-				text.longestLineLength() <= MAX_LINE_LENGTH;
-		LineTokens tokens = new LineTokens();
-		int state = Syntax.TEXT_START;
-		for (int n = 0, lines = text.lineCount(); n < lines; ++n) {
-			if (cancel.cancelled()) {
-				return null;
-			}
-			String line = text.line(n);
-			if (outlined) {
-				state = syntax.lexLine(line, n < lines - 1, state, tokens);
-				builder.addLine(line, text.lineStart(n), tokens);
-			}
+		if (cancel.cancelled()) {
+			return null;
 		}
-		Knowledge knowledge = builder != null
-				? builder.build()
-				: Knowledge.NONE;
-		Syntax.Names reading = outlined ? syntax.names(text.toString(),
-				previous != null ? previous.reading : Syntax.Names.NONE)
+		Syntax.Names reading = text.longestLineLength() <= MAX_LINE_LENGTH
+				? syntax.names(text.toString(), previous != null
+				? previous.reading : Syntax.Names.NONE)
 				: Syntax.Names.NONE;
+		Knowledge knowledge = syntax.knowledge(reading);
 		Map<String, Style> names = reading.colours();
 		boolean same = previous != null && previous.names.equals(names);
 		return new Analysis(revision, knowledge, reading, same

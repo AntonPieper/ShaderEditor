@@ -1,0 +1,152 @@
+package de.markusfisch.android.shadereditor.project;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import de.markusfisch.android.shadereditor.syntax.GlslKnowledge;
+import de.markusfisch.android.shadereditor.syntax.Knowledge;
+
+/**
+ * Look up against Go to definition (stage 4, PR 4), over the files of
+ * the examples: at every name of a file of a program, the declaration
+ * Look up shows from the file's own knowledge ({@link Knowledge#at}),
+ * and the place Go to definition goes to in the program
+ * ({@link BuiltTrees#definition}). Where Go to definition goes to
+ * another file, Look up answers from that file's knowledge by the name
+ * ({@link Knowledge.Scope}): that is compared too. Prints the totals by
+ * class with examples; a class that is not "alike" or "include" is a
+ * defect.
+ */
+public final class LookUpOracle {
+	private static final Pattern NAME = Pattern.compile("[A-Za-z_][A-Za-z_0-9]*");
+	private static final int EXAMPLES = 4;
+
+	private final Map<String, Integer> totals = new TreeMap<>();
+	private final Map<String, List<String>> examples = new TreeMap<>();
+
+	public static void main(String[] args) throws IOException {
+		LookUpOracle oracle = run();
+		oracle.totals.forEach((name, count) -> {
+			System.out.printf("%7d  %s%n", count, name);
+			for (String example : oracle.examples.get(name)) {
+				System.out.println("           " + example);
+			}
+		});
+	}
+
+	/** The totals by class over the examples. */
+	static Map<String, Integer> totals() throws IOException {
+		return run().totals;
+	}
+
+	private static LookUpOracle run() throws IOException {
+		LookUpOracle oracle = new LookUpOracle();
+		File folder = ExamplesTest.folder();
+		DirectoryProjectFiles files = new DirectoryProjectFiles(folder);
+		for (ProjectPath entry : ExamplesTest.shaders()) {
+			RenderPlan plan = Preparation.prepare(files, entry,
+					ProjectLimits.DEFAULT, BuiltinNames.ALL).plan();
+			if (plan == null) {
+				continue;
+			}
+			BuiltTrees trees = BuiltTrees.of(plan, null);
+			TreeSet<String> read = new TreeSet<>();
+			for (RenderPlan.Program program : plan.programs()) {
+				for (SourceLocation at : program.sourceMap().lines()) {
+					if (!at.isGenerated()) {
+						read.add(at.file().toString());
+					}
+				}
+			}
+			for (String file : read) {
+				oracle.file(trees, folder, file, entry.toString());
+			}
+		}
+		return oracle;
+	}
+
+	private void file(BuiltTrees trees, File folder, String file, String entry)
+			throws IOException {
+		String text = read(folder, file);
+		Knowledge known = GlslKnowledge.of(text);
+		ProjectPath path = ProjectPath.parse(file).value();
+		int line = 0;
+		int lineStart = 0;
+		for (Matcher m = NAME.matcher(text); m.find(); ) {
+			for (int i = lineStart; i < m.start(); ++i) {
+				if (text.charAt(i) == '\n') {
+					++line;
+					lineStart = i + 1;
+				}
+			}
+			String word = m.group();
+			List<Knowledge.Symbol> look = known.at(m.start(), word);
+			BuiltTrees.Definition definition = trees.definition(path, line,
+					m.start() - lineStart);
+			List<BuiltTrees.Place> places = definition.places();
+			if (look.isEmpty() && places.isEmpty()) {
+				continue;
+			}
+			String where = entry + " " + file + ":" + (line + 1) + " " + word;
+			BuiltTrees.Place place = places.isEmpty() ? null : places.get(0);
+			if (place == null) {
+				// In a comment or a path Look up tells what is seen there.
+				String code = text.substring(lineStart, Math.max(lineStart,
+						text.indexOf('\n', lineStart))).trim();
+				count(definition.why() == BuiltTrees.Why.NO_NAME ||
+						code.matches("#\\s*(pragma|include)\\b.*\"[^\"]*" + word + ".*")
+						? "no name to go to (a comment or a path): only Look up answers"
+						: "defect: only Look up has a declaration, " +
+						definition.why(), where);
+			} else if (!place.file().equals(path)) {
+				// Look up asks the included file by the name.
+				List<Knowledge.Symbol> there = look.isEmpty()
+						? GlslKnowledge.of(read(folder, place.file().toString()))
+						.at(-1, word) : look;
+				count(look.isEmpty() && !there.isEmpty() &&
+						at(read(folder, place.file().toString()), place,
+								there.get(0))
+						? "include: alike, from the included file"
+						: "include: other", where);
+			} else if (look.isEmpty()) {
+				count("defect: only Go to definition has a declaration", where);
+			} else {
+				boolean alike = false;
+				for (BuiltTrees.Place p : places) {
+					alike |= at(text, p, look.get(0));
+				}
+				count(alike ? "alike" : "defect: another declaration", where);
+			}
+		}
+	}
+
+	// Whether symbol is named at place of text.
+	private static boolean at(String text, BuiltTrees.Place place,
+			Knowledge.Symbol symbol) {
+		int start = 0;
+		for (int i = 0; i < place.line(); ++i) {
+			start = text.indexOf('\n', start) + 1;
+		}
+		return start + place.start() == symbol.start();
+	}
+
+	private void count(String name, String where) {
+		totals.merge(name, 1, Integer::sum);
+		List<String> list = examples.computeIfAbsent(name, k -> new ArrayList<>());
+		if (list.size() < EXAMPLES) {
+			list.add(where);
+		}
+	}
+
+	private static String read(File folder, String file) throws IOException {
+		return Files.readString(new File(folder, file).toPath());
+	}
+}

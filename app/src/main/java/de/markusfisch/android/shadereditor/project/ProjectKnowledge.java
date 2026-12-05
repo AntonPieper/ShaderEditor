@@ -14,7 +14,6 @@ import java.util.TreeSet;
 
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.syntax.Knowledge.Symbol;
-import de.markusfisch.android.shadereditor.syntax.LineTokens;
 import de.markusfisch.android.shadereditor.syntax.Syntax;
 
 /**
@@ -40,11 +39,6 @@ public final class ProjectKnowledge {
 
 	/** The most names a file completes from other files. */
 	static final int MAX_NAMES = 2000;
-	// The bounds of what is kept of one file, as the editor's analysis
-	// has them.
-	private static final int MAX_SYMBOLS = 10000;
-	private static final int MAX_CHARS = 1 << 19;
-	private static final int MAX_LINE_LENGTH = 1 << 16;
 	private static final byte[] INCLUDE = {'i', 'n', 'c', 'l', 'u', 'd',
 			'e'};
 
@@ -116,14 +110,12 @@ public final class ProjectKnowledge {
 	// What the language of path knows of its text, and its includes.
 	private static Entry read(ProjectPath path, byte[] bytes) {
 		String text = SourceText.decode(bytes);
-		Knowledge knowledge = text == null
-				? Knowledge.NONE
-				: read(ShaderLanguage.of(path.toString()).syntax(), text);
+		// From its reading as the editor's analysis has it.
+		Syntax syntax = ShaderLanguage.of(path.toString()).syntax();
+		Knowledge knowledge = text == null ? Knowledge.NONE
+				: syntax.knowledge(syntax.names(text, Syntax.Names.NONE));
 		List<ProjectPath> includes = new ArrayList<>();
 		for (Symbol link : knowledge.links()) {
-			if (link.kind() != Knowledge.Kind.INCLUDE) {
-				continue;
-			}
 			ProjectParseResult<ProjectPath> target =
 					ProjectPath.resolve(path, link.name());
 			if (target.isSuccess() && !includes.contains(target.value())) {
@@ -132,31 +124,6 @@ public final class ProjectKnowledge {
 		}
 		return new Entry(bytes, knowledge,
 				Collections.unmodifiableList(includes));
-	}
-
-	// Feeds the lines of text to the syntax, as the editor's analysis
-	// does, with its bounds.
-	private static Knowledge read(Syntax syntax, String text) {
-		Knowledge.Builder builder = syntax.knowledge(MAX_SYMBOLS, MAX_CHARS);
-		if (builder == null) {
-			return Knowledge.NONE;
-		}
-		LineTokens tokens = new LineTokens();
-		int state = Syntax.TEXT_START;
-		for (int start = 0, length = text.length(); start <= length; ) {
-			int end = text.indexOf('\n', start);
-			if (end < 0) {
-				end = length;
-			}
-			if (end - start > MAX_LINE_LENGTH) {
-				return Knowledge.NONE;
-			}
-			String line = text.substring(start, end);
-			state = syntax.lexLine(line, end < length, state, tokens);
-			builder.addLine(line, start, tokens);
-			start = end + 1;
-		}
-		return builder.build();
 	}
 
 	private static boolean mentions(byte[] bytes, byte[] word) {

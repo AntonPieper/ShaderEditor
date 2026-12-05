@@ -1,8 +1,8 @@
 #!/bin/sh
 # Word completion against the text (CompletionOracle): at uses of names
 # in the cases of MeaningOracle and in the files or folders given, cut
-# to two letters, whether the name is offered, and which names the
-# reader before the tree offered there that the tree does not. Needs
+# to two letters, whether the name is offered, and which names of the
+# outline are not offered there, and why. Needs
 # the Android SDK in ANDROID_HOME and a JDK 17. Prints the totals with
 # examples.
 #

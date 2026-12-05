@@ -42,16 +42,13 @@ public interface Syntax {
 			LineTokens out);
 
 	/**
-	 * Return a builder that reads a text line by line, with the tokens
-	 * {@link #lexLine} gives, for what this language knows of it, or
-	 * null when it knows nothing of a text; the text is then not
-	 * tokenized for it. The knowledge keeps at most maxSymbols symbols
-	 * whose texts have at most maxChars characters together, the first
-	 * in the text. Names come first: a quarter of the characters is
-	 * theirs alone, and a symbol there is no room to say more of keeps
-	 * its name.
+	 * Return what this language knows of the text reading, which
+	 * {@link #names} gave, is of; {@link Knowledge#NONE} for a language
+	 * that knows nothing of a text.
 	 */
-	Knowledge.Builder knowledge(int maxSymbols, int maxChars);
+	default Knowledge knowledge(Names reading) {
+		return Knowledge.NONE;
+	}
 
 	/**
 	 * Offer the completions for the cursor at column of line.
