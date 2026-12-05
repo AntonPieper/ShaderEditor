@@ -594,7 +594,7 @@ public class GlslCompletionTest {
 	}
 
 	// As above, with what the files around the text declare.
-	static List<String> argumentTypes(String text, int caret,
+	public static List<String> argumentTypes(String text, int caret,
 			Syntax.Names reading, int alike, Knowledge.Scope outside) {
 		String[] lines = text.split("\n", -1);
 		LexedLine[] lexed = new LexedLine[lines.length];
