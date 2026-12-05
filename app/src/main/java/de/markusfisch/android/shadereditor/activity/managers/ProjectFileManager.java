@@ -756,7 +756,7 @@ public final class ProjectFileManager {
 		OpenProject.Build last = build;
 		if (shown != null && last != null &&
 				!last.holds(shown.getProject(), shown.getPath())) {
-			editor.setBuilt(null, null, 0, null);
+			editor.forgetBuilt();
 		}
 	}
 

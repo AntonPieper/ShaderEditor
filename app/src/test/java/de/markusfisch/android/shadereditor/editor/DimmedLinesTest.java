@@ -188,6 +188,29 @@ public class DimmedLinesTest {
 		assertEquals("____", marked(dimmed, document));
 	}
 
+	// A rename across files edits this text where no condition changes,
+	// and another file the build read: the lines stay, all stale, and
+	// the project's answer replaces them, also those above the edit.
+	@Test
+	public void anotherFileMakesAllStaleAndTheLinesStay() {
+		Document document = document();
+		DimmedLines dimmed = dimmed(document);
+		assertFalse(dimmed.allStale());
+		dimmed.set(document.text(), List.of(3, 4));
+		insert(document, "float d", "d");
+		assertEquals(0, asked);
+		assertTrue(dimmed.allStale());
+		assertEquals("___XX____", marked(dimmed, document));
+		// An edit before the answer keeps all of them stale.
+		insert(document, "float c", "c");
+		assertEquals("___XX____", marked(dimmed, document));
+		assertTrue(dimmed.answer(document.text(), List.of(0, 6)));
+		assertEquals("X_____X__", marked(dimmed, document));
+		assertFalse(dimmed.answer(document.text(), List.of(1)));
+		dimmed.clear();
+		assertFalse(dimmed.allStale());
+	}
+
 	@Test
 	public void drawsADimmedLineAsOneRunOfComment() {
 		Document document = document();

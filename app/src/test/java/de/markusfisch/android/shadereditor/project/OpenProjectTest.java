@@ -926,6 +926,34 @@ public class OpenProjectTest {
 		assertEquals(List.of(7), off(project, "main.frag", 3));
 	}
 
+	// A rename across files edits the include and the file shown: the
+	// last build no longer holds, and the lines asked for then are those
+	// it did not compile, also after the rename is undone.
+	@Test
+	public void theLinesAfterARenameAcrossFilesAreAnswered()
+			throws IOException {
+		String lib = "#define LIBV 2\nfloat libShade(float p) { return p; }\n";
+		String text = SHADER.replace("void main", "#include \"lib.glsl\"\n" +
+				"#if LIBV > 1\nfloat big;\n#else\nfloat small;\n#endif\n" +
+				"void main").replace("vec4(1.0)", "vec4(libShade(1.0))");
+		write("lib.glsl", lib);
+		write("main.frag", text);
+		OpenProject project = open();
+		Document main = document(project, "main.frag");
+		Document included = document(project, "lib.glsl");
+		OpenProject.Build build = await(done -> project.prepare(
+				BuiltinNames.ALL, done));
+		ProjectPath at = path("main.frag");
+		assertEquals(List.of(7), build.lines().off(at, 3));
+		edit(project, included, lib.replace("libShade", "libTone"));
+		edit(project, main, text.replace("libShade", "libTone"));
+		assertFalse(build.holds(project, at));
+		assertEquals(List.of(7), off(project, "main.frag", 3));
+		edit(project, included, lib);
+		edit(project, main, text);
+		assertEquals(List.of(7), off(project, "main.frag", 3));
+	}
+
 	// Without a build, as in manual run mode before a Run, a key on a
 	// directive line is answered from the texts, for the OpenGL ES
 	// version asked: ES 2.0 compiles no program of ES 3.00.

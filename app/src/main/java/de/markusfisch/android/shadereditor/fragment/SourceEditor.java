@@ -258,6 +258,15 @@ interface SourceEditor {
 	}
 
 	/**
+	 * The last build no longer holds for the other files it read:
+	 * forget where it placed errors; the lines it did not compile stay
+	 * until the project tells them for the files as they are now.
+	 */
+	default void forgetBuilt() {
+		setBuilt(null, null, 0, null);
+	}
+
+	/**
 	 * Return the fixes the row of the line of error, of those last set,
 	 * offers; none where the editor has no rows.
 	 */

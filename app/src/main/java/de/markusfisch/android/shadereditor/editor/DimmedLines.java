@@ -8,7 +8,8 @@ import java.util.regex.Pattern;
 // text it read. They follow an edit that cannot change what is compiled; a
 // line typed inside them is one of them. After any other edit the lines above
 // it stay and the ones below are stale until answer replaces them. After an
-// edit that may change which programs there are, all are stale.
+// edit that may change which programs there are, or of another file, all are
+// stale.
 public final class DimmedLines {
 	private static final int LIMIT = 4096;
 	private static final Pattern PROGRAMS = Pattern.compile(
@@ -62,6 +63,15 @@ public final class DimmedLines {
 		add(text, lines, start);
 		staleFrom = -1;
 		return true;
+	}
+
+	// Makes every line stale, as after an edit that may change which
+	// programs there are; false when none are set.
+	public boolean allStale() {
+		if (live) {
+			staleFrom = 0;
+		}
+		return live;
 	}
 
 	public void clear() {
