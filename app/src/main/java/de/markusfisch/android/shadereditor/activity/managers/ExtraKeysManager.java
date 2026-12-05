@@ -182,10 +182,14 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 			}
 		}, editor, projectMode);
 		completions.setAdapter(completionsAdapter);
-		// A new list's rows come while the old ones still fade out, and
+		// A new list's rows are bound before the old ones leave, and
 		// the pool keeps 5 by default: room for a whole strip of keys
 		// lets the next list bind them instead of inflating new ones.
 		completions.getRecycledViewPool().setMaxRecycledViews(0, 32);
+		// A new list shows in the next frame, without the fade and slide:
+		// the strip keeps up with typing and never flashes empty between
+		// two lists.
+		completions.setItemAnimator(null);
 		if (projectMode) {
 			// A list that gains a first item, as the keys do with Tab,
 			// starts at it, not where the old first one was; the keys
