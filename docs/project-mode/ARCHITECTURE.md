@@ -97,6 +97,8 @@ Do not use linked-uniform optimization to rewrite explicit graph reachability. R
 
 Cancellation/freshness rules apply to parse, decode, and GL completion. A cancelled candidate must release resources when safe. A failed activation never marks a draft saved or an old preview current.
 
+**The build's record.** `BuildRecordTest` builds every text of the repository and compares what the build makes with `app/src/test/resources/build/record.txt`, one line per build: its name and a hash of all it made. The texts are the examples as projects, the ShaderToy fixtures through their import, and the bundled shaders, the directive and definition probes and 600 generated texts, each both as a project's `main.frag` and as a database shader through the converter. What is hashed: the messages, the plan, each program's lines and source map, the text for an OpenGL ES 2 and 3 context and with two tunings, what the GL thread reads of the linked text, and per text the files it names, the converter's output and the kept text. A failure names the builds that changed. A PR that means to change what the build makes runs `tools/build/record.sh`, commits the new record, and says in its body why those builds changed; `DUMP=dir tools/build/record.sh` writes every output in full, so two runs can be diffed. `tools/build/record.sh OUT FILE…` (or `@list`) records other files, such as a corpus with `DEFINE=FRAGMENT`, to compare before and after a change.
+
 ## 5. CPU and GPU ownership
 
 - UI owns editing intent and presentation of state. Storage/preparation workers own expensive CPU/I/O work.
