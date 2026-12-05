@@ -38,10 +38,6 @@ import de.markusfisch.android.shadereditor.syntax.Syntax;
  * listener hears when what the screens mark changes.
  */
 public final class OpenProject {
-	/** The file that runs when nothing else was chosen. */
-	public static final ProjectPath MAIN = ProjectPath.parse("main.frag")
-			.value();
-
 	/**
 	 * The fewest and the most bytes the documents in memory may take
 	 * besides the one shown, see {@link #budget}. Beyond them documents
@@ -3012,8 +3008,8 @@ public final class OpenProject {
 			}
 			if (manifest != null && manifest.isSuccess()) {
 				found = manifest.value().entry();
-			} else if (files.read(MAIN, limit) instanceof Content) {
-				found = MAIN;
+			} else if (files.read(ProjectManifest.MAIN, limit) instanceof Content) {
+				found = ProjectManifest.MAIN;
 			}
 		}
 		return found;
