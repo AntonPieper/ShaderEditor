@@ -4,17 +4,10 @@ import java.util.Arrays;
 
 /**
  * What a piece of the tree does with names, in the order of the text:
- * the scopes it opens and closes, what it declares and what it uses.
- * The parser writes this without knowing what any name means; what
- * each means follows from it and from what is declared before the
- * piece ({@link Meanings}).
- *
- * Where a step needs the type of a value, it names the step that has
- * it: a use (the variable's type), a call (what the function returns,
- * or the struct it constructs), a member (the field's type), a type.
- * NO_STRUCT stands for a value of a type of the language. Where a
- * step names the step of a type that is one of the language, it names
- * -2 - t instead, t the token of its word.
+ * scopes opened and closed, declarations, uses. The parser writes it
+ * without knowing what a name means ({@link Meanings} works that out).
+ * Where a step needs a value's type it names the step that has it; a
+ * type of the language is NO_STRUCT, or -2 - t, t the token of its word.
  */
 final class Names {
 	/**
@@ -53,7 +46,6 @@ final class Names {
 	/** The head of the last FUNCTION step has a parameters. */
 	static final byte PARAMETERS = 15;
 
-	/** In place of a step: a type of the language. */
 	static final int NO_STRUCT = -1;
 
 	int size;

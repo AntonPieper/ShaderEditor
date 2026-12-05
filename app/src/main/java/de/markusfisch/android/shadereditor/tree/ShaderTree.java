@@ -12,28 +12,11 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The syntax tree of one text: a reading of it that keeps every
- * character, recovers from errors and runs the directives. It never
- * changes; an edit gives another tree.
- *
- * It is a list of pieces, each one or more whole items of the program
- * with everything read of them. A piece ends where the preprocessor
- * says an item may end and the parser, reading the piece's tokens, did
- * not look for more: then the items of the piece are what they would
- * be in a reading of the whole text. What a piece holds depends only
- * on its own text as far as it was looked at, on where it stands (at
- * the start of the text or not) and on what the directives before it
- * have set up. So after an edit every piece for which all of that is
- * as it was is taken over, and only the others are read again: the
- * tree after an edit is the tree a reading from nothing gives.
- *
- * The tokens that expansions may make are counted for the whole text
- * ({@link Preprocessor#BUDGET}), so a piece is also read with what the
- * pieces before it have left. It is taken over only where as much is
- * left as its reading used, and never if that had too little.
- *
- * A tree and the trees made of it by edits share one table of
- * symbols: they are read and edited by one thread at a time.
+ * The syntax tree of one text: a reading that keeps every character,
+ * recovers from errors and runs the directives. It never changes; an
+ * edit gives another tree, which takes over the pieces it can
+ * (LANGUAGE.md 9.4). A tree and the trees edited from it share one
+ * table of symbols: one thread at a time.
  */
 public final class ShaderTree {
 	// How far a table of symbols may outgrow the text before a tree
@@ -59,7 +42,6 @@ public final class ShaderTree {
 	final int[] starts;
 	/** How many pieces were taken over from the tree before. */
 	final int reused;
-	/** Conditionals that are still open at the end of the text. */
 	final int openConditionals;
 	// What must be left of the budget for the pieces from each on to
 	// be read as they are: more than there is if one had too little.
@@ -93,13 +75,10 @@ public final class ShaderTree {
 		}
 	}
 
-	/**
-	 * Where compiled token i of piece k is written: the piece and the
-	 * raw token in it. A token out of a macro's text is written in the
-	 * #define line that is in force where the macro is invoked. That
-	 * is looked up, not kept: a piece that is taken over was read
-	 * with the line of an earlier tree, which may stand elsewhere now.
-	 */
+	// Where compiled token i of piece k is written: the piece and the raw
+	// token. A token out of a macro's text is in the #define in force at
+	// the invocation, looked up and not kept: a piece taken over was read
+	// with an earlier tree's line, which may stand elsewhere now.
 	static int[] written(Piece[] pieces, int k, int i) {
 		CompiledTokens tokens = pieces[k].tokens;
 		int raw = tokens.raw[i];
@@ -109,11 +88,9 @@ public final class ShaderTree {
 				: tokens.via[i], 0};
 	}
 
-	/**
-	 * Where token index of the text of macro name is written before raw
-	 * token before of piece k: the piece, the raw token and 1 if that is
-	 * a guess, as {@link #inForce} has it; null if no #define is in force.
-	 */
+	// Where token index of the text of macro name is written before raw
+	// token before of piece k: piece, raw token and 1 for a guess, as
+	// inForce has it; null if no #define is in force.
 	private static int[] text(Piece[] pieces, int name, int index, int k,
 			int before) {
 		int[] line = inForce(pieces, name, k, before);
@@ -121,13 +98,10 @@ public final class ShaderTree {
 				pieces[line[0]].definitions[line[1]].bodyAt() + index, line[2]};
 	}
 
-	/**
-	 * The #define line that gives a name its text before raw token
-	 * before of piece k: the piece, which of its definitions, and 1 if
-	 * that the line is in force there is a guess. Null if the name is
-	 * no macro there. It is what the directives had set up when the
-	 * token was read: every #define and #undef line before it, in order.
-	 */
+	// The #define line that gives a name its text before raw token before
+	// of piece k: the piece, which of its definitions, and 1 if that is a
+	// guess; null if the name is no macro there. It is every #define and
+	// #undef line before the token, in order, as the directives had it.
 	private static int[] inForce(Piece[] pieces, int name, int k, int before) {
 		int guess = 0;
 		for (int j = k; j >= 0; --j, before = Integer.MAX_VALUE) {
@@ -150,14 +124,10 @@ public final class ShaderTree {
 	}
 
 	/**
-	 * What a name means at one of the places where it is compiled: for
-	 * DECLARED, the declaration from start to end of the text; for
-	 * MACRO, the name of its #define. guess says whether it stands in a
-	 * conditional that could not be decided, so that a driver may
-	 * compile something else there, or a macro on the way was left as
-	 * written for the budget. For DECLARED, orLanguage says whether it
-	 * is a call that means this function of the shader or the one of
-	 * the language that has its name, and global whether it is a
+	 * What a name means at one place where it is compiled (see Kind).
+	 * guess: it stands in an undecided conditional, or a macro on the way
+	 * was left as written for the budget. For DECLARED, orLanguage: a call
+	 * that may mean the language's function of that name; global: a
 	 * variable outside every function.
 	 */
 	public record Meaning(Kind kind, int start, int end, boolean guess,
@@ -167,7 +137,6 @@ public final class ShaderTree {
 			DECLARED,
 			/** A macro; its #define names it from start to end. */
 			MACRO,
-			/** A name the language itself has. */
 			LANGUAGE,
 			/** Nothing before the place declares it. */
 			NOT_DECLARED,
@@ -177,7 +146,6 @@ public final class ShaderTree {
 			NOT_READ,
 			/** Its scope declares it twice, which no valid text does. */
 			DECLARED_TWICE,
-			/** It stands where nothing is compiled. */
 			NOT_COMPILED
 		}
 
@@ -187,11 +155,9 @@ public final class ShaderTree {
 	}
 
 	/**
-	 * Whether the text has an ERROR or MISSING node or a directive
-	 * that was not read as written: then "not declared" may only mean
-	 * that the declaration was not read. A condition only the driver
-	 * decides, or a macro it may change, is no error: the uses it
-	 * reaches are marked a guess.
+	 * Whether "not declared" may only mean the declaration was not read:
+	 * an ERROR or MISSING node, or a directive not read as written. What
+	 * the driver decides is no error: the uses it reaches are guesses.
 	 */
 	public boolean isBroken() {
 		for (Piece piece : pieces) {
@@ -202,7 +168,6 @@ public final class ShaderTree {
 		return notReadAsWritten();
 	}
 
-	// Whether a directive was not read as written.
 	private boolean notReadAsWritten() {
 		for (Piece piece : pieces) {
 			for (int i = 1; i < piece.doubts.length; i += 2) {
@@ -283,9 +248,8 @@ public final class ShaderTree {
 	}
 
 	/**
-	 * Whether the text defines a function main, with a body, where it
-	 * is compiled; or an arm that only a driver decides may declare
-	 * main: whether it is compiled, the driver says.
+	 * Whether main is defined with a body where the text is compiled, or
+	 * an arm only a driver decides may declare it (the driver says).
 	 */
 	public boolean definesMain() {
 		for (Piece piece : pieces) {
@@ -315,10 +279,7 @@ public final class ShaderTree {
 		return false;
 	}
 
-	/**
-	 * What GLSL allows where a name is compiled ({@link #placeOf}),
-	 * from the least it asks for to the most.
-	 */
+	/** What GLSL allows where a name is compiled, the least first. */
 	public enum Place {
 		/** It is written, and only in arms that are surely off. */
 		NOT_COMPILED,
@@ -329,12 +290,10 @@ public final class ShaderTree {
 	}
 
 	/**
-	 * What GLSL allows where the name is compiled: a constant where it
-	 * stands in a CONSTANT node ({@link Nodes#CONSTANT}). A name in a
-	 * macro's text is compiled wherever the macro is invoked. One that
-	 * a directive reads, or that is in the text of one of the macros
-	 * readAsText, which are read as text before anything is compiled,
-	 * is constant too.
+	 * What GLSL allows where name is compiled, also through the macros
+	 * that invoke it: CONSTANT in a CONSTANT node, or where a directive
+	 * reads it or it is in the text of a macro of readAsText, which are
+	 * read as text before anything is compiled.
 	 */
 	public Place placeOf(String name, Set<String> readAsText) {
 		int symbol = symbols.of(name, 0, name.length());
@@ -381,13 +340,11 @@ public final class ShaderTree {
 	}
 
 	/**
-	 * Return the lines of the text, from 0, that are surely not
-	 * compiled: in a branch that is off and in no conditional that
-	 * could not be decided. A line without a token is told by the
-	 * token after it, which owns the gap before it. From a broken
-	 * directive on, as an #endif that closes nothing, none is: a
-	 * compiler refuses it. As the directives, it reads the text in
-	 * order: what a line is depends only on the text up to it.
+	 * The lines, from 0, surely not compiled: in a branch that is off and
+	 * no undecided conditional. A line without a token goes with the token
+	 * after it, which owns the gap; from a broken directive on (an #endif
+	 * that closes nothing) none is, as a compiler refuses it. A line's
+	 * answer depends only on the text up to it.
 	 */
 	public BitSet offLines() {
 		BitSet off = new BitSet();
@@ -424,29 +381,20 @@ public final class ShaderTree {
 	}
 
 	/**
-	 * Where the first ERROR or MISSING node stands in the text: the
-	 * first token an ERROR node skips, from its start to its end, or,
-	 * for a MISSING node, the empty range right behind the token before
-	 * it. Null for none, for a token that comes through a macro, in a
-	 * text with a directive that was not read as written, which a
-	 * compiler may refuse first, with a condition or a macro the driver
-	 * decides, which may make it read other tokens, where the parser
-	 * reached its limit of depth, which valid text may, in one that
-	 * compiles a #line, which renumbers the lines it reports, and in
-	 * one of GLSL ES 3.10 or later, which the parser does not read.
+	 * Where the first ERROR or MISSING node stands: the first token an
+	 * ERROR skips, or the empty range behind the token before a MISSING
+	 * node. Null for none and where the place cannot be trusted
+	 * (LANGUAGE.md 9.10).
 	 */
 	public int[] firstError() {
 		return first(true);
 	}
 
 	/**
-	 * The token a ';' is missing behind, from its start to its end, if
-	 * the first node is a MISSING ';', which the parser writes only
-	 * where it is sure that the ';' is missing there (Parser.end); null
-	 * otherwise. As {@link #firstError}, but whatever the directives, as
-	 * a compile with the ';' put in decides; and null behind a token a
-	 * backslash goes on in, which is not written as it is compiled, and
-	 * in GLSL ES 3.10 and later, which the parser does not read.
+	 * The token a ';' is missing behind, from its start to its end, if the
+	 * first node is a MISSING ';' (Parser.end); null otherwise. Unlike
+	 * firstError whatever the directives, as the trial compile decides
+	 * (LANGUAGE.md 9.10).
 	 */
 	public int[] missingSemicolon() {
 		return first(false);
@@ -460,7 +408,8 @@ public final class ShaderTree {
 			Nodes nodes = piece.nodes;
 			// Of an ERROR and a MISSING node at one place, the token the
 			// ERROR skips is what does not fit, and a ';' is not what is
-			// missing if another token is.
+			// missing if another token is. Each node is its first token * 4
+			// + 0 for ERROR, 1 for MISSING, 2 for MISSING ';'.
 			int first = Integer.MAX_VALUE;
 			for (int i = 0; i < nodes.size; ++i) {
 				int kind = nodes.kind[i] - Nodes.ERROR;
@@ -484,17 +433,11 @@ public final class ShaderTree {
 	}
 
 	/**
-	 * What the name that is written at offset means: once for every
-	 * place where it is compiled, since a name in a macro's text is
-	 * compiled wherever the macro is invoked, and once for every time
-	 * the directives used it as a macro or as a name of the language.
-	 * A call that several heads of a function fit means each of them.
-	 * Empty if no name is written there.
-	 *
-	 * The answers come from what the reading wrote down and from
-	 * nothing else: the compiled tokens, the uses of names
-	 * ({@link Preprocessor#uses}) and the #define and #undef lines. A
-	 * name none of them has is not compiled.
+	 * What the name written at offset means: once for every place it is
+	 * compiled (a macro's text wherever the macro is invoked) and every
+	 * time the directives used it; a call several heads fit means each.
+	 * Empty if no name is written there. Only from what the reading wrote
+	 * down (LANGUAGE.md 9.5).
 	 */
 	public List<Meaning> meanings(int offset) {
 		List<Meaning> meanings = new ArrayList<>();
@@ -594,21 +537,16 @@ public final class ShaderTree {
 	}
 
 	/**
-	 * A name written in the text, from start to end, and what it means
-	 * there; null for a word of a directive that reads no names, as
-	 * #extension. A name that goes on behind a line continuation is
-	 * written from its first character to its last.
+	 * A name written from start to end and what it means there; null for
+	 * a word of a directive that reads no names (#extension). One across a
+	 * line continuation runs from its first character to its last.
 	 */
 	public record Reference(int start, int end, Meaning meaning) {
 	}
 
 	/**
-	 * Every place the name word is written, with what it means there as
-	 * {@link #meanings} says it, in one pass over the reading: once for
-	 * every place where it is compiled (a name in a macro's text where
-	 * the macro is invoked), every time the directives used it, and for
-	 * its #define and #undef lines; and once, as not compiled, for each
-	 * other place it is written.
+	 * Every place word is written, with what it means there as meanings
+	 * says, in one pass; places not compiled too (LANGUAGE.md 9.7).
 	 */
 	public List<Reference> references(String word) {
 		int symbol = symbols.of(word, 0, word.length());
@@ -817,10 +755,7 @@ public final class ShaderTree {
 		return types;
 	}
 
-	/**
-	 * The macros whose text is one name, with that name, as the #define
-	 * and #undef lines that are compiled leave them.
-	 */
+	/** The macros whose text is one name, with that name, at the end. */
 	public Map<String, String> oneWordMacros() {
 		Map<String, String> macros = new HashMap<>();
 		for (Piece piece : pieces) {
@@ -840,15 +775,12 @@ public final class ShaderTree {
 	/** Is told the names a text declares, see {@link #declarations}. */
 	public interface Declarations {
 		/**
-		 * The compiler sees name from offset from up to offset to of
-		 * the text; function says whether it names a function. at is
-		 * where its name is written, as a {@link Meaning} has it; -1 for
-		 * a macro ({@link #defined}), a field of a block without an
-		 * instance ({@link #field}) and what an arm a driver may compile
-		 * declares. type is the type of a variable or what a
-		 * function returns, as its word and the brackets of an array
-		 * behind it or behind the name ("vec3[2]"); null for a macro, a
-		 * struct, or a struct without a name as the type.
+		 * The compiler sees name from offset from to offset to; function:
+		 * it names a function. at is where its name is written (as in a
+		 * Meaning), -1 for a macro, a field of a block without an instance
+		 * and what an arm a driver may compile declares. type: a variable's
+		 * type or what a function returns, with array brackets ("vec3[2]");
+		 * null for a macro, a struct, or a struct without a name as type.
 		 */
 		void declare(String name, int at, int from, int to,
 				boolean function, String type);
@@ -870,44 +802,35 @@ public final class ShaderTree {
 		}
 
 		/**
-		 * Where the variable, function, struct or field told last is
-		 * written: from start to end its declarator, its parameter,
-		 * the head of a function up to its body or the type of a
-		 * struct; from from to to the declaration, field, parameter or
-		 * function that holds it, which the white space and comments
-		 * from gap on stand before.
+		 * Where the declaration told last is written: start to end its
+		 * declarator, parameter, function head up to its body or struct
+		 * type; from to to what holds it, behind the white space and
+		 * comments from gap on.
 		 */
 		default void written(int gap, int from, int start, int end, int to) {
 		}
 
 		/**
-		 * A #define line that is compiled, written from from to to
-		 * behind the white space and comments from gap on, defines
-		 * name, written at at. Where the names of its parameters are
-		 * written, in their order, stands in parameters; -1 for a token
-		 * of their list that is not a name.
+		 * A compiled #define line, from from to to behind white space and
+		 * comments from gap on, defines name, written at at; parameters:
+		 * where its parameter names are, -1 for a token that is no name.
 		 */
 		default void defined(String name, int at, int gap, int from, int to,
 				int[] parameters) {
 		}
 
-		/**
-		 * An #include line that may be compiled names the file whose
-		 * path, in quotes, is written from start to end.
-		 */
+		// An #include line that may be compiled, its quoted path from start
+		// to end.
 		default void included(int start, int end) {
 		}
 	}
 
 	/**
-	 * Tells out every name the text declares and where the compiler
-	 * sees it: from where the steps the parser wrote, walked in order
-	 * as {@link Meanings} does, have read the declaration and every
-	 * name before it, to the end of the scope that holds it. So a
-	 * variable is seen behind its initializer, and a macro from its
-	 * name in the #define line to an #undef line. What an arm that is
-	 * off declares is not read, so it is not told; but every name of
-	 * an arm a driver may compile is ({@link Preprocessor#maybe}).
+	 * Tells out every name the text declares and where the compiler sees
+	 * it: from where the steps, walked as {@link Meanings} does, have read
+	 * it (a variable behind its initializer, a macro from its #define to
+	 * an #undef) to the end of its scope. An arm that is off tells
+	 * nothing, but every name of an arm a driver may compile is told.
 	 */
 	public void declarations(Declarations out) {
 		Map<String, Integer> macros = new HashMap<>();
@@ -1085,12 +1008,10 @@ public final class ShaderTree {
 	}
 
 	/**
-	 * An expression of the text as its nodes have it ({@link Nodes}),
-	 * for a reader of types outside of the tree: its kind, its own
-	 * tokens, where it is written from its first token to its last one,
-	 * and the expressions it is made of, in their order. "a[i].xy" is a
-	 * MEMBER of the tokens ".", "xy", made of an INDEX of "[", "]", made
-	 * of the NAMEs "a" and "i".
+	 * An expression as its nodes have it, for a reader of types outside
+	 * the tree: kind, own tokens, where it is written and its parts in
+	 * order. "a[i].xy" is a MEMBER of ".", "xy", made of an INDEX of
+	 * "[", "]", made of the NAMEs "a" and "i".
 	 */
 	public record Expression(byte kind, List<String> tokens, int start,
 			int end, List<Expression> parts) {
@@ -1214,15 +1135,13 @@ public final class ShaderTree {
 		}
 	}
 
-	/** Reads a text. */
 	public static ShaderTree read(CharSequence text) {
 		return read(text.toString(), new Symbols(), null, 0, 0, 0);
 	}
 
 	/**
-	 * The tree of the text this one's text has become: its characters
-	 * from start to oldEnd are now those from start to newEnd of text.
-	 * It is the tree {@link #read} gives of text.
+	 * The tree of text, whose characters start to newEnd replaced this
+	 * text's start to oldEnd; the same tree {@link #read} gives.
 	 */
 	public ShaderTree edit(CharSequence text, int start, int oldEnd,
 			int newEnd) {
@@ -1233,10 +1152,8 @@ public final class ShaderTree {
 				: read(text.toString(), symbols, this, start, oldEnd, newEnd);
 	}
 
-	/**
-	 * As {@link #edit(CharSequence, int, int, int)}, for a text of
-	 * which only this is known: it is what this tree's text has become.
-	 */
+	// As edit(text, start, oldEnd, newEnd), with the changed range found
+	// by comparing the two texts.
 	public ShaderTree edit(CharSequence text) {
 		String now = text.toString();
 		int start = 0, oldEnd = this.text.length(), newEnd = now.length();
@@ -1376,7 +1293,6 @@ public final class ShaderTree {
 			Names names = new Names();
 			Parser parser = new Parser(tokens, env.version, nodes, names);
 			parser.parse(tokens.size);
-			// The last raw token of the piece.
 			int last = raw.size - 1;
 			if (more) {
 				last = -1;

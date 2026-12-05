@@ -6,50 +6,10 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Layer 1 of the tree: runs the directives of a text as the compiler
- * does. Conditionals are decided, macros are expanded, and out come
- * the tokens the compiler parses, each with where it is written.
- *
- * It never stops and never refuses. What it cannot do as written it
- * does in a stated way and writes down as a doubt:
- *
- * A condition it cannot decide (a name only the driver knows, as
- * GL_OES_standard_derivatives, one behind an #include line that the
- * text does not define, or something no condition may have)
- * counts as false, so an #else is compiled. Every token of such a
- * conditional is marked UNDECIDED: what is compiled there is a guess.
- * So is every name an arm of it defines or undefines, compiled or
- * not: a condition that asks for one cannot be decided either, and
- * expanding one is a doubt.
- *
- * An invocation whose parenthesis is not closed before the next
- * directive, the end of the text or 4,096 tokens is a plain name. One
- * with the wrong number of arguments is expanded with what it has.
- *
- * A macro whose text has "#" or "##" expands to nothing; GLSL ES has
- * neither operator.
- *
- * Expansions may make so many tokens and no more, each of them and
- * all of a reading together ({@link #budget}). An invocation in the
- * text that would go beyond is left as it is written, name and
- * arguments, and what stands in its arguments is expanded by itself.
- *
- * Expansion is that of the C preprocessor: each argument is expanded
- * once before it is put in, the result is read again together with
- * what follows it, and a macro is not expanded inside its own
- * expansion, until an invocation reads its closing parenthesis behind
- * the end of that expansion. A name the lexer found inside a
- * preprocessing number (GLUED_NAME) is no macro, here as for the
- * compiler.
- *
- * Where compilers differ, it reads as Mesa does and writes down a
- * doubt: the arguments of a name that came out of a macro are read
- * on in the text only up to the end of the line; Mesa reads no
- * further, the C preprocessor does.
- *
- * What it does with a name that is not compiled as a name it writes
- * down when it does it ({@link #uses}): nobody has to work out
- * afterwards what a name in a macro's text or in a condition was.
+ * Layer 1 of the tree: runs the directives as the compiler does and
+ * gives the tokens the compiler parses, each with where it is written.
+ * It never refuses: what it cannot do as written it does in a stated
+ * way and writes down as a doubt (LANGUAGE.md 9.2).
  */
 final class Preprocessor {
 	// Why a token was not read as written; see doubts.
@@ -69,10 +29,8 @@ final class Preprocessor {
 	static final int MACRO = 1;
 	/** A name of the language, the app or the driver. */
 	static final int LANGUAGE = 2;
-	/**
-	 * Added to any: in a conditional that could not be decided, or a
-	 * name a driver may define.
-	 */
+	// Added to any: in a conditional that could not be decided, or a
+	// name a driver may define.
 	static final int GUESS = 4;
 
 	// Tokens that the expansions of one reading may make, and those of
@@ -114,7 +72,6 @@ final class Preprocessor {
 			return false;
 		}
 
-		// The names that are in both.
 		static Hide both(Hide a, Hide b) {
 			Hide both = null;
 			for (; a != null; a = a.rest) {
@@ -125,7 +82,6 @@ final class Preprocessor {
 			return both;
 		}
 
-		// The names of a and those of b.
 		static Hide plus(Hide a, Hide b) {
 			for (; b != null; b = b.rest) {
 				if (!has(a, b.name)) {
@@ -136,55 +92,39 @@ final class Preprocessor {
 		}
 	}
 
-	/**
-	 * With this many compiled tokens {@link #run} stops at the next
-	 * place between two tokens of the text, wherever that is.
-	 */
+	// With this many compiled tokens run stops at the next place between
+	// two tokens of the text, wherever that is.
 	int stopAt = Integer.MAX_VALUE;
 	/** How many tokens were compiled when the last directive was run; -1 for none. */
 	int directiveAt = -1;
-	/**
-	 * Every #define and #undef line that was compiled, in order; and
-	 * for one in a conditional that could not be decided, compiled or
-	 * not, what its name is guessed to be behind it.
-	 */
+	// Every #define and #undef line compiled, in order; for one in an
+	// undecided conditional, compiled or not, what its name is guessed to be.
 	final List<Macro> definitions = new ArrayList<>();
 	/** Pairs: a raw token and why it was not read as written. */
 	final Ints doubts = new Ints();
-	/**
-	 * Pairs: the raw token that names a macro where the text invokes
-	 * it, and the last raw token of that invocation. An invocation
-	 * that expands to nothing has no compiled token to show for it.
-	 */
+	// Pairs: the raw token naming a macro where the text invokes it, and
+	// the invocation's last raw token; one that expands to nothing has no
+	// compiled token to show for it.
 	final Ints invocations = new Ints();
 	/**
-	 * Every name that was used as a macro or as a name of the language,
-	 * or asked for by a condition, instead of being compiled as it is
-	 * written, in order, four ints each: the raw token at which it happened (the name itself, or the
-	 * name of the outermost invocation it came through); where the name
-	 * is written, a raw token, or -1 - the name of the macro whose text
-	 * has it and then which token of that text; and what it was used as.
-	 * A name that is written and never read, as in the text of a macro
-	 * nothing invokes or in an argument its macro leaves out, is not
-	 * among them.
+	 * Every name used as a macro or a name of the language, or asked
+	 * for by a condition, instead of being compiled as written, in
+	 * order, four ints each: the raw token where it happened (the name,
+	 * or the name of the outermost invocation it came through); where
+	 * the name is written, a raw token, or -1 - the macro whose text has
+	 * it, then which token of that text; and what it was used as. A name
+	 * written and never read has no entry (LANGUAGE.md 9.2).
 	 */
 	final Ints uses = new Ints();
-	/**
-	 * Pairs, for the names in an arm that is off but that a driver may
-	 * compile, since its condition could not be decided: how many
-	 * tokens were compiled before the arm, and the name, which the arm
-	 * may declare in the scope that is open there. Or ~name: its braces
-	 * do not match, so it may declare the name for all that follows.
-	 * Only names outside the braces of the arm can outlive it.
-	 * ANYTHING where the arm names a macro, or where a macro that is a
-	 * guess is taken: what it declares is not read.
-	 */
+	// Pairs, for the names in an arm that is off but that a driver may
+	// compile: how many tokens were compiled before the arm, and the name
+	// it may declare in the scope open there, or ~name for all that
+	// follows where its braces do not match. ANYTHING where the arm names
+	// a macro or takes a guessed one: what it declares is not read. Only
+	// names outside the arm's braces can outlive it.
 	final Ints maybe = new Ints();
-	/**
-	 * How many tokens expansions may make. Who reads a text in several
-	 * parts gives each what the parts before it have left
-	 * ({@link #spent}).
-	 */
+	// How many tokens expansions may make; who reads a text in parts
+	// gives each what the parts before have left (spent).
 	int budget = BUDGET;
 	/** Whether an invocation was left as written for the budget. */
 	boolean starved;
@@ -233,11 +173,8 @@ final class Preprocessor {
 	private int armBraces;
 	private boolean armBroken;
 
-	/**
-	 * @param raw receives the tokens of the text as the lexer reads
-	 *            them, marked OFF and UNDECIDED
-	 * @param out receives the compiled tokens
-	 */
+	// raw gets the tokens as the lexer reads them, marked OFF and
+	// UNDECIDED; out gets the compiled tokens.
 	Preprocessor(Lexer lexer, RawTokens raw, CompiledTokens out,
 			Environment env, Symbols symbols) {
 		this.lexer = lexer;
@@ -263,16 +200,10 @@ final class Preprocessor {
 	}
 
 	/**
-	 * Reads on to where an item of the program may end: behind a "}"
-	 * that closes the outermost brace, or behind a ";" outside every
-	 * brace, parenthesis and bracket, where no expansion goes on. A
-	 * parenthesis that is still open at such a "}" is forgotten: none
-	 * spans a function. False if the text ends first.
-	 *
-	 * This is only where to try: whether an item does end there is
-	 * for the parser to say. So that it gets to say it in a block
-	 * whose brace is not closed, reading also stops once
-	 * {@link #stopAt} tokens are compiled.
+	 * Reads on to where an item may end (LANGUAGE.md 9.2); a parenthesis
+	 * still open at such a "}" is forgotten, as none spans a function.
+	 * Stops too once {@link #stopAt} tokens are compiled, so the parser
+	 * decides in a block whose brace is not closed. False at the end.
 	 */
 	boolean run() {
 		while (true) {
@@ -358,7 +289,6 @@ final class Preprocessor {
 		}
 	}
 
-	// Counts tokens an expansion makes against what it may make.
 	private void charge(int tokens) {
 		allowance -= tokens;
 		charged += tokens;
@@ -704,8 +634,6 @@ final class Preprocessor {
 		return -1;
 	}
 
-	// Directives.
-
 	private void directive(int hash) {
 		int end = hash + 1;
 		while (has(end) && raw.is(end, RawTokens.DIRECTIVE) &&
@@ -825,7 +753,6 @@ final class Preprocessor {
 	// underscores in a row is defined, which nothing here defines.
 	private boolean driver;
 
-	// Whether the name that is raw token at is defined.
 	private Boolean isDefined(int at) {
 		int symbol = raw.symbol[at];
 		Macro known = env.known(symbol);
