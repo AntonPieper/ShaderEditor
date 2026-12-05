@@ -16,7 +16,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-import de.markusfisch.android.shadereditor.project.legacy.StoredFiles;
 
 /**
  * A project root that is a directory of the file system. Names are
@@ -355,7 +354,7 @@ public final class DirectoryProjectFiles implements ProjectFiles {
 				throw new Problem(Refusal.FAILED, "cannot replace " + name);
 			}
 			removeStale(folder, System.currentTimeMillis());
-			return StoredFiles.revision(digest);
+			return ProjectFiles.revision(digest);
 		} finally {
 			if (temp.exists()) {
 				//noinspection ResultOfMethodCallIgnored
@@ -430,7 +429,7 @@ public final class DirectoryProjectFiles implements ProjectFiles {
 				digest.update(buffer, 0, n);
 			}
 		}
-		return StoredFiles.revision(digest);
+		return ProjectFiles.revision(digest);
 	}
 
 	// Return the bytes of file, or null as soon as there are more than
@@ -480,7 +479,7 @@ public final class DirectoryProjectFiles implements ProjectFiles {
 	}
 
 	private static String revision(byte[] bytes) throws IOException {
-		String revision = StoredFiles.revision(bytes);
+		String revision = ProjectFiles.revision(bytes);
 		if (revision == null) {
 			throw new IOException("SHA-256 is not available");
 		}

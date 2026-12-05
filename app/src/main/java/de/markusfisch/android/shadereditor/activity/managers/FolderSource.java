@@ -34,6 +34,7 @@ import de.markusfisch.android.shadereditor.navigation.Source;
 import de.markusfisch.android.shadereditor.navigation.Tap;
 import de.markusfisch.android.shadereditor.project.FileRole;
 import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectSessions;
 import de.markusfisch.android.shadereditor.project.SafProjects;
@@ -351,7 +352,7 @@ final class FolderSource {
 	void setPicture(@NonNull ProjectPath path, @NonNull byte[] png) {
 		String file = path.toString();
 		pictures.put(file, png);
-		if (path.getFileName().equals(OpenProject.MAIN.toString())) {
+		if (path.getFileName().equals(ProjectManifest.MAIN.toString())) {
 			int slash = file.lastIndexOf('/');
 			if (slash > 0) {
 				pictures.put(file.substring(0, slash), png);
@@ -629,7 +630,7 @@ final class FolderSource {
 					// A folder shows its default shader's picture.
 					ProjectPath shows = item.folder()
 							? ProjectPath.parse(item.path() + "/" +
-									OpenProject.MAIN).value()
+									ProjectManifest.MAIN).value()
 							: item.path();
 					byte[] png = shows != null ? looks.picture(shows) : null;
 					if (png != null) {

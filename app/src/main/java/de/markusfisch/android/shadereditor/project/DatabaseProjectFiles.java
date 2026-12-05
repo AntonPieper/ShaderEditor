@@ -234,7 +234,7 @@ public final class DatabaseProjectFiles implements ProjectFiles {
 
 	@NonNull
 	private static Read content(@NonNull byte[] bytes) {
-		String revision = StoredFiles.revision(bytes);
+		String revision = ProjectFiles.revision(bytes);
 		return revision != null
 				? new Content(bytes, revision)
 				: new Failed("SHA-256 is not available on this device");

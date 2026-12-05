@@ -20,7 +20,6 @@ import java.util.zip.CRC32;
 
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
-import de.markusfisch.android.shadereditor.project.legacy.StoredFiles;
 
 /**
  * The unsaved text of the files of a session, one self-contained file
@@ -593,14 +592,6 @@ final class Journal {
 			}
 		}
 		return new Kept(paths, complete);
-	}
-
-	/**
-	 * Return the files that have a text a reload replaced kept, as far
-	 * as the folder can be read now.
-	 */
-	Set<ProjectPath> replacedPaths() {
-		return kept().paths();
 	}
 
 	/**
@@ -1467,7 +1458,7 @@ final class Journal {
 	}
 
 	private static String digest(ProjectPath path) {
-		String digest = StoredFiles.revision(
+		String digest = ProjectFiles.revision(
 				path.toString().getBytes(StandardCharsets.UTF_8));
 		if (digest == null) {
 			throw new IllegalStateException("SHA-256 is not available");

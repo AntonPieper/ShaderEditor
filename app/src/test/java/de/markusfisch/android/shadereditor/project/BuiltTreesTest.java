@@ -209,22 +209,22 @@ public class BuiltTreesTest {
 		List<String> lines = SourceText.lines(text);
 		assertEquals(List.of(new BuiltTrees.Place(LegacyShaderConverter.SHADER,
 						3, 6, 11, lines.get(3))),
-				trees.definition(conversion, lines, 8, 34).places());
+				conversion.definition(trees, lines, 8, 34).places());
 		assertEquals(List.of(new BuiltTrees.Place(LegacyShaderConverter.SHADER,
 						2, 18, 23, lines.get(2))),
-				trees.definition(conversion, lines, 3, 39).places());
+				conversion.definition(trees, lines, 3, 39).places());
 		// The column is the one of the line as written.
 		assertEquals(List.of(new BuiltTrees.Place(LegacyShaderConverter.SHADER,
 						4, 14, 15, lines.get(4))),
-				trees.definition(conversion, lines, 9, 24).places());
+				conversion.definition(trees, lines, 9, 24).places());
 		assertEquals(List.of(new BuiltTrees.Place(LegacyShaderConverter.SHADER,
 						6, 19, 24, lines.get(6))),
-				trees.definition(conversion, lines, 9, 13).places());
+				conversion.definition(trees, lines, 9, 13).places());
 		// Not in a line the conversion changed before the name.
 		assertEquals(BuiltTrees.Why.CONVERTED,
-				trees.definition(conversion, lines, 1, 11).why());
+				conversion.definition(trees, lines, 1, 11).why());
 		assertEquals(BuiltTrees.Why.CONVERTED,
-				trees.definition(conversion, lines, 4, 14).why());
+				conversion.definition(trees, lines, 4, 14).why());
 	}
 
 	// Uses asks for every place a word is written: two loops' own i are

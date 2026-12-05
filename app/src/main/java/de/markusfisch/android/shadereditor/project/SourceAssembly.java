@@ -131,22 +131,6 @@ public final class SourceAssembly {
 		return false;
 	}
 
-	/**
-	 * Return this assembly with generated lines after
-	 * {@link #versionLine()}, or at the top when there is none.
-	 */
-	public SourceAssembly withGeneratedLines(List<String> generated) {
-		List<Line> updated = new ArrayList<>(source);
-		List<Line> inserted = new ArrayList<>();
-		for (String text : generated) {
-			inserted.add(new Line(text, text, SourceLocation.GENERATED, false,
-					null));
-		}
-		updated.addAll(versionLine, inserted);
-		return new SourceAssembly(updated, diagnostics, dependencies,
-				versionLine, unread);
-	}
-
 	private record LoadedFile(List<String> lines, PreprocessorScan scan) {
 	}
 

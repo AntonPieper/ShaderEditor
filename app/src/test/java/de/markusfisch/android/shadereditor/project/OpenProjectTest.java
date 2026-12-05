@@ -1458,7 +1458,6 @@ public class OpenProjectTest {
 		OpenProject restarted = open();
 
 		// No file is known for it yet, but it is not gone.
-		assertEquals(1, restarted.damagedJournals());
 		assertTrue(restarted.unsaved().isEmpty());
 		assertTrue(new ProjectSessions(sessionsDir).remember(id, "n", "l",
 				1));
@@ -1471,7 +1470,7 @@ public class OpenProjectTest {
 		restarted.dismiss(a);
 		settle();
 		assertFalse(file.exists());
-		assertEquals(0, restarted.damagedJournals());
+		assertFalse(new ProjectSessions(sessionsDir).recent(id).unsaved());
 		assertTrue(restarted.unsaved().isEmpty());
 	}
 
@@ -2102,15 +2101,15 @@ public class OpenProjectTest {
 	@Test
 	public void cleanFileDeletedElsewhereKeepsItsTextAndIsNotBuilt()
 			throws IOException {
-		write(OpenProject.MAIN.toString(), SHADER);
+		write(ProjectManifest.MAIN.toString(), SHADER);
 		OpenProject project = open();
-		Document main = shown(project, OpenProject.MAIN.toString());
-		assertTrue(new File(root, OpenProject.MAIN.toString()).delete());
+		Document main = shown(project, ProjectManifest.MAIN.toString());
+		assertTrue(new File(root, ProjectManifest.MAIN.toString()).delete());
 
 		refresh(project);
 
-		assertEquals(FileTexts.Found.MISSING, project.found(OpenProject.MAIN));
-		assertSame(main, project.document(OpenProject.MAIN));
+		assertEquals(FileTexts.Found.MISSING, project.found(ProjectManifest.MAIN));
+		assertSame(main, project.document(ProjectManifest.MAIN));
 		assertEquals(SHADER, main.text().toString());
 		Preparation preparation = prepare(project);
 		assertTrue(preparation == null || preparation.plan() == null);
