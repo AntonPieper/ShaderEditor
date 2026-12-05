@@ -148,20 +148,29 @@ public class PreprocessorScanTest {
 				rows("  #  define X 1\n\t# pragma x"));
 	}
 
-	// GLSL has no strings, and the tree's lexer starts a path only in
-	// #include and #pragma se. Mesa disagrees: it reads a quote closed
-	// on its line as one token in any line, so "#define S \"a/*b\"" opens
-	// no comment there, as the build read it before; an unclosed quote is
-	// a character in both.
+	// Mesa 26.3.1, ES 1.00 and 3.00: a quote closed on its line is one
+	// token in any line, so "#define S \"a/*b\"" opens no comment; a
+	// quote not closed, or holding a "<", is a character, and the
+	// comment starts. It joins "\"a\\", "b/*c\"" into one token first;
+	// the tree reads a quote on one line only, and there a comment starts.
 	@Test
-	public void aQuoteInADefineStartsNoPath() {
-		assertEquals("#define|#define S \\\n|\"a\n",
+	public void aQuoteClosedOnItsLineStartsNoComment() {
+		assertEquals("#define|#define S \\\n|\"a//b\"\n",
 				rows("#define S \\\n\"a//b\""));
 		PreprocessorScan scan = scan("#define S \"a/*b\"", "float y;");
-		assertEquals("#define S \"a", scan.code().get(0).stripTrailing());
-		assertEquals("Block comment is not closed in this file",
-				scan.diagnostics().get(0).message());
-		assertEquals(1, scan.diagnostics().get(0).line());
+		assertEquals("#define S \"a/*b\"", scan.code().get(0));
+		assertEquals(List.of(), scan.diagnostics());
+		assertEquals("#define S \"a//b\"",
+				scan("#define S \"a//b\" // note").code().get(0)
+						.stripTrailing());
+		for (String text : new String[]{"#define S \"a /* b",
+				"#define S \"a</*b\"", "#define S \"a\\|b/*c\""}) {
+			scan = scan(text.split("\\|"));
+			assertEquals(text, "Block comment is not closed in this file",
+					scan.diagnostics().get(0).message());
+			assertEquals(text.contains("|") ? 2 : 1,
+					scan.diagnostics().get(0).line());
+		}
 		assertEquals("\"a//b/*c\"",
 				scan("#include \"a//b/*c\" // d").directives().get(0)
 						.argument());

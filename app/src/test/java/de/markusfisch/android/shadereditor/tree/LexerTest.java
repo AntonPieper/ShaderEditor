@@ -84,12 +84,47 @@ public class LexerTest {
 		assertEquals("# pragma se input \"a//ä.png\" x",
 				words("#pragma se input \"a//ä.png\" /* n */ x"));
 		RawTokens tokens = lex("x = \"a//b\";");
-		assertEquals(RawTokens.INVALID, tokens.kind[2]);
+		assertEquals(RawTokens.QUOTE, tokens.kind[2]);
 		assertEquals(4, tokens.size);
-		// To the compiler a quote in any other line is nothing, and a
-		// comment starts behind it: Mesa compiles the A below as 2.
+		// A quote not closed on its line is nothing, and a comment
+		// starts behind it: Mesa compiles the A below as 2.
 		assertEquals("# define Q \" const int A = 2 ;",
 				words("#define Q \"/*\n#define A 9\n*/\nconst int A=2;"));
+	}
+
+	// Each as Mesa's glsl_compiler 26.3.1 reads it, in GLSL ES 1.00 and
+	// 3.00: its preprocessor's PATH token.
+	@Test
+	public void aQuoteClosedOnItsLineIsOneToken() {
+		assertEquals("# define S \"a/*b\" x", words("#define S \"a/*b\"\nx"));
+		assertEquals("# define S \"a//b\" x",
+				words("#define S \"a//b\" // c\nx"));
+		assertEquals("x \"a/*b\" y", words("x \"a/*b\" y"));
+		assertEquals("# define S \"\" x", words("#define S \"\"/* c */ x"));
+		assertEquals("\"a\" b \"c/*d\"", words("\"a\" b \"c/*d\""));
+		// What the engine gets as a space is one in the quote, too.
+		assertEquals("\"a\u00e9b/*c\" x", words("\"a\u00e9b/*c\" x"));
+		// A quote holding a character of none of Mesa's PATH, or one
+		// not closed on its line, is no token: the comment starts.
+		for (String c : new String[]{"#", "$", "'", "<", ">", "@", "\\",
+				"`", "\t"}) {
+			String w = words("x \"a" + c + "/*b\"\n*/ y");
+			assertTrue(w, w.startsWith("x \" a") && w.endsWith(" y") &&
+					!w.contains("b"));
+		}
+		assertEquals("\" a x", words("\"a /* b\n*/ x"));
+		assertEquals("\" a b \" x", words("\"a\nb\" x"));
+		// In a comment a quote is comment.
+		assertEquals("x y", words("/* \"a */ x /* \" */ y"));
+		assertEquals("\"b\"", words("// \"a\n\"b\""));
+		// Single quotes are characters.
+		assertEquals("' a", words("'a/*b'"));
+		// Mesa joins the lines of "a\, b/*c" first and reads one
+		// token. The tree reads a quote on one line only (a quote over
+		// a continuation would need a state no line has room for), so
+		// there a comment starts.
+		assertEquals("# define S \" ab x",
+				words("#define S \"a\\\nb/*c\"\n*/ x"));
 	}
 
 	@Test
@@ -98,7 +133,7 @@ public class LexerTest {
 		assertEquals("# pragma x \" / / c y", words("#pragma x \"// c\ny"));
 		assertEquals("# pragma / * x y", words("#pragma/* x\ny"));
 		assertEquals("# pragma x / * c * / y", words("#pragma x /* c */ y"));
-		assertEquals("# error \" x / / y \" z", words("#error \"x // y\"\nz"));
+		assertEquals("# error \"x // y\" z", words("#error \"x // y\"\nz"));
 		assertEquals("# error a / * b c", words("# /**/ error a \\\n/* b\nc"));
 		// The app's own lines keep their paths and comments.
 		assertEquals("# pragma se \"a\" x", words("#pragma se \"a\" /* b\n*/ x"));

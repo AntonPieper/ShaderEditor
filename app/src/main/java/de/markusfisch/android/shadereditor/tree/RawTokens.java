@@ -25,6 +25,8 @@ final class RawTokens {
 	static final byte GLUED_NAME = 6;
 	/** A comment; only a line read by itself has them (RawLine). */
 	static final byte COMMENT = 7;
+	/** A quote closed on its line that is no path (Lexer). */
+	static final byte QUOTE = 8;
 	/**
 	 * In a line read by itself, the flags from this bit on hold which
 	 * token of its directive a token is (RawLine#place).
