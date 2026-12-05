@@ -4,6 +4,7 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.res.Resources;
 import android.graphics.Typeface;
+import android.os.Parcelable;
 import android.text.Editable;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
@@ -122,6 +123,16 @@ public final class UsesSheet {
 			@Nullable BuiltTrees.Refusal refused) {
 	}
 
+	/**
+	 * What was done in a sheet, to show it again so after a rotation:
+	 * renaming, the name typed and its selection, the places ticked, the
+	 * groups unfolded and where the list was scrolled to.
+	 */
+	public record State(boolean renaming, @NonNull String typed, int from,
+			int to, @NonNull Set<WordPlaces.Place> ticked,
+			@NonNull Set<Group.Kind> unfolded, @Nullable Parcelable scroll) {
+	}
+
 	/** Where the line is cut so that the name shows, see {@link #cut}. */
 	record Cut(@NonNull String text, int at) {
 	}
@@ -137,6 +148,7 @@ public final class UsesSheet {
 	private final TextInputLayout nameBox;
 	private final EditText name;
 	private final Button rename;
+	private final RecyclerView list;
 	private final OnBackPressedCallback leave = new OnBackPressedCallback(
 			false) {
 		@Override
@@ -151,8 +163,10 @@ public final class UsesSheet {
 	private String notes = "";
 	@Nullable
 	private String renameNote;
-	// Whether the sheet opens renaming.
+	// Whether the sheet opens renaming, or as it was, if not null.
 	private boolean renameFirst;
+	@Nullable
+	private State restoring;
 
 	// The sheet gives its content a parent only once it is set.
 	@SuppressLint("InflateParams")
@@ -182,7 +196,7 @@ public final class UsesSheet {
 		name = view.findViewById(R.id.uses_name);
 		name.setTypeface(font);
 		rename = view.findViewById(R.id.uses_rename);
-		RecyclerView list = view.findViewById(R.id.uses_list);
+		list = view.findViewById(R.id.uses_list);
 		list.setLayoutManager(new LinearLayoutManager(context));
 		adapter = new Adapter(font, MaterialColors.getColor(view,
 				androidx.appcompat.R.attr.colorPrimary), this::countTicked);
@@ -243,6 +257,20 @@ public final class UsesSheet {
 	/** Open renaming, where Rename is offered; Cancel shows the uses. */
 	public void renameFirst() {
 		renameFirst = true;
+	}
+
+	/** Open as state says, instead of as renameFirst does. */
+	public void restore(@NonNull State state) {
+		restoring = state;
+	}
+
+	/** Return what was done in the sheet, for {@link #restore}. */
+	@NonNull
+	public State state() {
+		return new State(adapter.renaming, name.getText().toString(),
+				name.getSelectionStart(), name.getSelectionEnd(),
+				new HashSet<>(adapter.ticked), EnumSet.copyOf(adapter.unfolded),
+				list.getLayoutManager().onSaveInstanceState());
 	}
 
 	/** Return a view inside the sheet, to show a message over it. */
@@ -316,10 +344,24 @@ public final class UsesSheet {
 		note();
 		if (!dialog.isShowing()) {
 			dialog.show();
-			if (renameFirst && content.renamable()) {
+			State was = restoring;
+			if (was != null) {
+				adapter.ticked.clear();
+				adapter.ticked.addAll(was.ticked());
+				adapter.unfolded.addAll(was.unfolded());
+				setRenaming(was.renaming() && content.renamable());
+				if (adapter.renaming) {
+					int length = was.typed().length();
+					name.setText(was.typed());
+					name.setSelection(Math.min(Math.max(was.from(), 0), length),
+							Math.min(Math.max(was.to(), 0), length));
+				}
+				list.getLayoutManager().onRestoreInstanceState(was.scroll());
+			} else if (renameFirst && content.renamable()) {
 				setRenaming(true);
 			}
 			renameFirst = false;
+			restoring = null;
 		} else if (adapter.renaming && again) {
 			checkName();
 		} else {

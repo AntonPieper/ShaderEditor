@@ -135,6 +135,14 @@ final class WordUses {
 		}
 	}
 
+	// A sheet shown, kept over a rotation: what it was asked for and
+	// what was done in it.
+	private record Kept(@NonNull String word, @Nullable String left,
+			@Nullable String declared, int at, boolean keyboard,
+			boolean renamable, @Nullable Set<String> regions,
+			@NonNull Document asking, @NonNull UsesSheet.State sheet) {
+	}
+
 	private static final Executor FINDER = Executors.newSingleThreadExecutor();
 	// How long a rename that broke the build is told.
 	private static final int BROKE_MILLIS = 10_000;
@@ -158,6 +166,7 @@ final class WordUses {
 	@Nullable
 	private Document asking;
 	private boolean renamable;
+	private boolean keyboard;
 	// Where the name asked is written in the shown file, else -1 for
 	// at the caret; the functions a rename that left the word left was
 	// in, by name, or null.
@@ -189,12 +198,48 @@ final class WordUses {
 	 */
 	void show(@NonNull String word, @Nullable String file, int at,
 			boolean keyboard, boolean renamable, boolean rename) {
+		show(word, file, at, keyboard, renamable, rename, null, null);
+	}
+
+	/**
+	 * Return the sheet shown, for {@link #restore} after a rotation, or
+	 * null.
+	 */
+	@Nullable
+	Object kept() {
+		return sheet != null && sheet.isShowing() && asking != null
+				? new Kept(word, left, declared, at, keyboard, renamable,
+				regions, asking, sheet.state())
+				: null;
+	}
+
+	/**
+	 * Show the sheet of kept again, as it was, once the document it was
+	 * asked in is shown.
+	 */
+	void restore(@Nullable Object kept) {
+		if (kept instanceof Kept k) {
+			asking = k.asking();
+			back = () -> {
+				show(k.word(), k.declared(), k.at(), k.keyboard(),
+						k.renamable(), false, k.left(), k.regions());
+				sheet.restore(k.sheet());
+			};
+		}
+	}
+
+	// Shows the places of word, and of left, a word a rename left in
+	// regions, the functions it was in by name.
+	private void show(@NonNull String word, @Nullable String file, int at,
+			boolean keyboard, boolean renamable, boolean rename,
+			@Nullable String left, @Nullable Set<String> regions) {
 		this.word = word;
 		this.at = at;
-		left = null;
-		regions = null;
+		this.left = left;
+		this.regions = regions;
 		declared = file;
 		this.renamable = renamable;
+		this.keyboard = keyboard;
 		asking = host.document();
 		found = null;
 		back = null;
