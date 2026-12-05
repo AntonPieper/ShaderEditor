@@ -2254,6 +2254,11 @@ public final class OpenProject {
 			}
 
 			@Override
+			public List<Knowledge.Symbol> compiled() {
+				return included.compiled(path());
+			}
+
+			@Override
 			public int line(Knowledge.Symbol symbol) {
 				return included.line(symbol);
 			}

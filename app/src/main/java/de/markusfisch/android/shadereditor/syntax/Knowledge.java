@@ -116,6 +116,16 @@ public interface Knowledge {
 		}
 
 		/**
+		 * Return what the text itself declares outside of functions, and
+		 * its macros, as the programs that compile it compile it with
+		 * what the files around it define: by its lines, each with its
+		 * file; null where they cannot tell, and by default.
+		 */
+		default List<Symbol> compiled() {
+			return null;
+		}
+
+		/**
 		 * Read the files around the text again as they are now, off the
 		 * main thread; heard runs on the main thread once the answers
 		 * are of them. Asked after each reading of the text itself.
