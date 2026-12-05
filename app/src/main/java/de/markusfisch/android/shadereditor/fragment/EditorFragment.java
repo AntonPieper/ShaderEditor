@@ -352,7 +352,10 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	 */
 	@Nullable
 	public CodeView findableCode() {
-		return getResources().getBoolean(R.bool.project_mode) &&
+		// No editor yet: the activity can ask before the view is made,
+		// when the fragment may not be attached either.
+		return editor != null &&
+				getResources().getBoolean(R.bool.project_mode) &&
 				!codeShown.covered() && !codeShown.aside()
 				? (CodeView) editor.getView()
 				: null;
