@@ -26,7 +26,6 @@ import java.util.TreeMap;
 
 import de.markusfisch.android.shadereditor.project.LibraryMove.Result;
 import de.markusfisch.android.shadereditor.project.legacy.LegacyShaderConverter.LibraryTexture;
-import de.markusfisch.android.shadereditor.project.legacy.StoredFiles;
 
 public class LibraryMoveTest {
 	private static final String MAIN = "void main() {\n" +
@@ -133,7 +132,7 @@ public class LibraryMoveTest {
 				Previews.Picture picture = previews.get(path);
 				all.put("picture of " + entry.name(), picture == null
 						? "none"
-						: StoredFiles.revision(picture.png()) + " of " +
+						: ProjectFiles.revision(picture.png()) + " of " +
 								picture.revision());
 			}
 			all.put("template", String.valueOf(settings.template()));
@@ -151,7 +150,7 @@ public class LibraryMoveTest {
 				if (file.isDirectory()) {
 					collect(all, file, prefix + file.getName() + "/");
 				} else {
-					all.put(prefix + file.getName(), StoredFiles.revision(
+					all.put(prefix + file.getName(), ProjectFiles.revision(
 							Files.readAllBytes(file.toPath())));
 				}
 			}

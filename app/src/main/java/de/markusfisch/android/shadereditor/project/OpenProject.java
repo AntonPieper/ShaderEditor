@@ -20,7 +20,6 @@ import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.FileTexts.Callback;
 import de.markusfisch.android.shadereditor.project.ProjectFiles.Content;
 import de.markusfisch.android.shadereditor.project.ProjectFiles.Read;
-import de.markusfisch.android.shadereditor.project.legacy.StoredFiles;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.syntax.Syntax;
 
@@ -38,10 +37,6 @@ import de.markusfisch.android.shadereditor.syntax.Syntax;
  * listener hears when what the screens mark changes.
  */
 public final class OpenProject {
-	/** The file that runs when nothing else was chosen. */
-	public static final ProjectPath MAIN = ProjectPath.parse("main.frag")
-			.value();
-
 	/**
 	 * The fewest and the most bytes the documents in memory may take
 	 * besides the one shown, see {@link #budget}. Beyond them documents
@@ -2995,8 +2990,8 @@ public final class OpenProject {
 			}
 			if (manifest != null && manifest.isSuccess()) {
 				found = manifest.value().entry();
-			} else if (files.read(MAIN, limit) instanceof Content) {
-				found = MAIN;
+			} else if (files.read(ProjectManifest.MAIN, limit) instanceof Content) {
+				found = ProjectManifest.MAIN;
 			}
 		}
 		return found;
@@ -3114,7 +3109,7 @@ public final class OpenProject {
 			if (bytes.length > limit) {
 				return new Failed(TOO_LARGE);
 			}
-			String revision = StoredFiles.revision(bytes);
+			String revision = ProjectFiles.revision(bytes);
 			return revision != null
 					? new Content(bytes, "editor:" + revision)
 					: new Failed("SHA-256 is not available");

@@ -107,7 +107,7 @@ final class LibraryMerge {
 		for (Staged staged : archive.files()) {
 			String folder = parent(staged.path().toString());
 			if (!folder.isEmpty() && staged.path().getFileName().equals(
-					OpenProject.MAIN.toString())) {
+					ProjectManifest.MAIN.toString())) {
 				for (int i = wholes.size(); i-- > 0; ) {
 					if (wholes.get(i).startsWith(folder + "/")) {
 						wholes.remove(i);

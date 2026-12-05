@@ -2083,15 +2083,15 @@ public class OpenProjectTest {
 	@Test
 	public void cleanFileDeletedElsewhereKeepsItsTextAndIsNotBuilt()
 			throws IOException {
-		write(OpenProject.MAIN.toString(), SHADER);
+		write(ProjectManifest.MAIN.toString(), SHADER);
 		OpenProject project = open();
-		Document main = shown(project, OpenProject.MAIN.toString());
-		assertTrue(new File(root, OpenProject.MAIN.toString()).delete());
+		Document main = shown(project, ProjectManifest.MAIN.toString());
+		assertTrue(new File(root, ProjectManifest.MAIN.toString()).delete());
 
 		refresh(project);
 
-		assertEquals(FileTexts.Found.MISSING, project.found(OpenProject.MAIN));
-		assertSame(main, project.document(OpenProject.MAIN));
+		assertEquals(FileTexts.Found.MISSING, project.found(ProjectManifest.MAIN));
+		assertSame(main, project.document(ProjectManifest.MAIN));
 		assertEquals(SHADER, main.text().toString());
 		Preparation preparation = prepare(project);
 		assertTrue(preparation == null || preparation.plan() == null);

@@ -1,8 +1,6 @@
 package de.markusfisch.android.shadereditor.project.legacy;
 
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -38,36 +36,7 @@ public final class StoredFiles {
 		DATABASE
 	}
 
-	private static final char[] HEX = "0123456789abcdef".toCharArray();
-
 	private StoredFiles() {
-	}
-
-	/**
-	 * Return a revision of these bytes that changes whenever they do, or
-	 * null when SHA-256 is not available.
-	 */
-	public static String revision(byte[] bytes) {
-		MessageDigest digest;
-		try {
-			digest = MessageDigest.getInstance("SHA-256");
-		} catch (NoSuchAlgorithmException e) {
-			return null;
-		}
-		digest.update(bytes);
-		return revision(digest);
-	}
-
-	/**
-	 * Return the revision of the bytes digest, a SHA-256 digest, was
-	 * updated with, as {@link #revision(byte[])} returns it.
-	 */
-	public static String revision(MessageDigest digest) {
-		StringBuilder sb = new StringBuilder("sha256:");
-		for (byte b : digest.digest()) {
-			sb.append(HEX[(b >> 4) & 15]).append(HEX[b & 15]);
-		}
-		return sb.toString();
 	}
 
 	/**

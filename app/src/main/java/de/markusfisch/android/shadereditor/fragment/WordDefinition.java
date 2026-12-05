@@ -129,9 +129,9 @@ final class WordDefinition {
 						files, files.conversion()), LegacyShaderConverter.SHADER,
 						ProjectLimits.DEFAULT, builtins).plan();
 				trees = plan == null ? null : BuiltTrees.of(plan, trees);
-				definition = trees == null ? null : trees.definition(
-						files.conversion(), SourceText.lines(source), line,
-						column);
+				definition = trees == null ? null : files.conversion()
+						.definition(trees, SourceText.lines(source), line,
+								column);
 			} catch (RuntimeException e) {
 				// The textures cannot be read: nothing is built.
 			}
