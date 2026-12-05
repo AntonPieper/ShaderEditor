@@ -85,7 +85,10 @@ public class RawLineTest {
 		String[] probes = {"x", "define x", "/ x", "* x", "/x", "*/x",
 				"*/define", "\"a\" x", "se \"a\"", "\\\nx", "#x", "\nx",
 				"*/#x", "*/\"a\" x", "*/se \"a\"", "*/define x", "// x"};
+		// The first text to end in each state, and what each probe reads
+		// as behind it.
 		Map<Integer, String> prefixes = new HashMap<>();
+		Map<Integer, List<List<String>>> rests = new HashMap<>();
 		List<String> texts = new ArrayList<>(List.of(AWKWARD));
 		Random random = new Random(47);
 		for (int n = 0; n < 20000; ++n) {
@@ -94,28 +97,33 @@ public class RawLineTest {
 		for (String text : texts) {
 			int state = endState(text);
 			String known = prefixes.putIfAbsent(state, text);
-			for (String probe : known == null ? new String[0] : probes) {
-				assertEquals(text + " | " + known + " | " + probe,
-						rest(known, probe), rest(text, probe));
+			if (known == null) {
+				rests.put(state, rests(text, probes));
+				continue;
+			}
+			List<List<String>> expected = rests.get(state);
+			for (int i = 0; i < probes.length; ++i) {
+				assertEquals(text + " | " + known + " | " + probes[i],
+						expected.get(i), rest(text, probes[i]));
 			}
 		}
 		for (Map.Entry<Integer, String> a : prefixes.entrySet()) {
 			for (Map.Entry<Integer, String> b : prefixes.entrySet()) {
-				if (a.getKey() < b.getKey()) {
-					assertDistinguished(probes, a.getValue(), b.getValue());
+				if (a.getKey() < b.getKey() &&
+						rests.get(a.getKey()).equals(rests.get(b.getKey()))) {
+					throw new AssertionError("No probe tells apart " +
+							a.getValue() + " | " + b.getValue());
 				}
 			}
 		}
 	}
 
-	private static void assertDistinguished(String[] probes, String a,
-			String b) {
+	private static List<List<String>> rests(String text, String[] probes) {
+		List<List<String>> rests = new ArrayList<>();
 		for (String probe : probes) {
-			if (!rest(a, probe).equals(rest(b, probe))) {
-				return;
-			}
+			rests.add(rest(text, probe));
 		}
-		throw new AssertionError("No probe tells apart " + a + " | " + b);
+		return rests;
 	}
 
 	// The state the line after text and a line break starts in.
