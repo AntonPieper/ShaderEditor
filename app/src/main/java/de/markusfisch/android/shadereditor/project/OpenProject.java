@@ -1904,12 +1904,13 @@ public final class OpenProject {
 					? Preparation.checkManifest(edited)
 					: List.of();
 			// Off the main thread, as it reads every program once more;
-			// Definition reads them as long as the texts are these.
+			// Definition reads them as long as the texts are these. The
+			// programs are the build's, which it keeps.
 			List<RenderPlan.Program> programs = preparation == null ||
 					temporary ? null : preparation.offLinesOf(edited, entry,
 					ProjectLimits.DEFAULT, builtins);
 			BuiltTrees lines = programs != null
-					? BuiltTrees.of(programs, trees) : null;
+					? BuiltTrees.of(programs, trees, true) : null;
 			if (lines != null) {
 				trees = lines;
 				treesAt = generation;

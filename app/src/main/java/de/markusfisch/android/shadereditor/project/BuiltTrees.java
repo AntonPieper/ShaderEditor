@@ -218,15 +218,28 @@ public final class BuiltTrees implements BuiltLines {
 	 * Read the programs of plan. before, if not null, are the trees of
 	 * an earlier build: what an edit did not reach is taken from them.
 	 * Trees that are read again from others are used by one thread at
-	 * a time.
+	 * a time. A program that did not change is kept as plan has it,
+	 * which whoever has plan holds.
 	 */
 	public static BuiltTrees of(RenderPlan plan, BuiltTrees before) {
-		return of(plan.programs(), before);
+		return of(plan.programs(), before, true);
 	}
 
-	/** As {@link #of(RenderPlan, BuiltTrees)}, of programs. */
+	/**
+	 * As {@link #of(RenderPlan, BuiltTrees)}, of programs; one that did
+	 * not change is kept as before has it.
+	 */
 	public static BuiltTrees of(List<RenderPlan.Program> programs,
 			BuiltTrees before) {
+		return of(programs, before, false);
+	}
+
+	/**
+	 * As {@link #of(List, BuiltTrees)}; if newer, a program that did not
+	 * change is kept as programs has it, which whoever has programs holds.
+	 */
+	static BuiltTrees of(List<RenderPlan.Program> programs,
+			BuiltTrees before, boolean newer) {
 		BuiltTrees built = new BuiltTrees();
 		for (RenderPlan.Program program : programs) {
 			Program old = null;
@@ -236,7 +249,10 @@ public final class BuiltTrees implements BuiltLines {
 			}
 			if (old != null && old.plan.equals(program)) {
 				// Nothing of it changed.
-				built.programs.add(old);
+				built.programs.add(!newer || old.plan == program ? old
+						: new Program(program, old.compiled, old.tree,
+						old.lineStarts, old.off, old.error, old.semicolon,
+						old.outline));
 				continue;
 			}
 			CompiledSource compiled = CompiledSource.of(program.lines(),

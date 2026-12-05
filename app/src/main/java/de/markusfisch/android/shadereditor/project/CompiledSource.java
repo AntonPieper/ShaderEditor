@@ -40,20 +40,27 @@ public record CompiledSource(String text, SourceMap sourceMap, int version) {
 	public static CompiledSource of(List<String> lines, int head,
 			SourceMap sourceMap) {
 		return of(lines, PreprocessorScan.scan(lines, null), head, sourceMap,
-				0, List.of());
+				0, List.of(), new ArrayList<>(lines.size() + 2));
 	}
 
 	/**
 	 * As {@link #of}, with the scan of the lines that the caller has,
-	 * and with lines a temporary build adds behind line after.
+	 * and with lines a temporary build adds behind line after; the lines
+	 * of the text, without their line feeds, are put in text, which is
+	 * empty.
 	 */
 	public static CompiledSource of(List<String> lines,
 			PreprocessorScan scan, int head, SourceMap sourceMap, int after,
-			List<String> added) {
+			List<String> added, List<String> text) {
 		int version = version(scan);
 		List<String> generated = new ArrayList<>();
 		generated.add("#define " + SHADER_EDITOR + " 1");
-		if (EXTERNAL_SAMPLER.matcher(String.join("\n", scan.code())).find()) {
+		// No name in the code, not a comment, goes on in the next line.
+		boolean external = false;
+		for (String code : scan.code()) {
+			external = external || EXTERNAL_SAMPLER.matcher(code).find();
+		}
+		if (external) {
 			generated.add(version >= 300
 					? "#extension GL_OES_EGL_image_external_essl3 : require"
 					: "#extension GL_OES_EGL_image_external : require");
@@ -61,7 +68,6 @@ public record CompiledSource(String text, SourceMap sourceMap, int version) {
 		// A line of code that ends behind a backslash in characters
 		// a compiler cannot read goes on in the next line, as it was
 		// written to: they are left out, where a space would end it.
-		List<String> text = new ArrayList<>(lines.size() + 4);
 		for (int i = 0; i < lines.size(); ++i) {
 			String line = lines.get(i);
 			int tail = SourceText.afterContinuation(line,
@@ -73,8 +79,19 @@ public record CompiledSource(String text, SourceMap sourceMap, int version) {
 			sourceMap = sourceMap.insertGenerated(after, added.size());
 		}
 		text.addAll(head, generated);
-		return new CompiledSource(
-				removeNonAscii(String.join("\n", text) + "\n"),
+		// One copy of the text: the lines are joined into a builder of
+		// its size.
+		int length = 0;
+		for (int i = 0; i < text.size(); ++i) {
+			String line = removeNonAscii(text.get(i));
+			text.set(i, line);
+			length += line.length() + 1;
+		}
+		StringBuilder joined = new StringBuilder(length);
+		for (String line : text) {
+			joined.append(line).append('\n');
+		}
+		return new CompiledSource(joined.toString(),
 				sourceMap.insertGenerated(head, generated.size()), version);
 	}
 
@@ -103,8 +120,14 @@ public record CompiledSource(String text, SourceMap sourceMap, int version) {
 	// Non-ASCII characters crash some shader compilers, so each becomes
 	// a space here, at the last step before the compiler, and never in
 	// the stored text. In a comment that changes nothing; in code
-	// preparation warned of it. Line breaks stay, so lines still map.
-	private static String removeNonAscii(String text) {
-		return text.replaceAll("[^\\x0A\\x09\\x20-\\x7E]", " ");
+	// preparation warned of it. A line of ASCII is returned as it is.
+	private static String removeNonAscii(String line) {
+		for (int i = 0; i < line.length(); ++i) {
+			char c = line.charAt(i);
+			if (c != '\t' && (c < 0x20 || c > 0x7e)) {
+				return line.replaceAll("[^\\x09\\x20-\\x7E]", " ");
+			}
+		}
+		return line;
 	}
 }
