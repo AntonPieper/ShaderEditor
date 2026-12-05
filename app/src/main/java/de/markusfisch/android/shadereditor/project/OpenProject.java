@@ -1968,12 +1968,14 @@ public final class OpenProject {
 
 	/**
 	 * Tell done what the name written at column of the line, from 0,
-	 * of path means in what runs: read from the syntax trees of its
-	 * programs, which are read off the main thread from the texts of
-	 * the documents as they are now, also where they cannot be put
-	 * together: each pass with what could be. done gets null when
-	 * nothing of what runs can be read, and is not called when a text
-	 * changes before the answer: an answer is never of an older text.
+	 * of path means in what runs, or, where what runs compiles no line
+	 * of path, in path as Run this file would read it: read from the
+	 * syntax trees of its programs, which are read off the main thread
+	 * from the texts of the documents as they are now, also where they
+	 * cannot be put together: each pass with what could be. done gets
+	 * null when nothing of these can be read, and is not called when a
+	 * text changes before the answer: an answer is never of an older
+	 * text.
 	 */
 	public void definition(Builtins builtins, ProjectPath path, int line,
 			int column, Callback<BuiltTrees.Definition> done) {
@@ -1982,6 +1984,10 @@ public final class OpenProject {
 		Edited edited = new Edited(snapshot(), journaled());
 		worker.execute(() -> {
 			BuiltTrees read = trees(builtins, entry, edited, generation);
+			if (!read.compiles(path)) {
+				read = aside = BuiltTrees.of(Preparation.programs(edited,
+						path, ProjectLimits.DEFAULT, builtins), aside);
+			}
 			BuiltTrees.Definition definition = read.programs.isEmpty()
 					? null : read.definition(path, line, column);
 			main.execute(() -> {
