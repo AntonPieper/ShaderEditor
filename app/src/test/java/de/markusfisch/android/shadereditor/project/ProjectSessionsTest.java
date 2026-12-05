@@ -6,6 +6,7 @@ import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeTrue;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -16,6 +17,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -151,6 +153,40 @@ public class ProjectSessionsTest {
 
 		assertFalse(new File(root, id).exists());
 		assertEquals("stored", read(new File(project, "main.frag")));
+	}
+
+	// The app's folder is reached through a link on Android: /data/user/0
+	// is /data/data. A session removed with unsaved text loses its
+	// pictures all the same, and a link inside is still not followed.
+	@Test
+	public void removingThroughALinkedRootDeletesPicturesKeepsDrafts()
+			throws IOException {
+		write(new File(project, "main.frag"), "stored");
+		File real = temp.newFolder("real");
+		Path linked = new File(temp.getRoot(), "linked").toPath();
+		try {
+			Files.createSymbolicLink(linked, real.toPath());
+		} catch (IOException | UnsupportedOperationException e) {
+			assumeTrue("links cannot be made here", false);
+		}
+		sessions = new ProjectSessions(new File(linked.toFile(), "sessions"));
+		String id = sessions.open(new Locator(Kind.DIRECTORY,
+				project.getPath()));
+		assertTrue(sessions.remember(id, "project", "Shaders", 10));
+		assertTrue(sessions.previews(id).put(path("Aurora.frag"), "r1",
+				new byte[]{1, 2, 3}));
+		File previews = new File(real, "sessions/" + id + "/previews");
+		Files.createSymbolicLink(new File(previews, "link").toPath(),
+				project.toPath());
+		keep(sessions.journal(id), "main.frag", "unsaved", "r0");
+
+		assertTrue(sessions.remove(id));
+
+		assertFalse(previews.exists());
+		assertEquals("stored", read(new File(project, "main.frag")));
+		assertEquals(Set.of(path("main.frag")), sessions.unsaved(id));
+		assertEquals("unsaved", sessions.journal(id).read(path("main.frag"))
+				.text().toString());
 	}
 
 	@Test
