@@ -535,9 +535,16 @@ public class BuiltTreesTest {
 		return located(trees, file, line, false);
 	}
 
+	// What a build keeps of its trees, which holds no tree, places an
+	// error as they do.
 	private static String located(BuiltTrees trees, String file, int line,
 			boolean semicolon) {
 		BuiltTrees.Place place = trees.located(path(file), line, 3, semicolon);
+		BuiltTrees lines = (BuiltTrees) trees.lines();
+		assertEquals(place, lines.located(path(file), line, 3, semicolon));
+		for (BuiltTrees.Program program : lines.programs) {
+			assertNull(program.tree());
+		}
 		return place == null ? "null" : place.file() + ":" + place.line() + ":" +
 				place.start() + "-" + place.end();
 	}
