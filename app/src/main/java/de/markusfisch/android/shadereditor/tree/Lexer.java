@@ -115,6 +115,8 @@ final class Lexer {
 			position = at(from) == '/'
 					? lineCommentEnd(from + 1) : blockCommentEnd(from + 1);
 		}
+		// What stands before a continuation of the line ends the half.
+		half &= from == length;
 		comment(0, position);
 	}
 
