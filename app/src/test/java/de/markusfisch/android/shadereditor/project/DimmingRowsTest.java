@@ -52,7 +52,12 @@ public class DimmingRowsTest {
 
 	private Document document;
 	private DimmedLines dimmed;
-	private BuiltTrees.Again again;
+	// What the project reads after a key: the other files, what runs,
+	// the file shown and the OpenGL ES major.
+	private MemoryProjectFiles files;
+	private ProjectPath entry;
+	private ProjectPath path;
+	private int gles;
 	private boolean asked;
 	// The grey lines right after the last key.
 	private String afterKey;
@@ -249,8 +254,7 @@ public class DimmingRowsTest {
 					asked = false;
 					document.undo();
 					if (asked) {
-						dimmed.answer(document.text(), again.off(document
-								.text().toString()));
+						answer();
 					}
 				}
 				Preparation fresh = Preparation.prepare(files(MAIN,
@@ -284,8 +288,15 @@ public class DimmingRowsTest {
 		dimmed = new DimmedLines(document, () -> asked = true);
 		assertTrue(dimmed.set(document.text(), BuiltTrees.of(
 				preparation.plan(), null).off(path, gles)));
-		again = BuiltTrees.again(preparation, entry, BuiltinNames.ALL, path,
-				gles);
+		this.files = files;
+		this.entry = entry;
+		this.path = path;
+		this.gles = gles;
+	}
+
+	private void answer() {
+		dimmed.answer(document.text(), OffLinesTest.off(files, entry, path,
+				document.text().toString(), gles));
 	}
 
 	// Replaces start to end with text; returns the grey lines once the
@@ -295,8 +306,7 @@ public class DimmingRowsTest {
 		document.replace(start, end, Text.of(text));
 		afterKey = grey();
 		if (asked) {
-			dimmed.answer(document.text(), again.off(document.text()
-					.toString()));
+			answer();
 		}
 		return grey();
 	}

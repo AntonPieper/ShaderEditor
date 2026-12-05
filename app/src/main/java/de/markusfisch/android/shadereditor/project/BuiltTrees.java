@@ -1,6 +1,5 @@
 package de.markusfisch.android.shadereditor.project;
 
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
@@ -42,16 +41,6 @@ import de.markusfisch.android.shadereditor.tree.ShaderTree.Meaning;
  * not compiled ({@link #off}) on any thread.
  */
 public final class BuiltTrees implements BuiltLines {
-	/** What finds the off lines of one file for another text of it. */
-	public interface Again {
-		List<Integer> off(String text);
-
-		/** Whether the other files still have the texts it reads. */
-		default boolean holds() {
-			return true;
-		}
-	}
-
 	/**
 	 * Where the trees of a build place an error its driver reported, or
 	 * the ';' its engine showed missing; null for one of another build.
@@ -272,31 +261,6 @@ public final class BuiltTrees implements BuiltLines {
 					new AtomicReference<>()));
 		}
 		return built;
-	}
-
-	/**
-	 * Return what prepares again what preparation, the build of entry,
-	 * prepared, from the files it read and the text it is given for path,
-	 * and returns the lines of path that no program compiles on OpenGL
-	 * ES glesVersion. It does a build's work but compiling, so it runs
-	 * off the main thread. It keeps no trees from one call to the next.
-	 */
-	public static Again again(Preparation preparation, ProjectPath entry,
-			Builtins builtins, ProjectPath path, int glesVersion) {
-		Map<ProjectPath, ProjectFiles.Content> read = preparation.files();
-		return text -> {
-			ProjectFiles files = p -> p.equals(path)
-					? new ProjectFiles.Content(
-							text.getBytes(StandardCharsets.UTF_8), "edited")
-					: read.get(p);
-			List<RenderPlan.Program> programs = Preparation.prepare(files,
-					entry, ProjectLimits.DEFAULT, builtins).offLinesOf(files,
-					entry, ProjectLimits.DEFAULT, builtins);
-			if (programs == null) {
-				return List.of();
-			}
-			return of(programs, null).off(path, glesVersion);
-		};
 	}
 
 	/**

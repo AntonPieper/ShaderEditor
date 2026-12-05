@@ -16,9 +16,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
-import java.util.concurrent.Executor;
-import java.util.concurrent.Executors;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.R;
@@ -60,8 +57,6 @@ import de.markusfisch.android.shadereditor.widget.ShaderToySource;
  * marks, made again for every new text.
  */
 final class CodeViewSourceEditor implements SourceEditor {
-	// Runs the directives of an edited text, the latest asked only.
-	private static final Executor AGAIN = Executors.newSingleThreadExecutor();
 	private static final String SELECTION = "code_view_selection";
 	// The lines LineStyles tokenizes per edit: a screen and a margin.
 	private static final int STYLE_BUDGET = 200;
@@ -120,14 +115,14 @@ final class CodeViewSourceEditor implements SourceEditor {
 	private LineStyles styles;
 	private LineMarks marks;
 	private DimmedLines dimmed;
-	// The last build's run for another text, and the text asked for last.
-	@Nullable
-	private BuiltTrees.Again again;
+	// The OpenGL ES major of the dimmed lines, and whether an edit made
+	// some stale, which is asked about once the edit is done.
+	private int gles;
+	private boolean staleLines;
 	// Where the last build's trees place its errors, in the text it read.
 	@Nullable
 	private BuiltTrees.Located located;
 	private Text builtText;
-	private final AtomicReference<Text> asked = new AtomicReference<>();
 	private int revision;
 	// The next change starts no run: its maker runs it.
 	private boolean skipRun;
@@ -664,42 +659,31 @@ final class CodeViewSourceEditor implements SourceEditor {
 
 	@Override
 	public void setBuilt(@Nullable List<Integer> off, @Nullable Text text,
-			@Nullable BuiltTrees.Again again,
-			@Nullable BuiltTrees.Located located) {
+			int glesVersion, @Nullable BuiltTrees.Located located) {
 		this.located = located;
 		builtText = text;
 		boolean set = off != null && text != null && dimmed.set(text, off);
 		if (!set) {
 			dimmed.clear();
 		}
-		this.again = set ? again : null;
+		gles = glesVersion;
 		view.invalidate();
 	}
 
-	// Runs the directives of the text in the background; the answer counts
-	// only for the same text. The stale lines stay as they are until then.
-	private void stale() {
-		BuiltTrees.Again run = again;
+	// Asks what the files as they are now leave off, after the edit, as
+	// the project counts it then; the answer counts only for the same
+	// text. The stale lines stay as they are until then.
+	private void askOff() {
+		staleLines = false;
 		DimmedLines lines = dimmed;
-		// Another file the build read may have changed unheard.
-		if (run == null || !run.holds()) {
-			lines.clear();
-			return;
-		}
 		Text text = document.text();
-		asked.set(text);
-		AGAIN.execute(() -> {
-			if (asked.get() != text) {
-				return;
+		if (!scope.off(gles, off -> {
+			if (dimmed == lines && lines.answer(text, off)) {
+				view.invalidate();
 			}
-			List<Integer> off = run.off(text.toString());
-			view.post(() -> {
-				if (again == run && dimmed == lines &&
-						lines.answer(text, off)) {
-					view.invalidate();
-				}
-			});
-		});
+		})) {
+			lines.clear();
+		}
 	}
 
 	@NonNull
@@ -810,8 +794,8 @@ final class CodeViewSourceEditor implements SourceEditor {
 		view.setNames(syntax == GLSL && docs != null ? names : null);
 		view.setLineLink(syntax == GLSL ? lineLink : null);
 		marks = new LineMarks(document);
-		again = null;
-		dimmed = new DimmedLines(document, this::stale);
+		staleLines = false;
+		dimmed = new DimmedLines(document, () -> staleLines = true);
 		styles.setDimmed(dimmed);
 		view.setDocument(document, styles, marks);
 		view.setRowFix(syntax == GLSL ? fixes : null);
@@ -831,6 +815,9 @@ final class CodeViewSourceEditor implements SourceEditor {
 	}
 
 	private void updated() {
+		if (staleLines) {
+			askOff();
+		}
 		boolean edited = document.revision() != revision;
 		// The number to tune first: the strip shows it, not the call.
 		offerTuning(edited);

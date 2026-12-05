@@ -429,8 +429,7 @@ public final class ProjectFileManager {
 							? lines.located(at, error.line(), gles,
 							error.isMissingSemicolon()) : null;
 			editor.setBuilt(lines != null ? lines.off(at, gles) : null,
-					prepared.texts().get(at), prepared.again(project, at, gles),
-					located);
+					prepared.texts().get(at), gles, located);
 			if (goesOn && preparation != null) {
 				engine.continuePlan(preparation, now.getQuality(),
 						Arrays.asList(key, project.running()), List.of(),
@@ -757,7 +756,7 @@ public final class ProjectFileManager {
 		OpenProject.Build last = build;
 		if (shown != null && last != null &&
 				!last.holds(shown.getProject(), shown.getPath())) {
-			editor.setBuilt(null, null, null, null);
+			editor.setBuilt(null, null, 0, null);
 		}
 	}
 
