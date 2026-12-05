@@ -39,27 +39,17 @@ import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.UsesSheet;
 
 /**
- * Go to definition: where the name the caret rests in is declared, as
- * the syntax trees of what runs say it ({@link BuiltTrees}), which read
- * the text as the compiler does: with its macros, its conditionals and
- * the files it includes. Nothing else is asked: where the trees have no
- * answer, there is none.
+ * Go to definition, as the syntax trees of what runs say it
+ * ({@link BuiltTrees}): they read the text as the compiler does, with its
+ * macros, its conditionals and the files it includes. Where the trees have
+ * no answer, there is none. Several places, as for a name in a macro's
+ * text, are listed in the rows of Uses, none chosen.
  *
- * One place: the caret goes to its line, and where it was goes on the
- * way back. Several, as for a name in a macro's text that means one
- * thing here and another there, or a call that several forms of a
- * function fit: a sheet lists them in the rows of Uses, none chosen.
- * None: it says why. A name of the language is looked up, and on its
- * own declaration a name's uses are listed.
- *
- * The trees are read off the main thread, from the texts as they are
- * when asked; the answer to a text that changed meanwhile never comes.
- * Outside a folder, for a shader of the database, they are those of
- * its build: the text converted from the old conventions, its textures
- * not read. A question still waiting gives way to a later one.
+ * The trees are read off the main thread; the answer to a text that
+ * changed meanwhile never comes. For a shader of the database they are
+ * those of its build, the text converted from the old conventions.
  */
 final class WordDefinition {
-	/** What to do with what a name means. */
 	enum Step {
 		JUMP, LIST, USES, LOOK_UP, TELL
 	}
@@ -85,7 +75,6 @@ final class WordDefinition {
 		this.docs = docs;
 	}
 
-	/** Go where word, the name written at offset, is declared. */
 	void go(@NonNull String word, int offset) {
 		FileLinks links = host.links();
 		Document document = host.document();
@@ -112,8 +101,7 @@ final class WordDefinition {
 		}
 	}
 
-	// What the name at column of line means in the build of text, a
-	// shader of the database, as the editor builds it to run it.
+	// For a shader of the database, as the editor builds it to run it.
 	private void shader(@NonNull Text text, int line, int column,
 			@NonNull FileTexts.Callback<BuiltTrees.Definition> done) {
 		Context app = view.getContext().getApplicationContext();
@@ -142,10 +130,8 @@ final class WordDefinition {
 		});
 	}
 
-	/**
-	 * What follows from definition for the name at column of line, from
-	 * 0, of file; null stands for a build that cannot be put together.
-	 */
+	// line and column from 0; a null definition stands for a build that
+	// cannot be put together.
 	@NonNull
 	static Step step(@Nullable BuiltTrees.Definition definition,
 			@NonNull String file, int line, int column, boolean appUniform) {
