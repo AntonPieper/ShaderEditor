@@ -43,11 +43,10 @@ public class ImageTapQueueTest {
 			images.picture(path("cloud.png"), picture -> {});
 			assertTrue(entered.await(2, TimeUnit.SECONDS));
 			editor.save(true, result -> saved.countDown());
-			boolean savedBeforeImageReturns = saved.await(200, TimeUnit.MILLISECONDS);
-			release.countDown();
-			assertTrue(saved.await(2, TimeUnit.SECONDS));
+			// The image read stays blocked until the save is done: a save that
+			// waits for it never finishes, so no short window is needed.
+			assertTrue("save waited for the image signature read", saved.await(10, TimeUnit.SECONDS));
 			assertTrue(Files.readString(new File(root,"main.frag").toPath()).startsWith("// edit"));
-			assertTrue("save waited for the image signature read", savedBeforeImageReturns);
 		} finally { release.countDown(); queue.shutdownNow(); queue.awaitTermination(2, TimeUnit.SECONDS); }
 	}
 }
