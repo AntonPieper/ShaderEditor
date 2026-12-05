@@ -219,11 +219,36 @@ public class OpenProjectTest {
 		assertEquals(BuiltTrees.Why.NOT_DECLARED, definition(project, 1, 41).why());
 	}
 
+	// A file that what runs does not compile is read as Run this file
+	// would read it, as completion reads it; a place in an arm that is
+	// off in what runs is not compiled there.
+	@Test
+	public void aNameOfAFileWhatRunsLeavesOutMeansWhatItsOwnProgramSays()
+			throws IOException {
+		write("main.frag", "#define WIDE 0\n#include \"lib.glsl\"\n" +
+				"void main() { gl_FragColor = vec4(0.0); }\n");
+		write("lib.glsl", "#if WIDE\nfloat wide;\nfloat w = wide;\n#endif\n");
+		write("other.frag", "float near;\n" +
+				"void main() { gl_FragColor = vec4(near); }\n");
+		OpenProject project = open();
+		assertEquals(path("main.frag"), project.running());
+		assertEquals(List.of(new BuiltTrees.Place(path("other.frag"), 0, 6,
+						10, "float near;")),
+				definition(project, "other.frag", 1, 34).places());
+		assertEquals(BuiltTrees.Why.NOT_COMPILED,
+				definition(project, "lib.glsl", 2, 10).why());
+	}
+
 	// What the name at column of a 0-based line of main.frag means.
 	private BuiltTrees.Definition definition(OpenProject project,
 			int line, int column) {
+		return definition(project, "main.frag", line, column);
+	}
+
+	private BuiltTrees.Definition definition(OpenProject project,
+			String file, int line, int column) {
 		return await(done -> project.definition(BuiltinNames.ALL,
-				path("main.frag"), line, column, done));
+				path(file), line, column, done));
 	}
 
 	// Uses asks what the names at many places mean at once, in their
