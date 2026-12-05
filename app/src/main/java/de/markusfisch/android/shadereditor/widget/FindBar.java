@@ -1,5 +1,8 @@
 package de.markusfisch.android.shadereditor.widget;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Rect;
 import android.os.Bundle;
@@ -121,6 +124,8 @@ public class FindBar extends LinearLayout {
 	private int revision;
 	// Counts the counts started; a result of an older one is dropped.
 	private int counts;
+	@Nullable
+	private ValueAnimator fade;
 	private boolean matchCase;
 	private boolean wholeWord;
 	@Nullable
@@ -807,37 +812,59 @@ public class FindBar extends LinearLayout {
 				});
 	}
 
-	// Fades the content of out away, puts in in its place and fades its
-	// content in: 150 ms, at once when animations are off.
-	private static void fadeThrough(@NonNull View out, @NonNull View in,
+	// Fades the content of out away, puts in in its place when that ends
+	// and fades its content in: 150 ms. A call while a fade runs goes on
+	// from where that fade is, so the last call wins.
+	private void fadeThrough(@NonNull View out, @NonNull View in,
 			@Nullable Runnable shown) {
-		ViewGroup outGroup = (ViewGroup) out;
-		for (int i = outGroup.getChildCount(); i-- > 0; ) {
-			outGroup.getChildAt(i).animate().alpha(0).setDuration(FADE_OUT);
+		if (fade != null) {
+			fade.removeAllListeners();
+			fade.cancel();
 		}
-		out.postOnAnimationDelayed(() -> {
-			out.setVisibility(View.GONE);
-			for (int i = outGroup.getChildCount(); i-- > 0; ) {
-				outGroup.getChildAt(i).animate().cancel();
-				outGroup.getChildAt(i).setAlpha(1);
+		if (out.getVisibility() != View.VISIBLE) {
+			// The fade before has not swapped yet: in still shows.
+			fadeIn(in, shown);
+			return;
+		}
+		fade = fade((ViewGroup) out, 0, FADE_OUT);
+		fade.addListener(new AnimatorListenerAdapter() {
+			@Override
+			public void onAnimationEnd(Animator animation) {
+				out.setVisibility(View.GONE);
+				setChildAlpha((ViewGroup) out, 1);
+				in.setVisibility(View.VISIBLE);
+				setChildAlpha((ViewGroup) in, 0);
+				fadeIn(in, shown);
 			}
-			in.setVisibility(View.VISIBLE);
-			ViewGroup inGroup = (ViewGroup) in;
-			for (int i = inGroup.getChildCount(); i-- > 0; ) {
-				View child = inGroup.getChildAt(i);
-				child.setAlpha(0);
-				child.animate().alpha(1).setDuration(FADE_IN);
-			}
-			if (shown != null) {
-				shown.run();
-			}
-		}, Math.round(FADE_OUT * durationScale(out.getContext())));
+		});
+		fade.start();
 	}
 
-	private static float durationScale(@NonNull Context context) {
-		return android.provider.Settings.Global.getFloat(
-				context.getContentResolver(),
-				android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1);
+	private void fadeIn(@NonNull View in, @Nullable Runnable shown) {
+		fade = fade((ViewGroup) in, 1, FADE_IN);
+		fade.start();
+		if (shown != null) {
+			shown.run();
+		}
+	}
+
+	// Animates the alpha of group's children from where they are to to.
+	private static ValueAnimator fade(@NonNull ViewGroup group, float to,
+			long duration) {
+		float from = group.getChildCount() > 0
+				? group.getChildAt(0).getAlpha()
+				: to;
+		ValueAnimator animator = ValueAnimator.ofFloat(from, to);
+		animator.setDuration(Math.round(duration * Math.abs(to - from)));
+		animator.addUpdateListener(a ->
+				setChildAlpha(group, (float) a.getAnimatedValue()));
+		return animator;
+	}
+
+	private static void setChildAlpha(@NonNull ViewGroup group, float alpha) {
+		for (int i = group.getChildCount(); i-- > 0; ) {
+			group.getChildAt(i).setAlpha(alpha);
+		}
 	}
 
 	// Whether s is a name of GLSL: a letter or _, then letters, digits
