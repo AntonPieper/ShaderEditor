@@ -781,10 +781,14 @@ public final class FileTexts {
 		Document.History kept = hash != null
 				? histories.find(path, hash)
 				: null;
+		// What storage holds of the base of unsaved text, read once.
+		Text stored = hash != null && opened.unsaved()
+				? stored(path, opened.revision())
+				: null;
 		// Unsaved text typed after the history was kept for the stored
 		// text, as after a Reload, is one step more on that history.
-		if (kept == null && hash != null && opened.unsaved()) {
-			kept = typedOnStored(path, opened.revision(), document.text());
+		if (kept == null && stored != null) {
+			kept = typedOnStored(path, stored, document.text());
 		}
 		if (kept == null && hash != null) {
 			histories.remove(path);
@@ -802,32 +806,63 @@ public final class FileTexts {
 			reached = new ArrayList<>();
 			kept = leadingTo(document.text(), replaced, reached);
 		}
+		if (kept != null && opened.unsaved() && stored == null) {
+			stored = stored(path, opened.revision());
+		}
 		if (kept != null) {
 			document.restore(kept);
 		}
-		document.markSaved(opened.unsaved() ? -1 : document.state());
+		// Unsaved text is saved again where undo or redo find the base.
+		document.markSaved(!opened.unsaved()
+				? document.state()
+				: kept != null && stored != null
+						? savedAt(document.text(), kept, stored)
+						: -1);
 		return reached == null || reached.isEmpty() ? opened : new Opened(
 				document, opened.unsaved(), opened.revision(),
 				opened.journal(), opened.id(), opened.noted(),
 				opened.unreadable(), opened.damaged(), reached);
 	}
 
-	// Return the history of typed, unsaved text based on revision of
-	// path, when storage is at that revision and a history is kept for
-	// its text: that history with typed as one more step; else null.
-	private Document.History typedOnStored(ProjectPath path, String revision,
-			Text typed) {
+	// Return the text of path when storage is at revision, else null.
+	private Text stored(ProjectPath path, String revision) {
 		if (revision == null) {
 			return null;
 		}
 		Read read = store.read(path, Document.MAX_BYTES);
-		Text stored = read instanceof Content content &&
+		return read instanceof Content content &&
 				revision.equals(content.revision())
 				? decode(content.bytes())
 				: null;
-		Document.History history = stored != null
-				? histories.find(path, Histories.hash(stored))
-				: null;
+	}
+
+	// Return the state of history, kept for text, at which undo or redo
+	// find exactly stored, the oldest first; -1 when none does.
+	// Texts of another length are told apart without reading them.
+	private static int savedAt(Text text, Document.History history,
+			Text stored) {
+		Document walked = new Document(text);
+		if (!walked.restore(history)) {
+			return -1;
+		}
+		while (walked.canUndo()) {
+			walked.undo();
+		}
+		for (; !same(walked.text(), stored); walked.redo()) {
+			if (!walked.canRedo()) {
+				return -1;
+			}
+		}
+		return walked.state();
+	}
+
+	// Return the history of typed, unsaved text based on stored, the
+	// text of path in storage, when a history is kept for it: that
+	// history with typed as one more step; else null.
+	private Document.History typedOnStored(ProjectPath path, Text stored,
+			Text typed) {
+		Document.History history = histories.find(path,
+				Histories.hash(stored));
 		if (history == null) {
 			return null;
 		}

@@ -129,7 +129,7 @@ public class LifecycleSequencesTest {
 		 * write after the reload is done. FAIL fails journal and
 		 * history, as in the starts below.
 		 */
-		TYPED_ON(4, 2948),
+		TYPED_ON(4, 2950),
 		/**
 		 * The same, typed on twice: two writes after the reload, and a
 		 * third within three steps.

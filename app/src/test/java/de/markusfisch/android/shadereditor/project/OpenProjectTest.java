@@ -3164,11 +3164,61 @@ public class OpenProjectTest {
 		assertEquals("one", reopened.text().toString());
 		assertFalse(reopened.canUndo());
 		// The history does not tell which text is the stored one; a look
-		// at storage does.
-		assertTrue(reopened.isModified());
-		refresh(project);
+		// at storage when the file opened does.
 		assertFalse(reopened.isModified());
 		assertTrue(project.unsaved().isEmpty());
+		reopened.redo();
+		assertTrue(reopened.isModified());
+	}
+
+	@Test
+	public void reopenedUnsavedTextIsSavedWhereUndoFindsTheSavedText()
+			throws IOException {
+		budget = OpenProject.cost(new Document(Text.of("0")));
+		OpenProject project = open();
+		Document a = shown(project, "a.glsl", "one");
+		edit(project, a, "two");
+		assertTrue(save(project, true).get(path("a.glsl")) instanceof Saved);
+		edit(project, a, "three");
+		flush(project);
+		shown(project, "b.glsl", "b");
+		assertNull(project.document(path("a.glsl")));
+
+		Document reopened = shown(project, "a.glsl");
+
+		assertTrue(reopened.isModified());
+		reopened.undo();
+		assertEquals("two", reopened.text().toString());
+		assertFalse(reopened.isModified());
+		// Past the save, and back with the same text typed again: a new
+		// place in the history, unsaved like any edit.
+		reopened.undo();
+		assertTrue(reopened.isModified());
+		reopened.redo();
+		assertFalse(reopened.isModified());
+		edit(project, reopened, "three");
+		edit(project, reopened, "two");
+		assertTrue(reopened.isModified());
+	}
+
+	@Test
+	public void reopenedUnsavedTextStaysUnsavedWhenStorageChanged()
+			throws IOException {
+		budget = OpenProject.cost(new Document(Text.of("0")));
+		OpenProject project = open();
+		Document a = shown(project, "a.glsl", "one");
+		edit(project, a, "two");
+		flush(project);
+		shown(project, "b.glsl", "b");
+		write("a.glsl", "theirs");
+
+		Document reopened = shown(project, "a.glsl");
+
+		// Storage does not hold the base anymore: the user decides
+		// about that, as before the drop.
+		reopened.undo();
+		assertEquals("one", reopened.text().toString());
+		assertTrue(reopened.isModified());
 	}
 
 	@Test
