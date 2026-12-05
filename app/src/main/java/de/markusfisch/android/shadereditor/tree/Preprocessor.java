@@ -219,6 +219,8 @@ final class Preprocessor {
 	// text may invoke a macro with, and how many they had made before.
 	private int spent;
 	private final Ints spentBefore = new Ints();
+	// All tokens expansions made, kept or not: what the budget bounds.
+	long charged;
 	// Whether a macro that is only a guess was expanded.
 	private boolean guessed;
 	// The hide set of the parenthesis that closed the last arguments.
@@ -359,6 +361,7 @@ final class Preprocessor {
 	// Counts tokens an expansion makes against what it may make.
 	private void charge(int tokens) {
 		allowance -= tokens;
+		charged += tokens;
 		spent = Math.min(budget, spent + tokens);
 		if (allowance < 0) {
 			throw new TooLarge();

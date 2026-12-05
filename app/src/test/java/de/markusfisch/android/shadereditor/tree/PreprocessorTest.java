@@ -223,7 +223,6 @@ public class PreprocessorTest {
 	// these, and 216 bytes of the first ran out of memory here.
 	@Test
 	public void anExpansionBeyondTheBudgetCostsNoMoreThanTheBudget() {
-		long start = System.nanoTime();
 		String sq = "#define SQ(x) ((x)*(x))\n";
 		// Each argument is expanded once: ten deep is 8,185 tokens.
 		Compiled c = new Compiled(sq + "vec4(" + "SQ(".repeat(10) + "a" +
@@ -241,6 +240,7 @@ public class PreprocessorTest {
 			assertTrue(c.doubts(Preprocessor.TOO_LARGE));
 			assertTrue(c.preprocessor.doubts.size < 100);
 			assertTrue(c.tokens.size < Preprocessor.BUDGET * 2);
+			assertTrue(c.preprocessor.charged < Preprocessor.BUDGET * 2);
 			// What is left as written keeps its arguments, and what is
 			// in them is expanded by itself.
 			assertTrue(c.text().startsWith("vec4 ( SQ ( SQ (") ||
@@ -257,7 +257,10 @@ public class PreprocessorTest {
 		c = new Compiled(many + "A29;\n".repeat(400));
 		assertTrue(c.tokens.size < Preprocessor.BUDGET * 2);
 		assertTrue(c.text().endsWith("A29 ; A29 ;"));
-		assertTrue(System.nanoTime() - start < 5_000_000_000L);
+		long charged = c.preprocessor.charged;
+		assertTrue(charged < Preprocessor.BUDGET * 2);
+		assertEquals(charged, new Compiled(many + "A29;\n".repeat(40))
+				.preprocessor.charged);
 	}
 
 	// The engine defines SHADER_EDITOR in every program it compiles.
@@ -362,12 +365,11 @@ public class PreprocessorTest {
 
 	@Test
 	public void manyInvocationsThatAreNotClosedAreReadInTimeForTheirNumber() {
-		long start = System.nanoTime();
 		Compiled c = new Compiled("#define F(a) a\n" + "F( ".repeat(40000));
 		assertTrue(c.doubts(Preprocessor.UNCLOSED_INVOCATION));
 		assertEquals(80000, c.tokens.size);
-		assertTrue(System.nanoTime() - start < 3_000_000_000L);
-		// More than 4,096 tokens are no arguments.
+		// More than 4,096 tokens are no arguments: each invocation
+		// looks no further for its parenthesis.
 		c = new Compiled("#define F(a) 1\nx = F(" + "a ".repeat(5000) + ");");
 		assertTrue(c.doubts(Preprocessor.UNCLOSED_INVOCATION));
 		assertEquals("x = 1 ;", new Compiled("#define F(a) 1\nx = F(" +

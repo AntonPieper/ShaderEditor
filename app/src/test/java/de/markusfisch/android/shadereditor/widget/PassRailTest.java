@@ -152,13 +152,12 @@ public class PassRailTest {
 
 	// rail.py's fuzz: random graphs far denser than real shaders; every
 	// layout passes the checks, crosses at least as often as no order
-	// avoids, rarely more, and is quick.
+	// avoids, and rarely more.
 	@Test
 	public void randomGraphs() {
 		var random = new Random(7);
 		int graphs = 0;
 		int extra = 0;
-		long slowest = 0;
 		for (int n = 2; n <= 12; ++n) {
 			for (int trial = 0; trial < 400; ++trial) {
 				var reads = new ArrayList<Read>();
@@ -185,9 +184,7 @@ public class PassRailTest {
 				var first = new boolean[n];
 				first[0] = random.nextDouble() < .2;
 				int selected = random.nextInt(n);
-				long start = System.nanoTime();
 				var layout = check(first, reads, selected);
-				slowest = Math.max(slowest, System.nanoTime() - start);
 				int unavoidable = unavoidable(layout);
 				assertTrue(layout.crossings() >= unavoidable);
 				if (layout.crossings() > unavoidable) {
@@ -198,8 +195,24 @@ public class PassRailTest {
 		}
 		assertEquals(4400, graphs);
 		assertTrue("extra crossings in " + extra + " graphs", extra <= 22);
-		assertTrue("slowest " + slowest / 1000000 + " ms",
-				slowest < 500_000_000L);
+	}
+
+	// 10 reads side by side may take 1 + 2^10 + 3^10 + 4^10 ways in up
+	// to four lanes, over a million: the search stops after so many,
+	// with one that crosses nothing.
+	@Test
+	public void manyWaysStopTheSearch() {
+		var reads = new ArrayList<Read>();
+		for (int i = 0; i < 10; ++i) {
+			reads.add(read(3 * i, 3 * i + 2));
+		}
+		var first = rows(30);
+		var tries = new int[1];
+		var layout = PassRail.layout(first, reads, 0, tries);
+		verify(layout, first, 0, 0);
+		assertTrue(tries[0] + " tries", tries[0] <= PassRail.MOST_TRIES);
+		assertEquals(0, layout.crossings());
+		assertEquals(1, layout.lanes());
 	}
 
 	private static void assertLanes(int lanes, int crossings,

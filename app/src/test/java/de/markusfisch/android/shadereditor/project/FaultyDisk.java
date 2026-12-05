@@ -2,18 +2,32 @@ package de.markusfisch.android.shadereditor.project;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
- * The files of the device, where a test makes an operation fail, go on
- * failing, give fewer bytes than the file has, or the process die after
- * one: every read, list, write, sync, rename and deletion of a file of
- * a session goes through here, so each can be failed without a test
- * naming it.
+ * The files of the device, or those given, where a test makes an
+ * operation fail, go on failing, give fewer bytes than the file has, or
+ * the process die after one: every read, list, write, sync, rename
+ * and deletion of a file of a session goes through here, so each can be
+ * failed without a test naming it.
  */
 final class FaultyDisk implements Disk {
+	// The files the operations are done on.
+	private final Disk disk;
+
+	FaultyDisk() {
+		this(REAL);
+	}
+
+	FaultyDisk(Disk disk) {
+		this.disk = disk;
+	}
+
 	/** What becomes of the operation numbered {@link #at}. */
 	enum Fault {
 		/** Nothing: operations are only counted. */
@@ -67,6 +81,9 @@ final class FaultyDisk implements Disk {
 	// read only this many bytes of a longer file, -1 for all of it.
 	boolean shortened;
 	int cut = -1;
+	// Folders nothing can be written in, made, renamed or deleted, as
+	// when they and their files are not writable; not told by happened.
+	final Set<File> readOnly = new HashSet<>();
 
 	/** Count operations from now on; number at meets fault. */
 	void arm(Fault fault, int at) {
@@ -153,7 +170,7 @@ final class FaultyDisk implements Disk {
 		if (fails(Kind.READ, denied)) {
 			throw new IOException(file.getName() + ": Permission denied");
 		}
-		byte[] bytes = REAL.read(file, max);
+		byte[] bytes = disk.read(file, max);
 		boolean part = shortened ||
 				counting && fault == Fault.SHORT && kinds.size() == at;
 		done();
@@ -192,7 +209,7 @@ final class FaultyDisk implements Disk {
 		if (fails(Kind.LIST, unlisted)) {
 			return null;
 		}
-		File[] files = REAL.list(dir);
+		File[] files = disk.list(dir);
 		done();
 		return files;
 	}
@@ -203,7 +220,8 @@ final class FaultyDisk implements Disk {
 		if (fails(Kind.WRITE, full)) {
 			throw new IOException("No space left on device");
 		}
-		File temp = REAL.temp(dir, prefix, suffix);
+		refuse(new File(dir, prefix));
+		File temp = disk.temp(dir, prefix, suffix);
 		done();
 		return temp;
 	}
@@ -214,7 +232,8 @@ final class FaultyDisk implements Disk {
 		if (fails(Kind.WRITE, full)) {
 			throw new IOException("No space left on device");
 		}
-		REAL.write(file, source, append);
+		refuse(file);
+		disk.write(file, source, append);
 		done();
 	}
 
@@ -223,7 +242,8 @@ final class FaultyDisk implements Disk {
 		if (fails(Kind.SYNC, false)) {
 			throw new IOException("I/O error");
 		}
-		REAL.sync(file);
+		refuse(file);
+		disk.sync(file);
 		done();
 	}
 
@@ -232,7 +252,10 @@ final class FaultyDisk implements Disk {
 		if (fails(Kind.RENAME, unrenamed)) {
 			return false;
 		}
-		boolean renamed = REAL.rename(from, to);
+		if (refused(from) || refused(to)) {
+			return false;
+		}
+		boolean renamed = disk.rename(from, to);
 		done();
 		return renamed;
 	}
@@ -242,8 +265,56 @@ final class FaultyDisk implements Disk {
 		if (fails(Kind.DELETE, undeleted)) {
 			return false;
 		}
-		boolean deleted = REAL.delete(file);
+		if (refused(file) && disk.exists(file)) {
+			return false;
+		}
+		boolean deleted = disk.delete(file);
 		done();
 		return deleted;
+	}
+
+	private boolean refused(File file) {
+		return readOnly.contains(file.getParentFile());
+	}
+
+	private void refuse(File file) throws IOException {
+		if (refused(file)) {
+			throw new IOException(file.getName() + ": Permission denied");
+		}
+	}
+
+	@Override
+	public boolean exists(File file) {
+		return disk.exists(file);
+	}
+
+	@Override
+	public boolean isFile(File file) {
+		return disk.isFile(file);
+	}
+
+	@Override
+	public long length(File file) {
+		return disk.length(file);
+	}
+
+	@Override
+	public long lastModified(File file) {
+		return disk.lastModified(file);
+	}
+
+	@Override
+	public String[] names(File dir) {
+		return disk.names(dir);
+	}
+
+	@Override
+	public InputStream open(File file) throws IOException {
+		return disk.open(file);
+	}
+
+	@Override
+	public String canonical(File file) throws IOException {
+		return disk.canonical(file);
 	}
 }

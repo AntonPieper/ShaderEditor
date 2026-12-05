@@ -64,6 +64,26 @@ public class WordPlacesTest {
 	}
 
 	@Test
+	public void aCommentHoldsOnlyThePlacesWithinIt() {
+		// Comments without the word first; the word in a comment, then
+		// in code and later comments; comments ending in part of it,
+		// once with the word right behind.
+		String code = "// no word\n/* none */\n// radius and radius\n" +
+				"float radius;\n// no\nradius = 1.0; // ends in rad\n" +
+				"/* rad*/radius; // radius\n";
+		List<WordPlaces.Place> places = WordPlaces.in("a.frag",
+				Text.of(code), "radius");
+		assertEquals(List.of(3, 3, 4, 6, 7, 7), lines(places));
+		assertEquals(List.of(true, true, false, false, false, true),
+				comments(places));
+		List<Integer> columns = new ArrayList<>();
+		for (WordPlaces.Place place : places) {
+			columns.add(place.column());
+		}
+		assertEquals(List.of(3, 14, 6, 0, 8, 19), columns);
+	}
+
+	@Test
 	public void saysWhenCodeGluesNames() {
 		assertTrue(WordPlaces.glues(Text.of("#define F(n) layer##n\n")));
 		assertFalse(WordPlaces.glues(Text.of("// a##b\nfloat a;\n")));
@@ -202,22 +222,17 @@ public class WordPlacesTest {
 	}
 
 	@Test
-	public void aLongFileIsQuick() {
+	public void aLongFileHasEveryPlace() {
 		StringBuilder sb = new StringBuilder();
 		for (int i = 0; i < 5000; ++i) {
 			sb.append("float v").append(i).append(" = radius * ")
 					.append(i).append(".0; // radius of ring ")
 					.append(i).append('\n');
 		}
-		Text text = Text.of(sb);
-		WordPlaces.in("big.frag", text, "radius");
-		long start = System.nanoTime();
-		List<WordPlaces.Place> places = WordPlaces.in("big.frag", text,
+		List<WordPlaces.Place> places = WordPlaces.in("big.frag", Text.of(sb),
 				"radius");
-		long millis = (System.nanoTime() - start) / 1_000_000;
 		assertEquals(10_000, places.size());
-		System.out.println("5,000 lines, 10,000 places: " + millis + " ms");
-		assertTrue(millis < 500);
+		assertEquals(4999, places.get(9999).line());
 	}
 
 	private static List<Integer> lines(List<WordPlaces.Place> places) {

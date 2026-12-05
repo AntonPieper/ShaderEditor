@@ -28,7 +28,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import de.markusfisch.android.shadereditor.R;
-import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
@@ -76,12 +75,6 @@ public final class ProjectFileManager {
 		void onMoved(@NonNull String key);
 
 		/**
-		 * A file was asked for while the old editor is in use, which
-		 * cannot show it: say so, with an action that runs turnOn.
-		 */
-		void onNeedsNewEditor(@NonNull Runnable turnOn);
-
-		/**
 		 * The number tuned last stopped being tuned: as asked, because
 		 * the text was about to change or run, or because it could
 		 * not be tuned (errors say why; empty otherwise).
@@ -127,13 +120,6 @@ public final class ProjectFileManager {
 				@NonNull List<ProjectDiagnostic> nothingRuns, float quality);
 	}
 
-
-	// A file asked for while the old editor was in use, opened once the
-	// screen is made again with the new one; a shader of the library is
-	// in the editor until then.
-	private record Asked(@NonNull String key, @NonNull ProjectPath path,
-			boolean single, boolean tapped) {
-	}
 
 	// The quality of the file that was in the editor before the screen was
 	// made again, for that file once it shows.
@@ -199,8 +185,6 @@ public final class ProjectFileManager {
 	@Nullable
 	private String key;
 	@Nullable
-	private Asked askedFor;
-	@Nullable
 	private Kept keptQuality;
 	// The file tapped last until it is known whether it can run.
 	@Nullable
@@ -241,13 +225,11 @@ public final class ProjectFileManager {
 
 	/**
 	 * Open the file at path of the folder or single file opened before
-	 * with key, as a tap on it does; return whether the drawer closes.
-	 * Only the new editor can show it; with the old one the file is not
-	 * opened, and a message offers to turn the new one on and open it.
+	 * with key, as a tap on it does.
 	 */
-	public boolean open(@NonNull String key, @NonNull ProjectPath path,
+	public void open(@NonNull String key, @NonNull ProjectPath path,
 			boolean single) {
-		return open(key, path, single, true);
+		open(key, path, single, true);
 	}
 
 	/**
@@ -289,30 +271,15 @@ public final class ProjectFileManager {
 			editor.navigateTo(line, column);
 			return;
 		}
-		if (open(key, path, shown.isSingle(), false)) {
-			this.line = line;
-			this.column = column;
-			landing = true;
-			editor.arriving(true);
-		}
+		open(key, path, shown.isSingle(), false);
+		this.line = line;
+		this.column = column;
+		landing = true;
+		editor.arriving(true);
 	}
 
-	private boolean open(@NonNull String key, @NonNull ProjectPath path,
+	private void open(@NonNull String key, @NonNull ProjectPath path,
 			boolean single, boolean tapped) {
-		boolean newEditor = ShaderEditorApp.preferences.useNewEditor();
-		Runnable turnOn = () -> {
-			ShaderEditorApp.preferences.setUseNewEditor(true);
-			// The screen is made again with the new editor, and opens the
-			// file from its saved state.
-			askedFor = new Asked(key, path, single, tapped);
-			activity.recreate();
-		};
-		if (!newEditor && tapped) {
-			listener.onNeedsNewEditor(turnOn);
-			// A tap closes the drawer all the same, so that this can be
-			// read.
-			return true;
-		}
 		int ask = ++asked;
 		line = 0;
 		arrived();
@@ -327,20 +294,9 @@ public final class ProjectFileManager {
 			}
 			project.load(path, ProjectFiles.UNKNOWN, problem -> {
 				boolean asks = problem == null && ask == asked && !destroyed;
-				Document document = asks && newEditor
-						? project.show(path)
-						: null;
+				Document document = asks ? project.show(path) : null;
 				if (document == null) {
 					holds.release(project);
-					if (asks && !newEditor) {
-						// The file that was in the editor before the screen
-						// was made again, there to open in the new editor
-						// only: what comes for a lost one comes in its
-						// place, and then the message.
-						listener.onGone();
-						listener.onNeedsNewEditor(turnOn);
-						return;
-					}
 					failed(ask, tapped, path, problem);
 					// A file tapped that cannot be opened may be gone:
 					// its folder is listed as storage has it now.
@@ -352,7 +308,6 @@ public final class ProjectFileManager {
 				show(key, project, path, document, single, tapped);
 			});
 		});
-		return newEditor;
 	}
 
 	private void failed(int ask, boolean tapped, @NonNull ProjectPath path,
@@ -577,18 +532,13 @@ public final class ProjectFileManager {
 
 	/**
 	 * Return what of the file in the editor is kept when the screen is
-	 * made again, or of the file that was asked for while the old
-	 * editor is in use; null when there is neither.
+	 * made again; null when there is none.
 	 */
 	@Nullable
 	public OpenState state() {
 		ProjectFile saved = file;
 		if (saved == null) {
-			Asked asked = askedFor;
-			return asked != null
-					? OpenState.asked(asked.key(), asked.path().toString(),
-							asked.single(), asked.tapped())
-					: null;
+			return null;
 		}
 		saved.getProject().setEditorState(saved.getPath(),
 				editor.getDocumentState());

@@ -729,26 +729,21 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	 * language and with what its file sees of other files; state is
 	 * what getDocumentState returned for it before, or null. shaderToy
 	 * is whether text put in that defines mainImage
-	 * and no main is converted from ShaderToy's form. Return false when
-	 * the editor in use cannot show a document.
+	 * and no main is converted from ShaderToy's form.
 	 */
-	public boolean showDocument(@NonNull Document document,
+	public void showDocument(@NonNull Document document,
 			@NonNull Syntax syntax, @NonNull Knowledge.Scope scope,
 			@Nullable Object state, boolean shaderToy) {
 		if (editor == null) {
-			if (!ShaderEditorApp.preferences.useNewEditor()) {
-				return false;
-			}
 			pendingText = null;
 			pendingDocument = document;
 			pendingSyntax = syntax;
 			pendingScope = scope;
 			pendingDocumentState = state;
 			pendingShaderToy = shaderToy;
-			return true;
+			return;
 		}
-		return editor.showDocument(document, syntax, scope, state,
-				shaderToy);
+		editor.showDocument(document, syntax, scope, state, shaderToy);
 	}
 
 	/**
