@@ -13,6 +13,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.text.Normalizer;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.project.legacy.StoredFiles;
@@ -447,18 +448,35 @@ public final class DirectoryProjectFiles implements ProjectFiles {
 	 */
 	static byte[] readBytes(InputStream in, long length, long limit)
 			throws IOException {
-		ByteArrayOutputStream out = new ByteArrayOutputStream(
-				(int) Math.min(Math.min(length, limit), 1 << 20));
+		// A known length is read into one array of that size, so a
+		// file is held once and not about twice.
+		int size = 0 < length && length <= Math.min(limit,
+				Integer.MAX_VALUE - 8) ? (int) length : 0;
+		byte[] bytes = new byte[size];
+		int read = 0;
+		for (int n; read < size &&
+				(n = in.read(bytes, read, size - read)) > -1; ) {
+			read += n;
+		}
+		if (read < size) {
+			return Arrays.copyOf(bytes, read);
+		}
+		// The length was unknown, or the file has more than it said.
+		ByteArrayOutputStream out = null;
 		byte[] buffer = new byte[8192];
-		long total = 0;
+		long total = size;
 		for (int n; (n = in.read(buffer)) > -1; ) {
 			total += n;
 			if (total > limit) {
 				return null;
 			}
+			if (out == null) {
+				out = new ByteArrayOutputStream(size + 8192);
+				out.write(bytes, 0, size);
+			}
 			out.write(buffer, 0, n);
 		}
-		return out.toByteArray();
+		return out != null ? out.toByteArray() : bytes;
 	}
 
 	private static String revision(byte[] bytes) throws IOException {
