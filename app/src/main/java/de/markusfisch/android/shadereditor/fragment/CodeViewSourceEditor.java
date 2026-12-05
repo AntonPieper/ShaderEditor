@@ -73,7 +73,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 			new WindowInsetsCompat.Builder().build().toWindowInsets();
 	private static final List<String> BUILTIN_UNIFORMS = new ArrayList<>();
 	// A shader of the database is GLSL.
-	private static final Syntax DATABASE = ShaderLanguage.GLSL.syntax();
+	private static final Syntax GLSL = ShaderLanguage.GLSL.syntax();
 
 	static {
 		for (UniformDef uniform : UniformTable.BUILTINS) {
@@ -326,7 +326,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 			uses = null;
 			definition = null;
 		}
-		show(new Document(Text.EMPTY), DATABASE);
+		show(new Document(Text.EMPTY), GLSL);
 	}
 
 	@NonNull
@@ -360,7 +360,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 	@Override
 	public void setText(@NonNull String text) {
 		scope = Knowledge.Scope.NONE;
-		show(new Document(Text.of(text)), DATABASE);
+		show(new Document(Text.of(text)), GLSL);
 		convert = true;
 		inserted.add(document.text());
 		if (listener != null) {
@@ -442,7 +442,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 				selection[1] >= 0 && selection[1] <= length) {
 			restored.select(selection[0], selection[1]);
 		}
-		show(restored, DATABASE);
+		show(restored, GLSL);
 		convert = true;
 		inserted.add(document.text());
 		view.bringCaretIntoView();
@@ -538,7 +538,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 
 	@Override
 	public boolean hasDocs(@NonNull String word) {
-		return docs != null && styles.syntax() == DATABASE && docs.has(word);
+		return docs != null && styles.syntax() == GLSL && docs.has(word);
 	}
 
 	@Override
@@ -551,7 +551,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 	// Go to works where Look up does: in GLSL of a file of a folder.
 	@Override
 	public boolean canGoTo() {
-		return links != null && docs != null && styles.syntax() == DATABASE;
+		return links != null && docs != null && styles.syntax() == GLSL;
 	}
 
 	@Override
@@ -829,16 +829,16 @@ final class CodeViewSourceEditor implements SourceEditor {
 		}
 		styles = new LineStyles(document, syntax, STYLE_BUDGET);
 		// GLSL's words, in GLSL only.
-		view.setLookUp(syntax == DATABASE ? docs : null);
-		view.setNames(syntax == DATABASE && docs != null ? names : null);
-		view.setLineLink(syntax == DATABASE ? lineLink : null);
+		view.setLookUp(syntax == GLSL ? docs : null);
+		view.setNames(syntax == GLSL && docs != null ? names : null);
+		view.setLineLink(syntax == GLSL ? lineLink : null);
 		marks = new LineMarks(document);
 		again = null;
 		trust();
 		dimmed = new DimmedLines(document, this::stale);
 		styles.setDimmed(dimmed);
 		view.setDocument(document, styles, marks);
-		view.setRowFix(syntax == DATABASE ? fixes : null);
+		view.setRowFix(syntax == GLSL ? fixes : null);
 		document.addListener(documentListener);
 		// A file's document keeps its caret: a tap where it already is
 		// moves nothing, so its number is offered now.
@@ -881,7 +881,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 
 	@Override
 	public int lineState(int line) {
-		return styles != null && styles.syntax() == DATABASE &&
+		return styles != null && styles.syntax() == GLSL &&
 				line < document.text().lineCount()
 				? styles.state(line)
 				: -1;
@@ -895,7 +895,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 		String number = null;
 		Document.Selection selection = document.selection();
 		if (!(edited && document.isTyping()) && docs != null &&
-				styles.syntax() == DATABASE &&
+				styles.syntax() == GLSL &&
 				selection.isEmpty()) {
 			Text text = document.text();
 			int caret = selection.head();
@@ -974,7 +974,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 			point(null);
 			listener.onName(null);
 			// The keys, whose Tab indents the lines selected.
-			if (docs != null && styles.syntax() == DATABASE) {
+			if (docs != null && styles.syntax() == GLSL) {
 				listener.onCompletions(GlslCompletion.KEYS, 0);
 			}
 			return;
@@ -1009,7 +1009,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 			return;
 		}
 		// Functions with their parenthesis, unless one follows already.
-		boolean parentheses = docs != null && styles.syntax() == DATABASE &&
+		boolean parentheses = docs != null && styles.syntax() == GLSL &&
 				(column == line.text().length() ||
 						line.text().charAt(column) != '(');
 		int alike = view.getAnalysedAlike();
@@ -1051,7 +1051,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 	@Nullable
 	private String nameAt(@NonNull LexedLine line, int column,
 			int lineStart) {
-		if (docs == null || styles.syntax() != DATABASE) {
+		if (docs == null || styles.syntax() != GLSL) {
 			return null;
 		}
 		String text = line.text();
@@ -1162,7 +1162,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 	// by two lookups, so a keypress pays microseconds for it.
 	private void signature(int line, int column) {
 		SignatureView.Signature found = null;
-		if (line > -1 && docs != null && styles.syntax() == DATABASE) {
+		if (line > -1 && docs != null && styles.syntax() == GLSL) {
 			Syntax.Call call = styles.syntax().call(
 					n -> styles.runs(n).line(), line, column);
 			if (call != null) {
@@ -1214,7 +1214,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 		int index = hash >= 0 ? line.indexAt(hash) : -1;
 		// HostCompletion.owns is the rule between these lines and the
 		// language; where it holds, no call shows behind the keys.
-		if (links == null || styles.syntax() != DATABASE ||
+		if (links == null || styles.syntax() != GLSL ||
 				!HostCompletion.owns(text, column,
 						index >= 0 && line.inDirective(index))) {
 			point(null);

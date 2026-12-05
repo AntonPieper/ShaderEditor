@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -38,12 +39,14 @@ import de.markusfisch.android.shadereditor.project.OpenProject.Saved;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic.Severity;
 import de.markusfisch.android.shadereditor.project.ProjectSessions.Kind;
 import de.markusfisch.android.shadereditor.project.ProjectSessions.Locator;
+import de.markusfisch.android.shadereditor.syntax.GlslKnowledge;
 import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
 import de.markusfisch.android.shadereditor.syntax.JsonSyntax;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.syntax.LexedLine;
 import de.markusfisch.android.shadereditor.syntax.LineTokens;
 import de.markusfisch.android.shadereditor.syntax.Syntax;
+import de.markusfisch.android.shadereditor.widget.GoToSheet;
 
 public class OpenProjectTest {
 	private static final String SHADER = """
@@ -422,6 +425,32 @@ public class OpenProjectTest {
 				"float third(float x) { return x / 3.0; }\n");
 		prepare(project);
 		assertEquals(List.of("third"), scope.names());
+	}
+
+	// Go to lists every declaration of a big include on its line, more
+	// than completion offers.
+	@Test
+	public void goToListsEveryDeclarationOfAnInclude() throws IOException {
+		StringBuilder lib = new StringBuilder();
+		for (int i = 0; i <= 2000; ++i) {
+			lib.append(String.format(Locale.ROOT, "float d%04d;\n", i));
+		}
+		String main = "#include \"lib/big.glsl\"\n" + SHADER;
+		write("main.frag", main);
+		write("lib/big.glsl", lib.toString());
+		OpenProject project = open();
+		shown(project, "main.frag");
+		prepare(project);
+		List<GoToSheet.Row> rows = GoToSheet.outline(GlslKnowledge.of(main),
+				Text.of(main), project.scope(path("main.frag")), "");
+		int at = rows.indexOf(new GoToSheet.Row(GoToSheet.Row.Kind.HEADING,
+				"lib/big.glsl", "lib/big.glsl", "", -1));
+		assertEquals(2001, rows.size() - at - 1);
+		for (int i = 0; i <= 2000; ++i) {
+			GoToSheet.Row row = rows.get(at + 1 + i);
+			assertEquals(String.format(Locale.ROOT, "d%04d", i), row.name());
+			assertEquals(i, row.line());
+		}
 	}
 
 	// The editor asks once for what the file it shows sees, and keeps

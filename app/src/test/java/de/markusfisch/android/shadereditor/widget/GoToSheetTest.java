@@ -80,6 +80,15 @@ public class GoToSheetTest {
 			public int line(Knowledge.Symbol symbol) {
 				return sdfText.lineOf(symbol.start());
 			}
+
+			@Override
+			public List<Knowledge.Symbol> declarations() {
+				List<Knowledge.Symbol> all = new ArrayList<>();
+				for (Knowledge.Symbol symbol : sdf.symbols()) {
+					all.add(symbol.in("shaders/lib/sdf.glsl"));
+				}
+				return all;
+			}
 		};
 		return GoToSheet.outline(GlslKnowledge.of(MAIN), Text.of(MAIN),
 				scope, "shaders/");
