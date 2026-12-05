@@ -14,9 +14,10 @@ public class SplashActivity extends AppCompatActivity {
 		// because that would happen after the app is fully
 		// initialized what is too late.
 
-		// A launch into the task where the app already runs, as the
-		// package installer's "Open" and then the icon do, would put
-		// a second main screen on top. Show the running one instead.
+		// A launch into the task where the app already runs, with an
+		// intent other than the one that started the task (as some
+		// launchers and the shell send), would put a second main
+		// screen on top. Show the running one instead.
 		if (!isTaskRoot() &&
 				Intent.ACTION_MAIN.equals(getIntent().getAction())) {
 			finish();
