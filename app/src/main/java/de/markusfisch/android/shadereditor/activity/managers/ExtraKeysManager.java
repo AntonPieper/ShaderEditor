@@ -273,9 +273,15 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 								: 0);
 				width = Math.max(key, Math.min(keys,
 						room - halfKey(room, keys, key)));
-			} else {
+			} else if (completions.getVisibility() == View.VISIBLE) {
 				int room = completions.getWidth() + params.rightMargin;
 				gap = halfKey(room, keys, key);
+			} else {
+				// Hidden, the list keeps the width it was last laid out
+				// with, which does not follow its margin: a gap found
+				// from it changes the margin at every layout, without
+				// end. The gap is found again when the list shows.
+				gap = params.rightMargin;
 			}
 		}
 		if (params.width != width || params.weight != (form ? 0 : 1) ||
