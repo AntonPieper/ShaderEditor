@@ -41,7 +41,7 @@ import de.markusfisch.android.shadereditor.tree.ShaderTree.Meaning;
  * Once read, the trees of a build may be asked for the lines that are
  * not compiled ({@link #off}) on any thread.
  */
-public final class BuiltTrees {
+public final class BuiltTrees implements BuiltLines {
 	/** What finds the off lines of one file for another text of it. */
 	public interface Again {
 		List<Integer> off(String text);
@@ -263,13 +263,11 @@ public final class BuiltTrees {
 	 * prepared, from the files it read and the text it is given for path,
 	 * and returns the lines of path that no program compiles on OpenGL
 	 * ES glesVersion. It does a build's work but compiling, so it runs
-	 * off the main thread, on one thread at a time: it reads the trees
-	 * again from those it read last.
+	 * off the main thread. It keeps no trees from one call to the next.
 	 */
 	public static Again again(Preparation preparation, ProjectPath entry,
 			Builtins builtins, ProjectPath path, int glesVersion) {
 		Map<ProjectPath, ProjectFiles.Content> read = preparation.files();
-		BuiltTrees[] last = {null};
 		return text -> {
 			ProjectFiles files = p -> p.equals(path)
 					? new ProjectFiles.Content(
@@ -281,9 +279,22 @@ public final class BuiltTrees {
 			if (programs == null) {
 				return List.of();
 			}
-			last[0] = of(programs, last[0]);
-			return last[0].off(path, glesVersion);
+			return of(programs, null).off(path, glesVersion);
 		};
+	}
+
+	/**
+	 * Return what these trees tell of the lines, without the trees, so
+	 * that what keeps it does not keep them.
+	 */
+	public BuiltLines lines() {
+		BuiltTrees lines = new BuiltTrees();
+		for (Program program : programs) {
+			lines.programs.add(new Program(program.plan, program.compiled,
+					null, program.lineStarts, program.off, program.error,
+					program.semicolon, null));
+		}
+		return lines;
 	}
 
 	/**
@@ -293,6 +304,7 @@ public final class BuiltTrees {
 	 * compiled. A program the engine refuses before compiling it, as one
 	 * of GLSL ES 3.00 on OpenGL ES 2.0, was not compiled.
 	 */
+	@Override
 	public List<Integer> off(ProjectPath file, int glesVersion) {
 		Set<Integer> off = null;
 		for (Program program : programs) {
@@ -336,6 +348,7 @@ public final class BuiltTrees {
 	 * compiles it twice, as a file included twice, cannot tell which of
 	 * the two the driver meant.
 	 */
+	@Override
 	public Place located(ProjectPath file, int line, int glesVersion,
 			boolean semicolon) {
 		Place found = null;

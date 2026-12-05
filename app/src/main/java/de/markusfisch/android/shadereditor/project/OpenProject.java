@@ -79,30 +79,30 @@ public final class OpenProject {
 		private final Preparation preparation;
 		private final List<ProjectDiagnostic> nothingRuns;
 		private final int generation;
-		private final BuiltTrees trees;
+		private final BuiltLines lines;
 		private final Map<ProjectPath, Text> texts;
 		private final ProjectPath entry;
 		private final Builtins builtins;
 
 		private Build(Preparation preparation,
 				List<ProjectDiagnostic> nothingRuns, int generation,
-				BuiltTrees trees, Map<ProjectPath, Text> texts,
+				BuiltLines lines, Map<ProjectPath, Text> texts,
 				ProjectPath entry, Builtins builtins) {
 			this.preparation = preparation;
 			this.nothingRuns = nothingRuns;
 			this.generation = generation;
-			this.trees = trees;
+			this.lines = lines;
 			this.texts = Collections.unmodifiableMap(texts);
 			this.entry = entry;
 			this.builtins = builtins;
 		}
 
 		/**
-		 * Return the trees of what runs, which tell the lines not
-		 * compiled, null for tuning or nothing.
+		 * Return what the trees of what runs tell of the lines, without
+		 * the trees; null for tuning or nothing.
 		 */
-		public BuiltTrees trees() {
-			return trees;
+		public BuiltLines lines() {
+			return lines;
 		}
 
 		/** Return the texts of the documents the build was made of. */
@@ -116,7 +116,7 @@ public final class OpenProject {
 		 */
 		public BuiltTrees.Again again(OpenProject project, ProjectPath path,
 				int glesVersion) {
-			if (trees == null) {
+			if (lines == null) {
 				return null;
 			}
 			BuiltTrees.Again run = BuiltTrees.again(preparation, entry,
@@ -1915,6 +1915,9 @@ public final class OpenProject {
 				treesAt = generation;
 				treesOf = snapshot;
 			}
+			// The build keeps what the trees tell, not the trees, which a
+			// reading of the next texts replaces on this thread.
+			BuiltLines told = lines != null ? lines.lines() : null;
 			List<Used> read = new ArrayList<>();
 			if (preparation != null) {
 				for (SourceAssembly.Dependency dependency :
@@ -1939,7 +1942,7 @@ public final class OpenProject {
 				if (generation != this.generation) {
 					if (always) {
 						done.done(new Build(preparation, nothingRuns,
-								generation, lines, snapshot, entry, builtins));
+								generation, told, snapshot, entry, builtins));
 					}
 					return;
 				}
@@ -1948,7 +1951,7 @@ public final class OpenProject {
 				usedFor = entry;
 				changed();
 				done.done(new Build(preparation, nothingRuns, generation,
-						lines, snapshot, entry, builtins));
+						told, snapshot, entry, builtins));
 			});
 		});
 	}

@@ -36,6 +36,7 @@ import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.Tap;
 import de.markusfisch.android.shadereditor.opengl.Tuning;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
+import de.markusfisch.android.shadereditor.project.BuiltLines;
 import de.markusfisch.android.shadereditor.project.BuiltTrees;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.Library;
@@ -420,14 +421,14 @@ public final class ProjectFileManager {
 			// Delivered only for the texts as they are now.
 			ProjectPath at = now.getPath();
 			int gles = glesVersion();
-			BuiltTrees trees = prepared.trees();
+			BuiltLines lines = prepared.lines();
 			Preparation preparation = prepared.preparation();
-			// Only for what the build of these trees reported.
-			BuiltTrees.Located located = trees == null ? null : error ->
+			// Only for what this build reported.
+			BuiltTrees.Located located = lines == null ? null : error ->
 					engine.reported(preparation, error)
-							? trees.located(at, error.line(), gles,
+							? lines.located(at, error.line(), gles,
 							error.isMissingSemicolon()) : null;
-			editor.setBuilt(trees != null ? trees.off(at, gles) : null,
+			editor.setBuilt(lines != null ? lines.off(at, gles) : null,
 					prepared.texts().get(at), prepared.again(project, at, gles),
 					located);
 			if (goesOn && preparation != null) {
