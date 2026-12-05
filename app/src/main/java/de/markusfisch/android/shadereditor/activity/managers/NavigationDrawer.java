@@ -1404,11 +1404,26 @@ public class NavigationDrawer implements ShaderList {
 		Snackbar.make(drawer, message, Snackbar.LENGTH_LONG).show();
 	}
 
+	// As far as needed to show the selected row, with its heading when
+	// both fit, and not at all when the row is in view: pinned a third
+	// down, a short list lost the heading above it off the top.
 	private void scrollToSelected() {
-		int position = adapter(list).getSelectedPosition();
-		if (position > -1) {
-			((LinearLayoutManager) list.getLayoutManager())
-					.scrollToPositionWithOffset(position, list.getHeight() / 3);
+		NavigationAdapter adapter = adapter(list);
+		int position = adapter.getSelectedPosition();
+		if (position < 0) {
+			return;
+		}
+		LinearLayoutManager layout =
+				(LinearLayoutManager) list.getLayoutManager();
+		int first = layout.findFirstCompletelyVisibleItemPosition();
+		int last = layout.findLastCompletelyVisibleItemPosition();
+		int heading = adapter.getHeadingPosition(position);
+		if (first != RecyclerView.NO_POSITION && position < first &&
+				position - heading <= last - first) {
+			layout.scrollToPositionWithOffset(heading, 0);
+		} else if (position < first || position > last) {
+			// Aligned to the nearer edge, as much as it takes.
+			layout.scrollToPosition(position);
 		}
 	}
 

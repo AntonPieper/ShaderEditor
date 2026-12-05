@@ -116,6 +116,16 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		return -1;
 	}
 
+	/** The position of the heading over position, or position. */
+	public int getHeadingPosition(int position) {
+		for (int i = position; i >= 0; --i) {
+			if (items.get(i).row() == null) {
+				return i;
+			}
+		}
+		return position;
+	}
+
 	@Override
 	public int getItemCount() {
 		return empty ? 1 : items.size() + (notice != null ? 1 : 0);
