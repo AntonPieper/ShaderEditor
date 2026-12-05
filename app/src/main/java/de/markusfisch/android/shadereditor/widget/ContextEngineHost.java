@@ -5,6 +5,8 @@ import android.content.Context;
 import android.content.pm.PackageManager;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.View;
+import android.view.ViewTreeObserver;
 
 import androidx.activity.ComponentActivity;
 import androidx.activity.result.ActivityResultLauncher;
@@ -69,7 +71,7 @@ final class ContextEngineHost implements EngineHost {
 				return;
 			}
 			if (!requested.add(permission)) {
-				denied.run();
+				refused(activity, permission, granted, denied);
 				return;
 			}
 			asking.add(permission);
@@ -93,9 +95,37 @@ final class ContextEngineHost implements EngineHost {
 					// within register, before launcher is set.
 					main.post(() -> launcher.get().unregister());
 					asking.remove(permission);
-					(allowed ? granted : denied).run();
+					if (allowed) {
+						granted.run();
+					} else {
+						refused(activity, permission, granted, denied);
+					}
 				}));
 		return launcher.get();
+	}
+
+	// Main thread only. Runs denied, and granted once the window gets
+	// the focus back with the permission granted, as after the user
+	// allowed it in the settings: no other event says so, and a screen
+	// that was only paused, or shares the display, does not start again.
+	private static void refused(@NonNull Activity activity,
+			@NonNull String permission, @NonNull Runnable granted,
+			@NonNull Runnable denied) {
+		denied.run();
+		View decor = activity.getWindow().getDecorView();
+		decor.getViewTreeObserver().addOnWindowFocusChangeListener(
+				new ViewTreeObserver.OnWindowFocusChangeListener() {
+					@Override
+					public void onWindowFocusChanged(boolean hasFocus) {
+						if (hasFocus && ContextCompat.checkSelfPermission(
+								activity, permission) ==
+								PackageManager.PERMISSION_GRANTED) {
+							decor.getViewTreeObserver()
+									.removeOnWindowFocusChangeListener(this);
+							granted.run();
+						}
+					}
+				});
 	}
 
 	@Override

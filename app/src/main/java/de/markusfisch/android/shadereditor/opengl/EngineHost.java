@@ -12,7 +12,9 @@ public interface EngineHost {
 
 	// Asks the user for a missing permission, once while the app runs,
 	// and calls granted or denied on the main thread with the answer;
-	// denied when the user was asked before. Returns false when it is
+	// denied when the user was asked before. After denied, it calls
+	// granted when it sees the permission granted later, as when the
+	// user comes back from the settings. Returns false when it is
 	// missing and this host cannot ask, such as a service without UI.
 	boolean onPermissionNeeded(@NonNull String permission,
 			@NonNull Runnable granted, @NonNull Runnable denied);
