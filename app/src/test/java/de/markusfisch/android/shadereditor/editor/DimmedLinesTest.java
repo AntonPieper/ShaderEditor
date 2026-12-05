@@ -160,7 +160,7 @@ public class DimmedLinesTest {
 	}
 
 	@Test
-	public void dropsAllOnAnEditThatMayChangeThePrograms() {
+	public void makesAllStaleOnAnEditThatMayChangeThePrograms() {
 		for (String[] edit : new String[][]{
 				{"float a = 1.0;", "\n#include \"lib.glsl\""},
 				{"precision mediump float;", "\n#pragma se input \"a.png\""},
@@ -170,20 +170,22 @@ public class DimmedLinesTest {
 			DimmedLines dimmed = dimmed(document);
 			dimmed.set(document.text(), List.of(3, 4));
 			insert(document, edit[0], edit[1]);
-			assertEquals(edit[1], "", marked(dimmed, document)
+			assertEquals(edit[1], 1, asked);
+			// The answer tells every line, above the edit too.
+			assertTrue(dimmed.answer(document.text(), List.of(0)));
+			assertEquals(edit[1], "X", marked(dimmed, document)
 					.replace("_", ""));
-			// Till the next build.
-			insert(document, "#define AA 1", "0");
-			assertEquals(edit[1], 0, asked);
+			assertTrue(dimmed.isOff(0));
 		}
+		// Till the answer, the lines stay as they were.
 		Document document = new Document(Text.of("#include \"lib.glsl\"\n" +
 				"#if 0\nx\n#endif"));
 		DimmedLines dimmed = dimmed(document);
 		dimmed.set(document.text(), List.of(2));
 		insert(document, "lib", "2");
-		assertEquals("____", marked(dimmed, document));
-		assertTrue(dimmed.set(document.text(), List.of(2)));
 		assertEquals("__X_", marked(dimmed, document));
+		assertTrue(dimmed.answer(document.text(), List.of()));
+		assertEquals("____", marked(dimmed, document));
 	}
 
 	@Test

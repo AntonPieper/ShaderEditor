@@ -122,6 +122,22 @@ public interface Knowledge {
 		 */
 		default void read(Runnable heard) {
 		}
+
+		/**
+		 * Ask for the 0-based lines of the text that are not compiled on
+		 * OpenGL ES glesVersion, from the files as they are now; heard
+		 * gets them on the main thread, none where it cannot tell, unless
+		 * a later ask replaced this one. Return false when there is no
+		 * one to ask.
+		 */
+		default boolean off(int glesVersion, Lines heard) {
+			return false;
+		}
+	}
+
+	/** What hears the lines of a text. */
+	interface Lines {
+		void heard(List<Integer> lines);
 	}
 
 	/** Knows nothing. */

@@ -877,37 +877,37 @@ public class OpenProjectTest {
 				BuiltinNames.ALL, List.of(new OpenProject.Replacement(
 						path("main.frag"), at, at + 3, "se_tune0")), done));
 		assertNull(tuned.lines());
-		assertNull(tuned.again(project, path("main.frag"), 3));
 	}
 
-	// A half typed #include reads as nothing: the build and a run again
-	// still tell the lines not compiled of what can be read.
+	// A half typed #include reads as nothing: the build and the lines
+	// asked for after a key still tell the lines not compiled of what can
+	// be read.
 	@Test
 	public void aBrokenIncludeLeavesTheLinesNotCompiled() throws IOException {
 		String text = SHADER.replace("void main", "#include \"lib.glsl\n" +
 				"#if 0\nfloat off;\n#endif\nvoid main");
 		write("main.frag", text);
 		OpenProject project = open();
-		document(project, "main.frag");
+		Document main = document(project, "main.frag");
 		OpenProject.Build build = await(done -> project.prepare(
 				BuiltinNames.ALL, done));
 		ProjectPath at = path("main.frag");
 		assertNull(build.preparation().plan());
 		assertEquals(List.of(5), build.lines().off(at, 3));
-		BuiltTrees.Again again = build.again(project, at, 3);
-		assertEquals(List.of(6), again.off(text.replace("#if 0",
-				"// x\n#if 0")));
-		assertEquals(List.of(), again.off(text.replace("#if 0", "#if 1")));
+		edit(project, main, text.replace("#if 0", "// x\n#if 0"));
+		assertEquals(List.of(6), off(project, "main.frag", 3));
+		edit(project, main, text.replace("#if 0", "#if 1"));
+		assertEquals(List.of(), off(project, "main.frag", 3));
 		// Not where another line fails.
-		assertEquals(List.of(), again.off(text.replace("#endif", "")));
+		edit(project, main, text.replace("#endif", ""));
+		assertEquals(List.of(), off(project, "main.frag", 3));
 	}
 
-	// A run again after a key holds while the other documents have the
-	// texts the build read, also after a second edit of one that is
+	// The lines asked for after a key are of the texts as they are: an
+	// include edited after the build counts, also a second edit of it
 	// unsaved already, which the project's listener does not tell.
 	@Test
-	public void aRunAgainHoldsWhileTheOtherDocumentsHaveTheTextsRead()
-			throws IOException {
+	public void anIncludeEditedAfterTheBuildCounts() throws IOException {
 		write("lib.glsl", "#define QUALITY 2\n");
 		write("main.frag", SHADER.replace("void main",
 				"#include \"lib.glsl\"\n#ifdef QUALITY\nfloat on;\n" +
@@ -918,10 +918,64 @@ public class OpenProjectTest {
 		lib.replace(0, 0, Text.of("// one\n"));
 		OpenProject.Build build = await(done -> project.prepare(
 				BuiltinNames.ALL, done));
-		BuiltTrees.Again again = build.again(project, path("main.frag"), 3);
-		assertTrue(again.holds());
-		lib.replace(0, 0, Text.of("// two\n"));
-		assertFalse(again.holds());
+		assertEquals(List.of(7), build.lines().off(path("main.frag"), 3));
+		edit(project, lib, "// none\n");
+		assertFalse(build.holds(project, path("main.frag")));
+		assertEquals(List.of(5), off(project, "main.frag", 3));
+		edit(project, lib, "#define QUALITY 1\n");
+		assertEquals(List.of(7), off(project, "main.frag", 3));
+	}
+
+	// Without a build, as in manual run mode before a Run, a key on a
+	// directive line is answered from the texts, for the OpenGL ES
+	// version asked: ES 2.0 compiles no program of ES 3.00.
+	@Test
+	public void aDirectiveLineEditedWithoutABuildIsAnswered()
+			throws IOException {
+		String text = SHADER.replace("void main", "#define AA 1\n" +
+				"#if AA > 1\nfloat off;\n#endif\nvoid main");
+		write("main.frag", text);
+		OpenProject project = open();
+		Document main = shown(project, "main.frag");
+		edit(project, main, text.replace("AA 1", "AA 2"));
+		assertEquals(List.of(), off(project, "main.frag", 3));
+		edit(project, main, text);
+		assertEquals(List.of(5), off(project, "main.frag", 3));
+		assertEquals(List.of(), off(project, "main.frag", 2));
+	}
+
+	// A key on a directive line, then the scope reading after the
+	// analysis, both asked before the worker runs: the reading takes the
+	// trees the ask read, so the texts are prepared and read once.
+	@Test
+	public void aKeyOnADirectiveAndTheReadingAfterItReadOnce()
+			throws IOException {
+		write("lib.glsl", "#define QUALITY 2\nfloat noise;\n");
+		String text = SHADER.replace("void main", "#include \"lib.glsl\"\n" +
+				"#define AA 1\n#if AA > QUALITY\nfloat off;\n#endif\n" +
+				"void main");
+		write("main.frag", text);
+		FailingFiles files = new FailingFiles(new DirectoryProjectFiles(root));
+		OpenProject project = open(files);
+		Document main = shown(project, "main.frag");
+		Knowledge.Scope scope = scope(project, "main.frag");
+		read(scope);
+		files.read.clear();
+		edit(project, main, text.replace("AA 1", "AA 3"));
+		List<List<Integer>> told = new ArrayList<>();
+		assertTrue(scope.off(3, told::add));
+		scope.read(() -> {
+		});
+		settle();
+		assertEquals(List.of(List.of()), told);
+		assertEquals(List.of("QUALITY", "noise"), scope.names());
+		assertEquals(1, Collections.frequency(files.read, path("lib.glsl")));
+		// One ask replaces the one before it.
+		edit(project, main, text);
+		assertTrue(scope.off(3, told::add));
+		assertTrue(scope.off(3, told::add));
+		settle();
+		assertEquals(List.of(List.of(), List.of(6)), told);
 	}
 
 	// What a build tells of a file holds while every other document has
@@ -944,8 +998,8 @@ public class OpenProjectTest {
 		assertTrue(build.holds(project, at));
 		assertSame(pass.text(), build.texts().get(at));
 		assertEquals(List.of(4), build.lines().off(at, 3));
-		assertEquals(List.of(), build.again(project, at, 3).off(
-				text.replace("#if 0", "#if 1")));
+		edit(project, pass, text.replace("#if 0", "#if 1"));
+		assertEquals(List.of(), off(project, "pass.frag", 3));
 		// Its own text the editor checks; any other drops it.
 		pass.replace(0, 0, Text.of("// x\n"));
 		assertTrue(build.holds(project, at));
@@ -5092,6 +5146,11 @@ public class OpenProjectTest {
 		return await(project::refresh);
 	}
 
+	private List<Integer> off(OpenProject project, String path, int gles) {
+		return await(done -> project.offLines(BuiltinNames.ALL, path(path),
+				gles, done));
+	}
+
 	private static Knowledge.Scope scope(OpenProject project, String path) {
 		return project.scope(path(path), BuiltinNames.ALL);
 	}
@@ -5175,6 +5234,7 @@ public class OpenProjectTest {
 	private static final class FailingFiles implements ProjectFiles {
 		private final ProjectFiles files;
 		private final List<ProjectPath> listed = new ArrayList<>();
+		private final List<ProjectPath> read = new ArrayList<>();
 		private ProjectPath failing;
 		private int forgotten;
 
@@ -5184,6 +5244,7 @@ public class OpenProjectTest {
 
 		@Override
 		public Read read(ProjectPath path) {
+			read.add(path);
 			return files.read(path);
 		}
 

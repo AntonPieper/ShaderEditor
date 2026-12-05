@@ -6,6 +6,7 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.editor.DimmedLines;
@@ -87,24 +88,20 @@ public class OffLinesTest {
 		files.put("lib.glsl", "#define QUALITY 2\n");
 		files.put("main.frag", SWITCHED);
 		Preparation preparation = prepared(files);
-		BuiltTrees.Again again = BuiltTrees.again(preparation, MAIN,
-				BuiltinNames.ALL, MAIN, 3);
 		Document document = new Document(Text.of(SWITCHED));
 		DimmedLines dimmed = new DimmedLines(document, () -> asked = true);
 		assertTrue(dimmed.set(document.text(),
 				BuiltTrees.of(preparation.plan(), null).off(MAIN, 3)));
 		assertEquals("______X______X___", marked(dimmed, document));
-		// What the build read is read from its copy, not from storage.
-		files.delete(LIB);
 		int at = SWITCHED.indexOf("AA 1") + 3;
 		document.replace(at, at + 1, Text.of("2"));
 		// Till the answer, all is as the build left it.
 		assertTrue(asked);
 		assertEquals("______X______X___", marked(dimmed, document));
-		List<Integer> off = again.off(document.text().toString());
+		List<Integer> off = off(files, MAIN, MAIN, document.text().toString(),
+				3);
 		assertTrue(dimmed.answer(document.text(), off));
 		assertEquals("________X____X___", marked(dimmed, document));
-		files.put("lib.glsl", "#define QUALITY 2\n");
 		files.put("main.frag", document.text().toString());
 		assertEquals(BuiltTrees.of(prepared(files).plan(), null)
 				.off(MAIN, 3), off);
@@ -123,9 +120,8 @@ public class OffLinesTest {
 		document.replace(0, 0, Text.of("// note\n"));
 		assertTrue(asked);
 		assertEquals("_______X______X___", marked(dimmed, document));
-		assertTrue(dimmed.answer(document.text(), BuiltTrees.again(preparation,
-				MAIN, BuiltinNames.ALL, MAIN, 3).off(document.text()
-				.toString())));
+		assertTrue(dimmed.answer(document.text(), off(files, MAIN, MAIN,
+				document.text().toString(), 3)));
 		assertEquals("_______X______X___", marked(dimmed, document));
 	}
 
@@ -134,13 +130,11 @@ public class OffLinesTest {
 		MemoryProjectFiles files = new MemoryProjectFiles();
 		files.put("lib.glsl", "#define QUALITY 2\n");
 		files.put("main.frag", SWITCHED);
-		BuiltTrees.Again again = BuiltTrees.again(prepared(files), MAIN,
-				BuiltinNames.ALL, LIB, 3);
-		assertEquals(List.of(), again.off("#if 0\nx\n#endif\n"));
+		assertEquals(List.of(), off(files, MAIN, LIB, "#if 0\nx\n#endif\n",
+				3));
 		// Nor a text that does not prepare.
-		assertFalse(BuiltTrees.again(prepared(files), MAIN, BuiltinNames.ALL,
-				MAIN, 3).off(SWITCHED.replace("#endif", "")).iterator()
-				.hasNext());
+		assertFalse(off(files, MAIN, MAIN, SWITCHED.replace("#endif", ""), 3)
+				.iterator().hasNext());
 	}
 
 	// OpenGL ES 2.0 refuses a program of GLSL ES 3.00 before compiling
@@ -164,10 +158,25 @@ public class OffLinesTest {
 		assertEquals(List.of(), built.off(a, 2));
 		assertEquals(List.of(4), built.off(MAIN, 2));
 		String edited = pass.replace("#if 0", "#if 1 - 1");
-		assertEquals(List.of(), BuiltTrees.again(preparation, MAIN,
-				BuiltinNames.ALL, a, 2).off(edited));
-		assertEquals(List.of(5), BuiltTrees.again(preparation, MAIN,
-				BuiltinNames.ALL, a, 3).off(edited));
+		assertEquals(List.of(), off(files, MAIN, a, edited, 2));
+		assertEquals(List.of(5), off(files, MAIN, a, edited, 3));
+	}
+
+	// The lines of path not compiled on OpenGL ES gles where path has text
+	// and the other files are as files has them, as the project reads
+	// them after a key (OpenProject.offLines): the programs a build dims
+	// from, read into trees.
+	static List<Integer> off(ProjectFiles files, ProjectPath entry,
+			ProjectPath path, String text, int gles) {
+		ProjectFiles edited = p -> p.equals(path)
+				? new ProjectFiles.Content(
+						text.getBytes(StandardCharsets.UTF_8), "edited")
+				: files.read(p);
+		List<RenderPlan.Program> programs = Preparation.prepare(edited, entry,
+				ProjectLimits.DEFAULT, BuiltinNames.ALL).offLinesOf(edited,
+				entry, ProjectLimits.DEFAULT, BuiltinNames.ALL);
+		return programs == null ? List.of()
+				: BuiltTrees.of(programs, null).off(path, gles);
 	}
 
 	private static Preparation prepared(MemoryProjectFiles files) {

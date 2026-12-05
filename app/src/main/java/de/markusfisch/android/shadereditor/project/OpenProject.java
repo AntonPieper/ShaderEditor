@@ -76,20 +76,15 @@ public final class OpenProject {
 		private final int generation;
 		private final BuiltLines lines;
 		private final Map<ProjectPath, Text> texts;
-		private final ProjectPath entry;
-		private final Builtins builtins;
 
 		private Build(Preparation preparation,
 				List<ProjectDiagnostic> nothingRuns, int generation,
-				BuiltLines lines, Map<ProjectPath, Text> texts,
-				ProjectPath entry, Builtins builtins) {
+				BuiltLines lines, Map<ProjectPath, Text> texts) {
 			this.preparation = preparation;
 			this.nothingRuns = nothingRuns;
 			this.generation = generation;
 			this.lines = lines;
 			this.texts = Collections.unmodifiableMap(texts);
-			this.entry = entry;
-			this.builtins = builtins;
 		}
 
 		/**
@@ -103,30 +98,6 @@ public final class OpenProject {
 		/** Return the texts of the documents the build was made of. */
 		public Map<ProjectPath, Text> texts() {
 			return texts;
-		}
-
-		/**
-		 * See BuiltTrees.again; null when it tells no lines. It holds while
-		 * this build does for path in project.
-		 */
-		public BuiltTrees.Again again(OpenProject project, ProjectPath path,
-				int glesVersion) {
-			if (lines == null) {
-				return null;
-			}
-			BuiltTrees.Again run = BuiltTrees.again(preparation, entry,
-					builtins, path, glesVersion);
-			return new BuiltTrees.Again() {
-				@Override
-				public List<Integer> off(String text) {
-					return run.off(text);
-				}
-
-				@Override
-				public boolean holds() {
-					return Build.this.holds(project, path);
-				}
-			};
 		}
 
 		/**
@@ -410,6 +381,8 @@ public final class OpenProject {
 	private Runnable reading = () -> {
 	};
 	private volatile int readings;
+	// How many asks for the lines not compiled were made.
+	private volatile int offAsks;
 	// See wayBack().
 	private Object wayBack;
 	// The lines of the last build of what runs that name its files.
@@ -1859,7 +1832,7 @@ public final class OpenProject {
 								ProjectDiagnostic.Severity.ERROR,
 								"not open in the editor",
 								replacement.path(), 0)),
-						generation, null, Map.of(), null, builtins)));
+						generation, null, Map.of())));
 				return;
 			}
 			snapshot.put(replacement.path(), text.replace(
@@ -1884,16 +1857,9 @@ public final class OpenProject {
 			// Off the main thread, as it reads every program once more;
 			// Definition reads them as long as the texts are these. The
 			// programs are the build's, which it keeps.
-			List<RenderPlan.Program> programs = preparation == null ||
-					temporary ? null : preparation.offLinesOf(edited, entry,
-					ProjectLimits.DEFAULT, builtins);
-			BuiltTrees lines = programs != null
-					? BuiltTrees.of(programs, trees, true) : null;
-			if (lines != null) {
-				trees = lines;
-				treesAt = generation;
-				treesOf = snapshot;
-			}
+			BuiltTrees lines = preparation == null || temporary ? null
+					: offTrees(preparation, edited, entry, builtins,
+					generation);
 			// The build keeps what the trees tell, not the trees, which a
 			// reading of the next texts replaces on this thread.
 			BuiltLines told = lines != null ? lines.lines() : null;
@@ -1921,7 +1887,7 @@ public final class OpenProject {
 				if (generation != this.generation) {
 					if (always) {
 						done.done(new Build(preparation, nothingRuns,
-								generation, told, snapshot, entry, builtins));
+								generation, told, snapshot));
 					}
 					return;
 				}
@@ -1930,7 +1896,7 @@ public final class OpenProject {
 				usedFor = entry;
 				changed();
 				done.done(new Build(preparation, nothingRuns, generation,
-						told, snapshot, entry, builtins));
+						told, snapshot));
 			});
 		});
 	}
@@ -2085,6 +2051,48 @@ public final class OpenProject {
 			treesOf = edited.snapshot;
 		}
 		return trees;
+	}
+
+	// The trees that tell the lines not compiled of prepared, the build
+	// of entry from edited at generation, which become the trees of the
+	// project; null where it tells none (Preparation.offLinesOf).
+	private BuiltTrees offTrees(Preparation prepared, Edited edited,
+			ProjectPath entry, Builtins builtins, int generation) {
+		List<RenderPlan.Program> programs = prepared.offLinesOf(edited,
+				entry, ProjectLimits.DEFAULT, builtins);
+		if (programs == null) {
+			return null;
+		}
+		trees = BuiltTrees.of(programs, trees, true);
+		treesAt = generation;
+		treesOf = edited.snapshot;
+		return trees;
+	}
+
+	/**
+	 * Tell done the 0-based lines of path that what runs does not
+	 * compile on OpenGL ES glesVersion, read from the texts as they are
+	 * now as a build reads them, none where it cannot tell. It reads on
+	 * the worker into the trees the scope and Go to definition read; an
+	 * ask made later makes this one end before it reads.
+	 */
+	public void offLines(Builtins builtins, ProjectPath path,
+			int glesVersion, Callback<List<Integer>> done) {
+		int asked = ++offAsks;
+		int generation = this.generation;
+		ProjectPath entry = running;
+		Edited edited = new Edited(snapshot(), journaled());
+		worker.execute(() -> {
+			if (asked != offAsks) {
+				return;
+			}
+			BuiltTrees read = entry == null ? null : offTrees(
+					Preparation.prepare(edited, entry, ProjectLimits.DEFAULT,
+							builtins), edited, entry, builtins, generation);
+			List<Integer> off = read != null
+					? read.off(path, glesVersion) : List.of();
+			main.execute(() -> done.done(off));
+		});
 	}
 
 	/**
@@ -2260,6 +2268,12 @@ public final class OpenProject {
 					}
 				};
 				reading.run();
+			}
+
+			@Override
+			public boolean off(int glesVersion, Knowledge.Lines heard) {
+				offLines(builtins, path(), glesVersion, heard::heard);
+				return true;
 			}
 		};
 	}
