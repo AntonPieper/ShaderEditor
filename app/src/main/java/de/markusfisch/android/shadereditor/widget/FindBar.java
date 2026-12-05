@@ -41,22 +41,14 @@ import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 
 /**
- * Find in the file shown, in the toolbar's place: a query, the matches
- * of it in the code, and the one the selection is on. What it shows is
- * one {@link State}, changed only through set(), which renders it. The
- * matches are counted off the main thread for the whole text, and a
- * newer query or edit cancels the count; the lines on screen mark their
- * own matches as they are drawn. Closed, it listens to nothing, so
- * typing in the code costs it nothing.
+ * Find in the file shown, in the toolbar's place. What it shows is one
+ * {@link State}, changed only through set(). The matches are counted off
+ * the main thread, and a newer query or edit cancels the count. Closed, it
+ * listens to nothing, so typing in the code costs it nothing.
  */
 public class FindBar extends LinearLayout {
-	/**
-	 * What Find is: whether it is open, whether the row that replaces
-	 * shows, the query with its options, the matches counted in the text
-	 * shown, or null while they are counted, and where the current match
-	 * starts: -1 for none, and {@link Search#UNKNOWN} while it is looked
-	 * for with the count.
-	 */
+	// matches is null while they are counted; current is -1 for none and
+	// Search.UNKNOWN while the count looks for it.
 	record State(boolean open, boolean replacing,
 			@NonNull Search.Query query, @Nullable Search.Matches matches,
 			int current) {
@@ -71,7 +63,7 @@ public class FindBar extends LinearLayout {
 	private static final String QUERY = "find_query";
 	private static final String MATCH_CASE = "find_match_case";
 	private static final String WHOLE_WORD = "find_whole_word";
-	// Typing that pauses this long, in milliseconds, hears the count.
+	// In milliseconds.
 	private static final long SAY_COUNT_DELAY = 1000;
 	private static final String REPLACING = "find_replacing";
 	private static final String REPLACEMENT = "find_replacement";
@@ -104,8 +96,7 @@ public class FindBar extends LinearLayout {
 	@Nullable
 	private ViewTreeObserver.OnGlobalLayoutListener menuWaits;
 	private View replaceRow;
-	// Where the row that replaces starts under the find row: under the
-	// field.
+	// Aligns the replace row with the field when it is under it.
 	private int replaceIndent;
 	private TextView count;
 	private View previous;
@@ -204,7 +195,6 @@ public class FindBar extends LinearLayout {
 		});
 	}
 
-	// Escape closes, from either field.
 	@Override
 	public boolean dispatchKeyEvent(KeyEvent event) {
 		if (event.getKeyCode() == KeyEvent.KEYCODE_ESCAPE && state.open()) {
@@ -216,20 +206,15 @@ public class FindBar extends LinearLayout {
 		return super.dispatchKeyEvent(event);
 	}
 
-	/** Return whether Find is open. */
 	public boolean isOpen() {
 		return state.open();
 	}
 
-	/** Return whether the row that replaces shows. */
 	public boolean isReplacing() {
 		return state.replacing();
 	}
 
-	/**
-	 * Return the measured height with the rows one under the other,
-	 * whether they are or not.
-	 */
+	// As if the rows were one under the other.
 	public int stackedHeight() {
 		return getPaddingTop() + getPaddingBottom() +
 				row.getMeasuredHeight() + (replaceRow.getVisibility() == GONE
@@ -237,11 +222,8 @@ public class FindBar extends LinearLayout {
 				: replaceRow.getMeasuredHeight());
 	}
 
-	/**
-	 * Put the row that replaces beside the find row, where it takes
-	 * half the width and no indent, or under it, aligned with the field;
-	 * return whether that changed.
-	 */
+	// Beside, the replace row takes half the width and no indent; under,
+	// it is aligned with the field. Returns whether that changed.
 	public boolean setOneRow(boolean oneRow) {
 		if (oneRow == (getOrientation() == HORIZONTAL)) {
 			return false;
@@ -259,15 +241,11 @@ public class FindBar extends LinearLayout {
 		return true;
 	}
 
-	/** Run changed whenever Find opens or closes; none for null. */
 	public void setOnOpenChanged(@Nullable Runnable changed) {
 		openChanged = changed;
 	}
 
-	/**
-	 * Put what is typed into state while Find is open, so that a screen
-	 * made again opens it as it was; see {@link #restore}.
-	 */
+	// So that a screen made again opens Find as it was.
 	public void save(@NonNull Bundle state) {
 		if (this.state.open()) {
 			state.putString(QUERY, field.getText().toString());
@@ -278,12 +256,10 @@ public class FindBar extends LinearLayout {
 		}
 	}
 
-	/** Return whether state was saved while Find was open. */
 	public static boolean wasOpen(@Nullable Bundle state) {
 		return state != null && state.containsKey(QUERY);
 	}
 
-	/** Open as save left Find, in place of toolbar over code. */
 	public void restore(@NonNull Bundle state, @NonNull CodeView code,
 			@NonNull View toolbar) {
 		matchCase = state.getBoolean(MATCH_CASE);
@@ -295,7 +271,6 @@ public class FindBar extends LinearLayout {
 		}
 	}
 
-	/** Show the row that replaces, and give its field the focus. */
 	public void showReplace() {
 		if (state.open() && !state.replacing()) {
 			set(new State(true, true, state.query(), state.matches(),
@@ -312,11 +287,8 @@ public class FindBar extends LinearLayout {
 		super.onDetachedFromWindow();
 	}
 
-	/**
-	 * Open in the place of toolbar, finding in what code shows: with the
-	 * selection when it is short and in one line, a name as a whole
-	 * word, else with the query of the last time. Open, take the focus.
-	 */
+	// Starts with the selection when it is short and in one line, a name
+	// as a whole word; else with the last query.
 	public void open(@NonNull CodeView code, @NonNull View toolbar) {
 		open(code, toolbar, null);
 	}
@@ -364,10 +336,7 @@ public class FindBar extends LinearLayout {
 		}
 	}
 
-	/**
-	 * Close and give the toolbar its place back; the current match stays
-	 * selected in the code, which takes the focus.
-	 */
+	// The current match stays selected in the code, which takes the focus.
 	public void close() {
 		if (!state.open()) {
 			return;
@@ -400,7 +369,6 @@ public class FindBar extends LinearLayout {
 		render();
 	}
 
-	// Shows state: the count, the arrows and the marks in the code.
 	private void render() {
 		if (code != null) {
 			code.setFound(state.open() ? state.query() : Search.Query.NONE);
@@ -488,8 +456,7 @@ public class FindBar extends LinearLayout {
 		count();
 	}
 
-	// Counts the matches of the query in the text as it is now, off the
-	// main thread; a newer count drops this one.
+	// Off the main thread; a newer count drops this one.
 	private void count() {
 		if (document == null || state.query().isEmpty()) {
 			return;
@@ -527,7 +494,6 @@ public class FindBar extends LinearLayout {
 		}
 	}
 
-	// Goes to the next match after the selection, or the one before it.
 	private void step(boolean forward) {
 		if (document == null || state.query().isEmpty()) {
 			return;
@@ -564,8 +530,7 @@ public class FindBar extends LinearLayout {
 		}
 	}
 
-	// Replaces the current match, as one step of undo, and goes to the
-	// next; without a current match, it goes to the next first.
+	// One step of undo. Without a current match, it only goes to the next.
 	private void replace() {
 		if (document == null || state.query().isEmpty()) {
 			return;
@@ -720,7 +685,6 @@ public class FindBar extends LinearLayout {
 		return entries * entry + 16 * dp <= room;
 	}
 
-	// The toolbar's error button while it shows, or null.
 	@Nullable
 	private View errorsButton() {
 		View errors = toolbar != null
@@ -867,8 +831,7 @@ public class FindBar extends LinearLayout {
 		}
 	}
 
-	// Whether s is a name of GLSL: a letter or _, then letters, digits
-	// and _.
+	// A letter or _, then letters, digits and _.
 	private static boolean isName(@NonNull String s) {
 		for (int i = 0, length = s.length(); i < length; ++i) {
 			char c = s.charAt(i);

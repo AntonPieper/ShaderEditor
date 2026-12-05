@@ -383,10 +383,7 @@ public final class BuiltTrees implements BuiltLines {
 		return false;
 	}
 
-	/**
-	 * Return what the name means that is written in a 0-based line of
-	 * file at column.
-	 */
+	// line and column count from 0.
 	public Definition definition(ProjectPath file, int line, int column) {
 		Told told = new Told();
 		for (Program program : programs) {
@@ -462,24 +459,22 @@ public final class BuiltTrees implements BuiltLines {
 	}
 
 	/**
-	 * Return what the names written at places mean in the programs of
-	 * builds, read in one pass over each program for each word the
-	 * places spell, and what a rename of the name at places[anchor]
-	 * changes. A place no program compiles is NOT_COMPILED; one in a
-	 * file a program compiles where it reads no name as the place has
-	 * it is NO_NAME, as in a comment.
+	 * What the names written at places mean in the programs of builds,
+	 * read in one pass over each program per word the places spell, and
+	 * what a rename of the name at places[anchor] changes. A place no
+	 * program compiles is NOT_COMPILED; one where a compiled file reads
+	 * no name as the place has it, as in a comment, is NO_NAME.
 	 *
 	 * The rename is a class of declarations: those the name at anchor
-	 * means, and every one a name means together with one of them, as
-	 * a name in a macro's text that means two, or a place that means
-	 * one thing in one program and another in another. It changes
-	 * every place where a program compiles a name that means one of
-	 * them, and the declarations. It changes none if one of those is
-	 * not one of places, or not written there as one name; if one may
-	 * mean something else as well, or cannot be told; if a name of the
-	 * word anywhere is a guess, as in an arm an #if the device decides
-	 * may compile; or if the name is one of uniforms, the app's, and a
-	 * declaration is global.
+	 * means, and every one a name means together with one of them, as a
+	 * name in a macro's text that means two, or a place that means one
+	 * thing in one program and another in another. It changes every
+	 * compiled name that means one of them, and the declarations. It
+	 * changes none if one of those is not one of places, or not written
+	 * there as one name; if one may mean something else as well, or
+	 * cannot be told; if a name of the word anywhere is a guess, as in an
+	 * arm that an #if the device decides may compile; or if the name is
+	 * one of the app's uniforms and a declaration is global.
 	 */
 	public static Uses uses(List<BuiltTrees> builds, List<Place> places,
 			int anchor, Set<String> uniforms) {

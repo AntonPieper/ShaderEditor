@@ -45,21 +45,12 @@ import de.markusfisch.android.shadereditor.syntax.Knowledge;
  * number goes to that line, and Enter takes the first row.
  */
 public final class GoToSheet {
-	/** Goes to a row the user chose. */
 	public interface Go {
 		void go(@NonNull Row row);
 	}
 
-	/**
-	 * A row: a declaration, the path of an included file over its
-	 * declarations, or a line.
-	 *
-	 * @param file       the path of an included file, null for this one
-	 * @param name       the name, the path of a heading, or a line's text
-	 * @param parameters the parameters of a function or a macro in
-	 *                   parentheses, else ""
-	 * @param line       the line, from 0; -1 when it is not known
-	 */
+	// A declaration, an included file's path over its declarations, or a
+	// line. file is null for this one; line is from 0, -1 when not known.
 	public record Row(@NonNull Kind kind, @Nullable String file,
 			@NonNull String name, @NonNull String parameters, int line) {
 		public enum Kind {DECLARATION, HEADING, LINE}
@@ -162,15 +153,10 @@ public final class GoToSheet {
 		dialog.show();
 	}
 
-	/**
-	 * Return what Go to lists for a file of text that knows known and
-	 * sees scope: its declarations in its order, as the programs that
-	 * compile it with the files around it compile them where scope
-	 * tells, else as known tells, then each included
-	 * file's under its path, from folder when the file is in it, the
-	 * paths in order, each file's declarations by their lines. A macro
-	 * that stands for nothing, as an include guard, is not listed.
-	 */
+	// The file's declarations as the programs that compile it see them
+	// where scope tells, else as known tells; then each included file's,
+	// paths in order. A macro that stands for nothing, as an include
+	// guard, is not listed.
 	@NonNull
 	public static List<Row> outline(@NonNull Knowledge known,
 			@NonNull Text text, @NonNull Knowledge.Scope scope,
@@ -211,11 +197,8 @@ public final class GoToSheet {
 		return rows;
 	}
 
-	/**
-	 * Return the rows of outline for typed: all for nothing, the one
-	 * line of a number, else in each file first the names that start
-	 * with it, then those that contain it, in any case.
-	 */
+	// A number gives its one line; else, in each file, names that start
+	// with typed come before those that contain it, in any case.
 	@NonNull
 	public static List<Row> narrow(@NonNull List<Row> outline,
 			@NonNull String typed, @NonNull Text text) {
@@ -278,7 +261,6 @@ public final class GoToSheet {
 				parameters, line);
 	}
 
-	// Whether symbol is a macro that stands for nothing.
 	private static boolean isFlag(@NonNull Knowledge.Symbol symbol) {
 		return symbol.kind() == Knowledge.Kind.MACRO &&
 				symbol.detail().trim().endsWith(symbol.name());
@@ -312,7 +294,6 @@ public final class GoToSheet {
 			this.go = go;
 		}
 
-		// The rows of rows, of which typed narrowed them.
 		@SuppressLint("NotifyDataSetChanged")
 		private void show(@NonNull List<Row> rows, @NonNull String typed) {
 			this.rows = rows;

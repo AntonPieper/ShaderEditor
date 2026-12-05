@@ -219,7 +219,6 @@ public final class WordPlaces {
 		return in;
 	}
 
-	// The first of inScope, or null.
 	public static Place firstInScope(List<Place> places, String shown,
 			Function function, Set<String> connected) {
 		List<Place> in = inScope(places, shown, function, connected);
