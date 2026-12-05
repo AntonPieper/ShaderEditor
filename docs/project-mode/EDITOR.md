@@ -223,13 +223,13 @@ One rule cannot hold line by line: the lexer turns a name into a type when anoth
 
 **Outline, completion, diagnostics.** These attach to the document, not to the view:
 
-- **`Analysis`** runs on one background thread. A short time after the last change (50 ms, not the one-second update delay) it takes the current `Text` and computes what needs the whole file: `GlslLexer.lex`, `Outline.of`, and from them the declared names, the declared type names and the insertion points for Add uniform. The result carries the revision it was made for. Since stage 4 the type names (and the one-word macros painted as their word) come from the file's syntax tree, which the analysis keeps and edits from one run to the next (`Syntax.names`). Since stage 4's PR 4 the outline, Look up's declarations and the include links come from that tree too (`GlslKnowledge`, LANGUAGE.md 9.12): the analysis reads the text once, and keeps no budget of symbols.
+- **`Analysis`** runs on one background thread. A short time after the last change (50 ms, not the one-second update delay) it takes the current `Text` and reads it once into the file's syntax tree, which it keeps and edits from one run to the next (`Syntax.names`). From that tree come the declared type names and the one-word macros painted as their word (`Syntax.Names.colours`), and the outline, Look up's declarations and the include links (`Syntax.knowledge`, `GlslKnowledge`, LANGUAGE.md 9.12); it keeps no budget of symbols. Add uniform finds its insertion point in the text itself (`Analysis.uniformLineEnd`). The result carries the revision it was made for.
 - **Declared type names** reach colour as a set of names, not as positions: `LineStyles` paints an identifier as a type if its text is in the set. Names stay valid while the user types, positions would not.
 - **Completion** is computed on the main thread at once, from the tokens of the caret's line (always current) and the names of the last analysis (possibly one keystroke old). Today completions wait for a tokenization of the whole file.
 - **Diagnostics** carry a file and a line. `LineMarks` holds them per document and moves them when lines are inserted or removed above them, which is what the background-colour spans do implicitly today. The view draws a mark as a background over the whole line.
 - **The seam for other file types** stays the one LANGUAGE.md proposed, with one method added: a `Syntax` offers `lex(text)`, `lexLine(...)` and `complete(...)`. A file that is not GLSL gets a syntax that returns no tokens.
 
-The existing whole-text types (`Tokens`, `Outline`, `GlslCompletion`) stay as they are. `TokenDiff` and `EditedRange`, which exist to repair colour spans, are no longer needed and go with the old widget.
+The whole-text types `Tokens` and `GlslCompletion` stay as they are; `Outline` is gone, and the syntax tree answers what it did. `TokenDiff` and `EditedRange`, which exist to repair colour spans, are no longer needed and go with the old widget.
 
 ### 4.4 Layout and drawing
 
