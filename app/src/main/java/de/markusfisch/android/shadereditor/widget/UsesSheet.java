@@ -4,6 +4,8 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.res.Resources;
 import android.graphics.Typeface;
+import android.os.Looper;
+import android.os.MessageQueue;
 import android.os.Parcelable;
 import android.text.Editable;
 import android.text.SpannableStringBuilder;
@@ -41,12 +43,14 @@ import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.textfield.TextInputLayout;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Queue;
 import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
@@ -168,6 +172,7 @@ public final class UsesSheet {
 	private boolean renameFirst;
 	@Nullable
 	private State restoring;
+	private final MessageQueue.IdleHandler makeBoxes = this::makeBox;
 
 	// The sheet gives its content a parent only once it is set.
 	@SuppressLint("InflateParams")
@@ -202,6 +207,13 @@ public final class UsesSheet {
 		adapter = new Adapter(font, MaterialColors.getColor(view,
 				androidx.appcompat.R.attr.colorPrimary), this::countTicked);
 		list.setAdapter(adapter);
+		// Renaming lists the rows again, and all go to the pool: kept
+		// there, they keep their boxes.
+		list.getRecycledViewPool().setMaxRecycledViews(Adapter.PLACE, 64);
+		dialog.setOnShowListener(d -> {
+			Looper.myQueue().removeIdleHandler(makeBoxes);
+			Looper.myQueue().addIdleHandler(makeBoxes);
+		});
 		// The code is cut to the width there is.
 		list.addOnLayoutChangeListener((v, left, top, right, bottom,
 				oldLeft, oldTop, oldRight, oldBottom) -> {
@@ -374,6 +386,25 @@ public final class UsesSheet {
 			word.post(() -> word.performAccessibilityAction(
 					AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null));
 		}
+	}
+
+	// While the sheet is shown, makes the box of a row that has none,
+	// hidden, so that Rename finds it made: a box is slow to make. One
+	// per idle main thread, and none while the list scrolls.
+	private boolean makeBox() {
+		View row;
+		if (content != null && content.renamable() &&
+				list.getScrollState() == RecyclerView.SCROLL_STATE_IDLE &&
+				(row = adapter.boxless.poll()) != null) {
+			ViewStub stub = row.findViewById(R.id.use_tick_stub);
+			if (stub != null) {
+				stub.inflate().setVisibility(View.GONE);
+			}
+			// A message, after which the thread is idle again.
+			list.post(() -> {
+			});
+		}
+		return dialog.isShowing();
 	}
 
 	/**
@@ -659,6 +690,8 @@ public final class UsesSheet {
 		private final Set<WordPlaces.Place> ticked = new HashSet<>();
 		private final Set<Group.Kind> unfolded = EnumSet.noneOf(
 				Group.Kind.class);
+		// Place rows made, on screen or not, that may have no box yet.
+		private final Queue<View> boxless = new ArrayDeque<>();
 		private final Typeface font;
 		private final int accent;
 		private final Runnable tickedChanged;
@@ -756,6 +789,7 @@ public final class UsesSheet {
 			if (type == PLACE) {
 				((TextView) view.findViewById(R.id.use_code))
 						.setTypeface(font);
+				boxless.add(view);
 			}
 			return new RecyclerView.ViewHolder(view) {
 			};
