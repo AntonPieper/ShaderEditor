@@ -615,6 +615,53 @@ public class OpenProjectTest {
 		}
 	}
 
+	// Go to lists the arm of an #if that is compiled with what an
+	// include defines, as the dims show it, from the file's own
+	// programs and from those of what runs, each name on its line.
+	@Test
+	public void goToListsTheArmsThatAreCompiled() throws IOException {
+		String main = """
+				precision mediump float;
+				#include "lib.glsl"
+				#if 0
+				float zero;
+				#endif
+				#if LIBV > 1
+				float big;
+				#else
+				float small;
+				#endif
+				void main() {
+					gl_FragColor = vec4(libShade(gl_FragCoord.xy));
+				}
+				""";
+		write("main.frag", main);
+		write("lib.glsl", "#define LIBV 2\n" +
+				"float libShade(vec2 p) { return p.y; }\n");
+		OpenProject project = open();
+		shown(project, "main.frag");
+		Knowledge.Scope scope = scope(project, "main.frag");
+		read(scope);
+		List<String> rows = List.of("big 6", "main() 10", "lib.glsl -1",
+				"LIBV 0", "libShade(p) 1");
+		assertEquals(rows, rows(GoToSheet.outline(GlslKnowledge.of(main),
+				Text.of(main), scope, "")));
+		assertEquals(List.of(3, 8), off(project, "main.frag", 2));
+
+		project.runThisFile(path("main.frag"));
+		read(scope);
+		assertEquals(rows, rows(GoToSheet.outline(GlslKnowledge.of(main),
+				Text.of(main), scope, "")));
+	}
+
+	private static List<String> rows(List<GoToSheet.Row> rows) {
+		List<String> shown = new ArrayList<>();
+		for (GoToSheet.Row row : rows) {
+			shown.add(row.name() + row.parameters() + " " + row.line());
+		}
+		return shown;
+	}
+
 	// The editor asks once for what the file it shows sees, and keeps
 	// showing that file when it is renamed.
 	@Test
