@@ -19,7 +19,6 @@ import de.markusfisch.android.shadereditor.editor.Document.Change;
 import de.markusfisch.android.shadereditor.editor.Document.History;
 import de.markusfisch.android.shadereditor.editor.Document.Selection;
 import de.markusfisch.android.shadereditor.editor.Text;
-import de.markusfisch.android.shadereditor.project.legacy.StoredFiles;
 
 /**
  * The undo history of the files of a session, one file each, so undo
@@ -79,7 +78,7 @@ final class Histories {
 			digest.update(Journal.encode(text.line(i)));
 			digest.update((byte) '\n');
 		}
-		return StoredFiles.revision(digest);
+		return ProjectFiles.revision(digest);
 	}
 
 	/** Return whether path has a history kept. */
@@ -369,7 +368,7 @@ final class Histories {
 	}
 
 	private static String name(ProjectPath path) {
-		String digest = StoredFiles.revision(
+		String digest = ProjectFiles.revision(
 				path.toString().getBytes(StandardCharsets.UTF_8));
 		if (digest == null) {
 			throw new IllegalStateException("SHA-256 is not available");

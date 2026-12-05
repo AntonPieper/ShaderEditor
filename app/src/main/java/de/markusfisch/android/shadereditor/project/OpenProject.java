@@ -20,7 +20,6 @@ import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.FileTexts.Callback;
 import de.markusfisch.android.shadereditor.project.ProjectFiles.Content;
 import de.markusfisch.android.shadereditor.project.ProjectFiles.Read;
-import de.markusfisch.android.shadereditor.project.legacy.StoredFiles;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.syntax.Syntax;
 
@@ -3127,7 +3126,7 @@ public final class OpenProject {
 			if (bytes.length > limit) {
 				return new Failed(TOO_LARGE);
 			}
-			String revision = StoredFiles.revision(bytes);
+			String revision = ProjectFiles.revision(bytes);
 			return revision != null
 					? new Content(bytes, "editor:" + revision)
 					: new Failed("SHA-256 is not available");

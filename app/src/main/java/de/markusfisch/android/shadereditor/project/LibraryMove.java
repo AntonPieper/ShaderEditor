@@ -12,7 +12,6 @@ import de.markusfisch.android.shadereditor.project.ProjectFiles.Content;
 import de.markusfisch.android.shadereditor.project.ProjectFiles.Refused;
 import de.markusfisch.android.shadereditor.project.legacy.LegacyShaderConverter;
 import de.markusfisch.android.shadereditor.project.legacy.LegacyShaderConverter.TextureFile;
-import de.markusfisch.android.shadereditor.project.legacy.StoredFiles;
 
 /**
  * Moves the shaders of the database into the library: each becomes a
@@ -343,7 +342,7 @@ public final class LibraryMove {
 	}
 
 	private String dependency(ProjectPath path, byte[] bytes) {
-		String revision = StoredFiles.revision(bytes);
+		String revision = ProjectFiles.revision(bytes);
 		if (revision == null) {
 			return "SHA-256 is not available on this device";
 		}
@@ -399,7 +398,7 @@ public final class LibraryMove {
 		ProjectPath path = parsed.value();
 		between.run();
 		ProjectFiles.Change change = files.write(path, bytes, null);
-		String revision = StoredFiles.revision(bytes);
+		String revision = ProjectFiles.revision(bytes);
 		if (change instanceof Refused refused) {
 			if (!exists(refused)) {
 				throw new Stop(path + " cannot be written: " +
