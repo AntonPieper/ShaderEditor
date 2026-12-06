@@ -272,7 +272,7 @@ public final class Projects {
 	// Null for an id that names none. Off the main thread.
 	public Previews previews(String id) {
 		PictureStore store = store(id);
-		return store != null ? store.previews() : null;
+		return store != null ? Previews.of(store) : null;
 	}
 
 	// Any folder keeps the pictures of its shaders, in app data, never among
@@ -282,7 +282,7 @@ public final class Projects {
 		change(() -> {
 			PictureStore store = store(id);
 			return store != null
-					? store.put(path, revision, png)
+					? Previews.put(store, path, revision, png)
 					: "the folder is not known";
 		}, done);
 	}
@@ -296,7 +296,7 @@ public final class Projects {
 		}
 		return locator.equals(libraryLocator())
 				? library().store(this::relocated)
-				: PictureStore.ofSession(sessions.folder(id));
+				: Previews.store(sessions.folder(id));
 	}
 
 	// Off the main thread.
