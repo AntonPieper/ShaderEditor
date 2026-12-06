@@ -186,7 +186,7 @@ public class GlslDocsTest {
 	}
 
 	private static File file() {
-		String relative = "src/debug/assets/glsl-docs.txt";
+		String relative = "src/main/assets/glsl-docs.txt";
 		for (String base : new String[]{".", "app"}) {
 			File file = new File(base, relative);
 			if (file.isFile()) {
