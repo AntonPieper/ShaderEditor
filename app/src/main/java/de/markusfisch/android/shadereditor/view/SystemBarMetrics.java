@@ -57,8 +57,11 @@ public class SystemBarMetrics {
 			@Nullable final View navbar,
 			@Nullable final Rect windowInsets) {
 		ViewCompat.setOnApplyWindowInsetsListener(mainLayout, (v, insets) -> {
+			// With the camera cutout: in landscape it is at a side,
+			// outside the system bars.
 			Insets bars = insets.getInsets(
 					WindowInsetsCompat.Type.systemBars() |
+							WindowInsetsCompat.Type.displayCutout() |
 							WindowInsetsCompat.Type.ime());
 
 			int bottom = bottomInset(v, insets);
