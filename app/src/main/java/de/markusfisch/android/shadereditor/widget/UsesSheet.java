@@ -280,20 +280,19 @@ public final class UsesSheet {
 	}
 
 	/**
-	 * Show the sheet at once, while its places are searched for, as it
-	 * was, or for word with "Searching…"; shown already, it waits.
+	 * Show the sheet at once, while its places are searched for, with
+	 * "Searching…" and what it listed before; shown already, it waits.
 	 */
 	public void searching(@NonNull String word) {
 		if (dialog.isShowing()) {
 			return;
-		} else if (content == null) {
-			TextView count = view.findViewById(R.id.uses_count);
-			count.setText(R.string.uses_searching);
-			this.word.setText(word);
-			// Also in the title, which TalkBack reads as it opens.
-			dialog.setTitle(word + ". " + count.getText());
-			view.findViewById(R.id.uses_bar).setVisibility(View.VISIBLE);
 		}
+		TextView count = view.findViewById(R.id.uses_count);
+		count.setText(R.string.uses_searching);
+		this.word.setText(word);
+		// Also in the title, which TalkBack reads as it opens.
+		dialog.setTitle(word + ". " + count.getText());
+		view.findViewById(R.id.uses_bar).setVisibility(View.VISIBLE);
 		opening = true;
 		dialog.show();
 		if (renameFirst) {
@@ -329,7 +328,7 @@ public final class UsesSheet {
 		if (landing == Landing.DROP) {
 			return;
 		}
-		boolean first = this.content == null;
+		boolean said = opening;
 		opening = false;
 		boolean top = leftBy(this.content, content);
 		this.content = content;
@@ -375,6 +374,7 @@ public final class UsesSheet {
 		adapter.show(content);
 		note();
 		if (landing == Landing.OPEN) {
+			dialog.show();
 			State was = restoring;
 			if (was != null) {
 				adapter.ticked.clear();
@@ -388,12 +388,15 @@ public final class UsesSheet {
 							Math.min(Math.max(was.to(), 0), length));
 				}
 				list.getLayoutManager().onRestoreInstanceState(was.scroll());
+			} else if (adapter.renaming && !content.renamable()) {
+				// F2 on what cannot be renamed lists it, as Uses.
+				setRenaming(false);
 			} else if (adapter.renaming) {
 				checkName();
 			}
 			restoring = null;
 			// Once, as the places land in a sheet shown for them.
-			if (first) {
+			if (said) {
 				view.announceForAccessibility(counted);
 			}
 		} else if (landing == Landing.RECHECK) {
@@ -429,18 +432,14 @@ public final class UsesSheet {
 
 	enum Landing {DROP, OPEN, RECHECK, RELIST}
 
-	// What a sheet does with places found: nothing once closed; opens with
-	// them where it was shown for them; keeps renaming the same word; else
-	// lists them again.
+	// What a sheet does with places found: nothing once closed while they
+	// were searched for; opens with them where it was shown for them, or
+	// not shown yet; keeps renaming the same word; else lists them again.
 	static Landing landing(boolean showing, boolean opening,
 			boolean renaming, boolean again) {
-		return !showing ? Landing.DROP : opening ? Landing.OPEN
+		return !showing && opening ? Landing.DROP
+				: !showing || opening ? Landing.OPEN
 				: renaming && again ? Landing.RECHECK : Landing.RELIST;
-	}
-
-	// Whether Rename renames: never before the places are known.
-	static boolean renames(boolean opening, int ticked, boolean named) {
-		return !opening && ticked > 0 && named;
 	}
 
 	// Whether now lists first the places a rename of was's word left, which
@@ -576,8 +575,9 @@ public final class UsesSheet {
 		rename.setText(opening ? res.getString(R.string.nav_rename)
 				: res.getQuantityString(R.plurals.uses_rename_places, count,
 				count));
-		rename.setEnabled(renames(opening, count,
-				actions.problem(name.getText().toString()) == null));
+		// Never before the places are known.
+		rename.setEnabled(!opening && count > 0 &&
+				actions.problem(name.getText().toString()) == null);
 	}
 
 	// From 8 dp under the status bar down to the keyboard, which the

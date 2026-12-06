@@ -107,8 +107,14 @@ public class UsesSheetTest {
 		// Shown again after a jump, with what it listed: opened again.
 		assertEquals(UsesSheet.Landing.OPEN,
 				UsesSheet.landing(true, true, false, true));
-		// Closed after it opened, as by a jump.
-		assertEquals(UsesSheet.Landing.DROP,
+	}
+
+	// Definition lists its places in a sheet it shows only with them.
+	@Test
+	public void placesOpenASheetNotShownYet() {
+		assertEquals(UsesSheet.Landing.OPEN,
+				UsesSheet.landing(false, false, false, false));
+		assertEquals(UsesSheet.Landing.OPEN,
 				UsesSheet.landing(false, false, false, true));
 	}
 
@@ -122,15 +128,6 @@ public class UsesSheetTest {
 				UsesSheet.landing(true, false, true, false));
 		assertEquals(UsesSheet.Landing.RELIST,
 				UsesSheet.landing(true, false, false, true));
-	}
-
-	// Nothing is renamed before the places are known.
-	@Test
-	public void renameRenamesOnlyOnceThePlacesAreKnown() {
-		assertFalse(UsesSheet.renames(true, 3, true));
-		assertTrue(UsesSheet.renames(false, 3, true));
-		assertFalse(UsesSheet.renames(false, 0, true));
-		assertFalse(UsesSheet.renames(false, 3, false));
 	}
 
 	private static UsesSheet.Content content(String word, String left) {
