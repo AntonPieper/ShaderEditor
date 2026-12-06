@@ -1,0 +1,12 @@
+<!-- The level shown, last in the drawer's path -->
+<de.markusfisch.android.shadereditor.widget.FileNameView
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	android:layout_width="wrap_content"
+	android:layout_height="wrap_content"
+	android:ellipsize="end"
+	android:gravity="center_vertical"
+	android:maxLines="1"
+	android:minHeight="@dimen/se_tap_target"
+	android:paddingHorizontal="8dp"
+	android:textAppearance="?attr/textAppearanceTitleMedium"
+	android:textColor="?attr/colorOnSurface" />

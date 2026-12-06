@@ -1,0 +1,30 @@
+package de.markusfisch.android.shadereditor.navigation;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * One part of the path at the top of the drawer, and the level a tap
+ * on it goes to.
+ */
+public record Crumb(String name, Level level) {
+	/**
+	 * The parts from the top down to level, level last: the top is
+	 * named top, the root of a folder opened before root, and every
+	 * folder in it by its own name.
+	 */
+	public static List<Crumb> path(Level level, String top, String root) {
+		List<Crumb> crumbs = new ArrayList<>();
+		for (Level at = level; at != null; at = at.up()) {
+			String path = at.path();
+			crumbs.add(new Crumb(at.up() == null
+					? top
+					: path == null
+					? root
+					: path.substring(path.lastIndexOf('/') + 1), at));
+		}
+		Collections.reverse(crumbs);
+		return crumbs;
+	}
+}
