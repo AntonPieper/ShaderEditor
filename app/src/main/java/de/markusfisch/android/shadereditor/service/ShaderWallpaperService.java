@@ -229,10 +229,10 @@ public class ShaderWallpaperService extends WallpaperService {
 			}
 		}
 
-		// A wallpaper has no place to list diagnostics, so it shows them in
-		// a toast, once until they change. On an error the engine keeps
-		// drawing the last shader that worked, or draws nothing; the
-		// errors are logged too.
+		// A wallpaper has no place to list diagnostics, so it shows its
+		// errors in a toast, once until they change. On an error the engine
+		// keeps drawing the last shader that worked, or draws nothing. All
+		// diagnostics are logged.
 		private void showDiagnostics(
 				@NonNull List<ProjectDiagnostic> diagnostics) {
 			String text = WallpaperDiagnostics.text(diagnostics);
@@ -241,9 +241,12 @@ public class ShaderWallpaperService extends WallpaperService {
 			}
 			shownDiagnostics = text;
 			for (var diagnostic : diagnostics) {
+				String line = diagnostic.location() + ": " +
+						diagnostic.message();
 				if (diagnostic.severity() == ProjectDiagnostic.Severity.ERROR) {
-					Log.e(TAG, diagnostic.location() + ": " +
-							diagnostic.message());
+					Log.e(TAG, line);
+				} else {
+					Log.w(TAG, line);
 				}
 			}
 			if (!text.isEmpty()) {
