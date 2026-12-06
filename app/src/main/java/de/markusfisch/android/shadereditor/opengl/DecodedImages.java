@@ -16,9 +16,9 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
 
 // The images of a plan, decoded off the GL thread from the bytes its
-// preparation captured: RGBA8 with straight alpha and the channel values
-// the file stores, without colour conversion, turned by their orientation
-// so the first row is the bottom one.
+// preparation captured: RGBA8 with straight alpha and, for 8-bit files,
+// the channel values the file stores, without colour conversion, turned by
+// their orientation so the first row is the bottom one.
 final class DecodedImages implements TextureHandOver.Recyclable {
 	record Image(int width, int height, @NonNull ByteBuffer rgba) {
 	}
@@ -106,14 +106,24 @@ final class DecodedImages implements TextureHandOver.Recyclable {
 		int height = bitmap.getHeight();
 		var stored = new int[width * height];
 		try {
-			if (bitmap.getConfig() != Bitmap.Config.ARGB_8888 ||
-					bitmap.getRowBytes() != width * 4) {
+			if (bitmap.getConfig() != Bitmap.Config.ARGB_8888) {
+				// From Android 8 a 16-bit PNG decodes to RGBA_F16 whatever
+				// was asked for. getPixels() rounds it to 8-bit sRGB.
+				bitmap.getPixels(stored, 0, width, 0, 0, width, height);
+				boolean little = ByteOrder.nativeOrder() ==
+						ByteOrder.LITTLE_ENDIAN;
+				for (int i = 0; i < stored.length; ++i) {
+					int rgba = Integer.rotateLeft(stored[i], 8);
+					stored[i] = little ? Integer.reverseBytes(rgba) : rgba;
+				}
+			} else if (bitmap.getRowBytes() != width * 4) {
 				problems.put(path, "Cannot decode " + path + " to RGBA8");
 				return null;
+			} else {
+				// The bytes as stored, unlike getPixels(), which converts to
+				// sRGB. Native order keeps each pixel's bytes in place.
+				bitmap.copyPixelsToBuffer(IntBuffer.wrap(stored));
 			}
-			// The bytes as stored, unlike getPixels(), which converts to
-			// sRGB. Native order keeps each pixel's bytes in place.
-			bitmap.copyPixelsToBuffer(IntBuffer.wrap(stored));
 		} finally {
 			bitmap.recycle();
 		}
