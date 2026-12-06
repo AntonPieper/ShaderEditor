@@ -554,6 +554,11 @@
 	<string name="fix_add_uniform">Add uniform %1$s %2$s</string>
 	<string name="a11y_added_uniform">Added %1$s on line %2$d</string>
 	<string name="a11y_fix_available">Fix in the actions menu: %1$s</string>
+	<plurals name="a11y_errors">
+		<item quantity="one">%1$d error, line %2$d</item>
+		<item quantity="other">%1$d errors, first on line %2$d</item>
+	</plurals>
+	<string name="a11y_no_errors">No errors</string>
 	<string name="a11y_selected">Selected %1$s</string>
 	<string name="reference_show">Show</string>
 	<string name="reference_open">Open</string>

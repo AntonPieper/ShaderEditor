@@ -26,8 +26,9 @@ import de.markusfisch.android.shadereditor.editor.Text;
 // What a CodeView tells accessibility services, as the platform's EditText
 // does: one editable multi-line node whose text is the lines AccessibleText
 // reads for the selection, without the line numbers, and whose state is the
-// caret's line. The first error of a result is announced once, as the row that
-// shows it is not part of the text; focus does not read it again. The
+// caret's line. The number of errors is announced when it changes, as the row
+// that shows them is not part of the text; the node's error is the caret
+// line's, said with the code where a service reads errors. The
 // framework calls it only while a service is enabled, and the view tells it of
 // changes only then.
 final class CodeAccessibility extends View.AccessibilityDelegate {
@@ -60,10 +61,10 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 	// The first change of an edit told by tell.
 	private boolean telling;
 	private Document.Change told;
-	// The error announced last, while results have errors.
-	private String announced;
-	// An error to announce once the landing of a jump is said.
-	private String held;
+	// The number of errors announced, or held until a landing is said.
+	private final ErrorsHeard errors = new ErrorsHeard();
+	// The first line with an error in the last results.
+	private int errorLine;
 	// A jump landed and the service's focus is not on its landing yet: it
 	// lands when the view's window has focus again, after the service put
 	// its focus back. The code's focus coming back says nothing meanwhile.
@@ -112,6 +113,7 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 		CharSequence error = view.caretLineError();
 		if (error != null) {
 			info.setContentInvalid(true);
+			info.setError(error);
 			List<String> fixes = view.caretLineFixes();
 			for (int i = 0; i < fixes.size(); ++i) {
 				info.addAction(new AccessibilityAction(FIXES[i],
@@ -632,25 +634,17 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 				view.toolbarAction(id);
 	}
 
-	// first is null for none. It is not announced twice, and services are told
-	// that the error of the caret's line may have changed without it being
-	// spoken again.
-	void errorsChanged(String first) {
-		if (first == null) {
-			announced = null;
-			held = null;
-		}
+	// line is the first with an error. Services are told that the error of
+	// the caret's line may have changed without it being spoken.
+	void errorsChanged(int count, int line) {
 		if (!isEnabled()) {
+			errors.clear();
 			return;
 		}
-		if (first != null && !first.equals(announced) && view.isShown()) {
-			announced = first;
-			// The landing would cut it off.
-			if (arriving || landing) {
-				held = first;
-			} else {
-				view.announceForAccessibility(first);
-			}
+		errorLine = line;
+		// The landing would cut it off.
+		if (view.isShown()) {
+			say(errors.result(count, arriving || landing));
 		}
 		ViewParent parent = view.getParent();
 		if (parent != null) {
@@ -731,14 +725,18 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 		sayHeld();
 	}
 
-	// An error held is said, or the next results say it.
+	// The number of errors held is said, or the next results say it.
 	private void sayHeld() {
-		if (held != null && view.isShown()) {
-			view.announceForAccessibility(held);
-		} else if (held != null) {
-			announced = null;
+		say(errors.held(view.isShown()));
+	}
+
+	private void say(int count) {
+		if (count >= 0) {
+			view.announceForAccessibility(count == 0
+					? view.getContext().getString(R.string.a11y_no_errors)
+					: view.getResources().getQuantityString(R.plurals.a11y_errors,
+					count, count, errorLine + 1));
 		}
-		held = null;
 	}
 
 	private boolean isEnabled() {
