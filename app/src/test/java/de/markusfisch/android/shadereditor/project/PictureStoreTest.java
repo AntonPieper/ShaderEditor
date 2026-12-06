@@ -1,7 +1,9 @@
 package de.markusfisch.android.shadereditor.project;
 
 import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -35,7 +37,7 @@ public class PictureStoreTest {
 				"sessions"));
 		String id = sessions.open(new Locator(Kind.DIRECTORY,
 				temp.newFolder("Sketches").getPath()));
-		PictureStore store = sessions.pictures(id);
+		PictureStore store = PictureStore.ofSession(sessions.folder(id));
 		assertNull(store.put(path("Aurora.frag"), "r1", PNG));
 		File previews = new File(new File(temp.getRoot(), "sessions"),
 				id + "/previews");
@@ -55,10 +57,39 @@ public class PictureStoreTest {
 		}
 
 		assertTrue(store.follow());
-		assertArrayEquals(PNG, sessions.pictures(id).previews().get(
-				path("Sky.frag")).png());
-		assertNull(sessions.pictures(id).previews().get(
-				path("Aurora.frag")));
+		assertArrayEquals(PNG, PictureStore.ofSession(sessions.folder(id))
+				.previews().get(path("Sky.frag")).png());
+		assertNull(PictureStore.ofSession(sessions.folder(id)).previews()
+				.get(path("Aurora.frag")));
+	}
+
+	// Any folder keeps the pictures of its shaders beside its session,
+	// never among its files; they go when it leaves Recent.
+	@Test
+	public void keepsPicturesOfAFolderUntilItIsRemoved() throws IOException {
+		File root = temp.newFolder("sessions");
+		File project = temp.newFolder("project");
+		ProjectSessions sessions = new ProjectSessions(root);
+		String id = sessions.open(new Locator(Kind.DIRECTORY,
+				project.getPath()));
+		assertTrue(sessions.remember(id, "project", "Shaders", 10));
+		assertTrue(previews(sessions, id).put(path("Aurora.frag"), "r1",
+				PNG));
+
+		Previews.Picture picture = previews(new ProjectSessions(root), id)
+				.get(path("Aurora.frag"));
+		assertNotNull(picture);
+		assertEquals(3, picture.png().length);
+		assertEquals(0, project.list().length);
+
+		assertTrue(sessions.remove(id));
+
+		assertNull(previews(sessions, id).get(path("Aurora.frag")));
+		assertNull(PictureStore.ofSession(sessions.folder("../escape")));
+	}
+
+	private static Previews previews(ProjectSessions sessions, String id) {
+		return PictureStore.ofSession(sessions.folder(id)).previews();
 	}
 
 	// A picture is not written while a noted move cannot be followed,
@@ -70,7 +101,7 @@ public class PictureStoreTest {
 				"sessions"));
 		String id = sessions.open(new Locator(Kind.DIRECTORY,
 				temp.newFolder("Sketches").getPath()));
-		PictureStore store = sessions.pictures(id);
+		PictureStore store = PictureStore.ofSession(sessions.folder(id));
 		assertNull(store.put(path("a.frag"), "r1", PNG));
 		File previews = new File(new File(temp.getRoot(), "sessions"),
 				id + "/previews");

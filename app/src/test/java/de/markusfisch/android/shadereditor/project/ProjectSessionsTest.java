@@ -173,9 +173,10 @@ public class ProjectSessionsTest {
 		String id = sessions.open(new Locator(Kind.DIRECTORY,
 				project.getPath()));
 		assertTrue(sessions.remember(id, "project", "Shaders", 10));
-		assertTrue(sessions.previews(id).put(path("Aurora.frag"), "r1",
-				new byte[]{1, 2, 3}));
+		// Where the session's picture store keeps its pictures.
 		File previews = new File(real, "sessions/" + id + "/previews");
+		assertTrue(previews.mkdirs());
+		write(new File(previews, "picture"), "png");
 		Files.createSymbolicLink(new File(previews, "link").toPath(),
 				project.toPath());
 		keep(sessions.journal(id), "main.frag", "unsaved", "r0");
@@ -220,28 +221,6 @@ public class ProjectSessionsTest {
 		assertEquals(locator, sessions.locator(id));
 		assertEquals(Set.of(path("lib.glsl")), sessions.unsaved(id));
 		assertEquals(id, sessions.open(locator));
-	}
-
-	// Any folder keeps the pictures of its shaders beside its session,
-	// never among its files; they go when it leaves Recent.
-	@Test
-	public void keepsPicturesOfAFolderUntilItIsRemoved() {
-		Locator locator = new Locator(Kind.DIRECTORY, project.getPath());
-		String id = sessions.open(locator);
-		assertTrue(sessions.remember(id, "project", "Shaders", 10));
-		byte[] png = {1, 2, 3};
-		assertTrue(sessions.previews(id).put(path("Aurora.frag"), "r1", png));
-
-		Previews.Picture picture = new ProjectSessions(root).previews(id)
-				.get(path("Aurora.frag"));
-		assertNotNull(picture);
-		assertEquals(3, picture.png().length);
-		assertEquals(0, project.list().length);
-
-		assertTrue(sessions.remove(id));
-
-		assertNull(sessions.previews(id).get(path("Aurora.frag")));
-		assertNull(sessions.previews("../escape"));
 	}
 
 	@Test

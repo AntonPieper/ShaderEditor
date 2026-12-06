@@ -201,21 +201,11 @@ public final class ProjectSessions {
 	 * there is no such session.
 	 */
 	/**
-	 * Return what is kept by path about the files of session id, its
-	 * pictures, app data beside its journal, or null for an id that
-	 * names no session.
+	 * Return the folder of session id, where app data about its files
+	 * lies beside its journal, or null for an id that names no session.
 	 */
-	PictureStore pictures(String id) {
-		File folder = file(id, null);
-		return folder != null
-				? new PictureStore(folder, StateFile.Gate.OPEN, null, List.of())
-				: null;
-	}
-
-	/** Return the pictures of session id, or null; see {@link #pictures}. */
-	Previews previews(String id) {
-		PictureStore pictures = pictures(id);
-		return pictures != null ? pictures.previews() : null;
+	File folder(String id) {
+		return file(id, null);
 	}
 
 	Histories histories(String id) {

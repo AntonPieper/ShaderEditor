@@ -88,7 +88,6 @@ import de.markusfisch.android.shadereditor.project.Previews;
 import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectSessions;
-import de.markusfisch.android.shadereditor.project.ProjectSessions.Locator;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.SafProjects;
@@ -710,10 +709,7 @@ public class NavigationDrawer implements ShaderList {
 	 * -1 when it cannot be listed. Reads storage: off the main thread.
 	 */
 	private int shaderCount(String id) {
-		Locator locator = projects.sessions().locator(id);
-		SafProjects.Opened opened = locator != null
-				? SafProjects.open(activity.getApplicationContext(), locator)
-				: null;
+		SafProjects.Opened opened = projects.openFiles(id);
 		ProjectStore files = opened != null ? opened.files() : null;
 		if (files == null ||
 				!(files.list(null) instanceof ProjectStore.Entries entries)) {

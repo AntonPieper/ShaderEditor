@@ -363,7 +363,7 @@ public final class Projects {
 		}
 		return locator.equals(libraryLocator())
 				? library().store(this::relocated)
-				: sessions.pictures(id);
+				: PictureStore.ofSession(sessions.folder(id));
 	}
 
 	/**
@@ -552,7 +552,7 @@ public final class Projects {
 		live().open(id, new LiveProjects.Opener() {
 					@Override
 					public SafProjects.Opened open(Locator locator) {
-						return SafProjects.open(context, locator);
+						return openStore(locator);
 					}
 
 					// The settings and pictures of the library follow
@@ -631,10 +631,7 @@ public final class Projects {
 	 * every change.
 	 */
 	public ProjectStore files(String id) {
-		Locator locator = sessions.locator(id);
-		SafProjects.Opened opened = locator != null
-				? SafProjects.open(context, locator)
-				: null;
+		SafProjects.Opened opened = openFiles(id);
 		return opened != null && opened.files() != null
 				? opened.files()
 				: new ProjectStore() {
@@ -643,6 +640,24 @@ public final class Projects {
 						return new Failed("it cannot be opened");
 					}
 				};
+	}
+
+	/**
+	 * Open the files of session id to read from, off the main thread;
+	 * null for an id that names none.
+	 */
+	public SafProjects.Opened openFiles(String id) {
+		Locator locator = sessions.locator(id);
+		return locator != null ? openStore(locator) : null;
+	}
+
+	// The examples, assets of the app, open here beside examples();
+	// every other folder and document as SafProjects opens it.
+	private SafProjects.Opened openStore(Locator locator) {
+		return locator.kind() == Kind.EXAMPLES
+				? new SafProjects.Opened(AssetProjectFiles.of(
+						context.getAssets(), locator.value()), null, null)
+				: SafProjects.open(context, locator);
 	}
 
 	// On the queue.

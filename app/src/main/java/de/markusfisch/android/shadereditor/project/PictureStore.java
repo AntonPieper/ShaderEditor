@@ -72,6 +72,17 @@ public final class PictureStore {
 		}
 	}
 
+	/**
+	 * Return what is kept by path about the files of a session, its
+	 * pictures, app data in folder beside its journal, or null for no
+	 * folder.
+	 */
+	static PictureStore ofSession(File folder) {
+		return folder != null
+				? new PictureStore(folder, StateFile.Gate.OPEN, null, List.of())
+				: null;
+	}
+
 	/** The pictures, as they are kept under the noted moves. */
 	public Previews previews() {
 		return new Previews(previews, following(), gate);
