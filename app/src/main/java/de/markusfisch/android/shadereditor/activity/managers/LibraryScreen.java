@@ -643,6 +643,13 @@ public final class LibraryScreen implements ShaderScreen {
 		}
 	}
 
+	// The file is set before the editor shows it, and gone before a
+	// database shader shows, unlike open.
+	@Override
+	public boolean canTune() {
+		return files.file() != null;
+	}
+
 	@Override
 	public void tune() {
 		if (!(open instanceof ProjectFile file) || files.isTuning()) {

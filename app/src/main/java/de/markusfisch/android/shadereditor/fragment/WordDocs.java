@@ -92,6 +92,8 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 
 	private final View view;
 	private final Host host;
+	// Whether Definition, Uses and Rename are offered.
+	private final boolean navigates;
 	private final Handler handler = new Handler(Looper.getMainLooper());
 	private boolean reading;
 	// What runs when the docs, once read, lack the word asked.
@@ -106,9 +108,10 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 	@Nullable
 	private DocsSheet sheet;
 
-	WordDocs(@NonNull View view, @NonNull Host host) {
+	WordDocs(@NonNull View view, @NonNull Host host, boolean navigates) {
 		this.view = view;
 		this.host = host;
+		this.navigates = navigates;
 	}
 
 	@NonNull
@@ -240,8 +243,7 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 			showUniform(uniform, !declared(word).isEmpty());
 		} else if (!declared(word).isEmpty()) {
 			showDeclared(declared(word));
-		} else if (GlslWords.style(word, 0, word.length()) ==
-				Style.IDENTIFIER) {
+		} else if (listsUses(word)) {
 			// Declared nowhere the editor knows: its Uses and Rename.
 			show(new DocsSheet.Content(word, view.getContext().getString(
 					R.string.docs_name), null, null, null, null, null, null),
@@ -413,7 +415,7 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 		}
 		// Where a name is declared the sheet does not say: the trees
 		// of what runs know it, and Definition asks them there.
-		sheet.setActions(name != null && from >= 0
+		sheet.setActions(name != null && from >= 0 && definable(name)
 				? view.getContext().getString(R.string.definition) : null,
 				() -> host.definition(name, from), uses, rename);
 		sheet.setOnDismiss(() -> {
@@ -586,9 +588,10 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 				? context.getString(R.string.a11y_takes_nothing, word)
 				: context.getString(R.string.a11y_takes, word,
 				list(context, parameters));
+		// Declared nowhere, a name has only Definition and Uses to offer.
 		if (!definable(word)) {
-			return new NameView.Name(word, form, spoken, open, null, 0, null,
-					null);
+			return first == null ? null : new NameView.Name(word, form,
+					spoken, open, null, 0, null, null);
 		}
 		return new NameView.Name(word, form, spoken, open,
 				context.getString(R.string.definition),
@@ -630,8 +633,8 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 
 	// A name of the file or the files around, or declared nowhere.
 	boolean definable(@NonNull String word) {
-		return GlslWords.style(word, 0, word.length()) == Style.IDENTIFIER ||
-				!declared(word).isEmpty();
+		return navigates && (GlslWords.style(word, 0, word.length()) ==
+				Style.IDENTIFIER || !declared(word).isEmpty());
 	}
 
 	private boolean keyboardUp() {
