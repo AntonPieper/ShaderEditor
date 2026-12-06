@@ -1,8 +1,5 @@
 package de.markusfisch.android.shadereditor.project;
 
-/**
- * Either a parsed value or the diagnostic explaining why parsing failed.
- */
 public record ProjectParseResult<T>(T value, ProjectDiagnostic diagnostic) {
 	static <T> ProjectParseResult<T> success(T value) {
 		return new ProjectParseResult<>(value, null);

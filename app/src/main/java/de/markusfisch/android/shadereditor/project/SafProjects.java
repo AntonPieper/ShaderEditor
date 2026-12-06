@@ -34,7 +34,7 @@ public final class SafProjects {
 	 * it closed. file is the path of a lone document, null for a
 	 * folder.
 	 */
-	public record Opened(ProjectFiles files, ProjectPath file,
+	public record Opened(ProjectStore files, ProjectPath file,
 			String problem) {
 	}
 

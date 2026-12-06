@@ -14,14 +14,14 @@ public interface DocumentResolver {
 	 * A document as the provider describes it: its id, display name,
 	 * whether it is a folder, its DocumentsContract.Document flags, its
 	 * size in bytes and when it last changed, in milliseconds since the
-	 * epoch, or {@link ProjectFiles#UNKNOWN} when the provider does not
+	 * epoch, or {@link ProjectStore#UNKNOWN} when the provider does not
 	 * tell.
 	 */
 	record Document(String id, String name, boolean folder, int flags,
 			long size, long modified) {
 		public Document(String id, String name, boolean folder, int flags) {
-			this(id, name, folder, flags, ProjectFiles.UNKNOWN,
-					ProjectFiles.UNKNOWN);
+			this(id, name, folder, flags, ProjectStore.UNKNOWN,
+					ProjectStore.UNKNOWN);
 		}
 	}
 

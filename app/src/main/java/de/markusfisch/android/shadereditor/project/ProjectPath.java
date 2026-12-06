@@ -8,9 +8,8 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * A normalized, case-sensitive path of a file inside a project root.
- * Segments are separated by '/' and stored in Unicode NFC. A path
- * says where a file is, not what it is: see {@link FileKind}.
+ * A normalized, case-sensitive path inside a project root, its segments
+ * in Unicode NFC. It says where a file is, not what it is.
  */
 public final class ProjectPath {
 	private static final Pattern DRIVE = Pattern.compile("[A-Za-z]:");
@@ -25,17 +24,12 @@ public final class ProjectPath {
 		this.path = path;
 	}
 
-	/**
-	 * Parse a path relative to the project root, like the manifest entry.
-	 */
+	// Relative to the project root.
 	public static ProjectParseResult<ProjectPath> parse(String path) {
 		return resolve(new ArrayList<>(), path, null);
 	}
 
-	/**
-	 * Resolve the literal text of a path reference relative to the
-	 * directory of the file containing it.
-	 */
+	// Relative to the folder of file, which holds the reference.
 	public static ProjectParseResult<ProjectPath> resolve(
 			ProjectPath containingFile,
 			String reference) {
@@ -45,13 +39,9 @@ public final class ProjectPath {
 		return resolve(segments, reference, containingFile);
 	}
 
-	/**
-	 * Return whether a file or folder named name is hidden: its name
-	 * starts with a dot, as the app's own temporary files do. The
-	 * drawer does not list it, completion does not offer it, and Uses,
-	 * Rename and the files around read it only where a file they read
-	 * includes it, as a build does.
-	 */
+	// A name that starts with a dot, as the app's own temporary files do:
+	// nothing lists or offers such a file, and it is read only where a
+	// file includes it.
 	public static boolean isHidden(String name) {
 		return name.startsWith(".");
 	}

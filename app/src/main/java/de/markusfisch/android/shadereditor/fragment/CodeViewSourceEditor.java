@@ -37,8 +37,8 @@ import de.markusfisch.android.shadereditor.project.HostCompletion;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectParseResult;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
-import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.syntax.GlslCompletion;
+import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
 import de.markusfisch.android.shadereditor.syntax.GlslWords;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.syntax.LexedLine;
@@ -66,7 +66,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 			new WindowInsetsCompat.Builder().build().toWindowInsets();
 	private static final List<String> BUILTIN_UNIFORMS = new ArrayList<>();
 	// A shader of the database is GLSL.
-	private static final Syntax GLSL = ShaderLanguage.GLSL.syntax();
+	private static final Syntax GLSL = GlslSyntax.INSTANCE;
 
 	static {
 		for (UniformDef uniform : UniformTable.BUILTINS) {

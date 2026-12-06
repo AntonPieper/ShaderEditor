@@ -13,15 +13,16 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
-import de.markusfisch.android.shadereditor.project.ProjectFiles.Change;
 import de.markusfisch.android.shadereditor.project.ProjectFiles.Content;
-import de.markusfisch.android.shadereditor.project.ProjectFiles.Done;
-import de.markusfisch.android.shadereditor.project.ProjectFiles.Entries;
-import de.markusfisch.android.shadereditor.project.ProjectFiles.Entry;
 import de.markusfisch.android.shadereditor.project.ProjectFiles.Failed;
-import de.markusfisch.android.shadereditor.project.ProjectFiles.Offers;
-import de.markusfisch.android.shadereditor.project.ProjectFiles.Refusal;
-import de.markusfisch.android.shadereditor.project.ProjectFiles.Refused;
+import de.markusfisch.android.shadereditor.project.ProjectStore.Change;
+import de.markusfisch.android.shadereditor.project.ProjectStore.Done;
+import de.markusfisch.android.shadereditor.project.ProjectStore.Entries;
+import de.markusfisch.android.shadereditor.project.ProjectStore.Entry;
+import de.markusfisch.android.shadereditor.project.ProjectStore.Offers;
+import de.markusfisch.android.shadereditor.project.ProjectStore.Refusal;
+import de.markusfisch.android.shadereditor.project.ProjectStore.Refused;
+import de.markusfisch.android.shadereditor.project.ProjectStore.Unlisted;
 
 public class DocumentProjectFilesTest {
 	private static final Failed OPEN_FOLDER =
@@ -58,7 +59,8 @@ public class DocumentProjectFilesTest {
 		assertNull(files.read(ProjectManifest.FILE));
 		assertEquals(new Entries(List.of(new Entry("wave.glsl", false))),
 				files.list(null));
-		assertEquals(OPEN_FOLDER, files.list(path("dir")));
+		assertEquals(new Unlisted(DocumentProjectFiles.OPEN_FOLDER),
+				files.list(path("dir")));
 		for (String call : documents.calls) {
 			assertTrue(call, call.endsWith(" " + shader.id));
 		}

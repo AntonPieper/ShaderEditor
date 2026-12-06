@@ -1,9 +1,6 @@
 package de.markusfisch.android.shadereditor.project;
 
-/**
- * The origin of one prepared line: a 1-based line of a project file,
- * reached through {@code includedFrom}, or {@link #GENERATED}.
- */
+/** A line of a project file, from 1, or {@link #GENERATED}. */
 public record SourceLocation(
 		ProjectPath file,
 		int line,

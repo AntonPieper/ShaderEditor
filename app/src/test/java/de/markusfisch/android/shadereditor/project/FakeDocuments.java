@@ -29,7 +29,7 @@ class FakeDocuments implements DocumentResolver {
 		int flags;
 		Node parent;
 		byte[] bytes = new byte[0];
-		long modified = ProjectFiles.UNKNOWN;
+		long modified = ProjectStore.UNKNOWN;
 
 		Node(String id, String name, boolean folder, int flags) {
 			this.id = id;
@@ -171,7 +171,7 @@ class FakeDocuments implements DocumentResolver {
 
 	private static Document document(Node node) {
 		return new Document(node.id, node.name, node.folder, node.flags,
-				node.folder ? ProjectFiles.UNKNOWN : node.bytes.length,
+				node.folder ? ProjectStore.UNKNOWN : node.bytes.length,
 				node.modified);
 	}
 

@@ -143,13 +143,13 @@ public final class WallpaperSnapshots {
 		if (!folder.mkdirs()) {
 			return "the snapshot cannot be made";
 		}
-		ProjectFiles files = new DirectoryProjectFiles(folder);
+		ProjectStore files = new DirectoryProjectFiles(folder);
 		Map<ProjectPath, ProjectFiles.Content> read = preparation.files();
 		for (SourceAssembly.Dependency used : preparation.uses()) {
 			ProjectFiles.Content content = read.get(used.path());
 			if (content != null && files.write(used.path(), content.bytes(),
-					null) instanceof ProjectFiles.Refused refused &&
-					refused.refusal() != ProjectFiles.Refusal.CONFLICT) {
+					null) instanceof ProjectStore.Refused refused &&
+					refused.refusal() != ProjectStore.Refusal.CONFLICT) {
 				delete(folder);
 				return used.path() + " cannot be copied: " +
 						refused.reason();

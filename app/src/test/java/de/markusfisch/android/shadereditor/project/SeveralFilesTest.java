@@ -89,7 +89,7 @@ public class SeveralFilesTest {
 
 		private Document load(String name) {
 			ProjectPath path = path(name);
-			project.load(path, ProjectFiles.UNKNOWN,
+			project.load(path, ProjectStore.UNKNOWN,
 					problem -> project.show(path));
 			steps.settle();
 			return project.document(path);
@@ -343,7 +343,7 @@ public class SeveralFilesTest {
 				});
 				project.rename(path("a.glsl"), path("b.glsl"), moved -> {
 				});
-				project.load(path("b.glsl"), ProjectFiles.UNKNOWN,
+				project.load(path("b.glsl"), ProjectStore.UNKNOWN,
 						problem -> {
 						});
 				project.show(path("c.glsl"));

@@ -6,23 +6,14 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The text of one program as the driver gets it, and the origin of
- * each of its lines: the one place that makes it. The engine compiles
- * this text, and whoever has to know what the compiler reads, as the
- * uses of a declaration do, reads this text and no description of it.
+ * The text of one program as the driver gets it, and the origin of each
+ * line: the one place that makes it. Whoever has to know what the
+ * compiler reads, as the uses of a declaration do, reads this text and no
+ * description of it.
  *
- * It is made of the lines of a pass with its includes expanded and its
- * host directives blanked ({@link PassSource#lines}), in this order:
- * the characters a compiler cannot read are left out where they end a
- * line of code right behind a backslash, so that the line goes on as
- * it was written to; the lines a temporary build adds are put in; the
- * lines the engine generates are put behind the head; and every
- * character a compiler cannot read becomes a space.
- *
- * @param text      the text, each line ended by a line feed
- * @param sourceMap the origin of every line of it
- * @param version   the version of the language it is written in, 100
- *                  when it says none
+ * @param text    each line ended by a line feed
+ * @param version the version of the language it is written in, 100 when
+ *                it says none
  */
 public record CompiledSource(String text, SourceMap sourceMap, int version) {
 	/** What the engine defines before the first line of code. */
@@ -32,23 +23,16 @@ public record CompiledSource(String text, SourceMap sourceMap, int version) {
 	private static final Pattern EXTERNAL_SAMPLER = Pattern.compile(
 			"\\bsamplerExternalOES\\b");
 
-	/**
-	 * Return what the driver gets for the lines of a program.
-	 *
-	 * @param head how many of the lines must stay first
-	 */
+	// head: how many of the lines must stay first.
 	public static CompiledSource of(List<String> lines, int head,
 			SourceMap sourceMap) {
 		return of(lines, PreprocessorScan.scan(lines, null), head, sourceMap,
 				0, List.of(), new ArrayList<>(lines.size() + 2));
 	}
 
-	/**
-	 * As {@link #of}, with the scan of the lines that the caller has,
-	 * and with lines a temporary build adds behind line after; the lines
-	 * of the text, without their line feeds, are put in text, which is
-	 * empty.
-	 */
+	// With the caller's scan of lines, and the lines a temporary build
+	// adds behind line after; the text's lines, without line feeds, go
+	// into text, which is empty.
 	public static CompiledSource of(List<String> lines,
 			PreprocessorScan scan, int head, SourceMap sourceMap, int after,
 			List<String> added, List<String> text) {
@@ -95,16 +79,13 @@ public record CompiledSource(String text, SourceMap sourceMap, int version) {
 				sourceMap.insertGenerated(head, generated.size()), version);
 	}
 
-	/**
-	 * Whether an engine of OpenGL ES glesVersion compiles a text of
-	 * #version version: GLSL ES 3.00 and later need OpenGL ES 3.0. The
-	 * engine refuses any other before compiling it.
-	 */
+	// GLSL ES 3.00 and later need OpenGL ES 3.0; the engine refuses any
+	// other text before compiling it.
 	public static boolean compiles(int version, int glesVersion) {
 		return version < 300 || glesVersion >= 3;
 	}
 
-	/** Return the version the lines of a scan say, 100 if none. */
+	// 100 if the lines say none.
 	public static int version(PreprocessorScan scan) {
 		for (PreprocessorScan.Directive directive : scan.directives()) {
 			if (directive.kind() == PreprocessorScan.Kind.VERSION) {

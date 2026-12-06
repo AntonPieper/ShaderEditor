@@ -16,9 +16,9 @@ import java.util.concurrent.RejectedExecutionException;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.OpenProject;
-import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectParseResult;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.resource.Resources;
 import de.markusfisch.android.shadereditor.widget.NewSheet;
 
@@ -172,14 +172,14 @@ final class NewFile {
 								.getBytes(StandardCharsets.UTF_8)
 						: new byte[0];
 			} catch (IOException e) {
-				return new ProjectFiles.Refused(
-						ProjectFiles.Refusal.FAILED, e.getMessage());
+				return new ProjectStore.Refused(
+						ProjectStore.Refusal.FAILED, e.getMessage());
 			}
 			return files.write(path, bytes, null);
 		}, change -> {
 			// The sheet may be gone, with its screen or without.
 			boolean waiting = sheet == asking;
-			if (change instanceof ProjectFiles.Refused refused) {
+			if (change instanceof ProjectStore.Refused refused) {
 				failed(waiting ? asking : null, context.getString(
 						R.string.nav_cannot_create, name, refused.reason()));
 				return;

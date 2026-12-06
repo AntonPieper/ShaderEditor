@@ -41,7 +41,7 @@ import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 public final class Projects {
 	/** A change of the files of a project, made on the queue. */
 	public interface Change {
-		ProjectFiles.Change make(ProjectFiles files);
+		ProjectStore.Change make(ProjectStore files);
 	}
 
 	/** An opened project with its session id, or why it is closed. */
@@ -187,19 +187,19 @@ public final class Projects {
 		SafProjects.Opened opened = locator != null
 				? SafProjects.open(context, locator)
 				: null;
-		ProjectFiles files = opened != null ? opened.files() : null;
+		ProjectStore files = opened != null ? opened.files() : null;
 		if (files == null ||
-				!(files.list(null) instanceof ProjectFiles.Entries entries)) {
+				!(files.list(null) instanceof ProjectStore.Entries entries)) {
 			return -1;
 		}
 		int count = 0;
-		for (ProjectFiles.Entry entry : entries.entries()) {
+		for (ProjectStore.Entry entry : entries.entries()) {
 			String name = entry.name();
 			if (entry.folder()) {
 				ProjectPath main = ProjectPath.parse(name + "/" +
 						ProjectManifest.MAIN).value();
 				count += main != null && files.head(main, 1) != null ? 1 : 0;
-			} else if (ShaderLanguage.namesShader(name)) {
+			} else if (Naming.namesShader(name)) {
 				++count;
 			}
 		}
@@ -890,9 +890,9 @@ public final class Projects {
 	 * elsewhere: {@link OpenProject#refresh}.
 	 */
 	public void change(String id, Change change,
-			Callback<ProjectFiles.Change> done) {
+			Callback<ProjectStore.Change> done) {
 		QUEUE.execute(() -> {
-			ProjectFiles.Change made = change.make(files(id));
+			ProjectStore.Change made = change.make(files(id));
 			main.post(() -> done.done(made));
 		});
 	}
@@ -903,14 +903,14 @@ public final class Projects {
 	 * {@link OpenProject#copyTo}. Files that cannot be reached refuse
 	 * every change.
 	 */
-	public ProjectFiles files(String id) {
+	public ProjectStore files(String id) {
 		Locator locator = sessions.locator(id);
 		SafProjects.Opened opened = locator != null
 				? SafProjects.open(context, locator)
 				: null;
 		return opened != null && opened.files() != null
 				? opened.files()
-				: new ProjectFiles() {
+				: new ProjectStore() {
 					@Override
 					public Read read(ProjectPath path) {
 						return new Failed("it cannot be opened");

@@ -3,9 +3,8 @@ package de.markusfisch.android.shadereditor.project;
 import java.util.Locale;
 
 /**
- * A problem shown to the user, found in project files or reported by
- * the driver. {@code file} may be null, {@code line} is 1-based, or 0
- * when unknown, and {@code raw} is the text it was made from.
+ * A problem shown to the user. file may be null; line is from 1, 0 when
+ * unknown; raw is the text it was made from.
  */
 public record ProjectDiagnostic(
 		Severity severity,
@@ -35,32 +34,22 @@ public record ProjectDiagnostic(
 				MISSING_SEMICOLON + token + "'", file, line);
 	}
 
-	/**
-	 * Whether the log of a driver's compiler reported it: it was read
-	 * from a line of the log, which holds more than its message. What
-	 * the app itself refuses holds its message alone.
-	 */
+	// Read from a line of a compiler's log, which holds more than its
+	// message; what the app itself refuses holds its message alone.
 	public boolean fromCompiler() {
 		return !raw.equals(message);
 	}
 
-	/** Whether this was made by {@link #missingSemicolon}. */
 	public boolean isMissingSemicolon() {
 		return severity == Severity.WARNING &&
 				message.startsWith(MISSING_SEMICOLON);
 	}
 
-	/**
-	 * An error without a location.
-	 */
 	public static ProjectDiagnostic error(String message) {
 		return new ProjectDiagnostic(Severity.ERROR, message, null, 0);
 	}
 
-	/**
-	 * Whether one of these is an error; warnings alone leave the shader
-	 * running.
-	 */
+	// Warnings alone leave the shader running.
 	public static boolean anyError(Iterable<ProjectDiagnostic> diagnostics) {
 		for (ProjectDiagnostic diagnostic : diagnostics) {
 			if (diagnostic.severity() == Severity.ERROR) {
@@ -70,13 +59,9 @@ public record ProjectDiagnostic(
 		return false;
 	}
 
-	/**
-	 * Whether this is about what is open: the file shown, the file that
-	 * runs, or a file reads, the files what runs is made of. When
-	 * nothing runs, no build reports, and what is told is of the
-	 * manifest. Anything else is of a build of another file, which ran
-	 * before, and is no longer to be told.
-	 */
+	// What is open: the file shown, the file that runs, or a file it
+	// reads. With nothing running, only the manifest's problems are told;
+	// anything else is of an earlier build of another file.
 	public boolean isAbout(ProjectPath shown, ProjectPath running,
 			Reads reads) {
 		return file == null || running == null || file.equals(shown) ||
@@ -88,10 +73,7 @@ public record ProjectDiagnostic(
 		boolean reads(ProjectPath path);
 	}
 
-	/**
-	 * The file and line to show before the message, or "" when neither
-	 * is known.
-	 */
+	// "" when neither file nor line is known.
 	public String location() {
 		String lineNumber = line > 0
 				? String.format(Locale.getDefault(), "%d", line)

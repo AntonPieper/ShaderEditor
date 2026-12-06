@@ -10,18 +10,16 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * One {@code #pragma se input} or {@code #pragma se target} line parsed
- * into values. Only the directive's own text is checked here; a null
- * option was not written.
+ * One #pragma se input or #pragma se target line parsed into values. Only
+ * the directive's own text is checked here; a null option was not written.
  *
- * @param command     the command, or null when it could not be read
- * @param input       the input options when the line could be read,
- *                    also when diagnostics report a problem with them
- * @param target      the target when it is valid, else null
- * @param path        the file the line names as a source or initial,
- *                    also when other parts of it are invalid; null when
- *                    it names none or the path itself is invalid
- * @param diagnostics problems with this line
+ * @param command null when it could not be read
+ * @param input   the input options when the line could be read, also when
+ *                diagnostics report a problem with them
+ * @param target  null unless valid
+ * @param path    the file the line names as a source or initial, also when
+ *                other parts are invalid; null when it names none or the
+ *                path itself is invalid
  */
 public record HostDirective(
 		Command command,
@@ -35,18 +33,14 @@ public record HostDirective(
 	public enum Mipmap {NONE, NEAREST, LINEAR}
 	public enum Wrap {CLAMP, REPEAT, MIRROR}
 	public enum Format {RGBA8, RGBA16F}
-	/**
-	 * How a texture is read: as one picture, as the six faces of a
-	 * cube, or as one the platform owns, such as a camera frame.
-	 */
+	// One picture, the six faces of a cube, or one the platform owns, such
+	// as a camera frame.
 	public enum TextureKind {FLAT, CUBE, EXTERNAL}
 
 	/**
-	 * An input for the declaration of a texture named uniform; both
-	 * are null until the input is attached to its declaration. A null
-	 * source means
-	 * an engine sampler. {@code filter=} sets both min and mag, a single
-	 * {@code wrap=} value sets both axes.
+	 * uniform and texture are null until the input is attached to its
+	 * declaration; a null source means an engine sampler. filter= sets min
+	 * and mag, a single wrap= value both axes.
 	 */
 	public record Input(
 			ProjectPath file,
@@ -62,9 +56,7 @@ public record HostDirective(
 			Wrap wrapT) {
 	}
 
-	/**
-	 * A target; width and height are set together by {@code size=}.
-	 */
+	/** width and height are set together by size=. */
 	public record Target(
 			ProjectPath file,
 			int line,
@@ -96,30 +88,22 @@ public record HostDirective(
 		diagnostics = List.copyOf(diagnostics);
 	}
 
-	/**
-	 * Whether a comment-free pragma argument is in the {@code se}
-	 * namespace; unrelated pragmas such as {@code sequence} are not.
-	 */
+	// argument is comment-free. A pragma such as sequence is not in the se
+	// namespace.
 	public static boolean isHostPragma(String argument) {
 		return argument.split("\\s+", 2)[0].equals("se");
 	}
 
-	/**
-	 * Whether a pragma argument is read as a host directive, also one
-	 * spelled like {@code se_input} or behind other text, which is an
-	 * error.
-	 */
+	// Also one spelled like se_input or behind other text, which is an
+	// error.
 	public static boolean readsAsHost(String argument) {
 		return isHostPragma(argument) ||
 				MISSPELLED.matcher(argument).matches() ||
 				MISPLACED.matcher(argument).find();
 	}
 
-	/**
-	 * Return the error for a pragma argument spelled like
-	 * {@code se.input}, {@code se::input} or {@code se_input}, or with
-	 * {@code se input} or {@code se target} behind other text, or null.
-	 */
+	// For se.input, se::input or se_input, or se input or se target
+	// behind other text; else null.
 	public static ProjectDiagnostic checkSpelling(
 			String argument,
 			SourceLocation at) {
@@ -137,11 +121,8 @@ public record HostDirective(
 				: null;
 	}
 
-	/**
-	 * Parse the text after {@code #pragma}, its comments cut as
-	 * {@link PreprocessorScan} cuts them, of a host directive at the
-	 * given location.
-	 */
+	// text: what follows #pragma, its comments cut as PreprocessorScan
+	// cuts them.
 	public static HostDirective parse(String text, SourceLocation at) {
 		Reader reader = new Reader(at);
 		Command command = reader.parse(text);
@@ -190,7 +171,6 @@ public record HostDirective(
 			return command;
 		}
 
-		// Quoted text may contain spaces.
 		private List<String> tokenize(String text) {
 			int i = 0;
 			List<String> tokens = new ArrayList<>();

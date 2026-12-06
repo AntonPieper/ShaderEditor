@@ -258,7 +258,7 @@ public final class OpenProject {
 	 * (UNSUPPORTED) or failed (FAILED), or failed halfway (PARTIAL):
 	 * then look again, see {@link #refresh}.
 	 */
-	public record Refused(ProjectFiles.Refusal refusal, String reason)
+	public record Refused(ProjectStore.Refusal refusal, String reason)
 			implements Moved {
 	}
 
@@ -277,7 +277,7 @@ public final class OpenProject {
 	/**
 	 * A file or folder in a folder of the project, with its size and
 	 * time of last change as the listing told them, or
-	 * {@link ProjectFiles#UNKNOWN}.
+	 * {@link ProjectStore#UNKNOWN}.
 	 */
 	public record Item(ProjectPath path, boolean folder, long size,
 			long modified) {
@@ -341,7 +341,7 @@ public final class OpenProject {
 	private final String id;
 	private final String name;
 	private final String location;
-	private final ProjectFiles store;
+	private final ProjectStore store;
 	private final ProjectSessions sessions;
 	// Used on the worker only.
 	private final Journal journal;
@@ -427,7 +427,7 @@ public final class OpenProject {
 	private int diagnosed = -1;
 	private int choice;
 
-	private OpenProject(String id, ProjectFiles store,
+	private OpenProject(String id, ProjectStore store,
 			ProjectSessions sessions, Journal journal, Histories histories,
 			ProjectSessions.Recent recent, Executor worker, Executor main,
 			Later later, ProjectPath lone, Storage storage, long budget) {
@@ -480,7 +480,7 @@ public final class OpenProject {
 	 * {@link #storage}. budget is how many bytes the documents in
 	 * memory may take besides the one shown.
 	 */
-	static OpenProject open(String id, ProjectFiles store, ProjectPath lone,
+	static OpenProject open(String id, ProjectStore store, ProjectPath lone,
 			String problem, ProjectSessions sessions, Executor worker,
 			Executor main, Later later, long budget) {
 		return open(id, store, lone, problem, sessions, worker, main, later,
@@ -491,7 +491,7 @@ public final class OpenProject {
 	 * Open a project as above; kept follows its files when one is
 	 * renamed or deleted, or is null.
 	 */
-	static OpenProject open(String id, ProjectFiles store, ProjectPath lone,
+	static OpenProject open(String id, ProjectStore store, ProjectPath lone,
 			String problem, ProjectSessions sessions, Executor worker,
 			Executor main, Later later, long budget, FileTexts.Kept kept) {
 		Journal journal = sessions.journal(id);
@@ -508,7 +508,7 @@ public final class OpenProject {
 		Storage storage;
 		if (store == null) {
 			storage = new Storage(Access.UNAVAILABLE, problem);
-			store = new ProjectFiles() {
+			store = new ProjectStore() {
 				@Override
 				public Read read(ProjectPath path) {
 					return new Failed(problem);
@@ -516,7 +516,7 @@ public final class OpenProject {
 
 				@Override
 				public Listing list(ProjectPath folder) {
-					return new Failed(problem);
+					return new Unlisted(problem);
 				}
 			};
 		} else {
@@ -676,14 +676,14 @@ public final class OpenProject {
 	 * that folder is listed.
 	 */
 	public Folder list(ProjectPath folder) {
-		ProjectFiles.Listing listing = store.list(folder);
-		if (!(listing instanceof ProjectFiles.Entries entries)) {
+		ProjectStore.Listing listing = store.list(folder);
+		if (!(listing instanceof ProjectStore.Entries entries)) {
 			return new Folder(List.of(), listing == null
 					? "the folder does not exist anymore"
-					: ((ProjectFiles.Failed) listing).reason());
+					: ((ProjectStore.Unlisted) listing).reason());
 		}
 		List<Item> items = new ArrayList<>();
-		for (ProjectFiles.Entry entry : entries.entries()) {
+		for (ProjectStore.Entry entry : entries.entries()) {
 			String name = entry.name();
 			ProjectParseResult<ProjectPath> path = ProjectPath.parse(
 					folder != null ? folder + "/" + name : name);
@@ -742,7 +742,7 @@ public final class OpenProject {
 	 */
 	public Syntax syntax(ProjectPath path) {
 		if (lone != null || !ProjectManifest.FILE.equals(path)) {
-			return ShaderLanguage.of(path.toString()).syntax();
+			return EditorLanguage.syntax(ShaderLanguage.of(path.toString()));
 		}
 		ManifestSyntax syntax = new ManifestSyntax();
 		worker.execute(() -> {
@@ -764,7 +764,7 @@ public final class OpenProject {
 	 * Return the changes the storage offers for the file or folder at
 	 * path, the root when null; none when there is no such file.
 	 */
-	public ProjectFiles.Offers offers(ProjectPath path) {
+	public ProjectStore.Offers offers(ProjectPath path) {
 		return store.offers(path);
 	}
 
@@ -772,7 +772,7 @@ public final class OpenProject {
 	 * Open path for the editor as a document of the text its journal
 	 * kept, which starts unsaved, or of its stored text, unless it is
 	 * in memory already. size is its size as the listing told it, or
-	 * {@link ProjectFiles#UNKNOWN}. done gets null once
+	 * {@link ProjectStore#UNKNOWN}. done gets null once
 	 * {@link #document} has it, or why it cannot be edited. The
 	 * document stays at least until done, and that of everyone else
 	 * who asked for the file meanwhile, returned, whatever they call:
@@ -849,9 +849,9 @@ public final class OpenProject {
 	 * what only looks and may take long, such as reading an image, so
 	 * that it holds up no save.
 	 */
-	public ProjectFiles reading() {
-		ProjectFiles files = store;
-		return new ProjectFiles() {
+	public ProjectStore reading() {
+		ProjectStore files = store;
+		return new ProjectStore() {
 			@Override
 			public Read read(ProjectPath path) {
 				return files.read(path);
@@ -1234,7 +1234,7 @@ public final class OpenProject {
 			// The user consents to losing the unsaved text as the
 			// journal has it: what is typed once it is in memory, also
 			// by whoever asked for it before, stays.
-			load(path, ProjectFiles.UNKNOWN, problem -> {
+			load(path, ProjectStore.UNKNOWN, problem -> {
 				if (problem != null) {
 					done.done(problem);
 					return;
@@ -1341,7 +1341,7 @@ public final class OpenProject {
 		if (record.document() != null) {
 			drop(record);
 		}
-		load(path, ProjectFiles.UNKNOWN, done);
+		load(path, ProjectStore.UNKNOWN, done);
 	}
 
 	/**
@@ -1399,7 +1399,7 @@ public final class OpenProject {
 	 * is made and answered also when the project closes meanwhile; one
 	 * asked of a closed project is answered with why it was not made.
 	 */
-	public void copyTo(ProjectFiles destination, Collection<ProjectPath> paths,
+	public void copyTo(ProjectStore destination, Collection<ProjectPath> paths,
 			Callback<Map<ProjectPath, String>> done) {
 		if (closed) {
 			Map<ProjectPath, String> problems = new LinkedHashMap<>();
@@ -1427,7 +1427,7 @@ public final class OpenProject {
 				String unstorable = text != null
 						? FileTexts.unstorable(text)
 						: null;
-				ProjectFiles.Change change;
+				ProjectStore.Change change;
 				if (unstorable != null) {
 					problems.put(path, unstorable);
 					continue;
@@ -1440,7 +1440,7 @@ public final class OpenProject {
 					problems.put(path, CapturedFiles.problem(path, read));
 					continue;
 				}
-				problems.put(path, change instanceof ProjectFiles.Refused
+				problems.put(path, change instanceof ProjectStore.Refused
 						refused ? refused.reason() : null);
 			}
 			anyMain.execute(() -> done.done(problems));
@@ -1479,7 +1479,7 @@ public final class OpenProject {
 				return;
 			}
 			texts.move(move, change -> {
-				if (change instanceof ProjectFiles.Refused failed) {
+				if (change instanceof ProjectStore.Refused failed) {
 					release(held, failed.refusal());
 					done.done(new Refused(failed.refusal(),
 							failed.reason()));
@@ -1536,7 +1536,7 @@ public final class OpenProject {
 				record.discard(true);
 			}
 			texts.move(move, change -> {
-				if (change instanceof ProjectFiles.Refused failed) {
+				if (change instanceof ProjectStore.Refused failed) {
 					for (FileRecord record : held.keySet()) {
 						record.discard(false);
 					}
@@ -1617,18 +1617,18 @@ public final class OpenProject {
 	private Refused refusal(Journal.Move move) {
 		ProjectPath to = move.to();
 		if (lone != null) {
-			return new Refused(ProjectFiles.Refusal.UNSUPPORTED,
+			return new Refused(ProjectStore.Refusal.UNSUPPORTED,
 					"the project is this one file");
 		} else if (to == null) {
 			return null;
 		} else if (move.touches(to)) {
-			return new Refused(ProjectFiles.Refusal.FAILED,
+			return new Refused(ProjectStore.Refusal.FAILED,
 					"a file cannot move to where it is");
 		}
 		Journal.Move target = new Journal.Move(to, null);
 		for (FileRecord record : records.values()) {
 			if (target.touches(record.path)) {
-				return new Refused(ProjectFiles.Refusal.EXISTS,
+				return new Refused(ProjectStore.Refusal.EXISTS,
 						record.path + " is open or has unsaved text");
 			}
 		}
@@ -1658,10 +1658,10 @@ public final class OpenProject {
 	// End the operations of held; when storage had nothing at the path,
 	// that is what was seen of every file there.
 	private void release(Map<FileRecord, FileRecord.Request> held,
-			ProjectFiles.Refusal refusal) {
+			ProjectStore.Refusal refusal) {
 		for (Map.Entry<FileRecord, FileRecord.Request> entry :
 				held.entrySet()) {
-			if (refusal == ProjectFiles.Refusal.ABSENT) {
+			if (refusal == ProjectStore.Refusal.ABSENT) {
 				entry.getKey().observe(entry.getValue(),
 						FileTexts.Found.MISSING, null);
 			}
@@ -1978,8 +1978,8 @@ public final class OpenProject {
 			for (Map.Entry<ProjectPath, Text> text : texts.entrySet()) {
 				ProjectPath path = text.getKey();
 				if (!path.equals(entry) && !named.contains(path) &&
-						ShaderLanguage.of(path.toString()).runnable(
-								text.getValue())) {
+						EditorLanguage.runnable(ShaderLanguage.of(
+								path.toString()), text.getValue())) {
 					others.add(path);
 				}
 			}
@@ -2054,12 +2054,42 @@ public final class OpenProject {
 		return trees;
 	}
 
+	/**
+	 * Return the programs that tell the lines not compiled: the plan's
+	 * of prepared, or where every error is of a line that reads a file
+	 * in, which then reads as nothing, what source, of which prepared
+	 * was prepared, puts together; else null.
+	 */
+	static List<RenderPlan.Program> offLinesOf(Preparation prepared,
+			ProjectFiles source, ProjectPath entry, ProjectLimits limits,
+			Builtins builtins) {
+		if (prepared.plan() != null) {
+			return prepared.plan().programs();
+		}
+		for (ProjectDiagnostic diagnostic : prepared.diagnostics()) {
+			Content content = prepared.files().get(diagnostic.file());
+			String text = content != null
+					? SourceText.decode(content.bytes()) : null;
+			List<String> lines = text != null
+					? SourceText.lines(text) : List.of();
+			int line = diagnostic.line() - 1;
+			if (diagnostic.severity() == ProjectDiagnostic.Severity.ERROR &&
+					(line < 0 || line >= lines.size() ||
+							!EditorLanguage.readsIn(ShaderLanguage.of(
+									diagnostic.file().toString()),
+									lines.get(line)))) {
+				return null;
+			}
+		}
+		return Preparation.programs(source, entry, limits, builtins);
+	}
+
 	// The trees that tell the lines not compiled of prepared, the build
 	// of entry from edited at generation, which become the trees of the
-	// project; null where it tells none (Preparation.offLinesOf).
+	// project; null where it tells none (offLinesOf).
 	private BuiltTrees offTrees(Preparation prepared, Edited edited,
 			ProjectPath entry, Builtins builtins, int generation) {
-		List<RenderPlan.Program> programs = prepared.offLinesOf(edited,
+		List<RenderPlan.Program> programs = offLinesOf(prepared, edited,
 				entry, ProjectLimits.DEFAULT, builtins);
 		if (programs == null) {
 			return null;
@@ -2144,8 +2174,8 @@ public final class OpenProject {
 				if (text != null) {
 					Text read = Text.of(text);
 					texts.put(path, read);
-					List<ProjectPath> named = ShaderLanguage.of(
-							path.toString()).named(path, read);
+					List<ProjectPath> named = EditorLanguage.named(
+							ShaderLanguage.of(path.toString()), path, read);
 					names.put(path, named);
 					for (ProjectPath include : named) {
 						if (!paths.contains(include)) {
@@ -2371,8 +2401,8 @@ public final class OpenProject {
 				if (record.runsAsked != revision) {
 					return;
 				}
-				Runs runs = ShaderLanguage.of(path.toString())
-						.runnable(text) ? Runs.YES : Runs.NO;
+				Runs runs = EditorLanguage.runnable(ShaderLanguage.of(
+						path.toString()), text) ? Runs.YES : Runs.NO;
 				main.execute(() -> {
 					if (record.document() == document &&
 							document.revision() == revision) {
@@ -3089,7 +3119,7 @@ public final class OpenProject {
 	// ones with the text of their journal, the others as stored, none
 	// read beyond the largest text a document may have. Read on the
 	// worker.
-	private final class Edited implements ProjectFiles {
+	private final class Edited implements ProjectStore {
 		private final Map<ProjectPath, Text> snapshot;
 		private final Set<ProjectPath> journaled;
 		// Whether a text no file can hold fails instead of being read

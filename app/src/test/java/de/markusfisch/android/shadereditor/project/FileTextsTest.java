@@ -52,7 +52,7 @@ public class FileTextsTest {
 	@Test
 	public void opensEveryLineEndAndSavesLineFeeds() {
 		store.put("main.frag", "﻿a\r\nb\rc\nd");
-		document = new Document(opened(MAIN, ProjectFiles.UNKNOWN));
+		document = new Document(opened(MAIN, ProjectStore.UNKNOWN));
 		assertEquals("a\nb\nc\nd", document.text().toString());
 		assertEquals(4, document.text().lineCount());
 
@@ -70,7 +70,7 @@ public class FileTextsTest {
 				((Unopened) opening).reason());
 		assertEquals(0, store.reads);
 
-		opening = open(MAIN, ProjectFiles.UNKNOWN);
+		opening = open(MAIN, ProjectStore.UNKNOWN);
 		assertTrue(opening instanceof Unopened);
 		assertEquals(1, store.reads);
 	}
@@ -202,7 +202,7 @@ public class FileTextsTest {
 		// A file of 64 MiB that a store reads as a stream.
 		long size = 64L * 1024 * 1024;
 		long[] handed = {0};
-		ProjectFiles huge = new ProjectFiles() {
+		ProjectStore huge = new ProjectStore() {
 			@Override
 			public Read read(ProjectPath path) {
 				throw new AssertionError("read all " + size + " bytes");
@@ -219,7 +219,7 @@ public class FileTextsTest {
 		texts = new FileTexts(huge, new Journal(drafts).own(), histories(),
 				worker, main);
 
-		assertTrue(open(MAIN, ProjectFiles.UNKNOWN) instanceof Unopened);
+		assertTrue(open(MAIN, ProjectStore.UNKNOWN) instanceof Unopened);
 		assertEquals(FileTexts.Found.TOO_LARGE, reread(MAIN).found());
 		assertTrue("handed out " + handed[0],
 				handed[0] <= 2 * (Document.MAX_BYTES + 8192));

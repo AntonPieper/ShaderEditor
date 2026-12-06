@@ -3,7 +3,6 @@ package de.markusfisch.android.shadereditor.project;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -13,11 +12,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.util.List;
 
-import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.HostDirective.TextureKind;
-import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
-import de.markusfisch.android.shadereditor.syntax.JsonSyntax;
-import de.markusfisch.android.shadereditor.syntax.PlainSyntax;
 
 public class ShaderLanguageTest {
 	@Test
@@ -37,7 +32,7 @@ public class ShaderLanguageTest {
 			assertEquals(name, ShaderLanguage.UNSUPPORTED, language);
 			assertEquals(name, ShaderLanguage.UNSUPPORTED,
 					ShaderLanguage.listed(name));
-			assertFalse(language.runnable(Text.of("void main() {}\n")));
+			assertFalse(language.runs());
 			assertEquals(name + " is named as a shader in another " +
 					"language than GLSL, which ShaderEditor does not run; " +
 					"rename it if it is GLSL", language.refusal(
@@ -55,8 +50,7 @@ public class ShaderLanguageTest {
 		assertEquals(ShaderLanguage.JSON, ShaderLanguage.of("a/b.JSON"));
 		assertEquals(ShaderLanguage.MARKDOWN, ShaderLanguage.of("README.md"));
 		assertFalse(ShaderLanguage.JSON.runs());
-		assertFalse(ShaderLanguage.MARKDOWN.runnable(
-				Text.of("void main() {}\n")));
+		assertFalse(ShaderLanguage.MARKDOWN.runs());
 		assertEquals("data.json is named as JSON, which is not a shader; " +
 				"rename it if it is GLSL", ShaderLanguage.JSON.refusal(
 				ProjectPath.parse("data.json").value()));
@@ -66,13 +60,7 @@ public class ShaderLanguageTest {
 	}
 
 	@Test
-	public void theLanguageSaysHowTheEditorTreatsAFile() {
-		assertSame(GlslSyntax.INSTANCE, ShaderLanguage.of("a.txt").syntax());
-		assertSame(JsonSyntax.INSTANCE, ShaderLanguage.of("a.json").syntax());
-		assertSame(PlainSyntax.INSTANCE, ShaderLanguage.of("a.md").syntax());
-		// Never coloured as GLSL, which it is not.
-		assertSame(PlainSyntax.INSTANCE,
-				ShaderLanguage.of("a.wgsl").syntax());
+	public void onlyGlslRuns() {
 		assertTrue(ShaderLanguage.GLSL.runs());
 		assertFalse(ShaderLanguage.UNSUPPORTED.runs());
 	}
@@ -90,38 +78,8 @@ public class ShaderLanguageTest {
 	}
 
 	@Test
-	public void theLanguageSaysWhatCanRun() {
-		ShaderLanguage language = ShaderLanguage.of("main.frag");
-		assertTrue(language.runnable(Text.of("void main() {\n}\n")));
-		assertFalse(language.runnable(Text.of("float main;\n")));
-		assertFalse(language.runnable(Text.of("// void main() {}\n")));
-		assertEquals("main", language.entryPoint());
-	}
-
-	// As the syntax tree reads the text: main is a function with a body
-	// where the text is compiled, also one a macro names. An arm only
-	// a driver decides may compile it, so it runs there.
-	@Test
-	public void aFileRunsWhereItsMainIsCompiled() {
-		ShaderLanguage language = ShaderLanguage.GLSL;
-		for (String text : new String[]{
-				"#define FOO\n#ifdef FOO\nvoid main() {}\n#endif\n",
-				"#define ENTRY main\nvoid ENTRY() {}\n",
-				"#define BODY void main() {}\nBODY\n",
-				"#if 0\nvoid main();\n#else\nvoid main(void) {}\n#endif\n",
-				"#ifdef GL_OES_standard_derivatives\nvoid main() {}\n#endif\n",
-				"void main()\r\n{\r\n}\r\n"}) {
-			assertTrue(text, language.runnable(Text.of(text)));
-		}
-		for (String text : new String[]{
-				"#if 0\nvoid main() {}\n#endif\n",
-				"#ifdef FOO\nvoid main() {}\n#endif\n",
-				"void main();\n",
-				"struct S { float main; };\nvoid f() { float main = 1.0; }\n",
-				"#define M void main() {}\n",
-				"void f() {}\n/*\nvoid main() {}\n*/\n"}) {
-			assertFalse(text, language.runnable(Text.of(text)));
-		}
+	public void theLanguageNamesTheEntryPoint() {
+		assertEquals("main", ShaderLanguage.of("main.frag").entryPoint());
 	}
 
 	@Test

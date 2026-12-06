@@ -688,12 +688,12 @@ public class LibraryTest {
 
 		Library.Copy copy = library.copy(places);
 		byte[] main = MAIN.getBytes(StandardCharsets.UTF_8);
-		assertTrue(copy.write(ink, main, null) instanceof ProjectFiles.Done);
-		assertTrue(copy.write(pass, main, null) instanceof ProjectFiles.Done);
+		assertTrue(copy.write(ink, main, null) instanceof ProjectStore.Done);
+		assertTrue(copy.write(pass, main, null) instanceof ProjectStore.Done);
 		assertTrue(copy.write(noise, "theirs".getBytes(
-				StandardCharsets.UTF_8), null) instanceof ProjectFiles.Done);
+				StandardCharsets.UTF_8), null) instanceof ProjectStore.Done);
 		assertTrue(copy.write(same, "same".getBytes(
-				StandardCharsets.UTF_8), null) instanceof ProjectFiles.Done);
+				StandardCharsets.UTF_8), null) instanceof ProjectStore.Done);
 		assertEquals(List.of(ink, pass), copy.copied());
 		assertEquals(List.of(noise), copy.kept());
 		assertEquals("mine", text(new File(folder, "lib/noise.glsl")));

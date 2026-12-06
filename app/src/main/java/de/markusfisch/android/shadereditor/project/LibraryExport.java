@@ -115,13 +115,13 @@ final class LibraryExport {
 
 	private void list(ProjectPath folder, LibraryArchive.Names names,
 			Limits limits) throws Refused {
-		if (!(files.list(folder) instanceof ProjectFiles.Entries entries)) {
+		if (!(files.list(folder) instanceof ProjectStore.Entries entries)) {
 			throw new Refused((folder != null ? folder : "the library") +
 					" cannot be listed");
 		}
 		String prefix = folder != null ? folder + "/" : "";
 		boolean empty = true;
-		for (ProjectFiles.Entry entry : entries.entries()) {
+		for (ProjectStore.Entry entry : entries.entries()) {
 			String name = prefix + entry.name();
 			if (entry.name().startsWith(".")) {
 				++hidden;

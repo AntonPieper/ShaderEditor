@@ -13,22 +13,15 @@ public final class SourceAssembly {
 	public record Dependency(ProjectPath path, String revision) {
 	}
 
-	/**
-	 * One assembled line as the scan of its own file saw it: the raw
-	 * text, the text with comments blanked, where it comes from, whether
-	 * an include lies between it and the line before, and the directive
-	 * on it, or null.
-	 */
+	// One assembled line as the scan of its own file saw it. boundary:
+	// an include lies between it and the line before.
 	record Line(
 			String raw,
 			String code,
 			SourceLocation at,
 			boolean boundary,
 			PreprocessorScan.Directive directive) {
-		/**
-		 * Whether a block comment starts, ends or lies on this line;
-		 * otherwise code is raw without a trailing // comment.
-		 */
+		// Otherwise code is raw without a trailing // comment.
 		boolean blockComment() {
 			return !raw.startsWith(code);
 		}
@@ -37,7 +30,6 @@ public final class SourceAssembly {
 	private final List<Line> source;
 	private final List<String> lines;
 	private final List<ProjectDiagnostic> diagnostics;
-	private final List<Dependency> dependencies;
 	private final int versionLine;
 	private final ProjectPath unread;
 	private final SourceMap sourceMap;
@@ -45,12 +37,10 @@ public final class SourceAssembly {
 	private SourceAssembly(
 			List<Line> source,
 			List<ProjectDiagnostic> diagnostics,
-			List<Dependency> dependencies,
 			int versionLine,
 			ProjectPath unread) {
 		this.source = List.copyOf(source);
 		this.diagnostics = List.copyOf(diagnostics);
-		this.dependencies = List.copyOf(dependencies);
 		this.versionLine = versionLine;
 		this.unread = unread;
 		List<String> lines = new ArrayList<>(source.size());
@@ -70,46 +60,31 @@ public final class SourceAssembly {
 		Assembler assembler = new Assembler(files, entry, limits);
 		assembler.expand(entry, null);
 		return new SourceAssembly(assembler.assembled, assembler.diagnostics,
-				assembler.dependencies, assembler.versionLine,
+				assembler.versionLine,
 				assembler.unread);
 	}
 
-	/** Assembled lines; incomplete when diagnostics contain an error. */
+	// Incomplete when diagnostics contain an error.
 	public List<String> lines() {
 		return lines;
 	}
 
-	/** The origin of every assembled line. */
 	public SourceMap sourceMap() {
 		return sourceMap;
 	}
 
-	/** Problems with file and line. */
 	public List<ProjectDiagnostic> diagnostics() {
 		return diagnostics;
 	}
 
-	/**
-	 * Every file read, in order, with the revision used; a null revision
-	 * means the file was absent or could not be read.
-	 */
-	public List<Dependency> dependencies() {
-		return dependencies;
-	}
-
-	/**
-	 * 1-based assembled line after which generated lines go: the line
-	 * of {@code #version}, or the line that closes a block comment
-	 * opened on it; 0 when there is no {@code #version}.
-	 */
+	// From 1; generated lines go after it: the #version line, or the line
+	// that closes a block comment opened on it; 0 without #version.
 	public int versionLine() {
 		return versionLine;
 	}
 
-	/**
-	 * The first file named that could not be read, as one absent or not
-	 * UTF-8 text; null when every one could.
-	 */
+	// The first file named that could not be read, absent or not UTF-8;
+	// null when every one could.
 	public ProjectPath unread() {
 		return unread;
 	}
@@ -118,26 +93,12 @@ public final class SourceAssembly {
 		return source;
 	}
 
-	public String text() {
-		return lines.isEmpty() ? "" : String.join("\n", lines) + "\n";
-	}
-
-	public boolean hasErrors() {
-		for (ProjectDiagnostic diagnostic : diagnostics) {
-			if (diagnostic.severity() == ProjectDiagnostic.Severity.ERROR) {
-				return true;
-			}
-		}
-		return false;
-	}
-
 	private record LoadedFile(List<String> lines, PreprocessorScan scan) {
 	}
 
 	private static final class Assembler {
 		private final List<Line> assembled = new ArrayList<>();
 		private final List<ProjectDiagnostic> diagnostics = new ArrayList<>();
-		private final List<Dependency> dependencies = new ArrayList<>();
 		private final Map<ProjectPath, LoadedFile> loaded = new HashMap<>();
 		private final Map<ProjectPath, String> unreadable = new HashMap<>();
 		private final List<ProjectPath> stack = new ArrayList<>();
@@ -269,11 +230,9 @@ public final class SourceAssembly {
 			ProjectFiles.Read read = files.read(file);
 			loaded.put(file, null);
 			if (!(read instanceof ProjectFiles.Content content)) {
-				dependencies.add(new Dependency(file, null));
 				return unreadable(site, file,
 						CapturedFiles.problem(file, read));
 			}
-			dependencies.add(new Dependency(file, content.revision()));
 			String text = SourceText.decode(content.bytes());
 			if (text == null) {
 				return unreadable(site, file, "File is not UTF-8 text: " + file);

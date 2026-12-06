@@ -12,23 +12,18 @@ import de.markusfisch.android.shadereditor.project.HostDirective.TextureKind;
 import de.markusfisch.android.shadereditor.project.HostDirective.Wrap;
 
 /**
- * What to render, with every default applied: programs, passes in
- * execution order, and what each pass reads. Passes refer to programs
- * and to other passes by index.
- * <p>
- * Whether a pass reads the implicit, unannotated {@code backbuffer} is
- * known only after linking, so it is not part of the plan. After
- * linking, the renderer gives every pass whose program has an active
- * {@code backbuffer} uniform without an input a history texture too,
- * and samples it with {@link Sampling#PASS}.
+ * What to render, with every default applied. Passes refer to programs
+ * and to other passes by index. Whether a pass reads an unannotated
+ * backbuffer is known only after linking, so the plan leaves it out; the
+ * renderer then gives such a pass a history sampled with
+ * {@link Sampling#PASS}.
  *
- * @param programs programs to compile
- * @param passes   passes in execution order: a pass comes after every
- *                 pass it reads in the current frame, ties broken by
- *                 the order of the pass files' paths
- * @param output   index of the running shader's pass
- * @param reset    indices of passes with an initial source, in the
- *                 order their history is initialized on reset
+ * @param passes in execution order: a pass comes after every pass it
+ *               reads in the current frame, ties broken by the order of
+ *               the pass files' paths
+ * @param output index of the running shader's pass
+ * @param reset  indices of passes with an initial source, in the order
+ *               their history is initialized on reset
  */
 public record RenderPlan(
 		List<Program> programs,
@@ -42,21 +37,16 @@ public record RenderPlan(
 	}
 
 	/**
-	 * One pass file with its includes expanded and host directives
-	 * blanked.
+	 * One pass file with its includes expanded and host directives blanked.
 	 *
-	 * @param file      the pass file
-	 * @param lines     the source the compiler gets, without the lines
-	 *                  the engine generates
-	 * @param sourceMap the origin of every line
-	 * @param head      how many of the lines must stay first; an engine
-	 *                  adds the lines it generates after them, at the
-	 *                  top when 0
-	 * @param lacks     null for a whole program, as every one of a plan;
-	 *                  else, of one read where a plan cannot be made,
-	 *                  the first file its includes name that cannot be
-	 *                  read, or file where its text has errors but every
-	 *                  file named could be read
+	 * @param lines the source the compiler gets, without the lines the
+	 *              engine generates
+	 * @param head  how many of the lines must stay first; an engine adds
+	 *              the lines it generates after them, at the top when 0
+	 * @param lacks null for a whole program, as every one of a plan; else,
+	 *              of one read where a plan cannot be made, the first file
+	 *              its includes name that cannot be read, or file where
+	 *              its text has errors but every file named could be read
 	 */
 	public record Program(
 			ProjectPath file,
@@ -81,16 +71,12 @@ public record RenderPlan(
 	/**
 	 * One draw per project frame into its own target.
 	 *
-	 * @param program  index of its program
-	 * @param inputs   the inputs its files declare
-	 * @param target   its output
-	 * @param initial  what its history starts as on reset: an image, a
-	 *                 pass drawn once with time and frame at zero, or
-	 *                 null for opaque black
-	 * @param history  whether a declared input reads its previous frame;
-	 *                 see the class comment for the implicit backbuffer
-	 * @param perFrame false for a pass that is only drawn on reset as an
-	 *                 initial source
+	 * @param initial  what its history starts as on reset: an image, a pass
+	 *                 drawn once with time and frame at zero, or null for
+	 *                 opaque black
+	 * @param history  whether a declared input reads its previous frame
+	 * @param perFrame false for a pass only drawn on reset, as an initial
+	 *                 source
 	 */
 	public record Pass(
 			int program,
@@ -106,14 +92,12 @@ public record RenderPlan(
 
 	/**
 	 * A texture a program reads and where it comes from. An annotated
-	 * {@code backbuffer} reads the previous frame of its own pass.
+	 * backbuffer reads the previous frame of its own pass.
 	 *
 	 * @param uniform the name the program's text declares it with
-	 * @param texture how it is read
-	 * @param frame   which frame of a pass source is read; images and
-	 *                engine samplers are always {@link Frame#CURRENT}
-	 * @param file    the file with the input directive
-	 * @param line    the 1-based line of the input directive
+	 * @param frame   images and engine samplers are always
+	 *                {@link Frame#CURRENT}
+	 * @param line    of the input directive, from 1
 	 */
 	public record Input(
 			String uniform,
@@ -126,11 +110,8 @@ public record RenderPlan(
 	}
 
 	/**
-	 * An image, the output of a pass, or the engine sampler named by
-	 * the input's uniform.
-	 *
-	 * @param image the image file of {@link Kind#IMAGE}, else null
-	 * @param pass  the pass index of {@link Kind#PASS}, else -1
+	 * An image, the output of a pass, or the engine sampler named by the
+	 * input's uniform. image is null and pass -1 where they do not apply.
 	 */
 	public record Source(Kind kind, ProjectPath image, int pass) {
 		public enum Kind {IMAGE, PASS, ENGINE}
@@ -146,9 +127,6 @@ public record RenderPlan(
 		}
 	}
 
-	/**
-	 * How an input samples its source.
-	 */
 	public record Sampling(
 			Filter min,
 			Filter mag,
@@ -169,11 +147,7 @@ public record RenderPlan(
 		public static final Sampling CAMERA = new Sampling(Filter.NEAREST,
 				Filter.LINEAR, Mipmap.NONE, Wrap.CLAMP, Wrap.CLAMP);
 
-		/**
-		 * Apply the options an input wrote to the defaults of its kind of
-		 * source; picture tells that the file it names is a picture and
-		 * not a pass.
-		 */
+		// picture tells that the file input names is a picture, not a pass.
 		public static ProjectParseResult<Sampling> of(HostDirective.Input input,
 				boolean picture) {
 			Sampling defaults;
@@ -215,9 +189,8 @@ public record RenderPlan(
 	 * @param scale   a decimal with at most six digits after the point
 	 * @param present how the running shader's output is scaled to the
 	 *                surface; no effect on other passes
-	 * @param file    the file with the target directive, or the pass
-	 *                file when there is none
-	 * @param line    the 1-based line of the directive, or 0
+	 * @param file    the pass file when there is no target directive
+	 * @param line    of the directive, from 1, or 0
 	 */
 	public record Target(
 			double scale,
@@ -227,10 +200,7 @@ public record RenderPlan(
 			Filter present,
 			ProjectPath file,
 			int line) {
-		/**
-		 * Apply the defaults to what a pass file's target directive left
-		 * unset; target may be null.
-		 */
+		// target may be null.
 		public static Target of(HostDirective.Target target, ProjectPath file) {
 			if (target == null) {
 				return new Target(1, 0, 0, Format.RGBA8, Filter.NEAREST,
@@ -250,10 +220,8 @@ public record RenderPlan(
 			return width > 0;
 		}
 
-		/**
-		 * Return the size of this target for a project render size, or
-		 * why it cannot be allocated with textures of at most maxSize.
-		 */
+		// Its size for a project size, or why textures of at most maxSize
+		// cannot hold it.
 		public ProjectParseResult<Size> size(Size project, int maxSize) {
 			Size size = isFixed()
 					? new Size(width, height)
@@ -279,10 +247,7 @@ public record RenderPlan(
 	}
 
 	public record Size(int width, int height) {
-		/**
-		 * Return the project render size of a surface at a quality, as
-		 * the engine has always computed it, or why it is invalid.
-		 */
+		// As the engine has always computed it, or why it is invalid.
 		public static ProjectParseResult<Size> project(
 				int surfaceWidth,
 				int surfaceHeight,

@@ -32,18 +32,15 @@ public class SourceAssemblyTest {
 		assertTrue(assembly.diagnostics().isEmpty());
 		String guarded = "#ifndef A\n#define A\nfloat b;\n#endif\n";
 		assertEquals("#version 300 es\n" + guarded + guarded +
-				"void main() {}\n", assembly.text());
+				"void main() {}\n", text(assembly));
 		assertLocation(assembly, 4, "lib/b.glsl", 1);
 		assertEquals(List.of("main.frag:2", "lib/a.glsl:3"), chain(assembly, 4));
 		assertLocation(assembly, 8, "lib/b.glsl", 1);
 		assertEquals(List.of("main.frag:3", "lib/a.glsl:3"), chain(assembly, 8));
 		assertLocation(assembly, 10, "main.frag", 4);
 		assertEquals(3, files.reads);
-		assertEquals(List.of(
-				new SourceAssembly.Dependency(MAIN, "r0"),
-				new SourceAssembly.Dependency(path("lib/a.glsl"), "r1"),
-				new SourceAssembly.Dependency(path("lib/b.glsl"), "r2")),
-				assembly.dependencies());
+		assertEquals(List.of(MAIN, path("lib/a.glsl"), path("lib/b.glsl")),
+				files.readPaths);
 	}
 
 	@Test
@@ -52,7 +49,7 @@ public class SourceAssemblyTest {
 				.put("main.frag", "#include \"a.glsl\"\n")
 				.put("a.glsl", "float a;\n  #  pragma once\n"));
 		assertWarnsAboutPragmaOnce(assembly);
-		assertEquals("float a;\n  #  pragma once\n", assembly.text());
+		assertEquals("float a;\n  #  pragma once\n", text(assembly));
 	}
 
 	// No comment starts behind #pragma, so the warning reads the
@@ -78,21 +75,19 @@ public class SourceAssemblyTest {
 		assertEquals(path("a.glsl"), warning.file());
 		assertEquals(2, warning.line());
 		assertTrue(warning.message().contains("include guard"));
-		assertFalse(assembly.hasErrors());
+		assertTrue(errors(assembly).isEmpty());
 	}
 
 	@Test
 	public void requiresMissingIncludeInsideIfZero() {
-		SourceAssembly assembly = assemble(new MemoryProjectFiles()
+		MemoryProjectFiles files = new MemoryProjectFiles()
 				.put("main.frag", lines(
 						"#if 0",
 						"#include \"missing.glsl\"",
-						"#endif")));
+						"#endif"));
+		SourceAssembly assembly = assemble(files);
 		assertError(single(assembly), "main.frag", 2, "missing.glsl");
-		assertEquals(List.of(
-				new SourceAssembly.Dependency(MAIN, "r0"),
-				new SourceAssembly.Dependency(path("missing.glsl"), null)),
-				assembly.dependencies());
+		assertEquals(List.of(MAIN, path("missing.glsl")), files.readPaths);
 	}
 
 	@Test
@@ -266,7 +261,7 @@ public class SourceAssemblyTest {
 						.put("a.glsl", "float aaaa;\n"),
 				MAIN, new ProjectLimits(4, 30, 100, 10, 16, 100));
 		assertError(single(assembly), "a.glsl", 1, "limit of 30 bytes");
-		assertTrue(assembly.hasErrors());
+		assertFalse(errors(assembly).isEmpty());
 		assertEquals(2, assembly.lines().size());
 	}
 
@@ -328,7 +323,7 @@ public class SourceAssemblyTest {
 				"#version 300 es",
 				"float a;",
 				"float b;",
-				"void main() {}"), assembly.text());
+				"void main() {}"), text(assembly));
 		assertEquals(1, assembly.versionLine());
 		assertLocation(assembly, 3, "a.glsl", 2);
 		assertLocation(assembly, 4, "main.frag", 3);
@@ -341,7 +336,7 @@ public class SourceAssemblyTest {
 				.put("main.frag", "#include \"" + decomposed + "\"\n")
 				.put("lib/\u00DCbung.glsl", "float \u00FC;\n"));
 		assertTrue(assembly.diagnostics().isEmpty());
-		assertEquals("float \u00FC;\n", assembly.text());
+		assertEquals("float \u00FC;\n", text(assembly));
 		assertLocation(assembly, 1, "lib/\u00DCbung.glsl", 1);
 	}
 
@@ -358,7 +353,7 @@ public class SourceAssemblyTest {
 	public void reportsMissingEntry() {
 		SourceAssembly assembly = assemble(new MemoryProjectFiles());
 		assertError(single(assembly), "main.frag", 0, "not found");
-		assertEquals("", assembly.text());
+		assertEquals("", text(assembly));
 	}
 
 	private static SourceAssembly assemble(MemoryProjectFiles files) {
@@ -420,5 +415,20 @@ public class SourceAssemblyTest {
 
 	private static ProjectPath path(String path) {
 		return ProjectPath.parse(path).value();
+	}
+
+	private static String text(SourceAssembly assembly) {
+		return assembly.lines().isEmpty() ? ""
+				: String.join("\n", assembly.lines()) + "\n";
+	}
+
+	private static List<ProjectDiagnostic> errors(SourceAssembly assembly) {
+		List<ProjectDiagnostic> errors = new ArrayList<>();
+		for (ProjectDiagnostic d : assembly.diagnostics()) {
+			if (d.severity() == ProjectDiagnostic.Severity.ERROR) {
+				errors.add(d);
+			}
+		}
+		return errors;
 	}
 }

@@ -9,7 +9,7 @@ import java.util.Map;
 
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.project.ProjectFiles.Content;
-import de.markusfisch.android.shadereditor.project.ProjectFiles.Refused;
+import de.markusfisch.android.shadereditor.project.ProjectStore.Refused;
 import de.markusfisch.android.shadereditor.project.legacy.LegacyShaderConverter;
 import de.markusfisch.android.shadereditor.project.legacy.LegacyShaderConverter.TextureFile;
 
@@ -141,7 +141,7 @@ public final class LibraryMove {
 			"may hold";
 
 	private final Source source;
-	private final ProjectFiles files;
+	private final ProjectStore files;
 	private final MoveNote note;
 	private final LibrarySettings settings;
 	private final Previews previews;
@@ -161,7 +161,7 @@ public final class LibraryMove {
 	 * @param selector makes a file what the library shows, or null
 	 * @param untitled the stem of the name of a shader without a title
 	 */
-	LibraryMove(Source source, ProjectFiles files, MoveNote note,
+	LibraryMove(Source source, ProjectStore files, MoveNote note,
 			LibrarySettings settings, Previews previews, Stamp stamp,
 			Selector selector, String untitled, Chosen chosen) {
 		this.source = source;
@@ -201,8 +201,8 @@ public final class LibraryMove {
 				continue;
 			}
 			if (names == null && stopped == null) {
-				ProjectFiles.Listing listing = files.list(null);
-				if (listing instanceof ProjectFiles.Failed problem) {
+				ProjectStore.Listing listing = files.list(null);
+				if (listing instanceof ProjectStore.Unlisted problem) {
 					stopped = "the library cannot be listed: " +
 							problem.reason();
 				} else {
@@ -257,10 +257,10 @@ public final class LibraryMove {
 
 	// The names of the root and the names noted, also of files that
 	// are gone: a name is given once.
-	private Naming names(ProjectFiles.Listing listing) {
+	private Naming names(ProjectStore.Listing listing) {
 		List<String> taken = new ArrayList<>(note.names());
-		if (listing instanceof ProjectFiles.Entries entries) {
-			for (ProjectFiles.Entry entry : entries.entries()) {
+		if (listing instanceof ProjectStore.Entries entries) {
+			for (ProjectStore.Entry entry : entries.entries()) {
 				taken.add(entry.name());
 			}
 		}
@@ -347,7 +347,7 @@ public final class LibraryMove {
 			return "SHA-256 is not available on this device";
 		}
 		between.run();
-		ProjectFiles.Change change = files.write(path, bytes, null);
+		ProjectStore.Change change = files.write(path, bytes, null);
 		if (change instanceof Refused refused) {
 			if (!exists(refused)) {
 				return path + " cannot be written: " + refused.reason();
@@ -397,7 +397,7 @@ public final class LibraryMove {
 		}
 		ProjectPath path = parsed.value();
 		between.run();
-		ProjectFiles.Change change = files.write(path, bytes, null);
+		ProjectStore.Change change = files.write(path, bytes, null);
 		String revision = ProjectFiles.revision(bytes);
 		if (change instanceof Refused refused) {
 			if (!exists(refused)) {
@@ -467,7 +467,7 @@ public final class LibraryMove {
 	}
 
 	private static boolean exists(Refused refused) {
-		return refused.refusal() == ProjectFiles.Refusal.EXISTS ||
-				refused.refusal() == ProjectFiles.Refusal.CONFLICT;
+		return refused.refusal() == ProjectStore.Refusal.EXISTS ||
+				refused.refusal() == ProjectStore.Refusal.CONFLICT;
 	}
 }

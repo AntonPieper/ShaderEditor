@@ -42,8 +42,8 @@ public class AssetProjectFilesTest {
 		assertNull(FILES.list(tilt));
 
 		Map<String, Boolean> folders = new HashMap<>();
-		for (ProjectFiles.Entry entry :
-				((ProjectFiles.Entries) FILES.list(null)).entries()) {
+		for (ProjectStore.Entry entry :
+				((ProjectStore.Entries) FILES.list(null)).entries()) {
 			folders.put(entry.name(), entry.folder());
 		}
 		assertEquals(Boolean.TRUE, folders.get("textures"));
@@ -53,8 +53,8 @@ public class AssetProjectFilesTest {
 	@Test
 	public void changesNothing() {
 		ProjectPath tilt = ProjectPath.parse("Tilt.frag").value();
-		assertEquals(ProjectFiles.Offers.NONE, FILES.offers(tilt));
+		assertEquals(ProjectStore.Offers.NONE, FILES.offers(tilt));
 		assertTrue(FILES.write(tilt, new byte[]{1}, null) instanceof
-				ProjectFiles.Refused);
+				ProjectStore.Refused);
 	}
 }
