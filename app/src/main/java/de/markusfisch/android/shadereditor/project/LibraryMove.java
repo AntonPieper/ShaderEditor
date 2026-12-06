@@ -149,6 +149,7 @@ public final class LibraryMove {
 	private final Selector selector;
 	private final String untitled;
 	private final Chosen chosen;
+	private final Runnable found;
 	// What this run found at a path of a texture or generated shader.
 	private final Map<ProjectPath, String> written = new HashMap<>();
 	// Runs between two steps; a test dies there.
@@ -160,10 +161,13 @@ public final class LibraryMove {
 	 * @param stamp    sets a file's time, or null
 	 * @param selector makes a file what the library shows, or null
 	 * @param untitled the stem of the name of a shader without a title
+	 * @param found    runs once, before the first shader is moved, when
+	 *                 one is left to move, or null
 	 */
 	LibraryMove(Source source, ProjectStore files, MoveNote note,
 			LibrarySettings settings, Previews previews, Stamp stamp,
-			Selector selector, String untitled, Chosen chosen) {
+			Selector selector, String untitled, Chosen chosen,
+			Runnable found) {
 		this.source = source;
 		this.files = files;
 		this.note = note;
@@ -173,6 +177,7 @@ public final class LibraryMove {
 		this.selector = selector;
 		this.untitled = untitled;
 		this.chosen = chosen;
+		this.found = found;
 	}
 
 	Result run() {
@@ -201,6 +206,9 @@ public final class LibraryMove {
 				continue;
 			}
 			if (names == null && stopped == null) {
+				if (found != null) {
+					found.run();
+				}
 				ProjectStore.Listing listing = files.list(null);
 				if (listing instanceof ProjectStore.Unlisted problem) {
 					stopped = "the library cannot be listed: " +
