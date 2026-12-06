@@ -4856,10 +4856,12 @@ public class OpenProjectTest {
 		assertEquals(0, queued);
 		assertEquals(2, steps.later.size());
 		steps.later.run();
-		// The journal's write and the history's.
+		// The journal's write, then the history's: the text waits for
+		// nothing.
 		assertEquals(2, worker.size());
-		settle(posted);
+		worker.step();
 		assertEquals(a.text().toString(), journaled("a.glsl"));
+		settle(posted);
 		// Asked, it answers what it knew and reads the text once; the
 		// same answer is not told.
 		assertEquals(OpenProject.Runs.YES, project.runs(path));

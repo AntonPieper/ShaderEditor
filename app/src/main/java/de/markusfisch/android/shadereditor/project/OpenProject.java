@@ -2512,21 +2512,22 @@ public final class OpenProject {
 		for (int number : record.unreachable()) {
 			texts.forget(record.path, number);
 		}
-		// The history goes with the text, so undo survives the process
-		// being killed whenever the text does, also in front.
-		keepHistory(record);
 		FileRecord.Flush flush = record.flush(fence);
-		if (flush == null) {
-			return;
+		if (flush != null) {
+			texts.journal(record.path, flush, written -> {
+				record.acknowledge(flush, written);
+				if (!record.needed() &&
+						records.get(record.path) == record) {
+					records.remove(record.path);
+				}
+				trim();
+				changed();
+			});
 		}
-		texts.journal(record.path, flush, written -> {
-			record.acknowledge(flush, written);
-			if (!record.needed() && records.get(record.path) == record) {
-				records.remove(record.path);
-			}
-			trim();
-			changed();
-		});
+		// The history goes with the text, so undo survives the process
+		// being killed whenever the text does, also in front. After it:
+		// the text never waits for the history to be written.
+		keepHistory(record);
 	}
 
 	private void afterWorker(Runnable then) {
