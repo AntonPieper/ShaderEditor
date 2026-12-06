@@ -10,7 +10,9 @@ to Shadertoy.
         --es shadertoy_api_base http://127.0.0.1:8765
 
 A debug build keeps that address until another is given the same way
-(https://www.shadertoy.com to go back). Enter any API key in Settings.
+(https://www.shadertoy.com to go back); only http(s) addresses are
+taken. Enter any API key in Settings: the app sends it to
+https://www.shadertoy.com only, and the key "fixture" anywhere else.
 
     id or key        answer
     txtrd1           two passes; Buffer A reads a preset picture and itself
@@ -18,7 +20,7 @@ A debug build keeps that address until another is given the same way
     rippl3
     nosrvd           {"Error": "Shader not found"}, as for a shader that is
                      not "Public + API"
-    key=wrong        {"Error": "Invalid key"}
+    wrongk           {"Error": "Invalid key"}, as for a wrong key
     holdit           txtrd1 once something asks /release (before or
                      after): for Stop and rotation while it is fetched
     /media/a/*.png   a checkerboard PNG
@@ -32,7 +34,7 @@ import sys
 import threading
 import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import urlparse
 
 FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                         '..', '..', 'app', 'src', 'test', 'resources',
@@ -101,8 +103,7 @@ class Handler(BaseHTTPRequestHandler):
         if not url.path.startswith(prefix):
             return self.answer(404, b'not here\n', 'text/plain')
         id_ = url.path[len(prefix):]
-        key = parse_qs(url.query).get('key', [''])[0]
-        if key == 'wrong':
+        if id_ == 'wrongk':
             return self.json({'Error': 'Invalid key'})
         if id_ == 'holdit':
             released.wait()

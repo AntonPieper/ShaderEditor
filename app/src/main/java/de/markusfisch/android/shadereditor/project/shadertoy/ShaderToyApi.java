@@ -33,11 +33,20 @@ public final class ShaderToyApi {
 	public static final boolean FETCHES_MEDIA = true;
 	/** Where the API is. */
 	public static final String BASE = "https://www.shadertoy.com";
+	/** The key sent to any other address than {@link #BASE}. */
+	static final String FIXTURE_KEY = "fixture";
+
+	/** What comes before a request for a shader. */
+	public enum Step {
+		/** Ask for a key: there is none. */
+		KEY,
+		/** Ask whether to spend a request on a link another app gave. */
+		CONFIRM,
+		FETCH
+	}
 
 	/** Why there is no shader. */
 	public enum Failure {
-		/** The user entered no key. */
-		NO_KEY,
 		/** Its author did not offer it to apps, or there is none. */
 		NOT_SERVED,
 		/** The API did not take the key. */
@@ -71,6 +80,9 @@ public final class ShaderToyApi {
 	// becomes the name of a file.
 	private static final Pattern MEDIUM = Pattern.compile(
 			"/media/a/[A-Za-z0-9_-]+\\.(?:png|jpe?g)");
+	// The most bytes of all pictures of one shader: past it the rest
+	// are left out.
+	static final int ALL_MEDIA = 32 << 20;
 
 	private final Http http;
 	private final String base;
@@ -81,15 +93,37 @@ public final class ShaderToyApi {
 		this.base = base;
 	}
 
-	/** Get the shader with id, using key, and its preset pictures. */
+	/**
+	 * What comes before opening a shader with key, null for none:
+	 * typed tells whether the user typed its link into the app.
+	 */
+	public static Step step(String key, boolean typed) {
+		return key == null || key.trim().isEmpty()
+				? Step.KEY
+				: typed ? Step.FETCH : Step.CONFIRM;
+	}
+
+	/**
+	 * Return extra as the address to ask instead of {@link #BASE}, or
+	 * null when it is none: only http(s) is asked.
+	 */
+	public static String base(String extra) {
+		return extra != null && extra.matches("https?://[^\\s]+")
+				? extra
+				: null;
+	}
+
+	/**
+	 * Get the shader with id and its preset pictures, with key, which
+	 * only {@link #BASE} is sent: any other address gets
+	 * {@link #FIXTURE_KEY}.
+	 */
 	public Opened open(String id, String key) {
-		if (key == null || key.trim().isEmpty()) {
-			return failed(Failure.NO_KEY, null);
-		}
+		String sent = BASE.equals(base) ? key.trim() : FIXTURE_KEY;
 		String json;
 		try {
 			Answer answer = http.get(base + "/api/v1/shaders/" + id +
-					"?key=" + URLEncoder.encode(key.trim(), "UTF-8"));
+					"?key=" + URLEncoder.encode(sent, "UTF-8"));
 			if (answer.status() != HttpURLConnection.HTTP_OK) {
 				return failed(Failure.ANSWER, "HTTP " + answer.status());
 			}
@@ -110,17 +144,24 @@ public final class ShaderToyApi {
 		Map<String, byte[]> media = new LinkedHashMap<>();
 		ShaderToyShader shader = ShaderToyJson.read(json).shader();
 		// What is not a shader, the import says why of.
+		// One that cannot be had reads black, as it would without the
+		// fetch, and the import says so.
+		int all = 0;
 		for (String source : shader != null ? media(shader) : List.<String>of()) {
+			Answer answer;
 			try {
-				Answer answer = http.get(base + source);
-				// One that is not there reads black, as it would without
-				// the fetch.
-				if (answer.status() == HttpURLConnection.HTTP_OK) {
-					media.put(source, answer.body());
-				}
+				answer = http.get(base + source);
 			} catch (IOException e) {
-				return failed(Failure.NO_CONNECTION, null);
+				continue;
 			}
+			if (answer.status() != HttpURLConnection.HTTP_OK) {
+				continue;
+			}
+			all += answer.body().length;
+			if (all > ALL_MEDIA) {
+				break;
+			}
+			media.put(source, answer.body());
 		}
 		return new Opened(json, media, null, null);
 	}
@@ -178,8 +219,12 @@ public final class ShaderToyApi {
 
 		@Override
 		public Answer get(String url) throws IOException {
-			HttpURLConnection connection =
-					(HttpURLConnection) new URL(url).openConnection();
+			if (!(new URL(url).openConnection() instanceof
+					HttpURLConnection connection)) {
+				throw new IOException("not HTTP");
+			}
+			// A redirect is an answer the API does not give.
+			connection.setInstanceFollowRedirects(false);
 			current = connection;
 			try {
 				if (stopped) {

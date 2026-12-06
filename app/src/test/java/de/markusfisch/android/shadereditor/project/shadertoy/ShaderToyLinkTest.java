@@ -20,6 +20,8 @@ public class ShaderToyLinkTest {
 				"https://www.shadertoy.com/view/4cVSRw/embed?gui=true#c"));
 		assertEquals("4cVSRw", ShaderToyLink.id(
 				"https://www.shadertoy.com/view/4cVSRw?paused=1"));
+		assertEquals("4cVSRw", ShaderToyLink.id(
+				"https://www.shadertoy.com/embed/4cVSRw?gui=true&t=10"));
 		assertEquals("4cVSRw", ShaderToyLink.id("4cVSRw"));
 		assertEquals("4cVSRw", ShaderToyLink.id(" 4cVSRw "));
 	}
@@ -55,6 +57,11 @@ public class ShaderToyLinkTest {
 				"// https://www.shadertoy.com/view/4cVSRw\n" +
 						"void mainImage(out vec4 c, in vec2 f) {\n" +
 						"\tc = vec4(1.0);\n}\n"));
+		assertEquals("4cVSRw", ShaderToyLink.shared(
+				"https://www.shadertoy.com/embed/4cVSRw?gui=true"));
+		// Prose with a semicolon is taken for code, the safe side.
+		assertNull(ShaderToyLink.shared(
+				"Nice one; https://www.shadertoy.com/view/4cVSRw"));
 		assertNull(ShaderToyLink.shared("4cVSRw"));
 		assertNull(ShaderToyLink.shared("https://example.com/view/4cVSRw"));
 		assertNull(ShaderToyLink.shared(

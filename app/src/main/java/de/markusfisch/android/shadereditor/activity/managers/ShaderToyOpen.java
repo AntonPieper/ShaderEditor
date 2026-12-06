@@ -31,7 +31,8 @@ import de.markusfisch.android.shadereditor.widget.Message;
  * with the user's own key, as a folder of the library: a link shared
  * or opened with the app, or typed into the field of Open from
  * Shadertoy. While it is fetched, a line says so with Stop, on this
- * screen and on the one made after it. Call it on the main thread.
+ * screen and on the one made after it, and Open from Shadertoy offers
+ * Stop too. Call it on the main thread.
  */
 public final class ShaderToyOpen {
 	/** The preferences the key is in, which are not backed up. */
@@ -41,13 +42,10 @@ public final class ShaderToyOpen {
 	// intent extra of the same name: see tools/shadertoy-fixtures.
 	private static final String BASE = "shadertoy_api_base";
 
-	// What is being fetched, across screens; null when nothing is.
-	private static final class Job {
-		final ShaderToyApi.Connection http = new ShaderToyApi.Connection();
-	}
-
+	// What is being fetched, across screens, which Stop drops; null
+	// when nothing is.
 	@Nullable
-	private static Job job;
+	private static ShaderToyApi.Connection job;
 	@Nullable
 	private static ShaderToyOpen current;
 	// What came while there was no screen.
@@ -73,14 +71,14 @@ public final class ShaderToyOpen {
 
 	/**
 	 * Open the shader intent links to, a page of ShaderToy shared or
-	 * opened with the app, and mark intent as handled. Return whether
-	 * it is such a link.
+	 * opened with the app, once the user says so, and mark intent as
+	 * handled. Return whether it is such a link.
 	 */
 	public boolean handle(@Nullable Intent intent) {
 		if (intent == null) {
 			return false;
 		}
-		String base = intent.getStringExtra(BASE);
+		String base = ShaderToyApi.base(intent.getStringExtra(BASE));
 		if (BuildConfig.DEBUG && base != null) {
 			store(activity).edit().putString(BASE, base).apply();
 		}
@@ -98,12 +96,24 @@ public final class ShaderToyOpen {
 			return false;
 		}
 		intent.setAction(null);
-		open(id);
+		open(id, false);
 		return true;
 	}
 
-	/** Ask for a link or an id and open that shader. */
+	/**
+	 * Ask for a link or an id and open that shader; while one is
+	 * fetched, offer to stop it, which the line may no longer show.
+	 */
 	public void ask() {
+		if (job != null) {
+			new MaterialAlertDialogBuilder(activity)
+					.setMessage(R.string.shadertoy_opening)
+					.setPositiveButton(R.string.shadertoy_stop,
+							(d, w) -> stop())
+					.setNegativeButton(android.R.string.cancel, null)
+					.show();
+			return;
+		}
 		View view = LayoutInflater.from(activity).inflate(
 				R.layout.dialog_rename_shader, null);
 		TextInputLayout layout = view.findViewById(R.id.name_layout);
@@ -117,7 +127,7 @@ public final class ShaderToyOpen {
 					if (id == null) {
 						Message.show(activity, R.string.shadertoy_not_a_link);
 					} else {
-						open(id);
+						open(id, true);
 					}
 				})
 				.setNegativeButton(android.R.string.cancel, null)
@@ -145,23 +155,35 @@ public final class ShaderToyOpen {
 		}
 	}
 
-	private void open(@NonNull String id) {
+	// typed tells whether the user typed the link into the app: a link
+	// another app gave spends a request only when the user says so.
+	private void open(@NonNull String id, boolean typed) {
 		String key = store(activity).getString(KEY, "");
-		if (key.trim().isEmpty()) {
-			askForKey(id);
-			return;
+		switch (ShaderToyApi.step(key, typed)) {
+			case KEY -> askForKey(id);
+			case CONFIRM -> new MaterialAlertDialogBuilder(activity)
+					.setMessage(activity.getString(R.string.shadertoy_confirm,
+							id))
+					.setPositiveButton(R.string.shadertoy_open_button,
+							(d, w) -> fetch(id, key))
+					.setNegativeButton(android.R.string.cancel, null)
+					.show();
+			default -> fetch(id, key);
 		}
+	}
+
+	private void fetch(@NonNull String id, @NonNull String key) {
 		if (job != null) {
-			job.http.stop();
+			job.stop();
 		}
-		Job started = new Job();
+		ShaderToyApi.Connection started = new ShaderToyApi.Connection();
 		job = started;
 		String base = BuildConfig.DEBUG
 				? store(activity).getString(BASE, ShaderToyApi.BASE)
 				: ShaderToyApi.BASE;
 		showProgress();
 		new Thread(() -> {
-			ShaderToyApi.Opened opened = new ShaderToyApi(started.http, base)
+			ShaderToyApi.Opened opened = new ShaderToyApi(started, base)
 					.open(id, key);
 			new Handler(Looper.getMainLooper()).post(() -> {
 				// Stopped, or another was asked for since.
@@ -201,18 +223,25 @@ public final class ShaderToyOpen {
 		}
 	}
 
+	// Another message replaces the line: Open from Shadertoy offers Stop
+	// then.
 	private void showProgress() {
 		progress = Message.make(activity,
 				activity.getText(R.string.shadertoy_opening),
 				Snackbar.LENGTH_INDEFINITE);
-		progress.setAction(R.string.shadertoy_stop, v -> {
-			if (job != null) {
-				job.http.stop();
-				job = null;
-			}
-			progress = null;
-		});
+		progress.setAction(R.string.shadertoy_stop, v -> stop());
 		progress.show();
+	}
+
+	private void stop() {
+		if (job != null) {
+			job.stop();
+			job = null;
+		}
+		if (progress != null) {
+			progress.dismiss();
+			progress = null;
+		}
 	}
 
 	// Why a key is needed, the way to Settings, and the page.

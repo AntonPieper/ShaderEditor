@@ -5,13 +5,14 @@ import java.util.regex.Pattern;
 
 /**
  * The id of a shader on ShaderToy, read from a link to its page, such
- * as https://www.shadertoy.com/view/4cVSRw, or given as it is.
+ * as https://www.shadertoy.com/view/4cVSRw, or to its embedded view,
+ * or given as it is.
  */
 public final class ShaderToyLink {
 	// The page of a shader; what follows the id is not part of it.
 	private static final Pattern PAGE = Pattern.compile(
-			"(?i)(?<![\\w.])(?:https?://)?(?:www\\.)?shadertoy\\.com/view/" +
-					"([a-z0-9]{1,16})(?![a-z0-9])");
+			"(?i)(?<![\\w.])(?:https?://)?(?:www\\.)?shadertoy\\.com/" +
+					"(?:view|embed)/([a-z0-9]{1,16})(?![a-z0-9])");
 	private static final Pattern REST = Pattern.compile("(?:[/?#]\\S*)?");
 	// An id alone, as ShaderToy makes them.
 	private static final Pattern ID = Pattern.compile("[A-Za-z0-9]{6}");

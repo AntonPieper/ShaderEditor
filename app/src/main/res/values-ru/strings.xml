@@ -499,6 +499,7 @@
 	<string name="shadertoy_not_a_link">This is not a link to a shader on Shadertoy, nor its id.</string>
 	<string name="shadertoy_opening">Opening from Shadertoy…</string>
 	<string name="shadertoy_stop">Stop</string>
+	<string name="shadertoy_confirm">Open the shader %1$s from Shadertoy? It uses one of the requests your API key has each month.</string>
 	<string name="shadertoy_not_served">This shader\'s author did not make it available to apps.</string>
 	<string name="shadertoy_wrong_key">Shadertoy did not accept the API key. Check it in Settings.</string>
 	<string name="shadertoy_no_connection">Shadertoy could not be reached. Check the connection.</string>
