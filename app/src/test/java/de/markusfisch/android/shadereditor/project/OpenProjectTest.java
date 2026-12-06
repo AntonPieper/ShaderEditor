@@ -420,7 +420,7 @@ public class OpenProjectTest {
 	@Test
 	public void findsWhatRunsWithoutReadingAFileWhole() {
 		List<Long> limits = new ArrayList<>();
-		ProjectFiles huge = new ProjectFiles() {
+		ProjectStore huge = new ProjectStore() {
 			@Override
 			public Read read(ProjectPath path) {
 				throw new AssertionError("read all of " + path);
@@ -445,7 +445,7 @@ public class OpenProjectTest {
 		write("main.frag", "#include \"big.glsl\"\n" + SHADER);
 		ProjectPath big = path("big.glsl");
 		DirectoryProjectFiles files = new DirectoryProjectFiles(root);
-		OpenProject project = open(new ProjectFiles() {
+		OpenProject project = open(new ProjectStore() {
 			@Override
 			public Read read(ProjectPath path) {
 				assertNotEquals(big, path);
@@ -1799,10 +1799,10 @@ public class OpenProjectTest {
 		write("a.glsl", "stored");
 		OpenProject project = open();
 		List<String> problems = new ArrayList<>();
-		project.load(path("a.glsl"), ProjectFiles.UNKNOWN, problems::add);
+		project.load(path("a.glsl"), ProjectStore.UNKNOWN, problems::add);
 		worker.run();
 		write("a.glsl", "theirs");
-		project.load(path("a.glsl"), ProjectFiles.UNKNOWN, problems::add);
+		project.load(path("a.glsl"), ProjectStore.UNKNOWN, problems::add);
 		worker.run();
 		main.run();
 		assertEquals(Arrays.asList(null, null), problems);
@@ -2346,7 +2346,7 @@ public class OpenProjectTest {
 		});
 		live.open(id, this::folder, project -> {
 			opened.add(project);
-			project.load(path("a.glsl"), ProjectFiles.UNKNOWN,
+			project.load(path("a.glsl"), ProjectStore.UNKNOWN,
 					problem -> loaded.add(project.document(path("a.glsl"))
 							.text().toString()));
 		});
@@ -3155,7 +3155,7 @@ public class OpenProjectTest {
 		assertNull(project.document(a));
 
 		// Someone asked for the file before, and types once it is there.
-		project.load(a, ProjectFiles.UNKNOWN, problem -> {
+		project.load(a, ProjectStore.UNKNOWN, problem -> {
 			project.show(a);
 			edit(project, a.toString(), "later");
 		});
@@ -3391,7 +3391,7 @@ public class OpenProjectTest {
 		Document a = document(project, "a.glsl", "stored");
 		edit(project, a, "mine");
 		List<String> loaded = new ArrayList<>();
-		project.load(path("b.glsl"), ProjectFiles.UNKNOWN, loaded::add);
+		project.load(path("b.glsl"), ProjectStore.UNKNOWN, loaded::add);
 
 		project.close();
 		settle();
@@ -3610,7 +3610,7 @@ public class OpenProjectTest {
 			ProjectPath file = path(i + ".glsl");
 			write(file.toString(), "" + i);
 			// Edited as soon as it is there.
-			project.load(file, ProjectFiles.UNKNOWN, problem -> {
+			project.load(file, ProjectStore.UNKNOWN, problem -> {
 				Document document = project.document(file);
 				edit(project, document, "edited " + file);
 				edited.add(document);
@@ -3987,7 +3987,7 @@ public class OpenProjectTest {
 		List<Document> told = new ArrayList<>();
 
 		// A caller that does not show it has it only for the call.
-		project.load(b, ProjectFiles.UNKNOWN,
+		project.load(b, ProjectStore.UNKNOWN,
 				problem -> told.add(project.document(b)));
 		settle();
 		assertNotNull(told.get(0));
@@ -4012,11 +4012,11 @@ public class OpenProjectTest {
 		List<Document> told = new ArrayList<>();
 
 		// The first to be told shows another file before using it.
-		project.load(a, ProjectFiles.UNKNOWN, problem -> {
+		project.load(a, ProjectStore.UNKNOWN, problem -> {
 			project.show(path("b.glsl"));
 			told.add(project.document(a));
 		});
-		project.load(a, ProjectFiles.UNKNOWN,
+		project.load(a, ProjectStore.UNKNOWN,
 				problem -> told.add(project.document(a)));
 		settle();
 
@@ -4041,7 +4041,7 @@ public class OpenProjectTest {
 		// Another one, edited as soon as it is there, takes the budget.
 		write("b.glsl", "b");
 		ProjectPath b = path("b.glsl");
-		project.load(b, ProjectFiles.UNKNOWN, problem -> edit(project,
+		project.load(b, ProjectStore.UNKNOWN, problem -> edit(project,
 				project.document(b), "b!"));
 		settle();
 
@@ -4152,16 +4152,16 @@ public class OpenProjectTest {
 		// The target exists; the project holds a file at the target.
 		OpenProject.Moved exists = await(done -> project.rename(a,
 				path("taken.glsl"), done));
-		assertEquals(ProjectFiles.Refusal.EXISTS,
+		assertEquals(ProjectStore.Refusal.EXISTS,
 				((OpenProject.Refused) exists).refusal());
 		document(project, "taken.glsl");
 		OpenProject.Moved held = await(done -> project.rename(
 				path("other.glsl"), path("taken.glsl"), done));
-		assertEquals(ProjectFiles.Refusal.EXISTS,
+		assertEquals(ProjectStore.Refusal.EXISTS,
 				((OpenProject.Refused) held).refusal());
 		OpenProject.Moved itself = await(done -> project.rename(
 				path("lib"), path("lib/inner"), done));
-		assertEquals(ProjectFiles.Refusal.FAILED,
+		assertEquals(ProjectStore.Refusal.FAILED,
 				((OpenProject.Refused) itself).refusal());
 		assertSame(document, project.document(a));
 		assertTrue(project.events(0).isEmpty());
@@ -4170,7 +4170,7 @@ public class OpenProjectTest {
 		assertTrue(new File(root, "a.glsl").delete());
 		OpenProject.Moved absent = await(done -> project.rename(a,
 				path("b.glsl"), done));
-		assertEquals(ProjectFiles.Refusal.ABSENT,
+		assertEquals(ProjectStore.Refusal.ABSENT,
 				((OpenProject.Refused) absent).refusal());
 		assertSame(document, project.document(a));
 		assertEquals(FileTexts.Found.MISSING, project.found(a));
@@ -4435,7 +4435,7 @@ public class OpenProjectTest {
 		OpenProject.Moved refused = await(done -> project.delete(a,
 				((OpenProject.Unsaved) asked).texts(), done));
 
-		assertEquals(ProjectFiles.Refusal.UNSUPPORTED,
+		assertEquals(ProjectStore.Refusal.UNSUPPORTED,
 				((OpenProject.Refused) refused).refusal());
 		assertSame(document, project.document(a));
 		assertTrue(project.events(0).isEmpty());
@@ -4852,7 +4852,7 @@ public class OpenProjectTest {
 		write("main.frag", SHADER);
 
 		assertTrue(open().offers(path("main.frag")).write());
-		assertEquals(ProjectFiles.Offers.NONE, open(new MemoryProjectFiles()
+		assertEquals(ProjectStore.Offers.NONE, open(new MemoryProjectFiles()
 				.put("main.frag", SHADER)).offers(path("main.frag")));
 	}
 
@@ -4999,7 +4999,7 @@ public class OpenProjectTest {
 		write("big.glsl", "big");
 		ProjectPath big = path("big.glsl");
 		DirectoryProjectFiles files = new DirectoryProjectFiles(root);
-		OpenProject project = open(new ProjectFiles() {
+		OpenProject project = open(new ProjectStore() {
 			@Override
 			public Read read(ProjectPath path) {
 				return read(path, Long.MAX_VALUE);
@@ -5053,7 +5053,7 @@ public class OpenProjectTest {
 		return open(new DirectoryProjectFiles(root));
 	}
 
-	private OpenProject open(ProjectFiles store) {
+	private OpenProject open(ProjectStore store) {
 		ProjectSessions sessions = new ProjectSessions(sessionsDir);
 		sessions.disk = disk;
 		return OpenProject.open(id, store, null, null, sessions, worker,
@@ -5108,7 +5108,7 @@ public class OpenProjectTest {
 	}
 
 	private String load(OpenProject project, String path) {
-		return await(done -> project.load(path(path), ProjectFiles.UNKNOWN,
+		return await(done -> project.load(path(path), ProjectStore.UNKNOWN,
 				done));
 	}
 
@@ -5159,7 +5159,7 @@ public class OpenProjectTest {
 	// stays whatever the budget.
 	private Document shown(OpenProject project, String path) {
 		ProjectPath file = path(path);
-		project.load(file, ProjectFiles.UNKNOWN, problem -> {
+		project.load(file, ProjectStore.UNKNOWN, problem -> {
 			assertNull(problem);
 			project.show(file);
 		});
@@ -5307,14 +5307,14 @@ public class OpenProjectTest {
 		return ProjectPath.parse(path).value();
 	}
 
-	private static final class FailingFiles implements ProjectFiles {
-		private final ProjectFiles files;
+	private static final class FailingFiles implements ProjectStore {
+		private final ProjectStore files;
 		private final List<ProjectPath> listed = new ArrayList<>();
 		private final List<ProjectPath> read = new ArrayList<>();
 		private ProjectPath failing;
 		private int forgotten;
 
-		private FailingFiles(ProjectFiles files) {
+		private FailingFiles(ProjectStore files) {
 			this.files = files;
 		}
 

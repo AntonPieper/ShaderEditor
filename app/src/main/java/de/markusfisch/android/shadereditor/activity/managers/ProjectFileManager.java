@@ -43,8 +43,8 @@ import de.markusfisch.android.shadereditor.project.Library;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
-import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.tuning.TunedPlace;
 import de.markusfisch.android.shadereditor.tuning.Tuner;
 import de.markusfisch.android.shadereditor.tuning.TuningSession;
@@ -293,7 +293,7 @@ public final class ProjectFileManager {
 				holds.release(project);
 				return;
 			}
-			project.load(path, ProjectFiles.UNKNOWN, problem -> {
+			project.load(path, ProjectStore.UNKNOWN, problem -> {
 				boolean asks = problem == null && ask == asked && !destroyed;
 				Document document = asks ? project.show(path) : null;
 				if (document == null) {

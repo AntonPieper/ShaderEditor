@@ -1212,7 +1212,7 @@ final class Journal {
 	 * what had the name has it still. Return whether it was written.
 	 */
 	static boolean replace(Disk disk, File dir, String name,
-			ProjectFiles.Source source, Check check) {
+			ProjectStore.Source source, Check check) {
 		File temp = null;
 		try {
 			temp = disk.temp(dir, TEMP_PREFIX, TEMP);

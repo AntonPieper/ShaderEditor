@@ -28,12 +28,12 @@ public class ImageTapQueueTest {
 		String a = sessions.open(new ProjectSessions.Locator(ProjectSessions.Kind.DIRECTORY, root.getPath()));
 		String b = sessions.open(new ProjectSessions.Locator(ProjectSessions.Kind.DIRECTORY, temp.newFolder().getPath()));
 		OpenProject editor = OpenProject.open(a, new DirectoryProjectFiles(root), null, null, sessions, queue, Runnable::run, (r,m) -> {}, OpenProject.MAX_BUDGET);
-		editor.load(path("main.frag"), ProjectFiles.UNKNOWN, problem -> events.add("loaded"));
+		editor.load(path("main.frag"), ProjectStore.UNKNOWN, problem -> events.add("loaded"));
 		queue.run();
 		assertEquals(List.of("loaded"), events);
 		var document = editor.document(path("main.frag"));
 		document.replace(0, 0, Text.of("// edit\n"));
-		OpenProject images = OpenProject.open(b, new ProjectFiles() {
+		OpenProject images = OpenProject.open(b, new ProjectStore() {
 			public Read read(ProjectPath p) { return null; }
 			public Listing list(ProjectPath p) { return new Entries(List.of()); }
 			public byte[] head(ProjectPath p, int n) {

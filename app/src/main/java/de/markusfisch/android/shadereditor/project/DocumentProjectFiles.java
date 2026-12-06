@@ -12,7 +12,7 @@ import de.markusfisch.android.shadereditor.project.DocumentResolver.Document;
  * other path fails with a reason that asks for the folder: the grant of
  * a document reaches no other document, so no parent is guessed.
  */
-public final class DocumentProjectFiles implements ProjectFiles {
+public final class DocumentProjectFiles implements ProjectStore {
 	public static final String OPEN_FOLDER =
 			"Open this shader's folder to load its other files";
 	static final String LOST_FILE =
@@ -109,7 +109,7 @@ public final class DocumentProjectFiles implements ProjectFiles {
 	public Listing list(ProjectPath folder) {
 		return folder == null
 				? new Entries(List.of(new Entry(path.toString(), false)))
-				: new Failed(OPEN_FOLDER);
+				: new Unlisted(OPEN_FOLDER);
 	}
 
 	@Override

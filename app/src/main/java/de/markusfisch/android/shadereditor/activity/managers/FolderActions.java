@@ -18,8 +18,8 @@ import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.project.HostDirectives;
 import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.OpenProject;
-import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.widget.NewSheet;
 import de.markusfisch.android.shadereditor.widget.RenameDialog;
@@ -92,7 +92,7 @@ final class FolderActions {
 		if (copy == null) {
 			return;
 		}
-		project.copyTo(new ProjectFiles() {
+		project.copyTo(new ProjectStore() {
 			@Override
 			public Read read(ProjectPath read) {
 				return null;
@@ -147,7 +147,7 @@ final class FolderActions {
 					project.rename(path, to, moved -> {
 						if (moved instanceof OpenProject.Refused refused &&
 								refused.refusal() ==
-										ProjectFiles.Refusal.EXISTS) {
+										ProjectStore.Refusal.EXISTS) {
 							shown[0].fail(activity.getString(
 									R.string.nav_name_taken, name));
 							return;
@@ -224,8 +224,8 @@ final class FolderActions {
 		if (moved instanceof OpenProject.Refused refused) {
 			host.tell(activity.getString(failed, path.getFileName(),
 					refused.reason()));
-			if (refused.refusal() != ProjectFiles.Refusal.ABSENT &&
-					refused.refusal() != ProjectFiles.Refusal.PARTIAL) {
+			if (refused.refusal() != ProjectStore.Refusal.ABSENT &&
+					refused.refusal() != ProjectStore.Refusal.PARTIAL) {
 				return;
 			}
 		}

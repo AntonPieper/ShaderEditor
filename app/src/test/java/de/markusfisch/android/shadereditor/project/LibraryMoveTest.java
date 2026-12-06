@@ -119,7 +119,7 @@ public class LibraryMoveTest {
 		Map<String, String> everything() throws IOException {
 			Map<String, String> all = new TreeMap<>();
 			collect(all, library, "");
-			for (ProjectFiles.Entry entry : ((ProjectFiles.Entries)
+			for (ProjectStore.Entry entry : ((ProjectStore.Entries)
 					files.list(null)).entries()) {
 				if (entry.folder()) {
 					continue;

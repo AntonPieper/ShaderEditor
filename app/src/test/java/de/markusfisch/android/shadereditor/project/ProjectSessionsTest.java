@@ -115,7 +115,7 @@ public class ProjectSessionsTest {
 				new File(sessions.locator(id).value()));
 		assertTrue(store.write(path("main.frag"),
 				"saved".getBytes(StandardCharsets.UTF_8),
-				revision(store, "main.frag")) instanceof ProjectFiles.Done);
+				revision(store, "main.frag")) instanceof ProjectStore.Done);
 		keep(sessions.journal(id), "lib.glsl", "unsaved",
 				revision(store, "lib.glsl"));
 		assertFalse(sessions.unsaved(id).isEmpty());

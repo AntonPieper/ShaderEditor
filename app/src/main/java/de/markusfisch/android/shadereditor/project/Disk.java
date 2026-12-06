@@ -53,7 +53,7 @@ interface Disk {
 	 * Write what source writes to file, after what it holds when
 	 * append, else in its place. It is not durable before {@link #sync}.
 	 */
-	void write(File file, ProjectFiles.Source source, boolean append)
+	void write(File file, ProjectStore.Source source, boolean append)
 			throws IOException;
 
 	/** Make what file holds durable. */
@@ -125,7 +125,7 @@ interface Disk {
 		}
 
 		@Override
-		public void write(File file, ProjectFiles.Source source,
+		public void write(File file, ProjectStore.Source source,
 				boolean append) throws IOException {
 			try (FileOutputStream stream = new FileOutputStream(file,
 					append)) {

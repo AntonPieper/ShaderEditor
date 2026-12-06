@@ -15,12 +15,12 @@ import java.util.Set;
 import java.util.TreeSet;
 
 import de.markusfisch.android.shadereditor.project.DocumentResolver.Document;
-import de.markusfisch.android.shadereditor.project.ProjectFiles.Change;
 import de.markusfisch.android.shadereditor.project.ProjectFiles.Content;
-import de.markusfisch.android.shadereditor.project.ProjectFiles.Done;
-import de.markusfisch.android.shadereditor.project.ProjectFiles.Offers;
-import de.markusfisch.android.shadereditor.project.ProjectFiles.Refusal;
-import de.markusfisch.android.shadereditor.project.ProjectFiles.Refused;
+import de.markusfisch.android.shadereditor.project.ProjectStore.Change;
+import de.markusfisch.android.shadereditor.project.ProjectStore.Done;
+import de.markusfisch.android.shadereditor.project.ProjectStore.Offers;
+import de.markusfisch.android.shadereditor.project.ProjectStore.Refusal;
+import de.markusfisch.android.shadereditor.project.ProjectStore.Refused;
 
 public class SafProjectFilesChangeTest {
 	// An e with acute accent, composed and decomposed.

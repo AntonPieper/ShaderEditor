@@ -227,7 +227,7 @@ final class FaultyDisk implements Disk {
 	}
 
 	@Override
-	public void write(File file, ProjectFiles.Source source, boolean append)
+	public void write(File file, ProjectStore.Source source, boolean append)
 			throws IOException {
 		if (fails(Kind.WRITE, full)) {
 			throw new IOException("No space left on device");

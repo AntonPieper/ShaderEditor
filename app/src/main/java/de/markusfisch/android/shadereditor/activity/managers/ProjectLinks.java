@@ -41,6 +41,7 @@ import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.Previews;
 import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.resource.Resources;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
@@ -402,12 +403,12 @@ final class ProjectLinks implements FileLinks {
 						R.raw.new_shader))
 						.getBytes(StandardCharsets.UTF_8);
 			} catch (IOException e) {
-				return new ProjectFiles.Refused(ProjectFiles.Refusal.FAILED,
+				return new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
 						e.getMessage());
 			}
 			return files.write(path, bytes, null);
 		}, change -> {
-			if (change instanceof ProjectFiles.Refused refused) {
+			if (change instanceof ProjectStore.Refused refused) {
 				host.failed(context.getString(R.string.nav_cannot_create,
 						path.getFileName(), refused.reason()));
 			} else if (open == project) {
@@ -551,7 +552,7 @@ final class ProjectLinks implements FileLinks {
 		int[] waiting = {paths.size()};
 		String[] problem = {null};
 		for (ProjectPath path : paths) {
-			open.load(path, ProjectFiles.UNKNOWN, why -> {
+			open.load(path, ProjectStore.UNKNOWN, why -> {
 				if (why != null && problem[0] == null) {
 					problem[0] = context.getString(R.string.file_cannot_open,
 							path.toString(), why);

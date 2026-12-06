@@ -64,15 +64,15 @@ public class ProjectFilesTest {
 
 	@Test
 	public void readOnlyStoreCannotList() {
-		assertTrue(files.list(null) instanceof ProjectFiles.Failed);
-		ProjectFiles lambda = path -> null;
-		assertTrue(lambda.list(path("passes")) instanceof ProjectFiles.Failed);
+		assertTrue(files.list(null) instanceof ProjectStore.Unlisted);
+		ProjectStore lambda = path -> null;
+		assertTrue(lambda.list(path("passes")) instanceof ProjectStore.Unlisted);
 	}
 
-	private static void assertUnsupported(ProjectFiles.Change change) {
-		assertTrue(change instanceof ProjectFiles.Refused);
-		assertEquals(ProjectFiles.Refusal.UNSUPPORTED,
-				((ProjectFiles.Refused) change).refusal());
+	private static void assertUnsupported(ProjectStore.Change change) {
+		assertTrue(change instanceof ProjectStore.Refused);
+		assertEquals(ProjectStore.Refusal.UNSUPPORTED,
+				((ProjectStore.Refused) change).refusal());
 	}
 
 	private static ProjectPath path(String path) {
