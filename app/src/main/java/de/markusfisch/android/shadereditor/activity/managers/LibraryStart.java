@@ -39,7 +39,7 @@ import de.markusfisch.android.shadereditor.project.Projects;
 public final class LibraryStart {
 	/** What the screen shows of the start. */
 	public interface Listener {
-		/** The move takes long; say so. */
+		/** The move found shaders to move; say so until it is done. */
 		void onMoving();
 
 		/** The library is open, as the session key. */
@@ -70,9 +70,6 @@ public final class LibraryStart {
 		/** The shaders of the database that could not be moved. */
 		void onNotMoved(@NonNull List<LibraryMove.Failed> failed);
 	}
-
-	// A move that takes less than this says nothing.
-	private static final long MOVING_MILLIS = 500;
 
 	private final Activity activity;
 	private final Projects projects;
@@ -106,18 +103,15 @@ public final class LibraryStart {
 	 *             made again shows the file it showed before
 	 */
 	public void start(@NonNull DataSource database, boolean show) {
-		Runnable moving = () -> {
-			if (!destroyed) {
+		// Posted before the result, so it shows before the move ends.
+		Runnable found = () -> handler.post(() -> {
+			if (show && !destroyed) {
 				listener.onMoving();
 			}
-		};
-		if (show) {
-			handler.postDelayed(moving, MOVING_MILLIS);
-		}
+		});
 		moveLibrary(projects, database, UniformTable.builtins().names(),
-				activity.getString(R.string.nav_untitled), chosen(),
+				activity.getString(R.string.nav_untitled), chosen(), found,
 				result -> {
-					handler.removeCallbacks(moving);
 					String told = describe(activity, result.problem(),
 							result.moved());
 					if (destroyed) {
@@ -311,13 +305,17 @@ public final class LibraryStart {
 	 *
 	 * @param reserved the names of the builtin uniforms
 	 * @param untitled the stem of the name of a shader without a title
+	 * @param found    runs on the queue before the first shader is
+	 *                 moved, when there is one to move, or null
 	 */
 	public static void moveLibrary(@NonNull Projects projects,
 			@NonNull DataSource database, @NonNull Set<String> reserved,
 			@NonNull String untitled, @NonNull LibraryMove.Chosen chosen,
+			@Nullable Runnable found,
 			@NonNull Callback<LibraryMove.Result> done) {
 		projects.onLibrary((library, relocation) -> move(projects,
-						relocation, database, reserved, untitled, chosen),
+						relocation, database, reserved, untitled, chosen,
+						found),
 				LibraryMove.Result::blocked, done);
 	}
 
@@ -369,7 +367,7 @@ public final class LibraryStart {
 					: library.putAside(relocation);
 			return new Redone(problem, problem == null
 					? move(projects, relocation, database, reserved,
-							untitled, chosen)
+							untitled, chosen, null)
 					: null);
 		}, problem -> new Redone(problem, null), done);
 	}
@@ -378,7 +376,8 @@ public final class LibraryStart {
 	private static LibraryMove.Result move(@NonNull Projects projects,
 			@NonNull Library.Relocation relocation,
 			@NonNull DataSource database, @NonNull Set<String> reserved,
-			@NonNull String untitled, @NonNull LibraryMove.Chosen chosen) {
+			@NonNull String untitled, @NonNull LibraryMove.Chosen chosen,
+			@Nullable Runnable found) {
 		ProjectSessions sessions = projects.sessions();
 		return projects.library().move(new DatabaseBackup(database,
 				ProjectLimits.DEFAULT, reserved), untitled, chosen,
@@ -401,6 +400,6 @@ public final class LibraryStart {
 								: null;
 						return id != null && sessions.shown(id) != null;
 					}
-				}, relocation);
+				}, found, relocation);
 	}
 }
