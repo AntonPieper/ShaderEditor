@@ -47,7 +47,7 @@ public class LibraryRedoTest {
 		assertTrue(live.isOpen(id));
 		steps.settle();
 		OpenProject project = opened[0];
-		project.load(path("Alpha.frag"), ProjectFiles.UNKNOWN, problem -> {
+		project.load(path("Alpha.frag"), ProjectStore.UNKNOWN, problem -> {
 		});
 		steps.settle();
 		assertTrue(project.document(path("Alpha.frag")).replace(0, 0,

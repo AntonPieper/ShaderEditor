@@ -27,7 +27,7 @@ import java.util.List;
  * Checking a revision and writing are not one step against other
  * writers. Use it off the main thread.
  */
-public final class DirectoryProjectFiles implements ProjectFiles {
+public final class DirectoryProjectFiles implements ProjectStore {
 	// What a write is written to before it replaces its file.
 	private static final String TEMP_PREFIX = ".shadereditor-";
 	private static final String TEMP_SUFFIX = ".tmp";
@@ -100,7 +100,7 @@ public final class DirectoryProjectFiles implements ProjectFiles {
 			if (dir == null) {
 				return null;
 			} else if (!dir.isDirectory()) {
-				return new Failed("it is not a folder");
+				return new Unlisted("it is not a folder");
 			}
 			List<Entry> entries = new ArrayList<>();
 			for (String name : names(dir)) {
@@ -115,7 +115,7 @@ public final class DirectoryProjectFiles implements ProjectFiles {
 			}
 			return new Entries(entries);
 		} catch (IOException e) {
-			return new Failed(reason(e));
+			return new Unlisted(reason(e));
 		}
 	}
 

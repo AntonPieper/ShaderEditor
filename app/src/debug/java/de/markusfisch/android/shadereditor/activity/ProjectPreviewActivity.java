@@ -26,7 +26,7 @@ import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
-import de.markusfisch.android.shadereditor.project.ProjectFiles;
+import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectSessions;
 import de.markusfisch.android.shadereditor.project.Projects;
@@ -192,7 +192,7 @@ public class ProjectPreviewActivity extends PreviewActivity
 		ProjectPath edit = path(extras.getString("edit"));
 		String text = extras.getString("text");
 		if (edit != null && text != null) {
-			current.load(edit, ProjectFiles.UNKNOWN, problem -> {
+			current.load(edit, ProjectStore.UNKNOWN, problem -> {
 				Document document = current.document(edit);
 				if (problem != null) {
 					log(problem);
@@ -244,7 +244,7 @@ public class ProjectPreviewActivity extends PreviewActivity
 		log("project " + current.id() + " runs " + current.running() +
 				", conflicts " + current.conflicts());
 		for (ProjectPath unsaved : current.unsaved()) {
-			current.load(unsaved, ProjectFiles.UNKNOWN, problem -> {
+			current.load(unsaved, ProjectStore.UNKNOWN, problem -> {
 				Document document = current.document(unsaved);
 				log("unsaved " + unsaved + ": " + (document != null
 						? document.text()

@@ -16,8 +16,8 @@ import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.HostCompletion;
 import de.markusfisch.android.shadereditor.project.HostDirectives;
 import de.markusfisch.android.shadereditor.project.OpenProject;
-import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.ProjectStore;
 
 /**
  * Changes the lines of the running shader that name a renamed file, as
@@ -96,7 +96,7 @@ final class RenameReferences {
 		for (Map.Entry<ProjectPath, List<Integer>> entry :
 				byFile.entrySet()) {
 			ProjectPath file = entry.getKey();
-			project.load(file, ProjectFiles.UNKNOWN, problem -> {
+			project.load(file, ProjectStore.UNKNOWN, problem -> {
 				Document document = problem == null
 						? project.document(file)
 						: null;

@@ -29,7 +29,7 @@ import de.markusfisch.android.shadereditor.project.DocumentResolver.Document;
  * Checking a revision and writing are not one step against other
  * writers. Use it off the main thread.
  */
-public final class SafProjectFiles implements ProjectFiles {
+public final class SafProjectFiles implements ProjectStore {
 	static final String LOST_FOLDER =
 			"ShaderEditor lost access to this folder, choose it again";
 
@@ -193,7 +193,7 @@ public final class SafProjectFiles implements ProjectFiles {
 						: new String[0]);
 			} catch (IOException | RuntimeException e) {
 				if (!retry) {
-					return new Failed(reason(e, LOST_FOLDER));
+					return new Unlisted(reason(e, LOST_FOLDER));
 				}
 				forgetListings();
 			}
@@ -212,7 +212,7 @@ public final class SafProjectFiles implements ProjectFiles {
 		if (dir == null) {
 			return null;
 		} else if (!dir.folder()) {
-			return new Failed("it is not a folder");
+			return new Unlisted("it is not a folder");
 		}
 		List<Entry> entries = new ArrayList<>();
 		for (Document child : listChildren(key(segments, segments.length),

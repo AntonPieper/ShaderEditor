@@ -9,7 +9,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-final class MemoryProjectFiles implements ProjectFiles {
+final class MemoryProjectFiles implements ProjectStore {
 	private final Map<ProjectPath, Content> files = new HashMap<>();
 	final List<ProjectPath> readPaths = new ArrayList<>();
 	int reads;
@@ -46,7 +46,7 @@ final class MemoryProjectFiles implements ProjectFiles {
 	public Read read(ProjectPath path, long limit) {
 		return unreadable != null
 				? new Failed(unreadable)
-				: ProjectFiles.super.read(path, limit);
+				: ProjectStore.super.read(path, limit);
 	}
 
 	// The first bytes are not a read of the file.
@@ -71,14 +71,14 @@ final class MemoryProjectFiles implements ProjectFiles {
 			String expectedRevision) {
 		return writable
 				? write(path, out -> out.write(bytes), expectedRevision)
-				: ProjectFiles.super.write(path, bytes, expectedRevision);
+				: ProjectStore.super.write(path, bytes, expectedRevision);
 	}
 
 	@Override
 	public Change write(ProjectPath path, Source source,
 			String expectedRevision) {
 		if (!writable) {
-			return ProjectFiles.super.write(path, source, expectedRevision);
+			return ProjectStore.super.write(path, source, expectedRevision);
 		} else if (failure != null) {
 			return new Refused(Refusal.FAILED, failure);
 		}
@@ -113,7 +113,7 @@ final class MemoryProjectFiles implements ProjectFiles {
 	@Override
 	public Change rename(ProjectPath from, ProjectPath to) {
 		if (!writable) {
-			return ProjectFiles.super.rename(from, to);
+			return ProjectStore.super.rename(from, to);
 		} else if (!files.containsKey(from)) {
 			return new Refused(Refusal.ABSENT, "there is no " + from);
 		} else if (files.containsKey(to)) {
@@ -126,7 +126,7 @@ final class MemoryProjectFiles implements ProjectFiles {
 	@Override
 	public Change delete(ProjectPath path) {
 		if (!writable) {
-			return ProjectFiles.super.delete(path);
+			return ProjectStore.super.delete(path);
 		}
 		return files.remove(path) != null
 				? new Done(null)

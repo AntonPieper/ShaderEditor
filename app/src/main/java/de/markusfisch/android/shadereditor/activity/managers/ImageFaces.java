@@ -24,6 +24,7 @@ import de.markusfisch.android.shadereditor.navigation.ImageDecode;
 import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.ProjectStore;
 
 /**
  * The images of folders read for the drawer: small for the rows on
@@ -101,7 +102,7 @@ final class ImageFaces {
 	 * Read the image id, the file at path of files, small; ready is
 	 * called when it is, unless it was no longer wanted by then.
 	 */
-	void want(@NonNull String id, @NonNull ProjectFiles files,
+	void want(@NonNull String id, @NonNull ProjectStore files,
 			@NonNull ProjectPath path, @NonNull Runnable ready) {
 		if (kept.get(id) != null || unreadable.contains(id) ||
 				reader.asked(id)) {
@@ -153,7 +154,7 @@ final class ImageFaces {
 
 	// Off the main thread.
 	@Nullable
-	private static Small read(@NonNull ProjectFiles files,
+	private static Small read(@NonNull ProjectStore files,
 			@NonNull ProjectPath path, @NonNull Frame frame,
 			@NonNull ImageReader.Cancel cancel) throws IOException {
 		byte[] head = files.head(path, HEAD);

@@ -99,7 +99,7 @@ public final class FileTexts {
 			boolean equal) {
 	}
 
-	private final ProjectFiles store;
+	private final ProjectStore store;
 	private final Journal journal;
 	private final Histories histories;
 	private final Executor worker;
@@ -126,7 +126,7 @@ public final class FileTexts {
 	private Journal.Note noted;
 	private Journal.Note unfollowed;
 
-	FileTexts(ProjectFiles store, Journal journal, Histories histories,
+	FileTexts(ProjectStore store, Journal journal, Histories histories,
 			Executor worker, Executor main) {
 		this.store = store;
 		this.journal = journal;
@@ -138,7 +138,7 @@ public final class FileTexts {
 	/**
 	 * Open path for the editor, from its journal when it has one that
 	 * can be read. size is its size in bytes as the listing told it, or
-	 * {@link ProjectFiles#UNKNOWN}; a file larger than
+	 * {@link ProjectStore#UNKNOWN}; a file larger than
 	 * {@link Document#MAX_BYTES} is refused before it is read when the
 	 * size is known, after it is read otherwise.
 	 */
@@ -184,7 +184,7 @@ public final class FileTexts {
 		run(() -> {
 			Opening opening;
 			try {
-				opening = read(path, ProjectFiles.UNKNOWN, null);
+				opening = read(path, ProjectStore.UNKNOWN, null);
 			} catch (OutOfMemoryError e) {
 				opening = tooLargeHere(path, null);
 			}
@@ -282,9 +282,9 @@ public final class FileTexts {
 	 * After a rename they stay where they are until {@link #follow},
 	 * so what main writes before it knows still lands with them.
 	 */
-	void move(Journal.Move move, Callback<ProjectFiles.Change> done) {
+	void move(Journal.Move move, Callback<ProjectStore.Change> done) {
 		run(() -> {
-			ProjectFiles.Change change;
+			ProjectStore.Change change;
 			// One move is noted at a time: not while the journals have
 			// yet to follow the one before. It is noted with the files
 			// it is for, so not while those cannot be read either.
@@ -292,34 +292,34 @@ public final class FileTexts {
 					? null
 					: journal.noted(move);
 			if (note == null || !journal.setNote(note)) {
-				change = new ProjectFiles.Refused(
-						ProjectFiles.Refusal.FAILED,
+				change = new ProjectStore.Refused(
+						ProjectStore.Refusal.FAILED,
 						"the journal cannot be written");
 			} else {
 				change = move.to() != null
 						? store.rename(move.from(), move.to())
 						: store.delete(move.from());
 				if (move.to() == null && change instanceof
-						ProjectFiles.Refused refused && refused.refusal() ==
-						ProjectFiles.Refusal.ABSENT) {
+						ProjectStore.Refused refused && refused.refusal() ==
+						ProjectStore.Refusal.ABSENT) {
 					// Gone already: what is left to delete is the
 					// project's part of it.
-					change = new ProjectFiles.Done(null);
+					change = new ProjectStore.Done(null);
 				}
-				if (change instanceof ProjectFiles.Done) {
+				if (change instanceof ProjectStore.Done) {
 					if (move.to() != null) {
 						noted = note;
 					} else {
 						unfollowed = follow(note);
 					}
-				} else if (((ProjectFiles.Refused) change).refusal() !=
-						ProjectFiles.Refusal.PARTIAL) {
+				} else if (((ProjectStore.Refused) change).refusal() !=
+						ProjectStore.Refusal.PARTIAL) {
 					// Nothing happened; half of it is looked at when
 					// the project opens again.
 					journal.setNote(null);
 				}
 			}
-			ProjectFiles.Change made = change;
+			ProjectStore.Change made = change;
 			main.execute(() -> done.done(made));
 		});
 	}
@@ -541,8 +541,8 @@ public final class FileTexts {
 						ProjectFiles.TOO_LARGE.equals(failed.reason())) {
 			return true;
 		}
-		ProjectFiles.Listing listing = store.list(path);
-		return listing instanceof ProjectFiles.Entries
+		ProjectStore.Listing listing = store.list(path);
+		return listing instanceof ProjectStore.Entries
 				? Boolean.TRUE
 				: read == null ? Boolean.FALSE : null;
 	}
@@ -719,14 +719,14 @@ public final class FileTexts {
 			return new Save(state, new OpenProject.Failed(problem), null);
 		}
 		Text bytes = written;
-		ProjectFiles.Change change = store.write(path,
+		ProjectStore.Change change = store.write(path,
 				out -> TextBytes.write(bytes, out), base);
-		if (change instanceof ProjectFiles.Done done) {
+		if (change instanceof ProjectStore.Done done) {
 			return new Save(state, new OpenProject.Saved(done.revision()),
 					null);
 		}
-		ProjectFiles.Refused refused = (ProjectFiles.Refused) change;
-		if (refused.refusal() != ProjectFiles.Refusal.CONFLICT) {
+		ProjectStore.Refused refused = (ProjectStore.Refused) change;
+		if (refused.refusal() != ProjectStore.Refusal.CONFLICT) {
 			return new Save(state, new OpenProject.Failed(refused.reason()),
 					null);
 		}
