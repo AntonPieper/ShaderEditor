@@ -1,0 +1,18 @@
+==== input
+precision mediump float;
+uniform vec2 resolution;
+uniform samplerExternalOES cameraBack;
+uniform float time;
+#define FTIME_PERIOD 2.0
+void main(){gl_FragColor=vec4(0.0);}
+==== bindings
+cameraBack EXTERNAL n l r r
+==== glsl
+#define SHADER_EDITOR 1
+#extension GL_OES_EGL_image_external : require
+precision mediump float;
+uniform vec2 resolution;
+uniform samplerExternalOES cameraBack;
+uniform float time;
+#define FTIME_PERIOD 2.0
+void main(){gl_FragColor=vec4(0.0);}
