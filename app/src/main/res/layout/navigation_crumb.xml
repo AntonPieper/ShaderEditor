@@ -8,7 +8,7 @@
 	android:focusable="true"
 	android:gravity="center_vertical"
 	android:maxLines="1"
-	android:minHeight="@dimen/navigation_crumb_height"
+	android:minHeight="@dimen/se_tap_target"
 	android:paddingHorizontal="8dp"
 	android:textAppearance="?attr/textAppearanceTitleMedium"
 	android:textColor="?attr/colorPrimary" />

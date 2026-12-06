@@ -80,6 +80,4 @@
 	<dimen name="navigation_state_mark">16dp</dimen>
 	<dimen name="navigation_mark_spacing">8dp</dimen>
 	<dimen name="navigation_heading_height">36dp</dimen>
-	<!-- A part of the path, as tall as a text button -->
-	<dimen name="navigation_crumb_height">40dp</dimen>
 </resources>

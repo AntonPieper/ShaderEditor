@@ -10,8 +10,8 @@
 	android:focusable="true"
 	android:orientation="vertical">
 
-	<!-- In the toolbar's place and of its height, taller only with
-		larger text -->
+	<!-- In the toolbar's place and of its height; taller with a place
+		line under the path, whose parts are full tap targets -->
 	<LinearLayout
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
