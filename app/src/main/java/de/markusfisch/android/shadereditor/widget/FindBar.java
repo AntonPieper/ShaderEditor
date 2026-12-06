@@ -67,6 +67,7 @@ public class FindBar extends LinearLayout {
 	private static final long SAY_COUNT_DELAY = 1000;
 	private static final String REPLACING = "find_replacing";
 	private static final String REPLACEMENT = "find_replacement";
+	private static final String TYPING_REPLACEMENT = "find_typing_replacement";
 	// The lines the main thread reads per keystroke for the match to
 	// show at once: about a few screens. Further on, the count finds it.
 	private static final int MAIN_LINES = 200;
@@ -259,6 +260,7 @@ public class FindBar extends LinearLayout {
 			state.putBoolean(WHOLE_WORD, wholeWord);
 			state.putBoolean(REPLACING, this.state.replacing());
 			state.putString(REPLACEMENT, replacement.getText().toString());
+			state.putBoolean(TYPING_REPLACEMENT, replacement.hasFocus());
 		}
 	}
 
@@ -271,18 +273,26 @@ public class FindBar extends LinearLayout {
 		matchCase = state.getBoolean(MATCH_CASE);
 		wholeWord = state.getBoolean(WHOLE_WORD);
 		replacement.setText(state.getString(REPLACEMENT));
-		open(code, toolbar, state.getString(QUERY, ""));
+		// The keyboard comes back in the field that had it.
+		EditText typing = state.getBoolean(TYPING_REPLACEMENT)
+				? replacement
+				: field;
+		open(code, toolbar, state.getString(QUERY, ""), typing);
 		if (state.getBoolean(REPLACING)) {
-			showReplace();
+			showReplace(typing);
 		}
 	}
 
 	public void showReplace() {
+		showReplace(replacement);
+	}
+
+	private void showReplace(@NonNull EditText typing) {
 		if (state.open() && !state.replacing()) {
 			set(new State(true, true, state.query(), state.matches(),
 					state.current()));
 		}
-		post(() -> SoftKeyboard.show(getContext(), replacement));
+		post(() -> SoftKeyboard.show(getContext(), typing));
 	}
 
 	@Override
@@ -296,12 +306,13 @@ public class FindBar extends LinearLayout {
 	// Starts with the selection when it is short and in one line, a name
 	// as a whole word; else with the last query.
 	public void open(@NonNull CodeView code, @NonNull View toolbar) {
-		open(code, toolbar, null);
+		open(code, toolbar, null, field);
 	}
 
-	// Opens with query, or as open says when it is null.
+	// Opens with query, or as open says when it is null, and shows the
+	// keyboard for typing.
 	private void open(@NonNull CodeView code, @NonNull View toolbar,
-			@Nullable String query) {
+			@Nullable String query, @NonNull EditText typing) {
 		if (state.open()) {
 			field.requestFocus();
 			field.selectAll();
@@ -337,7 +348,7 @@ public class FindBar extends LinearLayout {
 					toolbar.getPaddingTop());
 		}
 		fadeThrough(toolbar, this, () -> SoftKeyboard.show(getContext(),
-				field));
+				typing));
 		if (openChanged != null) {
 			openChanged.run();
 		}
