@@ -4,14 +4,13 @@ import androidx.annotation.NonNull;
 
 /**
  * Tries to start a device again when an event says it may work now: the
- * user granted its permission, or another app stopped recording. No
- * event reaches a listener when a permission is granted in the settings
- * or with adb; the host's next start runs its sources again, and they
- * check then.
+ * user granted its permission, or another app stopped recording. A grant
+ * in the settings or with adb sends no event; the sources check again on
+ * the host's next start.
  */
 public final class Retry {
 	public interface Attempt {
-		// Returns true when no other attempt is needed.
+		// True when no other attempt is needed.
 		boolean run();
 	}
 
@@ -24,8 +23,7 @@ public final class Retry {
 		this.attempt = attempt;
 	}
 
-	// Any thread. Tries once more unless an attempt succeeded or it
-	// stopped, and returns whether no other attempt is needed.
+	// Any thread. True when no other attempt is needed.
 	public synchronized boolean again() {
 		// A stop within the attempt holds.
 		if (!done && attempt.run()) {

@@ -44,9 +44,8 @@ final class PassTarget {
 		framebuffers = new GlFramebuffer[count];
 	}
 
-	// Returns null and adds why when it cannot be drawn into. With
-	// mipmaps, its textures have them; where the device cannot make
-	// them, it adds why as a warning and has none.
+	// Returns null and adds why when it cannot be drawn into. Where the
+	// device cannot make mipmaps, it warns why and has none.
 	@Nullable
 	static PassTarget create(
 			@NonNull GlDevice device,
@@ -115,8 +114,6 @@ final class PassTarget {
 		return format;
 	}
 
-	// Whether it is what create() makes for target at size with or
-	// without history and mipmaps.
 	boolean fits(@NonNull RenderPlan.Target target,
 			@NonNull RenderPlan.Size size, boolean history, boolean mipmaps) {
 		return this.size.equals(size) && format == target.format() &&
@@ -157,8 +154,7 @@ final class PassTarget {
 		bind(framebuffers[current]);
 	}
 
-	// After the pass drew into drawn(): its mipmaps again, when it has
-	// them.
+	// After the pass drew into drawn().
 	void updateMipmaps() {
 		if (mipmaps) {
 			device.generateMipmap(drawn());

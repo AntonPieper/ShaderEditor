@@ -38,8 +38,7 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.legacy.LegacyShaderConverter;
 
 public class ShaderView extends GLSurfaceView {
-	// Diagnostics of a converted database shader at the lines of its
-	// text, with the fix of the old conventions for a missing texture.
+	// Diagnostics at the lines of the stored text, not the converted one.
 	private record Stored(@Nullable LegacyShaderConverter.Result conversion)
 			implements ShaderEngine.Reporting {
 		@NonNull
@@ -58,9 +57,8 @@ public class ShaderView extends GLSurfaceView {
 		}
 	}
 
-	// Converts and prepares the shaders of all views, one at a time.
-	// What the shaders set as text, and plans set without a picture, are
-	// revisions of: they keep what is shown when they fail.
+	// What shaders set as text, and plans set without a picture, are
+	// revisions of: one that fails keeps what is shown.
 	private static final Object ONE_PICTURE = new Object();
 	private static final ExecutorService PREPARER =
 			Executors.newSingleThreadExecutor(runnable -> {
@@ -77,12 +75,9 @@ public class ShaderView extends GLSurfaceView {
 	private volatile Object runtimeOwner;
 	// Written by the context factory on the GL thread.
 	private int contextVersion = 2;
-	// The render mode the host asked for, and whether the picture is
-	// paused, which draws only on demand.
 	private int requestedRenderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY;
 	private boolean paused;
-	// The most frames a second, 0 for as fast as the screen, and whether
-	// the view is resumed, which a limit's frames wait for.
+	// Frames a second, 0 for as fast as the screen.
 	private int frameRateLimit;
 	private boolean resumed = true;
 	// Not attached only after it was detached: the wallpaper's view is
@@ -131,11 +126,10 @@ public class ShaderView extends GLSurfaceView {
 		applyRenderMode();
 	}
 
-	// Draws at most limit frames a second, as fast as the screen for 0:
-	// the view then draws on demand, asked from the display's frame
-	// callback once a frame of the limit is over, and on Android 11 and
-	// later tells its surface the rate, so a display that can go slower
-	// may. timeDelta and frameRate say what really happens. Main thread.
+	// A limit draws on demand, asked from the display's frame callback,
+	// and from Android 11 tells the surface, so a display that can go
+	// slower may; timeDelta and frameRate say what really happens. Main
+	// thread.
 	public void setFrameRateLimit(int limit) {
 		limit = Math.max(0, limit);
 		if (limit != frameRateLimit) {
@@ -180,14 +174,11 @@ public class ShaderView extends GLSurfaceView {
 		return true;
 	}
 
-	// Shows the text of a database shader, such as the unsaved text of
-	// one in the editor, at this quality.
 	public void setShader(@NonNull String text, float quality) {
 		setShader(text, quality, 0);
 	}
 
-	// Like setShader(text, quality), and the runtime starts at this value
-	// once the shader replaces the one shown.
+	// The runtime starts at runtimeNanos once this replaces what is shown.
 	public void setShader(
 			@NonNull String text,
 			float quality,
@@ -208,14 +199,12 @@ public class ShaderView extends GLSurfaceView {
 		}
 	}
 
-	// Shows a prepared project at this quality. Its plans are revisions
-	// of one picture, as the shaders set as text are.
+	// Revisions of one picture, as the shaders set as text are.
 	public void setPlan(@NonNull Preparation preparation, float quality) {
 		setPlan(preparation, quality, ONE_PICTURE);
 	}
 
-	// Shows a prepared project at this quality, a revision of picture:
-	// if it fails, what is shown stays only when it is of picture too.
+	// If it fails, what is shown stays only when it is of picture too.
 	public void setPlan(@NonNull Preparation preparation, float quality,
 			@NonNull Object picture) {
 		runtimeOwner = preparation;
@@ -223,9 +212,8 @@ public class ShaderView extends GLSurfaceView {
 		requestRender();
 	}
 
-	// Like setPlan(preparation, quality, picture), for a build of a
-	// tuning session, which goes on from the one shown: see
-	// ShaderEngine.continuePlan(). The runtime goes on for its owner.
+	// A build of a tuning session goes on from the one shown, its runtime
+	// too: see ShaderEngine.continuePlan().
 	public void continuePlan(@NonNull Preparation preparation, float quality,
 			@NonNull Object picture, @NonNull List<Tuning> tunings,
 			@Nullable Tuning.Listener heard) {
@@ -233,21 +221,18 @@ public class ShaderView extends GLSurfaceView {
 		requestRender();
 	}
 
-	// Pauses the picture at the frame drawn last, or lets it run on:
-	// paused, the view draws only on demand. See ShaderEngine.setPaused().
+	// Paused, the picture stays at the frame drawn last.
 	public void setPaused(boolean paused) {
 		this.paused = paused;
 		applyRenderMode();
 		engine.setPaused(paused);
 	}
 
-	// While paused, draws the next frame: see ShaderEngine.step().
+	// While paused: see ShaderEngine.step().
 	public void step() {
 		engine.step();
 	}
 
-	// Draws the first frames again from time 0: see
-	// ShaderEngine.restart().
 	public void restart() {
 		engine.restart();
 	}
@@ -275,17 +260,12 @@ public class ShaderView extends GLSurfaceView {
 		}
 	}
 
-	// The render mode for the mode a host asks for: on demand while
-	// paused, or while a limit asks for the frames.
 	static int renderMode(boolean paused, int limit, int requested) {
 		return paused || paced(paused, limit, requested)
 				? GLSurfaceView.RENDERMODE_WHEN_DIRTY
 				: requested;
 	}
 
-	// Whether frames are asked for by a limit: not while paused, nor
-	// when the host asked for frames on demand only, nor while the view
-	// is paused or detached.
 	static boolean paces(boolean paused, int limit, int requested,
 			boolean resumed, boolean attached) {
 		return paced(paused, limit, requested) && resumed && attached;
@@ -296,19 +276,16 @@ public class ShaderView extends GLSurfaceView {
 				requested == GLSurfaceView.RENDERMODE_CONTINUOUSLY;
 	}
 
-	// The next frame of the limit, on the first display frame after one
-	// frame of the limit from the display frame at frameTimeNanos: timed
-	// from that display frame, not from when its callback ran, so a late
-	// callback does not make the next frame late; a quarter of a 60 Hz
-	// frame early, as display frames do not come exactly evenly.
+	// Timed from the display frame, not from when its callback ran, so a
+	// late callback does not make the next frame late; 4 ms, a quarter of
+	// a 60 Hz frame, early, as display frames do not come exactly evenly.
 	private void schedulePace(long frameTimeNanos) {
 		long due = frameTimeNanos + 1000000000L / frameRateLimit - 4000000L;
 		Choreographer.getInstance().postFrameCallbackDelayed(pace,
 				Math.max(0, (due - System.nanoTime()) / 1000000L));
 	}
 
-	// The rate the surface is drawn at, so a display that can go slower
-	// may: 0 for no preference.
+	// So a display that can go slower may; 0 for no preference.
 	private void tellFrameRate() {
 		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
 			return;
@@ -320,26 +297,20 @@ public class ShaderView extends GLSurfaceView {
 		}
 	}
 
-	// Maps the pass of fit as it says while it is on the screen, and its
-	// small picture; null for none. See ShaderEngine.setFit().
 	public void setFit(@Nullable Fit fit) {
 		engine.setFit(fit);
 	}
 
-	// Lets watcher hear small pictures of the passes, or no one for
-	// null: see ShaderEngine.watchPasses().
 	public void watchPasses(@Nullable ShaderEngine.PassWatcher watcher) {
 		engine.watchPasses(watcher);
 	}
 
-	// Shows the pass of file instead of the output, or the output for
-	// null: see ShaderEngine.showPass().
+	// null shows the output.
 	public void showPass(@Nullable ProjectPath file) {
 		engine.showPass(file);
 	}
 
-	// After the value of the tuning set with the plan changed: the GL
-	// thread writes it before the next frame, which is drawn.
+	// After the value of a tuning set with the plan changed.
 	public void applyTuning() {
 		queueEvent(engine::applyTuning);
 		requestRender();

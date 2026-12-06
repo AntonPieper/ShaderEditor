@@ -7,11 +7,10 @@ import java.util.List;
 
 import de.markusfisch.android.shadereditor.project.Preparation;
 
-// A prepared project: its plan, its diagnostics and the bytes of the
-// files it read, which are all its images are decoded from, with the fix
-// its warnings name for a sampler that reads no image, the uniforms tuned
-// numbers of the text were replaced by, and who hears whether a build
-// with them draws instead of the engine's listener, if anybody does.
+// A prepared project, whose captured bytes are all its images are decoded
+// from. textureFix is what its warnings name for a sampler that reads no
+// image; tunings replace numbers of the text; heard, if set, hears
+// whether a build with them draws instead of the engine's listener.
 record PlanShader(
 		@NonNull Preparation preparation,
 		float quality,

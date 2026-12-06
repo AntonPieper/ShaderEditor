@@ -187,8 +187,7 @@ public final class UniformTable {
 	private UniformTable() {
 	}
 
-	// The builtins as preparing a project asks about them: their names,
-	// and how the samplers among them are read.
+	// As preparing a project asks about them.
 	@NonNull
 	public static Builtins builtins() {
 		var names = new HashSet<String>();

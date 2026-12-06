@@ -29,15 +29,10 @@ import androidx.annotation.NonNull;
 // timeDelta 1/60 and the rate counted from it.
 final class Playback {
 	enum Draw {
-		// A frame as the clock runs.
 		FRAME,
-		// Frame 0 at time 0 of a paused clock that started again.
 		FIRST,
-		// The next frame of a paused clock.
 		STEP,
-		// The frame drawn last again, in its place.
 		AGAIN,
-		// No pass drawn: what the frame drawn last drew, presented.
 		PRESENT
 	}
 

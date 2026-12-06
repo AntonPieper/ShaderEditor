@@ -18,8 +18,6 @@ import de.markusfisch.android.shadereditor.project.RenderPlan.Source;
  * reads, and every first-frame shader in a row of its own directly
  * above the first pass it seeds. A pass is named by its file, which
  * stays its name from one build to the next.
- *
- * @param rows the rows, top to bottom
  */
 public record RunningPasses(@NonNull List<Row> rows) {
 	public static final RunningPasses NONE = new RunningPasses(List.of());
@@ -47,12 +45,9 @@ public record RunningPasses(@NonNull List<Row> rows) {
 	/**
 	 * Where a pass's size is written: its {@code #pragma se target} line,
 	 * or, when it has none, the line where a new one goes in its file:
-	 * right after {@code #version}, else the first line.
-	 *
-	 * @param file   the file of the line
-	 * @param line   the 1-based line
-	 * @param exists whether the directive is on line; when false, a new
-	 *               one is inserted as line, before what is there now
+	 * right after {@code #version}, else the first line. line is 1-based;
+	 * when exists is false, a new one is inserted as line, before what is
+	 * there now.
 	 */
 	public record SizeLine(@NonNull ProjectPath file, int line,
 			boolean exists) {
@@ -61,17 +56,11 @@ public record RunningPasses(@NonNull List<Row> rows) {
 	/**
 	 * One pass.
 	 *
-	 * @param file       its file
-	 * @param kind       drawn every frame, or once as a first frame
 	 * @param output     whether it is what the screen shows
-	 * @param drawn      whether it draws at all: a first frame nothing
-	 *                   reads is not drawn
-	 * @param reads      what it reads, in the order of its inputs, then
-	 *                   what it starts as
-	 * @param pictures   the picture files it reads
+	 * @param drawn      false for a first frame that nothing reads
+	 * @param reads      in the order of its inputs, then what it starts as
 	 * @param startsFrom the picture its first frame is, or null
 	 * @param problems   the build's warnings in its file
-	 * @param sizeLine   where its size is written, or would be
 	 */
 	public record Row(
 			@NonNull ProjectPath file,
@@ -94,7 +83,6 @@ public record RunningPasses(@NonNull List<Row> rows) {
 		rows = List.copyOf(rows);
 	}
 
-	/** The index of the row of file, or -1. */
 	public int indexOf(@NonNull ProjectPath file) {
 		for (int i = 0; i < rows.size(); ++i) {
 			if (rows.get(i).file.equals(file)) {

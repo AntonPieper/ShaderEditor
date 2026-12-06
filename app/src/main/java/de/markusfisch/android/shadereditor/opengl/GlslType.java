@@ -21,7 +21,7 @@ public enum GlslType {
 	@NonNull
 	private final String keyword;
 	private final int glType;
-	// glUniform1i and glUniform*f also load a bool declaration of the same size.
+	// glUniform1i and glUniform*f also load a bool of the same size.
 	private final int boolType;
 
 	GlslType(@NonNull String keyword, int glType, int boolType) {

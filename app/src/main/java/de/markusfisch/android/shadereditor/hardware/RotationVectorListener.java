@@ -9,8 +9,7 @@ public class RotationVectorListener extends AbstractListener {
 	}
 
 	public boolean register() {
-		// Prefer TYPE_GAME_ROTATION_VECTOR if possible because it doesn't
-		// depend from a geomagnetic sensor.
+		// The game rotation vector does not depend on a geomagnetic sensor.
 		return register(Sensor.TYPE_GAME_ROTATION_VECTOR) ||
 				register(Sensor.TYPE_ROTATION_VECTOR);
 	}
