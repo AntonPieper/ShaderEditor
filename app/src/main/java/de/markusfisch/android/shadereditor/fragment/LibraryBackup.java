@@ -21,8 +21,10 @@ import androidx.preference.Preference;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.Arrays;
@@ -34,9 +36,15 @@ import java.util.concurrent.Executors;
 
 import de.markusfisch.android.shadereditor.BuildConfig;
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.database.DataRecords;
 import de.markusfisch.android.shadereditor.database.DataSource;
+import de.markusfisch.android.shadereditor.project.FileTexts.Callback;
 import de.markusfisch.android.shadereditor.project.Library;
+import de.markusfisch.android.shadereditor.project.MoveNote;
+import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.ProjectSessions;
+import de.markusfisch.android.shadereditor.project.ProjectSessions.Locator;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.widget.Message;
 
@@ -170,7 +178,7 @@ final class LibraryBackup {
 
 	private void export(@NonNull Uri uri) {
 		ContentResolver resolver = context.getContentResolver();
-		begin(projects -> projects.exportLibrary(database,
+		begin(projects -> exportLibrary(projects, database,
 				BuildConfig.VERSION_NAME,
 				() -> resolver.openOutputStream(uri), exported -> {
 					Library.Exported written = exported.written();
@@ -245,7 +253,7 @@ final class LibraryBackup {
 	private void take(@NonNull Uri uri) {
 		ContentResolver resolver = context.getContentResolver();
 		String title = context.getString(R.string.import_library);
-		begin(projects -> projects.importLibrary(
+		begin(projects -> importLibrary(projects, context.getCacheDir(),
 				() -> resolver.openInputStream(uri), imported -> {
 					if (imported.problem() != null) {
 						end(title, context.getString(
@@ -344,5 +352,96 @@ final class LibraryBackup {
 					.setPositiveButton(android.R.string.ok, null)
 					.show();
 		}
+	}
+
+	/** Where an export is written to, opened on the queue. */
+	private interface Output {
+		OutputStream open() throws IOException;
+	}
+
+	/** Where an import is read from, opened on the queue. */
+	private interface Input {
+		InputStream open() throws IOException;
+	}
+
+	/**
+	 * What an export of the library did, see {@link Library.Exported},
+	 * and what is not in it: how many of its files have text that is
+	 * not saved, which were written as saved last, and how many
+	 * shaders are still in the database.
+	 */
+	private record Exported(Library.Exported written, int unsaved,
+			int unmoved) {
+	}
+
+	/**
+	 * Write the library as one zip to output, on the queue, so that
+	 * nothing changes a file between two that are written: see
+	 * {@link Library#export}. The database is only read. With a
+	 * problem, what output holds is of no use.
+	 *
+	 * @param app the version of the app
+	 */
+	private static void exportLibrary(@NonNull Projects projects,
+			@NonNull DataSource database, @NonNull String app,
+			@NonNull Output output, @NonNull Callback<Exported> done) {
+		projects.onLibrary((library, relocation) -> {
+			Library.Exported written = null;
+			try (OutputStream out = output.open()) {
+				written = out != null
+						? library.export(app, System.currentTimeMillis(),
+								out, relocation)
+						: new Library.Exported(0, 0,
+								"the file cannot be opened");
+			} catch (IOException e) {
+				written = new Library.Exported(0, 0, "the file cannot " +
+						"be written: " + e.getMessage());
+			}
+			if (written.problem() != null) {
+				return new Exported(written, 0, 0);
+			}
+			ProjectSessions sessions = projects.sessions();
+			Locator locator = projects.libraryLocator();
+			String id = locator != null ? sessions.find(locator) : null;
+			MoveNote note = library.note();
+			int unmoved = 0;
+			for (DataRecords.ShaderRow row :
+					database.shader.getShaderRows()) {
+				unmoved += note.moved(row.id()) == null ? 1 : 0;
+			}
+			return new Exported(written, id != null
+					? sessions.unsaved(id).size()
+					: 0, unmoved);
+		}, problem -> new Exported(new Library.Exported(0, 0, problem),
+				0, 0), done);
+	}
+
+	/**
+	 * Add the files of the zip input gives to the library, on the
+	 * queue: see {@link Library#take}. It only adds, and an archive
+	 * that is not good as a whole adds nothing. The library's project
+	 * sees the new files once it looks again, as with any change made
+	 * elsewhere: {@link OpenProject#refresh}.
+	 */
+	private static void importLibrary(@NonNull Projects projects,
+			@NonNull File cache, @NonNull Input input,
+			@NonNull Callback<Library.Imported> done) {
+		projects.onLibrary((library, relocation) -> {
+			Library.Imported taken = null;
+			try (InputStream in = input.open()) {
+				taken = in != null
+						? library.take(in, new File(cache, "library-import"),
+								relocation)
+						: Library.Imported.refused(
+								"the file cannot be opened");
+			} catch (IOException e) {
+				// What was read whole is not undone by its close.
+				if (taken == null) {
+					taken = Library.Imported.refused("the file cannot " +
+							"be read: " + e.getMessage());
+				}
+			}
+			return taken;
+		}, Library.Imported::refused, done);
 	}
 }

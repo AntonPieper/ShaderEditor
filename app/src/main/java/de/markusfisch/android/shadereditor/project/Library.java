@@ -44,7 +44,7 @@ public final class Library {
 	 * Follows the library when it is put aside: what was kept by the
 	 * place of its folder is kept for the new place.
 	 */
-	interface Relocation {
+	public interface Relocation {
 		/** Return whether nothing is left that names from. */
 		boolean moved(File from, File to);
 	}
@@ -227,7 +227,7 @@ public final class Library {
 	 * @param app  the version of the app
 	 * @param time the time of the export
 	 */
-	Exported export(String app, long time, OutputStream out,
+	public Exported export(String app, long time, OutputStream out,
 			Relocation relocation) {
 		String barrier = enter(relocation);
 		if (barrier != null) {
@@ -270,7 +270,7 @@ public final class Library {
 			kept = List.copyOf(kept);
 		}
 
-		static Imported refused(String problem) {
+		public static Imported refused(String problem) {
 			return new Imported(0, 0, 0, Map.of(), List.of(), 0, false,
 					problem);
 		}
@@ -284,7 +284,7 @@ public final class Library {
 	 * to half of the room there is, as its files are there twice until
 	 * it is done.
 	 */
-	Imported take(InputStream in, File staging, Relocation relocation) {
+	public Imported take(InputStream in, File staging, Relocation relocation) {
 		String barrier = enter(relocation);
 		if (barrier != null) {
 			return Imported.refused(barrier);
@@ -407,7 +407,7 @@ public final class Library {
 	 *
 	 * @param untitled the stem of the name of a shader without a title
 	 */
-	LibraryMove.Result move(LibraryMove.Source source, String untitled,
+	public LibraryMove.Result move(LibraryMove.Source source, String untitled,
 			LibraryMove.Chosen chosen, LibraryMove.Selector selector,
 			Relocation relocation) {
 		String barrier = enter(relocation);
@@ -478,8 +478,9 @@ public final class Library {
 	 * the converted shader's picture. The file is named as by
 	 * {@link #create}.
 	 */
-	Created add(String title, String untitled, LibraryMove.Converted converted,
-			float quality, Relocation relocation) {
+	public Created add(String title, String untitled,
+			LibraryMove.Converted converted, float quality,
+			Relocation relocation) {
 		String barrier = enter(relocation);
 		if (barrier != null) {
 			return new Created(null, barrier);
@@ -520,7 +521,7 @@ public final class Library {
 	 * that cannot be written whole is removed again. Return the path
 	 * of entry, one of texts, in it.
 	 */
-	Created addFolder(String title, String untitled,
+	public Created addFolder(String title, String untitled,
 			Map<String, String> texts, String entry, Relocation relocation) {
 		String barrier = enter(relocation);
 		if (barrier != null) {
@@ -894,7 +895,7 @@ public final class Library {
 	 * Return why it could not be done, or null when it was, or when
 	 * there was nothing to put aside.
 	 */
-	String putAside(Relocation relocation) {
+	public String putAside(Relocation relocation) {
 		// One that was begun is finished first, and never replaced.
 		String barrier = finishRedo(relocation);
 		if (barrier != null) {

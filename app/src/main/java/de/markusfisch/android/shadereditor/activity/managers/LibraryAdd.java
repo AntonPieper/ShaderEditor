@@ -16,10 +16,17 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.database.DataSource;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
+import de.markusfisch.android.shadereditor.project.DatabaseProjectFiles;
+import de.markusfisch.android.shadereditor.project.FileTexts.Callback;
+import de.markusfisch.android.shadereditor.project.Library;
+import de.markusfisch.android.shadereditor.project.LibraryMove;
 import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.ProjectLimits;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.legacy.KeptText;
 import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyJson;
+import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyProject;
 import de.markusfisch.android.shadereditor.widget.ShaderToySource;
 
 /**
@@ -174,13 +181,13 @@ public final class LibraryAdd {
 
 	/**
 	 * Make a folder of the shader that text is in ShaderToy's JSON,
-	 * see {@link Projects#importShaderToy}, and show its running
-	 * shader. What was not carried over is listed in a dialog; a text
-	 * that is no shader makes nothing, and why is told.
+	 * see {@link #importShaderToy(String, String, Callback)}, and show
+	 * its running shader. What was not carried over is listed in a
+	 * dialog; a text that is no shader makes nothing, and why is told.
 	 */
 	public void importShaderToy(@NonNull String text) {
 		++asking;
-		projects.importShaderToy(text,
+		importShaderToy(text,
 				context.getString(R.string.shadertoy_untitled), made -> {
 					--asking;
 					if (made.path() == null) {
@@ -211,7 +218,7 @@ public final class LibraryAdd {
 	public void add(@Nullable String title, @NonNull String text,
 			float quality, @Nullable byte[] picture) {
 		++asking;
-		projects.addShader(database, UniformTable.builtins().names(), title,
+		addShader(database, UniformTable.builtins().names(), title,
 				context.getString(R.string.nav_untitled), text, quality,
 				picture, made -> {
 					--asking;
@@ -312,5 +319,71 @@ public final class LibraryAdd {
 		} else {
 			lateFailed = message;
 		}
+	}
+
+	/**
+	 * Make a new shader in the library from the text of a shader as the
+	 * database held it, on the queue: an example, text another app
+	 * shared, or a copy of a shader that is still in the database. It
+	 * is converted as the move converts, with the textures it reads
+	 * from the database's textures: see {@link Library#add}. done gets
+	 * its path, or why it was not made, and what of its quality and
+	 * picture could not be kept. To show it, as for
+	 * {@link Projects#newShader}.
+	 *
+	 * @param reserved the names of the builtin uniforms
+	 * @param title    its title, null for none
+	 * @param untitled the stem of the name of a shader without a title
+	 * @param picture  its picture as a PNG, or null
+	 */
+	private void addShader(@NonNull DataSource database,
+			@NonNull Set<String> reserved, @Nullable String title,
+			@NonNull String untitled, @NonNull String text, float quality,
+			@Nullable byte[] picture,
+			@NonNull Callback<Library.Created> done) {
+		projects.onLibrary((library, relocation) -> {
+			DatabaseProjectFiles files = DatabaseProjectFiles.convert(
+					database.texture, text, ProjectLimits.DEFAULT,
+					reserved);
+			KeptText.Kept kept = KeptText.of(text, files.conversion());
+			return library.add(title, untitled,
+					new LibraryMove.Converted(files.conversion(),
+							kept.shader(), kept.loss(), files, picture),
+					quality, relocation);
+		}, problem -> new Library.Created(null, problem), done);
+	}
+
+	/**
+	 * What became of a shader from ShaderToy: the path of its running
+	 * shader in the library, or null with why it was not imported,
+	 * its title, and what the import did not carry over.
+	 */
+	private record Imported(ProjectPath path, String name,
+			List<String> warnings, String problem) {
+	}
+
+	/**
+	 * Make a folder in the library from text, a shader in ShaderToy's
+	 * JSON, on the queue, where it is read, converted and written: see
+	 * {@link ShaderToyProject} and {@link Library#addFolder}. To show
+	 * it, as for {@link Projects#newShader}.
+	 *
+	 * @param untitled the name of the folder of a shader without a title
+	 */
+	private void importShaderToy(@NonNull String text,
+			@NonNull String untitled, @NonNull Callback<Imported> done) {
+		projects.onLibrary((library, relocation) -> {
+			ShaderToyProject.Converted converted =
+					ShaderToyProject.ofJson(text);
+			if (converted.refusal() != null) {
+				return new Imported(null, converted.name(), List.of(),
+						converted.refusal());
+			}
+			Library.Created created = library.addFolder(
+					converted.name(), untitled, converted.files(),
+					ShaderToyProject.ENTRY, relocation);
+			return new Imported(created.path(), converted.name(),
+					converted.warnings(), created.problem());
+		}, problem -> new Imported(null, null, List.of(), problem), done);
 	}
 }

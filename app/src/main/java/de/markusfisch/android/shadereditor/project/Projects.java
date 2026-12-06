@@ -9,20 +9,13 @@ import android.os.Looper;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 
-import de.markusfisch.android.shadereditor.database.DataRecords;
-import de.markusfisch.android.shadereditor.database.DataSource;
 import de.markusfisch.android.shadereditor.project.FileTexts.Callback;
-import de.markusfisch.android.shadereditor.project.legacy.KeptText;
-import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyProject;
 import de.markusfisch.android.shadereditor.project.ProjectSessions.Kind;
 import de.markusfisch.android.shadereditor.project.ProjectSessions.Locator;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
@@ -48,12 +41,14 @@ public final class Projects {
 	public record Opened(String id, OpenProject project, String problem) {
 	}
 
-	/**
-	 * What a redo of the move did: why the library could not be put
-	 * aside, and then moved is null, or what the move into the new one
-	 * did.
-	 */
-	public record Redone(String problem, LibraryMove.Result moved) {
+	/** Work on the library, see {@link #onLibrary}. */
+	public interface LibraryWork<T> {
+		T run(Library library, Library.Relocation relocation);
+	}
+
+	/** What a task answers when it threw, with why. */
+	public interface Failure<T> {
+		T of(String problem);
 	}
 
 	// The folder of the assets that holds the examples.
@@ -178,35 +173,6 @@ public final class Projects {
 	}
 
 	/**
-	 * Return how many shaders the root of session id holds: the files
-	 * named as shaders that run, and the folders with a main.frag, or
-	 * -1 when it cannot be listed. Reads storage: off the main thread.
-	 */
-	public int shaderCount(String id) {
-		Locator locator = sessions.locator(id);
-		SafProjects.Opened opened = locator != null
-				? SafProjects.open(context, locator)
-				: null;
-		ProjectStore files = opened != null ? opened.files() : null;
-		if (files == null ||
-				!(files.list(null) instanceof ProjectStore.Entries entries)) {
-			return -1;
-		}
-		int count = 0;
-		for (ProjectStore.Entry entry : entries.entries()) {
-			String name = entry.name();
-			if (entry.folder()) {
-				ProjectPath main = ProjectPath.parse(name + "/" +
-						ProjectManifest.MAIN).value();
-				count += main != null && files.head(main, 1) != null ? 1 : 0;
-			} else if (Naming.namesShader(name)) {
-				++count;
-			}
-		}
-		return count;
-	}
-
-	/**
 	 * Save a copy of paths of project, a read-only folder, in the
 	 * library, where {@link Library#places} says, with the text each
 	 * has now; a file the library has already is used as it is, and
@@ -283,81 +249,6 @@ public final class Projects {
 	}
 
 	/**
-	 * Move the shaders of the database that are not moved yet into the
-	 * library, on the queue; done gets what became of every shader, or
-	 * why nothing could be moved. The database is only read. Asking
-	 * again, at every start, is cheap and moves nothing twice.
-	 *
-	 * @param reserved the names of the builtin uniforms
-	 * @param untitled the stem of the name of a shader without a title
-	 */
-	public void moveLibrary(DataSource database, Set<String> reserved,
-			String untitled, LibraryMove.Chosen chosen,
-			Callback<LibraryMove.Result> done) {
-		QUEUE.execute(() -> {
-			LibraryMove.Result result = guarded(() -> move(database,
-					reserved, untitled, chosen), LibraryMove.Result::blocked);
-			main.post(() -> done.done(result));
-		});
-	}
-
-	/**
-	 * Put the library aside under another name and move every shader
-	 * of the database into a new one; nothing is deleted. Call it on
-	 * main. It is refused while the library is open, also without
-	 * unsaved text: close its project first. The library that was put
-	 * aside keeps its session, with its undo histories, and its
-	 * settings and pictures lie beside it; the new one starts without
-	 * any.
-	 */
-	public void redoLibraryMove(DataSource database, Set<String> reserved,
-			String untitled, LibraryMove.Chosen chosen,
-			Callback<Redone> done) {
-		// The library's session is looked up on the queue, which reads
-		// the disk; what is open only main knows.
-		QUEUE.execute(() -> {
-			Locator locator = libraryLocator();
-			String id = locator != null ? sessions.find(locator) : null;
-			main.post(() -> redo(id, database, reserved, untitled, chosen,
-					done));
-		});
-	}
-
-	// On main, with the library's session id, null when it has none.
-	private void redo(String id, DataSource database, Set<String> reserved,
-			String untitled, LibraryMove.Chosen chosen,
-			Callback<Redone> done) {
-		// An opening that was asked for and has not come to a session
-		// yet counts: it would get the folder that is put aside.
-		if (live().busy() || (id != null && live().isOpen(id))) {
-			done.done(new Redone("the library is open or being opened; " +
-					"close it first", null));
-			return;
-		}
-		// The folder with this session is put aside; the next opening
-		// tells the session of the new one.
-		libraryId = null;
-		QUEUE.execute(() -> {
-			Redone redone = guarded(() -> {
-				// A journal that cannot be read counts as text too.
-				ProjectSessions.Recent recent = id != null
-						? sessions.recent(id)
-						: null;
-				String problem = id != null && (recent == null
-						? !sessions.unsaved(id).isEmpty()
-						: recent.unsaved())
-						? "the library has unsaved text; open it and " +
-								"save or discard it first"
-						: library().putAside(this::relocated);
-				return new Redone(problem, problem == null
-						? move(database, reserved, untitled, chosen)
-						: null);
-			}, problem -> new Redone(problem, null));
-			main.post(() -> done.done(redone));
-		});
-	}
-
-	/**
 	 * Make a new shader in the library, on the queue: see
 	 * {@link Library#create}. done gets its path, and what of its
 	 * quality and picture could not be kept; {@link #dressNewShader}
@@ -373,170 +264,6 @@ public final class Projects {
 					title, untitled, builtIn, picture, this::relocated),
 					problem -> new Library.Created(null, problem));
 			main.post(() -> done.done(created));
-		});
-	}
-
-	/**
-	 * Make a new shader in the library from the text of a shader as the
-	 * database held it, on the queue: an example, text another app
-	 * shared, or a copy of a shader that is still in the database. It
-	 * is converted as the move converts, with the textures it reads
-	 * from the database's textures: see {@link Library#add}. done gets
-	 * its path, or why it was not made, and what of its quality and
-	 * picture could not be kept. To show it, as for {@link #newShader}.
-	 *
-	 * @param reserved the names of the builtin uniforms
-	 * @param title    its title, null for none
-	 * @param untitled the stem of the name of a shader without a title
-	 * @param picture  its picture as a PNG, or null
-	 */
-	public void addShader(DataSource database, Set<String> reserved,
-			String title, String untitled, String text, float quality,
-			byte[] picture, Callback<Library.Created> done) {
-		QUEUE.execute(() -> {
-			Library.Created created = guarded(() -> {
-				DatabaseProjectFiles files = DatabaseProjectFiles.convert(
-						database.texture, text, ProjectLimits.DEFAULT,
-						reserved);
-				KeptText.Kept kept = KeptText.of(text, files.conversion());
-				return library().add(title, untitled,
-						new LibraryMove.Converted(files.conversion(),
-								kept.shader(), kept.loss(), files, picture),
-						quality, this::relocated);
-			}, problem -> new Library.Created(null, problem));
-			main.post(() -> done.done(created));
-		});
-	}
-
-	/**
-	 * What became of a shader from ShaderToy: the path of its running
-	 * shader in the library, or null with why it was not imported,
-	 * its title, and what the import did not carry over.
-	 */
-	public record Imported(ProjectPath path, String name,
-			List<String> warnings, String problem) {
-	}
-
-	/**
-	 * Make a folder in the library from text, a shader in ShaderToy's
-	 * JSON, on the queue, where it is read, converted and written: see
-	 * {@link ShaderToyProject} and {@link Library#addFolder}. To show
-	 * it, as for {@link #newShader}.
-	 *
-	 * @param untitled the name of the folder of a shader without a title
-	 */
-	public void importShaderToy(String text, String untitled,
-			Callback<Imported> done) {
-		QUEUE.execute(() -> {
-			Imported imported = guarded(() -> {
-				ShaderToyProject.Converted converted =
-						ShaderToyProject.ofJson(text);
-				if (converted.refusal() != null) {
-					return new Imported(null, converted.name(), List.of(),
-							converted.refusal());
-				}
-				Library.Created created = library().addFolder(
-						converted.name(), untitled, converted.files(),
-						ShaderToyProject.ENTRY, this::relocated);
-				return new Imported(created.path(), converted.name(),
-						converted.warnings(), created.problem());
-			}, problem -> new Imported(null, null, List.of(), problem));
-			main.post(() -> done.done(imported));
-		});
-	}
-
-	/** Where an export is written to, opened on the queue. */
-	public interface Output {
-		OutputStream open() throws IOException;
-	}
-
-	/** Where an import is read from, opened on the queue. */
-	public interface Input {
-		InputStream open() throws IOException;
-	}
-
-	/**
-	 * What an export of the library did, see {@link Library.Exported},
-	 * and what is not in it: how many of its files have text that is
-	 * not saved, which were written as saved last, and how many
-	 * shaders are still in the database.
-	 */
-	public record Exported(Library.Exported written, int unsaved,
-			int unmoved) {
-	}
-
-	/**
-	 * Write the library as one zip to output, on the queue, so that
-	 * nothing changes a file between two that are written: see
-	 * {@link Library#export}. The database is only read. With a
-	 * problem, what output holds is of no use.
-	 *
-	 * @param app the version of the app
-	 */
-	public void exportLibrary(DataSource database, String app,
-			Output output, Callback<Exported> done) {
-		QUEUE.execute(() -> {
-			Exported exported = guarded(() -> {
-				Library library = library();
-				Library.Exported written = null;
-				try (OutputStream out = output.open()) {
-					written = out != null
-							? library.export(app, System.currentTimeMillis(),
-									out, this::relocated)
-							: new Library.Exported(0, 0,
-									"the file cannot be opened");
-				} catch (IOException e) {
-					written = new Library.Exported(0, 0, "the file cannot " +
-							"be written: " + e.getMessage());
-				}
-				if (written.problem() != null) {
-					return new Exported(written, 0, 0);
-				}
-				Locator locator = libraryLocator();
-				String id = locator != null ? sessions.find(locator) : null;
-				MoveNote note = library.note();
-				int unmoved = 0;
-				for (DataRecords.ShaderRow row :
-						database.shader.getShaderRows()) {
-					unmoved += note.moved(row.id()) == null ? 1 : 0;
-				}
-				return new Exported(written, id != null
-						? sessions.unsaved(id).size()
-						: 0, unmoved);
-			}, problem -> new Exported(new Library.Exported(0, 0, problem),
-					0, 0));
-			main.post(() -> done.done(exported));
-		});
-	}
-
-	/**
-	 * Add the files of the zip input gives to the library, on the
-	 * queue: see {@link Library#take}. It only adds, and an archive
-	 * that is not good as a whole adds nothing. The library's project
-	 * sees the new files once it looks again, as with any change made
-	 * elsewhere: {@link OpenProject#refresh}.
-	 */
-	public void importLibrary(Input input, Callback<Library.Imported> done) {
-		QUEUE.execute(() -> {
-			Library.Imported imported = guarded(() -> {
-				Library.Imported taken = null;
-				try (InputStream in = input.open()) {
-					taken = in != null
-							? library().take(in, new File(
-									context.getCacheDir(), "library-import"),
-									this::relocated)
-							: Library.Imported.refused(
-									"the file cannot be opened");
-				} catch (IOException e) {
-					// What was read whole is not undone by its close.
-					if (taken == null) {
-						taken = Library.Imported.refused("the file cannot " +
-								"be read: " + e.getMessage());
-					}
-				}
-				return taken;
-			}, Library.Imported::refused);
-			main.post(() -> done.done(imported));
 		});
 	}
 
@@ -696,10 +423,6 @@ public final class Projects {
 		T run();
 	}
 
-	private interface Failure<T> {
-		T of(String problem);
-	}
-
 	private static <T> T guarded(Task<T> task, Failure<T> failure) {
 		try {
 			return task.run();
@@ -719,32 +442,35 @@ public final class Projects {
 		});
 	}
 
-	// On the queue.
-	private LibraryMove.Result move(DataSource database,
-			Set<String> reserved, String untitled,
-			LibraryMove.Chosen chosen) {
-		return library().move(new DatabaseBackup(database,
-				ProjectLimits.DEFAULT, reserved), untitled, chosen,
-				new LibraryMove.Selector() {
-					@Override
-					public boolean select(ProjectPath path) {
-						Locator locator = libraryLocator();
-						String id = locator != null
-								? sessions.open(locator)
-								: null;
-						return id != null && sessions.setShown(id, path) &&
-								sessions.setRunning(id, path);
-					}
+	/**
+	 * Run work on the library on the queue, after what was asked before,
+	 * with the relocation that keeps a session with a folder put aside;
+	 * done gets what it returned, or failure of why it threw, on main.
+	 */
+	public <T> void onLibrary(LibraryWork<T> work, Failure<T> failure,
+			Callback<T> done) {
+		QUEUE.execute(() -> {
+			T result = guarded(() -> work.run(library(), this::relocated),
+					failure);
+			main.post(() -> done.done(result));
+		});
+	}
 
-					@Override
-					public boolean shows() {
-						Locator locator = libraryLocator();
-						String id = locator != null
-								? sessions.find(locator)
-								: null;
-						return id != null && sessions.shown(id) != null;
-					}
-				}, this::relocated);
+	/**
+	 * On main: let the library's folder go before it is put aside;
+	 * false while the library, session id or null for none, is open or
+	 * an opening is under way.
+	 */
+	public boolean letLibraryGo(String id) {
+		// An opening that was asked for and has not come to a session
+		// yet counts: it would get the folder that is put aside.
+		if (live().busy() || (id != null && live().isOpen(id))) {
+			return false;
+		}
+		// The folder with this session is put aside; the next opening
+		// tells the session of the new one.
+		libraryId = null;
+		return true;
 	}
 
 	// The session of the library goes with the folder that is put
@@ -759,7 +485,8 @@ public final class Projects {
 		}
 	}
 
-	private Locator libraryLocator() {
+	/** Return the locator of the library's folder; reads the disk. */
+	public Locator libraryLocator() {
 		try {
 			return new Locator(Kind.DIRECTORY,
 					library().folder().getCanonicalPath());
