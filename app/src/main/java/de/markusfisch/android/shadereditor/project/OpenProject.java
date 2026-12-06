@@ -477,7 +477,6 @@ public final class OpenProject {
 			return;
 		}
 		persist(true);
-		keepHistories();
 		texts.sync(synced -> {
 		});
 		texts.release();
@@ -805,7 +804,6 @@ public final class OpenProject {
 	 */
 	public void flush(Runnable done) {
 		persist(true);
-		keepHistories();
 		texts.sync(synced -> {
 			unsynced = synced ? null : "the journal cannot be synced";
 			changed();
@@ -2440,12 +2438,6 @@ public final class OpenProject {
 		}
 	}
 
-	private void keepHistories() {
-		for (FileRecord record : records.values()) {
-			keepHistory(record);
-		}
-	}
-
 	// With what it selects, when either changed since it was kept, so it is
 	// there when the file is opened again, also by another process.
 	private void keepHistory(FileRecord record) {
@@ -2520,6 +2512,9 @@ public final class OpenProject {
 		for (int number : record.unreachable()) {
 			texts.forget(record.path, number);
 		}
+		// The history goes with the text, so undo survives the process
+		// being killed whenever the text does, also in front.
+		keepHistory(record);
 		FileRecord.Flush flush = record.flush(fence);
 		if (flush == null) {
 			return;
