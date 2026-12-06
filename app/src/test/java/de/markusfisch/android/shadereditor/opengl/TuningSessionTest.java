@@ -606,7 +606,7 @@ public class TuningSessionTest {
 		assertTrue(heard.toString(), session.isOpen());
 		// The minus is the number's: the uniform holds -1.
 		assertTrue(runs.get(0).text,
-				runs.get(0).text.contains("return(se_tune0);"));
+				runs.get(0).text.contains("return (se_tune0);"));
 		assertEquals(-1, runs.get(0).value("se_tune0"), 0);
 		var place = session.tuned().place();
 		session.set(place.text(new BigDecimal("2"), BigDecimal.ONE));
@@ -923,6 +923,25 @@ public class TuningSessionTest {
 		assertEquals("se_tune0=0.5 se_tune1=0.9", build.values());
 		session.end(true);
 		assertEquals(defined.replace("GAIN 0.35", "GAIN 0.5"), text());
+	}
+
+	// Review 8, Do 3: X(se_tune0) would make X a function-like macro.
+	@Test
+	public void aDefineWithoutASpaceStaysObjectLike() {
+		String defined = SHADER.replace("uniform float time;\n",
+				"uniform float time;\n#define X-1.0\n#define Y.5\n")
+				.replace("gl_FragColor = vec4(s,",
+						"gl_FragColor = vec4(s * X * Y,");
+		document.replace(0, text().length(), Text.of(defined));
+		var session = begin("1.0");
+		assertTrue(runs.get(0).text, runs.get(0).text.contains(
+				"#define X (se_tune0)\n"));
+		session.end(true);
+		begin(".5");
+		var build = runs.get(runs.size() - 1);
+		assertTrue(build.text, build.text.contains(
+				"#define Y (se_tune0)\n"));
+		assertEquals("se_tune0=0.5", build.values());
 	}
 
 	// The period of ftime is read by the app, not compiled: a constant.
