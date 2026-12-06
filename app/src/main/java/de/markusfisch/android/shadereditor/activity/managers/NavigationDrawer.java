@@ -92,6 +92,7 @@ import de.markusfisch.android.shadereditor.project.ProjectSessions;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.SafProjects;
+import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.NewSheet;
 import de.markusfisch.android.shadereditor.widget.TouchThruDrawerLayout;
@@ -340,6 +341,10 @@ public class NavigationDrawer implements ShaderList {
 				if (newState != DrawerLayout.STATE_IDLE &&
 						!drawerLayout.isDrawerOpen(drawer)) {
 					host.onOpening();
+					// The code's keyboard does not stay over the drawer,
+					// nor come back when a dialog opened from it closes.
+					list.requestFocus();
+					SoftKeyboard.hide(activity, list);
 					if (unlisted) {
 						unlisted = false;
 						refresh();
