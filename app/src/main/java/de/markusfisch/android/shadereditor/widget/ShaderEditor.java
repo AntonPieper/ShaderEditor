@@ -656,7 +656,7 @@ public class ShaderEditor extends LineNumberEditText {
 		if (complete) {
 			clearSpans(e, 0, length, ForegroundColorSpan.class);
 			for (int i = 0, size = newTokens.size(); i < size; ++i) {
-				@ColorInt int color = colors[newTokens.style(i).ordinal()];
+				@ColorInt int color = colorOf(newTokens, i);
 				if (color != textColor) {
 					e.setSpan(
 							new ForegroundColorSpan(color),
@@ -672,8 +672,7 @@ public class ShaderEditor extends LineNumberEditText {
 			}
 			for (int i = restyle.firstToken; i < restyle.endToken; ++i) {
 				e.setSpan(
-						new ForegroundColorSpan(
-								colors[newTokens.style(i).ordinal()]),
+						new ForegroundColorSpan(colorOf(newTokens, i)),
 						newTokens.start(i),
 						newTokens.end(i),
 						Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
@@ -684,6 +683,13 @@ public class ShaderEditor extends LineNumberEditText {
 		editedRange.reset();
 
 		return e;
+	}
+
+	// What a compiler leaves out is drawn as a comment.
+	@ColorInt
+	private int colorOf(Tokens tokens, int i) {
+		return colors[(tokens.isOff(i) ? Style.COMMENT
+				: tokens.style(i)).ordinal()];
 	}
 
 	private void provideCompletions(

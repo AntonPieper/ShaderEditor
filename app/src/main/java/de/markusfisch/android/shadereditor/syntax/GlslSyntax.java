@@ -75,12 +75,14 @@ public final class GlslSyntax implements Syntax {
 	}
 
 	// The tokens of a whole text, as lexLine gives them line by line, but
-	// a comment that goes on over a line end is one token.
+	// a comment that goes on over a line end is one token, and those of a
+	// line a compiler leaves out are marked.
 	public static Tokens lex(CharSequence text) {
 		LineTokens line = new LineTokens();
 		LineTokens all = new LineTokens();
+		BitSet off = INSTANCE.offLines(text.toString());
 		int state = TEXT_START;
-		for (int start = 0, length = text.length(); ; ) {
+		for (int start = 0, n = 0, length = text.length(); ; ++n) {
 			int end = start;
 			for (char c; end < length && (c = text.charAt(end)) != '\n' &&
 					c != '\r'; ) {
@@ -96,7 +98,7 @@ public final class GlslSyntax implements Syntax {
 			}
 			for (; i < line.size(); ++i) {
 				all.add(start + line.starts[i], start + line.ends[i],
-						line.kinds[i]);
+						line.kinds[i] | (off.get(n) ? Tokens.OFF : 0));
 			}
 			if (end == length) {
 				return new Tokens(all.starts, all.ends, all.kinds, all.size());

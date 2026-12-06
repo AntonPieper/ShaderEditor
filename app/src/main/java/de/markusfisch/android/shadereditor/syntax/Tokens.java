@@ -7,6 +7,7 @@ import java.util.Arrays;
  */
 public final class Tokens {
 	static final int IN_DIRECTIVE = 1 << 8;
+	static final int OFF = 1 << 9;
 
 	private static final Style[] STYLES = Style.values();
 
@@ -38,6 +39,11 @@ public final class Tokens {
 
 	public boolean inDirective(int index) {
 		return (kinds[index] & IN_DIRECTIVE) != 0;
+	}
+
+	// On a line a compiler leaves out.
+	public boolean isOff(int index) {
+		return (kinds[index] & OFF) != 0;
 	}
 
 	/** Index of the token that contains offset, or -1 if there is none. */
