@@ -27,7 +27,7 @@ public class PictureStoreUnnotedTest {
 	@Test public void examplesStoreAcceptsCaptureWithoutTouchingAssets() throws Exception {
 		ProjectSessions sessions = new ProjectSessions(temp.newFolder());
 		String id = sessions.open(new ProjectSessions.Locator(ProjectSessions.Kind.EXAMPLES, "examples"));
-		PictureStore store = sessions.pictures(id);
+		PictureStore store = PictureStore.ofSession(sessions.folder(id));
 		assertNull(store.put(path("a.frag"), PictureStore.BUNDLED, new byte[]{1}));
 		assertNull(store.put(path("a.frag"), "capture", new byte[]{2}));
 		assertArrayEquals(new byte[]{2}, store.previews().get(path("a.frag")).png());
