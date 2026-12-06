@@ -10,40 +10,25 @@ import java.security.NoSuchAlgorithmException;
  * {@link ProjectStore}.
  */
 public interface ProjectFiles {
-	/**
-	 * What reading a file found: {@link Content} or {@link Failed}.
-	 */
 	interface Read {
 	}
 
-	/**
-	 * The bytes of a file and an opaque revision that changes whenever
-	 * the bytes change.
-	 */
+	/** revision is opaque and changes whenever the bytes do. */
 	record Content(byte[] bytes, String revision) implements Read {
 	}
 
-	/**
-	 * A file that could not be read, for example because permission was
-	 * lost; reason tells the user why.
-	 */
+	/** reason tells the user why, such as lost permission. */
 	record Failed(String reason) implements Read {
 	}
 
 	/** Why a file was not read: it is larger than the limit asked. */
 	String TOO_LARGE = "it is too large";
 
-	/**
-	 * Read a file: its content, why it could not be read, or null when
-	 * there is no file at path.
-	 */
+	// null when there is no file at path.
 	Read read(ProjectPath path);
 
-	/**
-	 * Read a file as {@link #read(ProjectPath)} does, unless it has more
-	 * than limit bytes: then fail with {@link #TOO_LARGE}. A store that
-	 * reads a stream stops after limit bytes and a buffer.
-	 */
+	// Fails with TOO_LARGE past limit bytes; a store that reads a stream
+	// stops after limit bytes and a buffer.
 	default Read read(ProjectPath path, long limit) {
 		Read read = read(path);
 		return read instanceof Content content &&
@@ -53,12 +38,10 @@ public interface ProjectFiles {
 	}
 
 	/**
-	 * Return at most the first count bytes of the file at path, to tell
-	 * what it is without reading it whole, or null when they are not
-	 * known: there is no such file, or it cannot be read. A store that
-	 * reads a stream stops after them. One that cannot answers only for
-	 * a file of no more than count bytes, so that nothing larger is
-	 * read to look at its beginning.
+	 * Return at most the first count bytes of the file at path, or null
+	 * when there is no such file or it cannot be read. A store that reads
+	 * a stream stops after them; one that cannot answers only for a file
+	 * of no more than count bytes, so nothing larger is read whole.
 	 */
 	default byte[] head(ProjectPath path, int count) {
 		return read(path, count) instanceof Content content
@@ -66,10 +49,7 @@ public interface ProjectFiles {
 				: null;
 	}
 
-	/**
-	 * Return a revision of these bytes that changes whenever they do, or
-	 * null when SHA-256 is not available.
-	 */
+	// null when SHA-256 is not available.
 	static String revision(byte[] bytes) {
 		MessageDigest digest;
 		try {
@@ -81,10 +61,7 @@ public interface ProjectFiles {
 		return revision(digest);
 	}
 
-	/**
-	 * Return the revision of the bytes digest, a SHA-256 digest, was
-	 * updated with, as {@link #revision(byte[])} returns it.
-	 */
+	// Of the bytes a SHA-256 digest was updated with.
 	static String revision(MessageDigest digest) {
 		StringBuilder sb = new StringBuilder("sha256:");
 		for (byte b : digest.digest()) {

@@ -22,13 +22,9 @@ import de.markusfisch.android.shadereditor.project.HostDirective.TextureKind;
  * path is one pass. Only reachable files are read.
  */
 final class PassGraph {
-	/**
-	 * One pass file. {@code source} is null when the file cannot be
-	 * read, and {@code problem} says why.
-	 */
+	// source is null when the file cannot be read; problem says why.
 	static final class Node {
 		final ProjectPath file;
-		// What the file is written in, by its name.
 		final ShaderLanguage language;
 		final List<Edge> inputs = new ArrayList<>();
 		String problem;
@@ -51,10 +47,7 @@ final class PassGraph {
 		}
 	}
 
-	/**
-	 * An input of a pass; producer is the pass it reads, or null for an
-	 * image or an engine sampler.
-	 */
+	// producer is null for an image or an engine sampler.
 	record Edge(HostDirective.Input input, Node producer) {
 	}
 

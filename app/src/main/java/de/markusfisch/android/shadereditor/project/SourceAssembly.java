@@ -13,22 +13,15 @@ public final class SourceAssembly {
 	public record Dependency(ProjectPath path, String revision) {
 	}
 
-	/**
-	 * One assembled line as the scan of its own file saw it: the raw
-	 * text, the text with comments blanked, where it comes from, whether
-	 * an include lies between it and the line before, and the directive
-	 * on it, or null.
-	 */
+	// One assembled line as the scan of its own file saw it. boundary:
+	// an include lies between it and the line before.
 	record Line(
 			String raw,
 			String code,
 			SourceLocation at,
 			boolean boundary,
 			PreprocessorScan.Directive directive) {
-		/**
-		 * Whether a block comment starts, ends or lies on this line;
-		 * otherwise code is raw without a trailing // comment.
-		 */
+		// Otherwise code is raw without a trailing // comment.
 		boolean blockComment() {
 			return !raw.startsWith(code);
 		}
@@ -71,34 +64,27 @@ public final class SourceAssembly {
 				assembler.unread);
 	}
 
-	/** Assembled lines; incomplete when diagnostics contain an error. */
+	// Incomplete when diagnostics contain an error.
 	public List<String> lines() {
 		return lines;
 	}
 
-	/** The origin of every assembled line. */
 	public SourceMap sourceMap() {
 		return sourceMap;
 	}
 
-	/** Problems with file and line. */
 	public List<ProjectDiagnostic> diagnostics() {
 		return diagnostics;
 	}
 
-	/**
-	 * 1-based assembled line after which generated lines go: the line
-	 * of {@code #version}, or the line that closes a block comment
-	 * opened on it; 0 when there is no {@code #version}.
-	 */
+	// From 1; generated lines go after it: the #version line, or the line
+	// that closes a block comment opened on it; 0 without #version.
 	public int versionLine() {
 		return versionLine;
 	}
 
-	/**
-	 * The first file named that could not be read, as one absent or not
-	 * UTF-8 text; null when every one could.
-	 */
+	// The first file named that could not be read, absent or not UTF-8;
+	// null when every one could.
 	public ProjectPath unread() {
 		return unread;
 	}

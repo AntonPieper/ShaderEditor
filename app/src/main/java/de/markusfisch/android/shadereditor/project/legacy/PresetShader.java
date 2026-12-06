@@ -9,10 +9,7 @@ final class PresetShader {
 	private PresetShader() {
 	}
 
-	/**
-	 * Return the shader text for the image at a path relative to the
-	 * shader, of the given size in pixels.
-	 */
+	// image is relative to the shader; width and height in pixels.
 	static String text(String image, int width, int height) {
 		String w = constant(width);
 		String h = constant(height);

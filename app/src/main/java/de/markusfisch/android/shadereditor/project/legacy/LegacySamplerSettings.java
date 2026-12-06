@@ -11,14 +11,10 @@ import de.markusfisch.android.shadereditor.project.RenderPlan.Sampling;
 
 /**
  * Sampler settings as database shaders write them in a trailing
- * {@code ///min:..;mag:..;s:..;t:..;} comment, read exactly as the old
- * renderer read them, quirks included: an unknown key sets the
- * minification filter and an unknown value selects the fallback of its
- * key. {@link #comment} writes them back as the texture parameter screen
- * always has.
+ * ///min:..;mag:..;s:..;t:..; comment, read exactly as the old renderer
+ * read them, quirks included: an unknown key sets the minification filter
+ * and an unknown value selects the fallback of its key.
  *
- * @param min    base minification filter
- * @param mipmap mipmap mode of the minification filter
  * @param preset library texture a backbuffer starts with, or null
  */
 public record LegacySamplerSettings(
@@ -40,11 +36,8 @@ public record LegacySamplerSettings(
 	private static final String HEADER = "///";
 	private static final String PRESET = "p";
 
-	/**
-	 * Apply the text after a declaration's semicolon. Only
-	 * {@code backbuffer} reads {@code p:}; for other samplers it is an
-	 * unknown key.
-	 */
+	// params: the text after a declaration's semicolon. Only backbuffer
+	// reads p:; for other samplers it is an unknown key.
 	public LegacySamplerSettings parse(String params, boolean backbuffer) {
 		LegacySamplerSettings settings = this;
 		for (String[] parameter : parameters(params)) {
@@ -121,11 +114,8 @@ public record LegacySamplerSettings(
 		return shortcut(wrapT);
 	}
 
-	/**
-	 * Whether the text after a declaration's semicolon is a comment that
-	 * holds nothing but settings with known keys, so the converted
-	 * declaration can drop it.
-	 */
+	// A comment of nothing but settings with known keys, which the
+	// converted declaration can drop.
 	public static boolean isSettingsOnly(String params, boolean backbuffer) {
 		List<String[]> parameters = parameters(params);
 		if (parameters.isEmpty() ||
