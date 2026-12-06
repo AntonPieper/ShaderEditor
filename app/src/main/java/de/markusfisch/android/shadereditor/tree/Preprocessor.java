@@ -95,6 +95,9 @@ final class Preprocessor {
 	// With this many compiled tokens run stops at the next place between
 	// two tokens of the text, wherever that is.
 	int stopAt = Integer.MAX_VALUE;
+	// With more raw tokens run stops too, wherever it is: a text of
+	// more tokens gets no tree (ShaderTree.LARGEST).
+	int mostRaw = Integer.MAX_VALUE;
 	/** How many tokens were compiled when the last directive was run; -1 for none. */
 	int directiveAt = -1;
 	// Every #define and #undef line compiled, in order; for one in an
@@ -209,7 +212,7 @@ final class Preprocessor {
 		while (true) {
 			Piece piece = pending.pollFirst();
 			if (piece == null) {
-				if (out.size >= stopAt) {
+				if (out.size >= stopAt || raw.size > mostRaw) {
 					return true;
 				}
 				if (!has(next)) {
