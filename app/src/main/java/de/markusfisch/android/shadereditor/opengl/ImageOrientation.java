@@ -6,8 +6,8 @@ import java.nio.IntBuffer;
 
 // The EXIF orientation of a JPEG (APP1) or PNG (eXIf), and the turn that
 // shows the image as meant, first row at the bottom: (0,0) lower left.
-final class ImageOrientation {
-	static final int NORMAL = 1;
+public final class ImageOrientation {
+	public static final int NORMAL = 1;
 
 	private static final int TAG_ORIENTATION = 0x0112;
 	private static final int TYPE_SHORT = 3;
@@ -17,7 +17,7 @@ final class ImageOrientation {
 	}
 
 	// Returns 1 to 8, NORMAL when the image says nothing readable.
-	static int of(@NonNull byte[] bytes) {
+	public static int of(@NonNull byte[] bytes) {
 		if (startsWith(bytes, 0, PNG)) {
 			for (int at = PNG.length; at + 8 <= bytes.length; ) {
 				long length = uint(bytes, at, 4, false);
@@ -47,7 +47,7 @@ final class ImageOrientation {
 		return NORMAL;
 	}
 
-	static boolean swapsAxes(int orientation) {
+	public static boolean swapsAxes(int orientation) {
 		return orientation >= 5 && orientation <= 8;
 	}
 

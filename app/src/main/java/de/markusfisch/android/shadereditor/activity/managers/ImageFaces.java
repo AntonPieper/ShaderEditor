@@ -6,6 +6,7 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.BitmapRegionDecoder;
 import android.graphics.Canvas;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Point;
 import android.graphics.Rect;
@@ -26,6 +27,7 @@ import java.util.Set;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.navigation.Face;
 import de.markusfisch.android.shadereditor.navigation.ImageDecode;
+import de.markusfisch.android.shadereditor.opengl.ImageOrientation;
 import de.markusfisch.android.shadereditor.project.DocumentResolver;
 import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.OpenProject;
@@ -176,12 +178,14 @@ final class ImageFaces {
 			return null;
 		}
 		BitmapFactory.Options bounds = bounds(head);
+		int orientation = ImageOrientation.of(head);
 		Bitmap bitmap = null;
 		ImageDecode.Plan plan = bounds.outWidth > 0
 				? ImageDecode.face(bounds.outWidth, bounds.outHeight, SIZE)
 				: null;
 		// The provider's thumbnail serves an image shown whole that is
-		// not tiny: a tiny one would be blurred, a strip cut wrong.
+		// not tiny: a tiny one would be blurred, a strip cut wrong. The
+		// platform turns it by the orientation its provider reports.
 		if (plan != null && plan.sample() > 1 &&
 				plan.whole(bounds.outWidth, bounds.outHeight)) {
 			bitmap = small(thumbnail(project, path, cancel.signal));
@@ -202,11 +206,13 @@ final class ImageFaces {
 			if (cancel.cancelled()) {
 				return null;
 			}
-			bitmap = decode(bytes, plan, bounds);
+			bitmap = upright(decode(bytes, plan, bounds), orientation);
 		}
+		boolean swap = ImageOrientation.swapsAxes(orientation);
 		return bitmap != null
-				? new Small(face(bitmap, frame), format, bounds.outWidth,
-						bounds.outHeight)
+				? new Small(face(bitmap, frame), format,
+						swap ? bounds.outHeight : bounds.outWidth,
+						swap ? bounds.outWidth : bounds.outHeight)
 				: null;
 	}
 
@@ -248,11 +254,16 @@ final class ImageFaces {
 		if (format == null || bounds.outWidth <= 0 || cancel.cancelled()) {
 			return null;
 		}
-		Bitmap bitmap = decode(bytes, ImageDecode.whole(bounds.outWidth,
-				bounds.outHeight, longest, pixels), bounds);
+		int orientation = ImageOrientation.of(bytes);
+		Bitmap bitmap = upright(decode(bytes, ImageDecode.whole(
+				bounds.outWidth, bounds.outHeight, longest, pixels), bounds),
+				orientation);
+		boolean swap = ImageOrientation.swapsAxes(orientation);
 		return bitmap != null
-				? new Large(bitmap, format, bounds.outWidth,
-						bounds.outHeight, bytes.length)
+				? new Large(bitmap, format,
+						swap ? bounds.outHeight : bounds.outWidth,
+						swap ? bounds.outWidth : bounds.outHeight,
+						bytes.length)
 				: null;
 	}
 
@@ -298,6 +309,26 @@ final class ImageFaces {
 		} finally {
 			region.recycle();
 		}
+	}
+
+	// The decoded picture as its Exif orientation says it is seen, as
+	// the shader's texture of it is.
+	@Nullable
+	private static Bitmap upright(@Nullable Bitmap stored, int orientation) {
+		if (stored == null || orientation == ImageOrientation.NORMAL) {
+			return stored;
+		}
+		Matrix matrix = new Matrix();
+		matrix.setRotate(new int[]{0, 180, 90, 270}[(orientation - 1) / 2]);
+		if (orientation <= 4 ? orientation % 2 == 0 : orientation % 2 == 1) {
+			matrix.postScale(-1, 1);
+		}
+		Bitmap shown = Bitmap.createBitmap(stored, 0, 0, stored.getWidth(),
+				stored.getHeight(), matrix, true);
+		if (shown != stored) {
+			stored.recycle();
+		}
+		return shown;
 	}
 
 	// A provider's thumbnail no larger than a face needs: one that is
