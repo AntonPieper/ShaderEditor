@@ -44,6 +44,7 @@ import de.markusfisch.android.shadereditor.database.Database;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.service.ShaderWallpaperService;
+import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.view.SystemBarMetrics;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.FindBar;
@@ -52,6 +53,7 @@ import de.markusfisch.android.shadereditor.widget.TuningBar;
 
 public class MainActivity extends AppCompatActivity {
 	private static final String TOOLBAR_TITLE = "toolbar_title";
+	private static final String CODE_TYPING = "code_typing";
 	private static final String CRASH_RECOVERY_COMMENT = """
 			// Shader Editor disabled this shader because it caused a crash while loading.
 			// Fix the shader and remove the #if 0 wrapper to re-enable it.
@@ -223,6 +225,9 @@ public class MainActivity extends AppCompatActivity {
 		if (findBar != null) {
 			findBar.save(state);
 		}
+		CodeView code = editorFragment.findableCode();
+		state.putBoolean(CODE_TYPING, code != null && code.hasFocus() &&
+				SoftKeyboard.isOpen(code));
 		super.onSaveInstanceState(state);
 	}
 
@@ -296,6 +301,9 @@ public class MainActivity extends AppCompatActivity {
 		if (FindBar.wasOpen(state)) {
 			editorFragment.whenFindable(code -> findBar().restore(state,
 					code, findViewById(R.id.toolbar)));
+		} else if (state != null && state.getBoolean(CODE_TYPING)) {
+			// Android 6 does not bring it back itself.
+			editorFragment.whenFindable(CodeView::showKeyboardWhenFocused);
 		}
 	}
 
