@@ -703,14 +703,7 @@ public final class LibraryScreen implements ShaderScreen {
 
 			@Override
 			public void selectPart(int index) {
-				TuningSession.Tuned now = session.tuned();
-				TunedPlace.Vector vector = now != null
-						? now.place().vector()
-						: null;
-				if (vector != null) {
-					retune(session.move(vector.parts().get(index).start),
-							false);
-				}
+				retune(session.selectPart(index), false);
 			}
 
 			@Override

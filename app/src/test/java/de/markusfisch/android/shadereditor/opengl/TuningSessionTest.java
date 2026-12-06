@@ -465,6 +465,50 @@ public class TuningSessionTest {
 		assertEquals(built + 1, runs.size());
 	}
 
+	// A slider of another part of a constant vector: the part is a
+	// constant at once, and its drag builds once, when the finger rests.
+	@Test
+	public void aPartOfAConstantVectorIsBuiltOnceWhenTheFingerRests() {
+		document.replace(0, text().length(), Text.of(lines(PRECISION,
+				"const vec3 TINT = vec3(0.2, 0.6, 1.0);",
+				"void main(void) {",
+				"	gl_FragColor = vec4(TINT, 1.0);",
+				"}")));
+		var session = begin("0.2,");
+		assertEquals(List.of("constant"), heard);
+		int built = runs.size();
+		var tuned = session.selectPart(1);
+		assertNotNull(tuned);
+		assertEquals("0.6", tuned.text());
+		assertEquals(List.of("constant", "constant"), heard);
+		session.set("0.7");
+		session.set("0.8");
+		assertEquals(built, runs.size());
+		rest();
+		assertEquals(built + 1, runs.size());
+		assertTrue(runs.get(built).text.contains("vec3(0.2, 0.8, 1.0)"));
+		assertEquals(List.of(), runs.get(built).tunings);
+	}
+
+	// Another part of a vector that is no constant is tried at once, so
+	// that its drag is live.
+	@Test
+	public void aPartOfAUniformVectorIsTriedAtOnce() {
+		document.replace(0, text().length(), Text.of(lines(PRECISION,
+				"void main(void) {",
+				"	gl_FragColor = vec4(0.1, 0.2, 0.3, 1.0);",
+				"}")));
+		var session = begin("0.1,");
+		live();
+		int built = runs.size();
+		assertNotNull(session.selectPart(1));
+		assertEquals(built + 1, runs.size());
+		live();
+		session.set("0.4");
+		assertEquals(built + 1, runs.size());
+		assertEquals(0.4, runs.get(built).value("se_tune1"), 0);
+	}
+
 	// Rests while a build is prepared ask for one more, prepared once
 	// its answer comes and with the last value; the answer of the old
 	// value is not run.
