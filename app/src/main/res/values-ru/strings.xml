@@ -519,6 +519,7 @@
 	<string name="library_not_imported">Nothing was imported: %1$s</string>
 	<string name="library_unknown">this file is neither a zip file nor a database backup</string>
 	<string name="library_left">the settings were closed; choose the file again</string>
+	<string name="library_database_in_settings">This is a database backup of an older version: import it in Settings</string>
 	<string name="look_up">Look up</string>
 	<string name="a11y_look_up">Look up %1$s</string>
 	<string name="a11y_code_line">Line %1$d of %2$d</string>

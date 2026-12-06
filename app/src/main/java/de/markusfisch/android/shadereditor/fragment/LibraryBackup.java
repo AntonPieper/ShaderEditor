@@ -128,7 +128,7 @@ public final class LibraryBackup {
 					Intent data = result.getData();
 					if (result.getResultCode() == Activity.RESULT_OK &&
 							data != null && data.getData() != null) {
-						read(context, data.getData());
+						read(context, data.getData(), true);
 					}
 				});
 		front = this;
@@ -193,7 +193,7 @@ public final class LibraryBackup {
 	public static void importFile(@NonNull Activity activity,
 			@NonNull Uri uri) {
 		asker = new WeakReference<>(activity);
-		read(activity.getApplicationContext(), uri);
+		read(activity.getApplicationContext(), uri, false);
 	}
 
 	private void export(@NonNull Uri uri) {
@@ -231,8 +231,10 @@ public final class LibraryBackup {
 				}));
 	}
 
-	// Tell what uri is by its first bytes, and import it as that.
-	private static void read(@NonNull Context context, @NonNull Uri uri) {
+	// Tell what uri is by its first bytes, and import it as that. A
+	// database is imported only by the settings, which ask for it.
+	private static void read(@NonNull Context context, @NonNull Uri uri,
+			boolean settings) {
 		ContentResolver resolver = context.getContentResolver();
 		READING.execute(() -> {
 			byte[] head = new byte[SQLITE.length];
@@ -254,6 +256,11 @@ public final class LibraryBackup {
 				LibraryBackup shown = front;
 				if (zip) {
 					take(context, uri);
+				} else if (sqlite && !settings) {
+					tell(context, context.getString(R.string.import_library),
+							context.getString(
+									R.string.library_database_in_settings),
+							null);
 				} else if (sqlite && shown != null &&
 						shown.fragment.isAdded()) {
 					shown.host.importDatabase(uri);
