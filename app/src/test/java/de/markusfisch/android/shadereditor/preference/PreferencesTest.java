@@ -26,6 +26,17 @@ public class PreferencesTest {
 		assertFalse(Preferences.newEditor(false, stored(Map.of())));
 	}
 
+	// A start moves the database into the library until the switch
+	// is turned off, as every start did before there was one.
+	@Test
+	public void theDatabaseIsMovedUntilTurnedOff() {
+		assertTrue(Preferences.movesDatabase(stored(Map.of())));
+		assertTrue(Preferences.movesDatabase(stored(
+				Map.of(Preferences.MOVE_DATABASE, true))));
+		assertFalse(Preferences.movesDatabase(stored(
+				Map.of(Preferences.MOVE_DATABASE, false))));
+	}
+
 	// Stored values that only getBoolean reads.
 	private static SharedPreferences stored(Map<String, Boolean> values) {
 		return (SharedPreferences) Proxy.newProxyInstance(
