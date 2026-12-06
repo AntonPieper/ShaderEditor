@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.adapter;
 
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.util.LruCache;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -18,7 +19,6 @@ import androidx.core.widget.TextViewCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
 import java.util.List;
-import java.util.WeakHashMap;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.navigation.Item;
@@ -70,14 +70,30 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	private final Listener listener;
 	@Nullable
 	private Images images;
-	// Decoded thumbnails, for as long as the listing holds their bytes.
-	private final WeakHashMap<byte[], Bitmap> bitmaps = new WeakHashMap<>();
+	private final LruCache<byte[], Bitmap> bitmaps;
 	private List<Item> items = List.of();
 	private boolean empty;
 	private Notice notice;
 
-	public NavigationAdapter(@NonNull Listener listener) {
+	public NavigationAdapter(@NonNull LruCache<byte[], Bitmap> bitmaps,
+			@NonNull Listener listener) {
+		this.bitmaps = bitmaps;
 		this.listener = listener;
+	}
+
+	/**
+	 * Decoded thumbnails by their bytes, for the lists that share it.
+	 * Bounded like {@code ImageFaces.KEPT}: on API 23 bitmaps take the
+	 * Java heap, and a library can have hundreds of pictures.
+	 */
+	@NonNull
+	public static LruCache<byte[], Bitmap> bitmaps() {
+		return new LruCache<>(4 << 20) {
+			@Override
+			protected int sizeOf(byte[] png, Bitmap bitmap) {
+				return bitmap.getByteCount();
+			}
+		};
 	}
 
 	/** Takes what reads the images rows stand for. */

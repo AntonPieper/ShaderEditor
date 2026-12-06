@@ -21,6 +21,7 @@ import android.text.Spanned;
 import android.text.TextUtils;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.StyleSpan;
+import android.util.LruCache;
 import android.view.Gravity;
 import android.view.Menu;
 import android.view.MenuItem;
@@ -152,6 +153,8 @@ public class NavigationDrawer implements ShaderList {
 	private final Handler handler = new Handler(Looper.getMainLooper());
 	// The images of the folder shown, read small for its rows.
 	private final ImageFaces imageFaces;
+	private final LruCache<byte[], Bitmap> bitmaps =
+			NavigationAdapter.bitmaps();
 	// What the library's root lists besides its files.
 	private final LibraryRoot libraryRoot;
 
@@ -652,7 +655,7 @@ public class NavigationDrawer implements ShaderList {
 	private RecyclerView initList(int id) {
 		RecyclerView recyclerView = drawer.findViewById(id);
 		recyclerView.setLayoutManager(new LinearLayoutManager(activity));
-		NavigationAdapter adapter = new NavigationAdapter(
+		NavigationAdapter adapter = new NavigationAdapter(bitmaps,
 				new NavigationAdapter.Listener() {
 					@Override
 					public void onTap(@NonNull Item item) {
