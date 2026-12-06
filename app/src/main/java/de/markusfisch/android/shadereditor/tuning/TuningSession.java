@@ -15,7 +15,6 @@ import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.opengl.Tuning;
 import de.markusfisch.android.shadereditor.project.FileTexts.Callback;
-import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -675,7 +674,7 @@ public final class TuningSession {
 		if (tuned != null && order.remove(tuned)) {
 			order.add(0, tuned);
 		}
-		List<OpenProject.Replacement> parts = new ArrayList<>();
+		List<TunedPreparation.Replacement> parts = new ArrayList<>();
 		List<Tuning> uniforms = new ArrayList<>();
 		List<Number> trying = new ArrayList<>();
 		List<Integer> literals = new ArrayList<>();
@@ -691,7 +690,7 @@ public final class TuningSession {
 				n.uniform = null;
 			}
 			if (n.uniform != null) {
-				parts.add(new OpenProject.Replacement(path, n.from, n.to,
+				parts.add(new TunedPreparation.Replacement(path, n.from, n.to,
 						"(" + n.uniform.name() + ")"));
 				uniforms.add(n.uniform);
 				// Each is read again: a text build can turn an arm.
@@ -702,7 +701,7 @@ public final class TuningSession {
 			} else if (n.constant || n == tuned ||
 					!shown(n).equals(written(n))) {
 				// Also a written one waiting for its turn, under Before.
-				parts.add(new OpenProject.Replacement(path, n.from, n.to,
+				parts.add(new TunedPreparation.Replacement(path, n.from, n.to,
 						shown(n)));
 			}
 		}

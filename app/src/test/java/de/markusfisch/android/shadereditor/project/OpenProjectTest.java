@@ -702,8 +702,9 @@ public class OpenProjectTest {
 		prepare(project);
 		int at = ("#include \"lib/common.glsl\"\n" + SHADER).indexOf("1.0");
 		OpenProject.Build tuned = await(done -> project.prepare(
-				BuiltinNames.ALL, List.of(new OpenProject.Replacement(
-						path("main.frag"), at, at + 3, "se_tune0")), done));
+				BuiltinNames.ALL, inPlace("main.frag",
+						"#include \"lib/common.glsl\"\n" + SHADER, at,
+						at + 3, "se_tune0"), false, done));
 		assertTrue(tuned.preparation().temporary());
 		assertSame(names, scope.names());
 	}
@@ -922,8 +923,8 @@ public class OpenProjectTest {
 		assertEquals(List.of(3), build.lines().off(path("main.frag"), 3));
 		int at = text.indexOf("1.0");
 		OpenProject.Build tuned = await(done -> project.prepare(
-				BuiltinNames.ALL, List.of(new OpenProject.Replacement(
-						path("main.frag"), at, at + 3, "se_tune0")), done));
+				BuiltinNames.ALL, inPlace("main.frag", text, at, at + 3,
+						"se_tune0"), false, done));
 		assertNull(tuned.lines());
 	}
 
@@ -1129,33 +1130,22 @@ public class OpenProjectTest {
 		assertTrue(build.holds(project, path("main.frag")));
 	}
 
-	// A build with one range of a document replaced: the build has it,
-	// the document, the journal and the file do not, and the next build
-	// is of the text as it is.
+	// A build with a document's text in place: the build has it, the
+	// document, the journal and the file do not, and the next build is of
+	// the text as it is.
 	@Test
-	public void aReplacementIsInOneBuildOnly() throws IOException {
+	public void aTextInPlaceIsInOneBuildOnly() throws IOException {
 		write("main.frag", SHADER);
 		OpenProject project = open();
 		Document main = document(project, "main.frag");
 		int at = SHADER.indexOf("1.0");
 		OpenProject.Build replaced = await(done -> project.prepare(
-				BuiltinNames.ALL, List.of(new OpenProject.Replacement(
-						path("main.frag"), at, at + 3, "se_tune0")), done));
+				BuiltinNames.ALL, inPlace("main.frag", SHADER, at, at + 3,
+						"se_tune0"), false, done));
 
 		assertEquals(SHADER.replace("1.0", "se_tune0"),
 				built(replaced.preparation(), "main.frag"));
 		assertTrue(replaced.preparation().temporary());
-		// Several ranges, each where the document has it, in any order.
-		int first = SHADER.indexOf("mediump");
-		OpenProject.Build both = await(done -> project.prepare(
-				BuiltinNames.ALL, List.of(
-						new OpenProject.Replacement(path("main.frag"), at,
-								at + 3, "se_tune0"),
-						new OpenProject.Replacement(path("main.frag"), first,
-								first + 7, "highp")), done));
-		assertEquals(SHADER.replace("1.0", "se_tune0")
-						.replace("mediump", "highp"),
-				built(both.preparation(), "main.frag"));
 		assertEquals(SHADER, main.text().toString());
 		assertFalse(main.isModified());
 		assertEquals(SHADER, read("main.frag"));
@@ -1167,7 +1157,7 @@ public class OpenProjectTest {
 	// While a number is tuned, the draft written at a pause, Save a copy
 	// and a save take the documents' text, never a build's.
 	@Test
-	public void aReplacementNeverReachesTheJournalOrASave()
+	public void aTextInPlaceNeverReachesTheJournalOrASave()
 			throws IOException {
 		write("main.frag", SHADER);
 		OpenProject project = open();
@@ -1175,10 +1165,9 @@ public class OpenProjectTest {
 		String edited = SHADER + "// edited\n";
 		edit(project, "main.frag", edited);
 		int at = edited.indexOf("1.0");
-		OpenProject.Replacement replacement = new OpenProject.Replacement(
-				path("main.frag"), at, at + 3, "se_tune0");
 		OpenProject.Build replaced = await(done -> project.prepare(
-				BuiltinNames.ALL, List.of(replacement), done));
+				BuiltinNames.ALL, inPlace("main.frag", edited, at, at + 3,
+						"se_tune0"), false, done));
 		assertTrue(built(replaced.preparation(), "main.frag")
 				.contains("se_tune0"));
 
@@ -1199,16 +1188,16 @@ public class OpenProjectTest {
 	// before is of the text as it was, the moved document and file hold
 	// the user's text, and the old path has no document to replace in.
 	@Test
-	public void aReplacementOfAFileRenamedMeanwhileStaysInTheBuild()
+	public void aTextInPlaceOfAFileRenamedMeanwhileStaysInTheBuild()
 			throws IOException {
 		write("main.frag", SHADER);
 		OpenProject project = open();
 		document(project, "main.frag");
 		int at = SHADER.indexOf("1.0");
-		OpenProject.Replacement replacement = new OpenProject.Replacement(
-				path("main.frag"), at, at + 3, "se_tune0");
+		Map<ProjectPath, Text> texts = inPlace("main.frag", SHADER, at,
+				at + 3, "se_tune0");
 		List<OpenProject.Build> builds = new ArrayList<>();
-		project.prepare(BuiltinNames.ALL, List.of(replacement), builds::add);
+		project.prepare(BuiltinNames.ALL, texts, false, builds::add);
 		OpenProject.Moved moved = await(done -> project.rename(
 				path("main.frag"), path("b.frag"), done));
 
@@ -1221,21 +1210,21 @@ public class OpenProjectTest {
 				.toString());
 		assertEquals(SHADER, read("b.frag"));
 		OpenProject.Build after = await(done -> project.prepare(
-				BuiltinNames.ALL, List.of(replacement), done));
+				BuiltinNames.ALL, texts, false, done));
 		assertNull(after.preparation());
 	}
 
 	// The build at the end of tuning comes even when an edit followed
 	// it, as a build of the text as it was; another build does not.
 	@Test
-	public void prepareAlwaysComesAfterALaterEdit() throws IOException {
+	public void alwaysComesAfterALaterEdit() throws IOException {
 		write("main.frag", SHADER);
 		OpenProject project = open();
 		Document main = document(project, "main.frag");
 		List<OpenProject.Build> dropped = new ArrayList<>();
 		List<OpenProject.Build> kept = new ArrayList<>();
 		project.prepare(BuiltinNames.ALL, dropped::add);
-		project.prepareAlways(BuiltinNames.ALL, kept::add);
+		project.prepare(BuiltinNames.ALL, Map.of(), true, kept::add);
 		edit(project, main, SHADER + "// later\n");
 		settle();
 		assertEquals(List.of(), dropped);
@@ -1258,8 +1247,8 @@ public class OpenProjectTest {
 			edit(project, main, tried);
 		});
 		OpenProject.Build tuned = await(done -> project.prepare(
-				BuiltinNames.ALL, List.of(new OpenProject.Replacement(
-						path("main.frag"), 0, 0, "")), done));
+				BuiltinNames.ALL, inPlace("main.frag", SHADER, 0, 0, ""),
+				false, done));
 		assertNotNull(tuned);
 		assertEquals(0, reads[0]);
 		OpenProject.Build run = await(done -> project.prepare(
@@ -1276,13 +1265,13 @@ public class OpenProjectTest {
 	}
 
 	@Test
-	public void aReplacementOfAFileWithoutDocumentRunsNothing()
+	public void aTextInPlaceOfAFileWithoutDocumentRunsNothing()
 			throws IOException {
 		write("main.frag", SHADER);
 		OpenProject project = open();
 		OpenProject.Build build = await(done -> project.prepare(
-				BuiltinNames.ALL, List.of(new OpenProject.Replacement(
-						path("main.frag"), 0, 1, "x")), done));
+				BuiltinNames.ALL, inPlace("main.frag", SHADER, 0, 1, "x"),
+				false, done));
 
 		assertNull(build.preparation());
 		assertEquals(path("main.frag"), build.nothingRuns().get(0).file());
@@ -5305,6 +5294,13 @@ public class OpenProjectTest {
 
 	private static ProjectPath path(String path) {
 		return ProjectPath.parse(path).value();
+	}
+
+	// For a build: text of name with from start to end replaced by with.
+	private static Map<ProjectPath, Text> inPlace(String name, String text,
+			int start, int end, String with) {
+		return Map.of(path(name), Text.of(text.substring(0, start) + with +
+				text.substring(end)));
 	}
 
 	private static final class FailingFiles implements ProjectStore {
