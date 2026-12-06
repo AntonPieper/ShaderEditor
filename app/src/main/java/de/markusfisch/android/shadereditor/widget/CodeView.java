@@ -132,10 +132,8 @@ public class CodeView extends View {
 		/** Whether it may be declared in the text: F12, a click with Ctrl. */
 		boolean definable();
 
-		/** Whether its uses can be listed, and whether renamed there. */
+		/** Whether its uses can be listed, and renamed there. */
 		boolean listsUses();
-
-		boolean renames();
 
 		/** Explain it (Ctrl+Q). */
 		void lookUp();

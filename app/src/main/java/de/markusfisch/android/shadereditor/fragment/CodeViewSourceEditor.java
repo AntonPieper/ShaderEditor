@@ -248,9 +248,8 @@ final class CodeViewSourceEditor implements SourceEditor {
 
 				@Override
 				public void uses(@NonNull String word, @Nullable String file,
-						int at, boolean keyboard, boolean renamable,
-						boolean rename) {
-					uses.show(word, file, at, keyboard, renamable, rename);
+						int at, boolean keyboard, boolean rename) {
+					uses.show(word, file, at, keyboard, rename);
 				}
 			});
 			WordUses.Host host = new WordUses.Host() {
@@ -1124,12 +1123,6 @@ final class CodeViewSourceEditor implements SourceEditor {
 		public boolean listsUses() {
 			String word = name();
 			return word != null && docs.listsUses(word);
-		}
-
-		@Override
-		public boolean renames() {
-			String word = name();
-			return word != null && docs.renames(word);
 		}
 
 		@Override

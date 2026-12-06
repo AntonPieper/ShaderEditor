@@ -137,8 +137,6 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 			if (names.listsUses()) {
 				info.addAction(new AccessibilityAction(R.id.name_uses,
 						context.getString(R.string.a11y_uses_of, name)));
-			}
-			if (names.renames()) {
 				info.addAction(new AccessibilityAction(R.id.name_rename,
 						context.getString(R.string.a11y_rename_name, name)));
 			}
