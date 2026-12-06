@@ -8,7 +8,6 @@ import android.content.res.ColorStateList;
 import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.Color;
-import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -17,10 +16,7 @@ import android.os.Looper;
 import android.os.Parcelable;
 import android.provider.DocumentsContract;
 import android.text.SpannableString;
-import android.text.Spanned;
-import android.text.TextUtils;
 import android.text.style.ForegroundColorSpan;
-import android.text.style.StyleSpan;
 import android.util.LruCache;
 import android.view.Gravity;
 import android.view.Menu;
@@ -71,6 +67,7 @@ import de.markusfisch.android.shadereditor.graphics.OldPlaceholder;
 import de.markusfisch.android.shadereditor.adapter.NavigationAdapter;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.navigation.Crumb;
 import de.markusfisch.android.shadereditor.navigation.FolderListing;
 import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Level;
@@ -93,6 +90,7 @@ import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.SafProjects;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
+import de.markusfisch.android.shadereditor.widget.Breadcrumbs;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.NewSheet;
@@ -128,10 +126,8 @@ public class NavigationDrawer implements ShaderList {
 	private final DrawerLayout drawerLayout;
 	private final View drawer;
 	private final Host host;
-	private final View up;
-	private final View upSpace;
 	private final View menu;
-	private final TextView title;
+	private final Breadcrumbs path;
 	private final View readOnly;
 	private final TextView subtitle;
 	private final View lists;
@@ -307,12 +303,9 @@ public class NavigationDrawer implements ShaderList {
 		});
 		clearSystemBars(activity);
 
-		up = drawer.findViewById(R.id.navigation_up);
-		up.setOnClickListener(v -> go(level.up()));
-		upSpace = drawer.findViewById(R.id.navigation_up_space);
 		menu = drawer.findViewById(R.id.navigation_menu);
 		menu.setOnClickListener(v -> showOrderMenu());
-		title = drawer.findViewById(R.id.navigation_title);
+		path = drawer.findViewById(R.id.navigation_path);
 		readOnly = drawer.findViewById(R.id.navigation_read_only);
 		subtitle = drawer.findViewById(R.id.navigation_subtitle);
 		lists = drawer.findViewById(R.id.navigation_lists);
@@ -1205,17 +1198,13 @@ public class NavigationDrawer implements ShaderList {
 	}
 
 	private void showHeader() {
-		boolean canGoUp = level.up() != null;
-		up.setVisibility(canGoUp ? View.VISIBLE : View.GONE);
-		upSpace.setVisibility(canGoUp ? View.GONE : View.VISIBLE);
 		menu.setVisibility(listing.sortable() ? View.VISIBLE : View.GONE);
-		title.setText(boldLastPart(listing.title()));
+		// The part before the last is the way up.
+		String key = level.key();
+		path.show(Crumb.path(level, activity.getString(R.string.nav_folders),
+				key != null ? folderSource(key).name() : null), this::go);
 		// Said when the drawer opens; without it TalkBack says " menu".
 		drawerLayout.setDrawerTitle(GravityCompat.START, listing.title());
-		// A path is shortened at its start, so its last part stays.
-		title.setEllipsize(listing.title().contains(" / ")
-				? TextUtils.TruncateAt.START
-				: TextUtils.TruncateAt.END);
 		readOnly.setVisibility(listing.readOnly() ? View.VISIBLE : View.GONE);
 		subtitle.setText(listing.subtitle());
 		((View) subtitle.getParent()).setVisibility(
@@ -1236,19 +1225,6 @@ public class NavigationDrawer implements ShaderList {
 		openFile.setVisibility(action == Listing.Bar.OPEN
 				? View.VISIBLE
 				: View.GONE);
-	}
-
-	// The folder shown in a path stands out.
-	@NonNull
-	private static CharSequence boldLastPart(@NonNull String path) {
-		int last = path.lastIndexOf(" / ");
-		if (last < 0) {
-			return path;
-		}
-		SpannableString text = new SpannableString(path);
-		text.setSpan(new StyleSpan(Typeface.BOLD), last + 3, path.length(),
-				Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-		return text;
 	}
 
 	@NonNull

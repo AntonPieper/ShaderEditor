@@ -75,7 +75,7 @@ Three observations that shape the design:
 Each is followed by its reason. They are numbered because the comparison refers to them.
 
 1. **The picture and the code own the screen; navigation appears when asked for.** With the keyboard up about 30 lines of code remain on a 412 × 915 dp phone (mock-up `r-26-keyboard.png`; the soft keyboard did not appear on the emulator, so this is not measured). A permanent bar or tab row costs three of them, on every screen, for everybody.
-2. **One column, one direction.** Every level is the same list: a tap goes in, the arrow goes out. No tree, because indentation eats a narrow column, targets shrink, and what is expanded becomes state to keep. No second list in a second place, because then "where am I" has two answers; that is what the first attempt did.
+2. **One column, one direction.** Every level is the same list: a tap goes in, the path at the top goes out. No tree, because indentation eats a narrow column, targets shrink, and what is expanded becomes state to keep. No second list in a second place, because then "where am I" has two answers; that is what the first attempt did.
 3. **What I am working on is one tap from the open drawer, at any depth.** The trips made most (stories 2 and 5) must not get longer as folders get deeper.
 4. **A shader is known by its picture, a source file by its name and place.** Thumbnails for what has a picture: a shader that has run, an image, a folder by its default shader. Nothing is rendered to fill a list. An image is its own picture and is read small for the rows on screen. Images are read on threads of the drawer's own, never on the queue projects save on, one at a time, cancelled when their row, level, sheet or drawer goes and after five seconds; only what shows is decoded (the middle of a strip for a row, the screen's size for the sheet).
 5. **Looking changes nothing.** Only a tap on a file changes what is edited. Browsing a folder, the examples or the folder list never stops or starts a shader. Reason: observation 3, and it makes exploring free.
@@ -233,7 +233,7 @@ Why the others lose:
 **The drawer** is 328 dp wide on a phone (the standard maximum is the screen minus 56 dp), under the toolbar as today, with a background dark enough to read on; today's shows the code through it.
 
 ```text
-┌ header ─ arrow up │ path, last part bold │ filter │ menu ─┐   60 dp
+┌ header ─ path, levels above as buttons │ filter │ menu ──┐   56 dp
 │          second line: where the folder is                │
 ├ list ────────────────────────────────────────────────────┤
 │  Running                (only in the open folder)        │
@@ -278,8 +278,7 @@ The file in the editor has the selected background and is announced as selected.
 | Gesture | Where | Effect |
 | --- | --- | --- |
 | Tap | menu button, or the title | Opens the drawer on the folder of the file in the editor, that row selected and scrolled into view. A level read again while it is shown (after a rename, a delete, a new file, a saved README) keeps its rows until the new ones come, and its place in the list; so does a rotation |
-| Tap | the arrow in the header | One level up; from a folder's root to Folders |
-| Tap | a part of the path | That level. The "…" at the start opens the whole path as a menu |
+| Tap | a part of the path | That level; the part before the last is one level up. The path scrolls sideways and opens at its end; a long part is cut in its middle |
 | Tap | a folder row | Into that folder. Nothing else changes (principle 5) |
 | Tap | a file the running shader uses | Opens it in the editor; the shader keeps running. The drawer closes |
 | Tap | another file that can run (it defines `main`) | Opens it and runs it; it becomes the folder's running shader (SPEC 1, rule 1). The drawer closes |
