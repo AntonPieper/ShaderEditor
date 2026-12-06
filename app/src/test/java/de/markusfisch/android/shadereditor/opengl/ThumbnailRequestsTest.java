@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.opengl;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -20,6 +21,15 @@ public class ThumbnailRequestsTest {
 		requests.onFrame(1);
 		assertEquals(List.of("a"), requests.take());
 		assertEquals(List.of(), requests.take());
+	}
+
+	// take() and drop() run every frame: with nothing waiting they make
+	// no new list.
+	@Test
+	public void nothingWaitingMakesNoList() {
+		requests.onFrame(1);
+		assertSame(requests.take(), requests.take());
+		assertSame(requests.drop(swap::canDraw), requests.drop(swap::canDraw));
 	}
 
 	@Test

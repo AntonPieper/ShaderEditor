@@ -155,6 +155,8 @@ public final class ShaderEngine {
 	private final Context context;
 	private final ThumbnailRequests<ThumbnailCallback> thumbnails =
 			new ThumbnailRequests<>();
+	// Made once: drawFrame() asks it every frame.
+	private final ThumbnailRequests.Revisions drawable = shaders::canDraw;
 
 	@Nullable
 	private volatile Listener listener;
@@ -450,7 +452,7 @@ public final class ShaderEngine {
 		// Before a newer shader replaces the frame it was asked for.
 		answerThumbnails();
 		var swap = swapInNewestShader();
-		answerThumbnails(thumbnails.drop(shaders::canDraw), null);
+		answerThumbnails(thumbnails.drop(drawable), null);
 		var build = shaders.current();
 		var revision = shaders.currentRevision();
 		var builtins = activeBuiltins;
