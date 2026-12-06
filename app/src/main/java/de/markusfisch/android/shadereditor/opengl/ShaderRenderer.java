@@ -27,6 +27,10 @@ public class ShaderRenderer implements GLSurfaceView.Renderer {
 		void onFramesPerSecond(int fps);
 	}
 
+	public interface OnThumbnailListener {
+		void onThumbnail(byte[] thumbnail);
+	}
+
 	public static final String UNIFORM_BACKBUFFER = "backbuffer";
 	public static final String UNIFORM_BATTERY = "battery";
 	public static final String UNIFORM_CAMERA_ADDENT = "cameraAddent";
@@ -85,6 +89,8 @@ public class ShaderRenderer implements GLSurfaceView.Renderer {
 
 	@Nullable
 	private OnRendererListener onRendererListener;
+	@Nullable
+	private OnThumbnailListener onThumbnailListener;
 	@NonNull
 	private BuiltinUniforms.SurfaceState surfaceState =
 			BuiltinUniforms.SurfaceState.empty();
@@ -252,6 +258,12 @@ public class ShaderRenderer implements GLSurfaceView.Renderer {
 		}
 	}
 
+	public void requestThumbnail(OnThumbnailListener listener) {
+		synchronized (thumbnailLock) {
+			onThumbnailListener = listener;
+		}
+	}
+
 	private void resetFps() {
 		sum = 0;
 		samples = 0;
@@ -275,7 +287,7 @@ public class ShaderRenderer implements GLSurfaceView.Renderer {
 		synchronized (thumbnailLock) {
 			var surfaceBindings = programManager.getSurfaceBindings();
 			var surfaceProgram = programManager.getSurfaceProgram();
-			if (captureThumbnail &&
+			if ((captureThumbnail || onThumbnailListener != null) &&
 					surfaceBindings != null &&
 					surfaceProgram != null) {
 				thumbnail = renderPipeline.captureThumbnail(
@@ -283,6 +295,10 @@ public class ShaderRenderer implements GLSurfaceView.Renderer {
 						surfaceProgram);
 				captureThumbnail = false;
 				thumbnailLock.notifyAll();
+				if (onThumbnailListener != null) {
+					onThumbnailListener.onThumbnail(thumbnail);
+					onThumbnailListener = null;
+				}
 			}
 		}
 	}

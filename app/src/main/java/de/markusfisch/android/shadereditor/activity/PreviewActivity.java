@@ -58,16 +58,6 @@ public class PreviewActivity extends AppCompatActivity {
 	private final RenderStatus status = new RenderStatus();
 
 	private final Runnable finishRunnable = this::finish;
-	private final Runnable thumbnailRunnable = new Runnable() {
-		@Override
-		public void run() {
-			if (shaderView == null) {
-				return;
-			}
-
-			status.setThumbnail(shaderView.getRenderer().getThumbnail());
-		}
-	};
 
 	private ShaderView shaderView;
 
@@ -124,8 +114,7 @@ public class PreviewActivity extends AppCompatActivity {
 			finish();
 			return;
 		}
-		shaderView.removeCallbacks(thumbnailRunnable);
-		shaderView.postDelayed(thumbnailRunnable, 500);
+		shaderView.getRenderer().requestThumbnail(status::setThumbnail);
 	}
 
 	@Override
@@ -135,14 +124,13 @@ public class PreviewActivity extends AppCompatActivity {
 		super.onStart();
 
 		shaderView.onResume();
-		shaderView.postDelayed(thumbnailRunnable, 500);
+		shaderView.getRenderer().requestThumbnail(status::setThumbnail);
 	}
 
 	@Override
 	protected void onStop() {
 		super.onStop();
 
-		shaderView.removeCallbacks(thumbnailRunnable);
 		shaderView.onPause();
 	}
 
