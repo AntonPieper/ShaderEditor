@@ -34,6 +34,7 @@ import de.markusfisch.android.shadereditor.syntax.GlslKnowledge;
 import de.markusfisch.android.shadereditor.syntax.GlslWords;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.syntax.Style;
+import de.markusfisch.android.shadereditor.tree.OneText;
 import de.markusfisch.android.shadereditor.widget.UsesSheet;
 
 /**
@@ -384,8 +385,8 @@ final class WordUses {
 					BuiltTrees.Definition d = uses.meanings().get(i);
 					if (d != null && (!rows.get(i).comment() ||
 							d.why() == null ||
-							(d.why() != BuiltTrees.Why.NO_NAME &&
-									d.why() != BuiltTrees.Why.NOT_COMPILED))) {
+							(d.why() != OneText.Why.NO_NAME &&
+									d.why() != OneText.Why.NOT_COMPILED))) {
 						means.put(rows.get(i), d);
 					}
 				}

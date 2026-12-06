@@ -47,6 +47,7 @@ import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.syntax.LexedLine;
 import de.markusfisch.android.shadereditor.syntax.LineTokens;
 import de.markusfisch.android.shadereditor.syntax.Syntax;
+import de.markusfisch.android.shadereditor.tree.OneText;
 import de.markusfisch.android.shadereditor.widget.GoToSheet;
 
 public class OpenProjectTest {
@@ -194,7 +195,7 @@ public class OpenProjectTest {
 		assertEquals(List.of(near), definition(project, 2, 34).places());
 		BuiltTrees.Definition far = definition(project, 2, 41);
 		assertEquals(List.of(), far.places());
-		assertEquals(BuiltTrees.Why.UNREAD, far.why());
+		assertEquals(OneText.Why.UNREAD, far.why());
 		assertEquals(path("gone.glsl"), far.unread());
 		read(scope(project, "main.frag"));
 		assertEquals(far, definition(project, 2, 41));
@@ -212,12 +213,12 @@ public class OpenProjectTest {
 		assertEquals(List.of(near), definition(project, 2, 34).places());
 		far = definition(project, 2, 41);
 		assertEquals(List.of(), far.places());
-		assertEquals(BuiltTrees.Why.BROKEN, far.why());
+		assertEquals(OneText.Why.BROKEN, far.why());
 		assertNull(far.unread());
 
 		// Once the files fit together, nowhere is nowhere.
 		edit(project, main, "float near;\n" + use);
-		assertEquals(BuiltTrees.Why.NOT_DECLARED, definition(project, 1, 41).why());
+		assertEquals(OneText.Why.NOT_DECLARED, definition(project, 1, 41).why());
 	}
 
 	// A file that what runs does not compile is read as Run this file
@@ -236,7 +237,7 @@ public class OpenProjectTest {
 		assertEquals(List.of(new BuiltTrees.Place(path("other.frag"), 0, 6,
 						10, "float near;")),
 				definition(project, "other.frag", 1, 34).places());
-		assertEquals(BuiltTrees.Why.NOT_COMPILED,
+		assertEquals(OneText.Why.NOT_COMPILED,
 				definition(project, "lib.glsl", 2, 10).why());
 	}
 
@@ -292,7 +293,7 @@ public class OpenProjectTest {
 		OpenProject project = open();
 		assertEquals(Set.of(0, 1, 2), renamed(project, lib, "tone").renamed());
 		write("other.frag", "#include \"gone.glsl\"\n#define T B\n" + shade);
-		assertEquals(new BuiltTrees.Refusal(BuiltTrees.Refused.UNREAD,
+		assertEquals(new BuiltTrees.Refusal(OneText.Refused.UNREAD,
 				path("other.frag"), -1), renamed(project, lib, "tone").refused());
 	}
 

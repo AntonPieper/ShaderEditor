@@ -57,6 +57,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.WordPlaces;
 import de.markusfisch.android.shadereditor.editor.WordPlaces.Group;
 import de.markusfisch.android.shadereditor.project.BuiltTrees;
+import de.markusfisch.android.shadereditor.tree.OneText;
 
 /**
  * Every place a name is written in the folder, in the groups
@@ -457,7 +458,7 @@ public final class UsesSheet {
 				++code;
 				if (!content.ticked().contains(place) && (d == null ||
 						d.guess() || d.orLanguage() || (d.why() != null &&
-						d.why() != BuiltTrees.Why.LANGUAGE))) {
+						d.why() != OneText.Why.LANGUAGE))) {
 					++left;
 				}
 			}
@@ -468,7 +469,7 @@ public final class UsesSheet {
 			return null;
 		} else if (content.ticked().isEmpty() && refused != null) {
 			String file = refused.file().toString();
-			String line = refused.why() == BuiltTrees.Refused.UNREAD ? file
+			String line = refused.why() == OneText.Refused.UNREAD ? file
 					: file.equals(content.shown())
 					? context.getString(R.string.uses_line, refused.line() + 1)
 					: context.getString(R.string.rename_also_line,

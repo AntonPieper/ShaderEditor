@@ -1,9 +1,7 @@
 package de.markusfisch.android.shadereditor.project;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -13,31 +11,11 @@ import java.util.Set;
 
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.editor.WordPlaces;
+import de.markusfisch.android.shadereditor.tree.OneText;
 
-// Go to definition, Uses and Rename in a text that includes no file.
+// Go to definition, Uses and Rename of a build of a text that includes no
+// file, in the file's places; what they tell is tree/OneTextTest's.
 public class OneFileUsesTest {
-	@Test
-	public void aDeclarationAMacroMayWriteMakesNotDeclaredAGuess() {
-		String head = "#version 100\nprecision mediump float;\n";
-		String tail = "void main() { gl_FragColor = vec4(f); }\n";
-		String derivatives = "#ifdef GL_OES_standard_derivatives\n";
-		for (String text : new String[]{
-				derivatives + "#define DECLARE float f = 1.0;\n#else\n" +
-						"#define DECLARE\n#endif\nDECLARE\n",
-				derivatives + "#define D(n) float n = 1.0;\n#else\n" +
-						"#define D(n)\n#endif\nD(f)\n",
-				"#define F float f = 1.0;\n" + derivatives + "F\n#endif\n"}) {
-			String main = head + text + tail;
-			BuiltTrees.Definition f = definition(build(main),
-					main, "f);");
-			assertEquals(BuiltTrees.Why.NOT_DECLARED, f.why());
-			assertTrue(f.guess());
-		}
-		// Not so where no macro is a guess.
-		String main = head + "#define F float g = 1.0;\nF\n" + tail;
-		assertFalse(definition(build(main), main, "f);").guess());
-	}
-
 	@Test
 	public void aNameInAMacrosTextMeansWhatItMeansWhereItIsInvoked() {
 		String main = "#version 300 es\nprecision highp float;\nout vec4 color;\n" +
@@ -57,121 +35,20 @@ public class OneFileUsesTest {
 		assertNull(x.why());
 	}
 
+	// A name a line continuation splits is placed in its first line,
+	// where the word is not written whole: a rename refuses it.
 	@Test
-	public void aNameOfAConditionThatIsNotReadIsNotCompiled() {
-		String elif = "#if 1\n#elif radius\n#endif\nvoid main() {}\n";
-		assertEquals("1:6 NOT_COMPILED\n", uses(build(elif),
-				"main.frag", elif, "radius"));
-	}
-
-	@Test
-	public void aRenameChangesWhatMeansTheSameAndNothingWhereItCannotTell() {
-		String main = "#version 300 es\n" +
-				"precision mediump float;\n" +
-				"out vec4 color;\n" +
-				"#define R radius\n" +
-				"float shade(float x);\n" +
-				"float f() { float radius = 1.0; return R; }\n" +
-				"float g() { float radius = 2.0; return R; }\n" +
-				"float h() { float radius = 3.0; return radius; }\n" +
-				"float r = 1.0;\n" +
-				"#ifdef GL_EXT_shader_texture_lod\n" +
-				"float s = r;\n" +
-				"#endif\n" +
-				"#if 0\n" +
-				"float t = shade(r);\n" +
-				"#endif\n" +
-				"void main() { color = vec4(shade(f() + g() + h())); }\n" +
-				"float shade(float x) { return x; }\n";
-		BuiltTrees trees = build(main);
-		// Two locals of one name are two; a macro's text that means two
-		// makes them one rename, with the text.
-		assertEquals("7:18 7:39", renamed(trees, "radius", "radius = 3.0",
-				"main.frag", main));
-		assertEquals("3:10 5:18 6:18", renamed(trees, "radius",
-				"radius = 1.0", "main.frag", main));
-		// A prototype goes with its function; a call that is not
-		// compiled is not changed.
-		assertEquals("4:6 15:27 16:6", renamed(trees, "shade",
-				"shade(float x);", "main.frag", main));
-		// None where a place means it only by a guess, or where the
-		// name asked is not compiled: the line says why.
-		assertEquals("UNTOLD 10", renamed(trees, "r", "r = 1.0",
-				"main.frag", main));
-		assertEquals("NOT_COMPILED 13", renamed(trees, "r", "r);",
-				"main.frag", main));
-		// None for a call that may be the built-in function, nor for a
-		// declaration or a use not written as one name.
+	public void aNameSplitByAContinuationIsNotRenamed() {
 		String old = "precision mediump float;\n" +
 				"float mix(float a) { return a; }\n" +
 				"float rad\\\nius = 1.0;\n" +
 				"float size = 1.0;\n" +
 				"void main() { gl_FragColor = vec4(mix(radius) + si\\\nze); }\n";
 		BuiltTrees es1 = build(old);
-		assertEquals("BUILT_IN 5", renamed(es1, "mix", "mix(float a)",
-				"main.frag", old));
 		assertEquals("UNWRITTEN 2", renamed(es1, "radius", "radius)",
 				"main.frag", old));
 		assertEquals("UNWRITTEN 5", renamed(es1, "size", "size",
 				"main.frag", old));
-	}
-
-	// Each a case a review found Rename wrong in, with Mesa.
-	@Test
-	public void aRenameKeepsValidTextValid() {
-		String head = "#version 300 es\nprecision highp float;\nout vec4 color;\n";
-		// "in" and a precision change nothing of a function.
-		String prototype = head + "float shade(in highp float x);\n" +
-				"float f() { return shade(1.); }\n" +
-				"float shade(float x) { return x; }\n" +
-				"void main() { color = vec4(f()); }\n";
-		assertEquals("3:6 4:19 5:6", renamed(build(prototype),
-				"shade", "shade(float", "main.frag", prototype));
-		// Forms of one function with as many parameters are one rename.
-		String forms = head + "float pick(float x) { return x; }\n" +
-				"vec2 pick(vec2 x) { return -x; }\n" +
-				"void main() { color = vec4(pick(1.), pick(vec2(1.)), 1.); }\n";
-		assertEquals("3:6 4:5 5:27 5:37", renamed(build(forms),
-				"pick", "pick", "main.frag", forms));
-		// A #define like the one before it goes on with its macro.
-		String again = head + "#define LEVEL 1\n#define LEVEL 1\n" +
-				"const int one = LEVEL;\n#undef LEVEL\n#define LEVEL 2\n" +
-				"void main() { color = vec4(float(one + LEVEL)); }\n";
-		assertEquals("3:8 4:8 5:16 6:7", renamed(build(again),
-				"LEVEL", "LEVEL 1\nconst", "main.frag", again));
-		// A #line its macros are left in for the budget is a guess, and
-		// the macros of a #line declare nothing.
-		String line = head + "#define ID(x) x\n#define N 20\n#line " +
-				"ID(".repeat(35) + "N" + ")".repeat(35) + "\n" +
-				"void main() { color = vec4(float(__LINE__)); }\n";
-		assertEquals("UNTOLD 5", renamed(build(line), "N", "N 20",
-				"main.frag", line));
-		String number = head + "#define N 10\n" +
-				"#ifdef GL_EXT_shader_texture_lod\n#undef N\n#define N 20\n#endif\n" +
-				"#line N\nfloat own() { float sin = 1.; return sin; }\n" +
-				"void main() { color = vec4(own() + sin(1.)); }\n";
-		assertEquals("9:20 9:37", renamed(build(number), "sin",
-				"sin = 1.", "main.frag", number));
-		// Not an app uniform, though a local hides it.
-		String time = head + "uniform float time;\n#define CLOCK time\n" +
-				"float local() { float time = 1.; return CLOCK; }\n" +
-				"void main() { color = vec4(local() + CLOCK); }\n";
-		assertEquals("APP_UNIFORM 3", renamed(build(time), "time",
-				"time = 1.", "main.frag", time));
-		// A chain of macros through 64 functions is one rename.
-		StringBuilder chain = new StringBuilder(head);
-		for (int i = 0; i < 63; ++i) {
-			chain.append("#define M").append(i).append(" x\n");
-		}
-		for (int i = 0; i < 64; ++i) {
-			chain.append("float f").append(i).append("() { float x = 1.; return ")
-					.append(i > 0 ? "M" + (i - 1) + " + " : "")
-					.append(i < 63 ? "M" + i : "0.").append("; }\n");
-		}
-		chain.append("void main() { color = vec4(f0()); }\n");
-		assertEquals(127, renamed(build(chain.toString()), "x",
-				"x = 1.; return M62 + 0.", "main.frag", chain.toString())
-				.split(" ").length);
 	}
 
 	// What a rename of word changes, asked at the place of find in the
@@ -227,7 +104,7 @@ public class OneFileUsesTest {
 		StringBuilder sb = new StringBuilder();
 		for (int i = 0; i < places.size(); ++i) {
 			BuiltTrees.Definition d = meanings.get(i);
-			if (d == null || d.why() != BuiltTrees.Why.NO_NAME ||
+			if (d == null || d.why() != OneText.Why.NO_NAME ||
 					!WordPlaces.in(file, Text.of(text), word).get(i).comment()) {
 				sb.append(places.get(i).line()).append(':')
 						.append(places.get(i).start()).append(' ')

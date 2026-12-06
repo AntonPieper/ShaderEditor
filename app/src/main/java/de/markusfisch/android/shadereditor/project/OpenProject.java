@@ -22,6 +22,7 @@ import de.markusfisch.android.shadereditor.project.ProjectFiles.Content;
 import de.markusfisch.android.shadereditor.project.ProjectFiles.Read;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.syntax.Syntax;
+import de.markusfisch.android.shadereditor.tree.OneText;
 
 /**
  * The project open in the editor, for the screens that show it: its
@@ -2010,7 +2011,7 @@ public final class OpenProject {
 					: List.<ProjectPath>of()) {
 				if (reaches(folder.names(), other, uses.files())) {
 					uses = uses.refuse(new BuiltTrees.Refusal(
-							BuiltTrees.Refused.UNREAD, other, -1));
+							OneText.Refused.UNREAD, other, -1));
 				}
 			}
 			BuiltTrees.Uses told = uses;

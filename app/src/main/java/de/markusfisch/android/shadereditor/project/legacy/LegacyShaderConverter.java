@@ -17,7 +17,6 @@ import java.util.regex.Pattern;
 import de.markusfisch.android.shadereditor.project.BuiltTrees;
 import de.markusfisch.android.shadereditor.project.BuiltTrees.Definition;
 import de.markusfisch.android.shadereditor.project.BuiltTrees.Place;
-import de.markusfisch.android.shadereditor.project.BuiltTrees.Why;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.HostDirective.Filter;
@@ -28,6 +27,7 @@ import de.markusfisch.android.shadereditor.project.ProjectParseResult;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.RenderPlan.Sampling;
 import de.markusfisch.android.shadereditor.project.SourceText;
+import de.markusfisch.android.shadereditor.tree.OneText.Why;
 
 /**
  * Turns the text of a database shader, written for the old conventions,
