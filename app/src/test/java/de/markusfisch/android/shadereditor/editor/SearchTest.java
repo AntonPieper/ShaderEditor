@@ -115,6 +115,30 @@ public class SearchTest {
 	}
 
 	@Test
+	public void aCompleteCountReplacesAsAFreshScanDoes() {
+		StringBuilder sb = new StringBuilder();
+		for (int i = 0; i < 1500; ++i) {
+			sb.append("float radius").append(i)
+					.append(" = Radius * _radius + radius;\n");
+		}
+		Text text = Text.of(sb);
+		for (boolean matchCase : new boolean[]{false, true}) {
+			for (boolean wholeWord : new boolean[]{false, true}) {
+				Search.Query query = query("radius", matchCase, wholeWord);
+				Search.Matches counted = Search.all(text, query, GO_ON);
+				assertFalse(counted.more());
+				Search.Replace reused = Search.replaceAll(counted, "r");
+				Search.Replace fresh = Search.replaceAll(Search.all(text,
+						query, Integer.MAX_VALUE, GO_ON), "r");
+				assertEquals(fresh.from(), reused.from());
+				assertEquals(fresh.to(), reused.to());
+				assertEquals(fresh.text().toString(),
+						reused.text().toString());
+			}
+		}
+	}
+
+	@Test
 	public void aCancelledSearchHasNoResult() {
 		assertNull(Search.all(DISC, query("radius", false, false),
 				() -> true));
