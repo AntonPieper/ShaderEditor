@@ -742,7 +742,7 @@ public final class OpenProject {
 	 */
 	public Syntax syntax(ProjectPath path) {
 		if (lone != null || !ProjectManifest.FILE.equals(path)) {
-			return ShaderLanguage.of(path.toString()).syntax();
+			return EditorLanguage.syntax(ShaderLanguage.of(path.toString()));
 		}
 		ManifestSyntax syntax = new ManifestSyntax();
 		worker.execute(() -> {
@@ -1978,8 +1978,8 @@ public final class OpenProject {
 			for (Map.Entry<ProjectPath, Text> text : texts.entrySet()) {
 				ProjectPath path = text.getKey();
 				if (!path.equals(entry) && !named.contains(path) &&
-						ShaderLanguage.of(path.toString()).runnable(
-								text.getValue())) {
+						EditorLanguage.runnable(ShaderLanguage.of(
+								path.toString()), text.getValue())) {
 					others.add(path);
 				}
 			}
@@ -2054,12 +2054,42 @@ public final class OpenProject {
 		return trees;
 	}
 
+	/**
+	 * Return the programs that tell the lines not compiled: the plan's
+	 * of prepared, or where every error is of a line that reads a file
+	 * in, which then reads as nothing, what source, of which prepared
+	 * was prepared, puts together; else null.
+	 */
+	static List<RenderPlan.Program> offLinesOf(Preparation prepared,
+			ProjectFiles source, ProjectPath entry, ProjectLimits limits,
+			Builtins builtins) {
+		if (prepared.plan() != null) {
+			return prepared.plan().programs();
+		}
+		for (ProjectDiagnostic diagnostic : prepared.diagnostics()) {
+			Content content = prepared.files().get(diagnostic.file());
+			String text = content != null
+					? SourceText.decode(content.bytes()) : null;
+			List<String> lines = text != null
+					? SourceText.lines(text) : List.of();
+			int line = diagnostic.line() - 1;
+			if (diagnostic.severity() == ProjectDiagnostic.Severity.ERROR &&
+					(line < 0 || line >= lines.size() ||
+							!EditorLanguage.readsIn(ShaderLanguage.of(
+									diagnostic.file().toString()),
+									lines.get(line)))) {
+				return null;
+			}
+		}
+		return Preparation.programs(source, entry, limits, builtins);
+	}
+
 	// The trees that tell the lines not compiled of prepared, the build
 	// of entry from edited at generation, which become the trees of the
-	// project; null where it tells none (Preparation.offLinesOf).
+	// project; null where it tells none (offLinesOf).
 	private BuiltTrees offTrees(Preparation prepared, Edited edited,
 			ProjectPath entry, Builtins builtins, int generation) {
-		List<RenderPlan.Program> programs = prepared.offLinesOf(edited,
+		List<RenderPlan.Program> programs = offLinesOf(prepared, edited,
 				entry, ProjectLimits.DEFAULT, builtins);
 		if (programs == null) {
 			return null;
@@ -2144,8 +2174,8 @@ public final class OpenProject {
 				if (text != null) {
 					Text read = Text.of(text);
 					texts.put(path, read);
-					List<ProjectPath> named = ShaderLanguage.of(
-							path.toString()).named(path, read);
+					List<ProjectPath> named = EditorLanguage.named(
+							ShaderLanguage.of(path.toString()), path, read);
 					names.put(path, named);
 					for (ProjectPath include : named) {
 						if (!paths.contains(include)) {
@@ -2371,8 +2401,8 @@ public final class OpenProject {
 				if (record.runsAsked != revision) {
 					return;
 				}
-				Runs runs = ShaderLanguage.of(path.toString())
-						.runnable(text) ? Runs.YES : Runs.NO;
+				Runs runs = EditorLanguage.runnable(ShaderLanguage.of(
+						path.toString()), text) ? Runs.YES : Runs.NO;
 				main.execute(() -> {
 					if (record.document() == document &&
 							document.revision() == revision) {

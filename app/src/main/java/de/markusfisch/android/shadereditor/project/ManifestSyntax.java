@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.syntax.Indentation;
+import de.markusfisch.android.shadereditor.syntax.JsonSyntax;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.syntax.LexedLine;
 import de.markusfisch.android.shadereditor.syntax.LineTokens;
@@ -18,7 +19,7 @@ import de.markusfisch.android.shadereditor.syntax.Syntax;
  * listed, on the main thread, which is the only one that completes.
  */
 final class ManifestSyntax implements Syntax {
-	private static final Syntax JSON = ShaderLanguage.JSON.syntax();
+	private static final Syntax JSON = JsonSyntax.INSTANCE;
 	private static final List<String> KEYS = List.of(
 			ProjectManifest.VERSION_KEY, ProjectManifest.ENTRY_KEY);
 	private static final String ENTRY = "\"" + ProjectManifest.ENTRY_KEY +

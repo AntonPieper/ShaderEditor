@@ -1,15 +1,8 @@
 package de.markusfisch.android.shadereditor.project;
 
-import java.util.List;
 import java.util.Locale;
 
-import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.HostDirective.TextureKind;
-import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
-import de.markusfisch.android.shadereditor.syntax.JsonSyntax;
-import de.markusfisch.android.shadereditor.syntax.PlainSyntax;
-import de.markusfisch.android.shadereditor.syntax.Syntax;
-import de.markusfisch.android.shadereditor.tree.ShaderTree;
 
 /**
  * What a text file is written in, from its name: the one place where
@@ -25,17 +18,17 @@ import de.markusfisch.android.shadereditor.tree.ShaderTree;
  * <p>
  * Whatever reads the text of a shader for a project asks its language
  * here: the pass graph, preparation and the files of an open project
- * know no shading language themselves. The editor asks it for the
- * {@link #syntax()} it colours, completes and indents a file with.
+ * know no shading language themselves. What the editor asks of a
+ * language is {@link EditorLanguage}'s.
  */
 public enum ShaderLanguage {
-	GLSL(GlslSyntax.INSTANCE, null),
-	/** A shading language this version does not run, as plain text. */
-	UNSUPPORTED(PlainSyntax.INSTANCE, null),
+	GLSL(null),
+	/** A shading language this version does not run. */
+	UNSUPPORTED(null),
 	/** JSON, which is no shader. */
-	JSON(JsonSyntax.INSTANCE, "JSON"),
-	/** Markdown, which is no shader, edited as plain text. */
-	MARKDOWN(PlainSyntax.INSTANCE, "Markdown");
+	JSON("JSON"),
+	/** Markdown, which is no shader. */
+	MARKDOWN("Markdown");
 
 	private record Row(String ending, ShaderLanguage language) {
 	}
@@ -60,12 +53,10 @@ public enum ShaderLanguage {
 	/** The ending code that is meant to be included is named with. */
 	public static final String INCLUDE = ".glsl";
 
-	private final Syntax syntax;
 	// The name of a language that is no shader, or null.
 	private final String noun;
 
-	ShaderLanguage(Syntax syntax, String noun) {
-		this.syntax = syntax;
+	ShaderLanguage(String noun) {
 		this.noun = noun;
 	}
 
@@ -96,11 +87,6 @@ public enum ShaderLanguage {
 		return this == GLSL;
 	}
 
-	/** Return how the editor treats a file in this language. */
-	public Syntax syntax() {
-		return syntax;
-	}
-
 	/**
 	 * Read the pass file as this language is written: its includes
 	 * expanded, and what it asks of the host found and taken out of
@@ -112,28 +98,6 @@ public enum ShaderLanguage {
 			throw new IllegalStateException(refusal(file));
 		}
 		return Glsl.pass(files, file, limits, builtins);
-	}
-
-	/**
-	 * Return whether text of its own defines what a shader in this
-	 * language starts at, so that the file can run.
-	 */
-	boolean runnable(Text text) {
-		return this == GLSL && ShaderTree.read(text.toString()).definesMain();
-	}
-
-	/**
-	 * Return the files text, of file, names in this language: what it
-	 * includes and the files it reads as passes; none for a language
-	 * that does not run.
-	 */
-	List<ProjectPath> named(ProjectPath file, Text text) {
-		return this == GLSL ? Glsl.named(file, text) : List.of();
-	}
-
-	/** Return whether line, in this language, reads a file in. */
-	boolean readsIn(String line) {
-		return this == GLSL && Glsl.INCLUDE.matcher(line).lookingAt();
 	}
 
 	/** Return what a file must define to run, as a message names it. */
@@ -152,16 +116,6 @@ public enum ShaderLanguage {
 	/** Return the type of that declaration alone. */
 	String type(TextureKind kind) {
 		return HostDirectives.keyword(kind);
-	}
-
-	/**
-	 * Return whether a file named name is, by its name alone, a shader
-	 * that runs of its own: named as GLSL, and not as code that is
-	 * meant to be included. For a count or a guess, never for what runs.
-	 */
-	public static boolean namesShader(String name) {
-		return listed(name) == GLSL && !name.toLowerCase(Locale.ROOT)
-				.endsWith(INCLUDE);
 	}
 
 	/**
