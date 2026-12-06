@@ -45,8 +45,8 @@ final class ThumbnailRequests<C> {
 		framed = 0;
 	}
 
-	// GL thread. Removes and returns the requests the last complete frame
-	// answers. Called twice a frame, so nothing is made while none waits.
+	// GL thread. The requests the last complete frame answers. Called twice
+	// a frame, so nothing is made while none waits.
 	@NonNull
 	synchronized List<C> take() {
 		if (framed == 0 || requests.isEmpty()) {
@@ -63,8 +63,7 @@ final class ThumbnailRequests<C> {
 		return answered;
 	}
 
-	// GL thread. Removes and returns the requests of revisions that can
-	// no longer draw.
+	// GL thread. The requests of revisions that can no longer draw.
 	@NonNull
 	synchronized List<C> drop(@NonNull Revisions revisions) {
 		if (requests.isEmpty()) {
@@ -81,8 +80,7 @@ final class ThumbnailRequests<C> {
 		return dropped;
 	}
 
-	// Removes and returns every request, when nothing will draw anymore,
-	// and refuses new ones until open() is called.
+	// When nothing will draw anymore; refuses new requests until open().
 	@NonNull
 	synchronized List<C> close() {
 		closed = true;

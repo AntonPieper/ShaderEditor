@@ -19,8 +19,7 @@ public interface EngineHost {
 	boolean onPermissionNeeded(@NonNull String permission,
 			@NonNull Runnable granted, @NonNull Runnable denied);
 
-	// Asks the user to allow notification access, or returns false when
-	// this host cannot ask.
+	// False when this host cannot ask.
 	boolean onNotificationAccessNeeded();
 
 	@Nullable

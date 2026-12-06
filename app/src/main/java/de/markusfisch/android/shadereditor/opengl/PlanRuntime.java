@@ -22,12 +22,10 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
 import de.markusfisch.android.shadereditor.project.RenderPlan.Sampling;
 
-// A prepared plan linked in the current context, with the
-// images its inputs read and how each input samples its image, and the
-// image or shader each history starts as. It is ready to draw once every
-// image is uploaded, and fails as a whole when one cannot be; it owns its
-// GL objects, its targets among them, and is built again from the plan in
-// a new context.
+// A prepared plan linked in the current context. It is ready to draw
+// once every image is uploaded, and fails as a whole when one cannot be;
+// it owns its GL objects, its targets among them, and is built again
+// from the plan in a new context.
 final class PlanRuntime implements ShaderSwap.Build {
 	private final float quality;
 	@NonNull
@@ -57,8 +55,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			new HashMap<>();
 	private final TextureHandOver<DecodedImages> decoded =
 			new TextureHandOver<>();
-	// What a pass reads in a frame: the frame another pass drew before
-	// it, or a previous frame.
+	// The frame another pass drew before it, or a previous frame.
 	@NonNull
 	private final PlanPass.Outputs inFrame;
 	// What a pass drawn on reset reads: what every pass starts as.
@@ -66,8 +63,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 	private final PlanPass.Outputs onReset;
 	@Nullable
 	private final CameraSource.Binding camera;
-	// By the index of the pass in the plan; null where the schedule
-	// needs none, and all null before they are made.
+	// By pass; null where the schedule needs none or before they are made.
 	@NonNull
 	private final PassTarget[] targets;
 	// The sizes of the targets, or null while there are none.
@@ -179,9 +175,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 	}
 
-	// GL thread. Returns null and adds the preparation's diagnostics and
-	// why it cannot draw when a pass does not link or the context cannot
-	// draw into its targets as they ask.
+	// GL thread. Returns null and adds why, with the preparation's
+	// diagnostics, when it cannot draw.
 	@Nullable
 	static PlanRuntime link(
 			@NonNull GlDevice device,
@@ -222,8 +217,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		return runtime;
 	}
 
-	// GL thread. Writes the values of its tuned numbers into the
-	// programs that use them; nothing without one.
+	// GL thread.
 	void applyTuning() {
 		if (tunings.isEmpty()) {
 			return;
@@ -233,7 +227,6 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 	}
 
-	// The passes as a host shows them, with the warnings of this build.
 	@NonNull
 	RunningPasses running() {
 		if (running == null) {
@@ -293,9 +286,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}, "PlanImageDecoder").start();
 	}
 
-	// GL thread. Uploads the images once they are decoded, or fails when
-	// one cannot be used as its inputs ask or start its history, and adds
-	// what the host should be told.
+	// GL thread. Does nothing until the images are decoded; fails when one
+	// cannot be used, and adds what the host should be told.
 	void upload(@NonNull List<ProjectDiagnostic> diagnostics) {
 		var images = decoded.take();
 		if (images == null) {
@@ -386,9 +378,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		complete = true;
 	}
 
-	// Whether it can never complete, so it must not replace the current
-	// build: an image did not decode, upload or get its mipmaps, or the
-	// samplers of its inputs could not be made.
+	// It can never complete, so it must not replace the current build.
 	boolean hasFailed() {
 		return failed;
 	}
@@ -399,11 +389,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 	}
 
 	// GL thread, before it replaces the current build and whenever the
-	// render size changed: makes the targets the schedule needs at the
-	// sizes the plan says, the render size times scale or a fixed size,
-	// with a second texture where the previous frame is read. Targets
-	// that keep their sizes keep what they hold. Adds why when it cannot;
-	// it has nothing to draw into then.
+	// render size changed. Targets that keep their sizes keep what they
+	// hold. Adds why when it cannot; it has nothing to draw into then.
 	@NonNull
 	ShaderSwap.Allocation createTargets(
 			int width,
@@ -412,11 +399,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 		return createTargets(width, height, null, errors);
 	}
 
-	// Like createTargets(width, height, errors), for a build that goes
-	// on from build from, which draws: when every target from has is
-	// the one this build would make, of the same pass, size, format and
-	// history, it draws into those, and the previous frames of its
-	// passes go on. Else it makes its own, which start again.
+	// For a build that goes on from from, which draws: when every target
+	// of from is the one this build would make, it draws into those and
+	// its passes' previous frames go on; else its own start again.
 	@NonNull
 	ShaderSwap.Allocation createTargets(
 			int width,
@@ -477,8 +462,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		return ShaderSwap.Allocation.MADE;
 	}
 
-	// Shares the targets of from when they are the ones this build needs
-	// at sizes, with mipmaps where it says, all of them or none.
+	// Shares all targets of from or none.
 	private boolean adopt(@NonNull PlanRuntime from,
 			@NonNull RenderPlan.Size[] sizes, @NonNull boolean[] mipmaps) {
 		if (!Arrays.equals(from.madeSizes, sizes)) {
@@ -504,10 +488,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 		return true;
 	}
 
-	// The size of every target the schedule needs at a render size,
-	// which is already scaled by the quality, by pass and null for a pass
-	// without one. Returns null and adds why when one cannot be made with
-	// textures of at most maxSize.
+	// width and height are already scaled by the quality. By pass, null
+	// for a pass without a target; null and adds why when one cannot be
+	// made with textures of at most maxSize.
 	@Nullable
 	static RenderPlan.Size[] targetSizes(
 			@NonNull RenderPlan plan,
@@ -544,9 +527,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		return targets[plan.output()] != null;
 	}
 
-	// GL thread. Draws the passes as the schedule says, each into its
-	// target cleared to opaque black, and presents the running one with
-	// the filter its target asks for.
+	// GL thread. Each pass draws into its target cleared to opaque black.
 	void draw(
 			@NonNull ShaderRenderPipeline pipeline,
 			@NonNull ActiveBuiltins builtins,
@@ -554,9 +535,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 		draw(pipeline, builtins, frame, plan.output());
 	}
 
-	// Like draw(pipeline, builtins, frame), presenting pass shown, as
-	// shown() says, instead of the running one; the running one stays
-	// what a thumbnail is of.
+	// Presents pass shown, as shown() finds it; the running one stays what
+	// a thumbnail is of.
 	void draw(
 			@NonNull ShaderRenderPipeline pipeline,
 			@NonNull ActiveBuiltins builtins,
@@ -565,11 +545,10 @@ final class PlanRuntime implements ShaderSwap.Build {
 		draw(pipeline, builtins, frame, shown, false);
 	}
 
-	// Like draw(pipeline, builtins, frame, shown). With again, the frame
-	// drawn last is drawn again in its place (Playback.Draw.AGAIN): the
-	// passes read the histories that frame read, those from before it,
-	// and what they draw replaces it, so the next frame goes on from
-	// what is shown.
+	// With again, the frame drawn last is drawn again in its place
+	// (Playback.Draw.AGAIN): the passes read the histories that frame read,
+	// and what they draw replaces it, so the next frame goes on from what
+	// is shown.
 	void draw(
 			@NonNull ShaderRenderPipeline pipeline,
 			@NonNull ActiveBuiltins builtins,
@@ -615,8 +594,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 	}
 
-	// GL thread. Presents what the frame drawn last drew, of pass shown,
-	// drawing no pass, as while paused.
+	// GL thread. Draws no pass, as while paused.
 	void present(
 			@NonNull ShaderRenderPipeline pipeline,
 			int surfaceWidth,
@@ -638,9 +616,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		pipeline.present(texture, picture, surfaceWidth, surfaceHeight);
 	}
 
-	// GL thread. What every row of running() that draws drew in the
-	// frame drawn last, in their order, into sources, for pictures of
-	// them.
+	// GL thread. In the order of running()'s rows, for pictures of them.
 	void lastFrames(@NonNull PassInspector.Sources sources) {
 		sources.clear();
 		if (rowOrder == null) {
@@ -682,7 +658,6 @@ final class PlanRuntime implements ShaderSwap.Build {
 				: target.drawn();
 	}
 
-	// The file of a pass.
 	@NonNull
 	ProjectPath fileOf(int pass) {
 		return plan.programs().get(plan.passes().get(pass).program()).file();
@@ -755,7 +730,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		madeSizes = null;
 	}
 
-	// GL thread. Releases what it draws into; false when it had nothing.
+	// GL thread. False when it had no targets.
 	boolean releaseTargets() {
 		madeSizes = null;
 		boolean had = false;
@@ -769,8 +744,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		return had;
 	}
 
-	// Clears every history and draws over it what the passes the
-	// schedule names start as: an image, or what a pass draws at its own
+	// What a pass starts as is an image, or what a pass draws at its own
 	// size, stretched.
 	private void initialize(
 			@NonNull ShaderRenderPipeline pipeline,
@@ -859,8 +833,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		return ProjectDiagnostic.error(message);
 	}
 
-	// Cuts the faces out of the strip one at a time, so only one face is
-	// copied at once.
+	// One face at a time, so only one face is copied at once.
 	@Nullable
 	private String uploadCubemap(@NonNull GlCubemap cubemap,
 			@NonNull DecodedImages.Image image) {

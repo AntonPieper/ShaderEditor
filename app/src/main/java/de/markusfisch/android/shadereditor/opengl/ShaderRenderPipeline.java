@@ -144,10 +144,9 @@ final class ShaderRenderPipeline {
 		limit = strength;
 	}
 
-	// Stretches the texture over the surface, sampled as it is set up,
-	// limited by setLimit(), and mapped by setFit(). picture is what a
-	// thumbnail is of: the running pass, never fitted, also while
-	// another one is shown.
+	// Sampled as texture is set up, limited by setLimit(), mapped by
+	// setFit(). picture is what a thumbnail is of: the running pass, never
+	// fitted, also while another one is shown.
 	void present(
 			@Nullable GlTexture2D texture,
 			@Nullable GlTexture2D picture,
@@ -166,13 +165,12 @@ final class ShaderRenderPipeline {
 		this.fit = fit;
 	}
 
-	// What a thumbnail is of.
 	@Nullable
 	GlTexture2D picture() {
 		return presented;
 	}
 
-	// Stretches the texture over the framebuffer, sampled as it is set up.
+	// Sampled as texture is set up.
 	void stretch(@NonNull GlTexture2D texture, @NonNull GlFramebuffer framebuffer) {
 		drawSurface(texture, framebuffer.getWidth(), framebuffer.getHeight(),
 				framebuffer, 0f);
@@ -235,7 +233,6 @@ final class ShaderRenderPipeline {
 		}
 	}
 
-	// Whether the program of a fit is there.
 	private boolean prepareFit() {
 		if (fitProgram != null) {
 			return true;

@@ -274,7 +274,7 @@ public final class GpuBitmapTransformer {
 				throw new IllegalStateException("eglCreateContext failed");
 			}
 
-			// Keep the pbuffer minimal; the actual output lives in an FBO-attached texture.
+			// A minimal pbuffer: the output lives in an FBO-attached texture.
 			int[] surfaceAttribs = {
 					EGL14.EGL_WIDTH, 1,
 					EGL14.EGL_HEIGHT, 1,

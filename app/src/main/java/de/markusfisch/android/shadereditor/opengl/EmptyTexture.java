@@ -63,8 +63,7 @@ enum EmptyTexture {
 		this.glesVersion = glesVersion;
 	}
 
-	// The empty texture of a sampler type, or null for a type that is no
-	// sampler.
+	// Null for a type that is no sampler.
 	@Nullable
 	static EmptyTexture of(int samplerType) {
 		return switch (samplerType) {

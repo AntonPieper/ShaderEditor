@@ -12,13 +12,12 @@ import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
  * One uniform of the running shader that the host sets: while numbers
  * of the text are tuned, a build has each replaced by the name of one,
  * and each new value is set with the next frame instead of building
- * again. Every program whose text uses the name declares it; the others
- * do not see it. One uniform may be part of several builds of a
- * session: the value is the same in each.
+ * again. Only programs whose text uses the name declare it. One uniform
+ * may be part of several builds of a session, with the same value.
  *
- * The value may be set on any thread. The GL thread writes it into the
- * programs only when the host asks for it (ShaderEngine.applyTuning()),
- * so a frame without a change costs nothing for it.
+ * The value may be set on any thread. The GL thread writes it only when
+ * the host asks (ShaderEngine.applyTuning()), so a frame without a
+ * change costs nothing for it.
  */
 public final class Tuning {
 	/** A scalar: one number literal is tuned at a time. */
@@ -61,11 +60,10 @@ public final class Tuning {
 	private volatile double value;
 
 	/**
-	 * name is the uniform's name, unused by the text; value is the
-	 * number's own value, so that the first frame shows what the text
-	 * shows. Integers are kept exactly: a double holds every int and
-	 * every uint. An int or uint outside its range is written with the
-	 * language's 32-bit wrap.
+	 * name is unused by the text; value is the number's own, so the first
+	 * frame shows what the text shows. A double holds every int and uint
+	 * exactly; one outside its range is written with the language's
+	 * 32-bit wrap.
 	 */
 	public Tuning(@NonNull String name, @NonNull Type type, double value) {
 		this.name = name;

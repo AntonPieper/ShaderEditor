@@ -5,8 +5,7 @@ import androidx.annotation.NonNull;
 import java.nio.IntBuffer;
 
 // The EXIF orientation of a JPEG (APP1) or PNG (eXIf), and the turn that
-// puts the pixels as the image is meant to be seen, with the first row
-// at the bottom, so (0,0) is its lower-left corner.
+// shows the image as meant, first row at the bottom: (0,0) lower left.
 final class ImageOrientation {
 	static final int NORMAL = 1;
 

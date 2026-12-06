@@ -10,7 +10,6 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
  * shown as 1. A range across 0 is widened to be even around it, so 0 is
  * grey; any other range runs from black at low to white at high.
  *
- * @param file the pass's file
  * @param low  the value shown black
  * @param high the value shown white; more than low
  */

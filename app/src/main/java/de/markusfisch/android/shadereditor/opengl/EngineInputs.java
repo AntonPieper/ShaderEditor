@@ -85,7 +85,7 @@ final class EngineInputs {
 		return Math.max(1, Math.round(surfaceSize * quality));
 	}
 
-	// Any thread. The runtime of this owner while it is shown, or -1.
+	// Any thread. -1 while owner is not shown.
 	long getRuntimeNanos(@NonNull Object owner) {
 		return runtimeClock.getElapsedNanos(owner);
 	}
@@ -154,8 +154,7 @@ final class EngineInputs {
 		}
 	}
 
-	// GL thread. Restarts the clock and the frame number at the same
-	// quality.
+	// GL thread. Also restarts the frame number; keeps the quality.
 	void restart(long now) {
 		float quality;
 		synchronized (lock) {
@@ -251,7 +250,7 @@ final class EngineInputs {
 		counting = false;
 	}
 
-	// GL thread. The number of the frame drawn last.
+	// GL thread.
 	int lastFrame() {
 		return lastFrame;
 	}
@@ -262,8 +261,7 @@ final class EngineInputs {
 		return frameRate;
 	}
 
-	// GL thread. Whether the clock started again since the frame drawn
-	// last.
+	// GL thread. Since the frame drawn last.
 	boolean restarted() {
 		return restarted;
 	}
@@ -328,7 +326,6 @@ final class EngineInputs {
 		return (float) (nanos / 1000000000.0);
 	}
 
-	// What every kind of frame takes as it is now.
 	@NonNull
 	private FrameInputs fill(@NonNull FrameInputs in, float fTimeMax) {
 		in.fTimeMax = fTimeMax;

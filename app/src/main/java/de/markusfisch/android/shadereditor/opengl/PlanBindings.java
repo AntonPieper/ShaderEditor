@@ -38,7 +38,6 @@ final class PlanBindings {
 	record Texture(@NonNull ProjectPath image, boolean cubemap) {
 	}
 
-	// An image input and the active sampler it was declared for.
 	record ImageBinding(@NonNull GlUniform sampler, @NonNull RenderPlan.Input input) {
 		@NonNull
 		ProjectPath image() {
@@ -186,13 +185,11 @@ final class PlanBindings {
 		return null;
 	}
 
-	// Whether an active backbuffer that no input annotates reads the
-	// previous frame.
+	// Through an active backbuffer that no input annotates.
 	boolean readsBackbuffer() {
 		return !passes.isEmpty() && passes.get(0).input() == null;
 	}
 
-	// The images that active samplers read, each once.
 	@NonNull
 	Set<ProjectPath> imagePaths() {
 		var paths = new LinkedHashSet<ProjectPath>();
@@ -213,8 +210,6 @@ final class PlanBindings {
 		return false;
 	}
 
-	// Why these images cannot be sampled as the inputs ask on a context
-	// of this version and these texture size limits; empty when they can.
 	@NonNull
 	List<ProjectDiagnostic> check(
 			@NonNull Map<ProjectPath, RenderPlan.Size> sizes,
@@ -293,10 +288,8 @@ final class PlanBindings {
 		return errors;
 	}
 
-	// Why, on a context of this version, the inputs cannot read the
-	// passes as they start when a reset draws this pass: the current and
-	// the previous frame of a pass are one texture then, which OpenGL ES
-	// 2.0 samples with one setting. Empty when they can.
+	// When a reset draws this pass, the current and previous frame of a
+	// pass are one texture, which OpenGL ES 2.0 samples with one setting.
 	@NonNull
 	List<ProjectDiagnostic> checkOnReset(int glesVersion) {
 		var errors = new ArrayList<ProjectDiagnostic>();
@@ -321,10 +314,8 @@ final class PlanBindings {
 		return errors;
 	}
 
-	// Why the outputs of passes cannot be read as the inputs ask from
-	// targets of these sizes, by pass and null where a pass has none, on
-	// a context of this version; empty when they can. OpenGL ES 2.0 wraps
-	// a texture that is not a power of two only by clamping.
+	// sizes by pass, null where a pass has none. OpenGL ES 2.0 wraps a
+	// texture that is not a power of two only by clamping.
 	@NonNull
 	List<ProjectDiagnostic> checkPasses(
 			@NonNull RenderPlan.Size[] sizes,
@@ -351,9 +342,8 @@ final class PlanBindings {
 		return errors;
 	}
 
-	// Where an input reads a pass with a mipmap filter whose target has
-	// no mipmaps, why[pass] says why (null where it has them): the input
-	// reads it with its base filter instead, and is warned so.
+	// why[pass] says why its target has no mipmaps, null where it has them;
+	// an input that reads it with them reads its base filter instead.
 	@NonNull
 	List<ProjectDiagnostic> checkMipmaps(@NonNull String[] why) {
 		var warnings = new ArrayList<ProjectDiagnostic>();
@@ -427,8 +417,7 @@ final class PlanBindings {
 				sampler.textureTarget() == GLES11Ext.GL_TEXTURE_EXTERNAL_OES;
 	}
 
-	// The names code, which has no comments, declares as
-	// samplerExternalOES, in the order declared.
+	// code has no comments; in the order declared.
 	@NonNull
 	static Set<String> externalSamplers(@NonNull String code) {
 		var names = new LinkedHashSet<String>();
@@ -465,8 +454,6 @@ final class PlanBindings {
 				: input.uniform() + " (" + input.file() + ":" + input.line() + ")";
 	}
 
-	// What an input reads: the previous frame of its own pass, or a
-	// frame of another pass.
 	@NonNull
 	private static String read(@NonNull PassBinding binding) {
 		if (readsOwnHistory(binding)) {

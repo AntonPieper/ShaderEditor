@@ -360,7 +360,8 @@ final class SensorSources {
 							new AxisPair(SensorManager.AXIS_MINUS_Y, SensorManager.AXIS_X);
 					default -> new AxisPair(SensorManager.AXIS_X, SensorManager.AXIS_Y);
 				};
-				// In place, remapCoordinateSystem overwrites values it still reads.
+				// In place, remapCoordinateSystem would overwrite values it
+				// still reads.
 				SensorManager.remapCoordinateSystem(
 						matrix,
 						rotation.x(),

@@ -25,14 +25,12 @@ import de.markusfisch.android.shadereditor.opengl.EngineHost;
 import de.markusfisch.android.shadereditor.service.NotificationService;
 
 final class ContextEngineHost implements EngineHost {
-	// Main thread only. Each permission is asked for once while the app
-	// runs, so a denial does not bring the dialog back every time a
-	// shader starts. After the app started again, it asks again if the
-	// platform still lets it show the dialog.
+	// Main thread only. Asked once a run, so a denial does not bring the
+	// dialog back each time a shader starts; the next run asks again if
+	// the platform still lets it show the dialog.
 	private static final HashSet<String> requested = new HashSet<>();
-	// Main thread only. The permissions whose dialog is up. Its answer
-	// is kept under a key of the permission by the activity's registry
-	// when the activity is made again, so the new one takes it.
+	// Main thread only. Whose dialog is up: when the activity is made
+	// again, its registry keeps the answer under the permission's key.
 	private static final HashSet<String> asking = new HashSet<>();
 
 	private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -106,11 +104,10 @@ final class ContextEngineHost implements EngineHost {
 		return launcher.get();
 	}
 
-	// Main thread only. Runs denied, and the latest granted for the
-	// permission once the window gets the focus back with it granted,
-	// as after the user allowed it in the settings: no other event says
-	// so, and a screen that was only paused, or shares the display, does
-	// not start again. One listener per window keeps only the latest.
+	// Main thread only. Runs denied, and the latest granted once the
+	// window has the focus again with the permission granted, as after
+	// the user allowed it in the settings: no other event says so, and a
+	// screen only paused, or sharing the display, does not start again.
 	private static void refused(@NonNull Activity activity,
 			@NonNull String permission, @NonNull Runnable granted,
 			@NonNull Runnable denied) {

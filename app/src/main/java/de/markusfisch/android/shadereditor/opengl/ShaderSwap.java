@@ -4,13 +4,11 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 // Hands the shaders hosts set on any thread to the GL thread. Every
-// request is a revision, numbered in the order requested, even while its
-// shader is still being made; a revision that a newer request supersedes
-// is not built and never replaces the current build. The newest one
-// builds as next while the current build keeps drawing, and replaces it
-// once it is complete. A build that fails keeps the picture drawn only
-// when that is of the same picture, such as an earlier edit of the file
-// that runs; one of another picture that fails ends it.
+// request is a revision, numbered in request order even while its shader
+// is still being made. One a newer request supersedes is not built and
+// never replaces the current build. The newest builds as next while the
+// current one draws, and replaces it once complete. A failed build keeps
+// the picture drawn only when it is of the same picture.
 final class ShaderSwap<S, B extends ShaderSwap.Build> {
 	interface Build {
 		// Whether everything it draws with is uploaded.
@@ -42,7 +40,7 @@ final class ShaderSwap<S, B extends ShaderSwap.Build> {
 		@NonNull
 		Allocation make(@NonNull B build);
 
-		// Releases the targets of build; false when it held none.
+		// False when build held none.
 		boolean release(@NonNull B build);
 	}
 
@@ -59,10 +57,8 @@ final class ShaderSwap<S, B extends ShaderSwap.Build> {
 	private final Pictures<S> samePicture;
 
 	// Guarded by this.
-	// The number of the newest request.
 	private int requested;
-	// The newest request that will not draw: it failed or lost its
-	// targets.
+	// The newest request that failed or lost its targets: it will not draw.
 	private int ended;
 	// What changes the shader of the newest request once it is offered.
 	@Nullable
@@ -71,12 +67,10 @@ final class ShaderSwap<S, B extends ShaderSwap.Build> {
 	private Revision<S> pending;
 	@Nullable
 	private Revision<S> latest;
-	// The newest revision taken.
 	@Nullable
 	private Revision<S> taken;
-	// The revision that drew last before the context was lost, built
-	// again when nothing newer can draw, until something draws or its
-	// own build fails.
+	// What drew last before the context was lost: built again when nothing
+	// newer can draw, until something draws or its own build fails.
 	@Nullable
 	private Revision<S> fallback;
 	// GL thread only.
@@ -99,15 +93,13 @@ final class ShaderSwap<S, B extends ShaderSwap.Build> {
 		this.samePicture = samePicture;
 	}
 
-	// Any thread. Starts a revision whose shader is still being made and
-	// returns its number. Revisions requested before it are superseded.
+	// Any thread, before the shader is made; supersedes older revisions.
 	synchronized int request() {
 		change = null;
 		return ++requested;
 	}
 
-	// Any thread. The shader of a request; false when a newer request
-	// superseded it, which drops it.
+	// Any thread. False, and dropped, when a newer request superseded it.
 	synchronized boolean offer(int number, @NonNull S shader) {
 		if (number != requested) {
 			return false;
@@ -121,7 +113,7 @@ final class ShaderSwap<S, B extends ShaderSwap.Build> {
 		return true;
 	}
 
-	// Any thread. Requests a revision with this shader.
+	// Any thread.
 	synchronized void offer(@NonNull S shader) {
 		offer(request(), shader);
 	}
@@ -148,7 +140,7 @@ final class ShaderSwap<S, B extends ShaderSwap.Build> {
 		}
 	}
 
-	// Any thread. The number of the newest request, or 0.
+	// Any thread; 0 before any request.
 	synchronized int requested() {
 		return requested;
 	}
@@ -201,8 +193,7 @@ final class ShaderSwap<S, B extends ShaderSwap.Build> {
 		return true;
 	}
 
-	// GL thread. The build of this revision supersedes a next build that
-	// is still waiting.
+	// GL thread. Supersedes a next build that is still waiting.
 	void built(@NonNull Revision<S> revision, @NonNull B build) {
 		if (next != null) {
 			next.release();
@@ -211,11 +202,9 @@ final class ShaderSwap<S, B extends ShaderSwap.Build> {
 		nextRevision = revision;
 	}
 
-	// GL thread. Makes the targets of the next build beside those of the
-	// current build. When they cannot be allocated while the current
-	// build holds targets, those go and they are made once more; the
-	// current build has nothing to draw into then. Returns whether the
-	// next build has its targets.
+	// GL thread. When the next build's targets cannot be allocated beside
+	// the current build's, those go and they are made once more; the
+	// current build has nothing to draw into then.
 	boolean makeNextTargets(@NonNull Targets<B> targets) {
 		if (next == null) {
 			return false;
@@ -230,12 +219,10 @@ final class ShaderSwap<S, B extends ShaderSwap.Build> {
 				allocation == Allocation.KEPT;
 	}
 
-	// GL thread. Swaps the next build in once it is complete and still
-	// the newest request, and returns it, or returns null. Whether it is
-	// the newest request and the swap are one step under the lock that
-	// request() takes: the build that becomes current is the newest
-	// requested revision at that moment, or nothing changes. The build it
-	// replaces is released after that step.
+	// GL thread. Swaps the next build in once complete and still the newest
+	// request. The check and the swap are one step under the lock request()
+	// takes, so what becomes current is the newest revision at that moment,
+	// or nothing changes. The replaced build is released after that step.
 	@Nullable
 	B swapIfComplete() {
 		B replaced;
@@ -266,9 +253,8 @@ final class ShaderSwap<S, B extends ShaderSwap.Build> {
 		return current;
 	}
 
-	// GL thread. The next build can never complete: it is released, the
-	// current build keeps drawing unless failed() ends it, and its
-	// revision is returned, or null without one.
+	// GL thread. The next build can never complete: it is released, and the
+	// current build keeps drawing unless failed() ends it.
 	@Nullable
 	Revision<S> nextFailed() {
 		var revision = nextRevision;
@@ -315,8 +301,7 @@ final class ShaderSwap<S, B extends ShaderSwap.Build> {
 		return currentRevision;
 	}
 
-	// GL thread. Whether the next build is a revision of the picture the
-	// current build draws.
+	// GL thread.
 	boolean nextIsSamePicture() {
 		return next != null && nextRevision != null &&
 				currentRevision != null && current != null &&
@@ -324,14 +309,13 @@ final class ShaderSwap<S, B extends ShaderSwap.Build> {
 						currentRevision.shader());
 	}
 
-	// GL thread. The revision of the next build, or null.
+	// GL thread.
 	@Nullable
 	Revision<S> nextRevision() {
 		return next != null ? nextRevision : null;
 	}
 
-	// GL thread. The next build, or null; one that a newer request
-	// superseded is released.
+	// GL thread. One that a newer request superseded is released.
 	@Nullable
 	B next() {
 		if (nextRevision != null && isSuperseded(nextRevision)) {
@@ -342,10 +326,9 @@ final class ShaderSwap<S, B extends ShaderSwap.Build> {
 		return next;
 	}
 
-	// GL thread. Whether to report the outcome of this revision. An older
-	// build that replaces the picture after a newer revision failed, or
-	// one that a newer request superseded, does not take that newer
-	// outcome off the screen.
+	// GL thread. An older build that replaces the picture after a newer
+	// revision failed, or one a newer request superseded, does not take
+	// that newer outcome off the screen.
 	synchronized boolean report(@NonNull Revision<S> revision) {
 		if (revision.number() < reported || superseded(revision)) {
 			return false;
@@ -354,9 +337,8 @@ final class ShaderSwap<S, B extends ShaderSwap.Build> {
 		return true;
 	}
 
-	// GL thread. Whether this revision may still draw: it is the newest
-	// request and has not failed, or it draws, or it is built again
-	// after the context was lost.
+	// GL thread. The newest request that has not failed, what draws, or
+	// what is built again after the context was lost.
 	synchronized boolean canDraw(int number) {
 		return (number == requested && number != ended) ||
 				is(currentRevision, number) ||

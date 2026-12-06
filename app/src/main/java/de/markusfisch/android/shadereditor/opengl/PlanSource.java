@@ -15,12 +15,10 @@ import de.markusfisch.android.shadereditor.project.RenderPlan;
 import de.markusfisch.android.shadereditor.project.SourceLocation;
 import de.markusfisch.android.shadereditor.project.SourceMap;
 
-// What a program of a plan compiles to: its text with the lines the
-// engine generates after #version, and the declaration of a tuned
-// number's uniform where the text uses it, a vertex shader of the same
-// version, and the origin of every line of the fragment shader. code is
-// the fragment with its comments blanked, which the GL thread reads.
-// warnings say where it builds otherwise than the text asks.
+// What a program of a plan compiles to. The vertex shader has the
+// fragment's version; code is the fragment with its comments blanked,
+// which the GL thread reads. warnings say where it builds otherwise
+// than the text asks, as a period of ftime that is not a number.
 record PlanSource(
 		@NonNull String fragment,
 		@NonNull String code,
@@ -126,11 +124,10 @@ record PlanSource(
 		return false;
 	}
 
-	// The 1-based line after which a declaration goes: after head and
-	// after the last #extension, or after the #endif that closes the
-	// outermost conditional around it, so that it is never left out;
-	// and at the end of that directive, past a comment or a backslash
-	// continuation that goes on from it, so that it is not swallowed.
+	// The 1-based line after head and the last #extension, or after the
+	// #endif that closes the outermost conditional around it, so the
+	// declaration is never left out; at the end of that directive, past a
+	// comment or a backslash continuation from it, so it is not swallowed.
 	static int declarationLine(@NonNull PreprocessorScan scan, int head) {
 		int after = head;
 		var directives = scan.directives();
@@ -169,7 +166,6 @@ record PlanSource(
 				: DEFAULT_FTIME_MAX;
 	}
 
-	// At line of the program, where the period is defined.
 	@NonNull
 	private static ProjectDiagnostic fTimeWarning(
 			@NonNull RenderPlan.Program program, int line,

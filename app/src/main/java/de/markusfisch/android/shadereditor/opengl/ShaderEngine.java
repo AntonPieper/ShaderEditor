@@ -31,43 +31,34 @@ public final class ShaderEngine {
 		// Called on the GL thread; empty when the shader built.
 		void onDiagnostics(@NonNull List<ProjectDiagnostic> diagnostics);
 
-		// Called on the GL thread before onDiagnostics: whether the
-		// picture drawn is an earlier revision's, the last that worked,
-		// while the diagnostics are of a newer one that did not.
+		// Called on the GL thread before onDiagnostics: whether the picture
+		// is the last that worked, while the diagnostics are a newer one's.
 		default void onLastPicture(boolean shown) {
 		}
 
 		// The frames drawn per second, 0 when no picture runs any more.
 		void onFramesPerSecond(int fps);
 
-		// Called on the GL thread, as every call of this listener: when
-		// a build begins to draw, with its passes, or with none when a
-		// failed build ends what drew. When the host pauses or detaches
-		// the view, which ends the GL thread first, passes() is empty
-		// from then on without a call; the build that draws after it
-		// calls this again.
+		// Called on the GL thread, as every call of this listener, when what
+		// draws changes. A pause or detach ends the GL thread first, so
+		// passes() turns empty then without a call; the build that draws
+		// next calls it again.
 		default void onPasses(@NonNull RunningPasses passes) {
 		}
 	}
 
-	// What a host that shows the passes hears while it watches them.
 	public interface PassWatcher {
-		// Called on the GL thread about four times a second, and after
-		// every frame drawn while paused: a picture of every row of
-		// passes() that draws, in their order, as the screen would show
-		// that pass. The list, its pictures and their pixels are filled
-		// again by the next call: copy what is kept beyond this one.
-		// Once watchPasses() replaced this watcher, no call starts; one
-		// under way ends first, so a call must not wait for the thread
-		// that calls watchPasses().
+		// Called on the GL thread about four times a second, and after every
+		// frame drawn while paused: each drawing row of passes(), in order, as
+		// the screen would show it. The next call fills the list and its
+		// pixels again: copy what is kept. Once watchPasses() replaced this
+		// watcher no call starts, but one under way ends first, so a call
+		// must not wait for the thread that calls watchPasses().
 		void onPictures(@NonNull List<PassPicture> pictures);
 
-		// Called on the GL thread right before onPictures(): the number
-		// of the frame the pictures are of, the frame drawn last. A pause
-		// and every frame drawn while paused tell it at once, so while
-		// paused it is the frame shown, as the table in Playback has it:
-		// F + 1 after Step, F after a frame drawn again, 0 after Restart
-		// or a new build.
+		// Called on the GL thread right before onPictures(): the frame the
+		// pictures are of. While paused it is the frame shown, as Playback's
+		// table has it.
 		default void onFrame(int frame) {
 		}
 
@@ -80,10 +71,9 @@ public final class ShaderEngine {
 
 	public interface ThumbnailCallback {
 		// Called on the GL thread with a PNG of the shader requested last
-		// when it was asked for. Called with null when that frame could
-		// not be encoded or that shader will not draw: it failed or lost
-		// its targets, a newer one replaced it before it drew, or the view
-		// was detached, which calls it on the detaching or asking thread.
+		// when it was asked for, or null when it cannot be encoded or that
+		// shader will not draw. After the view was detached, null comes on
+		// the detaching or asking thread.
 		void onThumbnail(@Nullable byte[] png);
 	}
 
@@ -93,16 +83,13 @@ public final class ShaderEngine {
 		@NonNull
 		List<ProjectDiagnostic> locate(@NonNull List<ProjectDiagnostic> diagnostics);
 
-		// How a sampler that reads no image gets one, formatted with its
-		// name.
+		// The fix for a sampler that reads no image, formatted with its name.
 		@NonNull
 		String textureFix();
 	}
 
-	// What a host set: the shader to build, what the runtime belongs to,
-	// the runtime it starts at, how its diagnostics are shown, which
-	// picture it is a revision of, and whether it goes on from the build
-	// that draws. A quality change keeps the latter five.
+	// What a host set. origin owns the runtime; picture is what it is a
+	// revision of. A quality change keeps all but the shader.
 	private record Offer(
 			@NonNull PlanShader shader,
 			@NonNull Object origin,
@@ -112,13 +99,11 @@ public final class ShaderEngine {
 			boolean continues) {
 	}
 
-	// What the engine reported last, and the owner of the plan it is of.
 	private record Reported(@NonNull Object origin,
 			@NonNull List<ProjectDiagnostic> diagnostics) {
 	}
 
-	// The ceiling of PictureLimit a host asked for, of 1, and whether the
-	// picture eases there.
+	// The ceiling of PictureLimit, of 1, and whether the picture eases there.
 	private record Limit(float ceiling, boolean fade) {
 	}
 
@@ -140,9 +125,7 @@ public final class ShaderEngine {
 
 	private static final float DEFAULT_REFRESH_RATE = 60f;
 	private static final float DEFAULT_FTIME_MAX = 3f;
-	// About four pictures of the passes a second.
 	private static final long PICTURE_INTERVAL_NS = 250000000L;
-	// Facts at most once a second.
 	private static final long FACT_INTERVAL_NS = 1000000000L;
 
 	private final GlDevice device = new GlDevice();
@@ -164,8 +147,7 @@ public final class ShaderEngine {
 	private volatile Runnable renderRequester;
 	@Nullable
 	private ActiveBuiltins activeBuiltins;
-	// What the build of the current revision reported when it was swapped
-	// in, still valid when a source warns later.
+	// The current build's report, used again when a source warns later.
 	@NonNull
 	private List<ProjectDiagnostic> built = List.of();
 	@Nullable
@@ -197,8 +179,7 @@ public final class ShaderEngine {
 	// What formats says of rgba16f targets, for any thread.
 	private volatile boolean halfFloat;
 	private float fTimeMax = DEFAULT_FTIME_MAX;
-	// What it tells of the frame rate; GL thread only, as is whether the
-	// frame drawn last was paused.
+	// GL thread only.
 	private final FrameRateReport rate = new FrameRateReport();
 	private boolean wasPaused;
 	@NonNull
@@ -216,32 +197,27 @@ public final class ShaderEngine {
 		sources = new UniformSources(host);
 	}
 
-	// Any thread. A prepared project at a quality, a revision of picture,
-	// which is equal for the revisions of what runs, such as the edits of
-	// one file; the diagnostics of its preparation come with those of its
-	// build. At a frame boundary, the GL thread builds the newest plan
-	// while the current one keeps drawing, and swaps it in once it links
-	// and its images are uploaded. If it fails, the current one keeps
-	// drawing when it is of the same picture, and goes otherwise.
+	// Any thread. picture is equal for the revisions of what runs, such as
+	// the edits of one file; the preparation's diagnostics come with the
+	// build's. The current plan draws until this one links and uploads its
+	// images; if this one fails, the current one goes on only when it is of
+	// the same picture.
 	public void setPlan(@NonNull Preparation preparation, float quality,
 			@NonNull Object picture) {
 		setPlan(request(), preparation, quality, AS_PREPARED, preparation, 0,
 				picture);
 	}
 
-	// Any thread. Starts a revision whose plan is still being prepared,
-	// before the host prepares it, and returns its number. From now on,
+	// Any thread, before the host prepares the plan. From then on,
 	// thumbnails are of this revision, quality changes apply to it, and
-	// plans of older revisions are not built anymore.
+	// plans of older revisions are not built.
 	public int request() {
 		return shaders.request();
 	}
 
-	// Any thread. Like setPlan(preparation, quality, picture), for the
-	// revision request() returned, with diagnostics shown as reporting
-	// says, and the runtime of owner, which starts at runtimeNanos once
-	// the plan replaces the one shown. Returns false and drops the plan
-	// when a newer revision was requested meanwhile.
+	// Any thread. As setPlan above, for a revision of request(); owner's
+	// runtime starts at runtimeNanos once the plan is shown. False, and the
+	// plan dropped, when a newer revision was requested meanwhile.
 	public boolean setPlan(
 			int request,
 			@NonNull Preparation preparation,
@@ -255,19 +231,14 @@ public final class ShaderEngine {
 				owner, runtimeNanos, reporting, picture, false));
 	}
 
-	// Any thread. Like setPlan(preparation, quality, picture), for the
-	// builds of one tuning session, which go on from the build that
-	// draws instead of starting again: time, frame, timeDelta and
-	// frameRate go on, and so do the previous frames of the passes when
-	// every target stays as it is (no pass changed its size or format).
-	// It starts again as any build does when it is of another picture or
-	// quality than the build that draws, or nothing draws.
-	//
-	// tunings are the uniforms that replaced tuned numbers of the text:
-	// the build declares those it uses, and once it draws, applyTuning()
-	// writes new values into them. heard, if not null, hears whether the
-	// build draws or was refused; a refusal goes to heard only, not to the
-	// listener, and the build before keeps drawing.
+	// Any thread. As setPlan, for the builds of one tuning session: time,
+	// frame, timeDelta and frameRate go on from the build that draws, and
+	// so do the passes' previous frames when no target changes its size or
+	// format. It starts again when it is of another picture or quality, or
+	// nothing draws. tunings are the uniforms that replaced tuned numbers
+	// of the text; once the build draws, applyTuning() writes new values
+	// into them. heard, if not null, hears whether it draws; a refusal goes
+	// to heard only, and the build before keeps drawing.
 	public void continuePlan(@NonNull Preparation preparation, float quality,
 			@NonNull Object picture, @NonNull List<Tuning> tunings,
 			@Nullable Tuning.Listener heard) {
@@ -277,9 +248,7 @@ public final class ShaderEngine {
 				preparation, 0, AS_PREPARED, picture, true));
 	}
 
-	// GL thread, when the host asks after a tuned value changed: writes
-	// it into the build that draws, so the next frame shows it. Nothing
-	// draws per frame for it.
+	// GL thread, after a tuned value changed; it costs nothing per frame.
 	public void applyTuning() {
 		var build = shaders.current();
 		if (build != null) {
@@ -289,19 +258,16 @@ public final class ShaderEngine {
 		}
 	}
 
-	// Any thread. Shows the pass of file full size instead of the output
-	// from the next frame on, or the output again for null: one drawn
-	// every frame, or a first frame that was drawn, from a build of any
-	// revision that has it; else the output. Nothing that runs changes,
+	// Any thread. Shows the pass of file full size instead of the output,
+	// when a build of any revision drew it (every frame, or as a first
+	// frame); else, and for null, the output. Nothing that runs changes,
 	// and thumbnails stay of the output.
 	public void showPass(@Nullable ProjectPath file) {
 		shown = file;
 		requestRender();
 	}
 
-	// Any thread. Pauses the picture at the frame drawn last, or lets it
-	// run on from there: see Playback. The host draws only on demand
-	// while paused.
+	// Any thread. See Playback. The host draws only on demand while paused.
 	public void setPaused(boolean paused) {
 		this.paused = paused;
 		if (!paused) {
@@ -310,8 +276,7 @@ public final class ShaderEngine {
 		requestRender();
 	}
 
-	// Any thread. While paused, draws the next frame, every pass
-	// advancing together, and moves the clock by one frame's time.
+	// Any thread. While paused, every pass advances one frame together.
 	public void step() {
 		if (paused) {
 			steps.incrementAndGet();
@@ -319,63 +284,55 @@ public final class ShaderEngine {
 		}
 	}
 
-	// Any thread. The host changed how often it asks for frames, as a
-	// frame rate limit does: the rate is measured again from the next
-	// frame, as after a new build, and told even when it is the same.
+	// Any thread, when the host changed how often it asks for frames: the
+	// rate is measured again, and told even when it is the same.
 	public void paceChanged() {
 		paceChanged.set(true);
 	}
 
-	// Any thread. Clears the histories and the clock: the first frames
-	// are drawn again and time and frame start at 0, without a build.
+	// Any thread. Clears the histories and the clock, without a build.
 	public void restart() {
 		restartAsked.set(true);
 		requestRender();
 	}
 
-	// Any thread. Shows the pass of fit mapped as it says, when it is the
-	// one on the screen, and maps its small picture the same way; null
-	// for none. Thumbnails are never fitted.
+	// Any thread. Maps the pass on the screen and its small picture when it
+	// is fit's file. Thumbnails are never fitted.
 	public void setFit(@Nullable Fit fit) {
 		this.fit = fit;
 		requestRender();
 	}
 
-	// Any thread. While watcher is not null, it hears small pictures of
-	// the passes; with null nothing of it costs anything: what made the
+	// Any thread. With null nothing of it costs anything: what made the
 	// pictures goes with the next frame.
 	public void watchPasses(@Nullable PassWatcher watcher) {
 		watching.set(watcher);
 		requestRender();
 	}
 
-	// Any thread. The passes of the build that draws, or none.
+	// Any thread.
 	@NonNull
 	public RunningPasses passes() {
 		return passes;
 	}
 
-	// Any thread. The runtime of the plan set with this owner while it is
-	// shown, or -1.
+	// Any thread. -1 unless the plan set with owner is shown.
 	public long getRuntimeNanos(@NonNull Object owner) {
 		return inputs.getRuntimeNanos(owner);
 	}
 
-	// Any thread. Builds the shader requested last again with this
-	// quality, or with it once it is prepared.
-	/**
-	 * Return whether the current context draws into rgba16f targets;
-	 * false before there is one. Any thread.
-	 */
+	// Any thread; false before there is a context.
 	public boolean drawsHalfFloat() {
 		return halfFloat;
 	}
 
-	/** Return the OpenGL ES major of the context, 0 before there is one. */
+	// The OpenGL ES major version; 0 before there is a context.
 	public int glesVersion() {
 		return glesVersion;
 	}
 
+	// Any thread. Builds the shader requested last again at this quality,
+	// or once it is prepared.
 	public void setQuality(float quality) {
 		shaders.offerChanged(offer -> new Offer(
 				offer.shader().withQuality(quality),
@@ -386,9 +343,8 @@ public final class ShaderEngine {
 				offer.continues()));
 	}
 
-	// Any thread. The brightest a pixel of the picture may be on the
-	// surface, of 255 (PictureLimit), reached at once or in the frames
-	// drawn over PictureLimit.FADE_NANOS. Thumbnails are never limited.
+	// Any thread. The brightest a pixel may be on the surface, of 255,
+	// at once or over PictureLimit.FADE_NANOS. Thumbnails are not limited.
 	public void limitPicture(int ceiling, boolean fade) {
 		limit = new Limit(ceiling / 255f, fade);
 	}
@@ -407,7 +363,7 @@ public final class ShaderEngine {
 		device.setCompileHint(hint);
 	}
 
-	// GL thread, for every new context of the given GLES major version.
+	// GL thread, for every new context.
 	public void onContextCreated(int version) {
 		device.disable(GLES20.GL_CULL_FACE);
 		device.disable(GLES20.GL_BLEND);
@@ -491,7 +447,6 @@ public final class ShaderEngine {
 			inputs.restart(now);
 			thumbnails.onFramesLost();
 		}
-		// The row of the table in Playback, in one place.
 		var draw = Playback.decide(paused, steps.get() > 0,
 				againAsked.getAndSet(false), inputs.restarted(),
 				build.needsFrame(), swap);
@@ -542,16 +497,14 @@ public final class ShaderEngine {
 		discardContextResources();
 	}
 
-	// After the host's view was detached. Like onContextLost(), and a plan
-	// still being prepared is dropped once it is set; thumbnail requests
-	// are answered with null, now and until onAttached().
+	// Like onContextLost(), when the view was detached. A plan still being
+	// prepared is dropped once set; thumbnails get null until onAttached().
 	public void onDetached() {
 		discardContextResources();
 		shaders.cancel();
 		answerThumbnails(thumbnails.close(), null);
 	}
 
-	// When the host's view is attached to its window.
 	public void onAttached() {
 		thumbnails.open();
 	}
@@ -564,8 +517,7 @@ public final class ShaderEngine {
 		inputs.postOffset(x, y);
 	}
 
-	// Any thread. Answered after a complete frame of the shader requested
-	// last, or with null once that shader will not draw.
+	// Any thread.
 	public void requestThumbnail(@NonNull ThumbnailCallback callback) {
 		if (!thumbnails.add(shaders.requested(), callback)) {
 			callback.onThumbnail(null);
@@ -577,8 +529,7 @@ public final class ShaderEngine {
 		}
 	}
 
-	// GL thread. Answers the thumbnail requests the frame drawn last can
-	// answer; the driver also calls it before the GL thread pauses.
+	// GL thread; the driver also calls it before the GL thread pauses.
 	public void answerThumbnails() {
 		var callbacks = thumbnails.take();
 		if (!callbacks.isEmpty()) {
@@ -594,8 +545,6 @@ public final class ShaderEngine {
 		}
 	}
 
-	// Whether a build began to draw, and whether it goes on from the one
-	// before.
 	@NonNull
 	private Playback.Swap swapInNewestShader() {
 		for (var revision = shaders.take();
@@ -610,7 +559,6 @@ public final class ShaderEngine {
 		}
 		var errors = new ArrayList<ProjectDiagnostic>();
 		next.upload(errors);
-		// A build of a tuning session goes on from the one that draws.
 		var drawing = shaders.current();
 		boolean continues = drawing != null &&
 				Objects.requireNonNull(shaders.nextRevision()).shader()
@@ -684,8 +632,7 @@ public final class ShaderEngine {
 		return continues ? Playback.Swap.CONTINUED : Playback.Swap.NEW;
 	}
 
-	// After a resize, the build drawing starts again with cleared targets
-	// unless none of them changes its size. Returns false when they keep
+	// After a resize. False when no target changed its size, so they keep
 	// what they hold.
 	private boolean createCurrentTargets() {
 		var build = shaders.current();
@@ -706,9 +653,8 @@ public final class ShaderEngine {
 		return true;
 	}
 
-	// The error state: a current build without targets can no longer
-	// draw, so it goes with its sources, and its thumbnail requests are
-	// answered with null.
+	// A current build without targets can no longer draw: it goes with its
+	// sources, and its thumbnail requests are answered with null.
 	private void endCurrentWithoutTargets() {
 		var build = shaders.current();
 		if (build != null && !build.hasTargets()) {
@@ -752,9 +698,7 @@ public final class ShaderEngine {
 		}
 	}
 
-	// Any thread. Whether diagnostic is one of the last report, and that
-	// is of a plan of owner (setPlan): so a report of an older plan
-	// that arrives late is told apart.
+	// Any thread, so a host tells a late report of an older plan apart.
 	public boolean reported(@Nullable Object owner,
 			@NonNull ProjectDiagnostic diagnostic) {
 		var last = reported;
@@ -796,17 +740,14 @@ public final class ShaderEngine {
 		runSources(null);
 	}
 
-	// GL thread. Nothing draws any more: as clearConfiguration(), and the
-	// host hears that no passes draw.
+	// GL thread. Nothing draws any more.
 	private void endPicture() {
 		clearConfiguration();
 		showPasses(RunningPasses.NONE);
 	}
 
-	// GL thread. Tells the watcher what the passes drew in the frame
-	// drawn last: four times a second, or now when the frame is one it
-	// has not seen, such as one drawn while paused; and lets the
-	// pictures go when no one watches.
+	// GL thread. fresh: the watcher has not seen this frame, such as one
+	// drawn while paused.
 	private void watch(@NonNull PlanRuntime build, long now,
 			boolean fresh) {
 		var watcher = watching.get();
@@ -842,7 +783,6 @@ public final class ShaderEngine {
 		}
 	}
 
-	// A step asked for, taken.
 	private boolean takeStep() {
 		for (int n; (n = steps.get()) > 0; ) {
 			if (steps.compareAndSet(n, n - 1)) {
@@ -859,7 +799,7 @@ public final class ShaderEngine {
 		}
 	}
 
-	// GL thread. What draws now, for a host that shows the passes.
+	// GL thread.
 	private void showPasses(@NonNull RunningPasses running) {
 		if (passes.equals(running)) {
 			return;
@@ -871,9 +811,8 @@ public final class ShaderEngine {
 		}
 	}
 
-	// The one place that decides which sources run: the ones the current
-	// shader reads, and none without one. A lost context, a detached
-	// view and a host in the background all end the current shader.
+	// The sources the current shader reads, or none. A lost context, a
+	// detached view and a host in the background all end the shader.
 	private void runSources(@Nullable PlanRuntime build) {
 		if (build == null) {
 			activeBuiltins = null;
@@ -900,7 +839,6 @@ public final class ShaderEngine {
 		told = null;
 	}
 
-	// Tells the listener a rate FrameRateReport said, if any.
 	private void tellRate(int fps) {
 		var listener = this.listener;
 		if (fps != FrameRateReport.NOTHING && listener != null) {
@@ -942,8 +880,7 @@ public final class ShaderEngine {
 		try {
 			return context.getDisplay();
 		} catch (UnsupportedOperationException e) {
-			// Fall through. Thrown when the context isn't associated
-			// with a display.
+			// Thrown when the context is not associated with a display.
 		}
 		DisplayManager displayManager = context.getSystemService(
 				DisplayManager.class);

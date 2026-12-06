@@ -130,8 +130,7 @@ public final class UniformDef {
 		return fitting(uniform) != null;
 	}
 
-	// The entry that writes uniform: this, its alternative, or null when
-	// the declaration fits neither.
+	// This, its alternative, or null when the declaration fits neither.
 	@Nullable
 	UniformDef fitting(@NonNull GlUniform uniform) {
 		if (fitsType(uniform)) {
