@@ -20,6 +20,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
@@ -745,7 +746,7 @@ public class LifecycleSequencesTest {
 
 	// Return the texts reloads replaced that are kept beside the journal.
 	private Set<String> putAside() {
-		Set<String> texts = new HashSet<>();
+		Set<String> texts = new TreeSet<>();
 		Journal journal = sessions(files).journal(id);
 		for (ProjectPath path : List.of(A, B)) {
 			for (Journal.Replaced replaced : journal.replaced(path)) {
@@ -768,7 +769,7 @@ public class LifecycleSequencesTest {
 	// now; the document is left as it was.
 	private static Set<String> reached(Document document,
 			Set<String> texts) {
-		Set<String> reached = new HashSet<>();
+		Set<String> reached = new TreeSet<>();
 		if (texts.isEmpty()) {
 			return reached;
 		}
@@ -814,7 +815,10 @@ public class LifecycleSequencesTest {
 		}
 	}
 
-	// One file of one project, from a fresh start.
+	// One file of one project, from a fresh start. Its texts are kept
+	// in sorted sets: a text may be megabytes, which a sorted set reads
+	// only up to where two differ, and a hash set all through at every
+	// look.
 	private final class World {
 		private final MemoryProjectFiles store = new MemoryProjectFiles();
 		// Every text the file had, in order; from floor on, those it had
@@ -824,13 +828,13 @@ public class LifecycleSequencesTest {
 		private final Set<Integer> saved = new HashSet<>();
 		// The texts a reload replaced since then, and every text a
 		// reload ever replaced.
-		private final Set<String> givenUp = new HashSet<>();
-		private final Set<String> replaced = new HashSet<>();
+		private final Set<String> givenUp = new TreeSet<>();
+		private final Set<String> replaced = new TreeSet<>();
 		// What reloads asked for since the project was opened would
 		// give, and the texts they were asked over: a reload the worker
 		// made is made, whether or not main heard of it.
-		private final Set<String> wanted = new HashSet<>();
-		private final Set<String> askedOver = new HashSet<>();
+		private final Set<String> wanted = new TreeSet<>();
+		private final Set<String> askedOver = new TreeSet<>();
 		// What the stored file held at first.
 		private final String stored;
 		// Whether a write failed since the project was opened.
@@ -839,15 +843,15 @@ public class LifecycleSequencesTest {
 		// process died, and that the document opened since could not be
 		// given while its files could not be read: it is to be there
 		// once they can.
-		private final Set<String> owed = new HashSet<>();
+		private final Set<String> owed = new TreeSet<>();
 		// What the user held when the process died that an opening
 		// with files that could not be read did not show: one of these
 		// is to be found once they can, as the text of the file, by
 		// undo, in a journal or kept beside one.
-		private final Set<String> hidden = new HashSet<>();
+		private final Set<String> hidden = new TreeSet<>();
 		// What the user held at such an opening: any of it may be what
 		// opens once the files can be read.
-		private final Set<String> later = new HashSet<>();
+		private final Set<String> later = new TreeSet<>();
 		// Whether this is the last opening, with files that can be read.
 		private boolean ending;
 		// Whether another app deleted the file, and the user asked for
@@ -877,7 +881,7 @@ public class LifecycleSequencesTest {
 		// user chose to keep their edits over, as they saw them.
 		private String theirs;
 		private final Map<String, String> written = new java.util.HashMap<>();
-		private final Set<String> kept = new HashSet<>();
+		private final Set<String> kept = new TreeSet<>();
 		private final Start start;
 		private final File[] failing;
 		// Whether everything close asked for could be written so far.
@@ -1393,14 +1397,14 @@ public class LifecycleSequencesTest {
 		// The process dies; what was not written is gone. Open again
 		// and compare what is there with what may be.
 		private void die(String sequence) {
-			Set<String> may = new HashSet<>(texts.subList(floor,
+			Set<String> may = new TreeSet<>(texts.subList(floor,
 					texts.size()));
 			may.addAll(givenUp);
-			Set<String> held = new HashSet<>(may);
+			Set<String> held = new TreeSet<>(may);
 			// What an opening before could not show may be shown now.
 			may.addAll(later);
 			// What the files hold of it, now that the process is dead.
-			Set<String> onDisk = new HashSet<>(putAside());
+			Set<String> onDisk = new TreeSet<>(putAside());
 			onDisk.add(String.valueOf(journaled(A)));
 			onDisk.add(String.valueOf(journaled(B)));
 			onDisk.retainAll(held);
@@ -1412,8 +1416,8 @@ public class LifecycleSequencesTest {
 			if (document != null) {
 				owed.addAll(reached(document, replaced));
 			}
-			Set<String> wanted = new HashSet<>(this.wanted);
-			Set<String> askedOver = new HashSet<>(this.askedOver);
+			Set<String> wanted = new TreeSet<>(this.wanted);
+			Set<String> askedOver = new TreeSet<>(this.askedOver);
 			boolean opened = !start.moves();
 			if (start.moves()) {
 				opened = moved(sequence, may);
@@ -1429,11 +1433,11 @@ public class LifecycleSequencesTest {
 					: null;
 			if (!whole) {
 				later.addAll(held);
-				if (!held.contains(shown)) {
+				if (shown == null || !held.contains(shown)) {
 					hidden.addAll(onDisk);
 				}
 			} else if (!hidden.isEmpty()) {
-				Set<String> there = new HashSet<>(putAside());
+				Set<String> there = new TreeSet<>(putAside());
 				there.add(String.valueOf(journaled(A)));
 				there.add(String.valueOf(journaled(B)));
 				if (document != null) {
