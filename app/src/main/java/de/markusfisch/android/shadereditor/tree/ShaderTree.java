@@ -32,6 +32,9 @@ public final class ShaderTree {
 	// a piece costs some 700 bytes besides its tokens, so a file of
 	// short items read one piece each takes ten times its tokens' heap.
 	static final int MINIMUM = 64;
+	// A text of more raw tokens gets no tree, so that a tree stays
+	// under some 5 MB of heap: about 11,000 lines of code.
+	static final int LARGEST = 100_000;
 	// The most compiled tokens of a value and of a call that are read
 	// as an expression, so that reading one costs little however long
 	// it is. Completion types only the arguments of a call before the
@@ -50,6 +53,9 @@ public final class ShaderTree {
 	// Its edits read with it too, so a tree read with none in a test
 	// keeps today's cuts.
 	final int minimum;
+	// Whether the text had more than LARGEST raw tokens: the tree is
+	// that of no text.
+	private final boolean large;
 	// What must be left of the budget for the pieces from each on to
 	// be read as they are: more than there is if one had too little.
 	// And what was left of it for each.
@@ -59,13 +65,14 @@ public final class ShaderTree {
 	private Meanings means;
 
 	private ShaderTree(String text, Symbols symbols, List<Piece> pieces,
-			int reused, int openConditionals, int minimum) {
+			int reused, int openConditionals, int minimum, boolean large) {
 		this.text = text;
 		this.symbols = symbols;
 		this.pieces = pieces.toArray(new Piece[0]);
 		this.reused = reused;
 		this.openConditionals = openConditionals;
 		this.minimum = minimum;
+		this.large = large;
 		starts = new int[this.pieces.length + 1];
 		for (int i = 0; i < this.pieces.length; ++i) {
 			starts[i + 1] = starts[i] + this.pieces[i].length;
@@ -257,9 +264,13 @@ public final class ShaderTree {
 
 	/**
 	 * Whether main is defined with a body where the text is compiled, or
-	 * an arm only a driver decides may declare it (the driver says).
+	 * an arm only a driver decides may declare it (the driver says); or
+	 * the text was too large to read, and the compiler says.
 	 */
 	public boolean definesMain() {
+		if (large) {
+			return true;
+		}
 		for (Piece piece : pieces) {
 			CompiledTokens tokens = piece.tokens;
 			Names names = piece.names;
@@ -1143,6 +1154,29 @@ public final class ShaderTree {
 		}
 	}
 
+	/** Whether the text had more than about 100,000 tokens: see {@link #read}. */
+	public boolean large() {
+		return large;
+	}
+
+	/**
+	 * Whether read would find text too large, as it counts, but without
+	 * keeping its tokens.
+	 */
+	public static boolean large(CharSequence text) {
+		RawTokens raw = new RawTokens();
+		Lexer lexer = new Lexer(text.toString(), 0, new Symbols(), raw);
+		int count = 0;
+		while (lexer.next() && ++count <= LARGEST) {
+			raw.truncate(0);
+		}
+		return count > LARGEST;
+	}
+
+	/**
+	 * The tree of text; that of no text if it has more than about
+	 * 100,000 tokens, but for {@link #definesMain}.
+	 */
 	public static ShaderTree read(CharSequence text) {
 		return read(text, MINIMUM);
 	}
@@ -1160,7 +1194,7 @@ public final class ShaderTree {
 			int newEnd) {
 		// A table of symbols never forgets a spelling; when it holds
 		// far more than the text, start over with a new one.
-		return symbols.characters() > 4 * text.length() + SYMBOLS_SLACK
+		return large || symbols.characters() > 4 * text.length() + SYMBOLS_SLACK
 				? read(text, minimum)
 				: read(text.toString(), symbols, this, start, oldEnd, newEnd,
 						minimum);
@@ -1198,6 +1232,9 @@ public final class ShaderTree {
 		int reused = 0;
 		int budget = Preprocessor.BUDGET;
 		int at = 0;
+		// Raw tokens read and taken over. The last piece is read, or
+		// taken over with the rest, where the count is checked.
+		int count = 0;
 		do {
 			// Where this place was in the old text, if it is outside
 			// what changed.
@@ -1231,11 +1268,14 @@ public final class ShaderTree {
 							// Behind what changed, and the directives
 							// have set up what they had: from here on
 							// the old tree is the tree.
-							pieces.addAll(Arrays.asList(old.pieces).subList(
-									passed, old.pieces.length));
-							return new ShaderTree(text, symbols, pieces, reused +
+							for (int k = passed; k < old.pieces.length; ++k) {
+								count += old.pieces[k].raw.size;
+								pieces.add(old.pieces[k]);
+							}
+							return count > LARGEST ? large(minimum)
+									: new ShaderTree(text, symbols, pieces, reused +
 									old.pieces.length - passed, old.openConditionals,
-									minimum);
+									minimum, false);
 						}
 						piece = candidate;
 						oldEnv.pass(piece);
@@ -1246,19 +1286,31 @@ public final class ShaderTree {
 			}
 			if (piece == null) {
 				piece = readPiece(text, at, symbols, env, budget, minimum,
-						old, newEnd, delta);
+						old, newEnd, delta, LARGEST - count);
+				if (piece == null) {
+					return large(minimum);
+				}
 				for (Macro macro : piece.definitions) {
 					touched.add(macro.name());
 				}
 			} else {
 				env.pass(piece);
 			}
+			count += piece.raw.size;
 			pieces.add(piece);
 			budget -= piece.cost;
 			at += piece.length;
 		} while (at < length);
 		return new ShaderTree(text, symbols, pieces, reused, env.open,
-				minimum);
+				minimum, false);
+	}
+
+	// The tree of a text too large to read: that of no text, which an
+	// edit does not read on from.
+	private static ShaderTree large(int minimum) {
+		ShaderTree none = read("", minimum);
+		return new ShaderTree("", none.symbols, Arrays.asList(none.pieces), 0,
+				0, minimum, true);
 	}
 
 	// Whether every macro that either reading has defined or undefined
@@ -1283,10 +1335,11 @@ public final class ShaderTree {
 
 	// Reads the piece that starts at a place: the items up to the first
 	// place where the parser has read whole items and looked at
-	// nothing behind what was compiled, or to the end of the text.
+	// nothing behind what was compiled, or to the end of the text. Null
+	// if it would have more than most raw tokens.
 	private static Piece readPiece(String text, int at, Symbols symbols,
 			Environment env, int budget, int minimum, ShaderTree old,
-			int newEnd, int delta) {
+			int newEnd, int delta, int most) {
 		int versionBefore = env.version;
 		byte[] before = env.conditionals();
 		RawTokens raw = new RawTokens();
@@ -1295,6 +1348,7 @@ public final class ShaderTree {
 		Preprocessor preprocessor = new Preprocessor(lexer, raw, tokens, env,
 				symbols);
 		preprocessor.budget = budget;
+		preprocessor.mostRaw = most;
 		// Tokens are parsed where an item may end, and at the latest
 		// every STRIDE tokens, since in a block whose brace is not
 		// closed no item seems to end. Many tokens are parsed again
@@ -1304,6 +1358,9 @@ public final class ShaderTree {
 		while (true) {
 			preprocessor.stopAt = Math.max(enough, tokens.size + STRIDE);
 			boolean more = preprocessor.run();
+			if (raw.size > most) {
+				return null;
+			}
 			if (more && (tokens.size < enough || !ends(tokens.size, minimum,
 					old, at + raw.end[preprocessor.read() - 1], newEnd, delta))) {
 				continue;

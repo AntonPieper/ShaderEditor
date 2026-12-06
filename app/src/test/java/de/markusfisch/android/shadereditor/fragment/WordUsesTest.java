@@ -10,6 +10,7 @@ import org.junit.Test;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -54,6 +55,28 @@ public class WordUsesTest {
 			"\tgl_FragColor = vec4(disc(p) + radius + edge);\n" +
 			"}\n";
 	private static final Set<String> UNIFORMS = Set.of("time", "resolution");
+
+	// In a file too large for a tree no name is looked up: the editor's
+	// analysis says so of the file shown, and Uses names a file of the
+	// folder that writes the word, before it looks for a place.
+	@Test
+	public void aFileTooLargeForATreeIsToldAndNotSearched() {
+		String big = "float wave;\n".repeat(34_000);
+		assertTrue(GlslSyntax.tree(Analysis.of(GlslSyntax.INSTANCE,
+				Text.of(big), 0, null).reading()).large());
+		String under = "float wave;\n".repeat(33_000);
+		assertFalse(GlslSyntax.tree(Analysis.of(GlslSyntax.INSTANCE,
+				Text.of(under), 0, null).reading()).large());
+		Map<String, Text> texts = new LinkedHashMap<>();
+		texts.put("main.frag", Text.of(MAIN));
+		texts.put("lib.glsl", Text.of(LIB));
+		texts.put("big.glsl", Text.of(big));
+		assertEquals("big.glsl", WordUses.tooLarge(texts, "wave"));
+		// Not where it does not write the word, nor under the count.
+		assertNull(WordUses.tooLarge(texts, "sdCircle"));
+		texts.put("big.glsl", Text.of(under));
+		assertNull(WordUses.tooLarge(texts, "wave"));
+	}
 
 	@Test
 	public void renamesEveryFileAndOneUndoTakesAllBack() {
