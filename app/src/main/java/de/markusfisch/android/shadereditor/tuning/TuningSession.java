@@ -691,7 +691,8 @@ public final class TuningSession {
 			}
 			if (n.uniform != null) {
 				parts.add(new TunedPreparation.Replacement(path, n.from, n.to,
-						"(" + n.uniform.name() + ")"));
+						(n.place.joined() ? " (" : "(") + n.uniform.name() +
+								")"));
 				uniforms.add(n.uniform);
 				// Each is read again: a text build can turn an arm.
 				literals.add(literal(n));

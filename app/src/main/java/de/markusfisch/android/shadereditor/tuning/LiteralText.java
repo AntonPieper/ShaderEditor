@@ -136,18 +136,20 @@ public final class LiteralText {
 		String digits = withoutSuffix(literal);
 		String suffix = suffix(literal);
 		// Never fewer than the value has: no digit of it is rounded away.
-		int stepScale = Math.max(Math.max(0, step.stripTrailingZeros()
-				.scale()), value.stripTrailingZeros().scale());
-		if (exponentAt(digits) > -1) {
-			int exponent = exponent(literal);
-			BigDecimal mantissa = value.movePointLeft(exponent);
-			int decimals = Math.max(decimals(literal),
-					Math.max(0, stepScale + exponent));
-			String e = digits.substring(exponentAt(digits), exponentAt(digits) + 1);
-			return plain(mantissa, decimals, mantissa(digits)) + e + exponent +
-					suffix;
+		// Zero has none, and would give 1e3 at a step of 100 a 0.000e3.
+		int scale = step.stripTrailingZeros().scale();
+		if (value.signum() != 0) {
+			scale = Math.max(scale, value.stripTrailingZeros().scale());
 		}
-		int decimals = Math.max(decimals(literal), stepScale);
+		int e = exponentAt(digits);
+		if (e > -1) {
+			BigDecimal mantissa = value.movePointLeft(exponent(literal));
+			int decimals = Math.max(decimals(literal),
+					scale + exponent(literal));
+			return plain(mantissa, decimals, mantissa(digits)) +
+					digits.substring(e) + suffix;
+		}
+		int decimals = Math.max(decimals(literal), scale);
 		return plain(value, decimals, digits) + suffix;
 	}
 

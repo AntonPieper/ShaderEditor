@@ -5,7 +5,6 @@ import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.content.res.ColorStateList;
-import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Color;
@@ -1200,9 +1199,12 @@ public final class PassesSheet {
 					? 0
 					: error ? R.drawable.ic_error_small : R.drawable.ic_warning_small,
 					0, 0, 0);
+			// A row kept over builds loses the red once its error is fixed.
 			if (error) {
 				line.setTextColor(MaterialColors.getColor(line,
 						androidx.appcompat.R.attr.colorError));
+			} else {
+				line.setTextColor(activity.getColorStateList(R.color.pass_line));
 			}
 			boolean grown = row.file().equals(state.shown);
 			String shown = grown && facts != null

@@ -111,6 +111,21 @@ public class LiteralTextTest {
 				Tuning.Type.INT));
 	}
 
+	// Review 8, Do 2: an exponent's mantissa takes the decimals the
+	// step needs, and the exponent stays as written.
+	@Test
+	public void anExponentKeepsItsMantissaAndSpelling() {
+		assertEquals("1.1e3", write("1e3", "1100", "100"));
+		assertEquals("0.9e3", write("1e3", "900", "100"));
+		assertEquals("2e3", write("1e3", "2000", "1000"));
+		assertEquals("0.0e3", write("1e3", "0", "100"));
+		assertEquals("2.6e2", write("2.5e2", "260", "10"));
+		assertEquals("1.1e+3", write("1e+3", "1100", "100"));
+		assertEquals("1.1E-2", write("1E-2", "0.011", "0.001"));
+		assertEquals("-1.4e-3", write("1.5e-3", "-0.0014", "0.0001"));
+		assertEquals("1.1e3f", write("1e3f", "1100", "100"));
+	}
+
 	private static String write(String literal, String value, String step) {
 		return LiteralText.write(literal, new BigDecimal(value),
 				new BigDecimal(step));
