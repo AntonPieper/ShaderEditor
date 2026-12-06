@@ -12,8 +12,8 @@ import java.util.List;
  * view's own middle ellipsis splits a name. Two names that differ only
  * at their end stay apart, and what the file is can still be seen.
  * The ending is never cut while one character of the start fits
- * beside it. A folder in front, as in "textures/noise.png" under
- * Running, or "Sketches / textures", shrinks first. Nothing is cut
+ * beside it. A folder in front, as in "textures/noise.png" in the
+ * passes sheet, or "Sketches / textures", shrinks first. Nothing is cut
  * between the parts of one character, an emoji or a letter with its
  * marks. Rows, the toolbar's title, the image sheet and the New sheet
  * cut names by this one rule.

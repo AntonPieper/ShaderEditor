@@ -71,7 +71,7 @@ import de.markusfisch.android.shadereditor.graphics.OldPlaceholder;
 import de.markusfisch.android.shadereditor.adapter.NavigationAdapter;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.editor.Document;
-import de.markusfisch.android.shadereditor.navigation.FolderListing;
+import de.markusfisch.android.shadereditor.navigation.Face;
 import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
@@ -797,6 +797,19 @@ public class NavigationDrawer implements ShaderList {
 		}
 	}
 
+	/**
+	 * Show the image at path in the folder open in its sheet, as a tap
+	 * on its row does, also while the drawer is closed.
+	 */
+	public void showImage(@NonNull ProjectPath path) {
+		if (folder != null) {
+			String key = path.toString();
+			showImage(Item.Place.file(folder.key(), key).level(), new Row(key,
+					Row.Kind.IMAGE, Face.of(Row.Kind.IMAGE, key, null), key,
+					null, 0, null, Set.of(), Set.of()));
+		}
+	}
+
 	// The image of row in the folder of level, in its sheet. Its read
 	// stops when the sheet goes.
 	private void showImage(@NonNull Level level, @NonNull Row row) {
@@ -1292,9 +1305,7 @@ public class NavigationDrawer implements ShaderList {
 						: activity.getString(R.string.library_moving));
 			}
 			case MORE -> {
-				if (folder != null && FolderListing.ALL_RUNNING.equals(key)) {
-					folder.showAllRunning();
-				} else if (folder != null) {
+				if (folder != null) {
 					folder.more(level);
 				}
 			}

@@ -33,7 +33,6 @@ import de.markusfisch.android.shadereditor.navigation.Recent;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.Source;
 import de.markusfisch.android.shadereditor.navigation.Tap;
-import de.markusfisch.android.shadereditor.project.FileRole;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -140,10 +139,6 @@ final class FolderSource {
 	}
 
 	private final Map<String, Ordered> readmes = new HashMap<>();
-	// The paths whose pictures were asked for beside a listing, for the
-	// Running section, and whether it shows all of its files.
-	private final Set<String> asked = new HashSet<>();
-	private boolean allRunning;
 	// The paths of the folders that can be changed.
 	private final Set<String> writable = new HashSet<>();
 	private String name;
@@ -210,7 +205,7 @@ final class FolderSource {
 
 	/**
 	 * The names in the folder that holds path, as far as it was read;
-	 * a row of Running may not be in the folder it is listed in.
+	 * a row under "Not in this folder" is not in the folder it is listed in.
 	 */
 	@NonNull
 	List<String> namesBeside(@NonNull ProjectPath path) {
@@ -289,7 +284,7 @@ final class FolderSource {
 			}
 
 			// A row acts in its own folder, which is another for a file
-			// under Running.
+			// not in this folder.
 			@Override
 			public void act(Row row, Row.Action action) {
 				actor.act(FolderSource.this, row.kind() == Row.Kind.MORE
@@ -298,12 +293,6 @@ final class FolderSource {
 						action);
 			}
 		};
-	}
-
-	/** The Running section shows all of its files. */
-	void showAllRunning() {
-		allRunning = true;
-		changed.run();
 	}
 
 	void more(@NonNull Level level) {
@@ -330,9 +319,6 @@ final class FolderSource {
 	 * a rename, showing what was read until then.
 	 */
 	void reread(@NonNull Level level) {
-		// A rename tells this once its pictures followed; the listing at
-		// the rename asked for Running's under the new paths before.
-		asked.clear();
 		String path = path(level);
 		Reading reading = readings.get(path);
 		if (reading == null) {
@@ -441,7 +427,6 @@ final class FolderSource {
 		List<OpenProject.Used> used = runs != null && project.reads(runs)
 				? project.used()
 				: List.of();
-		readPictures(used);
 		// What the root's manifest says: what it runs, or why not.
 		String manifestLine = manifest == null
 				? null
@@ -459,7 +444,7 @@ final class FolderSource {
 				new FolderListing.Facts(level, order, reading, pictures,
 						wallpaper, manifestLine, defaultShader, ordered != null
 								? ordered.sections()
-								: List.of(), used, allRunning, running(),
+								: List.of(), used, running(),
 						this::runs, !file && writable.contains(path),
 						writableRead(), unsaved(), outside(), gone()), words);
 		// A folder that cannot be changed, such as the examples, says
@@ -488,39 +473,6 @@ final class FolderSource {
 		return decoration != null
 				? decoration.decorate(level, listing)
 				: listing;
-	}
-
-	// The pictures of the files under Running that are outside the
-	// folders read: read once each, off the main thread.
-	private void readPictures(@NonNull List<OpenProject.Used> used) {
-		List<ProjectPath> paths = new ArrayList<>();
-		for (OpenProject.Used file : used) {
-			if (!file.image() && asked.add(file.path().toString())) {
-				paths.add(file.path());
-			}
-		}
-		if (paths.isEmpty()) {
-			return;
-		}
-		try {
-			listings.execute(() -> {
-				Map<String, byte[]> read = new HashMap<>();
-				for (ProjectPath path : paths) {
-					byte[] png = looks.picture(path);
-					if (png != null) {
-						read.put(path.toString(), png);
-					}
-				}
-				handler.post(() -> {
-					if (!closed && !read.isEmpty()) {
-						pictures.putAll(read);
-						changed.run();
-					}
-				});
-			});
-		} catch (RejectedExecutionException e) {
-			// Closed.
-		}
 	}
 
 	// What is known of whether the file at key, named name, can run: a
@@ -827,11 +779,6 @@ final class FolderSource {
 	private static FolderListing.Words words(@NonNull Context context) {
 		return new FolderListing.Words() {
 			@Override
-			public String running(String shader) {
-				return context.getString(R.string.nav_running_shader, shader);
-			}
-
-			@Override
 			public String allFiles() {
 				return context.getString(R.string.nav_all_files);
 			}
@@ -854,26 +801,6 @@ final class FolderSource {
 			@Override
 			public String shownOf() {
 				return context.getString(R.string.nav_shown_of);
-			}
-
-			@Override
-			public String showAllRunning(int count) {
-				return context.getString(R.string.nav_running_show_all,
-						count);
-			}
-
-			@Override
-			public String role(FileRole.Kind kind, String of) {
-				return switch (kind) {
-					case RUNS -> context.getString(R.string.nav_role_runs);
-					case PASS -> context.getString(R.string.nav_role_pass);
-					case FIRST_FRAME -> context.getString(
-							R.string.nav_role_first_frame, of);
-					case INCLUDE -> context.getString(
-							R.string.nav_role_include, of);
-					case TEXTURE -> context.getString(
-							R.string.nav_role_texture, of);
-				};
 			}
 
 			@Override

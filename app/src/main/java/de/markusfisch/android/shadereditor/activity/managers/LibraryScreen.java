@@ -351,6 +351,26 @@ public final class LibraryScreen implements ShaderScreen {
 						editorFragment.showErrors();
 					}
 
+					@NonNull
+					@Override
+					public List<OpenProject.Used> reads() {
+						ProjectFile file = files.file();
+						OpenProject project = file != null
+								? file.getProject()
+								: null;
+						ProjectPath runs = project != null
+								? project.running()
+								: null;
+						return runs != null && project.reads(runs)
+								? project.used()
+								: List.of();
+					}
+
+					@Override
+					public void showImage(@NonNull ProjectPath path) {
+						drawer.showImage(path);
+					}
+
 					@Override
 					public void opening() {
 						// The sheet would lie over the bar: the number is kept, as Done keeps

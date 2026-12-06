@@ -101,7 +101,8 @@
 		android:minHeight="48dp"
 		android:visibility="gone" />
 
-	<!-- The passes: not shown for a shader of one pass. -->
+	<!-- The passes, then what the shader also reads: not shown for a
+		shader of one pass that reads nothing else. -->
 	<View
 		android:id="@+id/passes_divider"
 		android:layout_width="match_parent"
@@ -115,10 +116,23 @@
 		android:layout_height="0dp"
 		android:layout_weight="1">
 
-		<de.markusfisch.android.shadereditor.widget.PassList
-			android:id="@+id/passes_list"
+		<LinearLayout
 			android:layout_width="match_parent"
-			android:layout_height="wrap_content" />
+			android:layout_height="wrap_content"
+			android:orientation="vertical">
+
+			<de.markusfisch.android.shadereditor.widget.PassList
+				android:id="@+id/passes_list"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content" />
+
+			<!-- Its includes and textures, as the drawer's rows. -->
+			<LinearLayout
+				android:id="@+id/passes_also"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:orientation="vertical" />
+		</LinearLayout>
 	</androidx.core.widget.NestedScrollView>
 
 	<!-- Only while a badge or a dashed line is on screen. -->
