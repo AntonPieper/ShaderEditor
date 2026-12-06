@@ -22,29 +22,19 @@ import androidx.lifecycle.LifecycleRegistry;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.Executor;
-import java.util.concurrent.Executors;
 
-import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.database.DataRecords;
 import de.markusfisch.android.shadereditor.database.DataSource;
 import de.markusfisch.android.shadereditor.database.Database;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
-import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.preference.Preferences;
-import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
-import de.markusfisch.android.shadereditor.project.ProjectLimits;
-import de.markusfisch.android.shadereditor.project.WallpaperSnapshots;
 import de.markusfisch.android.shadereditor.receiver.BatteryLevelReceiver;
 import de.markusfisch.android.shadereditor.widget.ShaderView;
 
 public class ShaderWallpaperService extends WallpaperService {
 	private static final String TAG = "ShaderWallpaper";
-	// Reads an installed snapshot off the main thread.
-	private static final Executor LOADER =
-			Executors.newSingleThreadExecutor();
 
 	private static final Set<ShaderWallpaperEngine> engines = new HashSet<>();
 
@@ -84,15 +74,14 @@ public class ShaderWallpaperService extends WallpaperService {
 
 	private class ShaderWallpaperEngine
 			extends Engine
-			implements SharedPreferences.OnSharedPreferenceChangeListener, LifecycleOwner {
+			implements SharedPreferences.OnSharedPreferenceChangeListener, LifecycleOwner,
+			WallpaperSnapshotLoader.Host {
 		private final LifecycleRegistry lifecycle = new LifecycleRegistry(this);
 		private final Handler mainHandler = new Handler(Looper.getMainLooper());
+		private final WallpaperSnapshotLoader snapshots =
+				new WallpaperSnapshotLoader(ShaderWallpaperService.this, this);
 		private ShaderWallpaperView view;
 		private long runtimeShaderId;
-		// Whether an installed snapshot is shown, and the last time one
-		// was looked for.
-		private boolean snapshotShown;
-		private int snapshotRequest;
 		// GL thread only.
 		private String shownDiagnostics = "";
 
@@ -198,9 +187,16 @@ public class ShaderWallpaperService extends WallpaperService {
 			}
 		}
 
+		@Nullable
+		@Override
+		public ShaderView view() {
+			return view;
+		}
+
 		// Saves the runtime of the shader set last while it is shown.
-		private void saveRuntime() {
-			if (view == null || isPreview() || snapshotShown) {
+		@Override
+		public void saveRuntime() {
+			if (view == null || isPreview() || snapshots.isShown()) {
 				return;
 			}
 			long nanos = view.getRuntimeNanos();
@@ -210,77 +206,18 @@ public class ShaderWallpaperService extends WallpaperService {
 			}
 		}
 
-		// A wallpaper that was set from a file shows the snapshot
-		// installed for it; any other the shader of the database.
 		private void setShader() {
-			if (view == null ||
-					!getResources().getBoolean(R.bool.project_mode)) {
-				setDatabaseShader();
+			if (view != null && snapshots.load()) {
 				return;
 			}
-			int request = ++snapshotRequest;
-			LOADER.execute(() -> {
-				// Where the files are is read from the disk too.
-				WallpaperSnapshots snapshots = WallpaperSnapshots.of(
-						getFilesDir());
-				WallpaperSnapshots.Snapshot first = snapshots.current();
-				Preparation prepared = prepare(first);
-				if (first != null && prepared.plan() == null) {
-					// Its files may have gone while they were read,
-					// because another was installed: that one, then.
-					first = snapshots.current();
-					prepared = prepare(first);
-				}
-				WallpaperSnapshots.Snapshot snapshot = first;
-				Preparation preparation = prepared;
-				// Without a snapshot, the shader of the database, read
-				// here as well.
-				DataRecords.Shader shader = snapshot == null
-						? getWallpaperShader()
-						: null;
-				mainHandler.post(() -> {
-					if (view == null || request != snapshotRequest) {
-						return;
-					} else if (snapshot == null) {
-						setDatabaseShader(shader);
-					} else if (preparation.plan() == null) {
-						// What is shown stays; a build that failed
-						// is never what the wallpaper is set to.
-						String text = WallpaperDiagnostics.text(
-								preparation.diagnostics());
-						Log.e(TAG, "snapshot: " + text);
-						if (!text.isEmpty()) {
-							Toast.makeText(ShaderWallpaperService.this,
-									text, Toast.LENGTH_LONG).show();
-						}
-					} else {
-						saveRuntime();
-						snapshotShown = true;
-						view.setPlan(preparation, snapshot.quality());
-						view.setFrameRateLimit(snapshot.frameRateLimit());
-					}
-				});
-			});
-		}
-
-		// LOADER thread. Null when there is no snapshot.
-		@Nullable
-		private Preparation prepare(
-				@Nullable WallpaperSnapshots.Snapshot snapshot) {
-			return snapshot != null
-					? Preparation.prepare(snapshot.files(), snapshot.entry(),
-							ProjectLimits.DEFAULT, UniformTable.builtins())
-					: null;
-		}
-
-		private void setDatabaseShader() {
 			setDatabaseShader(getWallpaperShader());
 		}
 
-		private void setDatabaseShader(@Nullable DataRecords.Shader shader) {
+		@Override
+		public void setDatabaseShader(@Nullable DataRecords.Shader shader) {
 			if (view != null && shader != null) {
 				saveRuntime();
-				snapshotShown = false;
+				snapshots.onDatabaseShader();
 				runtimeShaderId = ShaderEditorApp.preferences.getWallpaperShader();
 				// Only a file of the library keeps a limit.
 				view.setFrameRateLimit(0);
@@ -316,7 +253,8 @@ public class ShaderWallpaperService extends WallpaperService {
 		}
 
 		@Nullable
-		private DataRecords.Shader getWallpaperShader() {
+		@Override
+		public DataRecords.Shader getWallpaperShader() {
 			DataSource dataSource = Database.getInstance(
 					ShaderWallpaperService.this).getDataSource();
 

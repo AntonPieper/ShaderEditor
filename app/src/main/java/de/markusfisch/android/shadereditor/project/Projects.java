@@ -398,7 +398,7 @@ public final class Projects {
 				DatabaseProjectFiles files = DatabaseProjectFiles.convert(
 						database.texture, text, ProjectLimits.DEFAULT,
 						reserved);
-				KeptText.Kept kept = files.kept();
+				KeptText.Kept kept = KeptText.of(text, files.conversion());
 				return library().add(title, untitled,
 						new LibraryMove.Converted(files.conversion(),
 								kept.shader(), kept.loss(), files, picture),

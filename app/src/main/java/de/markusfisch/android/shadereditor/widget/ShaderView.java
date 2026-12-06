@@ -393,6 +393,7 @@ public class ShaderView extends GLSurfaceView {
 	private void init(Context context, int renderMode) {
 		engine = new ShaderEngine(new ContextEngineHost(context));
 		engine.setRenderRequester(this::requestRender);
+		engine.setCompileHint(new MissingSemicolonHint());
 
 		// On some devices it's important to setEGLContextClientVersion()
 		// even if the docs say it's not used when setEGLContextFactory()

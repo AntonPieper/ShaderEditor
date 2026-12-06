@@ -1,0 +1,133 @@
+package de.markusfisch.android.shadereditor.service;
+
+import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Log;
+import android.widget.Toast;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
+
+import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.database.DataRecords;
+import de.markusfisch.android.shadereditor.opengl.UniformTable;
+import de.markusfisch.android.shadereditor.project.Preparation;
+import de.markusfisch.android.shadereditor.project.ProjectLimits;
+import de.markusfisch.android.shadereditor.project.WallpaperSnapshots;
+import de.markusfisch.android.shadereditor.widget.ShaderView;
+
+// A wallpaper that was set from a file shows the snapshot installed for
+// it; any other the shader of the database.
+final class WallpaperSnapshotLoader {
+	interface Host {
+		// Null once the wallpaper is gone.
+		@Nullable
+		ShaderView view();
+
+		// Off the main thread.
+		@Nullable
+		DataRecords.Shader getWallpaperShader();
+
+		void setDatabaseShader(@Nullable DataRecords.Shader shader);
+
+		// Before another shader is shown.
+		void saveRuntime();
+	}
+
+	private static final String TAG = "ShaderWallpaper";
+	// Reads an installed snapshot off the main thread.
+	private static final Executor LOADER =
+			Executors.newSingleThreadExecutor();
+
+	private final Handler mainHandler = new Handler(Looper.getMainLooper());
+	@NonNull
+	private final Context context;
+	@NonNull
+	private final Host host;
+	// Whether an installed snapshot is shown, and the last time one was
+	// looked for.
+	private boolean shown;
+	private int request;
+
+	WallpaperSnapshotLoader(@NonNull Context context, @NonNull Host host) {
+		this.context = context;
+		this.host = host;
+	}
+
+	// Whether a snapshot is shown, whose runtime is not saved.
+	boolean isShown() {
+		return shown;
+	}
+
+	// When the shader of the database is shown.
+	void onDatabaseShader() {
+		shown = false;
+	}
+
+	// Looks for the installed snapshot, and shows it or the shader of the
+	// database. False when this app installs none.
+	boolean load() {
+		if (!context.getResources().getBoolean(R.bool.project_mode)) {
+			return false;
+		}
+		int request = ++this.request;
+		LOADER.execute(() -> {
+			// Where the files are is read from the disk too.
+			WallpaperSnapshots snapshots = WallpaperSnapshots.of(
+					context.getFilesDir());
+			WallpaperSnapshots.Snapshot first = snapshots.current();
+			Preparation prepared = prepare(first);
+			if (first != null && prepared.plan() == null) {
+				// Its files may have gone while they were read,
+				// because another was installed: that one, then.
+				first = snapshots.current();
+				prepared = prepare(first);
+			}
+			WallpaperSnapshots.Snapshot snapshot = first;
+			Preparation preparation = prepared;
+			// Without a snapshot, the shader of the database, read
+			// here as well.
+			DataRecords.Shader shader = snapshot == null
+					? host.getWallpaperShader()
+					: null;
+			mainHandler.post(() -> {
+				ShaderView view = host.view();
+				if (view == null || request != this.request) {
+					return;
+				} else if (snapshot == null) {
+					host.setDatabaseShader(shader);
+				} else if (preparation.plan() == null) {
+					// What is shown stays; a build that failed
+					// is never what the wallpaper is set to.
+					String text = WallpaperDiagnostics.text(
+							preparation.diagnostics());
+					Log.e(TAG, "snapshot: " + text);
+					if (!text.isEmpty()) {
+						Toast.makeText(context, text, Toast.LENGTH_LONG)
+								.show();
+					}
+				} else {
+					host.saveRuntime();
+					shown = true;
+					view.setPlan(preparation, snapshot.quality());
+					view.setFrameRateLimit(snapshot.frameRateLimit());
+				}
+			});
+		});
+		return true;
+	}
+
+	// LOADER thread. Null when there is no snapshot.
+	@Nullable
+	private static Preparation prepare(
+			@Nullable WallpaperSnapshots.Snapshot snapshot) {
+		return snapshot != null
+				? Preparation.prepare(snapshot.files(), snapshot.entry(),
+						ProjectLimits.DEFAULT, UniformTable.builtins())
+				: null;
+	}
+}

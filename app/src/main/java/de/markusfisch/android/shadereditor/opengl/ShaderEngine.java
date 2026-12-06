@@ -401,6 +401,10 @@ public final class ShaderEngine {
 		renderRequester = requester;
 	}
 
+	public void setCompileHint(@Nullable CompileHint hint) {
+		device.setCompileHint(hint);
+	}
+
 	// GL thread, for every new context of the given GLES major version.
 	public void onContextCreated(int version) {
 		device.disable(GLES20.GL_CULL_FACE);

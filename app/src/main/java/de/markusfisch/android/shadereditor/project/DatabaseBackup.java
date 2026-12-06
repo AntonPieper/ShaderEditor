@@ -51,12 +51,15 @@ public final class DatabaseBackup implements LibraryMove.Source {
 
 	@Override
 	public LibraryMove.Converted convert(long id) {
-		DatabaseProjectFiles files = DatabaseProjectFiles.open(dataSource,
-				id, limits, reserved);
-		if (files == null) {
+		DataRecords.Shader shader = dataSource.shader.getShader(id);
+		if (shader == null) {
 			return null;
 		}
-		KeptText.Kept kept = files.kept();
+		String fragment = shader.fragmentShader();
+		String text = fragment != null ? fragment : "";
+		DatabaseProjectFiles files = DatabaseProjectFiles.convert(
+				dataSource.texture, text, limits, reserved);
+		KeptText.Kept kept = KeptText.of(text, files.conversion());
 		return new LibraryMove.Converted(files.conversion(), kept.shader(),
 				kept.loss(), files, dataSource.shader.getThumbnail(id));
 	}
