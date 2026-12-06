@@ -5,6 +5,7 @@ import androidx.annotation.Nullable;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -43,6 +44,17 @@ public final class TunedPreparation {
 	private static final Pattern NAMES = Pattern.compile(
 			"(?<![A-Za-z0-9_])" + PREFIX + "(\\d+)(?![A-Za-z0-9_])");
 
+	/**
+	 * One range of one document's text with other text in its place,
+	 * for a build only: from start to end of the text of path, as the
+	 * document has it when the build is asked for. The document, the
+	 * journal and the stored file never see it. The ranges of one build
+	 * do not overlap.
+	 */
+	public record Replacement(ProjectPath path, int start, int end,
+			String text) {
+	}
+
 	/** The project as the editor has it, see {@link #of}. */
 	public interface Project {
 		/** Return the text of path as the editor has it, or null. */
@@ -50,10 +62,11 @@ public final class TunedPreparation {
 		Text text(@NonNull ProjectPath path);
 
 		/**
-		 * As {@link OpenProject#prepare(Builtins, List, Callback)} does;
-		 * done never hears of a text that changed meanwhile.
+		 * As {@link OpenProject#prepare(Builtins, Map, boolean, Callback)}
+		 * does with {@link #texts}; done never hears of a text that
+		 * changed meanwhile.
 		 */
-		void prepare(@NonNull List<OpenProject.Replacement> replacements,
+		void prepare(@NonNull List<Replacement> replacements,
 				@NonNull Callback<Preparation> done);
 	}
 
@@ -89,13 +102,38 @@ public final class TunedPreparation {
 	}
 
 	/**
+	 * Return the texts of the paths of replacements as project has them,
+	 * with replacements in place, or null when a path has no text.
+	 */
+	@Nullable
+	public static Map<ProjectPath, Text> texts(@NonNull Project project,
+			@NonNull List<Replacement> replacements) {
+		// From the end, so that each range is where the document has it.
+		List<Replacement> backwards = new ArrayList<>(replacements);
+		Collections.sort(backwards, (a, b) -> b.start() - a.start());
+		Map<ProjectPath, Text> texts = new HashMap<>();
+		for (Replacement replacement : backwards) {
+			Text text = texts.get(replacement.path());
+			if (text == null) {
+				text = project.text(replacement.path());
+			}
+			if (text == null) {
+				return null;
+			}
+			texts.put(replacement.path(), text.replace(replacement.start(),
+					replacement.end(), Text.of(replacement.text())));
+		}
+		return texts;
+	}
+
+	/**
 	 * parts replace numbers of path, each by a {@link #name} in
 	 * parentheses or a text; asked are the literals' offsets of the
 	 * uniforms in the build. worker reads the whole text; done runs on main.
 	 */
 	public static void prepare(@NonNull Project project,
 			@NonNull ProjectPath path,
-			@NonNull List<OpenProject.Replacement> parts,
+			@NonNull List<Replacement> parts,
 			@NonNull List<Integer> asked, @NonNull Executor worker,
 			@NonNull Executor main, @NonNull Callback<Result> done) {
 		project.prepare(parts, preparation -> {
@@ -110,7 +148,7 @@ public final class TunedPreparation {
 	@NonNull
 	private static Result result(@Nullable Preparation preparation,
 			@NonNull ProjectPath path, @Nullable Text file,
-			@NonNull List<OpenProject.Replacement> parts,
+			@NonNull List<Replacement> parts,
 			@NonNull List<Integer> asked) {
 		String text = file != null ? file.toString() : null;
 		int at = parts.isEmpty() ? 0 : parts.get(0).start();
@@ -129,7 +167,7 @@ public final class TunedPreparation {
 			return failed(path, text, at, "not part of what runs");
 		}
 		Set<String> ours = new HashSet<>();
-		for (OpenProject.Replacement part : parts) {
+		for (Replacement part : parts) {
 			Matcher name = NAMES.matcher(part.text());
 			if (name.find()) {
 				ours.add(name.group());
@@ -151,7 +189,7 @@ public final class TunedPreparation {
 		List<Integer> notCompiled = new ArrayList<>();
 		for (int offset : asked) {
 			ShaderTree.Place place = ShaderTree.Place.NOT_COMPILED;
-			for (OpenProject.Replacement part : parts) {
+			for (Replacement part : parts) {
 				Matcher name = NAMES.matcher(part.text());
 				if (part.start() <= offset && offset < part.end() &&
 						name.find()) {

@@ -79,11 +79,6 @@ final class WayBack {
 		return places.peekLast();
 	}
 
-	/** Return how many documents it listens to, those places are in. */
-	int listened() {
-		return listening.size();
-	}
-
 	/** Take the place on top away. */
 	void pop() {
 		places.pollLast();

@@ -203,8 +203,7 @@ public class WordUsesTest {
 	public void inOneTextWithoutATreeNothingIsToldNorTicked() {
 		Text text = Text.of(ONE);
 		WordUses.Found found = WordUses.one(text, Analysis.NONE,
-				ONE.indexOf("+ radius") + 2, "radius", null, null, true,
-				UNIFORMS);
+				ONE.indexOf("+ radius") + 2, "radius", null, null, UNIFORMS);
 		assertEquals(Map.of(), found.content().meanings());
 		assertTrue(found.content().ticked().isEmpty());
 		assertEquals(List.of(" 5:6 7:13 15:7 16:8 20:31",
@@ -240,7 +239,7 @@ public class WordUsesTest {
 		Text text = Text.of(ONE);
 		return WordUses.one(text, Analysis.of(GlslSyntax.INSTANCE, text, 0,
 						null), ONE.indexOf(before) + before.indexOf(word), word,
-				null, null, true, UNIFORMS);
+				null, null, UNIFORMS);
 	}
 
 	private static List<String> groups(WordUses.Found found) {

@@ -30,7 +30,6 @@ import de.markusfisch.android.shadereditor.project.BuiltinNames;
 import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
 import de.markusfisch.android.shadereditor.syntax.LineTokens;
 import de.markusfisch.android.shadereditor.project.FileTexts;
-import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectFiles;
@@ -39,6 +38,7 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.syntax.Syntax;
 import de.markusfisch.android.shadereditor.tuning.Statement;
 import de.markusfisch.android.shadereditor.tuning.TunedPlace;
+import de.markusfisch.android.shadereditor.tuning.TunedPreparation;
 import de.markusfisch.android.shadereditor.tuning.Tuner;
 import de.markusfisch.android.shadereditor.tuning.TuningSession;
 import de.markusfisch.android.shadereditor.tuning.TuningStep;
@@ -576,7 +576,7 @@ public class TuningSessionTest {
 		var session = new Tuner(new Host() {
 			@Override
 			public void prepare(
-					@NonNull List<OpenProject.Replacement> parts,
+					@NonNull List<TunedPreparation.Replacement> parts,
 					@NonNull FileTexts.Callback<Preparation> done) {
 			}
 
@@ -1448,14 +1448,14 @@ public class TuningSessionTest {
 
 		@Override
 		public void prepare(
-				@NonNull List<OpenProject.Replacement> replacements,
+				@NonNull List<TunedPreparation.Replacement> replacements,
 				@NonNull FileTexts.Callback<Preparation> done) {
 			deliver(replacements, false, done);
 		}
 
 		@Override
 		public void prepare(@NonNull FileTexts.Callback<Preparation> done) {
-			// As OpenProject.prepareAlways: delivered when the text
+			// As OpenProject.prepare always: delivered when the text
 			// changed meanwhile too.
 			deliver(List.of(), true, done);
 		}
@@ -1499,7 +1499,7 @@ public class TuningSessionTest {
 
 		// As OpenProject: a preparation of a text that changed before it
 		// is delivered is not delivered.
-		private void deliver(@NonNull List<OpenProject.Replacement> parts,
+		private void deliver(@NonNull List<TunedPreparation.Replacement> parts,
 				boolean always, @NonNull FileTexts.Callback<Preparation> done) {
 			var texts = new HashMap<ProjectPath, ProjectFiles.Content>();
 			for (var entry : files.entrySet()) {

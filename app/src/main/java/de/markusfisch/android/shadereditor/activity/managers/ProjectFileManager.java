@@ -22,6 +22,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
@@ -46,6 +47,7 @@ import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.tuning.TunedPlace;
+import de.markusfisch.android.shadereditor.tuning.TunedPreparation;
 import de.markusfisch.android.shadereditor.tuning.Tuner;
 import de.markusfisch.android.shadereditor.tuning.TuningSession;
 import de.markusfisch.android.shadereditor.tuning.Window;
@@ -654,13 +656,20 @@ public final class ProjectFileManager {
 
 		@Override
 		public void prepare(
-				@NonNull List<OpenProject.Replacement> replacements,
+				@NonNull List<TunedPreparation.Replacement> replacements,
 				@NonNull FileTexts.Callback<Preparation> done) {
 			OpenProject project = project();
-			if (project != null) {
-				project.prepare(UniformTable.builtins(), replacements,
-						prepared -> done.done(prepared.preparation()));
+			if (project == null) {
+				return;
 			}
+			Map<ProjectPath, Text> texts = TunedPreparation.texts(this,
+					replacements);
+			if (texts == null) {
+				done.done(null);
+				return;
+			}
+			project.prepare(UniformTable.builtins(), texts, false,
+					prepared -> done.done(prepared.preparation()));
 		}
 
 		// Even of a text that changed meanwhile: it retires the session's.
@@ -668,7 +677,7 @@ public final class ProjectFileManager {
 		public void prepare(@NonNull FileTexts.Callback<Preparation> done) {
 			OpenProject project = project();
 			if (project != null) {
-				project.prepareAlways(UniformTable.builtins(),
+				project.prepare(UniformTable.builtins(), Map.of(), true,
 						prepared -> done.done(prepared.preparation()));
 			}
 		}
