@@ -52,6 +52,19 @@ public class GoToSheetTest {
 				shown(narrow("0")));
 	}
 
+	@Test
+	public void aTextWithoutAFolderListsItsOwnDeclarations() {
+		List<GoToSheet.Row> outline = GoToSheet.outline(
+				GlslKnowledge.of(MAIN), Text.of(MAIN), Knowledge.Scope.NONE,
+				"");
+		assertEquals(List.of("resolution 1", "SAT(x) 2", "Ray 3",
+				"disc(p, radius) 4", "main() 5"), shown(outline));
+		assertEquals(List.of("disc(p, radius) 4"), shown(GoToSheet.narrow(
+				outline, "di", Text.of(MAIN))));
+		assertEquals(List.of("line 6: vec3 origin;"), shown(GoToSheet.narrow(
+				outline, "6", Text.of(MAIN))));
+	}
+
 	private static List<GoToSheet.Row> narrow(String typed) {
 		return GoToSheet.narrow(outline(), typed, Text.of(MAIN));
 	}

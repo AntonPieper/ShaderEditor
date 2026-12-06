@@ -67,8 +67,6 @@ public final class OneText {
 		BROKEN,
 		/** It is a member of a value whose type the text does not say. */
 		UNKNOWN_TYPE,
-		/** A shader of the database: the build changed its line before it. */
-		CONVERTED,
 		/** A file the program includes cannot be read: it may declare it. */
 		UNREAD
 	}

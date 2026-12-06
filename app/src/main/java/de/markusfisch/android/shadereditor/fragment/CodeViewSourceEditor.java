@@ -164,6 +164,8 @@ final class CodeViewSourceEditor implements SourceEditor {
 	// Where docs are.
 	@Nullable
 	private final WordUses uses;
+	// What waits for an analysis of the document's text now.
+	private final List<WordUses.Analysed> analysedWaits = new ArrayList<>();
 	@Nullable
 	private final WordDefinition definition;
 	// The files a file of a folder names, or null.
@@ -245,11 +247,6 @@ final class CodeViewSourceEditor implements SourceEditor {
 				}
 
 				@Override
-				public boolean offersUses() {
-					return uses.offered();
-				}
-
-				@Override
 				public void uses(@NonNull String word, @Nullable String file,
 						int at, boolean keyboard, boolean renamable,
 						boolean rename) {
@@ -293,6 +290,21 @@ final class CodeViewSourceEditor implements SourceEditor {
 				public void run() {
 					view.removeCallbacks(editPaused);
 					editPaused();
+				}
+
+				@Override
+				public void whenAnalysed(@NonNull WordUses.Analysed then) {
+					Analysis analysis = view.getAnalysis();
+					if (analysis.revision() == document.revision()) {
+						then.run(analysis);
+					} else {
+						analysedWaits.add(then);
+					}
+				}
+
+				@Override
+				public void onAnalysisThread(@NonNull Runnable task) {
+					view.onAnalysisThread(task);
 				}
 			};
 			uses = new WordUses(view, host);
@@ -537,10 +549,10 @@ final class CodeViewSourceEditor implements SourceEditor {
 		}
 	}
 
-	// Go to works where Look up does: in GLSL of a file of a folder.
+	// Go to works where Look up does: in GLSL.
 	@Override
 	public boolean canGoTo() {
-		return links != null && docs != null && styles.syntax() == GLSL;
+		return docs != null && styles.syntax() == GLSL;
 	}
 
 	@Override
@@ -549,7 +561,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 			return;
 		}
 		Text text = document.text();
-		String file = links.file().toString();
+		String file = links != null ? links.file().toString() : "";
 		new GoToSheet(view.getContext(), GoToSheet.outline(
 				view.getAnalysis().knowledge(), text, scope,
 				file.substring(0, file.lastIndexOf('/') + 1)), text,
@@ -789,6 +801,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 		}
 		this.document = document;
 		inserted.clear();
+		analysedWaits.clear();
 		revision = document.revision();
 		seenRevision = -1;
 		typing = false;
@@ -896,7 +909,13 @@ final class CodeViewSourceEditor implements SourceEditor {
 		}
 	}
 
+	// Only of the text now.
 	private void analysed(@NonNull Analysis analysis) {
+		List<WordUses.Analysed> waiting = new ArrayList<>(analysedWaits);
+		analysedWaits.clear();
+		for (WordUses.Analysed then : waiting) {
+			then.run(analysis);
+		}
 		complete();
 		// What other files declare follows the text as the analysis does.
 		scope.read(this::complete);

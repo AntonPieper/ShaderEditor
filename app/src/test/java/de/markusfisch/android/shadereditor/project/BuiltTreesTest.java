@@ -6,7 +6,6 @@ import static de.markusfisch.android.shadereditor.project.OneFileUsesTest.rename
 import static de.markusfisch.android.shadereditor.project.OneFileUsesTest.said;
 import static de.markusfisch.android.shadereditor.project.OneFileUsesTest.uses;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -15,7 +14,6 @@ import org.junit.Test;
 import java.util.List;
 import java.util.Set;
 
-import de.markusfisch.android.shadereditor.project.legacy.LegacyShaderConverter;
 import de.markusfisch.android.shadereditor.tree.OneText;
 
 public class BuiltTreesTest {
@@ -140,53 +138,6 @@ public class BuiltTreesTest {
 		assertEquals(List.of(new BuiltTrees.Place(path("main.frag"), 6, 8, 11,
 				"#define sin own")), sin.places());
 		assertTrue(sin.orLanguage());
-	}
-
-	@Test
-	public void aShaderOfTheDatabaseIsAskedInItsLinesAsItsBuildConvertsIt() {
-		// The conversion writes a line for the library's texture before
-		// its sampler, and makes the author's #pragma a comment. It drops
-		// what is not ASCII, and hoists a sampler out of an #if.
-		String text = "precision mediump float;\n" +
-				"#pragma se clear\n" +
-				"uniform sampler2D noise;\n" +
-				"float shade(vec2 p) { return texture2D(noise, p).r; }\n" +
-				"/* \u00e4 */ float h = 1.0;\n" +
-				"#ifdef GL_ES\n\tuniform sampler2D grain;\n#endif\n" +
-				"void main() { gl_FragColor = vec4(shade(gl_FragCoord.xy)) *\n" +
-				"\t\ttexture2D(grain, vec2(h)); }\n";
-		LegacyShaderConverter.Result conversion = LegacyShaderConverter.convert(
-				text, name -> name.equals("noise")
-						? new LegacyShaderConverter.LibraryTexture(false, 4, 4)
-						: null, BuiltinNames.ALL.names());
-		MemoryProjectFiles files = new MemoryProjectFiles();
-		conversion.files().forEach((path, t) -> files.put(path.toString(), t));
-		// Built as a question builds it: no image is read.
-		BuiltTrees trees = BuiltTrees.of(Preparation.prepare(
-				DatabaseProjectFiles.texts(path -> {
-					assertFalse(path.toString(), path.toString().endsWith(".png"));
-					return files.read(path);
-				}, conversion), LegacyShaderConverter.SHADER,
-				ProjectLimits.DEFAULT, BuiltinNames.ALL).plan(), null);
-		List<String> lines = SourceText.lines(text);
-		assertEquals(List.of(new BuiltTrees.Place(LegacyShaderConverter.SHADER,
-						3, 6, 11, lines.get(3))),
-				conversion.definition(trees, lines, 8, 34).places());
-		assertEquals(List.of(new BuiltTrees.Place(LegacyShaderConverter.SHADER,
-						2, 18, 23, lines.get(2))),
-				conversion.definition(trees, lines, 3, 39).places());
-		// The column is the one of the line as written.
-		assertEquals(List.of(new BuiltTrees.Place(LegacyShaderConverter.SHADER,
-						4, 14, 15, lines.get(4))),
-				conversion.definition(trees, lines, 9, 24).places());
-		assertEquals(List.of(new BuiltTrees.Place(LegacyShaderConverter.SHADER,
-						6, 19, 24, lines.get(6))),
-				conversion.definition(trees, lines, 9, 13).places());
-		// Not in a line the conversion changed before the name.
-		assertEquals(OneText.Why.CONVERTED,
-				conversion.definition(trees, lines, 1, 11).why());
-		assertEquals(OneText.Why.CONVERTED,
-				conversion.definition(trees, lines, 4, 14).why());
 	}
 
 	// Uses asks for every place a word is written: two loops' own i are

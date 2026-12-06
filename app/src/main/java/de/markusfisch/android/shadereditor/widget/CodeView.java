@@ -720,6 +720,11 @@ public class CodeView extends View {
 		return work.latest();
 	}
 
+	// Runs task on the thread that analyses, which owns the analysis' tree.
+	public void onAnalysisThread(@NonNull Runnable task) {
+		work.run(task);
+	}
+
 	// How many characters the text begins with as the analysis's text did.
 	public int getAnalysedAlike() {
 		return work.alike();

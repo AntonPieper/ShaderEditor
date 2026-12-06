@@ -74,6 +74,12 @@ final class DocumentWork {
 				: Syntax.CURRENT;
 	}
 
+	// After the work queued before it: the thread owns the tree of the
+	// analysis, whose table of symbols is one thread's at a time.
+	void run(Runnable task) {
+		thread.execute(task);
+	}
+
 	// Results still on their way are dropped.
 	void stop() {
 		if (stylesScheduler != null) {
