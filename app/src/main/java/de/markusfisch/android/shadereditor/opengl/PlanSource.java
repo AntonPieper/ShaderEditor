@@ -20,12 +20,14 @@ import de.markusfisch.android.shadereditor.project.SourceMap;
 // number's uniform where the text uses it, a vertex shader of the same
 // version, and the origin of every line of the fragment shader. code is
 // the fragment with its comments blanked, which the GL thread reads.
+// warnings say where it builds otherwise than the text asks.
 record PlanSource(
 		@NonNull String fragment,
 		@NonNull String code,
 		@NonNull String vertex,
 		@NonNull SourceMap sourceMap,
-		float fTimeMax) {
+		float fTimeMax,
+		@NonNull List<ProjectDiagnostic> warnings) {
 	private static final float DEFAULT_FTIME_MAX = 3f;
 	// The macro whose number is the period of ftime.
 	static final String FTIME_PERIOD = "FTIME_PERIOD";
@@ -70,14 +72,16 @@ record PlanSource(
 		}
 		// The first #define of the period whose value is digits and dots.
 		float fTimeMax = DEFAULT_FTIME_MAX;
+		List<ProjectDiagnostic> warnings = List.of();
 		for (var directive : scan.directives()) {
 			Matcher period = FTIME.matcher(directive.argument());
 			if (directive.name().equals("define") && period.matches()) {
 				fTimeMax = fTimeMax(period.group(1));
 				if (Float.isNaN(fTimeMax)) {
-					errors.add(fTimeError(program, directive.line(),
+					// Upstream builds it with the default period.
+					warnings = List.of(fTimeWarning(program, directive.line(),
 							period.group(1)));
-					return null;
+					fTimeMax = DEFAULT_FTIME_MAX;
 				}
 				break;
 			}
@@ -106,7 +110,8 @@ record PlanSource(
 						FullScreenQuad.VERTEX_SHADER_3
 						: FullScreenQuad.VERTEX_SHADER,
 				compiled.sourceMap(),
-				fTimeMax);
+				fTimeMax,
+				warnings);
 	}
 
 	// Whether the code, not a comment, names the uniform.
@@ -166,12 +171,13 @@ record PlanSource(
 
 	// At line of the program, where the period is defined.
 	@NonNull
-	private static ProjectDiagnostic fTimeError(
+	private static ProjectDiagnostic fTimeWarning(
 			@NonNull RenderPlan.Program program, int line,
 			@NonNull String period) {
 		SourceLocation at = program.sourceMap().locate(line);
-		return new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
-				"FTIME_PERIOD " + period + " is not a number",
+		return new ProjectDiagnostic(ProjectDiagnostic.Severity.WARNING,
+				"FTIME_PERIOD " + period + " is not a number; the period " +
+						"is 3 seconds",
 				at != null ? at.file() : program.file(),
 				at != null ? at.line() : 0);
 	}

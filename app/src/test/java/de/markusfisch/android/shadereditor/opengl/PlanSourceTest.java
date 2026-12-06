@@ -179,8 +179,9 @@ public class PlanSourceTest {
 				"void main() {}")), 0f);
 	}
 
+	// Upstream builds it too, with the default period.
 	@Test
-	public void malformedFTimePeriodIsAnErrorAtItsLine() {
+	public void malformedFTimePeriodIsAWarningAtItsLineAndTheDefault() {
 		var errors = new ArrayList<ProjectDiagnostic>();
 		var plan = plan(
 				"main.frag", lines(
@@ -189,13 +190,15 @@ public class PlanSourceTest {
 						"void main() {}"),
 				"period.glsl", lines(
 						"// the period",
-						"#define FTIME_PERIOD 1..2"));
-		assertNull(PlanSource.of(plan.programs().get(plan.output()), 2, errors));
-		assertEquals(List.of(new ProjectDiagnostic(Severity.ERROR,
-				"FTIME_PERIOD 1..2 is not a number", path("period.glsl"), 2)),
+						"#define FTIME_PERIOD 1.2.3"));
+		var source = PlanSource.of(plan.programs().get(plan.output()), 2,
 				errors);
-		// The app refused it, not a compiler: no place in the code.
-		assertFalse(errors.get(0).fromCompiler());
+		assertEquals(List.of(), errors);
+		assertNotNull(source);
+		assertEquals(3f, source.fTimeMax(), 0f);
+		assertEquals(List.of(new ProjectDiagnostic(Severity.WARNING,
+				"FTIME_PERIOD 1.2.3 is not a number; the period is 3 seconds",
+				path("period.glsl"), 2)), source.warnings());
 	}
 
 	@Test

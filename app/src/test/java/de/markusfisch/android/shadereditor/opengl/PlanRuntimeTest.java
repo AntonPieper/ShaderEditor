@@ -171,6 +171,23 @@ public class PlanRuntimeTest {
 				.uniforms().get("ftime")[0], 1e-6f);
 	}
 
+	// Upstream runs a period that is not a number with 3 seconds.
+	@Test
+	public void malformedFtimePeriodWarnsAndRuns() {
+		var engine = new FakeEngine(prepare("main.frag", lines(
+				"#define FTIME_PERIOD 1.2.3",
+				"uniform float ftime;",
+				MAIN)), 3);
+		assertEquals(List.of(new ProjectDiagnostic(
+				ProjectDiagnostic.Severity.WARNING,
+				"FTIME_PERIOD 1.2.3 is not a number; the period is 3 seconds",
+				path("main.frag"), 1)), engine.diagnostics);
+		engine.resize(8, 4);
+		engine.draw(1.5f);
+		assertEquals(0f, engine.draws("main.frag").get(0)
+				.uniforms().get("ftime")[0], 1e-6f);
+	}
+
 	// a.frag and b.frag both start as seed.frag: one draw of it on reset,
 	// stretched into both histories.
 	@Test
