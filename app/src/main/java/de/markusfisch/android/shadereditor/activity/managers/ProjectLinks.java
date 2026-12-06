@@ -300,7 +300,7 @@ final class ProjectLinks implements FileLinks {
 		int asked = generation;
 		listings.execute(() -> {
 			Bitmap picture = image
-					? image(open.reading(), path)
+					? image(open.files(), path)
 					: preview(open.id(), path);
 			handler.post(() -> {
 				if (asked != generation) {

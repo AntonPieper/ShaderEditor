@@ -141,23 +141,16 @@ public final class SafProjectFiles implements ProjectStore {
 		}
 	}
 
-	@Override
-	public android.graphics.Bitmap thumbnail(ProjectPath path, int size,
-			android.os.CancellationSignal cancel) {
-		try {
-			Document file = known(segments(path));
-			return file == null || file.folder()
-					? null
-					: resolver.thumbnail(file.id(), size, cancel);
-		} catch (IOException | RuntimeException e) {
-			return null;
-		}
+	// The provider's document at path, null when there is none: for asking
+	// the provider what this store does not, such as its thumbnail.
+	public Document document(ProjectPath path) throws IOException {
+		return known(segments(path));
 	}
 
 	@Override
 	public byte[] head(ProjectPath path, int count) {
 		try {
-			Document file = known(segments(path));
+			Document file = document(path);
 			return file == null || file.folder()
 					? null
 					: resolver.head(file.id(), count);

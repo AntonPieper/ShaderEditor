@@ -1,5 +1,12 @@
 package de.markusfisch.android.shadereditor.navigation;
 
+import java.util.concurrent.Executor;
+
+import de.markusfisch.android.shadereditor.project.FileKind;
+import de.markusfisch.android.shadereditor.project.FileTexts;
+import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
+
 /** What a tap on a row does. */
 public enum Tap {
 	/** Goes into the level the row leads to; nothing else changes. */
@@ -42,5 +49,25 @@ public enum Tap {
 	 */
 	public Tap read(boolean picture) {
 		return picture ? SHOW_IMAGE : this == SHOW_IMAGE ? OPEN : this;
+	}
+
+	/**
+	 * The same for the file at path of project, read on looks and told
+	 * to done on main. Looks is never the queue projects save on, so that
+	 * a slow provider holds up no save. A file the project holds as text
+	 * is text. Call it on main.
+	 */
+	public void read(OpenProject project, ProjectPath path, Executor looks,
+			Executor main, FileTexts.Callback<Tap> done) {
+		if (project.document(path) != null ||
+				project.unsaved().contains(path)) {
+			main.execute(() -> done.done(read(false)));
+			return;
+		}
+		looks.execute(() -> {
+			byte[] head = project.files().head(path, FileKind.HEAD);
+			boolean picture = head != null && FileKind.picture(head) != null;
+			main.execute(() -> done.done(read(picture)));
+		});
 	}
 }

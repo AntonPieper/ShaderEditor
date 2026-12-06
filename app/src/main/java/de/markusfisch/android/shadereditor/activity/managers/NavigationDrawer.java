@@ -196,7 +196,7 @@ public class NavigationDrawer implements ShaderList {
 			@NonNull Host host) {
 		this.activity = activity;
 		this.host = host;
-		imageFaces = new ImageFaces(activity);
+		imageFaces = new ImageFaces(activity, holds.projects().sessions());
 		libraryRoot = new LibraryRoot(activity, executor, handler,
 				this::refreshLibraryRoot);
 		folders = new FoldersSource(activity, this::remove);
@@ -782,7 +782,7 @@ public class NavigationDrawer implements ShaderList {
 		if (folder != null) {
 			imageSheets.show(folder, level, row, running, used,
 					(project, path, sheet) -> sheet.setOnDismiss(
-							imageFaces.large(project.reading(), path,
+							imageFaces.large(project.files(), path,
 									(large, again) -> {
 								if (!sheet.isShowing()) {
 									return;
@@ -839,8 +839,7 @@ public class NavigationDrawer implements ShaderList {
 						: null;
 				var path = ProjectPath.parse(row.key());
 				if (id != null && project != null && path.isSuccess()) {
-					imageFaces.want(id, project.reading(), path.value(),
-							ready);
+					imageFaces.want(id, project, path.value(), ready);
 				}
 			}
 

@@ -1,12 +1,17 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import android.content.ContentResolver;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.BitmapRegionDecoder;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Point;
 import android.graphics.Rect;
+import android.net.Uri;
+import android.os.CancellationSignal;
+import android.provider.DocumentsContract;
 import android.util.DisplayMetrics;
 import android.util.LruCache;
 
@@ -21,10 +26,13 @@ import java.util.Set;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.navigation.Face;
 import de.markusfisch.android.shadereditor.navigation.ImageDecode;
+import de.markusfisch.android.shadereditor.project.DocumentResolver;
 import de.markusfisch.android.shadereditor.project.FileKind;
+import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
-import de.markusfisch.android.shadereditor.project.ProjectStore;
+import de.markusfisch.android.shadereditor.project.ProjectSessions;
+import de.markusfisch.android.shadereditor.project.SafProjectFiles;
 
 /**
  * The images of folders read for the drawer: small for the rows on
@@ -76,12 +84,16 @@ final class ImageFaces {
 	// failed for now is asked again when its row is shown again.
 	private final Set<String> unreadable = new HashSet<>();
 	private final ImageReader reader = new ImageReader();
+	private final ContentResolver resolver;
+	private final ProjectSessions sessions;
 	private final Frame frame;
 	// The sheet's limits: the screen's longer side and its pixels.
 	private final int longest;
 	private final long pixels;
 
-	ImageFaces(@NonNull Context context) {
+	ImageFaces(@NonNull Context context, @NonNull ProjectSessions sessions) {
+		resolver = context.getContentResolver();
+		this.sessions = sessions;
 		DisplayMetrics metrics = context.getResources().getDisplayMetrics();
 		float dp = metrics.density;
 		frame = new Frame(Math.round(40 * dp), Math.round(4 * dp),
@@ -99,17 +111,17 @@ final class ImageFaces {
 	}
 
 	/**
-	 * Read the image id, the file at path of files, small; ready is
+	 * Read the image id, the file at path of project, small; ready is
 	 * called when it is, unless it was no longer wanted by then.
 	 */
-	void want(@NonNull String id, @NonNull ProjectStore files,
+	void want(@NonNull String id, @NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull Runnable ready) {
 		if (kept.get(id) != null || unreadable.contains(id) ||
 				reader.asked(id)) {
 			return;
 		}
 		Frame drawn = frame;
-		reader.read(id, cancel -> read(files, path, drawn, cancel),
+		reader.read(id, cancel -> read(project, path, drawn, cancel),
 				(Small small, boolean again) -> {
 					if (small != null) {
 						kept.put(id, small);
@@ -154,9 +166,10 @@ final class ImageFaces {
 
 	// Off the main thread.
 	@Nullable
-	private static Small read(@NonNull ProjectStore files,
+	private Small read(@NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull Frame frame,
 			@NonNull ImageReader.Cancel cancel) throws IOException {
+		ProjectFiles files = project.files();
 		byte[] head = files.head(path, HEAD);
 		String format = head != null ? FileKind.picture(head) : null;
 		if (head == null || format == null) {
@@ -171,7 +184,7 @@ final class ImageFaces {
 		// not tiny: a tiny one would be blurred, a strip cut wrong.
 		if (plan != null && plan.sample() > 1 &&
 				plan.whole(bounds.outWidth, bounds.outHeight)) {
-			bitmap = small(files.thumbnail(path, SIZE, cancel.signal));
+			bitmap = small(thumbnail(project, path, cancel.signal));
 		}
 		if (cancel.cancelled()) {
 			return null;
@@ -195,6 +208,33 @@ final class ImageFaces {
 				? new Small(face(bitmap, frame), format, bounds.outWidth,
 						bounds.outHeight)
 				: null;
+	}
+
+	// The provider's own small picture of the image, about SIZE pixels on
+	// its longer side, where a folder granted through the system keeps
+	// one; null else. Off the main thread.
+	@Nullable
+	private Bitmap thumbnail(@NonNull OpenProject project,
+			@NonNull ProjectPath path, @NonNull CancellationSignal cancel) {
+		if (!(project.files() instanceof SafProjectFiles folder)) {
+			return null;
+		}
+		try {
+			ProjectSessions.Locator locator = sessions.locator(project.id());
+			DocumentResolver.Document image = locator != null &&
+					locator.kind() == ProjectSessions.Kind.TREE
+					? folder.document(path)
+					: null;
+			return image == null || image.folder()
+					? null
+					: DocumentsContract.getDocumentThumbnail(resolver,
+							DocumentsContract.buildDocumentUriUsingTree(
+									Uri.parse(locator.value()), image.id()),
+							new Point(SIZE, SIZE), cancel);
+		} catch (Exception e) {
+			// A provider that offers none says so in many ways.
+			return null;
+		}
 	}
 
 	// Off the main thread: the whole image at no more than the screen.
