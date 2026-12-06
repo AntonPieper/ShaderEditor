@@ -237,6 +237,7 @@ public class CodeView extends View {
 	private int gutterLast = -1;
 	private int gutterDigits;
 	private int gutterMarks;
+	private int gutterEdge;
 	private LineCache.Line[] shown = new LineCache.Line[0];
 	private int shownFirst;
 	private int shownCount;
@@ -1684,9 +1685,10 @@ public class CodeView extends View {
 		}
 		RenderNode node = (RenderNode) gutter;
 		int markChanges = marks != null ? marks.changes() : 0;
+		int edge = getPaddingLeft();
 		if (first != gutterFirst || last != gutterLast ||
 				digitCount != gutterDigits || markChanges != gutterMarks ||
-				!node.hasDisplayList()) {
+				edge != gutterEdge || !node.hasDisplayList()) {
 			node.setPosition(0, 0,
 					(int) Math.ceil(digitCount * appearance.digitWidth) + 1,
 					(int) Math.ceil(lines.top(last) - lines.top(first)) +
@@ -1702,6 +1704,7 @@ public class CodeView extends View {
 			gutterLast = last;
 			gutterDigits = digitCount;
 			gutterMarks = markChanges;
+			gutterEdge = edge;
 		}
 		canvas.drawRenderNode(node);
 	}
