@@ -300,7 +300,9 @@ final class WordUses {
 		UsesSheet shown = sheet;
 		if (shown == null) {
 			return;
-		} else if (links == null) {
+		}
+		shown.searching(word);
+		if (links == null) {
 			int ask = ++asked;
 			host.whenAnalysed(analysis -> findOne(ask, shown, analysis));
 			return;
@@ -373,8 +375,9 @@ final class WordUses {
 			view.post(() -> links.uses(folder, read, spelled, anchor, uses -> {
 				if (ask != asked || !view.isAttachedToWindow()) {
 					return;
-				} else if (document.text() != text) {
-					// The text changed on the way: find them again.
+				} else if (document.text() != text && shown.isShowing()) {
+					// The text changed on the way: find them again. In a
+					// sheet closed meanwhile they are dropped, below.
 					find();
 					return;
 				}
@@ -405,7 +408,8 @@ final class WordUses {
 			main.execute(() -> {
 				if (ask != asked || !view.isAttachedToWindow()) {
 					return;
-				} else if (document.text() != text) {
+				} else if (document.text() != text && shown.isShowing()) {
+					// As above.
 					find();
 					return;
 				}

@@ -93,6 +93,43 @@ public class UsesSheetTest {
 		assertFalse(UsesSheet.leftBy(content("big", "size"), size));
 	}
 
+	// The sheet shows at once, while its places are searched for: what
+	// was found opens it, found, nothing found or after a rotation alike.
+	// A sheet closed meanwhile stays closed.
+	@Test
+	public void placesFoundOpenTheSheetShownForThemUnlessItClosed() {
+		for (boolean renaming : new boolean[]{false, true}) {
+			assertEquals(UsesSheet.Landing.OPEN,
+					UsesSheet.landing(true, true, renaming, false));
+			assertEquals(UsesSheet.Landing.DROP,
+					UsesSheet.landing(false, true, renaming, false));
+		}
+		// Shown again after a jump, with what it listed: opened again.
+		assertEquals(UsesSheet.Landing.OPEN,
+				UsesSheet.landing(true, true, false, true));
+	}
+
+	// Definition lists its places in a sheet it shows only with them.
+	@Test
+	public void placesOpenASheetNotShownYet() {
+		assertEquals(UsesSheet.Landing.OPEN,
+				UsesSheet.landing(false, false, false, false));
+		assertEquals(UsesSheet.Landing.OPEN,
+				UsesSheet.landing(false, false, false, true));
+	}
+
+	// Once open: the same word found again keeps renaming with the name
+	// typed; another, as after a rename, is listed anew.
+	@Test
+	public void placesFoundInAnOpenSheetKeepRenamingTheSameWord() {
+		assertEquals(UsesSheet.Landing.RECHECK,
+				UsesSheet.landing(true, false, true, true));
+		assertEquals(UsesSheet.Landing.RELIST,
+				UsesSheet.landing(true, false, true, false));
+		assertEquals(UsesSheet.Landing.RELIST,
+				UsesSheet.landing(true, false, false, true));
+	}
+
 	private static UsesSheet.Content content(String word, String left) {
 		List<Group> groups = new ArrayList<>();
 		if (left != null) {

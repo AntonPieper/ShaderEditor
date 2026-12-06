@@ -153,6 +153,8 @@ public final class UsesSheet {
 	private String renameNote;
 	// Whether the sheet opens renaming, or as it was, if not null.
 	private boolean renameFirst;
+	// Shown for a search that has not ended: Rename waits for its places.
+	private boolean opening;
 	@Nullable
 	private State restoring;
 	private final MessageQueue.IdleHandler makeBoxes = this::makeBox;
@@ -277,6 +279,29 @@ public final class UsesSheet {
 				list.getLayoutManager().onSaveInstanceState());
 	}
 
+	/**
+	 * Show the sheet at once, while its places are searched for, with
+	 * "Searching…" and what it listed before; shown already, it waits.
+	 */
+	public void searching(@NonNull String word) {
+		if (dialog.isShowing()) {
+			return;
+		}
+		TextView count = view.findViewById(R.id.uses_count);
+		count.setText(R.string.uses_searching);
+		this.word.setText(word);
+		// Also in the title, which TalkBack reads as it opens.
+		dialog.setTitle(word + ". " + count.getText());
+		view.findViewById(R.id.uses_bar).setVisibility(View.VISIBLE);
+		opening = true;
+		dialog.show();
+		if (renameFirst) {
+			setRenaming(true);
+		}
+		renameFirst = false;
+		countTicked();
+	}
+
 	/** Return a view inside the sheet, to show a message over it. */
 	@NonNull
 	public View getView() {
@@ -297,8 +322,14 @@ public final class UsesSheet {
 	// The same word again keeps renaming with the name typed; another word,
 	// as after a rename, is listed, and TalkBack goes on from it.
 	public void show(@NonNull Content content) {
-		boolean again = this.content != null &&
-				this.content.word().equals(content.word());
+		Landing landing = landing(dialog.isShowing(), opening,
+				adapter.renaming, this.content != null &&
+						this.content.word().equals(content.word()));
+		if (landing == Landing.DROP) {
+			return;
+		}
+		boolean said = opening;
+		opening = false;
 		boolean top = leftBy(this.content, content);
 		this.content = content;
 		Context context = view.getContext();
@@ -318,11 +349,11 @@ public final class UsesSheet {
 		}
 		String count = res.getQuantityString(R.plurals.uses_places, places,
 				places);
-		((TextView) view.findViewById(R.id.uses_count)).setText(
-				content.shown().isEmpty() ? count
-						: context.getString(R.string.uses_count, count,
-						res.getQuantityString(R.plurals.uses_files,
-								files.size(), files.size())));
+		String counted = content.shown().isEmpty() ? count
+				: context.getString(R.string.uses_count, count,
+				res.getQuantityString(R.plurals.uses_files, files.size(),
+						files.size()));
+		((TextView) view.findViewById(R.id.uses_count)).setText(counted);
 		List<String> notes = new ArrayList<>();
 		if (content.glued()) {
 			notes.add(context.getString(R.string.uses_glued));
@@ -342,7 +373,7 @@ public final class UsesSheet {
 				: View.GONE);
 		adapter.show(content);
 		note();
-		if (!dialog.isShowing()) {
+		if (landing == Landing.OPEN) {
 			dialog.show();
 			State was = restoring;
 			if (was != null) {
@@ -357,12 +388,18 @@ public final class UsesSheet {
 							Math.min(Math.max(was.to(), 0), length));
 				}
 				list.getLayoutManager().onRestoreInstanceState(was.scroll());
-			} else if (renameFirst && content.renamable()) {
-				setRenaming(true);
+			} else if (adapter.renaming && !content.renamable()) {
+				// F2 on what cannot be renamed lists it, as Uses.
+				setRenaming(false);
+			} else if (adapter.renaming) {
+				checkName();
 			}
-			renameFirst = false;
 			restoring = null;
-		} else if (adapter.renaming && again) {
+			// Once, as the places land in a sheet shown for them.
+			if (said) {
+				view.announceForAccessibility(counted);
+			}
+		} else if (landing == Landing.RECHECK) {
 			checkName();
 		} else {
 			setRenaming(false);
@@ -391,6 +428,18 @@ public final class UsesSheet {
 			});
 		}
 		return dialog.isShowing();
+	}
+
+	enum Landing {DROP, OPEN, RECHECK, RELIST}
+
+	// What a sheet does with places found: nothing once closed while they
+	// were searched for; opens with them where it was shown for them, or
+	// not shown yet; keeps renaming the same word; else lists them again.
+	static Landing landing(boolean showing, boolean opening,
+			boolean renaming, boolean again) {
+		return !showing && opening ? Landing.DROP
+				: !showing || opening ? Landing.OPEN
+				: renaming && again ? Landing.RECHECK : Landing.RELIST;
 	}
 
 	// Whether now lists first the places a rename of was's word left, which
@@ -423,8 +472,8 @@ public final class UsesSheet {
 		rename.setVisibility(renaming ? View.VISIBLE : View.GONE);
 		adapter.setRenaming(renaming);
 		note();
-		if (renaming && content != null) {
-			name.setText(content.word());
+		if (renaming) {
+			name.setText(word.getText());
 			name.selectAll();
 			name.requestFocus();
 		}
@@ -522,9 +571,12 @@ public final class UsesSheet {
 	private void countTicked() {
 		note();
 		int count = adapter.ticked.size();
-		rename.setText(view.getResources().getQuantityString(
-				R.plurals.uses_rename_places, count, count));
-		rename.setEnabled(count > 0 &&
+		Resources res = view.getResources();
+		rename.setText(opening ? res.getString(R.string.nav_rename)
+				: res.getQuantityString(R.plurals.uses_rename_places, count,
+				count));
+		// Never before the places are known.
+		rename.setEnabled(!opening && count > 0 &&
 				actions.problem(name.getText().toString()) == null);
 	}
 
@@ -708,7 +760,9 @@ public final class UsesSheet {
 		@SuppressLint("NotifyDataSetChanged")
 		private void list() {
 			List<Row> list = new ArrayList<>();
-			for (Group group : content.groups()) {
+			// None while the places are searched for.
+			for (Group group : content != null ? content.groups()
+					: List.<Group>of()) {
 				Group.Kind kind = group.kind();
 				if (renaming && kind == Group.Kind.LEFT) {
 					continue;

@@ -676,6 +676,7 @@
 	<string name="a11y_find_matches">Matches: %1$s</string>
 	<string name="uses">Uses</string>
 	<string name="uses_count">%1$s in %2$s</string>
+	<string name="uses_searching">Searching…</string>
 	<plurals name="uses_places">
 		<item quantity="other">%1$d places</item>
 	</plurals>
