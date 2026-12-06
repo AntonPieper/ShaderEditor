@@ -57,6 +57,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 import androidx.core.graphics.Insets;
+import androidx.core.view.SoftwareKeyboardControllerCompat;
 import androidx.core.view.ViewConfigurationCompat;
 import androidx.core.view.WindowInsetsCompat;
 
@@ -361,6 +362,8 @@ public class CodeView extends View {
 	// The selection the last touch made, while it is the document's.
 	private Document.Selection touched;
 	private boolean selecting;
+	// A request before the window has the focus is dropped.
+	private boolean keyboardOnFocus;
 	private boolean caretIntoViewWhenLaidOut;
 	// The axis a drag is locked to.
 	private int axis;
@@ -1464,9 +1467,22 @@ public class CodeView extends View {
 		super.onWindowFocusChanged(hasWindowFocus);
 		if (hasWindowFocus) {
 			accessibility.windowFocused();
+			if (keyboardOnFocus) {
+				showKeyboardWhenFocused();
+			}
 		}
 		restartBlink();
 		invalidate();
+	}
+
+	/** Show the keyboard, taking the focus, once the window has the focus. */
+	public void showKeyboardWhenFocused() {
+		keyboardOnFocus = !hasWindowFocus();
+		if (!keyboardOnFocus) {
+			// Through the window's insets: once, also where the system
+			// brings it back itself.
+			new SoftwareKeyboardControllerCompat(this).show();
+		}
 	}
 
 	@Override
