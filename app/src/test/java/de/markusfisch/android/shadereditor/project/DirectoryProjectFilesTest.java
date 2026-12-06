@@ -53,22 +53,70 @@ public class DirectoryProjectFilesTest {
 	@Test
 	public void aWriteRemovesTheTemporaryFilesOfWritesCutShort()
 			throws IOException {
-		File stale = put(".shadereditor-123.tmp", "half a save");
-		long old = System.currentTimeMillis() -
-				DirectoryProjectFiles.STALE_MILLIS - 60_000;
-		assertTrue(stale.setLastModified(old));
-		// A write that may still go on, and names that are not ours.
-		File fresh = put(".shadereditor-456.tmp", "a save going on");
+		// Left by a kill mid-write and by a crash before the rename: new
+		// files, as age tells nothing. Android 6 numbers them with an int.
+		File half = put(".shadereditor-123.tmp", "half a save");
+		File whole = put(".shadereditor--456.tmp", "a whole save");
+		// Names that are not ours.
 		File other = put(".shadereditor-import", "not a write's");
 		File mine = put(".shadereditor-notes.tmp", "the user's");
-		assertTrue(other.setLastModified(old));
-		assertTrue(mine.setLastModified(old));
 		assertTrue(files.write(path("main.frag"), bytes("void main() {}"),
 				null) instanceof Done);
-		assertFalse(stale.exists());
-		assertTrue(fresh.exists());
+		assertFalse(half.exists());
+		assertFalse(whole.exists());
 		assertTrue(other.exists());
 		assertTrue(mine.exists());
+	}
+
+	@Test
+	public void aWriteKeepsTheTemporaryFileOfAWriteGoingOn()
+			throws IOException {
+		String[] going = new String[1];
+		// The other write starts, and its cleanup runs, while this one
+		// writes.
+		Change change = files.write(path("a.frag"), out -> {
+			out.write(bytes("a"));
+			out.flush();
+			going[0] = temporaryNames().iterator().next();
+			assertTrue(files.write(path("b.frag"), bytes("b"),
+					null) instanceof Done);
+			assertEquals(Set.of(going[0]), temporaryNames());
+		}, null);
+		assertTrue(change instanceof Done);
+		assertEquals("a", read("a.frag"));
+		assertEquals("b", read("b.frag"));
+		assertEquals(Set.of(), temporaryNames());
+		// A name is no write's once its write is over.
+		File left = put(going[0], "as from a kill");
+		assertTrue(files.write(path("b.frag"), bytes("c"),
+				revision("b.frag")) instanceof Done);
+		assertFalse(left.exists());
+	}
+
+	@Test
+	public void writesOfOneFileInARowLeaveNoTemporaryFile()
+			throws IOException {
+		assertTrue(files.write(path("main.frag"), bytes("1"),
+				null) instanceof Done);
+		assertTrue(files.write(path("main.frag"), bytes("2"),
+				revision("main.frag")) instanceof Done);
+		assertEquals("2", read("main.frag"));
+		assertEquals(Set.of(), temporaryNames());
+	}
+
+	@Test
+	public void aWriteRefusedAfterItsTemporaryFileLeavesNone()
+			throws IOException {
+		put("main.frag", "1");
+		String base = revision("main.frag");
+		// Changed between writing the temporary file and the rename.
+		Change change = files.write(path("main.frag"), out -> {
+			out.write(bytes("2"));
+			put("main.frag", "theirs");
+		}, base);
+		assertRefused(Refusal.CONFLICT, change);
+		assertEquals("theirs", read("main.frag"));
+		assertEquals(Set.of(), temporaryNames());
 	}
 
 	@Test
@@ -471,6 +519,16 @@ public class DirectoryProjectFilesTest {
 
 	private static Set<String> onDisk(File folder) {
 		return new TreeSet<>(Arrays.asList(folder.list()));
+	}
+
+	private Set<String> temporaryNames() {
+		Set<String> names = new TreeSet<>();
+		for (String name : root.list()) {
+			if (name.endsWith(".tmp")) {
+				names.add(name);
+			}
+		}
+		return names;
 	}
 
 	private File put(String path, String text) throws IOException {

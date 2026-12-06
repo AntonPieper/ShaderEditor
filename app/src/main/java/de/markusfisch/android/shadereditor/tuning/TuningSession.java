@@ -273,6 +273,22 @@ public final class TuningSession {
 	/** Tune the number at offset, writing the one left; null if none. */
 	@Nullable
 	public Tuned move(int offset) {
+		return move(offset, false);
+	}
+
+	/** Tune part index of the vector tuned now instead; null if none. */
+	@Nullable
+	public Tuned selectPart(int index) {
+		Tuned now = tuned();
+		TunedPlace.Vector vector = now != null ? now.place().vector() : null;
+		// One constructor's parts share its context: a constant's are
+		// constants, and no build needs to try them.
+		return vector == null ? null
+				: move(vector.parts().get(index).start, tuned.constant);
+	}
+
+	@Nullable
+	private Tuned move(int offset, boolean constant) {
 		if (!open) {
 			return null;
 		}
@@ -293,8 +309,9 @@ public final class TuningSession {
 				leave(left);
 			}
 			tuned = next;
+			next.constant |= constant;
 			listener.onNote(next.note());
-			if (next.uniform == null) {
+			if (next.uniform == null && !constant) {
 				wanted = true;
 			}
 		}

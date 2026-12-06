@@ -14,7 +14,9 @@ import java.security.NoSuchAlgorithmException;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 
 /**
@@ -30,9 +32,10 @@ import java.util.List;
 public final class DirectoryProjectFiles implements ProjectStore {
 	private static final String TEMP_PREFIX = ".shadereditor-";
 	private static final String TEMP_SUFFIX = ".tmp";
-	// Older than this only when the write was cut short: a write takes
-	// seconds, and every write moves the file's time.
-	static final long STALE_MILLIS = 60 * 60 * 1000;
+	// The names of the temporary files being written now. Every writer is
+	// in this process, as the folders are in the app's own storage, so any
+	// other such file is left by a write cut short.
+	private static final Set<String> WRITING = new HashSet<>();
 
 	private final File root;
 
@@ -315,7 +318,14 @@ public final class DirectoryProjectFiles implements ProjectStore {
 		} catch (NoSuchAlgorithmException e) {
 			throw new IOException("SHA-256 is not available");
 		}
-		File temp = File.createTempFile(TEMP_PREFIX, TEMP_SUFFIX, folder);
+		File temp;
+		// Made and marked as one step against removeDead. A name a write
+		// still holds is drawn again.
+		synchronized (WRITING) {
+			do {
+				temp = File.createTempFile(TEMP_PREFIX, TEMP_SUFFIX, folder);
+			} while (!WRITING.add(temp.getName()));
+		}
 		try {
 			try (FileOutputStream file = new FileOutputStream(temp)) {
 				OutputStream out = new DigestOutputStream(
@@ -340,32 +350,37 @@ public final class DirectoryProjectFiles implements ProjectStore {
 			if (!temp.renameTo(target)) {
 				throw new Problem(Refusal.FAILED, "cannot replace " + name);
 			}
-			removeStale(folder, System.currentTimeMillis());
+			removeDead(folder);
 			return ProjectFiles.revision(digest);
 		} finally {
 			if (temp.exists()) {
 				//noinspection ResultOfMethodCallIgnored
 				temp.delete();
 			}
+			synchronized (WRITING) {
+				WRITING.remove(temp.getName());
+			}
 		}
 	}
 
 	/**
-	 * Remove the temporary files of writes cut short, as by a kill: by
-	 * their name, untouched for STALE_MILLIS. Nothing else has such a name.
-	 * A write still going on in another process loses nothing either: its
-	 * rename then fails, and the write is refused, its text still unsaved.
+	 * Remove the temporary files of writes cut short, as by a kill or a
+	 * crash: by their name, when no write holds it. Nothing else has such a
+	 * name; its number is negative where the platform draws an int.
 	 */
-	static void removeStale(File folder, long now) {
+	private static void removeDead(File folder) {
 		String[] names = folder.list();
 		for (String name : names != null ? names : new String[0]) {
 			File file = new File(folder, name);
-			if (name.startsWith(TEMP_PREFIX) && name.endsWith(TEMP_SUFFIX) &&
-					name.substring(TEMP_PREFIX.length(), name.length() -
-							TEMP_SUFFIX.length()).matches("[0-9]+") &&
-					file.isFile() && now - file.lastModified() > STALE_MILLIS) {
-				//noinspection ResultOfMethodCallIgnored
-				file.delete();
+			synchronized (WRITING) {
+				if (name.startsWith(TEMP_PREFIX) &&
+						name.endsWith(TEMP_SUFFIX) &&
+						name.substring(TEMP_PREFIX.length(), name.length() -
+								TEMP_SUFFIX.length()).matches("-?[0-9]+") &&
+						!WRITING.contains(name) && file.isFile()) {
+					//noinspection ResultOfMethodCallIgnored
+					file.delete();
+				}
 			}
 		}
 	}
