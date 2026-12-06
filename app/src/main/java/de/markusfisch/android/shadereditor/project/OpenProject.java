@@ -540,6 +540,10 @@ public final class OpenProject {
 
 	// The root when null; only that folder is listed.
 	public Folder list(ProjectPath folder) {
+		return list(store, folder);
+	}
+
+	private static Folder list(ProjectStore store, ProjectPath folder) {
 		ProjectStore.Listing listing = store.list(folder);
 		if (!(listing instanceof ProjectStore.Entries entries)) {
 			return new Folder(List.of(), listing == null
@@ -1148,7 +1152,8 @@ public final class OpenProject {
 			}
 		}
 		List<ProjectPath> copied = new ArrayList<>(paths);
-		ProjectFiles current = new Edited(Map.of(), journaled(), true);
+		ProjectFiles current = new Edited(Map.of(), journaled(), true,
+				store);
 		anyWorker.execute(() -> {
 			Map<ProjectPath, String> problems = new LinkedHashMap<>();
 			for (ProjectPath path : copied) {
@@ -1814,24 +1819,28 @@ public final class OpenProject {
 		Set<ProjectPath> journaled = journaled();
 		Edited files = new Edited(snapshot, journaled);
 		worker.execute(() -> {
+			// Each folder is listed once for all of its files.
+			ProjectStore walk = store.walk();
+			Edited walking = new Edited(snapshot, journaled, false, walk);
 			Map<ProjectPath, Text> texts = new LinkedHashMap<>();
 			Map<ProjectPath, List<ProjectPath>> names = new HashMap<>();
 			List<ProjectPath> paths = new ArrayList<>();
-			int unread = lone != null ? 0 : collect(null, paths);
+			int unread = lone != null ? 0 : collect(walk, null, paths);
 			if (lone != null) {
 				paths.add(lone);
 			}
 			int walked = paths.size();
+			Set<ProjectPath> seen = new HashSet<>(paths);
 			for (int i = 0; i < paths.size(); ++i) {
 				ProjectPath path = paths.get(i);
 				if (!snapshot.containsKey(path) &&
 						!journaled.contains(path)) {
-					byte[] head = store.head(path, FileKind.HEAD);
+					byte[] head = walk.head(path, FileKind.HEAD);
 					if (head != null && FileKind.picture(head) != null) {
 						continue;
 					}
 				}
-				ProjectFiles.Read got = files.read(path);
+				ProjectFiles.Read got = walking.read(path);
 				String text = got instanceof Content content
 						? SourceText.decode(content.bytes())
 						: null;
@@ -1842,7 +1851,7 @@ public final class OpenProject {
 							ShaderLanguage.of(path.toString()), path, read);
 					names.put(path, named);
 					for (ProjectPath include : named) {
-						if (!paths.contains(include)) {
+						if (seen.add(include)) {
 							paths.add(include);
 						}
 					}
@@ -1857,14 +1866,15 @@ public final class OpenProject {
 	}
 
 	// The root for null; returns how many folders could not be listed.
-	private int collect(ProjectPath folder, List<ProjectPath> paths) {
-		Folder listed = list(folder);
+	private static int collect(ProjectStore store, ProjectPath folder,
+			List<ProjectPath> paths) {
+		Folder listed = list(store, folder);
 		int unlisted = listed.problem() != null ? 1 : 0;
 		for (Item item : listed.items()) {
 			if (ProjectPath.isHidden(item.path().getFileName())) {
 				continue;
 			} else if (item.folder()) {
-				unlisted += collect(item.path(), paths);
+				unlisted += collect(store, item.path(), paths);
 			} else if (ShaderLanguage.of(item.path().toString()) ==
 					ShaderLanguage.GLSL) {
 				paths.add(item.path());
@@ -2692,17 +2702,20 @@ public final class OpenProject {
 		// Whether a text no file can hold fails instead of being read as the
 		// bytes written for it.
 		private final boolean exact;
+		private final ProjectStore stored;
 
 		private Edited(Map<ProjectPath, Text> snapshot,
 				Set<ProjectPath> journaled) {
-			this(snapshot, journaled, false);
+			this(snapshot, journaled, false, store);
 		}
 
 		private Edited(Map<ProjectPath, Text> snapshot,
-				Set<ProjectPath> journaled, boolean exact) {
+				Set<ProjectPath> journaled, boolean exact,
+				ProjectStore stored) {
 			this.snapshot = snapshot;
 			this.journaled = journaled;
 			this.exact = exact;
+			this.stored = stored;
 		}
 
 		@Override
@@ -2723,7 +2736,7 @@ public final class OpenProject {
 				text = recovered != null ? recovered.text() : null;
 			}
 			if (text == null) {
-				return store.read(path, limit);
+				return stored.read(path, limit);
 			}
 			String unstorable = exact ? FileTexts.unstorable(text) : null;
 			if (unstorable != null) {
@@ -2741,7 +2754,7 @@ public final class OpenProject {
 
 		@Override
 		public Listing list(ProjectPath folder) {
-			return store.list(folder);
+			return stored.list(folder);
 		}
 	}
 }

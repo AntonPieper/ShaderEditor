@@ -489,6 +489,56 @@ public class DirectoryProjectFilesTest {
 		assertEquals(Set.of("above.glsl"), onDisk(""));
 	}
 
+	@Test
+	public void aWalkFindsWhatTheStoreFinds() throws IOException {
+		put("main.frag", "main");
+		put(DECOMPOSED, "text");
+		put("lib/a.glsl", "a");
+		link("alias.glsl", new File(root, "main.frag"));
+		link("folder", new File(root, "lib"));
+		ProjectStore walk = files.walk();
+		// A read after the first in a folder looks in what the first listed.
+		assertEquals("main", read(walk, "main.frag"));
+		assertEquals("text", read(walk, COMPOSED));
+		assertFailed("alias.glsl is a link", walk.read(path("alias.glsl")));
+		assertEquals("a", read(walk, "lib/a.glsl"));
+		assertFailed("folder is a link", walk.read(path("folder/a.glsl")));
+		assertNull(walk.read(path("missing.glsl")));
+	}
+
+	@Test
+	public void aWalkRefusesNamesThatNormalizeAlike() throws IOException {
+		put("main.frag", "main");
+		put(DECOMPOSED, "decomposed");
+		put(COMPOSED, "composed");
+		ProjectStore walk = files.walk();
+		assertEquals("main", read(walk, "main.frag"));
+		if (onDisk("").size() == 3) {
+			// The file system keeps both spellings apart.
+			assertFailed("two entries are named " + COMPOSED,
+					walk.read(path(COMPOSED)));
+		} else {
+			assertEquals("composed", read(walk, COMPOSED));
+		}
+	}
+
+	@Test
+	public void theNextWalkSeesAFileAddedAndAWalkChangesNothing()
+			throws IOException {
+		put("main.frag", "main");
+		ProjectStore walk = files.walk();
+		assertNull(walk.read(path("a.glsl")));
+		put("a.glsl", "a");
+		assertEquals("a", read(files.walk(), "a.glsl"));
+		assertRefused(Refusal.UNSUPPORTED, walk.write(path("b.glsl"),
+				bytes("b"), null));
+		assertRefused(Refusal.UNSUPPORTED, walk.createFolder(path("lib")));
+		assertRefused(Refusal.UNSUPPORTED, walk.rename(path("a.glsl"),
+				path("b.glsl")));
+		assertRefused(Refusal.UNSUPPORTED, walk.delete(path("a.glsl")));
+		assertEquals(Set.of("main.frag", "a.glsl"), onDisk(""));
+	}
+
 	private boolean foldsCase() throws IOException {
 		File probe = temp.newFolder("probe");
 		assertTrue(new File(probe, "case").createNewFile());
@@ -497,6 +547,10 @@ public class DirectoryProjectFilesTest {
 
 	private String read(String path) {
 		return text(((Content) files.read(path(path))).bytes());
+	}
+
+	private static String read(ProjectStore store, String path) {
+		return text(((Content) store.read(path(path))).bytes());
 	}
 
 	private String revision(String path) {
