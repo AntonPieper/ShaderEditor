@@ -125,6 +125,9 @@ public class FindBar extends LinearLayout {
 	private final Runnable sayCount = this::sayCount;
 	@Nullable
 	private Search.Query said;
+	// Whether the last count found matches, or none was counted since
+	// Find opened: "No matches" is said once, when a query stops matching.
+	private boolean matched;
 
 	public FindBar(Context context) {
 		super(context);
@@ -313,6 +316,7 @@ public class FindBar extends LinearLayout {
 				: document.text().substring(selection.start(),
 						selection.end());
 		state = new State(true, false, Search.Query.NONE, null, -1);
+		matched = true;
 		if (query != null) {
 			field.setText(query);
 		} else if (selected != null && selected.indexOf('\n') < 0) {
@@ -485,8 +489,8 @@ public class FindBar extends LinearLayout {
 				select(current, matches.query());
 			}
 		}
-		boolean none = matches.count() == 0 && (state.matches() == null ||
-				state.matches().count() > 0);
+		boolean none = matches.count() == 0 && matched;
+		matched = matches.count() > 0;
 		set(state.with(matches, current));
 		if (none) {
 			said = matches.query();
