@@ -692,6 +692,11 @@ public final class LibraryScreen implements ShaderScreen {
 			}
 
 			@Override
+			public void rest() {
+				session.rest();
+			}
+
+			@Override
 			public void end(boolean keep) {
 				files.endTuning(keep);
 			}

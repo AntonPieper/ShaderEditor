@@ -93,9 +93,6 @@ public final class ProjectFileManager {
 				@NonNull ProjectDiagnostic error);
 	}
 
-	// How long the finger rests before a constant is built again.
-	private static final long REST_MILLIS = 150;
-
 	public interface Runner {
 		// Null when nothing runs, and then report nothingRuns.
 		void run(@Nullable Preparation preparation,
@@ -127,10 +124,6 @@ public final class ProjectFileManager {
 	private final ExecutorService tuning =
 			Executors.newSingleThreadExecutor();
 	private boolean tuningEdits;
-	private final android.os.Handler rests =
-			new android.os.Handler(android.os.Looper.getMainLooper());
-	@Nullable
-	private Runnable resting;
 	// While what runs is one of them.
 	@Nullable
 	private Document tunedDocument;
@@ -569,8 +562,6 @@ public final class ProjectFileManager {
 			return;
 		}
 		session.end(keep);
-		rests.removeCallbacks(resting);
-		resting = null;
 		ProjectFile shown = file;
 		tunedDocument = shown != null
 				? shown.getProject().document(shown.getPath())
@@ -650,13 +641,6 @@ public final class ProjectFileManager {
 		@Override
 		public int lineState(int line) {
 			return editor.lineState(line);
-		}
-
-		@Override
-		public void rest(@NonNull Runnable build) {
-			rests.removeCallbacks(resting);
-			resting = build;
-			rests.postDelayed(build, REST_MILLIS);
 		}
 
 		@Nullable
