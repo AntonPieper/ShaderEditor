@@ -6,6 +6,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import org.junit.After;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Rule;
@@ -275,6 +276,17 @@ public class LifecycleSequencesTest {
 		// Under a folder the device does not have, so that nothing
 		// written past the memory goes unseen.
 		use(new MemoryDisk(), new File(temp.getRoot(), "sessions"));
+	}
+
+	// The last opening's process ends with the test, but the journals'
+	// owners are kept in a static map: while it keeps this test's journal,
+	// it keeps the disk, with every file written, for the rest of the run.
+	@After
+	public void tearDown() {
+		Journal journal = sessions(files).journal(id);
+		if (journal != null) {
+			journal.own().release();
+		}
 	}
 
 	private void use(Disk files, File sessionsDir) throws IOException {
