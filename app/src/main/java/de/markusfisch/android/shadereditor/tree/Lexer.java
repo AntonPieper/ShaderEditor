@@ -31,9 +31,12 @@ final class Lexer {
 	private final String text;
 	private final int length;
 	private final RawTokens out;
+	// Null when reading a line: then no token has a symbol.
+	private final Symbols symbols;
 	private final StringBuilder joinedSpelling = new StringBuilder();
 	private int position;
 	private boolean lineStart = true;
+	private boolean spaced;
 	private boolean directive;
 	private int directiveTokens;
 	// No comment starts in this directive line.
@@ -46,15 +49,16 @@ final class Lexer {
 	private boolean continues;
 	private int open;
 
-	Lexer(String text, RawTokens out) {
+	Lexer(String text, Symbols symbols, RawTokens out) {
 		this.text = text;
+		this.symbols = symbols;
 		this.out = out;
 		length = text.length();
 	}
 
 	// Reads line, without its line end, from state, see RawLine.
 	Lexer(String line, int state, boolean breakFollows, RawTokens out) {
-		this(line, out);
+		this(line, null, out);
 		this.line = true;
 		this.breakFollows = breakFollows;
 		lineStart = (state & RawLine.GOES_ON) == 0;
@@ -99,13 +103,16 @@ final class Lexer {
 	}
 
 	boolean next() {
+		spaced = false;
 		int start = gap(position);
 		if (start >= length) {
 			position = length;
 			return false;
 		}
 		char c = text.charAt(start);
-		int flags = directive ? RawTokens.DIRECTIVE : 0;
+		int flags = (lineStart ? RawTokens.LINE_START : 0) |
+				(directive ? RawTokens.DIRECTIVE : 0) |
+				(spaced ? RawTokens.SPACED : 0);
 		byte kind = RawTokens.PUNCTUATOR;
 		int end = start + 1;
 		joined = false;
@@ -137,7 +144,10 @@ final class Lexer {
 		position = end;
 		flags |= line && directive
 				? Math.min(directiveTokens + 1, 3) << RawTokens.PLACE : 0;
-		out.add(kind, start, end, flags);
+		int symbol = symbols == null ? -1 : joined
+				? symbols.of(unjoined(start, end), 0, joinedSpelling.length())
+				: symbols.of(text, start, end);
+		out.add(kind, start, end, symbol, flags);
 		if (directive && ++directiveTokens == 2) {
 			String word = joined ? unjoined(start, end)
 					: text.substring(start, end);
@@ -149,7 +159,7 @@ final class Lexer {
 	// A comment of a line read by itself is a token.
 	private void comment(int start, int end) {
 		if (line && end > start) {
-			out.add(RawTokens.COMMENT, start, end,
+			out.add(RawTokens.COMMENT, start, end, -1,
 					directive ? RawTokens.DIRECTIVE : 0);
 		}
 	}
@@ -207,11 +217,14 @@ final class Lexer {
 						: blockCommentEnd(j + 1);
 				comment(i, end);
 				i = end;
+				spaced = true;
 			} else if (c == '\n' || c == '\r') {
 				lineStart = true;
 				directive = false;
+				spaced = true;
 				++i;
 			} else if (c == ' ' || c == '\t' || c == '\u000b' || c == '\f') {
+				spaced = true;
 				++i;
 			} else {
 				return i;

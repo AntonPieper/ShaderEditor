@@ -172,9 +172,9 @@ public class LexerTest {
 	@Test
 	public void aBufferTakesTokensAgain() {
 		RawTokens tokens = new RawTokens();
-		assertTrue(new Lexer("x", tokens).next());
+		assertTrue(new Lexer("x", null, tokens).next());
 		tokens.size = 0;
-		assertTrue(new Lexer("y", tokens).next());
+		assertTrue(new Lexer("y", null, tokens).next());
 		assertEquals(1, tokens.size);
 	}
 
@@ -194,7 +194,7 @@ public class LexerTest {
 
 	private static RawTokens lex(String text) {
 		RawTokens tokens = new RawTokens();
-		Lexer lexer = new Lexer(text, tokens);
+		Lexer lexer = new Lexer(text, new Symbols(), tokens);
 		while (lexer.next()) {
 			// Read on.
 		}

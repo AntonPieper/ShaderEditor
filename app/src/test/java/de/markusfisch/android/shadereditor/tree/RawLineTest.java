@@ -166,7 +166,7 @@ public class RawLineTest {
 		where += ": " + text.replace("\n", "\\n").replace("\r", "\\r");
 		List<String> whole = new ArrayList<>();
 		RawTokens raw = new RawTokens();
-		Lexer lexer = new Lexer(text, raw);
+		Lexer lexer = new Lexer(text, new Symbols(), raw);
 		while (lexer.next()) {
 			// One piece per line of the token.
 		}
