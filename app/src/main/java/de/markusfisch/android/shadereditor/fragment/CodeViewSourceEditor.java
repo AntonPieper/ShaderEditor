@@ -1127,12 +1127,6 @@ final class CodeViewSourceEditor implements SourceEditor {
 		}
 
 		@Override
-		public boolean renames() {
-			String word = name();
-			return word != null && docs.renames(word);
-		}
-
-		@Override
 		public boolean back() {
 			return links != null && links.back();
 		}

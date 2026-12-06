@@ -401,12 +401,11 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 		// Where the sheet's name is written, if it knows that.
 		int from = at;
 		if (name != null && listsUses(name)) {
-			boolean renamable = renames(name);
 			uses = () -> {
 				handedOn[0] = true;
-				host.uses(name, file, from, keyboard, renamable, false);
+				host.uses(name, file, from, keyboard, true, false);
 			};
-			rename = !renamable ? null : () -> {
+			rename = () -> {
 				handedOn[0] = true;
 				host.uses(name, file, from, keyboard, true, true);
 			};
@@ -609,14 +608,12 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 		return names;
 	}
 
-	// Renaming at once when rename and word can be renamed.
+	// Renaming at once when rename; the sheet says why where it cannot.
 	void uses(@NonNull String word, boolean rename) {
 		if (!listsUses(word)) {
 			return;
 		}
-		boolean renamable = renames(word);
-		host.uses(word, null, -1, keyboardUp(), renamable,
-				rename && renamable);
+		host.uses(word, null, -1, keyboardUp(), true, rename);
 	}
 
 	// A name of the file or the files around, or declared nowhere.
@@ -628,13 +625,6 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 	boolean definable(@NonNull String word) {
 		return GlslWords.style(word, 0, word.length()) == Style.IDENTIFIER ||
 				!declared(word).isEmpty();
-	}
-
-	// Not an app uniform, which the app sets by its name, unless a local
-	// or parameter of the name hides it.
-	boolean renames(@NonNull String word) {
-		return listsUses(word) && (!UNIFORMS.containsKey(word) ||
-				isLocal(host.declared(), host.offset(), word));
 	}
 
 	private boolean keyboardUp() {
