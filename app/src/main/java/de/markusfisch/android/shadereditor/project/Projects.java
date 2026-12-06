@@ -52,6 +52,9 @@ public final class Projects {
 	private static final Executor QUEUE =
 			Executors.newSingleThreadExecutor();
 	private static LiveProjects live;
+	// Listed once a process under that name, until removed. On the queue.
+	private static String examplesId;
+	private static String examplesName;
 	// Once an opening of it told; none while it is put aside and made anew.
 	// Written on main.
 	private static volatile String libraryId;
@@ -142,11 +145,15 @@ public final class Projects {
 	// projects.
 	public void examples(String name, Callback<String> done) {
 		QUEUE.execute(() -> {
-			Locator locator = new Locator(Kind.EXAMPLES, EXAMPLES);
-			String id = sessions.open(locator);
-			boolean kept = id != null && sessions.remember(id, name, "",
-					System.currentTimeMillis());
-			main.post(() -> done.done(kept ? id : null));
+			if (examplesId == null || !name.equals(examplesName)) {
+				String id = sessions.open(new Locator(Kind.EXAMPLES,
+						EXAMPLES));
+				examplesId = id != null && sessions.remember(id, name, "",
+						System.currentTimeMillis()) ? id : null;
+				examplesName = name;
+			}
+			String id = examplesId;
+			main.post(() -> done.done(id));
 		});
 	}
 
@@ -502,6 +509,9 @@ public final class Projects {
 						Uri.parse(locator.value()));
 			}
 			boolean removed = sessions.remove(id);
+			if (id.equals(examplesId)) {
+				examplesId = null;
+			}
 			main.post(() -> done.done(removed));
 		});
 	}
