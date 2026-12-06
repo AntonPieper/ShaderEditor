@@ -36,10 +36,10 @@ public class ErrorsHeardTest {
 	}
 
 	@Test
-	public void aHeldNumberNotSaidIsSaidByTheNextResults() {
+	public void aHeldNumberNotShownIsSaidByTheNextResults() {
 		ErrorsHeard errors = new ErrorsHeard();
 		errors.result(1, true);
-		assertEquals(1, errors.held(false));
+		assertEquals(-1, errors.held(false));
 		assertEquals(1, errors.result(1, false));
 	}
 

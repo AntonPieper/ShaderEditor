@@ -24,11 +24,12 @@ final class ErrorsHeard {
 		return count;
 	}
 
-	// Returns the number held, or -1; heard when said is true.
+	// Returns the number held, now heard, if said is true; otherwise -1, and
+	// the next results say it.
 	int held(boolean said) {
-		int count = held;
+		int count = said ? held : -1;
 		held = -1;
-		if (said && count >= 0) {
+		if (count >= 0) {
 			heard = count;
 		}
 		return count;
