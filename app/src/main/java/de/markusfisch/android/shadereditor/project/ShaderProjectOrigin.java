@@ -11,7 +11,6 @@ public record ShaderProjectOrigin(
 		@NonNull String displayName
 ) implements Serializable {
 	public enum Type {
-		FOLDER,
 		LOOSE_FILE,
 		LEGACY_DB
 	}
