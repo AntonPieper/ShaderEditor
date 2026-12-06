@@ -67,9 +67,8 @@ class GlDevice {
 		}
 	}
 
-	// Gives every element of every active sampler the empty texture of
-	// its kind, so a unit nothing else binds reads zero and never a
-	// leftover texture.
+	// So a unit nothing else binds reads zero and never a leftover
+	// texture.
 	void bindEmptyTextures(@NonNull List<GlUniform> samplers) {
 		for (var sampler : samplers) {
 			var kind = EmptyTexture.of(sampler.type());
@@ -166,7 +165,6 @@ class GlDevice {
 		setSamplingParameters(unit, texture, sampling);
 	}
 
-	// Binds texture to unit and sets its parameters for sampling.
 	void setSamplingParameters(int unit, @NonNull GlTexture texture,
 			@NonNull Sampling sampling) {
 		bindTexture(unit, texture);
@@ -228,9 +226,8 @@ class GlDevice {
 		return takeError("glTexImage2D");
 	}
 
-	// What the current context does with the formats of targets. A
-	// device may name drawing into half-float textures and fail at it, so
-	// that is tried once here, on a small target; call it once per
+	// A device may name drawing into half-float textures and fail at it,
+	// so that is tried once here, on a small target; call it once per
 	// context.
 	@NonNull
 	TargetFormats targetFormats(int glesVersion) {
@@ -241,15 +238,13 @@ class GlDevice {
 				: named.withoutHalfFloatDrawing();
 	}
 
-	// The extensions the current context names.
 	@NonNull
 	String extensions() {
 		String extensions = GLES20.glGetString(GLES20.GL_EXTENSIONS);
 		return extensions != null ? extensions : "";
 	}
 
-	// Whether a small target in this format, made as PassTarget makes
-	// one, is complete. Nothing it makes is left behind.
+	// Made as PassTarget makes one; nothing it makes is left behind.
 	private boolean drawsInto(@NonNull TargetFormats formats,
 			@NonNull Format format) {
 		var texture = createTexture2D();
@@ -390,8 +385,7 @@ class GlDevice {
 		GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
 	}
 
-	// A sampler object of a GLES3 context that samples as asked, or 0
-	// when none could be made.
+	// GLES3. 0 when none could be made.
 	int createSampler(@NonNull Sampling sampling) {
 		int[] sampler = new int[1];
 		clearGlErrors();
@@ -716,7 +710,7 @@ class GlDevice {
 		shader.invalidate();
 	}
 
-	// A texture name, or 0 when none could be made.
+	// 0 when none could be made.
 	private static int genTexture() {
 		int[] textures = new int[1];
 		clearGlErrors();

@@ -29,8 +29,7 @@ final class PassWatching {
 		}
 	}
 
-	// GL thread. Tells watcher the frame while it still watches; false
-	// when it does not.
+	// GL thread. False when watcher no longer watches.
 	boolean frame(@NonNull ShaderEngine.PassWatcher watcher, int frame) {
 		synchronized (lock) {
 			if (this.watcher != watcher) {
@@ -41,8 +40,7 @@ final class PassWatching {
 		}
 	}
 
-	// GL thread. Tells watcher the pictures while it still watches;
-	// false when it does not.
+	// GL thread. False when watcher no longer watches.
 	boolean pictures(@NonNull ShaderEngine.PassWatcher watcher,
 			@NonNull List<PassPicture> pictures) {
 		synchronized (lock) {
@@ -54,8 +52,7 @@ final class PassWatching {
 		}
 	}
 
-	// GL thread. Tells watcher the facts while it still watches; false
-	// when it does not.
+	// GL thread. False when watcher no longer watches.
 	boolean facts(@NonNull ShaderEngine.PassWatcher watcher,
 			@NonNull List<PassFacts> facts) {
 		synchronized (lock) {

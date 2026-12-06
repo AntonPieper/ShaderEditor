@@ -6,11 +6,9 @@ import androidx.annotation.Nullable;
 import java.util.ArrayList;
 
 /**
- * Gives the camera to one client at a time. The most recent request wins;
- * the client it displaces waits and gets the camera back when every newer
- * client has withdrawn. CameraX binds one camera per lifecycle owner and
- * many devices cannot stream two at once, so two renderers never share.
- * Main thread only.
+ * Gives the camera to the newest request; a displaced client gets it back
+ * once every newer one withdrew. CameraX binds one camera per lifecycle
+ * owner, and many devices cannot stream two at once. Main thread only.
  */
 final class CameraArbiter {
 	interface Client {

@@ -14,10 +14,10 @@ import de.markusfisch.android.shadereditor.project.RenderPlan.Source;
 // to opaque black and draws the initial content of the passes in reset
 // over it, in that order: an image, or a pass drawn with time and frame
 // at zero that reads the other passes as they start, drawn once for all
-// passes that start as it. Every frame then
-// draws the passes in frame, presents the running one, and only then
-// makes what each pass drew its previous frame, so all reads of a
-// previous frame in one frame see the same frame.
+// passes that start as it. Every frame then draws the passes in frame,
+// presents the running one, and only then makes what each pass drew its
+// previous frame, so all reads of a previous frame in one frame see the
+// same frame.
 final class PassSchedule {
 	// Drawn every frame, each after the passes whose current frame it
 	// reads.
@@ -136,15 +136,13 @@ final class PassSchedule {
 				initialized, drawnOnReset);
 	}
 
-	// Whether entry i of reset draws its initial shader; a later entry
-	// with the same shader stretches what that one drew.
+	// A later entry with the same shader stretches what that one drew.
 	boolean drawsInitial(int i) {
 		return draws[i];
 	}
 
-	// Whether a reset draws the pass as an initial shader, which reads
-	// every pass as it starts: its current and its previous frame are
-	// then the same texture.
+	// Drawn as an initial shader, which reads every pass as it starts: its
+	// current and its previous frame are then the same texture.
 	boolean isDrawnOnReset(int pass) {
 		return drawnOnReset[pass];
 	}
@@ -154,8 +152,6 @@ final class PassSchedule {
 		return target[pass];
 	}
 
-	// Whether its target keeps the previous frame beside the one it
-	// draws.
 	boolean keepsHistory(int pass) {
 		return history[pass];
 	}
@@ -193,7 +189,6 @@ final class PassSchedule {
 		return Arrays.copyOf(order, count);
 	}
 
-	// The pass whose output the input reads, or -1.
 	private static int producer(@NonNull RenderPlan.Input input) {
 		var source = input.source();
 		return source.kind() == Source.Kind.PASS ? source.pass() : -1;

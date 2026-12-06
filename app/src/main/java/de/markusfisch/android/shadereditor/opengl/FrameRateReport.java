@@ -4,18 +4,15 @@ package de.markusfisch.android.shadereditor.opengl;
 // (Listener.onFramesPerSecond), as Playback's table has it:
 // - playing: the mean rate of the frames drawn since measuring started,
 //   at most the display's, told at most every 200 ms when it changed;
-// - paused: Q, the rate the frameRate uniform has, told when the picture
-//   pauses and when a paused draw changes it (a restart back to the
-//   first rate); Step, a frame drawn again and a frame presented tell
-//   nothing else, so the number shown can be trusted;
+// - paused: Q, the rate the frameRate uniform has, told only when the
+//   picture pauses and when a paused draw changes it (a restart back to
+//   the first rate), so the number shown can be trusted;
 // - a new build (a new quality is one), new targets, Play and a new
 //   frame rate limit measure again from the first frame after them, so
-//   the stopped time, the time a build took and the pace before are in
-//   no sample, and tell nothing before 200 ms of frames are in: neither
-//   one quick frame nor the first slow ones of a new picture are its
-//   rate;
-// - nothing drawing: 0, when a rate was told since the last start; a
-//   start that never drew tells nothing, as there is nothing to clear.
+//   no sample holds the stopped time, the build's time or the pace
+//   before, and tell nothing before 200 ms of frames are in: neither one
+//   quick frame nor the first slow ones of a new picture are its rate;
+// - nothing drawing: 0, when a rate was told since the last start.
 // After a new start, the first rate is told even when it is the one told
 // before: a host clears what it shows when the shader changes (the
 // toolbar's title does), and waits for the rate of the new one.

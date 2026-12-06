@@ -234,11 +234,8 @@ public class CameraListener {
 				PackageManager.PERMISSION_GRANTED;
 	}
 
-	/**
-	 * Copies cameraOrientation and cameraAddent for the bound camera and
-	 * returns true, or returns false while this listener waits for the
-	 * permission or for another renderer to give the camera back.
-	 */
+	// False while it waits for the permission or for another renderer to
+	// give the camera back.
 	public synchronized boolean getOrientation(
 			@NonNull float[] matrix,
 			@NonNull float[] addent) {
@@ -250,12 +247,11 @@ public class CameraListener {
 		return true;
 	}
 
-	// Any thread. Reports why the camera cannot be used.
+	// Any thread.
 	public synchronized void fail(@NonNull String message) {
 		failure = message;
 	}
 
-	// Why the camera could not be opened, once, or null.
 	@Nullable
 	public synchronized String takeFailure() {
 		String message = failure;

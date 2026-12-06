@@ -3,24 +3,18 @@ package de.markusfisch.android.shadereditor.hardware;
 import androidx.annotation.NonNull;
 
 /**
- * The cameraOrientation matrix and cameraAddent vector. A shader computes
- * {@code st = cameraAddent + uv * cameraOrientation} with uv from 0 at the
- * bottom left to 1 at the top right of the view, and st addresses the
- * camera buffer as the sensor delivers it, row zero first. The result shows
- * the camera image upright and unmirrored.
+ * A shader computes st = cameraAddent + uv * cameraOrientation, uv from 0
+ * at the bottom left to 1 at the top right of the view, and st addresses
+ * the camera buffer as the sensor delivers it, row zero first: the image
+ * shows upright and unmirrored.
  */
 final class CameraOrientation {
 	private CameraOrientation() {
 	}
 
-	/**
-	 * @param sensorDegrees   clockwise rotation that makes the sensor image
-	 *                        upright in the device's natural orientation
-	 * @param front           whether the lens faces the user
-	 * @param displayRotation one of the Surface.ROTATION_* constants
-	 * @param matrix          receives the mat2 in column-major order
-	 * @param addent          receives the vec2
-	 */
+	// sensorDegrees turns the sensor image upright in the natural
+	// orientation, clockwise; displayRotation is a Surface.ROTATION_*;
+	// matrix gets the mat2 in column-major order.
 	static void compute(
 			int sensorDegrees,
 			boolean front,

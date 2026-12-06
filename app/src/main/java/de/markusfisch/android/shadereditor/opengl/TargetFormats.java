@@ -21,8 +21,7 @@ record TargetFormats(
 		int glesVersion,
 		boolean halfFloatTextures,
 		boolean halfFloatFiltering,
-		// The extension that names drawing into half-float textures, or
-		// null.
+		// Names drawing into half-float textures, or null.
 		@Nullable String drawingExtension,
 		// Whether drawing into a half-float texture failed all the same.
 		boolean drawingFailed,
@@ -49,21 +48,16 @@ record TargetFormats(
 				drawing, false, names.contains("GL_OES_texture_npot"));
 	}
 
-	// The same context, after drawing into a half-float texture failed.
 	@NonNull
 	TargetFormats withoutHalfFloatDrawing() {
 		return new TargetFormats(glesVersion, halfFloatTextures,
 				halfFloatFiltering, drawingExtension, true, npotMipmaps);
 	}
 
-	// Whether the context names drawing into half-float textures and did
-	// not fail at it.
 	boolean halfFloatRendering() {
 		return drawingExtension != null && !drawingFailed;
 	}
 
-	// Why this context cannot draw into a target of this format, or
-	// null.
 	@Nullable
 	String refusal(@NonNull Format format) {
 		if (format == Format.RGBA8 || halfFloatRendering()) {
@@ -88,12 +82,11 @@ record TargetFormats(
 		return format == Format.RGBA8 || halfFloatFiltering;
 	}
 
-	// Why a target of this format and size has no mipmaps made after
-	// each frame where an input reads it with them, or null when it has
-	// them. OpenGL ES 3.0 makes them of every target: a target is drawn
-	// into, and both formats filter there. 2.0 makes them only of a size
-	// that is a power of two, unless the device names OES_texture_npot,
-	// and of a half-float target only where half floats filter.
+	// Why a target of this format and size gets no mipmaps, or null.
+	// OpenGL ES 3.0 makes them of every target: a target is drawn into,
+	// and both formats filter there. 2.0 makes them only of a size that
+	// is a power of two, unless the device names OES_texture_npot, and of
+	// a half-float target only where half floats filter.
 	@Nullable
 	String noMipmaps(@NonNull Format format, int width, int height) {
 		if (glesVersion >= 3) {
@@ -116,7 +109,6 @@ record TargetFormats(
 		return n > 0 && (n & (n - 1)) == 0;
 	}
 
-	// What a target of this format is allocated as.
 	int internalFormat(@NonNull Format format) {
 		return format == Format.RGBA16F && glesVersion >= 3
 				? GLES30.GL_RGBA16F

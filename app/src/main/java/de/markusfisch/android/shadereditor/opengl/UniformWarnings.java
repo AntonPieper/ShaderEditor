@@ -36,9 +36,8 @@ final class UniformWarnings {
 	private UniformWarnings() {
 	}
 
-	// GL thread, once per build. Locates each warning at its declaration
-	// in code, the source the program was compiled from with its comments
-	// blanked (PlanSource.code).
+	// GL thread, once per build. Each warning is at its declaration in
+	// code: the compiled source, comments blanked (PlanSource.code).
 	@NonNull
 	static List<ProjectDiagnostic> check(
 			@NonNull Collection<GlUniform> reflected,
@@ -143,9 +142,8 @@ final class UniformWarnings {
 		return d[x.length()][y.length()];
 	}
 
-	// The 1-based line of the first uniform declaration of name in code,
-	// which has no comments, or 0. Preprocessor conditions are not
-	// evaluated.
+	// The first one, 1-based, or 0. code has no comments; preprocessor
+	// conditions are not evaluated.
 	static int declarationLine(@NonNull String code, @NonNull String name) {
 		Matcher declaration = Pattern.compile("\\buniform\\b[^;{}]*?\\b(" +
 				Pattern.quote(name) + ")\\b").matcher(code);

@@ -59,7 +59,6 @@ public class MicInputListener extends AbstractListener {
 		sample.publish(amplitude);
 	}
 
-	// Starts recording, unless it was unregistered.
 	public synchronized boolean register() {
 		if (isRecording) {
 			return true;

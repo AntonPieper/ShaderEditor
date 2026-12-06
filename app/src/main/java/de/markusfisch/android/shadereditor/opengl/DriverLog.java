@@ -14,11 +14,8 @@ import de.markusfisch.android.shadereditor.project.ProjectDiagnostic.Severity;
 import de.markusfisch.android.shadereditor.project.SourceLocation;
 import de.markusfisch.android.shadereditor.project.SourceMap;
 
-/**
- * Turns a driver's info log into diagnostics, one per line. A line
- * whose location cannot be read or mapped keeps its raw text as the
- * message.
- */
+// Turns a driver's info log into diagnostics, one per line. A line whose
+// location cannot be read or mapped keeps its raw text as the message.
 final class DriverLog {
 	// "ERROR: 0:12: 'foo' : undeclared identifier", as most Android
 	// drivers write it; severity is the word in front. Only a word may
@@ -48,7 +45,7 @@ final class DriverLog {
 	private DriverLog() {
 	}
 
-	/** The first error of a parsed log if it has a line, else null. */
+	// The first error of a parsed log if it has a line, else null.
 	@Nullable
 	static ProjectDiagnostic firstError(
 			@NonNull List<ProjectDiagnostic> diagnostics) {

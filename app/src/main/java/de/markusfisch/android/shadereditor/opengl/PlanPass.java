@@ -13,9 +13,8 @@ import de.markusfisch.android.shadereditor.project.HostDirective.Mipmap;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
 
-// One pass of a plan linked in the current context: its program, what
-// its active samplers read, what it warns about, and on GLES3 a sampler
-// object per input.
+// One pass of a plan linked in the current context; on GLES3 with a
+// sampler object per input.
 final class PlanPass {
 	// The textures that hold the frames of the passes of a plan, null
 	// for a pass without one.
@@ -65,9 +64,8 @@ final class PlanPass {
 		fTimeMax = source.fTimeMax();
 	}
 
-	// GL thread. Returns null and adds why when it does not link.
-	// textureFix is the fix its warnings name for a sampler without an
-	// image.
+	// GL thread. Returns null and adds why when it does not link. textureFix
+	// is the fix its warnings name for a sampler without an image.
 	@Nullable
 	static PlanPass link(
 			@NonNull GlDevice device,
@@ -115,7 +113,7 @@ final class PlanPass {
 				warnings, source);
 	}
 
-	// GL thread. Writes the value of each of tunings the program uses.
+	// GL thread.
 	void applyTuning(@NonNull List<Tuning> tunings) {
 		for (var tuning : tunings) {
 			var uniform = uniforms.get(tuning.name);
@@ -147,8 +145,7 @@ final class PlanPass {
 				source.sourceMap());
 	}
 
-	// GL thread, on a GLES3 context. Returns why they could not be made,
-	// or null.
+	// GL thread, GLES3 context only; why they could not be made, or null.
 	@Nullable
 	String createSamplers() {
 		device.clearErrors();
@@ -175,9 +172,7 @@ final class PlanPass {
 		return device.takeError("glGenSamplers");
 	}
 
-	// Binds what each input reads, sampled as it asks: its image, the
-	// camera that is open when it is the one it reads, and a frame of a
-	// pass. Unbound samplers read black.
+	// Unbound samplers read black.
 	void bind(
 			@NonNull Map<PlanBindings.Texture, GlTexture> textures,
 			@Nullable CameraSource.Binding camera,

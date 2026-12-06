@@ -21,7 +21,6 @@ import de.markusfisch.android.shadereditor.project.RenderPlan.Sampling;
 // a host watches them: every pass is drawn into its own cell of one
 // atlas, each with its own pixels, cut to 0..1 as the screen would show
 // it, and the atlas is read at once, so a round waits for the GPU once.
-// Its GL objects are made when it is first asked and go with release().
 // A round allocates nothing once its buffers fit: sources, cells,
 // pixels and the pictures handed out are kept for the next round.
 //
@@ -104,8 +103,7 @@ final class PassInspector {
 			}
 			""";
 
-	// What to take a picture of: the texture a pass drew, at its size
-	// and in its format. Kept for the next round and filled again.
+	// The texture a pass drew; kept for the next round and filled again.
 	static final class Source {
 		@NonNull
 		ProjectPath file;
@@ -161,8 +159,7 @@ final class PassInspector {
 		}
 	}
 
-	// A sample a fact was last made of, kept as a copy, and since when it
-	// is so.
+	// The sample a fact was last made of, as a copy, and since when.
 	private static final class Seen {
 		@NonNull
 		int[] values = new int[0];
@@ -226,8 +223,7 @@ final class PassInspector {
 		this.device = device;
 	}
 
-	// The size of the picture of a target of width × height, its longer
-	// side PICTURE, the other at least 1.
+	// The longer side PICTURE, the other at least 1.
 	static int pictureWidth(int width, int height) {
 		return width >= height
 				? PICTURE
@@ -246,10 +242,9 @@ final class PassInspector {
 		return sources;
 	}
 
-	// Pictures of sources(), in their order, the pass of fit mapped as it
-	// says; empty when they cannot be made in this context. The list, its
-	// pictures and their pixels are this round's: the next round fills
-	// them again.
+	// In the order of sources(); empty when they cannot be made in this
+	// context. The list, its pictures and their pixels are this round's:
+	// the next round fills them again.
 	@NonNull
 	List<PassPicture> pictures(@Nullable Fit fit) {
 		pictures.clear();
@@ -314,10 +309,9 @@ final class PassInspector {
 		return pictures;
 	}
 
-	// Facts of every row of running from the round pictures() drew, at
-	// now: of the targets, never of a fitted view. A float target is
-	// sampled in its own values where the context is OpenGL ES 3;
-	// anything else from its 8-bit picture.
+	// From the round pictures() drew: of the targets, never of a fitted
+	// view. A float target is sampled in its own values where the context
+	// is OpenGL ES 3; anything else from its 8-bit picture.
 	@NonNull
 	List<PassFacts> facts(@NonNull RunningPasses running, long now,
 			boolean es3) {
@@ -360,7 +354,7 @@ final class PassInspector {
 		return facts;
 	}
 
-	// GL thread. Deletes what it made.
+	// GL thread.
 	void release() {
 		device.deleteProgram(program);
 		device.deleteFramebuffer(framebuffer);
@@ -385,8 +379,7 @@ final class PassInspector {
 		seen.clear();
 	}
 
-	// The value every pixel of argb holds, as red, green, blue and alpha
-	// of 0..1, or null when they differ.
+	// As red, green, blue and alpha of 0..1; null when the pixels differ.
 	@Nullable
 	static float[] same(@NonNull int[] argb) {
 		for (int pixel : argb) {
@@ -402,8 +395,7 @@ final class PassInspector {
 				(pixel >>> 24) / 255f};
 	}
 
-	// The facts of a float sample: bits of red, green, blue and alpha of
-	// each sampled texel.
+	// bits: red, green, blue and alpha of each sampled texel.
 	@NonNull
 	static PassFacts floatFacts(@NonNull RunningPasses.Row row,
 			@NonNull Source source, @NonNull int[] bits, long unchanged) {
@@ -449,7 +441,6 @@ final class PassInspector {
 				((rgba >> 16) & 0x000000ff);
 	}
 
-	// Draws source into cell i of the atlas, mapped by fit, if any.
 	private void drawCell(int i, @NonNull Source source, @Nullable Fit fit) {
 		int x = (i % COLUMNS) * PICTURE;
 		int y = (i / COLUMNS) * PICTURE;
@@ -472,8 +463,7 @@ final class PassInspector {
 		device.draw(quad);
 	}
 
-	// The picture of slot i, its pixels and the picture itself kept from
-	// the round before while its file and size stay.
+	// Kept from the round before while its file and size stay.
 	@NonNull
 	private PassPicture picture(int i) {
 		int width = cells[i * 4 + 2];
@@ -498,7 +488,7 @@ final class PassInspector {
 		return picture;
 	}
 
-	// The pixels of cell i, the top row first, into argb.
+	// The top row first.
 	private void copyCell(int i, @NonNull int[] argb) {
 		int x = cells[i * 4];
 		int y = cells[i * 4 + 1];
@@ -593,7 +583,6 @@ final class PassInspector {
 		return true;
 	}
 
-	// Whether the encoder and its target for count samples are there.
 	private boolean prepareEncoder(int count) {
 		if (encoderFailed) {
 			return false;
@@ -636,7 +625,6 @@ final class PassInspector {
 		return true;
 	}
 
-	// Whether the program and an atlas for count pictures are there.
 	private boolean prepare(int count) {
 		if (failed) {
 			return false;

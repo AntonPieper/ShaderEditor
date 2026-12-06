@@ -67,22 +67,15 @@ public class GyroscopeListener extends AbstractListener {
 			float axisY,
 			float axisZ,
 			float dT) {
-		// Calculate the angular speed of the sample.
 		float omegaMagnitude = (float) Math.sqrt(
 				axisX * axisX + axisY * axisY + axisZ * axisZ);
 
-		// Normalize the rotation vector.
 		if (omegaMagnitude > EPSILON) {
 			axisX /= omegaMagnitude;
 			axisY /= omegaMagnitude;
 			axisZ /= omegaMagnitude;
 		}
 
-		// Integrate around this axis with the angular speed by the
-		// time step in order to get a delta rotation from this sample
-		// over the time step. Then convert this axis-angle representation
-		// of the delta rotation into a quaternion before turning it
-		// into the rotation matrix.
 		float thetaOverTwo = omegaMagnitude * dT / 2.0f;
 		float sinThetaOverTwo = (float) Math.sin(thetaOverTwo);
 		float cosThetaOverTwo = (float) Math.cos(thetaOverTwo);
