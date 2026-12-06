@@ -128,6 +128,9 @@ public class FindBar extends LinearLayout {
 	// Whether the last count found matches, or none was counted since
 	// Find opened: "No matches" is said once, when a query stops matching.
 	private boolean matched;
+	// A step right after an edit, as Replace makes, is said once the new
+	// text is counted: the count it has is still of the old text.
+	private boolean sayStep;
 
 	public FindBar(Context context) {
 		super(context);
@@ -456,6 +459,7 @@ public class FindBar extends LinearLayout {
 		if (at >= 0) {
 			select(at, query);
 		}
+		sayStep = false;
 		set(new State(true, state.replacing(), query, null, at));
 		count();
 	}
@@ -492,9 +496,13 @@ public class FindBar extends LinearLayout {
 		boolean none = matches.count() == 0 && matched;
 		matched = matches.count() > 0;
 		set(state.with(matches, current));
+		String spoken = none || sayStep ? spoken() : null;
+		sayStep = false;
 		if (none) {
 			said = matches.query();
-			announceForAccessibility(spoken());
+		}
+		if (spoken != null) {
+			announceForAccessibility(spoken);
 		}
 	}
 
@@ -528,7 +536,8 @@ public class FindBar extends LinearLayout {
 		select(at, query);
 		origin = at;
 		set(state.with(state.matches(), at));
-		String spoken = spoken();
+		sayStep = matches != null && matches.text() != text;
+		String spoken = sayStep ? null : spoken();
 		if (spoken != null) {
 			announceForAccessibility(spoken);
 		}
