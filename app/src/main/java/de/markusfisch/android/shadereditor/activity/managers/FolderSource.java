@@ -341,7 +341,6 @@ final class FolderSource {
 		}
 		put(path, reading.again());
 		handler.post(() -> read(path));
-		slowAfter(path);
 	}
 
 	/**
@@ -433,7 +432,6 @@ final class FolderSource {
 			readings.put(path, reading);
 			// After this listing is shown, since reading changes it.
 			handler.post(() -> read(path));
-			slowAfter(path);
 		}
 		// The level as FolderListing builds it from what is known.
 		Ordered ordered = readmes.get(path);
@@ -806,16 +804,6 @@ final class FolderSource {
 					item.folder(), item.modified(), item.size()));
 		}
 		put(path, reading.listed(entries, generation));
-	}
-
-	// Reading that takes long may be stopped.
-	private void slowAfter(@NonNull String path) {
-		handler.postDelayed(() -> {
-			Reading slow = readings.get(path);
-			if (!closed && slow != null) {
-				put(path, slow.slow());
-			}
-		}, Reading.SLOW_MILLIS);
 	}
 
 	private void put(@NonNull String path, @NonNull Reading reading) {
