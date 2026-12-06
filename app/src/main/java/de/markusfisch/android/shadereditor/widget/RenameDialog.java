@@ -81,7 +81,13 @@ public final class RenameDialog {
 		nameView.setText(name);
 		int dot = checker != null ? name.lastIndexOf('.') : -1;
 		nameView.setSelection(0, dot > 0 ? dot : name.length());
+		// Material's 80dp above and below leave no room for the error
+		// between the keyboard and the status bar.
+		int inset = context.getResources().getDimensionPixelSize(
+				R.dimen.se_margin_sheet);
 		AlertDialog dialog = new MaterialAlertDialogBuilder(context)
+				.setBackgroundInsetTop(inset)
+				.setBackgroundInsetBottom(inset)
 				.setTitle(title)
 				.setMessage(message)
 				.setView(view)
