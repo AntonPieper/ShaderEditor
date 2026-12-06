@@ -11,6 +11,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.InputType;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -19,6 +20,7 @@ import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 import androidx.fragment.app.DialogFragment;
 import androidx.fragment.app.FragmentActivity;
+import androidx.preference.EditTextPreference;
 import androidx.preference.ListPreference;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceCategory;
@@ -31,6 +33,7 @@ import java.util.concurrent.Executors;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.activity.managers.LibraryStart;
+import de.markusfisch.android.shadereditor.activity.managers.ShaderToyOpen;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.database.DataRecords;
 import de.markusfisch.android.shadereditor.database.DataSource;
@@ -168,9 +171,33 @@ public class PreferencesFragment
 				!getResources().getBoolean(R.bool.project_mode)) {
 			moveDatabase.setVisible(false);
 		}
+		wireShaderToyKey();
 		wireFontLicences();
 		wireImportExport();
 		setDatabaseOperationInProgress(databaseOperationInProgress);
+	}
+
+	// The key is kept apart from the other settings, so that it is not
+	// backed up: see backup_rules.xml. It is offered where the shaders
+	// are files, which opening a shader by its link makes.
+	private void wireShaderToyKey() {
+		EditTextPreference key = findPreference("shadertoy_api_key");
+		if (key == null) {
+			return;
+		} else if (!getResources().getBoolean(R.bool.project_mode)) {
+			key.setVisible(false);
+			return;
+		}
+		SharedPreferences store = ShaderToyOpen.store(requireContext());
+		key.setText(store.getString(ShaderToyOpen.KEY, ""));
+		key.setOnBindEditTextListener(field -> field.setInputType(
+				InputType.TYPE_CLASS_TEXT |
+						InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD));
+		key.setOnPreferenceChangeListener((preference, value) -> {
+			store.edit().putString(ShaderToyOpen.KEY,
+					String.valueOf(value).trim()).apply();
+			return true;
+		});
 	}
 
 	@Override

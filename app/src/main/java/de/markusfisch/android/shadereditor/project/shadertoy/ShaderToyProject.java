@@ -68,6 +68,9 @@ public final class ShaderToyProject {
 			"4dXGR8", "XsXGR8", "4sXGR8", "XdfGR8");
 
 	private final ShaderToyShader shader;
+	// The sources of the preset pictures that are in the folder.
+	private final Set<String> media;
+	private final boolean api;
 	private final Map<String, String> files = new LinkedHashMap<>();
 	private final List<String> warnings = new ArrayList<>();
 	private final List<Drawn> buffers = new ArrayList<>();
@@ -77,17 +80,30 @@ public final class ShaderToyProject {
 	// Whether a buffer starts from empty.frag.
 	private boolean empties;
 
-	private ShaderToyProject(ShaderToyShader shader) {
+	private ShaderToyProject(ShaderToyShader shader, Set<String> media,
+			boolean api) {
 		this.shader = shader;
+		this.media = media;
+		this.api = api;
 	}
 
 	/** Convert the shader that text is in ShaderToy's JSON. */
 	public static Converted ofJson(String text) {
+		return ofJson(text, Set.of(), false);
+	}
+
+	/**
+	 * Convert the shader that text is in ShaderToy's JSON, where the
+	 * preset pictures with the sources media are put into the folder,
+	 * each as its {@link #file}; api tells it came through the API.
+	 */
+	public static Converted ofJson(String text, Set<String> media,
+			boolean api) {
 		ShaderToyJson.Read read = ShaderToyJson.read(text);
 		if (read.shader() == null) {
 			return new Converted(null, Map.of(), List.of(), read.refusal());
 		}
-		Converted converted = of(read.shader());
+		Converted converted = of(read.shader(), media, api);
 		List<String> warnings = new ArrayList<>(read.notes());
 		warnings.addAll(converted.warnings());
 		return new Converted(converted.name(), converted.files(), warnings,
@@ -95,7 +111,12 @@ public final class ShaderToyProject {
 	}
 
 	public static Converted of(ShaderToyShader shader) {
-		ShaderToyProject project = new ShaderToyProject(shader);
+		return of(shader, Set.of(), false);
+	}
+
+	private static Converted of(ShaderToyShader shader, Set<String> media,
+			boolean api) {
+		ShaderToyProject project = new ShaderToyProject(shader, media, api);
 		String refusal = project.convert();
 		String name = shader.name() != null && !shader.name().trim().isEmpty()
 				? ShaderToyHeader.line(shader.name())
@@ -175,7 +196,7 @@ public final class ShaderToyProject {
 		String main = text(new Drawn(image, ENTRY, "Image",
 				Integer.MAX_VALUE));
 		files.put(README, ShaderToyReadme.text(shader, listed(kept),
-				!buffers.isEmpty(), licence(image, shared), warnings));
+				!buffers.isEmpty(), licence(image, shared), api, warnings));
 		if (hasCommon) {
 			files.put(COMMON, shared.toString());
 		}
@@ -232,7 +253,16 @@ public final class ShaderToyProject {
 		for (String file : kept.keySet()) {
 			listed.put(file, "Kept from ShaderToy, not run");
 		}
+		for (String source : media) {
+			listed.put(file(source), "Picture from ShaderToy: " +
+					ShaderToyApi.BASE + source);
+		}
 		return listed;
+	}
+
+	/** The file in the folder of the preset picture from source. */
+	public static String file(String source) {
+		return "media/" + source.substring(source.lastIndexOf('/') + 1);
 	}
 
 	// The letter of a buffer: by its output's id, else by its name,
@@ -355,6 +385,9 @@ public final class ShaderToyProject {
 			channels.add(buffer != null
 					? ShaderToyChannel.buffer(n, input, buffer.file(),
 							buffer.label(), previous(drawn, buffer))
+					: input != null && input.kind().equals("texture") &&
+					media.contains(input.source())
+					? ShaderToyChannel.texture(n, input, file(input.source()))
 					: input != null
 					? ShaderToyChannel.missing(n, input)
 					: shader.wired()

@@ -333,7 +333,7 @@ public class LibraryTest {
 		texts.put("main.frag", MAIN);
 
 		Library.Created first = library.addFolder("Ink Drop", "ShaderToy",
-				texts, "main.frag", null);
+				texts, Map.of(), "main.frag", null);
 		assertNull(first.problem());
 		assertEquals(path("Ink Drop/main.frag"), first.path());
 		assertEquals(Map.of("Ink Drop/README.md", "",
@@ -345,11 +345,11 @@ public class LibraryTest {
 		// that is no name is made one.
 		write(new File(library.folder(), "ink drop 2"), "a file\n");
 		assertEquals(path("ink drop 3/main.frag"), library.addFolder(
-				"ink drop", "ShaderToy", texts, "main.frag", null).path());
+				"ink drop", "ShaderToy", texts, Map.of(), "main.frag", null).path());
 		assertEquals(path("a_b/main.frag"), library.addFolder(" a/b ",
-				"ShaderToy", texts, "main.frag", null).path());
+				"ShaderToy", texts, Map.of(), "main.frag", null).path());
 		assertEquals(path("ShaderToy/main.frag"), library.addFolder(null,
-				"ShaderToy", texts, "main.frag", null).path());
+				"ShaderToy", texts, Map.of(), "main.frag", null).path());
 		assertEquals(MAIN, text(new File(library.folder(),
 				"Ink Drop/main.frag")));
 
@@ -357,7 +357,7 @@ public class LibraryTest {
 		// a path that leaves the folder is not written at all.
 		texts.put("main.frag/below", MAIN);
 		Library.Created refused = library.addFolder("Half", "ShaderToy",
-				texts, "main.frag", null);
+				texts, Map.of(), "main.frag", null);
 		assertNull(refused.path());
 		assertTrue(refused.problem(), refused.problem().startsWith(
 				"Half/main.frag/below cannot be written: "));
@@ -365,10 +365,24 @@ public class LibraryTest {
 		texts.remove("main.frag/below");
 		texts.put("../Out.frag", MAIN);
 		assertEquals("Half/../Out.frag is not a path of a file",
-				library.addFolder("Half", "ShaderToy", texts, "main.frag",
+				library.addFolder("Half", "ShaderToy", texts, Map.of(), "main.frag",
 						null).problem());
 		assertFalse(new File(library.folder(), "Out.frag").exists());
 		assertFalse(new File(library.folder(), "Half").exists());
+	}
+
+	// Files that are not texts go into the folder as their bytes, also
+	// in a folder of it.
+	@Test
+	public void aFolderTakesBytesAsTheyAre() throws IOException {
+		Library library = library();
+		byte[] picture = {(byte) 0xff, (byte) 0xd8, (byte) 0xff, 0, 1};
+		assertNull(library.addFolder("Wood", "ShaderToy",
+				Map.of("main.frag", MAIN), Map.of("media/wood.jpg", picture),
+				"main.frag", null).problem());
+		assertArrayEquals(picture, java.nio.file.Files.readAllBytes(
+				new File(library.folder(), "Wood/media/wood.jpg").toPath()));
+		assertEquals(MAIN, text(new File(library.folder(), "Wood/main.frag")));
 	}
 
 	@Test

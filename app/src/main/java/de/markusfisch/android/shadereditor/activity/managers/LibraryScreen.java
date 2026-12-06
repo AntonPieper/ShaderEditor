@@ -98,6 +98,7 @@ public final class LibraryScreen implements ShaderScreen {
 	private LibraryLooks looks;
 	@Nullable
 	private LibraryAdd libraryAdd;
+	private ShaderToyOpen shaderToyOpen;
 	// From the frame-rate chip.
 	private final PassesSheet passes;
 	private List<LibraryMove.Failed> notMoved = List.of();
@@ -245,6 +246,7 @@ public final class LibraryScreen implements ShaderScreen {
 						}
 					}
 				});
+		shaderToyOpen = new ShaderToyOpen(activity, libraryAdd);
 		looks = new LibraryLooks(activity, holds.projects(), shaderViewManager,
 				() -> shaderListManager.loadShadersAsync(),
 				(key, path, png) -> {
@@ -397,7 +399,9 @@ public final class LibraryScreen implements ShaderScreen {
 	public void start(@Nullable Bundle state, @Nullable Intent intent) {
 		// The library's file would replace incoming text. A file still being
 		// read comes back with the state.
+		// A link to ShaderToy is fetched while the library shows its file.
 		boolean openedText = state == null &&
+				!shaderToyOpen.handle(intent) &&
 				shaderManager.handleSendText(intent);
 		restored = state != null
 				? OpenState.decode(state.getString(OPEN))
@@ -418,6 +422,7 @@ public final class LibraryScreen implements ShaderScreen {
 		showOpen();
 		startLibrary(show);
 		libraryAdd.resume();
+		shaderToyOpen.resume();
 		// The examples are a folder like any other, with their pictures.
 		ExamplePictures.fill(activity, holds.projects(),
 				shaderListManager::loadShadersAsync);
@@ -536,6 +541,7 @@ public final class LibraryScreen implements ShaderScreen {
 			libraryStart.destroy();
 		}
 		libraryAdd.destroy();
+		shaderToyOpen.destroy();
 		looks.destroy();
 		passes.destroy();
 		shaderManager.destroy();
@@ -567,7 +573,9 @@ public final class LibraryScreen implements ShaderScreen {
 
 	@Override
 	public void onNewIntent(@Nullable Intent intent) {
-		shaderManager.handleSendText(intent);
+		if (!shaderToyOpen.handle(intent)) {
+			shaderManager.handleSendText(intent);
+		}
 	}
 
 	@NonNull
@@ -630,6 +638,11 @@ public final class LibraryScreen implements ShaderScreen {
 	@Override
 	public void moveLibraryAgain() {
 		askToMoveLibraryAgain();
+	}
+
+	@Override
+	public void openShaderToy() {
+		shaderToyOpen.ask();
 	}
 
 	@Override
