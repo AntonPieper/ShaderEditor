@@ -93,6 +93,7 @@ import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.SafProjects;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
+import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.NewSheet;
 import de.markusfisch.android.shadereditor.widget.TouchThruDrawerLayout;
@@ -171,6 +172,10 @@ public class NavigationDrawer implements ShaderList {
 	// Whether what the rows show changed while the drawer was closed;
 	// they are made when it opens.
 	private boolean unlisted;
+	// What a drag let go before the drawer opened gives back.
+	@Nullable
+	private View focusBeforeOpening;
+	private boolean keyboardBeforeOpening;
 	// The library's session, or null until the start opened it.
 	@Nullable
 	private String libraryKey;
@@ -338,8 +343,15 @@ public class NavigationDrawer implements ShaderList {
 		drawerLayout.addDrawerListener(new DrawerLayout.SimpleDrawerListener() {
 			@Override
 			public void onDrawerStateChanged(int newState) {
-				if (newState != DrawerLayout.STATE_IDLE &&
+				if (newState == DrawerLayout.STATE_IDLE &&
 						!drawerLayout.isDrawerOpen(drawer)) {
+					giveBackFocus();
+				} else if (newState != DrawerLayout.STATE_IDLE &&
+						!drawerLayout.isDrawerOpen(drawer)) {
+					if (!list.hasFocus()) {
+						focusBeforeOpening = activity.getCurrentFocus();
+						keyboardBeforeOpening = SoftKeyboard.isOpen(list);
+					}
 					host.onOpening();
 					// The code's keyboard does not stay over the drawer,
 					// nor come back when a dialog opened from it closes.
@@ -368,6 +380,7 @@ public class NavigationDrawer implements ShaderList {
 
 			@Override
 			public void onDrawerOpened(@NonNull View view) {
+				focusBeforeOpening = null;
 				back.setEnabled(true);
 			}
 
@@ -1100,6 +1113,15 @@ public class NavigationDrawer implements ShaderList {
 			return open.level();
 		}
 		return libraryKey != null ? Level.root(libraryKey) : Level.FOLDERS;
+	}
+
+	private void giveBackFocus() {
+		View focus = focusBeforeOpening;
+		focusBeforeOpening = null;
+		if (focus != null && focus.requestFocus() && keyboardBeforeOpening &&
+				focus instanceof CodeView code) {
+			code.showKeyboardWhenFocused();
+		}
 	}
 
 	private void refresh() {
