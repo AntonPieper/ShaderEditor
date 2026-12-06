@@ -6,11 +6,9 @@ import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -26,11 +24,22 @@ final class MemoryDisk implements Disk {
 	private final Map<File, byte[]> files = new HashMap<>();
 	private final Map<File, Long> written = new HashMap<>();
 	private final Set<File> dirs = new HashSet<>();
+	// The names in each folder, of files and folders.
+	private final Map<File, Set<String>> children = new HashMap<>();
+	// Each path asked for, absolute and normalized: the same paths
+	// come again and again, and normalizing one costs more than what
+	// is done with it.
+	private final Map<String, File> paths = new HashMap<>();
 	private long clock;
 	private int temps;
 
-	private static File at(File file) {
-		return file.getAbsoluteFile().toPath().normalize().toFile();
+	private File at(File file) {
+		File at = paths.get(file.getPath());
+		if (at == null) {
+			at = file.getAbsoluteFile().toPath().normalize().toFile();
+			paths.put(file.getPath(), at);
+		}
+		return at;
 	}
 
 	@Override
@@ -64,6 +73,7 @@ final class MemoryDisk implements Disk {
 				throw new IOException("no folder");
 			}
 			dirs.add(d);
+			added(d);
 		}
 		File temp = new File(dir, prefix + ++temps + suffix);
 		put(at(temp), new byte[0]);
@@ -107,7 +117,9 @@ final class MemoryDisk implements Disk {
 			return false;
 		}
 		files.remove(source);
+		removed(source);
 		files.put(target, bytes);
+		added(target);
 		written.put(target, written.remove(source));
 		return true;
 	}
@@ -116,9 +128,15 @@ final class MemoryDisk implements Disk {
 	public boolean delete(File file) {
 		File at = at(file);
 		if (dirs.contains(at)) {
-			return names(at).length == 0 && dirs.remove(at);
+			if (names(at).length > 0) {
+				return false;
+			}
+			dirs.remove(at);
+			removed(at);
+			return true;
 		}
 		files.remove(at);
+		removed(at);
 		written.remove(at);
 		return true;
 	}
@@ -151,15 +169,8 @@ final class MemoryDisk implements Disk {
 		if (!dirs.contains(at)) {
 			return null;
 		}
-		List<String> names = new ArrayList<>();
-		for (Set<File> of : List.of(files.keySet(), dirs)) {
-			for (File file : of) {
-				if (at.equals(file.getParentFile())) {
-					names.add(file.getName());
-				}
-			}
-		}
-		return names.toArray(new String[0]);
+		Set<String> names = children.get(at);
+		return names != null ? names.toArray(new String[0]) : new String[0];
 	}
 
 	@Override
@@ -175,5 +186,22 @@ final class MemoryDisk implements Disk {
 	private void put(File at, byte[] bytes) {
 		files.put(at, bytes);
 		written.put(at, ++clock);
+		added(at);
+	}
+
+	private void added(File at) {
+		Set<String> names = children.get(at.getParentFile());
+		if (names == null) {
+			names = new HashSet<>();
+			children.put(at.getParentFile(), names);
+		}
+		names.add(at.getName());
+	}
+
+	private void removed(File at) {
+		Set<String> names = children.get(at.getParentFile());
+		if (names != null) {
+			names.remove(at.getName());
+		}
 	}
 }
