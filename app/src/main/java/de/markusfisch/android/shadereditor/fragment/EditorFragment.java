@@ -403,6 +403,12 @@ public class EditorFragment extends Fragment {
 		return editorContainer.getVisibility() == View.VISIBLE;
 	}
 
+	public int getLineHeight() {
+		return codeEditor != null
+				? ((CodeView) editorContainer).getLineHeight()
+				: shaderEditor.getLineHeight();
+	}
+
 	public boolean toggleCode() {
 		boolean visible = isCodeVisible();
 		editorContainer.setVisibility(visible ? View.GONE : View.VISIBLE);
