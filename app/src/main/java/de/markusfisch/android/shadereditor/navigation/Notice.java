@@ -9,10 +9,8 @@ import java.util.List;
  */
 public record Notice(Kind kind, String reason) {
 	public enum Kind {
-		/** Reading, just begun. */
+		/** Reading, which may be stopped. */
 		READING,
-		/** Still reading, for long enough to offer to stop. */
-		SLOW,
 		/** Reading was stopped. */
 		STOPPED,
 		/** The folder holds nothing to show. */
@@ -38,7 +36,7 @@ public record Notice(Kind kind, String reason) {
 
 	public List<Action> actions() {
 		return switch (kind) {
-			case SLOW -> List.of(Action.STOP);
+			case READING -> List.of(Action.STOP);
 			case STOPPED, FAILED -> List.of(Action.TRY_AGAIN);
 			case LOST_FOLDER, LOST_FILE ->
 					List.of(Action.CHOOSE_AGAIN, Action.REMOVE);

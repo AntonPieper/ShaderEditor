@@ -228,10 +228,10 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 
 		private void bind(@NonNull Notice notice) {
 			Notice.Kind kind = notice.kind();
-			progress.setVisibility(kind == Notice.Kind.READING ||
-					kind == Notice.Kind.SLOW ? View.VISIBLE : View.GONE);
+			progress.setVisibility(kind == Notice.Kind.READING
+					? View.VISIBLE
+					: View.GONE);
 			int text = switch (kind) {
-				case SLOW -> R.string.nav_still_reading;
 				case STOPPED -> R.string.nav_stopped;
 				case EMPTY -> R.string.nav_empty_folder;
 				case NO_SHADERS -> R.string.nav_library_empty;

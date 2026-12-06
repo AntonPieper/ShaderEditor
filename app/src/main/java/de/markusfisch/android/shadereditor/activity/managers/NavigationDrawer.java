@@ -1172,8 +1172,7 @@ public class NavigationDrawer implements ShaderList {
 		// to scroll: not on the empty list of a folder still read.
 		Notice notice = listing.notice();
 		if (pendingScroll != null && !items.isEmpty() && (notice == null ||
-				(notice.kind() != Notice.Kind.READING &&
-						notice.kind() != Notice.Kind.SLOW))) {
+				notice.kind() != Notice.Kind.READING)) {
 			RecyclerView.LayoutManager layout = list.getLayoutManager();
 			if (layout != null) {
 				layout.onRestoreInstanceState(pendingScroll);

@@ -21,12 +21,9 @@ public record Reading(Phase phase, List<Entry> entries, String reason,
 		int shown, int generation) {
 	/** Rows come in pages of this many. */
 	public static final int PAGE = 200;
-	/** After this many milliseconds, reading may be stopped. */
-	public static final long SLOW_MILLIS = 2000;
 
 	public enum Phase {
 		READING,
-		SLOW,
 		STOPPED,
 		LISTED,
 		FAILED,
@@ -59,10 +56,6 @@ public record Reading(Phase phase, List<Entry> entries, String reason,
 
 	public static Reading started() {
 		return new Reading(Phase.READING, List.of(), null, PAGE);
-	}
-
-	public Reading slow() {
-		return phase == Phase.READING ? with(Phase.SLOW) : this;
 	}
 
 	public Reading stopped() {
@@ -236,7 +229,6 @@ public record Reading(Phase phase, List<Entry> entries, String reason,
 	public Notice notice() {
 		return switch (phase) {
 			case READING -> new Notice(Notice.Kind.READING, null);
-			case SLOW -> new Notice(Notice.Kind.SLOW, null);
 			case STOPPED -> new Notice(Notice.Kind.STOPPED, null);
 			case FAILED -> new Notice(Notice.Kind.FAILED, reason);
 			case LOST_FOLDER -> new Notice(Notice.Kind.LOST_FOLDER, reason);
@@ -248,7 +240,7 @@ public record Reading(Phase phase, List<Entry> entries, String reason,
 	}
 
 	private boolean isReading() {
-		return phase == Phase.READING || phase == Phase.SLOW;
+		return phase == Phase.READING;
 	}
 
 	private Reading with(Phase phase) {
