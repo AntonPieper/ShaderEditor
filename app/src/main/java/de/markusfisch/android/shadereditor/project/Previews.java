@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.List;
 
 /**
  * The preview pictures of the shaders of one project: one PNG a path,
@@ -26,6 +27,9 @@ public final class Previews {
 	/** A picture and the revision of the content it shows. */
 	public record Picture(byte[] png, String revision) {
 	}
+
+	/** The revision of a picture that came with the app, not a capture. */
+	public static final String BUNDLED = "bundled";
 
 	private static final int MAGIC = 0x53455032;
 	private static final String SUFFIX = ".preview";
@@ -45,6 +49,41 @@ public final class Previews {
 		this.folder = folder;
 		this.following = following;
 		this.gate = gate;
+	}
+
+	/**
+	 * Return the store of a session's folder, in app data beside its
+	 * journal, whose pictures follow its moves, or null for no folder.
+	 */
+	static PictureStore store(File folder) {
+		return folder != null
+				? new PictureStore(folder, StateFile.Gate.OPEN, null,
+						List.of(follower(folder, StateFile.Gate.OPEN)))
+				: null;
+	}
+
+	/** The pictures in the folder of a store, as one of its followers. */
+	static PictureStore.Follower follower(File folder, StateFile.Gate gate) {
+		return new Previews(new File(folder, "previews"), null, gate)::follow;
+	}
+
+	/** The pictures of store, as they are kept under its noted moves. */
+	static Previews of(PictureStore store) {
+		return new Previews(new File(store.folder(), "previews"),
+				store.following(), store.gate());
+	}
+
+	/**
+	 * Keep png as the picture of path in store, made from its content
+	 * at revision. Return why it is not kept, or null.
+	 */
+	static String put(PictureStore store, ProjectPath path, String revision,
+			byte[] png) {
+		String refused = store.enter();
+		return refused != null ? refused
+				: of(store).put(path, revision, png)
+				? null
+				: "the picture cannot be kept";
 	}
 
 	/** Return the picture kept for path, or null when there is none. */

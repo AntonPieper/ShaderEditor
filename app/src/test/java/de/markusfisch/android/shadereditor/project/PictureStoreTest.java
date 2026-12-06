@@ -13,6 +13,7 @@ import org.junit.rules.TemporaryFolder;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.project.ProjectSessions.Kind;
@@ -37,8 +38,8 @@ public class PictureStoreTest {
 				"sessions"));
 		String id = sessions.open(new Locator(Kind.DIRECTORY,
 				temp.newFolder("Sketches").getPath()));
-		PictureStore store = PictureStore.ofSession(sessions.folder(id));
-		assertNull(store.put(path("Aurora.frag"), "r1", PNG));
+		PictureStore store = Previews.store(sessions.folder(id));
+		assertNull(Previews.put(store, path("Aurora.frag"), "r1", PNG));
 		File previews = new File(new File(temp.getRoot(), "sessions"),
 				id + "/previews");
 		FileTexts.Kept kept = store.kept();
@@ -49,18 +50,40 @@ public class PictureStoreTest {
 			assertTrue(kept.follow(new Journal.Move(path("Aurora.frag"),
 					path("Sky.frag"))));
 			assertFalse(store.follow());
-			assertArrayEquals(PNG, store.previews().get(path("Sky.frag"))
+			assertArrayEquals(PNG, Previews.of(store).get(path("Sky.frag"))
 					.png());
-			assertNull(store.previews().get(path("Aurora.frag")));
+			assertNull(Previews.of(store).get(path("Aurora.frag")));
 		} finally {
 			assertTrue(previews.setWritable(true, false));
 		}
 
 		assertTrue(store.follow());
-		assertArrayEquals(PNG, PictureStore.ofSession(sessions.folder(id))
-				.previews().get(path("Sky.frag")).png());
-		assertNull(PictureStore.ofSession(sessions.folder(id)).previews()
-				.get(path("Aurora.frag")));
+		assertArrayEquals(PNG, previews(sessions, id).get(path("Sky.frag"))
+				.png());
+		assertNull(previews(sessions, id).get(path("Aurora.frag")));
+	}
+
+	// The followers take each move in the order given, so the library's
+	// settings go before its pictures; one that cannot follow holds up
+	// the rest, and the move stays noted for all of them.
+	@Test
+	public void followersFollowInTheirOrder() throws IOException {
+		List<String> followed = new ArrayList<>();
+		boolean[] settings = {false};
+		PictureStore store = new PictureStore(temp.newFolder(),
+				StateFile.Gate.OPEN, null, List.of(move -> {
+					followed.add("settings");
+					return settings[0];
+				}, move -> followed.add("pictures")));
+		assertTrue(store.kept().follow(new Journal.Move(path("a.frag"),
+				path("b.frag"))));
+		assertEquals(List.of("settings"), followed);
+
+		settings[0] = true;
+		assertTrue(store.follow());
+		assertEquals(List.of("settings", "settings", "pictures"), followed);
+		assertTrue(store.follow());
+		assertEquals(3, followed.size());
 	}
 
 	// Any folder keeps the pictures of its shaders beside its session,
@@ -85,11 +108,11 @@ public class PictureStoreTest {
 		assertTrue(sessions.remove(id));
 
 		assertNull(previews(sessions, id).get(path("Aurora.frag")));
-		assertNull(PictureStore.ofSession(sessions.folder("../escape")));
+		assertNull(Previews.store(sessions.folder("../escape")));
 	}
 
 	private static Previews previews(ProjectSessions sessions, String id) {
-		return PictureStore.ofSession(sessions.folder(id)).previews();
+		return Previews.of(Previews.store(sessions.folder(id)));
 	}
 
 	// A picture is not written while a noted move cannot be followed,
@@ -101,8 +124,8 @@ public class PictureStoreTest {
 				"sessions"));
 		String id = sessions.open(new Locator(Kind.DIRECTORY,
 				temp.newFolder("Sketches").getPath()));
-		PictureStore store = PictureStore.ofSession(sessions.folder(id));
-		assertNull(store.put(path("a.frag"), "r1", PNG));
+		PictureStore store = Previews.store(sessions.folder(id));
+		assertNull(Previews.put(store, path("a.frag"), "r1", PNG));
 		File previews = new File(new File(temp.getRoot(), "sessions"),
 				id + "/previews");
 		assertTrue(store.kept().follow(new Journal.Move(path("a.frag"),
@@ -110,13 +133,13 @@ public class PictureStoreTest {
 		assertTrue(previews.setWritable(false, false));
 		try {
 			// The deletion did not follow, so a new a.frag gets nothing.
-			assertNull(store.previews().get(path("a.frag")));
-			assertTrue(store.put(path("b.frag"), "r1", PNG) != null);
+			assertNull(Previews.of(store).get(path("a.frag")));
+			assertTrue(Previews.put(store, path("b.frag"), "r1", PNG) != null);
 		} finally {
 			assertTrue(previews.setWritable(true, false));
 		}
-		assertNull(store.put(path("b.frag"), "r1", PNG));
-		assertNull(store.previews().get(path("a.frag")));
+		assertNull(Previews.put(store, path("b.frag"), "r1", PNG));
+		assertNull(Previews.of(store).get(path("a.frag")));
 		assertTrue(List.of(previews.list()).size() == 1);
 	}
 

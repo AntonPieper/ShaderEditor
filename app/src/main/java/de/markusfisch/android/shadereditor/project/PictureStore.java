@@ -8,20 +8,15 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * What is kept by path about the files of one folder, in app data: the
- * pictures of its shaders, and for the library also its settings. They
- * follow the renames and deletions its project makes (FILES 5.1a): a
- * move is noted before it is followed and taken off once everything
+ * What is kept by path about the files of one folder, in app data. It
+ * follows the renames and deletions its project makes (FILES 5.1a): a
+ * move is noted before it is followed and taken off once every follower
  * followed it, so one that cannot follow now is never dropped and is
  * followed the next time, and while it is noted a file made under the
- * old name shows no picture of the file that left it. The library's and
- * every other folder's pictures are kept in one of these.
+ * old name shows nothing kept of the file that left it.
  */
 public final class PictureStore {
-	/** The revision of a picture that came with the app, not a capture. */
-	public static final String BUNDLED = "bundled";
-
-	/** Something else kept by path that follows the same moves. */
+	/** Something kept by path that follows the moves. */
 	interface Follower {
 		/** Return whether nothing is left behind under the old path. */
 		boolean follow(Journal.Move move);
@@ -32,35 +27,34 @@ public final class PictureStore {
 		String enter();
 	}
 
-	private final File previews;
+	private final File folder;
 	private final File following;
 	private final StateFile.Gate gate;
 	private final Entry entry;
-	private final List<Follower> others;
+	private final List<Follower> followers;
 	// The moves that could not even be noted, by the note they wait
 	// for, for as long as the app runs: a store is made anew for each
-	// use. Until they are noted, the pictures are shown as if they
+	// use. Until they are noted, what is kept is answered as if they
 	// were, so a file made under a name another file left never shows
-	// its picture.
+	// what was kept of it.
 	private static final Map<String, List<Journal.Move>> UNNOTED =
 			new HashMap<>();
 	private final List<Journal.Move> unnoted;
 
 	/**
-	 * @param folder the store's own folder: its pictures in
-	 *               "previews", its notes in "following"
-	 * @param gate   whether anything may be written now
-	 * @param entry  what is checked before a picture is written, or
-	 *               null for following the noted moves
-	 * @param others what else follows the same moves
+	 * @param folder    the store's own folder, its notes in "following"
+	 * @param gate      whether anything may be written now
+	 * @param entry     what is checked before anything is written, or
+	 *                  null for following the noted moves
+	 * @param followers what follows the moves, each move in this order
 	 */
 	PictureStore(File folder, StateFile.Gate gate, Entry entry,
-			List<Follower> others) {
-		this.previews = new File(folder, "previews");
+			List<Follower> followers) {
+		this.folder = folder;
 		this.following = new File(folder, "following");
 		this.gate = gate;
 		this.entry = entry;
-		this.others = others;
+		this.followers = followers;
 		synchronized (UNNOTED) {
 			String key = following.getAbsolutePath();
 			List<Journal.Move> moves = UNNOTED.get(key);
@@ -72,38 +66,20 @@ public final class PictureStore {
 		}
 	}
 
-	/**
-	 * Return what is kept by path about the files of a session, its
-	 * pictures, app data in folder beside its journal, or null for no
-	 * folder.
-	 */
-	static PictureStore ofSession(File folder) {
-		return folder != null
-				? new PictureStore(folder, StateFile.Gate.OPEN, null, List.of())
-				: null;
+	File folder() {
+		return folder;
 	}
 
-	/** The pictures, as they are kept under the noted moves. */
-	public Previews previews() {
-		return new Previews(previews, following(), gate);
+	StateFile.Gate gate() {
+		return gate;
 	}
 
-	/**
-	 * Keep png as the picture of path, made from its content at
-	 * revision, once what is noted is followed. Return why it is not
-	 * kept, or null.
-	 */
-	String put(ProjectPath path, String revision, byte[] png) {
-		String refused = entry != null
+	/** Return why nothing may be written now, or null. */
+	String enter() {
+		return entry != null
 				? entry.enter()
 				: follow() ? null : "the pictures of the folder have not " +
 						"followed a rename yet; try again";
-		if (refused != null) {
-			return refused;
-		}
-		return previews().put(path, revision, png)
-				? null
-				: "the picture cannot be kept";
 	}
 
 	/**
@@ -118,16 +94,13 @@ public final class PictureStore {
 		} catch (IOException e) {
 			return false;
 		}
-		Previews pictures = new Previews(previews, null, gate);
-		// What else follows goes first and the pictures last, as the
-		// library's settings always went before its pictures.
 		for (Journal.Move move : moves) {
-			for (Follower other : others) {
-				if (!other.follow(move)) {
+			for (Follower follower : followers) {
+				if (!follower.follow(move)) {
 					return false;
 				}
 			}
-			if (!pictures.follow(move) || !noted.done(move)) {
+			if (!noted.done(move)) {
 				return false;
 			}
 		}
@@ -157,7 +130,8 @@ public final class PictureStore {
 		};
 	}
 
-	private Following following() {
+	/** The noted moves, which what is kept is answered under. */
+	Following following() {
 		synchronized (unnoted) {
 			return new Following(following, gate, new ArrayList<>(unnoted));
 		}
