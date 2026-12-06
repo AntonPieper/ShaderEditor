@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.opengl;
 import androidx.annotation.NonNull;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 // Thumbnails asked for on any thread, each of the revision requested
@@ -44,13 +45,14 @@ final class ThumbnailRequests<C> {
 		framed = 0;
 	}
 
-	// GL thread. The requests the last complete frame answers.
+	// GL thread. The requests the last complete frame answers. Called twice
+	// a frame, so nothing is made while none waits.
 	@NonNull
 	synchronized List<C> take() {
-		var answered = new ArrayList<C>();
-		if (framed == 0) {
-			return answered;
+		if (framed == 0 || requests.isEmpty()) {
+			return Collections.emptyList();
 		}
+		var answered = new ArrayList<C>();
 		for (var it = requests.iterator(); it.hasNext(); ) {
 			var request = it.next();
 			if (request.revision() == framed) {
@@ -64,6 +66,9 @@ final class ThumbnailRequests<C> {
 	// GL thread. The requests of revisions that can no longer draw.
 	@NonNull
 	synchronized List<C> drop(@NonNull Revisions revisions) {
+		if (requests.isEmpty()) {
+			return Collections.emptyList();
+		}
 		var dropped = new ArrayList<C>();
 		for (var it = requests.iterator(); it.hasNext(); ) {
 			var request = it.next();
