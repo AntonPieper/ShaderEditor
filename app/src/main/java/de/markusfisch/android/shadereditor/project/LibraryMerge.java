@@ -148,7 +148,7 @@ final class LibraryMerge {
 	private void file(Staged staged) throws Refused {
 		ProjectPath path = staged.path();
 		File found = find(path);
-		boolean shader = ShaderLanguage.namesShader(path.getFileName());
+		boolean shader = Naming.namesShader(path.getFileName());
 		if (found != null && found.isFile() && same(found, staged.file())) {
 			++there;
 			return;

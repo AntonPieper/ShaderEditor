@@ -199,7 +199,7 @@ public final class Projects {
 				ProjectPath main = ProjectPath.parse(name + "/" +
 						ProjectManifest.MAIN).value();
 				count += main != null && files.head(main, 1) != null ? 1 : 0;
-			} else if (ShaderLanguage.namesShader(name)) {
+			} else if (Naming.namesShader(name)) {
 				++count;
 			}
 		}
