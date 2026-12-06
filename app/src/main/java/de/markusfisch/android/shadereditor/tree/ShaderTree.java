@@ -28,6 +28,10 @@ public final class ShaderTree {
 	// After how many more compiled tokens a piece is parsed even where
 	// no item seems to end.
 	private static final int STRIDE = 1024;
+	// How many compiled tokens a piece holds at least, where items end:
+	// a piece costs some 700 bytes besides its tokens, so a file of
+	// short items read one piece each takes ten times its tokens' heap.
+	static final int MINIMUM = 64;
 	// The most compiled tokens of a value and of a call that are read
 	// as an expression, so that reading one costs little however long
 	// it is. Completion types only the arguments of a call before the
@@ -43,6 +47,9 @@ public final class ShaderTree {
 	/** How many pieces were taken over from the tree before. */
 	final int reused;
 	final int openConditionals;
+	// Its edits read with it too, so a tree read with none in a test
+	// keeps today's cuts.
+	final int minimum;
 	// What must be left of the budget for the pieces from each on to
 	// be read as they are: more than there is if one had too little.
 	// And what was left of it for each.
@@ -52,12 +59,13 @@ public final class ShaderTree {
 	private Meanings means;
 
 	private ShaderTree(String text, Symbols symbols, List<Piece> pieces,
-			int reused, int openConditionals) {
+			int reused, int openConditionals, int minimum) {
 		this.text = text;
 		this.symbols = symbols;
 		this.pieces = pieces.toArray(new Piece[0]);
 		this.reused = reused;
 		this.openConditionals = openConditionals;
+		this.minimum = minimum;
 		starts = new int[this.pieces.length + 1];
 		for (int i = 0; i < this.pieces.length; ++i) {
 			starts[i + 1] = starts[i] + this.pieces[i].length;
@@ -1136,20 +1144,26 @@ public final class ShaderTree {
 	}
 
 	public static ShaderTree read(CharSequence text) {
-		return read(text.toString(), new Symbols(), null, 0, 0, 0);
+		return read(text, MINIMUM);
+	}
+
+	static ShaderTree read(CharSequence text, int minimum) {
+		return read(text.toString(), new Symbols(), null, 0, 0, 0, minimum);
 	}
 
 	/**
 	 * The tree of text, whose characters start to newEnd replaced this
-	 * text's start to oldEnd; the same tree {@link #read} gives.
+	 * text's start to oldEnd; what {@link #read} gives, though its pieces
+	 * may end elsewhere.
 	 */
 	public ShaderTree edit(CharSequence text, int start, int oldEnd,
 			int newEnd) {
 		// A table of symbols never forgets a spelling; when it holds
 		// far more than the text, start over with a new one.
 		return symbols.characters() > 4 * text.length() + SYMBOLS_SLACK
-				? read(text)
-				: read(text.toString(), symbols, this, start, oldEnd, newEnd);
+				? read(text, minimum)
+				: read(text.toString(), symbols, this, start, oldEnd, newEnd,
+						minimum);
 	}
 
 	// As edit(text, start, oldEnd, newEnd), with the changed range found
@@ -1169,7 +1183,7 @@ public final class ShaderTree {
 	}
 
 	private static ShaderTree read(String text, Symbols symbols,
-			ShaderTree old, int start, int oldEnd, int newEnd) {
+			ShaderTree old, int start, int oldEnd, int newEnd, int minimum) {
 		int length = text.length();
 		int delta = newEnd - oldEnd;
 		List<Piece> pieces = new ArrayList<>();
@@ -1220,7 +1234,8 @@ public final class ShaderTree {
 							pieces.addAll(Arrays.asList(old.pieces).subList(
 									passed, old.pieces.length));
 							return new ShaderTree(text, symbols, pieces, reused +
-									old.pieces.length - passed, old.openConditionals);
+									old.pieces.length - passed, old.openConditionals,
+									minimum);
 						}
 						piece = candidate;
 						oldEnv.pass(piece);
@@ -1230,7 +1245,8 @@ public final class ShaderTree {
 				}
 			}
 			if (piece == null) {
-				piece = readPiece(text, at, symbols, env, budget);
+				piece = readPiece(text, at, symbols, env, budget, minimum,
+						old, newEnd, delta);
 				for (Macro macro : piece.definitions) {
 					touched.add(macro.name());
 				}
@@ -1241,7 +1257,8 @@ public final class ShaderTree {
 			budget -= piece.cost;
 			at += piece.length;
 		} while (at < length);
-		return new ShaderTree(text, symbols, pieces, reused, env.open);
+		return new ShaderTree(text, symbols, pieces, reused, env.open,
+				minimum);
 	}
 
 	// Whether every macro that either reading has defined or undefined
@@ -1268,7 +1285,8 @@ public final class ShaderTree {
 	// place where the parser has read whole items and looked at
 	// nothing behind what was compiled, or to the end of the text.
 	private static Piece readPiece(String text, int at, Symbols symbols,
-			Environment env, int budget) {
+			Environment env, int budget, int minimum, ShaderTree old,
+			int newEnd, int delta) {
 		int versionBefore = env.version;
 		byte[] before = env.conditionals();
 		RawTokens raw = new RawTokens();
@@ -1286,7 +1304,8 @@ public final class ShaderTree {
 		while (true) {
 			preprocessor.stopAt = Math.max(enough, tokens.size + STRIDE);
 			boolean more = preprocessor.run();
-			if (more && tokens.size < enough) {
+			if (more && (tokens.size < enough || !ends(tokens.size, minimum,
+					old, at + raw.end[preprocessor.read() - 1], newEnd, delta))) {
 				continue;
 			}
 			Nodes nodes = new Nodes();
@@ -1316,6 +1335,22 @@ public final class ShaderTree {
 					preprocessor, length, more ? Math.max(length, lexer.reach())
 					: length + 1, at == 0, versionBefore, before, env);
 		}
+	}
+
+	// Whether a piece of size compiled tokens may end at end, where an
+	// item may end. In an edit it ends behind what changed, where an old
+	// piece started, so that the old pieces are taken over from there:
+	// cut where a reading from nothing cuts, every later piece would
+	// shift by the tokens the edit added. Half the minimum keeps edits
+	// from cutting the tree small, twice it bounds a piece where old
+	// starts are no longer where items end.
+	private static boolean ends(int size, int minimum, ShaderTree old,
+			int end, int newEnd, int delta) {
+		if (old == null) {
+			return size >= minimum;
+		}
+		return size >= 2 * minimum || (end >= newEnd && size >= minimum / 2 &&
+				Arrays.binarySearch(old.starts, end - delta) >= 0);
 	}
 
 	// The raw token a piece ends with if it ends before compiled token
