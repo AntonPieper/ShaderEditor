@@ -155,12 +155,21 @@ public class ShaderManager implements OpenItem {
 					if (status.getInfoLog() != null) {
 						shaderViewManagerListener.onInfoLog(status.getInfoLog());
 					}
-					if (getSelectedShaderId() > 0 &&
-							status.getThumbnail() != null &&
+					long shaderId = getSelectedShaderId();
+					if (shaderId > 0 &&
 							ShaderEditorApp.preferences.doesSaveOnRun()) {
-						// Also when the text is saved already, for the
-						// thumbnail; the user did not ask to save.
-						saveShader(true, false);
+						// The preview takes its thumbnail as it is left,
+						// possibly after this result came.
+						status.whenThumbnailTaken(png ->
+								activity.runOnUiThread(() -> {
+									// Also when the text is saved already,
+									// for the thumbnail; the user did not
+									// ask to save.
+									if (png != null &&
+											shaderId == getSelectedShaderId()) {
+										saveShader(true, false);
+									}
+								}));
 					}
 				});
 	}
