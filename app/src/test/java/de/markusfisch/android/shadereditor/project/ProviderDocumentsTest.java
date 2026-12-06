@@ -232,6 +232,35 @@ public class ProviderDocumentsTest {
 		assertEquals(Set.of("config"), onDisk(root, ".git"));
 	}
 
+	// The Files app neither offers nor does a rename, move or deletion of
+	// the library's folder; what is in it is changed as before.
+	@Test
+	public void keepsTheLibraryFolderWhereTheLibraryLooks() throws IOException {
+		assertTrue(ProviderDocuments.isFixed(ProviderDocuments.ROOT));
+		assertTrue(ProviderDocuments.isFixed("root/Shaders"));
+		assertFalse(ProviderDocuments.isFixed("root/Shaders/a.frag"));
+		assertFalse(ProviderDocuments.isFixed("root/Shaders before redo"));
+		assertFalse(ProviderDocuments.isFixed("root/lib"));
+
+		// Onto its place while it is not made yet.
+		assertThrows(FileNotFoundException.class,
+				() -> documents.rename("root/lib", "Shaders"));
+		assertTrue(new File(root, "lib/a.glsl").isFile());
+		put(root, "Shaders/a.frag");
+		assertThrows(FileNotFoundException.class,
+				() -> documents.rename("root/Shaders", "Old"));
+		assertThrows(FileNotFoundException.class,
+				() -> documents.delete("root/Shaders"));
+		assertTrue(new File(root, "Shaders/a.frag").isFile());
+
+		assertEquals("root/Shaders/b.frag", documents.rename(
+				"root/Shaders/a.frag", "b.frag"));
+		put(root, "Shaders before redo/old.frag");
+		assertEquals("root/Old", documents.rename("root/Shaders before redo",
+				"Old"));
+		documents.delete("root/Old");
+	}
+
 	private static void put(File dir, String path) throws IOException {
 		File file = new File(dir, path);
 		File parent = file.getParentFile();

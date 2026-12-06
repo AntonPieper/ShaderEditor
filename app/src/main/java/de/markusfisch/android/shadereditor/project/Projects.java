@@ -35,8 +35,13 @@ public final class Projects {
 		ProjectStore.Change make(ProjectStore files);
 	}
 
-	// problem says why it is closed.
-	public record Opened(String id, OpenProject project, String problem) {
+	// problem says why it is closed. part: for a folder of the app's own
+	// files opened where it already is, its path there, "" for the root.
+	public record Opened(String id, OpenProject project, String problem,
+			String part) {
+		public Opened(String id, OpenProject project, String problem) {
+			this(id, project, problem, null);
+		}
 	}
 
 	public interface LibraryWork<T> {
@@ -75,17 +80,32 @@ public final class Projects {
 	}
 
 	// From ACTION_OPEN_DOCUMENT_TREE: keep its grant, start or find its
-	// session, and list it among the recent projects.
+	// session, and list it among the recent projects. A folder of the
+	// library opens in the library, so that no file is in two projects.
 	public void openTree(Uri tree, int resultFlags, Callback<Opened> done) {
 		Callback<Opened> answer = counted(done);
 		QUEUE.execute(() -> {
 			Locator locator = SafProjects.locate(context, tree);
-			if (locator != null && locator.kind() == Kind.TREE) {
+			String part = inLibrary(locator, library().folder());
+			if (part != null) {
+				main.post(() -> openLibrary(opened -> answer.done(new Opened(
+						opened.id(), opened.project(), opened.problem(),
+						part))));
+				return;
+			} else if (locator != null && locator.kind() == Kind.TREE) {
 				SafProjects.keepGrant(context.getContentResolver(), tree,
 						resultFlags);
 			}
 			openNew(locator, answer);
 		});
+	}
+
+	// The path of the located folder in the library, "" for its root; null
+	// when it is not in it.
+	static String inLibrary(Locator locator, File library) {
+		return locator != null && locator.kind() == Kind.DIRECTORY
+				? LibraryGuard.below(library, new File(locator.value()))
+				: null;
 	}
 
 	// As a project of that one file, which runs whatever its name.
