@@ -163,8 +163,12 @@ final class LibraryRoot implements FolderSource.Decoration {
 						? R.string.library_not_moved_section
 						: R.string.library_database_section,
 				rows.size()), rows));
+		// Its rows make the folder no longer empty.
+		Notice notice = listing.notice();
 		return new Listing(listing.title(), listing.subtitle(),
 				listing.readOnly(), listing.sortable(), listing.bar(),
-				sections, listing.notice());
+				sections, notice != null && notice.kind() == Notice.Kind.EMPTY
+						? null
+						: notice);
 	}
 }
