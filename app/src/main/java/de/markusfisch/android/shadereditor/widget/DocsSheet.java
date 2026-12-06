@@ -141,6 +141,15 @@ public final class DocsSheet {
 		dialog.show();
 	}
 
+	/**
+	 * The screen goes: the sheet goes with it, but runs nothing of its
+	 * going, which is for a sheet the user closes.
+	 */
+	public void close() {
+		dialog.setOnDismissListener(null);
+		dialog.dismiss();
+	}
+
 	// Each where it is not null. Where the three do not fit side by side,
 	// as at the largest text sizes, they stand one under the other.
 	public void setActions(@Nullable String goTo, @Nullable Runnable onGoTo,

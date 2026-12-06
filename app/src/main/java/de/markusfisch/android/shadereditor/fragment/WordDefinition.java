@@ -50,6 +50,9 @@ final class WordDefinition {
 	private final View view;
 	private final WordUses.Host host;
 	private final WordDocs docs;
+	// The list shown last, which the screen closes as it goes.
+	@Nullable
+	private UsesSheet sheet;
 
 	WordDefinition(@NonNull View view, @NonNull WordUses.Host host,
 			@NonNull WordDocs docs) {
@@ -203,7 +206,7 @@ final class WordDefinition {
 		boolean keyboard = insets != null &&
 				insets.isVisible(WindowInsetsCompat.Type.ime());
 		Context context = view.getContext();
-		UsesSheet sheet = new UsesSheet(context,
+		sheet = new UsesSheet(context,
 				ShaderEditorApp.preferences.getFont(), place -> host.jump(
 				place.file().equals(file) ? null : place.file(),
 				place.line() + 1, place.column(), null));
@@ -213,6 +216,12 @@ final class WordDefinition {
 		String count = context.getResources().getQuantityString(
 				R.plurals.definitions, places.size(), places.size());
 		sheet.setCount(doubt == null ? count : count + ". " + doubt);
+	}
+
+	void close() {
+		if (sheet != null) {
+			sheet.close();
+		}
 	}
 
 	// Says message as the app's other messages, above the extra keys.
