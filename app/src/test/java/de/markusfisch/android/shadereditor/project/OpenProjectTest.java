@@ -1348,7 +1348,9 @@ public class OpenProjectTest {
 		Document b = document(restarted, "b.glsl");
 		assertEquals("b!", b.text().toString());
 		assertTrue(b.isModified());
-		assertFalse(b.canUndo());
+		b.undo();
+		assertEquals("b", b.text().toString());
+		assertFalse(b.isModified());
 		assertEquals("a", read("a.glsl"));
 
 		assertTrue(save(restarted, false).get(path("a.glsl")) instanceof
@@ -2806,8 +2808,14 @@ public class OpenProjectTest {
 		// The journal holds the newest text again, and the older one
 		// was not replaced, so it is not kept as if it were.
 		assertEquals("mine, and more", journaled("a.glsl"));
+		assertTrue(new ProjectSessions(sessionsDir).journal(id)
+				.replaced(a).isEmpty());
 		Document restarted = document(open(), "a.glsl");
 		assertEquals("mine, and more", restarted.text().toString());
+		restarted.undo();
+		assertEquals("mine", restarted.text().toString());
+		restarted.undo();
+		assertEquals("stored", restarted.text().toString());
 		assertFalse(restarted.canUndo());
 	}
 
@@ -3730,6 +3738,51 @@ public class OpenProjectTest {
 		assertTrue(reopened.isModified());
 	}
 
+	// Killed from the background, after the flush when the app went
+	// there, and opened again without close.
+	@Test
+	public void undoSurvivesAKillAfterTheFlush() throws IOException {
+		OpenProject project = open();
+		typed(project);
+		flush(project);
+
+		undoesTyping(shown(open(), "a.glsl"));
+	}
+
+	// Killed in front, after the journal took the text by its timer and
+	// before any flush or close.
+	@Test
+	public void undoSurvivesAKillAfterTheTimedJournalWrite()
+			throws IOException {
+		OpenProject project = open();
+		typed(project);
+		steps.later.run();
+		settle();
+		assertEquals("three", journaled("a.glsl"));
+
+		undoesTyping(shown(open(), "a.glsl"));
+	}
+
+	private Document typed(OpenProject project) throws IOException {
+		Document a = shown(project, "a.glsl", "one");
+		edit(project, a, "two");
+		edit(project, a, "three");
+		a.select(1, 2);
+		return a;
+	}
+
+	private static void undoesTyping(Document reopened) {
+		assertEquals("three", reopened.text().toString());
+		assertEquals(new Document.Selection(1, 2), reopened.selection());
+		assertTrue(reopened.isModified());
+		reopened.undo();
+		assertEquals("two", reopened.text().toString());
+		reopened.undo();
+		assertEquals("one", reopened.text().toString());
+		assertFalse(reopened.canUndo());
+		assertFalse(reopened.isModified());
+	}
+
 	@Test
 	public void historySurvivesARestartForTheSameTextOnly()
 			throws IOException {
@@ -3762,11 +3815,17 @@ public class OpenProjectTest {
 		edit(project, document, "\uD800");
 		// The history is kept for the one lone surrogate.
 		flush(project);
+		File[] histories = new File(new File(sessionsDir, id), "history")
+				.listFiles();
+		assertEquals(1, histories.length);
+		byte[] kept = Files.readAllBytes(histories[0].toPath());
 
-		// Only the journal learns of the other.
+		// Only the journal learns of the other, as when the process dies
+		// between the two writes.
 		edit(project, document, "\uDC00");
 		project.persist();
 		settle();
+		Files.write(histories[0].toPath(), kept);
 		OpenProject restarted = open();
 		Document recovered = document(restarted, "a.glsl");
 
@@ -4797,9 +4856,12 @@ public class OpenProjectTest {
 		assertEquals(0, queued);
 		assertEquals(2, steps.later.size());
 		steps.later.run();
-		assertEquals(1, worker.size());
-		settle(posted);
+		// The journal's write, then the history's: the text waits for
+		// nothing.
+		assertEquals(2, worker.size());
+		worker.step();
 		assertEquals(a.text().toString(), journaled("a.glsl"));
+		settle(posted);
 		// Asked, it answers what it knew and reads the text once; the
 		// same answer is not told.
 		assertEquals(OpenProject.Runs.YES, project.runs(path));
