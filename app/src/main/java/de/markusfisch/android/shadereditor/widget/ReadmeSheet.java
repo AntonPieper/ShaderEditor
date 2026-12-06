@@ -21,6 +21,7 @@ import java.util.concurrent.Executors;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.markdown.MarkdownRender;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
 
 /**
  * A Markdown file rendered in a sheet: its name and Open as text on top,
@@ -33,14 +34,15 @@ public final class ReadmeSheet {
 	private final BottomSheetDialog dialog;
 
 	/**
-	 * @param name       the Markdown file's name, in its folder
-	 * @param files      the files of its folder
+	 * @param file       the Markdown file, in its root
+	 * @param files      the files of its root
 	 * @param openAsText opens the file in the editor
 	 */
 	// The sheet gives its content a parent only once it is set.
 	@SuppressLint("InflateParams")
-	public ReadmeSheet(@NonNull Context context, @NonNull String name,
+	public ReadmeSheet(@NonNull Context context, @NonNull ProjectPath file,
 			@NonNull MarkdownView.Files files, @NonNull Runnable openAsText) {
+		String name = file.getFileName();
 		View view = LayoutInflater.from(context).inflate(R.layout.sheet_readme,
 				null);
 		dialog = new BottomSheetDialog(context);
@@ -93,12 +95,13 @@ public final class ReadmeSheet {
 		PARSING.execute(() -> {
 			MarkdownRender.Page read;
 			try {
-				read = MarkdownRender.read(files.read(name,
-						MarkdownRender.HEAD + 1));
-			} catch (IOException e) {
+				read = MarkdownRender.read(files.read(file.toString(),
+						MarkdownRender.HEAD + 1), file);
+			} catch (IOException | RuntimeException e) {
+				// A provider that lost its grant says so in many ways.
 				read = MarkdownRender.read(context.getString(
 						R.string.file_cannot_open, name, e.getMessage())
-						.getBytes(StandardCharsets.UTF_8));
+						.getBytes(StandardCharsets.UTF_8), null);
 			}
 			MarkdownRender.Page shown = read;
 			page.post(() -> page.setPage(shown, leaving, open));

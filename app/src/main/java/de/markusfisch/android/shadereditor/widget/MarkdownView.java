@@ -4,6 +4,7 @@ import android.annotation.SuppressLint;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
+import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
@@ -14,6 +15,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.text.Layout;
 import android.text.SpannableString;
+import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.TextPaint;
 import android.text.method.LinkMovementMethod;
@@ -66,23 +68,27 @@ import de.markusfisch.android.shadereditor.navigation.ImageDecode;
 /**
  * A Markdown page, one row per block, so that only what shows is laid
  * out. A picture of the folder is read off the main thread at no more
- * than the screen; a picture on the web is never loaded: its row names
- * it and its address, and a tap opens the address in the browser.
+ * than it shows, and never more than half the pictures kept; a picture
+ * on the web is never loaded: its row names it and its address, and a
+ * tap opens the address in the browser.
  */
 public final class MarkdownView extends RecyclerView {
-	/** The files of the Markdown file's folder, by paths relative to it. */
+	/**
+	 * The files of the Markdown file's root, by their {@link
+	 * de.markusfisch.android.shadereditor.project.ProjectPath}s in it.
+	 */
 	public interface Files {
 		/** At most limit bytes of the file; called off the main thread. */
 		byte[] read(@NonNull String path, int limit) throws IOException;
 
-		/** Opens the file (or folder, ending in "/"), as its row does. */
+		/** Opens the file or folder, as its row does. */
 		void open(@NonNull String path);
 	}
 
 	private static final int TEXT = 0;
 	private static final int PICTURE = 1;
 	private static final int RULE = 2;
-	private static final int PICTURE_LIMIT = 32 << 20;
+	private static final int PICTURE_LIMIT = 8 << 20;
 	private static final Executor READING = Executors.newSingleThreadExecutor();
 
 	private final Handler main = new Handler(Looper.getMainLooper());
@@ -101,12 +107,27 @@ public final class MarkdownView extends RecyclerView {
 	private Files files;
 	private Runnable openAsText;
 	private boolean cut;
+	// Read on the reading thread: pictures queued for a page that is gone
+	// are not read.
+	private volatile boolean gone;
 
 	public MarkdownView(@NonNull Context context,
 			@Nullable AttributeSet attrs) {
 		super(context, attrs);
 		setLayoutManager(new LinearLayoutManager(context));
 		setAdapter(rows);
+	}
+
+	@Override
+	protected void onAttachedToWindow() {
+		super.onAttachedToWindow();
+		gone = false;
+	}
+
+	@Override
+	protected void onDetachedFromWindow() {
+		gone = true;
+		super.onDetachedFromWindow();
 	}
 
 	/** Shows page; openAsText is offered where the page is cut. */
@@ -118,11 +139,11 @@ public final class MarkdownView extends RecyclerView {
 		blocks = new ArrayList<>(page.blocks());
 		if (blocks.isEmpty()) {
 			blocks.add(MarkdownRender.blocks(
-					getContext().getString(R.string.markdown_empty)).get(0));
+					getContext().getString(R.string.markdown_empty), null).get(0));
 		}
 		cut = page.cut();
 		if (cut) {
-			blocks.addAll(MarkdownRender.blocks("***"));
+			blocks.addAll(MarkdownRender.blocks("***", null));
 		}
 		// A new page: every row is another.
 		rows.notifyDataSetChanged();
@@ -141,7 +162,7 @@ public final class MarkdownView extends RecyclerView {
 		}
 		try {
 			getContext().startActivity(new Intent(Intent.ACTION_VIEW,
-					Uri.parse(target.path())));
+					Uri.parse(target.path()).normalizeScheme()));
 		} catch (ActivityNotFoundException e) {
 			Toast.makeText(getContext(), R.string.cannot_open_content,
 					Toast.LENGTH_SHORT).show();
@@ -206,18 +227,45 @@ public final class MarkdownView extends RecyclerView {
 		view.setTextColor(color(kind == Kind.QUOTE
 				? com.google.android.material.R.attr.colorOnSurfaceVariant
 				: com.google.android.material.R.attr.colorOnSurface));
-		view.setBackgroundResource(code ? R.drawable.docs_code_box : 0);
+		// The pieces of a long fence stand as one box.
+		boolean before = code && (level & 1) != 0;
+		boolean after = code && (level & 2) != 0;
+		float corner = 8 * dp;
+		MaterialShapeDrawable box = new MaterialShapeDrawable(
+				ShapeAppearanceModel.builder()
+						.setTopLeftCornerSize(before ? 0 : corner)
+						.setTopRightCornerSize(before ? 0 : corner)
+						.setBottomLeftCornerSize(after ? 0 : corner)
+						.setBottomRightCornerSize(after ? 0 : corner).build());
+		box.setFillColor(ColorStateList.valueOf(color(
+				com.google.android.material.R.attr.colorSurface)));
+		view.setBackground(code ? box : null);
 		int pad = code ? Math.round(12 * dp) : 0;
-		view.setPadding(pad, pad, pad, pad);
-		view.setTypeface(code ? ShaderEditorApp.preferences.getFont() : null);
+		view.setPadding(pad, before ? 0 : pad, pad, after ? 0 : pad);
+		if (code) {
+			// The text appearance gives every other row its face back.
+			view.setTypeface(ShaderEditorApp.preferences.getFont());
+		}
 		ViewCompat.setAccessibilityHeading(view, kind == Kind.HEADING);
 		CharSequence text = code ? code(view, block.text().text())
 				: spans(block.text());
-		if (kind == Kind.ITEM || kind == Kind.QUOTE) {
-			SpannableString margin = new SpannableString(text);
-			margin.setSpan(new Margin(block, view.getPaint()), 0,
-					margin.length(), Spanned.SPAN_INCLUSIVE_INCLUSIVE);
-			text = margin;
+		if (kind == Kind.ITEM) {
+			// The bullet or number is text, so that TalkBack reads it.
+			String marker = (block.marker().isEmpty()
+					? level == 0 ? "•" : "◦"
+					: block.marker()) + "\u2002";
+			int indent = Math.round(24 * dp * (level + 1));
+			SpannableStringBuilder item = new SpannableStringBuilder(marker)
+					.append(text);
+			item.setSpan(new LeadingMarginSpan.Standard(Math.max(0, indent -
+							Math.round(view.getPaint().measureText(marker))),
+					indent), 0, item.length(), Spanned.SPAN_INCLUSIVE_INCLUSIVE);
+			text = item;
+		} else if (kind == Kind.QUOTE) {
+			SpannableString quote = new SpannableString(text);
+			quote.setSpan(new Stripe(), 0, quote.length(),
+					Spanned.SPAN_INCLUSIVE_INCLUSIVE);
+			text = quote;
 		}
 		view.setText(text);
 	}
@@ -289,22 +337,30 @@ public final class MarkdownView extends RecyclerView {
 			return;
 		}
 		DisplayMetrics metrics = getResources().getDisplayMetrics();
+		int shown = getWidth() - getPaddingLeft() - getPaddingRight();
+		shown = shown > 0 ? shown : metrics.widthPixels;
+		// No more than it shows, and so that one picture always fits.
+		int longest = Math.max(shown, metrics.heightPixels / 2);
+		long pixels = Math.min((long) shown * metrics.heightPixels / 2,
+				pictures.maxSize() / 8);
 		Files from = files;
 		READING.execute(() -> {
 			Bitmap bitmap = null;
+			if (gone) {
+				main.post(() -> reading.remove(path));
+				return;
+			}
 			try {
 				byte[] bytes = from.read(path, PICTURE_LIMIT);
 				BitmapFactory.Options options = new BitmapFactory.Options();
 				options.inJustDecodeBounds = true;
 				BitmapFactory.decodeByteArray(bytes, 0, bytes.length, options);
 				options.inSampleSize = ImageDecode.whole(options.outWidth,
-						options.outHeight, metrics.widthPixels,
-						(long) metrics.widthPixels * metrics.heightPixels)
-						.sample();
+						options.outHeight, longest, pixels).sample();
 				options.inJustDecodeBounds = false;
 				bitmap = BitmapFactory.decodeByteArray(bytes, 0,
 						bytes.length, options);
-			} catch (IOException | RuntimeException e) {
+			} catch (IOException | RuntimeException | OutOfMemoryError e) {
 				// Shown by its name and path.
 			}
 			Bitmap read = bitmap;
@@ -315,7 +371,14 @@ public final class MarkdownView extends RecyclerView {
 				} else {
 					unreadable.add(path);
 				}
-				rows.notifyItemRangeChanged(0, rows.getItemCount());
+				// Only its rows: others would bind and read again.
+				for (int i = 0; i < blocks.size(); ++i) {
+					Target source = blocks.get(i).source();
+					if (source != null && !source.web() &&
+							source.path().equals(path)) {
+						rows.notifyItemChanged(i);
+					}
+				}
 			});
 		});
 	}
@@ -357,12 +420,12 @@ public final class MarkdownView extends RecyclerView {
 		named.setCompoundDrawablesRelativeWithIntrinsicBounds(
 				R.drawable.ic_image, 0, 0, 0);
 		TextViewCompat.setCompoundDrawableTintList(named,
-				android.content.res.ColorStateList.valueOf(color(
+				ColorStateList.valueOf(color(
 						com.google.android.material.R.attr.colorOnSurfaceVariant)));
 		MaterialShapeDrawable box = new MaterialShapeDrawable(
 				ShapeAppearanceModel.builder().setAllCornerSizes(12 * dp)
 						.build());
-		box.setFillColor(android.content.res.ColorStateList.valueOf(0));
+		box.setFillColor(ColorStateList.valueOf(0));
 		box.setStroke(dp, color(
 				com.google.android.material.R.attr.colorOutlineVariant));
 		named.setBackground(box);
@@ -419,6 +482,7 @@ public final class MarkdownView extends RecyclerView {
 					? Math.round((block.level() < 3 ? 12 : 8) * dp)
 					: block.kind() == Kind.RULE ? Math.round(12 * dp) : 0;
 			params.bottomMargin = Math.round(dp * (block == null ? 16
+					: block.kind() == Kind.CODE && (block.level() & 2) != 0 ? 0
 					: block.kind() == Kind.HEADING ? 8
 					: block.kind() == Kind.RULE ? 24
 					: block.kind() == Kind.ITEM && next != null &&
@@ -441,9 +505,8 @@ public final class MarkdownView extends RecyclerView {
 						com.google.android.material.R.attr.textAppearanceBodyMedium);
 				text.setTextColor(color(
 						com.google.android.material.R.attr.colorOnSurfaceVariant));
-				text.setBackgroundResource(0);
+				text.setBackground(null);
 				text.setPadding(0, 0, 0, 0);
-				text.setTypeface(null);
 				ViewCompat.setAccessibilityHeading(text, false);
 				text.setText(said);
 			} else if (block.kind() == Kind.PICTURE) {
@@ -477,26 +540,18 @@ public final class MarkdownView extends RecyclerView {
 		}
 	}
 
-	// The margin of an item, with its bullet or number on its first
-	// line, or of a quote, with its stripe.
-	private final class Margin implements LeadingMarginSpan {
-		private final Block block;
-		private final float indent = 24 * dp;
-		private final Paint paint;
+	// The stripe beside a quote.
+	private final class Stripe implements LeadingMarginSpan {
+		private final Paint paint = new Paint();
 
-		Margin(@NonNull Block block, @NonNull TextPaint text) {
-			this.block = block;
-			paint = new Paint(text);
-			paint.setColor(color(block.kind() == Kind.QUOTE
-					? com.google.android.material.R.attr.colorOutline
-					: com.google.android.material.R.attr.colorOnSurface));
+		Stripe() {
+			paint.setColor(color(
+					com.google.android.material.R.attr.colorOutline));
 		}
 
 		@Override
 		public int getLeadingMargin(boolean first) {
-			return Math.round(block.kind() == Kind.QUOTE
-					? 16 * dp
-					: indent * (block.level() + 1));
+			return Math.round(16 * dp);
 		}
 
 		@Override
@@ -504,26 +559,7 @@ public final class MarkdownView extends RecyclerView {
 				int x, int dir, int top, int baseline, int bottom,
 				@NonNull CharSequence text, int start, int end,
 				boolean first, @NonNull Layout layout) {
-			if (block.kind() == Kind.QUOTE) {
-				c.drawRect(x, top, x + dir * 3 * dp, bottom, paint);
-				return;
-			} else if (!first || start != 0) {
-				return;
-			}
-			float right = x + dir * (indent * (block.level() + 1) - 8 * dp);
-			if (!block.marker().isEmpty()) {
-				paint.setTextAlign(dir > 0 ? Paint.Align.RIGHT
-						: Paint.Align.LEFT);
-				c.drawText(block.marker(), right, baseline, paint);
-				return;
-			}
-			paint.setStyle(block.level() == 0 ? Paint.Style.FILL
-					: Paint.Style.STROKE);
-			paint.setStrokeWidth(dp);
-			float radius = 2.5f * dp;
-			// On the middle of the small letters.
-			c.drawCircle(right - dir * (radius + 2 * dp),
-					baseline - paint.getTextSize() * .3f, radius, paint);
+			c.drawRect(x, top, x + dir * 3 * dp, bottom, paint);
 		}
 	}
 }

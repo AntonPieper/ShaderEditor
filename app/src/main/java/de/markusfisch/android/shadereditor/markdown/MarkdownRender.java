@@ -9,6 +9,9 @@ import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import de.markusfisch.android.shadereditor.project.ProjectParseResult;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
+
 /**
  * A Markdown file as blocks to show: paragraphs, ATX headings (deeper
  * ones as the third level), lists with "-", "*", "+" or "1." (nested
@@ -18,12 +21,16 @@ import java.util.regex.Pattern;
  * HTML keeps its line break, so that it reads as written.
  * <p>
  * A link or picture that is not on the web names a file relative to the
- * Markdown file's folder; a link to anything else (an anchor, another
- * scheme) is its text. Pure Java: nothing here needs Android.
+ * Markdown file's folder, resolved as {@link ProjectPath} does; one that
+ * leaves the root, or goes anywhere else (an anchor, another scheme), is
+ * its text. A fence of more than {@link #CODE_ROWS} lines comes as
+ * several CODE blocks. Pure Java: nothing here needs Android.
  */
 public final class MarkdownRender {
 	/** How much of a Markdown file is shown, in bytes. */
 	public static final int HEAD = 64 * 1024;
+	/** The most lines of code in one block, so no row lays out many. */
+	public static final int CODE_ROWS = 40;
 
 	public enum Kind {
 		HEADING, PARAGRAPH, ITEM, CODE, QUOTE, RULE, PICTURE
@@ -37,7 +44,7 @@ public final class MarkdownRender {
 
 	/**
 	 * Where a link or picture goes: an address on the web, or a path
-	 * relative to the Markdown file's folder ("lib/" for a folder).
+	 * relative to the root of the Markdown file.
 	 */
 	public record Target(String path, boolean web) {
 	}
@@ -52,8 +59,10 @@ public final class MarkdownRender {
 	/**
 	 * A block of the page. level is a heading's (1 to 3) or an item's
 	 * depth (0 or 1); marker is an ordered item's number, like "3.", and
-	 * empty for a bullet. A picture's text is its alt text, source where
-	 * it is, and link the link it is in, or null.
+	 * empty for a bullet. A piece of a long fence has level 1 when one
+	 * goes before it and 2 when one follows, or both. A picture's text is
+	 * its alt text, source where it is, and link the link it is in, or
+	 * null.
 	 */
 	public record Block(Kind kind, int level, String marker, Text text,
 			Target source, Target link) {
@@ -66,14 +75,15 @@ public final class MarkdownRender {
 	private static final Pattern FENCE = Pattern.compile(
 			"^( {0,3})(`{3,}|~{3,})[^`]*$");
 	private static final Pattern HEADING = Pattern.compile(
-			"^ {0,3}(#{1,6})(?:[ \\t]+(.*?))?(?:[ \\t]+#+)?[ \\t]*$");
+			"^ {0,3}(#{1,6})(?:[ \\t]+(.*))?$");
 	private static final Pattern RULE = Pattern.compile(
 			"^ {0,3}([-*_])(?:[ \\t]*\\1){2,}[ \\t]*$");
 	private static final Pattern QUOTE = Pattern.compile("^ {0,3}> ?(.*)$");
 	private static final Pattern ITEM = Pattern.compile(
 			"^([ \\t]*)(?:[-*+]|(\\d{1,9})[.)])(?:[ \\t]+(.*))?$");
 	private static final String DESTINATION =
-			"\\(\\s*(<[^>]*>|[^)\\s]*)(?:\\s+\"[^\"]*\")?\\s*\\)";
+			"\\(\\s*(<[^>]*>|(?:[^()\\s]|\\([^()\\s]*\\))*)" +
+					"(?:\\s+\"[^\"]*\")?\\s*\\)";
 	private static final Pattern LINK_END = Pattern.compile(DESTINATION);
 	// A paragraph that is one picture, maybe in a link.
 	private static final Pattern PICTURE = Pattern.compile(
@@ -93,7 +103,7 @@ public final class MarkdownRender {
 	 * The page of a Markdown file from its bytes, read up to one byte
 	 * more than {@link #HEAD}: over that, its lines up to it.
 	 */
-	public static Page read(byte[] bytes) {
+	public static Page read(byte[] bytes, ProjectPath file) {
 		boolean cut = bytes.length > HEAD;
 		int end = bytes.length;
 		if (cut) {
@@ -108,11 +118,15 @@ public final class MarkdownRender {
 				// Not inside a character of several bytes.
 			}
 		}
-		return new Page(blocks(new String(bytes, 0, end,
-				StandardCharsets.UTF_8)), cut);
+		String text = new String(bytes, 0, end, StandardCharsets.UTF_8);
+		// A byte order mark is not text.
+		return new Page(blocks(text.startsWith("\uFEFF")
+				? text.substring(1)
+				: text, file), cut);
 	}
 
-	public static List<Block> blocks(String markdown) {
+	/** The blocks of markdown; file null takes no link for a file. */
+	public static List<Block> blocks(String markdown, ProjectPath file) {
 		String[] lines = markdown.split("\r?\n", -1);
 		List<Block> blocks = new ArrayList<>();
 		List<String> paragraph = new ArrayList<>();
@@ -124,24 +138,30 @@ public final class MarkdownRender {
 			Matcher m;
 			boolean item = false;
 			if (line.trim().isEmpty()) {
-				flush(blocks, paragraph);
+				flush(blocks, paragraph, file);
 				continue;
 			} else if ((m = FENCE.matcher(line)).matches()) {
 				String fence = m.group(2);
-				StringBuilder code = new StringBuilder();
+				List<String> code = new ArrayList<>();
 				for (++i; i < lines.length && !closes(lines[i], fence); ++i) {
-					code.append('\n').append(unindent(lines[i],
-							m.group(1).length()));
+					code.add(unindent(lines[i], m.group(1).length()));
 				}
-				add(blocks, paragraph, Kind.CODE, 0, new Text(
-						code.length() > 0 ? code.substring(1) : "",
-						new ArrayList<>()));
+				for (int at = 0; at == 0 || at < code.size(); at += CODE_ROWS) {
+					int end = Math.min(code.size(), at + CODE_ROWS);
+					StringBuilder sb = new StringBuilder();
+					for (int k = at; k < end; ++k) {
+						sb.append(k > at ? "\n" : "").append(code.get(k));
+					}
+					add(blocks, paragraph, file, Kind.CODE,
+							(at > 0 ? 1 : 0) | (end < code.size() ? 2 : 0),
+							new Text(sb.toString(), new ArrayList<>()));
+				}
 			} else if ((m = HEADING.matcher(line)).matches()) {
-				add(blocks, paragraph, Kind.HEADING,
-						Math.min(3, m.group(1).length()),
-						inline(m.group(2) == null ? "" : m.group(2)));
+				add(blocks, paragraph, file, Kind.HEADING,
+						Math.min(3, m.group(1).length()), inline(heading(
+								m.group(2) == null ? "" : m.group(2)), file));
 			} else if (RULE.matcher(line).matches()) {
-				add(blocks, paragraph, Kind.RULE, 0, inline(""));
+				add(blocks, paragraph, file, Kind.RULE, 0, inline("", file));
 			} else if ((m = QUOTE.matcher(line)).matches()) {
 				List<String> quoted = new ArrayList<>();
 				quoted.add(m.group(1));
@@ -150,7 +170,8 @@ public final class MarkdownRender {
 					quoted.add(m.group(1));
 					++i;
 				}
-				add(blocks, paragraph, Kind.QUOTE, 0, inline(join(quoted)));
+				add(blocks, paragraph, file, Kind.QUOTE, 0,
+						inline(join(quoted), file));
 			} else if ((m = ITEM.matcher(line)).matches()) {
 				item = true;
 				int indent = m.group(1).replace("\t", "    ").length();
@@ -172,10 +193,10 @@ public final class MarkdownRender {
 				while (i + 1 < lines.length && goesOn(lines[i + 1])) {
 					text.add(lines[++i]);
 				}
-				flush(blocks, paragraph);
+				flush(blocks, paragraph, file);
 				blocks.add(new Block(Kind.ITEM, depth, numbers[depth] > 0
 						? numbers[depth] + "."
-						: "", inline(join(text)), null, null));
+						: "", inline(join(text), file), null, null));
 			} else {
 				paragraph.add(line);
 			}
@@ -184,58 +205,48 @@ public final class MarkdownRender {
 				numbers[0] = 0;
 			}
 		}
-		flush(blocks, paragraph);
+		flush(blocks, paragraph, file);
 		return blocks;
 	}
 
 	/**
-	 * Where target, written in a Markdown file, goes: the web, a path
-	 * relative to the file's folder, or null for anything else, which is
-	 * shown as its text.
+	 * Where target, written in the Markdown file file, goes: the web, a
+	 * path in file's root, or null for anything else, which is shown as
+	 * its text.
 	 */
-	public static Target target(String target) {
+	public static Target target(String target, ProjectPath file) {
 		String t = target.trim();
 		if (t.startsWith("<") && t.endsWith(">")) {
 			t = t.substring(1, t.length() - 1).trim();
 		}
 		if (WEB.matcher(t).matches()) {
 			return new Target(t, true);
-		}
-		String path = t.split("[?#]", -1)[0];
-		if (path.matches("^[A-Za-z][A-Za-z0-9+.-]*:.*")) {
-			// Another scheme.
+		} else if (file == null) {
 			return null;
 		}
+		String path = t.split("[?#]", -1)[0];
 		try {
 			path = URLDecoder.decode(path.replace("+", "%2B"), "UTF-8");
 		} catch (UnsupportedEncodingException | IllegalArgumentException e) {
 			// Taken as written: a "%" that starts no escape.
 		}
-		StringBuilder sb = new StringBuilder();
-		List<Integer> ends = new ArrayList<>();
-		for (String part : path.split("/")) {
-			if (part.equals("..") && !ends.isEmpty() &&
-					!sb.toString().endsWith("..")) {
-				sb.setLength(ends.remove(ends.size() - 1));
-			} else if (!part.isEmpty() && !part.equals(".")) {
-				ends.add(sb.length());
-				sb.append(sb.length() > 0 ? "/" : "").append(part);
-			}
-		}
-		return sb.length() == 0
-				? null
-				: new Target(sb + (path.endsWith("/") ? "/" : ""), false);
+		ProjectParseResult<ProjectPath> resolved = ProjectPath.resolve(file,
+				path);
+		return resolved.isSuccess()
+				? new Target(resolved.value().toString(), false)
+				: null;
 	}
 
 	/** The inline Markdown of s as text with its styles. */
-	public static Text inline(String s) {
+	public static Text inline(String s, ProjectPath file) {
 		StringBuilder sb = new StringBuilder();
 		List<Mark> marks = new ArrayList<>();
 		int n = s.length();
 		for (int i = 0; i < n; ) {
 			char c = s.charAt(i);
 			int run = i;
-			while (run < n && s.charAt(run) == c && run - i < 3) {
+			while (run < n && s.charAt(run) == c &&
+					(c == '`' || run - i < 3)) {
 				++run;
 			}
 			int close;
@@ -244,8 +255,7 @@ public final class MarkdownRender {
 					PUNCTUATION.indexOf(s.charAt(i + 1)) > -1) {
 				sb.append(s.charAt(i + 1));
 				i += 2;
-			} else if (c == '`' && (close = s.indexOf(
-					s.substring(i, run), run)) > -1) {
+			} else if (c == '`' && (close = ticks(s, run, run - i)) > -1) {
 				String code = s.substring(run, close);
 				add(sb, marks, new Text(code.length() > 2 &&
 						code.startsWith(" ") && code.endsWith(" ")
@@ -255,12 +265,18 @@ public final class MarkdownRender {
 			} else if ((c == '[' || c == '!' && i + 1 < n &&
 					s.charAt(i + 1) == '[') &&
 					(close = bracket(s, c == '!' ? i + 1 : i)) > -1 &&
-					(m = LINK_END.matcher(s)).find(close + 1) &&
-					m.start() == close + 1) {
-				// A picture in a line of text is its alt text, linked.
+					(m = LINK_END.matcher(s).region(close + 1, n))
+							.lookingAt()) {
+				// A picture in a line of text is its alt text, or its
+				// file's name, linked.
 				Text label = inline(s.substring(c == '!' ? i + 2 : i + 1,
-						close));
-				Target target = target(m.group(1));
+						close), file);
+				String to = m.group(1);
+				if (c == '!' && label.text().isEmpty()) {
+					label = new Text(to.substring(to.lastIndexOf('/',
+							to.length() - 2) + 1), new ArrayList<>());
+				}
+				Target target = target(to, file);
 				add(sb, marks, label, target != null ? Style.LINK : null,
 						target);
 				if (target != null && target.web()) {
@@ -280,7 +296,7 @@ public final class MarkdownRender {
 							!Character.isLetterOrDigit(s.charAt(i - 1))) &&
 					(close = closer(s, run, c, run - i)) > -1) {
 				int start = sb.length();
-				add(sb, marks, inline(s.substring(run, close)),
+				add(sb, marks, inline(s.substring(run, close), file),
 						run - i == 1 ? Style.EMPHASIS : Style.STRONG, null);
 				if (run - i == 3) {
 					marks.add(new Mark(start, sb.length(), Style.EMPHASIS,
@@ -333,8 +349,12 @@ public final class MarkdownRender {
 			if (at == '\\') {
 				++j;
 			} else if (at == '`') {
-				int end = s.indexOf('`', j + 1);
-				j = end > -1 ? end : j;
+				int run = j;
+				while (run < s.length() && s.charAt(run) == '`') {
+					++run;
+				}
+				int end = ticks(s, run, run - j);
+				j = end > -1 ? end + run - j - 1 : run - 1;
 			} else if (at == c) {
 				int run = j;
 				while (run < s.length() && s.charAt(run) == c) {
@@ -350,6 +370,34 @@ public final class MarkdownRender {
 			}
 		}
 		return -1;
+	}
+
+	// Where a run of exactly count backticks starts, from from, or -1.
+	private static int ticks(String s, int from, int count) {
+		for (int j = s.indexOf('`', from); j > -1; ) {
+			int run = j;
+			while (run < s.length() && s.charAt(run) == '`') {
+				++run;
+			}
+			if (run - j == count) {
+				return j;
+			}
+			j = s.indexOf('`', run);
+		}
+		return -1;
+	}
+
+	// A heading's name without its closing hashes.
+	private static String heading(String name) {
+		String t = name.trim();
+		int end = t.length();
+		while (end > 0 && t.charAt(end - 1) == '#') {
+			--end;
+		}
+		return end == 0 ? "" : end < t.length() &&
+				Character.isWhitespace(t.charAt(end - 1))
+				? t.substring(0, end).trim()
+				: t;
 	}
 
 	private static boolean closes(String line, String fence) {
@@ -368,14 +416,15 @@ public final class MarkdownRender {
 	}
 
 	private static void add(List<Block> blocks, List<String> paragraph,
-			Kind kind, int level, Text text) {
-		flush(blocks, paragraph);
+			ProjectPath file, Kind kind, int level, Text text) {
+		flush(blocks, paragraph, file);
 		blocks.add(new Block(kind, level, "", text, null, null));
 	}
 
 	// The lines of a paragraph as a picture, when it is nothing else, or
 	// as text.
-	private static void flush(List<Block> blocks, List<String> lines) {
+	private static void flush(List<Block> blocks, List<String> lines,
+			ProjectPath file) {
 		if (lines.isEmpty()) {
 			return;
 		}
@@ -383,15 +432,15 @@ public final class MarkdownRender {
 		lines.clear();
 		Matcher m = PICTURE.matcher(text);
 		Target source = m.matches() && (m.group(1) == null) ==
-				(m.group(4) == null) ? target(m.group(3)) : null;
+				(m.group(4) == null) ? target(m.group(3), file) : null;
 		if (source != null) {
-			String alt = inline(m.group(2)).text();
+			String alt = inline(m.group(2), file).text();
 			blocks.add(new Block(Kind.PICTURE, 0, "",
 					new Text(alt, new ArrayList<>()), source,
-					m.group(4) != null ? target(m.group(5)) : null));
+					m.group(4) != null ? target(m.group(5), file) : null));
 		} else {
-			blocks.add(new Block(Kind.PARAGRAPH, 0, "", inline(text), null,
-					null));
+			blocks.add(new Block(Kind.PARAGRAPH, 0, "", inline(text, file),
+					null, null));
 		}
 	}
 
