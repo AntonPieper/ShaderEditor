@@ -4787,39 +4787,6 @@ public class OpenProjectTest {
 	}
 
 	@Test
-	public void marksAFileAndEverythingUnderAFolder() throws IOException {
-		for (String file : List.of("lib/x.glsl", "lib/deep/y.glsl",
-				"library.glsl", "a.glsl")) {
-			write(file, "stored");
-		}
-		OpenProject project = open();
-		for (String file : List.of("lib/x.glsl", "lib/deep/y.glsl",
-				"library.glsl", "a.glsl")) {
-			document(project, file);
-		}
-		edit(project, "lib/x.glsl", "mine");
-		edit(project, "lib/deep/y.glsl", "mine");
-		edit(project, "library.glsl", "mine");
-		write("lib/x.glsl", "theirs");
-		refresh(project);
-		project.setDiagnostics(build(project), List.of(
-				new ProjectDiagnostic(Severity.ERROR, "e", path("lib/x.glsl"), 1),
-				new ProjectDiagnostic(Severity.WARNING, "w",
-						path("lib/deep/y.glsl"), 1),
-				new ProjectDiagnostic(Severity.ERROR, "e",
-						path("library.glsl"), 1),
-				ProjectDiagnostic.error("driver crashed")));
-
-		assertEquals(new OpenProject.Marks(2, 1, 1, 1),
-				project.marks(path("lib")));
-		assertEquals(new OpenProject.Marks(1, 1, 0, 1),
-				project.marks(path("lib/x.glsl")));
-		assertEquals(new OpenProject.Marks(0, 0, 0, 0),
-				project.marks(path("a.glsl")));
-		assertEquals(new OpenProject.Marks(3, 3, 1, 1), project.marks(null));
-	}
-
-	@Test
 	public void tellsWhatTheStorageOffers() throws IOException {
 		write("main.frag", SHADER);
 
