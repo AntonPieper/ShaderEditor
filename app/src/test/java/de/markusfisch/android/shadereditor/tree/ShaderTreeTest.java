@@ -6,6 +6,10 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import java.math.BigInteger;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
@@ -96,16 +100,16 @@ public class ShaderTreeTest {
 	// Everything pieces hold, with offsets and indices counted from
 	// the start of the first.
 	private static String normal(Piece... pieces) {
-		StringBuilder raw = new StringBuilder("raw");
-		StringBuilder tokens = new StringBuilder("\ntokens");
-		StringBuilder nodes = new StringBuilder("\nnodes");
-		StringBuilder names = new StringBuilder("\nnames");
-		StringBuilder items = new StringBuilder("\nitems");
-		StringBuilder doubts = new StringBuilder("\ndoubts");
-		StringBuilder invocations = new StringBuilder("\ninvocations");
-		StringBuilder uses = new StringBuilder("\nuses");
-		StringBuilder maybe = new StringBuilder("\nmaybe");
-		StringBuilder macros = new StringBuilder("\nmacros");
+		Folded raw = new Folded("raw");
+		Folded tokens = new Folded("\ntokens");
+		Folded nodes = new Folded("\nnodes");
+		Folded names = new Folded("\nnames");
+		Folded items = new Folded("\nitems");
+		Folded doubts = new Folded("\ndoubts");
+		Folded invocations = new Folded("\ninvocations");
+		Folded uses = new Folded("\nuses");
+		Folded maybe = new Folded("\nmaybe");
+		Folded macros = new Folded("\nmacros");
 		int cost = 0;
 		int at = 0;
 		int raws = 0;
@@ -1015,5 +1019,58 @@ public class ShaderTreeTest {
 		}
 		return sb.append(tree.openConditionals).append('\n')
 				.append(normal(tree.pieces)).toString();
+	}
+
+	// Text that past 64K characters goes on as a SHA-256 of what it had:
+	// trees of a budget's worth of tokens then compare in kilobytes, not
+	// in strings of 40 MB.
+	private static final class Folded {
+		private final StringBuilder text;
+		private MessageDigest folded;
+
+		Folded(String start) {
+			text = new StringBuilder(start);
+		}
+
+		Folded append(Object o) {
+			text.append(o);
+			return fold();
+		}
+
+		Folded append(int i) {
+			text.append(i);
+			return fold();
+		}
+
+		Folded append(char c) {
+			text.append(c);
+			return fold();
+		}
+
+		private Folded fold() {
+			if (text.length() < 1 << 16) {
+				return this;
+			}
+			if (folded == null) {
+				try {
+					folded = MessageDigest.getInstance("SHA-256");
+				} catch (NoSuchAlgorithmException e) {
+					throw new AssertionError(e);
+				}
+			}
+			folded.update(text.toString().getBytes(StandardCharsets.UTF_8));
+			text.setLength(0);
+			return this;
+		}
+
+		@Override
+		public String toString() {
+			if (folded != null) {
+				text.insert(0, "sha256:" +
+						new BigInteger(1, folded.digest()).toString(16) + " ");
+				folded = null;
+			}
+			return text.toString();
+		}
 	}
 }
