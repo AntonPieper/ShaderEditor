@@ -101,6 +101,8 @@ public final class LibraryScreen implements ShaderScreen {
 	// From the frame-rate chip.
 	private final PassesSheet passes;
 	private List<LibraryMove.Failed> notMoved = List.of();
+	// Whether this screen's start moved the database into the library.
+	private boolean moves;
 	// The code was hidden when the screen was made again with nothing open
 	// yet: it is hidden again once a text is shown.
 	private boolean hideCodeOnShow;
@@ -1124,7 +1126,8 @@ public final class LibraryScreen implements ShaderScreen {
 						drawer.setNotMoved(failed);
 					}
 				});
-		libraryStart.start(dataSource, show);
+		moves = ShaderEditorApp.preferences.movesDatabase();
+		libraryStart.start(dataSource, show, moves);
 	}
 
 	// ShaderToy JSON was put into a shader of the library. Its passes do
@@ -1385,7 +1388,7 @@ public final class LibraryScreen implements ShaderScreen {
 			return;
 		}
 		// Where the shaders are files, one of the database was not moved.
-		String subtitle = open == shaderManager &&
+		String subtitle = moves && open == shaderManager &&
 				shaderManager.getSelectedShaderId() > 0
 				? activity.getString(R.string.library_not_moved_line)
 				: open.getSubtitle();

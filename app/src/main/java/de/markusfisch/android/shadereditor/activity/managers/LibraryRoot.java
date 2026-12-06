@@ -30,8 +30,8 @@ import de.markusfisch.android.shadereditor.project.ShaderLanguage;
  * What the library's root lists besides its files, which its source
  * adds and no other folder has: the notice of a library without a
  * shader (NAVIGATION 6.7), and the shaders of the database that could
- * not be moved, after the files, where a tap opens them. Call it on
- * the main thread.
+ * not be moved, or all of them where none is moved, after the files,
+ * where a tap opens them. Call it on the main thread.
  */
 final class LibraryRoot implements FolderSource.Decoration {
 	// The key of a row of a shader that was not moved; no file name
@@ -157,8 +157,12 @@ final class LibraryRoot implements FolderSource.Decoration {
 					Collections.emptySet()));
 		}
 		List<Listing.Section> sections = new ArrayList<>(listing.sections());
+		// Without a reason, no move was tried.
 		sections.add(new Listing.Section(context.getString(
-				R.string.library_not_moved_section, rows.size()), rows));
+				notMoved.get(0).reason() != null
+						? R.string.library_not_moved_section
+						: R.string.library_database_section,
+				rows.size()), rows));
 		return new Listing(listing.title(), listing.subtitle(),
 				listing.readOnly(), listing.sortable(), listing.bar(),
 				sections, listing.notice());

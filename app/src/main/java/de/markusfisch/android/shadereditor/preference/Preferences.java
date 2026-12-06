@@ -43,6 +43,7 @@ public class Preferences {
 	public static final String EXPORT_DATABASE = "export_database";
 	public static final String SHOW_LINE_NUMBERS = "show_line_numbers";
 	public static final String NEW_EDITOR = "new_editor";
+	public static final String MOVE_DATABASE = "move_database";
 	public static final String SHOW_EXTRA_KEYS = "show_extra_keys";
 	public static final String AUTO_HIDE_EXTRA_KEYS = "auto_hide_extra_keys";
 	public static final String HIDE_NATIVE_SUGGESTIONS = "hide_native_suggestions";
@@ -447,6 +448,18 @@ public class Preferences {
 	static boolean newEditor(boolean projectMode,
 			@NonNull SharedPreferences stored) {
 		return projectMode || stored.getBoolean(NEW_EDITOR, false);
+	}
+
+	/**
+	 * Return whether a start of the library moves the shaders of the
+	 * database into files; else they are rows after its files.
+	 */
+	public boolean movesDatabase() {
+		return movesDatabase(preferences);
+	}
+
+	static boolean movesDatabase(@NonNull SharedPreferences stored) {
+		return stored.getBoolean(MOVE_DATABASE, true);
 	}
 
 	public boolean showExtraKeys() {
