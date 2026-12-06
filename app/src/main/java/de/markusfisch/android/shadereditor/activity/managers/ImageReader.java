@@ -18,16 +18,15 @@ import java.util.concurrent.RejectedExecutionException;
  * Reads images for the drawer, one at a time, on threads of its own:
  * never on the queue every project saves and keeps its unsaved text
  * on, so a slow provider holds up no save. A read can be cancelled
- * before it starts, while it runs (a provider call through its
- * {@link CancellationSignal}), and by a time limit: one that takes
- * longer is let go and answered as failed for now, and the next one
- * starts. While two reads let go still run, nothing more starts, so a
- * provider that hangs costs at most two threads. Call it on the main
- * thread; answers come there.
+ * before it starts and while it runs (a provider call through its
+ * {@link CancellationSignal}); one cancelled while it runs is let go,
+ * and the next one starts. No time limit: how long a read takes says
+ * nothing about whether it will succeed, so a slow read is let go only
+ * when nothing wants it anymore. While two reads let go still run,
+ * nothing more starts, so a provider that hangs costs at most two
+ * threads. Call it on the main thread; answers come there.
  */
 final class ImageReader {
-	/** How long a read may take, in milliseconds. */
-	static final long LIMIT_MILLIS = 5000;
 	// How many reads let go may still run before nothing more starts.
 	private static final int LET_GO = 2;
 
@@ -53,8 +52,8 @@ final class ImageReader {
 	}
 
 	/**
-	 * What a read found, or null; again says it failed for now (time,
-	 * storage) rather than found nothing, and may be tried again.
+	 * What a read found, or null; again says it failed for now
+	 * (storage) rather than found nothing, and may be tried again.
 	 */
 	interface Done<T> {
 		void done(@Nullable T found, boolean again);
@@ -150,12 +149,6 @@ final class ImageReader {
 
 	private <T> void start(@NonNull Job<T> job) {
 		running = job;
-		main.postDelayed(() -> {
-			if (running == job) {
-				letGo(job);
-				job.done.done(null, true);
-			}
-		}, LIMIT_MILLIS);
 		try {
 			threads.execute(() -> {
 				T found = null;
