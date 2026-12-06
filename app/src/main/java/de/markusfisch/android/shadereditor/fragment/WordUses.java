@@ -330,6 +330,15 @@ final class WordUses {
 			}
 			// The shown file as the caret's offset belongs to it.
 			texts.put(file, text);
+			String over = tooLarge(texts, word);
+			if (over != null) {
+				view.post(() -> {
+					if (ask == asked && view.isAttachedToWindow()) {
+						tell(context().getString(R.string.names_too_large_in, over));
+					}
+				});
+				return;
+			}
 			// The analysis' reading of the text, or one as the analysis
 			// will read it.
 			Knowledge known = analysed != null ? analysed
@@ -383,6 +392,20 @@ final class WordUses {
 				shown.show(found.content());
 			}));
 		}));
+	}
+
+	// The first file of texts that writes word and is too large for a
+	// tree, else null: its places are not looked for, so a rename changes
+	// no file.
+	@Nullable
+	static String tooLarge(@NonNull Map<String, Text> texts, @NonNull String word) {
+		for (Map.Entry<String, Text> entry : texts.entrySet()) {
+			String text = entry.getValue().toString();
+			if (text.contains(word) && ShaderTree.large(text)) {
+				return entry.getKey();
+			}
+		}
+		return null;
 	}
 
 	// The places of a text without a folder, on the thread that owns the

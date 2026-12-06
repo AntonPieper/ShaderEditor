@@ -1154,6 +1154,25 @@ public final class ShaderTree {
 		}
 	}
 
+	/** Whether the text had more than about 100,000 tokens: see {@link #read}. */
+	public boolean large() {
+		return large;
+	}
+
+	/**
+	 * Whether read would find text too large, as it counts, but without
+	 * keeping its tokens.
+	 */
+	public static boolean large(CharSequence text) {
+		RawTokens raw = new RawTokens();
+		Lexer lexer = new Lexer(text.toString(), 0, new Symbols(), raw);
+		int count = 0;
+		while (lexer.next() && ++count <= LARGEST) {
+			raw.truncate(0);
+		}
+		return count > LARGEST;
+	}
+
 	/**
 	 * The tree of text; that of no text if it has more than about
 	 * 100,000 tokens, but for {@link #definesMain}.

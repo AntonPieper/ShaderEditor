@@ -86,6 +86,24 @@ public class ShaderTreeSizeTest {
 		assertEquals(0, back.reused);
 	}
 
+	// Without keeping a token, as Uses asks of files it has no tree of.
+	@Test
+	public void aTextIsFoundTooLargeAsReadFindsIt() {
+		int third = ShaderTree.LARGEST / 3;
+		String[] texts = {text(ShaderTree.LARGEST),
+				text(ShaderTree.LARGEST + 1),
+				lines("#define A float\n", ShaderTree.LARGEST / 4),
+				lines("#define A float\n", ShaderTree.LARGEST / 4 + 1),
+				// Comments are no tokens, and a joined name is one.
+				lines("fl\\\noat x; /* a\nb */ // c\n", third),
+				lines("fl\\\noat x; /* a\nb */ // c\n", third + 1)};
+		for (int i = 0; i < texts.length; ++i) {
+			boolean large = i % 2 == 1;
+			assertEquals("text " + i, large, ShaderTree.read(texts[i]).large());
+			assertEquals("text " + i, large, ShaderTree.large(texts[i]));
+		}
+	}
+
 	// HEAD, and then lines to count raw tokens.
 	private static String text(int count) {
 		StringBuilder text = new StringBuilder(HEAD);

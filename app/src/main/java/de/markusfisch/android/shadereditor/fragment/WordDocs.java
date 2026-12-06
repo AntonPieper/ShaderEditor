@@ -542,10 +542,11 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 				first.file());
 	}
 
-	// For a built-in or an app uniform the file lacks, no action. Null
-	// while the docs a built-in needs are read.
+	// For a built-in, an app uniform the file lacks or a name of a text
+	// too large for a tree, no action. Null while the docs a built-in
+	// needs are read.
 	@Nullable
-	NameView.Name name(@NonNull String word) {
+	NameView.Name name(@NonNull String word, boolean tooLarge) {
 		Context context = view.getContext();
 		Runnable open = () -> lookUp(word);
 		List<Knowledge.Symbol> declared = declared(word);
@@ -586,7 +587,7 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 				? context.getString(R.string.a11y_takes_nothing, word)
 				: context.getString(R.string.a11y_takes, word,
 				list(context, parameters));
-		if (!definable(word)) {
+		if (!definable(word) || tooLarge) {
 			return new NameView.Name(word, form, spoken, open, null, 0, null,
 					null);
 		}

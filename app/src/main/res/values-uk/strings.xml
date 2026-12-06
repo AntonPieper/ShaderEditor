@@ -562,6 +562,8 @@
 	<string name="definition_unknown_type">Cannot tell which type %1$s belongs to</string>
 	<string name="definition_none">%1$s is not declared</string>
 	<string name="definition_unread">%1$s may be declared in %2$s, which cannot be read</string>
+	<string name="names_too_large">This text is too large to look up names in</string>
+	<string name="names_too_large_in">%1$s is too large to look up names in</string>
 	<string name="definition_none_guess">%1$s may be declared in an #if only the device decides</string>
 	<string name="definition_builtin">%1$s is built in</string>
 	<string name="a11y_completion_function">%1$s, function</string>
