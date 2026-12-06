@@ -510,7 +510,6 @@
 	<string name="definition_guess">Where %1$s is declared depends on an #if that only the device decides</string>
 	<string name="definition_or_language">%1$s can also be the built-in one here</string>
 	<string name="definition_unbuilt">Cannot find %1$s until the shader\'s files fit together</string>
-	<string name="definition_converted">Cannot find %1$s: the app changes this line to run the shader</string>
 	<string name="definition_here">This is where %1$s is declared</string>
 	<string name="definition_not_compiled">%1$s is not compiled here</string>
 	<string name="definition_not_compiled_guess">%1$s may not be compiled here: an #if only the device decides</string>
@@ -543,6 +542,7 @@
 	<string name="rename_also">Also change %1$s</string>
 	<string name="rename_undone">Renamed back to %1$s</string>
 	<string name="rename_not_undone">The rename of %1$s is not undone: %2$s was changed since</string>
+	<string name="rename_not_undone_code">The rename of %1$s is not undone: the code was changed since</string>
 	<string name="rename_also_line">line %1$d of %2$s</string>
 	<string name="passes_pause">Pause</string>
 	<string name="passes_play">Run</string>

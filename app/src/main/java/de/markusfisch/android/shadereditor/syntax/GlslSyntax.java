@@ -127,8 +127,11 @@ public final class GlslSyntax implements Syntax {
 				: Knowledge.NONE;
 	}
 
-	/** The tree reading has, which {@link #names} gave, or null. */
-	static ShaderTree tree(Names reading) {
+	/**
+	 * The tree reading has, which {@link #names} gave, or null; on the
+	 * thread that reads the next one only.
+	 */
+	public static ShaderTree tree(Names reading) {
 		return reading instanceof TreeNames read ? read.tree : null;
 	}
 

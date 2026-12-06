@@ -14,9 +14,6 @@ import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import de.markusfisch.android.shadereditor.project.BuiltTrees;
-import de.markusfisch.android.shadereditor.project.BuiltTrees.Definition;
-import de.markusfisch.android.shadereditor.project.BuiltTrees.Place;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.HostDirective.Filter;
@@ -27,7 +24,6 @@ import de.markusfisch.android.shadereditor.project.ProjectParseResult;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.RenderPlan.Sampling;
 import de.markusfisch.android.shadereditor.project.SourceText;
-import de.markusfisch.android.shadereditor.tree.OneText.Why;
 
 /**
  * Turns the text of a database shader, written for the old conventions,
@@ -100,47 +96,6 @@ public final class LegacyShaderConverter {
 		 */
 		public int originalLine(int line) {
 			return Math.abs(converted(line));
-		}
-
-		/**
-		 * Return what the name written in a 0-based line of written, the
-		 * lines of the shader of the database this converted, at column
-		 * means in trees, its build: the lines go through the line map
-		 * both ways. CONVERTED where the conversion changed the line
-		 * before column, or did not keep it.
-		 */
-		public Definition definition(BuiltTrees trees, List<String> written,
-				int line, int column) {
-			List<String> converted = SourceText.lines(shader());
-			for (int n = 0; n < lines.size(); ++n) {
-				if (lines.get(n) != line + 1 || !converted.get(n)
-						.regionMatches(0, written.get(line), 0, column)) {
-					continue;
-				}
-				Definition asked = trees.definition(SHADER, n, column);
-				List<Place> places = new ArrayList<>();
-				for (Place place : asked.places()) {
-					int to = place.file().equals(SHADER)
-							? originalLine(place.line() + 1) : 0;
-					if (to > 0) {
-						// Where the name is in the line as written: as in the
-						// build where the text before it is the same, else
-						// counted from the end; else nowhere.
-						String in = written.get(to - 1);
-						String built = converted.get(place.line());
-						int start = built.regionMatches(0, in, 0, place.start())
-								? place.start() : in.endsWith(built.substring(place.start()))
-								? in.length() - built.length() + place.start() : in.length();
-						places.add(new Place(place.file(), to - 1, start,
-								start + place.end() - place.start(), in));
-					}
-				}
-				// Declared only where the conversion wrote: the app has it.
-				return new Definition(places, places.isEmpty() &&
-						!asked.places().isEmpty() ? Why.LANGUAGE : asked.why(),
-						asked.guess(), asked.orLanguage());
-			}
-			return new Definition(List.of(), Why.CONVERTED, false, false);
 		}
 
 		/**

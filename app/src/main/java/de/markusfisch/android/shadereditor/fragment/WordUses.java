@@ -5,6 +5,7 @@ import android.view.View;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
 
 import com.google.android.material.snackbar.Snackbar;
 
@@ -23,18 +24,22 @@ import java.util.concurrent.Executors;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
+import de.markusfisch.android.shadereditor.editor.Analysis;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.editor.WordPlaces;
+import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.BuiltTrees;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectParseResult;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.syntax.GlslKnowledge;
+import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
 import de.markusfisch.android.shadereditor.syntax.GlslWords;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.syntax.Style;
 import de.markusfisch.android.shadereditor.tree.OneText;
+import de.markusfisch.android.shadereditor.tree.ShaderTree;
 import de.markusfisch.android.shadereditor.widget.UsesSheet;
 
 /**
@@ -42,9 +47,14 @@ import de.markusfisch.android.shadereditor.widget.UsesSheet;
  * in the texts of the moment the sheet is shown. A rename changes every
  * file in one turn, one step in each, all of which one Undo takes back;
  * where a text is no longer the one its places were found in, it changes
- * nothing and finds them again instead.
+ * nothing and finds them again instead. A text without a folder is asked
+ * of its analysis' tree, on the thread that owns it.
  */
 final class WordUses {
+	interface Analysed {
+		void run(@NonNull Analysis analysis);
+	}
+
 	interface Host {
 		// null outside a folder.
 		@Nullable
@@ -66,15 +76,26 @@ final class WordUses {
 
 		// Runs what runs from the texts now, if edits run it.
 		void run();
+
+		// On this thread, once the last analysis is of the text now.
+		void whenAnalysed(@NonNull Analysed then);
+
+		void onAnalysisThread(@NonNull Runnable task);
 	}
 
 	// The places of a word, the texts they were found in by file, and
 	// the scope a rename stays in: for a local the functions that hold
 	// what a rename changes, else the files connected to the shown one.
-	private record Found(@NonNull UsesSheet.Content content,
+	record Found(@NonNull UsesSheet.Content content,
 			@NonNull Map<String, Text> texts,
 			@Nullable List<WordPlaces.Function> functions,
-			@NonNull Set<String> connected) {
+			@Nullable Set<String> connected) {
+	}
+
+	// The groups of places a sheet lists, the function of the local
+	// asked, and whether a text glues names with ##.
+	private record Listed(@NonNull List<WordPlaces.Group> groups,
+			@Nullable WordPlaces.Function function, boolean glues) {
 	}
 
 	// word and left are what was listed before it. Undo in any file it
@@ -104,6 +125,9 @@ final class WordUses {
 	}
 
 	private static final Executor FINDER = Executors.newSingleThreadExecutor();
+	// The file of a text without a folder: its places name none.
+	static final String ONE = "";
+	private static final Set<String> UNIFORMS = UniformTable.builtins().names();
 	// How long a rename that broke the build is told.
 	private static final int BROKE_MILLIS = 10_000;
 
@@ -143,10 +167,6 @@ final class WordUses {
 	WordUses(@NonNull View view, @NonNull Host host) {
 		this.view = view;
 		this.host = host;
-	}
-
-	boolean offered() {
-		return host.links() != null;
 	}
 
 	// file is null for the file shown, at -1 for the caret; keyboard tells
@@ -273,7 +293,11 @@ final class WordUses {
 	private void find() {
 		FileLinks links = host.links();
 		UsesSheet shown = sheet;
-		if (links == null || shown == null) {
+		if (shown == null) {
+			return;
+		} else if (links == null) {
+			int ask = ++asked;
+			host.whenAnalysed(analysis -> findOne(ask, shown, analysis));
 			return;
 		}
 		Document document = host.document();
@@ -302,40 +326,13 @@ final class WordUses {
 			}
 			// The shown file as the caret's offset belongs to it.
 			texts.put(file, text);
-			List<WordPlaces.Place> places = places(texts, word);
-			boolean glued = false;
-			for (Text one : texts.values()) {
-				glued |= WordPlaces.glues(one);
-			}
 			// The analysis' reading of the text, or one as the analysis
 			// will read it.
 			Knowledge known = analysed != null ? analysed
 					: GlslKnowledge.of(text.toString());
-			WordPlaces.Function function = WordPlaces.functionOf(known,
-					offset, word);
-			if (function == null && left != null) {
-				function = WordPlaces.functionOf(known, offset, left);
-			}
 			Set<String> connected = WordPlaces.connected(names, file);
-			List<WordPlaces.Group> groups = WordPlaces.group(places, file,
-					declared, function, connected);
-			List<WordPlaces.Place> leftOver = new ArrayList<>();
-			List<WordPlaces.Function> scopes = functions(known, regions,
-					null, file);
-			for (WordPlaces.Function in : left == null ? List.<WordPlaces.Function>of()
-					: scopes.isEmpty() ? Collections.singletonList(function)
-					: scopes) {
-				for (WordPlaces.Place place : WordPlaces.inScope(
-						places(texts, left), file, in, connected)) {
-					if (!leftOver.contains(place)) {
-						leftOver.add(place);
-					}
-				}
-			}
-			if (!leftOver.isEmpty()) {
-				groups.add(0, new WordPlaces.Group(
-						WordPlaces.Group.Kind.LEFT, left, leftOver));
-			}
+			Listed listed = list(texts, file, declared, known, offset, word,
+					left, regions, connected);
 			// What each place means and what a rename of the one asked
 			// changes, told by the trees of the texts it was found in.
 			List<WordPlaces.Place> rows = new ArrayList<>();
@@ -349,7 +346,7 @@ final class WordUses {
 				}
 			}
 			int caret = -1;
-			for (WordPlaces.Group group : groups) {
+			for (WordPlaces.Group group : listed.groups()) {
 				boolean leftGroup = group.kind() == WordPlaces.Group.Kind.LEFT;
 				int length = (leftGroup ? group.name() : word).length();
 				for (WordPlaces.Place place : group.places()) {
@@ -368,8 +365,6 @@ final class WordUses {
 							place.column() + length, place.code()));
 				}
 			}
-			boolean glues = glued;
-			WordPlaces.Function in = function;
 			int anchor = caret;
 			view.post(() -> links.uses(folder, read, spelled, anchor, uses -> {
 				if (ask != asked || !view.isAttachedToWindow()) {
@@ -379,36 +374,184 @@ final class WordUses {
 					find();
 					return;
 				}
-				Map<WordPlaces.Place, BuiltTrees.Definition> means =
-						new HashMap<>();
-				for (int i = 0; uses != null && i < rows.size(); ++i) {
-					BuiltTrees.Definition d = uses.meanings().get(i);
-					if (d != null && (!rows.get(i).comment() ||
-							d.why() == null ||
-							(d.why() != OneText.Why.NO_NAME &&
-									d.why() != OneText.Why.NOT_COMPILED))) {
-						means.put(rows.get(i), d);
-					}
-				}
-				Set<WordPlaces.Place> ticked = new HashSet<>();
-				for (int i : uses != null ? uses.renamed() : Set.<Integer>of()) {
-					ticked.add(rows.get(i));
-				}
-				List<WordPlaces.Function> held = in == null ? null
-						: functions(known, null, ticked, file);
-				if (held != null && held.isEmpty()) {
-					held.add(in);
-				}
-				// Empty where nothing could be read, null where nothing
-				// is told.
-				found = new Found(new UsesSheet.Content(word, file, groups,
-						folder.unread(), glues, renamable, uses == null
-						? Map.of() : means.isEmpty() ? null : means, ticked,
-						uses != null ? uses.refused() : null), texts, held,
-						connected);
+				found = found(listed, word, file, folder.unread(), renamable,
+						rows, uses, known, texts, connected);
 				shown.show(found.content());
 			}));
 		}));
+	}
+
+	// The places of a text without a folder, on the thread that owns the
+	// tree of analysis, which is of the text now.
+	private void findOne(int ask, @NonNull UsesSheet shown,
+			@NonNull Analysis analysis) {
+		if (ask != asked) {
+			return;
+		}
+		Document document = host.document();
+		Text text = document.text();
+		int offset = at >= 0 ? at : document.selection().start();
+		String word = this.word;
+		String left = this.left;
+		Set<String> regions = this.regions;
+		boolean renamable = this.renamable;
+		Executor main = ContextCompat.getMainExecutor(context());
+		host.onAnalysisThread(() -> {
+			Found one = one(text, analysis, offset, word, left, regions,
+					renamable, UNIFORMS);
+			main.execute(() -> {
+				if (ask != asked || !view.isAttachedToWindow()) {
+					return;
+				} else if (document.text() != text) {
+					find();
+					return;
+				}
+				found = one;
+				shown.show(one.content());
+			});
+		});
+	}
+
+	// What the sheet lists of word in text, whose analysis is analysis,
+	// asked at offset; left is a word a rename left in the functions of
+	// regions. Reads the analysis' tree: on the thread that owns it.
+	@NonNull
+	static Found one(@NonNull Text text, @NonNull Analysis analysis,
+			int offset, @NonNull String word, @Nullable String left,
+			@Nullable Set<String> regions, boolean renamable,
+			@NonNull Set<String> uniforms) {
+		Map<String, Text> texts = Map.of(ONE, text);
+		Knowledge known = analysis.knowledge();
+		Listed listed = list(texts, ONE, ONE, known, offset, word, left,
+				regions, null);
+		List<WordPlaces.Place> rows = new ArrayList<>();
+		List<OneText.Place> spelled = new ArrayList<>();
+		int anchor = -1;
+		for (WordPlaces.Group group : listed.groups()) {
+			boolean leftGroup = group.kind() == WordPlaces.Group.Kind.LEFT;
+			int length = (leftGroup ? group.name() : word).length();
+			for (WordPlaces.Place place : group.places()) {
+				if (!leftGroup && place.start() <= offset &&
+						offset <= place.start() + length) {
+					anchor = rows.size();
+				}
+				rows.add(place);
+				spelled.add(new OneText.Place(place.start(),
+						place.start() + length));
+			}
+		}
+		ShaderTree tree = GlslSyntax.tree(analysis.reading());
+		BuiltTrees.Uses uses = tree == null ? null : told(text,
+				OneText.uses(tree, spelled, anchor, uniforms));
+		return found(listed, word, ONE, 0, renamable, rows, uses, known,
+				texts, null);
+	}
+
+	// The places of word in texts, grouped, and those of left, a word a
+	// rename left in the functions of regions, before them.
+	@NonNull
+	private static Listed list(@NonNull Map<String, Text> texts,
+			@NonNull String file, @NonNull String declared,
+			@NonNull Knowledge known, int offset, @NonNull String word,
+			@Nullable String left, @Nullable Set<String> regions,
+			@Nullable Set<String> connected) {
+		List<WordPlaces.Place> places = places(texts, word);
+		boolean glued = false;
+		for (Text one : texts.values()) {
+			glued |= WordPlaces.glues(one);
+		}
+		WordPlaces.Function function = WordPlaces.functionOf(known,
+				offset, word);
+		if (function == null && left != null) {
+			function = WordPlaces.functionOf(known, offset, left);
+		}
+		List<WordPlaces.Group> groups = WordPlaces.group(places, file,
+				declared, function, connected);
+		List<WordPlaces.Place> leftOver = new ArrayList<>();
+		List<WordPlaces.Function> scopes = functions(known, regions,
+				null, file);
+		for (WordPlaces.Function in : left == null ? List.<WordPlaces.Function>of()
+				: scopes.isEmpty() ? Collections.singletonList(function)
+				: scopes) {
+			for (WordPlaces.Place place : WordPlaces.inScope(
+					places(texts, left), file, in, connected)) {
+				if (!leftOver.contains(place)) {
+					leftOver.add(place);
+				}
+			}
+		}
+		if (!leftOver.isEmpty()) {
+			groups.add(0, new WordPlaces.Group(
+					WordPlaces.Group.Kind.LEFT, left, leftOver));
+		}
+		return new Listed(groups, function, glued);
+	}
+
+	// What the sheet lists, with what uses tells of rows, the places of
+	// listed in order.
+	@NonNull
+	private static Found found(@NonNull Listed listed, @NonNull String word,
+			@NonNull String file, int unread, boolean renamable,
+			@NonNull List<WordPlaces.Place> rows,
+			@Nullable BuiltTrees.Uses uses, @NonNull Knowledge known,
+			@NonNull Map<String, Text> texts,
+			@Nullable Set<String> connected) {
+		Map<WordPlaces.Place, BuiltTrees.Definition> means = new HashMap<>();
+		for (int i = 0; uses != null && i < rows.size(); ++i) {
+			BuiltTrees.Definition d = uses.meanings().get(i);
+			if (d != null && (!rows.get(i).comment() || d.why() == null ||
+					(d.why() != OneText.Why.NO_NAME &&
+							d.why() != OneText.Why.NOT_COMPILED))) {
+				means.put(rows.get(i), d);
+			}
+		}
+		Set<WordPlaces.Place> ticked = new HashSet<>();
+		for (int i : uses != null ? uses.renamed() : Set.<Integer>of()) {
+			ticked.add(rows.get(i));
+		}
+		WordPlaces.Function in = listed.function();
+		List<WordPlaces.Function> held = in == null ? null
+				: functions(known, null, ticked, file);
+		if (held != null && held.isEmpty()) {
+			held.add(in);
+		}
+		// Empty where nothing could be read, null where nothing is told.
+		return new Found(new UsesSheet.Content(word, file, listed.groups(),
+				unread, listed.glues(), renamable, uses == null ? Map.of()
+				: means.isEmpty() ? null : means, ticked,
+				uses != null ? uses.refused() : null), texts, held,
+				connected);
+	}
+
+	// What OneText tells of places of text, as a build tells it of its
+	// files: a place of text is in no file.
+	@NonNull
+	static BuiltTrees.Uses told(@NonNull Text text,
+			@NonNull OneText.Uses<OneText.Place> uses) {
+		List<BuiltTrees.Definition> meanings = new ArrayList<>();
+		for (OneText.Definition<OneText.Place> d : uses.meanings()) {
+			meanings.add(d == null ? null : told(text, d));
+		}
+		OneText.Refusal<OneText.Place> refused = uses.refused();
+		return new BuiltTrees.Uses(meanings, uses.renamed(), refused == null
+				? null : new BuiltTrees.Refusal(refused.why(), null,
+				text.lineOf(refused.at().start())), Set.of());
+	}
+
+	@NonNull
+	static BuiltTrees.Definition told(@NonNull Text text,
+			@NonNull OneText.Definition<OneText.Place> d) {
+		List<BuiltTrees.Place> places = new ArrayList<>();
+		for (OneText.Place place : d.places()) {
+			int line = text.lineOf(place.start());
+			int start = text.lineStart(line);
+			String code = text.line(line).toString();
+			// One that goes on behind a backslash, to its line's end.
+			places.add(new BuiltTrees.Place(null, line, place.start() - start,
+					Math.min(place.end() - start, code.length()), code));
+		}
+		return new BuiltTrees.Definition(places, d.why(), d.guess(),
+				d.orLanguage());
 	}
 
 	// The functions of known, the analysis of file, that are named in
@@ -454,16 +597,13 @@ final class WordUses {
 		return places;
 	}
 
-	// The key back shows the sheet again.
+	// The key back shows the sheet again, in a folder.
 	private void go(@NonNull WordPlaces.Place place) {
 		FileLinks links = host.links();
 		UsesSheet was = sheet;
-		if (links == null) {
-			return;
-		}
-		host.jump(place.file().equals(links.file().toString())
-				? null
-				: place.file(), place.line() + 1, place.column(), () -> {
+		String shown = links != null ? links.file().toString() : ONE;
+		host.jump(place.file().equals(shown) ? null : place.file(),
+				place.line() + 1, place.column(), () -> {
 			if (sheet == was) {
 				back = this::find;
 				shown(host.document());
@@ -477,7 +617,8 @@ final class WordUses {
 			return;
 		}
 		String shown = now.content().shown();
-		FINDER.execute(() -> {
+		Executor on = host.links() != null ? FINDER : host::onAnalysisThread;
+		on.execute(() -> {
 			WordPlaces.Place first = null;
 			for (WordPlaces.Function in : now.functions() != null
 					? now.functions() : Collections.<WordPlaces.Function>singletonList(null)) {
@@ -508,7 +649,10 @@ final class WordUses {
 			@NonNull Set<WordPlaces.Place> places) {
 		FileLinks links = host.links();
 		Found was = found;
-		if (links == null || was == null || places.isEmpty()) {
+		if (was == null || places.isEmpty()) {
+			return;
+		} else if (links == null) {
+			renameOne(was, from, to, places);
 			return;
 		}
 		Map<String, List<WordPlaces.Place>> byFile = new LinkedHashMap<>();
@@ -588,10 +732,57 @@ final class WordUses {
 			});
 		}
 		host.run();
+		listRenamed(was, from, to, byFile.get(links.file().toString()));
+	}
+
+	// In one batch, which one Undo takes back, unless the text is no
+	// longer the one the places were found in.
+	private void renameOne(@NonNull Found was, @NonNull String from,
+			@NonNull String to, @NonNull Set<WordPlaces.Place> places) {
+		Document document = host.document();
+		if (!unchanged(was.texts(), Map.of(ONE, document.text()))) {
+			find();
+			tell(context().getString(R.string.uses_changed));
+			return;
+		}
+		List<WordPlaces.Place> shown = new ArrayList<>(places);
+		write(document, shown, from, to, null);
+		int state = document.state();
+		// What was asked before, which the Undo lists again.
+		String wasLeft = left;
+		Set<String> wasIn = regions;
+		int wasAt = at;
+		int count = places.size();
+		message(context().getResources().getQuantityString(
+				R.plurals.uses_renamed, count, count),
+				Snackbar.LENGTH_LONG).setAction(R.string.undo, v -> {
+			if (host.document() != document || document.state() != state) {
+				tell(context().getString(R.string.rename_not_undone_code,
+						from));
+				return;
+			}
+			document.undo();
+			tell(context().getString(R.string.rename_undone, from));
+			host.run();
+			if (sheet != null && sheet.isShowing()) {
+				word = from;
+				left = wasLeft;
+				regions = wasIn;
+				at = wasAt;
+				find();
+			}
+		}).show();
+		host.run();
+		listRenamed(was, from, to, shown);
+	}
+
+	// Lists the places of to, which replaced from in shown, those of the
+	// file shown, and what was left of from.
+	private void listRenamed(@NonNull Found was, @NonNull String from,
+			@NonNull String to, @Nullable List<WordPlaces.Place> shown) {
 		// Where the name was asked moves with the places renamed before
 		// it, and into the name it was in.
 		if (at >= 0) {
-			List<WordPlaces.Place> shown = byFile.get(links.file().toString());
 			int shift = 0;
 			int in = -1;
 			for (WordPlaces.Place place : shown != null ? shown
@@ -629,7 +820,7 @@ final class WordUses {
 	// From the last place on, so that the offsets before stay.
 	static void write(@NonNull Document document,
 			@NonNull List<WordPlaces.Place> places, @NonNull String from,
-			@NonNull String to, @NonNull Document.Link link) {
+			@NonNull String to, @Nullable Document.Link link) {
 		List<WordPlaces.Place> sorted = new ArrayList<>(places);
 		Collections.sort(sorted, (a, b) -> Integer.compare(b.start(),
 				a.start()));
@@ -638,7 +829,9 @@ final class WordUses {
 			document.replace(place.start(), place.start() + from.length(),
 					Text.of(to));
 		}
-		document.link(link);
+		if (link != null) {
+			document.link(link);
+		}
 		document.endBatch();
 	}
 

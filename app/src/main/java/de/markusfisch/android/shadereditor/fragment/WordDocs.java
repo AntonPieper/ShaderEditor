@@ -69,9 +69,6 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 		// As one undo step.
 		void addUniforms(@NonNull List<String> statements);
 
-		// Only in a folder.
-		boolean offersUses();
-
 		// file is null for this one, at -1 for the caret. renamable is
 		// false for the app's uniforms, which the app sets by their name.
 		void uses(@NonNull String word, @Nullable String file, int at,
@@ -624,7 +621,7 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 
 	// A name of the file or the files around, or declared nowhere.
 	boolean listsUses(@NonNull String word) {
-		return host.offersUses() && definable(word);
+		return definable(word);
 	}
 
 	// A name of the file or the files around, or declared nowhere.

@@ -9,21 +9,51 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.editor.Analysis;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.editor.WordPlaces;
+import de.markusfisch.android.shadereditor.project.BuiltTrees;
 import de.markusfisch.android.shadereditor.syntax.GlslKnowledge;
+import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
+import de.markusfisch.android.shadereditor.tree.OneText;
 
 public class WordUsesTest {
 	private static final String LIB = "float sdCircle(vec2 p, float r) {\n" +
 			"\treturn length(p) - r; // sdCircle\n}\n";
 	private static final String MAIN = "#include \"lib.glsl\"\n" +
 			"void main() {\n\tfloat d = sdCircle(p, 1.0) + sdCircle(q, .5);\n}\n";
+	// A shader without a folder: macros, an arm that is off, one the
+	// device decides, a local that hides a global, an app's uniform.
+	static final String ONE = "precision mediump float;\n" +
+			"uniform float time;\n" +
+			"uniform vec2 resolution;\n" +
+			"#define SCALE 2.0\n" +
+			"#define WAVE(x) sin(x * SCALE)\n" +
+			"float radius = 0.5;\n" +
+			"#ifdef NEVER\n" +
+			"float glow = radius;\n" +
+			"#endif\n" +
+			"#ifdef GL_FRAGMENT_PRECISION_HIGH\n" +
+			"float edge = 0.1;\n" +
+			"#else\n" +
+			"float edge = 0.2;\n" +
+			"#endif\n" +
+			"float disc(vec2 p) {\n" +
+			"\tfloat radius = length(p) * SCALE; // radius\n" +
+			"\treturn radius - WAVE(time);\n" +
+			"}\n" +
+			"void main() {\n" +
+			"\tvec2 p = gl_FragCoord.xy / resolution;\n" +
+			"\tgl_FragColor = vec4(disc(p) + radius + edge);\n" +
+			"}\n";
+	private static final Set<String> UNIFORMS = Set.of("time", "resolution");
 
 	@Test
 	public void renamesEveryFileAndOneUndoTakesAllBack() {
@@ -132,6 +162,129 @@ public class WordUsesTest {
 				known, Set.of("b"), asked, "m.frag")));
 		assertEquals(List.of("b"), names(WordUses.functions(known,
 				Set.of("b"), null, "m.frag")));
+	}
+
+	@Test
+	public void inOneTextALocalComesFirstAndARenameTicksOnlyItsPlaces() {
+		WordUses.Found found = one("radius", "\treturn radius");
+		assertEquals(List.of("FUNCTION disc 15:7 16:8",
+				"ELSEWHERE null 5:6 7:13 20:31", "COMMENTS null 15:38"),
+				groups(found));
+		assertEquals(Set.of("15:7", "16:8"), ticked(found));
+		assertNull(found.content().refused());
+		assertEquals(List.of("disc"), names(found.functions()));
+		// The global means its own; in the arm that is off, nothing.
+		assertEquals(5, meaning(found, "20:31").places().get(0).line());
+		assertEquals(OneText.Why.NOT_COMPILED, meaning(found, "7:13").why());
+	}
+
+	@Test
+	public void inOneTextAGlobalIsOneGroupWithoutAHeading() {
+		WordUses.Found found = one("radius", "+ radius");
+		assertEquals(List.of(" 5:6 7:13 15:7 16:8 20:31",
+				"COMMENTS null 15:38"), groups(found));
+		assertFalse(found.content().groups().get(0).headed());
+		assertEquals(Set.of("5:6", "20:31"), ticked(found));
+		// Every place of a macro, in its own text too.
+		assertEquals(Set.of("3:8", "4:24", "15:28"), ticked(one("SCALE",
+				"* SCALE;")));
+	}
+
+	@Test
+	public void inOneTextWhatCannotBeToldIsNotRenamed() {
+		assertEquals("APP_UNIFORM 1", refused(one("time", "WAVE(time")));
+		// The device decides which edge is compiled.
+		assertEquals("UNTOLD 20", refused(one("edge", "+ edge")));
+		assertEquals("NOT_COMPILED 7", refused(one("glow", "float glow")));
+		assertEquals("BUILT_IN 15", refused(one("length", "length(p)")));
+	}
+
+	@Test
+	public void inOneTextWithoutATreeNothingIsToldNorTicked() {
+		Text text = Text.of(ONE);
+		WordUses.Found found = WordUses.one(text, Analysis.NONE,
+				ONE.indexOf("+ radius") + 2, "radius", null, null, true,
+				UNIFORMS);
+		assertEquals(Map.of(), found.content().meanings());
+		assertTrue(found.content().ticked().isEmpty());
+		assertEquals(List.of(" 5:6 7:13 15:7 16:8 20:31",
+				"COMMENTS null 15:38"), groups(found));
+	}
+
+	@Test
+	public void inOneTextARenameIsOneStepOfUndo() {
+		Document document = new Document(Text.of(ONE));
+		WordUses.Found found = one("radius", "\treturn radius");
+		WordUses.write(document, new ArrayList<>(found.content().ticked()),
+				"radius", "r", null);
+		assertTrue(document.text().toString().contains(
+				"\tfloat r = length(p) * SCALE; // radius\n\treturn r -"));
+		assertTrue(document.text().toString().contains("+ radius +"));
+
+		document.undo();
+
+		assertEquals(ONE, document.text().toString());
+		assertFalse(document.canUndo());
+	}
+
+	@Test
+	public void aPlaceOfOneTextIsInNoFileAndEndsWithItsLine() {
+		Text text = Text.of("float ab\\\ncd = 1.0;\n");
+		BuiltTrees.Definition d = WordUses.told(text, new OneText.Definition<>(
+				List.of(new OneText.Place(6, 12)), null, false, false, null));
+		assertEquals(List.of(new BuiltTrees.Place(null, 0, 6, 9,
+				"float ab\\")), d.places());
+	}
+
+	static WordUses.Found one(String word, String before) {
+		Text text = Text.of(ONE);
+		return WordUses.one(text, Analysis.of(GlslSyntax.INSTANCE, text, 0,
+						null), ONE.indexOf(before) + before.indexOf(word), word,
+				null, null, true, UNIFORMS);
+	}
+
+	private static List<String> groups(WordUses.Found found) {
+		List<String> groups = new ArrayList<>();
+		for (WordPlaces.Group group : found.content().groups()) {
+			StringBuilder sb = new StringBuilder(group.kind() ==
+					WordPlaces.Group.Kind.FILE ? "" : group.kind() + " ")
+					.append(group.name());
+			for (WordPlaces.Place place : group.places()) {
+				sb.append(' ').append(at(place));
+			}
+			groups.add(sb.toString());
+		}
+		return groups;
+	}
+
+	private static Set<String> ticked(WordUses.Found found) {
+		Set<String> ticked = new HashSet<>();
+		for (WordPlaces.Place place : found.content().ticked()) {
+			ticked.add(at(place));
+		}
+		return ticked;
+	}
+
+	private static BuiltTrees.Definition meaning(WordUses.Found found,
+			String at) {
+		for (Map.Entry<WordPlaces.Place, BuiltTrees.Definition> entry :
+				found.content().meanings().entrySet()) {
+			if (at(entry.getKey()).equals(at)) {
+				return entry.getValue();
+			}
+		}
+		return null;
+	}
+
+	private static String refused(WordUses.Found found) {
+		BuiltTrees.Refusal refused = found.content().refused();
+		assertTrue(found.content().ticked().isEmpty());
+		assertNull(refused.file());
+		return refused.why() + " " + refused.line();
+	}
+
+	private static String at(WordPlaces.Place place) {
+		return place.line() + ":" + place.column();
 	}
 
 	private static List<String> names(List<WordPlaces.Function> functions) {

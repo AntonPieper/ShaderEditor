@@ -13,29 +13,21 @@ import androidx.core.view.WindowInsetsCompat;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
-import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.Executor;
-import java.util.concurrent.ThreadPoolExecutor;
-import java.util.concurrent.TimeUnit;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
-import de.markusfisch.android.shadereditor.database.Database;
+import de.markusfisch.android.shadereditor.editor.Analysis;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.editor.WordPlaces;
-import de.markusfisch.android.shadereditor.opengl.UniformTable;
-import de.markusfisch.android.shadereditor.project.Builtins;
 import de.markusfisch.android.shadereditor.project.BuiltTrees;
-import de.markusfisch.android.shadereditor.project.DatabaseProjectFiles;
 import de.markusfisch.android.shadereditor.project.FileTexts;
-import de.markusfisch.android.shadereditor.project.Preparation;
-import de.markusfisch.android.shadereditor.project.ProjectLimits;
-import de.markusfisch.android.shadereditor.project.RenderPlan;
-import de.markusfisch.android.shadereditor.project.SourceText;
-import de.markusfisch.android.shadereditor.project.legacy.LegacyShaderConverter;
+import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
 import de.markusfisch.android.shadereditor.tree.OneText;
+import de.markusfisch.android.shadereditor.tree.ShaderTree;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.UsesSheet;
 
@@ -47,27 +39,17 @@ import de.markusfisch.android.shadereditor.widget.UsesSheet;
  * text, are listed in the rows of Uses, none chosen.
  *
  * The trees are read off the main thread; the answer to a text that
- * changed meanwhile never comes. For a shader of the database they are
- * those of its build, the text converted from the old conventions.
+ * changed meanwhile never comes. A text without a folder is its own
+ * program: its analysis' tree answers, on the thread that owns it.
  */
 final class WordDefinition {
 	enum Step {
 		JUMP, LIST, USES, LOOK_UP, TELL
 	}
 
-	// Where the trees of a shader of the database are read; a question
-	// that waits there gives way to the next.
-	private static final Executor SHADERS = new ThreadPoolExecutor(1, 1, 0,
-			TimeUnit.SECONDS, new ArrayBlockingQueue<>(1),
-			new ThreadPoolExecutor.DiscardOldestPolicy());
-
 	private final View view;
 	private final WordUses.Host host;
 	private final WordDocs docs;
-	// The trees of the shader asked last; only tasks of SHADERS touch
-	// them, to read them again.
-	@Nullable
-	private BuiltTrees trees;
 
 	WordDefinition(@NonNull View view, @NonNull WordUses.Host host,
 			@NonNull WordDocs docs) {
@@ -83,8 +65,7 @@ final class WordDefinition {
 		Document.Selection selection = document.selection();
 		int line = text.lineOf(offset);
 		int column = offset - text.lineStart(line);
-		String file = (links != null ? links.file()
-				: LegacyShaderConverter.SHADER).toString();
+		String file = links != null ? links.file().toString() : WordUses.ONE;
 		FileTexts.Callback<BuiltTrees.Definition> done = definition -> {
 			// Not for a file that is no longer the one shown, nor once
 			// its text or the caret moved on, also within one edit of
@@ -97,38 +78,29 @@ final class WordDefinition {
 		};
 		if (links != null) {
 			links.definition(line, column, done);
-		} else {
-			shader(text, line, column, done);
+			return;
 		}
+		// Not view.post: before API 24 a detached view's queue is the
+		// worker's, where it never runs and holds the activity.
+		Executor main = ContextCompat.getMainExecutor(view.getContext());
+		host.whenAnalysed(analysis -> {
+			if (document.text() == text) {
+				host.onAnalysisThread(() -> {
+					BuiltTrees.Definition answer = one(analysis, text, offset);
+					main.execute(() -> done.done(answer));
+				});
+			}
+		});
 	}
 
-	// For a shader of the database, as the editor builds it to run it.
-	private void shader(@NonNull Text text, int line, int column,
-			@NonNull FileTexts.Callback<BuiltTrees.Definition> done) {
-		Context app = view.getContext().getApplicationContext();
-		SHADERS.execute(() -> {
-			String source = text.toString();
-			BuiltTrees.Definition definition = null;
-			try {
-				Builtins builtins = UniformTable.builtins();
-				DatabaseProjectFiles files = DatabaseProjectFiles.convert(
-						Database.getInstance(app).getDataSource().texture,
-						source, ProjectLimits.DEFAULT, builtins.names());
-				RenderPlan plan = Preparation.prepare(DatabaseProjectFiles.texts(
-						files, files.conversion()), LegacyShaderConverter.SHADER,
-						ProjectLimits.DEFAULT, builtins).plan();
-				trees = plan == null ? null : BuiltTrees.of(plan, trees);
-				definition = trees == null ? null : files.conversion()
-						.definition(trees, SourceText.lines(source), line,
-								column);
-			} catch (RuntimeException e) {
-				// The textures cannot be read: nothing is built.
-			}
-			BuiltTrees.Definition answer = definition;
-			// Not view.post: before API 24 a detached view's queue is the
-			// worker's, where it never runs and holds the activity.
-			ContextCompat.getMainExecutor(app).execute(() -> done.done(answer));
-		});
+	// What the name at offset of text means, as analysis, of text, says:
+	// null where it has no tree. On the thread that owns that tree.
+	@Nullable
+	static BuiltTrees.Definition one(@NonNull Analysis analysis,
+			@NonNull Text text, int offset) {
+		ShaderTree tree = GlslSyntax.tree(analysis.reading());
+		return tree == null ? null
+				: WordUses.told(text, OneText.definition(tree, offset));
 	}
 
 	// line and column from 0; a null definition stands for a build that
@@ -150,7 +122,8 @@ final class WordDefinition {
 			return Step.LIST;
 		}
 		BuiltTrees.Place place = places.get(0);
-		return place.file().toString().equals(file) && place.line() == line &&
+		return Objects.toString(place.file(), WordUses.ONE).equals(file) &&
+				place.line() == line &&
 				column >= place.start() && column <= place.end()
 				? Step.USES : Step.JUMP;
 	}
@@ -166,8 +139,7 @@ final class WordDefinition {
 				: null;
 		Step step = step(definition, file, line, column,
 				WordDocs.uniform(word) != null);
-		// Outside a folder no uses are listed: the caret goes to its line.
-		switch (step == Step.USES && host.links() == null ? Step.JUMP : step) {
+		switch (step) {
 			// What the trees say, not what the docs would find in
 			// the text, which knows no #if.
 			case LOOK_UP -> docs.explain(word,
@@ -184,7 +156,7 @@ final class WordDefinition {
 					: context.getString(why(definition), word));
 			case JUMP -> {
 				BuiltTrees.Place place = definition.places().get(0);
-				String to = place.file().toString();
+				String to = Objects.toString(place.file(), WordUses.ONE);
 				host.jump(to.equals(file) ? null : to, place.line() + 1,
 						place.start(), null);
 				// On its own declaration, so the move is not silent.
@@ -206,7 +178,6 @@ final class WordDefinition {
 			case NOT_COMPILED -> guess ? R.string.definition_not_compiled_guess
 					: R.string.definition_not_compiled;
 			case BROKEN -> R.string.definition_broken;
-			case CONVERTED -> R.string.definition_converted;
 			case UNKNOWN_TYPE -> R.string.definition_unknown_type;
 			default -> guess ? R.string.definition_none_guess
 					: R.string.definition_none;
@@ -214,16 +185,16 @@ final class WordDefinition {
 	}
 
 	// Lists the places in the rows of Uses, each file's under its name,
-	// but for the one file of a shader of the database; a tap goes there.
+	// but for a text without a folder; a tap goes there.
 	private void list(@NonNull String word, @NonNull String file,
 			@NonNull List<BuiltTrees.Place> places, @Nullable String doubt) {
 		List<WordPlaces.Group> groups = new ArrayList<>();
 		for (BuiltTrees.Place place : places) {
-			String in = place.file().toString();
+			String in = Objects.toString(place.file(), WordUses.ONE);
 			if (groups.isEmpty() || !groups.get(groups.size() - 1).places()
 					.get(0).file().equals(in)) {
 				groups.add(new WordPlaces.Group(WordPlaces.Group.Kind.FILE,
-						host.links() == null ? "" : in, new ArrayList<>()));
+						in, new ArrayList<>()));
 			}
 			groups.get(groups.size() - 1).places().add(new WordPlaces.Place(
 					in, 0, place.line(), place.start(), place.code(), false));

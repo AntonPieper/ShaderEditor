@@ -50,7 +50,8 @@ public final class BuiltTrees implements BuiltLines {
 
 	/**
 	 * A name in a file: its 0-based line, where it starts and ends in
-	 * it, and the line as it is written.
+	 * it, and the line as it is written; file is null for a text
+	 * without a folder.
 	 */
 	public record Place(ProjectPath file, int line, int start, int end,
 			String code) {

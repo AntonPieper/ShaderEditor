@@ -50,6 +50,7 @@ import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Queue;
 import java.util.Set;
 
@@ -99,7 +100,9 @@ public final class UsesSheet {
 		void warn(@Nullable String where);
 	}
 
-	// shown is the file in the editor, whose places name no file. glued: a
+	// shown is the file in the editor, whose places name no file, empty
+	// for a text without a folder, of whose places BuiltTrees says none
+	// either. glued: a
 	// file glues names together with ##. meanings is by place, empty where
 	// that cannot be told, null for places that say nothing of it. ticked
 	// are the places a rename changes unless told otherwise; refused, with
@@ -304,10 +307,11 @@ public final class UsesSheet {
 				}
 			}
 		}
+		String count = res.getQuantityString(R.plurals.uses_places, places,
+				places);
 		((TextView) view.findViewById(R.id.uses_count)).setText(
-				context.getString(R.string.uses_count,
-						res.getQuantityString(R.plurals.uses_places, places,
-								places),
+				content.shown().isEmpty() ? count
+						: context.getString(R.string.uses_count, count,
 						res.getQuantityString(R.plurals.uses_files,
 								files.size(), files.size())));
 		List<String> notes = new ArrayList<>();
@@ -468,7 +472,7 @@ public final class UsesSheet {
 		if (code == 0) {
 			return null;
 		} else if (content.ticked().isEmpty() && refused != null) {
-			String file = refused.file().toString();
+			String file = Objects.toString(refused.file(), "");
 			String line = refused.why() == OneText.Refused.UNREAD ? file
 					: file.equals(content.shown())
 					? context.getString(R.string.uses_line, refused.line() + 1)
@@ -579,7 +583,7 @@ public final class UsesSheet {
 			}, word);
 		}
 		BuiltTrees.Place at = places.get(0);
-		String file = at.file().toString();
+		String file = Objects.toString(at.file(), "");
 		String said = places.size() > 1
 				? context.getResources().getQuantityString(
 				R.plurals.uses_declared_places, places.size(),
@@ -708,8 +712,9 @@ public final class UsesSheet {
 				if (folds && !unfolded.contains(kind)) {
 					continue;
 				}
-				boolean byFile = folds || kind == Group.Kind.ELSEWHERE ||
-						kind == Group.Kind.LEFT;
+				// A text without a folder has one file, which is unnamed.
+				boolean byFile = !content.shown().isEmpty() && (folds ||
+						kind == Group.Kind.ELSEWHERE || kind == Group.Kind.LEFT);
 				String file = null;
 				for (WordPlaces.Place place : group.places()) {
 					if (byFile && !place.file().equals(file)) {
