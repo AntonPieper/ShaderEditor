@@ -7,11 +7,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Reads every file of one build once and keeps a copy of its bytes, so
- * all consumers of a file see the same bytes, also when the provider
- * changes its array later, and records each file read with its revision.
- * It is where the build's file limit is checked: a file beyond it is
- * not read and fails with that reason.
+ * Reads each file of one build once and keeps a copy of its bytes, so
+ * every consumer sees the same bytes even if the provider changes its
+ * array later. The build's file limit is checked here: a file beyond it
+ * is not read and fails with that reason.
  */
 final class CapturedFiles implements ProjectFiles {
 	private final Map<ProjectPath, Read> captured = new HashMap<>();
@@ -30,10 +29,7 @@ final class CapturedFiles implements ProjectFiles {
 		this.limit = limits.filesRead();
 	}
 
-	/**
-	 * Return why a read found no content, for the user, or null when it
-	 * found content.
-	 */
+	// For the user; null when read found content.
 	static String problem(ProjectPath path, Read read) {
 		if (read instanceof Content) {
 			return null;
@@ -71,15 +67,11 @@ final class CapturedFiles implements ProjectFiles {
 		return read;
 	}
 
-	/**
-	 * Every file read, in order; a null revision means it was absent or
-	 * could not be read.
-	 */
+	// In order; a null revision: absent or unreadable.
 	List<SourceAssembly.Dependency> dependencies() {
 		return List.copyOf(dependencies);
 	}
 
-	/** The content of every file read, in order, as it was read. */
 	Map<ProjectPath, Content> contents() {
 		return contents;
 	}

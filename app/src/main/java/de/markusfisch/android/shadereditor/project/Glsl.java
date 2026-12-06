@@ -6,10 +6,8 @@ import java.util.regex.Pattern;
 import de.markusfisch.android.shadereditor.project.HostDirective.TextureKind;
 
 /**
- * GLSL as a project reads it. What a pass file is made of is found by
- * {@link SourceAssembly}, {@link HostDirectives} and
- * {@link PreprocessorScan}; this is where the rest of the project
- * layer reaches them, through {@link ShaderLanguage}.
+ * GLSL as a project reads it: the one place the rest of the project layer
+ * reaches the GLSL classes, through {@link ShaderLanguage}.
  */
 final class Glsl {
 	/** What a pass must define, as messages name it. */
@@ -20,10 +18,6 @@ final class Glsl {
 	private Glsl() {
 	}
 
-	/**
-	 * Read the pass file with its includes expanded and its
-	 * {@code #pragma se} lines parsed.
-	 */
 	static PassSource pass(ProjectFiles files, ProjectPath file,
 			ProjectLimits limits, Builtins builtins) {
 		SourceAssembly assembly = SourceAssembly.assemble(files, file,
@@ -45,7 +39,6 @@ final class Glsl {
 				assembly.unread(), main);
 	}
 
-	/** Return how a texture read as kind is declared under name. */
 	static String declaration(TextureKind kind, String name) {
 		return "uniform " + HostDirectives.keyword(kind) + " " + name;
 	}
