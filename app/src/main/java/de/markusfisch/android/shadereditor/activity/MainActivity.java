@@ -82,7 +82,7 @@ public class MainActivity extends AppCompatActivity {
 	protected void onCreate(@Nullable Bundle state) {
 		super.onCreate(state);
 		setContentView(R.layout.activity_main);
-		SystemBarMetrics.initMainLayout(this, null);
+		SystemBarMetrics.initMainLayout(this, null, null);
 
 		dataSource = Database.getInstance(this).getDataSource();
 		recoverFromCrashIfNeeded();

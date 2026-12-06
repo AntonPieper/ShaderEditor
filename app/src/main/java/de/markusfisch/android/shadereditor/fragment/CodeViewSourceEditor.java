@@ -4,10 +4,10 @@ import android.graphics.Typeface;
 import android.os.Bundle;
 import android.util.TypedValue;
 import android.view.View;
-import android.view.WindowInsets;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.graphics.Insets;
 import androidx.core.view.WindowInsetsCompat;
 
 import com.google.android.material.snackbar.Snackbar;
@@ -45,6 +45,7 @@ import de.markusfisch.android.shadereditor.syntax.LexedLine;
 import de.markusfisch.android.shadereditor.syntax.Style;
 import de.markusfisch.android.shadereditor.syntax.Syntax;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
+import de.markusfisch.android.shadereditor.view.SystemBarMetrics;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.GoToSheet;
 import de.markusfisch.android.shadereditor.widget.NameView;
@@ -62,8 +63,6 @@ final class CodeViewSourceEditor implements SourceEditor {
 	private static final int STYLE_BUDGET = 200;
 	private static final Pattern TRAILING_WHITE_SPACE = Pattern.compile(
 			"[\\t ]+$", Pattern.MULTILINE);
-	private static final WindowInsets NO_INSETS =
-			new WindowInsetsCompat.Builder().build().toWindowInsets();
 	private static final List<String> BUILTIN_UNIFORMS = new ArrayList<>();
 	// A shader of the database is GLSL.
 	private static final Syntax GLSL = GlslSyntax.INSTANCE;
@@ -191,9 +190,14 @@ final class CodeViewSourceEditor implements SourceEditor {
 
 	CodeViewSourceEditor(@NonNull CodeView view) {
 		this.view = view;
-		// The screen keeps it clear of the system bars and the keyboard.
+		// The screen keeps it clear of the system bars and the keyboard;
+		// it keeps its text out of the cutout beside them.
 		view.setOnApplyWindowInsetsListener((v, insets) -> {
-			v.onApplyWindowInsets(NO_INSETS);
+			Insets cutout = SystemBarMetrics.cutoutBesideBars(
+					WindowInsetsCompat.toWindowInsetsCompat(insets, v));
+			v.onApplyWindowInsets(new WindowInsetsCompat.Builder()
+					.setInsets(WindowInsetsCompat.Type.systemBars(), cutout)
+					.build().toWindowInsets());
 			return insets;
 		});
 		view.setAnalysisListener(this::analysed);

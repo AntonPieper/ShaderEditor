@@ -370,6 +370,7 @@ public class TuningBar extends LinearLayout {
 			// Above the keyboard while a value is typed.
 			Insets bars = insets.getInsets(
 					WindowInsetsCompat.Type.navigationBars() |
+							WindowInsetsCompat.Type.displayCutout() |
 							WindowInsetsCompat.Type.ime());
 			bottomInset = SystemBarMetrics.bottomInset(v, insets);
 			setPadding(bars.left, 0, bars.right, bottomInset);

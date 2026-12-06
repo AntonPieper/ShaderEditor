@@ -18,6 +18,7 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
+import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
@@ -34,6 +35,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.adapter.CompletionsAdapter;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.syntax.GlslCompletion;
+import de.markusfisch.android.shadereditor.view.SystemBarMetrics;
 import de.markusfisch.android.shadereditor.widget.NameView;
 import de.markusfisch.android.shadereditor.widget.SignatureView;
 
@@ -218,7 +220,10 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 				activity, R.drawable.divider_with_padding_vertical));
 		hairline = line.getIntrinsicWidth();
 		completions.addItemDecoration(new Hairlines(line, projectMode));
+		int padding = extraKeysView.getPaddingLeft();
 		ViewCompat.setOnApplyWindowInsetsListener(extraKeysView, (v, insets) -> {
+			Insets cutout = SystemBarMetrics.cutoutBesideBars(insets);
+			v.setPadding(padding + cutout.left, 0, padding + cutout.right, 0);
 			setVisible(ShaderEditorApp.preferences.showExtraKeys());
 			return insets;
 		});
