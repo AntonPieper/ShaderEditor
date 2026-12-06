@@ -144,16 +144,16 @@ public final class Library {
 	}
 
 	public Previews previews() {
-		return store(null).previews();
+		return Previews.of(store(null));
 	}
 
-	// Its pictures and settings by path, which follow its renames together;
+	// Its settings and pictures by path, which follow its renames together;
 	// nothing is written to it before a redo begun is finished.
 	PictureStore store(Relocation relocation) {
 		return new PictureStore(state(), this::settled,
 				() -> enter(relocation), List.of(move -> new LibrarySettings(
 				new File(state(), "settings"), null, this::settled)
-				.follow(move)));
+				.follow(move), Previews.follower(state(), this::settled)));
 	}
 
 	/**
@@ -344,7 +344,7 @@ public final class Library {
 	// or null.
 	String setPreview(ProjectPath path, String revision, byte[] png,
 			Relocation relocation) {
-		return store(relocation).put(path, revision, png);
+		return Previews.put(store(relocation), path, revision, png);
 	}
 
 	// See LibraryMove. A redo that did not finish is finished first;

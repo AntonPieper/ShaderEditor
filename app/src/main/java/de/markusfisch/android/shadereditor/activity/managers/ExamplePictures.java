@@ -17,7 +17,6 @@ import java.util.concurrent.Executors;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.adapter.Samples;
-import de.markusfisch.android.shadereditor.project.PictureStore;
 import de.markusfisch.android.shadereditor.project.Previews;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
@@ -58,7 +57,7 @@ final class ExamplePictures {
 					Previews.Picture stored = path != null
 							? previews.get(path)
 							: null;
-					if (path == null || (stored != null && PictureStore
+					if (path == null || (stored != null && Previews
 							.BUNDLED.equals(stored.revision()))) {
 						continue;
 					}
@@ -77,7 +76,7 @@ final class ExamplePictures {
 					// Marked as bundled: a capture of the example as it
 					// runs here replaces it.
 					projects.setPreview(key, picture.getKey(),
-							PictureStore.BUNDLED, picture.getValue(),
+							Previews.BUNDLED, picture.getValue(),
 							problem -> {
 								if (--left[0] == 0) {
 									main.post(kept);
