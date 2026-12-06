@@ -6,9 +6,10 @@ import java.util.List;
 
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 
-// What a wallpaper says about its shader. An error means it shows the
-// last shader that worked, or nothing, so errors come first and say
-// where they are; warnings follow as they always have.
+// What a wallpaper says about its shader: its errors, with where they
+// are. An error means it shows the last shader that worked, or nothing.
+// Warnings are not said: nobody can act on them from the home screen,
+// and a shader that runs would say them each time the wallpaper starts.
 final class WallpaperDiagnostics {
 	private WallpaperDiagnostics() {
 	}
@@ -22,11 +23,6 @@ final class WallpaperDiagnostics {
 				append(text, location.isEmpty()
 						? diagnostic.message()
 						: location + ": " + diagnostic.message());
-			}
-		}
-		for (var diagnostic : diagnostics) {
-			if (diagnostic.severity() == ProjectDiagnostic.Severity.WARNING) {
-				append(text, diagnostic.message());
 			}
 		}
 		return text.toString();
