@@ -33,6 +33,7 @@ import androidx.core.view.WindowInsetsCompat;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.slider.Slider;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -58,6 +59,9 @@ public class TuningBar extends LinearLayout {
 	public interface Session {
 		/** Show what tuned has now. */
 		void set(@NonNull Tuned tuned);
+
+		/** The value stopped changing for now, as the finger rests. */
+		void rest();
 
 		/**
 		 * The bar closes: keep the values (Done, Back), or every number
@@ -234,6 +238,7 @@ public class TuningBar extends LinearLayout {
 	private final java.util.List<TextView> sliderValues = new java.util.ArrayList<>();
 	// Whether the bar sets the parts' views itself, not the user.
 	private boolean showing;
+	private boolean sliding;
 
 	public TuningBar(Context context) {
 		super(context);
@@ -364,6 +369,11 @@ public class TuningBar extends LinearLayout {
 					change(TuningStep.move(dragFrom, tuned.step(), count,
 							tuned.place().type), false);
 				}
+			}
+
+			@Override
+			public void onRest() {
+				rest();
 			}
 		});
 		ViewCompat.setOnApplyWindowInsetsListener(this, (v, insets) -> {
@@ -901,6 +911,22 @@ public class TuningBar extends LinearLayout {
 				slider.addOnChangeListener((s, v, fromUser) -> {
 					if (fromUser && !showing) {
 						setColour(part, v);
+						// A key's change is whole; a drag rests on release.
+						if (!sliding) {
+							rest();
+						}
+					}
+				});
+				slider.addOnSliderTouchListener(new Slider.OnSliderTouchListener() {
+					@Override
+					public void onStartTrackingTouch(@NonNull Slider s) {
+						sliding = true;
+					}
+
+					@Override
+					public void onStopTrackingTouch(@NonNull Slider s) {
+						sliding = false;
+						rest();
 					}
 				});
 				sliders.add(slider);
@@ -1080,6 +1106,7 @@ public class TuningBar extends LinearLayout {
 	// A screen reader's focus stays on the button: the value is said.
 	private void press(long steps) {
 		move(steps);
+		rest();
 		Tuned now = tuned;
 		if (now != null) {
 			announceForAccessibility(now.text().replace("(", "")
@@ -1144,6 +1171,13 @@ public class TuningBar extends LinearLayout {
 		tuned = new Tuned(now.place(), now.start(), now.value(), now.step(), now.firstStep(),
 				typed.style());
 		change(typed.value(), true);
+		rest();
+	}
+
+	private void rest() {
+		if (session != null) {
+			session.rest();
+		}
 	}
 
 	private void chooseStep() {

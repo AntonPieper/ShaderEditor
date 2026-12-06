@@ -40,9 +40,6 @@ public final class TuningSession {
 		/** Run edit of the document, which the session builds itself. */
 		void edit(@NonNull Runnable edit);
 
-		/** Run build once nothing asked for it for a moment. */
-		void rest(@NonNull Runnable build);
-
 		/** The lexer state line starts in, as the editor keeps it, or -1. */
 		int lineState(int line);
 	}
@@ -181,6 +178,10 @@ public final class TuningSession {
 	private int builds;
 	private int answered;
 	private int submitted;
+	// A build asked for while one is prepared, and a value set that only
+	// a build shows.
+	private boolean wanted;
+	private boolean unbuilt;
 	private boolean oneAtATime;
 	private boolean building;
 	private boolean open = true;
@@ -255,7 +256,18 @@ public final class TuningSession {
 				: text;
 		// The same value in other digits, as a step's, is no change.
 		pending = value(now).compareTo(value(written(n))) == 0 ? null : now;
-		show(n);
+		if (n.uniform != null) {
+			show(n);
+		} else {
+			unbuilt = true;
+		}
+	}
+
+	/** The finger rests: a value set that only a build shows is built. */
+	public void rest() {
+		if (open && unbuilt) {
+			ask();
+		}
 	}
 
 	/** Tune the number at offset, writing the one left; null if none. */
@@ -283,8 +295,11 @@ public final class TuningSession {
 			tuned = next;
 			listener.onNote(next.note());
 			if (next.uniform == null) {
-				host.rest(this::build);
+				wanted = true;
 			}
+		}
+		if (wanted) {
+			ask();
 		}
 		return tuned();
 	}
@@ -469,7 +484,7 @@ public final class TuningSession {
 	/** The project changed: a build being prepared is asked for again. */
 	public void projectChanged() {
 		if (open && answered != builds) {
-			host.rest(this::build);
+			build();
 		}
 	}
 
@@ -568,11 +583,13 @@ public final class TuningSession {
 		});
 	}
 
-	// The project drops a build being prepared when its text changes.
+	// The project drops a build being prepared when its text changes:
+	// the caller asks for another once it is done changing.
 	private void changed() {
 		states.add(document.state());
 		if (answered != builds) {
-			host.rest(this::build);
+			answered = builds;
+			wanted = true;
 		}
 	}
 
@@ -598,6 +615,9 @@ public final class TuningSession {
 		}
 		for (Number n : replaced) {
 			show(n);
+		}
+		if (wanted) {
+			ask();
 		}
 		Tuned now = tuned();
 		if (now != null) {
@@ -660,7 +680,15 @@ public final class TuningSession {
 			n.uniform.set(value(shown(n)).doubleValue());
 			host.applyTuning();
 		} else {
-			host.rest(this::build);
+			ask();
+		}
+	}
+
+	// One build is prepared at a time.
+	private void ask() {
+		wanted = true;
+		if (answered == builds) {
+			build();
 		}
 	}
 
@@ -670,6 +698,8 @@ public final class TuningSession {
 		if (!open) {
 			return;
 		}
+		wanted = false;
+		unbuilt = false;
 		List<Number> order = new ArrayList<>(numbers);
 		if (tuned != null && order.remove(tuned)) {
 			order.add(0, tuned);
@@ -715,8 +745,14 @@ public final class TuningSession {
 		setBuilding(trying.isEmpty());
 		TunedPreparation.prepare(host, path, parts, literals, this::work, main,
 				result -> {
-					// Of a text that changed meanwhile, which asked again.
-					if (revision == document.revision()) {
+					// Of a build dropped or asked again meanwhile.
+					if (build.id != builds || answered == build.id) {
+						return;
+					}
+					answered = build.id;
+					if (wanted) {
+						build();
+					} else if (revision == document.revision()) {
 						built(build, result);
 					}
 				});
@@ -757,7 +793,6 @@ public final class TuningSession {
 		if (!open || build.id != builds) {
 			return;
 		}
-		answered = build.id;
 		if (result instanceof TunedPreparation.Taken names) {
 			// A file has a name of ours: every uniform gets another.
 			taken.addAll(names.names());
@@ -802,7 +837,7 @@ public final class TuningSession {
 			}
 		}
 		if (again) {
-			host.rest(this::build);
+			build();
 			return;
 		}
 		submitted = build.id;
@@ -834,7 +869,7 @@ public final class TuningSession {
 		// A value set while this news was on its way would wait otherwise.
 		host.applyTuning();
 		if (waiting()) {
-			host.rest(this::build);
+			ask();
 		}
 	}
 
@@ -871,7 +906,7 @@ public final class TuningSession {
 		}
 		if (drew || tried.size() > 1 || waiting() || (tried.size() == 1 &&
 				!text(tried.get(0)).equals(tried.get(0).start))) {
-			host.rest(this::build);
+			ask();
 		}
 	}
 

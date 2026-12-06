@@ -79,8 +79,6 @@ public class TuningSessionTest {
 	private TuningSession.Note note;
 	private int applied;
 	private int edits;
-	@Nullable
-	private Runnable resting;
 	private boolean waits;
 	// A value typed into the bar and not yet taken, or null.
 	@Nullable
@@ -127,6 +125,7 @@ public class TuningSessionTest {
 		for (int i = 1; i <= 100; ++i) {
 			session.set((30 + i) + "e-2");
 		}
+		rest();
 		assertEquals(101, applied);
 		assertEquals(1.3, run.tunings.get(0).value(), 1e-9);
 		assertEquals(1, runs.size());
@@ -190,8 +189,7 @@ public class TuningSessionTest {
 		var tuned = move("0.2, 1.0");
 		assertEquals("0.2", tuned.text());
 		assertEquals(SHADER.replace("0.1, 0.2", "0.15, 0.2"), text());
-		assertEquals(1, runs.size());
-		rest();
+		assertEquals(2, runs.size());
 		assertEquals(SHADER.replace("0.1, 0.2", "(se_tune0), (se_tune1)"),
 				runs.get(1).text);
 		assertEquals("se_tune0=0.15 se_tune1=0.2", runs.get(1).values());
@@ -218,18 +216,17 @@ public class TuningSessionTest {
 			}
 			session.set(values[i]);
 		}
-		rest();
 		var build = runs.get(runs.size() - 1);
 		assertEquals(SHADER
 						.replace("0.26,\n\t\t\t0.01,",
-								"(se_tune0),\n\t\t\t(se_tune2),")
-						.replace("vec2(0.5)", "vec2((se_tune3))")
-						.replace("s, 0.1,", "s, (se_tune4),")
-						.replace("vec2(0.25)", "vec2((se_tune1))"),
+								"(se_tune0),\n\t\t\t(se_tune1),")
+						.replace("vec2(0.5)", "vec2((se_tune2))")
+						.replace("s, 0.1,", "s, (se_tune3),")
+						.replace("vec2(0.25)", "vec2((se_tune4))"),
 				build.text);
-		// The tuned number is named first.
-		assertEquals("se_tune0=0.3 se_tune1=0.2 se_tune2=0.02 " +
-				"se_tune3=0.45 se_tune4=0.125", build.values());
+		// Each is named as it is first tuned.
+		assertEquals("se_tune0=0.3 se_tune1=0.02 se_tune2=0.45 " +
+				"se_tune3=0.125 se_tune4=0.2", build.values());
 		// Four were left and written, the fifth is tuned.
 		assertEquals(4, edits);
 		session.end(false);
@@ -407,21 +404,23 @@ public class TuningSessionTest {
 
 	// A number that must stay a constant is found when the build that
 	// tries it is answered, off the main thread: nothing of that build
-	// runs, and the next one has it as its text, with the numbers that
-	// are uniforms, when the finger rests.
+	// runs, the next one has it as its text at once, and its new value
+	// is built when the finger rests, with the numbers that are uniforms.
 	@Test
 	public void aConstantAmongUniforms() {
 		var session = begin("0.3 *");
 		live();
 		session.set("0.5");
 		move("3;");
+		assertEquals("constant", heard.get(heard.size() - 1));
+		assertEquals(2, runs.size());
+		assertTrue(runs.get(1).text.contains("i < 3;"));
 		session.set("4");
 		session.set("5");
+		assertEquals(2, runs.size());
 		rest();
-		assertEquals("constant", heard.get(heard.size() - 1));
-		assertEquals(1, runs.size());
-		rest();
-		var build = runs.get(1);
+		assertEquals(3, runs.size());
+		var build = runs.get(2);
 		assertEquals(SHADER.replace("0.3 *", "(se_tune0) *")
 				.replace("i < 3;", "i < 5;"), build.text);
 		assertEquals("se_tune0=0.5", build.values());
@@ -432,20 +431,64 @@ public class TuningSessionTest {
 				.replace("i < 3;", "i < 5;"), text());
 	}
 
-	// The tokens say so: nothing is built until a text is asked for.
+	// The tokens say so: it is built as text.
 	@Test
 	public void aLoopCountOfGlslEs100IsBuiltAsText() {
 		var session = begin("3;");
-		assertEquals(List.of(), runs);
 		assertEquals(List.of("constant"), heard);
+		assertEquals(1, runs.size());
+		assertEquals(List.of(), runs.get(0).tunings);
 		session.set("5");
 		rest();
-		assertEquals(1, runs.size());
-		assertTrue(runs.get(0).text.contains("i < 5;"));
-		assertEquals(List.of(), runs.get(0).tunings);
+		assertEquals(2, runs.size());
+		assertTrue(runs.get(1).text.contains("i < 5;"));
+		assertEquals(List.of(), runs.get(1).tunings);
 		// Revert builds the text, as a build of the session ran.
 		session.end(false);
-		assertEquals(SHADER, runs.get(1).text);
+		assertEquals(SHADER, runs.get(2).text);
+	}
+
+	// A drag of a constant builds nothing until the finger rests, then
+	// once; a rest with nothing new builds nothing.
+	@Test
+	public void aConstantIsBuiltOnceWhenTheFingerRests() {
+		var session = begin("3;");
+		int built = runs.size();
+		for (int i = 4; i <= 9; ++i) {
+			session.set(String.valueOf(i));
+		}
+		assertEquals(built, runs.size());
+		rest();
+		assertEquals(built + 1, runs.size());
+		assertTrue(runs.get(built).text.contains("i < 9;"));
+		rest();
+		assertEquals(built + 1, runs.size());
+	}
+
+	// Rests while a build is prepared ask for one more, prepared once
+	// its answer comes and with the last value; the answer of the old
+	// value is not run.
+	@Test
+	public void restsWhileABuildIsPreparedAskForOneMore() {
+		waits = true;
+		var session = begin("3;");
+		settle();
+		int built = runs.size();
+		session.set("4");
+		rest();
+		assertEquals(1, preparing.size());
+		session.set("5");
+		rest();
+		session.set("6");
+		rest();
+		assertEquals(1, preparing.size());
+		preparing.remove(0).run();
+		assertEquals(built, runs.size());
+		assertEquals(1, preparing.size());
+		preparing.remove(0).run();
+		assertTrue(preparing.isEmpty());
+		assertEquals(built + 1, runs.size());
+		assertTrue(runs.get(built).text.contains("i < 6;"));
 	}
 
 	// The compiler refused: the build before draws on, and the number is
@@ -471,8 +514,8 @@ public class TuningSessionTest {
 		var session = begin("0.1,");
 		session.set("0.15");
 		move("0.2,");
-		assertNotNull(resting);
-		rest();
+		// The one dropped, and the one asked for again at once.
+		assertEquals(2, preparing.size());
 		settle();
 		assertEquals(1, runs.size());
 		assertEquals("se_tune0=0.15 se_tune1=0.2", runs.get(0).values());
@@ -830,8 +873,8 @@ public class TuningSessionTest {
 
 	// Before shows every number as it was when the bar opened and writes
 	// nothing: the uniforms with the next frame, a constant with one build
-	// once the finger rests, the statement with the starts. A change is
-	// to the values of now again.
+	// at once, the statement with the starts. A change is to the values of
+	// now again.
 	@Test
 	public void beforeShowsTheStartAndWritesNothing() {
 		var session = begin("0.1,");
@@ -855,8 +898,6 @@ public class TuningSessionTest {
 		assertEquals("se_tune0=0.1 se_tune2=0.2", uniforms.values());
 		assertEquals("gl_FragColor = vec4(s, 0.1, ",
 				session.statement().before());
-		assertEquals(built, runs.size());
-		rest();
 		assertEquals(built + 1, runs.size());
 		assertTrue(runs.get(built).text.contains("i < 3;"));
 		assertEquals(now, text());
@@ -864,7 +905,6 @@ public class TuningSessionTest {
 
 		session.setBefore(false);
 		assertEquals("se_tune0=0.15 se_tune2=0.25", uniforms.values());
-		rest();
 		assertTrue(runs.get(built + 1).text.contains("i < 5;"));
 
 		session.setBefore(true);
@@ -955,7 +995,8 @@ public class TuningSessionTest {
 				"}")));
 		begin("7.0");
 		assertEquals(List.of("constant"), heard);
-		assertEquals(List.of(), runs);
+		assertEquals(1, runs.size());
+		assertEquals(List.of(), runs.get(0).tunings);
 	}
 
 	// A number in an arm that is off is compiled by no program: a uniform
@@ -1207,7 +1248,6 @@ public class TuningSessionTest {
 		files.put("shared.glsl", "#include \"missing.glsl\"\n");
 		session.set("6");
 		rest();
-		assertNull(resting);
 		assertFalse(session.isOpen());
 		assertTrue(heard.toString(), heard.get(heard.size() - 1)
 				.startsWith("failed"));
@@ -1297,8 +1337,7 @@ public class TuningSessionTest {
 		rest();
 		runs.get(1).heard.onRefused(List.of(ProjectDiagnostic.error("one")));
 		session.setBefore(true);
-		rest();
-		Run one = runs.get(2);
+		Run one = runs.get(runs.size() - 1);
 		assertEquals(1, one.tunings.size());
 		assertTrue(one.text, one.text.contains("vec4(s, 0.1, (se_tune"));
 	}
@@ -1389,10 +1428,9 @@ public class TuningSessionTest {
 
 	// The finger rests.
 	private void rest() {
-		Runnable build = resting;
-		resting = null;
-		if (build != null) {
-			build.run();
+		TuningSession open = tuner.open();
+		if (open != null) {
+			open.rest();
 		}
 	}
 
@@ -1497,11 +1535,6 @@ public class TuningSessionTest {
 		public void edit(@NonNull Runnable edit) {
 			++edits;
 			edit.run();
-		}
-
-		@Override
-		public void rest(@NonNull Runnable build) {
-			resting = build;
 		}
 
 		// As the editor keeps them: each line's state, from the first.

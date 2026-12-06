@@ -388,6 +388,18 @@ public class TuningRuler extends View {
 		return true;
 	}
 
+	// A held key repeats its steps until it is let go.
+	@Override
+	public boolean onKeyUp(int keyCode, android.view.KeyEvent event) {
+		if (listener == null ||
+				(keyCode != android.view.KeyEvent.KEYCODE_DPAD_LEFT &&
+						keyCode != android.view.KeyEvent.KEYCODE_DPAD_RIGHT)) {
+			return super.onKeyUp(keyCode, event);
+		}
+		rest();
+		return true;
+	}
+
 	@Override
 	public void onInitializeAccessibilityNodeInfo(
 			@NonNull android.view.accessibility.AccessibilityNodeInfo info) {
@@ -432,6 +444,7 @@ public class TuningRuler extends View {
 						.ACTION_SCROLL_BACKWARD)) {
 			listener.onStep(action == android.view.accessibility
 					.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD ? 1 : -1);
+			rest();
 			return true;
 		}
 		if (listener != null && arguments != null &&
@@ -445,6 +458,7 @@ public class TuningRuler extends View {
 				return false;
 			}
 			listener.onStep(to > position ? 1 : -1);
+			rest();
 			return true;
 		}
 		return super.performAccessibilityAction(action, arguments);
