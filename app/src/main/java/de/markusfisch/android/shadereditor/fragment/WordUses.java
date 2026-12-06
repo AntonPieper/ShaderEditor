@@ -120,7 +120,7 @@ final class WordUses {
 	// what was done in it.
 	private record Kept(@NonNull String word, @Nullable String left,
 			@Nullable String declared, int at, boolean keyboard,
-			boolean renamable, @Nullable Set<String> regions,
+			@Nullable Set<String> regions,
 			@NonNull Document asking, @NonNull UsesSheet.State sheet) {
 	}
 
@@ -149,7 +149,6 @@ final class WordUses {
 	private String declared;
 	@Nullable
 	private Document asking;
-	private boolean renamable;
 	private boolean keyboard;
 	// Where the name asked is written in the shown file, else -1 for
 	// at the caret; the functions a rename that left the word left was
@@ -172,16 +171,16 @@ final class WordUses {
 	// file is null for the file shown, at -1 for the caret; keyboard tells
 	// whether the keyboard comes back when the sheet goes.
 	void show(@NonNull String word, @Nullable String file, int at,
-			boolean keyboard, boolean renamable, boolean rename) {
-		show(word, file, at, keyboard, renamable, rename, null, null);
+			boolean keyboard, boolean rename) {
+		show(word, file, at, keyboard, rename, null, null);
 	}
 
 	// For restore after a rotation; null when none is shown.
 	@Nullable
 	Object kept() {
 		return sheet != null && sheet.isShowing() && asking != null
-				? new Kept(word, left, declared, at, keyboard, renamable,
-				regions, asking, sheet.state())
+				? new Kept(word, left, declared, at, keyboard, regions,
+				asking, sheet.state())
 				: null;
 	}
 
@@ -190,8 +189,8 @@ final class WordUses {
 		if (kept instanceof Kept k) {
 			asking = k.asking();
 			back = () -> {
-				show(k.word(), k.declared(), k.at(), k.keyboard(),
-						k.renamable(), false, k.left(), k.regions());
+				show(k.word(), k.declared(), k.at(), k.keyboard(), false,
+						k.left(), k.regions());
 				sheet.restore(k.sheet());
 			};
 		}
@@ -200,14 +199,13 @@ final class WordUses {
 	// Shows the places of word, and of left, a word a rename left in
 	// regions, the functions it was in by name.
 	private void show(@NonNull String word, @Nullable String file, int at,
-			boolean keyboard, boolean renamable, boolean rename,
+			boolean keyboard, boolean rename,
 			@Nullable String left, @Nullable Set<String> regions) {
 		this.word = word;
 		this.at = at;
 		this.left = left;
 		this.regions = regions;
 		declared = file;
-		this.renamable = renamable;
 		this.keyboard = keyboard;
 		asking = host.document();
 		found = null;
@@ -307,7 +305,6 @@ final class WordUses {
 		String word = this.word;
 		String left = this.left;
 		String declared = this.declared != null ? this.declared : file;
-		boolean renamable = this.renamable;
 		Set<String> regions = this.regions;
 		Knowledge analysed = host.known();
 		int ask = ++asked;
@@ -374,8 +371,8 @@ final class WordUses {
 					find();
 					return;
 				}
-				found = found(listed, word, file, folder.unread(), renamable,
-						rows, uses, known, texts, connected);
+				found = found(listed, word, file, folder.unread(), rows,
+						uses, known, texts, connected);
 				shown.show(found.content());
 			}));
 		}));
@@ -394,11 +391,10 @@ final class WordUses {
 		String word = this.word;
 		String left = this.left;
 		Set<String> regions = this.regions;
-		boolean renamable = this.renamable;
 		Executor main = ContextCompat.getMainExecutor(context());
 		host.onAnalysisThread(() -> {
 			Found one = one(text, analysis, offset, word, left, regions,
-					renamable, UNIFORMS);
+					UNIFORMS);
 			main.execute(() -> {
 				if (ask != asked || !view.isAttachedToWindow()) {
 					return;
@@ -418,8 +414,7 @@ final class WordUses {
 	@NonNull
 	static Found one(@NonNull Text text, @NonNull Analysis analysis,
 			int offset, @NonNull String word, @Nullable String left,
-			@Nullable Set<String> regions, boolean renamable,
-			@NonNull Set<String> uniforms) {
+			@Nullable Set<String> regions, @NonNull Set<String> uniforms) {
 		Map<String, Text> texts = Map.of(ONE, text);
 		Knowledge known = analysis.knowledge();
 		Listed listed = list(texts, ONE, ONE, known, offset, word, left,
@@ -443,8 +438,7 @@ final class WordUses {
 		ShaderTree tree = GlslSyntax.tree(analysis.reading());
 		BuiltTrees.Uses uses = tree == null ? null : told(text,
 				OneText.uses(tree, spelled, anchor, uniforms));
-		return found(listed, word, ONE, 0, renamable, rows, uses, known,
-				texts, null);
+		return found(listed, word, ONE, 0, rows, uses, known, texts, null);
 	}
 
 	// The places of word in texts, grouped, and those of left, a word a
@@ -491,7 +485,7 @@ final class WordUses {
 	// listed in order.
 	@NonNull
 	private static Found found(@NonNull Listed listed, @NonNull String word,
-			@NonNull String file, int unread, boolean renamable,
+			@NonNull String file, int unread,
 			@NonNull List<WordPlaces.Place> rows,
 			@Nullable BuiltTrees.Uses uses, @NonNull Knowledge known,
 			@NonNull Map<String, Text> texts,
@@ -517,7 +511,7 @@ final class WordUses {
 		}
 		// Empty where nothing could be read, null where nothing is told.
 		return new Found(new UsesSheet.Content(word, file, listed.groups(),
-				unread, listed.glues(), renamable, uses == null ? Map.of()
+				unread, listed.glues(), true, uses == null ? Map.of()
 				: means.isEmpty() ? null : means, ticked,
 				uses != null ? uses.refused() : null), texts, held,
 				connected);

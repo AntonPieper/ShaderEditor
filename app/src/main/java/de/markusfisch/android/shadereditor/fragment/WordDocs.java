@@ -69,10 +69,9 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 		// As one undo step.
 		void addUniforms(@NonNull List<String> statements);
 
-		// file is null for this one, at -1 for the caret. renamable is
-		// false for the app's uniforms, which the app sets by their name.
+		// file is null for this one, at -1 for the caret.
 		void uses(@NonNull String word, @Nullable String file, int at,
-				boolean keyboard, boolean renamable, boolean rename);
+				boolean keyboard, boolean rename);
 	}
 
 	private static final String ASSET = "glsl-docs.txt";
@@ -403,11 +402,11 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 		if (name != null && listsUses(name)) {
 			uses = () -> {
 				handedOn[0] = true;
-				host.uses(name, file, from, keyboard, true, false);
+				host.uses(name, file, from, keyboard, false);
 			};
 			rename = () -> {
 				handedOn[0] = true;
-				host.uses(name, file, from, keyboard, true, true);
+				host.uses(name, file, from, keyboard, true);
 			};
 		}
 		// Where a name is declared the sheet does not say: the trees
@@ -613,7 +612,7 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 		if (!listsUses(word)) {
 			return;
 		}
-		host.uses(word, null, -1, keyboardUp(), true, rename);
+		host.uses(word, null, -1, keyboardUp(), rename);
 	}
 
 	// A name of the file or the files around, or declared nowhere.
