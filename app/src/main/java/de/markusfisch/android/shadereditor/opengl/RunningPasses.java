@@ -4,6 +4,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
@@ -90,6 +91,21 @@ public record RunningPasses(@NonNull List<Row> rows) {
 			}
 		}
 		return -1;
+	}
+
+	// Rows built for other still fit: only warnings and size lines differ.
+	public boolean sameGraph(@NonNull RunningPasses other) {
+		return graph().equals(other.graph());
+	}
+
+	@NonNull
+	private List<List<Object>> graph() {
+		var graph = new ArrayList<List<Object>>();
+		for (var r : rows) {
+			graph.add(Arrays.asList(r.file, r.kind, r.output, r.drawn, r.reads,
+					r.pictures, r.startsFrom));
+		}
+		return graph;
 	}
 
 	// The rows of a linked plan: schedule says what draws, backbuffer

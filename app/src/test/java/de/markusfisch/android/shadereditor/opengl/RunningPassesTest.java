@@ -142,6 +142,34 @@ public class RunningPassesTest {
 		assertEquals(2, engine.runtime.running().indexOf(path("main.frag")));
 	}
 
+	// The sheet keeps its rows while only warnings and size lines move,
+	// as when typing above a warning, and builds them again for a
+	// change of what draws.
+	@Test
+	public void theGraphIsWhatDrawsWithoutWarningsOrSizeLines() {
+		var ink = example("Ink/main.frag");
+		var moved = new ArrayList<RunningPasses.Row>();
+		var read = new ArrayList<RunningPasses.Row>();
+		for (var r : ink.rows()) {
+			var size = r.sizeLine();
+			moved.add(new RunningPasses.Row(r.file(), r.kind(), r.output(),
+					r.drawn(), r.reads(), r.pictures(), r.startsFrom(),
+					List.of(new ProjectDiagnostic(ProjectDiagnostic.Severity.WARNING,
+							"w", r.file(), 7)),
+					new RunningPasses.SizeLine(size.file(), size.line() + 1,
+							size.exists())));
+			read.add(new RunningPasses.Row(r.file(), r.kind(), r.output(),
+					r.drawn(), r.output() ? List.of() : r.reads(), r.pictures(),
+					r.startsFrom(), r.problems(), size));
+		}
+
+		assertFalse(ink.equals(new RunningPasses(moved)));
+		assertTrue(ink.sameGraph(new RunningPasses(moved)));
+		assertFalse(ink.sameGraph(new RunningPasses(read)));
+		assertFalse(ink.sameGraph(new RunningPasses(moved.subList(1, 3))));
+		assertFalse(ink.sameGraph(example("Bloom/main.frag")));
+	}
+
 	@NonNull
 	private static RunningPasses example(@NonNull String shader) {
 		Preparation preparation = Preparation.prepare(
