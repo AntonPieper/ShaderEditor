@@ -1,5 +1,8 @@
 package de.markusfisch.android.shadereditor.adapter;
 
+import static androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_CLICK;
+
+import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.util.LruCache;
@@ -14,6 +17,7 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.content.res.AppCompatResources;
+import androidx.core.view.ViewCompat;
 import androidx.core.widget.ImageViewCompat;
 import androidx.core.widget.TextViewCompat;
 import androidx.recyclerview.widget.RecyclerView;
@@ -74,6 +78,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	private List<Item> items = List.of();
 	private boolean empty;
 	private Notice notice;
+	private int noticeAt;
 
 	public NavigationAdapter(@NonNull LruCache<byte[], Bitmap> bitmaps,
 			@NonNull Listener listener) {
@@ -112,14 +117,22 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	/**
 	 * @param empty  whether to say that there is nothing, when there is
 	 *               nothing to show and no notice
-	 * @param notice what stands under the items, or null
+	 * @param notice what stands under the rows shown, or null
 	 */
 	public void setItems(@NonNull List<Item> items, boolean empty,
 			Notice notice) {
 		this.items = items;
 		this.notice = notice;
+		noticeAt = noticeAt(items);
 		this.empty = empty && items.isEmpty() && notice == null;
 		notifyDataSetChanged();
+	}
+
+	// Under the rows, over Show more: seen where the rows shown end.
+	static int noticeAt(@NonNull List<Item> items) {
+		int last = items.size() - 1;
+		Row row = last >= 0 ? items.get(last).row() : null;
+		return row != null && row.kind() == Row.Kind.MORE ? last : last + 1;
 	}
 
 	/** The position of the selected row, or -1. */
@@ -151,10 +164,10 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	public int getItemViewType(int position) {
 		if (empty) {
 			return EMPTY;
-		} else if (position == items.size()) {
+		} else if (notice != null && position == noticeAt) {
 			return NOTICE;
 		}
-		return items.get(position).row() == null ? HEADING : ROW;
+		return item(position).row() == null ? HEADING : ROW;
 	}
 
 	@NonNull
@@ -190,13 +203,19 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		if (holder instanceof NoticeHolder noticeHolder) {
 			noticeHolder.bind(notice);
 		} else if (holder instanceof RowHolder rowHolder) {
-			rowHolder.bind(items.get(position));
+			rowHolder.bind(item(position));
 		} else if (holder instanceof HeadingHolder headingHolder) {
 			headingHolder.line.setVisibility(position > 0
 					? View.VISIBLE
 					: View.GONE);
 			headingHolder.heading.setText(items.get(position).heading());
 		}
+	}
+
+	private Item item(int position) {
+		return items.get(notice != null && position > noticeAt
+				? position - 1
+				: position);
 	}
 
 	private static final class HeadingHolder extends RecyclerView.ViewHolder {
@@ -228,9 +247,19 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 
 		private void bind(@NonNull Notice notice) {
 			Notice.Kind kind = notice.kind();
-			progress.setVisibility(kind == Notice.Kind.READING
-					? View.VISIBLE
-					: View.GONE);
+			boolean reading = kind == Notice.Kind.READING;
+			progress.setVisibility(reading ? View.VISIBLE : View.GONE);
+			// Read as one thing that says what goes on and stops it.
+			Context context = itemView.getContext();
+			itemView.setContentDescription(reading
+					? context.getString(R.string.nav_reading)
+					: null);
+			ViewCompat.replaceAccessibilityAction(itemView, ACTION_CLICK,
+					reading ? context.getString(R.string.nav_stop) : null,
+					reading ? (v, arguments) -> action.performClick() : null);
+			action.setImportantForAccessibility(reading
+					? View.IMPORTANT_FOR_ACCESSIBILITY_NO
+					: View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
 			int text = switch (kind) {
 				case STOPPED -> R.string.nav_stopped;
 				case EMPTY -> R.string.nav_empty_folder;
