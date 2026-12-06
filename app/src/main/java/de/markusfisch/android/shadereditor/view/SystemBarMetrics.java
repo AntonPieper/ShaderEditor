@@ -7,6 +7,7 @@ import android.os.Build;
 import android.util.TypedValue;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewStub;
 import android.view.WindowManager;
 
 import androidx.activity.EdgeToEdge;
@@ -118,6 +119,14 @@ public class SystemBarMetrics {
 
 			return insets;
 		});
+		// Find and the conflict bar are made later than the insets that
+		// pad them came.
+		for (int id : new int[]{R.id.find_bar_stub, R.id.conflict_bar_stub}) {
+			if (mainLayout.findViewById(id) instanceof ViewStub stub) {
+				stub.setOnInflateListener((s, bar) ->
+						ViewCompat.requestApplyInsets(mainLayout));
+			}
+		}
 	}
 
 	/**
