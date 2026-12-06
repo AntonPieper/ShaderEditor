@@ -68,6 +68,8 @@ public class FindBar extends LinearLayout {
 	private static final String REPLACING = "find_replacing";
 	private static final String REPLACEMENT = "find_replacement";
 	private static final String TYPING_REPLACEMENT = "find_typing_replacement";
+	private static final String REPLACEMENT_START = "find_replacement_start";
+	private static final String REPLACEMENT_END = "find_replacement_end";
 	// The lines the main thread reads per keystroke for the match to
 	// show at once: about a few screens. Further on, the count finds it.
 	private static final int MAIN_LINES = 200;
@@ -261,6 +263,8 @@ public class FindBar extends LinearLayout {
 			state.putBoolean(REPLACING, this.state.replacing());
 			state.putString(REPLACEMENT, replacement.getText().toString());
 			state.putBoolean(TYPING_REPLACEMENT, replacement.hasFocus());
+			state.putInt(REPLACEMENT_START, replacement.getSelectionStart());
+			state.putInt(REPLACEMENT_END, replacement.getSelectionEnd());
 		}
 	}
 
@@ -273,26 +277,29 @@ public class FindBar extends LinearLayout {
 		matchCase = state.getBoolean(MATCH_CASE);
 		wholeWord = state.getBoolean(WHOLE_WORD);
 		replacement.setText(state.getString(REPLACEMENT));
+		replacement.setSelection(state.getInt(REPLACEMENT_START),
+				state.getInt(REPLACEMENT_END));
 		// The keyboard comes back in the field that had it.
 		EditText typing = state.getBoolean(TYPING_REPLACEMENT)
 				? replacement
 				: field;
 		open(code, toolbar, state.getString(QUERY, ""), typing);
+		// Open's fade already shows the keyboard for typing.
 		if (state.getBoolean(REPLACING)) {
-			showReplace(typing);
+			startReplacing();
 		}
 	}
 
 	public void showReplace() {
-		showReplace(replacement);
+		startReplacing();
+		post(() -> SoftKeyboard.show(getContext(), replacement));
 	}
 
-	private void showReplace(@NonNull EditText typing) {
+	private void startReplacing() {
 		if (state.open() && !state.replacing()) {
 			set(new State(true, true, state.query(), state.matches(),
 					state.current()));
 		}
-		post(() -> SoftKeyboard.show(getContext(), typing));
 	}
 
 	@Override
