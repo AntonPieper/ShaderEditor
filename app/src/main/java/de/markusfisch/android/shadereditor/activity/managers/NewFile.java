@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import android.content.Context;
+import android.net.Uri;
 import android.os.Handler;
 
 import androidx.annotation.NonNull;
@@ -19,6 +20,7 @@ import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectParseResult;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
+import de.markusfisch.android.shadereditor.project.SafProjects;
 import de.markusfisch.android.shadereditor.resource.Resources;
 import de.markusfisch.android.shadereditor.widget.NewSheet;
 
@@ -71,6 +73,8 @@ final class NewFile {
 	private String key;
 	@Nullable
 	private ProjectPath folder;
+	@Nullable
+	private Uri start;
 	// Counts the folders asked for; an answer for one before is void.
 	private int asked;
 	private boolean destroyed;
@@ -127,6 +131,7 @@ final class NewFile {
 		release();
 		this.key = key;
 		this.folder = folder;
+		start = null;
 		int ask = ++asked;
 		holds.look(key, opened -> {
 			OpenProject looked = opened.project();
@@ -140,6 +145,12 @@ final class NewFile {
 			project = looked;
 			readNames(ask, looked);
 		});
+	}
+
+	/** Where the picker starts to change the folder, if known. */
+	@Nullable
+	Uri start() {
+		return start;
 	}
 
 	void create(@NonNull NewSheet.Kind kind, @NonNull String name) {
@@ -326,11 +337,15 @@ final class NewFile {
 
 	private void readNames(int ask, @NonNull OpenProject looked) {
 		ProjectPath in = folder;
+		String at = key;
 		try {
 			listings.execute(() -> {
 				OpenProject.Folder items = looked.list(in);
 				boolean creates = looked.offers(in).create();
-				handler.post(() -> named(ask, looked, in, items, creates));
+				Uri from = SafProjects.start(context,
+						holds.projects().sessions().locator(at), in);
+				handler.post(() -> named(ask, looked, in, from, items,
+						creates));
 			});
 		} catch (RejectedExecutionException e) {
 			// Closed.
@@ -338,11 +353,13 @@ final class NewFile {
 	}
 
 	private void named(int ask, @NonNull OpenProject looked,
-			@Nullable ProjectPath in, @NonNull OpenProject.Folder items,
-			boolean creates) {
+			@Nullable ProjectPath in, @Nullable Uri from,
+			@NonNull OpenProject.Folder items, boolean creates) {
 		if (ask != asked || sheet == null) {
 			return;
-		} else if (items.problem() != null) {
+		}
+		start = from;
+		if (items.problem() != null) {
 			sheet.fail(items.problem());
 			return;
 		} else if (!creates) {

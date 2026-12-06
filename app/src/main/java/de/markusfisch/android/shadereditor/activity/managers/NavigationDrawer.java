@@ -935,6 +935,14 @@ public class NavigationDrawer implements ShaderList {
 
 	// The picker starts where what is chosen again was, if it can.
 	private void pick(boolean folder, @Nullable Uri was) {
+		pick(folder ? pickFolder : pickFile, folder, folder && was != null
+				? SafProjects.folderDocument(was)
+				: was);
+	}
+
+	// The picker starts at the document start, if it can.
+	private void pick(@NonNull ActivityResultLauncher<Intent> launcher,
+			boolean folder, @Nullable Uri start) {
 		Intent intent = new Intent(folder
 				? Intent.ACTION_OPEN_DOCUMENT_TREE
 				: Intent.ACTION_OPEN_DOCUMENT)
@@ -944,14 +952,11 @@ public class NavigationDrawer implements ShaderList {
 		if (!folder) {
 			intent.addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
 		}
-		if (was != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-			intent.putExtra(DocumentsContract.EXTRA_INITIAL_URI, folder
-					? DocumentsContract.buildDocumentUriUsingTree(was,
-					DocumentsContract.getTreeDocumentId(was))
-					: was);
+		if (start != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+			intent.putExtra(DocumentsContract.EXTRA_INITIAL_URI, start);
 		}
 		try {
-			(folder ? pickFolder : pickFile).launch(intent);
+			launcher.launch(intent);
 		} catch (ActivityNotFoundException e) {
 			Message.show(activity, R.string.nav_cannot_pick);
 		}
@@ -1316,15 +1321,7 @@ public class NavigationDrawer implements ShaderList {
 
 			@Override
 			public void onChangeLocation() {
-				try {
-					pickLocation.launch(new Intent(
-							Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(
-							Intent.FLAG_GRANT_READ_URI_PERMISSION |
-									Intent.FLAG_GRANT_WRITE_URI_PERMISSION |
-									Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION));
-				} catch (ActivityNotFoundException e) {
-					Message.show(activity, R.string.nav_cannot_pick);
-				}
+				pick(pickLocation, true, newFile.start());
 			}
 
 			@Override

@@ -59,6 +59,27 @@ public class ProviderDocumentsTest {
 	}
 
 	@Test
+	public void namesTheIdOfAFolderInsideTheRoot() throws IOException {
+		File shaders = new File(root, "Shaders");
+		put(shaders, "wave/main.frag");
+		ProjectPath wave = ProjectPath.parse("wave").value();
+		assertEquals(ProviderDocuments.ROOT,
+				ProviderDocuments.id(root, root, null));
+		assertEquals("root/lib", ProviderDocuments.id(root,
+				new File(root, "lib"), null));
+		assertEquals("root/Shaders/wave",
+				ProviderDocuments.id(root, shaders, wave));
+		assertEquals(new File(shaders, "wave").getCanonicalFile(),
+				documents.file(ProviderDocuments.id(root, shaders, wave)));
+		// Neither beside the root nor a name that only begins like it.
+		assertEquals(null, ProviderDocuments.id(root,
+				new File(data, "files/drafts"), null));
+		File twin = new File(data, "files/user-files2");
+		assertTrue(twin.mkdirs());
+		assertEquals(null, ProviderDocuments.id(root, twin, null));
+	}
+
+	@Test
 	public void refusesHostileIds() throws IOException {
 		List<String> hostile = new ArrayList<>(Arrays.asList(
 				null,

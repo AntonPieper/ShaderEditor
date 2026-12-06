@@ -36,6 +36,17 @@ public final class ProviderDocuments {
 		return id.substring(0, id.lastIndexOf('/'));
 	}
 
+	// Of folder of dir, dir itself when null; null when dir is not in
+	// root. Reads the disk.
+	public static String id(File root, File dir, ProjectPath folder)
+			throws IOException {
+		String base = root.getCanonicalPath() + File.separator;
+		String rest = dir.getCanonicalPath() + File.separator +
+				(folder != null ? folder + "/" : "");
+		return !rest.startsWith(base) ? null : rest.equals(base) ? ROOT
+				: PREFIX + rest.substring(base.length(), rest.length() - 1);
+	}
+
 	// Inside the root.
 	public File file(String id) throws FileNotFoundException {
 		ProjectPath path = path(id);
