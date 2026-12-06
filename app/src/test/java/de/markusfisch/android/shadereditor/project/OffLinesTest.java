@@ -172,9 +172,10 @@ public class OffLinesTest {
 				? new ProjectFiles.Content(
 						text.getBytes(StandardCharsets.UTF_8), "edited")
 				: files.read(p);
-		List<RenderPlan.Program> programs = Preparation.prepare(edited, entry,
-				ProjectLimits.DEFAULT, BuiltinNames.ALL).offLinesOf(edited,
-				entry, ProjectLimits.DEFAULT, BuiltinNames.ALL);
+		List<RenderPlan.Program> programs = OpenProject.offLinesOf(
+				Preparation.prepare(edited, entry, ProjectLimits.DEFAULT,
+						BuiltinNames.ALL), edited, entry, ProjectLimits.DEFAULT,
+				BuiltinNames.ALL);
 		return programs == null ? List.of()
 				: BuiltTrees.of(programs, null).off(path, gles);
 	}

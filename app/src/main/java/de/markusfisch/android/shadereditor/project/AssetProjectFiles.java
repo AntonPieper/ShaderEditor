@@ -14,7 +14,7 @@ import java.util.List;
  * lies under one folder of its assets. It is read-only, and its bytes
  * change only with the app, so it needs no grant and is never stale.
  */
-public final class AssetProjectFiles implements ProjectFiles {
+public final class AssetProjectFiles implements ProjectStore {
 	/** Reads the app's assets, as {@link AssetManager} does. */
 	public interface Assets {
 		/** Open the file at path; throw when there is none. */
@@ -102,7 +102,7 @@ public final class AssetProjectFiles implements ProjectFiles {
 			}
 			return new Entries(entries);
 		} catch (IOException e) {
-			return new Failed(SafProjectFiles.reason(e, e.getMessage()));
+			return new Unlisted(SafProjectFiles.reason(e, e.getMessage()));
 		}
 	}
 

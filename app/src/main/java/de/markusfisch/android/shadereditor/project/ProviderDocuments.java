@@ -113,16 +113,16 @@ public final class ProviderDocuments {
 		String id = child(parentId, name);
 		for (int i = 1; ; ++i) {
 			ProjectPath path = path(id);
-			ProjectFiles.Change change = folder
+			ProjectStore.Change change = folder
 					? files.createFolder(path)
 					: files.write(path, new byte[0], null);
-			if (change instanceof ProjectFiles.Done) {
+			if (change instanceof ProjectStore.Done) {
 				return id;
 			}
-			ProjectFiles.Refused refused = (ProjectFiles.Refused) change;
+			ProjectStore.Refused refused = (ProjectStore.Refused) change;
 			if (i >= NUMBERED_NAMES || (refused.refusal() !=
-					ProjectFiles.Refusal.EXISTS && refused.refusal() !=
-					ProjectFiles.Refusal.CONFLICT)) {
+					ProjectStore.Refusal.EXISTS && refused.refusal() !=
+					ProjectStore.Refusal.CONFLICT)) {
 				throw refused(id, refused.reason());
 			}
 			id = child(parentId, numbered(name, i, folder));
@@ -195,9 +195,9 @@ public final class ProviderDocuments {
 		throw refused(id, "it is outside the user files");
 	}
 
-	private static void check(String id, ProjectFiles.Change change)
+	private static void check(String id, ProjectStore.Change change)
 			throws FileNotFoundException {
-		if (change instanceof ProjectFiles.Refused refused) {
+		if (change instanceof ProjectStore.Refused refused) {
 			throw refused(id, refused.reason());
 		}
 	}

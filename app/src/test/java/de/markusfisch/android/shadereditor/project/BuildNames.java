@@ -11,7 +11,8 @@ public final class BuildNames {
 
 	/** The files a text names, as the build reads them. */
 	public static List<ProjectPath> named(ProjectPath file, String text) {
-		return Glsl.named(file, Text.of(text));
+		return EditorLanguage.named(ShaderLanguage.GLSL, file,
+				Text.of(text));
 	}
 
 	/** The generated text of DirectiveCases for this seed. */

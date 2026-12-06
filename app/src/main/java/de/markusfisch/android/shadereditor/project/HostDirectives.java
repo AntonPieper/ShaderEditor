@@ -14,18 +14,13 @@ import de.markusfisch.android.shadereditor.project.HostDirective.Target;
 import de.markusfisch.android.shadereditor.project.HostDirective.TextureKind;
 
 /**
- * The host directives of one assembled pass file: {@code #pragma se
- * input} and {@code #pragma se target}. Their lines are blanked in
- * {@code lines} so the GLSL compiler never sees them while line numbers
- * and the source map stay valid. A null option was not written.
+ * The host directives of one assembled pass file. Their lines are blanked
+ * in lines so the compiler never sees them while line numbers and the
+ * source map stay valid. A null option was not written.
  *
- * @param lines       assembled lines with host directives blanked
- * @param sourceMap   the origin of every line
- * @param inputs      inputs attached to their declarations, in order
- * @param target      the target directive, or null when there is none
- * @param references  paths named by directives that are neither in
- *                    inputs nor the target because they are invalid;
- *                    they are still dependencies
+ * @param inputs      attached to their declarations, in order
+ * @param references  paths that invalid directives name: not in inputs
+ *                    nor the target, and still files the build depends on
  * @param diagnostics assembly diagnostics followed by directive ones
  */
 public record HostDirectives(
@@ -60,11 +55,6 @@ public record HostDirectives(
 		diagnostics = List.copyOf(diagnostics);
 	}
 
-	/**
-	 * Parse the host directives of an assembled pass file. Of the
-	 * engine's builtins, an input with a path cannot use one, and an
-	 * input without a path must name a sampler and declare its type.
-	 */
 	public static HostDirectives parse(
 			SourceAssembly assembly,
 			Builtins builtins) {
@@ -81,7 +71,6 @@ public record HostDirectives(
 		return lines.isEmpty() ? "" : String.join("\n", lines) + "\n";
 	}
 
-	/** Return the GLSL type a texture read as kind is declared with. */
 	static String keyword(TextureKind kind) {
 		for (Map.Entry<String, TextureKind> type : SAMPLER_TYPES.entrySet()) {
 			if (type.getValue() == kind) {

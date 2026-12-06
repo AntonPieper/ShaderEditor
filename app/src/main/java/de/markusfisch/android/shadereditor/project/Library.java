@@ -457,7 +457,7 @@ public final class Library {
 		if (barrier != null) {
 			return new Created(null, barrier);
 		}
-		ProjectFiles files = files();
+		ProjectStore files = files();
 		Template template;
 		try {
 			template = template(files);
@@ -494,7 +494,7 @@ public final class Library {
 					(Document.MAX_BYTES >> 20) + " MiB, the most text a " +
 					"file may hold");
 		}
-		ProjectFiles files = files();
+		ProjectStore files = files();
 		String problem = dependencies(files, converted);
 		if (problem != null) {
 			return new Created(null, problem);
@@ -526,12 +526,12 @@ public final class Library {
 		if (barrier != null) {
 			return new Created(null, barrier);
 		}
-		ProjectFiles files = files();
-		if (!(files.list(null) instanceof ProjectFiles.Entries entries)) {
+		ProjectStore files = files();
+		if (!(files.list(null) instanceof ProjectStore.Entries entries)) {
 			return new Created(null, "the library cannot be listed");
 		}
 		List<String> names = new ArrayList<>();
-		for (ProjectFiles.Entry listed : entries.entries()) {
+		for (ProjectStore.Entry listed : entries.entries()) {
 			names.add(listed.name());
 		}
 		String folder = new Naming(names).unused(
@@ -551,7 +551,7 @@ public final class Library {
 		for (Map.Entry<ProjectPath, String> text : placed.entrySet()) {
 			if (copy.write(text.getKey(), text.getValue().getBytes(
 					StandardCharsets.UTF_8), null)
-					instanceof ProjectFiles.Refused refused) {
+					instanceof ProjectStore.Refused refused) {
 				String left = copy.undo();
 				return new Created(null, text.getKey() +
 						" cannot be written: " + refused.reason() +
@@ -575,13 +575,13 @@ public final class Library {
 	 */
 	Map<ProjectPath, ProjectPath> places(ProjectPath entry,
 			Collection<ProjectPath> paths) {
-		ProjectFiles files = files();
-		ProjectFiles.Listing listing = files.list(null);
-		if (!(listing instanceof ProjectFiles.Entries entries)) {
+		ProjectStore files = files();
+		ProjectStore.Listing listing = files.list(null);
+		if (!(listing instanceof ProjectStore.Entries entries)) {
 			return null;
 		}
 		List<String> names = new ArrayList<>();
-		for (ProjectFiles.Entry listed : entries.entries()) {
+		for (ProjectStore.Entry listed : entries.entries()) {
 			names.add(listed.name());
 		}
 		Naming naming = new Naming(names);
@@ -640,15 +640,15 @@ public final class Library {
 	}
 
 	/** A copy into the library, as {@link #copy} makes it. */
-	static final class Copy implements ProjectFiles {
-		private final ProjectFiles files;
+	static final class Copy implements ProjectStore {
+		private final ProjectStore files;
 		private final Map<ProjectPath, ProjectPath> places;
 		private final List<ProjectPath> copied =
 				Collections.synchronizedList(new ArrayList<>());
 		private final List<ProjectPath> kept =
 				Collections.synchronizedList(new ArrayList<>());
 
-		private Copy(ProjectFiles files, Map<ProjectPath, ProjectPath> places) {
+		private Copy(ProjectStore files, Map<ProjectPath, ProjectPath> places) {
 			this.files = files;
 			this.places = places;
 		}
@@ -722,8 +722,8 @@ public final class Library {
 		}
 
 		private boolean isEmpty(ProjectPath folder) {
-			ProjectFiles.Listing listing = files.list(folder);
-			return listing instanceof ProjectFiles.Entries entries &&
+			ProjectStore.Listing listing = files.list(folder);
+			return listing instanceof ProjectStore.Entries entries &&
 					entries.entries().isEmpty();
 		}
 	}
@@ -735,17 +735,17 @@ public final class Library {
 
 	// Write bytes to an unused name of stem in the root; a name another
 	// writer took meanwhile is passed over.
-	private static Created write(ProjectFiles files, String stem,
+	private static Created write(ProjectStore files, String stem,
 			byte[] bytes, Dress dress) {
-		ProjectFiles.Listing listing = files.list(null);
-		if (!(listing instanceof ProjectFiles.Entries entries)) {
+		ProjectStore.Listing listing = files.list(null);
+		if (!(listing instanceof ProjectStore.Entries entries)) {
 			return new Created(null, "the library cannot be listed" +
-					(listing instanceof ProjectFiles.Failed failed
+					(listing instanceof ProjectStore.Unlisted failed
 							? ": " + failed.reason()
 							: ""));
 		}
 		List<String> names = new ArrayList<>();
-		for (ProjectFiles.Entry entry : entries.entries()) {
+		for (ProjectStore.Entry entry : entries.entries()) {
 			names.add(entry.name());
 		}
 		Naming naming = new Naming(names);
@@ -755,13 +755,13 @@ public final class Library {
 			if (!path.isSuccess()) {
 				return new Created(null, name + " is not a file name");
 			}
-			ProjectFiles.Change change = files.write(path.value(), bytes,
+			ProjectStore.Change change = files.write(path.value(), bytes,
 					null);
-			if (change instanceof ProjectFiles.Done) {
+			if (change instanceof ProjectStore.Done) {
 				return new Created(path.value(), dress.of(path.value()));
-			} else if (!exists((ProjectFiles.Refused) change)) {
+			} else if (!exists((ProjectStore.Refused) change)) {
 				return new Created(null, name + " cannot be written: " +
-						((ProjectFiles.Refused) change).reason());
+						((ProjectStore.Refused) change).reason());
 			}
 			naming.take(name);
 		}
@@ -769,7 +769,7 @@ public final class Library {
 	}
 
 	// The textures and generated files the converted shader reads.
-	private static String dependencies(ProjectFiles files,
+	private static String dependencies(ProjectStore files,
 			LibraryMove.Converted converted) {
 		LegacyShaderConverter.Result conversion = converted.conversion();
 		for (Map.Entry<ProjectPath, String> file :
@@ -800,10 +800,10 @@ public final class Library {
 	}
 
 	// One that is there with these bytes is used; another stays.
-	private static String dependency(ProjectFiles files, ProjectPath path,
+	private static String dependency(ProjectStore files, ProjectPath path,
 			byte[] bytes) {
-		ProjectFiles.Change change = files.write(path, bytes, null);
-		if (!(change instanceof ProjectFiles.Refused refused)) {
+		ProjectStore.Change change = files.write(path, bytes, null);
+		if (!(change instanceof ProjectStore.Refused refused)) {
 			return null;
 		} else if (!exists(refused)) {
 			return path + " cannot be written: " + refused.reason();
@@ -815,9 +815,9 @@ public final class Library {
 						"reads; rename it and try again";
 	}
 
-	private static boolean exists(ProjectFiles.Refused refused) {
-		return refused.refusal() == ProjectFiles.Refusal.EXISTS ||
-				refused.refusal() == ProjectFiles.Refusal.CONFLICT;
+	private static boolean exists(ProjectStore.Refused refused) {
+		return refused.refusal() == ProjectStore.Refusal.EXISTS ||
+				refused.refusal() == ProjectStore.Refusal.CONFLICT;
 	}
 
 	/**

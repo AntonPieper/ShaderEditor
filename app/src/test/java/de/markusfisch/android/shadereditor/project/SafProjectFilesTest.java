@@ -16,9 +16,10 @@ import java.util.Set;
 import java.util.TreeSet;
 
 import de.markusfisch.android.shadereditor.project.ProjectFiles.Content;
-import de.markusfisch.android.shadereditor.project.ProjectFiles.Entries;
-import de.markusfisch.android.shadereditor.project.ProjectFiles.Entry;
 import de.markusfisch.android.shadereditor.project.ProjectFiles.Failed;
+import de.markusfisch.android.shadereditor.project.ProjectStore.Entries;
+import de.markusfisch.android.shadereditor.project.ProjectStore.Entry;
+import de.markusfisch.android.shadereditor.project.ProjectStore.Unlisted;
 
 public class SafProjectFilesTest {
 	// An e with acute accent, composed and decomposed.
@@ -59,11 +60,11 @@ public class SafProjectFilesTest {
 		SafProjectFiles writable = new SafProjectFiles(documents,
 				documents.root.id, true);
 
-		ProjectFiles.Change change = writable.write(path("big.glsl"),
+		ProjectStore.Change change = writable.write(path("big.glsl"),
 				new byte[]{'x'}, "sha256:any");
 
-		assertEquals(ProjectFiles.Refusal.CONFLICT,
-				((ProjectFiles.Refused) change).refusal());
+		assertEquals(ProjectStore.Refusal.CONFLICT,
+				((ProjectStore.Refused) change).refusal());
 	}
 
 	@Test
@@ -163,7 +164,7 @@ public class SafProjectFilesTest {
 				names(null));
 		assertEquals(Set.of("noise.png"), names("assets"));
 		assertNull(files.list(path("missing")));
-		assertEquals(new Failed("it is not a folder"),
+		assertEquals(new Unlisted("it is not a folder"),
 				files.list(path("main.frag")));
 		assertFalse(ProjectPath.parse(".git/config").isSuccess());
 	}
@@ -217,7 +218,8 @@ public class SafProjectFilesTest {
 		documents.failure = new SecurityException("revoked");
 		Failed lost = new Failed(SafProjectFiles.LOST_FOLDER);
 		assertEquals(lost, files.read(path("main.frag")));
-		assertEquals(lost, files.list(null));
+		assertEquals(new Unlisted(SafProjectFiles.LOST_FOLDER),
+				files.list(null));
 		assertEquals(SafProjectFiles.LOST_FOLDER, files.check());
 	}
 
@@ -229,7 +231,8 @@ public class SafProjectFilesTest {
 		documents.nodes.remove(documents.root.id);
 		Failed gone = new Failed("it is no longer available");
 		assertEquals(gone, files.read(path("main.frag")));
-		assertEquals(gone, files.list(null));
+		assertEquals(new Unlisted("it is no longer available"),
+				files.list(null));
 		assertEquals("it is no longer available", files.check());
 		documents.failure = new FileNotFoundException("doc1");
 		assertEquals(gone, files.read(path("main.frag")));
@@ -238,12 +241,12 @@ public class SafProjectFilesTest {
 	@Test
 	public void providerExceptionsFail() {
 		documents.failure = new IOException("disk");
-		assertEquals(new Failed("I/O error: disk"), files.list(null));
+		assertEquals(new Unlisted("I/O error: disk"), files.list(null));
 		documents.failure = new IllegalStateException("crashed");
 		assertEquals(new Failed("the storage failed: crashed"),
 				files.read(path("main.frag")));
 		documents.failure = new UnsupportedOperationException();
-		assertEquals(new Failed("the storage failed"), files.list(null));
+		assertEquals(new Unlisted("the storage failed"), files.list(null));
 	}
 
 	@Test

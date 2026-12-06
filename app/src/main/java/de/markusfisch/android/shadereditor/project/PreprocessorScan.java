@@ -10,22 +10,20 @@ import de.markusfisch.android.shadereditor.tree.RawLine;
 
 /**
  * The preprocessor structure of GLSL text, one physical line at a time.
- * Text inside comments is ignored: {@code code} holds the lines with
- * every comment replaced by spaces. Conditions are not evaluated and
- * macros are not expanded. {@code openComments} tells for every line
- * whether a block comment is still open at its end.
+ * Conditions are not evaluated and macros not expanded. code holds the
+ * lines with every comment replaced by spaces; openComments tells for each
+ * line whether a block comment is still open at its end.
  *
  * Comments and directive lines are those of the tree's lexer
  * ({@link RawLine}), so the build reads a file as the editor does: a
- * backslash at the end of a line joins the next line to it, where a "#"
- * starts no directive; a block comment that spans lines does not end a
- * directive; no comment starts in the rest of a #pragma (but #pragma se)
- * or an #error; and no comment starts in a quote closed on its line
- * (see the tree's Lexer). GLSL ES 1.00 has no line continuation, but a file says
- * which version it is only on its #version line, after the first comment
- * may already have been read. The rest of a #pragma (but #pragma se)
- * or an #error is no code: {@code code} has spaces there, and keeps its
- * backslashes.
+ * backslash at the end of a line joins the next one, where a "#" starts
+ * no directive; a block comment across lines does not end a directive; no
+ * comment starts in the rest of a #pragma (but #pragma se) or an #error,
+ * nor in a quote closed on its line. GLSL ES 1.00 has no line
+ * continuation, but a file says its version only on its #version line,
+ * after the first comment may have been read. The rest of a #pragma (but
+ * #pragma se) or an #error is no code: code has spaces there, and keeps
+ * its backslashes.
  */
 public record PreprocessorScan(
 		List<String> code,
@@ -48,11 +46,10 @@ public record PreprocessorScan(
 	}
 
 	/**
-	 * A directive on a 1-based line. {@code name} is the directive name
-	 * as written, {@code argument} the rest of the line without comments,
-	 * {@code end} the line it ends on, past every line that a comment or
-	 * a continuation joins to it, and {@code depth} the number of
-	 * conditional blocks around the line.
+	 * A directive on a line from 1. argument is the rest of the line
+	 * without comments; end the line it ends on, past every line a comment
+	 * or a continuation joins to it; depth the number of conditional
+	 * blocks around it.
 	 */
 	public record Directive(
 			Kind kind,
@@ -63,10 +60,7 @@ public record PreprocessorScan(
 			int depth) {
 	}
 
-	/**
-	 * Scan the lines of one file; diagnostics name file, which may be
-	 * null for text that is not a single file.
-	 */
+	// file names the diagnostics; null for text that is not one file.
 	public static PreprocessorScan scan(List<String> lines, ProjectPath file) {
 		return scan(lines, file, true);
 	}
@@ -117,10 +111,8 @@ public record PreprocessorScan(
 				List.copyOf(lexed.openComments), List.copyOf(diagnostics));
 	}
 
-	/**
-	 * text as {@code code} reads it, at the same offsets: what is no
-	 * code blanked, its line ends kept.
-	 */
+	// text as code reads it, at the same offsets: what is no code
+	// blanked, its line ends kept.
 	public static String code(String text) {
 		String[] lines = text.split("\n", -1);
 		List<String> code = scan(Arrays.asList(lines), null).code();

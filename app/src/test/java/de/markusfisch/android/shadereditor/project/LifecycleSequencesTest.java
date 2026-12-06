@@ -406,7 +406,7 @@ public class LifecycleSequencesTest {
 						OpenProject.MAX_BUDGET);
 				for (ProjectPath path : List.of(gone, there)) {
 					store.put(path.toString(), "stored");
-					project.load(path, ProjectFiles.UNKNOWN, problem -> {
+					project.load(path, ProjectStore.UNKNOWN, problem -> {
 					});
 					steps.settle();
 					project.document(path).replace(0, 6,
@@ -445,7 +445,7 @@ public class LifecycleSequencesTest {
 				assertNull(name, opened.unprotected());
 				assertEquals(name, Set.of(gone), opened.missing());
 				for (ProjectPath path : List.of(gone, there)) {
-					opened.load(path, ProjectFiles.UNKNOWN,
+					opened.load(path, ProjectStore.UNKNOWN,
 							Assert::assertNull);
 					steps.settle();
 					assertEquals(name, "typed in " + path,
@@ -470,7 +470,7 @@ public class LifecycleSequencesTest {
 				sessions(files), steps.worker, steps.main,
 				steps.timers, OpenProject.MAX_BUDGET);
 		for (String name : List.of("clean", "mine", "gone", "lost")) {
-			project.load(path(name), ProjectFiles.UNKNOWN, problem -> {
+			project.load(path(name), ProjectStore.UNKNOWN, problem -> {
 			});
 		}
 		steps.settle();
@@ -537,7 +537,7 @@ public class LifecycleSequencesTest {
 				steps.timers, OpenProject.MAX_BUDGET);
 		Set<ProjectPath> gone = new HashSet<>();
 		for (String name : edited) {
-			project.load(path(name), ProjectFiles.UNKNOWN, problem -> {
+			project.load(path(name), ProjectStore.UNKNOWN, problem -> {
 			});
 			steps.settle();
 			project.document(path(name)).replace(0, 6, Text.of("typed"));
@@ -553,7 +553,7 @@ public class LifecycleSequencesTest {
 		assertEquals(gone, project.missing());
 
 		// Another file is shown: no listing shows the three anymore.
-		project.load(path("other"), ProjectFiles.UNKNOWN,
+		project.load(path("other"), ProjectStore.UNKNOWN,
 				problem -> project.show(path("other")));
 		steps.settle();
 		assertEquals(gone, project.missing());
@@ -569,7 +569,7 @@ public class LifecycleSequencesTest {
 		assertEquals(gone, restarted.missing());
 		assertEquals(gone, restarted.conflicts().keySet());
 		for (ProjectPath path : gone) {
-			restarted.load(path, ProjectFiles.UNKNOWN, Assert::assertNull);
+			restarted.load(path, ProjectStore.UNKNOWN, Assert::assertNull);
 			next.settle();
 			assertEquals("typed", restarted.document(path).text()
 					.toString());
@@ -1008,7 +1008,7 @@ public class LifecycleSequencesTest {
 		// Where a journal could not be read the stored text is shown,
 		// and the steps go on from that, as the user may.
 		private void load(ProjectPath path) {
-			project.load(path, ProjectFiles.UNKNOWN,
+			project.load(path, ProjectStore.UNKNOWN,
 					problem -> project.show(path));
 			steps.settle();
 			document = project.document(path);
@@ -1564,7 +1564,7 @@ public class LifecycleSequencesTest {
 					sessions(disk), steps.worker, steps.main, steps.timers,
 					OpenProject.MAX_BUDGET);
 			for (ProjectPath path : List.of(A, B)) {
-				failing.load(path, ProjectFiles.UNKNOWN, problem -> {
+				failing.load(path, ProjectStore.UNKNOWN, problem -> {
 				});
 			}
 			steps.settle();

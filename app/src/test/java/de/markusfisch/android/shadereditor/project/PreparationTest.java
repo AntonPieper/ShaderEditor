@@ -99,11 +99,11 @@ public class PreparationTest {
 		assertTrue(program.text().startsWith("#version 300 es\n\n" +
 				"uniform sampler2D c;\n\n"));
 		assertEquals(9, program.sourceMap().locate(9).line());
-		assertEquals(List.of("shader-project.json", "main.frag",
-				"pass/c.glsl", "pass/d.glsl", "pass/b.glsl", "noise.png"),
-				dependencyPaths(preparation));
-		assertNull(preparation.dependencies().get(0).revision());
-		assertEquals(6, files.reads);
+		assertEquals(List.of(ProjectManifest.FILE, path("main.frag"),
+				path("pass/c.glsl"), path("pass/d.glsl"), path("pass/b.glsl"),
+				path("noise.png")), files.readPaths);
+		assertEquals(List.of("main.frag", "pass/c.glsl", "pass/d.glsl",
+				"pass/b.glsl", "noise.png"), filePaths(preparation));
 	}
 
 	@Test
@@ -224,10 +224,12 @@ public class PreparationTest {
 				.put("shader-project.json", "{\"projectVersion\": 1}"));
 		assertNotNull(preparation.plan());
 		assertTrue(preparation.diagnostics().isEmpty());
-		assertEquals(List.of(
-						new SourceAssembly.Dependency(ProjectManifest.FILE, "r1"),
-						new SourceAssembly.Dependency(path("main.frag"), "r0")),
-				preparation.dependencies());
+		assertEquals(List.of("shader-project.json", "main.frag"),
+				filePaths(preparation));
+		assertEquals("r1",
+				preparation.files().get(ProjectManifest.FILE).revision());
+		assertEquals("r0",
+				preparation.files().get(path("main.frag")).revision());
 	}
 
 	@Test
@@ -261,8 +263,7 @@ public class PreparationTest {
 				.put("main.frag", main)
 				.put("lib.glsl", "float f;\n"));
 		assertTrue(preparation.diagnostics().isEmpty());
-		assertEquals(List.of("shader-project.json", "main.frag"),
-				dependencyPaths(preparation));
+		assertEquals(List.of("main.frag"), filePaths(preparation));
 		assertEquals(main, preparation.plan().programs().get(0).text());
 	}
 
@@ -322,20 +323,21 @@ public class PreparationTest {
 				"projectVersion 2, this app reads version 1"),
 				messages(preparation));
 		assertEquals(List.of("shader-project.json", "main.frag", "a.png"),
-				dependencyPaths(preparation));
+				filePaths(preparation));
 	}
 
 	@Test
 	public void missingManifestEntryIsAnError() {
-		Preparation preparation = prepare(new MemoryProjectFiles()
+		MemoryProjectFiles files = new MemoryProjectFiles()
 				.put("main.frag", MAIN)
-				.put("shader-project.json", "{\"entry\": \"missing.glsl\"}"));
+				.put("shader-project.json", "{\"entry\": \"missing.glsl\"}");
+		Preparation preparation = prepare(files);
 		assertNull(preparation.plan());
 		assertEquals(List.of("ERROR shader-project.json:0 Entry " +
 				"missing.glsl in shader-project.json does not exist"),
 				messages(preparation));
-		assertEquals(List.of("shader-project.json", "main.frag",
-				"missing.glsl"), dependencyPaths(preparation));
+		assertEquals(List.of(ProjectManifest.FILE, path("main.frag"),
+				path("missing.glsl")), files.readPaths);
 		assertNotNull(prepare(new MemoryProjectFiles()
 				.put("main.frag", MAIN)
 				.put("other.glsl", MAIN)
@@ -377,9 +379,8 @@ public class PreparationTest {
 				.put("seed.png", Pictures.png(1)));
 		assertNull(preparation.plan());
 		assertEquals(5, preparation.diagnostics().size());
-		assertEquals(List.of("shader-project.json", "main.frag", "a.png",
-				"b.png", "c.glsl", "lib.glsl", "d.png", "seed.png"),
-				dependencyPaths(preparation));
+		assertEquals(List.of("main.frag", "a.png", "b.png", "c.glsl",
+				"lib.glsl", "d.png", "seed.png"), filePaths(preparation));
 	}
 
 	@Test
@@ -399,8 +400,7 @@ public class PreparationTest {
 						.put("sub/shader-project.json", "nonsense"),
 				path("sub/main.frag"), ProjectLimits.DEFAULT, BuiltinNames.ALL);
 		assertNotNull(preparation.plan());
-		assertEquals(List.of("shader-project.json", "sub/main.frag"),
-				dependencyPaths(preparation));
+		assertEquals(List.of("sub/main.frag"), filePaths(preparation));
 	}
 
 	@Test
@@ -421,8 +421,8 @@ public class PreparationTest {
 				.put("a.png", Pictures.png(1)));
 		assertNull(preparation.plan());
 		assertEquals(1, preparation.diagnostics().size());
-		assertEquals(List.of("shader-project.json", "main.frag", "a.glsl",
-				"lib.glsl", "a.png"), dependencyPaths(preparation));
+		assertEquals(List.of("main.frag", "a.glsl", "lib.glsl", "a.png"),
+				filePaths(preparation));
 	}
 
 	@Test
@@ -438,7 +438,7 @@ public class PreparationTest {
 		Preparation preparation = prepare(files);
 		assertNotNull(preparation.plan());
 		assertEquals(4, files.reads);
-		assertEquals(4, preparation.dependencies().size());
+		assertEquals(3, preparation.files().size());
 	}
 
 	@Test
@@ -507,8 +507,7 @@ public class PreparationTest {
 		// The name says nothing: these two run.
 		assertNotNull(prepare(files, "picture.png").plan());
 		assertNotNull(prepare(files, "notes").plan());
-		assertEquals(List.of("shader-project.json", "notes"),
-				dependencyPaths(prepare(files, "notes")));
+		assertEquals(List.of("notes"), filePaths(prepare(files, "notes")));
 	}
 
 	@Test
@@ -535,9 +534,8 @@ public class PreparationTest {
 		assertEquals(Source.pass(0), main.inputs().get(1).source());
 		assertEquals(NEAREST, main.inputs().get(1).sampling());
 		assertEquals(Source.image(path("seed")), main.initial());
-		assertEquals(List.of("shader-project.json", "main.frag",
-				"texture.frag", "pass.png", "seed"),
-				dependencyPaths(preparation));
+		assertEquals(List.of("main.frag", "texture.frag", "pass.png", "seed"),
+				filePaths(preparation));
 	}
 
 	@Test
@@ -615,10 +613,13 @@ public class PreparationTest {
 				.put("lib.glsl", "float x;\n")
 				.put("pass.glsl", MAIN)
 				.put("noise.png", Pictures.png(1));
-		ProjectFiles failing = path -> path.equals(ProjectManifest.FILE) ||
-				path.getFileName().equals("main.frag")
-				? files.read(path)
-				: new ProjectFiles.Failed("permission lost");
+		ProjectFiles failing = path -> {
+			ProjectFiles.Read read = files.read(path);
+			return path.equals(ProjectManifest.FILE) ||
+					path.getFileName().equals("main.frag")
+					? read
+					: new ProjectFiles.Failed("permission lost");
+		};
 		Preparation preparation = Preparation.prepare(failing,
 				path("main.frag"), ProjectLimits.DEFAULT, BuiltinNames.ALL);
 		assertNull(preparation.plan());
@@ -627,8 +628,9 @@ public class PreparationTest {
 				"ERROR main.frag:2 Could not read pass.glsl: permission lost",
 				"ERROR main.frag:4 Could not read noise.png: permission lost"),
 				messages(preparation));
-		assertEquals(List.of("shader-project.json", "main.frag", "lib.glsl",
-				"pass.glsl", "noise.png"), dependencyPaths(preparation));
+		assertEquals(List.of(ProjectManifest.FILE, path("main.frag"),
+				path("lib.glsl"), path("pass.glsl"), path("noise.png")),
+				files.readPaths);
 		assertEquals(List.of("ERROR shader-project.json:0 Could not read " +
 						"shader-project.json: permission lost",
 				"ERROR main.frag:0 Could not read main.frag: permission lost"),
@@ -755,10 +757,9 @@ public class PreparationTest {
 		assertNotNull(expected.plan());
 		assertEquals(messages(expected), messages(actual));
 		assertEquals(expected.plan(), actual.plan());
-		assertEquals(dependencyPaths(expected), dependencyPaths(actual));
 		assertEquals(List.of("shader-project.json", "main.frag",
 				"lib/common.glsl", "passes/blur.glsl",
-				"textures/caf\u00e9.png"), dependencyPaths(actual));
+				"textures/caf\u00e9.png"), filePaths(actual));
 		assertEquals(expected.files().keySet(), actual.files().keySet());
 		for (ProjectPath path : expected.files().keySet()) {
 			assertArrayEquals(expected.files().get(path).bytes(),
@@ -797,11 +798,10 @@ public class PreparationTest {
 		return files;
 	}
 
-	private static List<String> dependencyPaths(Preparation preparation) {
+	private static List<String> filePaths(Preparation preparation) {
 		List<String> paths = new ArrayList<>();
-		for (SourceAssembly.Dependency dependency :
-				preparation.dependencies()) {
-			paths.add(dependency.path().toString());
+		for (ProjectPath path : preparation.files().keySet()) {
+			paths.add(path.toString());
 		}
 		return paths;
 	}

@@ -434,7 +434,7 @@ public final class HostCompletion {
 					: name.toLowerCase(Locale.ROOT).endsWith(
 					ShaderLanguage.INCLUDE) ? 0 : 1;
 		}
-		return ShaderLanguage.namesShader(name) ? 0 : picture ? 1 : -1;
+		return Naming.namesShader(name) ? 0 : picture ? 1 : -1;
 	}
 
 	private static Offer options(String line, int column, Token at,

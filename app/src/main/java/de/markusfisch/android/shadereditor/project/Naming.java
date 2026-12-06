@@ -33,6 +33,17 @@ public final class Naming {
 
 	private final Set<String> taken = new HashSet<>();
 
+	/**
+	 * Return whether a file named name is, by its name alone, a shader
+	 * that runs of its own: named as GLSL, and not as code that is
+	 * meant to be included. For a count or a guess, never for what runs.
+	 */
+	public static boolean namesShader(String name) {
+		return ShaderLanguage.listed(name) == ShaderLanguage.GLSL &&
+				!name.toLowerCase(Locale.ROOT).endsWith(
+						ShaderLanguage.INCLUDE);
+	}
+
 	/** @param names the names in the folder now */
 	public Naming(Iterable<String> names) {
 		for (String name : names) {

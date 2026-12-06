@@ -37,27 +37,19 @@ import de.markusfisch.android.shadereditor.tree.OneText.Why;
  * sampling, and {@code backbuffer} settings also scale the output.
  */
 public final class LegacyShaderConverter {
-	/** Where the converted shader is. */
 	public static final ProjectPath SHADER = path("main.frag");
-	/**
-	 * How a sampler that reads no image gets one in the old conventions,
-	 * formatted with its name.
-	 */
+	// Formatted with a sampler's name: how it gets an image in the old
+	// conventions.
 	public static final String ADD_TEXTURE = "add a texture named %s";
 
-	/**
-	 * A library texture: whether it is stored as a cubemap atlas, and
-	 * its stored size in pixels.
-	 */
+	/** atlas: stored as a cubemap atlas; the size is as stored. */
 	public record LibraryTexture(boolean atlas, int width, int height) {
 	}
 
-	/** The textures of the library, by name. */
 	public interface Library {
-		/** Return the texture with this name, or null. */
 		LibraryTexture find(String name);
 
-		/** Return the texture with this row id, or null. */
+		// By its row id.
 		default LibraryTexture find(long id) {
 			return null;
 		}
@@ -253,10 +245,7 @@ public final class LegacyShaderConverter {
 		files.put(SHADER, "");
 	}
 
-	/**
-	 * Convert the text of a database shader. reserved are the names of
-	 * the builtin uniforms, which an input cannot take.
-	 */
+	// reserved: the builtin uniforms' names, which an input cannot take.
 	public static Result convert(String text, Library library,
 			Set<String> reserved) {
 		text = text.replace("\r\n", "\n").replace('\r', '\n');

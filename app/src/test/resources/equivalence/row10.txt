@@ -1,0 +1,13 @@
+==== input
+precision mediump float;
+uniform vec2 resolution;
+uniform sampler2D backbuffer;///min:l;mag:n;s:c;t:c;
+void main(){gl_FragColor=vec4(0.0);}
+==== bindings
+backbuffer FLAT l n c c
+==== glsl
+#define SHADER_EDITOR 1
+precision mediump float;
+uniform vec2 resolution;
+uniform sampler2D backbuffer;///min:l;mag:n;s:c;t:c;
+void main(){gl_FragColor=vec4(0.0);}

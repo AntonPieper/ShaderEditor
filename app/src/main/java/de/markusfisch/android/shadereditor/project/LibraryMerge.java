@@ -148,7 +148,7 @@ final class LibraryMerge {
 	private void file(Staged staged) throws Refused {
 		ProjectPath path = staged.path();
 		File found = find(path);
-		boolean shader = ShaderLanguage.namesShader(path.getFileName());
+		boolean shader = Naming.namesShader(path.getFileName());
 		if (found != null && found.isFile() && same(found, staged.file())) {
 			++there;
 			return;
@@ -228,9 +228,9 @@ final class LibraryMerge {
 		}
 	}
 
-	private static void check(ProjectFiles.Change change, ProjectPath path)
+	private static void check(ProjectStore.Change change, ProjectPath path)
 			throws Refused {
-		if (change instanceof ProjectFiles.Refused refused) {
+		if (change instanceof ProjectStore.Refused refused) {
 			throw new Refused(path + " cannot be written: " +
 					refused.reason());
 		}
@@ -252,14 +252,14 @@ final class LibraryMerge {
 	private String undo() {
 		List<ProjectPath> left = new ArrayList<>();
 		for (int i = made.size(); i-- > 0; ) {
-			if (files.delete(made.get(i)) instanceof ProjectFiles.Refused) {
+			if (files.delete(made.get(i)) instanceof ProjectStore.Refused) {
 				left.add(made.get(i));
 			}
 		}
 		// Deepest first; one that holds something else now stays.
 		for (int i = folders.size(); i-- > 0; ) {
 			if (files.list(folders.get(i)) instanceof
-					ProjectFiles.Entries entries &&
+					ProjectStore.Entries entries &&
 					entries.entries().isEmpty()) {
 				files.delete(folders.get(i));
 			}
@@ -269,7 +269,7 @@ final class LibraryMerge {
 
 	private void remove(ProjectPath path) throws Refused {
 		if (find(path) != null &&
-				files.delete(path) instanceof ProjectFiles.Refused refused) {
+				files.delete(path) instanceof ProjectStore.Refused refused) {
 			throw new Refused(path + " cannot be removed: " +
 					refused.reason());
 		}
@@ -344,11 +344,11 @@ final class LibraryMerge {
 		List<String> listed = library.get(folder);
 		if (listed == null) {
 			listed = new ArrayList<>();
-			ProjectFiles.Listing listing = files.list(folder.isEmpty()
+			ProjectStore.Listing listing = files.list(folder.isEmpty()
 					? null
 					: path(folder));
-			if (listing instanceof ProjectFiles.Entries entries) {
-				for (ProjectFiles.Entry entry : entries.entries()) {
+			if (listing instanceof ProjectStore.Entries entries) {
+				for (ProjectStore.Entry entry : entries.entries()) {
 					listed.add(entry.name());
 				}
 			} else if (listing != null) {

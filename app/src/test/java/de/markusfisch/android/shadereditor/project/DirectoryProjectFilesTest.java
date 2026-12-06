@@ -20,15 +20,16 @@ import java.util.Arrays;
 import java.util.Set;
 import java.util.TreeSet;
 
-import de.markusfisch.android.shadereditor.project.ProjectFiles.Change;
 import de.markusfisch.android.shadereditor.project.ProjectFiles.Content;
-import de.markusfisch.android.shadereditor.project.ProjectFiles.Done;
-import de.markusfisch.android.shadereditor.project.ProjectFiles.Entries;
-import de.markusfisch.android.shadereditor.project.ProjectFiles.Entry;
 import de.markusfisch.android.shadereditor.project.ProjectFiles.Failed;
-import de.markusfisch.android.shadereditor.project.ProjectFiles.Offers;
-import de.markusfisch.android.shadereditor.project.ProjectFiles.Refusal;
-import de.markusfisch.android.shadereditor.project.ProjectFiles.Refused;
+import de.markusfisch.android.shadereditor.project.ProjectStore.Change;
+import de.markusfisch.android.shadereditor.project.ProjectStore.Done;
+import de.markusfisch.android.shadereditor.project.ProjectStore.Entries;
+import de.markusfisch.android.shadereditor.project.ProjectStore.Entry;
+import de.markusfisch.android.shadereditor.project.ProjectStore.Offers;
+import de.markusfisch.android.shadereditor.project.ProjectStore.Refusal;
+import de.markusfisch.android.shadereditor.project.ProjectStore.Refused;
+import de.markusfisch.android.shadereditor.project.ProjectStore.Unlisted;
 
 public class DirectoryProjectFilesTest {
 	// "é" composed and decomposed.
@@ -99,7 +100,8 @@ public class DirectoryProjectFilesTest {
 		files = new DirectoryProjectFiles(new File(root, "gone"));
 		assertFailed("the project folder is missing",
 				files.read(path("main.frag")));
-		assertFailed("the project folder is missing", files.list(null));
+		assertEquals(new Unlisted("the project folder is missing"),
+				files.list(null));
 		assertRefused(Refusal.FAILED, files.write(path("main.frag"),
 				bytes("x"), null));
 	}
@@ -134,7 +136,8 @@ public class DirectoryProjectFilesTest {
 		assertEquals(Set.of("main.frag", "assets/", ".git/"), names(null));
 		assertEquals(Set.of("noise.png"), names("assets"));
 		assertNull(files.list(path("missing")));
-		assertFailed("it is not a folder", files.list(path("main.frag")));
+		assertEquals(new Unlisted("it is not a folder"),
+				files.list(path("main.frag")));
 		assertFalse(ProjectPath.parse(".git/config").isSuccess());
 	}
 
@@ -148,7 +151,7 @@ public class DirectoryProjectFilesTest {
 
 		assertEquals(Set.of(new Entry("main.frag", false, 14,
 						1_700_000_000_000L),
-				new Entry("lib", true, ProjectFiles.UNKNOWN,
+				new Entry("lib", true, ProjectStore.UNKNOWN,
 						new File(root, "lib").lastModified())),
 				Set.copyOf(entries.entries()));
 	}
@@ -394,7 +397,7 @@ public class DirectoryProjectFilesTest {
 		link("dangling.glsl", new File(outside, "missing.glsl"));
 		assertFailed("secret.glsl is a link", files.read(path("secret.glsl")));
 		assertFailed("out is a link", files.read(path("out/secret.glsl")));
-		assertTrue(files.list(path("out")) instanceof Failed);
+		assertTrue(files.list(path("out")) instanceof ProjectStore.Unlisted);
 		assertFailed("dangling.glsl is a link",
 				files.read(path("dangling.glsl")));
 		assertRefused(Refusal.FAILED, files.write(path("out/new.glsl"),

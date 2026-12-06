@@ -194,7 +194,7 @@ public final class ContentDocumentResolver implements DocumentResolver {
 
 	private static long known(Cursor cursor, int column) {
 		return cursor.isNull(column)
-				? ProjectFiles.UNKNOWN
+				? ProjectStore.UNKNOWN
 				: cursor.getLong(column);
 	}
 

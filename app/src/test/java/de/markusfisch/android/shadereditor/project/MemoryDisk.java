@@ -71,7 +71,7 @@ final class MemoryDisk implements Disk {
 	}
 
 	@Override
-	public void write(File file, ProjectFiles.Source source, boolean append)
+	public void write(File file, ProjectStore.Source source, boolean append)
 			throws IOException {
 		File at = at(file);
 		if (!dirs.contains(at.getParentFile()) || dirs.contains(at)) {
