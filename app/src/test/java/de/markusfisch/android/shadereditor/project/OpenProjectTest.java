@@ -668,6 +668,28 @@ public class OpenProjectTest {
 		assertEquals(List.of(), scope(project, "main.frag").names());
 	}
 
+	// The drawer asks for the pictures under a renamed folder again when
+	// the rename is done: by then they are kept under the new paths.
+	@Test
+	public void aFolderRenameIsDoneOnceItsPicturesFollowed()
+			throws IOException {
+		write("smoke/tex.frag", SHADER);
+		ProjectSessions sessions = new ProjectSessions(sessionsDir);
+		PictureStore store = Previews.store(sessions.folder(id));
+		assertNull(Previews.put(store, path("smoke/tex.frag"), "r1",
+				new byte[]{1}));
+		OpenProject project = OpenProject.open(id,
+				new DirectoryProjectFiles(root), null, null, sessions, worker,
+				main, steps.timers, budget, store.kept());
+		Previews.Picture[] atDone = {null};
+
+		project.rename(path("smoke"), path("smokeR"), moved -> atDone[0] =
+				Previews.of(store).get(path("smokeR/tex.frag")));
+		settle();
+
+		assertNotNull(atDone[0]);
+	}
+
 	// A build, also one for tuning, reads nothing for what files see of
 	// each other: it stays as the last reading left it.
 	@Test

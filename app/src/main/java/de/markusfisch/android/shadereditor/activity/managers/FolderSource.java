@@ -330,6 +330,9 @@ final class FolderSource {
 	 * a rename, showing what was read until then.
 	 */
 	void reread(@NonNull Level level) {
+		// A rename tells this once its pictures followed; the listing at
+		// the rename asked for Running's under the new paths before.
+		asked.clear();
 		String path = path(level);
 		Reading reading = readings.get(path);
 		if (reading == null) {
