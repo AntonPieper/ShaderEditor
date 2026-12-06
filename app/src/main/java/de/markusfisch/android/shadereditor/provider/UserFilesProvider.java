@@ -1,6 +1,5 @@
 package de.markusfisch.android.shadereditor.provider;
 
-import android.annotation.SuppressLint;
 import android.content.Context;
 import android.database.Cursor;
 import android.database.MatrixCursor;
@@ -43,10 +42,8 @@ public class UserFilesProvider extends DocumentsProvider {
 			Root.COLUMN_ROOT_ID,
 			Root.COLUMN_DOCUMENT_ID,
 			Root.COLUMN_TITLE,
-			Root.COLUMN_SUMMARY,
 			Root.COLUMN_FLAGS,
 			Root.COLUMN_ICON,
-			Root.COLUMN_AVAILABLE_BYTES,
 	};
 	private static final String[] DOCUMENT_COLUMNS = {
 			Document.COLUMN_DOCUMENT_ID,
@@ -73,11 +70,8 @@ public class UserFilesProvider extends DocumentsProvider {
 		return true;
 	}
 
-	// getAllocatableBytes() needs API 26.
-	@SuppressLint("UsableSpace")
 	@Override
 	public Cursor queryRoots(String[] projection) {
-		Context context = context();
 		MatrixCursor result = new MatrixCursor(projection != null
 				? projection
 				: ROOT_COLUMNS);
@@ -85,13 +79,9 @@ public class UserFilesProvider extends DocumentsProvider {
 				.add(Root.COLUMN_ROOT_ID, ROOT_ID)
 				.add(Root.COLUMN_DOCUMENT_ID, ProviderDocuments.ROOT)
 				.add(Root.COLUMN_TITLE, TITLE)
-				.add(Root.COLUMN_SUMMARY,
-						context.getString(R.string.user_files_summary))
 				.add(Root.COLUMN_FLAGS, Root.FLAG_SUPPORTS_CREATE |
 						Root.FLAG_SUPPORTS_IS_CHILD | Root.FLAG_LOCAL_ONLY)
-				.add(Root.COLUMN_ICON, R.mipmap.ic_launcher)
-				.add(Root.COLUMN_AVAILABLE_BYTES,
-						context.getFilesDir().getUsableSpace());
+				.add(Root.COLUMN_ICON, R.mipmap.ic_launcher);
 		return result;
 	}
 
