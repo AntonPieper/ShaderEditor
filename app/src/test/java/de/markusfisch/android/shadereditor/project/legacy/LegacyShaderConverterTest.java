@@ -739,7 +739,7 @@ public class LegacyShaderConverterTest {
 				unlocated,
 				diagnostic(ProjectDiagnostic.Severity.WARNING,
 						"Discarded pixels are now opaque black, where they " +
-								"used to keep older content of the output",
+								"may have kept older content of the output",
 						null, 4)), original);
 		assertEquals("raw", result.toOriginal(List.of(new ProjectDiagnostic(
 				ProjectDiagnostic.Severity.ERROR, "message",
@@ -797,8 +797,8 @@ public class LegacyShaderConverterTest {
 		Result result = convert(text);
 		assertEquals(List.of(new ProjectDiagnostic(
 				ProjectDiagnostic.Severity.WARNING,
-				"Discarded pixels are now opaque black, where they used " +
-						"to keep older content of the output", null, 6)),
+				"Discarded pixels are now opaque black, where they may " +
+						"have kept older content of the output", null, 6)),
 				result.diagnostics());
 		assertEquals(NOISE_DEFAULT + "\n" + text, result.shader());
 	}

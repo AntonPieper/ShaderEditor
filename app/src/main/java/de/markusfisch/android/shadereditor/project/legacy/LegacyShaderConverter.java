@@ -868,12 +868,13 @@ public final class LegacyShaderConverter {
 	}
 
 	// The old renderer never cleared, so a discarded pixel kept what
-	// the buffer held two frames earlier.
+	// the buffer held two frames earlier, where the driver kept it: on
+	// an Android 6 emulator it was black there too.
 	private void warnDiscard() {
 		for (int i = 0; i < raw.size(); ++i) {
 			if (DISCARD.matcher(scan.code().get(i)).find()) {
 				warn(i + 1, "Discarded pixels are now opaque black, " +
-						"where they used to keep older content of the " +
+						"where they may have kept older content of the " +
 						"output");
 				return;
 			}
