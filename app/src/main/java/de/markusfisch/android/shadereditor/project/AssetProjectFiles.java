@@ -2,7 +2,6 @@ package de.markusfisch.android.shadereditor.project;
 
 import android.content.res.AssetManager;
 
-import java.io.ByteArrayOutputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
@@ -58,7 +57,7 @@ public final class AssetProjectFiles implements ProjectStore {
 	@Override
 	public Read read(ProjectPath path, long limit) {
 		try (InputStream in = assets.open(asset(path))) {
-			byte[] bytes = bytes(in, limit);
+			byte[] bytes = DirectoryProjectFiles.readBytes(in, -1, limit);
 			return bytes == null
 					? new Failed(TOO_LARGE)
 					: new Content(bytes, SafProjectFiles.revision(bytes));
@@ -72,14 +71,7 @@ public final class AssetProjectFiles implements ProjectStore {
 	@Override
 	public byte[] head(ProjectPath path, int count) {
 		try (InputStream in = assets.open(asset(path))) {
-			ByteArrayOutputStream out = new ByteArrayOutputStream();
-			byte[] buffer = new byte[Math.min(count, 8192)];
-			int n;
-			while (out.size() < count && (n = in.read(buffer, 0,
-					Math.min(buffer.length, count - out.size()))) > 0) {
-				out.write(buffer, 0, n);
-			}
-			return out.toByteArray();
+			return DirectoryProjectFiles.head(in, count);
 		} catch (IOException e) {
 			return null;
 		}
@@ -108,22 +100,5 @@ public final class AssetProjectFiles implements ProjectStore {
 
 	private String asset(ProjectPath path) {
 		return root + "/" + path;
-	}
-
-	// All bytes of in, or null when there are more than limit.
-	private static byte[] bytes(InputStream in, long limit)
-			throws IOException {
-		ByteArrayOutputStream out = new ByteArrayOutputStream();
-		byte[] buffer = new byte[8192];
-		long total = 0;
-		int n;
-		while ((n = in.read(buffer)) > 0) {
-			total += n;
-			if (total > limit) {
-				return null;
-			}
-			out.write(buffer, 0, n);
-		}
-		return out.toByteArray();
 	}
 }
