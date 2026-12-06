@@ -100,7 +100,8 @@ final class PlanPass {
 		var bindings = PlanBindings.of(plan, index, program.getSamplers(),
 				source.code());
 		var uniforms = bindings.declared(program.getUniforms());
-		var warnings = new ArrayList<>(bindings.warnings);
+		var warnings = new ArrayList<>(source.warnings());
+		warnings.addAll(bindings.warnings);
 		var inputs = new HashSet<String>();
 		for (var input : pass.inputs()) {
 			inputs.add(input.uniform());
