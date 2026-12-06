@@ -40,18 +40,12 @@ public final class ContentDocumentResolver implements DocumentResolver {
 		this.document = document;
 	}
 
-	/**
-	 * Resolve the documents of a tree from ACTION_OPEN_DOCUMENT_TREE.
-	 */
 	public static ContentDocumentResolver forTree(ContentResolver resolver,
 			Uri tree) {
 		return new ContentDocumentResolver(resolver, tree, null);
 	}
 
-	/**
-	 * Resolve the one document from ACTION_OPEN_DOCUMENT or an intent.
-	 * Every id names that document.
-	 */
+	// From ACTION_OPEN_DOCUMENT or an intent: every id names that document.
 	public static ContentDocumentResolver forDocument(
 			ContentResolver resolver, Uri document) {
 		return new ContentDocumentResolver(resolver, null, document);
@@ -89,8 +83,8 @@ public final class ContentDocumentResolver implements DocumentResolver {
 
 	@Override
 	public byte[] read(String id, long limit) throws IOException {
-		// As openInputStream opens it, with the length the provider
-		// tells, so a file is read into one array of its size.
+		// As openInputStream opens it, with the length the provider tells, so a
+		// file is read into one array of its size.
 		try (AssetFileDescriptor file = resolver.openAssetFileDescriptor(
 				uri(id), "r");
 				InputStream in = file != null

@@ -8,14 +8,15 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * What the app keeps about the files of the library that a file has
- * no place for: the quality a shader is drawn at, the most frames a
- * second it is drawn at, and the shader new ones are copied from. One small file, replaced whole in one rename.
+ * What the app keeps about the files of the library that a file has no
+ * place for: the quality a shader is drawn at, the most frames a second
+ * it is drawn at, and the shader new ones are copied from. One small
+ * file, replaced whole in one rename.
  * <p>
  * Anyone may read it, off the main thread; a file that cannot be read
  * then shows as the defaults. Only the queue the projects work on
- * changes it, and a change is refused while the file cannot be read,
- * so that what it holds is never written over by less.
+ * changes it, and a change is refused while the file cannot be read, so
+ * that what it holds is never written over by less.
  */
 public final class LibrarySettings {
 	private static final String QUALITY = "quality";
@@ -38,10 +39,10 @@ public final class LibrarySettings {
 		this.gate = gate;
 	}
 
-	/** Return the quality of the shader at path, 1 when none is kept. */
+	// 1 when none is kept.
 	public float quality(ProjectPath path) {
-		// Where it is kept while a rename has not been followed; a
-		// path a file left has nothing kept.
+		// Where it is kept while a rename has not been followed; a path a file
+		// left has nothing kept.
 		ProjectPath stored = following != null
 				? following.stored(path)
 				: path;
@@ -52,10 +53,7 @@ public final class LibrarySettings {
 		}
 	}
 
-	/**
-	 * Return the most frames a second the shader at path is drawn at,
-	 * 0 when none is kept: as fast as the screen.
-	 */
+	// 0 when none is kept: as fast as the screen.
 	public int frameRateLimit(ProjectPath path) {
 		ProjectPath stored = following != null
 				? following.stored(path)
@@ -67,7 +65,7 @@ public final class LibrarySettings {
 		}
 	}
 
-	/** Return the shader new ones are copied from, or null for none. */
+	// Null for none.
 	public ProjectPath template() {
 		try {
 			ProjectPath template = read().template();
@@ -79,7 +77,6 @@ public final class LibrarySettings {
 		}
 	}
 
-	/** What the file holds. */
 	static final class State {
 		private final Map<String, Float> qualities = new LinkedHashMap<>();
 		private final Map<String, Integer> limits = new LinkedHashMap<>();
@@ -95,7 +92,7 @@ public final class LibrarySettings {
 			return quality != null ? quality : 1f;
 		}
 
-		/** Return every quality that is kept, by its path. */
+		// By path.
 		Map<String, Float> qualities() {
 			return qualities;
 		}
@@ -110,27 +107,24 @@ public final class LibrarySettings {
 		}
 	}
 
-	// The shader new ones are copied from is a file of the library's
-	// root. One that went into a folder is not it anymore.
+	// The template is a file of the library's root. One that went into a
+	// folder is not it anymore.
 	private static ProjectPath root(ProjectPath template) {
 		return template != null && template.toString().indexOf('/') < 0
 				? template
 				: null;
 	}
 
-	/**
-	 * Return what the file holds, nothing when there is none.
-	 *
-	 * @throws IOException when it is there and cannot be read
-	 */
+	// Nothing when there is none; throws when it is there and cannot be
+	// read.
 	synchronized State read() throws IOException {
 		State state = new State();
 		byte[] bytes = StateFile.read(file);
 		if (bytes == null) {
 			return state;
 		}
-		// One fact a line, its fields apart by tabs, the path last: a
-		// name holds no tab and no line end.
+		// One fact a line, its fields apart by tabs, the path last: a name holds
+		// no tab and no line end.
 		for (String line : new String(bytes, StandardCharsets.UTF_8)
 				.split("\n")) {
 			String[] fields = line.split("\t", 3);
@@ -157,7 +151,7 @@ public final class LibrarySettings {
 		return state;
 	}
 
-	/** Keep quality for the shader at path. Return whether it is kept. */
+	// Returns whether it is kept.
 	synchronized boolean setQuality(ProjectPath path, float quality) {
 		State state;
 		try {
@@ -173,10 +167,7 @@ public final class LibrarySettings {
 		return write(state);
 	}
 
-	/**
-	 * Keep the most frames a second for the shader at path, none for 0
-	 * or less. Return whether it is kept.
-	 */
+	// None for 0 or less. Returns whether it is kept.
 	synchronized boolean setFrameRateLimit(ProjectPath path, int limit) {
 		State state;
 		try {
@@ -192,10 +183,7 @@ public final class LibrarySettings {
 		return write(state);
 	}
 
-	/**
-	 * Keep path as the shader new ones are copied from, none when null.
-	 * Return whether it is kept.
-	 */
+	// None when null. Returns whether it is kept.
 	synchronized boolean setTemplate(ProjectPath path) {
 		State state;
 		try {
@@ -207,11 +195,8 @@ public final class LibrarySettings {
 		return write(state);
 	}
 
-	/**
-	 * Keep qualities for new files, each by its path, in one write, and
-	 * template as the shader new ones are copied from when none is
-	 * chosen. Return whether that is kept.
-	 */
+	// In one write; template only when none is chosen. Returns whether that
+	// is kept.
 	synchronized boolean adopt(Map<ProjectPath, Float> qualities,
 			ProjectPath template) {
 		State state;
@@ -234,11 +219,8 @@ public final class LibrarySettings {
 		return write(state);
 	}
 
-	/**
-	 * Follow a file or folder that was renamed or deleted: what was
-	 * kept for it, or for a file under it, is kept for where it is
-	 * now, or forgotten. Return whether that is kept.
-	 */
+	// What was kept for it, or a file under it, is kept for where it is
+	// now, or forgotten. Returns whether that is kept.
 	synchronized boolean follow(Journal.Move move) {
 		State state;
 		try {
@@ -261,8 +243,7 @@ public final class LibrarySettings {
 		return !changed || write(next);
 	}
 
-	// Puts what from keeps by path into to, by where each path is after
-	// move. Return whether a path moved or went.
+	// Returns whether a path moved or went.
 	private static <V> boolean follow(Map<String, V> from, Map<String, V> to,
 			Journal.Move move) {
 		Map<String, V> followed = new LinkedHashMap<>();
@@ -276,13 +257,13 @@ public final class LibrarySettings {
 			}
 			changed |= !kept.getKey().equals(now);
 		}
-		// What followed the file is what is kept for where it is
-		// now, whatever was left there of a file that is gone.
+		// What followed the file is what is kept for where it is now, whatever
+		// was left there of a file that is gone.
 		to.putAll(followed);
 		return changed;
 	}
 
-	// Where path is after move, null when it was deleted.
+	// Null when it was deleted.
 	private static String followed(String path, Journal.Move move) {
 		ProjectParseResult<ProjectPath> parsed = ProjectPath.parse(path);
 		if (!parsed.isSuccess() || !move.touches(parsed.value())) {

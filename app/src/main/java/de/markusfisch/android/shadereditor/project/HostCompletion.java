@@ -7,47 +7,35 @@ import java.util.Locale;
 /**
  * What the editor offers in the lines that name files to the host: the
  * files of a folder in the path of {@code #pragma se input "},
- * {@code #include "} and {@code initial="}, and after the path the
- * options the line can take, then their values. Only the caret's line
- * is read, and the folder's names as a listing has them; no file is
- * read. The keys and values are those {@link HostDirective} reads.
+ * {@code #include "} and {@code initial="}, then the options the line
+ * can take and their values. Only the caret's line is read, and the
+ * folder's names as a listing has them; no file is read. The keys and
+ * values are those {@link HostDirective} reads.
  */
 public final class HostCompletion {
-	/** Which line a path is in. */
 	public enum Kind {INPUT, INCLUDE, INITIAL}
 
-	/** A name in a folder as it was listed, and whether it is a folder. */
 	public record Entry(String name, boolean folder) {
 	}
 
-	/** The names in the folders of a project, as far as they are listed. */
+	// As far as they are listed.
 	public interface Listing {
-		/**
-		 * Return the entries of folder, the root when null, or null
-		 * while they are not listed yet.
-		 */
+		// The root when null; null while not listed yet.
 		List<Entry> list(ProjectPath folder);
 	}
 
-	/**
-	 * A word to offer and what choosing it does to the line: start to
-	 * end is replaced by text, and the caret goes to caret; offsets in
-	 * the line.
-	 */
+	// Choosing it replaces start to end with text and puts the caret at
+	// caret; offsets in the line.
 	public record Choice(String word, int start, int end, String text,
 			int caret) {
 	}
 
-	/**
-	 * The choices to offer, and how many characters of each word are
-	 * typed already.
-	 */
+	// typed: how many characters of each word are typed already.
 	public record Offer(List<Choice> choices, int typed) {
 		public Offer {
 			choices = List.copyOf(choices);
 		}
 
-		/** Return the words of the choices, in order. */
 		public List<String> words() {
 			List<String> words = new ArrayList<>(choices.size());
 			for (Choice choice : choices) {
@@ -56,7 +44,6 @@ public final class HostCompletion {
 			return words;
 		}
 
-		/** Return the choice offering word, or null. */
 		public Choice choice(String word) {
 			for (Choice choice : choices) {
 				if (choice.word().equals(word)) {
@@ -67,19 +54,15 @@ public final class HostCompletion {
 		}
 	}
 
-	/**
-	 * The quoted path of a host line: its kind and where its text runs
-	 * in the line, without the quotes; end is the closing quote, or the
-	 * end of the line when there is none.
-	 */
+	// Without the quotes; end is the closing quote, or the end of the line
+	// when there is none.
 	public record Path(Kind kind, int start, int end, boolean closed) {
-		/** Return the path's text in line. */
 		public String text(String line) {
 			return line.substring(start, end);
 		}
 	}
 
-	// The order options are offered in: the common ones first.
+	// The common ones first.
 	static final List<String> INPUT_OPTIONS = List.of(
 			"frame", "filter", "wrap", "min", "mag", "mipmap");
 	static final List<String> TARGET_OPTIONS = List.of(
@@ -92,13 +75,9 @@ public final class HostCompletion {
 	}
 
 	/**
-	 * Return what to offer for the caret at column of line, or null
-	 * when the caret is not in a part of a host line that this
-	 * completes; an offer may then have no choices, as while the
-	 * folder is not listed yet.
-	 *
-	 * @param file      the file line is in
-	 * @param halfFloat whether this device draws into rgba16f targets
+	 * Null when the caret is not in a part of a host line this completes;
+	 * an offer may then have no choices, as while the folder is not listed
+	 * yet. halfFloat: this device draws into rgba16f targets.
 	 */
 	public static Offer offer(String line, int column, ProjectPath file,
 			Listing listing, boolean halfFloat) {
@@ -123,18 +102,14 @@ public final class HostCompletion {
 	}
 
 	/**
-	 * Return whether the strip at column of line is this class's, the
-	 * one rule between the lines that name files and the language: in
-	 * the path of {@code #pragma se input "}, {@code #include "} and
-	 * {@code initial="}, after the path among the options and their
-	 * values, and at the command of a {@code #pragma se} line, the strip
-	 * offers what {@link #offer} gives, or the file the path names, and
-	 * no call is shown behind its keys. Anywhere else, on these lines
-	 * after an {@code #include}'s path or in a comment too, the language
-	 * completes and shows the call being typed.
-	 *
-	 * @param directive whether the lexer read the line as a directive,
-	 *                  which a line inside a block comment is not
+	 * Whether the strip at column belongs to this class, the one rule
+	 * between the lines that name files and the language: in the path, among
+	 * the options and their values after it, and at the command of a
+	 * {@code #pragma se} line, the strip offers what {@link #offer} gives, or
+	 * the file the path names, and no call is shown behind its keys.
+	 * Anywhere else, after an {@code #include}'s path or in a comment too,
+	 * the language completes. directive: the lexer read the line as a
+	 * directive, which a line inside a block comment is not.
 	 */
 	public static boolean owns(String line, int column, boolean directive) {
 		Tokens tokens = directive ? Tokens.of(line, column) : null;
@@ -153,10 +128,7 @@ public final class HostCompletion {
 				: at != null && at.index >= 2;
 	}
 
-	/**
-	 * Return the quoted path the caret at column is in, its quotes
-	 * included, or null when it is in none.
-	 */
+	// Its quotes included; null when in none.
 	public static Path pathAt(String line, int column) {
 		Tokens tokens = Tokens.of(line, column);
 		Path path = tokens != null ? tokens.path : null;
@@ -165,17 +137,11 @@ public final class HostCompletion {
 				: null;
 	}
 
-	/** A file a path names, and which line names it. */
 	public record Named(ProjectPath path, Kind kind) {
 	}
 
-	/**
-	 * Return the file the path at the caret names when its folder is
-	 * listed with it as a file; null when it names none, or while the
-	 * folder is not listed.
-	 *
-	 * @param file the file line is in
-	 */
+	// When its folder lists it as a file; null when it names none, or while
+	// the folder is not listed.
 	public static Named named(String line, int column, ProjectPath file,
 			Listing listing) {
 		Path path = pathAt(line, column);
@@ -197,38 +163,27 @@ public final class HostCompletion {
 		return null;
 	}
 
-	/**
-	 * Return the file the path of line names, as named does for a caret
-	 * in the path; null when it names none.
-	 *
-	 * @param file the file line is in
-	 */
+	// As named does for a caret in the path.
 	public static Named namedOn(String line, ProjectPath file,
 			Listing listing) {
 		int quote = line.indexOf('"');
 		return quote >= 0 ? named(line, quote + 1, file, listing) : null;
 	}
 
-	/**
-	 * A file a line names that is not there: its path, which line names
-	 * it, the name of a file of its folder to use instead, or null, and
-	 * the edit that uses it.
-	 */
+	// near: a file of its folder to use instead, or null; use: the edit that
+	// uses it.
 	public record Missing(ProjectPath path, Kind kind, String near,
 			Choice use) {
-		/** Return whether a file can be made for it: a text file. */
+		// A text file.
 		public boolean creatable() {
 			return FileKind.hint(path.getFileName(), null) != FileKind.PICTURE;
 		}
 	}
 
 	/**
-	 * Return the file line names that message says is not there, with
-	 * the nearest name in its folder; null when message says no such
-	 * thing of the path line names. While the folder is not listed,
-	 * there is no near name.
-	 *
-	 * @param file the file line is in
+	 * The file line names that message says is not there, with the nearest
+	 * name in its folder; null when message says no such thing. While the
+	 * folder is not listed, there is no near name.
 	 */
 	public static Missing missing(String line, ProjectPath file,
 			String message, Listing listing) {
@@ -261,13 +216,8 @@ public final class HostCompletion {
 				: null);
 	}
 
-	/**
-	 * Return the edit that makes the path of line that names from
-	 * name the file to of the same folder instead, or null when line
-	 * names no file from.
-	 *
-	 * @param file the file line is in
-	 */
+	// The edit that makes the path naming from name to instead, same
+	// folder; null when line names no from.
 	public static Choice retarget(String line, ProjectPath file,
 			ProjectPath from, ProjectPath to) {
 		Tokens tokens = Tokens.of(line, line.length());
@@ -282,10 +232,9 @@ public final class HostCompletion {
 	}
 
 	/**
-	 * Return the name of entries nearest name, of a file of the kind a
-	 * line of kind names as name is: one that differs only in case, or
-	 * else the one alone that differs by one or two letters; null when
-	 * none is that near.
+	 * The entry nearest name, of the kind a line of kind names: one that
+	 * differs only in case, else the only one that differs by one or two
+	 * letters; null when none is that near.
 	 */
 	static String nearest(String name, Kind kind, List<Entry> entries) {
 		boolean picture = FileKind.hint(name, null) == FileKind.PICTURE;
@@ -312,7 +261,7 @@ public final class HostCompletion {
 		return best != null && (!tie || distance == 0) ? best : null;
 	}
 
-	// The edits from a to b, a swap of two neighbours counting one.
+	// A swap of two neighbours counts one.
 	private static int distance(String a, String b) {
 		int[][] d = new int[a.length() + 1][b.length() + 1];
 		for (int i = 0; i <= a.length(); ++i) {
@@ -335,18 +284,14 @@ public final class HostCompletion {
 		return d[a.length()][b.length()];
 	}
 
-	// The edit that puts name in place of the last part of path.
 	private static Choice retarget(String line, Path path, String name) {
 		int start = path.start + path.text(line).lastIndexOf('/') + 1;
 		return new Choice(name, start, path.end, name,
 				start + name.length());
 	}
 
-	/**
-	 * Return the folder typed, the part of a path up to its last slash,
-	 * names relative to file, null for the root; or file itself when it
-	 * leaves the root or cannot be a folder.
-	 */
+	// The part of typed up to its last slash, relative to file, null for the
+	// root; file itself when it leaves the root or cannot be a folder.
 	static ProjectPath folderOf(ProjectPath file, String typed) {
 		String folder = typed.substring(0, typed.lastIndexOf('/') + 1);
 		ProjectParseResult<ProjectPath> named = ProjectPath.resolve(file,
@@ -391,13 +336,12 @@ public final class HostCompletion {
 				continue;
 			}
 			int rank = rank(path.kind, n);
-			// The name typed whole and closed has nothing left to
-			// complete; unclosed, choosing it closes it.
+			// A name typed whole and closed has nothing left to complete; unclosed,
+			// choosing it closes it.
 			if (rank < 0 || (path.closed && n.equals(name))) {
 				continue;
 			}
-			// The name and its closing quote, after which the options
-			// are offered.
+			// The options are offered after the closing quote.
 			String text = n + "\"";
 			ProjectParseResult<ProjectPath> named = ProjectPath.parse(
 					folder != null ? folder + "/" + n : n);
@@ -422,10 +366,10 @@ public final class HostCompletion {
 		return new Offer(all, name.length());
 	}
 
-	// 0 for the files a line names first, 1 for others it can name, -1
-	// for files it cannot: a pass or an initial frame names shaders
-	// before pictures, an include names text, .glsl first. JSON and
-	// Markdown are no shaders.
+	// 0 for the files a line names first, 1 for others it can name, -1 for
+	// files it cannot: a pass or an initial frame names shaders before
+	// pictures, an include names text, .glsl first. JSON and Markdown are
+	// no shaders.
 	private static int rank(Kind kind, String name) {
 		boolean picture = FileKind.hint(name, null) == FileKind.PICTURE;
 		if (kind == Kind.INCLUDE) {
@@ -449,8 +393,8 @@ public final class HostCompletion {
 		return words(keys, at, line, column, "");
 	}
 
-	// Whether key may be added to the line: it is not there, nothing
-	// there excludes it, and it applies to what the input reads.
+	// It is not there, nothing there excludes it, and it applies to what
+	// the input reads.
 	private static boolean fits(String key, boolean input, Tokens tokens) {
 		if (tokens.has(key)) {
 			return false;
@@ -482,8 +426,7 @@ public final class HostCompletion {
 					names(HostDirective.Filter.values());
 			case "mipmap" -> names(HostDirective.Mipmap.values());
 			case "wrap" -> names(HostDirective.Wrap.values());
-			// The usual scales of a pass, as the passes sheet's Size
-			// line offers them; any other value can still be typed.
+			// As the passes sheet's Size line offers them; any value can be typed.
 			case "scale" -> List.of("1", "0.5", "0.25", "0.125");
 			case "format" -> halfFloat
 					? names(HostDirective.Format.values())
@@ -541,23 +484,21 @@ public final class HostCompletion {
 		return names;
 	}
 
-	// A word of the line from start to end; index counts the words
-	// after the directive's name.
+	// index counts the words after the directive's name.
 	private record Token(int index, int start, int end) {
 	}
 
-	// The words of a host line around the caret, read as HostDirective
-	// reads them: quoted text may contain spaces, a // ends the line.
+	// Read as HostDirective reads them: quoted text may contain spaces, a
+	// // ends the line.
 	private static final class Tokens {
 		private final List<Token> words = new ArrayList<>();
 		private final String line;
 		private boolean include;
 		private String command;
 		private Path path;
-		// The file an input reads, as written, or null.
+		// As written, or null.
 		private String source;
-		// The word the caret is in or after, or a new one where it
-		// stands between words.
+		// The word the caret is in or after, or a new one between words.
 		private Token at;
 
 		private Tokens(String line) {
@@ -592,8 +533,7 @@ public final class HostCompletion {
 			return tokens.read(i, column) ? tokens : null;
 		}
 
-		// Reads the words from i; false when the caret is in a comment
-		// or this is no host line.
+		// False when the caret is in a comment or this is no host line.
 		private boolean read(int i, int column) {
 			int n = line.length();
 			for (int index = 0; ; ++index) {
@@ -663,7 +603,7 @@ public final class HostCompletion {
 			return line.substring(token.start, token.end);
 		}
 
-		// Whether a word other than the caret's sets key.
+		// A word other than the caret's.
 		private boolean has(String key) {
 			for (Token token : words) {
 				if (token != at && token.index >= 2 &&

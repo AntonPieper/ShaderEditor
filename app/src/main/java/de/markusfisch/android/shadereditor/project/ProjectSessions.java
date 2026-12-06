@@ -16,48 +16,36 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * Short ids of opened projects, kept as app metadata in an app-private
- * folder: each id has a folder with the locator of its store, the
- * journal of its unsaved text, the file chosen to run, the file shown
- * last and how it is listed among the recent projects, so screens can
- * pass the id instead of project content and tell about a project
- * without opening it. The folder also keeps which session was open last.
- * Removing or discarding a session never touches the project's files,
- * and never a file of its journal: that folder is only ever removed
- * empty, so unsaved text is not deleted from here, whatever a listing
- * told. Every file is written and deleted through {@link Disk}.
- * Use it off the main thread.
+ * Short ids of opened projects, kept in an app-private folder: each id
+ * has a folder with the locator of its store, the journal of its unsaved
+ * text, the file chosen to run, the file shown last and how it is listed
+ * among the recent projects, so screens pass the id instead of project
+ * content and tell about a project without opening it. Removing or
+ * discarding a session never touches the project's files, nor a file of
+ * its journal: that folder is only ever removed empty, so unsaved text
+ * is not deleted from here, whatever a listing told. Every file goes
+ * through {@link Disk}. Use it off the main thread.
  */
 public final class ProjectSessions {
-	/** What a locator points at. */
 	public enum Kind {
-		/** A directory of the app's own storage, by path. */
 		DIRECTORY,
-		/** A folder granted through the system picker, by tree URI. */
 		TREE,
-		/** A lone granted document, by document URI. */
 		DOCUMENT,
-		/** A shader of the database, by id. */
 		DATABASE,
-		/** The examples that come with the app, by folder of its assets. */
+		// The examples that come with the app, by folder of its assets.
 		EXAMPLES
 	}
 
 	/**
-	 * A session listed among the recent projects: its id, locator, the
-	 * name and place of its files to show, when it was last opened, in
-	 * milliseconds since the epoch, and whether its journal holds the
-	 * unsaved text of a file, also one that cannot be read. A journal
-	 * whose folder cannot be read now counts as holding some: that it
-	 * cannot be looked at is not that nothing is there.
+	 * opened: milliseconds since the epoch. unsaved: its journal holds the
+	 * unsaved text of a file, readable or not. A journal folder that cannot
+	 * be read now counts as holding some: that it cannot be looked at is not
+	 * that nothing is there.
 	 */
 	public record Recent(String id, Locator locator, String name,
 			String location, long opened, boolean unsaved) {
-		/**
-		 * The name to list it by: a folder of the app's own storage by
-		 * its name now, as "Shaders before redo" for a library put
-		 * aside, never by the name it had when it was opened.
-		 */
+		// A folder of the app's own storage by its name now, as "Shaders before
+		// redo" for a library put aside, never by the name it had when opened.
 		public String shownName() {
 			if (locator.kind() == Kind.DIRECTORY) {
 				String folder = new File(locator.value()).getName();
@@ -69,7 +57,6 @@ public final class ProjectSessions {
 		}
 	}
 
-	/** Where the files of a project are stored. */
 	public record Locator(Kind kind, String value) {
 		public Locator {
 			if (kind == null || value == null) {
@@ -79,7 +66,6 @@ public final class ProjectSessions {
 	}
 
 	private static final int MAGIC = 0x5345534c;
-	// The most bytes one of the files kept here is read as.
 	private static final int MAX_BYTES = 256 * 1024;
 	private static final String LOCATOR = "locator";
 	private static final String DRAFTS = "drafts";
@@ -97,18 +83,15 @@ public final class ProjectSessions {
 
 	private final SecureRandom random = new SecureRandom();
 	private final File root;
-	// What the journals and histories of the sessions read and write
-	// their files through; a test fails its operations.
+	// What the journals and histories read and write through; a test fails
+	// its operations.
 	Disk disk = Disk.REAL;
 
 	public ProjectSessions(File root) {
 		this.root = root;
 	}
 
-	/**
-	 * Return the id of the session of locator, starting one when there
-	 * is none, or null when it cannot be kept.
-	 */
+	// Starts one when there is none; null when it cannot be kept.
 	public synchronized String open(Locator locator) {
 		String id = find(locator);
 		if (id != null) {
@@ -130,11 +113,9 @@ public final class ProjectSessions {
 				: null;
 	}
 
-	/**
-	 * Let the session of from, with its unsaved text, histories and
-	 * what it shows, be the session of to: the files it is about were
-	 * moved there. Return whether no session is of from now.
-	 */
+	// The files it is about were moved to to: the session, with its unsaved
+	// text, histories and what it shows, follows. Returns whether no session
+	// is of from now.
 	public synchronized boolean relocate(Locator from, Locator to) {
 		String id = find(from);
 		if (id == null) {
@@ -151,7 +132,6 @@ public final class ProjectSessions {
 		return replace(new File(root, id), LOCATOR, bytes.toByteArray());
 	}
 
-	/** Return the id of the session of locator, or null when none. */
 	public synchronized String find(Locator locator) {
 		String[] names = disk.names(root);
 		if (names != null) {
@@ -164,7 +144,6 @@ public final class ProjectSessions {
 		return null;
 	}
 
-	/** Return the locator of session id, or null when there is none. */
 	public Locator locator(String id) {
 		File file = file(id, LOCATOR);
 		if (file == null || !disk.isFile(file)) {
@@ -186,24 +165,14 @@ public final class ProjectSessions {
 		}
 	}
 
-	/**
-	 * Return the journal of the unsaved text of session id, or null
-	 * when there is no such session.
-	 */
 	Journal journal(String id) {
 		return locator(id) != null
 				? new Journal(file(id, DRAFTS), disk)
 				: null;
 	}
 
-	/**
-	 * Return the undo histories of the files of session id, or null when
-	 * there is no such session.
-	 */
-	/**
-	 * Return the folder of session id, where app data about its files
-	 * lies beside its journal, or null for an id that names no session.
-	 */
+	// Where app data about its files lies beside its journal; null for an id
+	// that names no session.
 	File folder(String id) {
 		return file(id, null);
 	}
@@ -214,10 +183,7 @@ public final class ProjectSessions {
 				: null;
 	}
 
-	/**
-	 * List session id among the recent projects with the name and
-	 * location of its files, opened at time. Return whether it is kept.
-	 */
+	// Returns whether it is kept.
 	public boolean remember(String id, String name, String location,
 			long opened) {
 		File dir = file(id, null);
@@ -236,17 +202,14 @@ public final class ProjectSessions {
 		return replace(dir, RECENT, bytes.toByteArray());
 	}
 
-	/**
-	 * Mark session id, a recent project, as opened at time. Return
-	 * whether it is kept.
-	 */
+	// Returns whether it is kept.
 	public boolean touch(String id, long opened) {
 		Recent recent = recent(id);
 		return recent != null &&
 				remember(id, recent.name(), recent.location(), opened);
 	}
 
-	/** Return the recent projects, the one opened last first. */
+	// The one opened last first.
 	public List<Recent> recent() {
 		List<Recent> recent = new ArrayList<>();
 		String[] names = disk.names(root);
@@ -264,10 +227,7 @@ public final class ProjectSessions {
 		return recent;
 	}
 
-	/**
-	 * Return session id as listed among the recent projects, or null
-	 * when it is not listed.
-	 */
+	// Null when it is not listed.
 	public Recent recent(String id) {
 		File file = file(id, RECENT);
 		Locator locator = locator(id);
@@ -294,43 +254,24 @@ public final class ProjectSessions {
 		}
 	}
 
-	/**
-	 * Return the file last chosen to run in session id, or null when
-	 * none was chosen.
-	 */
 	public ProjectPath running(String id) {
 		return readPath(file(id, RUNNING));
 	}
 
-	/**
-	 * Remember path as the file to run in session id. Return whether it
-	 * is kept.
-	 */
 	public boolean setRunning(String id, ProjectPath path) {
 		return writePath(id, RUNNING, path);
 	}
 
-	/**
-	 * Return the file shown last in session id, or null when none was
-	 * kept.
-	 */
 	public ProjectPath shown(String id) {
 		return readPath(file(id, SHOWN));
 	}
 
-	/**
-	 * Remember path as the file shown in session id, none when null.
-	 * Return whether it is kept.
-	 */
+	// None when null.
 	public boolean setShown(String id, ProjectPath path) {
 		return writePath(id, SHOWN, path);
 	}
 
-	/**
-	 * Return the files with unsaved text in session id, from its
-	 * journal, without reading their text; none when there is no such
-	 * session.
-	 */
+	// From its journal, without reading their text.
 	public Set<ProjectPath> unsaved(String id) {
 		Journal journal = journal(id);
 		return journal != null
@@ -338,21 +279,14 @@ public final class ProjectSessions {
 				: Set.of();
 	}
 
-	/**
-	 * Return whether the journal of session id cannot be read now: its
-	 * folder cannot be listed, or a journal in it cannot be read. Then
-	 * it may hold unsaved text of files that {@link #unsaved} does not
-	 * name.
-	 */
+	// Its folder cannot be listed, or a journal in it cannot be read: it may
+	// hold unsaved text of files unsaved() does not name.
 	public boolean unread(String id) {
 		Journal journal = journal(id);
 		return journal != null && !journal.scan().complete();
 	}
 
-	/**
-	 * Return the session that was open last, or null when none was or
-	 * it is gone.
-	 */
+	// Null when none was or it is gone.
 	public String last() {
 		File file = new File(root, LAST);
 		if (!disk.isFile(file)) {
@@ -367,10 +301,7 @@ public final class ProjectSessions {
 		}
 	}
 
-	/**
-	 * Remember session id as the one open now; null when no session is.
-	 * Return whether it is kept.
-	 */
+	// Null when no session is.
 	public boolean setLast(String id) {
 		File file = new File(root, LAST);
 		if (id == null) {
@@ -388,11 +319,10 @@ public final class ProjectSessions {
 	}
 
 	/**
-	 * Remove session id from the recent projects. A session without
-	 * unsaved text that no project is open on is forgotten; any other
-	 * keeps its locator and journal, unlisted, until the text is saved
-	 * or discarded, and opening its project again finds it by its
-	 * locator. Return whether it is no longer listed.
+	 * A session without unsaved text that no project is open on is
+	 * forgotten; any other keeps its locator and journal, unlisted, until
+	 * the text is saved or discarded, and opening its project again finds
+	 * it by its locator.
 	 */
 	public synchronized boolean remove(String id) {
 		File dir = file(id, null);
@@ -419,12 +349,10 @@ public final class ProjectSessions {
 	}
 
 	/**
-	 * Forget session id, which has no unsaved text; the project's files
-	 * stay as they are. The folder of its journal is removed only
-	 * empty, and before anything else of the session: when it holds a
-	 * file, also one no listing shows, it stays, and with it everything
-	 * that opens the session again. Return whether nothing of the
-	 * session is left.
+	 * Forget session id, which has no unsaved text. The folder of its
+	 * journal is removed only empty, and before anything else: when it holds
+	 * a file, also one no listing shows, it stays, and with it everything
+	 * that opens the session again.
 	 */
 	public synchronized boolean discard(String id) {
 		if (file(id, null) == null) {
@@ -467,7 +395,7 @@ public final class ProjectSessions {
 		}
 	}
 
-	// Keep path in the file name of session id, or delete it when null.
+	// Deletes it when null.
 	private boolean writePath(String id, String name, ProjectPath path) {
 		File dir = file(id, null);
 		if (dir == null || locator(id) == null) {
@@ -485,14 +413,14 @@ public final class ProjectSessions {
 		return replace(dir, name, bytes.toByteArray());
 	}
 
-	// Replace the file name in dir with bytes in one rename.
+	// In one rename.
 	private boolean replace(File dir, String name, byte[] bytes) {
 		return Journal.replace(disk, dir, name, out -> out.write(bytes),
 				null);
 	}
 
-	// Return the length of file, which holds a few names: anything
-	// longer is not what was written here and is not read.
+	// It holds a few names: anything longer is not what was written here
+	// and is not read.
 	private int small(File file) throws IOException {
 		long length = disk.length(file);
 		if (length > MAX_BYTES) {
@@ -509,8 +437,7 @@ public final class ProjectSessions {
 		return new String(id);
 	}
 
-	// Return a file in the folder of a well-formed id, or that folder
-	// when name is null.
+	// The folder itself when name is null.
 	private File file(String id, String name) {
 		if (id == null || !ID.matcher(id).matches()) {
 			return null;
@@ -519,15 +446,14 @@ public final class ProjectSessions {
 		return name != null ? new File(dir, name) : dir;
 	}
 
-	// Return the folder of session id under the resolved root, so a
-	// link inside is told apart and not followed.
+	// Under the resolved root, so a link inside is told apart and not
+	// followed.
 	private File resolved(String id) throws IOException {
 		return new File(disk.canonical(root), id);
 	}
 
-	// Delete file and, of a folder, what is in it: what a session
-	// remembers and shows, never its journal, whose folder is gone
-	// before this is asked for the session.
+	// What a session remembers and shows, never its journal, whose folder is
+	// gone before this is asked.
 	private boolean delete(File file) {
 		File[] children = isLink(file) ? null : disk.list(file);
 		if (children != null) {

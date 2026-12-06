@@ -8,8 +8,8 @@ import java.util.List;
 
 /**
  * The renames and deletions of library files that storage made and
- * that what is kept by path has not followed yet, in their order. One
- * is noted here as soon as storage made it, and taken off when the
+ * that what is kept by path has not followed yet, in order. One is
+ * noted here as soon as storage made it, and taken off when the
  * settings and pictures followed, so it is not lost when they cannot
  * follow at once, whatever is renamed or made under the old name
  * meanwhile. Until then a reader is told where what it asks for is
@@ -18,8 +18,8 @@ import java.util.List;
 final class Following {
 	private final File file;
 	private final StateFile.Gate gate;
-	// Moves made that could not be noted yet, after the noted ones: a
-	// reader is told about them all the same.
+	// Moves that could not be noted yet, after the noted ones: a reader is
+	// told about them all the same.
 	private final List<Journal.Move> unnoted;
 
 	Following(File file) {
@@ -36,19 +36,16 @@ final class Following {
 		this.unnoted = unnoted;
 	}
 
-	/**
-	 * Return what is noted, in order; nothing when there is no note.
-	 *
-	 * @throws IOException when it is there and cannot be read
-	 */
+	// Nothing when there is no note; throws when it is there and cannot be
+	// read.
 	synchronized List<Journal.Move> read() throws IOException {
 		List<Journal.Move> moves = new ArrayList<>();
 		byte[] bytes = StateFile.read(file);
 		if (bytes == null) {
 			return moves;
 		}
-		// One a line: from, a tab, and to, which is empty for a
-		// deletion. A path holds no tab and no line end.
+		// One a line: from, a tab, and to, which is empty for a deletion. A
+		// path holds no tab and no line end.
 		for (String line : new String(bytes, StandardCharsets.UTF_8)
 				.split("\n")) {
 			String[] fields = line.split("\t", -1);
@@ -68,7 +65,7 @@ final class Following {
 		return moves;
 	}
 
-	/** Note move behind what is noted. Return whether it is kept. */
+	// Returns whether it is kept.
 	synchronized boolean add(Journal.Move move) {
 		if (!gate.open()) {
 			return false;
@@ -82,10 +79,7 @@ final class Following {
 		}
 	}
 
-	/**
-	 * Take move, the one noted first, off. Return whether it is not
-	 * the first anymore.
-	 */
+	// move is the one noted first. Returns whether it is not first anymore.
 	synchronized boolean done(Journal.Move move) {
 		if (!gate.open()) {
 			return false;
@@ -103,10 +97,9 @@ final class Following {
 	}
 
 	/**
-	 * Return the path what is kept for the file at now is still kept
-	 * under, or null when nothing is kept for it: a file that was
-	 * renamed left that path, so what is there now is another file. A
-	 * note that cannot be read is taken as none, to show something.
+	 * Null when nothing is kept for the file at now: a file that was
+	 * renamed left that path, so what is there now is another file. A note
+	 * that cannot be read is taken as none, to show something.
 	 */
 	ProjectPath stored(ProjectPath now) {
 		List<Journal.Move> moves = noted();
@@ -122,10 +115,7 @@ final class Following {
 		return now;
 	}
 
-	/**
-	 * Return where the file is now that something is kept for under
-	 * stored, or null when it was deleted.
-	 */
+	// Null when it was deleted.
 	ProjectPath current(ProjectPath stored) {
 		for (Journal.Move move : noted()) {
 			if (stored != null && move.touches(stored)) {

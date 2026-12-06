@@ -10,12 +10,12 @@ import java.util.Map;
 /**
  * The documents a documents provider exports from one directory, by
  * document id. An id is {@link #ROOT} or that followed by '/' and the
- * project path of the document, spelled exactly as
- * {@link ProjectPath} normalizes it; any other string is refused.
- * Documents resolve through {@link DirectoryProjectFiles}, so links,
- * names that normalize alike and version-control folders are refused,
- * and a resolved file must lie inside the root. Every refusal is a
- * {@link FileNotFoundException}, as documents providers report it.
+ * project path, spelled exactly as {@link ProjectPath} normalizes it;
+ * any other string is refused. Documents resolve through
+ * {@link DirectoryProjectFiles}, so links, names that normalize alike
+ * and version-control folders are refused, and a resolved file must lie
+ * inside the root. Every refusal is a {@link FileNotFoundException}, as
+ * documents providers report it.
  */
 public final class ProviderDocuments {
 	public static final String ROOT = "root";
@@ -29,9 +29,6 @@ public final class ProviderDocuments {
 		files = new DirectoryProjectFiles(root);
 	}
 
-	/**
-	 * Return the id of the folder that holds the document id.
-	 */
 	public static String parent(String id) throws FileNotFoundException {
 		if (path(id) == null) {
 			throw refused(id, "the root has no parent");
@@ -39,9 +36,7 @@ public final class ProviderDocuments {
 		return id.substring(0, id.lastIndexOf('/'));
 	}
 
-	/**
-	 * Return the existing file or folder of an id, inside the root.
-	 */
+	// Inside the root.
 	public File file(String id) throws FileNotFoundException {
 		ProjectPath path = path(id);
 		File file;
@@ -56,11 +51,8 @@ public final class ProviderDocuments {
 		return contained(id, file);
 	}
 
-	/**
-	 * Return the documents in a folder: their ids and files. Links and
-	 * names that are no project path, like version-control folders, are
-	 * left out.
-	 */
+	// Links and names that are no project path, like version-control
+	// folders, are left out.
 	public Map<String, File> children(String parentId)
 			throws FileNotFoundException {
 		File folder = file(parentId);
@@ -82,10 +74,7 @@ public final class ProviderDocuments {
 		return children;
 	}
 
-	/**
-	 * Return whether the document id is inside the folder parentId,
-	 * deciding on the resolved files.
-	 */
+	// Decided on the resolved files.
 	public boolean isChild(String parentId, String id) {
 		try {
 			File folder = file(parentId);
@@ -101,10 +90,7 @@ public final class ProviderDocuments {
 		return false;
 	}
 
-	/**
-	 * Create an empty file or folder named name in parentId, numbering
-	 * the name when it is taken, and return its id.
-	 */
+	// The name is numbered when it is taken.
 	public String create(String parentId, String name, boolean folder)
 			throws FileNotFoundException {
 		if (!file(parentId).isDirectory()) {
@@ -129,24 +115,20 @@ public final class ProviderDocuments {
 		}
 	}
 
-	/**
-	 * Rename a document within its folder and return its new id.
-	 */
+	// Returns its new id.
 	public String rename(String id, String name) throws FileNotFoundException {
 		String target = child(parent(id), name);
 		check(id, files.rename(path(id), path(target)));
 		return target;
 	}
 
-	/**
-	 * Delete a document, a folder with everything in it.
-	 */
+	// A folder with everything in it.
 	public void delete(String id) throws FileNotFoundException {
 		parent(id);
 		check(id, files.delete(path(id)));
 	}
 
-	// Return the path of an id, null for the root.
+	// Null for the root.
 	private static ProjectPath path(String id) throws FileNotFoundException {
 		if (ROOT.equals(id)) {
 			return null;

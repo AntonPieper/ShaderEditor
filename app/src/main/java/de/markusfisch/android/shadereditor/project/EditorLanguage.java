@@ -23,31 +23,24 @@ public final class EditorLanguage {
 	private EditorLanguage() {
 	}
 
-	/** Return how the editor treats a file in language. */
 	public static Syntax syntax(ShaderLanguage language) {
 		return switch (language) {
 			case GLSL -> GlslSyntax.INSTANCE;
 			case JSON -> JsonSyntax.INSTANCE;
-			// A shading language this version does not run is never
-			// coloured as GLSL, which it is not.
+			// A shading language this version does not run is never coloured as
+			// GLSL, which it is not.
 			case UNSUPPORTED, MARKDOWN -> PlainSyntax.INSTANCE;
 		};
 	}
 
-	/**
-	 * Return whether text of its own defines what a shader in language
-	 * starts at, so that the file can run.
-	 */
+	// Text of its own defines what a shader in language starts at.
 	static boolean runnable(ShaderLanguage language, Text text) {
 		return language == ShaderLanguage.GLSL &&
 				ShaderTree.read(text.toString()).definesMain();
 	}
 
-	/**
-	 * Return the files text, of file, names in language: what it
-	 * includes and the files it reads as passes; none for a language
-	 * that does not run.
-	 */
+	// What it includes and the files it reads as passes; none for a
+	// language that does not run.
 	static List<ProjectPath> named(ShaderLanguage language, ProjectPath file,
 			Text text) {
 		List<ProjectPath> named = new ArrayList<>();
@@ -85,7 +78,6 @@ public final class EditorLanguage {
 		return named;
 	}
 
-	/** Return whether line, in language, reads a file in. */
 	static boolean readsIn(ShaderLanguage language, String line) {
 		return language == ShaderLanguage.GLSL &&
 				INCLUDE.matcher(line).lookingAt();

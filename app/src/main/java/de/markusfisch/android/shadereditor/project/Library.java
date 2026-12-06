@@ -20,32 +20,28 @@ import de.markusfisch.android.shadereditor.project.legacy.LegacyShaderConverter;
  * The library: the folder of the app's own user files that holds the
  * user's shaders, one file each in its root, and what the app keeps
  * about them beside the user files. An ordinary project as far as its
- * files go; this is only where it is and what belongs to it.
+ * files go.
  * <p>
  * Anyone may read from it, off the main thread. Whatever changes its
- * names or what is kept about it is done by {@link Projects}, on the
- * one queue the projects work on, and by nobody else: the app is one
+ * names or what is kept about it is done by {@link Projects}, on the one
+ * queue the projects work on, and by nobody else: the app is one
  * process, and that queue is the one owner.
  */
 public final class Library {
-	/** The name of the library's folder in the user files. */
 	public static final String FOLDER = "Shaders";
 
 	/**
-	 * A new shader of the library. With a path the file is there, and
-	 * a problem then says what of its quality and picture could not be
-	 * kept: {@link #dress} tries that again for the same file. Without
-	 * a path no file was made, and problem says why.
+	 * With a path the file is there, and problem says what of its quality
+	 * and picture could not be kept: {@link #dress} tries that again.
+	 * Without a path no file was made, and problem says why.
 	 */
 	public record Created(ProjectPath path, String problem) {
 	}
 
-	/**
-	 * Follows the library when it is put aside: what was kept by the
-	 * place of its folder is kept for the new place.
-	 */
+	// Follows the library when it is put aside: what was kept by the place
+	// of its folder is kept for the new place.
 	public interface Relocation {
-		/** Return whether nothing is left that names from. */
+		// Whether nothing is left that names from.
 		boolean moved(File from, File to);
 	}
 
@@ -56,35 +52,23 @@ public final class Library {
 	private final File userFiles;
 	private final File appFiles;
 
-	/**
-	 * @param userFiles the folder of the user's own files, which other
-	 *                  apps see
-	 * @param appFiles  the app's files folder, which they do not
-	 */
+	// userFiles: the folder other apps see; appFiles: the one they do not.
 	public Library(File userFiles, File appFiles) {
 		this.userFiles = userFiles;
 		this.appFiles = appFiles;
 	}
 
-	/** A file of the library's root, by its name. */
 	public record RootFile(String name, long modified) {
 	}
 
-	/**
-	 * Return the library's folder; it may not be there yet. Only this
-	 * layer has it: a screen reads the library through the readers
-	 * below and changes it through {@link Projects}.
-	 */
+	// It may not be there yet. Only this layer has it: a screen reads the
+	// library through the readers below and changes it through Projects.
 	File folder() {
 		return new File(userFiles, FOLDER);
 	}
 
-	/**
-	 * Return the files of the library's root as they are in storage,
-	 * last changed first: no folders, and no files whose names begin
-	 * with a dot. For the lists outside the drawer, which count and
-	 * offer the shaders. Off the main thread.
-	 */
+	// Last changed first: no folders, and no dot names. For the lists
+	// outside the drawer. Off the main thread.
 	public List<RootFile> rootFiles() {
 		File[] files = folder().listFiles();
 		files = files != null ? files : new File[0];
@@ -99,21 +83,18 @@ public final class Library {
 		return root;
 	}
 
-	/**
-	 * Build the file at path as it is saved, for what shows it outside
-	 * the editor. Off the main thread.
-	 */
+	// As it is saved, for what shows it outside the editor. Off the main
+	// thread.
 	public Preparation prepareSaved(ProjectPath path, Builtins builtins) {
 		return Preparation.prepare(new DirectoryProjectFiles(folder()),
 				path, ProjectLimits.DEFAULT, builtins);
 	}
 
 	/**
-	 * Return the file a start shows of the library opened as project:
-	 * shown, the one it showed last, while the folder still lists it or
-	 * held says that it has text that is not saved; else the newest
-	 * file of the root, and null for a library without files. Off the
-	 * main thread.
+	 * The file a start shows of the library: shown, the one it showed last,
+	 * while the folder still lists it or held says it has unsaved text;
+	 * else the newest file of the root, and null for a library without
+	 * files. Off the main thread.
 	 */
 	public static ProjectPath startFile(OpenProject project,
 			ProjectPath shown, boolean held) {
@@ -122,8 +103,7 @@ public final class Library {
 				: newest(project.list(null));
 	}
 
-	// Whether the folder of path lists it; one that cannot be listed
-	// is left to the opening to tell.
+	// One that cannot be listed is left to the opening to tell.
 	private static boolean exists(OpenProject project, ProjectPath path) {
 		String text = path.toString();
 		int slash = text.lastIndexOf('/');
@@ -154,7 +134,6 @@ public final class Library {
 		return newest != null ? newest.path() : null;
 	}
 
-	/** Return what the move of the database shaders has done. */
 	public MoveNote note() {
 		return new MoveNote(new File(state(), "moved"), this::settled);
 	}
@@ -168,11 +147,8 @@ public final class Library {
 		return store(null).previews();
 	}
 
-	/**
-	 * What is kept by path about the library's files: its pictures and
-	 * its settings, which follow its renames together; nothing is
-	 * written to it before a redo begun is finished with relocation.
-	 */
+	// Its pictures and settings by path, which follow its renames together;
+	// nothing is written to it before a redo begun is finished.
 	PictureStore store(Relocation relocation) {
 		return new PictureStore(state(), this::settled,
 				() -> enter(relocation), List.of(move -> new LibrarySettings(
@@ -181,11 +157,10 @@ public final class Library {
 	}
 
 	/**
-	 * Return the file of the library the live wallpaper shows, for a
-	 * list to mark, or null when it shows none of them: the file the
-	 * installed snapshot was taken of, or, while the wallpaper still
-	 * shows the shader of the database with this id, the file that
-	 * shader was moved to. The file may have changed since, or be gone.
+	 * The file the live wallpaper shows, or null: the file the installed
+	 * snapshot was taken of, or, while the wallpaper still shows the
+	 * database shader with this id, the file that shader was moved to. The
+	 * file may have changed since, or be gone.
 	 */
 	public ProjectPath wallpaperFile(WallpaperSnapshots.Snapshot installed,
 			long databaseId) {
@@ -195,38 +170,28 @@ public final class Library {
 	}
 
 	/**
-	 * Return whether the text of the file at path is converted from
-	 * ShaderToy's form, as the text of a shader of the database was: a
-	 * file of the library's root is a shader of its own. Files in its
-	 * folders are not, nor are those of other folders, where a port
-	 * from ShaderToy has files that must not be rewritten one by one.
+	 * Whether the text is converted from ShaderToy's form, as a database
+	 * shader's was: a file of the library's root is a shader of its own.
+	 * Files in folders are not, here or elsewhere, where a port from
+	 * ShaderToy has files that must not be rewritten one by one.
 	 */
 	public static boolean convertsShaderToy(ProjectPath path) {
 		return path.toString().indexOf('/') < 0;
 	}
 
-	/** Return the library's files, of a folder that is made if needed. */
+	// Of a folder that is made if needed.
 	DirectoryProjectFiles files() {
 		File folder = folder();
 		folder.mkdirs();
 		return new DirectoryProjectFiles(folder);
 	}
 
-	/**
-	 * What an export wrote: how many files, and how many files and
-	 * folders with a dot name it left out; or why nothing was written.
-	 */
+	// hidden: files and folders with a dot name left out.
 	public record Exported(int files, int hidden, String problem) {
 	}
 
-	/**
-	 * Write the library to out as one zip, see {@link LibraryArchive}:
-	 * its files as they are saved, and what is kept beside them. What
-	 * was written to out before a problem is of no use.
-	 *
-	 * @param app  the version of the app
-	 * @param time the time of the export
-	 */
+	// One zip, see LibraryArchive: the files as saved, and what is kept
+	// beside them. What was written before a problem is of no use.
 	public Exported export(String app, long time, OutputStream out,
 			Relocation relocation) {
 		String barrier = enter(relocation);
@@ -253,13 +218,11 @@ public final class Library {
 	}
 
 	/**
-	 * What an import did: how many shaders and other files it made, how
-	 * many were there already, what came in under another name because
-	 * its own was taken, by its path in the archive, the files the
-	 * library has with other bytes, which were kept as they are, how
-	 * many entries with a dot name were skipped, and whether the
-	 * qualities of the new files could not be kept. With a problem
-	 * nothing was imported, and the library is as it was.
+	 * there: files that were there already; renamed: what came in under
+	 * another name, by its path in the archive; kept: files the library has
+	 * with other bytes, kept as they are; plus skipped dot names, and
+	 * whether the qualities of the new files could not be kept. With a
+	 * problem nothing was imported.
 	 */
 	public record Imported(int shaders, int files, int there,
 			Map<ProjectPath, ProjectPath> renamed, List<ProjectPath> kept,
@@ -277,12 +240,10 @@ public final class Library {
 	}
 
 	/**
-	 * Add the files of the zip in to the library, see
-	 * {@link LibraryImport} and {@link LibraryMerge}: it is read whole
-	 * into staging, a folder of its own that is removed again, and
-	 * only an archive that is good as a whole is added. It may unpack
-	 * to half of the room there is, as its files are there twice until
-	 * it is done.
+	 * See {@link LibraryImport} and {@link LibraryMerge}: the zip is read
+	 * whole into staging, removed again after, and only an archive good as
+	 * a whole is added. It may unpack to half of the room there is, as its
+	 * files are there twice until it is done.
 	 */
 	public Imported take(InputStream in, File staging, Relocation relocation) {
 		String barrier = enter(relocation);
@@ -324,19 +285,13 @@ public final class Library {
 		file.delete();
 	}
 
-	/**
-	 * What follows the files of the library when its project renames
-	 * or deletes one: the settings and the pictures kept by path.
-	 */
+	// The settings and the pictures kept by path follow a rename or
+	// deletion of the project.
 	FileTexts.Kept kept() {
 		return store(null).kept();
 	}
 
-	/**
-	 * Let the settings and pictures follow the renames and deletions
-	 * that are noted for them, in their order. Return whether none is
-	 * left to follow.
-	 */
+	// In the order noted. Returns whether none is left to follow.
 	boolean follow() {
 		return store(null).follow();
 	}
@@ -346,17 +301,17 @@ public final class Library {
 				this::settled);
 	}
 
-	// Whether no redo is begun: while one is, nothing is written into
-	// what the app keeps about the library, by whoever asks.
+	// While a redo is begun, nothing is written into what the app keeps
+	// about the library, by whoever asks.
 	private boolean settled() {
 		return !new File(appFiles, REDO).exists();
 	}
 
 	/**
-	 * The one way in for whatever changes the library or what is kept
-	 * about it: a redo that was begun is finished first, and what is
-	 * kept follows the renames it has not followed yet. Return why
-	 * nothing may be changed now, or null.
+	 * The one way in for whatever changes the library or what is kept about
+	 * it: a redo that was begun is finished first, and what is kept follows
+	 * the renames it has not followed yet. Returns why nothing may be
+	 * changed now, or null.
 	 */
 	String enter(Relocation relocation) {
 		String barrier = finishRedo(relocation);
@@ -367,10 +322,7 @@ public final class Library {
 				"library has not followed a rename yet; try again";
 	}
 
-	/**
-	 * Keep quality for the file at path. Return why it is not kept, or
-	 * null.
-	 */
+	// Returns why it is not kept, or null.
 	String setQuality(ProjectPath path, float quality,
 			Relocation relocation) {
 		String refused = enter(relocation);
@@ -379,10 +331,7 @@ public final class Library {
 				: "the settings of the library cannot be written";
 	}
 
-	/**
-	 * Keep the most frames a second for the file at path, none for 0.
-	 * Return why it is not kept, or null.
-	 */
+	// None for 0. Returns why it is not kept, or null.
 	String setFrameRateLimit(ProjectPath path, int limit,
 			Relocation relocation) {
 		String refused = enter(relocation);
@@ -391,22 +340,16 @@ public final class Library {
 				: "the settings of the library cannot be written";
 	}
 
-	/**
-	 * Keep png as the picture of the file at path, made from its
-	 * content at revision. Return why it is not kept, or null.
-	 */
+	// png is made from its content at revision. Returns why it is not kept,
+	// or null.
 	String setPreview(ProjectPath path, String revision, byte[] png,
 			Relocation relocation) {
 		return store(relocation).put(path, revision, png);
 	}
 
-	/**
-	 * Move every shader of source that is not moved yet into the
-	 * library, see {@link LibraryMove}. A redo that did not finish is
-	 * finished first, and while it cannot be, nothing is moved.
-	 *
-	 * @param untitled the stem of the name of a shader without a title
-	 */
+	// See LibraryMove. A redo that did not finish is finished first;
+	// while it cannot be, nothing is moved. untitled: the name stem of a
+	// shader without a title.
 	public LibraryMove.Result move(LibraryMove.Source source, String untitled,
 			LibraryMove.Chosen chosen, LibraryMove.Selector selector,
 			Relocation relocation) {
@@ -422,10 +365,9 @@ public final class Library {
 	}
 
 	/**
-	 * Keep path, a file in the library's root, as the shader new ones
-	 * are copied from, none when null. A file in a folder is refused:
-	 * a copy of it in the root would look for its includes and
-	 * textures in the wrong place. Return why it is not kept, or null.
+	 * Keep path as the shader new ones are copied from, none when null. A
+	 * file in a folder is refused: a copy of it in the root would look for
+	 * its includes and textures in the wrong place.
 	 */
 	String setTemplate(ProjectPath path, Relocation relocation) {
 		String barrier = enter(relocation);
@@ -441,15 +383,10 @@ public final class Library {
 	}
 
 	/**
-	 * Make a new shader in the library's root, a copy of the shader
-	 * new ones are copied from with its quality and picture, or of the
-	 * built-in template when none is chosen, or the chosen file is
-	 * gone or is not text. The file is title made a file name, or
-	 * untitled when title is null, with a number when that is taken;
-	 * no file is written over.
-	 *
-	 * @param builtIn the text of the built-in template
-	 * @param picture the picture of the built-in template, or null
+	 * A copy of the template with its quality and picture, or of builtIn
+	 * when none is chosen or the chosen file is gone or no text. Named
+	 * after title, or untitled when null, with a number when taken; no file
+	 * is written over. picture belongs to builtIn, or is null.
 	 */
 	Created create(String title, String untitled, byte[] builtIn,
 			byte[] picture, Relocation relocation) {
@@ -470,13 +407,11 @@ public final class Library {
 	}
 
 	/**
-	 * Make a new shader in the library's root from the text of a shader
-	 * as the database held it, such as an example or text another app
-	 * shared, converted as the move converts: the textures it reads
-	 * are written to textures/, where one with the same bytes is used
-	 * and another is never written over, and the file gets quality and
-	 * the converted shader's picture. The file is named as by
-	 * {@link #create}.
+	 * A shader of the database's form, such as an example or text another
+	 * app shared, converted as the move converts: its textures go to
+	 * textures/, where one with the same bytes is used and another is never
+	 * written over, and the file gets quality and the converted picture.
+	 * Named as by {@link #create}.
 	 */
 	public Created add(String title, String untitled,
 			LibraryMove.Converted converted, float quality,
@@ -513,13 +448,10 @@ public final class Library {
 	}
 
 	/**
-	 * Make a folder in the library's root that holds texts, by their
-	 * paths in it, in their order: a shader of several files that was
-	 * made elsewhere, such as one imported from ShaderToy. The folder
-	 * is title made a name, or untitled when title is null, with a
-	 * number when that is taken, so nothing is written over. A folder
-	 * that cannot be written whole is removed again. Return the path
-	 * of entry, one of texts, in it.
+	 * A folder of texts, by their paths in it: a shader of several files
+	 * made elsewhere, such as one imported from ShaderToy. Named as by
+	 * {@link #create}, so nothing is written over. A folder that cannot be
+	 * written whole is removed again. Returns the path of entry in it.
 	 */
 	public Created addFolder(String title, String untitled,
 			Map<String, String> texts, String entry, Relocation relocation) {
@@ -564,15 +496,13 @@ public final class Library {
 	}
 
 	/**
-	 * Return where Save a copy puts files of a read-only folder in the
-	 * library, by their path there, as they lie in that folder: entry
-	 * in its root becomes a file of the library's root named as a new
-	 * shader of its name is ("Tilt 2.frag" when "Tilt.frag" is taken);
-	 * entry in a folder takes that whole folder along under an unused
-	 * name ("Ink 2/main.frag"). The other files keep their paths, so
-	 * that a shared lib/ or textures/ is reached as before; one that
-	 * is in the library already is used as it is and left out here,
-	 * never written over. Return null when the root cannot be listed.
+	 * Where Save a copy puts the files of a read-only folder: entry in its
+	 * root becomes a root file named as a new shader is ("Tilt 2.frag"
+	 * when "Tilt.frag" is taken); entry in a folder takes that whole folder
+	 * along under an unused name ("Ink 2/main.frag"). The other files keep
+	 * their paths, so that a shared lib/ or textures/ is reached as before;
+	 * one the library has already is used as it is and left out, never
+	 * written over. Null when the root cannot be listed.
 	 */
 	Map<ProjectPath, ProjectPath> places(ProjectPath entry,
 			Collection<ProjectPath> paths) {
@@ -614,13 +544,9 @@ public final class Library {
 		return places;
 	}
 
-	/**
-	 * What Save a copy made: the path of the file to show, or null when
-	 * nothing was copied, the paths of the read-only folder that were
-	 * copied, those the library has already with other bytes, which
-	 * were kept as they are and which the copy now reads, and why the
-	 * copy failed, or null.
-	 */
+	// path: the file to show, null when nothing was copied; kept: files the
+	// library has with other bytes, kept as they are, which the copy now
+	// reads.
 	public record Copied(ProjectPath path, List<ProjectPath> copied,
 			List<ProjectPath> kept, String problem) {
 		public Copied {
@@ -630,17 +556,14 @@ public final class Library {
 	}
 
 	/**
-	 * Return the store Save a copy writes into, for places from
-	 * {@link #places}: a file with a place is written there, never over
-	 * another, and noted as copied; any other file is one the library
-	 * has, which stays as it is and is noted as kept when the copy's
-	 * bytes differ. Write from one thread at a time.
+	 * A file with a place is written there, never over another, and noted
+	 * as copied; any other is one the library has, which stays and is
+	 * noted as kept when the copy's bytes differ. One thread at a time.
 	 */
 	Copy copy(Map<ProjectPath, ProjectPath> places) {
 		return new Copy(files(), places);
 	}
 
-	/** A copy into the library, as {@link #copy} makes it. */
 	static final class Copy implements ProjectStore {
 		private final ProjectStore files;
 		private final Map<ProjectPath, ProjectPath> places;
@@ -685,12 +608,8 @@ public final class Library {
 			return new ArrayList<>(kept);
 		}
 
-		/**
-		 * Remove what this copy wrote, so that a copy that failed half
-		 * way leaves nothing: every file it wrote, and the folder it
-		 * made for a shader of a folder. Return why something stayed,
-		 * or null.
-		 */
+		// So that a copy that failed halfway leaves nothing: every file it
+		// wrote, and the folder it made. Returns why something stayed, or null.
 		String undo() {
 			List<String> left = new ArrayList<>();
 			for (ProjectPath path : copied()) {
@@ -729,13 +648,11 @@ public final class Library {
 		}
 	}
 
-	// What is kept of a file just written; why something is not, or null.
 	private interface Dress {
 		String of(ProjectPath path);
 	}
 
-	// Write bytes to an unused name of stem in the root; a name another
-	// writer took meanwhile is passed over.
+	// A name another writer took meanwhile is passed over.
 	private static Created write(ProjectStore files, String stem,
 			byte[] bytes, Dress dress) {
 		ProjectStore.Listing listing = files.list(null);
@@ -769,7 +686,6 @@ public final class Library {
 		return new Created(null, "no unused name was found for " + stem);
 	}
 
-	// The textures and generated files the converted shader reads.
 	private static String dependencies(ProjectStore files,
 			LibraryMove.Converted converted) {
 		LegacyShaderConverter.Result conversion = converted.conversion();
@@ -821,11 +737,8 @@ public final class Library {
 				refused.refusal() == ProjectStore.Refusal.CONFLICT;
 	}
 
-	/**
-	 * Give the shader at path, which {@link #create} made, its quality
-	 * and its picture again, after they could not be kept. No file is
-	 * made. Return what still could not be kept, or null.
-	 */
+	// After they could not be kept; no file is made. Returns what still
+	// could not be kept, or null.
 	String dress(ProjectPath path, byte[] builtIn, byte[] picture,
 			Relocation relocation) {
 		String barrier = enter(relocation);
@@ -839,13 +752,12 @@ public final class Library {
 		}
 	}
 
-	// The file new shaders are copied from, with what is kept of it.
 	private record Template(byte[] bytes, float quality,
 			Previews.Picture picture) {
 	}
 
-	// Return the template, or null for the built-in one: none is
-	// chosen, or the chosen file is gone or is not text.
+	// Null for the built-in one: none is chosen, or the chosen file is gone
+	// or no text.
 	private Template template(ProjectFiles files) throws IOException {
 		LibrarySettings.State settings;
 		try {
@@ -889,12 +801,8 @@ public final class Library {
 				" could not be kept";
 	}
 
-	/**
-	 * Put the library and what the app keeps about it aside under
-	 * other names, so that a move starts with none. Nothing is deleted.
-	 * Return why it could not be done, or null when it was, or when
-	 * there was nothing to put aside.
-	 */
+	// Under other names, so that a move starts with none. Nothing is
+	// deleted. Null when done or when there was nothing to put aside.
 	public String putAside(Relocation relocation) {
 		// One that was begun is finished first, and never replaced.
 		String barrier = finishRedo(relocation);
@@ -907,8 +815,8 @@ public final class Library {
 		}
 		String folderAside = unused(userFiles, FOLDER + ASIDE);
 		String stateAside = unused(appFiles, STATE + ASIDE);
-		// Noted first: until both renames are made and the note is
-		// gone, nothing else touches the library.
+		// Noted first: until both renames are made and the note is gone,
+		// nothing else touches the library.
 		if (!StateFile.replace(new File(appFiles, REDO),
 				(folderAside + "\n" + stateAside + "\n").getBytes(
 						StandardCharsets.UTF_8))) {
@@ -917,11 +825,8 @@ public final class Library {
 		return finishRedo(relocation);
 	}
 
-	/**
-	 * Finish a redo that was begun, when there is one. Return null when
-	 * none is unfinished now, else why it is: then nothing of the
-	 * library may be touched.
-	 */
+	// Null when none is unfinished now, else why: then nothing of the
+	// library may be touched.
 	String finishRedo(Relocation relocation) {
 		File redo = new File(appFiles, REDO);
 		byte[] bytes;
@@ -959,12 +864,11 @@ public final class Library {
 				: null;
 	}
 
-	// One of the two renames, told by what is there: only the source,
-	// it is made now; only the target, it was made; neither, there
-	// was nothing to rename. With both there, the target is what was
-	// put aside, because its name was free when the redo was noted,
-	// and the source was made since: it is put aside too, under the
-	// next name that is free, so that the redo always gets on.
+	// Told by what is there: only the source, it is made now; only the
+	// target, it was made; neither, nothing to rename. With both, the target
+	// is what was put aside, as its name was free when the redo was noted,
+	// and the source was made since: it goes aside too, under the next free
+	// name, so that the redo always gets on.
 	private static String aside(File from, File to, String stem) {
 		File target = from.exists() && to.exists()
 				? new File(to.getParentFile(),

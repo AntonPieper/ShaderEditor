@@ -10,29 +10,21 @@ import java.io.OutputStream;
 import java.io.RandomAccessFile;
 
 /**
- * The operations on files that a session is made of, its journals,
- * undo histories and what it remembers, each one a single step that
- * fails or is done, so that a test can fail any of them, or end the
- * process after it, without anyone remembering to. Nothing here
- * decides what may be written over or deleted: that is
- * {@link Journal}'s, in one place. No file is ever cut: what a file
- * holds changes only by appending to it or by another file taking its
- * name.
+ * The file operations a session is made of, its journals, undo
+ * histories and what it remembers, each one step that fails or is done,
+ * so that a test can fail any of them, or end the process after it. No
+ * policy on what may be written over or deleted: that is
+ * {@link Journal}'s. No file is ever cut: what a file holds changes only
+ * by appending or by another file taking its name.
  */
 interface Disk {
-	/**
-	 * Return the first bytes of file, at most max: all the file has up
-	 * to there, never fewer. It throws when the file cannot be read
-	 * now, also when it gave fewer bytes than it has, which says
-	 * nothing about what it holds.
-	 */
+	// At most max, never fewer than the file has up to there. Throws when
+	// it cannot be read now, also when it gave fewer bytes than it has,
+	// which says nothing about what it holds.
 	byte[] read(File file, long max) throws IOException;
 
-	/**
-	 * Return what {@link #read} gives, and throw when those are fewer
-	 * bytes than file has up to max: bytes that were not read are not
-	 * missing from the file, and nothing may be concluded from them.
-	 */
+	// Throws when read gave fewer bytes than file has up to max: bytes that
+	// were not read are not missing from the file.
 	static byte[] whole(Disk disk, File file, long max) throws IOException {
 		long expected = Math.min(disk.length(file), max);
 		byte[] bytes = disk.read(file, max);
@@ -43,50 +35,46 @@ interface Disk {
 		return bytes;
 	}
 
-	/** Return the files in dir, or null when it cannot be listed. */
+	// Null when it cannot be listed.
 	File[] list(File dir);
 
-	/** Make a new, empty file in dir, and dir when it is missing. */
+	// New and empty; dir is made when missing.
 	File temp(File dir, String prefix, String suffix) throws IOException;
 
-	/**
-	 * Write what source writes to file, after what it holds when
-	 * append, else in its place. It is not durable before {@link #sync}.
-	 */
+	// After what it holds when append, else in its place. Not durable before
+	// sync.
 	void write(File file, ProjectStore.Source source, boolean append)
 			throws IOException;
 
-	/** Make what file holds durable. */
 	void sync(File file) throws IOException;
 
-	/** Give from the name to, in place of what has it; false if not. */
+	// In place of what has it; false if not.
 	boolean rename(File from, File to);
 
-	/** Remove file; return whether it is gone now. */
+	// Returns whether it is gone now.
 	boolean delete(File file);
 
-	// What a session asks about its files without changing them, here
-	// so that a test can keep them in memory; none of these fails.
+	// Read-only questions, here so that a test can keep them in memory;
+	// none of these fails.
 
 	boolean exists(File file);
 
 	boolean isFile(File file);
 
-	/** Return how many bytes file holds, 0 when it is not there. */
+	// 0 when it is not there.
 	long length(File file);
 
-	/** Return when file was last written, 0 when it is not there. */
+	// 0 when it is not there.
 	long lastModified(File file);
 
-	/** Return the names in dir, or null when it cannot be listed. */
+	// Null when it cannot be listed.
 	String[] names(File dir);
 
 	InputStream open(File file) throws IOException;
 
-	/** Return the path of file with every link resolved. */
+	// Every link resolved.
 	String canonical(File file) throws IOException;
 
-	/** The files of the device. */
 	Disk REAL = new Disk() {
 		@Override
 		public byte[] read(File file, long max) throws IOException {

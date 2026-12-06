@@ -29,11 +29,8 @@ public final class SafProjects {
 	private static final int READ = Intent.FLAG_GRANT_READ_URI_PERMISSION;
 	private static final int WRITE = Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
 
-	/**
-	 * An opened project: its files, or null and the problem that keeps
-	 * it closed. file is the path of a lone document, null for a
-	 * folder.
-	 */
+	// files is null when problem keeps it closed; file is the path of a
+	// lone document, null for a folder.
 	public record Opened(ProjectStore files, ProjectPath file,
 			String problem) {
 	}
@@ -41,11 +38,7 @@ public final class SafProjects {
 	private SafProjects() {
 	}
 
-	/**
-	 * Keep the grant of uri from a picker result with resultFlags
-	 * across restarts, when the picker offered that. Return whether it
-	 * is kept.
-	 */
+	// When the picker offered that. Returns whether it is kept.
 	public static boolean keepGrant(ContentResolver resolver, Uri uri,
 			int resultFlags) {
 		int modes = persistableModes(resultFlags);
@@ -60,19 +53,14 @@ public final class SafProjects {
 		}
 	}
 
-	/**
-	 * Return the modes of a picker result's grant that can be kept, 0
-	 * when the picker offered none.
-	 */
+	// 0 when the picker offered none.
 	static int persistableModes(int resultFlags) {
 		return (resultFlags & Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION) != 0
 				? resultFlags & (READ | WRITE)
 				: 0;
 	}
 
-	/**
-	 * Give up the kept grant of uri, if there is one.
-	 */
+	// If there is one.
 	public static void releaseGrant(ContentResolver resolver, Uri uri) {
 		for (UriPermission permission :
 				resolver.getPersistedUriPermissions()) {
@@ -88,11 +76,8 @@ public final class SafProjects {
 		}
 	}
 
-	/**
-	 * Return the locator of a tree from ACTION_OPEN_DOCUMENT_TREE, the
-	 * directory by its canonical path for a folder of ShaderEditor's own
-	 * provider, or null when that folder does not exist.
-	 */
+	// A folder of ShaderEditor's own provider by its canonical path; null
+	// when that folder does not exist.
 	public static Locator locate(Context context, Uri tree) {
 		if (!UserFilesProvider.AUTHORITY.equals(tree.getAuthority())) {
 			return new Locator(Kind.TREE, tree.toString());
@@ -107,10 +92,7 @@ public final class SafProjects {
 		}
 	}
 
-	/**
-	 * Open the folder or document of locator, telling whether it is
-	 * still there.
-	 */
+	// Telling whether it is still there.
 	public static Opened open(Context context, Locator locator) {
 		if (locator.kind() == Kind.TREE) {
 			return openFolder(context, Uri.parse(locator.value()));
@@ -125,10 +107,8 @@ public final class SafProjects {
 				: closed("this folder is no longer available");
 	}
 
-	/**
-	 * Return the name of the folder of locator and where it is, to tell
-	 * it apart in lists; null when it cannot be reached.
-	 */
+	// The folder's name and where it is, to tell it apart in lists; null
+	// when it cannot be reached.
 	public static String[] describe(Context context, Locator locator) {
 		if (locator.kind() == Kind.DOCUMENT) {
 			Uri uri = Uri.parse(locator.value());
@@ -175,10 +155,7 @@ public final class SafProjects {
 		}
 	}
 
-	/**
-	 * Open a tree from ACTION_OPEN_DOCUMENT_TREE, telling whether its
-	 * grant is still valid.
-	 */
+	// Telling whether its grant is still valid.
 	public static Opened openFolder(Context context, Uri tree) {
 		String id = DocumentsContract.getTreeDocumentId(tree);
 		if (UserFilesProvider.AUTHORITY.equals(tree.getAuthority())) {
@@ -201,10 +178,7 @@ public final class SafProjects {
 		return problem == null ? new Opened(files, null, null) : closed(problem);
 	}
 
-	/**
-	 * Open a document from ACTION_OPEN_DOCUMENT or an intent as a
-	 * one-file project, telling whether its grant is still valid.
-	 */
+	// As a one-file project, telling whether its grant is still valid.
 	public static Opened openDocument(Context context, Uri uri) {
 		if (!granted(context, uri, READ)) {
 			return closed(DocumentProjectFiles.LOST_FILE);

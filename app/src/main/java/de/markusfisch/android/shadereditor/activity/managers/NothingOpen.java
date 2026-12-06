@@ -5,12 +5,9 @@ import androidx.annotation.Nullable;
 
 /**
  * Nothing is open: where the shaders are files, before the library is
- * known, between two files, and in a library without one. There is no
- * text, so nothing is typed, saved, copied, deleted, shared or run,
- * and nothing is offered. It is a state of its own, so that no shader
- * of the database has to stand in for it, and it says which of the
- * states of {@link OpenState} it is: the start has not shown a file
- * yet, it says that the shaders move, or nothing is open.
+ * known, between two files, and in a library without one. Nothing is
+ * typed, saved, copied, deleted, shared, run or offered. A state of its
+ * own, so that no database shader has to stand in for it.
  */
 public final class NothingOpen implements OpenItem {
 	@NonNull
@@ -18,10 +15,7 @@ public final class NothingOpen implements OpenItem {
 	@NonNull
 	private final OpenState state;
 
-	/**
-	 * @param title what the toolbar says while nothing is open
-	 * @param kind  NOTHING, STARTING or MOVING
-	 */
+	// title: what the toolbar says; kind: NOTHING, STARTING or MOVING.
 	public NothingOpen(@NonNull String title, @NonNull OpenState.Kind kind) {
 		this.title = title;
 		state = switch (kind) {
@@ -33,13 +27,12 @@ public final class NothingOpen implements OpenItem {
 		};
 	}
 
-	/** Return what is kept of it when the screen is made again. */
+	// Kept when the screen is made again.
 	@NonNull
 	public OpenState state() {
 		return state;
 	}
 
-	/** Return whether the start has not shown a file yet. */
 	public boolean waits() {
 		return state.showsLibrary();
 	}

@@ -27,45 +27,36 @@ import de.markusfisch.android.shadereditor.editor.Text;
  * base the text came from and the consent to overwrite, a snapshot of
  * the text, and change records appended after it without a sync. Each
  * part has its own checksum; what follows the last good record is not
- * read as text, and the next write is the whole text in a new file
- * that takes the name: no file is ever cut. A damaged header or
- * snapshot is reported and the file left as it is. Text a reload
- * replaced is kept beside it, in files of
- * the same form: the journal of the file as it was, put aside by one
- * rename, so the file has no journal and every later write of unsaved
- * text is a journal like any other. Only the journal that
- * {@link #own owns} the folder writes and deletes there, so what a
- * project that is closed, or replaced by a later one, still asks for
- * changes nothing; any journal reads. Worker only, one call at a time.
+ * read as text, and the next write is the whole text in a new file that
+ * takes the name: no file is ever cut. A damaged header or snapshot is
+ * reported and the file left as it is. Text a reload replaced is kept
+ * beside it in files of the same form, put aside by one rename, so the
+ * file has no journal and every later write is a journal like any
+ * other. Only the journal that {@link #own owns} the folder writes and
+ * deletes there, so a project that is closed or replaced changes
+ * nothing; any journal reads. Worker only, one call at a time.
  *
- * One rule holds for every file here, and {@link #delete},
- * {@link #move} and {@link #replace} are the only places that remove,
- * rename or write over one:
- * nothing is deleted because an operation failed. A file goes only
- * for a reason of {@link Gone}: its successor is written, durable
- * and read back; the user asked; its file has no unsaved text; or no
- * undo leads to it. A file that cannot be read now is kept as it is
- * and read again later; only bytes that were read and are wrong are
- * told as damaged, and those stay as well until the user gives them
- * up. A read that gave fewer bytes than the file has is no read. No
- * rename ever lands on a file that is there. A note of a rename or a
- * deletion names the files it was made for, each by its name and the
- * identity in its header, and touches no other when it is replayed:
- * what was written under a name since is another text. The one
- * noted is still the one noted where such a text put it aside.
+ * One rule holds for every file here, and {@link #delete}, {@link #move}
+ * and {@link #replace} are the only places that remove, rename or write
+ * over one: nothing is deleted because an operation failed. A file goes
+ * only for a reason of {@link Gone}. A file that cannot be read now is
+ * kept and read again later; only bytes that were read and are wrong
+ * are damaged, and those stay as well until the user gives them up. A
+ * read that gave fewer bytes than the file has is no read. No rename
+ * ever lands on a file that is there. A note of a rename or a deletion
+ * names its files by name and header identity, and touches no other
+ * when it is replayed: what was written under a name since is another
+ * text.
  */
 final class Journal {
 	/**
-	 * Where a file's text came from: the stored revision it was last
-	 * equal to, null for none, and whether the user chose to overwrite
-	 * the stored revision keptOver, null for a file that was absent.
-	 * replaced is read from journals written before text a reload
-	 * replaced was put aside: such a journal held that text, marked so,
-	 * in the place of the journal; none is written so anymore. id is
-	 * the identity of the journal, see {@link #identity}: every write
-	 * that continues the same unsaved text keeps it, also under another
-	 * name after a rename, and unsaved text that starts anew has
-	 * another. 0 is no identity: a journal written before there was one.
+	 * base: the stored revision the text was last equal to, null for none.
+	 * keptOver: the stored revision the user chose to overwrite, null for a
+	 * file that was absent. replaced is read from journals of an older form
+	 * that held text a reload replaced in the journal's place. id, see
+	 * {@link #identity}: every write that continues the same unsaved text
+	 * keeps it, also after a rename, and unsaved text that starts anew gets
+	 * another. 0 is a journal written before there was one.
 	 */
 	record Header(ProjectPath path, String base, boolean kept,
 			String keptOver, boolean replaced, long id) {
@@ -80,30 +71,24 @@ final class Journal {
 		}
 	}
 
-	/** Return an identity for a journal that no other has. */
 	static long identity() {
 		long id = java.util.UUID.randomUUID().getLeastSignificantBits();
 		return id != 0 ? id : 1;
 	}
 
 	/**
-	 * A rename of a file or folder in storage to to, or its deletion
-	 * when to is null, that the journals have yet to follow. It is kept
-	 * in the folder before storage is touched, so that a project opened
-	 * after the process died finishes it or drops it, by what storage
-	 * holds then.
+	 * A rename to to, or a deletion when to is null, that the journals have
+	 * yet to follow. It is kept in the folder before storage is touched, so
+	 * that a project opened after the process died finishes or drops it, by
+	 * what storage holds then.
 	 */
 	record Move(ProjectPath from, ProjectPath to) {
-		/** Return whether path is from or lies under it. */
 		boolean touches(ProjectPath path) {
 			return path.equals(from) ||
 					path.toString().startsWith(from + "/");
 		}
 
-		/**
-		 * Return where path is after the move: null when it is deleted,
-		 * path itself when the move does not touch it.
-		 */
+		// Null when it is deleted.
 		ProjectPath moved(ProjectPath path) {
 			if (!touches(path)) {
 				return path;
@@ -119,11 +104,10 @@ final class Journal {
 	}
 
 	/**
-	 * A file of the folder that a note of a move was made for: its name
-	 * there and the identity in its header then, 0 when it had none
-	 * that was whole. followed tells that its text was written under
-	 * the new name of a rename, made durable and read back, and that
-	 * only this file is left to go.
+	 * A file a note of a move was made for: its name and header identity
+	 * then, 0 when it had no whole one. followed: its text was written under
+	 * the new name of a rename, made durable and read back, and only this
+	 * file is left to go.
 	 */
 	record Noted(String name, long id, boolean followed) {
 		Noted(String name, long id) {
@@ -132,31 +116,25 @@ final class Journal {
 	}
 
 	/**
-	 * A move the journals have yet to follow, and the files of the
-	 * folder it is for: the journals and the texts reloads replaced of
-	 * the files at and under its source, as they were when it was
-	 * noted. Replaying it touches none but these, and each only while
-	 * it still has the identity noted: text written under one of the
-	 * names since, as text typed after a deletion, is not what the
-	 * user renamed or gave up.
+	 * A move and the files it is for: the journals and replaced texts at and
+	 * under its source when it was noted. Replaying it touches only these,
+	 * each only while it has the identity noted: text written under one of
+	 * the names since, as text typed after a deletion, is not what the user
+	 * renamed or gave up.
 	 */
 	record Note(Move move, List<Noted> files) {
 	}
 
-	/** A change: length removed at start, and the text inserted. */
 	record Change(int start, int removed, String inserted) {
 	}
 
 	/**
-	 * What a journal holds: its header, the text as of its last good
-	 * record and the revision of that record. text is null and problem
-	 * tells why when the header or the snapshot is damaged or holds
-	 * more than a document may: no more than that is taken into memory.
-	 * tooLarge tells that the records after the snapshot made the text
-	 * larger than {@link Document#MAX_BYTES}; it is recovered all the
-	 * same. damaged tells that the file itself is damaged, so reading it
-	 * again gives nothing else; when a text is null without it, the
-	 * device had no memory to read a journal that may be whole.
+	 * text is null and problem tells why when the header or the snapshot is
+	 * damaged or holds more than a document may: no more than that is taken
+	 * into memory. tooLarge: the records after the snapshot made the text
+	 * larger than {@link Document#MAX_BYTES}; it is recovered all the same.
+	 * damaged: reading it again gives nothing else; a null text without it
+	 * means the device had no memory to read a journal that may be whole.
 	 */
 	record Recovered(Header header, Text text, int revision, String problem,
 			boolean tooLarge, boolean damaged) {
@@ -164,20 +142,17 @@ final class Journal {
 
 	/**
 	 * Text a reload replaced, kept beside the journal of its file under
-	 * number; a later one has a higher number. The number is given
-	 * once, is no other text's in the folder, and stays with the text
-	 * whatever its file is renamed to: it is part of the name of the
-	 * file that keeps it, so what is kept is told from the files alone.
+	 * number; a later one has a higher number. The number is unique in the
+	 * folder and stays with the text through renames: it is part of the
+	 * file name, so what is kept is told from the files alone.
 	 */
 	record Replaced(int number, Text text) {
 	}
 
-	/** Why a file of the folder may go; there is no other reason. */
+	// Why a file of the folder may go; there is no other reason.
 	private enum Gone {
-		/**
-		 * Another file holds its text, or a newer text of the same
-		 * document: written, made durable, and read back whole.
-		 */
+		// Another file holds its text, or a newer text of the same document:
+		// written, made durable, and read back whole.
 		SUCCEEDED,
 		/** The user asked: a confirmed discard, or deleting the file. */
 		ASKED,
@@ -185,28 +160,20 @@ final class Journal {
 		SAVED,
 		/** Neither undo nor redo of its document lead to it. */
 		UNREACHABLE,
-		/**
-		 * Its text was written under the name its file has since a
-		 * rename, made durable and read back, and the note of the
-		 * rename says so. What became of that one since, saved or
-		 * replaced, is its file's affair.
-		 */
+		// Its text was written under its file's name after a rename, made
+		// durable and read back, and the note says so. What became of that one
+		// since is its file's affair.
 		FOLLOWED,
-		/**
-		 * It never was a file of the folder: a write that did not
-		 * finish, a note of a move, or a draft of the form before
-		 * journals, which nothing reads.
-		 */
+		// Never a file of the folder: an unfinished write, a note of a move, or
+		// a draft of the form before journals.
 		NO_TEXT
 	}
 
-	/** What an append did. */
 	enum Appended {
 		/** The records are in the journal, not yet synced. */
 		DONE,
 		/** The journal does not continue there: write a snapshot. */
 		SNAPSHOT,
-		/** It could not be written. */
 		FAILED
 	}
 
@@ -219,46 +186,41 @@ final class Journal {
 	private static final String MOVE = "moving";
 	// What the format before this one called a journal.
 	private static final String DRAFT = ".draft";
-	// Records are rewritten into a snapshot once they exceed the
-	// snapshot's size, but not before MIN_RECORDS and at the latest at
-	// MAX_RECORDS bytes.
+	// Records are rewritten into a snapshot once they exceed the snapshot's
+	// size, but not before MIN_RECORDS and at the latest at MAX_RECORDS.
 	private static final long MIN_RECORDS = 16 * 1024;
 	private static final long MAX_RECORDS = 128 * 1024;
-	// The most bytes a header and a snapshot are read as, checked
-	// before any are taken into memory: a path and two revisions, and
-	// the text of a document, whose characters take at most twice the
-	// bytes here that they take in a file.
+	// The most bytes a header and a snapshot are read as, checked before any
+	// are taken into memory: a path and two revisions, and a document's
+	// text, whose characters take at most twice the bytes here that they
+	// take in a file.
 	private static final int MAX_HEAD = 256 * 1024;
 	private static final long MAX_TEXT = 2 * Document.MAX_BYTES;
 	// The most bytes a journal file is read as: more is no journal.
 	private static final long MAX_FILE = 12L + MAX_HEAD + 8 + MAX_TEXT +
 			MAX_RECORDS + 1024;
 
-	// Where a journal ends and at which revision, as last read or
-	// written.
+	// As last read or written.
 	private record Tail(int revision, long length, long snapshot,
 			long records, long id) {
 	}
 
-	// The journal that writes and deletes in each folder.
 	private static final Map<String, Journal> OWNERS = new HashMap<>();
 
 	private final Map<ProjectPath, Tail> tails = new HashMap<>();
-	// The identity of the journal of each path that this one wrote or
-	// read whole: such a journal is known to be the earlier state of
-	// the text of that identity without being read again.
+	// The identity of the journal of each path this one wrote or read whole:
+	// such a journal is the earlier state of that text without being read
+	// again.
 	private final Map<ProjectPath, Long> ids = new HashMap<>();
 	private final File dir;
 	private final Disk disk;
-	// What the folder is owned by: the folder itself, however its path
-	// is spelled.
+	// The folder itself, however its path is spelled.
 	private final String key;
 
 	Journal(File dir) {
 		this(dir, Disk.REAL);
 	}
 
-	/** A journal in dir whose files are read and written through disk. */
 	Journal(File dir, Disk disk) {
 		this.dir = dir;
 		this.disk = disk;
@@ -273,10 +235,7 @@ final class Journal {
 		}
 	}
 
-	/**
-	 * Become the journal that writes and deletes in its folder, in
-	 * place of the one that did; return this.
-	 */
+	// In place of the one that did; returns this.
 	Journal own() {
 		synchronized (OWNERS) {
 			OWNERS.put(key, this);
@@ -284,7 +243,7 @@ final class Journal {
 		return this;
 	}
 
-	/** Stop owning the folder, so the next command changes nothing. */
+	// So the next command changes nothing.
 	void release() {
 		synchronized (OWNERS) {
 			if (owns()) {
@@ -293,18 +252,13 @@ final class Journal {
 		}
 	}
 
-	/**
-	 * Run abandon when no journal owns dir and it holds no file, while
-	 * none can come to own it.
-	 */
+	// Run abandon when no journal owns dir and it holds no file, while none
+	// can come to own it.
 	static void ifAbandoned(File dir, Runnable abandon) {
 		ifAbandoned(Disk.REAL, dir, abandon);
 	}
 
-	/**
-	 * The same, through disk. A folder that is there and cannot be
-	 * listed now is not an empty one: it is not abandoned.
-	 */
+	// A folder that is there and cannot be listed now is not empty.
 	static void ifAbandoned(Disk disk, File dir, Runnable abandon) {
 		synchronized (OWNERS) {
 			File[] kept = disk.list(dir);
@@ -324,12 +278,10 @@ final class Journal {
 
 	/**
 	 * Replace the journal of header's path with text at revision, synced.
-	 * Only a journal of the same identity is written over: an earlier
-	 * state of this text, which this journal wrote or read itself, or
-	 * reads now. One of another identity, one without a header and one
-	 * that was not read and cannot be read now is another text for all
-	 * that is known, and is put aside first, as it is, like text a
-	 * reload replaced. Return whether it was written.
+	 * Only a journal of the same identity is written over: an earlier state
+	 * of this text. One of another identity, one without a header, and one
+	 * that cannot be read now is another text for all that is known, and is
+	 * put aside first, like text a reload replaced.
 	 */
 	boolean snapshot(Header header, int revision, Text text) {
 		if (!owns()) {
@@ -350,7 +302,6 @@ final class Journal {
 		return tail != null;
 	}
 
-	// Return whether path has no journal, or one of identity id.
 	private boolean earlier(ProjectPath path, long id) {
 		File file = file(path);
 		if (!disk.exists(file)) {
@@ -364,8 +315,7 @@ final class Journal {
 		}
 	}
 
-	// Write a file of header and text at revision as name; return where
-	// it ends, or null when it was not written.
+	// Null when it was not written.
 	private Tail write(String name, Header header, int revision,
 			Text text) {
 		byte[] head = header(header, revision);
@@ -381,10 +331,9 @@ final class Journal {
 	}
 
 	/**
-	 * Append the changes that take the text of path from revision from
-	 * to revision to, without a sync. Answer {@link Appended#SNAPSHOT}
-	 * when the journal is not at from, cannot be read, or its records
-	 * should be rewritten into a snapshot.
+	 * Append the changes from revision from to to, without a sync.
+	 * {@link Appended#SNAPSHOT} when the journal is not at from, cannot be
+	 * read, or its records should be rewritten into a snapshot.
 	 */
 	Appended append(ProjectPath path, int from, int to,
 			List<Change> changes) {
@@ -408,10 +357,9 @@ final class Journal {
 			return Appended.SNAPSHOT;
 		}
 		File file = file(path);
-		// Not as long as what was read or written whole: shorter, gone,
-		// or with bytes of no record after the last one. Nothing is
-		// appended after those, and nothing is cut: the whole text is
-		// written anew and takes the name.
+		// Not as long as what was read or written whole: shorter, gone, or with
+		// bytes of no record after the last one. Nothing is appended after
+		// those, and nothing is cut: the whole text is written anew.
 		if (disk.length(file) != tail.length()) {
 			tails.remove(path);
 			return Appended.SNAPSHOT;
@@ -431,10 +379,6 @@ final class Journal {
 		return Appended.DONE;
 	}
 
-	/**
-	 * Keep header for the journal of its path, with the text it has.
-	 * Return whether it was written.
-	 */
 	boolean setHeader(Header header) {
 		Recovered recovered = read(header.path());
 		return recovered != null && recovered.text() != null &&
@@ -442,12 +386,11 @@ final class Journal {
 	}
 
 	/**
-	 * Put the journal of path aside as text a reload is about to
-	 * replace: made durable, then renamed, so from then on the file has
-	 * no journal and the text is kept until {@link #forget} or
-	 * {@link #putBack}. Only a journal that holds its text at revision;
-	 * with -1, as it is. Return the number the text is kept under, or
-	 * -1 when nothing was put aside: then the journal is as it was.
+	 * Put the journal of path aside before a reload replaces its text: made
+	 * durable, then renamed, so the file has no journal and the text is kept
+	 * until {@link #forget} or {@link #putBack}. Only a journal that holds
+	 * its text at revision; with -1, as it is. Returns the number the text
+	 * is kept under, or -1 when the journal is as it was.
 	 */
 	int putAside(ProjectPath path, int revision) {
 		if (!owns()) {
@@ -475,11 +418,10 @@ final class Journal {
 	}
 
 	/**
-	 * Put the journal of path aside as it is, whatever it holds: it
-	 * could not be read when its file was opened, and text typed into
-	 * the stored text is about to be written in its place. It is kept
-	 * like text a reload replaced, so that undo leads to it once it
-	 * can be read. Return whether path has no journal now.
+	 * Put the journal of path aside whatever it holds: it could not be read
+	 * when its file was opened, and text typed into the stored text is about
+	 * to take its place. Kept like text a reload replaced, so undo leads to
+	 * it once it can be read. Returns whether path has no journal now.
 	 */
 	boolean setAside(ProjectPath path) {
 		if (!owns()) {
@@ -498,7 +440,7 @@ final class Journal {
 		return true;
 	}
 
-	// Return one more than any text kept in the folder has, of any file.
+	// One more than any text kept in the folder, of any file.
 	private static int next(File[] all) {
 		int number = 1;
 		for (File kept : all) {
@@ -508,10 +450,9 @@ final class Journal {
 	}
 
 	/**
-	 * Take back {@link #putAside}: the reload did not replace the text
-	 * after all. It is the journal again, unless one was written since,
-	 * which is the newer; then it goes. When it can be neither, it
-	 * stays where it is, as text undo leads to.
+	 * Take back {@link #putAside}: it is the journal again, unless one was
+	 * written since, which is newer; then it goes. When it can be neither,
+	 * it stays as text undo leads to.
 	 */
 	void putBack(ProjectPath path, int number) {
 		if (!owns()) {
@@ -531,10 +472,9 @@ final class Journal {
 	}
 
 	/**
-	 * Make the newest text a reload replaced of path its journal, when
-	 * it has none: the stored file is gone, so there is no text for
-	 * undo to lead back from, and what is kept is the unsaved text of a
-	 * file that is not there. Return whether path has a journal now.
+	 * Make the newest replaced text of path its journal, when it has none:
+	 * the stored file is gone, so there is no text for undo to lead back
+	 * from. Returns whether path has a journal now.
 	 */
 	boolean promote(ProjectPath path) {
 		File file = file(path);
@@ -547,11 +487,8 @@ final class Journal {
 		return move(kept[kept.length - 1], file);
 	}
 
-	/**
-	 * Return the texts reloads replaced that are kept for path, oldest
-	 * first. One that cannot be read now, or is damaged, is left out
-	 * and stays as it is.
-	 */
+	// Oldest first. One that cannot be read now, or is damaged, is left out
+	// and stays as it is.
 	List<Replaced> replaced(ProjectPath path) {
 		List<Replaced> replaced = new ArrayList<>();
 		File[] files = replacedFiles(path);
@@ -569,14 +506,10 @@ final class Journal {
 		return replaced;
 	}
 
-	/**
-	 * The files that have a text a reload replaced kept, as far as the
-	 * folder can be read now; complete tells that all of it could.
-	 */
+	// As far as the folder can be read now; complete: all of it could.
 	record Kept(Set<ProjectPath> paths, boolean complete) {
 	}
 
-	/** Return the files that have a text a reload replaced kept. */
 	Kept kept() {
 		Set<ProjectPath> paths = new LinkedHashSet<>();
 		File[] files = list(name -> name.endsWith(REPLACED));
@@ -594,18 +527,14 @@ final class Journal {
 		return new Kept(paths, complete);
 	}
 
-	/**
-	 * Forget the text a reload replaced that is kept for path under
-	 * number: nothing leads back to it anymore.
-	 */
+	// Nothing leads back to it anymore.
 	void forget(ProjectPath path, int number) {
 		if (owns()) {
 			delete(replacedFile(path, number), Gone.UNREACHABLE, null);
 		}
 	}
 
-	// Return the files of the texts reloads replaced of path, oldest
-	// first; null when the folder cannot be listed now.
+	// Oldest first; null when the folder cannot be listed now.
 	private File[] replacedFiles(ProjectPath path) {
 		String prefix = digest(path) + ".";
 		File[] files = list(name -> name.startsWith(prefix) &&
@@ -625,7 +554,7 @@ final class Journal {
 		return number(file.getName());
 	}
 
-	// Return the number in a name of digest.number.replaced, else 0.
+	// From digest.number.replaced, else 0.
 	private static int number(String name) {
 		int end = name.length() - REPLACED.length();
 		int start = name.lastIndexOf('.', end - 1) + 1;
@@ -638,9 +567,8 @@ final class Journal {
 		}
 	}
 
-	// The one place a file of the folder is deleted: for why, and
-	// after another only when that successor is there and whole.
-	// Return whether file is gone.
+	// The one place a file of the folder is deleted: for why, and after
+	// another only when that successor is there and whole.
 	private boolean delete(File file, Gone why, File successor) {
 		if (why == Gone.SUCCEEDED && (successor == null ||
 				!disk.isFile(successor) || !whole(successor))) {
@@ -649,14 +577,12 @@ final class Journal {
 		return disk.delete(file);
 	}
 
-	// The one place a file of the folder is renamed: never onto one
-	// that is there. Return whether from has the name to now.
+	// The one place a file of the folder is renamed: never onto one that is
+	// there.
 	private boolean move(File from, File to) {
 		return !disk.exists(to) && disk.rename(from, to);
 	}
 
-	// Return whether file can be read now and holds a header and a
-	// text that are whole.
 	private boolean whole(File file) {
 		try (DataInputStream in = new DataInputStream(
 				new ByteArrayInputStream(Disk.whole(disk, file,
@@ -669,11 +595,10 @@ final class Journal {
 	}
 
 	/**
-	 * Return move with the files of the folder it is for, as they are
-	 * now: every journal and every text a reload replaced of a file at
-	 * or under its source, and what has the name of one of the source
-	 * itself and no header to tell. Null when the folder or one of its
-	 * files cannot be read now: then nobody knows what the move is for.
+	 * move with the files it is for, as they are now: every journal and
+	 * replaced text at or under its source, and what has the source's name
+	 * and no header to tell. Null when the folder or one of its files cannot
+	 * be read now: then nobody knows what the move is for.
 	 */
 	Note noted(Move move) {
 		File[] files = list(name -> name.endsWith(SUFFIX) ||
@@ -700,18 +625,13 @@ final class Journal {
 		return new Note(move, noted);
 	}
 
-	// Return whether file has the name of the journal of path, or of a
-	// text a reload replaced of it.
 	private static boolean named(File file, ProjectPath path) {
 		String name = file.getName();
 		return name.equals(name(path)) || name.endsWith(REPLACED) &&
 				number(name) > 0 && name.startsWith(digest(path) + ".");
 	}
 
-	/**
-	 * Keep note as under way, or that no move is when null. Return
-	 * whether that is kept.
-	 */
+	// Null keeps that no move is under way.
 	boolean setNote(Note note) {
 		if (!owns()) {
 			return false;
@@ -739,16 +659,13 @@ final class Journal {
 		return replace(disk, dir, MOVE, out -> out.write(written), null);
 	}
 
-	/** Return whether a note is there, also one that cannot be read. */
+	// Also one that cannot be read.
 	boolean moving() {
 		return disk.exists(new File(dir, MOVE));
 	}
 
-	/**
-	 * Return whether note names the journal of path as one of identity
-	 * id: then that journal is what the rename or the deletion was
-	 * for, whoever finds it under the name.
-	 */
+	// Then that journal is what the rename or the deletion was for, whoever
+	// finds it under the name.
 	boolean names(Note note, ProjectPath path, long id) {
 		String name = name(path);
 		for (Noted noted : note.files()) {
@@ -759,11 +676,8 @@ final class Journal {
 		return false;
 	}
 
-	/**
-	 * Return the note of the move that is under way, or null, also for
-	 * one that cannot be read now. One of the form before notes named
-	 * their files is for every file at and under its path.
-	 */
+	// Also null for one that cannot be read now. A note of the form before
+	// notes named their files is for every file at and under its path.
 	Note note() {
 		File file = new File(dir, MOVE);
 		if (!disk.isFile(file) || disk.length(file) > MAX_HEAD) {
@@ -785,9 +699,8 @@ final class Journal {
 			}
 			Move move = new Move(from.value(), moved ? to.value() : null);
 			if (in.available() == 0) {
-				// Of a build before notes named their files, which
-				// meant every one at and under the path: those that
-				// are there now. Null while they cannot be told.
+				// Of the form before notes named their files: those at and under the
+				// path now. Null while they cannot be told.
 				return noted(move);
 			}
 			List<Noted> files = new ArrayList<>();
@@ -802,19 +715,15 @@ final class Journal {
 	}
 
 	/**
-	 * Let the files note names follow its move, which storage made:
-	 * each journal, and each text a reload replaced, is kept for the
-	 * new path with the text, header and number it has, or deleted
-	 * with its file. Only the files named, and each only while it has
-	 * the identity noted: one written under the name since is another
-	 * text and stays. Where the new path has one already, this one goes
-	 * only when that holds exactly its text; else both stay, as two
-	 * texts. Return what is left of the note: the files that have yet
-	 * to follow, none when all did. One that cannot be read or written
-	 * now is left, and follows when this is asked again; one whose
-	 * text is under the new name and that only could not be deleted is
-	 * left as followed, so it is never written there a second time,
-	 * whatever became of the text under the new name since.
+	 * Let the files note names follow its move, which storage made: each
+	 * journal and replaced text is kept for the new path with its text,
+	 * header and number, or deleted with its file. Only the files named,
+	 * each only while it has the identity noted. Where the new path has one
+	 * already, this one goes only when that holds exactly its text; else
+	 * both stay. Returns the files that have yet to follow. One that cannot
+	 * be read or written now is left for the next call; one whose text is
+	 * under the new name and only could not be deleted is left as followed,
+	 * so it is never written there twice.
 	 */
 	Note follow(Note note) {
 		if (!owns()) {
@@ -828,17 +737,16 @@ final class Journal {
 				Header header = head(file);
 				if (!disk.exists(file) ||
 						(header != null ? header.id() : 0) != noted.id()) {
-					// Not there, or another text now. The one noted
-					// may have been put aside by the text that took
-					// its name: it is the same one under that name.
+					// Not there, or another text now. The one noted may have been put aside
+					// by the text that took its name.
 					file = aside(noted);
 					if (file == null) {
 						continue;
 					}
 					header = head(file);
 				}
-				// One without a header is known by its name alone, which
-				// tells it only for the source itself.
+				// One without a header is known by its name alone, which tells it only
+				// for the source itself.
 				ProjectPath path = header != null
 						? header.path()
 						: move.from();
@@ -847,8 +755,7 @@ final class Journal {
 						left.add(noted);
 					}
 				} else if (move.touches(path) && named(file, path)) {
-					// What was noted as a journal is one under the new
-					// name too, also when it was put aside since.
+					// A journal stays one under the new name, also when put aside since.
 					Followed followed = follow(file, header, path,
 							move.moved(path),
 							noted.name().endsWith(SUFFIX));
@@ -865,8 +772,7 @@ final class Journal {
 		return new Note(move, left);
 	}
 
-	// Return the file a text put the journal noted aside as, told by
-	// its identity, or null when there is none. It throws when that
+	// Told by its identity; null when there is none. It throws when that
 	// cannot be told now.
 	private File aside(Noted noted) throws IOException {
 		int dot = noted.name().indexOf('.');
@@ -888,20 +794,16 @@ final class Journal {
 		return null;
 	}
 
-	// What became of a file that was to follow a move.
 	private enum Followed {
-		/** Nothing is left to do for it. */
 		DONE,
-		/** It is as it was, to be asked again. */
 		LEFT,
-		/** Its text is under the new name; it could not be deleted. */
+		// Its text is under the new name; it could not be deleted.
 		WRITTEN
 	}
 
-	// Let file, the journal of path or a text a reload replaced of it,
-	// be that of to, a journal there when journal, or go with its file
-	// when to is null. header is null for one that has none that is
-	// whole.
+	// file, the journal of path or a replaced text of it, becomes that of
+	// to, a journal there when journal, or goes with its file when to is
+	// null. header is null for one that has no whole one.
 	private Followed follow(File file, Header header, ProjectPath path,
 			ProjectPath to, boolean journal) {
 		tails.remove(path);
@@ -921,9 +823,8 @@ final class Journal {
 		boolean unread = mine != null && mine.text() == null &&
 				!mine.damaged();
 		if (disk.exists(target)) {
-			// That one is there proves nothing: only when it holds this
-			// very text, read now, is it this one's successor. Anything
-			// else is another text, and both stay.
+			// That one is there proves nothing: only when it holds this very text,
+			// read now, is it this one's successor. Else both stay.
 			if (mine == null || mine.text() == null) {
 				return unread ? Followed.LEFT : Followed.DONE;
 			}
@@ -952,10 +853,7 @@ final class Journal {
 				: Followed.WRITTEN;
 	}
 
-	/**
-	 * Return the header of the journal of path without reading its
-	 * text, or null when there is none that can be read.
-	 */
+	// Without reading its text; null when none can be read.
 	Header header(ProjectPath path) {
 		return header(file(path));
 	}
@@ -968,8 +866,8 @@ final class Journal {
 		}
 	}
 
-	// Return the header of file, null when it is not there or holds
-	// none that is whole; it throws when file cannot be read now.
+	// Null when it is not there or holds no whole one; throws when file
+	// cannot be read now.
 	private Header head(File file) throws IOException {
 		if (!disk.isFile(file)) {
 			return null;
@@ -985,7 +883,6 @@ final class Journal {
 		}
 	}
 
-	/** Return what the journal of path holds, or null when none. */
 	Recovered read(ProjectPath path) {
 		File file = file(path);
 		if (!disk.isFile(file)) {
@@ -1008,20 +905,17 @@ final class Journal {
 		return parsed.recovered();
 	}
 
-	// What a file of the form of a journal holds, and where it ends.
 	private record Parsed(Recovered recovered, Tail tail) {
 	}
 
-	// Return what file holds as the journal of path, or as text of it
-	// that was put aside.
+	// As the journal of path, or as text of it that was put aside.
 	private Parsed parse(ProjectPath path, File file) {
 		byte[] all;
 		try {
 			all = Disk.whole(disk, file, MAX_FILE);
 		} catch (IOException e) {
-			// Whatever it holds, it is as it was: to be read again.
-			// Fewer bytes than it has are no read either: what is
-			// missing from them is not missing from the file.
+			// Whatever it holds, it is as it was: to be read again. Fewer bytes
+			// than it has are no read either.
 			return new Parsed(problem(path, "it cannot be read now",
 					false), null);
 		}
@@ -1074,25 +968,20 @@ final class Journal {
 	}
 
 	/**
-	 * The journals of a folder: the header of every one that has a
-	 * readable one, by path, and how many have none, so no file is
-	 * known for them until the file they are named after is opened.
-	 * complete tells that the folder and every journal in it could be
-	 * read now, so that none is missing for that alone.
+	 * The header of every journal with a readable one, and how many have
+	 * none, so no file is known for them until the file they are named
+	 * after is opened. complete: the folder and every journal could be read
+	 * now, so none is missing for that alone.
 	 */
 	record Scan(Map<ProjectPath, Header> headers, int damaged,
 			boolean complete) {
 	}
 
-	/**
-	 * Return the header of every journal that has a readable one, by
-	 * path; the texts are not read.
-	 */
 	Map<ProjectPath, Header> headers() {
 		return scan().headers();
 	}
 
-	/** Return the journals of the folder; the texts are not read. */
+	// The texts are not read.
 	Scan scan() {
 		Map<ProjectPath, Header> headers = new LinkedHashMap<>();
 		int damaged = 0;
@@ -1116,10 +1005,7 @@ final class Journal {
 		return new Scan(headers, damaged, complete);
 	}
 
-	/**
-	 * Forget the journal of path, whose file has no unsaved text;
-	 * return whether none is kept now.
-	 */
+	// Its file has no unsaved text; returns whether none is kept now.
 	boolean remove(ProjectPath path) {
 		if (!owns()) {
 			return false;
@@ -1129,11 +1015,8 @@ final class Journal {
 		return delete(file(path), Gone.SAVED, null);
 	}
 
-	/**
-	 * Forget the journal of path if it is still damaged; one written
-	 * since stays, and so does one this device only has no memory to
-	 * read. Return whether none that cannot be read is kept now.
-	 */
+	// Only if still damaged; one written since stays, and so does one the
+	// device only had no memory to read.
 	boolean dismiss(ProjectPath path) {
 		if (!owns()) {
 			return false;
@@ -1146,10 +1029,7 @@ final class Journal {
 						delete(file(path), Gone.ASKED, null);
 	}
 
-	/**
-	 * Make every journal durable, as when the app goes to the
-	 * background; return whether all are.
-	 */
+	// As when the app goes to the background; returns whether all are.
 	boolean sync() {
 		File[] files = list(name -> name.endsWith(SUFFIX));
 		boolean synced = files != null;
@@ -1163,10 +1043,8 @@ final class Journal {
 		return synced;
 	}
 
-	/**
-	 * Delete what earlier versions and crashes left in the folder: the
-	 * drafts of the format before this one and unfinished snapshots.
-	 */
+	// What earlier versions and crashes left: the drafts of the format
+	// before and unfinished snapshots.
 	void removeLeftovers() {
 		File[] files = !owns() ? null : list(name -> name.endsWith(DRAFT) ||
 				name.startsWith(TEMP_PREFIX) && name.endsWith(TEMP));
@@ -1179,8 +1057,7 @@ final class Journal {
 		boolean is(String name);
 	}
 
-	// Return the files of the folder whose name is named; null when
-	// the folder is there and cannot be listed now.
+	// Null when the folder is there and cannot be listed now.
 	private File[] list(Named named) {
 		File[] files = disk.list(dir);
 		if (files == null && disk.exists(dir)) {
@@ -1199,17 +1076,15 @@ final class Journal {
 		return new File(dir, name(path));
 	}
 
-	/** Tells whether a file just written holds what it should. */
 	interface Check {
 		boolean whole(File file);
 	}
 
 	/**
-	 * Replace the file name in dir with what source writes, creating
-	 * dir when it is missing: written to a file of its own, made
-	 * durable, read back by check when there is one, and only then
-	 * given the name, in place of what had it. When any of that fails,
-	 * what had the name has it still. Return whether it was written.
+	 * Replace the file name in dir with what source writes, creating dir:
+	 * written to a file of its own, made durable, read back by check when
+	 * there is one, and only then given the name. When any of that fails,
+	 * what had the name has it still.
 	 */
 	static boolean replace(Disk disk, File dir, String name,
 			ProjectStore.Source source, Check check) {
@@ -1228,8 +1103,7 @@ final class Journal {
 			return false;
 		} finally {
 			if (temp != null) {
-				// Never a file of the folder: a write that did not
-				// finish.
+				// Never a file of the folder: an unfinished write.
 				disk.delete(temp);
 			}
 		}
@@ -1249,8 +1123,8 @@ final class Journal {
 	private record Replayed(int revision, Text text) {
 	}
 
-	// Return the text after record, or null when it does not continue
-	// the journal at revision or does not fit text.
+	// Null when it does not continue the journal at revision or does not
+	// fit text.
 	private static Replayed replay(byte[] record, int revision, Text text) {
 		try (DataInputStream in = new DataInputStream(
 				new ByteArrayInputStream(record))) {
@@ -1294,9 +1168,8 @@ final class Journal {
 		return bytes.toByteArray();
 	}
 
-	// Read the header of a header block; one written before the mark
-	// of a reload was kept ends after the revision, one written before
-	// journals had an identity after the mark.
+	// One written before the mark of a reload was kept ends after the
+	// revision, one written before journals had an identity after the mark.
 	private static Header header(DataInputStream in) throws IOException {
 		ProjectParseResult<ProjectPath> path = ProjectPath.parse(
 				in.readUTF());
@@ -1312,7 +1185,6 @@ final class Journal {
 				in.available() >= 8 ? in.readLong() : 0);
 	}
 
-	// Return the revision a header block names.
 	private static int revision(DataInputStream in) throws IOException {
 		in.readUTF();
 		readRevision(in);
@@ -1369,8 +1241,8 @@ final class Journal {
 		out.writeInt((int) crc(bytes));
 	}
 
-	// Return the next block, or null at the end, at a torn block, one
-	// of more than max bytes or one whose checksum does not match.
+	// Null at the end, at a torn block, one of more than max bytes or one
+	// whose checksum does not match.
 	private static byte[] readBlock(DataInputStream in, long max)
 			throws IOException {
 		try {
@@ -1393,8 +1265,8 @@ final class Journal {
 		return crc.getValue();
 	}
 
-	// Each char on its own, as modified UTF-8 does, so lone surrogates
-	// and NUL come back as they were.
+	// Each char on its own, as modified UTF-8 does, so lone surrogates and
+	// NUL come back as they were.
 	static byte[] encode(String s) {
 		ByteArrayOutputStream out = new ByteArrayOutputStream(s.length());
 		for (int i = 0, n = s.length(); i < n; ++i) {
@@ -1413,8 +1285,7 @@ final class Journal {
 		return out.toByteArray();
 	}
 
-	// Return how many bytes the text encoded in bytes has in a file, as
-	// Document.bytes counts them, without decoding it.
+	// As Document.bytes counts them, without decoding.
 	private static long fileBytes(byte[] bytes) {
 		long count = 0;
 		for (int i = 0, n = bytes.length; i < n; ) {
