@@ -18,46 +18,40 @@ import de.markusfisch.android.shadereditor.syntax.Knowledge.Symbol;
 /**
  * What one file sees of the others in the programs that compile it, as
  * those programs compile them ({@link BuiltTrees}): an include is read
- * with the macros the file that includes it defined before, and what
- * an arm that is off declares is not there. It sees what the files it
- * includes declare, directly or through other includes; where those do
- * not explain a word, what the programs that include it declare.
- * Its names are those of its includes, then what the programs that
- * include it declare before the line that includes it.
+ * with the macros the including file defined before, and what an arm
+ * that is off declares is not there. It sees what the files it includes
+ * declare, directly or not; where those do not explain a word, what the
+ * programs that include it declare before the line that includes it.
  *
  * A file that several programs compile, or that is included twice,
  * declares what any of them compiles, each declaration once. Made on
  * any thread, asked on any other; it never changes.
  */
 public final class IncludedNames {
-	/** Knows no file. */
 	public static final IncludedNames NONE = new IncludedNames(null);
 
-	/** The most names a file completes from other files. */
+	// The most names a file completes from other files.
 	static final int MAX_NAMES = 2000;
 
 	private final ProjectPath path;
-	// What each file of the programs declares, in the order of its lines.
+	// In the order of its lines.
 	private final Map<ProjectPath, List<Symbol>> declared =
 			new LinkedHashMap<>();
 	private final Map<Symbol, Integer> lines = new IdentityHashMap<>();
-	// The files path includes, in the order their text comes in; what
-	// a word refers to in them; and in the programs that include path.
+	// The files path includes, in the order their text comes in; what a
+	// word refers to in them; and in the programs that include path.
 	private final Set<ProjectPath> below = new LinkedHashSet<>();
 	private final Map<String, List<Symbol>> found = new HashMap<>();
 	private final Map<String, List<Symbol>> around = new HashMap<>();
 	private List<String> names = Collections.emptyList();
-	// Whether a program that compiles path with another file was read.
+	// A program that compiles path with another file was read.
 	private boolean told;
 
 	private IncludedNames(ProjectPath path) {
 		this.path = path;
 	}
 
-	/**
-	 * Read what path sees in the programs of trees that compile it; null
-	 * where none does.
-	 */
+	// Null where no program of trees compiles it.
 	public static IncludedNames of(BuiltTrees trees, ProjectPath path) {
 		IncludedNames read = new IncludedNames(path);
 		Map<BuiltTrees.Place, Symbol> places = new LinkedHashMap<>();
@@ -168,39 +162,30 @@ public final class IncludedNames {
 		}
 	}
 
-	/**
-	 * Return what file declares outside of functions, and its macros, in
-	 * the order of its lines; none for a file the programs do not
-	 * compile.
-	 */
+	// Outside of functions, and its macros, in the order of its lines; none
+	// for a file the programs do not compile.
 	public List<Symbol> declared(ProjectPath file) {
 		List<Symbol> symbols = declared.get(file);
 		return symbols != null ? symbols : Collections.emptyList();
 	}
 
-	/**
-	 * Return what path itself declares, as {@link #declared}, where
-	 * a program that compiles it with another file tells; else null, as
-	 * its own text tells as much.
-	 */
+	// Where a program that compiles it with another file tells; else null,
+	// as its own text tells as much.
 	public List<Symbol> compiled(ProjectPath path) {
 		return told && path.equals(this.path) ? declared(path) : null;
 	}
 
 	/**
-	 * Return the names path sees of the files it includes and, before
-	 * its {@code #include}, of the programs that include it, each once,
-	 * sorted, at most {@link #MAX_NAMES}, those of its includes first;
-	 * none for another file than the one read.
+	 * The names path sees of the files it includes and, before its
+	 * {@code #include}, of the programs that include it, each once, sorted,
+	 * at most {@link #MAX_NAMES}, its includes' first; none for another
+	 * file than the one read.
 	 */
 	public List<String> names(ProjectPath path) {
 		return path.equals(this.path) ? names : Collections.emptyList();
 	}
 
-	/**
-	 * Return every declaration of the files path includes, by file in
-	 * the order their text comes in.
-	 */
+	// By file in the order their text comes in.
 	public List<Symbol> declarations(ProjectPath path) {
 		List<Symbol> all = new ArrayList<>();
 		for (ProjectPath file : path.equals(this.path) ? below
@@ -210,12 +195,9 @@ public final class IncludedNames {
 		return all;
 	}
 
-	/**
-	 * Return what word refers to in path as other files tell, each
-	 * symbol with its file: what the files path includes declare, a
-	 * function with every form; else, for a file that is included
-	 * itself, what the programs that include it declare.
-	 */
+	// What the files path includes declare, a function with every form;
+	// else, for a file that is included itself, what the programs that
+	// include it declare.
 	public List<Symbol> find(ProjectPath path, CharSequence word) {
 		List<Symbol> forms = !path.equals(this.path) ? null
 				: found.containsKey(word.toString()) ? found.get(word.toString())
@@ -223,10 +205,8 @@ public final class IncludedNames {
 		return forms != null ? forms : Collections.emptyList();
 	}
 
-	/**
-	 * Return the line, from 0, the name of symbol stands in in its
-	 * file, for a symbol this gave; -1 for another.
-	 */
+	// The 0-based line the name stands in, for a symbol this gave; -1 for
+	// another.
 	public int line(Symbol symbol) {
 		Integer line = lines.get(symbol);
 		return line != null ? line : -1;

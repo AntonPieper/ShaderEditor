@@ -25,52 +25,38 @@ import de.markusfisch.android.shadereditor.syntax.Syntax;
 import de.markusfisch.android.shadereditor.tree.OneText;
 
 /**
- * The project open in the editor, for the screens that show it: its
- * folders, a {@link Document} for every file opened, saving, changes
- * made elsewhere, what runs, prepared from the documents, and the
- * diagnostics of its last build by file. Unsaved text is kept in a
- * journal a moment after it is typed, so it survives the process, and
- * made durable by {@link #flush}. The project belongs to the main
- * thread, like its documents: call every method there, except open,
- * list and offers, which read storage and are called on a worker.
- * Work on storage runs on the worker given at opening, one task at a
- * time in the order asked, and its result is posted to main. One
- * listener hears when what the screens mark changes.
+ * The project open in the editor: its folders, a {@link Document} for
+ * every file opened, saving, changes made elsewhere, what runs and the
+ * diagnostics of its last build. Unsaved text goes to a journal a moment
+ * after it is typed, so it survives the process; {@link #flush} makes it
+ * durable. The project belongs to the main thread, like its documents:
+ * call every method there, except open, list and offers, which read
+ * storage and are called on a worker. Storage work runs on the worker
+ * given at opening, one task at a time in the order asked, and posts its
+ * result to main.
  */
 public final class OpenProject {
 	/**
-	 * The fewest and the most bytes the documents in memory may take
-	 * besides the one shown, see {@link #budget}. Beyond them documents
-	 * are dropped with their undo history and opened again on demand,
-	 * the one used least recently first, with unsaved text or without.
+	 * Bytes the documents besides the one shown may take, see
+	 * {@link #budget}. Beyond them the one used least recently is dropped
+	 * with its undo history and opened again on demand, unsaved or not.
 	 */
 	static final long MIN_BUDGET = 8L * 1024 * 1024;
 	static final long MAX_BUDGET = 32L * 1024 * 1024;
 
-	/**
-	 * How long after the last change of a file its text goes to the
-	 * journal, and at the latest after the first change not there yet,
-	 * in milliseconds.
-	 */
+	// Milliseconds after the last change, and at most after the first
+	// unflushed one, until a text goes to the journal.
 	static final long FLUSH_DELAY = 2000;
 	static final long FLUSH_LIMIT = 5000;
 
-	/** Whether the project's files can be read and changed. */
 	public enum Access {
 		AVAILABLE, READ_ONLY, UNAVAILABLE
 	}
 
-	/**
-	 * The state of the project's storage, and why it is not available,
-	 * else null.
-	 */
+	// reason says why the storage is not available, else null.
 	public record Storage(Access access, String reason) {
 	}
 
-	/**
-	 * What runs, prepared from the text of the documents at one moment,
-	 * see {@link #prepare}.
-	 */
 	public static final class Build {
 		private final Preparation preparation;
 		private final List<ProjectDiagnostic> nothingRuns;
@@ -88,24 +74,21 @@ public final class OpenProject {
 			this.texts = Collections.unmodifiableMap(texts);
 		}
 
-		/**
-		 * Return what the trees of what runs tell of the lines, without
-		 * the trees; null for tuning or nothing.
-		 */
+		// What the trees of what runs tell of the lines; null for tuning or
+		// nothing.
 		public BuiltLines lines() {
 			return lines;
 		}
 
-		/** Return the texts of the documents the build was made of. */
 		public Map<ProjectPath, Text> texts() {
 			return texts;
 		}
 
 		/**
-		 * Whether every file this build read but path is as it read it,
-		 * as far as the project knows: the text of its document, an
-		 * unmodified document of the revision read, or not in memory and
-		 * not closed since but as that revision.
+		 * Whether every file this build read but path is as it read it, as far
+		 * as the project knows: the text of its document, an unmodified document
+		 * of the revision read, or not in memory and not closed since but as
+		 * that revision.
 		 */
 		public boolean holds(OpenProject project, ProjectPath path) {
 			if (preparation == null) {
@@ -133,177 +116,120 @@ public final class OpenProject {
 			return true;
 		}
 
-		/** Return the preparation, or null when nothing runs. */
 		public Preparation preparation() {
 			return preparation;
 		}
 
-		/**
-		 * Return what is wrong with the manifest when nothing runs, so
-		 * that it shows all the same.
-		 */
+		// What is wrong with the manifest when nothing runs, so that it shows
+		// all the same.
 		public List<ProjectDiagnostic> nothingRuns() {
 			return nothingRuns;
 		}
 	}
 
-	/** Whether a file's own text defines main, as far as known. */
 	public enum Runs {
 		YES, NO, UNKNOWN
 	}
 
-	/** How the user resolves a conflict. */
 	public enum Choice {
 		RELOAD, KEEP
 	}
 
-	/**
-	 * What saving a file did: {@link Saved}, {@link Conflict},
-	 * {@link Failed} or {@link Unreadable}.
-	 */
 	public interface Outcome {
 	}
 
-	/**
-	 * The file was written; revision is the revision of the stored file
-	 * now.
-	 */
 	public record Saved(String revision) implements Outcome {
 	}
 
-	/**
-	 * The stored file changed or vanished since the text was based on
-	 * it. Nothing was written and the text stays unsaved.
-	 */
+	// The stored file changed or vanished since the text was based on it.
+	// Nothing was written.
 	public record Conflict(String reason) implements Outcome {
 	}
 
-	/** The file was not written; the text stays unsaved for a retry. */
+	// The text stays unsaved for a retry.
 	public record Failed(String reason) implements Outcome {
 	}
 
-	/**
-	 * The file shown had no unsaved text and was not in storage
-	 * anymore: it was written again, at revision.
-	 */
+	// The file shown had no unsaved text and was gone: it was written again.
 	public record Created(String revision) implements Outcome {
 	}
 
-	/**
-	 * The file shown had no unsaved text and changed elsewhere: its
-	 * document took the stored text, and nothing was written.
-	 */
+	// The file shown had no unsaved text and changed elsewhere: its
+	// document took the stored text, and nothing was written.
 	public record Reread() implements Outcome {
 	}
 
-	/**
-	 * The unsaved text of the file cannot be read, for reason. Nothing
-	 * was written, and the journal stays until {@link #dismiss}, which
-	 * gives it up only when it is damaged.
-	 */
+	// Nothing was written, and the journal stays until dismiss, which gives
+	// it up only when it is damaged.
 	public record Unreadable(String reason, boolean damaged)
 			implements Outcome {
 	}
 
-	/**
-	 * What renaming or deleting a file or folder did: {@link Renamed},
-	 * {@link Deleted}, {@link Unsaved} or {@link Refused}.
-	 */
 	public interface Moved {
 	}
 
-	/**
-	 * The file or folder at from is at to now, in storage and for the
-	 * project: the documents of the files it holds are the same, under
-	 * the new paths, with their unsaved text and undo.
-	 */
+	// The documents of the files it holds stay the same, under the new
+	// paths, with their unsaved text and undo.
 	public record Renamed(ProjectPath from, ProjectPath to)
 			implements Moved {
 	}
 
-	/**
-	 * The file or folder at path is deleted, in storage and for the
-	 * project: the documents of the files it held there are closed and
-	 * their unsaved text, as far as its deletion was asked for, is gone
-	 * with its journal and undo history.
-	 */
+	// The documents of the files it held are closed, and their unsaved
+	// text, as far as its deletion was asked for, is gone with its journal
+	// and undo history.
 	public record Deleted(ProjectPath path) implements Moved {
 	}
 
 	/**
-	 * Nothing was deleted: these files at or under the path have
-	 * unsaved text, or unsaved text that cannot be read. texts names
-	 * for each the text it has now; passed to {@link #delete} as it is,
-	 * it deletes them with that text, unless one changed meanwhile.
+	 * Nothing was deleted: these files at or under the path have unsaved
+	 * text, readable or not. texts names the text each has now; passed to
+	 * {@link #delete} as it is, it deletes them, unless one changed
+	 * meanwhile.
 	 */
 	public record Unsaved(Map<ProjectPath, Integer> texts)
 			implements Moved {
 	}
 
-	/**
-	 * Nothing was renamed or deleted, for reason: the target exists or
-	 * the project holds a file there (EXISTS), there is nothing at the
-	 * path anymore (ABSENT), the storage does not offer the change
-	 * (UNSUPPORTED) or failed (FAILED), or failed halfway (PARTIAL):
-	 * then look again, see {@link #refresh}.
-	 */
+	// After PARTIAL, look again, see refresh.
 	public record Refused(ProjectStore.Refusal refusal, String reason)
 			implements Moved {
 	}
 
-	/**
-	 * A rename or deletion that happened, numbered in the order they
-	 * did, see {@link #events}.
-	 */
+	// Numbered in the order they happened, see events.
 	public record Event(int number, Moved change) {
 	}
 
-	/** Runs a task on the main thread after a delay in milliseconds. */
+	// Runs a task on the main thread after millis.
 	interface Later {
 		void post(Runnable task, long millis);
 	}
 
-	/**
-	 * A file or folder in a folder of the project, with its size and
-	 * time of last change as the listing told them, or
-	 * {@link ProjectStore#UNKNOWN}.
-	 */
+	// size and modified as the listing told them, or ProjectStore.UNKNOWN.
 	public record Item(ProjectPath path, boolean folder, long size,
 			long modified) {
 	}
 
-	/** The items of a folder, folders first, or why it cannot be listed. */
 	public record Folder(List<Item> items, String problem) {
 	}
 
-	/**
-	 * What a file or the files under a folder have: how many files have
-	 * unsaved text, how many errors and warnings the last build found in
-	 * them, and how many files changed elsewhere while they have unsaved
-	 * text.
-	 */
+	// conflicts: files that changed elsewhere while they have unsaved text.
 	public record Marks(int unsaved, int errors, int warnings,
 			int conflicts) {
 	}
 
-	/**
-	 * A file the last build of what runs is made of, whether it is an
-	 * image, and what it is to the running shader, null when not known.
-	 */
+	// role is null when not known.
 	public record Used(ProjectPath path, boolean image, FileRole role) {
 		public Used(ProjectPath path, boolean image) {
 			this(path, image, null);
 		}
 	}
 
-	// The file shown, the file chosen to run, and when the project was
-	// opened as the one open last, 0 for not at all: what the session
-	// keeps of it.
+	// What the session keeps; opened is when the project was opened as the
+	// one open last, 0 for not at all.
 	private record Selection(ProjectPath shown, ProjectPath chosen,
 			long opened) {
 	}
 
-	// What the listener hears about.
 	private record State(Set<ProjectPath> unsaved,
 			Map<ProjectPath, String> conflicts,
 			ProjectPath running, List<Used> used,
@@ -316,8 +242,8 @@ public final class OpenProject {
 
 	// The files opened, being opened or worked on in storage.
 	private final Map<ProjectPath, FileRecord> records = new HashMap<>();
-	// The stored revision of each file closed or deleted, null when
-	// unknown or unsaved, and the generation then.
+	// The stored revision of each file closed or deleted, null when unknown
+	// or unsaved, and the generation then.
 	private record Closed(String base, int at) {
 	}
 
@@ -325,7 +251,7 @@ public final class OpenProject {
 	// The callbacks of the opens in flight, which later ones join.
 	private final Map<ProjectPath, List<Callback<String>>> opening =
 			new HashMap<>();
-	// The paths of the documents, opened or shown most recently last.
+	// Opened or shown most recently last.
 	private final Set<ProjectPath> recent = new LinkedHashSet<>();
 	private final String id;
 	private final String name;
@@ -338,9 +264,8 @@ public final class OpenProject {
 	private final FileTexts texts;
 	private final Executor worker;
 	private final Executor main;
-	// Where what only looks at a file runs, as a tap asking whether it
-	// is a picture: never on the queue every project saves on, so that a
-	// slow provider holds up no save, here or elsewhere.
+	// Where what only looks at a file runs: never on the queue every
+	// project saves on, so that a slow provider holds up no save.
 	private static final Executor LOOKS = Executors.newCachedThreadPool(
 			job -> {
 				Thread thread = new Thread(job, "looks");
@@ -348,8 +273,8 @@ public final class OpenProject {
 				return thread;
 			});
 	private Executor looks = LOOKS;
-	// The same, also once closed: for what was asked on behalf of
-	// someone the project does not outlive, such as a copy.
+	// The same, also once closed: for what was asked on behalf of someone
+	// the project does not outlive, such as a copy.
 	private final Executor anyWorker;
 	private final Executor anyMain;
 	private final Later later;
@@ -358,32 +283,26 @@ public final class OpenProject {
 	private final Storage storage;
 	private final long budget;
 	private Runnable release;
-	// Why the journal could not be made durable, or null.
 	private String unsynced;
-	// Whether the journals could not all be read when they were looked
-	// at, so a file may have unsaved text that no record tells of.
+	// Whether the journals could not all be read, so a file may have
+	// unsaved text that no record tells of.
 	private boolean unscanned;
 	private List<ProjectDiagnostic> diagnostics = List.of();
 	private List<Used> used = List.of();
-	// What the file shown sees of the files around it, as last read;
-	// the last reading asked, and how many were.
+	// What the file shown sees of the files around it, as last read; the
+	// last reading asked, and how many were.
 	private IncludedNames included = IncludedNames.NONE;
 	private Runnable reading = () -> {
 	};
 	private volatile int readings;
-	// How many asks for the lines not compiled were made.
 	private volatile int offAsks;
-	// See wayBack().
 	private Object wayBack;
-	// The lines of the last build of what runs that name its files.
 	private List<HostDirectives.Reference> references = List.of();
-	// What ran when the files used were built.
 	private ProjectPath usedFor;
-	// The syntax trees of what runs, of each pass what could be put
-	// together, the generation they were read at and the texts of the
-	// documents then: a file opened shows what storage has, which no
-	// generation counts. Only tasks of the worker touch them: trees are
-	// read again from the ones before, by one thread at a time.
+	// The trees of what runs, the generation they were read at and the
+	// texts then: a file opened shows what storage has, which no generation
+	// counts. Only worker tasks touch them: trees are read again from the
+	// ones before, by one thread at a time.
 	private BuiltTrees trees;
 	private int treesAt = -1;
 	private Map<ProjectPath, Text> treesOf;
@@ -391,12 +310,10 @@ public final class OpenProject {
 	private BuiltTrees aside;
 	private ProjectPath running;
 	private ProjectPath shown;
-	// The file chosen to run, and when the project was opened as the
-	// one open last: with shown what the session is to keep.
 	private ProjectPath chosen;
 	private long opened;
-	// What the session keeps, as the worker said; the write on its way,
-	// or null; and why the last could not keep all, or null.
+	// What the session keeps, as the worker said; the write on its way;
+	// why the last could not keep all.
 	private Selection kept = new Selection(null, null, 0);
 	private Selection sending;
 	private String unkept;
@@ -404,15 +321,14 @@ public final class OpenProject {
 	private Executor executor;
 	private Runnable listener;
 	private Runnable beforeReading;
-	// What was renamed or deleted last, and how many were.
 	private final List<Event> events = new ArrayList<>();
 	private int moves;
 	private boolean pending;
 	private boolean closed;
-	// Counts the changes of text and of what runs, and the choices of
-	// what runs alone; a result asked for before is stale.
+	// Counts the changes of text and of what runs, and the choices of what
+	// runs alone; a result asked for before is stale.
 	private int generation;
-	// The generation the diagnostics are of, -1 before the first.
+	// -1 before the first.
 	private int diagnosed = -1;
 	private int choice;
 
@@ -432,8 +348,8 @@ public final class OpenProject {
 		this.histories = histories;
 		anyWorker = worker;
 		anyMain = main;
-		// Once closed, nothing more is asked of the worker, and what
-		// arrives late does nothing.
+		// Once closed, nothing more is asked of the worker, and what arrives
+		// late does nothing.
 		this.worker = task -> {
 			if (!closed) {
 				worker.execute(task);
@@ -454,20 +370,17 @@ public final class OpenProject {
 	}
 
 	/**
-	 * Open session id of sessions over store with the unsaved text its
-	 * journal kept, the file shown last and its name and location among
-	 * the recent projects, and find what runs; return null when there
-	 * is no such session. A file whose stored text changed since its
-	 * unsaved text was based on it is in conflict, unless storage holds
-	 * exactly that text: then it is not unsaved anymore. Storage work runs on
-	 * worker, one task at a time, results are posted to main, and later
-	 * runs the timers that keep unsaved text in the journal; call it on
-	 * worker, so it reads after what was written there before. lone is
-	 * the only file of a project of one document, which
-	 * runs, else null. A store of null cannot be reached for problem:
-	 * the project opens with its unsaved text and tells that through
-	 * {@link #storage}. budget is how many bytes the documents in
-	 * memory may take besides the one shown.
+	 * Open session id with the unsaved text its journal kept, the file
+	 * shown last and its place among the recent projects, and find what
+	 * runs; null when there is no such session. A file whose stored text
+	 * changed since its unsaved text was based on it is in conflict, unless
+	 * storage holds exactly that text: then it is not unsaved anymore. Call
+	 * it on worker, so it reads after what was written there before; later
+	 * runs the journal timers. lone is the only file of a project of one
+	 * document, else null. A null store cannot be reached for problem: the
+	 * project opens with its unsaved text and tells that through
+	 * {@link #storage}. budget is what the documents besides the one shown
+	 * may take.
 	 */
 	static OpenProject open(String id, ProjectStore store, ProjectPath lone,
 			String problem, ProjectSessions sessions, Executor worker,
@@ -476,10 +389,7 @@ public final class OpenProject {
 				budget, null);
 	}
 
-	/**
-	 * Open a project as above; kept follows its files when one is
-	 * renamed or deleted, or is null.
-	 */
+	// kept follows its files when one is renamed or deleted, or is null.
 	static OpenProject open(String id, ProjectStore store, ProjectPath lone,
 			String problem, ProjectSessions sessions, Executor worker,
 			Executor main, Later later, long budget, FileTexts.Kept kept) {
@@ -487,8 +397,8 @@ public final class OpenProject {
 		if (journal == null) {
 			return null;
 		}
-		// From here the session is not forgotten under the project, and
-		// the project that had it before writes nothing more.
+		// From here the session is not forgotten under the project, and the
+		// project that had it before writes nothing more.
 		journal.own();
 		if (sessions.locator(id) == null) {
 			journal.release();
@@ -518,8 +428,8 @@ public final class OpenProject {
 				later, lone, storage, budget);
 		project.texts.kept = kept;
 		journal.removeLeftovers();
-		// A rename or deletion the process died in is finished or
-		// dropped before the journals are looked at.
+		// A rename or deletion the process died in is finished or dropped
+		// before the journals are looked at.
 		follow(sessions, id, project.texts.recover());
 		project.histories.trim();
 		project.take(project.texts.journals(Set.of()));
@@ -530,8 +440,7 @@ public final class OpenProject {
 		return project;
 	}
 
-	// Take what a look at the journals found: a record for each file
-	// with unsaved text that has none, and whether the look was whole.
+	// A record for each file with unsaved text that has none.
 	private void take(FileTexts.Journals journals) {
 		unscanned = !journals.complete();
 		for (FileTexts.Unsaved unsaved : journals.unsaved()) {
@@ -543,8 +452,7 @@ public final class OpenProject {
 		}
 	}
 
-	// Let the file shown and the file chosen to run of session id
-	// follow move, when there was one. On the worker.
+	// On the worker.
 	private static void follow(ProjectSessions sessions, String id,
 			Journal.Move move) {
 		if (move == null) {
@@ -564,26 +472,20 @@ public final class OpenProject {
 		return id;
 	}
 
-	/**
-	 * Return how many bytes documents may take on a heap of heap bytes:
-	 * an eighth of it, within {@link #MIN_BUDGET} and
-	 * {@link #MAX_BUDGET}.
-	 */
+	// An eighth of the heap, within MIN_BUDGET and MAX_BUDGET.
 	public static long budget(long heap) {
 		return Math.max(MIN_BUDGET, Math.min(MAX_BUDGET, heap / 8));
 	}
 
-	/** Return whether the project's files can be read and changed. */
 	public Storage storage() {
 		return storage;
 	}
 
 	/**
-	 * Keep everything typed in the journal, durably, and let the project
-	 * go: its timers stop, results that arrive later do nothing, and the
-	 * next opening of its session makes a new one. Its documents stay
-	 * as they are, but nothing of the project follows them anymore, and
-	 * no method does anything from now on.
+	 * Keep everything typed in the journal, durably, and let the project go:
+	 * its timers stop, late results do nothing, and the next opening of its
+	 * session makes a new one. Its documents stay, but nothing follows them
+	 * anymore, and no method does anything from now on.
 	 */
 	public void close() {
 		if (closed) {
@@ -610,33 +512,25 @@ public final class OpenProject {
 		}
 	}
 
-	// Call release when the project is closed.
 	void onClose(Runnable release) {
 		this.release = release;
 	}
 
-	/**
-	 * Return the name of the project's folder as listed among the
-	 * recent projects, or null when it is not listed.
-	 */
+	// Null when it is not among the recent projects.
 	public String name() {
 		return name;
 	}
 
-	/**
-	 * Return where the project's folder is, as listed among the recent
-	 * projects, or null when it is not listed.
-	 */
+	// Null when it is not among the recent projects.
 	public String location() {
 		return location;
 	}
 
 	/**
-	 * Call listener through executor, such as the main thread's, when
-	 * the files with unsaved text, the diagnostics, what runs, the files
-	 * the last build read or the conflicts change; changes that come
-	 * before the call is made are heard once. A listener set before
-	 * replaces it; null stops listening.
+	 * Call listener through executor when the unsaved files, the
+	 * diagnostics, what runs, the files the last build read or the
+	 * conflicts change; changes before the call is made are heard once.
+	 * null stops listening.
 	 */
 	public void setListener(Executor executor, Runnable listener) {
 		this.executor = executor;
@@ -645,10 +539,9 @@ public final class OpenProject {
 	}
 
 	/**
-	 * Run beforeReading on the main thread before the texts are read
-	 * for use elsewhere: a save, a copy, a run, the wallpaper. Whatever
-	 * still changes a text, as a number being tuned, ends there. null
-	 * for none.
+	 * Run beforeReading on the main thread before the texts are read for
+	 * use elsewhere: a save, a copy, a run, the wallpaper. Whatever still
+	 * changes a text, as a number being tuned, ends there.
 	 */
 	public void setBeforeReading(Runnable beforeReading) {
 		this.beforeReading = beforeReading;
@@ -660,10 +553,7 @@ public final class OpenProject {
 		}
 	}
 
-	/**
-	 * Return the files and folders in folder, the root when null; only
-	 * that folder is listed.
-	 */
+	// The root when null; only that folder is listed.
 	public Folder list(ProjectPath folder) {
 		ProjectStore.Listing listing = store.list(folder);
 		if (!(listing instanceof ProjectStore.Entries entries)) {
@@ -690,23 +580,15 @@ public final class OpenProject {
 		return new Folder(items, null);
 	}
 
-	/**
-	 * Return the first count bytes of the file at path as stored, or
-	 * null when it cannot be read. Reads storage, as {@link #list}
-	 * does: off the main thread.
-	 */
+	// Null when it cannot be read. Off the main thread.
 	public byte[] head(ProjectPath path, int count) {
 		return store.head(path, count);
 	}
 
-	/** What the manifest at the root says: the file it runs, or why not. */
 	public record Manifest(ProjectPath entry, String problem) {
 	}
 
-	/**
-	 * Return what the manifest at the root says, or null where there is
-	 * none. Reads storage, as {@link #list} does: off the main thread.
-	 */
+	// Null where there is none. Off the main thread.
 	public Manifest manifest() {
 		if (lone != null || !(store.read(ProjectManifest.FILE,
 				Document.MAX_BYTES) instanceof Content content)) {
@@ -723,12 +605,8 @@ public final class OpenProject {
 				: new Manifest(null, manifest.diagnostic().message());
 	}
 
-	/**
-	 * Return how the editor treats the file at path: as its language
-	 * says, and the manifest of a folder as the manifest, which
-	 * completes the names of the files in the root that may be shaders
-	 * once they are listed.
-	 */
+	// The manifest of a folder completes the names of the files in the root
+	// that may be shaders, once they are listed.
 	public Syntax syntax(ProjectPath path) {
 		if (lone != null || !ProjectManifest.FILE.equals(path)) {
 			return EditorLanguage.syntax(ShaderLanguage.of(path.toString()));
@@ -749,27 +627,22 @@ public final class OpenProject {
 		return syntax;
 	}
 
-	/**
-	 * Return the changes the storage offers for the file or folder at
-	 * path, the root when null; none when there is no such file.
-	 */
+	// The root when null; none when there is no such file.
 	public ProjectStore.Offers offers(ProjectPath path) {
 		return store.offers(path);
 	}
 
 	/**
-	 * Open path for the editor as a document of the text its journal
-	 * kept, which starts unsaved, or of its stored text, unless it is
-	 * in memory already. size is its size as the listing told it, or
-	 * {@link ProjectStore#UNKNOWN}. done gets null once
-	 * {@link #document} has it, or why it cannot be edited. The
-	 * document stays at least until done, and that of everyone else
-	 * who asked for the file meanwhile, returned, whatever they call:
-	 * {@link #show} it there, or it may leave memory again for the
-	 * budget. A document in memory is opened as storage holds it now:
-	 * it is looked at first, as when the app returns, so one changed
-	 * elsewhere is read again, and one gone elsewhere without unsaved
-	 * text is opened as any file that is gone, which it cannot be.
+	 * Open path as a document of the text its journal kept, which starts
+	 * unsaved, or of its stored text, unless it is in memory already. size
+	 * is as the listing told it, or {@link ProjectStore#UNKNOWN}. done gets
+	 * null once {@link #document} has it, or why it cannot be edited. The
+	 * document stays at least until done, and that of everyone else who
+	 * asked meanwhile, returned: {@link #show} it there, or it may leave
+	 * memory again for the budget. A document in memory is looked at first,
+	 * as when the app returns, so one changed elsewhere is read again, and
+	 * one gone elsewhere without unsaved text is opened as any file that is
+	 * gone.
 	 */
 	public void load(ProjectPath path, long size, Callback<String> done) {
 		FileRecord kept = loaded(path);
@@ -809,13 +682,7 @@ public final class OpenProject {
 		record.whenIdle(() -> open(record, size));
 	}
 
-	/**
-	 * Tell done whether the file at path is a picture, by the signature
-	 * its first bytes start with; its name plays no part. A file with a
-	 * document or unsaved text here is text, whatever storage holds.
-	 * The bytes are read off the queue saves wait on.
-	 */
-	/** Look at files on looks instead, as a test steps through it. */
+	// For a test that steps through the looks.
 	void looksOn(Executor looks) {
 		this.looks = looks;
 	}
@@ -833,10 +700,9 @@ public final class OpenProject {
 	}
 
 	/**
-	 * Return the files of the project to look at off its queue, as
-	 * {@link #list} does: they read only, and refuse every change. For
-	 * what only looks and may take long, such as reading an image, so
-	 * that it holds up no save.
+	 * The files to look at off the project's queue: they read only, and
+	 * refuse every change. For what may take long, such as reading an
+	 * image, so that it holds up no save.
 	 */
 	public ProjectStore reading() {
 		ProjectStore files = store;
@@ -864,19 +730,13 @@ public final class OpenProject {
 		};
 	}
 
-	/**
-	 * Return the document of path, with its text, selection and undo
-	 * history, while it is in memory, else null.
-	 */
+	// With its text, selection and undo history, while in memory, else null.
 	public Document document(ProjectPath path) {
 		FileRecord record = records.get(path);
 		return record != null ? record.document() : null;
 	}
 
-	/**
-	 * Return what the view keeps for path, such as where it scrolled
-	 * to, or null when it keeps nothing; it goes with the document.
-	 */
+	// Such as where it scrolled to; it goes with the document.
 	public Object editorState(ProjectPath path) {
 		FileRecord record = loaded(path);
 		return record != null ? record.state : null;
@@ -889,19 +749,13 @@ public final class OpenProject {
 		}
 	}
 
-	/**
-	 * Return the file shown in the editor, or null; after opening, the
-	 * file shown last.
-	 */
+	// After opening, the file shown last.
 	public ProjectPath shown() {
 		return shown;
 	}
 
-	/**
-	 * Show path in the editor and return its document, or null when it
-	 * is not in memory. When another file was shown, everything typed
-	 * goes to the journal now.
-	 */
+	// Null when it is not in memory. When another file was shown,
+	// everything typed goes to the journal now.
 	public Document show(ProjectPath path) {
 		if (!Objects.equals(path, shown)) {
 			shown = path;
@@ -913,10 +767,7 @@ public final class OpenProject {
 		return document(path);
 	}
 
-	/**
-	 * Return every file with unsaved text: the modified documents and
-	 * the files not in memory that have a journal.
-	 */
+	// The modified documents and the files not in memory with a journal.
 	public Set<ProjectPath> unsaved() {
 		Set<ProjectPath> unsaved = new HashSet<>();
 		for (FileRecord record : records.values()) {
@@ -928,19 +779,18 @@ public final class OpenProject {
 	}
 
 	/**
-	 * Keep the text of every document, the file shown and the file
-	 * chosen to run where they changed since, now instead of after
-	 * {@link #FLUSH_DELAY}: a modified document in the journal, one
-	 * without unsaved text by removing its journal. What the session
-	 * could not keep is sent again by the next call.
+	 * Keep what changed of the texts, the file shown and the file chosen to
+	 * run now instead of after {@link #FLUSH_DELAY}: a modified document in
+	 * the journal, one without unsaved text by removing its journal. What
+	 * the session could not keep is sent again by the next call.
 	 */
 	public void persist() {
 		persist(false);
 	}
 
-	// At a fence, close and flush(done), everything is sent that is
-	// not acknowledged, also what is on its way: the fence does not
-	// depend on main having heard how an earlier write went.
+	// At a fence, close and flush(done), everything not acknowledged is
+	// sent, also what is on its way: the fence does not depend on main
+	// having heard how an earlier write went.
 	private void persist(boolean fence) {
 		keepSelection(fence);
 		for (FileRecord record : new ArrayList<>(records.values())) {
@@ -949,29 +799,23 @@ public final class OpenProject {
 	}
 
 	/**
-	 * Count the project as the one open last, opened now, for the list
-	 * of recent projects and the next start. A failure is told by
-	 * {@link #unkept} and sent again by the next {@link #persist}.
+	 * Count the project as the one open last, opened now. A failure is told
+	 * by {@link #unkept} and sent again by the next {@link #persist}.
 	 */
 	public void remember() {
 		opened = System.currentTimeMillis();
 		keepSelection(false);
 	}
 
-	/**
-	 * Return why the file shown, the file chosen to run or that this
-	 * project is the one open last is not kept for the next start, or
-	 * null when they are.
-	 */
+	// Why the selection or that this is the project open last is not kept
+	// for the next start, or null.
 	public String unkept() {
 		return unkept;
 	}
 
-	// Keep the file shown, the file chosen to run and that the project
-	// is the one open last in the session: what differs from what it
-	// keeps, each kept once the worker says it is. One write at a time,
-	// except at a fence, which also writes what the write on its way
-	// would make other than it is now.
+	// Each part kept once the worker says it is. One write at a time,
+	// except at a fence, which also writes what the write on its way would
+	// make other than it is now.
 	private void keepSelection(boolean fence) {
 		if (sending != null && !fence) {
 			return;
@@ -1016,10 +860,9 @@ public final class OpenProject {
 	}
 
 	/**
-	 * {@link #persist} and call done once the journal acknowledged the
-	 * text every document has now and it is durable, or
-	 * {@link #unprotected} tells why not; call it when the app goes to
-	 * the background.
+	 * {@link #persist}, and call done once the journal acknowledged every
+	 * text as it is now and it is durable, or {@link #unprotected} tells
+	 * why not. For when the app goes to the background.
 	 */
 	public void flush(Runnable done) {
 		persist(true);
@@ -1032,11 +875,9 @@ public final class OpenProject {
 	}
 
 	/**
-	 * Return why unsaved text is not kept in the journal, or null when
-	 * all of it that was written is. Also when the journals could not
-	 * all be read when they were looked at: then a file may have
-	 * unsaved text that nothing shows, until {@link #refresh} could
-	 * read them.
+	 * Why unsaved text is not kept in the journal, or null. Also when the
+	 * journals could not all be read: a file may then have unsaved text that
+	 * nothing shows, until {@link #refresh} could read them.
 	 */
 	public String unprotected() {
 		for (FileRecord record : records.values()) {
@@ -1052,10 +893,10 @@ public final class OpenProject {
 	}
 
 	/**
-	 * Return whether the journal of path is, as the worker acknowledged,
-	 * as it should be now: holding exactly the unsaved text the file
-	 * has, or gone when it has none. False while typing waits for its
-	 * flush, while a write is on its way, and after one failed.
+	 * Whether the journal of path, as the worker acknowledged, holds exactly
+	 * the unsaved text the file has, or is gone when it has none. False
+	 * while typing waits for its flush, while a write is on its way, and
+	 * after one failed.
 	 */
 	public boolean settled(ProjectPath path) {
 		FileRecord record = records.get(path);
@@ -1063,22 +904,17 @@ public final class OpenProject {
 	}
 
 	/**
-	 * Save every file with unsaved text where it is, and mark each
-	 * document saved as it was when its text was taken. done gets the
-	 * outcome by path. A file changed elsewhere is saved only when
-	 * explicit and the user chose to keep their edits. A text no file
-	 * can hold, so that opening the file would give another text, as
-	 * one with half of a surrogate pair, fails with the place of the
-	 * character and stays unsaved; nothing is written for it. What is
-	 * done with each file is decided at the moment its save can start,
-	 * after whatever else worked on it. A file
-	 * without unsaved text is never written, with one exception: when
-	 * explicit, the file shown is looked at in storage first, and when
-	 * it is gone it is written again, which done is told as
-	 * {@link Created}; when it changed, its document takes the stored
-	 * text ({@link Reread}); when it cannot be read, that fails. Every
-	 * other file without unsaved text is left as storage has it, gone
-	 * or renamed too: no save brings it back.
+	 * Save every file with unsaved text, and mark each document saved as it
+	 * was when its text was taken. A file changed elsewhere is saved only
+	 * when explicit and the user chose to keep their edits. A text no file
+	 * can hold, as one with half of a surrogate pair, fails with the place
+	 * of the character and stays unsaved. What is done with each file is
+	 * decided when its save can start, after whatever else worked on it. A
+	 * file without unsaved text is never written, with one exception: when
+	 * explicit, the file shown is looked at first; gone, it is written again
+	 * ({@link Created}); changed, its document takes the stored text
+	 * ({@link Reread}); unreadable, that fails. Other files without unsaved
+	 * text are left as storage has them: no save brings one back.
 	 */
 	public void save(boolean explicit, Callback<Map<ProjectPath, Outcome>> done) {
 		beforeReading();
@@ -1095,10 +931,9 @@ public final class OpenProject {
 		for (FileRecord record : new ArrayList<>(records.values())) {
 			ProjectPath path = record.path;
 			++left[0];
-			// What a save does with a file is decided when it can
-			// start, from what the file is then: not when it was asked
-			// for behind another operation, which may have found the
-			// file changed, or behind an undo.
+			// Decided when it can start, from what the file is then: not behind
+			// another operation, which may have found the file changed, or behind
+			// an undo.
 			record.whenIdle(() -> save(record, explicit, false, outcome -> {
 				if (outcome != null) {
 					outcomes.put(path, outcome);
@@ -1109,10 +944,7 @@ public final class OpenProject {
 		afterWorker(finished);
 	}
 
-	/**
-	 * Return why each file with unsaved text changed elsewhere, for the
-	 * files the user has not decided about yet.
-	 */
+	// Only the files the user has not decided about yet.
 	public Map<ProjectPath, String> conflicts() {
 		Map<ProjectPath, String> conflicts = new HashMap<>();
 		for (FileRecord record : records.values()) {
@@ -1124,23 +956,18 @@ public final class OpenProject {
 		return conflicts;
 	}
 
-	/**
-	 * Return why the unsaved text of path changed elsewhere, as
-	 * {@link #conflicts} has it, or null; what was found in its place
-	 * is {@link #found}.
-	 */
+	// What was found in its place is found(path).
 	public String conflict(ProjectPath path) {
 		FileRecord record = records.get(path);
 		return record != null ? record.conflict() : null;
 	}
 
 	/**
-	 * Return the files with unsaved text that no listing of storage can
-	 * be counted on to show: storage was last found not to hold them
-	 * (deleted or renamed elsewhere, or under a folder that was), or
-	 * could not be asked at all (the provider is gone, its permission
-	 * was taken back, or the folder opened was renamed elsewhere). It
-	 * comes from what was found of each file, not from a listing.
+	 * The files with unsaved text that no listing can be counted on to
+	 * show: storage was last found not to hold them (deleted or renamed
+	 * elsewhere, or under a folder that was), or could not be asked at all
+	 * (the provider is gone, its permission was taken back, or the folder
+	 * opened was renamed elsewhere).
 	 */
 	public Set<ProjectPath> missing() {
 		Set<ProjectPath> missing = new HashSet<>();
@@ -1155,14 +982,13 @@ public final class OpenProject {
 	}
 
 	/**
-	 * Look for changes made elsewhere: keep the unsaved text, forget
-	 * what listings told, and see what storage holds of every file in
-	 * memory or with unsaved text: unsaved text storage does not hold
-	 * the base of anymore is in conflict, at the revision seen now;
-	 * unsaved text storage holds exactly is saved; a document without
-	 * unsaved text gets the stored text when it changed, as one change
-	 * that can be undone. Then find what runs. A build prepared before
-	 * is not of this storage anymore. done gets the files read again.
+	 * Look for changes made elsewhere: forget what listings told and look at
+	 * every file in memory or with unsaved text. Unsaved text whose base
+	 * storage does not hold anymore is in conflict, at the revision seen
+	 * now; unsaved text storage holds exactly is saved; a document without
+	 * unsaved text gets the stored text when it changed, as one change that
+	 * can be undone. Then find what runs. A build prepared before is not of
+	 * this storage anymore. done gets the files read again.
 	 */
 	public void refresh(Callback<Set<ProjectPath>> done) {
 		persist();
@@ -1184,8 +1010,8 @@ public final class OpenProject {
 			record.whenIdle(() -> check(record, reread, checked));
 		}
 		if (unscanned) {
-			// The journals could not all be read before: looked at
-			// again, for the files nothing is known of yet.
+			// The journals could not all be read before: looked at again, for the
+			// files nothing is known of yet.
 			++left[0];
 			texts.journals(new HashSet<>(records.keySet()), journals -> {
 				take(journals);
@@ -1198,19 +1024,14 @@ public final class OpenProject {
 
 	/**
 	 * Read path again from storage into its document, as one change that
-	 * can be undone, and drop its unsaved text once the document took
-	 * the stored text; text typed after the call is kept instead, also
-	 * when the read waits for a save or a check of the file. Unsaved
-	 * text not in memory is opened first, so undo brings it back; it is
-	 * replaced as the journal had it, so what anyone typed once it was
-	 * in memory stays too. Unsaved text is written to the journal
-	 * first, and that journal is put aside before the stored text is
-	 * taken: it is kept for as long as undo or redo lead to the text,
-	 * also when the process ends, and the file has no journal from
-	 * then on, so what is typed afterwards is kept like any unsaved
-	 * text. When the journal cannot hold the text first, nothing is
-	 * replaced. done gets null when done, or why the text is as it
-	 * was; what was found in the file's place is seen.
+	 * can be undone; text typed after the call is kept instead, also when
+	 * the read waits for a save or a check. Unsaved text not in memory is
+	 * opened first, so undo brings it back. The journal is written first and
+	 * put aside before the stored text is taken: it is kept while undo or
+	 * redo lead to the text, also across the process, and what is typed
+	 * afterwards is kept like any unsaved text. When the journal cannot hold
+	 * the text first, nothing is replaced. done gets null, or why the text
+	 * is as it was.
 	 */
 	public void reload(ProjectPath path, Callback<String> done) {
 		reload(path, false, null, done);
@@ -1220,9 +1041,9 @@ public final class OpenProject {
 			Callback<String> done) {
 		FileRecord record = record(path);
 		if (record.document() == null && record.edited()) {
-			// The user consents to losing the unsaved text as the
-			// journal has it: what is typed once it is in memory, also
-			// by whoever asked for it before, stays.
+			// The user consents to losing the unsaved text as the journal has it:
+			// what is typed once it is in memory, also by whoever asked for it
+			// before, stays.
 			load(path, ProjectStore.UNKNOWN, problem -> {
 				if (problem != null) {
 					done.done(problem);
@@ -1235,8 +1056,8 @@ public final class OpenProject {
 			});
 			return;
 		}
-		// The user consents to losing the text the document has now:
-		// what is typed from here on stays, however long the read waits.
+		// The user consents to losing the text the document has now: what is
+		// typed from here on stays, however long the read waits.
 		Document asked = record.document();
 		int at = asked != null ? asked.revision() : -1;
 		record.whenIdle(() -> reload(record, asked, at, expect, seen,
@@ -1244,27 +1065,25 @@ public final class OpenProject {
 	}
 
 	/**
-	 * Resolve the conflict of path, as the user saw it at revision seen,
-	 * see {@link #seen}: reload the stored text, or keep the unsaved
-	 * text so the next explicit save overwrites that revision. Nothing
-	 * happens when the file is not in conflict at seen anymore, or when
-	 * what storage holds in its place is no text: a picture, or a file
-	 * too large, is neither reloaded nor written over by consent.
+	 * Resolve the conflict of path as the user saw it at revision seen:
+	 * reload the stored text, or keep the unsaved text so the next explicit
+	 * save overwrites that revision. Nothing happens when the file is not in
+	 * conflict at seen anymore, or when what storage holds in its place is
+	 * no text: a picture, or a file too large, is neither reloaded nor
+	 * written over by consent.
 	 */
 	public void resolve(ProjectPath path, Choice choice, String seen) {
 		resolve(path, choice, seen, problem -> {
 		});
 	}
 
-	/**
-	 * The same; done gets why a reload changed nothing, else null.
-	 */
+	// done gets why a reload changed nothing, else null.
 	public void resolve(ProjectPath path, Choice choice, String seen,
 			Callback<String> done) {
 		FileRecord record = records.get(path);
-		// Only what the user can have seen and can decide: a text at
-		// the revision named, or no file. Never a revision of what is
-		// no text, which nothing showed them.
+		// Only what the user can have seen and can decide: a text at the
+		// revision named, or no file. Never a revision of what is no text,
+		// which nothing showed them.
 		if (record == null || !record.decides() ||
 				!Objects.equals(seen, record.seen)) {
 			done.done(null);
@@ -1288,13 +1107,11 @@ public final class OpenProject {
 	}
 
 	/**
-	 * Return why the unsaved text of path could not be read when it was
-	 * opened, or null. The file then counts among those with unsaved
-	 * text, its document has the stored text, and the journal that
-	 * could not be read stays until {@link #dismiss}. When the text is
-	 * edited, that journal is put aside as it is before the text typed
-	 * is kept under its name: undo leads to it once the file is opened
-	 * again and it can be read.
+	 * Why the unsaved text of path could not be read when it was opened, or
+	 * null. The file then counts as unsaved, its document has the stored
+	 * text, and the journal stays until {@link #dismiss}. Once the text is
+	 * edited, that journal is put aside before the new text is kept under
+	 * its name: undo leads to it once it can be read.
 	 */
 	public String unreadable(ProjectPath path) {
 		FileRecord record = records.get(path);
@@ -1302,9 +1119,8 @@ public final class OpenProject {
 	}
 
 	/**
-	 * Return whether the unsaved text of path that could not be read,
-	 * see {@link #unreadable}, is damaged, so that reading it again
-	 * finds the same and {@link #dismiss} gives it up. Else the device
+	 * Whether the unreadable text of path is damaged, so that reading it
+	 * again finds the same and {@link #dismiss} gives it up. Else the device
 	 * had no memory to read it: it may be whole, and is only ever read
 	 * again, by {@link #reread}.
 	 */
@@ -1314,11 +1130,9 @@ public final class OpenProject {
 	}
 
 	/**
-	 * Read the unsaved text of path that could not be read once more:
-	 * its document, which has the stored text and no unsaved text of
-	 * its own, leaves memory and the file is opened again. done gets
-	 * what {@link #load} tells; nothing happens to a document that was
-	 * edited since.
+	 * Read the unreadable text of path once more: its document leaves memory
+	 * and the file is opened again. done gets what {@link #load} tells;
+	 * nothing happens to a document that was edited since.
 	 */
 	public void reread(ProjectPath path, Callback<String> done) {
 		FileRecord record = records.get(path);
@@ -1333,12 +1147,8 @@ public final class OpenProject {
 		load(path, ProjectStore.UNKNOWN, done);
 	}
 
-	/**
-	 * Give up the unsaved text of path that could not be read: its
-	 * journal is deleted when it is damaged, and the file no longer
-	 * counts as unsaved for it. One that only could not be read stays,
-	 * and so does one that was put aside by text typed since.
-	 */
+	// The journal is deleted only when it is damaged; one that was put
+	// aside by text typed since stays too.
 	public void dismiss(ProjectPath path) {
 		FileRecord record = records.get(path);
 		if (record == null || !record.damaged()) {
@@ -1355,11 +1165,8 @@ public final class OpenProject {
 		});
 	}
 
-	/**
-	 * Return the revision storage was last seen to hold of path while
-	 * it is in conflict, null when the file was absent or path is not
-	 * in conflict. The listener hears when it moves.
-	 */
+	// While path is in conflict, else null; null too when the file was
+	// absent. The listener hears when it moves.
 	public String seen(ProjectPath path) {
 		FileRecord record = records.get(path);
 		return record != null && record.conflict() != null
@@ -1367,12 +1174,9 @@ public final class OpenProject {
 				: null;
 	}
 
-	/**
-	 * Return what the last check found in storage for path while its
-	 * document is in memory, else null. A document without unsaved text
-	 * whose file is not there or not readable as text keeps its text,
-	 * but what runs is made of the file as stored.
-	 */
+	// While its document is in memory, else null. A document without
+	// unsaved text whose file is gone or no text keeps its text, but what
+	// runs is made of the file as stored.
 	public FileTexts.Found found(ProjectPath path) {
 		FileRecord record = loaded(path);
 		return record != null ? record.found : null;
@@ -1380,13 +1184,11 @@ public final class OpenProject {
 
 	/**
 	 * Write the current text of each of paths, as its document, else its
-	 * journal, else storage has it, to the same path in destination,
-	 * where it must not exist yet; nothing of this project changes. A
-	 * stored file larger than a document may be is not read, and a text
-	 * no file can hold, see {@link #save}, is not written as another. done gets
-	 * by path null when it was written, else why not. A copy asked for
-	 * is made and answered also when the project closes meanwhile; one
-	 * asked of a closed project is answered with why it was not made.
+	 * journal, else storage has it, to the same path in destination, where
+	 * it must not exist yet. A stored file larger than a document may be is
+	 * not read, and a text no file can hold is not written. done gets by
+	 * path null, else why not. A copy asked for is made and answered also
+	 * when the project closes meanwhile.
 	 */
 	public void copyTo(ProjectStore destination, Collection<ProjectPath> paths,
 			Callback<Map<ProjectPath, String>> done) {
@@ -1438,16 +1240,13 @@ public final class OpenProject {
 
 	/**
 	 * Rename the file or folder at from to to, which must not exist, in
-	 * storage and for the project, whether the project holds files
-	 * there or not. Every file it holds at or under from keeps its
-	 * document, with unsaved text, undo and selection, under the new
-	 * path; its journal and undo history follow, and so do the file
-	 * shown and the file chosen to run. A save, a reload or a check of
-	 * such a file that is under way is finished first. Storage is not
-	 * read: a file that changed elsewhere is renamed as it is, and
-	 * looked at afterwards as {@link #refresh} looks at it. done gets
-	 * {@link Renamed} or {@link Refused}; everyone else learns of it
-	 * through the listener and {@link #events}.
+	 * storage and for the project. Every file at or under from keeps its
+	 * document, unsaved text, undo and selection under the new path; its
+	 * journal, undo history, the file shown and the file chosen to run
+	 * follow. A save, reload or check under way is finished first. Storage
+	 * is not read: a file that changed elsewhere is renamed as it is and
+	 * looked at afterwards. Everyone else learns of it through the listener
+	 * and {@link #events}.
 	 */
 	public void rename(ProjectPath from, ProjectPath to,
 			Callback<Moved> done) {
@@ -1457,7 +1256,7 @@ public final class OpenProject {
 			main.execute(() -> done.done(refused));
 			return;
 		}
-		// What is typed is with the journal that is about to follow.
+		// What is typed goes with the journal that is about to follow.
 		persist();
 		Map<FileRecord, FileRecord.Request> held = new LinkedHashMap<>();
 		hold(move, held, () -> {
@@ -1480,20 +1279,15 @@ public final class OpenProject {
 	}
 
 	/**
-	 * Delete the file or folder at path, in storage and for the
-	 * project, whether the project holds files there or not. A save, a
-	 * reload or a check of a held file that is under way is finished
-	 * first. Unsaved text is not deleted without being asked for: when a
-	 * file at or under path has some that discard does not name as it
-	 * is now, nothing is deleted and done gets {@link Unsaved}; show
-	 * those files to the user and pass its texts as discard to delete
-	 * them. Then the journals and undo histories go with the stored
-	 * files, in the same task, and the documents are closed; one that
-	 * was typed in after the call stays, as unsaved text of a file that
-	 * is not there. A file that is gone already is deleted for the
-	 * project all the same. done gets {@link Deleted}, {@link Unsaved}
-	 * or {@link Refused}; everyone else learns of a deletion through
-	 * the listener and {@link #events}.
+	 * Delete the file or folder at path, in storage and for the project. A
+	 * save, reload or check under way is finished first. Unsaved text is
+	 * not deleted unasked: when a file at or under path has some that
+	 * discard does not name as it is now, nothing is deleted and done gets
+	 * {@link Unsaved}. Otherwise the journals and undo histories go with the
+	 * stored files in the same task, and the documents are closed; one typed
+	 * in after the call stays, as unsaved text of a file that is not there.
+	 * Everyone else learns of a deletion through the listener and
+	 * {@link #events}.
 	 */
 	public void delete(ProjectPath path, Map<ProjectPath, Integer> discard,
 			Callback<Moved> done) {
@@ -1539,8 +1333,7 @@ public final class OpenProject {
 		});
 	}
 
-	// Storage made the deletion and the journals went with it: the
-	// files held are closed, but for those typed in since.
+	// The files held are closed, but for those typed in since.
 	private void deleted(Journal.Move move,
 			Map<FileRecord, FileRecord.Request> held,
 			Callback<Moved> done) {
@@ -1586,9 +1379,8 @@ public final class OpenProject {
 	}
 
 	/**
-	 * Return what was renamed or deleted after the event numbered
-	 * after, 0 for all that is remembered, oldest first; the listener
-	 * hears of each. Only the last few are remembered: who finds a gap
+	 * What was renamed or deleted after the event numbered after, 0 for
+	 * all, oldest first. Only the last few are remembered: who finds a gap
 	 * in the numbers looks at everything again.
 	 */
 	public List<Event> events(int after) {
@@ -1601,8 +1393,7 @@ public final class OpenProject {
 		return since;
 	}
 
-	// Return why move cannot be made, as far as the project knows, or
-	// null.
+	// As far as the project knows, or null.
 	private Refused refusal(Journal.Move move) {
 		ProjectPath to = move.to();
 		if (lone != null) {
@@ -1624,9 +1415,9 @@ public final class OpenProject {
 		return null;
 	}
 
-	// Start an operation of every file the project holds at or under
-	// the source of move, each once nothing else works on it, also of
-	// those it comes to hold while waiting; then run then.
+	// Start an operation of every file held at or under the source of move,
+	// each once nothing else works on it, also of those it comes to hold
+	// while waiting; then run then.
 	private void hold(Journal.Move move,
 			Map<FileRecord, FileRecord.Request> held, Runnable then) {
 		for (FileRecord record : new ArrayList<>(records.values())) {
@@ -1644,8 +1435,8 @@ public final class OpenProject {
 		then.run();
 	}
 
-	// End the operations of held; when storage had nothing at the path,
-	// that is what was seen of every file there.
+	// When storage had nothing at the path, that is what was seen of every
+	// file there.
 	private void release(Map<FileRecord, FileRecord.Request> held,
 			ProjectStore.Refusal refusal) {
 		for (Map.Entry<FileRecord, FileRecord.Request> entry :
@@ -1659,7 +1450,6 @@ public final class OpenProject {
 		changed();
 	}
 
-	// Storage made move: the files held go by their new paths.
 	private void renamed(Journal.Move move,
 			Map<FileRecord, FileRecord.Request> held,
 			Callback<Moved> done) {
@@ -1681,8 +1471,7 @@ public final class OpenProject {
 		if (shown != null) {
 			shown = move.moved(shown);
 		}
-		// The session follows; the file shown is sent again all the
-		// same.
+		// The session follows; the file shown is sent again all the same.
 		if (chosen != null) {
 			if (chosen.equals(kept.chosen())) {
 				kept = new Selection(kept.shown(), move.moved(chosen),
@@ -1723,8 +1512,7 @@ public final class OpenProject {
 		usedFor = usedFor != null ? move.moved(usedFor) : null;
 		// What was built is of the old paths.
 		++generation;
-		// The journals and histories follow, behind what was written
-		// to them meanwhile, then what the session shows and runs.
+		// Behind what was written to them meanwhile.
 		texts.follow(move);
 		worker.execute(() -> follow(sessions, id, move));
 		Renamed renamed = new Renamed(move.from(), move.to());
@@ -1752,16 +1540,11 @@ public final class OpenProject {
 		}
 	}
 
-	/** Return the file that runs, or null when nothing runs. */
 	public ProjectPath running() {
 		return running;
 	}
 
-	/**
-	 * Run path from now on, also after reopening, until another file is
-	 * chosen; the project's files stay as they are. Everything typed
-	 * goes to the journal now.
-	 */
+	// Also after reopening, until another file is chosen.
 	public void runThisFile(ProjectPath path) {
 		running = chosen = path;
 		++choice;
@@ -1771,25 +1554,18 @@ public final class OpenProject {
 		reading.run();
 	}
 
-	/**
-	 * Prepare what runs from the text of the documents and the journal,
-	 * which gets everything typed now, reading no file beyond the
-	 * largest text a document may have,
-	 * and keep the files it is made of as those of the last build. done
-	 * gets the preparation, or null when nothing runs.
-	 */
+	// Reads no file beyond the largest text a document may have. done gets
+	// null when nothing runs.
 	public void prepare(Builtins builtins, Callback<Build> done) {
 		prepare(builtins, Map.of(), false, done);
 	}
 
 	/**
-	 * Prepare what runs as {@link #prepare(Builtins, Callback)} does,
-	 * with texts in place of their documents' texts for this build only.
-	 * With any, the preparation is {@link Preparation#temporary()} and
-	 * never kept, as the wallpaper is. When a path of texts has no
-	 * document a build would read, done gets nothing to run. With always,
-	 * done gets the build even when the text changed meanwhile, as a build
-	 * of the text as it was, which tells nothing of what is known.
+	 * With texts in place of their documents' texts for this build only;
+	 * then the preparation is temporary and never kept, as the wallpaper's.
+	 * When a path of texts has no document a build would read, nothing
+	 * runs. With always, done gets the build even when the text changed
+	 * meanwhile, which then tells nothing of what is known.
 	 */
 	public void prepare(Builtins builtins, Map<ProjectPath, Text> texts,
 			boolean always, Callback<Build> done) {
@@ -1826,14 +1602,13 @@ public final class OpenProject {
 			List<ProjectDiagnostic> nothingRuns = entry == null
 					? Preparation.checkManifest(edited)
 					: List.of();
-			// Off the main thread, as it reads every program once more;
-			// Definition reads them as long as the texts are these. The
-			// programs are the build's, which it keeps.
+			// Off the main thread, as it reads every program once more; Definition
+			// reads them as long as the texts are these.
 			BuiltTrees lines = preparation == null || temporary ? null
 					: offTrees(preparation, edited, entry, builtins,
 					generation);
-			// The build keeps what the trees tell, not the trees, which a
-			// reading of the next texts replaces on this thread.
+			// Not the trees, which a reading of the next texts replaces on this
+			// thread.
 			BuiltLines told = lines != null ? lines.lines() : null;
 			List<Used> read = new ArrayList<>();
 			if (preparation != null) {
@@ -1873,25 +1648,18 @@ public final class OpenProject {
 		});
 	}
 
-	/**
-	 * Return the files the last build of what runs is made of, in the
-	 * order it read them, without files it could not read; see
-	 * {@link Preparation#uses()}.
-	 */
+	// In the order read, without files it could not read.
 	public List<Used> used() {
 		return used;
 	}
 
 	/**
-	 * Tell done what the name written at column of the line, from 0,
-	 * of path means in what runs, or, where what runs compiles no line
-	 * of path, in path as Run this file would read it: read from the
-	 * syntax trees of its programs, which are read off the main thread
-	 * from the texts of the documents as they are now, also where they
-	 * cannot be put together: each pass with what could be. done gets
-	 * null when nothing of these can be read, and is not called when a
-	 * text changes before the answer: an answer is never of an older
-	 * text.
+	 * Tell done what the name at column of line, from 0, of path means in
+	 * what runs, or where what runs compiles no line of path, in path as Run
+	 * this file would read it. Read off the main thread from the texts as
+	 * they are now, also where they cannot be put together. done gets null
+	 * when nothing can be read, and is not called when a text changes
+	 * before the answer: an answer is never of an older text.
 	 */
 	public void definition(Builtins builtins, ProjectPath path, int line,
 			int column, Callback<BuiltTrees.Definition> done) {
@@ -1915,17 +1683,15 @@ public final class OpenProject {
 	}
 
 	/**
-	 * Tell done what the names written at places in texts mean, and
-	 * what a rename of the one at places[anchor] changes, as
-	 * {@link BuiltTrees#uses} says it, in the programs of what runs and
-	 * of every other shader of texts that compiles a file of places: a
-	 * file that defines what runs starts at and that no other file
-	 * names, prepared as Run this file prepares it, once. Where one that
-	 * compiles a file of the rename cannot be put together, the rename
-	 * is refused. The trees are read
-	 * from texts, and from folder for every other file, so the places
-	 * and what they mean are of one moment. done gets null when nothing
-	 * runs or what runs cannot be put together.
+	 * Tell done what the names at places mean, and what a rename of the one
+	 * at places[anchor] changes, in the programs of what runs and of every
+	 * other shader of texts that compiles a file of places: a file that
+	 * defines what runs starts at and that no other file names, prepared as
+	 * Run this file prepares it, once. Where one that compiles a file of
+	 * the rename cannot be put together, the rename is refused. The trees
+	 * are read from texts, and from folder for every other file, so the
+	 * places and what they mean are of one moment. done gets null when
+	 * nothing runs or what runs cannot be put together.
 	 */
 	public void uses(Builtins builtins, FolderTexts folder,
 			Map<ProjectPath, Text> texts, List<BuiltTrees.Place> places,
@@ -1954,8 +1720,8 @@ public final class OpenProject {
 					others.add(path);
 				}
 			}
-			// Each shader that compiles a file of places is read once, so
-			// what a place means does not depend on the one asked.
+			// Each shader is read once, so what a place means does not depend on
+			// the one asked.
 			Set<ProjectPath> written = new HashSet<>();
 			for (BuiltTrees.Place place : places) {
 				written.add(place.file());
@@ -1990,8 +1756,7 @@ public final class OpenProject {
 		});
 	}
 
-	// Whether from, or a file it names, or one those name and so on, is
-	// one of to.
+	// Whether from, or a file it names, directly or not, is one of to.
 	private static boolean reaches(Map<ProjectPath, List<ProjectPath>> names,
 			ProjectPath from, Set<ProjectPath> to) {
 		List<ProjectPath> reached = new ArrayList<>(List.of(from));
@@ -2010,9 +1775,7 @@ public final class OpenProject {
 		return false;
 	}
 
-	// The trees of what runs of the texts edited has, which are those
-	// of generation, read again on the worker when they are not these:
-	// where a plan can be made, its programs.
+	// Read again on the worker when the trees are not of generation.
 	private BuiltTrees trees(Builtins builtins, ProjectPath entry,
 			Edited edited, int generation) {
 		if (treesAt != generation || !edited.snapshot.equals(treesOf)) {
@@ -2026,10 +1789,9 @@ public final class OpenProject {
 	}
 
 	/**
-	 * Return the programs that tell the lines not compiled: the plan's
-	 * of prepared, or where every error is of a line that reads a file
-	 * in, which then reads as nothing, what source, of which prepared
-	 * was prepared, puts together; else null.
+	 * The programs that tell the lines not compiled: the plan's of prepared,
+	 * or, where every error is of a line that reads a file in, which then
+	 * reads as nothing, what source puts together; else null.
 	 */
 	static List<RenderPlan.Program> offLinesOf(Preparation prepared,
 			ProjectFiles source, ProjectPath entry, ProjectLimits limits,
@@ -2055,9 +1817,7 @@ public final class OpenProject {
 		return Preparation.programs(source, entry, limits, builtins);
 	}
 
-	// The trees that tell the lines not compiled of prepared, the build
-	// of entry from edited at generation, which become the trees of the
-	// project; null where it tells none (offLinesOf).
+	// Null where it tells none (offLinesOf).
 	private BuiltTrees offTrees(Preparation prepared, Edited edited,
 			ProjectPath entry, Builtins builtins, int generation) {
 		List<RenderPlan.Program> programs = offLinesOf(prepared, edited,
@@ -2072,11 +1832,10 @@ public final class OpenProject {
 	}
 
 	/**
-	 * Tell done the 0-based lines of path that what runs does not
-	 * compile on OpenGL ES glesVersion, read from the texts as they are
-	 * now as a build reads them, none where it cannot tell. It reads on
-	 * the worker into the trees the scope and Go to definition read; an
-	 * ask made later makes this one end before it reads.
+	 * Tell done the 0-based lines of path that what runs does not compile on
+	 * OpenGL ES glesVersion, read from the texts as a build reads them, none
+	 * where it cannot tell. It reads on the worker into the trees the scope
+	 * and Go to definition read; a later ask ends this one before it reads.
 	 */
 	public void offLines(Builtins builtins, ProjectPath path,
 			int glesVersion, Callback<List<Integer>> done) {
@@ -2097,24 +1856,19 @@ public final class OpenProject {
 		});
 	}
 
-	/**
-	 * The texts of the folder's GLSL files as the editor has them, by
-	 * path, the files each names as its language reads them, how many
-	 * files or folders could not be read, and the project as it was
-	 * when they were asked for, which a build of them reads.
-	 */
+	// names: the files each names as its language reads them; unread: files
+	// or folders not read.
 	public record FolderTexts(Map<ProjectPath, Text> texts,
 			Map<ProjectPath, List<ProjectPath>> names, int unread,
 			ProjectFiles files) {
 	}
 
 	/**
-	 * Tell done the text of every file of the folder and its folders
-	 * that is read as GLSL, and of every file one of these names that a
-	 * build reads, hidden or not: its document's, else its journal's,
-	 * else the stored one, as a build reads it. Pictures are left out,
-	 * and a named file that is not there, as a build fails on it; one
-	 * that cannot be read counts as not read. Read on the worker.
+	 * Tell done the text of every GLSL file of the folder and its folders,
+	 * and of every file one of these names that a build reads, hidden or
+	 * not, as a build reads it. Pictures are left out, and a named file
+	 * that is not there, as a build fails on it; one that cannot be read
+	 * counts as not read. Read on the worker.
 	 */
 	public void folderTexts(Callback<FolderTexts> done) {
 		Map<ProjectPath, Text> snapshot = snapshot();
@@ -2163,8 +1917,7 @@ public final class OpenProject {
 		});
 	}
 
-	// Adds the GLSL files under folder, the root for null; returns how
-	// many folders could not be listed.
+	// The root for null; returns how many folders could not be listed.
 	private int collect(ProjectPath folder, List<ProjectPath> paths) {
 		Folder listed = list(folder);
 		int unlisted = listed.problem() != null ? 1 : 0;
@@ -2181,43 +1934,32 @@ public final class OpenProject {
 		return unlisted;
 	}
 
-	/**
-	 * Return what file declares outside of functions, and its macros, as
-	 * the programs that compile the file shown compile it, when they
-	 * were last read; see {@link #scope}. None for a file they do not
-	 * compile.
-	 */
+	// As the programs that compile the file shown compiled it when last
+	// read, see scope; none for a file they do not compile.
 	public List<Knowledge.Symbol> declared(ProjectPath file) {
 		return included.declared(file);
 	}
 
-	/**
-	 * Return what the screen keeps of its way back while this project
-	 * is open, or null: the screen made again after a configuration
-	 * change takes it. Nothing here reads it.
-	 */
+	// What the screen keeps of its way back while this project is open: the
+	// screen made again after a configuration change takes it. Nothing here
+	// reads it.
 	public Object wayBack() {
 		return wayBack;
 	}
 
-	/** Keep way as the way back, see {@link #wayBack}. */
 	public void setWayBack(Object way) {
 		wayBack = way;
 	}
 
 	/**
-	 * Return what the file at path sees of the other files: the names
-	 * the files it includes declare, and what a word refers to there,
-	 * as {@link IncludedNames} tells. They are read, when the scope is
-	 * asked to read, from the texts as they are then, whether or not
-	 * they can run: the programs of what runs if one compiles path,
-	 * else path's own, as Run this file would prepare it, with builtins.
-	 * It answers from the last reading at the moment it is asked, on
-	 * the thread the project is used on. The project reads again by
-	 * itself when it looked for changes made elsewhere, renamed a file
-	 * or what runs changed. A file that is renamed, or moved with a
-	 * folder above it, stays the file that is asked about. A file that
-	 * is not GLSL, such as a README or the manifest, reads nothing.
+	 * What the file at path sees of the other files, as {@link IncludedNames}
+	 * tells. Read when the scope is asked to, from the texts as they are
+	 * then, runnable or not: the programs of what runs if one compiles path,
+	 * else path's own, as Run this file would prepare it. It answers from
+	 * the last reading. The project reads again by itself after a refresh,
+	 * a rename or a change of what runs. A file renamed, or moved with a
+	 * folder above it, stays the file asked about. A file that is not GLSL
+	 * reads nothing.
 	 */
 	public Knowledge.Scope scope(ProjectPath path, Builtins builtins) {
 		return new Knowledge.Scope() {
@@ -2285,9 +2027,8 @@ public final class OpenProject {
 		};
 	}
 
-	// Reads what path sees of the files around it from the texts now on
-	// the worker; heard runs once it is what the scope answers. A
-	// reading asked later makes this one end before it reads.
+	// On the worker; heard runs once it is what the scope answers. A later
+	// reading ends this one before it reads.
 	private void read(ProjectPath path, Builtins builtins, Runnable heard) {
 		int asked = ++readings;
 		int generation = this.generation;
@@ -2314,20 +2055,13 @@ public final class OpenProject {
 		});
 	}
 
-	/**
-	 * Return whether the build of what runs now is made of path; false
-	 * while what runs changed and was not built yet, as the last build
-	 * is of what ran before.
-	 */
+	// False while what runs changed and was not built yet, as the last
+	// build is of what ran before.
 	public boolean reads(ProjectPath path) {
 		return running != null && running.equals(usedFor) && uses(path);
 	}
 
-	/**
-	 * Return the lines of the files of the last build of what runs that
-	 * name path, in the order it read them; none when it read no line
-	 * that names it.
-	 */
+	// In the order the last build read them.
 	public List<HostDirectives.Reference> references(ProjectPath path) {
 		List<HostDirectives.Reference> naming = new ArrayList<>();
 		for (HostDirectives.Reference reference : references) {
@@ -2338,7 +2072,6 @@ public final class OpenProject {
 		return naming;
 	}
 
-	/** Return whether the last build of what runs is made of path. */
 	public boolean uses(ProjectPath path) {
 		for (Used file : used) {
 			if (file.path().equals(path)) {
@@ -2349,10 +2082,9 @@ public final class OpenProject {
 	}
 
 	/**
-	 * Return whether path, open in the editor, can run: a text file
-	 * whose own text defines what its language starts at. Until that is
-	 * known for its text, the answer for its text before, or UNKNOWN
-	 * before the first, and the text is read on the worker, once per
+	 * Whether path can run: its own text defines what its language starts
+	 * at. Until that is known for its text, the answer for its text before,
+	 * or UNKNOWN before the first. The text is read on the worker, once per
 	 * revision and only the newest asked; the listener hears when the
 	 * answer changed.
 	 */
@@ -2387,7 +2119,6 @@ public final class OpenProject {
 		return record.runs;
 	}
 
-	/** Keep the diagnostics of the last build of what runs. */
 	public void setDiagnostics(Build build,
 			List<ProjectDiagnostic> diagnostics) {
 		if (build.generation != generation) {
@@ -2398,28 +2129,19 @@ public final class OpenProject {
 		changed();
 	}
 
-	/**
-	 * Return a number for the texts and what runs as they are now; it
-	 * changes with every change of them.
-	 */
+	// Changes with every change of the texts or of what runs.
 	public int generation() {
 		return generation;
 	}
 
-	/**
-	 * Return whether the diagnostics are those of a build of the texts
-	 * as they are now.
-	 */
 	public boolean diagnosedNow() {
 		return diagnosed == generation;
 	}
 
-	/** Return the diagnostics of the last build, of all files. */
 	public List<ProjectDiagnostic> diagnostics() {
 		return diagnostics;
 	}
 
-	/** Return the diagnostics of the last build located in file. */
 	public List<ProjectDiagnostic> diagnostics(ProjectPath file) {
 		List<ProjectDiagnostic> inFile = new ArrayList<>();
 		for (ProjectDiagnostic diagnostic : diagnostics) {
@@ -2430,11 +2152,8 @@ public final class OpenProject {
 		return inFile;
 	}
 
-	/**
-	 * Return the marks of path, a file or a folder with everything under
-	 * it, or of the whole project with diagnostics of no file when null.
-	 * Memory only.
-	 */
+	// A file or a folder with everything under it, or the whole project
+	// with diagnostics of no file when null. Memory only.
 	public Marks marks(ProjectPath path) {
 		int unsaved = 0;
 		for (ProjectPath file : unsaved()) {
@@ -2460,7 +2179,6 @@ public final class OpenProject {
 		return new Marks(unsaved, errors, warnings, conflicts);
 	}
 
-	/** Return how many diagnostics of the last build are errors. */
 	public int errors() {
 		int errors = 0;
 		for (ProjectDiagnostic diagnostic : diagnostics) {
@@ -2471,7 +2189,6 @@ public final class OpenProject {
 		return errors;
 	}
 
-	// Return the record of path, made when there is none.
 	private FileRecord record(ProjectPath path) {
 		FileRecord record = records.get(path);
 		if (record == null) {
@@ -2481,14 +2198,12 @@ public final class OpenProject {
 		return record;
 	}
 
-	// Return the record of path while its document is in memory.
 	private FileRecord loaded(ProjectPath path) {
 		FileRecord record = records.get(path);
 		return record != null && record.document() != null ? record : null;
 	}
 
-	// End request of record and forget the record when it has nothing
-	// left to keep.
+	// Forget the record when it has nothing left to keep.
 	private void end(FileRecord record, FileRecord.Request request) {
 		record.end(request);
 		if (!record.needed() && records.get(record.path) == record) {
@@ -2506,10 +2221,9 @@ public final class OpenProject {
 			} else {
 				take(record, request, (FileTexts.Opened) opened);
 			}
-			// A journal that cannot be read is left as it is until it
-			// is dismissed or the next snapshot replaces it; that is
-			// told also when the stored file cannot be opened in its
-			// place.
+			// A journal that cannot be read is left until it is dismissed or the
+			// next snapshot replaces it; that is told also when the stored file
+			// cannot be opened in its place.
 			if (records.get(path) == record &&
 					opened.unreadable() != null) {
 				record.unread(opened.unreadable(), opened.damaged());
@@ -2517,8 +2231,7 @@ public final class OpenProject {
 			List<Callback<String>> joined = opening.remove(path);
 			end(record, request);
 			changed();
-			// The document stays until everyone who asked for it was
-			// told, whatever they do meanwhile.
+			// The document stays until everyone who asked for it was told.
 			FileRecord told = loaded(path);
 			if (told != null) {
 				++told.awaited;
@@ -2536,8 +2249,7 @@ public final class OpenProject {
 		});
 	}
 
-	// Give record a document of opened, unless it has one; return
-	// whether it took it.
+	// Unless it has one; returns whether it took it.
 	private boolean take(FileRecord record, FileRecord.Request request,
 			FileTexts.Opened opened) {
 		Document document = opened.document();
@@ -2566,8 +2278,7 @@ public final class OpenProject {
 					if (!record.path.equals(shown)) {
 						reading.run();
 					}
-					// Clean again, it is dropped first; not while its
-					// listeners are called.
+					// Clean again, it is dropped first; not while its listeners are called.
 					if (!document.isModified()) {
 						main.execute(OpenProject.this::trim);
 					}
@@ -2582,14 +2293,13 @@ public final class OpenProject {
 		return true;
 	}
 
-	// Write the text the document of record or its journal has now,
-	// or, to create, the text of a document without unsaved text whose
-	// file is gone; done gets the save.
+	// To create: the text of a document without unsaved text whose file is
+	// gone.
 	private void write(FileRecord record, boolean create,
 			Callback<FileTexts.Save> done) {
-		// A file made again expects none there; any other the revision
-		// its text is based on. Which of the two was decided by the
-		// caller just now, never from what the file looks like later.
+		// A file made again expects none there; any other the revision its text
+		// is based on. The caller decided which just now, never from what the
+		// file looks like later.
 		String expected = create ? null : record.base();
 		FileRecord.Request request = record.start(FileRecord.Kind.SAVE);
 		ProjectPath path = record.path;
@@ -2612,10 +2322,9 @@ public final class OpenProject {
 				});
 	}
 
-	// Do with record what a save does with it as it is now: nothing
-	// else works on it, and nothing is decided before. looked tells
-	// that storage was just looked at for the file shown; done gets the
-	// outcome, null when there was nothing to save.
+	// As record is now: nothing else works on it, and nothing is decided
+	// before. looked: storage was just looked at for the file shown. done
+	// gets null when there was nothing to save.
 	private void save(FileRecord record, boolean explicit, boolean looked,
 			Callback<Outcome> done) {
 		ProjectPath path = record.path;
@@ -2625,8 +2334,8 @@ public final class OpenProject {
 			done.done(new Unreadable(record.unreadable(),
 					record.damaged()));
 		} else if (!record.edited()) {
-			// Without unsaved text only the file shown is written, on
-			// the user's word, and only where it was just seen gone.
+			// Without unsaved text only the file shown is written, on the user's
+			// word, and only where it was just seen gone.
 			if (!explicit || record.document() == null ||
 					!path.equals(shown)) {
 				done.done(null);
@@ -2659,10 +2368,9 @@ public final class OpenProject {
 		}
 	}
 
-	// See what storage holds of record: give its document the stored
-	// text when it changed and the document has no unsaved text and is
-	// not edited before it arrives; mark unsaved text storage holds
-	// exactly as saved; else keep what was seen.
+	// The document takes the stored text when it changed, has no unsaved
+	// text and is not edited before it arrives; unsaved text storage holds
+	// exactly is saved; else keep what was seen.
 	private void check(FileRecord record, Set<ProjectPath> reread,
 			Runnable then) {
 		FileRecord.Request request = record.start(FileRecord.Kind.CHECK);
@@ -2695,15 +2403,15 @@ public final class OpenProject {
 		}
 	}
 
-	// Reload record when its document is still asked at revision at;
-	// when expect, only if storage is still at seen.
+	// Only while its document is still asked at revision at; when expect,
+	// only if storage is still at seen.
 	private void reload(FileRecord record, Document asked, int at,
 			boolean expect, String seen, Callback<String> done) {
 		FileRecord.Request request = record.start(FileRecord.Kind.RELOAD);
 		ProjectPath path = record.path;
-		// Unsaved text is held before it is replaced: its journal is
-		// written now, ahead of the reload on the worker, which puts
-		// it aside only if it holds exactly this write.
+		// Unsaved text is held before it is replaced: its journal is written
+		// now, ahead of the reload on the worker, which puts it aside only if
+		// it holds exactly this write.
 		Document document = record.document();
 		boolean typed = document != null && document == asked &&
 				document.revision() == at && document.isModified();
@@ -2729,8 +2437,7 @@ public final class OpenProject {
 			} else if (typed && reloaded.aside() < 0) {
 				problem = "its unsaved text cannot be kept first";
 			} else {
-				// Typing that came after the request stays, with its
-				// journal.
+				// Typing that came after the request stays, with its journal.
 				took = asked == null && record.document() == null &&
 						!record.edited()
 						? take(record, request, opened)
@@ -2738,8 +2445,7 @@ public final class OpenProject {
 								opened.text(), opened.revision(),
 								reloaded.aside(), held);
 			}
-			// What was read and not taken is what storage was seen to
-			// hold.
+			// What was read and not taken is what storage was seen to hold.
 			if (!took && opening instanceof FileTexts.Opened opened) {
 				record.observe(request, FileTexts.Found.CHANGED,
 						opened.revision());
@@ -2761,22 +2467,18 @@ public final class OpenProject {
 		});
 	}
 
-	// Count path as opened or shown last and drop the documents beyond
-	// the budget.
 	private void use(ProjectPath path) {
 		recent.remove(path);
 		recent.add(path);
 		trim();
 	}
 
-	// Drop documents while those in memory besides the one shown take
-	// more than the budget, the one used least recently first. One with
-	// an operation in flight waits for its outcome, one the journal does
-	// not hold as it is yet for the journal, one a caller is about to be
-	// told of for that call. A document without unsaved text whose file
-	// is gone from storage goes whatever the budget, once it is not
-	// shown: it is no file of the folder anymore, and nothing writes it
-	// back.
+	// Drop documents while those besides the one shown take more than the
+	// budget, least recently used first. One waits with an operation in
+	// flight, while the journal does not hold it as it is, or while a caller
+	// is about to be told of it. A document without unsaved text whose file
+	// is gone goes whatever the budget, once not shown: it is no file of the
+	// folder anymore, and nothing writes it back.
 	private void trim() {
 		List<ProjectPath> paths = new ArrayList<>(recent);
 		for (ProjectPath path : paths) {
@@ -2809,8 +2511,8 @@ public final class OpenProject {
 		}
 	}
 
-	// Drop the document of record; a file with unsaved text keeps its
-	// record, which opens it again from the journal.
+	// A file with unsaved text keeps its record, which opens it again from
+	// the journal.
 	private void drop(FileRecord record) {
 		keepHistory(record);
 		recent.remove(record.path);
@@ -2826,16 +2528,14 @@ public final class OpenProject {
 		}
 	}
 
-	// Keep the history of every document that changed since it was kept.
 	private void keepHistories() {
 		for (FileRecord record : records.values()) {
 			keepHistory(record);
 		}
 	}
 
-	// Keep the undo history of the document of record, with what it
-	// selects, when either changed since it was kept, so it is there
-	// when the file is opened again, also by another process.
+	// With what it selects, when either changed since it was kept, so it is
+	// there when the file is opened again, also by another process.
 	private void keepHistory(FileRecord record) {
 		Document document = record.document();
 		if (document == null ||
@@ -2854,20 +2554,17 @@ public final class OpenProject {
 		}
 	}
 
-	/**
-	 * Return about how many bytes document takes in memory: two for each
-	 * character of its text and of its undo history, one for each line.
-	 */
+	// About: two bytes per character of its text and undo history, one per
+	// line.
 	static long cost(Document document) {
 		Text text = document.text();
 		return 2L * text.length() + text.lineCount() +
 				2L * document.historyChars();
 	}
 
-	// Flush record after the delay without a change, and at the latest
-	// after the limit since the first one not flushed. A key posts no
-	// timer: one waits for the delay at a time, and posts the next when
-	// a change came meanwhile.
+	// After the delay without a change, and at the latest after the limit
+	// since the first one not flushed. A key posts no timer: one waits at a
+	// time, and posts the next when a change came meanwhile.
 	private void schedule(FileRecord record) {
 		int timer = ++record.timer;
 		if (record.limit == 0) {
@@ -2893,15 +2590,14 @@ public final class OpenProject {
 		}, FLUSH_DELAY);
 	}
 
-	// Send what changed in the document of record since it was last
-	// sent to the journal, or the removal of the journal once it has no
-	// unsaved text. It counts as kept once the journal took it.
+	// What changed since it was last sent, or the removal of the journal
+	// once it has no unsaved text. Kept once the journal took it.
 	private void flush(FileRecord record) {
 		flush(record, false);
 	}
 
-	// The same; at a fence also what a write on its way was to do,
-	// whose answer may never be heard.
+	// At a fence also what a write on its way was to do, whose answer may
+	// never be heard.
 	private void flush(FileRecord record, boolean fence) {
 		++record.timer;
 		record.limit = 0;
@@ -2926,7 +2622,6 @@ public final class OpenProject {
 		});
 	}
 
-	// Run then on main once the worker did what it was given so far.
 	private void afterWorker(Runnable then) {
 		worker.execute(() -> main.execute(() -> {
 			changed();
@@ -2934,8 +2629,7 @@ public final class OpenProject {
 		}));
 	}
 
-	// Return the files not in memory whose unsaved text is in the
-	// journal, also where it could not be read.
+	// Also where it could not be read.
 	private Set<ProjectPath> journaled() {
 		Set<ProjectPath> journaled = new HashSet<>();
 		for (FileRecord record : records.values()) {
@@ -2946,8 +2640,7 @@ public final class OpenProject {
 		return journaled;
 	}
 
-	// Whether a build reads the document of record: a file gone from
-	// storage is not built from what was shown.
+	// A file gone from storage is not built from what was shown.
 	private static boolean shown(FileRecord record) {
 		Document document = record.document();
 		return document != null && (document.isModified() ||
@@ -2965,8 +2658,7 @@ public final class OpenProject {
 		return snapshot;
 	}
 
-	// Find what runs from the text now; a choice made meanwhile wins,
-	// text changed meanwhile asks again.
+	// A choice made meanwhile wins; text changed meanwhile asks again.
 	private void updateRunning(Runnable then) {
 		int choice = this.choice;
 		int generation = this.generation;
@@ -2995,10 +2687,10 @@ public final class OpenProject {
 		});
 	}
 
-	// Find what runs by the one rule: the file last chosen with Run this
-	// file if it still exists, else the entry of a valid manifest, else
-	// main.frag when present, else nothing. It asks only whether a file
-	// exists, never what is in it. On the worker.
+	// The one rule: the file last chosen with Run this file if it still
+	// exists, else the entry of a valid manifest, else main.frag, else
+	// nothing. It asks only whether a file exists, never what is in it. On
+	// the worker.
 	private ProjectPath findRunning(Map<ProjectPath, Text> snapshot,
 			Set<ProjectPath> journaled) {
 		if (lone != null) {
@@ -3053,8 +2745,7 @@ public final class OpenProject {
 				moves);
 	}
 
-	// Call the listener, unless nothing it hears about changed or a call
-	// is on its way.
+	// Unless nothing it hears about changed or a call is on its way.
 	private void changed() {
 		State state = state();
 		if (state.equals(announced)) {
@@ -3085,16 +2776,14 @@ public final class OpenProject {
 		return order != 0 ? order : a.compareTo(b);
 	}
 
-	// The project as the editor had it when the snapshot was taken:
-	// files in memory with the text of their documents, the journaled
-	// ones with the text of their journal, the others as stored, none
-	// read beyond the largest text a document may have. Read on the
-	// worker.
+	// The project as the editor had it at the snapshot: documents, else
+	// journals, else storage, none read beyond the largest text a document
+	// may have. Read on the worker.
 	private final class Edited implements ProjectStore {
 		private final Map<ProjectPath, Text> snapshot;
 		private final Set<ProjectPath> journaled;
-		// Whether a text no file can hold fails instead of being read
-		// as the bytes written for it.
+		// Whether a text no file can hold fails instead of being read as the
+		// bytes written for it.
 		private final boolean exact;
 
 		private Edited(Map<ProjectPath, Text> snapshot,
@@ -3119,8 +2808,8 @@ public final class OpenProject {
 			Text text = snapshot.get(path);
 			if (text == null && journaled.contains(path)) {
 				Journal.Recovered recovered = journal.read(path);
-				// Not the stored text in its place: that is older than
-				// what the file is marked unsaved for.
+				// Not the stored text in its place: that is older than what the file
+				// is marked unsaved for.
 				if (recovered != null && recovered.text() == null) {
 					return new Failed(recovered.problem());
 				}

@@ -23,10 +23,7 @@ public final class DocumentProjectFiles implements ProjectStore {
 	private final ProjectPath path;
 	private final boolean writable;
 
-	/**
-	 * Open the document id, displayed as name; writable tells whether
-	 * the grant allows writing.
-	 */
+	// writable: the grant allows writing.
 	public DocumentProjectFiles(DocumentResolver resolver, String id,
 			String name, boolean writable) {
 		this.resolver = resolver;
@@ -35,11 +32,8 @@ public final class DocumentProjectFiles implements ProjectStore {
 		this.writable = writable;
 	}
 
-	/**
-	 * Return the path of a document named name: the name, with
-	 * characters a path cannot hold replaced, and prefixed with '_' when
-	 * it would still not be a plain file name, like ".." or "c:x".
-	 */
+	// Characters a path cannot hold replaced, prefixed with '_' when it
+	// would still not be a plain file name, like ".." or "c:x".
 	public static ProjectPath path(String name) {
 		StringBuilder sb = new StringBuilder();
 		for (char c : SafProjectFiles.nfc(name != null ? name : "")
@@ -54,17 +48,12 @@ public final class DocumentProjectFiles implements ProjectStore {
 				: ProjectPath.parse("_" + text).value();
 	}
 
-	/**
-	 * Return the path of the document, the running shader.
-	 */
+	// The running shader.
 	public ProjectPath getPath() {
 		return path;
 	}
 
-	/**
-	 * Return what the document offers when path is its path: at most
-	 * writing, since it has no folder to change.
-	 */
+	// At most writing, since it has no folder to change.
 	@Override
 	public Offers offers(ProjectPath path) {
 		if (!this.path.equals(path)) {

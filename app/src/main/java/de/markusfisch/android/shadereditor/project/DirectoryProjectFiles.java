@@ -28,12 +28,10 @@ import java.util.List;
  * writers. Use it off the main thread.
  */
 public final class DirectoryProjectFiles implements ProjectStore {
-	// What a write is written to before it replaces its file.
 	private static final String TEMP_PREFIX = ".shadereditor-";
 	private static final String TEMP_SUFFIX = ".tmp";
-	// A write's temporary file is older than this only when the write
-	// was cut short: a write takes seconds, and every write it makes
-	// moves the file's time.
+	// Older than this only when the write was cut short: a write takes
+	// seconds, and every write moves the file's time.
 	static final long STALE_MILLIS = 60 * 60 * 1000;
 
 	private final File root;
@@ -82,7 +80,6 @@ public final class DirectoryProjectFiles implements ProjectStore {
 		}
 	}
 
-	/** Return at most the first count bytes in has. */
 	static byte[] head(InputStream in, int count) throws IOException {
 		byte[] head = new byte[count];
 		int total = 0;
@@ -119,11 +116,8 @@ public final class DirectoryProjectFiles implements ProjectStore {
 		}
 	}
 
-	/**
-	 * Return what the file system lets this process change: writing a
-	 * file or creating in a folder it may write, renaming, moving and
-	 * deleting what is in a folder it may write.
-	 */
+	// Writing a file or creating in a folder it may write; renaming, moving
+	// and deleting what is in a folder it may write.
 	@Override
 	public Offers offers(ProjectPath path) {
 		try {
@@ -208,8 +202,8 @@ public final class DirectoryProjectFiles implements ProjectStore {
 			}
 			File folder = folders(segments, segments.length - 1);
 			String name = segments[segments.length - 1];
-			// A case-insensitive file system finds the source itself
-			// under a name that differs only in case.
+			// A case-insensitive file system finds the source itself under a name
+			// that differs only in case.
 			if (!folder.equals(source.getParentFile()) ||
 					!nfc(source.getName()).equalsIgnoreCase(name)) {
 				name = newName(folder, name);
@@ -237,9 +231,7 @@ public final class DirectoryProjectFiles implements ProjectStore {
 		}
 	}
 
-	/**
-	 * Return the root as the file system resolves it.
-	 */
+	// As the file system resolves it.
 	File root() throws IOException {
 		File dir = root.getCanonicalFile();
 		if (!dir.isDirectory()) {
@@ -248,11 +240,8 @@ public final class DirectoryProjectFiles implements ProjectStore {
 		return dir;
 	}
 
-	/**
-	 * Return the file or folder at path, or null when there is none.
-	 * Throws for a link, for two entries with one name, and when a
-	 * folder cannot be listed.
-	 */
+	// Null when there is none. Throws for a link, for two entries with one
+	// name, and when a folder cannot be listed.
 	File find(ProjectPath path) throws IOException {
 		String[] segments = segments(path);
 		return find(segments, segments.length);
@@ -269,8 +258,7 @@ public final class DirectoryProjectFiles implements ProjectStore {
 		return file;
 	}
 
-	// Return the existing folders of the first count segments, creating
-	// the missing ones.
+	// Creating the missing ones.
 	private File folders(String[] segments, int count) throws IOException {
 		File folder = root();
 		for (int i = 0; i < count; ++i) {
@@ -307,8 +295,8 @@ public final class DirectoryProjectFiles implements ProjectStore {
 		return found;
 	}
 
-	// Refuse a name the file system would take for an existing entry
-	// with another name, for example one that differs in case.
+	// A name the file system would take for an existing entry with another
+	// name, for example one that differs in case.
 	private static String newName(File folder, String name)
 			throws IOException {
 		if (new File(folder, name).exists()) {
@@ -318,8 +306,7 @@ public final class DirectoryProjectFiles implements ProjectStore {
 		return name;
 	}
 
-	// Replace name in folder with what source writes and return the
-	// revision of it.
+	// Returns its revision.
 	private static String replace(File folder, String name, Source source,
 			String expectedRevision) throws IOException {
 		MessageDigest digest;
@@ -337,9 +324,9 @@ public final class DirectoryProjectFiles implements ProjectStore {
 				out.flush();
 				file.getFD().sync();
 			}
-			// Check again right before publishing, so a change made while
-			// the text was written is a conflict. This narrows the window
-			// to the rename; it cannot make other writers transactional.
+			// Check again right before publishing, so a change made while the text
+			// was written is a conflict. This narrows the window to the rename; it
+			// cannot make other writers transactional.
 			File target = new File(folder, name);
 			String revision = target.exists()
 					? revision(target)
@@ -364,12 +351,10 @@ public final class DirectoryProjectFiles implements ProjectStore {
 	}
 
 	/**
-	 * Remove what writes into folder left behind when they were cut
-	 * short, as by a kill: the temporary files of this class, by their
-	 * name, untouched for STALE_MILLIS before now. Nothing else has such
-	 * a name. A write still going on in another process, however long,
-	 * loses nothing either: its rename then fails, and the write is
-	 * refused, its text still unsaved where it was.
+	 * Remove the temporary files of writes cut short, as by a kill: by
+	 * their name, untouched for STALE_MILLIS. Nothing else has such a name.
+	 * A write still going on in another process loses nothing either: its
+	 * rename then fails, and the write is refused, its text still unsaved.
 	 */
 	static void removeStale(File folder, long now) {
 		String[] names = folder.list();
@@ -397,10 +382,7 @@ public final class DirectoryProjectFiles implements ProjectStore {
 		}
 	}
 
-	/**
-	 * Return whether a listed name in a resolved folder is a symbolic
-	 * link; a listed name that does not exist is a dangling one.
-	 */
+	// A listed name that does not exist is a dangling one.
 	static boolean isLink(File file) throws IOException {
 		return !file.exists() || !file.getCanonicalFile().equals(file);
 	}
@@ -414,8 +396,7 @@ public final class DirectoryProjectFiles implements ProjectStore {
 		return names;
 	}
 
-	// Return the revision of the bytes of file, reading them a buffer at
-	// a time.
+	// A buffer at a time.
 	private static String revision(File file) throws IOException {
 		MessageDigest digest;
 		try {
@@ -432,8 +413,7 @@ public final class DirectoryProjectFiles implements ProjectStore {
 		return ProjectFiles.revision(digest);
 	}
 
-	// Return the bytes of file, or null as soon as there are more than
-	// limit, whatever its length said.
+	// Null as soon as there are more than limit, whatever its length said.
 	private static byte[] readBytes(File file, long limit)
 			throws IOException {
 		try (InputStream in = new FileInputStream(file)) {
@@ -441,14 +421,11 @@ public final class DirectoryProjectFiles implements ProjectStore {
 		}
 	}
 
-	/**
-	 * Return the bytes in, of about length, has, or null as soon as
-	 * there are more than limit.
-	 */
+	// length is about; null as soon as there are more than limit.
 	static byte[] readBytes(InputStream in, long length, long limit)
 			throws IOException {
-		// A known length is read into one array of that size, so a
-		// file is held once and not about twice.
+		// A known length is read into one array of that size, so a file is held
+		// once and not about twice.
 		int size = 0 < length && length <= Math.min(limit,
 				Integer.MAX_VALUE - 8) ? (int) length : 0;
 		byte[] bytes = new byte[size];

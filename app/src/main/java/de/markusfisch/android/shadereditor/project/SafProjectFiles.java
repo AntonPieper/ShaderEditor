@@ -21,22 +21,19 @@ import de.markusfisch.android.shadereditor.project.DocumentResolver.Document;
  * listed is one call, until {@link #forgetListings()}, a rename or a
  * delete; a name it lacks and a document that is gone are looked up
  * again. A document renamed elsewhere can be found under its old name
- * until then, or, for a folder, until its parent is listed again. Changes always look up their path again. A change
- * happens only where the grant allows writing and the flags of the
- * document it changes, or of the folder it creates in, offer it.
- * Revisions are content
- * digests, because provider metadata need not change with the bytes.
- * Checking a revision and writing are not one step against other
- * writers. Use it off the main thread.
+ * until then, or, for a folder, until its parent is listed again.
+ * Changes always look up their path again, and happen only where the
+ * grant allows writing and the flags of the document, or of the folder
+ * created in, offer it. Revisions are content digests, because provider
+ * metadata need not change with the bytes. Checking a revision and
+ * writing are not one step against other writers. Use it off the main
+ * thread.
  */
 public final class SafProjectFiles implements ProjectStore {
 	static final String LOST_FOLDER =
 			"ShaderEditor lost access to this folder, choose it again";
 
-	/**
-	 * Map the flags of a document to the changes it offers; nothing is
-	 * offered without a writable grant.
-	 */
+	// Nothing is offered without a writable grant.
 	@SuppressLint("InlinedApi")
 	public static Offers offers(Document document, boolean writable) {
 		if (!writable) {
@@ -53,8 +50,7 @@ public final class SafProjectFiles implements ProjectStore {
 				has(flags, DocumentsContract.Document.FLAG_SUPPORTS_DELETE));
 	}
 
-	// What the last listing of a folder found: the folder, and its
-	// children by name, TWICE for a name that two children have.
+	// TWICE for a name that two children have.
 	private record Listed(Document folder, Map<String, Document> children) {
 	}
 
@@ -66,17 +62,11 @@ public final class SafProjectFiles implements ProjectStore {
 	private final String rootId;
 	private final boolean writable;
 
-	/**
-	 * Open the folder rootId with a grant that only reads.
-	 */
+	// With a grant that only reads.
 	public SafProjectFiles(DocumentResolver resolver, String rootId) {
 		this(resolver, rootId, false);
 	}
 
-	/**
-	 * Open the folder rootId; writable tells whether the grant allows
-	 * writing.
-	 */
 	public SafProjectFiles(DocumentResolver resolver, String rootId,
 			boolean writable) {
 		this.resolver = resolver;
@@ -84,9 +74,7 @@ public final class SafProjectFiles implements ProjectStore {
 		this.writable = writable;
 	}
 
-	/**
-	 * Return why the folder cannot be used, or null when it can.
-	 */
+	// Null when it can be used.
 	public String check() {
 		try {
 			return resolver.document(rootId).folder()
@@ -97,11 +85,8 @@ public final class SafProjectFiles implements ProjectStore {
 		}
 	}
 
-	/**
-	 * Return the changes the document at path, the root when path is
-	 * null, offers; none when there is no such document. A listed
-	 * document needs no call, the root one.
-	 */
+	// The root when null; none when there is no such document. A listed
+	// document needs no call, the root one.
 	@Override
 	public Offers offers(ProjectPath path) {
 		try {
@@ -121,11 +106,8 @@ public final class SafProjectFiles implements ProjectStore {
 		return read(path, Long.MAX_VALUE);
 	}
 
-	/**
-	 * Return whether the file id holds the bytes of revision. It is read
-	 * only up to the largest text a document may have: a larger file was
-	 * never read whole, so no revision a caller expects can be its own.
-	 */
+	// Read only up to the largest text a document may have: a larger file
+	// was never read whole, so no revision a caller expects can be its own.
 	static boolean isAt(DocumentResolver resolver, String id,
 			String revision) throws IOException {
 		byte[] bytes = resolver.read(id,
@@ -346,10 +328,7 @@ public final class SafProjectFiles implements ProjectStore {
 		}
 	}
 
-	/**
-	 * Return the reason a user reads for a failed provider call;
-	 * lostAccess when permission was lost.
-	 */
+	// For the user; lostAccess when permission was lost.
 	static String reason(Exception e, String lostAccess) {
 		String message = e.getMessage();
 		if (e instanceof Problem) {
@@ -363,10 +342,8 @@ public final class SafProjectFiles implements ProjectStore {
 				(message != null ? ": " + message : "");
 	}
 
-	/**
-	 * Write bytes to document id; when that fails, the document may
-	 * hold part of them, which the problem thrown tells.
-	 */
+	// When that fails, the document may hold part of them, which the
+	// problem thrown tells.
 	static void write(DocumentResolver resolver, String id, byte[] bytes,
 			String lostAccess) throws Problem {
 		try {
@@ -399,13 +376,13 @@ public final class SafProjectFiles implements ProjectStore {
 		return Normalizer.normalize(name, Normalizer.Form.NFC);
 	}
 
-	// The root without asking the provider, for paths that only list.
+	// Without asking the provider, for paths that only list.
 	private Document start() {
 		return new Document(rootId, "", true, 0);
 	}
 
-	// The root, when the grant allows writing; each change asks the
-	// document it changes, or the folder it creates in, for its flags.
+	// When the grant allows writing; each change asks the document it
+	// changes, or the folder it creates in, for its flags.
 	private Document changeableRoot() throws IOException {
 		Document root = writable ? resolver.document(rootId) : null;
 		if (root == null) {
@@ -420,8 +397,8 @@ public final class SafProjectFiles implements ProjectStore {
 		}
 	}
 
-	// Return the document of segments as the kept listings tell it,
-	// listing the folders on the way they do not tell about, or null.
+	// Lists the folders on the way the kept listings do not tell about;
+	// null when not found.
 	private Document known(String[] segments) throws IOException {
 		Document document = start();
 		int i = 0;
@@ -467,7 +444,6 @@ public final class SafProjectFiles implements ProjectStore {
 		return document;
 	}
 
-	// List folder, the folder at key, and keep what it found.
 	private List<Document> listChildren(String key, Document folder)
 			throws IOException {
 		List<Document> children = resolver.children(folder.id());
@@ -483,8 +459,8 @@ public final class SafProjectFiles implements ProjectStore {
 		return children;
 	}
 
-	// Forget the listings below the folder at key that are reached
-	// through a folder the folder no longer maps to.
+	// Below the folder at key, reached through a folder it no longer maps
+	// to.
 	private void forgetReplaced(String key, Map<String, Document> byName) {
 		String prefix = key.isEmpty() ? "" : key + "/";
 		List<String> replaced = new ArrayList<>();
@@ -524,7 +500,6 @@ public final class SafProjectFiles implements ProjectStore {
 		return find(root, segments, segments.length);
 	}
 
-	// Return the document of the first count segments, or null.
 	private Document find(Document root, String[] segments, int count)
 			throws IOException {
 		Document document = root;
@@ -537,8 +512,7 @@ public final class SafProjectFiles implements ProjectStore {
 		return document;
 	}
 
-	// Return the folder of the first count segments, creating the
-	// missing ones.
+	// Creating the missing ones.
 	private Document folders(Document root, String[] segments, int count)
 			throws IOException {
 		Document folder = root;
@@ -598,8 +572,7 @@ public final class SafProjectFiles implements ProjectStore {
 		}
 	}
 
-	// Return whether the document is gone; the change is refused
-	// either way.
+	// The change is refused either way.
 	private boolean deleteQuietly(String id) {
 		try {
 			resolver.delete(id);

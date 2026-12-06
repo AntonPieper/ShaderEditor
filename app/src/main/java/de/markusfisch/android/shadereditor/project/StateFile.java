@@ -13,11 +13,9 @@ import java.io.IOException;
  * changes what a file holds must not take the third for the first.
  */
 final class StateFile {
-	/**
-	 * Whether a store may write now. The stores of the library are
-	 * shut while a redo of the move is unfinished, so that nothing
-	 * makes the folder again that was just put aside.
-	 */
+	// The stores of the library are shut while a redo of the move is
+	// unfinished, so that nothing makes the folder again that was just put
+	// aside.
 	interface Gate {
 		Gate OPEN = () -> true;
 
@@ -27,11 +25,8 @@ final class StateFile {
 	private StateFile() {
 	}
 
-	/**
-	 * Return the bytes of file, or null when there is no such file.
-	 *
-	 * @throws IOException when it is there and cannot be read
-	 */
+	// Null when there is no such file; throws when it is there and cannot
+	// be read.
 	static byte[] read(File file) throws IOException {
 		if (!file.exists()) {
 			return null;
@@ -46,7 +41,7 @@ final class StateFile {
 		}
 	}
 
-	/** Replace file with bytes in one rename; whether it holds them. */
+	// In one rename; returns whether it holds them.
 	static boolean replace(File file, byte[] bytes) {
 		File folder = file.getParentFile();
 		if (folder == null || (!folder.isDirectory() && !folder.mkdirs())) {

@@ -13,19 +13,17 @@ import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 
 /**
- * The way back: the places the editor jumped from, the last on top, at
- * most {@link #MOST}. A place keeps its offset in its document as the
- * text changes, as line marks do, and is dropped when the text around it
- * is removed: a place that cannot be told apart is better missing than
- * wrong. What follows going back to a place, Uses showing again, belongs
- * to the screen that put it there; another screen, made after a
- * configuration change, goes back to the place alone. Call it on the
- * main thread.
+ * The places the editor jumped from, the last on top, at most
+ * {@link #MOST}. A place keeps its offset in its document as the text
+ * changes, as line marks do, and is dropped when the text around it is
+ * removed: a place that cannot be told apart is better missing than
+ * wrong. What follows going back, Uses showing again, belongs to the
+ * screen that put it there; another screen, made after a configuration
+ * change, goes back to the place alone. Main thread only.
  */
 final class WayBack {
 	static final int MOST = 20;
 
-	/** Where a jump left from. */
 	static final class Place {
 		@NonNull
 		ProjectPath path;
@@ -51,7 +49,6 @@ final class WayBack {
 	@Nullable
 	private Object owner;
 
-	/** Put the place offset of document, the file at path, on top. */
 	void push(@NonNull Object owner, @NonNull ProjectPath path,
 			@NonNull Document document, int offset, @Nullable Runnable then) {
 		adopt(owner);
@@ -72,23 +69,18 @@ final class WayBack {
 		}
 	}
 
-	/** Return the place on top for owner, or null. */
 	@Nullable
 	Place top(@NonNull Object owner) {
 		adopt(owner);
 		return places.peekLast();
 	}
 
-	/** Take the place on top away. */
 	void pop() {
 		places.pollLast();
 		stopListening();
 	}
 
-	/**
-	 * The screen owner is gone: what follows going back belonged to it
-	 * and is dropped.
-	 */
+	// What follows going back belonged to owner and is dropped.
 	void release(@NonNull Object owner) {
 		if (this.owner == owner) {
 			adopt(new Object());
@@ -104,9 +96,8 @@ final class WayBack {
 		}
 	}
 
-	// Moves the places of document with change of a text that was
-	// length long; drops those whose text around was removed, and all
-	// of them when the whole text was replaced, as on a reload.
+	// Drops places whose text around was removed, and all of them when the
+	// whole text was replaced, as on a reload.
 	private void moved(@NonNull Document document,
 			@NonNull Document.Change change, int length) {
 		int from = change.start();
@@ -130,7 +121,6 @@ final class WayBack {
 		}
 	}
 
-	// Stops listening to documents no place is in any more.
 	private void stopListening() {
 		for (Iterator<Map.Entry<Document, Document.Listener>> it =
 				listening.entrySet().iterator(); it.hasNext(); ) {

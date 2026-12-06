@@ -48,8 +48,7 @@ final class WallpaperSnapshotLoader {
 	private final Context context;
 	@NonNull
 	private final Host host;
-	// Whether an installed snapshot is shown, and the last time one was
-	// looked for.
+	// The last time a snapshot was looked for.
 	private boolean shown;
 	private int request;
 
@@ -58,7 +57,7 @@ final class WallpaperSnapshotLoader {
 		this.host = host;
 	}
 
-	// Whether a snapshot is shown, whose runtime is not saved.
+	// Its runtime is not saved.
 	boolean isShown() {
 		return shown;
 	}
@@ -68,8 +67,7 @@ final class WallpaperSnapshotLoader {
 		shown = false;
 	}
 
-	// Looks for the installed snapshot, and shows it or the shader of the
-	// database. False when this app installs none.
+	// False when this app installs none.
 	boolean load() {
 		if (!context.getResources().getBoolean(R.bool.project_mode)) {
 			return false;
@@ -82,15 +80,14 @@ final class WallpaperSnapshotLoader {
 			WallpaperSnapshots.Snapshot first = snapshots.current();
 			Preparation prepared = prepare(first);
 			if (first != null && prepared.plan() == null) {
-				// Its files may have gone while they were read,
-				// because another was installed: that one, then.
+				// Its files may have gone while they were read, because another was
+				// installed: that one, then.
 				first = snapshots.current();
 				prepared = prepare(first);
 			}
 			WallpaperSnapshots.Snapshot snapshot = first;
 			Preparation preparation = prepared;
-			// Without a snapshot, the shader of the database, read
-			// here as well.
+			// Without a snapshot, the shader of the database, read here as well.
 			DataRecords.Shader shader = snapshot == null
 					? host.getWallpaperShader()
 					: null;
@@ -101,8 +98,8 @@ final class WallpaperSnapshotLoader {
 				} else if (snapshot == null) {
 					host.setDatabaseShader(shader);
 				} else if (preparation.plan() == null) {
-					// What is shown stays; a build that failed
-					// is never what the wallpaper is set to.
+					// What is shown stays; a build that failed is never what the wallpaper
+					// is set to.
 					String text = WallpaperDiagnostics.text(
 							preparation.diagnostics());
 					Log.e(TAG, "snapshot: " + text);

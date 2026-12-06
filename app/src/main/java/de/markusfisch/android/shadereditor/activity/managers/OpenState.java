@@ -4,36 +4,25 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 /**
- * What the main screen has open where the shaders are files, as it is
- * kept when the screen is made again: the one thing that is written
- * for it, in one place, and the one thing a start reads to come back
- * to the same state. A file is told by the session of its folder and
- * its path, whether it is the library's, another folder's or an
- * example.
- *
- * @param kind     which of the states
- * @param key      the session of the file's folder, for a file
- * @param path     its path there
- * @param single   whether that is a single file, not a folder
- * @param tapped   for a file, whether by a tap that is not settled yet
- * @param quality  the quality it runs at
- * @param shader   the id of a shader of the database
- * @param modified whether that shader has changes that are not saved
- * @param title    its title
+ * What the main screen has open where the shaders are files, as kept
+ * when the screen is made again: the one thing written for it, and the
+ * one thing a start reads to come back to the same state. A file is
+ * told by the session of its folder and its path, whatever folder it is
+ * in. tapped: opened by a tap that is not settled yet; shader and
+ * modified: a database shader and whether it has unsaved changes.
  */
 public record OpenState(@NonNull Kind kind, @Nullable String key,
 		@Nullable String path, boolean single, boolean tapped, float quality,
 		long shader, boolean modified, @Nullable String title) {
 	public enum Kind {
-		/** No file, no shader, and the screen says so. */
+		// No file, no shader, and the screen says so.
 		NOTHING,
-		/** The start has not shown a file yet. */
+		// The start has not shown a file yet.
 		STARTING,
-		/** As STARTING, and the screen says that the shaders move. */
+		// As STARTING, and the screen says that the shaders move.
 		MOVING,
-		/** A file of a folder. */
 		FILE,
-		/** A shader of the database that was not moved. */
+		// A shader of the database that was not moved.
 		NOT_MOVED
 	}
 
@@ -51,10 +40,7 @@ public record OpenState(@NonNull Kind kind, @Nullable String key,
 				false, null);
 	}
 
-	/**
-	 * Return this file as one whose tap is not settled yet: whether it
-	 * runs is decided again where it comes back.
-	 */
+	// Whether it runs is decided again where it comes back.
 	@NonNull
 	public OpenState undecided() {
 		return new OpenState(kind, key, path, single, true, quality, shader,
@@ -68,35 +54,26 @@ public record OpenState(@NonNull Kind kind, @Nullable String key,
 				quality, shader, modified, title);
 	}
 
-	/**
-	 * Return whether the start shows the file the library showed last:
-	 * it had not come to that yet.
-	 */
+	// The start had not come to show a file yet.
 	public boolean showsLibrary() {
 		return kind == Kind.STARTING || kind == Kind.MOVING;
 	}
 
-	/** Return whether a file of a folder is open. */
 	public boolean isFile() {
 		return kind == Kind.FILE;
 	}
 
-	/** Return this state as one text, which {@link #decode} reads. */
 	@NonNull
 	public String encode() {
-		// One field a line, the title last: it alone may hold a line
-		// end.
+		// One field a line, the title last: it alone may hold a line end.
 		return kind.name() + "\n" + (key != null ? key : "") + "\n" +
 				(path != null ? path : "") + "\n" + single + "\n" + tapped +
 				"\n" + quality + "\n" + shader + "\n" + modified + "\n" +
 				(title != null ? title : "");
 	}
 
-	/**
-	 * Return the state text was made of. For a text that is none, or
-	 * that says nothing a screen can come back to, the start shows
-	 * what the library shows, as when it starts cold.
-	 */
+	// For a text that is none, or says nothing a screen can come back to,
+	// the start shows what the library shows, as a cold start.
 	@NonNull
 	public static OpenState decode(@Nullable String text) {
 		String[] fields = text != null ? text.split("\n", 9) : new String[0];

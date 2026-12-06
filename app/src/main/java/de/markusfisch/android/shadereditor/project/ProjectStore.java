@@ -11,49 +11,34 @@ import java.util.List;
  * {@link Refusal#UNSUPPORTED}, which is what the defaults do.
  */
 public interface ProjectStore extends ProjectFiles {
-	/**
-	 * What listing a folder found: {@link Entries} or {@link Unlisted}.
-	 */
 	interface Listing {
 	}
 
-	/**
-	 * A folder that could not be listed, for example because permission
-	 * was lost; reason tells the user why.
-	 */
+	// For example because permission was lost; reason tells the user why.
 	record Unlisted(String reason) implements Listing {
 	}
 
-	/**
-	 * The entries of a folder, in no particular order.
-	 */
+	// In no particular order.
 	record Entries(List<Entry> entries) implements Listing {
 		public Entries {
 			entries = List.copyOf(entries);
 		}
 	}
 
-	/** A size or time the storage did not tell. */
 	long UNKNOWN = -1;
 
 	/**
-	 * One entry of a folder: its name in Unicode NFC, whether it is a
-	 * folder, its size in bytes and when it last changed, in
-	 * milliseconds since the epoch, as the listing told them, or
-	 * {@link #UNKNOWN}. Two entries whose names normalize alike both
-	 * appear; a path to either fails to read.
+	 * name is in Unicode NFC; modified is milliseconds since the epoch;
+	 * size and modified as the listing told them, or {@link #UNKNOWN}. Two
+	 * entries whose names normalize alike both appear; a path to either
+	 * fails to read.
 	 */
 	record Entry(String name, boolean folder, long size, long modified) {
-		/** An entry of which the storage told no size or time. */
 		public Entry(String name, boolean folder) {
 			this(name, folder, UNKNOWN, UNKNOWN);
 		}
 	}
 
-	/**
-	 * The changes a file or folder offers: writing a file, creating in a
-	 * folder, renaming, moving and deleting it.
-	 */
 	record Offers(boolean write, boolean create, boolean rename,
 			boolean move, boolean delete) {
 		public static final Offers NONE = new Offers(false, false, false,
@@ -64,106 +49,73 @@ public interface ProjectStore extends ProjectFiles {
 		}
 	}
 
-	/**
-	 * What a change did: {@link Done} or {@link Refused}.
-	 */
 	interface Change {
 	}
 
-	/**
-	 * A change that happened. revision is the revision of the bytes
-	 * written, or null when no file was written.
-	 */
+	// revision: of the bytes written, null when no file was written.
 	record Done(String revision) implements Change {
 	}
 
-	/**
-	 * A change that did not happen; reason tells the user why. It
-	 * changed nothing, unless its refusal is {@link Refusal#PARTIAL}.
-	 */
+	// reason tells the user why. It changed nothing, unless PARTIAL.
 	record Refused(Refusal refusal, String reason) implements Change {
 	}
 
-	/**
-	 * Bytes to write, produced into a stream, so that a store that can
-	 * stream never holds all of them at once.
-	 */
+	// Produced into a stream, so that a store that can stream never holds
+	// all of them at once.
 	interface Source {
 		void writeTo(OutputStream out) throws IOException;
 	}
 
 	enum Refusal {
-		/** The file is not at the revision the caller expected. */
+		// The file is not at the revision the caller expected.
 		CONFLICT,
-		/** The target exists, or the storage cannot tell them apart. */
+		// The target exists, or the storage cannot tell them apart.
 		EXISTS,
-		/** There is nothing at the path to change. */
 		ABSENT,
-		/** This store cannot make this change. */
 		UNSUPPORTED,
-		/** The storage failed, or the path is not usable here. */
+		// The storage failed, or the path is not usable here.
 		FAILED,
-		/**
-		 * The storage failed while changing the file, which may now hold
-		 * part of the new bytes or be left behind: read it again before
-		 * changing it again.
-		 */
+		// The storage failed while changing the file, which may hold part of
+		// the new bytes or be left behind: read it again before changing it.
 		PARTIAL
 	}
 
-	/**
-	 * Return the small picture storage keeps itself of the image at
-	 * path, as a documents provider does, about size pixels on its
-	 * longer side; null where it keeps none. cancel stops the
-	 * provider's work.
-	 */
+	// The storage's own small picture of the image, as a documents provider
+	// keeps one, about size pixels on its longer side; null where it keeps
+	// none.
 	default android.graphics.Bitmap thumbnail(ProjectPath path, int size,
 			android.os.CancellationSignal cancel) {
 		return null;
 	}
 
-	/**
-	 * List a folder, the project root when folder is null: its entries,
-	 * why it could not be listed, or null when there is no such folder.
-	 */
+	// The root when null; null when there is no such folder.
 	default Listing list(ProjectPath folder) {
 		return new Unlisted("this storage cannot list folders");
 	}
 
-	/**
-	 * Return the changes the file or folder at path, the root when null,
-	 * offers; none when there is no such file or folder. A change it
-	 * does not offer is refused; one it offers can still fail.
-	 */
+	// The root when null; none when there is no such file or folder. A
+	// change it does not offer is refused; one it offers can still fail.
 	default Offers offers(ProjectPath path) {
 		return Offers.NONE;
 	}
 
-	/**
-	 * Forget what listings told about the folders, so that the next call
-	 * looks up every path in storage again, to see changes made
-	 * elsewhere. A store that keeps nothing does nothing.
-	 */
+	// So that the next call looks up every path in storage again, to see
+	// changes made elsewhere.
 	default void forgetListings() {
 	}
 
 	/**
-	 * Write a file if it is still at expectedRevision, the revision the
-	 * caller last read, or still absent when that is null. Missing
-	 * folders are created. A file at another revision is refused as
-	 * {@link Refusal#CONFLICT} and left as it is.
+	 * Write a file if it is still at expectedRevision, or still absent when
+	 * that is null. Missing folders are created. A file at another revision
+	 * is refused as {@link Refusal#CONFLICT} and left as it is.
 	 */
 	default Change write(ProjectPath path, byte[] bytes,
 			String expectedRevision) {
 		return unsupported();
 	}
 
-	/**
-	 * Write the bytes source produces as
-	 * {@link #write(ProjectPath, byte[], String)} writes bytes. A store
-	 * that cannot stream collects them first; a source that throws
-	 * writes nothing and is refused as {@link Refusal#FAILED}.
-	 */
+	// A store that cannot stream collects the bytes first; a source that
+	// throws writes nothing and is refused as FAILED.
 	default Change write(ProjectPath path, Source source,
 			String expectedRevision) {
 		ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -175,23 +127,17 @@ public interface ProjectStore extends ProjectFiles {
 		return write(path, out.toByteArray(), expectedRevision);
 	}
 
-	/**
-	 * Create an empty folder and any missing folders above it.
-	 */
+	// And any missing folders above it.
 	default Change createFolder(ProjectPath folder) {
 		return unsupported();
 	}
 
-	/**
-	 * Rename or move a file or folder to a path that is not taken.
-	 */
+	// To a path that is not taken.
 	default Change rename(ProjectPath from, ProjectPath to) {
 		return unsupported();
 	}
 
-	/**
-	 * Delete a file, or a folder with everything in it.
-	 */
+	// A folder with everything in it.
 	default Change delete(ProjectPath path) {
 		return unsupported();
 	}

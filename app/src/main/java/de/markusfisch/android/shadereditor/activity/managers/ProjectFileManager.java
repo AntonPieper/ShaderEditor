@@ -54,58 +54,41 @@ import de.markusfisch.android.shadereditor.tuning.Window;
 
 /**
  * Opens files of folders in the editor and keeps the one open: its
- * project stays open while it is, the editor shows the project's
- * document of it, and its unsaved text is journaled when the app goes
- * to the background and checked against storage when it returns. A
- * tap on a file runs it when it can run and what runs does not use it
- * already. Call it on the main thread.
+ * project stays open while it is, and its unsaved text is journaled
+ * when the app goes to the background and checked against storage when
+ * it returns. A tap on a file runs it when it can run and what runs
+ * does not use it already. Main thread only.
  */
 public final class ProjectFileManager {
 	public interface Listener extends ProjectFile.Listener {
-		/** file is in the editor now, in place of what was there. */
 		void onShown(@NonNull ProjectFile file);
 
-		/**
-		 * The file in the editor was deleted, or the one open before
-		 * the screen was made again is gone: show something else.
-		 */
+		// The file in the editor was deleted, or the one open before the screen
+		// was made again is gone: show something else.
 		void onGone();
 
-		/**
-		 * Files of the folder opened before with key were renamed or
-		 * deleted.
-		 */
 		void onMoved(@NonNull String key);
 
-		/**
-		 * The number tuned last stopped being tuned: as asked, because
-		 * the text was about to change or run, or because it could
-		 * not be tuned (errors say why; empty otherwise).
-		 */
+		// As asked, because the text was about to change or run, or because it
+		// could not be tuned (errors say why; empty otherwise).
 		default void onTuningEnded(@NonNull List<ProjectDiagnostic> errors) {
 		}
 	}
 
-	/** The engine a tuning session builds its revisions on. */
 	public interface Engine {
-		/**
-		 * Run preparation as a revision of picture, with tunings; heard
-		 * hears whether it draws, if not null.
-		 */
+		// heard, if not null, hears whether it draws.
 		void continuePlan(@NonNull Preparation preparation, float quality,
 				@NonNull Object picture, @NonNull List<Tuning> tunings,
 				@Nullable Tuning.Listener heard);
 
-		/** Show the value of the tuning that runs with the next frame. */
+		// With the next frame.
 		void applyTuning();
 
-		/** Return the OpenGL ES major it compiles for, 0 while unknown. */
+		// 0 while unknown.
 		int glesVersion();
 
-		/**
-		 * Return whether error is of the last report, and that is of
-		 * the build of preparation.
-		 */
+		// Whether error is of the last report, and that is of the build of
+		// preparation.
 		boolean reported(@Nullable Preparation preparation,
 				@NonNull ProjectDiagnostic error);
 	}
@@ -113,19 +96,15 @@ public final class ProjectFileManager {
 	// How long the finger rests before a constant is built again.
 	private static final long REST_MILLIS = 150;
 
-	/** Runs what a project runs. */
 	public interface Runner {
-		/**
-		 * Run preparation at quality; null when nothing runs, and then
-		 * report nothingRuns.
-		 */
+		// Null when nothing runs, and then report nothingRuns.
 		void run(@Nullable Preparation preparation,
 				@NonNull List<ProjectDiagnostic> nothingRuns, float quality);
 	}
 
 
-	// The quality of the file that was in the editor before the screen was
-	// made again, for that file once it shows.
+	// For the file in the editor before the screen was made again, once it
+	// shows.
 	private record Kept(@NonNull String key, @NonNull ProjectPath path,
 			float quality) {
 	}
@@ -142,7 +121,7 @@ public final class ProjectFileManager {
 	private final Runner runner;
 	@NonNull
 	private final Engine engine;
-	// The tuning sessions of the file in the editor, one at a time.
+	// One at a time.
 	@NonNull
 	private final Tuner tuner;
 	private final ExecutorService tuning =
@@ -152,51 +131,44 @@ public final class ProjectFileManager {
 			new android.os.Handler(android.os.Looper.getMainLooper());
 	@Nullable
 	private Runnable resting;
-	// The last session's document and states, while what runs is one of
-	// them.
+	// While what runs is one of them.
 	@Nullable
 	private Document tunedDocument;
-	// The project of the session that began last.
 	@Nullable
 	private OpenProject tunedProject;
 	@Nullable
 	private Set<Integer> tunedStates;
 	@Nullable
 	private ProjectFile file;
-	// The bar that says what changed outside the app, once made.
+	// What changed outside the app, once made.
 	@Nullable
 	private View bar;
-	// The sentence of the bar a screen reader was sent to last, while the
-	// bar is shown.
+	// The sentence of the bar a screen reader was sent to last.
 	@Nullable
 	private String pointed;
-	// The build of what runs asked for last, of which project and file.
 	@Nullable
 	private OpenProject.Build build;
 	@Nullable
 	private OpenProject built;
 	@Nullable
 	private ProjectPath builtEntry;
-	// The line to go to once the file asked for last is shown, or 0, and
-	// the column of it, or -1.
+	// Once the file asked for last is shown, or 0; the column, or -1.
 	private int line;
 	private int column;
-	// Whether the file asked for last was asked for from a line, as a
-	// jump: shown where its caret is, the landing is said as a jump's.
-	// Until the ask ends, a screen reader hears nothing of the file left.
+	// The file asked for last came from a line, as a jump: its landing is
+	// said as a jump's. Until the ask ends, a screen reader hears nothing of
+	// the file left.
 	private boolean landing;
 	@Nullable
 	private String key;
 	@Nullable
 	private Kept keptQuality;
-	// The file tapped last until it is known whether it can run.
+	// Until it is known whether it can run.
 	@Nullable
 	private ProjectPath deciding;
-	// Counts the files asked for; an answer for one before is void.
+	// An answer for a file asked before is void.
 	private int asked;
-	// The number of the last rename or deletion of the project heard of.
 	private int heard;
-	// Whether the last build delivered is of paths renamed since.
 	private boolean stale;
 	private boolean destroyed;
 
@@ -214,32 +186,25 @@ public final class ProjectFileManager {
 		this.listener = listener;
 	}
 
-	/** Return the file in the editor, or null. */
 	@Nullable
 	public ProjectFile file() {
 		return file;
 	}
 
-	/** Return the key of the folder of the file in the editor, or null. */
 	@Nullable
 	public String key() {
 		return file != null ? key : null;
 	}
 
-	/**
-	 * Open the file at path of the folder or single file opened before
-	 * with key, as a tap on it does.
-	 */
+	// As a tap on it does.
 	public void open(@NonNull String key, @NonNull ProjectPath path,
 			boolean single) {
 		open(key, path, single, true);
 	}
 
-	/**
-	 * The library, whose root files are shaders, is known. A screen
-	 * made again may show its file before that: what depends on the
-	 * library is settled for that file now.
-	 */
+	// The library, whose root files are shaders, is known. A screen made
+	// again may show its file before that: what depends on the library is
+	// settled for that file now.
 	public void onLibrary() {
 		ProjectFile shown = file;
 		if (shown != null && holds.projects().isLibrary(key)) {
@@ -247,21 +212,17 @@ public final class ProjectFileManager {
 		}
 	}
 
-	/**
-	 * Show the file at path of the folder, or single file, opened
-	 * before with key as the file it showed last: what runs there runs,
-	 * whatever the file is.
-	 */
+	// As the file it showed last: what runs there runs, whatever the file
+	// is.
 	public void show(@NonNull String key, @NonNull ProjectPath path,
 			boolean single) {
 		open(key, path, single, false);
 	}
 
 	/**
-	 * Show the file at path of the project of the file in the editor at
-	 * line, from 1, as an error does that the list leads to, with the
-	 * caret at column, from 0, of it, or in it for -1, or at its error
-	 * for EditorFragment.AT_ERROR; what runs stays.
+	 * Show path at line, from 1, as an error does, with the caret at column,
+	 * from 0, in it for -1, or at its error for EditorFragment.AT_ERROR;
+	 * what runs stays.
 	 */
 	public void openAt(@NonNull ProjectPath path, int line, int column) {
 		ProjectFile shown = file;
@@ -301,8 +262,8 @@ public final class ProjectFileManager {
 				if (document == null) {
 					holds.release(project);
 					failed(ask, tapped, path, problem);
-					// A file tapped that cannot be opened may be gone:
-					// its folder is listed as storage has it now.
+					// A file tapped that cannot be opened may be gone: its folder is listed
+					// as storage has it now.
 					if (tapped && problem != null) {
 						listener.onMoved(key);
 					}
@@ -371,7 +332,7 @@ public final class ProjectFileManager {
 		}
 	}
 
-	// The file asked for from a line was shown or not: the jump ended.
+	// The jump ended.
 	private void arrived() {
 		if (landing) {
 			landing = false;
@@ -379,18 +340,13 @@ public final class ProjectFileManager {
 		}
 	}
 
-	/**
-	 * Run what the project of the file in the editor runs, prepared
-	 * from the text its documents have now.
-	 */
+	// From the text the documents have now.
 	public void run() {
 		run(false);
 	}
 
-	/**
-	 * Run after an edit; between states the last tuning session made,
-	 * the build goes on from the picture, as the session's builds did.
-	 */
+	// Between states the last tuning session made, the build goes on from
+	// the picture, as the session's builds did.
 	public void runEdit() {
 		run(true);
 	}
@@ -438,15 +394,15 @@ public final class ProjectFileManager {
 						null);
 				return;
 			}
-			// Nothing runs, as for a folder without a shader: a picture
-			// or errors left from before are not this project's.
+			// Nothing runs, as for a folder without a shader: a picture or errors
+			// left from before are not this project's.
 			runner.run(preparation, prepared.nothingRuns(),
 					now.getQuality());
 		});
 	}
 
-	// The OpenGL ES major the engine compiles for: its context's once it
-	// has one, else the device's, which the context asks for first.
+	// Its context's once it has one, else the device's, which the context
+	// asks for first.
 	private int glesVersion() {
 		int version = engine.glesVersion();
 		ActivityManager manager = activity.getSystemService(
@@ -456,7 +412,6 @@ public final class ProjectFileManager {
 				: manager.getDeviceConfigurationInfo().reqGlEsVersion >> 16;
 	}
 
-	/** Keep what the build run last reported, by file. */
 	public void onDiagnostics(@NonNull List<ProjectDiagnostic> diagnostics) {
 		if (file != null && build != null &&
 				file.getProject() == built) {
@@ -464,7 +419,7 @@ public final class ProjectFileManager {
 		}
 	}
 
-	/** Let the file in the editor go, as another item is shown there. */
+	// As another item is shown there.
 	public void leave() {
 		ProjectFile left = file;
 		if (left == null) {
@@ -487,7 +442,7 @@ public final class ProjectFileManager {
 		showOutside();
 	}
 
-	/** Look for changes made elsewhere, when the app is in front again. */
+	// When the app is in front again.
 	public void onStart() {
 		ProjectFile checked = file;
 		if (checked == null) {
@@ -500,8 +455,7 @@ public final class ProjectFileManager {
 			if (file != checked) {
 				return;
 			}
-			// The file in the editor says so in its bar; the others are
-			// named once.
+			// The file in the editor says so in its bar; the others are named once.
 			List<String> others = new ArrayList<>();
 			for (ProjectPath conflict : project.conflicts().keySet()) {
 				if (!conflict.equals(checked.getPath())) {
@@ -523,7 +477,7 @@ public final class ProjectFileManager {
 		});
 	}
 
-	/** Keep everything typed, when the app goes to the background. */
+	// When the app goes to the background.
 	public void onStop() {
 		// Back in front, a bar that is still shown is pointed out again.
 		pointed = null;
@@ -533,10 +487,7 @@ public final class ProjectFileManager {
 		}
 	}
 
-	/**
-	 * Return what of the file in the editor is kept when the screen is
-	 * made again; null when there is none.
-	 */
+	// Null when there is none.
 	@Nullable
 	public OpenState state() {
 		ProjectFile saved = file;
@@ -555,10 +506,7 @@ public final class ProjectFileManager {
 		return saved.getPath().equals(deciding) ? state.undecided() : state;
 	}
 
-	/**
-	 * Open the file that was in the editor before the screen was made
-	 * again, or the one asked for when the new editor was turned on.
-	 */
+	// Or the one asked for when the new editor was turned on.
 	public void restore(@NonNull OpenState state) {
 		var parsed = state.isFile() && state.path() != null
 				? ProjectPath.parse(state.path())
@@ -582,10 +530,6 @@ public final class ProjectFileManager {
 		destroyed = true;
 	}
 
-	/**
-	 * Return the number at the caret of the file in the editor that can
-	 * be tuned, or null.
-	 */
 	@Nullable
 	public TunedPlace numberAtCaret() {
 		ProjectFile shown = file;
@@ -599,18 +543,12 @@ public final class ProjectFileManager {
 				: null;
 	}
 
-	/**
-	 * Return whether a number is being tuned; not while its session
-	 * changes the text.
-	 */
+	// Not while its session changes the text.
 	public boolean isTuning() {
 		return tuner.open() != null && !tuningEdits;
 	}
 
-	/**
-	 * Tune place, from {@link #numberAtCaret()}; null when it cannot
-	 * start.
-	 */
+	// Null when it cannot start.
 	@Nullable
 	public TuningSession tune(@NonNull TunedPlace place,
 			@NonNull TuningSession.Listener tuned) {
@@ -625,7 +563,6 @@ public final class ProjectFileManager {
 		return tuner.begin(document, shown.getPath(), place, tuned);
 	}
 
-	/** End tuning as {@link TuningSession#end} does. */
 	public void endTuning(boolean keep) {
 		TuningSession session = tuner.open();
 		if (session == null || tuningEdits) {
@@ -642,7 +579,6 @@ public final class ProjectFileManager {
 		listener.onTuningEnded(List.of());
 	}
 
-	// The project and the engine as a tuning session needs them.
 	private final class TuningHost implements TuningSession.Host {
 		@Nullable
 		@Override
@@ -732,9 +668,9 @@ public final class ProjectFileManager {
 
 	private void changed() {
 		forgetChangedBuild();
-		// Files were renamed or deleted: what is tuned may be gone. A
-		// build or a keystroke tells this listener too, and does not;
-		// any change drops a build being prepared.
+		// Files were renamed or deleted: what is tuned may be gone. A build or a
+		// keystroke tells this listener too, and does not; any change drops a
+		// build being prepared.
 		ProjectFile shown = file;
 		if (isTuning() && shown != null &&
 				!shown.getProject().events(heard).isEmpty()) {
@@ -746,10 +682,9 @@ public final class ProjectFileManager {
 		}
 		follow();
 		decide();
-		// Another file was chosen to run, or found to run; or a rename
-		// made the last build stale: a build asked for while the project
-		// still settles what runs is not delivered, so it is asked for
-		// again until one is.
+		// Another file was chosen or found to run, or a rename made the last
+		// build stale: a build asked while the project still settles what runs
+		// is not delivered, so it is asked again until one is.
 		if (file != null && file.getProject() == built && (stale ||
 				!Objects.equals(built.running(), builtEntry))) {
 			run();
@@ -769,9 +704,8 @@ public final class ProjectFileManager {
 		}
 	}
 
-	// The bar under the toolbar says what storage holds in place of the
-	// file in the editor, as its project knows it, and offers what can
-	// be done; it is made the first time there is something to say.
+	// What storage holds in place of the file in the editor, and what can be
+	// done; made the first time there is something to say.
 	private void showOutside() {
 		ProjectFile shown = file;
 		ProjectFile.Outside outside = shown != null ? shown.outside() : null;
@@ -805,8 +739,8 @@ public final class ProjectFileManager {
 			point(text);
 		}
 		boolean decides = kind == ProjectFile.Outside.Kind.CHANGED;
-		// The bar goes with its button: a screen reader hears that the
-		// file's text is shown now, or that the edits stay.
+		// The bar goes with its button: a screen reader hears that the file's
+		// text is shown now, or that the edits stay.
 		View said = bar;
 		offer(R.id.conflict_reload, decides, () -> {
 			Runnable back = focusBack();
@@ -838,9 +772,9 @@ public final class ProjectFileManager {
 				() -> shown.save(true));
 	}
 
-	// A button of the bar with the input focus, as TalkBack 17 gives it
-	// the button it clicks, goes with the bar, and the keys typed next
-	// would go nowhere: once the bar is done, the code has it back.
+	// A button of the bar with the input focus, as TalkBack 17 gives it the
+	// button it clicks, goes with the bar, and the keys typed next would go
+	// nowhere: once the bar is done, the code has it back.
 	@NonNull
 	private Runnable focusBack() {
 		boolean focused = bar.hasFocus();
@@ -851,13 +785,12 @@ public final class ProjectFileManager {
 		};
 	}
 
-	// A screen reader goes to the bar's sentence when it appears or says
-	// something else, as the app comes back to the front. A live region
-	// was not heard then whenever the code had the input focus: the screen
-	// reader's reading of the code cut it short, and the same sentence
-	// again within half a minute it drops. The input focus stays where it
-	// is; the window must have the focus first, or the screen reader puts
-	// its own focus back over this one.
+	// A screen reader goes to the bar's sentence when it appears or changes,
+	// as the app comes back to the front. A live region was not heard then
+	// whenever the code had the input focus: the reading of the code cut it
+	// short, and the same sentence within half a minute is dropped. The
+	// input focus stays; the window must have the focus first, or the
+	// screen reader puts its own focus back over this one.
 	private static void point(@NonNull View view) {
 		AccessibilityManager manager = (AccessibilityManager) view
 				.getContext().getSystemService(Context.ACCESSIBILITY_SERVICE);
@@ -899,8 +832,8 @@ public final class ProjectFileManager {
 				.show();
 	}
 
-	// Read unsaved text the device had no memory for once more: the
-	// file is opened again, with that text when it could be read now.
+	// The device had no memory for it: the file is opened again, with that
+	// text when it can be read now.
 	private void reread(@NonNull ProjectFile shown) {
 		String key = this.key;
 		ProjectPath path = shown.getPath();
@@ -911,9 +844,8 @@ public final class ProjectFileManager {
 		});
 	}
 
-	// Whatever a button of the bar does may give the file another text:
-	// a number being tuned is written first, like any typing, so that
-	// it is part of what the action is for.
+	// Whatever a button does may give the file another text: a number being
+	// tuned is written first, like any typing.
 	private void offer(int id, boolean offered, @NonNull Runnable action) {
 		View button = bar.findViewById(id);
 		button.setVisibility(offered ? View.VISIBLE : View.GONE);
@@ -923,11 +855,11 @@ public final class ProjectFileManager {
 		});
 	}
 
-	// The file in the editor follows a rename of it or of a folder it
-	// is in, with the same document; the last build names old paths,
-	// so it is built again until one is delivered. Deleted, it closes,
-	// unless it was typed in after the deletion was asked for: then
-	// its document stays, as unsaved text of a file that is not there.
+	// The file in the editor follows a rename of it or a folder above, with
+	// the same document; the last build names old paths, so it is built
+	// again until one is delivered. Deleted, it closes, unless typed in
+	// after the deletion was asked for: then its document stays, as unsaved
+	// text of a file that is not there.
 	private void follow() {
 		ProjectFile shown = file;
 		if (shown == null) {
@@ -979,8 +911,8 @@ public final class ProjectFileManager {
 				: events.get(events.size() - 1).number();
 	}
 
-	// A tap runs a file that can run unless what runs uses it, once it
-	// is known whether its text defines main.
+	// Unless what runs uses it, once it is known whether its text defines
+	// main.
 	private void decide() {
 		ProjectFile tapped = file;
 		if (tapped == null || deciding == null ||

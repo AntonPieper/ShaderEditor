@@ -21,18 +21,13 @@ final class LiveProjects {
 	interface Opener {
 		SafProjects.Opened open(Locator locator);
 
-		/**
-		 * Return what follows the files of the project of session id
-		 * at locator.
-		 */
 		default FileTexts.Kept kept(String id, Locator locator) {
 			return null;
 		}
 	}
 
 	private final Map<String, OpenProject> live = new HashMap<>();
-	// The callbacks of the sessions being opened, which later calls
-	// join.
+	// The callbacks of the sessions being opened, which later calls join.
 	private final Map<String, List<FileTexts.Callback<OpenProject>>>
 			opening = new HashMap<>();
 	private final ProjectSessions sessions;
@@ -50,12 +45,8 @@ final class LiveProjects {
 		this.budget = budget;
 	}
 
-	/**
-	 * Find the project of session id, opened through opener on the
-	 * worker when it is not open. Call it on main; done gets the project
-	 * there, later, or null when there is no such session or opening
-	 * failed.
-	 */
+	// Opened through opener on the worker when it is not open. Call it on
+	// main; done gets null when there is no such session or opening failed.
 	void open(String id, Opener opener, FileTexts.Callback<OpenProject> done) {
 		OpenProject project = live.get(id);
 		if (project != null) {
@@ -102,34 +93,25 @@ final class LiveProjects {
 				opener.kept(id, locator));
 	}
 
-	// How many openings are under way that have not come to open
-	// yet: asked for, and not here so far.
+	// Openings asked for that have not come here yet.
 	private int beginning;
 
-	/**
-	 * Tell that an opening was asked for that has not come here yet.
-	 * On main, as its {@link #end}.
-	 */
+	// On main, as its end.
 	void begin() {
 		++beginning;
 	}
 
-	/** Tell that such an opening came here, or to nothing. */
+	// Such an opening came here, or to nothing.
 	void end() {
 		--beginning;
 	}
 
-	/**
-	 * Return whether an opening is under way whose session is not
-	 * known here yet. On main.
-	 */
+	// On main.
 	boolean busy() {
 		return beginning > 0;
 	}
 
-	/**
-	 * Return whether session id is open or being opened. On main.
-	 */
+	// Or being opened. On main.
 	boolean isOpen(String id) {
 		return live.containsKey(id) || opening.containsKey(id);
 	}
@@ -145,8 +127,8 @@ final class LiveProjects {
 			});
 		}
 		for (FileTexts.Callback<OpenProject> done : joined) {
-			// One told before may have closed it: nobody is handed a
-			// closed project as the one they opened.
+			// One told before may have closed it: nobody is handed a closed project
+			// as the one they opened.
 			if (project != null && live.get(id) != project) {
 				open(id, opener, done);
 			} else {

@@ -22,26 +22,21 @@ import de.markusfisch.android.shadereditor.editor.Text;
 
 /**
  * The undo history of the files of a session, one file each, so undo
- * survives a document leaving memory and the process. A history is
- * kept for exactly one text, named by the SHA-256 of its characters,
- * each encoded by itself, so no two texts share a name: read for
- * another text, damaged, or larger than a document may be, it is
- * ignored and deleted. Nothing depends on it; losing it loses undo and
- * the selection, never text or whether the text is saved, which a
- * history does not tell. Its size is that of the document's history,
- * which keeps at most a thousand steps and four million characters;
- * all of a session together keep at most {@link #MAX_BYTES}, the
- * oldest going first. Worker only.
+ * survives a document leaving memory and the process. A history is kept
+ * for exactly one text, named by the SHA-256 of its characters, each
+ * encoded by itself, so no two texts share a name: read for another
+ * text, damaged, or larger than a document may be, it is ignored and
+ * deleted. Nothing depends on it; losing it loses undo and the
+ * selection, never text or whether it is saved. A document's history
+ * keeps at most a thousand steps and four million characters; a
+ * session's together at most {@link #MAX_BYTES}, the oldest going
+ * first. Worker only.
  */
 final class Histories {
-	/**
-	 * The most characters the texts of a history kept may have, as many
-	 * as a document keeps beyond its newest step; one of a document
-	 * with more is not kept.
-	 */
+	// As many as a document keeps beyond its newest step; the history of a
+	// document with more is not kept.
 	static final int MAX_CHARS = 4_000_000;
 
-	/** The most bytes the histories of a session take together. */
 	static final long MAX_BYTES = 2 * Document.MAX_BYTES;
 
 	// "SEH2"
@@ -55,17 +50,16 @@ final class Histories {
 		this(dir, Disk.REAL);
 	}
 
-	/** Histories in dir whose files are read and written through disk. */
 	Histories(File dir, Disk disk) {
 		this.dir = dir;
 		this.disk = disk;
 	}
 
 	/**
-	 * Return the SHA-256 of the characters of text, each encoded by
-	 * itself as the journal does, lines ended by a line feed, or null.
-	 * Unlike the bytes a file gets, where every lone surrogate is the
-	 * same '?', it differs for texts that differ.
+	 * The SHA-256 of the characters, each encoded by itself as the journal
+	 * does, lines ended by a line feed, or null. Unlike a file's bytes,
+	 * where every lone surrogate is the same '?', it differs for texts that
+	 * differ.
 	 */
 	static String hash(Text text) {
 		MessageDigest digest;
@@ -81,15 +75,11 @@ final class Histories {
 		return ProjectFiles.revision(digest);
 	}
 
-	/** Return whether path has a history kept. */
 	boolean has(ProjectPath path) {
 		return disk.isFile(file(path));
 	}
 
-	/**
-	 * Keep history for path, whose text has hash. Return whether it was
-	 * written.
-	 */
+	// Returns whether it was written.
 	boolean write(ProjectPath path, String hash, History history) {
 		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
 		try (DataOutputStream out = new DataOutputStream(bytes)) {
@@ -114,16 +104,14 @@ final class Histories {
 			data.writeInt((int) crc.getValue());
 			data.flush();
 		}, null);
-		// The bound holds while a project stays open, not only when
-		// one opens; the one just written is the newest and stays.
+		// The bound holds while a project stays open, not only when one opens;
+		// the one just written is the newest and stays.
 		trim();
 		return written;
 	}
 
-	/**
-	 * Return the history kept for path when it was kept for the text of
-	 * hash, else null; one that is not, or cannot be read, is deleted.
-	 */
+	// Null unless kept for the text of hash; one that is not, or cannot be
+	// read, is deleted.
 	History read(ProjectPath path, String hash) {
 		History kept = find(path, hash);
 		if (kept == null) {
@@ -132,10 +120,7 @@ final class Histories {
 		return kept;
 	}
 
-	/**
-	 * Return the history kept for path when it was kept for the text of
-	 * hash, else null, as {@link #read} does, but delete nothing.
-	 */
+	// As read, but deletes nothing.
 	History find(ProjectPath path, String hash) {
 		File file = file(path);
 		if (!disk.isFile(file) || disk.length(file) > Document.MAX_BYTES) {
@@ -148,16 +133,12 @@ final class Histories {
 		}
 	}
 
-	/** Forget the history of path. */
 	void remove(ProjectPath path) {
 		disk.delete(file(path));
 	}
 
-	/**
-	 * Let the histories follow move, which storage made: each one of a
-	 * file at or under its source is kept for the new path, or deleted.
-	 * One that cannot be followed is deleted too; that loses undo.
-	 */
+	// Each one at or under the source is kept for the new path, or deleted.
+	// One that cannot be followed is deleted too; that loses undo.
 	void follow(Journal.Move move) {
 		for (File file : list()) {
 			byte[] body = disk.length(file) <= Document.MAX_BYTES
@@ -194,8 +175,7 @@ final class Histories {
 		}
 	}
 
-	// Return the history files of the folder; none when it cannot be
-	// listed.
+	// None when the folder cannot be listed.
 	private File[] list() {
 		File[] files = disk.list(dir);
 		List<File> listed = new ArrayList<>();
@@ -207,7 +187,7 @@ final class Histories {
 		return listed.toArray(new File[0]);
 	}
 
-	// Return the body of a history file, or null when it is not one.
+	// Null when it is not one.
 	private byte[] body(File file) {
 		try (DataInputStream in = new DataInputStream(
 				new ByteArrayInputStream(disk.read(file,
@@ -239,11 +219,8 @@ final class Histories {
 		}, null);
 	}
 
-	/**
-	 * Delete the histories written longest ago while all together take
-	 * more than {@link #MAX_BYTES}: those of files deleted or renamed
-	 * elsewhere are never read again and would stay forever.
-	 */
+	// The oldest go while all take more than MAX_BYTES: those of files
+	// deleted or renamed elsewhere are never read again and would stay.
 	void trim() {
 		File[] files = list();
 		Arrays.sort(files, (a, b) -> Long.compare(disk.lastModified(b),

@@ -17,11 +17,8 @@ final class TextBytes {
 	private TextBytes() {
 	}
 
-	/**
-	 * Write text to out as UTF-8, lines joined by '\n', with the bytes
-	 * {@link String#getBytes} makes, so a lone surrogate becomes '?'.
-	 * Out is flushed, not closed.
-	 */
+	// Lines joined by '\n', with the bytes String.getBytes makes, so a lone
+	// surrogate becomes '?'. out is flushed, not closed.
 	static void write(Text text, OutputStream out) throws IOException {
 		Writer writer = new OutputStreamWriter(new FilterOutputStream(out) {
 			@Override
@@ -44,7 +41,6 @@ final class TextBytes {
 		writer.close();
 	}
 
-	/** Return the number of bytes write writes. */
 	static long length(Text text) throws IOException {
 		long[] length = {0};
 		write(text, new OutputStream() {

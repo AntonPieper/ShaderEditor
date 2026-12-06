@@ -48,77 +48,64 @@ import de.markusfisch.android.shadereditor.syntax.Knowledge;
 
 /**
  * The files around the file of a folder in the editor. A folder is
- * listed off the main thread the first time a path in it is
- * completed, and kept; it is listed again, while the old listing
- * serves, each time the caret enters a path, so that files made since
- * are seen. A rename or deletion of the project, or another file
- * shown, drops the listings. The file the caret rests on goes to the strip with its
- * picture, read off the main thread. Call it on the main thread.
+ * listed off the main thread the first time a path in it is completed,
+ * and kept; it is listed again, while the old listing serves, each time
+ * the caret enters a path, so that files made since are seen. A rename
+ * or deletion, or another file shown, drops the listings. The file the
+ * caret rests on goes to the strip with its picture, read off the main
+ * thread. Main thread only.
  */
 final class ProjectLinks implements FileLinks {
-	/** What the links show and do on the screen. */
 	interface Host {
-		/** Whether the picture's context draws into rgba16f targets. */
+		// Whether the picture's context draws into rgba16f targets.
 		boolean drawsHalfFloat();
 
-		/** Show reference in the strip, the completions when null. */
+		// The completions when null.
 		void showReference(@Nullable ExtraKeysManager.Reference reference);
 
-		/**
-		 * Open path of the project in the editor at line, from 1, or
-		 * where its caret is when 0, with the caret at column, from 0,
-		 * of it, or in it for -1.
-		 */
+		// At line, from 1, or where its caret is when 0, with the caret at
+		// column, from 0, or in it for -1.
 		void open(@NonNull ProjectPath path, int line, int column);
 
-		/**
-		 * Show the key back to the file named name at line, from 1, or
-		 * to line of the file shown when name is null, doing back; none
-		 * when back is null.
-		 */
+		// The key back to the file named name at line, from 1, or to line of
+		// the file shown when name is null; none when back is null.
 		void showBack(@Nullable String name, int line,
 				@Nullable Runnable back);
 
-		/**
-		 * A file was made in the project: build what runs again, and
-		 * list the file where the files are listed.
-		 */
+		// A file was made: build what runs again, and list the file where the
+		// files are listed.
 		void made();
 
-		/** Tell message, about what failed. */
 		void failed(@NonNull String message);
 
-		/** Undo was asked of a step of link; see FileLinks.undo. */
+		// See FileLinks.undo.
 		void undo(@NonNull Document.Link link);
 	}
 
-	/**
-	 * Shows a pass of the running shader full size in place of its
-	 * picture: the engine's, once it can. Without one, Show is not
-	 * offered.
-	 */
+	// Shows a pass full size in place of its picture: the engine's, once it
+	// can. Without one, Show is not offered.
 	interface PassShow {
 		void show(@NonNull ProjectPath pass);
 	}
 
 	// The pictures kept, by path: a few lines' worth.
 	private static final int KEPT = 16;
-	// The most names of a file shown, more than a row holds.
+	// More than a row holds.
 	private static final int MAX_NAMES = 40;
 
 	private final ExecutorService listings =
 			Executors.newSingleThreadExecutor();
 	private final Handler handler = new Handler(Looper.getMainLooper());
-	// Listed folders by path, the root as "".
+	// By path, the root as "".
 	private final Map<String, List<HostCompletion.Entry>> listed =
 			new HashMap<>();
 	private final Set<String> listing = new HashSet<>();
-	// The folders listed since the caret last entered a path.
+	// Since the caret last entered a path.
 	private final Set<String> fresh = new HashSet<>();
 	private final LruCache<ProjectPath, Bitmap> pictures =
 			new LruCache<>(KEPT);
 	private final Set<ProjectPath> unpictured = new HashSet<>();
-	// The renames of the project heard of, in order.
+	// In order.
 	private final List<OpenProject.Renamed> renames = new ArrayList<>();
 	@NonNull
 	private final Context context;
@@ -126,7 +113,7 @@ final class ProjectLinks implements FileLinks {
 	private final Projects projects;
 	@NonNull
 	private final Host host;
-	// The size of a picture read, in pixels.
+	// In pixels.
 	private final int size;
 	@Nullable
 	private PassShow passShow;
@@ -138,10 +125,9 @@ final class ProjectLinks implements FileLinks {
 	private Runnable changed;
 	@Nullable
 	private HostCompletion.Named pointed;
-	// The way back of the project shown, or null.
 	@Nullable
 	private WayBack way;
-	// The number of the last rename or deletion heard of.
+	// Of the last rename or deletion heard of.
 	private int heard;
 	// Told once the texts of the generation awaited are built, or null.
 	@Nullable
@@ -159,17 +145,14 @@ final class ProjectLinks implements FileLinks {
 				.getDisplayMetrics().density);
 	}
 
-	/** Show passes with show; none, and Show is not offered, when null. */
+	// None, and Show is not offered, when null.
 	void setPassShow(@Nullable PassShow show) {
 		passShow = show;
 	}
 
-	/**
-	 * file of project is in the editor now. The key back shows where the
-	 * last jump left from, in this file or another, as long as there is
-	 * a way back; the project keeps it, also for the screen made again
-	 * after a configuration change.
-	 */
+	// The key back shows where the last jump left from, as long as there is
+	// a way back; the project keeps it, also for the screen made again after
+	// a configuration change.
 	void show(@NonNull OpenProject project, @NonNull ProjectPath file) {
 		if (project == this.project) {
 			changed();
@@ -192,7 +175,6 @@ final class ProjectLinks implements FileLinks {
 		showWay();
 	}
 
-	/** No file is in the editor. */
 	void hide() {
 		afterBuild = null;
 		forget();
@@ -203,7 +185,7 @@ final class ProjectLinks implements FileLinks {
 		host.showBack("", 0, null);
 	}
 
-	/** The project told of a change: a move makes the listings old. */
+	// A move makes the listings old.
 	void changed() {
 		OpenProject open = project;
 		if (open == null) {
@@ -269,8 +251,8 @@ final class ProjectLinks implements FileLinks {
 		String key = folder != null ? folder.toString() : "";
 		List<HostCompletion.Entry> entries = listed.get(key);
 		OpenProject open = project;
-		// A listing older than the caret's entering a path is used while
-		// it is made again.
+		// A listing older than the caret's entering a path is used while it is
+		// made again.
 		if ((entries != null && fresh.contains(key)) || open == null ||
 				!listing.add(key)) {
 			return entries;
@@ -356,9 +338,8 @@ final class ProjectLinks implements FileLinks {
 				image ? null : () -> open(path, 0));
 	}
 
-	// The names the file at path declares, each once, in its order, as
-	// the programs of the file shown compile it; null where they do not,
-	// or they are none.
+	// Each once, in order, as the programs of the file shown compile it;
+	// null where they do not, or there are none.
 	@Nullable
 	private String names(@NonNull ProjectPath path) {
 		OpenProject open = project;
@@ -418,8 +399,7 @@ final class ProjectLinks implements FileLinks {
 		});
 	}
 
-	// An empty include named name that is read once however often it is
-	// included.
+	// Read once however often it is included.
 	@NonNull
 	static String guard(@NonNull String name) {
 		StringBuilder macro = new StringBuilder();
@@ -462,9 +442,8 @@ final class ProjectLinks implements FileLinks {
 		}
 	}
 
-	// Shows the key back to the place on top of the way back: "Uses"
-	// where going back shows Uses again, a line of this file, or another
-	// file at a line; none without a way back.
+	// "Uses" where going back shows Uses again, a line of this file, or
+	// another file at a line; none without a way back.
 	private void showWay() {
 		WayBack.Place place = top();
 		if (place == null) {
@@ -496,8 +475,7 @@ final class ProjectLinks implements FileLinks {
 				place.path.getFileName(), line);
 	}
 
-	// The place on top of the way back, or null; a place whose document
-	// is no longer the one of its file is dropped.
+	// A place whose document is no longer that of its file is dropped.
 	@Nullable
 	private WayBack.Place top() {
 		OpenProject open = project;
@@ -587,7 +565,7 @@ final class ProjectLinks implements FileLinks {
 		afterBuild = open != null ? done : null;
 	}
 
-	/** What runs was built, and its diagnostics kept. */
+	// And its diagnostics kept.
 	void built() {
 		OpenProject open = project;
 		FileTexts.Callback<Boolean> done = afterBuild;
@@ -622,8 +600,7 @@ final class ProjectLinks implements FileLinks {
 		showWay();
 	}
 
-	// The picture of the pass as it ran last, or null. Off the main
-	// thread.
+	// As it ran last. Off the main thread.
 	@Nullable
 	private Bitmap preview(@NonNull String id, @NonNull ProjectPath path) {
 		Previews previews = projects.previews(id);
@@ -638,8 +615,7 @@ final class ProjectLinks implements FileLinks {
 				: null;
 	}
 
-	// The image at path, read about size pixels small, or null. Off
-	// the main thread.
+	// About size pixels small. Off the main thread.
 	@Nullable
 	private Bitmap image(@NonNull ProjectFiles files,
 			@NonNull ProjectPath path) {

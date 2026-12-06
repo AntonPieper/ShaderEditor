@@ -51,10 +51,9 @@ import de.markusfisch.android.shadereditor.widget.PassesSheet;
 import de.markusfisch.android.shadereditor.widget.TuningBar;
 
 /**
- * The main screen where the shaders are files: of the library, of
- * other folders, of the examples. It owns everything that is started
- * for them, and what is open: a file, a shader of the database that
- * was not moved, or nothing.
+ * The main screen where the shaders are files: of the library, of other
+ * folders, of the examples. It owns what is open: a file, a shader of
+ * the database that was not moved, or nothing.
  */
 public final class LibraryScreen implements ShaderScreen {
 	// How long the notice that a folder is read-only stays.
@@ -65,9 +64,8 @@ public final class LibraryScreen implements ShaderScreen {
 	@NonNull
 	private final ProjectLinks links;
 	private final Handler handler = new Handler(Looper.getMainLooper());
-	// Whether a picture of what runs is being drawn, as the engine
-	// reports it: the one truth of "runs now", for the toolbar's ▶ and
-	// the drawer's.
+	// As the engine reports it: the one truth of "runs now", for the
+	// toolbar's ▶ and the drawer's.
 	private boolean drawing;
 	private boolean destroyed;
 
@@ -83,15 +81,13 @@ public final class LibraryScreen implements ShaderScreen {
 	private final DataSource dataSource;
 	private final Host host;
 	private ShaderManager shaderManager;
-	// What the editor has open: a file, shaderManager for a shader of
-	// the database that was not moved, or a NothingOpen that says why
-	// nothing is. shaderManager is only used directly to open and
-	// create database shaders.
+	// A file, shaderManager for a database shader that was not moved, or a
+	// NothingOpen that says why. shaderManager is only used directly to
+	// open and create database shaders.
 	private OpenItem open;
 	private ShaderList shaderListManager;
-	// Where the shaders are files, the list is the drawer of folders.
 	private NavigationDrawer drawer;
-	// The files of folders, with project mode only, else null.
+	// With project mode only, else null.
 	@Nullable
 	private ProjectHolds holds;
 	@Nullable
@@ -102,31 +98,29 @@ public final class LibraryScreen implements ShaderScreen {
 	private LibraryLooks looks;
 	@Nullable
 	private LibraryAdd libraryAdd;
-	// What the running shader is made of, from the frame-rate chip.
+	// From the frame-rate chip.
 	private final PassesSheet passes;
-	// The shaders of the database that could not be moved.
 	private List<LibraryMove.Failed> notMoved = List.of();
-	// The code was hidden when the screen was made again with nothing
-	// open yet: it is hidden again once a text is shown.
+	// The code was hidden when the screen was made again with nothing open
+	// yet: it is hidden again once a text is shown.
 	private boolean hideCodeOnShow;
-	// Where the shaders are files: keeps a file the app ended on from
-	// running by itself, and the message that says so while it shows.
+	// Keeps a file the app ended on from running by itself, and the message
+	// that says so while it shows.
 	private RunGuard guard;
 	@Nullable
 	private Snackbar heldMessage;
-	// What was open before the screen was made again; null for a new
-	// screen, and where the shaders are rows of the database.
+	// Null for a new screen, and where the shaders are rows of the
+	// database.
 	@Nullable
 	private OpenState restored;
-	// The question whether to import the JSON put into a shader, while
-	// it is asked, and whether the screen before this one was asking
-	// it: this one asks again once that shader is shown.
+	// The question whether to import the JSON put into a shader, and
+	// whether the screen before was asking it: this one asks again once that
+	// shader is shown.
 	@Nullable
 	private AlertDialog importQuestion;
 	private boolean asksImportAgain;
-	// Tunes one number of the file in the editor while the picture
-	// shows, the steps chosen per number while that file is open, and
-	// what showed before it opened.
+	// The steps chosen per number while that file is open, and what showed
+	// before tuning.
 	private TuningBar tuningBar;
 	private final Map<String, BigDecimal> tuningSteps = new HashMap<>();
 	private final Map<Integer, BigDecimal> sessionSteps = new HashMap<>();
@@ -134,9 +128,9 @@ public final class LibraryScreen implements ShaderScreen {
 	private String tuningStepsFor;
 	private boolean codeBeforeTuning;
 	private boolean keyboardBeforeTuning;
-	// Whether the pause left its save to the stop, as a number was tuned.
+	// The pause left its save to the stop, as a number was tuned.
 	private boolean pausedTuning;
-	// The session, and the code it shows on request (EDITOR 16).
+	// The code it shows on request (EDITOR 16).
 	@Nullable
 	private TuningSession tuning;
 	@Nullable
@@ -167,13 +161,12 @@ public final class LibraryScreen implements ShaderScreen {
 		this.activity = activity;
 		this.editorFragment = editorFragment;
 		this.uiManager = uiManager;
-		// The title is the name of a file, and a uniform goes where a
-		// file's rule puts it.
+		// A uniform goes where a file's rule puts it.
 		uiManager.setTitleIsFileName(true);
 		editorFragment.setAddsByFileRule(true);
-		// The window is resized for the keyboard whatever has the focus,
-		// also the tuning bar's value with the code set aside, so that
-		// the views keep clear of it themselves (SystemBarMetrics).
+		// Resized for the keyboard whatever has the focus, also the tuning
+		// bar's value with the code set aside, so that the views keep clear of
+		// it themselves (SystemBarMetrics).
 		activity.getWindow().setSoftInputMode(
 				WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
 		this.shaderViewManager = shaderViewManager;
@@ -243,8 +236,8 @@ public final class LibraryScreen implements ShaderScreen {
 					@Override
 					public void onFailed(@NonNull String message) {
 						Message.show(activity, message);
-						// The start left the screen to what was
-						// to be added: the library's file, then.
+						// The start left the screen to what was to be added: the library's
+						// file, then.
 						if (waits()) {
 							libraryStart.show();
 						}
@@ -252,7 +245,6 @@ public final class LibraryScreen implements ShaderScreen {
 				});
 		looks = new LibraryLooks(activity, holds.projects(), shaderViewManager,
 				() -> shaderListManager.loadShadersAsync(),
-				// A picture taken: the drawer takes it as it is.
 				(key, path, png) -> {
 					if (drawer != null) {
 						drawer.setPicture(key, path, png);
@@ -260,10 +252,9 @@ public final class LibraryScreen implements ShaderScreen {
 				},
 				problem -> Message.show(activity, activity.getString(
 						R.string.library_not_kept, problem)));
-		// The quality chosen is told once it changes, also when the
-		// spinner first shows what it holds: what it holds now.
+		// The quality is told once it changes, also when the spinner first
+		// shows what it holds: what it holds now.
 		shaderViewManager.setQuality(1f);
-		// "Runs now" is what the engine draws.
 		shaderViewManager.setDrawingListener(drawn ->
 				handler.post(() -> setDrawing(drawn)));
 		guard = new RunGuard(new RunGuard.Store() {
@@ -307,17 +298,14 @@ public final class LibraryScreen implements ShaderScreen {
 											!mayRun(key, running)) {
 										return;
 									}
-									// The folder and the file that
-									// runs: what another one showed
-									// never stays when this fails.
+									// What another folder showed never stays when this fails.
 									shaderViewManager.setPlan(
 											preparation, kept,
 											Arrays.asList(key, running));
 									looks.ran(files.key(), running);
 								});
 					} else {
-						// No build reports, so only the manifest
-						// can be wrong.
+						// No build reports, so only the manifest can be wrong.
 						forgetHeldMessage();
 						showNothing();
 						shaderViewListener.onInfoLog(nothingRuns);
@@ -346,8 +334,7 @@ public final class LibraryScreen implements ShaderScreen {
 				uiManager, new PassesSheet.Host() {
 					@Override
 					public void open(@NonNull ProjectPath path, int line) {
-						// The one way a file opens from a line, with a
-						// way back.
+						// The one way a file opens from a line, with a way back.
 						links.open(path, line);
 					}
 
@@ -366,16 +353,14 @@ public final class LibraryScreen implements ShaderScreen {
 
 					@Override
 					public void opening() {
-						// The sheet would lie over the bar: the number is
-						// kept, as Done keeps it, and the code comes back
-						// behind the sheet, without the keyboard.
+						// The sheet would lie over the bar: the number is kept, as Done keeps
+						// it, and the code comes back behind the sheet, without the keyboard.
 						if (files.isTuning()) {
 							keyboardBeforeTuning = false;
 							tuningBar.done();
 						}
 					}
 				});
-		// Show in the strip shows the pass the line names, as the sheet does.
 		links.setPassShow(passes::show);
 	
 		drawer = createDrawer();
@@ -391,10 +376,9 @@ public final class LibraryScreen implements ShaderScreen {
 				this::showOpenTitle,
 				() -> uiManager.showNotice(activity.getText(R.string.shader_saved),
 						ShaderScreen.SAVED_NOTICE_MILLIS));
-		// Where the shaders are files, nothing is open until the start
-		// shows a file: no shader of the database stands in for it.
+		// Nothing is open until the start shows a file: no database shader
+		// stands in for it.
 		open = nothing(OpenState.Kind.STARTING);
-		// A shader that was not moved is shown.
 		shaderManager.setOnShownListener(() -> {
 			files.leave();
 			open = shaderManager;
@@ -402,16 +386,14 @@ public final class LibraryScreen implements ShaderScreen {
 			showOpen();
 		});
 		shaderManager.setOnGoneListener(this::showLibraryFile);
-		// Where the shaders are files, text another app shares or opens
-		// becomes a file of the library.
+		// Text another app shares or opens becomes a file of the library.
 		shaderManager.setOnSharedListener(shared ->
 				libraryAdd.addShared(shared.name(), shared.text()));
 	}
 
 	@Override
 	public void start(@Nullable Bundle state, @Nullable Intent intent) {
-		// Only show the library's file when no incoming text was
-		// opened, or it would replace that text. A file still being
+		// The library's file would replace incoming text. A file still being
 		// read comes back with the state.
 		boolean openedText = state == null &&
 				shaderManager.handleSendText(intent);
@@ -419,15 +401,14 @@ public final class LibraryScreen implements ShaderScreen {
 				? OpenState.decode(state.getString(OPEN))
 				: null;
 		asksImportAgain = state != null && state.getBoolean(ASKS_IMPORT);
-		// A screen that had a file, a shader or nothing open comes
-		// back to that; one that had not come that far shows what
-		// the library shows, as a cold start does, unless text
-		// that was shared comes instead, or a shader the screen
-		// before this one asked for.
+		// A screen that had a file, a shader or nothing open comes back to
+		// that; one that had not come that far shows what the library shows, as
+		// a cold start does, unless shared text comes instead, or a shader the
+		// screen before asked for.
 		boolean show = !openedText && !libraryAdd.awaits() &&
 				(restored == null || restored.showsLibrary());
-		// Nothing stands where the code is until what was open is
-		// back, or the start has shown a file.
+		// Nothing stands where the code is until what was open is back, or the
+		// start has shown a file.
 		open = nothing(restored != null &&
 				restored.kind() == OpenState.Kind.MOVING
 				? OpenState.Kind.MOVING
@@ -435,8 +416,7 @@ public final class LibraryScreen implements ShaderScreen {
 		showOpen();
 		startLibrary(show);
 		libraryAdd.resume();
-		// The examples are a folder like any other, with the pictures
-		// that come with them.
+		// The examples are a folder like any other, with their pictures.
 		ExamplePictures.fill(activity, holds.projects(),
 				shaderListManager::loadShadersAsync);
 	}
@@ -469,8 +449,8 @@ public final class LibraryScreen implements ShaderScreen {
 
 	@Override
 	public void onSaveInstanceState(@NonNull Bundle state) {
-		// The value is kept, as Back keeps it, and the code shows again
-		// before what shows is kept.
+		// The value is kept, as Back keeps it, and the code shows again before
+		// what shows is kept.
 		leaveTuning();
 		state.putString(OPEN, openState().encode());
 		state.putBoolean(ASKS_IMPORT, importQuestion != null);
@@ -483,8 +463,7 @@ public final class LibraryScreen implements ShaderScreen {
 
 	@Override
 	public void onPostCreate() {
-		// The title shows what is open, as after every change; a file
-		// that comes back keeps its title until it is shown.
+		// A file that comes back keeps its title until it is shown.
 		if (open.hasText() || restored == null ||
 				restored.showsLibrary()) {
 			showOpenTitle();
@@ -507,8 +486,8 @@ public final class LibraryScreen implements ShaderScreen {
 		files.onStop();
 	}
 
-	// Out of sight tuning ends as Done ends it, and the file is saved as
-	// the pause did not while tuning, also if it ended meanwhile.
+	// Out of sight tuning ends as Done ends it, and the file is saved as the
+	// pause did not while tuning, also if it ended meanwhile.
 	private void leaveTuning() {
 		if (files.isTuning() || pausedTuning) {
 			pausedTuning = false;
@@ -544,9 +523,9 @@ public final class LibraryScreen implements ShaderScreen {
 		}
 		shaderViewManager.setDrawingListener(null);
 		newest.shutdownNow();
-		// The editor keeps laying out its row until its view is gone, and a
-		// report posted before this may still reach it: links without a file
-		// must not be asked for one.
+		// The editor lays out its row until its view is gone, and a report
+		// posted before may still reach it: links without a file must not be
+		// asked for one.
 		editorFragment.setFileLinks(null);
 		links.destroy();
 		handler.removeCallbacksAndMessages(null);
@@ -561,8 +540,7 @@ public final class LibraryScreen implements ShaderScreen {
 		shaderListManager.destroy();
 	}
 
-	// Show the newest file of the library, session key, if it has one
-	// and nothing else was opened meanwhile.
+	// If nothing else was opened meanwhile.
 	private void showNewest(@NonNull String key) {
 		Projects projects = holds.projects();
 		try {
@@ -574,8 +552,8 @@ public final class LibraryScreen implements ShaderScreen {
 				handler.post(() -> {
 					if (!destroyed && open instanceof NothingOpen &&
 							path != null && path.isSuccess()) {
-						// As tapped: it runs, and if it cannot be opened
-						// that is said, and nothing more follows.
+						// As tapped: it runs, and if it cannot be opened that is said, and
+						// nothing more follows.
 						files.open(key, path.value(), false);
 					}
 				});
@@ -598,8 +576,7 @@ public final class LibraryScreen implements ShaderScreen {
 
 	@Override
 	public void newShader() {
-		// A shader is a file: of the library, or beside the
-		// file of another folder that is open.
+		// Of the library, or beside the file of another folder that is open.
 		if (files.file() == open) {
 			drawer.showNew(files.key(), files.file().getPath(),
 					files.file().isReadOnly());
@@ -686,7 +663,7 @@ public final class LibraryScreen implements ShaderScreen {
 			tuningSteps.clear();
 			tuningStepsFor = steps;
 		}
-		// The step of a number is kept by where it starts.
+		// Kept by where the number starts.
 		String number = String.valueOf(place.start);
 		TuningSession session = files.tune(place, tunedListener());
 		if (session == null) {
@@ -694,8 +671,8 @@ public final class LibraryScreen implements ShaderScreen {
 		}
 		tuning = session;
 		sessionSteps.clear();
-		// The bar takes the sheet's place: the sheet closes, a pass it
-		// shows stays shown, so the number is tuned in what is seen.
+		// The bar takes the sheet's place: a pass it shows stays shown, so the
+		// number is tuned in what is seen.
 		passes.close();
 		codeBeforeTuning = editorFragment.isCodeVisible();
 		keyboardBeforeTuning = SoftKeyboard.isOpen(tuningBar);
@@ -791,9 +768,9 @@ public final class LibraryScreen implements ShaderScreen {
 		backTunes.setEnabled(true);
 		extraKeysManager.setCovered(true);
 		setTuningCode(null);
-		// The code and the keyboard step aside; the picture shows as it
-		// is, without the limit code puts on it. The code fades out with
-		// the limit, 150 ms, unless animations are removed.
+		// The code and the keyboard step aside; the picture shows without the
+		// limit code puts on it. The code fades out with the limit, 150 ms,
+		// unless animations are removed.
 		if (codeBeforeTuning) {
 			uiManager.toggleCodeVisibility();
 		}
@@ -842,8 +819,8 @@ public final class LibraryScreen implements ShaderScreen {
 		}
 	}
 
-	// On the code shown the caret is on the tuned number, its line in view.
-	// Its place can be the one it was first tuned at: kept in the text.
+	// Its line in view. Its place can be the one it was first tuned at:
+	// kept in the text.
 	private void caretOnTuned(@Nullable TuningSession.Tuned tuned) {
 		CodeView code = tuningCode;
 		Document document = code != null ? code.getDocument() : null;
@@ -861,8 +838,8 @@ public final class LibraryScreen implements ShaderScreen {
 		if (session == null || code == null || show && tuningCode != null) {
 			return;
 		}
-		// What was typed is taken first, as before a move, also when it
-		// hides: a value taken shows the picture, which hid it already.
+		// What was typed is taken first, as before a move, also when it hides:
+		// a value taken shows the picture, which hid it already.
 		tuningBar.settle();
 		if (show == (tuningCode != null)) {
 			return;
@@ -877,9 +854,9 @@ public final class LibraryScreen implements ShaderScreen {
 		}
 	}
 
-	// A tap on it tunes the number there, or ends tuning, keeping every
-	// value, and places the caret; the bar over it is kept clear of the
-	// caret's line as the keyboard is. The code button says what it does.
+	// A tap tunes the number there, or ends tuning keeping every value, and
+	// places the caret; the bar is kept clear of the caret's line as the
+	// keyboard is.
 	private void setTuningCode(@Nullable CodeView code) {
 		if (tuningCode != null) {
 			tuningCode.setOnTap(null);
@@ -921,7 +898,7 @@ public final class LibraryScreen implements ShaderScreen {
 		}
 	}
 
-	// The bar closed: what showed before comes back.
+	// What showed before comes back.
 	private void tuningEnded(@NonNull List<ProjectDiagnostic> errors) {
 		backTunes.setEnabled(false);
 		extraKeysManager.setCovered(false);
@@ -933,8 +910,8 @@ public final class LibraryScreen implements ShaderScreen {
 			if (keyboardBeforeTuning) {
 				editorFragment.showKeyboard();
 			}
-			// A screen reader's focus was on the bar: it lands on the
-			// tuned number's line.
+			// A screen reader's focus was on the bar: it lands on the tuned
+			// number's line.
 			CodeView code = editorFragment.findableCode();
 			if (code != null) {
 				code.jumped();
@@ -955,7 +932,6 @@ public final class LibraryScreen implements ShaderScreen {
 			showTuningCode(tuningCode == null);
 			return;
 		}
-		// Without a file there is no code to show.
 		if (open.hasText()) {
 			uiManager.toggleCodeVisibility();
 		} else {
@@ -973,8 +949,8 @@ public final class LibraryScreen implements ShaderScreen {
 
 	@Override
 	public void onEditPaused(@NonNull CharSequence text) {
-		// An edit made before the bar opened: the session's builds have
-		// it, and so has the one at its end.
+		// An edit made before the bar opened: the session's builds have it, and
+		// so has the one at its end.
 		if (files.isTuning()) {
 			return;
 		}
@@ -994,8 +970,8 @@ public final class LibraryScreen implements ShaderScreen {
 		}
 	}
 
-	// In this run mode no build of a folder's file follows: what the
-	// last one found is not of the text there now, so it is not known.
+	// In this run mode no build of a folder's file follows: what the last
+	// one found is not of the text there now.
 	private void forgetUnbuiltErrors() {
 		forgetErrors();
 		host.clearErrors();
@@ -1052,7 +1028,7 @@ public final class LibraryScreen implements ShaderScreen {
 		editorFragment.clearError();
 	}
 
-	// Nothing is drawn: ▶ goes wherever it stands.
+	// ▶ goes wherever it stands.
 	private void showNothing() {
 		shaderViewManager.showNothing();
 		setDrawing(false);
@@ -1065,10 +1041,9 @@ public final class LibraryScreen implements ShaderScreen {
 		}
 	}
 
-	// What runs, as the toolbar and the drawer show it: ▶ only on a
-	// file whose picture is being drawn, not on one chosen to run that
-	// does not draw, such as one whose build failed or one held back
-	// after a crash.
+	// ▶ only on a file whose picture is being drawn, not on one chosen to
+	// run that does not draw, such as one whose build failed or one held
+	// back after a crash.
 	private void showRunning() {
 		ProjectFile file = files.file();
 		if (file != null) {
@@ -1086,8 +1061,7 @@ public final class LibraryScreen implements ShaderScreen {
 		}
 	}
 
-	// Move what is left in the database into the library, then show
-	// the file the library showed last.
+	// Then show the file the library showed last.
 	private void startLibrary(boolean show) {
 		libraryStart = new LibraryStart(activity, holds,
 				new LibraryStart.Listener() {
@@ -1102,15 +1076,15 @@ public final class LibraryScreen implements ShaderScreen {
 					@Override
 					public void onLibrary(@NonNull String key) {
 						drawer.setLibrary(key);
-						// Let go of with the library, when the move
-						// was asked for again and refused.
+						// Let go of with the library, when the move was asked for again and
+						// refused.
 						if (!notMoved.isEmpty()) {
 							drawer.setNotMoved(notMoved);
 						}
 						looks.onLibrary();
 						files.onLibrary();
-						// A screen made again ran its file before the
-						// library was known: its quality is the library's.
+						// A screen made again ran its file before the library was known: its
+						// quality is the library's.
 						if (key.equals(files.key())) {
 							files.run();
 						}
@@ -1132,8 +1106,8 @@ public final class LibraryScreen implements ShaderScreen {
 						settle();
 					}
 
-					// Said, and then there is a screen to act on: the
-					// drawer, the examples, the settings.
+					// Said, and then there is a screen to act on: the drawer, the
+					// examples, the settings.
 					@Override
 					public void onFailed(@NonNull String message) {
 						Message.show(activity, message);
@@ -1155,10 +1129,10 @@ public final class LibraryScreen implements ShaderScreen {
 		libraryStart.start(dataSource, show);
 	}
 
-	// A shader from ShaderToy as JSON was put into a shader of the
-	// library. It has passes, which one file cannot hold, so it is not
-	// converted in place as one tab's code is: asked, it becomes a
-	// folder. The text put in is the user's and stays.
+	// ShaderToy JSON was put into a shader of the library. Its passes do
+	// not fit one file, so it is not converted in place as one tab's code
+	// is: asked, it becomes a folder. The text put in is the user's and
+	// stays.
 	private void askToImport(@NonNull String json) {
 		importQuestion = new MaterialAlertDialogBuilder(activity)
 				.setTitle(R.string.shadertoy_import_title)
@@ -1170,8 +1144,7 @@ public final class LibraryScreen implements ShaderScreen {
 				.show();
 	}
 
-	// The screen before this one was asking when it went: the text is
-	// in the shader that is shown again, and the editor does not tell
+	// The screen before was asking when it went: the editor does not tell
 	// of JSON that is there when a file is shown.
 	private void askToImportAgain() {
 		if (!asksImportAgain) {
@@ -1190,9 +1163,8 @@ public final class LibraryScreen implements ShaderScreen {
 				.setTitle(R.string.library_move_again)
 				.setMessage(R.string.library_move_again_message)
 				.setPositiveButton(R.string.library_move_again, (d, w) -> {
-					// Nothing may hold the library open, and no text
-					// of it stays in the editor to be typed into and
-					// saved to nowhere while it is put aside.
+					// Nothing may hold the library open, and no text of it stays in the
+					// editor to be typed into and saved to nowhere while it is put aside.
 					leaveNotMoved();
 					files.leave();
 					open = nothing(OpenState.Kind.MOVING);
@@ -1232,7 +1204,7 @@ public final class LibraryScreen implements ShaderScreen {
 						files.endTuning(true);
 					}
 
-					// The file in the editor, for an image's sheet.
+					// For an image's sheet.
 					@Nullable
 					@Override
 					public InsertTexture.Target edited(@NonNull String key) {
@@ -1260,8 +1232,8 @@ public final class LibraryScreen implements ShaderScreen {
 								included, file.isReadOnly());
 					}
 
-					// As Add uniform adds a statement: one step to undo.
-					// The caret goes to the sampler's line.
+					// As Add uniform adds a statement: one step to undo. The caret goes to
+					// the sampler's line.
 					@Override
 					public void insertTexture(@NonNull String statement,
 							@NonNull String name) {
@@ -1299,8 +1271,8 @@ public final class LibraryScreen implements ShaderScreen {
 				open = file;
 				file.setDrawing(drawing);
 				showOpen();
-				// The last build's, until the next one reports; that
-				// runs where the picture runs behind the code.
+				// The last build's, until the next one reports; that runs where the
+				// picture runs behind the code.
 				editorFragment.keepErrors(file.getProject().diagnostics(),
 						file.getPath(),
 						ShaderEditorApp.preferences.doesRunInBackground());
@@ -1308,13 +1280,13 @@ public final class LibraryScreen implements ShaderScreen {
 				askToImportAgain();
 			}
 
-			// What comes next is the library's last shader, until there
-			// is a screen for no file open.
+			// What comes next is the library's last shader, until there is a screen
+			// for no file open.
 			@Override
 			public void onGone() {
-				// A file of the library that went is followed by the
-				// newest it has, as a start whose file went (NAVIGATION
-				// 11.4); a file of another folder by nothing.
+				// A file of the library that went is followed by its newest, as a start
+				// whose file went (NAVIGATION 11.4); a file of another folder by
+				// nothing.
 				String gone = open instanceof ProjectFile file
 						? file.getProject().id()
 						: null;
@@ -1359,9 +1331,9 @@ public final class LibraryScreen implements ShaderScreen {
 			@Override
 			public void onReadOnly(@NonNull ProjectFile file) {
 				String name = file.getProject().name();
-				// Its action is the way out of a folder that cannot be
-				// written: it stays long enough to be read and reached,
-				// which a long message's 2.75 s are not.
+				// Its action is the way out of a folder that cannot be written: it
+				// stays long enough to be read and reached, which a long message's
+				// 2.75 s are not.
 				Message.make(activity, activity.getString(
 								R.string.file_read_only, name != null
 										? name
@@ -1372,8 +1344,8 @@ public final class LibraryScreen implements ShaderScreen {
 						.show();
 			}
 
-			// What runs and what it reads, and the file in the editor,
-			// whose unsaved text is what the copy is for.
+			// What runs and what it reads, and the file in the editor, whose
+			// unsaved text is what the copy is for.
 			@Override
 			public void onSaveCopy(@NonNull ProjectFile file) {
 				OpenProject project = file.getProject();
@@ -1395,8 +1367,7 @@ public final class LibraryScreen implements ShaderScreen {
 		};
 	}
 
-	// Leave a shader of the database that was not moved for a file, as
-	// when another shader is chosen: what was typed is saved first.
+	// As when another shader is chosen: what was typed is saved first.
 	private void leaveNotMoved() {
 		if (open == shaderManager) {
 			if (shaderManager.isModified()) {
@@ -1424,8 +1395,8 @@ public final class LibraryScreen implements ShaderScreen {
 				open.isModified());
 	}
 
-	// Set what is open as the wallpaper: a file of a folder, or a
-	// shader that was not moved while a file may be the wallpaper.
+	// A file of a folder, or a shader that was not moved while a file may
+	// be the wallpaper.
 	private void updateFileWallpaper() {
 		if (open instanceof ProjectFile file) {
 			// What the editor shows, as one build.
@@ -1441,7 +1412,6 @@ public final class LibraryScreen implements ShaderScreen {
 					});
 			return;
 		}
-		// A shader that was not moved; a file may be the wallpaper.
 		OpenItem item = open;
 		looks.setDatabaseWallpaper(item::setAsWallpaper, problem -> {
 			if (problem != null) {
@@ -1453,9 +1423,8 @@ public final class LibraryScreen implements ShaderScreen {
 		});
 	}
 
-	// What is open decides what stands where the code is: the editor,
-	// or, with nothing open, a cover over it with a line that says so
-	// (NAVIGATION 6.7). While the start has not shown a file yet the
+	// The editor, or with nothing open a cover over it with a line that says
+	// so (NAVIGATION 6.7). While the start has not shown a file yet the
 	// cover is empty: nothing is typed into nowhere, and nothing runs.
 	private void showOpen() {
 		boolean text = open.hasText();
@@ -1475,20 +1444,20 @@ public final class LibraryScreen implements ShaderScreen {
 		// A quality is chosen for what runs, a key inserts into a text.
 		passes.setAvailable(text);
 		extraKeysManager.setHasText(text);
-		// The editor's view is made after this screen is: it must not
-		// come to lie over the cover.
+		// The editor's view is made after this screen is: it must not come to
+		// lie over the cover.
 		View editor = editorFragment.getView();
 		if (!text) {
 			cover.bringToFront();
 			if (editor != null) {
 				SoftKeyboard.hide(activity, editor);
 			}
-			// Also before the editor's view is there: the picture's
-			// limit follows it.
+			// Also before the editor's view is there: the picture's limit follows
+			// it.
 			editorFragment.setCovered(true);
 			if (editor != null) {
-				// Tells the editor that nothing is reported, so not
-				// before its view is there; nothing ran until then.
+				// Tells the editor that nothing is reported, so not before its view is
+				// there; nothing ran until then.
 				showNothing();
 			}
 		} else {
@@ -1501,8 +1470,7 @@ public final class LibraryScreen implements ShaderScreen {
 		showOpenTitle();
 	}
 
-	// What is open, as the one thing kept of it when the screen is made
-	// again.
+	// The one thing kept of it when the screen is made again.
 	@NonNull
 	private OpenState openState() {
 		if (open == shaderManager &&
@@ -1517,20 +1485,17 @@ public final class LibraryScreen implements ShaderScreen {
 				: OpenState.NOTHING;
 	}
 
-	// Nothing open, for the reason kind.
 	@NonNull
 	private NothingOpen nothing(@NonNull OpenState.Kind kind) {
 		return new NothingOpen(activity.getString(R.string.nav_shaders),
 				kind);
 	}
 
-	// Return whether the start has not shown a file yet.
 	private boolean waits() {
 		return open instanceof NothingOpen none && none.waits();
 	}
 
-	// The start came as far as it goes: if it showed nothing, the
-	// screen says that nothing is open.
+	// If the start showed nothing, the screen says that nothing is open.
 	private void settle() {
 		if (open instanceof NothingOpen) {
 			open = nothing(OpenState.Kind.NOTHING);
@@ -1538,15 +1503,14 @@ public final class LibraryScreen implements ShaderScreen {
 		showOpen();
 	}
 
-	// The shader of the database that was open is gone: what the
-	// library showed last comes in its place, or nothing.
+	// The database shader that was open is gone: what the library showed
+	// last comes in its place, or nothing.
 	private void showLibraryFile() {
 		open = nothing(OpenState.Kind.STARTING);
 		showOpen();
 		libraryStart.show();
 	}
 
-	// A shader that was not moved and is deleted is not listed anymore.
 	private void forgetNotMoved(long id) {
 		if (id <= 0) {
 			return;
@@ -1561,7 +1525,6 @@ public final class LibraryScreen implements ShaderScreen {
 		drawer.setNotMoved(left);
 	}
 
-	// A tap that has nothing to act on says so.
 	private void sayNothingIsOpen() {
 		Message.show(activity, waits()
 				? R.string.library_moving
@@ -1597,10 +1560,9 @@ public final class LibraryScreen implements ShaderScreen {
 		}
 	}
 
-	// Return whether the file that runs may be handed to the engine.
-	// A file the app ended on is not, until the user asks for it: the
-	// message that says so stays, with the way to run it. Any other
-	// is pending from here until its first frame.
+	// A file the app ended on is not handed to the engine until the user
+	// asks: the message that says so stays, with the way to run it. Any
+	// other is pending from here until its first frame.
 	private boolean mayRun(@NonNull String key, @NonNull ProjectPath running) {
 		if (!guard.holds(key, running.toString())) {
 			forgetHeldMessage();

@@ -28,11 +28,7 @@ final class Deleting {
 	private Deleting() {
 	}
 
-	/**
-	 * Delete path of project; done gets {@link OpenProject.Deleted} or
-	 * {@link OpenProject.Refused}, nothing when the user kept the
-	 * unsaved text.
-	 */
+	// done gets nothing when the user kept the unsaved text.
 	static void delete(@NonNull Context context, @NonNull OpenProject project,
 			@NonNull ProjectPath path,
 			@NonNull FileTexts.Callback<OpenProject.Moved> done) {

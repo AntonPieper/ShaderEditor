@@ -21,61 +21,47 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 /**
  * A file of a folder, or a single file, open in the editor. Its text is
  * the project's document of it, which the project keeps, journals and
- * saves; whether it is unsaved is the project's to say. It can only be
- * saved, with every other file of the project that has unsaved text.
+ * saves. It can only be saved with every other unsaved file of the
+ * project.
  */
 public final class ProjectFile implements OpenItem {
-	/** What the activity does when the file has news. */
 	public interface Listener {
-		/** The title, the second line or the unsaved state changed. */
 		void onChanged();
 
-		/** An explicit save wrote every file. */
 		void onSaved();
 
-		/** Something failed, for the reason given. */
 		void onFailed(@NonNull String message);
 
-		/**
-		 * The file was changed for the first time, where it cannot be
-		 * saved: offer to save a copy.
-		 */
+		// The file was changed for the first time, where it cannot be saved:
+		// offer to save a copy.
 		void onReadOnly(@NonNull ProjectFile file);
 
-		/** Save a copy of the file, with what it reads, elsewhere. */
+		// With what it reads, elsewhere.
 		void onSaveCopy(@NonNull ProjectFile file);
 	}
 
 	/**
-	 * What storage was found to hold in place of the file, as far as the
-	 * user has to know: it changed or was deleted while the file has
-	 * unsaved text here, it was deleted while it has none, or it cannot
-	 * be read anymore; and the revision the user decides about, null when
-	 * there is no file.
+	 * What storage holds in place of the file, as far as the user has to
+	 * know: it changed or was deleted while the file has unsaved text, it
+	 * was deleted while it has none, or it cannot be read anymore; seen is
+	 * the revision the user decides about, null when there is no file.
 	 */
 	public record Outside(@NonNull Kind kind, @Nullable String seen) {
 		public enum Kind {
 			CHANGED, DELETED, GONE, UNREADABLE,
-			/**
-			 * Its unsaved text could not be read when it was opened,
-			 * and reading it again finds the same: it can be given up.
-			 */
+			// Its unsaved text could not be read when opened, and reading it again
+			// finds the same: it can be given up.
 			JOURNAL,
-			/**
-			 * The same, but the device only had no memory to read it:
-			 * it may be whole, and is read again.
-			 */
+			// The same, but the device only had no memory to read it: it may be
+			// whole, and is read again.
 			JOURNAL_UNREAD
 		}
 
 		/**
-		 * Return what is to be said of a file that storage was found
-		 * to hold as found, null when not in memory: journal tells why
-		 * its unsaved text could not be read, else null, and damaged
-		 * whether that journal is; conflict whether its unsaved text is
-		 * on another base than storage has, seen at seen; modified
-		 * whether it has unsaved text. Null when nothing is to be said.
-		 * Of two that hold, the first here is told.
+		 * found is null when not in memory; journal: why its unsaved text could
+		 * not be read, else null; conflict: its unsaved text is on another base
+		 * than storage has, seen at seen. Null when nothing is to be said. Of
+		 * two that hold, the first here is told.
 		 */
 		@Nullable
 		public static Outside of(@Nullable FileTexts.Found found,
@@ -88,8 +74,8 @@ public final class ProjectFile implements OpenItem {
 			} else if (found == FileTexts.Found.UNAVAILABLE ||
 					found == FileTexts.Found.NOT_TEXT ||
 					found == FileTexts.Found.TOO_LARGE) {
-				// Also with unsaved text: what is there now is nothing
-				// to reload, and nothing to consent to write over.
+				// Also with unsaved text: what is there now is nothing to reload, and
+				// nothing to consent to write over.
 				return new Outside(Kind.UNREADABLE, null);
 			} else if (conflict) {
 				return new Outside(found == FileTexts.Found.MISSING
@@ -114,14 +100,10 @@ public final class ProjectFile implements OpenItem {
 	private final Listener listener;
 	private final boolean single;
 	private float quality = 1f;
-	// Whether the user was told that a change cannot be saved here.
 	private boolean toldReadOnly;
 	private boolean drawing;
 
-	/**
-	 * @param single whether the project is a single file rather than a
-	 *               folder
-	 */
+	// single: the project is a single file rather than a folder.
 	public ProjectFile(@NonNull Context context, @NonNull OpenProject project,
 			@NonNull ProjectPath path, boolean single,
 			@NonNull Listener listener) {
@@ -146,7 +128,6 @@ public final class ProjectFile implements OpenItem {
 		return path;
 	}
 
-	/** Return whether its project is a single file. */
 	public boolean isSingle() {
 		return single;
 	}
@@ -166,10 +147,7 @@ public final class ProjectFile implements OpenItem {
 				running != null ? running.toString() : null);
 	}
 
-	/**
-	 * Takes whether a picture of what its project runs is being drawn,
-	 * as the engine reports it.
-	 */
+	// As the engine reports it.
 	public void setDrawing(boolean drawing) {
 		this.drawing = drawing;
 	}
@@ -188,12 +166,10 @@ public final class ProjectFile implements OpenItem {
 		}
 	}
 
-	/** Return whether its folder can be read but not changed. */
 	public boolean isReadOnly() {
 		return project.storage().access() == OpenProject.Access.READ_ONLY;
 	}
 
-	/** Return what is to be said of the file's storage, or null. */
 	@Nullable
 	public Outside outside() {
 		return Outside.of(project.found(path), project.unreadable(path),
@@ -201,12 +177,8 @@ public final class ProjectFile implements OpenItem {
 				project.seen(path), isModified());
 	}
 
-	/**
-	 * Resolve the conflict as the user saw it in outside: reload the
-	 * stored text, or keep the unsaved text so that the next explicit
-	 * save overwrites the stored file. Nothing happens when storage was
-	 * seen to change again since.
-	 */
+	// As the user saw it in outside. Nothing happens when storage was seen
+	// to change again since.
 	public void resolve(@NonNull Outside outside,
 			@NonNull OpenProject.Choice choice, @Nullable Runnable done) {
 		Callback<String> told = problem -> {
@@ -220,10 +192,7 @@ public final class ProjectFile implements OpenItem {
 		project.resolve(path, choice, outside.seen(), told);
 	}
 
-	/**
-	 * Give up unsaved text of the file that could not be read, which
-	 * the user confirmed; nothing happens to one that is not damaged.
-	 */
+	// The user confirmed; nothing happens to one that is not damaged.
 	public void discard() {
 		project.dismiss(path);
 	}
@@ -239,8 +208,8 @@ public final class ProjectFile implements OpenItem {
 		this.quality = quality;
 	}
 
-	// Read-only files are kept with Save a copy instead of Save, and so
-	// is unsaved text that cannot be saved where it is.
+	// Read-only files are kept with Save a copy instead of Save, and so is
+	// unsaved text that cannot be saved where it is.
 	@Override
 	public boolean can(@NonNull Action action) {
 		boolean readOnly = isReadOnly();
@@ -252,8 +221,7 @@ public final class ProjectFile implements OpenItem {
 						path.equals(project.running()), project.runs(path));
 	}
 
-	// Whether its unsaved text cannot be saved where it is until the
-	// user decides.
+	// Until the user decides.
 	private boolean atRisk() {
 		Outside outside = outside();
 		return outside != null && outside.kind() != Outside.Kind.GONE &&
@@ -261,8 +229,8 @@ public final class ProjectFile implements OpenItem {
 				outside.kind() != Outside.Kind.JOURNAL_UNREAD && isModified();
 	}
 
-	// Run this file only when it can run and does not; the wallpaper
-	// only when something runs, since it is what runs.
+	// Run this file only when it can run and does not; the wallpaper only
+	// when something runs, since it is what runs.
 	@Override
 	public boolean offers(@NonNull Action action) {
 		return (action == Action.SAVE || action == Action.SAVE_COPY ||
@@ -270,8 +238,8 @@ public final class ProjectFile implements OpenItem {
 				action == Action.RUN_THIS_FILE) && can(action);
 	}
 
-	// Unsaved text of a read-only file stays where it is, journaled,
-	// until it is copied or reloaded.
+	// Unsaved text of a read-only file stays journaled until it is copied
+	// or reloaded.
 	@Override
 	public void save(boolean explicit) {
 		if (isReadOnly()) {
@@ -281,8 +249,8 @@ public final class ProjectFile implements OpenItem {
 			return;
 		}
 		project.save(explicit, outcomes -> {
-			// "Saved" only when every write was made and nothing else
-			// happened; else each file is named with what became of it.
+			// "Saved" only when every write was made and nothing else happened;
+			// else each file is named with what became of it.
 			List<String> told = failures(outcomes, explicit);
 			if (told.isEmpty()) {
 				if (explicit) {
@@ -295,8 +263,8 @@ public final class ProjectFile implements OpenItem {
 		});
 	}
 
-	// A file changed outside is said by its bar and its mark in the
-	// drawer; a save the user did not ask for does not say it again.
+	// A file changed outside is said by its bar and its mark in the drawer;
+	// a save the user did not ask for does not say it again.
 	@NonNull
 	private List<String> failures(
 			@NonNull Map<ProjectPath, OpenProject.Outcome> outcomes,
@@ -324,8 +292,8 @@ public final class ProjectFile implements OpenItem {
 		return failures;
 	}
 
-	// A save that is refused answers the tap like any failure; for the
-	// file in the editor the bar above the code says what can be done.
+	// For the file in the editor the bar above the code says what can be
+	// done.
 	@Nullable
 	private static String reason(@Nullable OpenProject.Outcome outcome) {
 		if (outcome instanceof OpenProject.Conflict conflict) {
@@ -345,8 +313,8 @@ public final class ProjectFile implements OpenItem {
 		}
 	}
 
-	// With the project, which asks before unsaved text goes; the
-	// editor closes once the project says it is deleted.
+	// The project asks before unsaved text goes; the editor closes once the
+	// project says it is deleted.
 	@Override
 	public void delete() {
 		if (!can(Action.DELETE)) {

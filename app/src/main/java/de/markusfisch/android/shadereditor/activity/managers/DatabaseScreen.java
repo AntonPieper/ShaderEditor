@@ -33,7 +33,7 @@ public final class DatabaseScreen implements ShaderScreen {
 	private final Host host;
 	private final ShaderManager shaderManager;
 	private final ShaderList shaderListManager;
-	// What the editor has open: the shader, always.
+	// Always the shader.
 	private final OpenItem open;
 	private boolean isInitialLoad = false;
 

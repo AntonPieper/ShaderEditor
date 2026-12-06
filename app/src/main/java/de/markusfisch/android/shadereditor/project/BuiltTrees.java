@@ -19,40 +19,31 @@ import de.markusfisch.android.shadereditor.tree.OneText.Why;
 import de.markusfisch.android.shadereditor.tree.ShaderTree;
 
 /**
- * The syntax trees of the programs of a build, and what a name in one
- * of their files means in them. A tree is read of the text the engine
- * compiles ({@link CompiledSource}), with the includes in it as the
- * build puts them in, so a name means what it means to the compiler;
- * places go back to the files by the origin of each compiled line.
+ * The syntax trees of the programs of a build, and what a name in one of
+ * their files means in them. A tree is read of the text the engine
+ * compiles ({@link CompiledSource}), includes put in as the build puts
+ * them, so a name means what it means to the compiler; places go back to
+ * the files by the origin of each compiled line. A file compiled by
+ * several programs, or included more than once, is read in each place
+ * and the answers are put together.
  *
- * A file that several programs compile, or that is included more than
- * once, is read in each place; the answers are put together.
+ * The compiled text has one space for each character a compiler cannot
+ * read, also for one the editor counts as two (a surrogate pair);
+ * columns are counted over here, in both directions.
  *
- * The compiled text has one space for each character a compiler
- * cannot read, also for one the editor counts as two (a surrogate
- * pair); columns are counted over here, in both directions.
- *
- * The trees are those of the build of the texts as they are. A
- * temporary build, as tuning makes one, has uniforms the engine adds
- * that this text lacks: it is not what to read here.
- *
- * Once read, the trees of a build may be asked for the lines that are
- * not compiled ({@link #off}) on any thread.
+ * A temporary build, as tuning makes one, has uniforms the engine adds
+ * that this text lacks: it is not what to read here. Once read, the
+ * trees may be asked for {@link #off} on any thread.
  */
 public final class BuiltTrees implements BuiltLines {
-	/**
-	 * Where the trees of a build place an error its driver reported, or
-	 * the ';' its engine showed missing; null for one of another build.
-	 */
+	// Where the trees place an error its driver reported, or the ';' its
+	// engine showed missing; null for one of another build.
 	public interface Located {
 		Place at(ProjectDiagnostic error);
 	}
 
-	/**
-	 * A name in a file: its 0-based line, where it starts and ends in
-	 * it, and the line as it is written; file is null for a text
-	 * without a folder.
-	 */
+	// line is 0-based, code is the line as written; file is null for a text
+	// without a folder.
 	public record Place(ProjectPath file, int line, int start, int end,
 			String code) {
 		String spelled() {
@@ -61,11 +52,8 @@ public final class BuiltTrees implements BuiltLines {
 	}
 
 
-	/**
-	 * What a name means, as {@link OneText.Definition} says it in the
-	 * programs that compile it; with why UNREAD, unread is the file that
-	 * cannot be read.
-	 */
+	// As OneText.Definition says it in the programs that compile it; with
+	// why UNREAD, unread is the file that cannot be read.
 	public record Definition(List<Place> places, Why why, boolean guess,
 			boolean orLanguage, ProjectPath unread) {
 		public Definition(List<Place> places, Why why, boolean guess,
@@ -80,25 +68,23 @@ public final class BuiltTrees implements BuiltLines {
 		}
 	}
 
-	// The compiled lines of a program that are surely not compiled, where
-	// its first error is (ShaderTree.firstError), the token a ';' is
-	// missing behind (ShaderTree.missingSemicolon), and what it declares,
-	// read when first asked for.
+	// The compiled lines that are surely not compiled, where the first error
+	// is (ShaderTree.firstError), the token a ';' is missing behind
+	// (ShaderTree.missingSemicolon), and what it declares, read when first
+	// asked for.
 	record Program(RenderPlan.Program plan, CompiledSource compiled,
 			ShaderTree tree, int[] lineStarts, BitSet off, int[] error,
 			int[] semicolon, AtomicReference<Map<Place, Knowledge.Symbol>> outline)
 			implements OneText.Placed<Place> {
-		// Compiled line n as it is written in its file. The engine's
-		// own lines stand behind the head.
+		// The engine's own lines stand behind the head.
 		String written(int n) {
 			int generated = compiled.sourceMap().lines().size() -
 					plan.lines().size();
 			return plan.lines().get(n < plan.head() ? n : n - generated);
 		}
 
-		// Where the name from start to end of the compiled text is
-		// written in its file, of one that goes on behind a backslash
-		// the part in its first line; null in a line the engine wrote.
+		// Of a name that goes on behind a backslash, the part in its first line;
+		// null in a line the engine wrote.
 		@Override
 		public Place place(int start, int end) {
 			int n = Arrays.binarySearch(lineStarts, start);
@@ -115,12 +101,11 @@ public final class BuiltTrees implements BuiltLines {
 							lineStarts[n]), written);
 		}
 
-		// What it declares outside of functions and its macros, by where
-		// each name is written, in the order of its text, but those of
-		// lines the engine wrote; the offsets of a symbol are of the
-		// compiled text. Its detail and comment are as written, where the
-		// compiled text has spaces; and of a file's comments none goes
-		// to a declaration of the file that includes it.
+		// What it declares outside of functions and its macros, by where each
+		// name is written, in text order, but those of lines the engine wrote;
+		// symbol offsets are of the compiled text. Detail and comment are as
+		// written, where the compiled text has spaces; and no comment of a file
+		// goes to a declaration of the file that includes it.
 		Map<Place, Knowledge.Symbol> declared() {
 			Map<Place, Knowledge.Symbol> found = outline.get();
 			if (found != null) {
@@ -156,8 +141,8 @@ public final class BuiltTrees implements BuiltLines {
 			return found;
 		}
 
-		// Of a program that is not whole, read while the shader cannot
-		// be put together, a name may be declared in what it lacks.
+		// Of a program that is not whole, read while the shader cannot be put
+		// together, a name may be declared in what it lacks.
 		@Override
 		public Why undeclared() {
 			ProjectPath lacks = plan.lacks();
@@ -173,29 +158,23 @@ public final class BuiltTrees implements BuiltLines {
 	}
 
 	/**
-	 * Read the programs of plan. before, if not null, are the trees of
-	 * an earlier build: what an edit did not reach is taken from them.
-	 * Trees that are read again from others are used by one thread at
-	 * a time. A program that did not change is kept as plan has it,
-	 * which whoever has plan holds.
+	 * before, if not null, are the trees of an earlier build: what an edit
+	 * did not reach is taken from them. Trees read again from others are
+	 * used by one thread at a time. A program that did not change is kept as
+	 * plan has it, which whoever has plan holds.
 	 */
 	public static BuiltTrees of(RenderPlan plan, BuiltTrees before) {
 		return of(plan.programs(), before, true);
 	}
 
-	/**
-	 * As {@link #of(RenderPlan, BuiltTrees)}, of programs; one that did
-	 * not change is kept as before has it.
-	 */
+	// One that did not change is kept as before has it.
 	public static BuiltTrees of(List<RenderPlan.Program> programs,
 			BuiltTrees before) {
 		return of(programs, before, false);
 	}
 
-	/**
-	 * As {@link #of(List, BuiltTrees)}; if newer, a program that did not
-	 * change is kept as programs has it, which whoever has programs holds.
-	 */
+	// If newer, one that did not change is kept as programs has it, which
+	// whoever has programs holds.
 	static BuiltTrees of(List<RenderPlan.Program> programs,
 			BuiltTrees before, boolean newer) {
 		BuiltTrees built = new BuiltTrees();
@@ -216,9 +195,8 @@ public final class BuiltTrees implements BuiltLines {
 			CompiledSource compiled = CompiledSource.of(program.lines(),
 					program.head(), program.sourceMap());
 			String text = compiled.text();
-			// A text that did not change keeps its tree as it is; not
-			// what it declares, whose files, lines and comments the
-			// compiled text does not hold.
+			// A text that did not change keeps its tree; not what it declares,
+			// whose files, lines and comments the compiled text does not hold.
 			boolean same = old != null && old.compiled.text().equals(text);
 			ShaderTree tree = same ? old.tree : old == null
 					? ShaderTree.read(text) : old.tree.edit(text);
@@ -232,10 +210,7 @@ public final class BuiltTrees implements BuiltLines {
 		return built;
 	}
 
-	/**
-	 * Return what these trees tell of the lines, without the trees, so
-	 * that what keeps it does not keep them.
-	 */
+	// Without the trees, so that what keeps it does not keep them.
 	public BuiltLines lines() {
 		BuiltTrees lines = new BuiltTrees();
 		for (Program program : programs) {
@@ -247,11 +222,10 @@ public final class BuiltTrees implements BuiltLines {
 	}
 
 	/**
-	 * Return the 0-based lines of file that no program compiles on OpenGL
-	 * ES glesVersion, in order; none for a file that is included, as
-	 * another shader may include it with other macros, or that is not
-	 * compiled. A program the engine refuses before compiling it, as one
-	 * of GLSL ES 3.00 on OpenGL ES 2.0, was not compiled.
+	 * In order; none for a file that is included, as another shader may
+	 * include it with other macros, or that is not compiled. A program the
+	 * engine refuses before compiling, as GLSL ES 3.00 on OpenGL ES 2.0, was
+	 * not compiled.
 	 */
 	@Override
 	public List<Integer> off(ProjectPath file, int glesVersion) {
@@ -286,16 +260,13 @@ public final class BuiltTrees implements BuiltLines {
 	}
 
 	/**
-	 * Return where the trees place the error a driver reported on a
-	 * 1-based line of file, or for semicolon, the token the engine
-	 * showed a ';' missing behind on that line: the first ERROR or
-	 * MISSING node, or the token before the MISSING ';' it is, of every
-	 * program that compiles the line on OpenGL ES glesVersion, if it is
-	 * the same in all and written in file at or before the line; else
-	 * null, as the driver may have refused what no tree can see. Where
-	 * the line is surely off, a program does not compile it; one that
-	 * compiles it twice, as a file included twice, cannot tell which of
-	 * the two the driver meant.
+	 * Where the trees place the error a driver reported on a 1-based line,
+	 * or for semicolon, the token the engine showed a ';' missing behind:
+	 * the first ERROR or MISSING node, or the token before the MISSING ';',
+	 * of every program that compiles the line, if it is the same in all and
+	 * written in file at or before the line; else null, as the driver may
+	 * have refused what no tree can see. A program that compiles the line
+	 * twice, as a file included twice, cannot tell which the driver meant.
 	 */
 	@Override
 	public Place located(ProjectPath file, int line, int glesVersion,
@@ -341,7 +312,6 @@ public final class BuiltTrees implements BuiltLines {
 		return found;
 	}
 
-	/** Whether a program compiles a line of file. */
 	public boolean compiles(ProjectPath file) {
 		for (Program program : programs) {
 			for (SourceLocation origin : program.compiled.sourceMap().lines()) {
@@ -365,8 +335,8 @@ public final class BuiltTrees implements BuiltLines {
 						column > program.written(n).length()) {
 					continue;
 				}
-				// A line that ends in what a compiler cannot read is
-				// compiled without it.
+				// A line that ends in what a compiler cannot read is compiled without
+				// it.
 				int at = program.written(n).codePointCount(0, column);
 				if (at > program.lineStarts[n + 1] - 1 - program.lineStarts[n]) {
 					continue;
@@ -378,17 +348,10 @@ public final class BuiltTrees implements BuiltLines {
 	}
 
 	/**
-	 * What Uses tells of the places of a word, and what a rename of the
-	 * name at one of them changes.
-	 *
-	 * @param meanings what the name written at each place means, in
-	 *                 order; null for one that tells nothing, as a word
-	 *                 of #extension
-	 * @param renamed  the places a rename changes, by index; none where
-	 *                 it is refused
-	 * @param refused  why none, else null
-	 * @param files    those of what a rename changes, and of the place
-	 *                 asked
+	 * meanings: what the name at each place means, in order; null for one
+	 * that tells nothing, as a word of #extension. renamed: the places a
+	 * rename changes, by index; none where it is refused, and refused says
+	 * why. files: those a rename changes, and that of the place asked.
 	 */
 	public record Uses(List<Definition> meanings, Set<Integer> renamed,
 			Refusal refused, Set<ProjectPath> files) {
@@ -398,17 +361,14 @@ public final class BuiltTrees implements BuiltLines {
 		}
 	}
 
-	/** Why a rename changes nothing, and the 0-based line that says it. */
+	// line is 0-based.
 	public record Refusal(Refused why, ProjectPath file, int line) {
 	}
 
 	/**
-	 * What the names written at places mean in the programs of builds,
-	 * and what a rename of the name at places[anchor] changes, as
-	 * {@link OneText#uses(List, OneText.Places, List, int, Set)} says it
-	 * of the programs' texts. A place no program compiles is
-	 * NOT_COMPILED; a name in a line the engine wrote is not written as
-	 * one name.
+	 * As {@link OneText#uses(List, OneText.Places, List, int, Set)} says it
+	 * of the programs' texts. A place no program compiles is NOT_COMPILED;
+	 * a name in a line the engine wrote is not written as one name.
 	 */
 	public static Uses uses(List<BuiltTrees> builds, List<Place> places,
 			int anchor, Set<String> uniforms) {
@@ -451,7 +411,7 @@ public final class BuiltTrees implements BuiltLines {
 				refused.at().line), files);
 	}
 
-	// Where each line of a text starts, and the text's length last.
+	// The text's length last.
 	private static int[] lineStarts(String text) {
 		int[] starts = new int[16];
 		int lines = 1;

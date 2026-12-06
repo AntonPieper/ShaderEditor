@@ -27,18 +27,15 @@ import de.markusfisch.android.shadereditor.project.ProjectStore;
  * project saves. A line that no longer names the file is left as it is.
  */
 final class RenameReferences {
-	/**
-	 * A rename and the lines it changed, one action: Undo in any of
-	 * those files asks it, and it takes back all of itself or nothing.
-	 */
+	// One action: Undo in any of those files takes back all of it or
+	// nothing.
 	static final class Rename implements Document.Link {
-		// The documents changed, with their files when they changed.
+		// With their files when they changed.
 		final Map<Document, ProjectPath> changed = new LinkedHashMap<>();
 		final String key;
 		final OpenProject project;
 		final ProjectPath from;
 		final ProjectPath to;
-		// Whether it is being taken back.
 		boolean taking;
 
 		Rename(@NonNull String key, @NonNull OpenProject project,
@@ -53,10 +50,7 @@ final class RenameReferences {
 	private RenameReferences() {
 	}
 
-	/**
-	 * Return what the rename dialog's check box says of references, or
-	 * null when there are none.
-	 */
+	// Null when there are none.
 	@Nullable
 	static CharSequence sentence(@NonNull Context context,
 			@NonNull List<HostDirectives.Reference> references) {
@@ -72,10 +66,7 @@ final class RenameReferences {
 				String.join(", ", lines));
 	}
 
-	/**
-	 * Make references, lines that named from, name to; from was renamed
-	 * to to already.
-	 */
+	// from was renamed to to already.
 	static void change(@NonNull OpenProject project,
 			@NonNull List<HostDirectives.Reference> references,
 			@NonNull ProjectPath from, @NonNull ProjectPath to,
@@ -108,11 +99,8 @@ final class RenameReferences {
 		}
 	}
 
-	/**
-	 * Make the lines, from 1, of document, the text of file, that name
-	 * from name to, as one step, of link when it is not null; return
-	 * how many changed.
-	 */
+	// lines from 1; one step, of link when it is not null. Returns how many
+	// changed.
 	static int change(@NonNull Document document, @NonNull ProjectPath file,
 			@NonNull List<Integer> lines, @NonNull ProjectPath from,
 			@NonNull ProjectPath to, @Nullable Document.Link link) {
