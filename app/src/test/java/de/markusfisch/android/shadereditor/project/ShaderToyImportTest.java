@@ -12,6 +12,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import de.markusfisch.android.shadereditor.project.HostDirective.Filter;
 import de.markusfisch.android.shadereditor.project.HostDirective.Format;
@@ -165,6 +166,33 @@ public class ShaderToyImportTest {
 		assertTrue(main, main.indexOf("#define time shaderToyOwn_time\n") <
 				main.indexOf("#include \"common.glsl\""));
 		assertEquals(List.of(), prepare(converted).diagnostics());
+	}
+
+	// A preset picture fetched through the API is an image the pass
+	// reads from the folder, and the project still prepares clean.
+	@Test
+	public void aFetchedPictureIsAnImageOfTheFolder() {
+		ShaderToyProject.Converted converted = ShaderToyProject.ofJson(
+				Fixtures.text("media.json"), Set.of("/media/a/stone.jpg"),
+				true);
+		MemoryProjectFiles files = new MemoryProjectFiles();
+		for (Map.Entry<String, String> file : converted.files().entrySet()) {
+			files.put(file.getKey(), file.getValue());
+		}
+		files.put(ShaderToyProject.file("/media/a/stone.jpg"),
+				new byte[]{(byte) 0xff, (byte) 0xd8, (byte) 0xff, 0});
+		Preparation preparation = Preparation.prepare(files, MAIN,
+				ProjectLimits.DEFAULT, BuiltinNames.ALL);
+		assertEquals(List.of(), preparation.diagnostics());
+		RenderPlan.Pass main = preparation.plan().passes().get(
+				preparation.plan().passes().size() - 1);
+		List<String> images = new ArrayList<>();
+		for (RenderPlan.Input input : main.inputs()) {
+			if (input.source().kind() == RenderPlan.Source.Kind.IMAGE) {
+				images.add(input.uniform() + " " + input.source().image());
+			}
+		}
+		assertEquals(List.of("iChannel0 media/stone.jpg"), images);
 	}
 
 	private static Preparation prepare(ShaderToyProject.Converted converted) {

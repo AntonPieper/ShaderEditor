@@ -77,9 +77,11 @@ final class ShaderToyReadme {
 	 * @param buffers whether a file is a buffer
 	 * @param licence the licence the code states, see {@link #licence},
 	 *                or null
+	 * @param api     whether it came through the API
 	 */
 	static String text(ShaderToyShader shader, Map<String, String> files,
-			boolean buffers, String licence, List<String> warnings) {
+			boolean buffers, String licence, boolean api,
+			List<String> warnings) {
 		String name = shader.name() != null &&
 				!shader.name().trim().isEmpty()
 				? ShaderToyHeader.line(shader.name())
@@ -98,6 +100,9 @@ final class ShaderToyReadme {
 					.append(" ShaderToy")
 					.append(link != null ? ": " + link : "")
 					.append("\n\n");
+		}
+		if (api) {
+			sb.append("Opened through the Shadertoy.com API.\n\n");
 		}
 		sb.append("This shader is its author's work. ");
 		if (licence != null) {

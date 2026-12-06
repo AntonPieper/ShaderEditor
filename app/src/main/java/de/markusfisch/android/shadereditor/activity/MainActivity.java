@@ -693,6 +693,11 @@ public class MainActivity extends AppCompatActivity {
 			public void onMoveLibraryAgain() {
 				screen.moveLibraryAgain();
 			}
+
+			@Override
+			public void onOpenShaderToy() {
+				screen.openShaderToy();
+			}
 		};
 	}
 
