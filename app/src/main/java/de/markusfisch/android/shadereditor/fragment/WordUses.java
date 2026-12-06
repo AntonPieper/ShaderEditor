@@ -300,7 +300,9 @@ final class WordUses {
 		UsesSheet shown = sheet;
 		if (shown == null) {
 			return;
-		} else if (links == null) {
+		}
+		shown.searching(word);
+		if (links == null) {
 			int ask = ++asked;
 			host.whenAnalysed(analysis -> findOne(ask, shown, analysis));
 			return;
