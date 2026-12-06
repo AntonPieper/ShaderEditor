@@ -141,7 +141,9 @@ public class UniformValuesAsUpstreamTest {
 					new float[]{clock.year, clock.month, clock.day}, 0f);
 		}
 		float whole = clock.hour * 3600f + clock.minute * 60f + clock.second;
-		assertTrue(secondOfDay - whole >= 0f && secondOfDay - whole < 1f);
+		// Up to 1: late in the day a float is 1/128 s apart, so a
+		// fraction of .996 or more rounds to the next whole second.
+		assertTrue(secondOfDay - whole >= 0f && secondOfDay - whole <= 1f);
 		long now = asked + SECOND * 3 / 4;
 		clock.update(now);
 		var date = write(UniformTable.get("date"), null, clock);
