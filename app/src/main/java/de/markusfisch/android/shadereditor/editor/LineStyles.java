@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.editor;
 
 import java.util.Arrays;
+import java.util.BitSet;
 
 import de.markusfisch.android.shadereditor.syntax.LexedLine;
 import de.markusfisch.android.shadereditor.syntax.LineTokens;
@@ -12,7 +13,9 @@ import de.markusfisch.android.shadereditor.syntax.Syntax;
 // for every line in one byte. An edit tokenizes the changed lines and the lines
 // below whose end state changed, up to budget lines, or as far as the shown
 // lines and budget more; the lines below that are stale until a continuation,
-// which may run on any thread, delivers their states.
+// which may run on any thread, delivers their states. The lines a compiler
+// leaves out are dimmed as a reading of the whole text, which may also run on
+// any thread, found them.
 public final class LineStyles {
 	// How many changes a continuation may lag behind and still be used.
 	private static final int MAX_LAG = 64;
@@ -20,11 +23,13 @@ public final class LineStyles {
 	private static final int ADOPT = 4096;
 	private static final int CACHE = 256;
 	private static final int BREAK_FOLLOWS = 0x100;
+	private static final int DIMMED = 0x200;
 	private static final Style[] STYLES = Style.values();
 
 	private final LineTokens tokens = new LineTokens();
 	private final int[] changedLines = new int[MAX_LAG];
 	private final Runs[] cache = new Runs[CACHE];
+	private final DimmedLines dimmed = new DimmedLines();
 	private final Document document;
 	private final Syntax syntax;
 	private final int budget;
@@ -55,6 +60,8 @@ public final class LineStyles {
 	private boolean walkPending;
 	private int shownFrom;
 	private int shownTo;
+	// The revision the dimmed lines were read for.
+	private int read = -1;
 
 	// budget: the lines on screen and a margin. The first budget lines are
 	// tokenized now, the rest by continuations.
@@ -88,10 +95,12 @@ public final class LineStyles {
 		return Math.min(to, lines) > staleFrom && walk();
 	}
 
-	// A stale line has the colours of its old start state.
+	// A stale line has the colours of its old start state; a dimmed line is
+	// one run in the colour of comments.
 	public Runs runs(int n) {
 		String line = document.text().line(n);
-		int key = startState(n) | (n < lines - 1 ? BREAK_FOLLOWS : 0);
+		int key = startState(n) | (n < lines - 1 ? BREAK_FOLLOWS : 0) |
+				(dimmed.isOff(n) ? DIMMED : 0);
 		int slot = (System.identityHashCode(line) * 31 + key) & (CACHE - 1);
 		Runs runs = cache[slot];
 		if (runs == null || runs.line.text() != line || runs.key != key) {
@@ -129,6 +138,24 @@ public final class LineStyles {
 		return staleFrom < end;
 	}
 
+	// To be run on any thread and handed to apply; null if the dimmed lines
+	// are those of the current text.
+	public Reading reading() {
+		return read != document.revision()
+				? new Reading(syntax, document.text(), document.revision())
+				: null;
+	}
+
+	// Dims the lines reading found, if the text is still the one it read.
+	public boolean apply(Reading reading) {
+		if (reading.revision != document.revision()) {
+			return false;
+		}
+		dimmed.set(reading.off);
+		read = reading.revision;
+		return true;
+	}
+
 	int staleFrom() {
 		return staleFrom;
 	}
@@ -144,6 +171,12 @@ public final class LineStyles {
 		int last = first + inserted;
 		int oldEnd = get(first + removed);
 		changedLines[document.revision() % MAX_LAG] = first;
+		dimmed.move(first, first + removed, inserted - removed);
+		if (read == document.revision() - 1 &&
+				!DimmedLines.mayChange(before, first, first + removed) &&
+				!DimmedLines.mayChange(document.text(), first, last)) {
+			read = document.revision();
+		}
 		replace(first, removed + 1, inserted + 1);
 		// Until they are tokenized, the new lines pass on what the old
 		// ones did, so the lines below them keep their colours.
@@ -211,6 +244,11 @@ public final class LineStyles {
 				runs[size++] = end;
 				runs[size++] = style.ordinal();
 			}
+		}
+		if ((key & DIMMED) != 0 && size > 0) {
+			runs[1] = runs[size - 2];
+			runs[2] = Style.COMMENT.ordinal();
+			size = 3;
 		}
 		return new Runs(lexed, key, Arrays.copyOf(runs, size));
 	}
@@ -316,6 +354,24 @@ public final class LineStyles {
 				states[line - from] = (byte) s;
 			}
 			return new Result(revision, from, state, states);
+		}
+	}
+
+	// Its text is immutable, so it may run on any thread.
+	public static final class Reading {
+		private final Syntax syntax;
+		private final Text text;
+		private final int revision;
+		private BitSet off;
+
+		private Reading(Syntax syntax, Text text, int revision) {
+			this.syntax = syntax;
+			this.text = text;
+			this.revision = revision;
+		}
+
+		public void run() {
+			off = syntax.offLines(text.toString());
 		}
 	}
 

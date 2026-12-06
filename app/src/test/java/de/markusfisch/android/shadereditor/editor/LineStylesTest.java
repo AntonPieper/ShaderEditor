@@ -71,6 +71,41 @@ public class LineStylesTest {
 	}
 
 	@Test
+	public void theLinesACompilerLeavesOutAreDimmed() {
+		Document document = new Document(Text.of(
+				"#ifdef A\nfloat a; // x\n#endif\nfloat b;"));
+		LineStyles styles = new LineStyles(document, GLSL, 30);
+		LineStyles.Reading reading = styles.reading();
+		reading.run();
+		assertTrue(styles.apply(reading));
+		assertNull(styles.reading());
+		LineStyles.Runs runs = styles.runs(1);
+		assertEquals(1, runs.size());
+		assertEquals(Style.COMMENT, runs.style(0));
+		assertEquals(0, runs.start(0));
+		assertEquals(13, runs.end(0));
+		// What the line holds is still read for completion.
+		assertEquals(Style.PRIMITIVE, runs.line().style(0));
+		assertNotEquals(Style.COMMENT, styles.runs(3).style(0));
+		// Code typed among them is dimmed without another reading.
+		type(document, 1, "\nint c;");
+		assertNull(styles.reading());
+		assertEquals(Style.COMMENT, styles.runs(2).style(0));
+		assertNotEquals(Style.COMMENT, styles.runs(4).style(0));
+		// A directive is read again; a reading of an older text is dropped.
+		type(document, 0, "#define A\n");
+		reading = styles.reading();
+		reading.run();
+		type(document, 0, "\n");
+		assertFalse(styles.apply(reading));
+		assertEquals(Style.COMMENT, styles.runs(4).style(0));
+		reading = styles.reading();
+		reading.run();
+		assertTrue(styles.apply(reading));
+		assertNotEquals(Style.COMMENT, styles.runs(4).style(0));
+	}
+
+	@Test
 	public void openingACommentAtTheTopIsBoundedByTheBudget()
 			throws IOException {
 		Text text = Text.of(repeat(bundled(true), 50_000));
