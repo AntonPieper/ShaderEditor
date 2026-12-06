@@ -186,6 +186,30 @@ public class TunedPlaceTest {
 		assertEquals(", 0.60);", statement.after());
 	}
 
+	// Review 8, Do 3: the lexer gives ++ as two +, after which a
+	// minus subtracts.
+	@Test
+	public void aMinusAfterPostfixIsAnOperator() {
+		String inc = "x = i++-1;";
+		TunedPlace after = TunedPlace.at(inc, inc.indexOf("1;"));
+		assertNotNull(after);
+		assertEquals(after.start, after.signStart);
+		assertEquals("2", after.text(new BigDecimal("2"), BigDecimal.ONE));
+		String dec = "x = i---1;";
+		TunedPlace minus = TunedPlace.at(dec, dec.indexOf("1;"));
+		assertNotNull(minus);
+		assertEquals(minus.start, minus.signStart);
+		assertEquals("(-2)", minus.text(new BigDecimal("-2"),
+				BigDecimal.ONE));
+		String spaced = "x = a - -1;";
+		TunedPlace sign = TunedPlace.at(spaced, spaced.indexOf("1;"));
+		assertNotNull(sign);
+		assertEquals(spaced.lastIndexOf("-"), sign.signStart);
+		assertEquals("(-2)", sign.text(new BigDecimal("-2"),
+				BigDecimal.ONE));
+		assertEquals("2", sign.text(new BigDecimal("2"), BigDecimal.ONE));
+	}
+
 	// Review 3, L7: the minus that begins a #define's body is the
 	// value's sign; a comment may stand between # and define.
 	@Test

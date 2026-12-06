@@ -173,6 +173,10 @@ public final class TunedPlace {
 		return joined && !written.startsWith("-") ? " " + written : written;
 	}
 
+	boolean joined() {
+		return joined;
+	}
+
 	private static boolean isLineEnd(char c) {
 		return c == '\n' || c == '\r';
 	}
@@ -269,10 +273,13 @@ public final class TunedPlace {
 		}
 		Style style = tokens.style(index - 1);
 		String token = token(text, tokens, index - 1);
+		// The lexer gives ++ and -- as two tokens; i++-1 subtracts.
+		boolean postfix = index > 1 && token.matches("[+-]") &&
+				token.equals(token(text, tokens, index - 2)) &&
+				tokens.end(index - 2) == tokens.start(index - 1);
 		return BEFORE_SIGN.contains(token) ||
 				(style == Style.OPERATOR && !")".equals(token) &&
-						!"]".equals(token) && !"++".equals(token) &&
-						!"--".equals(token)) ||
+						!"]".equals(token) && !postfix) ||
 				style == Style.CONTROL_FLOW || style == Style.KEYWORD;
 	}
 
