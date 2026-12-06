@@ -19,9 +19,7 @@ import de.markusfisch.android.shadereditor.graphics.BitmapEditor;
 import de.markusfisch.android.shadereditor.project.HostDirective.Format;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.RenderPlan.Sampling;
-import de.markusfisch.android.shadereditor.project.SourceLocation;
 import de.markusfisch.android.shadereditor.project.SourceMap;
-import de.markusfisch.android.shadereditor.tree.ShaderTree;
 
 // Every GL call the engine makes, so that tests can drive the engine
 // with a device of their own.
@@ -43,6 +41,8 @@ class GlDevice {
 	private int maxCubemapSize;
 	// Names by EmptyTexture, 0 where the context has none.
 	private final int[] empties = new int[EmptyTexture.values().length];
+	@Nullable
+	private volatile CompileHint hint;
 
 	private record ShaderCompileResult(
 			@Nullable GlShader shader,
@@ -479,6 +479,11 @@ class GlDevice {
 				: 0;
 	}
 
+	// Any thread: what more a fragment shader that did not compile says.
+	void setCompileHint(@Nullable CompileHint hint) {
+		this.hint = hint;
+	}
+
 	@NonNull
 	GlProgramBuildResult createProgram(
 			@NonNull String vertexSource,
@@ -670,11 +675,17 @@ class GlDevice {
 			String log = GLES20.glGetShaderInfoLog(shaderId);
 			GLES20.glDeleteShader(shaderId);
 			List<ProjectDiagnostic> infoLog = DriverLog.parse(log, sourceMap);
-			if (type == GLES20.GL_FRAGMENT_SHADER && sourceMap != null) {
-				ProjectDiagnostic missing = missingSemicolon(log, source,
-						sourceMap);
-				if (missing != null) {
-					infoLog.add(1, missing);
+			var hint = this.hint;
+			if (type == GLES20.GL_FRAGMENT_SHADER && sourceMap != null &&
+					hint != null) {
+				ProjectDiagnostic first = DriverLog.firstError(
+						DriverLog.parse(log, null));
+				ProjectDiagnostic more = first != null
+						? hint.explain(source, sourceMap, first.line(),
+								this::firstErrorLine)
+						: null;
+				if (more != null) {
+					infoLog.add(1, more);
 				}
 			}
 			return new ShaderCompileResult(null, infoLog);
@@ -685,40 +696,16 @@ class GlDevice {
 				java.util.Collections.emptyList());
 	}
 
-	// A ';' that a trial compile shows missing before the first error,
-	// where the syntax tree's first node is a MISSING ';'. Not in a line
-	// that is compiled twice, as of a file included twice: the trial
-	// puts it in one, and an edit of the file in both.
-	@Nullable
-	private ProjectDiagnostic missingSemicolon(@NonNull String log,
-			@NonNull String source, @NonNull SourceMap sourceMap) {
-		ProjectDiagnostic first = DriverLog.firstError(
-				DriverLog.parse(log, null));
-		int[] token = first != null
-				? ShaderTree.read(source).missingSemicolon()
-				: null;
-		int place = token != null ? token[1] : 0;
-		int line = source.substring(0, place).split("\n", -1).length;
-		SourceLocation at = sourceMap.locate(line);
-		int copies = 0;
-		for (SourceLocation compiled : sourceMap.lines()) {
-			copies += at != null && !at.isGenerated() &&
-					at.file().equals(compiled.file()) &&
-					at.line() == compiled.line() ? 1 : 0;
-		}
-		if (token == null || line > first.line() || copies != 1) {
-			return null;
-		}
+	// CompileHint.Trial: compiles text as a fragment shader.
+	private int firstErrorLine(@NonNull String text) {
 		ShaderCompileResult trial = compileShader(GLES20.GL_FRAGMENT_SHADER,
-				source.substring(0, place) + ";" + source.substring(place),
-				null);
+				text, null);
 		deleteShader(trial.shader);
+		if (trial.shader != null) {
+			return Integer.MAX_VALUE;
+		}
 		ProjectDiagnostic error = DriverLog.firstError(trial.infoLog);
-		return trial.shader != null ||
-				(error != null && error.line() > first.line())
-				? ProjectDiagnostic.missingSemicolon(at.file(), at.line(),
-						source.substring(token[0], place))
-				: null;
+		return error != null ? error.line() : 0;
 	}
 
 	private void deleteShader(@Nullable GlShader shader) {
