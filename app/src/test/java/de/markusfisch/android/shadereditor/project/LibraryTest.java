@@ -117,7 +117,7 @@ public class LibraryTest {
 					from.getName() + " -> " + to.getName());
 
 			LibraryMove.Result result = library(root).move(database(),
-					"Untitled", new LibraryMove.Chosen(0, 0), null,
+					"Untitled", new LibraryMove.Chosen(0, 0), null, null,
 					relocation);
 			// Not skipped by the note of the library that was put aside.
 			assertNull("point " + point, result.problem());
@@ -187,7 +187,7 @@ public class LibraryTest {
 		List<String> relocated = new ArrayList<>();
 
 		LibraryMove.Result result = library.move(database(), "Untitled",
-				new LibraryMove.Chosen(0, 0), null, (from, to) ->
+				new LibraryMove.Chosen(0, 0), null, null, (from, to) ->
 						relocated.add(from.getName() + " -> " + to.getName()));
 		assertNull(result.problem());
 		assertEquals(2, result.moved().size());
@@ -304,7 +304,7 @@ public class LibraryTest {
 		assertTrue(new File(temp.getRoot(), "files/library-redo").isFile());
 		assertEquals("a redo of the move is not finished: what was open " +
 				"of the library cannot follow it", library.move(database(),
-				"Untitled", new LibraryMove.Chosen(0, 0), null,
+				"Untitled", new LibraryMove.Chosen(0, 0), null, null,
 				(from, to) -> false).problem());
 		assertNull(library.finishRedo((from, to) -> true));
 		assertEquals(2, move(library, 0).moved().size());
@@ -601,7 +601,7 @@ public class LibraryTest {
 
 	private static LibraryMove.Result move(Library library, long template) {
 		return library.move(database(), "Untitled",
-				new LibraryMove.Chosen(template, 0), null, null);
+				new LibraryMove.Chosen(template, 0), null, null, null);
 	}
 
 	// An example or shared text: a file of the root, its texture in

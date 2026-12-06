@@ -453,7 +453,7 @@ public class PreferencesFragment
 					new LibraryMove.Chosen(
 							ShaderEditorApp.preferences.getDefaultNewShader(),
 							ShaderEditorApp.preferences.getLastOpenedShader()),
-					result -> {
+					null, result -> {
 						String told = LibraryStart.describe(app,
 								result.problem(), result.moved());
 						String shown = told != null ? told : imported;
