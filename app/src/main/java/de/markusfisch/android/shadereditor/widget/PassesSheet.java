@@ -348,6 +348,8 @@ public final class PassesSheet {
 	// Whether the rail shows only the selected row's lines, so that
 	// another selection lays the rows out again.
 	private boolean collapsed;
+	// What the rows show, which keep up only while the sheet is open.
+	private State listedState = State.CLOSED;
 	@Nullable
 	private Object hearing;
 	@Nullable
@@ -779,19 +781,34 @@ public final class PassesSheet {
 			Object token = state.open ? new Object() : null;
 			watching = token;
 			view.watchPasses(token == null ? null : new ShaderEngine.PassWatcher() {
+				// Last round's pixels and pictures; a picture that did
+				// not change is not made or shown again.
+				private final Map<ProjectPath, int[]> pixels = new HashMap<>();
+				private Map<ProjectPath, Bitmap> last = Map.of();
+
 				@Override
 				public void onPictures(@NonNull List<PassPicture> pictures) {
 					// Copied before this returns, off the main thread:
 					// the next round fills the pictures again.
 					var bitmaps = new HashMap<ProjectPath, Bitmap>();
 					for (var picture : pictures) {
-						bitmaps.put(picture.file(), opaque(picture));
-					}
-					handler.post(() -> {
-						if (watching == token) {
-							set(state.withPictures(bitmaps));
+						int[] argb = opaque(picture);
+						Bitmap bitmap = last.get(picture.file());
+						if (!Arrays.equals(argb, pixels.put(picture.file(), argb)) ||
+								bitmap == null) {
+							bitmap = Bitmap.createBitmap(argb, picture.width(),
+									picture.height(), Bitmap.Config.ARGB_8888);
 						}
-					});
+						bitmaps.put(picture.file(), bitmap);
+					}
+					if (!bitmaps.equals(last)) {
+						last = bitmaps;
+						handler.post(() -> {
+							if (watching == token) {
+								set(state.withPictures(bitmaps));
+							}
+						});
+					}
 				}
 
 				@Override
@@ -875,17 +892,23 @@ public final class PassesSheet {
 		step.setEnabled(runs && state.paused);
 		// Where Step is: only while paused, where it changes.
 		frame.setVisibility(runs && state.paused ? View.VISIBLE : View.GONE);
-		frame.setText(activity.getString(R.string.passes_frame, state.frame));
+		// Set even while hidden, a new text would lay the sheet out.
+		if (runs && state.paused) {
+			frame.setText(activity.getString(R.string.passes_frame, state.frame));
+		}
 		restart.setEnabled(runs);
 		limit.setEnabled(runs);
-		// Filled while the shader is throttled, outlined otherwise.
-		limit.setChipBackgroundColor(ColorStateList.valueOf(state.limit > 0
-				? MaterialColors.getColor(limit,
-						com.google.android.material.R.attr.colorSecondaryContainer)
-				: Color.TRANSPARENT));
-		limit.setText(state.limit > 0
-				? activity.getString(R.string.passes_limit, state.limit)
-				: activity.getString(R.string.passes_no_limit));
+		// A new text lays the sheet out again.
+		if (state.limit != was.limit || was == state) {
+			// Filled while the shader is throttled, outlined otherwise.
+			limit.setChipBackgroundColor(ColorStateList.valueOf(state.limit > 0
+					? MaterialColors.getColor(limit,
+							com.google.android.material.R.attr.colorSecondaryContainer)
+					: Color.TRANSPARENT));
+			limit.setText(state.limit > 0
+					? activity.getString(R.string.passes_limit, state.limit)
+					: activity.getString(R.string.passes_no_limit));
+		}
 		for (int i = 0; i < qualities.length; ++i) {
 			qualities[i].setChecked(qualityValues[i] == state.quality);
 		}
@@ -915,8 +938,14 @@ public final class PassesSheet {
 		if (state.shown != was.shown || state.paused != was.paused) {
 			ui.setPicture(state.shown != null, state.paused);
 		}
-		boolean selected = !Objects.equals(state.shown, was.shown);
-		if (!state.passes.equals(was.passes) || (selected && collapsed)) {
+		if (!state.open) {
+			return;
+		}
+		State seen = listedState;
+		listedState = state;
+		boolean selected = !Objects.equals(state.shown, seen.shown);
+		boolean built = !state.passes.sameGraph(seen.passes) || (selected && collapsed);
+		if (built) {
 			renderRows();
 			renderFacts();
 		} else if (selected) {
@@ -929,14 +958,17 @@ public final class PassesSheet {
 			renderSelection();
 			renderReads();
 			renderFacts();
-		} else if (state.facts != was.facts || state.paused != was.paused ||
-				state.problems != was.problems ||
-				state.fit != was.fit) {
+		} else if (state.passes != seen.passes || state.facts != seen.facts ||
+				state.paused != seen.paused ||
+				state.problems != seen.problems || state.fit != seen.fit) {
 			renderFacts();
 		}
 		var rows = state.passes.rows();
 		for (int i = 0; i < rows.size() && i < list.getChildCount(); ++i) {
 			Bitmap picture = state.pictures.get(rows.get(i).file());
+			if (!built && picture == seen.pictures.get(rows.get(i).file())) {
+				continue;
+			}
 			ImageView image = list.getChildAt(i).findViewById(R.id.pass_picture);
 			if (picture != null) {
 				image.setImageBitmap(picture);
@@ -991,9 +1023,6 @@ public final class PassesSheet {
 				picture.getLayoutParams().height = size;
 			}
 			var file = row.file();
-			var sizeLine = row.sizeLine();
-			view.findViewById(R.id.pass_size).setOnClickListener(v ->
-					openSizeLine(sizeLine));
 			if (rail.collapsed() && r != selected && !rail.touches(r)) {
 				view.setAlpha(.38f);
 			}
@@ -1195,9 +1224,9 @@ public final class PassesSheet {
 				close();
 				files.open(file, error ? at : 0);
 			});
-			view.findViewById(R.id.pass_size).setVisibility(error
-					? View.GONE
-					: View.VISIBLE);
+			View size = view.findViewById(R.id.pass_size);
+			size.setVisibility(error ? View.GONE : View.VISIBLE);
+			size.setOnClickListener(v -> openSizeLine(row.sizeLine()));
 			boolean fitted = state.fit != null && state.fit.file().equals(file);
 			Chip fit = view.findViewById(R.id.pass_fit);
 			fit.setVisibility(!error && (fitted ||
@@ -1384,17 +1413,16 @@ public final class PassesSheet {
 		}
 	}
 
-	// The picture as the screen shows it, which shows no alpha; a copy,
+	// The picture's pixels as the screen shows them, without alpha; a copy,
 	// as the engine fills its pixels again for the next round.
 	@NonNull
-	private static Bitmap opaque(@NonNull PassPicture picture) {
+	private static int[] opaque(@NonNull PassPicture picture) {
 		int[] argb = Arrays.copyOf(picture.argb(),
 				picture.width() * picture.height());
 		for (int i = 0; i < argb.length; ++i) {
 			argb[i] |= 0xff000000;
 		}
-		return Bitmap.createBitmap(argb, picture.width(), picture.height(),
-				Bitmap.Config.ARGB_8888);
+		return argb;
 	}
 
 	private void spreadQualities(@NonNull ChipGroup row) {
