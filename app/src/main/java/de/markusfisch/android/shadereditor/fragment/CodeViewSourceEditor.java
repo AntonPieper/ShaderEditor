@@ -168,6 +168,9 @@ final class CodeViewSourceEditor implements SourceEditor {
 	private final List<WordUses.Analysed> analysedWaits = new ArrayList<>();
 	@Nullable
 	private final WordDefinition definition;
+	// The Go to sheet shown last, or null.
+	@Nullable
+	private GoToSheet goTo;
 	// The files a file of a folder names, or null.
 	@Nullable
 	private FileLinks links;
@@ -561,11 +564,12 @@ final class CodeViewSourceEditor implements SourceEditor {
 		}
 		Text text = document.text();
 		String file = links != null ? links.file().toString() : "";
-		new GoToSheet(view.getContext(), GoToSheet.outline(
+		goTo = new GoToSheet(view.getContext(), GoToSheet.outline(
 				view.getAnalysis().knowledge(), text, scope,
 				file.substring(0, file.lastIndexOf('/') + 1)), text,
 				ShaderEditorApp.preferences.getFont(),
-				row -> jump(row.file(), row.line() + 1)).show();
+				row -> jump(row.file(), row.line() + 1));
+		goTo.show();
 	}
 
 	// Goes to line, from 1, or where the caret is for 0, of file, a path
@@ -789,6 +793,16 @@ final class CodeViewSourceEditor implements SourceEditor {
 	@Override
 	public void destroy() {
 		view.removeCallbacks(editPaused);
+		// Its sheets go with the screen, once what they show is kept: a
+		// sheet left showing over a rotation leaks the screen.
+		if (uses != null) {
+			uses.close();
+			docs.close();
+			definition.close();
+		}
+		if (goTo != null) {
+			goTo.close();
+		}
 		// A file's document outlives this screen.
 		release();
 	}

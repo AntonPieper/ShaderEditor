@@ -184,6 +184,13 @@ final class WordUses {
 				: null;
 	}
 
+	// The screen goes, after kept(): a sheet left showing would hold it.
+	void close() {
+		if (sheet != null) {
+			sheet.close();
+		}
+	}
+
 	// Once the document it was asked in is shown.
 	void restore(@Nullable Object kept) {
 		if (kept instanceof Kept k) {

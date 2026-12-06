@@ -245,6 +245,15 @@ public final class UsesSheet {
 		dialog.dismiss();
 	}
 
+	/**
+	 * The screen goes: the sheet goes with it, but runs nothing of its
+	 * going, which is for a sheet the user closes.
+	 */
+	public void close() {
+		dialog.setOnDismissListener(null);
+		dialog.dismiss();
+	}
+
 	/** Run when the sheet goes, however it goes. */
 	public void setOnDismiss(@NonNull Runnable gone) {
 		dialog.setOnDismissListener(d -> gone.run());

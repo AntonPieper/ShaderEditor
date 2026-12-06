@@ -153,6 +153,11 @@ public final class GoToSheet {
 		dialog.show();
 	}
 
+	/** The screen goes: the sheet goes with it. */
+	public void close() {
+		dialog.dismiss();
+	}
+
 	// The file's declarations as the programs that compile it see them
 	// where scope tells, else as known tells; then each included file's,
 	// paths in order. A macro that stands for nothing, as an include

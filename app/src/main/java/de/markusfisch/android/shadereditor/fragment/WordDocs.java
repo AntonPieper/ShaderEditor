@@ -102,6 +102,9 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 	// The word to explain once the docs are read.
 	@Nullable
 	private String asked;
+	// The sheet shown last, which the screen closes as it goes.
+	@Nullable
+	private DocsSheet sheet;
 
 	WordDocs(@NonNull View view, @NonNull Host host) {
 		this.view = view;
@@ -392,8 +395,7 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 		WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(view);
 		boolean keyboard = insets != null &&
 				insets.isVisible(WindowInsetsCompat.Type.ime());
-		DocsSheet sheet = new DocsSheet(view.getContext(), content, action,
-				onAction);
+		sheet = new DocsSheet(view.getContext(), content, action, onAction);
 		boolean[] handedOn = {false};
 		Runnable uses = null;
 		Runnable rename = null;
@@ -420,6 +422,12 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 			}
 		});
 		sheet.show();
+	}
+
+	void close() {
+		if (sheet != null) {
+			sheet.close();
+		}
 	}
 
 	void refocus(boolean keyboard) {
