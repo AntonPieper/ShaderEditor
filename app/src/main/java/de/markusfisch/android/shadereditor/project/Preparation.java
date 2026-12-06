@@ -16,19 +16,17 @@ import de.markusfisch.android.shadereditor.project.RenderPlan.Source;
 /**
  * A running shader prepared for rendering. Rendering takes the plan,
  * the editor the diagnostics, and sharing and wallpaper snapshots the
- * dependencies.
+ * files it uses.
  *
  * @param plan         what to render, or null when diagnostics contain
  *                     an error
  * @param diagnostics  problems with file and line
- * @param dependencies every file read, in order, with the revision
- *                     used; a null revision means the file was absent
- *                     or could not be read. Complete also when there is
- *                     no plan.
- * @param uses         the dependencies the running shader is made of,
- *                     in order: its passes, includes and images, not
- *                     the manifest nor a file read only to check that
- *                     the manifest's entry exists
+ * @param uses         the files the running shader is made of, in
+ *                     order, with the revision used: its passes,
+ *                     includes and images, not the manifest nor a file
+ *                     read only to check that the manifest's entry
+ *                     exists; a null revision means the file was absent
+ *                     or could not be read
  * @param files        the content of every file read, by path in the
  *                     order of reading: later stages use these bytes
  *                     and never read a file again
@@ -42,7 +40,6 @@ import de.markusfisch.android.shadereditor.project.RenderPlan.Source;
 public record Preparation(
 		RenderPlan plan,
 		List<ProjectDiagnostic> diagnostics,
-		List<SourceAssembly.Dependency> dependencies,
 		List<SourceAssembly.Dependency> uses,
 		Map<ProjectPath, ProjectFiles.Content> files,
 		Map<ProjectPath, FileRole> roles,
@@ -51,7 +48,6 @@ public record Preparation(
 	public Preparation {
 		references = List.copyOf(references);
 		diagnostics = List.copyOf(diagnostics);
-		dependencies = List.copyOf(dependencies);
 		uses = List.copyOf(uses);
 		files = Collections.unmodifiableMap(new LinkedHashMap<>(files));
 		roles = Collections.unmodifiableMap(new LinkedHashMap<>(roles));
@@ -59,17 +55,15 @@ public record Preparation(
 
 	/** A preparation of no files at all, as for a shader of the database. */
 	public Preparation(RenderPlan plan, List<ProjectDiagnostic> diagnostics,
-			List<SourceAssembly.Dependency> dependencies,
 			List<SourceAssembly.Dependency> uses,
 			Map<ProjectPath, ProjectFiles.Content> files) {
-		this(plan, diagnostics, dependencies, uses, files, Map.of(),
-				List.of(), false);
+		this(plan, diagnostics, uses, files, Map.of(), List.of(), false);
 	}
 
 	/** This preparation, made of a text no document has. */
 	public Preparation asTemporary() {
-		return new Preparation(plan, diagnostics, dependencies, uses, files,
-				roles, references, true);
+		return new Preparation(plan, diagnostics, uses, files, roles,
+				references, true);
 	}
 
 	/**
@@ -109,9 +103,8 @@ public record Preparation(
 		RenderPlan plan = hasErrors(diagnostics)
 				? null
 				: plan(graph, diagnostics);
-		return new Preparation(plan, diagnostics, captured.dependencies(),
-				uses, captured.contents(), roles(graph), references(graph),
-				false);
+		return new Preparation(plan, diagnostics, uses, captured.contents(),
+				roles(graph), references(graph), false);
 	}
 
 	/**
