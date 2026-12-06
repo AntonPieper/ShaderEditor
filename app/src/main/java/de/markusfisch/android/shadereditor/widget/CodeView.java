@@ -1522,7 +1522,8 @@ public class CodeView extends View {
 		CodeAppearance a = appearance;
 		int scrollY = getScrollY();
 		int save = canvas.save();
-		canvas.clipRect(caretClipLeft, scrollY, getScrollX() + getWidth(),
+		canvas.clipRect(caretClipLeft, scrollY,
+				getScrollX() + getWidth() - insets.right,
 				scrollY + getHeight());
 		fill.setColor(a.caretColor);
 		canvas.drawRect(caretX - a.caretWidth / 2, caretTop,
@@ -1539,12 +1540,13 @@ public class CodeView extends View {
 		int lineHeight = a.lineHeight;
 		int scrollX = getScrollX();
 		int scrollY = getScrollY();
-		int right = scrollX + getWidth();
+		// The text keeps out of the insets at the sides.
+		int right = scrollX + getWidth() - insets.right;
 		float textTop = textTop();
 		float textLeft = textLeft(lineCount);
 		float clipLeft = showLineNumbers
 				? scrollX + textLeft - a.padding / 2
-				: scrollX;
+				: scrollX + insets.left;
 		int first = lineAt(scrollY);
 		int last = lineAt(scrollY + getHeight());
 		if (styles != null) {

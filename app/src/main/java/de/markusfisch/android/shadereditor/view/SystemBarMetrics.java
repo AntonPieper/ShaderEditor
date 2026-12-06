@@ -34,6 +34,16 @@ public class SystemBarMetrics {
 	public static void initMainLayout(
 			@NonNull AppCompatActivity activity,
 			@Nullable Rect insets) {
+		initMainLayout(activity, insets,
+				activity.findViewById(R.id.content_frame));
+	}
+
+	// The editor's screen passes no content: its views keep out of the
+	// cutout themselves, so that their backgrounds reach the edge.
+	public static void initMainLayout(
+			@NonNull AppCompatActivity activity,
+			@Nullable Rect insets,
+			@Nullable View content) {
 		// The system bars stay transparent with light icons; the toolbar
 		// and the navbar view draw their backgrounds.
 		EdgeToEdge.enable(activity,
@@ -46,6 +56,7 @@ public class SystemBarMetrics {
 					activity.findViewById(R.id.toolbar),
 					activity.findViewById(R.id.statusbar),
 					activity.findViewById(R.id.navbar),
+					content,
 					insets);
 		}
 	}
@@ -55,17 +66,18 @@ public class SystemBarMetrics {
 			@Nullable final View toolbar,
 			@Nullable final View statusbar,
 			@Nullable final View navbar,
+			@Nullable final View content,
 			@Nullable final Rect windowInsets) {
 		ViewCompat.setOnApplyWindowInsetsListener(mainLayout, (v, insets) -> {
-			// With the camera cutout: in landscape it is at a side,
-			// outside the system bars.
 			Insets bars = insets.getInsets(
 					WindowInsetsCompat.Type.systemBars() |
 							WindowInsetsCompat.Type.displayCutout() |
 							WindowInsetsCompat.Type.ime());
+			Insets cutout = cutoutBesideBars(insets);
 
 			int bottom = bottomInset(v, insets);
-			mainLayout.setPadding(bars.left, 0, bars.right, bottom);
+			mainLayout.setPadding(bars.left - cutout.left, 0,
+					bars.right - cutout.right, bottom);
 			if (windowInsets != null) {
 				windowInsets.set(bars.left, bars.top, bars.right, bottom);
 			}
@@ -73,14 +85,25 @@ public class SystemBarMetrics {
 			// The toolbar lies behind the status bar. It measures its
 			// buttons and text below the padding, so it grows with them.
 			if (toolbar != null) {
-				toolbar.setPadding(toolbar.getPaddingLeft(), bars.top,
-						toolbar.getPaddingRight(), toolbar.getPaddingBottom());
+				toolbar.setPadding(cutout.left, bars.top,
+						cutout.right, toolbar.getPaddingBottom());
 			}
 			// Find, in the toolbar's place, once it was made.
 			View find = mainLayout.findViewById(R.id.find_bar);
 			if (find != null) {
-				find.setPadding(find.getPaddingLeft(), bars.top,
-						find.getPaddingRight(), find.getPaddingBottom());
+				find.setPadding(cutout.left, bars.top,
+						cutout.right, find.getPaddingBottom());
+			}
+			for (View view : new View[]{content,
+					mainLayout.findViewById(R.id.conflict_bar)}) {
+				if (view != null) {
+					view.setPadding(cutout.left, 0, cutout.right, 0);
+				}
+			}
+			// The old drawer, at the start.
+			View drawer = mainLayout.findViewById(R.id.menu_frame);
+			if (drawer != null) {
+				drawer.setPadding(cutout.left, 0, 0, 0);
 			}
 			// Behind the status bar while the toolbar is not there.
 			if (statusbar != null) {
@@ -95,6 +118,20 @@ public class SystemBarMetrics {
 
 			return insets;
 		});
+	}
+
+	/**
+	 * The camera cutout at the sides beyond the system bars: in
+	 * landscape it is at a side, outside them. Views keep their content
+	 * out of it, but not their backgrounds.
+	 */
+	@NonNull
+	public static Insets cutoutBesideBars(@NonNull WindowInsetsCompat insets) {
+		Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+		Insets cutout = insets.getInsets(
+				WindowInsetsCompat.Type.displayCutout());
+		return Insets.of(Math.max(0, cutout.left - bars.left), 0,
+				Math.max(0, cutout.right - bars.right), 0);
 	}
 
 	/**

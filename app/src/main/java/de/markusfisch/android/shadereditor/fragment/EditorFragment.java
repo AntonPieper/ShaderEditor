@@ -11,6 +11,8 @@ import android.view.animation.LinearInterpolator;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModel;
 import androidx.lifecycle.ViewModelProvider;
@@ -32,6 +34,7 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.syntax.Syntax;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
+import de.markusfisch.android.shadereditor.view.SystemBarMetrics;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.ErrorListModal;
 import de.markusfisch.android.shadereditor.widget.PassesSheet;
@@ -145,6 +148,13 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 			view = inflater.inflate(R.layout.fragment_editor, container, false);
 			editor = new EditTextSourceEditor(view.findViewById(R.id.editor));
 			editorContainer = view.findViewById(R.id.editor_container);
+			ViewCompat.setOnApplyWindowInsetsListener(editorContainer,
+					(v, insets) -> {
+						Insets cutout = SystemBarMetrics.cutoutBesideBars(
+								insets);
+						v.setPadding(cutout.left, 0, cutout.right, 0);
+						return insets;
+					});
 		}
 		editor.setAddsByFileRule(addsByFileRule);
 		editor.setFileLinks(fileLinks);
