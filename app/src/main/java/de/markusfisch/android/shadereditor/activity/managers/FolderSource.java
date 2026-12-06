@@ -476,13 +476,7 @@ final class FolderSource {
 				where,
 				readOnly,
 				true,
-				// A single file's folder can be opened to load the rest;
-				// nothing can be created in a folder that is lost.
-				file ? Listing.Bar.OPEN_FOLDER : reading.isLost()
-						? Listing.Bar.NONE
-						: readOnly
-						? Listing.Bar.NEW_SHADER
-						: Listing.Bar.NEW,
+				Listing.Bar.of(file, reading.isLost(), readOnly),
 				sections,
 				reading.notice());
 		return decoration != null

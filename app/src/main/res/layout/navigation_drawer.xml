@@ -1,6 +1,7 @@
 <LinearLayout
 	xmlns:android="http://schemas.android.com/apk/res/android"
 	xmlns:app="http://schemas.android.com/apk/res-auto"
+	xmlns:tools="http://schemas.android.com/tools"
 	android:id="@+id/navigation_drawer"
 	android:layout_width="@dimen/se_drawer_max_width"
 	android:layout_height="match_parent"
@@ -103,31 +104,45 @@
 			android:visibility="gone" />
 	</FrameLayout>
 
-	<!-- The hairline on top goes with the bar -->
-	<LinearLayout
+	<!-- The hairline on top goes with the bar. The buttons sit side by
+		side; where both do not fit, the first wraps its label: its weight
+		only ever takes width, as the row is no wider than its buttons. -->
+	<FrameLayout
 		android:id="@+id/navigation_bar"
 		android:layout_width="match_parent"
-		android:layout_height="@dimen/navigation_bar_height"
+		android:layout_height="wrap_content"
 		android:background="@drawable/navigation_bar"
-		android:gravity="center_vertical"
-		android:orientation="horizontal"
+		android:minHeight="@dimen/navigation_bar_height"
 		android:paddingHorizontal="@dimen/navigation_bar_padding">
 
-		<com.google.android.material.button.MaterialButton
-			android:id="@+id/navigation_new"
-			style="@style/Widget.ShaderEditor.Button.Icon"
+		<LinearLayout
 			android:layout_width="wrap_content"
 			android:layout_height="wrap_content"
-			android:text="@string/nav_new"
-			app:icon="@drawable/ic_add" />
+			android:layout_gravity="center_vertical"
+			android:gravity="center_vertical"
+			android:orientation="horizontal">
 
-		<com.google.android.material.button.MaterialButton
-			android:id="@+id/navigation_open_file"
-			style="@style/Widget.ShaderEditor.Button.TonalButton"
-			android:layout_width="wrap_content"
-			android:layout_height="wrap_content"
-			android:layout_marginStart="8dp"
-			android:text="@string/nav_open_file"
-			android:visibility="gone" />
-	</LinearLayout>
+			<com.google.android.material.button.MaterialButton
+				android:id="@+id/navigation_new"
+				style="@style/Widget.ShaderEditor.Button.Icon"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:layout_marginEnd="8dp"
+				android:layout_weight="1"
+				android:text="@string/nav_new"
+				app:icon="@drawable/ic_add"
+				tools:ignore="InefficientWeight" />
+
+			<com.google.android.material.button.MaterialButton
+				android:id="@+id/navigation_open"
+				style="@style/Widget.ShaderEditor.Button.TonalButton"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:contentDescription="@string/nav_open"
+				android:paddingEnd="16dp"
+				android:text="@string/nav_open"
+				app:icon="@drawable/ic_arrow_drop_down"
+				app:iconGravity="end" />
+		</LinearLayout>
+	</FrameLayout>
 </LinearLayout>

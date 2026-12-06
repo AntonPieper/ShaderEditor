@@ -365,7 +365,11 @@
 	<string name="nav_untitled">Untitled</string>
 	<string name="nav_recent">Recent</string>
 	<string name="nav_open_folder">Open folder</string>
-	<string name="nav_open_file">Open file</string>
+	<string name="nav_open">Open</string>
+	<string name="nav_open_folder_more">Open folder…</string>
+	<string name="nav_open_file_more">Open file…</string>
+	<string name="nav_import_zip">Import a zip…</string>
+	<string name="nav_pop_up_menu">pop-up menu</string>
 	<string name="nav_single_file">single file</string>
 	<string name="nav_cannot_pick">No app on this device can choose files</string>
 	<string name="nav_cannot_open_folder">This folder cannot be opened</string>
