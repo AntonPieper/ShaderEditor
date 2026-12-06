@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import de.markusfisch.android.shadereditor.editor.Text;
+import de.markusfisch.android.shadereditor.navigation.Tap;
 import static org.junit.Assert.*;
 /**
  * A tap on an image asks whether the file is a picture; that read must
@@ -41,8 +42,7 @@ public class ImageTapQueueTest {
 				return new byte[]{(byte)137,80,78,71,13,10,26,10};
 			}
 		}, null, null, sessions, queue, Runnable::run, (r,m) -> {}, OpenProject.MAX_BUDGET);
-		images.looksOn(looks);
-		images.picture(path("cloud.png"), picture -> events.add("picture " + picture));
+		Tap.SHOW_IMAGE.read(images, path("cloud.png"), looks, Runnable::run, tap -> events.add("tap " + tap));
 		editor.save(true, result -> events.add("saved"));
 		// The image read is held: everything on the storage queue runs to
 		// its end without it, the save included.
@@ -51,6 +51,19 @@ public class ImageTapQueueTest {
 				List.of("loaded", "saved"), events);
 		assertTrue(Files.readString(new File(root,"main.frag").toPath()).startsWith("// edit"));
 		looks.run();
-		assertEquals(List.of("loaded", "saved", "image read", "picture true"), events);
+		assertEquals(List.of("loaded", "saved", "image read", "tap SHOW_IMAGE"), events);
+	}
+
+	@Test public void aPictureIsToldByItsBytesNotItsName() throws Exception {
+		File root = temp.newFolder();
+		Files.writeString(new File(root, "shader.png").toPath(), "void main() {}");
+		Files.write(new File(root, "photo.frag").toPath(), new byte[]{(byte) 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0});
+		ProjectSessions sessions = new ProjectSessions(temp.newFolder());
+		String id = sessions.open(new ProjectSessions.Locator(ProjectSessions.Kind.DIRECTORY, root.getPath()));
+		OpenProject project = OpenProject.open(id, new DirectoryProjectFiles(root), null, null, sessions, Runnable::run, Runnable::run, (r,m) -> {}, OpenProject.MAX_BUDGET);
+		List<Tap> told = new ArrayList<>();
+		Tap.SHOW_IMAGE.read(project, path("shader.png"), Runnable::run, Runnable::run, told::add);
+		Tap.OPEN.read(project, path("photo.frag"), Runnable::run, Runnable::run, told::add);
+		assertEquals(List.of(Tap.OPEN, Tap.SHOW_IMAGE), told);
 	}
 }

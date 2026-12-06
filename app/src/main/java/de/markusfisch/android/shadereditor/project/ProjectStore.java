@@ -80,14 +80,6 @@ public interface ProjectStore extends ProjectFiles {
 		PARTIAL
 	}
 
-	// The storage's own small picture of the image, as a documents provider
-	// keeps one, about size pixels on its longer side; null where it keeps
-	// none.
-	default android.graphics.Bitmap thumbnail(ProjectPath path, int size,
-			android.os.CancellationSignal cancel) {
-		return null;
-	}
-
 	// The root when null; null when there is no such folder.
 	default Listing list(ProjectPath folder) {
 		return new Unlisted("this storage cannot list folders");

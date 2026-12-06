@@ -28,12 +28,6 @@ public interface DocumentResolver {
 		return read(id, Long.MAX_VALUE);
 	}
 
-	// Null when the provider offers none.
-	default android.graphics.Bitmap thumbnail(String id, int size,
-			android.os.CancellationSignal cancel) {
-		return null;
-	}
-
 	byte[] read(String id, long limit) throws IOException;
 
 	default byte[] head(String id, int count) throws IOException {

@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 
 import de.markusfisch.android.shadereditor.R;
@@ -99,6 +100,14 @@ final class FolderSource {
 				@NonNull Row row, @NonNull Row.Action action);
 	}
 
+	// Where a tapped file's first bytes are read: never on the queue
+	// projects save on, nor behind the listings or the images.
+	private static final Executor LOOKS = Executors.newCachedThreadPool(
+			job -> {
+				Thread thread = new Thread(job, "looks");
+				thread.setDaemon(true);
+				return thread;
+			});
 	private final Context context;
 	private final ProjectHolds holds;
 	private final Opener opener;
@@ -266,11 +275,11 @@ final class FolderSource {
 				}
 				// What it is comes from its bytes; its name only chose the
 				// icon.
-				Tap hinted = Tap.of(row.kind(), false);
-				in.picture(path.value(), picture -> {
+				Tap.of(row.kind(), false).read(in, path.value(), LOOKS,
+						handler::post, tap -> {
 					if (closed) {
 						return;
-					} else if (hinted.read(picture) == Tap.SHOW_IMAGE) {
+					} else if (tap == Tap.SHOW_IMAGE) {
 						opener.image(level, row);
 					} else {
 						opener.open(path.value(), file);
@@ -654,7 +663,7 @@ final class FolderSource {
 						break;
 					}
 					byte[] head = listed != null
-							? listed.head(item.path(), Readme.HEAD)
+							? listed.files().head(item.path(), Readme.HEAD)
 							: null;
 					if (head != null) {
 						Set<String> names = new HashSet<>();

@@ -13,7 +13,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.Executor;
-import java.util.concurrent.Executors;
 
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
@@ -264,15 +263,6 @@ public final class OpenProject {
 	private final FileTexts texts;
 	private final Executor worker;
 	private final Executor main;
-	// Where what only looks at a file runs: never on the queue every
-	// project saves on, so that a slow provider holds up no save.
-	private static final Executor LOOKS = Executors.newCachedThreadPool(
-			job -> {
-				Thread thread = new Thread(job, "looks");
-				thread.setDaemon(true);
-				return thread;
-			});
-	private Executor looks = LOOKS;
 	// The same, also once closed: for what was asked on behalf of someone
 	// the project does not outlive, such as a copy.
 	private final Executor anyWorker;
@@ -580,9 +570,11 @@ public final class OpenProject {
 		return new Folder(items, null);
 	}
 
-	// Null when it cannot be read. Off the main thread.
-	public byte[] head(ProjectPath path, int count) {
-		return store.head(path, count);
+	// Its files as stored, without what is unsaved, to read off the main
+	// thread and off the project's queue: a slow read holds up no save.
+	// Changes go through the project.
+	public ProjectFiles files() {
+		return store;
 	}
 
 	public record Manifest(ProjectPath entry, String problem) {
@@ -680,54 +672,6 @@ public final class OpenProject {
 		opening.put(path, joined);
 		FileRecord record = record(path);
 		record.whenIdle(() -> open(record, size));
-	}
-
-	// For a test that steps through the looks.
-	void looksOn(Executor looks) {
-		this.looks = looks;
-	}
-
-	public void picture(ProjectPath path, Callback<Boolean> done) {
-		if (loaded(path) != null || unsaved().contains(path)) {
-			main.execute(() -> done.done(false));
-			return;
-		}
-		looks.execute(() -> {
-			byte[] head = store.head(path, FileKind.HEAD);
-			boolean picture = head != null && FileKind.picture(head) != null;
-			main.execute(() -> done.done(picture));
-		});
-	}
-
-	/**
-	 * The files to look at off the project's queue: they read only, and
-	 * refuse every change. For what may take long, such as reading an
-	 * image, so that it holds up no save.
-	 */
-	public ProjectStore reading() {
-		ProjectStore files = store;
-		return new ProjectStore() {
-			@Override
-			public Read read(ProjectPath path) {
-				return files.read(path);
-			}
-
-			@Override
-			public Read read(ProjectPath path, long limit) {
-				return files.read(path, limit);
-			}
-
-			@Override
-			public byte[] head(ProjectPath path, int count) {
-				return files.head(path, count);
-			}
-
-			@Override
-			public android.graphics.Bitmap thumbnail(ProjectPath path,
-					int size, android.os.CancellationSignal cancel) {
-				return files.thumbnail(path, size, cancel);
-			}
-		};
 	}
 
 	// With its text, selection and undo history, while in memory, else null.
