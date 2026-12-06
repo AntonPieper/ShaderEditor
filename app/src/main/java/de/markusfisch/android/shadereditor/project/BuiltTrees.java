@@ -3,10 +3,8 @@ package de.markusfisch.android.shadereditor.project;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -15,8 +13,10 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import de.markusfisch.android.shadereditor.syntax.GlslKnowledge;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
+import de.markusfisch.android.shadereditor.tree.OneText;
+import de.markusfisch.android.shadereditor.tree.OneText.Refused;
+import de.markusfisch.android.shadereditor.tree.OneText.Why;
 import de.markusfisch.android.shadereditor.tree.ShaderTree;
-import de.markusfisch.android.shadereditor.tree.ShaderTree.Meaning;
 
 /**
  * The syntax trees of the programs of a build, and what a name in one
@@ -59,50 +59,23 @@ public final class BuiltTrees implements BuiltLines {
 		}
 	}
 
-	/** Why a name has no place it is declared at. */
-	public enum Why {
-		/** No name is written there. */
-		NO_NAME,
-		/** The language or the app itself has the name. */
-		LANGUAGE,
-		/** No program compiles the place. */
-		NOT_COMPILED,
-		/** Nothing declares it. */
-		NOT_DECLARED,
-		/** The text has errors: its declaration may not have been read. */
-		BROKEN,
-		/** It is a member of a value whose type the text does not say. */
-		UNKNOWN_TYPE,
-		/** A shader of the database: the build changed its line before it. */
-		CONVERTED,
-		/** A file the program includes cannot be read: it may declare it. */
-		UNREAD
-	}
 
 	/**
-	 * What a name means.
-	 *
-	 * @param places where it is declared: one place, or several for a
-	 *               name in a macro's text that means one thing here
-	 *               and another there, or in programs that differ
-	 * @param why    with no place: why; with places, a program where
-	 *               it is compiled that cannot tell, as with BROKEN,
-	 *               or says it is declared nowhere; else null
-	 * @param guess  whether a conditional that could not be decided
-	 *               has a part in the answer, so that a driver may
-	 *               compile something else; or a macro on the way was
-	 *               left as written for the budget
-	 * @param orLanguage whether the name may as well be the language's:
-	 *               a call of a function that has the name of one of its
-	 *               own, or a name that is the language's in another
-	 *               place where the text is compiled
-	 * @param unread with why UNREAD, the file that cannot be read
+	 * What a name means, as {@link OneText.Definition} says it in the
+	 * programs that compile it; with why UNREAD, unread is the file that
+	 * cannot be read.
 	 */
 	public record Definition(List<Place> places, Why why, boolean guess,
 			boolean orLanguage, ProjectPath unread) {
 		public Definition(List<Place> places, Why why, boolean guess,
 				boolean orLanguage) {
 			this(places, why, guess, orLanguage, null);
+		}
+
+		static Definition of(OneText.Definition<Place> d) {
+			return new Definition(d.places(), d.why(), d.guess(),
+					d.orLanguage(), d.unread() == null ? null
+					: ((Program) d.unread()).plan.lacks());
 		}
 	}
 
@@ -112,7 +85,8 @@ public final class BuiltTrees implements BuiltLines {
 	// read when first asked for.
 	record Program(RenderPlan.Program plan, CompiledSource compiled,
 			ShaderTree tree, int[] lineStarts, BitSet off, int[] error,
-			int[] semicolon, AtomicReference<Map<Place, Knowledge.Symbol>> outline) {
+			int[] semicolon, AtomicReference<Map<Place, Knowledge.Symbol>> outline)
+			implements OneText.Placed<Place> {
 		// Compiled line n as it is written in its file. The engine's
 		// own lines stand behind the head.
 		String written(int n) {
@@ -124,7 +98,8 @@ public final class BuiltTrees implements BuiltLines {
 		// Where the name from start to end of the compiled text is
 		// written in its file, of one that goes on behind a backslash
 		// the part in its first line; null in a line the engine wrote.
-		Place place(int start, int end) {
+		@Override
+		public Place place(int start, int end) {
 			int n = Arrays.binarySearch(lineStarts, start);
 			n = n >= 0 ? n : -n - 2;
 			SourceLocation origin = compiled.sourceMap().lines().get(n);
@@ -180,20 +155,14 @@ public final class BuiltTrees implements BuiltLines {
 			return found;
 		}
 
-		// Adds what each place of word in its files means here; those
-		// in lines the engine wrote under null.
-		void index(String word, Map<Place, Told> index) {
-			for (ShaderTree.Reference reference : tree.references(word)) {
-				Place place = place(reference.start(), reference.end());
-				Told told = index.get(place);
-				if (told == null) {
-					told = new Told();
-					index.put(place, told);
-				}
-				if (reference.meaning() != null) {
-					told.add(this, reference.meaning());
-				}
-			}
+		// Of a program that is not whole, read while the shader cannot
+		// be put together, a name may be declared in what it lacks.
+		@Override
+		public Why undeclared() {
+			ProjectPath lacks = plan.lacks();
+			return lacks != null && !lacks.equals(plan.file()) ? Why.UNREAD
+					: lacks != null ? Why.BROKEN
+					: OneText.Placed.super.undeclared();
 		}
 	}
 
@@ -385,7 +354,7 @@ public final class BuiltTrees implements BuiltLines {
 
 	// line and column count from 0.
 	public Definition definition(ProjectPath file, int line, int column) {
-		Told told = new Told();
+		OneText.Told<Place> told = new OneText.Told<>();
 		for (Program program : programs) {
 			List<SourceLocation> origins = program.compiled.sourceMap().lines();
 			for (int n = 0; n < origins.size(); ++n) {
@@ -401,17 +370,10 @@ public final class BuiltTrees implements BuiltLines {
 				if (at > program.lineStarts[n + 1] - 1 - program.lineStarts[n]) {
 					continue;
 				}
-				List<Meaning> meanings = program.tree.meanings(
-						program.lineStarts[n] + at);
-				if (meanings.isEmpty()) {
-					told.why = worse(told.why, Why.NO_NAME);
-				}
-				for (Meaning meaning : meanings) {
-					told.add(program, meaning);
-				}
+				told.at(program, program.lineStarts[n] + at);
 			}
 		}
-		return told.definition();
+		return Definition.of(told.definition());
 	}
 
 	/**
@@ -439,213 +401,53 @@ public final class BuiltTrees implements BuiltLines {
 	public record Refusal(Refused why, ProjectPath file, int line) {
 	}
 
-	/** See {@link Refusal}. */
-	public enum Refused {
-		/** The name asked is not compiled. */
-		NOT_COMPILED,
-		/** It may be the language's: a call of a built-in's name. */
-		BUILT_IN,
-		/** What it means cannot be told exactly: a guess, errors. */
-		UNTOLD,
-		/**
-		 * It is not written as one name there: a line continuation
-		 * splits it, a macro pastes it, or the engine wrote it.
-		 */
-		UNWRITTEN,
-		/** A declaration is global and has the name of an app uniform. */
-		APP_UNIFORM,
-		/** A shader that compiles a file of it cannot be put together. */
-		UNREAD
-	}
-
 	/**
 	 * What the names written at places mean in the programs of builds,
-	 * read in one pass over each program per word the places spell, and
-	 * what a rename of the name at places[anchor] changes. A place no
-	 * program compiles is NOT_COMPILED; one where a compiled file reads
-	 * no name as the place has it, as in a comment, is NO_NAME.
-	 *
-	 * The rename is a class of declarations: those the name at anchor
-	 * means, and every one a name means together with one of them, as a
-	 * name in a macro's text that means two, or a place that means one
-	 * thing in one program and another in another. It changes every
-	 * compiled name that means one of them, and the declarations. It
-	 * changes none if one of those is not one of places, or not written
-	 * there as one name; if one may mean something else as well, or
-	 * cannot be told; if a name of the word anywhere is a guess, as in an
-	 * arm that an #if the device decides may compile; or if the name is
-	 * one of the app's uniforms and a declaration is global.
+	 * and what a rename of the name at places[anchor] changes, as
+	 * {@link OneText#uses(List, OneText.Places, List, int, Set)} says it
+	 * of the programs' texts. A place no program compiles is
+	 * NOT_COMPILED; a name in a line the engine wrote is not written as
+	 * one name.
 	 */
 	public static Uses uses(List<BuiltTrees> builds, List<Place> places,
 			int anchor, Set<String> uniforms) {
-		Map<String, Map<Place, Told>> index = new HashMap<>();
+		List<Program> trees = new ArrayList<>();
 		Set<ProjectPath> compiled = new HashSet<>();
-		for (Place place : places) {
-			index.put(place.spelled(), new LinkedHashMap<>());
-		}
 		for (BuiltTrees build : builds) {
 			for (Program program : build.programs) {
+				trees.add(program);
 				for (SourceLocation origin : program.compiled.sourceMap().lines()) {
 					compiled.add(origin.isGenerated() ? null : origin.file());
 				}
-				for (Map.Entry<String, Map<Place, Told>> word : index.entrySet()) {
-					program.index(word.getKey(), word.getValue());
-				}
 			}
 		}
+		OneText.Uses<Place> uses = OneText.uses(trees, new OneText.Places<>() {
+			@Override
+			public String spelled(Place place) {
+				return place.spelled();
+			}
+
+			@Override
+			public Why unseen(Place place) {
+				return compiled.contains(place.file) ? Why.NO_NAME
+						: Why.NOT_COMPILED;
+			}
+		}, places, anchor, uniforms);
 		List<Definition> meanings = new ArrayList<>();
-		Map<Place, Integer> rows = new HashMap<>();
-		for (Place place : places) {
-			Told told = index.get(place.spelled()).get(place);
-			rows.put(place, meanings.size());
-			meanings.add(told != null ? told.any ? told.definition() : null
-					: new Definition(
-					List.of(), compiled.contains(place.file) ? Why.NO_NAME
-					: Why.NOT_COMPILED, false, false));
+		for (OneText.Definition<Place> d : uses.meanings()) {
+			meanings.add(d == null ? null : Definition.of(d));
 		}
-		if (anchor < 0) {
-			return new Uses(meanings, Set.of(), null, Set.of());
+		Set<ProjectPath> files = new HashSet<>();
+		if (anchor >= 0) {
+			files.add(places.get(anchor).file);
 		}
-		Place asked = places.get(anchor);
-		Definition at = meanings.get(anchor);
-		Refusal refused = at == null || at.guess || at.orLanguage ||
-				(at.why != null && at.why != Why.NOT_COMPILED)
-				? refusal(asked, at) : at.why != null ? new Refusal(
-				Refused.NOT_COMPILED, asked.file, asked.line) : null;
-		// The declarations meant together, by the one that stands for
-		// them all.
-		Map<Place, Place> up = new HashMap<>();
-		Map<Place, Told> told = index.get(asked.spelled());
-		for (Told one : told.values()) {
-			for (Place declared : one.places) {
-				Place a = root(up, one.places.iterator().next());
-				Place b = root(up, declared);
-				if (!a.equals(b)) {
-					up.put(a, b);
-				}
-			}
+		for (int row : uses.renamed()) {
+			files.add(places.get(row).file);
 		}
-		Place root = at == null || at.places.isEmpty() ? null
-				: root(up, at.places.get(0));
-		Set<Integer> renamed = new TreeSet<>();
-		Set<ProjectPath> files = new HashSet<>(Set.of(asked.file));
-		// A declaration is a reference of the word too, that means it.
-		for (Map.Entry<Place, Told> one : told.entrySet()) {
-			Place place = one.getKey() != null ? one.getKey() : asked;
-			Told t = one.getValue();
-			if (refused == null && t.guess) {
-				refused = new Refusal(Refused.UNTOLD, place.file, place.line);
-			}
-			if (root == null || t.places.isEmpty() ||
-					!root(up, t.places.iterator().next()).equals(root)) {
-				continue;
-			}
-			files.add(place.file);
-			Integer row = one.getKey() == null ? null : rows.get(place);
-			Definition d = t.definition();
-			if (refused == null && (row == null || d.why != null || d.orLanguage)) {
-				refused = row == null ? new Refusal(Refused.UNWRITTEN,
-						place.file, place.line) : refusal(place, d);
-			} else if (refused == null && !t.globals.isEmpty() &&
-					uniforms.contains(asked.spelled())) {
-				Place global = t.globals.iterator().next();
-				refused = new Refusal(Refused.APP_UNIFORM, global.file,
-						global.line);
-			}
-			if (row != null) {
-				renamed.add(row);
-			}
-		}
-		return new Uses(meanings, refused == null ? renamed : Set.of(),
-				refused, files);
-	}
-
-	// Why a rename of what d says a name at place means changes nothing.
-	private static Refusal refusal(Place place, Definition d) {
-		return new Refusal(d != null && !d.guess && (d.orLanguage ||
-				d.why == Why.LANGUAGE) ? Refused.BUILT_IN : Refused.UNTOLD,
-				place.file, place.line);
-	}
-
-	// The declaration that stands for those meant together with place.
-	private static Place root(Map<Place, Place> up, Place place) {
-		Place root = place;
-		for (Place next; (next = up.get(root)) != null; ) {
-			root = next;
-		}
-		for (Place next; (next = up.get(place)) != null; place = next) {
-			up.put(place, root);
-		}
-		return root;
-	}
-
-	// What the meanings of a name add up to, in every program and at
-	// every place it is compiled.
-	private static final class Told {
-		final Set<Place> places = new LinkedHashSet<>();
-		// Those of places that are global variables.
-		final Set<Place> globals = new HashSet<>();
-		Why why = Why.NOT_COMPILED;
-		boolean guess;
-		boolean orLanguage;
-		boolean language;
-		boolean any;
-		ProjectPath unread;
-
-		void add(Program program, Meaning meaning) {
-			any = true;
-			guess |= meaning.guess();
-			orLanguage |= meaning.orLanguage();
-			Why reason = switch (meaning.kind()) {
-				case DECLARED, MACRO -> {
-					Place place = program.place(meaning.start(), meaning.end());
-					if (place != null) {
-						places.add(place);
-						if (meaning.global()) {
-							globals.add(place);
-						}
-					}
-					yield place == null ? Why.LANGUAGE : null;
-				}
-				case LANGUAGE -> Why.LANGUAGE;
-				// Of a program that is not whole, read while the shader
-				// cannot be put together, it may be in what it lacks.
-				case NOT_DECLARED -> {
-					ProjectPath lacks = program.plan.lacks();
-					yield lacks != null && !lacks.equals(program.plan.file())
-							? unread(lacks)
-							: lacks != null || program.tree.isBroken()
-							? Why.BROKEN : Why.NOT_DECLARED;
-				}
-				case NOT_READ, DECLARED_TWICE -> Why.BROKEN;
-				case UNKNOWN_TYPE -> Why.UNKNOWN_TYPE;
-				default -> Why.NOT_COMPILED;
-			};
-			why = worse(why, reason);
-			language |= reason == Why.LANGUAGE;
-		}
-
-		Why unread(ProjectPath file) {
-			unread = unread == null ? file : unread;
-			return Why.UNREAD;
-		}
-
-		Definition definition() {
-			Why told = places.isEmpty() ||
-					worse(why, Why.LANGUAGE) != Why.LANGUAGE ? why : null;
-			return new Definition(new ArrayList<>(places), told, guess,
-					orLanguage || (language && !places.isEmpty()),
-					told == Why.UNREAD ? unread : null);
-		}
-	}
-
-	// Of two reasons, the one to tell: what cannot be told comes before
-	// what is surely so.
-	private static Why worse(Why a, Why b) {
-		List<Why> order = List.of(Why.NOT_COMPILED, Why.NO_NAME, Why.LANGUAGE,
-				Why.NOT_DECLARED, Why.UNKNOWN_TYPE, Why.BROKEN, Why.UNREAD);
-		return a == null ? b : b == null ? a
-				: order.indexOf(a) >= order.indexOf(b) ? a : b;
+		OneText.Refusal<Place> refused = uses.refused();
+		return new Uses(meanings, uses.renamed(), refused == null ? null
+				: new Refusal(refused.why(), refused.at().file,
+				refused.at().line), files);
 	}
 
 	// Where each line of a text starts, and the text's length last.

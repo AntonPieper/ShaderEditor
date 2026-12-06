@@ -13,6 +13,7 @@ import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.syntax.GlslKnowledge;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
+import de.markusfisch.android.shadereditor.tree.OneText;
 
 /**
  * Look up against Go to definition (stage 4, PR 4), over the files of
@@ -116,10 +117,10 @@ public final class LookUpOracle {
 					" " + m.group();
 			count(told.places().equals(places) ? "unread: alike"
 					: !told.places().isEmpty() ? "unread: elsewhere"
-					: told.why() == BuiltTrees.Why.UNREAD &&
+					: told.why() == OneText.Why.UNREAD &&
 					told.unread().toString().equals(gone)
 					? "unread: may be declared in the file gone"
-					: told.why() == BuiltTrees.Why.NOT_DECLARED
+					: told.why() == OneText.Why.NOT_DECLARED
 					? "defect: declared nowhere"
 					: "unread: " + told.why(), where);
 		}
@@ -172,7 +173,7 @@ public final class LookUpOracle {
 				// In a comment or a path Look up tells what is seen there.
 				String code = text.substring(lineStart, Math.max(lineStart,
 						text.indexOf('\n', lineStart))).trim();
-				count(definition.why() == BuiltTrees.Why.NO_NAME ||
+				count(definition.why() == OneText.Why.NO_NAME ||
 						code.matches("#\\s*(pragma|include)\\b.*\"[^\"]*" + word + ".*")
 						? "no name to go to (a comment or a path): only Look up answers"
 						: "defect: only Look up has a declaration, " +

@@ -35,6 +35,7 @@ import de.markusfisch.android.shadereditor.project.ProjectLimits;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
 import de.markusfisch.android.shadereditor.project.SourceText;
 import de.markusfisch.android.shadereditor.project.legacy.LegacyShaderConverter;
+import de.markusfisch.android.shadereditor.tree.OneText;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.UsesSheet;
 
@@ -142,8 +143,8 @@ final class WordDefinition {
 		if (places.isEmpty()) {
 			// The language's own, or one of the app's uniforms the
 			// file lacks: its sheet has Add uniform.
-			return definition.why() == BuiltTrees.Why.LANGUAGE ||
-					(definition.why() == BuiltTrees.Why.NOT_DECLARED &&
+			return definition.why() == OneText.Why.LANGUAGE ||
+					(definition.why() == OneText.Why.NOT_DECLARED &&
 							appUniform) ? Step.LOOK_UP : Step.TELL;
 		} else if (places.size() > 1) {
 			return Step.LIST;
@@ -170,14 +171,14 @@ final class WordDefinition {
 			// What the trees say, not what the docs would find in
 			// the text, which knows no #if.
 			case LOOK_UP -> docs.explain(word,
-					definition.why() == BuiltTrees.Why.LANGUAGE,
+					definition.why() == OneText.Why.LANGUAGE,
 					() -> tell(context.getString(R.string.definition_builtin,
 							word)));
 			case USES -> docs.uses(word, false);
 			case LIST -> list(word, file, definition.places(), doubt);
 			// A guess is in the sentence: one sentence fits a message.
 			case TELL -> tell(definition != null &&
-					definition.why() == BuiltTrees.Why.UNREAD
+					definition.why() == OneText.Why.UNREAD
 					? context.getString(R.string.definition_unread, word,
 							definition.unread().toString())
 					: context.getString(why(definition), word));

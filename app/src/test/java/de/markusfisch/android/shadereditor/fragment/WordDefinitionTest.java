@@ -8,8 +8,8 @@ import java.util.List;
 
 import de.markusfisch.android.shadereditor.fragment.WordDefinition.Step;
 import de.markusfisch.android.shadereditor.project.BuiltTrees;
-import de.markusfisch.android.shadereditor.project.BuiltTrees.Why;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.tree.OneText.Why;
 
 public class WordDefinitionTest {
 	private static final BuiltTrees.Place DISC = new BuiltTrees.Place(

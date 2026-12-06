@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Set;
 
 import de.markusfisch.android.shadereditor.project.legacy.LegacyShaderConverter;
+import de.markusfisch.android.shadereditor.tree.OneText;
 
 public class BuiltTreesTest {
 	private static final String MAIN = "#version 300 es\n" +
@@ -117,7 +118,7 @@ public class BuiltTreesTest {
 		assertEquals("lib/shapes.glsl:1:14-17",
 				at(trees, "lib/shapes.glsl", shapes, "unt;"));
 		// No column before a line is a place in the line before it.
-		assertEquals(BuiltTrees.Why.NOT_COMPILED,
+		assertEquals(OneText.Why.NOT_COMPILED,
 				trees.definition(path("main.frag"), 4, -2).why());
 	}
 
@@ -182,9 +183,9 @@ public class BuiltTreesTest {
 						6, 19, 24, lines.get(6))),
 				conversion.definition(trees, lines, 9, 13).places());
 		// Not in a line the conversion changed before the name.
-		assertEquals(BuiltTrees.Why.CONVERTED,
+		assertEquals(OneText.Why.CONVERTED,
 				conversion.definition(trees, lines, 1, 11).why());
-		assertEquals(BuiltTrees.Why.CONVERTED,
+		assertEquals(OneText.Why.CONVERTED,
 				conversion.definition(trees, lines, 4, 14).why());
 	}
 
@@ -230,7 +231,7 @@ public class BuiltTreesTest {
 				uses(trees, "lib/shapes.glsl", SHAPES, "radius"));
 		assertEquals("5:20 NO_NAME\n", uses(trees, "main.frag", main, "rad"));
 		// A line the build has otherwise cannot be told.
-		assertEquals(BuiltTrees.Why.NO_NAME, BuiltTrees.uses(List.of(trees),
+		assertEquals(OneText.Why.NO_NAME, BuiltTrees.uses(List.of(trees),
 				List.of(new BuiltTrees.Place(path("main.frag"), 5, 11, 17,
 						"\tfloat s = radius;")), -1, Set.of()).meanings().get(0)
 				.why());
