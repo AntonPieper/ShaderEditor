@@ -36,6 +36,12 @@
 			android:launchMode="singleTask"
 			android:theme="@style/Theme.ShaderEditor"
 			android:windowSoftInputMode="adjustResize"/>
+		<!-- Development harness for the README sheet, until the drawer
+			opens it; see MarkdownSheetActivity. -->
+		<activity
+			android:name=".activity.MarkdownSheetActivity"
+			android:exported="true"
+			android:theme="@style/Theme.ShaderEditor"/>
 		<!-- Compiles the GLSL probes in assets/driver-probes with the
 			device's driver; Firebase Test Lab starts it as a game loop. -->
 		<activity

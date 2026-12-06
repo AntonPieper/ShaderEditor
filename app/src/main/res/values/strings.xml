@@ -780,4 +780,8 @@
 		<item quantity="one">Renamed %1$d place · the shader no longer builds</item>
 		<item quantity="other">Renamed %1$d places · the shader no longer builds</item>
 	</plurals>
+	<string name="open_as_text">Open as text</string>
+	<string name="markdown_cut">Only the first 64 KB are shown.</string>
+	<string name="markdown_empty">This file is empty.</string>
+	<string name="markdown_picture">Picture</string>
 </resources>
