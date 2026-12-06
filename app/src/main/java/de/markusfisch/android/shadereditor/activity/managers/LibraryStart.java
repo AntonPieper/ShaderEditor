@@ -9,6 +9,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
@@ -17,11 +18,15 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.database.DataSource;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
+import de.markusfisch.android.shadereditor.project.DatabaseBackup;
+import de.markusfisch.android.shadereditor.project.FileTexts.Callback;
 import de.markusfisch.android.shadereditor.project.Library;
 import de.markusfisch.android.shadereditor.project.LibraryMove;
 import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.ProjectLimits;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectSessions;
+import de.markusfisch.android.shadereditor.project.ProjectSessions.Locator;
 import de.markusfisch.android.shadereditor.project.Projects;
 
 /**
@@ -109,7 +114,7 @@ public final class LibraryStart {
 		if (show) {
 			handler.postDelayed(moving, MOVING_MILLIS);
 		}
-		projects.moveLibrary(database, UniformTable.builtins().names(),
+		moveLibrary(projects, database, UniformTable.builtins().names(),
 				activity.getString(R.string.nav_untitled), chosen(),
 				result -> {
 					handler.removeCallbacks(moving);
@@ -154,7 +159,7 @@ public final class LibraryStart {
 	}
 
 	private void redoMove(@NonNull DataSource database) {
-		projects.redoLibraryMove(database, UniformTable.builtins().names(),
+		redoLibraryMove(projects, database, UniformTable.builtins().names(),
 				activity.getString(R.string.nav_untitled), chosen(),
 				done -> {
 					LibraryMove.Result result = done.moved();
@@ -288,5 +293,114 @@ public final class LibraryStart {
 		} catch (RejectedExecutionException e) {
 			// Destroyed.
 		}
+	}
+
+	/**
+	 * What a redo of the move did: why the library could not be put
+	 * aside, and then moved is null, or what the move into the new one
+	 * did.
+	 */
+	public record Redone(String problem, LibraryMove.Result moved) {
+	}
+
+	/**
+	 * Move the shaders of the database that are not moved yet into the
+	 * library, on the queue; done gets what became of every shader, or
+	 * why nothing could be moved. The database is only read. Asking
+	 * again, at every start, is cheap and moves nothing twice.
+	 *
+	 * @param reserved the names of the builtin uniforms
+	 * @param untitled the stem of the name of a shader without a title
+	 */
+	public static void moveLibrary(@NonNull Projects projects,
+			@NonNull DataSource database, @NonNull Set<String> reserved,
+			@NonNull String untitled, @NonNull LibraryMove.Chosen chosen,
+			@NonNull Callback<LibraryMove.Result> done) {
+		projects.onLibrary((library, relocation) -> move(projects,
+						relocation, database, reserved, untitled, chosen),
+				LibraryMove.Result::blocked, done);
+	}
+
+	/**
+	 * Put the library aside under another name and move every shader
+	 * of the database into a new one; nothing is deleted. Call it on
+	 * main. It is refused while the library is open, also without
+	 * unsaved text: close its project first. The library that was put
+	 * aside keeps its session, with its undo histories, and its
+	 * settings and pictures lie beside it; the new one starts without
+	 * any.
+	 */
+	private static void redoLibraryMove(@NonNull Projects projects,
+			@NonNull DataSource database, @NonNull Set<String> reserved,
+			@NonNull String untitled, @NonNull LibraryMove.Chosen chosen,
+			@NonNull Callback<Redone> done) {
+		// The library's session is looked up on the queue, which reads
+		// the disk; what is open only main knows.
+		projects.onLibrary((library, relocation) -> {
+			Locator locator = projects.libraryLocator();
+			return locator != null
+					? projects.sessions().find(locator)
+					: null;
+		}, problem -> null, id -> redo(projects, id, database, reserved,
+				untitled, chosen, done));
+	}
+
+	// On main, with the library's session id, null when it has none.
+	private static void redo(@NonNull Projects projects, @Nullable String id,
+			@NonNull DataSource database, @NonNull Set<String> reserved,
+			@NonNull String untitled, @NonNull LibraryMove.Chosen chosen,
+			@NonNull Callback<Redone> done) {
+		if (!projects.letLibraryGo(id)) {
+			done.done(new Redone("the library is open or being opened; " +
+					"close it first", null));
+			return;
+		}
+		ProjectSessions sessions = projects.sessions();
+		projects.onLibrary((library, relocation) -> {
+			// A journal that cannot be read counts as text too.
+			ProjectSessions.Recent recent = id != null
+					? sessions.recent(id)
+					: null;
+			String problem = id != null && (recent == null
+					? !sessions.unsaved(id).isEmpty()
+					: recent.unsaved())
+					? "the library has unsaved text; open it and " +
+							"save or discard it first"
+					: library.putAside(relocation);
+			return new Redone(problem, problem == null
+					? move(projects, relocation, database, reserved,
+							untitled, chosen)
+					: null);
+		}, problem -> new Redone(problem, null), done);
+	}
+
+	// On the queue.
+	private static LibraryMove.Result move(@NonNull Projects projects,
+			@NonNull Library.Relocation relocation,
+			@NonNull DataSource database, @NonNull Set<String> reserved,
+			@NonNull String untitled, @NonNull LibraryMove.Chosen chosen) {
+		ProjectSessions sessions = projects.sessions();
+		return projects.library().move(new DatabaseBackup(database,
+				ProjectLimits.DEFAULT, reserved), untitled, chosen,
+				new LibraryMove.Selector() {
+					@Override
+					public boolean select(ProjectPath path) {
+						Locator locator = projects.libraryLocator();
+						String id = locator != null
+								? sessions.open(locator)
+								: null;
+						return id != null && sessions.setShown(id, path) &&
+								sessions.setRunning(id, path);
+					}
+
+					@Override
+					public boolean shows() {
+						Locator locator = projects.libraryLocator();
+						String id = locator != null
+								? sessions.find(locator)
+								: null;
+						return id != null && sessions.shown(id) != null;
+					}
+				}, relocation);
 	}
 }

@@ -82,11 +82,16 @@ import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.Source;
 import de.markusfisch.android.shadereditor.navigation.Tap;
 import de.markusfisch.android.shadereditor.project.LibraryMove;
+import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.Previews;
+import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectSessions;
+import de.markusfisch.android.shadereditor.project.ProjectSessions.Locator;
+import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.SafProjects;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.NewSheet;
 import de.markusfisch.android.shadereditor.widget.TouchThruDrawerLayout;
@@ -699,6 +704,35 @@ public class NavigationDrawer implements ShaderList {
 		return recyclerView;
 	}
 
+	/**
+	 * Return how many shaders the root of session id holds: the files
+	 * named as shaders that run, and the folders with a main.frag, or
+	 * -1 when it cannot be listed. Reads storage: off the main thread.
+	 */
+	private int shaderCount(String id) {
+		Locator locator = projects.sessions().locator(id);
+		SafProjects.Opened opened = locator != null
+				? SafProjects.open(activity.getApplicationContext(), locator)
+				: null;
+		ProjectStore files = opened != null ? opened.files() : null;
+		if (files == null ||
+				!(files.list(null) instanceof ProjectStore.Entries entries)) {
+			return -1;
+		}
+		int count = 0;
+		for (ProjectStore.Entry entry : entries.entries()) {
+			String name = entry.name();
+			if (entry.folder()) {
+				ProjectPath main = ProjectPath.parse(name + "/" +
+						ProjectManifest.MAIN).value();
+				count += main != null && files.head(main, 1) != null ? 1 : 0;
+			} else if (Naming.namesShader(name)) {
+				++count;
+			}
+		}
+		return count;
+	}
+
 	private void loadRecent() {
 		String library = libraryKey;
 		String examples = examplesKey;
@@ -709,7 +743,7 @@ public class NavigationDrawer implements ShaderList {
 				// Every place is counted by one rule: the shaders of its
 				// root and its folders with a main.frag.
 				int shaders = library != null
-						? projects.shaderCount(library)
+						? shaderCount(library)
 						: -1;
 				// Each place shows the picture of what runs there.
 				Map<String, byte[]> pictures = new HashMap<>();
@@ -729,7 +763,7 @@ public class NavigationDrawer implements ShaderList {
 					pictures.put(examples, examplesPicture);
 				}
 				int exampleShaders = examples != null
-						? projects.shaderCount(examples)
+						? shaderCount(examples)
 						: -1;
 				handler.post(() -> {
 					folders.setRecent(recent);

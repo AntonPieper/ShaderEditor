@@ -447,7 +447,7 @@ public class PreferencesFragment
 		databaseExecutor.execute(() -> {
 			// Made here: making it reads the disk.
 			Projects projects = new Projects(app);
-			handler.post(() -> projects.moveLibrary(database,
+			handler.post(() -> LibraryStart.moveLibrary(projects, database,
 					UniformTable.builtins().names(),
 					app.getString(R.string.nav_untitled),
 					new LibraryMove.Chosen(
