@@ -147,17 +147,6 @@ public final class OpenProject {
 		}
 	}
 
-	/**
-	 * One range of one document's text with other text in its place,
-	 * for a build only: from start to end of the text of path, as the
-	 * document has it when the build is asked for. The document, the
-	 * journal and the stored file never see it. The ranges of one build
-	 * do not overlap.
-	 */
-	public record Replacement(ProjectPath path, int start, int end,
-			String text) {
-	}
-
 	/** Whether a file's own text defines main, as far as known. */
 	public enum Runs {
 		YES, NO, UNKNOWN
@@ -1790,60 +1779,42 @@ public final class OpenProject {
 	 * gets the preparation, or null when nothing runs.
 	 */
 	public void prepare(Builtins builtins, Callback<Build> done) {
-		prepare(builtins, List.of(), false, done);
-	}
-
-	/**
-	 * Prepare what runs as {@link #prepare(Builtins, Callback)} does;
-	 * done gets it even when the text changed meanwhile, as a build of
-	 * the text as it was, which tells nothing of what is known.
-	 */
-	public void prepareAlways(Builtins builtins, Callback<Build> done) {
-		prepare(builtins, List.of(), true, done);
+		prepare(builtins, Map.of(), false, done);
 	}
 
 	/**
 	 * Prepare what runs as {@link #prepare(Builtins, Callback)} does,
-	 * with replacements in the texts of their documents. With any, such
-	 * a preparation is {@link Preparation#temporary()}: it runs while
-	 * numbers are tuned, and is never kept, as the wallpaper is. When a
-	 * path has no document a build would read, done gets nothing to run.
+	 * with texts in place of their documents' texts for this build only.
+	 * With any, the preparation is {@link Preparation#temporary()} and
+	 * never kept, as the wallpaper is. When a path of texts has no
+	 * document a build would read, done gets nothing to run. With always,
+	 * done gets the build even when the text changed meanwhile, as a build
+	 * of the text as it was, which tells nothing of what is known.
 	 */
-	public void prepare(Builtins builtins, List<Replacement> replacements,
-			Callback<Build> done) {
-		prepare(builtins, replacements, false, done);
-	}
-
-	private void prepare(Builtins builtins, List<Replacement> replacements,
+	public void prepare(Builtins builtins, Map<ProjectPath, Text> texts,
 			boolean always, Callback<Build> done) {
 		// The session's own builds change no text.
-		if (replacements.isEmpty()) {
+		if (texts.isEmpty()) {
 			beforeReading();
 		}
 		Map<ProjectPath, Text> snapshot = snapshot();
 		int generation = this.generation;
-		// From the end, so that each range is where the document has it.
-		List<Replacement> backwards = new ArrayList<>(replacements);
-		Collections.sort(backwards, (a, b) -> b.start() - a.start());
-		for (Replacement replacement : backwards) {
-			Text text = snapshot.get(replacement.path());
-			if (text == null) {
+		for (Map.Entry<ProjectPath, Text> text : texts.entrySet()) {
+			ProjectPath path = text.getKey();
+			if (!snapshot.containsKey(path)) {
 				main.execute(() -> done.done(new Build(null,
 						List.of(new ProjectDiagnostic(
 								ProjectDiagnostic.Severity.ERROR,
-								"not open in the editor",
-								replacement.path(), 0)),
+								"not open in the editor", path, 0)),
 						generation, null, Map.of())));
 				return;
 			}
-			snapshot.put(replacement.path(), text.replace(
-					replacement.start(), replacement.end(),
-					Text.of(replacement.text())));
+			snapshot.put(path, text.getValue());
 		}
 		persist();
 		ProjectPath entry = running;
 		Edited edited = new Edited(snapshot, journaled());
-		boolean temporary = !replacements.isEmpty();
+		boolean temporary = !texts.isEmpty();
 		worker.execute(() -> {
 			Preparation prepared = entry != null
 					? Preparation.prepare(edited, entry,

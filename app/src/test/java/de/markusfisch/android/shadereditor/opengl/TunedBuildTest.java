@@ -23,7 +23,6 @@ import java.util.Set;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.BuiltinNames;
 import de.markusfisch.android.shadereditor.project.FileTexts;
-import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectFiles;
@@ -66,6 +65,28 @@ public class TunedBuildTest {
 				source.fragment().startsWith("#define SHADER_EDITOR 1\n" +
 						DECLARATION));
 		assertKeepsTheUsersLines(source, "main.frag", "0.3", "se_tune0");
+	}
+
+	// Several ranges, each where the document has it, in any order; a
+	// path without a text has nothing to replace in.
+	@Test
+	public void replacementsGoWhereTheTextHasThem() {
+		String shader = lines(PRECISION, "void main(void) {",
+				"	gl_FragColor = vec4(1.0);", "}");
+		texts.put("main.frag", shader);
+		int at = shader.indexOf("1.0");
+		int first = shader.indexOf("mediump");
+		var both = TunedPreparation.texts(new Project(), List.of(
+				new TunedPreparation.Replacement(path("main.frag"), at,
+						at + 3, "se_tune0"),
+				new TunedPreparation.Replacement(path("main.frag"), first,
+						first + 7, "highp")));
+		assertEquals(shader.replace("1.0", "se_tune0")
+						.replace("mediump", "highp"),
+				both.get(path("main.frag")).toString());
+		assertNull(TunedPreparation.texts(new Project(), List.of(
+				new TunedPreparation.Replacement(path("lib.glsl"), 0, 0,
+						"x"))));
 	}
 
 	@Test
@@ -160,11 +181,11 @@ public class TunedBuildTest {
 				"	return GLOW / max(d, 0.001) * mix(0.5, 1.5, d);",
 				"}");
 		texts.put("common.glsl", common);
-		var parts = new ArrayList<OpenProject.Replacement>();
+		var parts = new ArrayList<TunedPreparation.Replacement>();
 		String[] numbers = {"0.02", "0.001", "0.5", "1.5"};
 		for (int i = 0; i < numbers.length; ++i) {
 			int at = common.indexOf(numbers[i]);
-			parts.add(new OpenProject.Replacement(path("common.glsl"), at,
+			parts.add(new TunedPreparation.Replacement(path("common.glsl"), at,
 					at + numbers[i].length(), i == 3 ? "2.5" : "se_tune" + i));
 		}
 		TunedPreparation.Result[] result = {null};
@@ -338,7 +359,7 @@ public class TunedBuildTest {
 		}
 		TunedPreparation.Result[] result = {null};
 		TunedPreparation.prepare(new Project(), path(file), List.of(
-						new OpenProject.Replacement(path(file), at, end, text)),
+						new TunedPreparation.Replacement(path(file), at, end, text)),
 				List.of(at), Runnable::run, Runnable::run,
 				done -> result[0] = done);
 		assertNotNull(result[0]);
@@ -391,7 +412,7 @@ public class TunedBuildTest {
 
 		@Override
 		public void prepare(
-				@NonNull List<OpenProject.Replacement> replacements,
+				@NonNull List<TunedPreparation.Replacement> replacements,
 				@NonNull FileTexts.Callback<Preparation> done) {
 			var backwards = new ArrayList<>(replacements);
 			backwards.sort((a, b) -> b.start() - a.start());
