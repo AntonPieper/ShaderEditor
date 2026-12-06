@@ -6,6 +6,8 @@ import static org.junit.Assert.assertSame;
 
 import org.junit.Test;
 
+import java.lang.reflect.Field;
+
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -71,12 +73,21 @@ public class WayBackTest {
 	}
 
 	@Test
-	public void aPlaceDroppedByAnEditStopsListening() {
+	public void aPlaceDroppedByAnEditStopsListening() throws Exception {
 		Document document = new Document(Text.of("one\ntwo\nthree\n"));
 		WayBack way = new WayBack();
 		way.push(screen, MAIN, document, 5, null);
+		assertEquals(1, listeners(document));
 		document.replace(4, 8, Text.of(""));
 		assertNull(way.top(screen));
-		assertEquals(0, way.listened());
+		assertEquals(0, listeners(document));
+	}
+
+	// Document has no getter for its listeners, and a listener left behind
+	// changes nothing a test could see but memory.
+	private static int listeners(Document document) throws Exception {
+		Field field = Document.class.getDeclaredField("listeners");
+		field.setAccessible(true);
+		return ((Object[]) field.get(document)).length;
 	}
 }
