@@ -27,10 +27,9 @@ import de.markusfisch.android.shadereditor.editor.Text;
 // does: one editable multi-line node whose text is the lines AccessibleText
 // reads for the selection, without the line numbers, and whose state is the
 // caret's line. The number of errors is announced when it changes, as the row
-// that shows them is not part of the text; the node's error is the caret
-// line's, said with the code where a service reads errors. The
-// framework calls it only while a service is enabled, and the view tells it of
-// changes only then.
+// that shows them is not part of the text. The errors of the caret's line are
+// in the state: a node's error is read again with each key. The framework calls
+// it only while a service is enabled, and the view tells it of changes only then.
 final class CodeAccessibility extends View.AccessibilityDelegate {
 	private static final int GRANULARITIES =
 			AccessibilityNodeInfo.MOVEMENT_GRANULARITY_CHARACTER |
@@ -113,7 +112,6 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 		CharSequence error = view.caretLineError();
 		if (error != null) {
 			info.setContentInvalid(true);
-			info.setError(error);
 			List<String> fixes = view.caretLineFixes();
 			for (int i = 0; i < fixes.size(); ++i) {
 				info.addAction(new AccessibilityAction(FIXES[i],
@@ -164,12 +162,14 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 		AccessibleText.Window window = reading(all, selection);
 		String text = text(all, window);
 		info.setText(text.isEmpty() ? null : text);
+		String line = host.getContext().getString(error != null
+						? R.string.a11y_code_line_error
+						: R.string.a11y_code_line,
+				all.lineOf(selection.head()) + 1, all.lineCount());
 		AccessibilityNodeInfoCompat.wrap(info).setStateDescription(
 				landed != null && landedAt == selection.head() ? landed
-						: host.getContext().getString(error != null
-								? R.string.a11y_code_line_error
-								: R.string.a11y_code_line,
-						all.lineOf(selection.head()) + 1, all.lineCount()));
+						: error != null ? line + ". " + error
+						: line);
 		if (!text.isEmpty()) {
 			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
 				info.setAvailableExtraData(Collections.singletonList(
