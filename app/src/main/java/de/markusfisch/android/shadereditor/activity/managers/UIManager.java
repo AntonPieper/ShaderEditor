@@ -395,6 +395,9 @@ public class UIManager implements PassesSheet.Line {
 	public void setFrameRate(@Nullable String frameRate) {
 		toolbar.post(() -> {
 			secondLine.setFrameRate(frameRate);
+			// The room was last measured with the rate of the shader
+			// before, or none: the error button may have taken it then.
+			fitFrameRate();
 			showFrameRate();
 			showSubtitle();
 		});
