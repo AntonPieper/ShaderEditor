@@ -174,6 +174,12 @@ public final class PassesSheet {
 		/** Whether the size of a pass can be written: a project is open. */
 		boolean canResize();
 
+		/** Whether a project is open that can change. */
+		boolean canAddInput();
+
+		/** Open Add uniform/texture for file; its lines go into it. */
+		void addInput(@NonNull ProjectPath file);
+
 		/**
 		 * Make the pass of file scale of the render size, by writing its
 		 * target line in its text as a change of that file, and run what
@@ -403,6 +409,7 @@ public final class PassesSheet {
 	// What the running shader also reads, under the passes; from what
 	// list, and whether all of it is shown.
 	private final ViewGroup also;
+	private final View addInput;
 	private List<AlsoReads.File> alsoFiles = List.of();
 	@Nullable
 	private List<OpenProject.Used> alsoFrom;
@@ -603,6 +610,7 @@ public final class PassesSheet {
 		divider = sheet.findViewById(R.id.passes_divider);
 		scroll = sheet.findViewById(R.id.passes_scroll);
 		list = sheet.findViewById(R.id.passes_list);
+		addInput = sheet.findViewById(R.id.passes_add_input);
 		key = sheet.findViewById(R.id.passes_key);
 		also = sheet.findViewById(R.id.passes_also);
 		// In the frame-rate chip's place while a pass is shown.
@@ -1509,6 +1517,12 @@ public final class PassesSheet {
 			return;
 		}
 		boolean writable = files.canResize();
+		boolean changes = files.canAddInput();
+		addInput.setVisibility(PassFactLine.hasAddInputAtEnd(rows.size(),
+				changes) ? View.VISIBLE : View.GONE);
+		if (!rows.isEmpty()) {
+			addInput.setOnClickListener(v -> addInput(rows.get(0).file()));
+		}
 		for (int r = 0; r < rows.size(); ++r) {
 			var row = rows.get(r);
 			View view = list.getChildAt(r);
@@ -1561,6 +1575,10 @@ public final class PassesSheet {
 				close();
 				files.open(file, error ? at : 0);
 			});
+			View add = view.findViewById(R.id.pass_add_input);
+			add.setVisibility(PassFactLine.hasAddInput(rows.size(), grown,
+					changes) ? View.VISIBLE : View.GONE);
+			add.setOnClickListener(v -> addInput(file));
 			renderSizeChip(view.findViewById(R.id.pass_size), row, size,
 					PassFactLine.hasSizeChip(writable, error,
 							row.kind() == RunningPasses.Kind.FIRST_FRAME));
@@ -1574,6 +1592,11 @@ public final class PassesSheet {
 			fit.setOnClickListener(v -> fit(fitted ? null : facts));
 			view.setContentDescription(spoken(r, more, shown));
 		}
+	}
+
+	private void addInput(@NonNull ProjectPath file) {
+		close();
+		files.addInput(file);
 	}
 
 	// The size at the row's end, plain text with an arrow that opens the

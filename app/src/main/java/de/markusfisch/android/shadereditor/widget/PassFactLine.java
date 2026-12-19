@@ -82,6 +82,16 @@ final class PassFactLine {
 		return canResize && !error && !firstFrame;
 	}
 
+	// Add input: the row grown of several passes, or once at the end for
+	// one; in a project that can be changed.
+	static boolean hasAddInput(int passes, boolean grown, boolean writable) {
+		return writable && passes > 1 && grown;
+	}
+
+	static boolean hasAddInputAtEnd(int passes, boolean writable) {
+		return writable && passes == 1;
+	}
+
 	static boolean offers(double scale) {
 		for (double offered : SCALES) {
 			if (scale == offered) {

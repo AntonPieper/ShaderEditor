@@ -150,6 +150,18 @@ public class PassFactLineTest {
 	}
 
 	@Test
+	public void addInputStandsInTheRowGrownOfSeveralPassesOrOnceAtTheEnd() {
+		assertTrue(PassFactLine.hasAddInput(3, true, true));
+		assertFalse(PassFactLine.hasAddInput(3, false, true));
+		assertFalse(PassFactLine.hasAddInput(3, true, false));
+		assertFalse(PassFactLine.hasAddInput(1, true, true));
+		assertTrue(PassFactLine.hasAddInputAtEnd(1, true));
+		assertFalse(PassFactLine.hasAddInputAtEnd(1, false));
+		assertFalse(PassFactLine.hasAddInputAtEnd(3, true));
+		assertFalse(PassFactLine.hasAddInputAtEnd(0, true));
+	}
+
+	@Test
 	public void numbersReadAsNumbers() {
 		assertEquals("0", PassFactLine.number(0));
 		assertEquals("1", PassFactLine.number(1));
