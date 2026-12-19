@@ -18,6 +18,7 @@ import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.project.SourceLocation;
 import de.markusfisch.android.shadereditor.project.SourceText;
 import de.markusfisch.android.shadereditor.tree.RawLine;
+import de.markusfisch.android.shadereditor.tree.ShaderTree;
 
 /**
  * The two lines that make an image a texture of a shader (UX 4): the
@@ -244,24 +245,19 @@ public final class InsertTexture {
 				declaration.group(1) + name + declaration.group(3), name);
 	}
 
-	// Whether name is a word of the code that is neither called nor
-	// declared: a variable that no declaration was made for yet.
+	// Whether text reads name as a variable and nothing in it declares
+	// it. What it calls may be a function of a file it includes.
 	private static boolean waits(String text, String name) {
-		String code = PreprocessorScan.code(text);
-		Matcher word = Pattern.compile("(?<![\\w.])" +
-				Pattern.quote(name) + "(?!\\w)").matcher(code);
+		if (!used(text, name)) {
+			return false;
+		}
 		boolean read = false;
-		while (word.find()) {
-			String before = code.substring(0, word.start()).stripTrailing();
-			int start = before.length();
-			while (start > 0 && Character.isJavaIdentifierPart(
-					before.charAt(start - 1))) {
-				--start;
-			}
-			String previous = before.substring(start);
-			String next = code.substring(word.end()).stripLeading();
-			if (next.startsWith("(") || (!previous.isEmpty() &&
-					!previous.equals("return"))) {
+		for (ShaderTree.Reference at : ShaderTree.read(text)
+				.references(name)) {
+			if (at.meaning() == null || at.meaning().kind() !=
+					ShaderTree.Meaning.Kind.NOT_DECLARED ||
+					text.substring(at.end()).stripLeading()
+							.startsWith("(")) {
 				return false;
 			}
 			read = true;

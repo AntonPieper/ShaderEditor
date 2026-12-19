@@ -268,5 +268,12 @@ public class InsertTextureTest {
 				"uniform sampler2D noise;\n" + text).name());
 		assertEquals("noise2", InsertTexture.named(BROUGHT,
 				"float noise(vec2 p) { return 0.; }\n" + text).name());
+		assertEquals("noise2", InsertTexture.named(BROUGHT,
+				"float speed, noise;\n" + text).name());
+		assertEquals("noise2", InsertTexture.named(BROUGHT,
+				"void main() { float a = 1., noise = a; a = noise; }").name());
+		assertEquals("noise2", InsertTexture.named(BROUGHT,
+				"#include \"lib.glsl\"\nvoid main() { float a = noise(uv); }")
+				.name());
 	}
 }
