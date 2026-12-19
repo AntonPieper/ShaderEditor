@@ -66,6 +66,28 @@ public class EyeTest {
 		assertFalse(eye.show(README, false));
 	}
 
+	// A link in a page, or Back to the page it was in.
+	@Test
+	public void aPageLinkedFromAPageIsAPage() {
+		eye.show(README, true);
+		eye.follow(NOTES);
+		// The page it is in may be shown again before.
+		assertTrue(eye.show(README, true));
+		assertTrue(eye.show(NOTES, true));
+		// Once: switched to text, it stays text.
+		assertFalse(eye.show(NOTES, false));
+
+		// A shader has no page: its code shows.
+		eye.show(README, true);
+		eye.follow(MAIN);
+		assertFalse(eye.show(MAIN, true));
+
+		// Opened another way, it starts as text.
+		eye.follow(NOTES);
+		eye.follow(null);
+		assertFalse(eye.show(NOTES, false));
+	}
+
 	@Test
 	public void aRotationKeepsHiddenCodeHidden() {
 		eye.restore(MAIN);
