@@ -27,6 +27,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.button.MaterialButton;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
@@ -246,12 +247,22 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 		// hardware keyboard, which has them.
 		keysShown = projectMode && completions == GlslCompletion.KEYS &&
 				!hardwareKeyboard();
-		if (projectMode && completions == GlslCompletion.KEYS) {
-			completions = hardwareKeyboard()
+		if (projectMode && GlslCompletion.startsWithKeys(completions)) {
+			// Words may follow the keys, which the strip then shows as
+			// its own.
+			List<String> words = completions.subList(
+					GlslCompletion.KEYS.size(), completions.size());
+			List<String> keys = hardwareKeyboard()
 					? Collections.emptyList()
 					: ShaderEditorApp.preferences.doesShowInsertTab()
 					? KEYS
 					: KEYS.subList(1, KEYS.size());
+			if (words.isEmpty()) {
+				completions = keys;
+			} else {
+				completions = new ArrayList<>(keys);
+				completions.addAll(words);
+			}
 		}
 		completionsAdapter.submitCompletions(completions, position);
 		fitKeys();

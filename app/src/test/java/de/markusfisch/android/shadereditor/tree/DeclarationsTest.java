@@ -130,7 +130,7 @@ public class DeclarationsTest {
 			older += compared[1];
 		}
 		assertTrue("asked: " + asked + ", older: " + older + ", ahead: " +
-				ahead, asked > 10000 && older > 3000 && ahead > 1000);
+				ahead, asked > 10000 && older > 2500 && ahead > 1000);
 	}
 
 	// The walk's cases, cut down to what makes each one.

@@ -175,7 +175,10 @@ public class CompletionsAdapter extends ListAdapter<String, CompletionsAdapter.V
 		}
 
 		private int prefixLength() {
-			return Math.min(position, item.length());
+			// A key among words repeats nothing of the word typed.
+			boolean key = item.length() == 1 &&
+					!Character.isJavaIdentifierPart(item.charAt(0));
+			return key ? 0 : Math.min(position, item.length());
 		}
 	}
 }

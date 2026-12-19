@@ -27,6 +27,7 @@ public final class TreeTimes {
 	}
 
 	public static void main(String[] args) throws Exception {
+		stripKeys();
 		for (String arg : args) {
 			String text = Files.readString(Path.of(arg),
 					StandardCharsets.ISO_8859_1).replace("\r\n", "\n");
@@ -61,6 +62,37 @@ public final class TreeTimes {
 				String open = text.substring(0, brace) + text.substring(brace + 1);
 				keys("one key while a brace is open", open, ShaderTree.read(open));
 			}
+		}
+	}
+
+	// One key in the strip, at the end of a long line of a text of 5,000
+	// lines: a word behind a name, behind a type, and behind a "," that
+	// a declaration may own.
+	private static void stripKeys() {
+		StringBuilder sb = new StringBuilder("float d;\n");
+		for (int i = 0; i < 5000; ++i) {
+			sb.append("float f").append(i).append("(vec2 p) { return length(p) * d; }\n");
+		}
+		String head = sb.toString();
+		String run = "float v = " + "f1(vec2(1.)) + ".repeat(150);
+		Syntax.Names reading = null;
+		for (String line : new String[] {run + "d", run + "float d",
+				run + ", d", "float " + run.substring(6) + ", d"}) {
+			String text = head + line;
+			reading = GlslSyntax.INSTANCE.names(text, Syntax.Names.NONE);
+			LexedLine lexed = LexedLine.of(GlslSyntax.INSTANCE, line, false,
+					Syntax.TEXT_START, new LineTokens());
+			long[] times = new long[2000];
+			for (int i = 0; i < times.length; ++i) {
+				long start = System.nanoTime();
+				GlslSyntax.INSTANCE.complete(lexed, line.length(), head.length(),
+						Knowledge.NONE, reading, Syntax.CURRENT, List.of(),
+						Knowledge.Scope.NONE, (words, position) -> {
+						});
+				times[i] = System.nanoTime() - start;
+			}
+			print("strip at the end of \"..." + line.substring(Math.max(0,
+					line.length() - 12)) + "\"", times);
 		}
 	}
 
