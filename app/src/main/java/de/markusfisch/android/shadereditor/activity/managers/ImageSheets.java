@@ -85,14 +85,13 @@ final class ImageSheets {
 		// passes sheet, which shows files of other folders.
 		Item.Place place = Item.Place.file(key, row.key());
 		String where = source.title(place.level());
-		if (running != null && (used.contains(place) ||
-				place.equals(running))) {
+		InsertTexture.Target edited = editor.edited(key);
+		InsertTexture.Offer offer = InsertTexture.offer(edited, path);
+		if (namesRunning(running, used, place, offer, edited)) {
 			String runs = running.key();
 			where += " · " + activity.getString(R.string.nav_used_by,
 					runs.substring(runs.lastIndexOf('/') + 1));
 		}
-		InsertTexture.Target edited = editor.edited(key);
-		InsertTexture.Offer offer = InsertTexture.offer(edited, path);
 		InsertTexture.Lines lines = offer == InsertTexture.Offer.OFFERED
 				? InsertTexture.of(edited.text(), edited.path().toString(),
 						path.toString())
@@ -184,6 +183,22 @@ final class ImageSheets {
 				inserted.run();
 			});
 		});
+	}
+
+	/**
+	 * Whether the sheet says under its title that the shader that runs
+	 * uses the image: when it does, and not when the box says the same
+	 * of the same file, the one in the editor, where the button would be.
+	 */
+	static boolean namesRunning(@Nullable Item.Place running,
+			@NonNull Set<Item.Place> used, @NonNull Item.Place place,
+			@NonNull InsertTexture.Offer offer,
+			@Nullable InsertTexture.Target edited) {
+		return running != null && (used.contains(place) ||
+				place.equals(running)) &&
+				!(offer == InsertTexture.Offer.READS_ALREADY &&
+						edited != null &&
+						edited.path().toString().equals(running.key()));
 	}
 
 	/** The image's info line, as the sheet shows it. */

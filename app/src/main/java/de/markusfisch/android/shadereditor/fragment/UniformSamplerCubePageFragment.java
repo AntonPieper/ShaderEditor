@@ -19,6 +19,11 @@ public class UniformSamplerCubePageFragment
 	}
 
 	@Override
+	protected boolean listsFolder() {
+		return false;
+	}
+
+	@Override
 	protected void addTexture() {
 		Activity activity = getActivity();
 		if (activity == null) {

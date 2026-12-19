@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectFiles;
@@ -67,6 +68,23 @@ public final class ShaderInputs {
 			}
 		}
 		return shaders;
+	}
+
+	/**
+	 * The files of items, in their order, that look like pictures by
+	 * their names: what edited may read as a texture, from its own
+	 * folder and below.
+	 */
+	public static List<ProjectPath> picturesAmong(
+			List<OpenProject.Item> items) {
+		List<ProjectPath> pictures = new ArrayList<>();
+		for (OpenProject.Item item : items) {
+			if (!item.folder() && FileKind.hint(item.path().getFileName(),
+					null) == FileKind.PICTURE) {
+				pictures.add(item.path());
+			}
+		}
+		return pictures;
 	}
 
 	/**

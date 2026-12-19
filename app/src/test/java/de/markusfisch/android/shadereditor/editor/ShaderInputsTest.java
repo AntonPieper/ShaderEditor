@@ -48,6 +48,21 @@ public class ShaderInputsTest {
 				ShaderInputs.among(items, MAIN));
 	}
 
+	// Pictures are told by their names, as the drawer tells them, in the
+	// order the walk gives them: the nearest first.
+	@Test
+	public void thePicturesInTheOrderListed() {
+		List<OpenProject.Item> items = new ArrayList<>();
+		items.add(new OpenProject.Item(path("art.png"), true, 0, 0));
+		for (String name : new String[]{"photo.png", "Shot.JPG", "a.jpeg",
+				"main.frag", "notes.txt", "sub/deep.png", "anim.gif"}) {
+			items.add(new OpenProject.Item(path(name), false, 0, 0));
+		}
+		assertEquals(List.of(path("photo.png"), path("Shot.JPG"),
+				path("a.jpeg"), path("sub/deep.png")),
+				ShaderInputs.picturesAmong(items));
+	}
+
 	@Test
 	public void theFolderOfAFile() {
 		assertNull(ShaderInputs.folder(MAIN));
