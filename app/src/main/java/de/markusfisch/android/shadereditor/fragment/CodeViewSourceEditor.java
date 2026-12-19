@@ -257,7 +257,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 				uses.show(word, file, at, keyboard, rename);
 			}
 		}, projectMode);
-		fixes = new FileFixes(view.getContext(), new FileFixes.Host() {
+		FileFixes.Host fileHost = new FileFixes.Host() {
 			@Nullable
 			@Override
 			public FileLinks links() {
@@ -269,8 +269,10 @@ final class CodeViewSourceEditor implements SourceEditor {
 			public Document document() {
 				return document;
 			}
-		}, new ShaderToyFix(view.getContext(), () -> document,
-				new SemicolonFix(docs)));
+		};
+		fixes = new FileFixes(view.getContext(), fileHost,
+				new WholeFileFixes(view.getContext(), fileHost,
+						new SemicolonFix(docs)));
 		if (projectMode) {
 			WordUses.Host host = new WordUses.Host() {
 				@Nullable

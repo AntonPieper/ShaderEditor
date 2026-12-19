@@ -204,7 +204,7 @@ final class PassGraph {
 			error(from, line, source + " defines no " +
 					producer.language.entryPoint() + ", so it cannot " +
 					"be an input; include it instead");
-			// Shown in the pass itself, where the offer to convert is.
+			// In the pass itself, where the offer to convert is.
 			if (producer.source.shaderToyLine() > 0) {
 				error(source, producer.source.shaderToyLine(),
 						ProjectDiagnostic.SHADERTOY_FORM);

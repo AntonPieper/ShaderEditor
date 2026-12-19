@@ -578,6 +578,7 @@
 	<string name="fix_create">Create</string>
 	<string name="fix_insert_semicolon">Insert \';\'</string>
 	<string name="fix_convert_shadertoy">Convert from Shadertoy</string>
+	<string name="fix_add_precision">Add precision</string>
 	<string name="file_not_in_folder">Not in this folder</string>
 	<string name="rename_also">Also change %1$s</string>
 	<string name="rename_undone">Renamed back to %1$s</string>

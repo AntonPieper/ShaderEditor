@@ -6,6 +6,7 @@ import androidx.annotation.Nullable;
 import java.util.List;
 import java.util.regex.Pattern;
 
+import de.markusfisch.android.shadereditor.editor.AddPrecision;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyInputs;
@@ -31,11 +32,7 @@ public final class ShaderToySource {
 			return null;
 		}
 		// Only include and translate uniforms that have an equivalent.
-		return "#ifdef GL_FRAGMENT_PRECISION_HIGH\n" +
-				"precision highp float;\n" +
-				"#else\n" +
-				"precision mediump float;\n" +
-				"#endif\n\n" +
+		return AddPrecision.BLOCK + "\n" +
 				ShaderToyInputs.declarations(src) +
 				ShaderToyInputs.rename(src) +
 				"\n\nvoid main() {\n" +
@@ -68,12 +65,7 @@ public final class ShaderToySource {
 		return converted;
 	}
 
-	/**
-	 * Converts {@code document} as it is, whatever was put in, as one
-	 * step of undo.
-	 *
-	 * @return False if it needs no conversion.
-	 */
+	/** Converts {@code document} as it is, as one step of undo. */
 	public static boolean convert(@NonNull Document document) {
 		String converted = convert(document.text().toString());
 		if (converted != null) {

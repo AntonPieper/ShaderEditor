@@ -315,4 +315,21 @@ public class DriverLogTest {
 	private static ProjectPath path(String path) {
 		return ProjectPath.parse(path).value();
 	}
+
+	// One missing precision line: the driver says it for every float; a
+	// row tells it once, the other messages stand.
+	@Test
+	public void equalMessagesOfAMissingPrecisionAreToldOnce() {
+		List<ProjectDiagnostic> log = DriverLog.parse(
+				"ERROR: 0:8: '' : No precision specified for (float)\n" +
+						"ERROR: 0:8: '' : No precision specified for (float)\n" +
+						"ERROR: 0:13: '' : No precision specified for (float)\n" +
+						"ERROR: 0:15: 'foo' : undeclared identifier\n" +
+						"ERROR: 0:21: '' : No precision specified for (float)\n",
+				null);
+		assertEquals(2, log.size());
+		assertEquals(8, log.get(0).line());
+		assertTrue(ProjectDiagnostic.isNoPrecision(log.get(0).message()));
+		assertEquals("'foo' : undeclared identifier", log.get(1).message());
+	}
 }
