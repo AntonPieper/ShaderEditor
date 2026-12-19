@@ -8,6 +8,7 @@ import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
+import de.markusfisch.android.shadereditor.editor.ShaderInputs;
 import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Row;
@@ -123,30 +124,9 @@ final class ImageSheets {
 		ImageSheet shown = new ImageSheet(activity, row.name(), where,
 				lines != null ? edited.path().getFileName() : null, says,
 				noChanges, new ImageSheet.Listener() {
-					// Into the file shown now, by the rule for its text
-					// now: the editor may show another file than when
-					// the sheet opened, as after an import.
 					@Override
 					public void onInsert() {
-						InsertTexture.Target now = editor.edited(key);
-						InsertTexture.Offer still = InsertTexture.atInsert(
-								edited, now, path);
-						if (still != InsertTexture.Offer.OFFERED) {
-							Message.show(activity, still ==
-									InsertTexture.Offer.ANOTHER_FILE
-									? activity.getString(
-											R.string.nav_insert_another_file)
-									: activity.getString(
-											R.string.nav_insert_not_now,
-											now.path().getFileName()));
-							return;
-						}
-						InsertTexture.Lines added = InsertTexture.of(
-								now.text(), now.path().toString(),
-								path.toString());
-						editor.insertTexture(added.statement(),
-								added.name());
-						inserted.run();
+						insert(project, key, edited, path);
 					}
 
 					@Override
@@ -162,6 +142,48 @@ final class ImageSheets {
 		sheet = shown;
 		shown.show();
 		reader.large(project, path, shown);
+	}
+
+	/** Add the file of row, of source, to the file in the editor. */
+	void insert(@NonNull FolderSource source, @NonNull Row row) {
+		OpenProject project = source.project();
+		InsertTexture.Target edited = editor.edited(source.key());
+		if (project != null && edited != null) {
+			insert(project, source.key(), edited,
+					ProjectPath.parse(row.key()).value());
+		}
+	}
+
+	// Into the file shown once it is known what path reads, by the rule
+	// for its text then: the editor may show another file than edited,
+	// as after an import.
+	private void insert(@NonNull OpenProject project, @NonNull String key,
+			@NonNull InsertTexture.Target edited, @NonNull ProjectPath path) {
+		ShaderInputs inputs = ShaderInputs.of(project);
+		FolderSource.LOOKS.execute(() -> {
+			boolean previous = inputs.reads(path, edited.path());
+			activity.runOnUiThread(() -> {
+				if (activity.isDestroyed()) {
+					return;
+				}
+				InsertTexture.Target now = editor.edited(key);
+				InsertTexture.Offer still = InsertTexture.atInsert(edited,
+						now, path);
+				if (still != InsertTexture.Offer.OFFERED) {
+					Message.show(activity, still ==
+							InsertTexture.Offer.ANOTHER_FILE
+							? activity.getString(
+									R.string.nav_insert_another_file)
+							: activity.getString(R.string.nav_insert_not_now,
+									now.path().getFileName()));
+					return;
+				}
+				InsertTexture.Lines added = InsertTexture.of(now.text(),
+						now.path().toString(), path.toString(), previous);
+				editor.insertTexture(added.statement(), added.name());
+				inserted.run();
+			});
+		});
 	}
 
 	/** The image's info line, as the sheet shows it. */
