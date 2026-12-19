@@ -111,6 +111,20 @@ public class LineCompletionTest {
 		assertEquals("[] then [zzNew]", lagging(pre +
 						"void main() { color = vec4(zz); }", "{ color",
 				"{ float zzNew; color", false, "vec4(zz"));
+		// In its own initializer a name is not declared yet, whether the
+		// word is its first operand, a later one or typed with a "+".
+		assertEquals("[] then []", lagging(pre +
+				"void main() { float zzSelf = ; }", "= ;", "= z;", false, "= z"));
+		assertEquals("[] then []", lagging(pre +
+				"void main() { float zzSelf = 2. * ; }", "* ;", "* z;", false, "* z"));
+		assertEquals("[] then []", lagging(pre +
+				"void main() { float zzSelf = 2.; }", "2.;", "2. + z;", false, "+ z"));
+		assertEquals("[zzSelf] then [zzSelf]", lagging(pre +
+				"void main() { float zzSelf = 2.; }", "2.; ", "2.; z", false, "; z"));
+		// What an arm a driver may compile declares is not declared in
+		// the line of its #ifdef.
+		assertEquals("[] then []", lagging("#ifdef \nfloat zzArm;\n#endif\n",
+				"#ifdef ", "#ifdef z", false, "#ifdef z"));
 		// Undone back to the text that was analysed: it is current.
 		assertEquals("[zzGlobal] then [zzGlobal]", lagging(pre +
 						"float zzGlobal;\nvoid main() { color = vec4(zz); }",

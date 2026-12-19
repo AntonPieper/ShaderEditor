@@ -34,8 +34,9 @@ public final class AnalysisScheduler {
 	private static final int WORD = 400;
 	// What a span may hold: anything that opens or closes no scope, no
 	// comment, no directive and no string. "(" and ")" change scopes
-	// only where "type name (" stands in a function's body, which the
-	// compiler refuses anyway, and the next analysis corrects that.
+	// only where "type name (" stands in a function's body, and a word
+	// only if it is one as "in" there. The compiler refuses both anyway,
+	// and the next analysis corrects that.
 	private static final String SPAN = "[^{};#/\"\\\\]*";
 
 	private final Document document;

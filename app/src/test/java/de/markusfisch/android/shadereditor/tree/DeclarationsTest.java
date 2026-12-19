@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.tree;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -98,25 +99,7 @@ public class DeclarationsTest {
 				int j = 1 + random.nextInt(Math.min(3, length - k));
 				int from = blank ? word[0] - 1 : word[0] + k;
 				int caret = word[0] + k + j;
-				String keys = text.substring(from, caret);
-				Lagging lag = new Lagging(text.substring(0, from) +
-						text.substring(word[1]));
-				for (int i = 0; i < keys.length(); ++i) {
-					lag.document.replace(from + i, from + i,
-							Text.of(keys.substring(i, i + 1)));
-				}
-				Set<String> was = lag.strip(caret, false);
-				Set<String> is = lag.strip(caret, true);
-				if (was != null && is != null) {
-					// But the word itself, as it was and as it is.
-					for (String spelling : List.of(text.substring(word[0],
-							word[0] + k), text.substring(word[0], caret))) {
-						was.remove(spelling);
-						is.remove(spelling);
-					}
-					assertEquals(lag.document.text() + "@" + caret, is, was);
-					++ahead;
-				}
+				ahead += comparesAhead(text, from, word[0], caret, word[1]) ? 1 : 0;
 			}
 			if (round % 2 == 0) {
 				continue;
@@ -135,51 +118,205 @@ public class DeclarationsTest {
 					lag.become(TreeTexts.damaged(now, random));
 				}
 			}
-			String before = lag.analysed;
 			String now = lag.document.text().toString();
-			// What the edits wrote or deleted: the words that overlap
-			// the characters between what the texts begin and end with.
-			int head = 0;
-			int tail = 0;
-			int n = Math.min(before.length(), now.length());
-			while (head < n && before.charAt(head) == now.charAt(head)) {
-				++head;
-			}
-			while (tail < n - head && before.charAt(before.length() - 1 -
-					tail) == now.charAt(now.length() - 1 - tail)) {
-				++tail;
-			}
-			Set<String> edited = new TreeSet<>();
-			for (int[] word : words(before, head, before.length() - tail)) {
-				edited.add(before.substring(word[0], word[1]));
-			}
-			for (int[] word : words(now, head, now.length() - tail)) {
-				edited.add(now.substring(word[0], word[1]));
-			}
 			List<Integer> carets = new ArrayList<>();
-			List<Set<String>> offered = new ArrayList<>();
 			for (int[] word : words(now, 0, now.length())) {
 				if (random.nextInt(4) == 0) {
 					carets.add(word[0] + 1 + random.nextInt(word[1] - word[0]));
-					offered.add(lag.strip(carets.get(carets.size() - 1), false));
 				}
 			}
-			for (int c = 0; c < carets.size(); ++c) {
-				int caret = carets.get(c);
-				Set<String> was = offered.get(c);
-				Set<String> is = lag.strip(caret, true);
-				if (was != null && is != null) {
-					older += !was.isEmpty() ? 1 : 0;
-					was.removeAll(is);
-					was.removeAll(edited);
-					assertEquals(now + "@" + caret + " after:\n" + before,
-							Set.of(), was);
-					++asked;
-				}
-			}
+			int[] compared = compareOlder(lag, carets);
+			asked += compared[0];
+			older += compared[1];
 		}
 		assertTrue("asked: " + asked + ", older: " + older + ", ahead: " +
 				ahead, asked > 10000 && older > 3000 && ahead > 1000);
+	}
+
+	// The walk's cases, cut down to what makes each one.
+	@Test
+	public void anOlderAnalysisIsComparedWhereTheTreeHoldsItsWord() {
+		// A name in its own initializer.
+		assertTrue(typed("void f() { float cell = 2. * [ce]lls; }"));
+		assertTrue(typed("void f() { float cell = [ce]lls) == 1; }"));
+		// What an arm declares, in the line of its #ifdef.
+		assertTrue(typed("#ifdef [G]L_X\nGH x;\n#endif\n"));
+		// The tree ends the function at a word that starts an item.
+		assertFalse(typed("float one(float value) ) { return value; } " +
+				"[v]ec4 get(float x) { return x; }"));
+		assertFalse(edited("void f() { float q = 1.;", "", "in",
+				" float a = 1.5 * (q); }"));
+		assertFalse(edited("void f() { float q = 1.; q = 6", "u ", "in",
+				"+ q; }"));
+		assertFalse(edited("void f() { for (int i = 0; i < 4;", "", "in",
+				" ++i) {} }"));
+		assertFalse(edited("void f() { float max1 = 1.; q ", "", "= zz",
+				" max(max1); }"));
+		// The word ends a declarator that went on, or stands before
+		// what an arm declares: it is offered less, never more.
+		assertTrue(typed("void f() { float mx [m]in(1., 2.); }"));
+		assertTrue(typed("#ifdef GL_X\n[p]r\nprecion highp float;\n#endif\n"));
+		// The word goes on from the line before.
+		assertTrue(typed("#ifdef GL_X\nprecision hig\\\n[h]p float;\n#endif\n"));
+		// A bracket deleted behind the caret, in the arm the caret is in.
+		Lagging arm = new Lagging("#ifdef GL_X\nf (g(fill)) }");
+		arm.document.replace(21, 22, Text.of(""));
+		assertEquals(0, compareOlder(arm, List.of(13))[0]);
+	}
+
+	// Compares the word of text whose start in brackets is typed.
+	private static boolean typed(String text) {
+		int from = text.indexOf('[');
+		int caret = text.indexOf(']') - 1;
+		text = text.replace("[", "").replace("]", "");
+		return comparesAhead(text, from, from, caret,
+				words(text, from, from).get(0)[1]);
+	}
+
+	// Compares behind the last name of a text where now replaced was.
+	private static boolean edited(String head, String was, String now,
+			String tail) {
+		Lagging lag = new Lagging(head + was + tail);
+		lag.document.replace(head.length(), head.length() + was.length(),
+				Text.of(now));
+		List<int[]> words = words(head + now + tail, 0, Integer.MAX_VALUE);
+		return compareOlder(lag, List.of(words.get(words.size() - 1)[1]))[0] > 0;
+	}
+
+	// Asserts that the keys from from to caret in text, typed ahead of
+	// the analysis of it without its word from start to end, get offered
+	// what they will once analysed; false where that is not compared.
+	private static boolean comparesAhead(String text, int from, int start,
+			int caret, int end) {
+		Lagging lag = new Lagging(text.substring(0, from) + text.substring(end));
+		for (int i = from; i < caret; ++i) {
+			lag.document.replace(i, i, Text.of(text.substring(i, i + 1)));
+		}
+		Set<String> was = lag.strip(caret, false);
+		Set<String> is = lag.strip(caret, true);
+		String now = lag.document.text().toString();
+		ShaderTree tree = ShaderTree.read(now);
+		if (was == null || is == null || startsItem(tree, from, caret)) {
+			return false;
+		}
+		// But the word itself, as it was and as it is, with what a line
+		// continuation joins to its front.
+		int front = start;
+		while (text.startsWith("\\\n", front - 2)) {
+			List<int[]> joined = words(text, front - 2, front - 2);
+			if (joined.isEmpty() || joined.get(0)[1] != front - 2) {
+				break;
+			}
+			front = joined.get(0)[0];
+		}
+		for (int written : new int[]{Math.max(start, from), caret}) {
+			String spelling = text.substring(front, written).replace("\\\n", "");
+			was.remove(spelling);
+			is.remove(spelling);
+		}
+		// In a text the compiler refuses, or an arm it may not read, the
+		// word may make a name of what is none without it.
+		if (tree.isBroken() || isUndecided(tree, caret)) {
+			is.retainAll(was);
+		}
+		assertEquals(now + "@" + caret, is, was);
+		return true;
+	}
+
+	// Asserts that lag offers no name at carets that it does not once its
+	// text is analysed; how many carets it compared, and how many of them
+	// were offered a word before.
+	private static int[] compareOlder(Lagging lag, List<Integer> carets) {
+		String before = lag.analysed;
+		String now = lag.document.text().toString();
+		// What the edits wrote or deleted: the words that overlap the
+		// characters between what the texts begin and end with.
+		int head = 0;
+		int tail = 0;
+		int n = Math.min(before.length(), now.length());
+		while (head < n && before.charAt(head) == now.charAt(head)) {
+			++head;
+		}
+		while (tail < n - head && before.charAt(before.length() - 1 - tail) ==
+				now.charAt(now.length() - 1 - tail)) {
+			++tail;
+		}
+		Set<String> edited = new TreeSet<>();
+		for (int[] word : words(before, head, before.length() - tail)) {
+			edited.add(before.substring(word[0], word[1]));
+		}
+		for (int[] word : words(now, head, now.length() - tail)) {
+			edited.add(now.substring(word[0], word[1]));
+		}
+		List<Set<String>> offered = new ArrayList<>();
+		for (int caret : carets) {
+			offered.add(lag.strip(caret, false));
+		}
+		ShaderTree tree = ShaderTree.read(now);
+		int[] compared = new int[2];
+		for (int c = 0; c < carets.size(); ++c) {
+			int caret = carets.get(c);
+			Set<String> was = offered.get(c);
+			Set<String> is = lag.strip(caret, true);
+			// Which names of an arm a driver may compile count depends on
+			// all its brackets, also those behind the caret.
+			if (was != null && is != null && !startsItem(tree, head, caret) &&
+					!isUndecided(tree, caret)) {
+				++compared[0];
+				compared[1] += !was.isEmpty() ? 1 : 0;
+				was.removeAll(is);
+				was.removeAll(edited);
+				assertEquals(now + "@" + caret + " after:\n" + before,
+						Set.of(), was);
+			}
+		}
+		return compared;
+	}
+
+	// Whether the word before caret is in an arm a driver may compile.
+	private static boolean isUndecided(ShaderTree tree, int caret) {
+		for (int k = 0; k < tree.pieces.length; ++k) {
+			RawTokens raw = tree.pieces[k].raw;
+			for (int r = 0; r < raw.size; ++r) {
+				if (tree.starts[k] + raw.start[r] < caret &&
+						caret <= tree.starts[k] + raw.end[r]) {
+					return raw.is(r, RawTokens.UNDECIDED);
+				}
+			}
+		}
+		return false;
+	}
+
+	// Whether a word from from to to only starts an item outside functions,
+	// as "in" does, or is the type of a function's head, as "r" in front
+	// of "length(p)". The tree ends a function there that the compiler
+	// refuses, and AnalysisScheduler.alike() does not see that.
+	private static boolean startsItem(ShaderTree tree, int from, int to) {
+		// The class of each name from from on, -1 for another token and
+		// -2 for a "(", of either version, and where it starts.
+		List<int[]> tokens = new ArrayList<>();
+		for (int k = 0; k < tree.pieces.length; ++k) {
+			RawTokens raw = tree.pieces[k].raw;
+			for (int r = 0; r < raw.size; ++r) {
+				int symbol = raw.symbol[r];
+				if (tree.starts[k] + raw.end[r] >= from) {
+					tokens.add(new int[]{raw.kind[r] == RawTokens.NAME ||
+							raw.kind[r] == RawTokens.GLUED_NAME
+							? Words.cls(symbol, 100) | Words.cls(symbol, 300)
+							: symbol == Words.LEFT_PAREN ? -2 : -1,
+							tree.starts[k] + raw.start[r]});
+				}
+			}
+		}
+		for (int i = 0; i < tokens.size() && tokens.get(i)[1] <= to; ++i) {
+			int is = tokens.get(i)[0];
+			if (is >= 0 && ((is & Words.TOP) != 0 || i + 2 < tokens.size() &&
+					(is & ~Words.TYPE) == 0 && tokens.get(i + 1)[0] == 0 &&
+					tokens.get(i + 2)[0] == -2)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	// Where the words of text that overlap from to to start and end.
@@ -293,12 +430,15 @@ public class DeclarationsTest {
 			if (base > at) {
 				break;
 			}
-			// The first compiled token at or behind the place.
+			// The first compiled token at or behind the place, and
+			// whether the place is before it, in a directive or an arm.
 			int caret = Integer.MAX_VALUE;
+			boolean between = false;
 			for (int i = 0; i < p.tokens.size; ++i) {
 				int r = p.tokens.raw[i] >= 0 ? p.tokens.raw[i] : p.tokens.via[i];
 				if (r >= 0 && base + p.raw.start[r] >= at) {
 					caret = i;
+					between = base + p.raw.start[r] > at;
 					break;
 				}
 			}
@@ -312,7 +452,7 @@ public class DeclarationsTest {
 						step == Names.PARAMETERS ? -1 : a;
 				for (; m < p.maybe.length && p.maybe[m] <= Math.min(token,
 						caret); m += 2) {
-					maybe(p, m, scopes, always);
+					maybe(p, m, at - base, scopes, always);
 				}
 				if (step == Names.OPEN || step == Names.CLOSE) {
 					if (step == Names.OPEN ? b > caret
@@ -321,7 +461,9 @@ public class DeclarationsTest {
 						break walk;
 					}
 				} else if (step != Names.END && step != Names.EITHER &&
-						step != Names.PARAMETERS && a >= caret) {
+						step != Names.PARAMETERS && (a >= caret ||
+						step == Names.VARIABLE && declaratorEnd(p, a) >
+						(between ? caret - 1 : caret))) {
 					break walk;
 				}
 				List<String> scope = scopes.get(scopes.size() - 1);
@@ -347,7 +489,7 @@ public class DeclarationsTest {
 				}
 			}
 			for (; m < p.maybe.length && p.maybe[m] <= caret; m += 2) {
-				maybe(p, m, scopes, always);
+				maybe(p, m, at - base, scopes, always);
 			}
 		}
 		Set<String> seen = new TreeSet<>(always);
@@ -362,10 +504,31 @@ public class DeclarationsTest {
 		return seen;
 	}
 
+	// The token behind the declarator of token a with its initializer.
+	private static int declaratorEnd(Piece p, int a) {
+		for (int j = 0; j < p.nodes.size; ++j) {
+			if (p.nodes.kind[j] == Nodes.DECLARATOR && p.nodes.first[j] == a) {
+				return p.nodes.end[j];
+			}
+		}
+		return a + 1;
+	}
+
 	// Adds the name of maybe pair m of p to what it is seen in.
-	private static void maybe(Piece p, int m, List<List<String>> scopes,
-			List<String> always) {
+	private static void maybe(Piece p, int m, int at,
+			List<List<String>> scopes, List<String> always) {
 		int name = p.maybe[m + 1];
+		int before = p.maybe[m] - 1;
+		int r = before < 0 ? 0 : 1 + Math.max(p.tokens.raw[before],
+				p.tokens.via[before]);
+		while (r < p.raw.size - 1 && (p.raw.is(r, RawTokens.DIRECTIVE) ||
+				!p.raw.is(r, RawTokens.UNDECIDED))) {
+			++r;
+		}
+		if (p.raw.start[r] > at) {
+			// In the line of the #if that the arm is behind.
+			return;
+		}
 		if (Math.min(name, ~name) != Preprocessor.ANYTHING) {
 			(name < 0 ? always : scopes.get(scopes.size() - 1)).add(
 					p.symbols.name(name < 0 ? ~name : name));
