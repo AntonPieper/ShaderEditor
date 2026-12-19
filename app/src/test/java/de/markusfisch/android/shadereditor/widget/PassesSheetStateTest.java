@@ -53,4 +53,86 @@ public class PassesSheetStateTest {
 		assertTrue(shown.grown(bright));
 		assertFalse(shown.withTapped(true).grown(main));
 	}
+
+	private static PassesSheet.State restored(String pass) {
+		return PassesSheet.State.CLOSED
+				.withRestored(true, ProjectPath.parse(pass).value());
+	}
+
+	// A rotation: the pass is shown and the sheet open before any build.
+	@Test
+	public void aRestoredPassIsShownAndTheSheetOpenBeforeTheBuild() {
+		var state = restored("blur.frag");
+
+		assertTrue(state.open());
+		assertEquals(ProjectPath.parse("blur.frag").value(), state.shown());
+		assertTrue(state.restoring());
+	}
+
+	// The rows before the first build are empty: they do not drop it.
+	@Test
+	public void aRestoredPassWaitsForTheFirstRows() {
+		var state = restored("blur.frag").heard(RunningPasses.NONE);
+
+		assertEquals(ProjectPath.parse("blur.frag").value(), state.shown());
+		assertTrue(state.restoring());
+	}
+
+	@Test
+	public void aRestoredPassThatIsThereStaysShown() {
+		var blur = row("blur.frag", false);
+		var state = restored("blur.frag").heard(
+				new RunningPasses(List.of(blur, row("main.frag", true))));
+
+		assertEquals(blur.file(), state.shown());
+		assertFalse(state.restoring());
+		assertTrue(state.grown(blur));
+	}
+
+	@Test
+	public void aRestoredPassThatIsGoneIsDropped() {
+		var state = restored("blur.frag").heard(
+				new RunningPasses(List.of(row("main.frag", true))));
+
+		assertEquals(null, state.shown());
+		assertFalse(state.restoring());
+	}
+
+	// A shader that does not build has no rows to wait for.
+	@Test
+	public void aRestoredPassOfABuildThatFailedIsDropped() {
+		var state = restored("blur.frag").withProblemsHeard(
+				List.of(new ProjectDiagnostic(Severity.ERROR, "a", null, 1)));
+
+		assertEquals(null, state.shown());
+		assertTrue(state.open());
+	}
+
+	// Showing another pass or the output ends the wait.
+	@Test
+	public void showingSomethingElseEndsTheWait() {
+		var state = restored("blur.frag").withShown(null);
+
+		assertFalse(state.restoring());
+		assertEquals(null, state.heard(RunningPasses.NONE).shown());
+	}
+
+	// Without a restore a pass that is not drawn is dropped as before.
+	@Test
+	public void aPassShownThatDoesNotDrawIsDropped() {
+		var state = PassesSheet.State.CLOSED
+				.withShown(ProjectPath.parse("blur.frag").value())
+				.heard(RunningPasses.NONE);
+
+		assertEquals(null, state.shown());
+	}
+
+	// A database shader has no pass: the sheet alone comes back.
+	@Test
+	public void aRestoreWithoutAPassOnlyOpensTheSheet() {
+		var state = PassesSheet.State.CLOSED.withRestored(true, null);
+
+		assertTrue(state.open());
+		assertFalse(state.restoring());
+	}
 }
