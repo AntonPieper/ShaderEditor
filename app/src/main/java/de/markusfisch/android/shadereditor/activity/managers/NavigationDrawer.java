@@ -514,9 +514,10 @@ public class NavigationDrawer implements ShaderList {
 	}
 
 	// Something kept changed: the folder shown and the places are read
-	// again.
+	// again, and the pictures of the database's shaders.
 	@Override
 	public void loadShadersAsync() {
+		libraryRoot.readPictures();
 		loadRecent();
 		if (folder != null) {
 			folder.forget();
