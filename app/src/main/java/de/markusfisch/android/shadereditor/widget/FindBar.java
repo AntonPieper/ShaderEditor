@@ -57,6 +57,8 @@ public class FindBar extends LinearLayout {
 	}
 
 	private static final String QUERY = "find_query";
+	private static final String QUERY_START = "find_query_start";
+	private static final String QUERY_END = "find_query_end";
 	private static final String MATCH_CASE = "find_match_case";
 	private static final String WHOLE_WORD = "find_whole_word";
 	// In milliseconds.
@@ -261,6 +263,8 @@ public class FindBar extends LinearLayout {
 	public void save(@NonNull Bundle state) {
 		if (this.state.open()) {
 			state.putString(QUERY, field.getText().toString());
+			state.putInt(QUERY_START, field.getSelectionStart());
+			state.putInt(QUERY_END, field.getSelectionEnd());
 			state.putBoolean(MATCH_CASE, matchCase);
 			state.putBoolean(WHOLE_WORD, wholeWord);
 			state.putBoolean(REPLACING, this.state.replacing());
@@ -288,6 +292,8 @@ public class FindBar extends LinearLayout {
 				: field;
 		open(code, toolbar, state.getString(QUERY, ""),
 				state.getBoolean(REPLACING), typing);
+		// Typing goes on where it was.
+		field.setSelection(state.getInt(QUERY_START), state.getInt(QUERY_END));
 	}
 
 	// Typing stays where it is.
