@@ -72,6 +72,11 @@ public final class ProjectFileManager {
 
 		void onMoved(@NonNull String key);
 
+		// Files were renamed, deleted or brought back: what a screen read
+		// about a path of the project may have moved.
+		default void onFilesMoved() {
+		}
+
 		// As asked, because the text was about to change or run, or because it
 		// could not be tuned (errors say why; empty otherwise).
 		default void onTuningEnded(@NonNull List<ProjectDiagnostic> errors) {
@@ -891,6 +896,7 @@ public final class ProjectFileManager {
 			listener.onShown(file);
 		}
 		stale |= renamed;
+		listener.onFilesMoved();
 		if (moved != null) {
 			listener.onMoved(moved);
 		}

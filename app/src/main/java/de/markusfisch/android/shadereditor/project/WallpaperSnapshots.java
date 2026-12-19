@@ -72,6 +72,80 @@ public final class WallpaperSnapshots {
 				: null;
 	}
 
+	/**
+	 * Follows the renames and deletions of the library's files like its
+	 * settings: the origin of the installed snapshot is the file's path now,
+	 * or none when the file was deleted. Nothing else in the manifest
+	 * changes, so the wallpaper is not loaded again.
+	 */
+	static PictureStore.Follower follower(File root, StateFile.Gate gate) {
+		return new PictureStore.Follower() {
+			@Override
+			public boolean follow(Journal.Move move) {
+				String[] lines;
+				try {
+					lines = lines(root);
+				} catch (java.io.IOException e) {
+					// It is there and cannot be read: not followed.
+					return false;
+				}
+				ProjectPath origin = origin(lines);
+				return lines == null || origin == null
+						|| !move.touches(origin)
+						|| write(root, gate, lines, move.moved(origin));
+			}
+
+			// A deletion undone: the origin is back if the same snapshot is
+			// still installed and none was set since.
+			@Override
+			public Runnable keep(ProjectPath path) {
+				String[] lines = linesOrNull(root);
+				ProjectPath origin = origin(lines);
+				boolean mine = origin != null
+						&& new Journal.Move(path, null).touches(origin);
+				return () -> {
+					String[] now = linesOrNull(root);
+					if (mine && now != null && now[0].equals(lines[0])
+							&& origin(now) == null) {
+						write(root, gate, now, origin);
+					}
+				};
+			}
+		};
+	}
+
+	// The manifest's lines, or null when there is none; throws when it is
+	// there and cannot be read.
+	private static String[] lines(File root) throws java.io.IOException {
+		byte[] bytes = StateFile.read(new File(root, CURRENT));
+		return bytes == null ? null
+				: new String(bytes, StandardCharsets.UTF_8).split("\n", -1);
+	}
+
+	// An unreadable one is taken as none.
+	private static String[] linesOrNull(File root) {
+		try {
+			return lines(root);
+		} catch (java.io.IOException e) {
+			return null;
+		}
+	}
+
+	private static ProjectPath origin(String[] lines) {
+		ProjectParseResult<ProjectPath> origin = lines != null
+				&& lines.length > 3 && !lines[3].isEmpty()
+				? ProjectPath.parse(lines[3])
+				: null;
+		return origin != null && origin.isSuccess() ? origin.value() : null;
+	}
+
+	private static boolean write(File root, StateFile.Gate gate,
+			String[] lines, ProjectPath origin) {
+		lines[3] = origin != null ? origin.toString() : "";
+		return gate.open() && StateFile.replace(new File(root, CURRENT),
+				String.join("\n", lines).getBytes(StandardCharsets.UTF_8));
+	}
+
 	// 0 for none or no number.
 	private static int limit(String line) {
 		try {

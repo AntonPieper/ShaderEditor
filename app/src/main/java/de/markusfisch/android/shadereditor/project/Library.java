@@ -153,7 +153,9 @@ public final class Library {
 		return new PictureStore(state(), this::settled,
 				() -> enter(relocation), List.of(new LibrarySettings(
 				new File(state(), "settings"), null, this::settled),
-				Previews.follower(state(), this::settled)));
+				Previews.follower(state(), this::settled),
+				WallpaperSnapshots.follower(new File(appFiles, "wallpaper"),
+						this::settled)));
 	}
 
 	/**
@@ -164,8 +166,10 @@ public final class Library {
 	 */
 	public ProjectPath wallpaperFile(WallpaperSnapshots.Snapshot installed,
 			long databaseId) {
+		// Where it is now, also while a rename has not been followed.
 		return installed != null
-				? installed.origin()
+				? installed.origin() == null ? null
+				: following().current(installed.origin())
 				: note().moved(databaseId);
 	}
 

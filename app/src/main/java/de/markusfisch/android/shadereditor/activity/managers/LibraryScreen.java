@@ -1476,6 +1476,12 @@ public final class LibraryScreen implements ShaderScreen {
 				drawer.reread(key);
 			}
 
+			// The file the wallpaper shows may have a new name, or be back.
+			@Override
+			public void onFilesMoved() {
+				looks.onLibrary();
+			}
+
 			@Override
 			public void onOpened() {
 				opened();
