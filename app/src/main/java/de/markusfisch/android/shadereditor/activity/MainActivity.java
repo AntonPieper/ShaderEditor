@@ -497,7 +497,7 @@ public class MainActivity extends AppCompatActivity {
 
 				// The toolbar stays free: its buttons lead to the error.
 				params.gravity = Gravity.TOP;
-				params.topMargin = findViewById(R.id.drawer_layout).getTop();
+				params.topMargin = findViewById(R.id.top_bars).getBottom();
 				snackbarView.setLayoutParams(params);
 			}
 		};
