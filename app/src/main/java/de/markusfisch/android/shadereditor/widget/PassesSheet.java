@@ -578,6 +578,10 @@ public final class PassesSheet {
 		}
 	}
 
+	public boolean isOpen() {
+		return state.open;
+	}
+
 	/** Close the sheet; nothing of it is watched any more. */
 	public void close() {
 		if (state.open) {

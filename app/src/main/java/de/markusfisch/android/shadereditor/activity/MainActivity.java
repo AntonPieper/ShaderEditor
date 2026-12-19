@@ -553,22 +553,10 @@ public class MainActivity extends AppCompatActivity {
 
 			@Override
 			public void onGoTo() {
-				showCode();
+				screen.showCode();
 				editorFragment.goTo();
 			}
 		};
-	}
-
-	// Brings the code back for Find and Go to: tuning ends as Done ends
-	// it, and code the code button hid shows again.
-	private void showCode() {
-		TuningBar tuning = findViewById(R.id.tuning_bar);
-		if (tuning.isOpen()) {
-			tuning.done();
-		}
-		if (!editorFragment.isCodeVisible()) {
-			screen.toggleCode();
-		}
 	}
 
 	// Opens Find over the code.
@@ -577,7 +565,7 @@ public class MainActivity extends AppCompatActivity {
 		if (code == null) {
 			return;
 		}
-		showCode();
+		screen.showCode();
 		findBar().open(code, findViewById(R.id.toolbar));
 	}
 

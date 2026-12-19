@@ -190,6 +190,13 @@ public final class DatabaseScreen implements ShaderScreen {
 	}
 
 	@Override
+	public void showCode() {
+		if (!editorFragment.isCodeVisible()) {
+			uiManager.toggleCodeVisibility();
+		}
+	}
+
+	@Override
 	public void addUniform() {
 		navigationManager.goToAddUniform(
 				shaderManager.addUniformLauncher);
