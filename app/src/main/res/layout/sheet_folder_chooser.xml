@@ -42,12 +42,11 @@
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
 		android:background="@drawable/navigation_bar"
-		android:gravity="center_vertical"
-		android:minHeight="@dimen/navigation_bar_height"
 		android:orientation="vertical"
 		android:paddingHorizontal="@dimen/navigation_bar_padding">
 
-		<!-- Why the folder cannot be used; said when it comes -->
+		<!-- Why the folder cannot be used; said when it comes, above the
+		     buttons, which stay where they are -->
 		<TextView
 			android:id="@+id/chooser_refused"
 			android:layout_width="match_parent"
@@ -63,7 +62,8 @@
 		<LinearLayout
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
-			android:gravity="end"
+			android:gravity="end|center_vertical"
+			android:minHeight="@dimen/navigation_bar_height"
 			android:orientation="horizontal">
 
 			<Button

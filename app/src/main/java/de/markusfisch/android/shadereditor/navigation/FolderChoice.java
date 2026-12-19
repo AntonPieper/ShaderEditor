@@ -6,12 +6,12 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * What a level lists while a folder is chosen to create in, instead of
- * a file to open: the same rows, of which only folders go in. Files,
- * and folders nothing can be created in, are there to be recognised:
- * they are dimmed and do nothing, and what the README says is left
- * out. A folder that was lost is dimmed too and goes in, where it can
- * be chosen again.
+ * What a level lists while a folder is chosen to create in or to move a
+ * file to, instead of a file to open: the same rows, of which only
+ * folders go in. Files, and folders nothing can be created in, are there
+ * to be recognised: they are dimmed and do nothing, and what the README
+ * says is left out. A folder that was lost is dimmed too and goes in,
+ * where it can be chosen again.
  */
 public final class FolderChoice {
 	/** Finds what was opened from elsewhere by its key, else null. */
@@ -25,7 +25,9 @@ public final class FolderChoice {
 		/** Not read, as its notice says. */
 		UNKNOWN,
 		/** Nothing can be created in it. */
-		REFUSED
+		REFUSED,
+		/** The file to move is in it, or it is outside of its project. */
+		NOT_HERE
 	}
 
 	// No file name holds the character it starts with.
@@ -39,9 +41,11 @@ public final class FolderChoice {
 	 *
 	 * @param elsewhere the name of the last row, which chooses a folder
 	 *                  the app was not granted yet, or null for none
+	 * @param moving    the folder of the file to move, which stays in its
+	 *                  project, or null when something is created
 	 */
 	public static List<Item> items(Listing listing, Level level,
-			Places places, String elsewhere) {
+			Places places, String elsewhere, Level moving) {
 		List<Item> items = new ArrayList<>();
 		for (Item item : Item.of(listing, level, null, null, Set.of())) {
 			if (item.tap() == Tap.READ_README) {
@@ -49,7 +53,7 @@ public final class FolderChoice {
 			}
 			items.add(item.row() == null || item.row().kind() == Row.Kind.MORE
 					? item
-					: choosing(item, listing.readOnly(), places));
+					: choosing(item, listing.readOnly(), places, moving));
 		}
 		if (elsewhere != null) {
 			items.add(new Item(null, new Row(ELSEWHERE, Row.Kind.FOLDER,
@@ -63,7 +67,7 @@ public final class FolderChoice {
 
 	// readOnly: nothing of the folder listed can be changed.
 	private static Item choosing(Item item, boolean readOnly,
-			Places places) {
+			Places places, Level moving) {
 		Row row = item.row();
 		Level into = row.enters();
 		Recent place = into != null && into.path() == null
@@ -71,7 +75,8 @@ public final class FolderChoice {
 				: null;
 		boolean goes = into != null && !readOnly &&
 				!row.marks().contains(Row.Mark.READ_ONLY) &&
-				(place == null || !place.file());
+				(place == null || !place.file()) &&
+				(moving == null || moving.key().equals(into.key()));
 		return new Item(null, new Row(row.key(), row.kind(),
 				goes && (place == null || !place.lost())
 						? row.picture()
@@ -83,25 +88,34 @@ public final class FolderChoice {
 
 	/**
 	 * What stands under the rows for notice: nothing is made or removed
-	 * here, only read or chosen again.
+	 * here, only read or, unless a file moves, chosen again.
 	 */
-	public static Notice notice(Notice notice) {
+	public static Notice notice(Notice notice, Level moving) {
 		if (notice == null) {
 			return null;
 		}
 		List<Notice.Action> actions = new ArrayList<>(notice.actions());
 		actions.retainAll(EnumSet.of(Notice.Action.STOP,
 				Notice.Action.TRY_AGAIN, Notice.Action.CHOOSE_AGAIN));
+		if (moving != null) {
+			actions.remove(Notice.Action.CHOOSE_AGAIN);
+		}
 		return new Notice(notice.kind(), notice.reason(), actions);
 	}
 
 	/**
-	 * Whether the folder with notice can be chosen.
+	 * Whether the folder of level, with notice, can be chosen.
 	 *
 	 * @param creates whether files can be created in it, as far as it
 	 *                was read
+	 * @param moving  as for {@link #items}
 	 */
-	public static Use use(Notice notice, boolean creates) {
+	public static Use use(Notice notice, boolean creates, Level level,
+			Level moving) {
+		if (moving != null && (moving.equals(level) ||
+				!moving.key().equals(level.key()))) {
+			return Use.NOT_HERE;
+		}
 		return notice != null && notice.kind() != Notice.Kind.EMPTY &&
 				notice.kind() != Notice.Kind.NO_SHADERS
 				? Use.UNKNOWN

@@ -151,6 +151,8 @@ final class FolderSource {
 	private final Map<String, Ordered> readmes = new HashMap<>();
 	// The paths of the folders that can be changed.
 	private final Set<String> writable = new HashSet<>();
+	// And of those whose files can be moved.
+	private final Set<String> movable = new HashSet<>();
 	private String name;
 	private String location;
 	private OpenProject project;
@@ -452,7 +454,7 @@ final class FolderSource {
 								? ordered.sections()
 								: List.of(), used, running(),
 						this::runs, !file && writable.contains(path),
-						writableRead(), unsaved(), outside(), gone(),
+						writableRead(), movable, unsaved(), outside(), gone(),
 						decoration != null ? decoration.mounts() : List.of()),
 				words);
 		// A folder that cannot be changed, such as the examples, says
@@ -646,6 +648,7 @@ final class FolderSource {
 				Access access = items.problem() != null ? access() : null;
 				boolean changes = listed != null && reachable &&
 						listed.offers(folder).create();
+				boolean moves = changes && moves(listed, items);
 				// Nothing of a folder whose root offers nothing changes.
 				boolean fixed = folder == null && listed != null &&
 						reachable && !listed.offers(null).any();
@@ -714,12 +717,28 @@ final class FolderSource {
 					} else {
 						writable.remove(path);
 					}
+					if (moves) {
+						movable.add(path);
+					} else {
+						movable.remove(path);
+					}
 					listed(path, items, reachable, access, generation);
 				});
 			});
 		} catch (RejectedExecutionException e) {
 			// Closed.
 		}
+	}
+
+	// Asked of one file: a storage moves all of a folder's or none.
+	private static boolean moves(@NonNull OpenProject project,
+			@NonNull OpenProject.Folder folder) {
+		for (OpenProject.Item item : folder.items()) {
+			if (!item.folder()) {
+				return project.offers(item.path()).move();
+			}
+		}
+		return false;
 	}
 
 	// The pictures of the files directly in the folder at path.

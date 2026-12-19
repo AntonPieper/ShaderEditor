@@ -50,6 +50,24 @@ public final class ProjectPath {
 		return path.substring(path.lastIndexOf('/') + 1);
 	}
 
+	// "" for the root.
+	public String getFolder() {
+		return path.substring(0, Math.max(0, path.lastIndexOf('/')));
+	}
+
+	// How a line of the file at this path names other.
+	public String relative(ProjectPath other) {
+		String[] in = path.split("/");
+		List<String> to = List.of(other.path.split("/"));
+		int same = 0;
+		while (same < in.length - 1 && same < to.size() - 1 &&
+				in[same].equals(to.get(same))) {
+			++same;
+		}
+		return "../".repeat(in.length - 1 - same) +
+				String.join("/", to.subList(same, to.size()));
+	}
+
 	@Override
 	public boolean equals(Object other) {
 		return other instanceof ProjectPath &&

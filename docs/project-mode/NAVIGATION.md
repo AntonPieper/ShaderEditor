@@ -344,19 +344,21 @@ Drawer: `ShaderEditor` (the name of the app's storage, not translated) · `Shade
 
 Drawer menu: `Refresh` · `Last changed first` · `By name`.
 
-Row menu: `Run this file` · `Insert as texture` · `Rename` · `Duplicate` · `Delete` · `Set as default shader` · `New file here` · `Remove from list`.
+Row menu: `Run this file` · `Insert as texture` · `Rename` · `Move…` · `Duplicate` · `Delete` · `Set as default shader` · `New file here` · `Remove from list`.
 
 Toolbar menu: `New shader` · `Save` or `Save %d files` · `Save a copy` · `Delete` · `Share` · `Set as wallpaper` or `Update wallpaper` · `Run this file` · `Add uniform or texture` · `Add include` · `Examples` · `Settings` · `FAQ` · `Show extra keys`.
 
 New sheet: `New` · `Shader` · `Empty file` · `Name` · `Location` · `Change` · `Cancel` · `Create`.
 
-Chooser: `Cancel` · `Use this folder` · `Another folder on this device…` · `Nothing can be created in this folder`.
+Chooser: `Cancel` · `Use this folder` or `Move here` · `Another folder on this device…` · `Nothing can be created in this folder`.
 
 Image sheet: `Insert as texture` · `Rename` · `Already used by %s`.
 
 Conflict (section 12): `%s was changed outside ShaderEditor and has unsaved text here` · `%s was deleted outside ShaderEditor and has unsaved text here` · `%s was deleted outside ShaderEditor` · `ShaderEditor cannot read %s anymore` · `ShaderEditor cannot read %s anymore; its unsaved text is kept here` · `Reload from file` · `Keep my edits` · `Save a copy` · `Save` · `Changed outside ShaderEditor, with unsaved text: %s`.
 
 Delete: `%s deleted` · `Undo` · `%1$s is not put back: %2$s`.
+
+Move: `%1$s moved to %2$s` · `Undo` · `%1$s moved back` · `%1$s cannot be moved: %2$s` · `The move of %1$s is not undone: %2$s was changed since`.
 
 Errors: `Showing the last picture that worked` · `Details`.
 
@@ -371,7 +373,7 @@ All of them need the Russian, Ukrainian and both Chinese files (AGENTS 15); unti
 | Open folder, Open file | Drawer bar, **Open** | Android's picker. What is picked in the app's own storage opens where it is (6.2.1) |
 | Run this file | Long press; toolbar menu, only when the file in the editor is not the running one and can run | Mostly replaced by the tap |
 | Set as default shader | Long press on a shader in a folder | UX 3; writes the manifest |
-| Rename, Duplicate, Delete | Long press | Delete also in the toolbar menu for the file in the editor, so that it stays three taps as today, with the same question. Where the last build read what is deleted, the shader is built again and its error shows; any other deletion leaves it running. A deleted file can be had back with Undo for ten seconds (FILES M6); until the user does something, no message that comes by itself takes the place of that one, and an error is told by the error button and its line alone |
+| Rename, Move…, Duplicate, Delete | Long press | **Move…** is for files, where the storage can move them, and shows the chooser of 6.6.1 with **Move here**: what is outside the file's project is dimmed, the button waits for another folder than the file's own, and a name that is taken there is said above it. Not for the manifest, which is one only where it is. Delete also in the toolbar menu for the file in the editor, so that it stays three taps as today, with the same question. Where the last build read what is deleted, the shader is built again and its error shows; any other deletion leaves it running. A deleted file can be had back with Undo for ten seconds (FILES M6); until the user does something, no message that comes by itself takes the place of that one, and an error is told by the error button and its line alone |
 | Save, Save a copy, Share, Set as wallpaper | Toolbar menu | They act on what is edited and what runs |
 | Insert as texture | The image's sheet; for a shader the page **Shaders** of Add uniform/texture; long press on either, where the file in the editor can read it and does not yet | The shaders beside and below the file in the editor, the nearest first; one that needs this file drawn first is read with `frame=previous`. UX 4's "existing project-local file in place" |
 | Remove from list | Long press on a row under Other places | UX 6: only the shortcut. If the folder has unsaved text the question says so; when its journal cannot be read at that moment, it says that there may be some |

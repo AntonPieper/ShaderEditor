@@ -117,12 +117,6 @@ final class FileFixes implements CodeView.RowFix {
 		return shown;
 	}
 
-	@NonNull
-	private static String parent(@NonNull ProjectPath path) {
-		String at = path.toString();
-		return at.substring(0, at.lastIndexOf('/') + 1);
-	}
-
 	@Nullable
 	private HostCompletion.Missing missing(int line,
 			@NonNull List<String> messages) {
@@ -141,10 +135,10 @@ final class FileFixes implements CodeView.RowFix {
 					? HostCompletion.retarget(text, links.file(),
 					missing.path(), to)
 					: null;
-			// A file renamed in its folder is what the line meant.
-			if (use != null && parent(to).equals(parent(missing.path()))) {
+			// The file renamed or moved is what the line meant.
+			if (use != null) {
 				return new HostCompletion.Missing(missing.path(),
-						missing.kind(), to.getFileName(), use);
+						missing.kind(), use.text(), use);
 			} else if (missing != null) {
 				return missing;
 			}
