@@ -5,8 +5,8 @@ precision mediump float;
 #endif
 
 // The first ink, drawn once at the start and on every restart: soft
-// clouds, so the paper is never blank. Same size as ink.frag.
-#pragma se target scale=0.5
+// clouds, so the paper is never blank. Drawn at full size and stretched
+// over ink.frag's picture, whatever size that has.
 
 #include "../lib/noise.glsl"
 #include "../lib/color.glsl"

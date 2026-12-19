@@ -23,7 +23,7 @@ public class CompletionOracleTest {
 	private static final List<String> MEMBERS_MISSED = List.of(
 			// A swizzle of components in an order the strip does not
 			// list: it lists each component, and xy, xyz and rgb.
-			"member examples/Ink/main.frag#0:main.frag#0:134@bgr",
+			"member examples/Ink/main.frag#0:main.frag#0:135@bgr",
 			"member examples/Window.frag#0:Window.frag#0:20@yz",
 			"member examples/Window.frag#0:Window.frag#0:20@zx",
 			"member raw/sample_window.glsl#0:sample_window.glsl#0:20@yz",

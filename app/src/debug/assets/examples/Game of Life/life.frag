@@ -4,8 +4,9 @@ precision highp float;
 precision mediump float;
 #endif
 
-// The board: one pixel per cell, an eighth of the screen each way. It
-// starts as what seed.frag draws.
+// The board: one pixel per cell, an eighth of the screen each way. A
+// smaller scale makes larger cells; change it here or in the size of
+// this pass in the list of passes. It starts as what seed.frag draws.
 #pragma se target scale=0.125 initial="seed.frag"
 // This pass's own picture of the frame before: the board it advances.
 #pragma se input "life.frag" frame=previous

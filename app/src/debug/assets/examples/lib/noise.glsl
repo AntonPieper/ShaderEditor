@@ -1,17 +1,18 @@
 // Pseudo-random numbers and smooth value noise in 2D.
 //
 // From the examples of ShaderEditor, MIT licence.
+// hash21 is "Hash without Sine", (c) 2014 David Hoskins, MIT licence.
 // Pure functions only: no uniforms, no textures, no precision.
 
 #ifndef LIB_NOISE_GLSL
 #define LIB_NOISE_GLSL
 
-// A number in 0..1 that looks random for each p. Float arithmetic
-// only, so it works in GLSL ES 1.00; it repeats far away from 0.
+// A number in 0..1 that looks random for each p; float arithmetic only,
+// so it works in GLSL ES 1.00. It repeats every 10000 along each axis.
 float hash21(vec2 p) {
-	p = fract(p * vec2(123.34, 456.21));
-	p += dot(p, p + 45.32);
-	return fract(p.x * p.y);
+	vec3 q = fract(vec3(p.x, p.y, p.x) * 0.1031);
+	q += q.x * (q.y + 33.33) + q.y * (q.z + 33.33) + q.z * (q.x + 33.33);
+	return fract((q.x + q.y) * q.z);
 }
 
 // Smooth noise in 0..1: random values at whole numbers, blended in

@@ -379,8 +379,7 @@ public final class LibraryScreen implements ShaderScreen {
 
 					@Override
 					public boolean canResize() {
-						ProjectFile file = files.file();
-						return file != null && !file.isReadOnly();
+						return files.file() != null;
 					}
 
 					@Override
@@ -1720,13 +1719,14 @@ public final class LibraryScreen implements ShaderScreen {
 
 	// Writes the size of the pass at path into the text of its file, in
 	// memory whether it is shown or not, as one step of that file to
-	// undo, unsaved like a typed change; then runs, as Run does. The
+	// undo, unsaved like a typed change (a read-only project says so
+	// once, as for typing); then runs, as Run does. The
 	// text is read as it is now, not as it was built. Nothing is
 	// written when the line cannot be told for sure: otherwise runs.
 	private void resizePass(@NonNull ProjectPath path, double scale,
 			@NonNull Runnable otherwise) {
 		ProjectFile file = files.file();
-		if (file == null || file.isReadOnly()) {
+		if (file == null) {
 			return;
 		}
 		links.load(List.of(path), problem -> {
@@ -1747,6 +1747,7 @@ public final class LibraryScreen implements ShaderScreen {
 			// Run once, now: not a second time, a second later.
 			editorFragment.withoutRun(() -> document.replace(edit.start(),
 					edit.end(), Text.of(edit.text())));
+			file.tellReadOnly();
 			files.run();
 		});
 	}

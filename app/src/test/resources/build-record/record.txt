@@ -1,14 +1,14 @@
 examples/Back camera.frag f4484e686783ee46
 examples/Battery.frag 938fe6ce129b44d8
-examples/Blobs.frag cbd58273014a752c
+examples/Blobs.frag 0bffe8dc9eaf0911
 examples/Bloom/main.frag cdb36d0bc2dbcf81
 examples/Clock.frag c2f680633c567f92
 examples/Compass.frag e6709592ae7735b5
 examples/Electric Fade.frag 68d0bb844fd98c25
 examples/GLES 3.frag cc49f3a3eabd83d4
-examples/Game of Life/main.frag 107977a2973a793e
+examples/Game of Life/main.frag b7de40fed4d3eba0
 examples/Horizon.frag 691b931af5683bd9
-examples/Ink/main.frag d65bbd738d7b1f4f
+examples/Ink/main.frag 10c730af73a224e0
 examples/Loop.frag c13de9ab39c333d7
 examples/Meters.frag 2eece833c1c01b2e
 examples/Mirror.frag 5862af7c5b4f3e07

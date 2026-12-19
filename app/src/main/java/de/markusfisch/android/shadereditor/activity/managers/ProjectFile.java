@@ -160,10 +160,22 @@ public final class ProjectFile implements OpenItem {
 	@Override
 	public void onTextModified() {
 		listener.onChanged();
-		if (isReadOnly() && !toldReadOnly && isModified()) {
+		tellReadOnly();
+	}
+
+	/**
+	 * A change of the project, in this file or another one, once says that
+	 * a read-only project keeps it in memory, with Save a copy.
+	 */
+	public void tellReadOnly() {
+		if (tells(isReadOnly(), toldReadOnly, !project.unsaved().isEmpty())) {
 			toldReadOnly = true;
 			listener.onReadOnly(this);
 		}
+	}
+
+	static boolean tells(boolean readOnly, boolean told, boolean unsaved) {
+		return readOnly && !told && unsaved;
 	}
 
 	public boolean isReadOnly() {

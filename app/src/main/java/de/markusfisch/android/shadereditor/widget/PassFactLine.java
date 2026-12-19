@@ -70,7 +70,17 @@ final class PassFactLine {
 	}
 
 	/** The shares of the render size a pass's menu offers. */
-	static final double[] SCALES = {1, .5, .25, .125};
+	static final double[] SCALES = {1, .5, .25, .125, .0625, .03125};
+
+	/**
+	 * Whether a row has the size chip: not where the project cannot be
+	 * changed or the pass has an error, nor on a first frame, whose size
+	 * does not shape the running picture.
+	 */
+	static boolean hasSizeChip(boolean canResize, boolean error,
+			boolean firstFrame) {
+		return canResize && !error && !firstFrame;
+	}
 
 	static boolean offers(double scale) {
 		for (double offered : SCALES) {
@@ -99,14 +109,14 @@ final class PassFactLine {
 	}
 
 	/**
-	 * The facts line of the pass grown: size, when the second line says
-	 * something else, its format when it is not the usual one, and how
+	 * The facts line of the pass grown: its format when it is not the
+	 * usual one, and how
 	 * long it has not changed while the picture runs; null when there
 	 * is none.
 	 */
 	@Nullable
 	static String shown(@NonNull PassFacts facts, boolean paused,
-			@Nullable String size, @NonNull Words words) {
+			@NonNull Words words) {
 		// rgba8 is the normal case and says nothing.
 		String format = facts.format() != null &&
 				facts.format() != HostDirective.Format.RGBA8
@@ -116,7 +126,7 @@ final class PassFactLine {
 				? words.unchanged(facts.unchanged() / 1_000_000_000L)
 				: null;
 		var parts = new ArrayList<String>();
-		for (String part : new String[]{size, format, unchanged}) {
+		for (String part : new String[]{format, unchanged}) {
 			if (part != null) {
 				parts.add(part);
 			}

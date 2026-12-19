@@ -1,5 +1,5 @@
 <!-- A pass in the passes sheet: its picture, its file and, only when it
-	says something, a second line; the running mark at the end. The
+	says something, a second line; the size and the running mark at the end. The
 	picture stays at the top when the row grows. Margins are set by the
 	sheet: the picture's left follows the lanes of the rail. -->
 <LinearLayout
@@ -34,28 +34,36 @@
 		android:layout_height="wrap_content"
 		android:layout_marginStart="16dp"
 		android:layout_weight="1"
-		android:gravity="center_vertical"
-		android:minHeight="44dp"
 		android:orientation="vertical">
 
-		<TextView
-			android:id="@+id/pass_name"
+		<!-- The name and its second line, centred in 44 dp, level with the
+			size and the running mark; what the row grows by lies below. -->
+		<LinearLayout
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
-			android:ellipsize="middle"
-			android:singleLine="true"
-			android:textAppearance="?attr/textAppearanceBodyLarge"
-			android:textColor="@color/pass_name" />
+			android:gravity="center_vertical"
+			android:minHeight="44dp"
+			android:orientation="vertical">
 
-		<TextView
-			android:id="@+id/pass_line"
-			android:drawablePadding="4dp"
-			android:layout_width="match_parent"
-			android:layout_height="wrap_content"
-			android:fontFeatureSettings="tnum"
-			android:textAppearance="?attr/textAppearanceBodyMedium"
-			android:textColor="@color/pass_line"
-			android:visibility="gone" />
+			<de.markusfisch.android.shadereditor.widget.FileNameView
+				android:id="@+id/pass_name"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:ellipsize="end"
+				android:maxLines="1"
+				android:textAppearance="?attr/textAppearanceBodyLarge"
+				android:textColor="@color/pass_name" />
+
+			<TextView
+				android:id="@+id/pass_line"
+				android:drawablePadding="4dp"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:fontFeatureSettings="tnum"
+				android:textAppearance="?attr/textAppearanceBodyMedium"
+				android:textColor="@color/pass_line"
+				android:visibility="gone" />
+		</LinearLayout>
 
 		<!-- The pass shown grows by what is worth knowing and its actions. -->
 		<TextView
@@ -99,14 +107,6 @@
 				android:text="@string/passes_open"
 				android:textColor="?attr/colorOnSecondaryContainer" />
 
-			<!-- A menu of the sizes, each with the pixels it makes. -->
-			<com.google.android.material.chip.Chip
-				android:id="@+id/pass_size"
-				style="@style/Widget.ShaderEditor.Chip.Limit"
-				android:layout_width="wrap_content"
-				android:layout_height="wrap_content"
-				android:textColor="?attr/colorOnSecondaryContainer" />
-
 			<!-- Only while values leave 0 to 1, or while it is on. -->
 			<com.google.android.material.chip.Chip
 				android:id="@+id/pass_fit"
@@ -117,6 +117,24 @@
 				android:visibility="gone" />
 		</com.google.android.material.chip.ChipGroup>
 	</LinearLayout>
+
+	<!-- The size, plain text with an arrow, a menu of the sizes; its 48 dp
+		touch target is not drawn, and it is level with the name. -->
+	<androidx.appcompat.widget.AppCompatTextView
+		android:id="@+id/pass_size"
+		android:layout_width="wrap_content"
+		android:layout_height="48dp"
+		android:layout_marginStart="8dp"
+		android:layout_marginTop="-2dp"
+		android:background="?attr/selectableItemBackgroundBorderless"
+		android:drawableEnd="@drawable/ic_arrow_drop_down"
+		android:fontFeatureSettings="tnum"
+		android:gravity="center_vertical"
+		android:minWidth="48dp"
+		android:textAppearance="?attr/textAppearanceBodyMedium"
+		android:textColor="@color/pass_line"
+		android:visibility="gone"
+		app:drawableTint="@color/pass_line" />
 
 	<ImageView
 		android:id="@+id/pass_runs"
