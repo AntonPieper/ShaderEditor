@@ -26,7 +26,13 @@ public record Notice(Kind kind, String reason, List<Action> actions) {
 		/** The folder opened before cannot be reached anymore. */
 		LOST_FOLDER,
 		/** The single file opened before cannot be reached anymore. */
-		LOST_FILE
+		LOST_FILE,
+		/** Folders are still searched. */
+		SEARCHING,
+		/** Searching was stopped. */
+		SEARCH_STOPPED,
+		/** All was searched; the reason says what came of it. */
+		SEARCHED
 	}
 
 	public enum Action {
@@ -40,8 +46,8 @@ public record Notice(Kind kind, String reason, List<Action> actions) {
 
 	private static List<Action> actions(Kind kind) {
 		return switch (kind) {
-			case READING -> List.of(Action.STOP);
-			case STOPPED, FAILED -> List.of(Action.TRY_AGAIN);
+			case READING, SEARCHING -> List.of(Action.STOP);
+			case STOPPED, FAILED, SEARCH_STOPPED -> List.of(Action.TRY_AGAIN);
 			case LOST_FOLDER, LOST_FILE ->
 					List.of(Action.CHOOSE_AGAIN, Action.REMOVE);
 			case NO_SHADERS -> List.of(Action.NEW_SHADER, Action.EXAMPLES);

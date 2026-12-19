@@ -30,6 +30,7 @@ import de.markusfisch.android.shadereditor.navigation.Notice;
 import de.markusfisch.android.shadereditor.navigation.Order;
 import de.markusfisch.android.shadereditor.navigation.Recent;
 import de.markusfisch.android.shadereditor.navigation.Row;
+import de.markusfisch.android.shadereditor.navigation.Tap;
 import de.markusfisch.android.shadereditor.project.Library;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.Previews;
@@ -95,10 +96,22 @@ final class FolderBrowser {
 	// The folder opened before whose levels are shown, or null.
 	@Nullable
 	private FolderSource folder;
-	// Where the list was scrolled to before a rotation, until it is
-	// listed again.
+	// Where the list was scrolled to before a rotation or a search, until
+	// it is listed again.
 	@Nullable
 	private Parcelable pendingScroll;
+	// Finds files below the level, or null where nothing is searched.
+	@Nullable
+	private final GoToFile search;
+	// Whether the list shows what it found, and where the level's was
+	// scrolled to before.
+	private boolean finding;
+	@Nullable
+	private Parcelable scrollBefore;
+	// The row found that was tapped, until the project of its level is
+	// open.
+	@Nullable
+	private Item tapped;
 
 	/**
 	 * @param view   holds the path and the lists
@@ -128,6 +141,9 @@ final class FolderBrowser {
 		lists = view.findViewById(R.id.navigation_lists);
 		list = initList(R.id.navigation_list);
 		nextList = initList(R.id.navigation_list_next);
+		search = view.findViewById(R.id.navigation_search) != null
+				? new GoToFile(view, holds, handler, this)
+				: null;
 	}
 
 	@NonNull
@@ -158,15 +174,18 @@ final class FolderBrowser {
 
 	void save(@NonNull Bundle state) {
 		state.putString(LEVEL, level.name());
-		RecyclerView.LayoutManager layout = list.getLayoutManager();
-		Parcelable scroll = pendingScroll != null
-				? pendingScroll
-				: layout != null
-				? layout.onSaveInstanceState()
-				: null;
-		if (scroll != null) {
-			state.putParcelable(SCROLL, scroll);
+		state.putParcelable(SCROLL, scroll());
+		if (search != null) {
+			search.save(state);
 		}
+	}
+
+	@Nullable
+	private Parcelable scroll() {
+		RecyclerView.LayoutManager layout = list.getLayoutManager();
+		return pendingScroll != null || layout == null
+				? pendingScroll
+				: layout.onSaveInstanceState();
 	}
 
 	/**
@@ -180,6 +199,9 @@ final class FolderBrowser {
 			level = restored;
 			pendingScroll = BundleCompat.getParcelable(state, SCROLL,
 					Parcelable.class);
+			if (search != null) {
+				search.restore(state);
+			}
 		}
 	}
 
@@ -189,8 +211,75 @@ final class FolderBrowser {
 	}
 
 	void refresh() {
-		listing = list(level);
+		Listing found = null;
+		if (search != null && listing != null) {
+			search.mount();
+			found = search.found(listing);
+		}
+		if (found != null && !finding) {
+			scrollBefore = pendingScroll == null ? scroll() : null;
+		} else if (found == null && finding) {
+			pendingScroll = scrollBefore;
+		}
+		finding = found != null;
+		listing = finding ? found : list(level);
 		show();
+	}
+
+	/** Whether the field to search with is in the header's place. */
+	boolean isSearching() {
+		return search != null && search.isOpen();
+	}
+
+	/** Ends the search; return whether there was one. */
+	boolean endSearch() {
+		if (search == null || !search.close()) {
+			return false;
+		}
+		refresh();
+		return true;
+	}
+
+	/** The rows among those shown that lead into folders of their own. */
+	@NonNull
+	List<Row> mounts() {
+		return finding ? search.mounts() : List.of();
+	}
+
+	/** The places that are searched with the level. */
+	@NonNull
+	List<Row> places() {
+		return isTop() ? storageRoot.mounts() : List.of();
+	}
+
+	void toTop() {
+		pendingScroll = null;
+		list.scrollToPosition(0);
+	}
+
+	/**
+	 * Does what a tap on row, which was found, does in the folder it is
+	 * in: that is gone to, which ends the search.
+	 */
+	void tap(@NonNull Row row) {
+		if (row.enters() != null) {
+			go(row.enters());
+			return;
+		}
+		Item.Place at = Item.Place.of(level, row.key(), mounts());
+		go(at.level());
+		tapped = new Item(null, new Row(at.key(), row.kind(), row.picture(),
+				row.name(), null, row.changed(), null, row.marks(),
+				row.actions()), false, row.marks(), Tap.of(row.kind(), false));
+		tapWhenOpen();
+	}
+
+	private void tapWhenOpen() {
+		Item item = tapped;
+		if (item != null && folder != null && folder.project() != null) {
+			tapped = null;
+			host.onTap(item);
+		}
 	}
 
 	/** Whether the level shown is the top. */
@@ -204,6 +293,11 @@ final class FolderBrowser {
 	void go(@NonNull Level to) {
 		Level from = outer(level);
 		to = outer(at(to));
+		if (search != null && search.close()) {
+			pendingScroll = null;
+		}
+		finding = false;
+		tapped = null;
 		int direction = to.isBelow(from) ? 1 : from.isBelow(to) ? -1 : 0;
 		if (to.equals(Level.TOP)) {
 			if (!from.equals(to)) {
@@ -300,7 +394,7 @@ final class FolderBrowser {
 					// Asked where it is known, not of what the drawer
 					// was told so far: a level listed before the start
 					// told it is the library's all the same.
-					looks(key, projects.isLibrary(key)),
+					looks(key),
 					() -> {
 				if (folder != null && folder.key().equals(level.key())) {
 					refresh();
@@ -346,6 +440,9 @@ final class FolderBrowser {
 	}
 
 	void destroy() {
+		if (search != null) {
+			search.close();
+		}
 		closeFolder();
 		imageFaces.destroy();
 	}
@@ -380,12 +477,15 @@ final class FolderBrowser {
 		subtitle.setText(listing.subtitle());
 		((View) subtitle.getParent()).setVisibility(
 				listing.subtitle() == null ? View.GONE : View.VISIBLE);
+		adapter(list).setQuery(finding ? search.query() : null);
 		host.onListed(adapter(list), level, listing);
+		tapWhenOpen();
 		// Back where it was before a rotation, once there is something
 		// to scroll: not on the empty list of a folder still read.
 		Notice notice = listing.notice();
 		if (pendingScroll != null && listing.size() > 0 && (notice == null ||
-				notice.kind() != Notice.Kind.READING)) {
+				notice.kind() != Notice.Kind.READING) &&
+				(search == null || !search.isSettling())) {
 			RecyclerView.LayoutManager layout = list.getLayoutManager();
 			if (layout != null) {
 				layout.onRestoreInstanceState(pendingScroll);
@@ -405,11 +505,20 @@ final class FolderBrowser {
 						switch (item.tap()) {
 							case ENTER -> go(item.row().enters());
 							case MORE -> {
-								if (folder != null) {
+								if (finding) {
+									search.more();
+								} else if (folder != null) {
 									folder.more(level);
 								}
 							}
-							default -> host.onTap(item);
+							case SAY_WHY -> host.onTap(item);
+							default -> {
+								if (finding) {
+									tap(item.row());
+								} else {
+									host.onTap(item);
+								}
+							}
 						}
 					}
 
@@ -431,7 +540,12 @@ final class FolderBrowser {
 
 					@Override
 					public void onNotice(@NonNull Notice.Action action) {
-						if (folder != null && action == Notice.Action.STOP) {
+						if (finding && action == Notice.Action.STOP) {
+							search.stop();
+						} else if (finding) {
+							search.again();
+						} else if (folder != null &&
+								action == Notice.Action.STOP) {
 							folder.stop(level);
 						} else if (folder != null &&
 								action == Notice.Action.TRY_AGAIN) {
@@ -480,10 +594,11 @@ final class FolderBrowser {
 			@Override
 			public void want(@NonNull Row row, @NonNull Runnable ready) {
 				String id = imageId(row);
-				OpenProject project = folder != null
-						? folder.project()
-						: null;
-				var path = ProjectPath.parse(row.key());
+				Item.Place at = Item.Place.of(level, row.key(), mounts());
+				OpenProject project = finding
+						? search.project(at.level().key())
+						: folder != null ? folder.project() : null;
+				var path = ProjectPath.parse(at.key());
 				if (id != null && project != null && path.isSuccess()) {
 					imageFaces.want(id, project, path.value(), ready);
 				}
@@ -516,6 +631,11 @@ final class FolderBrowser {
 	// What the rows of the folder opened before with key show besides
 	// names: the pictures of its shaders, and for the library, of
 	// library, the file the wallpaper shows. Read off the main thread.
+	@NonNull
+	FolderSource.Looks looks(@NonNull String key) {
+		return looks(key, projects.isLibrary(key));
+	}
+
 	@NonNull
 	private FolderSource.Looks looks(@NonNull String key, boolean library) {
 		Context app = context.getApplicationContext();

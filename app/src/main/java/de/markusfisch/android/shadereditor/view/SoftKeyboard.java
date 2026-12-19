@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.view;
 
 import android.content.Context;
 import android.view.View;
+import android.view.ViewTreeObserver;
 import android.view.inputmethod.InputMethodManager;
 
 public class SoftKeyboard {
@@ -24,6 +25,31 @@ public class SoftKeyboard {
 				imm.showSoftInput(view, 0);
 			}
 		}
+	}
+
+	/**
+	 * Run show, which shows the keyboard for view, now if the window has the
+	 * focus, else once it gets it, if view is still shown then: before that,
+	 * the keyboard does not serve view and the request is dropped.
+	 */
+	public static void whenWindowFocused(View view, Runnable show) {
+		if (view.hasWindowFocus()) {
+			show.run();
+			return;
+		}
+		view.getViewTreeObserver().addOnWindowFocusChangeListener(
+				new ViewTreeObserver.OnWindowFocusChangeListener() {
+					@Override
+					public void onWindowFocusChanged(boolean hasFocus) {
+						if (hasFocus) {
+							view.getViewTreeObserver()
+									.removeOnWindowFocusChangeListener(this);
+							if (view.isShown()) {
+								show.run();
+							}
+						}
+					}
+				});
 	}
 
 	/** Return whether an on-screen keyboard is open over view's window. */
