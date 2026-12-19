@@ -59,35 +59,80 @@ final class LibraryExport {
 			throw new Refused("the library holds no files");
 		}
 		Collections.sort(export.paths);
+		return new Written(zip(export.paths, export.facts(settings), app,
+				time, limits, new Source() {
+					@Override
+					public long modified(String path) throws Refused {
+						return export.file(path).lastModified();
+					}
+
+					@Override
+					public InputStream open(String path)
+							throws Refused, IOException {
+						return new FileInputStream(export.file(path));
+					}
+				}, out), export.hidden);
+	}
+
+	/** Where the files of an archive come from. */
+	interface Source {
+		long modified(String path) throws Refused;
+
+		InputStream open(String path) throws Refused, IOException;
+	}
+
+	/**
+	 * Write paths, sorted and checked, a folder with its last slash, to
+	 * out, which is not closed. Return how many files were written.
+	 */
+	static int zip(List<String> paths, Facts facts, String app, long time,
+			Limits limits, Source files, OutputStream out)
+			throws Refused, IOException {
 		ZipOutputStream zip = new ZipOutputStream(out);
 		put(zip, LibraryArchive.FACTS, time);
-		zip.write(LibraryArchive.text(app, time,
-				export.facts(settings)));
+		zip.write(LibraryArchive.text(app, time, facts));
 		long left = limits.bytes();
 		byte[] buffer = new byte[8192];
 		int written = 0;
-		for (String path : export.paths) {
+		for (String path : paths) {
 			if (path.endsWith("/")) {
-				put(zip, path, export.file(path.substring(0,
-						path.length() - 1)).lastModified());
+				put(zip, path, files.modified(path.substring(0,
+						path.length() - 1)));
 				continue;
 			}
-			File file = export.file(path);
-			put(zip, path, file.lastModified());
-			try (InputStream in = new FileInputStream(file)) {
-				for (int n; (n = in.read(buffer)) > -1; ) {
+			put(zip, path, files.modified(path));
+			try (InputStream in = open(files, path)) {
+				for (int n; (n = read(in, buffer, path)) > -1; ) {
 					if ((left -= n) < 0) {
 						throw new LibraryArchive.TooLarge(limits);
 					}
 					zip.write(buffer, 0, n);
 				}
-			} catch (IOException e) {
-				throw new Refused(path + " cannot be read");
 			}
 			++written;
 		}
 		zip.finish();
-		return new Written(written, export.hidden);
+		return written;
+	}
+
+	// What cannot be read is told apart from an archive that cannot be
+	// written.
+	private static InputStream open(Source files, String path)
+			throws Refused {
+		try {
+			return files.open(path);
+		} catch (IOException e) {
+			throw new Refused(path + " cannot be read");
+		}
+	}
+
+	private static int read(InputStream in, byte[] buffer, String path)
+			throws Refused {
+		try {
+			return in.read(buffer);
+		} catch (IOException e) {
+			throw new Refused(path + " cannot be read");
+		}
 	}
 
 	private static void put(ZipOutputStream zip, String name, long time)

@@ -90,15 +90,19 @@ Delete uses the provider capability and warns about known dependent files. Remov
 
 ## 7. Share the shader, not unrelated folder contents
 
-Default **Share** packages the selected running shader and the transitive closure of its shader inputs, literal includes, and local images. A dependency-free standalone shader can be shared as its one file. A multi-file shader is shared as a ZIP retaining relative paths. If its selected entry differs from the folder's portable default, generate/adjust the entry manifest IN THE COPY. Do not modify the source folder to share it.
+**Share** in the toolbar's menu shares the file in the editor, also a read-only or unsaved one, with the texts as they are now. If that file is the running shader or is read by it, the running shader goes out with everything it reads: shader inputs, literal includes and local images. Any other file goes out alone with what its own lines read. Nothing else of the folder goes along: it may be Documents, a repository, or another broad user directory. The source folder is not changed.
 
-Invalid/unsupported manifests can be preserved in an explicitly incomplete source export; do not silently replace them with a supported manifest.
+- **One file** that reads nothing goes as text, with tabs or spaces as "Export tabs" says. A text of more than 100,000 characters is too large to hand to an app and goes as a ZIP.
+- **More files** go as one ZIP named after the shader (a `main.frag` after its folder). It keeps the relative paths and the bytes, holds the quality, and Import library takes it as it is (SPEC 12.2). What an import would refuse, such as two names that differ only by case, is not shared, and why is said.
+- **Something missing:** a file that is not there, cannot be read or is too large for a build, and a file whose name begins with a dot, are not sent. A dialog asks **Share without what is missing?**, lists the paths under "Missing, or cannot be sent:" and offers **Share anyway**. A line whose path is no path, such as one that leaves the folder, is an error in the editor and not named here.
 
-Never default to exporting the whole opened folder: it may be Documents, a repository, or another broad user directory. An optional **Include more files** action lets users explicitly add unused experiments or documentation. General whole-folder copying belongs to the native file explorer; no second project-export mode is necessary.
+Sharing does not require successful GLSL compilation. The ZIP lies in the app's cache, the app chosen may only read it, and the next share removes those older than a day. Turning the phone or leaving the app while a share is prepared ends it.
 
-Sharing does not require successful GLSL compilation. Static dependency collection usually works despite shader errors. If malformed/missing references prevent complete collection, show which files are unresolved and allow explicit extras or sharing the incomplete sources as-is. Do not claim such a package is self-contained. Exclude app internals and VCS administration directories.
+Left for later:
 
-A ZIP reaches the app through Open file or as a share target. Do not register ShaderEditor as a default viewer for every ZIP on the device. Opening a ZIP offers a destination using the same location picker, extracts into a new folder without overwriting unrelated files, then opens that folder normally. A portable-default override exists only in the extracted manifest; there is no imported-project mode.
+- The manifest is not in the ZIP. If the shared entry differs from the folder's portable default, generate/adjust the entry manifest IN THE COPY. Preserve an invalid/unsupported manifest in an explicitly incomplete source export; do not silently replace it with a supported one. Until then a shader not named `main.frag` is run with Run this file where the ZIP is unpacked as a folder.
+- **Include more files** lets users explicitly add unused experiments or documentation. General whole-folder copying belongs to the native file explorer; no second project-export mode is necessary.
+- A ZIP reaches the app through Open file or as a share target; today only through Import library. Do not register ShaderEditor as a default viewer for every ZIP on the device. Opening a ZIP offers a destination using the same location picker, extracts into a new folder without overwriting unrelated files, then opens that folder normally. A portable-default override exists only in the extracted manifest; there is no imported-project mode.
 
 ## 8. Wallpaper and existing shaders
 

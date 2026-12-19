@@ -82,7 +82,9 @@ public class FileSeamTest {
 			"MoveNote", "the note of the move of the database shaders",
 			"Following", "the note of renames that settings and pictures" +
 					" have yet to follow",
-			"Previews", "the pictures of shaders, made again from them");
+			"Previews", "the pictures of shaders, made again from them",
+			"Sharing", "the archives handed to other apps, in the app's" +
+					" cache");
 
 	@Test
 	public void onlyTheSeamChangesFilesOfASession() throws Exception {

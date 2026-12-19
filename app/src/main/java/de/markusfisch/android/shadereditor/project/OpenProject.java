@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.project;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -1247,6 +1248,41 @@ public final class OpenProject {
 						refused ? refused.reason() : null);
 			}
 			anyMain.execute(() -> done.done(problems));
+		});
+	}
+
+	public interface Shared {
+		// Null with a problem.
+		void done(Sharing sharing, String problem);
+	}
+
+	/**
+	 * Collect what is shared for the file at path, see {@link Sharing},
+	 * from the texts as they are now, also one storage lost since. Answered
+	 * also when the project closes meanwhile.
+	 */
+	public void share(Builtins builtins, ProjectPath path, Shared done) {
+		beforeReading();
+		Map<ProjectPath, Text> texts = snapshot();
+		FileRecord record = loaded(path);
+		if (record != null) {
+			texts.put(path, record.document().text());
+		}
+		ProjectPath entry = running;
+		ProjectFiles current = new Edited(texts, journaled(), true, store);
+		anyWorker.execute(() -> {
+			Sharing sharing = null;
+			String problem = null;
+			try {
+				sharing = Sharing.of(current, entry, path, builtins);
+			} catch (IOException e) {
+				problem = e.getMessage();
+			} catch (OutOfMemoryError e) {
+				problem = "it does not fit into memory";
+			}
+			Sharing shared = sharing;
+			String reason = problem;
+			anyMain.execute(() -> done.done(shared, reason));
 		});
 	}
 

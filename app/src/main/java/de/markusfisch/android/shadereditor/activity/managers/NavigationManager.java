@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
@@ -71,16 +72,35 @@ public class NavigationManager {
 		}
 	}
 
-	public void shareShader(String shader) {
+	// Tabs as the user wants them shared.
+	@NonNull
+	static String withTabs(@NonNull String shader) {
 		final var prefs = ShaderEditorApp.preferences;
 		if (!prefs.exportTabs() && shader.contains("\t")) {
 			String spaces = " ".repeat(prefs.getTabWidth());
-			shader = shader.replace("\t", spaces);
+			return shader.replace("\t", spaces);
 		}
-		Intent intent = new Intent();
-		intent.setType("text/plain");
-		intent.setAction(Intent.ACTION_SEND);
-		intent.putExtra(Intent.EXTRA_TEXT, shader);
+		return shader;
+	}
+
+	public void shareShader(String shader) {
+		share(new Intent(Intent.ACTION_SEND)
+				.setType("text/plain")
+				.putExtra(Intent.EXTRA_TEXT, withTabs(shader)));
+	}
+
+	/** Let the app chosen, and no other, read the archive at uri. */
+	public void shareArchive(@NonNull Uri uri) {
+		Intent intent = new Intent(Intent.ACTION_SEND)
+				.setType("application/zip")
+				.putExtra(Intent.EXTRA_STREAM, uri)
+				.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+		// The grant goes by this, also through the chooser.
+		intent.setClipData(ClipData.newRawUri(null, uri));
+		share(intent);
+	}
+
+	private void share(@NonNull Intent intent) {
 		activity.startActivity(Intent.createChooser(intent,
 				activity.getString(R.string.share_shader)));
 	}
