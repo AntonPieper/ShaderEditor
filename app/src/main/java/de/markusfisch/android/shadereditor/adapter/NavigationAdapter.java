@@ -1,5 +1,7 @@
 package de.markusfisch.android.shadereditor.adapter;
 
+import static androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_CLICK;
+
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.util.LruCache;
@@ -14,6 +16,7 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.content.res.AppCompatResources;
+import androidx.core.view.ViewCompat;
 import androidx.core.widget.ImageViewCompat;
 import androidx.core.widget.TextViewCompat;
 import androidx.recyclerview.widget.RecyclerView;
@@ -74,6 +77,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	private List<Item> items = List.of();
 	private boolean empty;
 	private Notice notice;
+	private int noticeAt;
 
 	public NavigationAdapter(@NonNull LruCache<byte[], Bitmap> bitmaps,
 			@NonNull Listener listener) {
@@ -112,14 +116,32 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	/**
 	 * @param empty  whether to say that there is nothing, when there is
 	 *               nothing to show and no notice
-	 * @param notice what stands under the items, or null
+	 * @param notice what stands under the rows shown, or null
 	 */
 	public void setItems(@NonNull List<Item> items, boolean empty,
 			Notice notice) {
+		// Only the notice is another: its row stays where it is, and so
+		// does a screen reader's focus on it.
+		boolean stays = this.notice != null && notice != null &&
+				!notice.equals(this.notice) && items.equals(this.items);
+		boolean ended = stays && this.notice.kind() == Notice.Kind.READING;
 		this.items = items;
 		this.notice = notice;
+		noticeAt = noticeAt(items);
 		this.empty = empty && items.isEmpty() && notice == null;
-		notifyDataSetChanged();
+		if (stays) {
+			// A payload keeps the view.
+			notifyItemChanged(noticeAt, ended);
+		} else {
+			notifyDataSetChanged();
+		}
+	}
+
+	// Under the rows, over Show more: seen where the rows shown end.
+	static int noticeAt(@NonNull List<Item> items) {
+		int last = items.size() - 1;
+		Row row = last >= 0 ? items.get(last).row() : null;
+		return row != null && row.kind() == Row.Kind.MORE ? last : last + 1;
 	}
 
 	/** The position of the selected row, or -1. */
@@ -151,10 +173,10 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	public int getItemViewType(int position) {
 		if (empty) {
 			return EMPTY;
-		} else if (position == items.size()) {
+		} else if (notice != null && position == noticeAt) {
 			return NOTICE;
 		}
-		return items.get(position).row() == null ? HEADING : ROW;
+		return item(position).row() == null ? HEADING : ROW;
 	}
 
 	@NonNull
@@ -184,19 +206,38 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				R.layout.row_navigation, parent, false));
 	}
 
+	// What reading came to is said where its row stands.
+	@Override
+	public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder,
+			int position, @NonNull List<Object> payloads) {
+		onBindViewHolder(holder, position);
+		if (payloads.contains(true) &&
+				holder instanceof NoticeHolder noticeHolder) {
+			// Once the list has the row back: while it is bound it has no
+			// parent, and what it says then reaches nobody.
+			holder.itemView.post(noticeHolder::say);
+		}
+	}
+
 	@Override
 	public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder,
 			int position) {
 		if (holder instanceof NoticeHolder noticeHolder) {
 			noticeHolder.bind(notice);
 		} else if (holder instanceof RowHolder rowHolder) {
-			rowHolder.bind(items.get(position));
+			rowHolder.bind(item(position));
 		} else if (holder instanceof HeadingHolder headingHolder) {
 			headingHolder.line.setVisibility(position > 0
 					? View.VISIBLE
 					: View.GONE);
 			headingHolder.heading.setText(items.get(position).heading());
 		}
+	}
+
+	private Item item(int position) {
+		return items.get(notice != null && position > noticeAt
+				? position - 1
+				: position);
 	}
 
 	private static final class HeadingHolder extends RecyclerView.ViewHolder {
@@ -224,14 +265,24 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			reason = view.findViewById(R.id.navigation_notice_reason);
 			main = view.findViewById(R.id.navigation_notice_main);
 			action = view.findViewById(R.id.navigation_notice_action);
+			ViewCompat.setScreenReaderFocusable(view, true);
+		}
+
+		private void say() {
+			itemView.announceForAccessibility(reason.length() > 0
+					? title.getText() + ", " + reason.getText()
+					: title.getText());
 		}
 
 		private void bind(@NonNull Notice notice) {
 			Notice.Kind kind = notice.kind();
-			progress.setVisibility(kind == Notice.Kind.READING ||
-					kind == Notice.Kind.SLOW ? View.VISIBLE : View.GONE);
+			boolean reading = kind == Notice.Kind.READING;
+			progress.setVisibility(reading ? View.VISIBLE : View.GONE);
+			// The spinner has no text to read.
+			itemView.setContentDescription(reading
+					? itemView.getContext().getString(R.string.nav_reading)
+					: null);
 			int text = switch (kind) {
-				case SLOW -> R.string.nav_still_reading;
 				case STOPPED -> R.string.nav_stopped;
 				case EMPTY -> R.string.nav_empty_folder;
 				case NO_SHADERS -> R.string.nav_library_empty;
@@ -270,6 +321,14 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				});
 				button.setOnClickListener(v -> listener.onNotice(way));
 			}
+			// Read as one thing, and a double tap on it takes its one way.
+			boolean one = actions.size() == 1;
+			ViewCompat.replaceAccessibilityAction(itemView, ACTION_CLICK,
+					one ? action.getText() : null,
+					one ? (v, arguments) -> action.performClick() : null);
+			action.setImportantForAccessibility(one
+					? View.IMPORTANT_FOR_ACCESSIBILITY_NO
+					: View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
 		}
 	}
 
@@ -357,7 +416,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			wallpaper.setVisibility(visibleIf(item, Row.Mark.WALLPAPER));
 			readOnly.setVisibility(visibleIf(item, Row.Mark.READ_ONLY));
 			running.setVisibility(visibleIf(item, Row.Mark.RUNNING));
-			enters.setVisibility(row.kind() == Row.Kind.FOLDER
+			enters.setVisibility(row.enters() != null
 					? View.VISIBLE
 					: View.GONE);
 		}

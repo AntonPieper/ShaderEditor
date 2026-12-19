@@ -125,23 +125,23 @@ public class LifecycleSequencesTest {
 		 * written: only what was kept beside the journal leads back.
 		 * FAIL fails the history.
 		 */
-		RELOADED(4, 3668),
+		RELOADED(4, 3684),
 		/**
 		 * The same, and the user typed on and the journal took it: one
 		 * write after the reload is done. FAIL fails journal and
 		 * history, as in the starts below.
 		 */
-		TYPED_ON(4, 2950),
+		TYPED_ON(4, 3084),
 		/**
 		 * The same, typed on twice: two writes after the reload, and a
 		 * third within three steps.
 		 */
-		TYPED_TWICE(3, 359),
+		TYPED_TWICE(3, 365),
 		/**
 		 * Reloaded as RELOADED, then undone past the text the reload
 		 * replaced: what is typed now leaves it behind.
 		 */
-		UNDONE(4, 2547),
+		UNDONE(4, 2552),
 		/**
 		 * A file and unsaved text too large for a history to keep both,
 		 * reloaded. Without the steps that fail or repeat what the
@@ -195,7 +195,7 @@ public class LifecycleSequencesTest {
 		 * Unsaved text the journal holds; every operation on a file of
 		 * the journal fails once, and the process dies after each.
 		 */
-		EVERY_FAULT_HELD(3, 195, Step.TYPE, Step.UNDO, Step.RELOAD,
+		EVERY_FAULT_HELD(3, 200, Step.TYPE, Step.UNDO, Step.RELOAD,
 				Step.RENAME, Step.BACKGROUND, Step.SETTLE, Step.REOPEN),
 		/** The same, after a reload replaced that text. */
 		EVERY_FAULT_RELOADED(3, 211, Step.TYPE, Step.UNDO, Step.RELOAD,
@@ -337,7 +337,7 @@ public class LifecycleSequencesTest {
 		}
 		assertEquals(told(), 0, broken.size());
 		assertEquals(expected, counted);
-		assertEquals(4187, injected);
+		assertEquals(4243, injected);
 	}
 
 	@Test
@@ -355,7 +355,7 @@ public class LifecycleSequencesTest {
 		}
 		assertEquals(told(), 0, broken.size());
 		assertEquals(expected, counted);
-		assertEquals(17275, injected);
+		assertEquals(20750, injected);
 	}
 
 	// Return what did not hold, each kind with how often and where first.

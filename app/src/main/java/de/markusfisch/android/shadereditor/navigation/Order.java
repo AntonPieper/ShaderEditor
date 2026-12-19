@@ -36,13 +36,9 @@ public enum Order {
 		if (aFolder != bFolder) {
 			return aFolder ? -1 : 1;
 		}
-		int order = this == CHANGED
-				? Long.compare(bChanged, aChanged)
-				: String.CASE_INSENSITIVE_ORDER.compare(aName, bName);
+		int order = this == CHANGED ? Long.compare(bChanged, aChanged) : 0;
 		if (order == 0) {
-			order = this == CHANGED
-					? String.CASE_INSENSITIVE_ORDER.compare(aName, bName)
-					: Long.compare(bChanged, aChanged);
+			order = String.CASE_INSENSITIVE_ORDER.compare(aName, bName);
 		}
 		return order != 0 ? order : aKey.compareTo(bKey);
 	}

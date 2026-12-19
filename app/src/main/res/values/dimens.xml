@@ -66,6 +66,10 @@
 	<dimen name="quality_chip_height">36dp</dimen>
 	<dimen name="quality_chip_padding_start">10dp</dimen>
 	<dimen name="quality_chip_padding_end">4dp</dimen>
+	<!-- The chip that names the passes: icon, gap, and an end without an arrow -->
+	<dimen name="quality_chip_icon">18dp</dimen>
+	<dimen name="quality_chip_icon_gap">6dp</dimen>
+	<dimen name="quality_chip_padding_end_names">12dp</dimen>
 	<dimen name="se_corner">8dp</dimen>
 	<dimen name="se_corner_container">16dp</dimen>
 	<!-- The platform's dim behind a dialog in a dark theme; Material 3's

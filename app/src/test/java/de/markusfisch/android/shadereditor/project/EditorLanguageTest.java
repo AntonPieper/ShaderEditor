@@ -42,6 +42,18 @@ public class EditorLanguageTest {
 	// As the syntax tree reads the text: main is a function with a body
 	// where the text is compiled, also one a macro names. An arm only
 	// a driver decides may compile it, so it runs there.
+	// A file too large for a syntax tree, 100,000 tokens, runs: the
+	// compiler says whether it defines main.
+	@Test
+	public void aFileTooLargeToReadRuns() {
+		StringBuilder text = new StringBuilder();
+		for (int i = 0; i < 33_333; ++i) {
+			text.append("float x;\n");
+		}
+		assertFalse(runnable(ShaderLanguage.GLSL, text.toString()));
+		assertTrue(runnable(ShaderLanguage.GLSL, text + "float y;\n"));
+	}
+
 	@Test
 	public void aFileRunsWhereItsMainIsCompiled() {
 		ShaderLanguage language = ShaderLanguage.GLSL;

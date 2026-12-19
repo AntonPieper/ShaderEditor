@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.navigation;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -14,28 +15,18 @@ import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.FileRole;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectManifest;
-import de.markusfisch.android.shadereditor.project.ProjectPath;
 
 /**
  * The sections a level of a folder opened before lists, from what is
- * known of it, with nothing read and nothing kept: the files the
- * running shader's last build read (Running), then the sections the
+ * known of it, with nothing read and nothing kept: the sections the
  * folder's README gives it, then the rest (All files, or Other files
  * after a README's sections), in pages. Each row has its face, line,
  * marks and menu. A heading is shown only when a section stands above
  * it.
  */
 public final class FolderListing {
-	/** The Running section shows this many files before Show all. */
-	public static final int RUNNING_SHOWN = 6;
-	/** The key of the row that shows all files of Running. */
-	public static final String ALL_RUNNING = "\u0000running";
-
 	/** The words a listing says, in the user's language. */
 	public interface Words {
-		/** "Running · Ink/main.frag". */
-		String running(String shader);
-
 		String allFiles();
 
 		String otherFiles();
@@ -46,10 +37,6 @@ public final class FolderListing {
 
 		/** Like "%1$d of %2$d". */
 		String shownOf();
-
-		String showAllRunning(int count);
-
-		String role(FileRole.Kind kind, String of);
 
 		/** "Cannot be opened here · 2.1 MB". */
 		String cannotOpen(long bytes);
@@ -80,20 +67,26 @@ public final class FolderListing {
 	 * file the wallpaper shows, the manifest's line (what it runs or
 	 * why not), the file that runs by the rule of SPEC 1 before it was
 	 * built here, offered as the default shader, the README's
-	 * sections, the files the running shader's last build read and
-	 * whether all of them are shown, the file that runs, whether the
+	 * sections, the files the running shader's last build read, whose
+	 * passes show as passes, the file that runs, whether the
 	 * folder can be changed, the paths of the folders read that can be
 	 * changed ("" for the root), the files with unsaved text, those of
-	 * them another app changed or deleted, and those of them whose file
-	 * storage was last found not to hold.
+	 * them another app changed or deleted, those of them whose file
+	 * storage was last found not to hold, and the rows of other folders
+	 * that stand among its own at the root: in place of the entry with
+	 * the key, or beside the entries when there is none.
 	 */
 	public record Facts(Level level, Order order, Reading reading,
 			Map<String, byte[]> pictures, String wallpaper,
 			String manifestLine, String defaultShader,
 			List<Readme.Section> readme,
-			List<OpenProject.Used> used, boolean allRunning, String running,
+			List<OpenProject.Used> used, String running,
 			Runs runs, boolean writable, Set<String> writableFolders,
-			Set<String> unsaved, Set<String> outside, Set<String> gone) {
+			Set<String> unsaved, Set<String> outside, Set<String> gone,
+			List<Row> mounts) {
+		public Facts {
+			mounts = level.path() == null ? mounts : List.of();
+		}
 	}
 
 	private FolderListing() {
@@ -101,35 +94,26 @@ public final class FolderListing {
 
 	/**
 	 * The sections of the level, as the class says; at the root first
-	 * the files with unsaved text whose file is gone, wherever they
-	 * were, so that no unsaved text is out of reach.
+	 * the files with unsaved text that no listing leads to, wherever
+	 * they were, so that no unsaved text is out of reach.
 	 */
 	public static List<Listing.Section> sections(Facts facts, Words words) {
 		List<Listing.Section> sections = new ArrayList<>();
 		String level = facts.level().path();
-		if ((level == null || level.isEmpty()) && !facts.gone().isEmpty()) {
-			List<String> keys = new ArrayList<>(facts.gone());
-			Collections.sort(keys);
+		List<String> keys = unlisted(facts);
+		if ((level == null || level.isEmpty()) && !keys.isEmpty()) {
 			List<Row> rows = new ArrayList<>(keys.size());
 			for (String key : keys) {
 				String name = key.substring(key.lastIndexOf('/') + 1);
-				rows.add(fileRow(facts, words, key,
+				rows.add(fileRow(facts, key,
 						FileKind.hint(name, null) == FileKind.PICTURE
 								? Row.Kind.IMAGE
-								: Row.Kind.TEXT, null));
+								: Row.Kind.TEXT));
 			}
 			sections.add(new Listing.Section(words.notInFolder(),
 					marked(rows, facts)));
 		}
-		List<Row> running = running(facts, words);
-		if (!running.isEmpty()) {
-			// Named as its row names it, by its path from the root.
-			String shader = facts.running() != null
-					? facts.running()
-					: running.get(0).name();
-			sections.add(new Listing.Section(words.running(shader),
-					marked(running, facts)));
-		} else if (facts.defaultShader() != null &&
+		if (facts.defaultShader() != null &&
 				facts.pictures().get(facts.defaultShader()) == null) {
 			// It was not built here yet, as it has no picture: what
 			// would run comes first, also from a folder below, as a
@@ -137,8 +121,8 @@ public final class FolderListing {
 			List<Row> named = facts.defaultShader().indexOf('/') < 0
 					? files(facts, words, facts.reading().rowsNamed(
 							facts.level(), List.of(facts.defaultShader())))
-					: List.of(fileRow(facts, words, facts.defaultShader(),
-							Row.Kind.TEXT, null));
+					: List.of(fileRow(facts, facts.defaultShader(),
+							Row.Kind.TEXT));
 			for (Row row : named) {
 				sections.add(new Listing.Section(words.defaultShader(),
 						List.of(withDetail(row, words.defaultShaderLine()))));
@@ -162,6 +146,7 @@ public final class FolderListing {
 		List<Row> rest = new ArrayList<>(files(facts, words, reading.rows(
 				facts.level(), words.showMore(), words.shownOf(),
 				facts.order(), taken)));
+		mount(rest, named.values(), facts);
 		List<Row> untitled = new ArrayList<>();
 		List<Listing.Section> described = new ArrayList<>();
 		for (Readme.Section section : facts.readme()) {
@@ -189,8 +174,7 @@ public final class FolderListing {
 			rest = ordering(rest, words);
 		}
 		// Links before the first heading: first, when nothing stands
-		// above them, neither Running nor the default shader; else at
-		// the start of the rest, which has a heading.
+		// above them; else at the start of the rest, which has a heading.
 		if (!untitled.isEmpty() && sections.isEmpty()) {
 			sections.add(new Listing.Section(null, untitled));
 		} else {
@@ -227,8 +211,8 @@ public final class FolderListing {
 			if (row.kind() == Row.Kind.FOLDER) {
 				dressed.add(new Row(row.key(), row.kind(),
 						Face.of(row.kind(), row.name(), picture), row.name(),
-						row.detail(), row.changed(), row.enters(),
-						row.marks(), row.actions()));
+						words.changed(row.changed()), row.changed(),
+						row.enters(), row.marks(), row.actions()));
 				continue;
 			}
 			OpenProject.Runs known = facts.runs().of(row.key(), row.name());
@@ -257,40 +241,68 @@ public final class FolderListing {
 					row.name(), detail, row.changed(), row.enters(), marks,
 					row.actions()));
 		}
-		return marked(FileActions.of(dressed, facts.running(), runs,
-				facts.writable()), facts);
+		List<Row> offered = marked(FileActions.of(dressed, facts.running(),
+				runs, facts.writable()), facts);
+		for (Row mount : facts.mounts()) {
+			for (int i = 0; i < offered.size(); ++i) {
+				Row row = offered.get(i);
+				if (row.key().equals(mount.key())) {
+					offered.set(i, new Row(mount.key(), mount.kind(),
+							mount.picture(), mount.name(), mount.detail(),
+							row.changed(), mount.enters(), mount.marks(),
+							mount.actions()));
+				}
+			}
+		}
+		return offered;
+	}
+
+	// Adds the rows of other folders that stand for no entry to the rest,
+	// ordered with it; the row that shows more stays the last.
+	private static void mount(List<Row> rest, Collection<Row> named,
+			Facts facts) {
+		List<Row> listed = new ArrayList<>(named);
+		listed.addAll(rest);
+		Set<String> keys = new HashSet<>();
+		for (Row row : listed) {
+			keys.add(row.key());
+		}
+		int last = rest.size() - 1;
+		Row more = last > -1 && rest.get(last).kind() == Row.Kind.MORE
+				? rest.remove(last)
+				: null;
+		for (Row mount : facts.mounts()) {
+			if (keys.add(mount.key())) {
+				rest.add(mount);
+			}
+		}
+		List<Row> sorted = facts.order().sort(rest);
+		rest.clear();
+		rest.addAll(sorted);
+		if (more != null) {
+			rest.add(more);
+		}
+	}
+
+	// The files with unsaved text that are gone, and those in a folder
+	// whose row leads into another one's level.
+	private static List<String> unlisted(Facts facts) {
+		Set<String> unlisted = new HashSet<>(facts.gone());
+		for (Row mount : facts.mounts()) {
+			for (String path : facts.unsaved()) {
+				if (path.startsWith(mount.key() + "/")) {
+					unlisted.add(path);
+				}
+			}
+		}
+		List<String> sorted = new ArrayList<>(unlisted);
+		Collections.sort(sorted);
+		return sorted;
 	}
 
 	private static List<Row> marked(List<Row> rows, Facts facts) {
 		return FileMarks.outside(FileMarks.unsaved(rows, facts.unsaved()),
 				facts.outside());
-	}
-
-	// The files the last build of what runs read, in build order, each
-	// with its path from the root and what it is to the shader: when
-	// that is more than the file that runs. Six, then Show all.
-	private static List<Row> running(Facts facts, Words words) {
-		List<OpenProject.Used> used = facts.used();
-		List<Row> rows = new ArrayList<>();
-		if (used.size() < 2) {
-			return rows;
-		}
-		int shown = facts.allRunning() || used.size() <= RUNNING_SHOWN + 1
-				? used.size()
-				: RUNNING_SHOWN;
-		for (OpenProject.Used file : used.subList(0, shown)) {
-			rows.add(fileRow(facts, words, file.path().toString(), file.image()
-					? Row.Kind.IMAGE
-					: Row.Kind.TEXT, file.role()));
-		}
-		if (shown < used.size()) {
-			rows.add(new Row(ALL_RUNNING, Row.Kind.MORE,
-					Face.of(Row.Kind.MORE, null, null),
-					words.showAllRunning(used.size()), null, 0, null,
-					EnumSet.noneOf(Row.Mark.class),
-					EnumSet.noneOf(Row.Action.class)));
-		}
-		return rows;
 	}
 
 	// The files that are passes of what runs, by their paths.
@@ -310,17 +322,14 @@ public final class FolderListing {
 	}
 
 	// The row of the file at key, a path from the root, shown at a level
-	// that may not be its folder, named by that path: its face, its
-	// role in what runs as its line, and its menu as in its own folder,
-	// with changes only where that folder was read and can be changed.
-	private static Row fileRow(Facts facts, Words words, String key,
-			Row.Kind kind, FileRole role) {
+	// that may not be its folder, named by that path: its face, and its
+	// menu as in its own folder, with changes only where that folder was
+	// read and can be changed.
+	private static Row fileRow(Facts facts, String key, Row.Kind kind) {
 		int slash = key.lastIndexOf('/');
 		String name = key.substring(slash + 1);
-		byte[] picture = facts.pictures().get(key);
-		Row row = new Row(key, kind, isPass(role)
-				? Face.of(Face.Of.PASS, key, picture, true)
-				: Face.of(kind, name, picture), key, role(role, words), 0,
+		Row row = new Row(key, kind, Face.of(kind, name,
+				facts.pictures().get(key)), key, null, 0,
 				null, EnumSet.noneOf(Row.Mark.class),
 				EnumSet.noneOf(Row.Action.class));
 		Map<String, OpenProject.Runs> runs = new HashMap<>();
@@ -332,17 +341,6 @@ public final class FolderListing {
 				facts.writableFolders().contains(slash > -1
 						? key.substring(0, slash)
 						: "")).get(0);
-	}
-
-	private static String role(FileRole role, Words words) {
-		if (role == null) {
-			return null;
-		}
-		List<String> names = new ArrayList<>();
-		for (ProjectPath to : role.of()) {
-			names.add(to.getFileName());
-		}
-		return words.role(role.kind(), String.join(", ", names));
 	}
 
 	// The rows, a README among them saying that it orders the list.

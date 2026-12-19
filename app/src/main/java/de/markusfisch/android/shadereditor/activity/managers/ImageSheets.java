@@ -80,8 +80,8 @@ final class ImageSheets {
 		}
 		ProjectPath path = parsed.value();
 		String key = source.key();
-		// The file, wherever it is listed: in its folder or under
-		// Running, which shows files of other folders.
+		// The file, wherever it is shown: in its folder, or from the
+		// passes sheet, which shows files of other folders.
 		Item.Place place = Item.Place.file(key, row.key());
 		String where = source.title(place.level());
 		if (running != null && (used.contains(place) ||
@@ -114,8 +114,8 @@ final class ImageSheets {
 					R.string.nav_insert_where);
 		};
 		// Where Rename and Delete are not offered, why: its folder
-		// cannot be changed, or was not read yet, as for a file under
-		// Running.
+		// cannot be changed, or was not read yet, as for a file shown
+		// from the passes sheet.
 		String noChanges = row.actions().contains(Row.Action.RENAME)
 				? null
 				: source.isReadOnly()

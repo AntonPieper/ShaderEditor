@@ -9,6 +9,7 @@ import android.os.Looper;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -18,6 +19,7 @@ import java.util.concurrent.Executors;
 import de.markusfisch.android.shadereditor.project.FileTexts.Callback;
 import de.markusfisch.android.shadereditor.project.ProjectSessions.Kind;
 import de.markusfisch.android.shadereditor.project.ProjectSessions.Locator;
+import de.markusfisch.android.shadereditor.project.ProjectSessions.Recent;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 
 /**
@@ -35,8 +37,13 @@ public final class Projects {
 		ProjectStore.Change make(ProjectStore files);
 	}
 
-	// problem says why it is closed.
-	public record Opened(String id, OpenProject project, String problem) {
+	// problem says why it is closed. part: for a folder or file of the app's
+	// own storage opened where it already is, its path there, "" for the root.
+	public record Opened(String id, OpenProject project, String problem,
+			String part) {
+		public Opened(String id, OpenProject project, String problem) {
+			this(id, project, problem, null);
+		}
 	}
 
 	public interface LibraryWork<T> {
@@ -58,6 +65,18 @@ public final class Projects {
 	// Once an opening of it told; none while it is put aside and made anew.
 	// Written on main.
 	private static volatile String libraryId;
+	// Once storage() found it.
+	private static volatile String storageId;
+
+	// Where what is picked in the app's own storage is: the path in the
+	// library, or in the storage beside it, "" for the root of either.
+	record Home(boolean library, String path) {
+	}
+
+	// The file at path of the project with the session id; single: of a
+	// project of that one file.
+	public record Shown(String id, ProjectPath path, boolean single) {
+	}
 
 	private final Context context;
 	private final ProjectSessions sessions;
@@ -75,12 +94,15 @@ public final class Projects {
 	}
 
 	// From ACTION_OPEN_DOCUMENT_TREE: keep its grant, start or find its
-	// session, and list it among the recent projects.
+	// session, and list it among the recent projects. A folder of the app's
+	// own storage opens where it already is.
 	public void openTree(Uri tree, int resultFlags, Callback<Opened> done) {
 		Callback<Opened> answer = counted(done);
 		QUEUE.execute(() -> {
 			Locator locator = SafProjects.locate(context, tree);
-			if (locator != null && locator.kind() == Kind.TREE) {
+			if (openOwn(locator, locator, answer)) {
+				return;
+			} else if (locator != null && locator.kind() == Kind.TREE) {
 				SafProjects.keepGrant(context.getContentResolver(), tree,
 						resultFlags);
 			}
@@ -88,30 +110,70 @@ public final class Projects {
 		});
 	}
 
-	// As a project of that one file, which runs whatever its name.
+	// Where it has its home; false when it has none. On the queue.
+	private boolean openOwn(Locator picked, Locator old,
+			Callback<Opened> done) {
+		Home home = home(sessions, picked, old,
+				UserFilesProvider.getUserFilesDir(context),
+				library().folder());
+		if (home == null) {
+			return false;
+		}
+		Callback<Opened> there = opened -> done.done(new Opened(opened.id(),
+				opened.project(), opened.problem(), home.path()));
+		main.post(() -> {
+			if (home.library()) {
+				openLibrary(there);
+			} else {
+				storage(id -> look(id, there));
+			}
+		});
+		return true;
+	}
+
+	// Null for what opens as a project of its own: what is elsewhere, and what
+	// an earlier build's project is over, located at old, while that has
+	// unsaved text, which nothing else leads to once it is not listed.
+	static Home home(ProjectSessions sessions, Locator picked, Locator old,
+			File storage, File library) {
+		String inLibrary = partOf(picked, library);
+		String path = inLibrary != null ? inLibrary : partOf(picked, storage);
+		String own = path != null && !path.isEmpty()
+				? sessions.find(old)
+				: null;
+		return path == null || own != null && sessions.holdsText(own)
+				? null
+				: new Home(inLibrary != null, path);
+	}
+
+	// The path of what is located in folder, "" for folder itself; null when
+	// it is not in it.
+	static String partOf(Locator locator, File folder) {
+		return locator != null && locator.kind() == Kind.DIRECTORY
+				? LibraryGuard.below(folder, new File(locator.value()))
+				: null;
+	}
+
+	// As a project of that one file, which runs whatever its name; a file of
+	// the app's own storage in the project that has it.
 	public void openDocument(Uri uri, int resultFlags,
 			Callback<Opened> done) {
 		Callback<Opened> answer = counted(done);
 		QUEUE.execute(() -> {
-			SafProjects.keepGrant(context.getContentResolver(), uri,
-					resultFlags);
-			openNew(new Locator(Kind.DOCUMENT, uri.toString()), answer);
+			Locator document = new Locator(Kind.DOCUMENT, uri.toString());
+			if (!openOwn(SafProjects.locateDocument(context, uri), document,
+					answer)) {
+				SafProjects.keepGrant(context.getContentResolver(), uri,
+						resultFlags);
+				openNew(document, answer);
+			}
 		});
 	}
 
 	// Like a folder the picker granted.
 	public void openDirectory(File dir, Callback<Opened> done) {
 		Callback<Opened> answer = counted(done);
-		QUEUE.execute(() -> {
-			Locator locator;
-			try {
-				locator = new Locator(Kind.DIRECTORY,
-						dir.getCanonicalPath());
-			} catch (IOException e) {
-				locator = null;
-			}
-			openNew(locator, answer);
-		});
+		QUEUE.execute(() -> openNew(directory(dir), answer));
 	}
 
 	// Made when it is not there. While a redo of the move is not finished it
@@ -138,6 +200,102 @@ public final class Projects {
 				}
 			});
 		});
+	}
+
+	// The app's own storage but the library in it, which is a project of its
+	// own; done gets its id, or null when it cannot be kept. A project that
+	// was opened over that folder before is this one, with all it holds.
+	public void storage(Callback<String> done) {
+		QUEUE.execute(() -> {
+			Locator locator = storageLocator();
+			String id = locator != null ? sessions.open(locator) : null;
+			if (id != null) {
+				new File(locator.value()).mkdirs();
+				sessions.remember(id, UserFilesProvider.TITLE, "",
+						System.currentTimeMillis());
+			}
+			storageId = id;
+			main.post(() -> done.done(id));
+		});
+	}
+
+	// Null until it was found once in this process.
+	public String storageKey() {
+		return storageId;
+	}
+
+	// Where a file is shown: one of the library that the storage's project
+	// names, as by an #include, is the library's.
+	public Shown shown(String id, ProjectPath path) {
+		return shown(id, path, false, id.equals(storageId) ? libraryId : null);
+	}
+
+	// library: its session for a file of the storage's project, else null.
+	private static Shown shown(String id, ProjectPath path, boolean single,
+			String library) {
+		String folder = Library.FOLDER + "/";
+		return library != null && path.toString().startsWith(folder)
+				? new Shown(library, ProjectPath.parse(path.toString()
+						.substring(folder.length())).value(), false)
+				: new Shown(id, path, single);
+	}
+
+	// What is listed as opened from elsewhere, the one opened last first.
+	// Off the main thread.
+	public List<Recent> places() {
+		return places(sessions.recent(), storageLocator(), libraryLocator());
+	}
+
+	static List<Recent> places(List<Recent> recent, Locator storage,
+			Locator library) {
+		List<Recent> places = new ArrayList<>();
+		for (Recent session : recent) {
+			Locator locator = session.locator();
+			if (locator.kind() != Kind.DATABASE &&
+					locator.kind() != Kind.EXAMPLES &&
+					!locator.equals(storage) && !locator.equals(library) &&
+					!isSpent(session, storage, library)) {
+				places.add(session);
+			}
+		}
+		return places;
+	}
+
+	// What the project open last showed, to show it again; null when there is
+	// none. A file of the library is the library's, unless the storage's
+	// project has unsaved text for it. Off the main thread.
+	public Shown lastShown() {
+		return lastShown(sessions, storageLocator(), libraryLocator());
+	}
+
+	static Shown lastShown(ProjectSessions sessions, Locator storage,
+			Locator library) {
+		String id = sessions.last();
+		Recent session = id != null ? sessions.recent(id) : null;
+		ProjectPath path = id != null ? sessions.shown(id) : null;
+		if (path == null || session != null &&
+				isSpent(session, storage, library)) {
+			return null;
+		}
+		Locator locator = sessions.locator(id);
+		return shown(id, path, locator.kind() == Kind.DOCUMENT,
+				locator.equals(storage) && library != null &&
+						!sessions.unsaved(id).contains(path)
+						? sessions.find(library)
+						: null);
+	}
+
+	// Opened over a folder or file of the app's own storage before those
+	// opened where they are, and without unsaved text: nothing leads to it
+	// anymore. One with unsaved text stays, and nothing of either is deleted.
+	private static boolean isSpent(Recent session, Locator storage,
+			Locator library) {
+		Locator locator = session.locator();
+		return !session.unsaved() && !locator.equals(storage) &&
+				!locator.equals(library) &&
+				(locator.kind() == Kind.DIRECTORY || locator.value()
+						.startsWith("content://" +
+								UserFilesProvider.AUTHORITY + "/"));
 	}
 
 	// A read-only folder of the assets, listed as name; done gets its id,
@@ -401,9 +559,16 @@ public final class Projects {
 
 	// Reads the disk.
 	public Locator libraryLocator() {
+		return directory(library().folder());
+	}
+
+	private Locator storageLocator() {
+		return directory(UserFilesProvider.getUserFilesDir(context));
+	}
+
+	static Locator directory(File dir) {
 		try {
-			return new Locator(Kind.DIRECTORY,
-					library().folder().getCanonicalPath());
+			return new Locator(Kind.DIRECTORY, dir.getCanonicalPath());
 		} catch (IOException e) {
 			return null;
 		}

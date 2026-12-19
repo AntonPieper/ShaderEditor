@@ -25,6 +25,7 @@ import android.view.ViewGroup;
 import android.view.animation.Interpolator;
 import android.widget.Button;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.activity.OnBackPressedCallback;
@@ -36,8 +37,11 @@ import androidx.appcompat.widget.Toolbar;
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
 import androidx.core.util.Consumer;
 import androidx.core.graphics.ColorUtils;
+import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.animation.PathInterpolatorCompat;
+import androidx.core.widget.ImageViewCompat;
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator;
 
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
@@ -66,6 +70,8 @@ import de.markusfisch.android.shadereditor.opengl.PassFacts;
 import de.markusfisch.android.shadereditor.opengl.PassPicture;
 import de.markusfisch.android.shadereditor.opengl.RunningPasses;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
+import de.markusfisch.android.shadereditor.project.FileRole;
+import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 
@@ -126,9 +132,10 @@ public final class PassesSheet {
 	public interface Line {
 		/**
 		 * Take whether a pass is shown, so that the frame rate leads the
-		 * line, and whether the picture is paused.
+		 * line, how many rows the sheet has to name in the chip (0 while
+		 * nothing can run), and whether the picture is paused.
 		 */
-		void setPicture(boolean passShown, boolean paused);
+		void setPicture(boolean passShown, int passes, boolean paused);
 	}
 
 	/** Where the sheet goes to the code and to what is kept of it. */
@@ -150,6 +157,16 @@ public final class PassesSheet {
 
 		/** Show the list of errors of the newest build. */
 		void showErrors();
+
+		/**
+		 * The files the last build of what runs read, in the order it
+		 * read them; none while that is not known.
+		 */
+		@NonNull
+		List<OpenProject.Used> reads();
+
+		/** Show the picture at file of what runs in its sheet. */
+		void showImage(@NonNull ProjectPath file);
 	}
 
 	// What the frame-rate limit offers, 0 for none.
@@ -322,6 +339,13 @@ public final class PassesSheet {
 	private final View scroll;
 	private final PassList list;
 	private final TextView key;
+	// What the running shader also reads, under the passes; from what
+	// list, and whether all of it is shown.
+	private final ViewGroup also;
+	private List<AlsoReads.File> alsoFiles = List.of();
+	@Nullable
+	private List<OpenProject.Used> alsoFrom;
+	private boolean allAlso;
 	@NonNull
 	private State state = State.CLOSED;
 	private final View qualityChip;
@@ -385,6 +409,15 @@ public final class PassesSheet {
 					sheet, com.google.android.material.R.attr
 							.colorSurfaceContainerLow)));
 			sheet.setBackground(shape);
+			// Its background goes behind the bar and the cutout at its
+			// side, its content does not.
+			ViewCompat.setOnApplyWindowInsetsListener(sheet, (v, insets) -> {
+				Insets bars = insets.getInsets(
+						WindowInsetsCompat.Type.systemBars() |
+								WindowInsetsCompat.Type.displayCutout());
+				v.setPadding(0, 0, bars.right, bars.bottom);
+				return insets;
+			});
 			sheet.findViewById(R.id.passes_handle).setVisibility(View.GONE);
 			side.setState(SideSheetBehavior.STATE_HIDDEN);
 			side.addCallback(new SideSheetCallback() {
@@ -494,6 +527,7 @@ public final class PassesSheet {
 		scroll = sheet.findViewById(R.id.passes_scroll);
 		list = sheet.findViewById(R.id.passes_list);
 		key = sheet.findViewById(R.id.passes_key);
+		also = sheet.findViewById(R.id.passes_also);
 		// In the frame-rate chip's place while a pass is shown.
 		Toolbar toolbar = activity.findViewById(R.id.toolbar);
 		qualityChip = toolbar.findViewById(R.id.quality);
@@ -543,6 +577,10 @@ public final class PassesSheet {
 		} else {
 			open();
 		}
+	}
+
+	public boolean isOpen() {
+		return state.open;
 	}
 
 	/** Close the sheet; nothing of it is watched any more. */
@@ -761,11 +799,13 @@ public final class PassesSheet {
 	}
 
 	// The engine is heard as the state needs: its passes while the
-	// sheet is open or a pass is shown, the pictures while it is open.
+	// sheet is open, a pass is shown or something can run (the chip names
+	// them), the pictures while it is open. The engine tells a change of
+	// passes once, when a build's passes differ; nothing is polled.
 	// Calls come on the GL thread; one that comes after it was replaced
 	// is dropped.
 	private void hear() {
-		boolean passes = state.open || state.shown != null;
+		boolean passes = state.open || state.shown != null || state.available;
 		if (passes != (hearing != null)) {
 			Object token = passes ? new Object() : null;
 			hearing = token;
@@ -775,6 +815,10 @@ public final class PassesSheet {
 							heard(running);
 						}
 					}));
+			// What drew before it listened.
+			if (token != null && !view.passes().equals(state.passes)) {
+				heard(view.passes());
+			}
 		}
 		if (state.open != (watching != null)) {
 			Object token = state.open ? new Object() : null;
@@ -850,6 +894,11 @@ public final class PassesSheet {
 		state = next;
 		render(was);
 		hear();
+	}
+
+	// What the chip may name: the rows, while something can run.
+	private static int named(@NonNull State state) {
+		return state.available ? state.passes.rows().size() : 0;
 	}
 
 	// The one place that shows the state.
@@ -934,19 +983,32 @@ public final class PassesSheet {
 		if (state.shown != null) {
 			renderShownChip();
 		}
-		if (state.shown != was.shown || state.paused != was.paused) {
-			ui.setPicture(state.shown != null, state.paused);
+		int named = named(state);
+		if (state.shown != was.shown || state.paused != was.paused ||
+				named != named(was)) {
+			ui.setPicture(state.shown != null, named, state.paused);
 		}
 		if (!state.open) {
 			return;
 		}
 		State seen = listedState;
 		listedState = state;
+		// A build makes a new list, so that most frames compare nothing.
+		boolean read = false;
+		List<OpenProject.Used> used = files.reads();
+		if (used != alsoFrom) {
+			alsoFrom = used;
+			var reads = AlsoReads.of(used, this::role);
+			read = !reads.equals(alsoFiles);
+			alsoFiles = reads;
+		}
 		boolean selected = !Objects.equals(state.shown, seen.shown);
-		boolean built = !state.passes.sameGraph(seen.passes) || (selected && collapsed);
+		boolean built = read || !state.passes.sameGraph(seen.passes) ||
+				(selected && collapsed);
 		if (built) {
 			renderRows();
 			renderFacts();
+			renderAlso();
 		} else if (selected) {
 			// The selection moves and the shown row grows in place.
 			if (animates && state.open) {
@@ -980,11 +1042,12 @@ public final class PassesSheet {
 	// The rows of what draws, and the rail beside them.
 	private void renderRows() {
 		var rows = state.passes.rows();
-		boolean listed = rows.size() > 1;
-		divider.setVisibility(listed ? View.VISIBLE : View.GONE);
-		scroll.setVisibility(listed ? View.VISIBLE : View.GONE);
+		boolean visible = rows.size() > 1 ||
+				!rows.isEmpty() && !alsoFiles.isEmpty();
+		divider.setVisibility(visible ? View.VISIBLE : View.GONE);
+		scroll.setVisibility(visible ? View.VISIBLE : View.GONE);
 		list.removeAllViews();
-		if (!listed) {
+		if (!visible) {
 			list.setRail(null);
 			key.setVisibility(View.GONE);
 			return;
@@ -1047,6 +1110,99 @@ public final class PassesSheet {
 		key.setCompoundDrawablesRelativeWithIntrinsicBounds(
 				list.key(badged, dashed), null, null, null);
 		key.setPaddingRelative(Math.round(rail.pictureLeft() * dp), 0, 0, 0);
+	}
+
+	// What the running shader also reads, under its passes, in the rows
+	// of the drawer: a tap opens a file as its row in its folder does,
+	// and what runs keeps running.
+	private void renderAlso() {
+		also.removeAllViews();
+		if (scroll.getVisibility() != View.VISIBLE || alsoFiles.isEmpty()) {
+			return;
+		}
+		var inflater = LayoutInflater.from(activity);
+		View heading = inflater.inflate(R.layout.row_navigation_heading, also,
+				false);
+		TextView title = heading.findViewById(R.id.navigation_heading);
+		title.setText(R.string.passes_also_reads);
+		ViewCompat.setAccessibilityHeading(title, true);
+		also.addView(heading);
+		int shown = AlsoReads.shown(alsoFiles.size(), allAlso);
+		for (var file : alsoFiles.subList(0, shown)) {
+			String name = file.path().toString();
+			View row = alsoRow(inflater, name, file.role());
+			ImageView picture = row.findViewById(R.id.navigation_picture);
+			picture.setImageResource(file.image()
+					? R.drawable.ic_image
+					: R.drawable.ic_code);
+			// Read as one item: its file, what it is, and its role.
+			String kind = activity.getString(file.image()
+					? R.string.nav_kind_image
+					: file.kind() == FileRole.Kind.INCLUDE
+					? R.string.nav_kind_include
+					: R.string.nav_kind_file);
+			row.setContentDescription(file.role() != null
+					? TextUtils.join(", ", List.of(name, kind, file.role()))
+					: TextUtils.join(", ", List.of(name, kind)));
+			row.setOnClickListener(v -> {
+				close();
+				if (file.image()) {
+					files.showImage(file.path());
+				} else {
+					files.open(file.path(), 0);
+				}
+			});
+		}
+		if (shown < alsoFiles.size()) {
+			View row = alsoRow(inflater, null, null);
+			((TextView) row.findViewById(R.id.navigation_name)).setText(
+					activity.getString(R.string.passes_also_reads_all,
+							alsoFiles.size()));
+			row.findViewById(R.id.navigation_picture).setVisibility(
+					View.INVISIBLE);
+			// The rows above open a file, this one acts on the list.
+			ViewCompat.setAccessibilityDelegate(row, Breadcrumbs.BUTTON);
+			row.setOnClickListener(v -> {
+				allAlso = true;
+				renderAlso();
+			});
+		}
+	}
+
+	// A row as the drawer's, added: an icon beside the name, cut in its
+	// middle, and its line when it has one.
+	@NonNull
+	private View alsoRow(@NonNull LayoutInflater inflater,
+			@Nullable String name, @Nullable String line) {
+		View row = inflater.inflate(R.layout.row_navigation, also, false);
+		ImageView picture = row.findViewById(R.id.navigation_picture);
+		picture.setScaleType(ImageView.ScaleType.CENTER);
+		ImageViewCompat.setImageTintList(picture, activity.getColorStateList(
+				R.color.navigation_row_mark));
+		((FileNameView) row.findViewById(R.id.navigation_name)).setName(name);
+		TextView detail = row.findViewById(R.id.navigation_detail);
+		detail.setText(line);
+		detail.setVisibility(line != null ? View.VISIBLE : View.GONE);
+		if (line == null) {
+			row.setMinimumHeight(activity.getResources()
+					.getDimensionPixelSize(R.dimen.se_row_height));
+			var place = (LinearLayout.LayoutParams) picture.getLayoutParams();
+			place.gravity = Gravity.CENTER_VERTICAL;
+			place.topMargin = 0;
+		}
+		also.addView(row);
+		return row;
+	}
+
+	@NonNull
+	private String role(@NonNull FileRole.Kind kind, @NonNull String of) {
+		return switch (kind) {
+			case FIRST_FRAME -> activity.getString(R.string.nav_role_first_frame,
+					of);
+			case TEXTURE -> activity.getString(R.string.nav_role_texture, of);
+			// An include: what runs and its passes are not listed.
+			default -> activity.getString(R.string.nav_role_include, of);
+		};
 	}
 
 	// What the selected row reads, as chips under it, where lines cannot

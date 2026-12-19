@@ -30,9 +30,6 @@ public final class Search {
 
 	// At most MAX from the start of the text, and whether there are more.
 	public static final class Matches {
-		public static final Matches NONE = new Matches(Text.EMPTY,
-				Query.NONE, new int[0], false);
-
 		private final Text text;
 		private final Query query;
 		private final int[] starts;
@@ -134,6 +131,24 @@ public final class Search {
 		}
 		return new Replace(first, matches.start(n - 1) + length,
 				Text.of(sb));
+	}
+
+	// Where offset is in the text once each match is replaced by length
+	// characters; in a match, at its start.
+	public static int afterReplaceAll(Matches matches, int length,
+			int offset) {
+		int old = matches.query().text().length();
+		int before = matches.after(offset);
+		if (before > 0 && offset < matches.start(before - 1) + old) {
+			offset = matches.start(--before);
+		}
+		return offset + before * (length - old);
+	}
+
+	public static boolean isMatch(Text text, Query query, int start,
+			int end) {
+		return !query.isEmpty() && end - start == query.text().length() &&
+				next(text, query, start, 1) == start;
 	}
 
 	// -1 when there is none.
