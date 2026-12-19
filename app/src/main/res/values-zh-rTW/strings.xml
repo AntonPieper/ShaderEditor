@@ -124,6 +124,12 @@
 	<string name="sampler_2d">sampler2D</string>
 	<string name="sampler_cube">samplerCube</string>
 	<string name="preset">預設變數</string>
+	<string name="inputs_none">在 %1$s 中再新增一個著色器，即可在此讀取</string>
+	<string name="inputs_single_file">開啟 %1$s 所在的資料夾以讀取其中的其他著色器</string>
+	<string name="inputs_not_shader">請改為開啟著色器而非 %1$s，以便在其中讀取其他著色器</string>
+	<string name="inputs_unread">無法讀取此資料夾：請在側邊欄中重新開啟</string>
+	<string name="inputs_reads_already">%1$s 已在讀取它</string>
+	<string name="inputs_last_frame">上一幀，因為它讀取 %1$s</string>
 	<string name="search">搜尋</string>
 
 	<string name="uniform_format">%1$s (%2$s)</string>
@@ -159,7 +165,7 @@
 	<string name="battery_level">電池電量 (0.0 到 1.0)</string>
 	<string name="power_connected">電源連接狀態（充電中為 1，否則為 0）</string>
 	<string name="wallpaper_offset">桌布偏移量 (0.0 到 1.0)</string>
-	<string name="previous_frame">上一幀渲染的畫面</string>
+	<string name="previous_frame">此著色器的上一幀，用於回饋</string>
 	<string name="camera_back">後置鏡頭</string>
 	<string name="camera_front">前置鏡頭</string>
 	<string name="camera_addent">鏡頭紋理座標增量</string>
@@ -371,7 +377,6 @@
 	<string name="nav_insert_adds">Insert as texture adds to %1$s:</string>
 	<string name="nav_insert_where">Open a shader of this folder to insert it as a texture.</string>
 	<string name="nav_insert_not_shader">%1$s is no shader: open a shader of this folder to insert this image as a texture.</string>
-	<string name="nav_insert_read_only">%1$s cannot be changed here, so this image cannot be inserted into it.</string>
 	<string name="nav_insert_reads_already">%1$s reads this picture already.</string>
 	<string name="nav_insert_another_file">The editor shows another file now: open the picture again to insert it.</string>
 	<string name="nav_insert_not_now">Not inserted: %1$s cannot take this picture now. Open the picture again to see why.</string>

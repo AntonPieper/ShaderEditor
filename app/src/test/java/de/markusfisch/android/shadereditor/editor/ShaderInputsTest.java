@@ -1,0 +1,114 @@
+package de.markusfisch.android.shadereditor.editor;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.ProjectFiles;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
+
+public class ShaderInputsTest {
+	private static final ProjectPath MAIN = path("main.frag");
+
+	private final Map<ProjectPath, String> stored = new HashMap<>();
+	private final Map<ProjectPath, String> unsaved = new HashMap<>();
+	private final List<ProjectPath> read = new ArrayList<>();
+	private final ShaderInputs inputs = new ShaderInputs(path -> {
+		read.add(path);
+		String text = stored.get(path);
+		return text != null
+				? new ProjectFiles.Content(
+						text.getBytes(StandardCharsets.UTF_8), "1")
+				: null;
+	}, unsaved);
+
+	// Pictures have their sheet, and what cannot be an input is no choice.
+	@Test
+	public void theShadersButTheEditedOneInTheOrderListed() {
+		List<OpenProject.Item> items = new ArrayList<>();
+		items.add(new OpenProject.Item(path("old.frag"), true, 0, 0));
+		for (String name : new String[]{"z.frag", "main.frag", "a.FRAG",
+				"noise.glsl", "noise.png", "README.md",
+				"shader-project.json", "blur.wgsl", "LICENSE", "b.fsh",
+				"c.fs", "sub/main.frag"}) {
+			items.add(new OpenProject.Item(path(name), false, 0, 0));
+		}
+		assertEquals(List.of(path("z.frag"), path("a.FRAG"), path("b.fsh"),
+				path("c.fs"), path("sub/main.frag")),
+				ShaderInputs.among(items, MAIN));
+	}
+
+	@Test
+	public void theFolderOfAFile() {
+		assertNull(ShaderInputs.folder(MAIN));
+		assertEquals(path("a/b"), ShaderInputs.folder(path("a/b/c.frag")));
+	}
+
+	@Test
+	public void aFileReadsItDirectlyOrThroughOthers() {
+		stored.put(path("near.frag"), input("main.frag"));
+		stored.put(path("sub/far.frag"), input("../near.frag"));
+		stored.put(path("alone.frag"), "void main() {}");
+		assertTrue(inputs.reads(path("near.frag"), MAIN));
+		assertTrue(inputs.reads(path("sub/far.frag"), MAIN));
+		assertFalse(inputs.reads(path("alone.frag"), MAIN));
+		assertFalse(inputs.reads(path("gone.frag"), MAIN));
+	}
+
+	// The last frame is there before this one is drawn: no circle.
+	@Test
+	public void theLastFrameIsNoCircle() {
+		stored.put(path("echo.frag"), 
+				"#pragma se input \"main.frag\" frame=previous\n" +
+						"uniform sampler2D s;");
+		assertFalse(inputs.reads(path("echo.frag"), MAIN));
+		stored.put(path("both.frag"), input("main.frag") + "\n" +
+				stored.get(path("echo.frag")));
+		assertTrue(inputs.reads(path("both.frag"), MAIN));
+	}
+
+	// Files that read each other, without the edited one, end it.
+	@Test
+	public void aCircleOfOthersEnds() {
+		stored.put(path("a.frag"), input("b.frag"));
+		stored.put(path("b.frag"), input("a.frag"));
+		assertFalse(inputs.reads(path("a.frag"), MAIN));
+	}
+
+	@Test
+	public void whatIsTypedCountsBeforeWhatIsStored() {
+		stored.put(path("a.frag"), input("main.frag"));
+		unsaved.put(path("a.frag"), "void main() {}");
+		assertFalse(inputs.reads(path("a.frag"), MAIN));
+	}
+
+	// Once each, however many rows ask; a picture is not read for text.
+	@Test
+	public void eachShaderIsReadOnce() {
+		stored.put(path("a.frag"), input("big.png") + "\n" +
+				input("b.frag"));
+		stored.put(path("b.frag"), "void main() {}");
+		inputs.reads(path("a.frag"), MAIN);
+		inputs.reads(path("a.frag"), MAIN);
+		inputs.reads(path("b.frag"), MAIN);
+		assertEquals(List.of(path("a.frag"), path("b.frag")), read);
+	}
+
+	private static String input(String path) {
+		return "#pragma se input \"" + path + "\"\nuniform sampler2D s;";
+	}
+
+	private static ProjectPath path(String path) {
+		return ProjectPath.parse(path).value();
+	}
+}

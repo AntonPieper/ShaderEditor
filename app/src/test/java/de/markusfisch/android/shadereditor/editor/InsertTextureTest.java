@@ -46,6 +46,17 @@ public class InsertTextureTest {
 		assertEquals("noise", lines.name());
 	}
 
+	// What would read the shader of the same frame reads its last one.
+	@Test
+	public void theLinesForAnotherShader() {
+		assertEquals("#pragma se input \"../ripple.frag\"\n" +
+				"uniform sampler2D ripple;", InsertTexture.of("",
+				"Ink/main.frag", "ripple.frag", false).statement());
+		assertEquals("#pragma se input \"ripple.frag\" frame=previous\n" +
+				"uniform sampler2D ripple;", InsertTexture.of("",
+				"main.frag", "ripple.frag", true).statement());
+	}
+
 	// A sampler named like a GLSL keyword or reserved word does not
 	// compile; the name is the next free one.
 	@Test
@@ -94,20 +105,16 @@ public class InsertTextureTest {
 	}
 
 	// A file the running shader includes is never the target, also
-	// when it defines main; neither is one that cannot be changed.
+	// when it defines main.
 	@Test
-	public void neverIntoAnIncludeOrAFileThatCannotChange() {
+	public void neverIntoAnInclude() {
 		assertEquals(InsertTexture.Offer.NOT_A_SHADER, InsertTexture.offer(
 				new InsertTexture.Target(path("lib/noise.glsl"), "",
-						ShaderLanguage.GLSL, true, true, false),
+						ShaderLanguage.GLSL, true, true),
 				path("textures/paper.png")));
 		assertEquals(InsertTexture.Offer.NOT_A_SHADER, InsertTexture.offer(
 				new InsertTexture.Target(path("lib/noise.glsl"), "",
-						ShaderLanguage.GLSL, null, true, true),
-				path("textures/paper.png")));
-		assertEquals(InsertTexture.Offer.READ_ONLY, InsertTexture.offer(
-				new InsertTexture.Target(path("Ink/main.frag"), "",
-						ShaderLanguage.GLSL, true, false, true),
+						ShaderLanguage.GLSL, null, true),
 				path("textures/paper.png")));
 	}
 
@@ -119,24 +126,24 @@ public class InsertTextureTest {
 				"uniform sampler2D paper;\nvoid main() {}";
 		assertEquals(InsertTexture.Offer.READS_ALREADY, InsertTexture.offer(
 				new InsertTexture.Target(path("Ink/main.frag"), reads,
-						ShaderLanguage.GLSL, true, false, false),
+						ShaderLanguage.GLSL, true, false),
 				path("textures/paper.png")));
 		assertEquals(InsertTexture.Offer.READS_ALREADY, InsertTexture.offer(
 				new InsertTexture.Target(path("Ink/main.frag"),
 						"  #  pragma se input \"../textures/paper.png\" " +
 								"filter=nearest\nuniform sampler2D p;",
-						ShaderLanguage.GLSL, true, false, false),
+						ShaderLanguage.GLSL, true, false),
 				path("textures/paper.png")));
 		assertEquals(InsertTexture.Offer.OFFERED, InsertTexture.offer(
 				new InsertTexture.Target(path("Ink/main.frag"), reads,
-						ShaderLanguage.GLSL, true, false, false),
+						ShaderLanguage.GLSL, true, false),
 				path("textures/noise.png")));
 		assertEquals(InsertTexture.Offer.OFFERED, InsertTexture.offer(
 				new InsertTexture.Target(path("Ink/main.frag"),
 						"// #pragma se input \"../textures/paper.png\"\n" +
 								"/* #pragma se input " +
 								"\"../textures/paper.png\" */",
-						ShaderLanguage.GLSL, true, false, false),
+						ShaderLanguage.GLSL, true, false),
 				path("textures/paper.png")));
 	}
 
@@ -148,7 +155,7 @@ public class InsertTextureTest {
 				new InsertTexture.Target(path("Ink/main.frag"),
 						"// read below \\\n" +
 								"#pragma se input \"../textures/paper.png\"",
-						ShaderLanguage.GLSL, true, false, false),
+						ShaderLanguage.GLSL, true, false),
 				path("textures/paper.png")));
 		assertEquals("noise", InsertTexture.name(
 				"// old \\\nuniform sampler2D noise;", "noise.png"));
@@ -181,10 +188,10 @@ public class InsertTextureTest {
 	public void insertGoesOnlyToTheFileShownWhenPressed() {
 		InsertTexture.Target opened = new InsertTexture.Target(
 				path("Aurora.frag"), "void main() {}", ShaderLanguage.GLSL,
-				true, false, false);
+				true, false);
 		InsertTexture.Target imported = new InsertTexture.Target(
 				path("Clouds/main.frag"), "void main() {}",
-				ShaderLanguage.GLSL, true, false, false);
+				ShaderLanguage.GLSL, true, false);
 		ProjectPath image = path("textures/noise.png");
 		assertEquals(InsertTexture.Offer.OFFERED,
 				InsertTexture.atInsert(opened, opened, image));
@@ -195,7 +202,7 @@ public class InsertTextureTest {
 		InsertTexture.Target typed = new InsertTexture.Target(
 				path("Aurora.frag"), "#pragma se input \"textures/noise.png\"\n" +
 				"uniform sampler2D noise;\nvoid main() {}",
-				ShaderLanguage.GLSL, true, false, false);
+				ShaderLanguage.GLSL, true, false);
 		assertEquals(InsertTexture.Offer.READS_ALREADY,
 				InsertTexture.atInsert(opened, typed, image));
 	}
@@ -203,7 +210,7 @@ public class InsertTextureTest {
 	private static InsertTexture.Offer offer(String name,
 			ShaderLanguage language, Boolean runs) {
 		return InsertTexture.offer(new InsertTexture.Target(path(name), "",
-				language, runs, false, false), path("noise.png"));
+				language, runs, false), path("noise.png"));
 	}
 
 	private static ProjectPath path(String path) {

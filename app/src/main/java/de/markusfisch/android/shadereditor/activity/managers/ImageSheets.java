@@ -103,9 +103,6 @@ final class ImageSheets {
 			case NOT_A_SHADER -> activity.getString(
 					R.string.nav_insert_not_shader,
 					edited.path().getFileName());
-			case READ_ONLY -> activity.getString(
-					R.string.nav_insert_read_only,
-					edited.path().getFileName());
 			case READS_ALREADY -> activity.getString(
 					R.string.nav_insert_reads_already,
 					edited.path().getFileName());

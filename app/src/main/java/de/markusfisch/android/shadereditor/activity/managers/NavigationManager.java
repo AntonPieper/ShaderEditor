@@ -8,6 +8,7 @@ import android.os.Build;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.activity.AddUniformActivity;
@@ -15,6 +16,7 @@ import de.markusfisch.android.shadereditor.activity.LoadSampleActivity;
 import de.markusfisch.android.shadereditor.activity.PreferencesActivity;
 import de.markusfisch.android.shadereditor.activity.PreviewActivity;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.widget.Message;
 
 public class NavigationManager {
@@ -25,8 +27,19 @@ public class NavigationManager {
 		this.activity = activity;
 	}
 
-	public void goToAddUniform(@NonNull ActivityResultLauncher<Intent> launcher) {
-		launcher.launch(new Intent(activity, AddUniformActivity.class));
+	/**
+	 * @param key  the folder opened before that holds the file the
+	 *             uniform is for, or null for a shader of the database
+	 * @param file that file, or null
+	 */
+	public void goToAddUniform(@NonNull ActivityResultLauncher<Intent> launcher,
+			@Nullable String key, @Nullable ProjectPath file) {
+		Intent intent = new Intent(activity, AddUniformActivity.class);
+		if (key != null && file != null) {
+			intent.putExtra(AddUniformActivity.PROJECT, key);
+			intent.putExtra(AddUniformActivity.FILE, file.toString());
+		}
+		launcher.launch(intent);
 	}
 
 	public void goToLoadSample(@NonNull ActivityResultLauncher<Intent> launcher) {

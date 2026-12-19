@@ -10,9 +10,11 @@ import androidx.annotation.NonNull;
 import androidx.fragment.app.Fragment;
 import androidx.viewpager2.widget.ViewPager2;
 
+import com.google.android.material.tabs.TabLayout;
 import com.google.android.material.tabs.TabLayoutMediator;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.activity.AddUniformActivity;
 import de.markusfisch.android.shadereditor.adapter.UniformPageAdapter;
 
 public class UniformPagesFragment extends Fragment {
@@ -33,9 +35,18 @@ public class UniformPagesFragment extends Fragment {
 				false);
 
 		ViewPager2 viewPager = view.findViewById(R.id.pager);
-		var adapter = new UniformPageAdapter(getChildFragmentManager(), getLifecycle());
+		boolean shaders = requireActivity().getIntent().hasExtra(
+				AddUniformActivity.PROJECT);
+		var adapter = new UniformPageAdapter(getChildFragmentManager(),
+				getLifecycle(), shaders);
 		viewPager.setAdapter(adapter);
-		new TabLayoutMediator(view.findViewById(R.id.tab_layout), viewPager, adapter).attach();
+		TabLayout tabs = view.findViewById(R.id.tab_layout);
+		if (shaders) {
+			// Four words do not fit side by side in every language and
+			// font size: then they scroll, instead of one wrapping.
+			tabs.setTabMode(TabLayout.MODE_AUTO);
+		}
+		new TabLayoutMediator(tabs, viewPager, adapter).attach();
 
 		return view;
 	}

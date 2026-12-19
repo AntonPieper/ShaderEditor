@@ -2,11 +2,14 @@ package de.markusfisch.android.shadereditor.editor;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.project.FileRole;
 import de.markusfisch.android.shadereditor.project.HostDirective;
+import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.PreprocessorScan;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
@@ -30,12 +33,41 @@ public final class InsertTexture {
 	 * The file in the editor, as Insert as texture asks: its path from
 	 * the root, its text, its language, whether its text defines what
 	 * it starts at as its project knows (null while that is not
-	 * known), whether the running shader includes it, and whether its
-	 * folder cannot be changed.
+	 * known), and whether the running shader includes it. Whether its
+	 * folder can be changed is not asked: lines added there stay in
+	 * memory as typed ones do.
 	 */
 	public record Target(ProjectPath path, String text,
-			ShaderLanguage language, Boolean runs, boolean included,
-			boolean readOnly) {
+			ShaderLanguage language, Boolean runs, boolean included) {
+		/** The file at path of project, whose text is text now. */
+		public static Target of(OpenProject project, ProjectPath path,
+				String text) {
+			OpenProject.Runs runs = project.runs(path);
+			// Included by what runs: never the target.
+			boolean included = false;
+			for (OpenProject.Used use : project.used()) {
+				included |= use.path().equals(path) && use.role() != null &&
+						use.role().kind() == FileRole.Kind.INCLUDE;
+			}
+			return new Target(path, text, ShaderLanguage.of(path.toString()),
+					runs == OpenProject.Runs.UNKNOWN
+							? null
+							: runs == OpenProject.Runs.YES,
+					included);
+		}
+
+		/**
+		 * Whether it can read a texture: a GLSL file that runs, and no
+		 * include. While it is not known whether it runs, its name
+		 * decides.
+		 */
+		public boolean isShader() {
+			return language == ShaderLanguage.GLSL && !included &&
+					!Boolean.FALSE.equals(runs) &&
+					(runs != null || !path.getFileName()
+							.toLowerCase(Locale.ROOT)
+							.endsWith(ShaderLanguage.INCLUDE));
+		}
 	}
 
 	// Words a sampler cannot be named, besides what the text uses: the
@@ -89,8 +121,6 @@ public final class InsertTexture {
 		 * GLSL, no file that runs, or one the running shader includes.
 		 */
 		NOT_A_SHADER,
-		/** The shader in the editor cannot be changed. */
-		READ_ONLY,
 		/** The shader in the editor reads the image already. */
 		READS_ALREADY,
 		/**
@@ -116,14 +146,8 @@ public final class InsertTexture {
 	public static Offer offer(Target target, ProjectPath image) {
 		if (target == null) {
 			return Offer.NO_SHADER_HERE;
-		} else if (target.language() != ShaderLanguage.GLSL ||
-				target.included() || Boolean.FALSE.equals(target.runs()) ||
-				(target.runs() == null && target.path().getFileName()
-						.toLowerCase(Locale.ROOT)
-						.endsWith(ShaderLanguage.INCLUDE))) {
+		} else if (!target.isShader()) {
 			return Offer.NOT_A_SHADER;
-		} else if (target.readOnly()) {
-			return Offer.READ_ONLY;
 		} else if (reads(target.text(), target.path(), image)) {
 			return Offer.READS_ALREADY;
 		}
@@ -150,6 +174,16 @@ public final class InsertTexture {
 	 */
 	public static boolean reads(String text, ProjectPath edited,
 			ProjectPath image) {
+		return inputs(text, edited, false).contains(image);
+	}
+
+	/**
+	 * The files text, of the file at edited, reads, as paths from the
+	 * root; sameFrame leaves out those read with frame=previous.
+	 */
+	public static Set<ProjectPath> inputs(String text, ProjectPath edited,
+			boolean sameFrame) {
+		Set<ProjectPath> inputs = new LinkedHashSet<>();
 		for (PreprocessorScan.Directive pragma : PreprocessorScan.scan(
 				SourceText.lines(text), edited).directives()) {
 			String argument = pragma.argument();
@@ -160,11 +194,13 @@ public final class InsertTexture {
 			HostDirective directive = HostDirective.parse(argument,
 					new SourceLocation(edited, pragma.line(), null));
 			if (directive.command() == HostDirective.Command.INPUT &&
-					image.equals(directive.path())) {
-				return true;
+					directive.path() != null && !(sameFrame &&
+					directive.input() != null && directive.input().frame() ==
+					HostDirective.Frame.PREVIOUS)) {
+				inputs.add(directive.path());
 			}
 		}
-		return false;
+		return inputs;
 	}
 
 	/**
@@ -173,9 +209,15 @@ public final class InsertTexture {
 	 * text.
 	 */
 	public static Lines of(String text, String edited, String image) {
+		return of(text, edited, image, false);
+	}
+
+	/** As above; previous reads the last frame of image, a shader. */
+	public static Lines of(String text, String edited, String image,
+			boolean previous) {
 		String name = name(text, image);
 		return new Lines("#pragma se input \"" + relative(edited, image) +
-				"\"\nuniform sampler2D " + name + ";", name);
+				(previous ? "\" frame=previous" : "\"") + "\nuniform sampler2D " + name + ";", name);
 	}
 
 	/** The path of to as the file at from refers to it. */

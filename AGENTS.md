@@ -107,6 +107,7 @@ This document captures how the app is structured today so you can change it conf
   - `AddUniformActivity` (`activity/AddUniformActivity.java:1`) hosts `UniformPagesFragment` (ViewPager with presets, 2D textures, cube maps). The activity registers ActivityResult launchers for picking/cropping images and returns the selected GLSL statement in the result bundle.
   - `UniformPresetPageFragment` (`fragment/UniformPresetPageFragment.java:1`) shows the built-in uniform list from `PresetUniformAdapter`. Sampler presets launch `TextureParametersFragment`.
   - `UniformSampler2dPageFragment` and `UniformSamplerCubePageFragment` (`fragment/UniformSampler2dPageFragment.java:1`, `fragment/UniformSamplerCubePageFragment.java:1`) list user textures via `TextureAdapter`, async-loaded through `TextureDao`.
+  - `UniformShaderPageFragment`, for a file of a project only, lists the other shaders it can read; `editor/ShaderInputs` says which and whether one needs `frame=previous`, `editor/InsertTexture` makes the lines.
   - `TextureViewFragment` / `TextureViewActivity` let users preview a texture, delete it, or insert the uniform statement for it.
   - `TextureParametersFragment` (`fragment/TextureParametersFragment.java:1`) formats sampler parameters (wrap, filter, backbuffer options) before returning the statement to `AddUniformActivity`.
 - Texture creation:

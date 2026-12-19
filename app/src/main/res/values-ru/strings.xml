@@ -131,6 +131,12 @@
 	<string name="sampler_2d">sampler2D</string>
 	<string name="sampler_cube">samplerCube</string>
 	<string name="preset">Переменные</string>
+	<string name="inputs_none">Создайте в %1$s ещё один шейдер, чтобы читать его здесь</string>
+	<string name="inputs_single_file">Откройте папку файла %1$s, чтобы читать другие её шейдеры</string>
+	<string name="inputs_not_shader">Откройте вместо %1$s шейдер, чтобы читать в нём другие</string>
+	<string name="inputs_unread">Не удаётся прочитать эту папку: откройте её снова в боковой панели</string>
+	<string name="inputs_reads_already">%1$s уже читает его</string>
+	<string name="inputs_last_frame">Последний кадр, так как он читает %1$s</string>
 	<string name="search">Поиск</string>
 
 	<!-- UniformPresetPageFragment -->
@@ -167,7 +173,7 @@
 	<string name="battery_level">Уровень заряда аккамулятора с 0.0 до 1.0</string>
 	<string name="power_connected">1 при вставленном кабеле питание, иначе 0</string>
 	<string name="wallpaper_offset">Смещение обой с 0.0 до 1.0</string>
-	<string name="previous_frame">Предыдущий отрисованный кадр</string>
+	<string name="previous_frame">Последний кадр этого шейдера, для обратной связи</string>
 	<string name="camera_back">Задняя камера</string>
 	<string name="camera_front">Передняя камера</string>
 	<string name="camera_addent">Addent to camera texture coordinate, see also cameraOrientation</string>
@@ -401,7 +407,6 @@
 	<string name="nav_insert_adds">Insert as texture adds to %1$s:</string>
 	<string name="nav_insert_where">Open a shader of this folder to insert it as a texture.</string>
 	<string name="nav_insert_not_shader">%1$s is no shader: open a shader of this folder to insert this image as a texture.</string>
-	<string name="nav_insert_read_only">%1$s cannot be changed here, so this image cannot be inserted into it.</string>
 	<string name="nav_insert_reads_already">%1$s reads this picture already.</string>
 	<string name="nav_insert_another_file">The editor shows another file now: open the picture again to insert it.</string>
 	<string name="nav_insert_not_now">Not inserted: %1$s cannot take this picture now. Open the picture again to see why.</string>

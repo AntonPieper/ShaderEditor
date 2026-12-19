@@ -119,9 +119,15 @@ public class ShaderManager implements OpenItem {
 				new ActivityResultContracts.StartActivityForResult(), result -> {
 					if (result.getResultCode() == Activity.RESULT_OK &&
 							result.getData() != null) {
-						editorFragment.addUniform(
-								result.getData().getStringExtra(
-										AddUniformActivity.STATEMENT));
+						String statement = result.getData().getStringExtra(
+								AddUniformActivity.STATEMENT);
+						String sampler = result.getData().getStringExtra(
+								AddUniformActivity.SAMPLER);
+						if (statement != null && sampler != null) {
+							editorFragment.insertTexture(statement, sampler);
+						} else {
+							editorFragment.addUniform(statement);
+						}
 					}
 				});
 
