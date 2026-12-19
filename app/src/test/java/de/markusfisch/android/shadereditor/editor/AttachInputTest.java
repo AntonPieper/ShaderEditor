@@ -175,4 +175,12 @@ public class AttachInputTest {
 		assertNull(AttachInput.edit("uniform sampler2D a;", "a",
 				"uniform vec4 a;"));
 	}
+
+	@Test
+	public void theTypeIsTheSamplersOwn() {
+		String text = "uniform sampler2D a;\nuniform highp samplerCube b;\n";
+		assertEquals("sampler2D", AttachInput.type(text, "a"));
+		assertEquals("samplerCube", AttachInput.type(text, "b"));
+		assertNull(AttachInput.type(text, "c"));
+	}
 }

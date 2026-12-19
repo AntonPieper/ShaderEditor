@@ -28,6 +28,10 @@ public class AddUniformActivity extends AbstractContentActivity {
 	public static final String FILE = "file";
 	// The sampler of FILE that the answer is the input of.
 	public static final String INPUT_FOR = "input_for";
+	// Whether the folder takes a copy of a texture of the app, and the
+	// type of the sampler INPUT_FOR names.
+	public static final String COPIES = "copies";
+	public static final String INPUT_TYPE = "input_type";
 
 	private SearchMenu.OnSearchListener onSearchListener;
 
@@ -61,6 +65,7 @@ public class AddUniformActivity extends AbstractContentActivity {
 	public void answer(@NonNull Intent data) {
 		String file = getIntent().getStringExtra(FILE);
 		if (file != null) {
+			data.putExtra(PROJECT, getIntent().getStringExtra(PROJECT));
 			data.putExtra(FILE, file);
 			data.putExtra(INPUT_FOR, getIntent().getStringExtra(INPUT_FOR));
 		}

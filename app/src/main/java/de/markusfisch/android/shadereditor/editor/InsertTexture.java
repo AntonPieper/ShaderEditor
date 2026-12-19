@@ -6,6 +6,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.project.FileRole;
 import de.markusfisch.android.shadereditor.project.HostDirective;
@@ -16,6 +18,7 @@ import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.project.SourceLocation;
 import de.markusfisch.android.shadereditor.project.SourceText;
 import de.markusfisch.android.shadereditor.tree.RawLine;
+import de.markusfisch.android.shadereditor.tree.ShaderTree;
 
 /**
  * The two lines that make an image a texture of a shader (UX 4): the
@@ -218,6 +221,48 @@ public final class InsertTexture {
 		String name = name(text, image);
 		return new Lines("#pragma se input \"" + relative(edited, image) +
 				(previous ? "\" frame=previous" : "\"") + "\nuniform sampler2D " + name + ";", name);
+	}
+
+	/**
+	 * statement, directive lines then a declaration of a copy of the
+	 * app, with the sampler named as {@link #name} says for text, the
+	 * file as it is: the directive and the type are kept. Not changed
+	 * where it has no such declaration.
+	 */
+	public static Lines named(String statement, String text) {
+		Matcher path = Pattern.compile("\"([^\"\n]*)\"").matcher(statement);
+		Matcher declaration = Pattern.compile(
+				"(uniform\\s+(?:\\w+\\s+)?sampler(?:2D|Cube)\\s+)(\\w+)(\\s*;[^\\n]*)$")
+				.matcher(statement);
+		if (!path.find() || !declaration.find()) {
+			return new Lines(statement, "");
+		}
+		// A name the text reads and declares nowhere is waiting for this.
+		String name = waits(text, declaration.group(2))
+				? declaration.group(2)
+				: name(text, path.group(1));
+		return new Lines(statement.substring(0, declaration.start()) +
+				declaration.group(1) + name + declaration.group(3), name);
+	}
+
+	// Whether text reads name as a variable and nothing in it declares
+	// it. What it calls may be a function of a file it includes.
+	private static boolean waits(String text, String name) {
+		if (!used(text, name)) {
+			return false;
+		}
+		boolean read = false;
+		for (ShaderTree.Reference at : ShaderTree.read(text)
+				.references(name)) {
+			if (at.meaning() == null || at.meaning().kind() !=
+					ShaderTree.Meaning.Kind.NOT_DECLARED ||
+					text.substring(at.end()).stripLeading()
+							.startsWith("(")) {
+				return false;
+			}
+			read = true;
+		}
+		return read;
 	}
 
 	/** The path of to as the file at from refers to it. */

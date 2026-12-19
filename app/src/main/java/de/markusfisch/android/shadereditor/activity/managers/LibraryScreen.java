@@ -14,6 +14,7 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.os.BundleCompat;
+import androidx.core.util.Consumer;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 import org.jetbrains.annotations.Contract;
@@ -38,9 +39,12 @@ import de.markusfisch.android.shadereditor.fragment.ListedErrors;
 import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.Library;
 import de.markusfisch.android.shadereditor.project.LibraryMove;
+import de.markusfisch.android.shadereditor.project.AppTextures;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.ProjectStore;
+import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.TargetLine;
 import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyJson;
@@ -252,10 +256,11 @@ public final class LibraryScreen implements ShaderScreen {
 
 					@Override
 					public void attachInput(@NonNull ProjectPath file,
-							@NonNull String sampler) {
+							@NonNull String sampler,
+							@Nullable String samplerType) {
 						navigationManager.goToAddUniform(
 								shaderManager.addUniformLauncher, files.key(),
-								file, sampler);
+								file, sampler, samplerType, true);
 					}
 				});
 		libraryAdd = new LibraryAdd(activity, holds.projects(), dataSource,
@@ -434,7 +439,7 @@ public final class LibraryScreen implements ShaderScreen {
 					public void addInput(@NonNull ProjectPath path) {
 						navigationManager.goToAddUniform(
 								shaderManager.addUniformLauncher, files.key(),
-								path);
+								path, null, null, true);
 					}
 
 					@Override
@@ -475,6 +480,7 @@ public final class LibraryScreen implements ShaderScreen {
 		});
 		shaderManager.setOnGoneListener(this::showLibraryFile);
 		shaderManager.setPlacing(this::addAtFile);
+		shaderManager.setBringing(this::bring);
 		// Text another app shares or opens becomes a file of the library.
 		shaderManager.setOnSharedListener(shared ->
 				libraryAdd.addShared(shared.name(), shared.text()));
@@ -1100,8 +1106,42 @@ public final class LibraryScreen implements ShaderScreen {
 			navigationManager.goToAddUniform(
 					shaderManager.addUniformLauncher,
 					file ? files.key() : null,
-					file ? files.file().getPath() : null);
+					file ? files.file().getPath() : null, null, null,
+					file && !files.file().isReadOnly());
 		}
+	}
+
+	// The textures of the app that statement reads are copied into the
+	// folder the page was opened from, off the main thread, before any
+	// text is placed; what fails says why and places nothing.
+	private void bring(@NonNull String key, @NonNull String file,
+			@NonNull String statement, @NonNull Consumer<String> done) {
+		ProjectPath edited = ProjectPath.parse(file).value();
+		AppTextures.Brought[] brought = {null};
+		holds.projects().change(key, store -> {
+			brought[0] = AppTextures.bring(dataSource.texture, statement,
+					UniformTable.builtins().names(), store, edited);
+			return brought[0].problem() == null
+					? new ProjectStore.Done(null)
+					: new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
+					brought[0].problem());
+		}, change -> {
+			if (change instanceof ProjectStore.Refused refused) {
+				Message.show(activity, activity.getString(
+						R.string.nav_cannot_create, brought[0].name(),
+						refused.reason()));
+				return;
+			}
+			ProjectFile shown = files.file();
+			if (statement.equals(brought[0].text()) || shown == null ||
+					!key.equals(files.key())) {
+				done.accept(brought[0].text());
+				return;
+			}
+			// The project looks again, so that the build finds the copy.
+			drawer.reread(key);
+			shown.getProject().refresh(read -> done.accept(brought[0].text()));
+		});
 	}
 
 	// What the page wrote goes into the file it was opened for, once shown.

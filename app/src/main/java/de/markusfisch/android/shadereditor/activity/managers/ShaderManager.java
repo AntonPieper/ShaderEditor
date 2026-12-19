@@ -13,6 +13,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.IntentCompat;
+import androidx.core.util.Consumer;
 import androidx.lifecycle.DefaultLifecycleObserver;
 import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.LifecycleOwner;
@@ -25,6 +26,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.editor.InsertTexture;
 import de.markusfisch.android.shadereditor.activity.AddUniformActivity;
 import de.markusfisch.android.shadereditor.activity.LoadSampleActivity;
 import de.markusfisch.android.shadereditor.activity.PreviewActivity;
@@ -41,6 +43,8 @@ public class ShaderManager implements OpenItem {
 	public final ActivityResultLauncher<Intent> addUniformLauncher;
 	// Adds what the page wrote for the file it was opened for, if any.
 	private Placing placing = (file, add) -> add.run();
+	private Bringing bringing = (key, file, statement, done) ->
+			done.accept(statement);
 	public final ActivityResultLauncher<Intent> loadSampleLauncher;
 	public final ActivityResultLauncher<Intent> previewShaderLauncher;
 
@@ -95,6 +99,21 @@ public class ShaderManager implements OpenItem {
 		this.placing = placing;
 	}
 
+	/** Makes the text of a statement that reads textures of the app. */
+	public interface Bringing {
+		/**
+		 * Call done with the text to place for statement, made for file
+		 * of the folder key; not at all where that failed and said so.
+		 */
+		void bring(@NonNull String key, @NonNull String file,
+				@NonNull String statement,
+				@NonNull Consumer<String> done);
+	}
+
+	public void setBringing(@NonNull Bringing bringing) {
+		this.bringing = bringing;
+	}
+
 	public ShaderManager(@NonNull AppCompatActivity activity,
 			EditorFragment editorFragment,
 			ShaderViewManager shaderViewManager,
@@ -129,23 +148,44 @@ public class ShaderManager implements OpenItem {
 				new ActivityResultContracts.StartActivityForResult(), result -> {
 					if (result.getResultCode() == Activity.RESULT_OK &&
 							result.getData() != null) {
-						String statement = result.getData().getStringExtra(
+						String asked = result.getData().getStringExtra(
 								AddUniformActivity.STATEMENT);
+						String key = result.getData().getStringExtra(
+								AddUniformActivity.PROJECT);
+						String at = result.getData().getStringExtra(
+								AddUniformActivity.FILE);
 						String sampler = result.getData().getStringExtra(
 								AddUniformActivity.SAMPLER);
 						String input = result.getData().getStringExtra(
 								AddUniformActivity.INPUT_FOR);
-						Runnable add = () -> {
-							if (statement != null && input != null) {
-								editorFragment.attachInput(statement, input);
-							} else if (statement != null && sampler != null) {
-								editorFragment.insertTexture(statement, sampler);
-							} else {
-								editorFragment.addUniform(statement);
-							}
+						Consumer<String> place = statement -> {
+							Runnable add = () -> {
+								if (statement != null && input != null) {
+									editorFragment.attachInput(statement, input);
+								} else if (statement != null && key != null &&
+										statement.startsWith("#pragma se input")) {
+									// Named as the text is when it goes in.
+									InsertTexture.Lines lines =
+											InsertTexture.named(statement,
+													String.valueOf(editorFragment.getText()));
+									editorFragment.insertTexture(lines.statement(),
+											lines.name());
+								} else if (statement != null && sampler != null) {
+									editorFragment.insertTexture(statement, sampler);
+								} else {
+									editorFragment.addUniform(statement);
+								}
+							};
+							placing.place(at, add);
 						};
-						placing.place(result.getData().getStringExtra(
-								AddUniformActivity.FILE), add);
+						// A picture of the folder says its sampler, and the
+						// text of a statement of the app is made first.
+						if (key != null && at != null && asked != null &&
+								sampler == null && asked.contains("sampler")) {
+							bringing.bring(key, at, asked, place);
+						} else {
+							place.accept(asked);
+						}
 					}
 				});
 

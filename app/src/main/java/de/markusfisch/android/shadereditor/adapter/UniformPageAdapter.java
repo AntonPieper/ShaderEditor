@@ -18,22 +18,27 @@ import de.markusfisch.android.shadereditor.fragment.UniformShaderPageFragment;
 public class UniformPageAdapter extends FragmentStateAdapter implements TabConfigurationStrategy {
 	private final boolean shaders;
 	private final boolean attaching;
+	private final boolean cubes;
 
 	/**
 	 * @param shaders   whether the file edited can read other shaders
 	 * @param attaching whether to give an input to a sampler: only the
-	 *                  pictures and shaders of the folder can be one
+	 *                  pictures and shaders of the folder and, where it
+	 *                  takes copies, the app's textures can be one
+	 * @param cubes     whether that sampler is a samplerCube a copy of
+	 *                  the app's cube maps can go to
 	 */
 	public UniformPageAdapter(@NonNull FragmentManager fragmentManager,
 			@NonNull Lifecycle lifecycle, boolean shaders,
-			boolean attaching) {
+			boolean attaching, boolean cubes) {
 		super(fragmentManager, lifecycle);
 		this.shaders = shaders;
 		this.attaching = attaching;
+		this.cubes = cubes;
 	}
 
 	private int page(int position) {
-		return attaching ? position * 2 + 1 : position;
+		return attaching ? (cubes ? position + 1 : position * 2 + 1) : position;
 	}
 
 	@NonNull
@@ -49,7 +54,7 @@ public class UniformPageAdapter extends FragmentStateAdapter implements TabConfi
 
 	@Override
 	public int getItemCount() {
-		return attaching ? 2 : shaders ? 4 : 3;
+		return attaching ? cubes ? 3 : 2 : shaders ? 4 : 3;
 	}
 
 	@Override
