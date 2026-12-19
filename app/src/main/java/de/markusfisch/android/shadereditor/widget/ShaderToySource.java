@@ -65,15 +65,6 @@ public final class ShaderToySource {
 		return converted;
 	}
 
-	/** Converts {@code document} as it is, as one step of undo. */
-	public static boolean convert(@NonNull Document document) {
-		String converted = convert(document.text().toString());
-		if (converted != null) {
-			replace(document, converted);
-		}
-		return converted != null;
-	}
-
 	private static void replace(Document document, String converted) {
 		document.beginBatch();
 		document.replace(0, document.text().length(), Text.of(converted));

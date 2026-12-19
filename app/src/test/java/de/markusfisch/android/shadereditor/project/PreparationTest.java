@@ -569,6 +569,8 @@ public class PreparationTest {
 			"in vec2 p) { c = vec4(p, 0.0, 1.0); }";
 	private static final String FORM = "ERROR %s:%d " +
 			ProjectDiagnostic.SHADERTOY_FORM;
+	private static final String PASS = "ERROR %s:%d " +
+			ProjectDiagnostic.SHADERTOY_PASS;
 
 	@Test
 	public void shadertoyFormIsTheErrorOfTheLineOfMainImage() {
@@ -612,9 +614,9 @@ public class PreparationTest {
 				.put("main.frag", lines(input("toy.frag", "a"), MAIN))
 				.put("toy.frag", lines("", TOY)));
 
-		assertEquals(List.of("ERROR main.frag:1 toy.frag defines no main, " +
-						"so it cannot be an input; include it instead",
-				String.format(FORM, "toy.frag", 2)), messages(preparation));
+		assertEquals(List.of("ERROR main.frag:1 toy.frag is " +
+						"Shadertoy's form; open it to convert it",
+				String.format(PASS, "toy.frag", 2)), messages(preparation));
 	}
 
 	@Test

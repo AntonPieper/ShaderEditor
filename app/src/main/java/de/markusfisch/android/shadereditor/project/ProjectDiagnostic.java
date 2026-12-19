@@ -18,6 +18,9 @@ public record ProjectDiagnostic(
 			"Shadertoy's form: this defines mainImage, not main";
 	private static final String NO_PRECISION =
 			"No precision specified for (float)";
+	/** The same in a pass that another file reads as an input. */
+	public static final String SHADERTOY_PASS =
+			"Shadertoy's form: this pass defines mainImage, not main";
 	private static final String MISSING_SEMICOLON = "';' is missing after '";
 
 	public enum Severity {

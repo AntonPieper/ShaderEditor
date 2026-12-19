@@ -201,13 +201,14 @@ final class PassGraph {
 		if (producer != null && producer.source == null) {
 			error(from, line, producer.problem);
 		} else if (producer != null && !producer.entryPoint && !seen) {
-			error(from, line, source + " defines no " +
-					producer.language.entryPoint() + ", so it cannot " +
-					"be an input; include it instead");
+			int toy = producer.source.shaderToyLine();
+			error(from, line, source + (toy > 0
+					? " is Shadertoy's form; open it to convert it"
+					: " defines no " + producer.language.entryPoint() +
+					", so it cannot be an input; include it instead"));
 			// In the pass itself, where the offer to convert is.
-			if (producer.source.shaderToyLine() > 0) {
-				error(source, producer.source.shaderToyLine(),
-						ProjectDiagnostic.SHADERTOY_FORM);
+			if (toy > 0) {
+				error(source, toy, ProjectDiagnostic.SHADERTOY_PASS);
 			}
 		}
 		return producer;

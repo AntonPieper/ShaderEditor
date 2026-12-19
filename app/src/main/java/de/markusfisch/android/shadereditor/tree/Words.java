@@ -100,6 +100,7 @@ final class Words {
 	static final int VOID = word("void");
 	static final int LENGTH = word("length");
 	static final int MAIN = word("main");
+	static final int MAIN_IMAGE = word("mainImage");
 	static final int DOT = word(".");
 	static final int ASSIGN = word("=");
 	static final int QUESTION = word("?");

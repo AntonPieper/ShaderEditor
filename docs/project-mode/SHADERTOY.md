@@ -317,7 +317,7 @@ What a text is, is told from its content (SPEC 2.1), never from a name: it is Sh
 
 The app is offered for `.json` files (types `application/json`, `text/json`) only in builds that have project mode on.
 
-**Today's paste of one tab** works as before: text that defines `mainImage` and no `main`, put into a shader of the library's root, is wrapped in one step that Undo takes back. It reads the same table of inputs, so `iTimeDelta` and `iFrameRate` are renamed to `timeDelta` and `frameRate` there too. Release builds have only this, as before.
+**Today's paste of one tab** works as before: text that defines `mainImage` and no `main`, put into a shader of the library's root, is wrapped in one step that Undo takes back. It reads the same table of inputs, so `iTimeDelta` and `iFrameRate` are renamed to `timeDelta` and `frameRate` there too. Release builds have only this, as before. In a folder, the error row of such a file offers **Convert from Shadertoy**, which writes the file as the import writes a tab, above, with one difference: it does not know what a channel reads, so it only declares it and the engine's warning says it reads black.
 
 ## 5. Not done, and why
 

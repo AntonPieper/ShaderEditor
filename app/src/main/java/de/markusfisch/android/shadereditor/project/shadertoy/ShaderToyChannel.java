@@ -138,6 +138,12 @@ record ShaderToyChannel(int number, String sampler, String lines,
 						"uniform sampler2D " + name + ";\n", null);
 	}
 
+	/** A channel of a pasted tab: the engine says it reads black. */
+	static ShaderToyChannel declared(int number) {
+		return new ShaderToyChannel(number, "sampler2D",
+				"uniform sampler2D iChannel" + number + ";\n", null);
+	}
+
 	/**
 	 * A channel of code that came without what its channels read;
 	 * choices are the input lines it may get.

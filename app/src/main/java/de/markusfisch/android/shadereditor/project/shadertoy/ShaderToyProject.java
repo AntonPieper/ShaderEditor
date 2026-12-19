@@ -58,6 +58,8 @@ public final class ShaderToyProject {
 			"precision highp samplerCube;\n";
 	private static final Pattern MAIN = Pattern.compile(
 			"\\bvoid\\s+main\\s*\\(");
+	private static final Pattern VERSION_LINE = Pattern.compile(
+			"\\A\\s*#\\s*version[^\\n]*\\n?");
 	private static final Pattern BUFFER_NAME = Pattern.compile(
 			"(?i)\\bbuf(?:fer)?\\s*([a-z])\\b");
 	private static final Pattern BUFFER_SOURCE = Pattern.compile(
@@ -76,9 +78,40 @@ public final class ShaderToyProject {
 	private boolean hasCommon;
 	// Whether a buffer starts from empty.frag.
 	private boolean empties;
+	// Whether the shader is one pasted tab: nothing is said about an
+	// import that did not happen.
+	private boolean pasted;
 
 	private ShaderToyProject(ShaderToyShader shader) {
 		this.shader = shader;
+	}
+
+	/**
+	 * One tab as the file it becomes in a folder, written as the import
+	 * writes a tab.
+	 *
+	 * @param text the file
+	 * @param code where the author's code begins in it
+	 */
+	public record Tab(String text, int code) {
+	}
+
+	/**
+	 * The file for the code of one tab, pasted into a folder: a pass
+	 * that other files read keeps the alpha of its colour, as a buffer
+	 * does, any other file draws as Image does. The code must not
+	 * define main.
+	 */
+	public static Tab tab(String code, boolean pass) {
+		// The text states its version above; a second line is an error.
+		code = VERSION_LINE.matcher(code).replaceFirst("");
+		ShaderToyShader one = ShaderToyShader.ofTabs(null,
+				Map.of(pass ? "Buffer A" : "Image", code));
+		ShaderToyProject project = new ShaderToyProject(one);
+		project.pasted = true;
+		String text = project.text(new Drawn(one.passes().get(0), "", "",
+				pass ? 0 : Integer.MAX_VALUE));
+		return new Tab(text, text.length() - ended(code).length());
 	}
 
 	/** Convert the shader that text is in ShaderToy's JSON. */
@@ -274,15 +307,18 @@ public final class ShaderToyProject {
 		String all = common + "\n" + code;
 		StringBuilder sb = new StringBuilder(VERSION);
 		List<ShaderToyChannel> channels = channels(drawn, all);
-		sb.append("\n// ").append(drawn.label());
-		if (shader.name() != null) {
-			sb.append(" of \"").append(ShaderToyHeader.line(shader.name())).append('"');
+		sb.append(pasted && !channels.isEmpty() ? "\n" : "");
+		if (!pasted) {
+			sb.append("\n// ").append(drawn.label());
+			if (shader.name() != null) {
+				sb.append(" of \"").append(ShaderToyHeader.line(shader.name())).append('"');
+			}
+			if (shader.author() != null) {
+				sb.append(" by ").append(ShaderToyHeader.line(shader.author()));
+			}
+			sb.append(", imported from ShaderToy.\n// README.md says " +
+					"what the import did.\n");
 		}
-		if (shader.author() != null) {
-			sb.append(" by ").append(ShaderToyHeader.line(shader.author()));
-		}
-		sb.append(", imported from ShaderToy.\n// README.md says what " +
-				"the import did.\n");
 		if (drawn.order() < Integer.MAX_VALUE) {
 			boolean read = historyRead(drawn);
 			empties |= read;
@@ -291,7 +327,8 @@ public final class ShaderToyProject {
 					.append('\n');
 		}
 		for (ShaderToyChannel channel : channels) {
-			sb.append('\n').append(channel.lines());
+			// A pasted tab's channels are only declared, side by side.
+			sb.append(pasted ? "" : "\n").append(channel.lines());
 			if (channel.warning() != null) {
 				warnings.add(drawn.file() + ": " + channel.warning());
 			}
@@ -359,6 +396,8 @@ public final class ShaderToyProject {
 					? ShaderToyChannel.missing(n, input)
 					: shader.wired()
 					? ShaderToyChannel.unattached(n)
+					: pasted
+					? ShaderToyChannel.declared(n)
 					: ShaderToyChannel.unknown(n, choices(drawn)));
 		}
 		return channels;

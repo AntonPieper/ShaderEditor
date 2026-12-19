@@ -268,6 +268,15 @@ public final class ShaderTree {
 	 * the text was too large to read, and the compiler says.
 	 */
 	public boolean definesMain() {
+		return defines(Words.MAIN);
+	}
+
+	/** Likewise for mainImage, where Shadertoy's form starts. */
+	public boolean definesMainImage() {
+		return defines(Words.MAIN_IMAGE);
+	}
+
+	private boolean defines(int function) {
 		if (large) {
 			return true;
 		}
@@ -276,7 +285,7 @@ public final class ShaderTree {
 			Names names = piece.names;
 			for (int s = 0; s < names.size; ++s) {
 				if (names.step[s] != Names.FUNCTION ||
-						tokens.symbol[names.a[s]] != Words.MAIN) {
+						tokens.symbol[names.a[s]] != function) {
 					continue;
 				}
 				// Behind its parameters: a "(" follows its name.
@@ -290,7 +299,7 @@ public final class ShaderTree {
 				}
 			}
 			for (int i = 1; i < piece.maybe.length; i += 2) {
-				if (piece.maybe[i] == Words.MAIN || piece.maybe[i] == ~Words.MAIN) {
+				if (piece.maybe[i] == function || piece.maybe[i] == ~function) {
 					return true;
 				}
 			}
