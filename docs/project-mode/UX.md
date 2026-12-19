@@ -6,7 +6,7 @@ Keep the existing Android editor and preview styling. This is a workflow simplif
 
 ## 1. One filesystem workflow
 
-The main actions are **New**, **Open folder**, **Save**, and **Run**. The drawer is one column: **Folders** (the library **Shaders**, **Examples**, and what was opened before), then a folder, then its files. A tap goes in, the arrow goes out; there is no tree. A path/location subtitle is enough where needed; do not introduce managed, linked, imported, virtual, or isolated project modes in the UI.
+The main actions are **New**, **Open folder**, **Save**, and **Run**. The drawer is one column: **Folders** (the library **Shaders**, **Examples**, and what was opened before), then a folder, then its files. A tap goes in, a part of the path at the top goes out; there is no tree. A path/location subtitle is enough where needed; do not introduce managed, linked, imported, virtual, or isolated project modes in the UI.
 
 ShaderEditor publishes a `DocumentsProvider` root named **ShaderEditor** containing user-created folders, GLSL, assets, and other user documents. Other editors and Android's Files UI can open and edit those same files. Provider access does not expose the DB, preferences, draft journals, caches, or installed wallpaper snapshots.
 

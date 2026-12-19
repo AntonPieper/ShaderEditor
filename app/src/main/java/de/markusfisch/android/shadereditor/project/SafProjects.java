@@ -79,14 +79,17 @@ public final class SafProjects {
 	// A folder of ShaderEditor's own provider by its canonical path; null
 	// when that folder does not exist.
 	public static Locator locate(Context context, Uri tree) {
-		if (!UserFilesProvider.AUTHORITY.equals(tree.getAuthority())) {
-			return new Locator(Kind.TREE, tree.toString());
-		}
+		return UserFilesProvider.AUTHORITY.equals(tree.getAuthority())
+				? locateOwn(UserFilesProvider.getUserFilesDir(context),
+						DocumentsContract.getTreeDocumentId(tree))
+				: new Locator(Kind.TREE, tree.toString());
+	}
+
+	// The folder of the provider's document id in userFiles.
+	static Locator locateOwn(File userFiles, String id) {
 		try {
 			return new Locator(Kind.DIRECTORY, new ProviderDocuments(
-					UserFilesProvider.getUserFilesDir(context)).file(
-					DocumentsContract.getTreeDocumentId(tree))
-					.getCanonicalPath());
+					userFiles).file(id).getCanonicalPath());
 		} catch (IOException e) {
 			return null;
 		}
@@ -103,8 +106,15 @@ public final class SafProjects {
 		}
 		File dir = new File(locator.value());
 		return dir.isDirectory()
-				? new Opened(new DirectoryProjectFiles(dir), null, null)
+				? new Opened(ownFolder(context, dir), null, null)
 				: closed("this folder is no longer available");
+	}
+
+	// Guarded where it overlaps the library's folder.
+	private static ProjectStore ownFolder(Context context, File dir) {
+		File userFiles = UserFilesProvider.getUserFilesDir(context);
+		return LibraryGuard.of(new DirectoryProjectFiles(dir), dir,
+				new Library(userFiles, context.getFilesDir()).folder());
 	}
 
 	// The folder's name and where it is, to tell it apart in lists; null
@@ -168,7 +178,7 @@ public final class SafProjects {
 				File dir = new ProviderDocuments(
 						UserFilesProvider.getUserFilesDir(context)).file(id);
 				return dir.isDirectory()
-						? new Opened(new DirectoryProjectFiles(dir), null, null)
+						? new Opened(ownFolder(context, dir), null, null)
 						: closed("it is not a folder");
 			} catch (FileNotFoundException e) {
 				return closed("this folder is no longer available");

@@ -21,12 +21,19 @@ public final class ProviderDocuments {
 	public static final String ROOT = "root";
 
 	private static final String PREFIX = ROOT + "/";
+	private static final String LIBRARY = PREFIX + Library.FOLDER;
 	private static final int NUMBERED_NAMES = 100;
 
 	private final DirectoryProjectFiles files;
 
 	public ProviderDocuments(File root) {
 		files = new DirectoryProjectFiles(root);
+	}
+
+	// Never renamed, moved or deleted: the root and the library's folder,
+	// which only the library changes.
+	public static boolean isFixed(String id) {
+		return ROOT.equals(id) || LIBRARY.equals(id);
 	}
 
 	public static String parent(String id) throws FileNotFoundException {
@@ -115,9 +122,12 @@ public final class ProviderDocuments {
 		}
 	}
 
-	// Returns its new id.
+	// Returns its new id. Nothing takes the library folder's place.
 	public String rename(String id, String name) throws FileNotFoundException {
 		String target = child(parent(id), name);
+		if (isFixed(id) || isFixed(target)) {
+			throw refused(id, LibraryGuard.REASON);
+		}
 		check(id, files.rename(path(id), path(target)));
 		return target;
 	}
@@ -125,6 +135,9 @@ public final class ProviderDocuments {
 	// A folder with everything in it.
 	public void delete(String id) throws FileNotFoundException {
 		parent(id);
+		if (isFixed(id)) {
+			throw refused(id, LibraryGuard.REASON);
+		}
 		check(id, files.delete(path(id)));
 	}
 

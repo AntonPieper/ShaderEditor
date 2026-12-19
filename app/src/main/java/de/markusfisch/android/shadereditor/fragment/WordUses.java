@@ -40,6 +40,7 @@ import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.syntax.Style;
 import de.markusfisch.android.shadereditor.tree.OneText;
 import de.markusfisch.android.shadereditor.tree.ShaderTree;
+import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.UsesSheet;
 
 /**
@@ -946,13 +947,10 @@ final class WordUses {
 	// Over the sheet while it is shown, above its buttons.
 	@NonNull
 	private Snackbar message(@NonNull CharSequence text, int duration) {
-		boolean onSheet = sheet != null && sheet.isShowing();
-		Snackbar snackbar = Snackbar.make(onSheet ? sheet.getView() : view,
-				text, duration);
-		if (onSheet) {
-			snackbar.setAnchorView(sheet.getBar());
-		}
-		return snackbar;
+		return sheet != null && sheet.isShowing()
+				? Snackbar.make(sheet.getView(), text, duration)
+						.setAnchorView(sheet.getBar())
+				: Message.make(view, text, duration);
 	}
 
 	@NonNull

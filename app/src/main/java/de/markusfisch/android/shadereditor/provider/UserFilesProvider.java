@@ -152,7 +152,9 @@ public class UserFilesProvider extends DocumentsProvider {
 			throws FileNotFoundException {
 		ProviderDocuments documents = documents();
 		String parentId = ProviderDocuments.parent(documentId);
-		if (documents.file(documentId).isDirectory()) {
+		// A folder that is refused keeps the grants of what is in it.
+		if (documents.file(documentId).isDirectory() &&
+				!ProviderDocuments.isFixed(documentId)) {
 			revokeChildren(documents, documentId);
 		}
 		documents.delete(documentId);
@@ -225,7 +227,7 @@ public class UserFilesProvider extends DocumentsProvider {
 		int flags = folder
 				? Document.FLAG_DIR_SUPPORTS_CREATE
 				: Document.FLAG_SUPPORTS_WRITE;
-		if (!root) {
+		if (!ProviderDocuments.isFixed(id)) {
 			flags |= Document.FLAG_SUPPORTS_DELETE |
 					Document.FLAG_SUPPORTS_RENAME;
 		}

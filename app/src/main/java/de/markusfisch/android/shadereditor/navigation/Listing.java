@@ -12,15 +12,29 @@ import java.util.Locale;
  */
 public record Listing(String title, String subtitle, boolean readOnly,
 		boolean sortable, Bar bar, List<Section> sections, Notice notice) {
-	/** The action at the bottom of the drawer. */
+	/**
+	 * The bar at the bottom of the drawer: its first button, with
+	 * Open beside it on every level.
+	 */
 	public enum Bar {
-		NONE,
 		NEW,
+		/** In a folder that cannot be changed. */
 		NEW_SHADER,
-		/** Open folder, and Open file beside it. */
-		OPEN,
-		/** Open folder alone. */
-		OPEN_FOLDER
+		/** A single file's level, whose folder loads the rest. */
+		OPEN_FOLDER,
+		/** Open alone: nothing can be made in a lost folder. */
+		OPEN;
+
+		/** The bar of a folder's level. */
+		public static Bar of(boolean file, boolean lost, boolean readOnly) {
+			if (file) {
+				return OPEN_FOLDER;
+			}
+			if (lost) {
+				return OPEN;
+			}
+			return readOnly ? NEW_SHADER : NEW;
+		}
 	}
 
 	/** Rows under a heading; a section without heading shows none. */

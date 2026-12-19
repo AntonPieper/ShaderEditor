@@ -10,8 +10,6 @@ import androidx.annotation.Nullable;
 import androidx.core.graphics.Insets;
 import androidx.core.view.WindowInsetsCompat;
 
-import com.google.android.material.snackbar.Snackbar;
-
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -49,6 +47,7 @@ import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.view.SystemBarMetrics;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.GoToSheet;
+import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.NameView;
 import de.markusfisch.android.shadereditor.widget.SignatureView;
 import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyJson;
@@ -93,8 +92,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 
 		@Override
 		public void onRefused(String reason) {
-			Snackbar.make(view, R.string.text_too_large,
-					Snackbar.LENGTH_LONG).show();
+			Message.show(view, R.string.text_too_large);
 		}
 
 		// What this screen did is undone by what is on it now.
@@ -1163,7 +1161,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 		ShaderTree tree = GlslSyntax.tree(view.getAnalysis().reading());
 		boolean large = tree != null && tree.large();
 		if (large && tell) {
-			Snackbar.make(view, R.string.names_too_large, Snackbar.LENGTH_LONG).show();
+			Message.show(view, R.string.names_too_large);
 		}
 		return large;
 	}

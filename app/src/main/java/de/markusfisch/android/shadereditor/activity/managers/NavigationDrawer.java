@@ -8,7 +8,6 @@ import android.content.res.ColorStateList;
 import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.Color;
-import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -17,10 +16,7 @@ import android.os.Looper;
 import android.os.Parcelable;
 import android.provider.DocumentsContract;
 import android.text.SpannableString;
-import android.text.Spanned;
-import android.text.TextUtils;
 import android.text.style.ForegroundColorSpan;
-import android.text.style.StyleSpan;
 import android.util.LruCache;
 import android.view.Gravity;
 import android.view.Menu;
@@ -41,8 +37,10 @@ import androidx.appcompat.widget.PopupMenu;
 import androidx.core.graphics.Insets;
 import androidx.core.os.BundleCompat;
 import androidx.core.view.MenuCompat;
+import androidx.core.view.AccessibilityDelegateCompat;
 import androidx.core.view.MenuItemCompat;
 import androidx.core.view.ViewCompat;
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.GravityCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
@@ -71,6 +69,8 @@ import de.markusfisch.android.shadereditor.graphics.OldPlaceholder;
 import de.markusfisch.android.shadereditor.adapter.NavigationAdapter;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.fragment.LibraryBackup;
+import de.markusfisch.android.shadereditor.navigation.Crumb;
 import de.markusfisch.android.shadereditor.navigation.FolderListing;
 import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Level;
@@ -93,6 +93,7 @@ import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.SafProjects;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
+import de.markusfisch.android.shadereditor.widget.Breadcrumbs;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.NewSheet;
@@ -128,22 +129,20 @@ public class NavigationDrawer implements ShaderList {
 	private final DrawerLayout drawerLayout;
 	private final View drawer;
 	private final Host host;
-	private final View up;
-	private final View upSpace;
 	private final View menu;
-	private final TextView title;
+	private final Breadcrumbs path;
 	private final View readOnly;
 	private final TextView subtitle;
 	private final View lists;
-	private final View bar;
 	private final MaterialButton newButton;
-	private final View openFile;
+	private final View openButton;
 	private final FoldersSource folders;
 	private final Projects projects;
 	private final ProjectHolds holds;
 	private final ActivityResultLauncher<Intent> pickFolder;
 	private final ActivityResultLauncher<Intent> pickFile;
 	private final ActivityResultLauncher<Intent> pickLocation;
+	private final ActivityResultLauncher<Intent> pickZip;
 	private final NewFile newFile;
 	private final FolderActions folderActions;
 	private final Map<Level, Source> sources = new HashMap<>();
@@ -234,6 +233,16 @@ public class NavigationDrawer implements ShaderList {
 		pickLocation = activity.registerForActivityResult(
 				new ActivityResultContracts.StartActivityForResult(),
 				this::onLocationPicked);
+		// The same import as the settings'.
+		pickZip = activity.registerForActivityResult(
+				new ActivityResultContracts.StartActivityForResult(),
+				result -> {
+					Intent data = result.getData();
+					if (result.getResultCode() == Activity.RESULT_OK &&
+							data != null && data.getData() != null) {
+						LibraryBackup.importFile(activity, data.getData());
+					}
+				});
 		folderActions = new FolderActions(activity, projects,
 				new FolderActions.Host() {
 					@Override
@@ -297,37 +306,45 @@ public class NavigationDrawer implements ShaderList {
 		drawerLayout = holdScreen(activity);
 		drawer = activity.getLayoutInflater().inflate(
 				R.layout.navigation_drawer, drawerLayout, false);
-		drawer.getLayoutParams().width = getDrawerWidth();
+		drawer.getLayoutParams().width = getDrawerWidth(0);
 		drawerLayout.addView(drawer);
 		ViewCompat.setOnApplyWindowInsetsListener(drawer, (v, insets) -> {
 			Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() |
 					WindowInsetsCompat.Type.displayCutout());
+			// Its content is as wide beside a bar or a cutout.
+			v.getLayoutParams().width = getDrawerWidth(bars.left);
 			v.setPadding(bars.left, bars.top, 0, bars.bottom);
 			return insets;
 		});
 		clearSystemBars(activity);
 
-		up = drawer.findViewById(R.id.navigation_up);
-		up.setOnClickListener(v -> go(level.up()));
-		upSpace = drawer.findViewById(R.id.navigation_up_space);
 		menu = drawer.findViewById(R.id.navigation_menu);
 		menu.setOnClickListener(v -> showOrderMenu());
-		title = drawer.findViewById(R.id.navigation_title);
+		path = drawer.findViewById(R.id.navigation_path);
 		readOnly = drawer.findViewById(R.id.navigation_read_only);
 		subtitle = drawer.findViewById(R.id.navigation_subtitle);
 		lists = drawer.findViewById(R.id.navigation_lists);
-		bar = drawer.findViewById(R.id.navigation_bar);
 		newButton = drawer.findViewById(R.id.navigation_new);
 		newButton.setOnClickListener(v -> {
-			if (listing.bar() == Listing.Bar.OPEN ||
-					listing.bar() == Listing.Bar.OPEN_FOLDER) {
+			if (listing.bar() == Listing.Bar.OPEN_FOLDER) {
 				pick(true);
 			} else {
 				showNew();
 			}
 		});
-		openFile = drawer.findViewById(R.id.navigation_open_file);
-		openFile.setOnClickListener(v -> pick(false));
+		openButton = drawer.findViewById(R.id.navigation_open);
+		openButton.setOnClickListener(v -> showOpenMenu());
+		ViewCompat.setAccessibilityDelegate(openButton,
+				new AccessibilityDelegateCompat() {
+					@Override
+					public void onInitializeAccessibilityNodeInfo(
+							@NonNull View host,
+							@NonNull AccessibilityNodeInfoCompat info) {
+						super.onInitializeAccessibilityNodeInfo(host, info);
+						info.setRoleDescription(activity.getString(
+								R.string.nav_pop_up_menu));
+					}
+				});
 		list = initList(R.id.navigation_list);
 		nextList = initList(R.id.navigation_list_next);
 
@@ -992,7 +1009,8 @@ public class NavigationDrawer implements ShaderList {
 		}
 	}
 
-	// The drawer opens on what was picked; nothing starts running.
+	// The drawer opens on what was picked, a folder of the library where
+	// it is; nothing starts running.
 	private void onOpened(@NonNull Projects.Opened opened, boolean tree) {
 		if (!isActivityAlive()) {
 			if (opened.project() != null) {
@@ -1009,8 +1027,27 @@ public class NavigationDrawer implements ShaderList {
 		folderSource(opened.id()).adopt(opened.project(), opened.problem(),
 				!tree);
 		loadRecent();
-		go(Level.root(opened.id()));
+		Level to = Level.root(opened.id());
+		String part = opened.part();
+		if (part != null && !part.isEmpty()) {
+			for (String name : part.split("/")) {
+				to = to.enter(name);
+			}
+		}
+		go(to);
 		drawerLayout.openDrawer(drawer);
+		if (part != null) {
+			tell(activity.getString(R.string.nav_opened_here,
+					partName(part)));
+		}
+	}
+
+	// Of the folder at part of the library.
+	@NonNull
+	private String partName(@NonNull String part) {
+		return part.isEmpty()
+				? activity.getString(R.string.nav_shaders)
+				: part.substring(part.lastIndexOf('/') + 1);
 	}
 
 	// Removing only takes it from Recent; the question says when
@@ -1205,50 +1242,30 @@ public class NavigationDrawer implements ShaderList {
 	}
 
 	private void showHeader() {
-		boolean canGoUp = level.up() != null;
-		up.setVisibility(canGoUp ? View.VISIBLE : View.GONE);
-		upSpace.setVisibility(canGoUp ? View.GONE : View.VISIBLE);
 		menu.setVisibility(listing.sortable() ? View.VISIBLE : View.GONE);
-		title.setText(boldLastPart(listing.title()));
+		// The part before the last is the way up.
+		String key = level.key();
+		path.show(Crumb.path(level, activity.getString(R.string.nav_folders),
+				key != null ? folderSource(key).name() : null), this::go);
 		// Said when the drawer opens; without it TalkBack says " menu".
 		drawerLayout.setDrawerTitle(GravityCompat.START, listing.title());
-		// A path is shortened at its start, so its last part stays.
-		title.setEllipsize(listing.title().contains(" / ")
-				? TextUtils.TruncateAt.START
-				: TextUtils.TruncateAt.END);
 		readOnly.setVisibility(listing.readOnly() ? View.VISIBLE : View.GONE);
 		subtitle.setText(listing.subtitle());
 		((View) subtitle.getParent()).setVisibility(
 				listing.subtitle() == null ? View.GONE : View.VISIBLE);
-		bar.setVisibility(listing.bar() == Listing.Bar.NONE
+		// Open stands beside the first button on every level.
+		Listing.Bar action = listing.bar();
+		newButton.setVisibility(action == Listing.Bar.OPEN
 				? View.GONE
 				: View.VISIBLE);
-		Listing.Bar action = listing.bar();
 		newButton.setText(switch (action) {
 			case NEW_SHADER -> R.string.add_shader;
-			case OPEN, OPEN_FOLDER -> R.string.nav_open_folder;
+			case OPEN_FOLDER -> R.string.nav_open_folder;
 			default -> R.string.nav_new;
 		});
-		newButton.setIconResource(action == Listing.Bar.OPEN ||
-				action == Listing.Bar.OPEN_FOLDER
+		newButton.setIconResource(action == Listing.Bar.OPEN_FOLDER
 				? R.drawable.ic_folder_open
 				: R.drawable.ic_add);
-		openFile.setVisibility(action == Listing.Bar.OPEN
-				? View.VISIBLE
-				: View.GONE);
-	}
-
-	// The folder shown in a path stands out.
-	@NonNull
-	private static CharSequence boldLastPart(@NonNull String path) {
-		int last = path.lastIndexOf(" / ");
-		if (last < 0) {
-			return path;
-		}
-		SpannableString text = new SpannableString(path);
-		text.setSpan(new StyleSpan(Typeface.BOLD), last + 3, path.length(),
-				Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-		return text;
 	}
 
 	@NonNull
@@ -1372,9 +1389,14 @@ public class NavigationDrawer implements ShaderList {
 				holds.hold(project);
 			}
 			if (sheet != null && isActivityAlive() && opened.id() != null) {
+				// A folder of the library is that folder of the library.
+				String part = opened.part();
 				String name = project != null ? project.name() : null;
-				newFile.show(sheet, opened.id(), null,
-						name != null ? name : "");
+				newFile.show(sheet, opened.id(),
+						part != null && !part.isEmpty()
+								? ProjectPath.parse(part).value()
+								: null,
+						part != null ? partName(part) : name != null ? name : "");
 			} else if (sheet != null) {
 				sheet.fail(activity.getString(R.string.nav_cannot_open_folder));
 			}
@@ -1406,6 +1428,31 @@ public class NavigationDrawer implements ShaderList {
 			ShaderEditorApp.preferences.setSortByLastModification(
 					item.getItemId() == R.string.nav_order_changed);
 			refresh();
+			return true;
+		});
+		popup.show();
+	}
+
+	private void showOpenMenu() {
+		PopupMenu popup = new PopupMenu(drawer.getContext(), openButton);
+		Menu openMenu = popup.getMenu();
+		openMenu.add(Menu.NONE, R.string.nav_open_folder_more, Menu.NONE,
+				R.string.nav_open_folder_more);
+		openMenu.add(Menu.NONE, R.string.nav_open_file_more, Menu.NONE,
+				R.string.nav_open_file_more);
+		openMenu.add(Menu.NONE, R.string.nav_import_zip, Menu.NONE,
+				R.string.nav_import_zip);
+		popup.setOnMenuItemClickListener(item -> {
+			int id = item.getItemId();
+			if (id == R.string.nav_import_zip) {
+				try {
+					pickZip.launch(LibraryBackup.chooser(activity));
+				} catch (ActivityNotFoundException e) {
+					Message.show(activity, R.string.nav_cannot_pick);
+				}
+			} else {
+				pick(id == R.string.nav_open_folder_more);
+			}
 			return true;
 		});
 		popup.show();
@@ -1539,9 +1586,10 @@ public class NavigationDrawer implements ShaderList {
 	}
 
 	// The standard drawer, but never closer to the screen's edge.
-	private int getDrawerWidth() {
+	private int getDrawerWidth(int inset) {
 		Resources res = activity.getResources();
-		return Math.min(res.getDimensionPixelSize(R.dimen.se_drawer_max_width),
+		return Math.min(inset +
+						res.getDimensionPixelSize(R.dimen.se_drawer_max_width),
 				res.getDisplayMetrics().widthPixels - res.getDimensionPixelSize(
 						R.dimen.navigation_drawer_screen_margin));
 	}
