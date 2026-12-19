@@ -193,8 +193,8 @@ public final class UniformWarnings {
 	}
 
 	// The sampler a message of a project file says reads black with
-	// the fix of ADD_INPUT, or null: the row of such a message offers
-	// Add input, and shows withoutFix.
+	// the fix of ADD_INPUT, or null: the list of errors offers Add input
+	// for such a message, and shows withoutFix.
 	@Nullable
 	public static String unattached(@NonNull String message) {
 		String tail = BLACK + "; " + ADD_INPUT;

@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Locale;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.opengl.UniformWarnings;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.widget.CodeView;
@@ -30,7 +31,10 @@ public class ErrorAdapter extends ListAdapter<ProjectDiagnostic, ErrorAdapter.Vi
 		void onItemClick(@Nullable ProjectPath file, int lineNumber);
 	}
 
-	/** The fixes the row of an error in the code offers. */
+	/**
+	 * The fixes the row of an error in the code offers, and those of a
+	 * warning, which has no row there.
+	 */
 	public interface Fixes {
 		@NonNull
 		List<CodeView.Fix> of(@NonNull ProjectDiagnostic error);
@@ -102,22 +106,26 @@ public class ErrorAdapter extends ListAdapter<ProjectDiagnostic, ErrorAdapter.Vi
 				errorLine.setVisibility(View.GONE);
 			}
 
-			errorMessage.setText(error.message());
+			List<CodeView.Fix> offered = fixes.of(error);
+			// The button says how to attach an input.
+			errorMessage.setText(!offered.isEmpty() &&
+					UniformWarnings.unattached(error.message()) != null
+					? UniformWarnings.withoutFix(error.message())
+					: error.message());
 
 			itemView.setOnClickListener(v -> listener.onItemClick(
 					error.file(), error.line()));
-			showFixes(error, fixes);
+			showFixes(error, fixes, offered);
 		}
 
 		// The fixes as the code's row offers them: its buttons, and for
 		// TalkBack the row's actions, said at the end of the row.
 		private void showFixes(@NonNull ProjectDiagnostic error,
-				@NonNull Fixes fixes) {
+				@NonNull Fixes fixes, @NonNull List<CodeView.Fix> offered) {
 			for (int action : actions) {
 				ViewCompat.removeAccessibilityAction(itemView, action);
 			}
 			actions.clear();
-			List<CodeView.Fix> offered = fixes.of(error);
 			List<String> spoken = new ArrayList<>();
 			for (int i = 0; i < fixButtons.length; ++i) {
 				Button button = fixButtons[i];

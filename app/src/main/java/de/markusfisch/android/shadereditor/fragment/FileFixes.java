@@ -61,10 +61,6 @@ final class FileFixes implements CodeView.RowFix {
 		if (missing != null && missing.creatable()) {
 			fixes.add(CodeView.Fix.of(context.getString(R.string.fix_create)));
 		}
-		if (attachable(messages) != null) {
-			fixes.add(CodeView.Fix.of(
-					context.getString(R.string.passes_add_input)));
-		}
 		fixes.addAll(other.fixes(line, messages));
 		return fixes;
 	}
@@ -99,8 +95,6 @@ final class FileFixes implements CodeView.RowFix {
 				links.create(missing.path(),
 						missing.kind() == HostCompletion.Kind.INCLUDE);
 			}
-		} else if (attachable(messages) != null && index-- == 0) {
-			links.attachInput(attachable(messages));
 		} else {
 			other.apply(line, messages, index);
 		}
@@ -116,33 +110,42 @@ final class FileFixes implements CodeView.RowFix {
 		List<String> shown = new ArrayList<>(messages.size());
 		String text = host.document().text().line(line);
 		for (String message : messages) {
-			// The line above names the file, the toolbar the folder; the
-			// button says how to attach an input.
+			// The line above names the file, the toolbar the folder.
 			shown.add(HostCompletion.missing(text, links.file(), message,
 					links) != null
 					? context.getString(R.string.file_not_in_folder)
-					: attachable(List.of(message)) != null
-					? UniformWarnings.withoutFix(message)
 					: message);
 		}
 		return shown;
+	}
+
+	// What the list of errors offers for a warning, which has no row.
+	@NonNull
+	List<CodeView.Fix> ofWarning(@NonNull String message) {
+		return attachable(message) != null
+				? List.of(CodeView.Fix.of(
+				context.getString(R.string.passes_add_input)))
+				: List.of();
+	}
+
+	void applyToWarning(@NonNull String message) {
+		String sampler = attachable(message);
+		if (sampler != null) {
+			host.links().attachInput(sampler);
+		}
 	}
 
 	// The sampler of a message that reads black for want of an input,
 	// when one can be attached to it: its declaration is as the build
 	// read it, and its file is a shader of a folder that can be changed.
 	@Nullable
-	private String attachable(@NonNull List<String> messages) {
+	private String attachable(@NonNull String message) {
 		FileLinks links = host.links();
-		for (String message : messages) {
-			String sampler = UniformWarnings.unattached(message);
-			if (sampler != null && links != null &&
-					links.canAttachInput() && AttachInput.offered(
-					host.document().text().toString(), sampler)) {
-				return sampler;
-			}
-		}
-		return null;
+		String sampler = UniformWarnings.unattached(message);
+		return sampler != null && links != null && links.canAttachInput() &&
+				AttachInput.offered(host.document().text().toString(), sampler)
+				? sampler
+				: null;
 	}
 
 	@Nullable

@@ -735,12 +735,20 @@ final class CodeViewSourceEditor implements SourceEditor {
 	@NonNull
 	@Override
 	public List<CodeView.Fix> fixes(@NonNull ProjectDiagnostic error) {
+		// The marks keep no message of a warning.
+		if (error.severity() == ProjectDiagnostic.Severity.WARNING) {
+			return fixes.ofWarning(error.message());
+		}
 		int line = marks.lineOf(error.line() - 1, error.message());
 		return line >= 0 ? view.fixesOf(line) : List.of();
 	}
 
 	@Override
 	public void applyFix(@NonNull ProjectDiagnostic error, int index) {
+		if (error.severity() == ProjectDiagnostic.Severity.WARNING) {
+			fixes.applyToWarning(error.message());
+			return;
+		}
 		int line = marks.lineOf(error.line() - 1, error.message());
 		if (line >= 0) {
 			view.applyFixOf(line, index);
