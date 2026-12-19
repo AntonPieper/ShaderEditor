@@ -30,9 +30,6 @@ public final class Search {
 
 	// At most MAX from the start of the text, and whether there are more.
 	public static final class Matches {
-		public static final Matches NONE = new Matches(Text.EMPTY,
-				Query.NONE, new int[0], false);
-
 		private final Text text;
 		private final Query query;
 		private final int[] starts;
