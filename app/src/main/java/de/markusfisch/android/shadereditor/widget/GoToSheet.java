@@ -139,7 +139,8 @@ public final class GoToSheet {
 		boolean[] low = new boolean[1];
 		view.addOnLayoutChangeListener((v, left, t, right, bottom, oldLeft,
 				oldTop, oldRight, oldBottom) -> {
-			low[0] = bottom - t < LOW_DP * density;
+			// Without the gap it got for being low, or it would take turns.
+			low[0] = bottom - t - (low[0] ? gap : 0) < LOW_DP * density;
 			compact(low[0], handle, field, list, density);
 		});
 		dialog.setOnShowListener(d -> {
