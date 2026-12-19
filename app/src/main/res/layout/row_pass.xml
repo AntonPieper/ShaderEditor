@@ -29,7 +29,8 @@
 			app:shapeAppearance="?attr/shapeAppearanceCornerSmall" />
 	</FrameLayout>
 
-	<LinearLayout
+	<de.markusfisch.android.shadereditor.widget.FittingLinearLayout
+		android:id="@+id/pass_column"
 		android:layout_width="0dp"
 		android:layout_height="wrap_content"
 		android:layout_marginStart="16dp"
@@ -37,32 +38,70 @@
 		android:orientation="vertical">
 
 		<!-- The name and its second line, centred in 44 dp, level with the
-			size and the running mark; what the row grows by lies below. -->
+			size and the running mark; what the row grows by lies below, the
+			whole width beside the picture. Where the name does not fit
+			beside the size, the size is the next line of the column. -->
 		<LinearLayout
+			android:id="@+id/pass_header"
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
-			android:gravity="center_vertical"
-			android:minHeight="44dp"
-			android:orientation="vertical">
+			android:orientation="horizontal">
 
-			<de.markusfisch.android.shadereditor.widget.FileNameView
-				android:id="@+id/pass_name"
-				android:layout_width="match_parent"
+			<LinearLayout
+				android:layout_width="0dp"
 				android:layout_height="wrap_content"
-				android:ellipsize="end"
-				android:maxLines="1"
-				android:textAppearance="?attr/textAppearanceBodyLarge"
-				android:textColor="@color/pass_name" />
+				android:layout_weight="1"
+				android:gravity="center_vertical"
+				android:minHeight="44dp"
+				android:orientation="vertical">
 
-			<TextView
-				android:id="@+id/pass_line"
-				android:drawablePadding="4dp"
-				android:layout_width="match_parent"
-				android:layout_height="wrap_content"
+				<de.markusfisch.android.shadereditor.widget.FileNameView
+					android:id="@+id/pass_name"
+					android:layout_width="match_parent"
+					android:layout_height="wrap_content"
+					android:ellipsize="end"
+					android:maxLines="1"
+					android:textAppearance="?attr/textAppearanceBodyLarge"
+					android:textColor="@color/pass_name" />
+
+				<TextView
+					android:id="@+id/pass_line"
+					android:drawablePadding="4dp"
+					android:layout_width="match_parent"
+					android:layout_height="wrap_content"
+					android:fontFeatureSettings="tnum"
+					android:textAppearance="?attr/textAppearanceBodyMedium"
+					android:textColor="@color/pass_line"
+					android:visibility="gone" />
+			</LinearLayout>
+
+			<!-- The size, plain text with an arrow, a menu of the sizes; its 48 dp
+				touch target is not drawn, and it is level with the name. -->
+			<androidx.appcompat.widget.AppCompatTextView
+				android:id="@+id/pass_size"
+				android:layout_width="wrap_content"
+				android:layout_height="48dp"
+				android:layout_marginStart="8dp"
+				android:layout_marginTop="-2dp"
+				android:background="?attr/selectableItemBackgroundBorderless"
+				android:drawableEnd="@drawable/ic_arrow_drop_down"
 				android:fontFeatureSettings="tnum"
+				android:gravity="center_vertical"
+				android:minWidth="48dp"
 				android:textAppearance="?attr/textAppearanceBodyMedium"
 				android:textColor="@color/pass_line"
-				android:visibility="gone" />
+				android:visibility="gone"
+				app:drawableTint="@color/pass_line" />
+
+			<ImageView
+				android:id="@+id/pass_runs"
+				android:layout_width="24dp"
+				android:layout_height="24dp"
+				android:layout_marginTop="10dp"
+				android:importantForAccessibility="no"
+				android:padding="4dp"
+				android:src="@drawable/ic_play_arrow_filled"
+				app:tint="?attr/colorPrimary" />
 		</LinearLayout>
 
 		<!-- The pass shown grows by what is worth knowing and its actions. -->
@@ -128,33 +167,5 @@
 				android:text="@string/passes_fit"
 				android:visibility="gone" />
 		</com.google.android.material.chip.ChipGroup>
-	</LinearLayout>
-
-	<!-- The size, plain text with an arrow, a menu of the sizes; its 48 dp
-		touch target is not drawn, and it is level with the name. -->
-	<androidx.appcompat.widget.AppCompatTextView
-		android:id="@+id/pass_size"
-		android:layout_width="wrap_content"
-		android:layout_height="48dp"
-		android:layout_marginStart="8dp"
-		android:layout_marginTop="-2dp"
-		android:background="?attr/selectableItemBackgroundBorderless"
-		android:drawableEnd="@drawable/ic_arrow_drop_down"
-		android:fontFeatureSettings="tnum"
-		android:gravity="center_vertical"
-		android:minWidth="48dp"
-		android:textAppearance="?attr/textAppearanceBodyMedium"
-		android:textColor="@color/pass_line"
-		android:visibility="gone"
-		app:drawableTint="@color/pass_line" />
-
-	<ImageView
-		android:id="@+id/pass_runs"
-		android:layout_width="24dp"
-		android:layout_height="24dp"
-		android:layout_marginTop="10dp"
-		android:importantForAccessibility="no"
-		android:padding="4dp"
-		android:src="@drawable/ic_play_arrow_filled"
-		app:tint="?attr/colorPrimary" />
+	</de.markusfisch.android.shadereditor.widget.FittingLinearLayout>
 </LinearLayout>

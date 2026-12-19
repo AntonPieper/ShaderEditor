@@ -82,6 +82,17 @@ final class PassFactLine {
 		return canResize && !error && !firstFrame;
 	}
 
+	/**
+	 * Whether the size of a pass goes below its name: the name, as wide as
+	 * it is, does not fit beside the size but fits the row without it, or
+	 * the size would leave it under half of the row. A name too long for
+	 * the row is cut in its middle, beside the size where that leaves
+	 * it half.
+	 */
+	static boolean sizeBelow(float name, float beside, float whole) {
+		return name > beside && (name <= whole || 2 * beside < whole);
+	}
+
 	// Add input: the row grown of several passes, or once at the end for
 	// one; in a project that can be changed.
 	static boolean hasAddInput(int passes, boolean grown, boolean writable) {

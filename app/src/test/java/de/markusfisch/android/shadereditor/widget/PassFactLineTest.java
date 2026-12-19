@@ -150,6 +150,18 @@ public class PassFactLineTest {
 	}
 
 	@Test
+	public void theSizeGoesBelowANameThatFitsTheRowButNotBesideIt() {
+		// Fits beside: stays. Fits the row only: below. Too long for the
+		// row: below only where the size leaves the name under half of it.
+		assertFalse(PassFactLine.sizeBelow(300, 400, 700));
+		assertFalse(PassFactLine.sizeBelow(400, 400, 700));
+		assertTrue(PassFactLine.sizeBelow(401, 400, 700));
+		assertTrue(PassFactLine.sizeBelow(700, 400, 700));
+		assertFalse(PassFactLine.sizeBelow(701, 400, 700));
+		assertTrue(PassFactLine.sizeBelow(701, 349, 700));
+	}
+
+	@Test
 	public void addInputStandsInTheRowGrownOfSeveralPassesOrOnceAtTheEnd() {
 		assertTrue(PassFactLine.hasAddInput(3, true, true));
 		assertFalse(PassFactLine.hasAddInput(3, false, true));
