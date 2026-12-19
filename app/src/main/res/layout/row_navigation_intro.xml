@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What a folder's README says first, and the way to the rest of it. -->
+<LinearLayout
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	android:layout_width="match_parent"
+	android:layout_height="wrap_content"
+	android:orientation="vertical"
+	android:paddingTop="12dp">
+
+	<TextView
+		android:id="@+id/navigation_intro"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:ellipsize="end"
+		android:maxLines="3"
+		android:paddingHorizontal="@dimen/se_margin_screen"
+		android:textAppearance="?attr/textAppearanceBodyMedium"
+		android:textColor="?attr/colorOnSurface" />
+
+	<!-- Its text stands under the intro's, its padding beside it -->
+	<Button
+		android:id="@+id/navigation_read_readme"
+		style="?attr/borderlessButtonStyle"
+		android:layout_width="wrap_content"
+		android:layout_height="wrap_content"
+		android:layout_marginStart="4dp"
+		android:minHeight="@dimen/se_tap_target"
+		android:text="@string/nav_read_readme" />
+</LinearLayout>

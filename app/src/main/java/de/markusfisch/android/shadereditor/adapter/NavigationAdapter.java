@@ -73,6 +73,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	private static final int ROW = 1;
 	private static final int EMPTY = 2;
 	private static final int NOTICE = 3;
+	private static final int INTRO = 4;
 
 	private final Listener listener;
 	@Nullable
@@ -180,7 +181,10 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		} else if (notice != null && position == noticeAt) {
 			return NOTICE;
 		}
-		return item(position).row() == null ? HEADING : ROW;
+		Item item = item(position);
+		return item.tap() == Tap.READ_README
+				? INTRO
+				: item.row() == null ? HEADING : ROW;
 	}
 
 	@NonNull
@@ -201,6 +205,10 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		if (viewType == NOTICE) {
 			return new NoticeHolder(inflater.inflate(
 					R.layout.row_navigation_notice, parent, false));
+		}
+		if (viewType == INTRO) {
+			return new IntroHolder(inflater.inflate(
+					R.layout.row_navigation_intro, parent, false));
 		}
 		if (viewType == HEADING) {
 			return new HeadingHolder(inflater.inflate(
@@ -235,6 +243,21 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					? View.VISIBLE
 					: View.GONE);
 			headingHolder.heading.setText(items.get(position).heading());
+		} else if (holder instanceof IntroHolder introHolder) {
+			introHolder.text.setText(items.get(position).heading());
+			introHolder.read.setOnClickListener(v ->
+					listener.onTap(items.get(position)));
+		}
+	}
+
+	private static final class IntroHolder extends RecyclerView.ViewHolder {
+		private final TextView text;
+		private final View read;
+
+		private IntroHolder(@NonNull View view) {
+			super(view);
+			text = view.findViewById(R.id.navigation_intro);
+			read = view.findViewById(R.id.navigation_read_readme);
 		}
 	}
 

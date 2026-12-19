@@ -82,7 +82,7 @@ public final class MarkdownRender {
 	private static final Pattern ITEM = Pattern.compile(
 			"^([ \\t]*)(?:[-*+]|(\\d{1,9})[.)])(?:[ \\t]+(.*))?$");
 	private static final String DESTINATION =
-			"\\(\\s*(<[^>]*>|(?:[^()\\s]|\\([^()\\s]*\\))*)" +
+			"\\(\\s*(<[^>]*>|(?:[^()\\s]++|\\([^()\\s]*\\))*)" +
 					"(?:\\s+\"[^\"]*\")?\\s*\\)";
 	private static final Pattern LINK_END = Pattern.compile(DESTINATION);
 	// A paragraph that is one picture, maybe in a link.

@@ -81,6 +81,24 @@ public class FolderChoiceTest {
 		assertEquals(List.of("lib", "main.frag"), dimmed(items));
 	}
 
+	// The first words of a README are no folder, and lead to its page.
+	@Test
+	public void whatTheReadmeSaysIsLeftOut() {
+		Listing listing = new Listing("Aurora", null, false, true,
+				Listing.Bar.NEW, new Listing.Intro("Ports.", "README.md"),
+				List.of(new Listing.Section(null,
+						rows(TOP, "lib/", "README.md"))), null);
+
+		List<Item> shown = Item.of(listing, TOP, null, null, Set.of());
+		assertEquals(List.of(Tap.READ_README, Tap.ENTER, Tap.OPEN),
+				shown.stream().map(Item::tap).toList());
+		assertEquals("Ports.", shown.get(0).heading());
+		List<Item> items = choose(listing);
+		assertEquals(List.of(Tap.ENTER, Tap.NOTHING),
+				items.stream().map(Item::tap).toList());
+		assertEquals(List.of("README.md"), dimmed(items));
+	}
+
 	@Test
 	public void anotherFolderOfTheDeviceIsTheLastRowOfTheTop() {
 		Listing listing = new Listing("ShaderEditor", null, false, true,

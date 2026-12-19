@@ -12,6 +12,8 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import de.markusfisch.android.shadereditor.markdown.MarkdownRender;
+
 /**
  * How a folder's README.md orders its listing, any folder at any
  * depth: each line starting with "## " begins a section named by the
@@ -53,6 +55,17 @@ public final class Readme {
 
 	// Closing hashes of a heading, after a blank.
 	private static final Pattern CLOSING = Pattern.compile("\\s+#+\\s*$");
+
+	// A picture, in a line of badges or alone.
+	private static final Pattern PICTURE = Pattern.compile(
+			"!\\[[^\\]\n]*]\\([^()\n]*(?:\\([^()\n]*\\)[^()\n]*)?\\)");
+
+	// A heading underlined with "=" or "-", which the page shows as text.
+	private static final Pattern UNDERLINED = Pattern.compile(
+			"(?m)^(?! *[#`~]) *\\S.*\\r?\\n {0,3}(=+|-+)[ \\t]*$");
+
+	// The most of a paragraph that can show in three lines.
+	private static final int INTRO = 500;
 
 	private Readme() {
 	}
@@ -139,6 +152,54 @@ public final class Readme {
 					: section.getKey(), section.getValue()));
 		}
 		return list;
+	}
+
+	/**
+	 * The first paragraph of text, a folder's README, before its first
+	 * list or heading below the title, as plain text without its
+	 * pictures; null when there is none. Code, quotes, HTML and tables
+	 * are no paragraph.
+	 */
+	public static String intro(String text) {
+		// A byte order mark is not text, nor is half a character at the
+		// end of what was read.
+		Matcher heading = UNDERLINED.matcher(PICTURE.matcher(
+				text.replaceAll("[\uFEFF\uFFFD]", "")).replaceAll(""));
+		StringBuffer sb = new StringBuffer();
+		while (heading.find()) {
+			heading.appendReplacement(sb, heading.group(1).startsWith("=")
+					? "# "
+					: "## ");
+		}
+		heading.appendTail(sb);
+		for (MarkdownRender.Block block :
+				MarkdownRender.blocks(sb.toString(), null)) {
+			if (block.kind() == MarkdownRender.Kind.ITEM ||
+					block.kind() == MarkdownRender.Kind.HEADING &&
+							block.level() > 1) {
+				return null;
+			}
+			String words = block.kind() == MarkdownRender.Kind.PARAGRAPH
+					? words(block.text())
+					: "";
+			if (!words.isEmpty() && "<|".indexOf(words.charAt(0)) < 0) {
+				return words.substring(0, Math.min(INTRO, words.length()));
+			}
+		}
+		return null;
+	}
+
+	// The text on one line, without the sites named after web links.
+	private static String words(MarkdownRender.Text text) {
+		StringBuilder sb = new StringBuilder(text.text());
+		for (int i = text.marks().size(); i-- > 0; ) {
+			MarkdownRender.Mark mark = text.marks().get(i);
+			if (mark.style() == MarkdownRender.Style.SITE) {
+				// " (site)"
+				sb.delete(mark.start() - 2, mark.end() + 1);
+			}
+		}
+		return sb.toString().replaceAll("\\s+", " ").trim();
 	}
 
 	// The fence a line starts with, three or more backticks or tildes,

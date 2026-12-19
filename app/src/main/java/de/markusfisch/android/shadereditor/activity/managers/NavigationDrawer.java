@@ -46,6 +46,8 @@ import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -64,6 +66,7 @@ import de.markusfisch.android.shadereditor.adapter.NavigationAdapter;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.fragment.LibraryBackup;
+import de.markusfisch.android.shadereditor.markdown.MarkdownRender;
 import de.markusfisch.android.shadereditor.navigation.Crumb;
 import de.markusfisch.android.shadereditor.navigation.Face;
 import de.markusfisch.android.shadereditor.navigation.Item;
@@ -80,6 +83,7 @@ import de.markusfisch.android.shadereditor.project.LibraryMove;
 import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.Previews;
+import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectSessions;
@@ -89,8 +93,10 @@ import de.markusfisch.android.shadereditor.project.SafProjects;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.widget.CodeView;
+import de.markusfisch.android.shadereditor.widget.MarkdownView;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.NewSheet;
+import de.markusfisch.android.shadereditor.widget.ReadmeSheet;
 import de.markusfisch.android.shadereditor.widget.TouchThruDrawerLayout;
 
 /**
@@ -118,6 +124,9 @@ public class NavigationDrawer implements ShaderList {
 	private static final String NEW = "new";
 	private static final String NEW_IN = "new_in";
 	private static final String CHOOSER = "chooser";
+	private static final String README = "readme";
+	private static final String README_PATH = "readme_path";
+	private static final String README_IN = "readme_in";
 
 	private final AppCompatActivity activity;
 	private final DrawerLayout drawerLayout;
@@ -176,6 +185,15 @@ public class NavigationDrawer implements ShaderList {
 	@Nullable
 	private FolderChooser chooser;
 	private final ImageSheets imageSheets;
+	@Nullable
+	private ReadmeSheet readmeSheet;
+	// The README in its sheet, or null.
+	@Nullable
+	private Item.Place readme;
+	// The sheet as it was before the screen was made again, until the
+	// README's folder is open.
+	@Nullable
+	private Bundle pendingReadme;
 
 	public NavigationDrawer(@NonNull AppCompatActivity activity,
 			@NonNull ProjectHolds holds,
@@ -376,6 +394,7 @@ public class NavigationDrawer implements ShaderList {
 			@Override
 			public void onDrawerClosed(@NonNull View view) {
 				back.setEnabled(false);
+				pendingReadme = null;
 				// It opens again where the file in the editor is.
 				browser.go(home());
 				// Nothing more is read for rows nobody sees.
@@ -390,6 +409,7 @@ public class NavigationDrawer implements ShaderList {
 				.consumeRestoredStateForKey(STATE);
 		if (state != null) {
 			browser.restore(state);
+			pendingReadme = state.getBundle(README);
 			// A screen made again in the same process knows the library
 			// at once; then its level is a place to go to before the
 			// start told it.
@@ -403,6 +423,7 @@ public class NavigationDrawer implements ShaderList {
 					Bundle bundle = new Bundle();
 					browser.save(bundle);
 					saveNew(bundle);
+					saveReadme(bundle);
 					return bundle;
 				});
 		// The level is listed at once: a drawer left open over a
@@ -642,6 +663,9 @@ public class NavigationDrawer implements ShaderList {
 			sheet.dismiss();
 		}
 		imageSheets.dismiss();
+		if (readmeSheet != null) {
+			readmeSheet.dismiss();
+		}
 		newFile.destroy();
 		browser.destroy();
 		executor.shutdownNow();
@@ -658,6 +682,7 @@ public class NavigationDrawer implements ShaderList {
 				showHeader(listing);
 				adapter.setItems(Item.of(listing, level, open, running, used),
 						true, listing.notice());
+				restoreReadme();
 			}
 
 			@Override
@@ -1068,8 +1093,14 @@ public class NavigationDrawer implements ShaderList {
 			host.onOpenShader(shader);
 			close();
 			return;
+		} else if (item.row() != null && item.row().kind() == Row.Kind.TEXT &&
+				Readme.is(key.substring(key.lastIndexOf('/') + 1))) {
+			showReadme(key, null);
+			return;
 		}
 		switch (item.tap()) {
+			case READ_README -> showReadme(
+					browser.listing().intro().key(), null);
 			case OPEN, OPEN_AND_RUN, SHOW_IMAGE -> {
 				if (source().open(item.row(),
 						item.tap() == Tap.OPEN_AND_RUN)) {
@@ -1092,6 +1123,114 @@ public class NavigationDrawer implements ShaderList {
 			}
 			default -> {
 			}
+		}
+	}
+
+	// The README with key of the folder shown, rendered in its sheet, as
+	// it was saved if saved is not null.
+	private void showReadme(@NonNull String key, @Nullable Bundle saved) {
+		FolderSource folder = browser.folder();
+		OpenProject project = folder != null ? folder.project() : null;
+		if (project == null) {
+			return;
+		}
+		ProjectPath path = ProjectPath.parse(key).value();
+		ProjectFiles files = project.files();
+		// Its text as it is in the editor, unsaved changes too. So many
+		// characters are at least as many bytes.
+		Document document = project.document(path);
+		String text = document != null
+				? document.text().substring(0, Math.min(
+						document.text().length(), MarkdownRender.HEAD + 1))
+				: null;
+		if (readmeSheet != null) {
+			readmeSheet.dismiss();
+		}
+		readme = new Item.Place(Level.root(folder.key()), key);
+		readmeSheet = new ReadmeSheet(activity, path,
+				new MarkdownView.Files() {
+					@Override
+					public byte[] read(@NonNull String at, int limit)
+							throws IOException {
+						byte[] head = !at.equals(key)
+								? null
+								: text != null
+								? text.getBytes(StandardCharsets.UTF_8)
+								: files.head(path, limit);
+						if (head != null) {
+							return head;
+						}
+						// A picture larger than limit is not read in part.
+						ProjectFiles.Read read = files.read(
+								ProjectPath.parse(at).value(), limit);
+						if (read instanceof ProjectFiles.Content content) {
+							return content.bytes();
+						}
+						throw new IOException(
+								read instanceof ProjectFiles.Failed failed
+										? failed.reason()
+										: "it is gone");
+					}
+
+					@Override
+					public void open(@NonNull String at) {
+						openLinked(folder, at);
+					}
+				}, () -> openAsText(folder, key));
+		if (saved != null) {
+			readmeSheet.restore(saved);
+		} else {
+			readmeSheet.show();
+		}
+	}
+
+	// As a tap on its row does, if it is listed here. The editor says why
+	// it opens no folder.
+	private void openLinked(@NonNull FolderSource folder,
+			@NonNull String key) {
+		if (folder != browser.folder()) {
+			return;
+		}
+		for (Item item : Item.of(browser.listing(), browser.level(), open,
+				running, used)) {
+			if (item.row() != null && item.row().key().equals(key) &&
+					item.tap() != Tap.ENTER) {
+				tap(item);
+				return;
+			}
+		}
+		openAsText(folder, key);
+	}
+
+	// Or as the picture its bytes say it is.
+	private void openAsText(@NonNull FolderSource folder,
+			@NonNull String key) {
+		folder.at(browser.level()).open(new Row(key, Row.Kind.TEXT,
+				Face.of(Row.Kind.TEXT, key, null),
+				key.substring(key.lastIndexOf('/') + 1), null, 0, null,
+				Set.of(), Set.of()), false);
+	}
+
+	private void saveReadme(@NonNull Bundle state) {
+		Bundle shown = readmeSheet != null ? readmeSheet.save() : null;
+		if (shown != null) {
+			shown.putString(README_PATH, readme.key());
+			shown.putString(README_IN, readme.level().key());
+		}
+		state.putBundle(README, shown != null ? shown : pendingReadme);
+	}
+
+	// Once its folder is open; not over another that is shown by now.
+	private void restoreReadme() {
+		Bundle state = pendingReadme;
+		FolderSource folder = browser.folder();
+		if (state == null || folder == null) {
+			return;
+		} else if (!folder.key().equals(state.getString(README_IN))) {
+			pendingReadme = null;
+		} else if (folder.project() != null) {
+			pendingReadme = null;
+			showReadme(state.getString(README_PATH), state);
 		}
 	}
 

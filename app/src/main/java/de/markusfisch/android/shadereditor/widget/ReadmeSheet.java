@@ -2,10 +2,12 @@ package de.markusfisch.android.shadereditor.widget;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -64,6 +66,9 @@ public final class ReadmeSheet {
 				v -> open.run());
 		View divider = view.findViewById(R.id.readme_divider);
 		MarkdownView page = view.findViewById(R.id.readme_page);
+		// A place restored waits for the page, which is read later.
+		page.getAdapter().setStateRestorationPolicy(RecyclerView.Adapter
+				.StateRestorationPolicy.PREVENT_WHEN_EMPTY);
 		page.addOnScrollListener(new RecyclerView.OnScrollListener() {
 			@Override
 			public void onScrolled(@NonNull RecyclerView list, int dx, int dy) {
@@ -93,5 +98,20 @@ public final class ReadmeSheet {
 
 	public void show() {
 		dialog.show();
+	}
+
+	public void dismiss() {
+		dialog.dismiss();
+	}
+
+	/** What shows it again where it is scrolled to; null when it is gone. */
+	@Nullable
+	public Bundle save() {
+		return dialog.isShowing() ? dialog.onSaveInstanceState() : null;
+	}
+
+	/** Shows it as it was saved. */
+	public void restore(@NonNull Bundle state) {
+		dialog.onRestoreInstanceState(state);
 	}
 }
