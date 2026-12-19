@@ -307,7 +307,7 @@ When the storage's session cannot be kept, as on a full disk, the top lists none
 | Tap | a part of the path | That level; the part before the last is one level up. The path scrolls sideways and opens at its end; a long part is cut in its middle |
 | Tap | a folder row | Into that folder. Nothing else changes (principle 5) |
 | Tap | a file the running shader uses | Opens it in the editor; the shader keeps running. The drawer closes |
-| Tap | another file that can run (it defines `main`) | Opens it and runs it; it becomes the folder's running shader (SPEC 1, rule 1). The drawer closes |
+| Tap | another file that can run (it defines `main`, or Shadertoy's `mainImage`) | Opens it and runs it; it becomes the folder's running shader (SPEC 1, rule 1). The drawer closes |
 | Tap | another text file | Opens it; the shader keeps running |
 | Tap | a folder's `README.md`, or **Read the README** | Its rendered page in a sheet over the drawer, its text as it is in the editor, unsaved changes too. **Open as text** opens it in the editor. A link to a file opens that file as a tap on its row does; a link to a folder goes into that folder in the drawer. Back after a link to a file shows the page again, in its sheet over the drawer too. The sheet stays over a rotation and the end of the process, where it was scrolled to. Other Markdown files open as text |
 | Tap | an image | A sheet with the image, its size, and **Insert as texture** (`r-23`) |
@@ -635,7 +635,7 @@ Decided again on 2026-11-15, after following references made going back frequent
 - **TalkBack was not run.** The spoken texts are specified, not heard.
 - **Persona sizes.** There is no usage data; the tracker shows who writes issues, not who uses the app. `docs-site` was read by file name only.
 - **The size of N1.** How much of `ShaderManager` can move behind one adapter without behaviour change is an estimate from reading it, not from doing it.
-- **That a shader file "defines `main`" is always decidable from its own text.** A `main` that comes from an include, or a ShaderToy `mainImage`, would make a file runnable that the test calls not runnable; Run this file on long press covers it, by hand.
+- **That a shader file "defines `main`" is always decidable from its own text.** A `main` that comes from an include would make a file runnable that the test calls not runnable. A ShaderToy `mainImage` counts as one: the file runs, and its error row offers to convert it.
 
 ## 11. One library on screen
 

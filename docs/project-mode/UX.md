@@ -41,7 +41,7 @@ The toolbar's title is the file in the editor. Its second line names the running
 
 If a manifest has an unsupported format or invalid content, opening/browsing still succeeds; rendering gives a located config error rather than ignoring that file. The remembered Run this file choice wins over the manifest entry, on every open and refresh, until the user picks another file or uses Set default shader. **Set default shader** is an optional advanced action that writes the minimal manifest when the user wants a portable default, and clears the remembered choice. Most users never need it.
 
-A single-file open has its selected file as the running shader. A file can run when its own text defines `main`. That is read from the one file being opened, never from a scan; a file without it opens for editing only. Failed compilation of an include-only file explains that it has no entry function. There is no other heuristic that classifies source text as a complete shader.
+A single-file open has its selected file as the running shader. A file can run when its own text defines `main`, or `mainImage`: that is Shadertoy's form, whose error row offers to convert it (section 8). That is read from the one file being opened, never from a scan; a file without it opens for editing only. Failed compilation of an include-only file explains that it has no entry function. There is no other heuristic that classifies source text as a complete shader.
 
 ## 4. Keep common authoring actions short
 

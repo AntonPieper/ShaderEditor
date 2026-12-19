@@ -5166,6 +5166,9 @@ public class OpenProjectTest {
 		write("declared.glsl", "void main();\n");
 		write("disabled.glsl", "#if 0\nvoid main() {}\n#endif\n");
 		write("commented.glsl", "// void main() {}\n");
+		write("toy.glsl", "void mainImage(out vec4 c, in vec2 p) {}\n");
+		write("toy-declared.glsl",
+				"void mainImage(out vec4 c, in vec2 p);\n");
 		write("notes.txt", SHADER);
 		write("other.wgsl", SHADER);
 		OpenProject project = open();
@@ -5176,6 +5179,9 @@ public class OpenProjectTest {
 		assertFalse(canRun(project, "declared.glsl"));
 		assertFalse(canRun(project, "disabled.glsl"));
 		assertFalse(canRun(project, "commented.glsl"));
+		// Shadertoy's form: its error row offers to convert it.
+		assertTrue(canRun(project, "toy.glsl"));
+		assertFalse(canRun(project, "toy-declared.glsl"));
 		// The name plays no part.
 		assertTrue(canRun(project, "notes.txt"));
 		// Unless it is another shading language's.
