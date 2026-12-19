@@ -10,8 +10,6 @@ import androidx.annotation.Nullable;
 import androidx.core.graphics.Insets;
 import androidx.core.view.WindowInsetsCompat;
 
-import com.google.android.material.snackbar.Snackbar;
-
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -44,10 +42,12 @@ import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.syntax.LexedLine;
 import de.markusfisch.android.shadereditor.syntax.Style;
 import de.markusfisch.android.shadereditor.syntax.Syntax;
+import de.markusfisch.android.shadereditor.tree.ShaderTree;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.view.SystemBarMetrics;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.GoToSheet;
+import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.NameView;
 import de.markusfisch.android.shadereditor.widget.SignatureView;
 import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyJson;
@@ -92,8 +92,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 
 		@Override
 		public void onRefused(String reason) {
-			Snackbar.make(view, R.string.text_too_large,
-					Snackbar.LENGTH_LONG).show();
+			Message.show(view, R.string.text_too_large);
 		}
 
 		// What this screen did is undone by what is on it now.
@@ -1052,7 +1051,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 	private NameView.Name name(@NonNull LexedLine line, int column,
 			int lineStart) {
 		String word = nameAt(line, column, lineStart);
-		return word != null ? docs.name(word) : null;
+		return word != null ? docs.name(word, tooLarge(false)) : null;
 	}
 
 	// The word of that name, or null.
@@ -1108,7 +1107,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 		@Override
 		public void definition() {
 			String word = name();
-			if (word != null) {
+			if (word != null && !tooLarge(true)) {
 				definition.go(word, document.selection().head());
 			}
 		}
@@ -1116,7 +1115,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 		@Override
 		public void uses(boolean rename) {
 			String word = name();
-			if (word != null) {
+			if (word != null && !tooLarge(true)) {
 				docs.uses(word, rename);
 			}
 		}
@@ -1152,6 +1151,17 @@ final class CodeViewSourceEditor implements SourceEditor {
 			return links != null ? links.wayBack() : null;
 		}
 	};
+
+	// Whether the analysis found the text too large for a tree: no name of
+	// it is gone to, nor are its uses listed; says so when tell.
+	private boolean tooLarge(boolean tell) {
+		ShaderTree tree = GlslSyntax.tree(view.getAnalysis().reading());
+		boolean large = tree != null && tree.large();
+		if (large && tell) {
+			Message.show(view, R.string.names_too_large);
+		}
+		return large;
+	}
 
 	private static boolean isWordChar(char c) {
 		return c == '_' || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||

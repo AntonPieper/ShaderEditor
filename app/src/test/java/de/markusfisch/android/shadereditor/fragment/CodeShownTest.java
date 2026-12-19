@@ -62,4 +62,19 @@ public class CodeShownTest {
 		code.setAside(false);
 		assertEquals(List.of(true, false, true), told);
 	}
+
+	// The page of a Markdown file stands where its hidden code was: the
+	// picture behind it stays limited, but not behind the passes sheet.
+	@Test
+	public void aPageInPlaceOfTheCodeKeepsThePictureLimited() {
+		code.setPage(true);
+		code.listen(told::add);
+		code.setHidden(true);
+		assertEquals(List.of(true), told);
+		code.setAside(true);
+		code.setAside(false);
+		assertEquals(List.of(true, false, true), told);
+		code.setPage(false);
+		assertEquals(List.of(true, false, true, false), told);
+	}
 }

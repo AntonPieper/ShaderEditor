@@ -212,13 +212,13 @@ public class MainActivity extends AppCompatActivity {
 
 	// Escape closes Find from the code too.
 	@Override
-	public boolean onKeyUp(int keyCode, KeyEvent event) {
+	public boolean onKeyDown(int keyCode, KeyEvent event) {
 		if (keyCode == KeyEvent.KEYCODE_ESCAPE && findBar != null &&
 				findBar.isOpen()) {
 			findBar.close();
 			return true;
 		}
-		return super.onKeyUp(keyCode, event);
+		return super.onKeyDown(keyCode, event);
 	}
 
 	@Override
@@ -539,8 +539,7 @@ public class MainActivity extends AppCompatActivity {
 
 			@Override
 			public boolean canFind() {
-				return screen.open().hasText() &&
-						editorFragment.findableCode() != null;
+				return screen.open().hasText() && editorFragment.canFind();
 			}
 
 			@Override
@@ -551,37 +550,26 @@ public class MainActivity extends AppCompatActivity {
 			@Override
 			public boolean canGoTo() {
 				return screen.open().hasText() &&
-						editorFragment.findableCode() != null &&
+						editorFragment.canFind() &&
 						editorFragment.canGoTo();
 			}
 
 			@Override
 			public void onGoTo() {
-				showCode();
+				screen.showCode();
 				editorFragment.goTo();
 			}
 		};
 	}
 
-	// Brings the code back for Find and Go to: tuning ends as Done ends
-	// it, and code the code button hid shows again.
-	private void showCode() {
-		TuningBar tuning = findViewById(R.id.tuning_bar);
-		if (tuning.isOpen()) {
-			tuning.done();
-		}
-		if (!editorFragment.isCodeVisible()) {
-			screen.toggleCode();
-		}
-	}
-
 	// Opens Find over the code.
 	private void find() {
+		// First: the passes sheet gives the code back.
+		screen.showCode();
 		CodeView code = editorFragment.findableCode();
 		if (code == null) {
 			return;
 		}
-		showCode();
 		findBar().open(code, findViewById(R.id.toolbar));
 	}
 

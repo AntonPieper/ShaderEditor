@@ -47,7 +47,7 @@ public record Item(String heading, Row row, boolean selected,
 			}
 			for (Row row : section.rows()) {
 				// A row of a folder opened before is its file, wherever
-				// it is listed: in its folder or under Running.
+				// it is listed: in its folder or not in this folder.
 				Place place = level.key() != null &&
 						row.kind() != Row.Kind.MORE
 						? Place.file(level.key(), row.key())
@@ -61,7 +61,11 @@ public record Item(String heading, Row row, boolean selected,
 				}
 				items.add(new Item(null, row, place.equals(open) ||
 						holds(row, open), marks,
-						Tap.of(row.kind(), runs || used.contains(place))));
+						// A folder that leads nowhere yet says why.
+						row.kind() == Row.Kind.FOLDER && row.enters() == null
+								? Tap.SAY_WHY
+								: Tap.of(row.kind(),
+										runs || used.contains(place))));
 			}
 		}
 		return items;

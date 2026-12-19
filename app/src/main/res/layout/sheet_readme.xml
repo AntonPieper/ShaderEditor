@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A Markdown file rendered: its name and Open as text stay on top,
+	the page scrolls below; see ReadmeSheet. -->
+<LinearLayout
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	android:layout_width="match_parent"
+	android:layout_height="wrap_content"
+	android:orientation="vertical">
+
+	<com.google.android.material.bottomsheet.BottomSheetDragHandleView
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content" />
+
+	<LinearLayout
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:layout_marginTop="-8dp"
+		android:gravity="center_vertical"
+		android:minHeight="48dp"
+		android:orientation="horizontal"
+		android:paddingStart="@dimen/se_margin_sheet"
+		android:paddingEnd="12dp">
+
+		<de.markusfisch.android.shadereditor.widget.FileNameView
+			android:id="@+id/readme_name"
+			android:layout_width="0dp"
+			android:layout_height="wrap_content"
+			android:layout_weight="1"
+			android:textAppearance="?attr/textAppearanceTitleLarge" />
+
+		<Button
+			android:id="@+id/readme_open_as_text"
+			style="?attr/borderlessButtonStyle"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:text="@string/open_as_text" />
+	</LinearLayout>
+
+	<!-- Shows once the page is scrolled. -->
+	<View
+		android:id="@+id/readme_divider"
+		android:layout_width="match_parent"
+		android:layout_height="1dp"
+		android:background="?attr/colorOutlineVariant"
+		android:visibility="invisible" />
+
+	<de.markusfisch.android.shadereditor.widget.MarkdownView
+		android:id="@+id/readme_page"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:clipToPadding="false"
+		android:paddingHorizontal="@dimen/se_margin_sheet"
+		android:paddingTop="12dp"
+		android:paddingBottom="@dimen/se_margin_sheet" />
+</LinearLayout>

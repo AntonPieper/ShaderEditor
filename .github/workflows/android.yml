@@ -88,6 +88,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          # Adds the debug app to Obtainium, which follows these pre-releases.
+          OBTAINIUM: "https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22de.markusfisch.android.shadereditor.debug%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FAntonPieper%2FShaderEditor%22%2C%22author%22%3A%22AntonPieper%22%2C%22name%22%3A%22ShaderEditor%20Debug%22%2C%22preferredApkIndex%22%3A0%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Atrue%2C%5C%22filterReleaseTitlesByRegEx%5C%22%3A%5C%22integration%2Fproject-mode%5C%22%2C%5C%22sortMethodChoice%5C%22%3A%5C%22date%5C%22%2C%5C%22releaseDateAsVersion%5C%22%3Atrue%2C%5C%22versionDetection%5C%22%3Afalse%7D%22%7D"
         run: |
           tag="latest-${GITHUB_REF_NAME//\//-}"
           gh release delete "$tag" --cleanup-tag --yes || true
@@ -95,4 +97,6 @@ jobs:
             --prerelease \
             --target "$GITHUB_SHA" \
             --title "Latest debug build of $GITHUB_REF_NAME" \
-            --notes "Debug build of $GITHUB_SHA. Installs next to the release app as \"Debug\"."
+            --notes "Debug build of $GITHUB_SHA. Installs next to the release app as \"Debug\".
+
+          Google Play Protect blocks apps that can read notifications when they are installed from a browser or a file manager. Install this one with [Obtainium]($OBTAINIUM) or adb."

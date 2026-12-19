@@ -35,6 +35,7 @@ public enum ShaderLanguage {
 			new Row(".slang", UNSUPPORTED),
 			new Row(".json", JSON),
 			new Row(".md", MARKDOWN),
+			new Row(".markdown", MARKDOWN),
 	};
 
 	/** The ending a new shader that runs or is a pass is named with. */

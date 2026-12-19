@@ -477,7 +477,6 @@ public final class OpenProject {
 			return;
 		}
 		persist(true);
-		keepHistories();
 		texts.sync(synced -> {
 		});
 		texts.release();
@@ -809,7 +808,6 @@ public final class OpenProject {
 	 */
 	public void flush(Runnable done) {
 		persist(true);
-		keepHistories();
 		texts.sync(synced -> {
 			unsynced = synced ? null : "the journal cannot be synced";
 			changed();
@@ -1700,6 +1698,11 @@ public final class OpenProject {
 		});
 	}
 
+	// Why a name is not renamed in the files at paths, or null.
+	public String refusesRename(List<ProjectPath> paths) {
+		return LibraryGuard.refusesRename(store, paths);
+	}
+
 	// Whether from, or a file it names, directly or not, is one of to.
 	private static boolean reaches(Map<ProjectPath, List<ProjectPath>> names,
 			ProjectPath from, Set<ProjectPath> to) {
@@ -2450,12 +2453,6 @@ public final class OpenProject {
 		}
 	}
 
-	private void keepHistories() {
-		for (FileRecord record : records.values()) {
-			keepHistory(record);
-		}
-	}
-
 	// With what it selects, when either changed since it was kept, so it is
 	// there when the file is opened again, also by another process.
 	private void keepHistory(FileRecord record) {
@@ -2531,17 +2528,21 @@ public final class OpenProject {
 			texts.forget(record.path, number);
 		}
 		FileRecord.Flush flush = record.flush(fence);
-		if (flush == null) {
-			return;
+		if (flush != null) {
+			texts.journal(record.path, flush, written -> {
+				record.acknowledge(flush, written);
+				if (!record.needed() &&
+						records.get(record.path) == record) {
+					records.remove(record.path);
+				}
+				trim();
+				changed();
+			});
 		}
-		texts.journal(record.path, flush, written -> {
-			record.acknowledge(flush, written);
-			if (!record.needed() && records.get(record.path) == record) {
-				records.remove(record.path);
-			}
-			trim();
-			changed();
-		});
+		// The history goes with the text, so undo survives the process
+		// being killed whenever the text does, also in front. After it:
+		// the text never waits for the history to be written.
+		keepHistory(record);
 	}
 
 	private void afterWorker(Runnable then) {

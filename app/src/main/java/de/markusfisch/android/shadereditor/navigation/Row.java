@@ -47,7 +47,7 @@ public record Row(String key, Kind kind, Picture picture, String name,
 		/** Creates something in the folder. */
 		NEW_HERE,
 		DELETE,
-		/** Removes it from Recent; its files stay. */
+		/** Removes it from Other places; its files stay. */
 		REMOVE
 	}
 
