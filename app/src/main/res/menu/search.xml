@@ -5,6 +5,6 @@
 		android:id="@+id/search"
 		android:icon="@drawable/ic_search"
 		android:title="@string/search"
-		material:showAsAction="ifRoom|collapseActionView"
+		material:showAsAction="always|collapseActionView"
 		material:actionViewClass="androidx.appcompat.widget.SearchView"/>
 </menu>

@@ -12,7 +12,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.view.MenuProvider;
 import androidx.fragment.app.Fragment;
-import androidx.lifecycle.Lifecycle;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.fragment.TextureViewFragment;
@@ -77,8 +76,16 @@ public class AddUniformActivity extends AbstractContentActivity {
 			@Override
 			public void onCreateMenu(@NonNull android.view.Menu menu,
 					@NonNull MenuInflater menuInflater) {
+				if (!isSearchable()) {
+					return;
+				}
 				SearchMenu.addSearchMenu(menu, menuInflater,
+						currentSearchQuery,
 						(value) -> {
+							// Making the menu again closes the field.
+							if (!isSearchable()) {
+								return;
+							}
 							currentSearchQuery = value;
 							onSearchListener.filter(value);
 						});
@@ -88,7 +95,9 @@ public class AddUniformActivity extends AbstractContentActivity {
 			public boolean onMenuItemSelected(@NonNull android.view.MenuItem menuItem) {
 				return false;
 			}
-		}, this, Lifecycle.State.RESUMED);
+		});
+		getSupportFragmentManager().addOnBackStackChangedListener(
+				this::invalidateMenu);
 
 		// Register the ActivityResultLaunchers
 		pickImageLauncher = registerForActivityResult(
@@ -129,6 +138,11 @@ public class AddUniformActivity extends AbstractContentActivity {
 	@Override
 	protected Fragment defaultFragment() {
 		return new UniformPagesFragment();
+	}
+
+	// The pages have something to search, what they open has not.
+	private boolean isSearchable() {
+		return getSupportFragmentManager().getBackStackEntryCount() == 0;
 	}
 
 	private void startActivityForIntent(Intent intent) {

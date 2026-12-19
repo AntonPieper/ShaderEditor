@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.widget;
 
 import android.view.Menu;
 import android.view.MenuInflater;
+import android.view.MenuItem;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -16,12 +17,20 @@ public class SearchMenu {
 		void filter(@Nullable String value);
 	}
 
+	// With a query the field is open and holds it, without the keyboard.
 	public static void addSearchMenu(@NonNull Menu menu,
 			@NonNull MenuInflater inflater,
+			@Nullable String query,
 			@NonNull OnSearchListener onSearchListener) {
 		inflater.inflate(R.menu.search, menu);
+		MenuItem item = menu.findItem(R.id.search);
 		SearchView searchView =
-				(SearchView) Objects.requireNonNull(menu.findItem(R.id.search).getActionView());
+				(SearchView) Objects.requireNonNull(item.getActionView());
+		if (query != null && !query.isEmpty()) {
+			item.expandActionView();
+			searchView.setQuery(query, false);
+			searchView.clearFocus();
+		}
 		searchView.setOnQueryTextListener(new SearchView.OnQueryTextListener() {
 			@Override
 			public boolean onQueryTextChange(String newText) {
