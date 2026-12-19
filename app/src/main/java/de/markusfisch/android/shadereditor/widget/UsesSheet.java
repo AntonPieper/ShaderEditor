@@ -274,6 +274,10 @@ public final class UsesSheet {
 
 	@NonNull
 	public State state() {
+		if (restoring != null) {
+			// Rotated again before the places landed.
+			return restoring;
+		}
 		return new State(adapter.renaming, renameFirst,
 				name.getText().toString(),
 				name.getSelectionStart(), name.getSelectionEnd(),
