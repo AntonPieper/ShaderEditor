@@ -1023,7 +1023,8 @@ public final class ShaderTree {
 		int name = piece.names.a[i] + 1;
 		boolean array = piece.tokens.symbol[word + 1] == Words.LEFT_BRACKET || name <
 				piece.tokens.size && piece.tokens.symbol[name] == Words.LEFT_BRACKET;
-		return word < 0 ? null : piece.spelling(word) + (array ? "[]" : "");
+		return word < 0 ? null : array ? piece.spelling(word) + "[]"
+				: piece.spelling(word);
 	}
 
 	/**

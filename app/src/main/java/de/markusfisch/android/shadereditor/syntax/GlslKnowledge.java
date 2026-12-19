@@ -6,6 +6,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.tree.ShaderTree;
 
@@ -18,6 +19,11 @@ public final class GlslKnowledge implements Knowledge {
 	// The most characters of a detail and of a comment.
 	private static final int MAX_DETAIL = 240;
 	private static final int MAX_DOCUMENTATION = 1000;
+	// Used for every declaration: compiled once.
+	private static final Pattern NO_WORD = Pattern.compile("[^A-Za-z0-9_]+");
+	private static final Pattern COMMENT_START = Pattern.compile(
+			"^(//|/\\*)?[*/!]*");
+	private static final Pattern COMMENT_END = Pattern.compile("(\\*/|\\\\)$");
 
 	private final ShaderTree tree;
 	private final String text;
@@ -72,6 +78,9 @@ public final class GlslKnowledge implements Knowledge {
 			seen[2 * i] = range != null ? range[0] : 0;
 			seen[2 * i + 1] = range != null ? range[1] : 0;
 		}
+		// Not needed any more, and the most heap is needed next.
+		reader.drafts.clear();
+		reader.seen.clear();
 		// What names mean is read when first asked for: here, off the
 		// main thread.
 		for (Symbol symbol : symbols) {
@@ -237,8 +246,9 @@ public final class GlslKnowledge implements Knowledge {
 
 		Symbol symbol() {
 			return new Symbol(name, kind, detail, documentation, null, start,
-					start + name.length(), from, to,
-					Collections.unmodifiableList(parts), type);
+					start + name.length(), from, to, parts.isEmpty()
+					? Collections.emptyList()
+					: Collections.unmodifiableList(parts), type);
 		}
 	}
 
@@ -477,7 +487,7 @@ public final class GlslKnowledge implements Knowledge {
 
 		// What the qualifiers in head make of a variable.
 		private static Kind kind(String head) {
-			List<String> words = Arrays.asList(head.split("[^A-Za-z0-9_]+"));
+			List<String> words = Arrays.asList(NO_WORD.split(head));
 			return words.contains("uniform") ? Kind.UNIFORM
 					: words.contains("const") ? Kind.CONSTANT : Kind.VARIABLE;
 		}
@@ -569,8 +579,8 @@ public final class GlslKnowledge implements Knowledge {
 			for (String line : text.substring(from, to).split("\n")) {
 				// Without "//", "/*", "/**", "///", "//!", the "*" that
 				// leads a line, and the "*/" or "\\" that ends it.
-				line = line.trim().replaceFirst("^(//|/\\*)?[*/!]*", "")
-						.replaceFirst("(\\*/|\\\\)$", "").trim();
+				line = COMMENT_START.matcher(line.trim()).replaceFirst("");
+				line = COMMENT_END.matcher(line).replaceFirst("").trim();
 				if (!line.isEmpty() && out.length() < MAX_DOCUMENTATION) {
 					out.append(out.length() > 0 ? " " : "").append(line, 0,
 							Math.min(line.length(), MAX_DOCUMENTATION - out.length()));
