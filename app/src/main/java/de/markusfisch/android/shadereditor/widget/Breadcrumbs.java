@@ -26,7 +26,8 @@ import de.markusfisch.android.shadereditor.navigation.Level;
  * scrolls sideways and starts at its end. A tap on a part goes to its
  * level; the last part is the level shown, a heading and no button.
  * A long name is cut in its middle ({@link FileNameView}): the level
- * shown takes the whole row at most, a level above it half.
+ * shown leaves a quarter of the row to the way up, a level above it
+ * takes half of it.
  */
 public class Breadcrumbs extends HorizontalScrollView {
 	/** Goes to the level of a part. */
@@ -101,7 +102,8 @@ public class Breadcrumbs extends HorizontalScrollView {
 			int last = row.getChildCount() - 1;
 			for (int i = 0; i <= last; ++i) {
 				if (row.getChildAt(i) instanceof FileNameView part) {
-					int most = i == last ? room : room / 2;
+					int most = i < last ? room / 2
+							: last > 0 ? room * 3 / 4 : room;
 					if (part.getMaxWidth() != most) {
 						part.setMaxWidth(most);
 					}
