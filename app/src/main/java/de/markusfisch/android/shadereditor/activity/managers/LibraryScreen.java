@@ -4,14 +4,16 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.Parcelable;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.TextView;
-import androidx.annotation.NonNull;
 import androidx.activity.OnBackPressedCallback;
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.os.BundleCompat;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 import org.jetbrains.annotations.Contract;
@@ -73,6 +75,11 @@ public final class LibraryScreen implements ShaderScreen {
 	private boolean destroyed;
 
 	private static final String OPEN = "open";
+	private static final String PAGE_BACK = "page_back";
+	private static final String PAGE_KEY = "page_key";
+	private static final String PAGE_PATH = "page_path";
+	private static final String PAGE_SINGLE = "page_single";
+	private static final String PAGE_STATE = "page_state";
 	private static final String ASKS_IMPORT = "asks_shadertoy_import";
 	private static final String PASSES_OPEN = "passes_open";
 	private static final String PASS_SHOWN = "pass_shown";
@@ -120,6 +127,12 @@ public final class LibraryScreen implements ShaderScreen {
 	// database.
 	@Nullable
 	private OpenState restored;
+	// The pages a link was followed from: a README in its sheet, as the
+	// drawer keeps it, or a page in the editor, by the keys above.
+	private final Back<Bundle> back = new Back<>();
+	// Where the page gone back to was read, once its file is open.
+	@Nullable
+	private Parcelable pageState;
 	// What the passes sheet showed, until the file it showed is back.
 	private record PassesLeft(boolean open, @Nullable ProjectPath pass) {
 	}
@@ -417,6 +430,8 @@ public final class LibraryScreen implements ShaderScreen {
 		// stands in for it.
 		open = nothing(OpenState.Kind.STARTING);
 		shaderManager.setOnShownListener(() -> {
+			back.opened();
+			host.canGoBack(!back.isEmpty());
 			files.leave();
 			open = shaderManager;
 			forgetHeldMessage();
@@ -470,6 +485,9 @@ public final class LibraryScreen implements ShaderScreen {
 	public void onRestoreInstanceState(@NonNull Bundle state) {
 		shaderManager.restorePendingImport(state);
 		if (restored != null && restored.isFile()) {
+			back.restore(BundleCompat.getParcelableArrayList(state,
+					PAGE_BACK, Bundle.class));
+			host.canGoBack(!back.isEmpty());
 			files.restore(restored);
 		} else if (restored != null &&
 				restored.kind() == OpenState.Kind.NOT_MOVED) {
@@ -502,6 +520,8 @@ public final class LibraryScreen implements ShaderScreen {
 		// what shows is kept.
 		leaveTuning();
 		state.putString(OPEN, openState().encode());
+		state.putParcelableArrayList(PAGE_BACK,
+				new ArrayList<>(back.pages()));
 		state.putBoolean(ASKS_IMPORT, importQuestion != null);
 		// What still waits for its file is kept as it is.
 		var left = passesLeft != null
@@ -1290,10 +1310,54 @@ public final class LibraryScreen implements ShaderScreen {
 	// As a tap on its row does.
 	private void openFile(@NonNull String key, @NonNull ProjectPath path,
 			boolean single) {
+		openFile(key, path, single, null);
+	}
+
+	// from: the page of the link it follows.
+	private void openFile(@NonNull String key, @NonNull ProjectPath path,
+			boolean single, @Nullable Bundle from) {
+		back.cancel();
+		if (from != null) {
+			back.follow(from);
+		}
 		if (ShaderEditorApp.preferences.autoSave()) {
 			open.save(false);
 		}
 		files.open(key, path, single);
+	}
+
+	// A file was opened: the way back is kept only by a link or by going
+	// back.
+	private void opened() {
+		back.opened();
+		host.canGoBack(!back.isEmpty());
+		if (pageState != null) {
+			editorFragment.restorePage(pageState);
+			pageState = null;
+		}
+	}
+
+	@Override
+	public void goBack() {
+		Bundle page = back.pop();
+		host.canGoBack(!back.isEmpty());
+		String key = page != null ? page.getString(PAGE_KEY) : null;
+		if (page == null) {
+			return;
+		} else if (key == null) {
+			drawer.readAgain(page);
+			return;
+		}
+		String path = page.getString(PAGE_PATH, "");
+		// The page shows again, not the code, where it was read.
+		eye.restore(key + "/" + path);
+		pageState = BundleCompat.getParcelable(page, PAGE_STATE,
+				Parcelable.class);
+		if (ShaderEditorApp.preferences.autoSave()) {
+			open.save(false);
+		}
+		files.open(key, ProjectPath.parse(path).value(),
+				page.getBoolean(PAGE_SINGLE));
 	}
 
 	@NonNull
@@ -1305,6 +1369,11 @@ public final class LibraryScreen implements ShaderScreen {
 							@NonNull ProjectPath path, boolean single) {
 						openFile(key, path, single);
 						return true;
+					}
+
+					@Override
+					public void onFollowing(@NonNull Bundle readme) {
+						back.follow(readme);
 					}
 
 					@Override
@@ -1425,6 +1494,11 @@ public final class LibraryScreen implements ShaderScreen {
 			}
 
 			@Override
+			public void onOpened() {
+				opened();
+			}
+
+			@Override
 			public void onChanged() {
 				links.changed();
 				showRunning();
@@ -1444,6 +1518,8 @@ public final class LibraryScreen implements ShaderScreen {
 
 			@Override
 			public void onFailed(@NonNull String message) {
+				back.cancel();
+				pageState = null;
 				Message.show(activity, message);
 			}
 
@@ -1602,15 +1678,21 @@ public final class LibraryScreen implements ShaderScreen {
 				file.getProject(), file.getPath(), new MarkdownPage.Host() {
 					@Override
 					public void open(@NonNull ProjectPath path) {
+						Bundle from = new Bundle();
+						from.putString(PAGE_KEY, key);
+						from.putString(PAGE_PATH, file.getPath().toString());
+						from.putBoolean(PAGE_SINGLE, file.isSingle());
+						from.putParcelable(PAGE_STATE,
+								editorFragment.pageState());
 						if (FileKind.hint(path.toString(), null) ==
 								FileKind.PICTURE) {
 							drawer.showImage(path);
 						} else if (!file.isSingle()) {
 							drawer.enterFolder(key, file.getProject().files(),
 									path, () -> open == file,
-									() -> openFile(key, path, false));
+									() -> openFile(key, path, false, from));
 						} else {
-							openFile(key, path, true);
+							openFile(key, path, true, from);
 						}
 					}
 

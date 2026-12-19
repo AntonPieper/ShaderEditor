@@ -82,7 +82,7 @@ Each is followed by its reason. They are numbered because the comparison refers 
 6. **What runs and what is edited can both be read without opening anything**, and every mark is an icon with a spoken text, not a colour. Reason: story 6 and 7, UX 9.
 7. **A folder is shown as it is, one level per look.** Its own `README.md` may give it headings, order and lines; nothing is hidden. Nothing is scanned or guessed (SPEC 1, UX 3). What the app knows by itself (what runs, what is unsaved, where the errors are, what was open last) comes from memory and is there at once, before storage answers.
 8. **An action lives on its object.** On a file: long press. On the file in the editor: the toolbar menu. On the list: the drawer. A fixed menu of actions that apply "sometimes" was one of the first attempt's patch sites.
-9. **Back closes the thing on top (keyboard, sheet, search, drawer) and then leaves the app. It never changes the file.** Unsaved text is always kept, so leaving never asks.
+9. **Back closes the thing on top (keyboard, sheet, search, drawer) and then leaves the app. It never changes the file, except after a link in a Markdown page: then it shows that page again, page by page.** Unsaved text is always kept, so leaving never asks.
 10. **The same thing on every width.** A wide screen keeps the column open; it does not get a different design.
 11. **What is temporary is fenced in.** Database shaders appear as the folder "Shaders" through one list source and one adapter for "what is open". Removing the database later deletes those two and changes no screen.
 
@@ -309,7 +309,7 @@ When the storage's session cannot be kept, as on a full disk, the top lists none
 | Tap | a file the running shader uses | Opens it in the editor; the shader keeps running. The drawer closes |
 | Tap | another file that can run (it defines `main`) | Opens it and runs it; it becomes the folder's running shader (SPEC 1, rule 1). The drawer closes |
 | Tap | another text file | Opens it; the shader keeps running |
-| Tap | a folder's `README.md`, or **Read the README** | Its rendered page in a sheet over the drawer, its text as it is in the editor, unsaved changes too. **Open as text** opens it in the editor. A link to a file opens that file as a tap on its row does; a link to a folder only says that it cannot be opened. The sheet stays over a rotation and the end of the process, where it was scrolled to. Other Markdown files open as text |
+| Tap | a folder's `README.md`, or **Read the README** | Its rendered page in a sheet over the drawer, its text as it is in the editor, unsaved changes too. **Open as text** opens it in the editor. A link to a file opens that file as a tap on its row does; a link to a folder goes into that folder in the drawer. Back after a link to a file shows the page again, in its sheet over the drawer too. The sheet stays over a rotation and the end of the process, where it was scrolled to. Other Markdown files open as text |
 | Tap | an image | A sheet with the image, its size, and **Insert as texture** (`r-23`) |
 | Tap | a file the editor cannot open | Nothing; the row is dimmed and says "cannot be opened here" |
 | Long press | a file or folder row | Its menu (6.6). Also offered to TalkBack as actions of the row and to a keyboard by the menu key |
@@ -742,8 +742,8 @@ The owner took every open decision as recommended (option a in each):
 | D1 | What a tap on a file does to what runs | Runs it, unless the running shader already uses it or it has no `main` |
 | D2 | What entering a folder does | Shows it, with the shader that ran there last as the first row; nothing starts running by entering |
 | D3 | Where the frame rate goes | Into the quality control; the toolbar's second line names what runs and the folder |
-| D4 | A faster way back to the previous file | None in the first version: two taps through Running. Changed on 2026-11-15: after **Open** from a line that names a file, or **Open file** in Look up's sheet, a key "‹ main.frag" stands in front of the extra keys of the file opened; one tap returns to the line Open was tapped on, once. It goes when it is used or another file is shown. Android's Back still never changes the file (principle 9); with the extra keys hidden, Running is the way back, as before |
-| D5 | What Back does | Closes what is on top, then leaves the app |
+| D4 | A faster way back to the previous file | None in the first version: two taps through Running. Changed on 2026-11-15: after **Open** from a line that names a file, or **Open file** in Look up's sheet, a key "‹ main.frag" stands in front of the extra keys of the file opened; one tap returns to the line Open was tapped on, once. It goes when it is used or another file is shown. Android's Back never changes the file here (principle 9; after a link in a Markdown page it shows the page again); with the extra keys hidden, Running is the way back, as before |
+| D5 | What Back does | Closes what is on top, then shows the Markdown page a followed link came from, where it was read, page by page; then leaves the app |
 | D6 | Where Examples is reached | A folder at the top of the drawer, plus the menu entry as a shortcut |
 | D7 | Wide screens | The drawer stays open from 840 dp |
 | D8 | Library rows | A list with a 40 dp picture, name and date |

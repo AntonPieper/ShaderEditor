@@ -57,8 +57,9 @@ public final class ReadmeSheet {
 
 			@Override
 			public void open(@NonNull String path) {
-				dialog.dismiss();
+				// Saved while it shows, by the one that follows the link.
 				files.open(path);
+				dialog.dismiss();
 			}
 		};
 		((FileNameView) view.findViewById(R.id.readme_name)).setName(name);
