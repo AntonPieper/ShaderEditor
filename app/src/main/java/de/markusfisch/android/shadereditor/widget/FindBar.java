@@ -284,18 +284,13 @@ public class FindBar extends LinearLayout {
 				? replacement
 				: field;
 		open(code, toolbar, state.getString(QUERY, ""), typing);
-		// Open's fade already shows the keyboard for typing.
 		if (state.getBoolean(REPLACING)) {
-			startReplacing();
+			showReplace();
 		}
 	}
 
+	// Typing stays where it is.
 	public void showReplace() {
-		startReplacing();
-		post(() -> SoftKeyboard.show(getContext(), replacement));
-	}
-
-	private void startReplacing() {
 		if (state.open() && !state.replacing()) {
 			set(new State(true, true, state.query(), state.matches(),
 					state.current()));
