@@ -26,7 +26,7 @@ import de.markusfisch.android.shadereditor.project.ProjectSessions;
  * The top level: the library, the examples, and the folders and files
  * opened before.
  */
-final class FoldersSource implements Source {
+final class StorageRoot implements Source {
 	interface Remover {
 		/** Asks whether to remove what was opened before from Recent. */
 		void remove(@NonNull String key, @NonNull String name);
@@ -53,7 +53,7 @@ final class FoldersSource implements Source {
 	@Nullable
 	private String examplesFailed;
 
-	FoldersSource(@NonNull Context context, @NonNull Remover remover) {
+	StorageRoot(@NonNull Context context, @NonNull Remover remover) {
 		this.context = context;
 		this.remover = remover;
 	}

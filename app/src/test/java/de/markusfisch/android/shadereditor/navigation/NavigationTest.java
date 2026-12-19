@@ -114,15 +114,15 @@ public class NavigationTest {
 		Item.Place open = new Item.Place(LIBRARY, "a");
 		List<Item> items = Item.of(listing(new Listing.Section(null,
 						List.of(folder("library", "Shaders")))),
-				Level.FOLDERS, open, open, Set.of());
+				Level.TOP, open, open, Set.of());
 		assertTrue(items.get(0).selected());
 		assertEquals(Tap.ENTER, items.get(0).tap());
 	}
 
 	@Test
 	public void levelsKnowWhatIsAboveThem() {
-		assertTrue(LIBRARY.isBelow(Level.FOLDERS));
-		assertFalse(Level.FOLDERS.isBelow(LIBRARY));
+		assertTrue(LIBRARY.isBelow(Level.TOP));
+		assertFalse(Level.TOP.isBelow(LIBRARY));
 		assertFalse(Level.root("examples").isBelow(LIBRARY));
 	}
 

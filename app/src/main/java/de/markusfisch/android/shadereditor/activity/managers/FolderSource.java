@@ -114,7 +114,7 @@ final class FolderSource {
 	private final Executor listings;
 	private final Handler handler;
 	private final String key;
-	private final FoldersSource folders;
+	private final StorageRoot folders;
 	private final Runnable changed;
 	// What its listings say, in the user's language.
 	private final FolderListing.Words words;
@@ -160,7 +160,7 @@ final class FolderSource {
 	 */
 	FolderSource(@NonNull Context context, @NonNull ProjectHolds holds,
 			@NonNull Executor listings, @NonNull Handler handler,
-			@NonNull String key, @NonNull FoldersSource folders,
+			@NonNull String key, @NonNull StorageRoot folders,
 			@NonNull Opener opener, @NonNull Actor actor,
 			@NonNull Looks looks, @NonNull Runnable changed) {
 		this.looks = looks;

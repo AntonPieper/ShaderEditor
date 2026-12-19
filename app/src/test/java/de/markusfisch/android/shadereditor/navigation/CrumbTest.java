@@ -9,15 +9,15 @@ import java.util.List;
 public class CrumbTest {
 	@Test
 	public void theTopIsOnePart() {
-		assertEquals(List.of(new Crumb("Folders", Level.FOLDERS)),
-				Crumb.path(Level.FOLDERS, "Folders", null));
+		assertEquals(List.of(new Crumb("Folders", Level.TOP)),
+				Crumb.path(Level.TOP, "Folders", null));
 	}
 
 	@Test
 	public void aRootComesAfterTheTopUnderItsName() {
 		Level sketches = Level.root("a1");
 		assertEquals(List.of(
-						new Crumb("Folders", Level.FOLDERS),
+						new Crumb("Folders", Level.TOP),
 						new Crumb("Sketches", sketches)),
 				Crumb.path(sketches, "Folders", "Sketches"));
 	}
@@ -26,7 +26,7 @@ public class CrumbTest {
 	public void aFolderInARootIsNamedByItsOwnName() {
 		Level aurora = Level.root("library").enter("Aurora");
 		assertEquals(List.of(
-						new Crumb("Folders", Level.FOLDERS),
+						new Crumb("Folders", Level.TOP),
 						new Crumb("Shaders", Level.root("library")),
 						new Crumb("Aurora", aurora)),
 				Crumb.path(aurora, "Folders", "Shaders"));
@@ -39,7 +39,7 @@ public class CrumbTest {
 		List<Crumb> path = Crumb.path(deep, "Folders", "Sketches");
 		assertEquals(List.of("Folders", "Sketches", "noise", "lib", "old"),
 				path.stream().map(Crumb::name).toList());
-		assertEquals(List.of(Level.FOLDERS, root, root.enter("noise"),
+		assertEquals(List.of(Level.TOP, root, root.enter("noise"),
 						root.enter("noise").enter("lib"), deep),
 				path.stream().map(Crumb::level).toList());
 	}
@@ -48,7 +48,7 @@ public class CrumbTest {
 	public void aSingleFileIsTheRootOfItsLevel() {
 		Level file = Level.root("f9");
 		assertEquals(List.of(
-						new Crumb("Folders", Level.FOLDERS),
+						new Crumb("Folders", Level.TOP),
 						new Crumb("dunes.frag", file)),
 				Crumb.path(file, "Folders", "dunes.frag"));
 	}

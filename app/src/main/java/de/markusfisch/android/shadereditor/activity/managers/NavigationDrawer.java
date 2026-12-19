@@ -136,7 +136,7 @@ public class NavigationDrawer implements ShaderList {
 	private final View lists;
 	private final MaterialButton newButton;
 	private final View openButton;
-	private final FoldersSource folders;
+	private final StorageRoot folders;
 	private final Projects projects;
 	private final ProjectHolds holds;
 	private final ActivityResultLauncher<Intent> pickFolder;
@@ -162,7 +162,7 @@ public class NavigationDrawer implements ShaderList {
 	// The list in view and the one the next level slides in with.
 	private RecyclerView list;
 	private RecyclerView nextList;
-	private Level level = Level.FOLDERS;
+	private Level level = Level.TOP;
 	private Listing listing;
 	// The file in the editor, the file that runs and the files it uses.
 	private Item.Place open;
@@ -207,8 +207,8 @@ public class NavigationDrawer implements ShaderList {
 		imageFaces = new ImageFaces(activity, holds.projects().sessions());
 		libraryRoot = new LibraryRoot(activity, executor, handler,
 				this::refreshLibraryRoot);
-		folders = new FoldersSource(activity, this::remove);
-		sources.put(Level.FOLDERS, folders);
+		folders = new StorageRoot(activity, this::remove);
+		sources.put(Level.TOP, folders);
 		this.holds = holds;
 		projects = holds.projects();
 		projects.examples(activity.getString(R.string.load_sample), key -> {
@@ -469,7 +469,7 @@ public class NavigationDrawer implements ShaderList {
 			go(Level.root(examplesKey));
 		} else {
 			// The top level, whose Examples row says what it waits for.
-			go(Level.FOLDERS);
+			go(Level.TOP);
 			if (examplesFailed != null) {
 				tell(examplesFailed);
 			}
@@ -543,7 +543,7 @@ public class NavigationDrawer implements ShaderList {
 		setOpen(null);
 		running = null;
 		used = Collections.emptySet();
-		go(Level.FOLDERS);
+		go(Level.TOP);
 	}
 
 	/**
@@ -804,7 +804,7 @@ public class NavigationDrawer implements ShaderList {
 					folders.setLibrary(library, shaders);
 					folders.setExamples(examples, exampleShaders);
 					folders.setPictures(pictures);
-					if (level.equals(Level.FOLDERS)) {
+					if (level.equals(Level.TOP)) {
 						refresh();
 					}
 				});
@@ -1101,7 +1101,7 @@ public class NavigationDrawer implements ShaderList {
 	private void removeNow(@NonNull String key) {
 		// Nothing of it may stay open, or its session would stay too.
 		if (key.equals(level.key())) {
-			go(Level.FOLDERS);
+			go(Level.TOP);
 		}
 		projects.remove(key, removed -> {
 			folders.setLost(key, false);
@@ -1162,7 +1162,7 @@ public class NavigationDrawer implements ShaderList {
 		if (open != null) {
 			return open.level();
 		}
-		return libraryKey != null ? Level.root(libraryKey) : Level.FOLDERS;
+		return libraryKey != null ? Level.root(libraryKey) : Level.TOP;
 	}
 
 	private void giveBackFocus() {
@@ -1185,7 +1185,7 @@ public class NavigationDrawer implements ShaderList {
 	// replaces it.
 	private void go(@NonNull Level to) {
 		int direction = to.isBelow(level) ? 1 : level.isBelow(to) ? -1 : 0;
-		if (to.equals(Level.FOLDERS) && !level.equals(to)) {
+		if (to.equals(Level.TOP) && !level.equals(to)) {
 			// Its counts are what storage has, as a folder's rows are:
 			// files may have gone, here or elsewhere, since they were
 			// read.
