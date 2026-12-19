@@ -151,9 +151,9 @@ public final class Library {
 	// nothing is written to it before a redo begun is finished.
 	PictureStore store(Relocation relocation) {
 		return new PictureStore(state(), this::settled,
-				() -> enter(relocation), List.of(move -> new LibrarySettings(
-				new File(state(), "settings"), null, this::settled)
-				.follow(move), Previews.follower(state(), this::settled)));
+				() -> enter(relocation), List.of(new LibrarySettings(
+				new File(state(), "settings"), null, this::settled),
+				Previews.follower(state(), this::settled)));
 	}
 
 	/**

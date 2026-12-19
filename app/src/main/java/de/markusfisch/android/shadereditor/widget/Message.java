@@ -12,14 +12,38 @@ import androidx.annotation.StringRes;
 
 import com.google.android.material.snackbar.Snackbar;
 
+import java.lang.ref.WeakReference;
+
 import de.markusfisch.android.shadereditor.R;
 
 /**
  * Reports the result of what the user did in a screen of the app: a
- * snackbar at the bottom, above the extra keys or the navigation bar.
+ * snackbar at the bottom, above the drawer's buttons, the extra keys
+ * or the navigation bar.
+ * One that is {@link #hold held} is replaced by no other until the user
+ * does something: what comes by itself before that is not told.
  */
 public final class Message {
+	// Weakly, as what its action holds is to go with it.
+	private static WeakReference<Snackbar> held = new WeakReference<>(null);
+
 	private Message() {
+	}
+
+	/** Show bar, and no other by itself until it goes or the user acts. */
+	public static void hold(@NonNull Snackbar bar) {
+		held = new WeakReference<>(bar);
+		bar.show();
+	}
+
+	public static boolean isHeld() {
+		Snackbar bar = held.get();
+		return bar != null && bar.isShownOrQueued();
+	}
+
+	/** The user did something: what follows may answer that. */
+	public static void letGo() {
+		held.clear();
 	}
 
 	public static void show(@NonNull Activity activity, @StringRes int text) {
@@ -28,13 +52,17 @@ public final class Message {
 
 	public static void show(@NonNull Activity activity,
 			@NonNull CharSequence text) {
-		make(activity, text, Snackbar.LENGTH_LONG).show();
+		if (!isHeld()) {
+			make(activity, text, Snackbar.LENGTH_LONG).show();
+		}
 	}
 
 	// In the screen view is in.
 	public static void show(@NonNull View view, @StringRes int text) {
-		make(view, view.getResources().getText(text), Snackbar.LENGTH_LONG)
-				.show();
+		if (!isHeld()) {
+			make(view, view.getResources().getText(text),
+					Snackbar.LENGTH_LONG).show();
+		}
 	}
 
 	@NonNull
@@ -82,7 +110,11 @@ public final class Message {
 
 	@NonNull
 	private static View root(@NonNull Activity activity) {
-		View root = activity.findViewById(R.id.main_coordinator);
+		// The open drawer lies over the screen, the message over both.
+		View bar = activity.findViewById(R.id.navigation_bar);
+		View root = activity.findViewById(bar != null && bar.isShown()
+				? android.R.id.content
+				: R.id.main_coordinator);
 		if (root == null) {
 			root = activity.findViewById(R.id.content_frame);
 		}
@@ -95,6 +127,11 @@ public final class Message {
 	// a message is above both; the extra keys are above that strip.
 	@Nullable
 	private static View anchor(@NonNull Activity activity) {
+		// New and Open of the drawer, while they are to be seen.
+		View bar = activity.findViewById(R.id.navigation_bar);
+		if (bar != null && bar.isShown()) {
+			return bar;
+		}
 		View keys = activity.findViewById(R.id.extra_keys);
 		if (keys != null && keys.getVisibility() == View.VISIBLE) {
 			return keys;

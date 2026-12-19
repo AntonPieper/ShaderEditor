@@ -116,6 +116,9 @@ public class NavigationDrawer implements ShaderList {
 		boolean onOpenFile(@NonNull String key, @NonNull ProjectPath path,
 				boolean single, @Nullable Bundle from);
 
+		/** Show the file at path of key; what runs stays. */
+		void onShowFile(@NonNull String key, @NonNull ProjectPath path);
+
 		/** Open the shader of the database with id, which was not moved. */
 		void onOpenShader(long id);
 
@@ -123,6 +126,7 @@ public class NavigationDrawer implements ShaderList {
 		void onOpening();
 	}
 
+	private static final int UNDO_MILLIS = 10000;
 	private static final String STATE = "navigation_drawer";
 	private static final String NEW = "new";
 	private static final String NEW_IN = "new_in";
@@ -245,7 +249,7 @@ public class NavigationDrawer implements ShaderList {
 						LibraryBackup.importFile(activity, data.getData());
 					}
 				});
-		folderActions = new FolderActions(activity, projects,
+		folderActions = new FolderActions(activity, holds,
 				new FolderActions.Host() {
 					@Override
 					public void open(@NonNull String key,
@@ -269,8 +273,15 @@ public class NavigationDrawer implements ShaderList {
 					}
 
 					@Override
-					public void tell(@NonNull String message) {
-						NavigationDrawer.this.tell(message);
+					public void show(@NonNull String key,
+							@NonNull ProjectPath path) {
+						host.onShowFile(key, path);
+					}
+
+					@Override
+					public void tell(@NonNull String message,
+							@Nullable Runnable undo) {
+						NavigationDrawer.this.tell(message, undo);
 					}
 				});
 		imageSheets = new ImageSheets(activity, host, folderActions,
@@ -638,6 +649,12 @@ public class NavigationDrawer implements ShaderList {
 		if (Readme.is(path.getFileName())) {
 			reread(key, path);
 		}
+	}
+
+	/** Ask whether to delete the file at path, as its row does. */
+	public void delete(@NonNull String key, @NonNull OpenProject project,
+			@NonNull ProjectPath path) {
+		folderActions.delete(key, project, path, path.getFileName(), false);
 	}
 
 	/** Undo was asked of a step of link, an action of the drawer's. */
@@ -1566,9 +1583,17 @@ public class NavigationDrawer implements ShaderList {
 		MenuItemCompat.setIconTintList(item, ColorStateList.valueOf(error));
 	}
 
-	// Over the drawer, which would hide the bottom bar.
 	private void tell(@NonNull String message) {
-		Snackbar.make(drawer, message, Snackbar.LENGTH_LONG).show();
+		tell(message, null);
+	}
+
+	private void tell(@NonNull String message, @Nullable Runnable undo) {
+		if (undo != null) {
+			Message.hold(Message.make(activity, message, UNDO_MILLIS)
+					.setAction(R.string.undo, v -> undo.run()));
+		} else {
+			Message.show(activity, message);
+		}
 	}
 
 	// As far as needed to show the selected row, with its heading when

@@ -4464,9 +4464,9 @@ public class OpenProjectTest {
 		OpenProject.Moved deleted = await(done -> project.delete(a,
 				((OpenProject.Unsaved) stale).texts(), done));
 
-		assertEquals(new OpenProject.Deleted(a), deleted);
-		assertEquals(List.of(new OpenProject.Event(1, deleted)),
-				project.events(0));
+		assertEquals(a, ((OpenProject.Deleted) deleted).path());
+		assertEquals(List.of(new OpenProject.Event(1,
+				new OpenProject.Deleted(a, null))), project.events(0));
 		assertFalse(new File(root, "a.glsl").exists());
 		assertNull(project.document(a));
 		assertNull(project.shown());
@@ -4511,7 +4511,7 @@ public class OpenProjectTest {
 		// A file without unsaved text needs no asking.
 		OpenProject.Moved one = await(done -> project.delete(clean,
 				Map.of(), done));
-		assertEquals(new OpenProject.Deleted(clean), one);
+		assertEquals(clean, ((OpenProject.Deleted) one).path());
 		assertNull(project.document(clean));
 		assertTrue(heard.contains(1));
 		assertFalse(new File(root, "lib/clean.glsl").exists());
@@ -4556,7 +4556,7 @@ public class OpenProjectTest {
 		OpenProject.Moved deleted = await(done -> project.delete(a,
 				((OpenProject.Unsaved) asked).texts(), done));
 
-		assertEquals(new OpenProject.Deleted(a), deleted);
+		assertEquals(new OpenProject.Deleted(a, null), deleted);
 		assertTrue(project.unsaved().isEmpty());
 		assertTrue(project.conflicts().isEmpty());
 		assertTrue(kept().isEmpty());
@@ -4586,6 +4586,309 @@ public class OpenProjectTest {
 		flush(project);
 		assertEquals("mine still", journaled("a.glsl"));
 		assertNull(new ProjectSessions(sessionsDir).journal(id).note());
+	}
+
+	// With its bytes, not its text; with its steps and its caret; and
+	// nothing else that is open is touched.
+	@Test
+	public void aDeletedFileComesBackAsItWas() throws IOException {
+		byte[] bytes = "\ufefffloat a;\r\nfloat b;\n\n".getBytes(
+				StandardCharsets.UTF_8);
+		Files.write(new File(root, "a.glsl").toPath(), bytes);
+		OpenProject project = open();
+		ProjectPath a = path("a.glsl");
+		Document other = document(project, "b.glsl", "b");
+		edit(project, other, "b, unsaved");
+		Document document = shown(project, "a.glsl");
+		Document.Selection caret = new Document.Selection(3, 5);
+		document.select(3, 5);
+
+		OpenProject.Undo undo = deleted(project, a);
+		assertFalse(new File(root, "a.glsl").exists());
+		assertTrue(undo.shown());
+		assertEquals(new OpenProject.Restored(a),
+				restored(project, undo));
+
+		assertArrayEquals(bytes, Files.readAllBytes(
+				new File(root, "a.glsl").toPath()));
+		assertEquals(new OpenProject.Event(2, new OpenProject.Restored(a)),
+				project.events(1).get(0));
+		assertEquals(caret, shown(project, "a.glsl").selection());
+		assertEquals("b, unsaved", other.text().toString());
+		assertEquals(Set.of(path("b.glsl")), project.unsaved());
+		assertEquals("b", read("b.glsl"));
+
+		// Typed, saved, deleted and put back: the typing can be undone.
+		edit(project, "a.glsl", "typed");
+		assertTrue(save(project, true).get(a) instanceof Saved);
+		OpenProject.Undo again = deleted(project, a);
+		restored(project, again);
+		Document reopened = shown(project, "a.glsl");
+		assertFalse(reopened.isModified());
+		reopened.undo();
+		assertEquals("float a;\nfloat b;\n\n", reopened.text().toString());
+	}
+
+	@Test
+	public void aNameTakenMeanwhileIsNotWrittenOver() throws IOException {
+		write("a.glsl", "stored");
+		write("main.frag", SHADER);
+		OpenProject project = open();
+		ProjectPath a = path("a.glsl");
+		project.runThisFile(a);
+		OpenProject.Undo undo = deleted(project, a);
+		write("a.glsl", "another");
+
+		OpenProject.Moved refused = restored(project, undo);
+
+		assertTrue(refused instanceof OpenProject.Refused);
+		assertEquals("another", read("a.glsl"));
+		assertEquals(path("main.frag"), project.running());
+		assertEquals(1, project.events(0).size());
+		// Once the name is free, the same Undo puts it back.
+		assertTrue(new File(root, "a.glsl").delete());
+		restored(project, undo);
+		assertEquals("stored", read("a.glsl"));
+		assertEquals(a, project.running());
+	}
+
+	@Test
+	public void textTypedSinceTheDeletionStaysBesideTheFilePutBack()
+			throws IOException {
+		OpenProject project = open();
+		ProjectPath a = path("a.glsl");
+		Document document = shown(project, "a.glsl", "stored");
+		OpenProject.Moved[] moved = {null};
+		project.delete(a, Map.of(), done -> moved[0] = done);
+		edit(project, document, "typed");
+		settle();
+
+		restored(project, ((OpenProject.Deleted) moved[0]).undo());
+
+		assertEquals("typed", document.text().toString());
+		assertTrue(save(project, true).get(a) instanceof Conflict);
+		assertEquals("stored", read("a.glsl"));
+		assertEquals("typed", text(project, "a.glsl"));
+	}
+
+	@Test
+	public void whatReadADeletedFileIsBuiltAgainOnceItIsBack()
+			throws IOException {
+		write("main.frag", "#include \"lib.glsl\"\n" + SHADER);
+		write("lib.glsl", "float lib;\n");
+		write("other.frag", SHADER);
+		OpenProject project = open();
+		shown(project, "lib.glsl");
+		assertNotNull(prepare(project).plan());
+		List<Integer> heard = new ArrayList<>();
+		project.setListener(Runnable::run,
+				() -> heard.add(project.events(0).size()));
+
+		OpenProject.Undo undo = deleted(project, path("lib.glsl"));
+		assertNull(prepare(project).plan());
+		// What the screen shows in its place runs.
+		project.runThisFile(path("other.frag"));
+		settle();
+		restored(project, undo);
+
+		assertTrue(heard.contains(2));
+		assertEquals(path("main.frag"), project.running());
+		assertNotNull(prepare(project).plan());
+	}
+
+	// What the listener asks, to build again only then.
+	@Test
+	public void onlyWhatTheLastBuildReadBreaksItWhenDeleted()
+			throws IOException {
+		write("main.frag", "#include \"lib/in/a.glsl\"\n" + SHADER);
+		write("lib/in/a.glsl", "float a;\n");
+		write("lib/b.glsl", "float b;\n");
+		write("library.glsl", "float c;\n");
+		write("li/d.glsl", "float d;\n");
+		OpenProject project = open();
+		assertNotNull(prepare(project).plan());
+		List<Boolean> broke = new ArrayList<>();
+		int[] heard = {0};
+		project.setListener(Runnable::run, () -> {
+			for (OpenProject.Event event : project.events(heard[0])) {
+				heard[0] = event.number();
+				if (event.change() instanceof OpenProject.Deleted gone) {
+					broke.add(project.usesWithin(gone.path()));
+				}
+			}
+		});
+
+		deleted(project, path("lib/b.glsl"));
+		deleted(project, path("library.glsl"));
+		deleted(project, path("li"));
+		assertEquals(List.of(false, false, false), broke);
+		deleted(project, path("lib/in/a.glsl"));
+		assertEquals(List.of(false, false, false, true), broke);
+		// The build that failed on it did not read it.
+		assertNull(prepare(project).plan());
+		write("lib/in/a.glsl", "float a;\n");
+		deleted(project, path("lib/in/a.glsl"));
+		write("lib/in/a.glsl", "float a;\n");
+		project.runThisFile(path("main.frag"));
+		assertNotNull(prepare(project).plan());
+		deleted(project, path("lib"));
+		assertEquals(List.of(false, false, false, true, false, true),
+				broke);
+	}
+
+	// One the deletion did not concern leaves what the user chose to run.
+	@Test
+	public void whatRanRunsAgainOnceItsFileIsBack() throws IOException {
+		write("main.frag", SHADER);
+		write("a.frag", SHADER);
+		write("b.frag", SHADER);
+		OpenProject project = open();
+		project.runThisFile(path("a.frag"));
+		OpenProject.Undo undo = deleted(project, path("a.frag"));
+		assertEquals(path("main.frag"), project.running());
+		restored(project, undo);
+		assertEquals(path("a.frag"), project.running());
+		project.close();
+		settle();
+		OpenProject restarted = open();
+		assertEquals(path("a.frag"), restarted.running());
+
+		OpenProject.Undo unrelated = deleted(restarted, path("b.frag"));
+		restarted.runThisFile(path("main.frag"));
+		restored(restarted, unrelated);
+		assertEquals(path("main.frag"), restarted.running());
+	}
+
+	// And the copy Undo has is nowhere on disk.
+	@Test
+	public void discardedTextIsGoneAndNothingIsLeftOfADeletedFile()
+			throws IOException {
+		OpenProject project = open();
+		ProjectPath a = path("a.glsl");
+		Document document = shown(project, "a.glsl", "SECRET stored");
+		edit(project, document, "SECRET discarded");
+		flush(project);
+		OpenProject.Moved asked = await(done -> project.delete(a, Map.of(),
+				done));
+		OpenProject.Moved deleted = await(done -> project.delete(a,
+				((OpenProject.Unsaved) asked).texts(), done));
+		OpenProject.Undo undo = ((OpenProject.Deleted) deleted).undo();
+		assertEquals(List.of(), holding("SECRET"));
+
+		// The editor let the project go with the file.
+		project.close();
+		settle();
+		assertEquals(List.of(), holding("SECRET"));
+		OpenProject restarted = open();
+		restored(restarted, undo);
+
+		assertEquals(List.of("a.glsl"), holding("SECRET"));
+		assertEquals("SECRET stored", text(restarted, "a.glsl"));
+		assertTrue(restarted.unsaved().isEmpty());
+		assertFalse(restarted.document(a).canUndo());
+	}
+
+	private List<String> holding(String text) throws IOException {
+		try (var files = Files.walk(temp.getRoot().toPath())) {
+			List<String> holding = new ArrayList<>();
+			for (var file : files.filter(Files::isRegularFile)
+					.collect(Collectors.toList())) {
+				if (new String(Files.readAllBytes(file),
+						StandardCharsets.ISO_8859_1).contains(text)) {
+					holding.add(file.getFileName().toString());
+				}
+			}
+			return holding;
+		}
+	}
+
+	// Wherever the process ends in a deletion and its Undo, the file is
+	// there whole or not at all, and has no unsaved text.
+	@Test
+	public void theProcessMayEndAtEveryStepOfADeletionAndItsUndo()
+			throws IOException {
+		ProjectPath a = path("a.glsl");
+		int back = 0;
+		for (int at = 1; ; ++at) {
+			OpenProject project = open();
+			Document document = shown(project, "a.glsl", "stored" + at);
+			edit(project, document, "saved" + at);
+			save(project, true);
+			flush(project);
+			disk.arm(FaultyDisk.Fault.DIE, at);
+			try {
+				OpenProject.Undo undo = deleted(project, a);
+				restored(project, undo);
+			} catch (FaultyDisk.Death e) {
+				// The next start finds what it left.
+			}
+			boolean died = disk.happened();
+			disk.reset();
+			worker.clear();
+			main.clear();
+
+			OpenProject restarted = open();
+			assertTrue("at " + at, restarted.unsaved().isEmpty());
+			if (new File(root, "a.glsl").exists()) {
+				++back;
+				assertEquals("at " + at, "saved" + at, read("a.glsl"));
+				assertEquals("saved" + at, text(restarted, "a.glsl"));
+				assertTrue(restarted.conflicts().isEmpty());
+			} else {
+				assertEquals("at " + at, List.of(), holding("saved" + at));
+				assertNotNull(load(restarted, "a.glsl"));
+			}
+			restarted.close();
+			settle();
+			if (!died) {
+				assertTrue("at " + at, at > 5 && back > 1 && back < at);
+				return;
+			}
+		}
+	}
+
+	@Test
+	public void aFileThatCannotBeKeptIsDeletedAllTheSame()
+			throws IOException {
+		write("a.glsl", "stored");
+		write("lib/b.glsl", "b");
+		ProjectStore files = new DirectoryProjectFiles(root);
+		OpenProject project = open(new ProjectStore() {
+			@Override
+			public Read read(ProjectPath path) {
+				throw new OutOfMemoryError();
+			}
+
+			@Override
+			public Read read(ProjectPath path, long limit) {
+				// Until it is deleted.
+				return path.equals(path("a.glsl")) &&
+						new File(root, "a.glsl").exists()
+						? read(path)
+						: files.read(path, limit);
+			}
+
+			@Override
+			public Change delete(ProjectPath path) {
+				return files.delete(path);
+			}
+		});
+
+		assertNull(deleted(project, path("a.glsl")));
+		assertNull(deleted(project, path("lib")));
+
+		assertEquals(0, root.list().length);
+	}
+
+	private OpenProject.Undo deleted(OpenProject project, ProjectPath path) {
+		OpenProject.Moved deleted = await(done -> project.delete(path,
+				Map.of(), done));
+		return ((OpenProject.Deleted) deleted).undo();
+	}
+
+	private OpenProject.Moved restored(OpenProject project,
+			OpenProject.Undo undo) {
+		return await(done -> project.restore(undo, done));
 	}
 
 	@Test

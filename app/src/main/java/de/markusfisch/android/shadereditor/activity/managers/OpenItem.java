@@ -48,6 +48,11 @@ public interface OpenItem {
 
 	void saveCopy();
 
+	// Whether delete asks by itself, as it has more to say.
+	default boolean asksToDelete() {
+		return false;
+	}
+
 	// And open what comes next.
 	void delete();
 

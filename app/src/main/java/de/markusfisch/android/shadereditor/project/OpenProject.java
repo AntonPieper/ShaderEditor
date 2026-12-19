@@ -175,8 +175,22 @@ public final class OpenProject {
 
 	// The documents of the files it held are closed, and their unsaved
 	// text, as far as its deletion was asked for, is gone with its journal
-	// and undo history.
-	public record Deleted(ProjectPath path) implements Moved {
+	// and undo history. undo is null in an event, for a folder, and for a
+	// file that could not be read.
+	public record Deleted(ProjectPath path, Undo undo) implements Moved {
+	}
+
+	/**
+	 * What {@link #restore} puts back. It is in memory alone: let go, the
+	 * deletion is final. shown: the file was the one shown; ran: what ran
+	 * before, where the deletion may have changed that, else null.
+	 */
+	public record Undo(ProjectPath path, FileTexts.Stored stored,
+			boolean shown, ProjectPath ran) {
+	}
+
+	// The file is back as it was stored before it was deleted.
+	public record Restored(ProjectPath path) implements Moved {
 	}
 
 	/**
@@ -1316,6 +1330,10 @@ public final class OpenProject {
 			for (FileRecord record : held.keySet()) {
 				record.discard(true);
 			}
+			boolean shows = path.equals(shown);
+			ProjectPath ran = shows || path.equals(running) ? running : null;
+			FileTexts.Stored[] stored = {null};
+			texts.keep(path, unsaved.isEmpty(), kept -> stored[0] = kept);
 			texts.move(move, change -> {
 				if (change instanceof ProjectStore.Refused failed) {
 					for (FileRecord record : held.keySet()) {
@@ -1325,15 +1343,39 @@ public final class OpenProject {
 					done.done(new Refused(failed.refusal(),
 							failed.reason()));
 				} else {
-					deleted(move, held, done);
+					deleted(move, held, stored[0] == null ? null
+							: new Undo(path, stored[0], shows, ran), done);
 				}
+			});
+		});
+	}
+
+	/**
+	 * Put back the file undo is of, where there is none now; else it is
+	 * refused and nothing happens. Text typed in since the deletion stays,
+	 * and no save writes it over the file. What ran before runs again. It
+	 * may be asked of a project of the session opened since.
+	 */
+	public void restore(Undo undo, Callback<Moved> done) {
+		texts.putBack(undo.path(), undo.stored(), change -> {
+			if (change instanceof ProjectStore.Refused refused) {
+				done.done(new Refused(refused.refusal(), refused.reason()));
+				return;
+			}
+			++generation;
+			event(new Restored(undo.path()));
+			updateRunning(() -> {
+				if (undo.ran() != null && !undo.ran().equals(running)) {
+					runThisFile(undo.ran());
+				}
+				done.done(new Restored(undo.path()));
 			});
 		});
 	}
 
 	// The files held are closed, but for those typed in since.
 	private void deleted(Journal.Move move,
-			Map<FileRecord, FileRecord.Request> held,
+			Map<FileRecord, FileRecord.Request> held, Undo undo,
 			Callback<Moved> done) {
 		for (Map.Entry<FileRecord, FileRecord.Request> entry :
 				held.entrySet()) {
@@ -1368,8 +1410,9 @@ public final class OpenProject {
 		}
 		++generation;
 		worker.execute(() -> follow(sessions, id, move));
-		Deleted deleted = new Deleted(move.from());
-		event(deleted);
+		Deleted deleted = new Deleted(move.from(), undo);
+		// The event is remembered, and the file is not to be.
+		event(new Deleted(move.from(), null));
 		keepSelection(false);
 		changed();
 		trim();
@@ -1377,9 +1420,9 @@ public final class OpenProject {
 	}
 
 	/**
-	 * What was renamed or deleted after the event numbered after, 0 for
-	 * all, oldest first. Only the last few are remembered: who finds a gap
-	 * in the numbers looks at everything again.
+	 * What was renamed, deleted or put back after the event numbered
+	 * after, 0 for all, oldest first. Only the last few are remembered:
+	 * who finds a gap in the numbers looks at everything again.
 	 */
 	public List<Event> events(int after) {
 		List<Event> since = new ArrayList<>();
@@ -2093,6 +2136,17 @@ public final class OpenProject {
 			}
 		}
 		return naming;
+	}
+
+	// Whether the last build read the file at path, or one below it.
+	public boolean usesWithin(ProjectPath path) {
+		Journal.Move at = new Journal.Move(path, null);
+		for (Used file : used) {
+			if (at.touches(file.path())) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	public boolean uses(ProjectPath path) {

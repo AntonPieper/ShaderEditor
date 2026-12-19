@@ -870,7 +870,11 @@ public final class ProjectFileManager {
 			} else if (event.change() instanceof
 					OpenProject.Deleted deleted) {
 				gone |= Moves.within(path, deleted.path().toString());
+				// The picture is of a file that is not there anymore.
+				stale |= project.usesWithin(deleted.path());
 			}
+			// Its errors and picture may be of a file that was missing.
+			stale |= event.change() instanceof OpenProject.Restored;
 		}
 		ProjectPath now = ProjectPath.parse(path).value();
 		String moved = key;

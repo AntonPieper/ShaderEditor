@@ -18,7 +18,7 @@ import java.util.Map;
  * changes it, and a change is refused while the file cannot be read, so
  * that what it holds is never written over by less.
  */
-public final class LibrarySettings {
+public final class LibrarySettings implements PictureStore.Follower {
 	private static final String QUALITY = "quality";
 	private static final String LIMIT = "limit";
 	private static final String TEMPLATE = "template";
@@ -221,7 +221,8 @@ public final class LibrarySettings {
 
 	// What was kept for it, or a file under it, is kept for where it is
 	// now, or forgotten. Returns whether that is kept.
-	synchronized boolean follow(Journal.Move move) {
+	@Override
+	public synchronized boolean follow(Journal.Move move) {
 		State state;
 		try {
 			state = read();
@@ -241,6 +242,17 @@ public final class LibrarySettings {
 		changed |= state.template != null &&
 				!state.template.equals(next.template);
 		return !changed || write(next);
+	}
+
+	@Override
+	public Runnable keep(ProjectPath path) {
+		float quality = quality(path);
+		int limit = frameRateLimit(path);
+		boolean template = path.equals(template());
+		return () -> {
+			adopt(Map.of(path, quality), template ? path : null);
+			setFrameRateLimit(path, limit);
+		};
 	}
 
 	// Returns whether a path moved or went.

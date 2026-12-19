@@ -36,6 +36,8 @@ public final class ProjectFile implements OpenItem {
 		// offer to save a copy.
 		void onReadOnly(@NonNull ProjectFile file);
 
+		void onDelete(@NonNull ProjectFile file);
+
 		// With what it reads, elsewhere.
 		void onSaveCopy(@NonNull ProjectFile file);
 	}
@@ -325,20 +327,17 @@ public final class ProjectFile implements OpenItem {
 		}
 	}
 
-	// The project asks before unsaved text goes; the editor closes once the
-	// project says it is deleted.
+	@Override
+	public boolean asksToDelete() {
+		return true;
+	}
+
+	// The editor closes once the project says it is deleted.
 	@Override
 	public void delete() {
-		if (!can(Action.DELETE)) {
-			return;
+		if (can(Action.DELETE)) {
+			listener.onDelete(this);
 		}
-		Deleting.delete(context, project, path, moved -> {
-			if (moved instanceof OpenProject.Refused refused) {
-				listener.onFailed(context.getString(
-						R.string.nav_cannot_delete, path.getFileName(),
-						refused.reason()));
-			}
-		});
 	}
 
 	@Override

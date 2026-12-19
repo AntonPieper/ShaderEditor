@@ -93,6 +93,16 @@ public final class FileTexts {
 	interface Kept {
 		// Whether nothing is left behind under the old path.
 		boolean follow(Journal.Move move);
+
+		// What keeps the same for path again, once its deletion is undone.
+		default Runnable keep(ProjectPath path) {
+			return () -> {
+			};
+		}
+	}
+
+	// A file as it was before its deletion, in memory alone.
+	record Stored(byte[] bytes, byte[] history, Runnable kept) {
 	}
 
 	// Set before anything is asked of this; null for none.
@@ -268,6 +278,41 @@ public final class FileTexts {
 			}
 			ProjectStore.Change made = change;
 			main.execute(() -> done.done(made));
+		});
+	}
+
+	// Null when it cannot be read, which holds up no deletion; history: it
+	// is of the stored text.
+	void keep(ProjectPath path, boolean history, Callback<Stored> done) {
+		run(() -> {
+			Stored stored = null;
+			try {
+				if (store.read(path, Document.MAX_BYTES) instanceof
+						Content content) {
+					stored = new Stored(content.bytes(),
+							history ? histories.keep(path) : null,
+							kept != null ? kept.keep(path) : () -> {
+							});
+				}
+			} catch (OutOfMemoryError e) {
+				// It is deleted all the same.
+			}
+			Stored read = stored;
+			main.execute(() -> done.done(read));
+		});
+	}
+
+	// The file first, so nothing is kept of one that is not there.
+	void putBack(ProjectPath path, Stored stored,
+			Callback<ProjectStore.Change> done) {
+		run(() -> {
+			ProjectStore.Change change = store.write(path, stored.bytes(),
+					null);
+			if (change instanceof ProjectStore.Done) {
+				histories.putBack(path, stored.history());
+				stored.kept().run();
+			}
+			main.execute(() -> done.done(change));
 		});
 	}
 

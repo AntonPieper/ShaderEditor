@@ -15,11 +15,9 @@ import java.util.Map;
  * followed the next time, and while it is noted a file made under the
  * old name shows nothing kept of the file that left it.
  */
-public final class PictureStore {
+public final class PictureStore implements FileTexts.Kept {
 	/** Something kept by path that follows the moves. */
-	interface Follower {
-		/** Return whether nothing is left behind under the old path. */
-		boolean follow(Journal.Move move);
+	interface Follower extends FileTexts.Kept {
 	}
 
 	/** Why nothing may be written now, or null; checked before writing. */
@@ -113,20 +111,39 @@ public final class PictureStore {
 	 */
 	FileTexts.Kept kept() {
 		follow();
-		return move -> {
-			synchronized (unnoted) {
-				unnoted.add(move);
-				Following noted = following();
-				while (!unnoted.isEmpty() && noted.add(unnoted.get(0))) {
-					unnoted.remove(0);
-				}
-				if (!unnoted.isEmpty()) {
-					return false;
-				}
+		return this;
+	}
+
+	@Override
+	public boolean follow(Journal.Move move) {
+		synchronized (unnoted) {
+			unnoted.add(move);
+			Following noted = following();
+			while (!unnoted.isEmpty() && noted.add(unnoted.get(0))) {
+				unnoted.remove(0);
 			}
-			// Noted, it is not lost when it cannot follow now.
-			follow();
-			return true;
+			if (!unnoted.isEmpty()) {
+				return false;
+			}
+		}
+		// Noted, it is not lost when it cannot follow now.
+		follow();
+		return true;
+	}
+
+	// Nothing before all moves are followed: it may be another file's.
+	@Override
+	public Runnable keep(ProjectPath path) {
+		List<Runnable> kept = new ArrayList<>();
+		if (follow()) {
+			for (Follower follower : followers) {
+				kept.add(follower.keep(path));
+			}
+		}
+		return () -> {
+			for (Runnable one : enter() == null ? kept : List.<Runnable>of()) {
+				one.run();
+			}
 		};
 	}
 
