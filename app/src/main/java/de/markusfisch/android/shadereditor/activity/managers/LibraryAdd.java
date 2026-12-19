@@ -140,11 +140,11 @@ public final class LibraryAdd {
 	 * text of a file that went into the copy goes with it: that file is
 	 * read from storage again, unless it was edited since. Files the
 	 * library has already with other bytes are named. While a copy is
-	 * made, another is not.
+	 * made, another is not. The file that runs keeps looks.
 	 */
 	public void saveCopy(@NonNull OpenProject project,
 			@NonNull ProjectPath entry, @NonNull ProjectPath shown,
-			@NonNull List<ProjectPath> paths,
+			@NonNull List<ProjectPath> paths, @NonNull Projects.Looks looks,
 			@NonNull Document.Selection selection, @Nullable Object state) {
 		if (copying) {
 			return;
@@ -158,13 +158,18 @@ public final class LibraryAdd {
 				revisions.put(path, document.revision());
 			}
 		}
-		projects.saveCopy(project, entry, shown, paths, made -> {
+		projects.saveCopy(project, entry, shown, paths, looks, made -> {
 			copying = false;
 			--asking;
 			if (made.runs() == null) {
 				tell(context.getString(R.string.copy_not_saved,
 						made.problem()));
 				return;
+			}
+			if (made.problem() != null) {
+				// The copy is there; its quality or limit not.
+				tell(context.getString(R.string.library_not_kept,
+						made.problem()));
 			}
 			Set<ProjectPath> unsaved = project.unsaved();
 			for (ProjectPath copied : made.copied()) {

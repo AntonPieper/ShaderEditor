@@ -1600,7 +1600,10 @@ public final class LibraryScreen implements ShaderScreen {
 				Document document = project.document(file.getPath());
 				if (document != null) {
 					libraryAdd.saveCopy(project, paths.get(0), file.getPath(),
-							paths, document.selection(),
+							paths, new Projects.Looks(
+									shaderViewManager.getQuality(),
+									shaderViewManager.getFrameRateLimit()),
+							document.selection(),
 							editorFragment.getDocumentState());
 				}
 			}
