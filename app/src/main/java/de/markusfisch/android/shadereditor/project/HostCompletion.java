@@ -203,10 +203,10 @@ public final class HostCompletion {
 		ProjectParseResult<ProjectPath> path = ProjectPath.parse(from < 0
 				? named
 				: named.substring(0, from));
-		Tokens tokens = path.isSuccess()
-				? Tokens.of(line, line.length())
+		// In the path: a comment may follow it.
+		Path at = path.isSuccess()
+				? pathAt(line, line.indexOf('"') + 1)
 				: null;
-		Path at = tokens != null ? tokens.path : null;
 		ProjectParseResult<ProjectPath> written = at != null
 				? ProjectPath.resolve(file, at.text(line))
 				: null;
