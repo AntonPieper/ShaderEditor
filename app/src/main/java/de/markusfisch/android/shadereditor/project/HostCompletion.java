@@ -226,7 +226,8 @@ public final class HostCompletion {
 
 	// The edit that makes a line of file, its path before from became to,
 	// name the file it named, where both are now; null when it does already,
-	// or names none in the project.
+	// or names none in the project. from may be a folder: the files under it
+	// went with it.
 	public static Choice retarget(String line, ProjectPath file,
 			ProjectPath from, ProjectPath to) {
 		// In the path: a comment may follow it.
@@ -237,11 +238,13 @@ public final class HostCompletion {
 		if (named == null) {
 			return null;
 		}
-		ProjectPath now = named.equals(from) ? to : named;
-		ProjectPath in = file.equals(from) ? to : file;
+		Journal.Move move = new Journal.Move(from, to);
+		ProjectPath now = move.moved(named);
+		ProjectPath in = move.moved(file);
 		if (now.equals(ProjectPath.resolve(in, at.text(line)).value())) {
 			return null;
-		} else if (from.getFolder().equals(to.getFolder())) {
+		} else if (named.equals(from) &&
+				from.getFolder().equals(to.getFolder())) {
 			return retarget(line, at, to.getFileName());
 		}
 		String path = in.relative(now);
