@@ -377,6 +377,7 @@
 	<string name="nav_single_file">single file</string>
 	<string name="nav_cannot_pick">No app on this device can choose files</string>
 	<string name="nav_cannot_open_folder">This folder cannot be opened</string>
+	<string name="nav_opened_here">%1$s is part of ShaderEditor, so it opened here.</string>
 	<string name="nav_cannot_open_file">This file cannot be opened</string>
 	<string name="nav_show_more">Show more</string>
 	<string name="nav_shown_of">%1$d of %2$d</string>
@@ -821,4 +822,8 @@
 		<item quantity="many">Renamed %1$d places · the shader no longer builds</item>
 		<item quantity="other">Renamed %1$d places · the shader no longer builds</item>
 	</plurals>
+	<string name="open_as_text">Open as text</string>
+	<string name="markdown_cut">Only the first 64 KB are shown.</string>
+	<string name="markdown_empty">This file is empty.</string>
+	<string name="markdown_picture">Picture</string>
 </resources>

@@ -477,7 +477,6 @@ public final class OpenProject {
 			return;
 		}
 		persist(true);
-		keepHistories();
 		texts.sync(synced -> {
 		});
 		texts.release();
@@ -540,6 +539,10 @@ public final class OpenProject {
 
 	// The root when null; only that folder is listed.
 	public Folder list(ProjectPath folder) {
+		return list(store, folder);
+	}
+
+	private static Folder list(ProjectStore store, ProjectPath folder) {
 		ProjectStore.Listing listing = store.list(folder);
 		if (!(listing instanceof ProjectStore.Entries entries)) {
 			return new Folder(List.of(), listing == null
@@ -805,7 +808,6 @@ public final class OpenProject {
 	 */
 	public void flush(Runnable done) {
 		persist(true);
-		keepHistories();
 		texts.sync(synced -> {
 			unsynced = synced ? null : "the journal cannot be synced";
 			changed();
@@ -1148,7 +1150,8 @@ public final class OpenProject {
 			}
 		}
 		List<ProjectPath> copied = new ArrayList<>(paths);
-		ProjectFiles current = new Edited(Map.of(), journaled(), true);
+		ProjectFiles current = new Edited(Map.of(), journaled(), true,
+				store);
 		anyWorker.execute(() -> {
 			Map<ProjectPath, String> problems = new LinkedHashMap<>();
 			for (ProjectPath path : copied) {
@@ -1814,24 +1817,28 @@ public final class OpenProject {
 		Set<ProjectPath> journaled = journaled();
 		Edited files = new Edited(snapshot, journaled);
 		worker.execute(() -> {
+			// Each folder is listed once for all of its files.
+			ProjectStore walk = store.walk();
+			Edited walking = new Edited(snapshot, journaled, false, walk);
 			Map<ProjectPath, Text> texts = new LinkedHashMap<>();
 			Map<ProjectPath, List<ProjectPath>> names = new HashMap<>();
 			List<ProjectPath> paths = new ArrayList<>();
-			int unread = lone != null ? 0 : collect(null, paths);
+			int unread = lone != null ? 0 : collect(walk, null, paths);
 			if (lone != null) {
 				paths.add(lone);
 			}
 			int walked = paths.size();
+			Set<ProjectPath> seen = new HashSet<>(paths);
 			for (int i = 0; i < paths.size(); ++i) {
 				ProjectPath path = paths.get(i);
 				if (!snapshot.containsKey(path) &&
 						!journaled.contains(path)) {
-					byte[] head = store.head(path, FileKind.HEAD);
+					byte[] head = walk.head(path, FileKind.HEAD);
 					if (head != null && FileKind.picture(head) != null) {
 						continue;
 					}
 				}
-				ProjectFiles.Read got = files.read(path);
+				ProjectFiles.Read got = walking.read(path);
 				String text = got instanceof Content content
 						? SourceText.decode(content.bytes())
 						: null;
@@ -1842,7 +1849,7 @@ public final class OpenProject {
 							ShaderLanguage.of(path.toString()), path, read);
 					names.put(path, named);
 					for (ProjectPath include : named) {
-						if (!paths.contains(include)) {
+						if (seen.add(include)) {
 							paths.add(include);
 						}
 					}
@@ -1857,14 +1864,15 @@ public final class OpenProject {
 	}
 
 	// The root for null; returns how many folders could not be listed.
-	private int collect(ProjectPath folder, List<ProjectPath> paths) {
-		Folder listed = list(folder);
+	private static int collect(ProjectStore store, ProjectPath folder,
+			List<ProjectPath> paths) {
+		Folder listed = list(store, folder);
 		int unlisted = listed.problem() != null ? 1 : 0;
 		for (Item item : listed.items()) {
 			if (ProjectPath.isHidden(item.path().getFileName())) {
 				continue;
 			} else if (item.folder()) {
-				unlisted += collect(item.path(), paths);
+				unlisted += collect(store, item.path(), paths);
 			} else if (ShaderLanguage.of(item.path().toString()) ==
 					ShaderLanguage.GLSL) {
 				paths.add(item.path());
@@ -2440,12 +2448,6 @@ public final class OpenProject {
 		}
 	}
 
-	private void keepHistories() {
-		for (FileRecord record : records.values()) {
-			keepHistory(record);
-		}
-	}
-
 	// With what it selects, when either changed since it was kept, so it is
 	// there when the file is opened again, also by another process.
 	private void keepHistory(FileRecord record) {
@@ -2521,17 +2523,21 @@ public final class OpenProject {
 			texts.forget(record.path, number);
 		}
 		FileRecord.Flush flush = record.flush(fence);
-		if (flush == null) {
-			return;
+		if (flush != null) {
+			texts.journal(record.path, flush, written -> {
+				record.acknowledge(flush, written);
+				if (!record.needed() &&
+						records.get(record.path) == record) {
+					records.remove(record.path);
+				}
+				trim();
+				changed();
+			});
 		}
-		texts.journal(record.path, flush, written -> {
-			record.acknowledge(flush, written);
-			if (!record.needed() && records.get(record.path) == record) {
-				records.remove(record.path);
-			}
-			trim();
-			changed();
-		});
+		// The history goes with the text, so undo survives the process
+		// being killed whenever the text does, also in front. After it:
+		// the text never waits for the history to be written.
+		keepHistory(record);
 	}
 
 	private void afterWorker(Runnable then) {
@@ -2692,17 +2698,20 @@ public final class OpenProject {
 		// Whether a text no file can hold fails instead of being read as the
 		// bytes written for it.
 		private final boolean exact;
+		private final ProjectStore stored;
 
 		private Edited(Map<ProjectPath, Text> snapshot,
 				Set<ProjectPath> journaled) {
-			this(snapshot, journaled, false);
+			this(snapshot, journaled, false, store);
 		}
 
 		private Edited(Map<ProjectPath, Text> snapshot,
-				Set<ProjectPath> journaled, boolean exact) {
+				Set<ProjectPath> journaled, boolean exact,
+				ProjectStore stored) {
 			this.snapshot = snapshot;
 			this.journaled = journaled;
 			this.exact = exact;
+			this.stored = stored;
 		}
 
 		@Override
@@ -2723,7 +2732,7 @@ public final class OpenProject {
 				text = recovered != null ? recovered.text() : null;
 			}
 			if (text == null) {
-				return store.read(path, limit);
+				return stored.read(path, limit);
 			}
 			String unstorable = exact ? FileTexts.unstorable(text) : null;
 			if (unstorable != null) {
@@ -2741,7 +2750,7 @@ public final class OpenProject {
 
 		@Override
 		public Listing list(ProjectPath folder) {
-			return store.list(folder);
+			return stored.list(folder);
 		}
 	}
 }

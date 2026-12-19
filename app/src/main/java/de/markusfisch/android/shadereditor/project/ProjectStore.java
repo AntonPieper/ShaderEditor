@@ -97,6 +97,16 @@ public interface ProjectStore extends ProjectFiles {
 	}
 
 	/**
+	 * This store to read many files with, by one thread, in time linear in
+	 * them where each read would list its folder again. It may not see a
+	 * change made to a folder after it read in it, so it is made anew for
+	 * each walk, and it changes nothing.
+	 */
+	default ProjectStore walk() {
+		return this;
+	}
+
+	/**
 	 * Write a file if it is still at expectedRevision, or still absent when
 	 * that is null. Missing folders are created. A file at another revision
 	 * is refused as {@link Refusal#CONFLICT} and left as it is.

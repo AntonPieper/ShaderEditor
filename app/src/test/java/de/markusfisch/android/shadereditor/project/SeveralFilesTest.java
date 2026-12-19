@@ -217,7 +217,7 @@ public class SeveralFilesTest {
 	@Test
 	public void renameOneSaveAndReloadTheOtherInConflict()
 			throws IOException {
-		assertEquals(35, dieAfterEveryStep(new Scenario() {
+		assertEquals(37, dieAfterEveryStep(new Scenario() {
 			@Override
 			public void setUp(World world) {
 				world.store.put("c.glsl", "stored c");
@@ -252,7 +252,7 @@ public class SeveralFilesTest {
 	@Test
 	public void renameAFolderOfTwoUnsavedFilesOneOfThemKept()
 			throws IOException {
-		assertEquals(13, dieAfterEveryStep(new Scenario() {
+		assertEquals(14, dieAfterEveryStep(new Scenario() {
 			@Override
 			public void setUp(World world) {
 				world.store.put("f/x.glsl", "stored x");
@@ -320,7 +320,7 @@ public class SeveralFilesTest {
 	@Test
 	public void filesLeaveMemoryWhileOneIsRenamedAndInConflict()
 			throws IOException {
-		assertEquals(20, dieAfterEveryStep(new Scenario() {
+		assertEquals(21, dieAfterEveryStep(new Scenario() {
 			@Override
 			public void setUp(World world) {
 				// No room for a document that is not shown.
