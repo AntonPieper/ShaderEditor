@@ -126,6 +126,19 @@
 				android:layout_width="match_parent"
 				android:layout_height="wrap_content" />
 
+			<!-- Under the passes it explains, only while one has a badge
+				or a dashed line. -->
+			<TextView
+				android:id="@+id/passes_key"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:drawablePadding="8dp"
+				android:gravity="center_vertical"
+				android:minHeight="32dp"
+				android:text="@string/passes_key"
+				android:textAppearance="?attr/textAppearanceBodyMedium"
+				android:textColor="?attr/colorOnSurfaceVariant" />
+
 			<!-- Its includes and textures, as the drawer's rows. -->
 			<LinearLayout
 				android:id="@+id/passes_also"
@@ -134,18 +147,6 @@
 				android:orientation="vertical" />
 		</LinearLayout>
 	</androidx.core.widget.NestedScrollView>
-
-	<!-- Only while a badge or a dashed line is on screen. -->
-	<TextView
-		android:id="@+id/passes_key"
-		android:layout_width="match_parent"
-		android:layout_height="wrap_content"
-		android:drawablePadding="8dp"
-		android:gravity="center_vertical"
-		android:minHeight="32dp"
-		android:text="@string/passes_key"
-		android:textAppearance="?attr/textAppearanceBodyMedium"
-		android:textColor="?attr/colorOnSurfaceVariant" />
 
 	<Space
 		android:layout_width="match_parent"
