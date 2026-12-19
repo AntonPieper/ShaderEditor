@@ -21,6 +21,8 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.snackbar.Snackbar;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.Executor;
 
 import de.markusfisch.android.shadereditor.R;
@@ -31,6 +33,11 @@ import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
 import de.markusfisch.android.shadereditor.navigation.Notice;
 import de.markusfisch.android.shadereditor.navigation.Tap;
+import de.markusfisch.android.shadereditor.project.Naming;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.ProjectStore;
+import de.markusfisch.android.shadereditor.widget.NewSheet;
+import de.markusfisch.android.shadereditor.widget.RenameDialog;
 
 /**
  * Chooses the folder something new is created in, or a file is moved
@@ -57,6 +64,9 @@ final class FolderChooser {
 		/** Try once more to have the top's own files. */
 		void onRetryTop();
 
+		/** A folder was made at path of key, in the drawer's list too. */
+		void onMade(@NonNull String key, @NonNull ProjectPath path);
+
 		void onDismissed();
 	}
 
@@ -67,12 +77,16 @@ final class FolderChooser {
 	private final View view;
 	private final TextView use;
 	private final TextView refused;
+	private final View newFolder;
+	private final ProjectHolds holds;
+	private final Host host;
 
 	/**
 	 * Opens at level, or as it was saved in state if that is not null.
 	 *
 	 * @param moving the folder of the file to move, or null when
 	 *               something is created
+	 * @param moved  the name of the file to move, or null
 	 */
 	// The sheet gives its content a parent only once it is set.
 	@SuppressLint("InflateParams")
@@ -80,13 +94,16 @@ final class FolderChooser {
 			@NonNull Executor listings, @NonNull Handler handler,
 			@NonNull StorageRoot storageRoot,
 			@NonNull LibraryRoot libraryRoot, @NonNull Level level,
-			@Nullable Level moving, @Nullable Bundle state,
-			@NonNull Host host) {
+			@Nullable Level moving, @Nullable String moved,
+			@Nullable Bundle state, @NonNull Host host) {
+		this.holds = holds;
+		this.host = host;
 		view = LayoutInflater.from(context).inflate(
 				R.layout.sheet_folder_chooser, null);
 		dialog = new BottomSheetDialog(context);
 		use = view.findViewById(R.id.chooser_use);
 		refused = view.findViewById(R.id.chooser_refused);
+		newFolder = view.findViewById(R.id.chooser_new_folder);
 		browser = new FolderBrowser(view, holds, listings, handler,
 				storageRoot, libraryRoot, null, null,
 				new FolderBrowser.Host() {
@@ -99,6 +116,10 @@ final class FolderChooser {
 										folder.creates(level),
 								level, moving);
 						use.setEnabled(offer == FolderChoice.Use.OFFERED);
+						newFolder.setVisibility(folder != null &&
+								folder.creates(level)
+								? View.VISIBLE
+								: View.GONE);
 						refused.setText(R.string.nav_cannot_change_folder);
 						refused.setVisibility(
 								offer == FolderChoice.Use.REFUSED
@@ -148,8 +169,12 @@ final class FolderChooser {
 		});
 		view.findViewById(R.id.chooser_cancel).setOnClickListener(v ->
 				dialog.dismiss());
-		view.findViewById(R.id.chooser_close).setOnClickListener(v ->
-				dialog.dismiss());
+		newFolder.setOnClickListener(v -> askFolder(context));
+		if (moved != null) {
+			TextView file = view.findViewById(R.id.chooser_moving);
+			file.setText(moved);
+			file.setVisibility(View.VISIBLE);
+		}
 		dialog.setTitle(moving != null
 				? R.string.nav_move
 				: R.string.nav_location);
@@ -174,6 +199,59 @@ final class FolderChooser {
 	@NonNull
 	FolderBrowser browser() {
 		return browser;
+	}
+
+	// A folder in the one shown, which is gone into once it is made, so
+	// that Use this folder is the next tap. Nothing is made before the
+	// name is confirmed.
+	private void askFolder(@NonNull Context context) {
+		FolderSource folder = browser.folder();
+		Level at = browser.level();
+		var inside = ProjectPath.parse(at.path() != null
+				? at.path() + "/-"
+				: "-");
+		if (folder == null || !folder.creates(at) || !inside.isSuccess()) {
+			return;
+		}
+		List<String> names = new ArrayList<>(folder.namesBeside(
+				inside.value()));
+		if (at.path() == null && holds.projects().isLibrary(at.key())) {
+			names.addAll(NewFile.LIBRARY_NAMES);
+		}
+		Naming naming = new Naming(names);
+		RenameDialog.Shown[] shown = {null};
+		shown[0] = RenameDialog.show(context, R.string.nav_new_folder_here,
+				R.string.nav_create, "", name ->
+						NewSheet.describe(context, naming.check(name), name),
+				null, null, name -> {
+					var made = ProjectPath.parse(at.path() != null
+							? at.path() + "/" + name
+							: name);
+					if (!made.isSuccess()) {
+						return;
+					}
+					ProjectPath path = made.value();
+					holds.projects().change(at.key(),
+							files -> files.createFolder(path), change -> {
+						if (change instanceof ProjectStore.Refused refused) {
+							shown[0].fail(context.getString(
+									refused.refusal() ==
+											ProjectStore.Refusal.EXISTS
+											? R.string.nav_name_taken
+											: R.string.nav_cannot_create,
+									name, refused.reason()));
+							return;
+						}
+						shown[0].dismiss();
+						host.onMade(at.key(), path);
+						// The sheet may be gone by now.
+						if (dialog.isShowing()) {
+							folder.reread(at);
+							browser.go(Level.folder(at.key(),
+									path.toString()));
+						}
+					});
+				});
 	}
 
 	/** Say why the folder shown cannot be used after all. */

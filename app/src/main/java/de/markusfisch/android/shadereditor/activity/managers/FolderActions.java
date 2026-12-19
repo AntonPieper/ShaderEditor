@@ -45,8 +45,12 @@ final class FolderActions {
 		/** Show the file at path of key again, as before it was deleted. */
 		void show(@NonNull String key, @NonNull ProjectPath path);
 
-		/** Let the user choose the folder to move a file of from to. */
-		void chooseFolder(@NonNull Level from, @NonNull Chosen chosen);
+		/**
+		 * Let the user choose the folder to move the file called file,
+		 * of from, to.
+		 */
+		void chooseFolder(@NonNull Level from, @NonNull String file,
+				@NonNull Chosen chosen);
 
 		/**
 		 * Tell message over the drawer, with Undo when not null; gone
@@ -154,7 +158,7 @@ final class FolderActions {
 				: List.of();
 		CharSequence also = RenameReferences.sentence(activity, named);
 		shown[0] = RenameDialog.show(activity, R.string.nav_rename,
-				old, name ->
+				R.string.nav_rename, old, name ->
 						NewSheet.describe(activity, naming.check(name), name),
 				also == null ? uses(project, path) : null, also, name -> {
 					ProjectPath to = sibling(path, name);
@@ -194,7 +198,7 @@ final class FolderActions {
 	private void move(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull Level from) {
 		String file = path.getFileName();
-		host.chooseFolder(from, (chooser, level, name) -> {
+		host.chooseFolder(from, file, (chooser, level, name) -> {
 			ProjectPath to = ProjectPath.parse(level.path() != null
 					? level.path() + "/" + file
 					: file).value();

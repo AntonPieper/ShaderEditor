@@ -282,8 +282,9 @@ public class NavigationDrawer implements ShaderList {
 
 					@Override
 					public void chooseFolder(@NonNull Level from,
+							@NonNull String file,
 							@NonNull FolderActions.Chosen chosen) {
-						choose(from, from, null, level -> {
+						choose(from, from, file, null, level -> {
 							List<String> names = Crumb.names(
 									chooser.browser().path(level));
 							chosen.use(chooser, level,
@@ -1400,16 +1401,17 @@ public class NavigationDrawer implements ShaderList {
 
 	// Another folder to create in, from the drawer's own list.
 	private void chooseLocation(@Nullable Bundle state) {
-		choose(newFile.level(), null, state, level -> {
+		choose(newFile.level(), null, null, state, level -> {
 			createIn(level);
 			chooser.dismiss();
 		});
 	}
 
 	private void choose(@NonNull Level at, @Nullable Level moving,
-			@Nullable Bundle state, @NonNull Consumer<Level> chosen) {
+			@Nullable String moved, @Nullable Bundle state,
+			@NonNull Consumer<Level> chosen) {
 		chooser = new FolderChooser(activity, holds, listings, handler,
-				storageRoot, libraryRoot, at, moving, state,
+				storageRoot, libraryRoot, at, moving, moved, state,
 				new FolderChooser.Host() {
 					@Override
 					public void onUse(@NonNull Level level) {
@@ -1429,6 +1431,12 @@ public class NavigationDrawer implements ShaderList {
 					@Override
 					public void onRetryTop() {
 						openStorage();
+					}
+
+					@Override
+					public void onMade(@NonNull String key,
+							@NonNull ProjectPath path) {
+						reread(key, path);
 					}
 
 					@Override
