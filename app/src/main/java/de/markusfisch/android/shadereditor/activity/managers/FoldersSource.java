@@ -175,7 +175,7 @@ final class FoldersSource implements Source {
 				null,
 				false,
 				false,
-				Listing.Bar.OPEN,
+				Listing.Bar.NEW,
 				sections,
 				null);
 	}

@@ -25,6 +25,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.lang.ref.WeakReference;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.Arrays;
@@ -56,7 +57,7 @@ import de.markusfisch.android.shadereditor.widget.Message;
  * the settings screen in front, with its lists, or by a notice of the
  * system when there is none.
  */
-final class LibraryBackup {
+public final class LibraryBackup {
 	/** The settings screen this is part of. */
 	interface Host {
 		/** Import uri, a database of an older build, as before. */
@@ -80,6 +81,9 @@ final class LibraryBackup {
 	// The one of the settings screen in front.
 	@Nullable
 	private static LibraryBackup front;
+	// The screen an import was started from outside the settings.
+	@NonNull
+	private static WeakReference<Activity> asker = new WeakReference<>(null);
 
 	private final Fragment fragment;
 	// Of the app.
@@ -124,7 +128,7 @@ final class LibraryBackup {
 					Intent data = result.getData();
 					if (result.getResultCode() == Activity.RESULT_OK &&
 							data != null && data.getData() != null) {
-						read(data.getData());
+						read(context, data.getData(), true);
 					}
 				});
 		front = this;
@@ -150,35 +154,51 @@ final class LibraryBackup {
 				create.launch("ShaderEditor-library-" + new SimpleDateFormat(
 						"yyyy-MM-dd", Locale.US).format(new Date()) + ".zip");
 			} catch (ActivityNotFoundException e) {
-				tell(null, context.getString(R.string.library_no_chooser),
-						null);
+				tell(context, null,
+						context.getString(R.string.library_no_chooser), null);
 			}
 			return true;
 		});
 		importRow.setTitle(R.string.import_library);
 		importRow.setSummary(R.string.import_library_summary);
 		importRow.setOnPreferenceClickListener(preference -> {
-			Intent choose = new Intent(Intent.ACTION_GET_CONTENT);
-			// A database is offered as application/octet-stream by
-			// most apps, and a zip often is as well.
-			choose.setType("*/*");
-			choose.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{
-					"application/zip",
-					"application/x-zip-compressed",
-					"application/x-sqlite3",
-					"application/vnd.sqlite3",
-					"application/octet-stream"
-			});
-			choose.addCategory(Intent.CATEGORY_OPENABLE);
-			pick.launch(Intent.createChooser(choose,
-					context.getString(R.string.import_library)));
+			pick.launch(chooser(context));
 			return true;
 		});
 	}
 
+	/** The system's chooser of a file to import. */
+	@NonNull
+	public static Intent chooser(@NonNull Context context) {
+		Intent choose = new Intent(Intent.ACTION_GET_CONTENT);
+		// A database is offered as application/octet-stream by
+		// most apps, and a zip often is as well.
+		choose.setType("*/*");
+		choose.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{
+				"application/zip",
+				"application/x-zip-compressed",
+				"application/x-sqlite3",
+				"application/vnd.sqlite3",
+				"application/octet-stream"
+		});
+		choose.addCategory(Intent.CATEGORY_OPENABLE);
+		return Intent.createChooser(choose,
+				context.getString(R.string.import_library));
+	}
+
+	/**
+	 * Import uri, picked in {@link #chooser}, as the settings do; what
+	 * it did is told on activity while no settings screen is in front.
+	 */
+	public static void importFile(@NonNull Activity activity,
+			@NonNull Uri uri) {
+		asker = new WeakReference<>(activity);
+		read(activity.getApplicationContext(), uri, false);
+	}
+
 	private void export(@NonNull Uri uri) {
 		ContentResolver resolver = context.getContentResolver();
-		begin(projects -> exportLibrary(projects, database,
+		begin(context, projects -> exportLibrary(projects, database,
 				BuildConfig.VERSION_NAME,
 				() -> resolver.openOutputStream(uri), exported -> {
 					Library.Exported written = exported.written();
@@ -192,27 +212,29 @@ final class LibraryBackup {
 								// It stays, as the reason says.
 							}
 						});
-						end(context.getString(R.string.export_library),
+						end(context, context.getString(R.string.export_library),
 								context.getString(
 										R.string.library_not_exported,
 										written.problem()), null);
 						return;
 					}
 					StringBuilder more = new StringBuilder();
-					count(more, R.string.library_exported_unmoved,
+					count(context, more, R.string.library_exported_unmoved,
 							exported.unmoved());
-					count(more, R.string.library_exported_unsaved,
+					count(context, more, R.string.library_exported_unsaved,
 							exported.unsaved());
-					count(more, R.string.library_hidden_left_out,
+					count(context, more, R.string.library_hidden_left_out,
 							written.hidden());
-					end(context.getString(R.string.export_library),
+					end(context, context.getString(R.string.export_library),
 							context.getString(R.string.library_exported,
 									written.files()), more.toString());
 				}));
 	}
 
-	// Tell what uri is by its first bytes, and import it as that.
-	private void read(@NonNull Uri uri) {
+	// Tell what uri is by its first bytes, and import it as that. A
+	// database is imported only by the settings, which ask for it.
+	private static void read(@NonNull Context context, @NonNull Uri uri,
+			boolean settings) {
 		ContentResolver resolver = context.getContentResolver();
 		READING.execute(() -> {
 			byte[] head = new byte[SQLITE.length];
@@ -233,7 +255,12 @@ final class LibraryBackup {
 			MAIN.post(() -> {
 				LibraryBackup shown = front;
 				if (zip) {
-					take(uri);
+					take(context, uri);
+				} else if (sqlite && !settings) {
+					tell(context, context.getString(R.string.import_library),
+							context.getString(
+									R.string.library_database_in_settings),
+							null);
 				} else if (sqlite && shown != null &&
 						shown.fragment.isAdded()) {
 					shown.host.importDatabase(uri);
@@ -242,7 +269,7 @@ final class LibraryBackup {
 							: context.getString(sqlite
 									? R.string.library_left
 									: R.string.library_unknown);
-					tell(context.getString(R.string.import_library),
+					tell(context, context.getString(R.string.import_library),
 							context.getString(R.string.library_not_imported,
 									reason), null);
 				}
@@ -250,13 +277,13 @@ final class LibraryBackup {
 		});
 	}
 
-	private void take(@NonNull Uri uri) {
+	private static void take(@NonNull Context context, @NonNull Uri uri) {
 		ContentResolver resolver = context.getContentResolver();
 		String title = context.getString(R.string.import_library);
-		begin(projects -> importLibrary(projects, context.getCacheDir(),
+		begin(context, projects -> importLibrary(projects, context.getCacheDir(),
 				() -> resolver.openInputStream(uri), imported -> {
 					if (imported.problem() != null) {
-						end(title, context.getString(
+						end(context, title, context.getString(
 								R.string.library_not_imported,
 								imported.problem()), null);
 						return;
@@ -281,19 +308,21 @@ final class LibraryBackup {
 						more.append("\n\n").append(context.getString(
 								R.string.library_imported_kept, list));
 					}
-					count(more, R.string.library_hidden_skipped,
+					count(context, more, R.string.library_hidden_skipped,
 							imported.hidden());
 					if (imported.unkept()) {
 						more.append("\n\n").append(context.getString(
 								R.string.library_qualities_not_kept));
 					}
-					end(title, context.getString(R.string.library_imported,
+					end(context, title, context.getString(
+							R.string.library_imported,
 							imported.shaders(), imported.files(),
 							imported.there()), more.toString());
 				}));
 	}
 
-	private void count(@NonNull StringBuilder more, int text, int count) {
+	private static void count(@NonNull Context context,
+			@NonNull StringBuilder more, int text, int count) {
 		if (count > 0) {
 			more.append("\n\n").append(context.getString(text, count));
 		}
@@ -303,12 +332,15 @@ final class LibraryBackup {
 		void with(@NonNull Projects projects);
 	}
 
-	private void begin(@NonNull Work work) {
+	private static void begin(@NonNull Context context, @NonNull Work work) {
 		if (running) {
 			return;
 		}
 		running = true;
-		host.onRunning();
+		LibraryBackup shown = front;
+		if (shown != null) {
+			shown.host.onRunning();
+		}
 		READING.execute(() -> {
 			Projects made;
 			synchronized (LibraryBackup.class) {
@@ -321,26 +353,29 @@ final class LibraryBackup {
 		});
 	}
 
-	private void end(@NonNull String title, @NonNull String first,
-			@Nullable String more) {
+	private static void end(@NonNull Context context, @NonNull String title,
+			@NonNull String first, @Nullable String more) {
 		running = false;
 		LibraryBackup shown = front;
 		if (shown != null) {
 			shown.host.onRunning();
 		}
-		tell(title, first, more);
+		tell(context, title, first, more);
 	}
 
 	// One plain sentence is a line at the bottom. A failure, which
 	// names its reason, and a result with more to say are a dialog:
 	// a line at the bottom is cut after its second line. Without a
 	// screen, the first sentence as a notice of the system.
-	private void tell(@Nullable String title, @NonNull String first,
-			@Nullable String more) {
+	private static void tell(@NonNull Context context, @Nullable String title,
+			@NonNull String first, @Nullable String more) {
 		LibraryBackup shown = front;
 		Activity activity = shown != null && shown.fragment.isAdded()
 				? shown.fragment.requireActivity()
-				: null;
+				: asker.get();
+		if (activity != null && activity.isFinishing()) {
+			activity = null;
+		}
 		if (activity == null) {
 			Toast.makeText(context, first, Toast.LENGTH_LONG).show();
 		} else if (more != null && more.isEmpty()) {

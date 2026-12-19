@@ -37,8 +37,10 @@ import androidx.appcompat.widget.PopupMenu;
 import androidx.core.graphics.Insets;
 import androidx.core.os.BundleCompat;
 import androidx.core.view.MenuCompat;
+import androidx.core.view.AccessibilityDelegateCompat;
 import androidx.core.view.MenuItemCompat;
 import androidx.core.view.ViewCompat;
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.GravityCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
@@ -67,6 +69,7 @@ import de.markusfisch.android.shadereditor.graphics.OldPlaceholder;
 import de.markusfisch.android.shadereditor.adapter.NavigationAdapter;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.fragment.LibraryBackup;
 import de.markusfisch.android.shadereditor.navigation.Crumb;
 import de.markusfisch.android.shadereditor.navigation.FolderListing;
 import de.markusfisch.android.shadereditor.navigation.Item;
@@ -131,15 +134,15 @@ public class NavigationDrawer implements ShaderList {
 	private final View readOnly;
 	private final TextView subtitle;
 	private final View lists;
-	private final View bar;
 	private final MaterialButton newButton;
-	private final View openFile;
+	private final View openButton;
 	private final FoldersSource folders;
 	private final Projects projects;
 	private final ProjectHolds holds;
 	private final ActivityResultLauncher<Intent> pickFolder;
 	private final ActivityResultLauncher<Intent> pickFile;
 	private final ActivityResultLauncher<Intent> pickLocation;
+	private final ActivityResultLauncher<Intent> pickZip;
 	private final NewFile newFile;
 	private final FolderActions folderActions;
 	private final Map<Level, Source> sources = new HashMap<>();
@@ -230,6 +233,16 @@ public class NavigationDrawer implements ShaderList {
 		pickLocation = activity.registerForActivityResult(
 				new ActivityResultContracts.StartActivityForResult(),
 				this::onLocationPicked);
+		// The same import as the settings'.
+		pickZip = activity.registerForActivityResult(
+				new ActivityResultContracts.StartActivityForResult(),
+				result -> {
+					Intent data = result.getData();
+					if (result.getResultCode() == Activity.RESULT_OK &&
+							data != null && data.getData() != null) {
+						LibraryBackup.importFile(activity, data.getData());
+					}
+				});
 		folderActions = new FolderActions(activity, projects,
 				new FolderActions.Host() {
 					@Override
@@ -293,11 +306,13 @@ public class NavigationDrawer implements ShaderList {
 		drawerLayout = holdScreen(activity);
 		drawer = activity.getLayoutInflater().inflate(
 				R.layout.navigation_drawer, drawerLayout, false);
-		drawer.getLayoutParams().width = getDrawerWidth();
+		drawer.getLayoutParams().width = getDrawerWidth(0);
 		drawerLayout.addView(drawer);
 		ViewCompat.setOnApplyWindowInsetsListener(drawer, (v, insets) -> {
 			Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() |
 					WindowInsetsCompat.Type.displayCutout());
+			// Its content is as wide beside a bar or a cutout.
+			v.getLayoutParams().width = getDrawerWidth(bars.left);
 			v.setPadding(bars.left, bars.top, 0, bars.bottom);
 			return insets;
 		});
@@ -309,18 +324,27 @@ public class NavigationDrawer implements ShaderList {
 		readOnly = drawer.findViewById(R.id.navigation_read_only);
 		subtitle = drawer.findViewById(R.id.navigation_subtitle);
 		lists = drawer.findViewById(R.id.navigation_lists);
-		bar = drawer.findViewById(R.id.navigation_bar);
 		newButton = drawer.findViewById(R.id.navigation_new);
 		newButton.setOnClickListener(v -> {
-			if (listing.bar() == Listing.Bar.OPEN ||
-					listing.bar() == Listing.Bar.OPEN_FOLDER) {
+			if (listing.bar() == Listing.Bar.OPEN_FOLDER) {
 				pick(true);
 			} else {
 				showNew();
 			}
 		});
-		openFile = drawer.findViewById(R.id.navigation_open_file);
-		openFile.setOnClickListener(v -> pick(false));
+		openButton = drawer.findViewById(R.id.navigation_open);
+		openButton.setOnClickListener(v -> showOpenMenu());
+		ViewCompat.setAccessibilityDelegate(openButton,
+				new AccessibilityDelegateCompat() {
+					@Override
+					public void onInitializeAccessibilityNodeInfo(
+							@NonNull View host,
+							@NonNull AccessibilityNodeInfoCompat info) {
+						super.onInitializeAccessibilityNodeInfo(host, info);
+						info.setRoleDescription(activity.getString(
+								R.string.nav_pop_up_menu));
+					}
+				});
 		list = initList(R.id.navigation_list);
 		nextList = initList(R.id.navigation_list_next);
 
@@ -1229,22 +1253,19 @@ public class NavigationDrawer implements ShaderList {
 		subtitle.setText(listing.subtitle());
 		((View) subtitle.getParent()).setVisibility(
 				listing.subtitle() == null ? View.GONE : View.VISIBLE);
-		bar.setVisibility(listing.bar() == Listing.Bar.NONE
+		// Open stands beside the first button on every level.
+		Listing.Bar action = listing.bar();
+		newButton.setVisibility(action == Listing.Bar.OPEN
 				? View.GONE
 				: View.VISIBLE);
-		Listing.Bar action = listing.bar();
 		newButton.setText(switch (action) {
 			case NEW_SHADER -> R.string.add_shader;
-			case OPEN, OPEN_FOLDER -> R.string.nav_open_folder;
+			case OPEN_FOLDER -> R.string.nav_open_folder;
 			default -> R.string.nav_new;
 		});
-		newButton.setIconResource(action == Listing.Bar.OPEN ||
-				action == Listing.Bar.OPEN_FOLDER
+		newButton.setIconResource(action == Listing.Bar.OPEN_FOLDER
 				? R.drawable.ic_folder_open
 				: R.drawable.ic_add);
-		openFile.setVisibility(action == Listing.Bar.OPEN
-				? View.VISIBLE
-				: View.GONE);
 	}
 
 	@NonNull
@@ -1412,6 +1433,31 @@ public class NavigationDrawer implements ShaderList {
 		popup.show();
 	}
 
+	private void showOpenMenu() {
+		PopupMenu popup = new PopupMenu(drawer.getContext(), openButton);
+		Menu openMenu = popup.getMenu();
+		openMenu.add(Menu.NONE, R.string.nav_open_folder_more, Menu.NONE,
+				R.string.nav_open_folder_more);
+		openMenu.add(Menu.NONE, R.string.nav_open_file_more, Menu.NONE,
+				R.string.nav_open_file_more);
+		openMenu.add(Menu.NONE, R.string.nav_import_zip, Menu.NONE,
+				R.string.nav_import_zip);
+		popup.setOnMenuItemClickListener(item -> {
+			int id = item.getItemId();
+			if (id == R.string.nav_import_zip) {
+				try {
+					pickZip.launch(LibraryBackup.chooser(activity));
+				} catch (ActivityNotFoundException e) {
+					Message.show(activity, R.string.nav_cannot_pick);
+				}
+			} else {
+				pick(id == R.string.nav_open_folder_more);
+			}
+			return true;
+		});
+		popup.show();
+	}
+
 	private void showRowMenu(@NonNull Item item, @NonNull View view) {
 		Row row = item.row();
 		if (row.actions().isEmpty()) {
@@ -1540,9 +1586,10 @@ public class NavigationDrawer implements ShaderList {
 	}
 
 	// The standard drawer, but never closer to the screen's edge.
-	private int getDrawerWidth() {
+	private int getDrawerWidth(int inset) {
 		Resources res = activity.getResources();
-		return Math.min(res.getDimensionPixelSize(R.dimen.se_drawer_max_width),
+		return Math.min(inset +
+						res.getDimensionPixelSize(R.dimen.se_drawer_max_width),
 				res.getDisplayMetrics().widthPixels - res.getDimensionPixelSize(
 						R.dimen.navigation_drawer_screen_margin));
 	}
