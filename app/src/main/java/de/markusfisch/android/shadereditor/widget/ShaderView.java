@@ -3,12 +3,9 @@ package de.markusfisch.android.shadereditor.widget;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.opengl.GLSurfaceView;
-import android.os.Build;
 import android.util.AttributeSet;
 import android.view.Choreographer;
 import android.view.MotionEvent;
-import android.view.Surface;
-import android.view.SurfaceHolder;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -126,10 +123,10 @@ public class ShaderView extends GLSurfaceView {
 		applyRenderMode();
 	}
 
-	// A limit draws on demand, asked from the display's frame callback,
-	// and from Android 11 tells the surface, so a display that can go
-	// slower may; timeDelta and frameRate say what really happens. Main
-	// thread.
+	// A limit draws on demand, asked from the display's frame callback;
+	// timeDelta and frameRate say what really happens. Not told to the
+	// surface: Surface.setFrameRate() slows the whole display, so all that
+	// is over the picture too, also while it is touched. Main thread.
 	public void setFrameRateLimit(int limit) {
 		limit = Math.max(0, limit);
 		if (limit != frameRateLimit) {
@@ -138,13 +135,6 @@ public class ShaderView extends GLSurfaceView {
 		}
 		frameRateLimit = limit;
 		applyRenderMode();
-		tellFrameRate();
-	}
-
-	@Override
-	public void surfaceCreated(@NonNull SurfaceHolder holder) {
-		super.surfaceCreated(holder);
-		tellFrameRate();
 	}
 
 	@Override
@@ -283,18 +273,6 @@ public class ShaderView extends GLSurfaceView {
 		long due = frameTimeNanos + 1000000000L / frameRateLimit - 4000000L;
 		Choreographer.getInstance().postFrameCallbackDelayed(pace,
 				Math.max(0, (due - System.nanoTime()) / 1000000L));
-	}
-
-	// So a display that can go slower may; 0 for no preference.
-	private void tellFrameRate() {
-		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-			return;
-		}
-		Surface surface = getHolder().getSurface();
-		if (surface != null && surface.isValid()) {
-			surface.setFrameRate(frameRateLimit,
-					Surface.FRAME_RATE_COMPATIBILITY_DEFAULT);
-		}
 	}
 
 	public void setFit(@Nullable Fit fit) {
