@@ -247,6 +247,16 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
+					public void onCopied(@NonNull String key,
+							@NonNull ProjectPath path) {
+						if (ShaderEditorApp.preferences.autoSave()) {
+							open.save(false);
+						}
+						files.show(key, path, false);
+						shaderListManager.loadShadersAsync();
+					}
+
+					@Override
 					public void onFailed(@NonNull String message) {
 						Message.show(activity, message);
 						// The start left the screen to what was to be added: the library's

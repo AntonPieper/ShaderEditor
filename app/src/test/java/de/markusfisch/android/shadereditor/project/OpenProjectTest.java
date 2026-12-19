@@ -5227,17 +5227,45 @@ public class OpenProjectTest {
 	@Test
 	public void aCopyOpensWhereTheFileWasInTheEditor() throws IOException {
 		OpenProject opened = open();
+		write("other.glsl", "void main() {}\n");
 		write("copy.glsl", "#ifdef A\nvoid main() {}\n#endif\n");
 		Object scrolled = new int[]{0, 120};
 
-		opened.takePlace(path("copy.glsl"), new Document.Selection(12, 12),
-				scrolled, () -> {
+		opened.takeCopy(path("copy.glsl"), path("copy.glsl"),
+				new Document.Selection(12, 12), scrolled, () -> {
 				});
 		settle();
 
 		Document copy = opened.document(path("copy.glsl"));
 		assertEquals(new Document.Selection(12, 12), copy.selection());
 		assertSame(scrolled, opened.editorState(path("copy.glsl")));
+	}
+
+	@Test
+	public void theCopyOfWhatRanRunsWhateverFileWasInTheEditor()
+			throws IOException {
+		OpenProject opened = open();
+		write("other.glsl", "void main() {}\n");
+		write("main.glsl", "void main() {}\n");
+		write("blur.glsl", "float blur() { return 1.0; }\n");
+		opened.runThisFile(path("other.glsl"));
+
+		// The file in the editor is an include of the one that ran.
+		opened.takeCopy(path("main.glsl"), path("blur.glsl"),
+				new Document.Selection(3, 3), null, () -> {
+				});
+		settle();
+		assertEquals(path("main.glsl"), opened.running());
+		assertEquals(new Document.Selection(3, 3),
+				opened.document(path("blur.glsl")).selection());
+
+		// The file in the editor is the one that ran.
+		opened.runThisFile(path("other.glsl"));
+		opened.takeCopy(path("main.glsl"), path("main.glsl"),
+				new Document.Selection(0, 0), null, () -> {
+				});
+		settle();
+		assertEquals(path("main.glsl"), opened.running());
 	}
 
 	private Document document(OpenProject project, String path) {
