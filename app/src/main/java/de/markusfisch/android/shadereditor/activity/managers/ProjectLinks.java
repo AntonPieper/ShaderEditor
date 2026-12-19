@@ -524,8 +524,11 @@ final class ProjectLinks implements FileLinks {
 	public void load(@NonNull List<ProjectPath> paths,
 			@NonNull FileTexts.Callback<String> done) {
 		OpenProject open = project;
-		if (open == null) {
-			done.done("the folder is not open");
+		String refused = open == null
+				? "the folder is not open"
+				: open.refusesRename(paths);
+		if (refused != null) {
+			done.done(refused);
 			return;
 		}
 		int[] waiting = {paths.size()};

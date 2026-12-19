@@ -94,7 +94,7 @@ Options are checked against the kind once it is known: `frame=` on a picture, `m
 | `.frag`, `.glsl`, `.fs`, `.fsh` | GLSL |
 | `.wgsl`, `.agsl`, `.sksl`, `.hlsl`, `.slang` | another shading language, which v1 does not run |
 | `.json` | JSON, which is no shader |
-| `.md` | Markdown, which is no shader |
+| `.md`, `.markdown` | Markdown, which is no shader |
 | anything else | GLSL |
 
 The names other shading languages are known by are reserved, so that a file so named never means GLSL. As the running shader, as a pass or as an include, such a text file is an error that says so and how to fix it: `fx/blur.wgsl is named as a shader in another language than GLSL, which ShaderEditor does not run; rename it if it is GLSL`. Run this file is not offered on it. It is still text: it can be browsed, edited and shared, and a picture with such a name is a picture, because kind comes first. A text file named as JSON or Markdown is refused the same way, `data.json is named as JSON, which is not a shader; rename it if it is GLSL`. This is what lets a later version add a row for such a language without a new `projectVersion` (section 1): no project that is valid today changes its meaning.

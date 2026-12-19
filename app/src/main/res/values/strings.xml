@@ -331,20 +331,16 @@
 	</plurals>
 	<string name="nav_new">New</string>
 	<string name="nav_running">Running</string>
-	<string name="nav_running_shader">Running · %1$s</string>
 	<string name="nav_all_files">All files</string>
 	<string name="nav_other_files">Other files</string>
 	<string name="nav_readme_orders">Orders this list</string>
-	<string name="nav_running_show_all">Show all %1$d</string>
-	<string name="nav_role_runs">Runs</string>
-	<string name="nav_role_pass">Pass</string>
 	<string name="nav_role_first_frame">First frame of %1$s</string>
 	<string name="nav_role_include">Included by %1$s</string>
 	<string name="nav_role_texture">Texture of %1$s</string>
-	<string name="nav_folders">Folders</string>
 	<!-- A part of the drawer's path, its place in the path: "Examples, 2 of 3" -->
 	<string name="nav_path_part">%1$s, %2$d of %3$d</string>
 	<string name="nav_read_only">Read-only</string>
+	<string name="nav_built_in">Built in</string>
 	<string name="nav_examples_count">%d examples</string>
 	<string name="nav_examples_opening">Opening the examples…</string>
 	<string name="nav_examples_failed">The examples cannot be opened: their session cannot be kept</string>
@@ -357,7 +353,7 @@
 	<string name="nav_no_shaders">No shaders yet</string>
 	<string name="nav_no_shaders_text">A new shader is saved here.</string>
 	<string name="nav_untitled">Untitled</string>
-	<string name="nav_recent">Recent</string>
+	<string name="nav_other_places">Other places</string>
 	<string name="nav_unsaved_mark" translatable="false">•</string>
 	<string name="nav_open_folder">Open folder</string>
 	<string name="nav_open">Open</string>
@@ -409,7 +405,7 @@
 	<string name="nav_image_unreadable">%1$s cannot be shown as a picture</string>
 	<string name="nav_image_not_read">%1$s could not be read now; open it again to try once more</string>
 	<string name="nav_image_size" translatable="false">%1$s · %2$d × %3$d</string>
-	<string name="nav_still_reading">Still reading this folder…</string>
+	<string name="nav_reading">Reading this folder…</string>
 	<string name="nav_stop">Stop</string>
 	<string name="nav_stopped">Stopped reading this folder</string>
 	<string name="nav_try_again">Try again</string>
@@ -566,6 +562,11 @@
 	<string name="fix_add_uniform">Add uniform %1$s %2$s</string>
 	<string name="a11y_added_uniform">Added %1$s on line %2$d</string>
 	<string name="a11y_fix_available">Fix in the actions menu: %1$s</string>
+	<plurals name="a11y_errors">
+		<item quantity="one">%1$d error, line %2$d</item>
+		<item quantity="other">%1$d errors, first on line %2$d</item>
+	</plurals>
+	<string name="a11y_no_errors">No errors</string>
 	<string name="a11y_selected">Selected %1$s</string>
 	<string name="reference_show">Show</string>
 	<string name="reference_open">Open</string>
@@ -594,6 +595,11 @@
 	<string name="passes_chip_quality">Passes, quality %1$s</string>
 	<string name="a11y_quality">Quality %1$s</string>
 	<string name="passes_chip_rate">%1$d frames a second</string>
+	<string name="passes_chip_named">%1$s, %2$s</string>
+	<plurals name="passes_chip_count">
+		<item quantity="one">%d pass</item>
+		<item quantity="other">%d passes</item>
+	</plurals>
 	<string name="passes_key">read the last frame</string>
 	<string name="passes_first_frame">first frame</string>
 	<string name="passes_key_badge">reads the last frame</string>
@@ -608,6 +614,8 @@
 	<string name="passes_size">%1$d × %2$d</string>
 	<string name="passes_unchanged">unchanged for %1$d s</string>
 	<string name="passes_open">Open</string>
+	<string name="passes_also_reads">Also reads</string>
+	<string name="passes_also_reads_all">Show all %1$d</string>
 	<string name="passes_open_line">Open at line %1$d</string>
 	<string name="passes_size_line">Size line</string>
 	<string name="passes_error">error</string>
@@ -716,7 +724,7 @@
 	<string name="a11y_back_to_line">Back to line %1$d</string>
 	<string name="a11y_landed">Line %1$d: %2$s</string>
 	<string name="a11y_landed_blank">Line %1$d, blank</string>
-	<string name="a11y_find_match">Match %1$d of %2$d, line %3$d</string>
+	<string name="a11y_find_match">Match %1$d of %2$s, line %3$d</string>
 	<string name="a11y_find_none">No matches</string>
 	<string name="a11y_find_matches">Matches: %1$s</string>
 	<string name="uses">Uses</string>
@@ -794,4 +802,6 @@
 	<string name="markdown_cut">Only the first 64 KB are shown.</string>
 	<string name="markdown_empty">This file is empty.</string>
 	<string name="markdown_picture">Picture</string>
+	<string name="markdown_show_rendered">Show rendered</string>
+	<string name="markdown_show_text">Show text</string>
 </resources>

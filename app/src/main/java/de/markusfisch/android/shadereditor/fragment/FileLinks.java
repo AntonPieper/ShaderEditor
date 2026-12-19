@@ -84,7 +84,8 @@ public interface FileLinks extends HostCompletion.Listing {
 			@NonNull List<BuiltTrees.Place> places, int anchor,
 			@NonNull FileTexts.Callback<BuiltTrees.Uses> done);
 
-	// done gets null once all are, or why one cannot be opened.
+	// To rename a name in them: done gets null once all are, or why one cannot
+	// be opened or is not changed from here.
 	void load(@NonNull List<ProjectPath> paths,
 			@NonNull FileTexts.Callback<String> done);
 

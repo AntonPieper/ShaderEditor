@@ -18,6 +18,8 @@ import de.markusfisch.android.shadereditor.project.SourceMap;
 public class DriverLogTest {
 	private static final String DRIVER_LINE =
 			"ERROR: 0:12: 'foo' : undeclared identifier";
+	private static final String SUMMARY =
+			"ERROR: 2 compilation errors.  No code generated.\n";
 
 	@Test
 	public void parseExtractsLineAndMessage() {
@@ -218,6 +220,75 @@ public class DriverLogTest {
 		assertNull(DriverLog.firstError(DriverLog.parse(
 				"INTERNAL ERROR: no main() function!\nERROR: 0:2: 'x' : y",
 				null)));
+	}
+
+	@Test
+	public void aLongLogIsCutAtTheBound() {
+		int max = DriverLog.MAX_DIAGNOSTICS;
+		List<ProjectDiagnostic> all = DriverLog.parse(
+				lines("ERROR", 1, max), null);
+		assertEquals(max, all.size());
+		assertEquals(max, all.get(max - 1).line());
+		assertEquals(all, DriverLog.parse(
+				lines("ERROR", 1, 40000) + SUMMARY, null));
+	}
+
+	@Test
+	public void nothingIsReadPastTheBound() {
+		// A line number no int holds: reading that line would throw.
+		List<ProjectDiagnostic> errors = DriverLog.parse(
+				lines("ERROR", 1, DriverLog.MAX_DIAGNOSTICS) +
+						"ERROR: 0:99999999999: 'x' : redefinition\n", null);
+		assertEquals(DriverLog.MAX_DIAGNOSTICS, errors.size());
+	}
+
+	@Test
+	public void theFirstErrorIsKeptBehindAnyNumberOfWarnings() {
+		int max = DriverLog.MAX_DIAGNOSTICS;
+		List<ProjectDiagnostic> diagnostics = DriverLog.parse(
+				lines("WARNING", 1, 40000) + lines("ERROR", 40001, 40002) +
+						SUMMARY, null);
+		assertEquals(max + 1, diagnostics.size());
+		assertEquals(max, diagnostics.get(max - 1).line());
+		assertEquals(40001, DriverLog.firstError(diagnostics).line());
+	}
+
+	@Test
+	public void theSummaryTakesNoPlaceOfTheBound() {
+		int max = DriverLog.MAX_DIAGNOSTICS;
+		List<ProjectDiagnostic> errors = DriverLog.parse(
+				SUMMARY + lines("ERROR", 1, max), null);
+		assertEquals(max, errors.size());
+		assertEquals(max, errors.get(max - 1).line());
+	}
+
+	@Test
+	public void aShortLogGivesTheLinesSplitGives() {
+		for (String log : List.of("", "\n", "\n\n", "a", "a\n", "a\n\n\n",
+				"a\n\nb", "\na\nb", "\n\na\n\nb\n\n", "a\r\nb\r\n", "\r\n",
+				SUMMARY, SUMMARY + SUMMARY, "\n" + SUMMARY)) {
+			List<String> expected = new ArrayList<>(
+					List.of(log.split("\n")));
+			String summary = SUMMARY.trim();
+			if (!expected.stream().allMatch(summary::equals)) {
+				expected.removeIf(summary::equals);
+			}
+			List<String> messages = new ArrayList<>();
+			for (ProjectDiagnostic line : DriverLog.parse(log, null)) {
+				messages.add(line.message());
+			}
+			assertEquals(log, expected, messages);
+		}
+	}
+
+	// A line of severity for each line of the source from first to last.
+	private static String lines(String severity, int first, int last) {
+		StringBuilder log = new StringBuilder();
+		for (int line = first; line <= last; ++line) {
+			log.append(severity).append(": 0:").append(line)
+					.append(": 'x' : redefinition\n");
+		}
+		return log.toString();
 	}
 
 	private static SourceMap nestedIncludeMap() {

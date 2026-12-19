@@ -1,8 +1,24 @@
 <!-- The editor of the "New editor" setting. Its id differs from those of
 	fragment_editor.xml, so that neither restores the other's state. -->
-<de.markusfisch.android.shadereditor.widget.CodeView xmlns:android="http://schemas.android.com/apk/res/android"
-	android:id="@+id/code_view"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
 	android:layout_width="match_parent"
-	android:layout_height="match_parent"
-	android:background="@color/background_editor"
-	android:padding="@dimen/editor_padding" />
+	android:layout_height="match_parent">
+
+	<de.markusfisch.android.shadereditor.widget.CodeView
+		android:id="@+id/code_view"
+		android:layout_width="match_parent"
+		android:layout_height="match_parent"
+		android:background="@color/background_editor"
+		android:padding="@dimen/editor_padding" />
+
+	<!-- A Markdown file rendered, where its text is hidden: on the
+		surface of the sheet that shows one (sheet_readme.xml). -->
+	<de.markusfisch.android.shadereditor.widget.MarkdownView
+		android:id="@+id/markdown_page"
+		android:layout_width="match_parent"
+		android:layout_height="match_parent"
+		android:background="?attr/colorSurfaceContainerLow"
+		android:clipToPadding="false"
+		android:padding="@dimen/se_margin_sheet"
+		android:visibility="gone" />
+</FrameLayout>

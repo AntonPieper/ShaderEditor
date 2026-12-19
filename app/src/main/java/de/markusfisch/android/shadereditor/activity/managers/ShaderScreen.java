@@ -86,6 +86,9 @@ public interface ShaderScreen {
 
 	void toggleCode();
 
+	// Shows the code whatever hides it, for what goes to a place in it.
+	void showCode();
+
 	void addUniform();
 
 	// The user stopped typing.

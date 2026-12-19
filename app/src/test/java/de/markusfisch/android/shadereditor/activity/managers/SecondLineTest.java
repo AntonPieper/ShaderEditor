@@ -47,4 +47,36 @@ public class SecondLineTest {
 		line.setRateFirst(true);
 		assertEquals("paused \u00b7 Ink", line.shown(0));
 	}
+
+	@Test
+	public void namedPassesLeadTheLineWithTheFrameRateAndTheLastFolder() {
+		SecondLine line = new SecondLine();
+		line.setFrameRate("58 fps");
+		line.setOwn("Shaders / Bloom");
+		line.setPassesNamed(true, true);
+		assertEquals("58 fps \u00b7 Bloom", line.shown(0));
+		assertNull(line.besideQuality());
+		// What runs elsewhere stays whole.
+		line.setOwn("\u25b6 Bloom/main.frag");
+		assertEquals("58 fps \u00b7 \u25b6 Bloom/main.frag", line.shown(0));
+	}
+
+	@Test
+	public void aShortChipLeavesTheFolderAloneAndKeepsTheRateOutOfTheChip() {
+		SecondLine line = new SecondLine();
+		line.setFrameRate("58 fps");
+		line.setOwn("Shaders / Bloom");
+		line.setPassesNamed(true, false);
+		assertEquals("Bloom", line.shown(0));
+		assertNull(line.besideQuality());
+		// Before the first rate comes, too.
+		line.setFrameRate(null);
+		line.setPassesNamed(true, true);
+		assertEquals("Bloom", line.shown(0));
+		// The passes named no more: the rate stands beside the quality.
+		line.setFrameRate("58 fps");
+		line.setPassesNamed(false, false);
+		assertEquals("Shaders / Bloom", line.shown(0));
+		assertEquals("58 fps", line.besideQuality());
+	}
 }
