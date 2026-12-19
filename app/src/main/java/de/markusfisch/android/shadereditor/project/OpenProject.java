@@ -603,7 +603,7 @@ public final class OpenProject {
 	// Its files as stored, without what is unsaved, to read off the main
 	// thread and off the project's queue: a slow read holds up no save.
 	// Changes go through the project.
-	public ProjectFiles files() {
+	public ProjectStore files() {
 		return store;
 	}
 
