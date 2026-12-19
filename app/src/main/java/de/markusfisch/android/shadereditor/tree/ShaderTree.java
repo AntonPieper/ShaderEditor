@@ -907,7 +907,7 @@ public final class ShaderTree {
 					int name = piece.maybe[m + 1], at = piece.maybe[m];
 					if (Math.min(name, ~name) != Preprocessor.ANYTHING) {
 						out.declare(symbols.name(Math.max(name, ~name)), -1,
-								at > 0 ? base + end(piece, at - 1, false) : base,
+								base + armBehind(piece, at),
 								name < 0 ? Integer.MAX_VALUE : end, false, null);
 					}
 				}
@@ -961,6 +961,9 @@ public final class ShaderTree {
 				} else if (step == Names.VARIABLE || step == Names.STRUCT ||
 						step == Names.FUNCTION) {
 					boolean function = step == Names.FUNCTION;
+					if (step == Names.VARIABLE) {
+						read = Math.max(read, base + seenFrom(piece, a));
+					}
 					out.declare(name, at, read, function ? Integer.MAX_VALUE : end,
 							function, step == Names.STRUCT ? null : type(piece, i));
 					written(out, piece, base, a);
@@ -973,6 +976,37 @@ public final class ShaderTree {
 		}
 	}
 
+	// Where the arm starts that a driver may compile behind at compiled
+	// tokens of piece: behind its #if or #else line, as a word typed in
+	// that line is before what the arm declares.
+	private static int armBehind(Piece piece, int at) {
+		RawTokens raw = piece.raw;
+		int via = at > 0 ? piece.tokens.via[at - 1] : -1;
+		int r = at == 0 ? 0 : 1 + (via >= 0 ? via : piece.tokens.raw[at - 1]);
+		while (r < raw.size - 1 && (!raw.is(r, RawTokens.UNDECIDED) ||
+				raw.is(r, RawTokens.DIRECTIVE))) {
+			++r;
+		}
+		return raw.start[r];
+	}
+
+	// From where in piece the variable that compiled token a declares is
+	// seen: behind the ";" or what else its declarator ends at, as a word
+	// typed right before that belongs to the initializer, or from a name.
+	private static int seenFrom(Piece piece, int a) {
+		Nodes nodes = piece.nodes;
+		int s = holder(nodes, firstBehind(nodes, a), a, Nodes.DECLARATOR);
+		if (s == nodes.size || nodes.kind[s] != Nodes.DECLARATOR) {
+			return end(piece, a, false);
+		}
+		int next = nodes.end[s];
+		if (next >= piece.tokens.size) {
+			return end(piece, next - 1, false);
+		}
+		int raw = piece.tokens.raw[next];
+		return end(piece, next, raw < 0 || piece.raw.kind[raw] == RawTokens.NAME);
+	}
+
 	// Tells out where the declaration whose name is compiled token a of
 	// piece, which starts at base, is written (Declarations.written):
 	// of the nodes that end behind it the innermost that holds its name,
@@ -981,11 +1015,7 @@ public final class ShaderTree {
 	// function's body is the node before it.
 	private static void written(Declarations out, Piece piece, int base, int a) {
 		Nodes nodes = piece.nodes;
-		int s = Arrays.binarySearch(nodes.end, 0, nodes.size, a + 1);
-		for (s = s < 0 ? -1 - s : s; s > 0 && nodes.end[s - 1] > a; ) {
-			--s;
-		}
-		s = holder(nodes, s, a, Nodes.DECLARATOR);
+		int s = holder(nodes, firstBehind(nodes, a), a, Nodes.DECLARATOR);
 		int j = holder(nodes, s, a, Nodes.PARAMETER);
 		if (j < nodes.size) {
 			int r = tokenAt(piece.raw, end(piece, nodes.first[j], true));
@@ -994,6 +1024,15 @@ public final class ShaderTree {
 					? end(piece, Math.min(nodes.first[s - 1], piece.tokens.size - 1), true)
 					: end(piece, nodes.end[s] - 1, false)), base + end(piece, nodes.end[j] - 1, false));
 		}
+	}
+
+	// The first node that ends behind token a.
+	private static int firstBehind(Nodes nodes, int a) {
+		int s = Arrays.binarySearch(nodes.end, 0, nodes.size, a + 1);
+		for (s = s < 0 ? -1 - s : s; s > 0 && nodes.end[s - 1] > a; ) {
+			--s;
+		}
+		return s;
 	}
 
 	// The first node from j on of a kind up to most that starts at token
