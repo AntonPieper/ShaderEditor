@@ -800,10 +800,12 @@ public final class PassesSheet {
 	private void chooseLimit(@NonNull View anchor) {
 		var menu = new PopupMenu(activity, anchor);
 		for (int i = 0; i < LIMITS.length; ++i) {
-			menu.getMenu().add(Menu.NONE, i, i, LIMITS[i] == 0
+			menu.getMenu().add(1, i, i, LIMITS[i] == 0
 					? activity.getString(R.string.passes_limit_none)
-					: String.valueOf(LIMITS[i]));
+					: String.valueOf(LIMITS[i]))
+					.setChecked(LIMITS[i] == state.limit);
 		}
+		menu.getMenu().setGroupCheckable(1, true, true);
 		menu.setOnMenuItemClickListener(item -> {
 			int chosen = LIMITS[item.getItemId()];
 			files.keepFrameRateLimit(chosen);

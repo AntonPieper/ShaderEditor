@@ -344,6 +344,16 @@ public final class Library {
 				: "the settings of the library cannot be written";
 	}
 
+	// The quality and the most frames a second of path together, as a
+	// copy keeps what its original runs at. Returns why it is not kept,
+	// or null.
+	String keepLooks(ProjectPath path, float quality, int limit,
+			Relocation relocation) {
+		String problem = setQuality(path, quality, relocation);
+		return problem != null ? problem
+				: setFrameRateLimit(path, limit, relocation);
+	}
+
 	// png is made from its content at revision. Returns why it is not kept,
 	// or null.
 	String setPreview(ProjectPath path, String revision, byte[] png,
@@ -550,7 +560,9 @@ public final class Library {
 
 	// runs: the copy of the file that ran, null when nothing was copied;
 	// shown: the copy of the file in the editor; kept: files the library
-	// has with other bytes, kept as they are, which the copy now reads.
+	// has with other bytes, kept as they are, which the copy now reads;
+	// problem: why nothing was copied, or with runs, why its quality or
+	// limit is not kept.
 	public record Copied(ProjectPath runs, ProjectPath shown,
 			List<ProjectPath> copied,
 			List<ProjectPath> kept, String problem) {

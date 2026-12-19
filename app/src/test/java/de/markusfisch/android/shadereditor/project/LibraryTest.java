@@ -742,6 +742,27 @@ public class LibraryTest {
 		assertEquals(List.of(), copy.copied());
 	}
 
+	// A copy runs as its original did; one that failed halfway leaves no
+	// setting behind.
+	@Test
+	public void aCopyKeepsTheQualityAndTheLimitAndAFailedOneNone()
+			throws IOException {
+		Library library = library();
+		ProjectPath ink = path("Ink/main.frag");
+		ProjectPath copied = library.places(ink, List.of(ink)).get(ink);
+		Library.Copy copy = library.copy(Map.of(ink, copied));
+		assertTrue(copy.write(ink, MAIN.getBytes(StandardCharsets.UTF_8),
+				null) instanceof ProjectStore.Done);
+		assertNull(library.keepLooks(copied, 0.5f, 15, (from, to) -> true));
+		assertEquals(0.5f, library.settings().quality(copied), 0f);
+		assertEquals(15, library.settings().frameRateLimit(copied));
+
+		ProjectPath failed = path("Ink 2/main.frag");
+		assertNull(library.copy(Map.of(ink, failed)).undo());
+		assertEquals(1f, library.settings().quality(failed), 0f);
+		assertEquals(0, library.settings().frameRateLimit(failed));
+	}
+
 	private Library library() {
 		return library(temp.getRoot());
 	}

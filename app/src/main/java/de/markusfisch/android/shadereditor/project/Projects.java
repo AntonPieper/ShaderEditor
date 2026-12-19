@@ -320,10 +320,12 @@ public final class Projects {
 	 * where {@link Library#places} says, with the text each has now; a file
 	 * the library has already is used as it is. A copy that fails halfway
 	 * is removed again. Entry is the file that runs, shown the one in the
-	 * editor; each comes back at its place, a kept file at its own.
+	 * editor; each comes back at its place, a kept file at its own. The
+	 * file that runs keeps looks, so its first frame has them; when they
+	 * cannot be written the copy stands and problem says so.
 	 */
 	public void saveCopy(OpenProject project, ProjectPath entry,
-			ProjectPath shown, Collection<ProjectPath> paths,
+			ProjectPath shown, Collection<ProjectPath> paths, Looks looks,
 			Callback<Library.Copied> done) {
 		QUEUE.execute(() -> {
 			Library library = library();
@@ -350,10 +352,17 @@ public final class Projects {
 						}
 					}
 					if (failed == null) {
-						done.done(new Library.Copied(places.get(entry),
-								places.containsKey(shown) ? places.get(shown)
-										: shown,
-								copy.copied(), copy.kept(), null));
+						QUEUE.execute(() -> {
+							ProjectPath runs = places.get(entry);
+							String unkept = guarded(() -> library.keepLooks(
+									runs, looks.quality(),
+									looks.frameRateLimit(), this::relocated),
+									problem -> problem);
+							main.post(() -> done.done(new Library.Copied(runs,
+									places.containsKey(shown)
+											? places.get(shown) : shown,
+									copy.copied(), copy.kept(), unkept)));
+						});
 						return;
 					}
 					// A copy that failed halfway leaves nothing.
