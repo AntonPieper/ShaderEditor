@@ -56,6 +56,9 @@ public final class GoToSheet {
 		public enum Kind {DECLARATION, HEADING, LINE}
 	}
 
+	// Under this height the sheet is low, see compact.
+	private static final int LOW_DP = 300;
+
 	private final BottomSheetDialog dialog;
 	private final Adapter adapter;
 
@@ -114,8 +117,9 @@ public final class GoToSheet {
 		behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
 		// From 8 dp under the status bar down to the keyboard, which the
 		// window makes room for, so that the list is never under either.
-		int gap = Math.round(8 * context.getResources().getDisplayMetrics()
-				.density);
+		float density = context.getResources().getDisplayMetrics().density;
+		int gap = Math.round(8 * density);
+		View handle = view.findViewById(R.id.go_to_handle);
 		int[] top = new int[1];
 		ViewCompat.setOnApplyWindowInsetsListener(view, (v, insets) -> {
 			top[0] = insets.getInsets(WindowInsetsCompat.Type.statusBars())
@@ -128,12 +132,22 @@ public final class GoToSheet {
 							.navigationBars()).bottom);
 			return insets;
 		});
+		// What the sheet has above the keyboard is what is left of its height
+		// once the window or the sheet has made room for it, on any Android:
+		// a window that is low there gives up the handle, the gap and the
+		// paddings, and 8 dp of the field, so that a row shows.
+		boolean[] low = new boolean[1];
+		view.addOnLayoutChangeListener((v, left, t, right, bottom, oldLeft,
+				oldTop, oldRight, oldBottom) -> {
+			low[0] = bottom - t < LOW_DP * density;
+			compact(low[0], handle, field, list, density);
+		});
 		dialog.setOnShowListener(d -> {
 			View sheet = (View) view.getParent();
 			View parent = (View) sheet.getParent();
 			parent.addOnLayoutChangeListener((p, left, t, right, bottom,
 					oldLeft, oldTop, oldRight, oldBottom) -> {
-				int height = bottom - t - gap - top[0];
+				int height = bottom - t - top[0] - (low[0] ? 0 : gap);
 				if (sheet.getLayoutParams().height != height) {
 					sheet.getLayoutParams().height = height;
 					sheet.post(sheet::requestLayout);
@@ -147,6 +161,19 @@ public final class GoToSheet {
 					.SOFT_INPUT_STATE_ALWAYS_VISIBLE |
 					WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
 		}
+	}
+
+	// The window is low: the field is 40 dp tall, the list rests on it.
+	private static void compact(boolean low, @NonNull View handle,
+			@NonNull EditText field, @NonNull RecyclerView list,
+			float density) {
+		handle.setVisibility(low ? View.GONE : View.VISIBLE);
+		field.getLayoutParams().height = Math.round((low ? 40 : 48) *
+				density);
+		ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams)
+				list.getLayoutParams();
+		params.topMargin = Math.round((low ? 0 : 8) * density);
+		list.setPadding(0, 0, 0, Math.round((low ? 0 : 8) * density));
 	}
 
 	public void show() {

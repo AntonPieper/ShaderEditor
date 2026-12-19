@@ -78,6 +78,18 @@ final class LineGeometry {
 		return scrollY;
 	}
 
+	// Where scrollY stays or goes to show line n as a jump shows it: where it
+	// is when all of the line is between visibleTop and visibleBottom, else
+	// with a third of the space above it.
+	int landing(int scrollY, int n, float visibleTop, float visibleBottom) {
+		float top = top(n);
+		if (top >= scrollY + visibleTop &&
+				top + lineHeight <= scrollY + visibleBottom) {
+			return scrollY;
+		}
+		return Math.round(top - visibleTop - (visibleBottom - visibleTop) / 3f);
+	}
+
 	// above and below: padding and what covers the view's bottom. The last
 	// line, or the row under it, rests at the bottom; 0 when everything fits.
 	int maxScroll(int lineCount, float above, float below, int viewHeight) {

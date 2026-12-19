@@ -366,6 +366,8 @@ public class CodeView extends View {
 	// A request before the window has the focus is dropped.
 	private boolean keyboardOnFocus;
 	private boolean caretIntoViewWhenLaidOut;
+	// With it, a place is shown as a jump shows it, not just in view.
+	private boolean showWhenLaidOut;
 	// The axis a drag is locked to.
 	private int axis;
 	private Document document;
@@ -867,7 +869,7 @@ public class CodeView extends View {
 	// The caret was put somewhere else on purpose, by Go to or a link, or the
 	// code is back where the caret was after tuning.
 	public void jumped() {
-		bringCaretIntoView();
+		showFound();
 		accessibility.jumped();
 	}
 
@@ -917,19 +919,21 @@ public class CodeView extends View {
 		scrollInside(scrollX, scrollY);
 	}
 
-	// As Find shows a match: its line stays where it is when all of it is on
-	// screen, else it jumps to a third of the way down.
+	// As Find shows a match, and Go to a place: its line stays where it is
+	// when all of it is on screen, else it goes a third of the way down, so
+	// that what follows it can be read. Before the first size it waits for
+	// it.
 	public void showFound() {
 		if (document == null || getWidth() == 0 || getHeight() == 0) {
+			showWhenLaidOut = true;
 			bringCaretIntoView();
 			return;
 		}
+		showWhenLaidOut = false;
 		int n = document.text().lineOf(document.selection().start());
-		int scrollY = getScrollY();
-		if (n < firstShown() || n > lastShown()) {
-			int visible = getHeight() - insets.bottom - insets.top;
-			scrollY = Math.round(lineTop(n) - insets.top - visible / 3f);
-		}
+		float textTop = textTop();
+		int scrollY = lines.landing(getScrollY(), n, insets.top - textTop,
+				getHeight() - insets.bottom - textTop);
 		scroller.forceFinished(true);
 		scrollInside(getScrollX(), scrollY);
 		bringCaretIntoView();
@@ -971,6 +975,8 @@ public class CodeView extends View {
 		if (h < oldh && !isFocused() && !found.isEmpty()) {
 			// The keyboard came up for Find's field after the jump: the
 			// match goes where Find puts one.
+			showFound();
+		} else if (caretIntoViewWhenLaidOut && showWhenLaidOut) {
 			showFound();
 		} else if (caretIntoViewWhenLaidOut || (h < oldh && isFocused())) {
 			bringCaretIntoView();
