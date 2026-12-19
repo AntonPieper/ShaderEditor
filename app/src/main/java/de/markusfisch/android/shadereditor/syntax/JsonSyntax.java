@@ -14,7 +14,7 @@ public final class JsonSyntax implements Syntax {
 	public static final JsonSyntax INSTANCE = new JsonSyntax();
 
 	private static final Indentation INDENTATION = new Indentation(null, "",
-			"{[", "}]");
+			"{[", "}]", "{}[]");
 
 	private JsonSyntax() {
 	}

@@ -70,6 +70,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.Analysis;
 import de.markusfisch.android.shadereditor.editor.AnalysisScheduler;
+import de.markusfisch.android.shadereditor.editor.AutoIndent;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.EditCommands;
 import de.markusfisch.android.shadereditor.editor.KeyCommands;
@@ -568,6 +569,8 @@ public class CodeView extends View {
 		commands = new EditCommands(document);
 		commands.setTabWidth(appearance.tabWidth);
 		commands.setIndentation(styles.syntax().indentation());
+		document.setTypedRule((text, at) ->
+				AutoIndent.closingIndent(text, at, styles));
 		keys = new KeyCommands(document, commands, clipboard);
 		deadChar = 0;
 		composingStart = composingEnd = -1;

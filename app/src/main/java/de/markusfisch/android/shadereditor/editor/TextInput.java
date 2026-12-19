@@ -68,6 +68,13 @@ public final class TextInput {
 				setComposing(change.map(composingStart),
 						change.map(composingEnd));
 			}
+			if (own) {
+				// A rule of the document may change the text around what
+				// the keyboard typed.
+				typedEnd = typedEnd < 0
+						? change.start() + change.inserted().length()
+						: change.map(typedEnd);
+			}
 		}
 
 		@Override
@@ -83,6 +90,8 @@ public final class TextInput {
 	private int batches;
 	// Whether the change being made is the keyboard's.
 	private boolean own;
+	// Where the text the keyboard changed ends, -1 before it did.
+	private int typedEnd;
 	private boolean reporting;
 	// Whether the keyboard is to be told the selection and the
 	// composing region although they did not change.
@@ -326,6 +335,7 @@ public final class TextInput {
 	// took it.
 	private boolean edit(int from, int to, Text text, boolean typed) {
 		own = true;
+		typedEnd = -1;
 		try {
 			boolean took = typed
 					? document.type(from, to, text)
@@ -348,8 +358,10 @@ public final class TextInput {
 		if (!edit(from, to, text, typed)) {
 			return -1;
 		}
+		int end = typedEnd < 0 ? from + text.length() : typedEnd;
+		from = end - text.length();
 		long caret = position > 0
-				? (long) from + text.length() + position - 1
+				? (long) end + position - 1
 				: (long) from + position;
 		int at = (int) Math.max(0, Math.min(caret, document.text().length()));
 		document.select(at, at);
