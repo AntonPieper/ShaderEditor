@@ -569,8 +569,6 @@ public class CodeView extends View {
 		commands = new EditCommands(document);
 		commands.setTabWidth(appearance.tabWidth);
 		commands.setIndentation(styles.syntax().indentation());
-		document.setTypedRule((text, at) ->
-				AutoIndent.closingIndent(text, at, styles));
 		keys = new KeyCommands(document, commands, clipboard);
 		deadChar = 0;
 		composingStart = composingEnd = -1;
@@ -3273,6 +3271,8 @@ public class CodeView extends View {
 
 	private void connect() {
 		document.addListener(listener);
+		document.setTypedRule((text, at) ->
+				AutoIndent.closingIndent(text, at, styles));
 		work.start(document, styles, this::restyled, analysis -> {
 			if (analysisListener != null) {
 				analysisListener.onAnalysis(analysis);
@@ -3288,7 +3288,9 @@ public class CodeView extends View {
 		caretHandle = false;
 		dismissMagnifier();
 		if (connected) {
+			// An open file outlives this screen.
 			document.removeListener(listener);
+			document.setTypedRule(null);
 			work.stop();
 			connected = false;
 		}
