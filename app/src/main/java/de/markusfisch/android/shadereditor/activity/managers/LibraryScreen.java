@@ -1606,8 +1606,12 @@ public final class LibraryScreen implements ShaderScreen {
 						if (FileKind.hint(path.toString(), null) ==
 								FileKind.PICTURE) {
 							drawer.showImage(path);
+						} else if (!file.isSingle()) {
+							drawer.enterFolder(key, file.getProject().files(),
+									path, () -> open == file,
+									() -> openFile(key, path, false));
 						} else {
-							openFile(key, path, file.isSingle());
+							openFile(key, path, true);
 						}
 					}
 

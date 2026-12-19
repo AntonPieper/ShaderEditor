@@ -30,6 +30,7 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.PopupMenu;
 import androidx.core.graphics.Insets;
+import androidx.core.util.Supplier;
 import androidx.core.view.MenuCompat;
 import androidx.core.view.AccessibilityDelegateCompat;
 import androidx.core.view.MenuItemCompat;
@@ -188,6 +189,7 @@ public class NavigationDrawer implements ShaderList {
 	private final ImageSheets imageSheets;
 	@Nullable
 	private ReadmeSheet readmeSheet;
+	private int linkAsked;
 	// The README in its sheet, or null.
 	@Nullable
 	private Item.Place readme;
@@ -1194,9 +1196,44 @@ public class NavigationDrawer implements ShaderList {
 	// it opens no folder.
 	private void openLinked(@NonNull FolderSource folder,
 			@NonNull String key) {
-		if (folder != browser.folder()) {
+		OpenProject project = folder.project();
+		if (folder != browser.folder() || project == null) {
 			return;
 		}
+		enterFolder(folder.key(), project.files(),
+				ProjectPath.parse(key).value(),
+				() -> folder == browser.folder() &&
+						drawerLayout.isDrawerOpen(drawer),
+				() -> openRow(folder, key));
+	}
+
+	/**
+	 * Goes into the folder at path of the files of the folder opened with
+	 * key, with the drawer shown, if the files list it as a folder; else
+	 * runs otherwise. Asked off the main thread; only the last ask is
+	 * answered, and only while current says so.
+	 */
+	public void enterFolder(@NonNull String key, @NonNull ProjectStore files,
+			@NonNull ProjectPath path, @NonNull Supplier<Boolean> current,
+			@NonNull Runnable otherwise) {
+		int asked = ++linkAsked;
+		listings.execute(() -> {
+			boolean folder = FolderLink.isFolder(files, path);
+			handler.post(() -> {
+				if (asked != linkAsked || !isActivityAlive() ||
+						!current.get()) {
+					return;
+				} else if (folder) {
+					browser.go(Level.folder(key, path.toString()));
+					drawerLayout.openDrawer(drawer);
+				} else {
+					otherwise.run();
+				}
+			});
+		});
+	}
+
+	private void openRow(@NonNull FolderSource folder, @NonNull String key) {
 		for (Item item : Item.of(browser.listing(), browser.level(), open,
 				running, used)) {
 			if (item.row() != null && item.row().key().equals(key) &&
