@@ -526,6 +526,15 @@ public final class PassesSheet {
 
 		renderLine = sheet.findViewById(R.id.passes_render);
 		renderText = sheet.findViewById(R.id.passes_render_size);
+		// The picture is smaller while the keyboard is up.
+		activity.findViewById(R.id.preview).addOnLayoutChangeListener(
+				(v, left, top, right, bottom, oldLeft, oldTop, oldRight,
+						oldBottom) -> {
+					if (state.open && (right - left != oldRight - oldLeft ||
+							bottom - top != oldBottom - oldTop)) {
+						renderRenderSize();
+					}
+				});
 		var names = activity.getResources().getStringArray(R.array.quality_names);
 		var values = activity.getResources().getStringArray(R.array.quality_values);
 		qualities = new Chip[names.length];
@@ -708,16 +717,14 @@ public final class PassesSheet {
 	 * its row does, also from outside the sheet.
 	 */
 	public void show(@Nullable ProjectPath file) {
-		view.showPass(file);
-		fit(null);
-		set(state.withShown(file).withTapped(false));
+		show(file, false);
 	}
 
-	// A tap on a row: its pass is shown, and the row grows, the
-	// output's too.
-	private void tap(@Nullable ProjectPath file) {
-		show(file);
-		set(state.withTapped(true));
+	// After a tap on a row the output's row grows too, as any other does.
+	private void show(@Nullable ProjectPath file, boolean tapped) {
+		view.showPass(file);
+		fit(null);
+		set(state.withShown(file).withTapped(tapped));
 	}
 
 	// Map the pass shown from range of facts to black and white, or not
@@ -1148,7 +1155,7 @@ public final class PassesSheet {
 			}
 			if (row.drawn()) {
 				var tapped = row.output() ? null : file;
-				view.setOnClickListener(v -> tap(tapped));
+				view.setOnClickListener(v -> show(tapped, true));
 			}
 			badged |= rail.badge(r);
 			list.addView(view);
@@ -1460,8 +1467,7 @@ public final class PassesSheet {
 				PassFactLine.scale(line.scale()));
 		chip.setText(name);
 		chip.setContentDescription(pixels != null
-				? activity.getString(R.string.passes_size_chip_spoken,
-				PassFactLine.scale(line.scale()),
+				? activity.getString(R.string.passes_size_chip_spoken, name,
 				state.facts.get(row.file()).width(),
 				state.facts.get(row.file()).height())
 				: name);

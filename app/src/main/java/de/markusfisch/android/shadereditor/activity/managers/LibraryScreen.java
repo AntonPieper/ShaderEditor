@@ -1634,14 +1634,10 @@ public final class LibraryScreen implements ShaderScreen {
 				otherwise.run();
 				return;
 			}
-			// The change runs it: not a second time, a second later.
-			if (path.equals(file.getPath())) {
-				editorFragment.skipNextRun();
-			}
-			if (document.replace(edit.start(), edit.end(),
-					Text.of(edit.text()))) {
-				files.run();
-			}
+			// Run once, now: not a second time, a second later.
+			editorFragment.withoutRun(() -> document.replace(edit.start(),
+					edit.end(), Text.of(edit.text())));
+			files.run();
 		});
 	}
 
