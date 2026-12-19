@@ -224,19 +224,29 @@ public final class HostCompletion {
 				: null);
 	}
 
-	// The edit that makes the path naming from name to instead, same
-	// folder; null when line names no from.
+	// The edit that makes a line of file, its path before from became to,
+	// name the file it named, where both are now; null when it does already,
+	// or names none in the project.
 	public static Choice retarget(String line, ProjectPath file,
 			ProjectPath from, ProjectPath to) {
-		Tokens tokens = Tokens.of(line, line.length());
-		Path at = tokens != null ? tokens.path : null;
-		ProjectParseResult<ProjectPath> written = at != null
-				? ProjectPath.resolve(file, at.text(line))
+		// In the path: a comment may follow it.
+		Path at = pathAt(line, line.indexOf('"') + 1);
+		ProjectPath named = at != null
+				? ProjectPath.resolve(file, at.text(line)).value()
 				: null;
-		return written != null && written.isSuccess() &&
-				written.value().equals(from)
-				? retarget(line, at, to.getFileName())
-				: null;
+		if (named == null) {
+			return null;
+		}
+		ProjectPath now = named.equals(from) ? to : named;
+		ProjectPath in = file.equals(from) ? to : file;
+		if (now.equals(ProjectPath.resolve(in, at.text(line)).value())) {
+			return null;
+		} else if (from.getFolder().equals(to.getFolder())) {
+			return retarget(line, at, to.getFileName());
+		}
+		String path = in.relative(now);
+		return new Choice(path, at.start, at.end, path,
+				at.start + path.length());
 	}
 
 	/**

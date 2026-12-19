@@ -108,7 +108,7 @@ public class FolderChoiceTest {
 								List.of(SKETCHES), Map.of(), "", ""))), null);
 
 		List<Item> top = FolderChoice.items(listing, TOP,
-				FolderChoiceTest::find, "Another folder");
+				FolderChoiceTest::find, "Another folder", null);
 		assertEquals(4, top.size());
 		assertEquals("Other places", top.get(1).heading());
 		assertEquals("Another folder", top.get(3).row().name());
@@ -118,8 +118,8 @@ public class FolderChoiceTest {
 
 	@Test
 	public void aFolderIsUsedOnlyWhereFilesCanBeCreated() {
-		assertEquals(FolderChoice.Use.OFFERED, FolderChoice.use(null, true));
-		assertEquals(FolderChoice.Use.REFUSED, FolderChoice.use(null, false));
+		assertEquals(FolderChoice.Use.OFFERED, FolderChoice.use(null, true, TOP, null));
+		assertEquals(FolderChoice.Use.REFUSED, FolderChoice.use(null, false, TOP, null));
 		for (Notice.Kind kind : Notice.Kind.values()) {
 			boolean read = kind == Notice.Kind.EMPTY ||
 					kind == Notice.Kind.NO_SHADERS;
@@ -127,27 +127,66 @@ public class FolderChoiceTest {
 			assertEquals(read
 					? FolderChoice.Use.OFFERED
 					: FolderChoice.Use.UNKNOWN,
-					FolderChoice.use(notice, true));
+					FolderChoice.use(notice, true, TOP, null));
 			assertEquals(read
 					? FolderChoice.Use.REFUSED
 					: FolderChoice.Use.UNKNOWN,
-					FolderChoice.use(notice, false));
+					FolderChoice.use(notice, false, TOP, null));
 		}
+	}
+
+	// Seen from the top while a file of the library moves, and while one
+	// of the storage does.
+	@Test
+	public void aFileMovesOnlyWithinItsProject() {
+		List<Row> top = new ArrayList<>(rows(TOP, "drafts/", "a.frag"));
+		top.add(mount("Shaders", "library0"));
+		top.addAll(Recent.rows(List.of(SKETCHES), Map.of(), "", ""));
+		Listing listing = listing(false, null, top);
+
+		List<Item> items = FolderChoice.items(listing, TOP,
+				FolderChoiceTest::find, null,
+				Level.root("library0").enter("fx"));
+		assertEquals(List.of("Shaders"), names(items, Tap.ENTER));
+		assertEquals(List.of("drafts", "a.frag", "Sketches"), dimmed(items));
+		assertEquals(List.of("drafts"), names(FolderChoice.items(listing, TOP,
+				FolderChoiceTest::find, null, TOP), Tap.ENTER));
+	}
+
+	@Test
+	public void aFileMovesToAnotherFolderOfItsProject() {
+		Level lib = TOP.enter("lib");
+		assertEquals(FolderChoice.Use.OFFERED,
+				FolderChoice.use(null, true, lib.enter("sub"), lib));
+		assertEquals(FolderChoice.Use.OFFERED,
+				FolderChoice.use(null, true, TOP, lib));
+		assertEquals(FolderChoice.Use.REFUSED,
+				FolderChoice.use(null, false, TOP, lib));
+		assertEquals(FolderChoice.Use.NOT_HERE,
+				FolderChoice.use(null, true, TOP.enter("lib"), lib));
+		assertEquals(FolderChoice.Use.NOT_HERE, FolderChoice.use(null, true,
+				Level.root("library0"), lib));
+		assertEquals(FolderChoice.Use.NOT_HERE,
+				FolderChoice.use(null, true, Level.TOP, lib));
 	}
 
 	@Test
 	public void aNoticeOffersOnlyToReadOrChooseAgain() {
-		assertNull(FolderChoice.notice(null));
+		assertNull(FolderChoice.notice(null, null));
 		assertEquals(List.of(Notice.Action.CHOOSE_AGAIN), FolderChoice.notice(
-				new Notice(Notice.Kind.LOST_FOLDER, "gone")).actions());
+				new Notice(Notice.Kind.LOST_FOLDER, "gone"), null).actions());
 		assertEquals(List.of(), FolderChoice.notice(
-				new Notice(Notice.Kind.NO_SHADERS, null)).actions());
+				new Notice(Notice.Kind.NO_SHADERS, null), null).actions());
 		assertEquals(new Notice(Notice.Kind.READING, null), FolderChoice.notice(
-				new Notice(Notice.Kind.READING, null)));
+				new Notice(Notice.Kind.READING, null), null));
+		// A moving file has no other folder to choose.
+		assertEquals(List.of(), FolderChoice.notice(new Notice(
+				Notice.Kind.LOST_FOLDER, "gone"), TOP).actions());
 	}
 
 	private static List<Item> choose(Listing listing) {
-		return FolderChoice.items(listing, TOP, FolderChoiceTest::find, null);
+		return FolderChoice.items(listing, TOP, FolderChoiceTest::find, null,
+				null);
 	}
 
 	private static Recent find(String key) {

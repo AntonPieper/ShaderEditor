@@ -9,6 +9,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -32,12 +33,16 @@ import de.markusfisch.android.shadereditor.navigation.Notice;
 import de.markusfisch.android.shadereditor.navigation.Tap;
 
 /**
- * Chooses the folder something new is created in: the drawer's list in
- * a sheet, where only folders go in, as {@link FolderChoice} says.
+ * Chooses the folder something new is created in, or a file is moved
+ * to: the drawer's list in a sheet, where only folders go in, as
+ * {@link FolderChoice} says.
  */
 final class FolderChooser {
 	interface Host {
-		/** Create in the folder of level from now on. */
+		/**
+		 * The folder of level was chosen: the sheet stays until it is
+		 * dismissed.
+		 */
 		void onUse(@NonNull Level level);
 
 		/**
@@ -60,9 +65,14 @@ final class FolderChooser {
 	private final BottomSheetDialog dialog;
 	private final FolderBrowser browser;
 	private final View view;
+	private final TextView use;
+	private final TextView refused;
 
 	/**
 	 * Opens at level, or as it was saved in state if that is not null.
+	 *
+	 * @param moving the folder of the file to move, or null when
+	 *               something is created
 	 */
 	// The sheet gives its content a parent only once it is set.
 	@SuppressLint("InflateParams")
@@ -70,12 +80,13 @@ final class FolderChooser {
 			@NonNull Executor listings, @NonNull Handler handler,
 			@NonNull StorageRoot storageRoot,
 			@NonNull LibraryRoot libraryRoot, @NonNull Level level,
-			@Nullable Bundle state, @NonNull Host host) {
+			@Nullable Level moving, @Nullable Bundle state,
+			@NonNull Host host) {
 		view = LayoutInflater.from(context).inflate(
 				R.layout.sheet_folder_chooser, null);
 		dialog = new BottomSheetDialog(context);
-		View use = view.findViewById(R.id.chooser_use);
-		View refused = view.findViewById(R.id.chooser_refused);
+		use = view.findViewById(R.id.chooser_use);
+		refused = view.findViewById(R.id.chooser_refused);
 		browser = new FolderBrowser(view, holds, listings, handler,
 				storageRoot, libraryRoot, null, null,
 				new FolderBrowser.Host() {
@@ -85,18 +96,22 @@ final class FolderChooser {
 						FolderSource folder = browser.folder();
 						FolderChoice.Use offer = FolderChoice.use(
 								listing.notice(), folder != null &&
-										folder.creates(level));
+										folder.creates(level),
+								level, moving);
 						use.setEnabled(offer == FolderChoice.Use.OFFERED);
+						refused.setText(R.string.nav_cannot_change_folder);
 						refused.setVisibility(
 								offer == FolderChoice.Use.REFUSED
 										? View.VISIBLE
 										: View.GONE);
 						adapter.setItems(FolderChoice.items(listing, level,
-								storageRoot::find, browser.isTop()
+								storageRoot::find, moving == null &&
+										browser.isTop()
 										? context.getString(
 												R.string.nav_another_folder)
-										: null), false,
-								FolderChoice.notice(listing.notice()));
+										: null, moving), false,
+								FolderChoice.notice(listing.notice(),
+										moving));
 					}
 
 					@Override
@@ -127,14 +142,20 @@ final class FolderChooser {
 					}
 				});
 		use.setOnClickListener(v -> {
+			// Once, however often it is tapped.
+			use.setEnabled(false);
 			host.onUse(browser.level());
-			dialog.dismiss();
 		});
 		view.findViewById(R.id.chooser_cancel).setOnClickListener(v ->
 				dialog.dismiss());
 		view.findViewById(R.id.chooser_close).setOnClickListener(v ->
 				dialog.dismiss());
-		dialog.setTitle(R.string.nav_location);
+		dialog.setTitle(moving != null
+				? R.string.nav_move
+				: R.string.nav_location);
+		if (moving != null) {
+			use.setText(R.string.nav_move_here);
+		}
 		dialog.setContentView(view);
 		dialog.setOnDismissListener(d -> {
 			browser.destroy();
@@ -153,6 +174,13 @@ final class FolderChooser {
 	@NonNull
 	FolderBrowser browser() {
 		return browser;
+	}
+
+	/** Say why the folder shown cannot be used after all. */
+	void refuse(@NonNull String why) {
+		use.setEnabled(false);
+		refused.setText(why);
+		refused.setVisibility(View.VISIBLE);
 	}
 
 	void tell(int message) {

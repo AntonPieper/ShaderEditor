@@ -30,6 +30,7 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.PopupMenu;
 import androidx.core.graphics.Insets;
+import androidx.core.util.Consumer;
 import androidx.core.util.Supplier;
 import androidx.core.view.MenuCompat;
 import androidx.core.view.AccessibilityDelegateCompat;
@@ -188,7 +189,8 @@ public class NavigationDrawer implements ShaderList {
 	private boolean newShaderAsked;
 	@Nullable
 	private NewSheet sheet;
-	// Over the New sheet, while another folder is chosen for it.
+	// Over the New sheet, while another folder is chosen for it, or over
+	// the drawer, while one is chosen to move a file to.
 	@Nullable
 	private FolderChooser chooser;
 	private final ImageSheets imageSheets;
@@ -279,9 +281,21 @@ public class NavigationDrawer implements ShaderList {
 					}
 
 					@Override
+					public void chooseFolder(@NonNull Level from,
+							@NonNull FolderActions.Chosen chosen) {
+						choose(from, from, null, level -> {
+							List<String> names = Crumb.names(
+									chooser.browser().path(level));
+							chosen.use(chooser, level,
+									names.get(names.size() - 1));
+						});
+					}
+
+					@Override
 					public void tell(@NonNull String message,
-							@Nullable Runnable undo) {
-						NavigationDrawer.this.tell(message, undo);
+							@Nullable Runnable undo,
+							@Nullable Runnable gone) {
+						NavigationDrawer.this.tell(message, undo, gone);
 					}
 				});
 		imageSheets = new ImageSheets(activity, host, folderActions,
@@ -1380,18 +1394,26 @@ public class NavigationDrawer implements ShaderList {
 		sheet.restore(state.getBundle(NEW));
 		createIn(Level.of(state.getString(NEW_IN)));
 		if (state.getBundle(CHOOSER) != null) {
-			choose(state.getBundle(CHOOSER));
+			chooseLocation(state.getBundle(CHOOSER));
 		}
 	}
 
 	// Another folder to create in, from the drawer's own list.
-	private void choose(@Nullable Bundle state) {
+	private void chooseLocation(@Nullable Bundle state) {
+		choose(newFile.level(), null, state, level -> {
+			createIn(level);
+			chooser.dismiss();
+		});
+	}
+
+	private void choose(@NonNull Level at, @Nullable Level moving,
+			@Nullable Bundle state, @NonNull Consumer<Level> chosen) {
 		chooser = new FolderChooser(activity, holds, listings, handler,
-				storageRoot, libraryRoot, newFile.level(), state,
+				storageRoot, libraryRoot, at, moving, state,
 				new FolderChooser.Host() {
 					@Override
 					public void onUse(@NonNull Level level) {
-						createIn(level);
+						chosen.accept(level);
 					}
 
 					@Override
@@ -1429,7 +1451,7 @@ public class NavigationDrawer implements ShaderList {
 
 			@Override
 			public void onChangeLocation() {
-				choose(null);
+				chooseLocation(null);
 			}
 
 			@Override
@@ -1546,6 +1568,9 @@ public class NavigationDrawer implements ShaderList {
 						.setIcon(R.drawable.ic_add);
 				case RENAME -> rowMenu.add(Menu.NONE, action.ordinal(),
 						Menu.NONE, R.string.nav_rename).setIcon(R.drawable.ic_edit);
+				case MOVE -> rowMenu.add(Menu.NONE, action.ordinal(),
+						Menu.NONE, R.string.nav_move)
+						.setIcon(R.drawable.ic_file_move);
 				case DUPLICATE -> rowMenu.add(Menu.NONE, action.ordinal(),
 						Menu.NONE, R.string.nav_duplicate)
 						.setIcon(R.drawable.ic_content_copy);
@@ -1584,16 +1609,29 @@ public class NavigationDrawer implements ShaderList {
 	}
 
 	private void tell(@NonNull String message) {
-		tell(message, null);
+		tell(message, null, null);
 	}
 
-	private void tell(@NonNull String message, @Nullable Runnable undo) {
-		if (undo != null) {
-			Message.hold(Message.make(activity, message, UNDO_MILLIS)
-					.setAction(R.string.undo, v -> undo.run()));
-		} else {
+	// gone: once the message with Undo is.
+	private void tell(@NonNull String message, @Nullable Runnable undo,
+			@Nullable Runnable gone) {
+		if (undo == null) {
 			Message.show(activity, message);
+			return;
 		}
+		Snackbar bar = Message.make(activity, message, UNDO_MILLIS)
+				.setAction(R.string.undo, v -> undo.run());
+		if (gone != null) {
+			bar.addCallback(new Snackbar.Callback() {
+				@Override
+				public void onDismissed(Snackbar dismissed, int event) {
+					// Told twice when another message comes while it goes.
+					dismissed.removeCallback(this);
+					gone.run();
+				}
+			});
+		}
+		Message.hold(bar);
 	}
 
 	// As far as needed to show the selected row, with its heading when

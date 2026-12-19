@@ -45,6 +45,8 @@ public record Row(String key, Kind kind, Picture picture, String name,
 		/** Makes it a texture of the file in the editor. */
 		INSERT,
 		RENAME,
+		/** Moves the file to another folder of its project. */
+		MOVE,
 		DUPLICATE,
 		/** Creates something in the folder. */
 		NEW_HERE,

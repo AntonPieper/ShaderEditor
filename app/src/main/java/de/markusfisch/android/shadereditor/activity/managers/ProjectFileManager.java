@@ -888,6 +888,8 @@ public final class ProjectFileManager {
 			file = new ProjectFile(activity, project, now, shown.isSingle(),
 					listener);
 			file.setQuality(shown.getQuality());
+			// A file moved to or from the library's root.
+			onLibrary();
 			listener.onShown(file);
 		}
 		stale |= renamed;

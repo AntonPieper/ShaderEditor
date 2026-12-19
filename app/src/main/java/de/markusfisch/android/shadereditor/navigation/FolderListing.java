@@ -70,7 +70,8 @@ public final class FolderListing {
 	 * sections, the files the running shader's last build read, whose
 	 * passes show as passes, the file that runs, whether the
 	 * folder can be changed, the paths of the folders read that can be
-	 * changed ("" for the root), the files with unsaved text, those of
+	 * changed ("" for the root) and of those whose files can be moved,
+	 * the files with unsaved text, those of
 	 * them another app changed or deleted, those of them whose file
 	 * storage was last found not to hold, and the rows of other folders
 	 * that stand among its own at the root: in place of the entry with
@@ -82,6 +83,7 @@ public final class FolderListing {
 			List<Readme.Section> readme,
 			List<OpenProject.Used> used, String running,
 			Runs runs, boolean writable, Set<String> writableFolders,
+			Set<String> movableFolders,
 			Set<String> unsaved, Set<String> outside, Set<String> gone,
 			List<Row> mounts) {
 		public Facts {
@@ -231,7 +233,10 @@ public final class FolderListing {
 					row.key().equals(facts.wallpaper()), detail));
 		}
 		List<Row> offered = marked(FileActions.of(dressed, facts.running(),
-				runs, facts.writable()), facts);
+				runs, facts.writable(), facts.movableFolders().contains(
+						facts.level().path() != null
+								? facts.level().path()
+								: "")), facts);
 		for (Row mount : facts.mounts()) {
 			for (int i = 0; i < offered.size(); ++i) {
 				Row row = offered.get(i);
@@ -340,10 +345,10 @@ public final class FolderListing {
 		if (known != null) {
 			runs.put(key, known);
 		}
+		String folder = slash > -1 ? key.substring(0, slash) : "";
 		return FileActions.of(List.of(row), facts.running(), runs,
-				facts.writableFolders().contains(slash > -1
-						? key.substring(0, slash)
-						: "")).get(0);
+				facts.writableFolders().contains(folder),
+				facts.movableFolders().contains(folder)).get(0);
 	}
 
 	// The rows, a README among them saying that it orders the list.

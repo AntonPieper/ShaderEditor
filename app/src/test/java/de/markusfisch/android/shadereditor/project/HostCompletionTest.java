@@ -316,6 +316,78 @@ public class HostCompletionTest {
 				path("value.glsl")));
 	}
 
+	// fx/ink.frag moves; every line of it names the file it named.
+	@Test
+	public void theLinesOfAMovedFileNameWhatTheyNamed() {
+		assertMoved("#include \"fx/common.glsl\"", "#include \"common.glsl\"",
+				"ink.frag");
+		assertMoved("#include \"../../fx/common.glsl\" // tone",
+				"#include \"common.glsl\" // tone", "a/b/ink.frag");
+		assertMoved("#pragma se input \"../../lib/tile.png\" wrap=repeat // n",
+				"#pragma se input \"../lib/tile.png\" wrap=repeat // n",
+				"gl/sub/ink.frag");
+		assertMoved("#pragma se target scale=0.5 initial=\"../fx/seed.frag\"",
+				"#pragma se target scale=0.5 initial=\"seed.frag\"",
+				"lib/ink.frag");
+		// Whether the file is there is not asked.
+		assertMoved("#include \"fx/gone.glsl\"", "#include \"gone.glsl\"",
+				"ink.frag");
+		// Itself, also by a path through its folder.
+		assertMoved("#pragma se input \"ink.frag\" frame=previous",
+				"#pragma se input \"../fx/ink.frag\" frame=previous",
+				"lib/ink.frag");
+	}
+
+	@Test
+	public void aLineOfAMovedFileThatStillNamesItsFileStays() {
+		assertStays("#include \"../lib/noise.glsl\"", "gl/ink.frag");
+		assertStays("#include \"../lib/noise.glsl\"", "lib/ink.frag");
+		assertStays("#pragma se input \"ink.frag\" frame=previous",
+				"lib/ink.frag");
+		// It names no file of the project, or is no such line.
+		assertStays("#include \"../../out.glsl\"", "a/b/ink.frag");
+		assertStays("#include \"", "ink.frag");
+		assertStays("// #include \"common.glsl\"", "ink.frag");
+		assertStays("vec4 common = vec4(1.0);", "ink.frag");
+	}
+
+	@Test
+	public void aLineThatNamesAMovedFileNamesWhereItIsNow() {
+		ProjectPath noise = path("lib/noise.glsl");
+		assertEquals("#include \"../noise.glsl\" // n", retargeted(
+				"#include \"../lib/noise.glsl\" // n", INK, noise,
+				path("noise.glsl")));
+		assertEquals("#include \"noise.glsl\"", retargeted(
+				"#include \"../lib/noise.glsl\"", INK, noise,
+				path("fx/noise.glsl")));
+		assertEquals("#include \"gl/sub/noise.glsl\"", retargeted(
+				"#include \"lib/noise.glsl\"", path("main.frag"), noise,
+				path("gl/sub/noise.glsl")));
+	}
+
+	// A line with a comment behind it is one the rename listed too.
+	@Test
+	public void aRenameChangesALineWithAComment() {
+		assertEquals("#pragma se input \"soft.frag\" // blur", retargeted(
+				"#pragma se input \"Blur.frag\" // blur", INK,
+				path("fx/Blur.frag"), path("fx/soft.frag")));
+	}
+
+	private static void assertMoved(String now, String was, String to) {
+		assertEquals(now, retargeted(was, INK, INK, path(to)));
+	}
+
+	private static void assertStays(String line, String to) {
+		assertNull(HostCompletion.retarget(line, INK, INK, path(to)));
+	}
+
+	private static String retargeted(String line, ProjectPath file,
+			ProjectPath from, ProjectPath to) {
+		Choice choice = HostCompletion.retarget(line, file, from, to);
+		return line.substring(0, choice.start()) + choice.text() +
+				line.substring(choice.end());
+	}
+
 	private static List<String> words(String marked) {
 		return offer(marked).words();
 	}

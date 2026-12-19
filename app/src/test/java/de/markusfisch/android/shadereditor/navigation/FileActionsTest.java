@@ -27,13 +27,13 @@ public class FileActionsTest {
 
 	@Test
 	public void aShaderFileThatDoesNotRunCanBeRun() {
-		List<Row> rows = FileActions.of(ROWS, null, Map.of(), true);
+		List<Row> rows = FileActions.of(ROWS, null, Map.of(), true, false);
 		assertEquals(EnumSet.of(Row.Action.RUN, Row.Action.RENAME,
 				Row.Action.DUPLICATE, Row.Action.DELETE), rows.get(1).actions());
 		assertEquals(EnumSet.of(Row.Action.RENAME, Row.Action.DUPLICATE,
 				Row.Action.DELETE), rows.get(2).actions());
 		assertEquals(EnumSet.of(Row.Action.RENAME, Row.Action.DUPLICATE,
-				Row.Action.DELETE), FileActions.of(ROWS, "main.frag", Map.of(), true)
+				Row.Action.DELETE), FileActions.of(ROWS, "main.frag", Map.of(), true, false)
 				.get(1).actions());
 	}
 
@@ -41,7 +41,7 @@ public class FileActionsTest {
 	public void aFileKnownToDefineNoMainIsNotOfferedToRun() {
 		assertEquals(EnumSet.of(Row.Action.RENAME, Row.Action.DUPLICATE,
 				Row.Action.DELETE), FileActions.of(ROWS, null,
-				Map.of("main.frag", OpenProject.Runs.NO), true).get(1)
+				Map.of("main.frag", OpenProject.Runs.NO), true, false).get(1)
 				.actions());
 		assertTrue(FileActions.offersRun(false, OpenProject.Runs.UNKNOWN));
 		assertTrue(FileActions.offersRun(false, OpenProject.Runs.YES));
@@ -51,13 +51,13 @@ public class FileActionsTest {
 	@Test
 	public void aFolderIsCreatedIn() {
 		assertEquals(EnumSet.of(Row.Action.RENAME, Row.Action.NEW_HERE,
-				Row.Action.DELETE), FileActions.of(ROWS, null, Map.of(), true).get(0)
+				Row.Action.DELETE), FileActions.of(ROWS, null, Map.of(), true, false).get(0)
 				.actions());
 	}
 
 	@Test
 	public void aFolderThatCannotChangeOffersOnlyToRun() {
-		List<Row> rows = FileActions.of(ROWS, null, Map.of(), false);
+		List<Row> rows = FileActions.of(ROWS, null, Map.of(), false, false);
 		assertEquals(Set.of(), rows.get(0).actions());
 		assertEquals(EnumSet.of(Row.Action.RUN), rows.get(1).actions());
 	}
@@ -82,7 +82,8 @@ public class FileActionsTest {
 	// Also where its folder cannot be changed, after Run this file.
 	@Test
 	public void theRestOfTheMenuStays() {
-		List<Row> rows = FileActions.of(ROWS, null, Map.of(), false);
+		List<Row> rows = FileActions.of(ROWS, null, Map.of(), false,
+				false);
 		List<Item> items = FileActions.inserting(Item.of(new Listing("", null,
 				true, true, Listing.Bar.NEW, null,
 				List.of(new Listing.Section(null, rows)), null), ROOT, null,
@@ -125,5 +126,26 @@ public class FileActionsTest {
 
 	private static ProjectPath path(String path) {
 		return ProjectPath.parse(path).value();
+	}
+
+	// Not a folder, nor the manifest, which is one only at the root.
+	@Test
+	public void aFileIsMovedWhereTheStorageMoves() {
+		List<Row> rows = new Reading(Reading.Phase.LISTED,
+				List.of(new Reading.Entry("lib", true),
+						new Reading.Entry("main.frag", false),
+						new Reading.Entry("noise.png", false),
+						new Reading.Entry("shader-project.json", false)),
+				null, Reading.PAGE).rows(ROOT, "more", "%1$d of %2$d");
+		List<String> moved = new ArrayList<>();
+		for (Row row : FileActions.of(rows, null, Map.of(), true, true)) {
+			if (row.actions().contains(Row.Action.MOVE)) {
+				moved.add(row.name());
+			}
+		}
+		assertEquals(List.of("main.frag", "noise.png"), moved);
+		for (Row row : FileActions.of(rows, null, Map.of(), false, true)) {
+			assertFalse(row.actions().contains(Row.Action.MOVE));
+		}
 	}
 }

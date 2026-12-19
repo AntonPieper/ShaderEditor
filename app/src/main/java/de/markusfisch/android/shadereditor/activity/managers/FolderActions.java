@@ -8,13 +8,13 @@ import androidx.annotation.Nullable;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.util.List;
-import java.util.Map;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Moves;
 import de.markusfisch.android.shadereditor.navigation.Row;
+import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.HostDirectives;
 import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.OpenProject;
@@ -45,12 +45,25 @@ final class FolderActions {
 		/** Show the file at path of key again, as before it was deleted. */
 		void show(@NonNull String key, @NonNull ProjectPath path);
 
-		/** Tell message over the drawer, with Undo when not null. */
-		void tell(@NonNull String message, @Nullable Runnable undo);
+		/** Let the user choose the folder to move a file of from to. */
+		void chooseFolder(@NonNull Level from, @NonNull Chosen chosen);
+
+		/**
+		 * Tell message over the drawer, with Undo when not null; gone
+		 * runs once it went, if not null.
+		 */
+		void tell(@NonNull String message, @Nullable Runnable undo,
+				@Nullable Runnable gone);
 
 		default void tell(@NonNull String message) {
-			tell(message, null);
+			tell(message, null, null);
 		}
+	}
+
+	/** Takes the folder of level, named name, chosen in chooser. */
+	interface Chosen {
+		void use(@NonNull FolderChooser chooser, @NonNull Level level,
+				@NonNull String name);
 	}
 
 	private final Activity activity;
@@ -85,6 +98,7 @@ final class FolderActions {
 					source.namesBeside(path));
 			case RENAME -> rename(key, project, path,
 					source.namesBeside(path));
+			case MOVE -> move(key, project, path, level);
 			case DELETE -> delete(key, project, path, row.name(),
 					row.kind() == Row.Kind.FOLDER);
 			default -> {
@@ -164,7 +178,8 @@ final class FolderActions {
 						if (moved instanceof OpenProject.Renamed && follow) {
 							RenameReferences.change(project, named, path, to,
 									new RenameReferences.Rename(key, project,
-											path, to));
+											path, to), () -> {
+									});
 						}
 						if (moved instanceof OpenProject.Renamed) {
 							follow(project, running, path, to);
@@ -174,39 +189,84 @@ final class FolderActions {
 				});
 	}
 
+	// The lines that name it, and its own that name others, change with
+	// it: without them it is broken.
+	private void move(@NonNull String key, @NonNull OpenProject project,
+			@NonNull ProjectPath path, @NonNull Level from) {
+		String file = path.getFileName();
+		host.chooseFolder(from, (chooser, level, name) -> {
+			ProjectPath to = ProjectPath.parse(level.path() != null
+					? level.path() + "/" + file
+					: file).value();
+			List<HostDirectives.Reference> named = project.reads(path)
+					? project.references(path)
+					: List.of();
+			ProjectPath running = project.running();
+			// Until Undo is gone, which needs the documents changed.
+			holds.hold(project);
+			var rename = new RenameReferences.Rename(key, project, path, to);
+			FileTexts.Callback<OpenProject.Moved> done = moved -> {
+				if (moved instanceof OpenProject.Renamed) {
+					RenameReferences.change(project, named, path, to, rename,
+							() -> host.tell(activity.getString(
+									R.string.nav_moved, file, name),
+									() -> undo(rename),
+									() -> holds.release(project)));
+					follow(project, running, path, to);
+					host.changed(key, to);
+				} else {
+					holds.release(project);
+				}
+				if (moved instanceof OpenProject.Refused refused &&
+						refused.refusal() == ProjectStore.Refusal.EXISTS) {
+					chooser.refuse(activity.getString(
+							R.string.nav_name_taken, file));
+					return;
+				}
+				chooser.dismiss();
+				answered(key, path, moved, R.string.nav_cannot_move);
+			};
+			RenameReferences.load(project, named, rename, () ->
+					project.rename(path, to, done));
+		});
+	}
+
 	// One Undo in a file whose lines the rename changed renames the file
 	// back and takes back those lines in every file, or does nothing and
-	// says why: a file changed since, or the old name is taken.
+	// says why: a file changed since, or the old name is taken. A move is
+	// taken back likewise, also from its message.
 	void undo(@NonNull Document.Link link) {
 		if (!(link instanceof RenameReferences.Rename rename) ||
 				rename.taking) {
 			return;
 		}
 		OpenProject project = rename.project;
-		for (Map.Entry<Document, ProjectPath> entry :
-				rename.changed.entrySet()) {
-			Document changedOne = entry.getKey();
-			ProjectPath file = entry.getValue();
-			if (project.document(file) != changedOne ||
-					!changedOne.endsWith(rename)) {
-				host.tell(activity.getString(R.string.rename_not_undone,
-						rename.from.getFileName(), file.getFileName()));
-				return;
-			}
+		boolean moves = rename.moves();
+		ProjectPath changed = RenameReferences.changedSince(rename);
+		if (changed != null) {
+			host.tell(activity.getString(moves
+							? R.string.nav_move_not_undone
+							: R.string.rename_not_undone,
+					rename.from.getFileName(), changed.getFileName()));
+			return;
 		}
-		rename.taking = true;
+		holds.hold(project);
 		ProjectPath running = project.running();
-		project.rename(rename.to, rename.from, moved -> {
-			rename.taking = false;
+		RenameReferences.takeBack(rename, moved -> {
 			if (moved instanceof OpenProject.Renamed) {
-				for (Document changedOne : rename.changed.keySet()) {
-					changedOne.undoLinked(rename);
-				}
 				follow(project, running, rename.to, rename.from);
-				host.tell(activity.getString(R.string.rename_undone,
+				host.tell(activity.getString(moves
+								? R.string.nav_moved_back
+								: R.string.rename_undone,
 						rename.from.getFileName()));
+				if (moves) {
+					host.changed(rename.key, rename.from);
+				}
 			}
-			answered(rename.key, rename.to, moved, R.string.nav_cannot_rename);
+			answered(rename.key, rename.to, moved, moves
+					? R.string.nav_cannot_move
+					: R.string.nav_cannot_rename);
+			holds.release(project);
 		});
 	}
 
@@ -270,7 +330,7 @@ final class FolderActions {
 	private void offer(int message, @Nullable String reason,
 			@NonNull String key, @NonNull OpenProject.Undo undo) {
 		host.tell(activity.getString(message, undo.path().getFileName(),
-				reason), () -> putBack(key, undo));
+				reason), () -> putBack(key, undo), null);
 	}
 
 	// The project may have been closed since, with the file it showed.

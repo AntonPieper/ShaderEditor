@@ -9,6 +9,7 @@ import java.util.Set;
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
 import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 
 /** What the menus of the rows of a folder offer. */
@@ -18,7 +19,7 @@ public final class FileActions {
 
 	/**
 	 * The rows with their menus: a shader file that is not the one
-	 * that runs can be run; a file can be renamed, duplicated and
+	 * that runs can be run; a file can be renamed, moved, duplicated and
 	 * deleted, a folder renamed, deleted and created in, but only where
 	 * the folder they are in can be changed.
 	 *
@@ -27,9 +28,12 @@ public final class FileActions {
 	 * @param runs     what is known of whether each file can run, by its
 	 *                 path; a file that is not in it is not known yet
 	 * @param writable whether the folder of the rows can be changed
+	 * @param movable  whether its files can be moved to another; the
+	 *                 manifest is one only where it is
 	 */
 	public static List<Row> of(List<Row> rows, String running,
-			Map<String, OpenProject.Runs> runs, boolean writable) {
+			Map<String, OpenProject.Runs> runs, boolean writable,
+			boolean movable) {
 		List<Row> offered = new ArrayList<>(rows.size());
 		for (Row row : rows) {
 			Set<Row.Action> actions = EnumSet.noneOf(Row.Action.class);
@@ -53,6 +57,10 @@ public final class FileActions {
 					}
 					if (writable) {
 						actions.add(Row.Action.RENAME);
+						if (movable && !row.name().equals(
+								ProjectManifest.FILE.toString())) {
+							actions.add(Row.Action.MOVE);
+						}
 						actions.add(Row.Action.DUPLICATE);
 						actions.add(Row.Action.DELETE);
 					}
