@@ -234,19 +234,23 @@ public final class GlslCompletion {
 	// A type of GLSL, a struct or a macro seen there.
 	private static boolean isType(TokenRun run, CharSequence text, int index,
 			Scopes scopes, int place) {
-		switch (run.style(index)) {
-			case PRIMITIVE, TYPE_VECTOR, TYPE_MATRIX, TYPE_SAMPLER, TYPE_IMAGE,
-					ATOMIC_COUNTER, TYPE:
-				return true;
-			case IDENTIFIER:
-				String name = text.subSequence(run.start(index),
-						run.end(index)).toString();
-				Scopes.Declared seen = scopes.seen(name, place);
-				return seen != null ? !seen.function() && seen.type() == null
-						: scopes.aliases.containsKey(name);
-			default:
-				return false;
+		Style style = run.style(index);
+		if (style != Style.IDENTIFIER) {
+			return isTypeWord(style);
 		}
+		String name = text.subSequence(run.start(index),
+				run.end(index)).toString();
+		Scopes.Declared seen = scopes.seen(name, place);
+		return seen != null ? !seen.function() && seen.type() == null
+				: scopes.aliases.containsKey(name);
+	}
+
+	private static boolean isTypeWord(Style style) {
+		return switch (style) {
+			case PRIMITIVE, TYPE_VECTOR, TYPE_MATRIX, TYPE_SAMPLER, TYPE_IMAGE,
+					ATOMIC_COUNTER, TYPE -> true;
+			default -> false;
+		};
 	}
 
 	// Of a reading of an older text, only the arguments it read as they
@@ -385,6 +389,9 @@ public final class GlslCompletion {
 						--name;
 					}
 					if (c == '(' && name >= 0 && isName(tokens.style(name))) {
+						if (isDeclared(tokens, name)) {
+							return null;
+						}
 						return new Syntax.Call(text.substring(
 								tokens.start(name), tokens.end(name)), n,
 								tokens.start(name), commas);
@@ -403,6 +410,15 @@ public final class GlslCompletion {
 			}
 		}
 		return null;
+	}
+
+	// Whether the function named at index is being declared: behind what it
+	// returns, a name there being a struct's. A macro's text may follow the
+	// macro's name.
+	private static boolean isDeclared(LexedLine line, int index) {
+		int type = line.inDirective(index) ? -1 : before(line, 0, index);
+		return type >= 0 && (isTypeWord(line.style(type)) ||
+				line.style(type) == Style.IDENTIFIER);
 	}
 
 	private static boolean isName(Style style) {
