@@ -164,19 +164,36 @@ public class ReadingTest {
 	}
 
 	@Test
-	public void stopIsOfferedOnlyAfterReadingTakesLong() {
-		assertEquals(List.of(), Reading.started().notice().actions());
+	public void stopIsOfferedFromTheStartOfARead() {
 		assertEquals(List.of(Notice.Action.STOP),
-				Reading.started().slow().notice().actions());
+				Reading.started().notice().actions());
 	}
 
 	@Test
 	public void aResultAfterStoppingChangesNothing() {
-		Reading stopped = Reading.started().slow().stopped();
+		Reading stopped = Reading.started().stopped();
 		assertEquals(stopped, stopped.listed(List.of(
 				new Reading.Entry("main.frag", false))));
 		assertEquals(List.of(Notice.Action.TRY_AGAIN),
 				stopped.notice().actions());
+	}
+
+	// What it delivers late is dropped whole: it lists nothing again.
+	@Test
+	public void aStoppedReadIsNotAwaited() {
+		Reading reading = Reading.started();
+		assertTrue(reading.awaits(reading.generation()));
+		assertFalse(reading.stopped().awaits(reading.generation()));
+	}
+
+	// Stopped and tried again while the first read still runs: that
+	// one's end is not taken for the new read's.
+	@Test
+	public void tryingAgainAwaitsOnlyTheNewRead() {
+		Reading stopped = Reading.started().stopped();
+		Reading again = stopped.again();
+		assertFalse(again.awaits(stopped.generation()));
+		assertTrue(again.awaits(again.generation()));
 	}
 
 	@Test

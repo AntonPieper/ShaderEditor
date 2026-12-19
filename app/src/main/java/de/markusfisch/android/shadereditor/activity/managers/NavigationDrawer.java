@@ -727,7 +727,7 @@ public class NavigationDrawer implements ShaderList {
 						}
 						switch (action) {
 							case STOP -> folder.stop(level);
-							case TRY_AGAIN -> folder.retry(level);
+							case TRY_AGAIN -> folder.reread(level);
 							case CHOOSE_AGAIN -> pick(!folder.isFile(),
 									folder.uri());
 							case REMOVE -> remove(folder.key(),
@@ -1245,8 +1245,7 @@ public class NavigationDrawer implements ShaderList {
 		// to scroll: not on the empty list of a folder still read.
 		Notice notice = listing.notice();
 		if (pendingScroll != null && !items.isEmpty() && (notice == null ||
-				(notice.kind() != Notice.Kind.READING &&
-						notice.kind() != Notice.Kind.SLOW))) {
+				notice.kind() != Notice.Kind.READING)) {
 			RecyclerView.LayoutManager layout = list.getLayoutManager();
 			if (layout != null) {
 				layout.onRestoreInstanceState(pendingScroll);
