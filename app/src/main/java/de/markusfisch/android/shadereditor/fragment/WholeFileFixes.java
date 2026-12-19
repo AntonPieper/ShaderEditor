@@ -9,7 +9,10 @@ import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.AddPrecision;
+import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyProject;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.ShaderToySource;
 
@@ -57,7 +60,7 @@ final class WholeFileFixes implements CodeView.RowFix {
 	public void apply(int line, @NonNull List<String> messages, int index) {
 		String text = host.document().text().toString();
 		if (convert(messages, text) && index-- == 0) {
-			ShaderToySource.convert(host.document());
+			write(host.document(), messages);
 		} else if (precision(messages, text) && index-- == 0) {
 			AddPrecision.apply(host.document());
 		} else {
@@ -69,8 +72,21 @@ final class WholeFileFixes implements CodeView.RowFix {
 	// stay until the next build.
 	static boolean convert(@NonNull List<String> messages,
 			@NonNull String text) {
-		return messages.contains(ProjectDiagnostic.SHADERTOY_FORM) &&
+		return (messages.contains(ProjectDiagnostic.SHADERTOY_FORM) ||
+				messages.contains(ProjectDiagnostic.SHADERTOY_PASS)) &&
 				ShaderToySource.needsConversion(text);
+	}
+
+	// What the import writes for a tab, as one undo step, the caret on
+	// the author's first line.
+	static void write(Document document, List<String> messages) {
+		ShaderToyProject.Tab tab = ShaderToyProject.tab(
+				document.text().toString(),
+				messages.contains(ProjectDiagnostic.SHADERTOY_PASS));
+		document.beginBatch();
+		document.replace(0, document.text().length(), Text.of(tab.text()));
+		document.select(tab.code(), tab.code());
+		document.endBatch();
 	}
 
 	// Likewise: a second tap adds no second block.

@@ -181,27 +181,4 @@ public class ShaderToySourceTest {
 				document.text().toString(), inserted));
 		assertEquals(cut, document.text().toString());
 	}
-
-	// The fix of the row converts what is shown, as one step of undo.
-	@Test
-	public void convertingTheDocumentIsOneStepOfUndo() {
-		String toy = "void mainImage(out vec4 c, in vec2 p) {\n" +
-				"\tc = vec4(p / iResolution.xy, sin(iTime), 1.0);\n}\n";
-		Document document = new Document(Text.of(toy));
-
-		assertTrue(ShaderToySource.convert(document));
-		assertEquals(ShaderToySource.convert(toy),
-				document.text().toString());
-		document.undo();
-		assertEquals(toy, document.text().toString());
-		assertFalse(document.canUndo());
-		document.redo();
-		assertTrue(document.text().toString().contains("void main()"));
-
-		// Nothing to convert: nothing changes, nothing to undo.
-		Document done = new Document(Text.of(
-				document.text().toString()));
-		assertFalse(ShaderToySource.convert(done));
-		assertFalse(done.canUndo());
-	}
 }

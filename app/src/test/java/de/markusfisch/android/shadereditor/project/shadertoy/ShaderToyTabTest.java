@@ -1,0 +1,133 @@
+package de.markusfisch.android.shadereditor.project.shadertoy;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+
+import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyProject.Tab;
+
+/** One pasted tab, written as the import writes a tab. */
+public class ShaderToyTabTest {
+	private static final String TOY = "void mainImage(out vec4 c, " +
+			"in vec2 p) {\n\tc = texture(iChannel0, p / iResolution.xy)" +
+			" * sin(iTime);\n}\n";
+
+	private static String code(Tab tab) {
+		return tab.text().substring(tab.code());
+	}
+
+	@Test
+	public void theCodeIsKeptAndAnInputIsDeclaredOnlyWhenNamed() {
+		Tab tab = ShaderToyProject.tab(TOY, false);
+
+		assertEquals(TOY, code(tab));
+		assertTrue(tab.text().startsWith("#version 300 es\n"));
+		assertTrue(tab.text().contains("uniform sampler2D iChannel0;"));
+		assertTrue(tab.text().contains("uniform float time;"));
+		assertFalse(tab.text().contains("uniform int frame;"));
+		assertFalse(tab.text().contains("iChannel1"));
+		assertFalse(tab.text().contains("README"));
+		assertFalse(tab.text().contains("imported"));
+		assertFalse(tab.text().contains("#pragma se input \"buffer"));
+	}
+
+	@Test
+	public void anImageDrawsOpaqueAndAPassKeepsItsAlpha() {
+		assertTrue(ShaderToyProject.tab(TOY, false).text()
+				.contains("shaderToyColor = vec4(color.rgb, 1.0);"));
+		Tab pass = ShaderToyProject.tab(TOY, true);
+		assertTrue(pass.text().contains("shaderToyColor = color;"));
+		assertTrue(pass.text().contains("#pragma se target format=rgba16f\n"));
+		assertFalse(pass.text().contains("initial="));
+	}
+
+	@Test
+	public void aNameOfItsOwnStaysItsOwn() {
+		String own = "float time = 1.0;\nvec2 resolution = vec2(2.0);\n" +
+				TOY;
+		Tab tab = ShaderToyProject.tab(own, false);
+
+		assertEquals(own, code(tab));
+		assertTrue(tab.text().contains("#define time shaderToyOwn_time"));
+	}
+
+	@Test
+	public void windowsLineEndsStayAsTheyAre() {
+		String crlf = TOY.replace("\n", "\r\n");
+		Tab tab = ShaderToyProject.tab(crlf, false);
+
+		assertEquals(crlf, code(tab));
+		assertTrue(tab.text().contains("uniform float time;"));
+	}
+
+	@Test
+	public void aVersionLineOfItsOwnIsReplacedByTheOneAbove() {
+		Tab tab = ShaderToyProject.tab("#version 300 es\nprecision " +
+				"mediump float;\n" + TOY, false);
+
+		assertEquals(1, tab.text().split("#version", -1).length - 1);
+		assertTrue(code(tab).startsWith("precision mediump float;\n"));
+	}
+
+	@Test
+	public void mainImageWithACommentOrALineBreakBeforeTheParenthesis() {
+		String toy = "void mainImage // the entry\n(out vec4 c, in vec2 p)" +
+				" { c = vec4(iTime); }\n";
+		Tab tab = ShaderToyProject.tab(toy, false);
+
+		assertEquals(toy, code(tab));
+		assertTrue(tab.text().contains("mainImage(color, gl_FragCoord.xy)"));
+	}
+
+	@Test
+	public void allFourChannelsAndTheirSizes() {
+		String toy = "void mainImage(out vec4 c, in vec2 p) {\n" +
+				"\tc = texture(iChannel0, p) + texture(iChannel1, p) +" +
+				" texture(iChannel2, p) + texture(iChannel3, p);\n" +
+				"\tc.xy *= iChannelResolution[3].xy;\n}\n";
+		String text = ShaderToyProject.tab(toy, false).text();
+
+		for (int n = 0; n < 4; ++n) {
+			assertTrue(text.contains("uniform sampler2D iChannel" + n + ";"));
+			assertTrue(text.contains("textureSize(iChannel" + n + ", 0)"));
+		}
+		assertFalse(text.contains("#pragma se input \"buffer"));
+	}
+
+	@Test
+	public void anEmptyMainImage() {
+		String toy = "void mainImage(out vec4 c, in vec2 p) {}\n";
+		Tab tab = ShaderToyProject.tab(toy, false);
+
+		assertEquals(toy, code(tab));
+		assertFalse(tab.text().contains("uniform"));
+	}
+
+	@Test
+	public void aTextWithoutAFinalLineBreakEndsWithOne() {
+		assertEquals("void mainImage(out vec4 c, in vec2 p) {}\n",
+				code(ShaderToyProject.tab(
+						"void mainImage(out vec4 c, in vec2 p) {}", false)));
+	}
+
+	@Test
+	public void aFileOfFiveThousandLines() {
+		StringBuilder sb = new StringBuilder(
+				"float f0(float x) { return x * iTime; }\n");
+		for (int i = 1; i < 2500; ++i) {
+			sb.append("float f").append(i).append("(float x) {\n\treturn f")
+					.append(i - 1).append("(x) + 1.0;\n}\n");
+		}
+		sb.append("void mainImage(out vec4 c, in vec2 p) {\n" +
+				"\tc = vec4(f2499(p.x) + iResolution.x);\n}\n");
+		String toy = sb.toString();
+		assertTrue(toy.split("\n").length > 5000);
+
+		Tab tab = ShaderToyProject.tab(toy, true);
+
+		assertEquals(toy, code(tab));
+		assertTrue(tab.code() < 2000);
+	}
+}

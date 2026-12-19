@@ -207,7 +207,7 @@ final class PassGraph {
 			// In the pass itself, where the offer to convert is.
 			if (producer.source.shaderToyLine() > 0) {
 				error(source, producer.source.shaderToyLine(),
-						ProjectDiagnostic.SHADERTOY_FORM);
+						ProjectDiagnostic.SHADERTOY_PASS);
 			}
 		}
 		return producer;

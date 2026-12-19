@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.fragment;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -24,6 +25,33 @@ public class WholeFileFixesTest {
 	@Test
 	public void theRowOfTheFormOffersItWhileTheTextIsThatForm() {
 		assertTrue(WholeFileFixes.convert(FORM, TOY));
+	}
+
+	@Test
+	public void theRowOfAPassOffersItToo() {
+		assertTrue(WholeFileFixes.convert(
+				List.of(ProjectDiagnostic.SHADERTOY_PASS), TOY));
+	}
+
+	// One undo step; a pass keeps its alpha, any other file does not.
+	@Test
+	public void theTapWritesTheTabAsOneStepOfUndo() {
+		Document document = new Document(Text.of(TOY));
+		WholeFileFixes.write(document,
+				List.of(ProjectDiagnostic.SHADERTOY_PASS));
+
+		String text = document.text().toString();
+		assertTrue(text.contains("shaderToyColor = color;"));
+		assertTrue(text.endsWith(TOY));
+		assertEquals(text.length() - TOY.length(),
+				document.selection().head());
+		document.undo();
+		assertEquals(TOY, document.text().toString());
+		assertFalse(document.canUndo());
+
+		WholeFileFixes.write(document, FORM);
+		assertTrue(document.text().toString()
+				.contains("vec4(color.rgb, 1.0)"));
 	}
 
 	@Test
