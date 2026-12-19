@@ -8,6 +8,7 @@ import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.os.Handler;
 import android.os.Looper;
@@ -38,6 +39,7 @@ import androidx.coordinatorlayout.widget.CoordinatorLayout;
 import androidx.core.util.Consumer;
 import androidx.core.graphics.ColorUtils;
 import androidx.core.graphics.Insets;
+import androidx.core.view.OneShotPreDrawListener;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.animation.PathInterpolatorCompat;
@@ -525,6 +527,8 @@ public final class PassesSheet {
 		ViewCompat.setAccessibilityDelegate(limit, null);
 
 		renderLine = sheet.findViewById(R.id.passes_render);
+		// One stop for a screen reader: "Quality, 1080 by 2424".
+		ViewCompat.setScreenReaderFocusable(renderLine, true);
 		renderText = sheet.findViewById(R.id.passes_render_size);
 		// The picture is smaller while the keyboard is up.
 		activity.findViewById(R.id.preview).addOnLayoutChangeListener(
@@ -578,6 +582,9 @@ public final class PassesSheet {
 				ViewGroup.LayoutParams.WRAP_CONTENT,
 				ViewGroup.LayoutParams.WRAP_CONTENT,
 				Gravity.END | Gravity.CENTER_VERTICAL);
+		// What fitShownChip() keeps free before it.
+		chipParams.setMarginStart(Math.round(4 *
+				activity.getResources().getDisplayMetrics().density));
 		chipParams.setMarginEnd(((ViewGroup.MarginLayoutParams)
 				qualityChip.getLayoutParams()).getMarginEnd());
 		toolbar.addView(shownChip, toolbar.indexOfChild(qualityChip) + 1,
@@ -1043,6 +1050,10 @@ public final class PassesSheet {
 		boolean built = read || !state.passes.sameGraph(seen.passes) ||
 				(moved && collapsed) ||
 				lists(state.passes, false) != lists(seen.passes, false);
+		if (selected && state.open) {
+			// Before the transition, which starts from the old places.
+			OneShotPreDrawListener.add(list, this::revealGrown);
+		}
 		if (built) {
 			renderRows();
 			renderFacts();
@@ -1375,6 +1386,21 @@ public final class PassesSheet {
 							? Typeface.create("sans-serif-medium", Typeface.NORMAL)
 							: Typeface.DEFAULT);
 		}
+	}
+
+	// Scroll the row that grew into view whole: beside the code in
+	// landscape its actions were below the edge.
+	private void revealGrown() {
+		var rows = state.passes.rows();
+		int selected = state.selected();
+		if (selected < 0 || selected >= list.getChildCount() ||
+				!state.grown(rows.get(selected))) {
+			return;
+		}
+		View row = list.getChildAt(selected);
+		row.requestRectangleOnScreen(
+				new Rect(0, 0, row.getWidth(), row.getHeight()),
+				!animates(activity));
 	}
 
 	// What is said of each pass, from its facts: its size on the second
