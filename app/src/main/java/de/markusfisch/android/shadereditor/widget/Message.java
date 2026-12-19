@@ -1,6 +1,8 @@
 package de.markusfisch.android.shadereditor.widget;
 
 import android.app.Activity;
+import android.content.Context;
+import android.content.ContextWrapper;
 import android.view.View;
 import android.view.ViewTreeObserver;
 
@@ -27,6 +29,25 @@ public final class Message {
 	public static void show(@NonNull Activity activity,
 			@NonNull CharSequence text) {
 		make(activity, text, Snackbar.LENGTH_LONG).show();
+	}
+
+	// In the screen view is in.
+	public static void show(@NonNull View view, @StringRes int text) {
+		make(view, view.getResources().getText(text), Snackbar.LENGTH_LONG)
+				.show();
+	}
+
+	@NonNull
+	public static Snackbar make(@NonNull View view,
+			@NonNull CharSequence text, int duration) {
+		Context context = view.getContext();
+		while (!(context instanceof Activity) &&
+				context instanceof ContextWrapper wrapper) {
+			context = wrapper.getBaseContext();
+		}
+		return context instanceof Activity activity
+				? make(activity, text, duration)
+				: Snackbar.make(view, text, duration);
 	}
 
 	@NonNull

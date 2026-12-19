@@ -156,11 +156,17 @@ public class PreferencesFragment
 				getPreferenceScreen().removePreference(wallpaper);
 			}
 		}
-		// Where the shaders are files, the new editor is always used.
+		// Where the shaders are files, the new editor is always used,
+		// and the database may be moved; that is a development choice.
 		Preference newEditor = findPreference(Preferences.NEW_EDITOR);
 		if (newEditor != null &&
 				getResources().getBoolean(R.bool.project_mode)) {
 			newEditor.setVisible(false);
+		}
+		Preference moveDatabase = findPreference(Preferences.MOVE_DATABASE);
+		if (moveDatabase != null &&
+				!getResources().getBoolean(R.bool.project_mode)) {
+			moveDatabase.setVisible(false);
 		}
 		wireFontLicences();
 		wireImportExport();
@@ -431,12 +437,14 @@ public class PreferencesFragment
 	}
 
 	/**
-	 * Where the shaders are files, what an import put into the database
-	 * becomes files at once, and the move says so, as at a start. Else,
-	 * or when the move moved nothing, imported is told.
+	 * Where the shaders are files and the database is moved, what an
+	 * import put into the database becomes files at once, and the move
+	 * says so, as at a start. Else, or when the move moved nothing,
+	 * imported is told.
 	 */
 	private void moveImported(@Nullable String imported) {
-		if (!getResources().getBoolean(R.bool.project_mode)) {
+		if (!getResources().getBoolean(R.bool.project_mode) ||
+				!ShaderEditorApp.preferences.movesDatabase()) {
 			if (imported != null) {
 				Message.show(requireActivity(), imported);
 			}

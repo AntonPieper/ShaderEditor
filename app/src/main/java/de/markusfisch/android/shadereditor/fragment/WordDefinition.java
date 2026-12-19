@@ -1,8 +1,6 @@
 package de.markusfisch.android.shadereditor.fragment;
 
-import android.app.Activity;
 import android.content.Context;
-import android.content.ContextWrapper;
 import android.view.View;
 
 import androidx.annotation.NonNull;
@@ -10,6 +8,8 @@ import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+
+import com.google.android.material.snackbar.Snackbar;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -226,13 +226,6 @@ final class WordDefinition {
 
 	// Says message as the app's other messages, above the extra keys.
 	private void tell(@NonNull String message) {
-		Context context = view.getContext();
-		while (!(context instanceof Activity) &&
-				context instanceof ContextWrapper wrapper) {
-			context = wrapper.getBaseContext();
-		}
-		if (context instanceof Activity activity) {
-			Message.show(activity, message);
-		}
+		Message.make(view, message, Snackbar.LENGTH_LONG).show();
 	}
 }

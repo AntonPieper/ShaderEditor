@@ -14,8 +14,10 @@ import java.security.NoSuchAlgorithmException;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 
@@ -37,10 +39,27 @@ public final class DirectoryProjectFiles implements ProjectStore {
 	// other such file is left by a write cut short.
 	private static final Set<String> WRITING = new HashSet<>();
 
+	// For a name two entries have; no entry has a slash.
+	private static final String TWICE = "/";
+
 	private final File root;
+	// By folder, the entry each NFC name names, as each was listed first;
+	// null where every look-up lists again.
+	private final Map<File, Map<String, String>> listed;
 
 	public DirectoryProjectFiles(File root) {
+		this(root, null);
+	}
+
+	private DirectoryProjectFiles(File root,
+			Map<File, Map<String, String>> listed) {
 		this.root = root;
+		this.listed = listed;
+	}
+
+	@Override
+	public ProjectStore walk() {
+		return new DirectoryProjectFiles(root, new HashMap<>());
 	}
 
 	@Override
@@ -149,6 +168,7 @@ public final class DirectoryProjectFiles implements ProjectStore {
 	public Change write(ProjectPath path, Source source,
 			String expectedRevision) {
 		try {
+			changes();
 			String[] segments = segments(path);
 			File file = find(segments, segments.length);
 			if (file != null && file.isDirectory()) {
@@ -176,6 +196,7 @@ public final class DirectoryProjectFiles implements ProjectStore {
 	@Override
 	public Change createFolder(ProjectPath folder) {
 		try {
+			changes();
 			String[] segments = segments(folder);
 			if (find(segments, segments.length) != null) {
 				throw new Problem(Refusal.EXISTS, "it exists");
@@ -190,6 +211,7 @@ public final class DirectoryProjectFiles implements ProjectStore {
 	@Override
 	public Change rename(ProjectPath from, ProjectPath to) {
 		try {
+			changes();
 			File source = find(from);
 			if (source == null) {
 				throw new Problem(Refusal.ABSENT, "there is no " + from);
@@ -223,6 +245,7 @@ public final class DirectoryProjectFiles implements ProjectStore {
 	@Override
 	public Change delete(ProjectPath path) {
 		try {
+			changes();
 			File file = find(path);
 			if (file == null) {
 				throw new Problem(Refusal.ABSENT, "there is no " + path);
@@ -281,17 +304,30 @@ public final class DirectoryProjectFiles implements ProjectStore {
 		return folder;
 	}
 
-	private static File child(File folder, String name) throws IOException {
-		File found = null;
-		for (String entry : names(folder)) {
-			if (nfc(entry).equals(name)) {
-				if (found != null) {
-					throw new Problem(Refusal.FAILED,
-							"two entries are named " + name);
-				}
-				found = new File(folder, entry);
+	// A walk keeps what it listed, so what it reads stays as it listed.
+	private void changes() throws IOException {
+		if (listed != null) {
+			throw new Problem(Refusal.UNSUPPORTED, "a walk changes nothing");
+		}
+	}
+
+	private File child(File folder, String name) throws IOException {
+		Map<String, String> byName = listed != null ? listed.get(folder) : null;
+		if (byName == null) {
+			byName = new HashMap<>();
+			for (String entry : names(folder)) {
+				String nfc = nfc(entry);
+				byName.put(nfc, byName.containsKey(nfc) ? TWICE : entry);
+			}
+			if (listed != null) {
+				listed.put(folder, byName);
 			}
 		}
+		String entry = byName.get(name);
+		if (TWICE.equals(entry)) {
+			throw new Problem(Refusal.FAILED, "two entries are named " + name);
+		}
+		File found = entry != null ? new File(folder, entry) : null;
 		if (found != null && isLink(found)) {
 			throw new Problem(Refusal.FAILED, name + " is a link");
 		}

@@ -37,7 +37,9 @@ import androidx.appcompat.widget.Toolbar;
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
 import androidx.core.util.Consumer;
 import androidx.core.graphics.ColorUtils;
+import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.animation.PathInterpolatorCompat;
 import androidx.core.widget.ImageViewCompat;
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator;
@@ -406,6 +408,15 @@ public final class PassesSheet {
 					sheet, com.google.android.material.R.attr
 							.colorSurfaceContainerLow)));
 			sheet.setBackground(shape);
+			// Its background goes behind the bar and the cutout at its
+			// side, its content does not.
+			ViewCompat.setOnApplyWindowInsetsListener(sheet, (v, insets) -> {
+				Insets bars = insets.getInsets(
+						WindowInsetsCompat.Type.systemBars() |
+								WindowInsetsCompat.Type.displayCutout());
+				v.setPadding(0, 0, bars.right, bars.bottom);
+				return insets;
+			});
 			sheet.findViewById(R.id.passes_handle).setVisibility(View.GONE);
 			side.setState(SideSheetBehavior.STATE_HIDDEN);
 			side.addCallback(new SideSheetCallback() {

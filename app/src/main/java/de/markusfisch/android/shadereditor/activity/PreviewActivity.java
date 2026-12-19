@@ -17,16 +17,21 @@ public class PreviewActivity extends AppCompatActivity {
 	public static class RenderStatus {
 		private volatile int fps;
 		private volatile List<ProjectDiagnostic> infoLog;
-		private volatile byte[] thumbnail;
+		// Guarded by this.
+		private byte[] thumbnail;
+		private boolean taken;
+		private ShaderEngine.ThumbnailCallback whenTaken;
 
 		RenderStatus() {
 			reset();
 		}
 
-		public void reset() {
+		public synchronized void reset() {
 			fps = 0;
 			infoLog = null;
 			thumbnail = null;
+			taken = false;
+			whenTaken = null;
 		}
 
 		public int getFps() {
@@ -37,12 +42,43 @@ public class PreviewActivity extends AppCompatActivity {
 			return infoLog;
 		}
 
-		public byte[] getThumbnail() {
+		public synchronized byte[] getThumbnail() {
 			return thumbnail;
 		}
 
+		// Main thread, as the preview is left: a thumbnail is asked for.
+		synchronized void awaitThumbnail() {
+			taken = false;
+		}
+
+		// Any thread, with the answer to the thumbnail asked for last.
 		public void setThumbnail(byte[] thumbnail) {
-			this.thumbnail = thumbnail;
+			ShaderEngine.ThumbnailCallback callback;
+			synchronized (this) {
+				this.thumbnail = thumbnail;
+				taken = true;
+				callback = whenTaken;
+				whenTaken = null;
+			}
+			if (callback != null) {
+				callback.onThumbnail(thumbnail);
+			}
+		}
+
+		// Main thread. callback gets the thumbnail taken as the preview
+		// was left, or null, at once or later on the GL thread; until
+		// reset() drops it.
+		public void whenThumbnailTaken(
+				@NonNull ShaderEngine.ThumbnailCallback callback) {
+			byte[] png;
+			synchronized (this) {
+				if (!taken) {
+					whenTaken = callback;
+					return;
+				}
+				png = thumbnail;
+			}
+			callback.onThumbnail(png);
 		}
 	}
 
@@ -52,17 +88,6 @@ public class PreviewActivity extends AppCompatActivity {
 	private final RenderStatus status = new RenderStatus();
 
 	private final Runnable finishRunnable = this::finish;
-	private final Runnable thumbnailRunnable = new Runnable() {
-		@Override
-		public void run() {
-			if (shaderView == null) {
-				return;
-			}
-
-			shaderView.getEngine().requestThumbnail(
-					status::setThumbnail);
-		}
-	};
 
 	private ShaderView shaderView;
 
@@ -119,8 +144,6 @@ public class PreviewActivity extends AppCompatActivity {
 			finish();
 			return;
 		}
-		shaderView.removeCallbacks(thumbnailRunnable);
-		shaderView.postDelayed(thumbnailRunnable, 500);
 	}
 
 	@Override
@@ -130,14 +153,25 @@ public class PreviewActivity extends AppCompatActivity {
 		super.onStart();
 
 		shaderView.onResume();
-		shaderView.postDelayed(thumbnailRunnable, 500);
+	}
+
+	@Override
+	protected void onPause() {
+		super.onPause();
+
+		// The thumbnail is the picture shown as the preview is left. The
+		// event runs on the GL thread before it lets go of the surface,
+		// which Activity.performStop() does before onStop().
+		status.awaitThumbnail();
+		var engine = shaderView.getEngine();
+		engine.requestThumbnail(status::setThumbnail);
+		shaderView.queueEvent(engine::answerThumbnails);
 	}
 
 	@Override
 	protected void onStop() {
 		super.onStop();
 
-		shaderView.removeCallbacks(thumbnailRunnable);
 		shaderView.onPause();
 	}
 

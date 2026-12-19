@@ -1,9 +1,9 @@
 package de.markusfisch.android.shadereditor.navigation;
 
 /**
- * One list the drawer can show, and the level its arrow leads up to.
- * The drawer has one column: a tap goes into a level, the arrow goes
- * out of it.
+ * One list the drawer can show, and the level above it, the part
+ * before it in the path. The drawer has one column: a tap goes into a
+ * level, a part of the path goes out of it.
  */
 public record Level(String name, Level up) {
 	/** The top: the folders, the library first, and the examples. */
