@@ -796,19 +796,11 @@ public class CodeView extends View {
 		}
 		placeRow();
 		invalidate();
-		accessibility.errorsChanged(failing.length > 0
-				? withFix(withHint(failing[0], withLocated(failing[0],
-				errorOnLine(failing[0], marks.messages(failing[0]).get(0)))),
-				failing[0], marks.messages(failing[0]))
-				: null);
-	}
-
-	// With the missing ';' that the row of line shows.
-	private String withHint(int line, String said) {
-		int hint = marks.hintFor(line);
-		return hint >= 0
-				? said + "\n" + errorOnLine(hint, marks.hintMessage())
-				: said;
+		int count = 0;
+		for (int line : failing) {
+			count += marks.messages(line).size();
+		}
+		accessibility.errorsChanged(count, failing.length > 0 ? failing[0] : -1);
 	}
 
 	private void chooseRow() {
@@ -3211,15 +3203,6 @@ public class CodeView extends View {
 			spoken.add(fix.spoken());
 		}
 		return spoken;
-	}
-
-	// Returns what is said of an error, and of its fixes if it has any.
-	private String withFix(String said, int line, List<String> messages) {
-		List<String> fixes = spoken(fixes(line, messages));
-		return !fixes.isEmpty()
-				? said + " " + getResources().getString(
-				R.string.a11y_fix_available, TextUtils.join(", ", fixes))
-				: said;
 	}
 
 	@NonNull
