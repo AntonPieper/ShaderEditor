@@ -7,6 +7,9 @@ import org.junit.Test;
 
 import java.util.List;
 
+import de.markusfisch.android.shadereditor.editor.AddPrecision;
+import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 
 /** When the row of a file offers a fix that changes the file as a whole. */
@@ -42,7 +45,15 @@ public class WholeFileFixesTest {
 
 	@Test
 	public void theRowOfAFloatWithoutPrecisionOffersIt() {
-		assertTrue(WholeFileFixes.precision(NO_PRECISION));
-		assertFalse(WholeFileFixes.precision(FORM));
+		assertTrue(WholeFileFixes.precision(NO_PRECISION, "float k;\n"));
+		assertFalse(WholeFileFixes.precision(FORM, "float k;\n"));
+	}
+
+	@Test
+	public void aSecondTapAddsNoSecondBlock() {
+		Document document = new Document(Text.of("float k;\n"));
+		AddPrecision.apply(document);
+		assertFalse(WholeFileFixes.precision(NO_PRECISION,
+				document.text().toString()));
 	}
 }

@@ -45,7 +45,7 @@ final class WholeFileFixes implements CodeView.RowFix {
 			fixes.add(CodeView.Fix.of(
 					context.getString(R.string.fix_convert_shadertoy)));
 		}
-		if (precision(messages)) {
+		if (precision(messages, text)) {
 			fixes.add(CodeView.Fix.of(
 					context.getString(R.string.fix_add_precision)));
 		}
@@ -58,7 +58,7 @@ final class WholeFileFixes implements CodeView.RowFix {
 		String text = host.document().text().toString();
 		if (convert(messages, text) && index-- == 0) {
 			ShaderToySource.convert(host.document());
-		} else if (precision(messages) && index-- == 0) {
+		} else if (precision(messages, text) && index-- == 0) {
 			AddPrecision.apply(host.document());
 		} else {
 			other.apply(line, messages, index);
@@ -73,7 +73,12 @@ final class WholeFileFixes implements CodeView.RowFix {
 				ShaderToySource.needsConversion(text);
 	}
 
-	static boolean precision(@NonNull List<String> messages) {
+	// Likewise: a second tap adds no second block.
+	static boolean precision(@NonNull List<String> messages,
+			@NonNull String text) {
+		if (text.contains(AddPrecision.BLOCK)) {
+			return false;
+		}
 		for (String message : messages) {
 			if (ProjectDiagnostic.isNoPrecision(message)) {
 				return true;
