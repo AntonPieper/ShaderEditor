@@ -735,6 +735,7 @@
 	<string name="a11y_find_matches">Matches: %1$s</string>
 	<string name="uses">Uses</string>
 	<string name="uses_count">%1$s in %2$s</string>
+	<string name="uses_searching">Searching…</string>
 	<plurals name="uses_places">
 		<item quantity="one">%1$d place</item>
 		<item quantity="other">%1$d places</item>
@@ -746,7 +747,7 @@
 	<string name="uses_in_function">In %1$s</string>
 	<string name="uses_elsewhere">Elsewhere</string>
 	<string name="uses_in_comments">In comments</string>
-	<string name="uses_other">Other files in this folder</string>
+	<string name="uses_other">Files not connected to this one</string>
 	<string name="uses_glued">A name that a macro glues together with ## is not listed.</string>
 	<plurals name="uses_unread">
 		<item quantity="one">%1$d file could not be read.</item>

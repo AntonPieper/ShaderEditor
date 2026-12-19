@@ -177,7 +177,10 @@ public class LibraryGuardTest {
 	public void theTextsOfTheRootAreItsOwn() throws IOException {
 		put("scratch.frag", "void main() {}");
 
-		OpenProject.FolderTexts read = await(open(userFiles)::folderTexts);
+		OpenProject root = open(userFiles);
+
+		OpenProject.FolderTexts read = await(done ->
+				root.folderTexts(() -> true, done));
 
 		assertEquals(Set.of(path("scratch.frag"), path("notes.txt"),
 				path("Shaders before redo/old.frag")), read.texts().keySet());
@@ -196,9 +199,10 @@ public class LibraryGuardTest {
 		put("main.frag", "#include \"Shaders/common.glsl\"\n" + use + "\n");
 		OpenProject root = open(userFiles);
 
-		OpenProject.FolderTexts read = await(root::folderTexts);
-		BuiltTrees.Uses uses = await(done -> root.uses(BuiltinNames.ALL, read,
-				read.texts(), List.of(new BuiltTrees.Place(
+		OpenProject.FolderTexts read = await(done ->
+				root.folderTexts(() -> true, done));
+		BuiltTrees.Uses uses = await(done -> root.uses(() -> true, BuiltinNames.ALL,
+				read, read.texts(), List.of(new BuiltTrees.Place(
 						path("Shaders/common.glsl"), 0, 6, 11, declared),
 						new BuiltTrees.Place(path("main.frag"), 1, 34, 39,
 								use)), 1, done));

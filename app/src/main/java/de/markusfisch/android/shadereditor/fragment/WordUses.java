@@ -134,8 +134,9 @@ final class WordUses {
 
 	private final View view;
 	private final Host host;
-	// Counts the requests: the answer to an older one is dropped.
-	private int asked;
+	// Counts the requests, and the sheet's going: the search of an older
+	// one ends, and its answer is dropped.
+	private volatile int asked;
 	// The sheet of the word asked about last, the word, the word a
 	// rename left in places, else null, where the word is declared,
 	// null for the file shown, and the document it was asked in, which
@@ -163,6 +164,10 @@ final class WordUses {
 	// Shows the sheet again once asking is shown, or null.
 	@Nullable
 	private Runnable back;
+	// What a rotation kept, until its sheet shows again: another rotation
+	// may come before the file is shown.
+	@Nullable
+	private Kept pending;
 
 	WordUses(@NonNull View view, @NonNull Host host) {
 		this.view = view;
@@ -179,6 +184,9 @@ final class WordUses {
 	// For restore after a rotation; null when none is shown.
 	@Nullable
 	Object kept() {
+		if (pending != null) {
+			return pending;
+		}
 		return sheet != null && sheet.isShowing() && asking != null
 				? new Kept(word, left, declared, at, keyboard, regions,
 				asking, sheet.state())
@@ -187,8 +195,18 @@ final class WordUses {
 
 	// The screen goes, after kept(): a sheet left showing would hold it.
 	void close() {
+		++asked;
+		pending = null;
 		if (sheet != null) {
 			sheet.close();
+		}
+	}
+
+	// Another document is to be shown: a sheet of the one before goes, as
+	// its folder may be closed, which answers no search anymore.
+	void leave(@NonNull Document next) {
+		if (next != asking && sheet != null && sheet.isShowing()) {
+			close();
 		}
 	}
 
@@ -196,7 +214,12 @@ final class WordUses {
 	void restore(@Nullable Object kept) {
 		if (kept instanceof Kept k) {
 			asking = k.asking();
+			pending = k;
 			back = () -> {
+				if (pending != k) {
+					// Asked anew, or gone with the screen.
+					return;
+				}
 				show(k.word(), k.declared(), k.at(), k.keyboard(), false,
 						k.left(), k.regions());
 				sheet.restore(k.sheet());
@@ -218,6 +241,7 @@ final class WordUses {
 		asking = host.document();
 		found = null;
 		back = null;
+		pending = null;
 		UsesSheet shown = new UsesSheet(view.getContext(),
 				ShaderEditorApp.preferences.getFont(), new UsesSheet.Actions() {
 			@Override
@@ -253,7 +277,12 @@ final class WordUses {
 				}
 			}
 		});
-		shown.setOnDismiss(() -> view.post(() -> host.refocus(keyboard)));
+		shown.setOnDismiss(() -> {
+			if (sheet == shown) {
+				++asked;
+			}
+			view.post(() -> host.refocus(keyboard));
+		});
 		if (rename) {
 			shown.renameFirst();
 		}
@@ -301,7 +330,9 @@ final class WordUses {
 		UsesSheet shown = sheet;
 		if (shown == null) {
 			return;
-		} else if (links == null) {
+		}
+		shown.searching(word);
+		if (links == null) {
 			int ask = ++asked;
 			host.whenAnalysed(analysis -> findOne(ask, shown, analysis));
 			return;
@@ -316,7 +347,8 @@ final class WordUses {
 		Set<String> regions = this.regions;
 		Knowledge analysed = host.known();
 		int ask = ++asked;
-		links.folderTexts(folder -> FINDER.execute(() -> {
+		OpenProject.Wanted wanted = () -> ask == asked;
+		links.folderTexts(wanted, folder -> FINDER.execute(() -> {
 			Map<String, Text> texts = new LinkedHashMap<>();
 			Map<String, List<String>> names = new LinkedHashMap<>();
 			for (Map.Entry<ProjectPath, Text> entry :
@@ -335,6 +367,8 @@ final class WordUses {
 			if (over != null) {
 				view.post(() -> {
 					if (ask == asked && view.isAttachedToWindow()) {
+						// The message is for over the editor.
+						shown.dismiss();
 						tell(context().getString(R.string.names_too_large_in, over));
 					}
 				});
@@ -380,11 +414,12 @@ final class WordUses {
 				}
 			}
 			int anchor = caret;
-			view.post(() -> links.uses(folder, read, spelled, anchor, uses -> {
+			view.post(() -> links.uses(wanted, folder, read, spelled, anchor, uses -> {
 				if (ask != asked || !view.isAttachedToWindow()) {
 					return;
-				} else if (document.text() != text) {
-					// The text changed on the way: find them again.
+				} else if (document.text() != text && shown.isShowing()) {
+					// The text changed on the way: find them again. In a
+					// sheet closed meanwhile they are dropped, below.
 					find();
 					return;
 				}
@@ -429,7 +464,8 @@ final class WordUses {
 			main.execute(() -> {
 				if (ask != asked || !view.isAttachedToWindow()) {
 					return;
-				} else if (document.text() != text) {
+				} else if (document.text() != text && shown.isShowing()) {
+					// As above.
 					find();
 					return;
 				}
@@ -703,8 +739,8 @@ final class WordUses {
 				tell(context().getString(R.string.uses_not_renamed, problem));
 				return;
 			}
-			links.folderTexts(folder -> write(links, was, from, to, places,
-					paths, byFile, folder));
+			links.folderTexts(() -> true, folder -> write(links, was, from,
+					to, places, paths, byFile, folder));
 		});
 	}
 

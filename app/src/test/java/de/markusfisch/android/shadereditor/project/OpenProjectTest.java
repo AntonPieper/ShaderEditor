@@ -111,7 +111,8 @@ public class OpenProjectTest {
 		Document main = document(project, "main.frag");
 		main.replace(0, 0, Text.of("// edited\n"));
 
-		OpenProject.FolderTexts read = await(project::folderTexts);
+		OpenProject.FolderTexts read = await(done -> project.folderTexts(
+				() -> true, done));
 
 		assertEquals(Set.of(path("main.frag"), path("pass.frag"),
 				path("lib/sdf.glsl")), read.texts().keySet());
@@ -224,6 +225,41 @@ public class OpenProjectTest {
 				definition(project, "lib.glsl", 2, 10).why());
 	}
 
+	// A search nobody waits for any more reads no further file, lists no
+	// further folder and puts no further shader together.
+	@Test
+	public void aSearchNotWantedReadsNoFurtherFile() throws IOException {
+		for (String name : List.of("a", "b", "c")) {
+			write(name + ".frag", SHADER);
+			write(name + "/in.frag", SHADER);
+		}
+		write("main.frag", SHADER);
+		FailingFiles files = new FailingFiles(new DirectoryProjectFiles(root));
+		OpenProject project = open(files);
+		OpenProject.FolderTexts folder = await(done -> project.folderTexts(
+				() -> true, done));
+		settle();
+		files.read.clear();
+		project.folderTexts(() -> files.read.size() < 2,
+				texts -> fail("told"));
+		settle();
+		assertEquals(2, files.read.size());
+		files.listed.clear();
+		project.folderTexts(() -> files.listed.size() < 2,
+				texts -> fail("told"));
+		settle();
+		assertEquals(2, files.listed.size());
+		int[] asked = {0};
+		List<BuiltTrees.Place> places = new ArrayList<>();
+		for (ProjectPath path : folder.texts().keySet()) {
+			places.add(new BuiltTrees.Place(path, 4, 1, 6, "\tcolor = vec4(1.0);"));
+		}
+		project.uses(() -> ++asked[0] < 3, BuiltinNames.ALL, folder,
+				folder.texts(), places, 0, uses -> fail("told"));
+		settle();
+		assertEquals(3, asked[0]);
+	}
+
 	// What the name at column of a 0-based line of main.frag means.
 	private BuiltTrees.Definition definition(OpenProject project,
 			int line, int column) {
@@ -247,13 +283,14 @@ public class OpenProjectTest {
 		write("lib.glsl", "float shade() { return 1.0; }\n");
 		OpenProject project = open();
 		Document opened = document(project, "lib.glsl");
-		OpenProject.FolderTexts folder = await(project::folderTexts);
+		OpenProject.FolderTexts folder = await(done -> project.folderTexts(
+				() -> true, done));
 		BuiltTrees.Place lib = new BuiltTrees.Place(path("lib.glsl"), 0, 6,
 				11, "float shade() { return 1.0; }");
 		List<BuiltTrees.Place> places = List.of(new BuiltTrees.Place(
 				path("main.frag"), 1, 34, 39, main), lib);
 		opened.replace(0, 0, Text.of("// more\n"));
-		BuiltTrees.Uses uses = await(done -> project.uses(BuiltinNames.ALL,
+		BuiltTrees.Uses uses = await(done -> project.uses(() -> true, BuiltinNames.ALL,
 				folder, folder.texts(), places, 1, done));
 		assertEquals(List.of(lib), uses.meanings().get(0).places());
 		assertEquals(List.of(lib), uses.meanings().get(1).places());
@@ -284,7 +321,8 @@ public class OpenProjectTest {
 	// at the first.
 	private BuiltTrees.Uses renamed(OpenProject project, String text,
 			String word) {
-		OpenProject.FolderTexts folder = await(project::folderTexts);
+		OpenProject.FolderTexts folder = await(done -> project.folderTexts(
+				() -> true, done));
 		List<BuiltTrees.Place> places = new ArrayList<>();
 		for (WordPlaces.Place place : WordPlaces.in("lib.glsl",
 				Text.of(text), word)) {
@@ -292,7 +330,7 @@ public class OpenProjectTest {
 					place.column(), place.column() + word.length(),
 					place.code()));
 		}
-		return await(done -> project.uses(BuiltinNames.ALL, folder,
+		return await(done -> project.uses(() -> true, BuiltinNames.ALL, folder,
 				folder.texts(), places, 0, done));
 	}
 
@@ -327,14 +365,15 @@ public class OpenProjectTest {
 		write(".more.glsl", "float h;\n");
 		write(".unnamed.glsl", "float u;\n");
 		OpenProject project = open();
-		OpenProject.FolderTexts read = await(project::folderTexts);
+		OpenProject.FolderTexts read = await(done -> project.folderTexts(
+				() -> true, done));
 		assertEquals(Set.of(path("main.frag"), path(".defs.glsl"),
 				path(".more.glsl")), read.texts().keySet());
 		assertEquals(0, read.unread());
 		write(".more.glsl", "// " + "x".repeat(
 				(int) de.markusfisch.android.shadereditor.editor.Document.MAX_BYTES)
 				+ "\n");
-		read = await(open()::folderTexts);
+		read = await(done -> open().folderTexts(() -> true, done));
 		assertEquals(1, read.unread());
 	}
 
