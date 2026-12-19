@@ -86,12 +86,16 @@
 			app:chipSpacingHorizontal="8dp"
 			app:chipSpacingVertical="0dp">
 
+			<!-- Without vertical padding it stays as high as the chips, and
+				level with them, at the largest text. -->
 			<Button
 				android:id="@+id/pass_open"
 				style="?attr/borderlessButtonStyle"
 				android:layout_width="wrap_content"
 				android:layout_height="wrap_content"
 				android:minWidth="0dp"
+				android:paddingTop="0dp"
+				android:paddingBottom="0dp"
 				android:text="@string/passes_open"
 				android:textColor="?attr/colorOnSecondaryContainer" />
 
