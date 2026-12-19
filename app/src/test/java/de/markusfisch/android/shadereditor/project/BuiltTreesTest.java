@@ -290,6 +290,39 @@ public class BuiltTreesTest {
 				place.start() + "-" + place.end();
 	}
 
+	// The build reads a program with what it includes, and a tree is read
+	// for no more than 100,000 tokens: a small file that includes a large
+	// one has none. It builds as before, and has its tree again as the
+	// included file shrinks.
+	@Test
+	public void aProgramTooLargeForATreeHasNoneAndBuildsAsBefore() {
+		BuiltTrees under = build(MAIN, SHAPES + lines(30_000), null);
+		assertEquals("lib/shapes.glsl:1:6-12", at(under, "main.frag", MAIN, "circle("));
+		assertEquals(List.of(7), under.off(path("main.frag"), 3));
+		String large = SHAPES + lines(34_000);
+		MemoryProjectFiles files = new MemoryProjectFiles();
+		files.put("main.frag", MAIN);
+		files.put("lib/shapes.glsl", large);
+		Preparation built = Preparation.prepare(files, path("main.frag"),
+				ProjectLimits.DEFAULT, BuiltinNames.ALL);
+		assertTrue(built.diagnostics().isEmpty());
+		assertTrue(built.plan().programs().get(0).lines().size() > 34_000);
+		BuiltTrees over = BuiltTrees.of(built.plan(), under);
+		assertEquals("NO_NAME", at(over, "main.frag", MAIN, "circle("));
+		assertEquals(List.of(), over.off(path("main.frag"), 3));
+		assertTrue(over.compiles(path("main.frag")));
+		assertEquals("lib/shapes.glsl:1:6-12",
+				at(build(MAIN, SHAPES, over), "main.frag", MAIN, "circle("));
+	}
+
+	private static String lines(int count) {
+		StringBuilder text = new StringBuilder();
+		for (int i = 0; i < count; ++i) {
+			text.append("float x;\n");
+		}
+		return text.toString();
+	}
+
 	private static BuiltTrees build(String main, String shapes,
 			BuiltTrees before) {
 		MemoryProjectFiles files = new MemoryProjectFiles();
