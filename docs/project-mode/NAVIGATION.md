@@ -261,7 +261,7 @@ Why the others lose:
 
 The file in the editor has the selected background and is announced as selected.
 
-**The toolbar**: menu button; title; frame rate and quality; error button with a count when the last build has errors or warnings; Run when the run mode is manual; the eye; the menu. The title is the name of the file in the editor, with ● while it has unsaved text. The second line is, when a picture of another file is being drawn, "▶ that file" (the same report as the row's ▶), otherwise the folder ("Shaders", "aurora"); while a pass is shown full size, the frame rate stands at its start ("60 fps · ▶ main.frag"). A tap on the title opens the drawer. In manual run mode only edits wait for Run: showing another file, by a tap, a jump or the way back, builds and runs the project from the texts as they are, unsaved ones included (EDITOR, "Another file shown").
+**The toolbar**: menu button; title; frame rate and quality (with several passes, "4 passes", and the frame rate then leads the second line); error button with a count when the last build has errors or warnings; Run when the run mode is manual; the eye; the menu. The title is the name of the file in the editor, with ● while it has unsaved text. The second line is, when a picture of another file is being drawn, "▶ that file" (the same report as the row's ▶), otherwise the folder ("Shaders", "aurora"); while a pass is shown full size, the frame rate stands at its start ("60 fps · ▶ main.frag"). A tap on the title opens the drawer. In manual run mode only edits wait for Run: showing another file, by a tap, a jump or the way back, builds and runs the project from the texts as they are, unsaved ones included (EDITOR, "Another file shown").
 
 ### 6.2 Levels
 
@@ -530,6 +530,8 @@ Each with my recommendation first.
 **D3. Where the frame rate goes.** Picture: `sheet-decisions.png`, first row.
 - **a (recommended).** Into the quality control ("58 fps · 1/2"), which opens the passes sheet with one tap; its row of quality chips sets the quality with the second (it opened the quality list before the sheet was built). Frees the second line for what runs and the folder.
 - b. It stays in the second line, after the running file. Nothing moves; the folder has no place, and with the error button or longer names the line is cut off as in the first attempt.
+
+*Changed 2026-12:* with more than one row in the passes sheet the control names what it opens, "[layers] 4 passes", and the frame rate leads the second line ("58 fps · Bloom"), as it does while a pass is shown. Without room it is the icon and the number, and the second line is the folder alone. One pass, a shader of the database or nothing running: as above.
 
 **D4. A faster way back to the file before.** Picture: second row.
 - **a (recommended for the first version).** None: two taps through Running. Nothing is added to the screen; decide again after using it.

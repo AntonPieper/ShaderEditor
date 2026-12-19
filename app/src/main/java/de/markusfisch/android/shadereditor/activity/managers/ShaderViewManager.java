@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import android.app.Activity;
 import android.text.TextUtils;
+import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.AdapterView;
@@ -11,6 +12,7 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.content.res.AppCompatResources;
 import androidx.core.util.Consumer;
 
 import java.util.List;
@@ -30,6 +32,8 @@ import de.markusfisch.android.shadereditor.widget.ShaderView;
 
 public class ShaderViewManager implements PassesSheet.Engine,
 		ProjectFileManager.Engine {
+	// The tag of the chip's form that names the passes, toolbar_passes.
+	private static final String PASSES_TAG = "passes";
 	// A frame rate as the chip shows it.
 	private static final Pattern FPS = Pattern.compile("(\\d+) fps");
 
@@ -73,6 +77,10 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	private ArrayAdapter<CharSequence> adapter;
 	@Nullable
 	private CharSequence frameRate;
+	// How many passes the chip names, 0 for the quality; and whether it
+	// says "passes" or the number alone.
+	private int passCount;
+	private boolean passesLong;
 
 	public ShaderViewManager(@NonNull Activity activity,
 			@NonNull ShaderView shaderView,
@@ -260,6 +268,33 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	}
 
 	/**
+	 * Let the chip name count passes with the layers icon, in words when
+	 * longForm and else as the number; the quality when count is 0.
+	 */
+	public void setPasses(int count, boolean longForm) {
+		if (count != passCount || longForm != passesLong) {
+			passCount = count;
+			passesLong = longForm;
+			adapter.notifyDataSetChanged();
+		}
+	}
+
+	/** Return the width of the chip that names count passes, or -1. */
+	public int passesChipWidth(int count) {
+		if (!(qualitySpinner.getSelectedView() instanceof TextView chip)) {
+			return -1;
+		}
+		var res = chip.getResources();
+		return Math.round(chip.getPaint().measureText(
+				res.getQuantityString(R.plurals.passes_chip_count, count,
+						count))) +
+				res.getDimensionPixelSize(R.dimen.quality_chip_padding_start) +
+				res.getDimensionPixelSize(R.dimen.quality_chip_icon) +
+				res.getDimensionPixelSize(R.dimen.quality_chip_icon_gap) +
+				res.getDimensionPixelSize(R.dimen.quality_chip_padding_end_names);
+	}
+
+	/**
 	 * Return the width of the quality chip with frameRate in it, or -1
 	 * before it was laid out. It is measured with the widest quality, so
 	 * that choosing another quality does not move the frame rate.
@@ -274,8 +309,13 @@ public class ShaderViewManager implements PassesSheet.Engine,
 					chip.getContext().getString(R.string.frame_rate_quality,
 							frameRate, adapter.getItem(i))));
 		}
-		return Math.round(widest) + chip.getTotalPaddingLeft() +
-				chip.getTotalPaddingRight();
+		// Not the selected view's own padding: it may be the other form.
+		var res = chip.getResources();
+		return Math.round(widest) +
+				res.getDimensionPixelSize(R.dimen.quality_chip_padding_start) +
+				res.getDimensionPixelSize(R.dimen.quality_chip_padding_end) +
+				AppCompatResources.getDrawable(chip.getContext(),
+						R.drawable.ic_arrow_drop_down).getIntrinsicWidth();
 	}
 
 	/**
@@ -396,6 +436,23 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		return activity.getString(R.string.passes_chip, rate, quality);
 	}
 
+	// "4 passes, 58 frames a second".
+	@NonNull
+	private static String spokenPasses(@NonNull Activity activity, int count,
+			@Nullable CharSequence frameRate) {
+		String passes = activity.getResources().getQuantityString(
+				R.plurals.passes_chip_count, count, count);
+		if (frameRate == null) {
+			return passes;
+		}
+		var fps = FPS.matcher(frameRate);
+		return activity.getString(R.string.passes_chip_named, passes,
+				fps.matches()
+						? activity.getString(R.string.passes_chip_rate,
+								Integer.parseInt(fps.group(1)))
+						: frameRate);
+	}
+
 	private void initQualitySpinner(@NonNull Activity activity) {
 		String[] qualityStringValues =
 				activity.getResources().getStringArray(R.array.quality_values);
@@ -413,17 +470,37 @@ public class ShaderViewManager implements PassesSheet.Engine,
 			@Override
 			public View getView(int position, @Nullable View convertView,
 					@NonNull ViewGroup parent) {
-				TextView view = (TextView) super.getView(position,
-						convertView, parent);
-				if (frameRate != null) {
-					view.setText(activity.getString(R.string.frame_rate_quality,
-							frameRate, getItem(position)));
+				// A spinner's adapter has one view type: a view of the other
+				// form is not reused.
+				boolean names = passCount > 0;
+				boolean namesAlready = convertView != null &&
+						PASSES_TAG.equals(convertView.getTag());
+				TextView view;
+				if (names) {
+					view = (TextView) (namesAlready
+							? convertView
+							: LayoutInflater.from(activity).inflate(
+							R.layout.toolbar_passes, parent, false));
+					view.setText(passesLong
+							? activity.getResources().getQuantityString(
+							R.plurals.passes_chip_count, passCount, passCount)
+							: String.valueOf(passCount));
+				} else {
+					view = (TextView) super.getView(position,
+							namesAlready ? null : convertView, parent);
+					if (frameRate != null) {
+						view.setText(activity.getString(
+								R.string.frame_rate_quality, frameRate,
+								getItem(position)));
+					}
 				}
 				// The spinner builds every quality to measure the widest;
 				// only the chosen one is what the chip shows. A list of
 				// qualities alone is read as its number, without a name.
 				if (position == qualitySpinner.getSelectedItemPosition()) {
-					qualitySpinner.setContentDescription(qualitySpinner.opens()
+					qualitySpinner.setContentDescription(passCount > 0
+							? spokenPasses(activity, passCount, frameRate)
+							: qualitySpinner.opens()
 							? spoken(activity, frameRate, getItem(position))
 							: activity.getString(R.string.a11y_quality,
 							getItem(position)));

@@ -55,6 +55,8 @@ public class UIManager implements PassesSheet.Line {
 	private final View quality;
 	private final int titleMin;
 	private boolean frameRateFits = true;
+	// How many passes the chip names, 0 when it names none.
+	private int passesNamed;
 	private final TouchThruDrawerLayout drawerLayout;
 	private final Runnable showSubtitle = this::showSubtitle;
 
@@ -363,18 +365,16 @@ public class UIManager implements PassesSheet.Line {
 
 	/**
 	 * Take whether the chip names a pass shown, so that the frame rate
-	 * leads the second line, and whether the picture is paused, said
-	 * where the frame rate stands.
+	 * leads the second line, how many passes there are to name when it
+	 * names none, and whether the picture is paused, said where the frame
+	 * rate stands.
 	 */
 	@Override
-	public void setPicture(boolean passShown, boolean paused) {
+	public void setPicture(boolean passShown, int passes, boolean paused) {
 		secondLine.setRateFirst(passShown);
+		passesNamed = !passShown && passes > 1 ? passes : 0;
 		// Beside a pass's chip the title gives way last, at its end.
 		titleView.setCutsAtEnd(passShown);
-		// The frame rate leads then, and must not be what is cut.
-		subtitleView.setEllipsize(passShown
-				? TextUtils.TruncateAt.END
-				: TextUtils.TruncateAt.MIDDLE);
 		secondLine.setPaused(paused
 				? activity.getString(R.string.passes_paused)
 				: null);
@@ -385,17 +385,28 @@ public class UIManager implements PassesSheet.Line {
 	// The frame rate stands in the quality chip only while the title
 	// keeps its room; otherwise it is not shown until there is room.
 	private void showFrameRate() {
-		shaderViewManager.setFrameRate(frameRateFits
-				? secondLine.besideQuality()
-				: null);
+		secondLine.setPassesNamed(passesNamed > 0, frameRateFits);
+		shaderViewManager.setPasses(passesNamed, frameRateFits);
+		// A chip that names the passes only speaks the rate.
+		shaderViewManager.setFrameRate(passesNamed > 0
+				? secondLine.rate()
+				: frameRateFits ? secondLine.besideQuality() : null);
+		// The rate leads the line, and must not be what is cut.
+		subtitleView.setEllipsize(secondLine.rateLeads()
+				? TextUtils.TruncateAt.END
+				: TextUtils.TruncateAt.MIDDLE);
 	}
 
+	// One flag decides the chip's long form and the line: the rate in
+	// the chip, or "4 passes" in it, only while the title keeps its room.
 	private void fitFrameRate() {
 		CharSequence frameRate = secondLine.besideQuality();
-		if (frameRate == null) {
+		if (passesNamed == 0 && frameRate == null) {
 			return;
 		}
-		int chipWithRate = shaderViewManager.chipWidth(frameRate);
+		int chipWithRate = passesNamed > 0
+				? shaderViewManager.passesChipWidth(passesNamed)
+				: shaderViewManager.chipWidth(frameRate);
 		if (chipWithRate < 0) {
 			return;
 		}
@@ -408,7 +419,10 @@ public class UIManager implements PassesSheet.Line {
 				titleNeeds, titleMin);
 		if (fits != frameRateFits) {
 			frameRateFits = fits;
-			toolbar.post(this::showFrameRate);
+			toolbar.post(() -> {
+				showFrameRate();
+				showSubtitle();
+			});
 		}
 	}
 

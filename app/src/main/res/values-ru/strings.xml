@@ -609,6 +609,13 @@
 	<string name="passes_chip_quality">Passes, quality %1$s</string>
 	<string name="a11y_quality">Quality %1$s</string>
 	<string name="passes_chip_rate">%1$d frames a second</string>
+	<string name="passes_chip_named">%1$s, %2$s</string>
+	<plurals name="passes_chip_count">
+		<item quantity="one">%d pass</item>
+		<item quantity="few">%d passes</item>
+		<item quantity="many">%d passes</item>
+		<item quantity="other">%d passes</item>
+	</plurals>
 	<string name="passes_key">read the last frame</string>
 	<string name="passes_first_frame">first frame</string>
 	<string name="passes_key_badge">reads the last frame</string>

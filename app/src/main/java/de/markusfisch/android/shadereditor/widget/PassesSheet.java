@@ -132,9 +132,10 @@ public final class PassesSheet {
 	public interface Line {
 		/**
 		 * Take whether a pass is shown, so that the frame rate leads the
-		 * line, and whether the picture is paused.
+		 * line, how many rows the sheet has to name in the chip (0 while
+		 * nothing can run), and whether the picture is paused.
 		 */
-		void setPicture(boolean passShown, boolean paused);
+		void setPicture(boolean passShown, int passes, boolean paused);
 	}
 
 	/** Where the sheet goes to the code and to what is kept of it. */
@@ -798,11 +799,13 @@ public final class PassesSheet {
 	}
 
 	// The engine is heard as the state needs: its passes while the
-	// sheet is open or a pass is shown, the pictures while it is open.
+	// sheet is open, a pass is shown or something can run (the chip names
+	// them), the pictures while it is open. The engine tells a change of
+	// passes once, when a build's passes differ; nothing is polled.
 	// Calls come on the GL thread; one that comes after it was replaced
 	// is dropped.
 	private void hear() {
-		boolean passes = state.open || state.shown != null;
+		boolean passes = state.open || state.shown != null || state.available;
 		if (passes != (hearing != null)) {
 			Object token = passes ? new Object() : null;
 			hearing = token;
@@ -812,6 +815,10 @@ public final class PassesSheet {
 							heard(running);
 						}
 					}));
+			// What drew before it listened.
+			if (token != null && !view.passes().equals(state.passes)) {
+				heard(view.passes());
+			}
 		}
 		if (state.open != (watching != null)) {
 			Object token = state.open ? new Object() : null;
@@ -887,6 +894,11 @@ public final class PassesSheet {
 		state = next;
 		render(was);
 		hear();
+	}
+
+	// What the chip may name: the rows, while something can run.
+	private static int named(@NonNull State state) {
+		return state.available ? state.passes.rows().size() : 0;
 	}
 
 	// The one place that shows the state.
@@ -971,8 +983,10 @@ public final class PassesSheet {
 		if (state.shown != null) {
 			renderShownChip();
 		}
-		if (state.shown != was.shown || state.paused != was.paused) {
-			ui.setPicture(state.shown != null, state.paused);
+		int named = named(state);
+		if (state.shown != was.shown || state.paused != was.paused ||
+				named != named(was)) {
+			ui.setPicture(state.shown != null, named, state.paused);
 		}
 		if (!state.open) {
 			return;
