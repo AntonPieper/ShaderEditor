@@ -1,0 +1,136 @@
+package de.markusfisch.android.shadereditor.project;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Set;
+
+import de.markusfisch.android.shadereditor.database.dao.TextureDao;
+import de.markusfisch.android.shadereditor.editor.InsertTexture;
+import de.markusfisch.android.shadereditor.project.ProjectFiles.Content;
+import de.markusfisch.android.shadereditor.project.ProjectFiles.Failed;
+import de.markusfisch.android.shadereditor.project.ProjectStore.Entries;
+import de.markusfisch.android.shadereditor.project.ProjectStore.Entry;
+import de.markusfisch.android.shadereditor.project.ProjectStore.Refused;
+import de.markusfisch.android.shadereditor.project.ProjectStore.Unlisted;
+import de.markusfisch.android.shadereditor.project.legacy.LegacyShaderConverter;
+import de.markusfisch.android.shadereditor.project.legacy.LegacyShaderConverter.TextureFile;
+
+/**
+ * Brings the textures of the app that the statement of Add uniform
+ * reads into the folder: each is copied once into textures/ at the
+ * root, and the text the conversion made of the statement, the
+ * directive and its sampler, then names the copy as the file edited
+ * reaches it. A copy whose bytes are there already is used as it is,
+ * other bytes are never written over: the copy takes the next free
+ * name of Naming.unused.
+ */
+public final class AppTextures {
+	/**
+	 * The text to place, or the file whose copy failed and why: then
+	 * nothing is placed.
+	 */
+	public record Brought(@Nullable String text, @Nullable String name,
+			@Nullable String problem) {
+	}
+
+	private record Placed(ProjectPath path, String problem) {
+	}
+
+	private AppTextures() {
+	}
+
+	/**
+	 * As {@link #bring(LegacyShaderConverter.Result, ProjectFiles,
+	 * ProjectStore, ProjectPath)} for statement, the text of Add
+	 * uniform; it is returned as it is when it reads no texture of the
+	 * app. Reads the database: use it off the main thread.
+	 */
+	@NonNull
+	public static Brought bring(@NonNull TextureDao textures,
+			@NonNull String statement, @NonNull Set<String> reserved,
+			@NonNull ProjectStore target, @NonNull ProjectPath edited) {
+		DatabaseProjectFiles files = DatabaseProjectFiles.convert(textures,
+				statement, ProjectLimits.DEFAULT, reserved);
+		return files.conversion().textures().isEmpty()
+				? new Brought(statement, null, null)
+				: bring(files.conversion(), files, target, edited);
+	}
+
+	/**
+	 * @param conversion the conversion of the statement
+	 * @param source     serves the pictures of conversion's textures
+	 * @param target     the folder's store
+	 * @param edited     the file the statement is for
+	 */
+	@NonNull
+	public static Brought bring(
+			@NonNull LegacyShaderConverter.Result conversion,
+			@NonNull ProjectFiles source, @NonNull ProjectStore target,
+			@NonNull ProjectPath edited) {
+		String text = conversion.shader();
+		for (TextureFile file : conversion.textures()) {
+			ProjectFiles.Read read = source.read(file.path());
+			if (!(read instanceof Content picture)) {
+				return new Brought(null, file.name(),
+						read instanceof Failed failed
+								? failed.reason()
+								: "it is not there");
+			}
+			Placed placed = place(target, file.path(), picture.bytes());
+			if (placed.path() == null) {
+				return new Brought(null, file.name(), placed.problem());
+			}
+			text = text.replace("\"" + file.path() + "\"", "\"" +
+					InsertTexture.relative(edited.toString(),
+							placed.path().toString()) + "\"");
+		}
+		// The options are in the directive: the old comment is not kept.
+		return new Brought(text.replaceAll(";[ \\t]*///.*", ";"), null,
+				null);
+	}
+
+	// The path written or found with the same bytes, or why none.
+	private static Placed place(ProjectStore target, ProjectPath wanted,
+			byte[] bytes) {
+		String name = wanted.getFileName();
+		int dot = name.lastIndexOf('.');
+		String stem = name.substring(0, dot);
+		String extension = name.substring(dot);
+		ProjectPath folder = ProjectPath.parse("textures").value();
+		List<String> taken = new ArrayList<>();
+		ProjectStore.Listing listing = target.list(folder);
+		if (listing instanceof Unlisted unlisted) {
+			return new Placed(null, unlisted.reason());
+		} else if (listing instanceof Entries entries) {
+			for (Entry entry : entries.entries()) {
+				taken.add(entry.name());
+			}
+		}
+		Naming naming = new Naming(taken);
+		for (int n = 1; ; ++n) {
+			String base = n == 1 ? stem : stem + " " + n;
+			ProjectPath path = ProjectPath.parse("textures/" + base +
+					extension).value();
+			boolean free = naming.unused(base, extension)
+					.equals(base + extension);
+			ProjectFiles.Read read = target.read(path);
+			if (read instanceof Content content &&
+					Arrays.equals(content.bytes(), bytes)) {
+				return new Placed(path, null);
+			} else if (read instanceof Failed failed && free) {
+				// A name the listing does not hold that cannot be read:
+				// no other will do better.
+				return new Placed(null, failed.reason());
+			} else if (read == null && free) {
+				ProjectStore.Change made = target.write(path, bytes, null);
+				return made instanceof Refused refused
+						? new Placed(null, refused.reason())
+						: new Placed(path, null);
+			}
+		}
+	}
+}

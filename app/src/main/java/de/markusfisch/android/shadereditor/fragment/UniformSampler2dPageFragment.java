@@ -64,7 +64,7 @@ public class UniformSampler2dPageFragment extends AddUniformPageFragment {
 
 		View fab = view.findViewById(R.id.add_texture);
 		fab.setOnClickListener(v -> addTexture());
-		fab.setVisibility(attaching() ? View.GONE : View.VISIBLE);
+		fab.setVisibility(listsApp() ? View.VISIBLE : View.GONE);
 
 		progressBar = view.findViewById(R.id.progress_bar);
 		noTexturesMessage = view.findViewById(R.id.no_textures_message);
@@ -118,6 +118,17 @@ public class UniformSampler2dPageFragment extends AddUniformPageFragment {
 	private boolean attaching() {
 		return requireActivity().getIntent().hasExtra(
 				AddUniformActivity.INPUT_FOR);
+	}
+
+	// The textures of the app are for a shader of the database, and for a
+	// file of a folder that takes a copy; to give an input only the ones
+	// of the sampler's own type.
+	private boolean listsApp() {
+		Intent intent = requireActivity().getIntent();
+		return !FolderInputs.of(intent) ||
+				intent.getBooleanExtra(AddUniformActivity.COPIES, false) &&
+				(!attaching() || samplerType.equals(intent.getStringExtra(
+						AddUniformActivity.INPUT_TYPE)));
 	}
 
 	/** Whether the pictures of the folder are listed: not for cubes. */
@@ -244,7 +255,7 @@ public class UniformSampler2dPageFragment extends AddUniformPageFragment {
 		if (context == null) {
 			return;
 		}
-		if (attaching()) {
+		if (!listsApp()) {
 			updateAdapter(List.of());
 			return;
 		}

@@ -224,4 +224,49 @@ public class InsertTextureTest {
 				"uniform sampler2D noise;\nvoid main() {}", "main.frag",
 				"textures/noise.png").name());
 	}
+
+	private static final String BROUGHT =
+			"#pragma se input \"../textures/noise.png\" min=nearest wrap=repeat\n" +
+					"uniform sampler2D noise;";
+
+	@Test
+	public void aTextureOfTheAppIsNamedAsTheTextIs() {
+		assertEquals("#pragma se input \"../textures/noise.png\" " +
+						"min=nearest wrap=repeat\nuniform sampler2D noise2;",
+				InsertTexture.named(BROUGHT,
+						"float noise(vec2 p) { return 0.; }").statement());
+		assertEquals("noise2", InsertTexture.named(BROUGHT,
+				"float noise(vec2 p) { return 0.; }").name());
+	}
+
+	@Test
+	public void theSameTextureTwiceIsTwoNamesOfOneFile() {
+		String first = InsertTexture.named(BROUGHT, "void main() {}")
+				.statement();
+		InsertTexture.Lines second = InsertTexture.named(BROUGHT,
+				first + "\nvoid main() {}");
+		assertEquals("noise2", second.name());
+		assertEquals("#pragma se input \"../textures/noise.png\" " +
+				"min=nearest wrap=repeat\nuniform sampler2D noise2;",
+				second.statement());
+	}
+
+	@Test
+	public void aCubeMapKeepsItsType() {
+		assertEquals("#pragma se input \"textures/sky 2.png\"\n" +
+						"uniform samplerCube sky2;",
+				InsertTexture.named("#pragma se input \"textures/sky 2.png\"\n" +
+						"uniform samplerCube sky;", "void main() {}")
+						.statement());
+	}
+
+	@Test
+	public void aNameTheTextReadsButNeverDeclaresIsTheOneWanted() {
+		String text = "void main() { gl_FragColor = texture2D(noise, uv); }";
+		assertEquals("noise", InsertTexture.named(BROUGHT, text).name());
+		assertEquals("noise2", InsertTexture.named(BROUGHT,
+				"uniform sampler2D noise;\n" + text).name());
+		assertEquals("noise2", InsertTexture.named(BROUGHT,
+				"float noise(vec2 p) { return 0.; }\n" + text).name());
+	}
 }

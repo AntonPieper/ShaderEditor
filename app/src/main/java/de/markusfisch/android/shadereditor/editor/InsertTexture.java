@@ -6,6 +6,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.project.FileRole;
 import de.markusfisch.android.shadereditor.project.HostDirective;
@@ -218,6 +220,53 @@ public final class InsertTexture {
 		String name = name(text, image);
 		return new Lines("#pragma se input \"" + relative(edited, image) +
 				(previous ? "\" frame=previous" : "\"") + "\nuniform sampler2D " + name + ";", name);
+	}
+
+	/**
+	 * statement, directive lines then a declaration of a copy of the
+	 * app, with the sampler named as {@link #name} says for text, the
+	 * file as it is: the directive and the type are kept. Not changed
+	 * where it has no such declaration.
+	 */
+	public static Lines named(String statement, String text) {
+		Matcher path = Pattern.compile("\"([^\"\n]*)\"").matcher(statement);
+		Matcher declaration = Pattern.compile(
+				"(uniform\\s+(?:\\w+\\s+)?sampler(?:2D|Cube)\\s+)(\\w+)(\\s*;[^\\n]*)$")
+				.matcher(statement);
+		if (!path.find() || !declaration.find()) {
+			return new Lines(statement, "");
+		}
+		// A name the text reads and declares nowhere is waiting for this.
+		String name = waits(text, declaration.group(2))
+				? declaration.group(2)
+				: name(text, path.group(1));
+		return new Lines(statement.substring(0, declaration.start()) +
+				declaration.group(1) + name + declaration.group(3), name);
+	}
+
+	// Whether name is a word of the code that is neither called nor
+	// declared: a variable that no declaration was made for yet.
+	private static boolean waits(String text, String name) {
+		String code = PreprocessorScan.code(text);
+		Matcher word = Pattern.compile("(?<![\\w.])" +
+				Pattern.quote(name) + "(?!\\w)").matcher(code);
+		boolean read = false;
+		while (word.find()) {
+			String before = code.substring(0, word.start()).stripTrailing();
+			int start = before.length();
+			while (start > 0 && Character.isJavaIdentifierPart(
+					before.charAt(start - 1))) {
+				--start;
+			}
+			String previous = before.substring(start);
+			String next = code.substring(word.end()).stripLeading();
+			if (next.startsWith("(") || (!previous.isEmpty() &&
+					!previous.equals("return"))) {
+				return false;
+			}
+			read = true;
+		}
+		return read;
 	}
 
 	/** The path of to as the file at from refers to it. */

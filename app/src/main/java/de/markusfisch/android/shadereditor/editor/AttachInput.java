@@ -34,6 +34,12 @@ public final class AttachInput {
 		return spot(text, sampler) != null;
 	}
 
+	/** The type, sampler2D or samplerCube, of sampler; null if none. */
+	public static String type(String text, String sampler) {
+		Spot spot = spot(text, sampler);
+		return spot != null ? spot.type() : null;
+	}
+
 	/**
 	 * The edit that makes statement, directive lines then a declaration,
 	 * the input of sampler; null where none can be made.

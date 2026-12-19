@@ -35,19 +35,26 @@ public class NavigationManager {
 	 */
 	public void goToAddUniform(@NonNull ActivityResultLauncher<Intent> launcher,
 			@Nullable String key, @Nullable ProjectPath file) {
-		goToAddUniform(launcher, key, file, null);
+		goToAddUniform(launcher, key, file, null, null, false);
 	}
 
-	/** As above; sampler is a sampler of file that has no input. */
+	/**
+	 * As above; sampler is a sampler of file that has no input, of the
+	 * type samplerType. copies is whether the folder takes a copy of a
+	 * texture of the app.
+	 */
 	public void goToAddUniform(@NonNull ActivityResultLauncher<Intent> launcher,
 			@Nullable String key, @Nullable ProjectPath file,
-			@Nullable String sampler) {
+			@Nullable String sampler, @Nullable String samplerType,
+			boolean copies) {
 		Intent intent = new Intent(activity, AddUniformActivity.class);
 		if (key != null && file != null) {
 			intent.putExtra(AddUniformActivity.PROJECT, key);
 			intent.putExtra(AddUniformActivity.FILE, file.toString());
+			intent.putExtra(AddUniformActivity.COPIES, copies);
 			if (sampler != null) {
 				intent.putExtra(AddUniformActivity.INPUT_FOR, sampler);
+				intent.putExtra(AddUniformActivity.INPUT_TYPE, samplerType);
 			}
 		}
 		launcher.launch(intent);

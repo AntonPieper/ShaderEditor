@@ -26,6 +26,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.editor.AttachInput;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
 import de.markusfisch.android.shadereditor.editor.Text;
@@ -83,7 +84,8 @@ final class ProjectLinks implements FileLinks {
 		void undo(@NonNull Document.Link link);
 
 		// Open Add input for sampler of file, in the folder shown.
-		void attachInput(@NonNull ProjectPath file, @NonNull String sampler);
+		void attachInput(@NonNull ProjectPath file, @NonNull String sampler,
+				@Nullable String samplerType);
 	}
 
 	// Shows a pass full size in place of its picture: the engine's, once it
@@ -248,8 +250,13 @@ final class ProjectLinks implements FileLinks {
 
 	@Override
 	public void attachInput(@NonNull String sampler) {
+		Document document = project != null && file != null
+				? project.document(file)
+				: null;
 		if (file != null) {
-			host.attachInput(file, sampler);
+			host.attachInput(file, sampler, document != null
+					? AttachInput.type(document.text().toString(), sampler)
+					: null);
 		}
 	}
 
