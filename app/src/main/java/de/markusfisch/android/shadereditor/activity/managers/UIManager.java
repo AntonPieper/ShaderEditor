@@ -186,11 +186,11 @@ public class UIManager implements PassesSheet.Line {
 		boolean runInBackground =
 				ShaderEditorApp.preferences.doesRunInBackground();
 		shaderViewManager.setVisibility(runInBackground);
-		toolbar.findViewById(R.id.toggle_code).setVisibility(
-				runInBackground ? View.VISIBLE : View.GONE);
-		if (!runInBackground && !editorFragment.isCodeVisible()) {
+		if (!runInBackground && !editorFragment.isCodeVisible() &&
+				!editorFragment.hasPage()) {
 			toggleCodeVisibility();
 		}
+		showEye();
 		toolbar.findViewById(R.id.run_code).setVisibility(
 				!ShaderEditorApp.preferences.doesRunOnChange()
 						? View.VISIBLE
@@ -276,9 +276,46 @@ public class UIManager implements PassesSheet.Line {
 
 	public void toggleCodeVisibility() {
 		boolean isVisible = editorFragment.toggleCode();
-		drawerLayout.setTouchThru(isVisible);
 		extraKeysManager.setVisible(!isVisible &&
 				ShaderEditorApp.preferences.showExtraKeys());
+		showEye();
+		// A screen reader stays on the eye, whose new name is what tells
+		// that the press did something.
+		if (editorFragment.hasPage()) {
+			View eye = toolbar.findViewById(R.id.toggle_code);
+			eye.announceForAccessibility(eye.getContentDescription());
+		}
+	}
+
+	/**
+	 * Take the page the code button switches to for the file shown, or
+	 * null where it shows the picture.
+	 */
+	public void setPage(@Nullable EditorFragment.Page page) {
+		editorFragment.setPage(page);
+		extraKeysManager.setCovered(false);
+		nameCodeButton(R.string.toggle_code);
+		showEye();
+	}
+
+	// The code button as the file shown has it. A page needs no picture
+	// behind the code, takes the touches, and leaves no code for the keys.
+	private void showEye() {
+		boolean hidden = !editorFragment.isCodeVisible();
+		boolean page = editorFragment.hasPage();
+		drawerLayout.setTouchThru(hidden && !page);
+		View eye = toolbar.findViewById(R.id.toggle_code);
+		eye.setVisibility(page ||
+				ShaderEditorApp.preferences.doesRunInBackground()
+						? View.VISIBLE
+						: View.GONE);
+		eye.setActivated(hidden && page);
+		if (page) {
+			extraKeysManager.setCovered(hidden);
+			nameCodeButton(hidden
+					? R.string.markdown_show_text
+					: R.string.markdown_show_rendered);
+		}
 	}
 
 	@NonNull

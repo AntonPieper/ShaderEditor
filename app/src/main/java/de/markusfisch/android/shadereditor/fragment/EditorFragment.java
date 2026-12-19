@@ -37,6 +37,7 @@ import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.view.SystemBarMetrics;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.ErrorListModal;
+import de.markusfisch.android.shadereditor.widget.MarkdownView;
 import de.markusfisch.android.shadereditor.widget.PassesSheet;
 import de.markusfisch.android.shadereditor.widget.ShaderEditor;
 import de.markusfisch.android.shadereditor.widget.NameView;
@@ -53,6 +54,15 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 
 	private static final String DRAFT_KEY = "editor_draft_key";
 	private static final String CODE_FOCUSED = "editor_code_focused";
+
+	/** A Markdown file as a page, which stands where its hidden code is. */
+	public interface Page {
+		/** Show the text as it is now in view. */
+		void fill(@NonNull MarkdownView view);
+
+		/** Show the text again, as the code button does. */
+		void leave();
+	}
 
 	private View editorContainer;
 	private SourceEditor editor;
@@ -120,6 +130,11 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	private final ListedErrors listed = new ListedErrors();
 	// Whether code is shown over the picture, for its brightness limit.
 	private final CodeShown codeShown = new CodeShown();
+	// The page of the file shown, and the new editor's view for it.
+	@Nullable
+	private Page page;
+	@Nullable
+	private MarkdownView pageView;
 
 	/**
 	 * The text at the last onSaveInstanceState(), kept in memory over a
@@ -142,8 +157,18 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		if (newEditor) {
 			view = inflater.inflate(R.layout.fragment_code_view, container,
 					false);
-			editor = new CodeViewSourceEditor((CodeView) view);
-			editorContainer = view;
+			editorContainer = view.findViewById(R.id.code_view);
+			editor = new CodeViewSourceEditor((CodeView) editorContainer);
+			pageView = view.findViewById(R.id.markdown_page);
+			int side = pageView.getPaddingLeft();
+			ViewCompat.setOnApplyWindowInsetsListener(pageView,
+					(v, insets) -> {
+						Insets cutout = SystemBarMetrics.cutoutBesideBars(
+								insets);
+						v.setPadding(side + cutout.left, side,
+								side + cutout.right, side);
+						return insets;
+					});
 			// The old editor's history is of a text the new one may change.
 			ShaderEditorApp.editHistory.clear();
 		} else {
@@ -165,6 +190,10 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 			public void onTextModified() {
 				if (textModifiedListener != null) {
 					textModifiedListener.onTextModified();
+				}
+				// As when the file is read again.
+				if (isPageShown()) {
+					page.fill(pageView);
 				}
 			}
 
@@ -412,7 +441,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 
 	/** List where to go in the file and the files it includes. */
 	public void goTo() {
-		editor.goTo();
+		shownEditor().goTo();
 	}
 
 	/** Give the code the focus and the keyboard. */
@@ -492,8 +521,49 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		editor.resume();
 	}
 
+	/**
+	 * Take the page the code button shows in place of the code of the
+	 * file shown, or null where it shows the picture.
+	 */
+	public void setPage(@Nullable Page page) {
+		this.page = page;
+		codeShown.setPage(page != null);
+		showPage();
+	}
+
+	/** Return whether the code button shows a page. */
+	public boolean hasPage() {
+		return page != null;
+	}
+
+	private boolean isPageShown() {
+		return page != null && pageView != null && codeShown.hidden();
+	}
+
+	// Filled when the code is hidden and dropped when it shows, so that a
+	// page costs nothing while the text is edited.
+	private void showPage() {
+		if (isPageShown()) {
+			pageView.setVisibility(View.VISIBLE);
+			page.fill(pageView);
+		} else if (pageView != null) {
+			pageView.setVisibility(View.GONE);
+			pageView.clear();
+		}
+	}
+
+	// What acts on the code goes back to it from the page first: every
+	// such call from outside the editor comes through here.
+	@NonNull
+	private SourceEditor shownEditor() {
+		if (isPageShown()) {
+			page.leave();
+		}
+		return editor;
+	}
+
 	public void undo() {
-		editor.undo();
+		shownEditor().undo();
 	}
 
 	/** See {@link SourceEditor#lineState}. */
@@ -506,7 +576,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	}
 
 	public void redo() {
-		editor.redo();
+		shownEditor().redo();
 	}
 
 	public boolean canRedo() {
@@ -725,12 +795,12 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	}
 
 	public void navigateToLine(int lineNumber) {
-		editor.navigateToLine(lineNumber);
+		shownEditor().navigateToLine(lineNumber);
 	}
 
 	/** Put the caret at column, from 0, of line, from 1, or in it for -1. */
 	public void navigateTo(int line, int column) {
-		editor.navigateTo(line, column);
+		shownEditor().navigateTo(line, column);
 	}
 
 	/**
@@ -839,7 +909,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 
 	public void addUniform(@Nullable String statement) {
 		if (statement != null) {
-			editor.addUniform(statement);
+			shownEditor().addUniform(statement);
 		}
 	}
 
@@ -849,8 +919,8 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	}
 
 	/**
-	 * Whether code is shown over the picture: not hidden with the code
-	 * button and not covered. Its listener hears every change.
+	 * Whether code, or its page, is shown over the picture: not hidden
+	 * with the code button and not covered. Its listener hears every change.
 	 */
 	public boolean isCodeShown() {
 		return codeShown.shown();
@@ -873,7 +943,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	public void setCovered(boolean covered) {
 		View view = getView();
 		if (view != null) {
-			// In the new editor the view is the code, which the code
+			// In the old editor the view is the code, which the code
 			// button may have hidden.
 			view.setVisibility(covered ||
 					(view == editorContainer && codeShown.hidden())
@@ -946,6 +1016,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 			SoftKeyboard.hide(getActivity(), code);
 		}
 		codeShown.setHidden(visible);
+		showPage();
 		if (!visible && refocusCode && !codeShown.covered()) {
 			refocusCode = false;
 			focusCode();

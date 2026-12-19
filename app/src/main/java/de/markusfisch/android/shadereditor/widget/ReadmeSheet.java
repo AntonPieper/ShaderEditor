@@ -15,9 +15,6 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.util.concurrent.Executor;
-import java.util.concurrent.Executors;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.markdown.MarkdownRender;
@@ -29,8 +26,6 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
  * link to a file of its folder opens it through files.
  */
 public final class ReadmeSheet {
-	private static final Executor PARSING = Executors.newSingleThreadExecutor();
-
 	private final BottomSheetDialog dialog;
 
 	/**
@@ -92,20 +87,8 @@ public final class ReadmeSheet {
 				context.getResources().getDisplayMetrics().heightPixels));
 		behavior.setSkipCollapsed(true);
 		behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
-		PARSING.execute(() -> {
-			MarkdownRender.Page read;
-			try {
-				read = MarkdownRender.read(files.read(file.toString(),
-						MarkdownRender.HEAD + 1), file);
-			} catch (IOException | RuntimeException e) {
-				// A provider that lost its grant says so in many ways.
-				read = MarkdownRender.read(context.getString(
-						R.string.file_cannot_open, name, e.getMessage())
-						.getBytes(StandardCharsets.UTF_8), null);
-			}
-			MarkdownRender.Page shown = read;
-			page.post(() -> page.setPage(shown, leaving, open));
-		});
+		page.load(() -> MarkdownRender.read(files.read(file.toString(),
+				MarkdownRender.HEAD + 1), file), file, leaving, open);
 	}
 
 	public void show() {
