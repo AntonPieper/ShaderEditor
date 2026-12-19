@@ -92,8 +92,11 @@ public final class Finding {
 		for (OpenProject.Item item : items) {
 			String path = item.path().toString();
 			if (!mounts.contains(root.key() + path)) {
+				// Mostly the same string, not kept twice.
 				found.add(new Found(root, item, null,
-						root.path() + path.substring(cut)));
+						cut == 0 && root.path().isEmpty()
+								? path
+								: root.path() + path.substring(cut)));
 			}
 		}
 	}

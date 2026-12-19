@@ -17,6 +17,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.navigation.Crumb;
@@ -43,6 +44,9 @@ final class GoToFile {
 	private static final String QUERY = "query";
 	private static final String SHOWN = "shown";
 	private static final String KEYBOARD = "keyboard";
+	// After so many files and folders, each some 200 bytes kept, no other
+	// folder is read: 90,000 were more than a heap of 48 MB holds.
+	private static final int MOST = 50_000;
 
 	// One reading of the folders, and the projects it holds open.
 	private static final class Walk {
@@ -57,6 +61,10 @@ final class GoToFile {
 		// Folders that cannot be read, and places not known yet.
 		private int unread;
 		private int waiting;
+		// How much was read, by a thread for each place searched, and
+		// whether that was too much to go on.
+		private final AtomicInteger read = new AtomicInteger();
+		private boolean cut;
 		private volatile boolean stopped;
 
 		private Walk(@NonNull Finding finding) {
@@ -343,10 +351,12 @@ final class GoToFile {
 				project.walk(in != null ? ProjectPath.parse(in).value() : null,
 						folder -> {
 					handler.post(() -> take(walk, root, folder));
-					return !walk.stopped;
+					return walk.read.addAndGet(folder.items().size()) <= MOST &&
+							!walk.stopped;
 				});
 				handler.post(() -> {
 					--walk.reading;
+					walk.cut = walk.read.get() > MOST;
 					ask();
 				});
 			});
@@ -442,6 +452,10 @@ final class GoToFile {
 			String none = context.getString(R.string.nav_search_none,
 					found.query());
 			line = line != null ? none + "\n" + line : none;
+		}
+		if (walk.cut) {
+			String cut = context.getString(R.string.nav_search_cut);
+			line = line != null ? line + "\n" + cut : cut;
 		}
 		return line != null ? new Notice(Notice.Kind.SEARCHED, line) : null;
 	}
