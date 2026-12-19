@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.preference;
 
+import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Typeface;
@@ -215,15 +216,17 @@ public class Preferences {
 		return pendingCrashShaderId;
 	}
 
+	@SuppressLint("ApplySharedPref")
 	public void setPendingCrashShaderId(long shaderId) {
-		// Every run that draws or fails clears it: no write when it is.
 		if (shaderId == pendingCrashShaderId) {
 			return;
 		}
 		pendingCrashShaderId = shaderId;
+		// The next shader may crash the app right away, before apply()
+		// would have written the marker, or the cleared one.
 		preferences.edit()
 				.putLong(PENDING_CRASH_SHADER, shaderId)
-				.apply();
+				.commit();
 	}
 
 	/** Return the file that was handed to the engine and drew no frame yet. */
@@ -232,11 +235,13 @@ public class Preferences {
 		return pendingCrashFile;
 	}
 
+	// Written right away, as the marker of a shader is.
+	@SuppressLint("ApplySharedPref")
 	public void setPendingCrashFile(@NonNull String file) {
 		pendingCrashFile = file;
 		preferences.edit()
 				.putString(PENDING_CRASH_FILE, file)
-				.apply();
+				.commit();
 	}
 
 	/** Return the file that does not run by itself, as the app ended on it. */

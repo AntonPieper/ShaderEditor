@@ -267,10 +267,12 @@ public class MainActivity extends AppCompatActivity {
 		if (ShaderEditorApp.preferences.autoSave() && !screen.isTuning()) {
 			screen.open().save(false);
 		}
+		// Pausing waits for the GL thread, which a shader may hang; keep
+		// the marker until it returned.
+		shaderViewManager.onPause();
 		ShaderEditorApp.preferences.setPendingCrashShaderId(0);
 		screen.onPause();
 		super.onPause();
-		shaderViewManager.onPause();
 	}
 
 	@Override
@@ -338,8 +340,6 @@ public class MainActivity extends AppCompatActivity {
 			@Override
 			public void onFramesPerSecond(int fps) {
 				if (fps > 0) {
-					ShaderEditorApp.preferences.setPendingCrashShaderId(0);
-					screen.onFrame();
 					uiManager.setFrameRate(fps + " fps");
 				} else {
 					// No rate without a picture that runs.
@@ -375,17 +375,6 @@ public class MainActivity extends AppCompatActivity {
 					}
 					if (infoLog.isEmpty() && !reported.isEmpty()) {
 						return;
-					}
-					for (var diagnostic : infoLog) {
-						if (diagnostic.severity() ==
-								ProjectDiagnostic.Severity.ERROR) {
-							// A build that failed draws nothing, so it
-							// cannot end the app.
-							ShaderEditorApp.preferences
-									.setPendingCrashShaderId(0);
-							screen.onFailed();
-							break;
-						}
 					}
 					screen.showErrors(infoLog);
 					ProjectDiagnostic before = lastError;
@@ -437,6 +426,21 @@ public class MainActivity extends AppCompatActivity {
 			@Override
 			public void onQualityChanged(float quality) {
 				screen.onQualityChanged(quality);
+			}
+
+			@Override
+			public void onShaderSettled(boolean drew) {
+				ShaderEditorApp.preferences.setPendingCrashShaderId(0);
+				if (drew) {
+					screen.onFrame();
+				} else {
+					screen.onFailed();
+				}
+			}
+
+			@Override
+			public void onShaderLoading(@Nullable String source) {
+				screen.onShaderLoading(source);
 			}
 
 			@Nullable
@@ -778,9 +782,11 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	@NonNull
-	private static String buildCrashRecoverySource(@Nullable String source) {
+	static String buildCrashRecoverySource(@Nullable String source) {
+		// A shader that is marked did run, so whatever it looks like, it
+		// is wrapped again; only the comment is not repeated.
 		if (source != null && source.startsWith(CRASH_RECOVERY_COMMENT)) {
-			return source;
+			source = source.substring(CRASH_RECOVERY_COMMENT.length());
 		}
 		StringBuilder builder = new StringBuilder();
 		builder.append(CRASH_RECOVERY_COMMENT);

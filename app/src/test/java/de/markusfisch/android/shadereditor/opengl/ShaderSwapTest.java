@@ -267,6 +267,60 @@ public class ShaderSwapTest {
 		assertNull(swap.take());
 	}
 
+	// What drew before does not settle for what replaces it, neither
+	// while that is prepared nor while it builds.
+	@Test
+	public void theNewestSettlesOnceItDrew() {
+		assertEquals(0, swap.settled(0));
+		buildAndSwap("a");
+		assertEquals(0, swap.settled(0));
+		assertEquals(1, swap.settled(1));
+
+		int number = swap.request();
+		assertEquals(0, swap.settled(1));
+		swap.offer(number, "b");
+		var b = new FakeBuild("b", false);
+		swap.built(swap.take(), b);
+		assertEquals(0, swap.settled(1));
+		b.complete = true;
+		swap.swapIfComplete();
+		assertEquals(0, swap.settled(1));
+		assertEquals(2, swap.settled(2));
+	}
+
+	@Test
+	public void theNewestSettlesOnceItFailed() {
+		buildAndSwap("a");
+		swap.offer("broken");
+		swap.failed(swap.take());
+		assertEquals(2, swap.settled(1));
+
+		build("no image", false);
+		assertEquals(0, swap.settled(1));
+		swap.nextFailed();
+		assertEquals(3, swap.settled(1));
+
+		buildAndSwap("no targets");
+		swap.currentFailed();
+		assertEquals(4, swap.settled(1));
+	}
+
+	// One that failed is built again after a resume, and may draw then.
+	@Test
+	public void oneBuiltAgainIsNotSettled() {
+		buildAndSwap("a");
+		swap.currentFailed();
+		assertEquals(1, swap.settled(0));
+		swap.contextLost();
+		var again = swap.take();
+		assertEquals(1, again.number());
+		swap.built(again, new FakeBuild("a", true));
+		assertEquals(0, swap.settled(0));
+		swap.swapIfComplete();
+		assertEquals(0, swap.settled(0));
+		assertEquals(1, swap.settled(1));
+	}
+
 	// Context loss while the newest shader is still being prepared.
 	@Test
 	public void contextLossBuildsTheShownShaderWhileANewerOneIsPrepared() {

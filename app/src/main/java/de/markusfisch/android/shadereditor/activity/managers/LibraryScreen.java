@@ -254,9 +254,6 @@ public final class LibraryScreen implements ShaderScreen {
 				},
 				problem -> Message.show(activity, activity.getString(
 						R.string.library_not_kept, problem)));
-		// The quality is told once it changes, also when the spinner first
-		// shows what it holds: what it holds now.
-		shaderViewManager.setQuality(1f);
 		shaderViewManager.setDrawingListener(drawn ->
 				handler.post(() -> setDrawing(drawn)));
 		guard = new RunGuard(new RunGuard.Store() {
@@ -503,10 +500,12 @@ public final class LibraryScreen implements ShaderScreen {
 	@Override
 	public void onResume() {
 		shaderListManager.loadShadersAsync();
+		shaderManager.setResumed(true);
 	}
 
 	@Override
 	public void onPause() {
+		shaderManager.setResumed(false);
 		pausedTuning = files.isTuning();
 		guard.left();
 	}
@@ -995,6 +994,11 @@ public final class LibraryScreen implements ShaderScreen {
 	}
 
 	@Override
+	public void onShaderLoading(@Nullable String source) {
+		shaderManager.markShaderLoading(source);
+	}
+
+	@Override
 	public void onFrame() {
 		guard.ran();
 	}
@@ -1037,6 +1041,8 @@ public final class LibraryScreen implements ShaderScreen {
 
 	// ▶ goes wherever it stands.
 	private void showNothing() {
+		// What was to run draws nothing then, nor tells that it failed.
+		guard.left();
 		shaderViewManager.showNothing();
 		setDrawing(false);
 	}

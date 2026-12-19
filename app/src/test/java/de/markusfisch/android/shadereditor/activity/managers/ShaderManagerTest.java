@@ -13,25 +13,32 @@ import de.markusfisch.android.shadereditor.database.DataRecords;
 public class ShaderManagerTest {
 	@Test
 	public void armsCrashGuardForSavedShaderRenderedInBackground() {
-		assertEquals(42, ShaderManager.getPendingCrashShaderId(true, 42, 0));
+		assertEquals(42, ShaderManager.getPendingCrashShaderId(
+				true, 42, "a", "a"));
 	}
 
-	// A shader that drew a frame is saved: the app ended after that,
-	// as by an update, did not end on a shader that was starting.
+	// Recovery comments out the saved source: an unsaved edit that ends
+	// the app must not cost it. Null is what settled, or a project's plan.
 	@Test
-	public void leavesCrashGuardOffForShaderThatDrew() {
-		assertEquals(0, ShaderManager.getPendingCrashShaderId(true, 42, 42));
-		assertEquals(42, ShaderManager.getPendingCrashShaderId(true, 42, 7));
+	public void leavesCrashGuardOffWhileOtherThanTheSavedSourceRuns() {
+		assertEquals(0, ShaderManager.getPendingCrashShaderId(
+				true, 42, "edited", "a"));
+		assertEquals(0, ShaderManager.getPendingCrashShaderId(
+				true, 42, null, "a"));
+		assertEquals(0, ShaderManager.getPendingCrashShaderId(
+				true, 42, null, null));
 	}
 
 	@Test
 	public void leavesCrashGuardOffForUnsavedShader() {
-		assertEquals(0, ShaderManager.getPendingCrashShaderId(true, 0, 0));
+		assertEquals(0, ShaderManager.getPendingCrashShaderId(
+				true, 0, "a", "a"));
 	}
 
 	@Test
 	public void leavesCrashGuardOffWithoutBackgroundPreview() {
-		assertEquals(0, ShaderManager.getPendingCrashShaderId(false, 42, 0));
+		assertEquals(0, ShaderManager.getPendingCrashShaderId(
+				false, 42, "a", "a"));
 	}
 
 	@Test

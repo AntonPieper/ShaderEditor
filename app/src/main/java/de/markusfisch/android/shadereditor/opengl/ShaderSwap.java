@@ -345,6 +345,15 @@ final class ShaderSwap<S, B extends ShaderSwap.Build> {
 				is(fallback, number);
 	}
 
+	// GL thread. The newest request once it drew, framed being the one
+	// drawn last in this context, or once it will never draw; else 0.
+	synchronized int settled(int framed) {
+		return !is(nextRevision, requested) &&
+				(framed == requested || !canDraw(requested))
+				? requested
+				: 0;
+	}
+
 	// After the context was lost. Its builds go with it, and the newest
 	// revision taken is built again, unless a newer one waits. When that
 	// cannot draw, the revision that drew last is built again.

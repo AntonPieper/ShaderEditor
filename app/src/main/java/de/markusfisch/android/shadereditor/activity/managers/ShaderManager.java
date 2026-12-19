@@ -63,9 +63,11 @@ public class ShaderManager implements OpenItem {
 	private final Runnable savedListener;
 
 	private long selectedShaderId = NO_SHADER;
-	// The shader that drew a frame last; a save does not arm the crash
-	// guard for it again, as nothing new starts.
-	private long drewShaderId = NO_SHADER;
+	// The source of the selected shader in the database, as the editor
+	// shows it: without trailing white space, ShaderToy code converted.
+	@Nullable
+	private String savedSource;
+	private boolean resumed;
 	@NonNull
 	private String title = "";
 	private float quality = 1f;
@@ -321,9 +323,10 @@ public class ShaderManager implements OpenItem {
 		selectedShaderId = id;
 		this.title = title;
 		this.quality = quality;
+		String text = editorFragment.getText();
+		savedSource = modified ? loadSavedSource(id) : text;
 		shaderListManager.setSelectedShaderId(selectedShaderId);
-		shaderViewManager.setShader(editorFragment.getText(), quality);
-		updatePendingCrashShaderId();
+		shaderViewManager.setShader(text, quality);
 		setModified(modified);
 	}
 
@@ -413,6 +416,7 @@ public class ShaderManager implements OpenItem {
 			saveThumbnailLater(selectedShaderId);
 		}
 
+		savedSource = src;
 		updatePendingCrashShaderId();
 		setModified(false);
 		shaderListManager.loadShadersAsync();
@@ -681,8 +685,8 @@ public class ShaderManager implements OpenItem {
 		titleListener.run();
 		shaderListManager.setSelectedShaderId(selectedShaderId);
 		// The editor converts a text in ShaderToy's form as it shows it.
-		shaderViewManager.setShader(editorFragment.getText(), quality);
-		updatePendingCrashShaderId();
+		savedSource = editorFragment.getText();
+		shaderViewManager.setShader(savedSource, quality);
 		setModified(false);
 	}
 
@@ -725,22 +729,47 @@ public class ShaderManager implements OpenItem {
 		return name.isEmpty() ? DEFAULT_TITLE : name;
 	}
 
-	/** The shader selected drew a frame. */
-	public void drew() {
-		drewShaderId = selectedShaderId;
+	/**
+	 * Between onResume and onPause of the activity. onPause clears the
+	 * marker, and a shader set in the background never settles, so it
+	 * must not be marked then; onResume marks it again.
+	 */
+	public void setResumed(boolean resumed) {
+		this.resumed = resumed;
 	}
 
-	static long getPendingCrashShaderId(boolean runInBackground,
-			long shaderId, long drewShaderId) {
-		return runInBackground && shaderId > 0 && shaderId != drewShaderId
+	/**
+	 * Before the engine is given source, so the marker is written
+	 * before that source can crash the app.
+	 */
+	public void markShaderLoading(@Nullable String source) {
+		ShaderEditorApp.preferences.setPendingCrashShaderId(
+				getPendingCrashShaderId(resumed && ShaderEditorApp.preferences
+								.doesRunInBackground(),
+						selectedShaderId, source, savedSource));
+	}
+
+	private void updatePendingCrashShaderId() {
+		markShaderLoading(shaderViewManager.hasShaderSettled()
+				? null
+				: shaderViewManager.getShaderSource());
+	}
+
+	// Recovery comments out the saved source, so mark the shader only
+	// while that is what runs.
+	static long getPendingCrashShaderId(boolean runs, long shaderId,
+			@Nullable String source, @Nullable String savedSource) {
+		return runs && shaderId > 0 && source != null &&
+				source.equals(savedSource)
 				? shaderId
 				: 0;
 	}
 
-	private void updatePendingCrashShaderId() {
-		ShaderEditorApp.preferences.setPendingCrashShaderId(
-				getPendingCrashShaderId(
-						ShaderEditorApp.preferences.doesRunInBackground(),
-						selectedShaderId, drewShaderId));
+	@Nullable
+	private String loadSavedSource(long shaderId) {
+		var shader = shaderId > 0
+				? dataSource.shader.getShader(shaderId)
+				: null;
+		return shader != null ? shader.fragmentShader() : null;
 	}
 }

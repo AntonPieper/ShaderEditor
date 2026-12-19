@@ -45,6 +45,12 @@ public final class ShaderEngine {
 		// next calls it again.
 		default void onPasses(@NonNull RunningPasses passes) {
 		}
+
+		// Called on the GL thread, once for every context, when the GPU ran
+		// the first frame of the newest request, or when it will never draw
+		// one; after the diagnostics that say why. See requested().
+		default void onSettled(int request, boolean drew) {
+		}
 	}
 
 	public interface PassWatcher {
@@ -182,6 +188,9 @@ public final class ShaderEngine {
 	// GL thread only.
 	private final FrameRateReport rate = new FrameRateReport();
 	private boolean wasPaused;
+	// The request drawn last in this context, and the one told settled.
+	private int framed;
+	private int settled;
 	@NonNull
 	private volatile Limit limit = new Limit(1f, false);
 	// The limit the frames drawn last ease to, the ceiling they eased
@@ -213,6 +222,11 @@ public final class ShaderEngine {
 	// plans of older revisions are not built.
 	public int request() {
 		return shaders.request();
+	}
+
+	// Any thread. The newest request, a new quality's too; 0 before any.
+	public int requested() {
+		return shaders.requested();
 	}
 
 	// Any thread. As setPlan above, for a revision of request(); owner's
@@ -409,6 +423,7 @@ public final class ShaderEngine {
 		answerThumbnails();
 		var swap = swapInNewestShader();
 		answerThumbnails(thumbnails.drop(drawable), null);
+		settle();
 		var build = shaders.current();
 		var revision = shaders.currentRevision();
 		var builtins = activeBuiltins;
@@ -479,6 +494,13 @@ public final class ShaderEngine {
 		}
 		thumbnails.onFrame(revision.number());
 		answerThumbnails();
+		if (framed != revision.number()) {
+			framed = revision.number();
+			if (paused) {
+				// It settles with the next frame.
+				requestRender();
+			}
+		}
 		watch(build, now, draw != Playback.Draw.FRAME ||
 				swap != Playback.Swap.NONE || pauseChanged);
 
@@ -542,6 +564,24 @@ public final class ShaderEngine {
 			@Nullable byte[] png) {
 		for (var callback : callbacks) {
 			callback.onThumbnail(png);
+		}
+	}
+
+	// Swapping, after drawFrame() returned, only queues the first frame,
+	// so wait until the GPU has run it. This blocks once.
+	private void settle() {
+		int request = shaders.settled(framed);
+		if (request == 0 || request == settled) {
+			return;
+		}
+		settled = request;
+		boolean drew = request == framed;
+		if (drew) {
+			device.finish();
+		}
+		var listener = this.listener;
+		if (listener != null) {
+			listener.onSettled(request, drew);
 		}
 	}
 
@@ -830,6 +870,8 @@ public final class ShaderEngine {
 		clearConfiguration();
 		passes = RunningPasses.NONE;
 		shaders.contextLost();
+		framed = 0;
+		settled = 0;
 		renderPipeline.discardContextResources();
 		thumbnails.onFramesLost();
 		if (inspector != null) {
