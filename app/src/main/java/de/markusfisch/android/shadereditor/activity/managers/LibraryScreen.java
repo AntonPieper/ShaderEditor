@@ -21,6 +21,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
@@ -73,6 +74,8 @@ public final class LibraryScreen implements ShaderScreen {
 
 	private static final String OPEN = "open";
 	private static final String ASKS_IMPORT = "asks_shadertoy_import";
+	private static final String PASSES_OPEN = "passes_open";
+	private static final String PASS_SHOWN = "pass_shown";
 
 	private final AppCompatActivity activity;
 	private final EditorFragment editorFragment;
@@ -117,6 +120,12 @@ public final class LibraryScreen implements ShaderScreen {
 	// database.
 	@Nullable
 	private OpenState restored;
+	// What the passes sheet showed, until the file it showed is back.
+	private record PassesLeft(boolean open, @Nullable ProjectPath pass) {
+	}
+
+	@Nullable
+	private PassesLeft passesLeft;
 	// The question whether to import the JSON put into a shader, and
 	// whether the screen before was asking it: this one asks again once that
 	// shader is shown.
@@ -303,6 +312,8 @@ public final class LibraryScreen implements ShaderScreen {
 									shaderViewManager.setPlan(
 											preparation, kept,
 											Arrays.asList(key, running));
+									// A sheet that came back opened before they were set.
+									passesViewChanged();
 									looks.ran(files.key(), running);
 								});
 					} else {
@@ -428,6 +439,14 @@ public final class LibraryScreen implements ShaderScreen {
 				? OpenState.decode(state.getString(OPEN))
 				: null;
 		asksImportAgain = state != null && state.getBoolean(ASKS_IMPORT);
+		if (state != null) {
+			var pass = state.getString(PASS_SHOWN);
+			var parsed = pass != null ? ProjectPath.parse(pass) : null;
+			passesLeft = new PassesLeft(state.getBoolean(PASSES_OPEN),
+					parsed != null && parsed.isSuccess()
+							? parsed.value()
+							: null);
+		}
 		// A screen that had a file, a shader or nothing open comes back to
 		// that; one that had not come that far shows what the library shows, as
 		// a cold start does, unless shared text comes instead, or a shader the
@@ -460,6 +479,8 @@ public final class LibraryScreen implements ShaderScreen {
 					restored.quality(), restored.modified());
 			open = shaderManager;
 			showOpen();
+			// It has no passes to show.
+			settlePasses(null);
 		} else if (restored != null &&
 				restored.kind() == OpenState.Kind.NOTHING) {
 			settle();
@@ -483,6 +504,13 @@ public final class LibraryScreen implements ShaderScreen {
 		leaveTuning();
 		state.putString(OPEN, openState().encode());
 		state.putBoolean(ASKS_IMPORT, importQuestion != null);
+		// What still waits for its file is kept as it is.
+		var left = passesLeft != null
+				? passesLeft
+				: new PassesLeft(passes.wasOpen(), passes.shownPass());
+		state.putBoolean(PASSES_OPEN, left.open());
+		state.putString(PASS_SHOWN,
+				left.pass() != null ? left.pass().toString() : null);
 		shaderManager.savePendingImport(state);
 		// With nothing open the editor's view is gone for that reason.
 		state.putBoolean(ShaderScreen.CODE_VISIBLE, open.hasText()
@@ -501,6 +529,7 @@ public final class LibraryScreen implements ShaderScreen {
 
 	@Override
 	public void onStart() {
+		passes.onStart();
 		// The editor's view exists by now.
 		if (!open.hasText()) {
 			showOpen();
@@ -1360,6 +1389,7 @@ public final class LibraryScreen implements ShaderScreen {
 				open = file;
 				file.setDrawing(drawing);
 				showOpen();
+				settlePasses(file);
 				// The last build's, until the next one reports; that runs where the
 				// picture runs behind the code.
 				editorFragment.keepErrors(file.getProject().diagnostics(),
@@ -1384,6 +1414,7 @@ public final class LibraryScreen implements ShaderScreen {
 				open = nothing(OpenState.Kind.NOTHING);
 				forgetHeldMessage();
 				showOpen();
+				settlePasses(null);
 				if (gone != null && holds.projects().isLibrary(gone)) {
 					showNewest(gone);
 				}
@@ -1610,6 +1641,27 @@ public final class LibraryScreen implements ShaderScreen {
 
 	private boolean waits() {
 		return open instanceof NothingOpen none && none.waits();
+	}
+
+	private void passesViewChanged() {
+		passes.viewChanged();
+	}
+
+	// The sheet comes back as it was only when the file it was in is shown
+	// first (a database shader: null and not moved); what is shown instead
+	// forgets it.
+	private void settlePasses(@Nullable ProjectFile file) {
+		var left = passesLeft;
+		passesLeft = null;
+		passes.forgetRestored();
+		boolean same = file == null
+				? restored != null && restored.kind() == OpenState.Kind.NOT_MOVED
+				: restored != null && restored.isFile() &&
+						file.getPath().toString().equals(restored.path()) &&
+						Objects.equals(files.key(), restored.key());
+		if (left != null && same) {
+			passes.restore(left.open(), left.pass());
+		}
 	}
 
 	// If the start showed nothing, the screen says that nothing is open.

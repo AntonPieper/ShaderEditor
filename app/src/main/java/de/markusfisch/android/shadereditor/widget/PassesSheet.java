@@ -206,16 +206,19 @@ public final class PassesSheet {
 	 * @param tapped    whether the output was tapped, which grows its row
 	 *                  as a pass shown is grown; closing and showing
 	 *                  another pass undo it
+	 * @param restoring whether shown comes back from a rotation and waits
+	 *                  for the first build's rows; it is never dropped
+	 *                  for the rows before them
 	 */
 	record State(boolean open, boolean available, boolean paused,
 			@NonNull RunningPasses passes, @Nullable ProjectPath shown,
 			float quality, @NonNull Map<ProjectPath, Bitmap> pictures,
 			@NonNull Map<ProjectPath, PassFacts> facts, @Nullable Fit fit,
 			int limit, int frame, @NonNull List<ProjectDiagnostic> problems,
-			boolean tapped) {
+			boolean tapped, boolean restoring) {
 		static final State CLOSED = new State(false, false, false,
 				RunningPasses.NONE, null, 1f, Map.of(), Map.of(), null, 0, 0,
-				List.of(), false);
+				List.of(), false, false);
 
 		boolean runs() {
 			return !passes.rows().isEmpty();
@@ -246,67 +249,92 @@ public final class PassesSheet {
 
 		State withOpen(boolean open) {
 			return new State(open, available, paused, passes, shown, quality,
-					pictures, facts, fit, limit, frame, problems, tapped);
+					pictures, facts, fit, limit, frame, problems, tapped, restoring);
 		}
 
 		State withAvailable(boolean available) {
 			return new State(open, available, paused, passes, shown, quality,
-					pictures, facts, fit, limit, frame, problems, tapped);
+					pictures, facts, fit, limit, frame, problems, tapped, restoring);
 		}
 
 		State withPaused(boolean paused) {
 			return new State(open, available, paused, passes, shown, quality,
-					pictures, facts, fit, limit, frame, problems, tapped);
+					pictures, facts, fit, limit, frame, problems, tapped, restoring);
 		}
 
 		State withPasses(@NonNull RunningPasses passes) {
 			return new State(open, available, paused, passes, shown, quality,
-					pictures, facts, fit, limit, frame, problems, tapped);
+					pictures, facts, fit, limit, frame, problems, tapped, restoring);
 		}
 
 		State withShown(@Nullable ProjectPath shown) {
 			return new State(open, available, paused, passes, shown, quality,
-					pictures, facts, fit, limit, frame, problems, tapped);
+					pictures, facts, fit, limit, frame, problems, tapped, false);
+		}
+
+		// What a rotation left: the sheet open or not, the pass that was
+		// shown (null for none) shown from now on, until the rows say.
+		State withRestored(boolean open, @Nullable ProjectPath shown) {
+			return new State(open, available, paused, passes, shown, quality,
+					pictures, facts, fit, limit, frame, problems, tapped,
+					shown != null);
+		}
+
+		// What draws now: a pass shown that no longer draws is not shown.
+		// A restored one waits for the first rows.
+		State heard(@NonNull RunningPasses passes) {
+			if (shown == null || restoring && passes.rows().isEmpty()) {
+				return withPasses(passes);
+			}
+			int row = passes.indexOf(shown);
+			boolean drawn = row >= 0 && passes.rows().get(row).drawn();
+			return withPasses(passes).withShown(drawn ? shown : null);
+		}
+
+		// A restored pass of a build that failed will not be there.
+		State withProblemsHeard(@NonNull List<ProjectDiagnostic> problems) {
+			State next = withProblems(problems);
+			return restoring && next.errors() > 0 ? next.withShown(null) : next;
 		}
 
 		State withQuality(float quality) {
 			return new State(open, available, paused, passes, shown, quality,
-					pictures, facts, fit, limit, frame, problems, tapped);
+					pictures, facts, fit, limit, frame, problems, tapped, restoring);
 		}
 
 		State withPictures(@NonNull Map<ProjectPath, Bitmap> pictures) {
 			return new State(open, available, paused, passes, shown, quality,
-					pictures, facts, fit, limit, frame, problems, tapped);
+					pictures, facts, fit, limit, frame, problems, tapped, restoring);
 		}
 
 		State withFacts(@NonNull Map<ProjectPath, PassFacts> facts) {
 			return new State(open, available, paused, passes, shown, quality,
-					pictures, facts, fit, limit, frame, problems, tapped);
+					pictures, facts, fit, limit, frame, problems, tapped, restoring);
 		}
 
 		State withFit(@Nullable Fit fit) {
 			return new State(open, available, paused, passes, shown, quality,
-					pictures, facts, fit, limit, frame, problems, tapped);
+					pictures, facts, fit, limit, frame, problems, tapped, restoring);
 		}
 
 		State withLimit(int limit) {
 			return new State(open, available, paused, passes, shown, quality,
-					pictures, facts, fit, limit, frame, problems, tapped);
+					pictures, facts, fit, limit, frame, problems, tapped, restoring);
 		}
 
 		State withFrame(int frame) {
 			return new State(open, available, paused, passes, shown, quality,
-					pictures, facts, fit, limit, frame, problems, tapped);
+					pictures, facts, fit, limit, frame, problems, tapped, restoring);
 		}
 
 		State withProblems(@NonNull List<ProjectDiagnostic> problems) {
 			return new State(open, available, paused, passes, shown, quality,
-					pictures, facts, fit, limit, frame, problems, tapped);
+					pictures, facts, fit, limit, frame, problems, tapped, restoring);
 		}
 
 		State withTapped(boolean tapped) {
 			return new State(open, available, paused, passes, shown, quality,
-					pictures, facts, fit, limit, frame, problems, tapped);
+					pictures, facts, fit, limit, frame, problems, tapped, restoring);
 		}
 
 		// Whether row shows its actions: the pass shown, or the output
@@ -406,6 +434,8 @@ public final class PassesSheet {
 	private boolean collapsed;
 	// What the rows show, which keep up only while the sheet is open.
 	private State listedState = State.CLOSED;
+	// Whether the sheet was open when the screen stopped.
+	private boolean leftOpen;
 	@Nullable
 	private Object hearing;
 	@Nullable
@@ -531,13 +561,14 @@ public final class PassesSheet {
 		// One stop for a screen reader: "Quality, 1080 by 2424".
 		ViewCompat.setScreenReaderFocusable(renderLine, true);
 		renderText = sheet.findViewById(R.id.passes_render_size);
-		// The picture is smaller while the keyboard is up.
+		// The picture is smaller while the keyboard is up. Posted, as a text
+		// set during a layout keeps the width of the one before.
 		activity.findViewById(R.id.preview).addOnLayoutChangeListener(
 				(v, left, top, right, bottom, oldLeft, oldTop, oldRight,
 						oldBottom) -> {
 					if (state.open && (right - left != oldRight - oldLeft ||
 							bottom - top != oldBottom - oldTop)) {
-						renderRenderSize();
+						v.post(this::renderRenderSize);
 					}
 				});
 		var names = activity.getResources().getStringArray(R.array.quality_names);
@@ -648,13 +679,65 @@ public final class PassesSheet {
 	public void setProblems(@NonNull List<ProjectDiagnostic> problems) {
 		// Every run reports: the same problems show the same sheet.
 		if (!problems.equals(state.problems)) {
-			set(state.withProblems(List.copyOf(problems)));
+			State next = state.withProblemsHeard(List.copyOf(problems));
+			if (next.shown == null && state.shown != null) {
+				view.showPass(null);
+				fit(null);
+			}
+			set(next);
 		}
 	}
 
-	/** The screen stops: the sheet closes. */
+	/** The screen stops: the sheet closes, and is told to open again. */
 	public void onStop() {
+		leftOpen = state.open;
 		close();
+	}
+
+	/** The screen starts: what was left open is not kept for a save. */
+	public void onStart() {
+		leftOpen = false;
+	}
+
+	/** Whether the sheet is open, or was when the screen stopped. */
+	public boolean wasOpen() {
+		return state.open || leftOpen;
+	}
+
+	/** The pass shown, null for the output. */
+	@Nullable
+	public ProjectPath shownPass() {
+		return state.shown;
+	}
+
+	/**
+	 * Show again what a rotation left, once the file it was left in is
+	 * shown: the sheet open, a pass shown from the first frame on.
+	 */
+	public void restore(boolean open, @Nullable ProjectPath pass) {
+		view.showPass(pass);
+		if (open) {
+			// Placed again by the layout listener, as the layout is not
+			// measured yet when a screen comes back.
+			open();
+		}
+		set(state.withRestored(open, pass));
+	}
+
+	/** The quality and the limit of the view were set: the sheet says so. */
+	public void viewChanged() {
+		if (state.quality != view.getQuality() ||
+				state.limit != view.getFrameRateLimit()) {
+			set(state.withQuality(view.getQuality())
+					.withLimit(view.getFrameRateLimit()));
+		}
+	}
+
+	/** Another file is shown: a pass that waited for its build is not. */
+	public void forgetRestored() {
+		if (state.restoring) {
+			show(null);
+		}
 	}
 
 	public void destroy() {
@@ -839,17 +922,12 @@ public final class PassesSheet {
 
 	// What draws now: a pass shown that no longer draws is not shown.
 	private void heard(@NonNull RunningPasses passes) {
-		ProjectPath shown = state.shown;
-		if (shown != null) {
-			int row = passes.indexOf(shown);
-			if (row < 0 || !passes.rows().get(row).drawn()) {
-				view.showPass(null);
-				fit(null);
-				shown = null;
-			}
+		State next = state.heard(passes).withQuality(view.getQuality());
+		if (next.shown == null && state.shown != null) {
+			view.showPass(null);
+			fit(null);
 		}
-		set(state.withPasses(passes).withShown(shown)
-				.withQuality(view.getQuality()));
+		set(next);
 	}
 
 	// The engine is heard as the state needs: its passes while the
@@ -1060,11 +1138,16 @@ public final class PassesSheet {
 			alsoFiles = reads;
 		}
 		boolean moved = !Objects.equals(state.shown, seen.shown);
-		boolean selected = moved || state.tapped != seen.tapped;
 		boolean built = read || !state.passes.sameGraph(seen.passes) ||
 				(moved && collapsed) ||
 				lists(state.passes, false) != lists(seen.passes, false);
-		if (selected && state.open) {
+		boolean selected = moved || state.tapped != seen.tapped;
+		// The row of a pass restored is as high as it gets once its first
+		// facts are there.
+		boolean whole = state.shown != null &&
+				state.facts.containsKey(state.shown) &&
+				!seen.facts.containsKey(state.shown);
+		if ((selected || whole) && state.open) {
 			// Before the transition, which starts from the old places.
 			OneShotPreDrawListener.add(list, this::revealGrown);
 		}
