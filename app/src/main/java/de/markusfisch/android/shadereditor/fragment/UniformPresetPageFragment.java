@@ -48,7 +48,9 @@ public class UniformPresetPageFragment extends AddUniformPageFragment {
 			boolean nothing = count == 0 && query != null &&
 					!query.isEmpty();
 			if (nothing) {
-				none.setText(getString(R.string.search_none, query));
+				// The page may be gone when the answer comes.
+				none.setText(none.getContext().getString(
+						R.string.search_none, query));
 			}
 			none.setVisibility(nothing ? View.VISIBLE : View.GONE);
 		});
