@@ -38,6 +38,12 @@ public final class Document {
 		}
 	}
 
+	// What goes with a character typed at an offset of the text with it,
+	// or null.
+	public interface TypedRule {
+		Change after(Text text, int at);
+	}
+
 	public interface Listener {
 		// Also inside a batch; before is the text the change was made to. It
 		// must not edit the document.
@@ -112,6 +118,7 @@ public final class Document {
 	private Step continued;
 	// The step that typing may continue.
 	private Step typing;
+	private TypedRule rule;
 	// Whether the selection moved since the last change of this batch.
 	private boolean moved;
 	private int historyChars;
@@ -292,9 +299,31 @@ public final class Document {
 	}
 
 	// A typed change joins the last step if that was typed less than a second
-	// ago and touches what it changed.
+	// ago and touches what it changed. A rule may add a change to one typed
+	// character, in a step of its own with it.
 	public boolean type(int from, int to, Text text) {
-		return edit(from, to, text, bytes(text), true);
+		if (rule == null || text.length() != 1) {
+			return edit(from, to, text, bytes(text), true);
+		}
+		beginBatch();
+		try {
+			if (!edit(from, to, text, bytes(text), true)) {
+				return false;
+			}
+			Change added = rule.after(this.text, from);
+			if (added != null) {
+				edit(added.start(), added.start() + added.removed().length(),
+						added.inserted(), bytes(added.inserted()), false);
+			}
+			return true;
+		} finally {
+			endBatch();
+		}
+	}
+
+	// Null for none.
+	public void setTypedRule(TypedRule rule) {
+		this.rule = rule;
 	}
 
 	// Changes until endBatch() are one undo step, typing only if all of them

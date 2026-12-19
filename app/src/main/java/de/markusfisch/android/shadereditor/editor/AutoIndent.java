@@ -1,6 +1,8 @@
 package de.markusfisch.android.shadereditor.editor;
 
+import de.markusfisch.android.shadereditor.editor.Document.Change;
 import de.markusfisch.android.shadereditor.syntax.Indentation;
+import de.markusfisch.android.shadereditor.syntax.Style;
 
 // The indentation of a new line: the white space that starts the line, the line
 // comment inside a commented line, and one more level after a character that
@@ -22,6 +24,69 @@ public final class AutoIndent {
 			indent.append(level);
 		}
 		return indent.toString();
+	}
+
+	// The change that gives the closer typed at offset at, the first thing
+	// in its line, the indent of the line its opener stands in, or null:
+	// the indent is right, the character closes nothing, or it or the
+	// opener is in a comment or a string. The opener is searched upwards
+	// and only the lines that hold one of the pair are lexed, so it costs
+	// what lies between the two; with none, all the lines above.
+	public static Change closingIndent(Text text, int at, LineStyles styles) {
+		String blocks = styles.syntax().indentation().blocks();
+		int line = text.lineOf(at);
+		int start = text.lineStart(line);
+		String s = text.line(line);
+		int column = at - start;
+		int pair = column < s.length() ? blocks.indexOf(s.charAt(column)) : -1;
+		if (pair < 1 || (pair & 1) == 0 || indentEnd(s) != column ||
+				quoted(styles.runs(line), column)) {
+			return null;
+		}
+		char open = blocks.charAt(pair - 1);
+		char close = blocks.charAt(pair);
+		int depth = 0;
+		for (int n = line; n-- > 0; ) {
+			String t = text.line(n);
+			if (t.indexOf(open) < 0 && t.indexOf(close) < 0) {
+				continue;
+			}
+			LineStyles.Runs runs = styles.runs(n);
+			for (int i = t.length(); i-- > 0; ) {
+				char c = t.charAt(i);
+				if ((c != open && c != close) || quoted(runs, i)) {
+					continue;
+				}
+				if (c == close) {
+					++depth;
+				} else if (depth-- == 0) {
+					String indent = t.substring(0, indentEnd(t));
+					String had = s.substring(0, column);
+					return had.equals(indent) ? null : new Change(start,
+							Text.of(had), Text.of(indent));
+				}
+			}
+		}
+		return null;
+	}
+
+	private static int indentEnd(String s) {
+		int i = 0;
+		while (i < s.length() && (s.charAt(i) == ' ' || s.charAt(i) == '\t')) {
+			++i;
+		}
+		return i;
+	}
+
+	// Whether the character at i is in a comment or a string.
+	private static boolean quoted(LineStyles.Runs runs, int i) {
+		for (int j = 0; j < runs.size(); ++j) {
+			if (runs.start(j) <= i && i < runs.end(j)) {
+				Style style = runs.style(j);
+				return style == Style.COMMENT || style == Style.STRING;
+			}
+		}
+		return false;
 	}
 
 	// Returns the end of the start of s that the new line repeats.

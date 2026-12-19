@@ -11,7 +11,7 @@ public final class PlainSyntax implements Syntax {
 	public static final PlainSyntax INSTANCE = new PlainSyntax();
 
 	static final Indentation INDENTATION = new Indentation(null, "", "",
-			"");
+			"", "");
 
 	private PlainSyntax() {
 	}
