@@ -35,8 +35,8 @@ public class Breadcrumbs extends HorizontalScrollView {
 		void onGo(@NonNull Level level);
 	}
 
-	// Say a part is a button, as a button is said.
-	private static final AccessibilityDelegateCompat BUTTON =
+	// Says a view of another kind is a button, as a button is said.
+	static final AccessibilityDelegateCompat BUTTON =
 			new AccessibilityDelegateCompat() {
 				@Override
 				public void onInitializeAccessibilityNodeInfo(
