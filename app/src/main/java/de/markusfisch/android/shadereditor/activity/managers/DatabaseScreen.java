@@ -113,10 +113,12 @@ public final class DatabaseScreen implements ShaderScreen {
 	@Override
 	public void onResume() {
 		shaderListManager.loadShadersAsync();
+		shaderManager.setResumed(true);
 	}
 
 	@Override
 	public void onPause() {
+		shaderManager.setResumed(false);
 	}
 
 	@Override
@@ -216,8 +218,12 @@ public final class DatabaseScreen implements ShaderScreen {
 	}
 
 	@Override
+	public void onShaderLoading(@Nullable String source) {
+		shaderManager.markShaderLoading(source);
+	}
+
+	@Override
 	public void onFrame() {
-		shaderManager.drew();
 	}
 
 	@Override

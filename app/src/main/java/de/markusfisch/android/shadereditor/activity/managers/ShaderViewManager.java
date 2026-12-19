@@ -1,6 +1,8 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import android.app.Activity;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -51,6 +53,14 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		void onLastPicture(boolean shown);
 
 		void onQualityChanged(float quality);
+
+		// The shader or plan set last drew its first frame, or will never
+		// draw one. Invoked on the main thread.
+		void onShaderSettled(boolean drew);
+
+		// The engine is about to load source, which may crash the app
+		// right away; null for a plan.
+		void onShaderLoading(@Nullable String source);
 	}
 
 	@NonNull
@@ -69,6 +79,12 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	@NonNull
 	private float[] qualityValues;
 	private float quality = 1f;
+	private final Handler mainHandler = new Handler(Looper.getMainLooper());
+	// The request of the engine that settled last.
+	private int settledRequest = -1;
+	// What the engine was given last, or null for a plan or nothing.
+	@Nullable
+	private String shaderSource;
 	private int frameRateLimit;
 	// Whether the run mode shows the picture behind the code, and
 	// whether there is a picture to show.
@@ -100,18 +116,38 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		if (visible) {
 			shaderView.onPause();
 		}
+		// What the engine told before must not reach an activity that is
+		// gone already, or count for the shader loaded on resume. The GL
+		// thread is paused now and tells nothing more.
+		mainHandler.removeCallbacksAndMessages(null);
 	}
 
 	public void onResume() {
+		// The engine loads the shader again when it resumes.
+		settledRequest = -1;
 		if (visible) {
+			listener.onShaderLoading(shaderSource);
 			shaderView.onResume();
 		}
 	}
 
 	public void setShader(@NonNull String text, float quality) {
 		setQuality(quality);
+		shaderSource = text;
+		listener.onShaderLoading(text);
 		shaderView.setShader(text, quality);
 		showPicture(true);
+	}
+
+	/** Return the source the engine was given last, null for a plan. */
+	@Nullable
+	public String getShaderSource() {
+		return shaderSource;
+	}
+
+	/** Return whether what was set last drew or will never draw. */
+	public boolean hasShaderSettled() {
+		return settledRequest == shaderView.getEngine().requested();
 	}
 
 	/**
@@ -122,6 +158,8 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	public void setPlan(@NonNull Preparation preparation, float quality,
 			@NonNull Object picture) {
 		setQuality(quality);
+		shaderSource = null;
+		listener.onShaderLoading(null);
 		shaderView.setPlan(preparation, quality, picture);
 		showPicture(true);
 	}
@@ -224,6 +262,7 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	 * nothing runs may follow.
 	 */
 	public void showNothing() {
+		shaderSource = null;
 		showPicture(false);
 		listener.onLastPicture(false);
 		listener.onNothingReported();
@@ -417,6 +456,18 @@ public class ShaderViewManager implements PassesSheet.Engine,
 					told.accept(passes);
 				}
 			}
+
+			@Override
+			public void onSettled(int request, boolean drew) {
+				// A shader that was replaced in the meantime must not
+				// count for the one that replaced it.
+				mainHandler.post(() -> {
+					settledRequest = request;
+					if (hasShaderSettled()) {
+						listener.onShaderSettled(drew);
+					}
+				});
+			}
 		});
 	}
 
@@ -511,6 +562,9 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		adapter.setDropDownViewResource(
 				android.R.layout.simple_spinner_dropdown_item);
 		qualitySpinner.setAdapter(adapter);
+		// The spinner tells its selection on the first layout, which
+		// would be the first entry and not the quality in use.
+		setQuality(quality);
 		qualitySpinner.setOnItemSelectedListener(new Spinner.OnItemSelectedListener() {
 			@Override
 			public void onItemSelected(AdapterView<?> parent, View view,
@@ -520,6 +574,8 @@ public class ShaderViewManager implements PassesSheet.Engine,
 					return;
 				}
 				quality = q;
+				// It is loaded again, so it has to settle again.
+				listener.onShaderLoading(shaderSource);
 				listener.onQualityChanged(quality);
 				shaderView.setQuality(quality);
 			}

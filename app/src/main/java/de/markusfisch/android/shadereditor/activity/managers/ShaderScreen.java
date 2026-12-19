@@ -96,10 +96,13 @@ public interface ShaderScreen {
 
 	void onQualityChanged(float quality);
 
-	// May come on another thread.
+	// source, or a plan for null, is about to run.
+	void onShaderLoading(@Nullable String source);
+
+	// What runs drew its first frame.
 	void onFrame();
 
-	// It draws nothing.
+	// What runs will draw no frame.
 	void onFailed();
 
 	void showErrors(@NonNull List<ProjectDiagnostic> infoLog);
