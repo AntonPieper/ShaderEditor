@@ -92,6 +92,7 @@ import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.SafProjects;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
+import de.markusfisch.android.shadereditor.view.SystemBarMetrics;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.MarkdownView;
 import de.markusfisch.android.shadereditor.widget.Message;
@@ -307,7 +308,10 @@ public class NavigationDrawer implements ShaderList {
 					WindowInsetsCompat.Type.displayCutout());
 			// Its content is as wide beside a bar or a cutout.
 			v.getLayoutParams().width = getDrawerWidth(bars.left);
-			v.setPadding(bars.left, bars.top, 0, bars.bottom);
+			// What is found stands above the keyboard.
+			v.setPadding(bars.left, bars.top, 0, isSearching()
+					? SystemBarMetrics.bottomInset(v, insets)
+					: bars.bottom);
 			return insets;
 		});
 		clearSystemBars(activity);
@@ -344,7 +348,9 @@ public class NavigationDrawer implements ShaderList {
 		OnBackPressedCallback back = new OnBackPressedCallback(false) {
 			@Override
 			public void handleOnBackPressed() {
-				close();
+				if (!browser.endSearch()) {
+					close();
+				}
 			}
 		};
 		activity.getOnBackPressedDispatcher().addCallback(activity, back);
@@ -680,8 +686,8 @@ public class NavigationDrawer implements ShaderList {
 			public void onListed(@NonNull NavigationAdapter adapter,
 					@NonNull Level level, @NonNull Listing listing) {
 				showHeader(listing);
-				adapter.setItems(Item.of(listing, level, open, running, used),
-						true, listing.notice());
+				adapter.setItems(Item.of(listing, level, browser.mounts(), open,
+						running, used), true, listing.notice());
 				restoreReadme();
 			}
 
@@ -1507,6 +1513,10 @@ public class NavigationDrawer implements ShaderList {
 			// Aligned to the nearer edge, as much as it takes.
 			layout.scrollToPosition(position);
 		}
+	}
+
+	private boolean isSearching() {
+		return browser.isSearching();
 	}
 
 	private void close() {

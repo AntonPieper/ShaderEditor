@@ -837,27 +837,14 @@ public class FindBar extends LinearLayout {
 	}
 
 	// Show the keyboard for view once the window has the focus back from
-	// the menu: before that, a field that took the focus meanwhile is
-	// not yet the one the keyboard serves, and the request is dropped.
+	// the menu, unless Find was closed until then: it is shown while it
+	// fades away.
 	private void showKeyboardWithFocus(@NonNull View view) {
-		if (hasWindowFocus()) {
-			SoftKeyboard.show(getContext(), view);
-			return;
-		}
-		getViewTreeObserver().addOnWindowFocusChangeListener(
-				new ViewTreeObserver.OnWindowFocusChangeListener() {
-					@Override
-					public void onWindowFocusChanged(boolean hasFocus) {
-						if (!hasFocus) {
-							return;
-						}
-						getViewTreeObserver()
-								.removeOnWindowFocusChangeListener(this);
-						if (state.open() && view.isShown()) {
-							SoftKeyboard.show(getContext(), view);
-						}
-					}
-				});
+		SoftKeyboard.whenWindowFocused(view, () -> {
+			if (state.open()) {
+				SoftKeyboard.show(getContext(), view);
+			}
+		});
 	}
 
 	// Puts in in the place of out and fades its content in. At once, so

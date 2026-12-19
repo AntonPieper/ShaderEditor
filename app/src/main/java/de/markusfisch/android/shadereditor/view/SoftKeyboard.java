@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.view;
 
 import android.content.Context;
 import android.view.View;
+import android.view.ViewTreeObserver;
 import android.view.inputmethod.InputMethodManager;
 
 public class SoftKeyboard {
@@ -24,6 +25,47 @@ public class SoftKeyboard {
 				imm.showSoftInput(view, 0);
 			}
 		}
+	}
+
+	/**
+	 * Run show, which shows the keyboard for view, now if the window has the
+	 * focus, else once it gets it, if view is still shown then: before that,
+	 * the keyboard does not serve view and the request is dropped.
+	 */
+	public static void whenWindowFocused(View view, Runnable show) {
+		if (view.hasWindowFocus()) {
+			show.run();
+			return;
+		}
+		view.getViewTreeObserver().addOnWindowFocusChangeListener(
+				new ViewTreeObserver.OnWindowFocusChangeListener() {
+					@Override
+					public void onWindowFocusChanged(boolean hasFocus) {
+						if (hasFocus) {
+							view.getViewTreeObserver()
+									.removeOnWindowFocusChangeListener(this);
+							if (view.isShown()) {
+								show.run();
+							}
+						}
+					}
+				});
+	}
+
+	/**
+	 * Put the keyboard over view's window back as it was, once the window has
+	 * the focus and the input method manager knows: it is told after the
+	 * views are, and on Android 6 it then shows the keyboard for the focused
+	 * text field of a window made again, as after a rotation, open or not.
+	 */
+	public static void restore(View view, boolean open) {
+		whenWindowFocused(view, () -> view.post(() -> {
+			if (open) {
+				show(view.getContext(), view);
+			} else {
+				hide(view.getContext(), view);
+			}
+		}));
 	}
 
 	/** Return whether an on-screen keyboard is open over view's window. */

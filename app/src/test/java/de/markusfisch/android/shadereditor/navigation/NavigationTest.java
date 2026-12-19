@@ -76,19 +76,6 @@ public class NavigationTest {
 	}
 
 	@Test
-	public void theFilterKeepsMatchingNamesAndDropsEmptySections() {
-		Listing listing = listing(
-				new Listing.Section("Start here", List.of(
-						shader("a", "Shapes", 0), shader("b", "Loop", 0))),
-				new Listing.Section("Device inputs", List.of(
-						shader("c", "Tilt", 0))));
-		Listing filtered = listing.filter("SHA");
-		assertEquals(1, filtered.size());
-		assertEquals("Start here", filtered.sections().get(0).heading());
-		assertEquals(3, listing.filter(" ").size());
-	}
-
-	@Test
 	public void sectionsWithHeadingsComeBeforeTheirRows() {
 		List<Item> items = Item.of(listing(
 				new Listing.Section(null, List.of(shader("a", "One", 0))),

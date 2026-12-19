@@ -178,14 +178,17 @@ public record Reading(Phase phase, List<Entry> entries, String reason,
 			rows.add(row(level, entry));
 		}
 		if (visible.size() > shown) {
-			rows.add(new Row("", Row.Kind.MORE, Face.of(Row.Kind.MORE, more,
-					null), more,
-					String.format(Locale.getDefault(), shownOf, shown,
-							visible.size()), 0, null,
-					EnumSet.noneOf(Row.Mark.class),
-					EnumSet.noneOf(Row.Action.class)));
+			rows.add(more(more, shownOf, shown, visible.size()));
 		}
 		return rows;
+	}
+
+	// The row that offers the rest of size rows; see rows.
+	static Row more(String more, String shownOf, int shown, int size) {
+		return new Row("", Row.Kind.MORE, Face.of(Row.Kind.MORE, more, null),
+				more, String.format(Locale.getDefault(), shownOf, shown,
+						size), 0, null, EnumSet.noneOf(Row.Mark.class),
+				EnumSet.noneOf(Row.Action.class));
 	}
 
 	/**
@@ -209,7 +212,7 @@ public record Reading(Phase phase, List<Entry> entries, String reason,
 
 	// The row of an entry of the folder at level, before its face and
 	// line are known.
-	private static Row row(Level level, Entry entry) {
+	static Row row(Level level, Entry entry) {
 		String name = entry.name;
 		String path = level.path();
 		// A hint from the name, for the face: what the file is, is read

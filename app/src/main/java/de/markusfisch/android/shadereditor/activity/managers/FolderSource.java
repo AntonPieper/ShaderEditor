@@ -108,7 +108,7 @@ final class FolderSource {
 
 	// Where a tapped file's first bytes are read: never on the queue
 	// projects save on, nor behind the listings or the images.
-	private static final Executor LOOKS = Executors.newCachedThreadPool(
+	static final Executor LOOKS = Executors.newCachedThreadPool(
 			job -> {
 				Thread thread = new Thread(job, "looks");
 				thread.setDaemon(true);
@@ -431,9 +431,7 @@ final class FolderSource {
 		// The level as FolderListing builds it from what is known.
 		Ordered ordered = readmes.get(path);
 		ProjectPath runs = project != null ? project.running() : null;
-		List<OpenProject.Used> used = runs != null && project.reads(runs)
-				? project.used()
-				: List.of();
+		List<OpenProject.Used> used = used(project);
 		// What the root's manifest says: what it runs, or why not.
 		String manifestLine = manifest == null
 				? null
@@ -538,41 +536,54 @@ final class FolderSource {
 		return running != null ? running.toString() : null;
 	}
 
+	// What the running file of project was last built from here.
+	@NonNull
+	static List<OpenProject.Used> used(@Nullable OpenProject project) {
+		ProjectPath runs = project != null ? project.running() : null;
+		return runs != null && project.reads(runs)
+				? project.used()
+				: List.of();
+	}
+
+	// The picture a row of item shows: a folder its default shader's.
+	@Nullable
+	static byte[] picture(@NonNull Looks looks,
+			@NonNull OpenProject.Item item) {
+		ProjectPath shows = item.folder()
+				? ProjectPath.parse(item.path() + "/" + ProjectManifest.MAIN)
+						.value()
+				: item.path();
+		return shows != null ? looks.picture(shows) : null;
+	}
+
 	// The files with unsaved text, by their paths.
 	@NonNull
 	Set<String> unsaved() {
-		Set<String> unsaved = new HashSet<>();
-		if (project != null) {
-			for (ProjectPath path : project.unsaved()) {
-				unsaved.add(path.toString());
-			}
+		return project != null ? paths(project.unsaved()) : Set.of();
+	}
+
+	@NonNull
+	static Set<String> paths(@NonNull Set<ProjectPath> files) {
+		Set<String> paths = new HashSet<>();
+		for (ProjectPath path : files) {
+			paths.add(path.toString());
 		}
-		return unsaved;
+		return paths;
 	}
 
 	// The files with unsaved text whose file is gone, or whose storage
 	// cannot be asked: no listing leads to them.
 	@NonNull
 	private Set<String> gone() {
-		Set<String> gone = new HashSet<>();
-		if (project != null) {
-			for (ProjectPath path : project.missing()) {
-				gone.add(path.toString());
-			}
-		}
-		return gone;
+		return project != null ? paths(project.missing()) : Set.of();
 	}
 
 	// The files with unsaved text another app changed or deleted.
 	@NonNull
 	private Set<String> outside() {
-		Set<String> outside = new HashSet<>();
-		if (project != null) {
-			for (ProjectPath path : project.conflicts().keySet()) {
-				outside.add(path.toString());
-			}
-		}
-		return outside;
+		return project != null
+				? paths(project.conflicts().keySet())
+				: Set.of();
 	}
 
 	private void read(@NonNull String path) {
@@ -613,12 +624,7 @@ final class FolderSource {
 						reachable && !listed.offers(null).any();
 				Map<String, byte[]> read = new HashMap<>();
 				for (OpenProject.Item item : items.items()) {
-					// A folder shows its default shader's picture.
-					ProjectPath shows = item.folder()
-							? ProjectPath.parse(item.path() + "/" +
-									ProjectManifest.MAIN).value()
-							: item.path();
-					byte[] png = shows != null ? looks.picture(shows) : null;
+					byte[] png = picture(looks, item);
 					if (png != null) {
 						read.put(item.path().toString(), png);
 					}

@@ -568,6 +568,38 @@ public final class OpenProject {
 		return new Folder(items, null);
 	}
 
+	/** Takes each folder of a walk; return whether to go on. */
+	public interface Walker {
+		boolean take(Folder folder);
+	}
+
+	/**
+	 * Tell walker what is in the folder at path, the root when null, and in
+	 * every folder below it, the nearest first and each read once, until it
+	 * wants no more. Names that start with a dot are left out, and a folder
+	 * that cannot be read is told with its problem. Off the main thread.
+	 */
+	public void walk(ProjectPath path, Walker walker) {
+		ProjectStore walk = store.walk();
+		List<ProjectPath> folders = new ArrayList<>();
+		folders.add(path);
+		for (int i = 0; i < folders.size(); ++i) {
+			Folder listed = list(walk, folders.get(i));
+			List<Item> items = new ArrayList<>();
+			for (Item item : listed.items()) {
+				if (!ProjectPath.isHidden(item.path().getFileName())) {
+					items.add(item);
+					if (item.folder()) {
+						folders.add(item.path());
+					}
+				}
+			}
+			if (!walker.take(new Folder(items, listed.problem()))) {
+				return;
+			}
+		}
+	}
+
 	// Its files as stored, without what is unsaved, to read off the main
 	// thread and off the project's queue: a slow read holds up no save.
 	// Changes go through the project.

@@ -5,6 +5,8 @@ import static androidx.core.view.accessibility.AccessibilityNodeInfoCompat.Acces
 import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.text.SpannableString;
+import android.text.style.BackgroundColorSpan;
 import android.util.LruCache;
 import android.view.Gravity;
 import android.view.LayoutInflater;
@@ -17,6 +19,7 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.content.res.AppCompatResources;
+import androidx.core.graphics.ColorUtils;
 import androidx.core.view.ViewCompat;
 import androidx.core.widget.ImageViewCompat;
 import androidx.core.widget.TextViewCompat;
@@ -27,6 +30,7 @@ import com.google.android.material.color.MaterialColors;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.navigation.Finding;
 import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Notice;
 import de.markusfisch.android.shadereditor.navigation.Row;
@@ -83,6 +87,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	private boolean empty;
 	private Notice notice;
 	private int noticeAt;
+	@Nullable
+	private String query;
 
 	public NavigationAdapter(@NonNull LruCache<byte[], Bitmap> bitmaps,
 			@NonNull Listener listener) {
@@ -118,6 +124,11 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		}
 	}
 
+	/** Takes what the lines of the rows set next were found by, or null. */
+	public void setQuery(@Nullable String query) {
+		this.query = query;
+	}
+
 	/**
 	 * @param empty  whether to say that there is nothing, when there is
 	 *               nothing to show and no notice
@@ -129,7 +140,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		// does a screen reader's focus on it.
 		boolean stays = this.notice != null && notice != null &&
 				!notice.equals(this.notice) && items.equals(this.items);
-		boolean ended = stays && this.notice.kind() == Notice.Kind.READING;
+		boolean ended = stays && (this.notice.kind() == Notice.Kind.READING ||
+				notice.kind() == Notice.Kind.SEARCH_STOPPED);
 		this.items = items;
 		this.notice = notice;
 		noticeAt = noticeAt(items);
@@ -304,7 +316,9 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		private void bind(@NonNull Notice notice) {
 			Notice.Kind kind = notice.kind();
 			boolean reading = kind == Notice.Kind.READING;
-			progress.setVisibility(reading ? View.VISIBLE : View.GONE);
+			progress.setVisibility(reading || kind == Notice.Kind.SEARCHING
+					? View.VISIBLE
+					: View.GONE);
 			// The spinner has no text to read.
 			itemView.setContentDescription(reading
 					? itemView.getContext().getString(R.string.nav_reading)
@@ -316,6 +330,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				case FAILED -> R.string.nav_cannot_read;
 				case LOST_FOLDER -> R.string.nav_lost_folder;
 				case LOST_FILE -> R.string.nav_lost_file;
+				case SEARCHING -> R.string.nav_searching;
+				case SEARCH_STOPPED -> R.string.nav_search_stopped;
 				default -> 0;
 			};
 			title.setVisibility(text != 0 ? View.VISIBLE : View.GONE);
@@ -434,7 +450,13 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					? images.size(row)
 					: null;
 			String line = size != null ? size : row.detail();
-			detail.setText(line);
+			// The whole path of a row found, with what it was found by
+			// marked.
+			int at = query != null && line != null
+					? Finding.at(line, query)
+					: -1;
+			detail.setMaxLines(at > -1 ? Integer.MAX_VALUE : 2);
+			detail.setText(at > -1 ? marked(line, at) : line);
 			detail.setVisibility(line == null ? View.GONE : View.VISIBLE);
 			// What cannot be opened is dimmed, its picture and marks too.
 			ViewGroup parts = (ViewGroup) itemView;
@@ -449,6 +471,16 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			enters.setVisibility(row.enters() != null
 					? View.VISIBLE
 					: View.GONE);
+		}
+
+		@NonNull
+		private CharSequence marked(@NonNull String line, int at) {
+			SpannableString marked = new SpannableString(line);
+			marked.setSpan(new BackgroundColorSpan(
+					ColorUtils.setAlphaComponent(MaterialColors.getColor(detail,
+							androidx.appcompat.R.attr.colorPrimary), 0x4d)),
+					at, at + query.length(), 0);
+			return marked;
 		}
 
 		private void bindPicture(@NonNull Item item,

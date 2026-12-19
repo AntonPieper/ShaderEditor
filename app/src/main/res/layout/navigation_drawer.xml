@@ -14,6 +14,7 @@
 	<!-- In the toolbar's place and of its height; taller with a place
 		line under the path, whose parts are full tap targets -->
 	<LinearLayout
+		android:id="@+id/navigation_header"
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
 		android:gravity="center_vertical"
@@ -24,6 +25,15 @@
 		<include layout="@layout/navigation_path" />
 
 		<ImageButton
+			android:id="@+id/navigation_search"
+			android:layout_width="@dimen/se_tap_target"
+			android:layout_height="@dimen/se_tap_target"
+			android:background="?attr/selectableItemBackgroundBorderless"
+			android:contentDescription="@string/nav_go_to_file"
+			android:src="@drawable/ic_search"
+			app:tint="?attr/colorOnSurface" />
+
+		<ImageButton
 			android:id="@+id/navigation_menu"
 			android:layout_width="@dimen/se_tap_target"
 			android:layout_height="@dimen/se_tap_target"
@@ -31,6 +41,46 @@
 			android:contentDescription="@string/menu_btn"
 			android:src="@drawable/ic_more_vert"
 			app:tint="?attr/colorOnSurface" />
+	</LinearLayout>
+
+	<!-- In the header's place while a file is searched for -->
+	<LinearLayout
+		android:id="@+id/navigation_search_bar"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:gravity="center_vertical"
+		android:minHeight="?attr/actionBarSize"
+		android:orientation="horizontal"
+		android:paddingStart="4dp"
+		android:paddingEnd="8dp"
+		android:visibility="gone">
+
+		<ImageButton
+			android:id="@+id/navigation_search_close"
+			android:layout_width="@dimen/se_tap_target"
+			android:layout_height="@dimen/se_tap_target"
+			android:background="?attr/selectableItemBackgroundBorderless"
+			android:contentDescription="@string/nav_search_close"
+			android:src="@drawable/ic_arrow_back"
+			app:tint="?attr/colorOnSurface" />
+
+		<EditText
+			android:id="@+id/navigation_search_field"
+			android:layout_width="0dp"
+			android:layout_height="wrap_content"
+			android:layout_marginVertical="4dp"
+			android:layout_weight="1"
+			android:background="@drawable/navigation_search_field"
+			android:hint="@string/nav_go_to_file"
+			android:imeOptions="actionGo|flagNoExtractUi"
+			android:importantForAutofill="no"
+			android:inputType="text|textNoSuggestions|textVisiblePassword"
+			android:minHeight="@dimen/se_tap_target"
+			android:paddingHorizontal="12dp"
+			android:singleLine="true"
+			android:textAppearance="?attr/textAppearanceBodyLarge"
+			android:textColor="?attr/colorOnSurface"
+			android:textColorHint="?attr/colorOnSurfaceVariant" />
 	</LinearLayout>
 
 	<View

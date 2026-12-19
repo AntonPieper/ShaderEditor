@@ -1,8 +1,6 @@
 package de.markusfisch.android.shadereditor.navigation;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * What a source knows of its level: the header's title and second
@@ -66,31 +64,5 @@ public record Listing(String title, String subtitle, boolean readOnly,
 			size += section.rows.size();
 		}
 		return size;
-	}
-
-	/**
-	 * The rows whose name contains the query, ignoring case. A section
-	 * left without rows is left out with its heading, and so is the
-	 * intro.
-	 */
-	public Listing filter(String query) {
-		String needle = query.trim().toLowerCase(Locale.ROOT);
-		if (needle.isEmpty()) {
-			return this;
-		}
-		List<Section> kept = new ArrayList<>();
-		for (Section section : sections) {
-			List<Row> rows = new ArrayList<>();
-			for (Row row : section.rows) {
-				if (row.name().toLowerCase(Locale.ROOT).contains(needle)) {
-					rows.add(row);
-				}
-			}
-			if (!rows.isEmpty()) {
-				kept.add(new Section(section.heading, rows));
-			}
-		}
-		return new Listing(title, subtitle, readOnly, sortable, bar, kept,
-				notice);
 	}
 }

@@ -1,0 +1,480 @@
+package de.markusfisch.android.shadereditor.activity.managers;
+
+import android.content.Context;
+import android.os.Bundle;
+import android.os.Handler;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.view.View;
+import android.widget.EditText;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.navigation.Crumb;
+import de.markusfisch.android.shadereditor.navigation.Finding;
+import de.markusfisch.android.shadereditor.navigation.FolderListing;
+import de.markusfisch.android.shadereditor.navigation.Level;
+import de.markusfisch.android.shadereditor.navigation.Listing;
+import de.markusfisch.android.shadereditor.navigation.Notice;
+import de.markusfisch.android.shadereditor.navigation.Reading;
+import de.markusfisch.android.shadereditor.navigation.Row;
+import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.view.SoftKeyboard;
+
+/**
+ * Go to file: a field in the header's place that finds what is below the
+ * folder shown by name or path. The first key begins one walk through
+ * the folders, off the main thread; every key asks what was collected
+ * until then ({@link Finding}), one question at a time, and an answer to
+ * an older query is dropped. The {@link FolderBrowser} lists the answer.
+ * Call it on the main thread.
+ */
+final class GoToFile {
+	private static final String QUERY = "query";
+	private static final String SHOWN = "shown";
+	private static final String KEYBOARD = "keyboard";
+	// After so many files and folders, each some 200 bytes kept, no other
+	// folder is read: 90,000 were more than a heap of 48 MB holds.
+	private static final int MOST = 50_000;
+
+	// One reading of the folders, and the projects it holds open.
+	private static final class Walk {
+		private final Finding finding;
+		private final Map<String, OpenProject> projects = new HashMap<>();
+		// The rows that lead into folders of their own that are searched.
+		private final List<Row> mounts = new ArrayList<>();
+		// What finding has not taken yet, which is asked off this thread.
+		private List<Runnable> found = new ArrayList<>();
+		private boolean asking;
+		private int reading;
+		// Folders that cannot be read, and places not known yet.
+		private int unread;
+		private int waiting;
+		// How much was read, by a thread for each place searched, and
+		// whether that was too much to go on.
+		private final AtomicInteger read = new AtomicInteger();
+		private boolean cut;
+		private volatile boolean stopped;
+
+		private Walk(@NonNull Finding finding) {
+			this.finding = finding;
+		}
+	}
+
+	private final Context context;
+	private final ProjectHolds holds;
+	private final Handler handler;
+	private final FolderBrowser browser;
+	private final View header;
+	private final View bar;
+	private final View search;
+	private final EditText field;
+
+	private String query = "";
+	private int shown = Reading.PAGE;
+	@Nullable
+	private Walk walk;
+	// To query, or to the one before it until that is answered.
+	@Nullable
+	private Finding.Result result;
+	// Enter was pressed: what query names exactly opens once it is found.
+	private boolean entered;
+	@Nullable
+	private String said;
+
+	/** @param view holds the header, the field and the bar */
+	GoToFile(@NonNull View view, @NonNull ProjectHolds holds,
+			@NonNull Handler handler, @NonNull FolderBrowser browser) {
+		context = view.getContext();
+		this.holds = holds;
+		this.handler = handler;
+		this.browser = browser;
+		header = view.findViewById(R.id.navigation_header);
+		bar = view.findViewById(R.id.navigation_bar);
+		search = view.findViewById(R.id.navigation_search_bar);
+		field = view.findViewById(R.id.navigation_search_field);
+		view.findViewById(R.id.navigation_search).setOnClickListener(v -> {
+			open();
+			SoftKeyboard.show(context, field);
+		});
+		view.findViewById(R.id.navigation_search_close).setOnClickListener(
+				v -> browser.endSearch());
+		field.addTextChangedListener(new TextWatcher() {
+			@Override
+			public void beforeTextChanged(CharSequence s, int start,
+					int count, int after) {
+			}
+
+			@Override
+			public void onTextChanged(CharSequence s, int start, int before,
+					int count) {
+			}
+
+			@Override
+			public void afterTextChanged(Editable s) {
+				type(s.toString());
+			}
+		});
+		// The keyboard's action, and Enter on a hardware one.
+		field.setOnEditorActionListener((v, action, event) -> {
+			entered = true;
+			enter();
+			return true;
+		});
+	}
+
+	boolean isOpen() {
+		return search.getVisibility() == View.VISIBLE;
+	}
+
+	/** Whether more is to come of what is shown. */
+	boolean isSettling() {
+		return walk != null && !query.isEmpty() && settling(walk.stopped,
+				result != null, walk.reading, walk.waiting, walk.found.size());
+	}
+
+	/**
+	 * Whether more is to come: an answer, a folder still read, a place not
+	 * known yet, or what was read since the answer shown, which is not in
+	 * it, and has to be when the place of a rotation is back: that place
+	 * can be further down than the rows of an answer so far.
+	 */
+	static boolean settling(boolean stopped, boolean answered, int reading,
+			int waiting, int unasked) {
+		return !stopped && (!answered || reading > 0 || waiting > 0 ||
+				unasked > 0);
+	}
+
+	/**
+	 * What is found, in place of listing, or null while nothing is
+	 * searched.
+	 */
+	@Nullable
+	Listing found(@NonNull Listing listing) {
+		return result != null && walk != null
+				? new Listing(listing.title(), listing.subtitle(),
+						listing.readOnly(), listing.sortable(), listing.bar(),
+						result.sections(), notice(walk, result))
+				: null;
+	}
+
+	/** What the rows found are marked with, or null. */
+	@Nullable
+	String query() {
+		return result != null ? result.query() : null;
+	}
+
+	/** See {@link de.markusfisch.android.shadereditor.navigation.Item.Place#of}. */
+	@NonNull
+	List<Row> mounts() {
+		return walk != null ? walk.mounts : List.of();
+	}
+
+	@Nullable
+	OpenProject project(@NonNull String key) {
+		return walk != null ? walk.projects.get(key) : null;
+	}
+
+	/** Searches the places the top leads into that are known by now. */
+	void mount() {
+		Walk walk = this.walk;
+		if (walk == null || walk.stopped) {
+			return;
+		}
+		walk.waiting = 0;
+		for (Row mount : browser.places()) {
+			if (mount.enters() == null) {
+				++walk.waiting;
+			} else if (!searches(mount)) {
+				walk.mounts.add(mount);
+				walk.found.add(() -> walk.finding.add(mount));
+				read(walk, mount.enters().key(), null, mount.key() + "/",
+						mount.name() + "/");
+			}
+		}
+	}
+
+	void more() {
+		shown += Reading.PAGE;
+		ask();
+	}
+
+	void stop() {
+		if (walk != null) {
+			walk.stopped = true;
+			browser.refresh();
+		}
+	}
+
+	/** Reads the folders once more, after it was stopped. */
+	void again() {
+		end();
+		begin();
+		ask();
+	}
+
+	/**
+	 * The screen goes: nothing more is read. The keyboard is not put down,
+	 * as {@link #close()} does: with the screen made again it is kept or
+	 * not as {@link #restore} says.
+	 */
+	void destroy() {
+		end();
+	}
+
+	/** Ends the search; return whether there was one. */
+	boolean close() {
+		if (!isOpen()) {
+			return false;
+		}
+		end();
+		query = "";
+		result = null;
+		entered = false;
+		said = null;
+		field.setText("");
+		header.setVisibility(View.VISIBLE);
+		bar.setVisibility(View.VISIBLE);
+		if (browser.list().isShown()) {
+			browser.list().requestFocus();
+		}
+		SoftKeyboard.hide(context, field);
+		search.setVisibility(View.GONE);
+		return true;
+	}
+
+	void save(@NonNull Bundle state) {
+		if (isOpen()) {
+			state.putString(QUERY, field.getText().toString());
+			state.putInt(SHOWN, shown);
+			state.putBoolean(KEYBOARD, SoftKeyboard.isOpen(field));
+		}
+	}
+
+	void restore(@NonNull Bundle state) {
+		String typed = state.getString(QUERY);
+		if (typed == null) {
+			return;
+		}
+		open();
+		field.setText(typed);
+		field.setSelection(typed.length());
+		shown = state.getInt(SHOWN);
+		SoftKeyboard.restore(field, state.getBoolean(KEYBOARD));
+	}
+
+	private void open() {
+		search.setVisibility(View.VISIBLE);
+		field.requestFocus();
+		header.setVisibility(View.GONE);
+		bar.setVisibility(View.GONE);
+	}
+
+	private void type(@NonNull String text) {
+		String typed = Normalizer.normalize(text.trim(), Normalizer.Form.NFC);
+		if (typed.equals(query)) {
+			return;
+		}
+		query = typed;
+		shown = Reading.PAGE;
+		entered = false;
+		if (typed.isEmpty()) {
+			result = null;
+			browser.refresh();
+		} else if (walk == null) {
+			begin();
+		}
+		ask();
+	}
+
+	private void begin() {
+		Level level = browser.level();
+		List<Crumb> path = browser.path(level);
+		walk = new Walk(new Finding(new Finding.Words(
+				context.getString(R.string.nav_search_in,
+						path.get(path.size() - 1).name()),
+				context.getString(R.string.nav_search_folders),
+				context.getString(R.string.nav_show_more),
+				context.getString(R.string.nav_shown_of)), browser.places()));
+		if (level.key() != null) {
+			read(walk, level.key(), level.path(), "", "");
+		} else {
+			++walk.unread;
+		}
+		mount();
+	}
+
+	private void end() {
+		if (walk != null) {
+			walk.stopped = true;
+			for (OpenProject project : walk.projects.values()) {
+				holds.release(project);
+			}
+			walk = null;
+		}
+	}
+
+	private boolean searches(@NonNull Row mount) {
+		for (Row searched : mounts()) {
+			if (searched.key().equals(mount.key())) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	// Collects what is below the folder at in of the folder opened before
+	// with id; key and path as Finding.Root says.
+	private void read(@NonNull Walk walk, @NonNull String id,
+			@Nullable String in, @NonNull String key, @NonNull String path) {
+		++walk.reading;
+		holds.look(id, opened -> {
+			OpenProject project = opened.project();
+			if (walk != this.walk) {
+				if (project != null) {
+					holds.release(project);
+				}
+				return;
+			} else if (project == null) {
+				++walk.unread;
+				--walk.reading;
+				ask();
+				return;
+			}
+			walk.projects.put(id, project);
+			FolderSource.Looks looks = browser.looks(id);
+			Set<String> unsaved = FolderSource.paths(project.unsaved());
+			Set<String> outside = FolderSource.paths(
+					project.conflicts().keySet());
+			Set<String> passes = FolderListing.passes(
+					FolderSource.used(project));
+			FolderSource.LOOKS.execute(() -> {
+				ProjectPath wallpaper = looks.wallpaper();
+				Finding.Root root = new Finding.Root(id, in, key, path,
+						unsaved, outside, passes, wallpaper != null
+								? wallpaper.toString()
+								: null,
+						item -> FolderSource.picture(looks, item));
+				project.walk(in != null ? ProjectPath.parse(in).value() : null,
+						folder -> {
+					handler.post(() -> take(walk, root, folder));
+					return walk.read.addAndGet(folder.items().size()) <= MOST &&
+							!walk.stopped;
+				});
+				handler.post(() -> {
+					--walk.reading;
+					walk.cut = walk.read.get() > MOST;
+					ask();
+				});
+			});
+		});
+	}
+
+	private void take(@NonNull Walk walk, @NonNull Finding.Root root,
+			@NonNull OpenProject.Folder folder) {
+		if (!walk.stopped) {
+			walk.unread += folder.problem() != null ? 1 : 0;
+			walk.found.add(() -> walk.finding.add(root, folder.items()));
+			ask();
+		}
+	}
+
+	// What comes while it is asked is asked when it was answered.
+	private void ask() {
+		Walk walk = this.walk;
+		if (walk == null || walk.asking || query.isEmpty()) {
+			return;
+		}
+		walk.asking = true;
+		String asked = query;
+		int most = shown;
+		List<Runnable> found = walk.found;
+		walk.found = new ArrayList<>();
+		FolderSource.LOOKS.execute(() -> {
+			for (Runnable add : found) {
+				add.run();
+			}
+			Finding.Result answer = walk.finding.find(asked, most);
+			handler.post(() -> {
+				walk.asking = false;
+				boolean newest = asked.equals(query) && most == shown;
+				if (walk == this.walk && newest) {
+					answered(answer);
+				}
+				if (walk == this.walk && (!newest || !walk.found.isEmpty())) {
+					ask();
+				}
+			});
+		});
+	}
+
+	private void answered(@NonNull Finding.Result answer) {
+		boolean other = result == null ||
+				!result.query().equals(answer.query());
+		// The first one after a rotation goes back to where it was.
+		boolean stays = !other || result == null && browser.isRestoring();
+		result = answer;
+		browser.refresh();
+		if (!stays) {
+			browser.toTop();
+		}
+		enter();
+		if (walk != null && (walk.stopped ||
+				walk.reading == 0 && walk.found.isEmpty())) {
+			say(answer.count());
+		}
+	}
+
+	private void enter() {
+		if (entered && result != null && result.exact() != null &&
+				result.query().equals(query)) {
+			browser.tap(result.exact());
+		}
+	}
+
+	// How many there are, when that changed and the folders are read.
+	private void say(int count) {
+		String now = count > 0
+				? context.getString(R.string.a11y_find_matches,
+						String.valueOf(count))
+				: context.getString(R.string.a11y_find_none);
+		if (!now.equals(said)) {
+			said = now;
+			field.announceForAccessibility(now);
+		}
+	}
+
+	@Nullable
+	private Notice notice(@NonNull Walk walk, @NonNull Finding.Result found) {
+		int unread = walk.unread + walk.waiting;
+		String line = unread > 0
+				? context.getResources().getQuantityString(
+						R.plurals.nav_search_unread, unread, unread)
+				: null;
+		if (walk.stopped) {
+			return new Notice(Notice.Kind.SEARCH_STOPPED, line);
+		} else if (walk.reading > 0) {
+			return new Notice(Notice.Kind.SEARCHING, line);
+		} else if (found.count() == 0) {
+			String none = context.getString(R.string.nav_search_none,
+					found.query());
+			line = line != null ? none + "\n" + line : none;
+		}
+		if (walk.cut) {
+			String cut = context.getString(R.string.nav_search_cut);
+			line = line != null ? line + "\n" + cut : cut;
+		}
+		return line != null ? new Notice(Notice.Kind.SEARCHED, line) : null;
+	}
+}

@@ -82,7 +82,7 @@ Each is followed by its reason. They are numbered because the comparison refers 
 6. **What runs and what is edited can both be read without opening anything**, and every mark is an icon with a spoken text, not a colour. Reason: story 6 and 7, UX 9.
 7. **A folder is shown as it is, one level per look.** Its own `README.md` may give it headings, order and lines; nothing is hidden. Nothing is scanned or guessed (SPEC 1, UX 3). What the app knows by itself (what runs, what is unsaved, where the errors are, what was open last) comes from memory and is there at once, before storage answers.
 8. **An action lives on its object.** On a file: long press. On the file in the editor: the toolbar menu. On the list: the drawer. A fixed menu of actions that apply "sometimes" was one of the first attempt's patch sites.
-9. **Back closes the thing on top (keyboard, sheet, filter, drawer) and then leaves the app. It never changes the file.** Unsaved text is always kept, so leaving never asks.
+9. **Back closes the thing on top (keyboard, sheet, search, drawer) and then leaves the app. It never changes the file.** Unsaved text is always kept, so leaving never asks.
 10. **The same thing on every width.** A wide screen keeps the column open; it does not get a different design.
 11. **What is temporary is fenced in.** Database shaders appear as the folder "Shaders" through one list source and one adapter for "what is open". Removing the database later deletes those two and changes no screen.
 
@@ -233,7 +233,7 @@ Why the others lose:
 **The drawer** is 328 dp wide on a phone (the standard maximum is the screen minus 56 dp), under the toolbar as today, with a background dark enough to read on; today's shows the code through it.
 
 ```text
-┌ header ─ path, levels above as buttons │ filter │ menu ──┐   56 dp
+┌ header ─ path, levels above as buttons │ search │ menu ──┐   56 dp
 │          second line: where the folder is                │
 ├ list ────────────────────────────────────────────────────┤
 │  Running                (only in the open folder)        │
@@ -313,16 +313,16 @@ When the storage's session cannot be kept, as on a full disk, the top lists none
 | Tap | an image | A sheet with the image, its size, and **Insert as texture** (`r-23`) |
 | Tap | a file the editor cannot open | Nothing; the row is dimmed and says "cannot be opened here" |
 | Long press | a file or folder row | Its menu (6.6). Also offered to TalkBack as actions of the row and to a keyboard by the menu key |
-| Tap | filter | The header becomes a text field; typing narrows the list shown (6.7) |
+| Tap | the search button, "Go to file" | The header becomes a field, the bar goes, and typing finds files and folders below the folder shown (6.7.1) |
 | Swipe left on the drawer, tap beside it | | Closes it |
-| Back | | Closes, in this order: the keyboard, a sheet or menu, the filter, the drawer. Then leaves the app |
+| Back | | Closes, in this order: the keyboard, a sheet or menu, the search, the drawer. Then leaves the app |
 | Edge swipe from the left | | Opens the drawer where the system leaves the gesture to the app (three-button navigation) |
 
 Transitions: a level change slides the list by its width, in the direction of travel, 200 ms, and is instant when the system's animations are off. The header and the bar do not move. Opening a file closes the drawer; opening a folder does not.
 
 After Android's picker returns a folder, the drawer is open on that folder's root. If it was open before, "Last opened" is on top; if the rule of SPEC 1 finds a shader (a manifest entry or `main.frag`), it is the first row under **Default shader**; otherwise the hint of 6.8 (`r-10`). Nothing runs until a file is tapped (decision D2).
 
-With a hardware keyboard: Ctrl+O opens the drawer with the filter focused, arrows move, Enter opens, Escape closes, Ctrl+S saves, Ctrl+Enter runs. Not drawn.
+With a hardware keyboard: Ctrl+F finds, Ctrl+H replaces and Ctrl+G goes to a name or line in the file; Escape closes Find. Enter in the field of Go to file goes to the path typed (6.7.1). The drawer has no shortcut of its own.
 
 ### 6.4 The sections
 
@@ -340,7 +340,7 @@ With a hardware keyboard: Ctrl+O opens the drawer with the filter focused, arrow
 
 ### 6.5 Every label
 
-Drawer: `ShaderEditor` (the name of the app's storage, not translated) · `Shaders` · `Examples` · `Built in` · `Other places` · `Running` · `Last opened` · `Default shader` · `All files` · `Read-only` · `%d shaders` · `%d items` · `single file` · `Ran here last` · `Show all %d` · `New` · `New shader` · `Open folder` · `Open file` · `Save a copy` · `Filter` (spoken) · `Up` (spoken) · `In %s` · `%1$d of %2$d`.
+Drawer: `ShaderEditor` (the name of the app's storage, not translated) · `Shaders` · `Examples` · `Built in` · `Other places` · `Running` · `Last opened` · `Default shader` · `All files` · `Read-only` · `%d shaders` · `%d items` · `single file` · `Ran here last` · `Show all %d` · `New` · `New shader` · `Open folder` · `Open file` · `Save a copy` · `Go to file` (spoken, and the field's hint) · `Close search` (spoken) · `In %s and its folders` · `Folders` · `Still searching…` · `Stopped searching` · `Up` (spoken) · `In %s` · `%1$d of %2$d`.
 
 Drawer menu: `Refresh` · `Last changed first` · `By name`.
 
@@ -396,11 +396,11 @@ A folder of `Shaders` is always the library's, however it was reached (`Projects
 | No file in the editor | The editor is replaced by "No file open. Create a shader or pick an example." It is not a text field, so nothing can be typed into nowhere. Nothing open is a state of its own, not a shader without a name: the toolbar says **Shaders**, its menu offers New shader, Examples, Settings and the help, and nothing that needs a text (no Save, Save a copy, Delete, Share, Set as wallpaper or Add uniform; Undo and Redo are off). The quality and the extra keys are not shown: there is nothing that runs and no text to insert into. Run and the code button answer "No file open". Where the shaders are files, the editor has no way to make a shader of the database, so nothing typed or saved in any state can turn up later as a file nobody made | `r-19` |
 | An empty folder | "Nothing in this folder" · New | — |
 | A folder where nothing runs | "Nothing here runs yet. Tap a shader to open and run it." | `r-10` |
-| Filter finds nothing | "No name here contains “…”" | — |
+| Go to file finds nothing | "No name or path here contains “…”" | — |
 | The listing takes long | The header, Running and the bar are there at once. Under All files a spinner; after two seconds "Still reading this folder…" and **Stop**. Stop leaves the level usable with what is known | `r-18` |
 | The listing fails | The reason in one line and **Try again** | — |
 | Access to the folder is lost | "ShaderEditor can no longer open this folder. …" · Choose folder again · Save a copy · Remove from list. Files with unsaved text stay listed and editable | `r-17` |
-| A very large folder | Rows arrive in pages of 200 with "Show more"; the filter works on what has arrived and says "%1$d of %2$d" | `r-08`, `r-09` |
+| A very large folder | Rows arrive in pages of 200 with "Show more" and "%1$d of %2$d". What Go to file finds comes in the same pages | `r-08`, `r-09` |
 | A file over the editor's limit (16 MB, EDITOR D7) | Dimmed, with its size; needs the size from the listing, not a read | — |
 | No thumbnail | The file icon | — |
 | The provider gives no path | Second line: the provider's name and the folder's name only | — |
@@ -408,7 +408,18 @@ A folder of `Shaders` is always the library's, however it was reached (`Projects
 | Read-only folder | Lock in the header; one sentence and Save a copy; New is replaced by Save a copy; the row menu has no Rename or Delete | `r-15` |
 | A conflict | A bar in the file itself with the three actions of UX 5 (section 12); the row carries the mark | `r-16` |
 
-The filter searches names only, in the list that is shown. It does not walk into folders; that would be the scan principle 7 excludes. A search through subfolders can be added later as an explicit, cancellable action.
+#### 6.7.1 Go to file
+
+A search button in the header of every level, beside ⋮, puts a field in the header's place. What is typed is looked for in the paths of everything below the folder shown, from that folder, ignoring case: `noise` and `lib/no` both find `lib/noise.glsl`. It is the drawer's own list that shows the result (`FolderBrowser`), with the rows the drawer has: files under "In Shaders and its folders", then "Folders", each with those first that are named so, then the nearest, then by path (`Finding`). The path is a row's second line, whole, with the match marked.
+
+- **A tap** goes to the folder the file is in, which ends the search, and does there what a tap on its row does. A folder goes in. The rows have no menu.
+- **Enter** goes to the path typed when exactly one file or folder has it, in this case of letters, and else to nothing. While the folders are still read it waits for that path, until another key.
+- **At the top**, what its rows lead into is searched: the app's storage, `Shaders` through the library, so that a file of it is found once, and the Examples. Other places are elsewhere.
+- **Nothing is read before something is typed.** Then the folders are read once, the nearest first, off the main thread and beside the reading of the list; every key only asks what was collected (`GoToFile`, `OpenProject.walk`). Results show as they come, with "Still searching…" and **Stop** under them, which keeps what was found and offers **Try again**. Folders that could not be read are counted there. After 50,000 files and folders no other folder is read, and "Too many files: only the nearest were searched" says so: 90,000 ended the app on a heap of 48 MB. Names that start with a dot are left out.
+- **Back** ends the search, and the list is where it was. So does closing the drawer or going to another level. A rotation keeps the field, its text, whether the keyboard is open and the place in the results, and reads the folders again.
+- TalkBack says the number of results when the folders are read and it changed.
+
+This is no index and nothing it found is kept: principle 7 excludes a scan nobody asked for, not this one.
 
 ### 6.8 Every screen and state
 
