@@ -344,6 +344,8 @@ public class MainActivity extends AppCompatActivity {
 			// The bar telling the first of them, while it may be up.
 			@Nullable
 			private Snackbar warningBar;
+			// The warning it tells; the bar goes when it is not reported.
+			private ProjectDiagnostic barWarning;
 			// The first error of the last result. While a number is tuned
 			// the code is hidden and every step is built again: the same
 			// error is not shown again then.
@@ -417,21 +419,30 @@ public class MainActivity extends AppCompatActivity {
 								break;
 							}
 						}
-					} else if (!infoLog.equals(shownWarnings)) {
-						shownWarnings = infoLog;
+					} else {
 						// One that no longer holds goes at once, as when
 						// the permission was allowed while the app was
 						// away: hidden, it is not animated out over the
 						// picture that runs now.
-						if (warningBar != null) {
+						if (warningBar != null &&
+								!infoLog.contains(barWarning)) {
 							warningBar.getView().setVisibility(View.GONE);
 							warningBar.dismiss();
 							warningBar = null;
 						}
-						if (!infoLog.isEmpty()) {
+						ProjectDiagnostic tell =
+								ProjectDiagnostic.firstToTell(infoLog,
+										shownWarnings,
+										editorFragment::showsErrorMessage);
+						shownWarnings = infoLog;
+						if (tell != null) {
+							if (warningBar != null) {
+								warningBar.dismiss();
+							}
+							barWarning = tell;
 							warningBar = showError(getString(
 									R.string.warning_message,
-									infoLog.get(0).toString()));
+									tell.toString()));
 						}
 					}
 				});
