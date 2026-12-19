@@ -24,6 +24,10 @@ public final class UniformWarnings {
 	// The fix for a sampler without a provider in a project file.
 	static final String ADD_INPUT =
 			"attach an image to it with #pragma se input \"path\"";
+	// In an included file, which may hold no directive (SPEC 3.1).
+	private static final String MOVE_AND_ADD_INPUT =
+			"move its declaration to %s and " +
+					"attach an image there with #pragma se input \"path\"";
 	private static final String PROVIDES = "Nothing provides ";
 	private static final String BLACK = ", so it reads black";
 	private static final Pattern NAME = Pattern.compile("[A-Za-z_]\\w*");
@@ -50,12 +54,30 @@ public final class UniformWarnings {
 			@Nullable SourceMap sourceMap) {
 		var warnings = new ArrayList<ProjectDiagnostic>();
 		for (var finding : find(reflected, UniformTable.BUILTINS, provided)) {
+			int line = declarationLine(code, finding.name());
 			warnings.add(locate(
-					message(finding, UniformTable.BUILTINS, textureFix),
-					declarationLine(code, finding.name()),
+					message(finding, UniformTable.BUILTINS,
+							textureFix.equals(ADD_INPUT)
+									? inputFix(line, sourceMap)
+									: textureFix),
+					line,
 					sourceMap));
 		}
 		return warnings;
+	}
+
+	@NonNull
+	private static String inputFix(int line, @Nullable SourceMap sourceMap) {
+		var at = sourceMap != null ? sourceMap.locate(line) : null;
+		if (at == null || at.includedFrom() == null) {
+			return ADD_INPUT;
+		}
+		while (at.includedFrom() != null) {
+			at = at.includedFrom();
+		}
+		// message() formats it once more.
+		return String.format(Locale.ROOT, MOVE_AND_ADD_INPUT,
+				at.file().getFileName().replace("%", "%%"));
 	}
 
 	// The active uniforms, once per declared name and in name order, that

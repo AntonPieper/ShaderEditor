@@ -240,11 +240,32 @@ public class UniformWarningsTest {
 						"// inputs\nuniform sampler2D photo;\nvoid main() {}\n",
 				sourceMap);
 		assertEquals(2, warnings.size());
+		// An included file may hold no directive: no Add input either.
 		assertEquals("lib/inputs.glsl:2: Nothing provides photo, so it reads " +
-						"black; attach an image to it with #pragma se input \"path\"",
+						"black; move its declaration to main.frag and " +
+						"attach an image there with #pragma se input \"path\"",
 				warnings.get(0).toString());
+		assertNull(UniformWarnings.unattached(warnings.get(0).message()));
 		assertEquals("Nothing provides tmie, so it reads zero; did you mean time?",
 				warnings.get(1).toString());
+	}
+
+	@Test
+	public void theShaderThatTakesTheInputMayHaveAPercentInItsName() {
+		var main = ProjectPath.parse("100%s.frag").value();
+		var middle = ProjectPath.parse("a.glsl").value();
+		var sourceMap = new SourceMap(List.of(new SourceLocation(
+				ProjectPath.parse("b.glsl").value(), 1,
+				new SourceLocation(middle, 4,
+						new SourceLocation(main, 2, null)))));
+		var warnings = UniformWarnings.check(
+				List.of(uniform("photo", GLES20.GL_SAMPLER_2D)), Set.of(),
+				UniformWarnings.ADD_INPUT, "uniform sampler2D photo;\n",
+				sourceMap);
+		assertEquals("Nothing provides photo, so it reads black; move its " +
+						"declaration to 100%s.frag and attach an image " +
+						"there with #pragma se input \"path\"",
+				warnings.get(0).message());
 	}
 
 	@Test
