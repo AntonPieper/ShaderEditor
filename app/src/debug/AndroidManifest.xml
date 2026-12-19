@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-	<application>
+	<!-- Only to open a shader by its link through the Shadertoy.com
+		API, which is a project-mode feature: it moves to the main
+		manifest with project mode. -->
+	<uses-permission android:name="android.permission.INTERNET"/>
+	<!-- Plain HTTP to this device or the emulator's host only, for a
+		server of recorded API answers: see tools/shadertoy-fixtures. -->
+	<application android:networkSecurityConfig="@xml/local_http">
 		<!-- A shader from ShaderToy as JSON, which becomes a folder of
 			the library: files are shaders only where project mode is
 			on. What the file is, is told from its content. -->
@@ -19,6 +25,18 @@
 				<category android:name="android.intent.category.DEFAULT"/>
 				<data android:mimeType="application/json"/>
 				<data android:mimeType="text/json"/>
+			</intent-filter>
+			<!-- A link to a shader on ShaderToy, opened through the API
+				as a folder of the library. Not a verified app link:
+				"Open with" offers the app. -->
+			<intent-filter android:autoVerify="false">
+				<action android:name="android.intent.action.VIEW"/>
+				<category android:name="android.intent.category.DEFAULT"/>
+				<category android:name="android.intent.category.BROWSABLE"/>
+				<data android:scheme="https"/>
+				<data android:host="www.shadertoy.com"/>
+				<data android:host="shadertoy.com"/>
+				<data android:pathPrefix="/view/"/>
 			</intent-filter>
 		</activity>
 		<!-- Development harness; remove it when the project UI lands. -->

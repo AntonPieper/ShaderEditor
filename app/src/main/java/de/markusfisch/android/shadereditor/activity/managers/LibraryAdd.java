@@ -181,13 +181,24 @@ public final class LibraryAdd {
 
 	/**
 	 * Make a folder of the shader that text is in ShaderToy's JSON,
-	 * see {@link #importShaderToy(String, String, Callback)}, and show
-	 * its running shader. What was not carried over is listed in a
-	 * dialog; a text that is no shader makes nothing, and why is told.
+	 * see {@link #importShaderToy(String, Map, boolean, String, Callback)},
+	 * and show its running shader. What was not carried over is listed
+	 * in a dialog; a text that is no shader makes nothing, and why is
+	 * told.
 	 */
 	public void importShaderToy(@NonNull String text) {
+		importShaderToy(text, Map.of(), false);
+	}
+
+	/**
+	 * As {@link #importShaderToy(String)}, with the preset pictures
+	 * media by their sources in the folder; api tells it came through
+	 * the API.
+	 */
+	public void importShaderToy(@NonNull String text,
+			@NonNull Map<String, byte[]> media, boolean api) {
 		++asking;
-		importShaderToy(text,
+		importShaderToy(text, media, api,
 				context.getString(R.string.shadertoy_untitled), made -> {
 					--asking;
 					if (made.path() == null) {
@@ -371,16 +382,22 @@ public final class LibraryAdd {
 	 * @param untitled the name of the folder of a shader without a title
 	 */
 	private void importShaderToy(@NonNull String text,
+			@NonNull Map<String, byte[]> media, boolean api,
 			@NonNull String untitled, @NonNull Callback<Imported> done) {
 		projects.onLibrary((library, relocation) -> {
 			ShaderToyProject.Converted converted =
-					ShaderToyProject.ofJson(text);
+					ShaderToyProject.ofJson(text, media.keySet(), api);
 			if (converted.refusal() != null) {
 				return new Imported(null, converted.name(), List.of(),
 						converted.refusal());
 			}
+			Map<String, byte[]> files = new HashMap<>();
+			for (Map.Entry<String, byte[]> medium : media.entrySet()) {
+				files.put(ShaderToyProject.file(medium.getKey()),
+						medium.getValue());
+			}
 			Library.Created created = library.addFolder(
-					converted.name(), untitled, converted.files(),
+					converted.name(), untitled, converted.files(), files,
 					ShaderToyProject.ENTRY, relocation);
 			return new Imported(created.path(), converted.name(),
 					converted.warnings(), created.problem());

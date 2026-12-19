@@ -74,6 +74,8 @@ public class MainMenuManager {
 
 		/** Move every shader of the database into a new library. */
 		void onMoveLibraryAgain();
+
+		void onOpenShaderToy();
 	}
 
 	@NonNull
@@ -126,6 +128,12 @@ public class MainMenuManager {
 		setClickListener(R.id.run_this_file, shaderActions::onRunThisFile);
 		setClickListener(R.id.add_uniform, navigationActions::onAddUniform);
 		setClickListener(R.id.load_sample, navigationActions::onLoadSample);
+		setClickListener(R.id.open_shadertoy,
+				navigationActions::onOpenShaderToy);
+		view.findViewById(R.id.open_shadertoy).setVisibility(
+				activity.getResources().getBoolean(R.bool.project_mode)
+						? View.VISIBLE
+						: View.GONE);
 		setClickListener(R.id.settings, navigationActions::onShowSettings);
 		setClickListener(R.id.faq, navigationActions::onShowFaq);
 		setClickListener(R.id.move_library_again,

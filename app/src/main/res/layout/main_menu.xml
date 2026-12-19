@@ -146,6 +146,14 @@
 			android:text="@string/load_sample"
 			app:icon="@drawable/ic_book_2" />
 
+		<Button
+			android:id="@+id/open_shadertoy"
+			style="@style/MenuItem"
+			android:layout_width="match_parent"
+			android:layout_height="@dimen/menu_item_height"
+			android:text="@string/shadertoy_open"
+			app:icon="@drawable/ic_folder_open" />
+
 		<com.google.android.material.divider.MaterialDivider
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"

@@ -448,13 +448,15 @@ public final class Library {
 	}
 
 	/**
-	 * A folder of texts, by their paths in it: a shader of several files
-	 * made elsewhere, such as one imported from ShaderToy. Named as by
-	 * {@link #create}, so nothing is written over. A folder that cannot be
-	 * written whole is removed again. Returns the path of entry in it.
+	 * A folder of texts and other files, by their paths in it: a shader
+	 * of several files made elsewhere, such as one imported from
+	 * ShaderToy with its pictures. Named as by {@link #create}, so
+	 * nothing is written over. A folder that cannot be written whole is
+	 * removed again. Returns the path of entry in it.
 	 */
 	public Created addFolder(String title, String untitled,
-			Map<String, String> texts, String entry, Relocation relocation) {
+			Map<String, String> texts, Map<String, byte[]> data, String entry,
+			Relocation relocation) {
 		String barrier = enter(relocation);
 		if (barrier != null) {
 			return new Created(null, barrier);
@@ -469,21 +471,26 @@ public final class Library {
 		}
 		String folder = new Naming(names).unused(
 				Naming.stem(title, untitled), "");
-		Map<ProjectPath, ProjectPath> places = new LinkedHashMap<>();
-		Map<ProjectPath, String> placed = new LinkedHashMap<>();
+		Map<String, byte[]> all = new LinkedHashMap<>();
 		for (Map.Entry<String, String> text : texts.entrySet()) {
-			String path = folder + "/" + text.getKey();
+			all.put(text.getKey(), text.getValue().getBytes(
+					StandardCharsets.UTF_8));
+		}
+		all.putAll(data);
+		Map<ProjectPath, ProjectPath> places = new LinkedHashMap<>();
+		Map<ProjectPath, byte[]> placed = new LinkedHashMap<>();
+		for (Map.Entry<String, byte[]> file : all.entrySet()) {
+			String path = folder + "/" + file.getKey();
 			ProjectParseResult<ProjectPath> place = ProjectPath.parse(path);
 			if (!place.isSuccess() || !place.value().toString().equals(path)) {
 				return new Created(null, path + " is not a path of a file");
 			}
 			places.put(place.value(), place.value());
-			placed.put(place.value(), text.getValue());
+			placed.put(place.value(), file.getValue());
 		}
 		Copy copy = copy(places);
-		for (Map.Entry<ProjectPath, String> text : placed.entrySet()) {
-			if (copy.write(text.getKey(), text.getValue().getBytes(
-					StandardCharsets.UTF_8), null)
+		for (Map.Entry<ProjectPath, byte[]> text : placed.entrySet()) {
+			if (copy.write(text.getKey(), text.getValue(), null)
 					instanceof ProjectStore.Refused refused) {
 				String left = copy.undo();
 				return new Created(null, text.getKey() +

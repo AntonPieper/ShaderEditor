@@ -1,8 +1,11 @@
 <data-extraction-rules>
 	<cloud-backup>
 		<include domain="root" path="."/>
+		<!-- The user's Shadertoy API key stays on this device. -->
+		<exclude domain="root" path="shared_prefs/shadertoy.xml"/>
 	</cloud-backup>
 	<device-transfer>
 		<include domain="root" path="."/>
+		<exclude domain="root" path="shared_prefs/shadertoy.xml"/>
 	</device-transfer>
 </data-extraction-rules>

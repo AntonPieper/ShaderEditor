@@ -10,6 +10,7 @@ import org.junit.Test;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 
 import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyProject.Converted;
 import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyShader.Input;
@@ -137,6 +138,40 @@ public class ShaderToyProjectTest {
 				"- [cubeA.glsl](cubeA.glsl) Kept from ShaderToy, not run\n"));
 		assertTrue(readme, readme.endsWith("\n## Not carried over\n- " +
 				String.join("\n- ", media.warnings()) + "\n"));
+	}
+
+	// A preset picture fetched through the API is read from the folder
+	// as ShaderToy read it, and the README names where it came from.
+	@Test
+	public void aFetchedPictureIsReadFromTheFolder() {
+		Converted converted = ShaderToyProject.ofJson(
+				Fixtures.text("media.json"), Set.of("/media/a/wood.jpg"),
+				true);
+		assertTrue(converted.files().get("bufferC.frag").contains(
+				"// iChannel1: a texture of ShaderToy, fetched into this " +
+						"folder.\n" +
+						"// ShaderToy read it upside down; the app reads a " +
+						"picture upright.\n" +
+						"#pragma se input \"media/wood.jpg\" filter=nearest\n" +
+						"uniform sampler2D iChannel1;\n"));
+		// The one not fetched reads black, as after an import.
+		assertTrue(converted.files().get("main.frag").contains(
+				"// #pragma se input \"channel0.png\""));
+		List<String> warnings = converted.warnings();
+		assertTrue(warnings.toString(), warnings.stream().noneMatch(
+				w -> w.contains("wood.jpg")));
+		assertTrue(warnings.toString(), warnings.stream().anyMatch(
+				w -> w.contains("stone.jpg")));
+		String readme = converted.files().get("README.md");
+		assertTrue(readme, readme.contains("By the tests on ShaderToy: " +
+				"https://www.shadertoy.com/view/fixture4\n\n" +
+				"Opened through the Shadertoy.com API.\n\n"));
+		assertTrue(readme, readme.contains("- [media/wood.jpg]" +
+				"(media/wood.jpg) Picture from ShaderToy: " +
+				"https://www.shadertoy.com/media/a/wood.jpg\n"));
+		assertFalse(readme, ShaderToyProject.ofJson(
+				Fixtures.text("media.json")).files().get("README.md")
+				.contains("Shadertoy.com API"));
 	}
 
 	// The licence an author put at the top of the code is what the

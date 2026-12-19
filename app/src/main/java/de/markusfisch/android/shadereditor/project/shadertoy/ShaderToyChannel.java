@@ -35,6 +35,20 @@ record ShaderToyChannel(int number, String sampler, String lines,
 				null);
 	}
 
+	/** A channel that reads the preset picture in file. */
+	static ShaderToyChannel texture(int number, Input input, String file) {
+		String name = "iChannel" + number;
+		return new ShaderToyChannel(number, "sampler2D",
+				"// " + name + ": a texture of ShaderToy, fetched into " +
+						"this folder.\n" + (input.upright()
+						? ""
+						: "// ShaderToy read it upside down; the app " +
+						"reads a picture upright.\n") +
+						"#pragma se input \"" + file + "\"" + attach(input) +
+						"\nuniform sampler2D " + name + ";\n",
+				null);
+	}
+
 	/** A channel that read something the project does not have. */
 	static ShaderToyChannel missing(int number, Input input) {
 		String name = "iChannel" + number;
@@ -50,10 +64,7 @@ record ShaderToyChannel(int number, String sampler, String lines,
 				what = "a texture of ShaderToy" + source;
 				why = "which is not part of the shader. It reads black " +
 						"until you attach a picture; the file says how.";
-				attach = (input.filter().equals("mipmap")
-						? " mipmap=linear"
-						: smooth(input) ? "" : " filter=nearest") +
-						wrap(input);
+				attach = attach(input);
 				break;
 			case "cubemap":
 				sampler = "samplerCube";
@@ -166,6 +177,13 @@ record ShaderToyChannel(int number, String sampler, String lines,
 	private static boolean smooth(Input input) {
 		return input.filter().equals("linear") ||
 				input.filter().equals("mipmap");
+	}
+
+	// What an input line of a picture says of how it is read.
+	private static String attach(Input input) {
+		return (input.filter().equals("mipmap")
+				? " mipmap=linear"
+				: smooth(input) ? "" : " filter=nearest") + wrap(input);
 	}
 
 	private static String wrap(Input input) {

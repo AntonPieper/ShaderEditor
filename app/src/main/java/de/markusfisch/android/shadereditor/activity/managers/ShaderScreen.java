@@ -82,6 +82,9 @@ public interface ShaderScreen {
 	// Only offered where the shaders are files.
 	void moveLibraryAgain();
 
+	// Only offered where the shaders are files.
+	void openShaderToy();
+
 	void run();
 
 	void toggleCode();

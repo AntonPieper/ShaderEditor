@@ -39,7 +39,7 @@ public class ShaderToyReadmeTest {
 				"- one\n" +
 				"- two\n",
 				ShaderToyReadme.text(shader(" Ink\nDrop ", "someone",
-						"4cVSRw"), files, true, null, List.of("one", "two")));
+						"4cVSRw"), files, true, null, false, List.of("one", "two")));
 	}
 
 	// Nothing is made up: no name, no author, and no link from an id
@@ -50,15 +50,15 @@ public class ShaderToyReadmeTest {
 		String rest = DEFAULT + "## Files\n- [main.frag](main.frag) Image\n";
 		assertEquals("# A shader from ShaderToy\n\n" + rest,
 				ShaderToyReadme.text(shader(null, null, null), files, false,
-						null, List.of()));
+						null, false, List.of()));
 		assertEquals("# A shader from ShaderToy\n\n" +
 				"From ShaderToy: https://www.shadertoy.com/view/Xs2\n\n" +
 				rest,
 				ShaderToyReadme.text(shader(" ", null, "Xs2"), files, false,
-						null, List.of()));
+						null, false, List.of()));
 		assertEquals("# N\n\nBy a b on ShaderToy\n\n" + rest,
 				ShaderToyReadme.text(shader("N", "a\tb",
-						"x/../../evil?"), files, false, null, List.of()));
+						"x/../../evil?"), files, false, null, false, List.of()));
 	}
 
 	// An author states a licence in the comment the code begins with:
@@ -88,7 +88,7 @@ public class ShaderToyReadmeTest {
 						Map.of("main.frag", "Image"), false,
 						ShaderToyReadme.licence(
 								"/* CC0: do what you like\n   with it */\n" +
-										"void mainImage() {}"), List.of()));
+										"void mainImage() {}"), false, List.of()));
 		// A comment that says nothing of a licence, a licence further
 		// down, and no comment at all.
 		assertNull(ShaderToyReadme.licence(

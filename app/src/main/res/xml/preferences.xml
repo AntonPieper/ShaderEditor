@@ -199,5 +199,12 @@
 			android:summary="@string/export_tabs_summary"
 			android:checked="false"
 			android:defaultValue="false"/>
+		<EditTextPreference
+			app:iconSpaceReserved="false"
+			android:key="shadertoy_api_key"
+			android:title="@string/shadertoy_api_key"
+			android:summary="@string/shadertoy_api_key_summary"
+			android:dialogMessage="@string/shadertoy_api_key_summary"
+			android:persistent="false"/>
 	</PreferenceCategory>
 </PreferenceScreen>

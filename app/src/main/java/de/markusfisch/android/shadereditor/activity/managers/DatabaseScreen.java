@@ -180,6 +180,10 @@ public final class DatabaseScreen implements ShaderScreen {
 	}
 
 	@Override
+	public void openShaderToy() {
+	}
+
+	@Override
 	public void run() {
 		host.runText(open, shaderManager.previewShaderLauncher);
 	}
