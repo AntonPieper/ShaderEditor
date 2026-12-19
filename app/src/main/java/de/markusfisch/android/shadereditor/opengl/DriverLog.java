@@ -17,6 +17,10 @@ import de.markusfisch.android.shadereditor.project.SourceMap;
 // Turns a driver's info log into diagnostics, one per line. A line whose
 // location cannot be read or mapped keeps its raw text as the message.
 final class DriverLog {
+	// More than anyone scrolls through. A long file can fail with one
+	// error per line, and tens of thousands do not fit a small heap.
+	static final int MAX_DIAGNOSTICS = 200;
+
 	// "ERROR: 0:12: 'foo' : undeclared identifier", as most Android
 	// drivers write it; severity is the word in front. Only a word may
 	// stand there: in Mesa's "0:5(1): preprocessor error: #error see
@@ -61,17 +65,40 @@ final class DriverLog {
 	static List<ProjectDiagnostic> parse(
 			@NonNull String infoLog,
 			@Nullable SourceMap sourceMap) {
-		String[] lines = infoLog.split("\n");
-		List<ProjectDiagnostic> diagnostics = new ArrayList<>(lines.length);
-		for (String line : lines) {
-			if (!SUMMARY.matcher(line).matches()) {
-				diagnostics.add(parseLine(line, sourceMap));
-			}
-		}
+		List<ProjectDiagnostic> diagnostics = parse(infoLog, sourceMap, false);
 		// A log that is only the summary still says the build failed.
-		if (diagnostics.isEmpty()) {
-			for (String line : lines) {
-				diagnostics.add(parseLine(line, sourceMap));
+		return diagnostics.isEmpty()
+				? parse(infoLog, sourceMap, true)
+				: diagnostics;
+	}
+
+	// The first MAX_DIAGNOSTICS, and the first error if only warnings are
+	// among them. Takes the lines String.split() would give, one by one.
+	@NonNull
+	private static List<ProjectDiagnostic> parse(
+			@NonNull String infoLog,
+			@Nullable SourceMap sourceMap,
+			boolean withSummary) {
+		List<ProjectDiagnostic> diagnostics = new ArrayList<>();
+		int last = infoLog.length() - 1;
+		while (last >= 0 && infoLog.charAt(last) == '\n') {
+			--last;
+		}
+		boolean failed = false;
+		int start = 0;
+		while ((start <= last || (infoLog.isEmpty() && start == 0)) &&
+				(!failed || diagnostics.size() < MAX_DIAGNOSTICS)) {
+			int end = infoLog.indexOf('\n', start);
+			String line = infoLog.substring(start,
+					end < 0 ? infoLog.length() : end);
+			start += line.length() + 1;
+			if (!withSummary && SUMMARY.matcher(line).matches()) {
+				continue;
+			}
+			ProjectDiagnostic diagnostic = parseLine(line, sourceMap);
+			failed |= diagnostic.severity() == Severity.ERROR;
+			if (failed || diagnostics.size() < MAX_DIAGNOSTICS) {
+				diagnostics.add(diagnostic);
 			}
 		}
 		return diagnostics;
