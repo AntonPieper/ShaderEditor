@@ -51,14 +51,15 @@ public final class RenameDialog {
 
 	public static void show(@NonNull Context context, @NonNull String name,
 			@NonNull Listener listener) {
-		show(context, R.string.rename_shader, name, null, null, null,
-				listener);
+		show(context, R.string.rename_shader, R.string.nav_rename, name, null,
+				null, null, listener);
 	}
 
 	/**
-	 * Ask under title, with message above the field when not null; a
-	 * name checker refuses cannot be confirmed, and the field says why.
-	 * Of a name with an extension, the part before it is selected.
+	 * Ask under title, confirmed by confirm, with message above the field
+	 * when not null; a name checker refuses cannot be confirmed, and the
+	 * field says why. Of a name with an extension, the part before it is
+	 * selected.
 	 * With a checker the dialog stays open after Rename until the
 	 * returned {@link Shown} is dismissed, so that a name the storage
 	 * refuses can be told under the field. Under the field, also is a
@@ -66,8 +67,9 @@ public final class RenameDialog {
 	 */
 	@NonNull
 	public static Shown show(@NonNull Context context, @StringRes int title,
-			@NonNull String name, @Nullable Checker checker,
-			@Nullable CharSequence message, @Nullable CharSequence also,
+			@StringRes int confirm, @NonNull String name,
+			@Nullable Checker checker, @Nullable CharSequence message,
+			@Nullable CharSequence also,
 			@NonNull Listener listener) {
 		View view = LayoutInflater.from(context).inflate(
 				R.layout.dialog_rename_shader, null);
@@ -91,7 +93,7 @@ public final class RenameDialog {
 				.setTitle(title)
 				.setMessage(message)
 				.setView(view)
-				.setPositiveButton(R.string.nav_rename, (d, which) -> {
+				.setPositiveButton(confirm, (d, which) -> {
 					SoftKeyboard.hide(context, nameView);
 					listener.onRename(nameView.getText().toString());
 				})

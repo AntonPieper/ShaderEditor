@@ -50,6 +50,9 @@ final class NewFile {
 			boolean folder, boolean library) {
 	}
 
+	/** What the library's root keeps for itself. */
+	static final List<String> LIBRARY_NAMES = List.of("textures", "presets");
+
 	// The one of the screen in front, and what was made, or why not,
 	// while there was none.
 	@Nullable
@@ -360,8 +363,7 @@ final class NewFile {
 		}
 		// The library keeps the names of the folders its shaders share.
 		if (in == null && holds.projects().isLibrary(key)) {
-			names.add("textures");
-			names.add("presets");
+			names.addAll(LIBRARY_NAMES);
 		}
 		// Unsaved text of a file that is gone still has its name.
 		String prefix = in != null ? in + "/" : "";

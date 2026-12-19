@@ -10,6 +10,18 @@
 		android:layout_width="match_parent"
 		android:layout_height="24dp" />
 
+	<!-- The name of the file that is moved, only then -->
+	<TextView
+		android:id="@+id/chooser_moving"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:ellipsize="middle"
+		android:maxLines="1"
+		android:paddingHorizontal="16dp"
+		android:textAppearance="?attr/textAppearanceTitleMedium"
+		android:textColor="?attr/colorOnSurface"
+		android:visibility="gone" />
+
 	<LinearLayout
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
@@ -18,16 +30,18 @@
 		android:orientation="horizontal"
 		android:paddingHorizontal="4dp">
 
+		<include layout="@layout/navigation_path" />
+
+		<!-- Only in a folder where one can be made -->
 		<ImageButton
-			android:id="@+id/chooser_close"
+			android:id="@+id/chooser_new_folder"
 			android:layout_width="@dimen/se_tap_target"
 			android:layout_height="@dimen/se_tap_target"
 			android:background="?attr/selectableItemBackgroundBorderless"
-			android:contentDescription="@android:string/cancel"
-			android:src="@drawable/ic_close"
+			android:contentDescription="@string/nav_new_folder_here"
+			android:src="@drawable/ic_new_folder"
+			android:visibility="gone"
 			app:tint="?attr/colorOnSurface" />
-
-		<include layout="@layout/navigation_path" />
 	</LinearLayout>
 
 	<View
