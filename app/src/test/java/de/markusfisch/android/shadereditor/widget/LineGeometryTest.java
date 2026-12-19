@@ -109,6 +109,24 @@ public class LineGeometryTest {
 	}
 
 	@Test
+	public void aJumpLeavesAWholeLineAndPutsAnyOtherAThirdDown() {
+		LineGeometry lines = lines(20);
+		// 10 lines visible, from 0 to 200, scrolled to 400.
+		assertEquals(400, lines.landing(400, 20, 0, 200));
+		assertEquals(400, lines.landing(400, 29, 0, 200));
+		// Below, above, or cut by an edge: a third (66.7) of the space above.
+		assertEquals(1000 - 67, lines.landing(400, 50, 0, 200));
+		assertEquals(200 - 67, lines.landing(400, 10, 0, 200));
+		assertEquals(600 - 67, lines.landing(400, 30, 0, 200));
+		assertEquals(380 - 67, lines.landing(400, 19, 0, 200));
+		// Insets: the band is from 8 to 160, a third of 152 is 50.7.
+		assertEquals(1000 - 8 - 51, lines.landing(400, 50, 8, 160));
+		// Cut by the inset: the line goes down.
+		assertEquals(400 - 8 - 51, lines.landing(400, 20, 8, 160));
+		assertEquals(400, lines.landing(400, 21, 8, 160));
+	}
+
+	@Test
 	public void scrollsNoFurtherThanTheLastLineAtTheBottom() {
 		LineGeometry lines = lines(20);
 		// 30 lines of 20 in a view of 400, 8 above and 8 below them.

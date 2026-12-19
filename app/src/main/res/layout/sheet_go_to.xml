@@ -9,6 +9,7 @@ file and of the files it includes. -->
 	android:orientation="vertical">
 
 	<com.google.android.material.bottomsheet.BottomSheetDragHandleView
+		android:id="@+id/go_to_handle"
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content" />
 
