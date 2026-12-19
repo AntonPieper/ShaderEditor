@@ -164,6 +164,10 @@ final class WordUses {
 	// Shows the sheet again once asking is shown, or null.
 	@Nullable
 	private Runnable back;
+	// What a rotation kept, until its sheet shows again: another rotation
+	// may come before the file is shown.
+	@Nullable
+	private Kept pending;
 
 	WordUses(@NonNull View view, @NonNull Host host) {
 		this.view = view;
@@ -180,6 +184,9 @@ final class WordUses {
 	// For restore after a rotation; null when none is shown.
 	@Nullable
 	Object kept() {
+		if (pending != null) {
+			return pending;
+		}
 		return sheet != null && sheet.isShowing() && asking != null
 				? new Kept(word, left, declared, at, keyboard, regions,
 				asking, sheet.state())
@@ -189,6 +196,7 @@ final class WordUses {
 	// The screen goes, after kept(): a sheet left showing would hold it.
 	void close() {
 		++asked;
+		pending = null;
 		if (sheet != null) {
 			sheet.close();
 		}
@@ -206,7 +214,12 @@ final class WordUses {
 	void restore(@Nullable Object kept) {
 		if (kept instanceof Kept k) {
 			asking = k.asking();
+			pending = k;
 			back = () -> {
+				if (pending != k) {
+					// Asked anew, or gone with the screen.
+					return;
+				}
 				show(k.word(), k.declared(), k.at(), k.keyboard(), false,
 						k.left(), k.regions());
 				sheet.restore(k.sheet());
@@ -228,6 +241,7 @@ final class WordUses {
 		asking = host.document();
 		found = null;
 		back = null;
+		pending = null;
 		UsesSheet shown = new UsesSheet(view.getContext(),
 				ShaderEditorApp.preferences.getFont(), new UsesSheet.Actions() {
 			@Override
