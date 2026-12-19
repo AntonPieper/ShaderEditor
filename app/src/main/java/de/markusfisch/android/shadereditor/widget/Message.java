@@ -110,7 +110,11 @@ public final class Message {
 
 	@NonNull
 	private static View root(@NonNull Activity activity) {
-		View root = activity.findViewById(R.id.main_coordinator);
+		// The open drawer lies over the screen, the message over both.
+		View bar = activity.findViewById(R.id.navigation_bar);
+		View root = activity.findViewById(bar != null && bar.isShown()
+				? android.R.id.content
+				: R.id.main_coordinator);
 		if (root == null) {
 			root = activity.findViewById(R.id.content_frame);
 		}
