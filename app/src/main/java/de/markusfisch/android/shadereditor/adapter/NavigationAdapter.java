@@ -2,7 +2,6 @@ package de.markusfisch.android.shadereditor.adapter;
 
 import static androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_CLICK;
 
-import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.util.LruCache;
@@ -121,11 +120,21 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	 */
 	public void setItems(@NonNull List<Item> items, boolean empty,
 			Notice notice) {
+		// Only the notice is another: its row stays where it is, and so
+		// does a screen reader's focus on it.
+		boolean stays = this.notice != null && notice != null &&
+				!notice.equals(this.notice) && items.equals(this.items);
+		boolean ended = stays && this.notice.kind() == Notice.Kind.READING;
 		this.items = items;
 		this.notice = notice;
 		noticeAt = noticeAt(items);
 		this.empty = empty && items.isEmpty() && notice == null;
-		notifyDataSetChanged();
+		if (stays) {
+			// A payload keeps the view.
+			notifyItemChanged(noticeAt, ended);
+		} else {
+			notifyDataSetChanged();
+		}
 	}
 
 	// Under the rows, over Show more: seen where the rows shown end.
@@ -197,6 +206,17 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				R.layout.row_navigation, parent, false));
 	}
 
+	// What reading came to is said where its row stands.
+	@Override
+	public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder,
+			int position, @NonNull List<Object> payloads) {
+		onBindViewHolder(holder, position);
+		if (payloads.contains(true) &&
+				holder instanceof NoticeHolder noticeHolder) {
+			noticeHolder.say();
+		}
+	}
+
 	@Override
 	public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder,
 			int position) {
@@ -243,23 +263,23 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			reason = view.findViewById(R.id.navigation_notice_reason);
 			main = view.findViewById(R.id.navigation_notice_main);
 			action = view.findViewById(R.id.navigation_notice_action);
+			ViewCompat.setScreenReaderFocusable(view, true);
+		}
+
+		private void say() {
+			itemView.announceForAccessibility(reason.length() > 0
+					? title.getText() + ", " + reason.getText()
+					: title.getText());
 		}
 
 		private void bind(@NonNull Notice notice) {
 			Notice.Kind kind = notice.kind();
 			boolean reading = kind == Notice.Kind.READING;
 			progress.setVisibility(reading ? View.VISIBLE : View.GONE);
-			// Read as one thing that says what goes on and stops it.
-			Context context = itemView.getContext();
+			// The spinner has no text to read.
 			itemView.setContentDescription(reading
-					? context.getString(R.string.nav_reading)
+					? itemView.getContext().getString(R.string.nav_reading)
 					: null);
-			ViewCompat.replaceAccessibilityAction(itemView, ACTION_CLICK,
-					reading ? context.getString(R.string.nav_stop) : null,
-					reading ? (v, arguments) -> action.performClick() : null);
-			action.setImportantForAccessibility(reading
-					? View.IMPORTANT_FOR_ACCESSIBILITY_NO
-					: View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
 			int text = switch (kind) {
 				case STOPPED -> R.string.nav_stopped;
 				case EMPTY -> R.string.nav_empty_folder;
@@ -299,6 +319,14 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				});
 				button.setOnClickListener(v -> listener.onNotice(way));
 			}
+			// Read as one thing, and a double tap on it takes its one way.
+			boolean one = actions.size() == 1;
+			ViewCompat.replaceAccessibilityAction(itemView, ACTION_CLICK,
+					one ? action.getText() : null,
+					one ? (v, arguments) -> action.performClick() : null);
+			action.setImportantForAccessibility(one
+					? View.IMPORTANT_FOR_ACCESSIBILITY_NO
+					: View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
 		}
 	}
 
