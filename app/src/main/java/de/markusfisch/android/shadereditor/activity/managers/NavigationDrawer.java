@@ -113,13 +113,10 @@ public class NavigationDrawer implements ShaderList {
 		 * opened.
 		 */
 		boolean onOpenFile(@NonNull String key, @NonNull ProjectPath path,
-				boolean single);
+				boolean single, @Nullable Bundle from);
 
 		/** Open the shader of the database with id, which was not moved. */
 		void onOpenShader(long id);
-
-		// The file just asked for is linked from the README in this state.
-		void onFollowing(@NonNull Bundle readme);
 
 		/** The drawer begins to open over what the editor shows. */
 		void onOpening();
@@ -200,6 +197,9 @@ public class NavigationDrawer implements ShaderList {
 	// README's folder is open.
 	@Nullable
 	private Bundle pendingReadme;
+	// The README a file being opened was linked from, until it opens.
+	@Nullable
+	private Bundle following;
 
 	public NavigationDrawer(@NonNull AppCompatActivity activity,
 			@NonNull ProjectHolds holds,
@@ -249,7 +249,7 @@ public class NavigationDrawer implements ShaderList {
 					@Override
 					public void open(@NonNull String key,
 							@NonNull ProjectPath path) {
-						if (host.onOpenFile(key, path, false)) {
+						if (host.onOpenFile(key, path, false, null)) {
 							close();
 						}
 					}
@@ -280,7 +280,7 @@ public class NavigationDrawer implements ShaderList {
 					public void onFile(@NonNull String key,
 							@NonNull ProjectPath path) {
 						reread(key, path);
-						if (host.onOpenFile(key, path, false)) {
+						if (host.onOpenFile(key, path, false, null)) {
 							close();
 						}
 					}
@@ -703,6 +703,8 @@ public class NavigationDrawer implements ShaderList {
 
 			@Override
 			public void onTap(@NonNull Item item) {
+				// Another tap is not a link.
+				following = null;
 				tap(item);
 			}
 
@@ -740,7 +742,10 @@ public class NavigationDrawer implements ShaderList {
 				Projects.Shown at = folder.unsaved().contains(path.toString())
 						? new Projects.Shown(folder.key(), path, single)
 						: projects.shown(folder.key(), path);
-				boolean opening = host.onOpenFile(at.id(), at.path(), single);
+				Bundle from = following;
+				following = null;
+				boolean opening = host.onOpenFile(at.id(), at.path(), single,
+						from);
 				if (opening) {
 					close();
 				}
@@ -749,6 +754,7 @@ public class NavigationDrawer implements ShaderList {
 
 			@Override
 			public void image(@NonNull Level level, @NonNull Row row) {
+				following = null;
 				showImage(level, row);
 			}
 		};
@@ -1210,9 +1216,8 @@ public class NavigationDrawer implements ShaderList {
 						drawerLayout.isDrawerOpen(drawer),
 				() -> {
 					openRow(folder, key);
-					if (from != null) {
-						host.onFollowing(from);
-					}
+					// The file may be read before it opens: the opener takes it.
+					following = from;
 				});
 	}
 

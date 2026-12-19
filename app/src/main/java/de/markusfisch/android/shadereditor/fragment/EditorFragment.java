@@ -538,9 +538,9 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		return pageView.getLayoutManager().onSaveInstanceState();
 	}
 
-	/** The page shows as pageState was, once it is read. */
+	/** The page shows as pageState was, as it is filled. */
 	public void restorePage(@Nullable Parcelable state) {
-		pageView.getLayoutManager().onRestoreInstanceState(state);
+		pageView.setPlace(state);
 	}
 
 	/** Return whether the code button shows a page. */

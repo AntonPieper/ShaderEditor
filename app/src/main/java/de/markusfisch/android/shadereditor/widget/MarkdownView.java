@@ -13,6 +13,7 @@ import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.Parcelable;
 import android.text.Layout;
 import android.text.SpannableString;
 import android.text.SpannableStringBuilder;
@@ -121,6 +122,9 @@ public final class MarkdownView extends RecyclerView {
 	// Read on the reading thread: pictures queued for a page that is gone
 	// are not read.
 	private volatile boolean gone;
+	// Where the next page shows, as the layout saved it.
+	@Nullable
+	private Parcelable place;
 
 	public MarkdownView(@NonNull Context context,
 			@Nullable AttributeSet attrs) {
@@ -171,6 +175,11 @@ public final class MarkdownView extends RecyclerView {
 		});
 	}
 
+	/** The next page is filled shown as the layout saved it. */
+	public void setPlace(@Nullable Parcelable place) {
+		this.place = place;
+	}
+
 	/** Drops the page and its pictures: another may follow. */
 	@SuppressLint("NotifyDataSetChanged")
 	public void clear() {
@@ -198,6 +207,10 @@ public final class MarkdownView extends RecyclerView {
 		}
 		// A new page: every row is another.
 		rows.notifyDataSetChanged();
+		if (place != null) {
+			getLayoutManager().onRestoreInstanceState(place);
+			place = null;
+		}
 	}
 
 	// The one place a tap on a picture goes: a later "tap to load" for

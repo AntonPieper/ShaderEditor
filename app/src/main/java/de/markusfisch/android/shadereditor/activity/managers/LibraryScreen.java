@@ -1332,6 +1332,7 @@ public final class LibraryScreen implements ShaderScreen {
 		back.opened();
 		host.canGoBack(!back.isEmpty());
 		if (pageState != null) {
+			// The page takes it as it is filled.
 			editorFragment.restorePage(pageState);
 			pageState = null;
 		}
@@ -1366,14 +1367,10 @@ public final class LibraryScreen implements ShaderScreen {
 				new NavigationDrawer.Host() {
 					@Override
 					public boolean onOpenFile(@NonNull String key,
-							@NonNull ProjectPath path, boolean single) {
-						openFile(key, path, single);
+							@NonNull ProjectPath path, boolean single,
+							@Nullable Bundle from) {
+						openFile(key, path, single, from);
 						return true;
-					}
-
-					@Override
-					public void onFollowing(@NonNull Bundle readme) {
-						back.follow(readme);
 					}
 
 					@Override
