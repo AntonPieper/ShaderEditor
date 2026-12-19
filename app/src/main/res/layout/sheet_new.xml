@@ -1,6 +1,12 @@
-<LinearLayout
+<!-- Scrolls, so that in landscape with the keyboard up what the keyboard
+	covers can be reached. -->
+<androidx.core.widget.NestedScrollView
 	xmlns:android="http://schemas.android.com/apk/res/android"
 	xmlns:app="http://schemas.android.com/apk/res-auto"
+	android:layout_width="match_parent"
+	android:layout_height="wrap_content">
+
+<LinearLayout
 	android:layout_width="match_parent"
 	android:layout_height="wrap_content"
 	android:orientation="vertical"
@@ -64,7 +70,7 @@
 			android:id="@+id/new_name"
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
-			android:imeOptions="actionDone"
+			android:imeOptions="actionDone|flagNoExtractUi"
 			android:importantForAutofill="no"
 			android:inputType="text"
 			android:maxLines="1" />
@@ -132,3 +138,4 @@
 			android:text="@string/nav_create" />
 	</LinearLayout>
 </LinearLayout>
+</androidx.core.widget.NestedScrollView>
