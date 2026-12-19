@@ -130,6 +130,15 @@ public class UsesSheetTest {
 				UsesSheet.landing(true, false, false, true));
 	}
 
+	// TalkBack hears what Rename changes, not every place of the name.
+	@Test
+	public void renamingSaysWhatRenameChanges() {
+		assertEquals("Rename 4 places", UsesSheet.landed(true,
+				"Rename 4 places", "5004 places in 5004 files"));
+		assertEquals("5004 places in 5004 files", UsesSheet.landed(false,
+				"Rename 4 places", "5004 places in 5004 files"));
+	}
+
 	private static UsesSheet.Content content(String word, String left) {
 		List<Group> groups = new ArrayList<>();
 		if (left != null) {

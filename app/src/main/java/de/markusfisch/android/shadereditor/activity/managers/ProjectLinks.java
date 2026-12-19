@@ -413,10 +413,10 @@ final class ProjectLinks implements FileLinks {
 	}
 
 	@Override
-	public void folderTexts(
+	public void folderTexts(@NonNull OpenProject.Wanted wanted,
 			@NonNull FileTexts.Callback<OpenProject.FolderTexts> done) {
 		if (project != null) {
-			project.folderTexts(done);
+			project.folderTexts(wanted, done);
 		}
 	}
 
@@ -430,13 +430,14 @@ final class ProjectLinks implements FileLinks {
 	}
 
 	@Override
-	public void uses(@NonNull OpenProject.FolderTexts folder,
+	public void uses(@NonNull OpenProject.Wanted wanted,
+			@NonNull OpenProject.FolderTexts folder,
 			@NonNull Map<ProjectPath, Text> texts,
 			@NonNull List<BuiltTrees.Place> places, int anchor,
 			@NonNull FileTexts.Callback<BuiltTrees.Uses> done) {
 		if (project != null) {
-			project.uses(UniformTable.builtins(), folder, texts, places,
-					anchor, done);
+			project.uses(wanted, UniformTable.builtins(), folder, texts,
+					places, anchor, done);
 		} else {
 			done.done(null);
 		}

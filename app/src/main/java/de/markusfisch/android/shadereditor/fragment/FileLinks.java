@@ -68,8 +68,9 @@ public interface FileLinks extends HostCompletion.Listing {
 		return null;
 	}
 
-	// As the editor has them, read off the main thread.
-	void folderTexts(@NonNull FileTexts.Callback<OpenProject.FolderTexts> done);
+	// As the editor has them, read off the main thread while wanted.
+	void folderTexts(@NonNull OpenProject.Wanted wanted,
+			@NonNull FileTexts.Callback<OpenProject.FolderTexts> done);
 
 	// line and column from 0, see OpenProject.definition: null when what
 	// runs cannot be put together, nothing when a text changes first.
@@ -77,7 +78,8 @@ public interface FileLinks extends HostCompletion.Listing {
 			@NonNull FileTexts.Callback<BuiltTrees.Definition> done);
 
 	// See OpenProject.uses; null when that cannot be told.
-	void uses(@NonNull OpenProject.FolderTexts folder,
+	void uses(@NonNull OpenProject.Wanted wanted,
+			@NonNull OpenProject.FolderTexts folder,
 			@NonNull Map<ProjectPath, Text> texts,
 			@NonNull List<BuiltTrees.Place> places, int anchor,
 			@NonNull FileTexts.Callback<BuiltTrees.Uses> done);

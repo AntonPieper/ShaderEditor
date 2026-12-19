@@ -133,8 +133,9 @@ final class WordUses {
 
 	private final View view;
 	private final Host host;
-	// Counts the requests: the answer to an older one is dropped.
-	private int asked;
+	// Counts the requests, and the sheet's going: the search of an older
+	// one ends, and its answer is dropped.
+	private volatile int asked;
 	// The sheet of the word asked about last, the word, the word a
 	// rename left in places, else null, where the word is declared,
 	// null for the file shown, and the document it was asked in, which
@@ -186,6 +187,7 @@ final class WordUses {
 
 	// The screen goes, after kept(): a sheet left showing would hold it.
 	void close() {
+		++asked;
 		if (sheet != null) {
 			sheet.close();
 		}
@@ -252,7 +254,12 @@ final class WordUses {
 				}
 			}
 		});
-		shown.setOnDismiss(() -> view.post(() -> host.refocus(keyboard)));
+		shown.setOnDismiss(() -> {
+			if (sheet == shown) {
+				++asked;
+			}
+			view.post(() -> host.refocus(keyboard));
+		});
 		if (rename) {
 			shown.renameFirst();
 		}
@@ -317,7 +324,8 @@ final class WordUses {
 		Set<String> regions = this.regions;
 		Knowledge analysed = host.known();
 		int ask = ++asked;
-		links.folderTexts(folder -> FINDER.execute(() -> {
+		OpenProject.Wanted wanted = () -> ask == asked;
+		links.folderTexts(wanted, folder -> FINDER.execute(() -> {
 			Map<String, Text> texts = new LinkedHashMap<>();
 			Map<String, List<String>> names = new LinkedHashMap<>();
 			for (Map.Entry<ProjectPath, Text> entry :
@@ -372,7 +380,7 @@ final class WordUses {
 				}
 			}
 			int anchor = caret;
-			view.post(() -> links.uses(folder, read, spelled, anchor, uses -> {
+			view.post(() -> links.uses(wanted, folder, read, spelled, anchor, uses -> {
 				if (ask != asked || !view.isAttachedToWindow()) {
 					return;
 				} else if (document.text() != text && shown.isShowing()) {
@@ -683,8 +691,8 @@ final class WordUses {
 				tell(context().getString(R.string.uses_not_renamed, problem));
 				return;
 			}
-			links.folderTexts(folder -> write(links, was, from, to, places,
-					paths, byFile, folder));
+			links.folderTexts(() -> true, folder -> write(links, was, from,
+					to, places, paths, byFile, folder));
 		});
 	}
 

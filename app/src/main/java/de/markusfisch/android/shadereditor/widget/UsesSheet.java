@@ -397,7 +397,8 @@ public final class UsesSheet {
 			restoring = null;
 			// Once, as the places land in a sheet shown for them.
 			if (said) {
-				view.announceForAccessibility(counted);
+				view.announceForAccessibility(landed(adapter.renaming,
+						rename.getText(), counted));
 			}
 		} else if (landing == Landing.RECHECK) {
 			checkName();
@@ -440,6 +441,12 @@ public final class UsesSheet {
 		return !showing && opening ? Landing.DROP
 				: !showing || opening ? Landing.OPEN
 				: renaming && again ? Landing.RECHECK : Landing.RELIST;
+	}
+
+	// What is said as the places land: renaming, what Rename would change.
+	static CharSequence landed(boolean renaming, CharSequence rename,
+			CharSequence counted) {
+		return renaming ? rename : counted;
 	}
 
 	// Whether now lists first the places a rename of was's word left, which

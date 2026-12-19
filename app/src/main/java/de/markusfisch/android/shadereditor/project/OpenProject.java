@@ -1635,9 +1635,10 @@ public final class OpenProject {
 	 * the rename cannot be put together, the rename is refused. The trees
 	 * are read from texts, and from folder for every other file, so the
 	 * places and what they mean are of one moment. done gets null when
-	 * nothing runs or what runs cannot be put together.
+	 * nothing runs or what runs cannot be put together. It ends between two
+	 * shaders, and tells nothing, once it is not wanted.
 	 */
-	public void uses(Builtins builtins, FolderTexts folder,
+	public void uses(Wanted wanted, Builtins builtins, FolderTexts folder,
 			Map<ProjectPath, Text> texts, List<BuiltTrees.Place> places,
 			int anchor, Callback<BuiltTrees.Uses> done) {
 		ProjectPath entry = running;
@@ -1674,7 +1675,9 @@ public final class OpenProject {
 			if (plan != null) {
 				builds.add(BuiltTrees.of(plan, trees));
 				for (ProjectPath other : others) {
-					if (!reaches(folder.names(), other, written)) {
+					if (!wanted.wanted()) {
+						return;
+					} else if (!reaches(folder.names(), other, written)) {
 						continue;
 					}
 					RenderPlan its = Preparation.prepare(files, other,
@@ -1800,6 +1803,11 @@ public final class OpenProject {
 		});
 	}
 
+	/** Whether an answer is still waited for; asked off the main thread. */
+	public interface Wanted {
+		boolean wanted();
+	}
+
 	// names: the files each names as its language reads them; unread: files
 	// or folders not read.
 	public record FolderTexts(Map<ProjectPath, Text> texts,
@@ -1812,9 +1820,10 @@ public final class OpenProject {
 	 * and of every file one of these names that a build reads, hidden or
 	 * not, as a build reads it. Pictures are left out, and a named file
 	 * that is not there, as a build fails on it; one that cannot be read
-	 * counts as not read. Read on the worker.
+	 * counts as not read. Read on the worker; it ends between two files or
+	 * folders, and tells nothing, once it is not wanted.
 	 */
-	public void folderTexts(Callback<FolderTexts> done) {
+	public void folderTexts(Wanted wanted, Callback<FolderTexts> done) {
 		Map<ProjectPath, Text> snapshot = snapshot();
 		Set<ProjectPath> journaled = journaled();
 		Edited files = new Edited(snapshot, journaled);
@@ -1825,13 +1834,16 @@ public final class OpenProject {
 			Map<ProjectPath, Text> texts = new LinkedHashMap<>();
 			Map<ProjectPath, List<ProjectPath>> names = new HashMap<>();
 			List<ProjectPath> paths = new ArrayList<>();
-			int unread = lone != null ? 0 : collect(walk, null, paths);
+			int unread = lone != null ? 0 : collect(wanted, walk, null, paths);
 			if (lone != null) {
 				paths.add(lone);
 			}
 			int walked = paths.size();
 			Set<ProjectPath> seen = new HashSet<>(paths);
 			for (int i = 0; i < paths.size(); ++i) {
+				if (!wanted.wanted()) {
+					return;
+				}
 				ProjectPath path = paths.get(i);
 				if (!snapshot.containsKey(path) &&
 						!journaled.contains(path)) {
@@ -1866,15 +1878,18 @@ public final class OpenProject {
 	}
 
 	// The root for null; returns how many folders could not be listed.
-	private static int collect(ProjectStore store, ProjectPath folder,
-			List<ProjectPath> paths) {
+	private static int collect(Wanted wanted, ProjectStore store,
+			ProjectPath folder, List<ProjectPath> paths) {
+		if (!wanted.wanted()) {
+			return 0;
+		}
 		Folder listed = list(store, folder);
 		int unlisted = listed.problem() != null ? 1 : 0;
 		for (Item item : listed.items()) {
 			if (ProjectPath.isHidden(item.path().getFileName())) {
 				continue;
 			} else if (item.folder()) {
-				unlisted += collect(store, item.path(), paths);
+				unlisted += collect(wanted, store, item.path(), paths);
 			} else if (ShaderLanguage.of(item.path().toString()) ==
 					ShaderLanguage.GLSL) {
 				paths.add(item.path());
