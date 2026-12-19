@@ -39,9 +39,11 @@ import androidx.coordinatorlayout.widget.CoordinatorLayout;
 import androidx.core.util.Consumer;
 import androidx.core.graphics.ColorUtils;
 import androidx.core.graphics.Insets;
+import androidx.core.view.AccessibilityDelegateCompat;
 import androidx.core.view.OneShotPreDrawListener;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.core.view.animation.PathInterpolatorCompat;
 import androidx.core.widget.ImageViewCompat;
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator;
@@ -1265,6 +1267,20 @@ public final class PassesSheet {
 				picture.getLayoutParams().width = size;
 				picture.getLayoutParams().height = size;
 			}
+			((FittingLinearLayout) view.findViewById(R.id.pass_column))
+					.setFit(PassesSheet::fitSize);
+			ViewCompat.setAccessibilityDelegate(
+					view.findViewById(R.id.pass_size),
+					new AccessibilityDelegateCompat() {
+						@Override
+						public void onInitializeAccessibilityNodeInfo(
+								@NonNull View host,
+								@NonNull AccessibilityNodeInfoCompat info) {
+							super.onInitializeAccessibilityNodeInfo(host, info);
+							info.setRoleDescription(activity.getString(
+									R.string.nav_pop_up_menu));
+						}
+					});
 			var file = row.file();
 			if (rail.collapsed() && r != selected && !rail.touches(r)) {
 				view.setAlpha(.38f);
@@ -1613,12 +1629,47 @@ public final class PassesSheet {
 				: activity.getString(R.string.passes_size_chip,
 				PassFactLine.scale(line.scale()));
 		view.setText(pixels != null ? pixels : name);
-		view.setContentDescription(pixels != null
+		// With the pass it is of and what it is, a menu button.
+		String spoken = pixels != null
 				? activity.getString(R.string.passes_size_chip_spoken, name,
 				state.facts.get(row.file()).width(),
 				state.facts.get(row.file()).height())
-				: name);
+				: name;
+		view.setContentDescription(row.file().getFileName() + ", " + spoken);
 		view.setOnClickListener(v -> chooseSize(view, row));
+	}
+
+	// Put the size below the name or beside it, as PassFactLine.sizeBelow
+	// says; returns whether that moved it.
+	private static boolean fitSize(@NonNull FittingLinearLayout column) {
+		TextView size = column.findViewById(R.id.pass_size);
+		FileNameView name = column.findViewById(R.id.pass_name);
+		ViewGroup header = column.findViewById(R.id.pass_header);
+		String whole = name.getName();
+		if (size.getVisibility() == View.GONE || whole == null) {
+			return false;
+		}
+		boolean below = size.getParent() == column;
+		if (!below && size.getTag(R.id.pass_size) == null) {
+			size.setTag(R.id.pass_size, size.getLayoutParams());
+		}
+		var beside = (LinearLayout.LayoutParams) size.getTag(R.id.pass_size);
+		float own = size.getMeasuredWidth() + beside.getMarginStart();
+		float room = name.getMeasuredWidth() + (below ? 0 : own);
+		float needed = name.getPaint().measureText(whole) +
+				name.getCompoundPaddingLeft() + name.getCompoundPaddingRight();
+		if (PassFactLine.sizeBelow(needed, room - own, room) == below) {
+			return false;
+		}
+		if (below) {
+			column.removeView(size);
+			header.addView(size, 1, beside);
+		} else {
+			header.removeView(size);
+			column.addView(size, 1,
+					new LinearLayout.LayoutParams(beside.width, beside.height));
+		}
+		return true;
 	}
 
 	// Go to the line that sets the size of a pass, or where one would
