@@ -18,7 +18,8 @@ import de.markusfisch.android.shadereditor.R;
 
 /**
  * Reports the result of what the user did in a screen of the app: a
- * snackbar at the bottom, above the extra keys or the navigation bar.
+ * snackbar at the bottom, above the drawer's buttons, the extra keys
+ * or the navigation bar.
  * One that is {@link #hold held} is replaced by no other until the user
  * does something: what comes by itself before that is not told.
  */
@@ -122,6 +123,11 @@ public final class Message {
 	// a message is above both; the extra keys are above that strip.
 	@Nullable
 	private static View anchor(@NonNull Activity activity) {
+		// New and Open of the drawer, while they are to be seen.
+		View bar = activity.findViewById(R.id.navigation_bar);
+		if (bar != null && bar.isShown()) {
+			return bar;
+		}
 		View keys = activity.findViewById(R.id.extra_keys);
 		if (keys != null && keys.getVisibility() == View.VISIBLE) {
 			return keys;

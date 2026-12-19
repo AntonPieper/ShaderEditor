@@ -4696,6 +4696,46 @@ public class OpenProjectTest {
 		assertNotNull(prepare(project).plan());
 	}
 
+	// What the listener asks, to build again only then.
+	@Test
+	public void onlyWhatTheLastBuildReadBreaksItWhenDeleted()
+			throws IOException {
+		write("main.frag", "#include \"lib/in/a.glsl\"\n" + SHADER);
+		write("lib/in/a.glsl", "float a;\n");
+		write("lib/b.glsl", "float b;\n");
+		write("library.glsl", "float c;\n");
+		write("li/d.glsl", "float d;\n");
+		OpenProject project = open();
+		assertNotNull(prepare(project).plan());
+		List<Boolean> broke = new ArrayList<>();
+		int[] heard = {0};
+		project.setListener(Runnable::run, () -> {
+			for (OpenProject.Event event : project.events(heard[0])) {
+				heard[0] = event.number();
+				if (event.change() instanceof OpenProject.Deleted gone) {
+					broke.add(project.usesWithin(gone.path()));
+				}
+			}
+		});
+
+		deleted(project, path("lib/b.glsl"));
+		deleted(project, path("library.glsl"));
+		deleted(project, path("li"));
+		assertEquals(List.of(false, false, false), broke);
+		deleted(project, path("lib/in/a.glsl"));
+		assertEquals(List.of(false, false, false, true), broke);
+		// The build that failed on it did not read it.
+		assertNull(prepare(project).plan());
+		write("lib/in/a.glsl", "float a;\n");
+		deleted(project, path("lib/in/a.glsl"));
+		write("lib/in/a.glsl", "float a;\n");
+		project.runThisFile(path("main.frag"));
+		assertNotNull(prepare(project).plan());
+		deleted(project, path("lib"));
+		assertEquals(List.of(false, false, false, true, false, true),
+				broke);
+	}
+
 	// One the deletion did not concern leaves what the user chose to run.
 	@Test
 	public void whatRanRunsAgainOnceItsFileIsBack() throws IOException {

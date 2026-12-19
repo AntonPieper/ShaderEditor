@@ -647,10 +647,10 @@ public class NavigationDrawer implements ShaderList {
 		}
 	}
 
-	/** Delete the file at path: the user was asked already. */
+	/** Ask whether to delete the file at path, as its row does. */
 	public void delete(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path) {
-		folderActions.deleteAsked(key, project, path);
+		folderActions.delete(key, project, path, path.getFileName(), false);
 	}
 
 	/** Undo was asked of a step of link, an action of the drawer's. */
@@ -1544,16 +1544,12 @@ public class NavigationDrawer implements ShaderList {
 		tell(message, null);
 	}
 
-	// Over the drawer while it is open, which would hide the bottom bar.
 	private void tell(@NonNull String message, @Nullable Runnable undo) {
-		int duration = undo != null ? UNDO_MILLIS : Snackbar.LENGTH_LONG;
-		Snackbar bar = drawerLayout.isDrawerOpen(drawer)
-				? Snackbar.make(drawer, message, duration)
-				: Message.make(activity, message, duration);
 		if (undo != null) {
-			Message.hold(bar.setAction(R.string.undo, v -> undo.run()));
-		} else if (!Message.isHeld()) {
-			bar.show();
+			Message.hold(Message.make(activity, message, UNDO_MILLIS)
+					.setAction(R.string.undo, v -> undo.run()));
+		} else {
+			Message.show(activity, message);
 		}
 	}
 

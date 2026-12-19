@@ -85,7 +85,8 @@ final class FolderActions {
 					source.namesBeside(path));
 			case RENAME -> rename(key, project, path,
 					source.namesBeside(path));
-			case DELETE -> delete(key, project, path, row);
+			case DELETE -> delete(key, project, path, row.name(),
+					row.kind() == Row.Kind.FOLDER);
 			default -> {
 			}
 		}
@@ -239,33 +240,30 @@ final class FolderActions {
 		host.changed(key, path);
 	}
 
-	private void delete(@NonNull String key, @NonNull OpenProject project,
-			@NonNull ProjectPath path, @NonNull Row row) {
+	/** Ask whether to delete the file or folder at path, shown as name. */
+	void delete(@NonNull String key, @NonNull OpenProject project,
+			@NonNull ProjectPath path, @NonNull String name, boolean folder) {
 		CharSequence uses = uses(project, path);
 		new MaterialAlertDialogBuilder(activity)
 				.setTitle(activity.getString(R.string.delete_shader_title,
-						row.name()))
+						name))
 				.setMessage(uses != null
 						? uses
-						: row.kind() == Row.Kind.FOLDER
+						: folder
 						? activity.getString(R.string.nav_delete_folder)
 						: null)
 				.setPositiveButton(R.string.nav_delete, (d, which) ->
-						deleteAsked(key, project, path))
+						Deleting.delete(activity, holds, project, path, moved -> {
+							if (moved instanceof OpenProject.Deleted deleted &&
+									deleted.undo() != null) {
+								offer(R.string.nav_deleted, null, key,
+										deleted.undo());
+							}
+							answered(key, path, moved,
+									R.string.nav_cannot_delete);
+						}))
 				.setNegativeButton(android.R.string.cancel, null)
 				.show();
-	}
-
-	/** Delete the file or folder at path: the user was asked already. */
-	void deleteAsked(@NonNull String key, @NonNull OpenProject project,
-			@NonNull ProjectPath path) {
-		Deleting.delete(activity, holds, project, path, moved -> {
-			if (moved instanceof OpenProject.Deleted deleted &&
-					deleted.undo() != null) {
-				offer(R.string.nav_deleted, null, key, deleted.undo());
-			}
-			answered(key, path, moved, R.string.nav_cannot_delete);
-		});
 	}
 
 	// The message alone holds the file: once it goes, so does Undo.

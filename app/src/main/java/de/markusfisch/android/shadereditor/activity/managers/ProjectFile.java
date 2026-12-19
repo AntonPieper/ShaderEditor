@@ -315,6 +315,11 @@ public final class ProjectFile implements OpenItem {
 		}
 	}
 
+	@Override
+	public boolean asksToDelete() {
+		return true;
+	}
+
 	// The editor closes once the project says it is deleted.
 	@Override
 	public void delete() {

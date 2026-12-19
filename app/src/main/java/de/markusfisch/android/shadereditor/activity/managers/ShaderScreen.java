@@ -69,7 +69,7 @@ public interface ShaderScreen {
 
 	void saveCopy();
 
-	// The user said yes.
+	// The user said yes, or is asked here: OpenItem.asksToDelete().
 	void delete();
 
 	// It can be one.

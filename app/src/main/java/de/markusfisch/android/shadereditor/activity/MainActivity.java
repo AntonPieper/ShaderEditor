@@ -612,6 +612,9 @@ public class MainActivity extends AppCompatActivity {
 			public void onDeleteShader() {
 				if (!screen.open().can(OpenItem.Action.DELETE)) {
 					return;
+				} else if (screen.open().asksToDelete()) {
+					screen.delete();
+					return;
 				}
 				new MaterialAlertDialogBuilder(MainActivity.this)
 						.setTitle(getString(R.string.delete_shader_title,

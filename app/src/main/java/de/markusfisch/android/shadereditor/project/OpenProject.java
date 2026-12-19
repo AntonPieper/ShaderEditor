@@ -1397,8 +1397,8 @@ public final class OpenProject {
 
 	/**
 	 * What was renamed, deleted or put back after the event numbered
-	 * after, 0 for all, oldest first. Only the last few are remembered: who finds a gap
-	 * in the numbers looks at everything again.
+	 * after, 0 for all, oldest first. Only the last few are remembered:
+	 * who finds a gap in the numbers looks at everything again.
 	 */
 	public List<Event> events(int after) {
 		List<Event> since = new ArrayList<>();
@@ -2112,6 +2112,17 @@ public final class OpenProject {
 			}
 		}
 		return naming;
+	}
+
+	// Whether the last build read the file at path, or one below it.
+	public boolean usesWithin(ProjectPath path) {
+		Journal.Move at = new Journal.Move(path, null);
+		for (Used file : used) {
+			if (at.touches(file.path())) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	public boolean uses(ProjectPath path) {
