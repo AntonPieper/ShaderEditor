@@ -445,6 +445,15 @@ public class GlslCompletionTest {
 		assertEquals(null, call("void main() { |"));
 		assertEquals(null, call("vec3(1.0, |"));
 		assertEquals(null, call("|mix(a"));
+		// No call: a function being declared, whatever it returns.
+		assertEquals(null, call("float ring(vec2 p|"));
+		assertEquals(null, call("void ring(|"));
+		assertEquals(null, call("const highp vec2 ring /* c */ (vec2 p, |"));
+		assertEquals(null, call("Hit march(Ray r, |"));
+		assertEquals("ring 0", call("return ring(|"));
+		assertEquals("ring 0", call("if (a) b = 1.; else ring(|"));
+		assertEquals("ring 0", call("float d = ring(|"));
+		assertEquals("ring 1", call("#define R ring(uv, |"));
 		// It looks back a bounded way.
 		assertEquals(null, call("mix(a," + "\n".repeat(
 				GlslCompletion.CALL_LINES) + "b|"));
