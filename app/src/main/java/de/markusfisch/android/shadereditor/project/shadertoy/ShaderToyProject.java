@@ -307,6 +307,7 @@ public final class ShaderToyProject {
 		String all = common + "\n" + code;
 		StringBuilder sb = new StringBuilder(VERSION);
 		List<ShaderToyChannel> channels = channels(drawn, all);
+		sb.append(pasted && !channels.isEmpty() ? "\n" : "");
 		if (!pasted) {
 			sb.append("\n// ").append(drawn.label());
 			if (shader.name() != null) {
@@ -326,7 +327,8 @@ public final class ShaderToyProject {
 					.append('\n');
 		}
 		for (ShaderToyChannel channel : channels) {
-			sb.append('\n').append(channel.lines());
+			// A pasted tab's channels are only declared, side by side.
+			sb.append(pasted ? "" : "\n").append(channel.lines());
 			if (channel.warning() != null) {
 				warnings.add(drawn.file() + ": " + channel.warning());
 			}
@@ -394,6 +396,8 @@ public final class ShaderToyProject {
 					? ShaderToyChannel.missing(n, input)
 					: shader.wired()
 					? ShaderToyChannel.unattached(n)
+					: pasted
+					? ShaderToyChannel.declared(n)
 					: ShaderToyChannel.unknown(n, choices(drawn)));
 		}
 		return channels;

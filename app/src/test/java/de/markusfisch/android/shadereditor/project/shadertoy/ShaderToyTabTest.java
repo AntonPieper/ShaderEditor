@@ -29,6 +29,8 @@ public class ShaderToyTabTest {
 		assertFalse(tab.text().contains("uniform int frame;"));
 		assertFalse(tab.text().contains("iChannel1"));
 		assertFalse(tab.text().contains("README"));
+		assertFalse(tab.text().contains("channel0.png"));
+		assertFalse(tab.text().contains("does not say"));
 		assertFalse(tab.text().contains("imported"));
 		assertFalse(tab.text().contains("#pragma se input \"buffer"));
 	}
@@ -89,6 +91,9 @@ public class ShaderToyTabTest {
 				"\tc.xy *= iChannelResolution[3].xy;\n}\n";
 		String text = ShaderToyProject.tab(toy, false).text();
 
+		assertTrue(text.contains("uniform sampler2D iChannel0;\n" +
+				"uniform sampler2D iChannel1;\nuniform sampler2D iChannel2;\n" +
+				"uniform sampler2D iChannel3;\n"));
 		for (int n = 0; n < 4; ++n) {
 			assertTrue(text.contains("uniform sampler2D iChannel" + n + ";"));
 			assertTrue(text.contains("textureSize(iChannel" + n + ", 0)"));
