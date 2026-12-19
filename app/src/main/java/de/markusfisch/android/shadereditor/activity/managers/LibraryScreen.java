@@ -12,7 +12,6 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.lifecycle.Lifecycle;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 import org.jetbrains.annotations.Contract;
@@ -518,13 +517,14 @@ public final class LibraryScreen implements ShaderScreen {
 	public void onResume() {
 		shaderListManager.loadShadersAsync();
 		shaderManager.setResumed(true);
+		guard.setDraws(ShaderEditorApp.preferences.doesRunInBackground());
 	}
 
 	@Override
 	public void onPause() {
 		shaderManager.setResumed(false);
 		pausedTuning = files.isTuning();
-		guard.left();
+		guard.setDraws(false);
 	}
 
 	@Override
@@ -1045,6 +1045,10 @@ public final class LibraryScreen implements ShaderScreen {
 	@Override
 	public void onShaderLoading(@Nullable String source) {
 		shaderManager.markShaderLoading(source);
+		if (source != null) {
+			// A shader of the database takes the file's place.
+			guard.none();
+		}
 	}
 
 	@Override
@@ -1054,7 +1058,7 @@ public final class LibraryScreen implements ShaderScreen {
 
 	@Override
 	public void onFailed() {
-		guard.failed();
+		guard.none();
 	}
 
 	@Override
@@ -1091,7 +1095,7 @@ public final class LibraryScreen implements ShaderScreen {
 	// ▶ goes wherever it stands.
 	private void showNothing() {
 		// What was to run draws nothing then, nor tells that it failed.
-		guard.left();
+		guard.none();
 		shaderViewManager.showNothing();
 		setDrawing(false);
 	}
@@ -1665,11 +1669,7 @@ public final class LibraryScreen implements ShaderScreen {
 	private boolean mayRun(@NonNull String key, @NonNull ProjectPath running) {
 		if (!guard.holds(key, running.toString())) {
 			forgetHeldMessage();
-			// A screen that is not in front draws no frame.
-			if (activity.getLifecycle().getCurrentState().isAtLeast(
-					Lifecycle.State.RESUMED)) {
-				guard.running(key, running.toString());
-			}
+			guard.running(key, running.toString());
 			return true;
 		}
 		showNothing();
