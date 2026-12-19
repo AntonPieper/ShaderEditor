@@ -308,9 +308,6 @@
 
 	<!-- Navigation drawer -->
 	<string name="nav_shaders">Shaders</string>
-	<plurals name="nav_shaders_count">
-		<item quantity="other">%d shaders</item>
-	</plurals>
 	<string name="nav_new">New</string>
 	<string name="nav_running">Running</string>
 	<string name="nav_all_files">All files</string>
@@ -489,7 +486,7 @@
 	<string name="share_selection">分享</string>
 	<string name="selection_too_large">所选文本过多，无法执行此操作</string>
 	<string name="export_library">Export library</string>
-	<string name="export_library_summary">Save all shaders, textures and folders as one zip file</string>
+	<string name="export_library_summary">Save all shaders, textures and folders as one zip file. Uninstalling the app deletes them.</string>
 	<string name="import_library">Import library</string>
 	<string name="import_library_summary">Add the shaders of a zip file or of an old database backup</string>
 	<string name="library_no_chooser">No app on this device can choose where to save the file.</string>

@@ -29,7 +29,7 @@ Location defaults to the folder the drawer shows, and on first use to the librar
 
 **New** in the drawer offers **Shader** or **Empty file** in the same sheet. A shader has `main` and runs; an empty file opens beside what runs, for include files and passes. Keep optional templates in that action rather than a required wizard. Existing content is never overwritten silently. Suggest an unused name automatically.
 
-The provider location details should state that ShaderEditor's own app files are removed when the app is uninstalled. Do not add a repeated warning/confirmation to every create or save action. Files selected in other providers retain those providers' lifecycle behavior.
+Export library in Settings says that uninstalling the app deletes its shaders, there where they can be saved first. Do not add a repeated warning/confirmation to every create or save action. Files selected in other providers retain those providers' lifecycle behavior.
 
 ## 3. Open and decide what runs
 

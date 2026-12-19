@@ -16,8 +16,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -338,7 +336,6 @@ public class MainActivity extends AppCompatActivity {
 		return new ShaderViewManager.Listener() {
 			private final MaterialButton showErrors = findViewById(R.id.show_errors);
 			private final View mainCoordinator = findViewById(R.id.main_coordinator);
-			private final View toolbar = findViewById(R.id.toolbar);
 			// Warnings show once, not again on every run.
 			private List<ProjectDiagnostic> shownWarnings = List.of();
 			// The bar telling the first of them, while it may be up.
@@ -481,12 +478,12 @@ public class MainActivity extends AppCompatActivity {
 								Snackbar.LENGTH_LONG)
 						.setAction(R.string.details,
 								v -> editorFragment.showErrors());
-				moveSnackBarOverActionBar(snackbar.getView());
+				moveSnackBarUnderActionBar(snackbar.getView());
 				snackbar.show();
 				return snackbar;
 			}
 
-			private void moveSnackBarOverActionBar(View snackbarView) {
+			private void moveSnackBarUnderActionBar(View snackbarView) {
 				if (snackbarView == null) {
 					return;
 				}
@@ -498,19 +495,9 @@ public class MainActivity extends AppCompatActivity {
 					return;
 				}
 
+				// The toolbar stays free: its buttons lead to the error.
 				params.gravity = Gravity.TOP;
-
-				int topInset = 0;
-				WindowInsetsCompat rootInsets =
-						ViewCompat.getRootWindowInsets(mainCoordinator);
-				if (rootInsets != null) {
-					topInset = rootInsets.getInsets(
-							WindowInsetsCompat.Type.systemBars()).top;
-				}
-				if (topInset == 0 && toolbar != null) {
-					topInset = toolbar.getPaddingTop();
-				}
-				params.topMargin = topInset;
+				params.topMargin = findViewById(R.id.top_bars).getBottom();
 				snackbarView.setLayoutParams(params);
 			}
 		};

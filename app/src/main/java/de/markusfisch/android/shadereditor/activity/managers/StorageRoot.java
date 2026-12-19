@@ -37,10 +37,8 @@ final class StorageRoot implements FolderSource.Decoration {
 	private static final String EXAMPLES = "\u0000examples";
 
 	private final Context context;
-	// The library's session, or null while it is not known, and how
-	// many shaders it holds, or -1 while that is not known.
+	// The library's session, or null while it is not known.
 	private String library;
-	private int shaders = -1;
 	// What was found to be lost when it was gone into.
 	private final Set<String> lost = new HashSet<>();
 	private List<ProjectSessions.Recent> places = List.of();
@@ -80,13 +78,9 @@ final class StorageRoot implements FolderSource.Decoration {
 				waiting));
 	}
 
-	/**
-	 * Takes the session of the library, which the row Shaders leads
-	 * into, and how many shaders it holds, -1 when that is not known.
-	 */
-	void setLibrary(@Nullable String key, int shaders) {
+	/** Takes the session of the library, where the row Shaders leads. */
+	void setLibrary(@Nullable String key) {
 		library = key;
-		this.shaders = shaders;
 	}
 
 	/**
@@ -141,14 +135,9 @@ final class StorageRoot implements FolderSource.Decoration {
 	@NonNull
 	@Override
 	public List<Row> mounts() {
-		String count = library == null
+		String moving = library == null
 				? context.getString(R.string.library_moving)
-				: shaders < 0
-				? null
-				: shaders == 0
-				? context.getString(R.string.nav_no_shaders)
-				: context.getResources().getQuantityString(
-						R.plurals.nav_shaders_count, shaders, shaders);
+				: null;
 		String builtIn = context.getString(R.string.nav_built_in);
 		if (examples == null) {
 			builtIn = examplesFailed != null
@@ -158,7 +147,7 @@ final class StorageRoot implements FolderSource.Decoration {
 			builtIn += " \u00b7 " + context.getString(
 					R.string.nav_examples_count, exampleShaders);
 		}
-		return List.of(library(library, count, picture(library)),
+		return List.of(library(library, moving, picture(library)),
 				examples(examples, context.getString(R.string.load_sample),
 						builtIn, picture(examples)));
 	}
