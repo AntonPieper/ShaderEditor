@@ -125,6 +125,9 @@ public final class MarkdownView extends RecyclerView {
 	// Where the next page shows, as the layout saved it.
 	@Nullable
 	private Parcelable place;
+	// The file of the page.
+	@Nullable
+	private ProjectPath file;
 
 	public MarkdownView(@NonNull Context context,
 			@Nullable AttributeSet attrs) {
@@ -169,7 +172,7 @@ public final class MarkdownView extends RecyclerView {
 			MarkdownRender.Page page = read;
 			main.post(() -> {
 				if (ask == asked) {
-					setPage(page, files, openAsText);
+					setPage(page, file, files, openAsText);
 				}
 			});
 		});
@@ -193,7 +196,8 @@ public final class MarkdownView extends RecyclerView {
 
 	@SuppressLint("NotifyDataSetChanged")
 	private void setPage(@NonNull MarkdownRender.Page page,
-			@NonNull Files files, @NonNull Runnable openAsText) {
+			@NonNull ProjectPath file, @NonNull Files files,
+			@NonNull Runnable openAsText) {
 		this.files = files;
 		this.openAsText = openAsText;
 		blocks = new ArrayList<>(page.blocks());
@@ -210,7 +214,11 @@ public final class MarkdownView extends RecyclerView {
 		if (place != null) {
 			getLayoutManager().onRestoreInstanceState(place);
 			place = null;
+		} else if (this.file != null && !file.equals(this.file)) {
+			// By a link of the page before, which was read further down.
+			scrollToPosition(0);
 		}
+		this.file = file;
 	}
 
 	// The one place a tap on a picture goes: a later "tap to load" for

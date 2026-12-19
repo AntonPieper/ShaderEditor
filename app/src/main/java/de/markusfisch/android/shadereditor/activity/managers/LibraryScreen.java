@@ -1328,6 +1328,7 @@ public final class LibraryScreen implements ShaderScreen {
 	private void openFile(@NonNull String key, @NonNull ProjectPath path,
 			boolean single, @Nullable Bundle from) {
 		back.cancel();
+		eye.follow(from != null ? key + "/" + path : null);
 		if (from != null) {
 			back.follow(from);
 		}
@@ -1362,7 +1363,7 @@ public final class LibraryScreen implements ShaderScreen {
 		}
 		String path = page.getString(PAGE_PATH, "");
 		// The page shows again, not the code, where it was read.
-		eye.restore(key + "/" + path);
+		eye.follow(key + "/" + path);
 		pageState = BundleCompat.getParcelable(page, PAGE_STATE,
 				Parcelable.class);
 		if (ShaderEditorApp.preferences.autoSave()) {
