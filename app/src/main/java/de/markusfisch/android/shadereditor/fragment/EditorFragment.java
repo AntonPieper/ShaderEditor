@@ -392,17 +392,25 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	}
 
 	/**
-	 * Return the code Find finds in: the new editor's where shaders are
-	 * files, while the code is neither covered nor set aside; null
-	 * otherwise.
+	 * Return whether there is code to find in: the new editor's where
+	 * shaders are files, unless a cover stands where it is. It may be
+	 * hidden or behind the passes sheet.
 	 */
-	@Nullable
-	public CodeView findableCode() {
+	public boolean canFind() {
 		// No editor yet: the activity can ask before the view is made,
 		// when the fragment may not be attached either.
 		return editor != null &&
 				getResources().getBoolean(R.bool.project_mode) &&
-				!codeShown.covered() && !codeShown.aside()
+				!codeShown.covered();
+	}
+
+	/**
+	 * Return the code Find finds in, null when there is none or the
+	 * passes sheet has set it aside.
+	 */
+	@Nullable
+	public CodeView findableCode() {
+		return canFind() && !codeShown.aside()
 				? (CodeView) editor.getView()
 				: null;
 	}

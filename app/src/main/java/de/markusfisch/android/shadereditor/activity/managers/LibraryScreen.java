@@ -325,13 +325,7 @@ public final class LibraryScreen implements ShaderScreen {
 		});
 		activity.getOnBackPressedDispatcher().addCallback(activity,
 				backTunes);
-		editorFragment.setOnErrorSelectedListener((file, line) -> {
-			if (file != null) {
-				files.openAt(file, line, EditorFragment.AT_ERROR);
-			} else {
-				editorFragment.navigateTo(line, EditorFragment.AT_ERROR);
-			}
-		});
+		editorFragment.setOnErrorSelectedListener(this::goToError);
 		editorFragment.setOnShaderToyShaderListener(this::askToImport);
 		passes = new PassesSheet(activity, shaderViewManager, editorFragment,
 				uiManager, new PassesSheet.Host() {
@@ -962,10 +956,37 @@ public final class LibraryScreen implements ShaderScreen {
 			showTuningCode(tuningCode == null);
 			return;
 		}
+		// The code is behind the sheet, so this shows it.
+		if (passes.isOpen()) {
+			showCode();
+			return;
+		}
 		if (open.hasText()) {
 			uiManager.toggleCodeVisibility();
 		} else {
 			sayNothingIsOpen();
+		}
+	}
+
+	// The file is null for the one shown.
+	private void goToError(@Nullable ProjectPath file, int line) {
+		passes.close();
+		if (file != null) {
+			files.openAt(file, line, EditorFragment.AT_ERROR);
+		} else {
+			editorFragment.navigateTo(line, EditorFragment.AT_ERROR);
+		}
+	}
+
+	// Tuning ends as Done ends it.
+	@Override
+	public void showCode() {
+		if (tuningBar.isOpen()) {
+			tuningBar.done();
+		}
+		passes.close();
+		if (!editorFragment.isCodeVisible()) {
+			uiManager.toggleCodeVisibility();
 		}
 	}
 

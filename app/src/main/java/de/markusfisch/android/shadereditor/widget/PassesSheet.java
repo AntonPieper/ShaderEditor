@@ -578,6 +578,10 @@ public final class PassesSheet {
 		}
 	}
 
+	public boolean isOpen() {
+		return state.open;
+	}
+
 	/** Close the sheet; nothing of it is watched any more. */
 	public void close() {
 		if (state.open) {
@@ -1142,6 +1146,8 @@ public final class PassesSheet {
 							alsoFiles.size()));
 			row.findViewById(R.id.navigation_picture).setVisibility(
 					View.INVISIBLE);
+			// The rows above open a file, this one acts on the list.
+			ViewCompat.setAccessibilityDelegate(row, Breadcrumbs.BUTTON);
 			row.setOnClickListener(v -> {
 				allAlso = true;
 				renderAlso();
