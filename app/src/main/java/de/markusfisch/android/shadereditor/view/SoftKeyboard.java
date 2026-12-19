@@ -52,6 +52,22 @@ public class SoftKeyboard {
 				});
 	}
 
+	/**
+	 * Put the keyboard over view's window back as it was, once the window has
+	 * the focus and the input method manager knows: it is told after the
+	 * views are, and on Android 6 it then shows the keyboard for the focused
+	 * text field of a window made again, as after a rotation, open or not.
+	 */
+	public static void restore(View view, boolean open) {
+		whenWindowFocused(view, () -> view.post(() -> {
+			if (open) {
+				show(view.getContext(), view);
+			} else {
+				hide(view.getContext(), view);
+			}
+		}));
+	}
+
 	/** Return whether an on-screen keyboard is open over view's window. */
 	public static boolean isOpen(View view) {
 		androidx.core.view.WindowInsetsCompat insets =

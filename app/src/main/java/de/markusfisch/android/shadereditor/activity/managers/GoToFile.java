@@ -140,8 +140,20 @@ final class GoToFile {
 
 	/** Whether more is to come of what is shown. */
 	boolean isSettling() {
-		return walk != null && !query.isEmpty() && !walk.stopped &&
-				(result == null || walk.reading > 0 || walk.waiting > 0);
+		return walk != null && !query.isEmpty() && settling(walk.stopped,
+				result != null, walk.reading, walk.waiting, walk.found.size());
+	}
+
+	/**
+	 * Whether more is to come: an answer, a folder still read, a place not
+	 * known yet, or what was read since the answer shown, which is not in
+	 * it, and has to be when the place of a rotation is back: that place
+	 * can be further down than the rows of an answer so far.
+	 */
+	static boolean settling(boolean stopped, boolean answered, int reading,
+			int waiting, int unasked) {
+		return !stopped && (!answered || reading > 0 || waiting > 0 ||
+				unasked > 0);
 	}
 
 	/**
@@ -212,6 +224,15 @@ final class GoToFile {
 		ask();
 	}
 
+	/**
+	 * The screen goes: nothing more is read. The keyboard is not put down,
+	 * as {@link #close()} does: with the screen made again it is kept or
+	 * not as {@link #restore} says.
+	 */
+	void destroy() {
+		end();
+	}
+
 	/** Ends the search; return whether there was one. */
 	boolean close() {
 		if (!isOpen()) {
@@ -250,10 +271,7 @@ final class GoToFile {
 		field.setText(typed);
 		field.setSelection(typed.length());
 		shown = state.getInt(SHOWN);
-		if (state.getBoolean(KEYBOARD)) {
-			SoftKeyboard.whenWindowFocused(field,
-					() -> SoftKeyboard.show(context, field));
-		}
+		SoftKeyboard.restore(field, state.getBoolean(KEYBOARD));
 	}
 
 	private void open() {

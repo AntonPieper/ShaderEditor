@@ -441,7 +441,7 @@ final class FolderBrowser {
 
 	void destroy() {
 		if (search != null) {
-			search.close();
+			search.destroy();
 		}
 		closeFolder();
 		imageFaces.destroy();
