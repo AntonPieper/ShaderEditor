@@ -19,12 +19,12 @@ public class ReadingTest {
 		assertEquals("abcd1234", inner.key());
 		assertEquals("lib/noise", inner.path());
 		assertNull(ROOT.path());
-		assertNull(Level.FOLDERS.key());
+		assertNull(Level.TOP.key());
 		assertEquals(inner, Level.of(inner.name()));
-		assertEquals(Level.FOLDERS, Level.of(Level.FOLDERS.name()));
+		assertEquals(Level.TOP, Level.of(Level.TOP.name()));
 		// The examples are a folder like any other: no level of their own.
 		assertNull(Level.of("examples"));
-		assertEquals(Level.FOLDERS, inner.up().up().up());
+		assertEquals(Level.TOP, inner.up().up().up());
 	}
 
 	@Test

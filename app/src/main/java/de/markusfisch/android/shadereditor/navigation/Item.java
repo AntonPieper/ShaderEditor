@@ -61,7 +61,11 @@ public record Item(String heading, Row row, boolean selected,
 				}
 				items.add(new Item(null, row, place.equals(open) ||
 						holds(row, open), marks,
-						Tap.of(row.kind(), runs || used.contains(place))));
+						// A folder that leads nowhere yet says why.
+						row.kind() == Row.Kind.FOLDER && row.enters() == null
+								? Tap.SAY_WHY
+								: Tap.of(row.kind(),
+										runs || used.contains(place))));
 			}
 		}
 		return items;

@@ -82,6 +82,7 @@ import de.markusfisch.android.shadereditor.navigation.Recent;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.Source;
 import de.markusfisch.android.shadereditor.navigation.Tap;
+import de.markusfisch.android.shadereditor.project.Library;
 import de.markusfisch.android.shadereditor.project.LibraryMove;
 import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.OpenProject;
@@ -92,6 +93,7 @@ import de.markusfisch.android.shadereditor.project.ProjectSessions;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.SafProjects;
+import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.widget.Breadcrumbs;
 import de.markusfisch.android.shadereditor.widget.CodeView;
@@ -136,7 +138,7 @@ public class NavigationDrawer implements ShaderList {
 	private final View lists;
 	private final MaterialButton newButton;
 	private final View openButton;
-	private final FoldersSource folders;
+	private final StorageRoot storageRoot;
 	private final Projects projects;
 	private final ProjectHolds holds;
 	private final ActivityResultLauncher<Intent> pickFolder;
@@ -145,7 +147,6 @@ public class NavigationDrawer implements ShaderList {
 	private final ActivityResultLauncher<Intent> pickZip;
 	private final NewFile newFile;
 	private final FolderActions folderActions;
-	private final Map<Level, Source> sources = new HashMap<>();
 	private final ExecutorService executor = Executors.newSingleThreadExecutor();
 	// Folders are read on their own, so a slow one holds up no other
 	// work.
@@ -162,7 +163,10 @@ public class NavigationDrawer implements ShaderList {
 	// The list in view and the one the next level slides in with.
 	private RecyclerView list;
 	private RecyclerView nextList;
-	private Level level = Level.FOLDERS;
+	private Level level = Level.TOP;
+	// What the top says until the session of the app's own storage is
+	// known, and when it cannot be.
+	private Notice waiting;
 	private Listing listing;
 	// The file in the editor, the file that runs and the files it uses.
 	private Item.Place open;
@@ -207,16 +211,16 @@ public class NavigationDrawer implements ShaderList {
 		imageFaces = new ImageFaces(activity, holds.projects().sessions());
 		libraryRoot = new LibraryRoot(activity, executor, handler,
 				this::refreshLibraryRoot);
-		folders = new FoldersSource(activity, this::remove);
-		sources.put(Level.FOLDERS, folders);
+		storageRoot = new StorageRoot(activity);
 		this.holds = holds;
 		projects = holds.projects();
+		openStorage();
 		projects.examples(activity.getString(R.string.load_sample), key -> {
 			examplesKey = key;
 			examplesFailed = key == null
 					? activity.getString(R.string.nav_examples_failed)
 					: null;
-			folders.setExamplesFailed(examplesFailed);
+			storageRoot.setExamplesFailed(examplesFailed);
 			loadRecent();
 			if (examplesAsked) {
 				// The menu asked for them before: they open now, or it is
@@ -469,7 +473,7 @@ public class NavigationDrawer implements ShaderList {
 			go(Level.root(examplesKey));
 		} else {
 			// The top level, whose Examples row says what it waits for.
-			go(Level.FOLDERS);
+			go(Level.TOP);
 			if (examplesFailed != null) {
 				tell(examplesFailed);
 			}
@@ -526,7 +530,7 @@ public class NavigationDrawer implements ShaderList {
 
 	/**
 	 * Lets go of the library, which is put aside, until it is set
-	 * again: the drawer shows the folders.
+	 * again: the drawer shows the top level.
 	 */
 	// The file in the editor is place now. An image's sheet offered its
 	// lines to the file shown when it opened: it goes when another is
@@ -544,7 +548,7 @@ public class NavigationDrawer implements ShaderList {
 		setOpen(null);
 		running = null;
 		used = Collections.emptySet();
-		go(Level.FOLDERS);
+		go(Level.TOP);
 	}
 
 	/**
@@ -582,13 +586,11 @@ public class NavigationDrawer implements ShaderList {
 	 */
 	public void setOpenFile(@NonNull String key, @NonNull ProjectPath shown,
 			@Nullable ProjectPath running, @NonNull List<ProjectPath> used) {
-		setOpen(Item.Place.file(key, shown.toString()));
-		this.running = running != null
-				? Item.Place.file(key, running.toString())
-				: null;
+		setOpen(place(key, shown));
+		this.running = running != null ? place(key, running) : null;
 		Set<Item.Place> places = new HashSet<>();
 		for (ProjectPath path : used) {
-			places.add(Item.Place.file(key, path.toString()));
+			places.add(place(key, path));
 		}
 		this.used = places;
 		if (!drawerLayout.isDrawerVisible(drawer)) {
@@ -629,14 +631,18 @@ public class NavigationDrawer implements ShaderList {
 			boolean readOnly) {
 		// Nothing can be made in a read-only folder: a shader is made
 		// in the library.
-		if (key.equals(libraryKey) || readOnly) {
+		Level in = place(key, path).level();
+		if (projects.isLibrary(in.key()) || readOnly) {
 			showNewShader();
 			return;
 		}
-		Level in = Item.Place.file(key, path.toString()).level();
 		String folder = in.path();
-		Recent known = folders.find(key);
-		String where = known != null ? known.name() : "";
+		Recent known = storageRoot.find(key);
+		String where = known != null
+				? known.name()
+				: key.equals(projects.storageKey())
+				? UserFilesProvider.TITLE
+				: "";
 		showNew(key, folder != null ? ProjectPath.parse(folder).value() : null,
 				folder != null
 						? where + " / " + folder.replace("/", " / ")
@@ -723,6 +729,8 @@ public class NavigationDrawer implements ShaderList {
 							showExamples();
 							return;
 						} else if (folder == null) {
+							openStorage();
+							refresh();
 							return;
 						}
 						switch (action) {
@@ -773,8 +781,7 @@ public class NavigationDrawer implements ShaderList {
 		String examples = examplesKey;
 		try {
 			executor.execute(() -> {
-				List<ProjectSessions.Recent> recent =
-						projects.sessions().recent();
+				List<ProjectSessions.Recent> places = projects.places();
 				// Every place is counted by one rule: the shaders of its
 				// root and its folders with a main.frag.
 				int shaders = library != null
@@ -783,8 +790,8 @@ public class NavigationDrawer implements ShaderList {
 				// Each place shows the picture of what runs there.
 				Map<String, byte[]> pictures = new HashMap<>();
 				List<String> keys = new ArrayList<>();
-				for (ProjectSessions.Recent session : recent) {
-					keys.add(session.id());
+				for (ProjectSessions.Recent place : places) {
+					keys.add(place.id());
 				}
 				keys.add(library);
 				for (String key : keys) {
@@ -801,11 +808,11 @@ public class NavigationDrawer implements ShaderList {
 						? shaderCount(examples)
 						: -1;
 				handler.post(() -> {
-					folders.setRecent(recent);
-					folders.setLibrary(library, shaders);
-					folders.setExamples(examples, exampleShaders);
-					folders.setPictures(pictures);
-					if (level.equals(Level.FOLDERS)) {
+					storageRoot.setPlaces(places);
+					storageRoot.setLibrary(library, shaders);
+					storageRoot.setExamples(examples, exampleShaders);
+					storageRoot.setPictures(pictures);
+					if (outer(level).equals(Level.TOP)) {
 						refresh();
 					}
 				});
@@ -1023,8 +1030,8 @@ public class NavigationDrawer implements ShaderList {
 		}
 	}
 
-	// The drawer opens on what was picked, a folder of the library where
-	// it is; nothing starts running.
+	// The drawer opens on what was picked, a folder or the folder of a
+	// file of the app's own storage where it is; nothing starts running.
 	private void onOpened(@NonNull Projects.Opened opened, boolean tree) {
 		if (!isActivityAlive()) {
 			if (opened.project() != null) {
@@ -1038,33 +1045,33 @@ public class NavigationDrawer implements ShaderList {
 					: R.string.nav_cannot_open_file);
 			return;
 		}
-		folderSource(opened.id()).adopt(opened.project(), opened.problem(),
-				!tree);
-		loadRecent();
-		Level to = Level.root(opened.id());
 		String part = opened.part();
-		if (part != null && !part.isEmpty()) {
-			for (String name : part.split("/")) {
-				to = to.enter(name);
-			}
-		}
+		folderSource(opened.id()).adopt(opened.project(), opened.problem(),
+				!tree && part == null);
+		loadRecent();
+		Level to = part == null || part.isEmpty()
+				? Level.root(opened.id())
+				: Item.Place.file(opened.id(), tree ? part + "/-" : part)
+						.level();
 		go(to);
 		drawerLayout.openDrawer(drawer);
-		if (part != null) {
+		if (part != null && !outer(to).equals(Level.TOP)) {
 			tell(activity.getString(R.string.nav_opened_here,
-					partName(part)));
+					partName(opened.id(), part)));
 		}
 	}
 
-	// Of the folder at part of the library.
+	// Of what is at part of the library or of the app's own storage.
 	@NonNull
-	private String partName(@NonNull String part) {
-		return part.isEmpty()
-				? activity.getString(R.string.nav_shaders)
-				: part.substring(part.lastIndexOf('/') + 1);
+	private String partName(@NonNull String key, @NonNull String part) {
+		return !part.isEmpty()
+				? part.substring(part.lastIndexOf('/') + 1)
+				: projects.isLibrary(key)
+				? Library.FOLDER
+				: UserFilesProvider.TITLE;
 	}
 
-	// Removing only takes it from Recent; the question says when
+	// Removing only takes it from Other places; the question says when
 	// unsaved text stays behind.
 	private void remove(@NonNull String key, @NonNull String name) {
 		try {
@@ -1102,10 +1109,10 @@ public class NavigationDrawer implements ShaderList {
 	private void removeNow(@NonNull String key) {
 		// Nothing of it may stay open, or its session would stay too.
 		if (key.equals(level.key())) {
-			go(Level.FOLDERS);
+			go(Level.TOP);
 		}
 		projects.remove(key, removed -> {
-			folders.setLost(key, false);
+			storageRoot.setLost(key, false);
 			loadRecent();
 		});
 	}
@@ -1118,13 +1125,18 @@ public class NavigationDrawer implements ShaderList {
 				imageFaces.stop();
 			}
 			folder = new FolderSource(activity, holds, listings, handler,
-					key, folders,
+					key, storageRoot,
 					new FolderSource.Opener() {
 						@Override
 						public boolean open(@NonNull ProjectPath path,
 								boolean single) {
-							boolean opening = host.onOpenFile(key, path,
-									single);
+							// One with unsaved text here opens here.
+							Projects.Shown at = folder.unsaved().contains(
+									path.toString())
+									? new Projects.Shown(key, path, single)
+									: projects.shown(key, path);
+							boolean opening = host.onOpenFile(at.id(),
+									at.path(), single);
 							if (opening) {
 								close();
 							}
@@ -1147,9 +1159,11 @@ public class NavigationDrawer implements ShaderList {
 					refresh();
 				}
 			});
-			if (projects.isLibrary(key)) {
-				folder.setDecoration(libraryRoot);
-			}
+			folder.setDecoration(projects.isLibrary(key)
+					? libraryRoot
+					: key.equals(projects.storageKey())
+					? storageRoot
+					: null);
 		}
 		return folder;
 	}
@@ -1158,12 +1172,19 @@ public class NavigationDrawer implements ShaderList {
 		return !activity.isFinishing() && !activity.isDestroyed();
 	}
 
+	// Where the file at path of the folder with key is listed.
+	@NonNull
+	private Item.Place place(@NonNull String key, @NonNull ProjectPath path) {
+		Projects.Shown at = projects.shown(key, path);
+		return Item.Place.file(at.id(), at.path().toString());
+	}
+
 	@NonNull
 	private Level home() {
 		if (open != null) {
 			return open.level();
 		}
-		return libraryKey != null ? Level.root(libraryKey) : Level.FOLDERS;
+		return libraryKey != null ? Level.root(libraryKey) : Level.TOP;
 	}
 
 	private void giveBackFocus() {
@@ -1173,6 +1194,33 @@ public class NavigationDrawer implements ShaderList {
 				focus instanceof CodeView code) {
 			code.showKeyboardWhenFocused();
 		}
+	}
+
+	// The app's own storage; its root is the top once it is known.
+	private void openStorage() {
+		waiting = new Notice(Notice.Kind.READING, null);
+		projects.storage(key -> {
+			if (!isActivityAlive()) {
+				return;
+			}
+			waiting = new Notice(Notice.Kind.FAILED,
+					"its session cannot be kept");
+			if (folder != null && folder.key().equals(key)) {
+				folder.setDecoration(storageRoot);
+			}
+			if (level.equals(Level.TOP)) {
+				go(level);
+			}
+		});
+	}
+
+	// The root of the app's own storage is the top.
+	@NonNull
+	private Level outer(@NonNull Level level) {
+		String storage = projects.storageKey();
+		return storage != null && level.equals(Level.root(storage))
+				? Level.TOP
+				: level;
 	}
 
 	private void refresh() {
@@ -1185,12 +1233,18 @@ public class NavigationDrawer implements ShaderList {
 	// beside this one, or one shown while the drawer is closed, just
 	// replaces it.
 	private void go(@NonNull Level to) {
-		int direction = to.isBelow(level) ? 1 : level.isBelow(to) ? -1 : 0;
-		if (to.equals(Level.FOLDERS) && !level.equals(to)) {
-			// Its counts are what storage has, as a folder's rows are:
-			// files may have gone, here or elsewhere, since they were
-			// read.
-			loadRecent();
+		Level from = outer(level);
+		to = outer(to);
+		int direction = to.isBelow(from) ? 1 : from.isBelow(to) ? -1 : 0;
+		if (to.equals(Level.TOP)) {
+			if (!from.equals(to)) {
+				// Its counts are what storage has, as a folder's rows are:
+				// files may have gone, here or elsewhere, since they were
+				// read.
+				loadRecent();
+			}
+			String storage = projects.storageKey();
+			to = storage != null ? Level.root(storage) : to;
 		}
 		level = to;
 		if (folder != null && !folder.key().equals(to.key())) {
@@ -1232,10 +1286,16 @@ public class NavigationDrawer implements ShaderList {
 
 	@NonNull
 	private Listing list(@NonNull Level level) {
-		return source(level).list(
-				ShaderEditorApp.preferences.sortByLastModification()
-						? Order.CHANGED
-						: Order.BY_NAME);
+		Order order = ShaderEditorApp.preferences.sortByLastModification()
+				? Order.CHANGED
+				: Order.BY_NAME;
+		// What leads out of the storage needs no session of it.
+		return level.key() == null
+				? storageRoot.decorate(level, new Listing(
+						UserFilesProvider.TITLE, null, false, false,
+						Listing.Bar.OPEN, List.of(new Listing.Section(null,
+								order.sort(storageRoot.mounts()))), waiting))
+				: source(level).list(order);
 	}
 
 	private void show(@NonNull RecyclerView list) {
@@ -1258,8 +1318,10 @@ public class NavigationDrawer implements ShaderList {
 		menu.setVisibility(listing.sortable() ? View.VISIBLE : View.GONE);
 		// The part before the last is the way up.
 		String key = level.key();
-		path.show(Crumb.path(level, activity.getString(R.string.nav_folders),
-				key != null ? folderSource(key).name() : null), this::go);
+		path.show(Crumb.path(level, UserFilesProvider.TITLE,
+				key == null || key.equals(projects.storageKey())
+						? null
+						: folderSource(key).name()), this::go);
 		// Said when the drawer opens; without it TalkBack says " menu".
 		drawerLayout.setDrawerTitle(GravityCompat.START, listing.title());
 		readOnly.setVisibility(listing.readOnly() ? View.VISIBLE : View.GONE);
@@ -1283,12 +1345,7 @@ public class NavigationDrawer implements ShaderList {
 
 	@NonNull
 	private Source source(@NonNull Level level) {
-		String key = level.key();
-		if (key != null) {
-			return folderSource(key).at(level);
-		}
-		Source source = sources.get(level);
-		return source != null ? source : folders;
+		return folderSource(level.key()).at(level);
 	}
 
 	private void tap(@NonNull Item item) {
@@ -1331,16 +1388,17 @@ public class NavigationDrawer implements ShaderList {
 		}
 	}
 
-	// New at the top makes a shader in the library; in a folder, a
-	// file or folder there.
+	// A file or folder in the folder shown; a shader in the library where
+	// nothing can be made.
 	private void showNew() {
-		String key = level.key();
-		if (key == null) {
+		if (listing.readOnly()) {
 			showNewShader();
 			return;
 		}
 		String path = level.path();
-		showNew(key, path != null ? ProjectPath.parse(path).value() : null,
+		showNew(level.key(), path != null
+						? ProjectPath.parse(path).value()
+						: null,
 				listing.title(), NewSheet.Kind.SHADER);
 	}
 
@@ -1400,14 +1458,16 @@ public class NavigationDrawer implements ShaderList {
 				holds.hold(project);
 			}
 			if (sheet != null && isActivityAlive() && opened.id() != null) {
-				// A folder of the library is that folder of the library.
+				// A folder of the app's own storage is where it is.
 				String part = opened.part();
 				String name = project != null ? project.name() : null;
 				newFile.show(sheet, opened.id(),
 						part != null && !part.isEmpty()
 								? ProjectPath.parse(part).value()
 								: null,
-						part != null ? partName(part) : name != null ? name : "");
+						part != null
+								? partName(opened.id(), part)
+								: name != null ? name : "");
 			} else if (sheet != null) {
 				sheet.fail(activity.getString(R.string.nav_cannot_open_folder));
 			}
@@ -1498,9 +1558,17 @@ public class NavigationDrawer implements ShaderList {
 						Menu.NONE, R.string.nav_remove_from_list);
 			}
 		}
-		Source source = source(level);
 		popup.setOnMenuItemClickListener(menuItem -> {
-			source.act(row, Row.Action.values()[menuItem.getItemId()]);
+			Row.Action action = Row.Action.values()[menuItem.getItemId()];
+			String into = row.enters() != null ? row.enters().key() : null;
+			if (action == Row.Action.REMOVE) {
+				remove(row.key(), row.name());
+			} else if (into != null && !into.equals(level.key())) {
+				// The library's row acts in the library.
+				showNew(into, null, row.name(), NewSheet.Kind.EMPTY);
+			} else {
+				source(level).act(row, action);
+			}
 			return true;
 		});
 		popup.show();

@@ -89,6 +89,12 @@ final class FolderSource {
 	 * it, as the library's root lists the shaders not moved.
 	 */
 	interface Decoration {
+		/** The rows of other folders among those of its root. */
+		@NonNull
+		default List<Row> mounts() {
+			return List.of();
+		}
+
 		@NonNull
 		Listing decorate(@NonNull Level level, @NonNull Listing listing);
 	}
@@ -114,7 +120,7 @@ final class FolderSource {
 	private final Executor listings;
 	private final Handler handler;
 	private final String key;
-	private final FoldersSource folders;
+	private final StorageRoot folders;
 	private final Runnable changed;
 	// What its listings say, in the user's language.
 	private final FolderListing.Words words;
@@ -151,8 +157,8 @@ final class FolderSource {
 	private Uri uri;
 
 	/**
-	 * @param folders where it is listed under Recent and told when it
-	 *                is lost
+	 * @param folders where it is listed, if it was opened from elsewhere,
+	 *                and told when it is lost
 	 * @param opener  opens its files in the editor
 	 * @param actor   does what the menus of its rows offer
 	 * @param looks   what its rows show besides names
@@ -160,7 +166,7 @@ final class FolderSource {
 	 */
 	FolderSource(@NonNull Context context, @NonNull ProjectHolds holds,
 			@NonNull Executor listings, @NonNull Handler handler,
-			@NonNull String key, @NonNull FoldersSource folders,
+			@NonNull String key, @NonNull StorageRoot folders,
 			@NonNull Opener opener, @NonNull Actor actor,
 			@NonNull Looks looks, @NonNull Runnable changed) {
 		this.looks = looks;
@@ -179,6 +185,8 @@ final class FolderSource {
 			name = known.name();
 			location = known.location();
 			file = known.file();
+		} else if (key.equals(holds.projects().storageKey())) {
+			name = UserFilesProvider.TITLE;
 		}
 	}
 
@@ -439,11 +447,15 @@ final class FolderSource {
 								? ordered.sections()
 								: List.of(), used, running(),
 						this::runs, !file && writable.contains(path),
-						writableRead(), unsaved(), outside(), gone()), words);
+						writableRead(), unsaved(), outside(), gone(),
+						decoration != null ? decoration.mounts() : List.of()),
+				words);
 		// A folder that cannot be changed, such as the examples, says
 		// so; New there makes a shader in the library.
 		boolean readOnly = !file && !reading.isLost() && isReadOnly();
-		String where = location == null || location.isEmpty()
+		// The path says where the library is.
+		String where = location == null || location.isEmpty() ||
+				holds.projects().isLibrary(key)
 				? null
 				: location;
 		if (readOnly) {
@@ -507,7 +519,7 @@ final class FolderSource {
 
 	// The files with unsaved text, by their paths.
 	@NonNull
-	private Set<String> unsaved() {
+	Set<String> unsaved() {
 		Set<String> unsaved = new HashSet<>();
 		if (project != null) {
 			for (ProjectPath path : project.unsaved()) {

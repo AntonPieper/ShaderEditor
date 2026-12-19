@@ -3,7 +3,9 @@
 	xmlns:tools="http://schemas.android.com/tools"
 	android:layout_width="match_parent"
 	android:layout_height="wrap_content"
-	android:orientation="vertical">
+	android:accessibilityHeading="true"
+	android:orientation="vertical"
+	tools:targetApi="p">
 
 	<!-- Between groups, not above the first -->
 	<View
@@ -17,12 +19,10 @@
 		android:id="@+id/navigation_heading"
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
-		android:accessibilityHeading="true"
 		android:minHeight="@dimen/navigation_heading_height"
 		android:paddingStart="@dimen/se_margin_screen"
 		android:paddingTop="12dp"
 		android:paddingEnd="@dimen/se_margin_screen"
 		android:textAppearance="?attr/textAppearanceTitleSmall"
-		android:textColor="?attr/colorPrimary"
-		tools:targetApi="p" />
+		android:textColor="?attr/colorPrimary" />
 </LinearLayout>

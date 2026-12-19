@@ -416,7 +416,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			wallpaper.setVisibility(visibleIf(item, Row.Mark.WALLPAPER));
 			readOnly.setVisibility(visibleIf(item, Row.Mark.READ_ONLY));
 			running.setVisibility(visibleIf(item, Row.Mark.RUNNING));
-			enters.setVisibility(row.kind() == Row.Kind.FOLDER
+			enters.setVisibility(row.enters() != null
 					? View.VISIBLE
 					: View.GONE);
 		}
