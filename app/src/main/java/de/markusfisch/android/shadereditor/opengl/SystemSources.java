@@ -18,7 +18,6 @@ import androidx.annotation.RequiresApi;
 import java.util.Calendar;
 import java.util.List;
 
-import de.markusfisch.android.shadereditor.BuildConfig;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.hardware.MicInputListener;
 import de.markusfisch.android.shadereditor.hardware.Retry;
@@ -54,11 +53,7 @@ final class SystemSources {
 
 		@Override
 		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
-			if (BuildConfig.DEBUG) {
-				sources.warn("Debug builds cannot read notifications, or " +
-						"Google Play Protect would block their download");
-			} else if (NotificationService.isPermissionRequired(
-					host.context()) &&
+			if (NotificationService.isPermissionRequired(host.context()) &&
 					!host.onNotificationAccessNeeded()) {
 				sources.warn("Notification access is off; run this shader " +
 						"in the app once to turn it on");
