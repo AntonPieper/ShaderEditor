@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+import de.markusfisch.android.shadereditor.syntax.GlslCompletion;
+
 /**
  * What the editor offers in the lines that name files to the host: the
  * files of a folder in the path of {@code #pragma se input "},
@@ -42,6 +44,12 @@ public final class HostCompletion {
 				words.add(choice.word());
 			}
 			return words;
+		}
+
+		// What the strip shows: the words, or the usual keys where there are
+		// none, so that a line never leaves it empty.
+		public List<String> stripWords() {
+			return choices.isEmpty() ? GlslCompletion.KEYS : words();
 		}
 
 		public Choice choice(String word) {
@@ -92,7 +100,7 @@ public final class HostCompletion {
 		}
 		Token at = tokens.at;
 		if (tokens.command == null) {
-			return words(COMMANDS, at, line, column, " ");
+			return words(COMMANDS, at, line, column, "", " ");
 		}
 		int equals = line.indexOf('=', at.start);
 		if (equals >= 0 && equals < at.end && column > equals) {
@@ -390,7 +398,7 @@ public final class HostCompletion {
 				keys.add(key + (key.equals("initial") ? "=\"" : "="));
 			}
 		}
-		return words(keys, at, line, column, "");
+		return words(keys, at, line, column, tokens.spaced ? " " : "", "");
 	}
 
 	// It is not there, nothing there excludes it, and it applies to what
@@ -457,7 +465,7 @@ public final class HostCompletion {
 	}
 
 	private static Offer words(List<String> words, Token at, String line,
-			int column, String after) {
+			int column, String lead, String after) {
 		String typed = line.substring(at.start, column);
 		int equals = line.indexOf('=', at.start);
 		// What is typed of a key, its = included, is replaced whole.
@@ -468,7 +476,7 @@ public final class HostCompletion {
 					? word.substring(0, word.length() - 1)
 					: word;
 			if (word.startsWith(typed) && !shown.equals(typed)) {
-				String text = word + (end < line.length() ? "" : after);
+				String text = lead + word + (end < line.length() ? "" : after);
 				choices.add(new Choice(shown, at.start, end, text,
 						at.start + text.length()));
 			}
@@ -500,6 +508,9 @@ public final class HostCompletion {
 		private String source;
 		// The word the caret is in or after, or a new one between words.
 		private Token at;
+		// The caret is right behind the closing quote that ends the line:
+		// the word it starts needs the space it lacks.
+		private boolean spaced;
 
 		private Tokens(String line) {
 			this.line = line;
@@ -573,7 +584,12 @@ public final class HostCompletion {
 					(at == null || at.index > 1)) {
 				command = word(1);
 			}
-			if (at == null) {
+			if (at != null && path != null && path.closed &&
+					column == path.end + 1 && column == line.length() &&
+					column == at.end) {
+				spaced = true;
+				at = new Token(at.index + 1, column, column);
+			} else if (at == null) {
 				int index = words.size();
 				for (int w = 0; w < words.size(); ++w) {
 					if (words.get(w).start > column) {

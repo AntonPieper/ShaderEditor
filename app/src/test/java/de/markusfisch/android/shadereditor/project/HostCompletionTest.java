@@ -11,6 +11,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 
+import de.markusfisch.android.shadereditor.syntax.GlslCompletion;
 import de.markusfisch.android.shadereditor.project.HostCompletion.Choice;
 import de.markusfisch.android.shadereditor.project.HostCompletion.Entry;
 import de.markusfisch.android.shadereditor.project.HostCompletion.Offer;
@@ -54,6 +55,28 @@ public class HostCompletionTest {
 		assertEquals(List.of(), words("#pragma se input \"seed.frag|\""));
 		assertEquals(List.of("seed.frag"),
 				words("#pragma se input \"seed.frag|"));
+	}
+
+	@Test
+	public void offersTheOptionsRightBehindTheClosingQuoteAndAddsTheSpace() {
+		String line = "#pragma se input \"blur.frag\"|";
+		assertEquals(words("#pragma se input \"blur.frag\" |"),
+				words(line));
+		assertEquals("#pragma se input \"blur.frag\" wrap=|",
+				choose(line, "wrap="));
+		assertTrue(owns(line.replace("|", ""), line.length() - 1));
+		// Not where more of the line follows the caret, nor in the path.
+		assertEquals(List.of(), words("#pragma se input \"blur.frag\"| wrap=x"));
+		assertEquals(List.of("Blur.frag"),
+				words("#pragma se input \"blur.frag|\""));
+	}
+
+	@Test
+	public void aLineThatOffersNothingLeavesTheUsualKeysInTheStrip() {
+		assertEquals(GlslCompletion.KEYS,
+				offer("#pragma se input \"blur.frag\"| wrap=x").stripWords());
+		assertEquals(List.of("frame="),
+				offer("#pragma se input \"blur.frag\" fra|").stripWords());
 	}
 
 	@Test

@@ -1261,7 +1261,8 @@ final class CodeViewSourceEditor implements SourceEditor {
 		hostOffer = offer;
 		hostRevision = document.revision();
 		hostCaret = caret;
-		listener.onCompletions(offer.words(), offer.typed());
+		listener.onCompletions(offer.stripWords(),
+				offer.choices().isEmpty() ? 0 : offer.typed());
 		return true;
 	}
 
