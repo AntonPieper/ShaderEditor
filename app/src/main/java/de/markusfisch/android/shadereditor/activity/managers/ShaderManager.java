@@ -39,6 +39,8 @@ import de.markusfisch.android.shadereditor.widget.Message;
 // it is saved.
 public class ShaderManager implements OpenItem {
 	public final ActivityResultLauncher<Intent> addUniformLauncher;
+	// Adds what the page wrote for the file it was opened for, if any.
+	private Placing placing = (file, add) -> add.run();
 	public final ActivityResultLauncher<Intent> loadSampleLauncher;
 	public final ActivityResultLauncher<Intent> previewShaderLauncher;
 
@@ -85,6 +87,14 @@ public class ShaderManager implements OpenItem {
 	@Nullable
 	private Runnable goneListener;
 
+	public interface Placing {
+		void place(@Nullable String file, @NonNull Runnable add);
+	}
+
+	public void setPlacing(@NonNull Placing placing) {
+		this.placing = placing;
+	}
+
 	public ShaderManager(@NonNull AppCompatActivity activity,
 			EditorFragment editorFragment,
 			ShaderViewManager shaderViewManager,
@@ -123,11 +133,15 @@ public class ShaderManager implements OpenItem {
 								AddUniformActivity.STATEMENT);
 						String sampler = result.getData().getStringExtra(
 								AddUniformActivity.SAMPLER);
-						if (statement != null && sampler != null) {
-							editorFragment.insertTexture(statement, sampler);
-						} else {
-							editorFragment.addUniform(statement);
-						}
+						Runnable add = () -> {
+							if (statement != null && sampler != null) {
+								editorFragment.insertTexture(statement, sampler);
+							} else {
+								editorFragment.addUniform(statement);
+							}
+						};
+						placing.place(result.getData().getStringExtra(
+								AddUniformActivity.FILE), add);
 					}
 				});
 

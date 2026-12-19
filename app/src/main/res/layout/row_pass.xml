@@ -107,6 +107,18 @@
 				android:text="@string/passes_open"
 				android:textColor="?attr/colorOnSecondaryContainer" />
 
+			<Button
+				android:id="@+id/pass_add_input"
+				style="?attr/borderlessButtonStyle"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:minWidth="0dp"
+				android:paddingTop="0dp"
+				android:paddingBottom="0dp"
+				android:text="@string/passes_add_input"
+				android:textColor="?attr/colorOnSecondaryContainer"
+				android:visibility="gone" />
+
 			<!-- Only while values leave 0 to 1, or while it is on. -->
 			<com.google.android.material.chip.Chip
 				android:id="@+id/pass_fit"

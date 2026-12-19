@@ -642,6 +642,7 @@
 	<string name="passes_size">%1$d × %2$d</string>
 	<string name="passes_unchanged">unchanged for %1$d s</string>
 	<string name="passes_open">Open</string>
+	<string name="passes_add_input">Add input</string>
 	<string name="passes_also_reads">Also reads</string>
 	<string name="passes_also_reads_all">Show all %1$d</string>
 	<string name="passes_open_line">Open at line %1$d</string>

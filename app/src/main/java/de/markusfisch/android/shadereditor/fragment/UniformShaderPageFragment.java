@@ -302,7 +302,7 @@ public class UniformShaderPageFragment extends AddUniformPageFragment
 			post(reader, () -> {
 				InsertTexture.Lines lines = InsertTexture.of(text,
 						edited.toString(), path.toString(), previous);
-				requireActivity().setResult(AddUniformActivity.RESULT_OK,
+				((AddUniformActivity) requireActivity()).answer(
 						new Intent().putExtra(AddUniformActivity.STATEMENT,
 								lines.statement()).putExtra(
 								AddUniformActivity.SAMPLER, lines.name()));

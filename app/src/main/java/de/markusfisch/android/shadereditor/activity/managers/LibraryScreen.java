@@ -137,6 +137,10 @@ public final class LibraryScreen implements ShaderScreen {
 
 	@Nullable
 	private PassesLeft passesLeft;
+
+	// What the page wrote for a file that is not shown yet.
+	@Nullable
+	private AddedInput added;
 	// The question whether to import the JSON put into a shader, and
 	// whether the screen before was asking it: this one asks again once that
 	// shader is shown.
@@ -410,6 +414,19 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
+					public boolean canAddInput() {
+						ProjectFile file = files.file();
+						return file != null && !file.isReadOnly();
+					}
+
+					@Override
+					public void addInput(@NonNull ProjectPath path) {
+						navigationManager.goToAddUniform(
+								shaderManager.addUniformLauncher, files.key(),
+								path);
+					}
+
+					@Override
 					public void opening() {
 						// The sheet would lie over the bar: the number is kept, as Done keeps
 						// it, and the code comes back behind the sheet, without the keyboard.
@@ -446,6 +463,7 @@ public final class LibraryScreen implements ShaderScreen {
 			showOpen();
 		});
 		shaderManager.setOnGoneListener(this::showLibraryFile);
+		shaderManager.setPlacing(this::addAtFile);
 		// Text another app shares or opens becomes a file of the library.
 		shaderManager.setOnSharedListener(shared ->
 				libraryAdd.addShared(shared.name(), shared.text()));
@@ -1075,6 +1093,32 @@ public final class LibraryScreen implements ShaderScreen {
 		}
 	}
 
+	// What the page wrote goes into the file it was opened for, once shown.
+	private void addAtFile(@Nullable String file, @NonNull Runnable add) {
+		if (file == null) {
+			add.run();
+			return;
+		}
+		added = new AddedInput(ProjectPath.parse(file).value(), add);
+		placeAdded();
+	}
+
+	private void placeAdded() {
+		AddedInput now = added;
+		ProjectFile shown = files.file();
+		switch (now == null ? AddedInput.Step.HOLD
+				: now.at(shown != null ? shown.getPath() : null)) {
+			case ADD -> {
+				added = null;
+				now.add.run();
+			}
+			case OPEN -> files.openAt(now.path, 0, -1);
+			case DROP -> added = null;
+			default -> {
+			}
+		}
+	}
+
 	@Override
 	public void onEditPaused(@NonNull CharSequence text) {
 		// An edit made before the bar opened: the session's builds have it, and
@@ -1448,6 +1492,7 @@ public final class LibraryScreen implements ShaderScreen {
 						ShaderEditorApp.preferences.doesRunInBackground());
 				onChanged();
 				askToImportAgain();
+				placeAdded();
 			}
 
 			// What comes next is the library's last shader, until there is a screen

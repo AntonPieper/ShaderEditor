@@ -49,7 +49,20 @@ public class AddUniformActivity extends AbstractContentActivity {
 		Intent data = new Intent();
 		data.putExtras(bundle);
 
-		activity.setResult(RESULT_OK, data);
+		if (activity instanceof AddUniformActivity page) {
+			page.answer(data);
+		} else {
+			activity.setResult(RESULT_OK, data);
+		}
+	}
+
+	// The answer names the file it is for: it survives a rotation.
+	public void answer(@NonNull Intent data) {
+		String file = getIntent().getStringExtra(FILE);
+		if (file != null) {
+			data.putExtra(FILE, file);
+		}
+		setResult(RESULT_OK, data);
 	}
 
 	public void setSearchListener(SearchMenu.OnSearchListener onSearchListener) {
@@ -95,7 +108,7 @@ public class AddUniformActivity extends AbstractContentActivity {
 				new ActivityResultContracts.StartActivityForResult(),
 				result -> {
 					if (result.getResultCode() == RESULT_OK && result.getData() != null) {
-						setResult(RESULT_OK, result.getData());
+						answer(result.getData());
 						finish();
 					}
 				});
@@ -104,7 +117,7 @@ public class AddUniformActivity extends AbstractContentActivity {
 				new ActivityResultContracts.StartActivityForResult(),
 				result -> {
 					if (result.getResultCode() == RESULT_OK && result.getData() != null) {
-						setResult(RESULT_OK, result.getData());
+						answer(result.getData());
 						finish();
 					}
 				});
