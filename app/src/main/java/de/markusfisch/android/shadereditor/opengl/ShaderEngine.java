@@ -142,7 +142,13 @@ public final class ShaderEngine {
 			(a, b) -> a.picture().equals(b.picture()));
 	private final UniformSources sources;
 	private final Context context;
-	private final ThumbnailRequests<ThumbnailCallback> thumbnails =
+	// file: the pass of that file is what the picture is of, else the
+	// running one.
+	private record Thumbnail(@Nullable ProjectPath file,
+			@NonNull ThumbnailCallback callback) {
+	}
+
+	private final ThumbnailRequests<Thumbnail> thumbnails =
 			new ThumbnailRequests<>();
 	// Made once: drawFrame() asks it every frame.
 	private final ThumbnailRequests.Revisions drawable = shaders::canDraw;
@@ -541,7 +547,15 @@ public final class ShaderEngine {
 
 	// Any thread.
 	public void requestThumbnail(@NonNull ThumbnailCallback callback) {
-		if (!thumbnails.add(shaders.requested(), callback)) {
+		requestThumbnail(null, callback);
+	}
+
+	// Any thread. Of the pass of file as it drew last, for what the
+	// running pass is not; null when there is none to show.
+	public void requestThumbnail(@Nullable ProjectPath file,
+			@NonNull ThumbnailCallback callback) {
+		if (!thumbnails.add(shaders.requested(),
+				new Thumbnail(file, callback))) {
 			callback.onThumbnail(null);
 			return;
 		}
@@ -553,17 +567,31 @@ public final class ShaderEngine {
 
 	// GL thread; the driver also calls it before the GL thread pauses.
 	public void answerThumbnails() {
-		var callbacks = thumbnails.take();
-		if (!callbacks.isEmpty()) {
-			answerThumbnails(callbacks, renderPipeline.captureThumbnail());
+		var requests = thumbnails.take();
+		if (requests.isEmpty()) {
+			return;
+		}
+		var build = shaders.current();
+		byte[] output = null;
+		for (var request : requests) {
+			if (request.file() == null) {
+				if (output == null) {
+					output = renderPipeline.captureThumbnail(null);
+				}
+				request.callback().onThumbnail(output);
+				continue;
+			}
+			var pass = build != null ? build.lastOf(request.file()) : null;
+			request.callback().onThumbnail(pass != null
+					? renderPipeline.captureThumbnail(pass)
+					: null);
 		}
 	}
 
 	private static void answerThumbnails(
-			@NonNull List<ThumbnailCallback> callbacks,
-			@Nullable byte[] png) {
-		for (var callback : callbacks) {
-			callback.onThumbnail(png);
+			@NonNull List<Thumbnail> requests, @Nullable byte[] png) {
+		for (var request : requests) {
+			request.callback().onThumbnail(png);
 		}
 	}
 
