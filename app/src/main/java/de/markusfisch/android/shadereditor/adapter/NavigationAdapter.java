@@ -213,7 +213,9 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		onBindViewHolder(holder, position);
 		if (payloads.contains(true) &&
 				holder instanceof NoticeHolder noticeHolder) {
-			noticeHolder.say();
+			// Once the list has the row back: while it is bound it has no
+			// parent, and what it says then reaches nobody.
+			holder.itemView.post(noticeHolder::say);
 		}
 	}
 
