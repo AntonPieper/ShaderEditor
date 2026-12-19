@@ -1,94 +1,24 @@
 # Written by tools/directives/oracle.sh from Mesa's glsl_compiler; do not edit.
-case examples/Ink/main.frag#0 b850af5515ed9fc5
+case examples/Back_camera.frag#0 21090adc61afbeb8
 clean
-active 0-2,6-37,40-54,56-71,73-121,123-125,127-138
-inactive 4
+active 0-3,7-17,20-21
+inactive 5
 off 0 0 0
-on 131 1
+on 18 1
 end
-case examples/Ink/main.frag#1 6b1eb7dfc1e34e79
+case examples/Battery.frag#0 3d24f00da7fb520a
 clean
-active 0-2,6-25
+active 0-2,6-53
 inactive 4
 off 0 0 0
-on 24 1
+on 52 1
 end
-case examples/Ink/main.frag#2 5decf823e7fca6aa
+case examples/Blobs.frag#0 5a7bec477be6677d
 clean
-active 0-2,6-33,36-50,52-67,69-75,77-79
+active 0-2,6-39,41-64,67-81,83-98,100-133,135-140
 inactive 4
 off 0 0 0
-on 73 1
-end
-case examples/Horizon.frag#0 39a4d53035477e5c
-clean
-active 0-2,6-28,30-99
-inactive 4
-off 0 0 0
-on 97 1
-end
-case examples/Touch.frag#0 a9d341e3e50333f2
-clean
-active 0-2,6-17,21-25
-inactive 4
-off 0 0 0
-on 21 1
-end
-case examples/Clock.frag#0 4a4c0d0f80af2a4b
-clean
-active 0-2,6-61
-inactive 4
-off 0 0 0
-on 60 1
-end
-case examples/Skybox.frag#0 c3182a1f47ce2c03
-clean
-active 0-2,6-33
-inactive 4
-off 0 0 0
-on 32 1
-end
-case examples/Trails.frag#0 c28aa65ce4941281
-clean
-active 0-2,6-49
-inactive 4
-off 0 0 0
-on 48 1
-end
-case examples/Loop.frag#0 0f213a4c265db4e1
-clean
-active 0-2,6-42,44-57
-inactive 4
-off 0 0 0
-on 55 1
-end
-case examples/Blobs.frag#0 7cd14025eeb0eb9e
-clean
-active 0-2,6-39,41-63,66-80,82-97,99-132,134-139
-inactive 4
-off 0 0 0
-on 132 1
-end
-case examples/Compass.frag#0 ecb2768495120709
-clean
-active 0-2,6-55,57-61
-inactive 4
-off 0 0 0
-on 59 1
-end
-case examples/Electric_Fade.frag#0 19b2b5bffd056cda
-clean
-active 0-2,6-7,10-23,25-37,43-70
-inactive 4
-off 0 0 0
-on 61 1
-end
-case examples/Tilt.frag#0 2845ea82f8e8c709
-clean
-active 0-2,6-42,44-60
-inactive 4
-off 0 0 0
-on 58 1
+on 133 1
 end
 case examples/Bloom/main.frag#0 d368f65663813966
 clean
@@ -118,9 +48,86 @@ inactive 4
 off 0 0 0
 on 28 1
 end
-case examples/Notifications.frag#0 e1906a259bc0806e
+case examples/Clock.frag#0 4a4c0d0f80af2a4b
 clean
-active 0-2,6-56
+active 0-2,6-61
+inactive 4
+off 0 0 0
+on 60 1
+end
+case examples/Compass.frag#0 ecb2768495120709
+clean
+active 0-2,6-55,57-61
+inactive 4
+off 0 0 0
+on 59 1
+end
+case examples/Electric_Fade.frag#0 19b2b5bffd056cda
+clean
+active 0-2,6-7,10-23,25-37,43-70
+inactive 4
+off 0 0 0
+on 61 1
+end
+case examples/GLES_3.frag#0 885e087f1324037d
+clean
+active 1-6,10-72
+inactive 8
+off 1 1 0
+on 69 0
+end
+case examples/Game_of_Life/main.frag#0 ebfa0b2808dbacb5
+clean
+active 0-2,6-34,36-49
+inactive 4
+off 0 0 0
+on 47 1
+end
+case examples/Game_of_Life/main.frag#1 67a78f951af985b9
+clean
+active 1-4,8-33,35-37
+inactive 6
+off 1 1 0
+on 33 0
+end
+case examples/Game_of_Life/main.frag#2 7ef7f74a8d07d269
+clean
+active 0-2,6-34,37-51,53-58
+inactive 4
+off 0 0 0
+on 54 1
+end
+case examples/Horizon.frag#0 39a4d53035477e5c
+clean
+active 0-2,6-28,30-99
+inactive 4
+off 0 0 0
+on 97 1
+end
+case examples/Ink/main.frag#0 221409c28c114c35
+clean
+active 0-2,6-38,41-55,57-72,74-122,124-126,128-139
+inactive 4
+off 0 0 0
+on 132 1
+end
+case examples/Ink/main.frag#1 6b1eb7dfc1e34e79
+clean
+active 0-2,6-25
+inactive 4
+off 0 0 0
+on 24 1
+end
+case examples/Ink/main.frag#2 8ee41b28cfa70902
+clean
+active 0-2,6-34,37-51,53-68,70-76,78-80
+inactive 4
+off 0 0 0
+on 74 1
+end
+case examples/Loop.frag#0 0f213a4c265db4e1
+clean
+active 0-2,6-42,44-57
 inactive 4
 off 0 0 0
 on 55 1
@@ -132,12 +139,19 @@ inactive 4
 off 0 0 0
 on 51 1
 end
-case examples/Back_camera.frag#0 21090adc61afbeb8
+case examples/Mirror.frag#0 636bb2e70b29b249
 clean
-active 0-3,7-17,20-21
+active 0-3,7-46
 inactive 5
 off 0 0 0
-on 18 1
+on 45 1
+end
+case examples/Notifications.frag#0 e1906a259bc0806e
+clean
+active 0-2,6-56
+inactive 4
+off 0 0 0
+on 55 1
 end
 case examples/Shapes.frag#0 44f6c384aa539fab
 clean
@@ -146,54 +160,12 @@ inactive 4
 off 0 0 0
 on 48 1
 end
-case examples/Swirl.frag#0 957e948a41c50ca8
+case examples/Skybox.frag#0 c3182a1f47ce2c03
 clean
-active 0-2,6-49
+active 0-2,6-33
 inactive 4
 off 0 0 0
-on 48 1
-end
-case examples/Game_of_Life/main.frag#0 068f847fc7c576a3
-clean
-active 0-2,6-33,35-48
-inactive 4
-off 0 0 0
-on 46 1
-end
-case examples/Game_of_Life/main.frag#1 f3e6674d8e629e1d
-clean
-active 0-2,6-29,31-33
-inactive 4
-off 0 0 0
-on 31 1
-end
-case examples/Game_of_Life/main.frag#2 2e009c4bed7b1b47
-clean
-active 0-2,6-34,37-51,53-58
-inactive 4
-off 0 0 0
-on 54 1
-end
-case examples/GLES_3.frag#0 885e087f1324037d
-clean
-active 1-6,10-72
-inactive 8
-off 1 1 0
-on 69 0
-end
-case examples/Texture.frag#0 a1dbbc83b31657b2
-clean
-active 0-2,6-44
-inactive 4
-off 0 0 0
-on 43 1
-end
-case examples/Window.frag#0 cb64ab054bba5f38
-clean
-active 0-2,6-61
-inactive 4
-off 0 0 0
-on 60 1
+on 32 1
 end
 case examples/Sound.frag#0 80aa2e72a6a0894e
 clean
@@ -202,19 +174,47 @@ inactive 4
 off 0 0 0
 on 56 1
 end
-case examples/Battery.frag#0 3d24f00da7fb520a
+case examples/Swirl.frag#0 957e948a41c50ca8
 clean
-active 0-2,6-53
+active 0-2,6-49
 inactive 4
 off 0 0 0
-on 52 1
+on 48 1
 end
-case examples/Mirror.frag#0 636bb2e70b29b249
+case examples/Texture.frag#0 a1dbbc83b31657b2
 clean
-active 0-3,7-46
-inactive 5
+active 0-2,6-44
+inactive 4
 off 0 0 0
-on 45 1
+on 43 1
+end
+case examples/Tilt.frag#0 2845ea82f8e8c709
+clean
+active 0-2,6-42,44-60
+inactive 4
+off 0 0 0
+on 58 1
+end
+case examples/Touch.frag#0 a9d341e3e50333f2
+clean
+active 0-2,6-17,21-25
+inactive 4
+off 0 0 0
+on 21 1
+end
+case examples/Trails.frag#0 c28aa65ce4941281
+clean
+active 0-2,6-49
+inactive 4
+off 0 0 0
+on 48 1
+end
+case examples/Window.frag#0 cb64ab054bba5f38
+clean
+active 0-2,6-61
+inactive 4
+off 0 0 0
+on 60 1
 end
 case raw/default_shader.glsl#0 687e5ac042456316
 clean

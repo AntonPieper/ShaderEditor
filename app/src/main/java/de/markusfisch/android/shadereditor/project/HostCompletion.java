@@ -427,7 +427,8 @@ public final class HostCompletion {
 			case "mipmap" -> names(HostDirective.Mipmap.values());
 			case "wrap" -> names(HostDirective.Wrap.values());
 			// As the passes sheet's Size line offers them; any value can be typed.
-			case "scale" -> List.of("1", "0.5", "0.25", "0.125");
+			case "scale" -> List.of("1", "0.5", "0.25", "0.125", "0.0625",
+					"0.03125");
 			case "format" -> halfFloat
 					? names(HostDirective.Format.values())
 					: List.of("rgba8");

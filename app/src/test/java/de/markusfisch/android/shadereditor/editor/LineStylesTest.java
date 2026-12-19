@@ -86,7 +86,12 @@ public class LineStylesTest {
 		assertEquals(4296, styles.staleFrom());
 		drain(styles, 4096);
 		assertCurrent(styles, document.text());
-		assertEquals(Style.COMMENT, styles.runs(40_000).style(0));
+		// Far from the top, on a line that has text whatever the bundle holds.
+		int line = 40_000;
+		while (document.text().line(line).trim().isEmpty()) {
+			++line;
+		}
+		assertEquals(Style.COMMENT, styles.runs(line).style(0));
 	}
 
 	@Test

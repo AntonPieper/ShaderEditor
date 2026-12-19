@@ -171,7 +171,7 @@ public final class PassesSheet {
 		/** Show the picture at file of what runs in its sheet. */
 		void showImage(@NonNull ProjectPath file);
 
-		/** Whether the size of a pass can be written: its folder can change. */
+		/** Whether the size of a pass can be written: a project is open. */
 		boolean canResize();
 
 		/**
@@ -1246,7 +1246,7 @@ public final class PassesSheet {
 			View view = inflater.inflate(R.layout.row_pass, list, false);
 			var params = (ViewGroup.MarginLayoutParams) view.getLayoutParams();
 			params.setMarginStart(Math.round((rail.pictureLeft() - 8) * dp));
-			((TextView) view.findViewById(R.id.pass_name)).setText(
+			((FileNameView) view.findViewById(R.id.pass_name)).setName(
 					row.file().getFileName());
 			view.findViewById(R.id.pass_runs).setVisibility(row.output()
 					? View.VISIBLE
@@ -1500,9 +1500,9 @@ public final class PassesSheet {
 				!animates(activity));
 	}
 
-	// What is said of each pass, from its facts: its size on the second
-	// line unless something is worth more; the pass grown has its facts
-	// and its actions too.
+	// What is said of each pass, from its facts: a second line only when
+	// something is worth saying; its size stands at the row's end; the
+	// pass grown has its facts and its actions too.
 	private void renderFacts() {
 		var rows = state.passes.rows();
 		if (list.getChildCount() != rows.size()) {
@@ -1525,10 +1525,9 @@ public final class PassesSheet {
 			} else {
 				more = facts != null ? PassFactLine.second(facts, words) : null;
 			}
-			String second = more != null ? more : size;
 			TextView line = view.findViewById(R.id.pass_line);
-			line.setText(second);
-			line.setVisibility(second != null ? View.VISIBLE : View.GONE);
+			line.setText(more);
+			line.setVisibility(more != null ? View.VISIBLE : View.GONE);
 			boolean error = problem != null &&
 					problem.severity() == ProjectDiagnostic.Severity.ERROR;
 			line.setCompoundDrawablesRelativeWithIntrinsicBounds(problem == null
@@ -1544,8 +1543,7 @@ public final class PassesSheet {
 			}
 			boolean grown = state.grown(row);
 			String shown = grown && facts != null
-					? PassFactLine.shown(facts, state.paused,
-					more != null ? size : null, words)
+					? PassFactLine.shown(facts, state.paused, words)
 					: null;
 			TextView factsLine = view.findViewById(R.id.pass_facts);
 			factsLine.setText(shown);
@@ -1563,8 +1561,9 @@ public final class PassesSheet {
 				close();
 				files.open(file, error ? at : 0);
 			});
-			renderSizeChip(view.findViewById(R.id.pass_size), row,
-					size, !error && writable);
+			renderSizeChip(view.findViewById(R.id.pass_size), row, size,
+					PassFactLine.hasSizeChip(writable, error,
+							row.kind() == RunningPasses.Kind.FIRST_FRAME));
 			boolean fitted = state.fit != null && state.fit.file().equals(file);
 			Chip fit = view.findViewById(R.id.pass_fit);
 			fit.setVisibility(!error && (fitted ||
@@ -1573,31 +1572,29 @@ public final class PassesSheet {
 					: View.GONE);
 			fit.setChecked(fitted);
 			fit.setOnClickListener(v -> fit(fitted ? null : facts));
-			view.setContentDescription(spoken(r, second, shown));
+			view.setContentDescription(spoken(r, more, shown));
 		}
 	}
 
-	// "Size 1/4", or "Fixed size", with the menu of the sizes; not
-	// offered where the file cannot be changed or has an error.
-	private void renderSizeChip(@NonNull Chip chip,
+	// The size at the row's end, plain text with an arrow that opens the
+	// menu of the sizes; spoken as "Size 1/4" with its pixels. Not offered
+	// where the project cannot be changed, on an error or on a first frame.
+	private void renderSizeChip(@NonNull TextView view,
 			@NonNull RunningPasses.Row row, @Nullable String pixels,
 			boolean offered) {
-		chip.setVisibility(offered ? View.VISIBLE : View.GONE);
+		view.setVisibility(offered ? View.VISIBLE : View.GONE);
 		var line = row.sizeLine();
 		String name = line.fixed()
 				? activity.getString(R.string.passes_size_fixed)
 				: activity.getString(R.string.passes_size_chip,
 				PassFactLine.scale(line.scale()));
-		chip.setText(name);
-		chip.setContentDescription(pixels != null
+		view.setText(pixels != null ? pixels : name);
+		view.setContentDescription(pixels != null
 				? activity.getString(R.string.passes_size_chip_spoken, name,
 				state.facts.get(row.file()).width(),
 				state.facts.get(row.file()).height())
 				: name);
-		chip.setOnClickListener(v -> chooseSize(chip, row));
-		chip.setOnCloseIconClickListener(v -> chooseSize(chip, row));
-		// The arrow opens what the chip opens: one stop for a screen reader.
-		ViewCompat.setAccessibilityDelegate(chip, null);
+		view.setOnClickListener(v -> chooseSize(view, row));
 	}
 
 	// Go to the line that sets the size of a pass, or where one would

@@ -1,7 +1,10 @@
 package de.markusfisch.android.shadereditor.widget;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -101,13 +104,6 @@ public class PassFactLineTest {
 		assertNull(PassFactLine.second(facts, WORDS));
 		assertNull(PassFactLine.size(facts(null, null, null, false, 0, 0),
 				WORDS));
-		// Under another line it goes first on the grown row's own.
-		assertEquals("1080 × 2340", PassFactLine.shown(facts, false,
-				"1080 × 2340", WORDS));
-		assertEquals("1080 × 2340 · rgba16f", PassFactLine.shown(
-				new PassFacts(FILE, true, List.of(), 1080, 2340,
-						HostDirective.Format.RGBA16F, 32, null, null, null,
-						false, 0), false, "1080 × 2340", WORDS));
 	}
 
 	@Test
@@ -116,16 +112,16 @@ public class PassFactLineTest {
 				HostDirective.Format.RGBA16F, 32, null, null, null, false,
 				12_400_000_000L);
 		assertEquals("rgba16f · unchanged for 12 s",
-				PassFactLine.shown(facts, false, null, WORDS));
+				PassFactLine.shown(facts, false, WORDS));
 		// Paused, everything stands.
-		assertEquals("rgba16f", PassFactLine.shown(facts, true, null, WORDS));
+		assertEquals("rgba16f", PassFactLine.shown(facts, true, WORDS));
 	}
 
 	@Test
 	public void theUsualFormatIsNotSaid() {
 		var facts = new PassFacts(FILE, true, List.of(), 1, 1,
 				HostDirective.Format.RGBA8, 96, null, null, null, false, 0);
-		assertNull(PassFactLine.shown(facts, false, null, WORDS));
+		assertNull(PassFactLine.shown(facts, false, WORDS));
 	}
 
 	@Test
@@ -134,7 +130,23 @@ public class PassFactLineTest {
 		assertEquals("1/4", PassFactLine.scale(.25));
 		assertEquals("1/8", PassFactLine.scale(.125));
 		assertEquals("0.3", PassFactLine.scale(.3));
-		assertEquals("0.03125", PassFactLine.scale(.03125));
+		assertEquals("1/16", PassFactLine.scale(.0625));
+		assertEquals("1/32", PassFactLine.scale(.03125));
+		assertEquals("0.015625", PassFactLine.scale(.015625));
+	}
+
+	@Test
+	public void theMenuOffersEveryShareFromWholeToAThirtySecond() {
+		assertArrayEquals(new double[]{1, .5, .25, .125, .0625, .03125},
+				PassFactLine.SCALES, 0);
+	}
+
+	@Test
+	public void aRowHasTheSizeChipUnlessItIsAnErrorAFirstFrameOrCannotBeChanged() {
+		assertTrue(PassFactLine.hasSizeChip(true, false, false));
+		assertFalse(PassFactLine.hasSizeChip(false, false, false));
+		assertFalse(PassFactLine.hasSizeChip(true, true, false));
+		assertFalse(PassFactLine.hasSizeChip(true, false, true));
 	}
 
 	@Test

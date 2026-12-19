@@ -1,29 +1,9 @@
 # Written by tools/tree/oracle.sh from Mesa's glsl_compiler; do not edit.
-case examples/Ink/main.frag#0 b850af5515ed9fc5 88846a34c94f0f3c agrees
+case examples/Back_camera.frag#0 21090adc61afbeb8 7807b26fe45010d9 agrees
 rename agrees
-case examples/Ink/main.frag#1 6b1eb7dfc1e34e79 16416651e8f1024d agrees
+case examples/Battery.frag#0 3d24f00da7fb520a d135be12f95374dc agrees
 rename agrees
-case examples/Ink/main.frag#2 5decf823e7fca6aa a6ead593dcf3a608 agrees
-rename agrees
-case examples/Horizon.frag#0 39a4d53035477e5c 381a61c8f56967d9 agrees
-rename agrees
-case examples/Touch.frag#0 a9d341e3e50333f2 5ed93a7abf41e369 agrees
-rename agrees
-case examples/Clock.frag#0 4a4c0d0f80af2a4b c0158de778f25479 agrees
-rename agrees
-case examples/Skybox.frag#0 c3182a1f47ce2c03 10b81f55b251a884 agrees
-rename agrees
-case examples/Trails.frag#0 c28aa65ce4941281 c5784b280467f057 agrees
-rename agrees
-case examples/Loop.frag#0 0f213a4c265db4e1 55933909762dfafc agrees
-rename agrees
-case examples/Blobs.frag#0 7cd14025eeb0eb9e aa88bc1d6ad29742 agrees
-rename agrees
-case examples/Compass.frag#0 ecb2768495120709 9d6ba5ed9a2e1fef agrees
-rename agrees
-case examples/Electric_Fade.frag#0 19b2b5bffd056cda ef48fa523c6eb7b8 agrees
-rename agrees
-case examples/Tilt.frag#0 2845ea82f8e8c709 ca0d328fbdaea384 agrees
+case examples/Blobs.frag#0 5a7bec477be6677d 48a58b2d4ae73f59 agrees
 rename agrees
 case examples/Bloom/main.frag#0 d368f65663813966 e1cb26f6936aa77e agrees
 rename agrees
@@ -33,33 +13,53 @@ case examples/Bloom/main.frag#2 75955dddf8797866 0510473511c8d6ea agrees
 rename agrees
 case examples/Bloom/main.frag#3 609969312240d941 9d7c7d6ced83370c agrees
 rename agrees
-case examples/Notifications.frag#0 e1906a259bc0806e 33adc6d0443d1597 agrees
+case examples/Clock.frag#0 4a4c0d0f80af2a4b c0158de778f25479 agrees
 rename agrees
-case examples/Meters.frag#0 1ea4aff768959d0d 4657a02c774fac57 agrees
+case examples/Compass.frag#0 ecb2768495120709 9d6ba5ed9a2e1fef agrees
 rename agrees
-case examples/Back_camera.frag#0 21090adc61afbeb8 7807b26fe45010d9 agrees
-rename agrees
-case examples/Shapes.frag#0 44f6c384aa539fab 3059254268e9a82d agrees
-rename agrees
-case examples/Swirl.frag#0 957e948a41c50ca8 c8eb975fb3d295b4 agrees
-rename agrees
-case examples/Game_of_Life/main.frag#0 068f847fc7c576a3 e926c445deda8845 agrees
-rename agrees
-case examples/Game_of_Life/main.frag#1 f3e6674d8e629e1d 0041c7daf2441c4b agrees
-rename agrees
-case examples/Game_of_Life/main.frag#2 2e009c4bed7b1b47 08b3cc69206809ff agrees
+case examples/Electric_Fade.frag#0 19b2b5bffd056cda ef48fa523c6eb7b8 agrees
 rename agrees
 case examples/GLES_3.frag#0 885e087f1324037d c1a3a6459adca224 agrees
 rename agrees
-case examples/Texture.frag#0 a1dbbc83b31657b2 d940c756fa200bf8 agrees
+case examples/Game_of_Life/main.frag#0 ebfa0b2808dbacb5 dacbfac638f293d4 agrees
 rename agrees
-case examples/Window.frag#0 cb64ab054bba5f38 f14ab4d65594518a agrees
+case examples/Game_of_Life/main.frag#1 67a78f951af985b9 a0414b494f0c2b2c agrees
+rename agrees
+case examples/Game_of_Life/main.frag#2 7ef7f74a8d07d269 4a9f28921c9dc820 agrees
+rename agrees
+case examples/Horizon.frag#0 39a4d53035477e5c 381a61c8f56967d9 agrees
+rename agrees
+case examples/Ink/main.frag#0 221409c28c114c35 d3415033dea6e263 agrees
+rename agrees
+case examples/Ink/main.frag#1 6b1eb7dfc1e34e79 16416651e8f1024d agrees
+rename agrees
+case examples/Ink/main.frag#2 8ee41b28cfa70902 58e7f46ec64fb629 agrees
+rename agrees
+case examples/Loop.frag#0 0f213a4c265db4e1 55933909762dfafc agrees
+rename agrees
+case examples/Meters.frag#0 1ea4aff768959d0d 4657a02c774fac57 agrees
+rename agrees
+case examples/Mirror.frag#0 636bb2e70b29b249 1ad1243466ee7eb3 agrees
+rename agrees
+case examples/Notifications.frag#0 e1906a259bc0806e 33adc6d0443d1597 agrees
+rename agrees
+case examples/Shapes.frag#0 44f6c384aa539fab 3059254268e9a82d agrees
+rename agrees
+case examples/Skybox.frag#0 c3182a1f47ce2c03 10b81f55b251a884 agrees
 rename agrees
 case examples/Sound.frag#0 80aa2e72a6a0894e 8c40516312385a27 agrees
 rename agrees
-case examples/Battery.frag#0 3d24f00da7fb520a d135be12f95374dc agrees
+case examples/Swirl.frag#0 957e948a41c50ca8 c8eb975fb3d295b4 agrees
 rename agrees
-case examples/Mirror.frag#0 636bb2e70b29b249 1ad1243466ee7eb3 agrees
+case examples/Texture.frag#0 a1dbbc83b31657b2 d940c756fa200bf8 agrees
+rename agrees
+case examples/Tilt.frag#0 2845ea82f8e8c709 ca0d328fbdaea384 agrees
+rename agrees
+case examples/Touch.frag#0 a9d341e3e50333f2 5ed93a7abf41e369 agrees
+rename agrees
+case examples/Trails.frag#0 c28aa65ce4941281 c5784b280467f057 agrees
+rename agrees
+case examples/Window.frag#0 cb64ab054bba5f38 f14ab4d65594518a agrees
 rename agrees
 case raw/default_shader.glsl#0 687e5ac042456316 9f84c2ddfe98a38b agrees
 rename agrees
