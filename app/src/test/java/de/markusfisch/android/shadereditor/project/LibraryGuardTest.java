@@ -17,6 +17,8 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -25,8 +27,11 @@ import java.util.stream.Collectors;
 
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
+import de.markusfisch.android.shadereditor.navigation.Finding;
 import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Level;
+import de.markusfisch.android.shadereditor.navigation.Listing;
+import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.project.FileTexts.Callback;
 import de.markusfisch.android.shadereditor.project.ProjectSessions.Kind;
 import de.markusfisch.android.shadereditor.project.ProjectSessions.Locator;
@@ -543,6 +548,61 @@ public class LibraryGuardTest {
 
 		assertTrue(saved.get(path("main.frag")) instanceof OpenProject.Saved);
 		assertEquals("mine", text("Shaders/Aurora/main.frag"));
+	}
+
+	// Go to file at the top: below it are the storage, the library in place
+	// of its folder, and the examples. What is in Shaders is the library's.
+	@Test
+	public void aFileOfTheLibraryIsFoundOnceFromTheTop() throws IOException {
+		put("Aurora/main.frag", "the storage's");
+		put("../examples/Aurora/main.frag", "an example");
+		Row shaders = place("Shaders", "Shaders", "library0");
+		Row examples = place("\0examples", "Examples", "examples");
+		Finding finding = new Finding(new Finding.Words("", "", "", ""),
+				List.of(shaders, examples));
+		finding.add(shaders);
+		finding.add(examples);
+		walk(finding, userFiles, "storage0", "", "");
+		walk(finding, library, "library0", "Shaders/", "Shaders/");
+		walk(finding, new File(userFiles, "../examples"), "examples",
+				"\0examples/", "Examples/");
+
+		List<String> found = new ArrayList<>();
+		List<Item.Place> places = new ArrayList<>();
+		for (Listing.Section section : finding.find("a", 99).sections()) {
+			for (Row row : section.rows()) {
+				found.add(row.detail());
+				if (row.name().equals("main.frag")) {
+					places.add(Item.Place.of(Level.root("storage0"), row.key(),
+							List.of(shaders, examples)));
+				}
+			}
+		}
+		Collections.sort(found);
+		assertEquals(List.of("Aurora", "Aurora/main.frag", "Examples",
+				"Examples/Aurora", "Examples/Aurora/main.frag", "Shaders",
+				"Shaders before redo", "Shaders before redo/old.frag",
+				"Shaders/Aurora", "Shaders/Aurora/main.frag",
+				"Shaders/a.frag"), found);
+		assertEquals(List.of(Item.Place.file("storage0", "Aurora/main.frag"),
+				Item.Place.file("examples", "Aurora/main.frag"),
+				Item.Place.file("library0", "Aurora/main.frag")), places);
+	}
+
+	private static Row place(String key, String name, String session) {
+		return new Row(key, Row.Kind.FOLDER, null, name, null, 0,
+				Level.root(session), Set.of(), Set.of());
+	}
+
+	private void walk(Finding finding, File folder, String session,
+			String key, String path) throws IOException {
+		Finding.Root root = new Finding.Root(session, null, key, path,
+				Set.of(), Set.of(), Set.of(), null, item -> null);
+		open(folder).walk(null, listed -> {
+			assertNull(listed.problem());
+			finding.add(root, listed.items());
+			return true;
+		});
 	}
 
 	private Home home(String id) {

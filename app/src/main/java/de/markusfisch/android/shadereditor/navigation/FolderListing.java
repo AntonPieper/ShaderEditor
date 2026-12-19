@@ -199,7 +199,7 @@ public final class FolderListing {
 		for (Reading.Entry entry : facts.reading().entries()) {
 			sizes.put(entry.name(), entry.size());
 		}
-		Set<String> passes = passes(facts);
+		Set<String> passes = passes(facts.used());
 		List<Row> dressed = new ArrayList<>(rows.size());
 		Map<String, OpenProject.Runs> runs = new HashMap<>();
 		for (Row row : rows) {
@@ -209,20 +209,13 @@ public final class FolderListing {
 			}
 			byte[] picture = facts.pictures().get(row.key());
 			if (row.kind() == Row.Kind.FOLDER) {
-				dressed.add(new Row(row.key(), row.kind(),
-						Face.of(row.kind(), row.name(), picture), row.name(),
-						words.changed(row.changed()), row.changed(),
-						row.enters(), row.marks(), row.actions()));
+				dressed.add(dressed(row, picture, false, false,
+						words.changed(row.changed())));
 				continue;
 			}
 			OpenProject.Runs known = facts.runs().of(row.key(), row.name());
 			if (known != null) {
 				runs.put(row.key(), known);
-			}
-			Set<Row.Mark> marks = EnumSet.noneOf(Row.Mark.class);
-			marks.addAll(row.marks());
-			if (row.key().equals(facts.wallpaper())) {
-				marks.add(Row.Mark.WALLPAPER);
 			}
 			Long size = sizes.get(row.name());
 			// An image's line is its format and size, once read.
@@ -234,12 +227,8 @@ public final class FolderListing {
 					row.key().equals(ProjectManifest.FILE.toString())
 					? facts.manifestLine()
 					: words.changed(row.changed());
-			dressed.add(new Row(row.key(), row.kind(),
-					passes.contains(row.key())
-							? Face.of(Face.Of.PASS, row.name(), picture, true)
-							: Face.of(row.kind(), row.name(), picture),
-					row.name(), detail, row.changed(), row.enters(), marks,
-					row.actions()));
+			dressed.add(dressed(row, picture, passes.contains(row.key()),
+					row.key().equals(facts.wallpaper()), detail));
 		}
 		List<Row> offered = marked(FileActions.of(dressed, facts.running(),
 				runs, facts.writable()), facts);
@@ -305,10 +294,24 @@ public final class FolderListing {
 				facts.outside());
 	}
 
-	// The files that are passes of what runs, by their paths.
-	private static Set<String> passes(Facts facts) {
+	// The row with its face, its line and the mark of the wallpaper's file.
+	static Row dressed(Row row, byte[] picture, boolean pass,
+			boolean wallpaper, String detail) {
+		Set<Row.Mark> marks = EnumSet.noneOf(Row.Mark.class);
+		marks.addAll(row.marks());
+		if (wallpaper) {
+			marks.add(Row.Mark.WALLPAPER);
+		}
+		return new Row(row.key(), row.kind(), pass
+				? Face.of(Face.Of.PASS, row.name(), picture, true)
+				: Face.of(row.kind(), row.name(), picture), row.name(),
+				detail, row.changed(), row.enters(), marks, row.actions());
+	}
+
+	/** The files of used that are passes of what runs, by their paths. */
+	public static Set<String> passes(List<OpenProject.Used> used) {
 		Set<String> passes = new HashSet<>();
-		for (OpenProject.Used file : facts.used()) {
+		for (OpenProject.Used file : used) {
 			if (isPass(file.role())) {
 				passes.add(file.path().toString());
 			}

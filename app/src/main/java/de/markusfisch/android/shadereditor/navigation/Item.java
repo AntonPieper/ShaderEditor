@@ -26,6 +26,23 @@ public record Item(String heading, Row row, boolean selected,
 			}
 			return new Place(level, path);
 		}
+
+		/**
+		 * The place of the row with key that level lists, where a row of
+		 * mounts leads into another folder opened before: the key of what
+		 * is in that folder starts with the row's key and a slash.
+		 */
+		public static Place of(Level level, String key, List<Row> mounts) {
+			for (Row mount : mounts) {
+				if (key.startsWith(mount.key() + "/")) {
+					return file(mount.enters().key(),
+							key.substring(mount.key().length() + 1));
+				}
+			}
+			return level.key() != null
+					? file(level.key(), key)
+					: new Place(level, key);
+		}
 	}
 
 	/**
@@ -40,6 +57,12 @@ public record Item(String heading, Row row, boolean selected,
 	 */
 	public static List<Item> of(Listing listing, Level level, Place open,
 			Place running, Set<Place> used) {
+		return of(listing, level, List.of(), open, running, used);
+	}
+
+	/** As of above, where mounts lead elsewhere; see {@link Place#of}. */
+	public static List<Item> of(Listing listing, Level level,
+			List<Row> mounts, Place open, Place running, Set<Place> used) {
 		List<Item> items = new ArrayList<>();
 		if (listing.intro() != null) {
 			items.add(new Item(listing.intro().text(), null, false,
@@ -53,9 +76,8 @@ public record Item(String heading, Row row, boolean selected,
 			for (Row row : section.rows()) {
 				// A row of a folder opened before is its file, wherever
 				// it is listed: in its folder or not in this folder.
-				Place place = level.key() != null &&
-						row.kind() != Row.Kind.MORE
-						? Place.file(level.key(), row.key())
+				Place place = row.kind() != Row.Kind.MORE
+						? Place.of(level, row.key(), mounts)
 						: new Place(level, row.key());
 				boolean runs = place.equals(running);
 				Set<Row.Mark> marks = row.marks().isEmpty()

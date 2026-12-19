@@ -28,6 +28,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
@@ -375,6 +376,55 @@ public class OpenProjectTest {
 				+ "\n");
 		read = await(done -> open().folderTexts(() -> true, done));
 		assertEquals(1, read.unread());
+	}
+
+	// Each folder once, the nearest first; one that cannot be read is told
+	// with its problem, and the walk goes on. Hidden names are left out.
+	@Test
+	public void aWalkTellsTheFolderThatCannotBeRead() {
+		List<String> told = new ArrayList<>();
+		open(new Folders(new ArrayList<>())).walk(null, folder -> {
+			told.add(folder.problem() != null
+					? folder.problem()
+					: folder.items().stream().map(item -> item.path()
+							.toString()).collect(Collectors.joining(" ")));
+			return true;
+		});
+		assertEquals(List.of("a b main.frag", "a/deep", "no grant",
+				"a/deep/x.glsl"), told);
+	}
+
+	@Test
+	public void aWalkNotWantedAnyMoreReadsNoOtherFolder() {
+		List<String> read = new ArrayList<>();
+		OpenProject project = open(new Folders(read));
+		read.clear();
+		project.walk(null, folder -> read.size() < 2);
+		assertEquals(List.of("", "a"), read);
+	}
+
+	// A few folders, b of which cannot be read; read takes each that is
+	// listed.
+	private record Folders(List<String> read) implements ProjectStore {
+		@Override
+		public Read read(ProjectPath path) {
+			return null;
+		}
+
+		@Override
+		public Listing list(ProjectPath folder) {
+			String path = folder != null ? folder.toString() : "";
+			read.add(path);
+			return switch (path) {
+				case "" -> new Entries(List.of(new Entry("a", true),
+						new Entry("b", true), new Entry(".cache", true),
+						new Entry("main.frag", false)));
+				case "a" -> new Entries(List.of(new Entry("deep", true)));
+				case "a/deep" -> new Entries(List.of(
+						new Entry("x.glsl", false)));
+				default -> new Unlisted("no grant");
+			};
+		}
 	}
 
 	@Test
