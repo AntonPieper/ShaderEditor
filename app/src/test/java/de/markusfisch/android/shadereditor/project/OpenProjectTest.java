@@ -548,6 +548,39 @@ public class OpenProjectTest {
 		assertNull(destination.text("big.glsl"));
 	}
 
+	// The unsaved text of an include, also one only the journal has, and
+	// of a file gone from storage; what is typed after the tap is not in it.
+	@Test
+	public void sharesTheTextsAsTheyAreWhenAsked() throws IOException {
+		write("main.frag", "#include \"lib.glsl\"\n" + SHADER);
+		write("lib.glsl", "float a;\n");
+		OpenProject project = open();
+		document(project, "lib.glsl");
+		edit(project, "lib.glsl", "float b;\n");
+		project.persist();
+		settle();
+		project.close();
+		settle();
+
+		OpenProject again = open();
+		settle();
+		Document main = shown(again, "main.frag");
+		String text = main.text().toString();
+		assertTrue(new File(root, "main.frag").delete());
+		Sharing[] shared = {null};
+		again.share(BuiltinNames.ALL, path("main.frag"),
+				(sharing, problem) -> shared[0] = sharing);
+		edit(again, "main.frag", "typed later");
+		again.close();
+		settle();
+
+		assertEquals(List.of(), shared[0].missing());
+		assertEquals("float b;\n", new String(shared[0].files().get(
+				"lib.glsl"), StandardCharsets.UTF_8));
+		assertEquals(text, new String(shared[0].files().get("main.frag"),
+				StandardCharsets.UTF_8));
+	}
+
 	// What a file sees of the others is read from the texts as they
 	// are, after each analysis of the file shown: no build is asked for.
 	@Test

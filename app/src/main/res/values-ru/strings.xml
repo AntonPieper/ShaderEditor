@@ -876,4 +876,8 @@
 	<string name="markdown_picture">Picture</string>
 	<string name="markdown_show_rendered">Show rendered</string>
 	<string name="markdown_show_text">Show text</string>
+	<string name="share_missing">Поделиться без того, чего не хватает?</string>
+	<string name="share_missing_message">Не хватает или нельзя отправить:\n\n%s</string>
+	<string name="share_anyway">Всё равно поделиться</string>
+	<string name="not_shared">Не отправлено: %s</string>
 </resources>

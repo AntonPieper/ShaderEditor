@@ -129,6 +129,46 @@ public class LibraryExportTest {
 				temp.newFolder("empty"), Limits.DEFAULT));
 	}
 
+	// A full disk is not told as a file that cannot be read.
+	@Test
+	public void tellsWhatCannotBeReadFromWhatCannotBeWritten()
+			throws Exception {
+		OutputStream full = new OutputStream() {
+			@Override
+			public void write(int b) throws IOException {
+				throw new IOException("No space left on device");
+			}
+		};
+		byte[] noise = new byte[100000];
+		new java.util.Random(1).nextBytes(noise);
+		assertEquals("No space left on device", assertThrows(
+				IOException.class, () -> zip(new ByteArrayInputStream(noise),
+						full)).getMessage());
+		assertEquals("a.png cannot be read", assertThrows(Refused.class,
+				() -> zip(new java.io.InputStream() {
+					@Override
+					public int read() throws IOException {
+						throw new IOException("gone");
+					}
+				}, OutputStream.nullOutputStream())).getMessage());
+	}
+
+	private static void zip(java.io.InputStream in, OutputStream out)
+			throws Exception {
+		LibraryExport.zip(List.of("a.png"), LibraryArchive.Facts.NONE, "1",
+				TIME, Limits.DEFAULT, new LibraryExport.Source() {
+					@Override
+					public long modified(String path) {
+						return TIME;
+					}
+
+					@Override
+					public java.io.InputStream open(String path) {
+						return in;
+					}
+				}, out);
+	}
+
 	private String refusal(File root, Limits limits) throws IOException {
 		LibrarySettings.State settings = new LibrarySettings(
 				new File(temp.getRoot(), "none")).read();

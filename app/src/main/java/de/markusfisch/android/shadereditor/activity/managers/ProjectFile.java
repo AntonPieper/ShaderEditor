@@ -40,6 +40,9 @@ public final class ProjectFile implements OpenItem {
 
 		// With what it reads, elsewhere.
 		void onSaveCopy(@NonNull ProjectFile file);
+
+		// With what it reads, to another app.
+		void onShare(@NonNull ProjectFile file);
 	}
 
 	/**
@@ -227,7 +230,8 @@ public final class ProjectFile implements OpenItem {
 	@Override
 	public boolean can(@NonNull Action action) {
 		boolean readOnly = isReadOnly();
-		return action == Action.SAVE && !readOnly ||
+		return action == Action.SHARE ||
+				action == Action.SAVE && !readOnly ||
 				action == Action.SAVE_COPY && (readOnly || atRisk()) ||
 				action == Action.DELETE && !single && !readOnly ||
 				action == Action.WALLPAPER && project.running() != null ||
@@ -248,7 +252,8 @@ public final class ProjectFile implements OpenItem {
 	@Override
 	public boolean offers(@NonNull Action action) {
 		return (action == Action.SAVE || action == Action.SAVE_COPY ||
-				action == Action.DELETE || action == Action.WALLPAPER ||
+				action == Action.DELETE || action == Action.SHARE ||
+				action == Action.WALLPAPER ||
 				action == Action.RUN_THIS_FILE) && can(action);
 	}
 
@@ -342,6 +347,7 @@ public final class ProjectFile implements OpenItem {
 
 	@Override
 	public void share() {
+		listener.onShare(this);
 	}
 
 	// The library knows what the wallpaper shows; the activity asks it.

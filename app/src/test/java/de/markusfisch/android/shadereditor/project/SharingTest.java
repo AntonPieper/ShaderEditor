@@ -1,0 +1,194 @@
+package de.markusfisch.android.shadereditor.project;
+
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+public class SharingTest {
+	private static final long TIME = 1794751402000L;
+	private static final long DAY = 24 * 60 * 60 * 1000L;
+	private static final String MAIN = "void main() {}\n";
+	private static final byte[] PNG = {(byte) 0x89, 0x50, 0x4e, 0x47, 0x0d,
+			0x0a, 0x1a, 0x0a, 0, 1, 2, (byte) 0xff};
+
+	@Rule
+	public final TemporaryFolder temp = new TemporaryFolder();
+
+	private final MemoryProjectFiles files = new MemoryProjectFiles()
+			.put("main.frag", "#include \"lib/common.glsl\"\n" +
+					input("Größe 1.png", "noise") +
+					input("passes/blur.frag", "blur") + MAIN)
+			.put("passes/blur.frag", "#include \"../lib/common.glsl\"\n" +
+					input("../Größe 1.png", "noise") + MAIN)
+			.put("lib/common.glsl", "float half(float x) { return x; }\n")
+			.put("Größe 1.png", PNG)
+			.put("other.frag", "#include \"lib/common.glsl\"\n" + MAIN)
+			.put("alone.frag", "\t" + MAIN)
+			.put("shader-project.json", "{}")
+			.put(".secret", "no")
+			.put("private.txt", "no");
+
+	// From whichever of its files is open, what runs goes out whole: an
+	// include and a picture two files name once, and nothing else.
+	@Test
+	public void whatRunsIsSharedFromEachFileItReads() throws Exception {
+		for (String shown : new String[]{"main.frag", "passes/blur.frag",
+				"lib/common.glsl"}) {
+			Sharing sharing = share("main.frag", shown);
+			assertEquals(path("main.frag"), sharing.entry());
+			assertEquals(List.of("Größe 1.png", "lib/common.glsl",
+					"main.frag", "passes/blur.frag"), names(sharing));
+			assertEquals(List.of(), sharing.missing());
+			assertNull(sharing.text());
+		}
+	}
+
+	@Test
+	public void aFileThatWhatRunsDoesNotReadIsSharedByItsOwnLines()
+			throws Exception {
+		Sharing other = share("main.frag", "other.frag");
+		assertEquals(path("other.frag"), other.entry());
+		assertEquals(List.of("lib/common.glsl", "other.frag"), names(other));
+
+		assertEquals("\t" + MAIN, share("main.frag", "alone.frag").text());
+		// Nothing runs, and what is shared need not run.
+		assertEquals("float half(float x) { return x; }\n",
+				share(null, "lib/common.glsl").text());
+		assertEquals("{}", share(null, "shader-project.json").text());
+	}
+
+	// Absent, too large, or with a dot name: named once, in the order
+	// read, while the rest goes along.
+	@Test
+	public void whatDoesNotGoAlongIsNamed() throws Exception {
+		files.put("a.frag", "#include \"gone.glsl\"\n" +
+				"#include \"gone.glsl\"\n#include \".secret\"\n" +
+				"#include \"lib/.git.d/x.glsl\"\n" +
+				input("big.png", "big") + input("Größe 1.png", "noise") +
+				MAIN).put("lib/.git.d/x.glsl", "").put("big.png", PNG);
+		ProjectPath big = path("big.png");
+		Sharing sharing = Sharing.of(asked -> asked.equals(big)
+				? new ProjectFiles.Failed(ProjectFiles.TOO_LARGE)
+				: files.read(asked), null, path("a.frag"), BuiltinNames.ALL);
+
+		assertEquals(List.of("Größe 1.png", "a.frag"), names(sharing));
+		assertEquals(List.of("gone.glsl", ".secret", "lib/.git.d/x.glsl",
+				"big.png"), sharing.missing());
+	}
+
+	@Test
+	public void noPathLeavesTheFolder() throws Exception {
+		files.put("a.frag", "#include \"../../outside.glsl\"\n" +
+				"#include \"/etc/hosts\"\n" +
+				"#include \"passes/../lib/common.glsl\"\n" + MAIN);
+		assertEquals(List.of("a.frag", "lib/common.glsl"),
+				names(share(null, "a.frag")));
+	}
+
+	@Test
+	public void aFileThatCannotBeReadIsNotShared() {
+		assertEquals("File not found: gone.frag", assertThrows(
+				IOException.class, () -> share("main.frag", "gone.frag"))
+				.getMessage());
+	}
+
+	// What is written comes in as Import library reads it.
+	@Test
+	public void theArchiveComesInWithItsBytesAndQuality() throws Exception {
+		Sharing sharing = share("main.frag", "main.frag");
+		File shared = temp.newFolder("share");
+		LibraryImport.Archive other = read(sharing.write(shared, "Ink", null,
+				.5f, "1", TIME));
+		assertEquals(Map.of("main.frag", .5f), other.facts().qualities());
+		assertNull(other.facts().template());
+		List<String> names = new ArrayList<>();
+		for (LibraryImport.Staged file : other.files()) {
+			names.add(file.path().toString());
+			assertArrayEquals(files.read(file.path()).bytes(),
+					java.nio.file.Files.readAllBytes(file.file().toPath()));
+		}
+		assertEquals(names(sharing), names);
+		assertEquals(0, other.hidden());
+
+		// Of the library each file has its own.
+		LibrarySettings settings = new LibrarySettings(
+				temp.newFile("settings"));
+		assertTrue(settings.setTemplate(path("main.frag")));
+		assertTrue(settings.setQuality(path("passes/blur.frag"), .25f));
+		assertTrue(settings.setQuality(path("other.frag"), .25f));
+		LibraryImport.Archive library = read(sharing.write(shared, "Ink",
+				settings, .5f, "1", TIME + 1));
+		assertEquals(Map.of("passes/blur.frag", .25f),
+				library.facts().qualities());
+		assertNull(library.facts().template());
+	}
+
+	// What Import would refuse is told, and leaves nothing.
+	@Test
+	public void namesThatDifferByCaseAreRefused() throws Exception {
+		files.put("a.frag", "#include \"lib/common.glsl\"\n" +
+				"#include \"lib/Common.glsl\"\n" + MAIN)
+				.put("lib/Common.glsl", "");
+		File shared = temp.newFolder("share");
+		String told = assertThrows(IOException.class, () -> share(null,
+				"a.frag").write(shared, "a", null, 1f, "1", TIME))
+				.getMessage();
+		assertTrue(told, told.contains("differ only by case"));
+		assertEquals(0, shared.list().length);
+	}
+
+	@Test
+	public void archivesOlderThanADayGoWithTheNext() throws Exception {
+		Sharing sharing = share("main.frag", "main.frag");
+		File shared = new File(temp.getRoot(), "share");
+		File old = sharing.write(shared, "a", null, 1f, "1", TIME);
+		File recent = sharing.write(shared, "b", null, 1f, "1", TIME + 1);
+		assertTrue(old.getParentFile().setLastModified(TIME - DAY));
+		assertTrue(recent.getParentFile().setLastModified(TIME));
+
+		File made = sharing.write(shared, "c", null, 1f, "1", TIME + 1000);
+		assertFalse(old.getParentFile().exists());
+		assertTrue(recent.exists());
+		assertEquals("c.zip", made.getName());
+	}
+
+	private LibraryImport.Archive read(File zip) throws Exception {
+		try (InputStream in = new FileInputStream(zip)) {
+			return LibraryImport.read(in, temp.newFolder(),
+					LibraryArchive.Limits.DEFAULT);
+		}
+	}
+
+	private Sharing share(String running, String shown) throws IOException {
+		return Sharing.of(files, running != null ? path(running) : null,
+				path(shown), BuiltinNames.ALL);
+	}
+
+	private static List<String> names(Sharing sharing) {
+		return new ArrayList<>(sharing.files().keySet());
+	}
+
+	private static String input(String path, String name) {
+		return "#pragma se input \"" + path + "\"\nuniform sampler2D " +
+				name + ";\n";
+	}
+
+	private static ProjectPath path(String path) {
+		return ProjectPath.parse(path).value();
+	}
+}

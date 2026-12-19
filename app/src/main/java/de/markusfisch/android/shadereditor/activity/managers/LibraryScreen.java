@@ -108,6 +108,7 @@ public final class LibraryScreen implements ShaderScreen {
 	private LibraryLooks looks;
 	@Nullable
 	private LibraryAdd libraryAdd;
+	private final LibraryShare share;
 	// From the frame-rate chip.
 	private final PassesSheet passes;
 	private List<LibraryMove.Failed> notMoved = List.of();
@@ -281,6 +282,8 @@ public final class LibraryScreen implements ShaderScreen {
 						}
 					}
 				});
+		share = new LibraryShare(activity, holds.projects(),
+				navigationManager);
 		looks = new LibraryLooks(activity, holds.projects(), shaderViewManager,
 				() -> shaderListManager.loadShadersAsync(),
 				(key, path, png) -> {
@@ -1577,6 +1580,11 @@ public final class LibraryScreen implements ShaderScreen {
 			@Override
 			public void onDelete(@NonNull ProjectFile file) {
 				drawer.delete(files.key(), file.getProject(), file.getPath());
+			}
+
+			@Override
+			public void onShare(@NonNull ProjectFile file) {
+				share.share(file, files.key());
 			}
 
 			// What runs and what it reads, and the file in the editor, whose
