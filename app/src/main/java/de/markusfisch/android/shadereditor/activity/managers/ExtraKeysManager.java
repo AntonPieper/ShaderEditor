@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import android.app.Activity;
 import android.content.Context;
 import android.content.res.Configuration;
+import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Rect;
@@ -95,15 +96,18 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 	@androidx.annotation.Nullable
 	private Runnable onTune;
 	// The keys in project mode, Tab first, then by how often GLSL needs
-	// them and how far they are on the common keyboards. What does not
-	// fit scrolls.
+	// them (the 22 bundled shaders: 811 ( and ), 592 ;, 567 /, 412 =,
+	// 298 *, 57 { and }) and how far they are on the common keyboards.
+	// What does not fit scrolls.
 	private static final List<String> KEYS = List.of(CompletionsAdapter.TAB,
-			"(", ")", ";", "=", "*", "{", "}");
+			"(", ")", ";", "/", "=", "*", "{", "}");
 
 	// Whether the row follows the rules of the new editor in project
 	// mode; the release build's row stays as it was.
 	private final boolean projectMode;
 	private final int hairline;
+	// How wide a key is, in pixels, once the strip has a width.
+	private int keyWidth;
 	// Whether the completions are the keys.
 	private boolean keysShown;
 	private boolean hasText = true;
@@ -214,7 +218,10 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 					});
 			extraKeysView.addOnLayoutChangeListener((v, left, top, right,
 					bottom, oldLeft, oldTop, oldRight, oldBottom) ->
-					v.post(this::fitKeys));
+					v.post(() -> {
+						setKeyWidth();
+						fitKeys();
+					}));
 		}
 
 		Drawable line = Objects.requireNonNull(ContextCompat.getDrawable(
@@ -264,6 +271,7 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 				completions.addAll(words);
 			}
 		}
+		setKeyWidth();
 		completionsAdapter.submitCompletions(completions, position);
 		fitKeys();
 	}
@@ -282,8 +290,7 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 		int gap = 0;
 		if (projectMode && extraKeysView.getWidth() > 0 &&
 				(form || keysShown)) {
-			int key = extraKeysView.getResources().getDimensionPixelSize(
-					R.dimen.se_key_height);
+			int key = keyWidth;
 			int n = completionsAdapter.getItemCount();
 			int keys = n * key + Math.max(0, n - 1) * hairline;
 			if (form) {
@@ -296,10 +303,10 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 								.getMarginEnd()
 								: 0);
 				width = Math.max(key, Math.min(keys,
-						room - halfKey(room, keys, key)));
+						room - StripKeys.halfKey(room, keys, key, hairline)));
 			} else if (completions.getVisibility() == View.VISIBLE) {
 				int room = completions.getWidth() + params.rightMargin;
-				gap = halfKey(room, keys, key);
+				gap = StripKeys.halfKey(room, keys, key, hairline);
 			} else {
 				// Hidden, the list keeps the width it was last laid out
 				// with, which does not follow its margin: a gap found
@@ -317,21 +324,24 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 		}
 	}
 
-	// What room, for keys cells of width key one after the other, has
-	// to give up so that its end cuts a key in half, through its symbol,
-	// which stands in the middle of the key: nothing where they all
-	// fit, nor where the end already cuts one between 45 % and 55 % of
-	// its width; never a sliver.
-	private int halfKey(int room, int keys, int key) {
-		int pitch = key + hairline;
-		if (keys <= room || room <= key) {
-			return 0;
+	// The width of a key follows from the strip's width and the number of
+	// keys alone, so no key moves or changes while one types. It is set
+	// where either can change, the strip's width and the Tab setting, and
+	// only fitKeys reads it.
+	private void setKeyWidth() {
+		if (!projectMode || extraKeysView.getWidth() <= 0) {
+			return;
 		}
-		int rest = room % pitch;
-		if (rest >= key * 45 / 100 && rest <= key * 55 / 100) {
-			return 0;
-		}
-		return ((rest - key / 2) % pitch + pitch) % pitch;
+		Resources resources = extraKeysView.getResources();
+		int room = extraKeysView.getWidth() - extraKeysView.getPaddingLeft() -
+				extraKeysView.getPaddingRight();
+		int count = ShaderEditorApp.preferences.doesShowInsertTab()
+				? KEYS.size()
+				: KEYS.size() - 1;
+		keyWidth = StripKeys.width(room, count, hairline,
+				resources.getDimensionPixelSize(R.dimen.se_key_min_width),
+				resources.getDimensionPixelSize(R.dimen.se_key_height));
+		completionsAdapter.setKeyWidth(keyWidth);
 	}
 
 	// A hardware keyboard is attached and not hidden, by the device's
