@@ -1024,12 +1024,12 @@ public final class PassesSheet {
 	// The rows of what draws, and the rail beside them.
 	private void renderRows() {
 		var rows = state.passes.rows();
-		boolean listed = rows.size() > 1 ||
+		boolean visible = rows.size() > 1 ||
 				!rows.isEmpty() && !alsoFiles.isEmpty();
-		divider.setVisibility(listed ? View.VISIBLE : View.GONE);
-		scroll.setVisibility(listed ? View.VISIBLE : View.GONE);
+		divider.setVisibility(visible ? View.VISIBLE : View.GONE);
+		scroll.setVisibility(visible ? View.VISIBLE : View.GONE);
 		list.removeAllViews();
-		if (!listed) {
+		if (!visible) {
 			list.setRail(null);
 			key.setVisibility(View.GONE);
 			return;
