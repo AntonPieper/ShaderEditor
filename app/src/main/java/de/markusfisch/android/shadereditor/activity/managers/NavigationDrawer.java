@@ -992,7 +992,8 @@ public class NavigationDrawer implements ShaderList {
 		}
 	}
 
-	// The drawer opens on what was picked; nothing starts running.
+	// The drawer opens on what was picked, a folder of the library where
+	// it is; nothing starts running.
 	private void onOpened(@NonNull Projects.Opened opened, boolean tree) {
 		if (!isActivityAlive()) {
 			if (opened.project() != null) {
@@ -1009,8 +1010,27 @@ public class NavigationDrawer implements ShaderList {
 		folderSource(opened.id()).adopt(opened.project(), opened.problem(),
 				!tree);
 		loadRecent();
-		go(Level.root(opened.id()));
+		Level to = Level.root(opened.id());
+		String part = opened.part();
+		if (part != null && !part.isEmpty()) {
+			for (String name : part.split("/")) {
+				to = to.enter(name);
+			}
+		}
+		go(to);
 		drawerLayout.openDrawer(drawer);
+		if (part != null) {
+			tell(activity.getString(R.string.nav_opened_here,
+					partName(part)));
+		}
+	}
+
+	// Of the folder at part of the library.
+	@NonNull
+	private String partName(@NonNull String part) {
+		return part.isEmpty()
+				? activity.getString(R.string.nav_shaders)
+				: part.substring(part.lastIndexOf('/') + 1);
 	}
 
 	// Removing only takes it from Recent; the question says when
@@ -1372,9 +1392,14 @@ public class NavigationDrawer implements ShaderList {
 				holds.hold(project);
 			}
 			if (sheet != null && isActivityAlive() && opened.id() != null) {
+				// A folder of the library is that folder of the library.
+				String part = opened.part();
 				String name = project != null ? project.name() : null;
-				newFile.show(sheet, opened.id(), null,
-						name != null ? name : "");
+				newFile.show(sheet, opened.id(),
+						part != null && !part.isEmpty()
+								? ProjectPath.parse(part).value()
+								: null,
+						part != null ? partName(part) : name != null ? name : "");
 			} else if (sheet != null) {
 				sheet.fail(activity.getString(R.string.nav_cannot_open_folder));
 			}
