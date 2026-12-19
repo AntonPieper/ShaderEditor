@@ -956,9 +956,14 @@ public final class LibraryScreen implements ShaderScreen {
 			showTuningCode(tuningCode == null);
 			return;
 		}
-		// The code is behind the sheet, so this shows it.
+		// The code is behind the sheet, so this shows it; of a Markdown
+		// file what was there before, the text or the page.
 		if (passes.isOpen()) {
-			showCode();
+			if (editorFragment.hasPage()) {
+				passes.close();
+			} else {
+				showCode();
+			}
 			return;
 		}
 		if (open.hasText()) {
