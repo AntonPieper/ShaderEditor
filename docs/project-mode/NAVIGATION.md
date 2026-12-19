@@ -423,7 +423,7 @@ On a phone in landscape the drawer is the same, with 44 dp rows. From 840 dp of 
 | Drawer: "No shaders" text | The empty state of 6.7 |
 | Drawer: sorted by last change when the setting says so | The same order, chosen in the drawer menu. The setting "Sort by last modification" leaves Settings; its value is carried over |
 | Toolbar: title, frame rate below | Title; below it what runs and the folder; the frame rate joins quality (D3) |
-| Toolbar: quality spinner | The control that also shows the frame rate opens the passes sheet, whose row of seven quality chips sets the quality: two taps, as the list took, then one per change while the sheet is open. The sheet lies over the code, so the eye closes it and shows the code, as do Find, Go to and an error of the list |
+| Toolbar: quality spinner | The control that also shows the frame rate opens the passes sheet, whose row of seven quality chips sets the quality: two taps, as the list took, then one per change while the sheet is open. Each pass's row says its size, and its Size chip changes it in place. The sheet lies over the code, so the eye closes it and shows the code, as do Find, Go to and an error of the list |
 | Toolbar: error button, Run, eye, menu | Unchanged; the error button gains the count. Eye and menu get spoken names, which they lack today |
 | Menu: Undo, Redo | Unchanged |
 | Menu: New shader | Stays, and is also the drawer's New. Opens the sheet of UX 2; that sheet costs one tap more than today's immediate creation, which is UX 2's decision, not this proposal's |

@@ -196,10 +196,11 @@ interface SourceEditor {
 	}
 
 	/**
-	 * The next change of the text is not the user's typing and starts
-	 * no run of its own: the one who makes it runs it.
+	 * Make edit, a change of the text that is not the user's typing and
+	 * starts no run of its own: the one who makes it runs it.
 	 */
-	default void skipNextRun() {
+	default void withoutRun(@NonNull Runnable edit) {
+		edit.run();
 	}
 
 	/**

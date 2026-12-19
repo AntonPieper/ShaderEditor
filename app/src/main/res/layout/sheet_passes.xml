@@ -78,6 +78,33 @@
 			android:layout_height="wrap_content" />
 	</LinearLayout>
 
+	<!-- The render size at the quality chosen, which the passes' sizes
+		are shares of. -->
+	<LinearLayout
+		android:id="@+id/passes_render"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:minHeight="20dp"
+		android:orientation="horizontal"
+		android:paddingHorizontal="@dimen/se_margin_screen">
+
+		<TextView
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:text="@string/passes_quality_label"
+			android:textAppearance="?attr/textAppearanceBodyMedium"
+			android:textColor="?attr/colorOnSurfaceVariant" />
+
+		<TextView
+			android:id="@+id/passes_render_size"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:layout_marginStart="8dp"
+			android:fontFeatureSettings="tnum"
+			android:textAppearance="?attr/textAppearanceBodyMedium"
+			android:textColor="?attr/colorOnSurface" />
+	</LinearLayout>
+
 	<!-- Seven chips spread over the width, or on two lines when they do
 		not fit, as with the largest text. -->
 	<com.google.android.material.chip.ChipGroup

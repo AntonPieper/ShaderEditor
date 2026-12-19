@@ -629,10 +629,9 @@ public final class ProjectFileManager {
 
 		@Override
 		public void edit(@NonNull Runnable edit) {
-			editor.skipNextRun();
 			tuningEdits = true;
 			try {
-				edit.run();
+				editor.withoutRun(edit);
 			} finally {
 				tuningEdits = false;
 			}

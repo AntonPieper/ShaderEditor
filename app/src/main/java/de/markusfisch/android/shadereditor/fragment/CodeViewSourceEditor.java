@@ -122,8 +122,8 @@ final class CodeViewSourceEditor implements SourceEditor {
 	private BuiltTrees.Located located;
 	private Text builtText;
 	private int revision;
-	// The next change starts no run: its maker runs it.
-	private boolean skipRun;
+	// While a change is made that starts no run: its maker runs it.
+	private boolean withoutRun;
 	// The number the strip offers to tune, or null.
 	@Nullable
 	private String tunable;
@@ -865,8 +865,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 		if (listener != null) {
 			listener.onTextModified();
 		}
-		if (skipRun) {
-			skipRun = false;
+		if (withoutRun) {
 			return;
 		}
 		view.removeCallbacks(editPaused);
@@ -874,8 +873,13 @@ final class CodeViewSourceEditor implements SourceEditor {
 	}
 
 	@Override
-	public void skipNextRun() {
-		skipRun = true;
+	public void withoutRun(@NonNull Runnable edit) {
+		withoutRun = true;
+		try {
+			edit.run();
+		} finally {
+			withoutRun = false;
+		}
 	}
 
 	@Override

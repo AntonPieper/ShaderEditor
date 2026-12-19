@@ -29,6 +29,7 @@ import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.database.DataSource;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
+import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.fragment.ListedErrors;
 import de.markusfisch.android.shadereditor.project.FileKind;
@@ -40,6 +41,7 @@ import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.TargetLine;
 import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyJson;
 import de.markusfisch.android.shadereditor.tuning.Statement;
 import de.markusfisch.android.shadereditor.tuning.TunedPlace;
@@ -362,6 +364,18 @@ public final class LibraryScreen implements ShaderScreen {
 					@Override
 					public void showImage(@NonNull ProjectPath path) {
 						drawer.showImage(path);
+					}
+
+					@Override
+					public boolean canResize() {
+						ProjectFile file = files.file();
+						return file != null && !file.isReadOnly();
+					}
+
+					@Override
+					public void resize(@NonNull ProjectPath path, double scale,
+							@NonNull Runnable otherwise) {
+						resizePass(path, scale, otherwise);
 					}
 
 					@Override
@@ -1646,6 +1660,39 @@ public final class LibraryScreen implements ShaderScreen {
 			forgetUnbuiltErrors();
 			Message.show(activity, R.string.file_runs_behind_code);
 		}
+	}
+
+	// Writes the size of the pass at path into the text of its file, in
+	// memory whether it is shown or not, as one step of that file to
+	// undo, unsaved like a typed change; then runs, as Run does. The
+	// text is read as it is now, not as it was built. Nothing is
+	// written when the line cannot be told for sure: otherwise runs.
+	private void resizePass(@NonNull ProjectPath path, double scale,
+			@NonNull Runnable otherwise) {
+		ProjectFile file = files.file();
+		if (file == null || file.isReadOnly()) {
+			return;
+		}
+		links.load(List.of(path), problem -> {
+			if (files.file() != file) {
+				return;
+			} else if (problem != null) {
+				Message.show(activity, problem);
+				return;
+			}
+			Document document = file.getProject().document(path);
+			var edit = document != null
+					? TargetLine.scale(document.text().toString(), scale)
+					: null;
+			if (edit == null) {
+				otherwise.run();
+				return;
+			}
+			// Run once, now: not a second time, a second later.
+			editorFragment.withoutRun(() -> document.replace(edit.start(),
+					edit.end(), Text.of(edit.text())));
+			files.run();
+		});
 	}
 
 	// The user asks for it: also a file the app ended on runs.

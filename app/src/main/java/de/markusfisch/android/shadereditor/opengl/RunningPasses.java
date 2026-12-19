@@ -48,10 +48,19 @@ public record RunningPasses(@NonNull List<Row> rows) {
 	 * or, when it has none, the line where a new one goes in its file:
 	 * right after {@code #version}, else the first line. line is 1-based;
 	 * when exists is false, a new one is inserted as line, before what is
-	 * there now.
+	 * there now. scale is the pass's share of the render size, 1 for none;
+	 * width and height are its fixed size, 0 for none.
 	 */
 	public record SizeLine(@NonNull ProjectPath file, int line,
-			boolean exists) {
+			boolean exists, double scale, int width, int height) {
+		public boolean fixed() {
+			return width > 0;
+		}
+
+		/** Whether it is not the render size. */
+		public boolean sized() {
+			return fixed() || scale != 1;
+		}
 	}
 
 	/**
@@ -184,7 +193,8 @@ public record RunningPasses(@NonNull List<Row> rows) {
 			@NonNull RenderPlan.Pass pass) {
 		var target = pass.target();
 		if (target.line() > 0) {
-			return new SizeLine(target.file(), target.line(), true);
+			return new SizeLine(target.file(), target.line(), true,
+					target.scale(), target.width(), target.height());
 		}
 		int head = program.head();
 		var version = head > 0 ? program.sourceMap().locate(head) : null;
@@ -192,7 +202,7 @@ public record RunningPasses(@NonNull List<Row> rows) {
 				version != null && program.file().equals(version.file())
 						? version.line() + 1
 						: 1,
-				false);
+				false, target.scale(), target.width(), target.height());
 	}
 
 	// The plan's index of every row, in order.

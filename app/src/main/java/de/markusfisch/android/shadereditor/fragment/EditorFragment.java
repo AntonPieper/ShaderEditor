@@ -457,9 +457,9 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		}
 	}
 
-	/** The next change of the text starts no run of its own. */
-	public void skipNextRun() {
-		editor.skipNextRun();
+	/** Make edit, a change of the text that starts no run of its own. */
+	public void withoutRun(@NonNull Runnable edit) {
+		editor.withoutRun(edit);
 	}
 
 	public void setCodeCompletionListener(@Nullable ShaderEditor.CodeCompletionListener listener) {
