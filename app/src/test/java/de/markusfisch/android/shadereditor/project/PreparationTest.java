@@ -5,6 +5,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Rule;
@@ -639,19 +640,19 @@ public class PreparationTest {
 						ProjectLimits.DEFAULT, BuiltinNames.ALL)));
 	}
 
+	// Each file once: a picture may be many megabytes.
 	@Test
-	public void keepsCopiesOfTheBytesItRead() {
+	public void holdsTheBytesItRead() {
 		byte[] image = Pictures.png(1, 2, 3);
 		MemoryProjectFiles files = new MemoryProjectFiles()
 				.put("main.frag", lines(input("a.png", "a"), MAIN))
 				.put("a.png", image);
 		Preparation preparation = prepare(files);
 		assertNotNull(preparation.plan());
-		image[0] = 9;
 		assertEquals(List.of(path("main.frag"), path("a.png")),
 				new ArrayList<>(preparation.files().keySet()));
 		ProjectFiles.Content kept = preparation.files().get(path("a.png"));
-		assertArrayEquals(Pictures.png(1, 2, 3), kept.bytes());
+		assertSame(image, kept.bytes());
 		assertEquals("r1", kept.revision());
 		assertEquals(1, files.readPaths.stream()
 				.filter(path("a.png")::equals).count());
