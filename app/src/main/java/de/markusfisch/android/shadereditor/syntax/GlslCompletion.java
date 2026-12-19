@@ -46,9 +46,9 @@ public final class GlslCompletion {
 		}
 		int start = tokens.start(index);
 		String prefix = text.subSequence(start, cursor).toString();
-		return of(prefix, words(prefix, tokens.inDirective(index),
-				GlslSyntax.scopes(reading), start, Integer.MAX_VALUE,
-				extraWords));
+		return ofWord(tokens, text, lineFirst(tokens, text, index), index,
+				prefix, tokens.inDirective(index), GlslSyntax.scopes(reading),
+				start, Integer.MAX_VALUE, extraWords);
 	}
 
 	/**
@@ -103,9 +103,150 @@ public final class GlslCompletion {
 			return ofMembers(dot == index ? "" : prefix, members(reading,
 					lineStart + (below ? 0 : line.start(dot)), alike, outside));
 		}
-		return of(prefix, words(prefix, line.inDirective(index),
+		return ofWord(line, text, 0, index, prefix, line.inDirective(index),
 				GlslSyntax.scopes(reading), place(lineStart + start, alike),
-				MAX_WORDS, extraWords));
+				MAX_WORDS, extraWords);
+	}
+
+	private static final int SCAN = 200;
+
+	// The completions of the word at index, whose line starts at token
+	// first: where a name is declared, the keys, but the names that can
+	// be meant; behind a word that is whole, the keys, then the longer
+	// words that start with it. Never the word itself.
+	private static Completions ofWord(TokenRun run, CharSequence text, int first,
+			int index, String prefix, boolean directive, Scopes scopes,
+			int place, int limit, List<String> extraWords) {
+		if (!directive && (Character.isLetter(prefix.charAt(0)) ||
+				prefix.charAt(0) == '_') &&
+				declares(run, text, first, index, scopes, place)) {
+			Set<String> declared = new LinkedHashSet<>();
+			if (isUniformLine(run, text, first, index)) {
+				add(declared, extraWords, prefix, limit);
+			}
+			int type = before(run, first, index);
+			if (type >= 0 && "void".contentEquals(text.subSequence(
+					run.start(type), run.end(type))) &&
+					"main".startsWith(prefix) && declared.size() < limit) {
+				declared.add("main");
+			}
+			return of(prefix, new ArrayList<>(declared));
+		}
+		List<String> words = words(prefix, directive, scopes, place, limit,
+				extraWords);
+		boolean whole = words.remove(prefix);
+		if (words.isEmpty()) {
+			return NO_WORD;
+		} else if (whole) {
+			words.addAll(0, KEYS);
+		}
+		return new Completions(words, prefix.length());
+	}
+
+	// Whether the words start with the keys. No word is ever a key.
+	public static boolean startsWithKeys(List<String> words) {
+		return !words.isEmpty() && words.get(0).equals(KEYS.get(0));
+	}
+
+	// The first token on the line of token index.
+	private static int lineFirst(Tokens tokens, CharSequence text, int index) {
+		int lineStart = tokens.start(index);
+		while (lineStart > 0 && text.charAt(lineStart - 1) != '\n') {
+			--lineStart;
+		}
+		int first = index;
+		while (first > 0 && tokens.end(first - 1) > lineStart) {
+			--first;
+		}
+		return first;
+	}
+
+	// The token before index, no comment, not before first; -1 for none.
+	private static int before(TokenRun run, int first, int index) {
+		do {
+			--index;
+		} while (index >= first && run.style(index) == Style.COMMENT);
+		return index >= first ? index : -1;
+	}
+
+	private static char operator(TokenRun run, CharSequence text, int index) {
+		return run.style(index) == Style.OPERATOR
+				? text.charAt(run.start(index)) : 0;
+	}
+
+	// Whether the line starts with "uniform".
+	private static boolean isUniformLine(TokenRun run, CharSequence text,
+			int first, int index) {
+		int i = first - 1;
+		while (++i < index && run.style(i) == Style.COMMENT) {
+		}
+		return i < index && run.style(i) == Style.TYPE_QUALIFIER &&
+				"uniform".contentEquals(text.subSequence(run.start(i),
+						run.end(i)));
+	}
+
+	// Whether the word at index is a name being declared: behind a type
+	// word, or behind a "," in a declaration that starts with one on this
+	// line. Where a "," is not sure to be in a declaration, no.
+	private static boolean declares(TokenRun run, CharSequence text, int first,
+			int index, Scopes scopes, int place) {
+		int budget = SCAN;
+		int j = before(run, first, index);
+		if (j < 0) {
+			return false;
+		} else if (isType(run, text, j, scopes, place)) {
+			return true;
+		} else if (operator(run, text, j) != ',') {
+			return false;
+		}
+		int depth = 0;
+		int k = before(run, first, j);
+		for (; k >= 0; k = before(run, first, k)) {
+			char c = operator(run, text, k);
+			if (--budget < 0) {
+				return false;
+			} else if (c == ')' || c == ']') {
+				++depth;
+			} else if (c == '(' || c == '[') {
+				if (depth-- == 0) {
+					return false;
+				}
+			} else if (depth == 0 && (c == ';' || c == '{' || c == '}')) {
+				break;
+			}
+		}
+		for (int i = k < 0 ? first : k + 1; i < index; ++i) {
+			Style style = run.style(i);
+			if (style != Style.COMMENT && style != Style.TYPE_QUALIFIER &&
+					style != Style.PRECISION) {
+				// A type that a "(" follows is a constructor.
+				int next = i + 1;
+				while (next < index && run.style(next) == Style.COMMENT) {
+					++next;
+				}
+				return isType(run, text, i, scopes, place) &&
+						operator(run, text, next) != '(';
+			}
+		}
+		return false;
+	}
+
+	// A type of GLSL, a struct or a macro seen there.
+	private static boolean isType(TokenRun run, CharSequence text, int index,
+			Scopes scopes, int place) {
+		switch (run.style(index)) {
+			case PRIMITIVE, TYPE_VECTOR, TYPE_MATRIX, TYPE_SAMPLER, TYPE_IMAGE,
+					ATOMIC_COUNTER, TYPE:
+				return true;
+			case IDENTIFIER:
+				String name = text.subSequence(run.start(index),
+						run.end(index)).toString();
+				Scopes.Declared seen = scopes.seen(name, place);
+				return seen != null ? !seen.function() && seen.type() == null
+						: scopes.aliases.containsKey(name);
+			default:
+				return false;
+		}
 	}
 
 	// Of a reading of an older text, only the arguments it read as they

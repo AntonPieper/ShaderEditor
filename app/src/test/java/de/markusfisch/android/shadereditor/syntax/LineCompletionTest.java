@@ -1,6 +1,8 @@
 package de.markusfisch.android.shadereditor.syntax;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -57,12 +59,83 @@ public class LineCompletionTest {
 
 	@Test
 	public void leavesOutTheDeclarationBeingTyped() {
-		String text = "float tim";
+		String text = "uniform float tim";
 		assertEquals(new GlslCompletion.Completions(List.of("time"), 3),
 				GlslCompletion.atColumn(LexedLine.of(GLSL, text, false,
-						Syntax.TEXT_START, new LineTokens()), 9, 0,
+						Syntax.TEXT_START, new LineTokens()), 17, 0,
 						read(text), Syntax.CURRENT, EXTRA,
 						null));
+	}
+
+	// Where a name is declared nothing can stand there: the keys, but
+	// what can be meant.
+	@Test
+	public void keepsTheKeysWhereANameIsDeclared() {
+		String pre = "struct S { float a; };\n#define V vec2\n";
+		for (String line : new String[] {"float d", "float ring(vec2 p",
+				"const float d", "in vec2 d", "float a[2], d",
+				"float a, d", "float a = f(1, 2), d", "vec2 p = vec2(1.), d",
+				"S d", "V d", "struct T { vec2 d", "for (int d",
+				"/* x */ float /* y */ d", "float f(float a, vec2 d",
+				"uniform float d", "void d", "highp float d",
+				"float a; vec2 d"}) {
+			assertEquals(line, GlslCompletion.KEYS, words(pre + line));
+		}
+	}
+
+	@Test
+	public void keepsTheCompletionsWhereAnythingCanStand() {
+		for (String line : new String[] {"float f(float a, d", "const d",
+				"precision highp d", "x = d", "f(a, d", "return d",
+				"float a = d", "float a = vec2(d", "vec2(1.) * d",
+				"for (int i = 0, d", "#define X float d", "x.d",
+				"vec3(0.), d"}) {
+			assertTrue(line, words("float x;\n" + line).contains("dFdx"));
+		}
+	}
+
+	@Test
+	public void offersWhatCanBeMeantWhereANameIsDeclared() {
+		assertEquals(List.of("time"), words("uniform float ti"));
+		assertEquals(List.of("time"), words("uniform float a, ti"));
+		assertEquals(List.of("main"), words("void ma"));
+		assertEquals(GlslCompletion.KEYS, words("float ma"));
+		assertEquals(GlslCompletion.KEYS, words("float ti"));
+	}
+
+	// A name that is finished: the keys, then the longer words, never
+	// the word itself.
+	@Test
+	public void putsTheKeysFirstBehindANameThatIsSeen() {
+		assertEquals(GlslCompletion.KEYS, words(
+				"float zq;\nvoid main() { zq"));
+		List<String> words = words("float f(vec2 p) { return length(p");
+		assertEquals(GlslCompletion.KEYS, words.subList(0, 6));
+		assertTrue(words.contains("pow"));
+		assertFalse(words.contains("p"));
+		assertEquals(GlslCompletion.KEYS.size() + 1, words(
+				"float col, color;\nvoid main() { col").size());
+		assertEquals("color", words("float col, color;\nvoid main() { col")
+				.get(6));
+		// A built-in that is whole and starts another, a declared function.
+		List<String> tan = words("float x = tan");
+		assertEquals(GlslCompletion.KEYS, tan.subList(0, 6));
+		assertEquals(List.of("tanh"), tan.subList(6, tan.size()));
+		assertEquals(GlslCompletion.KEYS.size() + 1, words(
+				"float ring() { return 1.; }\nfloat ring2() { return 2.; }\n"
+						+ "void main() { ring").size());
+		// Not a whole word.
+		assertFalse(GlslCompletion.startsWithKeys(words("float x;\nint y = fl")));
+		assertEquals(GlslCompletion.KEYS, words("float x;\nvec2 v = vec2"));
+	}
+
+	// The words offered at the end of text, from the line or the text.
+	private static List<String> words(String text) {
+		List<String> line = strip(text, text.length(), read(text),
+				Syntax.CURRENT, EXTRA);
+		assertEquals(text, GlslCompletion.atOffset(GlslSyntax.lex(text), text,
+				text.length(), read(text), EXTRA).words(), line);
+		return line;
 	}
 
 	// The caret is usually a key ahead of the text that was analysed.
