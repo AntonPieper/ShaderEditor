@@ -115,6 +115,30 @@ public class SearchTest {
 	}
 
 	@Test
+	public void replaceAllKeepsAPlaceInTheText() {
+		Search.Matches matches = Search.all(Text.of("a col b\ncol = col;"),
+				query("col", true, false), GO_ON);
+		// "a color b\ncolor = color;"
+		int[][] places = {{0, 0}, {2, 2}, {3, 2}, {5, 7}, {8, 10}, {14, 18},
+				{17, 23}};
+		for (int[] place : places) {
+			assertEquals(place[1],
+					Search.afterReplaceAll(matches, 5, place[0]));
+		}
+	}
+
+	@Test
+	public void aMatchIsTheWholeRangeOnly() {
+		Text text = Text.of("radius rad");
+		Search.Query rad = query("RAD", false, true);
+		assertTrue(Search.isMatch(text, rad, 7, 10));
+		assertFalse(Search.isMatch(text, rad, 0, 3));
+		assertFalse(Search.isMatch(text, rad, 7, 7));
+		assertFalse(Search.isMatch(text, rad, 6, 9));
+		assertFalse(Search.isMatch(text, Search.Query.NONE, 7, 7));
+	}
+
+	@Test
 	public void aCompleteCountReplacesAsAFreshScanDoes() {
 		StringBuilder sb = new StringBuilder();
 		for (int i = 0; i < 1500; ++i) {

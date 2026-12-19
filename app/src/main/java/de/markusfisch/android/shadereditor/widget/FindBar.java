@@ -215,7 +215,7 @@ public class FindBar extends LinearLayout {
 				(field.hasFocus() || replacement.hasFocus())) {
 			if (pressed && field.hasFocus()) {
 				step(!event.isShiftPressed());
-			} else if (pressed) {
+			} else if (pressed && event.getRepeatCount() == 0) {
 				replace();
 			}
 			return true;
@@ -350,9 +350,8 @@ public class FindBar extends LinearLayout {
 		if (again) {
 			// The caret stays, be it on a match or not.
 			Search.Query query = query();
-			boolean current = selection.end() ==
-					origin + query.text().length() &&
-					Search.next(document.text(), query, origin, 1) == origin;
+			boolean current = Search.isMatch(document.text(), query, origin,
+					selection.end());
 			set(new State(true, replacing, query, null,
 					current ? origin : -1));
 			count();
@@ -389,7 +388,8 @@ public class FindBar extends LinearLayout {
 			return;
 		}
 		++counts;
-		boolean typing = field.hasFocus() && SoftKeyboard.isOpen(this);
+		boolean typing = (field.hasFocus() || replacement.hasFocus()) &&
+				SoftKeyboard.isOpen(this);
 		set(State.CLOSED);
 		if (openChanged != null) {
 			openChanged.run();
@@ -435,7 +435,10 @@ public class FindBar extends LinearLayout {
 		replaceRow.setVisibility(replacing ? VISIBLE : GONE);
 		// Tab goes from the query to the replacement, then to the buttons.
 		field.setNextFocusForwardId(replacing ? R.id.replace_field : NO_ID);
-		replacement.setNextFocusForwardId(none
+		// Hidden, it links nowhere, or Shift+Tab would go back to it.
+		replacement.setNextFocusForwardId(!replacing
+				? NO_ID
+				: none
 				? R.id.find_menu
 				: R.id.find_previous);
 		menu.setNextFocusForwardId(replacing ? R.id.replace_one : NO_ID);
@@ -590,7 +593,7 @@ public class FindBar extends LinearLayout {
 		select(at, query);
 		origin = at;
 		set(state.with(state.matches(), at));
-		sayStep = matches != null && matches.text() != text;
+		sayStep = matches == null || matches.text() != text;
 		String spoken = sayStep ? null : spoken();
 		if (spoken != null) {
 			announceForAccessibility(spoken);
@@ -627,12 +630,22 @@ public class FindBar extends LinearLayout {
 			matches = Search.all(text, state.query(), Integer.MAX_VALUE,
 					() -> false);
 		}
-		Search.Replace all = Search.replaceAll(matches,
-				replacement.getText());
-		if (all != null && code != null) {
-			document.replace(all.from(), all.to(), all.text());
-			code.showFound();
+		Text with = Text.of(replacement.getText());
+		// Asked before the new text is built, which memory may not hold.
+		if (code == null || matches.count() == 0 ||
+				!document.mayGrow(matches.count() * (Document.bytes(with) -
+						Document.bytes(Text.of(state.query().text()))))) {
+			return;
 		}
+		Search.Replace all = Search.replaceAll(matches,
+				with.toString());
+		int caret = Search.afterReplaceAll(matches, with.length(),
+				document.selection().start());
+		document.beginBatch();
+		document.replace(all.from(), all.to(), all.text());
+		document.select(caret, caret);
+		document.endBatch();
+		code.showFound();
 	}
 
 	// Returns the first match at or after offset, round the end.
@@ -656,20 +669,16 @@ public class FindBar extends LinearLayout {
 		code.showFound();
 	}
 
-	// The text or the selection changed. An edit counts again; a caret
-	// moved off the current match leaves none current.
+	// The text or the selection changed. An edit counts again; the match
+	// that is selected is the current one, also after an Undo.
 	private void updated() {
 		if (document == null) {
 			return;
 		}
 		Document.Selection selection = document.selection();
-		int current = state.current();
-		int length = state.query().text().length();
-		if (selection.start() != current ||
-				selection.end() != current + length) {
-			current = -1;
-			origin = selection.start();
-		}
+		origin = selection.start();
+		int current = Search.isMatch(document.text(), state.query(), origin,
+				selection.end()) ? origin : -1;
 		if (document.revision() != revision) {
 			revision = document.revision();
 			// The count shown stays until the new one replaces it.
