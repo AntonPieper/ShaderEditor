@@ -1,0 +1,45 @@
+<!-- The path and the line under it, which start in line with the rows -->
+<LinearLayout
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto"
+	android:layout_width="0dp"
+	android:layout_height="wrap_content"
+	android:layout_marginStart="4dp"
+	android:layout_weight="1"
+	android:orientation="vertical">
+
+	<de.markusfisch.android.shadereditor.widget.Breadcrumbs
+		android:id="@+id/navigation_path"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:scrollbars="none" />
+
+	<!-- Close under the path's text: its tap targets are taller. -->
+	<LinearLayout
+		android:layout_width="wrap_content"
+		android:layout_height="wrap_content"
+		android:layout_marginTop="-8dp"
+		android:gravity="center_vertical"
+		android:orientation="horizontal"
+		android:paddingStart="8dp"
+		android:paddingBottom="8dp">
+
+		<ImageView
+			android:id="@+id/navigation_read_only"
+			android:layout_width="@dimen/navigation_state_mark"
+			android:layout_height="@dimen/navigation_state_mark"
+			android:layout_marginEnd="4dp"
+			android:importantForAccessibility="no"
+			android:src="@drawable/ic_lock"
+			app:tint="?attr/colorOnSurfaceVariant" />
+
+		<TextView
+			android:id="@+id/navigation_subtitle"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:ellipsize="end"
+			android:maxLines="1"
+			android:textAppearance="?attr/textAppearanceBodySmall"
+			android:textColor="?attr/colorOnSurfaceVariant" />
+	</LinearLayout>
+</LinearLayout>

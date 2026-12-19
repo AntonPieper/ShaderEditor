@@ -1,0 +1,545 @@
+package de.markusfisch.android.shadereditor.activity.managers;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Parcelable;
+import android.util.LruCache;
+import android.view.View;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.core.os.BundleCompat;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import java.util.List;
+import java.util.concurrent.Executor;
+
+import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.adapter.NavigationAdapter;
+import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
+import de.markusfisch.android.shadereditor.graphics.OldPlaceholder;
+import de.markusfisch.android.shadereditor.navigation.Crumb;
+import de.markusfisch.android.shadereditor.navigation.Item;
+import de.markusfisch.android.shadereditor.navigation.Level;
+import de.markusfisch.android.shadereditor.navigation.Listing;
+import de.markusfisch.android.shadereditor.navigation.Notice;
+import de.markusfisch.android.shadereditor.navigation.Order;
+import de.markusfisch.android.shadereditor.navigation.Recent;
+import de.markusfisch.android.shadereditor.navigation.Row;
+import de.markusfisch.android.shadereditor.project.Library;
+import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.Previews;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
+import de.markusfisch.android.shadereditor.widget.Breadcrumbs;
+
+/**
+ * One column of levels, the path to the level shown on top: folders go
+ * in, the path goes up. It is the same list wherever folders are shown;
+ * its host says what else a tap does and what stands around it. Call it
+ * on the main thread.
+ */
+final class FolderBrowser {
+	interface Host {
+		/** Show listing, what level lists now, through adapter. */
+		void onListed(@NonNull NavigationAdapter adapter,
+				@NonNull Level level, @NonNull Listing listing);
+
+		/** The top is gone to: its counts are to be read again. */
+		void onTop();
+
+		/** A row was tapped that neither goes in nor shows more. */
+		void onTap(@NonNull Item item);
+
+		void onLongPress(@NonNull Item item, @NonNull View view);
+
+		/** A way out was chosen that is more than to read on or again. */
+		void onNotice(@NonNull Notice.Action action);
+	}
+
+	private static final String LEVEL = "level";
+	private static final String SCROLL = "scroll";
+	private static final long SLIDE_MILLIS = 200;
+
+	private final Context context;
+	private final ProjectHolds holds;
+	private final Projects projects;
+	private final Executor listings;
+	private final Handler handler;
+	private final StorageRoot storageRoot;
+	private final LibraryRoot libraryRoot;
+	private final FolderSource.Opener opener;
+	private final FolderSource.Actor actor;
+	private final Host host;
+	private final Breadcrumbs path;
+	private final View readOnly;
+	private final TextView subtitle;
+	private final View lists;
+	// The images of the folder shown, read small for its rows.
+	private final ImageFaces imageFaces;
+	private final LruCache<byte[], Bitmap> bitmaps =
+			NavigationAdapter.bitmaps();
+
+	// The list in view and the one the next level slides in with.
+	private RecyclerView list;
+	private RecyclerView nextList;
+	private Level level = Level.TOP;
+	private Listing listing;
+	// The folder opened before whose levels are shown, or null.
+	@Nullable
+	private FolderSource folder;
+	// Where the list was scrolled to before a rotation, until it is
+	// listed again.
+	@Nullable
+	private Parcelable pendingScroll;
+
+	/**
+	 * @param view   holds the path and the lists
+	 * @param opener opens the files of the folders in the editor
+	 * @param actor  does what the menus of the rows offer
+	 */
+	FolderBrowser(@NonNull View view, @NonNull ProjectHolds holds,
+			@NonNull Executor listings, @NonNull Handler handler,
+			@NonNull StorageRoot storageRoot,
+			@NonNull LibraryRoot libraryRoot,
+			@NonNull FolderSource.Opener opener,
+			@NonNull FolderSource.Actor actor, @NonNull Host host) {
+		context = view.getContext();
+		this.holds = holds;
+		projects = holds.projects();
+		this.listings = listings;
+		this.handler = handler;
+		this.storageRoot = storageRoot;
+		this.libraryRoot = libraryRoot;
+		this.opener = opener;
+		this.actor = actor;
+		this.host = host;
+		imageFaces = new ImageFaces(context, projects.sessions());
+		path = view.findViewById(R.id.navigation_path);
+		readOnly = view.findViewById(R.id.navigation_read_only);
+		subtitle = view.findViewById(R.id.navigation_subtitle);
+		lists = view.findViewById(R.id.navigation_lists);
+		list = initList(R.id.navigation_list);
+		nextList = initList(R.id.navigation_list_next);
+	}
+
+	@NonNull
+	Level level() {
+		return level;
+	}
+
+	/** What the level lists, or null before it is listed first. */
+	Listing listing() {
+		return listing;
+	}
+
+	/** The folder whose levels are shown, or null at a top without one. */
+	@Nullable
+	FolderSource folder() {
+		return folder;
+	}
+
+	@NonNull
+	RecyclerView list() {
+		return list;
+	}
+
+	@NonNull
+	ImageFaces imageFaces() {
+		return imageFaces;
+	}
+
+	void save(@NonNull Bundle state) {
+		state.putString(LEVEL, level.name());
+		RecyclerView.LayoutManager layout = list.getLayoutManager();
+		Parcelable scroll = pendingScroll != null
+				? pendingScroll
+				: layout != null
+				? layout.onSaveInstanceState()
+				: null;
+		if (scroll != null) {
+			state.putParcelable(SCROLL, scroll);
+		}
+	}
+
+	/**
+	 * Takes the level that was saved, listed with the next
+	 * {@link #refresh()}, scrolled to where it was once it is read.
+	 */
+	void restore(@NonNull Bundle state) {
+		Level restored = Level.of(state.getString(LEVEL));
+		// The database's list, which was a level, is none any more.
+		if (restored != null) {
+			level = restored;
+			pendingScroll = BundleCompat.getParcelable(state, SCROLL,
+					Parcelable.class);
+		}
+	}
+
+	/** Whether the place it was scrolled to is still to come. */
+	boolean isRestoring() {
+		return pendingScroll != null;
+	}
+
+	void refresh() {
+		listing = list(level);
+		show();
+	}
+
+	/** Whether the level shown is the top. */
+	boolean isTop() {
+		return outer(level).equals(Level.TOP);
+	}
+
+	// Slides the next level in from the side it lies on; a level
+	// beside this one, or one shown while the list is not in view, just
+	// replaces it.
+	void go(@NonNull Level to) {
+		Level from = outer(level);
+		to = outer(at(to));
+		int direction = to.isBelow(from) ? 1 : from.isBelow(to) ? -1 : 0;
+		if (to.equals(Level.TOP)) {
+			if (!from.equals(to)) {
+				// Its counts are what storage has, as a folder's rows are:
+				// files may have gone, here or elsewhere, since they were
+				// read.
+				host.onTop();
+			}
+			String storage = projects.storageKey();
+			to = storage != null ? Level.root(storage) : to;
+		}
+		level = to;
+		if (folder != null && !folder.key().equals(to.key())) {
+			folder.close();
+			folder = null;
+		} else if (folder != null) {
+			folder.keep(to);
+		}
+		// What the level left wanted is not read any more.
+		imageFaces.stop();
+		listing = list(to);
+		list.animate().cancel();
+		nextList.animate().cancel();
+		list.setTranslationX(0);
+		nextList.setTranslationX(0);
+		nextList.setVisibility(View.GONE);
+		if (direction == 0 || !lists.isShown()) {
+			show();
+			list.scrollToPosition(0);
+			return;
+		}
+		RecyclerView out = list;
+		list = nextList;
+		nextList = out;
+		show();
+		list.scrollToPosition(0);
+		int width = lists.getWidth();
+		list.setTranslationX(direction * width);
+		list.setVisibility(View.VISIBLE);
+		list.animate().translationX(0).setDuration(SLIDE_MILLIS);
+		out.animate().translationX(-direction * width)
+				.setDuration(SLIDE_MILLIS)
+				.withEndAction(() -> {
+					out.setVisibility(View.GONE);
+					out.setTranslationX(0);
+				});
+	}
+
+	/** Where the file at path of the folder with key is listed. */
+	@NonNull
+	Item.Place place(@NonNull String key, @NonNull ProjectPath path) {
+		Projects.Shown at = projects.shown(key, path);
+		return Item.Place.file(at.id(), at.path().toString());
+	}
+
+	/** The level of the folder of level where it is listed. */
+	@NonNull
+	Level at(@NonNull Level level) {
+		var inside = ProjectPath.parse(level.path() + "/-");
+		return level.path() != null && inside.isSuccess()
+				? place(level.key(), inside.value()).level()
+				: level;
+	}
+
+	/** The parts of the path to level, which need not be shown. */
+	@NonNull
+	List<Crumb> path(@NonNull Level level) {
+		String key = level.key();
+		return Crumb.path(level, UserFilesProvider.TITLE,
+				key == null || key.equals(projects.storageKey())
+						? null
+						: name(key));
+	}
+
+	@NonNull
+	private String name(@NonNull String key) {
+		if (folder != null && folder.key().equals(key) &&
+				!folder.name().isEmpty()) {
+			return folder.name();
+		}
+		Recent known = storageRoot.find(key);
+		return known != null
+				? known.name()
+				: projects.isLibrary(key) ? Library.FOLDER : "";
+	}
+
+	/** The source of the folder with key, whose levels are shown now. */
+	@NonNull
+	FolderSource source(@NonNull String key) {
+		if (folder == null || !folder.key().equals(key)) {
+			closeFolder();
+			folder = new FolderSource(context, holds, listings, handler,
+					key, storageRoot, opener, actor,
+					// Asked where it is known, not of what the drawer
+					// was told so far: a level listed before the start
+					// told it is the library's all the same.
+					looks(key, projects.isLibrary(key)),
+					() -> {
+				if (folder != null && folder.key().equals(level.key())) {
+					refresh();
+				}
+			});
+			folder.setDecoration(projects.isLibrary(key)
+					? libraryRoot
+					: key.equals(projects.storageKey())
+					? storageRoot
+					: null);
+		}
+		return folder;
+	}
+
+	/** Lets the folder go: shown again, it opens anew. */
+	void closeFolder() {
+		if (folder != null) {
+			folder.close();
+			folder = null;
+			imageFaces.stop();
+		}
+	}
+
+	/**
+	 * The library's session is key: a level of it listed before that was
+	 * known lists it as the library from now on.
+	 */
+	void setLibrary(@NonNull String key) {
+		if (folder != null && folder.key().equals(key)) {
+			folder.setLooks(looks(key, true));
+			folder.setDecoration(libraryRoot);
+		}
+	}
+
+	/** The storage's session is key, or cannot be kept when null. */
+	void setStorage(@Nullable String key) {
+		if (folder != null && folder.key().equals(key)) {
+			folder.setDecoration(storageRoot);
+		}
+		if (level.equals(Level.TOP)) {
+			go(level);
+		}
+	}
+
+	void destroy() {
+		closeFolder();
+		imageFaces.destroy();
+	}
+
+	@NonNull
+	static NavigationAdapter adapter(@NonNull RecyclerView list) {
+		return (NavigationAdapter) list.getAdapter();
+	}
+
+	// The root of the app's own storage is the top.
+	@NonNull
+	private Level outer(@NonNull Level level) {
+		String storage = projects.storageKey();
+		return storage != null && level.equals(Level.root(storage))
+				? Level.TOP
+				: level;
+	}
+
+	@NonNull
+	private Listing list(@NonNull Level level) {
+		Order order = ShaderEditorApp.preferences.sortByLastModification()
+				? Order.CHANGED
+				: Order.BY_NAME;
+		return level.key() == null
+				? storageRoot.list(order)
+				: source(level.key()).at(level).list(order);
+	}
+
+	private void show() {
+		path.show(path(level), this::go);
+		readOnly.setVisibility(listing.readOnly() ? View.VISIBLE : View.GONE);
+		subtitle.setText(listing.subtitle());
+		((View) subtitle.getParent()).setVisibility(
+				listing.subtitle() == null ? View.GONE : View.VISIBLE);
+		host.onListed(adapter(list), level, listing);
+		// Back where it was before a rotation, once there is something
+		// to scroll: not on the empty list of a folder still read.
+		Notice notice = listing.notice();
+		if (pendingScroll != null && listing.size() > 0 && (notice == null ||
+				notice.kind() != Notice.Kind.READING)) {
+			RecyclerView.LayoutManager layout = list.getLayoutManager();
+			if (layout != null) {
+				layout.onRestoreInstanceState(pendingScroll);
+			}
+			pendingScroll = null;
+		}
+	}
+
+	@NonNull
+	private RecyclerView initList(int id) {
+		RecyclerView recyclerView = lists.findViewById(id);
+		recyclerView.setLayoutManager(new LinearLayoutManager(context));
+		NavigationAdapter adapter = new NavigationAdapter(bitmaps,
+				new NavigationAdapter.Listener() {
+					@Override
+					public void onTap(@NonNull Item item) {
+						switch (item.tap()) {
+							case ENTER -> go(item.row().enters());
+							case MORE -> {
+								if (folder != null) {
+									folder.more(level);
+								}
+							}
+							default -> host.onTap(item);
+						}
+					}
+
+					@Override
+					public void onLongPress(@NonNull Item item,
+							@NonNull View view) {
+						host.onLongPress(item, view);
+					}
+
+					@Override
+					public void onNewShader() {
+						host.onNotice(Notice.Action.NEW_SHADER);
+					}
+
+					@Override
+					public void onShowExamples() {
+						host.onNotice(Notice.Action.EXAMPLES);
+					}
+
+					@Override
+					public void onNotice(@NonNull Notice.Action action) {
+						if (folder != null && action == Notice.Action.STOP) {
+							folder.stop(level);
+						} else if (folder != null &&
+								action == Notice.Action.TRY_AGAIN) {
+							folder.reread(level);
+						} else {
+							host.onNotice(action);
+						}
+					}
+				});
+		adapter.setImages(images());
+		recyclerView.setAdapter(adapter);
+		return recyclerView;
+	}
+
+	// The images rows of the folder shown stand for, read small.
+	@NonNull
+	private NavigationAdapter.Images images() {
+		return new NavigationAdapter.Images() {
+			@Nullable
+			@Override
+			public Bitmap image(@NonNull Row row) {
+				ImageFaces.Small small = small(row);
+				return small != null ? small.bitmap() : null;
+			}
+
+			@Nullable
+			@Override
+			public String size(@NonNull Row row) {
+				ImageFaces.Small small = small(row);
+				return small != null
+						? context.getString(R.string.nav_image_size,
+								small.format(), small.width(), small.height())
+						: null;
+			}
+
+			@Nullable
+			@Override
+			public String spoken(@NonNull Row row) {
+				ImageFaces.Small small = small(row);
+				return small != null
+						? context.getString(R.string.nav_kind_image_size,
+								small.width(), small.height())
+						: null;
+			}
+
+			@Override
+			public void want(@NonNull Row row, @NonNull Runnable ready) {
+				String id = imageId(row);
+				OpenProject project = folder != null
+						? folder.project()
+						: null;
+				var path = ProjectPath.parse(row.key());
+				if (id != null && project != null && path.isSuccess()) {
+					imageFaces.want(id, project, path.value(), ready);
+				}
+			}
+
+			@Override
+			public void unwant(@NonNull Row row) {
+				String id = imageId(row);
+				if (id != null) {
+					imageFaces.unwant(id);
+				}
+			}
+
+			@Nullable
+			private ImageFaces.Small small(@NonNull Row row) {
+				String id = imageId(row);
+				return id != null ? imageFaces.get(id) : null;
+			}
+		};
+	}
+
+	// An image of the folder shown, as it was when listed.
+	@Nullable
+	private String imageId(@NonNull Row row) {
+		return folder != null
+				? folder.key() + "\n" + row.key() + "\n" + row.changed()
+				: null;
+	}
+
+	// What the rows of the folder opened before with key show besides
+	// names: the pictures of its shaders, and for the library, of
+	// library, the file the wallpaper shows. Read off the main thread.
+	@NonNull
+	private FolderSource.Looks looks(@NonNull String key, boolean library) {
+		Context app = context.getApplicationContext();
+		return new FolderSource.Looks() {
+			@Nullable
+			@Override
+			public byte[] picture(@NonNull ProjectPath path) {
+				Previews previews = projects.previews(key);
+				Previews.Picture picture = previews != null
+						? previews.get(path)
+						: null;
+				return picture != null
+						? OldPlaceholder.real(app, picture.png())
+						: null;
+			}
+
+			@Nullable
+			@Override
+			public ProjectPath wallpaper() {
+				return library
+						? projects.library().wallpaperFile(
+								projects.wallpaper().current(),
+								ShaderEditorApp.preferences
+										.getWallpaperShader())
+						: null;
+			}
+		};
+	}
+}
