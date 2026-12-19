@@ -709,7 +709,7 @@ public class NavigationDrawer implements ShaderList {
 						}
 						switch (action) {
 							case STOP -> folder.stop(level);
-							case TRY_AGAIN -> folder.retry(level);
+							case TRY_AGAIN -> folder.reread(level);
 							case CHOOSE_AGAIN -> pick(!folder.isFile(),
 									folder.uri());
 							case REMOVE -> remove(folder.key(),

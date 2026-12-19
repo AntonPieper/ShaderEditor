@@ -72,6 +72,14 @@ public record Reading(Phase phase, List<Entry> entries, String reason,
 				generation + 1);
 	}
 
+	/**
+	 * Whether what the read of generation found is still wanted: not
+	 * once it was stopped, nor once a newer read was asked for.
+	 */
+	public boolean awaits(int generation) {
+		return phase != Phase.STOPPED && generation == this.generation;
+	}
+
 	/** Takes the entries of the folder, folders first. */
 	public Reading listed(List<Entry> entries) {
 		return listed(entries, generation);

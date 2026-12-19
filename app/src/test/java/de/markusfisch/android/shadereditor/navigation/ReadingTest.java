@@ -178,6 +178,24 @@ public class ReadingTest {
 				stopped.notice().actions());
 	}
 
+	// What it delivers late is dropped whole: it lists nothing again.
+	@Test
+	public void aStoppedReadIsNotAwaited() {
+		Reading reading = Reading.started();
+		assertTrue(reading.awaits(reading.generation()));
+		assertFalse(reading.stopped().awaits(reading.generation()));
+	}
+
+	// Stopped and tried again while the first read still runs: that
+	// one's end is not taken for the new read's.
+	@Test
+	public void tryingAgainAwaitsOnlyTheNewRead() {
+		Reading stopped = Reading.started().stopped();
+		Reading again = stopped.again();
+		assertFalse(again.awaits(stopped.generation()));
+		assertTrue(again.awaits(again.generation()));
+	}
+
 	@Test
 	public void aFailureSaysWhyAndOffersToTryAgain() {
 		Notice notice = Reading.started().failed("I/O error").notice();

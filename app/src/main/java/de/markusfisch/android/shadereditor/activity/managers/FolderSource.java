@@ -320,14 +320,9 @@ final class FolderSource {
 		}
 	}
 
-	void retry(@NonNull Level level) {
-		readings.remove(path(level));
-		changed.run();
-	}
-
 	/**
-	 * Reads the folder of level again after it was changed here, as by
-	 * a rename, showing what was read until then.
+	 * Reads the folder of level again, as after a rename here or to try
+	 * again, showing what was read until then.
 	 */
 	void reread(@NonNull Level level) {
 		// A rename tells this once its pictures followed; the listing at
@@ -602,7 +597,9 @@ final class FolderSource {
 	}
 
 	private void read(@NonNull String path) {
-		if (closed || !readings.containsKey(path)) {
+		Reading reading = readings.get(path);
+		if (closed || reading == null ||
+				reading.phase() == Reading.Phase.STOPPED) {
 			return;
 		} else if (project == null && problem == null) {
 			if (!opening) {
@@ -620,7 +617,7 @@ final class FolderSource {
 		// written on this thread only.
 		Ordered was = readmes.get(path);
 		// Which read this is: one asked for later replaces it.
-		int generation = readings.get(path).generation();
+		int generation = reading.generation();
 		ProjectPath folder = path.isEmpty()
 				? null
 				: ProjectPath.parse(path).value();
@@ -680,8 +677,8 @@ final class FolderSource {
 				Ordered readme = ordered;
 				handler.post(() -> {
 					Reading now = readings.get(path);
-					if (now == null || now.generation() != generation) {
-						// A newer read was asked for: this one is old.
+					if (now == null || !now.awaits(generation)) {
+						// Stopped, or a newer read was asked for.
 						return;
 					}
 					// What was read replaces the folder's pictures: a
