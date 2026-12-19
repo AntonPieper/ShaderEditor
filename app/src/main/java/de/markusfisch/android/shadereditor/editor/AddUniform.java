@@ -124,6 +124,15 @@ public final class AddUniform {
 	 * one written over several lines.
 	 */
 	public static Place place(String text) {
+		return place(text, true);
+	}
+
+	/** As {@link #place(String)}, but above the uniforms. */
+	public static Place head(String text) {
+		return place(text, false);
+	}
+
+	private static Place place(String text, boolean afterUniforms) {
 		String code = PreprocessorScan.code(text);
 		int depth = 0;
 		int lastUniform = -1;
@@ -168,7 +177,7 @@ public final class AddUniform {
 			}
 			start = end + 1;
 		}
-		if (lastUniform > -1) {
+		if (afterUniforms && lastUniform > -1) {
 			return new Place(lastUniform, true, false);
 		} else if (head > -1) {
 			return head < text.length()

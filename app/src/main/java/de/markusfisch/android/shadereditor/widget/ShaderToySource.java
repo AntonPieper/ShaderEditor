@@ -6,6 +6,7 @@ import androidx.annotation.Nullable;
 import java.util.List;
 import java.util.regex.Pattern;
 
+import de.markusfisch.android.shadereditor.editor.AddPrecision;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyInputs;
@@ -31,11 +32,7 @@ public final class ShaderToySource {
 			return null;
 		}
 		// Only include and translate uniforms that have an equivalent.
-		return "#ifdef GL_FRAGMENT_PRECISION_HIGH\n" +
-				"precision highp float;\n" +
-				"#else\n" +
-				"precision mediump float;\n" +
-				"#endif\n\n" +
+		return AddPrecision.BLOCK + "\n" +
 				ShaderToyInputs.declarations(src) +
 				ShaderToyInputs.rename(src) +
 				"\n\nvoid main() {\n" +
@@ -62,14 +59,26 @@ public final class ShaderToySource {
 			}
 		}
 		if (converted != null) {
-			document.beginBatch();
-			document.replace(0, document.text().length(),
-					Text.of(converted));
-			document.select(0, 0);
-			document.endBatch();
+			replace(document, converted);
 		}
 		inserted.clear();
 		return converted;
+	}
+
+	/** Converts {@code document} as it is, as one step of undo. */
+	public static boolean convert(@NonNull Document document) {
+		String converted = convert(document.text().toString());
+		if (converted != null) {
+			replace(document, converted);
+		}
+		return converted != null;
+	}
+
+	private static void replace(Document document, String converted) {
+		document.beginBatch();
+		document.replace(0, document.text().length(), Text.of(converted));
+		document.select(0, 0);
+		document.endBatch();
 	}
 
 	/**
@@ -84,7 +93,7 @@ public final class ShaderToySource {
 	/**
 	 * @return True if {@code src} defines mainImage() but no main().
 	 */
-	static boolean needsConversion(CharSequence src) {
+	public static boolean needsConversion(CharSequence src) {
 		return PATTERN_SHADER_TOY.matcher(src).find() &&
 				!PATTERN_MAIN.matcher(src).find();
 	}

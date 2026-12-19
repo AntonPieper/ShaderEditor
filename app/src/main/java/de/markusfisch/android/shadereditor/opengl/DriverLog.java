@@ -85,6 +85,9 @@ final class DriverLog {
 			--last;
 		}
 		boolean failed = false;
+		// One missing precision line makes the driver say so for every
+		// float: told once, as that one line is the cause of all.
+		boolean precisionTold = false;
 		int start = 0;
 		while ((start <= last || (infoLog.isEmpty() && start == 0)) &&
 				(!failed || diagnostics.size() < MAX_DIAGNOSTICS)) {
@@ -96,6 +99,12 @@ final class DriverLog {
 				continue;
 			}
 			ProjectDiagnostic diagnostic = parseLine(line, sourceMap);
+			if (ProjectDiagnostic.isNoPrecision(diagnostic.message())) {
+				if (precisionTold) {
+					continue;
+				}
+				precisionTold = true;
+			}
 			failed |= diagnostic.severity() == Severity.ERROR;
 			if (failed || diagnostics.size() < MAX_DIAGNOSTICS) {
 				diagnostics.add(diagnostic);

@@ -565,6 +565,58 @@ public class PreparationTest {
 		assertNotNull(prepare(files).plan());
 	}
 
+	private static final String TOY = "void mainImage(out vec4 c, " +
+			"in vec2 p) { c = vec4(p, 0.0, 1.0); }";
+	private static final String FORM = "ERROR %s:%d " +
+			ProjectDiagnostic.SHADERTOY_FORM;
+
+	@Test
+	public void shadertoyFormIsTheErrorOfTheLineOfMainImage() {
+		MemoryProjectFiles files = new MemoryProjectFiles()
+				.put("main.frag", lines("// ported", "float k = 1.0;", TOY));
+
+		assertEquals(List.of(String.format(FORM, "main.frag", 3)),
+				messages(prepare(files)));
+		// Where the same text sits in a folder, whatever the ending.
+		files.put("toys/a.fs", lines("float k;", "", "", TOY));
+		assertEquals(List.of(String.format(FORM, "toys/a.fs", 4)),
+				messages(prepare(files, "toys/a.fs")));
+	}
+
+	@Test
+	public void noOfferWhereThereIsAMainOrMainImageIsNoCode() {
+		MemoryProjectFiles files = new MemoryProjectFiles();
+		// Both, a main in an include, and the words in comments.
+		files.put("main.frag", lines(TOY, MAIN));
+		assertTrue(prepare(files).diagnostics().isEmpty());
+		files.put("main.frag", lines("#include \"main.glsl\"", TOY))
+				.put("main.glsl", MAIN + "\n");
+		assertTrue(prepare(files).diagnostics().isEmpty());
+		files.put("main.frag", lines("// " + TOY, "/* " + TOY + " */",
+				"float k;"));
+		assertEquals(List.of("ERROR main.frag:0 defines no main, so it " +
+				"cannot run"), messages(prepare(files)));
+		// A file that only includes mainImage does not define it.
+		files.put("main.frag", lines("#include \"toy.glsl\""))
+				.put("toy.glsl", TOY + "\n");
+		assertEquals(List.of("ERROR main.frag:0 defines no main, so it " +
+				"cannot run"), messages(prepare(files)));
+		// And a file that is only included is not told about at all.
+		files.put("main.frag", lines("#include \"toy.glsl\"", MAIN));
+		assertTrue(prepare(files).diagnostics().isEmpty());
+	}
+
+	@Test
+	public void aPassWithOnlyMainImageIsTheErrorOfItsOwnLineToo() {
+		Preparation preparation = prepare(new MemoryProjectFiles()
+				.put("main.frag", lines(input("toy.frag", "a"), MAIN))
+				.put("toy.frag", lines("", TOY)));
+
+		assertEquals(List.of("ERROR main.frag:1 toy.frag defines no main, " +
+						"so it cannot be an input; include it instead",
+				String.format(FORM, "toy.frag", 2)), messages(preparation));
+	}
+
 	@Test
 	public void optionsAreCheckedAgainstWhatTheFileIs() {
 		Preparation preparation = prepare(new MemoryProjectFiles()

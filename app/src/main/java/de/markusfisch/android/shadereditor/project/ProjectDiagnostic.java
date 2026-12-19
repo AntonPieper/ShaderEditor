@@ -13,6 +13,11 @@ public record ProjectDiagnostic(
 		ProjectPath file,
 		int line,
 		String raw) {
+	/** The error of a file that is Shadertoy's form: mainImage, no main. */
+	public static final String SHADERTOY_FORM =
+			"Shadertoy's form: this defines mainImage, not main";
+	private static final String NO_PRECISION =
+			"No precision specified for (float)";
 	private static final String MISSING_SEMICOLON = "';' is missing after '";
 
 	public enum Severity {
@@ -39,6 +44,11 @@ public record ProjectDiagnostic(
 	// message; what the app itself refuses holds its message alone.
 	public boolean fromCompiler() {
 		return !raw.equals(message);
+	}
+
+	/** The driver's message for a float where no precision is set. */
+	public static boolean isNoPrecision(String message) {
+		return message.endsWith(NO_PRECISION);
 	}
 
 	public boolean isMissingSemicolon() {

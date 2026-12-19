@@ -20,6 +20,8 @@ import de.markusfisch.android.shadereditor.project.HostDirective.Target;
  * @param unread     the first file named that cannot be read, or null
  * @param entryPoint whether the code has what could be an entry point;
  *                   the compiler judges whether it is one
+ * @param shaderToyLine the line, from 1, of the file itself that defines
+ *                   mainImage as Shadertoy's form does, 0 if none
  */
 record PassSource(
 		List<String> lines,
@@ -31,7 +33,8 @@ record PassSource(
 		List<HostDirectives.Reference> references,
 		List<ProjectDiagnostic> diagnostics,
 		ProjectPath unread,
-		boolean entryPoint) {
+		boolean entryPoint,
+		int shaderToyLine) {
 	PassSource {
 		lines = List.copyOf(lines);
 		code = List.copyOf(code);
