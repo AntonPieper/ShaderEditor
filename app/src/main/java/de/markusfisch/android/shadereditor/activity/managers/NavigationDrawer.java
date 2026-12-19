@@ -114,7 +114,7 @@ public class NavigationDrawer implements ShaderList {
 		 * opened.
 		 */
 		boolean onOpenFile(@NonNull String key, @NonNull ProjectPath path,
-				boolean single);
+				boolean single, @Nullable Bundle from);
 
 		/** Open the shader of the database with id, which was not moved. */
 		void onOpenShader(long id);
@@ -198,6 +198,9 @@ public class NavigationDrawer implements ShaderList {
 	// README's folder is open.
 	@Nullable
 	private Bundle pendingReadme;
+	// The README a file being opened was linked from, until it opens.
+	@Nullable
+	private Bundle following;
 
 	public NavigationDrawer(@NonNull AppCompatActivity activity,
 			@NonNull ProjectHolds holds,
@@ -247,7 +250,7 @@ public class NavigationDrawer implements ShaderList {
 					@Override
 					public void open(@NonNull String key,
 							@NonNull ProjectPath path) {
-						if (host.onOpenFile(key, path, false)) {
+						if (host.onOpenFile(key, path, false, null)) {
 							close();
 						}
 					}
@@ -278,7 +281,7 @@ public class NavigationDrawer implements ShaderList {
 					public void onFile(@NonNull String key,
 							@NonNull ProjectPath path) {
 						reread(key, path);
-						if (host.onOpenFile(key, path, false)) {
+						if (host.onOpenFile(key, path, false, null)) {
 							close();
 						}
 					}
@@ -707,6 +710,8 @@ public class NavigationDrawer implements ShaderList {
 
 			@Override
 			public void onTap(@NonNull Item item) {
+				// Another tap is not a link.
+				following = null;
 				tap(item);
 			}
 
@@ -744,7 +749,10 @@ public class NavigationDrawer implements ShaderList {
 				Projects.Shown at = folder.unsaved().contains(path.toString())
 						? new Projects.Shown(folder.key(), path, single)
 						: projects.shown(folder.key(), path);
-				boolean opening = host.onOpenFile(at.id(), at.path(), single);
+				Bundle from = following;
+				following = null;
+				boolean opening = host.onOpenFile(at.id(), at.path(), single,
+						from);
 				if (opening) {
 					close();
 				}
@@ -753,6 +761,7 @@ public class NavigationDrawer implements ShaderList {
 
 			@Override
 			public void image(@NonNull Level level, @NonNull Row row) {
+				following = null;
 				showImage(level, row);
 			}
 		};
@@ -1189,7 +1198,8 @@ public class NavigationDrawer implements ShaderList {
 
 					@Override
 					public void open(@NonNull String at) {
-						openLinked(folder, at);
+						Bundle from = readmeState();
+						openLinked(folder, at, from);
 					}
 				}, () -> openAsText(folder, key));
 		if (saved != null) {
@@ -1202,7 +1212,7 @@ public class NavigationDrawer implements ShaderList {
 	// As a tap on its row does, if it is listed here. The editor says why
 	// it opens no folder.
 	private void openLinked(@NonNull FolderSource folder,
-			@NonNull String key) {
+			@NonNull String key, @Nullable Bundle from) {
 		OpenProject project = folder.project();
 		if (folder != browser.folder() || project == null) {
 			return;
@@ -1211,7 +1221,21 @@ public class NavigationDrawer implements ShaderList {
 				ProjectPath.parse(key).value(),
 				() -> folder == browser.folder() &&
 						drawerLayout.isDrawerOpen(drawer),
-				() -> openRow(folder, key));
+				() -> {
+					openRow(folder, key);
+					// The file may be read before it opens: the opener takes it.
+					following = from;
+				});
+	}
+
+	/** The README is read again over the drawer, as it was saved. */
+	void readAgain(@NonNull Bundle readme) {
+		String path = readme.getString(README_PATH, "");
+		int slash = path.lastIndexOf('/');
+		pendingReadme = readme;
+		browser.go(Level.folder(readme.getString(README_IN),
+				slash < 0 ? null : path.substring(0, slash)));
+		drawerLayout.openDrawer(drawer);
 	}
 
 	/**
@@ -1262,12 +1286,19 @@ public class NavigationDrawer implements ShaderList {
 	}
 
 	private void saveReadme(@NonNull Bundle state) {
+		Bundle shown = readmeState();
+		state.putBundle(README, shown != null ? shown : pendingReadme);
+	}
+
+	// What shows it again, or null when it is not shown.
+	@Nullable
+	private Bundle readmeState() {
 		Bundle shown = readmeSheet != null ? readmeSheet.save() : null;
 		if (shown != null) {
 			shown.putString(README_PATH, readme.key());
 			shown.putString(README_IN, readme.level().key());
 		}
-		state.putBundle(README, shown != null ? shown : pendingReadme);
+		return shown;
 	}
 
 	// Once its folder is open; not over another that is shown by now.

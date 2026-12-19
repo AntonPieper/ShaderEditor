@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.fragment;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.os.Parcelable;
 import android.os.StrictMode;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -529,6 +530,17 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		this.page = page;
 		codeShown.setPage(page != null);
 		showPage();
+	}
+
+	/** Where the page is read, to be shown again by restorePage. */
+	@Nullable
+	public Parcelable pageState() {
+		return pageView.getLayoutManager().onSaveInstanceState();
+	}
+
+	/** The page shows as pageState was, as it is filled. */
+	public void restorePage(@Nullable Parcelable state) {
+		pageView.setPlace(state);
 	}
 
 	/** Return whether the code button shows a page. */

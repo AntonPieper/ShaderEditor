@@ -78,6 +78,14 @@ public class MainActivity extends AppCompatActivity {
 					}
 				}
 			};
+	// Below Find, the drawer and the sheets, which go first.
+	private final OnBackPressedCallback pageBack =
+			new OnBackPressedCallback(false) {
+				@Override
+				public void handleOnBackPressed() {
+					screen.goBack();
+				}
+			};
 	private DataSource dataSource;
 
 	@Override
@@ -91,6 +99,7 @@ public class MainActivity extends AppCompatActivity {
 
 		// Before the drawer's and the sheets' own, so that whatever stands
 		// over Find goes first on Back.
+		getOnBackPressedDispatcher().addCallback(this, pageBack);
 		getOnBackPressedDispatcher().addCallback(this, findBack);
 
 		editorFragment = state == null ? new EditorFragment() : (EditorFragment)
@@ -719,6 +728,11 @@ public class MainActivity extends AppCompatActivity {
 			@Override
 			public void clearErrors() {
 				MainActivity.this.clearErrors();
+			}
+
+			@Override
+			public void canGoBack(boolean can) {
+				pageBack.setEnabled(can);
 			}
 
 			@Override

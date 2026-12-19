@@ -32,6 +32,9 @@ public interface ShaderScreen {
 
 		void clearErrors();
 
+		// Whether Back has a page to show again: it asks goBack.
+		void canGoBack(boolean can);
+
 		// Behind the code, or in the preview that preview launches.
 		void runText(@NonNull OpenItem open,
 				@NonNull ActivityResultLauncher<Intent> preview);
@@ -51,6 +54,10 @@ public interface ShaderScreen {
 	void onStart();
 
 	void onStop();
+
+	// Show the page the last link was followed from again.
+	default void goBack() {
+	}
 
 	void onResume();
 

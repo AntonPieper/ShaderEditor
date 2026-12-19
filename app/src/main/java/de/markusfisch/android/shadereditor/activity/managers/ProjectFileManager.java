@@ -63,6 +63,9 @@ public final class ProjectFileManager {
 	public interface Listener extends ProjectFile.Listener {
 		void onShown(@NonNull ProjectFile file);
 
+		// A file was opened, rather than followed to a new name.
+		void onOpened();
+
 		// The file in the editor was deleted, or the one open before the screen
 		// was made again is gone: show something else.
 		void onGone();
@@ -309,6 +312,7 @@ public final class ProjectFileManager {
 				holds.projects().isLibrary(key) &&
 						Library.convertsShaderToy(path));
 		listener.onShown(shown);
+		listener.onOpened();
 		showOutside();
 		if (line > 0) {
 			editor.navigateTo(line, column);
