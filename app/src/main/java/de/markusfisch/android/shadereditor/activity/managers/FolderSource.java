@@ -556,6 +556,28 @@ final class FolderSource {
 		return shows != null ? looks.picture(shows) : null;
 	}
 
+	// The pictures of items by path, and that of runs, the file that runs,
+	// when it is in a folder below them.
+	@NonNull
+	static Map<String, byte[]> pictures(@NonNull Looks looks,
+			@NonNull List<OpenProject.Item> items,
+			@Nullable ProjectPath runs) {
+		Map<String, byte[]> read = new HashMap<>();
+		for (OpenProject.Item item : items) {
+			byte[] png = picture(looks, item);
+			if (png != null) {
+				read.put(item.path().toString(), png);
+			}
+		}
+		byte[] png = runs != null && runs.toString().indexOf('/') >= 0
+				? looks.picture(runs)
+				: null;
+		if (png != null) {
+			read.put(runs.toString(), png);
+		}
+		return read;
+	}
+
 	// The files with unsaved text, by their paths.
 	@NonNull
 	Set<String> unsaved() {
@@ -611,6 +633,11 @@ final class FolderSource {
 		ProjectPath folder = path.isEmpty()
 				? null
 				: ProjectPath.parse(path).value();
+		// The root offers what runs as its default shader until it has a
+		// picture, also from a folder below: that picture is read too.
+		ProjectPath runs = folder == null && listed != null
+				? listed.running()
+				: null;
 		try {
 			listings.execute(() -> {
 				OpenProject.Folder items = listed != null
@@ -622,13 +649,7 @@ final class FolderSource {
 				// Nothing of a folder whose root offers nothing changes.
 				boolean fixed = folder == null && listed != null &&
 						reachable && !listed.offers(null).any();
-				Map<String, byte[]> read = new HashMap<>();
-				for (OpenProject.Item item : items.items()) {
-					byte[] png = picture(looks, item);
-					if (png != null) {
-						read.put(item.path().toString(), png);
-					}
-				}
+				Map<String, byte[]> read = pictures(looks, items.items(), runs);
 				ProjectPath wallpaperFile = looks.wallpaper();
 				OpenProject.Manifest said = folder == null && listed != null
 						? listed.manifest()
