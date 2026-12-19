@@ -70,6 +70,7 @@ import de.markusfisch.android.shadereditor.fragment.LibraryBackup;
 import de.markusfisch.android.shadereditor.markdown.MarkdownRender;
 import de.markusfisch.android.shadereditor.navigation.Crumb;
 import de.markusfisch.android.shadereditor.navigation.Face;
+import de.markusfisch.android.shadereditor.navigation.FileActions;
 import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
@@ -688,8 +689,14 @@ public class NavigationDrawer implements ShaderList {
 			public void onListed(@NonNull NavigationAdapter adapter,
 					@NonNull Level level, @NonNull Listing listing) {
 				showHeader(listing);
-				adapter.setItems(Item.of(listing, level, browser.mounts(), open,
-						running, used), true, listing.notice());
+				List<Item> items = Item.of(listing, level, browser.mounts(),
+						open, running, used);
+				// What Go to file finds has no menu.
+				adapter.setItems(level.key() == null || isSearching()
+						? items
+						: FileActions.inserting(items,
+								host.edited(level.key())), true,
+						listing.notice());
 				restoreReadme();
 			}
 
@@ -1483,6 +1490,9 @@ public class NavigationDrawer implements ShaderList {
 				case RUN -> rowMenu.add(Menu.NONE, action.ordinal(),
 						Menu.NONE, R.string.nav_run_this_file)
 						.setIcon(R.drawable.ic_play_arrow);
+				case INSERT -> rowMenu.add(Menu.NONE, action.ordinal(),
+						Menu.NONE, R.string.nav_insert_texture)
+						.setIcon(R.drawable.ic_texture_add);
 				case NEW_HERE -> rowMenu.add(Menu.NONE, action.ordinal(),
 						Menu.NONE, R.string.nav_new_file_here)
 						.setIcon(R.drawable.ic_add);
@@ -1502,6 +1512,8 @@ public class NavigationDrawer implements ShaderList {
 			String into = row.enters() != null ? row.enters().key() : null;
 			if (action == Row.Action.REMOVE) {
 				remove(row.key(), row.name());
+			} else if (action == Row.Action.INSERT) {
+				imageSheets.insert(browser.folder(), row);
 			} else if (into != null && !into.equals(browser.level().key())) {
 				// The library's row acts in the library.
 				showNew(row.enters(), NewSheet.Kind.EMPTY);

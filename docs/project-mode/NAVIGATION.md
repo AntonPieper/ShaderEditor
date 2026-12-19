@@ -344,7 +344,7 @@ Drawer: `ShaderEditor` (the name of the app's storage, not translated) · `Shade
 
 Drawer menu: `Refresh` · `Last changed first` · `By name`.
 
-Row menu: `Run this file` · `Rename` · `Duplicate` · `Delete` · `Set as default shader` · `Insert as texture` · `New file here` · `Remove from list`.
+Row menu: `Run this file` · `Insert as texture` · `Rename` · `Duplicate` · `Delete` · `Set as default shader` · `New file here` · `Remove from list`.
 
 Toolbar menu: `New shader` · `Save` or `Save %d files` · `Save a copy` · `Delete` · `Share` · `Set as wallpaper` or `Update wallpaper` · `Run this file` · `Add uniform or texture` · `Add include` · `Examples` · `Settings` · `FAQ` · `Show extra keys`.
 
@@ -371,7 +371,7 @@ All of them need the Russian, Ukrainian and both Chinese files (AGENTS 15); unti
 | Set as default shader | Long press on a shader in a folder | UX 3; writes the manifest |
 | Rename, Duplicate, Delete | Long press | Delete also in the toolbar menu for the file in the editor, so that it stays three taps as today |
 | Save, Save a copy, Share, Set as wallpaper | Toolbar menu | They act on what is edited and what runs |
-| Insert as texture | The image's sheet; for a shader the page **Shaders** of Add uniform/texture; long press on an image | The shaders beside and below the file in the editor, the nearest first; one that needs this file drawn first is read with `frame=previous`. UX 4's "existing project-local file in place" |
+| Insert as texture | The image's sheet; for a shader the page **Shaders** of Add uniform/texture; long press on either, where the file in the editor can read it and does not yet | The shaders beside and below the file in the editor, the nearest first; one that needs this file drawn first is read with `frame=previous`. UX 4's "existing project-local file in place" |
 | Remove from list | Long press on a row under Other places | UX 6: only the shortcut. If the folder has unsaved text the question says so; when its journal cannot be read at that moment, it says that there may be some |
 | Refresh; sort order | Drawer menu (`r-25`) | Refresh also runs when the app returns to the front |
 
