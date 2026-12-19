@@ -97,10 +97,10 @@ public class TuningRuler extends View {
 	private double downPosition;
 	private long told;
 	private boolean dragging;
-	// The last position a tick was felt at, at most one per frame, and
-	// when.
+	// The last position a tick was felt at, and whether one was felt
+	// since the last draw: at most one per frame.
 	private long tickedAt = Long.MIN_VALUE;
-	private long tickFrame;
+	private boolean tickedThisFrame;
 	@Nullable
 	private ValueAnimator settle;
 	// Where a fling began.
@@ -268,6 +268,7 @@ public class TuningRuler extends View {
 
 	@Override
 	protected void onDraw(@NonNull Canvas canvas) {
+		tickedThisFrame = false;
 		int width = getWidth();
 		int height = getHeight();
 		float mid = width / 2f;
@@ -361,13 +362,12 @@ public class TuningRuler extends View {
 			return;
 		}
 		long step = Math.round(position);
-		long frame = android.os.SystemClock.uptimeMillis() / 16;
-		if (step == tickedAt || frame == tickFrame) {
+		if (step == tickedAt || tickedThisFrame) {
 			return;
 		}
 		boolean start = Math.round(startPosition) == step;
 		tickedAt = step;
-		tickFrame = frame;
+		tickedThisFrame = true;
 		performHapticFeedback(start
 				? (android.os.Build.VERSION.SDK_INT >= 34
 				? android.view.HapticFeedbackConstants.SEGMENT_TICK

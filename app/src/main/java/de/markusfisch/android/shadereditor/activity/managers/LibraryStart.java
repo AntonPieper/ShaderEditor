@@ -8,6 +8,7 @@ import android.os.Looper;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
@@ -31,8 +32,9 @@ import de.markusfisch.android.shadereditor.project.Projects;
 
 /**
  * What a start of the main screen does in project mode: move the
- * shaders of the database that are not files yet into the library,
- * then open the library and show the file it showed last. Nothing is
+ * shaders of the database that are not files yet into the library, or,
+ * where the database is not moved, list them all after its files, then
+ * open the library and show the file it showed last. Nothing is
  * asked. Call it on the main thread; nothing it hears after the screen
  * is gone does anything.
  */
@@ -99,10 +101,17 @@ public final class LibraryStart {
 	/**
 	 * Move what is left, then open the library.
 	 *
-	 * @param show whether to show the file it showed last; a screen
-	 *             made again shows the file it showed before
+	 * @param show  whether to show the file it showed last; a screen
+	 *              made again shows the file it showed before
+	 * @param moves whether to move; else every shader of the database
+	 *              is listed as not moved, and nothing is written
 	 */
-	public void start(@NonNull DataSource database, boolean show) {
+	public void start(@NonNull DataSource database, boolean show,
+			boolean moves) {
+		if (!moves) {
+			list(database, show);
+			return;
+		}
 		// Posted before the result, so it shows before the move ends.
 		Runnable found = () -> handler.post(() -> {
 			if (show && !destroyed) {
@@ -132,6 +141,45 @@ public final class LibraryStart {
 					redone = false;
 					open(show, library);
 				});
+	}
+
+	private void list(@NonNull DataSource database, boolean show) {
+		try {
+			listing.execute(() -> {
+				List<LibraryMove.Failed> rows = rows(new DatabaseBackup(
+						database, ProjectLimits.DEFAULT, Set.of()));
+				handler.post(() -> {
+					if (!destroyed) {
+						listener.onNotMoved(rows);
+						boolean library = redone;
+						redone = false;
+						open(show, library);
+					}
+				});
+			});
+		} catch (RejectedExecutionException e) {
+			// Destroyed.
+		}
+	}
+
+	/**
+	 * Every shader of database as one that was not moved, without a
+	 * reason, in its order; none when it cannot be read, and the files
+	 * are shown all the same.
+	 */
+	@NonNull
+	static List<LibraryMove.Failed> rows(
+			@NonNull LibraryMove.Source database) {
+		List<LibraryMove.Failed> rows = new ArrayList<>();
+		try {
+			for (LibraryMove.Shader shader : database.shaders()) {
+				rows.add(new LibraryMove.Failed(shader.id(), shader.title(),
+						null));
+			}
+		} catch (RuntimeException e) {
+			rows.clear();
+		}
+		return rows;
 	}
 
 	/**

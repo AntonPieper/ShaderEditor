@@ -188,6 +188,12 @@
 			android:summary="@string/export_database_summary"/>
 		<androidx.preference.SwitchPreferenceCompat
 			app:iconSpaceReserved="false"
+			android:key="move_database"
+			android:title="@string/move_database"
+			android:summary="@string/move_database_summary"
+			android:defaultValue="true"/>
+		<androidx.preference.SwitchPreferenceCompat
+			app:iconSpaceReserved="false"
 			android:key="export_tabs"
 			android:title="@string/export_tabs"
 			android:summary="@string/export_tabs_summary"

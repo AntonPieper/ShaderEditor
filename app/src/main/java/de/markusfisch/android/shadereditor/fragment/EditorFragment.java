@@ -90,6 +90,8 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	/** Hears the number the caret is on that can be tuned. */
 	public interface OnTunableListener {
 		void onTunable(@Nullable String number);
+
+		boolean canTune();
 	}
 
 	@Nullable
@@ -219,6 +221,11 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 				if (tunableListener != null) {
 					tunableListener.onTunable(number);
 				}
+			}
+
+			@Override
+			public boolean canTune() {
+				return tunableListener != null && tunableListener.canTune();
 			}
 		});
 		setShowLineNumbers(ShaderEditorApp.preferences.showLineNumbers());

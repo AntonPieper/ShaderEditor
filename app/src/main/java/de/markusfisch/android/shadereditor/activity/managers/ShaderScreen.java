@@ -111,6 +111,11 @@ public interface ShaderScreen {
 	default void tune() {
 	}
 
+	// Whether tune() would tune, as the strip asks before it offers it.
+	default boolean canTune() {
+		return false;
+	}
+
 	default boolean isTuning() {
 		return false;
 	}
