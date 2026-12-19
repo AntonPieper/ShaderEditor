@@ -240,6 +240,146 @@ public class WallpaperSnapshotsTest {
 		assertNull(snapshots().current());
 	}
 
+	// The mark of the wallpaper is the file's path now, and the manifest is
+	// the only thing that changes: the wallpaper is not loaded again.
+	@Test
+	public void theOriginFollowsARenameAndAFolderRename() throws IOException {
+		Library library = library();
+		WallpaperSnapshots snapshots = snapshots();
+		install(library, snapshots, "a/Dawn.frag");
+		File current = new File(temp.getRoot(), "files/wallpaper/current");
+		WallpaperSnapshots.Snapshot before = snapshots.current();
+
+		assertTrue(library.kept().follow(move("a/Dawn.frag", "a/Dusk.frag")));
+		WallpaperSnapshots.Snapshot after = snapshots.current();
+		assertEquals(path("a/Dusk.frag"), after.origin());
+		assertEquals(path("a/Dusk.frag"), library.wallpaperFile(after, 0));
+		assertEquals(before.folder(), after.folder());
+		assertEquals(before.entry(), after.entry());
+		assertEquals(before.quality(), after.quality(), 0f);
+		assertEquals(before.source(), after.source());
+
+		assertTrue(library.kept().follow(move("a", "b/c")));
+		assertEquals(path("b/c/Dusk.frag"), snapshots.current().origin());
+		assertTrue(current.isFile());
+	}
+
+	@Test
+	public void theMarkIsRightWhileTheAppEndedBeforeFollowing()
+			throws IOException {
+		Library library = library();
+		WallpaperSnapshots snapshots = snapshots();
+		install(library, snapshots, "Dawn.frag");
+		// Noted, and the app ended before anything followed.
+		assertTrue(new Following(new File(temp.getRoot(),
+				"files/library/following")).add(move("Dawn.frag", "Dusk.frag")));
+		assertEquals(path("Dawn.frag"), snapshots.current().origin());
+		assertEquals(path("Dusk.frag"), library().wallpaperFile(
+				snapshots.current(), 0));
+
+		assertTrue(library().follow());
+		assertEquals(path("Dusk.frag"), snapshots.current().origin());
+		assertEquals(path("Dusk.frag"), library().wallpaperFile(
+				snapshots.current(), 0));
+	}
+
+	// The wallpaper goes on showing its copy; a file made under the old name
+	// is not the wallpaper.
+	@Test
+	public void aDeletedFileLeavesNoMarkForANewOneOfItsName()
+			throws IOException {
+		Library library = library();
+		WallpaperSnapshots snapshots = snapshots();
+		install(library, snapshots, "Dawn.frag");
+		assertTrue(new Following(new File(temp.getRoot(),
+				"files/library/following")).add(move("Dawn.frag", null)));
+		write(new File(library.folder(), "Dawn.frag"), MAIN);
+		assertNull(library.wallpaperFile(snapshots.current(), 0));
+
+		assertTrue(library().follow());
+		WallpaperSnapshots.Snapshot after = snapshots.current();
+		assertNotNull(after);
+		assertNull(after.origin());
+		assertNull(library().wallpaperFile(after, 0));
+		assertEquals(path("Dawn.frag"), after.entry());
+	}
+
+	@Test
+	public void anotherFileTakingTheOldNameIsNotMarked() throws IOException {
+		Library library = library();
+		WallpaperSnapshots snapshots = snapshots();
+		install(library, snapshots, "Dawn.frag");
+		assertTrue(library.kept().follow(move("Dawn.frag", "Dusk.frag")));
+		write(new File(library.folder(), "Dawn.frag"), MAIN);
+		assertEquals(path("Dusk.frag"), library.wallpaperFile(
+				snapshots.current(), 0));
+		// Another move of the new file does not drag the origin along.
+		assertTrue(library.kept().follow(move("Dawn.frag", "Other.frag")));
+		assertEquals(path("Dusk.frag"), snapshots.current().origin());
+	}
+
+	@Test
+	public void theOriginComesBackWithTheUndoOfADeletion()
+			throws IOException {
+		Library library = library();
+		WallpaperSnapshots snapshots = snapshots();
+		install(library, snapshots, "Dawn.frag");
+		Runnable undo = library.kept().keep(path("Dawn.frag"));
+		assertTrue(library.kept().follow(move("Dawn.frag", null)));
+		assertNull(snapshots.current().origin());
+		undo.run();
+		assertEquals(path("Dawn.frag"), snapshots.current().origin());
+		assertEquals(path("Dawn.frag"), library.wallpaperFile(
+				snapshots.current(), 0));
+	}
+
+	// A wallpaper set in between wins.
+	@Test
+	public void theUndoOfADeletionDoesNotTakeAnotherWallpaper()
+			throws IOException {
+		Library library = library();
+		WallpaperSnapshots snapshots = snapshots();
+		install(library, snapshots, "Dawn.frag");
+		Runnable undo = library.kept().keep(path("Dawn.frag"));
+		assertTrue(library.kept().follow(move("Dawn.frag", null)));
+		// Another one is installed, taken of no file of the library.
+		assertNull(snapshots.install(prepare(library, "Dawn.frag"),
+				path("Dawn.frag"), 1f, null));
+		undo.run();
+		assertNull(snapshots.current().origin());
+		// And the same wallpaper set again from another file.
+		write(new File(library.folder(), "Dusk.frag"), MAIN);
+		assertNull(snapshots.install(prepare(library, "Dusk.frag"),
+				path("Dusk.frag"), 1f, path("Dusk.frag")));
+		undo.run();
+		assertEquals(path("Dusk.frag"), snapshots.current().origin());
+	}
+
+	// No manifest is nothing to follow; one that cannot be read is not
+	// followed, so the move stays noted.
+	@Test
+	public void aManifestThatCannotBeReadIsNotFollowed() throws IOException {
+		Library library = library();
+		assertTrue(library.kept().follow(move("A.frag", "B.frag")));
+		assertTrue(library.follow());
+		assertTrue(new File(temp.getRoot(), "files/wallpaper/current")
+				.mkdirs());
+		// Noted, and not followed: it is tried again.
+		library.kept().follow(move("Dawn.frag", "Dusk.frag"));
+		assertFalse(library.follow());
+	}
+
+	private void install(Library library, WallpaperSnapshots snapshots,
+			String name) throws IOException {
+		write(new File(library.folder(), name), MAIN);
+		assertNull(snapshots.install(prepare(library, name), path(name), 1f,
+				path(name)));
+	}
+
+	private static Journal.Move move(String from, String to) {
+		return new Journal.Move(path(from), to != null ? path(to) : null);
+	}
+
 	private Library library() {
 		File userFiles = new File(temp.getRoot(), "user-files");
 		File files = new File(temp.getRoot(), "files");

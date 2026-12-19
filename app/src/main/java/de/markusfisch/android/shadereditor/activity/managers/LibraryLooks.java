@@ -285,11 +285,11 @@ public final class LibraryLooks {
 
 	private void findWallpaper() {
 		long id = ShaderEditorApp.preferences.getWallpaperShader();
-		execute(() -> {
-			ProjectPath path = projects.library().wallpaperFile(
-					projects.wallpaper().current(), id);
-			handler.post(() -> wallpaper = path);
-		});
+		// On the queue the projects work on: after what follows a rename,
+		// deletion or restore, and in the order asked.
+		projects.onLibrary((library, relocation) -> library.wallpaperFile(
+				projects.wallpaper().current(), id), problem -> null,
+				path -> wallpaper = path);
 	}
 
 	// The preview answers after its next complete frame, with the picture
