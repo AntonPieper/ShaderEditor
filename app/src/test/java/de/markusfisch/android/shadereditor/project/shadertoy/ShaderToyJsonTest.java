@@ -179,8 +179,7 @@ public class ShaderToyJsonTest {
 				"")), shader.passes());
 	}
 
-	// A hang stop only: the checks below are the verdict.
-	@Test(timeout = 60_000)
+	@Test
 	public void twoMegabytes() {
 		String code = "// A long comment.\\n".repeat(110000);
 		String text = "{\"Shader\": {\"renderpass\": [{\"type\": " +

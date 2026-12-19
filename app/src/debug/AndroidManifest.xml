@@ -36,5 +36,16 @@
 			android:launchMode="singleTask"
 			android:theme="@style/Theme.ShaderEditor"
 			android:windowSoftInputMode="adjustResize"/>
+		<!-- Compiles the GLSL probes in assets/driver-probes with the
+			device's driver; Firebase Test Lab starts it as a game loop. -->
+		<activity
+			android:name=".probe.DriverProbeActivity"
+			android:exported="true">
+			<intent-filter>
+				<action android:name="com.google.intent.action.TEST_LOOP"/>
+				<category android:name="android.intent.category.DEFAULT"/>
+				<data android:mimeType="application/javascript"/>
+			</intent-filter>
+		</activity>
 	</application>
 </manifest>

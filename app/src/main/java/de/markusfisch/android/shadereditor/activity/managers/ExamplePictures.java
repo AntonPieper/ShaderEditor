@@ -32,6 +32,9 @@ import de.markusfisch.android.shadereditor.project.Projects;
 final class ExamplePictures {
 	private static final Executor READING =
 			Executors.newSingleThreadExecutor();
+	// The session filled in this process, so that a rotation reads none of
+	// the pictures back. On main.
+	private static String filled;
 
 	private ExamplePictures() {
 	}
@@ -42,9 +45,10 @@ final class ExamplePictures {
 		Context app = context.getApplicationContext();
 		Handler main = new Handler(Looper.getMainLooper());
 		projects.examples(app.getString(R.string.load_sample), key -> {
-			if (key == null) {
+			if (key == null || key.equals(filled)) {
 				return;
 			}
+			filled = key;
 			READING.execute(() -> {
 				Previews previews = projects.previews(key);
 				if (previews == null) {

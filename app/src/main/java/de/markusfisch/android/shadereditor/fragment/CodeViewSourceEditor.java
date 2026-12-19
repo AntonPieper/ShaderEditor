@@ -140,9 +140,10 @@ final class CodeViewSourceEditor implements SourceEditor {
 	private boolean toldJson;
 	@NonNull
 	private List<ProjectDiagnostic> errors = Collections.emptyList();
-	// Where the new editor is the default; null elsewhere.
-	@Nullable
 	private final WordDocs docs;
+	// Go to, Definition, Uses, Rename and the strip's keys are not in
+	// release builds yet.
+	private final boolean projectMode;
 	// What the file shown sees of other files, and the words completion
 	// offers besides the language's own: the names they declare, then
 	// the app's uniforms, made again when those names change.
@@ -157,10 +158,8 @@ final class CodeViewSourceEditor implements SourceEditor {
 	private SignatureView.Signature signature;
 	// Where the name it calls is written.
 	private int callAt;
-	// The fixes of the error row, where docs are.
-	@Nullable
 	private final FileFixes fixes;
-	// Where docs are.
+	// In project mode.
 	@Nullable
 	private final WordUses uses;
 	// What waits for an analysis of the document's text now.
@@ -201,64 +200,78 @@ final class CodeViewSourceEditor implements SourceEditor {
 			return insets;
 		});
 		view.setAnalysisListener(this::analysed);
-		if (view.getResources().getBoolean(R.bool.project_mode)) {
-			docs = new WordDocs(view, new WordDocs.Host() {
-				@NonNull
-				@Override
-				public Knowledge declared() {
-					return view.getAnalysis().knowledge();
-				}
+		projectMode = view.getResources().getBoolean(R.bool.project_mode);
+		docs = new WordDocs(view, new WordDocs.Host() {
+			@NonNull
+			@Override
+			public Knowledge declared() {
+				return view.getAnalysis().knowledge();
+			}
 
-				@NonNull
-				@Override
-				public Knowledge.Scope scope() {
-					return scope;
-				}
+			@NonNull
+			@Override
+			public Knowledge.Scope scope() {
+				return scope;
+			}
 
-				@Override
-				public int offset() {
-					return document.selection().start();
-				}
+			@Override
+			public int offset() {
+				return document.selection().start();
+			}
 
-				@Override
-				public int at(@NonNull String word) {
-					Document.Selection selection = document.selection();
-					Text text = document.text();
-					int start = selection.start();
-					int n = text.lineOf(start);
-					int lineStart = text.lineStart(n);
-					if (word.equals(nameAt(styles.runs(n).line(),
-							start - lineStart, lineStart)) &&
-							(selection.isEmpty() || word.equals(text.substring(
-									start, selection.end())))) {
-						return start;
-					}
-					return signature != null &&
-							word.equals(signature.name()) ? callAt : -1;
+			@Override
+			public int at(@NonNull String word) {
+				Document.Selection selection = document.selection();
+				Text text = document.text();
+				int start = selection.start();
+				int n = text.lineOf(start);
+				int lineStart = text.lineStart(n);
+				if (word.equals(nameAt(styles.runs(n).line(),
+						start - lineStart, lineStart)) &&
+						(selection.isEmpty() || word.equals(text.substring(
+								start, selection.end())))) {
+					return start;
 				}
+				return signature != null &&
+						word.equals(signature.name()) ? callAt : -1;
+			}
 
-				@Override
-				public void definition(@NonNull String word, int offset) {
-					definition.go(word, offset);
-				}
+			@Override
+			public void definition(@NonNull String word, int offset) {
+				definition.go(word, offset);
+			}
 
-				// The call the caret is in can be shown now.
-				@Override
-				public void onDocsRead() {
-					complete();
-				}
+			// The call the caret is in can be shown now.
+			@Override
+			public void onDocsRead() {
+				complete();
+			}
 
-				@Override
-				public void addUniforms(@NonNull List<String> statements) {
-					addMarked(statements);
-				}
+			@Override
+			public void addUniforms(@NonNull List<String> statements) {
+				addMarked(statements);
+			}
 
-				@Override
-				public void uses(@NonNull String word, @Nullable String file,
-						int at, boolean keyboard, boolean rename) {
-					uses.show(word, file, at, keyboard, rename);
-				}
-			});
+			@Override
+			public void uses(@NonNull String word, @Nullable String file,
+					int at, boolean keyboard, boolean rename) {
+				uses.show(word, file, at, keyboard, rename);
+			}
+		}, projectMode);
+		fixes = new FileFixes(view.getContext(), new FileFixes.Host() {
+			@Nullable
+			@Override
+			public FileLinks links() {
+				return links;
+			}
+
+			@NonNull
+			@Override
+			public Document document() {
+				return document;
+			}
+		}, new SemicolonFix(docs));
+		if (projectMode) {
 			WordUses.Host host = new WordUses.Host() {
 				@Nullable
 				@Override
@@ -315,22 +328,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 			};
 			uses = new WordUses(view, host);
 			definition = new WordDefinition(view, host, docs);
-			fixes = new FileFixes(view.getContext(), new FileFixes.Host() {
-				@Nullable
-				@Override
-				public FileLinks links() {
-					return links;
-				}
-
-				@NonNull
-				@Override
-				public Document document() {
-					return document;
-				}
-			}, new SemicolonFix(docs));
 		} else {
-			docs = null;
-			fixes = null;
 			uses = null;
 			definition = null;
 		}
@@ -545,7 +543,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 
 	@Override
 	public boolean hasDocs(@NonNull String word) {
-		return docs != null && styles.syntax() == GLSL && docs.has(word);
+		return styles.syntax() == GLSL && docs.has(word);
 	}
 
 	@Override
@@ -555,10 +553,10 @@ final class CodeViewSourceEditor implements SourceEditor {
 		}
 	}
 
-	// Go to works where Look up does: in GLSL.
+	// Go to comes with Definition: in project mode, in GLSL.
 	@Override
 	public boolean canGoTo() {
-		return docs != null && styles.syntax() == GLSL;
+		return projectMode && styles.syntax() == GLSL;
 	}
 
 	@Override
@@ -799,9 +797,9 @@ final class CodeViewSourceEditor implements SourceEditor {
 		view.removeCallbacks(editPaused);
 		// Its sheets go with the screen, once what they show is kept: a
 		// sheet left showing over a rotation leaks the screen.
+		docs.close();
 		if (uses != null) {
 			uses.close();
-			docs.close();
 			definition.close();
 		}
 		if (goTo != null) {
@@ -830,7 +828,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 		styles = new LineStyles(document, syntax, STYLE_BUDGET);
 		// GLSL's words, in GLSL only.
 		view.setLookUp(syntax == GLSL ? docs : null);
-		view.setNames(syntax == GLSL && docs != null ? names : null);
+		view.setNames(syntax == GLSL ? names : null);
 		view.setLineLink(syntax == GLSL ? lineLink : null);
 		marks = new LineMarks(document);
 		staleLines = false;
@@ -896,8 +894,8 @@ final class CodeViewSourceEditor implements SourceEditor {
 	private void offerTuning(boolean edited) {
 		String number = null;
 		Document.Selection selection = document.selection();
-		if (!(edited && document.isTyping()) && docs != null &&
-				styles.syntax() == GLSL &&
+		if (!(edited && document.isTyping()) && listener != null &&
+				listener.canTune() && styles.syntax() == GLSL &&
 				selection.isEmpty()) {
 			Text text = document.text();
 			int caret = selection.head();
@@ -984,7 +982,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 			point(null);
 			listener.onName(null);
 			// The keys, whose Tab indents the lines selected.
-			if (docs != null && styles.syntax() == GLSL) {
+			if (projectMode && styles.syntax() == GLSL) {
 				listener.onCompletions(GlslCompletion.KEYS, 0);
 			}
 			return;
@@ -1019,7 +1017,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 			return;
 		}
 		// Functions with their parenthesis, unless one follows already.
-		boolean parentheses = docs != null && styles.syntax() == GLSL &&
+		boolean parentheses = styles.syntax() == GLSL &&
 				(column == line.text().length() ||
 						line.text().charAt(column) != '(');
 		int alike = view.getAnalysedAlike();
@@ -1045,10 +1043,10 @@ final class CodeViewSourceEditor implements SourceEditor {
 	}
 
 	// The name the caret at column of line, which starts at lineStart,
-	// rests in, as the strip shows it, or null: in GLSL where there are
-	// docs, for an identifier, a built-in function or variable; not for
-	// a field, behind a "." or where its struct declares it, nor a
-	// qualifier in "layout(...)", nor in a directive but #define.
+	// rests in, as the strip shows it, or null: in GLSL, for an
+	// identifier, a built-in function or variable; not for a field,
+	// behind a "." or where its struct declares it, nor a qualifier in
+	// "layout(...)", nor in a directive but #define.
 	// Lookups only, as on every caret move.
 	@Nullable
 	private NameView.Name name(@NonNull LexedLine line, int column,
@@ -1061,7 +1059,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 	@Nullable
 	private String nameAt(@NonNull LexedLine line, int column,
 			int lineStart) {
-		if (docs == null || styles.syntax() != GLSL) {
+		if (styles.syntax() != GLSL) {
 			return null;
 		}
 		String text = line.text();
@@ -1166,7 +1164,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 	// by two lookups, so a keypress pays microseconds for it.
 	private void signature(int line, int column) {
 		SignatureView.Signature found = null;
-		if (line > -1 && docs != null && styles.syntax() == GLSL) {
+		if (line > -1 && styles.syntax() == GLSL) {
 			Syntax.Call call = styles.syntax().call(
 					n -> styles.runs(n).line(), line, column);
 			if (call != null) {

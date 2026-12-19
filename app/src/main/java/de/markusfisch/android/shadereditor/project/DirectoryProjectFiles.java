@@ -14,7 +14,11 @@ import java.security.NoSuchAlgorithmException;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 
 /**
@@ -30,14 +34,32 @@ import java.util.List;
 public final class DirectoryProjectFiles implements ProjectStore {
 	private static final String TEMP_PREFIX = ".shadereditor-";
 	private static final String TEMP_SUFFIX = ".tmp";
-	// Older than this only when the write was cut short: a write takes
-	// seconds, and every write moves the file's time.
-	static final long STALE_MILLIS = 60 * 60 * 1000;
+	// The names of the temporary files being written now. Every writer is
+	// in this process, as the folders are in the app's own storage, so any
+	// other such file is left by a write cut short.
+	private static final Set<String> WRITING = new HashSet<>();
+
+	// For a name two entries have; no entry has a slash.
+	private static final String TWICE = "/";
 
 	private final File root;
+	// By folder, the entry each NFC name names, as each was listed first;
+	// null where every look-up lists again.
+	private final Map<File, Map<String, String>> listed;
 
 	public DirectoryProjectFiles(File root) {
+		this(root, null);
+	}
+
+	private DirectoryProjectFiles(File root,
+			Map<File, Map<String, String>> listed) {
 		this.root = root;
+		this.listed = listed;
+	}
+
+	@Override
+	public ProjectStore walk() {
+		return new DirectoryProjectFiles(root, new HashMap<>());
 	}
 
 	@Override
@@ -146,6 +168,7 @@ public final class DirectoryProjectFiles implements ProjectStore {
 	public Change write(ProjectPath path, Source source,
 			String expectedRevision) {
 		try {
+			changes();
 			String[] segments = segments(path);
 			File file = find(segments, segments.length);
 			if (file != null && file.isDirectory()) {
@@ -173,6 +196,7 @@ public final class DirectoryProjectFiles implements ProjectStore {
 	@Override
 	public Change createFolder(ProjectPath folder) {
 		try {
+			changes();
 			String[] segments = segments(folder);
 			if (find(segments, segments.length) != null) {
 				throw new Problem(Refusal.EXISTS, "it exists");
@@ -187,6 +211,7 @@ public final class DirectoryProjectFiles implements ProjectStore {
 	@Override
 	public Change rename(ProjectPath from, ProjectPath to) {
 		try {
+			changes();
 			File source = find(from);
 			if (source == null) {
 				throw new Problem(Refusal.ABSENT, "there is no " + from);
@@ -220,6 +245,7 @@ public final class DirectoryProjectFiles implements ProjectStore {
 	@Override
 	public Change delete(ProjectPath path) {
 		try {
+			changes();
 			File file = find(path);
 			if (file == null) {
 				throw new Problem(Refusal.ABSENT, "there is no " + path);
@@ -278,17 +304,30 @@ public final class DirectoryProjectFiles implements ProjectStore {
 		return folder;
 	}
 
-	private static File child(File folder, String name) throws IOException {
-		File found = null;
-		for (String entry : names(folder)) {
-			if (nfc(entry).equals(name)) {
-				if (found != null) {
-					throw new Problem(Refusal.FAILED,
-							"two entries are named " + name);
-				}
-				found = new File(folder, entry);
+	// A walk keeps what it listed, so what it reads stays as it listed.
+	private void changes() throws IOException {
+		if (listed != null) {
+			throw new Problem(Refusal.UNSUPPORTED, "a walk changes nothing");
+		}
+	}
+
+	private File child(File folder, String name) throws IOException {
+		Map<String, String> byName = listed != null ? listed.get(folder) : null;
+		if (byName == null) {
+			byName = new HashMap<>();
+			for (String entry : names(folder)) {
+				String nfc = nfc(entry);
+				byName.put(nfc, byName.containsKey(nfc) ? TWICE : entry);
+			}
+			if (listed != null) {
+				listed.put(folder, byName);
 			}
 		}
+		String entry = byName.get(name);
+		if (TWICE.equals(entry)) {
+			throw new Problem(Refusal.FAILED, "two entries are named " + name);
+		}
+		File found = entry != null ? new File(folder, entry) : null;
 		if (found != null && isLink(found)) {
 			throw new Problem(Refusal.FAILED, name + " is a link");
 		}
@@ -315,7 +354,14 @@ public final class DirectoryProjectFiles implements ProjectStore {
 		} catch (NoSuchAlgorithmException e) {
 			throw new IOException("SHA-256 is not available");
 		}
-		File temp = File.createTempFile(TEMP_PREFIX, TEMP_SUFFIX, folder);
+		File temp;
+		// Made and marked as one step against removeDead. A name a write
+		// still holds is drawn again.
+		synchronized (WRITING) {
+			do {
+				temp = File.createTempFile(TEMP_PREFIX, TEMP_SUFFIX, folder);
+			} while (!WRITING.add(temp.getName()));
+		}
 		try {
 			try (FileOutputStream file = new FileOutputStream(temp)) {
 				OutputStream out = new DigestOutputStream(
@@ -340,32 +386,37 @@ public final class DirectoryProjectFiles implements ProjectStore {
 			if (!temp.renameTo(target)) {
 				throw new Problem(Refusal.FAILED, "cannot replace " + name);
 			}
-			removeStale(folder, System.currentTimeMillis());
+			removeDead(folder);
 			return ProjectFiles.revision(digest);
 		} finally {
 			if (temp.exists()) {
 				//noinspection ResultOfMethodCallIgnored
 				temp.delete();
 			}
+			synchronized (WRITING) {
+				WRITING.remove(temp.getName());
+			}
 		}
 	}
 
 	/**
-	 * Remove the temporary files of writes cut short, as by a kill: by
-	 * their name, untouched for STALE_MILLIS. Nothing else has such a name.
-	 * A write still going on in another process loses nothing either: its
-	 * rename then fails, and the write is refused, its text still unsaved.
+	 * Remove the temporary files of writes cut short, as by a kill or a
+	 * crash: by their name, when no write holds it. Nothing else has such a
+	 * name; its number is negative where the platform draws an int.
 	 */
-	static void removeStale(File folder, long now) {
+	private static void removeDead(File folder) {
 		String[] names = folder.list();
 		for (String name : names != null ? names : new String[0]) {
 			File file = new File(folder, name);
-			if (name.startsWith(TEMP_PREFIX) && name.endsWith(TEMP_SUFFIX) &&
-					name.substring(TEMP_PREFIX.length(), name.length() -
-							TEMP_SUFFIX.length()).matches("[0-9]+") &&
-					file.isFile() && now - file.lastModified() > STALE_MILLIS) {
-				//noinspection ResultOfMethodCallIgnored
-				file.delete();
+			synchronized (WRITING) {
+				if (name.startsWith(TEMP_PREFIX) &&
+						name.endsWith(TEMP_SUFFIX) &&
+						name.substring(TEMP_PREFIX.length(), name.length() -
+								TEMP_SUFFIX.length()).matches("-?[0-9]+") &&
+						!WRITING.contains(name) && file.isFile()) {
+					//noinspection ResultOfMethodCallIgnored
+					file.delete();
+				}
 			}
 		}
 	}

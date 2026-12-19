@@ -17,12 +17,14 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 
 import de.markusfisch.android.shadereditor.project.LibraryMove.Result;
 import de.markusfisch.android.shadereditor.project.legacy.LegacyShaderConverter.LibraryTexture;
@@ -51,6 +53,9 @@ public class LibraryMoveTest {
 		final LibrarySettings settings;
 		final Previews previews;
 		final Map<String, Long> stamped = new TreeMap<>();
+		// What the library's root held each time the move said it found
+		// shaders to move.
+		final List<Set<String>> found = new ArrayList<>();
 		long lastOpened;
 		boolean selectionFails;
 		int steps;
@@ -86,7 +91,9 @@ public class LibraryMoveTest {
 				public boolean shows() {
 					return new File(root, "shown").isFile();
 				}
-			}, "Untitled", new LibraryMove.Chosen(template, lastOpened));
+			}, "Untitled", new LibraryMove.Chosen(template, lastOpened),
+					() -> found.add(new TreeSet<>(Arrays.asList(
+							library.list()))));
 			move.between = () -> {
 				if (steps++ == die) {
 					throw new Death();
@@ -241,6 +248,26 @@ public class LibraryMoveTest {
 		// The note says which file a database shader became.
 		assertEquals(path("Clouds.frag"),
 				new Start(temp.getRoot()).note.moved(3));
+	}
+
+	@Test
+	public void itSaysOnceBeforeTheFirstFileWhenItFindsShadersToMove() {
+		MoveDatabase database = database();
+		Start first = new Start(temp.getRoot());
+		first.move(database);
+		assertEquals(List.of(Set.of()), first.found);
+
+		Start second = new Start(temp.getRoot());
+		second.move(database);
+		assertEquals(List.of(), second.found);
+
+		database.add(9, "Late", MAIN);
+		Start third = new Start(temp.getRoot());
+		Result result = third.move(database);
+		assertEquals(List.of("9 Late.frag"), moved(result));
+		assertEquals(1, third.found.size());
+		assertFalse(third.found.get(0).contains("Late.frag"));
+		assertTrue(third.found.get(0).contains("Sky.frag"));
 	}
 
 	@Test

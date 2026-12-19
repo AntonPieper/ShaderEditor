@@ -76,6 +76,11 @@ interface SourceEditor {
 		 */
 		default void onTunable(@Nullable String number) {
 		}
+
+		/** Return whether what is shown can be tuned. */
+		default boolean canTune() {
+			return false;
+		}
 	}
 
 	/** Return the view that shows the text and takes the keyboard. */

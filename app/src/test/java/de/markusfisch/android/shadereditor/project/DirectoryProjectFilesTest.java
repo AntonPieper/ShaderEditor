@@ -53,22 +53,70 @@ public class DirectoryProjectFilesTest {
 	@Test
 	public void aWriteRemovesTheTemporaryFilesOfWritesCutShort()
 			throws IOException {
-		File stale = put(".shadereditor-123.tmp", "half a save");
-		long old = System.currentTimeMillis() -
-				DirectoryProjectFiles.STALE_MILLIS - 60_000;
-		assertTrue(stale.setLastModified(old));
-		// A write that may still go on, and names that are not ours.
-		File fresh = put(".shadereditor-456.tmp", "a save going on");
+		// Left by a kill mid-write and by a crash before the rename: new
+		// files, as age tells nothing. Android 6 numbers them with an int.
+		File half = put(".shadereditor-123.tmp", "half a save");
+		File whole = put(".shadereditor--456.tmp", "a whole save");
+		// Names that are not ours.
 		File other = put(".shadereditor-import", "not a write's");
 		File mine = put(".shadereditor-notes.tmp", "the user's");
-		assertTrue(other.setLastModified(old));
-		assertTrue(mine.setLastModified(old));
 		assertTrue(files.write(path("main.frag"), bytes("void main() {}"),
 				null) instanceof Done);
-		assertFalse(stale.exists());
-		assertTrue(fresh.exists());
+		assertFalse(half.exists());
+		assertFalse(whole.exists());
 		assertTrue(other.exists());
 		assertTrue(mine.exists());
+	}
+
+	@Test
+	public void aWriteKeepsTheTemporaryFileOfAWriteGoingOn()
+			throws IOException {
+		String[] going = new String[1];
+		// The other write starts, and its cleanup runs, while this one
+		// writes.
+		Change change = files.write(path("a.frag"), out -> {
+			out.write(bytes("a"));
+			out.flush();
+			going[0] = temporaryNames().iterator().next();
+			assertTrue(files.write(path("b.frag"), bytes("b"),
+					null) instanceof Done);
+			assertEquals(Set.of(going[0]), temporaryNames());
+		}, null);
+		assertTrue(change instanceof Done);
+		assertEquals("a", read("a.frag"));
+		assertEquals("b", read("b.frag"));
+		assertEquals(Set.of(), temporaryNames());
+		// A name is no write's once its write is over.
+		File left = put(going[0], "as from a kill");
+		assertTrue(files.write(path("b.frag"), bytes("c"),
+				revision("b.frag")) instanceof Done);
+		assertFalse(left.exists());
+	}
+
+	@Test
+	public void writesOfOneFileInARowLeaveNoTemporaryFile()
+			throws IOException {
+		assertTrue(files.write(path("main.frag"), bytes("1"),
+				null) instanceof Done);
+		assertTrue(files.write(path("main.frag"), bytes("2"),
+				revision("main.frag")) instanceof Done);
+		assertEquals("2", read("main.frag"));
+		assertEquals(Set.of(), temporaryNames());
+	}
+
+	@Test
+	public void aWriteRefusedAfterItsTemporaryFileLeavesNone()
+			throws IOException {
+		put("main.frag", "1");
+		String base = revision("main.frag");
+		// Changed between writing the temporary file and the rename.
+		Change change = files.write(path("main.frag"), out -> {
+			out.write(bytes("2"));
+			put("main.frag", "theirs");
+		}, base);
+		assertRefused(Refusal.CONFLICT, change);
+		assertEquals("theirs", read("main.frag"));
+		assertEquals(Set.of(), temporaryNames());
 	}
 
 	@Test
@@ -441,6 +489,56 @@ public class DirectoryProjectFilesTest {
 		assertEquals(Set.of("above.glsl"), onDisk(""));
 	}
 
+	@Test
+	public void aWalkFindsWhatTheStoreFinds() throws IOException {
+		put("main.frag", "main");
+		put(DECOMPOSED, "text");
+		put("lib/a.glsl", "a");
+		link("alias.glsl", new File(root, "main.frag"));
+		link("folder", new File(root, "lib"));
+		ProjectStore walk = files.walk();
+		// A read after the first in a folder looks in what the first listed.
+		assertEquals("main", read(walk, "main.frag"));
+		assertEquals("text", read(walk, COMPOSED));
+		assertFailed("alias.glsl is a link", walk.read(path("alias.glsl")));
+		assertEquals("a", read(walk, "lib/a.glsl"));
+		assertFailed("folder is a link", walk.read(path("folder/a.glsl")));
+		assertNull(walk.read(path("missing.glsl")));
+	}
+
+	@Test
+	public void aWalkRefusesNamesThatNormalizeAlike() throws IOException {
+		put("main.frag", "main");
+		put(DECOMPOSED, "decomposed");
+		put(COMPOSED, "composed");
+		ProjectStore walk = files.walk();
+		assertEquals("main", read(walk, "main.frag"));
+		if (onDisk("").size() == 3) {
+			// The file system keeps both spellings apart.
+			assertFailed("two entries are named " + COMPOSED,
+					walk.read(path(COMPOSED)));
+		} else {
+			assertEquals("composed", read(walk, COMPOSED));
+		}
+	}
+
+	@Test
+	public void theNextWalkSeesAFileAddedAndAWalkChangesNothing()
+			throws IOException {
+		put("main.frag", "main");
+		ProjectStore walk = files.walk();
+		assertNull(walk.read(path("a.glsl")));
+		put("a.glsl", "a");
+		assertEquals("a", read(files.walk(), "a.glsl"));
+		assertRefused(Refusal.UNSUPPORTED, walk.write(path("b.glsl"),
+				bytes("b"), null));
+		assertRefused(Refusal.UNSUPPORTED, walk.createFolder(path("lib")));
+		assertRefused(Refusal.UNSUPPORTED, walk.rename(path("a.glsl"),
+				path("b.glsl")));
+		assertRefused(Refusal.UNSUPPORTED, walk.delete(path("a.glsl")));
+		assertEquals(Set.of("main.frag", "a.glsl"), onDisk(""));
+	}
+
 	private boolean foldsCase() throws IOException {
 		File probe = temp.newFolder("probe");
 		assertTrue(new File(probe, "case").createNewFile());
@@ -449,6 +547,10 @@ public class DirectoryProjectFilesTest {
 
 	private String read(String path) {
 		return text(((Content) files.read(path(path))).bytes());
+	}
+
+	private static String read(ProjectStore store, String path) {
+		return text(((Content) store.read(path(path))).bytes());
 	}
 
 	private String revision(String path) {
@@ -471,6 +573,16 @@ public class DirectoryProjectFilesTest {
 
 	private static Set<String> onDisk(File folder) {
 		return new TreeSet<>(Arrays.asList(folder.list()));
+	}
+
+	private Set<String> temporaryNames() {
+		Set<String> names = new TreeSet<>();
+		for (String name : root.list()) {
+			if (name.endsWith(".tmp")) {
+				names.add(name);
+			}
+		}
+		return names;
 	}
 
 	private File put(String path, String text) throws IOException {

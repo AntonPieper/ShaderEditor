@@ -35,7 +35,7 @@ public class WallpaperSnapshotsTest {
 		List<MoveDatabase.Row> before = new ArrayList<>(database.rows);
 		long wallpaper = 1;
 		Library library = library();
-		library.move(database, "Untitled", new LibraryMove.Chosen(0, 0), null, null);
+		library.move(database, "Untitled", new LibraryMove.Chosen(0, 0), null, null, null);
 
 		// The service reads what it read: no snapshot is installed,
 		// and the row it shows is as it was.
@@ -56,7 +56,7 @@ public class WallpaperSnapshotsTest {
 	@Test
 	public void aWallpaperSetFromAFileShowsItsOwnCopy() throws IOException {
 		Library library = library();
-		library.move(database(), "Untitled", new LibraryMove.Chosen(0, 0), null, null);
+		library.move(database(), "Untitled", new LibraryMove.Chosen(0, 0), null, null, null);
 		WallpaperSnapshots snapshots = snapshots();
 		assertNull(snapshots.install(prepare(library, "Plasma.frag"),
 				path("Plasma.frag"), .5f, path("Plasma.frag")));
@@ -83,7 +83,7 @@ public class WallpaperSnapshotsTest {
 	@Test
 	public void theFrameRateLimitIsInstalledWithTheShader() throws IOException {
 		Library library = library();
-		library.move(database(), "Untitled", new LibraryMove.Chosen(0, 0), null, null);
+		library.move(database(), "Untitled", new LibraryMove.Chosen(0, 0), null, null, null);
 		WallpaperSnapshots snapshots = snapshots();
 		assertNull(snapshots.install(prepare(library, "Plasma.frag"),
 				path("Plasma.frag"), .5f, 15, path("Plasma.frag"), null));
@@ -100,7 +100,7 @@ public class WallpaperSnapshotsTest {
 	@Test
 	public void aTemporaryBuildIsNeverInstalled() throws IOException {
 		Library library = library();
-		library.move(database(), "Untitled", new LibraryMove.Chosen(0, 0), null, null);
+		library.move(database(), "Untitled", new LibraryMove.Chosen(0, 0), null, null, null);
 		WallpaperSnapshots snapshots = snapshots();
 
 		assertNotNull(snapshots.install(prepare(library, "Plasma.frag")
@@ -113,7 +113,7 @@ public class WallpaperSnapshotsTest {
 	public void theSnapshotBeforeStaysUntilTheNewOneIsWhole()
 			throws IOException {
 		Library library = library();
-		library.move(database(), "Untitled", new LibraryMove.Chosen(0, 0), null, null);
+		library.move(database(), "Untitled", new LibraryMove.Chosen(0, 0), null, null, null);
 		WallpaperSnapshots snapshots = snapshots();
 		snapshots.install(prepare(library, "Plasma.frag"),
 				path("Plasma.frag"), 1f, path("Plasma.frag"));
@@ -156,7 +156,7 @@ public class WallpaperSnapshotsTest {
 			throws IOException {
 		Library library = library();
 		library.move(database(), "Untitled", new LibraryMove.Chosen(0, 0),
-				null, null);
+				null, null, null);
 		WallpaperSnapshots snapshots = snapshots();
 		Preparation build = prepare(library, "Plasma.frag");
 		assertNull(snapshots.install(build, path("Plasma.frag"), 1f,
@@ -184,7 +184,7 @@ public class WallpaperSnapshotsTest {
 			throws IOException {
 		Library library = library();
 		library.move(database(), "Untitled", new LibraryMove.Chosen(0, 0),
-				null, null);
+				null, null, null);
 		WallpaperSnapshots snapshots = snapshots();
 		assertNull(snapshots.uninstall());
 		assertNull(snapshots.install(prepare(library, "Plasma.frag"),
@@ -211,7 +211,7 @@ public class WallpaperSnapshotsTest {
 			throws IOException {
 		Library library = library();
 		library.move(database(), "Untitled", new LibraryMove.Chosen(0, 0),
-				null, null);
+				null, null, null);
 		WallpaperSnapshots snapshots = snapshots();
 		assertNull(snapshots.install(prepare(library, "Plasma.frag"),
 				path("Plasma.frag"), 1f, null, "Proj"));

@@ -115,7 +115,7 @@ public final class SafProjects {
 			Opened opened = openDocument(context, uri);
 			return opened.file() != null
 					? new String[]{opened.file().getFileName(),
-							uri.getAuthority()}
+							provider(context, uri)}
 					: null;
 		} else if (locator.kind() == Kind.DIRECTORY) {
 			File dir;
@@ -144,15 +144,20 @@ public final class SafProjects {
 			String name = ContentDocumentResolver.forTree(
 					context.getContentResolver(), tree).document(
 					DocumentsContract.getTreeDocumentId(tree)).name();
-			PackageManager manager = context.getPackageManager();
-			ProviderInfo provider = manager.resolveContentProvider(
-					tree.getAuthority(), 0);
-			return new String[]{name, provider != null
-					? provider.loadLabel(manager).toString()
-					: tree.getAuthority()};
+			return new String[]{name, provider(context, tree)};
 		} catch (IOException | RuntimeException e) {
 			return null;
 		}
+	}
+
+	// The name of the provider of uri, its authority when it has none.
+	private static String provider(Context context, Uri uri) {
+		PackageManager manager = context.getPackageManager();
+		ProviderInfo provider = manager.resolveContentProvider(
+				uri.getAuthority(), 0);
+		return provider != null
+				? provider.loadLabel(manager).toString()
+				: uri.getAuthority();
 	}
 
 	// Telling whether its grant is still valid.

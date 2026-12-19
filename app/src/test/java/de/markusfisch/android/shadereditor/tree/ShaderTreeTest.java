@@ -23,7 +23,7 @@ public class ShaderTreeTest {
 
 	@Test
 	public void thePiecesAreTheItemsAndCoverTheText() {
-		ShaderTree tree = ShaderTree.read(PROGRAM);
+		ShaderTree tree = ShaderTree.read(PROGRAM, 0);
 		assertEquals(7, tree.pieces.length);
 		assertEquals(PROGRAM.length(), tree.starts[tree.pieces.length]);
 		// The struct's declarator stands behind its closing brace.
@@ -78,9 +78,14 @@ public class ShaderTreeTest {
 		assertTrue(assertReadsAsWhole(open) > 300);
 	}
 
-	// Gives how many pieces the text is read in.
+	// Gives how many pieces the text is read in with no minimum.
 	private static int assertReadsAsWhole(String text) {
-		ShaderTree tree = ShaderTree.read(text);
+		assertReadsAsWhole(text, ShaderTree.MINIMUM);
+		return assertReadsAsWhole(text, 0);
+	}
+
+	private static int assertReadsAsWhole(String text, int minimum) {
+		ShaderTree tree = ShaderTree.read(text, minimum);
 		String whole = normal(new Whole(text).piece);
 		String read = normal(tree.pieces);
 		if (!whole.equals(read)) {
@@ -220,24 +225,24 @@ public class ShaderTreeTest {
 
 	@Test
 	public void aKeyInAFunctionReadsOnlyThatFunctionAgain() {
-		ShaderTree tree = ShaderTree.read(PROGRAM);
+		ShaderTree tree = ShaderTree.read(PROGRAM, 0);
 		int at = PROGRAM.indexOf("x * SCALE");
 		String typed = PROGRAM.substring(0, at) + "y" + PROGRAM.substring(at);
 		ShaderTree after = tree.edit(typed, at, at, at + 1);
 		assertEquals(tree.pieces.length - 1, after.reused);
-		assertEquals(describe(ShaderTree.read(typed)), describe(after));
+		assertEquals(describe(ShaderTree.read(typed, 0)), describe(after));
 		// A key in a #define line reads again what stands behind it.
 		at = PROGRAM.indexOf("2.0");
 		typed = PROGRAM.substring(0, at) + "1" + PROGRAM.substring(at);
 		after = tree.edit(typed, at, at, at + 1);
 		assertEquals(1, after.reused);
-		assertEquals(describe(ShaderTree.read(typed)), describe(after));
+		assertEquals(describe(ShaderTree.read(typed, 0)), describe(after));
 		// Unless it leaves the macro as it was.
 		at = PROGRAM.indexOf("SCALE 2.0") + 5;
 		typed = PROGRAM.substring(0, at) + "  " + PROGRAM.substring(at);
 		after = tree.edit(typed, at, at, at + 2);
 		assertEquals(tree.pieces.length - 1, after.reused);
-		assertEquals(describe(ShaderTree.read(typed)), describe(after));
+		assertEquals(describe(ShaderTree.read(typed, 0)), describe(after));
 	}
 
 	// An item that ends by recovery has looked at what follows it: the
@@ -261,10 +266,11 @@ public class ShaderTreeTest {
 			int at = edit[0].indexOf(edit[1]);
 			String edited = edit[0].substring(0, at) + edit[2] +
 					edit[0].substring(at + edit[1].length());
-			ShaderTree before = ShaderTree.read(edit[0]);
+			ShaderTree before = ShaderTree.read(edit[0], 0);
 			ShaderTree after = before.edit(edited, at, at + edit[1].length(),
 					at + edit[2].length());
-			assertEquals(edited, describe(ShaderTree.read(edited)), describe(after));
+			assertEquals(edited, describe(ShaderTree.read(edited, 0)),
+					describe(after));
 			pieces += before.pieces.length;
 			assertReadsAsWhole(edit[0]);
 			assertReadsAsWhole(edited);
@@ -301,7 +307,7 @@ public class ShaderTreeTest {
 		String used = "#pragma x\n#define S 2.0\nfloat y;\nfloat x = S;\n";
 		assertEquals(2, assertEditsAsRead(used, "x", "x z"));
 		// The "2.0" of "float x = S;" is written in the line as it stands now.
-		ShaderTree tree = ShaderTree.read(used);
+		ShaderTree tree = ShaderTree.read(used, 0);
 		String edited = used.replace("x\n", "x z\n");
 		ShaderTree after = tree.edit(edited, 9, 9, 11);
 		int[] written = ShaderTree.written(after.pieces, 1, 3);
@@ -334,13 +340,21 @@ public class ShaderTreeTest {
 	}
 
 	// Replaces the first "from" in text and gives how many pieces the
-	// tree took over; it is the tree a reading from nothing gives.
+	// tree read with no minimum took over; it is the tree a reading from
+	// nothing gives.
 	private static int assertEditsAsRead(String text, String from, String to) {
+		assertEditsAsRead(text, from, to, ShaderTree.MINIMUM);
+		return assertEditsAsRead(text, from, to, 0);
+	}
+
+	private static int assertEditsAsRead(String text, String from, String to,
+			int minimum) {
 		int at = text.indexOf(from);
 		String edited = text.substring(0, at) + to + text.substring(at + from.length());
-		ShaderTree after = ShaderTree.read(text).edit(edited, at,
+		ShaderTree after = ShaderTree.read(text, minimum).edit(edited, at,
 				at + from.length(), at + to.length());
-		assertEquals(edited, describe(ShaderTree.read(edited)), describe(after));
+		assertEquals(edited, describe(ShaderTree.read(edited, minimum)),
+				describe(after));
 		return after.reused;
 	}
 
@@ -580,13 +594,21 @@ public class ShaderTreeTest {
 	// reading from nothing gives, in every token, node and step.
 	@Test
 	public void theTreeAfterEditsIsTheTreeReadFromNothing() {
+		// A small minimum cuts these short programs elsewhere after an
+		// edit than a reading from nothing does.
+		for (int minimum : new int[]{0, 4, ShaderTree.MINIMUM}) {
+			assertRandomEditsAsRead(minimum);
+		}
+	}
+
+	private static void assertRandomEditsAsRead(int minimum) {
 		Random random = new Random(11);
 		int reused = 0;
 		int pieces = 0;
 		List<String> programs = ParserTest.programs();
 		for (int round = 0; round < 150; ++round) {
 			String text = programs.get(random.nextInt(programs.size()));
-			ShaderTree tree = ShaderTree.read(text);
+			ShaderTree tree = ShaderTree.read(text, minimum);
 			for (int k = 0; k < 40; ++k) {
 				int start = random.nextInt(text.length() + 1);
 				int oldEnd = Math.min(text.length(), start + (random.nextInt(4) == 0
@@ -599,7 +621,7 @@ public class ShaderTreeTest {
 				String edited = text.substring(0, start) + with +
 						text.substring(oldEnd);
 				tree = tree.edit(edited, start, oldEnd, start + with.length());
-				ShaderTree fresh = ShaderTree.read(edited);
+				ShaderTree fresh = ShaderTree.read(edited, minimum);
 				assertEquals(text + "\n----\n" + edited, describe(fresh),
 						describe(tree));
 				reused += tree.reused;
@@ -608,7 +630,47 @@ public class ShaderTreeTest {
 			}
 		}
 		// And it is not that nothing is ever taken over.
-		assertTrue(reused + " of " + pieces, reused * 3 > pieces);
+		assertTrue(minimum + ": " + reused + " of " + pieces,
+				reused * 3 > pieces);
+	}
+
+	// Short items share a piece until it holds the minimum.
+	@Test
+	public void shortItemsShareAPiece() {
+		String text = "float x;\n".repeat(100);
+		ShaderTree tree = ShaderTree.read(text);
+		// 22 items of 3 tokens make the first 66.
+		assertEquals(5, tree.pieces.length);
+		assertEquals(66, tree.pieces[0].tokens.size);
+		// With none, one each and the last line's end.
+		assertEquals(101, ShaderTree.read(text, 0).pieces.length);
+	}
+
+	// A key that adds or takes tokens in text of equal items reads one
+	// piece again, and the pieces keep between half and twice the
+	// minimum.
+	@Test
+	public void aKeyInEqualItemsReadsOnePieceAgain() {
+		Random random = new Random(5);
+		String text = "float x;\n".repeat(2000);
+		ShaderTree tree = ShaderTree.read(text);
+		for (int k = 0; k < 300; ++k) {
+			int at = random.nextInt(text.length());
+			boolean add = random.nextBoolean() ||
+					!Character.isLetter(text.charAt(at));
+			String edited = add
+					? text.substring(0, at) + " " + text.substring(at)
+					: text.substring(0, at) + text.substring(at + 1);
+			tree = tree.edit(edited, at, add ? at : at + 1, add ? at + 1 : at);
+			assertEquals(1, tree.pieces.length - tree.reused);
+			for (int i = 0; i < tree.pieces.length - 1; ++i) {
+				int size = tree.pieces[i].tokens.size;
+				assertTrue(size + " at " + i, size >= ShaderTree.MINIMUM / 2 &&
+						size <= 2 * ShaderTree.MINIMUM + 3);
+			}
+			text = edited;
+		}
+		assertEquals(describe(ShaderTree.read(text)), describe(tree));
 	}
 
 	// Expansions may make so many tokens in the whole text. Here nine
@@ -624,7 +686,7 @@ public class ShaderTreeTest {
 		}
 		String big = macros + "A7;\n" + "A7;\n".repeat(11);
 		String small = macros + "A6;\n" + "A7;\n".repeat(11);
-		ShaderTree tree = ShaderTree.read(big);
+		ShaderTree tree = ShaderTree.read(big, 0);
 		// The ninth piece has the ninth and all that is left as written.
 		assertEquals(9, tree.pieces.length);
 		assertTrue(tree.pieces[7].needs <= Preprocessor.BUDGET &&
@@ -638,7 +700,7 @@ public class ShaderTreeTest {
 		int at = macros.length() + 1;
 		// With less used before it, the tenth is expanded too.
 		ShaderTree less = tree.edit(small, at, at + 1, at + 1);
-		assertEquals(describe(ShaderTree.read(small)), describe(less));
+		assertEquals(describe(ShaderTree.read(small, 0)), describe(less));
 		assertEquals(10, less.pieces.length);
 		assertEquals(7, less.reused);
 		// And the ninth, read with enough for the tenth behind it, is
@@ -652,7 +714,7 @@ public class ShaderTreeTest {
 		at = macros.length() + 2;
 		String typed = big.substring(0, at) + " " + big.substring(at);
 		ShaderTree spaced = tree.edit(typed, at, at, at + 1);
-		assertEquals(describe(ShaderTree.read(typed)), describe(spaced));
+		assertEquals(describe(ShaderTree.read(typed, 0)), describe(spaced));
 		assertEquals(8, spaced.reused);
 	}
 
@@ -1000,10 +1062,12 @@ public class ShaderTreeTest {
 	}
 
 	// Everything a tree holds: where its pieces end and what each was
-	// read with, and all that is in them.
+	// read with, and all that is in them. With a minimum an edit may cut
+	// the pieces elsewhere than a reading from nothing, so only what
+	// they hold.
 	static String describe(ShaderTree tree) {
 		StringBuilder sb = new StringBuilder();
-		for (Piece p : tree.pieces) {
+		for (Piece p : tree.minimum == 0 ? tree.pieces : new Piece[0]) {
 			sb.append("piece ").append(p.length).append(' ').append(p.reach)
 					.append(' ').append(p.first).append(' ').append(p.versionBefore)
 					.append(Arrays.toString(p.conditionalsBefore)).append(p.versionAfter)

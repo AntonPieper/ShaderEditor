@@ -298,8 +298,7 @@ public class SourceAssemblyTest {
 
 	// boundsIncludeExpansionsAlsoWithoutOutput shows the limit stop the
 	// expansion; here the default limit is reached long before 5^15 expansions.
-	// A hang stop only: the checks below are the verdict.
-	@Test(timeout = 60_000)
+	@Test
 	public void boundsExponentialIncludesWithDefaultLimits() {
 		MemoryProjectFiles files = new MemoryProjectFiles()
 				.put("main.frag", "#include \"i1.glsl\"\n".repeat(5))

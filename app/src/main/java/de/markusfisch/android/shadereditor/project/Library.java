@@ -352,7 +352,7 @@ public final class Library {
 	// shader without a title.
 	public LibraryMove.Result move(LibraryMove.Source source, String untitled,
 			LibraryMove.Chosen chosen, LibraryMove.Selector selector,
-			Relocation relocation) {
+			Runnable found, Relocation relocation) {
 		String barrier = enter(relocation);
 		if (barrier != null) {
 			return LibraryMove.Result.blocked(barrier);
@@ -361,7 +361,7 @@ public final class Library {
 		return new LibraryMove(source, files(), note(), settings(),
 				previews(), (path, time) -> new File(folder,
 						path.toString()).setLastModified(time),
-				selector, untitled, chosen).run();
+				selector, untitled, chosen, found).run();
 	}
 
 	/**

@@ -131,7 +131,8 @@ public class MainMenuManager {
 		setClickListener(R.id.move_library_again,
 				navigationActions::onMoveLibraryAgain);
 		view.findViewById(R.id.move_library_again).setVisibility(
-				activity.getResources().getBoolean(R.bool.project_mode)
+				activity.getResources().getBoolean(R.bool.project_mode) &&
+						ShaderEditorApp.preferences.movesDatabase()
 						? View.VISIBLE
 						: View.GONE);
 

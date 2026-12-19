@@ -170,15 +170,24 @@ public class MainActivity extends AppCompatActivity {
 		editorFragment.setCodeCompletionListener(extraKeysManager::setCompletions);
 		editorFragment.setOnSignatureListener(extraKeysManager::setSignature);
 		editorFragment.setOnNameListener(extraKeysManager::showName);
-		// Only the new editor in project mode offers it. The tuning bar
-		// and Find never stand together: tuning closes Find.
-		editorFragment.setOnTunableListener(number ->
-				extraKeysManager.setTunable(number, () -> {
-					if (findBar != null) {
-						findBar.close();
+		// The tuning bar and Find never stand together: tuning closes Find.
+		editorFragment.setOnTunableListener(
+				new EditorFragment.OnTunableListener() {
+					@Override
+					public void onTunable(@Nullable String number) {
+						extraKeysManager.setTunable(number, () -> {
+							if (findBar != null) {
+								findBar.close();
+							}
+							screen.tune();
+						});
 					}
-					screen.tune();
-				}));
+
+					@Override
+					public boolean canTune() {
+						return screen.canTune();
+					}
+				});
 	}
 
 	// Ctrl+F finds, Ctrl+H replaces, Ctrl+G goes to, as the menu does.
