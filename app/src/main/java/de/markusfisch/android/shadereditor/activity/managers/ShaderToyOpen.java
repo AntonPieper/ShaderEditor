@@ -250,8 +250,8 @@ public final class ShaderToyOpen {
 				.setTitle(R.string.shadertoy_key_needed)
 				.setMessage(R.string.shadertoy_key_needed_message)
 				.setPositiveButton(R.string.settings, (d, w) ->
-						activity.startActivity(new Intent(activity,
-								PreferencesActivity.class)))
+						activity.startActivity(PreferencesActivity.at(activity,
+								"shadertoy_api_key")))
 				.setNeutralButton(R.string.shadertoy_open_in_browser,
 						(d, w) -> browse(id))
 				.setNegativeButton(android.R.string.cancel, null)

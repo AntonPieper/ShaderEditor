@@ -32,6 +32,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.activity.PreferencesActivity;
 import de.markusfisch.android.shadereditor.activity.managers.LibraryStart;
 import de.markusfisch.android.shadereditor.activity.managers.ShaderToyOpen;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
@@ -172,6 +173,11 @@ public class PreferencesFragment
 			moveDatabase.setVisible(false);
 		}
 		wireShaderToyKey();
+		String setting = requireActivity().getIntent().getStringExtra(
+				PreferencesActivity.SETTING);
+		if (state == null && setting != null) {
+			scrollToPreference(setting);
+		}
 		wireFontLicences();
 		wireImportExport();
 		setDatabaseOperationInProgress(databaseOperationInProgress);
