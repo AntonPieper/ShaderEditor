@@ -89,6 +89,12 @@ final class FolderSource {
 	 * it, as the library's root lists the shaders not moved.
 	 */
 	interface Decoration {
+		/** The rows of other folders among those of its root. */
+		@NonNull
+		default List<Row> mounts() {
+			return List.of();
+		}
+
 		@NonNull
 		Listing decorate(@NonNull Level level, @NonNull Listing listing);
 	}
@@ -114,7 +120,7 @@ final class FolderSource {
 	private final Executor listings;
 	private final Handler handler;
 	private final String key;
-	private final FoldersSource folders;
+	private final StorageRoot folders;
 	private final Runnable changed;
 	// What its listings say, in the user's language.
 	private final FolderListing.Words words;
@@ -151,8 +157,8 @@ final class FolderSource {
 	private Uri uri;
 
 	/**
-	 * @param folders where it is listed under Recent and told when it
-	 *                is lost
+	 * @param folders where it is listed, if it was opened from elsewhere,
+	 *                and told when it is lost
 	 * @param opener  opens its files in the editor
 	 * @param actor   does what the menus of its rows offer
 	 * @param looks   what its rows show besides names
@@ -160,7 +166,7 @@ final class FolderSource {
 	 */
 	FolderSource(@NonNull Context context, @NonNull ProjectHolds holds,
 			@NonNull Executor listings, @NonNull Handler handler,
-			@NonNull String key, @NonNull FoldersSource folders,
+			@NonNull String key, @NonNull StorageRoot folders,
 			@NonNull Opener opener, @NonNull Actor actor,
 			@NonNull Looks looks, @NonNull Runnable changed) {
 		this.looks = looks;
@@ -179,6 +185,8 @@ final class FolderSource {
 			name = known.name();
 			location = known.location();
 			file = known.file();
+		} else if (key.equals(holds.projects().storageKey())) {
+			name = UserFilesProvider.TITLE;
 		}
 	}
 
@@ -309,14 +317,9 @@ final class FolderSource {
 		}
 	}
 
-	void retry(@NonNull Level level) {
-		readings.remove(path(level));
-		changed.run();
-	}
-
 	/**
-	 * Reads the folder of level again after it was changed here, as by
-	 * a rename, showing what was read until then.
+	 * Reads the folder of level again, as after a rename here or to try
+	 * again, showing what was read until then.
 	 */
 	void reread(@NonNull Level level) {
 		String path = path(level);
@@ -327,7 +330,6 @@ final class FolderSource {
 		}
 		put(path, reading.again());
 		handler.post(() -> read(path));
-		slowAfter(path);
 	}
 
 	/**
@@ -419,7 +421,6 @@ final class FolderSource {
 			readings.put(path, reading);
 			// After this listing is shown, since reading changes it.
 			handler.post(() -> read(path));
-			slowAfter(path);
 		}
 		// The level as FolderListing builds it from what is known.
 		Ordered ordered = readmes.get(path);
@@ -446,11 +447,15 @@ final class FolderSource {
 								? ordered.sections()
 								: List.of(), used, running(),
 						this::runs, !file && writable.contains(path),
-						writableRead(), unsaved(), outside(), gone()), words);
+						writableRead(), unsaved(), outside(), gone(),
+						decoration != null ? decoration.mounts() : List.of()),
+				words);
 		// A folder that cannot be changed, such as the examples, says
 		// so; New there makes a shader in the library.
 		boolean readOnly = !file && !reading.isLost() && isReadOnly();
-		String where = location == null || location.isEmpty()
+		// The path says where the library is.
+		String where = location == null || location.isEmpty() ||
+				holds.projects().isLibrary(key)
 				? null
 				: location;
 		if (readOnly) {
@@ -514,7 +519,7 @@ final class FolderSource {
 
 	// The files with unsaved text, by their paths.
 	@NonNull
-	private Set<String> unsaved() {
+	Set<String> unsaved() {
 		Set<String> unsaved = new HashSet<>();
 		if (project != null) {
 			for (ProjectPath path : project.unsaved()) {
@@ -550,7 +555,9 @@ final class FolderSource {
 	}
 
 	private void read(@NonNull String path) {
-		if (closed || !readings.containsKey(path)) {
+		Reading reading = readings.get(path);
+		if (closed || reading == null ||
+				reading.phase() == Reading.Phase.STOPPED) {
 			return;
 		} else if (project == null && problem == null) {
 			if (!opening) {
@@ -568,7 +575,7 @@ final class FolderSource {
 		// written on this thread only.
 		Ordered was = readmes.get(path);
 		// Which read this is: one asked for later replaces it.
-		int generation = readings.get(path).generation();
+		int generation = reading.generation();
 		ProjectPath folder = path.isEmpty()
 				? null
 				: ProjectPath.parse(path).value();
@@ -628,8 +635,8 @@ final class FolderSource {
 				Ordered readme = ordered;
 				handler.post(() -> {
 					Reading now = readings.get(path);
-					if (now == null || now.generation() != generation) {
-						// A newer read was asked for: this one is old.
+					if (now == null || !now.awaits(generation)) {
+						// Stopped, or a newer read was asked for.
 						return;
 					}
 					// What was read replaces the folder's pictures: a
@@ -752,16 +759,6 @@ final class FolderSource {
 					item.folder(), item.modified(), item.size()));
 		}
 		put(path, reading.listed(entries, generation));
-	}
-
-	// Reading that takes long may be stopped.
-	private void slowAfter(@NonNull String path) {
-		handler.postDelayed(() -> {
-			Reading slow = readings.get(path);
-			if (!closed && slow != null) {
-				put(path, slow.slow());
-			}
-		}, Reading.SLOW_MILLIS);
 	}
 
 	private void put(@NonNull String path, @NonNull Reading reading) {

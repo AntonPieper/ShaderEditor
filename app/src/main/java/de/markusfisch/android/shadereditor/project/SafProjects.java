@@ -85,7 +85,15 @@ public final class SafProjects {
 				: new Locator(Kind.TREE, tree.toString());
 	}
 
-	// The folder of the provider's document id in userFiles.
+	// A document of ShaderEditor's own provider likewise.
+	public static Locator locateDocument(Context context, Uri uri) {
+		return UserFilesProvider.AUTHORITY.equals(uri.getAuthority())
+				? locateOwn(UserFilesProvider.getUserFilesDir(context),
+						DocumentsContract.getDocumentId(uri))
+				: new Locator(Kind.DOCUMENT, uri.toString());
+	}
+
+	// The file or folder of the provider's document id in userFiles.
 	static Locator locateOwn(File userFiles, String id) {
 		try {
 			return new Locator(Kind.DIRECTORY, new ProviderDocuments(

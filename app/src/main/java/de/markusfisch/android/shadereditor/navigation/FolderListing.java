@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.navigation;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -70,8 +71,10 @@ public final class FolderListing {
 	 * passes show as passes, the file that runs, whether the
 	 * folder can be changed, the paths of the folders read that can be
 	 * changed ("" for the root), the files with unsaved text, those of
-	 * them another app changed or deleted, and those of them whose file
-	 * storage was last found not to hold.
+	 * them another app changed or deleted, those of them whose file
+	 * storage was last found not to hold, and the rows of other folders
+	 * that stand among its own at the root: in place of the entry with
+	 * the key, or beside the entries when there is none.
 	 */
 	public record Facts(Level level, Order order, Reading reading,
 			Map<String, byte[]> pictures, String wallpaper,
@@ -79,7 +82,11 @@ public final class FolderListing {
 			List<Readme.Section> readme,
 			List<OpenProject.Used> used, String running,
 			Runs runs, boolean writable, Set<String> writableFolders,
-			Set<String> unsaved, Set<String> outside, Set<String> gone) {
+			Set<String> unsaved, Set<String> outside, Set<String> gone,
+			List<Row> mounts) {
+		public Facts {
+			mounts = level.path() == null ? mounts : List.of();
+		}
 	}
 
 	private FolderListing() {
@@ -87,15 +94,14 @@ public final class FolderListing {
 
 	/**
 	 * The sections of the level, as the class says; at the root first
-	 * the files with unsaved text whose file is gone, wherever they
-	 * were, so that no unsaved text is out of reach.
+	 * the files with unsaved text that no listing leads to, wherever
+	 * they were, so that no unsaved text is out of reach.
 	 */
 	public static List<Listing.Section> sections(Facts facts, Words words) {
 		List<Listing.Section> sections = new ArrayList<>();
 		String level = facts.level().path();
-		if ((level == null || level.isEmpty()) && !facts.gone().isEmpty()) {
-			List<String> keys = new ArrayList<>(facts.gone());
-			Collections.sort(keys);
+		List<String> keys = unlisted(facts);
+		if ((level == null || level.isEmpty()) && !keys.isEmpty()) {
 			List<Row> rows = new ArrayList<>(keys.size());
 			for (String key : keys) {
 				String name = key.substring(key.lastIndexOf('/') + 1);
@@ -140,6 +146,7 @@ public final class FolderListing {
 		List<Row> rest = new ArrayList<>(files(facts, words, reading.rows(
 				facts.level(), words.showMore(), words.shownOf(),
 				facts.order(), taken)));
+		mount(rest, named.values(), facts);
 		List<Row> untitled = new ArrayList<>();
 		List<Listing.Section> described = new ArrayList<>();
 		for (Readme.Section section : facts.readme()) {
@@ -204,8 +211,8 @@ public final class FolderListing {
 			if (row.kind() == Row.Kind.FOLDER) {
 				dressed.add(new Row(row.key(), row.kind(),
 						Face.of(row.kind(), row.name(), picture), row.name(),
-						row.detail(), row.changed(), row.enters(),
-						row.marks(), row.actions()));
+						words.changed(row.changed()), row.changed(),
+						row.enters(), row.marks(), row.actions()));
 				continue;
 			}
 			OpenProject.Runs known = facts.runs().of(row.key(), row.name());
@@ -234,8 +241,63 @@ public final class FolderListing {
 					row.name(), detail, row.changed(), row.enters(), marks,
 					row.actions()));
 		}
-		return marked(FileActions.of(dressed, facts.running(), runs,
-				facts.writable()), facts);
+		List<Row> offered = marked(FileActions.of(dressed, facts.running(),
+				runs, facts.writable()), facts);
+		for (Row mount : facts.mounts()) {
+			for (int i = 0; i < offered.size(); ++i) {
+				Row row = offered.get(i);
+				if (row.key().equals(mount.key())) {
+					offered.set(i, new Row(mount.key(), mount.kind(),
+							mount.picture(), mount.name(), mount.detail(),
+							row.changed(), mount.enters(), mount.marks(),
+							mount.actions()));
+				}
+			}
+		}
+		return offered;
+	}
+
+	// Adds the rows of other folders that stand for no entry to the rest,
+	// ordered with it; the row that shows more stays the last.
+	private static void mount(List<Row> rest, Collection<Row> named,
+			Facts facts) {
+		List<Row> listed = new ArrayList<>(named);
+		listed.addAll(rest);
+		Set<String> keys = new HashSet<>();
+		for (Row row : listed) {
+			keys.add(row.key());
+		}
+		int last = rest.size() - 1;
+		Row more = last > -1 && rest.get(last).kind() == Row.Kind.MORE
+				? rest.remove(last)
+				: null;
+		for (Row mount : facts.mounts()) {
+			if (keys.add(mount.key())) {
+				rest.add(mount);
+			}
+		}
+		List<Row> sorted = facts.order().sort(rest);
+		rest.clear();
+		rest.addAll(sorted);
+		if (more != null) {
+			rest.add(more);
+		}
+	}
+
+	// The files with unsaved text that are gone, and those in a folder
+	// whose row leads into another one's level.
+	private static List<String> unlisted(Facts facts) {
+		Set<String> unlisted = new HashSet<>(facts.gone());
+		for (Row mount : facts.mounts()) {
+			for (String path : facts.unsaved()) {
+				if (path.startsWith(mount.key() + "/")) {
+					unlisted.add(path);
+				}
+			}
+		}
+		List<String> sorted = new ArrayList<>(unlisted);
+		Collections.sort(sorted);
+		return sorted;
 	}
 
 	private static List<Row> marked(List<Row> rows, Facts facts) {

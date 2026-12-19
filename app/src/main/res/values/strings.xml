@@ -337,10 +337,10 @@
 	<string name="nav_role_first_frame">First frame of %1$s</string>
 	<string name="nav_role_include">Included by %1$s</string>
 	<string name="nav_role_texture">Texture of %1$s</string>
-	<string name="nav_folders">Folders</string>
 	<!-- A part of the drawer's path, its place in the path: "Examples, 2 of 3" -->
 	<string name="nav_path_part">%1$s, %2$d of %3$d</string>
 	<string name="nav_read_only">Read-only</string>
+	<string name="nav_built_in">Built in</string>
 	<string name="nav_examples_count">%d examples</string>
 	<string name="nav_examples_opening">Opening the examples…</string>
 	<string name="nav_examples_failed">The examples cannot be opened: their session cannot be kept</string>
@@ -353,7 +353,7 @@
 	<string name="nav_no_shaders">No shaders yet</string>
 	<string name="nav_no_shaders_text">A new shader is saved here.</string>
 	<string name="nav_untitled">Untitled</string>
-	<string name="nav_recent">Recent</string>
+	<string name="nav_other_places">Other places</string>
 	<string name="nav_unsaved_mark" translatable="false">•</string>
 	<string name="nav_open_folder">Open folder</string>
 	<string name="nav_open">Open</string>
@@ -405,7 +405,7 @@
 	<string name="nav_image_unreadable">%1$s cannot be shown as a picture</string>
 	<string name="nav_image_not_read">%1$s could not be read now; open it again to try once more</string>
 	<string name="nav_image_size" translatable="false">%1$s · %2$d × %3$d</string>
-	<string name="nav_still_reading">Still reading this folder…</string>
+	<string name="nav_reading">Reading this folder…</string>
 	<string name="nav_stop">Stop</string>
 	<string name="nav_stopped">Stopped reading this folder</string>
 	<string name="nav_try_again">Try again</string>
@@ -595,6 +595,11 @@
 	<string name="passes_chip_quality">Passes, quality %1$s</string>
 	<string name="a11y_quality">Quality %1$s</string>
 	<string name="passes_chip_rate">%1$d frames a second</string>
+	<string name="passes_chip_named">%1$s, %2$s</string>
+	<plurals name="passes_chip_count">
+		<item quantity="one">%d pass</item>
+		<item quantity="other">%d passes</item>
+	</plurals>
 	<string name="passes_key">read the last frame</string>
 	<string name="passes_first_frame">first frame</string>
 	<string name="passes_key_badge">reads the last frame</string>
@@ -802,4 +807,6 @@
 	<string name="markdown_cut">Only the first 64 KB are shown.</string>
 	<string name="markdown_empty">This file is empty.</string>
 	<string name="markdown_picture">Picture</string>
+	<string name="markdown_show_rendered">Show rendered</string>
+	<string name="markdown_show_text">Show text</string>
 </resources>

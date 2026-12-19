@@ -77,6 +77,15 @@ final class LibraryRoot implements FolderSource.Decoration {
 	void setNotMoved(@NonNull List<LibraryMove.Failed> failed) {
 		notMoved = failed;
 		changed.run();
+		readPictures();
+	}
+
+	/** Reads the thumbnails again: a run or a save may have kept one. */
+	void readPictures() {
+		List<LibraryMove.Failed> failed = notMoved;
+		if (failed.isEmpty()) {
+			return;
+		}
 		Context app = context.getApplicationContext();
 		try {
 			executor.execute(() -> {

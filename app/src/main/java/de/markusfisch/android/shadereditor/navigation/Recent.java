@@ -7,11 +7,11 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * A folder or a single file opened before, as the top level lists it
- * under Recent, a level to go into: the key its source knows it by, its name and where it
- * is, when it was opened last in milliseconds since the epoch,
- * whether it has unsaved text, and whether it was found to be lost
- * when it was last gone into.
+ * A folder or a single file opened from elsewhere, as the top level
+ * lists it under Other places, a level to go into: the key its source
+ * knows it by, its name and where it is, when it was opened last in
+ * milliseconds since the epoch, whether it has unsaved text, and
+ * whether it was found to be lost when it was last gone into.
  */
 public record Recent(String key, boolean file, String name,
 		String location, long opened, boolean unsaved, boolean lost) {

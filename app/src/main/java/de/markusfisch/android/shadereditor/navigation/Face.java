@@ -21,9 +21,9 @@ import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 public final class Face {
 	/** What a row stands for, as far as its face is concerned. */
 	public enum Of {
-		/** The library, on the top level. */
+		/** The library, in the app's own storage. */
 		LIBRARY,
-		/** The examples, on the top level. */
+		/** The examples, listed in the app's own storage. */
 		EXAMPLES,
 		/** A folder, or a folder opened before. */
 		FOLDER,

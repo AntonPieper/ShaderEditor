@@ -50,6 +50,7 @@ import com.google.android.material.shape.MaterialShapeDrawable;
 import com.google.android.material.shape.ShapeAppearanceModel;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -64,6 +65,7 @@ import de.markusfisch.android.shadereditor.markdown.MarkdownRender.Block;
 import de.markusfisch.android.shadereditor.markdown.MarkdownRender.Kind;
 import de.markusfisch.android.shadereditor.markdown.MarkdownRender.Target;
 import de.markusfisch.android.shadereditor.navigation.ImageDecode;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
 
 /**
  * A Markdown page, one row per block, so that only what shows is laid
@@ -85,11 +87,18 @@ public final class MarkdownView extends RecyclerView {
 		void open(@NonNull String path);
 	}
 
+	/** Reads and parses a page; called off the main thread. */
+	public interface Source {
+		@NonNull
+		MarkdownRender.Page read() throws IOException;
+	}
+
 	private static final int TEXT = 0;
 	private static final int PICTURE = 1;
 	private static final int RULE = 2;
 	private static final int PICTURE_LIMIT = 8 << 20;
 	private static final Executor READING = Executors.newSingleThreadExecutor();
+	private static final Executor PARSING = Executors.newSingleThreadExecutor();
 
 	private final Handler main = new Handler(Looper.getMainLooper());
 	private final LruCache<String, Bitmap> pictures = new LruCache<>(
@@ -107,6 +116,8 @@ public final class MarkdownView extends RecyclerView {
 	private Files files;
 	private Runnable openAsText;
 	private boolean cut;
+	// A page that comes after a later one was asked for is not shown.
+	private int asked;
 	// Read on the reading thread: pictures queued for a page that is gone
 	// are not read.
 	private volatile boolean gone;
@@ -115,6 +126,9 @@ public final class MarkdownView extends RecyclerView {
 			@Nullable AttributeSet attrs) {
 		super(context, attrs);
 		setLayoutManager(new LinearLayoutManager(context));
+		// A place restored waits for the page.
+		rows.setStateRestorationPolicy(
+				Adapter.StateRestorationPolicy.PREVENT_WHEN_EMPTY);
 		setAdapter(rows);
 	}
 
@@ -130,9 +144,46 @@ public final class MarkdownView extends RecyclerView {
 		super.onDetachedFromWindow();
 	}
 
-	/** Shows page; openAsText is offered where the page is cut. */
+	/**
+	 * Shows the page of file once source has read it, or why it cannot;
+	 * openAsText is offered where the page is cut.
+	 */
+	public void load(@NonNull Source source, @NonNull ProjectPath file,
+			@NonNull Files files, @NonNull Runnable openAsText) {
+		int ask = ++asked;
+		Context context = getContext();
+		PARSING.execute(() -> {
+			MarkdownRender.Page read;
+			try {
+				read = source.read();
+			} catch (IOException | RuntimeException e) {
+				// A provider that lost its grant says so in many ways.
+				read = MarkdownRender.read(context.getString(
+						R.string.file_cannot_open, file.getFileName(),
+						e.getMessage()).getBytes(StandardCharsets.UTF_8), null);
+			}
+			MarkdownRender.Page page = read;
+			main.post(() -> {
+				if (ask == asked) {
+					setPage(page, files, openAsText);
+				}
+			});
+		});
+	}
+
+	/** Drops the page and its pictures: another may follow. */
 	@SuppressLint("NotifyDataSetChanged")
-	public void setPage(@NonNull MarkdownRender.Page page,
+	public void clear() {
+		++asked;
+		blocks = new ArrayList<>();
+		cut = false;
+		pictures.evictAll();
+		unreadable.clear();
+		rows.notifyDataSetChanged();
+	}
+
+	@SuppressLint("NotifyDataSetChanged")
+	private void setPage(@NonNull MarkdownRender.Page page,
 			@NonNull Files files, @NonNull Runnable openAsText) {
 		this.files = files;
 		this.openAsText = openAsText;
@@ -366,9 +417,10 @@ public final class MarkdownView extends RecyclerView {
 			Bitmap read = bitmap;
 			main.post(() -> {
 				reading.remove(path);
-				if (read != null) {
+				// One of a page left is read again if a row asks for it.
+				if (read != null && from == files) {
 					pictures.put(path, read);
-				} else {
+				} else if (from == files) {
 					unreadable.add(path);
 				}
 				// Only its rows: others would bind and read again.
