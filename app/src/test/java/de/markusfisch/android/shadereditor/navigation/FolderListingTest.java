@@ -22,11 +22,6 @@ public class FolderListingTest {
 	private static final FolderListing.Words WORDS =
 			new FolderListing.Words() {
 				@Override
-				public String running(String shader) {
-					return "Running · " + shader;
-				}
-
-				@Override
 				public String allFiles() {
 					return "All files";
 				}
@@ -49,16 +44,6 @@ public class FolderListingTest {
 				@Override
 				public String shownOf() {
 					return "%1$d of %2$d";
-				}
-
-				@Override
-				public String showAllRunning(int count) {
-					return "Show all " + count;
-				}
-
-				@Override
-				public String role(FileRole.Kind kind, String of) {
-					return kind + " " + of;
 				}
 
 				@Override
@@ -150,28 +135,6 @@ public class FolderListingTest {
 		assertEquals(List.of("b.frag"), names(sections.get(2)));
 	}
 
-	// Under Running they would read as part of it: they lead the rest,
-	// which has a heading.
-	@Test
-	public void linksBeforeTheFirstHeadingFollowRunningUnderAHeading() {
-		List<OpenProject.Used> used = List.of(
-				new OpenProject.Used(path("a.frag"), false,
-						new FileRole(FileRole.Kind.RUNS, List.of())),
-				new OpenProject.Used(path("b.frag"), false,
-						new FileRole(FileRole.Kind.PASS, List.of())));
-		List<Listing.Section> sections = list(entries("a.frag", "b.frag",
-				"c.frag", "d.frag"), """
-				- [C](c.frag)
-				## Then
-				- [A](a.frag)
-				""", used);
-		assertEquals("Running · a.frag", sections.get(0).heading());
-		assertEquals("Then", sections.get(1).heading());
-		assertEquals("Other files", sections.get(2).heading());
-		assertEquals(List.of("c.frag", "b.frag", "d.frag"),
-				names(sections.get(2)));
-	}
-
 	// In a folder of more than a page, a linked file past the first
 	// page is in its section, and pages count only the rest.
 	@Test
@@ -214,55 +177,6 @@ public class FolderListingTest {
 				List.of()).size() == 1);
 	}
 
-	// Running: the build's files in build order with their roles, six
-	// and Show all from eight; above All files.
-	@Test
-	public void runningStandsAboveAllFiles() {
-		List<OpenProject.Used> used = new ArrayList<>();
-		used.add(new OpenProject.Used(path("main.frag"), false,
-				new FileRole(FileRole.Kind.RUNS, List.of())));
-		for (int i = 0; i < 8; ++i) {
-			used.add(new OpenProject.Used(path("lib/l" + i + ".glsl"), false,
-					new FileRole(FileRole.Kind.INCLUDE,
-							List.of(path("main.frag")))));
-		}
-		List<Listing.Section> sections = list(entries("main.frag"), "",
-				used);
-		assertEquals("Running · main.frag", sections.get(0).heading());
-		assertEquals(7, sections.get(0).rows().size());
-		assertEquals("Show all 9", sections.get(0).rows().get(6).name());
-		assertEquals("INCLUDE main.frag",
-				sections.get(0).rows().get(1).detail());
-		assertEquals("All files", sections.get(1).heading());
-	}
-
-	// A file under Running has its menu, as in its own folder: Run where
-	// it can run and does not, and changes where that folder was read
-	// and can be changed.
-	@Test
-	public void runningRowsHaveTheirMenu() {
-		List<OpenProject.Used> used = List.of(
-				new OpenProject.Used(path("main.frag"), false,
-						new FileRole(FileRole.Kind.RUNS, List.of())),
-				new OpenProject.Used(path("pass.frag"), false,
-						new FileRole(FileRole.Kind.PASS, List.of())),
-				new OpenProject.Used(path("lib/sdf.glsl"), false,
-						new FileRole(FileRole.Kind.INCLUDE,
-								List.of(path("main.frag")))));
-		List<Row> running = FolderListing.sections(new FolderListing.Facts(
-				ROOT, Order.BY_NAME, Reading.started().listed(entries(
-						"main.frag", "pass.frag")), Map.of(), null, null,
-				null, List.of(), used, false, "main.frag", (key, name) -> null,
-				true, Set.of(""), Set.of(), Set.of(), Set.of()), WORDS).get(0).rows();
-		assertEquals(Set.of(Row.Action.RENAME, Row.Action.DUPLICATE,
-				Row.Action.DELETE), running.get(0).actions());
-		assertEquals(Set.of(Row.Action.RUN, Row.Action.RENAME,
-				Row.Action.DUPLICATE, Row.Action.DELETE),
-				running.get(1).actions());
-		// lib was not read: nothing that changes it is offered.
-		assertEquals(Set.of(Row.Action.RUN), running.get(2).actions());
-	}
-
 	// A folder where nothing ran yet offers what would run first; an
 	// invalid manifest says why.
 	@Test
@@ -272,7 +186,7 @@ public class FolderListingTest {
 						Reading.started().listed(entries("blur.frag",
 								"main.frag", "shader-project.json")),
 						Map.of(), null, "Not valid: entry is missing",
-						"main.frag", List.of(), List.of(), false, "main.frag",
+						"main.frag", List.of(), List.of(), "main.frag",
 						(key, name) -> null, true, Set.of(""), Set.of(), Set.of(), Set.of()),
 				WORDS);
 		assertEquals("Default shader", sections.get(0).heading());
@@ -288,7 +202,7 @@ public class FolderListingTest {
 						Reading.started().listed(entries("blur.frag",
 								"main.frag")),
 						Map.of("main.frag", new byte[]{1}), null, null,
-						"main.frag", List.of(), List.of(), false, "main.frag",
+						"main.frag", List.of(), List.of(), "main.frag",
 						(key, name) -> null, true, Set.of(""), Set.of(), Set.of(), Set.of()),
 				WORDS).get(0).heading());
 	}
@@ -340,9 +254,10 @@ public class FolderListingTest {
 		assertEquals("date", rows.get(1).detail());
 	}
 
-	// A pass never shows a picture of its own: it shows code, as an
-	// include does, under Running and in its folder, and says it is a
-	// pass; a shader that only never ran keeps its empty frame.
+	// A pass never shows a picture of its own: it shows code in its
+	// folder, as an include does, and says it is a pass; a shader that
+	// only never ran keeps its empty frame. The folder lists only its
+	// own files.
 	@Test
 	public void aPassShowsCodeNotAnEmptyFrame() {
 		List<OpenProject.Used> used = List.of(
@@ -367,7 +282,9 @@ public class FolderListingTest {
 				}
 			}
 		}
-		Row other = sections.get(1).rows().get(2);
+		assertEquals(1, sections.size());
+		assertNull(sections.get(0).heading());
+		Row other = sections.get(0).rows().get(2);
 		assertEquals("other.frag", other.name());
 		assertEquals(Row.Picture.Spoken.SHADER_NOT_RUN,
 				other.picture().spoken());
@@ -381,8 +298,7 @@ public class FolderListingTest {
 		}
 		return FolderListing.sections(new FolderListing.Facts(ROOT,
 				Order.BY_NAME, Reading.started().listed(entries), Map.of(),
-				null, null, null, Readme.sections(readme, names), used, false,
-				null, (key, name) -> null, true, Set.of(""), Set.of(), Set.of(), Set.of()), WORDS);
+				null, null, null, Readme.sections(readme, names), used, null, (key, name) -> null, true, Set.of(""), Set.of(), Set.of(), Set.of()), WORDS);
 	}
 
 	// Unsaved text whose file is gone, also with its folder, is listed
@@ -437,7 +353,7 @@ public class FolderListingTest {
 	private static FolderListing.Facts facts(Level level, Reading reading,
 			Set<String> unsaved, Set<String> outside, Set<String> gone) {
 		return new FolderListing.Facts(level, Order.BY_NAME, reading,
-				Map.of(), null, null, null, List.of(), List.of(), false, null,
+				Map.of(), null, null, null, List.of(), List.of(), null,
 				(key, name) -> null, true, Set.of(""), unsaved, outside, gone);
 	}
 
@@ -471,7 +387,7 @@ public class FolderListingTest {
 						Reading.started().listed(entries("main.frag",
 								"b.frag")), Map.of(), null, null, "main.frag",
 						Readme.sections("- [B](b.frag)", Set.of("b.frag")),
-						List.of(), false, null, (key, name) -> null, true,
+						List.of(), null, (key, name) -> null, true,
 						Set.of(""), Set.of(), Set.of(), Set.of()), WORDS);
 		assertEquals("Default shader", sections.get(0).heading());
 		assertEquals(List.of("main.frag"), names(sections.get(0)));
@@ -488,7 +404,7 @@ public class FolderListingTest {
 						Reading.started().listed(List.of(
 								new Reading.Entry("passes", true))),
 						Map.of(), null, null, "passes/main.frag", List.of(),
-						List.of(), false, null, (key, name) -> null, true,
+						List.of(), null, (key, name) -> null, true,
 						Set.of(""), Set.of(), Set.of(), Set.of()), WORDS);
 		assertEquals("Default shader", sections.get(0).heading());
 		Row row = sections.get(0).rows().get(0);
