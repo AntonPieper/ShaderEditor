@@ -614,8 +614,8 @@ public class PreparationTest {
 				.put("main.frag", lines(input("toy.frag", "a"), MAIN))
 				.put("toy.frag", lines("", TOY)));
 
-		assertEquals(List.of("ERROR main.frag:1 toy.frag defines no main, " +
-						"so it cannot be an input; include it instead",
+		assertEquals(List.of("ERROR main.frag:1 toy.frag is " +
+						"Shadertoy's form; open it to convert it",
 				String.format(PASS, "toy.frag", 2)), messages(preparation));
 	}
 
