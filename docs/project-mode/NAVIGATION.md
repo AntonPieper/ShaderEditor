@@ -270,7 +270,7 @@ The file in the editor has the selected background and is announced as selected.
 | Level | Header | List | Bar | Picture |
 | --- | --- | --- | --- | --- |
 | **The top**: the app's own storage | "ShaderEditor", no arrow | The root of the app's own storage (`files/user-files/`), listed like any folder: its folders and files, among them **Shaders** and **Examples**; then **Other places**: folders and single files opened from elsewhere, the one opened last first, each with where it is, and the heading only with something under it. 6.2.1 says what is special about the two | New; Open | `r-03`, as it was before |
-| **Shaders** (the library) | "Shaders", "23 shaders" | Every shader: thumbnail, name or date, date of last change. Before the migration these are the database shaders, afterwards the files of `ShaderEditor/Shaders`; the list is the same. Section 11 says how it looks once the shaders are files | New | `r-02` |
+| **Shaders** (the library) | "Shaders" | Every shader: thumbnail, name or date, date of last change. Before the migration these are the database shaders, afterwards the files of `ShaderEditor/Shaders`; the list is the same. Section 11 says how it looks once the shaders are files | New | `r-02` |
 | **Examples** | "Examples", lock, "Read-only" | The examples' folder, listed like any folder; its `README.md` gives the four sections of EXAMPLES 2, each example with its line, then Shared files (`lib`, `textures`) and the README. Names with their ending; `Ink`, `Bloom` and `Game of Life` are folders with their pictures | New shader | `r-01` |
 | **A folder's root** | its name; where it is | Running or Last opened; All files | New | `r-04`, `r-29` |
 | **A folder inside** | the path from the root, last part bold, shortened at the start | the same | New | `r-06`, `r-07` |
@@ -279,7 +279,7 @@ The file in the editor has the selected background and is announced as selected.
 
 The drawer is a file browser on every level, and the top is no exception: it is the root level of an ordinary project, the one over the app's own storage. New, the order, a README, the unsaved text listed first, rotation and reading again work there as in any folder, and by the same code. Two of its rows lead into another project instead of a folder of this one (`FolderListing.Facts.mounts`):
 
-- **Shaders**, in place of the entry of that name: the library (section 11). Its line is the number of shaders, or "Moving shaders into files…" while they move. Its menu has only New file here, which makes the file in the library; it is never renamed, moved or deleted.
+- **Shaders**, in place of the entry of that name: the library (section 11). It has no second line, only "Moving shaders into files…" while they move: a number of shaders could not be found again among the folders inside. Its menu has only New file here, which makes the file in the library; it is never renamed, moved or deleted.
 - **Examples**, sorted among the folders like one of them: the examples that come with the app, an ordinary folder that is read-only. Its line is "Built in · 24 examples", it has the lock and no menu. No time of change is known of it, so "Last changed first" puts it last among the folders.
 
 A folder of the user's named `Examples` stands beside the built-in one, which comes first. The user's has the time it was changed as its line, and its menu. Each has a key of its own: the built-in row's key is no possible file name, and its level is the examples' own project, while the user's is the folder `Examples` of the storage. So a tap, the path at the top, the selected row and a rotation never take one for the other.
@@ -643,7 +643,7 @@ Where project mode is on, the shaders of the database have moved into the librar
 
 ### 11.1 Where the library sits
 
-- **The library is a folder of the top** (6.2.1): its row **Shaders** stands among the others of the app's own storage, with the number of shaders as its second line. It is never listed under Other places: removing it from a list would mean nothing.
+- **The library is a folder of the top** (6.2.1): its row **Shaders** stands among the others of the app's own storage, its name alone. It is never listed under Other places: removing it from a list would mean nothing.
 - **The drawer opens where the file in the editor is** (6.3), and every shader is a file of the library now, so the library's root is where it opens nearly always: it is the home level in practice without being a level of its own. A folder the user opened from elsewhere is under Other places, one level up from the library.
 - **The library's root is listed like any folder** (6.4): folders first, then files, in the order the drawer menu chooses, last changed first by default. Its folders `textures/` and `presets/` are shown like any folder: they are the user's files, and hiding them would make the store a special case. A file has its preview picture (40 dp) where it has one; a file without one shows the empty frame of its picture until it has run once. Marks as in 6.1, among them the wallpaper mark on the file the wallpaper shows.
 - **A row's name is the file's name** (D9): `Plasma.frag`, `Untitled 2.frag`. Long names are cut at the end with "…"; the extension is part of the name and is cut with it.

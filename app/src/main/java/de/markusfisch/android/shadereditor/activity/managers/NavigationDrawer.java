@@ -831,11 +831,6 @@ public class NavigationDrawer implements ShaderList {
 		try {
 			executor.execute(() -> {
 				List<ProjectSessions.Recent> places = projects.places();
-				// Every place is counted by one rule: the shaders of its
-				// root and its folders with a main.frag.
-				int shaders = library != null
-						? shaderCount(library)
-						: -1;
 				// Each place shows the picture of what runs there.
 				Map<String, byte[]> pictures = new HashMap<>();
 				List<String> keys = new ArrayList<>();
@@ -858,7 +853,7 @@ public class NavigationDrawer implements ShaderList {
 						: -1;
 				handler.post(() -> {
 					storageRoot.setPlaces(places);
-					storageRoot.setLibrary(library, shaders);
+					storageRoot.setLibrary(library);
 					storageRoot.setExamples(examples, exampleShaders);
 					storageRoot.setPictures(pictures);
 					if (browser.isTop()) {
