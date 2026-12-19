@@ -110,15 +110,11 @@ public class ClosingIndentTest {
 	}
 
 	@Test
-	public void aBraceWithNoOpenerLooksAtEveryLineAndChangesNothing() {
-		StringBuilder text = new StringBuilder();
-		for (int i = 0; i < 5000; ++i) {
-			text.append("\tfloat v").append(i).append(" = f(a, b) * { 0 };\n");
-		}
-		// Every line holds an opener and a closer; none is left open.
-		Document document = document(text + "\t|", GlslSyntax.INSTANCE);
-		type(document, "}");
-		assertTrue(document.text().toString().endsWith("\t}"));
+	public void theOpenerIsSearchedNoFurtherThanABlockIsLong() {
+		String block = "a;\n".repeat(AutoIndent.BLOCK - 1);
+		assertEquals("{\n" + block + "}|", typed("{\n" + block + "\t|", "}"));
+		assertEquals("{\n" + block + "a;\n\t}|",
+				typed("{\n" + block + "a;\n\t|", "}"));
 	}
 
 	private static String typed(String state, String chars) {

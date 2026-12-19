@@ -8,6 +8,9 @@ import de.markusfisch.android.shadereditor.syntax.Style;
 // comment inside a commented line, and one more level after a character that
 // opens one, for C '{', an operator or a parenthesis.
 public final class AutoIndent {
+	// The lines of the longest block a typed closer finds the start of.
+	static final int BLOCK = 400;
+
 	private AutoIndent() {
 	}
 
@@ -29,9 +32,10 @@ public final class AutoIndent {
 	// The change that gives the closer typed at offset at, the first thing
 	// in its line, the indent of the line its opener stands in, or null:
 	// the indent is right, the character closes nothing, or it or the
-	// opener is in a comment or a string. The opener is searched upwards
-	// and only the lines that hold one of the pair are lexed, so it costs
-	// what lies between the two; with none, all the lines above.
+	// opener is in a comment or a string. The opener is searched upwards,
+	// no further than BLOCK lines, so that a key costs the same in any
+	// length of text, and only the lines that hold one of the pair are
+	// lexed.
 	public static Change closingIndent(Text text, int at, LineStyles styles) {
 		String blocks = styles.syntax().indentation().blocks();
 		int line = text.lineOf(at);
@@ -46,7 +50,7 @@ public final class AutoIndent {
 		char open = blocks.charAt(pair - 1);
 		char close = blocks.charAt(pair);
 		int depth = 0;
-		for (int n = line; n-- > 0; ) {
+		for (int n = line, last = Math.max(0, line - BLOCK); n-- > last; ) {
 			String t = text.line(n);
 			if (t.indexOf(open) < 0 && t.indexOf(close) < 0) {
 				continue;
