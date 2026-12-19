@@ -1,13 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-	xmlns:tools="http://schemas.android.com/tools">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 	<application>
-		<!-- Google Play Protect blocks an app downloaded with a browser
-			that declares a notification listener, and this build is
-			downloaded: see SystemSources.Notifications. -->
-		<service
-			android:name=".service.NotificationService"
-			tools:node="remove"/>
 		<!-- A shader from ShaderToy as JSON, which becomes a folder of
 			the library: files are shaders only where project mode is
 			on. What the file is, is told from its content. -->
