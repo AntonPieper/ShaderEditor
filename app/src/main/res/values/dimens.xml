@@ -50,6 +50,8 @@
 	<dimen name="se_tap_target">48dp</dimen>
 	<!-- Keys above the keyboard, where a 48 dp row would cost a line of code -->
 	<dimen name="se_key_height">44dp</dimen>
+	<!-- The narrowest a key of the strip is: a letter key on a 360 dp phone. -->
+	<dimen name="se_key_min_width">36dp</dimen>
 	<dimen name="se_icon">24dp</dimen>
 	<dimen name="se_mark">18dp</dimen>
 	<dimen name="se_thumbnail">40dp</dimen>

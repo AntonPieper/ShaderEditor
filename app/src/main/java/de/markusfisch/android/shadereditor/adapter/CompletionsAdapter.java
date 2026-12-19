@@ -50,6 +50,8 @@ public class CompletionsAdapter extends ListAdapter<String, CompletionsAdapter.V
 	private final boolean saysInsert;
 
 	private int position = 0;
+	// How wide a key is, in pixels; 0 leaves it to its style.
+	private int keyWidth = 0;
 
 	public CompletionsAdapter(OnInsertListener onInsertListener,
 			LookUp lookUp, boolean saysInsert) {
@@ -71,6 +73,20 @@ public class CompletionsAdapter extends ListAdapter<String, CompletionsAdapter.V
 	public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
 		String item = getItem(position);
 		holder.update(item);
+	}
+
+	/** Set how wide the keys are, which the words do not follow. */
+	public void setKeyWidth(int width) {
+		if (keyWidth != width) {
+			keyWidth = width;
+			notifyItemRangeChanged(0, getItemCount());
+		}
+	}
+
+	/** Whether item is a key, Tab or a symbol, and no word. */
+	private static boolean isKey(@NonNull String item) {
+		return TAB.equals(item) || item.length() == 1 &&
+				!Character.isJavaIdentifierPart(item.charAt(0));
 	}
 
 	public void submitCompletions(@NonNull List<String> completions, int position) {
@@ -121,10 +137,21 @@ public class CompletionsAdapter extends ListAdapter<String, CompletionsAdapter.V
 			this.item = item;
 			boolean tab = TAB.equals(item);
 			if (btn instanceof MaterialButton key) {
-				// The same cell as the other keys: 44 dp, the icon in the
-				// row's text colour.
+				// The same cell as the other keys, the icon in the row's
+				// text colour. A key of the width set has its symbol in
+				// the middle and gives its side padding away before the
+				// symbol is cut.
 				key.setIconResource(tab ? R.drawable.ic_keyboard_tab : 0);
-				int side = tab ? tabPadding : padding;
+				boolean fixed = keyWidth > 0 && isKey(item);
+				ViewGroup.LayoutParams params = key.getLayoutParams();
+				int width = fixed
+						? keyWidth
+						: ViewGroup.LayoutParams.WRAP_CONTENT;
+				if (params != null && params.width != width) {
+					params.width = width;
+					key.setLayoutParams(params);
+				}
+				int side = fixed ? 0 : tab ? tabPadding : padding;
 				key.setPaddingRelative(side, key.getPaddingTop(), side,
 						key.getPaddingBottom());
 			}
@@ -176,9 +203,7 @@ public class CompletionsAdapter extends ListAdapter<String, CompletionsAdapter.V
 
 		private int prefixLength() {
 			// A key among words repeats nothing of the word typed.
-			boolean key = item.length() == 1 &&
-					!Character.isJavaIdentifierPart(item.charAt(0));
-			return key ? 0 : Math.min(position, item.length());
+			return isKey(item) ? 0 : Math.min(position, item.length());
 		}
 	}
 }
