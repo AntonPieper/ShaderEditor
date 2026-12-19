@@ -50,7 +50,10 @@ final class DecodedImages implements TextureHandOver.Recyclable {
 				if (image != null) {
 					images.put(path, image);
 				}
-			} catch (OutOfMemoryError | RuntimeException e) {
+			} catch (OutOfMemoryError e) {
+				problems.put(path, "Cannot decode " + path + ", it does " +
+						"not fit into memory");
+			} catch (RuntimeException e) {
 				problems.put(path, "Cannot decode " + path + ": " + e);
 			}
 		}
