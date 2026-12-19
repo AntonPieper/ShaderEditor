@@ -13,6 +13,7 @@ import android.widget.ListView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
@@ -20,13 +21,27 @@ import java.util.concurrent.Executors;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.activity.AddUniformActivity;
+import de.markusfisch.android.shadereditor.activity.managers.ImageFaces;
 import de.markusfisch.android.shadereditor.adapter.TextureAdapter;
 import de.markusfisch.android.shadereditor.database.DataRecords;
 import de.markusfisch.android.shadereditor.database.DataSource;
 import de.markusfisch.android.shadereditor.database.Database;
+import de.markusfisch.android.shadereditor.editor.InsertTexture;
+import de.markusfisch.android.shadereditor.editor.ShaderInputs;
+import de.markusfisch.android.shadereditor.navigation.Finding;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
 
+/**
+ * The textures of the app and, for a file of a folder, the pictures
+ * beside and below it before them, the nearest first. A picture is
+ * wanted from {@link ImageFaces} as its row binds.
+ */
 public class UniformSampler2dPageFragment extends AddUniformPageFragment {
 	protected String searchQuery;
+	private final List<ProjectPath> found = new ArrayList<>();
+	private final List<ProjectPath> listed = new ArrayList<>();
+	private FolderInputs folder;
+	private ImageFaces faces;
 
 	private int loadGeneration;
 	private ListView listView;
@@ -56,6 +71,10 @@ public class UniformSampler2dPageFragment extends AddUniformPageFragment {
 		texturesAdapter = new TextureAdapter(requireActivity());
 		listView.setAdapter(texturesAdapter);
 		initListView(view);
+		if (listsFolder() && FolderInputs.of(
+				requireActivity().getIntent())) {
+			openFolder();
+		}
 
 		return view;
 	}
@@ -73,6 +92,16 @@ public class UniformSampler2dPageFragment extends AddUniformPageFragment {
 	@Override
 	public void onDestroyView() {
 		super.onDestroyView();
+		if (folder != null) {
+			folder.close();
+			folder = null;
+		}
+		if (faces != null) {
+			faces.destroy();
+			faces = null;
+		}
+		found.clear();
+		listed.clear();
 		if (texturesAdapter != null) {
 			texturesAdapter.setData(null);
 			texturesAdapter = null;
@@ -80,6 +109,108 @@ public class UniformSampler2dPageFragment extends AddUniformPageFragment {
 		listView = null;
 		progressBar = null;
 		noTexturesMessage = null;
+	}
+
+	/** Whether the pictures of the folder are listed: not for cubes. */
+	protected boolean listsFolder() {
+		return true;
+	}
+
+	// The pictures below the file edited, as rows before the textures.
+	private void openFolder() {
+		folder = new FolderInputs(requireContext(),
+				requireActivity().getIntent());
+		FolderInputs inputs = folder;
+		faces = new ImageFaces(requireContext(), inputs.sessions());
+		texturesAdapter.setFolder(new TextureAdapter.Folder() {
+			@Override
+			public int count() {
+				return listed.size();
+			}
+
+			@Override
+			public TextureAdapter.Picture picture(int index) {
+				return row(listed.get(index), inputs);
+			}
+		});
+		// A row that goes wants its face no more.
+		listView.setRecyclerListener(view -> {
+			String id = texturesAdapter.pictureOf(view);
+			if (id != null) {
+				faces.unwant(id);
+			}
+		});
+		inputs.open(ShaderInputs::picturesAmong,
+				new FolderInputs.Listener() {
+					@Override
+					public void onFound(@NonNull List<ProjectPath> files) {
+						found.addAll(files);
+						filter();
+					}
+
+					@Override
+					public void onNone(@NonNull String why) {
+						// The textures of the app are there to choose.
+					}
+				});
+	}
+
+	// Named as the code will say it; its face is wanted where it shows.
+	@NonNull
+	private TextureAdapter.Picture row(@NonNull ProjectPath path,
+			@NonNull FolderInputs inputs) {
+		String id = path.toString();
+		ImageFaces.Small face = faces.get(id);
+		if (face == null && inputs.project() != null) {
+			faces.want(id, inputs.project(), path, () -> changed(path));
+		}
+		boolean read = inputs.already().contains(path);
+		return new TextureAdapter.Picture(id, InsertTexture.relative(
+				inputs.edited().toString(), id), face,
+				read ? getString(R.string.inputs_reads_already,
+						inputs.edited().getFileName()) : null);
+	}
+
+	// Its face came: only its own row is bound again.
+	private void changed(@NonNull ProjectPath path) {
+		if (listView == null) {
+			return;
+		}
+		int at = listed.indexOf(path);
+		View row = listView.getChildAt(at - listView.getFirstVisiblePosition());
+		if (at > -1 && row != null) {
+			texturesAdapter.getView(at, row, listView);
+		}
+	}
+
+	// The pictures whose path holds what is searched.
+	private void filter() {
+		listed.clear();
+		FolderInputs inputs = folder;
+		for (ProjectPath path : found) {
+			if (searchQuery == null || Finding.at(InsertTexture.relative(
+					inputs.edited().toString(), path.toString()),
+					searchQuery) > -1) {
+				listed.add(path);
+			}
+		}
+		texturesAdapter.notifyDataSetChanged();
+	}
+
+	// The two lines, as Insert as texture adds them.
+	private void insert(@NonNull ProjectPath path) {
+		FolderInputs inputs = folder;
+		if (inputs.already().contains(path)) {
+			return;
+		}
+		InsertTexture.Lines lines = InsertTexture.of(inputs.text(),
+				inputs.edited().toString(), path.toString());
+		if (requireActivity() instanceof AddUniformActivity activity) {
+			activity.answer(new Intent().putExtra(
+					AddUniformActivity.STATEMENT, lines.statement())
+					.putExtra(AddUniformActivity.SAMPLER, lines.name()));
+			activity.finish();
+		}
 	}
 
 	public void setSamplerType(String type) {
@@ -148,14 +279,22 @@ public class UniformSampler2dPageFragment extends AddUniformPageFragment {
 
 	private void initListView(@NonNull View view) {
 		listView.setEmptyView(view.findViewById(R.id.no_textures));
-		listView.setOnItemClickListener(
-				(parent, view1, position, id) -> showTexture(id));
+		listView.setOnItemClickListener((parent, view1, position, id) -> {
+			if (position < texturesAdapter.pictures()) {
+				insert(listed.get(position));
+			} else {
+				showTexture(id);
+			}
+		});
 	}
 
 	protected void onSearch(@Nullable String query) {
 		searchQuery = query == null
 				? null
 				: query.toLowerCase(Locale.getDefault());
+		if (folder != null) {
+			filter();
+		}
 
 		progressBar.setVisibility(View.VISIBLE);
 		noTexturesMessage.setVisibility(View.GONE);

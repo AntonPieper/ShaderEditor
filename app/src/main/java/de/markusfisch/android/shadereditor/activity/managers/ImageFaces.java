@@ -49,9 +49,9 @@ import de.markusfisch.android.shadereditor.project.SafProjectFiles;
  * save on, and only while it is wanted. Faces are kept in memory only,
  * up to about {@link #KEPT} bytes. Call it on the main thread.
  */
-final class ImageFaces {
+public final class ImageFaces {
 	/** An image's face, its format and its size in pixels. */
-	record Small(@NonNull Bitmap bitmap, @NonNull String format, int width,
+	public record Small(@NonNull Bitmap bitmap, @NonNull String format, int width,
 			int height) {
 	}
 
@@ -93,7 +93,7 @@ final class ImageFaces {
 	private final int longest;
 	private final long pixels;
 
-	ImageFaces(@NonNull Context context, @NonNull ProjectSessions sessions) {
+	public ImageFaces(@NonNull Context context, @NonNull ProjectSessions sessions) {
 		resolver = context.getContentResolver();
 		this.sessions = sessions;
 		DisplayMetrics metrics = context.getResources().getDisplayMetrics();
@@ -108,7 +108,7 @@ final class ImageFaces {
 
 	/** The image id read small, or null while it is not. */
 	@Nullable
-	Small get(@NonNull String id) {
+	public Small get(@NonNull String id) {
 		return kept.get(id);
 	}
 
@@ -116,7 +116,7 @@ final class ImageFaces {
 	 * Read the image id, the file at path of project, small; ready is
 	 * called when it is, unless it was no longer wanted by then.
 	 */
-	void want(@NonNull String id, @NonNull OpenProject project,
+	public void want(@NonNull String id, @NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull Runnable ready) {
 		if (kept.get(id) != null || unreadable.contains(id) ||
 				reader.asked(id)) {
@@ -135,7 +135,7 @@ final class ImageFaces {
 	}
 
 	/** The row of image id is not shown anymore. */
-	void unwant(@NonNull String id) {
+	public void unwant(@NonNull String id) {
 		reader.cancel(id);
 	}
 
@@ -158,11 +158,11 @@ final class ImageFaces {
 	 * Nothing asked for is wanted anymore: the level was left or the
 	 * drawer closed. What is under way is let go.
 	 */
-	void stop() {
+	public void stop() {
 		reader.cancelAll();
 	}
 
-	void destroy() {
+	public void destroy() {
 		reader.destroy();
 	}
 

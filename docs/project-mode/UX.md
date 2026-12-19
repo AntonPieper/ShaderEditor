@@ -47,7 +47,7 @@ A single-file open has its selected file as the running shader. A file can run w
 
 | Action | Normal flow |
 | --- | --- |
-| Add texture | Pick image/library item; insert generated annotation and uniform; return to code |
+| Add texture | Pick image/library item (for a file of a folder the page Textures lists the folder's pictures first); insert generated annotation and uniform; return to code |
 | Add shader input | Select a shader from the open folder or create one; insert input; return to code |
 | Add include | Select/create a source file, or pick a bundled library file, which is copied to `lib/` at the project root (an existing file is reused, never overwritten); insert its relative include |
 | Change sampling | Edit optional settings beside the input or in its contextual properties |

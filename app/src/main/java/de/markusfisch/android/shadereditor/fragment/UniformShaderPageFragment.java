@@ -21,12 +21,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.activity.AddUniformActivity;
 import de.markusfisch.android.shadereditor.adapter.NavigationAdapter;
-import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
 import de.markusfisch.android.shadereditor.editor.ShaderInputs;
 import de.markusfisch.android.shadereditor.graphics.OldPlaceholder;
@@ -36,12 +34,8 @@ import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Notice;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.Tap;
-import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.Previews;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
-import de.markusfisch.android.shadereditor.project.ProjectStore;
-import de.markusfisch.android.shadereditor.project.Projects;
-import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 
 /**
  * The shaders beside and below the file edited, which it can read as a
@@ -50,9 +44,6 @@ import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
  */
 public class UniformShaderPageFragment extends AddUniformPageFragment
 		implements NavigationAdapter.Listener {
-	// As Go to file: more names fill a small heap.
-	private static final int MOST = 50_000;
-
 	// What is read of a file: its picture, and whether it reads edited.
 	private record Look(@Nullable byte[] png, boolean reads) {
 	}
@@ -64,9 +55,8 @@ public class UniformShaderPageFragment extends AddUniformPageFragment
 	// The files of the rows on screen.
 	private final Map<RecyclerView.ViewHolder, ProjectPath> bound =
 			new HashMap<>();
-	// Those of the view there is.
-	private ExecutorService walk;
-	private ExecutorService reader;
+	// Of the view there is.
+	private FolderInputs folder;
 	private NavigationAdapter adapter;
 	private TextView message;
 	private boolean reading;
@@ -74,12 +64,6 @@ public class UniformShaderPageFragment extends AddUniformPageFragment
 	// Why nothing is listed, once that is known.
 	@Nullable
 	private String none;
-	private Projects projects;
-	private String key;
-	private ProjectPath edited;
-	private String text;
-	private Set<ProjectPath> already;
-	private ShaderInputs inputs;
 
 	@Override
 	public View onCreateView(
@@ -112,35 +96,28 @@ public class UniformShaderPageFragment extends AddUniformPageFragment
 		list.setItemAnimator(null);
 		list.setAdapter(adapter);
 
-		Intent intent = requireActivity().getIntent();
-		key = intent.getStringExtra(AddUniformActivity.PROJECT);
-		edited = ProjectPath.parse(intent.getStringExtra(
-				AddUniformActivity.FILE)).value();
-		projects = new Projects(requireContext());
-		ExecutorService walk = Executors.newSingleThreadExecutor();
-		this.walk = walk;
-		reader = Executors.newSingleThreadExecutor();
-		// The screen below has it open, and closes it.
-		projects.look(key, opened -> {
-			OpenProject project = opened.project();
-			if (project != null && !walk.isShutdown()) {
-				project.load(edited, ProjectStore.UNKNOWN, problem -> {
-					if (!walk.isShutdown()) {
-						list(project);
+		folder = new FolderInputs(requireContext(),
+				requireActivity().getIntent());
+		folder.open(listed -> ShaderInputs.among(listed, folder.edited()),
+				new FolderInputs.Listener() {
+					@Override
+					public void onFound(@NonNull List<ProjectPath> files) {
+						found.addAll(files);
+						show(files);
+					}
+
+					@Override
+					public void onNone(@NonNull String why) {
+						say(why);
 					}
 				});
-			} else if (!walk.isShutdown()) {
-				say(getString(R.string.inputs_unread));
-			}
-		});
 		return view;
 	}
 
 	@Override
 	public void onDestroyView() {
 		super.onDestroyView();
-		walk.shutdownNow();
-		reader.shutdownNow();
+		folder.close();
 		found.clear();
 		items.clear();
 		looks.clear();
@@ -154,60 +131,6 @@ public class UniformShaderPageFragment extends AddUniformPageFragment
 		this.query = query != null ? query : "";
 		items.clear();
 		show(found);
-	}
-
-	private void list(@NonNull OpenProject project) {
-		Document document = project.document(edited);
-		if (document == null) {
-			say(getString(R.string.inputs_unread));
-			return;
-		}
-		text = document.text().toString();
-		String name = edited.getFileName();
-		if (!InsertTexture.Target.of(project, edited, text).isShader()) {
-			say(getString(R.string.inputs_not_shader, name));
-			return;
-		} else if (project.isSingleFile()) {
-			say(getString(R.string.inputs_single_file, name));
-			return;
-		}
-		already = InsertTexture.inputs(text, edited, false);
-		inputs = ShaderInputs.of(project);
-		ProjectPath folder = ShaderInputs.folder(edited);
-		String in = folder != null
-				? folder.getFileName()
-				: project.name() != null
-				? project.name()
-				: UserFilesProvider.TITLE;
-		ExecutorService walk = this.walk;
-		walk.execute(() -> {
-			int[] read = {0};
-			boolean[] unread = {false};
-			project.walk(folder, listed -> {
-				List<ProjectPath> shaders = ShaderInputs.among(
-						listed.items(), edited);
-				post(walk, () -> {
-					found.addAll(shaders);
-					show(shaders);
-				});
-				unread[0] |= listed.problem() != null;
-				read[0] += listed.items().size();
-				return read[0] < MOST && !walk.isShutdown();
-			});
-			post(walk, () -> say(unread[0]
-					? getString(R.string.inputs_unread)
-					: getString(R.string.inputs_none, in)));
-		});
-	}
-
-	// While the view that executor reads for is there.
-	private void post(@NonNull ExecutorService executor,
-			@NonNull Runnable task) {
-		handler.post(() -> {
-			if (!executor.isShutdown()) {
-				task.run();
-			}
-		});
 	}
 
 	// Seen while nothing is listed.
@@ -239,7 +162,7 @@ public class UniformShaderPageFragment extends AddUniformPageFragment
 		Look look = looks.get(path);
 		Row.Picture face = Face.of(Row.Kind.SHADER, path.getFileName(),
 				look != null ? look.png() : null);
-		boolean read = already.contains(path);
+		boolean read = folder.already().contains(path);
 		int says = read
 				? R.string.inputs_reads_already
 				: look != null && look.reads()
@@ -247,8 +170,9 @@ public class UniformShaderPageFragment extends AddUniformPageFragment
 				: 0;
 		return new Item(null, new Row(path.toString(), Row.Kind.SHADER,
 				read ? face.dimmed() : face, InsertTexture.relative(
-						edited.toString(), path.toString()),
-				says != 0 ? getString(says, edited.getFileName()) : null, 0,
+						folder.edited().toString(), path.toString()),
+				says != 0 ? getString(says, folder.edited().getFileName())
+						: null, 0,
 				null, Set.of(), Set.of()), false, Set.of(),
 				read ? Tap.NOTHING : Tap.OPEN);
 	}
@@ -268,16 +192,16 @@ public class UniformShaderPageFragment extends AddUniformPageFragment
 			}
 			reading = true;
 			Context context = requireContext().getApplicationContext();
-			ExecutorService reader = this.reader;
+			ExecutorService reader = folder.reader();
 			reader.execute(() -> {
-				Previews previews = projects.previews(key);
+				Previews previews = folder.previews();
 				Previews.Picture kept = previews != null
 						? previews.get(path)
 						: null;
 				Look look = new Look(kept != null
 						? OldPlaceholder.real(context, kept.png())
-						: null, inputs.reads(path, edited));
-				post(reader, () -> {
+						: null, folder.inputs().reads(path, folder.edited()));
+				folder.post(reader, () -> {
 					reading = false;
 					looks.put(path, look);
 					for (var row : bound.entrySet()) {
@@ -296,12 +220,12 @@ public class UniformShaderPageFragment extends AddUniformPageFragment
 	@Override
 	public void onTap(@NonNull Item item) {
 		ProjectPath path = path(item);
-		ExecutorService reader = this.reader;
+		ExecutorService reader = folder.reader();
 		reader.execute(() -> {
-			boolean previous = inputs.reads(path, edited);
-			post(reader, () -> {
-				InsertTexture.Lines lines = InsertTexture.of(text,
-						edited.toString(), path.toString(), previous);
+			boolean previous = folder.inputs().reads(path, folder.edited());
+			folder.post(reader, () -> {
+				InsertTexture.Lines lines = InsertTexture.of(folder.text(),
+						folder.edited().toString(), path.toString(), previous);
 				((AddUniformActivity) requireActivity()).answer(
 						new Intent().putExtra(AddUniformActivity.STATEMENT,
 								lines.statement()).putExtra(
