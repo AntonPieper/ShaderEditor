@@ -319,10 +319,12 @@ public final class Projects {
 	 * Save a copy of paths of project, a read-only folder, in the library,
 	 * where {@link Library#places} says, with the text each has now; a file
 	 * the library has already is used as it is. A copy that fails halfway
-	 * is removed again. To show it, as for {@link #newShader}.
+	 * is removed again. To show it, as for {@link #newShader}; the copy of
+	 * shown, the file in the editor, when it was copied, else that of entry.
 	 */
 	public void saveCopy(OpenProject project, ProjectPath entry,
-			Collection<ProjectPath> paths, Callback<Library.Copied> done) {
+			ProjectPath shown, Collection<ProjectPath> paths,
+			Callback<Library.Copied> done) {
 		QUEUE.execute(() -> {
 			Library library = library();
 			Map<ProjectPath, ProjectPath> places = guarded(() ->
@@ -348,7 +350,9 @@ public final class Projects {
 						}
 					}
 					if (failed == null) {
-						done.done(new Library.Copied(places.get(entry),
+						done.done(new Library.Copied(
+								places.containsKey(shown) ? places.get(shown)
+										: places.get(entry),
 								copy.copied(), copy.kept(), null));
 						return;
 					}

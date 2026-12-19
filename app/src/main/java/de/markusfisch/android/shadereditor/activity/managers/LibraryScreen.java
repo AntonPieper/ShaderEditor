@@ -1482,7 +1482,12 @@ public final class LibraryScreen implements ShaderScreen {
 				if (!paths.contains(file.getPath())) {
 					paths.add(file.getPath());
 				}
-				libraryAdd.saveCopy(project, paths.get(0), paths);
+				Document document = project.document(file.getPath());
+				if (document != null) {
+					libraryAdd.saveCopy(project, paths.get(0), file.getPath(),
+							paths, document.selection(),
+							editorFragment.getDocumentState());
+				}
 			}
 		};
 	}

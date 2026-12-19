@@ -723,6 +723,24 @@ public final class OpenProject {
 		}
 	}
 
+	/**
+	 * Load path, a copy of a file shown before, and give it the selection
+	 * and the editor state that file had, as a file opened again comes back
+	 * where it was; done after.
+	 */
+	public void takePlace(ProjectPath path, Document.Selection selection,
+			Object state, Runnable done) {
+		load(path, ProjectStore.UNKNOWN, problem -> {
+			Document document = problem == null ? document(path) : null;
+			if (document != null && selection.end() <=
+					document.text().length()) {
+				document.select(selection.anchor(), selection.head());
+				setEditorState(path, state);
+			}
+			done.run();
+		});
+	}
+
 	// After opening, the file shown last.
 	public ProjectPath shown() {
 		return shown;

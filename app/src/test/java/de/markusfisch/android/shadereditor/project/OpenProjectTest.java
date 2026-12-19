@@ -5224,6 +5224,22 @@ public class OpenProjectTest {
 				done));
 	}
 
+	@Test
+	public void aCopyOpensWhereTheFileWasInTheEditor() throws IOException {
+		OpenProject opened = open();
+		write("copy.glsl", "#ifdef A\nvoid main() {}\n#endif\n");
+		Object scrolled = new int[]{0, 120};
+
+		opened.takePlace(path("copy.glsl"), new Document.Selection(12, 12),
+				scrolled, () -> {
+				});
+		settle();
+
+		Document copy = opened.document(path("copy.glsl"));
+		assertEquals(new Document.Selection(12, 12), copy.selection());
+		assertSame(scrolled, opened.editorState(path("copy.glsl")));
+	}
+
 	private Document document(OpenProject project, String path) {
 		assertNull(load(project, path));
 		return project.document(path(path));

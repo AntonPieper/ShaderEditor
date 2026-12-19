@@ -118,14 +118,17 @@ public final class LibraryAdd {
 
 	/**
 	 * Save a copy of paths of project, a read-only folder, in the
-	 * library, where entry is the file to show; see
-	 * {@link Projects#saveCopy}. The unsaved text of a file that went
+	 * library, where entry places the copy and shown, the file in the
+	 * editor, is the one to show, with the selection and editor state
+	 * that file had; see {@link Projects#saveCopy}. The unsaved text of a file that went
 	 * into the copy goes with it: that file is read from storage again,
 	 * unless it was edited since. Files the library has already with
 	 * other bytes are named. While a copy is made, another is not.
 	 */
 	public void saveCopy(@NonNull OpenProject project,
-			@NonNull ProjectPath entry, @NonNull List<ProjectPath> paths) {
+			@NonNull ProjectPath entry, @NonNull ProjectPath shown,
+			@NonNull List<ProjectPath> paths,
+			@NonNull Document.Selection selection, @Nullable Object state) {
 		if (copying) {
 			return;
 		}
@@ -138,7 +141,7 @@ public final class LibraryAdd {
 				revisions.put(path, document.revision());
 			}
 		}
-		projects.saveCopy(project, entry, paths, made -> {
+		projects.saveCopy(project, entry, shown, paths, made -> {
 			copying = false;
 			--asking;
 			if (made.path() == null) {
@@ -156,10 +159,21 @@ public final class LibraryAdd {
 					});
 				}
 			}
-			added(made.path());
-			if (!made.kept().isEmpty()) {
-				kept(made.kept());
-			}
+			projects.openLibrary(opened -> {
+				OpenProject library = opened.project();
+				Runnable then = () -> {
+					added(made.path());
+					if (!made.kept().isEmpty()) {
+						kept(made.kept());
+					}
+				};
+				if (library != null) {
+					library.refresh(reread -> library.takePlace(made.path(),
+							selection, state, then));
+				} else {
+					then.run();
+				}
+			});
 		});
 	}
 
