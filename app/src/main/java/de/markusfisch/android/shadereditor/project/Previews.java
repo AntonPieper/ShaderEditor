@@ -23,7 +23,7 @@ import java.util.List;
  * them. A picture names its path, so that the pictures of a renamed
  * or deleted folder are found, and none is shown for another file.
  */
-public final class Previews {
+public final class Previews implements PictureStore.Follower {
 	/** A picture and the revision of the content it shows. */
 	public record Picture(byte[] png, String revision) {
 	}
@@ -64,7 +64,7 @@ public final class Previews {
 
 	/** The pictures in the folder of a store, as one of its followers. */
 	static PictureStore.Follower follower(File folder, StateFile.Gate gate) {
-		return new Previews(new File(folder, "previews"), null, gate)::follow;
+		return new Previews(new File(folder, "previews"), null, gate);
 	}
 
 	/** The pictures of store, as they are kept under its noted moves. */
@@ -143,7 +143,8 @@ public final class Previews {
 	 * and the picture of every file under it, is kept for where the
 	 * file is now, or removed. Return whether none is left behind.
 	 */
-	boolean follow(Journal.Move move) {
+	@Override
+	public boolean follow(Journal.Move move) {
 		if (!folder.exists()) {
 			return true;
 		} else if (!gate.open()) {
@@ -178,6 +179,16 @@ public final class Previews {
 			}
 		}
 		return followed;
+	}
+
+	@Override
+	public Runnable keep(ProjectPath path) {
+		Picture picture = get(path);
+		return () -> {
+			if (picture != null) {
+				put(path, picture.revision(), picture.png());
+			}
+		};
 	}
 
 	// The path a picture file names; null when nothing here wrote it.

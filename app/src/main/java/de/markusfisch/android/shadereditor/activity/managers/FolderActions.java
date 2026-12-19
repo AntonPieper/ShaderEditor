@@ -42,18 +42,27 @@ final class FolderActions {
 		/** The folder that holds path changed. */
 		void changed(@NonNull String key, @NonNull ProjectPath path);
 
-		/** Tell what failed, where it can be read over the drawer. */
-		void tell(@NonNull String message);
+		/** Show the file at path of key again, as before it was deleted. */
+		void show(@NonNull String key, @NonNull ProjectPath path);
+
+		/** Tell message over the drawer, with Undo when not null. */
+		void tell(@NonNull String message, @Nullable Runnable undo);
+
+		default void tell(@NonNull String message) {
+			tell(message, null);
+		}
 	}
 
 	private final Activity activity;
+	private final ProjectHolds holds;
 	private final Projects projects;
 	private final Host host;
 
-	FolderActions(@NonNull Activity activity, @NonNull Projects projects,
+	FolderActions(@NonNull Activity activity, @NonNull ProjectHolds holds,
 			@NonNull Host host) {
 		this.activity = activity;
-		this.projects = projects;
+		this.holds = holds;
+		projects = holds.projects();
 		this.host = host;
 	}
 
@@ -242,11 +251,50 @@ final class FolderActions {
 						? activity.getString(R.string.nav_delete_folder)
 						: null)
 				.setPositiveButton(R.string.nav_delete, (d, which) ->
-						Deleting.delete(activity, project, path, moved ->
-								answered(key, path, moved,
-										R.string.nav_cannot_delete)))
+						deleteAsked(key, project, path))
 				.setNegativeButton(android.R.string.cancel, null)
 				.show();
+	}
+
+	/** Delete the file or folder at path: the user was asked already. */
+	void deleteAsked(@NonNull String key, @NonNull OpenProject project,
+			@NonNull ProjectPath path) {
+		Deleting.delete(activity, holds, project, path, moved -> {
+			if (moved instanceof OpenProject.Deleted deleted &&
+					deleted.undo() != null) {
+				offer(R.string.nav_deleted, null, key, deleted.undo());
+			}
+			answered(key, path, moved, R.string.nav_cannot_delete);
+		});
+	}
+
+	// The message alone holds the file: once it goes, so does Undo.
+	private void offer(int message, @Nullable String reason,
+			@NonNull String key, @NonNull OpenProject.Undo undo) {
+		host.tell(activity.getString(message, undo.path().getFileName(),
+				reason), () -> putBack(key, undo));
+	}
+
+	// The project may have been closed since, with the file it showed.
+	private void putBack(@NonNull String key,
+			@NonNull OpenProject.Undo undo) {
+		holds.look(key, opened -> {
+			OpenProject project = opened.project();
+			if (project == null) {
+				offer(R.string.nav_not_put_back, opened.problem(), key, undo);
+				return;
+			}
+			project.restore(undo, moved -> {
+				if (moved instanceof OpenProject.Refused refused) {
+					offer(R.string.nav_not_put_back, refused.reason(), key,
+							undo);
+				} else if (undo.shown()) {
+					host.show(key, undo.path());
+				}
+				host.changed(key, undo.path());
+				holds.release(project);
+			});
+		});
 	}
 
 	// What the running shader would miss, said before it happens.

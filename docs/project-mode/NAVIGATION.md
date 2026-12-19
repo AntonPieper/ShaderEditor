@@ -356,6 +356,8 @@ Image sheet: `Insert as texture` · `Rename` · `Already used by %s`.
 
 Conflict (section 12): `%s was changed outside ShaderEditor and has unsaved text here` · `%s was deleted outside ShaderEditor and has unsaved text here` · `%s was deleted outside ShaderEditor` · `ShaderEditor cannot read %s anymore` · `ShaderEditor cannot read %s anymore; its unsaved text is kept here` · `Reload from file` · `Keep my edits` · `Save a copy` · `Save` · `Changed outside ShaderEditor, with unsaved text: %s`.
 
+Delete: `%s deleted` · `Undo` · `%1$s is not put back: %2$s`.
+
 Errors: `Showing the last picture that worked` · `Details`.
 
 All of them need the Russian, Ukrainian and both Chinese files (AGENTS 15); until translated they carry the English text, as EXAMPLES 7 decided for examples.
@@ -369,7 +371,7 @@ All of them need the Russian, Ukrainian and both Chinese files (AGENTS 15); unti
 | Open folder, Open file | Drawer bar, **Open** | Android's picker. What is picked in the app's own storage opens where it is (6.2.1) |
 | Run this file | Long press; toolbar menu, only when the file in the editor is not the running one and can run | Mostly replaced by the tap |
 | Set as default shader | Long press on a shader in a folder | UX 3; writes the manifest |
-| Rename, Duplicate, Delete | Long press | Delete also in the toolbar menu for the file in the editor, so that it stays three taps as today |
+| Rename, Duplicate, Delete | Long press | Delete also in the toolbar menu for the file in the editor, so that it stays three taps as today. A deleted file can be had back with Undo for ten seconds (FILES M6); until the user does something, no message that comes by itself takes the place of that one, and an error is told by the error button and its line alone |
 | Save, Save a copy, Share, Set as wallpaper | Toolbar menu | They act on what is edited and what runs |
 | Insert as texture | The image's sheet; long press on an image | UX 4's "existing project-local file in place" |
 | Remove from list | Long press on a row under Other places | UX 6: only the shortcut. If the folder has unsaved text the question says so; when its journal cannot be read at that moment, it says that there may be some |

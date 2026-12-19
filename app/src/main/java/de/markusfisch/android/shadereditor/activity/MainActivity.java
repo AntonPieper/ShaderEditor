@@ -261,6 +261,11 @@ public class MainActivity extends AppCompatActivity {
 	}
 
 	@Override
+	public void onUserInteraction() {
+		Message.letGo();
+	}
+
+	@Override
 	protected void onPause() {
 		// A dialog over the app pauses it too: tuning goes on, and the
 		// screen saves once it stops.
@@ -448,7 +453,7 @@ public class MainActivity extends AppCompatActivity {
 				// Not over the few lines of code left while the toolbar
 				// steps aside: the code marks the error, and the error
 				// button is back with the toolbar.
-				if (uiManager.areTopBarsAside()) {
+				if (uiManager.areTopBarsAside() || Message.isHeld()) {
 					return null;
 				}
 				Snackbar snackbar = Snackbar.make(mainCoordinator,

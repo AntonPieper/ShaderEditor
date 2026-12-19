@@ -293,6 +293,43 @@ public class LibraryTest {
 				library.previews().get(path("Clouds.frag")).png());
 	}
 
+	// What Undo of a deletion puts back beside the file itself, and only
+	// for that file; until then nothing is kept of it.
+	@Test
+	public void whatIsKeptOfADeletedFileComesBackWithIt()
+			throws IOException {
+		Library library = library();
+		ProjectPath sky = path("Sky.frag");
+		ProjectPath sea = path("Sea.frag");
+		assertNull(library.setQuality(sky, .5f, null));
+		assertNull(library.setQuality(sea, .25f, null));
+		assertTrue(library.settings().setFrameRateLimit(sky, 30));
+		assertTrue(library.settings().setTemplate(sky));
+		assertNull(library.setPreview(sky, "r", Pictures.png(8), null));
+		FileTexts.Kept kept = library.kept();
+
+		Runnable back = kept.keep(sky);
+		assertTrue(kept.follow(new Journal.Move(sky, null)));
+		assertEquals(1f, library.settings().quality(sky), 0f);
+		assertNull(library.settings().template());
+		assertNull(library.previews().get(sky));
+		back.run();
+
+		assertEquals(.5f, library.settings().quality(sky), 0f);
+		assertEquals(30, library.settings().frameRateLimit(sky));
+		assertEquals(sky, library.settings().template());
+		assertArrayEquals(Pictures.png(8), library.previews().get(sky).png());
+		assertEquals("r", library.previews().get(sky).revision());
+		assertEquals(.25f, library.settings().quality(sea), 0f);
+
+		// A template chosen since stays.
+		back = kept.keep(sky);
+		assertTrue(kept.follow(new Journal.Move(sky, null)));
+		assertTrue(library.settings().setTemplate(sea));
+		back.run();
+		assertEquals(sea, library.settings().template());
+	}
+
 	@Test
 	public void aRedoIsNotFinishedUntilWhatWasOpenFollowed()
 			throws IOException {

@@ -133,6 +133,17 @@ final class Histories {
 		}
 	}
 
+	// What putBack writes again, whatever text it is kept for, or null.
+	byte[] keep(ProjectPath path) {
+		return body(file(path));
+	}
+
+	void putBack(ProjectPath path, byte[] kept) {
+		if (kept != null) {
+			write(name(path), kept);
+		}
+	}
+
 	void remove(ProjectPath path) {
 		disk.delete(file(path));
 	}

@@ -867,6 +867,8 @@ public final class ProjectFileManager {
 					OpenProject.Deleted deleted) {
 				gone |= Moves.within(path, deleted.path().toString());
 			}
+			// Its errors and picture may be of a file that was missing.
+			stale |= event.change() instanceof OpenProject.Restored;
 		}
 		ProjectPath now = ProjectPath.parse(path).value();
 		String moved = key;

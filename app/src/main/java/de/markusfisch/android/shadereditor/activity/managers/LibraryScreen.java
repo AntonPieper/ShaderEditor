@@ -1309,6 +1309,12 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
+					public void onShowFile(@NonNull String key,
+							@NonNull ProjectPath path) {
+						files.show(key, path, false);
+					}
+
+					@Override
 					public void onOpenShader(long id) {
 						if (ShaderEditorApp.preferences.autoSave()) {
 							open.save(false);
@@ -1462,6 +1468,11 @@ public final class LibraryScreen implements ShaderScreen {
 						.setAction(R.string.duplicate_shader,
 								v -> file.saveCopy())
 						.show();
+			}
+
+			@Override
+			public void onDelete(@NonNull ProjectFile file) {
+				drawer.delete(files.key(), file.getProject(), file.getPath());
 			}
 
 			// What runs and what it reads, and the file in the editor, whose
@@ -1776,7 +1787,8 @@ public final class LibraryScreen implements ShaderScreen {
 			return true;
 		}
 		showNothing();
-		if (heldMessage == null || !heldMessage.isShownOrQueued()) {
+		if (!Message.isHeld() && (heldMessage == null ||
+				!heldMessage.isShownOrQueued())) {
 			heldMessage = Message.make(activity, activity.getString(
 							R.string.file_not_run_after_crash,
 							running.toString()),
