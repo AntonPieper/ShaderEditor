@@ -269,6 +269,18 @@ public class HostCompletionTest {
 	}
 
 	@Test
+	public void offersItAlsoWhereACommentFollowsThePath() {
+		for (String end : new String[]{" // \"soft\" blur", " /* soft */",
+				" filter=linear // soft"}) {
+			HostCompletion.Missing missing = HostCompletion.missing(
+					"#pragma se input \"blurr.frag\"" + end, INK,
+					"File not found: fx/blurr.frag", HostCompletionTest::list);
+			assertEquals(end, new Choice("Blur.frag", 18, 28, "Blur.frag", 27),
+					missing.use());
+		}
+	}
+
+	@Test
 	public void offersANearNameOnlyWhenOneIsClearlyNearest() {
 		List<Entry> entries = FOLDERS.get("fx");
 		// Case alone.
