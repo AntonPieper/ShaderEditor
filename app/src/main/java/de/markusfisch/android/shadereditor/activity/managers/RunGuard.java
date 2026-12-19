@@ -8,11 +8,13 @@ import java.util.Set;
 /**
  * Keeps a file that the app ended on from running by itself again. A
  * file is pending from the moment it is handed to the engine until its
- * first frame, or until it failed to build, which draws nothing; an app
- * that starts with a file pending ended in between, and holds that
- * file: it is shown, and runs once the user asks. A file that drew a
- * frame since the app started is not pending again, so that the app
- * being ended later, as for an update, is not taken for a crash.
+ * first frame, or until it failed to build, which draws nothing. It is
+ * stored while the engine draws, which it does only in front: left and
+ * back, a file still pending is stored again. An app that starts with a
+ * file stored ended in between, and holds that file: it is shown, and
+ * runs once the user asks. A file that drew a frame since the app
+ * started is not pending again, so that the app being ended later, as
+ * for an update, is not taken for a crash.
  */
 public final class RunGuard {
 	// Kept between starts; "" for none.
@@ -30,8 +32,13 @@ public final class RunGuard {
 
 	@NonNull
 	private final Store store;
+	// What the engine has that did not draw yet, "" for none.
 	@NonNull
 	private String pending = "";
+	// As the store has it: pending while the engine draws, else "".
+	@NonNull
+	private String stored = "";
+	private boolean draws;
 	@NonNull
 	private String held;
 	// Since the app started.
@@ -59,37 +66,43 @@ public final class RunGuard {
 	public synchronized void running(@NonNull String key,
 			@NonNull String path) {
 		String file = file(key, path);
-		if (!file.equals(pending) && !drew.contains(file)) {
-			pending = file;
-			store.setPending(file);
-		}
+		pending = drew.contains(file) ? "" : file;
+		keep();
 	}
 
 	public synchronized void ran() {
 		if (!pending.isEmpty()) {
 			drew.add(pending);
-			left();
+			none();
 		}
 	}
 
-	// It draws nothing, so it cannot end the app. Pending again when run
-	// again, as it never drew.
-	public void failed() {
-		left();
+	// The engine has no file that may draw: its build failed, or nothing
+	// or something else runs. Pending again when run again, as it never
+	// drew.
+	public synchronized void none() {
+		pending = "";
+		keep();
 	}
 
-	// It draws nothing until it is back.
-	public synchronized void left() {
-		if (!pending.isEmpty()) {
-			pending = "";
-			store.setPending("");
-		}
+	// Whether the engine draws what it has, or will once it is back.
+	public synchronized void setDraws(boolean draws) {
+		this.draws = draws;
+		keep();
 	}
 
 	public synchronized void release() {
 		if (!held.isEmpty()) {
 			held = "";
 			store.setHeld("");
+		}
+	}
+
+	private void keep() {
+		String now = draws ? pending : "";
+		if (!now.equals(stored)) {
+			stored = now;
+			store.setPending(now);
 		}
 	}
 

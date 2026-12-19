@@ -38,11 +38,18 @@ public class RunGuardTest {
 
 	private final Kept kept = new Kept();
 
+	@NonNull
+	private RunGuard inFront() {
+		RunGuard guard = new RunGuard(kept);
+		guard.setDraws(true);
+		return guard;
+	}
+
 	// The app ended between handing a file to the engine and its
 	// first frame: the next start holds that file, and no other.
 	@Test
 	public void aFileTheAppEndedOnIsHeldAtTheNextStart() {
-		new RunGuard(kept).running("lib", "Bad.frag");
+		inFront().running("lib", "Bad.frag");
 
 		RunGuard next = new RunGuard(kept);
 
@@ -57,9 +64,9 @@ public class RunGuardTest {
 	// again, as it never drew.
 	@Test
 	public void aFileThatFailedToBuildIsNotHeld() {
-		RunGuard guard = new RunGuard(kept);
+		RunGuard guard = inFront();
 		guard.running("lib", "Bad.frag");
-		guard.failed();
+		guard.none();
 
 		assertEquals("", kept.pending);
 		assertFalse(new RunGuard(kept).holds("lib", "Bad.frag"));
@@ -73,9 +80,9 @@ public class RunGuardTest {
 	// next start holds the file.
 	@Test
 	public void aFileThatFailedThenHangsIsHeld() {
-		RunGuard guard = new RunGuard(kept);
+		RunGuard guard = inFront();
 		guard.running("lib", "Bad.frag");
-		guard.failed();
+		guard.none();
 		guard.running("lib", "Bad.frag");
 
 		assertTrue(new RunGuard(kept).holds("lib", "Bad.frag"));
@@ -84,7 +91,7 @@ public class RunGuardTest {
 	// A file that drew a frame is not pending anymore.
 	@Test
 	public void aFileThatRanIsNotHeld() {
-		RunGuard guard = new RunGuard(kept);
+		RunGuard guard = inFront();
 		guard.running("lib", "Fine.frag");
 		guard.ran();
 
@@ -96,7 +103,7 @@ public class RunGuardTest {
 	// no file that was starting.
 	@Test
 	public void aFileThatDrewIsNotPendingAgainInThatRun() {
-		RunGuard guard = new RunGuard(kept);
+		RunGuard guard = inFront();
 		guard.running("lib", "Fine.frag");
 		guard.ran();
 		guard.running("lib", "Fine.frag");
@@ -105,25 +112,73 @@ public class RunGuardTest {
 		assertFalse(new RunGuard(kept).holds("lib", "Fine.frag"));
 	}
 
-	// A screen that left the front drew nothing: the file is pending
-	// again when it is handed over again.
+	// Left before its first frame, a file draws nothing: the app ended
+	// then ended on nothing. Back, the engine goes on with it.
 	@Test
-	public void aFileThatOnlyLeftTheFrontIsPendingAgain() {
-		RunGuard guard = new RunGuard(kept);
+	public void aFilePausedBeforeItsFirstFrameIsPendingAgainOnResume() {
+		RunGuard guard = inFront();
 		guard.running("lib", "New.frag");
-		guard.left();
+		guard.setDraws(false);
 		assertEquals("", kept.pending);
-		guard.running("lib", "New.frag");
+		guard.setDraws(true);
 
 		assertTrue(new RunGuard(kept).holds("lib", "New.frag"));
+	}
+
+	@Test
+	public void aFileThatDrewIsNotPendingOnResume() {
+		RunGuard guard = inFront();
+		guard.running("lib", "Fine.frag");
+		guard.ran();
+		guard.setDraws(false);
+		guard.setDraws(true);
+
+		assertEquals("", kept.pending);
+	}
+
+	@Test
+	public void aFileChosenWhilePausedIsPendingOnResume() {
+		RunGuard guard = new RunGuard(kept);
+		guard.running("lib", "New.frag");
+		assertEquals("", kept.pending);
+		guard.setDraws(true);
+
+		assertEquals("lib\nNew.frag", kept.pending);
+	}
+
+	@Test
+	public void aFileThatFailedToBuildIsNotPendingOnResume() {
+		RunGuard guard = inFront();
+		guard.running("lib", "Bad.frag");
+		guard.none();
+		guard.setDraws(false);
+		guard.setDraws(true);
+
+		assertEquals("", kept.pending);
+	}
+
+	// A file that drew before takes the place of one that did not yet:
+	// the frame that comes is not of the one it replaced.
+	@Test
+	public void aFileReplacedBeforeItsFirstFrameIsNotPending() {
+		RunGuard guard = inFront();
+		guard.running("lib", "Fine.frag");
+		guard.ran();
+		guard.running("lib", "New.frag");
+		guard.running("lib", "Fine.frag");
+		assertEquals("", kept.pending);
+		guard.ran();
+
+		guard.running("lib", "New.frag");
+		assertEquals("lib\nNew.frag", kept.pending);
 	}
 
 	// The hold lasts over starts, and while other files run, until
 	// the user asks to run the file.
 	@Test
 	public void theHoldLastsUntilTheUserRunsTheFile() {
-		new RunGuard(kept).running("lib", "Bad.frag");
-		RunGuard second = new RunGuard(kept);
+		inFront().running("lib", "Bad.frag");
+		RunGuard second = inFront();
 		second.running("lib", "Good.frag");
 		second.ran();
 
@@ -138,8 +193,8 @@ public class RunGuardTest {
 	// Run by the user, a file that ends the app again is held again.
 	@Test
 	public void aFileRunByTheUserThatEndsTheAppAgainIsHeldAgain() {
-		new RunGuard(kept).running("lib", "Bad.frag");
-		RunGuard second = new RunGuard(kept);
+		inFront().running("lib", "Bad.frag");
+		RunGuard second = inFront();
 		second.release();
 		second.running("lib", "Bad.frag");
 
@@ -159,6 +214,7 @@ public class RunGuardTest {
 			}
 		});
 
+		guard.setDraws(true);
 		guard.running("lib", "A.frag");
 		guard.running("lib", "A.frag");
 		guard.ran();
