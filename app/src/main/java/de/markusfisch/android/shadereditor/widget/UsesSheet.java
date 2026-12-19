@@ -116,8 +116,8 @@ public final class UsesSheet {
 	}
 
 	// To show a sheet again as it was, after a rotation.
-	public record State(boolean renaming, @NonNull String typed, int from,
-			int to, @NonNull Set<WordPlaces.Place> ticked,
+	public record State(boolean renaming, boolean renameFirst,
+			@NonNull String typed, int from, int to, @NonNull Set<WordPlaces.Place> ticked,
 			@NonNull Set<Group.Kind> unfolded, @Nullable Parcelable scroll) {
 	}
 
@@ -141,7 +141,7 @@ public final class UsesSheet {
 			false) {
 		@Override
 		public void handleOnBackPressed() {
-			setRenaming(false);
+			leaveRenaming();
 		}
 	};
 	@Nullable
@@ -151,7 +151,8 @@ public final class UsesSheet {
 	private String notes = "";
 	@Nullable
 	private String renameNote;
-	// Whether the sheet opens renaming, or as it was, if not null.
+	// Whether the sheet opens renaming and has not listed the uses since:
+	// it closes as renaming is left. Or it opens as it was, if not null.
 	private boolean renameFirst;
 	// Shown for a search that has not ended: Rename waits for its places.
 	private boolean opening;
@@ -209,7 +210,7 @@ public final class UsesSheet {
 		view.findViewById(R.id.uses_start).setOnClickListener(v ->
 				setRenaming(true));
 		view.findViewById(R.id.uses_cancel).setOnClickListener(v ->
-				setRenaming(false));
+				leaveRenaming());
 		rename.setOnClickListener(v -> {
 			String typed = name.getText().toString();
 			if (actions.problem(typed) == null) {
@@ -261,7 +262,7 @@ public final class UsesSheet {
 		dialog.setOnDismissListener(d -> gone.run());
 	}
 
-	/** Open renaming, where Rename is offered; Cancel shows the uses. */
+	/** Open renaming, where Rename is offered; Cancel closes the sheet. */
 	public void renameFirst() {
 		renameFirst = true;
 	}
@@ -273,7 +274,8 @@ public final class UsesSheet {
 
 	@NonNull
 	public State state() {
-		return new State(adapter.renaming, name.getText().toString(),
+		return new State(adapter.renaming, renameFirst,
+				name.getText().toString(),
 				name.getSelectionStart(), name.getSelectionEnd(),
 				new HashSet<>(adapter.ticked), EnumSet.copyOf(adapter.unfolded),
 				list.getLayoutManager().onSaveInstanceState());
@@ -298,7 +300,6 @@ public final class UsesSheet {
 		if (renameFirst) {
 			setRenaming(true);
 		}
-		renameFirst = false;
 		countTicked();
 	}
 
@@ -380,6 +381,7 @@ public final class UsesSheet {
 				adapter.ticked.clear();
 				adapter.ticked.addAll(was.ticked());
 				adapter.unfolded.addAll(was.unfolded());
+				renameFirst = was.renameFirst();
 				setRenaming(was.renaming() && content.renamable());
 				if (adapter.renaming) {
 					int length = was.typed().length();
@@ -463,7 +465,17 @@ public final class UsesSheet {
 		dialog.setTitle(content.word() + ". " + count);
 	}
 
+	// Back to the uses, if they were listed before.
+	private void leaveRenaming() {
+		if (renameFirst) {
+			dismiss();
+		} else {
+			setRenaming(false);
+		}
+	}
+
 	private void setRenaming(boolean renaming) {
+		renameFirst &= renaming;
 		leave.setEnabled(renaming);
 		word.setVisibility(renaming ? View.GONE : View.VISIBLE);
 		view.findViewById(R.id.uses_count).setVisibility(renaming

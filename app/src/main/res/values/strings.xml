@@ -726,7 +726,7 @@
 	<string name="uses_in_function">In %1$s</string>
 	<string name="uses_elsewhere">Elsewhere</string>
 	<string name="uses_in_comments">In comments</string>
-	<string name="uses_other">Other files in this folder</string>
+	<string name="uses_other">Files not connected to this one</string>
 	<string name="uses_glued">A name that a macro glues together with ## is not listed.</string>
 	<plurals name="uses_unread">
 		<item quantity="one">%1$d file could not be read.</item>

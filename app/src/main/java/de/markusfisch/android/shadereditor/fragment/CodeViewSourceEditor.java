@@ -815,6 +815,9 @@ final class CodeViewSourceEditor implements SourceEditor {
 		if (this.document != null) {
 			release();
 		}
+		if (uses != null) {
+			uses.leave(document);
+		}
 		this.document = document;
 		inserted.clear();
 		analysedWaits.clear();

@@ -193,6 +193,14 @@ final class WordUses {
 		}
 	}
 
+	// Another document is to be shown: a sheet of the one before goes, as
+	// its folder may be closed, which answers no search anymore.
+	void leave(@NonNull Document next) {
+		if (next != asking && sheet != null && sheet.isShowing()) {
+			close();
+		}
+	}
+
 	// Once the document it was asked in is shown.
 	void restore(@Nullable Object kept) {
 		if (kept instanceof Kept k) {
@@ -344,6 +352,8 @@ final class WordUses {
 			if (over != null) {
 				view.post(() -> {
 					if (ask == asked && view.isAttachedToWindow()) {
+						// The message is for over the editor.
+						shown.dismiss();
 						tell(context().getString(R.string.names_too_large_in, over));
 					}
 				});
