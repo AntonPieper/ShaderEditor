@@ -189,6 +189,15 @@ interface SourceEditor {
 	void addUniform(@NonNull String statement);
 
 	/**
+	 * Attach the input statement adds to sampler, which the text declares:
+	 * returns its line, from 1, or 0 where that cannot be.
+	 */
+	default int attachInput(@NonNull String statement,
+			@NonNull String sampler) {
+		return 0;
+	}
+
+	/**
 	 * Add statements by the rule files have (AddUniform), as project
 	 * mode does; an editor that always does need not be told.
 	 */

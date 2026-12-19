@@ -948,6 +948,15 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		}
 	}
 
+	/** As {@link #insertTexture}, to a sampler declared already. */
+	public void attachInput(@NonNull String statement,
+			@NonNull String sampler) {
+		int line = shownEditor().attachInput(statement, sampler);
+		if (line > 0) {
+			navigateToLine(line);
+		}
+	}
+
 	public boolean isCodeVisible() {
 		// Set aside behind the passes sheet it is still visible.
 		return editorContainer.getVisibility() != View.GONE;

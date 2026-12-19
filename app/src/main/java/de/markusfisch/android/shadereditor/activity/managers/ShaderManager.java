@@ -133,8 +133,12 @@ public class ShaderManager implements OpenItem {
 								AddUniformActivity.STATEMENT);
 						String sampler = result.getData().getStringExtra(
 								AddUniformActivity.SAMPLER);
+						String input = result.getData().getStringExtra(
+								AddUniformActivity.INPUT_FOR);
 						Runnable add = () -> {
-							if (statement != null && sampler != null) {
+							if (statement != null && input != null) {
+								editorFragment.attachInput(statement, input);
+							} else if (statement != null && sampler != null) {
 								editorFragment.insertTexture(statement, sampler);
 							} else {
 								editorFragment.addUniform(statement);

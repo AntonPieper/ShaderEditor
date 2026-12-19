@@ -19,6 +19,7 @@ import java.util.regex.Pattern;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.AddUniform;
 import de.markusfisch.android.shadereditor.editor.Analysis;
+import de.markusfisch.android.shadereditor.editor.AttachInput;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.DimmedLines;
 import de.markusfisch.android.shadereditor.editor.EditCommands;
@@ -524,6 +525,18 @@ final class CodeViewSourceEditor implements SourceEditor {
 		view.bringCaretIntoView();
 	}
 
+	@Override
+	public int attachInput(@NonNull String statement,
+			@NonNull String sampler) {
+		AttachInput.Edit edit = AttachInput.edit(document.text().toString(),
+				sampler, statement);
+		if (edit == null || !document.replace(edit.start(), edit.end(),
+				Text.of(edit.text()))) {
+			return 0;
+		}
+		return document.text().lineOf(edit.declaration()) + 1;
+	}
+
 	// Adds statements as Add uniform does, for a fix, as one undo step:
 	// marks their lines until the next edit and says where they went.
 	private void addMarked(@NonNull List<String> statements) {
@@ -722,12 +735,20 @@ final class CodeViewSourceEditor implements SourceEditor {
 	@NonNull
 	@Override
 	public List<CodeView.Fix> fixes(@NonNull ProjectDiagnostic error) {
+		// The marks keep no message of a warning.
+		if (error.severity() == ProjectDiagnostic.Severity.WARNING) {
+			return fixes.ofWarning(error.message());
+		}
 		int line = marks.lineOf(error.line() - 1, error.message());
 		return line >= 0 ? view.fixesOf(line) : List.of();
 	}
 
 	@Override
 	public void applyFix(@NonNull ProjectDiagnostic error, int index) {
+		if (error.severity() == ProjectDiagnostic.Severity.WARNING) {
+			fixes.applyToWarning(error.message());
+			return;
+		}
 		int line = marks.lineOf(error.line() - 1, error.message());
 		if (line >= 0) {
 			view.applyFixOf(line, index);

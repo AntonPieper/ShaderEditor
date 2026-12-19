@@ -248,6 +248,40 @@ public class UniformWarningsTest {
 	}
 
 	@Test
+	public void theRowOfAFileKnowsItsSamplerFromTheMessageThatSaysIt() {
+		var photo = uniform("photo", GLES20.GL_SAMPLER_2D);
+		var finding = new UniformWarnings.Finding("photo", photo, null);
+		var sentence = UniformWarnings.message(finding, TABLE,
+				UniformWarnings.ADD_INPUT);
+		assertEquals("photo", UniformWarnings.unattached(sentence));
+		assertEquals("Nothing provides photo, so it reads black",
+				UniformWarnings.withoutFix(sentence));
+		var cube = UniformWarnings.message(new UniformWarnings.Finding("sky",
+				uniform("sky", GLES20.GL_SAMPLER_CUBE), null), TABLE,
+				UniformWarnings.ADD_INPUT);
+		assertEquals("sky", UniformWarnings.unattached(cube));
+	}
+
+	@Test
+	public void noOtherMessageOffersAnInput() {
+		var photo = uniform("photo", GLES20.GL_SAMPLER_2D);
+		var finding = new UniformWarnings.Finding("photo", photo, null);
+		// A shader of the database says its own way out.
+		assertNull(UniformWarnings.unattached(UniformWarnings.message(
+				finding, TABLE, ADD_TEXTURE)));
+		// A name near a builtin is a likely typo: no offer.
+		var near = uniform("backbuffre", GLES20.GL_SAMPLER_2D);
+		assertNull(UniformWarnings.unattached(UniformWarnings.message(
+				new UniformWarnings.Finding("backbuffre", near, null), TABLE,
+				UniformWarnings.ADD_INPUT)));
+		// Nothing reads a number from an image.
+		assertNull(UniformWarnings.unattached(UniformWarnings.message(
+				new UniformWarnings.Finding("tmie", uniform("tmie",
+						GLES20.GL_FLOAT), null), TABLE,
+				UniformWarnings.ADD_INPUT)));
+	}
+
+	@Test
 	public void warningsNeverMakeErrors() {
 		var warnings = UniformWarnings.check(
 				List.of(uniform("tmie", GLES20.GL_FLOAT),

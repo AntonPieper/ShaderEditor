@@ -249,6 +249,14 @@ public final class LibraryScreen implements ShaderScreen {
 							drawer.undo(link);
 						}
 					}
+
+					@Override
+					public void attachInput(@NonNull ProjectPath file,
+							@NonNull String sampler) {
+						navigationManager.goToAddUniform(
+								shaderManager.addUniformLauncher, files.key(),
+								file, sampler);
+					}
 				});
 		libraryAdd = new LibraryAdd(activity, holds.projects(), dataSource,
 				new LibraryAdd.Listener() {

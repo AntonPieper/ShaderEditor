@@ -9,8 +9,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.editor.AttachInput;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
+import de.markusfisch.android.shadereditor.opengl.UniformWarnings;
 import de.markusfisch.android.shadereditor.project.HostCompletion;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.widget.CodeView;
@@ -115,6 +117,35 @@ final class FileFixes implements CodeView.RowFix {
 					: message);
 		}
 		return shown;
+	}
+
+	// What the list of errors offers for a warning, which has no row.
+	@NonNull
+	List<CodeView.Fix> ofWarning(@NonNull String message) {
+		return attachable(message) != null
+				? List.of(CodeView.Fix.of(
+				context.getString(R.string.passes_add_input)))
+				: List.of();
+	}
+
+	void applyToWarning(@NonNull String message) {
+		String sampler = attachable(message);
+		if (sampler != null) {
+			host.links().attachInput(sampler);
+		}
+	}
+
+	// The sampler of a message that reads black for want of an input,
+	// when one can be attached to it: its declaration is as the build
+	// read it, and its file is a shader of a folder that can be changed.
+	@Nullable
+	private String attachable(@NonNull String message) {
+		FileLinks links = host.links();
+		String sampler = UniformWarnings.unattached(message);
+		return sampler != null && links != null && links.canAttachInput() &&
+				AttachInput.offered(host.document().text().toString(), sampler)
+				? sampler
+				: null;
 	}
 
 	@Nullable

@@ -20,10 +20,13 @@ import de.markusfisch.android.shadereditor.project.SourceMap;
 // What a linked program reads that the engine does not set: an active
 // uniform that nothing provides, and a builtin declared with a type that
 // does not fit. Both are warnings; the shader runs and reads zero there.
-final class UniformWarnings {
+public final class UniformWarnings {
 	// The fix for a sampler without a provider in a project file.
 	static final String ADD_INPUT =
 			"attach an image to it with #pragma se input \"path\"";
+	private static final String PROVIDES = "Nothing provides ";
+	private static final String BLACK = ", so it reads black";
+	private static final Pattern NAME = Pattern.compile("[A-Za-z_]\\w*");
 
 	// An active uniform by the name it is declared with; builtin is the
 	// table entry its type does not fit, or null when nothing provides it.
@@ -182,11 +185,32 @@ final class UniformWarnings {
 			return "Nothing provides " + name + ", so it reads zero";
 		}
 		int target = uniform.textureTarget();
-		return "Nothing provides " + name + ", so it reads black" +
+		return PROVIDES + name + BLACK +
 				(target == GLES20.GL_TEXTURE_2D ||
 						target == GLES20.GL_TEXTURE_CUBE_MAP
 						? "; " + String.format(Locale.ROOT, textureFix, name)
 						: "");
+	}
+
+	// The sampler a message of a project file says reads black with
+	// the fix of ADD_INPUT, or null: the list of errors offers Add input
+	// for such a message, and shows withoutFix.
+	@Nullable
+	public static String unattached(@NonNull String message) {
+		String tail = BLACK + "; " + ADD_INPUT;
+		if (!message.startsWith(PROVIDES) || !message.endsWith(tail)) {
+			return null;
+		}
+		String name = message.substring(PROVIDES.length(),
+				message.length() - tail.length());
+		return NAME.matcher(name).matches() ? name : null;
+	}
+
+	// The message of unattached without the way out the button gives.
+	@NonNull
+	public static String withoutFix(@NonNull String message) {
+		return message.substring(0,
+				message.length() - ("; " + ADD_INPUT).length());
 	}
 
 	// Without the index of an array or the member of a struct.

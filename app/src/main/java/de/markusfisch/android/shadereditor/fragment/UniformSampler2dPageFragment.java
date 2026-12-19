@@ -64,6 +64,7 @@ public class UniformSampler2dPageFragment extends AddUniformPageFragment {
 
 		View fab = view.findViewById(R.id.add_texture);
 		fab.setOnClickListener(v -> addTexture());
+		fab.setVisibility(attaching() ? View.GONE : View.VISIBLE);
 
 		progressBar = view.findViewById(R.id.progress_bar);
 		noTexturesMessage = view.findViewById(R.id.no_textures_message);
@@ -111,6 +112,12 @@ public class UniformSampler2dPageFragment extends AddUniformPageFragment {
 		listView = null;
 		progressBar = null;
 		noTexturesMessage = null;
+	}
+
+	// Whether the page is for a sampler that has no input yet.
+	private boolean attaching() {
+		return requireActivity().getIntent().hasExtra(
+				AddUniformActivity.INPUT_FOR);
 	}
 
 	/** Whether the pictures of the folder are listed: not for cubes. */
@@ -235,6 +242,10 @@ public class UniformSampler2dPageFragment extends AddUniformPageFragment {
 
 	private void loadTexturesAsync(final Context context) {
 		if (context == null) {
+			return;
+		}
+		if (attaching()) {
+			updateAdapter(List.of());
 			return;
 		}
 		Handler handler = new Handler(Looper.getMainLooper());

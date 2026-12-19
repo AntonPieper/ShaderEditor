@@ -35,10 +35,20 @@ public class NavigationManager {
 	 */
 	public void goToAddUniform(@NonNull ActivityResultLauncher<Intent> launcher,
 			@Nullable String key, @Nullable ProjectPath file) {
+		goToAddUniform(launcher, key, file, null);
+	}
+
+	/** As above; sampler is a sampler of file that has no input. */
+	public void goToAddUniform(@NonNull ActivityResultLauncher<Intent> launcher,
+			@Nullable String key, @Nullable ProjectPath file,
+			@Nullable String sampler) {
 		Intent intent = new Intent(activity, AddUniformActivity.class);
 		if (key != null && file != null) {
 			intent.putExtra(AddUniformActivity.PROJECT, key);
 			intent.putExtra(AddUniformActivity.FILE, file.toString());
+			if (sampler != null) {
+				intent.putExtra(AddUniformActivity.INPUT_FOR, sampler);
+			}
 		}
 		launcher.launch(intent);
 	}
