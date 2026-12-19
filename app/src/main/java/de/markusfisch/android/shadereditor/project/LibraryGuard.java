@@ -84,13 +84,14 @@ final class LibraryGuard implements ProjectStore {
 		return files.head(path, count);
 	}
 
-	// Nothing in the library's folder, and not as one that cannot be read:
-	// its files are not of this project.
+	// Nothing in a folder of the library, whose files are not of this project;
+	// what is no folder, or cannot be read, is told as it is.
 	@Override
 	public Listing list(ProjectPath folder) {
-		return library != null && guards(folder)
+		Listing listing = files.list(folder);
+		return library != null && guards(folder) && listing instanceof Entries
 				? new Entries(List.of())
-				: files.list(folder);
+				: listing;
 	}
 
 	@Override
@@ -147,6 +148,19 @@ final class LibraryGuard implements ProjectStore {
 	@Override
 	public Change delete(ProjectPath path) {
 		return guards(path) ? refused() : files.delete(path);
+	}
+
+	// Why the project of files renames no name in the texts at paths, or null
+	// when it may: it does not list the library's shaders that use the name.
+	static String refusesRename(ProjectStore files, List<ProjectPath> paths) {
+		if (files instanceof LibraryGuard guard && guard.library != null) {
+			for (ProjectPath path : paths) {
+				if (guard.guards(path)) {
+					return REASON;
+				}
+			}
+		}
+		return null;
 	}
 
 	// At or under the library's folder; the root is when it is in it.

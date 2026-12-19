@@ -1698,6 +1698,11 @@ public final class OpenProject {
 		});
 	}
 
+	// Why a name is not renamed in the files at paths, or null.
+	public String refusesRename(List<ProjectPath> paths) {
+		return LibraryGuard.refusesRename(store, paths);
+	}
+
 	// Whether from, or a file it names, directly or not, is one of to.
 	private static boolean reaches(Map<ProjectPath, List<ProjectPath>> names,
 			ProjectPath from, Set<ProjectPath> to) {

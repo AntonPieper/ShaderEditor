@@ -242,16 +242,20 @@ public final class ProjectSessions {
 			if (recent.readInt() != MAGIC) {
 				return null;
 			}
-			Journal.Scan journals = new Journal(file(id, DRAFTS), disk)
-					.scan();
 			Recent session = new Recent(id, locator, recent.readUTF(),
-					recent.readUTF(), recent.readLong(),
-					!journals.headers().isEmpty() ||
-							journals.damaged() > 0 || !journals.complete());
+					recent.readUTF(), recent.readLong(), holdsText(id));
 			return recent.read() < 0 ? session : null;
 		} catch (IOException e) {
 			return null;
 		}
+	}
+
+	// Also of a session that is not listed: its journal holds unsaved text,
+	// readable or not, or cannot be looked at now.
+	boolean holdsText(String id) {
+		Journal.Scan journals = new Journal(file(id, DRAFTS), disk).scan();
+		return !journals.headers().isEmpty() || journals.damaged() > 0 ||
+				!journals.complete();
 	}
 
 	public ProjectPath running(String id) {

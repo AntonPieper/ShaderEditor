@@ -170,13 +170,13 @@ public class StorageRootTest {
 	@Test
 	public void otherPlacesHasItsHeadingOnlyWithSomethingUnderIt() {
 		Listing own = listing(List.of(LIBRARY, EXAMPLES), null);
-		assertEquals(own, StorageRoot.withPlaces(own, "Other places",
+		assertEquals(own, StorageRoot.withPlaces(TOP, own, "Other places",
 				List.of()));
 
 		List<Row> places = Recent.rows(List.of(new Recent("a", false,
 				"Sketches", "Local storage", 1, false, false)), Map.of(),
 				"single file", "Cannot be opened");
-		List<Listing.Section> sections = StorageRoot.withPlaces(own,
+		List<Listing.Section> sections = StorageRoot.withPlaces(TOP, own,
 				"Other places", places).sections();
 		assertEquals(2, sections.size());
 		assertNull(sections.get(0).heading());
@@ -185,20 +185,38 @@ public class StorageRootTest {
 				sections.get(1).rows().get(0).actions());
 	}
 
+	// A folder of the storage has its own entries and nothing of the top's.
+	@Test
+	public void aFolderOfTheStorageListsOnlyItsOwn() {
+		Level folder = TOP.enter("sketches");
+		List<Listing.Section> sections = FolderListing.sections(
+				facts(folder, Order.BY_NAME, Reading.started().listed(List.of(
+								new Reading.Entry("Shaders", true, 3))),
+						"", Set.of(), List.of(LIBRARY, EXAMPLES)), WORDS);
+		assertEquals(1, sections.size());
+		assertEquals(List.of("Shaders"), names(sections.get(0).rows()));
+		assertEquals(folder.enter("Shaders"),
+				sections.get(0).rows().get(0).enters());
+
+		Listing own = listing(sections.get(0).rows(), null);
+		assertEquals(own, StorageRoot.withPlaces(folder, own, "Other places",
+				List.of(EXAMPLES)));
+	}
+
 	// What is lost is chosen again or removed from the list; the app's own
 	// storage is neither, so that its session always stays.
 	@Test
 	public void theStorageIsNeverRemovedNorEmpty() {
-		Notice lost = StorageRoot.withPlaces(listing(List.of(), new Notice(
+		Notice lost = StorageRoot.withPlaces(TOP, listing(List.of(), new Notice(
 						Notice.Kind.LOST_FOLDER, "no space")), "", List.of())
 				.notice();
 		assertEquals(new Notice(Notice.Kind.FAILED, "no space"), lost);
 		assertEquals(List.of(Notice.Action.TRY_AGAIN), lost.actions());
-		assertNull(StorageRoot.withPlaces(listing(List.of(EXAMPLES),
+		assertNull(StorageRoot.withPlaces(TOP, listing(List.of(EXAMPLES),
 						new Notice(Notice.Kind.EMPTY, null)), "", List.of())
 				.notice());
 		Notice reading = new Notice(Notice.Kind.READING, null);
-		assertEquals(reading, StorageRoot.withPlaces(listing(List.of(),
+		assertEquals(reading, StorageRoot.withPlaces(TOP, listing(List.of(),
 				reading), "", List.of()).notice());
 	}
 
@@ -213,11 +231,17 @@ public class StorageRootTest {
 
 	private static FolderListing.Facts facts(Order order, Reading reading,
 			String readme, Set<String> unsaved, List<Row> mounts) {
+		return facts(TOP, order, reading, readme, unsaved, mounts);
+	}
+
+	private static FolderListing.Facts facts(Level level, Order order,
+			Reading reading, String readme, Set<String> unsaved,
+			List<Row> mounts) {
 		Set<String> names = new HashSet<>();
 		for (Reading.Entry entry : reading.entries()) {
 			names.add(entry.name());
 		}
-		return new FolderListing.Facts(TOP, order, reading, Map.of(), null,
+		return new FolderListing.Facts(level, order, reading, Map.of(), null,
 				null, null, Readme.sections(readme, names), List.of(), null,
 				(key, name) -> null, true, Set.of(""), unsaved, Set.of(),
 				Set.of(), mounts);

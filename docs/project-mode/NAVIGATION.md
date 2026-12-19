@@ -282,12 +282,20 @@ The drawer is a file browser on every level, and the top is no exception: it is 
 
 A folder of the user's named `Examples` stands beside the built-in one, which comes first. The user's has the time it was changed as its line, and its menu. Each has a key of its own: the built-in row's key is no possible file name, and its level is the examples' own project, while the user's is the folder `Examples` of the storage. So a tap, the path at the top, the selected row and a rotation never take one for the other.
 
-**One file is in one project.** The storage's project lists nothing in `Shaders`, and creates, renames, moves and deletes nothing at or under it (`LibraryGuard`); only the library does. An `#include` from a file of the root into `Shaders` still reads. A folder or file of the app's own storage that is picked with Open folder or Open file opens where it is, in the library or in the storage, never as a project of its own.
+**One file is listed in one project.** The storage's project lists nothing in `Shaders`, and creates, renames, moves and deletes nothing at or under it (`LibraryGuard`); only the library does. A folder or file of the app's own storage that is picked with Open folder or Open file opens where it is, in the library or in the storage, and not as a project of its own, but for the old ones below.
+
+An `#include` from a file of the root into `Shaders` still reads, and this is the one way a file of the library is open in the storage's project too: Go to definition, Open on the include and a tap on an error there open it beside what runs, so that the running shader and the way back stay. Each project then has its own text of the file. Neither sees what is typed and not saved in the other; the first Save is kept, and the other text gets the conflict bar (section 12), so nothing is written over unseen. Meanwhile:
+
+- The drawer lists such a file where it is: it opens on the library, with the file's row selected, and New makes a shader in the library.
+- A rename of a name that would change a file of the library is refused ("Nothing was renamed: the library's files change only in the library"): the storage's project does not list the library's other shaders that use the name.
+- A start, and the row under Default shader, open a file of the library in the library, unless the storage's project has unsaved text for it.
 
 Builds before this could open such a folder or file as a project of its own, listed under Recent:
 
 - One over the root of the storage is the storage's project now, with its unsaved text and its undo histories. Its unsaved text for files in `Shaders`, which no row leads to, is listed at the top under "Not in this folder".
-- Any other stays under Other places while it has unsaved text, and is not listed once that is saved or discarded. Its session is not deleted.
+- Any other stays under Other places while it has unsaved text, and is not listed once that is saved or discarded. Its session is not deleted. One that was removed from the list with unsaved text opens again, as before, when its folder or file is picked again; once the text is saved or discarded, the next pick opens the folder or file where it is.
+
+When the storage's session cannot be kept, as on a full disk, the top lists none of its files and offers Try again; Shaders, Examples and Other places are listed all the same.
 
 ### 6.3 What a tap, a long press and Back do
 

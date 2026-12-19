@@ -455,9 +455,8 @@ final class FolderSource {
 								: List.of(), used, running(),
 						this::runs, !file && writable.contains(path),
 						writableRead(), unsaved(), outside(), gone(),
-						path.isEmpty() && decoration != null
-								? decoration.mounts()
-								: List.of()), words);
+						decoration != null ? decoration.mounts() : List.of()),
+				words);
 		// A folder that cannot be changed, such as the examples, says
 		// so; New there makes a shader in the library.
 		boolean readOnly = !file && !reading.isLost() && isReadOnly();
@@ -527,7 +526,7 @@ final class FolderSource {
 
 	// The files with unsaved text, by their paths.
 	@NonNull
-	private Set<String> unsaved() {
+	Set<String> unsaved() {
 		Set<String> unsaved = new HashSet<>();
 		if (project != null) {
 			for (ProjectPath path : project.unsaved()) {

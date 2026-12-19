@@ -585,13 +585,11 @@ public class NavigationDrawer implements ShaderList {
 	 */
 	public void setOpenFile(@NonNull String key, @NonNull ProjectPath shown,
 			@Nullable ProjectPath running, @NonNull List<ProjectPath> used) {
-		setOpen(Item.Place.file(key, shown.toString()));
-		this.running = running != null
-				? Item.Place.file(key, running.toString())
-				: null;
+		setOpen(place(key, shown));
+		this.running = running != null ? place(key, running) : null;
 		Set<Item.Place> places = new HashSet<>();
 		for (ProjectPath path : used) {
-			places.add(Item.Place.file(key, path.toString()));
+			places.add(place(key, path));
 		}
 		this.used = places;
 		if (!drawerLayout.isDrawerVisible(drawer)) {
@@ -632,11 +630,11 @@ public class NavigationDrawer implements ShaderList {
 			boolean readOnly) {
 		// Nothing can be made in a read-only folder: a shader is made
 		// in the library.
-		if (key.equals(libraryKey) || readOnly) {
+		Level in = place(key, path).level();
+		if (projects.isLibrary(in.key()) || readOnly) {
 			showNewShader();
 			return;
 		}
-		Level in = Item.Place.file(key, path.toString()).level();
 		String folder = in.path();
 		Recent known = storageRoot.find(key);
 		String where = known != null
@@ -1131,8 +1129,13 @@ public class NavigationDrawer implements ShaderList {
 						@Override
 						public boolean open(@NonNull ProjectPath path,
 								boolean single) {
-							boolean opening = host.onOpenFile(key, path,
-									single);
+							// One with unsaved text here opens here.
+							Projects.Shown at = folder.unsaved().contains(
+									path.toString())
+									? new Projects.Shown(key, path, single)
+									: projects.shown(key, path);
+							boolean opening = host.onOpenFile(at.id(),
+									at.path(), single);
 							if (opening) {
 								close();
 							}
@@ -1168,6 +1171,13 @@ public class NavigationDrawer implements ShaderList {
 		return !activity.isFinishing() && !activity.isDestroyed();
 	}
 
+	// Where the file at path of the folder with key is listed.
+	@NonNull
+	private Item.Place place(@NonNull String key, @NonNull ProjectPath path) {
+		Projects.Shown at = projects.shown(key, path);
+		return Item.Place.file(at.id(), at.path().toString());
+	}
+
 	@NonNull
 	private Level home() {
 		if (open != null) {
@@ -1192,7 +1202,8 @@ public class NavigationDrawer implements ShaderList {
 			if (!isActivityAlive()) {
 				return;
 			}
-			waiting = new Notice(Notice.Kind.FAILED, null);
+			waiting = new Notice(Notice.Kind.FAILED,
+					"its session cannot be kept");
 			if (folder != null && folder.key().equals(key)) {
 				folder.setDecoration(storageRoot);
 			}
@@ -1274,13 +1285,16 @@ public class NavigationDrawer implements ShaderList {
 
 	@NonNull
 	private Listing list(@NonNull Level level) {
+		Order order = ShaderEditorApp.preferences.sortByLastModification()
+				? Order.CHANGED
+				: Order.BY_NAME;
+		// What leads out of the storage needs no session of it.
 		return level.key() == null
-				? new Listing(UserFilesProvider.TITLE, null, false, false,
-						Listing.Bar.OPEN, List.of(), waiting)
-				: source(level).list(
-						ShaderEditorApp.preferences.sortByLastModification()
-								? Order.CHANGED
-								: Order.BY_NAME);
+				? storageRoot.decorate(level, new Listing(
+						UserFilesProvider.TITLE, null, false, false,
+						Listing.Bar.OPEN, List.of(new Listing.Section(null,
+								order.sort(storageRoot.mounts()))), waiting))
+				: source(level).list(order);
 	}
 
 	private void show(@NonNull RecyclerView list) {
@@ -1544,7 +1558,6 @@ public class NavigationDrawer implements ShaderList {
 						Menu.NONE, R.string.nav_remove_from_list);
 			}
 		}
-		Source source = source(level);
 		popup.setOnMenuItemClickListener(menuItem -> {
 			Row.Action action = Row.Action.values()[menuItem.getItemId()];
 			String into = row.enters() != null ? row.enters().key() : null;
@@ -1554,7 +1567,7 @@ public class NavigationDrawer implements ShaderList {
 				// The library's row acts in the library.
 				showNew(into, null, row.name(), NewSheet.Kind.EMPTY);
 			} else {
-				source.act(row, action);
+				source(level).act(row, action);
 			}
 			return true;
 		});

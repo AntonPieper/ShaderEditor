@@ -73,8 +73,8 @@ public final class FolderListing {
 	 * changed ("" for the root), the files with unsaved text, those of
 	 * them another app changed or deleted, those of them whose file
 	 * storage was last found not to hold, and the rows of other folders
-	 * that stand among its own: in place of the entry with the key, or
-	 * beside the entries when there is none.
+	 * that stand among its own at the root: in place of the entry with
+	 * the key, or beside the entries when there is none.
 	 */
 	public record Facts(Level level, Order order, Reading reading,
 			Map<String, byte[]> pictures, String wallpaper,
@@ -84,6 +84,9 @@ public final class FolderListing {
 			Runs runs, boolean writable, Set<String> writableFolders,
 			Set<String> unsaved, Set<String> outside, Set<String> gone,
 			List<Row> mounts) {
+		public Facts {
+			mounts = level.path() == null ? mounts : List.of();
+		}
 	}
 
 	private FolderListing() {

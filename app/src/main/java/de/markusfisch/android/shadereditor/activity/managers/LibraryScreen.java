@@ -1103,6 +1103,8 @@ public final class LibraryScreen implements ShaderScreen {
 					@Override
 					public void onLibrary(@NonNull String key) {
 						drawer.setLibrary(key);
+						// A file of it open in the storage's project is in it there.
+						showRunning();
 						// Let go of with the library, when the move was asked for again and
 						// refused.
 						if (!notMoved.isEmpty()) {

@@ -168,21 +168,21 @@ final class StorageRoot implements FolderSource.Decoration {
 	@NonNull
 	@Override
 	public Listing decorate(@NonNull Level level, @NonNull Listing listing) {
-		return level.path() != null
-				? listing
-				: withPlaces(listing,
-						context.getString(R.string.nav_other_places),
-						Recent.rows(recent(), pictures,
-								context.getString(R.string.nav_single_file),
-								context.getString(
-										R.string.nav_cannot_be_opened)));
+		return withPlaces(level, listing,
+				context.getString(R.string.nav_other_places),
+				Recent.rows(recent(), pictures,
+						context.getString(R.string.nav_single_file),
+						context.getString(R.string.nav_cannot_be_opened)));
 	}
 
 	// The storage is never empty, and not chosen again nor removed, as a
 	// folder that is lost is.
 	@NonNull
-	static Listing withPlaces(@NonNull Listing listing,
+	static Listing withPlaces(@NonNull Level level, @NonNull Listing listing,
 			@NonNull String heading, @NonNull List<Row> places) {
+		if (level.path() != null) {
+			return listing;
+		}
 		List<Listing.Section> sections = new ArrayList<>(listing.sections());
 		if (!places.isEmpty()) {
 			sections.add(new Listing.Section(heading, places));

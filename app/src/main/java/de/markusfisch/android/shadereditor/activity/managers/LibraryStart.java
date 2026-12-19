@@ -301,28 +301,23 @@ public final class LibraryStart {
 		listener.onLibrary(key);
 		ProjectPath shown = project.shown();
 		// Unsaved text of a file that is gone is still there to show.
-		boolean held = shown != null && project.unsaved().contains(shown);
-		ProjectSessions sessions = projects.sessions();
+		Set<ProjectPath> unsaved = project.unsaved();
 		try {
 			listing.execute(() -> {
-				String last = library ? null : projects.last();
-				ProjectPath other = last != null && !last.equals(key)
-						? sessions.shown(last)
-						: null;
-				ProjectSessions.Recent recent = other != null
-						? sessions.recent(last)
-						: null;
-				boolean single = recent != null && recent.locator().kind() ==
-						ProjectSessions.Kind.DOCUMENT;
+				Projects.Shown last = library ? null : projects.lastShown();
+				boolean other = last != null && !key.equals(last.id());
+				ProjectPath own = last != null && !other ? last.path() : shown;
 				// A file that went since shows the newest instead.
-				ProjectPath start = other == null
-						? Library.startFile(project, shown, held)
-						: null;
+				ProjectPath start = other
+						? null
+						: Library.startFile(project, own,
+								unsaved.contains(own));
 				handler.post(() -> {
 					if (destroyed) {
 						return;
-					} else if (other != null) {
-						listener.onShow(last, other, single, true);
+					} else if (other) {
+						listener.onShow(last.id(), last.path(), last.single(),
+								true);
 					} else if (start != null) {
 						// The newest comes as tapped, so that it runs.
 						listener.onShow(key, start, false,
