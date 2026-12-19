@@ -306,11 +306,13 @@ public class NavigationDrawer implements ShaderList {
 		drawerLayout = holdScreen(activity);
 		drawer = activity.getLayoutInflater().inflate(
 				R.layout.navigation_drawer, drawerLayout, false);
-		drawer.getLayoutParams().width = getDrawerWidth();
+		drawer.getLayoutParams().width = getDrawerWidth(0);
 		drawerLayout.addView(drawer);
 		ViewCompat.setOnApplyWindowInsetsListener(drawer, (v, insets) -> {
 			Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() |
 					WindowInsetsCompat.Type.displayCutout());
+			// Its content is as wide beside a bar or a cutout.
+			v.getLayoutParams().width = getDrawerWidth(bars.left);
 			v.setPadding(bars.left, bars.top, 0, bars.bottom);
 			return insets;
 		});
@@ -1559,9 +1561,10 @@ public class NavigationDrawer implements ShaderList {
 	}
 
 	// The standard drawer, but never closer to the screen's edge.
-	private int getDrawerWidth() {
+	private int getDrawerWidth(int inset) {
 		Resources res = activity.getResources();
-		return Math.min(res.getDimensionPixelSize(R.dimen.se_drawer_max_width),
+		return Math.min(inset +
+						res.getDimensionPixelSize(R.dimen.se_drawer_max_width),
 				res.getDisplayMetrics().widthPixels - res.getDimensionPixelSize(
 						R.dimen.navigation_drawer_screen_margin));
 	}
