@@ -140,9 +140,8 @@ final class LibraryRoot implements FolderSource.Decoration {
 				}
 			}
 		}
-		return new Listing(listing.title(), listing.subtitle(),
-				listing.readOnly(), listing.sortable(), listing.bar(),
-				listing.sections(), new Notice(Notice.Kind.NO_SHADERS, null));
+		return listing.with(listing.sections(),
+				new Notice(Notice.Kind.NO_SHADERS, null));
 	}
 
 	// The shaders that could not be moved, by title and why, after
@@ -174,10 +173,9 @@ final class LibraryRoot implements FolderSource.Decoration {
 				rows.size()), rows));
 		// Its rows make the folder no longer empty.
 		Notice notice = listing.notice();
-		return new Listing(listing.title(), listing.subtitle(),
-				listing.readOnly(), listing.sortable(), listing.bar(),
-				sections, notice != null && notice.kind() == Notice.Kind.EMPTY
-						? null
-						: notice);
+		return listing.with(sections, notice != null &&
+				notice.kind() == Notice.Kind.EMPTY
+				? null
+				: notice);
 	}
 }

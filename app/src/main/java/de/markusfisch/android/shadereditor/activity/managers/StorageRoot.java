@@ -211,13 +211,11 @@ final class StorageRoot implements FolderSource.Decoration {
 		}
 		Notice notice = listing.notice();
 		Notice.Kind kind = notice != null ? notice.kind() : null;
-		return new Listing(listing.title(), listing.subtitle(),
-				listing.readOnly(), listing.sortable(), listing.bar(),
-				sections, kind == Notice.Kind.EMPTY
-						? null
-						: kind == Notice.Kind.LOST_FOLDER
-						? new Notice(Notice.Kind.FAILED, notice.reason())
-						: notice);
+		return listing.with(sections, kind == Notice.Kind.EMPTY
+				? null
+				: kind == Notice.Kind.LOST_FOLDER
+				? new Notice(Notice.Kind.FAILED, notice.reason())
+				: notice);
 	}
 
 	@Nullable

@@ -6,8 +6,9 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * One line of the drawer's list: a section heading, or a row as it is
- * seen with what the editor has open and what runs.
+ * One line of the drawer's list: a section heading, what the README
+ * says first, told by its tap, or a row as it is seen with what the
+ * editor has open and what runs.
  */
 public record Item(String heading, Row row, boolean selected,
 		Set<Row.Mark> marks, Tap tap) {
@@ -40,6 +41,10 @@ public record Item(String heading, Row row, boolean selected,
 	public static List<Item> of(Listing listing, Level level, Place open,
 			Place running, Set<Place> used) {
 		List<Item> items = new ArrayList<>();
+		if (listing.intro() != null) {
+			items.add(new Item(listing.intro().text(), null, false,
+					EnumSet.noneOf(Row.Mark.class), Tap.READ_README));
+		}
 		for (Listing.Section section : listing.sections()) {
 			if (section.heading() != null) {
 				items.add(new Item(section.heading(), null, false,

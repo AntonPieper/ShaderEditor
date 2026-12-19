@@ -17,6 +17,8 @@ public enum Tap {
 	OPEN_AND_RUN,
 	/** Shows the image. */
 	SHOW_IMAGE,
+	/** Shows the README the first words of which it is, rendered. */
+	READ_README,
 	/** Shows more rows of the level. */
 	MORE,
 	/** Says why the editor cannot open the file, or what it waits for. */

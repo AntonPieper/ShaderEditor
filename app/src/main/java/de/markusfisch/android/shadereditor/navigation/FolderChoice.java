@@ -9,8 +9,9 @@ import java.util.Set;
  * What a level lists while a folder is chosen to create in, instead of
  * a file to open: the same rows, of which only folders go in. Files,
  * and folders nothing can be created in, are there to be recognised:
- * they are dimmed and do nothing. A folder that was lost is dimmed too
- * and goes in, where it can be chosen again.
+ * they are dimmed and do nothing, and what the README says is left
+ * out. A folder that was lost is dimmed too and goes in, where it can
+ * be chosen again.
  */
 public final class FolderChoice {
 	/** Finds what was opened from elsewhere by its key, else null. */
@@ -43,6 +44,9 @@ public final class FolderChoice {
 			Places places, String elsewhere) {
 		List<Item> items = new ArrayList<>();
 		for (Item item : Item.of(listing, level, null, null, Set.of())) {
+			if (item.tap() == Tap.READ_README) {
+				continue;
+			}
 			items.add(item.row() == null || item.row().kind() == Row.Kind.MORE
 					? item
 					: choosing(item, listing.readOnly(), places));

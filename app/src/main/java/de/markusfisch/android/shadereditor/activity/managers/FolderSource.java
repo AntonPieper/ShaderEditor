@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import android.content.Context;
 import android.content.UriPermission;
+import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Handler;
 
@@ -141,9 +142,10 @@ final class FolderSource {
 	// Whether nothing of it can be changed, as the examples', once its
 	// root was read.
 	private boolean readOnly;
-	// How each folder's README orders it, by the folder's path, with
-	// the time the README was changed when it was read.
-	private record Ordered(long modified, List<Readme.Section> sections) {
+	// How each folder's README orders it and what it says first, by the
+	// folder's path, with the time the README was changed when it was read.
+	private record Ordered(long modified, Listing.Intro intro,
+			List<Readme.Section> sections) {
 	}
 
 	private final Map<String, Ordered> readmes = new HashMap<>();
@@ -472,6 +474,12 @@ final class FolderSource {
 				readOnly,
 				true,
 				Listing.Bar.of(file, reading.isLost(), readOnly),
+				// Not in landscape, so that a file shows at once there.
+				ordered == null || context.getResources()
+						.getConfiguration().orientation ==
+						Configuration.ORIENTATION_LANDSCAPE
+						? null
+						: ordered.intro(),
 				sections,
 				reading.notice());
 		return decoration != null
@@ -639,9 +647,12 @@ final class FolderSource {
 						for (OpenProject.Item entry : items.items()) {
 							names.add(entry.path().getFileName());
 						}
-						ordered = new Ordered(item.modified(),
-								Readme.sections(new String(head,
-										StandardCharsets.UTF_8), names));
+						String text = new String(head, StandardCharsets.UTF_8);
+						String intro = Readme.intro(text);
+						ordered = new Ordered(item.modified(), intro != null
+								? new Listing.Intro(intro,
+										item.path().toString())
+								: null, Readme.sections(text, names));
 					}
 					break;
 				}
