@@ -7,6 +7,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ListView;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -19,6 +20,7 @@ import de.markusfisch.android.shadereditor.adapter.PresetUniformAdapter;
 public class UniformPresetPageFragment extends AddUniformPageFragment {
 	private PresetUniformAdapter uniformsAdapter;
 	private ListView listView;
+	private TextView none;
 
 	@Override
 	public View onCreateView(
@@ -32,6 +34,7 @@ public class UniformPresetPageFragment extends AddUniformPageFragment {
 
 		Activity activity = requireActivity();
 		listView = view.findViewById(R.id.uniforms);
+		none = view.findViewById(R.id.no_uniforms);
 		layoutOnAttach(listView);
 		initListView(activity);
 
@@ -40,8 +43,17 @@ public class UniformPresetPageFragment extends AddUniformPageFragment {
 
 	@Override
 	protected void onSearch(@Nullable String query) {
-		uniformsAdapter.getFilter().filter(query,
-				count -> uniformsAdapter.notifyDataSetChanged());
+		uniformsAdapter.getFilter().filter(query, count -> {
+			uniformsAdapter.notifyDataSetChanged();
+			boolean nothing = count == 0 && query != null &&
+					!query.isEmpty();
+			if (nothing) {
+				// The page may be gone when the answer comes.
+				none.setText(none.getContext().getString(
+						R.string.search_none, query));
+			}
+			none.setVisibility(nothing ? View.VISIBLE : View.GONE);
+		});
 	}
 
 	private void initListView(@NonNull Context context) {

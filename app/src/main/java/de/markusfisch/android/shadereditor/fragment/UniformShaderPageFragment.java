@@ -150,7 +150,7 @@ public class UniformShaderPageFragment extends AddUniformPageFragment
 		if (none != null) {
 			message.setText(found.isEmpty()
 					? none
-					: getString(R.string.nav_search_none, query));
+					: getString(R.string.search_none, query));
 		}
 		message.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
 		adapter.setItems(items, false, null);

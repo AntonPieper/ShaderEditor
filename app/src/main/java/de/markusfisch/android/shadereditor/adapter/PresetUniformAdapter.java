@@ -13,6 +13,7 @@ import android.widget.Filterable;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 
 import com.google.android.material.color.MaterialColors;
@@ -144,20 +145,34 @@ public class PresetUniformAdapter extends BaseAdapter implements Filterable {
 		private TextView rationale;
 	}
 
+	// Those found by their name first, then those found by their
+	// description, each in the order given. Case is ignored with the
+	// same rules on both sides, whatever the language of the device.
+	@NonNull
+	static List<Uniform> search(@NonNull List<Uniform> all,
+			@Nullable CharSequence query) {
+		if (query == null || query.length() == 0) {
+			return all;
+		}
+		String needle = query.toString().toLowerCase(Locale.ROOT);
+		var byName = new ArrayList<Uniform>();
+		var byDescription = new ArrayList<Uniform>();
+		for (Uniform uniform : all) {
+			if (uniform.name.toLowerCase(Locale.ROOT).contains(needle)) {
+				byName.add(uniform);
+			} else if (uniform.rationale.toLowerCase(Locale.ROOT)
+					.contains(needle)) {
+				byDescription.add(uniform);
+			}
+		}
+		byName.addAll(byDescription);
+		return byName;
+	}
+
 	private class UniformFilter extends Filter {
 		@Override
 		protected FilterResults performFiltering(CharSequence constraint) {
-			String filterString = constraint.toString().toLowerCase(
-					Locale.getDefault());
-			int size = uniforms.size();
-			List<Uniform> filtered = new ArrayList<>(size);
-
-			for (int i = 0; i < size; ++i) {
-				Uniform currentUniform = uniforms.get(i);
-				if (currentUniform.name.contains(filterString)) {
-					filtered.add(currentUniform);
-				}
-			}
+			List<Uniform> filtered = search(uniforms, constraint);
 
 			FilterResults results = new FilterResults();
 			results.values = filtered;
@@ -170,7 +185,7 @@ public class PresetUniformAdapter extends BaseAdapter implements Filterable {
 		@SuppressWarnings("unchecked")
 		protected void publishResults(CharSequence constraint,
 				FilterResults results) {
-			filteredUniforms = (ArrayList<Uniform>) results.values;
+			filteredUniforms = (List<Uniform>) results.values;
 		}
 	}
 }
