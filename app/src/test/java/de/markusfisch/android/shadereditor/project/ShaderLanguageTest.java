@@ -49,6 +49,8 @@ public class ShaderLanguageTest {
 	public void jsonAndMarkdownAreNoShaders() {
 		assertEquals(ShaderLanguage.JSON, ShaderLanguage.of("a/b.JSON"));
 		assertEquals(ShaderLanguage.MARKDOWN, ShaderLanguage.of("README.md"));
+		assertEquals(ShaderLanguage.MARKDOWN,
+				ShaderLanguage.of("a/Notes.Markdown"));
 		assertFalse(ShaderLanguage.JSON.runs());
 		assertFalse(ShaderLanguage.MARKDOWN.runs());
 		assertEquals("data.json is named as JSON, which is not a shader; " +

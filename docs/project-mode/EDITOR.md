@@ -410,7 +410,7 @@ From `ShaderEditor`, `LineNumberEditText`, `LineNumberGutter`, `IndentTabs`, `Sh
 | Undo and redo from the menu; history cleared on a new text; kept across view recreation | Kept, per document. Typing is grouped |
 | "Hide native suggestions" (default on) gives the keyboard `TYPE_NULL` | Kept |
 | `flagNoExtractUi`, no autofill | Kept |
-| Toggle code visibility hides the keyboard | Kept |
+| Toggle code visibility hides the keyboard | Kept; on a Markdown file the rendered page stands in the code's place (NAVIGATION, "The eye on a Markdown file") |
 | The view saves its whole text in the instance state | Not kept, on purpose: this is the crash the other agent found. The text lives in the document and the draft journal |
 | Platform selection handles, magnifier, floating toolbar with cut, copy, paste, select all | Rebuilt (4.5). The toolbar loses the platform's extra entries (Share, Translate and other "process text" apps); Share can be added in one line if wanted |
 | Platform undo on Ctrl+Z, separate from the app's | Replaced by the one history |

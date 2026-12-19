@@ -751,4 +751,6 @@
 	<string name="markdown_cut">Only the first 64 KB are shown.</string>
 	<string name="markdown_empty">This file is empty.</string>
 	<string name="markdown_picture">Picture</string>
+	<string name="markdown_show_rendered">Show rendered</string>
+	<string name="markdown_show_text">Show text</string>
 </resources>

@@ -32,6 +32,7 @@ import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.fragment.ListedErrors;
+import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.FileRole;
 import de.markusfisch.android.shadereditor.project.Library;
 import de.markusfisch.android.shadereditor.project.LibraryMove;
@@ -103,9 +104,9 @@ public final class LibraryScreen implements ShaderScreen {
 	private List<LibraryMove.Failed> notMoved = List.of();
 	// Whether this screen's start moved the database into the library.
 	private boolean moves;
-	// The code was hidden when the screen was made again with nothing open
-	// yet: it is hidden again once a text is shown.
-	private boolean hideCodeOnShow;
+	// Also while the screen made again has nothing open yet: the code is
+	// hidden again once its file is shown.
+	private final Eye eye = new Eye();
 	// Keeps a file the app ended on from running by itself, and the message
 	// that says so while it shows.
 	private RunGuard guard;
@@ -464,7 +465,9 @@ public final class LibraryScreen implements ShaderScreen {
 			if (open.hasText()) {
 				uiManager.toggleCodeVisibility();
 			} else {
-				hideCodeOnShow = true;
+				eye.restore(restored != null && restored.isFile()
+						? restored.key() + "/" + restored.path()
+						: "");
 			}
 		}
 	}
@@ -480,7 +483,7 @@ public final class LibraryScreen implements ShaderScreen {
 		// With nothing open the editor's view is gone for that reason.
 		state.putBoolean(ShaderScreen.CODE_VISIBLE, open.hasText()
 				? editorFragment.isCodeVisible()
-				: !hideCodeOnShow);
+				: !eye.restores());
 	}
 
 	@Override
@@ -1204,6 +1207,15 @@ public final class LibraryScreen implements ShaderScreen {
 				.show();
 	}
 
+	// As a tap on its row does.
+	private void openFile(@NonNull String key, @NonNull ProjectPath path,
+			boolean single) {
+		if (ShaderEditorApp.preferences.autoSave()) {
+			open.save(false);
+		}
+		files.open(key, path, single);
+	}
+
 	@NonNull
 	private NavigationDrawer createDrawer() {
 		return new NavigationDrawer(activity, holds,
@@ -1211,10 +1223,7 @@ public final class LibraryScreen implements ShaderScreen {
 					@Override
 					public boolean onOpenFile(@NonNull String key,
 							@NonNull ProjectPath path, boolean single) {
-						if (ShaderEditorApp.preferences.autoSave()) {
-							open.save(false);
-						}
-						files.open(key, path, single);
+						openFile(key, path, single);
 						return true;
 					}
 
@@ -1464,7 +1473,6 @@ public final class LibraryScreen implements ShaderScreen {
 			editorFragment.setFileLinks(null);
 		}
 		TextView cover = activity.findViewById(R.id.no_file);
-		boolean covered = cover.getVisibility() == View.VISIBLE;
 		cover.setText(waits()
 				? ""
 				: activity.getString(R.string.no_file_open));
@@ -1487,15 +1495,44 @@ public final class LibraryScreen implements ShaderScreen {
 				// Tells the editor that nothing is reported, so not before its view is
 				// there; nothing ran until then.
 				showNothing();
+				uiManager.setPage(null);
 			}
 		} else {
 			editorFragment.setCovered(false);
-			if (covered && editor != null && hideCodeOnShow) {
-				hideCodeOnShow = false;
-				uiManager.toggleCodeVisibility();
+			if (editor != null) {
+				showEye();
 			}
 		}
 		showOpenTitle();
+	}
+
+	// The code of what is shown now, hidden or not, and what the eye
+	// shows in its place.
+	private void showEye() {
+		ProjectFile file = open instanceof ProjectFile shown ? shown : null;
+		String key = files.key();
+		String name = file != null ? key + "/" + file.getPath() : "";
+		boolean hidden = !editorFragment.isCodeVisible();
+		if (eye.show(name, hidden) != hidden) {
+			uiManager.toggleCodeVisibility();
+		}
+		uiManager.setPage(!Eye.renders(name) ? null : new MarkdownPage(
+				file.getProject(), file.getPath(), new MarkdownPage.Host() {
+					@Override
+					public void open(@NonNull ProjectPath path) {
+						if (FileKind.hint(path.toString(), null) ==
+								FileKind.PICTURE) {
+							drawer.showImage(path);
+						} else {
+							openFile(key, path, file.isSingle());
+						}
+					}
+
+					@Override
+					public void showText() {
+						toggleCode();
+					}
+				}));
 	}
 
 	// The one thing kept of it when the screen is made again.

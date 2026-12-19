@@ -4,10 +4,11 @@ import androidx.annotation.Nullable;
 
 /**
  * Whether code is shown over the picture: not hidden with the code
- * button, not covered because nothing is open, and not set aside while
- * the passes sheet is open. Every change of
- * either is told to one listener, which is told the fact as it is when
- * it starts listening, and then once for each time the fact changes.
+ * button, unless a page stands in its place then, not covered because
+ * nothing is open, and not set aside while the passes sheet is open.
+ * Every change of either is told to one listener, which is told the fact
+ * as it is when it starts listening, and then once for each time the
+ * fact changes.
  */
 public final class CodeShown {
 	public interface Listener {
@@ -15,6 +16,7 @@ public final class CodeShown {
 	}
 
 	private boolean hidden;
+	private boolean page;
 	private boolean covered;
 	private boolean aside;
 	@Nullable
@@ -30,7 +32,7 @@ public final class CodeShown {
 	}
 
 	public boolean shown() {
-		return !hidden && !covered && !aside;
+		return (!hidden || page) && !covered && !aside;
 	}
 
 	public boolean hidden() {
@@ -48,6 +50,12 @@ public final class CodeShown {
 	/** The code button hid the code, or showed it again. */
 	public void setHidden(boolean hidden) {
 		this.hidden = hidden;
+		tell();
+	}
+
+	/** Whether hidden code leaves its place to a page, not the picture. */
+	public void setPage(boolean page) {
+		this.page = page;
 		tell();
 	}
 
