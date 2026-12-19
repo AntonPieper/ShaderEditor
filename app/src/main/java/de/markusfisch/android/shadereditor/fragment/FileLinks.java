@@ -30,6 +30,12 @@ public interface FileLinks extends HostCompletion.Listing {
 	// the strip shows that file in place of completions.
 	void point(@Nullable HostCompletion.Named named);
 
+	// Whether the file shown is a shader of a folder that can be changed,
+	// to which an input can be attached; Add input for sampler of it.
+	boolean canAttachInput();
+
+	void attachInput(@NonNull String sampler);
+
 	// A pass from the template for a new shader, or an empty include with
 	// an include guard; then build what runs again.
 	void create(@NonNull ProjectPath path, boolean include);

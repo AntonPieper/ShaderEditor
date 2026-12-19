@@ -26,6 +26,8 @@ public class AddUniformActivity extends AbstractContentActivity {
 	// holds it; none for a shader of the database.
 	public static final String PROJECT = "project";
 	public static final String FILE = "file";
+	// The sampler of FILE that the answer is the input of.
+	public static final String INPUT_FOR = "input_for";
 
 	private SearchMenu.OnSearchListener onSearchListener;
 
@@ -60,6 +62,7 @@ public class AddUniformActivity extends AbstractContentActivity {
 		String file = getIntent().getStringExtra(FILE);
 		if (file != null) {
 			data.putExtra(FILE, file);
+			data.putExtra(INPUT_FOR, getIntent().getStringExtra(INPUT_FOR));
 		}
 		setResult(RESULT_OK, data);
 	}

@@ -19,6 +19,7 @@ import java.util.regex.Pattern;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.AddUniform;
 import de.markusfisch.android.shadereditor.editor.Analysis;
+import de.markusfisch.android.shadereditor.editor.AttachInput;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.DimmedLines;
 import de.markusfisch.android.shadereditor.editor.EditCommands;
@@ -522,6 +523,18 @@ final class CodeViewSourceEditor implements SourceEditor {
 	public void addUniform(@NonNull String statement) {
 		AddUniform.apply(document, statement);
 		view.bringCaretIntoView();
+	}
+
+	@Override
+	public int attachInput(@NonNull String statement,
+			@NonNull String sampler) {
+		AttachInput.Edit edit = AttachInput.edit(document.text().toString(),
+				sampler, statement);
+		if (edit == null || !document.replace(edit.start(), edit.end(),
+				Text.of(edit.text()))) {
+			return 0;
+		}
+		return document.text().lineOf(edit.declaration()) + 1;
 	}
 
 	// Adds statements as Add uniform does, for a fix, as one undo step:

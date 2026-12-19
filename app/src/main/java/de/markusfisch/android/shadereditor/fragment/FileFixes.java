@@ -9,8 +9,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.editor.AttachInput;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
+import de.markusfisch.android.shadereditor.opengl.UniformWarnings;
 import de.markusfisch.android.shadereditor.project.HostCompletion;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.widget.CodeView;
@@ -59,6 +61,10 @@ final class FileFixes implements CodeView.RowFix {
 		if (missing != null && missing.creatable()) {
 			fixes.add(CodeView.Fix.of(context.getString(R.string.fix_create)));
 		}
+		if (attachable(messages) != null) {
+			fixes.add(CodeView.Fix.of(
+					context.getString(R.string.passes_add_input)));
+		}
 		fixes.addAll(other.fixes(line, messages));
 		return fixes;
 	}
@@ -93,6 +99,8 @@ final class FileFixes implements CodeView.RowFix {
 				links.create(missing.path(),
 						missing.kind() == HostCompletion.Kind.INCLUDE);
 			}
+		} else if (attachable(messages) != null && index-- == 0) {
+			links.attachInput(attachable(messages));
 		} else {
 			other.apply(line, messages, index);
 		}
@@ -108,13 +116,33 @@ final class FileFixes implements CodeView.RowFix {
 		List<String> shown = new ArrayList<>(messages.size());
 		String text = host.document().text().line(line);
 		for (String message : messages) {
-			// The line above names the file, the toolbar the folder.
+			// The line above names the file, the toolbar the folder; the
+			// button says how to attach an input.
 			shown.add(HostCompletion.missing(text, links.file(), message,
 					links) != null
 					? context.getString(R.string.file_not_in_folder)
+					: attachable(List.of(message)) != null
+					? UniformWarnings.withoutFix(message)
 					: message);
 		}
 		return shown;
+	}
+
+	// The sampler of a message that reads black for want of an input,
+	// when one can be attached to it: its declaration is as the build
+	// read it, and its file is a shader of a folder that can be changed.
+	@Nullable
+	private String attachable(@NonNull List<String> messages) {
+		FileLinks links = host.links();
+		for (String message : messages) {
+			String sampler = UniformWarnings.unattached(message);
+			if (sampler != null && links != null &&
+					links.canAttachInput() && AttachInput.offered(
+					host.document().text().toString(), sampler)) {
+				return sampler;
+			}
+		}
+		return null;
 	}
 
 	@Nullable

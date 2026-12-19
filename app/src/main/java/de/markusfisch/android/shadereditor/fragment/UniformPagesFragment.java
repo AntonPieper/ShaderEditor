@@ -38,7 +38,8 @@ public class UniformPagesFragment extends Fragment {
 		boolean shaders = requireActivity().getIntent().hasExtra(
 				AddUniformActivity.PROJECT);
 		var adapter = new UniformPageAdapter(getChildFragmentManager(),
-				getLifecycle(), shaders);
+				getLifecycle(), shaders, requireActivity().getIntent()
+				.hasExtra(AddUniformActivity.INPUT_FOR));
 		viewPager.setAdapter(adapter);
 		TabLayout tabs = view.findViewById(R.id.tab_layout);
 		if (shaders) {

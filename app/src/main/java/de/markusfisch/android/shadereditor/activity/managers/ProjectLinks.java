@@ -27,6 +27,7 @@ import java.util.concurrent.Executors;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.editor.InsertTexture;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.fragment.FileLinks;
 import de.markusfisch.android.shadereditor.graphics.OldPlaceholder;
@@ -80,6 +81,9 @@ final class ProjectLinks implements FileLinks {
 
 		// See FileLinks.undo.
 		void undo(@NonNull Document.Link link);
+
+		// Open Add input for sampler of file, in the folder shown.
+		void attachInput(@NonNull ProjectPath file, @NonNull String sampler);
 	}
 
 	// Shows a pass full size in place of its picture: the engine's, once it
@@ -233,6 +237,20 @@ final class ProjectLinks implements FileLinks {
 	@Override
 	public boolean drawsHalfFloat() {
 		return host.drawsHalfFloat();
+	}
+
+	@Override
+	public boolean canAttachInput() {
+		return project != null && file != null && !project.isSingleFile() &&
+				project.storage().access() != OpenProject.Access.READ_ONLY &&
+				InsertTexture.Target.of(project, file, "").isShader();
+	}
+
+	@Override
+	public void attachInput(@NonNull String sampler) {
+		if (file != null) {
+			host.attachInput(file, sampler);
+		}
 	}
 
 	@Override
