@@ -204,7 +204,7 @@ public class DriverLogTest {
 		ProjectDiagnostic error = single(log, mapping);
 		assertEquals(path("main.frag"), error.file());
 		assertEquals(75, error.line());
-		assertEquals("'' : syntax error", error.message());
+		assertEquals("syntax error", error.message());
 		assertEquals(log, error.raw());
 	}
 

@@ -45,6 +45,8 @@ final class DriverLog {
 	private static final Pattern WARNING = Pattern.compile(
 			"^\\s*WARNING\\b",
 			Pattern.CASE_INSENSITIVE);
+	// What stands for the token of a message that is about none.
+	private static final String NO_TOKEN = "'' : ";
 
 	private DriverLog() {
 	}
@@ -134,6 +136,9 @@ final class DriverLog {
 			return new ProjectDiagnostic(severity, text, null, 0);
 		}
 		String message = Objects.requireNonNull(matcher.group(3));
+		if (message.startsWith(NO_TOKEN)) {
+			message = message.substring(NO_TOKEN.length());
+		}
 		int line = Integer.parseInt(Objects.requireNonNull(lineText));
 		if (sourceMap == null) {
 			return new ProjectDiagnostic(severity, message, null,
