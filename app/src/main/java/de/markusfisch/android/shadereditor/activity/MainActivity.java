@@ -535,8 +535,7 @@ public class MainActivity extends AppCompatActivity {
 
 			@Override
 			public boolean canFind() {
-				return screen.open().hasText() &&
-						editorFragment.findableCode() != null;
+				return screen.open().hasText() && editorFragment.canFind();
 			}
 
 			@Override
@@ -547,7 +546,7 @@ public class MainActivity extends AppCompatActivity {
 			@Override
 			public boolean canGoTo() {
 				return screen.open().hasText() &&
-						editorFragment.findableCode() != null &&
+						editorFragment.canFind() &&
 						editorFragment.canGoTo();
 			}
 
@@ -561,11 +560,12 @@ public class MainActivity extends AppCompatActivity {
 
 	// Opens Find over the code.
 	private void find() {
+		// First: the passes sheet gives the code back.
+		screen.showCode();
 		CodeView code = editorFragment.findableCode();
 		if (code == null) {
 			return;
 		}
-		screen.showCode();
 		findBar().open(code, findViewById(R.id.toolbar));
 	}
 
