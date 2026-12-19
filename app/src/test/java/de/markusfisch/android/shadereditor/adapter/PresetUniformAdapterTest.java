@@ -8,6 +8,7 @@ import org.junit.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
@@ -88,6 +89,65 @@ public class PresetUniformAdapterTest {
 		assertTrue(find("backbuffer").isSampler());
 		assertTrue(find("cameraFront").isSampler());
 		assertFalse(find("cameraOrientation").isSampler());
+	}
+
+	private static final List<PresetUniformAdapter.Uniform> DESCRIBED =
+			PresetUniformAdapter.createUniforms(id ->
+					id == R.string.previous_frame
+							? "The LAST frame, a TIME ago"
+							: id == R.string.touch_position_in_pixels
+							? "first touching finger"
+							: "other");
+
+	@Test
+	public void findsByDescriptionToo() {
+		assertEquals(List.of("touch"),
+				names(PresetUniformAdapter.search(DESCRIBED, "finger")));
+	}
+
+	@Test
+	public void namesComeFirstThenDescriptions() {
+		assertEquals(List.of(
+				"daytime", "ftime", "lastNotificationTime", "runtime", "time",
+				"timeDelta", "backbuffer"),
+				names(PresetUniformAdapter.search(DESCRIBED, "time")));
+	}
+
+	@Test
+	public void capitalLettersAreAlikeOnBothSides() {
+		assertEquals(List.of("cameraOrientation", "orientation"),
+				names(PresetUniformAdapter.search(UNIFORMS, "Orientation")));
+		assertEquals(List.of("touch"),
+				names(PresetUniformAdapter.search(DESCRIBED, "FINGER")));
+		assertEquals(List.of("backbuffer"),
+				names(PresetUniformAdapter.search(DESCRIBED, "the last FRAME")));
+	}
+
+	@Test
+	public void theTurkishDefaultLocaleDoesNotSpoilTheSearch() {
+		var saved = Locale.getDefault();
+		Locale.setDefault(Locale.forLanguageTag("tr"));
+		try {
+			assertEquals(List.of("cameraOrientation", "orientation"),
+					names(PresetUniformAdapter.search(UNIFORMS, "ORIENTATION")));
+		} finally {
+			Locale.setDefault(saved);
+		}
+	}
+
+	@Test
+	public void noSearchListsAllAndNothingFoundIsEmpty() {
+		assertEquals(UNIFORMS, PresetUniformAdapter.search(UNIFORMS, ""));
+		assertEquals(UNIFORMS, PresetUniformAdapter.search(UNIFORMS, null));
+		assertTrue(PresetUniformAdapter.search(UNIFORMS, "xyzzy").isEmpty());
+	}
+
+	private static List<String> names(List<PresetUniformAdapter.Uniform> list) {
+		var names = new ArrayList<String>();
+		for (var uniform : list) {
+			names.add(uniform.name);
+		}
+		return names;
 	}
 
 	private static void assertUniform(String name, String type, int description) {

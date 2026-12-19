@@ -1,8 +1,21 @@
-<ListView
+<FrameLayout
 	xmlns:android="http://schemas.android.com/apk/res/android"
-	android:id="@+id/uniforms"
 	android:layout_width="match_parent"
-	android:layout_height="match_parent"
-	android:choiceMode="singleChoice"
-	android:divider="?attr/colorSurfaceContainerHigh"
-	android:dividerHeight="1px" />
+	android:layout_height="match_parent">
+	<ListView
+		android:id="@+id/uniforms"
+		android:layout_width="match_parent"
+		android:layout_height="match_parent"
+		android:choiceMode="singleChoice"
+		android:divider="?attr/colorSurfaceContainerHigh"
+		android:dividerHeight="1px" />
+	<TextView
+		android:id="@+id/no_uniforms"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:layout_gravity="center"
+		android:gravity="center"
+		android:padding="16dp"
+		android:textSize="16sp"
+		android:visibility="gone" />
+</FrameLayout>

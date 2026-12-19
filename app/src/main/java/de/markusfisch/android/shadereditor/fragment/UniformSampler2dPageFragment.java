@@ -9,6 +9,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ListView;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -38,6 +39,7 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
  */
 public class UniformSampler2dPageFragment extends AddUniformPageFragment {
 	protected String searchQuery;
+	private String typed;
 	private final List<ProjectPath> found = new ArrayList<>();
 	private final List<ProjectPath> listed = new ArrayList<>();
 	private FolderInputs folder;
@@ -47,7 +49,7 @@ public class UniformSampler2dPageFragment extends AddUniformPageFragment {
 	private ListView listView;
 	private TextureAdapter texturesAdapter;
 	private View progressBar;
-	private View noTexturesMessage;
+	private TextView noTexturesMessage;
 	private String samplerType = AbstractSamplerPropertiesFragment.SAMPLER_2D;
 
 	@Override
@@ -269,6 +271,11 @@ public class UniformSampler2dPageFragment extends AddUniformPageFragment {
 
 	private void updateAdapter(List<DataRecords.TextureInfo> textures) {
 		progressBar.setVisibility(View.GONE);
+		if (typed != null && !typed.isEmpty()) {
+			noTexturesMessage.setText(getString(R.string.search_none, typed));
+		} else {
+			noTexturesMessage.setText(R.string.no_textures);
+		}
 		noTexturesMessage.setVisibility(textures.isEmpty()
 				? View.VISIBLE
 				: View.GONE);
@@ -289,6 +296,7 @@ public class UniformSampler2dPageFragment extends AddUniformPageFragment {
 	}
 
 	protected void onSearch(@Nullable String query) {
+		typed = query;
 		searchQuery = query == null
 				? null
 				: query.toLowerCase(Locale.getDefault());
