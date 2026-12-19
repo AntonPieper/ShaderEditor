@@ -334,8 +334,8 @@ public final class Projects {
 			Library.Copy copy = places != null ? library.copy(places) : null;
 			main.post(() -> {
 				if (copy == null) {
-					done.done(new Library.Copied(null, null, List.of(), List.of(),
-							"the library cannot be listed"));
+					done.done(new Library.Copied(null, null, List.of(),
+							List.of(), "the library cannot be listed"));
 					return;
 				}
 				// Every path: those the library has are compared, not written.

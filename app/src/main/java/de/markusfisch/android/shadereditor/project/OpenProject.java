@@ -728,15 +728,15 @@ public final class OpenProject {
 	 * in the editor, with the selection and the editor state that file had,
 	 * as a file opened again comes back where it was; done after.
 	 */
-	public void takeCopy(ProjectPath runs, ProjectPath path,
+	public void takeCopy(ProjectPath runs, ProjectPath shown,
 			Document.Selection selection, Object state, Runnable done) {
 		runThisFile(runs);
-		load(path, ProjectStore.UNKNOWN, problem -> {
-			Document document = problem == null ? document(path) : null;
+		load(shown, ProjectStore.UNKNOWN, problem -> {
+			Document document = problem == null ? document(shown) : null;
 			if (document != null && selection.end() <=
 					document.text().length()) {
 				document.select(selection.anchor(), selection.head());
-				setEditorState(path, state);
+				setEditorState(shown, state);
 			}
 			done.run();
 		});
