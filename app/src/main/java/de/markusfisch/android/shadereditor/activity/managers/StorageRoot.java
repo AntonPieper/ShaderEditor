@@ -17,10 +17,12 @@ import de.markusfisch.android.shadereditor.navigation.Face;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
 import de.markusfisch.android.shadereditor.navigation.Notice;
+import de.markusfisch.android.shadereditor.navigation.Order;
 import de.markusfisch.android.shadereditor.navigation.Recent;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.project.Library;
 import de.markusfisch.android.shadereditor.project.ProjectSessions;
+import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 
 /**
  * What the root of the app's own storage, the top level, lists besides
@@ -53,9 +55,29 @@ final class StorageRoot implements FolderSource.Decoration {
 	// Why the examples cannot be opened, or null.
 	@Nullable
 	private String examplesFailed;
+	// What the top says until the session of the app's own storage is
+	// known, and when it cannot be.
+	private Notice waiting = new Notice(Notice.Kind.READING, null);
 
 	StorageRoot(@NonNull Context context) {
 		this.context = context;
+	}
+
+	/** Takes what the top says while it has no session of the storage. */
+	void setWaiting(@NonNull Notice notice) {
+		waiting = notice;
+	}
+
+	/**
+	 * The top while the storage has no session: what leads out of it
+	 * needs none.
+	 */
+	@NonNull
+	Listing list(@NonNull Order order) {
+		return decorate(Level.TOP, new Listing(UserFilesProvider.TITLE,
+				null, false, false, Listing.Bar.OPEN,
+				List.of(new Listing.Section(null, order.sort(mounts()))),
+				waiting));
 	}
 
 	/**
