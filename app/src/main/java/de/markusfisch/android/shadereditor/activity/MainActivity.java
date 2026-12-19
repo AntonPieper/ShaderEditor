@@ -212,13 +212,13 @@ public class MainActivity extends AppCompatActivity {
 
 	// Escape closes Find from the code too.
 	@Override
-	public boolean onKeyUp(int keyCode, KeyEvent event) {
+	public boolean onKeyDown(int keyCode, KeyEvent event) {
 		if (keyCode == KeyEvent.KEYCODE_ESCAPE && findBar != null &&
 				findBar.isOpen()) {
 			findBar.close();
 			return true;
 		}
-		return super.onKeyUp(keyCode, event);
+		return super.onKeyDown(keyCode, event);
 	}
 
 	@Override

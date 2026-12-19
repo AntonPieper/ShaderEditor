@@ -1,8 +1,5 @@
 package de.markusfisch.android.shadereditor.widget;
 
-import android.animation.Animator;
-import android.animation.AnimatorListenerAdapter;
-import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Rect;
 import android.os.Bundle;
@@ -17,7 +14,6 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
-import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -61,6 +57,9 @@ public class FindBar extends LinearLayout {
 	}
 
 	private static final String QUERY = "find_query";
+	private static final String QUERY_START = "find_query_start";
+	private static final String QUERY_END = "find_query_end";
+	private static final String IN_CODE = "find_in_code";
 	private static final String MATCH_CASE = "find_match_case";
 	private static final String WHOLE_WORD = "find_whole_word";
 	// In milliseconds.
@@ -75,7 +74,6 @@ public class FindBar extends LinearLayout {
 	private static final int MAIN_LINES = 200;
 	// The longest selection Find starts with.
 	private static final int MAX_SELECTED = 200;
-	private static final long FADE_OUT = 50;
 	private static final long FADE_IN = 100;
 
 	private final Handler handler = new Handler(Looper.getMainLooper());
@@ -104,6 +102,7 @@ public class FindBar extends LinearLayout {
 	private TextView count;
 	private View previous;
 	private View next;
+	private View menu;
 	@NonNull
 	private State state = State.CLOSED;
 	@Nullable
@@ -118,8 +117,6 @@ public class FindBar extends LinearLayout {
 	private int revision;
 	// Counts the counts started; a result of an older one is dropped.
 	private int counts;
-	@Nullable
-	private ValueAnimator fade;
 	private boolean matchCase;
 	private boolean wholeWord;
 	@Nullable
@@ -173,7 +170,8 @@ public class FindBar extends LinearLayout {
 		findViewById(R.id.find_close).setOnClickListener(v -> close());
 		previous.setOnClickListener(v -> step(false));
 		next.setOnClickListener(v -> step(true));
-		findViewById(R.id.find_menu).setOnClickListener(this::showMenu);
+		menu = findViewById(R.id.find_menu);
+		menu.setOnClickListener(this::showMenu);
 		field.addTextChangedListener(new TextWatcher() {
 			@Override
 			public void beforeTextChanged(CharSequence s, int start,
@@ -190,25 +188,35 @@ public class FindBar extends LinearLayout {
 				search();
 			}
 		});
-		// The keyboard's action goes to the next match, Shift+Enter on a
-		// keyboard to the one before.
+		// The search key of an on-screen keyboard.
 		field.setOnEditorActionListener((v, action, event) -> {
-			if (action == EditorInfo.IME_ACTION_SEARCH ||
-					(event != null &&
-							event.getKeyCode() == KeyEvent.KEYCODE_ENTER &&
-							event.getAction() == KeyEvent.ACTION_DOWN)) {
-				step(event == null || !event.isShiftPressed());
-				return true;
-			}
-			return false;
+			step(true);
+			return true;
 		});
 	}
 
+	// Enter in the field goes to the next match, Shift+Enter to the one
+	// before; in the replacement it replaces. Not left to the fields: one
+	// tells its listener of the press and of the release, and takes
+	// Shift+Enter as a line break.
 	@Override
 	public boolean dispatchKeyEvent(KeyEvent event) {
-		if (event.getKeyCode() == KeyEvent.KEYCODE_ESCAPE && state.open()) {
-			if (event.getAction() == KeyEvent.ACTION_UP) {
+		int key = event.getKeyCode();
+		boolean pressed = event.getAction() == KeyEvent.ACTION_DOWN;
+		if (key == KeyEvent.KEYCODE_ESCAPE && state.open()) {
+			// On the press, as a dialog does: the release of the key that
+			// closed one can come here.
+			if (pressed) {
 				close();
+			}
+			return true;
+		} else if ((key == KeyEvent.KEYCODE_ENTER ||
+				key == KeyEvent.KEYCODE_NUMPAD_ENTER) &&
+				(field.hasFocus() || replacement.hasFocus())) {
+			if (pressed && field.hasFocus()) {
+				step(!event.isShiftPressed());
+			} else if (pressed && event.getRepeatCount() == 0) {
+				replace();
 			}
 			return true;
 		}
@@ -258,6 +266,9 @@ public class FindBar extends LinearLayout {
 	public void save(@NonNull Bundle state) {
 		if (this.state.open()) {
 			state.putString(QUERY, field.getText().toString());
+			state.putInt(QUERY_START, field.getSelectionStart());
+			state.putInt(QUERY_END, field.getSelectionEnd());
+			state.putBoolean(IN_CODE, code != null && code.hasFocus());
 			state.putBoolean(MATCH_CASE, matchCase);
 			state.putBoolean(WHOLE_WORD, wholeWord);
 			state.putBoolean(REPLACING, this.state.replacing());
@@ -279,14 +290,17 @@ public class FindBar extends LinearLayout {
 		replacement.setText(state.getString(REPLACEMENT));
 		replacement.setSelection(state.getInt(REPLACEMENT_START),
 				state.getInt(REPLACEMENT_END));
+		// Not open yet, so this does not search.
+		field.setText(state.getString(QUERY));
 		// The keyboard comes back in the field that had it.
-		EditText typing = state.getBoolean(TYPING_REPLACEMENT)
-				? replacement
-				: field;
-		open(code, toolbar, state.getString(QUERY, ""), typing);
-		if (state.getBoolean(REPLACING)) {
-			showReplace();
-		}
+		open(code, toolbar, true, state.getBoolean(REPLACING),
+				state.getBoolean(IN_CODE)
+						? code
+						: state.getBoolean(TYPING_REPLACEMENT)
+						? replacement
+						: field);
+		// Typing goes on where it was.
+		field.setSelection(state.getInt(QUERY_START), state.getInt(QUERY_END));
 	}
 
 	// Typing stays where it is.
@@ -305,16 +319,16 @@ public class FindBar extends LinearLayout {
 		super.onDetachedFromWindow();
 	}
 
-	// Starts with the selection when it is short and in one line, a name
-	// as a whole word; else with the last query.
+	// Starts with the selection when it is short and in one line; else with
+	// the last query.
 	public void open(@NonNull CodeView code, @NonNull View toolbar) {
-		open(code, toolbar, null, field);
+		open(code, toolbar, false, false, field);
 	}
 
-	// Opens with query, or as open says when it is null, and shows the
-	// keyboard for typing.
+	// Opens as it was if again, else as open says. typing gets the focus,
+	// and the keyboard if it is a field of the bar.
 	private void open(@NonNull CodeView code, @NonNull View toolbar,
-			@Nullable String query, @NonNull EditText typing) {
+			boolean again, boolean replacing, @NonNull View typing) {
 		if (state.open()) {
 			field.requestFocus();
 			field.selectAll();
@@ -331,12 +345,20 @@ public class FindBar extends LinearLayout {
 				? null
 				: document.text().substring(selection.start(),
 						selection.end());
-		state = new State(true, false, Search.Query.NONE, null, -1);
+		state = new State(true, replacing, Search.Query.NONE, null, -1);
 		matched = true;
-		if (query != null) {
-			field.setText(query);
+		if (again) {
+			// The caret stays, be it on a match or not.
+			Search.Query query = query();
+			boolean current = Search.isMatch(document.text(), query, origin,
+					selection.end());
+			set(new State(true, replacing, query, null,
+					current ? origin : -1));
+			count();
+			if (current) {
+				code.showFound();
+			}
 		} else if (selected != null && selected.indexOf('\n') < 0) {
-			wholeWord = isName(selected);
 			field.setText(selected);
 		} else {
 			search();
@@ -349,8 +371,12 @@ public class FindBar extends LinearLayout {
 			row.setMinimumHeight(toolbar.getHeight() -
 					toolbar.getPaddingTop());
 		}
-		fadeThrough(toolbar, this, () -> SoftKeyboard.show(getContext(),
-				typing));
+		swap(toolbar, this);
+		// The keys of a keyboard go there from now on.
+		typing.requestFocus();
+		if (typing != code) {
+			showKeyboardWithFocus(typing);
+		}
 		if (openChanged != null) {
 			openChanged.run();
 		}
@@ -362,7 +388,8 @@ public class FindBar extends LinearLayout {
 			return;
 		}
 		++counts;
-		boolean typing = field.hasFocus() && SoftKeyboard.isOpen(this);
+		boolean typing = (field.hasFocus() || replacement.hasFocus()) &&
+				SoftKeyboard.isOpen(this);
 		set(State.CLOSED);
 		if (openChanged != null) {
 			openChanged.run();
@@ -380,7 +407,7 @@ public class FindBar extends LinearLayout {
 			}
 		}
 		if (toolbar != null) {
-			fadeThrough(this, toolbar, null);
+			swap(this, toolbar);
 		}
 	}
 
@@ -404,7 +431,17 @@ public class FindBar extends LinearLayout {
 				!state.query().isEmpty() && !state.query().equals(said)) {
 			postDelayed(sayCount, SAY_COUNT_DELAY);
 		}
-		replaceRow.setVisibility(state.replacing() ? VISIBLE : GONE);
+		boolean replacing = state.replacing();
+		replaceRow.setVisibility(replacing ? VISIBLE : GONE);
+		// Tab goes from the query to the replacement, then to the buttons.
+		field.setNextFocusForwardId(replacing ? R.id.replace_field : NO_ID);
+		// Hidden, it links nowhere, or Shift+Tab would go back to it.
+		replacement.setNextFocusForwardId(!replacing
+				? NO_ID
+				: none
+				? R.id.find_menu
+				: R.id.find_previous);
+		menu.setNextFocusForwardId(replacing ? R.id.replace_one : NO_ID);
 	}
 
 	private void sayCount() {
@@ -415,9 +452,14 @@ public class FindBar extends LinearLayout {
 		}
 		said = state.query();
 		announceForAccessibility(getContext().getString(
-				R.string.a11y_find_matches, matches.more()
-						? getContext().getString(R.string.find_many)
-						: String.valueOf(matches.count())));
+				R.string.a11y_find_matches, total(matches)));
+	}
+
+	@NonNull
+	private String total(@NonNull Search.Matches matches) {
+		return matches.more()
+				? getContext().getString(R.string.find_many)
+				: String.valueOf(matches.count());
 	}
 
 	@NonNull
@@ -428,16 +470,13 @@ public class FindBar extends LinearLayout {
 		} else if (matches == null) {
 			return getContext().getString(R.string.find_counting);
 		}
-		String total = matches.more()
-				? getContext().getString(R.string.find_many)
-				: String.valueOf(matches.count());
 		int index = state.current() >= 0
 				? matches.indexOf(state.current())
 				: -1;
 		return matches.count() == 0 || index >= 0
 				? getContext().getString(R.string.find_count, index + 1,
-				total)
-				: total;
+				total(matches))
+				: total(matches);
 	}
 
 	// What TalkBack says of the current match, or of none; null while
@@ -456,8 +495,14 @@ public class FindBar extends LinearLayout {
 		return index < 0 || document == null
 				? null
 				: getContext().getString(R.string.a11y_find_match, index + 1,
-				matches.count(), document.text().lineOf(
+				total(matches), document.text().lineOf(
 						state.current()) + 1);
+	}
+
+	@NonNull
+	private Search.Query query() {
+		return new Search.Query(field.getText().toString(), matchCase,
+				wholeWord);
 	}
 
 	// The query changed: the match from origin on is shown at once when
@@ -466,8 +511,7 @@ public class FindBar extends LinearLayout {
 		if (!state.open() || document == null) {
 			return;
 		}
-		Search.Query query = new Search.Query(field.getText().toString(),
-				matchCase, wholeWord);
+		Search.Query query = query();
 		int at = Search.next(document.text(), query, origin, MAIN_LINES);
 		if (at >= 0) {
 			select(at, query);
@@ -479,10 +523,10 @@ public class FindBar extends LinearLayout {
 
 	// Off the main thread; a newer count drops this one.
 	private void count() {
+		int counted = ++counts;
 		if (document == null || state.query().isEmpty()) {
 			return;
 		}
-		int counted = ++counts;
 		Text text = document.text();
 		Search.Query query = state.query();
 		thread.execute(() -> {
@@ -549,7 +593,7 @@ public class FindBar extends LinearLayout {
 		select(at, query);
 		origin = at;
 		set(state.with(state.matches(), at));
-		sayStep = matches != null && matches.text() != text;
+		sayStep = matches == null || matches.text() != text;
 		String spoken = sayStep ? null : spoken();
 		if (spoken != null) {
 			announceForAccessibility(spoken);
@@ -586,12 +630,22 @@ public class FindBar extends LinearLayout {
 			matches = Search.all(text, state.query(), Integer.MAX_VALUE,
 					() -> false);
 		}
-		Search.Replace all = Search.replaceAll(matches,
-				replacement.getText());
-		if (all != null && code != null) {
-			document.replace(all.from(), all.to(), all.text());
-			code.showFound();
+		Text with = Text.of(replacement.getText());
+		// Asked before the new text is built, which memory may not hold.
+		if (code == null || matches.count() == 0 ||
+				!document.mayGrow(matches.count() * (Document.bytes(with) -
+						Document.bytes(Text.of(state.query().text()))))) {
+			return;
 		}
+		Search.Replace all = Search.replaceAll(matches,
+				with.toString());
+		int caret = Search.afterReplaceAll(matches, with.length(),
+				document.selection().start());
+		document.beginBatch();
+		document.replace(all.from(), all.to(), all.text());
+		document.select(caret, caret);
+		document.endBatch();
+		code.showFound();
 	}
 
 	// Returns the first match at or after offset, round the end.
@@ -615,20 +669,16 @@ public class FindBar extends LinearLayout {
 		code.showFound();
 	}
 
-	// The text or the selection changed. An edit counts again; a caret
-	// moved off the current match leaves none current.
+	// The text or the selection changed. An edit counts again; the match
+	// that is selected is the current one, also after an Undo.
 	private void updated() {
 		if (document == null) {
 			return;
 		}
 		Document.Selection selection = document.selection();
-		int current = state.current();
-		int length = state.query().text().length();
-		if (current >= 0 && (selection.start() != current ||
-				selection.end() != current + length)) {
-			current = -1;
-			origin = selection.start();
-		}
+		origin = selection.start();
+		int current = Search.isMatch(document.text(), state.query(), origin,
+				selection.end()) ? origin : -1;
 		if (document.revision() != revision) {
 			revision = document.revision();
 			// The count shown stays until the new one replaces it.
@@ -810,70 +860,17 @@ public class FindBar extends LinearLayout {
 				});
 	}
 
-	// Fades the content of out away, puts in in its place when that ends
-	// and fades its content in: 150 ms. A call while a fade runs goes on
-	// from where that fade is, so the last call wins.
-	private void fadeThrough(@NonNull View out, @NonNull View in,
-			@Nullable Runnable shown) {
-		if (fade != null) {
-			fade.removeAllListeners();
-			fade.cancel();
+	// Puts in in the place of out and fades its content in. At once, so
+	// that a key typed right after Ctrl+F goes to the field and not over
+	// the selection in the code.
+	private static void swap(@NonNull View out, @NonNull View in) {
+		out.setVisibility(GONE);
+		in.setVisibility(VISIBLE);
+		ViewGroup content = (ViewGroup) in;
+		for (int i = content.getChildCount(); i-- > 0; ) {
+			View child = content.getChildAt(i);
+			child.setAlpha(0);
+			child.animate().alpha(1).setDuration(FADE_IN);
 		}
-		if (out.getVisibility() != View.VISIBLE) {
-			// The fade before has not swapped yet: in still shows.
-			fadeIn(in, shown);
-			return;
-		}
-		fade = fade((ViewGroup) out, 0, FADE_OUT);
-		fade.addListener(new AnimatorListenerAdapter() {
-			@Override
-			public void onAnimationEnd(Animator animation) {
-				out.setVisibility(View.GONE);
-				setChildAlpha((ViewGroup) out, 1);
-				in.setVisibility(View.VISIBLE);
-				setChildAlpha((ViewGroup) in, 0);
-				fadeIn(in, shown);
-			}
-		});
-		fade.start();
-	}
-
-	private void fadeIn(@NonNull View in, @Nullable Runnable shown) {
-		fade = fade((ViewGroup) in, 1, FADE_IN);
-		fade.start();
-		if (shown != null) {
-			shown.run();
-		}
-	}
-
-	// Animates the alpha of group's children from where they are to to.
-	private static ValueAnimator fade(@NonNull ViewGroup group, float to,
-			long duration) {
-		float from = group.getChildCount() > 0
-				? group.getChildAt(0).getAlpha()
-				: to;
-		ValueAnimator animator = ValueAnimator.ofFloat(from, to);
-		animator.setDuration(Math.round(duration * Math.abs(to - from)));
-		animator.addUpdateListener(a ->
-				setChildAlpha(group, (float) a.getAnimatedValue()));
-		return animator;
-	}
-
-	private static void setChildAlpha(@NonNull ViewGroup group, float alpha) {
-		for (int i = group.getChildCount(); i-- > 0; ) {
-			group.getChildAt(i).setAlpha(alpha);
-		}
-	}
-
-	// A letter or _, then letters, digits and _.
-	private static boolean isName(@NonNull String s) {
-		for (int i = 0, length = s.length(); i < length; ++i) {
-			char c = s.charAt(i);
-			if (!(c == '_' || (c < 128 && Character.isLetter(c)) ||
-					(i > 0 && c >= '0' && c <= '9'))) {
-				return false;
-			}
-		}
-		return !s.isEmpty();
 	}
 }
