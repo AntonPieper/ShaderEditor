@@ -1513,16 +1513,17 @@ public final class PassesSheet {
 	// pass grown has its facts and its actions too.
 	private void renderFacts() {
 		var rows = state.passes.rows();
-		if (list.getChildCount() != rows.size()) {
-			return;
-		}
-		boolean writable = files.canResize();
 		boolean changes = files.canAddInput();
+		// Also where the one pass is not listed.
 		addInput.setVisibility(PassFactLine.hasAddInputAtEnd(rows.size(),
 				changes) ? View.VISIBLE : View.GONE);
 		if (!rows.isEmpty()) {
 			addInput.setOnClickListener(v -> addInput(rows.get(0).file()));
 		}
+		if (list.getChildCount() != rows.size()) {
+			return;
+		}
+		boolean writable = files.canResize();
 		for (int r = 0; r < rows.size(); ++r) {
 			var row = rows.get(r);
 			View view = list.getChildAt(r);
