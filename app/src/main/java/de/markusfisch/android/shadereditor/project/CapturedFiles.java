@@ -7,10 +7,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Reads each file of one build once and keeps a copy of its bytes, so
- * every consumer sees the same bytes even if the provider changes its
- * array later. The build's file limit is checked here: a file beyond it
- * is not read and fails with that reason.
+ * Reads each file of one build once and keeps what it read, so every
+ * consumer sees the same bytes, which nobody changes. The build's file
+ * limit is checked here: a file beyond it is not read and fails with that
+ * reason.
  */
 final class CapturedFiles implements ProjectFiles {
 	private final Map<ProjectPath, Read> captured = new HashMap<>();
@@ -56,11 +56,8 @@ final class CapturedFiles implements ProjectFiles {
 		}
 		String revision = null;
 		if (read instanceof Content content) {
-			Content copy = new Content(content.bytes().clone(),
-					content.revision());
-			contents.put(path, copy);
-			revision = copy.revision();
-			read = copy;
+			contents.put(path, content);
+			revision = content.revision();
 		}
 		captured.put(path, read);
 		dependencies.add(new SourceAssembly.Dependency(path, revision));
