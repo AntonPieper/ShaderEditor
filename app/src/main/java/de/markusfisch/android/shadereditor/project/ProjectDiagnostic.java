@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.project;
 
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -59,6 +60,20 @@ public record ProjectDiagnostic(
 		return false;
 	}
 
+	// The warning a bar is made for: the first of reported that the last
+	// report did not hold and that the code does not show marked. One that
+	// had no bar does not get one later because something else changed.
+	public static ProjectDiagnostic firstToTell(
+			List<ProjectDiagnostic> reported, List<ProjectDiagnostic> known,
+			Marked marked) {
+		for (ProjectDiagnostic warning : reported) {
+			if (!known.contains(warning) && !marked.isMarked(warning)) {
+				return warning;
+			}
+		}
+		return null;
+	}
+
 	// What is open: the file shown, the file that runs, or a file it
 	// reads. With nothing running, only the manifest's problems are told;
 	// anything else is of an earlier build of another file.
@@ -66,6 +81,11 @@ public record ProjectDiagnostic(
 			Reads reads) {
 		return file == null || running == null || file.equals(shown) ||
 				file.equals(running) || reads.reads(file);
+	}
+
+	/** Whether the code shows a warning on its line, marked. */
+	public interface Marked {
+		boolean isMarked(ProjectDiagnostic warning);
 	}
 
 	/** Whether what runs is made of a file. */
