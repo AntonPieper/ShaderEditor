@@ -809,7 +809,7 @@ public class CodeView extends View {
 				firstShown(), lastShown()));
 	}
 
-	// With the line, or null if it has none.
+	// Without the line, which the state says first; null if it has none.
 	@Nullable
 	CharSequence caretLineError() {
 		if (document == null || marks == null) {
@@ -822,7 +822,7 @@ public class CodeView extends View {
 		}
 		// The place belongs to the first error of the line.
 		List<String> said = new ArrayList<>(messages);
-		said.set(0, withLocated(line, errorOnLine(line, said.get(0))));
+		said.set(0, withLocated(line, said.get(0)));
 		return TextUtils.join("\n", said);
 	}
 
