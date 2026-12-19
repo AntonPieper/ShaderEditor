@@ -49,6 +49,32 @@ public class NavigationTest {
 		assertEquals(List.of("zeta", "Alpha", "beta"), names(rows));
 	}
 
+	// Two folders of one name: the key decides, whatever their times.
+	@Test
+	public void aTieOfNamesGoesByTheKey() {
+		Row mounted = folder("\u0000examples", "Examples", 0);
+		Row real = folder("Examples", "Examples", 5);
+		Row lower = folder("examples", "examples", 9);
+		assertEquals(List.of(mounted, real, lower),
+				Order.BY_NAME.sort(List.of(lower, real, mounted)));
+		assertEquals(List.of(lower, real, mounted),
+				Order.CHANGED.sort(List.of(real, mounted, lower)));
+	}
+
+	// What waits for its session leads nowhere yet, and says why.
+	@Test
+	public void aFolderThatLeadsNowhereSaysWhy() {
+		Row moving = new Row("Shaders", Row.Kind.FOLDER,
+				Row.Picture.of(Row.Picture.Icon.LIBRARY), "Shaders",
+				"Moving", 0, null, EnumSet.noneOf(Row.Mark.class),
+				EnumSet.noneOf(Row.Action.class));
+		List<Item> items = Item.of(listing(new Listing.Section(null,
+				List.of(moving, folder("lib", "lib")))), Level.TOP, null,
+				null, Set.of());
+		assertEquals(Tap.SAY_WHY, items.get(0).tap());
+		assertEquals(Tap.ENTER, items.get(1).tap());
+	}
+
 	@Test
 	public void theFilterKeepsMatchingNamesAndDropsEmptySections() {
 		Listing listing = listing(
@@ -138,8 +164,12 @@ public class NavigationTest {
 	}
 
 	private static Row folder(String key, String name) {
+		return folder(key, name, 0);
+	}
+
+	private static Row folder(String key, String name, long changed) {
 		return new Row(key, Row.Kind.FOLDER,
-				Row.Picture.of(Row.Picture.Icon.LIBRARY), name, null, 0,
+				Row.Picture.of(Row.Picture.Icon.LIBRARY), name, null, changed,
 				LIBRARY, EnumSet.noneOf(Row.Mark.class),
 				EnumSet.noneOf(Row.Action.class));
 	}

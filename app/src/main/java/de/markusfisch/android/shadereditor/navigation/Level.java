@@ -6,7 +6,10 @@ package de.markusfisch.android.shadereditor.navigation;
  * level, a part of the path goes out of it.
  */
 public record Level(String name, Level up) {
-	/** The top: the folders, the library first, and the examples. */
+	/**
+	 * The top, above every root: the app's own storage, whose files
+	 * are at its own root once its session is known.
+	 */
 	public static final Level TOP = new Level("folders", null);
 
 	private static final String FOLDER = "folder:";

@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.project;
 import java.io.File;
 import java.io.IOException;
 import java.text.Normalizer;
+import java.util.List;
 
 /**
  * The files of a folder that overlaps the library's without being it,
@@ -12,7 +13,8 @@ import java.text.Normalizer;
  * library's folder from here: only the library changes its names, and
  * only it follows them with its unsaved text, pictures, wallpaper and
  * running file. Saving a file that is there stays, as the write checks
- * the revision that was read, and so does reading.
+ * the revision that was read, and so does reading. The root lists nothing
+ * in the library's folder, whose files are the library's.
  */
 final class LibraryGuard implements ProjectStore {
 	static final String REASON =
@@ -82,9 +84,18 @@ final class LibraryGuard implements ProjectStore {
 		return files.head(path, count);
 	}
 
+	// Nothing in the library's folder, and not as one that cannot be read:
+	// its files are not of this project.
 	@Override
 	public Listing list(ProjectPath folder) {
-		return files.list(folder);
+		return library != null && guards(folder)
+				? new Entries(List.of())
+				: files.list(folder);
+	}
+
+	@Override
+	public ProjectStore walk() {
+		return new LibraryGuard(files.walk(), library);
 	}
 
 	// A folder there offers writing for its files, so that a project in the

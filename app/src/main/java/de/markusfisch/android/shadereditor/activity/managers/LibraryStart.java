@@ -305,7 +305,7 @@ public final class LibraryStart {
 		ProjectSessions sessions = projects.sessions();
 		try {
 			listing.execute(() -> {
-				String last = library ? null : sessions.last();
+				String last = library ? null : projects.last();
 				ProjectPath other = last != null && !last.equals(key)
 						? sessions.shown(last)
 						: null;

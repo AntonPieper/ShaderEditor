@@ -244,7 +244,7 @@ Why the others lose:
 ├ bar ─ New ───────────────────────────────────────────────┤   60 dp
 ```
 
-**A row**: a 40 dp place, chosen in one place (`navigation/Face`). A picture stands on a tile: a shader that has run, edge to edge; an image, whole on a mat (STYLE 6.4), read small while its row is shown, its line "PNG · 256 × 256"; a folder, by the picture of its `main.frag`; a place on the top level, by the picture of what runs there. Anything without a picture gets a stock 24 dp icon without a tile, so it never looks like a missing picture: `code` for GLSL to include, `tune` for the manifest (line "Runs main.frag"), `data_object` for other JSON, `description` for Markdown, `draft` for anything else, the folder icon for a folder. A shader that never ran is the one exception: an empty outlined frame where its picture will be, with nothing in it; the play symbol means only "this runs now". A pass of the running shader or its first frame never shows a picture of its own, so it shows `code`, as an include does, and speaks "shader pass". Another shading language is dimmed `code`; a file the editor cannot open (larger than 16 MiB) is dimmed, says "Cannot be opened here · 17 MB", and a tap says why. Every row speaks its kind ("shader", "shader, not run yet", "image, 256 by 256", "include", "project settings", "folder"); no cue is colour only. The face is chosen from a hint, the type the provider reports or the name, and never from the file's bytes (SPEC 2.1: a hint is not the truth; what a file is, is read when it is opened); the name, with its folder in front in dimmer type where the row is not in its folder, and where it does not fit cut in its middle by the width it has, as Finder does: its start, "…", and its end, the last part of the stem with the whole ending, about half and half, "A very long ske…at sunset.frag", so that two names that differ only at their end ("…sunset v1.frag", "…sunset v2.frag") stay apart; a folder in front of the name shrinks first; nothing is cut inside one character (an emoji, a letter with its marks). One rule (`navigation/NameCut`) for rows, Recent, the toolbar's title, the image sheet's title and the New sheet's location line. TalkBack hears the whole name; a long press on the toolbar's title or the image sheet's title shows it whole, and Rename in a row's menu holds it whole; an optional second line; marks at the end. Sizes are said one way everywhere and on every Android version, in units of 1000: "88 kB", "1.5 MB", "17 MB" (`navigation/Sizes`). Recent lists a folder of the app's own storage by its name now, so a library put aside before a redo is "Shaders before redo", not "Shaders". 48 dp high, 56 dp with a second line, 44 dp for the files under the running shader.
+**A row**: a 40 dp place, chosen in one place (`navigation/Face`). A picture stands on a tile: a shader that has run, edge to edge; an image, whole on a mat (STYLE 6.4), read small while its row is shown, its line "PNG · 256 × 256"; a folder, by the picture of its `main.frag`; the library, the examples and a place opened from elsewhere, by the picture of what runs there. Anything without a picture gets a stock 24 dp icon without a tile, so it never looks like a missing picture: `code` for GLSL to include, `tune` for the manifest (line "Runs main.frag"), `data_object` for other JSON, `description` for Markdown, `draft` for anything else, the folder icon for a folder. A shader that never ran is the one exception: an empty outlined frame where its picture will be, with nothing in it; the play symbol means only "this runs now". A pass of the running shader or its first frame never shows a picture of its own, so it shows `code`, as an include does, and speaks "shader pass". Another shading language is dimmed `code`; a file the editor cannot open (larger than 16 MiB) is dimmed, says "Cannot be opened here · 17 MB", and a tap says why. Every row speaks its kind ("shader", "shader, not run yet", "image, 256 by 256", "include", "project settings", "folder"); no cue is colour only. The face is chosen from a hint, the type the provider reports or the name, and never from the file's bytes (SPEC 2.1: a hint is not the truth; what a file is, is read when it is opened); the name, with its folder in front in dimmer type where the row is not in its folder, and where it does not fit cut in its middle by the width it has, as Finder does: its start, "…", and its end, the last part of the stem with the whole ending, about half and half, "A very long ske…at sunset.frag", so that two names that differ only at their end ("…sunset v1.frag", "…sunset v2.frag") stay apart; a folder in front of the name shrinks first; nothing is cut inside one character (an emoji, a letter with its marks). One rule (`navigation/NameCut`) for rows, the toolbar's title, the image sheet's title and the New sheet's location line. TalkBack hears the whole name; a long press on the toolbar's title or the image sheet's title shows it whole, and Rename in a row's menu holds it whole; an optional second line, for a folder when it was changed last; marks at the end. Sizes are said one way everywhere and on every Android version, in units of 1000: "88 kB", "1.5 MB", "17 MB" (`navigation/Sizes`). A library put aside before a redo is the folder `Shaders before redo` at the top. 48 dp high, 56 dp with a second line, 44 dp for the files under the running shader.
 
 **Marks**, in this order at the end of a row, each with a spoken text:
 
@@ -267,11 +267,27 @@ The file in the editor has the selected background and is announced as selected.
 
 | Level | Header | List | Bar | Picture |
 | --- | --- | --- | --- | --- |
-| **Folders** | "Folders", no arrow | Shaders; Examples; then **Recent**: folders and single files opened before, newest first, each with where it is | Open folder; Open file | `r-03` |
+| **The top**: the app's own storage | "ShaderEditor", no arrow | The root of the app's own storage (`files/user-files/`), listed like any folder: its folders and files, among them **Shaders** and **Examples**; then **Other places**: folders and single files opened from elsewhere, the one opened last first, each with where it is, and the heading only with something under it. 6.2.1 says what is special about the two | New; Open | `r-03`, as it was before |
 | **Shaders** (the library) | "Shaders", "23 shaders" | Every shader: thumbnail, name or date, date of last change. Before the migration these are the database shaders, afterwards the files of `ShaderEditor/Shaders`; the list is the same. Section 11 says how it looks once the shaders are files | New | `r-02` |
 | **Examples** | "Examples", lock, "Read-only" | The examples' folder, listed like any folder; its `README.md` gives the four sections of EXAMPLES 2, each example with its line, then Shared files (`lib`, `textures`) and the README. Names with their ending; `Ink`, `Bloom` and `Game of Life` are folders with their pictures | New shader | `r-01` |
 | **A folder's root** | its name; where it is | Running or Last opened; All files | New | `r-04`, `r-29` |
 | **A folder inside** | the path from the root, last part bold, shortened at the start | the same | New | `r-06`, `r-07` |
+
+#### 6.2.1 The top
+
+The drawer is a file browser on every level, and the top is no exception: it is the root level of an ordinary project, the one over the app's own storage. New, the order, a README, the unsaved text listed first, rotation and reading again work there as in any folder, and by the same code. Two of its rows lead into another project instead of a folder of this one (`FolderListing.Facts.mounts`):
+
+- **Shaders**, in place of the entry of that name: the library (section 11). Its line is the number of shaders, or "Moving shaders into files…" while they move. Its menu has only New file here, which makes the file in the library; it is never renamed, moved or deleted.
+- **Examples**, sorted among the folders like one of them: the examples that come with the app, an ordinary folder that is read-only. Its line is "Built in · 24 examples", it has the lock and no menu. No time of change is known of it, so "Last changed first" puts it last among the folders.
+
+A folder of the user's named `Examples` stands beside the built-in one, which comes first. The user's has the time it was changed as its line, and its menu. Each has a key of its own: the built-in row's key is no possible file name, and its level is the examples' own project, while the user's is the folder `Examples` of the storage. So a tap, the path at the top, the selected row and a rotation never take one for the other.
+
+**One file is in one project.** The storage's project lists nothing in `Shaders`, and creates, renames, moves and deletes nothing at or under it (`LibraryGuard`); only the library does. An `#include` from a file of the root into `Shaders` still reads. A folder or file of the app's own storage that is picked with Open folder or Open file opens where it is, in the library or in the storage, never as a project of its own.
+
+Builds before this could open such a folder or file as a project of its own, listed under Recent:
+
+- One over the root of the storage is the storage's project now, with its unsaved text and its undo histories. Its unsaved text for files in `Shaders`, which no row leads to, is listed at the top under "Not in this folder".
+- Any other stays under Other places while it has unsaved text, and is not listed once that is saved or discarded. Its session is not deleted.
 
 ### 6.3 What a tap, a long press and Back do
 
@@ -311,7 +327,7 @@ With a hardware keyboard: Ctrl+O opens the drawer with the filter focused, arrow
 
 ### 6.5 Every label
 
-Drawer: `Folders` · `Shaders` · `Examples` · `Recent` · `Running` · `Last opened` · `Default shader` · `All files` · `Read-only` · `%d shaders` · `%d items` · `single file` · `Ran here last` · `Show all %d` · `New` · `New shader` · `Open folder` · `Open file` · `Save a copy` · `Filter` (spoken) · `Up` (spoken) · `In %s` · `%1$d of %2$d`.
+Drawer: `ShaderEditor` (the name of the app's storage, not translated) · `Shaders` · `Examples` · `Built in` · `Other places` · `Running` · `Last opened` · `Default shader` · `All files` · `Read-only` · `%d shaders` · `%d items` · `single file` · `Ran here last` · `Show all %d` · `New` · `New shader` · `Open folder` · `Open file` · `Save a copy` · `Filter` (spoken) · `Up` (spoken) · `In %s` · `%1$d of %2$d`.
 
 Drawer menu: `Refresh` · `Last changed first` · `By name`.
 
@@ -333,14 +349,14 @@ All of them need the Russian, Ukrainian and both Chinese files (AGENTS 15); unti
 
 | Action | Place | Notes |
 | --- | --- | --- |
-| New | Drawer bar; toolbar menu ("New shader") | The sheet of UX 2 (`r-22`): name, location, Create. From the drawer the location is the folder shown and there is a choice **Shader** or **Empty file**; a shader has `main` and therefore runs, an empty file opens beside what runs. That is UX 2's "New" and "New file" as one sheet |
-| Open folder, Open file | Bar of the Folders level | Android's picker |
+| New | Drawer bar; toolbar menu ("New shader") | The sheet of UX 2 (`r-22`): name, location, Create. From the drawer the location is the folder shown, at the top the root of the app's own storage, and there is a choice **Shader** or **Empty file**; a shader has `main` and therefore runs, an empty file opens beside what runs. That is UX 2's "New" and "New file" as one sheet |
+| Open folder, Open file | Drawer bar, **Open** | Android's picker. What is picked in the app's own storage opens where it is (6.2.1) |
 | Run this file | Long press; toolbar menu, only when the file in the editor is not the running one and can run | Mostly replaced by the tap |
 | Set as default shader | Long press on a shader in a folder | UX 3; writes the manifest |
 | Rename, Duplicate, Delete | Long press | Delete also in the toolbar menu for the file in the editor, so that it stays three taps as today |
 | Save, Save a copy, Share, Set as wallpaper | Toolbar menu | They act on what is edited and what runs |
 | Insert as texture | The image's sheet; long press on an image | UX 4's "existing project-local file in place" |
-| Remove from list | Long press on a row under Recent | UX 6: only the shortcut. If the folder has unsaved text the question says so; when its journal cannot be read at that moment, it says that there may be some |
+| Remove from list | Long press on a row under Other places | UX 6: only the shortcut. If the folder has unsaved text the question says so; when its journal cannot be read at that moment, it says that there may be some |
 | Refresh; sort order | Drawer menu (`r-25`) | Refresh also runs when the app returns to the front |
 
 ### 6.7 Empty states and how it degrades
@@ -580,8 +596,8 @@ Where project mode is on, the shaders of the database have moved into the librar
 
 ### 11.1 Where the library sits
 
-- **Folders stays the top of the column.** Its first row, **Shaders**, is the library folder, with the number of shaders as its second line; then Examples; then Recent. The library is never listed under Recent: it has its fixed row, and removing it from a list would mean nothing.
-- **The drawer opens where the file in the editor is** (6.3), and every shader is a file of the library now, so the library's root is where it opens nearly always: it is the home level in practice without being a level of its own. A folder the user opened sits where it did, under Recent, one level up from the library.
+- **The library is a folder of the top** (6.2.1): its row **Shaders** stands among the others of the app's own storage, with the number of shaders as its second line. It is never listed under Other places: removing it from a list would mean nothing.
+- **The drawer opens where the file in the editor is** (6.3), and every shader is a file of the library now, so the library's root is where it opens nearly always: it is the home level in practice without being a level of its own. A folder the user opened from elsewhere is under Other places, one level up from the library.
 - **The library's root is listed like any folder** (6.4): folders first, then files, in the order the drawer menu chooses, last changed first by default. Its folders `textures/` and `presets/` are shown like any folder: they are the user's files, and hiding them would make the store a special case. A file has its preview picture (40 dp) where it has one; a file without one shows the empty frame of its picture until it has run once. Marks as in 6.1, among them the wallpaper mark on the file the wallpaper shows.
 - **A row's name is the file's name** (D9): `Plasma.frag`, `Untitled 2.frag`. Long names are cut at the end with "…"; the extension is part of the name and is cut with it.
 
@@ -597,7 +613,7 @@ The library's root ends with a section **Not moved (N)**, only while there are a
 | Toolbar menu, New shader, with a file of another folder | The New sheet at that file's folder, as before |
 | Drawer bar, **New**, at the library's root | The same sheet at the root, Shader chosen; Empty file and Folder as in any folder |
 | Drawer bar, New, in a folder of the library or of another folder | The sheet at that folder; Shader there writes the built-in template |
-| Drawer bar at Folders | **Open folder**, **Open file**, as before |
+| Drawer bar, New, at the top | The sheet at the root of the app's own storage; as in any folder. **Open** stands beside it |
 
 The sheet's name check (`Naming`) refuses at the library's root the names `textures` and `presets` for a folder or a file without an ending, which the library keeps for itself, so it never suggests them.
 

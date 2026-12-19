@@ -16,33 +16,34 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.navigation.Face;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
-import de.markusfisch.android.shadereditor.navigation.Order;
+import de.markusfisch.android.shadereditor.navigation.Notice;
 import de.markusfisch.android.shadereditor.navigation.Recent;
 import de.markusfisch.android.shadereditor.navigation.Row;
-import de.markusfisch.android.shadereditor.navigation.Source;
+import de.markusfisch.android.shadereditor.project.Library;
 import de.markusfisch.android.shadereditor.project.ProjectSessions;
 
 /**
- * The top level: the library, the examples, and the folders and files
- * opened before.
+ * What the root of the app's own storage, the top level, lists besides
+ * its files: the library in place of its folder, the examples among its
+ * folders, and, under Other places, the folders and files opened from
+ * elsewhere.
  */
-final class StorageRoot implements Source {
-	interface Remover {
-		/** Asks whether to remove what was opened before from Recent. */
-		void remove(@NonNull String key, @NonNull String name);
-	}
+final class StorageRoot implements FolderSource.Decoration {
+	// The key of the row of the examples, which is told apart from a
+	// folder named like them: no file name holds the character it
+	// starts with, and it sorts before any.
+	private static final String EXAMPLES = "\u0000examples";
 
 	private final Context context;
-	private final Remover remover;
 	// The library's session, or null while it is not known, and how
 	// many shaders it holds, or -1 while that is not known.
 	private String library;
 	private int shaders = -1;
 	// What was found to be lost when it was gone into.
 	private final Set<String> lost = new HashSet<>();
-	private List<ProjectSessions.Recent> sessions = List.of();
-	// The picture of what runs in each folder opened before, by its
-	// session, the library's and the examples' among them.
+	private List<ProjectSessions.Recent> places = List.of();
+	// The picture of what runs in each place, by its session, the
+	// library's and the examples' among them.
 	private Map<String, byte[]> pictures = Map.of();
 	// The session of the examples, or null while it is not known, and
 	// how many shaders they hold, or -1 while that is not known.
@@ -53,15 +54,13 @@ final class StorageRoot implements Source {
 	@Nullable
 	private String examplesFailed;
 
-	StorageRoot(@NonNull Context context, @NonNull Remover remover) {
+	StorageRoot(@NonNull Context context) {
 		this.context = context;
-		this.remover = remover;
 	}
 
 	/**
 	 * Takes the session of the library, which the row Shaders leads
-	 * into and Recent does not list, and how many shaders it holds, -1
-	 * when that is not known.
+	 * into, and how many shaders it holds, -1 when that is not known.
 	 */
 	void setLibrary(@Nullable String key, int shaders) {
 		library = key;
@@ -69,8 +68,8 @@ final class StorageRoot implements Source {
 	}
 
 	/**
-	 * Takes the picture of what runs in each folder opened before, by
-	 * its session, the library's and the examples' among them.
+	 * Takes the picture of what runs in each place, by its session, the
+	 * library's and the examples' among them.
 	 */
 	void setPictures(@NonNull Map<String, byte[]> pictures) {
 		this.pictures = pictures;
@@ -91,9 +90,9 @@ final class StorageRoot implements Source {
 		examplesFailed = problem;
 	}
 
-	/** Takes the recent projects, the one opened last first. */
-	void setRecent(@NonNull List<ProjectSessions.Recent> sessions) {
-		this.sessions = sessions;
+	/** Takes what was opened from elsewhere. */
+	void setPlaces(@NonNull List<ProjectSessions.Recent> places) {
+		this.places = places;
 	}
 
 	void setLost(@NonNull String key, boolean isLost) {
@@ -104,120 +103,115 @@ final class StorageRoot implements Source {
 		}
 	}
 
-	/** The folder or file opened before with key, or null. */
+	/** The folder or file opened from elsewhere with key, or null. */
 	Recent find(@NonNull String key) {
-		for (Recent opened : recent()) {
-			if (opened.key().equals(key)) {
-				return opened;
+		for (Recent place : recent()) {
+			if (place.key().equals(key)) {
+				return place;
 			}
 		}
 		return null;
 	}
 
+	// Each stands where it will be until its session is known, and
+	// leads nowhere yet; its line says what it waits for, or why it
+	// cannot be had, and a tap says the same.
+	@NonNull
 	@Override
-	public Listing list(Order order) {
-		List<Row> top = new ArrayList<>();
-		if (library != null) {
-			top.add(folder(Level.root(library), Face.of(Face.Of.LIBRARY,
-							null, pictures.get(library), true),
-					context.getString(R.string.nav_shaders), shaders < 0
-							? null
-							: shaders == 0
-							? context.getString(R.string.nav_no_shaders)
-							: context.getResources().getQuantityString(
-									R.plurals.nav_shaders_count, shaders,
-									shaders),
-					EnumSet.noneOf(Row.Mark.class)));
-		} else {
-			// While the shaders move, the library is not open yet: its
-			// row stands where it will be, so that the list does not
-			// change shape under the user, and leads nowhere yet.
-			top.add(new Row("library", Row.Kind.OTHER,
-					Face.of(Face.Of.LIBRARY, null, null, true),
-					context.getString(R.string.nav_shaders),
-					context.getString(R.string.library_moving), 0, null,
-					EnumSet.noneOf(Row.Mark.class),
-					EnumSet.noneOf(Row.Action.class)));
-		}
-		// The examples are a read-only folder like any other.
-		Row.Picture examplesFace = Face.of(Face.Of.EXAMPLES, null,
-				examples != null ? pictures.get(examples) : null, true);
-		String examplesCount = exampleShaders < 0
+	public List<Row> mounts() {
+		String count = library == null
+				? context.getString(R.string.library_moving)
+				: shaders < 0
 				? null
-				: context.getString(R.string.nav_examples_count,
-						exampleShaders);
-		top.add(examples != null
-				? folder(Level.root(examples), examplesFace,
-						context.getString(R.string.load_sample), examplesCount,
-						EnumSet.of(Row.Mark.READ_ONLY))
-				// Until their session is known its row says so, or why
-				// it cannot be had; a tap says the same.
-				: new Row("examples", Row.Kind.OTHER, examplesFace,
-						context.getString(R.string.load_sample),
-						examplesFailed != null
-								? examplesFailed
-								: context.getString(
-										R.string.nav_examples_opening), 0,
-						null,
-						EnumSet.of(Row.Mark.READ_ONLY),
-						EnumSet.noneOf(Row.Action.class)));
-		List<Listing.Section> sections = new ArrayList<>();
-		sections.add(new Listing.Section(null, top));
-		List<Recent> recent = recent();
-		if (!recent.isEmpty()) {
-			sections.add(new Listing.Section(
-					context.getString(R.string.nav_recent),
-					Recent.rows(recent, pictures,
-							context.getString(R.string.nav_single_file),
-							context.getString(R.string.nav_cannot_be_opened))));
+				: shaders == 0
+				? context.getString(R.string.nav_no_shaders)
+				: context.getResources().getQuantityString(
+						R.plurals.nav_shaders_count, shaders, shaders);
+		String builtIn = context.getString(R.string.nav_built_in);
+		if (examples == null) {
+			builtIn = examplesFailed != null
+					? examplesFailed
+					: context.getString(R.string.nav_examples_opening);
+		} else if (exampleShaders > -1) {
+			builtIn += " \u00b7 " + context.getString(
+					R.string.nav_examples_count, exampleShaders);
 		}
-		return new Listing(context.getString(R.string.nav_folders),
-				null,
-				false,
-				false,
-				Listing.Bar.NEW,
-				sections,
-				null);
+		return List.of(library(library, count, picture(library)),
+				examples(examples, context.getString(R.string.load_sample),
+						builtIn, picture(examples)));
 	}
 
-	@Override
-	public boolean open(Row row, boolean run) {
-		return false;
+	// Never renamed, moved or deleted: only a file is made in it.
+	@NonNull
+	static Row library(@Nullable String session, @Nullable String line,
+			@Nullable byte[] picture) {
+		return new Row(Library.FOLDER, Row.Kind.FOLDER,
+				Face.of(Face.Of.LIBRARY, null, picture, true),
+				Library.FOLDER, line, 0,
+				session != null ? Level.root(session) : null,
+				EnumSet.noneOf(Row.Mark.class), session != null
+						? EnumSet.of(Row.Action.NEW_HERE)
+						: EnumSet.noneOf(Row.Action.class));
 	}
 
+	// They come with the app: nothing of them is changed.
+	@NonNull
+	static Row examples(@Nullable String session, @NonNull String name,
+			@NonNull String line, @Nullable byte[] picture) {
+		return new Row(EXAMPLES, Row.Kind.FOLDER,
+				Face.of(Face.Of.EXAMPLES, null, picture, true), name, line, 0,
+				session != null ? Level.root(session) : null,
+				EnumSet.of(Row.Mark.READ_ONLY),
+				EnumSet.noneOf(Row.Action.class));
+	}
+
+	@NonNull
 	@Override
-	public void act(Row row, Row.Action action) {
-		if (action == Row.Action.REMOVE) {
-			remover.remove(row.key(), row.name());
+	public Listing decorate(@NonNull Level level, @NonNull Listing listing) {
+		return level.path() != null
+				? listing
+				: withPlaces(listing,
+						context.getString(R.string.nav_other_places),
+						Recent.rows(recent(), pictures,
+								context.getString(R.string.nav_single_file),
+								context.getString(
+										R.string.nav_cannot_be_opened)));
+	}
+
+	// The storage is never empty, and not chosen again nor removed, as a
+	// folder that is lost is.
+	@NonNull
+	static Listing withPlaces(@NonNull Listing listing,
+			@NonNull String heading, @NonNull List<Row> places) {
+		List<Listing.Section> sections = new ArrayList<>(listing.sections());
+		if (!places.isEmpty()) {
+			sections.add(new Listing.Section(heading, places));
 		}
+		Notice notice = listing.notice();
+		Notice.Kind kind = notice != null ? notice.kind() : null;
+		return new Listing(listing.title(), listing.subtitle(),
+				listing.readOnly(), listing.sortable(), listing.bar(),
+				sections, kind == Notice.Kind.EMPTY
+						? null
+						: kind == Notice.Kind.LOST_FOLDER
+						? new Notice(Notice.Kind.FAILED, notice.reason())
+						: notice);
+	}
+
+	@Nullable
+	private byte[] picture(@Nullable String session) {
+		return session != null ? pictures.get(session) : null;
 	}
 
 	@NonNull
 	private List<Recent> recent() {
 		List<Recent> recent = new ArrayList<>();
-		for (ProjectSessions.Recent session : sessions) {
-			ProjectSessions.Kind kind = session.locator().kind();
-			if (kind != ProjectSessions.Kind.DATABASE &&
-					kind != ProjectSessions.Kind.EXAMPLES &&
-					!session.id().equals(library)) {
-				recent.add(new Recent(session.id(),
-						kind == ProjectSessions.Kind.DOCUMENT,
-						session.shownName(), session.location(),
-						session.opened(), session.unsaved(),
-						lost.contains(session.id())));
-			}
+		for (ProjectSessions.Recent place : places) {
+			recent.add(new Recent(place.id(), place.locator().kind() ==
+					ProjectSessions.Kind.DOCUMENT, place.shownName(),
+					place.location(), place.opened(), place.unsaved(),
+					lost.contains(place.id())));
 		}
 		return recent;
-	}
-
-	@NonNull
-	private static Row folder(@NonNull Level level,
-			@NonNull Row.Picture picture,
-			@NonNull String name,
-			String detail,
-			@NonNull Set<Row.Mark> marks) {
-		return new Row(level.name(), Row.Kind.FOLDER, picture,
-				name, detail, 0, level, marks,
-				EnumSet.noneOf(Row.Action.class));
 	}
 }

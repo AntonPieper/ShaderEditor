@@ -13,6 +13,19 @@ public class CrumbTest {
 				Crumb.path(Level.TOP, "Folders", null));
 	}
 
+	// The root of the app's own storage is the top itself: no second part.
+	@Test
+	public void theRootOfTheStorageIsTheTop() {
+		Level storage = Level.root("s1");
+		Level lib = storage.enter("lib");
+		assertEquals(List.of(new Crumb("ShaderEditor", Level.TOP)),
+				Crumb.path(storage, "ShaderEditor", null));
+		assertEquals(List.of(new Crumb("ShaderEditor", Level.TOP),
+						new Crumb("lib", lib),
+						new Crumb("noise", lib.enter("noise"))),
+				Crumb.path(lib.enter("noise"), "ShaderEditor", null));
+	}
+
 	@Test
 	public void aRootComesAfterTheTopUnderItsName() {
 		Level sketches = Level.root("a1");
