@@ -170,7 +170,9 @@ final class FolderActions {
 					// What the project holds there, the open file too,
 					// follows; the editor learns it from the project.
 					ProjectPath running = project.running();
-					project.rename(path, to, moved -> {
+					var rename = new RenameReferences.Rename(key, project,
+							path, to);
+					FileTexts.Callback<OpenProject.Moved> done = moved -> {
 						if (moved instanceof OpenProject.Refused refused &&
 								refused.refusal() ==
 										ProjectStore.Refusal.EXISTS) {
@@ -179,17 +181,21 @@ final class FolderActions {
 							return;
 						}
 						shown[0].dismiss();
-						if (moved instanceof OpenProject.Renamed && follow) {
-							RenameReferences.change(project, named, path, to,
-									new RenameReferences.Rename(key, project,
-											path, to), () -> {
-									});
-						}
 						if (moved instanceof OpenProject.Renamed) {
+							// The lines of a file under a folder that leave
+							// it and come in again change unasked.
+							RenameReferences.change(project,
+									follow ? named : List.of(), path, to,
+									rename, () -> {
+									});
 							follow(project, running, path, to);
 						}
 						answered(key, path, moved, R.string.nav_cannot_rename);
-					});
+					};
+					// In memory before it is renamed, so that no build finds
+					// the old lines.
+					RenameReferences.load(project, follow ? named : List.of(),
+							rename, () -> project.rename(path, to, done));
 				});
 	}
 

@@ -1,31 +1,36 @@
-<LinearLayout
+<!-- The lines under the field can be more than a low window has room for. -->
+<ScrollView
 	xmlns:android="http://schemas.android.com/apk/res/android"
 	android:layout_width="match_parent"
-	android:layout_height="wrap_content"
-	android:orientation="vertical"
-	android:paddingHorizontal="@dimen/se_margin_sheet"
-	android:paddingTop="@dimen/se_dialog_field_top">
-	<com.google.android.material.textfield.TextInputLayout
-		android:id="@+id/name_layout"
+	android:layout_height="wrap_content">
+	<LinearLayout
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
-		android:hint="@string/enter_name">
-		<com.google.android.material.textfield.TextInputEditText
-			android:id="@+id/name"
+		android:orientation="vertical"
+		android:paddingHorizontal="@dimen/se_margin_sheet"
+		android:paddingTop="@dimen/se_dialog_field_top">
+		<com.google.android.material.textfield.TextInputLayout
+			android:id="@+id/name_layout"
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
-			android:imeOptions="actionDone"
-			android:importantForAutofill="no"
-			android:inputType="text"
-			android:maxLines="1" />
-	</com.google.android.material.textfield.TextInputLayout>
-	<com.google.android.material.checkbox.MaterialCheckBox
-		android:id="@+id/also"
-		android:layout_width="match_parent"
-		android:layout_height="wrap_content"
-		android:layout_marginTop="8dp"
-		android:checked="true"
-		android:minHeight="@dimen/se_row_height"
-		android:textAppearance="?attr/textAppearanceBodyLarge"
-		android:visibility="gone" />
-</LinearLayout>
+			android:hint="@string/enter_name">
+			<com.google.android.material.textfield.TextInputEditText
+				android:id="@+id/name"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:imeOptions="actionDone"
+				android:importantForAutofill="no"
+				android:inputType="text"
+				android:maxLines="1" />
+		</com.google.android.material.textfield.TextInputLayout>
+		<com.google.android.material.checkbox.MaterialCheckBox
+			android:id="@+id/also"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_marginTop="8dp"
+			android:checked="true"
+			android:minHeight="@dimen/se_row_height"
+			android:textAppearance="?attr/textAppearanceBodyLarge"
+			android:visibility="gone" />
+	</LinearLayout>
+</ScrollView>

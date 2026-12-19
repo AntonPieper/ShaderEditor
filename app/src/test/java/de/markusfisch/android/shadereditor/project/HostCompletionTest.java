@@ -377,6 +377,29 @@ public class HostCompletionTest {
 				path("gl/sub/noise.glsl")));
 	}
 
+	// A folder renamed: the files under it went with it.
+	@Test
+	public void aLineThatNamesAFileUnderARenamedFolderNamesItWhereItIs() {
+		ProjectPath bits = path("bits");
+		ProjectPath pieces = path("pieces");
+		assertEquals("#include \"pieces/a.glsl\" // a", retargeted(
+				"#include \"bits/a.glsl\" // a", path("main.frag"), bits,
+				pieces));
+		assertEquals("#include \"../pieces/a.glsl\"", retargeted(
+				"#include \"../bits/a.glsl\"", path("fx/ink.frag"), bits,
+				pieces));
+		// A file under it that goes out and in again.
+		assertEquals("#include \"a.glsl\"", retargeted(
+				"#include \"../bits/a.glsl\"", path("bits/ink.frag"), bits,
+				pieces));
+		assertNull(HostCompletion.retarget("#include \"a.glsl\"",
+				path("bits/ink.frag"), bits, pieces));
+		assertNull(HostCompletion.retarget("#include \"../lib.glsl\"",
+				path("bits/ink.frag"), bits, pieces));
+		assertNull(HostCompletion.retarget("#include \"bits2/a.glsl\"",
+				path("main.frag"), bits, pieces));
+	}
+
 	// A line with a comment behind it is one the rename listed too.
 	@Test
 	public void aRenameChangesALineWithAComment() {

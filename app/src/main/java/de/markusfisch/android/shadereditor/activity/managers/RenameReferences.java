@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import android.content.Context;
+import android.text.TextUtils;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -10,10 +11,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.SortedSet;
+import java.util.TreeSet;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
+import de.markusfisch.android.shadereditor.navigation.Moves;
 import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.HostCompletion;
@@ -29,6 +33,9 @@ import de.markusfisch.android.shadereditor.project.ProjectStore;
  * document, as one step of the rename: a file not in memory is loaded
  * first, and its change is unsaved text like any other, saved as the
  * project saves. A line that no longer names the file is left as it is.
+ * A folder is renamed as a file is: the lines that name a file under it
+ * change, and so do the lines of the files under it that the build read,
+ * which may leave the folder and come in again.
  */
 final class RenameReferences {
 	// One action: Undo in any of those files takes back all of it or
@@ -40,6 +47,9 @@ final class RenameReferences {
 		final OpenProject project;
 		final ProjectPath from;
 		final ProjectPath to;
+		// The text files under from that the last build read, as they were
+		// called: all their lines are looked at.
+		final List<ProjectPath> inside = new ArrayList<>();
 		boolean taking;
 
 		Rename(@NonNull String key, @NonNull OpenProject project,
@@ -48,6 +58,15 @@ final class RenameReferences {
 			this.project = project;
 			this.from = from;
 			this.to = to;
+			if (project.reads(from)) {
+				for (OpenProject.Used used : project.used()) {
+					if (!used.image() && !used.path().equals(from) &&
+							Moves.within(used.path().toString(),
+									from.toString())) {
+						inside.add(used.path());
+					}
+				}
+			}
 		}
 
 		// To another folder.
@@ -56,23 +75,69 @@ final class RenameReferences {
 		}
 	}
 
+	private static final int SHOWN = 3;
+
 	private RenameReferences() {
 	}
 
-	// Null when there are none.
+	// What the dialog names: files in the order the build read them, each
+	// with its lines ascending, no more than limit lines in all; more is
+	// how many were left out.
+	record Shown(Map<ProjectPath, List<Integer>> files, int more) {
+	}
+
+	@NonNull
+	static Shown shown(@NonNull List<HostDirectives.Reference> references,
+			int limit) {
+		Map<ProjectPath, SortedSet<Integer>> byFile = new LinkedHashMap<>();
+		for (HostDirectives.Reference reference : references) {
+			SortedSet<Integer> lines = byFile.get(reference.file());
+			if (lines == null) {
+				lines = new TreeSet<>();
+				byFile.put(reference.file(), lines);
+			}
+			lines.add(reference.line());
+		}
+		Map<ProjectPath, List<Integer>> files = new LinkedHashMap<>();
+		int left = limit;
+		int all = 0;
+		for (Map.Entry<ProjectPath, SortedSet<Integer>> entry :
+				byFile.entrySet()) {
+			all += entry.getValue().size();
+			List<Integer> lines = new ArrayList<>(entry.getValue());
+			if (left > 0) {
+				files.put(entry.getKey(), lines.subList(0,
+						Math.min(left, lines.size())));
+				left -= files.get(entry.getKey()).size();
+			}
+		}
+		return new Shown(files, all - (limit - left));
+	}
+
+	// Null when there are none; a long list is cut short.
 	@Nullable
 	static CharSequence sentence(@NonNull Context context,
 			@NonNull List<HostDirectives.Reference> references) {
 		if (references.isEmpty()) {
 			return null;
 		}
-		List<String> lines = new ArrayList<>();
-		for (HostDirectives.Reference reference : references) {
-			lines.add(context.getString(R.string.rename_also_line,
-					reference.line(), reference.file().getFileName()));
+		Shown shown = shown(references, SHOWN);
+		List<String> named = new ArrayList<>();
+		for (Map.Entry<ProjectPath, List<Integer>> entry :
+				shown.files().entrySet()) {
+			List<Integer> lines = entry.getValue();
+			String name = entry.getKey().getFileName();
+			named.add(lines.size() == 1
+					? context.getString(R.string.rename_also_line,
+					lines.get(0), name)
+					: context.getString(R.string.rename_also_lines,
+					TextUtils.join(", ", lines), name));
 		}
-		return context.getString(R.string.rename_also,
-				String.join(", ", lines));
+		String list = String.join(", ", named);
+		return context.getString(R.string.rename_also, shown.more() > 0
+				? context.getString(R.string.rename_also_more, list,
+				shown.more())
+				: list);
 	}
 
 	// The files whose lines will change, in memory before from is renamed to
@@ -110,8 +175,10 @@ final class RenameReferences {
 		for (Map.Entry<ProjectPath, List<Integer>> entry :
 				byFile.entrySet()) {
 			ProjectPath was = entry.getKey();
-			// A file that names itself was renamed with it.
-			ProjectPath file = was.equals(from) ? to : was;
+			// A file that names itself was renamed with it, and one under a
+			// folder with that.
+			ProjectPath file = ProjectPath.parse(Moves.renamed(
+					was.toString(), from.toString(), to.toString())).value();
 			Runnable change = () -> {
 				Document document = project.document(file);
 				if (document != null && change(document, was,
@@ -149,6 +216,9 @@ final class RenameReferences {
 		if (rename.moves() && FileKind.hint(rename.from.getFileName(),
 				null) != FileKind.PICTURE) {
 			byFile.put(rename.from, null);
+		}
+		for (ProjectPath file : rename.inside) {
+			byFile.put(file, null);
 		}
 		return byFile;
 	}

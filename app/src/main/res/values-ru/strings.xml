@@ -631,6 +631,8 @@
 	<string name="rename_not_undone">The rename of %1$s is not undone: %2$s was changed since</string>
 	<string name="rename_not_undone_code">The rename of %1$s is not undone: the code was changed since</string>
 	<string name="rename_also_line">line %1$d of %2$s</string>
+	<string name="rename_also_lines">lines %1$s of %2$s</string>
+	<string name="rename_also_more">%1$s and %2$d more</string>
 	<string name="passes_pause">Pause</string>
 	<string name="passes_play">Run</string>
 	<string name="passes_step">Step one frame</string>

@@ -2160,14 +2160,20 @@ public final class OpenProject {
 	// False while what runs changed and was not built yet, as the last
 	// build is of what ran before.
 	public boolean reads(ProjectPath path) {
-		return running != null && running.equals(usedFor) && uses(path);
+		return running != null && running.equals(usedFor) &&
+				usesWithin(path);
 	}
 
-	// In the order the last build read them.
+	// The lines that name the file at path, or a file under it when it is a
+	// folder, in the order the last build read them; not those of a file
+	// under it, which go with it.
 	public List<HostDirectives.Reference> references(ProjectPath path) {
+		Journal.Move at = new Journal.Move(path, null);
 		List<HostDirectives.Reference> naming = new ArrayList<>();
 		for (HostDirectives.Reference reference : references) {
-			if (reference.path().equals(path)) {
+			if (at.touches(reference.path()) &&
+					(reference.file().equals(path) ||
+							!at.touches(reference.file()))) {
 				naming.add(reference);
 			}
 		}
