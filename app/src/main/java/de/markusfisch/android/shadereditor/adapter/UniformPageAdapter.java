@@ -13,13 +13,16 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.fragment.UniformPresetPageFragment;
 import de.markusfisch.android.shadereditor.fragment.UniformSampler2dPageFragment;
 import de.markusfisch.android.shadereditor.fragment.UniformSamplerCubePageFragment;
+import de.markusfisch.android.shadereditor.fragment.UniformShaderPageFragment;
 
 public class UniformPageAdapter extends FragmentStateAdapter implements TabConfigurationStrategy {
+	private final boolean shaders;
 
-
+	/** @param shaders whether the file edited can read other shaders */
 	public UniformPageAdapter(@NonNull FragmentManager fragmentManager,
-			@NonNull Lifecycle lifecycle) {
+			@NonNull Lifecycle lifecycle, boolean shaders) {
 		super(fragmentManager, lifecycle);
+		this.shaders = shaders;
 	}
 
 	@NonNull
@@ -29,12 +32,13 @@ public class UniformPageAdapter extends FragmentStateAdapter implements TabConfi
 			default -> new UniformPresetPageFragment();
 			case 1 -> new UniformSampler2dPageFragment();
 			case 2 -> new UniformSamplerCubePageFragment();
+			case 3 -> new UniformShaderPageFragment();
 		};
 	}
 
 	@Override
 	public int getItemCount() {
-		return 3;
+		return shaders ? 4 : 3;
 	}
 
 	@Override
@@ -43,6 +47,7 @@ public class UniformPageAdapter extends FragmentStateAdapter implements TabConfi
 			default -> R.string.preset;
 			case 1 -> R.string.sampler_2d;
 			case 2 -> R.string.sampler_cube;
+			case 3 -> R.string.shaders;
 		});
 	}
 }

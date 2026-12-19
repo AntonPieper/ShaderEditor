@@ -500,6 +500,11 @@ public final class OpenProject {
 		this.release = release;
 	}
 
+	// Opened as one document, without its folder.
+	public boolean isSingleFile() {
+		return lone != null;
+	}
+
 	// Null when it is not among the recent projects.
 	public String name() {
 		return name;

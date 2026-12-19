@@ -130,7 +130,13 @@
 	<string name="add_uniform">Додати однорідність/фактуру</string>
 	<string name="sampler_2d">sampler2D</string>
 	<string name="sampler_cube">samplerCube</string>
-	<string name="preset">попередньо встановлено</string>
+	<string name="preset">Вбудовані</string>
+	<string name="inputs_none">Створіть у %1$s ще один шейдер, щоб читати його тут</string>
+	<string name="inputs_single_file">Відкрийте теку файлу %1$s, щоб читати інші її шейдери</string>
+	<string name="inputs_not_shader">Відкрийте замість %1$s шейдер, щоб читати в ньому інші</string>
+	<string name="inputs_unread">Не вдається прочитати цю теку: відкрийте її знову в бічній панелі</string>
+	<string name="inputs_reads_already">%1$s уже читає його</string>
+	<string name="inputs_last_frame">Останній кадр, бо він читає %1$s</string>
 	<string name="search">Пошук</string>
 
 	<!-- UniformPresetPageFragment -->
@@ -167,7 +173,7 @@
 	<string name="battery_level">Рівень заряду батареї від 0,0 до 1,0</string>
 	<string name="power_connected">1, коли кабель живлення підключено, 0 в іншому випадку</string>
 	<string name="wallpaper_offset">Зміщення шпалер від 0,0 до 1,0</string>
-	<string name="previous_frame">Попередньо візуалізований кадр</string>
+	<string name="previous_frame">Останній кадр цього шейдера, для зворотного зв\'язку</string>
 	<string name="camera_back">Задня камера</string>
 	<string name="camera_front">Фронтальна камера</string>
 	<string name="camera_addent">Доданок до координати текстури камери, див. також орієнтацію камери</string>
@@ -405,7 +411,6 @@
 	<string name="nav_insert_adds">Insert as texture adds to %1$s:</string>
 	<string name="nav_insert_where">Open a shader of this folder to insert it as a texture.</string>
 	<string name="nav_insert_not_shader">%1$s is no shader: open a shader of this folder to insert this image as a texture.</string>
-	<string name="nav_insert_read_only">%1$s cannot be changed here, so this image cannot be inserted into it.</string>
 	<string name="nav_insert_reads_already">%1$s reads this picture already.</string>
 	<string name="nav_insert_another_file">The editor shows another file now: open the picture again to insert it.</string>
 	<string name="nav_insert_not_now">Not inserted: %1$s cannot take this picture now. Open the picture again to see why.</string>

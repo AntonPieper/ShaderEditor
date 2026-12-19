@@ -405,7 +405,7 @@ The library's defaults and nothing bespoke. Changes inside a surface (a drawer l
 7. **No apology, no "please", no Android version names.**
 8. **Numbers have a space before the unit** ("1.0 s", "12 sp", "256 × 256") and are in the code font; the ellipsis is "…".
 9. **Every icon-only button has a spoken name.**
-10. Tabs are words: "Built-in", "Textures", "Cube maps".
+10. Tabs are words: "Built-in", "Textures", "Cube maps", "Shaders". Where they do not fit side by side they scroll; none wraps.
 
 Every changed string changes in all five languages (AGENTS 15); a rule about English capitalisation is applied in a translation only where that language has the same rule.
 

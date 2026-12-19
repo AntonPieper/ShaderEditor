@@ -62,7 +62,7 @@ uniform sampler2D paper;
 
 Calculate the path relative to the edited file. Do not ask users to type the same name into several fields. Default option values are omitted; advanced controls edit the same directive, never hidden settings. The cubemap picker assembles six faces into the strip of SPEC 4. Explicit replacement is the only operation that overwrites a colliding resource. A local same-file selection must not produce unnecessary copies.
 
-Shader inputs default to current frame. Previous frame is a contextual option, not a compulsory decision dialog. A newly created file executes only after it is referenced. Shared include files hold code, not input/target metadata; explain the restriction at the relevant annotation error rather than on every include action.
+Shader inputs default to current frame; a shader that needs the edited one drawn first is inserted with `frame=previous`, as the same frame would be a circle (SPEC 6). Previous frame is a contextual option, not a compulsory decision dialog. A newly created file executes only after it is referenced. Shared include files hold code, not input/target metadata; explain the restriction at the relevant annotation error rather than on every include action.
 
 Output inspection shows a texture from the existing frame/graph and never runs a separate simulation. Hide output selection when only the final image is relevant. Restart is a secondary preview action. Keep per-file text/undo/selection independent.
 

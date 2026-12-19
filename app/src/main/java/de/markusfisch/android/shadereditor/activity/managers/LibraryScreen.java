@@ -34,13 +34,11 @@ import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.fragment.ListedErrors;
 import de.markusfisch.android.shadereditor.project.FileKind;
-import de.markusfisch.android.shadereditor.project.FileRole;
 import de.markusfisch.android.shadereditor.project.Library;
 import de.markusfisch.android.shadereditor.project.LibraryMove;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
-import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.TargetLine;
 import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyJson;
@@ -1039,8 +1037,11 @@ public final class LibraryScreen implements ShaderScreen {
 	@Override
 	public void addUniform() {
 		if (open.hasText()) {
+			boolean file = open == files.file();
 			navigationManager.goToAddUniform(
-					shaderManager.addUniformLauncher);
+					shaderManager.addUniformLauncher,
+					file ? files.key() : null,
+					file ? files.file().getPath() : null);
 		}
 	}
 
@@ -1329,46 +1330,15 @@ public final class LibraryScreen implements ShaderScreen {
 								!key.equals(files.key())) {
 							return null;
 						}
-						ProjectPath path = file.getPath();
 						String text = editorFragment.getText();
-						OpenProject project = file.getProject();
-						OpenProject.Runs runs = project.runs(path);
-						// Included by what runs: never the target.
-						boolean included = false;
-						for (OpenProject.Used use : project.used()) {
-							included |= use.path().equals(path) &&
-									use.role() != null &&
-									use.role().kind() == FileRole.Kind.INCLUDE;
-						}
-						return new InsertTexture.Target(path,
-								text != null ? text : "",
-								ShaderLanguage.of(path.toString()),
-								runs == OpenProject.Runs.UNKNOWN
-										? null
-										: runs == OpenProject.Runs.YES,
-								included, file.isReadOnly());
+						return InsertTexture.Target.of(file.getProject(),
+								file.getPath(), text != null ? text : "");
 					}
 
-					// As Add uniform adds a statement: one step to undo. The caret goes to
-					// the sampler's line.
 					@Override
 					public void insertTexture(@NonNull String statement,
 							@NonNull String name) {
-						editorFragment.addUniform(statement);
-						String text = editorFragment.getText();
-						if (text == null) {
-							return;
-						}
-						int at = text.indexOf("uniform sampler2D " + name + ";");
-						if (at > -1) {
-							int line = 1;
-							for (int i = 0; i < at; ++i) {
-								if (text.charAt(i) == '\n') {
-									++line;
-								}
-							}
-							editorFragment.navigateToLine(line);
-						}
+						editorFragment.insertTexture(statement, name);
 					}
 				});
 	}

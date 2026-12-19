@@ -201,7 +201,7 @@ public final class DatabaseScreen implements ShaderScreen {
 	@Override
 	public void addUniform() {
 		navigationManager.goToAddUniform(
-				shaderManager.addUniformLauncher);
+				shaderManager.addUniformLauncher, null, null);
 	}
 
 	@Override

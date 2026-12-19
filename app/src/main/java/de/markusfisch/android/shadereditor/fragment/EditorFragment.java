@@ -913,6 +913,29 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		}
 	}
 
+	/**
+	 * Add statement, which declares the sampler name, as
+	 * {@link #addUniform} does, one step to undo, and put the caret on
+	 * the sampler's line.
+	 */
+	public void insertTexture(@NonNull String statement,
+			@NonNull String name) {
+		addUniform(statement);
+		String text = getText();
+		int at = text != null
+				? text.indexOf("uniform sampler2D " + name + ";")
+				: -1;
+		if (at > -1) {
+			int line = 1;
+			for (int i = 0; i < at; ++i) {
+				if (text.charAt(i) == '\n') {
+					++line;
+				}
+			}
+			navigateToLine(line);
+		}
+	}
+
 	public boolean isCodeVisible() {
 		// Set aside behind the passes sheet it is still visible.
 		return editorContainer.getVisibility() != View.GONE;

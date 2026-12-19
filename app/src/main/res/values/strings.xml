@@ -131,6 +131,12 @@
 	<string name="sampler_2d">Textures</string>
 	<string name="sampler_cube">Cube maps</string>
 	<string name="preset">Built-in</string>
+	<string name="inputs_none">Create another shader in %1$s to read it here</string>
+	<string name="inputs_single_file">Open the folder of %1$s to read its other shaders</string>
+	<string name="inputs_not_shader">Open a shader instead of %1$s to read others in it</string>
+	<string name="inputs_unread">This folder cannot be read: open it again in the drawer</string>
+	<string name="inputs_reads_already">%1$s reads it already</string>
+	<string name="inputs_last_frame">Last frame, as it reads %1$s</string>
 	<string name="search">Search</string>
 
 	<!-- UniformPresetPageFragment -->
@@ -167,7 +173,7 @@
 	<string name="battery_level">Battery level from 0.0 to 1.0</string>
 	<string name="power_connected">1 when power cable is connected, 0 otherwise</string>
 	<string name="wallpaper_offset">Wallpaper offset from 0.0 to 1.0</string>
-	<string name="previous_frame">Previous rendered frame</string>
+	<string name="previous_frame">This shader\'s last frame, for feedback</string>
 	<string name="camera_back">Back camera</string>
 	<string name="camera_front">Front camera</string>
 	<string name="camera_addent">Addent to camera texture coordinate, see also cameraOrientation</string>
@@ -396,7 +402,6 @@
 	<string name="nav_insert_adds">Insert as texture adds to %1$s:</string>
 	<string name="nav_insert_where">Open a shader of this folder to insert it as a texture.</string>
 	<string name="nav_insert_not_shader">%1$s is no shader: open a shader of this folder to insert this image as a texture.</string>
-	<string name="nav_insert_read_only">%1$s cannot be changed here, so this image cannot be inserted into it.</string>
 	<string name="nav_insert_reads_already">%1$s reads this picture already.</string>
 	<string name="nav_insert_another_file">The editor shows another file now: open the picture again to insert it.</string>
 	<string name="nav_insert_not_now">Not inserted: %1$s cannot take this picture now. Open the picture again to see why.</string>

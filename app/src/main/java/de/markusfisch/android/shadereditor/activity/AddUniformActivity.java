@@ -21,6 +21,12 @@ import de.markusfisch.android.shadereditor.widget.SearchMenu;
 
 public class AddUniformActivity extends AbstractContentActivity {
 	public static final String STATEMENT = "statement";
+	// The sampler STATEMENT declares, where the caret goes to it.
+	public static final String SAMPLER = "sampler";
+	// The file the statement is for, and the folder opened before that
+	// holds it; none for a shader of the database.
+	public static final String PROJECT = "project";
+	public static final String FILE = "file";
 
 	private SearchMenu.OnSearchListener onSearchListener;
 
