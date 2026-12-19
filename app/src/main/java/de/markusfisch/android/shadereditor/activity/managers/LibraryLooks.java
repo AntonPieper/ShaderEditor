@@ -170,16 +170,27 @@ public final class LibraryLooks {
 					OldPlaceholder.real(context, picture.png()) == null);
 			handler.post(() -> {
 				if (missing && !destroyed) {
-					capture(key, path);
+					capture(key, path, null);
 				}
 			});
 		});
 	}
 
-	/** The file at path of the folder key, which runs, was saved. */
-	public void saved(@Nullable String key, @Nullable ProjectPath path) {
-		if (path != null && key != null) {
-			capture(key, path);
+	/**
+	 * The file saved of the folder key was saved while running runs: that
+	 * one gets the final picture, and saved, when it is another file, the
+	 * one of its pass; a file that is no pass keeps what it has.
+	 */
+	public void saved(@Nullable String key, @NonNull ProjectPath saved,
+			@Nullable ProjectPath running) {
+		if (key == null) {
+			return;
+		}
+		if (running != null) {
+			capture(key, running, null);
+		}
+		if (!saved.equals(running)) {
+			capture(key, saved, saved);
 		}
 	}
 
@@ -281,9 +292,11 @@ public final class LibraryLooks {
 		});
 	}
 
-	// The preview answers after its next complete frame.
-	private void capture(@NonNull String key, @NonNull ProjectPath path) {
-		view.requestThumbnail(png -> {
+	// The preview answers after its next complete frame, with the picture
+	// of the pass of file, or the final one for null.
+	private void capture(@NonNull String key, @NonNull ProjectPath path,
+			@Nullable ProjectPath file) {
+		view.requestThumbnail(file, png -> {
 			if (png == null) {
 				return;
 			}

@@ -176,16 +176,17 @@ final class ShaderRenderPipeline {
 				framebuffer, 0f);
 	}
 
-	// Of the frame presented last, without the limit.
+	// Of texture, else of the frame presented last, without the limit.
 	@Nullable
-	byte[] captureThumbnail() {
-		if (thumbnailFramebuffer == null || presented == null ||
-				!presented.isValid()) {
+	byte[] captureThumbnail(@Nullable GlTexture2D texture) {
+		var source = texture != null ? texture : presented;
+		if (thumbnailFramebuffer == null || source == null ||
+				!source.isValid()) {
 			return null;
 		}
 
 		drawSurface(
-				presented,
+				source,
 				THUMBNAIL_WIDTH,
 				THUMBNAIL_HEIGHT,
 				thumbnailFramebuffer,

@@ -1539,7 +1539,7 @@ public final class LibraryScreen implements ShaderScreen {
 						ShaderScreen.SAVED_NOTICE_MILLIS);
 				ProjectFile file = files.file();
 				if (file != null) {
-					looks.saved(files.key(),
+					looks.saved(files.key(), file.getPath(),
 							file.getProject().running());
 					drawer.saved(files.key(), file.getPath());
 				}

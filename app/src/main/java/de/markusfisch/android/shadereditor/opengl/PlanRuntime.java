@@ -663,6 +663,18 @@ final class PlanRuntime implements ShaderSwap.Build {
 		return plan.programs().get(plan.passes().get(pass).program()).file();
 	}
 
+	// GL thread. What the pass of file drew in the frame drawn last, for a
+	// file whose pass is not the running one; else null.
+	@Nullable
+	GlTexture2D lastOf(@NonNull ProjectPath file) {
+		int pass = shown(file);
+		var texture = pass != plan.output() ? last(pass) : null;
+		if (texture != null) {
+			device.applySampling(texture, Sampling.PASS);
+		}
+		return texture;
+	}
+
 	// The pass of file to present: one drawn every frame, or a first
 	// frame that was drawn; else, and for null, the running one.
 	int shown(@Nullable ProjectPath file) {

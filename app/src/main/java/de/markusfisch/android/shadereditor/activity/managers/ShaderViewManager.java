@@ -298,6 +298,12 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		shaderView.getEngine().requestThumbnail(callback);
 	}
 
+	/** As above, of the pass of file, or of the output for null. */
+	public void requestThumbnail(@Nullable ProjectPath file,
+			@NonNull ShaderEngine.ThumbnailCallback callback) {
+		shaderView.getEngine().requestThumbnail(file, callback);
+	}
+
 	/** Show the frame rate beside the quality, none when null. */
 	public void setFrameRate(@Nullable CharSequence frameRate) {
 		if (!TextUtils.equals(frameRate, this.frameRate)) {
