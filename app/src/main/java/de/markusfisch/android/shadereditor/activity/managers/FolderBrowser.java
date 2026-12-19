@@ -73,7 +73,9 @@ final class FolderBrowser {
 	private final Handler handler;
 	private final StorageRoot storageRoot;
 	private final LibraryRoot libraryRoot;
+	@Nullable
 	private final FolderSource.Opener opener;
+	@Nullable
 	private final FolderSource.Actor actor;
 	private final Host host;
 	private final Breadcrumbs path;
@@ -100,15 +102,15 @@ final class FolderBrowser {
 
 	/**
 	 * @param view   holds the path and the lists
-	 * @param opener opens the files of the folders in the editor
-	 * @param actor  does what the menus of the rows offer
+	 * @param opener opens the files of the folders in the editor, or null
+	 * @param actor  does what the menus of the rows offer, or null
 	 */
 	FolderBrowser(@NonNull View view, @NonNull ProjectHolds holds,
 			@NonNull Executor listings, @NonNull Handler handler,
 			@NonNull StorageRoot storageRoot,
 			@NonNull LibraryRoot libraryRoot,
-			@NonNull FolderSource.Opener opener,
-			@NonNull FolderSource.Actor actor, @NonNull Host host) {
+			@Nullable FolderSource.Opener opener,
+			@Nullable FolderSource.Actor actor, @NonNull Host host) {
 		context = view.getContext();
 		this.holds = holds;
 		projects = holds.projects();

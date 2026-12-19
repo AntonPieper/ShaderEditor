@@ -21,7 +21,9 @@ public enum Tap {
 	MORE,
 	/** Says why the editor cannot open the file, or what it waits for. */
 	SAY_WHY,
-	/** Nothing: a heading. */
+	/** Chooses a folder through the system's picker. */
+	ELSEWHERE,
+	/** Nothing: a heading, or a row that cannot be chosen. */
 	NOTHING;
 
 	/**

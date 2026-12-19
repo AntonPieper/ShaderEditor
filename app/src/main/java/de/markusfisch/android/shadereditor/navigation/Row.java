@@ -56,7 +56,7 @@ public record Row(String key, Kind kind, Picture picture, String name,
 	 * picture edge to edge; the file itself, an image read small while
 	 * its row is shown and framed on a mat, with its icon until then;
 	 * an empty frame where a shader's picture will be; or an icon
-	 * without a tile. dim says that the file cannot be opened, and
+	 * without a tile. dim says that the row cannot be opened, and
 	 * spoken what the row is, for TalkBack.
 	 */
 	public record Picture(Icon icon, byte[] png, int resource, boolean own,
@@ -66,6 +66,8 @@ public record Row(String key, Kind kind, Picture picture, String name,
 			LIBRARY,
 			EXAMPLES,
 			FOLDER,
+			/** A folder the system's picker finds. */
+			ELSEWHERE,
 			IMAGE,
 			/** GLSL to include, or another shading language. */
 			CODE,
@@ -94,6 +96,11 @@ public record Row(String key, Kind kind, Picture picture, String name,
 			OTHER_LANGUAGE,
 			FILE,
 			CANNOT_OPEN
+		}
+
+		/** The same, dimmed. */
+		public Picture dimmed() {
+			return new Picture(icon, png, resource, own, frame, true, spoken);
 		}
 
 		public static Picture of(Icon icon) {

@@ -2,7 +2,9 @@ package de.markusfisch.android.shadereditor.widget;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.os.Bundle;
 import android.text.Editable;
+import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -19,9 +21,12 @@ import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.button.MaterialButtonToggleGroup;
 import com.google.android.material.textfield.TextInputLayout;
 
+import java.util.List;
+
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.project.Naming;
+import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 
 /**
  * The sheet that creates something new: its kind, where a folder can
@@ -45,6 +50,10 @@ public final class NewSheet {
 		void onDismissed();
 	}
 
+	private static final String KIND = "kind";
+	private static final String NAME = "name";
+	private static final String KEYBOARD = "keyboard";
+
 	private final Context context;
 	private final BottomSheetDialog dialog;
 	private final MaterialButtonToggleGroup kinds;
@@ -62,6 +71,8 @@ public final class NewSheet {
 	private boolean filling;
 	// Whether what was asked is being made: Create waits for it.
 	private boolean busy;
+	// Whether the keyboard is open when the sheet is in front again.
+	private boolean keyboard = true;
 
 	// The sheet gives its content a parent only once it is set.
 	@SuppressLint("InflateParams")
@@ -76,11 +87,8 @@ public final class NewSheet {
 		nameView = view.findViewById(R.id.new_name);
 		location = view.findViewById(R.id.new_location);
 		create = view.findViewById(R.id.new_create);
-		kinds.check(switch (kind) {
-			case SHADER -> R.id.new_shader;
-			case EMPTY -> R.id.new_empty;
-			case FOLDER -> R.id.new_folder;
-		});
+		location.setWholeOnLongPress(true);
+		check(kind);
 		kinds.addOnButtonCheckedListener((group, id, checked) -> {
 			if (checked) {
 				suggest();
@@ -114,8 +122,10 @@ public final class NewSheet {
 		});
 		create.setOnClickListener(v -> listener.onCreate(kind(),
 				nameView.getText().toString().trim()));
-		view.findViewById(R.id.new_change).setOnClickListener(v ->
-				listener.onChangeLocation());
+		view.findViewById(R.id.new_change).setOnClickListener(v -> {
+			setKeyboard(SoftKeyboard.isOpen(nameView));
+			listener.onChangeLocation();
+		});
 		dialog = new BottomSheetDialog(context);
 		view.findViewById(R.id.new_cancel).setOnClickListener(v ->
 				dialog.dismiss());
@@ -124,26 +134,56 @@ public final class NewSheet {
 		BottomSheetBehavior<?> behavior = dialog.getBehavior();
 		behavior.setSkipCollapsed(true);
 		behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
-		if (dialog.getWindow() != null) {
-			// The sheet stands on the keyboard, so that where it creates
-			// and its buttons stay in view.
-			dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams
-					.SOFT_INPUT_STATE_ALWAYS_VISIBLE |
-					WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-		}
+		setKeyboard(true);
 	}
 
 	/**
-	 * Creates in a folder, at where, once its names are known through
-	 * {@link #setNames}.
+	 * What was typed and chosen, to show a sheet made anew as this one,
+	 * or null while what Create asked for is being made.
+	 *
+	 * @param covered whether another sheet is over this one
 	 */
-	public void showFolder(@NonNull String where) {
+	@Nullable
+	public Bundle save(boolean covered) {
+		if (busy) {
+			return null;
+		}
+		Bundle state = new Bundle();
+		state.putString(KIND, kind().name());
+		state.putString(NAME, suggested ? null : nameView.getText().toString());
+		state.putBoolean(KEYBOARD, covered
+				? keyboard
+				: SoftKeyboard.isOpen(nameView));
+		return state;
+	}
+
+	public void restore(@NonNull Bundle state) {
+		check(Kind.valueOf(state.getString(KIND)));
+		String name = state.getString(NAME);
+		if (name != null) {
+			nameView.setText(name);
+			nameView.setSelection(nameView.length());
+		}
+		setKeyboard(state.getBoolean(KEYBOARD));
+	}
+
+	/**
+	 * Creates in the folder at {@link #setLocation} once its names are
+	 * known through {@link #setNames}.
+	 */
+	public void showFolder() {
 		busy = false;
 		naming = null;
 		ready = false;
-		location.setName(where);
 		check();
 		show();
+	}
+
+	/** Says where it creates, by the names of the path to it. */
+	public void setLocation(@NonNull List<String> path) {
+		location.setName(TextUtils.join(" \u203a ", path));
+		// The sign between the parts would be read out.
+		location.setContentDescription(TextUtils.join(", ", path));
 	}
 
 	/** Takes the names in the folder, so that the name can be checked. */
@@ -180,6 +220,28 @@ public final class NewSheet {
 			dialog.show();
 		}
 		nameView.requestFocus();
+	}
+
+	private void setKeyboard(boolean open) {
+		keyboard = open;
+		if (dialog.getWindow() != null) {
+			// The sheet stands on the keyboard, so that where it creates
+			// and its buttons stay in view.
+			dialog.getWindow().setSoftInputMode((open
+					? WindowManager.LayoutParams
+							.SOFT_INPUT_STATE_ALWAYS_VISIBLE
+					: WindowManager.LayoutParams
+							.SOFT_INPUT_STATE_ALWAYS_HIDDEN) |
+					WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+		}
+	}
+
+	private void check(@NonNull Kind kind) {
+		kinds.check(switch (kind) {
+			case SHADER -> R.id.new_shader;
+			case EMPTY -> R.id.new_empty;
+			case FOLDER -> R.id.new_folder;
+		});
 	}
 
 	@NonNull

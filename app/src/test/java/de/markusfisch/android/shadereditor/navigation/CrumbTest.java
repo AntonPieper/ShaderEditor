@@ -57,6 +57,23 @@ public class CrumbTest {
 				path.stream().map(Crumb::level).toList());
 	}
 
+	// The New sheet says where it creates by the whole path, as the drawer
+	// shows it: in the app's own storage, in the library and elsewhere.
+	@Test
+	public void aFolderIsNamedByItsWholePath() {
+		assertEquals(List.of("ShaderEditor"), Crumb.names(Crumb.path(
+				Level.folder("s1", null), "ShaderEditor", null)));
+		assertEquals(List.of("ShaderEditor", "drafts", "old"),
+				Crumb.names(Crumb.path(Level.folder("s1", "drafts/old"),
+						"ShaderEditor", null)));
+		assertEquals(List.of("ShaderEditor", "Shaders", "Aurora"),
+				Crumb.names(Crumb.path(Level.folder("library", "Aurora"),
+						"ShaderEditor", "Shaders")));
+		// Until the name of what was just opened is known.
+		assertEquals(List.of("ShaderEditor"), Crumb.names(Crumb.path(
+				Level.folder("a1", ""), "ShaderEditor", "")));
+	}
+
 	@Test
 	public void aSingleFileIsTheRootOfItsLevel() {
 		Level file = Level.root("f9");

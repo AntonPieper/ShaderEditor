@@ -1,0 +1,187 @@
+package de.markusfisch.android.shadereditor.navigation;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
+
+import org.junit.Test;
+
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+// What is listed while a folder is chosen to create in: which rows go in,
+// which are only there to be recognised, and where the folder can be used.
+public class FolderChoiceTest {
+	private static final Level TOP = Level.root("storage0");
+	private static final Recent SKETCHES = new Recent("sketches", false,
+			"Sketches", "Local storage", 3, true, false);
+	private static final Recent GONE = new Recent("gone", false, "Gone",
+			"Drive", 2, false, true);
+	private static final Recent WAVE = new Recent("wave", true, "wave.frag",
+			"Downloads", 1, false, false);
+
+	@Test
+	public void foldersGoInAndFilesAreDimmed() {
+		List<Item> items = choose(listing(false, null,
+				rows(TOP, "lib/", "main.frag", "noise.glsl", "tile.png",
+						"README.md", "clip.mov")));
+
+		assertEquals(List.of("lib"), names(items, Tap.ENTER));
+		assertEquals(TOP.enter("lib"), items.get(0).row().enters());
+		assertEquals(List.of("main.frag", "noise.glsl", "tile.png",
+				"README.md", "clip.mov"), names(items, Tap.NOTHING));
+		assertEquals(names(items, Tap.NOTHING), dimmed(items));
+		// No menu on any of them.
+		for (Item item : items) {
+			assertEquals(Set.of(), item.row().actions());
+		}
+	}
+
+	@Test
+	public void aPlaceGoesInUnlessNothingCanBeMadeThere() {
+		List<Row> top = new ArrayList<>(rows(TOP, "drafts/"));
+		top.add(mount("Shaders", "library0"));
+		top.add(mount("Examples", "examples", Row.Mark.READ_ONLY));
+		// Its shaders still move: it leads nowhere yet.
+		top.add(mount("Moving", null));
+		top.addAll(Recent.rows(List.of(SKETCHES, GONE, WAVE), Map.of(),
+				"single file", "Cannot be opened"));
+
+		List<Item> items = choose(listing(false, null, top));
+
+		// What was lost is dimmed and goes in, to be chosen again there.
+		assertEquals(List.of("drafts", "Shaders", "Sketches", "Gone"),
+				names(items, Tap.ENTER));
+		assertEquals(List.of("Examples", "Moving", "Gone", "wave.frag"),
+				dimmed(items));
+		for (Item item : items) {
+			assertEquals(item.tap() == Tap.ENTER, item.row().enters() != null);
+		}
+		// Its line and its mark say what they say in the drawer.
+		assertEquals("Cannot be opened \u00b7 Drive",
+				items.get(5).row().detail());
+		assertEquals(Set.of(Row.Mark.UNSAVED), items.get(4).marks());
+	}
+
+	// Only the row of a place can be lost, not a folder inside of it, which
+	// is listed because it was read.
+	@Test
+	public void aFolderInAPlaceIsNotThePlace() {
+		assertEquals(List.of(), dimmed(choose(listing(false, null,
+				rows(Level.root("gone"), "lib/")))));
+	}
+
+	@Test
+	public void noFolderOfAReadOnlyOneGoesIn() {
+		List<Item> items = choose(listing(true, null,
+				rows(TOP, "lib/", "main.frag")));
+		assertEquals(List.of(), names(items, Tap.ENTER));
+		assertEquals(List.of("lib", "main.frag"), dimmed(items));
+	}
+
+	@Test
+	public void anotherFolderOfTheDeviceIsTheLastRowOfTheTop() {
+		Listing listing = new Listing("ShaderEditor", null, false, true,
+				Listing.Bar.NEW, List.of(
+						new Listing.Section(null, rows(TOP, "a.frag")),
+						new Listing.Section("Other places", Recent.rows(
+								List.of(SKETCHES), Map.of(), "", ""))), null);
+
+		List<Item> top = FolderChoice.items(listing, TOP,
+				FolderChoiceTest::find, "Another folder");
+		assertEquals(4, top.size());
+		assertEquals("Other places", top.get(1).heading());
+		assertEquals("Another folder", top.get(3).row().name());
+		assertEquals(Tap.ELSEWHERE, top.get(3).tap());
+		assertEquals(3, choose(listing).size());
+	}
+
+	@Test
+	public void aFolderIsUsedOnlyWhereFilesCanBeCreated() {
+		assertEquals(FolderChoice.Use.OFFERED, FolderChoice.use(null, true));
+		assertEquals(FolderChoice.Use.REFUSED, FolderChoice.use(null, false));
+		for (Notice.Kind kind : Notice.Kind.values()) {
+			boolean read = kind == Notice.Kind.EMPTY ||
+					kind == Notice.Kind.NO_SHADERS;
+			Notice notice = new Notice(kind, null);
+			assertEquals(read
+					? FolderChoice.Use.OFFERED
+					: FolderChoice.Use.UNKNOWN,
+					FolderChoice.use(notice, true));
+			assertEquals(read
+					? FolderChoice.Use.REFUSED
+					: FolderChoice.Use.UNKNOWN,
+					FolderChoice.use(notice, false));
+		}
+	}
+
+	@Test
+	public void aNoticeOffersOnlyToReadOrChooseAgain() {
+		assertNull(FolderChoice.notice(null));
+		assertEquals(List.of(Notice.Action.CHOOSE_AGAIN), FolderChoice.notice(
+				new Notice(Notice.Kind.LOST_FOLDER, "gone")).actions());
+		assertEquals(List.of(), FolderChoice.notice(
+				new Notice(Notice.Kind.NO_SHADERS, null)).actions());
+		assertEquals(new Notice(Notice.Kind.READING, null), FolderChoice.notice(
+				new Notice(Notice.Kind.READING, null)));
+	}
+
+	private static List<Item> choose(Listing listing) {
+		return FolderChoice.items(listing, TOP, FolderChoiceTest::find, null);
+	}
+
+	private static Recent find(String key) {
+		for (Recent place : List.of(SKETCHES, GONE, WAVE)) {
+			if (place.key().equals(key)) {
+				return place;
+			}
+		}
+		return null;
+	}
+
+	// Folders end with a slash.
+	private static List<Row> rows(Level level, String... names) {
+		List<Reading.Entry> entries = new ArrayList<>();
+		for (String name : names) {
+			boolean folder = name.endsWith("/");
+			entries.add(new Reading.Entry(folder
+					? name.substring(0, name.length() - 1)
+					: name, folder, 1,
+					name.endsWith(".mov") ? Face.LARGEST + 1 : 1));
+		}
+		List<Row> rows = new ArrayList<>();
+		for (Row row : Reading.started().listed(entries).rows(level, "More",
+				"%1$d of %2$d")) {
+			rows.add(new Row(row.key(), row.kind(), row.picture(), row.name(),
+					null, 1, row.enters(), row.marks(),
+					EnumSet.of(Row.Action.RENAME)));
+		}
+		return rows;
+	}
+
+	private static Row mount(String name, String session, Row.Mark... marks) {
+		return new Row(name, Row.Kind.FOLDER,
+				Face.of(Row.Kind.FOLDER, name, null), name, null, 0,
+				session != null ? Level.root(session) : null, Set.of(marks),
+				Set.of(Row.Action.NEW_HERE));
+	}
+
+	private static Listing listing(boolean readOnly, Notice notice,
+			List<Row> rows) {
+		return new Listing("ShaderEditor", null, readOnly, true,
+				Listing.Bar.NEW, List.of(new Listing.Section(null, rows)),
+				notice);
+	}
+
+	private static List<String> names(List<Item> items, Tap tap) {
+		return items.stream().filter(item -> item.tap() == tap)
+				.map(item -> item.row().name()).toList();
+	}
+
+	private static List<String> dimmed(List<Item> items) {
+		return items.stream().filter(item -> item.row().picture().dim())
+				.map(item -> item.row().name()).toList();
+	}
+}

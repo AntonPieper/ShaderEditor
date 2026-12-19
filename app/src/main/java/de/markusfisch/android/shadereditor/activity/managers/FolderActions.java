@@ -37,8 +37,7 @@ final class FolderActions {
 		void open(@NonNull String key, @NonNull ProjectPath path);
 
 		/** Show the New sheet for folder of key. */
-		void showNew(@NonNull String key, @NonNull ProjectPath folder,
-				@NonNull String where);
+		void showNew(@NonNull String key, @NonNull ProjectPath folder);
 
 		/** The folder that holds path changed. */
 		void changed(@NonNull String key, @NonNull ProjectPath path);
@@ -72,8 +71,7 @@ final class FolderActions {
 				project.runThisFile(path);
 				host.open(key, path);
 			}
-			case NEW_HERE -> host.showNew(key, path,
-					source.title(level) + " / " + row.name());
+			case NEW_HERE -> host.showNew(key, path);
 			case DUPLICATE -> duplicate(key, project, path,
 					source.namesBeside(path));
 			case RENAME -> rename(key, project, path,

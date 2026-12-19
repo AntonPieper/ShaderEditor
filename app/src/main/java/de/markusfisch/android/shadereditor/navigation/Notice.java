@@ -7,7 +7,11 @@ import java.util.List;
  * be: what is going on, the reason storage gave, or null, and the ways
  * out.
  */
-public record Notice(Kind kind, String reason) {
+public record Notice(Kind kind, String reason, List<Action> actions) {
+	public Notice(Kind kind, String reason) {
+		this(kind, reason, actions(kind));
+	}
+
 	public enum Kind {
 		/** Reading, which may be stopped. */
 		READING,
@@ -34,7 +38,7 @@ public record Notice(Kind kind, String reason) {
 		EXAMPLES
 	}
 
-	public List<Action> actions() {
+	private static List<Action> actions(Kind kind) {
 		return switch (kind) {
 			case READING -> List.of(Action.STOP);
 			case STOPPED, FAILED -> List.of(Action.TRY_AGAIN);

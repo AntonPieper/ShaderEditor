@@ -422,6 +422,8 @@
 	<string name="nav_name">Name</string>
 	<string name="nav_location">Location</string>
 	<string name="nav_change">Change</string>
+	<string name="nav_use_folder">Use this folder</string>
+	<string name="nav_another_folder">Another folder on this device…</string>
 	<string name="nav_create">Create</string>
 	<string name="nav_new_shader">Shader</string>
 	<string name="nav_new_empty">Empty file</string>

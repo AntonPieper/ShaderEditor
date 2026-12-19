@@ -347,6 +347,8 @@ Toolbar menu: `New shader` · `Save` or `Save %d files` · `Save a copy` · `Del
 
 New sheet: `New` · `Shader` · `Empty file` · `Name` · `Location` · `Change` · `Cancel` · `Create`.
 
+Chooser: `Cancel` · `Use this folder` · `Another folder on this device…` · `Nothing can be created in this folder`.
+
 Image sheet: `Insert as texture` · `Rename` · `Already used by %s`.
 
 Conflict (section 12): `%s was changed outside ShaderEditor and has unsaved text here` · `%s was deleted outside ShaderEditor and has unsaved text here` · `%s was deleted outside ShaderEditor` · `ShaderEditor cannot read %s anymore` · `ShaderEditor cannot read %s anymore; its unsaved text is kept here` · `Reload from file` · `Keep my edits` · `Save a copy` · `Save` · `Changed outside ShaderEditor, with unsaved text: %s`.
@@ -360,6 +362,7 @@ All of them need the Russian, Ukrainian and both Chinese files (AGENTS 15); unti
 | Action | Place | Notes |
 | --- | --- | --- |
 | New | Drawer bar; toolbar menu ("New shader") | The sheet of UX 2 (`r-22`): name, location, Create. From the drawer the location is the folder shown, at the top the root of the app's own storage, and there is a choice **Shader** or **Empty file**; a shader has `main` and therefore runs, an empty file opens beside what runs. That is UX 2's "New" and "New file" as one sheet |
+| Change, where New creates | The New sheet, beside the location, which is the whole path ("ShaderEditor › Shaders › Aurora") | The drawer's own list in a sheet over it (6.6.1) |
 | Open folder, Open file | Drawer bar, **Open** | Android's picker. What is picked in the app's own storage opens where it is (6.2.1) |
 | Run this file | Long press; toolbar menu, only when the file in the editor is not the running one and can run | Mostly replaced by the tap |
 | Set as default shader | Long press on a shader in a folder | UX 3; writes the manifest |
@@ -368,6 +371,19 @@ All of them need the Russian, Ukrainian and both Chinese files (AGENTS 15); unti
 | Insert as texture | The image's sheet; long press on an image | UX 4's "existing project-local file in place" |
 | Remove from list | Long press on a row under Other places | UX 6: only the shortcut. If the folder has unsaved text the question says so; when its journal cannot be read at that moment, it says that there may be some |
 | Refresh; sort order | Drawer menu (`r-25`) | Refresh also runs when the app returns to the front |
+
+#### 6.6.1 Choosing where New creates
+
+**Change** shows the drawer's list in a sheet over the New sheet: the same levels, rows, headings, order and path (`FolderBrowser`, which both show). It opens at the folder the New sheet creates in. What differs is the same on every level (`FolderChoice`):
+
+- A tap on a folder goes in, a part of the path goes up. Files are dimmed and do nothing; they are there so that the folder is recognised. TalkBack says that such a row is disabled.
+- A folder nothing can be created in is dimmed the same way: Examples, a single file, the library while its shaders still move, and every folder of one that is read-only.
+- A folder that can no longer be opened is dimmed but goes in, as in the drawer, where **Choose folder again** starts Android's picker at it.
+- No search, no menu and no long press. No **Default shader**, as nothing is run here.
+- The bar has **Cancel** and **Use this folder**. The second waits until the folder is read, and is disabled where New could create nothing (`OpenProject.offers`), with "Nothing can be created in this folder" above it.
+- The last row of the top is **Another folder on this device…**, the one way to Android's picker from here. The folder picked there is used at once; one of the app's own storage is used where it is (6.2.1).
+
+A folder of `Shaders` is always the library's, however it was reached (`Projects.shown`). Back closes the chooser, as it closes the drawer; it does not go up. The New sheet under it keeps the name typed, the kind and whether its keyboard was open, over Cancel, Use this folder, Back and a rotation, which keeps the chooser open at its level too.
 
 ### 6.7 Empty states and how it degrades
 

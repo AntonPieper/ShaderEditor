@@ -115,7 +115,9 @@ final class FolderSource {
 			});
 	private final Context context;
 	private final ProjectHolds holds;
+	@Nullable
 	private final Opener opener;
+	@Nullable
 	private final Actor actor;
 	private final Executor listings;
 	private final Handler handler;
@@ -159,15 +161,17 @@ final class FolderSource {
 	/**
 	 * @param folders where it is listed, if it was opened from elsewhere,
 	 *                and told when it is lost
-	 * @param opener  opens its files in the editor
-	 * @param actor   does what the menus of its rows offer
+	 * @param opener  opens its files in the editor, or null where none is
+	 *                opened, as no default shader is offered then
+	 * @param actor   does what the menus of its rows offer, or null where
+	 *                they have none
 	 * @param looks   what its rows show besides names
 	 * @param changed called when what a level lists changed
 	 */
 	FolderSource(@NonNull Context context, @NonNull ProjectHolds holds,
 			@NonNull Executor listings, @NonNull Handler handler,
 			@NonNull String key, @NonNull StorageRoot folders,
-			@NonNull Opener opener, @NonNull Actor actor,
+			@Nullable Opener opener, @Nullable Actor actor,
 			@NonNull Looks looks, @NonNull Runnable changed) {
 		this.looks = looks;
 		this.context = context;
@@ -437,7 +441,8 @@ final class FolderSource {
 						manifest.problem());
 		// What runs by the rule of SPEC 1 before it was built here: the
 		// root offers it as its default shader.
-		String defaultShader = path.isEmpty() && runs != null &&
+		String defaultShader = opener != null && path.isEmpty() &&
+				runs != null &&
 				project.used().isEmpty() && !project.reads(runs)
 				? runs.toString()
 				: null;
@@ -503,6 +508,14 @@ final class FolderSource {
 			}
 		}
 		return read;
+	}
+
+	/**
+	 * Whether files can be created in the folder of level, as New asks
+	 * too; false until it was read.
+	 */
+	boolean creates(@NonNull Level level) {
+		return !file && writable.contains(path(level));
 	}
 
 	/** Whether nothing of it can be changed, as the examples'. */
