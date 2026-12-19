@@ -93,11 +93,15 @@ public class FileNameView extends AppCompatTextView {
 	@Override
 	protected void onMeasure(int widthSpec, int heightSpec) {
 		String whole = name;
-		if (whole != null &&
-				MeasureSpec.getMode(widthSpec) != MeasureSpec.UNSPECIFIED) {
+		// Where the width is not limited, as in a row that scrolls, a
+		// maximum width set limits it.
+		int width = MeasureSpec.getMode(widthSpec) != MeasureSpec.UNSPECIFIED
+				? MeasureSpec.getSize(widthSpec)
+				: getMaxWidth();
+		if (whole != null && width > 0 && width < Integer.MAX_VALUE) {
 			// Rounded down, so that what is measured to fit is never
 			// cut once more by the view's own ellipsis.
-			float room = MeasureSpec.getSize(widthSpec) -
+			float room = width -
 					getCompoundPaddingLeft() - getCompoundPaddingRight() - 1;
 			String shown = cutsAtEnd
 					? whole
