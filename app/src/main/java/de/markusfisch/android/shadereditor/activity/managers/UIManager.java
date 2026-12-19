@@ -277,6 +277,11 @@ public class UIManager implements PassesSheet.Line {
 		extraKeysManager.setVisible(!isVisible &&
 				ShaderEditorApp.preferences.showExtraKeys());
 		showEye();
+		// On the way back the focus goes to the code, which is read then.
+		if (isVisible && editorFragment.hasPage()) {
+			View eye = toolbar.findViewById(R.id.toggle_code);
+			eye.announceForAccessibility(eye.getContentDescription());
+		}
 	}
 
 	/**
