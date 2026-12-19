@@ -544,10 +544,11 @@ public final class Library {
 		return places;
 	}
 
-	// path: the file to show, null when nothing was copied; kept: files the
-	// library has with other bytes, kept as they are, which the copy now
-	// reads.
-	public record Copied(ProjectPath path, List<ProjectPath> copied,
+	// runs: the copy of the file that ran, null when nothing was copied;
+	// shown: the copy of the file in the editor; kept: files the library
+	// has with other bytes, kept as they are, which the copy now reads.
+	public record Copied(ProjectPath runs, ProjectPath shown,
+			List<ProjectPath> copied,
 			List<ProjectPath> kept, String problem) {
 		public Copied {
 			copied = List.copyOf(copied);

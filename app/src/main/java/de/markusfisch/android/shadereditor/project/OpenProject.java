@@ -728,6 +728,25 @@ public final class OpenProject {
 		}
 	}
 
+	/**
+	 * Run runs, the copy of what ran, and load shown, the copy of the file
+	 * in the editor, with the selection and the editor state that file had,
+	 * as a file opened again comes back where it was; done after.
+	 */
+	public void takeCopy(ProjectPath runs, ProjectPath shown,
+			Document.Selection selection, Object state, Runnable done) {
+		runThisFile(runs);
+		load(shown, ProjectStore.UNKNOWN, problem -> {
+			Document document = problem == null ? document(shown) : null;
+			if (document != null && selection.end() <=
+					document.text().length()) {
+				document.select(selection.anchor(), selection.head());
+				setEditorState(shown, state);
+			}
+			done.run();
+		});
+	}
+
 	// After opening, the file shown last.
 	public ProjectPath shown() {
 		return shown;

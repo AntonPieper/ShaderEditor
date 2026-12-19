@@ -319,10 +319,12 @@ public final class Projects {
 	 * Save a copy of paths of project, a read-only folder, in the library,
 	 * where {@link Library#places} says, with the text each has now; a file
 	 * the library has already is used as it is. A copy that fails halfway
-	 * is removed again. To show it, as for {@link #newShader}.
+	 * is removed again. Entry is the file that runs, shown the one in the
+	 * editor; each comes back at its place, a kept file at its own.
 	 */
 	public void saveCopy(OpenProject project, ProjectPath entry,
-			Collection<ProjectPath> paths, Callback<Library.Copied> done) {
+			ProjectPath shown, Collection<ProjectPath> paths,
+			Callback<Library.Copied> done) {
 		QUEUE.execute(() -> {
 			Library library = library();
 			Map<ProjectPath, ProjectPath> places = guarded(() ->
@@ -332,8 +334,8 @@ public final class Projects {
 			Library.Copy copy = places != null ? library.copy(places) : null;
 			main.post(() -> {
 				if (copy == null) {
-					done.done(new Library.Copied(null, List.of(), List.of(),
-							"the library cannot be listed"));
+					done.done(new Library.Copied(null, null, List.of(),
+							List.of(), "the library cannot be listed"));
 					return;
 				}
 				// Every path: those the library has are compared, not written.
@@ -349,6 +351,8 @@ public final class Projects {
 					}
 					if (failed == null) {
 						done.done(new Library.Copied(places.get(entry),
+								places.containsKey(shown) ? places.get(shown)
+										: shown,
 								copy.copied(), copy.kept(), null));
 						return;
 					}
@@ -357,7 +361,7 @@ public final class Projects {
 					QUEUE.execute(() -> {
 						String left = guarded(copy::undo, problem -> problem);
 						main.post(() -> done.done(new Library.Copied(null,
-								List.of(), copy.kept(), left != null
+								null, List.of(), copy.kept(), left != null
 										? reason + "; " + left
 										: reason)));
 					});
