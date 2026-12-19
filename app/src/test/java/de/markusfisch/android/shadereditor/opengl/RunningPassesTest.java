@@ -104,17 +104,19 @@ public class RunningPassesTest {
 	public void everyRowSaysWhereItsSizeIsWritten() {
 		var ink = example("Ink/main.frag").rows();
 		// ink.frag: "#pragma se target scale=0.5 initial=..." on line 9.
-		assertEquals(new RunningPasses.SizeLine(path("Ink/ink.frag"), 9, true),
+		assertEquals(new RunningPasses.SizeLine(path("Ink/ink.frag"), 9, true,
+						0.5, 0, 0),
 				ink.get(1).sizeLine());
 		// main.frag has none and no #version: a new one goes first.
 		assertEquals(new RunningPasses.SizeLine(path("Ink/main.frag"), 1,
-				false), ink.get(2).sizeLine());
+				false, 1, 0, 0), ink.get(2).sizeLine());
 		// With #version on line 1, it goes on line 2.
 		var engine = new FakeEngine(prepare("main.frag", lines(
 				"#version 300 es", "precision mediump float;",
 				"out vec4 color;",
 				"void main(void) {", "	color = vec4(1.0);", "}")), 3);
-		assertEquals(new RunningPasses.SizeLine(path("main.frag"), 2, false),
+		assertEquals(new RunningPasses.SizeLine(path("main.frag"), 2, false,
+						1, 0, 0),
 				engine.runtime.running().rows().get(0).sizeLine());
 	}
 
@@ -157,7 +159,8 @@ public class RunningPassesTest {
 					List.of(new ProjectDiagnostic(ProjectDiagnostic.Severity.WARNING,
 							"w", r.file(), 7)),
 					new RunningPasses.SizeLine(size.file(), size.line() + 1,
-							size.exists())));
+							size.exists(), size.scale(), size.width(),
+							size.height())));
 			read.add(new RunningPasses.Row(r.file(), r.kind(), r.output(),
 					r.drawn(), r.output() ? List.of() : r.reads(), r.pictures(),
 					r.startsFrom(), r.problems(), size));

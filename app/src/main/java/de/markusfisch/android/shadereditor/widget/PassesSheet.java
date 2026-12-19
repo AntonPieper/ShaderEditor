@@ -74,6 +74,7 @@ import de.markusfisch.android.shadereditor.project.FileRole;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.RenderPlan;
 
 /**
  * The passes sheet, opened from the frame-rate chip where the shaders
@@ -166,6 +167,17 @@ public final class PassesSheet {
 
 		/** Show the picture at file of what runs in its sheet. */
 		void showImage(@NonNull ProjectPath file);
+
+		/** Whether the size of a pass can be written: its folder can change. */
+		boolean canResize();
+
+		/**
+		 * Make the pass of file scale of the render size, by writing its
+		 * target line in its text as a change of that file, and run what
+		 * runs. Run otherwise where the line cannot be told for sure.
+		 */
+		void resize(@NonNull ProjectPath file, double scale,
+				@NonNull Runnable otherwise);
 	}
 
 	// What the frame-rate limit offers, 0 for none.
@@ -188,15 +200,19 @@ public final class PassesSheet {
 	 * @param frame     the number of the frame drawn last
 	 * @param problems  what the newest build reported, which may have
 	 *                  failed while the one before it draws
+	 * @param tapped    whether the output was tapped, which grows its row
+	 *                  as a pass shown is grown; closing and showing
+	 *                  another pass undo it
 	 */
 	record State(boolean open, boolean available, boolean paused,
 			@NonNull RunningPasses passes, @Nullable ProjectPath shown,
 			float quality, @NonNull Map<ProjectPath, Bitmap> pictures,
 			@NonNull Map<ProjectPath, PassFacts> facts, @Nullable Fit fit,
-			int limit, int frame, @NonNull List<ProjectDiagnostic> problems) {
+			int limit, int frame, @NonNull List<ProjectDiagnostic> problems,
+			boolean tapped) {
 		static final State CLOSED = new State(false, false, false,
 				RunningPasses.NONE, null, 1f, Map.of(), Map.of(), null, 0, 0,
-				List.of());
+				List.of(), false);
 
 		boolean runs() {
 			return !passes.rows().isEmpty();
@@ -227,62 +243,74 @@ public final class PassesSheet {
 
 		State withOpen(boolean open) {
 			return new State(open, available, paused, passes, shown, quality,
-					pictures, facts, fit, limit, frame, problems);
+					pictures, facts, fit, limit, frame, problems, tapped);
 		}
 
 		State withAvailable(boolean available) {
 			return new State(open, available, paused, passes, shown, quality,
-					pictures, facts, fit, limit, frame, problems);
+					pictures, facts, fit, limit, frame, problems, tapped);
 		}
 
 		State withPaused(boolean paused) {
 			return new State(open, available, paused, passes, shown, quality,
-					pictures, facts, fit, limit, frame, problems);
+					pictures, facts, fit, limit, frame, problems, tapped);
 		}
 
 		State withPasses(@NonNull RunningPasses passes) {
 			return new State(open, available, paused, passes, shown, quality,
-					pictures, facts, fit, limit, frame, problems);
+					pictures, facts, fit, limit, frame, problems, tapped);
 		}
 
 		State withShown(@Nullable ProjectPath shown) {
 			return new State(open, available, paused, passes, shown, quality,
-					pictures, facts, fit, limit, frame, problems);
+					pictures, facts, fit, limit, frame, problems, tapped);
 		}
 
 		State withQuality(float quality) {
 			return new State(open, available, paused, passes, shown, quality,
-					pictures, facts, fit, limit, frame, problems);
+					pictures, facts, fit, limit, frame, problems, tapped);
 		}
 
 		State withPictures(@NonNull Map<ProjectPath, Bitmap> pictures) {
 			return new State(open, available, paused, passes, shown, quality,
-					pictures, facts, fit, limit, frame, problems);
+					pictures, facts, fit, limit, frame, problems, tapped);
 		}
 
 		State withFacts(@NonNull Map<ProjectPath, PassFacts> facts) {
 			return new State(open, available, paused, passes, shown, quality,
-					pictures, facts, fit, limit, frame, problems);
+					pictures, facts, fit, limit, frame, problems, tapped);
 		}
 
 		State withFit(@Nullable Fit fit) {
 			return new State(open, available, paused, passes, shown, quality,
-					pictures, facts, fit, limit, frame, problems);
+					pictures, facts, fit, limit, frame, problems, tapped);
 		}
 
 		State withLimit(int limit) {
 			return new State(open, available, paused, passes, shown, quality,
-					pictures, facts, fit, limit, frame, problems);
+					pictures, facts, fit, limit, frame, problems, tapped);
 		}
 
 		State withFrame(int frame) {
 			return new State(open, available, paused, passes, shown, quality,
-					pictures, facts, fit, limit, frame, problems);
+					pictures, facts, fit, limit, frame, problems, tapped);
 		}
 
 		State withProblems(@NonNull List<ProjectDiagnostic> problems) {
 			return new State(open, available, paused, passes, shown, quality,
-					pictures, facts, fit, limit, frame, problems);
+					pictures, facts, fit, limit, frame, problems, tapped);
+		}
+
+		State withTapped(boolean tapped) {
+			return new State(open, available, paused, passes, shown, quality,
+					pictures, facts, fit, limit, frame, problems, tapped);
+		}
+
+		// Whether row shows its actions: the pass shown, or the output
+		// once it is tapped.
+		boolean grown(@NonNull RunningPasses.Row row) {
+			return shown != null ? row.file().equals(shown)
+					: tapped && row.output();
 		}
 
 		// The newest build's first error in file, else its first
@@ -331,6 +359,9 @@ public final class PassesSheet {
 	private final View restart;
 	private final TextView frame;
 	private final Chip[] qualities;
+	// The render size at the quality chosen.
+	private final View renderLine;
+	private final TextView renderText;
 	private final Chip limit;
 	private final Button notRunning;
 	private final float[] qualityValues;
@@ -493,6 +524,8 @@ public final class PassesSheet {
 		// reader, not a second one for the chip's close icon.
 		ViewCompat.setAccessibilityDelegate(limit, null);
 
+		renderLine = sheet.findViewById(R.id.passes_render);
+		renderText = sheet.findViewById(R.id.passes_render_size);
 		var names = activity.getResources().getStringArray(R.array.quality_names);
 		var values = activity.getResources().getStringArray(R.array.quality_values);
 		qualities = new Chip[names.length];
@@ -618,7 +651,7 @@ public final class PassesSheet {
 	private void open() {
 		files.opening();
 		place();
-		set(state.withOpen(true).withPasses(view.passes())
+		set(state.withOpen(true).withTapped(false).withPasses(view.passes())
 				.withQuality(view.getQuality())
 				.withLimit(view.getFrameRateLimit()));
 	}
@@ -677,7 +710,14 @@ public final class PassesSheet {
 	public void show(@Nullable ProjectPath file) {
 		view.showPass(file);
 		fit(null);
-		set(state.withShown(file));
+		set(state.withShown(file).withTapped(false));
+	}
+
+	// A tap on a row: its pass is shown, and the row grows, the
+	// output's too.
+	private void tap(@Nullable ProjectPath file) {
+		show(file);
+		set(state.withTapped(true));
 	}
 
 	// Map the pass shown from range of facts to black and white, or not
@@ -948,6 +988,9 @@ public final class PassesSheet {
 		for (int i = 0; i < qualities.length; ++i) {
 			qualities[i].setChecked(qualityValues[i] == state.quality);
 		}
+		if (state.quality != was.quality || state.open && !was.open) {
+			renderRenderSize();
+		}
 		// Nothing runs because the build failed: say so, with the way
 		// to its errors.
 		int errors = runs ? 0 : state.errors();
@@ -988,9 +1031,11 @@ public final class PassesSheet {
 			read = !reads.equals(alsoFiles);
 			alsoFiles = reads;
 		}
-		boolean selected = !Objects.equals(state.shown, seen.shown);
+		boolean moved = !Objects.equals(state.shown, seen.shown);
+		boolean selected = moved || state.tapped != seen.tapped;
 		boolean built = read || !state.passes.sameGraph(seen.passes) ||
-				(selected && collapsed);
+				(moved && collapsed) ||
+				lists(state.passes, false) != lists(seen.passes, false);
 		if (built) {
 			renderRows();
 			renderFacts();
@@ -1025,11 +1070,38 @@ public final class PassesSheet {
 		}
 	}
 
+	// Whether the rows are listed: more than one, or one that reads more
+	// than itself or has a size of its own.
+	private static boolean lists(@NonNull RunningPasses passes,
+			boolean reads) {
+		var rows = passes.rows();
+		return rows.size() > 1 || rows.size() == 1 &&
+				(reads || rows.get(0).sizeLine().sized());
+	}
+
+	// "Quality 1080 × 2424": the render size the passes' sizes are
+	// shares of.
+	private void renderRenderSize() {
+		var size = renderSize();
+		renderText.setText(activity.getString(R.string.passes_size, size.width(),
+				size.height()));
+		renderLine.setContentDescription(activity.getString(
+				R.string.passes_quality_spoken, size.width(), size.height()));
+	}
+
+	// The picture at the quality chosen, as the engine sizes it.
+	@NonNull
+	private RenderPlan.Size renderSize() {
+		View picture = activity.findViewById(R.id.preview);
+		return RenderPlan.Size.project(Math.max(1, picture.getWidth()),
+				Math.max(1, picture.getHeight()), state.quality,
+				Integer.MAX_VALUE).value();
+	}
+
 	// The rows of what draws, and the rail beside them.
 	private void renderRows() {
 		var rows = state.passes.rows();
-		boolean listed = rows.size() > 1 ||
-				!rows.isEmpty() && !alsoFiles.isEmpty();
+		boolean listed = lists(state.passes, !alsoFiles.isEmpty());
 		divider.setVisibility(listed ? View.VISIBLE : View.GONE);
 		scroll.setVisibility(listed ? View.VISIBLE : View.GONE);
 		list.removeAllViews();
@@ -1076,7 +1148,7 @@ public final class PassesSheet {
 			}
 			if (row.drawn()) {
 				var tapped = row.output() ? null : file;
-				view.setOnClickListener(v -> show(tapped));
+				view.setOnClickListener(v -> tap(tapped));
 			}
 			badged |= rail.badge(r);
 			list.addView(view);
@@ -1298,40 +1370,32 @@ public final class PassesSheet {
 		}
 	}
 
-	// What is worth saying of each pass, from its facts: a second line
-	// only when it says something; the pass shown grows by its facts
-	// and its actions.
+	// What is said of each pass, from its facts: its size on the second
+	// line unless something is worth more; the pass grown has its facts
+	// and its actions too.
 	private void renderFacts() {
 		var rows = state.passes.rows();
 		if (list.getChildCount() != rows.size()) {
 			return;
 		}
-		int width = 0;
-		int height = 0;
-		for (var row : rows) {
-			var facts = state.facts.get(row.file());
-			if (row.output() && facts != null) {
-				width = facts.width();
-				height = facts.height();
-			}
-		}
+		boolean writable = files.canResize();
 		for (int r = 0; r < rows.size(); ++r) {
 			var row = rows.get(r);
 			View view = list.getChildAt(r);
 			var facts = state.facts.get(row.file());
 			var problem = state.problem(row, facts);
-			String second;
+			String size = facts != null ? PassFactLine.size(facts, words) : null;
+			String more;
 			if (problem != null) {
-				second = problem.severity() == ProjectDiagnostic.Severity.ERROR
+				more = problem.severity() == ProjectDiagnostic.Severity.ERROR
 						? words.error(problem.line())
 						: words.warning(problem.line());
 			} else if (row.kind() == RunningPasses.Kind.FIRST_FRAME) {
-				second = activity.getString(R.string.passes_first_frame);
+				more = activity.getString(R.string.passes_first_frame);
 			} else {
-				second = facts != null
-						? PassFactLine.second(facts, width, height, words)
-						: null;
+				more = facts != null ? PassFactLine.second(facts, words) : null;
 			}
+			String second = more != null ? more : size;
 			TextView line = view.findViewById(R.id.pass_line);
 			line.setText(second);
 			line.setVisibility(second != null ? View.VISIBLE : View.GONE);
@@ -1348,9 +1412,10 @@ public final class PassesSheet {
 			} else {
 				line.setTextColor(activity.getColorStateList(R.color.pass_line));
 			}
-			boolean grown = row.file().equals(state.shown);
+			boolean grown = state.grown(row);
 			String shown = grown && facts != null
-					? PassFactLine.shown(facts, state.paused, words)
+					? PassFactLine.shown(facts, state.paused,
+					more != null ? size : null, words)
 					: null;
 			TextView factsLine = view.findViewById(R.id.pass_facts);
 			factsLine.setText(shown);
@@ -1368,9 +1433,8 @@ public final class PassesSheet {
 				close();
 				files.open(file, error ? at : 0);
 			});
-			View size = view.findViewById(R.id.pass_size);
-			size.setVisibility(error ? View.GONE : View.VISIBLE);
-			size.setOnClickListener(v -> openSizeLine(row.sizeLine()));
+			renderSizeChip(view.findViewById(R.id.pass_size), row,
+					size, !error && writable);
 			boolean fitted = state.fit != null && state.fit.file().equals(file);
 			Chip fit = view.findViewById(R.id.pass_fit);
 			fit.setVisibility(!error && (fitted ||
@@ -1383,12 +1447,90 @@ public final class PassesSheet {
 		}
 	}
 
+	// "Size 1/4", or "Fixed size", with the menu of the sizes; not
+	// offered where the file cannot be changed or has an error.
+	private void renderSizeChip(@NonNull Chip chip,
+			@NonNull RunningPasses.Row row, @Nullable String pixels,
+			boolean offered) {
+		chip.setVisibility(offered ? View.VISIBLE : View.GONE);
+		var line = row.sizeLine();
+		String name = line.fixed()
+				? activity.getString(R.string.passes_size_fixed)
+				: activity.getString(R.string.passes_size_chip,
+				PassFactLine.scale(line.scale()));
+		chip.setText(name);
+		chip.setContentDescription(pixels != null
+				? activity.getString(R.string.passes_size_chip_spoken,
+				PassFactLine.scale(line.scale()),
+				state.facts.get(row.file()).width(),
+				state.facts.get(row.file()).height())
+				: name);
+		chip.setOnClickListener(v -> chooseSize(chip, row));
+		chip.setOnCloseIconClickListener(v -> chooseSize(chip, row));
+		// The arrow opens what the chip opens: one stop for a screen reader.
+		ViewCompat.setAccessibilityDelegate(chip, null);
+	}
+
 	// Go to the line that sets the size of a pass, or where one would
 	// go when it has none. The completion of the directive lines offers
 	// the scales 1, 0.5, 0.25 and 0.125 in that line's value.
 	private void openSizeLine(@NonNull RunningPasses.SizeLine line) {
 		close();
 		files.open(line.file(), line.line());
+	}
+
+	// The sizes of a pass in a menu at its chip, each with the pixels it
+	// makes: its own first when it is none of them. A choice writes the
+	// line and the sheet stays; Other goes to the line, where any
+	// number or a fixed size is written.
+	private void chooseSize(@NonNull View anchor,
+			@NonNull RunningPasses.Row row) {
+		var line = row.sizeLine();
+		var render = renderSize();
+		var menu = new PopupMenu(activity, anchor);
+		var items = menu.getMenu();
+		var scales = new ArrayList<Double>();
+		if (line.fixed()) {
+			scales.add(null);
+		} else if (!PassFactLine.offers(line.scale())) {
+			scales.add(line.scale());
+		}
+		for (double offered : PassFactLine.SCALES) {
+			scales.add(offered);
+		}
+		int current = 0;
+		for (int i = 0; i < scales.size(); ++i) {
+			Double scale = scales.get(i);
+			boolean is = scale == null || !line.fixed() &&
+					scale == line.scale();
+			current = is ? i : current;
+			var size = scale == null
+					? new RenderPlan.Size(line.width(), line.height())
+					: new RenderPlan.Target(scale, 0, 0, null, null,
+							row.file(), 0).size(render, Integer.MAX_VALUE)
+					.value();
+			items.add(1, i, i, scale == null
+					? activity.getString(R.string.passes_size,
+					size.width(), size.height())
+					: activity.getString(R.string.passes_size_choice,
+					PassFactLine.scale(scale), size.width(), size.height()))
+					.setChecked(is);
+		}
+		items.setGroupCheckable(1, true, true);
+		items.add(Menu.NONE, scales.size(), scales.size(),
+				R.string.passes_size_other);
+		int was = current;
+		menu.setOnMenuItemClickListener(item -> {
+			int chosen = item.getItemId();
+			if (chosen == scales.size()) {
+				openSizeLine(line);
+			} else if (chosen != was) {
+				files.resize(row.file(), scales.get(chosen),
+						() -> openSizeLine(line));
+			}
+			return true;
+		});
+		menu.show();
 	}
 
 	// A row as it is read out: its file, what it says, what it reads,

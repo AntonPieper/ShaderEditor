@@ -3,6 +3,8 @@ package de.markusfisch.android.shadereditor.widget;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.Locale;
 
 import de.markusfisch.android.shadereditor.opengl.PassFacts;
@@ -11,9 +13,9 @@ import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 
 /**
  * What the passes sheet says of a pass, as facts, never as verdicts: a
- * second line only when it says something, and for the pass shown a
- * line of what is worth knowing about it. A pass that is black on
- * purpose reads like any other.
+ * second line, its size unless something else is worth more, and for
+ * the pass grown a line of what else is worth knowing about it. A pass
+ * that is black on purpose reads like any other.
  */
 final class PassFactLine {
 	/** The words, in the language of the screen. */
@@ -41,13 +43,12 @@ final class PassFactLine {
 	}
 
 	/**
-	 * The second line of a row, null when nothing is worth saying: the
-	 * build's error, else its warning, else NaN, else values outside
-	 * 0..1, else one value everywhere, else a size not the screen's.
+	 * What is worth more than the size on the second line of a row,
+	 * null when nothing: the build's error, else its warning, else NaN,
+	 * else values outside 0..1, else one value everywhere.
 	 */
 	@Nullable
-	static String second(@NonNull PassFacts facts, int screenWidth,
-			int screenHeight, @NonNull Words words) {
+	static String second(@NonNull PassFacts facts, @NonNull Words words) {
 		var problem = problem(facts);
 		if (problem != null) {
 			return problem.severity() == ProjectDiagnostic.Severity.ERROR
@@ -64,21 +65,48 @@ final class PassFactLine {
 				values.append(i > 0 ? ", " : "").append(number(same[i]));
 			}
 			return words.everyPixel(values.toString());
-		} else if (facts.width() > 0 && (facts.width() != screenWidth ||
-				facts.height() != screenHeight)) {
-			return words.size(facts.width(), facts.height());
 		}
 		return null;
 	}
 
+	/** The shares of the render size a pass's menu offers. */
+	static final double[] SCALES = {1, .5, .25, .125};
+
+	static boolean offers(double scale) {
+		for (double offered : SCALES) {
+			if (scale == offered) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** A scale as it is read: 1/4 for one the menu offers, else its decimal. */
+	@NonNull
+	static String scale(double scale) {
+		if (offers(scale)) {
+			return "1/" + Math.round(1 / scale);
+		}
+		return BigDecimal.valueOf(scale).stripTrailingZeros().toPlainString();
+	}
+
+	/** The pixels of the pass's picture, null before it is known. */
+	@Nullable
+	static String size(@NonNull PassFacts facts, @NonNull Words words) {
+		return facts.width() > 0
+				? words.size(facts.width(), facts.height())
+				: null;
+	}
+
 	/**
-	 * The facts line of the pass shown: its format when it is not the
-	 * usual one, and how long it has not changed while the picture
-	 * runs; null when there is none.
+	 * The facts line of the pass grown: size, when the second line says
+	 * something else, its format when it is not the usual one, and how
+	 * long it has not changed while the picture runs; null when there
+	 * is none.
 	 */
 	@Nullable
 	static String shown(@NonNull PassFacts facts, boolean paused,
-			@NonNull Words words) {
+			@Nullable String size, @NonNull Words words) {
 		// rgba8 is the normal case and says nothing.
 		String format = facts.format() != null &&
 				facts.format() != HostDirective.Format.RGBA8
@@ -87,10 +115,13 @@ final class PassFactLine {
 		String unchanged = !paused && facts.unchanged() >= UNCHANGED_NANOS
 				? words.unchanged(facts.unchanged() / 1_000_000_000L)
 				: null;
-		if (format == null) {
-			return unchanged;
+		var parts = new ArrayList<String>();
+		for (String part : new String[]{size, format, unchanged}) {
+			if (part != null) {
+				parts.add(part);
+			}
 		}
-		return unchanged != null ? format + " · " + unchanged : format;
+		return parts.isEmpty() ? null : String.join(" · ", parts);
 	}
 
 	/** The build's first error in the pass's file, else its first warning. */

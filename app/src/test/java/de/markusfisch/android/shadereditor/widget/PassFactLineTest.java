@@ -58,14 +58,13 @@ public class PassFactLineTest {
 		var facts = facts(new float[]{0, 0, 0, 1}, null, null, false,
 				1080, 2340);
 		assertEquals("every pixel 0, 0, 0, 1",
-				PassFactLine.second(facts, 1080, 2340, WORDS));
+				PassFactLine.second(facts, WORDS));
 	}
 
 	@Test
 	public void nothingWorthSayingIsNoLine() {
 		assertNull(PassFactLine.second(facts(null, new float[]{0, 0, 0, 0},
-				new float[]{1, .5f, 1, 1}, false, 1080, 2340), 1080, 2340,
-				WORDS));
+				new float[]{1, .5f, 1, 1}, false, 1080, 2340), WORDS));
 	}
 
 	@Test
@@ -73,11 +72,11 @@ public class PassFactLineTest {
 		var facts = facts(null, new float[]{1.8f, 2, 3, 1},
 				new float[]{14.2f, 9, 3, 1}, false, 540, 1170);
 		assertEquals("values 1.80 to 14.2",
-				PassFactLine.second(facts, 1080, 2340, WORDS));
+				PassFactLine.second(facts, WORDS));
 		var negative = facts(null, new float[]{-.6f, 0, 0, 1},
 				new float[]{1, 1, 1, 1}, false, 1080, 2340);
 		assertEquals("values −0.60 to 1",
-				PassFactLine.second(negative, 1080, 2340, WORDS));
+				PassFactLine.second(negative, WORDS));
 	}
 
 	@Test
@@ -89,18 +88,26 @@ public class PassFactLineTest {
 		var facts = new PassFacts(FILE, true, List.of(warning, error), 1, 1,
 				null, 96, null, null, null, true, 0);
 		assertEquals("error in line 14",
-				PassFactLine.second(facts, 1, 1, WORDS));
+				PassFactLine.second(facts, WORDS));
 		var nan = facts(null, new float[]{0, 0, 0, 0},
 				new float[]{1, 1, 1, 1}, true, 1, 1);
-		assertEquals("NaN or infinity", PassFactLine.second(nan, 1, 1, WORDS));
+		assertEquals("NaN or infinity", PassFactLine.second(nan, WORDS));
 	}
 
 	@Test
-	public void aSizeIsSaidOnlyWhenItIsNotTheScreens() {
-		var facts = facts(null, null, null, false, 540, 1170);
-		assertEquals("540 × 1170",
-				PassFactLine.second(facts, 1080, 2340, WORDS));
-		assertNull(PassFactLine.second(facts, 540, 1170, WORDS));
+	public void theSizeIsSaidOnceAndNeverBeforeItIsKnown() {
+		var facts = facts(null, null, null, false, 1080, 2340);
+		assertEquals("1080 × 2340", PassFactLine.size(facts, WORDS));
+		assertNull(PassFactLine.second(facts, WORDS));
+		assertNull(PassFactLine.size(facts(null, null, null, false, 0, 0),
+				WORDS));
+		// Under another line it goes first on the grown row's own.
+		assertEquals("1080 × 2340", PassFactLine.shown(facts, false,
+				"1080 × 2340", WORDS));
+		assertEquals("1080 × 2340 · rgba16f", PassFactLine.shown(
+				new PassFacts(FILE, true, List.of(), 1080, 2340,
+						HostDirective.Format.RGBA16F, 32, null, null, null,
+						false, 0), false, "1080 × 2340", WORDS));
 	}
 
 	@Test
@@ -109,16 +116,25 @@ public class PassFactLineTest {
 				HostDirective.Format.RGBA16F, 32, null, null, null, false,
 				12_400_000_000L);
 		assertEquals("rgba16f · unchanged for 12 s",
-				PassFactLine.shown(facts, false, WORDS));
+				PassFactLine.shown(facts, false, null, WORDS));
 		// Paused, everything stands.
-		assertEquals("rgba16f", PassFactLine.shown(facts, true, WORDS));
+		assertEquals("rgba16f", PassFactLine.shown(facts, true, null, WORDS));
 	}
 
 	@Test
 	public void theUsualFormatIsNotSaid() {
 		var facts = new PassFacts(FILE, true, List.of(), 1, 1,
 				HostDirective.Format.RGBA8, 96, null, null, null, false, 0);
-		assertNull(PassFactLine.shown(facts, false, WORDS));
+		assertNull(PassFactLine.shown(facts, false, null, WORDS));
+	}
+
+	@Test
+	public void aScaleReadsAsAFractionWhereTheMenuOffersOne() {
+		assertEquals("1/1", PassFactLine.scale(1));
+		assertEquals("1/4", PassFactLine.scale(.25));
+		assertEquals("1/8", PassFactLine.scale(.125));
+		assertEquals("0.3", PassFactLine.scale(.3));
+		assertEquals("0.03125", PassFactLine.scale(.03125));
 	}
 
 	@Test
