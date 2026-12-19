@@ -664,7 +664,7 @@ The library's root ends with a section **Not moved (N)**, only while there are a
 
 The sheet's name check (`Naming`) refuses at the library's root the names `textures` and `presets` for a folder or a file without an ending, which the library keeps for itself, so it never suggests them.
 
-Code pasted into a shader of the library's root that defines `mainImage` and no `main` is converted from ShaderToy's form, as in a shader of the database, in one replace that Undo takes back (UX 8).
+Code pasted into a shader of the library's root that defines `mainImage` and no `main` is converted from ShaderToy's form, as in a shader of the database, in one replace that Undo takes back (UX 8). In any other file that has `mainImage` and no `main` and cannot run, nothing is converted by itself; its error row offers **Convert from Shadertoy** for that file.
 
 ### 11.4 Start
 

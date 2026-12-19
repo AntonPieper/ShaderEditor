@@ -95,8 +95,11 @@ final class PassGraph {
 		} else if (graph.entry.source == null) {
 			graph.error(entry, 0, about(entry, graph.entry.problem));
 		} else if (!graph.entry.entryPoint) {
-			graph.error(entry, 0, "defines no " +
-					graph.entry.language.entryPoint() + ", so it cannot run");
+			int line = graph.entry.source.shaderToyLine();
+			graph.error(entry, line, line > 0
+					? ProjectDiagnostic.SHADERTOY_FORM
+					: "defines no " + graph.entry.language.entryPoint() +
+					", so it cannot run");
 		}
 		graph.validate();
 		return graph;
@@ -201,6 +204,11 @@ final class PassGraph {
 			error(from, line, source + " defines no " +
 					producer.language.entryPoint() + ", so it cannot " +
 					"be an input; include it instead");
+			// Shown in the pass itself, where the offer to convert is.
+			if (producer.source.shaderToyLine() > 0) {
+				error(source, producer.source.shaderToyLine(),
+						ProjectDiagnostic.SHADERTOY_FORM);
+			}
 		}
 		return producer;
 	}

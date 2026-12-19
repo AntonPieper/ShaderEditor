@@ -14,6 +14,8 @@ final class Glsl {
 	static final String ENTRY_POINT = "main";
 
 	private static final Pattern MAIN = Pattern.compile("\\bmain\\b");
+	private static final Pattern MAIN_IMAGE = Pattern.compile(
+			"\\bvoid\\s+mainImage\\s*\\(");
 
 	private Glsl() {
 	}
@@ -36,7 +38,22 @@ final class Glsl {
 				directives.sourceMap(), assembly.versionLine(),
 				directives.inputs(), directives.target(),
 				directives.references(), directives.diagnostics(),
-				assembly.unread(), main);
+				assembly.unread(), main,
+				main ? 0 : mainImageLine(code, directives.sourceMap(), file));
+	}
+
+	// Where file itself defines mainImage, not an include of it.
+	private static int mainImageLine(List<String> code, SourceMap map,
+			ProjectPath file) {
+		for (int i = 0; i < code.size(); ++i) {
+			SourceLocation at = map.locate(i + 1);
+			if (at != null && file.equals(at.file()) &&
+					at.includedFrom() == null &&
+					MAIN_IMAGE.matcher(code.get(i)).find()) {
+				return at.line();
+			}
+		}
+		return 0;
 	}
 
 	static String declaration(TextureKind kind, String name) {

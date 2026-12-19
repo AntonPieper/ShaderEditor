@@ -13,6 +13,9 @@ public record ProjectDiagnostic(
 		ProjectPath file,
 		int line,
 		String raw) {
+	/** The error of a file that is Shadertoy's form: mainImage, no main. */
+	public static final String SHADERTOY_FORM =
+			"Shadertoy's form: this defines mainImage, not main";
 	private static final String MISSING_SEMICOLON = "';' is missing after '";
 
 	public enum Severity {

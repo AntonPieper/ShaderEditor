@@ -62,14 +62,31 @@ public final class ShaderToySource {
 			}
 		}
 		if (converted != null) {
-			document.beginBatch();
-			document.replace(0, document.text().length(),
-					Text.of(converted));
-			document.select(0, 0);
-			document.endBatch();
+			replace(document, converted);
 		}
 		inserted.clear();
 		return converted;
+	}
+
+	/**
+	 * Converts {@code document} as it is, whatever was put in, as one
+	 * step of undo.
+	 *
+	 * @return False if it needs no conversion.
+	 */
+	public static boolean convert(@NonNull Document document) {
+		String converted = convert(document.text().toString());
+		if (converted != null) {
+			replace(document, converted);
+		}
+		return converted != null;
+	}
+
+	private static void replace(Document document, String converted) {
+		document.beginBatch();
+		document.replace(0, document.text().length(), Text.of(converted));
+		document.select(0, 0);
+		document.endBatch();
 	}
 
 	/**
@@ -84,7 +101,7 @@ public final class ShaderToySource {
 	/**
 	 * @return True if {@code src} defines mainImage() but no main().
 	 */
-	static boolean needsConversion(CharSequence src) {
+	public static boolean needsConversion(CharSequence src) {
 		return PATTERN_SHADER_TOY.matcher(src).find() &&
 				!PATTERN_MAIN.matcher(src).find();
 	}

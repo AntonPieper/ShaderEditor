@@ -269,7 +269,8 @@ final class CodeViewSourceEditor implements SourceEditor {
 			public Document document() {
 				return document;
 			}
-		}, new SemicolonFix(docs));
+		}, new ShaderToyFix(view.getContext(), () -> document,
+				new SemicolonFix(docs)));
 		if (projectMode) {
 			WordUses.Host host = new WordUses.Host() {
 				@Nullable
