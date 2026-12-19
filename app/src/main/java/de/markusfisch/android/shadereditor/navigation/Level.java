@@ -41,6 +41,16 @@ public record Level(String name, Level up) {
 		return level;
 	}
 
+	/**
+	 * The folder at path of the folder opened before with key, its root
+	 * when path is null or empty.
+	 */
+	public static Level folder(String key, String path) {
+		return path == null || path.isEmpty()
+				? root(key)
+				: of(FOLDER + key + "/" + path);
+	}
+
 	/** The folder child in this folder. */
 	public Level enter(String child) {
 		return new Level(name + "/" + child, this);

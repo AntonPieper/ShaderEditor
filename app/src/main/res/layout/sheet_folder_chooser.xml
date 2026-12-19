@@ -1,0 +1,84 @@
+<!-- The drawer's list in a sheet, to choose a folder to create in. -->
+<LinearLayout
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto"
+	android:layout_width="match_parent"
+	android:layout_height="match_parent"
+	android:orientation="vertical">
+
+	<com.google.android.material.bottomsheet.BottomSheetDragHandleView
+		android:layout_width="match_parent"
+		android:layout_height="24dp" />
+
+	<LinearLayout
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:gravity="center_vertical"
+		android:minHeight="?attr/actionBarSize"
+		android:orientation="horizontal"
+		android:paddingHorizontal="4dp">
+
+		<ImageButton
+			android:id="@+id/chooser_close"
+			android:layout_width="@dimen/se_tap_target"
+			android:layout_height="@dimen/se_tap_target"
+			android:background="?attr/selectableItemBackgroundBorderless"
+			android:contentDescription="@android:string/cancel"
+			android:src="@drawable/ic_close"
+			app:tint="?attr/colorOnSurface" />
+
+		<include layout="@layout/navigation_path" />
+	</LinearLayout>
+
+	<View
+		android:layout_width="match_parent"
+		android:layout_height="@dimen/se_hairline"
+		android:background="?attr/colorOutlineVariant" />
+
+	<include layout="@layout/navigation_lists" />
+
+	<!-- The hairline on top goes with the bar, as in the drawer -->
+	<LinearLayout
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:background="@drawable/navigation_bar"
+		android:gravity="center_vertical"
+		android:minHeight="@dimen/navigation_bar_height"
+		android:orientation="vertical"
+		android:paddingHorizontal="@dimen/navigation_bar_padding">
+
+		<!-- Why the folder cannot be used; said when it comes -->
+		<TextView
+			android:id="@+id/chooser_refused"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:accessibilityLiveRegion="polite"
+			android:paddingHorizontal="4dp"
+			android:paddingTop="8dp"
+			android:text="@string/nav_cannot_change_folder"
+			android:textAppearance="?attr/textAppearanceBodyMedium"
+			android:textColor="?attr/colorOnSurfaceVariant"
+			android:visibility="gone" />
+
+		<LinearLayout
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:gravity="end"
+			android:orientation="horizontal">
+
+			<Button
+				android:id="@+id/chooser_cancel"
+				style="?attr/borderlessButtonStyle"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:text="@android:string/cancel" />
+
+			<Button
+				android:id="@+id/chooser_use"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:layout_marginStart="8dp"
+				android:text="@string/nav_use_folder" />
+		</LinearLayout>
+	</LinearLayout>
+</LinearLayout>

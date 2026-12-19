@@ -64,6 +64,7 @@ import de.markusfisch.android.shadereditor.adapter.NavigationAdapter;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.fragment.LibraryBackup;
+import de.markusfisch.android.shadereditor.navigation.Crumb;
 import de.markusfisch.android.shadereditor.navigation.Face;
 import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Level;
@@ -114,6 +115,9 @@ public class NavigationDrawer implements ShaderList {
 	}
 
 	private static final String STATE = "navigation_drawer";
+	private static final String NEW = "new";
+	private static final String NEW_IN = "new_in";
+	private static final String CHOOSER = "chooser";
 
 	private final AppCompatActivity activity;
 	private final DrawerLayout drawerLayout;
@@ -168,6 +172,9 @@ public class NavigationDrawer implements ShaderList {
 	private boolean newShaderAsked;
 	@Nullable
 	private NewSheet sheet;
+	// Over the New sheet, while another folder is chosen for it.
+	@Nullable
+	private FolderChooser chooser;
 	private final ImageSheets imageSheets;
 
 	public NavigationDrawer(@NonNull AppCompatActivity activity,
@@ -225,10 +232,9 @@ public class NavigationDrawer implements ShaderList {
 
 					@Override
 					public void showNew(@NonNull String key,
-							@NonNull ProjectPath folder,
-							@NonNull String where) {
-						NavigationDrawer.this.showNew(key, folder, where,
-								NewSheet.Kind.EMPTY);
+							@NonNull ProjectPath folder) {
+						NavigationDrawer.this.showNew(Level.folder(key,
+								folder.toString()), NewSheet.Kind.EMPTY);
 					}
 
 					@Override
@@ -259,7 +265,7 @@ public class NavigationDrawer implements ShaderList {
 					public void onFolder(@NonNull String key,
 							@NonNull ProjectPath path) {
 						reread(key, path);
-						browser.go(Item.Place.file(key, path + "/-").level());
+						browser.go(Level.folder(key, path.toString()));
 						drawerLayout.openDrawer(drawer);
 					}
 
@@ -396,6 +402,7 @@ public class NavigationDrawer implements ShaderList {
 				() -> {
 					Bundle bundle = new Bundle();
 					browser.save(bundle);
+					saveNew(bundle);
 					return bundle;
 				});
 		// The level is listed at once: a drawer left open over a
@@ -410,6 +417,9 @@ public class NavigationDrawer implements ShaderList {
 			}
 		});
 		loadRecent();
+		if (state != null && state.getBundle(NEW) != null) {
+			restoreNew(state);
+		}
 	}
 
 	/** Opens the drawer on the examples' folder. */
@@ -434,6 +444,9 @@ public class NavigationDrawer implements ShaderList {
 	public void setLibrary(@NonNull String key) {
 		libraryKey = key;
 		browser.setLibrary(key);
+		if (chooser != null) {
+			chooser.browser().setLibrary(key);
+		}
 		// The screen can show a file by now.
 		newFile.resume();
 		loadRecent();
@@ -559,8 +572,7 @@ public class NavigationDrawer implements ShaderList {
 			return;
 		}
 		newShaderAsked = false;
-		showNew(libraryKey, null, activity.getString(R.string.nav_shaders),
-				NewSheet.Kind.SHADER);
+		showNew(Level.root(libraryKey), NewSheet.Kind.SHADER);
 	}
 
 	/**
@@ -578,18 +590,7 @@ public class NavigationDrawer implements ShaderList {
 			showNewShader();
 			return;
 		}
-		String folder = in.path();
-		Recent known = storageRoot.find(key);
-		String where = known != null
-				? known.name()
-				: key.equals(projects.storageKey())
-				? UserFilesProvider.TITLE
-				: "";
-		showNew(key, folder != null ? ProjectPath.parse(folder).value() : null,
-				folder != null
-						? where + " / " + folder.replace("/", " / ")
-						: where,
-				NewSheet.Kind.SHADER);
+		showNew(in, NewSheet.Kind.SHADER);
 	}
 
 	/**
@@ -634,6 +635,9 @@ public class NavigationDrawer implements ShaderList {
 
 	@Override
 	public void destroy() {
+		if (chooser != null) {
+			chooser.dismiss();
+		}
 		if (sheet != null) {
 			sheet.dismiss();
 		}
@@ -779,6 +783,13 @@ public class NavigationDrawer implements ShaderList {
 					if (browser.isTop()) {
 						browser.refresh();
 					}
+					if (chooser != null && chooser.browser().isTop()) {
+						chooser.browser().refresh();
+					}
+					if (sheet != null) {
+						// The names of the places are known by now.
+						setLocation();
+					}
 				});
 			});
 		} catch (RejectedExecutionException e) {
@@ -853,6 +864,11 @@ public class NavigationDrawer implements ShaderList {
 
 	// The picker starts where what is chosen again was, if it can.
 	private void pick(boolean folder, @Nullable Uri was) {
+		pick(folder ? pickFolder : pickFile, folder, was);
+	}
+
+	private void pick(@NonNull ActivityResultLauncher<Intent> launcher,
+			boolean folder, @Nullable Uri was) {
 		Intent intent = new Intent(folder
 				? Intent.ACTION_OPEN_DOCUMENT_TREE
 				: Intent.ACTION_OPEN_DOCUMENT)
@@ -869,9 +885,13 @@ public class NavigationDrawer implements ShaderList {
 					: was);
 		}
 		try {
-			(folder ? pickFolder : pickFile).launch(intent);
+			launcher.launch(intent);
 		} catch (ActivityNotFoundException e) {
-			Message.show(activity, R.string.nav_cannot_pick);
+			if (chooser != null) {
+				chooser.tell(R.string.nav_cannot_pick);
+			} else {
+				Message.show(activity, R.string.nav_cannot_pick);
+			}
 		}
 	}
 
@@ -912,10 +932,9 @@ public class NavigationDrawer implements ShaderList {
 		browser.source(opened.id()).adopt(opened.project(), opened.problem(),
 				!tree && part == null);
 		loadRecent();
-		Level to = part == null || part.isEmpty()
-				? Level.root(opened.id())
-				: Item.Place.file(opened.id(), tree ? part + "/-" : part)
-						.level();
+		Level to = tree || part == null || part.isEmpty()
+				? Level.folder(opened.id(), part)
+				: Item.Place.file(opened.id(), part).level();
 		browser.go(to);
 		drawerLayout.openDrawer(drawer);
 		if (part != null && !browser.isTop()) {
@@ -1011,6 +1030,9 @@ public class NavigationDrawer implements ShaderList {
 			storageRoot.setWaiting(new Notice(Notice.Kind.FAILED,
 					"its session cannot be kept"));
 			browser.setStorage(key);
+			if (chooser != null) {
+				chooser.browser().setStorage(key);
+			}
 		});
 	}
 
@@ -1076,26 +1098,85 @@ public class NavigationDrawer implements ShaderList {
 	// A file or folder in the folder shown; a shader in the library where
 	// nothing can be made.
 	private void showNew() {
-		Listing listing = browser.listing();
-		if (listing.readOnly()) {
+		if (browser.listing().readOnly()) {
 			showNewShader();
-			return;
+		} else {
+			showNew(browser.level(), NewSheet.Kind.SHADER);
 		}
-		Level level = browser.level();
-		String path = level.path();
-		showNew(level.key(), path != null
-						? ProjectPath.parse(path).value()
-						: null,
-				listing.title(), NewSheet.Kind.SHADER);
 	}
 
-	private void showNew(@NonNull String key, @Nullable ProjectPath in,
-			@NonNull String where, @NonNull NewSheet.Kind kind) {
+	private void showNew(@NonNull Level in, @NonNull NewSheet.Kind kind) {
 		if (sheet != null) {
 			sheet.dismiss();
 		}
 		sheet = newSheet(kind);
-		newFile.show(sheet, key, in, where);
+		createIn(in);
+	}
+
+	// The sheet creates in the folder of level from now on.
+	private void createIn(@NonNull Level level) {
+		newFile.show(sheet, browser.at(level));
+		setLocation();
+	}
+
+	private void setLocation() {
+		sheet.setLocation(Crumb.names(browser.path(newFile.level())));
+	}
+
+	private void saveNew(@NonNull Bundle state) {
+		Bundle made = sheet != null ? sheet.save(chooser != null) : null;
+		if (made == null) {
+			return;
+		}
+		state.putBundle(NEW, made);
+		state.putString(NEW_IN, newFile.level().name());
+		if (chooser != null) {
+			Bundle chosen = new Bundle();
+			chooser.browser().save(chosen);
+			state.putBundle(CHOOSER, chosen);
+		}
+	}
+
+	// As it was before a rotation, and what is chosen over it.
+	private void restoreNew(@NonNull Bundle state) {
+		sheet = newSheet(NewSheet.Kind.SHADER);
+		sheet.restore(state.getBundle(NEW));
+		createIn(Level.of(state.getString(NEW_IN)));
+		if (state.getBundle(CHOOSER) != null) {
+			choose(state.getBundle(CHOOSER));
+		}
+	}
+
+	// Another folder to create in, from the drawer's own list.
+	private void choose(@Nullable Bundle state) {
+		chooser = new FolderChooser(activity, holds, listings, handler,
+				storageRoot, libraryRoot, newFile.level(), state,
+				new FolderChooser.Host() {
+					@Override
+					public void onUse(@NonNull Level level) {
+						createIn(level);
+					}
+
+					@Override
+					public void onElsewhere(@Nullable Uri was) {
+						pick(pickLocation, true, was);
+					}
+
+					@Override
+					public void onTop() {
+						loadRecent();
+					}
+
+					@Override
+					public void onRetryTop() {
+						openStorage();
+					}
+
+					@Override
+					public void onDismissed() {
+						chooser = null;
+					}
+				});
 	}
 
 	@NonNull
@@ -1111,15 +1192,7 @@ public class NavigationDrawer implements ShaderList {
 
 			@Override
 			public void onChangeLocation() {
-				try {
-					pickLocation.launch(new Intent(
-							Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(
-							Intent.FLAG_GRANT_READ_URI_PERMISSION |
-									Intent.FLAG_GRANT_WRITE_URI_PERMISSION |
-									Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION));
-				} catch (ActivityNotFoundException e) {
-					Message.show(activity, R.string.nav_cannot_pick);
-				}
+				choose(null);
 			}
 
 			@Override
@@ -1146,17 +1219,13 @@ public class NavigationDrawer implements ShaderList {
 			}
 			if (sheet != null && isActivityAlive() && opened.id() != null) {
 				// A folder of the app's own storage is where it is.
-				String part = opened.part();
-				String name = project != null ? project.name() : null;
-				newFile.show(sheet, opened.id(),
-						part != null && !part.isEmpty()
-								? ProjectPath.parse(part).value()
-								: null,
-						part != null
-								? partName(opened.id(), part)
-								: name != null ? name : "");
-			} else if (sheet != null) {
-				sheet.fail(activity.getString(R.string.nav_cannot_open_folder));
+				createIn(Level.folder(opened.id(), opened.part()));
+				storageRoot.setLost(opened.id(), false);
+				if (chooser != null) {
+					chooser.dismiss();
+				}
+			} else if (chooser != null && isActivityAlive()) {
+				chooser.tell(R.string.nav_cannot_open_folder);
 			}
 			// The sheet holds it now, if it takes it.
 			if (project != null) {
@@ -1253,7 +1322,7 @@ public class NavigationDrawer implements ShaderList {
 				remove(row.key(), row.name());
 			} else if (into != null && !into.equals(browser.level().key())) {
 				// The library's row acts in the library.
-				showNew(into, null, row.name(), NewSheet.Kind.EMPTY);
+				showNew(row.enters(), NewSheet.Kind.EMPTY);
 			} else {
 				source().act(row, action);
 			}

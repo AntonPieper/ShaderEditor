@@ -25,6 +25,8 @@ import java.util.stream.Collectors;
 
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
+import de.markusfisch.android.shadereditor.navigation.Item;
+import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.project.FileTexts.Callback;
 import de.markusfisch.android.shadereditor.project.ProjectSessions.Kind;
 import de.markusfisch.android.shadereditor.project.ProjectSessions.Locator;
@@ -384,6 +386,28 @@ public class LibraryGuardTest {
 		assertTrue(sessions.setShown(file, path("Shaders/a.frag")));
 		assertEquals(new Shown(file, path("Shaders/a.frag"), true),
 				Projects.lastShown(sessions, storage, own));
+	}
+
+	// A folder of the library reached through the storage's project, whose
+	// level is found by what would be in it, is the library's.
+	@Test
+	public void aFolderOfTheLibraryIsShownInTheLibrary() {
+		assertEquals(Level.root("library"), shownAt("Shaders", "library"));
+		assertEquals(Level.root("library").enter("Aurora").enter("lib"),
+				shownAt("Shaders/Aurora/lib", "library"));
+		for (String own : List.of("Shaders before redo", "drafts/Shaders")) {
+			assertEquals(Level.folder("storage", own),
+					shownAt(own, "library"));
+		}
+		// Of any other project, or while the library is not known.
+		assertEquals(Level.folder("storage", "Shaders"),
+				shownAt("Shaders", null));
+	}
+
+	private static Level shownAt(String folder, String library) {
+		Shown at = Projects.shown("storage", path(folder + "/-"), false,
+				library);
+		return Item.Place.file(at.id(), at.path().toString()).level();
 	}
 
 	@Test

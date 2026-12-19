@@ -231,7 +231,7 @@ public final class Projects {
 	}
 
 	// library: its session for a file of the storage's project, else null.
-	private static Shown shown(String id, ProjectPath path, boolean single,
+	static Shown shown(String id, ProjectPath path, boolean single,
 			String library) {
 		String folder = Library.FOLDER + "/";
 		return library != null && path.toString().startsWith(folder)

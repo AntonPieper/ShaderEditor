@@ -31,4 +31,18 @@ public record Crumb(String name, Level level) {
 		Collections.reverse(crumbs);
 		return crumbs;
 	}
+
+	/**
+	 * The names of the parts of a path, to say where something is; a
+	 * root whose name is not known yet is left out.
+	 */
+	public static List<String> names(List<Crumb> path) {
+		List<String> names = new ArrayList<>();
+		for (Crumb crumb : path) {
+			if (!crumb.name.isEmpty()) {
+				names.add(crumb.name);
+			}
+		}
+		return names;
+	}
 }

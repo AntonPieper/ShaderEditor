@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.adapter;
 
 import static androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_CLICK;
 
+import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.util.LruCache;
@@ -21,12 +22,15 @@ import androidx.core.widget.ImageViewCompat;
 import androidx.core.widget.TextViewCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.color.MaterialColors;
+
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Notice;
 import de.markusfisch.android.shadereditor.navigation.Row;
+import de.markusfisch.android.shadereditor.navigation.Tap;
 import de.markusfisch.android.shadereditor.widget.FileNameView;
 
 public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
@@ -367,6 +371,10 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			this.item = item;
 			Row row = item.row();
 			itemView.setSelected(item.selected());
+			// TalkBack says that a row that does nothing is disabled, and
+			// offers a long press only where there is a menu.
+			itemView.setEnabled(item.tap() != Tap.NOTHING);
+			itemView.setLongClickable(!row.actions().isEmpty());
 			// Two lines or a 40 dp tile: a picture or an empty frame.
 			Row.Picture face = row.picture();
 			boolean tile = face.png() != null || face.resource() != 0 ||
@@ -395,8 +403,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			TextViewCompat.setTextAppearance(name, item.selected()
 					? com.google.android.material.R.style.TextAppearance_Material3_TitleMedium
 					: com.google.android.material.R.style.TextAppearance_Material3_BodyLarge);
-			name.setTextColor(AppCompatResources.getColorStateList(
-					name.getContext(), R.color.navigation_row_text));
+			name.setTextColor(color(item, R.color.navigation_row_text));
 			// An image without a line of its own, such as its role in
 			// the running shader, says its format and size once read.
 			String size = row.picture().own() && images != null &&
@@ -406,11 +413,11 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			String line = size != null ? size : row.detail();
 			detail.setText(line);
 			detail.setVisibility(line == null ? View.GONE : View.VISIBLE);
-			// A file that cannot be opened is dimmed, its picture too.
-			float alpha = row.picture().dim() ? 0.38f : 1f;
-			name.setAlpha(alpha);
-			detail.setAlpha(alpha);
-			picture.setAlpha(alpha);
+			// What cannot be opened is dimmed, its picture and marks too.
+			ViewGroup parts = (ViewGroup) itemView;
+			for (int i = 0; i < parts.getChildCount(); ++i) {
+				parts.getChildAt(i).setAlpha(row.picture().dim() ? 0.38f : 1f);
+			}
 			unsaved.setVisibility(visibleIf(item, Row.Mark.UNSAVED));
 			outside.setVisibility(visibleIf(item, Row.Mark.CHANGED_OUTSIDE));
 			wallpaper.setVisibility(visibleIf(item, Row.Mark.WALLPAPER));
@@ -457,6 +464,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				case LIBRARY -> R.drawable.ic_grid_view;
 				case EXAMPLES -> R.drawable.ic_book_2;
 				case FOLDER -> R.drawable.ic_folder;
+				case ELSEWHERE -> R.drawable.ic_folder_open;
 				case IMAGE -> R.drawable.ic_image;
 				case CODE -> R.drawable.ic_code;
 				case SETTINGS -> R.drawable.ic_tune;
@@ -472,8 +480,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					? ImageView.ScaleType.CENTER
 					: ImageView.ScaleType.CENTER_CROP);
 			ImageViewCompat.setImageTintList(this.picture, isIcon
-					? AppCompatResources.getColorStateList(
-					itemView.getContext(), R.color.navigation_row_mark)
+					? color(item, R.color.navigation_row_mark)
 					: null);
 			if (bitmap != null) {
 				this.picture.setImageBitmap(bitmap);
@@ -482,6 +489,16 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			} else {
 				this.picture.setImageResource(icon);
 			}
+		}
+
+		// What starts something else stands out, as a button does.
+		private ColorStateList color(@NonNull Item item, int color) {
+			return item.tap() == Tap.ELSEWHERE
+					? MaterialColors.getColorStateList(itemView.getContext(),
+							androidx.appcompat.R.attr.colorPrimary,
+							ColorStateList.valueOf(0))
+					: AppCompatResources.getColorStateList(
+							itemView.getContext(), color);
 		}
 
 		@Nullable

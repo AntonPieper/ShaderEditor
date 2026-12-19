@@ -14,6 +14,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectParseResult;
@@ -116,17 +117,21 @@ final class NewFile {
 		return sheet != null;
 	}
 
-	/**
-	 * Show the sheet for folder of the folder opened before with key,
-	 * its root when null, where says where that is.
-	 */
-	void show(@NonNull NewSheet sheet, @NonNull String key,
-			@Nullable ProjectPath folder, @NonNull String where) {
+	/** The folder the sheet creates in, while it is open. */
+	@NonNull
+	Level level() {
+		return Level.folder(key, folder != null ? folder.toString() : null);
+	}
+
+	/** Show the sheet for the folder of level. */
+	void show(@NonNull NewSheet sheet, @NonNull Level level) {
 		this.sheet = sheet;
-		sheet.showFolder(where);
+		sheet.showFolder();
 		release();
-		this.key = key;
-		this.folder = folder;
+		key = level.key();
+		folder = level.path() != null
+				? ProjectPath.parse(level.path()).value()
+				: null;
 		int ask = ++asked;
 		holds.look(key, opened -> {
 			OpenProject looked = opened.project();
