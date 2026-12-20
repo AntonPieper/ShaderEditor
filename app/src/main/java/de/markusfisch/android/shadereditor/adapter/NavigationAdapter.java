@@ -332,7 +332,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		}
 		if (viewType == HEADING) {
 			return new HeadingHolder(inflater.inflate(
-					R.layout.row_navigation_section, parent, false));
+					R.layout.row_navigation_section, parent, false), parent);
 		}
 		return new RowHolder(inflater.inflate(viewType == TILE
 				? R.layout.row_navigation_tile
@@ -504,7 +504,6 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	}
 
 	private final class HeadingHolder extends RecyclerView.ViewHolder {
-		private final boolean large;
 		private final TextView heading;
 		private final TextView order;
 		// Whether what stands at the end goes on, not chooses the order.
@@ -513,8 +512,11 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		private final Drawable arrow;
 		private final int endPadding;
 
-		private HeadingHolder(@NonNull View view) {
+		private final ViewGroup list;
+
+		private HeadingHolder(@NonNull View view, @NonNull ViewGroup list) {
 			super(view);
+			this.list = list;
 			heading = view.findViewById(R.id.navigation_section);
 			ViewCompat.setAccessibilityHeading(heading, true);
 			order = view.findViewById(R.id.navigation_order);
@@ -543,29 +545,45 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					});
 			// Over the lines beside it, where its order reaches into them.
 			view.setTranslationZ(1);
-			large = Tiles.perLine(view.getResources().getConfiguration()
-					.fontScale) < 3;
-			if (large) {
-				// Large text has no room for both on one line.
-				((LinearLayout) view).setOrientation(LinearLayout.VERTICAL);
-				heading.getLayoutParams().width =
-						ViewGroup.LayoutParams.MATCH_PARENT;
+		}
+
+		@NonNull
+		private CharSequence text(@NonNull Item item) {
+			String title = item.heading();
+			if (item.count() < 0) {
+				return title;
 			}
+			SpannableString text = new SpannableString(String.format(
+					Locale.getDefault(), "%s  %d", title, item.count()));
+			text.setSpan(new ForegroundColorSpan(MaterialColors.getColor(
+					heading, com.google.android.material.R.attr
+							.colorOnSurfaceVariant)), title.length(),
+					text.length(), 0);
+			return text;
+		}
+
+		// Whether the heading and what stands at its end have a line to
+		// themselves together: two lines only where they do not.
+		private boolean fitsBeside(@NonNull CharSequence title) {
+			int width = list.getWidth();
+			if (width <= 0) {
+				return true;
+			}
+			float end = order.getPaint().measureText(
+					order.getText().toString())
+					+ order.getPaddingStart() + order.getPaddingEnd();
+			if (arrow != null && !link) {
+				end += arrow.getIntrinsicWidth()
+						+ order.getCompoundDrawablePadding();
+			}
+			float start = heading.getPaint().measureText(title.toString())
+					+ heading.getPaddingStart() + heading.getPaddingEnd();
+			return start + end <= width - itemView.getPaddingStart()
+					- itemView.getPaddingEnd();
 		}
 
 		private void bind(@NonNull Item item) {
-			String title = item.heading();
-			if (item.count() < 0) {
-				heading.setText(title);
-			} else {
-				SpannableString text = new SpannableString(String.format(
-						Locale.getDefault(), "%s  %d", title, item.count()));
-				text.setSpan(new ForegroundColorSpan(MaterialColors.getColor(
-						heading, com.google.android.material.R.attr
-								.colorOnSurfaceVariant)), title.length(),
-						text.length(), 0);
-				heading.setText(text);
-			}
+			heading.setText(text(item));
 			link = item.link() != null;
 			boolean chooses = link || item.ordered() &&
 					NavigationAdapter.this.order != null;
@@ -578,7 +596,14 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			order.setVisibility(chooses ? View.VISIBLE : View.GONE);
 			// The line is no higher for what is tapped in it: what that
 			// takes more lies over the free space above and below.
-			int over = chooses && !large
+			boolean stacked = chooses && !fitsBeside(text(item));
+			((LinearLayout) itemView).setOrientation(stacked
+					? LinearLayout.VERTICAL
+					: LinearLayout.HORIZONTAL);
+			heading.getLayoutParams().width = stacked
+					? ViewGroup.LayoutParams.MATCH_PARENT
+					: 0;
+			int over = chooses && !stacked
 					? itemView.getResources().getDimensionPixelSize(
 							R.dimen.navigation_order_over)
 					: 0;
