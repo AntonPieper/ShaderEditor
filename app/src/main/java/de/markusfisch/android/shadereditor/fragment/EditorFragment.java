@@ -1000,6 +1000,11 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		return codeShown.shown();
 	}
 
+	/** Whether a touch on the picture is for the shader. */
+	public boolean isPictureBare() {
+		return codeShown.bare();
+	}
+
 	/** Return the height of one line of code, in pixels; 0 before any. */
 	public int getLineHeight() {
 		return editor != null ? editor.getLineHeight() : 0;
