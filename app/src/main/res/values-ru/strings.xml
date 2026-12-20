@@ -673,6 +673,12 @@
 		<item quantity="many">%d passes</item>
 		<item quantity="other">%d passes</item>
 	</plurals>
+	<plurals name="passes_runs">
+		<item quantity="one">%d run</item>
+		<item quantity="few">%d runs</item>
+		<item quantity="many">%d runs</item>
+		<item quantity="other">%d runs</item>
+	</plurals>
 	<string name="passes_key">read the last frame</string>
 	<string name="passes_first_frame">first frame</string>
 	<string name="passes_key_badge">reads the last frame</string>

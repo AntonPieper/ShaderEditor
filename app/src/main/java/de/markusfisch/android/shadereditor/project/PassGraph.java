@@ -264,6 +264,7 @@ final class PassGraph {
 			}
 		}
 		markPerFrame();
+		checkRuns();
 		List<Node> order = order(current, "Current-frame cycle",
 				"read one of them with frame=previous", true);
 		List<Node> resetOrder = order(initial, "Initial source cycle",
@@ -286,6 +287,28 @@ final class PassGraph {
 				HostDirective.Target target = node.source.target();
 				diagnostics.add(Preparation.initialWithoutEffect(node.file,
 						target.file(), target.line()));
+			}
+		}
+	}
+
+	// A build runs its passes at most MAX_RUNS times a frame, those with
+	// fps= counted as if they were due; the pass that passes it is told.
+	private void checkRuns() {
+		int runs = 0;
+		for (Node node : nodes) {
+			if (!node.perFrame || node.source == null) {
+				continue;
+			}
+			HostDirective.Target target = node.source.target();
+			runs += target != null && target.steps() != null
+					? target.steps() : 1;
+			if (runs > HostDirective.MAX_RUNS) {
+				error(target != null ? target.file() : node.file,
+						target != null ? target.line() : 0,
+						"The passes of this build would run more than " +
+								HostDirective.MAX_RUNS + " times a frame; " +
+								"lower steps= here or in another pass");
+				return;
 			}
 		}
 	}
