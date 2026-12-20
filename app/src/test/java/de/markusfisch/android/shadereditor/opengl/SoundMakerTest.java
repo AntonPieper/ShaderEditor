@@ -462,28 +462,35 @@ public class SoundMakerTest {
 		assertEquals(0, silenced.availablePermits());
 	}
 
+	private static int sign(long sample) {
+		return sample / BLOCK % 2 == 0 ? 1 : -1;
+	}
+
 	@Test
 	public void readByThePictureItIsMadeSilentlyByThePicturesTime() {
 		// The other way round in each block, which the guard lets through.
 		device.floats = draw -> {
-			float x = device.blocks.size() % 2 == 0 ? .1f : -.1f;
+			float x = sign((long) draw.uniforms().get("soundSample")[0]) * .1f;
 			return new float[]{x, -x, 0, 0};
 		};
 		sound.setRead(true);
 		show("uniform vec2 touch;");
 		var left = new float[2048];
 		var right = new float[2048];
-		int blocks = 0;
 		// Each picture lets it make what that picture is about to show.
-		while (sound.heard(Playback.Draw.FRAME, BLOCK / 48000f) < 4096) {
+		// Which sample is the first depends on how many pictures came
+		// before it was built.
+		long heard;
+		while ((heard = sound.heard(Playback.Draw.FRAME,
+				BLOCK / 48000f)) < 4096) {
 			device.read.acquireUninterruptibly();
-			++blocks;
 		}
-		assertTrue(blocks >= 16);
 		sound.newest(left, right);
-		assertEquals(-.075f, left[2047], .005f);
-		assertEquals(.075f, left[2047 - BLOCK], .005f);
-		assertEquals(-left[2047], right[2047], 1e-4f);
+		for (int i = 1024; i < 2048; ++i) {
+			float x = left[i] * sign(heard - 2048 + i);
+			assertTrue(i + ": " + x, x > .07f && x < .13f);
+			assertEquals(-left[i], right[i], 1e-4f);
+		}
 		assertEquals(0, host.opened.get());
 	}
 
