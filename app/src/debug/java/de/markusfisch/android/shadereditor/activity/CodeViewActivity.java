@@ -310,7 +310,7 @@ public class CodeViewActivity extends Activity {
 		long start = System.nanoTime();
 		document = new Document(text);
 		LineStyles styles = new LineStyles(document, GlslSyntax.INSTANCE,
-				200);
+				LineStyles.BUDGET);
 		LineMarks marks = new LineMarks(document);
 		view.setDocument(document, styles, marks);
 		long shown = System.nanoTime();

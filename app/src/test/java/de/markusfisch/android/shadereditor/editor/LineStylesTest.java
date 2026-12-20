@@ -26,6 +26,8 @@ import de.markusfisch.android.shadereditor.syntax.Syntax;
 
 public class LineStylesTest {
 	private static final Syntax GLSL = GlslSyntax.INSTANCE;
+	// The characters of the first ten of lines() behind a "/*".
+	private static final int TEN_LINES = 162;
 	private static final String[] TYPED = {
 			"/*", "*/", "//", "\n", "\n", "\\\n", "#define A ", "#", "struct ",
 			"S s;", ".", " ", "x", "float y = 1.0;", "\"", "{", "}\n"};
@@ -35,7 +37,7 @@ public class LineStylesTest {
 			throws IOException {
 		String base = bundled(false);
 		Document document = new Document(Text.of(base));
-		LineStyles styles = new LineStyles(document, GLSL, 30);
+		LineStyles styles = new LineStyles(document, GLSL, 1200);
 		Random random = new Random(42);
 		List<LineStyles.Result> late = new ArrayList<>();
 		for (int i = 1; i <= 20_000; ++i) {
@@ -43,7 +45,7 @@ public class LineStylesTest {
 			if (random.nextInt(8) == 0) {
 				LineStyles.Continuation continuation = styles.continuation();
 				if (continuation != null) {
-					late.add(continuation.run(1 + random.nextInt(400)));
+					late.add(continuation.run(1 + random.nextInt(16_000)));
 				}
 			}
 			if (!late.isEmpty() && random.nextInt(3) == 0) {
@@ -65,7 +67,7 @@ public class LineStylesTest {
 				}
 			}
 			if (i % 500 == 0) {
-				drain(styles, 1 + random.nextInt(1000));
+				drain(styles, 1 + random.nextInt(40_000));
 				assertCurrent(styles, document.text());
 			}
 		}
@@ -76,15 +78,18 @@ public class LineStylesTest {
 			throws IOException {
 		Text text = Text.of(repeat(bundled(true), 50_000));
 		Document document = new Document(text);
-		LineStyles styles = new LineStyles(document, GLSL, 200);
+		LineStyles styles = new LineStyles(document, GLSL, 5000);
 		drain(styles, Integer.MAX_VALUE);
 		document.replace(0, 0, Text.of("/*"));
-		assertEquals(200, styles.staleFrom());
+		text = document.text();
+		int stale = text.lineOf(5000);
+		assertEquals(stale, styles.staleFrom());
 		LineStyles.Continuation continuation = styles.continuation();
 		assertNotNull(continuation);
-		assertFalse(styles.apply(continuation.run(4096)));
-		assertEquals(4296, styles.staleFrom());
-		drain(styles, 4096);
+		assertFalse(styles.apply(continuation.run(100_000)));
+		assertEquals(text.lineOf(text.lineStart(stale) + 100_000),
+				styles.staleFrom());
+		drain(styles, 100_000);
 		assertCurrent(styles, document.text());
 		// Far from the top, on a line that has text whatever the bundle holds.
 		int line = 40_000;
@@ -97,7 +102,7 @@ public class LineStylesTest {
 	@Test
 	public void anEditedShownLineInTheStaleRangeIsCurrent() {
 		Document document = new Document(Text.of("x\n".repeat(30)));
-		LineStyles styles = new LineStyles(document, GLSL, 2);
+		LineStyles styles = new LineStyles(document, GLSL, 6);
 		drain(styles, 100);
 		styles.show(15, 25);
 		document.replace(0, 0, Text.of("/*"));
@@ -110,7 +115,7 @@ public class LineStylesTest {
 	@Test
 	public void applyStoresABoundedPartOfAResultPerCall() {
 		Document document = new Document(Text.of(lines(10_000)));
-		LineStyles styles = new LineStyles(document, GLSL, 10);
+		LineStyles styles = new LineStyles(document, GLSL, TEN_LINES);
 		drain(styles, Integer.MAX_VALUE);
 		document.replace(0, 0, Text.of("/*"));
 		LineStyles.Result result =
@@ -128,23 +133,24 @@ public class LineStylesTest {
 		String shaders = bundled(false);
 		Text text = Text.of(repeat(shaders, 5_000));
 		Document document = new Document(text);
-		LineStyles styles = new LineStyles(document, GLSL, 200);
+		LineStyles styles = new LineStyles(document, GLSL, 5000);
 		drain(styles, Integer.MAX_VALUE);
 		Text paste = Text.of(repeat(shaders, 5_000));
 		document.replace(text.lineStart(100), text.lineStart(100), paste);
-		assertEquals(300, styles.staleFrom());
-		drain(styles, 1000);
+		assertEquals(document.text().lineOf(text.lineStart(100) + 5000),
+				styles.staleFrom());
+		drain(styles, 40_000);
 		assertCurrent(styles, document.text());
 	}
 
 	@Test
 	public void aResultCountsUpToTheFirstLineChangedSince() {
 		Document document = new Document(Text.of(lines(2000)));
-		LineStyles styles = new LineStyles(document, GLSL, 10);
+		LineStyles styles = new LineStyles(document, GLSL, TEN_LINES);
 		drain(styles, Integer.MAX_VALUE);
 		document.replace(0, 0, Text.of("/*"));
 		assertEquals(10, styles.staleFrom());
-		LineStyles.Result result = styles.continuation().run(5000);
+		LineStyles.Result result = styles.continuation().run(100_000);
 		// A key typed in the stale part: the result holds above it.
 		type(document, 1500, "x");
 		assertFalse(styles.apply(result));
@@ -156,10 +162,10 @@ public class LineStylesTest {
 	@Test
 	public void aResultIsDroppedAfterAChangeAboveIt() {
 		Document document = new Document(Text.of(lines(2000)));
-		LineStyles styles = new LineStyles(document, GLSL, 10);
+		LineStyles styles = new LineStyles(document, GLSL, TEN_LINES);
 		drain(styles, Integer.MAX_VALUE);
 		document.replace(0, 0, Text.of("/*"));
-		LineStyles.Result result = styles.continuation().run(5000);
+		LineStyles.Result result = styles.continuation().run(100_000);
 		// Closing the comment changes what the result started from.
 		type(document, 5, "*/");
 		int staleFrom = styles.staleFrom();
@@ -172,9 +178,9 @@ public class LineStylesTest {
 	@Test
 	public void aResultIsDroppedAfterTooManyChanges() {
 		Document document = new Document(Text.of(lines(2000)));
-		LineStyles styles = new LineStyles(document, GLSL, 10);
+		LineStyles styles = new LineStyles(document, GLSL, TEN_LINES);
 		document.replace(0, 0, Text.of("/*"));
-		LineStyles.Result result = styles.continuation().run(5000);
+		LineStyles.Result result = styles.continuation().run(100_000);
 		for (int i = 0; i < 65; ++i) {
 			type(document, 1999, "x");
 		}
@@ -228,7 +234,7 @@ public class LineStylesTest {
 	@Test
 	public void aCurrentDocumentHasNoContinuation() {
 		Document document = new Document(Text.of(lines(50)));
-		LineStyles styles = new LineStyles(document, GLSL, 100);
+		LineStyles styles = new LineStyles(document, GLSL, 1000);
 		assertNull(styles.continuation());
 		type(document, 0, "/*");
 		assertNull(styles.continuation());

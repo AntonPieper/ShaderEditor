@@ -10,11 +10,10 @@ import de.markusfisch.android.shadereditor.syntax.Style;
 import de.markusfisch.android.shadereditor.syntax.Syntax;
 
 // What needs the whole text of a document, for one revision. Immutable, so it
-// can be made on any thread. It is nothing if a line is longer than
-// MAX_LINE_LENGTH. It keeps what the syntax reads of the text, which the next
-// analysis reads on from, and what the syntax knows of it from that reading.
+// can be made on any thread. It keeps what the syntax reads of the text, which
+// the next analysis reads on from, and what the syntax knows of it from that
+// reading. How much of a text is read is the syntax's to bound.
 public final class Analysis {
-	static final int MAX_LINE_LENGTH = 1 << 16;
 	private static final Pattern UNIFORM_LINE = Pattern.compile(
 			"^([ \t]*uniform.+)$",
 			Pattern.MULTILINE);
@@ -52,10 +51,8 @@ public final class Analysis {
 		if (cancel.cancelled()) {
 			return null;
 		}
-		Syntax.Names reading = text.longestLineLength() <= MAX_LINE_LENGTH
-				? syntax.names(text.toString(), previous != null
-				? previous.reading : Syntax.Names.NONE)
-				: Syntax.Names.NONE;
+		Syntax.Names reading = syntax.names(text.toString(),
+				previous != null ? previous.reading : Syntax.Names.NONE);
 		Knowledge knowledge = syntax.knowledge(reading);
 		Map<String, Style> names = reading.colours();
 		boolean same = previous != null && previous.names.equals(names);

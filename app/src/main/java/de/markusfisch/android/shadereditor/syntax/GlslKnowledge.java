@@ -534,9 +534,16 @@ public final class GlslKnowledge implements Knowledge {
 		private String documentation(int gap, int from, int to) {
 			// Where its first line starts, and the first line of the gap
 			// that has nothing of the code before.
-			int line = text.lastIndexOf('\n', from - 1) + 1;
-			int behind = text.indexOf('\n', gap);
-			int top = gap == 0 ? 0 : behind < 0 ? Integer.MAX_VALUE : behind + 1;
+			// Read no further than the gap: many declarations may share a
+			// line.
+			int line = from;
+			while (line > gap && text.charAt(line - 1) != '\n') {
+				--line;
+			}
+			int top = gap;
+			while (gap > 0 && top <= line && text.charAt(top++) != '\n') {
+				// Up to behind the line break.
+			}
 			int part = Arrays.binarySearch(parts, line);
 			part = part >= 0 ? part : -part - 2;
 			top = Math.max(top, part >= 0 ? parts[part] : 0);
@@ -567,8 +574,11 @@ public final class GlslKnowledge implements Knowledge {
 				}
 				int end = text.startsWith("/", i) && i + 1 < text.length()
 						? comment(i, text.length()) : i;
-				int eol = text.indexOf('\n', i);
-				append(sb, i, eol < 0 || text.startsWith("//", i) ? end : Math.min(end, eol));
+				int eol = i;
+				while (eol < end && text.charAt(eol) != '\n') {
+					++eol;
+				}
+				append(sb, i, eol);
 			}
 			return sb.length() > 0 ? sb.toString() : null;
 		}
