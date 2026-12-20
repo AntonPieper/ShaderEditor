@@ -9,6 +9,7 @@ import org.junit.Test;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.opengl.RunningPasses;
+import de.markusfisch.android.shadereditor.project.PassOutputs;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
@@ -46,6 +47,27 @@ public class PassesSheetStateTest {
 		assertFalse(PassesSheet.offersLimit(30, 20));
 		assertFalse(PassesSheet.offersLimit(15, 15));
 		assertTrue(PassesSheet.offersLimit(60, 0));
+	}
+
+	// A running file that reads nothing but itself has no row to show,
+	// unless it has several outputs: its row is how the others are seen.
+	@Test
+	public void aLoneFileWithSeveralOutputsIsListed() {
+		var path = ProjectPath.parse("main.frag").value();
+		var plain = row("main.frag", true);
+		assertFalse(PassesSheet.lists(new RunningPasses(List.of(plain)),
+				false));
+		var several = new RunningPasses.Row(path, RunningPasses.Kind.PASS,
+				true, true, plain.reads(), plain.pictures(), null,
+				plain.problems(), plain.sizeLine(), 0, 1,
+				List.of(output("a", 0), output("b", 1)));
+		assertTrue(PassesSheet.lists(new RunningPasses(List.of(several)),
+				false));
+	}
+
+	private static PassOutputs.Output output(String name, int location) {
+		return new PassOutputs.Output(name, location, "vec4", false, false,
+				1, null);
 	}
 
 	private static RunningPasses.Row row(String file, boolean output) {

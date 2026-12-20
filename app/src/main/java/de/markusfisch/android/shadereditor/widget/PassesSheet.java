@@ -213,6 +213,7 @@ public final class PassesSheet {
 	 * @param paused    whether the picture is paused
 	 * @param passes    what draws now
 	 * @param shown     the pass shown full size, null for the output
+	 * @param location  which of its out variables is shown, 0 for the first
 	 * @param quality   the quality chosen
 	 * @param pictures  the latest small picture of each pass that draws
 	 * @param facts     the latest facts of each pass
@@ -234,12 +235,12 @@ public final class PassesSheet {
 
 	record State(boolean open, boolean available, boolean paused,
 			@NonNull RunningPasses passes, @Nullable ProjectPath shown,
-			float quality, @NonNull Map<PictureKey, Bitmap> pictures,
+			int location, float quality, @NonNull Map<PictureKey, Bitmap> pictures,
 			@NonNull Map<ProjectPath, PassFacts> facts, @Nullable Fit fit,
 			int limit, int frame, @NonNull List<ProjectDiagnostic> problems,
 			boolean tapped, boolean restoring) {
 		static final State CLOSED = new State(false, false, false,
-				RunningPasses.NONE, null, 1f, Map.of(), Map.of(), null, 0, 0,
+				RunningPasses.NONE, null, 0, 1f, Map.of(), Map.of(), null, 0, 0,
 				List.of(), false, false);
 
 		boolean runs() {
@@ -270,34 +271,39 @@ public final class PassesSheet {
 		}
 
 		State withOpen(boolean open) {
-			return new State(open, available, paused, passes, shown, quality,
+			return new State(open, available, paused, passes, shown, location, quality,
 					pictures, facts, fit, limit, frame, problems, tapped, restoring);
 		}
 
 		State withAvailable(boolean available) {
-			return new State(open, available, paused, passes, shown, quality,
+			return new State(open, available, paused, passes, shown, location, quality,
 					pictures, facts, fit, limit, frame, problems, tapped, restoring);
 		}
 
 		State withPaused(boolean paused) {
-			return new State(open, available, paused, passes, shown, quality,
+			return new State(open, available, paused, passes, shown, location, quality,
 					pictures, facts, fit, limit, frame, problems, tapped, restoring);
 		}
 
 		State withPasses(@NonNull RunningPasses passes) {
-			return new State(open, available, paused, passes, shown, quality,
+			return new State(open, available, paused, passes, shown, location, quality,
 					pictures, facts, fit, limit, frame, problems, tapped, restoring);
 		}
 
 		State withShown(@Nullable ProjectPath shown) {
-			return new State(open, available, paused, passes, shown, quality,
+			return withShown(shown, 0);
+		}
+
+		// Of a pass with several out variables, the one at location.
+		State withShown(@Nullable ProjectPath shown, int location) {
+			return new State(open, available, paused, passes, shown, location, quality,
 					pictures, facts, fit, limit, frame, problems, tapped, false);
 		}
 
 		// What a rotation left: the sheet open or not, the pass that was
 		// shown (null for none) shown from now on, until the rows say.
 		State withRestored(boolean open, @Nullable ProjectPath shown) {
-			return new State(open, available, paused, passes, shown, quality,
+			return new State(open, available, paused, passes, shown, 0, quality,
 					pictures, facts, fit, limit, frame, problems, tapped,
 					shown != null);
 		}
@@ -320,22 +326,22 @@ public final class PassesSheet {
 		}
 
 		State withQuality(float quality) {
-			return new State(open, available, paused, passes, shown, quality,
+			return new State(open, available, paused, passes, shown, location, quality,
 					pictures, facts, fit, limit, frame, problems, tapped, restoring);
 		}
 
 		State withPictures(@NonNull Map<PictureKey, Bitmap> pictures) {
-			return new State(open, available, paused, passes, shown, quality,
+			return new State(open, available, paused, passes, shown, location, quality,
 					pictures, facts, fit, limit, frame, problems, tapped, restoring);
 		}
 
 		State withFacts(@NonNull Map<ProjectPath, PassFacts> facts) {
-			return new State(open, available, paused, passes, shown, quality,
+			return new State(open, available, paused, passes, shown, location, quality,
 					pictures, facts, fit, limit, frame, problems, tapped, restoring);
 		}
 
 		State withFit(@Nullable Fit fit) {
-			return new State(open, available, paused, passes, shown, quality,
+			return new State(open, available, paused, passes, shown, location, quality,
 					pictures, facts, fit, limit, frame, problems, tapped, restoring);
 		}
 
@@ -345,22 +351,22 @@ public final class PassesSheet {
 		}
 
 		State withLimit(int limit) {
-			return new State(open, available, paused, passes, shown, quality,
+			return new State(open, available, paused, passes, shown, location, quality,
 					pictures, facts, fit, limit, frame, problems, tapped, restoring);
 		}
 
 		State withFrame(int frame) {
-			return new State(open, available, paused, passes, shown, quality,
+			return new State(open, available, paused, passes, shown, location, quality,
 					pictures, facts, fit, limit, frame, problems, tapped, restoring);
 		}
 
 		State withProblems(@NonNull List<ProjectDiagnostic> problems) {
-			return new State(open, available, paused, passes, shown, quality,
+			return new State(open, available, paused, passes, shown, location, quality,
 					pictures, facts, fit, limit, frame, problems, tapped, restoring);
 		}
 
 		State withTapped(boolean tapped) {
-			return new State(open, available, paused, passes, shown, quality,
+			return new State(open, available, paused, passes, shown, location, quality,
 					pictures, facts, fit, limit, frame, problems, tapped, restoring);
 		}
 
@@ -880,7 +886,7 @@ public final class PassesSheet {
 			boolean tapped) {
 		view.showPass(file, location);
 		fit(null);
-		set(state.withShown(file).withTapped(tapped));
+		set(state.withShown(file, location).withTapped(tapped));
 	}
 
 	// Map the pass shown from range of facts to black and white, or not
@@ -1213,7 +1219,8 @@ public final class PassesSheet {
 			read = !reads.equals(alsoFiles);
 			alsoFiles = reads;
 		}
-		boolean moved = !Objects.equals(state.shown, seen.shown);
+		boolean moved = !Objects.equals(state.shown, seen.shown) ||
+				state.location != seen.location;
 		boolean built = read || !state.passes.sameGraph(seen.passes) ||
 				(moved && collapsed) ||
 				lists(state.passes, false) != lists(seen.passes, false);
@@ -1273,12 +1280,12 @@ public final class PassesSheet {
 	}
 
 	// Whether the rows are listed: more than one, or one that reads more
-	// than itself or has a size of its own.
-	private static boolean lists(@NonNull RunningPasses passes,
-			boolean reads) {
+	// than itself, has a size of its own, or has several outputs to see.
+	static boolean lists(@NonNull RunningPasses passes, boolean reads) {
 		var rows = passes.rows();
 		return rows.size() > 1 || rows.size() == 1 &&
-				(reads || rows.get(0).sizeLine().sized());
+				(reads || rows.get(0).sizeLine().sized() ||
+						!rows.get(0).outputs().isEmpty());
 	}
 
 	// "Quality 1080 × 2424": the render size the passes' sizes are
@@ -1326,6 +1333,12 @@ public final class PassesSheet {
 		var rail = PassRail.layout(first, reads, selected);
 		float dp = activity.getResources().getDisplayMetrics().density;
 		var inflater = LayoutInflater.from(activity);
+		// The ring of the picture shown, as the row shown is filled.
+		var marks = new ColorStateList(new int[][]{
+				{android.R.attr.state_selected}, {}},
+				new int[]{MaterialColors.getColor(list,
+						com.google.android.material.R.attr.colorOnSecondaryContainer),
+						Color.TRANSPARENT});
 		boolean badged = false;
 		boolean dashed = false;
 		for (int r = 0; r < rows.size(); ++r) {
@@ -1370,6 +1383,11 @@ public final class PassesSheet {
 						: (ImageView) inflater.inflate(R.layout.pass_output,
 						more, false);
 				image.setContentDescription(output.name());
+				// Said by name to TalkBack, and as selected where shown.
+				image.setImportantForAccessibility(
+						View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+				((ShapeableImageView) image).setStrokeWidth(2 * dp);
+				((ShapeableImageView) image).setStrokeColor(marks);
 				if (k > 0) {
 					more.addView(image);
 				}
@@ -1604,7 +1622,38 @@ public final class PassesSheet {
 					r == selected
 							? Typeface.create("sans-serif-medium", Typeface.NORMAL)
 							: Typeface.DEFAULT);
+			if (r < state.passes.rows().size()) {
+				markOutput(view, state.passes.rows().get(r), r == selected);
+			}
 		}
+	}
+
+	// Of a pass with several pictures, the one shown carries the ring.
+	private void markOutput(@NonNull View view,
+			@NonNull RunningPasses.Row row, boolean selected) {
+		ViewGroup more = view.findViewById(R.id.pass_outputs);
+		for (int k = 0; k < row.outputs().size(); ++k) {
+			View image = k == 0
+					? view.findViewById(R.id.pass_picture)
+					: more.getChildAt(k - 1);
+			image.setSelected(selected &&
+					row.outputs().get(k).location() == state.location);
+		}
+	}
+
+	// The name of the out variable of row shown, null where it has no
+	// several pictures.
+	@Nullable
+	private String shownName(@NonNull RunningPasses.Row row) {
+		if (row.outputs().size() < 2) {
+			return null;
+		}
+		for (var output : row.outputs()) {
+			if (output.location() == state.location) {
+				return output.name();
+			}
+		}
+		return null;
 	}
 
 	// Scroll the row that grew into view whole: beside the code in
@@ -1660,6 +1709,14 @@ public final class PassesSheet {
 				// What the pass does, where nothing is worth more.
 				if (more == null && row.steps() > 1) {
 					more = words.runs(row.steps());
+				}
+			}
+			// Of a pass with several pictures, the selected row says which
+			// is shown, by its name.
+			if (problem == null && r == state.selected()) {
+				String name = shownName(row);
+				if (name != null) {
+					more = more != null ? name + " \u00b7 " + more : name;
 				}
 			}
 			TextView line = view.findViewById(R.id.pass_line);
