@@ -35,6 +35,8 @@ public class AddUniformActivity extends AbstractContentActivity {
 	// Whether to open on the page Shaders.
 	public static final String SHADERS = "shaders";
 
+	private static final String SEARCH_QUERY = "search_query";
+
 	private SearchMenu.OnSearchListener onSearchListener;
 
 	@Nullable
@@ -74,6 +76,12 @@ public class AddUniformActivity extends AbstractContentActivity {
 		setResult(RESULT_OK, data);
 	}
 
+	@Override
+	protected void onSaveInstanceState(@NonNull Bundle outState) {
+		super.onSaveInstanceState(outState);
+		outState.putString(SEARCH_QUERY, currentSearchQuery);
+	}
+
 	public void setSearchListener(SearchMenu.OnSearchListener onSearchListener) {
 		this.onSearchListener = onSearchListener;
 	}
@@ -81,6 +89,11 @@ public class AddUniformActivity extends AbstractContentActivity {
 	@Override
 	protected void onCreate(@Nullable Bundle savedInstanceState) {
 		super.onCreate(savedInstanceState);
+		// A turn keeps the search: the menu opens the field on it and
+		// every page filters by it as it resumes.
+		if (savedInstanceState != null) {
+			currentSearchQuery = savedInstanceState.getString(SEARCH_QUERY);
+		}
 
 		addMenuProvider(new MenuProvider() {
 			@Override
