@@ -97,9 +97,11 @@
 				<category android:name="android.intent.category.LAUNCHER"/>
 			</intent-filter>
 		</activity>
+		<!-- One main screen: singleTop would put a second one, with its
+			own copy of the open file, over a screen opened from the first. -->
 		<activity
 			android:name=".activity.MainActivity"
-			android:launchMode="singleTop"
+			android:launchMode="singleTask"
 			android:exported="true">
 			<intent-filter>
 				<action android:name="android.intent.action.VIEW"/>

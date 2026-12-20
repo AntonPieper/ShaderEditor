@@ -89,6 +89,7 @@
 	<!-- The selected row is inset by this, its content by twice this -->
 	<dimen name="navigation_row_inset">8dp</dimen>
 	<dimen name="navigation_state_mark">16dp</dimen>
+	<dimen name="navigation_folder_mark_padding">2dp</dimen>
 	<dimen name="navigation_mark_spacing">8dp</dimen>
 	<dimen name="navigation_heading_height">36dp</dimen>
 </resources>
