@@ -32,6 +32,11 @@ final class StateFile {
 		}
 	}
 
+	// Returns whether there is none now.
+	static boolean remove(File file) {
+		return file.delete() || !file.exists();
+	}
+
 	// In one rename; returns whether it holds them.
 	static boolean replace(File file, byte[] bytes) {
 		File folder = file.getParentFile();

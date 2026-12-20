@@ -269,7 +269,7 @@ public final class ChosenValues implements PictureStore.Follower {
 
 	private boolean write(Map<Place, Value> state) {
 		if (state.isEmpty()) {
-			return file.delete() || !file.exists();
+			return StateFile.remove(file);
 		}
 		StringBuilder sb = new StringBuilder();
 		for (Map.Entry<Place, Value> entry : state.entrySet()) {
