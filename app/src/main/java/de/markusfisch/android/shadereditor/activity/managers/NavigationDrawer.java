@@ -165,6 +165,10 @@ public class NavigationDrawer implements ShaderList {
 
 	// The file in the editor, the file that runs and the files it uses.
 	private Item.Place open;
+	// The file opened from the level of all shaders, and that level: the
+	// drawer comes back to it while that file is the one in the editor.
+	private Item.Place fromAll;
+	private Level allLevel;
 	private Item.Place running;
 	private Set<Item.Place> used = Collections.emptySet();
 	// Whether what the rows show changed while the drawer was closed;
@@ -671,10 +675,17 @@ public class NavigationDrawer implements ShaderList {
 	 * and a list in view says what was changed last.
 	 */
 	public void saved(@NonNull String key, @NonNull ProjectPath path) {
+		FolderSource folder = folder(key);
+		if (folder == null) {
+			return;
+		}
+		// What was changed last says so before the next opening, shown or
+		// not; it is no deed of the drawer, so nothing in view moves.
+		folder.saved(path);
 		if (Readme.is(path.getFileName())) {
-			reread(key, path);
+			folder.reread(Item.Place.file(key, path.toString()).level());
 		} else if (drawerLayout.isDrawerVisible(drawer)) {
-			reread(key);
+			reread();
 		}
 	}
 
@@ -694,7 +705,9 @@ public class NavigationDrawer implements ShaderList {
 	 * files of it were renamed or deleted.
 	 */
 	public void reread(@NonNull String key) {
-		if (folder(key) != null) {
+		FolderSource folder = folder(key);
+		if (folder != null) {
+			folder.deed();
 			reread();
 		}
 	}
@@ -1076,6 +1089,9 @@ public class NavigationDrawer implements ShaderList {
 
 	@NonNull
 	private Level home() {
+		if (open != null && open.equals(fromAll)) {
+			return allLevel;
+		}
 		if (open != null) {
 			return open.level();
 		}
@@ -1172,6 +1188,11 @@ public class NavigationDrawer implements ShaderList {
 			case READ_README -> showReadme(
 					browser.listing().intro().key(), null);
 			case OPEN, OPEN_AND_RUN, SHOW_IMAGE -> {
+				Level shown = browser.level();
+				if (shown.isAll()) {
+					fromAll = Item.Place.of(shown, key, browser.mounts());
+					allLevel = shown;
+				}
 				if (source().open(item.row(),
 						item.tap() == Tap.OPEN_AND_RUN)) {
 					close();
@@ -1367,7 +1388,9 @@ public class NavigationDrawer implements ShaderList {
 		if (browser.listing().readOnly()) {
 			showNewShader();
 		} else {
-			showNew(browser.level(), NewSheet.Kind.SHADER);
+			// All shaders is no folder: a shader is made in the library.
+			Level shown = browser.level();
+			showNew(shown.isAll() ? shown.up() : shown, NewSheet.Kind.SHADER);
 		}
 	}
 
@@ -1523,6 +1546,7 @@ public class NavigationDrawer implements ShaderList {
 	private void reread(@NonNull String key, @NonNull ProjectPath path) {
 		FolderSource folder = folder(key);
 		if (folder != null) {
+			folder.deed();
 			folder.reread(Item.Place.file(key, path.toString()).level());
 		}
 	}

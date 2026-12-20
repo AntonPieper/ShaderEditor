@@ -334,7 +334,7 @@ final class FolderBrowser {
 			folder.close();
 			folder = null;
 		} else if (folder != null) {
-			folder.keep(to);
+			folder.enter(to);
 		}
 		// What the level left wanted is not read any more.
 		imageFaces.stop();
@@ -373,7 +373,8 @@ final class FolderBrowser {
 		return Crumb.path(level, UserFilesProvider.TITLE,
 				key == null || projects.isLibrary(key)
 						? null
-						: name(key));
+						: name(key),
+				context.getString(R.string.nav_all_shaders));
 	}
 
 	@NonNull
@@ -410,6 +411,7 @@ final class FolderBrowser {
 			folder.setDecoration(projects.isLibrary(key)
 					? libraryRoot
 					: null);
+			folder.enter(level);
 		}
 		return folder;
 	}
@@ -542,6 +544,11 @@ final class FolderBrowser {
 					@Override
 					public void onOrder(@NonNull View view) {
 						host.onOrder(view);
+					}
+
+					@Override
+					public void onLink() {
+						go(level.enter(Level.ALL));
 					}
 
 					@Override

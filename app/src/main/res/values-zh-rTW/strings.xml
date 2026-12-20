@@ -316,6 +316,14 @@
 	<string name="nav_order_name">By name</string>
 	<string name="nav_pictures">Pictures</string>
 	<string name="nav_list">List</string>
+	<string name="nav_recent">最近</string>
+	<string name="nav_all_link">全部 %d</string>
+	<string name="nav_all_shaders">所有著色器</string>
+	<string name="nav_this_week">本週</string>
+	<string name="nav_last_week">上週</string>
+	<string name="nav_undated">無日期</string>
+	<string name="nav_today">今天</string>
+	<string name="nav_in_folder">在 %s</string>
 	<string name="nav_my_folders">My folders</string>
 	<string name="nav_in_no_folder">Not in a folder</string>
 	<string name="nav_my_shaders">My shaders</string>

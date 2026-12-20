@@ -25,6 +25,61 @@ public class FolderListingTest {
 	static final FolderListing.Words WORDS =
 			new FolderListing.Words() {
 				@Override
+				public String recent() {
+					return "Recent";
+				}
+
+				@Override
+				public String allLink(int count) {
+					return "All " + count;
+				}
+
+				@Override
+				public long now() {
+					return 0;
+				}
+
+				@Override
+				public java.util.TimeZone zone() {
+					return java.util.TimeZone.getTimeZone("UTC");
+				}
+
+				@Override
+				public java.util.Locale locale() {
+					return java.util.Locale.US;
+				}
+
+				@Override
+				public String today() {
+					return "Today";
+				}
+
+				@Override
+				public String thisWeek() {
+					return "This week";
+				}
+
+				@Override
+				public String lastWeek() {
+					return "Last week";
+				}
+
+				@Override
+				public String undated() {
+					return "No date";
+				}
+
+				@Override
+				public String in(String folder) {
+					return "in " + folder;
+				}
+
+				@Override
+				public String datePattern() {
+					return "MMM d";
+				}
+
+				@Override
 				public String myFolders() {
 					return "My folders";
 				}
