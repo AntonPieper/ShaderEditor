@@ -171,6 +171,14 @@ A control's value (SPEC 3.3) is the same mechanism, not a second one: `ControlVa
 
 Nothing outside a temporary preparation ever holds a uniform's name: documents, the journal, saves and the wallpaper read the text (ARCHITECTURE 2, `Preparation.temporary()`).
 
+### 2.7 The speed of the clock
+
+`ShaderEngine.setSpeed(rate)` (any thread; 1 is the clock of the wall, 0 stands, below 0 or not a number is not taken) is the speed a shader's own control on `uniform float time;` has (SPEC 3.3). The host owns the value and hands it over again for every engine; the engine keeps it through builds, Restart and a pause, and has no setting of its own.
+
+- **Time is counted, not computed.** `EngineInputs` holds `time` as a base at an instant and the rate since. A rate asked for is taken by the next frame that is drawn playing: that frame still ends at the old rate and the base moves to where it ended, so `time`, `ftime`, `second` and `subsecond` never jump, whatever the rate was and however long a picture that rested stood. Restart starts at 0; a pause and Play go on from the frame drawn last (Playback), and a Step moves by one frame of the speed it is drawn at.
+- **What is scaled, and what stays.** `FrameInputs.timeDelta` is the time the wall took, `FrameInputs.speed` the rate that frame was counted with, and the uniform `timeDelta` is their product. `ftime` wraps where `time` reaches its period. `frame`, `frameRate`, `runtime`, the date and every pace of the wall stay: a pass with `fps=` or `steps=` runs at the pace it asks for (`PassClock` counts the wall), and is told the scaled `timeDelta` and `time`.
+- **A stopped clock rests.** `time`, `timeDelta`, `ftime` and `subsecond` are `Change.CLOCK`: drawn in every frame while the speed is above 0, never while it is 0, so a picture that reads nothing else rests (`Change.rests`) and is drawn again when the speed changes (`setSpeed` asks for a frame, which tells the host's `Pacer`). `second` is due at the next whole second of `time`, sooner as the speed grows, never at 0.
+
 ## 3. What is deleted
 
 | Before | Replaced by |
