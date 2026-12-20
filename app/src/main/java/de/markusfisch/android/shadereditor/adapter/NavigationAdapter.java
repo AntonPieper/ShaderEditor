@@ -7,6 +7,7 @@ import android.graphics.Bitmap;
 import android.graphics.drawable.Drawable;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.Spannable;
 import android.text.SpannableString;
 import android.text.TextUtils;
 import android.text.style.BackgroundColorSpan;
@@ -220,7 +221,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		this.order = order;
 	}
 
-	/** Takes what the lines of the rows set next were found by, or null. */
+	/** Takes what the words of the rows set next were found by, or null. */
 	public void setQuery(@Nullable String query) {
 		this.query = query;
 	}
@@ -613,6 +614,16 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 
 		private void bind(@NonNull Notice notice) {
 			Notice.Kind kind = notice.kind();
+			// What a search looks through is a plain line, high up.
+			boolean plain = kind == Notice.Kind.SEARCH_WHAT;
+			((LinearLayout) itemView).setGravity(plain
+					? Gravity.START
+					: Gravity.CENTER_HORIZONTAL);
+			reason.setGravity(plain ? Gravity.START : Gravity.CENTER);
+			itemView.setPaddingRelative(itemView.getPaddingStart(),
+					(int) ((plain ? 16 : 48) * itemView.getResources()
+							.getDisplayMetrics().density),
+					itemView.getPaddingEnd(), itemView.getPaddingBottom());
 			boolean reading = kind == Notice.Kind.READING;
 			progress.setVisibility(reading || kind == Notice.Kind.SEARCHING
 					? View.VISIBLE
@@ -653,7 +664,6 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				button.setVisibility(View.VISIBLE);
 				button.setText(itemView.getContext().getString(switch (way) {
 					case STOP -> R.string.nav_stop;
-					case SEARCH_ALL -> R.string.nav_search_all;
 					case TRY_AGAIN -> R.string.nav_try_again;
 					case CHOOSE_AGAIN -> kind == Notice.Kind.LOST_FILE
 							? R.string.nav_choose_file_again
@@ -661,7 +671,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					case REMOVE -> R.string.nav_remove_from_list;
 					case NEW_SHADER -> R.string.add_shader;
 					case EXAMPLES -> R.string.nav_explore;
-				}, notice.label()));
+				}));
 				button.setOnClickListener(v -> listener.onNotice(way));
 			}
 			// Read as one thing, and a double tap on it takes its one way.
@@ -753,14 +763,14 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				@NonNull Row row) {
 			place.setFolder(row.kind() == Row.Kind.FOLDER);
 			bindPicture(item, row.picture());
-			name.setText(row.name());
+			name.setText(marked(row.name()));
 			name.setTextColor(color(item, R.color.navigation_row_text));
 			// A shader has nothing under its name but that it is the main
-			// one; its line is only said.
+			// one; its line is only said, or what a search found it by.
 			String line = row.picture().under() != null
 					? row.picture().under()
 					: row.kind() == Row.Kind.FOLDER ? row.detail() : null;
-			detail.setText(line);
+			detail.setText(marked(line));
 			detail.setVisibility(line == null ? View.GONE : View.VISIBLE);
 			marks.setVisibility(item.marks().isEmpty()
 					? View.GONE
@@ -818,17 +828,14 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					? images.size(row)
 					: null;
 			String line = size != null ? size : row.detail();
-			// The whole path of a row found, with what it was found by
-			// marked.
-			int at = query != null && line != null
-					? Finding.at(line, query)
-					: -1;
+			// The line of a row found, with what it was found by marked.
+			CharSequence said = marked(line);
 			// What a folder holds is cut at one line: it comes when it was
 			// read, and the row is as high before.
-			detail.setMaxLines(at > -1
+			detail.setMaxLines(said instanceof Spannable
 					? Integer.MAX_VALUE
 					: face.inside() != null ? 1 : 2);
-			detail.setText(at > -1 ? marked(line, at) : line);
+			detail.setText(said);
 			detail.setVisibility(line == null ? View.GONE : View.VISIBLE);
 			enters.setVisibility(row.enters() != null
 					? View.VISIBLE
@@ -844,11 +851,11 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			boolean file = row.kind() != Row.Kind.FOLDER &&
 					row.kind() != Row.Kind.MORE;
 			boolean path = file && PathName.is(shown);
-			int at = file && query != null && row.detail() == null
-					? Finding.at(shown, query)
-					: -1;
+			List<int[]> found = query != null && row.kind() != Row.Kind.MORE
+					? Finding.marks(shown, query)
+					: List.of();
 			name.setMaxLines(path ? Integer.MAX_VALUE : 1);
-			if (!path && at < 0) {
+			if (!path && found.isEmpty()) {
 				name.setName(shown);
 				return;
 			}
@@ -870,11 +877,10 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 							PathText.shift(shown, end), line.length(), 0);
 				}
 			}
-			if (at > -1) {
-				int from = path ? PathText.shift(shown, at) : at;
-				int to = path ? PathText.shift(shown, at + query.length())
-						: at + query.length();
-				text.setSpan(highlight(), from, to, 0);
+			for (int[] mark : found) {
+				text.setSpan(highlight(), path ? PathText.shift(shown, mark[0])
+						: mark[0], path ? PathText.shift(shown, mark[1])
+						: mark[1], 0);
 			}
 			name.setText(text);
 		}
@@ -886,10 +892,19 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 							androidx.appcompat.R.attr.colorPrimary), 0x4d));
 		}
 
-		@NonNull
-		private CharSequence marked(@NonNull String line, int at) {
-			SpannableString marked = new SpannableString(line);
-			marked.setSpan(highlight(), at, at + query.length(), 0);
+		// text, with what a search found in it marked.
+		@Nullable
+		private CharSequence marked(@Nullable String text) {
+			List<int[]> found = query != null && text != null
+					? Finding.marks(text, query)
+					: List.of();
+			if (found.isEmpty()) {
+				return text;
+			}
+			SpannableString marked = new SpannableString(text);
+			for (int[] mark : found) {
+				marked.setSpan(highlight(), mark[0], mark[1], 0);
+			}
 			return marked;
 		}
 

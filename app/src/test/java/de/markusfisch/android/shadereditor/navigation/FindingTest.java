@@ -2,102 +2,296 @@ package de.markusfisch.android.shadereditor.navigation;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 
-// What Go to file finds in the files and folders collected below one.
+// What a search finds in the files and folders collected from the places.
 public class FindingTest {
-	private static final String KEY = "abcd1234";
+	private static final String KEY = "\u0000abcd1234/";
 
 	@Test
 	public void aNameOrAPathIsFoundWhateverItsCase() {
-		Finding finding = finding("lib/", "lib/Noise.glsl", "main.frag");
+		Finding finding = mine("lib/", "lib/Noise.glsl", "main.frag");
 
-		assertEquals(List.of("lib/Noise.glsl"), paths(finding, "noise"));
-		assertEquals(List.of("lib/Noise.glsl"), paths(finding, "LIB/no"));
-		assertEquals(List.of(), paths(finding, "lib/main"));
+		assertEquals(List.of("Noise.glsl"), names(finding, "noise"));
+		assertEquals(List.of("Noise.glsl"), names(finding, "LIB/no"));
+		assertEquals(List.of(), names(finding, "lib/main"));
 	}
 
-	// Files before folders; of each those first that are named so, then the
-	// nearest, then by path.
+	// What Go to file found: an image, a Markdown file, a folder.
 	@Test
-	public void whatIsNamedSoComesFirstThenTheNearest() {
-		Finding finding = finding("noise/", "old/", "old/noise/",
-				"noise/a.frag", "old/deep/noise.glsl", "old/b_noise.glsl",
-				"old/A_noise.glsl", "Noise.frag");
+	public void filesThatAreNoShaderAndFoldersAreFoundToo() {
+		Finding finding = mine("textures/", "textures/stone.png",
+				"docs/README.md", "docs/");
 
-		assertEquals(List.of("Noise.frag", "old/A_noise.glsl",
-				"old/b_noise.glsl", "old/deep/noise.glsl", "noise/a.frag",
-				"noise", "old/noise"), paths(finding, "noise"));
+		assertEquals(List.of("stone.png"), names(finding, "stone"));
+		assertEquals(List.of("README.md"), names(finding, "readme"));
+		assertEquals(List.of("textures", "stone.png"),
+				names(finding, "textures"));
+		assertEquals("in textures", rows(finding, "stone").get(0).detail());
 	}
 
-	// Of several places the one in the name, which is why it is listed first.
 	@Test
-	public void theLastPlaceInThePathIsMarked() {
-		assertEquals(6, Finding.at("noise/Noise.glsl", "noise"));
-		assertEquals(7, Finding.at("Aurora/lib/noise.glsl", "lib/no"));
-		assertEquals(-1, Finding.at("a", "noise"));
+	public void wordsAreLookedForEachByItselfInAnyOrder() {
+		Finding finding = explore("Wallpapers/Tram window/main.frag");
+		finding.say(root(true, false), Map.of("Wallpapers/Tram window",
+				"Rain on the glass, the city passes by"));
+
+		assertEquals(List.of("Tram window"), names(finding, "rain glass"));
+		assertEquals(List.of("Tram window"), names(finding, "GLASS rain"));
+		assertEquals(List.of("Tram window"), names(finding, "tram  city"));
+		assertEquals(List.of(), names(finding, "rain boat"));
+	}
+
+	@Test
+	public void lettersWithAccentsAndCyrillicIgnoreCase() {
+		Finding finding = mine("Café.frag", "Дождь.frag", "Ärger/x.frag");
+
+		assertEquals(List.of("Café.frag"), names(finding, "CAFÉ"));
+		assertEquals(List.of("Дождь.frag"), names(finding, "дождь"));
+		assertEquals(List.of("x.frag"), names(finding, "ärg"));
+		assertEquals(List.of(0, 1), flat(Finding.marks("Жук", "ж")));
+	}
+
+	@Test
+	public void oneLetterFindsWhatHoldsIt() {
+		Finding finding = mine("a.glsl", "bb.glsl", "cab.glsl");
+
+		assertEquals(List.of("a.glsl", "cab.glsl"), names(finding, "a"));
+	}
+
+	@Test
+	public void onlySpacesAreNoWords() {
+		assertTrue(Finding.words("   ").isEmpty());
+		assertEquals(List.of("rain", "glass"), Finding.words(" rain \t glass "));
+	}
+
+	@Test
+	public void aWordInNameAndSentenceIsOneRowAndRanksByItsName() {
+		Finding finding = explore("Wallpapers/Rain/main.frag",
+				"Wallpapers/Window/main.frag");
+		finding.say(root(true, false), Map.of("Wallpapers/Rain",
+				"Rain falls", "Wallpapers/Window", "Look at the rain"));
+
+		assertEquals(List.of("Rain", "Window"), names(finding, "rain"));
+		assertEquals(2, finding.find("rain", 10).count());
+	}
+
+	// A name that begins with the word, one that holds it, a folder, a
+	// sentence.
+	@Test
+	public void theOrderIsNameBeginningThenNameThenFolderThenSentence() {
+		Finding finding = new Finding(words());
+		finding.add(root(false, false), items("tide.frag", "Low tide.frag",
+				"tide/a.frag", "z.frag"));
+		finding.add(root(true, false), items("Wallpapers/Low/main.frag"));
+		finding.say(root(true, false), Map.of("Wallpapers/Low",
+				"Waits for the tide"));
+
+		assertEquals(List.of("tide.frag", "Low tide.frag", "a.frag"),
+				names(finding, "tide", "My shaders"));
+		assertEquals(List.of("Low"), names(finding, "tide", "Explore"));
+		Finding sorted = new Finding(words());
+		sorted.add(root(false, false), items("a/x.frag", "b/tide.frag",
+				"tide/c.frag"));
+		assertEquals(List.of("tide.frag", "c.frag"), names(sorted, "tide"));
+	}
+
+	@Test
+	public void twoHeadingsMineFirstWithTheWhyUnderEachName() {
+		Finding finding = new Finding(words());
+		finding.add(root(true, false), items("Wallpapers/Pond/main.frag"));
+		finding.add(root(false, false), items("Water/Ripples.frag"));
+		finding.say(root(true, false), Map.of("Wallpapers/Pond",
+				"Touch the water; rings cross"));
+
+		List<Listing.Section> sections = finding.find("water", 10)
+				.sections();
+		assertEquals("My shaders", sections.get(0).heading());
+		Row mine = sections.get(0).rows().get(0);
+		assertEquals("Ripples.frag", mine.name());
+		assertEquals("in Water", mine.detail());
+		assertEquals("Explore", sections.get(1).heading());
+		Row explore = sections.get(1).rows().get(0);
+		assertEquals("Pond", explore.name());
+		assertEquals("Touch the water; rings cross", explore.detail());
+		assertEquals(KEY + "Water/Ripples.frag", mine.key());
+	}
+
+	// A project is one shader, called as its folder is.
+	@Test
+	public void aFolderWithAMainIsOneShader() {
+		Finding finding = mine("Ink/", "Ink/main.frag", "Ink/seed.frag");
+
+		assertEquals(List.of("Ink", "seed.frag"), names(finding, "ink"));
+		assertEquals(KEY + "Ink/main.frag",
+				rows(finding, "ink").get(0).key());
+		assertEquals(List.of("Ink"), names(finding, "main"));
+	}
+
+	@Test
+	public void theSentenceIsNotTheLineWhereNoWordIsInIt() {
+		Finding finding = explore("Wallpapers/Rain/main.frag");
+		finding.say(root(true, false), Map.of("Wallpapers/Rain",
+				"Wipe the misted glass"));
+
+		assertEquals("in Wallpapers", rows(finding, "rain").get(0).detail());
+		assertEquals("Wipe the misted glass",
+				rows(finding, "rain glass").get(0).detail());
+	}
+
+	@Test
+	public void theWordsFoundAreMarkedAndOverlappingOnesAreOne() {
+		assertEquals(List.of(0, 4, 12, 16), flat(Finding.marks(
+				"Rain on the rain", "ra rain")));
+		assertEquals(List.of(0, 2, 3, 5), flat(Finding.marks("ab cd", "ab cd")));
+		assertEquals(List.of(0, 5), flat(Finding.marks("abcde", "abc cde")));
+		assertEquals(List.of(), flat(Finding.marks("abc", "x")));
+	}
+
+	// What the place shown holds, where it lies elsewhere, comes first.
+	@Test
+	public void thePlaceShownComesBeforeTheRest() {
+		Finding finding = new Finding(words());
+		finding.add(root(false, false), items("noise.glsl"));
+		Finding.Root here = new Finding.Root("ffff0000", "\u0000ffff0000/",
+				Set.of(), Set.of(), Set.of(), null, item -> null, false, true);
+		finding.add(here, items("deep/er/b_noise.glsl"));
+
+		assertEquals(List.of("b_noise.glsl", "noise.glsl"),
+				names(finding, "noise"));
+	}
+
+	// Nothing that stands moves while more comes in, for the same words.
+	@Test
+	public void whatStandsStaysWhileMoreIsRead() {
+		Finding finding = new Finding(words());
+		finding.add(root(false, false), items("x/b_noise.glsl"));
+		assertEquals(List.of("b_noise.glsl"), names(finding.find("noise", 10)));
+
+		finding.add(root(false, false), items("noise.glsl", "a_noise.glsl"));
+		assertEquals(List.of("b_noise.glsl", "noise.glsl", "a_noise.glsl"),
+				names(finding.find("noise", 10)));
+		assertEquals(List.of("b_noise.glsl", "noise.glsl", "a_noise.glsl"),
+				names(finding.find("noise", 10)));
+		// Other words rank anew.
+		assertEquals(List.of("noise.glsl", "a_noise.glsl", "b_noise.glsl"),
+				names(finding.find("noise.", 10)));
 	}
 
 	// What Enter goes to: only what is there by exactly that path.
 	@Test
 	public void onlyAWholePathIsExact() {
-		Finding finding = finding("lib/", "lib/noise.glsl",
-				"old/lib/noise.glsl");
+		Finding finding = mine("lib/", "lib/noise.glsl",
+				"old/lib/noise.glsl", "Ink/", "Ink/main.frag");
 
-		assertEquals("lib/noise.glsl",
+		assertEquals(KEY + "lib/noise.glsl",
 				finding.find("lib/noise.glsl", 10).exact().key());
-		assertEquals(Level.folder(KEY, "lib"),
+		assertEquals(Level.folder("abcd1234", "lib"),
 				finding.find("lib/", 10).exact().enters());
+		assertEquals(Level.folder("abcd1234", "Ink"),
+				finding.find("Ink", 10).exact().enters());
 		assertNull(finding.find("noise.glsl", 10).exact());
 		assertNull(finding.find("lib/Noise.glsl", 10).exact());
 	}
 
-	// A file found is named by its path from the folder searched, with no
-	// second line; a folder keeps its path as its line.
 	@Test
-	public void aFileFoundIsNamedByItsPath() {
-		Finding finding = finding("Ink/", "Ink/main.frag", "Horizon.frag");
-
-		List<Listing.Section> sections = finding.find("ink", 10).sections();
-		Row file = sections.get(0).rows().get(0);
-		assertEquals("Ink/main.frag", file.name());
-		assertNull(file.detail());
-		Row folder = sections.get(1).rows().get(0);
-		assertEquals("Ink", folder.name());
-		assertEquals("Ink", folder.detail());
-		assertEquals("Horizon.frag", finding.find("horizon", 10).sections()
-				.get(0).rows().get(0).name());
-	}
-
-	private static List<String> paths(Finding finding, String query) {
-		List<String> paths = new ArrayList<>();
-		for (Listing.Section section : finding.find(query, 10).sections()) {
-			for (Row row : section.rows()) {
-				paths.add(row.detail() != null ? row.detail() : row.name());
-			}
+	public void fiveThousandFilesAreFoundByTheirNames() {
+		String[] paths = new String[5000];
+		for (int i = 0; i < paths.length; ++i) {
+			paths[i] = "d" + i % 50 + "/file" + i + ".frag";
 		}
-		return paths;
+		Finding finding = mine(paths);
+
+		Finding.Result result = finding.find("file12", 30);
+		assertEquals(111, result.count());
+		assertEquals(31, result.sections().get(0).rows().size());
+		assertEquals(Row.Kind.MORE, result.sections().get(0).rows().get(30)
+				.kind());
 	}
 
-	// Of these paths, a folder's with a slash at its end.
-	private static Finding finding(String... paths) {
+	private static Finding.Root root(boolean explore, boolean near) {
+		return new Finding.Root("abcd1234", explore ? "\u0000explore/" : KEY,
+				Set.of(), Set.of(), Set.of(), null, item -> null, explore,
+				near);
+	}
+
+	private static Finding.Words words() {
+		return new Finding.Words("My shaders", "Explore", "Show more",
+				"%1$d of %2$d", "in %s");
+	}
+
+	private static List<OpenProject.Item> items(String... paths) {
 		List<OpenProject.Item> items = new ArrayList<>();
 		for (String path : paths) {
 			items.add(new OpenProject.Item(ProjectPath.parse(path).value(),
 					path.endsWith("/"), 0, 0));
 		}
-		Finding finding = new Finding(new Finding.Words("In a and its folders",
-				"Folders", "Show more", "%1$d of %2$d"), List.of());
-		finding.add(new Finding.Root(KEY, null, "", "", Set.of(), Set.of(),
-				Set.of(), null, item -> null), items);
+		return items;
+	}
+
+	private static Finding mine(String... paths) {
+		Finding finding = new Finding(words());
+		finding.add(root(false, false), items(paths));
 		return finding;
+	}
+
+	private static Finding explore(String... paths) {
+		Finding finding = new Finding(words());
+		finding.add(root(true, false), items(paths));
+		return finding;
+	}
+
+	private static List<Row> rows(Finding finding, String query) {
+		List<Row> rows = new ArrayList<>();
+		for (Listing.Section section : finding.find(query, 10)
+				.sections()) {
+			rows.addAll(section.rows());
+		}
+		return rows;
+	}
+
+	private static List<String> names(Finding finding, String query) {
+		return names(finding.find(query, 10));
+	}
+
+	private static List<String> names(Finding finding, String query,
+			String heading) {
+		for (Listing.Section section : finding.find(query, 10)
+				.sections()) {
+			if (heading.equals(section.heading())) {
+				return names(new Finding.Result(query, 0, List.of(section),
+						null));
+			}
+		}
+		return List.of();
+	}
+
+	private static List<String> names(Finding.Result result) {
+		List<String> names = new ArrayList<>();
+		for (Listing.Section section : result.sections()) {
+			for (Row row : section.rows()) {
+				names.add(row.name());
+			}
+		}
+		return names;
+	}
+
+	private static List<Integer> flat(List<int[]> marks) {
+		List<Integer> flat = new ArrayList<>();
+		for (int[] mark : marks) {
+			flat.add(mark[0]);
+			flat.add(mark[1]);
+		}
+		return flat;
 	}
 }

@@ -403,13 +403,12 @@
 	<string name="nav_reading">Reading this folder…</string>
 	<string name="nav_go_to_file">Go to file</string>
 	<string name="nav_search_close">Close search</string>
-	<string name="nav_search_in">In %1$s and its folders</string>
 	<string name="nav_search_folders">Folders</string>
 	<string name="nav_searching">Still searching…</string>
 	<string name="nav_search_stopped">Stopped searching</string>
 	<string name="search_none">没有与“%1$s”匹配的内容</string>
-	<string name="nav_search_none">No name or path here contains “%1$s”</string>
-	<string name="nav_search_all">Search all of %1$s</string>
+	<string name="nav_search_none">未找到“%1$s”</string>
+	<string name="nav_search_what">在你的着色器和 Explore 中搜索：名称、文件夹，以及 rain、touch 或 sound 等词。</string>
 	<string name="nav_search_cut">Too many files: only the nearest were searched</string>
 	<plurals name="nav_search_unread">
 		<item quantity="other">%d folders could not be read</item>
