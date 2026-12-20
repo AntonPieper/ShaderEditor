@@ -5,7 +5,7 @@ examples/Blobs.frag 46b6a9e482877ed6
 examples/Bloom/main.frag f6134324f23629eb
 examples/Campfire/main.frag 87aea1cad644d81d
 examples/Clock.frag cb308625fcbebd08
-examples/Colour meter/main.frag a13c3d3a7b858fcb
+examples/Colour meter/main.frag 7999f9d4b178cc36
 examples/Compass.frag 87d4d77a35993707
 examples/Contours.frag 4128b4f9d3366291
 examples/Coral/main.frag 06580f2b4b17c126
