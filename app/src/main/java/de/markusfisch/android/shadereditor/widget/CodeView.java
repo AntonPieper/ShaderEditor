@@ -61,6 +61,7 @@ import androidx.core.view.SoftwareKeyboardControllerCompat;
 import androidx.core.view.ViewConfigurationCompat;
 import androidx.core.view.WindowInsetsCompat;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -68,6 +69,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.resource.Resources;
 import de.markusfisch.android.shadereditor.editor.Analysis;
 import de.markusfisch.android.shadereditor.editor.AnalysisScheduler;
 import de.markusfisch.android.shadereditor.editor.AutoIndent;
@@ -282,6 +284,7 @@ public class CodeView extends View {
 			invalidate();
 		}
 	};
+	private String newShader;
 	private final Runnable blink = this::blink;
 	private final Runnable edgeScroll = this::edgeScroll;
 	private final Runnable hideCaretHandle = () -> {
@@ -572,6 +575,7 @@ public class CodeView extends View {
 		commands.setTabWidth(appearance.tabWidth);
 		commands.setIndentation(styles.syntax().indentation());
 		keys = new KeyCommands(document, commands, clipboard);
+		keys.setTemplate(this::newShaderTemplate);
 		deadChar = 0;
 		composingStart = composingEnd = -1;
 		touched = null;
@@ -2245,6 +2249,19 @@ public class CodeView extends View {
 		} catch (RuntimeException e) {
 			return null;
 		}
+	}
+
+	// The text of a new shader; null if it cannot be read.
+	private String newShaderTemplate() {
+		if (newShader == null) {
+			try {
+				newShader = Resources.loadRawResource(getContext(),
+						R.raw.new_shader);
+			} catch (IOException e) {
+				return null;
+			}
+		}
+		return newShader;
 	}
 
 	private void restartInput() {

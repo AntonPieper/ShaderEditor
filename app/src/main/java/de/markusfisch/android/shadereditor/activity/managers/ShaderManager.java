@@ -578,6 +578,12 @@ public class ShaderManager implements OpenItem {
 
 	/** Text another app shared or opened, and its name, or null. */
 	public record Shared(@NonNull String text, @Nullable String name) {
+		// No file holds a byte order mark, so one at the start is dropped.
+		public Shared {
+			if (!text.isEmpty() && text.charAt(0) == 0xFEFF) {
+				text = text.substring(1);
+			}
+		}
 	}
 
 	/** Takes text another app shared or opened. */

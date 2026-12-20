@@ -2,7 +2,10 @@ package de.markusfisch.android.shadereditor.editor;
 
 import android.view.KeyEvent;
 
+import androidx.core.util.Supplier;
+
 import de.markusfisch.android.shadereditor.editor.Document.Selection;
+import de.markusfisch.android.shadereditor.tree.ShaderTree;
 
 // What a key does to a document. A key with Ctrl or Meta held types nothing, so
 // other shortcuts still reach the app. Only constants of KeyEvent and android.R
@@ -31,6 +34,7 @@ public final class KeyCommands {
 	private final Document document;
 	private final EditCommands commands;
 	private final Clipboard clipboard;
+	private Supplier<String> template;
 
 	public KeyCommands(Document document, EditCommands commands,
 			Clipboard clipboard) {
@@ -184,13 +188,34 @@ public final class KeyCommands {
 				selection.start(), selection.end());
 	}
 
-	// False if the document refused it.
+	// What a text from outside is when it comes in: a byte order mark at its
+	// start is dropped, as when a file is opened, since no file holds one.
+	public static Text withoutMark(Text text) {
+		return text.length() > 0 && text.substring(0, 1).charAt(0) == 0xFEFF
+				? text.slice(1, text.length())
+				: text;
+	}
+
+	// The text of a new shader, which a pasted shader takes the place of.
+	public void setTemplate(Supplier<String> template) {
+		this.template = template;
+	}
+
+	// False if the document refused it. Where the text is still exactly the
+	// template and the pasted one defines main or mainImage, it takes the
+	// place of the whole text, as one step.
 	public boolean paste(Text text) {
+		text = withoutMark(text);
 		Selection selection = document.selection();
 		int start = selection.start();
+		int end = selection.end();
+		if (replacesTemplate(text)) {
+			start = 0;
+			end = document.text().length();
+		}
 		document.beginBatch();
 		try {
-			if (!document.replace(start, selection.end(), text)) {
+			if (!document.replace(start, end, text)) {
 				return false;
 			}
 			document.select(start + text.length(), start + text.length());
@@ -198,5 +223,15 @@ public final class KeyCommands {
 			document.endBatch();
 		}
 		return true;
+	}
+
+	private boolean replacesTemplate(Text text) {
+		String own = template != null ? template.get() : null;
+		if (own == null || document.text().length() != own.length() ||
+				!document.text().toString().equals(own)) {
+			return false;
+		}
+		ShaderTree tree = ShaderTree.read(text.toString());
+		return tree.definesMain() || tree.definesMainImage();
 	}
 }

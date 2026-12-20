@@ -158,6 +158,60 @@ public class KeyCommandsTest {
 	}
 
 	@Test
+	public void aMarkAtTheStartOfAPasteIsDroppedAndOneInsideStays() {
+		Document document = new Document(Text.of("a"));
+		document.select(0, 0);
+		String[] clip = {"\uFEFFx\uFEFFy"};
+		keys(document, clip, true).run(Command.PASTE, false, 0);
+		assertEquals("x\uFEFFya", document.text().toString());
+		assertEquals(new Document.Selection(3, 3), document.selection());
+	}
+
+	private static final String TEMPLATE = "void main() {\n}\n";
+
+	private static String pasteInto(String text, int caret, String clip) {
+		Document document = new Document(Text.of(text));
+		document.select(caret, caret);
+		KeyCommands keys = keys(document, new String[]{clip}, true);
+		keys.setTemplate(() -> TEMPLATE);
+		keys.run(Command.PASTE, false, 0);
+		return document.text().toString();
+	}
+
+	@Test
+	public void aShaderPastedIntoTheTemplateTakesItsPlaceInOneStep() {
+		for (int caret : new int[]{0, 5, TEMPLATE.length()}) {
+			assertEquals("void mainImage(out vec4 c, in vec2 p) {}\n",
+					pasteInto(TEMPLATE, caret, "void mainImage(out vec4 c,"
+							+ " in vec2 p) {}\r\n"));
+		}
+		assertEquals("void main() {}\n", pasteInto(TEMPLATE, 3,
+				"\uFEFFvoid main() {}\r\n"));
+		Document document = new Document(Text.of(TEMPLATE));
+		KeyCommands keys = keys(document, new String[]{"void main(){}"}, true);
+		keys.setTemplate(() -> TEMPLATE);
+		keys.run(Command.PASTE, false, 0);
+		assertEquals(new Document.Selection(13, 13), document.selection());
+		document.undo();
+		assertEquals(TEMPLATE, document.text().toString());
+	}
+
+	@Test
+	public void otherPastesIntoTheTemplateAreOrdinary() {
+		// A piece without main or mainImage; a word in a comment or a string.
+		assertEquals("void vec2 f;main() {\n}\n",
+				pasteInto(TEMPLATE, 5, "vec2 f;"));
+		assertEquals("void // main\nmain() {\n}\n",
+				pasteInto(TEMPLATE, 5, "// main\n"));
+		assertEquals("void \"mainImage\"main() {\n}\n",
+				pasteInto(TEMPLATE, 5, "\"mainImage\""));
+		// One character changed in the template.
+		String changed = TEMPLATE.replace("}", " }");
+		assertEquals("void main() {}" + changed,
+				pasteInto(changed, 0, "void main() {}"));
+	}
+
+	@Test
 	public void nothingToPasteChangesNothing() {
 		Document document = new Document(Text.of("abc"));
 		String[] clip = new String[1];

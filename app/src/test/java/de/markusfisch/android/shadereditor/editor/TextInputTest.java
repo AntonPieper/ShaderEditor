@@ -48,6 +48,13 @@ public class TextInputTest {
 	}
 
 	@Test
+	public void aMarkAtTheStartOfCommittedTextIsDropped() {
+		open("a|b");
+		input.commitText("\uFEFFXY\uFEFF", 1);
+		assertEquals("aXY\uFEFFb", document.text().toString());
+	}
+
+	@Test
 	public void commitPositionCountsFromTheEndOrBackFromTheStart() {
 		open("a|b");
 		input.commitText("XY", 2);
