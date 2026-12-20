@@ -104,10 +104,6 @@ final class FolderBrowser {
 	private final LruCache<NavigationAdapter.Decoded, Bitmap> bitmaps =
 			NavigationAdapter.bitmaps();
 
-	// What the folders hold of each place shown, by its key: kept while
-	// another is shown.
-	private final Map<String, ContentsReader> contents = new HashMap<>();
-
 	// The list in view and the one the next level slides in with.
 	private RecyclerView list;
 	private RecyclerView nextList;
@@ -126,6 +122,7 @@ final class FolderBrowser {
 	// Whether the list shows what it found, and where the level's was
 	// scrolled to before.
 	private boolean finding;
+	private boolean restored;
 	@Nullable
 	private Parcelable scrollBefore;
 	// The row found that was tapped, until the project of its level is
@@ -217,12 +214,26 @@ final class FolderBrowser {
 		// The database's list, which was a level, is none any more.
 		if (restored != null) {
 			level = restored;
+			this.restored = true;
 			pendingScroll = BundleCompat.getParcelable(state, SCROLL,
 					Parcelable.class);
 			if (search != null) {
 				search.restore(state);
 			}
 		}
+	}
+
+	/**
+	 * Whether the screen was made again with a level it had: whoever turned
+	 * the phone looked at a place, which stays until the drawer is opened.
+	 */
+	boolean wasRestored() {
+		return restored;
+	}
+
+	/** The drawer was opened: it shows the file in the editor again. */
+	void arrived() {
+		restored = false;
 	}
 
 	/** Whether the place it was scrolled to is still to come. */
@@ -313,6 +324,7 @@ final class FolderBrowser {
 	void go(@NonNull Level to) {
 		Level from = outer(level);
 		to = outer(to);
+		restored = false;
 		if (search != null && search.close()) {
 			pendingScroll = null;
 		}
@@ -392,11 +404,9 @@ final class FolderBrowser {
 	FolderSource source(@NonNull String key) {
 		if (folder == null || !folder.key().equals(key)) {
 			closeFolder();
-			ContentsReader holdings = contents.get(key);
-			if (holdings == null && host.choosesLook()) {
-				holdings = new ContentsReader(handler);
-				contents.put(key, holdings);
-			}
+			ContentsReader holdings = host.choosesLook()
+					? new ContentsReader(key)
+					: null;
 			folder = new FolderSource(context, holds, listings, handler,
 					key, storageRoot, opener, actor,
 					// Asked where it is known, not of what the drawer
@@ -411,7 +421,11 @@ final class FolderBrowser {
 			folder.setDecoration(projects.isLibrary(key)
 					? libraryRoot
 					: null);
-			folder.enter(level);
+			if (restored) {
+				folder.again(level);
+			} else {
+				folder.enter(level);
+			}
 		}
 		return folder;
 	}

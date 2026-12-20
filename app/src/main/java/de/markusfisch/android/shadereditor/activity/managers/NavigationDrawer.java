@@ -425,6 +425,7 @@ public class NavigationDrawer implements ShaderList {
 						browser.folder().keep(browser.level());
 					}
 					reread();
+					browser.arrived();
 					scrollToSelected();
 					loadRecent();
 					// Faces let go when it closed are asked for again.
@@ -487,7 +488,7 @@ public class NavigationDrawer implements ShaderList {
 		// Open again over a rotation, it shows the file in the editor,
 		// as when opened (NAVIGATION 6.2).
 		drawer.post(() -> {
-			if (drawerLayout.isDrawerOpen(drawer) && !browser.isRestoring()) {
+			if (drawerLayout.isDrawerOpen(drawer) && !browser.wasRestored()) {
 				scrollToSelected();
 			}
 		});

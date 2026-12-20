@@ -169,7 +169,7 @@ final class FolderSource {
 	// Reads what its folders hold, or null where that is not shown.
 	@Nullable
 	private final ContentsReader contents;
-	private final Holdings holdings = new Holdings();
+	private final Holdings holdings;
 	// Whether the level of all shaders is shown, whose pictures are read.
 	private boolean viewingAll;
 	// Whether the next reading of all folders follows what the user did.
@@ -210,6 +210,7 @@ final class FolderSource {
 			@NonNull Looks looks, @Nullable ContentsReader contents,
 			@NonNull Runnable changed) {
 		this.contents = contents;
+		holdings = contents != null ? contents.holdings() : new Holdings();
 		this.looks = looks;
 		this.context = context;
 		this.holds = holds;
@@ -446,6 +447,10 @@ final class FolderSource {
 	 */
 	void keep(@NonNull Level level) {
 		holdings.settle();
+		retain(level);
+	}
+
+	private void retain(@NonNull Level level) {
 		List<String> kept = new ArrayList<>();
 		for (Level at = level; at != null && key.equals(at.key());
 				at = at.up()) {
@@ -460,7 +465,16 @@ final class FolderSource {
 	 * of what it shows, where leaving it begins it at its first page.
 	 */
 	void enter(@NonNull Level level) {
-		keep(level);
+		holdings.settle();
+		again(level);
+	}
+
+	/**
+	 * The same for a level that was shown before the screen was made
+	 * again: what stood there stands.
+	 */
+	void again(@NonNull Level level) {
+		retain(level);
 		if (viewingAll && !level.isAll()) {
 			holdings.collapse();
 		}
@@ -1064,11 +1078,6 @@ final class FolderSource {
 			holds.release(this.project);
 		}
 		this.project = project;
-		Contents known = readsBelow() ? contents.known() : null;
-		if (known != null && !contents.isTooMuch()) {
-			// What the folders held when this was open before.
-			holdings.put(Latest.of(known), Map.of(), false);
-		}
 		this.problem = project != null
 				? null
 				: problem != null ? problem : "it cannot be opened";
