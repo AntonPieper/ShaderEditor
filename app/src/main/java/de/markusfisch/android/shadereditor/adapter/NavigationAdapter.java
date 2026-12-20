@@ -16,6 +16,7 @@ import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -540,6 +541,13 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 							if (!link) {
 								info.setRoleDescription(host.getContext()
 										.getString(R.string.nav_pop_up_menu));
+							} else {
+								// It says what it opens, and that it is
+								// a button.
+								info.setClassName(Button.class.getName());
+								info.setContentDescription(host.getContext()
+										.getString(R.string.nav_all_link_spoken,
+												((TextView) host).getText()));
 							}
 						}
 					});
@@ -792,20 +800,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			marks.setVisibility(item.marks().isEmpty()
 					? View.GONE
 					: View.VISIBLE);
-			List<CharSequence> said = new ArrayList<>();
-			if (picture.getContentDescription() != null) {
-				said.add(picture.getContentDescription());
-			}
-			said.add(row.name());
-			if (!TextUtils.isEmpty(row.detail())) {
-				said.add(row.detail());
-			}
-			for (Row.Mark mark : Row.Mark.values()) {
-				if (item.marks().contains(mark)) {
-					said.add(mark(mark).getContentDescription());
-				}
-			}
-			itemView.setContentDescription(TextUtils.join(", ", said));
+			speak(item, row, row.detail());
 		}
 
 		private void bindRow(@NonNull Item item, @NonNull Row row) {
@@ -860,6 +855,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			enters.setVisibility(row.enters() != null
 					? View.VISIBLE
 					: View.GONE);
+			speak(item, row, line);
 		}
 
 		// A name on one line, cut in its middle where it does not fit. The
@@ -1076,9 +1072,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			int id = switch (spoken) {
 				case NONE -> 0;
 				case FOLDER -> R.string.nav_kind_folder;
-				case SHADER -> R.string.nav_kind_shader;
-				case SHADER_NOT_RUN -> R.string.nav_kind_shader_not_run;
-				case SHADER_FAILED -> R.string.nav_kind_shader_failed;
+				case SHADER, SHADER_NOT_RUN, SHADER_FAILED ->
+						R.string.nav_kind_shader;
 				case PASS -> R.string.nav_kind_pass;
 				case IMAGE -> R.string.nav_kind_image;
 				case INCLUDE -> R.string.nav_kind_include;
@@ -1090,6 +1085,50 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				case CANNOT_OPEN -> R.string.nav_kind_cannot_open;
 			};
 			return id != 0 ? itemView.getContext().getString(id) : null;
+		}
+
+		// How far a shader came, said after its name and line, as the
+		// state of the running one is: never in front of its name.
+		@Nullable
+		private String state(@NonNull Row.Picture.Spoken spoken) {
+			int id = switch (spoken) {
+				case SHADER_NOT_RUN -> R.string.nav_state_not_run;
+				case SHADER_FAILED -> R.string.nav_state_failed;
+				default -> 0;
+			};
+			return id != 0 ? itemView.getContext().getString(id) : null;
+		}
+
+		// What a row says, always in this order: what it is, its name,
+		// what it holds or its day, where it lies, how it is, and its
+		// marks (unsaved, changed outside, wallpaper, read only,
+		// running). detail is what stands under the name; the place is
+		// part of it.
+		private void speak(@NonNull Item item, @NonNull Row row,
+				@Nullable CharSequence detail) {
+			List<CharSequence> said = new ArrayList<>();
+			CharSequence kind = picture.getContentDescription();
+			if (kind == null && row.kind() == Row.Kind.FOLDER) {
+				kind = itemView.getContext().getString(
+						R.string.nav_kind_folder);
+			}
+			if (kind != null) {
+				said.add(kind);
+			}
+			said.add(row.name());
+			if (!TextUtils.isEmpty(detail)) {
+				said.add(detail);
+			}
+			String state = state(row.picture().spoken());
+			if (state != null) {
+				said.add(state);
+			}
+			for (Row.Mark mark : Row.Mark.values()) {
+				if (item.marks().contains(mark)) {
+					said.add(mark(mark).getContentDescription());
+				}
+			}
+			itemView.setContentDescription(TextUtils.join(", ", said));
 		}
 
 		// Off the main thread, unless the row is gone by then. What is no

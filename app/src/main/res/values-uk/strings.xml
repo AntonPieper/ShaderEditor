@@ -359,6 +359,7 @@
 	<string name="nav_list">List</string>
 	<string name="nav_recent">Нещодавні</string>
 	<string name="nav_all_link">Усі %d</string>
+	<string name="nav_all_link_spoken">%s shaders</string>
 	<string name="nav_all_shaders">Усі шейдери</string>
 	<string name="nav_this_week">Цього тижня</string>
 	<string name="nav_last_week">Минулого тижня</string>
@@ -415,8 +416,8 @@
 	<string name="nav_cannot_open_tap">%1$s cannot be opened here: the editor opens files up to 16 MB</string>
 	<string name="nav_kind_folder">folder</string>
 	<string name="nav_kind_shader">shader</string>
-	<string name="nav_kind_shader_not_run">shader, not run yet</string>
-	<string name="nav_kind_shader_failed">shader, failed to build</string>
+	<string name="nav_state_not_run">not run yet</string>
+	<string name="nav_state_failed">failed to build</string>
 	<string name="nav_kind_pass">shader pass</string>
 	<string name="nav_kind_image">image</string>
 	<string name="nav_kind_image_size">image, %1$d by %2$d</string>
