@@ -41,6 +41,16 @@ final class ImageSheets {
 		 * and put the caret on the sampler name it declares.
 		 */
 		void insertTexture(@NonNull String statement, @NonNull String name);
+
+		/**
+		 * The sampler of the file in the editor that reads image, the
+		 * first if several do; null where its input cannot be replaced.
+		 */
+		@Nullable
+		String replaceable(@NonNull ProjectPath image);
+
+		/** Opens Add input for sampler. */
+		void replace(@NonNull String sampler);
 	}
 
 	/** Reads the image for its sheet, until the sheet goes. */
@@ -96,6 +106,9 @@ final class ImageSheets {
 				? InsertTexture.of(edited.text(), edited.path().toString(),
 						path.toString())
 				: null;
+		String sampler = offer == InsertTexture.Offer.READS_ALREADY
+				? editor.replaceable(path)
+				: null;
 		String says = switch (offer) {
 			case OFFERED -> lines.statement();
 			case NO_SHADER_HERE -> activity.getString(
@@ -103,9 +116,11 @@ final class ImageSheets {
 			case NOT_A_SHADER -> activity.getString(
 					R.string.nav_insert_not_shader,
 					edited.path().getFileName());
-			case READS_ALREADY -> activity.getString(
-					R.string.nav_insert_reads_already,
-					edited.path().getFileName());
+			case READS_ALREADY -> sampler != null
+					? activity.getString(R.string.nav_replace_picks, sampler,
+							edited.path().getFileName())
+					: activity.getString(R.string.nav_insert_reads_already,
+							edited.path().getFileName());
 			// Not when the sheet opens: then the file is the one shown.
 			case ANOTHER_FILE -> activity.getString(
 					R.string.nav_insert_where);
@@ -121,11 +136,17 @@ final class ImageSheets {
 						source.title(place.level()));
 		dismiss();
 		ImageSheet shown = new ImageSheet(activity, row.name(), where,
+				sampler != null,
 				lines != null ? edited.path().getFileName() : null, says,
 				noChanges, new ImageSheet.Listener() {
 					@Override
 					public void onInsert() {
-						insert(project, key, edited, path);
+						if (sampler != null) {
+							editor.replace(sampler);
+							inserted.run();
+						} else {
+							insert(project, key, edited, path);
+						}
 					}
 
 					@Override

@@ -1523,6 +1523,17 @@ public final class LibraryScreen implements ShaderScreen {
 							@NonNull String name) {
 						editorFragment.insertTexture(statement, name);
 					}
+
+					@Nullable
+					@Override
+					public String replaceable(@NonNull ProjectPath image) {
+						return links.replaceable(image);
+					}
+
+					@Override
+					public void replace(@NonNull String sampler) {
+						links.attachInput(sampler);
+					}
 				});
 	}
 

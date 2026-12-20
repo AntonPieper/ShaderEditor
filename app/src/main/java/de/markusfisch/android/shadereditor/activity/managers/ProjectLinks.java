@@ -264,6 +264,17 @@ final class ProjectLinks implements FileLinks {
 		}
 	}
 
+	// The first sampler of the file shown that reads image; null where
+	// Replace is not offered.
+	@Nullable
+	String replaceable(@NonNull ProjectPath image) {
+		Document document = canAttachInput() ? project.document(file) : null;
+		return document != null
+				? AttachInput.annotated(document.text().toString(), file,
+						image)
+				: null;
+	}
+
 	@Override
 	public void refresh() {
 		fresh.clear();

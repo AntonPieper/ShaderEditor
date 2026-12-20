@@ -7,6 +7,8 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import de.markusfisch.android.shadereditor.project.ProjectPath;
+
 public class AttachInputTest {
 	private static final String INPUT =
 			"#pragma se input \"paper.png\"\nuniform sampler2D iChannel0;";
@@ -261,5 +263,23 @@ public class AttachInputTest {
 				1));
 		assertNull(AttachInput.annotated("#pragma se input \"x.png\"\n" +
 				"float f;\nuniform sampler2D a;\n", 0));
+	}
+
+	@Test
+	public void theFirstSamplerThatReadsAPictureIsTheOneOfItsSheet() {
+		ProjectPath edited = ProjectPath.parse("shaders/a.frag").value();
+		String text = "#pragma se input \"../textures/n.png\"\n" +
+				"uniform sampler2D first;\n#pragma se input " +
+				"\"../textures/n.png\"\nuniform sampler2D second;\n";
+		assertEquals("first", AttachInput.annotated(text, edited,
+				ProjectPath.parse("textures/n.png").value()));
+		assertNull(AttachInput.annotated(text, edited,
+				ProjectPath.parse("textures/m.png").value()));
+		// The first one that can be replaced, not the first that reads it.
+		assertEquals("second", AttachInput.annotated(
+				"#pragma se input \"../textures/n.png\"\n" +
+						"uniform sampler2D a[2];\n" + text.substring(
+						text.indexOf("#pragma se input", 5)), edited,
+				ProjectPath.parse("textures/n.png").value()));
 	}
 }

@@ -48,6 +48,9 @@ public final class ImageSheet {
 	/**
 	 * @param where    the folder and, when the running shader reads
 	 *                 it, which shader
+	 * @param replaces whether Replace stands in place of Insert as
+	 *                 texture, and lines says what it changes: the file
+	 *                 reads the image
 	 * @param into     the file Insert as texture adds to, or null when
 	 *                 it cannot be offered
 	 * @param lines    the lines it adds, or why it cannot be offered
@@ -57,7 +60,7 @@ public final class ImageSheet {
 	// The sheet gives its content a parent only once it is set.
 	@SuppressLint("InflateParams")
 	public ImageSheet(@NonNull Context context, @NonNull String name,
-			@NonNull String where, @Nullable String into,
+			@NonNull String where, boolean replaces, @Nullable String into,
 			@NonNull String lines, @Nullable String noChanges,
 			@NonNull Listener listener) {
 		View view = LayoutInflater.from(context).inflate(R.layout.sheet_image,
@@ -79,8 +82,9 @@ public final class ImageSheet {
 		} else {
 			says.setText(lines);
 			code.setVisibility(View.GONE);
+			((TextView) insert).setText(R.string.replace);
 			// No button that does nothing.
-			insert.setVisibility(View.GONE);
+			insert.setVisibility(replaces ? View.VISIBLE : View.GONE);
 		}
 		View rename = view.findViewById(R.id.image_rename);
 		View delete = view.findViewById(R.id.image_delete);
