@@ -163,6 +163,8 @@ public class MainMenuManager {
 
 	private void prepareMenu() {
 		View menuView = popupWindow.getContentView();
+		// It opens at the top, not where it was scrolled to last.
+		menuView.scrollTo(0, 0);
 		updateUndoRedoMenu(menuView);
 		menuView.findViewById(R.id.find).setVisibility(
 				editorActions.canFind() ? View.VISIBLE : View.GONE);
