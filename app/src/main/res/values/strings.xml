@@ -418,6 +418,7 @@
 	<string name="nav_insert_where">Open a shader of this folder to insert it as a texture.</string>
 	<string name="nav_insert_not_shader">%1$s is no shader: open a shader of this folder to insert this image as a texture.</string>
 	<string name="nav_insert_reads_already">%1$s reads this picture already.</string>
+	<string name="nav_input_reads_already">Line %1$d reads this already.</string>
 	<string name="nav_replace_picks">Replace picks another input for %1$s in %2$s.</string>
 	<string name="nav_insert_another_file">The editor shows another file now: open the picture again to insert it.</string>
 	<string name="nav_insert_not_now">Not inserted: %1$s cannot take this picture now. Open the picture again to see why.</string>
