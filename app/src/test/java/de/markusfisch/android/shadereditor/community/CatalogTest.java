@@ -276,6 +276,15 @@ public class CatalogTest {
 				catalog.standing(Catalog.Order.NAME, null)));
 	}
 
+	// What one reads is the name, not the folder the site keeps it in.
+	@Test
+	public void byNameIsByTheNameShown() throws InterruptedException {
+		list("a/zebra 1 Aurora", "b/Ant 3 water", "c/bee 1 Lava");
+		look(true);
+		assertEquals(List.of("a/zebra", "c/bee", "b/Ant"), ids(
+				catalog.standing(Catalog.Order.NAME, null)));
+	}
+
 	// One list, whatever its size: the subjects share it out.
 	@Test
 	public void threeThousandAreOneFile() throws InterruptedException {

@@ -292,7 +292,7 @@ public final class Catalog {
 				Integer.compare(b.likes(), a.likes()));
 		List<Index.Shader> name = new ArrayList<>(newest);
 		Collections.sort(name, (a, b) ->
-				a.folder().compareToIgnoreCase(b.folder()));
+				a.name().compareToIgnoreCase(b.name()));
 		Map<Order, List<Index.Shader>> ordered = new EnumMap<>(Order.class);
 		ordered.put(Order.LIKES, likes);
 		ordered.put(Order.NEWEST, newest);
