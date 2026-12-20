@@ -41,7 +41,7 @@
 
 	<string name="wallpaper">桌布</string>
 	<string name="save_battery">省电模式</string>
-	<string name="save_battery_summary">電池電量低時停止渲染</string>
+	<string name="save_battery_summary">電量低或開啟省電模式時停止渲染</string>
 	<string name="sort_by_last_modification">按最後修改時間排序</string>
 	<string name="sensor_delay">感應器延遲</string>
 	<string name="no_shader_selected">未選取著色器</string>

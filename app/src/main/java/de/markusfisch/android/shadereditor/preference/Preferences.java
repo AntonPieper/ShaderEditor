@@ -16,6 +16,7 @@ import java.util.Map;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.opengl.PictureLimit;
+import de.markusfisch.android.shadereditor.receiver.LowPower;
 
 public class Preferences {
 	public static final String WALLPAPER_SHADER = "shader";
@@ -87,6 +88,8 @@ public class Preferences {
 	private boolean useTabForIndent = true;
 	private boolean saveOnRun = true;
 	private boolean batteryLow = false;
+	// Android's Battery Saver, kept by ShaderWallpaperService while it runs.
+	private volatile boolean batterySaver = false;
 	// Written by the battery receiver, read by shaders on the GL thread.
 	private volatile boolean powerConnected = false;
 	private long defaultNewShaderId = 0;
@@ -410,7 +413,8 @@ public class Preferences {
 
 
 	public boolean isLowPowerMode() {
-		return saveBattery && batteryLow && !powerConnected;
+		return LowPower.applies(saveBattery, batteryLow, powerConnected,
+				batterySaver);
 	}
 
 	public boolean isBatteryLow() {
@@ -419,6 +423,10 @@ public class Preferences {
 
 	public void setBatteryLow(boolean isLow) {
 		batteryLow = isLow;
+	}
+
+	public void setBatterySaver(boolean on) {
+		batterySaver = on;
 	}
 
 	public boolean isPowerConnected() {
