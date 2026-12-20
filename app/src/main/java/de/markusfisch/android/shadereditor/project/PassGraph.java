@@ -265,9 +265,9 @@ final class PassGraph {
 		}
 		markPerFrame();
 		List<Node> order = order(current, "Current-frame cycle",
-				"read one of them with frame=previous");
+				"read one of them with frame=previous", true);
 		List<Node> resetOrder = order(initial, "Initial source cycle",
-				"start one of them from an image or from black");
+				"start one of them from an image or from black", false);
 		if (order != null) {
 			nodes.clear();
 			nodes.addAll(order);
@@ -319,14 +319,15 @@ final class PassGraph {
 	 * every link target before its source, ties broken by path.
 	 */
 	private List<Node> order(Map<Node, Set<Link>> links, String cycle,
-			String hint) {
+			String hint, boolean itself) {
 		List<Node> sorted = new ArrayList<>(nodes);
 		Collections.sort(sorted, BY_PATH);
 		Map<Node, Integer> state = new HashMap<>();
 		int errors = diagnostics.size();
 		for (Node node : sorted) {
-			visit(node, links, state, new ArrayList<>(), cycle + ": %s, " +
-					hint);
+			// The remedy comes first: a row of the code is cut short.
+			visit(node, links, state, new ArrayList<>(), itself,
+					cycle + ", " + hint + ": %s");
 		}
 		if (diagnostics.size() > errors) {
 			return null;
@@ -356,7 +357,8 @@ final class PassGraph {
 
 	// State 1 is on the current path, 2 is done.
 	private void visit(Node node, Map<Node, Set<Link>> links,
-			Map<Node, Integer> state, List<Link> path, String message) {
+			Map<Node, Integer> state, List<Link> path, boolean itself,
+			String message) {
 		if (state.containsKey(node)) {
 			return;
 		}
@@ -365,9 +367,9 @@ final class PassGraph {
 			Integer seen = state.get(link.to);
 			path.add(link);
 			if (seen == null) {
-				visit(link.to, links, state, path, message);
+				visit(link.to, links, state, path, itself, message);
 			} else if (seen == 1) {
-				reportCycle(path, message);
+				reportCycle(path, itself, message);
 			}
 			path.remove(path.size() - 1);
 		}
@@ -379,7 +381,8 @@ final class PassGraph {
 		return out != null ? out : Set.of();
 	}
 
-	private void reportCycle(List<Link> path, String message) {
+	private void reportCycle(List<Link> path, boolean itself,
+			String message) {
 		Node start = path.get(path.size() - 1).to;
 		int first = path.size() - 1;
 		while (path.get(first).from != start) {
@@ -395,6 +398,11 @@ final class PassGraph {
 					.append(link.to.file);
 		}
 		Link at = path.get(first);
+		if (itself && path.size() - first == 1) {
+			error(at.file, at.line, at.to.file.getFileName() +
+					" reads itself: add frame=previous");
+			return;
+		}
 		error(at.file, at.line, String.format(message,
 				files + " (" + sites + ")"));
 	}

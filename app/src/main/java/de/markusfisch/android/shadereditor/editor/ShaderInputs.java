@@ -55,14 +55,14 @@ public final class ShaderInputs {
 	}
 
 	/**
-	 * The files of items, in their order, that edited may read: those
-	 * named as shaders that run, but edited itself.
+	 * The files of items, in their order, that a shader may read: those
+	 * named as shaders that run, the shader itself among them (its last
+	 * frame).
 	 */
-	public static List<ProjectPath> among(List<OpenProject.Item> items,
-			ProjectPath edited) {
+	public static List<ProjectPath> among(List<OpenProject.Item> items) {
 		List<ProjectPath> shaders = new ArrayList<>();
 		for (OpenProject.Item item : items) {
-			if (!item.folder() && !item.path().equals(edited) &&
+			if (!item.folder() &&
 					Naming.namesShader(item.path().getFileName())) {
 				shaders.add(item.path());
 			}

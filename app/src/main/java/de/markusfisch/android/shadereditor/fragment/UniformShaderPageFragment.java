@@ -98,12 +98,17 @@ public class UniformShaderPageFragment extends AddUniformPageFragment
 
 		folder = new FolderInputs(requireContext(),
 				requireActivity().getIntent());
-		folder.open(listed -> ShaderInputs.among(listed, folder.edited()),
+		folder.open(ShaderInputs::among,
 				new FolderInputs.Listener() {
 					@Override
 					public void onFound(@NonNull List<ProjectPath> files) {
 						found.addAll(files);
-						show(files);
+						// The shader itself first: its own last frame.
+						if (found.remove(folder.edited())) {
+							found.add(0, folder.edited());
+						}
+						items.clear();
+						show(found);
 					}
 
 					@Override
@@ -165,6 +170,8 @@ public class UniformShaderPageFragment extends AddUniformPageFragment
 		boolean read = folder.already().contains(path);
 		int says = read
 				? R.string.inputs_reads_already
+				: path.equals(folder.edited())
+				? R.string.previous_frame
 				: look != null && look.reads()
 				? R.string.inputs_last_frame
 				: 0;
