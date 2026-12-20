@@ -210,6 +210,7 @@ public final class ShaderEngine {
 	private float pacedSpeed = 1f;
 	private int pacedFps;
 	private volatile boolean stands;
+	private volatile boolean goesOnOverResize;
 	// GL thread: whether the motion sensors were told of stands.
 	private boolean wasStands;
 	private volatile int glesVersion;
@@ -264,6 +265,13 @@ public final class ShaderEngine {
 	public void setStands(boolean stands) {
 		this.stands = stands;
 		requestRender();
+	}
+
+	// Any thread, for a host that changes the size by itself. With it the
+	// clock, the frame number and the histories run on over a new size,
+	// the histories stretched; without, as at first, all start again.
+	public void setGoesOnOverResize(boolean goesOn) {
+		goesOnOverResize = goesOn;
 	}
 
 	// Any thread. picture is equal for the revisions of what runs, such as
@@ -491,6 +499,12 @@ public final class ShaderEngine {
 	public void onSurfaceChanged(int width, int height) {
 		long now = host.nanoTime();
 		rate.setRefreshRate(host.refreshRate());
+		var build = shaders.current();
+		boolean goesOn = goesOnOverResize && build != null &&
+				!build.needsFrame();
+		if (goesOn) {
+			inputs.stretchTouches(width, height);
+		}
 		boolean renderSizeChanged = inputs.resize(width, height);
 		sources.setDeviceRotation(host.screenTurn());
 		sources.setRenderSize(inputs.getRenderWidth(), inputs.getRenderHeight());
@@ -501,8 +515,12 @@ public final class ShaderEngine {
 		// Time and frame number start again with the histories.
 		if (renderSizeChanged) {
 			thumbnails.onFramesLost();
-			if (createCurrentTargets()) {
+			if (createCurrentTargets(goesOn) && !goesOn) {
 				inputs.restart(now);
+			}
+			if (goesOn && paused) {
+				// The frame it stands at, at the new size.
+				againAsked.set(true);
 			}
 		}
 
@@ -839,16 +857,17 @@ public final class ShaderEngine {
 
 	// After a resize. False when no target changed its size, so they keep
 	// what they hold.
-	private boolean createCurrentTargets() {
+	private boolean createCurrentTargets(boolean goesOn) {
 		var build = shaders.current();
 		if (build == null) {
 			return true;
 		}
 		var errors = new ArrayList<ProjectDiagnostic>();
-		var allocation = build.createTargets(
-				inputs.getRenderWidth(),
-				inputs.getRenderHeight(),
-				errors);
+		int width = inputs.getRenderWidth();
+		int height = inputs.getRenderHeight();
+		var allocation = goesOn
+				? build.resizeTargets(width, height, renderPipeline, errors)
+				: build.createTargets(width, height, errors);
 		if (allocation == ShaderSwap.Allocation.KEPT) {
 			return false;
 		} else if (allocation != ShaderSwap.Allocation.MADE) {

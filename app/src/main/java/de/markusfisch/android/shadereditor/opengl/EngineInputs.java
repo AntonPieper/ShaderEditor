@@ -199,6 +199,26 @@ final class EngineInputs {
 		this.rests = rests;
 	}
 
+	// GL thread, before a resize() over which the picture goes on: the
+	// touches stay where they are in it.
+	void stretchTouches(int width, int height) {
+		if (surfaceWidth < 1 || surfaceHeight < 1) {
+			return;
+		}
+		float x = width / (float) surfaceWidth;
+		float y = height / (float) surfaceHeight;
+		synchronized (lock) {
+			touchX *= x;
+			touchY *= y;
+			touchStartX *= x;
+			touchStartY *= y;
+			for (int i = 0, end = pointerCount * 3; i < end; i += 3) {
+				pointers[i] *= x;
+				pointers[i + 1] *= y;
+			}
+		}
+	}
+
 	// Guarded by lock.
 	private boolean setRenderSize() {
 		int w = renderSize(surfaceWidth, quality);
