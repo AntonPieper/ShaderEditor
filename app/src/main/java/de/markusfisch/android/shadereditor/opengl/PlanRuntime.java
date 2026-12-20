@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.opengl;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.nio.Buffer;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
@@ -623,6 +624,42 @@ final class PlanRuntime implements ShaderSwap.Build {
 		if (output == null) {
 			return;
 		}
+		drawPasses(pipeline, builtins, frame, again);
+		var picture = output.drawn();
+		device.applySampling(picture, presentSampling);
+		var texture = picture;
+		if (shown != plan.output() && targets[shown] != null) {
+			// With its own pixels, as a pass reads another.
+			texture = targets[shown].drawn();
+			device.applySampling(texture, Sampling.PASS);
+		}
+		pipeline.present(texture, picture, frame.surfaceWidth,
+				frame.surfaceHeight);
+		drawn = true;
+		stillDrawn = true;
+		swapFrame();
+	}
+
+	// GL thread of a sound, whose plan is one pass without initial content.
+	// Draws a block, with again in place of the one drawn last, and reads
+	// its pixels. Returns why it could not, or null.
+	@Nullable
+	String drawBlock(@NonNull ActiveBuiltins builtins,
+			@NonNull FrameInputs frame, boolean again,
+			@NonNull Buffer pixels) {
+		// Also one that is always the same: its target is bound to be read.
+		stillDrawn = false;
+		drawPasses(null, builtins, frame, again);
+		drawn = true;
+		swapFrame();
+		return device.readFloats(RenderPlan.SOUND_BLOCK, 1, pixels);
+	}
+
+	private void drawPasses(
+			@Nullable ShaderRenderPipeline pipeline,
+			@NonNull ActiveBuiltins builtins,
+			@NonNull FrameInputs frame,
+			boolean again) {
 		boolean redraws = again && drawn && !reset;
 		if (redraws) {
 			swapFrame();
@@ -657,19 +694,6 @@ final class PlanRuntime implements ShaderSwap.Build {
 				holds = true;
 			}
 		}
-		var picture = output.drawn();
-		device.applySampling(picture, presentSampling);
-		var texture = picture;
-		if (shown != plan.output() && targets[shown] != null) {
-			// With its own pixels, as a pass reads another.
-			texture = targets[shown].drawn();
-			device.applySampling(texture, Sampling.PASS);
-		}
-		pipeline.present(texture, picture, frame.surfaceWidth,
-				frame.surfaceHeight);
-		drawn = true;
-		stillDrawn = true;
-		swapFrame();
 	}
 
 	// What each pass drew becomes its previous frame, or, again, the
@@ -854,7 +878,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// What a pass starts as is an image, or what a pass draws at its own
 	// size, stretched.
 	private void initialize(
-			@NonNull ShaderRenderPipeline pipeline,
+			@Nullable ShaderRenderPipeline pipeline,
 			@NonNull ActiveBuiltins builtins,
 			@NonNull FrameInputs frame) {
 		for (var target : targets) {
@@ -875,7 +899,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 				picture = textures.get(new PlanBindings.Texture(
 						initial.image(), false));
 			}
-			if (picture instanceof GlTexture2D texture) {
+			if (picture instanceof GlTexture2D texture && pipeline != null) {
 				device.applySampling(texture, Sampling.IMAGE);
 				pipeline.stretch(texture, targets[pass].history());
 			}

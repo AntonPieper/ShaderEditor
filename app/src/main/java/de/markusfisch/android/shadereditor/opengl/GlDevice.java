@@ -669,6 +669,16 @@ class GlDevice {
 				buffer);
 	}
 
+	// GLES3: four floats a pixel of the bound target of half floats.
+	// Waits until they are drawn. Returns why it could not, or null.
+	@Nullable
+	String readFloats(int width, int height, @NonNull Buffer buffer) {
+		clearGlErrors();
+		GLES20.glReadPixels(0, 0, width, height, GLES20.GL_RGBA,
+				GLES20.GL_FLOAT, buffer);
+		return takeError("glReadPixels");
+	}
+
 	@Nullable
 	private ShaderCompileResult compileShader(int type,
 			@NonNull String source,

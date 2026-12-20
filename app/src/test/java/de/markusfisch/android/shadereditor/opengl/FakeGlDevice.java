@@ -142,6 +142,25 @@ class FakeGlDevice extends GlDevice {
 		}
 	}
 
+	// What readFloats() answers for the block drawn last, or null when it
+	// fails.
+	interface Pixels {
+		float[] of(Draw draw);
+	}
+
+	Pixels floats = draw -> new float[4];
+
+	// The same at every pixel.
+	@Nullable
+	@Override
+	String readFloats(int width, int height, @NonNull Buffer buffer) {
+		float[] pixel = floats.of(draws.get(draws.size() - 1));
+		for (int i = 0; pixel != null && i < width * height * 4; ++i) {
+			((java.nio.FloatBuffer) buffer).put(i, pixel[i % 4]);
+		}
+		return pixel != null ? null : "glReadPixels failed";
+	}
+
 	@NonNull
 	@Override
 	GlTexture2D createTexture2D() {

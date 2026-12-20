@@ -49,19 +49,19 @@ final class EngineInputs {
 	// Until the first touch, and the first touch down, they read 0.
 	private boolean touched;
 	private boolean started;
-	// Whether a touch began that no frame was told of yet.
-	private boolean began;
+	// How many touches began: a frame compares it with the frame before.
+	private int touches;
 	private float offsetX;
 	private float offsetY;
 	private float quality = 1f;
 	private int renderWidth;
 	private int renderHeight;
-	// GL thread only.
 	private int surfaceWidth;
 	private int surfaceHeight;
+	// GL thread only.
 	private long startTime;
 	private int frame;
-	private float startRandom;
+	private volatile float startRandom;
 	// When the frame before was captured; none after a restart or a
 	// pause.
 	private long lastCapture;
@@ -126,7 +126,7 @@ final class EngineInputs {
 					touchStartX = touchX;
 					touchStartY = touchY;
 					started = touched;
-					began = touched;
+					touches += touched ? 1 : 0;
 					break;
 				case MotionEvent.ACTION_UP:
 				case MotionEvent.ACTION_CANCEL:
@@ -150,9 +150,9 @@ final class EngineInputs {
 	// GL thread. Returns true when the render size changed; the clock
 	// restarts only with restart().
 	boolean resize(int width, int height) {
-		surfaceWidth = width;
-		surfaceHeight = height;
 		synchronized (lock) {
+			surfaceWidth = width;
+			surfaceHeight = height;
 			return setRenderSize();
 		}
 	}
@@ -348,13 +348,19 @@ final class EngineInputs {
 		return (float) (nanos / 1000000000.0);
 	}
 
+	// Any thread. What the fingers do now, for another than the picture,
+	// which keeps in and its own clock.
+	void copyTo(@NonNull FrameInputs in) {
+		fill(in, in.fTimeMax);
+	}
+
 	@NonNull
 	private FrameInputs fill(@NonNull FrameInputs in, float fTimeMax) {
 		in.fTimeMax = fTimeMax;
 		in.startRandom = startRandom;
-		in.surfaceWidth = surfaceWidth;
-		in.surfaceHeight = surfaceHeight;
 		synchronized (lock) {
+			in.surfaceWidth = surfaceWidth;
+			in.surfaceHeight = surfaceHeight;
 			in.width = renderWidth;
 			in.height = renderHeight;
 			// From the bottom left, in render pixels, as the engine has
@@ -365,8 +371,8 @@ final class EngineInputs {
 			in.touchStartY = started
 					? renderHeight - touchStartY * quality
 					: 0;
-			in.touchBegan = began;
-			began = false;
+			in.touchBegan = in.touches != touches;
+			in.touches = touches;
 			in.mouseX = touched ? in.touchX / renderWidth : 0;
 			in.mouseY = touched ? 1 - touchY * quality / renderHeight : 0;
 			in.pointerCount = pointerCount;
