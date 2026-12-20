@@ -252,13 +252,24 @@ One project frame has one input/time snapshot and one frame number; a pass with 
 Frame procedure:
 
 1. Freeze references to all previous-frame outputs and capture shared inputs/time.
-2. Draw reachable passes that are due (section 5, `fps`) once in current-edge order, using fixed previous references and freshly produced current references.
+2. Draw reachable passes that are due (section 5, `fps`) and do not stand (below) once in current-edge order, using fixed previous references and freshly produced current references.
 3. Complete the entry output and present it.
 4. Publish the frame and advance histories/frame number together.
 
 Do not swap individual pass histories immediately after their draws. Never sample the texture attached as the current draw destination. A pass needs two outputs if any consumer needs its history; otherwise one is sufficient. There is no partial-frame recovery. Programs are linked and targets are complete before a plan becomes active, so a frame of an active plan either runs to the end or the context is lost, and context loss triggers the normal rebuild and reset. Do not poll GL errors per draw or keep a separate retained presentation copy.
 
 Restart, successful activation of a new project revision, changed render-target dimensions, and GL context recreation reset all project histories and frame number. Restart also restarts ordinary animation time as the existing restart/reload contract requires; do not accidentally reset separately persisted wallpaper runtime contrary to its existing contract. No selective history preservation in v1. Pausing stops frame advancement. If the context survives, preserve history; existing time providers retain their documented pause behavior. Do not implement catch-up simulation steps on resume.
+
+**A picture rests until something it reads changes.** When no pass drawn in the frames reads anything that changes by itself from frame to frame, the host asks for no frames; one comes when something it reads changes, and for what asks for one anyway (a new build, new targets, Restart, a thumbnail, a pass shown). What counts is what the linked programs use, not what the text declares. Every builtin says in `UniformTable` when it changes (`Change`), and one that says nothing changes always:
+
+- in every frame: `time`, `runtime`, `subsecond`, `ftime`, `frame`, `timeDelta`, `frameRate`, the camera, the microphone, the motion sensors, `lastNotificationTime`, and any read of a previous picture;
+- when a second turns: `second` with `time`; `daytime` with the clock on the wall; `mediaVolume`, which Android does not announce, is looked up then. `date` too where only its year, month and day are read (`date.xyz` or fewer, by name): its last component goes on in every frame with its fraction;
+- when it is told: the touch, `offset`, `light`, `pressure`, `proximity`, `battery`, `powerConnected`, `nightMode`, `notificationCount`;
+- never while it runs: `resolution`, `startRandom`.
+
+The user's limit and the running file's `fps` hold for these frames too. A pass with `fps` that was not due when something changed gets another frame when it is. Where the battery is low and *Save battery* is on, a wallpaper that moves by itself stands, also when it is touched or swiped, and one that rests goes on. Held by `ChangeTest` and `RestingPictureTest`.
+
+A pass that reads only `resolution`, `startRandom`, images and other passes of which this is true draws the same picture in every frame. It is drawn once, also while other passes go on and whatever its `fps`, and again after a reset, with a new build and when a paused frame is drawn again. A painted background is a plain pass. One whose previous picture is read is drawn every frame.
 
 ## 8. Includes and source maps
 
@@ -377,8 +388,6 @@ The move runs by itself at the first start of a build that has project mode on, 
 - What the converter could not convert exactly (section 12.1) is reported with the shader, as its warnings.
 - A library texture that no shader reads is not moved. It stays in the database, where Add texture still finds it and copies it into `textures/` when it is used (UX 4). Before the database code is removed (phase 3), those have to be written too.
 - The process may die at any point. The note is written before a name is used and after a shader is complete, so a second run continues where the first stopped, makes no second copy and loses nothing (FILES 5.1b lists every step).
-
-A debug build can **redo the move**: the library folder and its metadata are renamed aside (`Shaders before redo`, with a number when that is taken), nothing is deleted, and the move runs again into an empty library. It refuses while the library is open or holds unsaved text. The old library keeps its session, so opening `Shaders before redo` finds its undo histories again; its settings and pictures are kept in `files/library before redo` and are not attached to it again. The new library starts with a session, settings and pictures of its own.
 
 #### The archive
 

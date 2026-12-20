@@ -20,10 +20,7 @@ public class BatteryLevelReceiver extends BroadcastReceiver {
 		} else if (Intent.ACTION_BATTERY_OKAY.equals(action)) {
 			setLowPowerMode(false);
 		} else if (Intent.ACTION_BATTERY_CHANGED.equals(action)) {
-			int status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
-			boolean isConnected = status == BatteryManager.BATTERY_STATUS_CHARGING ||
-					status == BatteryManager.BATTERY_STATUS_FULL;
-			setPowerConnected(isConnected);
+			setPowerConnected(isPowerConnected(intent));
 			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
 				setLowPowerMode(intent.getBooleanExtra(BatteryManager.EXTRA_BATTERY_LOW,
 						ShaderEditorApp.preferences.isBatteryLow()));
@@ -31,6 +28,13 @@ public class BatteryLevelReceiver extends BroadcastReceiver {
 				updateRenderMode();
 			}
 		}
+	}
+
+	// As an ACTION_BATTERY_CHANGED says.
+	public static boolean isPowerConnected(Intent intent) {
+		int status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+		return status == BatteryManager.BATTERY_STATUS_CHARGING ||
+				status == BatteryManager.BATTERY_STATUS_FULL;
 	}
 
 	private static void setPowerConnected(boolean connected) {

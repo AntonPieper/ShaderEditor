@@ -296,6 +296,25 @@ public class SensorSourcesTest {
 		assertFalse(rotation.inclined);
 	}
 
+	// A picture that rests is drawn for a reading that is another one.
+	@Test
+	public void theSlowSensorsTellOfEveryNewReading() {
+		for (var sensor : Map.of("light", Sensor.TYPE_LIGHT, "pressure",
+				Sensor.TYPE_PRESSURE, "proximity", Sensor.TYPE_PROXIMITY)
+				.entrySet()) {
+			var device = new Device(sensor.getValue());
+			int[] told = new int[1];
+			device.sources.setOnChange(() -> ++told[0]);
+			device.link(sensor.getKey());
+			var listener = device.listeners.get(sensor.getValue());
+			// Android gives more values than the sensor has.
+			for (float reading : new float[]{3f, 3f, 4f, 4f, 3f}) {
+				listener.publish(new float[]{reading, told[0], 0f});
+			}
+			assertEquals(sensor.getKey(), 3, told[0]);
+		}
+	}
+
 	@Test
 	public void framesSeeGravityAndLinearFromOneAccelerometerSample() throws Exception {
 		var device = new Device(ACCELEROMETER);

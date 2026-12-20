@@ -33,7 +33,9 @@ public final class ProjectSessions {
 		DOCUMENT,
 		DATABASE,
 		// The examples that come with the app, by folder of its assets.
-		EXAMPLES;
+		EXAMPLES,
+		// A shader of Community, by what CommunityShaders keeps of it.
+		COMMUNITY;
 
 		/**
 		 * Whether what the place holds comes from elsewhere and is read
@@ -41,7 +43,7 @@ public final class ProjectSessions {
 		 * a tap on one shows its picture first.
 		 */
 		public boolean fromElsewhere() {
-			return this == EXAMPLES;
+			return this == EXAMPLES || this == COMMUNITY;
 		}
 	}
 
@@ -53,8 +55,8 @@ public final class ProjectSessions {
 	 */
 	public record Recent(String id, Locator locator, String name,
 			String location, long opened, boolean unsaved) {
-		// A folder of the app's own storage by its name now, as "Shaders before
-		// redo" for a library put aside, never by the name it had when opened.
+		// A folder of the app's own storage by its name now, never by the
+		// name it had when opened.
 		public String shownName() {
 			if (locator.kind() == Kind.DIRECTORY) {
 				String folder = new File(locator.value()).getName();
@@ -122,23 +124,19 @@ public final class ProjectSessions {
 				: null;
 	}
 
-	// The files it is about were moved to to: the session, with its unsaved
-	// text, histories and what it shows, follows. Returns whether no session
-	// is of from now.
-	public synchronized boolean relocate(Locator from, Locator to) {
-		String id = find(from);
-		if (id == null) {
-			return true;
+	// Listed or not, in no particular order.
+	public synchronized List<String> ids(Kind kind) {
+		List<String> ids = new ArrayList<>();
+		String[] names = disk.names(root);
+		if (names != null) {
+			for (String name : names) {
+				Locator locator = locator(name);
+				if (locator != null && locator.kind() == kind) {
+					ids.add(name);
+				}
+			}
 		}
-		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-		try (DataOutputStream out = new DataOutputStream(bytes)) {
-			out.writeInt(MAGIC);
-			out.writeUTF(to.kind().name());
-			out.writeUTF(to.value());
-		} catch (IOException e) {
-			return false;
-		}
-		return replace(new File(root, id), LOCATOR, bytes.toByteArray());
+		return ids;
 	}
 
 	public synchronized String find(Locator locator) {
@@ -261,7 +259,7 @@ public final class ProjectSessions {
 
 	// Also of a session that is not listed: its journal holds unsaved text,
 	// readable or not, or cannot be looked at now.
-	boolean holdsText(String id) {
+	public boolean holdsText(String id) {
 		Journal.Scan journals = new Journal(file(id, DRAFTS), disk).scan();
 		return !journals.headers().isEmpty() || journals.damaged() > 0 ||
 				!journals.complete();

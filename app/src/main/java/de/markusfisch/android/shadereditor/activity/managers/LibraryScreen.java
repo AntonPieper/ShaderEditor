@@ -793,11 +793,6 @@ public final class LibraryScreen implements ShaderScreen {
 	}
 
 	@Override
-	public void moveLibraryAgain() {
-		askToMoveLibraryAgain();
-	}
-
-	@Override
 	public void run() {
 		// Run ends tuning, keeping the value: what runs is the text.
 		files.endTuning(true);
@@ -1432,25 +1427,6 @@ public final class LibraryScreen implements ShaderScreen {
 		if (text != null && ShaderToyJson.recognizes(text)) {
 			askToImport(text);
 		}
-	}
-
-	// Asks first: the library is put aside and made anew.
-	private void askToMoveLibraryAgain() {
-		new MaterialAlertDialogBuilder(activity)
-				.setTitle(R.string.library_move_again)
-				.setMessage(R.string.library_move_again_message)
-				.setPositiveButton(R.string.library_move_again, (d, w) -> {
-					// Nothing may hold the library open, and no text of it stays in the
-					// editor to be typed into and saved to nowhere while it is put aside.
-					leaveNotMoved();
-					files.leave();
-					open = nothing(OpenState.Kind.MOVING);
-					showOpen();
-					drawer.closeLibrary();
-					libraryStart.redo(dataSource);
-				})
-				.setNegativeButton(android.R.string.cancel, null)
-				.show();
 	}
 
 	// As a tap on its row does.

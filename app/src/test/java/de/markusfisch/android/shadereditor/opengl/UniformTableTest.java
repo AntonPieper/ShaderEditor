@@ -158,14 +158,12 @@ public class UniformTableTest {
 		var battery = new SystemSources.Battery();
 		battery.level = 0.75f;
 		assertWritten("battery", battery, "float", 0.75f);
+		battery.connected = true;
+		assertWritten("powerConnected", battery, "int", 1f);
+		battery.connected = false;
+		assertWritten("powerConnected", battery, "int", 0f);
 
-		var power = new SystemSources.PowerConnected();
-		power.connected = true;
-		assertWritten("powerConnected", power, "int", 1f);
-		power.connected = false;
-		assertWritten("powerConnected", power, "int", 0f);
-
-		var clock = new SystemSources.Clock();
+		var clock = new SystemSources.Clock(() -> 0);
 		clock.year = 2026f;
 		clock.month = 10f;
 		clock.day = 11f;
@@ -186,19 +184,29 @@ public class UniformTableTest {
 		assertWritten("micAmplitude", mic, "float", 0.25f);
 	}
 
-	// The seconds of the day go on between two looks at the calendar,
-	// with their fraction.
+	// The seconds of the day go on in every frame with their fraction, and
+	// daytime turns with the clock on the wall, not up to a second later.
 	@Test
-	public void theSecondOfTheDayGoesOnInEveryFrame() {
-		var clock = new SystemSources.Clock();
-		long start = 10000000000L;
-		clock.update(start);
+	public void theSecondTurnsWithTheWall() {
+		long[] wall = {1_800_000_000_250L};
+		var clock = new SystemSources.Clock(() -> wall[0]);
+		clock.update(0);
+		float second = clock.second;
 		float then = clock.secondOfDay;
-		assertTrue(then >= 0f && then < 86401f);
-		clock.update(start + 250000000L);
-		assertEquals(then + .25f, clock.secondOfDay, .02f);
-		clock.update(start + 500000000L);
+		wall[0] += 500;
+		clock.update(0);
 		assertEquals(then + .5f, clock.secondOfDay, .02f);
+		assertEquals(second, clock.second, 0f);
+		wall[0] += 249;
+		clock.update(0);
+		assertEquals(second, clock.second, 0f);
+		wall[0] += 1;
+		clock.update(0);
+		assertEquals((second + 1) % 60, clock.second, 0f);
+		// The clock was set back.
+		wall[0] -= 3000;
+		clock.update(0);
+		assertEquals((second + 58) % 60, clock.second, 0f);
 	}
 
 	@Test

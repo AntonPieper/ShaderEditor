@@ -7,10 +7,12 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import de.markusfisch.android.shadereditor.project.HostDirective.Frame;
 import de.markusfisch.android.shadereditor.project.HostDirective.Mipmap;
@@ -70,6 +72,16 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// the host asks for frames only as often as its fps= says.
 	@NonNull
 	private final PassClock[] clocks;
+	// When what the passes drawn in the frames read changes.
+	private final EnumSet<Change> changes = EnumSet.noneOf(Change.class);
+	// By pass: whether it draws the same picture in every frame, as it
+	// reads nothing that changes and only passes that do so too.
+	@NonNull
+	private final boolean[] still;
+	// Whether this build drew those since a reset.
+	private boolean stillDrawn;
+	// Whether a pass was held in the frame drawn last.
+	private boolean holds;
 	// The sizes of the targets, or null while there are none.
 	@Nullable
 	private RenderPlan.Size[] madeSizes;
@@ -146,6 +158,20 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 		}
 		schedule = PassSchedule.of(plan, backbuffer);
+		for (int pass : schedule.frame) {
+			changes.addAll(passes.get(pass).changes);
+		}
+		still = new boolean[passes.size()];
+		for (int pass : schedule.frame) {
+			var linked = passes.get(pass);
+			// One whose previous frame is read has two to fill.
+			boolean stands = linked.changes.equals(EnumSet.of(Change.BUILD)) &&
+					!schedule.keepsHistory(pass);
+			for (var binding : linked.bindings.passes) {
+				stands &= still[binding.pass()];
+			}
+			still[pass] = stands;
+		}
 		var present = plan.passes().get(plan.output()).target().present();
 		presentSampling = new Sampling(present, present, Mipmap.NONE,
 				Wrap.CLAMP, Wrap.CLAMP);
@@ -233,6 +259,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		if (tunings.isEmpty()) {
 			return;
 		}
+		stillDrawn = false;
 		for (var pass : passes) {
 			pass.applyTuning(tunings);
 		}
@@ -254,6 +281,17 @@ final class PlanRuntime implements ShaderSwap.Build {
 
 	float quality() {
 		return quality;
+	}
+
+	@NonNull
+	Set<Change> changes() {
+		return changes;
+	}
+
+	// Whether a pass with fps= was not due in the frame drawn last, so it
+	// may not have seen what that frame came for.
+	boolean holds() {
+		return holds;
 	}
 
 	float fTimeMax() {
@@ -583,6 +621,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 		if (reset) {
 			reset = false;
+			stillDrawn = false;
 			for (var clock : clocks) {
 				if (clock != null) {
 					clock.restart();
@@ -590,7 +629,11 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 			initialize(pipeline, builtins, frame);
 		}
+		holds = false;
 		for (int pass : schedule.frame) {
+			if (still[pass] && stillDrawn && !again) {
+				continue;
+			}
 			var clock = clocks[pass];
 			if (clock == null || redraws && clock.hasDrawn() ||
 					clock.advance(frame)) {
@@ -599,6 +642,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 				// Held: who reads it gets the picture it drew last, and as
 				// its previous one the picture before that.
 				targets[pass].swap();
+				holds = true;
 			}
 		}
 		var picture = output.drawn();
@@ -612,6 +656,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		pipeline.present(texture, picture, frame.surfaceWidth,
 				frame.surfaceHeight);
 		drawn = true;
+		stillDrawn = true;
 		swapFrame();
 	}
 

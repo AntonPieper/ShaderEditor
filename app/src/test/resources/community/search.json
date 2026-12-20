@@ -1,0 +1,47 @@
+{
+ "version": 1,
+ "fields": [
+  "id",
+  "name",
+  "line",
+  "author",
+  "square"
+ ],
+ "shaders": [
+  [
+   "anton/Back camera",
+   "Back camera",
+   "Turn the phone; the view stays upright (camera)",
+   "anton",
+   "pictures/anton-back-camera-74b5adf4-sq.webp"
+  ],
+  [
+   "anton/Battery",
+   "Battery",
+   "Plug in the charger; the level rises in pulses",
+   "anton",
+   "pictures/anton-battery-0f8a6451-sq.webp"
+  ],
+  [
+   "anton/Blobs",
+   "Blobs",
+   "Drag a finger; its blob melts into the others",
+   "anton",
+   "pictures/anton-blobs-ceb4cf79-sq.webp"
+  ],
+  [
+   "anton/Bloom",
+   "Bloom",
+   "Only the brightest lamps glow; touch to add one",
+   "anton",
+   "pictures/anton-bloom-574b789c-sq.webp"
+  ],
+  [
+   "anton/Clock",
+   "Clock",
+   "Compare with the status bar; the hands agree",
+   "anton",
+   "pictures/anton-clock-68267969-sq.webp"
+  ]
+ ]
+}

@@ -44,7 +44,7 @@
 	<!-- PreferencesFragment -->
 	<string name="wallpaper">Шпалери</string>
 	<string name="save_battery">Економія батареї</string>
-	<string name="save_battery_summary">Зупинити візуалізацію, коли заряд акумулятора низький</string>
+	<string name="save_battery_summary">Зупинити при низькому заряді або економії батареї</string>
 	<string name="sort_by_last_modification">Сортувати за датою останньої зміни</string>
 	<string name="sensor_delay">Затримка датчика</string>
 	<string name="no_shader_selected">Шейдер не вибрано</string>
@@ -509,8 +509,6 @@
 	<string name="move_database">Move database shaders into files</string>
 	<string name="move_database_summary">At the next start. Off, they stay rows after the library\'s files</string>
 	<string name="library_not_moved_line">Not moved</string>
-	<string name="library_move_again">Move shaders again</string>
-	<string name="library_move_again_message">The library is put aside under another name, and every shader of the database is moved into a new one. Nothing is deleted.</string>
 	<plurals name="nav_delete_unsaved">
 		<item quantity="one">%1$d file has unsaved changes, which are deleted too: %2$s</item>
 		<item quantity="few">%1$d files have unsaved changes, which are deleted too: %2$s</item>
@@ -663,6 +661,7 @@
 	<string name="passes_first_frame">first frame</string>
 	<string name="passes_key_badge">reads the last frame</string>
 	<string name="passes_paused">paused</string>
+	<string name="passes_on_change">on change</string>
 	<string name="passes_showing">Showing %1$s</string>
 	<string name="passes_show_output">Show the output again</string>
 	<string name="passes_error_line">error in line %1$d</string>

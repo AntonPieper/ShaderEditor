@@ -27,6 +27,8 @@ final class UniformSources {
 	private SensorRegistry sensors;
 	@Nullable
 	private CameraSource.Binding cameraBinding;
+	@Nullable
+	private volatile Runnable onChange;
 	private int deviceRotation;
 	private int renderWidth;
 	private int renderHeight;
@@ -95,6 +97,19 @@ final class UniformSources {
 		var diagnostics = new ArrayList<>(built);
 		diagnostics.addAll(warnings);
 		return diagnostics;
+	}
+
+	void setOnChange(@Nullable Runnable onChange) {
+		this.onChange = onChange;
+	}
+
+	// Any thread. A running source has a new value for the next frame,
+	// which comes for it where the picture rests.
+	void changed() {
+		var told = onChange;
+		if (told != null) {
+			told.run();
+		}
 	}
 
 	@NonNull

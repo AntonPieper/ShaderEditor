@@ -32,8 +32,10 @@ public class PassMipmapsTest {
 			"#else",
 			"precision mediump float;",
 			"#endif",
+			// Drawn in every frame.
+			"uniform float time;",
 			"void main(void) {",
-			"	gl_FragColor = vec4(1.0);",
+			"	gl_FragColor = vec4(time);",
 			"}");
 	private static final Sampling BASE = new Sampling(Filter.LINEAR,
 			Filter.LINEAR, Mipmap.NONE, Wrap.CLAMP, Wrap.CLAMP);

@@ -383,6 +383,11 @@ public class MainActivity extends AppCompatActivity {
 			}
 
 			@Override
+			public void onDrawnOnChange() {
+				uiManager.setFrameRate(getString(R.string.passes_on_change));
+			}
+
+			@Override
 			public void onLastPicture(boolean shown) {
 				runOnUiThread(() -> editorFragment.setShowsLastPicture(shown));
 			}
@@ -725,11 +730,6 @@ public class MainActivity extends AppCompatActivity {
 			@Override
 			public void onShowFaq() {
 				navigationManager.goToFaq();
-			}
-
-			@Override
-			public void onMoveLibraryAgain() {
-				screen.moveLibraryAgain();
 			}
 		};
 	}

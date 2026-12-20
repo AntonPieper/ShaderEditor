@@ -15,22 +15,30 @@ import androidx.annotation.Nullable;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
+import java.util.Set;
+import java.util.concurrent.CopyOnWriteArraySet;
+
 import de.markusfisch.android.shadereditor.R;
 
 public class NotificationService extends NotificationListenerService {
 	// Read by the GL thread.
 	private static volatile int counter = 0;
 	private static volatile Long lastNotificationTime = null;
+	// Told, on any thread, when one of the two above changed.
+	private static final Set<Runnable> listeners =
+			new CopyOnWriteArraySet<>();
 
 	@Override
 	public synchronized void onNotificationPosted(StatusBarNotification sbn) {
 		counter = getActiveNotifications().length;
 		lastNotificationTime = sbn.getPostTime();
+		tell();
 	}
 
 	@Override
 	public synchronized void onNotificationRemoved(StatusBarNotification sbn) {
 		counter = getActiveNotifications().length;
+		tell();
 	}
 
 	@Override
@@ -42,6 +50,13 @@ public class NotificationService extends NotificationListenerService {
 	public void onListenerDisconnected() {
 		counter = 0;
 		lastNotificationTime = null;
+		tell();
+	}
+
+	private static void tell() {
+		for (var listener : listeners) {
+			listener.run();
+		}
 	}
 
 	private void invalidate() {
@@ -61,6 +76,7 @@ public class NotificationService extends NotificationListenerService {
 		synchronized (this) {
 			lastNotificationTime = lastTime;
 		}
+		tell();
 	}
 
 	public static void requirePermissions(@NonNull Context context) {
@@ -98,6 +114,13 @@ public class NotificationService extends NotificationListenerService {
 		});
 	}
 
+	public static void addListener(@NonNull Runnable listener) {
+		listeners.add(listener);
+	}
+
+	public static void removeListener(@NonNull Runnable listener) {
+		listeners.remove(listener);
+	}
 
 	public static int getCount() {
 		return counter;

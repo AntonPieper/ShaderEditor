@@ -48,16 +48,13 @@ public final class Previews implements PictureStore.Follower {
 	// What has not followed a rename or deletion yet, or null.
 	private final Following following;
 
-	private final StateFile.Gate gate;
-
 	Previews(File folder) {
-		this(folder, null, StateFile.Gate.OPEN);
+		this(folder, null);
 	}
 
-	Previews(File folder, Following following, StateFile.Gate gate) {
+	Previews(File folder, Following following) {
 		this.folder = folder;
 		this.following = following;
-		this.gate = gate;
 	}
 
 	/**
@@ -66,20 +63,20 @@ public final class Previews implements PictureStore.Follower {
 	 */
 	static PictureStore store(File folder) {
 		return folder != null
-				? new PictureStore(folder, StateFile.Gate.OPEN, null,
-						List.of(follower(folder, StateFile.Gate.OPEN)))
+				? new PictureStore(folder, null,
+						List.of(follower(folder)))
 				: null;
 	}
 
 	/** The pictures in the folder of a store, as one of its followers. */
-	static PictureStore.Follower follower(File folder, StateFile.Gate gate) {
-		return new Previews(new File(folder, "previews"), null, gate);
+	static PictureStore.Follower follower(File folder) {
+		return new Previews(new File(folder, "previews"), null);
 	}
 
 	/** The pictures of store, as they are kept under its noted moves. */
 	static Previews of(PictureStore store) {
 		return new Previews(new File(store.folder(), "previews"),
-				store.following(), store.gate());
+				store.following());
 	}
 
 	/**
@@ -132,7 +129,7 @@ public final class Previews implements PictureStore.Follower {
 	 */
 	boolean put(ProjectPath path, String revision, byte[] png) {
 		File file = file(path);
-		if (file == null || !gate.open()) {
+		if (file == null) {
 			return false;
 		}
 		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
@@ -156,8 +153,6 @@ public final class Previews implements PictureStore.Follower {
 	public boolean follow(Journal.Move move) {
 		if (!folder.exists()) {
 			return true;
-		} else if (!gate.open()) {
-			return false;
 		}
 		File[] files = folder.listFiles((d, name) -> name.endsWith(SUFFIX));
 		if (files == null) {
