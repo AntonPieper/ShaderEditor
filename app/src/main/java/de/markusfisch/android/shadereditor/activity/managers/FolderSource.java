@@ -795,6 +795,13 @@ final class FolderSource {
 	// Whether what its folders hold is read before they are entered: not
 	// through a provider of the system, which can be slow or ask a server
 	// for every folder.
+	// All shaders of the place by last change, as Recent and All shaders show
+	// them, or null while they are not read.
+	@Nullable
+	Latest latest() {
+		return readsBelow() ? holdings.latest() : null;
+	}
+
 	private boolean readsBelow() {
 		return contents != null && project != null && !file &&
 				!(project.files() instanceof SafProjectFiles);

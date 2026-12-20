@@ -1,0 +1,228 @@
+package de.markusfisch.android.shadereditor.navigation;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import de.markusfisch.android.shadereditor.project.ProjectManifest;
+
+/**
+ * The list a shader was opened from, as it stood then: which list it
+ * was, and its shaders in the order they had, each by the folder opened
+ * before it lies in and its path. The files are not remembered, only
+ * where they were: what has gone since is left out when the list is
+ * used ({@link #left}), and nothing is read to keep it. It is a
+ * snapshot, not the place: the same place would list the shader first
+ * after a save (Recent), or not at all (a search whose words no longer
+ * find it).
+ *
+ * It also keeps the level the shader was tapped on, so that the drawer
+ * opens there again while the shader is the one in the editor.
+ *
+ * @param label the name of the folder, the words of the search, or the
+ *              subject of Explore; null for Recent and All shaders
+ * @param level the name of the level tapped on, null for none (a search
+ *              opens in the folder of the shader)
+ */
+public record OpenedFrom(@NonNull Kind kind, @Nullable String label,
+		@NonNull List<Entry> entries, @Nullable String level) {
+	public OpenedFrom(@NonNull Kind kind, @Nullable String label,
+			@NonNull List<Entry> entries) {
+		this(kind, label, entries, null);
+	}
+
+	public enum Kind {
+		/** A folder of mine, or of one opened from elsewhere. */
+		FOLDER,
+		/** All of mine by last change, as the first level shows it. */
+		RECENT,
+		/** The same, under All shaders. */
+		ALL,
+		SEARCH,
+		/** A folder of Explore. */
+		EXPLORE
+	}
+
+	/** A shader: the key of its folder opened before, and its path. */
+	public record Entry(@NonNull String key, @NonNull String path) {
+	}
+
+	/**
+	 * The most entries kept: what a Bundle holds without trouble. A longer
+	 * list keeps this many around the shader opened.
+	 */
+	public static final int MOST = 400;
+
+	private static final char FIELD = '\u001f';
+	private static final char ENTRY = '\u001e';
+
+	/**
+	 * The list of the shaders among rows, as level lists them, with
+	 * open the one that was tapped; null when open is not among them.
+	 *
+	 * @param mounts the rows of level that lead into other folders
+	 */
+	@Nullable
+	public static OpenedFrom of(@NonNull Kind kind, @Nullable String label,
+			@NonNull List<Row> rows, @NonNull Level level,
+			@NonNull List<Row> mounts, @NonNull Item.Place open) {
+		List<Entry> entries = new ArrayList<>();
+		for (Row row : rows) {
+			Entry entry = entry(row, level, mounts);
+			if (entry != null) {
+				entries.add(entry);
+			}
+		}
+		return of(kind, label, entries, open);
+	}
+
+	/** As above, for entries read in one go. */
+	@Nullable
+	public static OpenedFrom of(@NonNull Kind kind, @Nullable String label,
+			@NonNull List<Entry> entries, @NonNull Item.Place open) {
+		String key = open.level().key();
+		int at = key != null ? entries.indexOf(new Entry(key, open.key())) : -1;
+		if (at < 0) {
+			return null;
+		}
+		int from = Math.max(0, Math.min(at - MOST / 2,
+				entries.size() - MOST));
+		List<Entry> kept = new ArrayList<>(entries.subList(from,
+				Math.min(entries.size(), from + MOST)));
+		// A name with a line end or a separator in it cannot be kept.
+		for (Iterator<Entry> it = kept.iterator(); it.hasNext(); ) {
+			Entry entry = it.next();
+			if (!line(entry.key).equals(entry.key) ||
+					!line(entry.path).equals(entry.path)) {
+				it.remove();
+			}
+		}
+		return kept.contains(new Entry(key, open.key()))
+				? new OpenedFrom(kind, label == null ? null : line(label),
+				kept, null)
+				: null;
+	}
+
+	/** This list, tapped on in level. */
+	@NonNull
+	public OpenedFrom at(@NonNull Level level) {
+		String name = level.name();
+		return new OpenedFrom(kind, label, entries,
+				line(name).equals(name) ? name : null);
+	}
+
+	/**
+	 * The level the shader open was tapped on, null when this list was not
+	 * made for it or has no level.
+	 */
+	@Nullable
+	public Level comeback(@NonNull Item.Place open) {
+		String key = open.level().key();
+		return level != null && key != null &&
+				entries.contains(new Entry(key, open.key()))
+				? Level.of(level)
+				: null;
+	}
+
+	/**
+	 * The shader a row stands for: a file named as one, or a folder that
+	 * is one shader, by its main.frag. Null for anything else.
+	 */
+	@Nullable
+	static Entry entry(@NonNull Row row, @NonNull Level level,
+			@NonNull List<Row> mounts) {
+		String key = row.key();
+		if (row.kind() == Row.Kind.MORE || key.isEmpty()) {
+			return null;
+		}
+		Row.Inside inside = row.picture().inside();
+		if (row.kind() == Row.Kind.FOLDER) {
+			if (inside == null || !inside.one()) {
+				return null;
+			}
+			key += "/" + ProjectManifest.MAIN;
+		} else if (row.group() != Row.Group.SHADER) {
+			return null;
+		}
+		Item.Place place = Item.Place.of(level, key, mounts);
+		return place.level().key() != null
+				? new Entry(place.level().key(), place.key())
+				: null;
+	}
+
+	/**
+	 * The entries that are still there, in their order: what the
+	 * project of each lists now, by its key, as paths. The shader open is
+	 * always left, as it is in the editor whatever the files say.
+	 */
+	@NonNull
+	public List<Entry> left(@NonNull Map<String, Set<String>> there,
+			@NonNull Entry open) {
+		List<Entry> left = new ArrayList<>();
+		for (Entry entry : entries) {
+			Set<String> paths = there.get(entry.key());
+			if (entry.equals(open) || paths != null &&
+					paths.contains(entry.path())) {
+				left.add(entry);
+			}
+		}
+		return left;
+	}
+
+	/** The text to keep it as, or the empty text for none. */
+	@NonNull
+	public static String encode(@Nullable OpenedFrom from) {
+		if (from == null) {
+			return "";
+		}
+		StringBuilder text = new StringBuilder(from.kind.name()).append(FIELD)
+				.append(from.label != null ? from.label : "")
+				.append(FIELD).append(from.level != null ? from.level : "");
+		for (Entry entry : from.entries) {
+			text.append(ENTRY).append(entry.key).append(FIELD)
+					.append(entry.path);
+		}
+		return text.toString();
+	}
+
+	/** What encode kept; null for an empty or unreadable text. */
+	@Nullable
+	public static OpenedFrom decode(@Nullable String text) {
+		if (text == null || text.isEmpty()) {
+			return null;
+		}
+		String[] parts = text.split(String.valueOf(ENTRY), -1);
+		String[] head = parts[0].split(String.valueOf(FIELD), -1);
+		if (head.length != 3) {
+			return null;
+		}
+		Kind kind;
+		try {
+			kind = Kind.valueOf(head[0]);
+		} catch (IllegalArgumentException e) {
+			return null;
+		}
+		List<Entry> entries = new ArrayList<>();
+		for (int i = 1; i < parts.length; ++i) {
+			String[] fields = parts[i].split(String.valueOf(FIELD), -1);
+			if (fields.length != 2 || fields[0].isEmpty() ||
+					fields[1].isEmpty()) {
+				return null;
+			}
+			entries.add(new Entry(fields[0], fields[1]));
+		}
+		return new OpenedFrom(kind, head[1].isEmpty() ? null : head[1],
+				entries, head[2].isEmpty() ? null : head[2]);
+	}
+
+	// The separators and line ends are no part of a name that is kept.
+	private static String line(String text) {
+		return text.replace('\n', ' ').replace(FIELD, ' ')
+				.replace(ENTRY, ' ');
+	}
+}

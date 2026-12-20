@@ -8,6 +8,8 @@ import org.junit.Test;
 
 import java.util.List;
 
+import de.markusfisch.android.shadereditor.navigation.OpenedFrom;
+
 public class OpenStateTest {
 	// Every state a screen can be in is read back as it was written.
 	@Test
@@ -20,6 +22,11 @@ public class OpenStateTest {
 				OpenState.file("examples", "Ink/main.frag", false, 1f),
 				OpenState.file("9z8y7x6w", "a b/\u00e4.frag", true, .25f),
 				OpenState.file("a1b2c3d4", "New.frag", false, 1f).undecided(),
+				OpenState.file("a1b2c3d4", "b.frag", false, 1f).from(
+						new OpenedFrom(OpenedFrom.Kind.SEARCH, "rain",
+								List.of(new OpenedFrom.Entry("a1b2c3d4",
+										"a.frag"), new OpenedFrom.Entry(
+										"examples", "Water/Waves.frag")))),
 				OpenState.notMoved(42, "Old one", .125f, true),
 				OpenState.notMoved(7, "two\nlines", 1f, false),
 				OpenState.notMoved(8, "", 1f, false))) {
@@ -78,7 +85,7 @@ public class OpenStateTest {
 				state.kind() != OpenState.Kind.NOT_MOVED
 				? new OpenState(state.kind(), state.key(), state.path(),
 						state.single(), state.tapped(), state.quality(),
-						state.shader(), state.modified(), null)
+						state.shader(), state.modified(), state.from(), null)
 				: state;
 	}
 }
