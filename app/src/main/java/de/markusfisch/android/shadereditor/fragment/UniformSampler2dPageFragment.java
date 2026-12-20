@@ -311,6 +311,14 @@ public class UniformSampler2dPageFragment extends AddUniformPageFragment {
 		listView.setOnItemClickListener((parent, view1, position, id) -> {
 			if (position < texturesAdapter.pictures()) {
 				insert(listed.get(position));
+			} else if (attaching() &&
+					requireActivity() instanceof AddUniformActivity activity) {
+				// Add input: the defaults of the parameters screen stand
+				// in the line, where they can be changed.
+				AddUniformActivity.setAddUniformResult(activity,
+						"uniform " + samplerType + " " +
+								texturesAdapter.getItem(position).name() + ";");
+				activity.finish();
 			} else {
 				showTexture(id);
 			}
