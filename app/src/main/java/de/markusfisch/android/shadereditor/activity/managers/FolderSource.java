@@ -190,6 +190,10 @@ final class FolderSource {
 	private String problem;
 	private boolean opening;
 	private boolean closed;
+	// Whether it lists the examples, assets of the app: nothing of them
+	// changes, so what was read of them stands, and reading them is not
+	// something to stop.
+	private final boolean examples;
 	private boolean file;
 	private Uri uri;
 
@@ -221,6 +225,7 @@ final class FolderSource {
 		this.listings = listings;
 		this.handler = handler;
 		this.key = key;
+		examples = holds.projects().isExamples(key);
 		this.folders = folders;
 		this.changed = changed;
 		words = words(context);
@@ -388,10 +393,11 @@ final class FolderSource {
 	 * after the source was made, as the library's wallpaper is after a
 	 * start: what was read is read again.
 	 */
-	void setLooks(@NonNull Looks looks) {
+	void setLooks(@NonNull Looks looks, @NonNull Level shown) {
 		if (this.looks != looks) {
 			this.looks = looks;
-			forget();
+			// The level shown keeps its rows, and the place in them.
+			forgetBut(shown);
 		}
 	}
 
@@ -418,8 +424,31 @@ final class FolderSource {
 		changed.run();
 	}
 
+	/**
+	 * Reads the root before it is shown, so that it stands whole when it
+	 * is entered.
+	 */
+	void warm() {
+		if (!readings.containsKey("")) {
+			readings.put("", Reading.started());
+			read("");
+		}
+	}
+
+	/** Left, but kept: it comes into view anew when entered again. */
+	void away() {
+		if (viewingAll) {
+			holdings.collapse();
+		}
+		atRoot = false;
+		viewingAll = false;
+	}
+
 	/** Forgets every folder read, so that each is read again. */
 	void forget() {
+		if (examples) {
+			return;
+		}
 		readings.clear();
 		invalidate();
 		changed.run();
@@ -431,6 +460,9 @@ final class FolderSource {
 	 * where it was scrolled to.
 	 */
 	void forgetBut(@NonNull Level shown) {
+		if (examples) {
+			return;
+		}
 		String path = key.equals(shown.key()) ? path(shown) : null;
 		Reading reading = path != null ? readings.get(path) : null;
 		if (reading == null) {
@@ -453,6 +485,9 @@ final class FolderSource {
 	}
 
 	private void retain(@NonNull Level level) {
+		if (examples) {
+			return;
+		}
 		List<String> kept = new ArrayList<>();
 		for (Level at = level; at != null && key.equals(at.key());
 				at = at.up()) {
@@ -481,6 +516,11 @@ final class FolderSource {
 			holdings.collapse();
 		}
 		boolean all = level.isAll();
+		if (all) {
+			// A screen made again may begin here, where no folder is
+			// listed that would open the project and start the walk.
+			open();
+		}
 		boolean root = level.path() == null;
 		if (root && !atRoot && exploring()) {
 			// Its examples' pictures are read when the root comes into view.
@@ -591,7 +631,11 @@ final class FolderSource {
 						? null
 						: ordered.intro(),
 				sections,
-				reading.notice());
+				// The app reads its own examples at once: nobody could press
+				// Stop in time.
+				examples && reading.phase() == Reading.Phase.READING
+						? null
+						: reading.notice());
 		return decoration != null
 				? decoration.decorate(level, listing)
 				: listing;
@@ -730,6 +774,17 @@ final class FolderSource {
 				entry.setValue(old);
 			}
 		}
+	}
+
+	/**
+	 * Whether the rows of level are still to grow: Explore's root lists
+	 * its examples at once, from all folders, and its own folders and
+	 * files when it is read; a place in it that was restored before
+	 * then moves with the rows that come.
+	 */
+	boolean awaitsRows(@NonNull Level level) {
+		Reading reading = exploring() ? readings.get(path(level)) : null;
+		return reading != null && reading.phase() == Reading.Phase.READING;
 	}
 
 	// Whether it is Explore: what comes with the app, shown as examples.
@@ -923,17 +978,23 @@ final class FolderSource {
 				: Set.of();
 	}
 
+	// Opens the project, once, where it is not: a listing of a folder
+	// asks for it, and so does a level that lists none, as all shaders.
+	private void open() {
+		if (!opening && project == null && problem == null && !closed) {
+			opening = true;
+			holds.look(key, opened -> opened(opened.project(),
+					opened.problem()));
+		}
+	}
+
 	private void read(@NonNull String path) {
 		Reading reading = readings.get(path);
 		if (closed || reading == null ||
 				reading.phase() == Reading.Phase.STOPPED) {
 			return;
 		} else if (project == null && problem == null) {
-			if (!opening) {
-				opening = true;
-				holds.look(key, opened -> opened(opened.project(),
-						opened.problem()));
-			}
+			open();
 			return;
 		}
 		OpenProject listed = project;

@@ -112,6 +112,10 @@ final class FolderBrowser {
 	// The folder opened before whose levels are shown, or null.
 	@Nullable
 	private FolderSource folder;
+	// The examples' source, read before they are entered and kept after
+	// they are left, or null.
+	@Nullable
+	private FolderSource kept;
 	// Where the list was scrolled to before a rotation or a search, until
 	// it is listed again.
 	@Nullable
@@ -343,8 +347,8 @@ final class FolderBrowser {
 		}
 		level = to;
 		if (folder != null && !folder.key().equals(to.key())) {
-			folder.close();
-			folder = null;
+			// The one way a source is let go: the examples' stay.
+			closeFolder();
 		} else if (folder != null) {
 			folder.enter(to);
 		}
@@ -399,41 +403,79 @@ final class FolderBrowser {
 		return known != null ? known.name() : "";
 	}
 
+	/**
+	 * Reads the examples' root before it is shown: they are kept as long
+	 * as the drawer lives, so that entering them again shows what was
+	 * read.
+	 */
+	void warm(@NonNull String key) {
+		if (kept == null || !kept.key().equals(key)) {
+			if (kept != null) {
+				if (folder == kept) {
+					folder = null;
+				}
+				kept.close();
+			}
+			kept = make(key, Level.root(key));
+			kept.warm();
+		}
+	}
+
 	/** The source of the folder with key, whose levels are shown now. */
 	@NonNull
 	FolderSource source(@NonNull String key) {
 		if (folder == null || !folder.key().equals(key)) {
 			closeFolder();
-			ContentsReader holdings = host.choosesLook()
-					? new ContentsReader(key)
-					: null;
-			folder = new FolderSource(context, holds, listings, handler,
-					key, storageRoot, opener, actor,
-					// Asked where it is known, not of what the drawer
-					// was told so far: a level listed before the start
-					// told it is the library's all the same.
-					looks(key), holdings,
-					() -> {
-				if (folder != null && folder.key().equals(level.key())) {
-					refresh();
+			if (kept != null && kept.key().equals(key)) {
+				folder = kept;
+				// As a source made anew is entered: again where the screen
+				// was made again, so that what stood there stands.
+				if (restored) {
+					folder.again(level);
+				} else {
+					folder.enter(level);
 				}
-			});
-			folder.setDecoration(projects.isLibrary(key)
-					? libraryRoot
-					: null);
-			if (restored) {
-				folder.again(level);
-			} else {
-				folder.enter(level);
+				return folder;
 			}
+			folder = make(key, level);
 		}
 		return folder;
+	}
+
+	@NonNull
+	private FolderSource make(@NonNull String key, @NonNull Level at) {
+		ContentsReader holdings = host.choosesLook()
+				? new ContentsReader(key)
+				: null;
+		FolderSource made = new FolderSource(context, holds, listings,
+				handler, key, storageRoot, opener, actor,
+				// Asked where it is known, not of what the drawer
+				// was told so far: a level listed before the start
+				// told it is the library's all the same.
+				looks(key), holdings,
+				() -> {
+			if (folder != null && folder.key().equals(level.key())) {
+				refresh();
+			}
+		});
+		made.setDecoration(projects.isLibrary(key) ? libraryRoot : null);
+		if (restored) {
+			made.again(at);
+		} else {
+			made.enter(at);
+		}
+		return made;
 	}
 
 	/** Lets the folder go: shown again, it opens anew. */
 	void closeFolder() {
 		if (folder != null) {
-			folder.close();
+			// The examples stay, read.
+			if (folder != kept) {
+				folder.close();
+			} else {
+				kept.away();
+			}
 			folder = null;
 			imageFaces.stop();
 		}
@@ -445,7 +487,7 @@ final class FolderBrowser {
 	 */
 	void setLibrary(@NonNull String key) {
 		if (folder != null && folder.key().equals(key)) {
-			folder.setLooks(looks(key, true, null));
+			folder.setLooks(looks(key, true, null), level);
 			folder.setDecoration(libraryRoot);
 		}
 		if (level.equals(Level.TOP)) {
@@ -458,6 +500,10 @@ final class FolderBrowser {
 			search.destroy();
 		}
 		closeFolder();
+		if (kept != null) {
+			kept.close();
+			kept = null;
+		}
 		imageFaces.destroy();
 	}
 
@@ -517,6 +563,7 @@ final class FolderBrowser {
 		Notice notice = listing.notice();
 		if (pendingScroll != null && listing.size() > 0 && (notice == null ||
 				notice.kind() != Notice.Kind.READING) &&
+				(folder == null || !folder.awaitsRows(level)) &&
 				(search == null || !search.isSettling())) {
 			RecyclerView.LayoutManager layout = list.getLayoutManager();
 			if (layout != null) {

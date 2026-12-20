@@ -1,4 +1,5 @@
-<!-- A shader or a folder by its picture, its name whole under it. Its
+<!-- A shader or a folder by its picture, its name under it: whole, or on
+	two lines with the ending on the second, or cut in its middle.  Its
 	parts are those of row_navigation. -->
 <RelativeLayout
 	xmlns:android="http://schemas.android.com/apk/res/android"
@@ -27,8 +28,7 @@
 		android:layout_height="wrap_content"
 		android:layout_below="@id/navigation_tile"
 		android:layout_marginTop="4dp"
-		android:breakStrategy="simple"
-		android:hyphenationFrequency="none"
+		android:maxLines="2"
 		android:textAppearance="?attr/textAppearanceTitleSmall"
 		android:textColor="@color/navigation_row_text" />
 
