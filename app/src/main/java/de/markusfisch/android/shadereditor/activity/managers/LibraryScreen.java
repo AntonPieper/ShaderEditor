@@ -342,9 +342,7 @@ public final class LibraryScreen implements ShaderScreen {
 								? file.getProject() : null;
 						ProjectPath running = project != null
 								? project.running() : null;
-						// Of the texts this build was made of.
-						int generation = project != null
-								? project.generation() : 0;
+						OpenProject.Build built = files.build();
 						looks.quality(files.key(), running, quality,
 								kept -> {
 									if (file != null) {
@@ -360,7 +358,7 @@ public final class LibraryScreen implements ShaderScreen {
 											Arrays.asList(key, running));
 									// A sheet that came back opened before they were set.
 									passesViewChanged();
-									looks.ran(key, running, project, generation);
+									looks.ran(key, running, project, built);
 								});
 					} else {
 						// No build reports, so only the manifest can be wrong.

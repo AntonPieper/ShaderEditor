@@ -116,6 +116,16 @@ public final class OpenProject {
 			return true;
 		}
 
+		/**
+		 * Whether this build is of the texts the project has now, path's
+		 * too. A refresh or a new file changes no text; a keystroke does.
+		 */
+		public boolean isCurrent(OpenProject project, ProjectPath path) {
+			Document document = project.document(path);
+			return holds(project, path) && document != null &&
+					document.text() == texts.get(path);
+		}
+
 		public Preparation preparation() {
 			return preparation;
 		}

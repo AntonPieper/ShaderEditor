@@ -1102,6 +1102,37 @@ public class OpenProjectTest {
 		assertEquals(List.of(7), off(project, "main.frag", 3));
 	}
 
+	// A picture of what draws is kept for the text stored while the build is
+	// of the texts as they are: a refresh, which a new file makes, bumps the
+	// project's generation twice but changes no text; a key or an include
+	// edited does.
+	@Test
+	public void aBuildIsOfTheTextsAfterARefreshButNotAfterAnEdit()
+			throws IOException {
+		write("lib.glsl", "float lib = 1.0;\n");
+		write("main.frag", SHADER.replace("void main",
+				"#include \"lib.glsl\"\nvoid main"));
+		OpenProject project = open();
+		Document main = document(project, "main.frag");
+		Document lib = document(project, "lib.glsl");
+		ProjectPath at = path("main.frag");
+		OpenProject.Build build = await(done -> project.prepare(
+				BuiltinNames.ALL, done));
+		assertTrue(build.isCurrent(project, at));
+		int generation = project.generation();
+
+		write("new.frag", SHADER);
+		refresh(project);
+
+		assertTrue(project.generation() > generation);
+		assertTrue(build.isCurrent(project, at));
+		edit(project, lib, "float lib = 2.0;\n");
+		assertFalse(build.isCurrent(project, at));
+		edit(project, lib, "float lib = 1.0;\n");
+		edit(project, main, main.text().toString() + " ");
+		assertFalse(build.isCurrent(project, at));
+	}
+
 	// A rename across files edits the include and the file shown: the
 	// last build no longer holds, and the lines asked for then are those
 	// it did not compile, also after the rename is undone.
