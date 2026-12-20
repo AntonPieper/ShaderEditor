@@ -763,14 +763,17 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				@NonNull Row row) {
 			place.setFolder(row.kind() == Row.Kind.FOLDER);
 			bindPicture(item, row.picture());
-			name.setText(marked(row.name()));
+			name.setText(marked(row.name(), 0));
 			name.setTextColor(color(item, R.color.navigation_row_text));
 			// A shader has nothing under its name but that it is the main
 			// one; its line is only said, or what a search found it by.
 			String line = row.picture().under() != null
 					? row.picture().under()
 					: row.kind() == Row.Kind.FOLDER ? row.detail() : null;
-			detail.setText(marked(line));
+			detail.setEllipsize(row.placeAt() > 0
+					? TextUtils.TruncateAt.START
+					: TextUtils.TruncateAt.END);
+			detail.setText(marked(line, row.placeAt()));
 			detail.setVisibility(line == null ? View.GONE : View.VISIBLE);
 			marks.setVisibility(item.marks().isEmpty()
 					? View.GONE
@@ -829,12 +832,16 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					: null;
 			String line = size != null ? size : row.detail();
 			// The line of a row found, with what it was found by marked.
-			CharSequence said = marked(line);
+			CharSequence said = marked(line, row.placeAt());
 			// What a folder holds is cut at one line: it comes when it was
-			// read, and the row is as high before.
-			detail.setMaxLines(said instanceof Spannable
-					? Integer.MAX_VALUE
-					: face.inside() != null ? 1 : 2);
+			// read, and the row is as high before. The folder a file is in
+			// is cut at its beginning, on one line.
+			detail.setEllipsize(row.placeAt() > 0
+					? TextUtils.TruncateAt.START
+					: TextUtils.TruncateAt.END);
+			detail.setMaxLines(row.placeAt() > 0 || face.inside() != null
+					? 1
+					: said instanceof Spannable ? Integer.MAX_VALUE : 2);
 			detail.setText(said);
 			detail.setVisibility(line == null ? View.GONE : View.VISIBLE);
 			enters.setVisibility(row.enters() != null
@@ -894,9 +901,9 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 
 		// text, with what a search found in it marked.
 		@Nullable
-		private CharSequence marked(@Nullable String text) {
+		private CharSequence marked(@Nullable String text, int start) {
 			List<int[]> found = query != null && text != null
-					? Finding.marks(text, query)
+					? Finding.marks(text, query, start)
 					: List.of();
 			if (found.isEmpty()) {
 				return text;

@@ -138,15 +138,52 @@ public class FindingTest {
 		assertEquals(List.of("Ink"), names(finding, "main"));
 	}
 
+	// An example is one shader whatever of it matches: its name, its
+	// sentence, its folder, one of its files; with its picture and its
+	// sentence.
 	@Test
-	public void theSentenceIsNotTheLineWhereNoWordIsInIt() {
-		Finding finding = explore("Wallpapers/Rain/main.frag");
+	public void anExampleIsOneShaderWhateverOfItMatches() {
+		Finding finding = explore("Wallpapers/Rain/main.frag",
+				"Wallpapers/Rain/glass.frag", "Wallpapers/Rain/lib/drop.glsl",
+				"Wallpapers/Pond/main.frag", "Wallpapers/Pond/rain.glsl");
 		finding.say(root(true, false), Map.of("Wallpapers/Rain",
-				"Wipe the misted glass"));
+				"Wipe the misted glass", "Wallpapers/Pond", "Still water"));
 
-		assertEquals("in Wallpapers", rows(finding, "rain").get(0).detail());
-		assertEquals("Wipe the misted glass",
-				rows(finding, "rain glass").get(0).detail());
+		assertEquals(List.of("Rain"), names(finding, "rain glass"));
+		assertEquals(List.of("Rain"), names(finding, "glass"));
+		assertEquals(List.of("Rain"), names(finding, "misted"));
+		assertEquals(List.of("Rain"), names(finding, "drop"));
+		assertEquals(List.of("Rain", "Pond"), names(finding, "rain"));
+		assertEquals(List.of("Pond", "Rain"), names(finding, "wallpapers"));
+		Row rain = rows(finding, "glass").get(0);
+		assertEquals("\u0000explore/Wallpapers/Rain/main.frag", rain.key());
+		assertEquals("Wipe the misted glass", rain.detail());
+		assertEquals(0, rain.placeAt());
+		// An exact path still goes to the file.
+		assertEquals("\u0000explore/Wallpapers/Rain/glass.frag", finding.find(
+				"Wallpapers/Rain/glass.frag", 10).exact().key());
+	}
+
+	// My own shaders stay as they are: there a file is what is looked for.
+	@Test
+	public void myOwnFilesAreFoundEachByItself() {
+		Finding finding = mine("Rain/main.frag", "Rain/glass.frag");
+
+		assertEquals(List.of("glass.frag"), names(finding, "glass"));
+	}
+
+	// The folder a file is in is said from where the path goes on, so that
+	// the beginning can give way; marks stay out of "in ".
+	@Test
+	public void thePlaceIsSaidWhereItStartsAndMarksStayOutOfTheWordIn() {
+		Finding finding = mine("Lakes/Water/Ripples.frag");
+
+		Row row = rows(finding, "water").get(0);
+		assertEquals("in Lakes/Water", row.detail());
+		assertEquals(3, row.placeAt());
+		assertEquals(List.of(), flat(Finding.marks("in Water", "in", 3)));
+		assertEquals(List.of(3, 8), flat(Finding.marks("in Water", "in water",
+				3)));
 	}
 
 	@Test

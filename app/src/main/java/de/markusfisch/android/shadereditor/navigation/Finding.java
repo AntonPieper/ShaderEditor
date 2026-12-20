@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.navigation;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumSet;
@@ -143,9 +144,28 @@ public final class Finding {
 		List<Found> exact = new ArrayList<>();
 		List<Match> mine = new ArrayList<>();
 		List<Match> explore = new ArrayList<>();
+		Map<String, Example> examples = new HashMap<>();
 		for (Found entry : found) {
 			if (entry.path.equals(exactly)) {
 				exact.add(entry);
+			}
+			String folder = entry.root.explore() ? example(entry) : null;
+			if (folder != null) {
+				String id = entry.root.key() + folder;
+				Example one = examples.get(id);
+				if (one == null) {
+					one = new Example(typed.size());
+					examples.put(id, one);
+				}
+				one.main = entry.path.equals(folder + "/main.frag")
+						? entry
+						: one.main;
+				String name = folder.substring(folder.lastIndexOf('/') + 1);
+				for (int i = 0; i < one.best.length; ++i) {
+					one.best[i] = Math.min(one.best[i], tier(name, entry.path,
+							says.get(id), typed.get(i)));
+				}
+				continue;
 			}
 			Match match = entry.item.folder() &&
 					projects.contains(entry.root.key() + entry.path)
@@ -153,6 +173,17 @@ public final class Finding {
 					: match(entry, typed);
 			if (match != null) {
 				(entry.root.explore() ? explore : mine).add(match);
+			}
+		}
+		for (Example one : examples.values()) {
+			int tier = NONE;
+			int worst = 0;
+			for (int best : one.best) {
+				tier = Math.min(tier, best);
+				worst = Math.max(worst, best);
+			}
+			if (one.main != null && worst != NONE) {
+				explore.add(new Match(one.main, tier, depth(one.main.shown())));
 			}
 		}
 		Map<Found, Integer> was = new IdentityHashMap<>();
@@ -178,7 +209,7 @@ public final class Finding {
 			List<Row> rows = new ArrayList<>();
 			for (Match match : (i == 0 ? mine : explore).subList(0,
 					Math.min(left, (i == 0 ? mine : explore).size()))) {
-				rows.add(row(match.found, before, typed));
+				rows.add(row(match.found, before));
 			}
 			left -= rows.size();
 			if (!rows.isEmpty()) {
@@ -192,7 +223,7 @@ public final class Finding {
 					words.more(), words.shownOf(), shown, count));
 		}
 		return new Result(query, count, sections, exact.size() == 1
-				? row(exact.get(0), before, typed)
+				? row(exact.get(0), before)
 				: null);
 	}
 
@@ -234,9 +265,14 @@ public final class Finding {
 	 * order, words that overlap or touch made one.
 	 */
 	public static List<int[]> marks(String text, String query) {
+		return marks(text, query, 0);
+	}
+
+	/** As above, but only in text from index start on. */
+	public static List<int[]> marks(String text, String query, int start) {
 		List<int[]> all = new ArrayList<>();
 		for (String word : words(query)) {
-			for (int at = indexOf(text, word, 0); at > -1;
+			for (int at = indexOf(text, word, start); at > -1;
 					at = indexOf(text, word, at + word.length())) {
 				all.add(new int[]{at, at + word.length()});
 			}
@@ -254,28 +290,64 @@ public final class Finding {
 		return marks;
 	}
 
+	// 0 a name that begins with word, 1 holds it, 2 the path does, 3 the
+	// sentence does, or NONE.
+	private static final int NONE = 9;
+
+	private static int tier(String name, String path, String said,
+			String word) {
+		int at = indexOf(name, word, 0);
+		return at == 0 ? 0
+				: at > 0 ? 1
+				: indexOf(path, word, 0) > -1 ? 2
+				: said != null && indexOf(said, word, 0) > -1 ? 3
+				: NONE;
+	}
+
+	private static int depth(String shown) {
+		int depth = 0;
+		for (int i = shown.indexOf('/'); i > -1; i = shown.indexOf('/', i + 1)) {
+			++depth;
+		}
+		return depth;
+	}
+
 	private Match match(Found entry, List<String> typed) {
 		String shown = entry.shown();
 		String name = shown.substring(shown.lastIndexOf('/') + 1);
 		String said = says.get(entry.root.key() + shown);
 		int tier = 3;
 		for (String word : typed) {
-			int at = indexOf(name, word, 0);
-			int best = at == 0 ? 0
-					: at > 0 ? 1
-					: indexOf(entry.path, word, 0) > -1 ? 2
-					: said != null && indexOf(said, word, 0) > -1 ? 3
-					: -1;
-			if (best < 0) {
+			int best = tier(name, entry.path, said, word);
+			if (best == NONE) {
 				return null;
 			}
 			tier = Math.min(tier, best);
 		}
-		int depth = 0;
-		for (int i = shown.indexOf('/'); i > -1; i = shown.indexOf('/', i + 1)) {
-			++depth;
+		return new Match(entry, tier, depth(shown));
+	}
+
+	// The folder of the example the entry of an Explore root is part of,
+	// a folder two levels down with a main.frag: that is the shader, and
+	// whatever of it matches is it, once. Or null.
+	private String example(Found entry) {
+		int a = entry.path.indexOf('/');
+		int b = a < 0 ? -1 : entry.path.indexOf('/', a + 1);
+		String folder = b < 0 ? null : entry.path.substring(0, b);
+		return folder != null && projects.contains(entry.root.key() + folder)
+				? folder
+				: null;
+	}
+
+	// What the entries of one example, each word by itself, are found by.
+	private static final class Example {
+		private Found main;
+		private final int[] best;
+
+		private Example(int words) {
+			best = new int[words];
+			Arrays.fill(best, NONE);
 		}
-		return new Match(entry, tier, depth);
 	}
 
 	// Ranked; where more comes in, what was shown stays as it stood.
@@ -294,8 +366,7 @@ public final class Finding {
 
 	// As its own folder lists it, named as it stands with the folder it
 	// is in, or what its subject says of it, as its second line; no menu.
-	private Row row(Found entry, Map<String, byte[]> before,
-			List<String> typed) {
+	private Row row(Found entry, Map<String, byte[]> before) {
 		Root root = entry.root;
 		String key = root.key() + entry.path;
 		byte[] picture = before.containsKey(key)
@@ -314,11 +385,7 @@ public final class Finding {
 		String shown = entry.shown();
 		int slash = shown.lastIndexOf('/');
 		String said = says.get(root.key() + shown);
-		boolean sentence = false;
-		for (String word : typed) {
-			sentence |= said != null && indexOf(said, word, 0) > -1;
-		}
-		String why = sentence
+		String why = said != null
 				? said
 				: slash > 0
 				? String.format(words.in(), shown.substring(0, slash))
@@ -327,6 +394,8 @@ public final class Finding {
 				? row.picture()
 				: row.picture().with(why, row.picture().inside()),
 				shown.substring(slash + 1), why, row.changed(), row.enters(),
-				row.marks(), EnumSet.noneOf(Row.Action.class));
+				row.marks(), EnumSet.noneOf(Row.Action.class),
+				said == null && why != null ? Math.max(1,
+						words.in().indexOf("%s")) : 0);
 	}
 }
