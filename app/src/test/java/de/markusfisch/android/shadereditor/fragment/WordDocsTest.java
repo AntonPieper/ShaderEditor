@@ -179,6 +179,32 @@ public class WordDocsTest {
 		return typesWith(Map.of(), forms, argument, types);
 	}
 
+	// The strip says Uses where Definition would list the uses.
+	@Test
+	public void theCaretOnTheNameOfItsOwnDeclarationIsOnIt() {
+		String text = "float noise(vec2 p) { return p.x; }\n" +
+				"void main() { gl_FragColor = vec4(noise(vec2(1.0))); }\n";
+		Knowledge known = GlslKnowledge.of(text);
+		int at = text.indexOf("noise");
+		assertTrue(WordDocs.onDeclaration(known.at(at, "noise"), at));
+		assertTrue(WordDocs.onDeclaration(known.at(at, "noise"), at + 5));
+		int call = text.lastIndexOf("noise");
+		assertFalse(WordDocs.onDeclaration(known.at(call, "noise"), call));
+		assertFalse(WordDocs.onDeclaration(known.at(at, "noise"),
+				at + 6));
+	}
+
+	@Test
+	public void aMacroAndSeveralFormsKeepDefinition() {
+		String macro = "#define noise 1.0\nvoid main() { float x = noise; }\n";
+		int at = macro.indexOf("noise");
+		assertFalse(WordDocs.onDeclaration(
+				GlslKnowledge.of(macro).at(at, "noise"), at));
+		String forms = "float f(float x);\nfloat f(float x) { return x; }\n";
+		assertFalse(WordDocs.onDeclaration(
+				GlslKnowledge.of(forms).at(6, "f"), 6));
+	}
+
 	// As above, with the macros that stand for types.
 	private static String typesWith(Map<String, String> aliases,
 			List<WordDocs.Form> forms, int argument, String... types) {

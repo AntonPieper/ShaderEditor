@@ -2,16 +2,21 @@ package de.markusfisch.android.shadereditor.widget;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import de.markusfisch.android.shadereditor.editor.WordPlaces.Group;
 import de.markusfisch.android.shadereditor.editor.WordPlaces.Place;
+import de.markusfisch.android.shadereditor.project.BuiltTrees;
+import de.markusfisch.android.shadereditor.tree.OneText;
 
 public class UsesSheetTest {
 	@Test
@@ -137,6 +142,81 @@ public class UsesSheetTest {
 				"Rename 4 places", "5004 places in 5004 files"));
 		assertEquals("5004 places in 5004 files", UsesSheet.landed(false,
 				"Rename 4 places", "5004 places in 5004 files"));
+	}
+
+	// Rows that mean one declaration say it once, above; the rest say it.
+	@Test
+	public void rowsOfOneDeclarationAreNamedOnceAbove() {
+		BuiltTrees.Place at = declaration(1);
+		Map<Place, BuiltTrees.Definition> meanings = new HashMap<>();
+		List<Place> places = new ArrayList<>();
+		for (int line = 1; line < 5; ++line) {
+			places.add(place(line));
+			meanings.put(places.get(line - 1), plain(at));
+		}
+		assertEquals(plain(at), UsesSheet.sameDeclaration(with(places, meanings)));
+	}
+
+	@Test
+	public void aLoneRowAfterTheDeclarationSaysItself() {
+		BuiltTrees.Place at = declaration(1);
+		Map<Place, BuiltTrees.Definition> meanings = new HashMap<>();
+		// The declaration and one use: the line would stand once anyway.
+		meanings.put(place(1), plain(at));
+		meanings.put(place(2), plain(at));
+		assertNull(UsesSheet.sameDeclaration(with(
+				List.of(place(1), place(2)), meanings)));
+	}
+
+	// The rest, here those of line 3, say their own below the note.
+	@Test
+	public void ofTwoDeclarationsTheOneMostRowsMeanIsNamedAbove() {
+		Map<Place, BuiltTrees.Definition> meanings = new HashMap<>();
+		List<Place> places = List.of(place(5), place(6), place(7), place(8));
+		meanings.put(places.get(0), plain(declaration(3)));
+		meanings.put(places.get(1), plain(declaration(1)));
+		meanings.put(places.get(2), plain(declaration(1)));
+		assertEquals(plain(declaration(1)),
+				UsesSheet.sameDeclaration(with(places, meanings)));
+		// Of equals the first.
+		meanings.put(places.get(3), plain(declaration(3)));
+		assertEquals(plain(declaration(3)),
+				UsesSheet.sameDeclaration(with(places, meanings)));
+	}
+
+	// What explains a box that is not ticked stays on its row.
+	@Test
+	public void rowsThatAreNotCertainDoNotCount() {
+		BuiltTrees.Place at = declaration(1);
+		Map<Place, BuiltTrees.Definition> meanings = new HashMap<>();
+		List<Place> places = List.of(place(5), place(6), place(7), place(8));
+		meanings.put(places.get(0), plain(at));
+		meanings.put(places.get(1), new BuiltTrees.Definition(List.of(at),
+				null, true, false));
+		meanings.put(places.get(2), new BuiltTrees.Definition(List.of(at),
+				null, false, true));
+		meanings.put(places.get(3), new BuiltTrees.Definition(List.of(),
+				OneText.Why.NOT_COMPILED, false, false));
+		assertNull(UsesSheet.sameDeclaration(with(places, meanings)));
+	}
+
+	private static BuiltTrees.Place declaration(int line) {
+		return new BuiltTrees.Place(null, line, 6, 11, "float noise");
+	}
+
+	private static BuiltTrees.Definition plain(BuiltTrees.Place at) {
+		return new BuiltTrees.Definition(List.of(at), null, false, false);
+	}
+
+	private static Place place(int line) {
+		return new Place("", 0, line, 6, "float noise", false);
+	}
+
+	private static UsesSheet.Content with(List<Place> places,
+			Map<Place, BuiltTrees.Definition> meanings) {
+		return new UsesSheet.Content("noise", "", List.of(new Group(
+				Group.Kind.FILE, "", places)), 0, false, false,
+				meanings, Set.of(), null);
 	}
 
 	private static UsesSheet.Content content(String word, String left) {

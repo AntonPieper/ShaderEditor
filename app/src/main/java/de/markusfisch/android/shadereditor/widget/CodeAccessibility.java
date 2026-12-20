@@ -130,7 +130,8 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 		// and the keys offer.
 		if (name != null) {
 			Context context = host.getContext();
-			if (names.definable()) {
+			// On its own declaration Definition is Uses: said once.
+			if (names.definable() && !names.onDeclaration()) {
 				info.addAction(new AccessibilityAction(R.id.name_definition,
 						context.getString(R.string.a11y_definition_of, name)));
 			}
