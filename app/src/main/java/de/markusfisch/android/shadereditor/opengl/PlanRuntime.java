@@ -572,7 +572,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 			return ShaderSwap.Allocation.MADE;
 		}
 		for (int i = 0; i < targets.length; ++i) {
-			// Only what goes on is still there.
+			// Only what goes on is still there. Whether a pass has a target
+			// is its plan's (schedule.hasTarget), so one without a size
+			// never had one to release.
 			var before = targets[i];
 			if (sizes[i] == null ||
 					(before != null && before.size().equals(sizes[i]))) {
@@ -597,7 +599,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 		}
 		reset = stretcher == null;
-		// What stands is drawn again, at its new size.
+		// What stands is drawn again, at its new size. Without stretcher
+		// the reset does that too: the new targets are empty.
 		stillDrawn = false;
 		return ShaderSwap.Allocation.MADE;
 	}
