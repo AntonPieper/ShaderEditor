@@ -6,39 +6,41 @@ import android.os.Build;
 
 import de.markusfisch.android.shadereditor.editor.LineStyles;
 
-// A line of printable ASCII and tabs in a font whose characters all have one
-// width: positions are arithmetic, and each run of one colour is one drawText,
-// or from Android 12 on one drawGlyphs where the font allows. A line longer
-// than LONG is drawn this way whatever it holds.
+// A line in a font whose characters all have one width: positions are
+// arithmetic, and each run of one colour is one drawText, or from Android 12 on
+// one drawGlyphs where the font allows. Only the runs between the edges are
+// read, found by a search, so a frame costs what is visible, not the length of
+// the line; the pieces are made as they are drawn, not kept, for a line of
+// 200,000 characters with an operator at every second place would hold some 3
+// MB of them. Every line longer than LONG is laid out so, whatever it holds.
 final class MonoLineLayout implements LineLayout {
 	private final String text;
+	private final LineStyles.Runs runs;
 	private final CodeAppearance appearance;
-	private final int[] pieces;
+	// The column at every Columns.STEP-th offset; null without tabs.
+	private final int[] marks;
 	private final float width;
 
 	MonoLineLayout(String text, LineStyles.Runs runs,
 			CodeAppearance appearance) {
 		this.text = text;
+		this.runs = runs;
 		this.appearance = appearance;
-		int tabWidth = appearance.tabWidth;
-		width = Columns.columnOf(text, text.length(), tabWidth) *
-				appearance.charWidth;
-		pieces = text.length() > LONG
-				? null
-				: Columns.pieces(text, runs, appearance.styleColors,
-						appearance.textColor, tabWidth);
+		marks = Columns.marks(text, appearance.tabWidth);
+		width = Columns.columnOf(text, text.length(), appearance.tabWidth,
+				marks) * appearance.charWidth;
 	}
 
 	@Override
 	public float xOf(int offset) {
-		return Columns.columnOf(text, offset, appearance.tabWidth) *
+		return Columns.columnOf(text, offset, appearance.tabWidth, marks) *
 				appearance.charWidth;
 	}
 
 	// One walk over the columns instead of one for each offset.
 	@Override
 	public void xsOf(int from, int to, float[] xs) {
-		int column = Columns.columnOf(text, from, appearance.tabWidth);
+		int column = Columns.columnOf(text, from, appearance.tabWidth, marks);
 		for (int i = from; i <= to; ++i) {
 			xs[i - from] = column * appearance.charWidth;
 			if (i < text.length()) {
@@ -51,7 +53,7 @@ final class MonoLineLayout implements LineLayout {
 	@Override
 	public int offsetAt(float x) {
 		int offset = Columns.offsetAt(text, x / appearance.charWidth,
-				appearance.tabWidth);
+				appearance.tabWidth, marks);
 		// Only a long line can hold a pair here; never split it.
 		return offset > 0 && offset < text.length() &&
 				Character.isLowSurrogate(text.charAt(offset))
@@ -66,7 +68,7 @@ final class MonoLineLayout implements LineLayout {
 
 	@Override
 	public boolean isWhole() {
-		return pieces != null;
+		return text.length() <= LONG;
 	}
 
 	@Override
@@ -74,44 +76,26 @@ final class MonoLineLayout implements LineLayout {
 		Paint paint = appearance.paint;
 		float charWidth = appearance.charWidth;
 		float y = appearance.baseline;
-		if (pieces != null) {
-			Object glyphs = appearance.glyphs;
-			for (int i = 0; i < pieces.length; i += 4) {
-				paint.setColor(pieces[i + 3]);
-				if (glyphs != null &&
-						Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-					((MonoGlyphs) glyphs).draw(canvas, text, pieces[i],
-							pieces[i + 1], pieces[i + 2] * charWidth, y,
-							charWidth, paint);
-				} else {
-					canvas.drawText(text, pieces[i], pieces[i + 1],
-							pieces[i + 2] * charWidth, y, paint);
-				}
-			}
-			return;
-		}
-		paint.setColor(appearance.textColor);
-		int tabWidth = appearance.tabWidth;
+		Object glyphs = appearance.glyphs;
+		boolean glyphed = glyphs != null &&
+				Build.VERSION.SDK_INT >= Build.VERSION_CODES.S;
+		// A character cut by an edge counts.
 		int from = offsetAt(Math.max(0, left - charWidth));
 		int to = Math.min(text.length(), offsetAt(right) + 1);
-		if (to < text.length() && Character.isLowSurrogate(text.charAt(to))) {
-			++to;
-		}
-		int column = Columns.columnOf(text, from, tabWidth);
-		for (int start = from, i = from; i <= to; ++i) {
-			if (i == to || text.charAt(i) == '\t') {
-				if (i > start) {
-					canvas.drawText(text, start, i,
-							(column - (i - start)) * charWidth, y, paint);
-				}
-				if (i < to) {
-					column = Columns.next('\t', column, tabWidth);
-				}
-				start = i + 1;
-			} else {
-				++column;
-			}
-		}
+		Columns.pieces(text, runs, appearance.styleColors,
+				appearance.textColor, appearance.tabWidth, marks, from, to,
+				(start, end, column, color) -> {
+					paint.setColor(color);
+					// A long line may hold any character, and the glyphs
+					// are those of printable ASCII.
+					if (glyphed && Columns.isSimple(text, start, end)) {
+						((MonoGlyphs) glyphs).draw(canvas, text, start, end,
+								column * charWidth, y, charWidth, paint);
+					} else {
+						canvas.drawText(text, start, end, column * charWidth,
+								y, paint);
+					}
+				});
 	}
 
 	@Override
