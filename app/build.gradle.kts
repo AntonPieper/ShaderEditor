@@ -37,6 +37,8 @@ android {
 	buildTypes {
 		debug {
 			applicationIdSuffix = ".debug"
+			// CI gives every build it publishes a version of its own.
+			versionNameSuffix = providers.gradleProperty("debugVersionSuffix").orNull
 		}
 
 		release {

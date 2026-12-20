@@ -20,6 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     # A hung step must not hold this branch's run queue for the default six hours.
     timeout-minutes: 20
+    outputs:
+      version: ${{ steps.apk.outputs.version }}
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -56,11 +58,18 @@ jobs:
             echo "EOF"
           } >> "$GITHUB_ENV"
 
+      # A pushed build has a version of its own, such as 2.37.0-dev2654: that
+      # is how Obtainium sees an update.
       - name: Build, lint and test
-        run: ./gradlew :app:assembleDebug :app:lintDebug :app:testDebugUnitTest $SIGNING_ARGS
+        env:
+          VERSION_ARG: ${{ github.event_name == 'push' && format('-PdebugVersionSuffix=-dev{0}', github.run_number) || '' }}
+        run: ./gradlew :app:assembleDebug :app:lintDebug :app:testDebugUnitTest $SIGNING_ARGS $VERSION_ARG
 
       - name: Name the APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk "ShaderEditor-debug-${GITHUB_SHA::7}.apk"
+        id: apk
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk "ShaderEditor-debug-${GITHUB_SHA::7}.apk"
+          echo "version=$(jq -r '.elements[0].versionName' app/build/outputs/apk/debug/output-metadata.json)" >> "$GITHUB_OUTPUT"
 
       - name: Upload the APK
         uses: actions/upload-artifact@v4
@@ -69,8 +78,9 @@ jobs:
           path: ShaderEditor-debug-*.apk
           retention-days: 14
 
-  # One rolling pre-release per branch, replaced on every push, so the newest
-  # build can be downloaded on a phone without signing in.
+  # One pre-release per branch, replaced on every push, so the newest build can
+  # be downloaded on a phone without signing in. Its tag is the version in the
+  # APK: Obtainium compares the two, and a tag that stays the same is no update.
   publish:
     if: github.event_name == 'push'
     needs: build
@@ -84,19 +94,22 @@ jobs:
         with:
           name: ShaderEditor-debug
 
-      - name: Replace the rolling pre-release
+      - name: Publish the pre-release and delete the one before
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
           # Adds the debug app to Obtainium, which follows these pre-releases.
-          OBTAINIUM: "https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22de.markusfisch.android.shadereditor.debug%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FAntonPieper%2FShaderEditor%22%2C%22author%22%3A%22AntonPieper%22%2C%22name%22%3A%22ShaderEditor%20Debug%22%2C%22preferredApkIndex%22%3A0%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Atrue%2C%5C%22filterReleaseTitlesByRegEx%5C%22%3A%5C%22integration%2Fproject-mode%5C%22%2C%5C%22sortMethodChoice%5C%22%3A%5C%22date%5C%22%2C%5C%22releaseDateAsVersion%5C%22%3Atrue%2C%5C%22versionDetection%5C%22%3Afalse%7D%22%7D"
+          OBTAINIUM: "https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22de.markusfisch.android.shadereditor.debug%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FAntonPieper%2FShaderEditor%22%2C%22author%22%3A%22AntonPieper%22%2C%22name%22%3A%22ShaderEditor%20Debug%22%2C%22preferredApkIndex%22%3A0%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Atrue%2C%5C%22filterReleaseTitlesByRegEx%5C%22%3A%5C%22integration%2Fproject-mode%5C%22%2C%5C%22sortMethodChoice%5C%22%3A%5C%22date%5C%22%7D%22%7D"
         run: |
-          tag="latest-${GITHUB_REF_NAME//\//-}"
-          gh release delete "$tag" --cleanup-tag --yes || true
-          gh release create "$tag" ShaderEditor-debug-*.apk \
+          export TITLE="Latest debug build of $GITHUB_REF_NAME"
+          gh release create "$VERSION" ShaderEditor-debug-*.apk \
             --prerelease \
             --target "$GITHUB_SHA" \
-            --title "Latest debug build of $GITHUB_REF_NAME" \
+            --title "$TITLE" \
             --notes "Debug build of $GITHUB_SHA. Installs next to the release app as \"Debug\".
 
           Google Play Protect blocks apps that can read notifications when they are installed from a browser or a file manager. Install this one with [Obtainium]($OBTAINIUM) or adb."
+          gh release list --limit 100 --json name,tagName \
+            --jq '.[] | select(.name == env.TITLE and .tagName != env.VERSION).tagName' |
+            xargs -r -n 1 gh release delete --cleanup-tag --yes
