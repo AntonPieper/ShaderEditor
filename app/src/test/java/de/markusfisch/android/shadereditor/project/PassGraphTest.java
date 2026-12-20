@@ -86,9 +86,8 @@ public class PassGraphTest {
 						"precision mediump float;",
 						input("main.frag", "self"),
 						MAIN)));
-		assertEquals(List.of("ERROR main.frag:2 Current-frame cycle: " +
-						"main.frag -> main.frag (main.frag:2 reads " +
-						"main.frag), read one of them with frame=previous"),
+		assertEquals(List.of("ERROR main.frag:2 main.frag reads itself: " +
+						"add frame=previous"),
 				messages(graph));
 	}
 
@@ -104,12 +103,12 @@ public class PassGraphTest {
 						input("c.glsl", "c"),
 						MAIN))
 				.put("pass/c.glsl", lines(input("a.glsl", "a"), MAIN)));
-		assertEquals(List.of("ERROR pass/a.glsl:2 Current-frame cycle: " +
+		assertEquals(List.of("ERROR pass/a.glsl:2 Current-frame cycle, read " +
+						"one of them with frame=previous: " +
 						"pass/a.glsl -> pass/b.glsl -> pass/c.glsl -> " +
 						"pass/a.glsl (pass/a.glsl:2 reads pass/b.glsl, " +
 						"pass/b.glsl:1 reads pass/c.glsl, pass/c.glsl:1 " +
-						"reads pass/a.glsl), read one of them with " +
-						"frame=previous"),
+						"reads pass/a.glsl)"),
 				messages(graph));
 	}
 
@@ -180,6 +179,16 @@ public class PassGraphTest {
 	}
 
 	@Test
+	public void itselfLastFrameBesideBackbufferIsNoError() {
+		PassGraph graph = discover(new MemoryProjectFiles()
+				.put("main.frag", lines(
+						previous("main.frag", "self"),
+						"uniform sampler2D backbuffer;",
+						MAIN)));
+		assertTrue(graph.diagnostics.isEmpty());
+	}
+
+	@Test
 	public void g07UnusedInputWithMissingSourceIsAnError() {
 		MemoryProjectFiles files = new MemoryProjectFiles()
 				.put("main.frag", lines(
@@ -202,7 +211,8 @@ public class PassGraphTest {
 				.put("a.glsl", lines(input("main.frag", "unusedToo"), MAIN)));
 		assertEquals(1, graph.diagnostics.size());
 		assertTrue(graph.diagnostics.get(0).message().startsWith(
-				"Current-frame cycle: a.glsl -> main.frag -> a.glsl"));
+				"Current-frame cycle, read one of them with frame=previous: " +
+						"a.glsl -> main.frag -> a.glsl"));
 	}
 
 	@Test
@@ -275,10 +285,10 @@ public class PassGraphTest {
 						previous("b.glsl", "last"),
 						"#pragma se target initial=\"a.glsl\"",
 						MAIN)));
-		assertEquals(List.of("ERROR a.glsl:1 Initial source cycle: " +
+		assertEquals(List.of("ERROR a.glsl:1 Initial source cycle, start one " +
+						"of them from an image or from black: " +
 						"a.glsl -> b.glsl -> a.glsl (a.glsl:1 starts as " +
-						"b.glsl, b.glsl:3 starts as a.glsl), start one of " +
-						"them from an image or from black"),
+						"b.glsl, b.glsl:3 starts as a.glsl)"),
 				messages(graph));
 		assertTrue(graph.reset.isEmpty());
 	}
