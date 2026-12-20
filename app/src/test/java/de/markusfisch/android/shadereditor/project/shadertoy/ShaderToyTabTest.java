@@ -20,7 +20,7 @@ public class ShaderToyTabTest {
 
 	@Test
 	public void theCodeIsKeptAndAnInputIsDeclaredOnlyWhenNamed() {
-		Tab tab = ShaderToyProject.tab(TOY, false);
+		Tab tab = ShaderToyProject.tab(TOY, false, null);
 
 		assertEquals(TOY, code(tab));
 		assertTrue(tab.text().startsWith("#version 300 es\n"));
@@ -37,9 +37,9 @@ public class ShaderToyTabTest {
 
 	@Test
 	public void anImageDrawsOpaqueAndAPassKeepsItsAlpha() {
-		assertTrue(ShaderToyProject.tab(TOY, false).text()
+		assertTrue(ShaderToyProject.tab(TOY, false, null).text()
 				.contains("shaderToyColor = vec4(color.rgb, 1.0);"));
-		Tab pass = ShaderToyProject.tab(TOY, true);
+		Tab pass = ShaderToyProject.tab(TOY, true, null);
 		assertTrue(pass.text().contains("shaderToyColor = color;"));
 		assertTrue(pass.text().contains("#pragma se target format=rgba16f\n"));
 		assertFalse(pass.text().contains("initial="));
@@ -49,7 +49,7 @@ public class ShaderToyTabTest {
 	public void aNameOfItsOwnStaysItsOwn() {
 		String own = "float time = 1.0;\nvec2 resolution = vec2(2.0);\n" +
 				TOY;
-		Tab tab = ShaderToyProject.tab(own, false);
+		Tab tab = ShaderToyProject.tab(own, false, null);
 
 		assertEquals(own, code(tab));
 		assertTrue(tab.text().contains("#define time shaderToyOwn_time"));
@@ -58,7 +58,7 @@ public class ShaderToyTabTest {
 	@Test
 	public void windowsLineEndsStayAsTheyAre() {
 		String crlf = TOY.replace("\n", "\r\n");
-		Tab tab = ShaderToyProject.tab(crlf, false);
+		Tab tab = ShaderToyProject.tab(crlf, false, null);
 
 		assertEquals(crlf, code(tab));
 		assertTrue(tab.text().contains("uniform float time;"));
@@ -67,7 +67,7 @@ public class ShaderToyTabTest {
 	@Test
 	public void aVersionLineOfItsOwnIsReplacedByTheOneAbove() {
 		Tab tab = ShaderToyProject.tab("#version 300 es\nprecision " +
-				"mediump float;\n" + TOY, false);
+				"mediump float;\n" + TOY, false, null);
 
 		assertEquals(1, tab.text().split("#version", -1).length - 1);
 		assertTrue(code(tab).startsWith("precision mediump float;\n"));
@@ -77,7 +77,7 @@ public class ShaderToyTabTest {
 	public void mainImageWithACommentOrALineBreakBeforeTheParenthesis() {
 		String toy = "void mainImage // the entry\n(out vec4 c, in vec2 p)" +
 				" { c = vec4(iTime); }\n";
-		Tab tab = ShaderToyProject.tab(toy, false);
+		Tab tab = ShaderToyProject.tab(toy, false, null);
 
 		assertEquals(toy, code(tab));
 		assertTrue(tab.text().contains("mainImage(color, gl_FragCoord.xy)"));
@@ -89,7 +89,7 @@ public class ShaderToyTabTest {
 				"\tc = texture(iChannel0, p) + texture(iChannel1, p) +" +
 				" texture(iChannel2, p) + texture(iChannel3, p);\n" +
 				"\tc.xy *= iChannelResolution[3].xy;\n}\n";
-		String text = ShaderToyProject.tab(toy, false).text();
+		String text = ShaderToyProject.tab(toy, false, null).text();
 
 		assertTrue(text.contains("uniform sampler2D iChannel0;\n" +
 				"uniform sampler2D iChannel1;\nuniform sampler2D iChannel2;\n" +
@@ -104,7 +104,7 @@ public class ShaderToyTabTest {
 	@Test
 	public void anEmptyMainImage() {
 		String toy = "void mainImage(out vec4 c, in vec2 p) {}\n";
-		Tab tab = ShaderToyProject.tab(toy, false);
+		Tab tab = ShaderToyProject.tab(toy, false, null);
 
 		assertEquals(toy, code(tab));
 		assertFalse(tab.text().contains("uniform"));
@@ -114,7 +114,7 @@ public class ShaderToyTabTest {
 	public void aTextWithoutAFinalLineBreakEndsWithOne() {
 		assertEquals("void mainImage(out vec4 c, in vec2 p) {}\n",
 				code(ShaderToyProject.tab(
-						"void mainImage(out vec4 c, in vec2 p) {}", false)));
+						"void mainImage(out vec4 c, in vec2 p) {}", false, null)));
 	}
 
 	@Test
@@ -130,9 +130,34 @@ public class ShaderToyTabTest {
 		String toy = sb.toString();
 		assertTrue(toy.split("\n").length > 5000);
 
-		Tab tab = ShaderToyProject.tab(toy, true);
+		Tab tab = ShaderToyProject.tab(toy, true, null);
 
 		assertEquals(toy, code(tab));
 		assertTrue(tab.code() < 2000);
+	}
+
+	// Below main, where the import has it: a #define of Common changes
+	// nothing above.
+	@Test
+	public void theCommonTabBesideItIsIncludedAboveTheCode() {
+		String common = "#define R iResolution\n#define F iFrame\n";
+		Tab tab = ShaderToyProject.tab(TOY, false, common);
+
+		assertEquals(TOY, code(tab));
+		assertTrue(tab.text().endsWith("}\n\n#include \"common.glsl\"\n\n" +
+				TOY));
+		// Only Common names it.
+		assertTrue(tab.text().contains("uniform int frame;"));
+	}
+
+	@Test
+	public void anIncludeTheCodeHasIsNotWrittenTwice() {
+		String own = "#include \"common.glsl\"\n" + TOY;
+		Tab tab = ShaderToyProject.tab(own, false, "int f() { return iFrame; }");
+
+		assertEquals(own, code(tab));
+		assertEquals(tab.text().indexOf("#include"),
+				tab.text().lastIndexOf("#include"));
+		assertTrue(tab.text().contains("uniform int frame;"));
 	}
 }

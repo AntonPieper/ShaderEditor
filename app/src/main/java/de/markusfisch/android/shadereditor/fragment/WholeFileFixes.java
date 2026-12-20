@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.fragment;
 import android.content.Context;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -12,6 +13,7 @@ import de.markusfisch.android.shadereditor.editor.AddPrecision;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyProject;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.ShaderToySource;
@@ -60,7 +62,7 @@ final class WholeFileFixes implements CodeView.RowFix {
 	public void apply(int line, @NonNull List<String> messages, int index) {
 		String text = host.document().text().toString();
 		if (convert(messages, text) && index-- == 0) {
-			write(host.document(), messages);
+			convert(messages);
 		} else if (precision(messages, text) && index-- == 0) {
 			AddPrecision.apply(host.document());
 		} else {
@@ -77,12 +79,36 @@ final class WholeFileFixes implements CodeView.RowFix {
 				ShaderToySource.needsConversion(text);
 	}
 
+	// With the Common tab beside the file, once that is read; not over a
+	// text that changed meanwhile.
+	private void convert(@NonNull List<String> messages) {
+		Document document = host.document();
+		FileLinks links = host.links();
+		ProjectPath common = links != null ? ProjectPath.resolve(
+				links.file(), ShaderToyProject.COMMON).value() : null;
+		if (common == null || common.equals(links.file())) {
+			write(document, messages, null);
+			return;
+		}
+		int revision = document.revision();
+		links.load(List.of(common), problem -> {
+			Document beside = problem == null ? links.document(common) : null;
+			if (host.document() == document &&
+					document.revision() == revision) {
+				write(document, messages, beside != null
+						? beside.text().toString()
+						: null);
+			}
+		});
+	}
+
 	// What the import writes for a tab, as one undo step, the caret on
 	// the author's first line.
-	static void write(Document document, List<String> messages) {
+	static void write(@NonNull Document document,
+			@NonNull List<String> messages, @Nullable String common) {
 		ShaderToyProject.Tab tab = ShaderToyProject.tab(
 				document.text().toString(),
-				messages.contains(ProjectDiagnostic.SHADERTOY_PASS));
+				messages.contains(ProjectDiagnostic.SHADERTOY_PASS), common);
 		document.beginBatch();
 		document.replace(0, document.text().length(), Text.of(tab.text()));
 		document.select(tab.code(), tab.code());
