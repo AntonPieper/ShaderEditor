@@ -17,33 +17,28 @@ import de.markusfisch.android.shadereditor.navigation.Face;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
 import de.markusfisch.android.shadereditor.navigation.Notice;
-import de.markusfisch.android.shadereditor.navigation.Order;
 import de.markusfisch.android.shadereditor.navigation.Recent;
 import de.markusfisch.android.shadereditor.navigation.Row;
-import de.markusfisch.android.shadereditor.project.Library;
 import de.markusfisch.android.shadereditor.project.ProjectSessions;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 
 /**
- * What the root of the app's own storage, the top level, lists besides
- * its files: the library in place of its folder, the examples among its
- * folders, and, under Other places, the folders and files opened from
- * elsewhere.
+ * What the top level, the library's root, lists that leads elsewhere:
+ * the examples before the user's folders, and what was opened from
+ * elsewhere after them. Without the library it lists these alone.
  */
-final class StorageRoot implements FolderSource.Decoration {
+final class StorageRoot {
 	// The key of the row of the examples, which is told apart from a
 	// folder named like them: no file name holds the character it
-	// starts with, and it sorts before any.
+	// starts with.
 	private static final String EXAMPLES = "\u0000examples";
 
 	private final Context context;
-	// The library's session, or null while it is not known.
-	private String library;
 	// What was found to be lost when it was gone into.
 	private final Set<String> lost = new HashSet<>();
 	private List<ProjectSessions.Recent> places = List.of();
 	// The picture of what runs in each place, by its session, the
-	// library's and the examples' among them.
+	// examples' among them.
 	private Map<String, byte[]> pictures = Map.of();
 	// The session of the examples, or null while it is not known, and
 	// how many shaders they hold, or -1 while that is not known.
@@ -53,39 +48,34 @@ final class StorageRoot implements FolderSource.Decoration {
 	// Why the examples cannot be opened, or null.
 	@Nullable
 	private String examplesFailed;
-	// What the top says until the session of the app's own storage is
-	// known, and when it cannot be.
+	// What the top says until the library is open, and when it cannot be.
 	private Notice waiting = new Notice(Notice.Kind.READING, null);
 
 	StorageRoot(@NonNull Context context) {
 		this.context = context;
 	}
 
-	/** Takes what the top says while it has no session of the storage. */
+	/** Takes what the top says while the library is not open. */
 	void setWaiting(@NonNull Notice notice) {
 		waiting = notice;
 	}
 
 	/**
-	 * The top while the storage has no session: what leads out of it
-	 * needs none.
+	 * The top while the library is not open: what leads out of it needs
+	 * none.
 	 */
 	@NonNull
-	Listing list(@NonNull Order order) {
-		return decorate(Level.TOP, new Listing(UserFilesProvider.TITLE,
-				null, false, false, Listing.Bar.OPEN,
-				List.of(new Listing.Section(null, order.sort(mounts()))),
-				waiting));
-	}
-
-	/** Takes the session of the library, where the row Shaders leads. */
-	void setLibrary(@Nullable String key) {
-		library = key;
+	Listing list() {
+		List<Row> rows = new ArrayList<>(mounts());
+		rows.addAll(places());
+		return new Listing(UserFilesProvider.TITLE, null, false, false,
+				Listing.Bar.OPEN, List.of(new Listing.Section(null, rows)),
+				waiting);
 	}
 
 	/**
 	 * Takes the picture of what runs in each place, by its session, the
-	 * library's and the examples' among them.
+	 * examples' among them.
 	 */
 	void setPictures(@NonNull Map<String, byte[]> pictures) {
 		this.pictures = pictures;
@@ -129,15 +119,13 @@ final class StorageRoot implements FolderSource.Decoration {
 		return null;
 	}
 
-	// Each stands where it will be until its session is known, and
-	// leads nowhere yet; its line says what it waits for, or why it
-	// cannot be had, and a tap says the same.
+	/**
+	 * The row of the examples: it leads nowhere until their session is
+	 * known; its line says what it waits for, or why it cannot be had,
+	 * and a tap says the same.
+	 */
 	@NonNull
-	@Override
-	public List<Row> mounts() {
-		String moving = library == null
-				? context.getString(R.string.library_moving)
-				: null;
+	List<Row> mounts() {
 		String builtIn = context.getString(R.string.nav_built_in);
 		if (examples == null) {
 			builtIn = examplesFailed != null
@@ -147,22 +135,9 @@ final class StorageRoot implements FolderSource.Decoration {
 			builtIn += " \u00b7 " + context.getString(
 					R.string.nav_examples_count, exampleShaders);
 		}
-		return List.of(library(library, moving, picture(library)),
-				examples(examples, context.getString(R.string.load_sample),
-						builtIn, picture(examples)));
-	}
-
-	// Never renamed, moved or deleted: only a file is made in it.
-	@NonNull
-	static Row library(@Nullable String session, @Nullable String line,
-			@Nullable byte[] picture) {
-		return new Row(Library.FOLDER, Row.Kind.FOLDER,
-				Face.of(Face.Of.LIBRARY, null, picture, true),
-				Library.FOLDER, line, 0,
-				session != null ? Level.root(session) : null,
-				EnumSet.noneOf(Row.Mark.class), session != null
-						? EnumSet.of(Row.Action.NEW_HERE)
-						: EnumSet.noneOf(Row.Action.class));
+		return List.of(examples(examples,
+				context.getString(R.string.load_sample), builtIn,
+				examples != null ? pictures.get(examples) : null));
 	}
 
 	// They come with the app: nothing of them is changed.
@@ -176,40 +151,12 @@ final class StorageRoot implements FolderSource.Decoration {
 				EnumSet.noneOf(Row.Action.class));
 	}
 
+	/** What was opened from elsewhere, the one opened last first. */
 	@NonNull
-	@Override
-	public Listing decorate(@NonNull Level level, @NonNull Listing listing) {
-		return withPlaces(level, listing,
-				context.getString(R.string.nav_other_places),
-				Recent.rows(recent(), pictures,
-						context.getString(R.string.nav_single_file),
-						context.getString(R.string.nav_cannot_be_opened)));
-	}
-
-	// The storage is never empty, and not chosen again nor removed, as a
-	// folder that is lost is.
-	@NonNull
-	static Listing withPlaces(@NonNull Level level, @NonNull Listing listing,
-			@NonNull String heading, @NonNull List<Row> places) {
-		if (level.path() != null) {
-			return listing;
-		}
-		List<Listing.Section> sections = new ArrayList<>(listing.sections());
-		if (!places.isEmpty()) {
-			sections.add(new Listing.Section(heading, places));
-		}
-		Notice notice = listing.notice();
-		Notice.Kind kind = notice != null ? notice.kind() : null;
-		return listing.with(sections, kind == Notice.Kind.EMPTY
-				? null
-				: kind == Notice.Kind.LOST_FOLDER
-				? new Notice(Notice.Kind.FAILED, notice.reason())
-				: notice);
-	}
-
-	@Nullable
-	private byte[] picture(@Nullable String session) {
-		return session != null ? pictures.get(session) : null;
+	List<Row> places() {
+		return Recent.rows(recent(), pictures,
+				context.getString(R.string.nav_single_file),
+				context.getString(R.string.nav_cannot_be_opened));
 	}
 
 	@NonNull

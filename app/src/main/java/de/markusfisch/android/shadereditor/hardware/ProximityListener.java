@@ -14,7 +14,7 @@ public class ProximityListener extends AbstractListener {
 
 	@Override
 	public void onSensorChanged(SensorEvent event) {
-		sample.publish(event.values);
+		publish(event.values);
 	}
 }
 

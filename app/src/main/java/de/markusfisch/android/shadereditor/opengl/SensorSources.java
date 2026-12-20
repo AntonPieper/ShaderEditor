@@ -194,6 +194,7 @@ final class SensorSources {
 		@Override
 		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
 			listener = new LightListener(sources.sensors());
+			listener.setOnChange(sources::changed);
 			registered = listener.register();
 		}
 
@@ -223,6 +224,7 @@ final class SensorSources {
 		@Override
 		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
 			listener = new PressureListener(sources.sensors());
+			listener.setOnChange(sources::changed);
 			registered = listener.register();
 		}
 
@@ -252,6 +254,7 @@ final class SensorSources {
 		@Override
 		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
 			listener = new ProximityListener(sources.sensors());
+			listener.setOnChange(sources::changed);
 			registered = listener.register();
 		}
 

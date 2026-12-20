@@ -18,9 +18,9 @@ import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.legacy.LegacyShaderConverter;
 
 /**
- * The library: the folder of the app's own user files that holds the
- * user's shaders, one file each in its root, and what the app keeps
- * about them beside the user files. An ordinary project as far as its
+ * The library: the app's own user files, which are the user's shaders,
+ * one file each in its root, and what the app keeps about them beside
+ * the user files. An ordinary project as far as its
  * files go.
  * <p>
  * Anyone may read from it, off the main thread. Whatever changes its
@@ -29,8 +29,6 @@ import de.markusfisch.android.shadereditor.project.legacy.LegacyShaderConverter;
  * process, and that queue is the one owner.
  */
 public final class Library {
-	public static final String FOLDER = "Shaders";
-
 	/**
 	 * With a path the file is there, and problem says what of its quality
 	 * and picture could not be kept: {@link #dress} tries that again.
@@ -39,16 +37,7 @@ public final class Library {
 	public record Created(ProjectPath path, String problem) {
 	}
 
-	// Follows the library when it is put aside: what was kept by the place
-	// of its folder is kept for the new place.
-	public interface Relocation {
-		// Whether nothing is left that names from.
-		boolean moved(File from, File to);
-	}
-
 	private static final String STATE = "library";
-	private static final String REDO = "library-redo";
-	private static final String ASIDE = " before redo";
 
 	private final File userFiles;
 	private final File appFiles;
@@ -65,7 +54,7 @@ public final class Library {
 	// It may not be there yet. Only this layer has it: a screen reads the
 	// library through the readers below and changes it through Projects.
 	File folder() {
-		return new File(userFiles, FOLDER);
+		return userFiles;
 	}
 
 	// Last changed first: no folders, and no dot names. For the lists
@@ -186,27 +175,26 @@ public final class Library {
 	}
 
 	public MoveNote note() {
-		return new MoveNote(new File(state(), "moved"), this::settled);
+		return new MoveNote(new File(state(), "moved"));
 	}
 
 	public LibrarySettings settings() {
 		return new LibrarySettings(new File(state(), "settings"),
-				following(), this::settled);
+				following());
 	}
 
 	public Previews previews() {
-		return Previews.of(store(null));
+		return Previews.of(store());
 	}
 
-	// Its settings and pictures by path, which follow its renames together;
-	// nothing is written to it before a redo begun is finished.
-	PictureStore store(Relocation relocation) {
-		return new PictureStore(state(), this::settled,
-				() -> enter(relocation), List.of(new LibrarySettings(
-				new File(state(), "settings"), null, this::settled),
-				Previews.follower(state(), this::settled),
-				WallpaperSnapshots.follower(new File(appFiles, "wallpaper"),
-						this::settled)));
+	// Its settings and pictures by path, which follow its renames together.
+	PictureStore store() {
+		return new PictureStore(state(),
+				this::enter, List.of(new LibrarySettings(
+				new File(state(), "settings"), null),
+				Previews.follower(state()),
+				WallpaperSnapshots.follower(
+						new File(appFiles, "wallpaper"))));
 	}
 
 	/**
@@ -247,9 +235,8 @@ public final class Library {
 
 	// One zip, see LibraryArchive: the files as saved, and what is kept
 	// beside them. What was written before a problem is of no use.
-	public Exported export(String app, long time, OutputStream out,
-			Relocation relocation) {
-		String barrier = enter(relocation);
+	public Exported export(String app, long time, OutputStream out) {
+		String barrier = enter();
 		if (barrier != null) {
 			return new Exported(0, 0, barrier);
 		}
@@ -300,8 +287,8 @@ public final class Library {
 	 * a whole is added. It may unpack to half of the room there is, as its
 	 * files are there twice until it is done.
 	 */
-	public Imported take(InputStream in, File staging, Relocation relocation) {
-		String barrier = enter(relocation);
+	public Imported take(InputStream in, File staging) {
+		String barrier = enter();
 		if (barrier != null) {
 			return Imported.refused(barrier);
 		}
@@ -343,53 +330,39 @@ public final class Library {
 	// The settings and the pictures kept by path follow a rename or
 	// deletion of the project.
 	FileTexts.Kept kept() {
-		return store(null).kept();
+		return store().kept();
 	}
 
 	// In the order noted. Returns whether none is left to follow.
 	boolean follow() {
-		return store(null).follow();
+		return store().follow();
 	}
 
 	private Following following() {
-		return new Following(new File(state(), "following"),
-				this::settled);
-	}
-
-	// While a redo is begun, nothing is written into what the app keeps
-	// about the library, by whoever asks.
-	private boolean settled() {
-		return !new File(appFiles, REDO).exists();
+		return new Following(new File(state(), "following"));
 	}
 
 	/**
 	 * The one way in for whatever changes the library or what is kept about
-	 * it: a redo that was begun is finished first, and what is kept follows
-	 * the renames it has not followed yet. Returns why nothing may be
-	 * changed now, or null.
+	 * it: what is kept follows the renames it has not followed yet. Returns
+	 * why nothing may be changed now, or null.
 	 */
-	String enter(Relocation relocation) {
-		String barrier = finishRedo(relocation);
-		if (barrier != null) {
-			return barrier;
-		}
+	String enter() {
 		return follow() ? null : "what is kept about the files of the " +
 				"library has not followed a rename yet; try again";
 	}
 
 	// Returns why it is not kept, or null.
-	String setQuality(ProjectPath path, float quality,
-			Relocation relocation) {
-		String refused = enter(relocation);
+	String setQuality(ProjectPath path, float quality) {
+		String refused = enter();
 		return refused != null ? refused
 				: settings().setQuality(path, quality) ? null
 				: "the settings of the library cannot be written";
 	}
 
 	// None for 0. Returns why it is not kept, or null.
-	String setFrameRateLimit(ProjectPath path, int limit,
-			Relocation relocation) {
-		String refused = enter(relocation);
+	String setFrameRateLimit(ProjectPath path, int limit) {
+		String refused = enter();
 		return refused != null ? refused
 				: settings().setFrameRateLimit(path, limit) ? null
 				: "the settings of the library cannot be written";
@@ -398,27 +371,23 @@ public final class Library {
 	// The quality and the most frames a second of path together, as a
 	// copy keeps what its original runs at. Returns why it is not kept,
 	// or null.
-	String keepLooks(ProjectPath path, float quality, int limit,
-			Relocation relocation) {
-		String problem = setQuality(path, quality, relocation);
+	String keepLooks(ProjectPath path, float quality, int limit) {
+		String problem = setQuality(path, quality);
 		return problem != null ? problem
-				: setFrameRateLimit(path, limit, relocation);
+				: setFrameRateLimit(path, limit);
 	}
 
 	// png is made from its content at revision. Returns why it is not kept,
 	// or null.
-	String setPreview(ProjectPath path, String revision, byte[] png,
-			Relocation relocation) {
-		return Previews.put(store(relocation), path, revision, png);
+	String setPreview(ProjectPath path, String revision, byte[] png) {
+		return Previews.put(store(), path, revision, png);
 	}
 
-	// See LibraryMove. A redo that did not finish is finished first;
-	// while it cannot be, nothing is moved. untitled: the name stem of a
-	// shader without a title.
+	// See LibraryMove. untitled: the name stem of a shader without a title.
 	public LibraryMove.Result move(LibraryMove.Source source, String untitled,
 			LibraryMove.Chosen chosen, LibraryMove.Selector selector,
-			Runnable found, Relocation relocation) {
-		String barrier = enter(relocation);
+			Runnable found) {
+		String barrier = enter();
 		if (barrier != null) {
 			return LibraryMove.Result.blocked(barrier);
 		}
@@ -434,8 +403,8 @@ public final class Library {
 	 * file in a folder is refused: a copy of it in the root would look for
 	 * its includes and textures in the wrong place.
 	 */
-	String setTemplate(ProjectPath path, Relocation relocation) {
-		String barrier = enter(relocation);
+	String setTemplate(ProjectPath path) {
+		String barrier = enter();
 		if (barrier != null) {
 			return barrier;
 		} else if (path != null && path.toString().indexOf('/') > -1) {
@@ -454,8 +423,8 @@ public final class Library {
 	 * is written over. picture belongs to builtIn, or is null.
 	 */
 	Created create(String title, String untitled, byte[] builtIn,
-			byte[] picture, Relocation relocation) {
-		String barrier = enter(relocation);
+			byte[] picture) {
+		String barrier = enter();
 		if (barrier != null) {
 			return new Created(null, barrier);
 		}
@@ -479,9 +448,8 @@ public final class Library {
 	 * Named as by {@link #create}.
 	 */
 	public Created add(String title, String untitled,
-			LibraryMove.Converted converted, float quality,
-			Relocation relocation) {
-		String barrier = enter(relocation);
+			LibraryMove.Converted converted, float quality) {
+		String barrier = enter();
 		if (barrier != null) {
 			return new Created(null, barrier);
 		} else if (converted.text() == null) {
@@ -519,8 +487,8 @@ public final class Library {
 	 * written whole is removed again. Returns the path of entry in it.
 	 */
 	public Created addFolder(String title, String untitled,
-			Map<String, String> texts, String entry, Relocation relocation) {
-		String barrier = enter(relocation);
+			Map<String, String> texts, String entry) {
+		String barrier = enter();
 		if (barrier != null) {
 			return new Created(null, barrier);
 		}
@@ -807,9 +775,8 @@ public final class Library {
 
 	// After they could not be kept; no file is made. Returns what still
 	// could not be kept, or null.
-	String dress(ProjectPath path, byte[] builtIn, byte[] picture,
-			Relocation relocation) {
-		String barrier = enter(relocation);
+	String dress(ProjectPath path, byte[] builtIn, byte[] picture) {
+		String barrier = enter();
 		if (barrier != null) {
 			return barrier;
 		}
@@ -867,94 +834,6 @@ public final class Library {
 				? "quality"
 				: "quality and the picture") + " of " + path +
 				" could not be kept";
-	}
-
-	// Under other names, so that a move starts with none. Nothing is
-	// deleted. Null when done or when there was nothing to put aside.
-	public String putAside(Relocation relocation) {
-		// One that was begun is finished first, and never replaced.
-		String barrier = finishRedo(relocation);
-		if (barrier != null) {
-			return barrier;
-		}
-		File state = state();
-		if (!folder().exists() && !state.exists()) {
-			return null;
-		}
-		String folderAside = unused(userFiles, FOLDER + ASIDE);
-		String stateAside = unused(appFiles, STATE + ASIDE);
-		// Noted first: until both renames are made and the note is gone,
-		// nothing else touches the library.
-		if (!StateFile.replace(new File(appFiles, REDO),
-				(folderAside + "\n" + stateAside + "\n").getBytes(
-						StandardCharsets.UTF_8))) {
-			return "the redo cannot be noted";
-		}
-		return finishRedo(relocation);
-	}
-
-	// Null when none is unfinished now, else why: then nothing of the
-	// library may be touched.
-	String finishRedo(Relocation relocation) {
-		File redo = new File(appFiles, REDO);
-		byte[] bytes;
-		try {
-			bytes = StateFile.read(redo);
-		} catch (IOException e) {
-			return "a redo of the move was begun, and its note cannot " +
-					"be read";
-		}
-		if (bytes == null) {
-			return null;
-		}
-		String[] names = new String(bytes, StandardCharsets.UTF_8)
-				.split("\n", -1);
-		if (names.length != 3 || names[0].isEmpty() || names[1].isEmpty() ||
-				!names[2].isEmpty()) {
-			return "a redo of the move was begun, and its note says " +
-					"nothing";
-		}
-		File folderAside = new File(userFiles, names[0]);
-		String problem = aside(folder(), folderAside, FOLDER + ASIDE);
-		if (problem == null) {
-			problem = aside(state(), new File(appFiles, names[1]),
-					STATE + ASIDE);
-		}
-		if (problem == null && relocation != null &&
-				!relocation.moved(folder(), folderAside)) {
-			problem = "what was open of the library cannot follow it";
-		}
-		if (problem == null && !redo.delete()) {
-			problem = "the note of the redo cannot be removed";
-		}
-		return problem != null
-				? "a redo of the move is not finished: " + problem
-				: null;
-	}
-
-	// Told by what is there: only the source, it is made now; only the
-	// target, it was made; neither, nothing to rename. With both, the target
-	// is what was put aside, as its name was free when the redo was noted,
-	// and the source was made since: it goes aside too, under the next free
-	// name, so that the redo always gets on.
-	private static String aside(File from, File to, String stem) {
-		File target = from.exists() && to.exists()
-				? new File(to.getParentFile(),
-						unused(to.getParentFile(), stem))
-				: to;
-		return !from.exists() || from.renameTo(target)
-				? null
-				: from.getName() + " cannot be renamed to " +
-						target.getName();
-	}
-
-	private static String unused(File folder, String stem) {
-		List<String> names = new ArrayList<>();
-		String[] listed = folder.list();
-		if (listed != null) {
-			names.addAll(List.of(listed));
-		}
-		return new Naming(names).unused(stem, "");
 	}
 
 	private File state() {

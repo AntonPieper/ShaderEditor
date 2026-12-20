@@ -49,6 +49,7 @@ import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.TargetLine;
 import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyJson;
+import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 import de.markusfisch.android.shadereditor.tuning.Statement;
 import de.markusfisch.android.shadereditor.tuning.TunedPlace;
 import de.markusfisch.android.shadereditor.tuning.TuningSession;
@@ -783,11 +784,6 @@ public final class LibraryScreen implements ShaderScreen {
 	}
 
 	@Override
-	public void moveLibraryAgain() {
-		askToMoveLibraryAgain();
-	}
-
-	@Override
 	public void run() {
 		// Run ends tuning, keeping the value: what runs is the text.
 		files.endTuning(true);
@@ -1340,13 +1336,6 @@ public final class LibraryScreen implements ShaderScreen {
 					@Override
 					public void onLibrary(@NonNull String key) {
 						drawer.setLibrary(key);
-						// A file of it open in the storage's project is in it there.
-						showRunning();
-						// Let go of with the library, when the move was asked for again and
-						// refused.
-						if (!notMoved.isEmpty()) {
-							drawer.setNotMoved(notMoved);
-						}
 						looks.onLibrary();
 						files.onLibrary();
 						// A screen made again ran its file before the library was known: its
@@ -1377,6 +1366,7 @@ public final class LibraryScreen implements ShaderScreen {
 					@Override
 					public void onFailed(@NonNull String message) {
 						Message.show(activity, message);
+						drawer.setLibraryFailed(message);
 						settle();
 					}
 
@@ -1422,25 +1412,6 @@ public final class LibraryScreen implements ShaderScreen {
 		if (text != null && ShaderToyJson.recognizes(text)) {
 			askToImport(text);
 		}
-	}
-
-	// Asks first: the library is put aside and made anew.
-	private void askToMoveLibraryAgain() {
-		new MaterialAlertDialogBuilder(activity)
-				.setTitle(R.string.library_move_again)
-				.setMessage(R.string.library_move_again_message)
-				.setPositiveButton(R.string.library_move_again, (d, w) -> {
-					// Nothing may hold the library open, and no text of it stays in the
-					// editor to be typed into and saved to nowhere while it is put aside.
-					leaveNotMoved();
-					files.leave();
-					open = nothing(OpenState.Kind.MOVING);
-					showOpen();
-					drawer.closeLibrary();
-					libraryStart.redo(dataSource);
-				})
-				.setNegativeButton(android.R.string.cancel, null)
-				.show();
 	}
 
 	// As a tap on its row does.
@@ -1528,6 +1499,11 @@ public final class LibraryScreen implements ShaderScreen {
 					@Override
 					public void onOpening() {
 						files.endTuning(true);
+					}
+
+					@Override
+					public void onOpenLibrary() {
+						libraryStart.openAgain();
 					}
 
 					// For an image's sheet.
@@ -1915,8 +1891,7 @@ public final class LibraryScreen implements ShaderScreen {
 
 	@NonNull
 	private NothingOpen nothing(@NonNull OpenState.Kind kind) {
-		return new NothingOpen(activity.getString(R.string.nav_shaders),
-				kind);
+		return new NothingOpen(UserFilesProvider.TITLE, kind);
 	}
 
 	private boolean waits() {

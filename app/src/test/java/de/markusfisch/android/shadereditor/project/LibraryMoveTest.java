@@ -62,7 +62,7 @@ public class LibraryMoveTest {
 
 		Start(File root) {
 			this.root = root;
-			library = new File(root, "user-files/Shaders");
+			library = new File(root, "user-files");
 			library.mkdirs();
 			files = new DirectoryProjectFiles(library);
 			note = new MoveNote(new File(root, "library/moved"));

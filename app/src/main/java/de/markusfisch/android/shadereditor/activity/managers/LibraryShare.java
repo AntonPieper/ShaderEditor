@@ -118,7 +118,7 @@ final class LibraryShare {
 		}
 		sharing = true;
 		File folder = new File(activity.getCacheDir(), FOLDER);
-		projects.onLibrary((files, relocation) -> {
+		projects.onLibrary(files -> {
 			try {
 				return new Written(shared.write(folder, name,
 						library ? files.settings() : null, quality,

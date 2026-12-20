@@ -5,6 +5,8 @@ import android.content.Context;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
 
+import androidx.annotation.NonNull;
+import androidx.core.util.Supplier;
 import androidx.core.view.GravityCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
 
@@ -12,7 +14,7 @@ import androidx.drawerlayout.widget.DrawerLayout;
  * Required to get touches through DrawerLayout
  */
 public class TouchThruDrawerLayout extends DrawerLayout {
-	private boolean touchThru = false;
+	private Supplier<Boolean> touchThru = () -> false;
 	private boolean keepsTouchesWhileOpen = false;
 
 	public TouchThruDrawerLayout(Context context) {
@@ -23,7 +25,8 @@ public class TouchThruDrawerLayout extends DrawerLayout {
 		super(context, attr);
 	}
 
-	public void setTouchThru(boolean touchThru) {
+	/** Take what says, at every touch, whether it goes through. */
+	public void setTouchThru(@NonNull Supplier<Boolean> touchThru) {
 		this.touchThru = touchThru;
 	}
 
@@ -48,7 +51,7 @@ public class TouchThruDrawerLayout extends DrawerLayout {
 	}
 
 	private boolean passesTouches() {
-		return touchThru && !(keepsTouchesWhileOpen &&
+		return touchThru.get() && !(keepsTouchesWhileOpen &&
 				isDrawerVisible(GravityCompat.START));
 	}
 }

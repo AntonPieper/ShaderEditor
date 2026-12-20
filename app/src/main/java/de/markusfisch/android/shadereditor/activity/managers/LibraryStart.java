@@ -75,7 +75,6 @@ public final class LibraryStart {
 
 	private final Activity activity;
 	private final Projects projects;
-	private final ProjectHolds holds;
 	private final Listener listener;
 	private final Handler handler = new Handler(Looper.getMainLooper());
 	private final ExecutorService listing =
@@ -85,16 +84,11 @@ public final class LibraryStart {
 	// the screen made in its place tells it. On the main thread.
 	@Nullable
 	private static String untold;
-	// The move was redone for a screen that is gone: the folder open
-	// last is the library that was put aside, so the next screen shows
-	// the library itself.
-	private static boolean redone;
 
 	public LibraryStart(@NonNull Activity activity, @NonNull ProjectHolds holds,
 			@NonNull Listener listener) {
 		this.activity = activity;
 		this.projects = holds.projects();
-		this.holds = holds;
 		this.listener = listener;
 	}
 
@@ -137,9 +131,7 @@ public final class LibraryStart {
 						listener.onMoved(told);
 					}
 					listener.onNotMoved(result.failed());
-					boolean library = redone;
-					redone = false;
-					open(show, library);
+					open(show, false);
 				});
 	}
 
@@ -151,9 +143,7 @@ public final class LibraryStart {
 				handler.post(() -> {
 					if (!destroyed) {
 						listener.onNotMoved(rows);
-						boolean library = redone;
-						redone = false;
-						open(show, library);
+						open(show, false);
 					}
 				});
 			});
@@ -183,59 +173,16 @@ public final class LibraryStart {
 	}
 
 	/**
-	 * Put the library aside and move every shader of the database into
-	 * a new one, then show that. Nothing may hold the library open.
-	 */
-	public void redo(@NonNull DataSource database) {
-		// The library may be open without a holder, where the start
-		// only learned its session while another file came back: it
-		// is let go. One that is held stays open, and the move says so.
-		projects.openLibrary(opened -> {
-			OpenProject library = opened.project();
-			if (library != null) {
-				holds.hold(library);
-				holds.release(library);
-			}
-			redoMove(database);
-		});
-	}
-
-	private void redoMove(@NonNull DataSource database) {
-		redoLibraryMove(projects, database, UniformTable.builtins().names(),
-				activity.getString(R.string.nav_untitled), chosen(),
-				done -> {
-					LibraryMove.Result result = done.moved();
-					String told = describe(activity, done.problem() != null
-									? done.problem()
-									: result != null ? result.problem() : null,
-							result != null ? result.moved() : List.of());
-					if (destroyed) {
-						// The next screen tells it and shows the new
-						// library.
-						untold = told != null ? told : untold;
-						redone |= result != null;
-						return;
-					}
-					if (told != null) {
-						listener.onMoved(told);
-					}
-					// Refused, the shaders that were not moved are
-					// those they were.
-					if (result != null) {
-						listener.onNotMoved(result.failed());
-					}
-					// The library itself: the folder that was open
-					// last is the one that was just put aside.
-					open(true, true);
-				});
-	}
-
-	/**
 	 * Show the file the library showed last, as a start does after
 	 * the move.
 	 */
 	public void show() {
 		open(true, true);
+	}
+
+	/** Open the library after that failed, and show nothing by itself. */
+	public void openAgain() {
+		open(false, false);
 	}
 
 	public void destroy() {
@@ -333,14 +280,6 @@ public final class LibraryStart {
 	}
 
 	/**
-	 * What a redo of the move did: why the library could not be put
-	 * aside, and then moved is null, or what the move into the new one
-	 * did.
-	 */
-	public record Redone(String problem, LibraryMove.Result moved) {
-	}
-
-	/**
 	 * Move the shaders of the database that are not moved yet into the
 	 * library, on the queue; done gets what became of every shader, or
 	 * why nothing could be moved. The database is only read. Asking
@@ -356,68 +295,13 @@ public final class LibraryStart {
 			@NonNull String untitled, @NonNull LibraryMove.Chosen chosen,
 			@Nullable Runnable found,
 			@NonNull Callback<LibraryMove.Result> done) {
-		projects.onLibrary((library, relocation) -> move(projects,
-						relocation, database, reserved, untitled, chosen,
-						found),
+		projects.onLibrary(library -> move(projects, database, reserved,
+						untitled, chosen, found),
 				LibraryMove.Result::blocked, done);
-	}
-
-	/**
-	 * Put the library aside under another name and move every shader
-	 * of the database into a new one; nothing is deleted. Call it on
-	 * main. It is refused while the library is open, also without
-	 * unsaved text: close its project first. The library that was put
-	 * aside keeps its session, with its undo histories, and its
-	 * settings and pictures lie beside it; the new one starts without
-	 * any.
-	 */
-	private static void redoLibraryMove(@NonNull Projects projects,
-			@NonNull DataSource database, @NonNull Set<String> reserved,
-			@NonNull String untitled, @NonNull LibraryMove.Chosen chosen,
-			@NonNull Callback<Redone> done) {
-		// The library's session is looked up on the queue, which reads
-		// the disk; what is open only main knows.
-		projects.onLibrary((library, relocation) -> {
-			Locator locator = projects.libraryLocator();
-			return locator != null
-					? projects.sessions().find(locator)
-					: null;
-		}, problem -> null, id -> redo(projects, id, database, reserved,
-				untitled, chosen, done));
-	}
-
-	// On main, with the library's session id, null when it has none.
-	private static void redo(@NonNull Projects projects, @Nullable String id,
-			@NonNull DataSource database, @NonNull Set<String> reserved,
-			@NonNull String untitled, @NonNull LibraryMove.Chosen chosen,
-			@NonNull Callback<Redone> done) {
-		if (!projects.letLibraryGo(id)) {
-			done.done(new Redone("the library is open or being opened; " +
-					"close it first", null));
-			return;
-		}
-		ProjectSessions sessions = projects.sessions();
-		projects.onLibrary((library, relocation) -> {
-			// A journal that cannot be read counts as text too.
-			ProjectSessions.Recent recent = id != null
-					? sessions.recent(id)
-					: null;
-			String problem = id != null && (recent == null
-					? !sessions.unsaved(id).isEmpty()
-					: recent.unsaved())
-					? "the library has unsaved text; open it and " +
-							"save or discard it first"
-					: library.putAside(relocation);
-			return new Redone(problem, problem == null
-					? move(projects, relocation, database, reserved,
-							untitled, chosen, null)
-					: null);
-		}, problem -> new Redone(problem, null), done);
 	}
 
 	// On the queue.
 	private static LibraryMove.Result move(@NonNull Projects projects,
-			@NonNull Library.Relocation relocation,
 			@NonNull DataSource database, @NonNull Set<String> reserved,
 			@NonNull String untitled, @NonNull LibraryMove.Chosen chosen,
 			@Nullable Runnable found) {
@@ -443,6 +327,6 @@ public final class LibraryStart {
 								: null;
 						return id != null && sessions.shown(id) != null;
 					}
-				}, found, relocation);
+				}, found);
 	}
 }

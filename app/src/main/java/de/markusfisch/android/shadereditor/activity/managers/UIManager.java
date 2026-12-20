@@ -124,6 +124,7 @@ public class UIManager implements PassesSheet.Line {
 		});
 
 		drawerLayout = activity.findViewById(R.id.drawer_layout);
+		drawerLayout.setTouchThru(editorFragment::isPictureBare);
 		drawerToggle = new ActionBarDrawerToggle(
 				activity, drawerLayout, toolbar,
 				R.string.drawer_open, R.string.drawer_close);
@@ -295,12 +296,10 @@ public class UIManager implements PassesSheet.Line {
 
 	// The code button as the file shown has it, named for what it does: the
 	// one place that sets the name, from whether the code is visible. A page
-	// needs no picture behind the code, takes the touches, and leaves no
-	// code for the keys.
+	// needs no picture behind the code and leaves no code for the keys.
 	private void showEye() {
 		boolean hidden = !editorFragment.isCodeVisible();
 		boolean page = editorFragment.hasPage();
-		drawerLayout.setTouchThru(hidden && !page);
 		View eye = toolbar.findViewById(R.id.toggle_code);
 		eye.setVisibility(page ||
 				ShaderEditorApp.preferences.doesRunInBackground()

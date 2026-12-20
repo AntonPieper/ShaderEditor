@@ -43,7 +43,7 @@ public class ActiveBuiltinsTest {
 	public void builtinOfMatchingTypeIsWritten() {
 		var out = write(Map.of(
 				"frame", new GlUniform("frame", GLES20.GL_INT, 1, 3),
-				"powerConnected", new GlUniform("powerConnected", GLES20.GL_BOOL, 1, 4)));
+				"pointerCount", new GlUniform("pointerCount", GLES20.GL_BOOL, 1, 4)));
 		assertEquals(2, out.locations.size());
 		assertEquals(List.of("int", "int"), out.calls);
 	}

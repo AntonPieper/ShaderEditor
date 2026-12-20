@@ -46,11 +46,11 @@ public class ShaderEditorApp extends Application {
 			registerActivityLifecycleCallbacks(new DeviceColours());
 		}
 
-		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-			registerBatteryReceiver();
-		}
+		registerBatteryReceiver();
 	}
 
+	// In code, as ACTION_BATTERY_CHANGED never reaches a receiver of the
+	// manifest, on any version.
 	private void registerBatteryReceiver() {
 		IntentFilter filter = new IntentFilter();
 		filter.addAction(Intent.ACTION_BATTERY_LOW);

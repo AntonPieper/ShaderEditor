@@ -67,6 +67,7 @@ final class EngineInputs {
 	private long lastCapture;
 	private boolean hasLastCapture;
 	private float longestDelta = LONGEST_TIME_DELTA;
+	private boolean rests;
 	// The frames counted since rateSince for the next rate; not
 	// counting after a pause, until a frame comes.
 	private float frameRate = FIRST_FRAME_RATE;
@@ -194,6 +195,12 @@ final class EngineInputs {
 				: LONGEST_TIME_DELTA;
 	}
 
+	// GL thread. Whether frames come only when something changed. No pass
+	// reads how long they took, but one with fps= counts all of it.
+	void setRests(boolean rests) {
+		this.rests = rests;
+	}
+
 	// Guarded by lock.
 	private boolean setRenderSize() {
 		int w = renderSize(surfaceWidth, quality);
@@ -316,17 +323,23 @@ final class EngineInputs {
 				in.frame = frame++;
 				in.timeDelta = hasLastCapture
 						? Math.min((now - lastCapture) / NS_PER_SECOND,
-						longestDelta)
+						rests ? Float.MAX_VALUE : longestDelta)
 						: FIRST_TIME_DELTA;
 				lastCapture = now;
 				hasLastCapture = true;
-				in.frameRate = countFrame(now);
+				if (rests) {
+					counting = false;
+					in.frameRate = frameRate;
+				} else {
+					in.frameRate = countFrame(now);
+				}
 			}
 		}
 		restarted = false;
 		lastTime = in.time;
 		lastFrame = in.frame;
-		lastDelta = in.timeDelta;
+		// A Step is never longer.
+		lastDelta = Math.min(in.timeDelta, longestDelta);
 		lastRuntime = in.runtime;
 		return fill(in, fTimeMax);
 	}

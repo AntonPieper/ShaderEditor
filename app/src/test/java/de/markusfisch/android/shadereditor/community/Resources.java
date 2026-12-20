@@ -10,12 +10,16 @@ final class Resources {
 	}
 
 	static String text(String name) {
+		return new String(bytes(name), StandardCharsets.UTF_8);
+	}
+
+	static byte[] bytes(String name) {
 		try (InputStream in = Resources.class.getClassLoader()
 				.getResourceAsStream("community/" + name)) {
 			if (in == null) {
 				throw new AssertionError("No resource " + name);
 			}
-			return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+			return in.readAllBytes();
 		} catch (IOException e) {
 			throw new AssertionError(e);
 		}

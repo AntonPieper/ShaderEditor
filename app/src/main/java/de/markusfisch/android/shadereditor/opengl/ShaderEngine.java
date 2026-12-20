@@ -12,11 +12,11 @@ import android.view.WindowManager;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.core.util.Consumer;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -41,6 +41,11 @@ public final class ShaderEngine {
 
 		// The frames drawn per second, 0 when no picture runs any more.
 		void onFramesPerSecond(int fps);
+
+		// Instead of a rate: the picture is drawn only when something it
+		// reads changes.
+		default void onDrawnOnChange() {
+		}
 
 		// Called on the GL thread, as every call of this listener, when what
 		// draws changes. A pause or detach ends the GL thread first, so
@@ -120,6 +125,21 @@ public final class ShaderEngine {
 		}
 	}
 
+	// A host that draws by itself, told how often it is to.
+	public interface Pacer {
+		// Called on the GL thread when what draws changes. fps is how many
+		// frames a second its running file asks for at most, 0 for any.
+		// With rests, nothing it reads changes by itself from frame to
+		// frame: the host asks for a frame only when one is due or
+		// requested.
+		void onPace(int fps, boolean rests);
+
+		// Called on any thread, for a picture that rests: the next frame
+		// is due at at, of System.nanoTime(), or as soon as the limits
+		// allow once that is over; Long.MAX_VALUE when nothing is due.
+		void onFrameDue(long at);
+	}
+
 	private record Reported(@NonNull Object origin,
 			@NonNull List<ProjectDiagnostic> diagnostics) {
 	}
@@ -144,6 +164,7 @@ public final class ShaderEngine {
 		}
 	};
 
+	private static final Set<Change> NOTHING_DRAWS = Set.of(Change.ALWAYS);
 	private static final float DEFAULT_REFRESH_RATE = 60f;
 	private static final float DEFAULT_FTIME_MAX = 3f;
 	private static final long PICTURE_INTERVAL_NS = 250000000L;
@@ -173,7 +194,11 @@ public final class ShaderEngine {
 	@Nullable
 	private volatile Runnable renderRequester;
 	@Nullable
-	private volatile Consumer<Integer> paceListener;
+	private volatile Pacer pacer;
+	// What the picture that draws reads; as one that never rests while
+	// none does.
+	@NonNull
+	private volatile Set<Change> reads = NOTHING_DRAWS;
 	@Nullable
 	private ActiveBuiltins activeBuiltins;
 	// The current build's report, used again when a source warns later.
@@ -227,6 +252,7 @@ public final class ShaderEngine {
 	public ShaderEngine(@NonNull EngineHost host) {
 		context = host.context();
 		sources = new UniformSources(host);
+		sources.setOnChange(() -> changed(Change.TOLD));
 	}
 
 	// Any thread. picture is equal for the revisions of what runs, such as
@@ -399,6 +425,7 @@ public final class ShaderEngine {
 	// at once or over PictureLimit.FADE_NANOS. Thumbnails are not limited.
 	public void limitPicture(int ceiling, boolean fade) {
 		limit = new Limit(ceiling / 255f, fade);
+		requestRender();
 	}
 
 	public void setListener(@Nullable Listener listener) {
@@ -411,11 +438,8 @@ public final class ShaderEngine {
 		renderRequester = requester;
 	}
 
-	// Told on the GL thread, when what draws changes, how many frames a
-	// second its running file asks for at most, 0 for any: a host that
-	// draws without end is to ask for frames only that often.
-	public void setPaceListener(@Nullable Consumer<Integer> listener) {
-		paceListener = listener;
+	public void setPacer(@Nullable Pacer pacer) {
+		this.pacer = pacer;
 	}
 
 	public void setCompileHint(@Nullable CompileHint hint) {
@@ -490,6 +514,9 @@ public final class ShaderEngine {
 		}
 
 		long now = System.nanoTime();
+		// Before the sources update: see Change.next().
+		long wall = System.currentTimeMillis();
+		boolean rests = rests();
 		boolean paused = this.paused;
 		inputs.setPaused(paused, now);
 		boolean pauseChanged = paused != wasPaused;
@@ -523,7 +550,7 @@ public final class ShaderEngine {
 					inputs.getSurfaceHeight(), shownPass);
 			thumbnails.onFrame(revision.number());
 			answerThumbnails();
-			tellRate(rate.paused(inputs.frameRate()));
+			tellRate(rests ? rate.rests() : rate.paused(inputs.frameRate()));
 			watch(build, now, pauseChanged);
 			return;
 		}
@@ -539,19 +566,33 @@ public final class ShaderEngine {
 		}
 		thumbnails.onFrame(revision.number());
 		answerThumbnails();
-		if (framed != revision.number()) {
+		boolean first = framed != revision.number();
+		if (first) {
 			framed = revision.number();
 			if (paused) {
 				// It settles with the next frame.
 				requestRender();
 			}
 		}
-		watch(build, now, draw != Playback.Draw.FRAME ||
+		long unseen = watch(build, now, draw != Playback.Draw.FRAME ||
 				swap != Playback.Swap.NONE || pauseChanged);
 
-		tellRate(draw == Playback.Draw.FRAME
+		tellRate(rests
+				? rate.rests()
+				: draw == Playback.Draw.FRAME
 				? rate.frame(now)
 				: rate.paused(inputs.frameRate()));
+		var pacer = this.pacer;
+		if (rests && !paused && pacer != null) {
+			// Once more where this frame is not the whole answer: to settle,
+			// for a pass that was not due, and as mouse.w is positive only
+			// in the frame a touch began in.
+			pacer.onFrameDue(first || build.holds() ||
+					frame.touchBegan && reads.contains(Change.TOUCH)
+					? now
+					: Math.min(unseen, Change.next(reads, now, frame.time,
+							wall)));
+		}
 		// Steps asked for faster than frames come are drawn one a frame.
 		if (paused && steps.get() > 0) {
 			requestRender();
@@ -578,10 +619,24 @@ public final class ShaderEngine {
 
 	public void pointer(@NonNull MotionEvent e) {
 		inputs.post(e);
+		changed(Change.TOUCH);
 	}
 
 	public void offset(float x, float y) {
 		inputs.postOffset(x, y);
+		changed(Change.OFFSET);
+	}
+
+	private boolean rests() {
+		return !reads.contains(Change.ALWAYS);
+	}
+
+	// Any thread. Paused, the next frame played has the new value.
+	private void changed(@NonNull Change change) {
+		var pacer = this.pacer;
+		if (pacer != null && !paused && rests() && reads.contains(change)) {
+			pacer.onFrameDue(System.nanoTime());
+		}
 	}
 
 	// Any thread.
@@ -831,6 +886,9 @@ public final class ShaderEngine {
 						(float) PictureLimit.FADE_NANOS)
 				: 1f;
 		limitCeiling = limitFrom + (limit.ceiling() - limitFrom) * t;
+		if (t < 1f && (paused || rests())) {
+			requestRender();
+		}
 		return PictureLimit.strength(limitCeiling);
 	}
 
@@ -860,8 +918,9 @@ public final class ShaderEngine {
 	}
 
 	// GL thread. fresh: the watcher has not seen this frame, such as one
-	// drawn while paused.
-	private void watch(@NonNull PlanRuntime build, long now,
+	// drawn while paused. Returns when a watcher that has not seen it yet
+	// may be shown it, or NEVER.
+	private long watch(@NonNull PlanRuntime build, long now,
 			boolean fresh) {
 		var watcher = watching.get();
 		if (watcher == null) {
@@ -870,11 +929,11 @@ public final class ShaderEngine {
 				inspector = null;
 			}
 			told = null;
-			return;
+			return Change.NEVER;
 		}
 		if (!fresh && watcher == told &&
 				now - lastPictures < PICTURE_INTERVAL_NS) {
-			return;
+			return lastPictures + PICTURE_INTERVAL_NS;
 		}
 		boolean first = watcher != told;
 		told = watcher;
@@ -887,13 +946,16 @@ public final class ShaderEngine {
 		// Not to one that stopped watching meanwhile, nor after.
 		if (!watching.frame(watcher, inputs.lastFrame()) ||
 				!watching.pictures(watcher, pictures)) {
-			return;
+			return Change.NEVER;
 		}
-		if (fresh || first || now - lastFacts >= FACT_INTERVAL_NS) {
+		// Where no frame may follow, the facts are of this one.
+		if (fresh || first || rests() ||
+				now - lastFacts >= FACT_INTERVAL_NS) {
 			lastFacts = now;
 			watching.facts(watcher, inspector.facts(build.running(), now,
 					formats.glesVersion() >= 3));
 		}
+		return Change.NEVER;
 	}
 
 	private boolean takeStep() {
@@ -918,10 +980,6 @@ public final class ShaderEngine {
 			return;
 		}
 		passes = running;
-		var paceListener = this.paceListener;
-		if (paceListener != null) {
-			paceListener.accept(running.fps());
-		}
 		var listener = this.listener;
 		if (listener != null) {
 			listener.onPasses(running);
@@ -935,10 +993,21 @@ public final class ShaderEngine {
 			activeBuiltins = null;
 			sources.stop();
 			sources.setCameraBinding(null);
+			pace(NOTHING_DRAWS, 0);
 			return;
 		}
 		sources.setCameraBinding(build.getCameraBinding());
 		activeBuiltins = new ActiveBuiltins(device, build.passes(), sources);
+		pace(build.changes(), build.running().fps());
+	}
+
+	private void pace(@NonNull Set<Change> reads, int fps) {
+		this.reads = reads;
+		inputs.setRests(rests());
+		var pacer = this.pacer;
+		if (pacer != null) {
+			pacer.onPace(fps, rests());
+		}
 	}
 
 	// After the GL thread ended, on the host's thread: passes() is empty
@@ -960,7 +1029,12 @@ public final class ShaderEngine {
 
 	private void tellRate(int fps) {
 		var listener = this.listener;
-		if (fps != FrameRateReport.NOTHING && listener != null) {
+		if (listener == null) {
+			return;
+		}
+		if (fps == FrameRateReport.ON_CHANGE) {
+			listener.onDrawnOnChange();
+		} else if (fps != FrameRateReport.NOTHING) {
 			listener.onFramesPerSecond(fps);
 		}
 	}

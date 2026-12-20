@@ -13,6 +13,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;
@@ -29,6 +30,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 public class SiteTest {
 	private static final URI ROOT = URI.create("https://a.test/");
@@ -58,16 +61,26 @@ public class SiteTest {
 	}
 
 	/** Collects the one answer of a request. */
-	private static final class Result implements Site.Done, Site.FrontDone {
+	private static final class Result implements Site.Done, Site.FrontDone,
+			Site.ShaderDone {
 		final CountDownLatch latch = new CountDownLatch(1);
 		final AtomicInteger calls = new AtomicInteger();
 		volatile Site.Got got;
 		volatile Site.Front front;
+		volatile Site.Fetched fetched;
 		volatile Site.Failure failure;
 
 		@Override
 		public void done(Site.Got got, Site.Failure failure) {
 			this.got = got;
+			this.failure = failure;
+			calls.incrementAndGet();
+			latch.countDown();
+		}
+
+		@Override
+		public void done(Site.Fetched fetched, Site.Failure failure) {
+			this.fetched = fetched;
 			this.failure = failure;
 			calls.incrementAndGet();
 			latch.countDown();
@@ -419,6 +432,15 @@ public class SiteTest {
 		assertEquals(0, cache.listFiles().length);
 	}
 
+	private static byte[] archive(String text) throws IOException {
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
+		try (ZipOutputStream zip = new ZipOutputStream(out)) {
+			zip.putNextEntry(new ZipEntry("Ink.frag"));
+			zip.write(text.getBytes(StandardCharsets.UTF_8));
+		}
+		return out.toByteArray();
+	}
+
 	private Index.Zip zip(String path, byte[] bytes) throws Exception {
 		return new Index.Zip(ROOT.resolve(path).toString(), bytes.length,
 				sha256(bytes));
@@ -426,20 +448,21 @@ public class SiteTest {
 
 	private Result shader(Index.Zip zip) throws InterruptedException {
 		Result r = new Result();
-		site.shader(zip, Set.of(), r);
+		site.shader(new Index.Shader("anna/Ink", "Ink", "", "anna", "", null,
+				List.of(), null, null, zip, 0, 0, null, ""), r);
 		return r.await();
 	}
 
 	@Test
 	public void aShaderIsFetchedCheckedAndKept() throws Exception {
-		byte[] bytes = "PK-not-really".getBytes(StandardCharsets.UTF_8);
+		byte[] bytes = archive("void main() {}");
 		server.on("/a.test/zips/ink.zip", bytes, "\"z\"");
 		Index.Zip zip = zip("zips/ink.zip", bytes);
-		assertArrayEquals(bytes, shader(zip).got.bytes());
+		assertArrayEquals(bytes, shader(zip).fetched.zip());
 		assertArrayEquals(bytes, shelf.shader(zip.sha256()));
 		// Opened again, even much later and with no network at all.
 		clock.addAndGet(100 * Shelf.FRESH_MS);
-		assertArrayEquals(bytes, shader(zip).got.bytes());
+		assertArrayEquals(bytes, shader(zip).fetched.zip());
 		assertEquals(1, server.seen().size());
 	}
 
@@ -453,7 +476,7 @@ public class SiteTest {
 				"the real one, and more".getBytes(StandardCharsets.UTF_8)}) {
 			server.on("/a.test/zips/ink.zip", served, "\"z\"");
 			Result r = shader(real);
-			assertNull(r.got);
+			assertNull(r.fetched);
 			assertEquals(new String(served), Site.Failure.Why.DAMAGED,
 					r.failure.why());
 			assertNull(shelf.shader(real.sha256()));
@@ -472,12 +495,12 @@ public class SiteTest {
 	@Test
 	public void aShaderThatCannotBeStoredSaysTheStorageIsFull() throws Exception {
 		File kept = new File(folder.getRoot(), "kept");
-		byte[] bytes = {1, 2, 3};
+		byte[] bytes = archive("void main() {}");
 		server.on("/a.test/zips/ink.zip", bytes, "\"z\"");
 		assertTrue(kept.setWritable(false));
 		try {
 			Result r = shader(zip("zips/ink.zip", bytes));
-			assertNull(r.got);
+			assertNull(r.fetched);
 			assertEquals(Site.Failure.Why.STORAGE, r.failure.why());
 		} finally {
 			kept.setWritable(true);

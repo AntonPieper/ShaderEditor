@@ -4,6 +4,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 
+import java.util.regex.Pattern;
+
 public final class UniformDef {
 	interface Writer {
 		void write(@NonNull FrameInputs in, @NonNull UniformOutput out);
@@ -35,6 +37,14 @@ public final class UniformDef {
 	// The same builtin declared with another type, written its own way.
 	@Nullable
 	private final UniformDef alternative;
+	@NonNull
+	private final Change change;
+	// Finds a use of more than the components that change as partly says,
+	// or null.
+	@Nullable
+	private final Pattern whole;
+	@NonNull
+	private final Change partly;
 
 	UniformDef(
 			@NonNull String name,
@@ -72,7 +82,8 @@ public final class UniformDef {
 			@StringRes int description,
 			@Nullable UniformSource.Key<?> source,
 			@Nullable Body body) {
-		this(name, type, arrayLength, description, source, body, null);
+		this(name, type, arrayLength, description, source, body, null,
+				Change.ALWAYS, null, Change.ALWAYS);
 	}
 
 	private UniformDef(
@@ -82,7 +93,10 @@ public final class UniformDef {
 			@StringRes int description,
 			@Nullable UniformSource.Key<?> source,
 			@Nullable Body body,
-			@Nullable UniformDef alternative) {
+			@Nullable UniformDef alternative,
+			@NonNull Change change,
+			@Nullable Pattern whole,
+			@NonNull Change partly) {
 		this.name = name;
 		this.type = type;
 		this.arrayLength = arrayLength;
@@ -90,6 +104,9 @@ public final class UniformDef {
 		this.source = source;
 		this.body = body;
 		this.alternative = alternative;
+		this.change = change;
+		this.whole = whole;
+		this.partly = partly;
 	}
 
 	// This builtin, that also takes a declaration of type, which writer
@@ -98,7 +115,32 @@ public final class UniformDef {
 	UniformDef orAs(@NonNull GlslType type, @NonNull Writer writer) {
 		return new UniformDef(name, this.type, arrayLength, description,
 				source, body, new UniformDef(name, type, arrayLength,
-				description, source, (in, s, out) -> writer.write(in, out)));
+				description, source, (in, s, out) -> writer.write(in, out)),
+				change, whole, partly);
+	}
+
+	// This builtin, whose value changes only then; without it, always.
+	@NonNull
+	UniformDef on(@NonNull Change change) {
+		return new UniformDef(name, type, arrayLength, description, source,
+				body, alternative, change, null, change);
+	}
+
+	// This builtin, of which these components change only then.
+	@NonNull
+	UniformDef on(@NonNull Change change, @NonNull String components) {
+		return new UniformDef(name, type, arrayLength, description, source,
+				body, alternative, this.change, Pattern.compile(
+				"(?<!" + type.getKeyword() + "\\s)\\b" + name +
+						"\\b(?!\\s*\\.\\s*[" + components + "]+\\b)"),
+				change);
+	}
+
+	// When it changes for a program of this code, whose comments are
+	// blanked.
+	@NonNull
+	Change change(@NonNull String code) {
+		return whole != null && !whole.matcher(code).find() ? partly : change;
 	}
 
 	@NonNull

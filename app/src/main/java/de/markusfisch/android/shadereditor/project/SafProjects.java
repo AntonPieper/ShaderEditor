@@ -120,9 +120,8 @@ public final class SafProjects {
 
 	// Guarded where it overlaps the library's folder.
 	private static ProjectStore ownFolder(Context context, File dir) {
-		File userFiles = UserFilesProvider.getUserFilesDir(context);
 		return LibraryGuard.of(new DirectoryProjectFiles(dir), dir,
-				new Library(userFiles, context.getFilesDir()).folder());
+				UserFilesProvider.getLibraryDir(context));
 	}
 
 	// The folder's name and where it is, to tell it apart in lists; null

@@ -17,22 +17,16 @@ import java.util.List;
  */
 final class Following {
 	private final File file;
-	private final StateFile.Gate gate;
 	// Moves that could not be noted yet, after the noted ones: a reader is
 	// told about them all the same.
 	private final List<Journal.Move> unnoted;
 
 	Following(File file) {
-		this(file, StateFile.Gate.OPEN);
+		this(file, List.of());
 	}
 
-	Following(File file, StateFile.Gate gate) {
-		this(file, gate, List.of());
-	}
-
-	Following(File file, StateFile.Gate gate, List<Journal.Move> unnoted) {
+	Following(File file, List<Journal.Move> unnoted) {
 		this.file = file;
-		this.gate = gate;
 		this.unnoted = unnoted;
 	}
 
@@ -67,9 +61,6 @@ final class Following {
 
 	// Returns whether it is kept.
 	synchronized boolean add(Journal.Move move) {
-		if (!gate.open()) {
-			return false;
-		}
 		try {
 			List<Journal.Move> moves = read();
 			moves.add(move);
@@ -81,9 +72,6 @@ final class Following {
 
 	// move is the one noted first. Returns whether it is not first anymore.
 	synchronized boolean done(Journal.Move move) {
-		if (!gate.open()) {
-			return false;
-		}
 		try {
 			List<Journal.Move> moves = read();
 			if (moves.isEmpty() || !moves.get(0).equals(move)) {

@@ -372,7 +372,7 @@ final class FolderActions {
 			}
 			// Where the files are, the home screen keeps its own copy of the
 			// wallpaper: the question says so when this is it.
-			holds.projects().onLibrary((library, relocation) ->
+			holds.projects().onLibrary(library ->
 							library.wallpaperFile(holds.projects().wallpaper()
 									.current(), ShaderEditorApp.preferences
 									.getWallpaperShader()),

@@ -118,39 +118,34 @@ public class UniformValuesAsUpstreamTest {
 		}
 	}
 
-	// BuiltinSystemUniforms.java:136–163: the calendar is asked once a
-	// second, date.w is its second of the day with the fraction, and
-	// goes on in every frame by the time since; daytime is the hour,
-	// minute and second.
+	// BuiltinSystemUniforms.java:136–163: date.w is the calendar's second
+	// of the day with the fraction, and goes on in every frame; daytime is
+	// the hour, minute and second. Not as upstream: there the calendar is
+	// asked a second after the last time, here when the second turns.
 	@Test
 	public void dateAndDaytimeAreUpstreams() {
-		var clock = new SystemSources.Clock();
-		long asked = 10 * SECOND;
+		long[] wall = {1_800_000_000_125L};
+		var clock = new SystemSources.Clock(() -> wall[0]);
 		var then = Calendar.getInstance();
-		float before = Upstream.secondOfDay(then);
-		clock.update(asked);
-		float after = Upstream.secondOfDay(Calendar.getInstance());
+		then.setTimeInMillis(wall[0]);
+		clock.update(0);
 		float secondOfDay = clock.secondOfDay;
-		// Between two looks at the calendar, unless midnight came between.
-		if (before <= after) {
-			assertTrue(before + " " + secondOfDay + " " + after,
-					before <= secondOfDay && secondOfDay <= after);
-			// :140–142: the month from 0.
-			assertArrayEquals(new float[]{then.get(Calendar.YEAR),
-					then.get(Calendar.MONTH), then.get(Calendar.DAY_OF_MONTH)},
-					new float[]{clock.year, clock.month, clock.day}, 0f);
-		}
+		assertEquals(Upstream.secondOfDay(then), secondOfDay, 0f);
+		// :140–142: the month from 0.
+		assertArrayEquals(new float[]{then.get(Calendar.YEAR),
+				then.get(Calendar.MONTH), then.get(Calendar.DAY_OF_MONTH)},
+				new float[]{clock.year, clock.month, clock.day}, 0f);
 		float whole = clock.hour * 3600f + clock.minute * 60f + clock.second;
 		// Up to 1: late in the day a float is 1/128 s apart, so a
 		// fraction of .996 or more rounds to the next whole second.
 		assertTrue(secondOfDay - whole >= 0f && secondOfDay - whole <= 1f);
-		long now = asked + SECOND * 3 / 4;
-		clock.update(now);
+		wall[0] += 750;
+		clock.update(0);
 		var date = write(UniformTable.get("date"), null, clock);
 		var daytime = write(UniformTable.get("daytime"), null, clock);
 		// :156–158.
 		assertArrayEquals(new float[]{clock.year, clock.month, clock.day,
-				secondOfDay + (now - asked) / 1000000000f}, date, 1e-3f);
+				secondOfDay + .75f}, date, .02f);
 		// :149–151.
 		assertArrayEquals(new float[]{clock.hour, clock.minute,
 				clock.second}, daytime, 0f);
