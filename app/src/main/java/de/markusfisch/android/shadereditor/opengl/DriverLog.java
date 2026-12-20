@@ -160,7 +160,10 @@ final class DriverLog {
 			}
 			if (sign(':')) {
 				line = number();
-				if (line >= 0 && sign(':')) {
+				if (line < 0) {
+					return null;
+				}
+				if (sign(':')) {
 					return Word.skipSpace(text, at) > at ? rest() : null;
 				}
 			}
@@ -213,14 +216,18 @@ final class DriverLog {
 			return true;
 		}
 
-		// Or -1.
+		// Or -1, also for one that does not fit: it names no place.
 		private int number() {
 			int from = Word.skipSpace(text, at);
 			at = from;
 			while (at < text.length() && Word.isDigit(text.charAt(at))) {
 				++at;
 			}
-			return at > from ? Integer.parseInt(text.substring(from, at)) : -1;
+			try {
+				return Integer.parseInt(text.substring(from, at));
+			} catch (NumberFormatException e) {
+				return -1;
+			}
 		}
 	}
 }

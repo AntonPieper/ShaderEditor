@@ -104,14 +104,25 @@ public record CompiledSource(String text, SourceMap sourceMap, int version) {
 	// the stored text. In a comment that changes nothing; in code
 	// preparation warned of it. A line of ASCII is returned as it is.
 	private static String removeNonAscii(String line) {
+		for (int i = 0; i < line.length(); ++i) {
+			if (!isAscii(line.charAt(i))) {
+				return withoutNonAscii(line);
+			}
+		}
+		return line;
+	}
+
+	private static String withoutNonAscii(String line) {
 		StringBuilder ascii = new StringBuilder(line.length());
 		for (int i = 0; i < line.length(); ) {
 			int c = line.codePointAt(i);
-			ascii.append(c != '\t' && (c < 0x20 || c > 0x7e) ? ' ' : (char) c);
+			ascii.append(isAscii(c) ? (char) c : ' ');
 			i += Character.charCount(c);
 		}
-		return ascii.length() == line.length() && line.contentEquals(ascii)
-				? line
-				: ascii.toString();
+		return ascii.toString();
+	}
+
+	private static boolean isAscii(int c) {
+		return c == '\t' || (c >= 0x20 && c <= 0x7e);
 	}
 }
