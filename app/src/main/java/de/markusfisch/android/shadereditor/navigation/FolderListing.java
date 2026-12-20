@@ -292,7 +292,7 @@ public final class FolderListing {
 					facts.movableFolders().contains(folder) ||
 							holdings != null && holdings.moves(folder)).get(0);
 			Set<Row.Action> actions = offered.actions();
-			if (Order.isMain(file)) {
+			if (slash > 0 && Order.isMain(file)) {
 				// Of its folder's actions only Run: Rename would be of main.frag.
 				actions = EnumSet.noneOf(Row.Action.class);
 				if (offered.actions().contains(Row.Action.RUN)) {

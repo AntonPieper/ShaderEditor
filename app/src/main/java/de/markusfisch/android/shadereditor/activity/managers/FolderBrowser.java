@@ -260,7 +260,7 @@ final class FolderBrowser {
 		return restored;
 	}
 
-	/** The drawer was opened: it shows the file in the editor again. */
+	/** The drawer was opened: the place from before the turn was shown. */
 	void arrived() {
 		restored = false;
 	}
@@ -404,6 +404,10 @@ final class FolderBrowser {
 	// beside this one, or one shown while the list is not in view, just
 	// replaces it.
 	void go(@NonNull Level to) {
+		if (others != null) {
+			// While the level it was tapped in is still the one listed.
+			others.cancel();
+		}
 		Level from = outer(level);
 		to = outer(to);
 		restored = false;
@@ -424,9 +428,6 @@ final class FolderBrowser {
 			to = library != null ? Level.root(library) : to;
 		}
 		level = to;
-		if (others != null) {
-			others.cancel();
-		}
 		if (folder != null && !folder.key().equals(to.key())) {
 			// The one way a source is let go: the examples' stay.
 			closeFolder();

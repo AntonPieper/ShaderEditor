@@ -12,7 +12,8 @@ import java.util.List;
  * view's own middle ellipsis splits a name. Two names that differ only
  * at their end stay apart, and what the file is can still be seen.
  * The ending is never cut while one character of the start fits
- * beside it. A folder in front, as in "textures/noise.png" in the
+ * beside it; where it does not, the ending goes, and the first letters
+ * stay: a name is told by its start, not by "….frag" alone. A folder in front, as in "textures/noise.png" in the
  * passes sheet, or "Sketches / textures", shrinks first. Nothing is cut
  * between the parts of one character, an emoji or a letter with its
  * marks. Rows, the toolbar's title, the image sheet and the New sheet
@@ -69,7 +70,17 @@ public final class NameCut {
 			}
 		}
 		String cut = file(name, fits);
-		return cut != null ? cut : end(name, fits);
+		if (cut != null) {
+			return cut;
+		}
+		String start = end(name, fits);
+		String ending = ending(name);
+		// Only where not one letter of the start fits, the ending is all
+		// that tells.
+		return start.length() == 1 && !ending.isEmpty() &&
+				fits.fits(ELLIPSIS + ending)
+				? ELLIPSIS + ending
+				: start;
 	}
 
 	/**
@@ -126,13 +137,7 @@ public final class NameCut {
 	private static String file(String name, Fits fits) {
 		String ending = ending(name);
 		String stem = name.substring(0, name.length() - ending.length());
-		String shown = middle(stem, ending, fits);
-		if (shown != null) {
-			return shown;
-		}
-		return !ending.isEmpty() && fits.fits(ELLIPSIS + ending)
-				? ELLIPSIS + ending
-				: null;
+		return middle(stem, ending, fits);
 	}
 
 	// The most of stem that fits as start, ellipsis, end of stem and

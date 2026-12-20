@@ -6,6 +6,7 @@ import android.provider.Settings;
 import android.text.TextUtils;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -16,8 +17,10 @@ import androidx.appcompat.app.ActionBarDrawerToggle;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.content.res.AppCompatResources;
 import androidx.appcompat.widget.Toolbar;
+import androidx.core.view.AccessibilityDelegateCompat;
 import androidx.core.view.GravityCompat;
 import androidx.core.view.ViewCompat;
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
 
 import java.util.Arrays;
@@ -144,7 +147,10 @@ public class UIManager implements PassesSheet.Line {
 		// closing, Find closing, the conflict bar, the code shown.
 		FittingLinearLayout mainLayout = activity.findViewById(
 				R.id.main_layout);
-		mainLayout.setFit(layout -> fitTopBars(layout) | fitFind(layout));
+		mainLayout.setFit(layout -> {
+			closeStepsWithoutName();
+			return fitTopBars(layout) | fitFind(layout);
+		});
 		// The one place that limits the picture for the code over it, for
 		// every way the code comes to be shown or not: the start, a
 		// restore, the code button, nothing open and something opened.
@@ -222,6 +228,14 @@ public class UIManager implements PassesSheet.Line {
 	void stepChanged() {
 		showTitleSpeech();
 		showSubtitle();
+	}
+
+	// The row hangs from the name: whatever takes the toolbar's place, as
+	// Find does, or sets it aside, takes the row with it.
+	private void closeStepsWithoutName() {
+		if (stepping != null && stepping.isOpen() && !toolbar.isShown()) {
+			toolbar.post(stepping::close);
+		}
 	}
 
 	// A tap on the name: the row where there is one, else the drawer.
@@ -440,18 +454,49 @@ public class UIManager implements PassesSheet.Line {
 		showSubtitle();
 	}
 
-	// What a screen reader says of the name: the unsaved mark, and which
-	// row it opens.
+	// What a screen reader says of the name: the unsaved mark, and where
+	// there is a row, one button for the whole name column: the name, that
+	// it opens the row and which list, and whether the row is open.
 	private void showTitleSpeech() {
 		String opens = stepping != null && stepping.canStep()
 				? stepping.heading()
 				: null;
 		CharSequence said = unsavedTitle
 				? title + ", " + activity.getString(R.string.unsaved_changes)
-				: opens != null ? title : null;
-		titleView.setContentDescription(opens != null
-				? activity.getString(R.string.step_name_opens, said, opens)
-				: said);
+				: null;
+		titleView.setContentDescription(said);
+		boolean button = opens != null && titleIsFileName;
+		titleColumn.setClickable(button);
+		titleColumn.setFocusable(button);
+		titleColumn.setOnClickListener(button ? v -> titleTapped() : null);
+		titleColumn.setContentDescription(button
+				? activity.getString(R.string.step_name_opens,
+				said != null ? said : title, opens)
+				: null);
+		ViewCompat.setStateDescription(titleColumn, button
+				? activity.getString(stepping.isOpen()
+				? R.string.step_state_open
+				: R.string.step_state_closed)
+				: null);
+		ViewCompat.setAccessibilityDelegate(titleColumn, button
+				? new AccessibilityDelegateCompat() {
+			@Override
+			public void onInitializeAccessibilityNodeInfo(
+					@NonNull View host,
+					@NonNull AccessibilityNodeInfoCompat info) {
+				super.onInitializeAccessibilityNodeInfo(host, info);
+				info.setClassName(Button.class.getName());
+			}
+		}
+				: null);
+		// Its two lines are the one node: not read once more apart, nor
+		// a second stop for a keyboard.
+		int apart = button
+				? View.IMPORTANT_FOR_ACCESSIBILITY_NO
+				: View.IMPORTANT_FOR_ACCESSIBILITY_AUTO;
+		titleView.setImportantForAccessibility(apart);
+		subtitleView.setImportantForAccessibility(apart);
+		titleView.setFocusable(titleIsFileName && !button);
 	}
 
 	/**
@@ -467,7 +512,7 @@ public class UIManager implements PassesSheet.Line {
 		titleView.setOnClickListener(fileName ? v -> titleTapped() : null);
 		titleView.setClickable(fileName);
 		// A keyboard reaches it before Android 8 too.
-		titleView.setFocusable(fileName);
+		showTitleSpeech();
 	}
 
 	/** Show text in the second line for a while instead of what is there. */
