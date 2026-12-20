@@ -60,6 +60,31 @@ public record Control(
 		return new Key(file, constant);
 	}
 
+	/**
+	 * Return value as this can take it: the author's where it is null, of
+	 * the wrong length or not a number, else every part in the range (a
+	 * whole number for an int or a choice).
+	 */
+	public double[] safe(double[] value) {
+		double[] author = new double[this.author.size()];
+		for (int i = 0; i < author.length; ++i) {
+			author[i] = this.author.get(i);
+		}
+		if (value == null || value.length != author.length) {
+			return author;
+		}
+		double[] safe = new double[author.length];
+		boolean whole = kind == Kind.INT || kind == Kind.CHOICE;
+		for (int i = 0; i < safe.length; ++i) {
+			if (Double.isNaN(value[i])) {
+				return author;
+			}
+			double part = whole ? Math.rint(value[i]) : value[i];
+			safe[i] = Math.max(min, Math.min(max, part));
+		}
+		return safe;
+	}
+
 	/** GLOW_SIZE as "Glow size": lower case, "_" a space. */
 	static String nameOf(String constant) {
 		String words = String.join(" ", constant.toLowerCase(Locale.ROOT)

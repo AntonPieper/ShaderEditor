@@ -166,6 +166,7 @@ A control's value (SPEC 3.3) is the same mechanism, not a second one: `ControlVa
 
 - A value that is not adjusted replaces the author's number on its line (`Replacement` of the value's span). A value that is, replaces the pragma and the declaration by blank lines (the pragma would find nothing to annotate) and is a `Tuning` named like the constant: float, int, or `VEC3` for a colour, which `applyTuning()` writes with `uniform3fv`. One name has one uniform: the same constant of a second file stays in the text.
 - Where GLSL needs a constant (an array size, a `const` initializer) the compiler refuses; `ControlValues.constants(prepared, build)` names those controls from the program's tree, and the host asks again with them out of `adjusting`, their value in the text.
+- A build that starts takes what is kept (FILES 5.1e) with `ControlValues.prepare(preparation, entry, values, builtins)`: the same replacements, in the bytes the author's build read, so no file has to be open. The builds of a tuning session do not take it yet.
 - A tuned number at the same place keeps it: `others` (the replacements of the tuning) are taken first and a control's part that overlaps one is dropped (`Build.dropped()`).
 - Text that no longer reads as the plan says (a value not at its span) is left as it is: the plan is of the text before an edit.
 

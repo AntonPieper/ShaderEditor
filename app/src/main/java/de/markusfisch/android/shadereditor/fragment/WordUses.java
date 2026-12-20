@@ -103,15 +103,17 @@ final class WordUses {
 	// changed takes back all of it.
 	static final class Rename implements Document.Link {
 		private final String from;
+		private final String to;
 		private final String word;
 		@Nullable
 		private final String left;
 		private final Map<Document, ProjectPath> changed =
 				new LinkedHashMap<>();
 
-		private Rename(@NonNull String from, @NonNull String word,
-				@Nullable String left) {
+		private Rename(@NonNull String from, @NonNull String to,
+				@NonNull String word, @Nullable String left) {
 			this.from = from;
+			this.to = to;
 			this.word = word;
 			this.left = left;
 		}
@@ -776,12 +778,14 @@ final class WordUses {
 			return;
 		}
 		boolean built = links.builtWithoutErrors();
-		Rename rename = new Rename(from, word, left);
+		Rename rename = new Rename(from, to, word, left);
 		for (int i = 0; i < paths.size(); ++i) {
 			write(documents.get(i), byFile.get(paths.get(i).toString()),
 					from, to, rename);
 			rename.changed.put(documents.get(i), paths.get(i));
 		}
+		// In front of the build that has the new name.
+		links.nameChanged(paths, from, to);
 		renamed(rename, places.size(), false);
 		// What built before and fails now says so, with Undo.
 		if (built) {
@@ -933,6 +937,7 @@ final class WordUses {
 					rename.changed.get(stuck).getFileName()));
 			return;
 		}
+		links.nameChanged(rename.changed.values(), rename.to, rename.from);
 		tell(context().getString(R.string.rename_undone, rename.from));
 		// As the rename ran: the file shown may not be one it changed,
 		// and only a change of that one runs by itself.

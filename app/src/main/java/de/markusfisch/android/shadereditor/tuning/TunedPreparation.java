@@ -55,12 +55,15 @@ public final class TunedPreparation {
 			String text) {
 	}
 
-	/** The project as the editor has it, see {@link #of}. */
-	public interface Project {
-		/** Return the text of path as the editor has it, or null. */
+	/** The texts a build is made of. */
+	public interface Texts {
+		/** Return the text of path, or null. */
 		@Nullable
 		Text text(@NonNull ProjectPath path);
+	}
 
+	/** The project as the editor has it, see {@link #of}. */
+	public interface Project extends Texts {
 		/**
 		 * As {@link OpenProject#prepare(Builtins, Map, boolean, Callback)}
 		 * does with {@link #texts}; done never hears of a text that
@@ -106,7 +109,7 @@ public final class TunedPreparation {
 	 * with replacements in place, or null when a path has no text.
 	 */
 	@Nullable
-	public static Map<ProjectPath, Text> texts(@NonNull Project project,
+	public static Map<ProjectPath, Text> texts(@NonNull Texts project,
 			@NonNull List<Replacement> replacements) {
 		// From the end, so that each range is where the document has it.
 		List<Replacement> backwards = new ArrayList<>(replacements);

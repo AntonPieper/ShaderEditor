@@ -4,6 +4,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -13,9 +14,14 @@ import java.util.Set;
 
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.opengl.Tuning;
+import de.markusfisch.android.shadereditor.project.Builtins;
 import de.markusfisch.android.shadereditor.project.Control;
 import de.markusfisch.android.shadereditor.project.Preparation;
+import de.markusfisch.android.shadereditor.project.ProjectFiles;
+import de.markusfisch.android.shadereditor.project.ProjectLimits;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
+import de.markusfisch.android.shadereditor.project.SourceText;
 import de.markusfisch.android.shadereditor.tree.ShaderTree;
 
 /**
@@ -74,24 +80,7 @@ public final class ControlValues {
 	@NonNull
 	public static double[] safe(@NonNull Control control,
 			@Nullable double[] value) {
-		double[] author = new double[control.author().size()];
-		for (int i = 0; i < author.length; ++i) {
-			author[i] = control.author().get(i);
-		}
-		if (value == null || value.length != author.length) {
-			return author;
-		}
-		double[] safe = new double[author.length];
-		boolean whole = control.kind() == Control.Kind.INT ||
-				control.kind() == Control.Kind.CHOICE;
-		for (int i = 0; i < safe.length; ++i) {
-			if (Double.isNaN(value[i])) {
-				return author;
-			}
-			double part = whole ? Math.rint(value[i]) : value[i];
-			safe[i] = Math.max(control.min(), Math.min(control.max(), part));
-		}
-		return safe;
+		return control.safe(value);
 	}
 
 	/**
@@ -132,7 +121,7 @@ public final class ControlValues {
 	 * is dropped.
 	 */
 	@NonNull
-	public static Build build(@NonNull TunedPreparation.Project project,
+	public static Build build(@NonNull TunedPreparation.Texts project,
 			@NonNull List<Control> controls,
 			@NonNull Map<Control.Key, double[]> values,
 			@NonNull Set<Control.Key> adjusting,
@@ -171,6 +160,46 @@ public final class ControlValues {
 			}
 		}
 		return new Build(parts, tunings, uniforms, dropped);
+	}
+
+	/**
+	 * Return preparation, the author's build of entry, with values in its
+	 * text, made of the very bytes it read; what it tells of the files
+	 * stays. It is preparation itself when they change nothing. Off the
+	 * main thread.
+	 */
+	@NonNull
+	public static Preparation prepare(@NonNull Preparation preparation,
+			@NonNull ProjectPath entry,
+			@NonNull Map<Control.Key, double[]> values,
+			@NonNull Builtins builtins) {
+		if (preparation.plan() == null || values.isEmpty()) {
+			return preparation;
+		}
+		Map<ProjectPath, ProjectFiles.Content> files =
+				new HashMap<>(preparation.files());
+		Map<ProjectPath, Text> texts = new HashMap<>();
+		for (Control control : preparation.plan().controls()) {
+			texts.put(control.file(), Text.of(SourceText.decode(
+					files.get(control.file()).bytes())));
+		}
+		Build build = build(texts::get, preparation.plan().controls(), values,
+				Set.of(), List.of());
+		if (build.replacements().isEmpty()) {
+			return preparation;
+		}
+		for (Map.Entry<ProjectPath, Text> text : TunedPreparation.texts(
+				texts::get, build.replacements()).entrySet()) {
+			byte[] bytes = text.getValue().toString().getBytes(
+					StandardCharsets.UTF_8);
+			files.put(text.getKey(), new ProjectFiles.Content(bytes,
+					ProjectFiles.revision(bytes)));
+		}
+		Preparation built = Preparation.prepare(files::get, entry,
+				ProjectLimits.DEFAULT, builtins);
+		return built.plan() == null ? preparation
+				: new Preparation(built.plan(), preparation.diagnostics(),
+				preparation.uses(), built.files(), preparation.roles(), true);
 	}
 
 	/**

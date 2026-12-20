@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.fragment;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
@@ -94,6 +95,12 @@ public interface FileLinks extends HostCompletion.Listing {
 	// be opened or is not changed from here.
 	void load(@NonNull List<ProjectPath> paths,
 			@NonNull FileTexts.Callback<String> done);
+
+	// The name from became to in the text of files: what is kept by a
+	// constant's name follows.
+	default void nameChanged(@NonNull Collection<ProjectPath> files,
+			@NonNull String from, @NonNull String to) {
+	}
 
 	@Nullable
 	Document document(@NonNull ProjectPath path);

@@ -1,0 +1,306 @@
+package de.markusfisch.android.shadereditor.project;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * What somebody chose for the controls of the shaders of one folder
+ * (SPEC 3.3): one small file beside its pictures, in app data, replaced
+ * whole, and none while nothing is chosen. A value belongs to the shader
+ * that runs and is named by the file that declares the constant and by
+ * the constant, so two shaders that read one include have each their own.
+ * <p>
+ * With each value stands the author's it was chosen against: another one
+ * in the text was typed after it, and the value goes, unless it can only
+ * be the author's update (FILES 5.1e). Only the queue the projects work
+ * on uses it. A file that cannot be read shows the author's values and is
+ * never written over.
+ */
+public final class ChosenValues implements PictureStore.Follower {
+	static final String FILE = "controls";
+
+	private record Place(ProjectPath shader, ProjectPath file,
+			String constant) {
+	}
+
+	private record Value(String kind, String chosen, String author) {
+	}
+
+	private final File file;
+
+	/** @param folder the one of the store it follows in */
+	ChosenValues(File folder) {
+		file = new File(folder, FILE);
+	}
+
+	/**
+	 * Return what is kept for controls, those of the build of shader, each
+	 * as its control can take it now. A value the author's has changed
+	 * under goes where that was typed: in a folder that can be changed
+	 * (writable), or in a file with unsaved text.
+	 */
+	static Map<Control.Key, double[]> take(PictureStore store,
+			ProjectPath shader, List<Control> controls, boolean writable,
+			Set<ProjectPath> unsaved) {
+		Map<Control.Key, double[]> values = new HashMap<>();
+		boolean followed = store.enter() == null;
+		ChosenValues kept = new ChosenValues(store.folder());
+		Map<Place, Value> state;
+		try {
+			state = kept.read();
+		} catch (IOException e) {
+			return values;
+		}
+		if (state.isEmpty()) {
+			return values;
+		}
+		// Where it is kept while a rename has not been followed.
+		Following following = store.following();
+		ProjectPath stored = following.stored(shader);
+		boolean changed = false;
+		for (Control control : controls) {
+			Place place = new Place(stored, following.stored(control.file()),
+					control.constant());
+			Value value = state.get(place);
+			if (value == null) {
+				continue;
+			}
+			String author = text(control, control.safe(null));
+			if (!author.equals(value.author()) &&
+					(writable || unsaved.contains(control.file()))) {
+				state.remove(place);
+				changed = true;
+				continue;
+			}
+			double[] chosen = chosen(control, value);
+			if (chosen == null) {
+				continue;
+			}
+			values.put(control.key(), chosen);
+			if (!author.equals(value.author())) {
+				// From now on against this one.
+				state.put(place, new Value(value.kind(), value.chosen(),
+						author));
+				changed = true;
+			}
+		}
+		if (changed && followed) {
+			// Else the next build does the same again.
+			kept.write(state);
+		}
+		return values;
+	}
+
+	/**
+	 * Keep values as all that is chosen for shader, whose build has
+	 * controls: one left out, or with the author's value, is kept no more.
+	 * Return why they are not kept, or null.
+	 */
+	static String keep(PictureStore store, ProjectPath shader,
+			List<Control> controls, Map<Control.Key, double[]> values) {
+		return change(store, state -> {
+			remove(state, place -> place.shader().equals(shader));
+			for (Control control : controls) {
+				String author = text(control, control.safe(null));
+				String chosen = text(control, control.safe(
+						values.get(control.key())));
+				if (!chosen.equals(author)) {
+					state.put(new Place(shader, control.file(),
+							control.constant()), new Value(
+							control.kind().name(), chosen, author));
+				}
+			}
+		});
+	}
+
+	/**
+	 * The constant from of files is called to now: every shader that has a
+	 * value of it keeps it. Return why not, or null.
+	 */
+	static String renamed(PictureStore store, Collection<ProjectPath> files,
+			String from, String to) {
+		return change(store, state -> {
+			for (Place place : new ArrayList<>(state.keySet())) {
+				if (place.constant().equals(from) &&
+						files.contains(place.file())) {
+					state.put(new Place(place.shader(), place.file(), to),
+							state.remove(place));
+				}
+			}
+		});
+	}
+
+	/** Whether text declares constant as a control can be declared. */
+	public static boolean declares(String text, String constant) {
+		for (String line : text.split("\n")) {
+			if (line.contains(constant) &&
+					ControlDeclaration.declares(line, constant)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private interface Change {
+		void make(Map<Place, Value> state);
+	}
+
+	private static String change(PictureStore store, Change change) {
+		String refused = store.enter();
+		return refused != null ? refused
+				: new ChosenValues(store.folder()).change(change) ? null
+				: "what was chosen for the controls cannot be kept";
+	}
+
+	// Returns whether it is kept.
+	private boolean change(Change change) {
+		try {
+			Map<Place, Value> state = read();
+			Map<Place, Value> before = new LinkedHashMap<>(state);
+			change.make(state);
+			return state.equals(before) || write(state);
+		} catch (IOException e) {
+			return false;
+		}
+	}
+
+	@Override
+	public boolean follow(Journal.Move move) {
+		return change(state -> {
+			Map<Place, Value> followed = new LinkedHashMap<>();
+			for (Place place : new ArrayList<>(state.keySet())) {
+				if (move.touches(place.shader()) ||
+						move.touches(place.file())) {
+					Value value = state.remove(place);
+					ProjectPath shader = move.moved(place.shader());
+					ProjectPath file = move.moved(place.file());
+					if (shader != null && file != null) {
+						followed.put(new Place(shader, file,
+								place.constant()), value);
+					}
+				}
+			}
+			if (!followed.isEmpty()) {
+				// Left there by a file that went without the app knowing.
+				Journal.Move there = new Journal.Move(move.to(), null);
+				remove(state, place -> there.touches(place.shader()) ||
+						there.touches(place.file()));
+				state.putAll(followed);
+			}
+		});
+	}
+
+	@Override
+	public Runnable keep(ProjectPath path) {
+		Map<Place, Value> kept = new LinkedHashMap<>();
+		try {
+			kept.putAll(read());
+			remove(kept, place -> !place.shader().equals(path) &&
+					!place.file().equals(path));
+		} catch (IOException e) {
+			// Nothing comes back of what cannot be read.
+		}
+		return () -> change(state -> state.putAll(kept));
+	}
+
+	private interface Which {
+		boolean is(Place place);
+	}
+
+	private static void remove(Map<Place, Value> state, Which which) {
+		for (Place place : new ArrayList<>(state.keySet())) {
+			if (which.is(place)) {
+				state.remove(place);
+			}
+		}
+	}
+
+	// One fact a line, its fields apart by tabs: a path, a name and a number
+	// hold none. Nothing when there is no file; throws when it is there and
+	// cannot be read. A line nothing here wrote is left out.
+	private Map<Place, Value> read() throws IOException {
+		Map<Place, Value> state = new LinkedHashMap<>();
+		byte[] bytes = StateFile.read(file);
+		if (bytes == null) {
+			return state;
+		}
+		for (String line : new String(bytes, StandardCharsets.UTF_8)
+				.split("\n")) {
+			String[] fields = line.split("\t", -1);
+			if (fields.length != 6) {
+				continue;
+			}
+			ProjectParseResult<ProjectPath> shader =
+					ProjectPath.parse(fields[0]);
+			ProjectParseResult<ProjectPath> declares =
+					ProjectPath.parse(fields[1]);
+			if (shader.isSuccess() && declares.isSuccess()) {
+				state.put(new Place(shader.value(), declares.value(),
+						fields[2]), new Value(fields[3], fields[4],
+						fields[5]));
+			}
+		}
+		return state;
+	}
+
+	private boolean write(Map<Place, Value> state) {
+		if (state.isEmpty()) {
+			return file.delete() || !file.exists();
+		}
+		StringBuilder sb = new StringBuilder();
+		for (Map.Entry<Place, Value> entry : state.entrySet()) {
+			Place place = entry.getKey();
+			Value value = entry.getValue();
+			sb.append(String.join("\t", place.shader().toString(),
+					place.file().toString(), place.constant(), value.kind(),
+					value.chosen(), value.author())).append('\n');
+		}
+		return StateFile.replace(file,
+				sb.toString().getBytes(StandardCharsets.UTF_8));
+	}
+
+	// A choice by its word, anything else by its numbers.
+	private static String text(Control control, double[] value) {
+		if (control.kind() == Control.Kind.CHOICE) {
+			return control.choices().get((int) value[0]).replace('\t', ' ');
+		}
+		StringBuilder sb = new StringBuilder();
+		for (double part : value) {
+			sb.append(sb.length() > 0 ? " " : "").append(part);
+		}
+		return sb.toString();
+	}
+
+	// Null for a value of another kind, a word that is no choice anymore,
+	// and what is no number.
+	private static double[] chosen(Control control, Value value) {
+		if (!control.kind().name().equals(value.kind())) {
+			return null;
+		} else if (control.kind() == Control.Kind.CHOICE) {
+			for (int i = 0; i < control.choices().size(); ++i) {
+				if (text(control, new double[]{i}).equals(value.chosen())) {
+					return new double[]{i};
+				}
+			}
+			return null;
+		}
+		String[] parts = value.chosen().split(" ");
+		double[] chosen = new double[parts.length];
+		try {
+			for (int i = 0; i < parts.length; ++i) {
+				chosen[i] = Double.parseDouble(parts[i]);
+			}
+		} catch (NumberFormatException e) {
+			return null;
+		}
+		return control.safe(chosen);
+	}
+}

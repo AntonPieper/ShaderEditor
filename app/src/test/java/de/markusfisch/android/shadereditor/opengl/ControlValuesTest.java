@@ -295,6 +295,34 @@ public class ControlValuesTest {
 				.collect(java.util.stream.Collectors.toList()));
 	}
 
+	// The build that starts, of files no editor has open: the include that
+	// declares the control too.
+	@Test
+	public void aBuildTakesWhatIsKeptFromTheBytesItRead() {
+		texts.put("main.frag", lines("#include \"lib/rain.glsl\"",
+				"#pragma se control min=0 max=2", "uniform float time;",
+				"void main() { gl_FragColor = vec4(DROPS); }"));
+		texts.put("lib/rain.glsl", lines("#pragma se control min=0 max=1",
+				"const float DROPS = 0.5; // a"));
+		var author = prepare(null);
+		var drops = key(author.plan().controls(), "DROPS");
+		var chosen = ControlValues.prepare(author, path("main.frag"),
+				Map.of(drops, new double[]{0.85}), BuiltinNames.ALL);
+		var lines = program(chosen, "main.frag");
+		assertTrue(lines.contains("const float DROPS = 0.85; // a"));
+		assertEquals(program(author, "main.frag").size(), lines.size());
+		assertEquals(author.uses(), chosen.uses());
+		assertEquals(author.diagnostics(), chosen.diagnostics());
+		assertTrue(chosen.temporary());
+		// The author's build itself where nothing differs, and for the speed.
+		var same = Map.of(drops, new double[]{0.5},
+				key(author.plan().controls(), "time"), new double[]{2});
+		assertTrue(author == ControlValues.prepare(author, path("main.frag"),
+				same, BuiltinNames.ALL));
+		assertTrue(author == ControlValues.prepare(author, path("main.frag"),
+				Map.of(), BuiltinNames.ALL));
+	}
+
 	private List<Control> controls() {
 		var prepared = prepare(null);
 		assertNotNull(prepared.diagnostics().toString(), prepared.plan());
