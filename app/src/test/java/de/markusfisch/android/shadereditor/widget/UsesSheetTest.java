@@ -200,6 +200,29 @@ public class UsesSheetTest {
 		assertNull(UsesSheet.sameDeclaration(with(places, meanings)));
 	}
 
+	// A name in files not connected to the shown one is a stranger's: its
+	// rows do not vote for the note of the name asked.
+	@Test
+	public void rowsOfUnconnectedFilesDoNotVote() {
+		Map<Place, BuiltTrees.Definition> meanings = new HashMap<>();
+		List<Place> near = List.of(place(5), place(6));
+		List<Place> strangers = List.of(place(7), place(8), place(9));
+		meanings.put(near.get(0), plain(declaration(1)));
+		meanings.put(near.get(1), plain(declaration(1)));
+		for (Place p : strangers) {
+			meanings.put(p, plain(declaration(3)));
+		}
+		UsesSheet.Content content = new UsesSheet.Content("noise", "",
+				List.of(new Group(Group.Kind.FILE, "", near),
+						new Group(Group.Kind.OTHER, "", strangers)),
+				0, false, false, meanings, Set.of(), null);
+		assertEquals(plain(declaration(1)), UsesSheet.sameDeclaration(content));
+		// Only strangers mean it: no note.
+		assertNull(UsesSheet.sameDeclaration(new UsesSheet.Content("noise", "",
+				List.of(new Group(Group.Kind.OTHER, "", strangers)),
+				0, false, false, meanings, Set.of(), null)));
+	}
+
 	private static BuiltTrees.Place declaration(int line) {
 		return new BuiltTrees.Place(null, line, 6, 11, "float noise");
 	}

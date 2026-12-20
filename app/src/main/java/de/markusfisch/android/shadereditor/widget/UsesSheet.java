@@ -349,12 +349,16 @@ public final class UsesSheet {
 		dialog.setTitle(content.word());
 		int places = 0;
 		Set<String> files = new HashSet<>();
+		Set<String> near = new HashSet<>();
 		for (Group group : content.groups()) {
 			if (group.kind() != Group.Kind.COMMENTS &&
 					group.kind() != Group.Kind.LEFT) {
 				places += group.places().size();
 				for (WordPlaces.Place place : group.places()) {
 					files.add(place.file());
+					if (group.kind() != Group.Kind.OTHER) {
+						near.add(place.file());
+					}
 				}
 			}
 		}
@@ -377,7 +381,7 @@ public final class UsesSheet {
 		if (common != null) {
 			// Of several files it names the one it is in.
 			notes.add(meaning(context, common, new WordPlaces.Place(
-					files.size() > 1 ? "" : content.shown(), 0, -1, -1,
+					near.size() > 1 ? "" : content.shown(), 0, -1, -1,
 					"", false), "", null));
 		}
 		if (content.meanings() != null && content.meanings().isEmpty() &&
@@ -711,7 +715,8 @@ public final class UsesSheet {
 
 	// The one declaration that most rows certain of one mean, the first of
 	// equals, if two of them are elsewhere: the notes say it for them.
-	// Others say their own.
+	// Others say their own. Only rows of files connected to the shown one
+	// vote: the others are strangers to the name asked, and say their own.
 	@Nullable
 	static BuiltTrees.Definition sameDeclaration(@NonNull Content content) {
 		if (content.meanings() == null) {
@@ -719,6 +724,9 @@ public final class UsesSheet {
 		}
 		Map<BuiltTrees.Definition, Integer> elsewhere = new LinkedHashMap<>();
 		for (Group group : content.groups()) {
+			if (group.kind() == Group.Kind.OTHER) {
+				continue;
+			}
 			for (WordPlaces.Place place : group.places()) {
 				BuiltTrees.Definition d = content.meanings().get(place);
 				if (d == null || d.why() != null || d.guess() ||
