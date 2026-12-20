@@ -1,0 +1,31 @@
+package de.markusfisch.android.shadereditor.activity.managers;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+/** What Full screen's one line says, decided without Android. */
+final class FullScreenRules {
+	private static final String SEPARATOR = " \u00b7 ";
+
+	private FullScreenRules() {
+	}
+
+	/**
+	 * The line: what failed, or the frame rate when it is known, and what
+	 * Back does. A failed shader draws no rate, so the error stands in its
+	 * place.
+	 *
+	 * @param rate        as the chip has it, null where there is none
+	 * @param failed      "1 error", null when nothing failed
+	 * @param backEnds    "Back ends full screen"
+	 * @param backShows   "Back shows it"
+	 */
+	@NonNull
+	static String line(@Nullable CharSequence rate, @Nullable String failed,
+			@NonNull String backEnds, @NonNull String backShows) {
+		if (failed != null) {
+			return failed + SEPARATOR + backShows;
+		}
+		return rate != null ? rate + SEPARATOR + backEnds : backEnds;
+	}
+}

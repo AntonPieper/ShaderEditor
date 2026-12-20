@@ -915,4 +915,15 @@
 	<string name="share_missing_message">Не хватает или нельзя отправить:\n\n%s</string>
 	<string name="share_anyway">Всё равно поделиться</string>
 	<string name="not_shared">Не отправлено: %s</string>
+	<string name="full_screen">Полный экран</string>
+	<string name="full_screen_end">Выйти из полноэкранного режима</string>
+	<string name="full_screen_back_ends">Назад — выйти из полноэкранного режима</string>
+	<string name="full_screen_back_shows">Назад покажет её</string>
+	<string name="full_screen_failed">Полный экран, %1$s</string>
+	<plurals name="full_screen_errors">
+		<item quantity="one">%d ошибка</item>
+		<item quantity="few">%d ошибки</item>
+		<item quantity="many">%d ошибок</item>
+		<item quantity="other">%d ошибки</item>
+	</plurals>
 </resources>

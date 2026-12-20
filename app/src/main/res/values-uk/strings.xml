@@ -920,4 +920,15 @@
 	<string name="share_missing_message">Бракує або не можна надіслати:\n\n%s</string>
 	<string name="share_anyway">Усе одно поділитися</string>
 	<string name="not_shared">Не надіслано: %s</string>
+	<string name="full_screen">На весь екран</string>
+	<string name="full_screen_end">Вийти з повноекранного режиму</string>
+	<string name="full_screen_back_ends">Назад — вийти з повноекранного режиму</string>
+	<string name="full_screen_back_shows">Назад покаже її</string>
+	<string name="full_screen_failed">На весь екран, %1$s</string>
+	<plurals name="full_screen_errors">
+		<item quantity="one">%d помилка</item>
+		<item quantity="few">%d помилки</item>
+		<item quantity="many">%d помилок</item>
+		<item quantity="other">%d помилки</item>
+	</plurals>
 </resources>

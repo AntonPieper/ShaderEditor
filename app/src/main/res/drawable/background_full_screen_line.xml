@@ -1,0 +1,5 @@
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+	<!-- The bar level of STYLE 6.2: square on the edges it touches. -->
+	<solid android:color="@color/se_level_bar" />
+	<corners android:bottomRightRadius="@dimen/se_corner" />
+</shape>

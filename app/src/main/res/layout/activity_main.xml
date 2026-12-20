@@ -113,4 +113,22 @@
 			android:background="@color/se_level_bar" />
 
 	</androidx.coordinatorlayout.widget.CoordinatorLayout>
+
+	<!-- Full screen's one line, only to be read: no touch lands on it, so
+		the shader gets every one. It is not announced; the picture is
+		one item then. -->
+	<TextView
+		android:id="@+id/full_screen_line"
+		android:layout_width="wrap_content"
+		android:layout_height="wrap_content"
+		android:layout_gravity="top|start"
+		android:background="@drawable/background_full_screen_line"
+		android:clickable="false"
+		android:focusable="false"
+		android:importantForAccessibility="no"
+		android:paddingHorizontal="@dimen/se_margin_screen"
+		android:paddingVertical="8dp"
+		android:textAppearance="?attr/textAppearanceBodyMedium"
+		android:textColor="@color/se_on_surface"
+		android:visibility="gone" />
 </merge>
