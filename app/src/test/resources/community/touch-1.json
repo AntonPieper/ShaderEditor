@@ -1,0 +1,96 @@
+{
+ "list": "touch",
+ "page": 1,
+ "pages": 1,
+ "total": 9,
+ "shaders": [
+  {
+   "id": "anton/Blobs",
+   "name": "Blobs",
+   "line": "Drag a finger; its blob melts into the others",
+   "author": "anton",
+   "repository": "https://github.com/AntonPieper/ShaderEditor/tree/integration/project-mode/app/src/debug/assets/examples",
+   "commit": "a5ba04e76779cec0a9add81b081a3d0a56c49810",
+   "licence": "MIT",
+   "licenceText": "licences/f97454014f68.txt",
+   "groups": [
+    "touch"
+   ],
+   "passes": 1,
+   "picture": "pictures/anton-blobs-ceb4cf79.webp",
+   "square": "pictures/anton-blobs-ceb4cf79-sq.webp",
+   "run": "runs/anton-blobs-ceb4cf79.json",
+   "zip": {
+    "url": "zips/anton-blobs-ceb4cf79.zip",
+    "bytes": 3724,
+    "sha256": "ceb4cf7961eacb84281466aa5cccc6604b47eef6eb2630662c2adb624391156f"
+   },
+   "likes": 0,
+   "dislikes": 0,
+   "comments": 0,
+   "opens": 0,
+   "talk": "https://github.com/AntonPieper/shadereditor-community-talk/issues/7",
+   "since": "2026-12-20",
+   "changed": "2026-12-20"
+  },
+  {
+   "id": "anton/Bloom",
+   "name": "Bloom",
+   "line": "Only the brightest lamps glow; touch to add one",
+   "author": "anton",
+   "repository": "https://github.com/AntonPieper/ShaderEditor/tree/integration/project-mode/app/src/debug/assets/examples",
+   "commit": "a5ba04e76779cec0a9add81b081a3d0a56c49810",
+   "licence": "MIT",
+   "licenceText": "licences/f97454014f68.txt",
+   "groups": [
+    "touch",
+    "multipass"
+   ],
+   "passes": 4,
+   "picture": "pictures/anton-bloom-574b789c.webp",
+   "square": "pictures/anton-bloom-574b789c-sq.webp",
+   "run": "runs/anton-bloom-574b789c.json",
+   "zip": {
+    "url": "zips/anton-bloom-574b789c.zip",
+    "bytes": 3555,
+    "sha256": "574b789ccdadf609ee30cd173b02b1c0ac1d18e776dd594c4b0e738b91df3fed"
+   },
+   "likes": 0,
+   "dislikes": 0,
+   "comments": 0,
+   "opens": 0,
+   "talk": "https://github.com/AntonPieper/shadereditor-community-talk/issues/8",
+   "since": "2026-12-20",
+   "changed": "2026-12-20"
+  },
+  {
+   "id": "anton/Electric Fade",
+   "name": "Electric Fade",
+   "line": "Touch to spark life; dead cells leave a glow",
+   "author": "anton",
+   "repository": "https://github.com/AntonPieper/ShaderEditor/tree/integration/project-mode/app/src/debug/assets/examples",
+   "commit": "a5ba04e76779cec0a9add81b081a3d0a56c49810",
+   "licence": "MIT",
+   "licenceText": "licences/f97454014f68.txt",
+   "groups": [
+    "touch"
+   ],
+   "passes": 1,
+   "picture": "pictures/anton-electric-fade-bdba9a80.webp",
+   "square": "pictures/anton-electric-fade-bdba9a80-sq.webp",
+   "run": "runs/anton-electric-fade-bdba9a80.json",
+   "zip": {
+    "url": "zips/anton-electric-fade-bdba9a80.zip",
+    "bytes": 90012,
+    "sha256": "bdba9a80293d6df15d3c057d93a6251b60453444f8df650cc8d0e0e9651914aa"
+   },
+   "likes": 0,
+   "dislikes": 0,
+   "comments": 0,
+   "opens": 0,
+   "talk": "https://github.com/AntonPieper/shadereditor-community-talk/issues/11",
+   "since": "2026-12-20",
+   "changed": "2026-12-20"
+  }
+ ]
+}
