@@ -1,6 +1,7 @@
 <!-- The editor of the "New editor" setting. Its id differs from those of
 	fragment_editor.xml, so that neither restores the other's state. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:tools="http://schemas.android.com/tools"
 	android:layout_width="match_parent"
 	android:layout_height="match_parent">
 
@@ -9,7 +10,10 @@
 		android:layout_width="match_parent"
 		android:layout_height="match_parent"
 		android:background="@color/background_editor"
-		android:padding="@dimen/editor_padding" />
+		android:defaultFocusHighlightEnabled="false"
+		android:focusedByDefault="true"
+		android:padding="@dimen/editor_padding"
+		tools:targetApi="o" />
 
 	<!-- A Markdown file rendered, where its text is hidden: on the
 		surface of the sheet that shows one (sheet_readme.xml). -->

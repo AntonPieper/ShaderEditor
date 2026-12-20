@@ -10,6 +10,7 @@ import android.text.Editable;
 import android.text.TextWatcher;
 import android.util.AttributeSet;
 import android.util.TypedValue;
+import android.view.FocusFinder;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -221,6 +222,21 @@ public class FindBar extends LinearLayout {
 			return true;
 		}
 		return super.dispatchKeyEvent(event);
+	}
+
+	// Tab stays in the bar: the order of focus goes round within it, past
+	// the controls that cannot hold the focus now.
+	@Override
+	public View focusSearch(View focused, int direction) {
+		if (state.open() && focused != null &&
+				(direction == FOCUS_FORWARD || direction == FOCUS_BACKWARD)) {
+			View next = FocusFinder.getInstance().findNextFocus(this,
+					focused, direction);
+			if (next != null) {
+				return next;
+			}
+		}
+		return super.focusSearch(focused, direction);
 	}
 
 	public boolean isOpen() {
