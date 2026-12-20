@@ -28,6 +28,7 @@ import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
 import de.markusfisch.android.shadereditor.navigation.Order;
+import de.markusfisch.android.shadereditor.navigation.PathText;
 import de.markusfisch.android.shadereditor.navigation.Reading;
 import de.markusfisch.android.shadereditor.navigation.Readme;
 import de.markusfisch.android.shadereditor.navigation.Recent;
@@ -244,7 +245,7 @@ final class FolderSource {
 	String title(@NonNull Level level) {
 		String title = name != null ? name : "";
 		return level.path() != null
-				? title + " / " + level.path().replace("/", " / ")
+				? PathText.join((title + "/" + level.path()).split("/"))
 				: title;
 	}
 

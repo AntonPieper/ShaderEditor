@@ -1,0 +1,154 @@
+package de.markusfisch.android.shadereditor.widget;
+
+import android.content.Context;
+import android.util.AttributeSet;
+import android.view.View;
+import android.view.ViewGroup;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+/**
+ * Children in a row that continues on the next line where one does not
+ * fit ({@link PathLayout#lines}). Each is measured with no more than a
+ * line, so a text wider than that breaks inside itself; nothing is cut
+ * and nothing overlaps. A line is as tall as its tallest child, the
+ * others are centred in it.
+ */
+public class FlowLayout extends ViewGroup {
+	/** A child that takes room above its first or below its last line. */
+	public interface Edged {
+		void setEdges(int above, int below);
+	}
+
+	private int edge;
+	private int[] lines = new int[0];
+	private int[] heights = new int[0];
+
+	public FlowLayout(@NonNull Context context,
+			@Nullable AttributeSet attrs) {
+		super(context, attrs);
+	}
+
+	/**
+	 * Makes the children of the first line taller by edge above, and
+	 * those of the last below, where they are {@link Edged}.
+	 */
+	public void setEdge(int edge) {
+		this.edge = edge;
+		requestLayout();
+	}
+
+	@Override
+	protected void onMeasure(int widthSpec, int heightSpec) {
+		int room = MeasureSpec.getMode(widthSpec) == MeasureSpec.UNSPECIFIED
+				? Integer.MAX_VALUE
+				: MeasureSpec.getSize(widthSpec) - getPaddingLeft() -
+						getPaddingRight();
+		int count = getChildCount();
+		int[] widths = new int[count];
+		for (int i = 0; i < count; ++i) {
+			View child = getChildAt(i);
+			if (child instanceof Edged edged) {
+				edged.setEdges(0, 0);
+			}
+			if (child.getVisibility() == GONE) {
+				continue;
+			}
+			MarginLayoutParams lp = (MarginLayoutParams) child.getLayoutParams();
+			int margins = lp.leftMargin + lp.rightMargin;
+			child.measure(
+					MeasureSpec.makeMeasureSpec(Math.max(0, room - margins),
+							room == Integer.MAX_VALUE
+									? MeasureSpec.UNSPECIFIED
+									: MeasureSpec.AT_MOST),
+					MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+			widths[i] = child.getMeasuredWidth() + margins;
+		}
+		lines = PathLayout.lines(widths, room);
+		int last = count == 0 ? 0 : lines[count - 1];
+		heights = new int[count == 0 ? 0 : last + 1];
+		for (int i = 0; i < count && edge > 0; ++i) {
+			View child = getChildAt(i);
+			if (child instanceof Edged edged && child.getVisibility() != GONE &&
+					(lines[i] == 0 || lines[i] == last)) {
+				int[] extra = PathLayout.edges(lines[i], last, edge);
+				int above = extra[0];
+				int below = extra[1];
+				edged.setEdges(above, below);
+				child.measure(MeasureSpec.makeMeasureSpec(
+								child.getMeasuredWidth(), MeasureSpec.EXACTLY),
+						MeasureSpec.makeMeasureSpec(child.getMeasuredHeight() +
+								above + below, MeasureSpec.EXACTLY));
+			}
+		}
+		int widest = 0;
+		int[] used = new int[heights.length];
+		for (int i = 0; i < count; ++i) {
+			View child = getChildAt(i);
+			if (child.getVisibility() == GONE) {
+				continue;
+			}
+			MarginLayoutParams lp = (MarginLayoutParams) child.getLayoutParams();
+			heights[lines[i]] = Math.max(heights[lines[i]],
+					child.getMeasuredHeight() + lp.topMargin +
+							lp.bottomMargin);
+			used[lines[i]] += widths[i];
+			widest = Math.max(widest, used[lines[i]]);
+		}
+		int height = getPaddingTop() + getPaddingBottom();
+		for (int line : heights) {
+			height += line;
+		}
+		setMeasuredDimension(
+				resolveSize(widest + getPaddingLeft() + getPaddingRight(),
+						widthSpec),
+				resolveSize(height, heightSpec));
+	}
+
+	@Override
+	protected void onLayout(boolean changed, int l, int t, int r, int b) {
+		int line = 0;
+		int x = getPaddingLeft();
+		int y = getPaddingTop();
+		for (int i = 0; i < getChildCount(); ++i) {
+			View child = getChildAt(i);
+			if (child.getVisibility() == GONE) {
+				continue;
+			}
+			if (lines[i] != line) {
+				y += heights[line];
+				line = lines[i];
+				x = getPaddingLeft();
+			}
+			MarginLayoutParams lp = (MarginLayoutParams) child.getLayoutParams();
+			int top = y + lp.topMargin + (heights[line] - lp.topMargin -
+					lp.bottomMargin - child.getMeasuredHeight()) / 2;
+			x += lp.leftMargin;
+			child.layout(x, top, x + child.getMeasuredWidth(),
+					top + child.getMeasuredHeight());
+			x += child.getMeasuredWidth() + lp.rightMargin;
+		}
+	}
+
+	@Override
+	protected LayoutParams generateDefaultLayoutParams() {
+		return new MarginLayoutParams(LayoutParams.WRAP_CONTENT,
+				LayoutParams.WRAP_CONTENT);
+	}
+
+	@Override
+	public LayoutParams generateLayoutParams(AttributeSet attrs) {
+		return new MarginLayoutParams(getContext(), attrs);
+	}
+
+	@Override
+	protected LayoutParams generateLayoutParams(LayoutParams p) {
+		return new MarginLayoutParams(p);
+	}
+
+	@Override
+	protected boolean checkLayoutParams(LayoutParams p) {
+		return p instanceof MarginLayoutParams;
+	}
+}
