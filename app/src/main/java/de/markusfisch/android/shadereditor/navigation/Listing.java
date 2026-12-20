@@ -40,8 +40,23 @@ public record Listing(String title, String subtitle, boolean readOnly,
 		}
 	}
 
-	/** Rows under a heading; a section without heading shows none. */
-	public record Section(String heading, List<Row> rows) {
+	/**
+	 * Rows under a heading; a section without heading shows none.
+	 *
+	 * @param count   how many it has, shown or not, or -1 to say none
+	 * @param ordered whether the order chosen is the order of its rows
+	 * @param listed  whether its rows stay rows where others are tiles
+	 */
+	public record Section(String heading, int count, boolean ordered,
+			boolean listed, List<Row> rows) {
+		public Section(String heading, List<Row> rows) {
+			this(heading, -1, false, false, rows);
+		}
+
+		/** Rows that stay rows. */
+		public static Section listed(String heading, List<Row> rows) {
+			return new Section(heading, -1, false, true, rows);
+		}
 	}
 
 	/** A listing without an intro. */

@@ -317,8 +317,13 @@
 	<string name="nav_examples_count">%d examples</string>
 	<string name="nav_examples_opening">Opening the examples…</string>
 	<string name="nav_examples_failed">The examples cannot be opened: their session cannot be kept</string>
-	<string name="nav_order_changed">Last changed first</string>
+	<string name="nav_order_changed">Last changed</string>
 	<string name="nav_order_name">By name</string>
+	<string name="nav_pictures">Pictures</string>
+	<string name="nav_list">List</string>
+	<string name="nav_my_folders">My folders</string>
+	<string name="nav_in_no_folder">Not in a folder</string>
+	<string name="nav_my_shaders">My shaders</string>
 	<string name="unsaved_changes">unsaved changes</string>
 	<string name="nav_rename">Rename</string>
 	<string name="nav_move">Move…</string>

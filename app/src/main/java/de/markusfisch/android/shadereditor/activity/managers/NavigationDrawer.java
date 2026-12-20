@@ -352,7 +352,7 @@ public class NavigationDrawer implements ShaderList {
 		clearSystemBars(activity);
 
 		menu = drawer.findViewById(R.id.navigation_menu);
-		menu.setOnClickListener(v -> showOrderMenu());
+		menu.setOnClickListener(v -> showLookMenu());
 		newButton = drawer.findViewById(R.id.navigation_new);
 		openButton = drawer.findViewById(R.id.navigation_open);
 		openButton.setOnClickListener(v -> showOpenMenu());
@@ -753,6 +753,16 @@ public class NavigationDrawer implements ShaderList {
 			}
 
 			@Override
+			public boolean choosesLook() {
+				return true;
+			}
+
+			@Override
+			public void onOrder(@NonNull View view) {
+				showOrderMenu(view);
+			}
+
+			@Override
 			public void onTap(@NonNull Item item) {
 				// Another tap is not a link.
 				following = null;
@@ -834,6 +844,7 @@ public class NavigationDrawer implements ShaderList {
 
 	private void loadRecent() {
 		String examples = examplesKey;
+		Map<String, byte[]> had = storageRoot.pictures();
 		try {
 			executor.execute(() -> {
 				List<ProjectSessions.Recent> places = projects.places();
@@ -853,6 +864,7 @@ public class NavigationDrawer implements ShaderList {
 				if (examplesPicture != null) {
 					pictures.put(examples, examplesPicture);
 				}
+				FolderSource.keep(pictures, had);
 				int exampleShaders = examples != null
 						? shaderCount(examples)
 						: -1;
@@ -1526,19 +1538,31 @@ public class NavigationDrawer implements ShaderList {
 		}
 	}
 
-	private void showOrderMenu() {
-		boolean changed = ShaderEditorApp.preferences.sortByLastModification();
-		PopupMenu popup = new PopupMenu(drawer.getContext(), menu, Gravity.END);
-		Menu orderMenu = popup.getMenu();
-		orderMenu.add(Menu.NONE, R.string.nav_order_changed, Menu.NONE,
-				R.string.nav_order_changed).setChecked(changed);
-		orderMenu.add(Menu.NONE, R.string.nav_order_name, Menu.NONE,
-				R.string.nav_order_name).setChecked(!changed);
+	private void showLookMenu() {
+		showChoice(menu, R.string.nav_pictures, R.string.nav_list,
+				ShaderEditorApp.preferences.drawerPictures(),
+				ShaderEditorApp.preferences::setDrawerPictures);
+	}
+
+	private void showOrderMenu(@NonNull View anchor) {
+		showChoice(anchor, R.string.nav_order_changed,
+				R.string.nav_order_name,
+				ShaderEditorApp.preferences.sortByLastModification(),
+				ShaderEditorApp.preferences::setSortByLastModification);
+	}
+
+	// One of two, the first or not, for the whole drawer.
+	private void showChoice(@NonNull View anchor, int first, int second,
+			boolean isFirst, @NonNull Consumer<Boolean> chosen) {
+		PopupMenu popup = new PopupMenu(drawer.getContext(), anchor,
+				Gravity.END);
+		Menu choice = popup.getMenu();
+		choice.add(Menu.NONE, first, Menu.NONE, first).setChecked(isFirst);
+		choice.add(Menu.NONE, second, Menu.NONE, second).setChecked(!isFirst);
 		// One of them, marked at the end of its row.
-		orderMenu.setGroupCheckable(Menu.NONE, true, true);
+		choice.setGroupCheckable(Menu.NONE, true, true);
 		popup.setOnMenuItemClickListener(item -> {
-			ShaderEditorApp.preferences.setSortByLastModification(
-					item.getItemId() == R.string.nav_order_changed);
+			chosen.accept(item.getItemId() == first);
 			browser.refresh();
 			return true;
 		});

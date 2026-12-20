@@ -102,8 +102,8 @@ public class ReadingTest {
 		}
 	}
 
-	// The order the provider lists in never shows: by the setting,
-	// folders first, and where that ties, by name.
+	// The order the provider lists in never shows: folders first, by
+	// name, then files by the setting, and where that ties, by name.
 	@Test
 	public void theProvidersOrderNeverShows() {
 		List<Reading.Entry> one = List.of(
@@ -120,7 +120,7 @@ public class ReadingTest {
 			assertEquals(names, names(Reading.started().listed(other)
 					.rows(ROOT, "Show more", "%1$d of %2$d", order)));
 		}
-		assertEquals(List.of("big", "many", "images", "A.frag", "b.frag"),
+		assertEquals(List.of("big", "images", "many", "A.frag", "b.frag"),
 				names(Reading.started().listed(one).rows(ROOT, "Show more",
 						"%1$d of %2$d", Order.CHANGED)));
 		assertEquals(List.of("big", "images", "many", "A.frag", "b.frag"),

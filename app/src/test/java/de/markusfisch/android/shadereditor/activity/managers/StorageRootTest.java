@@ -1,8 +1,10 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -90,9 +92,8 @@ public class StorageRootTest {
 				Reading.started().failed("no space"))) {
 			List<Listing.Section> sections = FolderListing.sections(
 					facts(TOP, Order.BY_NAME, reading, ""), WORDS);
-			assertEquals(1, sections.size());
 			assertEquals(List.of("Examples", "wave.frag", "Sketches"),
-					names(sections.get(0).rows()));
+					names(rows(sections)));
 		}
 	}
 
@@ -110,6 +111,39 @@ public class StorageRootTest {
 		}
 	}
 
+	// The first level names its groups for what is the user's, and counts
+	// what was opened from elsewhere among the folders. The examples stay
+	// a row above them.
+	@Test
+	public void theFirstLevelNamesItsGroups() {
+		List<Reading.Entry> entries = List.of(
+				new Reading.Entry("aurora", true, 5),
+				new Reading.Entry("a.frag", false, 2),
+				new Reading.Entry("main.frag", false, 1));
+		List<Listing.Section> sections = FolderListing.sections(facts(TOP,
+				Order.CHANGED, Reading.started().listed(entries), ""), WORDS);
+		assertNull(sections.get(0).heading());
+		assertTrue(sections.get(0).listed());
+		assertEquals("My folders", sections.get(1).heading());
+		assertEquals(3, sections.get(1).count());
+		assertFalse(sections.get(1).ordered());
+		assertEquals("Not in a folder", sections.get(2).heading());
+		assertEquals(2, sections.get(2).count());
+		// A main.frag there is one shader of many.
+		assertTrue(sections.get(2).ordered());
+		assertEquals(List.of("a.frag", "main.frag"),
+				names(sections.get(2).rows()));
+
+		sections = FolderListing.sections(new FolderListing.Facts(TOP,
+				Order.CHANGED, Reading.started().listed(entries.subList(1, 3)),
+				Map.of(), null, null, null, List.of(), List.of(), null,
+				(key, name) -> null, true, Set.of(""), Set.of(), Set.of(),
+				Set.of(), Set.of(), Set.of(), List.of(EXAMPLES), List.of()),
+				WORDS);
+		assertEquals(2, sections.size());
+		assertEquals("My shaders", sections.get(1).heading());
+	}
+
 	// A README that orders every file of the root hides no other folder.
 	@Test
 	public void aReadmeLeavesThemInTheRest() {
@@ -117,9 +151,10 @@ public class StorageRootTest {
 				Order.BY_NAME, Reading.started().listed(List.of(
 						new Reading.Entry("fx", true, 3))),
 				"## Mine\n- [All](fx/) What I keep\n"), WORDS);
-		assertEquals("Mine", sections.get(0).heading());
-		assertEquals(List.of("Examples", "wave.frag", "Sketches"),
-				names(sections.get(1).rows()));
+		assertEquals(List.of("Examples"), names(sections.get(0).rows()));
+		assertEquals("Mine", sections.get(1).heading());
+		assertEquals(List.of("wave.frag", "Sketches"),
+				names(sections.get(2).rows()));
 	}
 
 	@Test
@@ -153,9 +188,15 @@ public class StorageRootTest {
 	private static List<Row> rest(Order order, List<Reading.Entry> entries) {
 		List<Listing.Section> sections = FolderListing.sections(facts(TOP,
 				order, Reading.started().listed(entries), ""), WORDS);
-		assertEquals(1, sections.size());
-		assertNull(sections.get(0).heading());
-		return sections.get(0).rows();
+		return rows(sections);
+	}
+
+	private static List<Row> rows(List<Listing.Section> sections) {
+		List<Row> rows = new ArrayList<>();
+		for (Listing.Section section : sections) {
+			rows.addAll(section.rows());
+		}
+		return rows;
 	}
 
 	private static FolderListing.Facts facts(Level level, Order order,
@@ -185,6 +226,31 @@ public class StorageRootTest {
 
 	private static final FolderListing.Words WORDS =
 			new FolderListing.Words() {
+				@Override
+				public String myFolders() {
+					return "My folders";
+				}
+
+				@Override
+				public String inNoFolder() {
+					return "Not in a folder";
+				}
+
+				@Override
+				public String myShaders() {
+					return "My shaders";
+				}
+
+				@Override
+				public String folders() {
+					return "Folders";
+				}
+
+				@Override
+				public String shaders() {
+					return "Shaders";
+				}
+
 				@Override
 				public String allFiles() {
 					return "All files";

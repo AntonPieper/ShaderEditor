@@ -323,17 +323,17 @@ Behind the drawer, a sheet or a dialog: the library's scrim. `primary_translucen
 
 ### 6.3 Type
 
-The UI font is the system's (Roboto). Seven Material text appearances and no others; sizes in layouts are not allowed. Nothing that has to be read is under 14 sp; 12 sp is for the toolbar's second line and for badges.
+The UI font is the system's (Roboto). Seven Material text appearances and no others; sizes in layouts are not allowed. Nothing that has to be read is under 14 sp; 12 sp is for the toolbar's second line, for badges and for the line under a tile's name in the drawer (7.6 : 1 on the drawer, 7.3 : 1 on the selected blue).
 
 | Appearance | Size | Used for |
 | --- | --- | --- |
 | `?textAppearanceTitleLarge` | 22 sp | Toolbar titles of every screen but the main one, sheet titles |
 | `?textAppearanceTitleMedium` | 16 sp medium | The main toolbar's title and the drawer header, where width is short; empty-state titles |
-| `?textAppearanceTitleSmall` | 14 sp medium | Section headings, in `colorPrimary`, as Android's settings do |
+| `?textAppearanceTitleSmall` | 14 sp medium | Section headings, in `colorPrimary`, as Android's settings do; in the drawer in `colorOnSurface`, as blue there is what can be tapped. The name of a tile |
 | `?textAppearanceBodyLarge` | 16 sp | The first line of every row, menu entries, field text |
 | `?textAppearanceBodyMedium` | 14 sp | Second lines, dialog and sheet text, snackbar, messages |
 | `?textAppearanceLabelLarge` | 14 sp medium | Buttons, tabs, the frame-rate and quality control (with tabular figures) |
-| `?textAppearanceBodySmall` | 12 sp | The toolbar's and the drawer header's second line |
+| `?textAppearanceBodySmall` | 12 sp | The toolbar's and the drawer header's second line; the line under a tile's name |
 
 Dialog titles keep the library's own `?textAppearanceHeadlineSmall` (24 sp); it is the one place an eighth appearance is used, because the dialog is the library's and is not restyled.
 
