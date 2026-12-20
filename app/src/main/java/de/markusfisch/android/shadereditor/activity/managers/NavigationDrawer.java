@@ -82,11 +82,9 @@ import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.Source;
 import de.markusfisch.android.shadereditor.navigation.Tap;
 import de.markusfisch.android.shadereditor.project.LibraryMove;
-import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.Previews;
 import de.markusfisch.android.shadereditor.project.ProjectFiles;
-import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectSessions;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
@@ -830,22 +828,7 @@ public class NavigationDrawer implements ShaderList {
 	private int shaderCount(String id) {
 		SafProjects.Opened opened = projects.openFiles(id);
 		ProjectStore files = opened != null ? opened.files() : null;
-		if (files == null ||
-				!(files.list(null) instanceof ProjectStore.Entries entries)) {
-			return -1;
-		}
-		int count = 0;
-		for (ProjectStore.Entry entry : entries.entries()) {
-			String name = entry.name();
-			if (entry.folder()) {
-				ProjectPath main = ProjectPath.parse(name + "/" +
-						ProjectManifest.MAIN).value();
-				count += main != null && files.head(main, 1) != null ? 1 : 0;
-			} else if (Naming.namesShader(name)) {
-				++count;
-			}
-		}
-		return count;
+		return files != null ? StorageRoot.shaders(files, null) : -1;
 	}
 
 	private void loadRecent() {

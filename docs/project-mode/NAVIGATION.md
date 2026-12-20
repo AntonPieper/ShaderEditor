@@ -276,7 +276,7 @@ The file in the editor has the selected background and is announced as selected.
 | Level | Header | List | Bar | Picture |
 | --- | --- | --- | --- | --- |
 | **The top**: the library, which is the app's own storage | "ShaderEditor", no arrow | The root of the app's own storage (`files/user-files/`), listed like any folder: **Examples**, the user's folders, the folders and single files opened from elsewhere, the one opened last first, each with where it is, then every shader and other file: picture, name, date of last change. 6.2.1 says what is special about it, section 11 what the library adds | New; Open | `r-03`, as it was before |
-| **Examples** | "Examples", lock, "Read-only" | The examples' folder, listed like any folder; its `README.md` gives the four sections of EXAMPLES 2, each example with its line, then Shared files (`lib`, `textures`) and the README. Names with their ending; `Ink`, `Bloom` and `Game of Life` are folders with their pictures | New shader | `r-01` |
+| **Examples** | "Examples", lock, "Read-only" | The examples' folder, listed like any folder; its `README.md` lists the six folders of EXAMPLES 2 (Wallpapers, Touch & tilt, First steps, Patterns, 3D, Simulations) in that order, each with a line, then Shared files (`lib`, `textures`) and the README. A subject's README lists its examples with their lines under no heading, then "Other files" and the README. An example is a folder with a `main.frag`, with its picture | New shader | `r-01` |
 | **A folder's root** | its name; where it is | Running or Last opened; All files | New | `r-04`, `r-29` |
 | **A folder inside** | the path from the root, last part bold, shortened at the start | the same | New | `r-06`, `r-07` |
 

@@ -46,18 +46,21 @@ No tabs, search, tags or difficulty levels; a list of this length does not need 
 
 ```text
 examples/
-  tilt.frag
-  blobs.frag            #include "lib/sdf.glsl"
-  ink/main.frag         passes, includes
+  README.md
+  Touch & tilt/Tilt/main.frag
+  Patterns/Blobs/main.frag     #include "../../lib/sdf.glsl"
+  Wallpapers/Ink/main.frag     passes, includes
   lib/sdf.glsl  lib/noise.glsl  lib/color.glsl
   textures/noise.png  textures/sky.png
 ```
+
+The six folders are `Wallpapers`, `Touch & tilt`, `First steps`, `Patterns`, `3D` and `Simulations`. Each example is a folder with a `main.frag` (and its passes), also one of a single file; the shared `lib` and `textures` stay at the top, so a file reaches them by `../../lib/…`. A README orders each level (NAVIGATION 6.7): the root's lists the six folders, each with a line, then `lib` and `textures`; a subject's lists its examples, in the order and with the lines the examples have always had, under no heading. A shader's subject is the name of its folder.
 
 The names follow SPEC 2.1: a shader that runs, and every pass, is `*.frag`; code that is included is `*.glsl`. A reader can tell from a listing what to tap and what is a library, although nothing depends on the names.
 
 A tap opens the example in place from a read-only store and runs it. UX 5 already defines the rest: on read-only storage the user keeps editing locally and is offered Save a copy, which copies the running shader and its dependencies. Nothing is written until the user wants to keep something, edits belong to the copy, and an app update replaces the bundled tree without touching any copy. There is no example versioning and no update prompt.
 
-Built (X10): the first edit of an example says that it is read-only and offers Save a copy; Save is not offered there. Save a copy goes to the library without asking where, and lays the files out as they lie in the examples: an example in the examples' root becomes a file in the library's root, named as a new shader of its name (`Tilt.frag`, `Tilt 2.frag`); an example in a folder takes that folder along under an unused name (`Ink/main.frag`, then `Ink 2/main.frag`). The files it reads outside its own file or folder, the shared `lib/` and `textures/`, keep their paths, so its includes and inputs reach them as before; one the library already has is used as it is and never written over, as Add include does. The example then forgets the edits that went into the copy, and the copy opens and runs at the quality and the frame rate limit the example ran at, kept for it in the library. The tree lies in the debug source set while only debug builds have project mode; release builds keep their examples as raw resources.
+Built (X10): the first edit of an example says that it is read-only and offers Save a copy; Save is not offered there. Save a copy goes to the library without asking where, and takes along the folder of a `main.frag`, wherever it lies, under its own name (`Wallpapers/Ink/main.frag` becomes `Ink/main.frag`, then `Ink 2/main.frag`); when nothing else of that folder is copied it becomes one file named for the folder (`Horizon.frag`, `Horizon 2.frag`). The lines that name another file are written as a move writes them (`../../lib/noise.glsl` becomes `../lib/noise.glsl`, or `lib/noise.glsl` for one file). The files it reads outside its own file or folder, the shared `lib/` and `textures/`, keep their paths, so the lines written as above reach them; one the library already has is used as it is and never written over, as Add include does. The example then forgets the edits that went into the copy, and the copy opens and runs at the quality and the frame rate limit the example ran at, kept for it in the library. The tree lies in the debug source set while only debug builds have project mode; release builds keep their examples as raw resources.
 
 The rejected alternative is copying on tap into the open folder with a shared `lib/`. It needs a rule for a `lib/sdf.glsl` that already exists and differs, and an example loaded after an app update can then fail to compile against the user's older copy.
 
@@ -139,7 +142,7 @@ A reviewer checks each example against this list.
 5. **Permissions**: at most one permission per example, named in its description. No example outside its group reads those uniforms.
 6. **Cost**: holds the refresh rate on a mid-range phone at the quality it ships with; no loop over 32 iterations; no raymarching at full resolution. A Wallpapers example must be something one would leave on a home screen: calm, readable behind icons, correct in portrait and landscape.
 7. **Both language versions matter**: GLSL ES 1.00 unless the example is about 3.00. Use the `GL_FRAGMENT_PRECISION_HIGH` guard the current samples use.
-8. **Own thumbnail**, captured from the running example, 288 x 360 (the middle of the screen, 4:5, as the app takes it). No reused default thumbnail. It lies beside the tree, by path (`example-pictures/Bloom/main.webp` for `examples/Bloom/main.frag`), and `ExamplePictures` puts it into the store. An example without one there shows the picture release builds have for it in `Samples`; one that looks different in the tree (Touch, Electric Fade) has its own. Nothing else (no entry in `Samples`, no string) is needed for an example in the tree.
+8. **Own thumbnail**, captured from the running example, 288 x 360 (the middle of the screen, 4:5, as the app takes it). No reused default thumbnail. It lies beside the tree, by path (`example-pictures/Touch & tilt/Bloom/main.webp` for `examples/Touch & tilt/Bloom/main.frag`), and `ExamplePictures` puts it into the store. An example without one there shows the picture release builds have for it in `Samples`; one that looks different in the tree (Touch, Electric Fade) has its own. Nothing else (no entry in `Samples`, no string) is needed for an example in the tree.
 9. **Original** code and images, or a licence stated in the file. Bundled images are generated by a script kept in the repository.
 10. **Strings**: a file name of one or two words and a README line under 60 characters, in English (for an example that release builds share the line is also its `sample_*_rationale` string, with the same text in every locale file).
 11. **It earns its place**: one idea nobody else in the set shows, or a picture someone would keep on the home screen.
