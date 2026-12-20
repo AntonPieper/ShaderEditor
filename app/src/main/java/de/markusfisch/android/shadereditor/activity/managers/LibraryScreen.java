@@ -1378,7 +1378,8 @@ public final class LibraryScreen implements ShaderScreen {
 				used.add(use.path());
 			}
 			drawer.setOpenFile(files.key(), file.getPath(),
-					drawing ? project.running() : null, used);
+					drawing ? project.running() : null, used,
+					project.madeAs());
 		}
 	}
 

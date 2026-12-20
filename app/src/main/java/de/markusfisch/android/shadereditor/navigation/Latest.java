@@ -133,8 +133,13 @@ public final class Latest {
 
 	/** What stands where the first level will show its shaders. */
 	public static List<Row> waiting() {
+		return waiting(FIRST);
+	}
+
+	/** The places of count shaders that are still to come. */
+	public static List<Row> waiting(int count) {
 		List<Row> rows = new ArrayList<>();
-		for (int i = 0; i < FIRST; ++i) {
+		for (int i = 0; i < count; ++i) {
 			rows.add(new Row("", Row.Kind.SHADER, Face.of(Row.Kind.SHADER,
 					"", null).with(" ", null), "", " ", 0, null,
 					EnumSet.noneOf(Row.Mark.class),

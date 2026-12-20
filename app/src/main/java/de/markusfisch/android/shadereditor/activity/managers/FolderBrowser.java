@@ -93,6 +93,9 @@ final class FolderBrowser {
 	private final Handler handler;
 	private final StorageRoot storageRoot;
 	private final LibraryRoot libraryRoot;
+	// The shaders of other people in Explore, or null where none are.
+	@Nullable
+	private OtherShaders others;
 	@Nullable
 	private final FolderSource.Opener opener;
 	@Nullable
@@ -171,6 +174,21 @@ final class FolderBrowser {
 		search = view.findViewById(R.id.navigation_search) != null
 				? new GoToFile(view, holds, handler, this)
 				: null;
+	}
+
+	/** Takes what lists the shaders of other people in Explore. */
+	void setOthers(@Nullable OtherShaders others) {
+		this.others = others;
+	}
+
+	/** The session of the examples, which list them too, is key. */
+	void setExamples(@Nullable String key) {
+		if (others != null && !others.isIn(key)) {
+			others.setExamples(key);
+			if (folder != null && folder.key().equals(key)) {
+				folder.setDecoration(others);
+			}
+		}
 	}
 
 	@NonNull
@@ -373,6 +391,14 @@ final class FolderBrowser {
 		return outer(level).equals(Level.TOP);
 	}
 
+	/** Goes to a level somebody tapped: what it lists may be asked for. */
+	void visit(@NonNull Level to) {
+		if (others != null && others.isIn(to.key())) {
+			others.look(true);
+		}
+		go(to);
+	}
+
 	// Slides the next level in from the side it lies on; a level
 	// beside this one, or one shown while the list is not in view, just
 	// replaces it.
@@ -397,6 +423,9 @@ final class FolderBrowser {
 			to = library != null ? Level.root(library) : to;
 		}
 		level = to;
+		if (others != null) {
+			others.cancel();
+		}
 		if (folder != null && !folder.key().equals(to.key())) {
 			// The one way a source is let go: the examples' stay.
 			closeFolder();
@@ -509,7 +538,9 @@ final class FolderBrowser {
 				refresh();
 			}
 		});
-		made.setDecoration(projects.isLibrary(key) ? libraryRoot : null);
+		made.setDecoration(projects.isLibrary(key)
+				? libraryRoot
+				: others != null && others.isIn(key) ? others : null);
 		if (restored) {
 			made.again(at);
 		} else {
@@ -583,15 +614,20 @@ final class FolderBrowser {
 	}
 
 	private void show() {
-		path.show(path(level), this::go);
+		path.show(path(level), this::visit);
 		// Explore says Example, not the lock.
 		readOnly.setVisibility(listing.readOnly() &&
 				listing.bar() != Listing.Bar.SEARCH
 				? View.VISIBLE
 				: View.GONE);
 		subtitle.setText(listing.subtitle());
+		boolean hasLine = others != null && others.areIn(level);
+		// Where a line can come, its room is kept, so that the list does
+		// not move when it does.
 		((View) subtitle.getParent()).setVisibility(
-				listing.subtitle() == null ? View.GONE : View.VISIBLE);
+				listing.subtitle() != null
+						? View.VISIBLE
+						: hasLine ? View.INVISIBLE : View.GONE);
 		adapter(list).setQuery(finding ? search.query() : null);
 		// What is found has an order of its own, which is not chosen.
 		boolean chosen = host.choosesLook();
@@ -632,7 +668,7 @@ final class FolderBrowser {
 					@Override
 					public void onTap(@NonNull Item item) {
 						switch (item.tap()) {
-							case ENTER -> go(item.row().enters());
+							case ENTER -> visit(item.row().enters());
 							case MORE -> {
 								if (finding) {
 									search.more();
@@ -664,7 +700,7 @@ final class FolderBrowser {
 
 					@Override
 					public void onEnter(@NonNull Level level) {
-						go(level);
+						visit(level);
 					}
 
 					@Override

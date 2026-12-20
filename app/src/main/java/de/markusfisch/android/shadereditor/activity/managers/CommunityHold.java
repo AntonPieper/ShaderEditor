@@ -1,0 +1,67 @@
+package de.markusfisch.android.shadereditor.activity.managers;
+
+import android.content.res.AssetManager;
+import android.os.Handler;
+import android.os.Looper;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.lifecycle.ViewModel;
+
+import java.io.IOException;
+import java.net.URI;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+import de.markusfisch.android.shadereditor.community.Catalog;
+import de.markusfisch.android.shadereditor.community.Site;
+import de.markusfisch.android.shadereditor.navigation.Explore;
+import de.markusfisch.android.shadereditor.project.Projects;
+
+/**
+ * What of the shaders of other people outlives a rotation: the list, so
+ * that nothing in it moves, and the threads it is loaded on. Nothing is opened before something is asked for.
+ */
+public final class CommunityHold extends ViewModel {
+	private static final URI HOME = URI.create(
+			"https://antonpieper.github.io/shadereditor-community/");
+
+	// A request that hangs holds its thread until it times out.
+	private final ExecutorService threads = Executors.newCachedThreadPool();
+	// The names of the examples that come with the app, of every subject.
+	volatile Set<String> names = Set.of();
+	// The session of the examples, whose levels list the others too.
+	@Nullable
+	String examples;
+	private Catalog catalog;
+
+	@NonNull
+	Catalog catalog(@NonNull AssetManager assets,
+			@NonNull Projects projects) {
+		if (catalog == null) {
+			catalog = new Catalog(() -> {
+				Set<String> found = new HashSet<>();
+				try {
+					for (String subject : Explore.SUBJECTS) {
+						found.addAll(Arrays.asList(assets.list(
+								Projects.EXAMPLES + "/" + subject)));
+					}
+				} catch (IOException e) {
+					// The app has none.
+				}
+				names = found;
+				return new Catalog.Opened(new Site(HOME, projects.shelf(),
+						threads), projects.shelf());
+			}, threads, new Handler(Looper.getMainLooper())::post);
+		}
+		return catalog;
+	}
+
+	@Override
+	protected void onCleared() {
+		threads.shutdownNow();
+	}
+}

@@ -1,0 +1,127 @@
+package de.markusfisch.android.shadereditor.navigation;
+
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+
+import de.markusfisch.android.shadereditor.project.ProjectManifest;
+
+/**
+ * The shaders of other people among the examples of Explore, in one list.
+ * The site has both; an example stands in it once, and is the app's own.
+ */
+public final class Others {
+	/**
+	 * The key of the place they all lie in, each by what the site calls
+	 * it. No folder opened before has it, and no file name holds its
+	 * first character.
+	 */
+	public static final String PLACE = "\u0000other";
+	private static final String KEY = PLACE + " ";
+	private static final String EXAMPLE = "shadereditor/";
+	private static final String MAIN = "/" + ProjectManifest.MAIN;
+
+	private Others() {
+	}
+
+	/**
+	 * What the site calls the subject whose folder is at path, or null:
+	 * the folder's name in small letters, its words joined by dashes.
+	 */
+	public static String subject(String path) {
+		return path != null && Explore.SUBJECTS.contains(path)
+				? path.toLowerCase(Locale.ROOT).replace("&", "and")
+						.replace(' ', '-')
+				: null;
+	}
+
+	/** The key of the row of the shader the site knows by id. */
+	public static String key(String id) {
+		return KEY + id;
+	}
+
+	/** Where the shader the site knows by id is, wherever it is listed. */
+	public static Item.Place place(String id) {
+		return Item.Place.file(PLACE, id);
+	}
+
+	/** What the site calls the shader of the row with key, or null. */
+	public static String id(String key) {
+		return key != null && key.startsWith(KEY)
+				? key.substring(KEY.length())
+				: null;
+	}
+
+	/**
+	 * A shader of somebody else: a tile as an example is, saying by under
+	 * its name.
+	 *
+	 * @param pictured whether it has a picture to load
+	 * @param dim      whether it cannot be had now
+	 */
+	public static Row row(String id, String name, String by,
+			boolean pictured, boolean dim) {
+		return new Row(key(id), Row.Kind.SHADER, new Row.Picture(
+				Row.Picture.Icon.FILE, null, 0, pictured, true, dim,
+				Row.Picture.Spoken.SHADER, by, null), name, by, 0, null,
+				EnumSet.noneOf(Row.Mark.class),
+				EnumSet.noneOf(Row.Action.class));
+	}
+
+	/**
+	 * One list of examples and of the rows of the site, each shader once:
+	 * those standing in their order, the examples at their place there;
+	 * then the examples not among them; then what came in later, so that
+	 * nothing that stood moves.
+	 *
+	 * @param comes the names of all examples of the app: one the site has
+	 *              in another place than the app stands where the app has
+	 *              it
+	 */
+	public static List<Row> among(List<Row> examples, List<Row> standing,
+			List<Row> later, Set<String> comes) {
+		Map<String, Row> own = new LinkedHashMap<>();
+		for (Row row : examples) {
+			own.put(example(row.key()), row);
+		}
+		List<Row> among = new ArrayList<>();
+		for (Row row : standing) {
+			String name = exampleOf(id(row.key()));
+			Row mine = own.remove(name);
+			if (mine != null) {
+				among.add(mine);
+			} else if (!comes.contains(name)) {
+				among.add(row);
+			}
+		}
+		among.addAll(own.values());
+		for (Row row : later) {
+			if (!comes.contains(exampleOf(id(row.key())))) {
+				among.add(row);
+			}
+		}
+		return among;
+	}
+
+	// The name of the example the site knows by id, or "" for none.
+	private static String exampleOf(String id) {
+		return id.startsWith(EXAMPLE) ? id.substring(EXAMPLE.length()) : "";
+	}
+
+	/** The name of the example whose file that runs is at path, or null. */
+	public static String example(String path) {
+		if (!path.endsWith(MAIN)) {
+			return null;
+		}
+		String folder = path.substring(0, path.length() - MAIN.length());
+		int slash = folder.indexOf('/');
+		return slash > 0 && slash == folder.lastIndexOf('/') &&
+				Explore.SUBJECTS.contains(folder.substring(0, slash))
+				? folder.substring(slash + 1)
+				: null;
+	}
+}

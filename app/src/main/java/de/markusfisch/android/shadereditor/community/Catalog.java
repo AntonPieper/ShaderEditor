@@ -126,6 +126,11 @@ public final class Catalog {
 						: Set.of());
 	}
 
+	/** Whether there is any shader of the site to show. */
+	public boolean isKnown() {
+		return all != null && !all.byId().isEmpty();
+	}
+
 	/** The shader the site knows by id, or null. */
 	public Index.Shader find(String id) {
 		Index.Shader shader = stands != null ? stands.byId().get(id) : null;
