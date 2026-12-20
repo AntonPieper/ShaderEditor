@@ -34,6 +34,28 @@ public record Item(String heading, int count, boolean ordered, Row row,
 				tap, link);
 	}
 
+	/**
+	 * The position of the selected row to show, or -1: the file in the
+	 * editor, else a folder that holds it. A folder tile of Explore's
+	 * subjects stands before the file's row in the list, and the file
+	 * is where the person was.
+	 */
+	public static int selectedAt(List<Item> items) {
+		int folder = -1;
+		for (int i = 0; i < items.size(); ++i) {
+			Item item = items.get(i);
+			if (!item.selected()) {
+				continue;
+			} else if (item.row() == null ||
+					item.row().kind() != Row.Kind.FOLDER) {
+				return i;
+			} else if (folder < 0) {
+				folder = i;
+			}
+		}
+		return folder;
+	}
+
 	/** A file as the drawer finds it: the level listing it and its key. */
 	public record Place(Level level, String key) {
 		/**
