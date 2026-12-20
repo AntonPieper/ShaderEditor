@@ -86,7 +86,9 @@ final class MonoLineLayout implements LineLayout {
 				appearance.textColor, appearance.tabWidth, marks, from, to,
 				(start, end, column, color) -> {
 					paint.setColor(color);
-					if (glyphed) {
+					// A long line may hold any character, and the glyphs
+					// are those of printable ASCII.
+					if (glyphed && Columns.isSimple(text, start, end)) {
 						((MonoGlyphs) glyphs).draw(canvas, text, start, end,
 								column * charWidth, y, charWidth, paint);
 					} else {

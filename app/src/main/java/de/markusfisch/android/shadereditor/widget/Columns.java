@@ -9,7 +9,12 @@ final class Columns {
 	}
 
 	static boolean isSimple(String line) {
-		for (int i = 0, n = line.length(); i < n; ++i) {
+		return isSimple(line, 0, line.length());
+	}
+
+	// Whether there is nothing but printable ASCII and tabs from start to end.
+	static boolean isSimple(String line, int start, int end) {
+		for (int i = start; i < end; ++i) {
 			char c = line.charAt(i);
 			if ((c < 0x20 && c != '\t') || c > 0x7e) {
 				return false;

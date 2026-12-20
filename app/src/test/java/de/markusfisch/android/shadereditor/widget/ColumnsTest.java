@@ -89,6 +89,10 @@ public class ColumnsTest {
 		assertTrue(Columns.isSimple("\tvec4 c = vec4(1.); // ~"));
 		assertFalse(Columns.isSimple("// café"));
 		assertFalse(Columns.isSimple("a\u0001"));
+		String mixed = "a = 1; // \u041f\u0440 b";
+		assertTrue(Columns.isSimple(mixed, 0, 10));
+		assertFalse(Columns.isSimple(mixed, 0, 11));
+		assertTrue(Columns.isSimple(mixed, 12, mixed.length()));
 	}
 
 	@Test

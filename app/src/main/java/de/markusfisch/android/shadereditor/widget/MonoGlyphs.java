@@ -53,7 +53,7 @@ final class MonoGlyphs {
 		return new MonoGlyphs(font, ids);
 	}
 
-	// One character per column.
+	// One character per column, each of them printable ASCII.
 	void draw(Canvas canvas, String text, int start, int end, float x,
 			float y, float charWidth, Paint paint) {
 		int count = end - start;
