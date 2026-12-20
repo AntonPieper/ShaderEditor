@@ -30,9 +30,10 @@ import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
  * What the pages of Add uniform/texture that list files of the folder
  * share: the file edited, and the files beside and below it, then
  * beside and below its folder's parent and so on to the root, each
- * once, found with a bound, off the main thread. What is known of a file is read only when its row is on screen, on {@link
- * #reader}. Created in a view, closed with it; every callback is on
- * the main thread and only while it is open.
+ * once, found with a bound, off the main thread. What is known of a
+ * file is read only when its row is on screen, on {@link #reader}.
+ * Created in a view, closed with it; every callback is on the main
+ * thread and only while it is open.
  */
 final class FolderInputs {
 	/** As Go to file: more names fill a small heap. */
