@@ -364,9 +364,8 @@ public final class Site {
 	private Index.Shader current(String id, Flight abort) throws Failure {
 		try {
 			String moves = asked("moved-ids.json", abort);
-			String now = moves == null
-					? id
-					: Index.movedIds(moves).getOrDefault(id, id);
+			String to = moves == null ? null : Index.movedIds(moves).get(id);
+			String now = to == null ? id : to;
 			int slash = now.indexOf('/');
 			if (slash < 0) {
 				return null;
