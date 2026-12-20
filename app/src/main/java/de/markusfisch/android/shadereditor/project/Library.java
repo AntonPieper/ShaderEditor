@@ -4,6 +4,8 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -532,11 +534,15 @@ public final class Library {
 	/**
 	 * Where Save a copy puts the files of a read-only folder: entry in its
 	 * root becomes a root file named as a new shader is ("Tilt 2.frag"
-	 * when "Tilt.frag" is taken); entry in a folder takes that whole folder
-	 * along under an unused name ("Ink 2/main.frag"). The other files keep
-	 * their paths, so that a shared lib/ or textures/ is reached as before;
-	 * one the library has already is used as it is and left out, never
-	 * written over. Null when the root cannot be listed.
+	 * when "Tilt.frag" is taken). A main.frag in a folder takes that folder
+	 * along, wherever it lies, under its own name unless that is taken
+	 * ("Wallpapers/Ink/main.frag" becomes "Ink/main.frag", then "Ink
+	 * 2/main.frag"); when nothing else of that folder is copied it
+	 * becomes one file ("Horizon.frag"). Any other entry in a folder takes
+	 * the first folder of its path along. The other files keep their
+	 * paths, so that a shared lib/ or textures/ is reached as before; one
+	 * the library has already is used as it is and left out, never written
+	 * over. Null when the root cannot be listed.
 	 */
 	Map<ProjectPath, ProjectPath> places(ProjectPath entry,
 			Collection<ProjectPath> paths) {
@@ -552,18 +558,34 @@ public final class Library {
 		Naming naming = new Naming(names);
 		String path = entry.toString();
 		int slash = path.indexOf('/');
-		String folder = slash > 0 ? path.substring(0, slash + 1) : null;
-		String renamed = folder != null
-				? naming.unused(folder.substring(0, slash), "") + "/"
+		boolean main = slash > 0 && entry.getFileName().equals(
+				ProjectManifest.MAIN.toString());
+		// The folder that is taken along, with its slash, and its own name.
+		String folder = main
+				? path.substring(0, path.lastIndexOf('/') + 1)
+				: slash > 0 ? path.substring(0, slash + 1) : null;
+		String own = folder != null
+				? folder.substring(folder.lastIndexOf('/', folder.length() - 2)
+				+ 1, folder.length() - 1)
+				: null;
+		// A shader of one file in its folder is one file in the library.
+		boolean alone = main;
+		for (ProjectPath copied : paths) {
+			alone = alone && (copied.equals(entry) ||
+					!copied.toString().startsWith(folder));
+		}
+		String renamed = folder != null && !alone
+				? naming.unused(own, "") + "/"
 				: null;
 		Map<ProjectPath, ProjectPath> places = new LinkedHashMap<>();
 		for (ProjectPath copied : paths) {
 			String at = copied.toString();
 			ProjectParseResult<ProjectPath> place;
-			if (copied.equals(entry) && folder == null) {
+			if (copied.equals(entry) && (folder == null || alone)) {
 				place = ProjectPath.parse(naming.unused(Naming.stem(
-						entry.getFileName(), "Untitled"), ShaderLanguage.PASS));
-			} else if (folder != null && at.startsWith(folder)) {
+						alone ? own : entry.getFileName(),
+						"Untitled"), ShaderLanguage.PASS));
+			} else if (renamed != null && at.startsWith(folder)) {
 				place = ProjectPath.parse(renamed + at.substring(folder.length()));
 			} else if (files.head(copied, 1) != null ||
 					files.list(copied) != null) {
@@ -609,9 +631,70 @@ public final class Library {
 		private final List<ProjectPath> kept =
 				Collections.synchronizedList(new ArrayList<>());
 
+		// What the copied files moved by, as one move: a folder, or the one
+		// file; null when none moved.
+		private final Journal.Move move;
+
 		private Copy(ProjectStore files, Map<ProjectPath, ProjectPath> places) {
 			this.files = files;
 			this.places = places;
+			Journal.Move found = null;
+			for (Map.Entry<ProjectPath, ProjectPath> place :
+					places.entrySet()) {
+				if (!place.getKey().equals(place.getValue())) {
+					found = moved(place.getKey(), place.getValue());
+					break;
+				}
+			}
+			move = found;
+		}
+
+		// A file moved with its folder keeps its name there; a file alone,
+		// as Horizon/main.frag to Horizon.frag, was moved alone.
+		private static Journal.Move moved(ProjectPath from, ProjectPath to) {
+			String[] was = from.toString().split("/");
+			String[] now = to.toString().split("/");
+			int n = was.length;
+			int m = now.length;
+			while (n > 1 && m > 1 && was[n - 1].equals(now[m - 1])) {
+				--n;
+				--m;
+			}
+			ProjectPath folder = ProjectPath.parse(String.join("/",
+					Arrays.copyOf(was, n))).value();
+			ProjectPath target = ProjectPath.parse(String.join("/",
+					Arrays.copyOf(now, m))).value();
+			return new Journal.Move(folder, target);
+		}
+
+		// The lines of a copied text that name another file, so that they
+		// still do from its place, as a move of the file writes them.
+		private byte[] retargeted(ProjectPath path, byte[] bytes) {
+			if (move == null ||
+					FileKind.hint(path.getFileName(), null) == FileKind.PICTURE) {
+				return bytes;
+			}
+			String text;
+			try {
+				text = StandardCharsets.UTF_8.newDecoder().decode(
+						ByteBuffer.wrap(bytes)).toString();
+			} catch (CharacterCodingException e) {
+				return bytes;
+			}
+			String[] lines = text.split("\n", -1);
+			boolean changed = false;
+			for (int i = 0; i < lines.length; ++i) {
+				HostCompletion.Choice choice = HostCompletion.retarget(
+						lines[i], path, move.from(), move.to());
+				if (choice != null) {
+					lines[i] = lines[i].substring(0, choice.start()) +
+							choice.text() + lines[i].substring(choice.end());
+					changed = true;
+				}
+			}
+			return changed
+					? String.join("\n", lines).getBytes(StandardCharsets.UTF_8)
+					: bytes;
 		}
 
 		@Override
@@ -624,7 +707,8 @@ public final class Library {
 				String expectedRevision) {
 			ProjectPath place = places.get(path);
 			if (place != null) {
-				Change change = files.write(place, bytes, null);
+				Change change = files.write(place,
+						retargeted(path, bytes), null);
 				if (change instanceof Done) {
 					copied.add(path);
 				}

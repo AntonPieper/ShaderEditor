@@ -375,6 +375,12 @@ public final class Projects {
 		return key != null && key.equals(libraryId);
 	}
 
+	// Whether key is the session of the examples, which are assets of the
+	// app: what they hold never changes while it runs. On main.
+	public boolean isExamples(String key) {
+		return key != null && key.equals(examplesId);
+	}
+
 	// Null while isLibrary() is false for every key.
 	public String libraryKey() {
 		return libraryId;

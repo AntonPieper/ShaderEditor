@@ -28,4 +28,14 @@ public class ShaderRenderPipelineTest {
 		assertTrue(clamp > limited);
 		assertTrue(clamp < shader.indexOf("c.rgb /= 1.0 + limit"));
 	}
+
+	// A thumbnail shows the middle part of the picture (ThumbnailCut); the
+	// shader maps the surface onto it, and nothing else draws with a cut.
+	@Test
+	public void theInternalShaderSamplesOnlyTheCutOfTheFrame() {
+		String shader = ShaderRenderPipeline.SURFACE_FRAGMENT_SHADER;
+		assertTrue(shader.contains("uniform vec4 cut;"));
+		assertTrue(shader.contains(
+				"cut.xy + gl_FragCoord.xy / resolution.xy * cut.zw"));
+	}
 }
