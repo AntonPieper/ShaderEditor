@@ -300,6 +300,7 @@ public class ShaderView extends GLSurfaceView {
 	@Override
 	public void setRenderMode(int renderMode) {
 		requestedRenderMode = renderMode;
+		engine.setStands(renderMode == GLSurfaceView.RENDERMODE_WHEN_DIRTY);
 		applyRenderMode();
 	}
 
