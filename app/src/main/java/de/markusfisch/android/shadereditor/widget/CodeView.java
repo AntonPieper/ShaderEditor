@@ -61,6 +61,7 @@ import androidx.core.view.SoftwareKeyboardControllerCompat;
 import androidx.core.view.ViewConfigurationCompat;
 import androidx.core.view.WindowInsetsCompat;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -82,6 +83,7 @@ import de.markusfisch.android.shadereditor.editor.Search;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.editor.TextInput;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.resource.Resources;
 
 // Shows a Document: the lines on screen in the colours of its LineStyles, their
 // numbers in a gutter that stays when the text scrolls sideways, the marks of
@@ -282,6 +284,7 @@ public class CodeView extends View {
 			invalidate();
 		}
 	};
+	private String newShader;
 	private final Runnable blink = this::blink;
 	private final Runnable edgeScroll = this::edgeScroll;
 	private final Runnable hideCaretHandle = () -> {
@@ -572,6 +575,7 @@ public class CodeView extends View {
 		commands.setTabWidth(appearance.tabWidth);
 		commands.setIndentation(styles.syntax().indentation());
 		keys = new KeyCommands(document, commands, clipboard);
+		keys.setTemplate(this::newShaderTemplate);
 		deadChar = 0;
 		composingStart = composingEnd = -1;
 		touched = null;
@@ -1773,6 +1777,21 @@ public class CodeView extends View {
 		}
 	}
 
+	// Whether text is a shader that takes the place of the untouched
+	// template when it is pasted.
+	boolean replacesTemplate(CharSequence text) {
+		return keys != null && keys.replacesTemplate(Text.of(text));
+	}
+
+	// For a text the keyboard commits from its clipboard.
+	void paste(CharSequence text) {
+		if (keys != null) {
+			action("command", "paste");
+			keys.paste(Text.of(text));
+			bringCaretIntoView();
+		}
+	}
+
 	// For a Tab key on the screen.
 	public void tab() {
 		if (keys != null) {
@@ -2245,6 +2264,19 @@ public class CodeView extends View {
 		} catch (RuntimeException e) {
 			return null;
 		}
+	}
+
+	// The text of a new shader; null if it cannot be read.
+	private String newShaderTemplate() {
+		if (newShader == null) {
+			try {
+				newShader = Resources.loadRawResource(getContext(),
+						R.raw.new_shader);
+			} catch (IOException e) {
+				return null;
+			}
+		}
+		return newShader;
 	}
 
 	private void restartInput() {

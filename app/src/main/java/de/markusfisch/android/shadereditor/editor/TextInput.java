@@ -137,7 +137,8 @@ public final class TextInput {
 		if (!begin()) {
 			return false;
 		}
-		Text committed = Text.of(text != null ? text : "");
+		Text committed = KeyCommands.withoutMark(
+				Text.of(text != null ? text : ""));
 		if (replace(committed, position, composingStart > -1 ||
 				committed.lineCount() == 1 || committed.length() == 1) > -1) {
 			composingStart = composingEnd = -1;
