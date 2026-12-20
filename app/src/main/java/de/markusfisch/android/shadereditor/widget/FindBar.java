@@ -34,6 +34,7 @@ import java.util.concurrent.TimeUnit;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Search;
+import de.markusfisch.android.shadereditor.editor.SearchStart;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 
@@ -113,8 +114,9 @@ public class FindBar extends LinearLayout {
 	@Nullable
 	private View toolbar;
 	// Where a query looks for its first match from: the caret when Find
-	// opened, then the match shown, so that typing narrows from there.
-	private int origin;
+	// opened, then where Next, Previous or a tap went. Typing does not move
+	// it, so a query shows the same match whatever was typed before it.
+	private final SearchStart origin = new SearchStart();
 	private int revision;
 	// Counts the counts started; a result of an older one is dropped.
 	private int counts;
@@ -355,7 +357,7 @@ public class FindBar extends LinearLayout {
 		code.setOnDocumentShown(this::documentShown);
 		listen(code.getDocument());
 		Document.Selection selection = document.selection();
-		origin = selection.start();
+		origin.begin(selection.start());
 		String selected = selection.isEmpty() ||
 				selection.end() - selection.start() > MAX_SELECTED
 				? null
@@ -366,10 +368,11 @@ public class FindBar extends LinearLayout {
 		if (again) {
 			// The caret stays, be it on a match or not.
 			Search.Query query = query();
-			boolean current = Search.isMatch(document.text(), query, origin,
+			int at = origin.at();
+			boolean current = Search.isMatch(document.text(), query, at,
 					selection.end());
 			set(new State(true, replacing, query, null,
-					current ? origin : -1));
+					current ? at : -1));
 			count();
 			if (current) {
 				code.showFound();
@@ -528,7 +531,7 @@ public class FindBar extends LinearLayout {
 			return;
 		}
 		Search.Query query = query();
-		int at = Search.next(document.text(), query, origin, MAIN_LINES);
+		int at = Search.next(document.text(), query, origin.at(), MAIN_LINES);
 		if (at >= 0) {
 			select(at, query);
 		}
@@ -561,7 +564,7 @@ public class FindBar extends LinearLayout {
 		}
 		int current = state.current();
 		if (current == Search.UNKNOWN) {
-			current = following(matches, origin);
+			current = following(matches, origin.at());
 			if (current >= 0) {
 				select(current, matches.query());
 			}
@@ -607,7 +610,7 @@ public class FindBar extends LinearLayout {
 			return;
 		}
 		select(at, query);
-		origin = at;
+		origin.begin(at);
 		set(state.with(state.matches(), at));
 		sayStep = matches == null || matches.text() != text;
 		String spoken = sayStep ? null : spoken();
@@ -680,7 +683,7 @@ public class FindBar extends LinearLayout {
 		if (document == null || code == null) {
 			return;
 		}
-		origin = at;
+		origin.shows(at, at + query.text().length());
 		document.select(at, at + query.text().length());
 		code.showFound();
 	}
@@ -692,9 +695,9 @@ public class FindBar extends LinearLayout {
 			return;
 		}
 		Document.Selection selection = document.selection();
-		origin = selection.start();
-		int current = Search.isMatch(document.text(), state.query(), origin,
-				selection.end()) ? origin : -1;
+		origin.selected(selection.start(), selection.end());
+		int current = Search.isMatch(document.text(), state.query(),
+				selection.start(), selection.end()) ? selection.start() : -1;
 		if (document.revision() != revision) {
 			revision = document.revision();
 			// The count shown stays until the new one replaces it.
@@ -712,7 +715,7 @@ public class FindBar extends LinearLayout {
 			return;
 		}
 		listen(code.getDocument());
-		origin = document.selection().start();
+		origin.begin(document.selection().start());
 		set(state.with(null, -1));
 		count();
 	}
