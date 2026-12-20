@@ -220,6 +220,11 @@ public class AttachInputTest {
 						"noise\n// the sampler\nuniform sampler2D a;",
 				attach("#pragma se input \"n.png\" wrap=repeat // the noise\n" +
 						"// the sampler\nuniform sampler2D a;", "a"));
+		assertEquals("#pragma se input \"paper.png\" wrap=repeat " +
+						"/* frame=x */ min=linear\nuniform sampler2D a;",
+				attach("#pragma se input \"b.frag\" wrap=repeat " +
+						"/* frame=x */ frame=previous min=linear\n" +
+						"uniform sampler2D a;", "a"));
 		assertEquals("#pragma se input \"paper.png\"\n/* x\n */\n" +
 						"uniform sampler2D a;",
 				attach("#pragma se input \"n.png\"\n/* x\n */\n" +

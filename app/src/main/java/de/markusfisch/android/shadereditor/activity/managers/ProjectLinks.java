@@ -328,10 +328,10 @@ final class ProjectLinks implements FileLinks {
 		if (named.kind() == HostCompletion.Kind.INPUT && document != null &&
 				canAttachInput()) {
 			// Off the main thread: it reads the whole text.
-			String text = document.text().toString();
+			Text text = document.text();
 			int asked = generation;
 			listings.execute(() -> {
-				String sampler = AttachInput.annotated(text, line);
+				String sampler = AttachInput.annotated(text.toString(), line);
 				handler.post(() -> {
 					if (sampler != null && asked == generation &&
 							named.equals(pointed) && line == pointedLine) {

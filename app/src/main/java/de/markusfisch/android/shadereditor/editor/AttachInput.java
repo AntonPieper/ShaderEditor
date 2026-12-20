@@ -29,6 +29,7 @@ public final class AttachInput {
 			"[^\\n]*\\s*)?" + INPUT + "[ \\t]+(\"[^\"\\n]*\")([^\\n]*)\\s*" +
 			"uniform\\s+(?:(?:lowp|mediump|highp)\\s+)?" +
 			"(?:sampler2D|samplerCube)\\s+(\\w+)\\s*;");
+	private static final Pattern FRAME = Pattern.compile("\\sframe=\\S*");
 
 	/** Replace start to end by text; declaration is where it then starts. */
 	public record Edit(int start, int end, String text, int declaration) {
@@ -64,7 +65,7 @@ public final class AttachInput {
 		}
 		Matcher old = annotation(text, m -> sampler.equals(m.group(4)));
 		if (old != null) {
-			return replace(old, spot, lines[0]);
+			return replace(text, old, spot, lines[0]);
 		}
 		int eol = text.indexOf('\n', spot.start());
 		String lineEnd = eol > 0 && text.charAt(eol - 1) == '\r'
@@ -129,18 +130,23 @@ public final class AttachInput {
 	// The edit that puts the path of directive in place of that of
 	// old, and its frame in place of the one old has: what else the
 	// line says stays as written.
-	private static Edit replace(Matcher old, Spot spot, String directive) {
+	private static Edit replace(String text, Matcher old, Spot spot,
+			String directive) {
 		Matcher path = Pattern.compile("\"[^\"\n]*\"").matcher(directive);
 		if (!path.find()) {
 			return null;
 		}
-		Matcher frame = Pattern.compile("\\sframe=\\S*")
-				.matcher(directive.substring(path.end()));
-		String line = path.group() + old.group(3).stripTrailing()
-				.replaceAll("\\s+frame=\\S*", "") +
-				(frame.find() ? frame.group() : "");
-		int end = old.end(3) - (old.group(3).length() -
-				old.group(3).stripTrailing().length());
+		// The match is of the code, where a comment is blank.
+		int options = old.start(3);
+		int end = options + old.group(3).stripTrailing().length();
+		Matcher had = FRAME.matcher(old.group(3));
+		String kept = had.find()
+				? text.substring(options, options + had.start()) +
+						text.substring(options + had.end(), end)
+				: text.substring(options, end);
+		Matcher frame = FRAME.matcher(directive);
+		String line = path.group() + kept +
+				(frame.find(path.end()) ? frame.group() : "");
 		return new Edit(old.start(2), end, line,
 				spot.start() + line.length() - (end - old.start(2)));
 	}
