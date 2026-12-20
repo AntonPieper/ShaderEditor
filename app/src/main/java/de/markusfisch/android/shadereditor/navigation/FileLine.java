@@ -1,5 +1,7 @@
 package de.markusfisch.android.shadereditor.navigation;
 
+import java.util.List;
+
 /**
  * The toolbar's second line for a file of a folder: the file that runs
  * when that is another one, which says where the file sits in the
@@ -29,25 +31,38 @@ public final class FileLine {
 	}
 
 	/**
-	 * The name of the shader of Explore whose folder the file at path is
-	 * in, or null where the shader is that one file, or the file is one
-	 * that shaders share.
+	 * The line for a file of a shader of Explore: where it lies, with the
+	 * name one reads there, and who made it; after it what is left where
+	 * there is no room for all. Who made it goes first, as its tile says
+	 * that; then that it is in Explore; the name stays.
 	 *
-	 * @param made what Community knows the shader by, "author/path", or
-	 *             null for an example, which lies in the folder of its
-	 *             subject
+	 * @param explore what Explore is called
+	 * @param path    the path of the file
+	 * @param name    what somebody else's shader is called, or null for an
+	 *                example, which is called by its folder
+	 * @param by      who made somebody else's, as its tile says it
 	 */
-	public static String shader(String path, String made) {
-		int subject = path.indexOf('/');
-		int end = path.indexOf('/', subject + 1);
-		String folder = made != null
-				? made.substring(made.indexOf('/') + 1)
-				: end > 0 && Explore.SUBJECTS.contains(
-						path.substring(0, subject))
-				? path.substring(0, end)
-				: null;
-		return folder != null && path.startsWith(folder + "/")
-				? folder.substring(folder.lastIndexOf('/') + 1)
-				: null;
+	public static List<String> inExplore(String explore, String path,
+			String name, String by) {
+		String called = name != null ? name : example(path);
+		if (called == null) {
+			return List.of(PathText.join(explore));
+		}
+		String whole = PathText.join(explore, called);
+		return name != null
+				? List.of(whole + " \u00b7 " + by, whole,
+						PathText.join(called))
+				: List.of(whole, PathText.join(called));
+	}
+
+	// An example lies in the folder of its subject; another file, such as
+	// one they share, is called by the folder it lies in.
+	private static String example(String path) {
+		String[] names = path.split("/");
+		return names.length < 2
+				? null
+				: names.length > 2 && Explore.SUBJECTS.contains(names[0])
+				? names[1]
+				: names[names.length - 2];
 	}
 }

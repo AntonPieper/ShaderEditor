@@ -1854,7 +1854,7 @@ public final class LibraryScreen implements ShaderScreen {
 					open instanceof NothingOpen none &&
 							none.state() == OpenState.MOVING
 							? activity.getString(R.string.library_moving)
-							: null, false);
+							: null, List.of(), false);
 			return;
 		}
 		// Where the shaders are files, one of the database was not moved.
@@ -1863,6 +1863,7 @@ public final class LibraryScreen implements ShaderScreen {
 				? activity.getString(R.string.library_not_moved_line)
 				: open.getSubtitle();
 		uiManager.setToolbarTitle(open.getTitle(), subtitle,
+				open.getShorterSubtitles(),
 				open.isModified());
 	}
 

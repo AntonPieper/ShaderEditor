@@ -424,13 +424,14 @@ public class UIManager implements PassesSheet.Line {
 	 * before it, and the name's start never moves.
 	 */
 	public void setToolbarTitle(@Nullable CharSequence title,
-			@Nullable CharSequence subtitle, boolean unsaved) {
+			@Nullable CharSequence subtitle,
+			@NonNull List<String> shorterSubtitles, boolean unsaved) {
 		if (title == null) {
 			title = "";
 		}
 		List<Object> shown = Arrays.asList(title.toString(),
-				subtitle != null ? subtitle.toString() : null, unsaved,
-				titleIsFileName);
+				subtitle != null ? subtitle.toString() : null,
+				shorterSubtitles, unsaved, titleIsFileName);
 		if (shown.equals(shownTitle)) {
 			return;
 		}
@@ -439,7 +440,7 @@ public class UIManager implements PassesSheet.Line {
 			secondLine.setFrameRate(null);
 		}
 		this.title = title;
-		secondLine.setOwn(subtitle);
+		secondLine.setOwn(subtitle, shorterSubtitles);
 		showFrameRate();
 		// The name never moves: the dot is an end drawable, after it.
 		if (titleIsFileName) {
@@ -607,7 +608,8 @@ public class UIManager implements PassesSheet.Line {
 	}
 
 	private void showSubtitle() {
-		CharSequence line = secondLine.shown(SystemClock.uptimeMillis());
+		CharSequence line = secondLine.shown(SystemClock.uptimeMillis(),
+				this::fitsSecondLine);
 		if (!TextUtils.equals(line, subtitleView.getText())) {
 			subtitleView.setText(line);
 		}
@@ -617,31 +619,37 @@ public class UIManager implements PassesSheet.Line {
 		showStepArrow(line);
 	}
 
+	// Whether the controls leave the room for line, and for the arrow
+	// where there is one, with every digit as a wide one.
+	private boolean fitsSecondLine(@NonNull CharSequence line) {
+		int end = toolbar.getWidth();
+		for (View control : new View[]{quality,
+				toolbar.findViewById(R.id.show_errors),
+				toolbar.findViewById(R.id.run_code),
+				toolbar.findViewById(R.id.toggle_code),
+				toolbar.findViewById(R.id.menu_btn)}) {
+			if (control.getVisibility() == View.VISIBLE &&
+					control.getLeft() > 0) {
+				end = Math.min(end, control.getLeft());
+			}
+		}
+		float arrow = stepping != null && stepping.canStep()
+				? (STEP_ARROW_DP + STEP_ARROW_GAP_DP + 4) *
+						activity.getResources().getDisplayMetrics().density
+				: 0;
+		return subtitleView.getPaint().measureText(
+				line.toString().replaceAll("\\d", "8")) + arrow <=
+				end - titleColumn.getLeft();
+	}
+
 	// The small arrow after the second line takes only room that is free:
 	// where the line would be cut for it, it is not drawn, and the name
 	// opens the row all the same. The line is measured with every digit as
 	// a wide one, so that the rate changing never makes it come and go.
 	private void showStepArrow(@Nullable CharSequence line) {
 		float density = activity.getResources().getDisplayMetrics().density;
-		boolean fits = false;
-		if (stepping != null && stepping.canStep() &&
-				!TextUtils.isEmpty(line)) {
-			int end = toolbar.getWidth();
-			for (View control : new View[]{quality,
-					toolbar.findViewById(R.id.show_errors),
-					toolbar.findViewById(R.id.run_code),
-					toolbar.findViewById(R.id.toggle_code),
-					toolbar.findViewById(R.id.menu_btn)}) {
-				if (control.getVisibility() == View.VISIBLE &&
-						control.getLeft() > 0) {
-					end = Math.min(end, control.getLeft());
-				}
-			}
-			fits = subtitleView.getPaint().measureText(
-					line.toString().replaceAll("\\d", "8")) +
-					(STEP_ARROW_DP + STEP_ARROW_GAP_DP + 4) * density <=
-					end - titleColumn.getLeft();
-		}
+		boolean fits = stepping != null && stepping.canStep() &&
+				!TextUtils.isEmpty(line) && fitsSecondLine(line);
 		boolean open = fits && stepping != null && stepping.isOpen();
 		int shown = !fits ? 0 : open ? 2 : 1;
 		subtitleView.setClickable(fits);
