@@ -45,8 +45,8 @@ public class PreviewsTest {
 		// Of no stored text asked for, any capture does; one that came
 		// with the app never does.
 		assertTrue(new Previews.Picture(png, "sha256:a").shows(null));
-		assertFalse(new Previews.Picture(png, Previews.BUNDLED).shows(null));
-		assertFalse(new Previews.Picture(png, Previews.BUNDLED)
+		assertFalse(new Previews.Picture(png, Previews.NOT_CAPTURED).shows(null));
+		assertFalse(new Previews.Picture(png, Previews.NOT_CAPTURED)
 				.shows("sha256:a"));
 	}
 

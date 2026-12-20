@@ -62,7 +62,7 @@ final class ExamplePictures {
 							? previews.get(path)
 							: null;
 					if (path == null || (stored != null && Previews
-							.BUNDLED.equals(stored.revision()))) {
+							.NOT_CAPTURED.equals(stored.revision()))) {
 						continue;
 					}
 					byte[] picture = read(app, sample.thumbId());
@@ -80,7 +80,7 @@ final class ExamplePictures {
 					// Marked as bundled: a capture of the example as it
 					// runs here replaces it.
 					projects.setPreview(key, picture.getKey(),
-							Previews.BUNDLED, picture.getValue(),
+							Previews.NOT_CAPTURED, picture.getValue(),
 							problem -> {
 								if (--left[0] == 0) {
 									main.post(kept);

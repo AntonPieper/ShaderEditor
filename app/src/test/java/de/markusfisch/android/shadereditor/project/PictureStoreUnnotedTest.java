@@ -27,7 +27,7 @@ public class PictureStoreUnnotedTest {
 		ProjectSessions sessions = new ProjectSessions(temp.newFolder());
 		String id = sessions.open(new ProjectSessions.Locator(ProjectSessions.Kind.EXAMPLES, "examples"));
 		PictureStore store = Previews.store(sessions.folder(id));
-		assertNull(Previews.put(store, path("a.frag"), Previews.BUNDLED, new byte[]{1}));
+		assertNull(Previews.put(store, path("a.frag"), Previews.NOT_CAPTURED, new byte[]{1}));
 		assertNull(Previews.put(store, path("a.frag"), "capture", new byte[]{2}));
 		assertArrayEquals(new byte[]{2}, Previews.of(store).get(path("a.frag")).png());
 	}

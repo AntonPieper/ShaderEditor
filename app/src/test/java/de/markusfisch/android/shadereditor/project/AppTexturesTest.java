@@ -245,4 +245,41 @@ public class AppTexturesTest {
 				folder, BARE);
 		assertTrue(brought.text().contains("textures/noise 2.png"));
 	}
+
+	private static de.markusfisch.android.shadereditor.database.DataRecords
+			.TextureInfo texture(long id, String name) {
+		return new de.markusfisch.android.shadereditor.database.DataRecords
+				.TextureInfo(id, name, 1, 1, null);
+	}
+
+	@Test
+	public void aTextureWhoseCopyTheFolderListsIsLeftOutUntilTheCopyGoes() {
+		Folder folder = new Folder().put("textures/noise.png", NOISE)
+				.put("textures/other.png", OTHER);
+		List<ProjectPath> pictures = new ArrayList<>(folder.files.keySet());
+		var textures = List.of(texture(1, "noise"), texture(2, "other"),
+				texture(3, "fresh"));
+		AppTextures.Images stored = id ->
+				id == 1 ? NOISE : id == 2 ? NOISE : null;
+
+		// noise has its copy; other has the name but other bytes; fresh
+		// was never moved.
+		assertEquals(List.of(2L, 3L), ids(AppTextures.uncopied(textures,
+				pictures, folder, stored)));
+		// The copy renamed: the app's one is the way to get it again.
+		folder.files.remove(ProjectPath.parse("textures/noise.png").value());
+		folder.put("textures/renamed.png", NOISE);
+		assertEquals(List.of(1L, 2L, 3L), ids(AppTextures.uncopied(textures,
+				new ArrayList<>(folder.files.keySet()), folder, stored)));
+	}
+
+	private static List<Long> ids(
+			List<de.markusfisch.android.shadereditor.database.DataRecords
+					.TextureInfo> textures) {
+		List<Long> ids = new ArrayList<>();
+		for (var texture : textures) {
+			ids.add(texture.id());
+		}
+		return ids;
+	}
 }

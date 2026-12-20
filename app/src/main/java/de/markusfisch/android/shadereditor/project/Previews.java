@@ -28,13 +28,17 @@ public final class Previews implements PictureStore.Follower {
 	public record Picture(byte[] png, String revision) {
 		/** Whether it shows the text stored as stored, or any (null). */
 		public boolean shows(String stored) {
-			return !BUNDLED.equals(revision) &&
+			return !NOT_CAPTURED.equals(revision) &&
 					(stored == null || stored.equals(revision));
 		}
 	}
 
-	/** The revision of a picture that came with the app, not a capture. */
-	public static final String BUNDLED = "bundled";
+	/**
+	 * The revision of a picture not captured of this text here: one that
+	 * came with the app or from the old app's database. It is shown
+	 * until the shader has run once, then replaced.
+	 */
+	public static final String NOT_CAPTURED = "bundled";
 
 	private static final int MAGIC = 0x53455032;
 	private static final String SUFFIX = ".preview";
