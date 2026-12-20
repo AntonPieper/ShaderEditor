@@ -1081,6 +1081,7 @@ public final class LibraryScreen implements ShaderScreen {
 			tuningCode.setCover(0);
 		}
 		tuningCode = code;
+		uiManager.setTuning(code != null);
 		if (code != null) {
 			code.setOnTap(this::tapTuningCode);
 			code.setCover(tuningBar.getHeight());
@@ -1415,6 +1416,8 @@ public final class LibraryScreen implements ShaderScreen {
 						drawer.setLibrary(key);
 						looks.onLibrary();
 						files.onLibrary();
+						// The second line says the folder alone for a file of it.
+						showOpenTitle();
 						// A screen made again ran its file before the library was known: its
 						// quality is the library's.
 						if (key.equals(files.key())) {

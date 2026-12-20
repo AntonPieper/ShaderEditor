@@ -317,7 +317,7 @@ public final class ProjectFileManager {
 		leave();
 		this.key = key;
 		ProjectFile shown = new ProjectFile(activity, project, path, single,
-				holds.projects().isLibrary(key), listener);
+				() -> holds.projects().isLibrary(key), listener);
 		Kept kept = keptQuality;
 		keptQuality = null;
 		if (kept != null && kept.key().equals(key) &&
@@ -913,7 +913,7 @@ public final class ProjectFileManager {
 				deciding = now;
 			}
 			file = new ProjectFile(activity, project, now, shown.isSingle(),
-					holds.projects().isLibrary(key), listener);
+					() -> holds.projects().isLibrary(key), listener);
 			file.setQuality(shown.getQuality());
 			// A file moved to or from the library's root.
 			onLibrary();

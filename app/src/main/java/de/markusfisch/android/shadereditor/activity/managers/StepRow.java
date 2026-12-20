@@ -234,6 +234,16 @@ final class StepRow implements UIManager.Stepping {
 		}
 	}
 
+	// Solid where the code is behind it, as lines must not shine through
+	// the names; over the picture alone, as the bars are. It follows the
+	// code at every moment: a row restored is shown before the code is.
+	@Override
+	public void codeShown(boolean shown) {
+		view.setBackgroundColor(ContextCompat.getColor(activity, shown
+				? R.color.se_surface
+				: R.color.se_level_bar));
+	}
+
 	/** Nothing is open: no row. */
 	void clear() {
 		open = null;
@@ -391,10 +401,6 @@ final class StepRow implements UIManager.Stepping {
 		shown = true;
 		// A shader may have run since and have a picture now.
 		asked.clear();
-		// Solid where the code is behind it, as lines must not shine
-		// through the names; over the picture alone, as the bars are.
-		view.setBackgroundColor(ContextCompat.getColor(activity,
-				host.codeShown() ? R.color.se_surface : R.color.se_level_bar));
 		// The code's keyboard does not stay over the row, as it does not
 		// over the drawer; the caret stays where it is.
 		SoftKeyboard.hide(activity, view);
@@ -439,7 +445,20 @@ final class StepRow implements UIManager.Stepping {
 		items = Steps.items(tiles, here, pictures,
 				activity.getString(R.string.nav_in_folder),
 				now.kind() != OpenedFrom.Kind.FOLDER);
+		codeShown(host.codeShown());
+		// A keyboard's or a screen reader's focus stays on its tile when
+		// the tiles are set again, as for a picture that came.
+		View held = list.getFocusedChild();
+		int heldAt = held != null ? list.getChildAdapterPosition(held) : -1;
 		adapter.setItems(items, false, null);
+		if (heldAt >= 0) {
+			list.post(() -> {
+				View child = layout.findViewByPosition(heldAt);
+				if (shown && child != null && !child.hasFocus()) {
+					focus(child);
+				}
+			});
+		}
 		read(tiles.indexOf(here));
 	}
 
