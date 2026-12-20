@@ -2,8 +2,6 @@ package de.markusfisch.android.shadereditor.project;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * The text of one program as the driver gets it, and the origin of each
@@ -18,10 +16,6 @@ import java.util.regex.Pattern;
 public record CompiledSource(String text, SourceMap sourceMap, int version) {
 	/** What the engine defines before the first line of code. */
 	public static final String SHADER_EDITOR = "SHADER_EDITOR";
-
-	private static final Pattern VERSION = Pattern.compile("\\d{1,9}");
-	private static final Pattern EXTERNAL_SAMPLER = Pattern.compile(
-			"\\bsamplerExternalOES\\b");
 
 	// head: how many of the lines must stay first.
 	public static CompiledSource of(List<String> lines, int head,
@@ -42,7 +36,8 @@ public record CompiledSource(String text, SourceMap sourceMap, int version) {
 		// No name in the code, not a comment, goes on in the next line.
 		boolean external = false;
 		for (String code : scan.code()) {
-			external = external || EXTERNAL_SAMPLER.matcher(code).find();
+			external = external ||
+					Word.find(code, "samplerExternalOES", 0) >= 0;
 		}
 		if (external) {
 			generated.add(version >= 300
@@ -89,9 +84,15 @@ public record CompiledSource(String text, SourceMap sourceMap, int version) {
 	public static int version(PreprocessorScan scan) {
 		for (PreprocessorScan.Directive directive : scan.directives()) {
 			if (directive.kind() == PreprocessorScan.Kind.VERSION) {
-				Matcher matcher = VERSION.matcher(directive.argument());
-				return matcher.lookingAt()
-						? Integer.parseInt(matcher.group())
+				String argument = directive.argument();
+				// The digits in front, nine at most.
+				int end = 0;
+				while (end < Math.min(argument.length(), 9) &&
+						Word.isDigit(argument.charAt(end))) {
+					++end;
+				}
+				return end > 0
+						? Integer.parseInt(argument.substring(0, end))
 						: 100;
 			}
 		}
@@ -103,12 +104,14 @@ public record CompiledSource(String text, SourceMap sourceMap, int version) {
 	// the stored text. In a comment that changes nothing; in code
 	// preparation warned of it. A line of ASCII is returned as it is.
 	private static String removeNonAscii(String line) {
-		for (int i = 0; i < line.length(); ++i) {
-			char c = line.charAt(i);
-			if (c != '\t' && (c < 0x20 || c > 0x7e)) {
-				return line.replaceAll("[^\\x09\\x20-\\x7E]", " ");
-			}
+		StringBuilder ascii = new StringBuilder(line.length());
+		for (int i = 0; i < line.length(); ) {
+			int c = line.codePointAt(i);
+			ascii.append(c != '\t' && (c < 0x20 || c > 0x7e) ? ' ' : (char) c);
+			i += Character.charCount(c);
 		}
-		return line;
+		return ascii.length() == line.length() && line.contentEquals(ascii)
+				? line
+				: ascii.toString();
 	}
 }

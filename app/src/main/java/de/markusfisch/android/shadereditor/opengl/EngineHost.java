@@ -47,8 +47,8 @@ public interface EngineHost {
 		return System.nanoTime();
 	}
 
-	// Any thread: the clock on the wall.
-	default long wallMillis() {
-		return System.currentTimeMillis();
+	@NonNull
+	default WallClock wallClock() {
+		return System::currentTimeMillis;
 	}
 }

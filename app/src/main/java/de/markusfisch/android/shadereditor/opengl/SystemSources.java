@@ -17,7 +17,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 
-import java.util.Calendar;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -103,7 +102,7 @@ final class SystemSources {
 			Long lastTime = NotificationService.getLastNotificationTime();
 			secondsSinceLast = lastTime == null
 					? Float.NaN
-					: (host.wallMillis() - lastTime) / 1000f;
+					: (host.wallClock().millis() - lastTime) / 1000f;
 		}
 	}
 
@@ -151,11 +150,6 @@ final class SystemSources {
 	}
 
 	static final class Clock implements UniformSource {
-		// EngineHost.wallMillis(), or a test's.
-		interface Wall {
-			long millis();
-		}
-
 		static final Key<Clock> KEY = () -> new Clock(null);
 
 		float year;
@@ -165,19 +159,20 @@ final class SystemSources {
 		float hour;
 		float minute;
 		float second;
+		// The host's, or a test's.
 		@Nullable
-		private Wall wall;
+		private WallClock wall;
 		// The second the calendar was last asked about.
 		private long asked = -1;
 
-		Clock(@Nullable Wall wall) {
+		Clock(@Nullable WallClock wall) {
 			this.wall = wall;
 		}
 
 		@Override
 		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
 			if (wall == null) {
-				wall = host::wallMillis;
+				wall = host.wallClock();
 			}
 		}
 
@@ -192,14 +187,13 @@ final class SystemSources {
 			long millis = wall.millis();
 			if (millis / 1000 != asked) {
 				asked = millis / 1000;
-				Calendar calendar = Calendar.getInstance();
-				calendar.setTimeInMillis(millis);
-				year = calendar.get(Calendar.YEAR);
-				month = calendar.get(Calendar.MONTH);
-				day = calendar.get(Calendar.DAY_OF_MONTH);
-				hour = calendar.get(Calendar.HOUR_OF_DAY);
-				minute = calendar.get(Calendar.MINUTE);
-				second = calendar.get(Calendar.SECOND);
+				var date = wall.date(millis);
+				year = date.year();
+				month = date.month();
+				day = date.day();
+				hour = date.hour();
+				minute = date.minute();
+				second = date.second();
 			}
 			// With the part of a second, in every frame, as ShaderToy's
 			// iDate has it.

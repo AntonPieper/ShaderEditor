@@ -5,14 +5,12 @@ import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic.Severity;
 import de.markusfisch.android.shadereditor.project.SourceLocation;
 import de.markusfisch.android.shadereditor.project.SourceMap;
+import de.markusfisch.android.shadereditor.project.Word;
 
 // Turns a driver's info log into diagnostics, one per line. A line whose
 // location cannot be read or mapped keeps its raw text as the message.
@@ -21,30 +19,9 @@ final class DriverLog {
 	// error per line, and tens of thousands do not fit a small heap.
 	static final int MAX_DIAGNOSTICS = 200;
 
-	// "ERROR: 0:12: 'foo' : undeclared identifier", as most Android
-	// drivers write it; severity is the word in front. Only a word may
-	// stand there: in Mesa's "0:5(1): preprocessor error: #error see
-	// 1:6: x" the 1:6 is part of the message.
-	private static final Pattern LOCATED = Pattern.compile(
-			"^\\s*(?:[A-Za-z][\\w ]*:\\s*)?(\\d+):(\\d+):\\s+(.*)$");
-	// "0:12(5): error: `foo' undeclared" or "0:4(1): preprocessor
-	// error: #error ...", as Mesa writes it.
-	private static final Pattern MESA = Pattern.compile(
-			"^\\s*\\d+:(\\d+)\\(\\d+\\):\\s*(?:preprocessor\\s+)?" +
-					"(error|warning):\\s*(.*)$",
-			Pattern.CASE_INSENSITIVE);
-	// "0(12) : error C1008: undefined variable \"foo\"", as NVIDIA's
-	// documentation shows it.
-	private static final Pattern NVIDIA = Pattern.compile(
-			"^\\s*\\d+\\((\\d+)\\)\\s*:\\s*(error|warning)\\s*\\w*:\\s*(.*)$",
-			Pattern.CASE_INSENSITIVE);
 	// "ERROR: 2 compilation errors.  No code generated.", the line
 	// Adreno ends every failed compile with.
-	private static final Pattern SUMMARY = Pattern.compile(
-			"^ERROR: \\d+ compilation errors?\\.\\s+No code generated\\.\\s*$");
-	private static final Pattern WARNING = Pattern.compile(
-			"^\\s*WARNING\\b",
-			Pattern.CASE_INSENSITIVE);
+	private static final String SUMMARY = "No code generated.";
 	// What stands for the token of a message that is about none.
 	private static final String NO_TOKEN = "'' : ";
 
@@ -97,7 +74,8 @@ final class DriverLog {
 			String line = infoLog.substring(start,
 					end < 0 ? infoLog.length() : end);
 			start += line.length() + 1;
-			if (!withSummary && SUMMARY.matcher(line).matches()) {
+			if (!withSummary && line.startsWith("ERROR: ") &&
+					line.stripTrailing().endsWith(SUMMARY)) {
 				continue;
 			}
 			ProjectDiagnostic diagnostic = parseLine(line, sourceMap);
@@ -119,27 +97,16 @@ final class DriverLog {
 	private static ProjectDiagnostic parseLine(
 			@NonNull String text,
 			@Nullable SourceMap sourceMap) {
-		Severity severity = WARNING.matcher(text).find()
-				? Severity.WARNING
-				: Severity.ERROR;
-		Matcher matcher = LOCATED.matcher(text);
-		String lineText;
-		if (matcher.matches()) {
-			lineText = matcher.group(2);
-		} else if ((matcher = MESA.matcher(text)).matches() ||
-				(matcher = NVIDIA.matcher(text)).matches()) {
-			lineText = matcher.group(1);
-			severity = "warning".equalsIgnoreCase(matcher.group(2))
-					? Severity.WARNING
-					: Severity.ERROR;
-		} else {
+		Located located = new Located(text);
+		String message = located.message();
+		Severity severity = located.severity;
+		if (message == null) {
 			return new ProjectDiagnostic(severity, text, null, 0);
 		}
-		String message = Objects.requireNonNull(matcher.group(3));
 		if (message.startsWith(NO_TOKEN)) {
 			message = message.substring(NO_TOKEN.length());
 		}
-		int line = Integer.parseInt(Objects.requireNonNull(lineText));
+		int line = located.line;
 		if (sourceMap == null) {
 			return new ProjectDiagnostic(severity, message, null,
 					Math.max(line, 0), text);
@@ -155,5 +122,105 @@ final class DriverLog {
 		}
 		return new ProjectDiagnostic(severity, message, location.file(),
 				location.line(), text);
+	}
+
+	// A line of a log, read from its front, in one of three forms:
+	// "ERROR: 0:12: 'foo' : undeclared identifier", as most Android
+	// drivers write it; severity is the word in front. Only a word may
+	// stand there: in Mesa's "0:5(1): preprocessor error: #error see
+	// 1:6: x" the 1:6 is part of the message.
+	// "0:12(5): error: `foo' undeclared" or "0:4(1): preprocessor
+	// error: #error ...", as Mesa writes it.
+	// "0(12) : error C1008: undefined variable \"foo\"", as NVIDIA's
+	// documentation shows it.
+	private static final class Located {
+		private final String text;
+		private int at;
+		private Severity severity = Severity.ERROR;
+		private int line = -1;
+
+		private Located(@NonNull String text) {
+			this.text = text;
+		}
+
+		// What it says behind its place, or null when it names none.
+		@Nullable
+		private String message() {
+			boolean front = level();
+			if (!front) {
+				at = Word.skipSpace(text, 0);
+				front = Word.end(text, at) > at &&
+						!Word.isDigit(text.charAt(at));
+			}
+			while (front && Word.end(text, at) > at) {
+				at = Word.skipSpace(text, Word.end(text, at));
+			}
+			if ((front && !sign(':')) || number() < 0) {
+				return null;
+			}
+			if (sign(':')) {
+				line = number();
+				if (line >= 0 && sign(':')) {
+					return Word.skipSpace(text, at) > at ? rest() : null;
+				}
+			}
+			if (front || !sign('(')) {
+				return null;
+			}
+			int inside = number();
+			line = line < 0 ? inside : line;
+			if (inside < 0 || !sign(')') || !sign(':')) {
+				return null;
+			}
+			word("preprocessor");
+			if (!level()) {
+				return null;
+			}
+			// NVIDIA's number of the message.
+			at = Word.end(text, at);
+			return sign(':') ? rest() : null;
+		}
+
+		@NonNull
+		private String rest() {
+			return text.substring(Word.skipSpace(text, at));
+		}
+
+		// Each of these takes what is next, and the space before it.
+
+		private boolean level() {
+			boolean warning = word("warning");
+			severity = warning ? Severity.WARNING : Severity.ERROR;
+			return warning || word("error");
+		}
+
+		private boolean word(@NonNull String word) {
+			int from = Word.skipSpace(text, at);
+			int end = Word.end(text, from);
+			if (!word.equalsIgnoreCase(text.substring(from, end))) {
+				return false;
+			}
+			at = Word.skipSpace(text, end);
+			return true;
+		}
+
+		private boolean sign(char sign) {
+			int next = Word.skipSpace(text, at);
+			if (next == text.length() || text.charAt(next) != sign) {
+				return false;
+			}
+			at = next + 1;
+			return true;
+		}
+
+		// Or -1.
+		private int number() {
+			int from = Word.skipSpace(text, at);
+			at = from;
+			while (at < text.length() && Word.isDigit(text.charAt(at))) {
+				++at;
+			}
+			return at > from ? Integer.parseInt(text.substring(from, at)) : -1;
+		}
 	}
 }
