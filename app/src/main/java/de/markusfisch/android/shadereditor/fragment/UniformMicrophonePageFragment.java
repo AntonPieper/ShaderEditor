@@ -11,6 +11,7 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.fragment.app.Fragment;
 
 import java.util.List;
 import java.util.Map;
@@ -21,18 +22,25 @@ import de.markusfisch.android.shadereditor.project.MicrophoneNotes;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 
 /**
- * Add input, Microphone: Notes, the pass that turns the samples into
+ * Add input, Microphone or Sound: Notes, the pass that turns the samples into
  * notes with the library it needs, and Samples, the samples as they
  * are. Listed where the file edited is a shader of a folder, else why
  * not, as the page Shaders says it.
  */
 public class UniformMicrophonePageFragment extends AddUniformPageFragment {
-	private static final List<String> STATEMENTS = List.of(
-			"#pragma se input \"" + MicrophoneNotes.PASS +
-					"\"\nuniform sampler2D notes;",
-			MicrophoneNotes.SAMPLES);
+	private static final String WORD = "word";
 
 	private FolderInputs folder;
+
+	// word is the source, one of HostDirective's.
+	@NonNull
+	public static Fragment of(@NonNull String word) {
+		Bundle arguments = new Bundle();
+		arguments.putString(WORD, word);
+		Fragment page = new UniformMicrophonePageFragment();
+		page.setArguments(arguments);
+		return page;
+	}
 
 	@Override
 	public View onCreateView(
@@ -46,8 +54,10 @@ public class UniformMicrophonePageFragment extends AddUniformPageFragment {
 		layoutOnAttach(list);
 		list.setOnItemClickListener((parent, row, position, id) -> {
 			Activity activity = requireActivity();
-			AddUniformActivity.setAddUniformResult(activity,
-					STATEMENTS.get(position));
+			String word = requireArguments().getString(WORD, "");
+			AddUniformActivity.setAddUniformResult(activity, position == 0
+					? MicrophoneNotes.notes(word)
+					: MicrophoneNotes.samples(word));
 			activity.finish();
 		});
 		folder = new FolderInputs(requireContext(),

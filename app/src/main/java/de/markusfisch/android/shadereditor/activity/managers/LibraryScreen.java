@@ -1157,9 +1157,10 @@ public final class LibraryScreen implements ShaderScreen {
 			@NonNull String statement, @NonNull Consumer<String> done) {
 		ProjectPath edited = ProjectPath.parse(file).value();
 		AppTextures.Brought[] brought = {null};
+		String pass = MicrophoneNotes.asked(statement);
 		holds.projects().change(key, store -> {
-			brought[0] = MicrophoneNotes.asks(statement)
-					? notes(store, edited)
+			brought[0] = pass != null
+					? notes(store, edited, pass)
 					: AppTextures.bring(dataSource.texture, statement,
 					UniformTable.builtins().names(), store, edited);
 			return brought[0].problem() == null
@@ -1176,7 +1177,7 @@ public final class LibraryScreen implements ShaderScreen {
 			ProjectFile shown = files.file();
 			// Notes writes files whatever the text says.
 			if ((statement.equals(brought[0].text()) &&
-					!MicrophoneNotes.asks(statement)) || shown == null ||
+					pass == null) || shown == null ||
 					!key.equals(files.key())) {
 				done.accept(brought[0].text());
 				return;
@@ -1189,12 +1190,12 @@ public final class LibraryScreen implements ShaderScreen {
 
 	// The pass of Notes and its library, from the app, beside edited.
 	private AppTextures.Brought notes(@NonNull ProjectStore store,
-			@NonNull ProjectPath edited) {
+			@NonNull ProjectPath edited, @NonNull String pass) {
 		try {
-			return MicrophoneNotes.bring(store, edited,
-					asset(MicrophoneNotes.PASS), asset("spectrum.glsl"));
+			return MicrophoneNotes.bring(store, edited, pass,
+					asset(pass), asset("spectrum.glsl"));
 		} catch (IOException e) {
-			return new AppTextures.Brought(null, MicrophoneNotes.PASS,
+			return new AppTextures.Brought(null, pass,
 					e.getMessage());
 		}
 	}
