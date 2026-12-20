@@ -11,6 +11,15 @@ final class FullScreenRules {
 	}
 
 	/**
+	 * Whether the menu offers it: a picture is on screen, which is not so
+	 * where shaders run in a screen of their own (full screen already) or
+	 * where nothing runs, and something is open.
+	 */
+	static boolean offered(boolean pictureShown, boolean nothingOpen) {
+		return pictureShown && !nothingOpen;
+	}
+
+	/**
 	 * The line: what failed, or the frame rate when it is known, and what
 	 * Back does. A failed shader draws no rate, so the error stands in its
 	 * place.

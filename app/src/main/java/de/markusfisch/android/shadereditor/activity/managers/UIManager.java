@@ -155,13 +155,12 @@ public class UIManager implements PassesSheet.Line {
 		// A drawer that is restored open tells no listener.
 		drawerLayout.post(() -> closeDrawer.setEnabled(
 				drawerLayout.isDrawerOpen(GravityCompat.START)));
-		fullScreen.restore();
 	}
 
 	/** Whether Full screen is offered: a picture runs behind the code. */
 	public boolean canFullScreen() {
-		return ShaderEditorApp.preferences.doesRunInBackground() &&
-				!editorFragment.isCovered();
+		return FullScreenRules.offered(shaderViewManager.showsPicture(),
+				editorFragment.isCovered());
 	}
 
 	public FullScreen fullScreen() {

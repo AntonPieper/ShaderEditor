@@ -1,12 +1,22 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
 public class FullScreenRulesTest {
 	private static final String ENDS = "Back ends full screen";
 	private static final String SHOWS = "Back shows it";
+
+	@Test
+	public void itIsOfferedOnlyOverAPictureOfSomethingOpen() {
+		assertTrue(FullScreenRules.offered(true, false));
+		// A text with nothing running behind it, or a screen of its own.
+		assertFalse(FullScreenRules.offered(false, false));
+		assertFalse(FullScreenRules.offered(true, true));
+	}
 
 	@Test
 	public void theLineSaysTheRateAndWhatBackDoes() {

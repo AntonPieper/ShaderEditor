@@ -47,7 +47,6 @@ public final class FullScreen {
 
 	private final AppCompatActivity activity;
 	private final EditorFragment editorFragment;
-	private final View everything;
 	private final View picture;
 	private final TextView line;
 	private final State state;
@@ -72,7 +71,6 @@ public final class FullScreen {
 		this.activity = activity;
 		this.editorFragment = editorFragment;
 		this.limitPicture = limitPicture;
-		everything = activity.findViewById(R.id.main_coordinator);
 		picture = activity.findViewById(R.id.preview);
 		line = activity.findViewById(R.id.full_screen_line);
 		state = new ViewModelProvider(activity).get(State.class);
@@ -99,8 +97,11 @@ public final class FullScreen {
 			Insets cutout = insets.getInsets(
 					WindowInsetsCompat.Type.displayCutout());
 			var params = (ViewGroup.MarginLayoutParams) v.getLayoutParams();
+			int margin = v.getResources()
+					.getDimensionPixelSize(R.dimen.se_margin_screen);
 			// The side the line is on, whichever way the layout runs.
-			params.setMargins(cutout.left, cutout.top, cutout.right, 0);
+			params.setMargins(margin + cutout.left, margin + cutout.top,
+					margin + cutout.right, margin);
 			v.setLayoutParams(params);
 			return insets;
 		});
@@ -114,7 +115,7 @@ public final class FullScreen {
 		activity.getOnBackPressedDispatcher().addCallback(activity, back);
 	}
 
-	/** A window made again after a turn takes the picture alone again. */
+	/** Once the screen is made: after a turn the picture is alone again. */
 	public void restore() {
 		if (state.active) {
 			show();
@@ -133,7 +134,7 @@ public final class FullScreen {
 		CodeView code = editorFragment.findableCode();
 		state.focused = code != null && code.hasFocus();
 		state.typing = state.focused && SoftKeyboard.isOpen(code);
-		SoftKeyboard.hide(activity, everything);
+		SoftKeyboard.hide(activity, screen());
 		state.active = true;
 		show();
 	}
@@ -146,7 +147,7 @@ public final class FullScreen {
 		state.active = false;
 		back.setEnabled(false);
 		line.setVisibility(View.GONE);
-		everything.setVisibility(View.VISIBLE);
+		screen().setVisibility(View.VISIBLE);
 		ViewCompat.removeAccessibilityAction(picture, endAction);
 		picture.setContentDescription(null);
 		ViewCompat.setImportantForAccessibility(picture,
@@ -155,7 +156,7 @@ public final class FullScreen {
 		limitPicture.run();
 		if (state.focused) {
 			// Once the code is laid out again.
-			everything.post(() -> {
+			screen().post(() -> {
 				editorFragment.focusCode();
 				if (state.typing) {
 					editorFragment.showKeyboard();
@@ -191,9 +192,22 @@ public final class FullScreen {
 		}
 	}
 
+	// What holds the toolbar, code, sheets and drawer: a child of the
+	// content, and the coordinator in it or, where the drawer holds the
+	// screen (NavigationDrawer.holdScreen), the drawer layout around it,
+	// which takes touches of its own. Found when needed, as that moves it.
+	private View screen() {
+		View view = activity.findViewById(R.id.main_coordinator);
+		View content = activity.findViewById(android.R.id.content);
+		while (view.getParent() != content) {
+			view = (View) view.getParent();
+		}
+		return view;
+	}
+
 	private void show() {
 		back.setEnabled(true);
-		everything.setVisibility(View.GONE);
+		screen().setVisibility(View.GONE);
 		line.setVisibility(View.VISIBLE);
 		showLine();
 		// One item, with one action, for a screen reader.

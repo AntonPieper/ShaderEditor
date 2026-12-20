@@ -174,6 +174,7 @@ public class MainActivity extends AppCompatActivity {
 		// After every callback of the screen, which Back asks first
 		// otherwise.
 		uiManager.fullScreen().registerBack();
+		uiManager.fullScreen().restore();
 
 		editorFragment.setOnEditPausedListener(text ->
 				screen.onEditPaused(text));
