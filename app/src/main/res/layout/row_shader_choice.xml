@@ -31,7 +31,7 @@
 		android:layout_height="wrap_content"
 		android:layout_marginStart="@dimen/se_margin_screen"
 		android:layout_weight="1"
-		android:ellipsize="end"
+		android:ellipsize="middle"
 		android:maxLines="1"
 		android:textAppearance="?attr/textAppearanceBodyLarge"
 		android:textColor="?attr/colorOnSurface" />

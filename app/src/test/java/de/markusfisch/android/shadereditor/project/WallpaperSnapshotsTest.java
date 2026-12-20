@@ -177,6 +177,59 @@ public class WallpaperSnapshotsTest {
 				ProjectLimits.DEFAULT, BuiltinNames.ALL).plan());
 	}
 
+	// Only the GPU's compiler knows a build fails; the service tells, and
+	// the home screen goes back to the picture that worked.
+	@Test
+	public void aSnapshotTheServiceCannotDrawGivesWayToTheOneBefore()
+			throws IOException {
+		Library library = library();
+		WallpaperSnapshots snapshots = snapshots();
+		install(library, snapshots, "Dawn.frag");
+		WallpaperSnapshots.Snapshot dawn = snapshots.current();
+		// With nothing before it, nothing is taken back.
+		assertFalse(snapshots.reject(dawn));
+		assertEquals(path("Dawn.frag"), snapshots().current().entry());
+
+		install(library, snapshots, "Dusk.frag");
+		WallpaperSnapshots.Snapshot dusk = snapshots.current();
+		// What was installed since is not what failed.
+		assertFalse(snapshots.reject(dawn));
+		assertEquals(path("Dusk.frag"), snapshots().current().entry());
+
+		assertTrue(snapshots.reject(dusk));
+		WallpaperSnapshots.Snapshot back = snapshots().current();
+		assertEquals(path("Dawn.frag"), back.entry());
+		assertEquals(path("Dawn.frag"), library.wallpaperFile(back, 1));
+		assertNotNull(Preparation.prepare(back.files(), back.entry(),
+				ProjectLimits.DEFAULT, BuiltinNames.ALL).plan());
+		// And once: the one before that, if it fails too, is not taken
+		// back again, so that it cannot go on for ever.
+		assertFalse(snapshots.reject(back));
+		assertEquals(path("Dawn.frag"), snapshots().current().entry());
+
+		// The next install is of the one that works.
+		install(library, snapshots, "Noon.frag");
+		assertTrue(snapshots.reject(snapshots.current()));
+		assertEquals(path("Dawn.frag"), snapshots().current().entry());
+	}
+
+	@Test
+	public void noSnapshotIsTakenBackToFilesThatAreGone() throws IOException {
+		Library library = library();
+		WallpaperSnapshots snapshots = snapshots();
+		install(library, snapshots, "Dawn.frag");
+		File dawn = snapshots.current().folder();
+		install(library, snapshots, "Dusk.frag");
+		WallpaperSnapshots.Snapshot dusk = snapshots.current();
+		for (File file : dawn.listFiles()) {
+			assertTrue(file.delete());
+		}
+		assertTrue(dawn.delete());
+
+		assertFalse(snapshots.reject(dusk));
+		assertEquals(path("Dusk.frag"), snapshots().current().entry());
+	}
+
 	// A shader of the database is set after a file was: the database
 	// shader shows, and a reader keeps the files it was told of.
 	@Test

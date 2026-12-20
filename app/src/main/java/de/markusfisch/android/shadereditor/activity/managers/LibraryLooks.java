@@ -239,6 +239,12 @@ public final class LibraryLooks {
 			done.done(context.getString(R.string.nothing_runs_here));
 			return;
 		}
+		// What the engine said of this very text: the compiler of the GPU
+		// has refused it, and the wallpaper is not set to what does not draw.
+		if (project.failed().contains(entry)) {
+			done.done(context.getString(R.string.wallpaper_shader_has_errors));
+			return;
+		}
 		boolean ofLibrary = inLibrary(key);
 		project.prepare(UniformTable.builtins(), build -> {
 			Preparation preparation = build != null

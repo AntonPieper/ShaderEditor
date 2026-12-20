@@ -1,6 +1,9 @@
 package de.markusfisch.android.shadereditor.service;
 
+import android.app.WallpaperInfo;
+import android.app.WallpaperManager;
 import android.content.ComponentName;
+import android.content.Context;
 import android.content.ContextWrapper;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -40,8 +43,17 @@ public class ShaderWallpaperService extends WallpaperService {
 
 	private ComponentName batteryLevelComponent;
 
-	public static boolean isRunning() {
-		return !engines.isEmpty();
+	/**
+	 * Whether this app's live wallpaper is the one the system shows: what
+	 * a mark or "Update wallpaper" may say of a shader. The id or file the
+	 * app stored says only what it would show.
+	 */
+	public static boolean isActive(Context context) {
+		WallpaperInfo info = WallpaperManager.getInstance(context)
+				.getWallpaperInfo();
+		return info != null && context.getPackageName().equals(
+				info.getPackageName()) && ShaderWallpaperService.class
+				.getName().equals(info.getServiceName());
 	}
 
 	public static void setRenderMode(int renderMode) {
@@ -108,6 +120,12 @@ public class ShaderWallpaperService extends WallpaperService {
 
 				@Override
 				public void onFramesPerSecond(int fps) {
+				}
+
+				// GL thread.
+				@Override
+				public void onSettled(int request, boolean drew) {
+					mainHandler.post(() -> snapshots.settled(request, drew));
 				}
 			});
 			// Draws once onVisibilityChanged() resumes it.

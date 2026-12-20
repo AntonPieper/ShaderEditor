@@ -33,10 +33,10 @@ import de.markusfisch.android.shadereditor.project.WallpaperSnapshots;
 import de.markusfisch.android.shadereditor.project.Previews;
 
 /**
- * Where the shaders are files, the settings choose the wallpaper and
- * the shader new ones are copied from among the files of the library's
- * root, as they are saved. Nothing it hears after its screen is gone
- * does anything.
+ * Where the shaders are files, the settings choose the wallpaper among
+ * the files of the library that run, and the shader new ones are copied
+ * from among the files of its root, as they are saved. Nothing it hears
+ * after its screen is gone does anything.
  */
 final class LibraryChoice {
 	private static final Executor READING =
@@ -71,7 +71,7 @@ final class LibraryChoice {
 					return;
 				}
 				if (chosen != null) {
-					preference.setSummary(chosen.getFileName());
+					preference.setSummary(chosen.toString());
 				} else if (installed != null) {
 					String file = installed.entry().getFileName();
 					preference.setSummary(installed.source() != null
@@ -198,7 +198,8 @@ final class LibraryChoice {
 				: library.settings().template();
 	}
 
-	// The files of the root, last changed first; the choice of none
+	// The files of the root, last changed first; for the wallpaper the
+	// files of every folder that run, by their paths. The choice of none
 	// first where none can be chosen. Off the main thread.
 	@NonNull
 	private static Choice read(@NonNull Context context,
@@ -214,7 +215,9 @@ final class LibraryChoice {
 		}
 		int at = wallpaper ? -1 : 0;
 		Previews previews = library.previews();
-		for (Library.RootFile file : library.rootFiles()) {
+		for (Library.RootFile file : wallpaper
+				? library.runnableFiles()
+				: library.rootFiles()) {
 			ProjectPath path = ProjectPath.parse(file.name()).value();
 			if (path == null) {
 				continue;

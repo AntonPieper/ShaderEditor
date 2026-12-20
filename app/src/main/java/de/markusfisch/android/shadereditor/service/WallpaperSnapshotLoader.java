@@ -51,6 +51,11 @@ final class WallpaperSnapshotLoader {
 	// The last time a snapshot was looked for.
 	private boolean shown;
 	private int request;
+	// The snapshot the view was last given, and the engine's request for
+	// it; null once it drew or was given up.
+	@Nullable
+	private WallpaperSnapshots.Snapshot given;
+	private int givenRequest;
 
 	WallpaperSnapshotLoader(@NonNull Context context, @NonNull Host host) {
 		this.context = context;
@@ -65,6 +70,31 @@ final class WallpaperSnapshotLoader {
 	// When the shader of the database is shown.
 	void onDatabaseShader() {
 		shown = false;
+		given = null;
+	}
+
+	/**
+	 * The engine settled a request: when it is the snapshot's and nothing
+	 * drew of it, the GPU's compiler refused it, which only the engine can
+	 * know. The snapshot installed before it takes its place for good, so
+	 * that the picture of the home screen is never worse after the process
+	 * ended than before.
+	 */
+	void settled(int request, boolean drew) {
+		WallpaperSnapshots.Snapshot snapshot = given;
+		if (snapshot == null || request != givenRequest) {
+			return;
+		}
+		given = null;
+		if (drew) {
+			return;
+		}
+		LOADER.execute(() -> {
+			if (WallpaperSnapshots.of(context.getFilesDir())
+					.reject(snapshot)) {
+				mainHandler.post(this::load);
+			}
+		});
 	}
 
 	// False when this app installs none.
@@ -112,6 +142,8 @@ final class WallpaperSnapshotLoader {
 					shown = true;
 					view.setPlan(preparation, snapshot.quality());
 					view.setFrameRateLimit(snapshot.frameRateLimit());
+					given = snapshot;
+					givenRequest = view.getEngine().requested();
 				}
 			});
 		});

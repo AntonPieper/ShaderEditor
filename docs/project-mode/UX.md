@@ -109,7 +109,7 @@ Left for later:
 
 ## 8. Wallpaper and existing shaders
 
-**Set wallpaper** applies the current valid shader. Internally store a durable dependency snapshot, so an unavailable source provider cannot break the wallpaper after the editor closes. Keep this mechanism invisible. Current invalid edits cannot silently apply an older preview. Later edits use **Update wallpaper**; no live-sync preference or provider-dependent behavior in v1. Keep separately persisted legacy/runtime behavior where supported.
+**Set wallpaper** applies the current valid shader. Internally store a durable dependency snapshot, so an unavailable source provider cannot break the wallpaper after the editor closes. Keep this mechanism invisible. Current invalid edits cannot silently apply an older preview; the wallpaper's mark and the menu's **Update wallpaper** are shown only while the system shows this app's wallpaper, and Settings' choice lists the files of every folder that run, by their paths. Later edits use **Update wallpaper**; no live-sync preference or provider-dependent behavior in v1. Keep separately persisted legacy/runtime behavior where supported.
 
 Existing shaders go through three steps (SPEC 12.2), and users notice only the second.
 

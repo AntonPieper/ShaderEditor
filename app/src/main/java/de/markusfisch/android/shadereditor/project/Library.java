@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 
 import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.legacy.LegacyShaderConverter;
 
 /**
@@ -81,6 +82,56 @@ public final class Library {
 			}
 		}
 		return root;
+	}
+
+	/**
+	 * The files of the library and its folders that start a shader, last
+	 * changed first, each by its path from the root: GLSL with a
+	 * {@code main} or {@code mainImage}, so no picture, no text that is only
+	 * included and no file of another language. A file read by a pass is
+	 * not told from one that runs of its own here. No dot names. Off the
+	 * main thread.
+	 */
+	public List<RootFile> runnableFiles() {
+		List<RootFile> found = new ArrayList<>();
+		collect(folder(), "", found);
+		Collections.sort(found, (a, b) -> Long.compare(b.modified(),
+				a.modified()));
+		return found;
+	}
+
+	private static void collect(File folder, String prefix,
+			List<RootFile> found) {
+		File[] files = folder.listFiles();
+		for (File file : files != null ? files : new File[0]) {
+			String name = file.getName();
+			if (name.startsWith(".")) {
+				continue;
+			} else if (file.isDirectory()) {
+				collect(file, prefix + name + "/", found);
+			} else if (file.isFile() && ShaderLanguage.of(name) ==
+					ShaderLanguage.GLSL && starts(file)) {
+				found.add(new RootFile(prefix + name, file.lastModified()));
+			}
+		}
+	}
+
+	private static boolean starts(File file) {
+		if (file.length() > ProjectLimits.DEFAULT.sourceBytes()) {
+			return false;
+		}
+		try {
+			byte[] bytes = StateFile.read(file);
+			if (bytes == null || FileKind.picture(Arrays.copyOf(bytes,
+					Math.min(bytes.length, FileKind.HEAD))) != null) {
+				return false;
+			}
+			String text = SourceText.decode(bytes);
+			return text != null && EditorLanguage.runnable(
+					ShaderLanguage.GLSL, Text.of(text));
+		} catch (IOException e) {
+			return false;
+		}
 	}
 
 	// As it is saved, for what shows it outside the editor. Off the main
