@@ -69,8 +69,13 @@ final class StorageRoot {
 		List<Row> rows = new ArrayList<>(mounts());
 		rows.addAll(places());
 		return new Listing(UserFilesProvider.TITLE, null, false, false,
-				Listing.Bar.OPEN, List.of(new Listing.Section(null, rows)),
+				Listing.Bar.OPEN, List.of(Listing.Section.listed(null, rows)),
 				waiting);
+	}
+
+	@NonNull
+	Map<String, byte[]> pictures() {
+		return pictures;
 	}
 
 	/**

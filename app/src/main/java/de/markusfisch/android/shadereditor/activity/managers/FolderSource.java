@@ -12,6 +12,7 @@ import androidx.annotation.Nullable;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -585,6 +586,19 @@ final class FolderSource {
 		return read;
 	}
 
+	// Keeps in read what had holds already, as what is decoded is known by
+	// the bytes it was decoded from: read again, no picture flickers. Off
+	// the main thread.
+	static <K> void keep(@NonNull Map<K, byte[]> read,
+			@NonNull Map<K, byte[]> had) {
+		for (Map.Entry<K, byte[]> entry : read.entrySet()) {
+			byte[] old = had.get(entry.getKey());
+			if (Arrays.equals(old, entry.getValue())) {
+				entry.setValue(old);
+			}
+		}
+	}
+
 	// The files that ran and failed with the text they have now.
 	@NonNull
 	Set<String> failed() {
@@ -641,6 +655,7 @@ final class FolderSource {
 		// What was read of its README before, from here: the cache is
 		// written on this thread only.
 		Ordered was = readmes.get(path);
+		Map<String, byte[]> had = new HashMap<>(pictures);
 		// Which read this is: one asked for later replaces it.
 		int generation = reading.generation();
 		ProjectPath folder = path.isEmpty()
@@ -664,6 +679,7 @@ final class FolderSource {
 				boolean fixed = folder == null && listed != null &&
 						reachable && !listed.offers(null).any();
 				Map<String, byte[]> read = pictures(looks, items.items(), runs);
+				keep(read, had);
 				ProjectPath wallpaperFile = looks.wallpaper();
 				OpenProject.Manifest said = folder == null && listed != null
 						? listed.manifest()
@@ -906,6 +922,31 @@ final class FolderSource {
 			@Override
 			public String notInFolder() {
 				return context.getString(R.string.file_not_in_folder);
+			}
+
+			@Override
+			public String myFolders() {
+				return context.getString(R.string.nav_my_folders);
+			}
+
+			@Override
+			public String inNoFolder() {
+				return context.getString(R.string.nav_in_no_folder);
+			}
+
+			@Override
+			public String myShaders() {
+				return context.getString(R.string.nav_my_shaders);
+			}
+
+			@Override
+			public String folders() {
+				return context.getString(R.string.nav_search_folders);
+			}
+
+			@Override
+			public String shaders() {
+				return context.getString(R.string.shaders);
 			}
 		};
 	}

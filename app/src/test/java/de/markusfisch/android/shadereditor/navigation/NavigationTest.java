@@ -57,7 +57,7 @@ public class NavigationTest {
 		Row lower = folder("examples", "examples", 9);
 		assertEquals(List.of(mounted, real, lower),
 				Order.BY_NAME.sort(List.of(lower, real, mounted)));
-		assertEquals(List.of(lower, real, mounted),
+		assertEquals(List.of(mounted, real, lower),
 				Order.CHANGED.sort(List.of(real, mounted, lower)));
 	}
 

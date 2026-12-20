@@ -2,6 +2,8 @@ package de.markusfisch.android.shadereditor.navigation;
 
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.project.Naming;
+
 /**
  * One entry of a level as its source lists it: a key the source knows
  * it by, what it is, its picture, its name and an optional second
@@ -26,6 +28,24 @@ public record Row(String key, Kind kind, Picture picture, String name,
 		OTHER,
 		/** Shows more rows of the level. */
 		MORE
+	}
+
+	/** What a level lists together, in this order. */
+	public enum Group {
+		FOLDER,
+		/** A file named as a shader is, whether it ran or not. */
+		SHADER,
+		/** Whatever is neither. */
+		FILE
+	}
+
+	public Group group() {
+		return kind == Kind.FOLDER
+				? Group.FOLDER
+				: kind == Kind.SHADER ||
+						kind == Kind.TEXT && Naming.namesShader(name)
+				? Group.SHADER
+				: Group.FILE;
 	}
 
 	/** Marks at the end of a row, in the order they are shown. */

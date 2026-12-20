@@ -22,6 +22,31 @@ public class FolderListingTest {
 	private static final FolderListing.Words WORDS =
 			new FolderListing.Words() {
 				@Override
+				public String myFolders() {
+					return "My folders";
+				}
+
+				@Override
+				public String inNoFolder() {
+					return "Not in a folder";
+				}
+
+				@Override
+				public String myShaders() {
+					return "My shaders";
+				}
+
+				@Override
+				public String folders() {
+					return "Folders";
+				}
+
+				@Override
+				public String shaders() {
+					return "Shaders";
+				}
+
+				@Override
 				public String allFiles() {
 					return "All files";
 				}
@@ -77,13 +102,14 @@ public class FolderListingTest {
 				}
 			};
 
-	// Without a README and without Running: one section, no heading.
+	// Without a README: what it is, with how many there are.
 	@Test
 	public void aFolderAsItIs() {
 		List<Listing.Section> sections = list(entries("b.frag", "a.frag"),
 				"", List.of());
 		assertEquals(1, sections.size());
-		assertNull(sections.get(0).heading());
+		assertEquals("Shaders", sections.get(0).heading());
+		assertEquals(2, sections.get(0).count());
 		assertEquals(List.of("a.frag", "b.frag"), names(sections.get(0)));
 	}
 
@@ -98,10 +124,11 @@ public class FolderListingTest {
 		assertEquals("Start", sections.get(0).heading());
 		assertEquals(List.of("b.frag", "a.frag"), names(sections.get(0)));
 		assertEquals("The second", sections.get(0).rows().get(0).detail());
-		assertEquals("Other files", sections.get(1).heading());
-		assertEquals(List.of("c.frag", "README.md"), names(sections.get(1)));
+		assertEquals("Shaders", sections.get(1).heading());
+		assertEquals(List.of("c.frag"), names(sections.get(1)));
+		assertNull(sections.get(2).heading());
 		assertEquals("Orders this list",
-				sections.get(1).rows().get(1).detail());
+				sections.get(2).rows().get(0).detail());
 	}
 
 	// A README that links itself appears once, where it links itself.
@@ -192,9 +219,12 @@ public class FolderListingTest {
 		assertEquals("Default shader", sections.get(0).heading());
 		assertEquals("main.frag", sections.get(0).rows().get(0).name());
 		assertEquals("Tap to run it", sections.get(0).rows().get(0).detail());
-		assertEquals("All files", sections.get(1).heading());
+		// Under a heading, the rest has its own.
+		assertEquals("Shaders", sections.get(1).heading());
+		assertEquals(List.of("main.frag", "blur.frag"),
+				names(sections.get(1)));
 		assertEquals("Not valid: entry is missing",
-				sections.get(1).rows().get(2).detail());
+				sections.get(2).rows().get(0).detail());
 		// Once it was built here it has a picture, and stands in its
 		// place only: the folder as it is, without a heading.
 		assertNull(FolderListing.sections(
@@ -325,11 +355,10 @@ public class FolderListingTest {
 		assertEquals(Set.of(Row.Mark.UNSAVED, Row.Mark.CHANGED_OUTSIDE),
 				rows.get(0).marks());
 		assertEquals(Set.of(Row.Mark.UNSAVED), rows.get(1).marks());
-		List<Row> all = sections.get(1).rows();
-		assertEquals(List.of("lib", "main.frag"),
-				List.of(all.get(0).name(), all.get(1).name()));
+		assertEquals(List.of("lib"), names(sections.get(1)));
+		assertEquals(List.of("main.frag"), names(sections.get(2)));
 		assertEquals(Set.of(Row.Mark.UNSAVED, Row.Mark.CHANGED_OUTSIDE),
-				all.get(0).marks());
+				sections.get(1).rows().get(0).marks());
 		// Also where the root cannot be listed.
 		assertEquals("Not in this folder", FolderListing.sections(
 				facts(ROOT, Reading.started().failed("gone"), unsaved,

@@ -22,8 +22,8 @@ import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.database.DataRecords;
-import de.markusfisch.android.shadereditor.graphics.PictureSize;
 import de.markusfisch.android.shadereditor.database.DataRecords.ShaderInfo;
+import de.markusfisch.android.shadereditor.graphics.PictureSize;
 
 public class ShaderAdapter extends BaseAdapter {
 	private final int rowLayout;
