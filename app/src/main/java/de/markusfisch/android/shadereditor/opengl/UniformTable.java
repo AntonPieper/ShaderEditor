@@ -21,6 +21,7 @@ import java.util.List;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.opengl.SensorSources.Gravity;
 import de.markusfisch.android.shadereditor.opengl.SensorSources.Gyroscope;
+import de.markusfisch.android.shadereditor.opengl.SensorSources.Inclination;
 import de.markusfisch.android.shadereditor.opengl.SensorSources.Light;
 import de.markusfisch.android.shadereditor.opengl.SensorSources.Linear;
 import de.markusfisch.android.shadereditor.opengl.SensorSources.Magnetic;
@@ -130,7 +131,7 @@ public final class UniformTable {
 			uniform("rotationMatrix", MAT3, R.string.device_rotation_matrix, Rotation.KEY,
 					(rotation, out) -> {
 						if (rotation.available) {
-							out.setMat3(rotation.columns(rotation.matrix));
+							out.setMat3(rotation.columns());
 						}
 					}),
 			uniform("orientation", VEC3, R.string.device_orientation, Rotation.KEY,
@@ -140,13 +141,13 @@ public final class UniformTable {
 						}
 					}),
 			uniform("inclinationMatrix", MAT3, R.string.device_inclination_matrix,
-					Rotation.KEY,
+					Inclination.KEY,
 					(rotation, out) -> {
 						if (rotation.inclined) {
-							out.setMat3(rotation.columns(rotation.inclinationMatrix));
+							out.setMat3(rotation.columns());
 						}
 					}),
-			uniform("inclination", FLOAT, R.string.device_inclination, Rotation.KEY,
+			uniform("inclination", FLOAT, R.string.device_inclination, Inclination.KEY,
 					(rotation, out) -> {
 						if (rotation.inclined) {
 							out.setFloat(rotation.getInclination());

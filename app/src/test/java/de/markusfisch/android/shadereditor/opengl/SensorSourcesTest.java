@@ -12,6 +12,7 @@ import static org.junit.Assert.assertTrue;
 import android.content.Context;
 import android.hardware.Sensor;
 import android.hardware.SensorEventListener;
+import android.view.Surface;
 
 import androidx.annotation.NonNull;
 import androidx.lifecycle.LifecycleOwner;
@@ -34,6 +35,7 @@ import de.markusfisch.android.shadereditor.hardware.SensorRegistry;
 import de.markusfisch.android.shadereditor.opengl.SensorSources.Accelerometer;
 import de.markusfisch.android.shadereditor.opengl.SensorSources.Gravity;
 import de.markusfisch.android.shadereditor.opengl.SensorSources.Gyroscope;
+import de.markusfisch.android.shadereditor.opengl.SensorSources.Inclination;
 import de.markusfisch.android.shadereditor.opengl.SensorSources.Light;
 import de.markusfisch.android.shadereditor.opengl.SensorSources.Linear;
 import de.markusfisch.android.shadereditor.opengl.SensorSources.Magnetic;
@@ -49,6 +51,7 @@ public class SensorSourcesTest {
 	private static final int LINEAR = Sensor.TYPE_LINEAR_ACCELERATION;
 	private static final int MAGNETIC = Sensor.TYPE_MAGNETIC_FIELD;
 	private static final int ROTATION_VECTOR = Sensor.TYPE_ROTATION_VECTOR;
+	private static final int GAME_VECTOR = Sensor.TYPE_GAME_ROTATION_VECTOR;
 	private static final EngineHost HOST = new EngineHost() {
 		@NonNull
 		@Override
@@ -101,6 +104,16 @@ public class SensorSourcesTest {
 
 		@Override
 		public void unregister(@NonNull SensorEventListener listener) {
+		}
+
+		final List<ScreenTurn> watching = new ArrayList<>();
+
+		@NonNull
+		@Override
+		public Runnable watchScreenTurn(@NonNull ScreenTurn onTurn) {
+			watching.add(onTurn);
+			onTurn.onTurn(Surface.ROTATION_0);
+			return () -> watching.remove(onTurn);
 		}
 
 		void link(String... names) {
@@ -241,83 +254,108 @@ public class SensorSourcesTest {
 		assertNotNull(device.sources.get(Rotation.KEY).gravity.values);
 	}
 
+	// The fused rotation vector has the compass in it: nothing else runs.
 	@Test
-	public void rotationWithAllSensorsStartsNoRotationVector() {
-		var device = new Device(GRAVITY, MAGNETIC,
-				ACCELEROMETER, ROTATION_VECTOR);
-		device.link("rotationMatrix", "orientation", "inclination");
+	public void rotationFromTheFusedVectorRunsNoCompass() {
+		var device = new Device(GRAVITY, MAGNETIC, ACCELEROMETER, ROTATION_VECTOR,
+				GAME_VECTOR);
+		device.link("rotationMatrix", "orientation");
 		var rotation = device.sources.get(Rotation.KEY);
-		assertSame(device.sources.get(Gravity.KEY), rotation.gravity);
-		assertNull(rotation.vector());
-		assertNull(device.sources.get(RotationVector.KEY));
-		assertNull(device.sources.get(Accelerometer.KEY));
+		assertTrue(rotation.heading.registered);
+		assertNull(rotation.gravity);
+		assertNull(rotation.magnetic);
+		assertNull(rotation.vector);
+		assertEquals(List.of(ROTATION_VECTOR), device.registrations);
+		assertEquals(5_000, (int) device.periods.get(ROTATION_VECTOR));
 	}
 
-	// When gravity and the field give no matrix, such as before the first
-	// samples or in free fall, the rotation uses a vector that runs anyway.
 	@Test
-	public void rotationFallsBackOnARotationVectorThatRuns() {
-		for (var order : List.of(
-				List.of(RotationVector.KEY, Rotation.KEY),
-				List.of(Rotation.KEY, RotationVector.KEY))) {
-			var device = new Device(GRAVITY, MAGNETIC, ROTATION_VECTOR);
-			for (var key : order) {
-				device.sources.start(key);
-			}
-			var rotation = device.sources.get(Rotation.KEY);
-			assertNull(rotation.vector);
-			assertSame(device.sources.get(RotationVector.KEY), rotation.vector());
-			assertNotNull(rotation.vector().values);
-			assertEquals(1, device.registrationsOf(ROTATION_VECTOR));
-		}
+	public void theCompassRunsForTheInclinationsOnly() {
 		var device = new Device(GRAVITY, MAGNETIC, ROTATION_VECTOR);
-		device.link("rotationMatrix", "rotationVector");
-		assertSame(device.sources.get(RotationVector.KEY),
-				device.sources.get(Rotation.KEY).vector());
+		device.link("inclination", "inclinationMatrix");
+		assertNotNull(device.sources.get(Inclination.KEY));
+		assertNull(device.sources.get(Rotation.KEY));
+		assertEquals(List.of(GRAVITY, MAGNETIC), device.registrations);
+		assertTrue(device.watching.isEmpty());
+
+		// Both together: one gravity, one compass.
+		var both = new Device(GRAVITY, MAGNETIC, ROTATION_VECTOR);
+		both.link("inclination", "rotationMatrix");
+		assertEquals(List.of(ROTATION_VECTOR, GRAVITY, MAGNETIC), both.registrations);
 	}
 
+	// No fused vector: today's way, gravity and the compass.
 	@Test
-	public void missingMagneticFallsBackToRotationVector() {
-		var device = new Device(GRAVITY, ROTATION_VECTOR);
+	public void withoutTheFusedVectorGravityAndCompassTurn() {
+		var device = new Device(GRAVITY, MAGNETIC, GAME_VECTOR);
 		device.link("rotationMatrix");
 		var rotation = device.sources.get(Rotation.KEY);
-		assertSame(device.sources.get(RotationVector.KEY), rotation.vector);
-		assertNotNull(rotation.vector.values);
+		assertFalse(rotation.heading.registered);
+		assertSame(device.sources.get(Gravity.KEY).values, rotation.gravity.values);
+		assertNotNull(rotation.magnetic.filtered);
+		assertNull(rotation.vector);
+		assertEquals(0, device.registrationsOf(GAME_VECTOR));
 	}
 
+	// Neither: the game vector, which has no north.
 	@Test
-	public void missingGravityFallsBackToRotationVector() {
-		var device = new Device(MAGNETIC, ROTATION_VECTOR);
-		device.link("orientation");
-		var rotation = device.sources.get(Rotation.KEY);
-		assertNull(rotation.gravity.values);
-		assertNotNull(rotation.vector);
-		assertNotNull(rotation.vector.values);
+	public void withoutFusedVectorAndCompassTheGameVectorTurns() {
+		for (var missing : List.of(
+				new int[]{GRAVITY, GAME_VECTOR},
+				new int[]{MAGNETIC, GAME_VECTOR},
+				new int[]{GAME_VECTOR})) {
+			var device = new Device(missing);
+			device.link("rotationMatrix");
+			var rotation = device.sources.get(Rotation.KEY);
+			assertFalse(rotation.heading.registered);
+			assertSame(device.sources.get(RotationVector.KEY), rotation.vector);
+			assertNotNull(rotation.vector.values);
+			assertEquals(5_000, (int) device.periods.get(GAME_VECTOR));
+		}
 	}
 
+	// When gravity and the field give no matrix, such as in free fall, the
+	// rotation uses a game vector that runs anyway.
 	@Test
-	public void rotationAndRotationVectorShareOneSourceInAnyOrder() {
+	public void rotationFallsBackOnAVectorThatRuns() {
 		for (var order : List.of(
 				List.of(RotationVector.KEY, Rotation.KEY),
 				List.of(Rotation.KEY, RotationVector.KEY))) {
-			var device = new Device(ROTATION_VECTOR);
+			var device = new Device(GAME_VECTOR);
 			for (var key : order) {
 				device.sources.start(key);
 			}
 			assertSame(device.sources.get(RotationVector.KEY),
 					device.sources.get(Rotation.KEY).vector);
-			assertEquals(1, device.registrationsOf(ROTATION_VECTOR));
+			assertEquals(1, device.registrationsOf(GAME_VECTOR));
 		}
 	}
 
 	@Test
 	public void rotationIsUnavailableWithoutSensors() {
 		var device = new Device();
-		device.link("rotationMatrix");
+		device.link("rotationMatrix", "inclination");
 		var rotation = device.sources.get(Rotation.KEY);
 		rotation.update(1L);
 		assertFalse(rotation.available);
-		assertFalse(rotation.inclined);
+		var inclination = device.sources.get(Inclination.KEY);
+		inclination.update(1L);
+		assertFalse(inclination.inclined);
+	}
+
+	@Test
+	public void theScreenTurnIsHeardUntilTheSourceStops() {
+		var device = new Device(ROTATION_VECTOR);
+		device.link("rotationMatrix");
+		var rotation = device.sources.get(Rotation.KEY);
+		assertEquals(1, device.watching.size());
+		assertEquals(Surface.ROTATION_0, rotation.screenTurn);
+		device.watching.get(0).onTurn(Surface.ROTATION_270);
+		assertEquals(Surface.ROTATION_270, rotation.screenTurn);
+		device.watching.get(0).onTurn(Surface.ROTATION_90);
+		assertEquals(Surface.ROTATION_90, rotation.screenTurn);
+		device.sources.stop();
+		assertTrue(device.watching.isEmpty());
 	}
 
 	// A picture that rests is drawn for a reading that is another one.
@@ -471,9 +509,12 @@ public class SensorSourcesTest {
 	public void shaderSeesRotationMatricesRowByRow() {
 		var device = new Device();
 		var rotation = device.sources.start(Rotation.KEY);
-		for (var name : List.of("rotationMatrix", "orientation",
-				"inclinationMatrix", "inclination")) {
+		var inclination = device.sources.start(Inclination.KEY);
+		for (var name : List.of("rotationMatrix", "orientation")) {
 			assertNotWritten(name, rotation);
+		}
+		for (var name : List.of("inclinationMatrix", "inclination")) {
+			assertNotWritten(name, inclination);
 		}
 
 		// SensorManager's row-major matrices; a shader indexes m[column][row].
@@ -481,14 +522,19 @@ public class SensorSourcesTest {
 		System.arraycopy(matrix, 0, rotation.matrix, 0, 9);
 		rotation.available = true;
 		assertShaderSees(matrix, uploadedMatrix("rotationMatrix", rotation));
-		assertNotWritten("inclinationMatrix", rotation);
-		assertNotWritten("inclination", rotation);
+		assertNotWritten("inclinationMatrix", inclination);
 
-		float[] inclination = {9f, 7f, 8f, 6f, 5f, 4f, 3f, 1f, 2f};
-		System.arraycopy(inclination, 0, rotation.inclinationMatrix, 0, 9);
-		rotation.inclined = true;
-		assertShaderSees(inclination, uploadedMatrix("inclinationMatrix", rotation));
+		float[] inclined = {9f, 7f, 8f, 6f, 5f, 4f, 3f, 1f, 2f};
+		System.arraycopy(inclined, 0, inclination.matrix, 0, 9);
+		inclination.inclined = true;
+		assertShaderSees(inclined, uploadedMatrix("inclinationMatrix", inclination));
 		assertShaderSees(matrix, uploadedMatrix("rotationMatrix", rotation));
+	}
+
+	@Test
+	public void aQuaternionBeforeItsFirstReadingIsNoRotation() {
+		assertFalse(Rotation.lookedAt(new float[4]));
+		assertTrue(Rotation.lookedAt(new float[]{.1f, .2f, .3f, .9273618f}));
 	}
 
 	@Test
