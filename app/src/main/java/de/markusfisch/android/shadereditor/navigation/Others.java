@@ -109,10 +109,11 @@ public final class Others {
 
 	/**
 	 * The row of a subject's folder that holds rows, showing the first of
-	 * them; until a picture of somebody else is loaded, the one that stood
+	 * them under what it says of itself: that tells somebody new where to
+	 * look, a count would not. Until a picture of somebody else is loaded, the one that stood
 	 * in its place stays.
 	 */
-	public static Row folder(Row folder, List<Row> rows, String count) {
+	public static Row folder(Row folder, List<Row> rows) {
 		Row.Inside inside = folder.picture().inside();
 		List<Row> shown = new ArrayList<>();
 		for (Row row : rows) {
@@ -130,8 +131,9 @@ public final class Others {
 				shown.add(row);
 			}
 		}
-		return row(folder, folder.picture().with(count, new Row.Inside(
-				inside.tile(), inside.known(), inside.one(), shown)), count);
+		return row(folder, folder.picture().with(folder.picture().under(),
+				new Row.Inside(inside.tile(), inside.known(), inside.one(),
+						shown)), folder.detail());
 	}
 
 	private static Row row(Row row, Row.Picture picture, String detail) {

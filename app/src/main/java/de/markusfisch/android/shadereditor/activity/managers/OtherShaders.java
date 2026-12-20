@@ -321,9 +321,7 @@ final class OtherShaders implements FolderSource.Decoration,
 		List<Row> rows = Others.among(own, rows(catalog.standing(order(),
 				subject)),
 				List.of(), hold.names);
-		return Others.folder(folder, rows, activity.getResources()
-				.getQuantityString(R.plurals.nav_holds_shaders, rows.size(),
-						rows.size()));
+		return Others.folder(folder, rows);
 	}
 
 	@NonNull
