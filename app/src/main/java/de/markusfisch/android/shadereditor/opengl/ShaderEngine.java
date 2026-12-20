@@ -214,6 +214,11 @@ public final class ShaderEngine {
 	@Nullable
 	private volatile ProjectPath shown;
 	private volatile boolean paused;
+	// How fast the clock goes (SPEC 3.3), and what the GL thread told
+	// the inputs and the host of it last.
+	private volatile float speed = 1f;
+	private float pacedSpeed = 1f;
+	private int pacedFps;
 	private volatile int glesVersion;
 	@Nullable
 	private volatile Fit fit;
@@ -354,6 +359,18 @@ public final class ShaderEngine {
 		requestRender();
 	}
 
+	// Any thread. How fast time, timeDelta, ftime, second and subsecond go
+	// in every pass, from the next frame, with no jump: 1 as the wall's
+	// clock, 0 stands, and a picture that reads nothing else rests. Kept
+	// for the builds after this one. Not a number, or below 0, is not
+	// taken. frame, frameRate, runtime and the date are not of it.
+	public void setSpeed(float speed) {
+		if (speed >= 0 && !Float.isInfinite(speed)) {
+			this.speed = speed;
+			requestRender();
+		}
+	}
+
 	// Any thread. While paused, every pass advances one frame together.
 	public void step() {
 		if (paused) {
@@ -488,6 +505,13 @@ public final class ShaderEngine {
 
 	// GL thread.
 	public void drawFrame() {
+		float speed = this.speed;
+		if (speed != pacedSpeed) {
+			// A picture of the clock rests at 0 and runs at any other.
+			pacedSpeed = speed;
+			inputs.setSpeed(speed);
+			pace(reads, pacedFps);
+		}
 		// Before a newer shader replaces the frame it was asked for.
 		answerThumbnails();
 		var swap = swapInNewestShader();
@@ -591,7 +615,7 @@ public final class ShaderEngine {
 					frame.touchBegan && reads.contains(Change.TOUCH)
 					? now
 					: Math.min(unseen, Change.next(reads, now, frame.time,
-							wall)));
+							wall, speed)));
 		}
 		// Steps asked for faster than frames come are drawn one a frame.
 		if (paused && steps.get() > 0) {
@@ -628,7 +652,7 @@ public final class ShaderEngine {
 	}
 
 	private boolean rests() {
-		return !reads.contains(Change.ALWAYS);
+		return Change.rests(reads, speed);
 	}
 
 	// Any thread. Paused, the next frame played has the new value.
@@ -1003,6 +1027,7 @@ public final class ShaderEngine {
 
 	private void pace(@NonNull Set<Change> reads, int fps) {
 		this.reads = reads;
+		pacedFps = fps;
 		inputs.setRests(rests());
 		var pacer = this.pacer;
 		if (pacer != null) {

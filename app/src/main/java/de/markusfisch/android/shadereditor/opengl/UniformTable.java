@@ -44,22 +44,26 @@ public final class UniformTable {
 
 	public static final List<UniformDef> BUILTINS = List.of(
 			uniform("time", FLOAT, R.string.time_in_seconds_since_load,
-					(in, out) -> out.setFloat(in.time)),
+					(in, out) -> out.setFloat(in.time))
+					.on(Change.CLOCK),
 			uniform("runtime", FLOAT, R.string.rendered_runtime,
 					(in, out) -> out.setFloat(in.runtime)),
 			uniform("second", INT, R.string.int_seconds_since_load,
 					(in, out) -> out.setInt((int) in.time))
 					.on(Change.PICTURE_SECOND),
 			uniform("subsecond", FLOAT, R.string.fractional_part_of_seconds_since_load,
-					(in, out) -> out.setFloat(in.time - (int) in.time)),
+					(in, out) -> out.setFloat(in.time - (int) in.time))
+					.on(Change.CLOCK),
 			uniform("frame", INT, R.string.frame_number,
 					(in, out) -> out.setInt(in.frame)),
 			uniform("timeDelta", FLOAT, R.string.time_delta,
-					(in, out) -> out.setFloat(in.timeDelta)),
+					(in, out) -> out.setFloat(in.timeDelta * in.speed))
+					.on(Change.CLOCK),
 			uniform("frameRate", FLOAT, R.string.frame_rate,
 					(in, out) -> out.setFloat(in.frameRate)),
 			uniform("ftime", FLOAT, R.string.time_in_cycle,
-					(in, out) -> out.setFloat((in.time % in.fTimeMax) / in.fTimeMax * 2f - 1f)),
+					(in, out) -> out.setFloat((in.time % in.fTimeMax) / in.fTimeMax * 2f - 1f))
+					.on(Change.CLOCK),
 			uniform("resolution", VEC2, R.string.resolution_in_pixels,
 					(in, out) -> out.setVec2(in.width, in.height))
 					.on(Change.BUILD),
