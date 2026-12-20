@@ -400,14 +400,16 @@ public class PreprocessorTest {
 
 	@Test
 	public void neverThrowsAndEnds() {
-		Random random = new Random(4);
-		for (String text : TreeTexts.own()) {
+		for (String own : TreeTexts.own()) {
+			Random random = TreeTexts.drawsOf(own, 4);
+			String text = own;
 			for (int i = 0; i < 40; ++i) {
 				text = TreeTexts.damaged(text, random);
 				Compiled c = new Compiled(text);
 				assertTrue(c.tokens.size <= c.raw.size * 64 + (1 << 18));
 			}
 		}
+		Random random = new Random(4);
 		for (int i = 0; i < 3000; ++i) {
 			new Compiled(TreeTexts.soup(random, 1 + random.nextInt(40)));
 		}

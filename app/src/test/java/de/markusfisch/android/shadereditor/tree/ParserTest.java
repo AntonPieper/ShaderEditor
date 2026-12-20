@@ -182,13 +182,15 @@ public class ParserTest {
 
 	@Test
 	public void neverThrowsAndEnds() {
-		Random random = new Random(5);
-		for (String text : TreeTexts.own()) {
+		for (String own : TreeTexts.own()) {
+			Random random = TreeTexts.drawsOf(own, 5);
+			String text = own;
 			for (int i = 0; i < 30; ++i) {
 				text = TreeTexts.damaged(text, random);
 				assertCovered(new Whole(text));
 			}
 		}
+		Random random = new Random(5);
 		for (int i = 0; i < 3000; ++i) {
 			assertCovered(new Whole(TreeTexts.soup(random, 1 + random.nextInt(40))));
 		}
@@ -309,9 +311,9 @@ public class ParserTest {
 	// in how many a name outside the broken item lost its meaning, and
 	// in how many one got another.
 	private static int[] breakItems(boolean anywhere) {
-		Random random = new Random(7);
 		int[] counts = new int[3];
 		for (String text : programs()) {
+			Random random = TreeTexts.drawsOf(text, 7);
 			Whole whole = new Whole(text);
 			List<int[]> items = items(whole, anywhere);
 			if (whole.piece.errors + whole.piece.missing > 0 || items.isEmpty()) {

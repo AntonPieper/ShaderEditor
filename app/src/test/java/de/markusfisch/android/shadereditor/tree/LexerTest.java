@@ -237,13 +237,15 @@ public class LexerTest {
 
 	@Test
 	public void tokensLieInOrderInsideAnyText() {
-		Random random = new Random(1);
-		for (String text : TreeTexts.own()) {
+		for (String own : TreeTexts.own()) {
+			Random random = TreeTexts.drawsOf(own, 1);
+			String text = own;
 			assertInOrder(text);
 			for (int i = 0; i < 40; ++i) {
 				assertInOrder(text = TreeTexts.damaged(text, random));
 			}
 		}
+		Random random = new Random(1);
 		for (int i = 0; i < 2000; ++i) {
 			assertInOrder(TreeTexts.soup(random, 1 + random.nextInt(30)));
 		}
