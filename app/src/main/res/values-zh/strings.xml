@@ -41,7 +41,7 @@
 
 	<string name="wallpaper">壁纸</string>
 	<string name="save_battery">省电模式</string>
-	<string name="save_battery_summary">电池电量低时停止渲染</string>
+	<string name="save_battery_summary">电量低或开启省电模式时停止渲染</string>
 	<string name="sort_by_last_modification">按修改时间排序</string>
 	<string name="sensor_delay">传感器延迟</string>
 	<string name="no_shader_selected">未选择着色器</string>

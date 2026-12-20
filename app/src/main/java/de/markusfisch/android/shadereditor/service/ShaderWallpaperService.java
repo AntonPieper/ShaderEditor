@@ -2,14 +2,18 @@ package de.markusfisch.android.shadereditor.service;
 
 import android.app.WallpaperInfo;
 import android.app.WallpaperManager;
+import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.ContextWrapper;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.opengl.GLSurfaceView;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.service.wallpaper.WallpaperService;
 import android.util.Log;
 import android.view.MotionEvent;
@@ -42,6 +46,13 @@ public class ShaderWallpaperService extends WallpaperService {
 	private static final Set<ShaderWallpaperEngine> engines = new HashSet<>();
 
 	private ComponentName batteryLevelComponent;
+	// Registered at run time: the broadcast reaches no manifest receiver.
+	private final BroadcastReceiver powerSaveReceiver = new BroadcastReceiver() {
+		@Override
+		public void onReceive(Context context, Intent intent) {
+			updateBatterySaver();
+		}
+	};
 
 	/**
 	 * Whether this app's live wallpaper is the one the system shows: what
@@ -68,11 +79,23 @@ public class ShaderWallpaperService extends WallpaperService {
 		batteryLevelComponent = new ComponentName(this,
 				BatteryLevelReceiver.class);
 		enableComponent(batteryLevelComponent, true);
+		updateBatterySaver();
+		registerReceiver(powerSaveReceiver, new IntentFilter(
+				PowerManager.ACTION_POWER_SAVE_MODE_CHANGED));
+	}
+
+	private void updateBatterySaver() {
+		PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+		ShaderEditorApp.preferences.setBatterySaver(
+				pm != null && pm.isPowerSaveMode());
+		BatteryLevelReceiver.updateRenderMode();
 	}
 
 	@Override
 	public void onDestroy() {
 		super.onDestroy();
+		unregisterReceiver(powerSaveReceiver);
+		ShaderEditorApp.preferences.setBatterySaver(false);
 		enableComponent(batteryLevelComponent, false);
 		engines.clear();
 	}
