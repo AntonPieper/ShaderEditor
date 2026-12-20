@@ -1,7 +1,5 @@
 package de.markusfisch.android.shadereditor.widget;
 
-import java.util.Arrays;
-
 import de.markusfisch.android.shadereditor.editor.LineStyles;
 
 // A line in a font whose characters all have one width: a character takes one
@@ -67,23 +65,117 @@ final class Columns {
 		return Math.min(lineLength, offsetAtRight + 1);
 	}
 
-	// What one drawText each draws: start, end, column and colour, four ints a
-	// piece. A piece holds no tab and is not only spaces; pieces of one colour
-	// that only spaces separate are one piece.
-	static int[] pieces(String line, LineStyles.Runs runs, int[] colors,
-			int plain, int tabWidth) {
-		Pieces pieces = new Pieces(line);
+	// A tab-free line has a column for each offset, so it needs no marks.
+	// Else the column at each STEP-th offset, so that a column is a walk of
+	// less than STEP characters, whatever the length of the line.
+	static final int STEP = 256;
+
+	static int[] marks(String line, int tabWidth) {
+		if (line.indexOf('\t') < 0) {
+			return null;
+		}
+		int[] marks = new int[line.length() / STEP + 1];
+		for (int i = 0, column = 0, n = line.length(); i < n; ++i) {
+			if (i % STEP == 0) {
+				marks[i / STEP] = column;
+			}
+			column = next(line.charAt(i), column, tabWidth);
+		}
+		if (line.length() % STEP == 0) {
+			marks[line.length() / STEP] = columnOf(line, line.length(),
+					tabWidth);
+		}
+		return marks;
+	}
+
+	// columnOf, in at most STEP steps.
+	static int columnOf(String line, int offset, int tabWidth, int[] marks) {
+		offset = Math.min(offset, line.length());
+		if (marks == null) {
+			return offset;
+		}
+		int column = marks[offset / STEP];
+		for (int i = offset / STEP * STEP; i < offset; ++i) {
+			column = next(line.charAt(i), column, tabWidth);
+		}
+		return column;
+	}
+
+	// offsetAt, in a search over the marks and at most STEP steps.
+	static int offsetAt(String line, float column, int tabWidth, int[] marks) {
+		if (marks == null) {
+			return column < .5f
+					? 0
+					: Math.min(line.length(), (int) (column + .5f));
+		}
+		int low = 0;
+		for (int high = marks.length - 1; low < high; ) {
+			int mid = (low + high + 1) >>> 1;
+			if (marks[mid] <= column) {
+				low = mid;
+			} else {
+				high = mid - 1;
+			}
+		}
+		int at = marks[low];
+		for (int i = low * STEP, n = line.length(); i < n; ++i) {
+			int next = next(line.charAt(i), at, tabWidth);
+			if (column < (at + next) * .5f) {
+				return i;
+			}
+			at = next;
+		}
+		return line.length();
+	}
+
+	interface Sink {
+		// Characters start to end, none a tab, the first in column.
+		void piece(int start, int end, int column, int color);
+	}
+
+	// What one drawText each draws for the characters from from to to, at
+	// least: start, end, column and colour. A piece holds no tab and is not
+	// only spaces; pieces of one colour that only spaces separate are one
+	// piece. The window is moved out of a surrogate pair at either edge. The
+	// runs before it are found by a search and none after it is read.
+	// Returns the number of runs read after that search.
+	static int pieces(String line, LineStyles.Runs runs, int[] colors,
+			int plain, int tabWidth, int[] marks, int from, int to,
+			Sink sink) {
+		int length = line.length();
+		from = Math.max(0, Math.min(from, length));
+		to = Math.max(from, Math.min(to, length));
+		if (from > 0 && from < length &&
+				Character.isLowSurrogate(line.charAt(from))) {
+			--from;
+		}
+		if (to > 0 && to < length &&
+				Character.isLowSurrogate(line.charAt(to))) {
+			++to;
+		}
 		int count = runs == null ? 0 : runs.size();
-		int column = 0;
-		for (int i = 0, r = 0, length = line.length(); i < length; ) {
+		// The first run that ends after from.
+		int first = 0;
+		for (int high = count; first < high; ) {
+			int mid = (first + high) >>> 1;
+			if (runs.end(mid) > from) {
+				high = mid;
+			} else {
+				first = mid + 1;
+			}
+		}
+		Pieces pieces = new Pieces(line, sink);
+		int column = columnOf(line, from, tabWidth, marks);
+		int r = first;
+		for (int i = from; i < to; ) {
 			int end;
 			int color;
 			if (r < count && runs.start(r) <= i) {
-				end = Math.min(length, runs.end(r));
+				end = Math.min(to, runs.end(r));
 				color = colors[runs.style(r).ordinal()];
 				++r;
 			} else {
-				end = r < count ? Math.min(length, runs.start(r)) : length;
+				end = r < count ? Math.min(to, runs.start(r)) : to;
 				color = plain;
 			}
 			int start = i;
@@ -100,18 +192,24 @@ final class Columns {
 			}
 			pieces.add(start, end, startColumn, color);
 		}
-		return Arrays.copyOf(pieces.out, pieces.size);
+		pieces.flush();
+		return r - first;
 	}
 
 	private static final class Pieces {
 		private final String line;
-		private int[] out = new int[16];
-		private int size;
-		// Whether a tab came after the last piece, so it cannot grow.
+		private final Sink sink;
+		private int start;
+		private int end;
+		private int column;
+		private int color;
+		private boolean pending;
+		// Whether a tab came after the pending piece, so it cannot grow.
 		private boolean tabbed = true;
 
-		private Pieces(String line) {
+		private Pieces(String line, Sink sink) {
 			this.line = line;
+			this.sink = sink;
 		}
 
 		private void add(int start, int end, int column, int color) {
@@ -123,19 +221,24 @@ final class Columns {
 				return;
 			}
 			column += i - start;
-			start = i;
-			if (!tabbed && out[size - 1] == color) {
-				out[size - 3] = end;
+			if (!tabbed && pending && this.color == color) {
+				this.end = end;
 				return;
 			}
-			if (size + 4 > out.length) {
-				out = Arrays.copyOf(out, out.length * 2);
-			}
-			out[size++] = start;
-			out[size++] = end;
-			out[size++] = column;
-			out[size++] = color;
+			flush();
+			this.start = i;
+			this.end = end;
+			this.column = column;
+			this.color = color;
+			pending = true;
 			tabbed = false;
+		}
+
+		private void flush() {
+			if (pending) {
+				sink.piece(start, end, column, color);
+				pending = false;
+			}
 		}
 	}
 }

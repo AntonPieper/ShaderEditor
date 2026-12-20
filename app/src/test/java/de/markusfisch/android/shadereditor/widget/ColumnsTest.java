@@ -112,8 +112,190 @@ public class ColumnsTest {
 				11, 14, 14, number,
 				14, 15, 17, 1,
 				16, 20, 20, comment,
-		}, Columns.pieces(line, runs, colors, 1, 4));
+		}, piecesOf(line, runs, colors, 1, 4, 0, line.length()).ints);
 		assertArrayEquals(new int[]{1, 15, 4, 7, 16, 20, 20, 7},
-				Columns.pieces(line, null, colors, 7, 4));
+				piecesOf(line, null, colors, 7, 4, 0, line.length()).ints);
+	}
+
+	@Test
+	public void drawsWhatAnyLineShowsAndReadsOnlyWhatIsShown() {
+		Random random = new Random(0);
+		int[] colors = new int[Style.values().length];
+		for (int i = 0; i < colors.length; ++i) {
+			colors[i] = 100 + i;
+		}
+		int plain = 7;
+		String pair = "\ud83d\ude00";
+		for (int length : new int[]{0, 1, 80, 9_999, 10_001, 200_000}) {
+			for (String kind : new String[]{"code", "operators", "token",
+					"edges"}) {
+				String line = generate(random, kind, length, pair);
+				for (int tabWidth : new int[]{1, 4}) {
+					LineStyles.Runs runs = new LineStyles(
+							new Document(Text.of(line)), GLSL, 300_000)
+							.runs(0);
+					int[] marks = Columns.marks(line, tabWidth);
+					for (int n = 0; n < 6; ++n) {
+						int from = random.nextInt(line.length() + 1);
+						int to = Math.min(line.length(),
+								from + random.nextInt(120));
+						if (n == 0) {
+							from = 0;
+						} else if (n == 1) {
+							to = line.length();
+							from = Math.max(0, to - 50);
+						}
+						check(line, runs, colors, plain, tabWidth, marks,
+								from, to);
+					}
+				}
+			}
+		}
+	}
+
+	private static String generate(Random random, String kind, int length,
+			String pair) {
+		StringBuilder sb = new StringBuilder();
+		if (kind.equals("edges") && length > 4) {
+			sb.append(pair);
+		}
+		String[] words = {"float", "vec4", "x", "1.0", "//", "\t", " ",
+				"(", ")", "+"};
+		while (sb.length() < length) {
+			switch (kind) {
+				case "operators":
+					sb.append(random.nextBoolean() ? "+" : "a");
+					break;
+				case "token":
+					sb.append('a');
+					break;
+				default:
+					sb.append(words[random.nextInt(words.length)]);
+			}
+		}
+		sb.setLength(Math.max(0, length - (kind.equals("edges") &&
+				length > 4 ? 2 : 0)));
+		if (kind.equals("edges") && length > 4) {
+			sb.append(pair);
+		}
+		return sb.toString();
+	}
+
+	private static void check(String line, LineStyles.Runs runs, int[] colors,
+			int plain, int tabWidth, int[] marks, int from, int to) {
+		Collected got = piecesOf(line, runs, colors, plain, tabWidth, marks,
+				from, to);
+		// A naive walk over all the runs: the colour and column of each
+		// character that is drawn.
+		int[] color = new int[line.length()];
+		java.util.Arrays.fill(color, plain);
+		for (int r = 0; r < runs.size(); ++r) {
+			for (int i = runs.start(r); i < runs.end(r) &&
+					i < line.length(); ++i) {
+				color[i] = colors[runs.style(r).ordinal()];
+			}
+		}
+		int[] column = new int[line.length() + 1];
+		for (int i = 0; i < line.length(); ++i) {
+			column[i + 1] = Columns.next(line.charAt(i), column[i], tabWidth);
+		}
+		boolean[] drawn = new boolean[line.length()];
+		for (int p = 0; p < got.ints.length; p += 4) {
+			for (int i = got.ints[p]; i < got.ints[p + 1]; ++i) {
+				char c = line.charAt(i);
+				assertFalse(c == '\t');
+				if (c == ' ') {
+					continue;
+				}
+				assertFalse("twice " + i, drawn[i]);
+				drawn[i] = true;
+				assertEquals("colour " + i, color[i], got.ints[p + 3]);
+				assertEquals("column " + i, column[i],
+						got.ints[p + 2] + i - got.ints[p]);
+			}
+		}
+		for (int i = 0; i < line.length(); ++i) {
+			char c = line.charAt(i);
+			boolean shown = i >= from && i < to;
+			if (shown && c != ' ' && c != '\t') {
+				assertTrue("missing " + i, drawn[i]);
+			}
+			// Nothing far outside is drawn: one surrogate and a piece's
+			// spaces at most.
+			if (drawn[i]) {
+				assertTrue("outside " + i, i >= from - 1 && i < to + 1);
+			}
+		}
+		// Never half a pair.
+		for (int p = 0; p < got.ints.length; p += 4) {
+			int end = got.ints[p + 1];
+			assertFalse(end < line.length() &&
+					Character.isLowSurrogate(line.charAt(end)));
+			assertFalse(Character.isLowSurrogate(line.charAt(got.ints[p])));
+		}
+		// What is read: the runs that touch the window, and a few more.
+		int touching = 0;
+		for (int r = 0; r < runs.size(); ++r) {
+			if (runs.end(r) > from - 1 && runs.start(r) < to + 1) {
+				++touching;
+			}
+		}
+		assertTrue(got.read + " runs read, " + touching + " shown",
+				got.read <= touching + 2);
+	}
+
+	private static Collected piecesOf(String line, LineStyles.Runs runs,
+			int[] colors, int plain, int tabWidth, int from, int to) {
+		return piecesOf(line, runs, colors, plain, tabWidth,
+				Columns.marks(line, tabWidth), from, to);
+	}
+
+	private static Collected piecesOf(String line, LineStyles.Runs runs,
+			int[] colors, int plain, int tabWidth, int[] marks, int from,
+			int to) {
+		java.util.List<Integer> out = new java.util.ArrayList<>();
+		int read = Columns.pieces(line, runs, colors, plain, tabWidth, marks,
+				from, to, (start, end, column, color) -> {
+					out.add(start);
+					out.add(end);
+					out.add(column);
+					out.add(color);
+				});
+		Collected c = new Collected();
+		c.ints = out.stream().mapToInt(Integer::intValue).toArray();
+		c.read = read;
+		return c;
+	}
+
+	private static final class Collected {
+		private int[] ints;
+		private int read;
+	}
+
+	@Test
+	public void marksFindColumnsAndOffsetsLikeTheWalk() {
+		Random random = new Random(1);
+		StringBuilder sb = new StringBuilder();
+		for (int i = 0; i < 3_000; ++i) {
+			sb.append(random.nextInt(5) == 0 ? '\t' : 'a');
+		}
+		String line = sb.toString();
+		for (int tabWidth : new int[]{1, 4, 8}) {
+			int[] marks = Columns.marks(line, tabWidth);
+			for (int i = 0; i < 2_000; ++i) {
+				int offset = random.nextInt(line.length() + 5);
+				assertEquals(Columns.columnOf(line, offset, tabWidth),
+						Columns.columnOf(line, offset, tabWidth, marks));
+				float column = random.nextInt(30_000) / 10f - 3;
+				assertEquals(Columns.offsetAt(line, column, tabWidth),
+						Columns.offsetAt(line, column, tabWidth, marks));
+			}
+		}
+		for (String plainLine : new String[]{"", "abc"}) {
+			for (float column : new float[]{-1, 0, .4f, .5f, 1.4f, 2.5f, 9}) {
+				assertEquals(Columns.offsetAt(plainLine, column, 4),
+						Columns.offsetAt(plainLine, column, 4, null));
+			}
+		}
 	}
 }
