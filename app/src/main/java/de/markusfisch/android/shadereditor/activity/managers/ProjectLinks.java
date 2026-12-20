@@ -131,6 +131,10 @@ final class ProjectLinks implements FileLinks {
 	private Runnable changed;
 	@Nullable
 	private HostCompletion.Named pointed;
+	private int pointedLine;
+	// The sampler whose input Replace changes, where it is offered.
+	@Nullable
+	private String replacing;
 	@Nullable
 	private WayBack way;
 	// Of the last rename or deletion heard of.
@@ -216,7 +220,7 @@ final class ProjectLinks implements FileLinks {
 		fresh.clear();
 		pictures.evictAll();
 		unpictured.clear();
-		point(null);
+		point(null, 0);
 	}
 
 	void destroy() {
@@ -304,11 +308,13 @@ final class ProjectLinks implements FileLinks {
 	}
 
 	@Override
-	public void point(@Nullable HostCompletion.Named named) {
-		if (Objects.equals(named, pointed)) {
+	public void point(@Nullable HostCompletion.Named named, int line) {
+		if (Objects.equals(named, pointed) && line == pointedLine) {
 			return;
 		}
 		pointed = named;
+		pointedLine = line;
+		replacing = null;
 		OpenProject open = project;
 		if (named == null || open == null) {
 			host.showReference(null);
@@ -318,6 +324,23 @@ final class ProjectLinks implements FileLinks {
 		boolean image = named.kind() != HostCompletion.Kind.INCLUDE &&
 				FileKind.hint(path.getFileName(), null) == FileKind.PICTURE;
 		host.showReference(reference(named, image));
+		Document document = file != null ? open.document(file) : null;
+		if (named.kind() == HostCompletion.Kind.INPUT && document != null &&
+				canAttachInput()) {
+			// Off the main thread: it reads the whole text.
+			String text = document.text().toString();
+			int asked = generation;
+			listings.execute(() -> {
+				String sampler = AttachInput.annotated(text, line);
+				handler.post(() -> {
+					if (sampler != null && asked == generation &&
+							named.equals(pointed) && line == pointedLine) {
+						replacing = sampler;
+						host.showReference(reference(named, image));
+					}
+				});
+			});
+		}
 		if (named.kind() == HostCompletion.Kind.INCLUDE ||
 				pictures.get(path) != null || unpictured.contains(path)) {
 			return;
@@ -360,7 +383,8 @@ final class ProjectLinks implements FileLinks {
 				show != null && !code && !image
 						? () -> show.show(path)
 						: null,
-				image ? null : () -> open(path, 0));
+				image ? null : () -> open(path, 0),
+				replacing != null ? () -> attachInput(replacing) : null);
 	}
 
 	// Each once, in order, as the programs of the file shown compile it;

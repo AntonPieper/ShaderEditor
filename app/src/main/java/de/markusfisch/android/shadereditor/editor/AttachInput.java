@@ -12,12 +12,23 @@ import de.markusfisch.android.shadereditor.project.PreprocessorScan;
  * {@code #pragma se input} lines of the statement Add input made go
  * above its declaration, whose name and type stay; a declaration of
  * several names is split, as a directive annotates one. Only a plain
- * declaration outside any #if is annotated (SPEC 3.1).
+ * declaration outside any #if is annotated (SPEC 3.1). Where it has an
+ * input line already, only the path of that line is replaced.
  */
 public final class AttachInput {
 	private static final Pattern DECLARATION = Pattern.compile(
 			"uniform\\s+(?:(lowp|mediump|highp)\\s+)?" +
 					"(sampler2D|samplerCube)\\s+(\\w+(?:\\s*,\\s*\\w+)*)\\s*;");
+
+	// An input line with its path and the declaration it annotates;
+	// group 1 is another input line above it, 2 the path, 3 the rest of
+	// the line, 4 the sampler.
+	private static final String INPUT =
+			"[ \\t]*#[ \\t]*pragma[ \\t]+se[ \\t]+input\\b";
+	private static final Pattern ANNOTATED = Pattern.compile("(" + INPUT +
+			"[^\\n]*\\s*)?" + INPUT + "[ \\t]+(\"[^\"\\n]*\")([^\\n]*)\\s*" +
+			"uniform\\s+(?:(?:lowp|mediump|highp)\\s+)?" +
+			"(?:sampler2D|samplerCube)\\s+(\\w+)\\s*;");
 
 	/** Replace start to end by text; declaration is where it then starts. */
 	public record Edit(int start, int end, String text, int declaration) {
@@ -51,6 +62,10 @@ public final class AttachInput {
 				!lines[0].startsWith("#pragma se input")) {
 			return null;
 		}
+		Matcher old = annotation(text, m -> sampler.equals(m.group(4)));
+		if (old != null) {
+			return replace(old, spot, lines[0]);
+		}
 		int eol = text.indexOf('\n', spot.start());
 		String lineEnd = eol > 0 && text.charAt(eol - 1) == '\r'
 				? "\r\n"
@@ -80,6 +95,54 @@ public final class AttachInput {
 		}
 		return new Edit(spot.start(), spot.end(), out.toString(),
 				declaration);
+	}
+
+	/**
+	 * The sampler of the input line at line, from 0, where Replace is
+	 * offered: its declaration is one Add input reads, and no other
+	 * input line stands above it.
+	 */
+	public static String annotated(String text, int line) {
+		Matcher old = annotation(text, m -> text.substring(0, m.start())
+				.split("\n", -1).length - 1 == line);
+		return old != null ? old.group(4) : null;
+	}
+
+	private interface Which { boolean test(Matcher found); }
+
+	// The first input line above a declaration Replace can change that
+	// which accepts, or null.
+	private static Matcher annotation(String text, Which which) {
+		Matcher found = ANNOTATED.matcher(PreprocessorScan.code(text));
+		while (found.find()) {
+			Spot spot = found.group(1) == null
+					? spot(text, found.group(4))
+					: null;
+			if (spot != null && spot.end() == found.end() &&
+					spot.names().size() == 1 && which.test(found)) {
+				return found;
+			}
+		}
+		return null;
+	}
+
+	// The edit that puts the path of directive in place of that of
+	// old, and its frame in place of the one old has: what else the
+	// line says stays as written.
+	private static Edit replace(Matcher old, Spot spot, String directive) {
+		Matcher path = Pattern.compile("\"[^\"\n]*\"").matcher(directive);
+		if (!path.find()) {
+			return null;
+		}
+		Matcher frame = Pattern.compile("\\sframe=\\S*")
+				.matcher(directive.substring(path.end()));
+		String line = path.group() + old.group(3).stripTrailing()
+				.replaceAll("\\s+frame=\\S*", "") +
+				(frame.find() ? frame.group() : "");
+		int end = old.end(3) - (old.group(3).length() -
+				old.group(3).stripTrailing().length());
+		return new Edit(old.start(2), end, line,
+				spot.start() + line.length() - (end - old.start(2)));
 	}
 
 	private static String declare(Spot spot, List<String> names) {
