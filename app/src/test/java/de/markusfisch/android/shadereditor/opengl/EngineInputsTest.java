@@ -378,6 +378,22 @@ public class EngineInputsTest {
 		assertEquals(60f, inputs.capture(now + MILLI, 3f).frameRate, 0f);
 	}
 
+	// A picture drawn once a second moves by a second, not by half of one.
+	@Test
+	public void aFrameMayTakeTwiceWhatFpsSays() {
+		var inputs = new EngineInputs();
+		inputs.resize(8, 8);
+		inputs.setFps(1);
+		inputs.restart(1f, 0L);
+		inputs.capture(0, 3f);
+		assertEquals(1f, inputs.capture(SECOND, 3f).timeDelta, EPSILON);
+		assertEquals(2f, inputs.capture(60 * SECOND, 3f).timeDelta, EPSILON);
+		inputs.setFps(20);
+		assertEquals(.5f, inputs.capture(90 * SECOND, 3f).timeDelta, EPSILON);
+		inputs.setFps(0);
+		assertEquals(.5f, inputs.capture(99 * SECOND, 3f).timeDelta, EPSILON);
+	}
+
 	private static EngineInputs.Touch touch(int action, float... pointers) {
 		return new EngineInputs.Touch(action, pointers, pointers.length / 3);
 	}

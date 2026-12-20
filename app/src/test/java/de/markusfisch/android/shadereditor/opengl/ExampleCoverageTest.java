@@ -23,6 +23,8 @@ public class ExampleCoverageTest {
 	private static final Map<String, String> EXEMPT = new TreeMap<>();
 
 	static {
+		EXEMPT.put("frameRate", "Ink read it to fade at the same speed on every "
+				+ "screen, which fps= does now; nothing else needs it");
 		EXEMPT.put("gyroscope", "a direction that turns with the phone, (1, 1, 1) "
 				+ "turned by the rotation since load, which no example uses yet");
 		EXEMPT.put("inclinationMatrix", "only the rotation by inclination about "

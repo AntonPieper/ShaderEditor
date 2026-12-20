@@ -3,6 +3,8 @@ package de.markusfisch.android.shadereditor.widget;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.opengl.GLSurfaceView;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.AttributeSet;
 import android.view.Choreographer;
 import android.view.MotionEvent;
@@ -24,6 +26,7 @@ import javax.microedition.khronos.opengles.GL10;
 
 import de.markusfisch.android.shadereditor.database.Database;
 import de.markusfisch.android.shadereditor.opengl.Fit;
+import de.markusfisch.android.shadereditor.opengl.Pace;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.opengl.Tuning;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
@@ -74,8 +77,12 @@ public class ShaderView extends GLSurfaceView {
 	private int contextVersion = 2;
 	private int requestedRenderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY;
 	private boolean paused;
-	// Frames a second, 0 for as fast as the screen.
+	// Frames a second, 0 for as fast as the screen: what the user chose,
+	// and what the file that runs says.
 	private int frameRateLimit;
+	private int fileLimit;
+	// When the next frame of the limit is due.
+	private long due;
 	private boolean resumed = true;
 	// Not attached only after it was detached: the wallpaper's view is
 	// never in a window.
@@ -128,13 +135,25 @@ public class ShaderView extends GLSurfaceView {
 	// surface: Surface.setFrameRate() slows the whole display, so all that
 	// is over the picture too, also while it is touched. Main thread.
 	public void setFrameRateLimit(int limit) {
-		limit = Math.max(0, limit);
-		if (limit != frameRateLimit) {
+		setLimits(Math.max(0, limit), fileLimit);
+	}
+
+	private void setLimits(int user, int file) {
+		int before = limit(frameRateLimit, fileLimit);
+		frameRateLimit = user;
+		fileLimit = file;
+		if (limit(user, file) != before) {
 			// The rate it tells was of the limit before.
 			engine.paceChanged();
+			// Paced again from now: the frame that waits may be far away.
+			stopPacing();
 		}
-		frameRateLimit = limit;
 		applyRenderMode();
+	}
+
+	/** Return the lower of two limits, of which 0 is none. */
+	public static int limit(int a, int b) {
+		return a == 0 || b == 0 ? Math.max(a, b) : Math.min(a, b);
 	}
 
 	@Override
@@ -236,18 +255,24 @@ public class ShaderView extends GLSurfaceView {
 	}
 
 	private void applyRenderMode() {
-		super.setRenderMode(renderMode(paused, frameRateLimit,
-				requestedRenderMode));
-		boolean pace = paces(paused, frameRateLimit, requestedRenderMode,
-				resumed, attached);
-		if (pace != pacing) {
-			pacing = pace;
-			if (pace) {
-				requestRender();
-				schedulePace(System.nanoTime());
-			} else {
-				Choreographer.getInstance().removeFrameCallback(this.pace);
-			}
+		int limit = limit(frameRateLimit, fileLimit);
+		super.setRenderMode(renderMode(paused, limit, requestedRenderMode));
+		boolean pace = paces(paused, limit, requestedRenderMode, resumed,
+				attached);
+		if (!pace) {
+			stopPacing();
+		} else if (!pacing) {
+			pacing = true;
+			requestRender();
+			due = System.nanoTime();
+			schedulePace(due);
+		}
+	}
+
+	private void stopPacing() {
+		if (pacing) {
+			pacing = false;
+			Choreographer.getInstance().removeFrameCallback(pace);
 		}
 	}
 
@@ -271,9 +296,9 @@ public class ShaderView extends GLSurfaceView {
 	// late callback does not make the next frame late; 4 ms, a quarter of
 	// a 60 Hz frame, early, as display frames do not come exactly evenly.
 	private void schedulePace(long frameTimeNanos) {
-		long due = frameTimeNanos + 1000000000L / frameRateLimit - 4000000L;
-		Choreographer.getInstance().postFrameCallbackDelayed(pace,
-				Math.max(0, (due - System.nanoTime()) / 1000000L));
+		due = Pace.next(due, frameTimeNanos, limit(frameRateLimit, fileLimit));
+		Choreographer.getInstance().postFrameCallbackDelayed(pace, Math.max(0,
+				(due - 4000000L - System.nanoTime()) / 1000000L));
 	}
 
 	public void setFit(@Nullable Fit fit) {
@@ -343,6 +368,10 @@ public class ShaderView extends GLSurfaceView {
 	private void init(Context context, int renderMode) {
 		engine = new ShaderEngine(new ContextEngineHost(context));
 		engine.setRenderRequester(this::requestRender);
+		// Not post(): the wallpaper's view is never in a window.
+		var main = new Handler(Looper.getMainLooper());
+		engine.setPaceListener(fps -> main.post(
+				() -> setLimits(frameRateLimit, fps)));
 		engine.setCompileHint(new MissingSemicolonHint());
 
 		// On some devices it's important to setEGLContextClientVersion()

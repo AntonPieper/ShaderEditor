@@ -56,7 +56,10 @@ public record HostDirective(
 			Wrap wrapT) {
 	}
 
-	/** width and height are set together by size=. */
+	/**
+	 * width and height are set together by size=; fps is the most often
+	 * it is drawn a second.
+	 */
 	public record Target(
 			ProjectPath file,
 			int line,
@@ -65,14 +68,16 @@ public record HostDirective(
 			Integer height,
 			Format format,
 			ProjectPath initial,
-			Filter present) {
+			Filter present,
+			Integer fps) {
 	}
 
 	// The option keys of each command; HostCompletion offers them.
 	static final List<String> INPUT_KEYS = List.of(
 			"frame", "filter", "min", "mag", "mipmap", "wrap");
 	static final List<String> TARGET_KEYS = List.of(
-			"scale", "size", "format", "initial", "present");
+			"scale", "size", "format", "initial", "present", "fps");
+	static final int MAX_FPS = 240;
 	private static final Pattern MISSPELLED = Pattern.compile(
 			"se(\\.|::|_)(input|target)\\b.*", Pattern.DOTALL);
 	// se input or se target behind other text, such as a comment, which
@@ -81,6 +86,7 @@ public record HostDirective(
 			"\\bse(\\s+|\\.|::|_)(input|target)\\b");
 	private static final Pattern DECIMAL = Pattern.compile(
 			"[0-9]+(\\.[0-9]*)?|\\.[0-9]+");
+	private static final Pattern WHOLE = Pattern.compile("[0-9]+");
 	private static final Pattern SIZE = Pattern.compile(
 			"([0-9]+)x([0-9]+)");
 
@@ -267,11 +273,12 @@ public record HostDirective(
 				initialPath = path(initial);
 			}
 			Filter present = choice(options, "present", Filter.values());
+			Integer fps = fps(options.get("fps"));
 			if (diagnostics.size() == errors) {
 				target = new Target(at.file(), at.line(), scale,
 						size != null ? size[0] : null,
 						size != null ? size[1] : null,
-						format, initialPath, present);
+						format, initialPath, present, fps);
 			}
 		}
 
@@ -308,6 +315,24 @@ public record HostDirective(
 				return null;
 			}
 			return scale.doubleValue();
+		}
+
+		private Integer fps(String value) {
+			if (value == null) {
+				return null;
+			} else if (!WHOLE.matcher(value).matches()) {
+				error("Invalid fps=" + value + ", write a whole number " +
+						"such as fps=30");
+				return null;
+			}
+			BigDecimal fps = new BigDecimal(value);
+			if (fps.signum() == 0 ||
+					fps.compareTo(BigDecimal.valueOf(MAX_FPS)) > 0) {
+				error("fps=" + value + " must be at least 1 and at most " +
+						MAX_FPS);
+				return null;
+			}
+			return fps.intValue();
 		}
 
 		private int[] size(String value) {

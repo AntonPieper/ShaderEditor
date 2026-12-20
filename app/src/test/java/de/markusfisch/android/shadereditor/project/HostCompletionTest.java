@@ -150,7 +150,7 @@ public class HostCompletionTest {
 				words("#pragma se input \"noise.png\" |"));
 		assertEquals(List.of("frame=", "wrap=", "mipmap="),
 				words("#pragma se input \"blur.frag\" filter=linear |"));
-		assertEquals(List.of("format=", "initial=", "present="),
+		assertEquals(List.of("format=", "initial=", "present=", "fps="),
 				words("#pragma se target size=64x64 |"));
 		assertEquals("#pragma se target initial=\"|",
 				choose("#pragma se target i|", "initial="));
@@ -168,6 +168,8 @@ public class HostCompletionTest {
 				words("#pragma se target scale=|"));
 		assertEquals(List.of("0.5", "0.25", "0.125", "0.0625", "0.03125"),
 				words("#pragma se target scale=0.|"));
+		assertEquals(List.of("60", "30", "20", "15", "5", "1"),
+				words("#pragma se target fps=|"));
 		assertEquals("#pragma se input \"a.png\" filter=linear| wrap=clamp",
 				choose("#pragma se input \"a.png\" filter=l| wrap=clamp",
 						"linear"));

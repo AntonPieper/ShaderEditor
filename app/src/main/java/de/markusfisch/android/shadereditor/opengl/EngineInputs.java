@@ -25,7 +25,8 @@ final class EngineInputs {
 	// first after a restart or a pause.
 	static final float FIRST_TIME_DELTA = 1f / 60f;
 	// The most a frame is said to have taken, so that frames that
-	// stopped coming for a while are not one long step.
+	// stopped coming for a while are not one long step; two frames'
+	// time where the running shader's fps= is so low that it is more.
 	static final float LONGEST_TIME_DELTA = .5f;
 	// The rate before frames were counted for the first time.
 	static final float FIRST_FRAME_RATE = 60f;
@@ -65,6 +66,7 @@ final class EngineInputs {
 	// pause.
 	private long lastCapture;
 	private boolean hasLastCapture;
+	private float longestDelta = LONGEST_TIME_DELTA;
 	// The frames counted since rateSince for the next rate; not
 	// counting after a pause, until a frame comes.
 	private float frameRate = FIRST_FRAME_RATE;
@@ -183,6 +185,13 @@ final class EngineInputs {
 			this.quality = quality;
 			setRenderSize();
 		}
+	}
+
+	// GL thread. The running shader's fps=, 0 for none.
+	void setFps(int fps) {
+		longestDelta = fps > 0
+				? Math.max(LONGEST_TIME_DELTA, 2f / fps)
+				: LONGEST_TIME_DELTA;
 	}
 
 	// Guarded by lock.
@@ -307,7 +316,7 @@ final class EngineInputs {
 				in.frame = frame++;
 				in.timeDelta = hasLastCapture
 						? Math.min((now - lastCapture) / NS_PER_SECOND,
-						LONGEST_TIME_DELTA)
+						longestDelta)
 						: FIRST_TIME_DELTA;
 				lastCapture = now;
 				hasLastCapture = true;

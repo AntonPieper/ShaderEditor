@@ -7,7 +7,8 @@ precision mediump float;
 // The board: one pixel per cell, an eighth of the screen each way. A
 // smaller scale makes larger cells; change it here or in the size of
 // this pass in the list of passes. It starts as what seed.frag draws.
-#pragma se target scale=0.125 initial="seed.frag"
+// 60 generations a second, also on a screen that draws more frames.
+#pragma se target scale=0.125 initial="seed.frag" fps=60
 // This pass's own picture of the frame before: the board it advances.
 #pragma se input "life.frag" frame=previous
 uniform sampler2D board;

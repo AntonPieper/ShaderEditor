@@ -71,6 +71,8 @@ public record RunningPasses(@NonNull List<Row> rows) {
 	 * @param reads      in the order of its inputs, then what it starts as
 	 * @param startsFrom the picture its first frame is, or null
 	 * @param problems   the build's warnings in its file
+	 * @param fps        the most often it is drawn a second, as its file
+	 *                   says, 0 for every frame
 	 */
 	public record Row(
 			@NonNull ProjectPath file,
@@ -81,7 +83,8 @@ public record RunningPasses(@NonNull List<Row> rows) {
 			@NonNull List<ProjectPath> pictures,
 			@Nullable ProjectPath startsFrom,
 			@NonNull List<ProjectDiagnostic> problems,
-			@NonNull SizeLine sizeLine) {
+			@NonNull SizeLine sizeLine,
+			int fps) {
 		public Row {
 			reads = List.copyOf(reads);
 			pictures = List.copyOf(pictures);
@@ -93,6 +96,23 @@ public record RunningPasses(@NonNull List<Row> rows) {
 		rows = List.copyOf(rows);
 	}
 
+	/** The output's row, null when nothing draws. */
+	@Nullable
+	public Row output() {
+		for (var row : rows) {
+			if (row.output) {
+				return row;
+			}
+		}
+		return null;
+	}
+
+	/** The most frames a second the running file asks for, 0 for any. */
+	public int fps() {
+		var output = output();
+		return output != null ? output.fps : 0;
+	}
+
 	public int indexOf(@NonNull ProjectPath file) {
 		for (int i = 0; i < rows.size(); ++i) {
 			if (rows.get(i).file.equals(file)) {
@@ -102,7 +122,8 @@ public record RunningPasses(@NonNull List<Row> rows) {
 		return -1;
 	}
 
-	// Rows built for other still fit: only warnings and size lines differ.
+	// Rows built for other still fit: only warnings and what the target
+	// lines say differ.
 	public boolean sameGraph(@NonNull RunningPasses other) {
 		return graph().equals(other.graph());
 	}
@@ -181,7 +202,8 @@ public record RunningPasses(@NonNull List<Row> rows) {
 					index == plan.output(),
 					pass.perFrame() || drawnOnce[index],
 					reads, pictures, startsFrom, problems,
-					sizeLine(plan.programs().get(pass.program()), pass)));
+					sizeLine(plan.programs().get(pass.program()), pass),
+					pass.target().fps()));
 		}
 		return new RunningPasses(rows);
 	}

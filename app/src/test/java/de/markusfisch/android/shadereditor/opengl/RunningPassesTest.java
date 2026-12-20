@@ -103,9 +103,9 @@ public class RunningPassesTest {
 	@Test
 	public void everyRowSaysWhereItsSizeIsWritten() {
 		var ink = example("Ink/main.frag").rows();
-		// ink.frag: "#pragma se target scale=0.5 initial=..." on line 9.
-		assertEquals(new RunningPasses.SizeLine(path("Ink/ink.frag"), 9, true,
-						0.5, 0, 0),
+		// ink.frag: "#pragma se target scale=0.5 initial=..." on line 11.
+		assertEquals(new RunningPasses.SizeLine(path("Ink/ink.frag"), 11,
+						true, 0.5, 0, 0),
 				ink.get(1).sizeLine());
 		// main.frag has none and no #version: a new one goes first.
 		assertEquals(new RunningPasses.SizeLine(path("Ink/main.frag"), 1,
@@ -160,10 +160,10 @@ public class RunningPassesTest {
 							"w", r.file(), 7)),
 					new RunningPasses.SizeLine(size.file(), size.line() + 1,
 							size.exists(), size.scale(), size.width(),
-							size.height())));
+							size.height()), r.fps() + 1));
 			read.add(new RunningPasses.Row(r.file(), r.kind(), r.output(),
 					r.drawn(), r.output() ? List.of() : r.reads(), r.pictures(),
-					r.startsFrom(), r.problems(), size));
+					r.startsFrom(), r.problems(), size, r.fps()));
 		}
 
 		assertFalse(ink.equals(new RunningPasses(moved)));

@@ -164,7 +164,7 @@ Why variables and not a renaming of the text, as the single-tab paste does: a sh
 
 `iTimeDelta` and `iFrameRate` are two builtins of the app, `timeDelta` and `frameRate`, made for every shader and with the site's rules (**site**):
 
-- `timeDelta` is the time between the frame before and this one in seconds. It is 1/60 where there is no frame before: on the first frame, after a restart, and after a pause. It is never more than 0.5.
+- `timeDelta` is the time between the frame before and this one in seconds. It is 1/60 where there is no frame before: on the first frame, after a restart, and after a pause. It is never more than 0.5, or than two frames' time where the running file asks for fewer than four a second. In a pass with `fps=`, both are of the pass's own draws (SPEC 5).
 - `frameRate` starts at 60. Frames are counted, and each time more than half a second has passed since the last count, the rate becomes the frames counted by the time they took. It is not `1.0 / timeDelta`. The app does not count a pause into it; on the site a hidden tab makes one low value.
 
 `iMouse` (**site**): x and y are where the pointer is while it is down, and stay; z and w are where it went down. z is positive while it is down and negative after. w is positive only in the first frame after it went down and negative in every other, also while it is held. The app's `mouse` as a vec4 is exactly that: the engine tells one frame that a touch began.

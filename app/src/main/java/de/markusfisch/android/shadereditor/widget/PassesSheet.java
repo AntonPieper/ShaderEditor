@@ -330,6 +330,11 @@ public final class PassesSheet {
 					pictures, facts, fit, limit, frame, problems, tapped, restoring);
 		}
 
+		/** The limit and the running file's own, the lower one; 0 for none. */
+		int mostFrames() {
+			return ShaderView.limit(limit, passes.fps());
+		}
+
 		State withLimit(int limit) {
 			return new State(open, available, paused, passes, shown, quality,
 					pictures, facts, fit, limit, frame, problems, tapped, restoring);
@@ -813,14 +818,30 @@ public final class PassesSheet {
 		return Math.max(0, code[1] - parent[1]);
 	}
 
+	// A limit that is not below what the running file says does nothing.
+	static boolean offersLimit(int limit, int file) {
+		return file == 0 || limit < file;
+	}
+
 	// The limits, in a menu at the chip.
 	private void chooseLimit(@NonNull View anchor) {
 		var menu = new PopupMenu(activity, anchor);
+		var output = state.passes.output();
+		int file = output != null ? output.fps() : 0;
+		int checked = file > 0 && state.mostFrames() == file
+				? 0
+				: state.limit;
 		for (int i = 0; i < LIMITS.length; ++i) {
-			menu.getMenu().add(1, i, i, LIMITS[i] == 0
-					? activity.getString(R.string.passes_limit_none)
-					: String.valueOf(LIMITS[i]))
-					.setChecked(LIMITS[i] == state.limit);
+			if (!offersLimit(LIMITS[i], file)) {
+				continue;
+			}
+			menu.getMenu().add(1, i, i, LIMITS[i] > 0
+					? String.valueOf(LIMITS[i])
+					: file > 0
+					// Where that limit is written.
+					? file + " · " + output.file().getFileName()
+					: activity.getString(R.string.passes_limit_none))
+					.setChecked(LIMITS[i] == checked);
 		}
 		menu.getMenu().setGroupCheckable(1, true, true);
 		menu.setOnMenuItemClickListener(item -> {
@@ -879,7 +900,7 @@ public final class PassesSheet {
 		Fit range = to != null ? to : from;
 		if (range == null || to != null && from != null ||
 				range.low() < 0 || !animates(activity) ||
-				(!state.paused && view.getFrameRateLimit() > 0)) {
+				(!state.paused && state.mostFrames() > 0)) {
 			view.setFit(to);
 			return;
 		}
@@ -1116,14 +1137,15 @@ public final class PassesSheet {
 		restart.setEnabled(runs);
 		limit.setEnabled(runs);
 		// A new text lays the sheet out again.
-		if (state.limit != was.limit || was == state) {
+		int most = state.mostFrames();
+		if (most != was.mostFrames() || was == state) {
 			// Filled while the shader is throttled, outlined otherwise.
-			limit.setChipBackgroundColor(ColorStateList.valueOf(state.limit > 0
+			limit.setChipBackgroundColor(ColorStateList.valueOf(most > 0
 					? MaterialColors.getColor(limit,
 							com.google.android.material.R.attr.colorSecondaryContainer)
 					: Color.TRANSPARENT));
-			limit.setText(state.limit > 0
-					? activity.getString(R.string.passes_limit, state.limit)
+			limit.setText(most > 0
+					? activity.getString(R.string.passes_limit, most)
 					: activity.getString(R.string.passes_no_limit));
 		}
 		for (int i = 0; i < qualities.length; ++i) {
@@ -1748,7 +1770,7 @@ public final class PassesSheet {
 			current = is ? i : current;
 			var size = scale == null
 					? new RenderPlan.Size(line.width(), line.height())
-					: new RenderPlan.Target(scale, 0, 0, null, null,
+					: new RenderPlan.Target(scale, 0, 0, null, null, 0,
 							row.file(), 0).size(render, Integer.MAX_VALUE)
 					.value();
 			items.add(1, i, i, scale == null

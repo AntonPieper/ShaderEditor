@@ -192,6 +192,20 @@ public class HostDirectiveTest {
 	}
 
 	@Test
+	public void readsHowOftenAPassIsDrawn() {
+		assertEquals(Integer.valueOf(1), target("fps=1").fps());
+		assertEquals(Integer.valueOf(240), target("scale=0.5 fps=240").fps());
+		assertNull(target("scale=0.5").fps());
+		assertError("at least 1 and at most 240", "se target fps=0");
+		assertError("at least 1 and at most 240", "se target fps=241");
+		assertError("at most 240", "se target fps=99999999999");
+		for (String value : new String[]{"", "-1", "29.97", "30fps", "1e1"}) {
+			assertError("write a whole number such as fps=30",
+					"se target fps=" + value);
+		}
+	}
+
+	@Test
 	public void rejectsFrameOnAnEngineSampler() {
 		assertError("frame= applies only", "se input frame=current");
 	}

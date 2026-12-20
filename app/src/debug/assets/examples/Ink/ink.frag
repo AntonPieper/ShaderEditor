@@ -5,8 +5,10 @@ precision mediump float;
 #endif
 
 // The ink, at half size: soft ink needs no more. Before the first frame,
-// and on every restart, it is what seed.frag draws.
-#pragma se target scale=0.5 initial="seed.frag"
+// and on every restart, it is what seed.frag draws. Drawn at most 60
+// times a second, also on a screen of 120, as it adds and fades ink by
+// the frame.
+#pragma se target scale=0.5 initial="seed.frag" fps=60
 // This pass's own picture of the frame before, read between pixels as
 // the ink moves less than a pixel a frame.
 #pragma se input "ink.frag" frame=previous filter=linear
@@ -17,9 +19,8 @@ uniform sampler2D ink;
 
 uniform vec2 resolution; // size of this pass's picture in pixels
 uniform float time; // seconds since load
-uniform int frame; // frames drawn since load
-uniform float timeDelta; // seconds the frame before took
-uniform float frameRate; // frames per second, counted over half a second
+uniform int frame; // how often this pass was drawn since load
+uniform float timeDelta; // seconds since this pass was drawn last
 uniform vec3 gravity; // m/s^2 along the phone's axes; 0 without the sensor
 uniform int pointerCount; // fingers on the screen now, 0..10
 uniform vec3 pointers[10]; // x, y in pixels of this picture, and pressure
@@ -42,23 +43,20 @@ void main(void) {
 	// axes; in landscape the screen's axes are the phone's turned.
 	vec2 down = -gravity.xy / 9.81;
 	if (resolution.x > resolution.y) {
-		down = (gravity.x < 0.0 ? -1.0 : 1.0) * vec2(down.y, -down.x);
+		down = (gravity.x < 0.0 ? -1.0 : 1.0) * vec2(-down.y, down.x);
 	}
 	// Speed in pixels of this picture per sixtieth of a second. A frame
-	// moves the ink by the time it took, so the ink flows as fast on a
-	// screen that draws 120 frames a second as on one that draws 60.
+	// moves the ink by the time it took, so the ink flows as fast where
+	// fewer frames are drawn.
 	vec2 v = 0.6 * flow(2.0 * p + 0.02 * time) + 0.6 * down;
 	v *= 60.0 * timeDelta;
 
 	// Move: what is here now was a little upstream a frame ago.
 	vec3 color = texture2D(ink, (gl_FragCoord.xy - v) / resolution).rgb;
-	// Fade by one step of the 8 bits a channel has, 15 times a second:
-	// full ink is gone after about 17 s. A smaller step would round back
-	// to the same value and never fade, so the step cannot be scaled by
-	// timeDelta; how many frames lie between two steps comes from the
-	// frame rate instead, every fourth at 60 frames a second.
-	float between = max(1.0, floor(frameRate / 15.0 + 0.5));
-	color = max(color - step(mod(float(frame), between), 0.5) / 255.0, 0.0);
+	// Fade by one step of the 8 bits a channel has in every fourth frame:
+	// full ink is gone after about 17 s. A smaller step in every frame
+	// would round back to the same value and never fade.
+	color = max(color - step(mod(float(frame), 4.0), 0.5) / 255.0, 0.0);
 
 	// Add. Two drops wander slowly and let ink out, so the paper never
 	// empties; each finger adds more where it is.

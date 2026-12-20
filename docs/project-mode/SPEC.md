@@ -211,11 +211,16 @@ Each independently compiled shader file may contain at most one `se target` dire
                   [format=rgba8|rgba16f]
                   [initial=quoted-path]
                   [present=nearest|linear]
+                  [fps=integer]
 ```
 
 At least one property is required when the directive is present. `scale` and `size` are mutually exclusive. Defaults are `scale=1`, `format=rgba8`, no `initial`, `present=nearest`. Scale is a decimal greater than zero and no greater than one, written with at most six digits after the decimal point; no exponent, expressions or macros. It is compared and applied as that exact decimal. Size dimensions are positive decimal integers. Reject overflow and resource-limit violations.
 
 Project render size is the engine's existing quality-scaled surface size (`round(surfaceDimension * quality)` at the inspected base), at least 1 per axis, so converted shaders render at the size they always had. Scaled pass size is `max(1, floor(projectRenderDimension * scale))`. Fixed sizes are independent of quality. The running shader's output is presented across the output surface. `present` on the running shader chooses how it is scaled when its size differs from the surface: `nearest` keeps pixels crisp and is the default, `linear` smooths. On any other pass file `present` has no effect. Texture orientation is consistent with the input rules. Existing wallpaper crop/offset behavior must be accounted for in the input-coordinate transform rather than independently guessed by every pass.
+
+**How often it is drawn.** `fps` is a whole number from 1 to 240: the most often the pass is drawn a second; without it, it is drawn in every frame. On the running shader it is the whole picture: the host asks for frames only that often, the screen and the GPU rest in between, and where the user set a limit too the lower one counts. On any other pass it is that pass alone. On the frames between, nothing is drawn or copied for it: who reads it gets the picture it drew last, and with `frame=previous` the one it drew before that, not the one of the frame before. It is due by its own clock, counted from when it was due and not from when it was drawn, up to a quarter of a frame early: `fps=20` on 60 Hz is every third frame, `fps=25` is 25 on average; what was missed by a whole period is not caught up. A pass that has not been drawn since a reset is always due.
+
+To a pass with `fps` its own draws are the frames, because a simulation steps once a draw: `timeDelta` is the time since it was drawn last, `frame` counts its draws, `frameRate` is at most its `fps`, and a touch that began between two draws begins in the next one (`mouse.w`). `time` is the time of the frame. Paused, its clock stands; a Step moves the clock by one frame and draws the passes that are then due; a frame drawn again while paused draws every pass again at the time it was drawn. Held by the tests `PaceTest` and `PassFpsTest`.
 
 Every pass has one color output, no depth attachment, and no blending. Clear every draw destination to `(0,0,0,1)` before drawing, so discarded or unwritten pixels have defined contents.
 
@@ -234,20 +239,20 @@ File authoring creates one default pass per normalized shader path. Multiple ref
 
 Reachability starts at the running shader and follows ALL explicit shader-input edges, both current and previous, and every `initial` source. Do not discover/execute unrelated files by folder scanning. Create graph nodes before recursively traversing dependencies so previous-frame cycles terminate during discovery.
 
-Current-frame edges must form a DAG. Use only those edges for scheduling; use normalized path ordering to break ties deterministically. Previous edges do not impose same-frame order, but their producers still execute once per project frame. Self-current reads are errors. Self-previous and cross-pass previous cycles are valid. Report cycle paths with the input source locations that caused them.
+Current-frame edges must form a DAG. Use only those edges for scheduling; use normalized path ordering to break ties deterministically. Previous edges do not impose same-frame order, but their producers still execute once per project frame, or as often as their `fps` says. Self-current reads are errors. Self-previous and cross-pass previous cycles are valid. Report cycle paths with the input source locations that caused them.
 
 An active implicit backbuffer requires own-pass history. An explicit previous edge requires history even if the producer has no backbuffer uniform. Do not wait for producer reflection to notice another pass's historical need.
 
 ## 7. Frame, history, and uniforms
 
-One project frame has one input/time snapshot and one frame number. Sensor and camera sampling must not advance independently per pass. Reuse existing builtin meanings; do not replace the time API with a new clock design. Existing wall-clock versus persistent-runtime behavior, when present in the implementation base, remains distinguishable.
+One project frame has one input/time snapshot and one frame number; a pass with `fps` counts its own draws (section 5). Sensor and camera sampling must not advance independently per pass. Reuse existing builtin meanings; do not replace the time API with a new clock design. Existing wall-clock versus persistent-runtime behavior, when present in the implementation base, remains distinguishable.
 
 `resolution` is the current pass's target dimensions. Transform pixel-based touch/pointer positions from the displayed project area to that target; preserve the existing origin convention. Normalized coordinates remain consistent across passes. Builtin types and feature permissions remain the existing documented API. Collect builtin demand across the whole graph and own shared listeners/providers at graph-runtime scope rather than registering one listener set per pass.
 
 Frame procedure:
 
 1. Freeze references to all previous-frame outputs and capture shared inputs/time.
-2. Draw reachable passes once in current-edge order, using fixed previous references and freshly produced current references.
+2. Draw reachable passes that are due (section 5, `fps`) once in current-edge order, using fixed previous references and freshly produced current references.
 3. Complete the entry output and present it.
 4. Publish the frame and advance histories/frame number together.
 
