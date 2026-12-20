@@ -15,7 +15,7 @@ import java.util.List;
  * passes or a pass is shown, and is alone when the chip is short for
  * lack of room. A line that says what is left of it where there is no
  * room for all, as of a shader of Explore, is shown as long as it fits;
- * the frame rate gives way before the last of it does.
+ * the frame rate never gives way to it.
  */
 final class SecondLine {
 	/** Whether a line has the room to be shown whole. */
@@ -103,18 +103,16 @@ final class SecondLine {
 		return own != null ? own : rate;
 	}
 
-	// The longest that fits behind lead, or else without it; the last one
-	// stands with lead whether it fits or not, as it is all that is left.
+	// The longest that fits behind lead; the last one stands whether it
+	// fits or not, as it is all that is left.
 	@NonNull
 	private CharSequence longest(@NonNull String lead, @NonNull Room room) {
 		List<CharSequence> lines = new ArrayList<>(shorter);
 		lines.add(0, own);
 		CharSequence last = lines.remove(lines.size() - 1);
-		for (String before : new String[]{lead, ""}) {
-			for (CharSequence line : lines) {
-				if (room.fits(before + line)) {
-					return before + line;
-				}
+		for (CharSequence line : lines) {
+			if (room.fits(lead + line)) {
+				return lead + line;
 			}
 		}
 		return lead + last;

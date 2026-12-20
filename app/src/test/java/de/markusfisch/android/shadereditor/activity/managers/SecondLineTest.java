@@ -88,8 +88,24 @@ public class SecondLineTest {
 		return line.shown(0, text -> text.length() <= room).toString();
 	}
 
-	// Who made it goes first, then the frame rate, then Explore: where a
-	// shader lies and what it is called are what one asks the bar for.
+	// A phone of 411 dp with the chip "3 passes" leaves the line about
+	// 140 dp, which is some 22 of its letters: Aurora's line is what it was
+	// before Explore said anything.
+	@Test
+	public void aUsualPhoneWithPassesKeepsTheFrameRate() {
+		SecondLine line = new SecondLine();
+		line.setFrameRate("13 fps");
+		line.setPassesNamed(true, true);
+		line.setOwn("Explore / Aurora \u00b7 by anna",
+				List.of("Explore / Aurora", "Aurora"));
+		assertEquals("13 fps \u00b7 Aurora", inExplore(line, 22));
+		line.setOwn("Explore / Sand", List.of("Sand"));
+		assertEquals("13 fps \u00b7 Explore / Sand", inExplore(line, 23));
+		assertEquals("13 fps \u00b7 Sand", inExplore(line, 22));
+	}
+
+	// Who made it goes first, then Explore; the name and the frame rate
+	// stay, as the rate is what the line is for in every shader.
 	@Test
 	public void ofAShaderOfExploreTheNameIsWhatStays() {
 		SecondLine line = new SecondLine();
@@ -105,8 +121,7 @@ public class SecondLineTest {
 		assertEquals("13 fps \u00b7 Explore / Aurora \u00b7 by anna",
 				inExplore(line, 35));
 		assertEquals("13 fps \u00b7 Explore / Aurora", inExplore(line, 25));
-		assertEquals("Explore / Aurora", inExplore(line, 24));
-		assertEquals("13 fps \u00b7 Aurora", inExplore(line, 15));
+		assertEquals("13 fps \u00b7 Aurora", inExplore(line, 24));
 		assertEquals("13 fps \u00b7 Aurora", inExplore(line, 1));
 		// A chip that is short for lack of room keeps the rate out.
 		line.setPassesNamed(true, false);
