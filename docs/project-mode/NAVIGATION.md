@@ -433,7 +433,9 @@ It is the drawer's own list that shows the result (`FolderBrowser`), in pictures
 - **Back** ends the search, and the list is where it was. So does closing the drawer or going to another level. A rotation keeps the field, its text, whether the keyboard is open and the place in the results, and reads the folders again.
 - TalkBack says the number of results when the folders are read and it changed.
 
-Not searched: other people's shaders (they are not in the app yet), and what was opened from elsewhere but is not shown. There is no search online, no filter and no order to choose.
+Other people's shaders are found with the examples, by their name, by who made them and by the sentence they say of themselves; each is one result, with its sentence under the name, else "by mira". They are those of the list on the phone (6.2.2): nothing is asked for while somebody searches, so before the first visit to Explore there are none. A tap on one goes to Explore and runs it there.
+
+Not searched: what was opened from elsewhere but is not shown. There is no search online, no filter and no order to choose.
 
 This is no index and nothing it found is kept: principle 7 excludes a scan nobody asked for, not this one.
 
