@@ -394,10 +394,11 @@ final class FolderSource {
 	 * after the source was made, as the library's wallpaper is after a
 	 * start: what was read is read again.
 	 */
-	void setLooks(@NonNull Looks looks) {
+	void setLooks(@NonNull Looks looks, @NonNull Level shown) {
 		if (this.looks != looks) {
 			this.looks = looks;
-			forget();
+			// The level shown keeps its rows, and the place in them.
+			forgetBut(shown);
 		}
 	}
 
@@ -774,6 +775,17 @@ final class FolderSource {
 				entry.setValue(old);
 			}
 		}
+	}
+
+	/**
+	 * Whether the rows of level are still to grow: Explore's root lists
+	 * its examples at once, from all folders, and its own folders and
+	 * files when it is read; a place in it that was restored before
+	 * then moves with the rows that come.
+	 */
+	boolean awaitsRows(@NonNull Level level) {
+		Reading reading = exploring() ? readings.get(path(level)) : null;
+		return reading != null && reading.phase() == Reading.Phase.READING;
 	}
 
 	// Whether it is Explore: what comes with the app, shown as examples.

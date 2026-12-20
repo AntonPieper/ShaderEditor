@@ -604,7 +604,9 @@ public class NavigationDrawer implements ShaderList {
 		libraryRoot.readPictures();
 		loadRecent();
 		if (browser.folder() != null) {
-			browser.folder().forget();
+			// Every resume, also after a turn: the level shown keeps its
+			// rows until it is read again, or the list is thrown back.
+			browser.folder().forgetBut(browser.level());
 		}
 	}
 

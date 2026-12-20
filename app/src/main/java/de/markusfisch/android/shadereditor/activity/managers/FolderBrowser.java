@@ -487,7 +487,7 @@ final class FolderBrowser {
 	 */
 	void setLibrary(@NonNull String key) {
 		if (folder != null && folder.key().equals(key)) {
-			folder.setLooks(looks(key, true, null));
+			folder.setLooks(looks(key, true, null), level);
 			folder.setDecoration(libraryRoot);
 		}
 		if (level.equals(Level.TOP)) {
@@ -563,6 +563,7 @@ final class FolderBrowser {
 		Notice notice = listing.notice();
 		if (pendingScroll != null && listing.size() > 0 && (notice == null ||
 				notice.kind() != Notice.Kind.READING) &&
+				(folder == null || !folder.awaitsRows(level)) &&
 				(search == null || !search.isSettling())) {
 			RecyclerView.LayoutManager layout = list.getLayoutManager();
 			if (layout != null) {
