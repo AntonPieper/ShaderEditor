@@ -38,6 +38,7 @@ import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.fragment.ListedErrors;
 import de.markusfisch.android.shadereditor.project.FileKind;
+import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.Library;
 import de.markusfisch.android.shadereditor.project.LibraryMove;
 import de.markusfisch.android.shadereditor.project.AppTextures;
@@ -220,8 +221,8 @@ public final class LibraryScreen implements ShaderScreen {
 		links = new ProjectLinks(activity, holds.projects(),
 				new ProjectLinks.Host() {
 					@Override
-					public boolean drawsHalfFloat() {
-						return shaderViewManager.drawsHalfFloat();
+					public Set<HostDirective.Format> drawnFormats() {
+						return shaderViewManager.drawnFormats();
 					}
 
 					@Override

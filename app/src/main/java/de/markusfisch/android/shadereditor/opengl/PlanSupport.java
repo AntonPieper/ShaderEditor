@@ -20,6 +20,8 @@ import de.markusfisch.android.shadereditor.project.RenderPlan.Source;
 final class PlanSupport {
 	private static final String LINEAR = ", which needs " +
 			"OES_texture_half_float_linear; this device does not have it, ";
+	private static final String FLOAT = ", which a 32-bit float target " +
+			"does not allow, ";
 
 	private PlanSupport() {
 	}
@@ -44,7 +46,8 @@ final class PlanSupport {
 						!filters(plan, source.pass(), formats)) {
 					errors.add(error(input.uniform() + " reads " +
 							describe(plan, source.pass()) + " with a linear " +
-							"filter" + LINEAR + "read it with filter=nearest",
+							"filter" + linear(plan, source.pass()) +
+							"read it with filter=nearest",
 							input.file(), input.line()));
 				}
 			}
@@ -52,18 +55,25 @@ final class PlanSupport {
 			if (initial != null && initial.kind() == Source.Kind.PASS &&
 					!filters(plan, initial.pass(), formats)) {
 				errors.add(error("initial stretches " +
-						describe(plan, initial.pass()) + " linearly" + LINEAR +
+						describe(plan, initial.pass()) + " linearly" +
+						linear(plan, initial.pass()) +
 						"start from a pass in format=rgba8", target.file(),
 						target.line()));
 			}
 			if (i == plan.output() && target.present() == Filter.LINEAR &&
 					!filters(plan, i, formats)) {
 				errors.add(error("present=linear scales " + describe(plan, i) +
-						LINEAR + "use present=nearest", target.file(),
+						linear(plan, i) + "use present=nearest", target.file(),
 						target.line()));
 			}
 		}
 		return errors;
+	}
+
+	// Why the target cannot be read with a linear filter.
+	@NonNull
+	private static String linear(@NonNull RenderPlan plan, int pass) {
+		return format(plan, pass) == Format.RGBA32F ? FLOAT : LINEAR;
 	}
 
 	private static boolean isLinear(@NonNull Sampling sampling) {

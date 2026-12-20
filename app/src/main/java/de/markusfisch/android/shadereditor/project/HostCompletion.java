@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.project;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 import de.markusfisch.android.shadereditor.syntax.GlslCompletion;
 
@@ -85,10 +86,10 @@ public final class HostCompletion {
 	/**
 	 * Null when the caret is not in a part of a host line this completes;
 	 * an offer may then have no choices, as while the folder is not listed
-	 * yet. halfFloat: this device draws into rgba16f targets.
+	 * yet. drawn: the formats this device draws into.
 	 */
 	public static Offer offer(String line, int column, ProjectPath file,
-			Listing listing, boolean halfFloat) {
+			Listing listing, Set<HostDirective.Format> drawn) {
 		if (!owns(line, column, true)) {
 			return null;
 		}
@@ -104,7 +105,7 @@ public final class HostCompletion {
 		}
 		int equals = line.indexOf('=', at.start);
 		if (equals >= 0 && equals < at.end && column > equals) {
-			return values(line, column, at, equals, tokens, halfFloat);
+			return values(line, column, at, equals, tokens, drawn);
 		}
 		return options(line, column, at, tokens);
 	}
@@ -439,7 +440,7 @@ public final class HostCompletion {
 	}
 
 	private static Offer values(String line, int column, Token at,
-			int equals, Tokens tokens, boolean halfFloat) {
+			int equals, Tokens tokens, Set<HostDirective.Format> drawn) {
 		String key = line.substring(at.start, equals);
 		List<String> values = switch (key) {
 			case "frame" -> names(HostDirective.Frame.values());
@@ -452,9 +453,8 @@ public final class HostCompletion {
 					"0.03125");
 			case "fps" -> List.of("60", "30", "20", "15", "5", "1");
 			case "steps" -> List.of("32", "16", "8", "4", "2");
-			case "format" -> halfFloat
-					? names(HostDirective.Format.values())
-					: List.of("rgba8");
+			case "format" -> names(
+					drawn.toArray(new HostDirective.Format[0]));
 			default -> null;
 		};
 		boolean known = tokens.command.equals("input")

@@ -32,7 +32,7 @@ public record HostDirective(
 	public enum Filter {NEAREST, LINEAR}
 	public enum Mipmap {NONE, NEAREST, LINEAR}
 	public enum Wrap {CLAMP, REPEAT, MIRROR}
-	public enum Format {RGBA8, RGBA16F}
+	public enum Format {RGBA8, RGBA16F, RGBA32F}
 	// One picture, the six faces of a cube, or one the platform owns, such
 	// as a camera frame.
 	public enum TextureKind {FLAT, CUBE, EXTERNAL}

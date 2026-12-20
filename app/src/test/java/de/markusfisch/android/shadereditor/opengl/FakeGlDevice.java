@@ -48,6 +48,8 @@ class FakeGlDevice extends GlDevice {
 	// Whether a framebuffer with a half-float texture is complete. A
 	// device may name the extension for it and still answer no.
 	boolean drawsHalfFloat = true;
+	// The same for a texture of 32-bit floats.
+	boolean drawsFloat = true;
 	// The type each texture was allocated with, by name.
 	final Map<Integer, Integer> types = new HashMap<>();
 	// The name of the call that fails next, or null.
@@ -350,10 +352,11 @@ class FakeGlDevice extends GlDevice {
 		bindFramebuffer(framebuffer);
 		var attached = framebuffer.getColorAttachment();
 		Integer type = attached != null ? types.get(attached.getId()) : null;
+		boolean full = type != null && type == GLES20.GL_FLOAT;
 		boolean halfFloat = type != null &&
-				type != GLES20.GL_UNSIGNED_BYTE;
+				type != GLES20.GL_UNSIGNED_BYTE && !full;
 		return fails("checkFramebufferStatus") ||
-				(halfFloat && !drawsHalfFloat)
+				(halfFloat && !drawsHalfFloat) || (full && !drawsFloat)
 				? GLES20.GL_FRAMEBUFFER_INCOMPLETE_ATTACHMENT
 				: GLES20.GL_FRAMEBUFFER_COMPLETE;
 	}

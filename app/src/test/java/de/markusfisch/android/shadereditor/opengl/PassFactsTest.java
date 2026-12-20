@@ -99,15 +99,19 @@ public class PassFactsTest {
 	// 8-bit picture in OpenGL ES 2.
 	@Test
 	public void aFloatPassIsSampledInEs3Only() {
-		var engine = life(HostDirective.Format.RGBA16F, 3);
-		engine.draw(0);
-		var life = facts(engine, new PassInspector(engine.device), 0).get(1);
-		assertEquals(HostDirective.Format.RGBA16F, life.format());
-		assertEquals(PassInspector.FLOAT_SAMPLE, life.sample());
-		var es2 = facts(engine, new PassInspector(engine.device), 0, false)
-				.get(1);
-		assertEquals(PassInspector.PICTURE, es2.sample());
-		assertNull(es2.low());
+		for (var format : new HostDirective.Format[]{
+				HostDirective.Format.RGBA16F, HostDirective.Format.RGBA32F}) {
+			var engine = life(format, 3);
+			engine.draw(0);
+			var life = facts(engine, new PassInspector(engine.device), 0)
+					.get(1);
+			assertEquals(format, life.format());
+			assertEquals(PassInspector.FLOAT_SAMPLE, life.sample());
+			var es2 = facts(engine, new PassInspector(engine.device), 0,
+					false).get(1);
+			assertEquals(PassInspector.PICTURE, es2.sample());
+			assertNull(es2.low());
+		}
 	}
 
 	// F4: facts are of the target, never of its fitted view: fitting a
