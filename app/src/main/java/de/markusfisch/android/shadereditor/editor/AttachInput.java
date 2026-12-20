@@ -6,6 +6,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.project.PreprocessorScan;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
 
 /**
  * Attaches an input to a sampler a file declares already: the
@@ -110,6 +111,21 @@ public final class AttachInput {
 	}
 
 	private interface Which { boolean test(Matcher found); }
+
+	/**
+	 * The sampler of the first input line of text, the file at edited,
+	 * that reads image, both paths from the root, where Replace is
+	 * offered. Two samplers may read one image; the sheet of the image
+	 * does not know which it was opened for.
+	 */
+	public static String annotated(String text, ProjectPath edited,
+			ProjectPath image) {
+		Matcher old = annotation(text, m -> {
+			var read = ProjectPath.resolve(edited, m.group(2).replace("\"", ""));
+			return read.isSuccess() && read.value().equals(image);
+		});
+		return old != null ? old.group(4) : null;
+	}
 
 	// The first input line above a declaration Replace can change that
 	// which accepts, or null.

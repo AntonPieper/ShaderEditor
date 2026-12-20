@@ -7,6 +7,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.editor.AttachInput;
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
 import de.markusfisch.android.shadereditor.editor.ShaderInputs;
 import de.markusfisch.android.shadereditor.navigation.Item;
@@ -41,6 +42,9 @@ final class ImageSheets {
 		 * and put the caret on the sampler name it declares.
 		 */
 		void insertTexture(@NonNull String statement, @NonNull String name);
+
+		/** Open Add input for sampler, which has an input to replace. */
+		void replaceInput(@NonNull String sampler);
 	}
 
 	/** Reads the image for its sheet, until the sheet goes. */
@@ -119,12 +123,21 @@ final class ImageSheets {
 				? activity.getString(R.string.nav_image_read_only)
 				: activity.getString(R.string.nav_image_open_folder,
 						source.title(place.level()));
+		// The first sampler that reads it: the sheet does not know which.
+		String replaces = offer == InsertTexture.Offer.READS_ALREADY
+				? AttachInput.annotated(edited.text(), edited.path(), path)
+				: null;
 		dismiss();
 		ImageSheet shown = new ImageSheet(activity, row.name(), where,
-				lines != null ? edited.path().getFileName() : null, says,
+				replaces != null, lines != null ? edited.path().getFileName() : null, says,
 				noChanges, new ImageSheet.Listener() {
 					@Override
 					public void onInsert() {
+						if (replaces != null) {
+							editor.replaceInput(replaces);
+							inserted.run();
+							return;
+						}
 						insert(project, key, edited, path);
 					}
 

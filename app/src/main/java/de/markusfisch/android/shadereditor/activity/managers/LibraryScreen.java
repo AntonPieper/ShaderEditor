@@ -33,6 +33,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.database.DataSource;
 import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.editor.AttachInput;
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
@@ -1522,6 +1523,17 @@ public final class LibraryScreen implements ShaderScreen {
 					public void insertTexture(@NonNull String statement,
 							@NonNull String name) {
 						editorFragment.insertTexture(statement, name);
+					}
+
+					@Override
+					public void replaceInput(@NonNull String sampler) {
+						if (open instanceof ProjectFile file) {
+							String text = String.valueOf(editorFragment.getText());
+							navigationManager.goToAddUniform(
+									shaderManager.addUniformLauncher, files.key(),
+									file.getPath(), sampler,
+									AttachInput.type(text, sampler), true);
+						}
 					}
 				});
 	}
