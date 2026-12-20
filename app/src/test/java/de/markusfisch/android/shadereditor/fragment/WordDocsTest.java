@@ -179,7 +179,6 @@ public class WordDocsTest {
 		return typesWith(Map.of(), forms, argument, types);
 	}
 
-	// As above, with the macros that stand for types.
 	// The strip says Uses where Definition would list the uses.
 	@Test
 	public void theCaretOnTheNameOfItsOwnDeclarationIsOnIt() {
@@ -206,6 +205,7 @@ public class WordDocsTest {
 				GlslKnowledge.of(forms).at(6, "f"), 6));
 	}
 
+	// As above, with the macros that stand for types.
 	private static String typesWith(Map<String, String> aliases,
 			List<WordDocs.Form> forms, int argument, String... types) {
 		List<String> names = WordDocs.form(forms, argument,
