@@ -18,7 +18,7 @@ examples/Night city/main.frag 4ec0263a84349bd8
 examples/Notifications.frag e0d528c0b90ab7b5
 examples/Plot.frag 1e53e8a09c0e93f1
 examples/Rain/main.frag 39bd1cd227f97b1b
-examples/Sand/main.frag bb6100339f584686
+examples/Sand/main.frag 7896b386d597b45f
 examples/Shadow box.frag 6aecb1227cc5669a
 examples/Shapes.frag cbf84f4f436bb626
 examples/Silk/main.frag 1e2cbea51362f69c
@@ -46,11 +46,7 @@ examples/Julia/path.glsl 4dbe9ec43f1f9075
 examples/Night city/houses.glsl 4dbe9ec43f1f9075
 examples/Rain/city.frag 9ced4c7ad11aa634
 examples/Rain/glass.frag b7b8056309a15f48
-examples/Sand/fall.glsl 9ced4c7ad11aa634
-examples/Sand/fall1.frag 44b0f9ce9a84c714
-examples/Sand/fall2.frag 3e57ee7579f09665
-examples/Sand/fall3.frag 56db1262e8d7dbf0
-examples/Sand/fall4.frag 24e07ff5d395be2e
+examples/Sand/fall.frag f59325c0d803a92a
 examples/Sand/seed.frag 9ced4c7ad11aa634
 examples/Silk/folds.frag 4dbe9ec43f1f9075
 examples/Still life/eye.frag 99bae958aaffd53d

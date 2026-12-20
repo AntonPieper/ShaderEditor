@@ -61,17 +61,11 @@ case examples/Rain/main.frag#1 ac3799163ebc881c d4f68e1ae2807afd agrees
 rename agrees
 case examples/Rain/main.frag#2 4d5080ffe9645092 94be88316ee0f2fb agrees
 rename agrees
-case examples/Sand/main.frag#0 1d5a21af23c965db 55d0909f1039b5e5 agrees
+case examples/Sand/main.frag#0 27957af27970f46b 092590a372103ec7 agrees
 rename agrees
-case examples/Sand/main.frag#1 13172812e40b99f9 8227ea50576a0473 agrees
+case examples/Sand/main.frag#1 12e91ff0f9e672f9 4eda62f563859ed7 agrees
 rename agrees
-case examples/Sand/main.frag#2 dac6131ef3a5a0fd e2923c080f65f1ac agrees
-rename agrees
-case examples/Sand/main.frag#3 a6f8570a161418bb 59b1b9395652aaeb agrees
-rename agrees
-case examples/Sand/main.frag#4 1b2708fc3e57f3ac 40303cceba97e4d5 agrees
-rename agrees
-case examples/Sand/main.frag#5 f6572a194618e004 67ab08b7163bff8a agrees
+case examples/Sand/main.frag#2 f6572a194618e004 67ab08b7163bff8a agrees
 rename agrees
 case examples/Shadow_box.frag#0 8b4915487ff080cc c12434ddfb6b11fe agrees
 rename agrees

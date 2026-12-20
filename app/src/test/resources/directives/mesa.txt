@@ -216,42 +216,21 @@ inactive 4
 off 0 0 0
 on 90 1
 end
-case examples/Sand/main.frag#0 1d5a21af23c965db
+case examples/Sand/main.frag#0 27957af27970f46b
 clean
-active 0-2,6-47,50-64,66-177
-inactive 4
+active 0-3,7-49,52-66,68-187
+inactive 5
 off 0 0 0
-on 173 1
+on 183 1
 end
-case examples/Sand/main.frag#1 13172812e40b99f9
-clean
-active 0-2,6-45,48-62,64-175
-inactive 4
-off 0 0 0
-on 171 1
-end
-case examples/Sand/main.frag#2 dac6131ef3a5a0fd
-clean
-active 0-2,6-45,48-62,64-175
-inactive 4
-off 0 0 0
-on 171 1
-end
-case examples/Sand/main.frag#3 a6f8570a161418bb
-clean
-active 0-2,6-46,49-63,65-176
-inactive 4
-off 0 0 0
-on 172 1
-end
-case examples/Sand/main.frag#4 1b2708fc3e57f3ac
+case examples/Sand/main.frag#1 12e91ff0f9e672f9
 clean
 active 0-2,6-36,39-53,55-89
 inactive 4
 off 0 0 0
 on 85 1
 end
-case examples/Sand/main.frag#5 f6572a194618e004
+case examples/Sand/main.frag#2 f6572a194618e004
 clean
 active 0-2,6-33,36-50,52-62
 inactive 4
