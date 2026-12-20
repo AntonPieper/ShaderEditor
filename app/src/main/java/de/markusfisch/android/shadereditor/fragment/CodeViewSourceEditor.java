@@ -475,8 +475,11 @@ final class CodeViewSourceEditor implements SourceEditor {
 		if (choice == null) {
 			Document.Selection at = document.selection();
 			if (typed == 0 && word.length() == 1) {
-				// A key of the strip is typed, as one of the keyboard.
-				document.type(at.start(), at.end(), Text.of(word));
+				// A key of the strip is typed, as one of the keyboard, but
+				// an opening bracket goes around a selection.
+				if (!new EditCommands(document).wrap(word)) {
+					document.type(at.start(), at.end(), Text.of(word));
+				}
 				view.bringCaretIntoView();
 			} else if (new EditCommands(document).complete(word, typed)) {
 				view.bringCaretIntoView();
