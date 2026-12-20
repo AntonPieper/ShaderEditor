@@ -98,7 +98,7 @@ public class UniformShaderPageFragment extends AddUniformPageFragment
 
 		folder = new FolderInputs(requireContext(),
 				requireActivity().getIntent());
-		folder.open(ShaderInputs::among,
+		folder.open(ShaderInputs::among, null,
 				new FolderInputs.Listener() {
 					@Override
 					public void onFound(@NonNull List<ProjectPath> files) {

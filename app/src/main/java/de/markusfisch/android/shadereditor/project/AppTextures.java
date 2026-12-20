@@ -29,6 +29,10 @@ import de.markusfisch.android.shadereditor.project.legacy.LegacyShaderConverter.
  * name of Naming.unused.
  */
 public final class AppTextures {
+	/** Where the copies are, from the root. */
+	public static final ProjectPath FOLDER =
+			ProjectPath.parse("textures").value();
+
 	/**
 	 * The text to place, or the file whose copy failed and why: then
 	 * nothing is placed.
@@ -100,9 +104,8 @@ public final class AppTextures {
 		int dot = name.lastIndexOf('.');
 		String stem = name.substring(0, dot);
 		String extension = name.substring(dot);
-		ProjectPath folder = ProjectPath.parse("textures").value();
 		List<String> taken = new ArrayList<>();
-		ProjectStore.Listing listing = target.list(folder);
+		ProjectStore.Listing listing = target.list(FOLDER);
 		if (listing instanceof Unlisted unlisted) {
 			return new Placed(null, unlisted.reason());
 		} else if (listing instanceof Entries entries) {
@@ -113,7 +116,7 @@ public final class AppTextures {
 		Naming naming = new Naming(taken);
 		for (int n = 1; ; ++n) {
 			String base = n == 1 ? stem : stem + " " + n;
-			ProjectPath path = ProjectPath.parse("textures/" + base +
+			ProjectPath path = ProjectPath.parse(FOLDER + "/" + base +
 					extension).value();
 			boolean free = naming.unused(base, extension)
 					.equals(base + extension);

@@ -30,6 +30,7 @@ import de.markusfisch.android.shadereditor.database.Database;
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
 import de.markusfisch.android.shadereditor.editor.ShaderInputs;
 import de.markusfisch.android.shadereditor.navigation.Finding;
+import de.markusfisch.android.shadereditor.project.AppTextures;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 
 /**
@@ -136,7 +137,8 @@ public class UniformSampler2dPageFragment extends AddUniformPageFragment {
 		return true;
 	}
 
-	// The pictures below the file edited, as rows before the textures.
+	// The pictures below the file edited and those the app put into the
+	// root's textures folder, as rows before the textures.
 	private void openFolder() {
 		folder = new FolderInputs(requireContext(),
 				requireActivity().getIntent());
@@ -160,7 +162,7 @@ public class UniformSampler2dPageFragment extends AddUniformPageFragment {
 				faces.unwant(id);
 			}
 		});
-		inputs.open(ShaderInputs::picturesAmong,
+		inputs.open(ShaderInputs::picturesAmong, AppTextures.FOLDER,
 				new FolderInputs.Listener() {
 					@Override
 					public void onFound(@NonNull List<ProjectPath> files) {
