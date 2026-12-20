@@ -18,9 +18,9 @@ import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.legacy.LegacyShaderConverter;
 
 /**
- * The library: the folder of the app's own user files that holds the
- * user's shaders, one file each in its root, and what the app keeps
- * about them beside the user files. An ordinary project as far as its
+ * The library: the app's own user files, which are the user's shaders,
+ * one file each in its root, and what the app keeps about them beside
+ * the user files. An ordinary project as far as its
  * files go.
  * <p>
  * Anyone may read from it, off the main thread. Whatever changes its
@@ -29,8 +29,6 @@ import de.markusfisch.android.shadereditor.project.legacy.LegacyShaderConverter;
  * process, and that queue is the one owner.
  */
 public final class Library {
-	public static final String FOLDER = "Shaders";
-
 	/**
 	 * With a path the file is there, and problem says what of its quality
 	 * and picture could not be kept: {@link #dress} tries that again.
@@ -56,7 +54,7 @@ public final class Library {
 	// It may not be there yet. Only this layer has it: a screen reads the
 	// library through the readers below and changes it through Projects.
 	File folder() {
-		return new File(userFiles, FOLDER);
+		return userFiles;
 	}
 
 	// Last changed first: no folders, and no dot names. For the lists

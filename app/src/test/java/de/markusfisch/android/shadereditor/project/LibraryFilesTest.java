@@ -243,7 +243,7 @@ public class LibraryFilesTest {
 	private Library library() throws IOException {
 		File userFiles = new File(temp.getRoot(), "user-files");
 		File files = new File(temp.getRoot(), "files");
-		if (new File(userFiles, Library.FOLDER).exists()) {
+		if (userFiles.exists()) {
 			return new Library(userFiles, files);
 		}
 		userFiles.mkdirs();

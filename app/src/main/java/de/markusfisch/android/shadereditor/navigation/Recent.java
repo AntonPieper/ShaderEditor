@@ -8,7 +8,7 @@ import java.util.Map;
 
 /**
  * A folder or a single file opened from elsewhere, as the top level
- * lists it under Other places, a level to go into: the key its source
+ * lists it, a level to go into: the key its source
  * knows it by, its name and where it is, when it was opened last in
  * milliseconds since the epoch, whether it has unsaved text, and
  * whether it was found to be lost when it was last gone into.

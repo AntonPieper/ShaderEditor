@@ -27,8 +27,9 @@ import de.markusfisch.android.shadereditor.project.LibraryMove;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 
 /**
- * What the library's root lists besides its files, which its source
- * adds and no other folder has: the notice of a library without a
+ * What the library's root, the top level, lists besides its files, which
+ * its source adds and no other folder has: the rows of other folders
+ * ({@link StorageRoot}), the notice of a library without a
  * shader (NAVIGATION 6.7), and the shaders of the database that could
  * not be moved, or all of them where none is moved, after the files,
  * where a tap opens them. Call it on the main thread.
@@ -39,6 +40,7 @@ final class LibraryRoot implements FolderSource.Decoration {
 	private static final String NOT_MOVED = "\u0000not moved ";
 
 	private final Context context;
+	private final StorageRoot folders;
 	private final Executor executor;
 	private final Handler handler;
 	private final Runnable changed;
@@ -48,9 +50,11 @@ final class LibraryRoot implements FolderSource.Decoration {
 	private Map<Long, byte[]> pictures = Collections.emptyMap();
 
 	/** @param changed called when what it adds changed */
-	LibraryRoot(@NonNull Context context, @NonNull Executor executor,
-			@NonNull Handler handler, @NonNull Runnable changed) {
+	LibraryRoot(@NonNull Context context, @NonNull StorageRoot folders,
+			@NonNull Executor executor, @NonNull Handler handler,
+			@NonNull Runnable changed) {
 		this.context = context;
+		this.folders = folders;
 		this.executor = executor;
 		this.handler = handler;
 		this.changed = changed;
@@ -111,16 +115,33 @@ final class LibraryRoot implements FolderSource.Decoration {
 		}
 	}
 
-	void clear() {
-		notMoved = Collections.emptyList();
-		pictures = Collections.emptyMap();
+	@NonNull
+	@Override
+	public List<Row> mounts() {
+		return folders.mounts();
+	}
+
+	@NonNull
+	@Override
+	public List<Row> places() {
+		return folders.places();
 	}
 
 	@NonNull
 	@Override
 	public Listing decorate(@NonNull Level level, @NonNull Listing listing) {
 		return level.path() == null
-				? withNotMoved(withoutShaders(listing))
+				? withNotMoved(withoutShaders(staying(listing)))
+				: listing;
+	}
+
+	// It is not chosen again nor removed, as a folder that is lost is.
+	@NonNull
+	static Listing staying(@NonNull Listing listing) {
+		Notice notice = listing.notice();
+		return notice != null && notice.kind() == Notice.Kind.LOST_FOLDER
+				? listing.with(listing.sections(), new Notice(
+						Notice.Kind.FAILED, notice.reason()))
 				: listing;
 	}
 

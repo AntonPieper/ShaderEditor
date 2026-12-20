@@ -320,7 +320,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					? View.VISIBLE
 					: View.GONE);
 			// The spinner has no text to read.
-			itemView.setContentDescription(reading
+			itemView.setContentDescription(reading &&
+					notice.reason() == null
 					? itemView.getContext().getString(R.string.nav_reading)
 					: null);
 			int text = switch (kind) {
@@ -517,7 +518,6 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				return;
 			}
 			int icon = switch (picture.icon()) {
-				case LIBRARY -> R.drawable.ic_grid_view;
 				case EXAMPLES -> R.drawable.ic_book_2;
 				case FOLDER -> R.drawable.ic_folder;
 				case ELSEWHERE -> R.drawable.ic_folder_open;

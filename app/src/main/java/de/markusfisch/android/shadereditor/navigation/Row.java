@@ -51,7 +51,7 @@ public record Row(String key, Kind kind, Picture picture, String name,
 		/** Creates something in the folder. */
 		NEW_HERE,
 		DELETE,
-		/** Removes it from Other places; its files stay. */
+		/** Removes it from the top; its files stay. */
 		REMOVE
 	}
 
@@ -67,7 +67,6 @@ public record Row(String key, Kind kind, Picture picture, String name,
 			boolean frame, boolean dim, Spoken spoken) {
 		/** Icons for rows without a picture, without a tile. */
 		public enum Icon {
-			LIBRARY,
 			EXAMPLES,
 			FOLDER,
 			/** A folder the system's picker finds. */
