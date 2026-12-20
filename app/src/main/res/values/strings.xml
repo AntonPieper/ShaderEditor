@@ -46,7 +46,6 @@
 	<string name="save_battery">Save battery</string>
 	<string name="save_battery_summary">Stop on low battery or Battery Saver</string>
 	<string name="sort_by_last_modification">Sort by last modification</string>
-	<string name="sensor_delay">Sensor delay</string>
 	<string name="no_shader_selected">No shader selected</string>
 	<string name="file_in_folder">%1$s · %2$s</string>
 	<string name="shader">Shader</string>
@@ -111,10 +110,6 @@
 	<string name="jetbrains_mono">JetBrains Mono</string>
 	<string name="roboto_mono">Roboto Mono</string>
 	<string name="source_code_pro">Source Code Pro</string>
-	<string name="fastest">Fastest</string>
-	<string name="game">Game</string>
-	<string name="normal">Normal</string>
-	<string name="ui">UI</string>
 	<string name="small">Small</string>
 	<string name="medium">Medium</string>
 	<string name="big">Big</string>
@@ -156,7 +151,7 @@
 	<string name="positions_of_touches">Positions of touches in pixels</string>
 	<string name="linear_acceleration_vector">Linear acceleration in m/s^2</string>
 	<string name="gravity_vector">Gravity vector in m/s^2</string>
-	<string name="gyroscope">Rate of rotation in rad/s around the device\'s x, y, and z axis integrated over time</string>
+	<string name="gyroscope">The vector (1, 1, 1), turned the way the device has turned since the shader started</string>
 	<string name="last_notification_time">Time since the last notification. Is NaN if no notifications have happened yet.</string>
 	<string name="device_orientation">Azimuth (-π to π), pitch (-π to π) and roll (-π/2 to π/2) of the device</string>
 	<string name="device_inclination">Geomagnetic inclination angle of the device in radians</string>

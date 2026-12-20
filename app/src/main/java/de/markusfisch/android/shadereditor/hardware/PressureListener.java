@@ -9,7 +9,7 @@ public class PressureListener extends AbstractListener {
 	}
 
 	public boolean register() {
-		return register(Sensor.TYPE_PRESSURE);
+		return register(Sensor.TYPE_PRESSURE, SensorRegistry.SLOW);
 	}
 
 	@Override
