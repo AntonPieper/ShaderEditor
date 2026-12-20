@@ -309,7 +309,6 @@ public final class OpenProject {
 	private volatile int readings;
 	private volatile int offAsks;
 	private Object wayBack;
-	private List<HostDirectives.Reference> references = List.of();
 	private ProjectPath usedFor;
 	// The trees of what runs, the generation they were read at and the
 	// texts then: a file opened shows what storage has, which no generation
@@ -1628,16 +1627,6 @@ public final class OpenProject {
 			built.add(new Used(move.moved(file.path()), file.image(), role));
 		}
 		this.used = Collections.unmodifiableList(built);
-		List<HostDirectives.Reference> named = new ArrayList<>();
-		for (HostDirectives.Reference reference : references) {
-			ProjectPath path = move.moved(reference.path());
-			ProjectPath file = move.moved(reference.file());
-			if (path != null && file != null) {
-				named.add(new HostDirectives.Reference(path, file,
-						reference.line()));
-			}
-		}
-		references = Collections.unmodifiableList(named);
 		usedFor = usedFor != null ? move.moved(usedFor) : null;
 		// What was built is of the old paths.
 		++generation;
@@ -1755,9 +1744,6 @@ public final class OpenProject {
 					}
 				}
 			}
-			List<HostDirectives.Reference> named = preparation != null
-					? preparation.references()
-					: List.of();
 			main.execute(() -> {
 				// Not delivered when the text or what runs changed.
 				if (generation != this.generation) {
@@ -1768,7 +1754,6 @@ public final class OpenProject {
 					return;
 				}
 				used = Collections.unmodifiableList(read);
-				references = named;
 				usedFor = entry;
 				changed();
 				done.done(new Build(preparation, nothingRuns, generation,
@@ -2067,16 +2052,13 @@ public final class OpenProject {
 		});
 	}
 
-	// readers: the first line of each file that names path, or a file
-	// below it, outside it; users: the shaders that read it through them,
-	// the running one first, and a reader that no shader reaches; unread:
-	// as FolderTexts.
-	public record Readers(List<Reader> readers, List<ProjectPath> users,
-			int unread) {
-	}
-
-	/** A file, and its first line, from 1, that names what is asked. */
-	public record Reader(ProjectPath file, int line) {
+	// lines: every line that names path, or a file below it, from outside
+	// it, the running shader's file first, then the files it reads, then
+	// the others as the folder lists them; users: the shaders that read it
+	// through them, the running one first, and a reader that no shader
+	// reaches; unread: as FolderTexts.
+	public record Readers(List<HostDirectives.Reference> lines,
+			List<ProjectPath> users, int unread) {
 	}
 
 	/**
@@ -2108,14 +2090,24 @@ public final class OpenProject {
 				}
 			}
 		}
-		List<Reader> readers = new ArrayList<>();
+		List<ProjectPath> first = new ArrayList<>();
+		List<ProjectPath> then = new ArrayList<>();
 		for (ProjectPath file : direct) {
+			(entry != null && reaches(folder.names(), entry, Set.of(file))
+					? first : then).add(file);
+		}
+		if (first.remove(entry)) {
+			first.add(0, entry);
+		}
+		first.addAll(then);
+		List<HostDirectives.Reference> lines = new ArrayList<>();
+		for (ProjectPath file : first) {
 			for (EditorLanguage.Named named : EditorLanguage.namedAt(
 					ShaderLanguage.of(file.toString()), file,
 					folder.texts().get(file))) {
 				if (at.touches(named.path())) {
-					readers.add(new Reader(file, named.line()));
-					break;
+					lines.add(new HostDirectives.Reference(named.path(), file,
+							named.line()));
 				}
 			}
 		}
@@ -2137,7 +2129,7 @@ public final class OpenProject {
 		if (told.remove(entry)) {
 			told.add(0, entry);
 		}
-		return new Readers(readers, told, folder.unread());
+		return new Readers(lines, told, folder.unread());
 	}
 
 	// The root for null; returns how many folders could not be listed.
@@ -2287,22 +2279,6 @@ public final class OpenProject {
 	public boolean reads(ProjectPath path) {
 		return running != null && running.equals(usedFor) &&
 				usesWithin(path);
-	}
-
-	// The lines that name the file at path, or a file under it when it is a
-	// folder, in the order the last build read them; not those of a file
-	// under it, which go with it.
-	public List<HostDirectives.Reference> references(ProjectPath path) {
-		Journal.Move at = new Journal.Move(path, null);
-		List<HostDirectives.Reference> naming = new ArrayList<>();
-		for (HostDirectives.Reference reference : references) {
-			if (at.touches(reference.path()) &&
-					(reference.file().equals(path) ||
-							!at.touches(reference.file()))) {
-				naming.add(reference);
-			}
-		}
-		return naming;
 	}
 
 	// Whether the last build read the file at path, or one below it.

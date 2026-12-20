@@ -131,7 +131,7 @@ public class OpenProjectTest {
 
 	// The shaders that read a picture, the running one first, through the
 	// lines of their includes; the text of the editor counts, a comment
-	// does not.
+	// does not. Every line that names it is told, the running shader's first.
 	@Test
 	public void readersOfAFileAreTheShadersThatReadItThroughIncludes()
 			throws IOException {
@@ -152,12 +152,16 @@ public class OpenProjectTest {
 		// The include no shader includes is a reader, not a shader that runs.
 		assertEquals(List.of(path("main.frag"), path("other.frag"),
 				path("photo.frag")), read.users());
-		assertEquals(List.of(new OpenProject.Reader(path("lib/lonely.glsl"), 2),
-				new OpenProject.Reader(path("lib/tex.glsl"), 2),
-				new OpenProject.Reader(path("main.frag"),
-						SHADER.split("\n").length + 1),
-				new OpenProject.Reader(path("other.frag"), 1)),
-				read.readers());
+		assertEquals(List.of(
+				new HostDirectives.Reference(path("textures/noise.png"),
+						path("main.frag"), SHADER.split("\n").length + 1),
+				new HostDirectives.Reference(path("textures/noise.png"),
+						path("lib/lonely.glsl"), 2),
+				new HostDirectives.Reference(path("textures/noise.png"),
+						path("lib/tex.glsl"), 2),
+				new HostDirectives.Reference(path("textures/noise.png"),
+						path("other.frag"), 1)),
+				read.lines());
 		assertEquals(0, read.unread());
 	}
 
@@ -178,7 +182,7 @@ public class OpenProjectTest {
 		OpenProject.Readers none = await(done -> project.readers(
 				path("textures"), () -> true, done));
 
-		assertEquals(List.of(), none.readers());
+		assertEquals(List.of(), none.lines());
 		assertEquals(List.of(), none.users());
 		assertEquals(1, none.unread());
 
@@ -191,8 +195,7 @@ public class OpenProjectTest {
 
 		assertEquals(List.of(path("sky.frag")), sky.users());
 		assertEquals(List.of(path("lib/tex.glsl"), path("sky.frag")),
-				List.of(sky.readers().get(0).file(),
-						sky.readers().get(1).file()));
+				List.of(sky.lines().get(0).file(), sky.lines().get(1).file()));
 	}
 
 	// A reading that is no longer wanted tells nothing, however far it got.
