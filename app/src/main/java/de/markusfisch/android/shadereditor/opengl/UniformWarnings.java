@@ -190,6 +190,19 @@ public final class UniformWarnings {
 		return line;
 	}
 
+	// Whether the uniform name is declared in code without highp, by its
+	// own precision or by a default one for int before it; false for one
+	// not declared.
+	static boolean lacksHighp(@NonNull String code, @NonNull String name) {
+		Matcher declaration = Pattern.compile("\\buniform\\b([^;{}]*?)\\b" +
+				Pattern.quote(name) + "\\b").matcher(code);
+		return declaration.find() &&
+				!Pattern.compile("\\bhighp\\b").matcher(declaration.group(1))
+						.find() &&
+				!Pattern.compile("\\bprecision\\s+highp\\s+int\\s*;")
+						.matcher(code.substring(0, declaration.start())).find();
+	}
+
 	@NonNull
 	static String message(
 			@NonNull Finding finding,

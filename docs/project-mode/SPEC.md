@@ -212,6 +212,7 @@ Each independently compiled shader file may contain at most one `se target` dire
                   [initial=quoted-path]
                   [present=nearest|linear]
                   [fps=integer]
+                  [steps=integer]
 ```
 
 At least one property is required when the directive is present. `scale` and `size` are mutually exclusive. Defaults are `scale=1`, `format=rgba8`, no `initial`, `present=nearest`. Scale is a decimal greater than zero and no greater than one, written with at most six digits after the decimal point; no exponent, expressions or macros. It is compared and applied as that exact decimal. Size dimensions are positive decimal integers. Reject overflow and resource-limit violations.
@@ -221,6 +222,12 @@ Project render size is the engine's existing quality-scaled surface size (`round
 **How often it is drawn.** `fps` is a whole number from 1 to 240: the most often the pass is drawn a second; without it, it is drawn in every frame. On the running shader it is the whole picture: the host asks for frames only that often, the screen and the GPU rest in between, and where the user set a limit too the lower one counts. On any other pass it is that pass alone. On the frames between, nothing is drawn or copied for it: who reads it gets the picture it drew last, and with `frame=previous` the one it drew before that, not the one of the frame before. It is due by its own clock, counted from when it was due and not from when it was drawn, up to a quarter of a frame early: `fps=20` on 60 Hz is every third frame, `fps=25` is 25 on average; what was missed by a whole period is not caught up. A pass that has not been drawn since a reset is always due.
 
 To a pass with `fps` its own draws are the frames, because a simulation steps once a draw: `timeDelta` is the time since it was drawn last, `frame` counts its draws, `frameRate` is at most its `fps`, and a touch that began between two draws begins in the next one (`mouse.w`). `time` is the time of the frame. Paused, its clock stands; a Step moves the clock by one frame and draws the passes that are then due; a frame drawn again while paused draws every pass again at the time it was drawn. Held by the tests `PaceTest` and `PassFpsTest`.
+
+**How many times it runs.** `steps` is a whole number from 1 to 64: how many times the pass is drawn each time it is drawn, so that a simulation which carries something one pixel further in a run can carry it 32 pixels in a frame. With `fps`, all runs come each time it is due. Each run reads in `backbuffer`, or in an input naming its own file with `frame=previous`, what the run before drew, and the first run what the last run of the draw before drew. Others read the last run, and with `frame=previous` the last run of the frame before. A build draws at most 256 runs a frame, all passes together, `fps` not counted: the pass that goes over is an error at its line. Both numbers are `HostDirective.MAX_STEPS` and `MAX_RUNS`, and the messages name them.
+
+As with `fps`, to the pass **its own draws are the frames**, here its runs: `frame` counts them (0 is the very first run), `timeDelta` is its share of the time since its last draw, the time of the frame divided by `steps`, `frameRate` is that of the frame, at most its `fps`, times `steps`, and a touch that began begins in the first run of the next draw only (`mouse.w`); `time`, fingers and sensors are the frame's. It is the one clock of `fps`: the running shader has it too when it has `steps`, though it is never held. Step while paused draws a whole frame, all runs, and a frame drawn again draws all runs again from what the frame started from. `initial` is what the first run reads, and a restart, new targets or a context lost start the count at 0.
+
+A pass that reads itself and runs more than once holds three textures: the runs take turns in two, and the one the frame before ended in stays, for passes that read it with `frame=previous` and to draw the frame again. A pass that reads no run of itself holds what it did, one texture or two; `steps` on it is a warning at its line, because each run draws what the one before did. A pass that draws the same picture in every frame (section 7) runs once. `frame` declared without `highp` may be 16 bits and wrap after 32767 runs, 17 seconds at 32 runs and 60 frames a second: a pass with `steps` that reads it so is warned, at the declaration, and so is nobody else. Held by `PassStepsTest`.
 
 Every pass has one color output, no depth attachment, and no blending. Clear every draw destination to `(0,0,0,1)` before drawing, so discarded or unwritten pixels have defined contents.
 
@@ -245,14 +252,14 @@ An active implicit backbuffer requires own-pass history. An explicit previous ed
 
 ## 7. Frame, history, and uniforms
 
-One project frame has one input/time snapshot and one frame number; a pass with `fps` counts its own draws (section 5). Sensor and camera sampling must not advance independently per pass. Reuse existing builtin meanings; do not replace the time API with a new clock design. Existing wall-clock versus persistent-runtime behavior, when present in the implementation base, remains distinguishable.
+One project frame has one input/time snapshot and one frame number; a pass with `fps` or `steps` counts its own draws (section 5). Sensor and camera sampling must not advance independently per pass. Reuse existing builtin meanings; do not replace the time API with a new clock design. Existing wall-clock versus persistent-runtime behavior, when present in the implementation base, remains distinguishable.
 
 `resolution` is the current pass's target dimensions. Transform pixel-based touch/pointer positions from the displayed project area to that target; preserve the existing origin convention. Normalized coordinates remain consistent across passes. Builtin types and feature permissions remain the existing documented API. Collect builtin demand across the whole graph and own shared listeners/providers at graph-runtime scope rather than registering one listener set per pass.
 
 Frame procedure:
 
 1. Freeze references to all previous-frame outputs and capture shared inputs/time.
-2. Draw reachable passes that are due (section 5, `fps`) and do not stand (below) once in current-edge order, using fixed previous references and freshly produced current references.
+2. Draw reachable passes that are due (section 5, `fps`) and do not stand (below) in current-edge order, each as many times as `steps` says, one run after the other, using fixed previous references and freshly produced current references.
 3. Complete the entry output and present it.
 4. Publish the frame and advance histories/frame number together.
 

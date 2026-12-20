@@ -162,10 +162,10 @@ public class RunningPassesTest {
 							"w", r.file(), 7)),
 					new RunningPasses.SizeLine(size.file(), size.line() + 1,
 							size.exists(), size.scale(), size.width(),
-							size.height()), r.fps() + 1));
+							size.height()), r.fps() + 1, r.steps()));
 			read.add(new RunningPasses.Row(r.file(), r.kind(), r.output(),
 					r.drawn(), r.output() ? List.of() : r.reads(), r.pictures(),
-					r.startsFrom(), r.problems(), size, r.fps()));
+					r.startsFrom(), r.problems(), size, r.fps(), r.steps()));
 		}
 
 		assertFalse(ink.equals(new RunningPasses(moved)));
