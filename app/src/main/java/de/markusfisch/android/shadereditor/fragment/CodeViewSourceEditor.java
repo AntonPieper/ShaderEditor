@@ -499,7 +499,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 	@Override
 	public void setFileLinks(@Nullable FileLinks links) {
 		if (this.links != null) {
-			this.links.point(null);
+			this.links.point(null, 0);
 			this.links.setListener(null);
 		}
 		this.links = links;
@@ -1331,7 +1331,8 @@ final class CodeViewSourceEditor implements SourceEditor {
 	// Tells links which file the caret rests in the path of, if any.
 	private void point(@Nullable HostCompletion.Named named) {
 		if (links != null) {
-			links.point(named);
+			links.point(named, document.text().lineOf(
+					document.selection().end()));
 		}
 	}
 

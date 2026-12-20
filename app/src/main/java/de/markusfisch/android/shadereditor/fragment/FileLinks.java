@@ -27,8 +27,8 @@ public interface FileLinks extends HostCompletion.Listing {
 	boolean drawsHalfFloat();
 
 	// The caret rests in a path that names a file, or in none when null:
-	// the strip shows that file in place of completions.
-	void point(@Nullable HostCompletion.Named named);
+	// the strip shows that file in place of completions; line is where.
+	void point(@Nullable HostCompletion.Named named, int line);
 
 	// Whether the file shown is a shader of a folder that can be changed,
 	// to which an input can be attached; Add input for sampler of it.

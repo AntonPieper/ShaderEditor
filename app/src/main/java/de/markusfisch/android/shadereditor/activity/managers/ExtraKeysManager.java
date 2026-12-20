@@ -54,12 +54,13 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 	 * The file the caret rests in the path of, as the strip shows it in
 	 * place of the completions: its name, its picture or null for none
 	 * yet, what it is, for code the names it declares or null where they
-	 * are not known, and what Show and Open do, each null when it is not
-	 * offered.
+	 * are not known, and what Show, Open and Replace do, each null when
+	 * it is not offered.
 	 */
 	public record Reference(@NonNull String name, @Nullable Bitmap picture,
 			@NonNull Kind kind, @Nullable String names,
-			@Nullable Runnable show, @Nullable Runnable open) {
+			@Nullable Runnable show, @Nullable Runnable open,
+			@Nullable Runnable replace) {
 		public enum Kind {PASS, IMAGE, CODE}
 	}
 
@@ -75,6 +76,8 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 	private final View referenceShow;
 	@NonNull
 	private final View referenceOpen;
+	@NonNull
+	private final View referenceReplace;
 	@NonNull
 	private final View nameRow;
 	@NonNull
@@ -146,6 +149,7 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 		referenceNames.setTypeface(ShaderEditorApp.preferences.getFont());
 		referenceShow = extraKeysView.findViewById(R.id.reference_show);
 		referenceOpen = extraKeysView.findViewById(R.id.reference_open);
+		referenceReplace = extraKeysView.findViewById(R.id.reference_replace);
 		nameRow = extraKeysView.findViewById(R.id.name);
 		nameForm = extraKeysView.findViewById(R.id.name_form);
 		nameForm.setOnClickListener(v -> {
@@ -422,6 +426,10 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 				name);
 		bind(referenceOpen, reference.open(), R.string.a11y_reference_open,
 				name);
+		referenceReplace.setVisibility(getVisibility(reference.replace() != null));
+		referenceReplace.setOnClickListener(reference.replace() != null
+				? v -> reference.replace().run()
+				: null);
 	}
 
 	/**

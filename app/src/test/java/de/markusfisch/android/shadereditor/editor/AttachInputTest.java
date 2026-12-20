@@ -183,4 +183,83 @@ public class AttachInputTest {
 		assertEquals("samplerCube", AttachInput.type(text, "b"));
 		assertNull(AttachInput.type(text, "c"));
 	}
+
+	private static final String OLD = "#pragma se input \"../textures/noise.png\" " +
+			"wrap=repeat min=linear\nuniform sampler2D a;\n";
+
+	@Test
+	public void aPictureChosenInPlaceOfAnotherKeepsTheOptionsOfTheLine() {
+		assertEquals("#pragma se input \"paper.png\" wrap=repeat " +
+						"min=linear\nuniform sampler2D a;\n",
+				attach(OLD, "a"));
+		AttachInput.Edit edit = AttachInput.edit(OLD, "a", INPUT);
+		String done = OLD.substring(0, edit.start()) + edit.text() +
+				OLD.substring(edit.end());
+		assertTrue(done.startsWith("uniform sampler2D a;",
+				edit.declaration()));
+	}
+
+	@Test
+	public void aShaderTakesTheFrameOfTheNewDirectiveAndNothingOfTheOld() {
+		String previous = "#pragma se input \"b.frag\" frame=previous\n" +
+				"uniform sampler2D iChannel0;";
+		assertEquals("#pragma se input \"paper.png\"\n" +
+						"uniform sampler2D iChannel0;",
+				attach(previous, "iChannel0"));
+		AttachInput.Edit edit = AttachInput.edit(
+				"#pragma se input \"paper.png\" wrap=repeat\n" +
+						"uniform sampler2D a;", "a",
+				"#pragma se input \"b.frag\" frame=previous\n" +
+						"uniform sampler2D a;");
+		assertEquals("\"b.frag\" wrap=repeat frame=previous", edit.text());
+	}
+
+	@Test
+	public void aCommentBetweenAndBehindStaysWhereItIs() {
+		assertEquals("#pragma se input \"paper.png\" wrap=repeat // the " +
+						"noise\n// the sampler\nuniform sampler2D a;",
+				attach("#pragma se input \"n.png\" wrap=repeat // the noise\n" +
+						"// the sampler\nuniform sampler2D a;", "a"));
+		assertEquals("#pragma se input \"paper.png\" wrap=repeat " +
+						"/* frame=x */ min=linear\nuniform sampler2D a;",
+				attach("#pragma se input \"b.frag\" wrap=repeat " +
+						"/* frame=x */ frame=previous min=linear\n" +
+						"uniform sampler2D a;", "a"));
+		assertEquals("#pragma se input \"paper.png\"\n/* x\n */\n" +
+						"uniform sampler2D a;",
+				attach("#pragma se input \"n.png\"\n/* x\n */\n" +
+						"uniform sampler2D a;", "a"));
+	}
+
+	@Test
+	public void windowsLineEndsStayWhenAPathIsReplaced() {
+		assertEquals("#pragma se input \"paper.png\" wrap=repeat\r\n" +
+						"uniform sampler2D a;\r\n",
+				attach("#pragma se input \"n.png\" wrap=repeat\r\n" +
+						"uniform sampler2D a;\r\n", "a"));
+	}
+
+	@Test
+	public void replaceIsOfferedForOneInputLineAboveOneDeclaration() {
+		assertEquals("a", AttachInput.annotated(OLD, 0));
+		assertNull(AttachInput.annotated(OLD, 1));
+		assertNull(AttachInput.annotated("uniform sampler2D a;\n", 0));
+		String two = "#pragma se input \"x.png\"\n" +
+				"#pragma se input \"y.png\"\nuniform sampler2D a;\n";
+		assertNull(AttachInput.annotated(two, 0));
+		assertNull(AttachInput.annotated(two, 1));
+	}
+
+	@Test
+	public void replaceIsNotOfferedWhereAddInputIsNot() {
+		assertNull(AttachInput.annotated("#pragma se input \"x.png\"\n" +
+				"uniform sampler2D a, b;\n", 0));
+		assertNull(AttachInput.annotated("#pragma se input \"x.png\"\n" +
+				"uniform sampler2D a[2];\n", 0));
+		assertNull(AttachInput.annotated("#ifdef X\n" +
+				"#pragma se input \"x.png\"\nuniform sampler2D a;\n#endif\n",
+				1));
+		assertNull(AttachInput.annotated("#pragma se input \"x.png\"\n" +
+				"float f;\nuniform sampler2D a;\n", 0));
+	}
 }

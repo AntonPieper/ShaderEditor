@@ -89,6 +89,14 @@
 			android:singleLine="true" />
 
 		<Button
+			android:id="@+id/reference_replace"
+			style="@style/BarButton.Action"
+			android:layout_width="wrap_content"
+			android:layout_height="match_parent"
+			android:text="@string/replace"
+			app:icon="@drawable/ic_swap_horiz" />
+
+		<Button
 			android:id="@+id/reference_show"
 			style="@style/BarButton.Action"
 			android:layout_width="wrap_content"
