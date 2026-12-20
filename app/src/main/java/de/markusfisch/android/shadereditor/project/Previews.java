@@ -26,6 +26,11 @@ import java.util.List;
 public final class Previews implements PictureStore.Follower {
 	/** A picture and the revision of the content it shows. */
 	public record Picture(byte[] png, String revision) {
+		/** Whether it shows the text stored as stored, or any (null). */
+		public boolean shows(String stored) {
+			return !BUNDLED.equals(revision) &&
+					(stored == null || stored.equals(revision));
+		}
 	}
 
 	/** The revision of a picture that came with the app, not a capture. */

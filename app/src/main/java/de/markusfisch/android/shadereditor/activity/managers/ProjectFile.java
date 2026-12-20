@@ -7,8 +7,10 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.navigation.FileActions;
@@ -29,6 +31,11 @@ public final class ProjectFile implements OpenItem {
 		void onChanged();
 
 		void onSaved();
+
+		// Files were written, whatever else was not. A save on request
+		// counts for the file shown also when it had nothing to write.
+		void onWritten(@NonNull ProjectFile file,
+				@NonNull Set<ProjectPath> written);
 
 		void onFailed(@NonNull String message);
 
@@ -268,9 +275,14 @@ public final class ProjectFile implements OpenItem {
 			return;
 		}
 		project.save(explicit, outcomes -> {
+			List<String> told = failures(outcomes, explicit);
+			Set<ProjectPath> written = written(outcomes,
+					explicit ? getPath() : null);
+			if (!written.isEmpty()) {
+				listener.onWritten(this, written);
+			}
 			// "Saved" only when every write was made and nothing else happened;
 			// else each file is named with what became of it.
-			List<String> told = failures(outcomes, explicit);
 			if (told.isEmpty()) {
 				if (explicit) {
 					listener.onSaved();
@@ -280,6 +292,25 @@ public final class ProjectFile implements OpenItem {
 			}
 			listener.onChanged();
 		});
+	}
+
+	// asked is the file a save was asked for, or null.
+	@NonNull
+	static Set<ProjectPath> written(
+			@NonNull Map<ProjectPath, OpenProject.Outcome> outcomes,
+			@Nullable ProjectPath asked) {
+		Set<ProjectPath> written = new LinkedHashSet<>();
+		for (Map.Entry<ProjectPath, OpenProject.Outcome> entry :
+				outcomes.entrySet()) {
+			if (entry.getValue() instanceof OpenProject.Saved ||
+					entry.getValue() instanceof OpenProject.Created) {
+				written.add(entry.getKey());
+			}
+		}
+		if (asked != null) {
+			written.add(asked);
+		}
+		return written;
 	}
 
 	// A file changed outside is said by its bar and its mark in the drawer;

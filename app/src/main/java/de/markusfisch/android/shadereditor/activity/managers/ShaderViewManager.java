@@ -82,6 +82,7 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	private final Handler mainHandler = new Handler(Looper.getMainLooper());
 	// The request of the engine that settled last.
 	private int settledRequest = -1;
+	private int given;
 	// What the engine was given last, or null for a plan or nothing.
 	@Nullable
 	private String shaderSource;
@@ -134,6 +135,7 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	public void setShader(@NonNull String text, float quality) {
 		setQuality(quality);
 		shaderSource = text;
+		++given;
 		listener.onShaderLoading(text);
 		shaderView.setShader(text, quality);
 		showPicture(true);
@@ -143,6 +145,11 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	@Nullable
 	public String getShaderSource() {
 		return shaderSource;
+	}
+
+	/** Return the number of what was set to run last, at any quality. */
+	public int given() {
+		return given;
 	}
 
 	/** Return whether what was set last drew or will never draw. */
@@ -159,6 +166,7 @@ public class ShaderViewManager implements PassesSheet.Engine,
 			@NonNull Object picture) {
 		setQuality(quality);
 		shaderSource = null;
+		++given;
 		listener.onShaderLoading(null);
 		shaderView.setPlan(preparation, quality, picture);
 		showPicture(true);
@@ -176,6 +184,7 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	public void continuePlan(@NonNull Preparation preparation, float quality,
 			@NonNull Object picture, @NonNull List<Tuning> tunings,
 			@Nullable Tuning.Listener heard) {
+		++given;
 		shaderView.continuePlan(preparation, quality, picture, tunings,
 				heard);
 	}

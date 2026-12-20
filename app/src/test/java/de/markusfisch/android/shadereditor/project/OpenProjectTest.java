@@ -1867,6 +1867,27 @@ public class OpenProjectTest {
 	}
 
 	@Test
+	public void tellsWhatStorageHoldsOfAFileOnlyWhileItsTextIsSaved()
+			throws IOException {
+		write("a.glsl", "a");
+		OpenProject project = open();
+		Document a = document(project, "a.glsl");
+		String opened = project.stored(path("a.glsl"));
+		assertEquals(ProjectFiles.revision("a".getBytes(
+				StandardCharsets.UTF_8)), opened);
+		edit(project, a, "one");
+		assertNull(project.stored(path("a.glsl")));
+
+		project.save(false, saved -> {
+		});
+		settle();
+
+		assertEquals(ProjectFiles.revision("one".getBytes(
+				StandardCharsets.UTF_8)), project.stored(path("a.glsl")));
+		assertNull(project.stored(path("b.glsl")));
+	}
+
+	@Test
 	public void reloadsFromFileOnRequestAsOneUndoableChange()
 			throws IOException {
 		OpenProject project = editedElsewhere();
