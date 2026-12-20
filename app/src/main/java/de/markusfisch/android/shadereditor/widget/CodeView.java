@@ -69,7 +69,6 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 import de.markusfisch.android.shadereditor.R;
-import de.markusfisch.android.shadereditor.resource.Resources;
 import de.markusfisch.android.shadereditor.editor.Analysis;
 import de.markusfisch.android.shadereditor.editor.AnalysisScheduler;
 import de.markusfisch.android.shadereditor.editor.AutoIndent;
@@ -84,6 +83,7 @@ import de.markusfisch.android.shadereditor.editor.Search;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.editor.TextInput;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.resource.Resources;
 
 // Shows a Document: the lines on screen in the colours of its LineStyles, their
 // numbers in a gutter that stays when the text scrolls sideways, the marks of
@@ -1773,6 +1773,21 @@ public class CodeView extends View {
 		if (keys != null) {
 			action("command", "enter");
 			commands.enter();
+			bringCaretIntoView();
+		}
+	}
+
+	// Whether text is a shader that takes the place of the untouched
+	// template when it is pasted.
+	boolean replacesTemplate(CharSequence text) {
+		return keys != null && keys.replacesTemplate(Text.of(text));
+	}
+
+	// For a text the keyboard commits from its clipboard.
+	void paste(CharSequence text) {
+		if (keys != null) {
+			action("command", "paste");
+			keys.paste(Text.of(text));
 			bringCaretIntoView();
 		}
 	}

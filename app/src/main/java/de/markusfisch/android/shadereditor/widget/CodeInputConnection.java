@@ -22,7 +22,9 @@ import de.markusfisch.android.shadereditor.editor.TextInput;
 
 // Every call goes to one TextInput, except a line break committed on its own
 // while nothing composes, which is the view's Enter command because keyboards
-// send Enter so; replaceText, made of the other calls; and context menu
+// send Enter so; a shader committed into the untouched template, which is a
+// paste because a keyboard's clipboard commits what it pastes; replaceText,
+// made of the other calls; and context menu
 // actions, which are the view's. A keyboard may use a connection after it was
 // given a newer one, so each connection makes itself the view's current one
 // when called, and only its updates reach the keyboard.
@@ -87,10 +89,15 @@ final class CodeInputConnection extends BaseInputConnection {
 	@Override
 	public boolean commitText(CharSequence text, int newCursorPosition) {
 		return edit(() -> {
-			if (!closed && input().composingStart() < 0 && text != null &&
-					text.length() == 1 && text.charAt(0) == '\n') {
+			boolean whole = !closed && input().composingStart() < 0 &&
+					text != null;
+			if (whole && text.length() == 1 && text.charAt(0) == '\n') {
 				view.note("commitText", true, text, newCursorPosition);
 				view.enter();
+				return true;
+			} else if (whole && view.replacesTemplate(text)) {
+				view.note("commitText", true, text, newCursorPosition);
+				view.paste(text);
 				return true;
 			}
 			return input().commitText(text, newCursorPosition);

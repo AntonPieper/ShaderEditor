@@ -196,6 +196,22 @@ public class KeyCommandsTest {
 		assertEquals(TEMPLATE, document.text().toString());
 	}
 
+	// Asked for every text a keyboard commits: what is typed never does.
+	@Test
+	public void onlyAShaderReplacesTheTemplate() {
+		Document document = new Document(Text.of(TEMPLATE));
+		KeyCommands keys = keys(document, new String[1], true);
+		assertFalse(keys.replacesTemplate(Text.of("void main() {}")));
+		keys.setTemplate(() -> TEMPLATE);
+		assertTrue(keys.replacesTemplate(Text.of("void main() {}")));
+		assertTrue(keys.replacesTemplate(Text.of("\uFEFFvoid main() {}")));
+		for (String typed : new String[]{"", "a", "main", "\n", "\uFEFF"}) {
+			assertFalse(typed, keys.replacesTemplate(Text.of(typed)));
+		}
+		document.replace(0, 0, Text.of(" "));
+		assertFalse(keys.replacesTemplate(Text.of("void main() {}")));
+	}
+
 	@Test
 	public void otherPastesIntoTheTemplateAreOrdinary() {
 		// A piece without main or mainImage; a word in a comment or a string.

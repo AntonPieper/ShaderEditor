@@ -201,9 +201,8 @@ public final class KeyCommands {
 		this.template = template;
 	}
 
-	// False if the document refused it. Where the text is still exactly the
-	// template and the pasted one defines main or mainImage, it takes the
-	// place of the whole text, as one step.
+	// False if the document refused it. A text that replacesTemplate() takes
+	// the place of the whole text, as one step.
 	public boolean paste(Text text) {
 		text = withoutMark(text);
 		Selection selection = document.selection();
@@ -225,13 +224,15 @@ public final class KeyCommands {
 		return true;
 	}
 
-	private boolean replacesTemplate(Text text) {
+	// Whether the document is still exactly the template and text defines
+	// main or mainImage.
+	public boolean replacesTemplate(Text text) {
 		String own = template != null ? template.get() : null;
 		if (own == null || document.text().length() != own.length() ||
 				!document.text().toString().equals(own)) {
 			return false;
 		}
-		ShaderTree tree = ShaderTree.read(text.toString());
+		ShaderTree tree = ShaderTree.read(withoutMark(text).toString());
 		return tree.definesMain() || tree.definesMainImage();
 	}
 }
