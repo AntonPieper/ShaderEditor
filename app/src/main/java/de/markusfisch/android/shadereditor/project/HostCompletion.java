@@ -208,6 +208,12 @@ public final class HostCompletion {
 			return null;
 		}
 		String named = message.substring(CapturedFiles.NOT_FOUND.length());
+		for (String word : HostDirective.WORDS) {
+			String hint = String.format(CapturedFiles.WITHOUT_QUOTES, word);
+			if (named.endsWith(hint)) {
+				named = named.substring(0, named.length() - hint.length());
+			}
+		}
 		int from = named.indexOf(" (included from ");
 		ProjectParseResult<ProjectPath> path = ProjectPath.parse(from < 0
 				? named
