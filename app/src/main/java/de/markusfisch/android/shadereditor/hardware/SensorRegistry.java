@@ -4,8 +4,14 @@ import android.content.Context;
 import android.hardware.Sensor;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
+import android.hardware.display.DisplayManager;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Display;
+import android.view.Surface;
 
 import androidx.annotation.NonNull;
+
 
 // Registers sensor listeners, so a test can decide which sensors exist.
 public interface SensorRegistry {
@@ -21,6 +27,20 @@ public interface SensorRegistry {
 	boolean register(@NonNull SensorEventListener listener, int sensorType, int period);
 
 	void unregister(@NonNull SensorEventListener listener);
+
+	interface ScreenTurn {
+		// A Surface.ROTATION_*.
+		void onTurn(int rotation);
+	}
+
+	// Tells the screen's rotation now and whenever the screen turns, on any
+	// thread. Running the result ends it.
+	@NonNull
+	default Runnable watchScreenTurn(@NonNull ScreenTurn onTurn) {
+		onTurn.onTurn(Surface.ROTATION_0);
+		return () -> {
+		};
+	}
 
 	@NonNull
 	static SensorRegistry of(@NonNull Context context) {
@@ -39,6 +59,41 @@ public interface SensorRegistry {
 			@Override
 			public void unregister(@NonNull SensorEventListener listener) {
 				sensorManager.unregisterListener(listener);
+			}
+
+			@NonNull
+			@Override
+			public Runnable watchScreenTurn(@NonNull ScreenTurn onTurn) {
+				var displays = (DisplayManager) context.getSystemService(
+						Context.DISPLAY_SERVICE);
+				if (displays == null) {
+					return SensorRegistry.super.watchScreenTurn(onTurn);
+				}
+				var listener = new DisplayManager.DisplayListener() {
+					@Override
+					public void onDisplayAdded(int displayId) {
+					}
+
+					@Override
+					public void onDisplayRemoved(int displayId) {
+					}
+
+					@Override
+					public void onDisplayChanged(int displayId) {
+						if (displayId == Display.DEFAULT_DISPLAY) {
+							tell(displays, onTurn);
+						}
+					}
+				};
+				displays.registerDisplayListener(listener,
+						new Handler(Looper.getMainLooper()));
+				tell(displays, onTurn);
+				return () -> displays.unregisterDisplayListener(listener);
+			}
+
+			private static void tell(DisplayManager displays, ScreenTurn onTurn) {
+				var display = displays.getDisplay(Display.DEFAULT_DISPLAY);
+				onTurn.onTurn(display != null ? display.getRotation() : Surface.ROTATION_0);
 			}
 		};
 	}

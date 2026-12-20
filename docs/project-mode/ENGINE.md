@@ -105,7 +105,7 @@ interface UniformSource {
 The engine does the rest, the same way for every uniform:
 
 1. After linking, intersect each program's slots with the table. A type mismatch is a located diagnostic.
-2. Start the sources that at least one active uniform of any pass needs; stop the ones no longer needed. Several uniforms share one source (`rotationMatrix`, `orientation`, `inclination`), and it starts once.
+2. Start the sources that at least one active uniform of any pass needs; stop the ones no longer needed. Several uniforms share one source (`rotationMatrix` and `orientation`; `inclination` and `inclinationMatrix`), and it starts once. The compass runs only for the second pair, or when the phone has no fused rotation vector.
 3. Per frame, call `update` once per running source, then run each active entry's writer against its location, per pass.
 
 An entry also says when its value changes (`Change`), so that a picture that reads only values that stand is not drawn (SPEC 7); without `on(…)` it changes in every frame. A source with a new value calls `sources.changed()`, which asks for a frame where the picture rests. After each frame of such a picture the engine tells the host when the next is due (`Pacer.onFrameDue`), by the pure function `Change.next`; the host applies the limits.
