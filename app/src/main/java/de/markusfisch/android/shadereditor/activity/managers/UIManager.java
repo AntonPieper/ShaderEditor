@@ -12,7 +12,6 @@ import android.widget.TextView;
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.annotation.StringRes;
 import androidx.appcompat.app.ActionBarDrawerToggle;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.content.res.AppCompatResources;
@@ -167,19 +166,11 @@ public class UIManager implements PassesSheet.Line {
 		runCode.setOnClickListener(runClickListener);
 
 		View toggleCode = toolbar.findViewById(R.id.toggle_code);
-		ViewCompat.setTooltipText(toggleCode, activity.getText(R.string.toggle_code));
 		toggleCode.setOnClickListener(toggleCodeClickListener);
 
 		View showErrors = toolbar.findViewById(R.id.show_errors);
 		ViewCompat.setTooltipText(showErrors, activity.getText(R.string.show_errors));
 		showErrors.setOnClickListener(showErrorClickListener);
-	}
-
-	/** Name the code button for what it does now. */
-	public void nameCodeButton(@StringRes int name) {
-		View toggleCode = toolbar.findViewById(R.id.toggle_code);
-		toggleCode.setContentDescription(activity.getText(name));
-		ViewCompat.setTooltipText(toggleCode, activity.getText(name));
 	}
 
 	public void updateUiToPreferences() {
@@ -279,10 +270,15 @@ public class UIManager implements PassesSheet.Line {
 		extraKeysManager.setVisible(!isVisible &&
 				ShaderEditorApp.preferences.showExtraKeys());
 		showEye();
-		// A screen reader stays on the eye, whose new name is what tells
-		// that the press did something.
-		if (editorFragment.hasPage()) {
-			View eye = toolbar.findViewById(R.id.toggle_code);
+	}
+
+	/**
+	 * Say the code button's name, for a screen reader that stays on it
+	 * through a press: the new name is what tells that it did something.
+	 */
+	public void announceCodeButton() {
+		View eye = toolbar.findViewById(R.id.toggle_code);
+		if (eye.isAccessibilityFocused()) {
 			eye.announceForAccessibility(eye.getContentDescription());
 		}
 	}
@@ -294,12 +290,13 @@ public class UIManager implements PassesSheet.Line {
 	public void setPage(@Nullable EditorFragment.Page page) {
 		editorFragment.setPage(page);
 		extraKeysManager.setCovered(false);
-		nameCodeButton(R.string.toggle_code);
 		showEye();
 	}
 
-	// The code button as the file shown has it. A page needs no picture
-	// behind the code, takes the touches, and leaves no code for the keys.
+	// The code button as the file shown has it, named for what it does: the
+	// one place that sets the name, from whether the code is visible. A page
+	// needs no picture behind the code, takes the touches, and leaves no
+	// code for the keys.
 	private void showEye() {
 		boolean hidden = !editorFragment.isCodeVisible();
 		boolean page = editorFragment.hasPage();
@@ -310,11 +307,17 @@ public class UIManager implements PassesSheet.Line {
 						? View.VISIBLE
 						: View.GONE);
 		eye.setActivated(hidden && page);
+		CharSequence name = activity.getText(page
+				? hidden
+						? R.string.markdown_show_text
+						: R.string.markdown_show_rendered
+				: hidden
+						? R.string.show_code
+						: R.string.hide_code);
+		eye.setContentDescription(name);
+		ViewCompat.setTooltipText(eye, name);
 		if (page) {
 			extraKeysManager.setCovered(hidden);
-			nameCodeButton(hidden
-					? R.string.markdown_show_text
-					: R.string.markdown_show_rendered);
 		}
 	}
 

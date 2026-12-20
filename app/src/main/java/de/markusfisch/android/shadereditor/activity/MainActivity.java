@@ -163,7 +163,10 @@ public class MainActivity extends AppCompatActivity {
 
 		uiManager.setupToolbar(mainMenuManager::show,
 				v -> screen.run(),
-				v -> screen.toggleCode(),
+				v -> {
+					screen.toggleCode();
+					uiManager.announceCodeButton();
+				},
 				v -> editorFragment.showErrors());
 
 		screen.start(state, getIntent());

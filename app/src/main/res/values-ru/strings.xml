@@ -9,7 +9,6 @@
 	<string name="cannot_open_content">Извините, there is no app that can open URLs</string>
 	<string name="insert_tab">Вставить табуляцию</string>
 	<string name="run_code">Запустить код</string>
-	<string name="toggle_code">Скрыть/Показать код</string>
 	<string name="undo">Вернуть</string>
 	<string name="redo">Повторить</string>
 	<string name="save_shader">Сохранить шейдер</string>
@@ -303,6 +302,11 @@
 	<!-- ImportExport -->
 	<string name="write_access_required">Для экспортирования на внешний носитель требуется доступ к записи.</string>
 	<string name="read_access_required">Для импортирования из внешнего носителя требуется доступ к чтению.</string>
+	<plurals name="n_files_saved">
+		<item quantity="one">Сохранён %1$d файл</item>
+		<item quantity="few">Сохранено %1$d файла</item>
+		<item quantity="many">Сохранено %1$d файлов</item>
+	</plurals>
 	<plurals name="n_shaders_successfully_exported">
 		<item quantity="one">%1$d шейдер успешно экспортирован</item>
 		<item quantity="few">%1$d шейдера успешно экспортированы</item>
@@ -729,8 +733,8 @@
 	<string name="tuning_before">Before</string>
 	<string name="tuning_before_on">On: the values before tuning</string>
 	<string name="tuning_before_off">Off</string>
-	<string name="tuning_show_code">Show code</string>
-	<string name="tuning_hide_code">Hide code</string>
+	<string name="show_code">Show code</string>
+	<string name="hide_code">Hide code</string>
 	<string name="tuning_building">Building</string>
 	<string name="fix_add_uniform_name">Add uniform %1$s</string>
 	<string name="fix_add_uniform_short">Add uniform</string>

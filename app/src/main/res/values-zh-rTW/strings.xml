@@ -8,7 +8,6 @@
 	<string name="cannot_open_content">抱歉，找不到可以開啟網址的應用程式</string>
 	<string name="insert_tab">插入製表符 (Tab)</string>
 	<string name="run_code">執行程式碼</string>
-	<string name="toggle_code">切換程式碼顯示</string>
 	<string name="undo">復原</string>
 	<string name="redo">取消復原</string>
 	<string name="save_shader">儲存著色器</string>
@@ -284,6 +283,9 @@
 
 	<string name="write_access_required">需要外部存儲寫入權限才能匯出。</string>
 	<string name="read_access_required">需要外部存儲讀取權限才能匯入。</string>
+	<plurals name="n_files_saved">
+		<item quantity="other">已儲存 %1$d 個檔案</item>
+	</plurals>
 	<plurals name="n_shaders_successfully_exported">
 		<item quantity="other">%1$d 個著色器已成功匯出</item>
 	</plurals>
@@ -678,8 +680,8 @@
 	<string name="tuning_before">Before</string>
 	<string name="tuning_before_on">On: the values before tuning</string>
 	<string name="tuning_before_off">Off</string>
-	<string name="tuning_show_code">Show code</string>
-	<string name="tuning_hide_code">Hide code</string>
+	<string name="show_code">Show code</string>
+	<string name="hide_code">Hide code</string>
 	<string name="tuning_building">Building</string>
 	<string name="fix_add_uniform_name">Add uniform %1$s</string>
 	<string name="fix_add_uniform_short">Add uniform</string>

@@ -22,7 +22,7 @@
 	<Button
 		android:id="@+id/toggle_code"
 		style="@style/IconButton"
-		android:contentDescription="@string/toggle_code"
+		android:contentDescription="@string/hide_code"
 		android:layout_width="48dp"
 		android:layout_height="48dp"
 		android:layout_gravity="end"

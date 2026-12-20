@@ -9,7 +9,6 @@
 	<string name="cannot_open_content">Sorry, there is no app that can open URLs</string>
 	<string name="insert_tab">Insert tab</string>
 	<string name="run_code">Run code</string>
-	<string name="toggle_code">Toggle code</string>
 	<string name="undo">Undo</string>
 	<string name="redo">Redo</string>
 	<string name="save_shader">Save</string>
@@ -303,6 +302,10 @@
 	<!-- ImportExport -->
 	<string name="write_access_required">Write access to external storage is required for export to work.</string>
 	<string name="read_access_required">Read access to external storage is required for import to work.</string>
+	<plurals name="n_files_saved">
+		<item quantity="one">%1$d file saved</item>
+		<item quantity="other">%1$d files saved</item>
+	</plurals>
 	<plurals name="n_shaders_successfully_exported">
 		<item quantity="one">%1$d shader successfully exported</item>
 		<item quantity="other">%1$d shaders successfully exported</item>
@@ -711,8 +714,8 @@
 	<string name="tuning_before">Before</string>
 	<string name="tuning_before_on">On: the values before tuning</string>
 	<string name="tuning_before_off">Off</string>
-	<string name="tuning_show_code">Show code</string>
-	<string name="tuning_hide_code">Hide code</string>
+	<string name="show_code">Show code</string>
+	<string name="hide_code">Hide code</string>
 	<string name="tuning_building">Building</string>
 	<string name="fix_add_uniform_name">Add uniform %1$s</string>
 	<string name="fix_add_uniform_short">Add uniform</string>
