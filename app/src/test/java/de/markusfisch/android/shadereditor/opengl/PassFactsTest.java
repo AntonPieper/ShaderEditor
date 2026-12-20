@@ -190,7 +190,7 @@ public class PassFactsTest {
 		var row = new RunningPasses.Row(path("a.frag"),
 				RunningPasses.Kind.PASS, false, true, List.of(), List.of(),
 				false, null, List.of(),
-				new RunningPasses.SizeLine(path("a.frag"), 1, false, 1, 0, 0), 0);
+				new RunningPasses.SizeLine(path("a.frag"), 1, false, 1, 0, 0), 0, 1);
 		return PassInspector.floatFacts(row, new PassInspector.Source(
 				path("a.frag"), new GlTexture2D(1), 8, 8,
 				HostDirective.Format.RGBA16F), bits, 0);

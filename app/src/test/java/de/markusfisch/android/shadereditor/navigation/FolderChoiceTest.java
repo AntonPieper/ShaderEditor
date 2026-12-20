@@ -65,6 +65,18 @@ public class FolderChoiceTest {
 		assertEquals(Set.of(Row.Mark.UNSAVED), items.get(4).marks());
 	}
 
+	// Nothing is moved or made in Explore: it is not in the chooser.
+	@Test
+	public void exploreIsNotInTheChooser() {
+		List<Row> top = new ArrayList<>(rows(TOP, "drafts/"));
+		top.add(0, Explore.block("Explore", Level.root("examples"),
+				List.of()));
+
+		assertEquals(List.of("drafts"), names(choose(listing(false, null,
+				top)), Tap.ENTER));
+		assertEquals(1, choose(listing(false, null, top)).size());
+	}
+
 	// Only the row of a place can be lost, not a folder inside of it, which
 	// is listed because it was read.
 	@Test

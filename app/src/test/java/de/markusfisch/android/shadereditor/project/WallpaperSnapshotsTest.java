@@ -53,6 +53,28 @@ public class WallpaperSnapshotsTest {
 		assertEquals(before, database.rows);
 	}
 
+	// An example the wallpaper was set to lies in a copy of its own: the
+	// examples may be laid out otherwise by the next update, and it runs.
+	@Test
+	public void aWallpaperSetToAnExampleNeedsNoExamples() {
+		DirectoryProjectFiles examples = new DirectoryProjectFiles(
+				ExamplesTest.folder());
+		for (ProjectPath example : ExamplesTest.shaders()) {
+			WallpaperSnapshots snapshots = snapshots();
+			assertNull(example.toString(), snapshots.install(
+					Preparation.prepare(examples, example,
+							ProjectLimits.DEFAULT, BuiltinNames.ALL),
+					example, 1f, null, "Examples"));
+			WallpaperSnapshots.Snapshot snapshot = snapshots.current();
+			assertNull(snapshot.origin());
+			Preparation again = Preparation.prepare(snapshot.files(),
+					snapshot.entry(), ProjectLimits.DEFAULT,
+					BuiltinNames.ALL);
+			assertEquals(example.toString(), List.of(), again.diagnostics());
+			assertNotNull(example.toString(), again.plan());
+		}
+	}
+
 	@Test
 	public void aWallpaperSetFromAFileShowsItsOwnCopy() throws IOException {
 		Library library = library();
