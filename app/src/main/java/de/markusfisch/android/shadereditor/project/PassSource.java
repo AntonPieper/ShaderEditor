@@ -15,6 +15,7 @@ import de.markusfisch.android.shadereditor.project.HostDirective.Target;
  * @param head       how many lines must stay first, as in
  *                   {@link RenderPlan.Program}
  * @param target     null when there is none
+ * @param sound      the shader whose pixels are its sound, or null
  * @param references paths that invalid directives name: not in inputs
  *                   nor the target, and still files the build depends on
  * @param unread     the first file named that cannot be read, or null
@@ -30,6 +31,7 @@ record PassSource(
 		int head,
 		List<Input> inputs,
 		Target target,
+		HostDirectives.Reference sound,
 		List<HostDirectives.Reference> references,
 		List<ProjectDiagnostic> diagnostics,
 		ProjectPath unread,

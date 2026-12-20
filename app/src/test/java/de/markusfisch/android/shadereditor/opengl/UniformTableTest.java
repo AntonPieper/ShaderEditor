@@ -229,7 +229,7 @@ public class UniformTableTest {
 
 	@Test
 	public void describesDeclarations() {
-		assertEquals(43, UniformTable.BUILTINS.size());
+		assertEquals(44, UniformTable.BUILTINS.size());
 		assertEquals(R.string.time_delta,
 				UniformTable.get("timeDelta").getDescription());
 		assertEquals(R.string.frame_rate,

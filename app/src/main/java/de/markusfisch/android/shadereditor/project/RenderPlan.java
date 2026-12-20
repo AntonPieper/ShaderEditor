@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.project;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.ArrayList;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.project.HostDirective.Filter;
@@ -24,16 +25,43 @@ import de.markusfisch.android.shadereditor.project.HostDirective.Wrap;
  * @param output index of the running shader's pass
  * @param reset  indices of passes with an initial source, in the order
  *               their history is initialized on reset
+ * @param sound  what makes its sound, or null
  */
 public record RenderPlan(
 		List<Program> programs,
 		List<Pass> passes,
 		int output,
-		List<Integer> reset) {
+		List<Integer> reset,
+		Sound sound) {
+	/** The samples a block of a sound has, one a pixel. */
+	public static final int SOUND_BLOCK = 256;
+
 	public RenderPlan {
 		programs = List.copyOf(programs);
 		passes = List.copyOf(passes);
 		reset = List.copyOf(reset);
+	}
+
+	public RenderPlan(List<Program> programs, List<Pass> passes, int output,
+			List<Integer> reset) {
+		this(programs, passes, output, reset, null);
+	}
+
+	/** The programs of the picture and of its sound, each file once. */
+	public List<Program> allPrograms() {
+		if (sound == null || programs.containsAll(sound.plan.programs)) {
+			return programs;
+		}
+		List<Program> all = new ArrayList<>(programs);
+		all.addAll(sound.plan.programs);
+		return all;
+	}
+
+	/**
+	 * A sound: a plan of one pass, SOUND_BLOCK x 1 half floats, and the
+	 * line of file that names it.
+	 */
+	public record Sound(RenderPlan plan, ProjectPath file, int line) {
 	}
 
 	/**

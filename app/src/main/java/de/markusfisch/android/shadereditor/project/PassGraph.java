@@ -59,6 +59,11 @@ final class PassGraph {
 			a.file.toString().compareTo(b.file.toString());
 	private static final Pattern BACKBUFFER = Pattern.compile(
 			"\\bbackbuffer\\b");
+	// What a sound cannot read: the loudspeaker would feed the microphone,
+	// and a camera belongs to the picture's context.
+	private static final List<String> NOT_IN_A_SOUND = List.of(
+			"micAmplitude", "cameraBack", "cameraFront", "cameraOrientation",
+			"cameraAddent");
 
 	/** Passes in execution order, or in discovery order on errors. */
 	final List<Node> nodes = new ArrayList<>();
@@ -67,6 +72,8 @@ final class PassGraph {
 	final List<ProjectDiagnostic> diagnostics = new ArrayList<>();
 	/** The running shader's pass, or null when the pass limit is 0. */
 	final Node entry;
+	/** What makes its sound, which is no pass of the picture, or null. */
+	Node sound;
 
 	private final Map<ProjectPath, Node> byPath = new HashMap<>();
 	// The files inputs name that are pictures, by their bytes.
@@ -101,8 +108,18 @@ final class PassGraph {
 					: "defines no " + graph.entry.language.entryPoint() +
 					", so it cannot run");
 		}
+		graph.findSound();
 		graph.validate();
 		return graph;
+	}
+
+	// The passes and the sound, a file that is both once.
+	List<Node> all() {
+		List<Node> all = new ArrayList<>(nodes);
+		if (sound != null && !byPath.containsKey(sound.file)) {
+			all.add(sound);
+		}
+		return all;
 	}
 
 	// A problem of the file that runs is located at it, so it does not
@@ -173,6 +190,110 @@ final class PassGraph {
 			source(reference.path(), reference.file(), reference.line());
 		}
 		return node;
+	}
+
+	// The shader se sound names in the file that runs: its inputs
+	// are pictures and its own block before.
+	private void findSound() {
+		for (Node node : nodes) {
+			if (node != entry && node.source != null &&
+					node.source.sound() != null) {
+				HostDirectives.Reference at = node.source.sound();
+				error(at.file(), at.line(), "Only the shader that runs has " +
+						"a sound, move the line to " + entry.file);
+			}
+		}
+		HostDirectives.Reference from = entry.source != null
+				? entry.source.sound()
+				: null;
+		if (from == null) {
+			return;
+		}
+		ProjectPath file = from.path();
+		Node node = new Node(file);
+		ProjectFiles.Read read = files.read(file);
+		String problem = CapturedFiles.problem(file, read);
+		if (problem == null && FileKind.of(((ProjectFiles.Content) read)
+				.bytes()) != FileKind.TEXT) {
+			problem = file + " is not a shader; name one that writes a " +
+					"sample into each pixel";
+		} else if (problem == null) {
+			problem = node.language.refusal(file);
+		}
+		if (problem != null) {
+			error(from.file(), from.line(), problem);
+			return;
+		}
+		Node drawn = byPath.get(file);
+		node.source = drawn != null && drawn.source != null
+				? drawn.source
+				: node.language.pass(files, file, limits, builtins);
+		sound = node;
+		if (drawn == null) {
+			diagnostics.addAll(node.source.diagnostics());
+		}
+		if (!node.source.entryPoint() &&
+				!hasError(node.source.diagnostics())) {
+			error(from.file(), from.line(), file + " defines no " +
+					node.language.entryPoint() + ", so it makes no sound");
+		}
+		HostDirectives.Reference own = node.source.sound();
+		if (own != null && (drawn == null || drawn == entry)) {
+			error(own.file(), own.line(), "A sound has no sound itself, " +
+					"remove the line");
+		}
+		HostDirective.Target target = node.source.target();
+		if (target != null) {
+			error(target.file(), target.line(), "A sound is always drawn " +
+					"256 samples at a time, remove se target");
+		}
+		for (HostDirective.Input input : node.source.inputs()) {
+			String why = notInASound(node, input);
+			if (why != null) {
+				error(input.file(), input.line(), why);
+			}
+			check(node, input, null);
+			node.inputs.add(new Edge(input, null));
+			node.history |= "backbuffer".equals(input.uniform());
+		}
+		checkUniforms(node);
+	}
+
+	private String notInASound(Node node, HostDirective.Input input) {
+		if (input.word() != null) {
+			return "A sound cannot read the " + input.word() + ", which " +
+					"would hear it; read it in a pass of the picture";
+		} else if (input.texture() == TextureKind.EXTERNAL) {
+			return "A sound cannot read the camera, remove it";
+		} else if (input.source() == null) {
+			return null;
+		}
+		ProjectFiles.Read read = files.read(input.source());
+		String problem = CapturedFiles.problem(input.source(), read);
+		if (problem != null) {
+			return problem;
+		} else if (FileKind.of(((ProjectFiles.Content) read).bytes()) ==
+				FileKind.PICTURE) {
+			pictures.add(input.source());
+			return null;
+		}
+		return "A sound reads pictures but no passes; the block of " +
+				"samples before is in " + node.language.declaration(
+				TextureKind.FLAT, "backbuffer");
+	}
+
+	private void checkUniforms(Node node) {
+		for (String name : NOT_IN_A_SOUND) {
+			int line = node.language.lineOfUsed(node.source, name);
+			if (line == 0) {
+				continue;
+			}
+			SourceLocation at = node.source.sourceMap().locate(line);
+			error(at.file(), at.line(), name.startsWith("mic")
+					? "A sound cannot read micAmplitude: the microphone " +
+					"would hear it; read it in a pass of the picture"
+					: "A sound cannot read the camera, remove " + name);
+		}
 	}
 
 	// Return the pass of a source that is text, null for a picture:

@@ -1447,6 +1447,7 @@ public final class PassesSheet {
 			case FIRST_FRAME -> activity.getString(R.string.nav_role_first_frame,
 					of);
 			case TEXTURE -> activity.getString(R.string.nav_role_texture, of);
+			case SOUND -> activity.getString(R.string.nav_role_sound, of);
 			// An include: what runs and its passes are not listed.
 			default -> activity.getString(R.string.nav_role_include, of);
 		};

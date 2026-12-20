@@ -241,6 +241,21 @@ final class SystemSources {
 		}
 	}
 
+	static final class SoundRate implements UniformSource {
+		static final Key<SoundRate> KEY = SoundRate::new;
+
+		int rate;
+
+		@Override
+		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
+			rate = host.soundRate();
+		}
+
+		@Override
+		public void stop() {
+		}
+	}
+
 	static final class Microphone implements UniformSource {
 		static final Key<Microphone> KEY = Microphone::new;
 

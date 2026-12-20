@@ -105,7 +105,7 @@ public record Preparation(
 			ProjectPath entry, ProjectLimits limits, Builtins builtins) {
 		List<RenderPlan.Program> programs = new ArrayList<>();
 		for (PassGraph.Node node : PassGraph.discover(new CapturedFiles(files,
-				limits), entry, limits, builtins).nodes) {
+				limits), entry, limits, builtins).all()) {
 			PassSource source = node.source;
 			if (source != null) {
 				programs.add(new RenderPlan.Program(node.file, source.lines(),
@@ -123,10 +123,14 @@ public record Preparation(
 	private static Map<ProjectPath, FileRole> roles(PassGraph graph) {
 		Map<ProjectPath, FileRole.Kind> kinds = new LinkedHashMap<>();
 		Map<ProjectPath, Set<ProjectPath>> of = new LinkedHashMap<>();
-		for (PassGraph.Node node : graph.nodes) {
+		for (PassGraph.Node node : graph.all()) {
 			role(kinds, of, node.file, node == graph.entry
 					? FileRole.Kind.RUNS
-					: FileRole.Kind.PASS, null);
+					: node == graph.sound
+					? FileRole.Kind.SOUND
+					: FileRole.Kind.PASS, node == graph.sound
+					? graph.entry.file
+					: null);
 			if (node.source == null) {
 				continue;
 			}
@@ -249,35 +253,9 @@ public record Preparation(
 		List<RenderPlan.Pass> passes = new ArrayList<>();
 		for (PassGraph.Node node : graph.nodes) {
 			int self = index.get(node);
-			PassSource source = node.source;
-			programs.add(new RenderPlan.Program(node.file, source.lines(),
-					source.sourceMap(), source.head()));
-			List<RenderPlan.Input> inputs = new ArrayList<>();
-			for (PassGraph.Edge edge : node.inputs) {
-				HostDirective.Input input = edge.input();
-				ProjectParseResult<Sampling> sampling = Sampling.of(input,
-						edge.producer() == null);
-				if (!sampling.isSuccess()) {
-					diagnostics.add(sampling.diagnostic());
-					continue;
-				}
-				Source from = Source.ENGINE;
-				Frame frame = Frame.CURRENT;
-				if (edge.producer() != null) {
-					from = Source.pass(index.get(edge.producer()));
-					frame = input.frame() != null ? input.frame() : frame;
-				} else if (input.word() != null) {
-					from = Source.word(input.word());
-				} else if (input.source() != null) {
-					from = Source.image(input.source());
-				} else if ("backbuffer".equals(input.uniform())) {
-					from = Source.pass(self);
-					frame = Frame.PREVIOUS;
-				}
-				inputs.add(new RenderPlan.Input(input.uniform(),
-						input.texture(), from, frame, sampling.value(),
-						input.file(), input.line()));
-			}
+			programs.add(program(node));
+			List<RenderPlan.Input> inputs = inputs(node, self, index,
+					diagnostics);
 			Source initial = null;
 			if (node.initialPass != null) {
 				initial = Source.pass(index.get(node.initialPass));
@@ -285,17 +263,72 @@ public record Preparation(
 				initial = Source.image(node.initialImage);
 			}
 			passes.add(new RenderPlan.Pass(self, inputs,
-					RenderPlan.Target.of(source.target(), node.file),
+					RenderPlan.Target.of(node.source.target(), node.file),
 					initial, node.history, node.perFrame));
 		}
 		List<Integer> reset = new ArrayList<>();
 		for (PassGraph.Node node : graph.reset) {
 			reset.add(index.get(node));
 		}
+		RenderPlan.Sound sound = sound(graph, diagnostics);
 		return hasErrors(diagnostics)
 				? null
 				: new RenderPlan(programs, passes, index.get(graph.entry),
-						reset);
+						reset, sound);
+	}
+
+	private static RenderPlan.Program program(PassGraph.Node node) {
+		return new RenderPlan.Program(node.file, node.source.lines(),
+				node.source.sourceMap(), node.source.head());
+	}
+
+	private static RenderPlan.Sound sound(PassGraph graph,
+			List<ProjectDiagnostic> diagnostics) {
+		PassGraph.Node node = graph.sound;
+		if (node == null) {
+			return null;
+		}
+		RenderPlan.Target target = new RenderPlan.Target(1,
+				RenderPlan.SOUND_BLOCK, 1, HostDirective.Format.RGBA16F,
+				HostDirective.Filter.NEAREST, 0, node.file, 0);
+		HostDirectives.Reference at = graph.entry.source.sound();
+		return new RenderPlan.Sound(new RenderPlan(List.of(program(node)),
+				List.of(new RenderPlan.Pass(0, inputs(node, 0, Map.of(),
+						diagnostics), target, null, node.history, true)), 0,
+				List.of()), at.file(), at.line());
+	}
+
+	// Adds an error for an input that cannot be sampled as it says.
+	private static List<RenderPlan.Input> inputs(PassGraph.Node node,
+			int self, Map<PassGraph.Node, Integer> index,
+			List<ProjectDiagnostic> diagnostics) {
+		List<RenderPlan.Input> inputs = new ArrayList<>();
+		for (PassGraph.Edge edge : node.inputs) {
+			HostDirective.Input input = edge.input();
+			ProjectParseResult<Sampling> sampling = Sampling.of(input,
+					edge.producer() == null);
+			if (!sampling.isSuccess()) {
+				diagnostics.add(sampling.diagnostic());
+				continue;
+			}
+			Source from = Source.ENGINE;
+			Frame frame = Frame.CURRENT;
+			if (edge.producer() != null) {
+				from = Source.pass(index.get(edge.producer()));
+				frame = input.frame() != null ? input.frame() : frame;
+			} else if (input.word() != null) {
+				from = Source.word(input.word());
+			} else if (input.source() != null) {
+				from = Source.image(input.source());
+			} else if ("backbuffer".equals(input.uniform())) {
+				from = Source.pass(self);
+				frame = Frame.PREVIOUS;
+			}
+			inputs.add(new RenderPlan.Input(input.uniform(),
+					input.texture(), from, frame, sampling.value(),
+					input.file(), input.line()));
+		}
+		return inputs;
 	}
 
 	private static boolean hasErrors(List<ProjectDiagnostic> diagnostics) {

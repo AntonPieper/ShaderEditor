@@ -19,7 +19,7 @@ public class ChangeTest {
 			Change.ALWAYS, Set.of("time", "runtime", "subsecond", "ftime",
 					"frame", "timeDelta", "frameRate", "backbuffer",
 					"cameraBack", "cameraFront", "cameraOrientation",
-					"cameraAddent", "micAmplitude", "gravity", "linear",
+					"cameraAddent", "micAmplitude", "soundSample", "gravity", "linear",
 					"gyroscope", "magnetic", "rotationVector",
 					"rotationMatrix", "orientation", "inclinationMatrix",
 					"inclination",

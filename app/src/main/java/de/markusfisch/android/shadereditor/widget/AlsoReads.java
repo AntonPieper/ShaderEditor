@@ -13,7 +13,7 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 /**
  * What the passes sheet lists under the passes, as "Also reads": the
  * files the running shader's last build read that are not passes, its
- * includes and textures, in the order it read them, each with what it
+ * sound, includes and textures, in the order it read them, each with what it
  * is to the shader. Six, then Show all.
  */
 final class AlsoReads {
@@ -71,7 +71,7 @@ final class AlsoReads {
 		return switch (kind) {
 			case RUNS, PASS -> true;
 			case FIRST_FRAME -> !image;
-			case INCLUDE, TEXTURE -> false;
+			case SOUND, INCLUDE, TEXTURE -> false;
 		};
 	}
 }

@@ -4,8 +4,8 @@ import java.util.List;
 
 /**
  * What a file is to the running shader, as its last build found: the
- * file that runs, a pass, the first frame of a pass, an include, or a
- * texture, and which files it is that to, in the order they were
+ * file that runs, a pass, the first frame of a pass, its sound, an include,
+ * or a texture, and which files it is that to, in the order they were
  * read: the pass whose first frame it is, the files that include it,
  * the passes that read it.
  */
@@ -15,6 +15,7 @@ public record FileRole(Kind kind, List<ProjectPath> of) {
 		RUNS,
 		FIRST_FRAME,
 		PASS,
+		SOUND,
 		INCLUDE,
 		TEXTURE
 	}

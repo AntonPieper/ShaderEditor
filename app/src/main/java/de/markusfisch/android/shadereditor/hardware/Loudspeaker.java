@@ -7,6 +7,7 @@ import android.content.IntentFilter;
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioManager;
+import android.media.AudioRecord;
 import android.media.AudioTimestamp;
 import android.media.AudioTrack;
 import android.os.Build;
@@ -28,7 +29,18 @@ public final class Loudspeaker implements SoundPlayer.Opener {
 		this.context = context.getApplicationContext();
 		manager = (AudioManager) context.getSystemService(
 				Context.AUDIO_SERVICE);
-		rate = property(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE, 48000);
+		rate = rate(context);
+	}
+
+	// The samples a second of all sound: the phone's own, if its
+	// microphone gives as many, else what every microphone does.
+	public static int rate(@NonNull Context context) {
+		int rate = property((AudioManager) context.getSystemService(
+						Context.AUDIO_SERVICE),
+				AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE, 48000);
+		return AudioRecord.getMinBufferSize(rate,
+				AudioFormat.CHANNEL_IN_MONO,
+				AudioFormat.ENCODING_PCM_16BIT) > 0 ? rate : 44100;
 	}
 
 	@Override
@@ -79,7 +91,8 @@ public final class Loudspeaker implements SoundPlayer.Opener {
 		return builder.setAudioAttributes(attributes.build()).build();
 	}
 
-	private int property(@NonNull String name, int otherwise) {
+	private static int property(@NonNull AudioManager manager,
+			@NonNull String name, int otherwise) {
 		try {
 			int value = Integer.parseInt(manager.getProperty(name));
 			return value > 0 ? value : otherwise;
@@ -97,7 +110,7 @@ public final class Loudspeaker implements SoundPlayer.Opener {
 		private final Runnable lost;
 		private final AudioTimestamp stamp = new AudioTimestamp();
 		// What the phone takes at once.
-		private final int burst = property(
+		private final int burst = property(manager,
 				AudioManager.PROPERTY_OUTPUT_FRAMES_PER_BUFFER, 256);
 		private boolean stamped;
 		private long asked;

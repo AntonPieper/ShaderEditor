@@ -18,6 +18,7 @@ import de.markusfisch.android.shadereditor.project.HostDirective.TextureKind;
  * in lines so the compiler never sees them while line numbers and the
  * source map stay valid. A null option was not written.
  *
+ * @param sound       the shader whose pixels are the sound, or null
  * @param inputs      attached to their declarations, in order
  * @param references  paths that invalid directives name: not in inputs
  *                    nor the target, and still files the build depends on
@@ -28,6 +29,7 @@ public record HostDirectives(
 		SourceMap sourceMap,
 		List<Input> inputs,
 		Target target,
+		Reference sound,
 		List<Reference> references,
 		List<ProjectDiagnostic> diagnostics) {
 	/** A path named on a 1-based line of file. */
@@ -64,7 +66,8 @@ public record HostDirectives(
 				new ArrayList<>(assembly.diagnostics());
 		diagnostics.addAll(parser.diagnostics);
 		return new HostDirectives(parser.lines, assembly.sourceMap(),
-				parser.inputs, parser.target, parser.references, diagnostics);
+				parser.inputs, parser.target, parser.sound,
+				parser.references, diagnostics);
 	}
 
 	public String text() {
@@ -92,6 +95,7 @@ public record HostDirectives(
 		private final List<ProjectDiagnostic> diagnostics = new ArrayList<>();
 		private Target target;
 		private int targetLine;
+		private Reference sound;
 
 		private Parser(SourceAssembly assembly, Builtins builtins) {
 			source = assembly.source();
@@ -215,6 +219,17 @@ public record HostDirectives(
 				target = directive.target();
 			}
 			diagnostics.addAll(directive.diagnostics());
+			if (directive.command() == HostDirective.Command.SOUND) {
+				if (sound != null) {
+					error(at, "Only one #pragma se sound, remove this one " +
+							"or the one on line " + sound.line());
+				} else if (directive.diagnostics().isEmpty()) {
+					sound = new Reference(directive.path(), at.file(),
+							at.line());
+					return true;
+				}
+				return false;
+			}
 			if (directive.command() == HostDirective.Command.INPUT &&
 					directive.input() != null) {
 				return input(directive.input(),

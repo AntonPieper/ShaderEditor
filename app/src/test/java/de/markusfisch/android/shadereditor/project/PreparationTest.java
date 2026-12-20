@@ -837,6 +837,140 @@ public class PreparationTest {
 		}
 	}
 
+	@Test
+	public void plansTheSoundBesideThePicture() {
+		MemoryProjectFiles files = new MemoryProjectFiles()
+				.put("main.frag", lines("#pragma se sound \"Song.frag\"", MAIN))
+				.put("Song.frag", lines("#include \"lib/osc.glsl\"",
+						input("wave.png", "wave"),
+						"#pragma se input filter=linear",
+						"uniform sampler2D backbuffer;", MAIN))
+				.put("lib/osc.glsl", "float osc;")
+				.put("wave.png", Pictures.png(1, 2));
+		Preparation preparation = prepare(files);
+		assertEquals(List.of(), messages(preparation));
+		RenderPlan plan = preparation.plan();
+		// The picture is what it is without the line.
+		assertEquals(List.of("main.frag"), programFiles(plan));
+		assertEquals(1, plan.passes().size());
+		RenderPlan.Sound sound = plan.sound();
+		assertEquals(path("main.frag"), sound.file());
+		assertEquals(1, sound.line());
+		assertEquals(List.of("Song.frag"), programFiles(sound.plan()));
+		Pass pass = sound.plan().passes().get(0);
+		assertEquals(new RenderPlan.Target(1, 256, 1, Format.RGBA16F,
+				Filter.NEAREST, 0, path("Song.frag"), 0), pass.target());
+		assertTrue(pass.history());
+		assertEquals(Source.image(path("wave.png")),
+				pass.inputs().get(0).source());
+		assertEquals(Source.pass(0), pass.inputs().get(1).source());
+		assertEquals(Frame.PREVIOUS, pass.inputs().get(1).frame());
+		assertEquals(2, plan.allPrograms().size());
+
+		Map<ProjectPath, FileRole> roles = preparation.roles();
+		assertEquals(new FileRole(FileRole.Kind.SOUND,
+				List.of(path("main.frag"))), roles.get(path("Song.frag")));
+		assertEquals(new FileRole(FileRole.Kind.INCLUDE,
+				List.of(path("Song.frag"))), roles.get(path("lib/osc.glsl")));
+		assertEquals(new FileRole(FileRole.Kind.TEXTURE,
+				List.of(path("Song.frag"))), roles.get(path("wave.png")));
+		// What is shared, copied and renamed with it.
+		assertTrue(filePaths(preparation).containsAll(List.of("main.frag",
+				"Song.frag", "lib/osc.glsl", "wave.png")));
+	}
+
+	@Test
+	public void aShaderWithoutTheLineHasNoSound() {
+		assertNull(prepare(new MemoryProjectFiles().put("main.frag", MAIN))
+				.plan().sound());
+	}
+
+	@Test
+	public void aFileMayBeAPassAndTheSoundAndIsToldOnce() {
+		Preparation preparation = prepare(new MemoryProjectFiles()
+				.put("main.frag", lines("#pragma se sound \"a.frag\"",
+						input("a.frag", "a"), MAIN))
+				.put("a.frag", MAIN));
+		assertEquals(List.of(), messages(preparation));
+		assertEquals(2, preparation.plan().allPrograms().size());
+		assertNotNull(preparation.plan().sound());
+	}
+
+	@Test
+	public void aSoundRefusesWhatItCannotReadAndNamesTheFix() {
+		assertSoundError("Song.frag", 1, "read it in a pass of the picture",
+				"#pragma se input microphone", "uniform sampler2D heard;");
+		assertSoundError("Song.frag", 1, "remove se target",
+				"#pragma se target scale=0.5");
+		assertSoundError("Song.frag", 1, "reads pictures but no passes",
+				"#pragma se input \"b.frag\"", "uniform sampler2D b;");
+		assertSoundError("Song.frag", 1, "A sound has no sound itself",
+				"#pragma se sound \"b.frag\"");
+		assertSoundError("Song.frag", 2, "micAmplitude",
+				"// micAmplitude", "uniform float time, micAmplitude;",
+				"float a() { return micAmplitude; }");
+		assertSoundError("Song.frag", 1, "remove cameraOrientation",
+				"uniform mat2 cameraOrientation;",
+				"mat2 a() { return cameraOrientation; }");
+		assertSoundError("lib/mic.glsl", 1, "micAmplitude",
+				"#include \"lib/mic.glsl\"",
+				"float a() { return micAmplitude; }");
+		// Declared by an include but not used, it is never read.
+		assertEquals(List.of(), messages(prepare(sound(
+				"#include \"lib/mic.glsl\""))));
+	}
+
+	@Test
+	public void aSoundThatIsNoShaderIsAnErrorAtItsLine() {
+		for (String name : List.of("gone.frag", "wave.png", "lib/mic.glsl")) {
+			Preparation preparation = prepare(sound("")
+					.put("wave.png", Pictures.png(1, 2))
+					.put("main.frag", lines("", "#pragma se sound \"" + name +
+							"\"", MAIN)));
+			assertNull(preparation.plan());
+			assertEquals(name, 1, preparation.diagnostics().size());
+			ProjectDiagnostic error = preparation.diagnostics().get(0);
+			assertEquals(path("main.frag"), error.file());
+			assertEquals(2, error.line());
+			assertTrue(error.message(), error.message().contains(name));
+		}
+	}
+
+	@Test
+	public void onlyTheShaderThatRunsHasASound() {
+		Preparation preparation = prepare(sound("")
+				.put("main.frag", lines(input("b.frag", "b"), MAIN))
+				.put("b.frag", lines("#pragma se sound \"Song.frag\"", MAIN)));
+		assertEquals(1, preparation.diagnostics().size());
+		ProjectDiagnostic error = preparation.diagnostics().get(0);
+		assertEquals(path("b.frag"), error.file());
+		assertTrue(error.message().contains("move the line to main.frag"));
+		// Its own sound is one error, not two.
+		assertEquals(1, prepare(new MemoryProjectFiles().put("main.frag",
+				lines("#pragma se sound \"main.frag\"", MAIN)))
+				.diagnostics().size());
+	}
+
+	private static MemoryProjectFiles sound(String... song) {
+		return new MemoryProjectFiles()
+				.put("main.frag", lines("#pragma se sound \"Song.frag\"", MAIN))
+				.put("Song.frag", lines(String.join("\n", song), MAIN))
+				.put("b.frag", MAIN)
+				.put("lib/mic.glsl", "uniform float micAmplitude;");
+	}
+
+	private static void assertSoundError(String file, int line,
+			String expected, String... song) {
+		Preparation preparation = prepare(sound(song));
+		assertNull(preparation.plan());
+		assertEquals(messages(preparation).toString(), 1,
+				preparation.diagnostics().size());
+		ProjectDiagnostic error = preparation.diagnostics().get(0);
+		assertTrue(error.message(), error.message().contains(expected));
+		assertEquals(path(file), error.file());
+		assertEquals(line, error.line());
+	}
+
 	private static Preparation prepare(ProjectFiles files, String entry) {
 		return Preparation.prepare(files, path(entry),
 				ProjectLimits.DEFAULT, BuiltinNames.ALL);

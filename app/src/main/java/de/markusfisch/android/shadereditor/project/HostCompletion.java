@@ -9,13 +9,21 @@ import de.markusfisch.android.shadereditor.syntax.GlslCompletion;
 /**
  * What the editor offers in the lines that name files to the host: the
  * files of a folder in the path of {@code #pragma se input "},
+ * {@code #pragma se sound "},
  * {@code #include "} and {@code initial="}, then the options the line
  * can take and their values. Only the caret's line is read, and the
  * folder's names as a listing has them; no file is read. The keys and
  * values are those {@link HostDirective} reads.
  */
 public final class HostCompletion {
-	public enum Kind {INPUT, INCLUDE, INITIAL}
+	public enum Kind {
+		INPUT, INCLUDE, INITIAL, SOUND;
+
+		// Whether what it names is a picture, or draws one.
+		public boolean isPicture() {
+			return this == INPUT || this == INITIAL;
+		}
+	}
 
 	public record Entry(String name, boolean folder) {
 	}
@@ -75,7 +83,8 @@ public final class HostCompletion {
 			"frame", "filter", "wrap", "min", "mag", "mipmap");
 	static final List<String> TARGET_OPTIONS = List.of(
 			"scale", "size", "format", "initial", "present", "fps");
-	private static final List<String> COMMANDS = List.of("input", "target");
+	private static final List<String> COMMANDS = List.of("input", "target",
+			"sound");
 	private static final String INITIAL = "initial=\"";
 	private static final String UP = "../";
 
@@ -398,12 +407,17 @@ public final class HostCompletion {
 					? -1
 					: name.toLowerCase(Locale.ROOT).endsWith(
 					ShaderLanguage.INCLUDE) ? 0 : 1;
+		} else if (kind == Kind.SOUND && picture) {
+			return -1;
 		}
 		return Naming.namesShader(name) ? 0 : picture ? 1 : -1;
 	}
 
 	private static Offer options(String line, int column, Token at,
 			Tokens tokens) {
+		if (tokens.command.equals("sound")) {
+			return new Offer(List.of(), 0);
+		}
 		boolean input = tokens.command.equals("input");
 		List<String> keys = new ArrayList<>();
 		for (String key : input ? INPUT_OPTIONS : TARGET_OPTIONS) {
@@ -626,6 +640,9 @@ public final class HostCompletion {
 			if (index == 2 && quote == start && "input".equals(word(1))) {
 				path = new Path(Kind.INPUT, quote + 1, end, close >= 0);
 				source = line.substring(quote + 1, end);
+			} else if (index == 2 && quote == start &&
+					"sound".equals(word(1))) {
+				path = new Path(Kind.SOUND, quote + 1, end, close >= 0);
 			} else if (index >= 2 && "target".equals(word(1)) &&
 					line.startsWith(INITIAL, start) &&
 					quote == start + INITIAL.length() - 1) {

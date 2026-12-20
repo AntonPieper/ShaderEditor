@@ -10,6 +10,7 @@ import android.view.inputmethod.InputMethodManager;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
@@ -216,6 +217,7 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 	public boolean has(@NonNull String word) {
 		return UNIFORMS.containsKey(word) ||
 				HostDirective.MICROPHONE.equals(word) ||
+				HostDirective.SOUND.equals(word) ||
 				GlslWords.style(word, 0, word.length()) != Style.IDENTIFIER ||
 				!declared(word).isEmpty();
 	}
@@ -246,7 +248,12 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 		} else if (!declared(word).isEmpty()) {
 			showDeclared(declared(word));
 		} else if (HostDirective.MICROPHONE.equals(word)) {
-			showMicrophone();
+			showSource(word, R.string.docs_microphone_kind,
+					R.string.docs_microphone, "#pragma se input " +
+							"microphone\nuniform highp sampler2D samples;");
+		} else if (HostDirective.SOUND.equals(word)) {
+			showSource(word, R.string.docs_sound_kind, R.string.docs_sound,
+					"#pragma se sound \"Song.frag\"");
 		} else if (listsUses(word)) {
 			// Declared nowhere the editor knows: its Uses and Rename.
 			show(new DocsSheet.Content(word, view.getContext().getString(
@@ -358,13 +365,12 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 				declared ? name : null, null);
 	}
 
-	// The word of #pragma se input microphone.
-	private void showMicrophone() {
+	// A word of the #pragma se lines.
+	private void showSource(@NonNull String word, @StringRes int kind,
+			@StringRes int text, @NonNull String example) {
 		Context context = view.getContext();
-		show(new DocsSheet.Content(HostDirective.MICROPHONE,
-				context.getString(R.string.docs_microphone_kind),
-				context.getString(R.string.docs_microphone),
-				"#pragma se input microphone\nuniform highp sampler2D samples;",
+		show(new DocsSheet.Content(word, context.getString(kind),
+				context.getString(text), example,
 				null, null, null, null), null, null, null, null);
 	}
 

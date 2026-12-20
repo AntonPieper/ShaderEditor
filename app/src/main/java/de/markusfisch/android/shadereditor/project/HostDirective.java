@@ -10,14 +10,14 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * One #pragma se input or #pragma se target line parsed into values. Only
+ * One #pragma se input, se target or se sound line parsed into values. Only
  * the directive's own text is checked here; a null option was not written.
  *
  * @param command null when it could not be read
  * @param input   the input options when the line could be read, also when
  *                diagnostics report a problem with them
  * @param target  null unless valid
- * @param path    the file the line names as a source or initial, also when
+ * @param path    the file the line names as a source, initial or sound, also when
  *                other parts are invalid; null when it names none or the
  *                path itself is invalid
  */
@@ -28,9 +28,10 @@ public record HostDirective(
 		ProjectPath path,
 		List<ProjectDiagnostic> diagnostics) {
 	public static final String MICROPHONE = "microphone";
+	public static final String SOUND = "sound";
 	// The sources a word names.
 	static final List<String> WORDS = List.of(MICROPHONE);
-	public enum Command {INPUT, TARGET}
+	public enum Command {INPUT, TARGET, SOUND}
 	public enum Frame {CURRENT, PREVIOUS}
 	public enum Filter {NEAREST, LINEAR}
 	public enum Mipmap {NONE, NEAREST, LINEAR}
@@ -85,11 +86,11 @@ public record HostDirective(
 			"scale", "size", "format", "initial", "present", "fps");
 	static final int MAX_FPS = 240;
 	private static final Pattern MISSPELLED = Pattern.compile(
-			"se(\\.|::|_)(input|target)\\b.*", Pattern.DOTALL);
-	// se input or se target behind other text, such as a comment, which
+			"se(\\.|::|_)(input|target|sound)\\b.*", Pattern.DOTALL);
+	// se input, se target or se sound behind other text, such as a comment, which
 	// starts none in a pragma: the compiler would ignore the line.
 	private static final Pattern MISPLACED = Pattern.compile(
-			"\\bse(\\s+|\\.|::|_)(input|target)\\b");
+			"\\bse(\\s+|\\.|::|_)(input|target|sound)\\b");
 	// A word, not a path that was left without its quotes.
 	private static final Pattern NAME = Pattern.compile("[A-Za-z][A-Za-z0-9]*");
 	private static final Pattern DECIMAL = Pattern.compile(
@@ -116,8 +117,8 @@ public record HostDirective(
 				MISPLACED.matcher(argument).find();
 	}
 
-	// For se.input, se::input or se_input, or se input or se target
-	// behind other text; else null.
+	// For se.input, se::input or se_input, or a host directive behind
+	// other text; else null.
 	public static ProjectDiagnostic checkSpelling(
 			String argument,
 			SourceLocation at) {
@@ -166,21 +167,26 @@ public record HostDirective(
 				return null;
 			} else if (tokens.size() < 2) {
 				error("#pragma se needs a command, write " +
-						"#pragma se input or #pragma se target");
+						"#pragma se input, #pragma se target or " +
+						"#pragma se sound");
 				return null;
 			}
 			Command command = switch (tokens.get(1)) {
 				case "input" -> Command.INPUT;
 				case "target" -> Command.TARGET;
+				case "sound" -> Command.SOUND;
 				default -> null;
 			};
 			if (command == Command.INPUT) {
 				input(tokens);
 			} else if (command == Command.TARGET) {
 				target(tokens);
+			} else if (command == Command.SOUND) {
+				sound(tokens);
 			} else {
 				error("Unknown command se " + tokens.get(1) +
-						", only #pragma se input and #pragma se target exist");
+						", only #pragma se input, #pragma se target and " +
+						"#pragma se sound exist");
 			}
 			return command;
 		}
@@ -302,6 +308,19 @@ public record HostDirective(
 						size != null ? size[0] : null,
 						size != null ? size[1] : null,
 						format, initialPath, present, fps);
+			}
+		}
+
+		private void sound(List<String> tokens) {
+			if (tokens.size() < 3) {
+				error("#pragma se sound needs the shader that makes the " +
+						"sound, for example #pragma se sound \"Song.frag\"");
+				return;
+			}
+			named = path(tokens.get(2));
+			if (tokens.size() > 3) {
+				error("#pragma se sound takes only a path, remove " +
+						tokens.get(3));
 			}
 		}
 
