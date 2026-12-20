@@ -110,20 +110,26 @@ public record RenderPlan(
 	}
 
 	/**
-	 * An image, the output of a pass, or the engine sampler named by the
-	 * input's uniform. image is null and pass -1 where they do not apply.
+	 * An image, the output of a pass, the engine sampler named by the
+	 * input's uniform, or what the engine makes of a word (the microphone).
+	 * image is null, pass -1 and word null where they do not apply.
 	 */
-	public record Source(Kind kind, ProjectPath image, int pass) {
-		public enum Kind {IMAGE, PASS, ENGINE}
+	public record Source(Kind kind, ProjectPath image, int pass, String word) {
+		public enum Kind {IMAGE, PASS, ENGINE, WORD}
 
-		public static final Source ENGINE = new Source(Kind.ENGINE, null, -1);
+		public static final Source ENGINE = new Source(Kind.ENGINE, null, -1,
+				null);
 
 		public static Source image(ProjectPath image) {
-			return new Source(Kind.IMAGE, image, -1);
+			return new Source(Kind.IMAGE, image, -1, null);
 		}
 
 		public static Source pass(int pass) {
-			return new Source(Kind.PASS, null, pass);
+			return new Source(Kind.PASS, null, pass, null);
+		}
+
+		public static Source word(String word) {
+			return new Source(Kind.WORD, null, -1, word);
 		}
 	}
 
@@ -151,7 +157,10 @@ public record RenderPlan(
 		public static ProjectParseResult<Sampling> of(HostDirective.Input input,
 				boolean picture) {
 			Sampling defaults;
-			if (input.source() != null) {
+			if (input.word() != null) {
+				// Samples, which nothing smooths.
+				defaults = PASS;
+			} else if (input.source() != null) {
 				defaults = picture ? IMAGE : PASS;
 			} else if ("backbuffer".equals(input.uniform())) {
 				defaults = PASS;

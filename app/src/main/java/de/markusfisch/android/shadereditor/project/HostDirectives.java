@@ -233,6 +233,7 @@ public record HostDirectives(
 			String type = declaration.type;
 			String name = declaration.name;
 			ProjectPath source = parsed.source();
+			String word = parsed.word();
 			if (parsed.wrapS() != null && type.equals("samplerCube")) {
 				error(at, "wrap= does not apply to samplerCube, remove it");
 			}
@@ -243,9 +244,19 @@ public record HostDirectives(
 				error(at, "A file is read as sampler2D or samplerCube, " +
 						"not " + type);
 			}
+			if (word != null && !type.equals("sampler2D")) {
+				error(at, "The " + word + " is read as sampler2D, not " +
+						type + ", write: uniform highp sampler2D " + name +
+						";");
+			}
 			TextureKind texture = SAMPLER_TYPES.get(type);
 			TextureKind sampler = builtins.samplers().get(name);
-			if (source == null && sampler != null && sampler != texture) {
+			if (word != null) {
+				if (builtins.names().contains(name)) {
+					error(at, name + " is reserved for a builtin uniform, " +
+							"rename the uniform to bind the " + word);
+				}
+			} else if (source == null && sampler != null && sampler != texture) {
 				String builtin = keyword(sampler);
 				error(at, name + " is an engine sampler of type " + builtin +
 						", declare it as uniform " + builtin + " " + name);
@@ -261,7 +272,7 @@ public record HostDirectives(
 				return false;
 			}
 			inputs.add(new Input(parsed.file(), parsed.line(), name, texture,
-					source, parsed.frame(), parsed.min(), parsed.mag(),
+					source, word, parsed.frame(), parsed.min(), parsed.mag(),
 					parsed.mipmap(), parsed.wrapS(), parsed.wrapT()));
 			return true;
 		}

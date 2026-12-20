@@ -65,6 +65,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 	private final PlanPass.Outputs onReset;
 	@Nullable
 	private final CameraSource.Binding camera;
+	// The samples of the microphone, or null when no pass reads them.
+	@Nullable
+	private final SoundTexture sound;
 	// By pass; null where the schedule needs none or before they are made.
 	@NonNull
 	private final PassTarget[] targets;
@@ -176,6 +179,11 @@ final class PlanRuntime implements ShaderSwap.Build {
 		presentSampling = new Sampling(present, present, Mipmap.NONE,
 				Wrap.CLAMP, Wrap.CLAMP);
 		checkInitial(plan, schedule, warnings);
+		boolean listens = false;
+		for (var linked : passes) {
+			listens |= !linked.bindings.sounds.isEmpty();
+		}
+		sound = listens ? new SoundTexture(device, formats) : null;
 		var open = PlanBindings.openCamera(bindings);
 		camera = open != null
 				? new CameraSource.Binding(open, device.createExternalTexture())
@@ -630,6 +638,10 @@ final class PlanRuntime implements ShaderSwap.Build {
 			initialize(pipeline, builtins, frame);
 		}
 		holds = false;
+		if (sound != null) {
+			// Once for the frame, whatever passes read it.
+			sound.update(builtins.microphone());
+		}
 		for (int pass : schedule.frame) {
 			if (still[pass] && stillDrawn && !again) {
 				continue;
@@ -794,6 +806,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 		if (camera != null) {
 			device.deleteTexture(camera.texture());
 		}
+		if (sound != null) {
+			device.deleteTexture(sound.texture);
+		}
 		releaseTargets();
 	}
 
@@ -809,6 +824,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 		textures.clear();
 		if (camera != null) {
 			camera.texture().invalidate();
+		}
+		if (sound != null) {
+			sound.texture.invalidate();
 		}
 		for (int i = 0; i < targets.length; ++i) {
 			if (targets[i] != null) {
@@ -888,7 +906,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 			clocks[pass].write(passFrame);
 		}
 		builtins.write(pass, passFrame);
-		linked.bind(textures, camera, initializing ? onReset : inFrame);
+		linked.bind(textures, camera, sound != null ? sound.texture : null,
+				initializing ? onReset : inFrame);
 		device.draw(quad);
 		linked.unbind();
 		target.updateMipmaps();

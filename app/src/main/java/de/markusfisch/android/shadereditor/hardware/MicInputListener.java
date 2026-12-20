@@ -16,6 +16,9 @@ import androidx.core.content.ContextCompat;
 // waits for it, and opens again whenever register() says it may work.
 public class MicInputListener extends AbstractListener {
 	public static final int BLOCK = 256;
+	// Samples a second; a shader reads the newest SAMPLES of them.
+	public static final int RATE = 44100;
+	public static final int SAMPLES = 2048;
 	private static final int RING = 4096;
 
 	// One open microphone.
@@ -49,11 +52,13 @@ public class MicInputListener extends AbstractListener {
 	private boolean resting;
 	private boolean ended;
 
-	public MicInputListener(@NonNull Context context) {
-		this(new Device(context));
+	// The device's microphone.
+	@NonNull
+	public static Opener device(@NonNull Context context) {
+		return new Device(context);
 	}
 
-	MicInputListener(@NonNull Opener opener) {
+	public MicInputListener(@NonNull Opener opener) {
 		// It is no sensor: nothing registers with a registry.
 		super(null, 1);
 		this.opener = opener;
@@ -166,7 +171,6 @@ public class MicInputListener extends AbstractListener {
 	}
 
 	private static final class Device implements Opener {
-		private static final int RATE = 44100;
 		private static final int BUFFER_SIZE = AudioRecord.getMinBufferSize(
 				RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
 		private final Context context;

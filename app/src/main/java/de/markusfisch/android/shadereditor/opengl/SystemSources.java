@@ -264,7 +264,7 @@ final class SystemSources {
 		@Override
 		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
 			this.sources = sources;
-			var listener = new MicInputListener(host.context());
+			var listener = new MicInputListener(host.microphone());
 			this.listener = listener;
 			sources.listening(listener);
 			if (!listener.register() && !host.onPermissionNeeded(
@@ -311,6 +311,16 @@ final class SystemSources {
 				listener = null;
 			}
 			recording = false;
+		}
+
+		// GL thread. The newest samples, -1 to 1, the newest last, and how
+		// many have been taken in all; silence where there is no listener.
+		long newest(@NonNull float[] target) {
+			if (listener == null) {
+				java.util.Arrays.fill(target, 0f);
+				return 0;
+			}
+			return listener.ring().newest(target);
 		}
 
 		@Override

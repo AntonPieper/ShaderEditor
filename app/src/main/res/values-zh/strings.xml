@@ -169,6 +169,7 @@
 	<string name="start_random">加载时生成的 0.0 到 1.0 之间的随机值</string>
 	<string name="media_volume_level">媒体音量 (0.0 到 1.0)</string>
 	<string name="microphone_amplitude">麦克风输入振幅 (0.0 到 1.0)</string>
+	<string name="sound_rate">麦克风声音输入的采样率 (每秒采样数)</string>
 
 	<string name="texture_preview">纹理预览</string>
 	<string name="texture_name_noise">noise (噪声)</string>
@@ -520,6 +521,8 @@
 	<string name="a11y_takes_nothing">%1$s takes nothing</string>
 	<string name="a11y_uses_of">Uses of %1$s</string>
 	<string name="docs_name">Name</string>
+	<string name="docs_microphone_kind">输入的来源</string>
+	<string name="docs_microphone">麦克风最新的 2048 个采样排成一行，最新的在右边，范围 -1 到 1，红色和绿色相同。只有渲染通道读取时才会录音。</string>
 	<string name="a11y_rename_name">Rename %1$s</string>
 	<string name="a11y_and">%1$s and %2$s</string>
 	<string name="docs_builtin_uniform">Built-in uniform</string>
@@ -626,6 +629,7 @@
 	<string name="passes_warning">warning</string>
 	<string name="passes_starts_from">Starts from</string>
 	<string name="passes_reads">Reads</string>
+	<string name="passes_microphone">麦克风</string>
 	<string name="passes_read_by">Read by</string>
 	<string name="passes_itself_last">itself, last frame</string>
 	<string name="passes_last_chip">%1$s, last frame</string>

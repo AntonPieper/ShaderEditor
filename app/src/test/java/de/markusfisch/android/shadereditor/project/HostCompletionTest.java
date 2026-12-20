@@ -80,6 +80,21 @@ public class HostCompletionTest {
 	}
 
 	@Test
+	public void theMicrophoneIsOfferedRightAfterInputAndTakesNoMipmapOrFrame() {
+		assertEquals(List.of("microphone"),
+				words("#pragma se input mic|"));
+		assertTrue(words("#pragma se input |").contains("microphone"));
+		// Not after a path, nor as a second word.
+		assertFalse(words("#pragma se input \"a.png\" |").contains("microphone"));
+		assertFalse(words("#pragma se input microphone |").contains("microphone"));
+		var after = words("#pragma se input microphone |");
+		assertTrue(after.contains("filter="));
+		assertTrue(after.contains("wrap="));
+		assertFalse(after.contains("mipmap="));
+		assertFalse(after.contains("frame="));
+	}
+
+	@Test
 	public void ownsTheStripOnlyWhereItCompletes() {
 		String input = "#pragma se input \"blur.frag\" filter=linear";
 		// In the path, among the options, at the command.

@@ -36,7 +36,7 @@ public class PassesSheetStateTest {
 		var r = row("main.frag", true);
 		var state = PassesSheet.State.CLOSED.withPasses(new RunningPasses(
 				List.of(new RunningPasses.Row(r.file(), r.kind(), true, true,
-						r.reads(), r.pictures(), null, r.problems(),
+						r.reads(), r.pictures(), false, null, r.problems(),
 						r.sizeLine(), 20))));
 		assertEquals(20, state.mostFrames());
 		assertEquals(20, state.withLimit(60).mostFrames());
@@ -51,7 +51,7 @@ public class PassesSheetStateTest {
 	private static RunningPasses.Row row(String file, boolean output) {
 		var path = ProjectPath.parse(file).value();
 		return new RunningPasses.Row(path, RunningPasses.Kind.PASS, output,
-				true, List.of(), List.of(), null, List.of(),
+				true, List.of(), List.of(), false, null, List.of(),
 				new RunningPasses.SizeLine(path, 1, false, 1, 0, 0), 0);
 	}
 

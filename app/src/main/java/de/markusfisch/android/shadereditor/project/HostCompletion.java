@@ -411,6 +411,9 @@ public final class HostCompletion {
 				keys.add(key + (key.equals("initial") ? "=\"" : "="));
 			}
 		}
+		if (input && at.index == 2 && tokens.source == null) {
+			keys.add(0, HostDirective.MICROPHONE);
+		}
 		return words(keys, at, line, column, tokens.spaced ? " " : "", "");
 	}
 
@@ -434,6 +437,7 @@ public final class HostCompletion {
 			case "filter" -> !tokens.has("min") && !tokens.has("mag");
 			case "min", "mag" -> !tokens.has("filter");
 			case "frame" -> source != null && !picture;
+			case "mipmap" -> !tokens.reads(HostDirective.MICROPHONE);
 			default -> true;
 		};
 	}
@@ -632,6 +636,11 @@ public final class HostCompletion {
 		private String word(int index) {
 			Token token = words.get(index);
 			return line.substring(token.start, token.end);
+		}
+
+		// Whether the first word after input is this one.
+		private boolean reads(String word) {
+			return words.size() > 2 && word.equals(word(2));
 		}
 
 		// A word other than the caret's.

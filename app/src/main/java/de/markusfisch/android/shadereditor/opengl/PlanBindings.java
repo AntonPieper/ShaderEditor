@@ -55,6 +55,11 @@ final class PlanBindings {
 		}
 	}
 
+	// An input that reads what the engine makes of a word, the samples of
+	// the microphone.
+	record SoundBinding(@NonNull GlUniform sampler, @NonNull RenderPlan.Input input) {
+	}
+
 	// An input that reads a frame of a pass, its own included, or with a
 	// null input the active backbuffer that no input annotates. file is
 	// the pass file of that pass.
@@ -80,6 +85,8 @@ final class PlanBindings {
 	// The unannotated backbuffer first.
 	@NonNull
 	final List<PassBinding> passes;
+	@NonNull
+	final List<SoundBinding> sounds;
 	// The active camera sampler declared first, or null.
 	@Nullable
 	final GlUniform camera;
@@ -97,6 +104,7 @@ final class PlanBindings {
 			@NonNull Set<String> external,
 			@NonNull List<ImageBinding> images,
 			@NonNull List<PassBinding> passes,
+			@NonNull List<SoundBinding> sounds,
 			@Nullable GlUniform camera,
 			@NonNull Sampling cameraSampling,
 			@NonNull List<ProjectDiagnostic> warnings) {
@@ -104,6 +112,7 @@ final class PlanBindings {
 		this.external = external;
 		this.images = List.copyOf(images);
 		this.passes = List.copyOf(passes);
+		this.sounds = List.copyOf(sounds);
 		this.camera = camera;
 		this.cameraSampling = cameraSampling;
 		this.warnings = List.copyOf(warnings);
@@ -128,6 +137,7 @@ final class PlanBindings {
 		var camera = camera(external, samplers, active);
 		var images = new ArrayList<ImageBinding>();
 		var passes = new ArrayList<PassBinding>();
+		var sounds = new ArrayList<SoundBinding>();
 		var declared = new HashSet<String>();
 		var warnings = new ArrayList<ProjectDiagnostic>();
 		var cameraSampling = Sampling.CAMERA;
@@ -143,6 +153,8 @@ final class PlanBindings {
 						input.file(), input.line()));
 			} else if (source.kind() == Source.Kind.IMAGE) {
 				images.add(new ImageBinding(sampler, input));
+			} else if (source.kind() == Source.Kind.WORD) {
+				sounds.add(new SoundBinding(sampler, input));
 			} else if (source.kind() == Source.Kind.PASS) {
 				passes.add(new PassBinding(sampler, input.sampling(), input,
 						source.pass(), input.frame(), file(plan, source.pass())));
@@ -156,8 +168,8 @@ final class PlanBindings {
 			passes.add(0, new PassBinding(backbuffer, Sampling.PASS, null, self,
 					Frame.PREVIOUS, file(plan, self)));
 		}
-		return new PlanBindings(samplers, external, images, passes, camera,
-				cameraSampling, warnings);
+		return new PlanBindings(samplers, external, images, passes, sounds,
+				camera, cameraSampling, warnings);
 	}
 
 	// The uniforms of the program as the text declares them, so a camera

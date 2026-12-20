@@ -1,0 +1,87 @@
+package de.markusfisch.android.shadereditor.opengl;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.ShortBuffer;
+
+import de.markusfisch.android.shadereditor.hardware.MicInputListener;
+import de.markusfisch.android.shadereditor.project.HostDirective.Format;
+
+// The newest samples of the microphone as one row of half floats, the
+// newest at the right, the same in all four channels: what every input
+// that reads the microphone samples. It is made once for a frame, so two
+// passes see the same numbers. Nothing is made until a frame draws.
+final class SoundTexture {
+	private static final int SIZE = MicInputListener.SAMPLES;
+	@NonNull
+	private final GlDevice device;
+	@NonNull
+	private final TargetFormats formats;
+	@NonNull
+	final GlTexture2D texture;
+	private final float[] samples = new float[SIZE];
+	private final ShortBuffer halves = ByteBuffer
+			.allocateDirect(SIZE * 4 * 2)
+			.order(ByteOrder.nativeOrder())
+			.asShortBuffer();
+	private boolean made;
+	private boolean failed;
+	// How many samples were appended when it was made last.
+	private long uploaded = -1;
+
+	SoundTexture(@NonNull GlDevice device, @NonNull TargetFormats formats) {
+		this.device = device;
+		this.formats = formats;
+		texture = device.createTexture2D();
+	}
+
+	// GL thread. Where there is nothing new, as while the microphone
+	// rests, the texture keeps what it has.
+	void update(@Nullable SystemSources.Microphone microphone) {
+		if (microphone == null || failed) {
+			return;
+		}
+		long written = microphone.newest(samples);
+		if (written == uploaded) {
+			return;
+		}
+		int type = formats.type(Format.RGBA16F);
+		String problem = made ? null : device.allocateTexture2D(texture,
+				SIZE, 1, formats.internalFormat(Format.RGBA16F), type);
+		made = problem == null;
+		if (made) {
+			halves.clear();
+			for (float sample : samples) {
+				short half = half(sample);
+				halves.put(half).put(half).put(half).put(half);
+			}
+			halves.flip();
+			problem = device.uploadHalfFloats(texture, SIZE, 1, type, halves);
+		}
+		failed = problem != null;
+		uploaded = written;
+	}
+
+	// The nearest half float, ties to even; for numbers of the sound's
+	// range, which are finite.
+	static short half(float value) {
+		int bits = Float.floatToRawIntBits(value);
+		int sign = (bits >>> 16) & 0x8000;
+		int abs = bits & 0x7fffffff;
+		int half;
+		if (abs >= 0x38800000) {
+			// Normal; a carry out of the mantissa raises the exponent.
+			half = Math.min(((abs - 0x38000000) + 0xfff +
+					((abs >> 13) & 1)) >> 13, 0x7c00);
+		} else {
+			int shift = 126 - (abs >>> 23);
+			int mantissa = (abs & 0x7fffff) | 0x800000;
+			half = shift > 24 ? 0 : (mantissa + (1 << (shift - 1)) - 1 +
+					((mantissa >> shift) & 1)) >> shift;
+		}
+		return (short) (sign | half);
+	}
+}

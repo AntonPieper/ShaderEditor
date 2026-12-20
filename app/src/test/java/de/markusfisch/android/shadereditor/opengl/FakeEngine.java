@@ -38,6 +38,15 @@ final class FakeEngine {
 			@NonNull Preparation preparation,
 			@NonNull TargetFormats formats,
 			@NonNull List<Tuning> tunings) {
+		this(device, preparation, formats, tunings, UniformSourcesTest.HOST);
+	}
+
+	// With the host whose sources the shaders read.
+	FakeEngine(@NonNull FakeGlDevice device,
+			@NonNull Preparation preparation,
+			@NonNull TargetFormats formats,
+			@NonNull List<Tuning> tunings,
+			@NonNull EngineHost host) {
 		this.device = device;
 		pipeline = new ShaderRenderPipeline(device);
 		pipeline.createContextResources();
@@ -48,7 +57,7 @@ final class FakeEngine {
 			runtime.loadTextures(null);
 			runtime.upload(diagnostics);
 			builtins = new ActiveBuiltins(device, runtime.passes(),
-					new UniformSources(UniformSourcesTest.HOST));
+					new UniformSources(host));
 		}
 	}
 

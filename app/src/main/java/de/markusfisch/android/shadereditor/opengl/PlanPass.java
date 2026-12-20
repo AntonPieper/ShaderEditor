@@ -88,6 +88,10 @@ final class PlanPass {
 				changes.add(Change.ALWAYS);
 			}
 		}
+		if (!bindings.sounds.isEmpty()) {
+			// The newest samples in every frame: the picture never rests.
+			changes.add(Change.ALWAYS);
+		}
 		return changes;
 	}
 
@@ -204,6 +208,7 @@ final class PlanPass {
 	void bind(
 			@NonNull Map<PlanBindings.Texture, GlTexture> textures,
 			@Nullable CameraSource.Binding camera,
+			@Nullable GlTexture sound,
 			@NonNull Outputs outputs) {
 		device.bindEmptyTextures(bindings.samplers);
 		var images = bindings.images;
@@ -239,6 +244,12 @@ final class PlanPass {
 				device.applySampling(unit, texture, base
 						? sampling.withoutMipmap()
 						: sampling);
+			}
+		}
+		for (var binding : bindings.sounds) {
+			if (sound != null) {
+				device.applySampling(binding.sampler().unit(), sound,
+						binding.input().sampling());
 			}
 		}
 		// Another program may read the camera with other settings.

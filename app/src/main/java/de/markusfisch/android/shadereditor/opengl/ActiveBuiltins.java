@@ -111,7 +111,7 @@ final class ActiveBuiltins {
 			@NonNull List<PlanPass> passes,
 			@NonNull UniformSources sources) {
 		this(UniformTable.BUILTINS, uniforms(passes), sources,
-				outputs(device, passes));
+				outputs(device, passes), listens(passes));
 	}
 
 	ActiveBuiltins(
@@ -119,7 +119,7 @@ final class ActiveBuiltins {
 			@NonNull Map<String, GlUniform> reflected,
 			@NonNull UniformSources sources,
 			@NonNull Output output) {
-		this(table, List.of(reflected), sources, List.of(output));
+		this(table, List.of(reflected), sources, List.of(output), false);
 	}
 
 	ActiveBuiltins(
@@ -127,9 +127,22 @@ final class ActiveBuiltins {
 			@NonNull List<Map<String, GlUniform>> reflected,
 			@NonNull UniformSources sources,
 			@NonNull List<Output> outputs) {
+		this(table, reflected, sources, outputs, false);
+	}
+
+	ActiveBuiltins(
+			@NonNull List<UniformDef> table,
+			@NonNull List<Map<String, GlUniform>> reflected,
+			@NonNull UniformSources sources,
+			@NonNull List<Output> outputs,
+			boolean listens) {
 		this.sources = sources;
 		this.outputs = outputs;
 		var keys = new LinkedHashSet<UniformSource.Key<?>>();
+		if (listens) {
+			// Read by an input, not by a uniform of the table.
+			keys.add(SystemSources.Microphone.KEY);
+		}
 		var active = new ArrayList<List<Slot>>();
 		for (var uniforms : reflected) {
 			var program = new ArrayList<Slot>();
@@ -164,6 +177,21 @@ final class ActiveBuiltins {
 						key != null ? sources.start(key) : null);
 			}
 		}
+	}
+
+	// Null unless a pass reads the microphone, or its amplitude.
+	@Nullable
+	SystemSources.Microphone microphone() {
+		return sources.get(SystemSources.Microphone.KEY);
+	}
+
+	private static boolean listens(@NonNull List<PlanPass> passes) {
+		for (var pass : passes) {
+			if (!pass.bindings.sounds.isEmpty()) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	// Of the first program. The sources update once per frame before.

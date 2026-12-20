@@ -19,6 +19,7 @@ import java.util.HashSet;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.hardware.MicInputListener;
 import de.markusfisch.android.shadereditor.opengl.SensorSources.Gravity;
 import de.markusfisch.android.shadereditor.opengl.SensorSources.Gyroscope;
 import de.markusfisch.android.shadereditor.opengl.SensorSources.Inclination;
@@ -185,6 +186,10 @@ public final class UniformTable {
 							out.setFloat(mic.amplitude);
 						}
 					}),
+			// A pass that reads the microphone has the rate and the samples.
+			uniform("soundRate", INT, R.string.sound_rate,
+					(in, out) -> out.setInt(MicInputListener.RATE))
+					.on(Change.BUILD),
 			uniform("cameraOrientation", MAT2, R.string.camera_orientation, CameraSource.KEY,
 					(camera, out) -> {
 						if (camera.open) {

@@ -35,7 +35,7 @@ public class ChangeTest {
 			Change.TOLD, Set.of("light", "pressure", "proximity",
 					"nightMode", "notificationCount", "battery",
 					"powerConnected"),
-			Change.BUILD, Set.of("resolution", "startRandom"));
+			Change.BUILD, Set.of("resolution", "soundRate", "startRandom"));
 
 	@Test
 	public void everyBuiltinSaysWhenItChanges() {

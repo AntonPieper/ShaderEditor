@@ -27,6 +27,9 @@ public record HostDirective(
 		Target target,
 		ProjectPath path,
 		List<ProjectDiagnostic> diagnostics) {
+	public static final String MICROPHONE = "microphone";
+	// The sources a word names.
+	static final List<String> WORDS = List.of(MICROPHONE);
 	public enum Command {INPUT, TARGET}
 	public enum Frame {CURRENT, PREVIOUS}
 	public enum Filter {NEAREST, LINEAR}
@@ -39,8 +42,10 @@ public record HostDirective(
 
 	/**
 	 * uniform and texture are null until the input is attached to its
-	 * declaration; a null source means an engine sampler. filter= sets min
-	 * and mag, a single wrap= value both axes.
+	 * declaration; a null source and word mean an engine sampler. word is
+	 * what the engine makes the texture of, written without quotes (a name
+	 * in quotes is a file): MICROPHONE. filter= sets min and mag, a single
+	 * wrap= value both axes.
 	 */
 	public record Input(
 			ProjectPath file,
@@ -48,6 +53,7 @@ public record HostDirective(
 			String uniform,
 			TextureKind texture,
 			ProjectPath source,
+			String word,
 			Frame frame,
 			Filter min,
 			Filter mag,
@@ -84,6 +90,8 @@ public record HostDirective(
 	// starts none in a pragma: the compiler would ignore the line.
 	private static final Pattern MISPLACED = Pattern.compile(
 			"\\bse(\\s+|\\.|::|_)(input|target)\\b");
+	// A word, not a path that was left without its quotes.
+	private static final Pattern NAME = Pattern.compile("[A-Za-z][A-Za-z0-9]*");
 	private static final Pattern DECIMAL = Pattern.compile(
 			"[0-9]+(\\.[0-9]*)?|\\.[0-9]+");
 	private static final Pattern WHOLE = Pattern.compile("[0-9]+");
@@ -210,10 +218,20 @@ public record HostDirective(
 			int errors = diagnostics.size();
 			int first = 2;
 			ProjectPath source = null;
+			String word = null;
 			if (tokens.size() > 2 && tokens.get(2).startsWith("\"")) {
 				source = path(tokens.get(2));
 				named = source;
 				++first;
+			} else if (tokens.size() > 2 && NAME.matcher(tokens.get(2)).matches()) {
+				word = tokens.get(2);
+				++first;
+				if (!WORDS.contains(word)) {
+					error("Unknown source " + word + " in #pragma se " +
+							"input, the only word is " + MICROPHONE +
+							"; write a file in quotes, \"" + word + "\"");
+					return;
+				}
 			}
 			Map<String, String> options = options(tokens, first, INPUT_KEYS,
 					"input");
@@ -233,16 +251,21 @@ public record HostDirective(
 				min = filter;
 				mag = filter;
 			}
-			if (source == null && options.isEmpty()) {
+			if (word != null && (frame != null || mipmap != null)) {
+				error((frame != null ? "frame=" : "mipmap=") + " does not " +
+						"apply to the " + word + ", whose samples are " +
+						"one row in this frame; remove it");
+			}
+			if (source == null && word == null && options.isEmpty()) {
 				error("#pragma se input needs a path or an option, for " +
 						"example #pragma se input \"assets/noise.png\"");
 			}
 			// What a path names, a picture or a pass, is known once the
 			// file is read; only an engine sampler is known here.
-			if (frame != null && source == null) {
+			if (frame != null && source == null && word == null) {
 				error("frame= applies only to a pass, remove it");
 			}
-			input = new Input(at.file(), at.line(), null, null, source,
+			input = new Input(at.file(), at.line(), null, null, source, word,
 					frame, min, mag, mipmap,
 					wrap != null ? wrap[0] : null,
 					wrap != null ? wrap[1] : null);

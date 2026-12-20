@@ -241,6 +241,22 @@ class FakeGlDevice extends GlDevice {
 		return fails("uploadTexture2D") ? "upload failed" : null;
 	}
 
+	// Each upload of half floats: the texture and its numbers.
+	record Halves(int texture, int width, int height, short[] values) {
+	}
+
+	final List<Halves> halves = new ArrayList<>();
+
+	@Nullable
+	@Override
+	String uploadHalfFloats(@NonNull GlTexture2D texture, int width,
+			int height, int type, @NonNull Buffer data) {
+		var values = new short[data.remaining()];
+		((java.nio.ShortBuffer) data).duplicate().get(values);
+		halves.add(new Halves(texture.getId(), width, height, values));
+		return null;
+	}
+
 	@Nullable
 	@Override
 	String uploadCubemapFace(@NonNull GlCubemap cubemap, int face, int side,

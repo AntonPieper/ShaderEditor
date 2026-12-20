@@ -69,6 +69,7 @@ public record RunningPasses(@NonNull List<Row> rows) {
 	 * @param output     whether it is what the screen shows
 	 * @param drawn      false for a first frame that nothing reads
 	 * @param reads      in the order of its inputs, then what it starts as
+	 * @param listens    whether an input reads the microphone
 	 * @param startsFrom the picture its first frame is, or null
 	 * @param problems   the build's warnings in its file
 	 * @param fps        the most often it is drawn a second, as its file
@@ -81,6 +82,7 @@ public record RunningPasses(@NonNull List<Row> rows) {
 			boolean drawn,
 			@NonNull List<Read> reads,
 			@NonNull List<ProjectPath> pictures,
+			boolean listens,
 			@Nullable ProjectPath startsFrom,
 			@NonNull List<ProjectDiagnostic> problems,
 			@NonNull SizeLine sizeLine,
@@ -133,7 +135,7 @@ public record RunningPasses(@NonNull List<Row> rows) {
 		var graph = new ArrayList<List<Object>>();
 		for (var r : rows) {
 			graph.add(Arrays.asList(r.file, r.kind, r.output, r.drawn, r.reads,
-					r.pictures, r.startsFrom));
+					r.pictures, r.listens, r.startsFrom));
 		}
 		return graph;
 	}
@@ -166,8 +168,10 @@ public record RunningPasses(@NonNull List<Row> rows) {
 			var file = plan.programs().get(pass.program()).file();
 			var reads = new ArrayList<Read>();
 			var pictures = new ArrayList<ProjectPath>();
+			boolean listens = false;
 			for (var input : pass.inputs()) {
 				var source = input.source();
+				listens |= source.kind() == Source.Kind.WORD;
 				if (source.kind() == Source.Kind.PASS) {
 					reads.add(new Read(rowOf[source.pass()],
 							input.frame() == Frame.PREVIOUS
@@ -201,7 +205,7 @@ public record RunningPasses(@NonNull List<Row> rows) {
 					pass.perFrame() ? Kind.PASS : Kind.FIRST_FRAME,
 					index == plan.output(),
 					pass.perFrame() || drawnOnce[index],
-					reads, pictures, startsFrom, problems,
+					reads, pictures, listens, startsFrom, problems,
 					sizeLine(plan.programs().get(pass.program()), pass),
 					pass.target().fps()));
 		}

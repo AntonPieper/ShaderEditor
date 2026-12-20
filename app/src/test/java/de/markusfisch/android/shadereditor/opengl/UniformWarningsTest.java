@@ -37,6 +37,18 @@ public class UniformWarningsTest {
 				uniform("noise", GLES20.GL_SAMPLER_2D))));
 	}
 
+	// soundRate in a shader somebody has already: as for every builtin
+	// name, an int of that name is the builtin and gets the rate; of
+	// another type it is warned about and reads zero.
+	@Test
+	public void soundRateFollowsTheRuleOfEveryBuiltinName() {
+		assertEquals(List.of(), names(find(Set.of(),
+				uniform("soundRate", GLES20.GL_INT))));
+		assertEquals("soundRate is not set because its type does not fit; " +
+						"the builtin is int soundRate",
+				message(uniform("soundRate", GLES20.GL_FLOAT)));
+	}
+
 	@Test
 	public void mouseFitsAsVec2AndAsVec4ButNotAsVec3() {
 		assertEquals(List.of(), names(find(Set.of(),

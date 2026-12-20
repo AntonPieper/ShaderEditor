@@ -1476,6 +1476,10 @@ public final class PassesSheet {
 					reads.add(chip(lines, picture.getFileName(),
 							R.drawable.ic_image));
 				}
+				if (row.listens()) {
+					reads.add(chip(lines, activity.getString(
+							R.string.passes_microphone), 0));
+				}
 			}
 			if (all) {
 				for (var read : row.reads()) {
