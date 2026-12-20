@@ -5,6 +5,7 @@ examples/Blobs.frag 46b6a9e482877ed6
 examples/Bloom/main.frag f6134324f23629eb
 examples/Campfire/main.frag 87aea1cad644d81d
 examples/Clock.frag cb308625fcbebd08
+examples/Colour meter/main.frag a13c3d3a7b858fcb
 examples/Compass.frag 87d4d77a35993707
 examples/Contours.frag 4128b4f9d3366291
 examples/Coral/main.frag 06580f2b4b17c126
@@ -14,12 +15,16 @@ examples/Game of Life/main.frag 2eddeb58a68301df
 examples/Glyphs/main.frag 5d65224585ef06ad
 examples/Horizon.frag 7392f47cd52e01b3
 examples/Ink/main.frag 0cb5226c9987e60a
+examples/Julia/main.frag 11349b3f4705df94
+examples/Kaleidoscope/main.frag ab5bc1a46df3c12b
+examples/Level/main.frag d9121c46ed4e233b
 examples/Loop.frag 1e73ecb0317cf424
 examples/Meters.frag 8c4321a4b06b78c4
 examples/Mirror.frag 362152af0fb881be
 examples/Moon/main.frag bd7bc7ac6f0e63fa
 examples/Night city/main.frag 58b49fd9c190932e
 examples/Notifications.frag 2e69180e63bd1830
+examples/Plot.frag ab51219e4e5b6187
 examples/Pond/main.frag 0eca63b7a77f2598
 examples/Rain/main.frag 8b70de54d97f8673
 examples/Sand/main.frag 0e2c76f8fb4c72f4
@@ -31,6 +36,7 @@ examples/Skybox.frag 5e8a16038cf99b3c
 examples/Smoke/main.frag c603843dad791b20
 examples/Snow/main.frag 99138517499ea167
 examples/Sound.frag 6bbf664611dbb808
+examples/Still life/main.frag 05f3a358eb746d9e
 examples/Swirl.frag bbe2636533c047a4
 examples/Texture.frag 6a8a89b1617ee122
 examples/Tilt.frag 2edf08bc9e59664f
@@ -49,6 +55,8 @@ examples/Bloom/scene.frag 9ced4c7ad11aa634
 examples/Campfire/camp.frag 9ced4c7ad11aa634
 examples/Campfire/fire.frag beaa028784d3391d
 examples/Campfire/first.frag 9ced4c7ad11aa634
+examples/Colour meter/meter.frag ac346c9c0abb4d4a
+examples/Colour meter/view.frag 62dabe9d6edfa25b
 examples/Coral/grow.glsl 6bf83e2a1a7215e8
 examples/Coral/grow1.frag bbc21aa038399f8f
 examples/Coral/grow2.frag 6ec3693223f64f9c
@@ -63,6 +71,11 @@ examples/Game of Life/seed.frag 9ced4c7ad11aa634
 examples/Glyphs/columns.frag 9ced4c7ad11aa634
 examples/Ink/ink.frag 035a06f9bc6a1be8
 examples/Ink/seed.frag 6ae681a61d0c7f84
+examples/Julia/constant.frag 3523e812a880a3e3
+examples/Julia/path.glsl 4dbe9ec43f1f9075
+examples/Kaleidoscope/glass.frag 6e326f4b2572ac10
+examples/Kaleidoscope/turn.frag 9cb447cb43549ce6
+examples/Level/steady.frag e78df0f06fb52ed0
 examples/Moon/map.glsl 4dbe9ec43f1f9075
 examples/Night city/houses.glsl 4dbe9ec43f1f9075
 examples/Pond/first.frag a476f2ff072c43d3
@@ -102,7 +115,10 @@ examples/Snow/forest.frag 44283f45b4e6174c
 examples/Snow/settled.frag 802ee03aec375958
 examples/Snow/sky.frag 9ced4c7ad11aa634
 examples/Snow/view.glsl 4dbe9ec43f1f9075
+examples/Still life/eye.frag 99bae958aaffd53d
+examples/Still life/solids.glsl 4dbe9ec43f1f9075
 examples/lib/color.glsl 4dbe9ec43f1f9075
+examples/lib/digits.glsl 4dbe9ec43f1f9075
 examples/lib/noise.glsl 4dbe9ec43f1f9075
 examples/lib/pack.glsl 4dbe9ec43f1f9075
 examples/lib/sdf.glsl 4dbe9ec43f1f9075

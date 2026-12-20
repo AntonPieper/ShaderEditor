@@ -41,6 +41,14 @@ Each example maps one group of inputs to a picture you can check by looking. The
 - [GLES 3](GLES%203.frag) Wait a moment; hashed tiles turn their paths
 - [Blobs](Blobs.frag) Drag a finger; its blob melts into the others
 - [Skybox](Skybox.frag) Turn around; the sun stays in the east
+- [Still life](Still%20life/) Drag to walk around three ray marched solids
+- [Julia](Julia/) Move a finger; the fractal grows into new shapes
+- [Kaleidoscope](Kaleidoscope/) Turn it with a finger; the broken glass tumbles
+
+## Tools
+- [Level](Level/) Stand or lay the phone down; green is level
+- [Plot](Plot.frag) Change f and see its curve; touch to read a value
+- [Colour meter](Colour%20meter/) Point the cross; read the colour as hex (camera)
 
 ## Several passes
 - [Game of Life](Game%20of%20Life/) Conway's Game of Life. Touch to spark new life.

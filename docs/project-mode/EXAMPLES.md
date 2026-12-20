@@ -6,7 +6,7 @@ Status: accepted on 2026-11-11. This is the design for the bundled examples and 
 
 Do not overhaul everything at once, and do not write one shader per uniform. Rebuild the set around one rule: **an example maps one group of inputs to a picture through a mapping a person can check by looking** (tilt left, the ball rolls left). Such an example teaches and also serves as a device check, so one set does both jobs.
 
-Grow the set from 12 to about 20 now, as single-file shaders that work for today's database shaders and stay valid unchanged in project mode. Add four multi-file examples and a small include library when project mode can load them. The set has no cap; what it takes to be in it is in section 5. The examples' `README.md` lists them under five headings (Start here, Wallpapers, Device inputs, Techniques, Several passes), so that whoever looks for a wallpaper does not scroll past everything else; the drawer shows the folder like any other, names as files are named, with their ending. In project mode, ship the examples as one read-only project inside the APK that the user opens in place and keeps with **Save a copy**; this needs no new copy or update rules.
+Grow the set from 12 to about 20 now, as single-file shaders that work for today's database shaders and stay valid unchanged in project mode. Add four multi-file examples and a small include library when project mode can load them. The set has no cap; what it takes to be in it is in section 5. The examples' `README.md` lists them under six headings (Start here, Wallpapers, Device inputs, Techniques, Several passes, Tools), so that whoever looks for a wallpaper does not scroll past everything else; the drawer shows the folder like any other, names as files are named, with their ending. In project mode, ship the examples as one read-only project inside the APK that the user opens in place and keeps with **Save a copy**; this needs no new copy or update rules.
 
 ## 1. What examples are for
 
@@ -27,7 +27,7 @@ Grow the set from 12 to about 20 now, as single-file shaders that work for today
 
 ## 2. Structure
 
-**What the user sees.** Menu, **Load sample** (rename to Examples), one scrolling list as today: thumbnail, title, one line. New: five section headings, and learning order instead of alphabetical order.
+**What the user sees.** Menu, **Load sample** (rename to Examples), one scrolling list as today: thumbnail, title, one line. New: six section headings, and learning order instead of alphabetical order.
 
 1. **Start here**: coordinates, time, touch, a texture.
 2. **Device inputs**: one example per source group. Examples that need a permission say so in their line and are the only ones that read those uniforms.
@@ -64,7 +64,7 @@ Yes, small, and only from the point where includes exist (Gate A). It answers th
 Rules that keep it from becoming a dumping ground:
 
 - **Every function is called by a bundled example.** This bounds the size and means every function has been seen running on a device. A 3D SDF file arrives together with an example that needs it.
-- `sdf.glsl` (2D shapes, smooth union), `noise.glsl` (hash, value noise, fbm), `color.glsl` (palette) and `pack.glsl` (a number in two 8-bit channels, for the simulations). About 80 lines each at most.
+- `sdf.glsl` (2D shapes, smooth union), `noise.glsl` (hash, value noise, fbm), `color.glsl` (palette), `digits.glsl` (numbers as distances to strokes) and `pack.glsl` (a number in two 8-bit channels, for the simulations and the passes that remember). About 80 lines each at most.
 - **Pure functions only**: no uniforms, no `precision`, no `#version`, no host directives, no texture lookups. The last point matters: `texture2D` exists only in GLSL ES 1.00 and `texture` only in 3.00, so a library that samples cannot serve both. The sampler example in DECISIONS has this problem.
 - Include guards, since `#pragma once` is unsupported. Conventional names (`sdCircle`, `hash21`, `fbm`) without an app prefix, so pasted code reads the same.
 - Functions are added, not changed. A copy in a user's folder never updates.
@@ -124,7 +124,9 @@ Living wallpapers, rows 25 to 29: `Rain` (a misted window over blurred city ligh
 
 Quiet wallpapers, rows 30 to 34, each saving in its own way: `Moon` (the phase from `date`, drawn once a second), `Night city` (every window has its own evening from `daytime`; three rows of houses shift with `offset`, drawn front to back and stopping at the first house that hides the rest), `Silk` (soft folds from a pass at 1/8 size, three palettes by one number), `Contours` (height lines equally thin on any slope, from the analytic gradient of the noise) and `Aurora` (three curtains from a pass at 1/4 size over a ridge and a lake; what never moves is a pass that reads only `resolution`). Against Horizon at 60 pictures a second, measured on a Mac's GPU, they cost 0.03 (Silk) to 0.83 (Night city); the moon's phase is within half a degree of PyEphem's from 2020 to 2060.
 
-Rows 1 to 20 declare all 39 builtin names. With rows 21 to 34 the set uses every project feature except the manifest and `format=rgba16f`; those two stay with the tests.
+Tools and techniques the set lacked, beyond the table: the heading Tools, with `Level` (a spirit level for an edge or a table), `Plot` (the graph of the function at the top of the file) and `Colour meter` (the colour under the cross, as hex); and under Techniques `Still life` (ray marching), `Julia` and `Kaleidoscope`. They bring `digits.glsl` to the library, numbers as distances to strokes; their passes of one to three pixels (`size=`) keep a mean, an angle or a place from frame to frame in `pack.glsl`.
+
+Rows 1 to 20 declare all 39 builtin names. With rows 21 to 34 and the Tools the set uses every project feature except the manifest and `format=rgba16f`; those two stay with the tests.
 
 ## 5. Quality bar
 

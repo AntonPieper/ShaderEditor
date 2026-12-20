@@ -31,6 +31,12 @@ case examples/Campfire/main.frag#3 7a77c2ab2a4085d9 5c3e7f759c8fba07 agrees
 rename agrees
 case examples/Clock.frag#0 4a4c0d0f80af2a4b c0158de778f25479 agrees
 rename agrees
+case examples/Colour_meter/main.frag#0 66823ea03dd41401 037c75216f394997 agrees
+rename agrees
+case examples/Colour_meter/main.frag#1 4dac2610060bd7f8 1de5b648ca3545dd agrees
+rename agrees
+case examples/Colour_meter/main.frag#2 2450865897ab19ac 93db8d71049a7a80 agrees
+rename agrees
 case examples/Compass.frag#0 ecb2768495120709 9d6ba5ed9a2e1fef agrees
 rename agrees
 case examples/Contours.frag#0 b6564bceb05e132c 312b138ae0993a16 agrees
@@ -75,6 +81,20 @@ case examples/Ink/main.frag#1 6b1eb7dfc1e34e79 16416651e8f1024d agrees
 rename agrees
 case examples/Ink/main.frag#2 8ee41b28cfa70902 58e7f46ec64fb629 agrees
 rename agrees
+case examples/Julia/main.frag#0 aa3a56700ffb7426 ee4473a35fd979b3 agrees
+rename agrees
+case examples/Julia/main.frag#1 bbc770c26a78e568 df76a2bf73a280a9 agrees
+rename agrees
+case examples/Kaleidoscope/main.frag#0 178e1a8bf0ec6eb0 dc8d8451329a5069 agrees
+rename agrees
+case examples/Kaleidoscope/main.frag#1 d34b677336fb49a7 77157e6787ff8913 agrees
+rename agrees
+case examples/Kaleidoscope/main.frag#2 9d8f45b41360a26e 875221b816b9714e agrees
+rename agrees
+case examples/Level/main.frag#0 5c997ed8fffff2d6 943df972b35feb1d agrees
+rename agrees
+case examples/Level/main.frag#1 05a862e480b6d5f0 4151cd5f328d7ac5 agrees
+rename agrees
 case examples/Loop.frag#0 0f213a4c265db4e1 55933909762dfafc agrees
 rename agrees
 case examples/Meters.frag#0 1ea4aff768959d0d 4657a02c774fac57 agrees
@@ -86,6 +106,8 @@ rename agrees
 case examples/Night_city/main.frag#0 ae258eb556124a6e e963ce695f48fb03 agrees
 rename agrees
 case examples/Notifications.frag#0 e1906a259bc0806e 33adc6d0443d1597 agrees
+rename agrees
+case examples/Plot.frag#0 f6d4f947a2726997 56cd7b89b9ef2280 agrees
 rename agrees
 case examples/Pond/main.frag#0 7399bb09c717c3ba 27a79f9a997ad7cf agrees
 rename agrees
@@ -168,6 +190,10 @@ rename agrees
 case examples/Snow/main.frag#5 79657b5cd2c1a332 762710a7ff9069da agrees
 rename agrees
 case examples/Sound.frag#0 80aa2e72a6a0894e 8c40516312385a27 agrees
+rename agrees
+case examples/Still_life/main.frag#0 4fb6a3ad85cc8dfe 02fbebb9ed52834f agrees
+rename agrees
+case examples/Still_life/main.frag#1 de0c71e62077ac21 d41496674da56840 agrees
 rename agrees
 case examples/Swirl.frag#0 957e948a41c50ca8 c8eb975fb3d295b4 agrees
 rename agrees

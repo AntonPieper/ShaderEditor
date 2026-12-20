@@ -111,6 +111,27 @@ inactive 4
 off 0 0 0
 on 60 1
 end
+case examples/Colour_meter/main.frag#0 66823ea03dd41401
+clean
+active 0-3,7-25
+inactive 5
+off 0 0 0
+on 24 1
+end
+case examples/Colour_meter/main.frag#1 4dac2610060bd7f8
+clean
+active 1-3,7-58,60-84
+inactive 5
+off 1 1 0
+on 80 0
+end
+case examples/Colour_meter/main.frag#2 2450865897ab19ac
+clean
+active 0-2,6-51,53,56,58,61,64,66,68,70,72-75,79-82,85,87,89-127,129-169,171-239
+inactive 4
+off 0 0 0
+on 217 1
+end
 case examples/Compass.frag#0 ecb2768495120709
 clean
 active 0-2,6-55,57-61
@@ -265,6 +286,55 @@ inactive 4
 off 0 0 0
 on 74 1
 end
+case examples/Julia/main.frag#0 aa3a56700ffb7426
+clean
+active 0-2,6-54,56-73,75-93
+inactive 4
+off 0 0 0
+on 90 1
+end
+case examples/Julia/main.frag#1 bbc770c26a78e568
+clean
+active 0-2,6-36,39-53,55-95,97-114,116-172
+inactive 4
+off 0 0 0
+on 166 1
+end
+case examples/Kaleidoscope/main.frag#0 178e1a8bf0ec6eb0
+clean
+active 0-2,6-54,56-83
+inactive 4
+off 0 0 0
+on 81 1
+end
+case examples/Kaleidoscope/main.frag#1 d34b677336fb49a7
+clean
+active 0-2,6-37,40-54,56-96,98-157
+inactive 4
+off 0 0 0
+on 152 1
+end
+case examples/Kaleidoscope/main.frag#2 9d8f45b41360a26e
+clean
+active 0-2,6-35,38-52,54-95
+inactive 4
+off 0 0 0
+on 91 1
+end
+case examples/Level/main.frag#0 5c997ed8fffff2d6
+clean
+active 0-2,6-55,57-75
+inactive 4
+off 0 0 0
+on 73 1
+end
+case examples/Level/main.frag#1 05a862e480b6d5f0
+clean
+active 0-2,6-49,51,54,56,59,62,64,66,68,70-73,77-80,83,85,87-125,127-150,153-167,169-209,211-240,242-318,320-327,329-345
+inactive 4
+off 0 0 0
+on 317 1
+end
 case examples/Loop.frag#0 0f213a4c265db4e1
 clean
 active 0-2,6-42,44-57
@@ -306,6 +376,13 @@ active 0-2,6-56
 inactive 4
 off 0 0 0
 on 55 1
+end
+case examples/Plot.frag#0 f6d4f947a2726997
+clean
+active 0-2,6-56,58,61,63,66,69,71,73,75,77-80,84-87,90,92,94-132,134-236,238-248
+inactive 4
+off 0 0 0
+on 226 1
 end
 case examples/Pond/main.frag#0 7399bb09c717c3ba
 clean
@@ -593,6 +670,20 @@ active 0-2,6-43,45-58
 inactive 4
 off 0 0 0
 on 56 1
+end
+case examples/Still_life/main.frag#0 4fb6a3ad85cc8dfe
+clean
+active 0-2,6-55,57-81
+inactive 4
+off 0 0 0
+on 79 1
+end
+case examples/Still_life/main.frag#1 de0c71e62077ac21
+clean
+active 0-2,6-40,43-57,59-99,101-140,142-161,163-244
+inactive 4
+off 0 0 0
+on 237 1
 end
 case examples/Swirl.frag#0 957e948a41c50ca8
 clean
