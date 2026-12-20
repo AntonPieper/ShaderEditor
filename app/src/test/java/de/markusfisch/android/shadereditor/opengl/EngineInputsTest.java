@@ -217,7 +217,7 @@ public class EngineInputsTest {
 	public void pointerCountNeverDisagreesWithThePointers() throws Exception {
 		var inputs = new EngineInputs();
 		inputs.resize(100, 100);
-		var touches = new EngineInputs.Touch[FrameInputs.MAX_POINTERS];
+		var touches = new Touch[FrameInputs.MAX_POINTERS];
 		for (int count = 1; count <= touches.length; ++count) {
 			float[] pointers = new float[count * 3];
 			for (int i = 0; i < pointers.length; i += 3) {
@@ -225,7 +225,7 @@ public class EngineInputsTest {
 				pointers[i + 1] = 100 - count;
 				pointers[i + 2] = count;
 			}
-			touches[count - 1] = new EngineInputs.Touch(
+			touches[count - 1] = new Touch(
 					MotionEvent.ACTION_MOVE, pointers, count);
 		}
 		var done = new AtomicBoolean();
@@ -394,8 +394,8 @@ public class EngineInputsTest {
 		assertEquals(.5f, inputs.capture(99 * SECOND, 3f).timeDelta, EPSILON);
 	}
 
-	private static EngineInputs.Touch touch(int action, float... pointers) {
-		return new EngineInputs.Touch(action, pointers, pointers.length / 3);
+	private static Touch touch(int action, float... pointers) {
+		return new Touch(action, pointers, pointers.length / 3);
 	}
 
 	private static float[] slice(FrameInputs in) {

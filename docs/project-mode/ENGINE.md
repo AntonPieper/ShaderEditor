@@ -128,6 +128,11 @@ interface EngineHost {
     boolean onPermissionNeeded(String permission);    // the host decides whether and how to ask; false: it cannot
     boolean onNotificationAccessNeeded();             // the same, for notification access
     @Nullable LifecycleOwner cameraOwner();           // null: camera inputs report "not available here"
+    default int screenTurn();                         // a Surface.ROTATION_*
+    default float refreshRate();
+    default SensorRegistry sensors();
+    default long nanoTime();                          // the clocks, so that a test, or a page, has its own
+    default long wallMillis();
 }
 ```
 
@@ -142,7 +147,7 @@ setPlan(plan)                    // any thread; applied on the GL thread at a fr
 onContextCreated / onContextLost
 onSurfaceChanged(width, height)
 drawFrame()
-pointer(event) / offset(x, y)    // queued to the GL thread
+pointer(touch) / offset(x, y)    // queued to the GL thread
 requestThumbnail(callback)
 listener: diagnostics, fps
 pacer: fps of the running file, whether it rests, when a frame is due
