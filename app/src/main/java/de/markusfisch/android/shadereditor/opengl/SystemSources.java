@@ -256,7 +256,8 @@ final class SystemSources {
 		}
 	}
 
-	static final class Microphone implements UniformSource {
+	static final class Microphone implements UniformSource,
+			SoundTexture.Samples {
 		static final Key<Microphone> KEY = Microphone::new;
 
 		boolean recording;
@@ -328,14 +329,18 @@ final class SystemSources {
 			recording = false;
 		}
 
-		// GL thread. The newest samples, -1 to 1, the newest last, and how
-		// many have been taken in all; silence where there is no listener.
-		long newest(@NonNull float[] target) {
+		// From -1 to 1, the same left and right; silence where there is no
+		// listener.
+		@Override
+		public long newest(@NonNull float[] left, @NonNull float[] right) {
+			long taken = 0;
 			if (listener == null) {
-				java.util.Arrays.fill(target, 0f);
-				return 0;
+				java.util.Arrays.fill(left, 0f);
+			} else {
+				taken = listener.ring().newest(left);
 			}
-			return listener.ring().newest(target);
+			System.arraycopy(left, 0, right, 0, left.length);
+			return taken;
 		}
 
 		@Override

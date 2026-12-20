@@ -567,7 +567,7 @@
 	<string name="docs_microphone_kind">Источник входа</string>
 	<string name="docs_microphone">Последние 2048 отсчётов микрофона в одной строке, самый новый справа, от -1 до 1, одинаково в красном и зелёном. Запись идёт, только если её читает проход.</string>
 	<string name="docs_sound_kind">Звук шейдера</string>
-	<string name="docs_sound">Шейдер, который создаёт звук этого шейдера. Каждый его пиксель — один отсчёт от -1 до 1, красный для левого канала, зелёный для правого: int n = soundSample + int(gl_FragCoord.x). Звука нет, пока вы его не включите.</string>
+	<string name="docs_sound">Шейдер, который создаёт звук этого шейдера. Каждый его пиксель — один отсчёт от -1 до 1, красный для левого канала, зелёный для правого: int n = soundSample + int(gl_FragCoord.x). Звука нет, пока вы его не включите. Как вход: 2048 последних услышанных отсчётов, самый новый справа, со звуком и без.</string>
 	<string name="a11y_rename_name">Rename %1$s</string>
 	<string name="a11y_and">%1$s and %2$s</string>
 	<string name="docs_builtin_uniform">Built-in uniform</string>
@@ -684,6 +684,7 @@
 	<string name="passes_starts_from">Starts from</string>
 	<string name="passes_reads">Reads</string>
 	<string name="passes_microphone">Микрофон</string>
+	<string name="passes_sound">Звук</string>
 	<string name="microphone_notes">Ноты</string>
 	<string name="microphone_notes_rationale">Громкость каждой ноты, от низких к высоким, отдельным проходом</string>
 	<string name="microphone_samples">Отсчёты</string>

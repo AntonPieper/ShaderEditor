@@ -139,7 +139,7 @@ public record RenderPlan(
 
 	/**
 	 * An image, the output of a pass, the engine sampler named by the
-	 * input's uniform, or what the engine makes of a word (the microphone).
+	 * input's uniform, or what the engine makes of a word (HostDirective.WORDS).
 	 * image is null, pass -1 and word null where they do not apply.
 	 */
 	public record Source(Kind kind, ProjectPath image, int pass, String word) {

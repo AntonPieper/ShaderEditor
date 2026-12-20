@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.opengl;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.util.Arrays;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.project.Preparation;
@@ -11,7 +12,7 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 
 // The sound of what an engine draws. Where the plan has none, nothing is
 // made for it: no thread, no context, no loudspeaker.
-final class EngineSound {
+final class EngineSound implements SoundTexture.Samples {
 	private final EngineHost host;
 	private final EngineInputs inputs;
 	private final SoundContext.Factory contexts;
@@ -23,6 +24,7 @@ final class EngineSound {
 	private ProjectPath file;
 	private boolean audible;
 	private boolean paused;
+	private boolean read;
 
 	// told and silenced are run on any thread: when problems() has news,
 	// and when it is silent other than by setAudible().
@@ -40,6 +42,14 @@ final class EngineSound {
 		this.audible = audible;
 		if (maker != null) {
 			maker.setAudible(audible);
+		}
+	}
+
+	// Whether a pass reads the samples, so that they are made unheard too.
+	synchronized void setRead(boolean read) {
+		this.read = read;
+		if (maker != null) {
+			maker.setRead(read);
 		}
 	}
 
@@ -71,6 +81,7 @@ final class EngineSound {
 					this::silence);
 			maker.player.setPlaying(!paused);
 			maker.setAudible(audible);
+			maker.setRead(read);
 		}
 		maker.offer(new SoundMaker.Offer(new PlanShader(new Preparation(
 				sound.plan(), List.of(), List.of(), preparation.files()),
@@ -116,6 +127,18 @@ final class EngineSound {
 		return maker == null ? 0 : (int) (maker.player.heard(
 				draw == Playback.Draw.FRAME ? timeDelta : 0) &
 				Integer.MAX_VALUE);
+	}
+
+	// After heard(): up to the sample heard now, in the same frame.
+	@Override
+	public synchronized long newest(@NonNull float[] left,
+			@NonNull float[] right) {
+		if (maker == null) {
+			Arrays.fill(left, 0f);
+			Arrays.fill(right, 0f);
+			return 0;
+		}
+		return maker.player.samples(left, right);
 	}
 
 	synchronized boolean hearsTouch() {

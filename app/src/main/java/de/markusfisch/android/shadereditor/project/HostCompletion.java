@@ -426,7 +426,7 @@ public final class HostCompletion {
 			}
 		}
 		if (input && at.index == 2 && tokens.source == null) {
-			keys.add(0, HostDirective.MICROPHONE);
+			keys.addAll(0, HostDirective.WORDS);
 		}
 		return words(keys, at, line, column, tokens.spaced ? " " : "", "");
 	}
@@ -451,7 +451,7 @@ public final class HostCompletion {
 			case "filter" -> !tokens.has("min") && !tokens.has("mag");
 			case "min", "mag" -> !tokens.has("filter");
 			case "frame" -> source != null && !picture;
-			case "mipmap" -> !tokens.reads(HostDirective.MICROPHONE);
+			case "mipmap" -> !tokens.readsWord();
 			default -> true;
 		};
 	}
@@ -655,9 +655,10 @@ public final class HostCompletion {
 			return line.substring(token.start, token.end);
 		}
 
-		// Whether the first word after input is this one.
-		private boolean reads(String word) {
-			return words.size() > 2 && word.equals(word(2));
+		// Whether input reads what the engine makes, not a file.
+		private boolean readsWord() {
+			return words.size() > 2 &&
+					HostDirective.WORDS.contains(word(2));
 		}
 
 		// A word other than the caret's.

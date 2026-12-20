@@ -208,7 +208,7 @@ final class PlanPass {
 	void bind(
 			@NonNull Map<PlanBindings.Texture, GlTexture> textures,
 			@Nullable CameraSource.Binding camera,
-			@Nullable GlTexture sound,
+			@NonNull Map<String, SoundTexture> sounds,
 			@NonNull Outputs outputs) {
 		device.bindEmptyTextures(bindings.samplers);
 		var images = bindings.images;
@@ -247,8 +247,9 @@ final class PlanPass {
 			}
 		}
 		for (var binding : bindings.sounds) {
+			var sound = sounds.get(binding.input().source().word());
 			if (sound != null) {
-				device.applySampling(binding.sampler().unit(), sound,
+				device.applySampling(binding.sampler().unit(), sound.texture,
 						binding.input().sampling());
 			}
 		}

@@ -50,6 +50,7 @@ final class SoundMaker {
 	private List<ProjectDiagnostic> diagnostics = List.of();
 	private boolean fresh;
 	private boolean audible;
+	private boolean read;
 	private boolean ready;
 	private volatile boolean readsTouch;
 	// The thread's own.
@@ -109,6 +110,13 @@ final class SoundMaker {
 	synchronized void setAudible(boolean audible) {
 		this.audible = audible;
 		player.setAudible(audible && ready);
+		player.wake();
+	}
+
+	// Any thread. Whether the picture reads it, heard or not.
+	synchronized void setRead(boolean read) {
+		this.read = read;
+		player.setRead(read && ready);
 		player.wake();
 	}
 
@@ -305,14 +313,15 @@ final class SoundMaker {
 		return true;
 	}
 
-	// The sensors rest while it is not heard.
+	// The sensors rest while it is neither heard nor read.
 	private synchronized void rest() {
-		sources.rest(!audible, false);
+		sources.rest(!audible && !read, false);
 	}
 
 	private synchronized void setReady(boolean ready) {
 		this.ready = ready;
 		player.setAudible(audible && ready);
+		player.setRead(read && ready);
 	}
 
 	@NonNull

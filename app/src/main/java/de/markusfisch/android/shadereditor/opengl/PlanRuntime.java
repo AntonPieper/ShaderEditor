@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.HostDirective.Frame;
 import de.markusfisch.android.shadereditor.project.HostDirective.Mipmap;
 import de.markusfisch.android.shadereditor.project.HostDirective.Wrap;
@@ -66,9 +67,12 @@ final class PlanRuntime implements ShaderSwap.Build {
 	private final PlanPass.Outputs onReset;
 	@Nullable
 	private final CameraSource.Binding camera;
-	// The samples of the microphone, or null when no pass reads them.
+	// The samples each word that a pass reads names.
+	@NonNull
+	private final Map<String, SoundTexture> sounds = new HashMap<>();
+	// What #pragma se input sound reads, the shader's own.
 	@Nullable
-	private final SoundTexture sound;
+	private SoundTexture.Samples own;
 	// By pass; null where the schedule needs none or before they are made.
 	@NonNull
 	private final PassTarget[] targets;
@@ -180,11 +184,14 @@ final class PlanRuntime implements ShaderSwap.Build {
 		presentSampling = new Sampling(present, present, Mipmap.NONE,
 				Wrap.CLAMP, Wrap.CLAMP);
 		checkInitial(plan, schedule, warnings);
-		boolean listens = false;
 		for (var linked : passes) {
-			listens |= !linked.bindings.sounds.isEmpty();
+			for (var binding : linked.bindings.sounds) {
+				var word = binding.input().source().word();
+				if (!sounds.containsKey(word)) {
+					sounds.put(word, new SoundTexture(device, formats));
+				}
+			}
 		}
-		sound = listens ? new SoundTexture(device, formats) : null;
 		var open = PlanBindings.openCamera(bindings);
 		camera = open != null
 				? new CameraSource.Binding(open, device.createExternalTexture())
@@ -290,6 +297,15 @@ final class PlanRuntime implements ShaderSwap.Build {
 
 	float quality() {
 		return quality;
+	}
+
+	// Whether a pass reads the shader's own sound.
+	boolean readsOwnSound() {
+		return sounds.containsKey(HostDirective.SOUND);
+	}
+
+	void setOwnSound(@NonNull SoundTexture.Samples own) {
+		this.own = own;
 	}
 
 	@NonNull
@@ -675,10 +691,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 			initialize(pipeline, builtins, frame);
 		}
 		holds = false;
-		if (sound != null) {
-			// Once for the frame, whatever passes read it.
-			sound.update(builtins.microphone());
-		}
+		// Once for the frame, whatever passes read them.
+		update(HostDirective.MICROPHONE, builtins.microphone());
+		update(HostDirective.SOUND, own);
 		for (int pass : schedule.frame) {
 			if (still[pass] && stillDrawn && !again) {
 				continue;
@@ -693,6 +708,14 @@ final class PlanRuntime implements ShaderSwap.Build {
 				targets[pass].swap();
 				holds = true;
 			}
+		}
+	}
+
+	private void update(@NonNull String word,
+			@Nullable SoundTexture.Samples samples) {
+		var sound = sounds.get(word);
+		if (sound != null) {
+			sound.update(samples);
 		}
 	}
 
@@ -830,7 +853,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		if (camera != null) {
 			device.deleteTexture(camera.texture());
 		}
-		if (sound != null) {
+		for (var sound : sounds.values()) {
 			device.deleteTexture(sound.texture);
 		}
 		releaseTargets();
@@ -849,7 +872,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		if (camera != null) {
 			camera.texture().invalidate();
 		}
-		if (sound != null) {
+		for (var sound : sounds.values()) {
 			sound.texture.invalidate();
 		}
 		for (int i = 0; i < targets.length; ++i) {
@@ -930,7 +953,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			clocks[pass].write(passFrame);
 		}
 		builtins.write(pass, passFrame);
-		linked.bind(textures, camera, sound != null ? sound.texture : null,
+		linked.bind(textures, camera, sounds,
 				initializing ? onReset : inFrame);
 		device.draw(quad);
 		linked.unbind();

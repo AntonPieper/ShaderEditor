@@ -207,6 +207,7 @@ final class PassGraph {
 				? entry.source.sound()
 				: null;
 		if (from == null) {
+			warnOfSilence();
 			return;
 		}
 		ProjectPath file = from.path();
@@ -259,8 +260,28 @@ final class PassGraph {
 		checkUniforms(node);
 	}
 
+	private void warnOfSilence() {
+		for (Node node : nodes) {
+			for (Edge edge : node.inputs) {
+				HostDirective.Input input = edge.input;
+				if (HostDirective.SOUND.equals(input.word())) {
+					diagnostics.add(new ProjectDiagnostic(
+							ProjectDiagnostic.Severity.WARNING,
+							input.uniform() + " reads silence, because " +
+									entry.file + " has no sound; name one " +
+									"there with se sound \"Song.frag\"",
+							input.file(), input.line()));
+				}
+			}
+		}
+	}
+
 	private String notInASound(Node node, HostDirective.Input input) {
-		if (input.word() != null) {
+		if (HostDirective.SOUND.equals(input.word())) {
+			return "A sound cannot read itself; the block of samples " +
+					"before is in " + node.language.declaration(
+					TextureKind.FLAT, "backbuffer");
+		} else if (input.word() != null) {
 			return "A sound cannot read the " + input.word() + ", which " +
 					"would hear it; read it in a pass of the picture";
 		} else if (input.texture() == TextureKind.EXTERNAL) {

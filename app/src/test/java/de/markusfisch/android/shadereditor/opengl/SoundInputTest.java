@@ -287,4 +287,24 @@ public class SoundInputTest {
 			assertTrue("sample " + k, Math.abs(rounded - exact) <= ulp / 2 * 1.0001f);
 		}
 	}
+
+	@Test
+	public void theOwnSoundIsLeftInRedAndRightInGreenAndOpensNoMicrophone() {
+		var device = new FakeGlDevice();
+		var mic = new Microphone();
+		var engine = engine(mic, device, HALF_FLOATS, lines(
+				"#pragma se input sound",
+				"uniform highp sampler2D heard;", MAIN));
+		assertTrue(engine.runtime.readsOwnSound());
+		engine.runtime.setOwnSound((left, right) -> {
+			left[2047] = .5f;
+			right[2047] = -.25f;
+			return 1;
+		});
+		engine.draw(0);
+		var values = device.halves.get(0).values();
+		assertEquals(.5f, half(values[2047 * 4]), 0f);
+		assertEquals(-.25f, half(values[2047 * 4 + 1]), 0f);
+		assertEquals(0, mic.opened);
+	}
 }

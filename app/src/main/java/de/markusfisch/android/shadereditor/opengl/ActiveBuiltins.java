@@ -8,6 +8,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 
+import de.markusfisch.android.shadereditor.project.HostDirective;
+
 // The builtins the programs of a build read, with the sources they need
 // running once for all of them.
 final class ActiveBuiltins {
@@ -187,7 +189,7 @@ final class ActiveBuiltins {
 
 	private static boolean listens(@NonNull List<PlanPass> passes) {
 		for (var pass : passes) {
-			if (!pass.bindings.sounds.isEmpty()) {
+			if (pass.bindings.reads(HostDirective.MICROPHONE)) {
 				return true;
 			}
 		}
