@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.project.HostDirective.Filter;
 import de.markusfisch.android.shadereditor.project.HostDirective.Frame;
 import de.markusfisch.android.shadereditor.project.HostDirective.Mipmap;
 import de.markusfisch.android.shadereditor.project.HostDirective.Wrap;
@@ -183,9 +184,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 			still[pass] = stands;
 		}
-		var present = plan.passes().get(plan.output()).target().present();
-		presentSampling = new Sampling(present, present, Mipmap.NONE,
-				Wrap.CLAMP, Wrap.CLAMP);
+		presentSampling = sampling(
+				plan.passes().get(plan.output()).target().present());
 		checkInitial(plan, schedule, warnings);
 		checkSteps(plan, passes, backbuffer, warnings);
 		var open = PlanBindings.openCamera(bindings);
@@ -200,6 +200,13 @@ final class PlanRuntime implements ShaderSwap.Build {
 						"and the running shader reads " + open));
 			}
 		}
+	}
+
+	// Of a target as its filter= says.
+	@NonNull
+	private static Sampling sampling(@NonNull Filter filter) {
+		return new Sampling(filter, filter, Mipmap.NONE, Wrap.CLAMP,
+				Wrap.CLAMP);
 	}
 
 	// Initial content that nothing reads has no effect. Preparation warns
@@ -488,7 +495,20 @@ final class PlanRuntime implements ShaderSwap.Build {
 			int width,
 			int height,
 			@NonNull List<ProjectDiagnostic> errors) {
-		return createTargets(width, height, null, errors);
+		return createTargets(width, height, null, null, errors);
+	}
+
+	// As above, but what the targets hold goes on: one of another size
+	// starts with it stretched, by pipeline. With no frame drawn since a
+	// reset there is nothing to go on from.
+	@NonNull
+	ShaderSwap.Allocation resizeTargets(
+			int width,
+			int height,
+			@NonNull ShaderRenderPipeline pipeline,
+			@NonNull List<ProjectDiagnostic> errors) {
+		return createTargets(width, height, null,
+				needsFrame() ? null : pipeline, errors);
 	}
 
 	// For a build that goes on from from, which draws: when every target
@@ -499,6 +519,17 @@ final class PlanRuntime implements ShaderSwap.Build {
 			int width,
 			int height,
 			@Nullable PlanRuntime from,
+			@NonNull List<ProjectDiagnostic> errors) {
+		return createTargets(width, height, from, null, errors);
+	}
+
+	// With stretcher, the targets go on as resizeTargets() says.
+	@NonNull
+	private ShaderSwap.Allocation createTargets(
+			int width,
+			int height,
+			@Nullable PlanRuntime from,
+			@Nullable ShaderRenderPipeline stretcher,
 			@NonNull List<ProjectDiagnostic> errors) {
 		var invalid = new ArrayList<ProjectDiagnostic>();
 		var sizes = targetSizes(plan, schedule, width, height,
@@ -532,25 +563,45 @@ final class PlanRuntime implements ShaderSwap.Build {
 		if (Arrays.equals(sizes, madeSizes)) {
 			return ShaderSwap.Allocation.KEPT;
 		}
-		releaseTargets();
+		if (stretcher == null) {
+			releaseTargets();
+		}
 		madeSizes = sizes;
 		if (from != null && adopt(from, sizes, mipmaps)) {
 			reset = false;
 			return ShaderSwap.Allocation.MADE;
 		}
 		for (int i = 0; i < targets.length; ++i) {
-			if (sizes[i] == null) {
+			// Only what goes on is still there. Whether a pass has a target
+			// is its plan's (schedule.hasTarget), so one without a size
+			// never had one to release.
+			var before = targets[i];
+			if (sizes[i] == null ||
+					(before != null && before.size().equals(sizes[i]))) {
 				continue;
 			}
-			targets[i] = PassTarget.create(device, plan.passes().get(i).target(),
+			var target = plan.passes().get(i).target();
+			targets[i] = PassTarget.create(device, target,
 					sizes[i], schedule.textures(i), mipmaps[i], formats,
 					errors);
+			if (targets[i] != null && before != null) {
+				targets[i].goOnFrom(before, stretcher,
+						formats.filters(target.format())
+								? sampling(target.present())
+								: Sampling.PASS);
+			}
+			if (before != null) {
+				before.release();
+			}
 			if (targets[i] == null) {
 				releaseTargets();
 				return ShaderSwap.Allocation.FAILED;
 			}
 		}
-		reset = true;
+		reset = stretcher == null;
+		// What stands is drawn again, at its new size. Without stretcher
+		// the reset does that too: the new targets are empty.
+		stillDrawn = false;
 		return ShaderSwap.Allocation.MADE;
 	}
 

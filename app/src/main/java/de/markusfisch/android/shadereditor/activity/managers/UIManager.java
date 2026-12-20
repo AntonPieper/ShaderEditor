@@ -67,6 +67,7 @@ public class UIManager implements PassesSheet.Line {
 	@Nullable
 	private List<Object> shownTitle;
 	private final SecondLine secondLine = new SecondLine();
+	private final FullScreen fullScreen;
 
 	public final ActionBarDrawerToggle drawerToggle;
 
@@ -104,6 +105,8 @@ public class UIManager implements PassesSheet.Line {
 		topBars = activity.findViewById(R.id.top_bars);
 		statusbar = activity.findViewById(R.id.statusbar);
 		extraKeys = activity.findViewById(R.id.extra_keys);
+		fullScreen = new FullScreen(activity, editorFragment,
+				() -> limitPicture(false));
 		// Whether the top bars step aside is decided where the room is
 		// measured, from what is there then: the keyboard opening or
 		// closing, Find closing, the conflict bar, the code shown.
@@ -152,6 +155,16 @@ public class UIManager implements PassesSheet.Line {
 		// A drawer that is restored open tells no listener.
 		drawerLayout.post(() -> closeDrawer.setEnabled(
 				drawerLayout.isDrawerOpen(GravityCompat.START)));
+	}
+
+	/** Whether Full screen is offered: a picture runs behind the code. */
+	public boolean canFullScreen() {
+		return FullScreenRules.offered(shaderViewManager.showsPicture(),
+				editorFragment.isCovered());
+	}
+
+	public FullScreen fullScreen() {
+		return fullScreen;
 	}
 
 	public void setupToolbar(View.OnClickListener menuClickListener,
@@ -433,6 +446,7 @@ public class UIManager implements PassesSheet.Line {
 		shaderViewManager.setFrameRate(passesNamed > 0
 				? secondLine.rate()
 				: frameRateFits ? secondLine.besideQuality() : null);
+		fullScreen.setRate(secondLine.rate());
 		// The rate leads the line, and must not be what is cut.
 		subtitleView.setEllipsize(secondLine.rateLeads()
 				? TextUtils.TruncateAt.END
@@ -481,7 +495,8 @@ public class UIManager implements PassesSheet.Line {
 	// Code in front of the picture limits its brightness, so that the
 	// code can be read.
 	private void limitPicture(boolean fade) {
-		shaderViewManager.limitPicture(editorFragment.isCodeShown()
+		shaderViewManager.limitPicture(editorFragment.isCodeShown() &&
+				!fullScreen.isActive()
 				? ShaderEditorApp.preferences.getPictureCeiling()
 				: PictureLimit.NONE, fade);
 	}
