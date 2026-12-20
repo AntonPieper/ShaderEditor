@@ -13,7 +13,15 @@ public final class UseBuiltin {
 
 	public static Edit edit(String text, String from,
 			String to) {
-		String code = PreprocessorScan.code(text);
+		// A path in quotes is no use of a name.
+		StringBuilder blanked = new StringBuilder(PreprocessorScan.code(text));
+		Matcher quoted = Pattern.compile("\"[^\"\n]*\"").matcher(blanked);
+		while (quoted.find()) {
+			for (int i = quoted.start(); i < quoted.end(); ++i) {
+				blanked.setCharAt(i, ' ');
+			}
+		}
+		String code = blanked.toString();
 		Matcher found = word(from).matcher(code);
 		if (Pattern.compile("(?m)^[ \\t]*#[ \\t]*include\\b")
 				.matcher(code).find() || word(to).matcher(code).find() ||

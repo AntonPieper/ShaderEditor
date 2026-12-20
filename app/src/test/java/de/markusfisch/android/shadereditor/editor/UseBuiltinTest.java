@@ -38,6 +38,13 @@ public class UseBuiltinTest {
 	}
 
 	@Test
+	public void aPathInQuotesIsNoUse() {
+		assertEquals("#pragma se input \"u_a.png\"\nuniform sampler2D a;",
+				apply("#pragma se input \"u_a.png\"\nuniform sampler2D u_a;",
+						"u_a", "a"));
+	}
+
+	@Test
 	public void windowsLineEndsStay() {
 		assertEquals("uniform float time;\r\nx = time;\r\n",
 				apply("uniform float u_time;\r\nx = u_time;\r\n",
