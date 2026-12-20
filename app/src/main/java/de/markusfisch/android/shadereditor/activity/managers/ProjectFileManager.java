@@ -78,8 +78,8 @@ public final class ProjectFileManager {
 		default void onFilesMoved() {
 		}
 
-		// What a tap opened was decided: runs, a shader of its own, or not,
-		// a file of what ran or a text.
+		// What a tap opened was decided: runs, a shader of its own that
+		// starts or ran already, or not, a file of what ran or a text.
 		default void onTapDecided(@NonNull ProjectFile file, boolean runs) {
 		}
 
@@ -946,13 +946,14 @@ public final class ProjectFileManager {
 		}
 		ProjectPath path = deciding;
 		deciding = null;
-		boolean inUse = path.equals(project.running()) || project.uses(path);
+		boolean running = path.equals(project.running());
+		boolean inUse = running || project.uses(path);
 		boolean runsNow = Tap.of(runs == OpenProject.Runs.YES
 				? Row.Kind.SHADER
 				: Row.Kind.TEXT, inUse) == Tap.OPEN_AND_RUN;
 		if (runsNow) {
 			project.runThisFile(path);
 		}
-		listener.onTapDecided(tapped, runsNow);
+		listener.onTapDecided(tapped, runsNow || running);
 	}
 }
