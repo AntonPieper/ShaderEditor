@@ -13,13 +13,16 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.adapter.Samples;
+import de.markusfisch.android.shadereditor.navigation.Readme;
 
 public class ExamplesTest {
 	/** The folder of the bundled examples, as the app opens it. */
@@ -142,39 +145,82 @@ public class ExamplesTest {
 		}
 	}
 
+	// Each subject's README lists its examples, each with a line.
 	@Test
-	public void everyExampleHasALineInTheReadme() throws IOException {
-		Set<String> linked = new HashSet<>();
-		for (String target : readmeLinks()) {
-			linked.add(target.endsWith("/")
-					? target.substring(0, target.length() - 1)
-					: target);
+	public void everyExampleHasALineInItsSubjectsReadme() throws IOException {
+		Map<String, Set<String>> linked = new HashMap<>();
+		for (File subject : subjects()) {
+			Set<String> names = new HashSet<>();
+			for (Readme.Section section : Readme.sections(text(new File(
+					subject, "README.md")), new HashSet<>(Arrays.asList(
+					subject.list())))) {
+				assertEquals(null, section.heading());
+				for (Readme.Linked entry : section.entries()) {
+					assertTrue(subject + "/" + entry.name(),
+							entry.line() != null && entry.line().length() < 70);
+					names.add(entry.name());
+				}
+			}
+			linked.put(subject.getName(), names);
 		}
 		for (ProjectPath shader : shaders()) {
-			String name = shader.toString();
-			assertTrue(name + " is not in the README", linked.contains(
-					name.contains("/") ? name.split("/")[0] : name));
+			String[] parts = shader.toString().split("/");
+			assertEquals(shader.toString(), 3, parts.length);
+			assertTrue(shader + " is not in its README",
+					linked.get(parts[0]).contains(parts[1]));
 		}
+	}
+
+	// The drawer lists the six folders, each with a line, then lib and
+	// textures.
+	@Test
+	public void theRootReadmeListsTheSixFoldersThenLibAndTextures()
+			throws IOException {
+		Set<String> top = new HashSet<>(Arrays.asList(folder().list()));
+		List<Readme.Section> sections = Readme.sections(
+				text(new File(folder(), "README.md")), top);
+		assertEquals(2, sections.size());
+		assertEquals(null, sections.get(0).heading());
+		List<String> listed = new ArrayList<>();
+		for (Readme.Linked entry : sections.get(0).entries()) {
+			assertTrue(entry.name(), entry.line() != null);
+			listed.add(entry.name());
+		}
+		assertEquals(List.of("Wallpapers", "Touch & tilt", "First steps",
+				"Patterns", "3D", "Simulations"), listed);
+		assertEquals("Shared files", sections.get(1).heading());
+		assertEquals(List.of("lib", "textures"), List.of(
+				sections.get(1).entries().get(0).name(),
+				sections.get(1).entries().get(1).name()));
+		assertEquals(9, top.size());
 	}
 
 	@Test
 	public void everyReadmeLinkLeadsToAFile() throws IOException {
-		List<String> links = readmeLinks();
-		assertFalse(links.isEmpty());
-		for (String target : links) {
-			assertTrue(target, new File(folder(), target).exists());
+		List<File> readmes = new ArrayList<>(subjects());
+		readmes.add(folder());
+		for (File dir : readmes) {
+			Matcher m = Pattern.compile("(?m)^- \\[[^\\]]*]\\(([^)]*)\\)")
+					.matcher(text(new File(dir, "README.md")));
+			int links = 0;
+			while (m.find()) {
+				++links;
+				String target = java.net.URLDecoder.decode(m.group(1)
+						.replace("+", "%2B"), StandardCharsets.UTF_8);
+				assertTrue(dir + ": " + target,
+						new File(dir, target).isDirectory());
+			}
+			assertTrue(dir.toString(), links > 0);
 		}
 	}
 
-	private static List<String> readmeLinks() throws IOException {
-		List<String> links = new ArrayList<>();
-		Matcher m = Pattern.compile("(?m)^- \\[[^\\]]*]\\(([^)]*)\\)")
-				.matcher(text(new File(folder(), "README.md")));
-		while (m.find()) {
-			links.add(java.net.URLDecoder.decode(m.group(1).replace("+",
-					"%2B"), StandardCharsets.UTF_8));
+	private static List<File> subjects() {
+		List<File> subjects = new ArrayList<>();
+		for (String name : List.of("Wallpapers", "Touch & tilt",
+				"First steps", "Patterns", "3D", "Simulations")) {
+			subjects.add(new File(folder(), name));
 		}
-		return links;
+		return subjects;
 	}
 
 	private static void pictures(File dir, String prefix,

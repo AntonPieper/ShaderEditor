@@ -19,7 +19,11 @@ import de.markusfisch.android.shadereditor.navigation.Listing;
 import de.markusfisch.android.shadereditor.navigation.Notice;
 import de.markusfisch.android.shadereditor.navigation.Recent;
 import de.markusfisch.android.shadereditor.navigation.Row;
+import de.markusfisch.android.shadereditor.project.Naming;
+import de.markusfisch.android.shadereditor.project.ProjectManifest;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectSessions;
+import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 
 /**
@@ -174,5 +178,34 @@ final class StorageRoot {
 					lost.contains(place.id())));
 		}
 		return recent;
+	}
+
+	// The shaders in folder: a file that names one, and a folder with a
+	// main.frag. A folder without one, such as a subject of the examples,
+	// is counted in. -1 when folder cannot be listed.
+	static int shaders(@NonNull ProjectStore files,
+			@Nullable ProjectPath folder) {
+		if (!(files.list(folder) instanceof ProjectStore.Entries entries)) {
+			return -1;
+		}
+		int count = 0;
+		for (ProjectStore.Entry entry : entries.entries()) {
+			String name = entry.name();
+			if (entry.folder()) {
+				ProjectPath in = ProjectPath.parse((folder != null
+						? folder + "/"
+						: "") + name).value();
+				ProjectPath main = ProjectPath.parse(in + "/" +
+						ProjectManifest.MAIN).value();
+				if (main != null && files.head(main, 1) != null) {
+					++count;
+				} else if (in != null) {
+					count += Math.max(0, shaders(files, in));
+				}
+			} else if (Naming.namesShader(name)) {
+				++count;
+			}
+		}
+		return count;
 	}
 }

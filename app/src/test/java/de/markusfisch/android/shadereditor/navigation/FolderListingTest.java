@@ -6,12 +6,15 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.project.ExamplesTest;
 import de.markusfisch.android.shadereditor.project.FileRole;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -340,6 +343,79 @@ public class FolderListingTest {
 				other.picture().spoken());
 	}
 
+	// The examples: the root lists the six subjects, then the shared
+	// files; a subject lists its examples first, in its README's order and
+	// with its lines, and the README under them.
+	@Test
+	public void theExamplesListBySubject() throws IOException {
+		File root = ExamplesTest.folder();
+		List<Listing.Section> top = list(entriesOf(root), text(
+				new File(root, "README.md")), List.of());
+		assertEquals(java.util.Arrays.asList(null, "Shared files", "Other files"),
+				headings(top));
+		assertEquals(List.of("Wallpapers", "Touch & tilt", "First steps",
+				"Patterns", "3D", "Simulations"), names(top.get(0)));
+		assertEquals("Shaders to leave on the home screen",
+				top.get(0).rows().get(0).detail());
+		assertEquals(List.of("lib", "textures"), names(top.get(1)));
+		assertEquals(List.of("README.md"), names(top.get(2)));
+		for (Row subject : top.get(0).rows()) {
+			File dir = new File(root, subject.name());
+			List<Listing.Section> sections = list(entriesOf(dir),
+					text(new File(dir, "README.md")), List.of());
+			assertEquals(subject.name(), java.util.Arrays.asList(null, "Other files"),
+					headings(sections));
+			assertEquals(List.of("README.md"), names(sections.get(1)));
+			List<String> examples = new ArrayList<>();
+			for (File example : dir.listFiles(File::isDirectory)) {
+				examples.add(example.getName());
+			}
+			assertEquals(new HashSet<>(examples),
+					new HashSet<>(names(sections.get(0))));
+			for (Row row : sections.get(0).rows()) {
+				assertEquals(Row.Kind.FOLDER, row.kind());
+				assertTrue(row.name(), row.detail() != null &&
+						!row.detail().startsWith("changed"));
+			}
+		}
+		// In the README's order, not by name.
+		File wallpapers = new File(root, "Wallpapers");
+		assertEquals(List.of("Horizon", "Ink", "Rain", "Night city",
+						"Contours", "Silk"),
+				names(list(entriesOf(wallpapers), text(new File(wallpapers,
+						"README.md")), List.of()).get(0)));
+	}
+
+	private static List<Reading.Entry> entriesOf(File dir) {
+		List<Reading.Entry> entries = new ArrayList<>();
+		for (File file : dir.listFiles()) {
+			entries.add(new Reading.Entry(file.getName(),
+					file.isDirectory(), 0));
+		}
+		return entries;
+	}
+
+	private static List<String> headings(List<Listing.Section> sections) {
+		List<String> headings = new ArrayList<>();
+		for (Listing.Section section : sections) {
+			headings.add(section.heading());
+		}
+		return headings;
+	}
+
+	private static List<String> names(Listing.Section section) {
+		List<String> names = new ArrayList<>();
+		for (Row row : section.rows()) {
+			names.add(row.name());
+		}
+		return names;
+	}
+
+	private static String text(File file) throws IOException {
+		return new String(java.nio.file.Files.readAllBytes(file.toPath()),
+				java.nio.charset.StandardCharsets.UTF_8);
+	}
+
 	private static List<Listing.Section> list(List<Reading.Entry> entries,
 			String readme, List<OpenProject.Used> used) {
 		Set<String> names = new HashSet<>();
@@ -412,14 +488,6 @@ public class FolderListingTest {
 			entries.add(new Reading.Entry(name, false, 1));
 		}
 		return entries;
-	}
-
-	private static List<String> names(Listing.Section section) {
-		List<String> names = new ArrayList<>();
-		for (Row row : section.rows()) {
-			names.add(row.name());
-		}
-		return names;
 	}
 
 	private static ProjectPath path(String path) {
