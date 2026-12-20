@@ -853,4 +853,44 @@
 	<string name="share_missing_message">Missing, or cannot be sent:\n\n%s</string>
 	<string name="share_anyway">Share anyway</string>
 	<string name="not_shared">Not shared: %s</string>
+	<string name="community_all">All shaders</string>
+	<string name="community_all_line">Last added first</string>
+	<string name="community_kinds">By kind</string>
+	<string name="community_kinds_line">Wallpapers, touch, sound …</string>
+	<string name="community_popular">Popular</string>
+	<string name="community_popular_line">Most liked first</string>
+	<string name="community_wallpapers">Wallpapers</string>
+	<string name="community_wallpapers_line">Made for the home screen</string>
+	<string name="community_touch">Touch</string>
+	<string name="community_touch_line">Answer your finger</string>
+	<string name="community_tilt">Tilt</string>
+	<string name="community_tilt_line">Follow the phone’s tilt</string>
+	<string name="community_sound">Sound</string>
+	<string name="community_sound_line">Hear the microphone</string>
+	<string name="community_camera">Camera</string>
+	<string name="community_camera_line">Look through the camera</string>
+	<string name="community_clock">Clock</string>
+	<string name="community_clock_line">Know the date and the time</string>
+	<string name="community_phone">Phone</string>
+	<string name="community_phone_line">Read battery, light and more</string>
+	<string name="community_multipass">Multipass</string>
+	<string name="community_multipass_line">Drawn in several passes</string>
+	<string name="community_kind_line">%1$d · %2$s</string>
+	<string name="community_by">by %s</string>
+	<string name="community_not_yet">Shaders from other people cannot be opened yet</string>
+	<string name="community_loading">Loading from %s…</string>
+	<string name="community_not_loaded">Nothing was loaded yet</string>
+	<string name="community_no_connection">No connection</string>
+	<string name="community_status">The site answered %d</string>
+	<string name="community_unreadable">The list cannot be read</string>
+	<string name="community_as_of">%1$s · as of %2$s</string>
+	<string name="community_needs_newer_app">Community needs a newer ShaderEditor</string>
+	<plurals name="community_likes">
+		<item quantity="one">%d like</item>
+		<item quantity="other">%d likes</item>
+	</plurals>
+	<plurals name="community_comments">
+		<item quantity="one">%d comment</item>
+		<item quantity="other">%d comments</item>
+	</plurals>
 </resources>

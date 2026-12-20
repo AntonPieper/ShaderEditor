@@ -54,7 +54,8 @@ public final class Projects {
 		T of(String problem);
 	}
 
-	private static final String EXAMPLES = "examples";
+	/** The folder of the app's assets that holds the examples. */
+	public static final String EXAMPLES = "examples";
 	// The one queue every project of the process works on storage on.
 	private static final Executor QUEUE =
 			Executors.newSingleThreadExecutor();

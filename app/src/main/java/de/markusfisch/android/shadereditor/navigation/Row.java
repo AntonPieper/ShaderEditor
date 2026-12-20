@@ -5,13 +5,21 @@ import java.util.Set;
 /**
  * One entry of a level as its source lists it: a key the source knows
  * it by, what it is, its picture, its name and an optional second
- * line, when it was last changed in milliseconds since the epoch (0
- * when not known), the level a folder leads into, its marks and what
- * its menu offers.
+ * line, who made it, as a line under that, or null, when it was last
+ * changed in milliseconds since the epoch (0 when not known), the level
+ * a folder leads into, its marks and what its menu offers.
  */
 public record Row(String key, Kind kind, Picture picture, String name,
-		String detail, long changed, Level enters, Set<Mark> marks,
+		String detail, String by, long changed, Level enters, Set<Mark> marks,
 		Set<Action> actions) {
+	/** A row that does not say who made it, as a file's. */
+	public Row(String key, Kind kind, Picture picture, String name,
+			String detail, long changed, Level enters, Set<Mark> marks,
+			Set<Action> actions) {
+		this(key, kind, picture, name, detail, null, changed, enters,
+				marks, actions);
+	}
+
 	/** What a row stands for, which decides what a tap does. */
 	public enum Kind {
 		/** Leads into another level. */
@@ -59,9 +67,9 @@ public record Row(String key, Kind kind, Picture picture, String name,
 	 * What stands at the start of a row, as {@link Face} decides it: a
 	 * picture edge to edge; the file itself, an image read small while
 	 * its row is shown and framed on a mat, with its icon until then;
-	 * an empty frame where a shader's picture will be; or an icon
-	 * without a tile. dim says that the row cannot be opened, and
-	 * spoken what the row is, for TalkBack.
+	 * an empty frame where a shader's picture will be, also until one
+	 * that is loaded is there; or an icon without a tile. dim says that
+	 * the row cannot be opened, and spoken what the row is, for TalkBack.
 	 */
 	public record Picture(Icon icon, byte[] png, int resource, boolean own,
 			boolean frame, boolean dim, Spoken spoken) {
@@ -113,6 +121,12 @@ public record Row(String key, Kind kind, Picture picture, String name,
 		public static Picture of(Icon icon) {
 			return new Picture(icon, null, 0, false, false, false,
 					Spoken.NONE);
+		}
+
+		/** A shader's picture that is loaded while its row is shown. */
+		public static Picture loaded() {
+			return new Picture(Icon.FILE, null, 0, true, true, false,
+					Spoken.SHADER);
 		}
 
 		/** A PNG image; a shader without one shows the file icon. */

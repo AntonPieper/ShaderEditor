@@ -105,7 +105,7 @@ final class FolderChooser {
 		refused = view.findViewById(R.id.chooser_refused);
 		newFolder = view.findViewById(R.id.chooser_new_folder);
 		browser = new FolderBrowser(view, holds, listings, handler,
-				storageRoot, libraryRoot, null, null,
+				storageRoot, libraryRoot, null, null, null,
 				new FolderBrowser.Host() {
 					@Override
 					public void onListed(@NonNull NavigationAdapter adapter,

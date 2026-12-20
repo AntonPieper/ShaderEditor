@@ -26,6 +26,21 @@ public class ReadingTest {
 		assertNull(Level.of("examples"));
 		assertEquals(Level.TOP, inner.up().up().up());
 	}
+	@Test
+	public void aListOfCommunityIsInTheExamplesAndHasNoPath() {
+		Level kinds = ROOT.ofCommunity("kinds");
+		Level touch = kinds.enter("touch");
+		assertEquals("kinds/touch", touch.community());
+		assertEquals(ROOT.key(), touch.key());
+		assertNull(touch.path());
+		assertNull(ROOT.enter("kinds").community());
+		assertEquals(kinds, touch.up());
+		assertTrue(touch.isBelow(ROOT));
+		assertEquals(touch, Level.of(touch.name()));
+		assertNull(Level.of("community:" + ROOT.key()));
+		assertNull(Level.of("community:" + ROOT.key() + "//touch"));
+	}
+
 
 	@Test
 	public void aFolderLeadsIntoItsLevelAndAFileIsKnownByItsPath() {

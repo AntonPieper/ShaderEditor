@@ -272,6 +272,7 @@ The file in the editor has the selected background and is announced as selected.
 | **The top**: the app's own storage | "ShaderEditor", no arrow | The root of the app's own storage (`files/user-files/`), listed like any folder: its folders and files, among them **Shaders** and **Examples**; then **Other places**: folders and single files opened from elsewhere, the one opened last first, each with where it is, and the heading only with something under it. 6.2.1 says what is special about the two | New; Open | `r-03`, as it was before |
 | **Shaders** (the library) | "Shaders" | Every shader: thumbnail, name or date, date of last change. Before the migration these are the database shaders, afterwards the files of `ShaderEditor/Shaders`; the list is the same. Section 11 says how it looks once the shaders are files | New | `r-02` |
 | **Examples** | "Examples", lock, "Read-only" | The examples' folder, listed like any folder; its `README.md` gives the four sections of EXAMPLES 2, each example with its line, then Shared files (`lib`, `textures`) and the README. Names with their ending; `Ink`, `Bloom` and `Game of Life` are folders with their pictures | New shader | `r-01` |
+| **All shaders**, **By kind** and the lists behind it (Community) | the name, lock, "Read-only"; "No connection · as of 18 December" while the site cannot be asked | 6.2.2 | New shader | — |
 | **A folder's root** | its name; where it is | Running or Last opened; All files | New | `r-04`, `r-29` |
 | **A folder inside** | the path from the root, last part bold, shortened at the start | the same | New | `r-06`, `r-07` |
 
@@ -298,6 +299,18 @@ Builds before this could open such a folder or file as a project of its own, lis
 - Any other stays under Other places while it has unsaved text, and is not listed once that is saved or discarded. Its session is not deleted. One that was removed from the list with unsaved text opens again, as before, when its folder or file is picked again; once the text is saved or discarded, the next pick opens the folder or file where it is.
 
 When the storage's session cannot be kept, as on a full disk, the top lists none of its files and offers Try again; Shaders, Examples and Other places are listed all the same.
+
+#### 6.2.2 The lists of Community
+
+Where the app may use the network (the debug build only, for now), two folders stand over the Examples: **All shaders**, the one added last first, and **By kind**. This way in is provisional; where Community starts is still to be decided. Without the permission the Examples are listed as before.
+
+They are levels like any other, in the same list with the same rows. What a file's row does not have is a line under the second one, "by anna · 12 likes · 3 comments", with the counts only above 0. The picture is loaded while its row is shown; until then, and when it is no picture, the empty frame stands there. A shader that comes with the app is the example's own row: marked and opened like it, without the network. Any other says "Shaders from other people cannot be opened yet".
+
+- **By kind** lists **Popular**, once something is liked, then the kinds that hold a shader, each with their number and what they do.
+- **Nothing is sent** before one of these levels is gone to: not at the start, not when the drawer opens, and not for a level that was open when the process ended, which shows what is stored.
+- **What is stored shows at once**; then the site is asked, at most every ten minutes. Its answer replaces the list only while nobody scrolled or touched it, and else shows on the next visit.
+- Pages of 50, as the site gives them, by "Show more". The order is the site's, so the level has no order menu.
+- A level that is left cancels what it asked for.
 
 ### 6.3 What a tap, a long press and Back do
 
@@ -341,6 +354,8 @@ With a hardware keyboard: Ctrl+F finds, Ctrl+H replaces, Ctrl+G goes to a name o
 ### 6.5 Every label
 
 Drawer: `ShaderEditor` (the name of the app's storage, not translated) · `Shaders` · `Examples` · `Built in` · `Other places` · `Running` · `Last opened` · `Default shader` · `All files` · `Read-only` · `%d shaders` · `%d items` · `single file` · `Ran here last` · `Show all %d` · `New` · `New shader` · `Open folder` · `Open file` · `Save a copy` · `Go to file` (spoken, and the field's hint) · `Close search` (spoken) · `In %s and its folders` · `Folders` · `Still searching…` · `Stopped searching` · `Up` (spoken) · `In %s` · `%1$d of %2$d`.
+
+Community: `All shaders` · `Last added first` · `By kind` · `Wallpapers, touch, sound …` · `Popular` · `Wallpapers` · `Touch` · `Tilt` · `Sound` · `Camera` · `Clock` · `Phone` · `Multipass`, each with its line · `by %s` · `%d likes` · `%d comments`; its states are in 6.7.
 
 Drawer menu: `Refresh` · `Last changed first` · `By name`.
 
@@ -405,6 +420,10 @@ A folder of `Shaders` is always the library's, however it was reached (`Projects
 | The listing takes long | The header, Running and the bar are there at once. Under All files a spinner; after two seconds "Still reading this folder…" and **Stop**. Stop leaves the level usable with what is known | `r-18` |
 | The listing fails | The reason in one line and **Try again** | — |
 | Access to the folder is lost | "ShaderEditor can no longer open this folder. …" · Choose folder again · Save a copy · Remove from list. Files with unsaved text stay listed and editable | `r-17` |
+| A list of Community is loaded and nothing is stored | A spinner, "Loading from antonpieper.github.io…" | — |
+| It cannot be loaded and nothing is stored | "Nothing was loaded yet", the reason ("No connection", "The site answered 404", "The list cannot be read") · Try again | — |
+| It cannot be loaded and something is stored | The stored list; the reason and its date in the header | — |
+| The site is made for a newer app | "Community needs a newer ShaderEditor" | — |
 | A very large folder | Rows arrive in pages of 200 with "Show more" and "%1$d of %2$d". What Go to file finds comes in the same pages | `r-08`, `r-09` |
 | A file over the editor's limit (16 MB, EDITOR D7) | Dimmed, with its size; needs the size from the listing, not a read | — |
 | No thumbnail | The file icon | — |

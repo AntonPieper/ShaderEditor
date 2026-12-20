@@ -6,6 +6,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Parcelable;
 import android.util.LruCache;
+import android.view.MotionEvent;
 import android.view.View;
 import android.widget.TextView;
 
@@ -15,6 +16,7 @@ import androidx.core.os.BundleCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Executor;
 
@@ -30,6 +32,7 @@ import de.markusfisch.android.shadereditor.navigation.Notice;
 import de.markusfisch.android.shadereditor.navigation.Order;
 import de.markusfisch.android.shadereditor.navigation.Recent;
 import de.markusfisch.android.shadereditor.navigation.Row;
+import de.markusfisch.android.shadereditor.navigation.Source;
 import de.markusfisch.android.shadereditor.navigation.Tap;
 import de.markusfisch.android.shadereditor.project.Library;
 import de.markusfisch.android.shadereditor.project.OpenProject;
@@ -66,6 +69,7 @@ final class FolderBrowser {
 
 	private static final String LEVEL = "level";
 	private static final String SCROLL = "scroll";
+	private static final String PAGES = "pages";
 	private static final long SLIDE_MILLIS = 200;
 
 	private final Context context;
@@ -79,6 +83,12 @@ final class FolderBrowser {
 	private final FolderSource.Opener opener;
 	@Nullable
 	private final FolderSource.Actor actor;
+	// The lists of Community, in the examples, or null without them.
+	@Nullable
+	private final CommunitySource community;
+	// What a list of Community said of itself last, or null.
+	@Nullable
+	private String said;
 	private final Host host;
 	private final Breadcrumbs path;
 	private final View readOnly;
@@ -118,13 +128,15 @@ final class FolderBrowser {
 	 * @param view   holds the path and the lists
 	 * @param opener opens the files of the folders in the editor, or null
 	 * @param actor  does what the menus of the rows offer, or null
+	 * @param community lists the levels of Community, or null
 	 */
 	FolderBrowser(@NonNull View view, @NonNull ProjectHolds holds,
 			@NonNull Executor listings, @NonNull Handler handler,
 			@NonNull StorageRoot storageRoot,
 			@NonNull LibraryRoot libraryRoot,
 			@Nullable FolderSource.Opener opener,
-			@Nullable FolderSource.Actor actor, @NonNull Host host) {
+			@Nullable FolderSource.Actor actor,
+			@Nullable CommunitySource community, @NonNull Host host) {
 		context = view.getContext();
 		this.holds = holds;
 		projects = holds.projects();
@@ -134,6 +146,7 @@ final class FolderBrowser {
 		this.libraryRoot = libraryRoot;
 		this.opener = opener;
 		this.actor = actor;
+		this.community = community;
 		this.host = host;
 		imageFaces = new ImageFaces(context, projects.sessions());
 		path = view.findViewById(R.id.navigation_path);
@@ -145,6 +158,21 @@ final class FolderBrowser {
 		search = view.findViewById(R.id.navigation_search) != null
 				? new GoToFile(view, holds, handler, this)
 				: null;
+		if (community != null) {
+			community.setChanged(this::communityChanged);
+		}
+	}
+
+	private void communityChanged() {
+		if (level.community() == null) {
+			return;
+		}
+		refresh();
+		String state = community.state();
+		if (state != null && !state.equals(said)) {
+			list.announceForAccessibility(state);
+		}
+		said = state;
 	}
 
 	@NonNull
@@ -176,6 +204,9 @@ final class FolderBrowser {
 	void save(@NonNull Bundle state) {
 		state.putString(LEVEL, level.name());
 		state.putParcelable(SCROLL, scroll());
+		if (level.community() != null) {
+			state.putInt(PAGES, community.pages());
+		}
 		if (search != null) {
 			search.save(state);
 		}
@@ -196,6 +227,13 @@ final class FolderBrowser {
 	void restore(@NonNull Bundle state) {
 		Level restored = Level.of(state.getString(LEVEL));
 		// The database's list, which was a level, is none any more.
+		if (restored != null && restored.community() != null) {
+			if (community != null) {
+				community.setPages(state.getInt(PAGES));
+			} else {
+				restored = Level.root(restored.key());
+			}
+		}
 		if (restored != null) {
 			level = restored;
 			pendingScroll = BundleCompat.getParcelable(state, SCROLL,
@@ -319,6 +357,12 @@ final class FolderBrowser {
 		}
 		// What the level left wanted is not read any more.
 		imageFaces.stop();
+		said = null;
+		if (to.community() != null) {
+			community.enter(to);
+		} else if (community != null) {
+			community.leave();
+		}
 		listing = list(to);
 		list.animate().cancel();
 		nextList.animate().cancel();
@@ -366,6 +410,11 @@ final class FolderBrowser {
 	/** The parts of the path to level, which need not be shown. */
 	@NonNull
 	List<Crumb> path(@NonNull Level level) {
+		if (level.community() != null) {
+			List<Crumb> crumbs = new ArrayList<>(path(level.up()));
+			crumbs.add(new Crumb(community.title(level), level));
+			return crumbs;
+		}
 		String key = level.key();
 		return Crumb.path(level, UserFilesProvider.TITLE,
 				key == null || key.equals(projects.storageKey())
@@ -383,6 +432,31 @@ final class FolderBrowser {
 		return known != null
 				? known.name()
 				: projects.isLibrary(key) ? Library.FOLDER : "";
+	}
+
+	/** The source of the level shown, which is not the top. */
+	@NonNull
+	Source at() {
+		Level shown = level;
+		return source(shown, shown.key());
+	}
+
+	@NonNull
+	private Source source(@NonNull Level level, @NonNull String key) {
+		return level.community() != null
+				? community.at(level, () -> source(key).at(Level.root(key)))
+				: source(key).at(level);
+	}
+
+	/** Takes the session of the examples, or null when there is none. */
+	void setExamples(@Nullable String key) {
+		if (community == null) {
+			return;
+		}
+		community.setExamples(key);
+		if (folder != null && folder.key().equals(key)) {
+			folder.setDecoration(community);
+		}
 	}
 
 	/** The source of the folder with key, whose levels are shown now. */
@@ -405,6 +479,8 @@ final class FolderBrowser {
 					? libraryRoot
 					: key.equals(projects.storageKey())
 					? storageRoot
+					: community != null && community.isExamples(key)
+					? community
 					: null);
 		}
 		return folder;
@@ -444,6 +520,9 @@ final class FolderBrowser {
 		if (search != null) {
 			search.destroy();
 		}
+		if (community != null) {
+			community.destroy();
+		}
 		closeFolder();
 		imageFaces.destroy();
 	}
@@ -469,7 +548,7 @@ final class FolderBrowser {
 				: Order.BY_NAME;
 		return level.key() == null
 				? storageRoot.list(order)
-				: source(level.key()).at(level).list(order);
+				: source(level, level.key()).list(order);
 	}
 
 	private void show() {
@@ -508,6 +587,8 @@ final class FolderBrowser {
 							case MORE -> {
 								if (finding) {
 									search.more();
+								} else if (level.community() != null) {
+									community.more();
 								} else if (folder != null) {
 									folder.more(level);
 								}
@@ -548,6 +629,8 @@ final class FolderBrowser {
 							search.widen();
 						} else if (finding) {
 							search.again();
+						} else if (level.community() != null) {
+							community.again();
 						} else if (folder != null &&
 								action == Notice.Action.STOP) {
 							folder.stop(level);
@@ -561,7 +644,44 @@ final class FolderBrowser {
 				});
 		adapter.setImages(images());
 		recyclerView.setAdapter(adapter);
+		if (community != null) {
+			keepStill(recyclerView);
+		}
 		return recyclerView;
+	}
+
+	// A list of Community is not replaced under a finger.
+	private void keepStill(@NonNull RecyclerView shown) {
+		shown.addOnScrollListener(new RecyclerView.OnScrollListener() {
+			@Override
+			public void onScrolled(@NonNull RecyclerView view, int dx,
+					int dy) {
+				if (dy != 0) {
+					touched(view);
+				}
+			}
+		});
+		shown.addOnItemTouchListener(
+				new RecyclerView.SimpleOnItemTouchListener() {
+					@Override
+					public boolean onInterceptTouchEvent(
+							@NonNull RecyclerView view,
+							@NonNull MotionEvent event) {
+						touched(view);
+						return false;
+					}
+				});
+	}
+
+	private void touched(@NonNull RecyclerView view) {
+		if (view == list && level.community() != null) {
+			community.touched();
+		}
+	}
+
+	// Whether the rows are those of a list of Community.
+	private boolean showsCommunity() {
+		return level.community() != null && !finding;
 	}
 
 	// The images rows of the folder shown stand for, read small.
@@ -571,6 +691,9 @@ final class FolderBrowser {
 			@Nullable
 			@Override
 			public Bitmap image(@NonNull Row row) {
+				if (showsCommunity()) {
+					return community.picture(row);
+				}
 				ImageFaces.Small small = small(row);
 				return small != null ? small.bitmap() : null;
 			}
@@ -597,6 +720,10 @@ final class FolderBrowser {
 
 			@Override
 			public void want(@NonNull Row row, @NonNull Runnable ready) {
+				if (showsCommunity()) {
+					community.want(row, ready);
+					return;
+				}
 				String id = imageId(row);
 				Item.Place at = Item.Place.of(level, row.key(), mounts());
 				OpenProject project = finding
@@ -610,6 +737,9 @@ final class FolderBrowser {
 
 			@Override
 			public void unwant(@NonNull Row row) {
+				if (community != null) {
+					community.unwant(row);
+				}
 				String id = imageId(row);
 				if (id != null) {
 					imageFaces.unwant(id);

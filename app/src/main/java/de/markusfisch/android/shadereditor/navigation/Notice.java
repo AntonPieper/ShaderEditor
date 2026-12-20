@@ -32,6 +32,12 @@ public record Notice(Kind kind, String reason, List<Action> actions,
 		LOST_FOLDER,
 		/** The single file opened before cannot be reached anymore. */
 		LOST_FILE,
+		/** A list is loaded; the reason says from where, or null. */
+		LOADING,
+		/** Nothing of a list was loaded yet; the reason says why. */
+		NOT_LOADED,
+		/** The list can only be read by a newer version of the app. */
+		NEEDS_NEWER_APP,
 		/** Folders are still searched. */
 		SEARCHING,
 		/** Searching was stopped. */
@@ -54,7 +60,8 @@ public record Notice(Kind kind, String reason, List<Action> actions,
 	private static List<Action> actions(Kind kind) {
 		return switch (kind) {
 			case READING, SEARCHING -> List.of(Action.STOP);
-			case STOPPED, FAILED, SEARCH_STOPPED -> List.of(Action.TRY_AGAIN);
+			case STOPPED, FAILED, SEARCH_STOPPED, NOT_LOADED ->
+					List.of(Action.TRY_AGAIN);
 			case LOST_FOLDER, LOST_FILE ->
 					List.of(Action.CHOOSE_AGAIN, Action.REMOVE);
 			case NO_SHADERS -> List.of(Action.NEW_SHADER, Action.EXAMPLES);

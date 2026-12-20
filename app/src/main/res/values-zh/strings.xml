@@ -810,4 +810,42 @@
 	<string name="share_missing_message">缺失或无法发送：\n\n%s</string>
 	<string name="share_anyway">仍要分享</string>
 	<string name="not_shared">未分享：%s</string>
+	<string name="community_all">所有着色器</string>
+	<string name="community_all_line">最新添加的在前</string>
+	<string name="community_kinds">按类型</string>
+	<string name="community_kinds_line">壁纸、触摸、声音……</string>
+	<string name="community_popular">热门</string>
+	<string name="community_popular_line">最受喜欢的在前</string>
+	<string name="community_wallpapers">壁纸</string>
+	<string name="community_wallpapers_line">为主屏幕而作</string>
+	<string name="community_touch">触摸</string>
+	<string name="community_touch_line">回应你的手指</string>
+	<string name="community_tilt">倾斜</string>
+	<string name="community_tilt_line">跟随手机的倾斜</string>
+	<string name="community_sound">声音</string>
+	<string name="community_sound_line">聆听麦克风</string>
+	<string name="community_camera">相机</string>
+	<string name="community_camera_line">透过相机观看</string>
+	<string name="community_clock">时钟</string>
+	<string name="community_clock_line">知道日期和时间</string>
+	<string name="community_phone">手机</string>
+	<string name="community_phone_line">读取电量、光线等</string>
+	<string name="community_multipass">多通道</string>
+	<string name="community_multipass_line">分多个通道绘制</string>
+	<string name="community_kind_line">%1$d · %2$s</string>
+	<string name="community_by">作者：%s</string>
+	<string name="community_not_yet">暂时无法打开其他人的着色器</string>
+	<string name="community_loading">正在从 %s 加载…</string>
+	<string name="community_not_loaded">尚未加载任何内容</string>
+	<string name="community_no_connection">无网络连接</string>
+	<string name="community_status">网站返回 %d</string>
+	<string name="community_unreadable">无法读取列表</string>
+	<string name="community_as_of">%1$s · 截至%2$s</string>
+	<string name="community_needs_newer_app">Community 需要更新版本的 ShaderEditor</string>
+	<plurals name="community_likes">
+		<item quantity="other">%d 个赞</item>
+	</plurals>
+	<plurals name="community_comments">
+		<item quantity="other">%d 条评论</item>
+	</plurals>
 </resources>

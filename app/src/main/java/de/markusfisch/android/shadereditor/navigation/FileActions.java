@@ -101,7 +101,7 @@ public final class FileActions {
 				actions.addAll(row.actions());
 				item = new Item(null, new Row(row.key(), row.kind(),
 						row.picture(), row.name(), row.detail(),
-						row.changed(), row.enters(), row.marks(), actions),
+						row.by(), row.changed(), row.enters(), row.marks(), actions),
 						item.selected(), item.marks(), item.tap());
 			}
 			offered.add(item);

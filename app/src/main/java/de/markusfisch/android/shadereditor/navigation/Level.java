@@ -13,6 +13,7 @@ public record Level(String name, Level up) {
 	public static final Level TOP = new Level("folders", null);
 
 	private static final String FOLDER = "folder:";
+	private static final String COMMUNITY = "community:";
 
 	/** The root of a folder opened before, known to its source by key. */
 	public static Level root(String key) {
@@ -27,7 +28,10 @@ public record Level(String name, Level up) {
 		if (TOP.name.equals(name)) {
 			return TOP;
 		}
-		if (name == null || !name.startsWith(FOLDER)) {
+		if (name != null && name.startsWith(COMMUNITY)) {
+			return ofCommunity(name.substring(COMMUNITY.length())
+					.split("/", -1));
+		} else if (name == null || !name.startsWith(FOLDER)) {
 			return null;
 		}
 		String[] parts = name.substring(FOLDER.length()).split("/", -1);
@@ -51,6 +55,31 @@ public record Level(String name, Level up) {
 				: of(FOLDER + key + "/" + path);
 	}
 
+	private static Level ofCommunity(String[] parts) {
+		for (String part : parts) {
+			if (part.isEmpty()) {
+				return null;
+			}
+		}
+		if (parts.length < 2) {
+			return null;
+		}
+		Level level = root(parts[0]).ofCommunity(parts[1]);
+		for (int i = 2; i < parts.length; ++i) {
+			level = level.enter(parts[i]);
+		}
+		return level;
+	}
+
+	/**
+	 * A list of Community that this root of the examples leads into,
+	 * such as "all"; {@link #enter} goes deeper. It lists no folder, but
+	 * it is in the examples: {@link #key()} is theirs.
+	 */
+	public Level ofCommunity(String list) {
+		return new Level(COMMUNITY + key() + "/" + list, this);
+	}
+
 	/** The folder child in this folder. */
 	public Level enter(String child) {
 		return new Level(name + "/" + child, this);
@@ -61,12 +90,25 @@ public record Level(String name, Level up) {
 	 * when it is in none.
 	 */
 	public String key() {
-		if (!name.startsWith(FOLDER)) {
+		String prefix = name.startsWith(FOLDER)
+				? FOLDER
+				: name.startsWith(COMMUNITY) ? COMMUNITY : null;
+		if (prefix == null) {
 			return null;
 		}
 		int slash = name.indexOf('/');
-		return name.substring(FOLDER.length(),
+		return name.substring(prefix.length(),
 				slash < 0 ? name.length() : slash);
+	}
+
+	/**
+	 * The list of Community this level is, such as "kinds/touch", or
+	 * null for every other level.
+	 */
+	public String community() {
+		return name.startsWith(COMMUNITY)
+				? name.substring(name.indexOf('/') + 1)
+				: null;
 	}
 
 	/**

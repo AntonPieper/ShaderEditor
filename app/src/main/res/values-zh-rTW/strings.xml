@@ -810,4 +810,42 @@
 	<string name="share_missing_message">缺少或無法傳送：\n\n%s</string>
 	<string name="share_anyway">仍要分享</string>
 	<string name="not_shared">未分享：%s</string>
+	<string name="community_all">所有著色器</string>
+	<string name="community_all_line">最新加入的在前</string>
+	<string name="community_kinds">依類型</string>
+	<string name="community_kinds_line">桌布、觸控、聲音……</string>
+	<string name="community_popular">熱門</string>
+	<string name="community_popular_line">最受喜愛的在前</string>
+	<string name="community_wallpapers">桌布</string>
+	<string name="community_wallpapers_line">為主畫面而作</string>
+	<string name="community_touch">觸控</string>
+	<string name="community_touch_line">回應你的手指</string>
+	<string name="community_tilt">傾斜</string>
+	<string name="community_tilt_line">跟隨手機的傾斜</string>
+	<string name="community_sound">聲音</string>
+	<string name="community_sound_line">聆聽麥克風</string>
+	<string name="community_camera">相機</string>
+	<string name="community_camera_line">透過相機觀看</string>
+	<string name="community_clock">時鐘</string>
+	<string name="community_clock_line">知道日期和時間</string>
+	<string name="community_phone">手機</string>
+	<string name="community_phone_line">讀取電量、光線等</string>
+	<string name="community_multipass">多通道</string>
+	<string name="community_multipass_line">分多個通道繪製</string>
+	<string name="community_kind_line">%1$d · %2$s</string>
+	<string name="community_by">作者：%s</string>
+	<string name="community_not_yet">目前還無法開啟其他人的著色器</string>
+	<string name="community_loading">正在從 %s 載入…</string>
+	<string name="community_not_loaded">尚未載入任何內容</string>
+	<string name="community_no_connection">沒有網路連線</string>
+	<string name="community_status">網站回應 %d</string>
+	<string name="community_unreadable">無法讀取清單</string>
+	<string name="community_as_of">%1$s · 截至%2$s</string>
+	<string name="community_needs_newer_app">Community 需要更新版本的 ShaderEditor</string>
+	<plurals name="community_likes">
+		<item quantity="other">%d 個讚</item>
+	</plurals>
+	<plurals name="community_comments">
+		<item quantity="other">%d 則留言</item>
+	</plurals>
 </resources>

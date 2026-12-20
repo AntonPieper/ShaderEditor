@@ -1,8 +1,10 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.content.res.Resources;
 import android.graphics.Color;
@@ -29,6 +31,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.PopupMenu;
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.util.Consumer;
 import androidx.core.util.Supplier;
@@ -40,6 +43,7 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.GravityCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
+import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -162,6 +166,9 @@ public class NavigationDrawer implements ShaderList {
 	private final Handler handler = new Handler(Looper.getMainLooper());
 	// What the library's root lists besides its files.
 	private final LibraryRoot libraryRoot;
+	// The lists of Community, or null where nothing may be loaded.
+	@Nullable
+	private final CommunitySource community;
 
 	// The file in the editor, the file that runs and the files it uses.
 	private Item.Place open;
@@ -217,11 +224,18 @@ public class NavigationDrawer implements ShaderList {
 		libraryRoot = new LibraryRoot(activity, executor, handler,
 				this::refreshLibraryRoot);
 		storageRoot = new StorageRoot(activity);
+		community = ContextCompat.checkSelfPermission(activity,
+				Manifest.permission.INTERNET) ==
+				PackageManager.PERMISSION_GRANTED
+				? new CommunitySource(activity,
+						new ViewModelProvider(activity)
+								.get(CommunityHold.class), this::tell)
+				: null;
 		this.holds = holds;
 		projects = holds.projects();
 		openStorage();
 		projects.examples(activity.getString(R.string.load_sample), key -> {
-			examplesKey = key;
+			setExamples(key);
 			examplesFailed = key == null
 					? activity.getString(R.string.nav_examples_failed)
 					: null;
@@ -367,7 +381,7 @@ public class NavigationDrawer implements ShaderList {
 				});
 		browser = new FolderBrowser(drawer, holds, listings, handler,
 				storageRoot, libraryRoot, opener(), folderActions::act,
-				browserHost());
+				community, browserHost());
 		newButton.setOnClickListener(v -> {
 			if (browser.listing().bar() == Listing.Bar.OPEN_FOLDER) {
 				pick(true);
@@ -488,6 +502,11 @@ public class NavigationDrawer implements ShaderList {
 		if (state != null && state.getBundle(NEW) != null) {
 			restoreNew(state);
 		}
+	}
+
+	private void setExamples(@Nullable String key) {
+		examplesKey = key;
+		browser.setExamples(key);
 	}
 
 	/** Opens the drawer on the examples' folder. */
@@ -747,8 +766,9 @@ public class NavigationDrawer implements ShaderList {
 				showHeader(listing);
 				List<Item> items = Item.of(listing, level, browser.mounts(),
 						open, running, used);
-				// What Go to file finds has no menu.
-				adapter.setItems(level.key() == null || isSearching()
+				// What Go to file finds has no menu, nor has Community.
+				adapter.setItems(level.key() == null || isSearching() ||
+						level.community() != null
 						? items
 						: FileActions.inserting(items,
 								host.edited(level.key())), true,
@@ -1169,8 +1189,7 @@ public class NavigationDrawer implements ShaderList {
 
 	@NonNull
 	private Source source() {
-		Level level = browser.level();
-		return browser.source(level.key()).at(level);
+		return browser.at();
 	}
 
 	private void tap(@NonNull Item item) {

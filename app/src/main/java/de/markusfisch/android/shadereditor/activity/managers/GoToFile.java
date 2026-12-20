@@ -311,7 +311,9 @@ final class GoToFile {
 	}
 
 	private void begin() {
-		Level level = wide ? Level.root(browser.level().key())
+		// A list of Community is in the examples: they are searched.
+		Level level = wide || browser.level().community() != null
+				? Level.root(browser.level().key())
 				: browser.level();
 		List<Crumb> path = browser.path(level);
 		walk = new Walk(new Finding(new Finding.Words(

@@ -141,6 +141,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		boolean stays = this.notice != null && notice != null &&
 				!notice.equals(this.notice) && items.equals(this.items);
 		boolean ended = stays && (this.notice.kind() == Notice.Kind.READING ||
+				this.notice.kind() == Notice.Kind.LOADING ||
 				notice.kind() == Notice.Kind.SEARCH_STOPPED);
 		this.items = items;
 		this.notice = notice;
@@ -308,15 +309,21 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		}
 
 		private void say() {
-			itemView.announceForAccessibility(reason.length() > 0
+			boolean hasTitle = title.getVisibility() == View.VISIBLE;
+			itemView.announceForAccessibility(!hasTitle
+					? reason.getText()
+					: reason.length() > 0
 					? title.getText() + ", " + reason.getText()
 					: title.getText());
 		}
 
 		private void bind(@NonNull Notice notice) {
 			Notice.Kind kind = notice.kind();
-			boolean reading = kind == Notice.Kind.READING;
-			progress.setVisibility(reading || kind == Notice.Kind.SEARCHING
+			// Without words yet: only for a moment, while a store is read.
+			boolean reading = kind == Notice.Kind.READING ||
+					kind == Notice.Kind.LOADING && notice.reason() == null;
+			progress.setVisibility(reading || kind == Notice.Kind.LOADING ||
+					kind == Notice.Kind.SEARCHING
 					? View.VISIBLE
 					: View.GONE);
 			// The spinner has no text to read.
@@ -330,6 +337,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				case FAILED -> R.string.nav_cannot_read;
 				case LOST_FOLDER -> R.string.nav_lost_folder;
 				case LOST_FILE -> R.string.nav_lost_file;
+				case NOT_LOADED -> R.string.community_not_loaded;
+				case NEEDS_NEWER_APP -> R.string.community_needs_newer_app;
 				case SEARCHING -> R.string.nav_searching;
 				case SEARCH_STOPPED -> R.string.nav_search_stopped;
 				default -> 0;
@@ -380,6 +389,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		private final ImageView picture;
 		private final FileNameView name;
 		private final TextView detail;
+		private final TextView by;
 		private final View unsaved;
 		private final View outside;
 		private final View wallpaper;
@@ -394,6 +404,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			picture.setClipToOutline(true);
 			name = view.findViewById(R.id.navigation_name);
 			detail = view.findViewById(R.id.navigation_detail);
+			by = view.findViewById(R.id.navigation_by);
 			unsaved = view.findViewById(R.id.navigation_unsaved);
 			outside = view.findViewById(R.id.navigation_outside);
 			wallpaper = view.findViewById(R.id.navigation_wallpaper);
@@ -419,8 +430,9 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			Row.Picture face = row.picture();
 			boolean tile = face.png() != null || face.resource() != 0 ||
 					face.own() || face.frame();
+			boolean oneLine = row.detail() == null && row.by() == null;
 			itemView.setMinimumHeight(itemView.getResources()
-					.getDimensionPixelSize(row.detail() == null && !tile
+					.getDimensionPixelSize(oneLine && !tile
 							? R.dimen.se_row_height
 							: R.dimen.se_row_height_two_line));
 			bindPicture(item, row.picture());
@@ -431,10 +443,10 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			// Beside the name when there is a second line, else centred.
 			LinearLayout.LayoutParams place =
 					(LinearLayout.LayoutParams) picture.getLayoutParams();
-			place.gravity = row.detail() == null
+			place.gravity = oneLine
 					? Gravity.CENTER_VERTICAL
 					: Gravity.TOP;
-			place.topMargin = row.detail() == null
+			place.topMargin = oneLine
 					? 0
 					: itemView.getResources().getDimensionPixelSize(
 							R.dimen.se_row_padding_vertical);
@@ -459,6 +471,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			detail.setMaxLines(at > -1 ? Integer.MAX_VALUE : 2);
 			detail.setText(at > -1 ? marked(line, at) : line);
 			detail.setVisibility(line == null ? View.GONE : View.VISIBLE);
+			by.setText(row.by());
+			by.setVisibility(row.by() == null ? View.GONE : View.VISIBLE);
 			// What cannot be opened is dimmed, its picture and marks too.
 			ViewGroup parts = (ViewGroup) itemView;
 			for (int i = 0; i < parts.getChildCount(); ++i) {
@@ -508,7 +522,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					? View.IMPORTANT_FOR_ACCESSIBILITY_YES
 					: View.IMPORTANT_FOR_ACCESSIBILITY_NO);
 			this.picture.setContentDescription(spoken);
-			if (picture.frame()) {
+			if (picture.frame() && bitmap == null) {
 				// The empty place of a shader's picture: nothing in it.
 				this.picture.setBackgroundResource(
 						R.drawable.picture_empty_frame);

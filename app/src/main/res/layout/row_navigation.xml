@@ -45,6 +45,17 @@
 			android:maxLines="2"
 			android:textAppearance="?attr/textAppearanceBodyMedium"
 			android:textColor="@color/navigation_row_mark" />
+
+		<!-- Who made it, of what is not the user's -->
+		<TextView
+			android:id="@+id/navigation_by"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:ellipsize="end"
+			android:maxLines="2"
+			android:textAppearance="?attr/textAppearanceBodySmall"
+			android:textColor="@color/navigation_row_mark"
+			android:visibility="gone" />
 	</LinearLayout>
 
 	<!-- A dot in the name's own colour -->
