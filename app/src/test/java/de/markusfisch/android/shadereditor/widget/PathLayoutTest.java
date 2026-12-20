@@ -2,6 +2,8 @@ package de.markusfisch.android.shadereditor.widget;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -90,5 +92,24 @@ public class PathLayoutTest {
 		assertArrayEquals(new int[]{6, 0}, PathLayout.edges(0, 2, 6));
 		assertArrayEquals(new int[]{0, 0}, PathLayout.edges(1, 2, 6));
 		assertArrayEquals(new int[]{0, 6}, PathLayout.edges(2, 2, 6));
+	}
+
+	@Test
+	public void theFieldIsWholeWhereThePathGivesWay() {
+		// Landscape, 411 dp, the keyboard up: what is left of the height
+		// is 160 dp less the status bar, a header of 56 dp, a row of 48
+		// and the bar of 60 do not fit.
+		assertFalse(PathLayout.pathFits(136, 56, 48, 60));
+		// Portrait with the keyboard: they do.
+		assertTrue(PathLayout.pathFits(476, 92, 48, 60));
+		// Just enough.
+		assertTrue(PathLayout.pathFits(164, 56, 48, 60));
+		assertFalse(PathLayout.pathFits(163, 56, 48, 60));
+	}
+
+	@Test
+	public void aTallerPathGivesWayEarlier() {
+		assertTrue(PathLayout.pathFits(250, 92, 48, 60));
+		assertFalse(PathLayout.pathFits(250, 150, 48, 60));
 	}
 }

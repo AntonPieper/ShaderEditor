@@ -1,7 +1,7 @@
 package de.markusfisch.android.shadereditor.widget;
 
 /** What {@link FlowLayout} and {@link Breadcrumbs} decide, in pixels. */
-final class PathLayout {
+public final class PathLayout {
 	private PathLayout() {
 	}
 
@@ -10,7 +10,7 @@ final class PathLayout {
 	 * after the one that does not fit; a child is never split from its
 	 * own end, and a line holds at least one.
 	 */
-	static int[] lines(int[] widths, int room) {
+	public static int[] lines(int[] widths, int room) {
 		int[] lines = new int[widths.length];
 		int line = 0;
 		int x = 0;
@@ -30,7 +30,7 @@ final class PathLayout {
 	 * under it and the bar would then keep less than reserve, and never
 	 * less than one line. Beyond it the path scrolls.
 	 */
-	static int maxHeight(int available, int reserve, int line) {
+	public static int maxHeight(int available, int reserve, int line) {
 		return Math.max(line, Math.min(available / 2, available - reserve));
 	}
 
@@ -39,7 +39,18 @@ final class PathLayout {
 	 * below: the first line takes edge above, the last below, so that
 	 * the room of the header's padding is part of their tap targets.
 	 */
-	static int[] edges(int line, int last, int edge) {
+	public static int[] edges(int line, int last, int edge) {
 		return new int[]{line == 0 ? edge : 0, line == last ? edge : 0};
+	}
+
+	/**
+	 * Whether the path may stay above the field while a file is searched
+	 * for: it, the line under the list's first row, and the bar with the
+	 * field have to fit in what is left of the height, the keyboard
+	 * taken off. If not, the path gives way; the line "In ... and its
+	 * folders" says where is searched.
+	 */
+	public static boolean pathFits(int available, int header, int row, int bar) {
+		return header + row + bar <= available;
 	}
 }

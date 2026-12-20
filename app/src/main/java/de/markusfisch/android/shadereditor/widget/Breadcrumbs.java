@@ -25,6 +25,7 @@ import java.util.List;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.navigation.Crumb;
 import de.markusfisch.android.shadereditor.navigation.Level;
+import de.markusfisch.android.shadereditor.navigation.PathText;
 
 /**
  * The path to the level shown, whole, from the top: one part per level,
@@ -51,9 +52,6 @@ public class Breadcrumbs extends ScrollView {
 					info.setClassName(Button.class.getName());
 				}
 			};
-
-	// A space that does not break, so that the slash stays with its name.
-	private static final String SEPARATOR = "\u00a0/";
 
 	private final FlowLayout row;
 	private List<Crumb> shown = List.of();
@@ -94,12 +92,13 @@ public class Breadcrumbs extends ScrollView {
 					? R.layout.navigation_crumb_shown
 					: R.layout.navigation_crumb, row, false);
 			if (last) {
-				part.setText(crumb.name());
+				part.setText(PathText.part(crumb.name(), false));
 			} else {
 				SpannableString text = new SpannableString(
-						crumb.name() + SEPARATOR);
+						PathText.part(crumb.name(), true));
 				text.setSpan(new ForegroundColorSpan(dim),
-						crumb.name().length(), text.length(),
+						PathText.separatorAt(crumb.name().length()),
+						text.length() - 1,
 						Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
 				part.setText(text);
 			}
