@@ -8,7 +8,6 @@ import android.os.Looper;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
@@ -29,11 +28,12 @@ import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 
 /**
  * What the pages of Add uniform/texture that list files of the folder
- * share: the file edited, and the files beside and below it, the
- * nearest first, found with a bound, off the main thread. What is
- * known of a file is read only when its row is on screen, on {@link
- * #reader}. Created in a view, closed with it; every callback is on
- * the main thread and only while it is open.
+ * share: the file edited, and the files beside and below it, then
+ * beside and below its folder's parent and so on to the root, each
+ * once, found with a bound, off the main thread. What is known of a
+ * file is read only when its row is on screen, on {@link #reader}.
+ * Created in a view, closed with it; every callback is on the main
+ * thread and only while it is open.
  */
 final class FolderInputs {
 	/** As Go to file: more names fill a small heap. */
@@ -83,12 +83,11 @@ final class FolderInputs {
 	}
 
 	/**
-	 * Load the file edited and walk its folder, then shared, a folder
-	 * the page lists wherever the file lies; choose picks, off the main
-	 * thread, which files of a folder's listing the page lists.
+	 * Load the file edited and walk the rings of its folder outward to
+	 * the root; choose picks, off the main thread, which files of a
+	 * folder's listing the page lists.
 	 */
-	void open(@NonNull Choose choose, @Nullable ProjectPath shared,
-			@NonNull Listener listener) {
+	void open(@NonNull Choose choose, @NonNull Listener listener) {
 		ExecutorService walk = this.walk;
 		// The screen below has it open, and closes it.
 		projects.look(key, opened -> {
@@ -96,7 +95,7 @@ final class FolderInputs {
 			if (found != null && !walk.isShutdown()) {
 				found.load(edited, ProjectStore.UNKNOWN, problem -> {
 					if (!walk.isShutdown()) {
-						list(found, choose, shared, listener);
+						list(found, choose, listener);
 					}
 				});
 			} else if (!walk.isShutdown()) {
@@ -107,7 +106,6 @@ final class FolderInputs {
 
 	private void list(@NonNull OpenProject project,
 			@NonNull Choose choose,
-			@Nullable ProjectPath shared,
 			@NonNull Listener listener) {
 		Document document = project.document(edited);
 		if (document == null) {
@@ -138,27 +136,13 @@ final class FolderInputs {
 		walk.execute(() -> {
 			int[] read = {0};
 			boolean[] unread = {false};
-			project.walk(folder, listed -> {
+			project.walkOutward(folder, listed -> {
 				List<ProjectPath> files = choose.from(listed.items());
 				post(walk, () -> listener.onFound(files));
 				unread[0] |= listed.problem() != null;
 				read[0] += listed.items().size();
 				return read[0] < MOST && !walk.isShutdown();
 			});
-			if (shared != null && folder != null && !walk.isShutdown()) {
-				// Often it is not there, which is no problem to tell.
-				project.walk(shared, listed -> {
-					List<ProjectPath> files = new ArrayList<>();
-					for (ProjectPath file : choose.from(listed.items())) {
-						if (!file.toString().startsWith(folder + "/")) {
-							files.add(file);
-						}
-					}
-					post(walk, () -> listener.onFound(files));
-					read[0] += listed.items().size();
-					return read[0] < MOST && !walk.isShutdown();
-				});
-			}
 			post(walk, () -> listener.onNone(unread[0]
 					? context.getString(R.string.inputs_unread)
 					: context.getString(R.string.inputs_none, in)));

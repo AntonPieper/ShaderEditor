@@ -38,9 +38,9 @@ import de.markusfisch.android.shadereditor.project.Previews;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 
 /**
- * The shaders beside and below the file edited, which it can read as a
- * texture, as the drawer shows files. The names come from the listing;
- * a file is read only while its row is on screen.
+ * The shaders of the folder, the nearest first, which the file edited
+ * can read as a texture, as the drawer shows files. The names come
+ * from the listing; a file is read only while its row is on screen.
  */
 public class UniformShaderPageFragment extends AddUniformPageFragment
 		implements NavigationAdapter.Listener {
@@ -98,7 +98,7 @@ public class UniformShaderPageFragment extends AddUniformPageFragment
 
 		folder = new FolderInputs(requireContext(),
 				requireActivity().getIntent());
-		folder.open(ShaderInputs::among, null,
+		folder.open(ShaderInputs::among,
 				new FolderInputs.Listener() {
 					@Override
 					public void onFound(@NonNull List<ProjectPath> files) {
