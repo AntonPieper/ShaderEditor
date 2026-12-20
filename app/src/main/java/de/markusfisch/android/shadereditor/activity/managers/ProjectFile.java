@@ -159,6 +159,12 @@ public final class ProjectFile implements OpenItem {
 	public String getSubtitle() {
 		// "▶ file" only while that file is drawn: chosen is not running.
 		ProjectPath running = drawing ? project.running() : null;
+		// What comes with the app is an example, as a shader of Explore
+		// says under its name; the path stands on top of the drawer.
+		if (project.fromElsewhere() &&
+				(running == null || running.equals(path))) {
+			return context.getString(R.string.nav_example);
+		}
 		return FileLine.of(folder, path.toString(),
 				running != null ? running.toString() : null, library);
 	}

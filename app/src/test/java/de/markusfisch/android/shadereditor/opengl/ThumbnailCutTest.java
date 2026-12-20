@@ -1,0 +1,62 @@
+package de.markusfisch.android.shadereditor.opengl;
+
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+
+import org.junit.Test;
+
+public class ThumbnailCutTest {
+	private static final float D = 1e-6f;
+
+	// What the cut shows, in pixels of the source, has the picture's 4:5
+	// whatever the source is: never squeezed, never outside it.
+	private static void assertCut(int width, int height, float x, float y,
+			float w, float h) {
+		float[] cut = ThumbnailCut.of(width, height);
+		assertEquals(x, cut[0], D);
+		assertEquals(y, cut[1], D);
+		assertEquals(w, cut[2], D);
+		assertEquals(h, cut[3], D);
+		assertEquals(0.8f, cut[2] * width / (cut[3] * height), 1e-4f);
+	}
+
+	@Test
+	public void anUprightPhoneShowsTheMiddleOfItsHeight() {
+		// 1080 x 2400: all the width, 1350 of the height.
+		assertCut(1080, 2400, 0f, 525f / 2400f, 1f, 1350f / 2400f);
+	}
+
+	@Test
+	public void aLandscapePhoneShowsTheMiddleOfItsWidth() {
+		// 2400 x 1080: all the height, 864 of the width.
+		assertCut(2400, 1080, (1f - 864f / 2400f) / 2f, 0f, 864f / 2400f, 1f);
+	}
+
+	@Test
+	public void aSquareLosesAFifthOfItsWidth() {
+		assertCut(500, 500, 0.1f, 0f, 0.8f, 1f);
+	}
+
+	@Test
+	public void aPictureOfTheShapeIsShownWhole() {
+		assertCut(288, 360, 0f, 0f, 1f, 1f);
+	}
+
+	@Test
+	public void aSourceSmallerThanThePictureIsCutTheSameAndEnlarged() {
+		assertCut(40, 100, 0f, 0.25f, 1f, 0.5f);
+		assertCut(10, 10, 0.1f, 0f, 0.8f, 1f);
+	}
+
+	@Test
+	public void aSourceWithoutSizeIsShownWhole() {
+		assertArrayEquals(new float[]{0f, 0f, 1f, 1f},
+				ThumbnailCut.of(0, 0), 0f);
+	}
+
+	@Test
+	public void thePictureIs288By360() {
+		assertEquals(288, ThumbnailCut.WIDTH);
+		assertEquals(360, ThumbnailCut.HEIGHT);
+	}
+}

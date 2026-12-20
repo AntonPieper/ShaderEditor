@@ -53,7 +53,7 @@ final class ExamplePictures {
 			@NonNull Runnable kept) {
 		Context app = context.getApplicationContext();
 		Handler main = new Handler(Looper.getMainLooper());
-		projects.examples(app.getString(R.string.load_sample), key -> {
+		projects.examples(app.getString(R.string.nav_explore), key -> {
 			if (key == null || key.equals(filled)) {
 				return;
 			}

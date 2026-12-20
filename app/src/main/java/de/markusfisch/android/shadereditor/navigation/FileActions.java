@@ -99,10 +99,9 @@ public final class FileActions {
 					!taken.contains(ProjectPath.parse(row.key()).value())) {
 				Set<Row.Action> actions = EnumSet.of(Row.Action.INSERT);
 				actions.addAll(row.actions());
-				item = new Item(null, new Row(row.key(), row.kind(),
+				item = item.with(new Row(row.key(), row.kind(),
 						row.picture(), row.name(), row.detail(),
-						row.changed(), row.enters(), row.marks(), actions),
-						item.selected(), item.marks(), item.tap());
+						row.changed(), row.enters(), row.marks(), actions));
 			}
 			offered.add(item);
 		}

@@ -116,6 +116,19 @@ public class ShaderEngineTest {
 		assertEquals(List.of("on", "off", "on", "off"), sensors);
 	}
 
+	@Test
+	public void theSensorsRestWhileThePictureStands() {
+		run(GRAVITY);
+		engine.setStands(true);
+		engine.drawFrame();
+		assertEquals(List.of("on", "off"), sensors);
+		engine.drawFrame();
+		assertEquals(List.of("on", "off"), sensors);
+		engine.setStands(false);
+		engine.drawFrame();
+		assertEquals(List.of("on", "off", "on"), sensors);
+	}
+
 	private void run(@NonNull String text) {
 		engine.setPlan(prepare("main.frag", text), 1f, "main.frag", null);
 		engine.drawFrame();
@@ -173,7 +186,7 @@ public class ShaderEngineTest {
 			return new SensorRegistry() {
 				@Override
 				public boolean register(@NonNull SensorEventListener listener,
-						int sensorType) {
+						int sensorType, int period) {
 					return sensorType == Sensor.TYPE_GRAVITY && sensors.add("on");
 				}
 
