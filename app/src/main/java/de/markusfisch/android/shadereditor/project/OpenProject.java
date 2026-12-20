@@ -2085,49 +2085,50 @@ public final class OpenProject {
 		ProjectPath entry = running;
 		folderTexts(wanted, folder -> worker.execute(() -> {
 			Readers told = readers(folder, path, entry);
-			main.execute(() -> done.done(told));
+			if (wanted.wanted()) {
+				main.execute(() -> done.done(told));
+			}
 		}));
 	}
 
 	private static Readers readers(FolderTexts folder, ProjectPath path,
 			ProjectPath entry) {
 		Journal.Move at = new Journal.Move(path, null);
-		List<Reader> readers = new ArrayList<>();
-		Set<ProjectPath> direct = new HashSet<>();
+		Set<ProjectPath> direct = new LinkedHashSet<>();
 		for (ProjectPath file : folder.texts().keySet()) {
-			for (EditorLanguage.Named named : at.touches(file) ? List
-					.<EditorLanguage.Named>of() : EditorLanguage.namedAt(
-					ShaderLanguage.of(file.toString()), file,
-					folder.texts().get(file))) {
-				if (at.touches(named.path())) {
-					readers.add(new Reader(file, named.line()));
+			for (ProjectPath named : folder.names().get(file)) {
+				if (at.touches(named) && !at.touches(file)) {
 					direct.add(file);
 					break;
 				}
 			}
 		}
-		// The shaders that read it, through includes too, else the file
-		// that no shader includes.
+		List<Reader> readers = new ArrayList<>();
+		for (ProjectPath file : direct) {
+			for (EditorLanguage.Named named : EditorLanguage.namedAt(
+					ShaderLanguage.of(file.toString()), file,
+					folder.texts().get(file))) {
+				if (at.touches(named.path())) {
+					readers.add(new Reader(file, named.line()));
+					break;
+				}
+			}
+		}
+		// The shaders that read it, through includes too, else the files
+		// that read it.
 		Set<ProjectPath> users = new LinkedHashSet<>();
 		for (Map.Entry<ProjectPath, Text> text : folder.texts().entrySet()) {
 			ProjectPath file = text.getKey();
-			if (!at.touches(file) && EditorLanguage.runnable(ShaderLanguage
-					.of(file.toString()), text.getValue()) &&
-					reaches(folder.names(), file, direct)) {
+			if (!at.touches(file) && reaches(folder.names(), file, direct) &&
+					EditorLanguage.runnable(ShaderLanguage.of(file.toString()),
+							text.getValue())) {
 				users.add(file);
 			}
 		}
-		for (ProjectPath reader : direct) {
-			boolean included = false;
-			for (ProjectPath user : users) {
-				included |= reaches(folder.names(), user, Set.of(reader));
-			}
-			if (!included) {
-				users.add(reader);
-			}
+		if (users.isEmpty()) {
+			users.addAll(direct);
 		}
 		List<ProjectPath> told = new ArrayList<>(users);
-		Collections.sort(told, (a, b) -> a.toString().compareTo(b.toString()));
 		if (told.remove(entry)) {
 			told.add(0, entry);
 		}

@@ -149,8 +149,9 @@ public class OpenProjectTest {
 		OpenProject.Readers read = await(done -> project.readers(
 				path("textures/noise.png"), () -> true, done));
 
-		assertEquals(List.of(path("main.frag"), path("lib/lonely.glsl"),
-				path("other.frag"), path("photo.frag")), read.users());
+		// The include no shader includes is a reader, not a shader that runs.
+		assertEquals(List.of(path("main.frag"), path("other.frag"),
+				path("photo.frag")), read.users());
 		assertEquals(List.of(new OpenProject.Reader(path("lib/lonely.glsl"), 2),
 				new OpenProject.Reader(path("lib/tex.glsl"), 2),
 				new OpenProject.Reader(path("main.frag"),
@@ -188,11 +189,26 @@ public class OpenProjectTest {
 		OpenProject.Readers sky = await(done -> project.readers(
 				path("textures"), () -> true, done));
 
-		assertEquals(List.of(path("lib/tex.glsl"), path("sky.frag")),
-				sky.users());
+		assertEquals(List.of(path("sky.frag")), sky.users());
 		assertEquals(List.of(path("lib/tex.glsl"), path("sky.frag")),
 				List.of(sky.readers().get(0).file(),
 						sky.readers().get(1).file()));
+	}
+
+	// A reading that is no longer wanted tells nothing, however far it got.
+	@Test
+	public void aReadingNoLongerWantedTellsNothing() throws IOException {
+		write("main.frag", SHADER);
+		write("a.png", "png");
+		OpenProject project = open();
+		boolean[] wanted = {true};
+		Object[] told = {null};
+
+		project.readers(path("a.png"), () -> wanted[0], read -> told[0] = read);
+		wanted[0] = false;
+		settle();
+
+		assertNull(told[0]);
 	}
 
 	// What a name means is read from the texts the documents have now,

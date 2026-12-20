@@ -310,30 +310,21 @@ final class FolderActions {
 		host.changed(key, path);
 	}
 
-	// Who reads what Delete would remove: asked when the row's menu opens,
-	// and told with the question once it is known, or at once.
+	// Who reads what Delete would remove: read while the row's menu is
+	// open, and told with the question once it is known, or at once.
 	private final class Reading {
-		final OpenProject project;
-		final ProjectPath path;
-		final int generation;
+		// Asked off the main thread.
+		volatile boolean wanted = true;
 		OpenProject.Readers told;
 		Runnable then;
 
 		Reading(OpenProject project, ProjectPath path) {
-			this.project = project;
-			this.path = path;
-			generation = project.generation();
-			project.readers(path, () -> true, told -> {
+			project.readers(path, () -> wanted, told -> {
 				this.told = told;
 				if (then != null) {
 					then.run();
 				}
 			});
-		}
-
-		boolean of(OpenProject project, ProjectPath path) {
-			return project == this.project && path.equals(this.path) &&
-					generation == project.generation();
 		}
 	}
 
@@ -344,11 +335,19 @@ final class FolderActions {
 		reading = new Reading(project, path);
 	}
 
+	/** The menu closed; a Delete chosen in it took the reading before. */
+	void menuClosed() {
+		if (reading != null) {
+			reading.wanted = false;
+			reading = null;
+		}
+	}
+
 	/** Ask whether to delete the file or folder at path, shown as name. */
 	void delete(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull String name, boolean folder) {
-		Reading asked = reading != null && reading.of(project, path)
-				? reading : new Reading(project, path);
+		Reading asked = reading != null ? reading
+				: new Reading(project, path);
 		reading = null;
 		Runnable ask = () -> {
 			if (!activity.isFinishing() && !activity.isDestroyed()) {
@@ -356,10 +355,9 @@ final class FolderActions {
 						readers(asked.told));
 			}
 		};
+		asked.then = ask;
 		if (asked.told != null) {
 			ask.run();
-		} else {
-			asked.then = ask;
 		}
 	}
 

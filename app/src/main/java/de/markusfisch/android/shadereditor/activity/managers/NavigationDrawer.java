@@ -1606,6 +1606,7 @@ public class NavigationDrawer implements ShaderList {
 		if (row.actions().contains(Row.Action.DELETE) && project != null &&
 				parsed.isSuccess()) {
 			folderActions.menuOpened(project, parsed.value());
+			popup.setOnDismissListener(menu -> folderActions.menuClosed());
 		}
 		popup.setOnMenuItemClickListener(menuItem -> {
 			Row.Action action = Row.Action.values()[menuItem.getItemId()];
