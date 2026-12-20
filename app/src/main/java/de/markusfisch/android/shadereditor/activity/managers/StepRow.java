@@ -176,14 +176,12 @@ final class StepRow implements UIManager.Stepping {
 							@NonNull View child) {
 					}
 				});
-		// The room beside the tiles follows the width the row has, which a
-		// first layout and a turn change; the running one stays in the
-		// middle then.
+		// A first layout, a turn and a split screen change the width: the
+		// running one stays in the middle.
 		list.addOnLayoutChangeListener((v, left, top, right, bottom,
 				oldLeft, oldTop, oldRight, oldBottom) -> {
-			int at = tiles.indexOf(open);
-			if (right - left != oldRight - oldLeft && fitSides() && at >= 0) {
-				layout.scrollToPositionWithOffset(at, 0);
+			if (right - left != oldRight - oldLeft) {
+				centre(false);
 			}
 		});
 		list.addOnScrollListener(new RecyclerView.OnScrollListener() {
@@ -454,7 +452,9 @@ final class StepRow implements UIManager.Stepping {
 			if (!shown || at < 0) {
 				return;
 			}
-			fitSides();
+			int side = Math.max(0, (list.getWidth() - tileWidth) / 2);
+			list.setPadding(side, list.getPaddingTop(), side,
+					list.getPaddingBottom());
 			if (focus) {
 				View child = layout.findViewByPosition(at);
 				if (child != null) {
@@ -466,18 +466,6 @@ final class StepRow implements UIManager.Stepping {
 			}
 			layout.scrollToPositionWithOffset(at, 0);
 		});
-	}
-
-	// As much room before the first tile and after the last as puts a
-	// tile in the middle; whether it changed.
-	private boolean fitSides() {
-		int side = Math.max(0, (list.getWidth() - tileWidth) / 2);
-		if (list.getWidth() == 0 || list.getPaddingLeft() == side) {
-			return false;
-		}
-		list.setPadding(side, list.getPaddingTop(), side,
-				list.getPaddingBottom());
-		return true;
 	}
 
 	private void focus(@NonNull View child) {

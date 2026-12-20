@@ -140,6 +140,8 @@ public class NavigationDrawer implements ShaderList {
 	private static final String NEW_READS = "new_reads";
 	private static final String CHOOSER = "chooser";
 	private static final String README = "readme";
+	private static final String ALIGNED_IN = "aligned_in";
+	private static final String ALIGNED = "aligned";
 	private static final String README_PATH = "readme_path";
 	private static final String README_IN = "readme_in";
 
@@ -446,7 +448,9 @@ public class NavigationDrawer implements ShaderList {
 					}
 					reread();
 					browser.arrived();
-					scrollToSelected();
+					if (aligned.scrolls()) {
+						scrollToSelected();
+					}
 					loadRecent();
 					// Faces let go when it closed are asked for again.
 					RecyclerView.Adapter<?> shown = list.getAdapter();
@@ -485,6 +489,11 @@ public class NavigationDrawer implements ShaderList {
 				.consumeRestoredStateForKey(STATE);
 		if (state != null) {
 			browser.restore(state);
+			Level in = Level.of(state.getString(ALIGNED_IN));
+			String file = state.getString(ALIGNED);
+			if (in != null && file != null) {
+				aligned.restore(new Item.Place(in, file));
+			}
 			pendingReadme = state.getBundle(README);
 			// A screen made again in the same process knows the library
 			// at once; then its level is a place to go to before the
@@ -498,6 +507,11 @@ public class NavigationDrawer implements ShaderList {
 				() -> {
 					Bundle bundle = new Bundle();
 					browser.save(bundle);
+					if (aligned.file() != null) {
+						bundle.putString(ALIGNED_IN,
+								aligned.file().level().name());
+						bundle.putString(ALIGNED, aligned.file().key());
+					}
 					saveNew(bundle);
 					saveReadme(bundle);
 					return bundle;
