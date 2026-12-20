@@ -6,6 +6,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -31,6 +32,11 @@ public class ErrorAdapter extends ListAdapter<ProjectDiagnostic, ErrorAdapter.Vi
 		void onItemClick(@Nullable ProjectPath file, int lineNumber);
 	}
 
+	/** Whether an error is in the file shown: its row says only the line. */
+	public interface Shown {
+		boolean has(@NonNull ProjectDiagnostic error);
+	}
+
 	/**
 	 * The fixes the row of an error in the code offers, and those of a
 	 * warning, which has no row there.
@@ -45,12 +51,16 @@ public class ErrorAdapter extends ListAdapter<ProjectDiagnostic, ErrorAdapter.Vi
 	@NonNull
 	private final OnItemClickListener listener;
 	@NonNull
+	private final Shown inShownFile;
+	@NonNull
 	private final Fixes fixes;
 
 	public ErrorAdapter(@NonNull OnItemClickListener listener,
+			@NonNull Shown inShownFile,
 			@NonNull Fixes fixes) {
 		super(DIFF_CALLBACK);
 		this.listener = listener;
+		this.inShownFile = inShownFile;
 		this.fixes = fixes;
 	}
 
@@ -65,12 +75,13 @@ public class ErrorAdapter extends ListAdapter<ProjectDiagnostic, ErrorAdapter.Vi
 	public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
 		ProjectDiagnostic error = getItem(position);
 		if (error != null) {
-			holder.update(error, listener, fixes);
+			holder.update(error, inShownFile.has(error), listener, fixes);
 		}
 	}
 
 	public static class ViewHolder extends RecyclerView.ViewHolder {
 		ImageView errorSeverity;
+		LinearLayout errorText;
 		TextView errorLine;
 		TextView errorMessage;
 		View fixRow;
@@ -81,6 +92,7 @@ public class ErrorAdapter extends ListAdapter<ProjectDiagnostic, ErrorAdapter.Vi
 		public ViewHolder(@NonNull View itemView) {
 			super(itemView);
 			errorSeverity = itemView.findViewById(R.id.error_severity);
+			errorText = itemView.findViewById(R.id.error_text);
 			errorLine = itemView.findViewById(R.id.error_line);
 			errorMessage = itemView.findViewById(R.id.error_message);
 			fixRow = itemView.findViewById(R.id.error_fixes);
@@ -90,6 +102,7 @@ public class ErrorAdapter extends ListAdapter<ProjectDiagnostic, ErrorAdapter.Vi
 		}
 
 		public void update(@NonNull ProjectDiagnostic error,
+				boolean inShownFile,
 				ErrorAdapter.OnItemClickListener listener,
 				@NonNull Fixes fixes) {
 			boolean warning = error.severity() == ProjectDiagnostic.Severity.WARNING;
@@ -98,9 +111,21 @@ public class ErrorAdapter extends ListAdapter<ProjectDiagnostic, ErrorAdapter.Vi
 					: R.drawable.ic_error);
 			errorSeverity.setContentDescription(itemView.getContext().getString(
 					warning ? R.string.warning : R.string.error));
-			String location = error.location();
+			boolean lineOnly = inShownFile && error.line() > 0;
+			// The path of another file is long: it stands above the
+			// message, which keeps the whole width.
+			errorText.setOrientation(error.file() != null && !lineOnly
+					? LinearLayout.VERTICAL
+					: LinearLayout.HORIZONTAL);
+			String location = lineOnly
+					? String.format(Locale.getDefault(), "%d", error.line())
+					: error.location();
 			if (!location.isEmpty()) {
 				errorLine.setText(String.format(Locale.getDefault(), "%s: ", location));
+				errorLine.setContentDescription(lineOnly
+						? itemView.getContext().getString(
+								R.string.go_to_line_row, error.line())
+						: null);
 				errorLine.setVisibility(View.VISIBLE);
 			} else {
 				errorLine.setVisibility(View.GONE);
@@ -150,7 +175,9 @@ public class ErrorAdapter extends ListAdapter<ProjectDiagnostic, ErrorAdapter.Vi
 					? null
 					: TextUtils.concat(errorSeverity.getContentDescription(),
 					" ", errorLine.getVisibility() == View.VISIBLE
-							? errorLine.getText()
+							? (errorLine.getContentDescription() != null
+									? errorLine.getContentDescription() + ". "
+									: errorLine.getText())
 							: "", errorMessage.getText(), " ",
 					itemView.getContext().getString(
 							R.string.a11y_fix_available,

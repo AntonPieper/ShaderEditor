@@ -50,6 +50,11 @@ public class ErrorListModal extends BottomSheetDialogFragment {
 
 		void onErrorChosen(@Nullable ProjectPath file, int line);
 
+		/** Whether error is in the file the host shows: its row says the line. */
+		default boolean isInShownFile(@NonNull ProjectDiagnostic error) {
+			return false;
+		}
+
 		/** Return the fixes the row of error in the code offers. */
 		@NonNull
 		default List<CodeView.Fix> getFixes(
@@ -115,6 +120,9 @@ public class ErrorListModal extends BottomSheetDialogFragment {
 				host.onErrorChosen(file, lineNumber);
 			}
 			dismiss();
+		}, error -> {
+			Host host = host();
+			return host != null && host.isInShownFile(error);
 		}, new ErrorAdapter.Fixes() {
 			@NonNull
 			@Override

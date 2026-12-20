@@ -58,6 +58,25 @@ public class ProjectDiagnosticTest {
 				ProjectDiagnostic.error("bad"))));
 	}
 
+	// Every pass that includes a file reports its faults.
+	@Test
+	public void saysTheSameMistakeOnceInTheOrderOfTheFirst() {
+		ProjectPath common = path("common.glsl");
+		ProjectDiagnostic.Severity error = ProjectDiagnostic.Severity.ERROR;
+		var first = new ProjectDiagnostic(error, "wrong type", common, 4,
+				"ERROR: 0:4: wrong type");
+		var other = new ProjectDiagnostic(error, "other", common, 4);
+		var repeat = new ProjectDiagnostic(error, "wrong type", common, 4,
+				"ERROR: 0:9: wrong type");
+		var warning = new ProjectDiagnostic(
+				ProjectDiagnostic.Severity.WARNING, "wrong type", common, 4);
+		var elsewhere = new ProjectDiagnostic(error, "wrong type", common, 5);
+		assertEquals(List.of(first, other, warning, elsewhere),
+				ProjectDiagnostic.distinct(
+						List.of(first, other, repeat, warning, repeat,
+								elsewhere)));
+	}
+
 	private static ProjectPath path(String path) {
 		return ProjectPath.parse(path).value();
 	}

@@ -1,5 +1,8 @@
 package de.markusfisch.android.shadereditor.project;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 
@@ -61,6 +64,21 @@ public record ProjectDiagnostic(
 
 	public static ProjectDiagnostic error(String message) {
 		return new ProjectDiagnostic(Severity.ERROR, message, null, 0);
+	}
+
+	// The same mistake of the same line says itself once, in the order of
+	// its first report: every pass that includes a file reports its faults.
+	public static List<ProjectDiagnostic> distinct(
+			List<ProjectDiagnostic> diagnostics) {
+		var seen = new HashSet<List<Object>>();
+		var once = new ArrayList<ProjectDiagnostic>();
+		for (ProjectDiagnostic diagnostic : diagnostics) {
+			if (seen.add(Arrays.asList(diagnostic.severity, diagnostic.message,
+					diagnostic.file, diagnostic.line))) {
+				once.add(diagnostic);
+			}
+		}
+		return once;
 	}
 
 	// Warnings alone leave the shader running.
