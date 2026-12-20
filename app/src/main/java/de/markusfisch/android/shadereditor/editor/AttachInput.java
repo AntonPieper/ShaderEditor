@@ -111,6 +111,15 @@ public final class AttachInput {
 		return old != null ? old.group(4) : null;
 	}
 
+	/**
+	 * The path on the input line of sampler that Replace changes, as
+	 * written; null where sampler has none.
+	 */
+	public static String path(String text, String sampler) {
+		Matcher old = annotation(text, m -> sampler.equals(m.group(4)));
+		return old != null ? old.group(2).replace("\"", "") : null;
+	}
+
 	private interface Which { boolean test(Matcher found); }
 
 	/**

@@ -290,6 +290,14 @@ public class AttachInputTest {
 				edit.text() + text.substring(edit.end());
 	}
 
+	@Test
+	public void thePathOfASamplerIsTheOneReplaceChanges() {
+		String two = "#pragma se input \"../a.png\" wrap=repeat\n" +
+				"uniform sampler2D a;\nuniform sampler2D b;\n";
+		assertEquals("../a.png", AttachInput.path(two, "a"));
+		assertNull(AttachInput.path(two, "b"));
+	}
+
 	private static final String PASS = "#pragma se input \"blur.frag\"\n" +
 			"uniform sampler2D blur;\nvoid main() { c = texture(blur, uv); }\n";
 

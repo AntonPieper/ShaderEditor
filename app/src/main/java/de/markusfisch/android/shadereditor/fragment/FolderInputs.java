@@ -15,6 +15,7 @@ import java.util.concurrent.Executors;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.activity.AddUniformActivity;
+import de.markusfisch.android.shadereditor.editor.AttachInput;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
 import de.markusfisch.android.shadereditor.editor.ShaderInputs;
@@ -61,6 +62,9 @@ final class FolderInputs {
 	private final Projects projects;
 	private final String key;
 	private final ProjectPath edited;
+	// The sampler that gets the input, null for a new one.
+	@Nullable
+	private final String sampler;
 	private final ExecutorService walk = Executors.newSingleThreadExecutor();
 	private final ExecutorService reader = Executors.newSingleThreadExecutor();
 	// Known once the file is loaded.
@@ -79,6 +83,7 @@ final class FolderInputs {
 		key = intent.getStringExtra(AddUniformActivity.PROJECT);
 		edited = ProjectPath.parse(intent.getStringExtra(
 				AddUniformActivity.FILE)).value();
+		sampler = intent.getStringExtra(AddUniformActivity.INPUT_FOR);
 		projects = new Projects(context);
 	}
 
@@ -124,7 +129,17 @@ final class FolderInputs {
 			return;
 		}
 		this.project = project;
-		already = InsertTexture.inputs(text, edited, false);
+		// Replace: what another input reads can be read here too, as when
+		// two are swapped.
+		String replaced = sampler != null
+				? AttachInput.path(text, sampler)
+				: null;
+		ProjectPath now = replaced != null
+				? ProjectPath.resolve(edited, replaced).value()
+				: null;
+		already = now != null
+				? Set.of(now)
+				: InsertTexture.inputs(text, edited, false);
 		inputs = ShaderInputs.of(project);
 		ProjectPath folder = ShaderInputs.folder(edited);
 		String in = folder != null
@@ -172,7 +187,7 @@ final class FolderInputs {
 		return text;
 	}
 
-	/** The files the file edited reads already. */
+	/** The files the file edited reads already; in Replace the one replaced. */
 	Set<ProjectPath> already() {
 		return already;
 	}
