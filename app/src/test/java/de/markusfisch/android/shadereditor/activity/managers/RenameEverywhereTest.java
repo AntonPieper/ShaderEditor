@@ -91,6 +91,27 @@ public class RenameEverywhereTest {
 		assertEquals("noise", disk.stored("pictures/noise.png"));
 	}
 
+	// A shader that reads its own last frame by its name follows itself, and
+	// is none of the files that would miss it.
+	@Test
+	public void aShaderThatNamesItselfFollowsItsNewName()
+			throws IOException {
+		String own = "#pragma se input \"trail.frag\" frame=previous\n" + END;
+		disk = new ProjectOnDisk(temp.getRoot(), "trail.frag", own);
+		project = disk.project;
+		disk.build(path("trail.frag"));
+
+		List<ProjectPath> users = new ArrayList<>();
+		project.readers(path("trail.frag"), () -> true,
+				read -> users.addAll(read.users()));
+		disk.settle();
+		assertEquals(List.of(), users);
+		rename("trail.frag", "comet.frag");
+
+		assertEquals(own.replace("trail.frag", "comet.frag"),
+				text("comet.frag"));
+	}
+
 	// Swirl read it when the folder was listed, and changed on disk since:
 	// the line listed names something else now, and is left alone.
 	@Test

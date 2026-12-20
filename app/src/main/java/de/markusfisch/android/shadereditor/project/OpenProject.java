@@ -2053,10 +2053,10 @@ public final class OpenProject {
 	}
 
 	// lines: every line that names path, or a file below it, from outside
-	// it, the running shader's file first, then the files it reads, then
-	// the others as the folder lists them; users: the shaders that read it
-	// through them, the running one first, and a reader that no shader
-	// reaches; unread: as FolderTexts.
+	// it or from path itself, the running shader's file first, then the
+	// files it reads, then the others as the folder lists them; users: the
+	// other shaders that read it through them, the running one first, else
+	// the files that do; unread: as FolderTexts.
 	public record Readers(List<HostDirectives.Reference> lines,
 			List<ProjectPath> users, int unread) {
 	}
@@ -2084,7 +2084,9 @@ public final class OpenProject {
 		Set<ProjectPath> direct = new LinkedHashSet<>();
 		for (ProjectPath file : folder.texts().keySet()) {
 			for (ProjectPath named : folder.names().get(file)) {
-				if (at.touches(named) && !at.touches(file)) {
+				// Its own line too, of a shader that reads its last frame.
+				if (at.touches(named) &&
+						(file.equals(path) || !at.touches(file))) {
 					direct.add(file);
 					break;
 				}
@@ -2111,6 +2113,7 @@ public final class OpenProject {
 				}
 			}
 		}
+		direct.remove(path);
 		// The shaders that read it, through includes too, else the files
 		// that read it.
 		Set<ProjectPath> users = new LinkedHashSet<>();
