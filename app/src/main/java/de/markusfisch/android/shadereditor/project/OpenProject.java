@@ -309,6 +309,7 @@ public final class OpenProject {
 	private volatile int readings;
 	private volatile int offAsks;
 	private Object wayBack;
+	private Object drawn;
 	private ProjectPath usedFor;
 	// The trees of what runs, the generation they were read at and the
 	// texts then: a file opened shows what storage has, which no generation
@@ -2171,6 +2172,20 @@ public final class OpenProject {
 
 	public void setWayBack(Object way) {
 		wayBack = way;
+	}
+
+	// What the engine drew last of what runs, while no screen shows this
+	// project: the engine of the screen made again draws it when the texts
+	// as they are now do not build. That engine has it from then on, so it
+	// is forgotten here, with its files. Nothing here reads it.
+	public Object takeDrawn() {
+		Object last = drawn;
+		drawn = null;
+		return last;
+	}
+
+	public void setDrawn(Object last) {
+		drawn = last;
 	}
 
 	/**

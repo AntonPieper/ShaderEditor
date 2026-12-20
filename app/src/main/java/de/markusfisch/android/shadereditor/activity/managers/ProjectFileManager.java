@@ -92,6 +92,11 @@ public final class ProjectFileManager {
 		// With the next frame.
 		void applyTuning();
 
+		// What it drew last, for the engine of the screen made again, or null
+		// when that is not of picture.
+		@Nullable
+		Object drawn(@NonNull Object picture);
+
 		// 0 while unknown.
 		int glesVersion();
 
@@ -443,6 +448,10 @@ public final class ProjectFileManager {
 		built = null;
 		builtEntry = null;
 		OpenProject project = left.getProject();
+		Object drawn = engine.drawn(Arrays.asList(key, project.running()));
+		if (drawn != null) {
+			project.setDrawn(drawn);
+		}
 		project.setEditorState(left.getPath(), editor.getDocumentState());
 		project.setListener(null, null);
 		project.setBeforeReading(null);

@@ -160,15 +160,17 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	/**
 	 * Run a prepared project at quality, a revision of picture, which is
 	 * equal for the edits of what runs: if it fails, what is shown stays
-	 * only when it is of the same picture, and goes otherwise.
+	 * only when it is of the same picture, and goes otherwise. earlier,
+	 * of drawn(), is shown then where nothing was shown yet.
 	 */
 	public void setPlan(@NonNull Preparation preparation, float quality,
-			@NonNull Object picture) {
+			@NonNull Object picture, @Nullable Object earlier) {
 		setQuality(quality);
 		shaderSource = null;
 		++given;
 		listener.onShaderLoading(null);
-		shaderView.setPlan(preparation, quality, picture);
+		shaderView.setPlan(preparation, quality, picture,
+				earlier instanceof ShaderEngine.Drawn drawn ? drawn : null);
 		showPicture(true);
 	}
 
@@ -247,6 +249,12 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	@Override
 	public void applyTuning() {
 		shaderView.applyTuning();
+	}
+
+	@Nullable
+	@Override
+	public Object drawn(@NonNull Object picture) {
+		return shaderView.getEngine().drawn(picture);
 	}
 
 	@Override

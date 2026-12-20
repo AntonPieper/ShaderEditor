@@ -97,6 +97,99 @@ public class ShaderSwapPictureTest {
 		assertEquals("m1", fallback.shader());
 	}
 
+	// The screen is turned while m2 has an error: the new engine, which
+	// never drew, shows m1 as the one before it did, and says so.
+	@Test
+	public void theNextEngineDrawsTheLastPictureWhenTheEditFails() {
+		swap.offer("m2", "m1");
+		var m2 = swap.take();
+		assertEquals("m2", m2.shader());
+		swap.failed(m2);
+		assertTrue(swap.report(m2));
+		assertFalse(swap.showsEarlier());
+		var earlier = swap.take();
+		assertNotNull(earlier);
+		assertEquals("m1", earlier.shader());
+		swap.built(earlier, new FakeBuild("m1", true));
+		assertNotNull(swap.swapIfComplete());
+		assertFalse(swap.report(swap.currentRevision()));
+		assertTrue(swap.showsEarlier());
+		assertEquals("m1", swap.drew());
+		// The repair draws as any edit does.
+		buildAndSwap("m3");
+		swap.report(swap.currentRevision());
+		assertFalse(swap.showsEarlier());
+	}
+
+	// Without an error nothing but the newest is built, and the picture
+	// before is let go of once it draws.
+	@Test
+	public void theNextEngineBuildsOnlyTheNewestWhenItBuilds() {
+		swap.offer("m2", "m1");
+		var m2 = swap.take();
+		assertEquals("m2", m2.shader());
+		swap.built(m2, new FakeBuild("m2", true));
+		assertNull(swap.take());
+		assertNotNull(swap.swapIfComplete());
+		assertNull(swap.take());
+		assertEquals("m2", swap.drew());
+		assertEquals(swap.requested(), swap.currentRevision().number());
+	}
+
+	// Another file runs meanwhile and fails: never m's picture.
+	@Test
+	public void theNextEngineDoesNotDrawThePictureOfAnotherFile() {
+		swap.offer("n1", "m1");
+		swap.failed(swap.take());
+		assertNull(swap.take());
+		assertNull(swap.drew());
+	}
+
+	// Turned again before anything was built, or typed on: m1 stays.
+	@Test
+	public void thePictureBeforeOutlivesAnEngineThatDrewNothing() {
+		swap.offer("m2", "m1");
+		assertEquals("m1", swap.drew());
+		swap.offer("m3");
+		swap.failed(swap.take());
+		assertEquals("m1", swap.take().shader());
+	}
+
+	// An engine that draws has the newer picture itself.
+	@Test
+	public void anEngineThatDrewKeepsItsOwnPicture() {
+		var m2 = buildAndSwap("m2");
+		swap.offer("m3", "m1");
+		swap.failed(swap.take());
+		assertNull(swap.take());
+		assertSame(m2, swap.current());
+		swap.contextLost();
+		swap.offer("m4", "m1");
+		swap.failed(swap.take());
+		assertEquals("m2", swap.take().shader());
+	}
+
+	// Back from another screen that cost the context: it is the last
+	// picture that worked again.
+	@Test
+	public void thePictureBuiltAgainAfterTheContextWasLostIsAnEarlierOne() {
+		buildAndSwap("m1");
+		swap.report(swap.currentRevision());
+		assertFalse(swap.showsEarlier());
+		swap.offer("m2");
+		var m2 = swap.take();
+		swap.failed(m2);
+		swap.report(m2);
+		swap.contextLost();
+		assertEquals("m1", swap.drew());
+		m2 = swap.take();
+		swap.failed(m2);
+		swap.report(m2);
+		swap.built(swap.take(), new FakeBuild("m1", true));
+		swap.swapIfComplete();
+		assertTrue(swap.showsEarlier());
+	}
+
 	@NonNull
 	private FakeBuild build(@NonNull String shader, boolean complete) {
 		swap.offer(shader);

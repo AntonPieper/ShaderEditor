@@ -191,14 +191,15 @@ public class ShaderView extends GLSurfaceView {
 
 	// Revisions of one picture, as the shaders set as text are.
 	public void setPlan(@NonNull Preparation preparation, float quality) {
-		setPlan(preparation, quality, ONE_PICTURE);
+		setPlan(preparation, quality, ONE_PICTURE, null);
 	}
 
-	// If it fails, what is shown stays only when it is of picture too.
+	// If it fails, what is shown stays only when it is of picture too; see
+	// ShaderEngine.setPlan() for earlier.
 	public void setPlan(@NonNull Preparation preparation, float quality,
-			@NonNull Object picture) {
+			@NonNull Object picture, @Nullable ShaderEngine.Drawn earlier) {
 		runtimeOwner = preparation;
-		engine.setPlan(preparation, quality, picture);
+		engine.setPlan(preparation, quality, picture, earlier);
 		requestRender();
 	}
 
