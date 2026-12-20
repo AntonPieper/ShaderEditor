@@ -85,7 +85,7 @@ public final class FolderListing {
 			Runs runs, boolean writable, Set<String> writableFolders,
 			Set<String> movableFolders,
 			Set<String> unsaved, Set<String> outside, Set<String> gone,
-			List<Row> mounts) {
+			Set<String> failed, List<Row> mounts) {
 		public Facts {
 			mounts = level.path() == null ? mounts : List.of();
 		}
@@ -295,8 +295,8 @@ public final class FolderListing {
 	}
 
 	private static List<Row> marked(List<Row> rows, Facts facts) {
-		return FileMarks.outside(FileMarks.unsaved(rows, facts.unsaved()),
-				facts.outside());
+		return FileMarks.failed(FileMarks.outside(FileMarks.unsaved(rows,
+				facts.unsaved()), facts.outside()), facts.failed());
 	}
 
 	// The row with its face, its line and the mark of the wallpaper's file.

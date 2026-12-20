@@ -32,6 +32,30 @@ public final class FileMarks {
 		return marked(rows, outside, Row.Mark.CHANGED_OUTSIDE);
 	}
 
+	/**
+	 * The rows, a shader that ran and failed with the text it has now
+	 * showing the warning sign where its picture will be, and saying so,
+	 * in place of the empty frame of one that never ran. A file with a
+	 * picture keeps it.
+	 *
+	 * @param failed the paths of those files, as for {@link #unsaved}
+	 */
+	public static List<Row> failed(List<Row> rows, Set<String> failed) {
+		List<Row> marked = new ArrayList<>(rows.size());
+		for (Row row : rows) {
+			boolean says = row.picture().frame() && failed.contains(row.key());
+			marked.add(says
+					? new Row(row.key(), row.kind(),
+							new Row.Picture(Row.Picture.Icon.WARNING, null, 0,
+									false, false, false,
+									Row.Picture.Spoken.SHADER_FAILED),
+							row.name(), row.detail(), row.changed(),
+							row.enters(), row.marks(), row.actions())
+					: row);
+		}
+		return marked;
+	}
+
 	private static List<Row> marked(List<Row> rows, Set<String> paths,
 			Row.Mark mark) {
 		List<Row> marked = new ArrayList<>(rows.size());

@@ -187,7 +187,7 @@ public class FolderListingTest {
 								"main.frag", "shader-project.json")),
 						Map.of(), null, "Not valid: entry is missing",
 						"main.frag", List.of(), List.of(), "main.frag",
-						(key, name) -> null, true, Set.of(""), Set.of(), Set.of(), Set.of(), Set.of(), List.of()),
+						(key, name) -> null, true, Set.of(""), Set.of(), Set.of(), Set.of(), Set.of(), Set.of(), List.of()),
 				WORDS);
 		assertEquals("Default shader", sections.get(0).heading());
 		assertEquals("main.frag", sections.get(0).rows().get(0).name());
@@ -203,7 +203,7 @@ public class FolderListingTest {
 								"main.frag")),
 						Map.of("main.frag", new byte[]{1}), null, null,
 						"main.frag", List.of(), List.of(), "main.frag",
-						(key, name) -> null, true, Set.of(""), Set.of(), Set.of(), Set.of(), Set.of(), List.of()),
+						(key, name) -> null, true, Set.of(""), Set.of(), Set.of(), Set.of(), Set.of(), Set.of(), List.of()),
 				WORDS).get(0).heading());
 	}
 
@@ -298,7 +298,7 @@ public class FolderListingTest {
 		}
 		return FolderListing.sections(new FolderListing.Facts(ROOT,
 				Order.BY_NAME, Reading.started().listed(entries), Map.of(),
-				null, null, null, Readme.sections(readme, names), used, null, (key, name) -> null, true, Set.of(""), Set.of(), Set.of(), Set.of(), Set.of(), List.of()), WORDS);
+				null, null, null, Readme.sections(readme, names), used, null, (key, name) -> null, true, Set.of(""), Set.of(), Set.of(), Set.of(), Set.of(), Set.of(), List.of()), WORDS);
 	}
 
 	// Unsaved text whose file is gone, also with its folder, is listed
@@ -354,7 +354,7 @@ public class FolderListingTest {
 			Set<String> unsaved, Set<String> outside, Set<String> gone) {
 		return new FolderListing.Facts(level, Order.BY_NAME, reading,
 				Map.of(), null, null, null, List.of(), List.of(), null,
-				(key, name) -> null, true, Set.of(""), Set.of(), unsaved, outside, gone, List.of());
+				(key, name) -> null, true, Set.of(""), Set.of(), unsaved, outside, gone, Set.of(), List.of());
 	}
 
 	private static List<Reading.Entry> entries(String... names) {
@@ -388,7 +388,7 @@ public class FolderListingTest {
 								"b.frag")), Map.of(), null, null, "main.frag",
 						Readme.sections("- [B](b.frag)", Set.of("b.frag")),
 						List.of(), null, (key, name) -> null, true,
-						Set.of(""), Set.of(), Set.of(), Set.of(), Set.of(), List.of()), WORDS);
+						Set.of(""), Set.of(), Set.of(), Set.of(), Set.of(), Set.of(), List.of()), WORDS);
 		assertEquals("Default shader", sections.get(0).heading());
 		assertEquals(List.of("main.frag"), names(sections.get(0)));
 		assertEquals("Other files", sections.get(1).heading());
@@ -405,7 +405,7 @@ public class FolderListingTest {
 								new Reading.Entry("passes", true))),
 						Map.of(), null, null, "passes/main.frag", List.of(),
 						List.of(), null, (key, name) -> null, true,
-						Set.of(""), Set.of(), Set.of(), Set.of(), Set.of(), List.of()), WORDS);
+						Set.of(""), Set.of(), Set.of(), Set.of(), Set.of(), Set.of(), List.of()), WORDS);
 		assertEquals("Default shader", sections.get(0).heading());
 		Row row = sections.get(0).rows().get(0);
 		assertEquals("passes/main.frag", row.key());

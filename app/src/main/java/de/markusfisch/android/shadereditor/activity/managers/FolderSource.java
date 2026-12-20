@@ -454,7 +454,7 @@ final class FolderSource {
 								? ordered.sections()
 								: List.of(), used, running(),
 						this::runs, !file && writable.contains(path),
-						writableRead(), movable, unsaved(), outside(), gone(),
+						writableRead(), movable, unsaved(), outside(), gone(), failed(),
 						decoration != null ? decoration.mounts() : List.of()),
 				words);
 		// A folder that cannot be changed, such as the examples, says
@@ -578,6 +578,12 @@ final class FolderSource {
 			read.put(runs.toString(), png);
 		}
 		return read;
+	}
+
+	// The files that ran and failed with the text they have now.
+	@NonNull
+	Set<String> failed() {
+		return project != null ? paths(project.failed()) : Set.of();
 	}
 
 	// The files with unsaved text, by their paths.
