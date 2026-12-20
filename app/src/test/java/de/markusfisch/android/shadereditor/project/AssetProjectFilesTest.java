@@ -33,10 +33,11 @@ public class AssetProjectFilesTest {
 
 	@Test
 	public void readsAndListsWhatIsThere() throws IOException {
-		ProjectPath tilt = ProjectPath.parse("Tilt.frag").value();
+		ProjectPath tilt = ProjectPath.parse(
+				"Touch & tilt/Tilt/main.frag").value();
 		ProjectFiles.Content content = (ProjectFiles.Content) FILES.read(tilt);
-		assertArrayEquals(Files.readAllBytes(
-				new File(ExamplesTest.folder(), "Tilt.frag").toPath()),
+		assertArrayEquals(Files.readAllBytes(new File(ExamplesTest.folder(),
+				"Touch & tilt/Tilt/main.frag").toPath()),
 				content.bytes());
 		assertNull(FILES.read(ProjectPath.parse("Absent.frag").value()));
 		assertNull(FILES.list(tilt));
@@ -47,12 +48,14 @@ public class AssetProjectFilesTest {
 			folders.put(entry.name(), entry.folder());
 		}
 		assertEquals(Boolean.TRUE, folders.get("textures"));
-		assertEquals(Boolean.FALSE, folders.get("Tilt.frag"));
+		assertEquals(Boolean.TRUE, folders.get("Touch & tilt"));
+		assertEquals(Boolean.FALSE, folders.get("README.md"));
 	}
 
 	@Test
 	public void changesNothing() {
-		ProjectPath tilt = ProjectPath.parse("Tilt.frag").value();
+		ProjectPath tilt = ProjectPath.parse(
+				"Touch & tilt/Tilt/main.frag").value();
 		assertEquals(ProjectStore.Offers.NONE, FILES.offers(tilt));
 		assertTrue(FILES.write(tilt, new byte[]{1}, null) instanceof
 				ProjectStore.Refused);

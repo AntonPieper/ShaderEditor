@@ -131,6 +131,11 @@ public class MainMenuManager {
 		setClickListener(R.id.run_this_file, shaderActions::onRunThisFile);
 		setClickListener(R.id.add_uniform, navigationActions::onAddUniform);
 		setClickListener(R.id.load_sample, navigationActions::onLoadSample);
+		if (activity.getResources().getBoolean(R.bool.project_mode)) {
+			// Releases still show the old screen of examples.
+			((Button) view.findViewById(R.id.load_sample))
+					.setText(R.string.nav_explore);
+		}
 		setClickListener(R.id.settings, navigationActions::onShowSettings);
 		setClickListener(R.id.faq, navigationActions::onShowFaq);
 
