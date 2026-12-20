@@ -182,6 +182,11 @@ public final class PassesSheet {
 		/** Open Add uniform/texture for file; its lines go into it. */
 		void addInput(@NonNull ProjectPath file);
 
+		boolean canAddPass();
+
+		/** Ask for the name of a new shader that reads file. */
+		void addPass(@NonNull ProjectPath file);
+
 		/**
 		 * Make the pass of file scale of the render size, by writing its
 		 * target line in its text as a change of that file, and run what
@@ -412,6 +417,7 @@ public final class PassesSheet {
 	// list, and whether all of it is shown.
 	private final ViewGroup also;
 	private final View addInput;
+	private final View addPass;
 	private List<AlsoReads.File> alsoFiles = List.of();
 	@Nullable
 	private List<OpenProject.Used> alsoFrom;
@@ -613,6 +619,7 @@ public final class PassesSheet {
 		scroll = sheet.findViewById(R.id.passes_scroll);
 		list = sheet.findViewById(R.id.passes_list);
 		addInput = sheet.findViewById(R.id.passes_add_input);
+		addPass = sheet.findViewById(R.id.passes_add_pass);
 		key = sheet.findViewById(R.id.passes_key);
 		also = sheet.findViewById(R.id.passes_also);
 		// In the frame-rate chip's place while a pass is shown.
@@ -1177,7 +1184,8 @@ public final class PassesSheet {
 			renderSelection();
 			renderReads();
 			renderFacts();
-		} else if (state.passes != seen.passes || state.facts != seen.facts ||
+		} else if (!was.open || state.passes != seen.passes ||
+				state.facts != seen.facts ||
 				state.paused != seen.paused ||
 				state.problems != seen.problems || state.fit != seen.fit) {
 			renderFacts();
@@ -1535,8 +1543,12 @@ public final class PassesSheet {
 		// Also where the one pass is not listed.
 		addInput.setVisibility(PassFactLine.hasAddInputAtEnd(rows.size(),
 				changes) ? View.VISIBLE : View.GONE);
+		boolean creates = files.canAddPass();
+		addPass.setVisibility(PassFactLine.hasAddInputAtEnd(rows.size(),
+				creates) ? View.VISIBLE : View.GONE);
 		if (!rows.isEmpty()) {
 			addInput.setOnClickListener(v -> addInput(rows.get(0).file()));
+			addPass.setOnClickListener(v -> addPass(rows.get(0).file()));
 		}
 		if (list.getChildCount() != rows.size()) {
 			return;
@@ -1598,6 +1610,10 @@ public final class PassesSheet {
 			add.setVisibility(PassFactLine.hasAddInput(rows.size(), grown,
 					changes) ? View.VISIBLE : View.GONE);
 			add.setOnClickListener(v -> addInput(file));
+			View pass = view.findViewById(R.id.pass_add_pass);
+			pass.setVisibility(PassFactLine.hasAddPass(rows.size(),
+					row.output(), creates) ? View.VISIBLE : View.GONE);
+			pass.setOnClickListener(v -> addPass(file));
 			renderSizeChip(view.findViewById(R.id.pass_size), row, size,
 					PassFactLine.hasSizeChip(writable, error,
 							row.kind() == RunningPasses.Kind.FIRST_FRAME));
@@ -1616,6 +1632,11 @@ public final class PassesSheet {
 	private void addInput(@NonNull ProjectPath file) {
 		close();
 		files.addInput(file);
+	}
+
+	private void addPass(@NonNull ProjectPath file) {
+		close();
+		files.addPass(file);
 	}
 
 	// The size at the row's end, plain text with an arrow that opens the

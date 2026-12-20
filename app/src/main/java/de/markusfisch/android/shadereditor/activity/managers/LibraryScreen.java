@@ -448,6 +448,18 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
+					public boolean canAddPass() {
+						return canAddInput() && !files.file().isSingle() &&
+								!InsertTexture.Target.of(files.file().getProject(),
+										files.file().getPath(), "").included();
+					}
+
+					@Override
+					public void addPass(@NonNull ProjectPath path) {
+						drawer.showNewPass(files.key(), path);
+					}
+
+					@Override
 					public void opening() {
 						// The sheet would lie over the bar: the number is kept, as Done keeps
 						// it, and the code comes back behind the sheet, without the keyboard.

@@ -157,6 +157,14 @@ public final class NewSheet {
 		return state;
 	}
 
+	/** For a pass beside the shader it reads: only its name is asked. */
+	public void showPass() {
+		dialog.<TextView>findViewById(R.id.new_title).setText(
+				R.string.passes_add_pass);
+		kinds.setVisibility(View.GONE);
+		dialog.findViewById(R.id.new_change).setVisibility(View.GONE);
+	}
+
 	public void restore(@NonNull Bundle state) {
 		check(Kind.valueOf(state.getString(KIND)));
 		String name = state.getString(NAME);

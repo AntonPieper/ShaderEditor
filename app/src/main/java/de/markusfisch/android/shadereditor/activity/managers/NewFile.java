@@ -14,12 +14,15 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.editor.NewPass;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectParseResult;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
+import de.markusfisch.android.shadereditor.project.SourceText;
 import de.markusfisch.android.shadereditor.resource.Resources;
 import de.markusfisch.android.shadereditor.widget.NewSheet;
 
@@ -75,6 +78,9 @@ final class NewFile {
 	private String key;
 	@Nullable
 	private ProjectPath folder;
+	// The shader a pass is made for, until the sheet is gone; else null.
+	@Nullable
+	ProjectPath reads;
 	// Counts the folders asked for; an answer for one before is void.
 	private int asked;
 	private boolean destroyed;
@@ -162,15 +168,20 @@ final class NewFile {
 		}
 		// One at a time: Create waits until this is made or failed.
 		asking.setBusy(true);
-		if (kind == NewSheet.Kind.SHADER && folder == null &&
+		if (kind == NewSheet.Kind.SHADER && folder == null && reads == null &&
 				holds.projects().isLibrary(at)) {
 			newShader(asking, in, at, name);
 			return;
 		}
 		ProjectPath path = parsed.value();
 		Context app = context.getApplicationContext();
+		ProjectPath pass = reads;
+		Document document = pass != null ? in.document(pass) : null;
+		String unsaved = document != null ? document.text().toString() : null;
 		holds.projects().change(at, files -> {
-			if (kind == NewSheet.Kind.FOLDER) {
+			if (pass != null) {
+				return writePass(files, path, pass, unsaved);
+			} else if (kind == NewSheet.Kind.FOLDER) {
 				return files.createFolder(path);
 			}
 			byte[] bytes;
@@ -197,6 +208,20 @@ final class NewFile {
 			}
 			made(new Made(at, path, kind == NewSheet.Kind.FOLDER, false));
 		});
+	}
+
+	private ProjectStore.Change writePass(@NonNull ProjectStore files,
+			@NonNull ProjectPath path, @NonNull ProjectPath pass,
+			@Nullable String unsaved) {
+		String text = unsaved == null &&
+				files.read(pass) instanceof ProjectStore.Content content
+				? SourceText.decode(content.bytes())
+				: unsaved;
+		return text == null
+				? new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
+						context.getString(R.string.nav_cannot_open_file))
+				: files.write(path, NewPass.of(path.toString(), pass.toString(),
+						text).getBytes(StandardCharsets.UTF_8), null);
 	}
 
 	// A shader in the library's root is copied from the one chosen as
@@ -328,6 +353,7 @@ final class NewFile {
 	/** The sheet is gone. */
 	void dismissed() {
 		sheet = null;
+		reads = null;
 		++asked;
 		release();
 	}
