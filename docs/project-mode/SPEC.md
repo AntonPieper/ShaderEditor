@@ -260,6 +260,15 @@ Do not swap individual pass histories immediately after their draws. Never sampl
 
 Restart, successful activation of a new project revision, changed render-target dimensions, and GL context recreation reset all project histories and frame number. Restart also restarts ordinary animation time as the existing restart/reload contract requires; do not accidentally reset separately persisted wallpaper runtime contrary to its existing contract. No selective history preservation in v1. Pausing stops frame advancement. If the context survives, preserve history; existing time providers retain their documented pause behavior. Do not implement catch-up simulation steps on resume.
 
+**A picture rests until something it reads changes.** When no pass drawn in the frames reads anything that changes by itself from frame to frame, the host asks for no frames; one comes when something it reads changes, and for what asks for one anyway (a new build, new targets, Restart, a thumbnail, a pass shown). What counts is what the linked programs use, not what the text declares. Every builtin says in `UniformTable` when it changes (`Change`), and one that says nothing changes always:
+
+- in every frame: `time`, `runtime`, `subsecond`, `ftime`, `frame`, `timeDelta`, `frameRate`, the camera, the microphone, the motion sensors, `lastNotificationTime`, and any read of a previous picture;
+- when a second turns: `second` with `time`; `daytime` with the clock on the wall; `mediaVolume`, which Android does not announce, is looked up then. `date` too where only its year, month and day are read (`date.xyz` or fewer, by name): its last component goes on in every frame with its fraction;
+- when it is told: the touch, `offset`, `light`, `pressure`, `proximity`, `battery`, `powerConnected`, `nightMode`, `notificationCount`;
+- never while it runs: `resolution`, `startRandom`.
+
+The user's limit and the running file's `fps` hold for these frames too. A pass with `fps` that was not due when something changed gets another frame when it is. Where the battery is low and *Save battery* is on, a wallpaper that moves by itself stands, also when it is touched or swiped, and one that rests goes on. Held by `ChangeTest` and `RestingPictureTest`.
+
 ## 8. Includes and source maps
 
 Support only literal `#include "relative/path.glsl"`. Angle-bracket lookup and macro-generated include operands are errors. Resolve relative to the including file, with no fallback search directories or global library. An included file must be text in the language of the file that includes it. Includes may be nested.

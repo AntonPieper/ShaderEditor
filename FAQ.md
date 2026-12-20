@@ -29,7 +29,16 @@ Live wallpaper should only consume battery when you actually see it.
 So real impact depends on how often and how long you look at it.
 With normal use, you usually should not notice much difference.
 
-When **Save battery** is enabled, rendering pauses on low battery to reduce power use further.
+A shader is drawn only as often as something it reads changes. One that reads
+`time` is drawn in every frame. One that reads only `daytime`, `offset`,
+`nightMode` or the touch is drawn once a second, for every step of a swipe, or
+while it is touched, and costs next to nothing in between; the toolbar then says
+"on change" instead of a frame rate. `date` counts as once a second where only
+`date.x`, `date.y` and `date.z` are read, since `date.w` has the fraction of the
+second. A shader that reads its previous frame is drawn in every frame.
+
+When **Save battery** is enabled, a shader that is drawn in every frame stands still
+on low battery to reduce power use further. One drawn only on change goes on.
 
 ## What if errors are not highlighted?
 

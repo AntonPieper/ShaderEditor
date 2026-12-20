@@ -1,5 +1,7 @@
 package de.markusfisch.android.shadereditor.opengl;
 
+import android.content.BroadcastReceiver;
+import android.content.ComponentCallbacks;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -17,31 +19,56 @@ import androidx.annotation.RequiresApi;
 
 import java.util.Calendar;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 
-import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.hardware.MicInputListener;
 import de.markusfisch.android.shadereditor.hardware.Retry;
+import de.markusfisch.android.shadereditor.receiver.BatteryLevelReceiver;
 import de.markusfisch.android.shadereditor.service.NotificationService;
 
 final class SystemSources {
-	private static final long BATTERY_UPDATE_INTERVAL = 10000000000L;
-	private static final long DATE_UPDATE_INTERVAL = 1000000000L;
-	private static final long MEDIA_VOLUME_UPDATE_INTERVAL = 1000000000L;
+	// Less than a second, so that a frame a second reads it every time.
+	private static final long MEDIA_VOLUME_UPDATE_INTERVAL = 900000000L;
 
 	static final class NightMode implements UniformSource {
 		static final Key<NightMode> KEY = NightMode::new;
 
-		boolean night;
+		// Set on the main thread when the night begins or ends.
+		volatile boolean night;
+		private Context context;
+		private ComponentCallbacks callbacks;
 
 		@Override
 		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
-			night = (host.context().getResources().getConfiguration().uiMode &
-					Configuration.UI_MODE_NIGHT_MASK) ==
-					Configuration.UI_MODE_NIGHT_YES;
+			context = host.context();
+			callbacks = new ComponentCallbacks() {
+				@Override
+				public void onConfigurationChanged(
+						@NonNull Configuration configuration) {
+					boolean before = night;
+					night = isNight();
+					if (night != before) {
+						sources.changed();
+					}
+				}
+
+				@Override
+				public void onLowMemory() {
+				}
+			};
+			context.registerComponentCallbacks(callbacks);
+			night = isNight();
 		}
 
 		@Override
 		public void stop() {
+			context.unregisterComponentCallbacks(callbacks);
+		}
+
+		private boolean isNight() {
+			return (context.getResources().getConfiguration().uiMode &
+					Configuration.UI_MODE_NIGHT_MASK) ==
+					Configuration.UI_MODE_NIGHT_YES;
 		}
 	}
 
@@ -50,6 +77,7 @@ final class SystemSources {
 
 		int count;
 		float secondsSinceLast = Float.NaN;
+		private Runnable changed;
 
 		@Override
 		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
@@ -58,10 +86,13 @@ final class SystemSources {
 				sources.warn("Notification access is off; run this shader " +
 						"in the app once to turn it on");
 			}
+			changed = sources::changed;
+			NotificationService.addListener(changed);
 		}
 
 		@Override
 		public void stop() {
+			NotificationService.removeListener(changed);
 		}
 
 		@Override
@@ -74,64 +105,56 @@ final class SystemSources {
 		}
 	}
 
+	// Android sends the battery's state when it changes, and the last one
+	// at once to whoever asks.
 	static final class Battery implements UniformSource {
 		static final Key<Battery> KEY = Battery::new;
 
 		float level;
+		boolean connected;
+		private final AtomicReference<Intent> received =
+				new AtomicReference<>();
 		private Context context;
-		private long lastUpdate;
+		private BroadcastReceiver receiver;
 
 		@Override
 		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
 			context = host.context();
+			receiver = new BroadcastReceiver() {
+				@Override
+				public void onReceive(Context context, Intent intent) {
+					received.set(intent);
+					sources.changed();
+				}
+			};
+			// Unless a newer one came already.
+			received.compareAndSet(null, context.registerReceiver(receiver,
+					new IntentFilter(Intent.ACTION_BATTERY_CHANGED)));
 		}
 
 		@Override
 		public void stop() {
+			context.unregisterReceiver(receiver);
 		}
 
 		@Override
 		public void update(long now) {
-			if (now - lastUpdate > BATTERY_UPDATE_INTERVAL) {
-				level = getBatteryLevel(context);
-				lastUpdate = now;
+			var intent = received.getAndSet(null);
+			if (intent != null) {
+				level = (float) intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) /
+						intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1);
+				connected = BatteryLevelReceiver.isPowerConnected(intent);
 			}
-		}
-
-		private static float getBatteryLevel(@NonNull Context context) {
-			Intent batteryStatus = context.registerReceiver(
-					null,
-					new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
-			if (batteryStatus == null) {
-				return 0;
-			}
-			int level = batteryStatus.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
-			int scale = batteryStatus.getIntExtra(BatteryManager.EXTRA_SCALE, -1);
-			return (float) level / scale;
-		}
-	}
-
-	static final class PowerConnected implements UniformSource {
-		static final Key<PowerConnected> KEY = PowerConnected::new;
-
-		boolean connected;
-
-		@Override
-		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
-		}
-
-		@Override
-		public void stop() {
-		}
-
-		@Override
-		public void update(long now) {
-			connected = ShaderEditorApp.preferences.isPowerConnected();
 		}
 	}
 
 	static final class Clock implements UniformSource {
-		static final Key<Clock> KEY = Clock::new;
+		// System.currentTimeMillis(), or a test's.
+		interface Wall {
+			long millis();
+		}
+
+		static final Key<Clock> KEY = () -> new Clock(System::currentTimeMillis);
 
 		float year;
 		float month;
@@ -140,9 +163,14 @@ final class SystemSources {
 		float hour;
 		float minute;
 		float second;
-		private long lastUpdate;
-		// The second of the day when the calendar was last asked.
-		private float secondOfDayThen;
+		@NonNull
+		private final Wall wall;
+		// The second the calendar was last asked about.
+		private long asked = -1;
+
+		Clock(@NonNull Wall wall) {
+			this.wall = wall;
+		}
 
 		@Override
 		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
@@ -152,23 +180,26 @@ final class SystemSources {
 		public void stop() {
 		}
 
+		// The calendar is asked when the second turns, so that a second
+		// hand moves then.
 		@Override
 		public void update(long now) {
-			if (now - lastUpdate > DATE_UPDATE_INTERVAL) {
+			long millis = wall.millis();
+			if (millis / 1000 != asked) {
+				asked = millis / 1000;
 				Calendar calendar = Calendar.getInstance();
+				calendar.setTimeInMillis(millis);
 				year = calendar.get(Calendar.YEAR);
 				month = calendar.get(Calendar.MONTH);
 				day = calendar.get(Calendar.DAY_OF_MONTH);
 				hour = calendar.get(Calendar.HOUR_OF_DAY);
 				minute = calendar.get(Calendar.MINUTE);
 				second = calendar.get(Calendar.SECOND);
-				secondOfDayThen = hour * 3600f + minute * 60f + second +
-						calendar.get(Calendar.MILLISECOND) / 1000f;
-				lastUpdate = now;
 			}
 			// With the part of a second, in every frame, as ShaderToy's
-			// iDate has it; the calendar is asked less often.
-			secondOfDay = secondOfDayThen + (now - lastUpdate) / 1e9f;
+			// iDate has it.
+			secondOfDay = hour * 3600f + minute * 60f + second +
+					millis % 1000 / 1000f;
 		}
 	}
 
