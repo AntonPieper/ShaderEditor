@@ -291,6 +291,8 @@ public final class OpenProject {
 	// The only file of a project of one document, else null.
 	private final ProjectPath lone;
 	private final Storage storage;
+	// Whether its place comes from elsewhere, by the kind it was opened as.
+	private final boolean fromElsewhere;
 	private final long budget;
 	private Runnable release;
 	private String unsynced;
@@ -352,6 +354,8 @@ public final class OpenProject {
 		this.budget = budget;
 		this.lone = lone;
 		this.storage = storage;
+		ProjectSessions.Locator locator = sessions.locator(id);
+		fromElsewhere = locator != null && locator.kind().fromElsewhere();
 		name = recent != null ? recent.name() : null;
 		location = recent != null ? recent.location() : null;
 		this.store = store;
@@ -491,6 +495,11 @@ public final class OpenProject {
 
 	public Storage storage() {
 		return storage;
+	}
+
+	/** See {@link ProjectSessions.Kind#fromElsewhere}. */
+	public boolean fromElsewhere() {
+		return fromElsewhere;
 	}
 
 	/**

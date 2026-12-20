@@ -61,7 +61,8 @@ import de.markusfisch.android.shadereditor.tuning.Window;
  */
 public final class ProjectFileManager {
 	public interface Listener extends ProjectFile.Listener {
-		void onShown(@NonNull ProjectFile file);
+		// tapped: it was opened by a tap, not shown by something else.
+		void onShown(@NonNull ProjectFile file, boolean tapped);
 
 		// A file was opened, rather than followed to a new name.
 		void onOpened();
@@ -75,6 +76,11 @@ public final class ProjectFileManager {
 		// Files were renamed, deleted or brought back: what a screen read
 		// about a path of the project may have moved.
 		default void onFilesMoved() {
+		}
+
+		// What a tap opened was decided: runs, a shader of its own that
+		// starts or ran already, or not, a file of what ran or a text.
+		default void onTapDecided(@NonNull ProjectFile file, boolean runs) {
 		}
 
 		// As asked, because the text was about to change or run, or because it
@@ -327,7 +333,7 @@ public final class ProjectFileManager {
 				project.editorState(path),
 				holds.projects().isLibrary(key) &&
 						Library.convertsShaderToy(path));
-		listener.onShown(shown);
+		listener.onShown(shown, tapped);
 		listener.onOpened();
 		showOutside();
 		if (line > 0) {
@@ -910,7 +916,7 @@ public final class ProjectFileManager {
 			file.setQuality(shown.getQuality());
 			// A file moved to or from the library's root.
 			onLibrary();
-			listener.onShown(file);
+			listener.onShown(file, false);
 		}
 		stale |= renamed;
 		listener.onFilesMoved();
@@ -940,11 +946,14 @@ public final class ProjectFileManager {
 		}
 		ProjectPath path = deciding;
 		deciding = null;
-		boolean inUse = path.equals(project.running()) || project.uses(path);
-		if (Tap.of(runs == OpenProject.Runs.YES
+		boolean running = path.equals(project.running());
+		boolean inUse = running || project.uses(path);
+		boolean runsNow = Tap.of(runs == OpenProject.Runs.YES
 				? Row.Kind.SHADER
-				: Row.Kind.TEXT, inUse) == Tap.OPEN_AND_RUN) {
+				: Row.Kind.TEXT, inUse) == Tap.OPEN_AND_RUN;
+		if (runsNow) {
 			project.runThisFile(path);
 		}
+		listener.onTapDecided(tapped, runsNow || running);
 	}
 }

@@ -87,6 +87,9 @@ public final class LibraryScreen implements ShaderScreen {
 	private static final String ASKS_IMPORT = "asks_shadertoy_import";
 	private static final String PASSES_OPEN = "passes_open";
 	private static final String PASS_SHOWN = "pass_shown";
+	private static final String EYE_FILE = "eye_file";
+	private static final String EYE_AWAY = "eye_away";
+	private static final String EYE_OWN_HIDDEN = "eye_own_hidden";
 
 	private final AppCompatActivity activity;
 	private final EditorFragment editorFragment;
@@ -123,6 +126,8 @@ public final class LibraryScreen implements ShaderScreen {
 	// Also while the screen made again has nothing open yet: the code is
 	// hidden again once its file is shown.
 	private final Eye eye = new Eye();
+	// What is shown now was opened by a tap.
+	private boolean tapShown;
 	// Keeps a file the app ended on from running by itself, and the message
 	// that says so while it shows.
 	private RunGuard guard;
@@ -566,6 +571,8 @@ public final class LibraryScreen implements ShaderScreen {
 				restored.kind() == OpenState.Kind.NOTHING) {
 			settle();
 		}
+		eye.restoreState(state.getString(EYE_FILE, ""),
+				state.getBoolean(EYE_AWAY), state.getBoolean(EYE_OWN_HIDDEN));
 		// Not that far yet: the start shows what the library shows.
 		if (!state.getBoolean(ShaderScreen.CODE_VISIBLE, true)) {
 			if (open.hasText()) {
@@ -584,6 +591,9 @@ public final class LibraryScreen implements ShaderScreen {
 		// what shows is kept.
 		leaveTuning();
 		state.putString(OPEN, openState().encode());
+		state.putString(EYE_FILE, eye.file());
+		state.putBoolean(EYE_AWAY, eye.away());
+		state.putBoolean(EYE_OWN_HIDDEN, eye.ownHidden());
 		state.putParcelableArrayList(PAGE_BACK,
 				new ArrayList<>(back.pages()));
 		state.putBoolean(ASKS_IMPORT, importQuestion != null);
@@ -1548,11 +1558,13 @@ public final class LibraryScreen implements ShaderScreen {
 			}
 
 			@Override
-			public void onShown(@NonNull ProjectFile file) {
+			public void onShown(@NonNull ProjectFile file, boolean tapped) {
 				leaveNotMoved();
 				open = file;
 				file.setDrawing(drawing);
+				tapShown = tapped;
 				showOpen();
+				tapShown = false;
 				settlePasses(file);
 				// The last build's, until the next one reports; that runs where the
 				// picture runs behind the code.
@@ -1599,6 +1611,19 @@ public final class LibraryScreen implements ShaderScreen {
 			@Override
 			public void onOpened() {
 				opened();
+			}
+
+			// A tap in a place from elsewhere showed the picture alone before
+			// it was known whether it runs: what does not run is text, and
+			// shows its code.
+			@Override
+			public void onTapDecided(@NonNull ProjectFile file,
+					boolean runs) {
+				if (!runs && open == file && !editorFragment.hasPage() &&
+						file.getProject().fromElsewhere() &&
+						!editorFragment.isCodeVisible()) {
+					uiManager.toggleCodeVisibility();
+				}
 			}
 
 			@Override
@@ -1842,7 +1867,12 @@ public final class LibraryScreen implements ShaderScreen {
 		String key = files.key();
 		String name = file != null ? key + "/" + file.getPath() : "";
 		boolean hidden = !editorFragment.isCodeVisible();
-		if (eye.show(name, hidden) != hidden) {
+		// Where the settings run it in a screen of its own there is no
+		// picture to show instead of the code.
+		boolean elsewhere = file != null &&
+				file.getProject().fromElsewhere() &&
+				ShaderEditorApp.preferences.doesRunInBackground();
+		if (eye.show(name, hidden, elsewhere, tapShown) != hidden) {
 			uiManager.toggleCodeVisibility();
 		}
 		uiManager.setPage(!Eye.renders(name) ? null : new MarkdownPage(
