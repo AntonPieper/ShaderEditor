@@ -110,6 +110,11 @@ Status: K keep, R rework, N new, X remove. Lengths are targets.
 | 27 | Wallpapers | Campfire | How far `scale` and `fps` go: a whole picture of 108 x 240 pixels, 15 times a second | `scale`, `fps`, `present`, `frame=previous` | N |
 | 28 | Wallpapers | Snow | Depth: each layer shifts by its nearness; snow that lies is a pass of its own | `gravity`, `offset`, `frame=previous`, `initial` | N |
 | 29 | Wallpapers | Glyphs | One pixel a sign in a small pass, the strokes in the large one | `size`, `fps`, `pointers` | N |
+| 30 | Wallpapers | Moon | What hardly changes is drawn once a second; the phase from the date | `date`, `se target fps` | N |
+| 31 | Wallpapers | Night city | A picture from the clock alone; a hash that gives each window its own evening | `daytime`, `offset` | N |
+| 32 | Wallpapers | Silk | A soft picture at an eighth of the size, coloured and dithered at full size | `time`, `se target scale`, `filter=linear` | N |
+| 33 | Wallpapers | Contours | Lines equally thin on any slope, from an analytic gradient | `time` | N |
+| 34 | Wallpapers | Aurora | One wavy distance makes hem, rays and folds; soft light small, sharp land large | `time`, `se target scale` | N |
 
 Built: Blobs (X11); Skybox, whose strip `textures/sky.png` is drawn by `tools/examples/sky.py`, and Texture's floor in perspective with `filter`, `mipmap` and `wrap` (X12). Texture keeps its list picture and line, which release builds share. Bloom (X13): four files in `Bloom/` (scene, a bright pass at `scale=0.25`, a 5 x 5 blur at `scale=0.125`, the composite); every target is `rgba8`, so it runs the same on every device, and the threshold lies below 1 because a pixel cannot be brighter. Game of Life and Ink (X14): `Game of Life/` keeps the board in `life.frag` at `scale=0.125`, the one place the cell size is written, which reads its own previous frame and starts from `seed.frag` (drawn at full size and stretched over the board), and `main.frag` draws it large with cell borders, the board's size read with `textureSize`; `Ink/` moves ink in `ink.frag` at `scale=0.5` along a curl-noise flow and downhill with `gravity`, starts from `seed.frag` and is laid on paper grain from `textures/noise.png` by `main.frag`. In 8 bits a fade of a fraction per frame rounds back to the same value, so Ink fades one step in every fourth frame. Both simulations are drawn at most 60 times a second (`fps=60`), so they run as fast on a screen of 120 Hz as on one of 60; the ink moves by `timeDelta`, so it flows as fast where fewer frames are drawn. Game of Life keeps its list picture, which release builds share.
 
@@ -117,7 +122,9 @@ Simulations and a drawing, each in a folder under Several passes, all with `rgba
 
 Living wallpapers, rows 25 to 29: `Rain` (a misted window over blurred city lights; a lens pass bends the lights and drops clear a trail, remembered in alpha), `Pond` (a wave simulation in two heights packed in 8 bits, over pebbles painted once by `initial=`), `Campfire` (a picture of 108 x 240 pixels drawn 15 times a second), `Snow` (firs in depth, shifted by `gravity` and `offset`; snow that lies is a pass of its own) and `Glyphs` (one pixel a sign in a small pass, the strokes in the large one). What never moves is painted once and kept. Each costs at most half of what Horizon costs at 60 pictures a second, measured on a Mac's GPU.
 
-Rows 1 to 20 declare all 39 builtin names. With rows 21 to 29 the set uses every project feature except the manifest and `format=rgba16f`; those two stay with the tests.
+Quiet wallpapers, rows 30 to 34, each saving in its own way: `Moon` (the phase from `date`, drawn once a second), `Night city` (every window has its own evening from `daytime`; three rows of houses shift with `offset`, drawn front to back and stopping at the first house that hides the rest), `Silk` (soft folds from a pass at 1/8 size, three palettes by one number), `Contours` (height lines equally thin on any slope, from the analytic gradient of the noise) and `Aurora` (three curtains from a pass at 1/4 size over a ridge and a lake; what never moves is a pass that reads only `resolution`). Against Horizon at 60 pictures a second, measured on a Mac's GPU, they cost 0.03 (Silk) to 0.83 (Night city); the moon's phase is within half a degree of PyEphem's from 2020 to 2060.
+
+Rows 1 to 20 declare all 39 builtin names. With rows 21 to 34 the set uses every project feature except the manifest and `format=rgba16f`; those two stay with the tests.
 
 ## 5. Quality bar
 

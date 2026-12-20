@@ -1,4 +1,25 @@
 # Written by tools/directives/oracle.sh from Mesa's glsl_compiler; do not edit.
+case examples/Aurora/main.frag#0 00e482cd69313233
+clean
+active 0-2,6-36,39-53,55-109
+inactive 4
+off 0 0 0
+on 105 1
+end
+case examples/Aurora/main.frag#1 228b38619d9bdb9d
+clean
+active 0-2,6-33,36-50,52-84
+inactive 4
+off 0 0 0
+on 80 1
+end
+case examples/Aurora/main.frag#2 610be83157e737d5
+clean
+active 0-2,6-40,43-57,59-90
+inactive 4
+off 0 0 0
+on 86 1
+end
 case examples/Back_camera.frag#0 21090adc61afbeb8
 clean
 active 0-3,7-17,20-21
@@ -89,6 +110,13 @@ active 0-2,6-55,57-61
 inactive 4
 off 0 0 0
 on 59 1
+end
+case examples/Contours.frag#0 b6564bceb05e132c
+clean
+active 0-2,6-36,39-53,55-94,97-141
+inactive 4
+off 0 0 0
+on 135 1
 end
 case examples/Coral/main.frag#0 b3bbe6ad772f7753
 clean
@@ -251,6 +279,20 @@ inactive 5
 off 0 0 0
 on 45 1
 end
+case examples/Moon/main.frag#0 269fb8bf30a7683b
+clean
+active 0-2,6-36,39-53,55-166,169-217
+inactive 4
+off 0 0 0
+on 211 1
+end
+case examples/Night_city/main.frag#0 ae258eb556124a6e
+clean
+active 0-2,6-37,40-54,56-79,81-197
+inactive 4
+off 0 0 0
+on 192 1
+end
 case examples/Notifications.frag#0 e1906a259bc0806e
 clean
 active 0-2,6-56
@@ -376,6 +418,20 @@ active 0-2,6-49
 inactive 4
 off 0 0 0
 on 48 1
+end
+case examples/Silk/main.frag#0 d0b50901f61d2886
+clean
+active 0-2,6-45
+inactive 4
+off 0 0 0
+on 44 1
+end
+case examples/Silk/main.frag#1 ef3591cd225ac29c
+clean
+active 0-2,6-37,40-54,56-82
+inactive 4
+off 0 0 0
+on 78 1
 end
 case examples/Sketch/main.frag#0 aad0f4ed16a800f1
 clean

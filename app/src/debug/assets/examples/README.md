@@ -16,6 +16,11 @@ Each example maps one group of inputs to a picture you can check by looking. The
 - [Campfire](Campfire/) Poke the fire; a camp at night in pixels
 - [Snow](Snow/) Tilt to look around the firs; sweep the snow off
 - [Glyphs](Glyphs/) Columns of falling signs; a finger lights them
+- [Moon](Moon/) The moon as it is tonight, from the date
+- [Night city](Night%20city/) The windows light up and go dark by the clock
+- [Silk](Silk/) Soft folds drift by; pick one of three palettes
+- [Contours](Contours.frag) A hiking map whose hills creep past
+- [Aurora](Aurora/) Northern lights sway over a still lake
 
 ## Device inputs
 - [Tilt](Tilt.frag) Tilt the phone; the ball rolls to the low side

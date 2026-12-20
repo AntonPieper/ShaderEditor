@@ -1,4 +1,10 @@
 # Written by tools/tree/oracle.sh from Mesa's glsl_compiler; do not edit.
+case examples/Aurora/main.frag#0 00e482cd69313233 c646086b9ea440d2 agrees
+rename agrees
+case examples/Aurora/main.frag#1 228b38619d9bdb9d 23cd63e156a2509c agrees
+rename agrees
+case examples/Aurora/main.frag#2 610be83157e737d5 b1bfe384a13f6c9c agrees
+rename agrees
 case examples/Back_camera.frag#0 21090adc61afbeb8 7807b26fe45010d9 agrees
 rename agrees
 case examples/Battery.frag#0 3d24f00da7fb520a d135be12f95374dc agrees
@@ -24,6 +30,8 @@ rename agrees
 case examples/Clock.frag#0 4a4c0d0f80af2a4b c0158de778f25479 agrees
 rename agrees
 case examples/Compass.frag#0 ecb2768495120709 9d6ba5ed9a2e1fef agrees
+rename agrees
+case examples/Contours.frag#0 b6564bceb05e132c 312b138ae0993a16 agrees
 rename agrees
 case examples/Coral/main.frag#0 b3bbe6ad772f7753 2ccc29ce10ae0ba3 agrees
 rename agrees
@@ -71,6 +79,10 @@ case examples/Meters.frag#0 1ea4aff768959d0d 4657a02c774fac57 agrees
 rename agrees
 case examples/Mirror.frag#0 636bb2e70b29b249 1ad1243466ee7eb3 agrees
 rename agrees
+case examples/Moon/main.frag#0 269fb8bf30a7683b a13704358defce59 agrees
+rename agrees
+case examples/Night_city/main.frag#0 ae258eb556124a6e e963ce695f48fb03 agrees
+rename agrees
 case examples/Notifications.frag#0 e1906a259bc0806e 33adc6d0443d1597 agrees
 rename agrees
 case examples/Pond/main.frag#0 7399bb09c717c3ba 27a79f9a997ad7cf agrees
@@ -106,6 +118,10 @@ rename agrees
 case examples/Shadow_box.frag#0 8b4915487ff080cc c12434ddfb6b11fe agrees
 rename agrees
 case examples/Shapes.frag#0 44f6c384aa539fab 3059254268e9a82d agrees
+rename agrees
+case examples/Silk/main.frag#0 d0b50901f61d2886 622e40a2ef188df7 agrees
+rename agrees
+case examples/Silk/main.frag#1 ef3591cd225ac29c 111bcaca1f030046 agrees
 rename agrees
 case examples/Sketch/main.frag#0 aad0f4ed16a800f1 4814624ea876e30f agrees
 rename agrees

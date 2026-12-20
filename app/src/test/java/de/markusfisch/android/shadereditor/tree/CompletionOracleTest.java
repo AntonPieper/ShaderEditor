@@ -28,7 +28,11 @@ public class CompletionOracleTest {
 			// A swizzle of components in an order the strip does not
 			// list: it lists each component, and xy, xyz and rgb.
 			"member examples/Campfire/main.frag#1:main.frag#1:80@yx",
+			"member examples/Contours.frag#0:Contours.frag#0:97@yx",
+			"member examples/Contours.frag#0:Contours.frag#0:124@yz",
+			"member examples/Contours.frag#0:Contours.frag#0:127@yz",
 			"member examples/Ink/main.frag#0:main.frag#0:133@bgr",
+			"member examples/Moon/main.frag#0:main.frag#0:108@yx",
 			"member examples/Pond/main.frag#3:main.frag#3:79@rg",
 			"member examples/Pond/main.frag#3:main.frag#3:84@rg",
 			"member examples/Pond/main.frag#3:main.frag#3:85@ba",
@@ -36,6 +40,8 @@ public class CompletionOracleTest {
 			"member examples/Pond/main.frag#4:main.frag#4:29@rg",
 			"member examples/Rain/main.frag#1:main.frag#1:135@yx",
 			"member examples/Rain/main.frag#2:main.frag#2:73@rg",
+			"member examples/Silk/main.frag#0:main.frag#0:25@yx",
+			"member examples/Silk/main.frag#0:main.frag#0:26@yx",
 			"member examples/Snow/main.frag#1:main.frag#1:102@yx",
 			"member examples/Snow/main.frag#5:main.frag#5:107@rg",
 			"member shadertoy/pace.json#0:pace.json#0:60@zw",
