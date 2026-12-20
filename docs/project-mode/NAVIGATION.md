@@ -256,7 +256,7 @@ Why the others lose:
 | warning icon and a number | the same for warnings | "1 warning" |
 | two arrows with an exclamation mark | changed outside while it has unsaved text | "changed outside" |
 | lock | cannot be changed | "read-only" |
-| wallpaper icon | this shader is the installed wallpaper | "wallpaper" |
+| wallpaper icon | this shader is the installed wallpaper, while the system shows this app's wallpaper; the menu says **Update wallpaper** under the same condition | "wallpaper" |
 | › | a folder; a tap goes in | (the row says "folder") |
 
 The file in the editor has the selected background and is announced as selected.

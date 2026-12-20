@@ -679,7 +679,10 @@ public class MainActivity extends AppCompatActivity {
 
 			@Override
 			public boolean isWallpaper() {
-				return screen.isWallpaper();
+				// What the app stored says what it would show; the mark is
+				// for what the system shows.
+				return screen.isWallpaper() &&
+						ShaderWallpaperService.isActive(MainActivity.this);
 			}
 
 			@Override
@@ -730,7 +733,7 @@ public class MainActivity extends AppCompatActivity {
 		int messageId = R.string.wallpaper_set;
 		if (!WallpaperManager.getInstance(this).isWallpaperSupported()) {
 			messageId = R.string.cannot_set_wallpaper;
-		} else if (!ShaderWallpaperService.isRunning()) {
+		} else if (!ShaderWallpaperService.isActive(this)) {
 			Intent intent = new Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)
 					.putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
 							new ComponentName(this, ShaderWallpaperService.class));

@@ -37,6 +37,7 @@ import de.markusfisch.android.shadereditor.project.Previews;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
+import de.markusfisch.android.shadereditor.service.ShaderWallpaperService;
 import de.markusfisch.android.shadereditor.widget.Breadcrumbs;
 
 /**
@@ -658,7 +659,8 @@ final class FolderBrowser {
 			@Nullable
 			@Override
 			public ProjectPath wallpaper() {
-				return library
+				// Only while the system shows this app's wallpaper.
+				return library && ShaderWallpaperService.isActive(app)
 						? projects.library().wallpaperFile(
 								projects.wallpaper().current(),
 								ShaderEditorApp.preferences

@@ -24,6 +24,11 @@ public final class WallpaperSnapshots {
 	}
 
 	private static final String CURRENT = "current";
+	// What current was before the install that replaced it; see reject.
+	private static final String PREVIOUS = "previous";
+	// install and reject run on different threads and read-then-replace
+	// current.
+	private static final Object PUBLISHING = new Object();
 
 	private final File root;
 
@@ -214,14 +219,25 @@ public final class WallpaperSnapshots {
 		}
 		// Published in one rename; whoever reads sees the old one or the new one
 		// whole.
-		if (!StateFile.replace(new File(root, CURRENT),
-				(folder.getName() + "\n" + quality + "\n" + entry + "\n" +
-						(origin != null ? origin : "") + "\n" +
-						(source != null ? source.replace('\n', ' ') : "") +
-						"\n" + Math.max(0, frameRateLimit) + "\n").getBytes(
-						StandardCharsets.UTF_8))) {
-			delete(folder);
-			return "the snapshot cannot be published";
+		synchronized (PUBLISHING) {
+			File previous = new File(root, PREVIOUS);
+			byte[] was = before != null
+					? readOrNull(new File(root, CURRENT))
+					: null;
+			if (was != null) {
+				StateFile.replace(previous, was);
+			} else {
+				previous.delete();
+			}
+			if (!StateFile.replace(new File(root, CURRENT),
+					(folder.getName() + "\n" + quality + "\n" + entry + "\n" +
+							(origin != null ? origin : "") + "\n" +
+							(source != null ? source.replace('\n', ' ') : "") +
+							"\n" + Math.max(0, frameRateLimit) + "\n").getBytes(
+							StandardCharsets.UTF_8))) {
+				delete(folder);
+				return "the snapshot cannot be published";
+			}
 		}
 		// The one installed until now stays for who is reading it; those before
 		// it go.
@@ -232,6 +248,34 @@ public final class WallpaperSnapshots {
 			}
 		}
 		return null;
+	}
+
+	/**
+	 * The service could not draw failed, which only the GPU's compiler
+	 * can tell: the snapshot installed before it is installed again, so
+	 * that the home screen is never left without a picture that worked
+	 * (a process that ends starts with whatever is installed). Returns
+	 * whether it was; false when failed is not the installed one any more
+	 * or there is no earlier one whose files are still there.
+	 */
+	public boolean reject(Snapshot failed) {
+		synchronized (PUBLISHING) {
+			Snapshot now = current();
+			File previous = new File(root, PREVIOUS);
+			byte[] bytes = readOrNull(previous);
+			if (now == null || bytes == null ||
+					!now.folder().equals(failed.folder())) {
+				return false;
+			}
+			File folder = new File(root, new String(bytes,
+					StandardCharsets.UTF_8).split("\n", -1)[0]);
+			if (!folder.isDirectory() ||
+					!StateFile.replace(new File(root, CURRENT), bytes)) {
+				return false;
+			}
+			previous.delete();
+			return true;
+		}
 	}
 
 	// The wallpaper shows the database shader again. The files of the one
