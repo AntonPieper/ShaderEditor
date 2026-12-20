@@ -74,7 +74,7 @@ public final class HostCompletion {
 	static final List<String> INPUT_OPTIONS = List.of(
 			"frame", "filter", "wrap", "min", "mag", "mipmap");
 	static final List<String> TARGET_OPTIONS = List.of(
-			"scale", "size", "format", "initial", "present", "fps");
+			"scale", "size", "format", "initial", "present", "fps", "steps");
 	private static final List<String> COMMANDS = List.of("input", "target");
 	private static final String INITIAL = "initial=\"";
 	private static final String UP = "../";
@@ -451,6 +451,7 @@ public final class HostCompletion {
 			case "scale" -> List.of("1", "0.5", "0.25", "0.125", "0.0625",
 					"0.03125");
 			case "fps" -> List.of("60", "30", "20", "15", "5", "1");
+			case "steps" -> List.of("32", "16", "8", "4", "2");
 			case "format" -> halfFloat
 					? names(HostDirective.Format.values())
 					: List.of("rgba8");

@@ -26,6 +26,8 @@ public class FileNameView extends AppCompatTextView {
 	private boolean wholeOnLongPress;
 	// Cut at the end by the view's own ellipsis instead of in the middle.
 	private boolean cutsAtEnd;
+	// On two lines where one does not hold it, parted before the ending.
+	private boolean twoLines;
 
 	public FileNameView(@NonNull Context context) {
 		super(context);
@@ -67,6 +69,18 @@ public class FileNameView extends AppCompatTextView {
 	}
 
 	/**
+	 * Let the name stand on two lines where one does not hold it, the
+	 * second starting with the ending ({@link NameCut#wrapped}), as
+	 * under a tile's picture. Set the lines of the view to two.
+	 */
+	public void setTwoLines(boolean two) {
+		if (twoLines != two) {
+			twoLines = two;
+			requestLayout();
+		}
+	}
+
+	/**
 	 * Show the whole name in a tooltip on a long press while it is
 	 * cut; for a name with no long press of its own, as a title.
 	 */
@@ -103,10 +117,12 @@ public class FileNameView extends AppCompatTextView {
 			// cut once more by the view's own ellipsis.
 			float room = width -
 					getCompoundPaddingLeft() - getCompoundPaddingRight() - 1;
+			NameCut.Fits fits = text -> getPaint().measureText(text) <= room;
 			String shown = cutsAtEnd
 					? whole
-					: NameCut.cut(whole,
-							text -> getPaint().measureText(text) <= room);
+					: twoLines
+					? NameCut.wrapped(whole, fits)
+					: NameCut.cut(whole, fits);
 			if (!TextUtils.equals(shown, getText())) {
 				super.setText(shown, BufferType.NORMAL);
 				name = whole;

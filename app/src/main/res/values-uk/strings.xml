@@ -342,12 +342,28 @@
 	<!-- A part of the drawer's path, its place in the path: "Examples, 2 of 3" -->
 	<string name="nav_path_part">%1$s, %2$d of %3$d</string>
 	<string name="nav_read_only">Read-only</string>
-	<string name="nav_built_in">Built in</string>
-	<string name="nav_examples_count">%d examples</string>
-	<string name="nav_examples_opening">Opening the examples…</string>
-	<string name="nav_examples_failed">The examples cannot be opened: their session cannot be kept</string>
-	<string name="nav_order_changed">Last changed first</string>
+	<string name="nav_examples_failed">Explore cannot be opened: its session cannot be kept</string>
+	<string name="nav_explore">Огляд</string>
+	<string name="nav_search_hint">Пошук</string>
+	<string name="nav_example">Приклад</string>
+	<string name="nav_explore_all">Усі</string>
+	<string name="nav_explore_wallpaper">Будь-який із них можна зробити живими шпалерами.</string>
+	<string name="nav_order_changed">Last changed</string>
 	<string name="nav_order_name">By name</string>
+	<string name="nav_pictures">Pictures</string>
+	<string name="nav_list">List</string>
+	<string name="nav_recent">Нещодавні</string>
+	<string name="nav_all_link">Усі %d</string>
+	<string name="nav_all_link_spoken">%s shaders</string>
+	<string name="nav_all_shaders">Усі шейдери</string>
+	<string name="nav_this_week">Цього тижня</string>
+	<string name="nav_last_week">Минулого тижня</string>
+	<string name="nav_undated">Без дати</string>
+	<string name="nav_today">Сьогодні</string>
+	<string name="nav_in_folder">у %s</string>
+	<string name="nav_my_folders">My folders</string>
+	<string name="nav_in_no_folder">Not in a folder</string>
+	<string name="nav_my_shaders">My shaders</string>
 	<string name="unsaved_changes">unsaved changes</string>
 	<string name="nav_rename">Rename</string>
 	<string name="nav_move">Move…</string>
@@ -369,6 +385,20 @@
 	<string name="nav_cannot_open_file">This file cannot be opened</string>
 	<string name="nav_show_more">Show more</string>
 	<string name="nav_shown_of">%1$d of %2$d</string>
+	<plurals name="nav_holds_shaders">
+		<item quantity="one">%d shader</item>
+		<item quantity="few">%d shaders</item>
+		<item quantity="many">%d shaders</item>
+		<item quantity="other">%d shaders</item>
+	</plurals>
+	<plurals name="nav_holds_files">
+		<item quantity="one">%d file</item>
+		<item quantity="few">%d files</item>
+		<item quantity="many">%d files</item>
+		<item quantity="other">%d files</item>
+	</plurals>
+	<string name="nav_holds_nothing">Empty</string>
+	<string name="nav_main_shader">Main shader</string>
 	<string name="nav_runs">Runs %1$s</string>
 	<string name="nav_manifest_invalid">Not valid: %1$s</string>
 	<string name="nav_default_shader">Default shader</string>
@@ -381,8 +411,8 @@
 	<string name="nav_cannot_open_tap">%1$s cannot be opened here: the editor opens files up to 16 MB</string>
 	<string name="nav_kind_folder">folder</string>
 	<string name="nav_kind_shader">shader</string>
-	<string name="nav_kind_shader_not_run">shader, not run yet</string>
-	<string name="nav_kind_shader_failed">shader, failed to build</string>
+	<string name="nav_state_not_run">not run yet</string>
+	<string name="nav_state_failed">failed to build</string>
 	<string name="nav_kind_pass">shader pass</string>
 	<string name="nav_kind_image">image</string>
 	<string name="nav_kind_image_size">image, %1$d by %2$d</string>
@@ -428,7 +458,7 @@
 	<string name="nav_try_again">Try again</string>
 	<string name="nav_empty_folder">Nothing in this folder</string>
 	<string name="nav_library_empty">No shaders yet. A new shader is saved here, in ShaderEditor.</string>
-	<string name="no_file_open">No file open. Create a shader or pick an example.</string>
+	<string name="no_file_open">No file open. Create a shader or open one from Explore.</string>
 	<string name="nav_cannot_read">This folder cannot be read</string>
 	<string name="nav_cannot_be_opened">Cannot be opened</string>
 	<string name="nav_lost_folder">Shader Editor can no longer open this folder</string>
@@ -649,6 +679,12 @@
 		<item quantity="few">%d passes</item>
 		<item quantity="many">%d passes</item>
 		<item quantity="other">%d passes</item>
+	</plurals>
+	<plurals name="passes_runs">
+		<item quantity="one">%d run</item>
+		<item quantity="few">%d runs</item>
+		<item quantity="many">%d runs</item>
+		<item quantity="other">%d runs</item>
 	</plurals>
 	<string name="passes_key">read the last frame</string>
 	<string name="passes_first_frame">first frame</string>
@@ -886,4 +922,10 @@
 	<string name="share_missing_message">Бракує або не можна надіслати:\n\n%s</string>
 	<string name="share_anyway">Усе одно поділитися</string>
 	<string name="not_shared">Не надіслано: %s</string>
+	<string name="app_icon">Значок застосунку</string>
+	<string name="app_icon_note">Деякі лаунчери прибирають значок з головного екрана, коли він змінюється. У списку застосунків він залишається.</string>
+	<string name="icon_vector">Vector</string>
+	<string name="icon_call">Call</string>
+	<string name="icon_fold">Fold</string>
+	<string name="icon_classic">Класичний</string>
 </resources>
