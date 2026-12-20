@@ -499,9 +499,9 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			}
 			SpannableString text = new SpannableString(shown);
 			if (path) {
-				int dim = AppCompatResources.getColorStateList(
-						itemView.getContext(), R.color.navigation_row_mark)
-						.getDefaultColor();
+				ColorStateList marks = color(item, R.color.navigation_row_mark);
+				int dim = marks.getColorForState(itemView.getDrawableState(),
+						marks.getDefaultColor());
 				int start = PathName.start(shown);
 				int end = PathName.end(shown);
 				if (start > 0) {
