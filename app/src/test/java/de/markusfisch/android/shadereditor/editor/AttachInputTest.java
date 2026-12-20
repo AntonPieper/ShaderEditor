@@ -282,4 +282,99 @@ public class AttachInputTest {
 						text.indexOf("#pragma se input", 5)), edited,
 				ProjectPath.parse("textures/n.png").value()));
 	}
+
+	private static String swap(String text, String sampler, String file) {
+		AttachInput.Edit edit = AttachInput.edit(text, sampler,
+				"#pragma se input \"" + file + "\"\nuniform sampler2D x;");
+		return edit == null ? null : text.substring(0, edit.start()) +
+				edit.text() + text.substring(edit.end());
+	}
+
+	@Test
+	public void thePathOfASamplerIsTheOneReplaceChanges() {
+		String two = "#pragma se input \"../a.png\" wrap=repeat\n" +
+				"uniform sampler2D a;\nuniform sampler2D b;\n";
+		assertEquals("../a.png", AttachInput.path(two, "a"));
+		assertNull(AttachInput.path(two, "b"));
+	}
+
+	private static final String PASS = "#pragma se input \"blur.frag\"\n" +
+			"uniform sampler2D blur;\nvoid main() { c = texture(blur, uv); }\n";
+
+	@Test
+	public void theSamplerTakesTheNameOfTheNewFile() {
+		assertEquals("#pragma se input \"ripples.frag\"\n" +
+						"uniform sampler2D ripples;\n" +
+						"void main() { c = texture(ripples, uv); }\n",
+				swap(PASS, "blur", "ripples.frag"));
+	}
+
+	@Test
+	public void aSwapOneAfterTheOtherKeepsBothNames() {
+		String two = "#pragma se input \"blur.frag\"\nuniform sampler2D blur;\n" +
+				"#pragma se input \"ripples.frag\"\nuniform sampler2D ripples;\n";
+		String first = swap(two, "blur", "ripples.frag");
+		// ripples is taken by the second: the first gets the next name.
+		assertEquals("#pragma se input \"ripples.frag\"\n" +
+				"uniform sampler2D ripples2;\n" +
+				"#pragma se input \"ripples.frag\"\n" +
+				"uniform sampler2D ripples;\n", first);
+		assertEquals("#pragma se input \"ripples.frag\"\n" +
+				"uniform sampler2D ripples2;\n" +
+				"#pragma se input \"blur.frag\"\n" +
+				"uniform sampler2D blur;\n", swap(first, "ripples", "blur.frag"));
+	}
+
+	@Test
+	public void aNameTheAuthorChoseStays() {
+		assertEquals("#pragma se input \"ripples.frag\"\n" +
+						"uniform sampler2D last;\nx = last;\n",
+				swap("#pragma se input \"blur.frag\"\n" +
+						"uniform sampler2D last;\nx = last;\n", "last",
+						"ripples.frag"));
+	}
+
+	@Test
+	public void aNumberTheAppAddedIsTheAppsName() {
+		assertEquals("#pragma se input \"ripples.frag\"\n" +
+						"uniform sampler2D ripples;\n",
+				swap("#pragma se input \"noise.png\"\n" +
+						"uniform sampler2D noise2;\n", "noise2", "ripples.frag"));
+	}
+
+	@Test
+	public void aNameInUseIsSkippedAndAnIncludeBlocks() {
+		// A name in use is skipped: ripples is a function here.
+		assertEquals("#pragma se input \"ripples.frag\"\n" +
+						"uniform sampler2D ripples2;\nvoid ripples() {}\n",
+				swap("#pragma se input \"blur.frag\"\n" +
+						"uniform sampler2D blur;\nvoid ripples() {}\n", "blur",
+						"ripples.frag"));
+		assertEquals("#pragma se input \"ripples.frag\"\n" +
+						"uniform sampler2D blur;\n#include \"a.glsl\"\n",
+				swap("#pragma se input \"blur.frag\"\n" +
+						"uniform sampler2D blur;\n#include \"a.glsl\"\n", "blur",
+						"ripples.frag"));
+	}
+
+	@Test
+	public void commentsAndMacrosAndLineEnds() {
+		assertEquals("#pragma se input \"ripples.frag\"\r\n" +
+						"uniform sampler2D ripples; // blur\r\n" +
+						"#define T(p) texture(ripples, p)\r\n",
+				swap("#pragma se input \"blur.frag\"\r\n" +
+						"uniform sampler2D blur; // blur\r\n" +
+						"#define T(p) texture(blur, p)\r\n", "blur",
+						"ripples.frag"));
+	}
+
+	@Test
+	public void theCaretIsOnTheDeclarationAfterARename() {
+		String text = "#define T(p) texture(blur, p)\n" + PASS;
+		AttachInput.Edit edit = AttachInput.edit(text, "blur",
+				"#pragma se input \"ripples.frag\"\nuniform sampler2D x;");
+		String done = text.substring(0, edit.start()) + edit.text() +
+				text.substring(edit.end());
+		assertTrue(done.substring(edit.declaration()).startsWith("uniform"));
+	}
 }

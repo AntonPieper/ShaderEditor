@@ -66,7 +66,8 @@ public final class AttachInput {
 		}
 		Matcher old = annotation(text, m -> sampler.equals(m.group(4)));
 		if (old != null) {
-			return replace(text, old, spot, lines[0]);
+			return rename(text, replace(text, old, spot, lines[0]),
+					sampler, old.group(2), lines[0]);
 		}
 		int eol = text.indexOf('\n', spot.start());
 		String lineEnd = eol > 0 && text.charAt(eol - 1) == '\r'
@@ -108,6 +109,15 @@ public final class AttachInput {
 		Matcher old = annotation(text, m -> text.substring(0, m.start())
 				.split("\n", -1).length - 1 == line);
 		return old != null ? old.group(4) : null;
+	}
+
+	/**
+	 * The path on the input line of sampler that Replace changes, as
+	 * written; null where sampler has none.
+	 */
+	public static String path(String text, String sampler) {
+		Matcher old = annotation(text, m -> sampler.equals(m.group(4)));
+		return old != null ? old.group(2).replace("\"", "") : null;
 	}
 
 	private interface Which { boolean test(Matcher found); }
@@ -165,6 +175,52 @@ public final class AttachInput {
 				(frame.find(path.end()) ? frame.group() : "");
 		return new Edit(old.start(2), end, line,
 				spot.start() + line.length() - (end - old.start(2)));
+	}
+
+	// The sampler takes the name the app gives to the new file where
+	// it bears the one it gave to the old, and the rename cannot change
+	// what else the text means (UseBuiltin); one edit with the path.
+	private static Edit rename(String text, Edit path, String sampler,
+			String oldPath, String directive) {
+		Matcher now = Pattern.compile("\"[^\"\n]*\"").matcher(directive);
+		String base = InsertTexture.name("", oldPath.replace("\"", ""));
+		String name = now.find()
+				? InsertTexture.name(text, now.group().replace("\"", ""))
+				: null;
+		if (path == null || name == null || name.equals(sampler) ||
+				!sampler.matches(Pattern.quote(base) + "|" +
+						Pattern.quote(base) + "(?:[2-9]|[1-9]\\d+)") ||
+				InsertTexture.name("", now.group().replace("\"", ""))
+						.equals(base)) {
+			return path;
+		}
+		String done = text.substring(0, path.start()) + path.text() +
+				text.substring(path.end());
+		UseBuiltin.Edit use = UseBuiltin.edit(done, sampler, name);
+		if (use == null) {
+			return path;
+		}
+		String all = done.substring(0, use.start()) + use.text() +
+				done.substring(use.end());
+		int head = 0;
+		int tail = 0;
+		while (head < text.length() && head < all.length() &&
+				text.charAt(head) == all.charAt(head)) {
+			++head;
+		}
+		while (tail < text.length() - head && tail < all.length() - head &&
+				text.charAt(text.length() - 1 - tail) ==
+						all.charAt(all.length() - 1 - tail)) {
+			++tail;
+		}
+		// Only the line of the declaration is asked: a rename keeps lines.
+		int at = 0;
+		for (int i = done.indexOf('\n'); i > -1 && i < path.declaration();
+				i = done.indexOf('\n', i + 1)) {
+			at = all.indexOf('\n', at) + 1;
+		}
+		return new Edit(head, text.length() - tail,
+				all.substring(head, all.length() - tail), at);
 	}
 
 	private static String declare(Spot spot, List<String> names) {
