@@ -145,6 +145,11 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		return shaderSource;
 	}
 
+	/** Return the number of the last plan or quality asked for. */
+	public int requested() {
+		return shaderView.getEngine().requested();
+	}
+
 	/** Return whether what was set last drew or will never draw. */
 	public boolean hasShaderSettled() {
 		return settledRequest == shaderView.getEngine().requested();

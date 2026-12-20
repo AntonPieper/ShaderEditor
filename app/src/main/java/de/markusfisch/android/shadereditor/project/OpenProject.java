@@ -780,6 +780,12 @@ public final class OpenProject {
 		return document(path);
 	}
 
+	// What storage holds of path while its document has no unsaved text.
+	public String stored(ProjectPath path) {
+		FileRecord record = loaded(path);
+		return record != null && !record.edited() ? record.base() : null;
+	}
+
 	// The modified documents and the files not in memory with a journal.
 	public Set<ProjectPath> unsaved() {
 		Set<ProjectPath> unsaved = new HashSet<>();

@@ -30,6 +30,10 @@ public final class ProjectFile implements OpenItem {
 
 		void onSaved();
 
+		// Files were written, whatever else was not, on request or not.
+		void onWritten(@NonNull ProjectFile file,
+				@NonNull List<ProjectPath> written);
+
 		void onFailed(@NonNull String message);
 
 		// The file was changed for the first time, where it cannot be saved:
@@ -268,9 +272,13 @@ public final class ProjectFile implements OpenItem {
 			return;
 		}
 		project.save(explicit, outcomes -> {
+			List<String> told = failures(outcomes, explicit);
+			List<ProjectPath> written = written(outcomes);
+			if (!written.isEmpty()) {
+				listener.onWritten(this, written);
+			}
 			// "Saved" only when every write was made and nothing else happened;
 			// else each file is named with what became of it.
-			List<String> told = failures(outcomes, explicit);
 			if (told.isEmpty()) {
 				if (explicit) {
 					listener.onSaved();
@@ -280,6 +288,20 @@ public final class ProjectFile implements OpenItem {
 			}
 			listener.onChanged();
 		});
+	}
+
+	@NonNull
+	static List<ProjectPath> written(
+			@NonNull Map<ProjectPath, OpenProject.Outcome> outcomes) {
+		List<ProjectPath> written = new ArrayList<>();
+		for (Map.Entry<ProjectPath, OpenProject.Outcome> entry :
+				outcomes.entrySet()) {
+			if (entry.getValue() instanceof OpenProject.Saved ||
+					entry.getValue() instanceof OpenProject.Created) {
+				written.add(entry.getKey());
+			}
+		}
+		return written;
 	}
 
 	// A file changed outside is said by its bar and its mark in the drawer;

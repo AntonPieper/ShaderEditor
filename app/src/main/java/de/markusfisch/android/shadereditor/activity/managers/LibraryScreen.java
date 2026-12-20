@@ -337,9 +337,13 @@ public final class LibraryScreen implements ShaderScreen {
 					if (preparation != null) {
 						ProjectFile file = files.file();
 						String key = files.key();
-						ProjectPath running = file != null
-								? file.getProject().running()
-								: null;
+						OpenProject project = file != null
+								? file.getProject() : null;
+						ProjectPath running = project != null
+								? project.running() : null;
+						// Of the texts this build was made of.
+						int generation = project != null
+								? project.generation() : 0;
 						looks.quality(files.key(), running, quality,
 								kept -> {
 									if (file != null) {
@@ -355,7 +359,7 @@ public final class LibraryScreen implements ShaderScreen {
 											Arrays.asList(key, running));
 									// A sheet that came back opened before they were set.
 									passesViewChanged();
-									looks.ran(files.key(), running);
+									looks.ran(key, running, project, generation);
 								});
 					} else {
 						// No build reports, so only the manifest can be wrong.
@@ -1596,10 +1600,16 @@ public final class LibraryScreen implements ShaderScreen {
 						ShaderScreen.SAVED_NOTICE_MILLIS);
 				ProjectFile file = files.file();
 				if (file != null) {
-					looks.saved(files.key(), file.getPath(),
-							file.getProject().running());
 					drawer.saved(files.key(), file.getPath());
 				}
+			}
+
+			@Override
+			public void onWritten(@NonNull ProjectFile file,
+					@NonNull List<ProjectPath> written) {
+				// Of the project that wrote them, not the one shown now.
+				looks.saved(file.getProject().id(), file.getProject(),
+						written);
 			}
 
 			@Override

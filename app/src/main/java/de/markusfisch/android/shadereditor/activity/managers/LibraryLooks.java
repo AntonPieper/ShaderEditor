@@ -8,6 +8,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.util.Consumer;
 
+import java.util.Collection;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
@@ -27,10 +28,11 @@ import de.markusfisch.android.shadereditor.project.Projects;
  * What the app keeps of files besides their text, as the database
  * kept it of its shaders: the picture of a shader of any folder, and
  * for the library's files the quality each runs at and whether the
- * wallpaper shows it. A file that runs without a picture gets one of
- * its first frame, and a file saved on request one of what it draws
- * then. Call it on the main thread; nothing it hears after it was
- * destroyed does anything.
+ * wallpaper shows it. A picture is kept with the revision of the text
+ * it shows. A file that runs without a picture of the text it has in
+ * storage gets one of its first frame, and a file written one of what
+ * it draws, while that is made of the texts written. Call it on the
+ * main thread; nothing it hears after it was destroyed does anything.
  */
 public final class LibraryLooks {
 	/** Gets the quality to run at. */
@@ -50,6 +52,13 @@ public final class LibraryLooks {
 	@Nullable
 	private ProjectPath wallpaper;
 	private int runs;
+	// What the preview was given last, made of the texts of ranGeneration.
+	@Nullable
+	private String ranKey;
+	@Nullable
+	private ProjectPath ranPath;
+	private int ranGeneration;
+	private int ranRequested;
 	// Counts the qualities and limits kept: a read asked before one may
 	// have found the one before it.
 	private int keeps;
@@ -153,11 +162,18 @@ public final class LibraryLooks {
 		}
 	}
 
-	/** The file at path of the folder key runs now. */
-	public void ran(@Nullable String key, @Nullable ProjectPath path) {
-		if (path == null || key == null) {
+	/** The file at path of the folder key runs, made of generation of project. */
+	public void ran(@Nullable String key, @Nullable ProjectPath path,
+			@Nullable OpenProject project, int generation) {
+		if (path == null || key == null || project == null) {
 			return;
 		}
+		ranKey = key;
+		ranPath = path;
+		ranGeneration = generation;
+		ranRequested = view.requested();
+		String stored = project.generation() == generation
+				? project.stored(path) : null;
 		execute(() -> {
 			Previews previews = projects.previews(key);
 			Previews.Picture picture = previews != null
@@ -166,31 +182,37 @@ public final class LibraryLooks {
 			// The database's grey square is no picture either, and one
 			// that came with the app is replaced by what it draws here.
 			boolean missing = previews != null && (picture == null ||
-					Previews.BUNDLED.equals(picture.revision()) ||
+					!picture.shows(stored) ||
 					OldPlaceholder.real(context, picture.png()) == null);
 			handler.post(() -> {
 				if (missing && !destroyed) {
-					capture(key, path, null);
+					capture(key, path, null, stored);
 				}
 			});
 		});
 	}
 
 	/**
-	 * The file saved of the folder key was saved while running runs: that
-	 * one gets the final picture, and saved, when it is another file, the
-	 * one of its pass; a file that is no pass keeps what it has.
+	 * The files written of project of the folder key: while what draws is
+	 * made of the texts written, the file that runs gets the final
+	 * picture and each other a pass of its own.
 	 */
-	public void saved(@Nullable String key, @NonNull ProjectPath saved,
-			@Nullable ProjectPath running) {
-		if (key == null) {
+	public void saved(@Nullable String key, @NonNull OpenProject project,
+			@NonNull Collection<ProjectPath> written) {
+		if (key == null || !key.equals(ranKey) ||
+				project.generation() != ranGeneration ||
+				view.requested() != ranRequested) {
 			return;
 		}
-		if (running != null) {
-			capture(key, running, null);
+		String stored = project.stored(ranPath);
+		if (stored != null) {
+			capture(key, ranPath, null, stored);
 		}
-		if (!saved.equals(running)) {
-			capture(key, saved, saved);
+		for (ProjectPath path : written) {
+			stored = project.stored(path);
+			if (stored != null && !path.equals(ranPath)) {
+				capture(key, path, path, stored);
+			}
 		}
 	}
 
@@ -295,14 +317,14 @@ public final class LibraryLooks {
 	// The preview answers after its next complete frame, with the picture
 	// of the pass of file, or the final one for null.
 	private void capture(@NonNull String key, @NonNull ProjectPath path,
-			@Nullable ProjectPath file) {
+			@Nullable ProjectPath file, @Nullable String revision) {
 		view.requestThumbnail(file, png -> {
 			if (png == null) {
 				return;
 			}
 			handler.post(() -> {
 				if (!destroyed) {
-					projects.setPreview(key, path, null, png, problem -> {
+					projects.setPreview(key, path, revision, png, problem -> {
 						tell(problem);
 						if (problem == null && !destroyed) {
 							pictured.pictured(key, path, png);

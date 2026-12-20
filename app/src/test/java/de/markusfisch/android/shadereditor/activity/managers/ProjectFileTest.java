@@ -1,11 +1,35 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
+
 public class ProjectFileTest {
+	@Test
+	public void everyFileWrittenCountsAsSavedWhateverElseWasNot() {
+		ProjectPath a = ProjectPath.parse("a.frag").value();
+		ProjectPath b = ProjectPath.parse("b.frag").value();
+		ProjectPath c = ProjectPath.parse("c.frag").value();
+		ProjectPath d = ProjectPath.parse("d.frag").value();
+		Map<ProjectPath, OpenProject.Outcome> outcomes = new LinkedHashMap<>();
+		outcomes.put(a, new OpenProject.Saved("sha256:a"));
+		outcomes.put(b, new OpenProject.Failed("a character cannot be held"));
+		outcomes.put(c, new OpenProject.Created("sha256:c"));
+		outcomes.put(d, new OpenProject.Conflict("changed elsewhere"));
+
+		assertEquals(List.of(a, c), ProjectFile.written(outcomes));
+		assertTrue(ProjectFile.written(Map.of()).isEmpty());
+	}
+
 	@Test
 	public void aReadOnlyProjectTellsOnceWhenAnyOfItsFilesHoldsAChange() {
 		assertTrue(ProjectFile.tells(true, false, true));

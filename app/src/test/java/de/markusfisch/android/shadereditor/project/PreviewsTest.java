@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.project;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -32,6 +33,21 @@ public class PreviewsTest {
 		picture = previews().get(path("Plasma.frag"));
 		assertArrayEquals(Pictures.png(2), picture.png());
 		assertEquals("sha256:b", picture.revision());
+	}
+
+	@Test
+	public void aPictureShowsTheTextStoredWhenItsRevisionIsThatOne() {
+		byte[] png = Pictures.png(1);
+		assertTrue(new Previews.Picture(png, "sha256:a").shows("sha256:a"));
+		assertFalse(new Previews.Picture(png, "sha256:a").shows("sha256:b"));
+		// Taken before revisions were kept: of what it was.
+		assertFalse(new Previews.Picture(png, "").shows("sha256:b"));
+		// Of no stored text asked for, any capture does; one that came
+		// with the app never does.
+		assertTrue(new Previews.Picture(png, "sha256:a").shows(null));
+		assertFalse(new Previews.Picture(png, Previews.BUNDLED).shows(null));
+		assertFalse(new Previews.Picture(png, Previews.BUNDLED)
+				.shows("sha256:a"));
 	}
 
 	@Test
