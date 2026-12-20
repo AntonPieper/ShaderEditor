@@ -352,8 +352,15 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 						? main
 						: action;
 				button.setVisibility(View.VISIBLE);
+				if (way == Notice.Action.SEARCH_ALL) {
+					button.setText(button.getContext().getString(
+							R.string.nav_search_all, notice.label()));
+					button.setOnClickListener(v -> listener.onNotice(way));
+					continue;
+				}
 				button.setText(switch (way) {
 					case STOP -> R.string.nav_stop;
+					case SEARCH_ALL -> 0;
 					case TRY_AGAIN -> R.string.nav_try_again;
 					case CHOOSE_AGAIN -> kind == Notice.Kind.LOST_FILE
 							? R.string.nav_choose_file_again

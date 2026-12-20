@@ -100,7 +100,8 @@ public final class FolderChoice {
 		if (moving != null) {
 			actions.remove(Notice.Action.CHOOSE_AGAIN);
 		}
-		return new Notice(notice.kind(), notice.reason(), actions);
+		return new Notice(notice.kind(), notice.reason(), actions,
+				notice.label());
 	}
 
 	/**

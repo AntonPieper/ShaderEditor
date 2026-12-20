@@ -44,6 +44,7 @@ final class GoToFile {
 	private static final String QUERY = "query";
 	private static final String SHOWN = "shown";
 	private static final String KEYBOARD = "keyboard";
+	private static final String WIDE = "wide";
 	// After so many files and folders, each some 200 bytes kept, no other
 	// folder is read: 90,000 were more than a heap of 48 MB holds.
 	private static final int MOST = 50_000;
@@ -88,6 +89,8 @@ final class GoToFile {
 	// To query, or to the one before it until that is answered.
 	@Nullable
 	private Finding.Result result;
+	// The walk begins at the root of the place, not at the folder shown.
+	private boolean wide;
 	// Enter was pressed: what query names exactly opens once it is found.
 	private boolean entered;
 	@Nullable
@@ -224,6 +227,12 @@ final class GoToFile {
 		ask();
 	}
 
+	/** Searches again from the root of the place, with the same text. */
+	void widen() {
+		wide = true;
+		again();
+	}
+
 	/**
 	 * The screen goes: nothing more is read. The keyboard is not put down,
 	 * as {@link #close()} does: with the screen made again it is kept or
@@ -242,6 +251,7 @@ final class GoToFile {
 		query = "";
 		result = null;
 		entered = false;
+		wide = false;
 		said = null;
 		field.setText("");
 		header.setVisibility(View.VISIBLE);
@@ -259,6 +269,7 @@ final class GoToFile {
 			state.putString(QUERY, field.getText().toString());
 			state.putInt(SHOWN, shown);
 			state.putBoolean(KEYBOARD, SoftKeyboard.isOpen(field));
+			state.putBoolean(WIDE, wide);
 		}
 	}
 
@@ -268,6 +279,7 @@ final class GoToFile {
 			return;
 		}
 		open();
+		wide = state.getBoolean(WIDE);
 		field.setText(typed);
 		field.setSelection(typed.length());
 		shown = state.getInt(SHOWN);
@@ -299,7 +311,8 @@ final class GoToFile {
 	}
 
 	private void begin() {
-		Level level = browser.level();
+		Level level = wide ? Level.root(browser.level().key())
+				: browser.level();
 		List<Crumb> path = browser.path(level);
 		walk = new Walk(new Finding(new Finding.Words(
 				context.getString(R.string.nav_search_in,
@@ -466,15 +479,37 @@ final class GoToFile {
 			return new Notice(Notice.Kind.SEARCH_STOPPED, line);
 		} else if (walk.reading > 0) {
 			return new Notice(Notice.Kind.SEARCHING, line);
-		} else if (found.count() == 0) {
+		}
+		List<Notice.Action> ways = List.of();
+		String label = null;
+		if (found.count() == 0) {
 			String none = context.getString(R.string.nav_search_none,
 					found.query());
 			line = line != null ? none + "\n" + line : none;
+			if (offersWider(found.count(), wide, browser.level())) {
+				List<Crumb> up = browser.path(Level.root(
+						browser.level().key()));
+				ways = List.of(Notice.Action.SEARCH_ALL);
+				label = up.get(up.size() - 1).name();
+			}
 		}
 		if (walk.cut) {
 			String cut = context.getString(R.string.nav_search_cut);
 			line = line != null ? line + "\n" + cut : cut;
 		}
-		return line != null ? new Notice(Notice.Kind.SEARCHED, line) : null;
+		return line != null
+				? new Notice(Notice.Kind.SEARCHED, line, ways, label)
+				: null;
+	}
+
+	/**
+	 * Whether a search offers the whole place: it found nothing, and was
+	 * of a folder below the root of one.
+	 */
+	static boolean offersWider(int count, boolean wide,
+			@NonNull Level level) {
+		String path = level.path();
+		return count == 0 && !wide && level.key() != null && path != null &&
+				!path.isEmpty();
 	}
 }

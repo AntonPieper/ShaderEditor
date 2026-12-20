@@ -420,6 +420,7 @@
 	<string name="nav_search_stopped">Stopped searching</string>
 	<string name="search_none">Ничего не найдено по запросу «%1$s»</string>
 	<string name="nav_search_none">No name or path here contains “%1$s”</string>
+	<string name="nav_search_all">Search all of %1$s</string>
 	<string name="nav_search_cut">Too many files: only the nearest were searched</string>
 	<plurals name="nav_search_unread">
 		<item quantity="one">%d folder could not be read</item>

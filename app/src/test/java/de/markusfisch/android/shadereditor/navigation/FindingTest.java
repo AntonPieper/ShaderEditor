@@ -60,6 +60,17 @@ public class FindingTest {
 		assertNull(finding.find("lib/Noise.glsl", 10).exact());
 	}
 
+	// The walk from the folder shown does not find what lies above it; the
+	// walk from the root, with the same text, does, as a path from there.
+	@Test
+	public void theWholePlaceFindsWhatLiesAboveTheFolderShown() {
+		assertEquals(List.of(), paths(findingIn("lib", "lib/noise.glsl"),
+				"tunnel"));
+		assertEquals(List.of("tunnel.frag"), paths(
+				findingIn(null, "tunnel.frag", "lib/", "lib/noise.glsl"),
+				"tunnel"));
+	}
+
 	private static List<String> paths(Finding finding, String query) {
 		List<String> paths = new ArrayList<>();
 		for (Listing.Section section : finding.find(query, 10).sections()) {
@@ -72,6 +83,11 @@ public class FindingTest {
 
 	// Of these paths, a folder's with a slash at its end.
 	private static Finding finding(String... paths) {
+		return findingIn(null, paths);
+	}
+
+	// Collected from the folder in, null for the root.
+	private static Finding findingIn(String in, String... paths) {
 		List<OpenProject.Item> items = new ArrayList<>();
 		for (String path : paths) {
 			items.add(new OpenProject.Item(ProjectPath.parse(path).value(),
@@ -79,7 +95,7 @@ public class FindingTest {
 		}
 		Finding finding = new Finding(new Finding.Words("In a and its folders",
 				"Folders", "Show more", "%1$d of %2$d"), List.of());
-		finding.add(new Finding.Root(KEY, null, "", "", Set.of(), Set.of(),
+		finding.add(new Finding.Root(KEY, in, "", "", Set.of(), Set.of(),
 				Set.of(), null, item -> null), items);
 		return finding;
 	}
