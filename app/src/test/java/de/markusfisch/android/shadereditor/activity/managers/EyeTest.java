@@ -100,4 +100,106 @@ public class EyeTest {
 		assertFalse(eye.show(NOTES, false));
 		assertFalse(eye.restores());
 	}
+
+	private static final String OWN = "own/main.frag";
+	private static final String OWN_TWO = "own/other.frag";
+	private static final String EX = "examples/Glow.frag";
+	private static final String EX_TWO = "examples/Ink.frag";
+	private static final String EX_LIB = "examples/lib/noise.glsl";
+
+	private boolean tapExample(String file, boolean hidden) {
+		return eye.show(file, hidden, true, true);
+	}
+
+	// What the screen does for a tap that is not told "text" later: from
+	// the code shown it hides, and nothing else happens.
+	@Test
+	public void aTapOnAnExampleShowsItsPictureAtOnce() {
+		eye.show(OWN, false);
+		assertTrue(tapExample(EX, false));
+	}
+
+	@Test
+	public void fromPictureToPictureNothingChanges() {
+		eye.show(OWN, false);
+		tapExample(EX, false);
+		// The code is hidden now: the answer is what the screen has, so
+		// nothing is toggled and nothing is told.
+		assertTrue(tapExample(EX_TWO, true));
+	}
+
+	@Test
+	public void aTapOnTheNextExampleShowsItsPictureAlsoAfterTheCodeWasLookedAt() {
+		eye.show(OWN, false);
+		tapExample(EX, false);
+		assertTrue(tapExample(EX_TWO, false));
+	}
+
+	@Test
+	public void ownFilesKeepTheStateTheyHad() {
+		eye.show(OWN, false);
+		tapExample(EX, false);
+		assertFalse(eye.show(OWN_TWO, true, false, true));
+
+		eye.show(OWN, true);
+		tapExample(EX, true);
+		assertTrue(eye.show(OWN_TWO, false, false, true));
+	}
+
+	@Test
+	public void anyOtherWayToAFileOfThePlaceShowsItsText() {
+		eye.show(OWN, false);
+		tapExample(EX, false);
+		assertFalse(eye.show(EX_LIB, true, true, false));
+	}
+
+	@Test
+	public void theSameFileShownAgainKeepsWhatIsOnTheScreen() {
+		eye.show(OWN, false);
+		tapExample(EX, false);
+		assertTrue(eye.show(EX, true, true, false));
+		assertFalse(eye.show(EX, false, true, false));
+	}
+
+	@Test
+	public void aMarkdownFileOfThePlaceIsItsPageNotThePicture() {
+		eye.show(OWN, false);
+		assertFalse(eye.show("examples/README.md", false, true, true));
+	}
+
+	@Test
+	public void withoutAPictureTheCodeStaysAsToday() {
+		eye.show(OWN, false);
+		assertFalse(eye.show(EX, false, false, true));
+	}
+
+	@Test
+	public void aCopyDoesNotJumpAndTheNextOpenedFileIsOwnAgain() {
+		eye.show(OWN, false);
+		tapExample(EX, false);
+		// Shown, not tapped, with the picture alone on the screen.
+		assertTrue(eye.show("own/Glow.frag", true, false, false));
+		assertFalse(eye.show(OWN_TWO, true, false, true));
+	}
+
+	@Test
+	public void aRotationKeepsWhatWasKept() {
+		eye.show(OWN, true);
+		tapExample(EX, true);
+		Eye again = new Eye();
+		again.restoreState(eye.file(), eye.away(), eye.ownHidden());
+		// What was on the screen is hidden code, the example first.
+		assertTrue(again.show(EX, true, true, false));
+		assertTrue(again.show(OWN_TWO, false, false, true));
+	}
+
+	// A process that died has no listing of places: the project says
+	// where it comes from, and the state it saved is all the eye has.
+	@Test
+	public void anExampleRestoredFirstThenAnOwnFile() {
+		Eye again = new Eye();
+		again.restoreState(EX, true, false);
+		assertTrue(again.show(EX, true, true, false));
+		assertFalse(again.show(OWN, true, false, true));
+	}
 }

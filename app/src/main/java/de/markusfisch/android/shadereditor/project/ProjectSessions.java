@@ -33,7 +33,16 @@ public final class ProjectSessions {
 		DOCUMENT,
 		DATABASE,
 		// The examples that come with the app, by folder of its assets.
-		EXAMPLES
+		EXAMPLES;
+
+		/**
+		 * Whether what the place holds comes from elsewhere and is read
+		 * only: its shaders are looked at before they are one's own, so
+		 * a tap on one shows its picture first.
+		 */
+		public boolean fromElsewhere() {
+			return this == EXAMPLES;
+		}
 	}
 
 	/**
