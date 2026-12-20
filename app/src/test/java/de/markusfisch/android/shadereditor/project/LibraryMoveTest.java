@@ -235,9 +235,11 @@ public class LibraryMoveTest {
 		assertEquals(List.of("3 Clouds.frag", "4 Bare.frag"), moved(result));
 		Previews.Picture picture = start.previews.get(path("Clouds.frag"));
 		assertArrayEquals(Pictures.png(9), picture.png());
-		// The picture is of the file as it is now.
-		assertEquals(((ProjectFiles.Content) start.files.read(
-				path("Clouds.frag"))).revision(), picture.revision());
+		// The old app's picture is not a capture of the file here: it is
+		// shown until the shader has run once.
+		assertEquals(Previews.NOT_CAPTURED, picture.revision());
+		assertFalse(picture.shows(((ProjectFiles.Content) start.files.read(
+				path("Clouds.frag"))).revision()));
 		assertNull(start.previews.get(path("Bare.frag")));
 		assertEquals(.25f, start.settings.quality(path("Clouds.frag")), 0f);
 		assertEquals(1f, start.settings.quality(path("Bare.frag")), 0f);

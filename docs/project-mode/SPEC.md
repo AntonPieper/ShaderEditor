@@ -351,7 +351,7 @@ The library is one ordinary project: the folder `Shaders` in the app's own user 
 | --- | --- |
 | Shader text | The file: the user's text with what the file form needs (below) |
 | Title | The file name |
-| Thumbnail | The file's preview picture: one PNG per path in `files/library/previews/`, stored with its path and the revision of the content it shows. A picture made from other content is still shown, until a new one is rendered. It goes with its file when the app renames or deletes it, also inside a folder |
+| Thumbnail | The file's preview picture: one PNG per path in `files/library/previews/`, stored with its path and the revision of the content it shows. A picture made from other content is still shown, until a new one is rendered. The move keeps the old app's picture as not captured here (it may be the template's, or a sample's before the change): it is shown until the shader has run once here, then replaced It goes with its file when the app renames or deletes it, also inside a folder |
 | Quality | A setting of the path in `files/library/settings`; a file without one has quality 1. It goes with its file like the picture |
 | Last modified | The file's modification time, so a list ordered by date keeps its order |
 | Created | Dropped; nothing showed it |

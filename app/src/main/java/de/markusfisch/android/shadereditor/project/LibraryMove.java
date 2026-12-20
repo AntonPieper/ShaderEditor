@@ -430,8 +430,8 @@ public final class LibraryMove {
 			stamp.modified(path, shader.modified());
 		}
 		between.run();
-		if (converted.thumbnail() != null && !previews.put(path, revision,
-				converted.thumbnail())) {
+		if (converted.thumbnail() != null && !previews.put(path,
+				Previews.NOT_CAPTURED, converted.thumbnail())) {
 			throw new Stop("the picture of " + path +
 					" cannot be kept");
 		}
