@@ -223,6 +223,16 @@ public final class Latest {
 	}
 
 	/**
+	 * The level of All shaders. It has the menu of every level that lists
+	 * shaders (Pictures or List); its days leave no order to choose.
+	 */
+	public static Listing listing(String title,
+			List<Listing.Section> sections, Notice notice) {
+		return new Listing(title, null, false, true, Listing.Bar.NEW,
+				sections, notice);
+	}
+
+	/**
 	 * The sections of All shaders: the groups of the first count, rows
 	 * with their pictures, and Show more after them if there are more.
 	 */

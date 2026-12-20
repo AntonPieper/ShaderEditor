@@ -41,6 +41,7 @@ import de.markusfisch.android.shadereditor.navigation.PathText;
 import de.markusfisch.android.shadereditor.navigation.Reading;
 import de.markusfisch.android.shadereditor.navigation.Readme;
 import de.markusfisch.android.shadereditor.navigation.Recent;
+import de.markusfisch.android.shadereditor.navigation.Rereads;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.Source;
 import de.markusfisch.android.shadereditor.navigation.Tap;
@@ -175,10 +176,8 @@ final class FolderSource {
 	private boolean viewingAll;
 	// Whether the root is the level shown.
 	private boolean atRoot;
-	// Whether the next reading of all folders follows what the user did.
-	private boolean follow;
 	// Whether files may have come, gone or changed since contents read.
-	private boolean stale = true;
+	private final Rereads rereads = new Rereads();
 
 	private final Map<String, Ordered> readmes = new HashMap<>();
 	// The paths of the folders that can be changed.
@@ -305,7 +304,7 @@ final class FolderSource {
 			holds.hold(project);
 		}
 		readings.clear();
-		stale = true;
+		rereads.stale();
 		opened(project, problem);
 	}
 
@@ -378,7 +377,7 @@ final class FolderSource {
 	 * again, showing what was read until then.
 	 */
 	void reread(@NonNull Level level) {
-		stale = true;
+		invalidate();
 		String path = path(level);
 		Reading reading = readings.get(path);
 		if (reading == null) {
@@ -451,7 +450,7 @@ final class FolderSource {
 			return;
 		}
 		readings.clear();
-		stale = true;
+		invalidate();
 		changed.run();
 	}
 
@@ -649,7 +648,8 @@ final class FolderSource {
 		Latest latest = readsBelow() ? holdings.latest() : null;
 		Notice notice = latest != null
 				? null
-				: new Notice(readsBelow() && !contents.isTooMuch()
+				: new Notice(contents != null && !contents.isTooMuch() &&
+				!file && (project != null ? readsBelow() : problem == null)
 				? Notice.Kind.READING
 				: Notice.Kind.EMPTY, null);
 		List<Listing.Section> sections = new ArrayList<>();
@@ -667,8 +667,7 @@ final class FolderSource {
 						FolderListing.dress(facts, section.rows())));
 			}
 		}
-		return new Listing(title(level), null, false, false, Listing.Bar.NEW,
-				sections, notice);
+		return Latest.listing(title(level), sections, notice);
 	}
 
 	// What is known of whether the file at key, named name, can run: a
@@ -926,7 +925,21 @@ final class FolderSource {
 	 * renamed, moved or deleted. What is read next shows at once.
 	 */
 	void deed() {
-		follow = true;
+		rereads.deed();
+	}
+
+	// Files may have changed: all folders are read again now, though the
+	// level shown, such as all shaders, is no folder that is listed again.
+	private void invalidate() {
+		rereads.stale();
+		readBelow();
+	}
+
+	private void readBelow() {
+		Boolean follows = rereads.due(readsBelow());
+		if (follows != null) {
+			contents.read(project, () -> hold(null, follows));
+		}
 	}
 
 	// The files that ran and failed with the text they have now.
@@ -1184,6 +1197,9 @@ final class FolderSource {
 		for (String path : new ArrayList<>(readings.keySet())) {
 			read(path);
 		}
+		// A level that lists no folder, as all shaders, has none to start
+		// the walk: the project is open now, so it begins.
+		readBelow();
 		changed.run();
 	}
 
@@ -1209,12 +1225,7 @@ final class FolderSource {
 					item.folder(), item.modified(), item.size()));
 		}
 		put(path, reading.listed(entries, generation));
-		if (stale && readsBelow()) {
-			stale = false;
-			boolean follows = follow;
-			follow = false;
-			contents.read(project, () -> hold(null, follows));
-		}
+		readBelow();
 	}
 
 	private void put(@NonNull String path, @NonNull Reading reading) {

@@ -70,6 +70,7 @@ import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.fragment.LibraryBackup;
 import de.markusfisch.android.shadereditor.markdown.MarkdownRender;
 import de.markusfisch.android.shadereditor.navigation.Aligned;
+import de.markusfisch.android.shadereditor.navigation.Comeback;
 import de.markusfisch.android.shadereditor.navigation.Crumb;
 import de.markusfisch.android.shadereditor.navigation.Face;
 import de.markusfisch.android.shadereditor.navigation.FileActions;
@@ -169,11 +170,9 @@ public class NavigationDrawer implements ShaderList {
 
 	// The file in the editor, the file that runs and the files it uses.
 	private Item.Place open;
-	// The file opened from a list that is not its folder (all shaders,
-	// Explore), and that level: the drawer comes back to it while that
-	// file is the one in the editor.
-	private Item.Place fromList;
-	private Level listLevel;
+	// The file tapped, and the level it was tapped on: the drawer comes
+	// back to it while that file is the one in the editor.
+	private Comeback comeback = Comeback.NONE;
 	// The file the level shown was last set for: the drawer opens where it
 	// was left, until another file comes into the editor.
 	private final Aligned aligned = new Aligned();
@@ -1140,11 +1139,8 @@ public class NavigationDrawer implements ShaderList {
 
 	@NonNull
 	private Level home() {
-		if (open != null && open.equals(fromList)) {
-			return listLevel;
-		}
 		if (open != null) {
-			return open.level();
+			return comeback.level(open, open.level());
 		}
 		return Explore.start(first, examplesKey, libraryKey != null
 				? Level.root(libraryKey)
@@ -1246,12 +1242,8 @@ public class NavigationDrawer implements ShaderList {
 			case READ_README -> showReadme(
 					browser.listing().intro().key(), null);
 			case OPEN, OPEN_AND_RUN, SHOW_IMAGE -> {
-				Level shown = browser.level();
-				if (shown.isAll() || shown.key() != null &&
-						shown.key().equals(examplesKey)) {
-					fromList = Item.Place.of(shown, key, browser.mounts());
-					listLevel = shown;
-				}
+				comeback = new Comeback(Item.Place.of(browser.level(), key,
+						browser.mounts()), browser.level());
 				if (source().open(item.row(),
 						item.tap() == Tap.OPEN_AND_RUN)) {
 					close();

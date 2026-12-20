@@ -264,12 +264,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 
 	/** The position of the selected row, or -1. */
 	public int getSelectedPosition() {
-		for (int i = 0, size = empty ? 0 : items.size(); i < size; ++i) {
-			if (items.get(i).selected()) {
-				return i;
-			}
-		}
-		return -1;
+		return empty ? -1 : Item.selectedAt(items);
 	}
 
 	/** The position of the heading over position, or position. */
