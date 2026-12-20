@@ -11,14 +11,27 @@ public class MagneticFieldListener extends AbstractListener {
 		super(sensors, 6);
 	}
 
+	private volatile boolean seed;
+
 	public boolean register() {
-		return register(Sensor.TYPE_MAGNETIC_FIELD);
+		return register(Sensor.TYPE_MAGNETIC_FIELD, SensorRegistry.STEADY);
+	}
+
+	// After a rest the filter starts from the first reading.
+	@Override
+	public boolean resume() {
+		seed = true;
+		return super.resume();
 	}
 
 	@Override
 	public void onSensorChanged(SensorEvent event) {
-		final float a = .8f;
+		if (!Sample.usable(event.values, 3)) {
+			return;
+		}
+		final float a = seed ? 0f : .8f;
 		final float b = 1f - a;
+		seed = false;
 
 		values[3] = a * values[3] + b * event.values[0];
 		values[4] = a * values[4] + b * event.values[1];

@@ -84,7 +84,7 @@ public final class ShaderEngine {
 	}
 
 	public interface ThumbnailCallback {
-		// Called on the GL thread with a PNG of the shader requested last
+		// Called on the GL thread with a WebP of the shader requested last
 		// when it was asked for, or null when it cannot be encoded or that
 		// shader will not draw. After the view was detached, null comes on
 		// the detaching or asking thread.
@@ -214,6 +214,9 @@ public final class ShaderEngine {
 	@Nullable
 	private volatile ProjectPath shown;
 	private volatile boolean paused;
+	private volatile boolean stands;
+	// GL thread: whether the motion sensors were told of stands.
+	private boolean wasStands;
 	private volatile int glesVersion;
 	@Nullable
 	private volatile Fit fit;
@@ -253,6 +256,13 @@ public final class ShaderEngine {
 		context = host.context();
 		sources = new UniformSources(host);
 		sources.setOnChange(() -> changed(Change.TOLD));
+	}
+
+	// Any thread. The host draws only when asked, to save power: the
+	// motion sensors rest.
+	public void setStands(boolean stands) {
+		this.stands = stands;
+		requestRender();
 	}
 
 	// Any thread. picture is equal for the revisions of what runs, such as
@@ -537,6 +547,14 @@ public final class ShaderEngine {
 		var draw = Playback.decide(paused, steps.get() > 0,
 				againAsked.getAndSet(false), inputs.restarted(),
 				build.needsFrame(), swap);
+		if (stands != wasStands) {
+			wasStands = stands;
+			if (stands) {
+				sources.rest();
+			} else {
+				sources.wake();
+			}
+		}
 		if (draw == Playback.Draw.STEP) {
 			takeStep();
 		}
@@ -998,6 +1016,9 @@ public final class ShaderEngine {
 		}
 		sources.setCameraBinding(build.getCameraBinding());
 		activeBuiltins = new ActiveBuiltins(device, build.passes(), sources);
+		if (stands) {
+			sources.rest();
+		}
 		pace(build.changes(), build.running().fps());
 	}
 

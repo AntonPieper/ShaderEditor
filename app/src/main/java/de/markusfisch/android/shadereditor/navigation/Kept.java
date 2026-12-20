@@ -1,0 +1,43 @@
+package de.markusfisch.android.shadereditor.navigation;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+import de.markusfisch.android.shadereditor.project.OpenProject;
+
+/**
+ * What was read of all the folders of a place, by its key, and what the
+ * drawer says of it: it belongs to the place, not to the screen that
+ * shows it, so a screen made again after a turn finds it as it was.
+ * It holds no view, context or handler. Main thread, but for the fields
+ * that say so.
+ */
+public final class Kept {
+	private static final Map<String, Kept> PLACES = new HashMap<>();
+
+	/** What the last walk read, or null. Any thread. */
+	public volatile Contents known;
+	/** What the last walk listed, or null. */
+	public volatile List<OpenProject.Item> items;
+	/** The files saved here since, by time. */
+	public final Map<String, Long> touched = new ConcurrentHashMap<>();
+	/** Whether there was more than it reads: nothing is known then. */
+	public boolean tooMuch;
+	/** What the folders hold and what the first level says of it. */
+	public final Holdings holdings = new Holdings();
+
+	private Kept() {
+	}
+
+	/** What is kept of the place with key, made when there is none. */
+	public static Kept of(String key) {
+		Kept kept = PLACES.get(key);
+		if (kept == null) {
+			kept = new Kept();
+			PLACES.put(key, kept);
+		}
+		return kept;
+	}
+}

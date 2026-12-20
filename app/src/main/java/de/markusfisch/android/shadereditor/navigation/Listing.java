@@ -26,7 +26,9 @@ public record Listing(String title, String subtitle, boolean readOnly,
 		/** A single file's level, whose folder loads the rest. */
 		OPEN_FOLDER,
 		/** Open alone: nothing can be made in a lost folder. */
-		OPEN;
+		OPEN,
+		/** Only the search: nothing can be made, as in Explore. */
+		SEARCH;
 
 		/** The bar of a folder's level. */
 		public static Bar of(boolean file, boolean lost, boolean readOnly) {
@@ -40,8 +42,30 @@ public record Listing(String title, String subtitle, boolean readOnly,
 		}
 	}
 
-	/** Rows under a heading; a section without heading shows none. */
-	public record Section(String heading, List<Row> rows) {
+	/**
+	 * Rows under a heading; a section without heading shows none.
+	 *
+	 * @param count   how many it has, shown or not, or -1 to say none
+	 * @param ordered whether the order chosen is the order of its rows
+	 * @param listed  whether its rows stay rows where others are tiles
+	 * @param link    what stands at the end of its heading, to go on
+	 *                from there, or null
+	 */
+	public record Section(String heading, int count, boolean ordered,
+			boolean listed, List<Row> rows, String link) {
+		public Section(String heading, int count, boolean ordered,
+				boolean listed, List<Row> rows) {
+			this(heading, count, ordered, listed, rows, null);
+		}
+
+		public Section(String heading, List<Row> rows) {
+			this(heading, -1, false, false, rows);
+		}
+
+		/** Rows that stay rows. */
+		public static Section listed(String heading, List<Row> rows) {
+			return new Section(heading, -1, false, true, rows);
+		}
 	}
 
 	/** A listing without an intro. */
