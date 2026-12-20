@@ -27,6 +27,9 @@ public class RotationVectorListener extends AbstractListener {
 
 	@Override
 	public void onSensorChanged(SensorEvent event) {
+		if (!Sample.usable(event.values, 3)) {
+			return;
+		}
 		quaternion(event.values, quaternion);
 		sample.publish(quaternion);
 	}

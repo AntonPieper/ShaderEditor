@@ -13,7 +13,7 @@ public class AccelerometerListener extends AbstractListener {
 
 	// After a rest the filter starts from the first reading, not from
 	// a gravity of long ago.
-	private boolean seed;
+	private volatile boolean seed;
 
 	public boolean register() {
 		return register(Sensor.TYPE_ACCELEROMETER, SensorRegistry.STEADY);
@@ -27,6 +27,9 @@ public class AccelerometerListener extends AbstractListener {
 
 	@Override
 	public void onSensorChanged(SensorEvent event) {
+		if (!Sample.usable(event.values, 3)) {
+			return;
+		}
 		if (seed) {
 			seed = false;
 			values[0] = event.values[0];

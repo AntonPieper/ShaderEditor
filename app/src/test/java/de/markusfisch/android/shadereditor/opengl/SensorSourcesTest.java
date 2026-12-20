@@ -192,6 +192,38 @@ public class SensorSourcesTest {
 		assertEquals(1, device.registrationsOf(Sensor.TYPE_LIGHT));
 	}
 
+	// Home and back, the screen off and on, a wallpaper hidden and shown:
+	// the sources stop and start again, every registration ended.
+	@Test
+	public void sourcesStopAndStartAgain() {
+		var device = new Device(GRAVITY, MAGNETIC, ROTATION_VECTOR, Sensor.TYPE_LIGHT);
+		var keys = Set.<UniformSource.Key<?>>of(Gravity.KEY, Magnetic.KEY,
+				Rotation.KEY, Light.KEY);
+		for (int round = 1; round <= 3; ++round) {
+			device.sources.run(keys);
+			assertEquals(round, device.registrationsOf(GRAVITY));
+			assertEquals(round, device.registrationsOf(ROTATION_VECTOR));
+			assertEquals(1, device.watching.size());
+			device.sources.stop();
+			assertEquals(4 * round, device.unregistrations.size());
+			assertTrue(device.watching.isEmpty());
+		}
+	}
+
+	// The app and its wallpaper read the same sensor, each its own.
+	@Test
+	public void twoEnginesReadOneSensorEachItsOwn() {
+		var device = new Device(GRAVITY);
+		var other = new UniformSources(HOST, device);
+		device.sources.start(Gravity.KEY);
+		other.start(Gravity.KEY);
+		assertEquals(2, device.registrationsOf(GRAVITY));
+		other.stop();
+		assertNotNull(device.sources.get(Gravity.KEY).values);
+		assertNull(other.get(Gravity.KEY));
+		device.sources.stop();
+	}
+
 	@Test
 	public void restingWithNoMotionSensorAndStoppedSourcesIsHarmless() {
 		var device = new Device();
