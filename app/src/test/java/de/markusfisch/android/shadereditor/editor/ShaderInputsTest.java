@@ -34,7 +34,7 @@ public class ShaderInputsTest {
 
 	// Pictures have their sheet, and what cannot be an input is no choice.
 	@Test
-	public void theShadersEditedOneIncludedInTheOrderListed() {
+	public void theShadersWithTheEditedOneInTheOrderListed() {
 		List<OpenProject.Item> items = new ArrayList<>();
 		items.add(new OpenProject.Item(path("old.frag"), true, 0, 0));
 		for (String name : new String[]{"z.frag", "main.frag", "a.FRAG",
@@ -43,8 +43,9 @@ public class ShaderInputsTest {
 				"c.fs", "sub/main.frag"}) {
 			items.add(new OpenProject.Item(path(name), false, 0, 0));
 		}
-		assertEquals(List.of(path("z.frag"), path("main.frag"), path("a.FRAG"), path("b.fsh"),
-				path("c.fs"), path("sub/main.frag")),
+		assertEquals(List.of(path("z.frag"), path("main.frag"),
+				path("a.FRAG"), path("b.fsh"), path("c.fs"),
+				path("sub/main.frag")),
 				ShaderInputs.among(items));
 	}
 

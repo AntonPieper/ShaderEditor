@@ -102,13 +102,14 @@ public class UniformShaderPageFragment extends AddUniformPageFragment
 				new FolderInputs.Listener() {
 					@Override
 					public void onFound(@NonNull List<ProjectPath> files) {
-						found.addAll(files);
-						// The shader itself first: its own last frame.
-						if (found.remove(folder.edited())) {
-							found.add(0, folder.edited());
+						// Its own last frame first: the folder the shader
+						// is in is the first that is read.
+						List<ProjectPath> more = new ArrayList<>(files);
+						if (more.remove(folder.edited())) {
+							more.add(0, folder.edited());
 						}
-						items.clear();
-						show(found);
+						found.addAll(more);
+						show(more);
 					}
 
 					@Override
