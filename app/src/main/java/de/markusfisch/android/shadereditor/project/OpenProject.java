@@ -914,6 +914,11 @@ public final class OpenProject {
 				unkept = shownKept && chosenKept && lastKept
 						? null
 						: "the session cannot be written";
+				// What changed while this was on its way is sent now, not
+				// by whichever call comes next, if one does.
+				if (!new Selection(shown, chosen, opened).equals(sent)) {
+					keepSelection(false);
+				}
 				changed();
 			});
 		});
