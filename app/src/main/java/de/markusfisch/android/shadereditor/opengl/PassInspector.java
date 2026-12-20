@@ -243,6 +243,22 @@ final class PassInspector {
 				: Math.max(1, Math.round(PICTURE * height / (float) width));
 	}
 
+	// The slot of the picture of the out variable at location of file,
+	// else the first of the file; -1 for none.
+	int slotOf(@NonNull ProjectPath file, int location) {
+		int first = -1;
+		for (int i = 0; i < sources.size(); ++i) {
+			var source = sources.get(i);
+			if (source.file.equals(file)) {
+				if (source.location == location) {
+					return i;
+				}
+				first = first < 0 ? i : first;
+			}
+		}
+		return first;
+	}
+
 	// The sources of the next round, for PlanRuntime.lastFrames().
 	@NonNull
 	Sources sources() {
@@ -253,16 +269,10 @@ final class PassInspector {
 	// context. The list, its pictures and their pixels are this round's:
 	// the next round fills them again.
 	@NonNull
-	List<PassPicture> pictures(@Nullable Fit fit) {
+	List<PassPicture> pictures(@Nullable Fit fit, int location) {
 		pictures.clear();
-		fittedSlot = -1;
 		int count = sources.size();
-		for (int i = 0; i < count && fit != null; ++i) {
-			if (fit.file().equals(sources.get(i).file)) {
-				fittedSlot = i;
-				break;
-			}
-		}
+		fittedSlot = fit != null ? slotOf(fit.file(), location) : -1;
 		// The fitted pass once more, as its target holds it.
 		int cellCount = count + (fittedSlot > -1 ? 1 : 0);
 		if (count == 0 || !prepare(cellCount)) {
@@ -322,7 +332,7 @@ final class PassInspector {
 	// is OpenGL ES 3; anything else from its 8-bit picture.
 	@NonNull
 	List<PassFacts> facts(@NonNull RunningPasses running, long now,
-			boolean es3) {
+			boolean es3, @Nullable ProjectPath shown, int location) {
 		boolean[] isFloat = new boolean[sources.size()];
 		for (int i = 0; i < sources.size(); ++i) {
 			isFloat[i] = es3 && i < pictures.size() &&
@@ -332,12 +342,9 @@ final class PassInspector {
 		var facts = new ArrayList<PassFacts>();
 		for (var row : running.rows()) {
 			var file = row.file();
-			int slot = -1;
-			for (int i = 0; i < sources.size() && i < pictures.size(); ++i) {
-				if (sources.get(i).file.equals(file)) {
-					slot = i;
-					break;
-				}
+			int slot = slotOf(file, file.equals(shown) ? location : 0);
+			if (slot >= pictures.size()) {
+				slot = -1;
 			}
 			if (slot < 0) {
 				facts.add(new PassFacts(file, row.drawn(), row.problems(),

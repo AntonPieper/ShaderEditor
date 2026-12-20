@@ -38,7 +38,9 @@ final class PassTarget {
 	private final GlFramebuffer[] framebuffers;
 	@NonNull
 	private final HostDirective.Format format;
-	private boolean mipmaps;
+	// The out variables with mipmaps, as bits; only what is read with
+	// them costs a call.
+	private int mipmaps;
 	private int current;
 	// Of completed(), and of what holds the run before in a frame of
 	// several runs; the same as current without a second texture, and
@@ -80,7 +82,7 @@ final class PassTarget {
 			@NonNull RenderPlan.Size size,
 			int count,
 			int read,
-			boolean mipmaps,
+			int mipmaps,
 			@NonNull TargetFormats formats,
 			@NonNull List<ProjectDiagnostic> errors) {
 		var format = target.format();
@@ -122,12 +124,15 @@ final class PassTarget {
 			}
 		}
 		device.bindFramebuffer(null);
-		for (int i = 0; pass.mipmaps && i < count * pass.locations.length;
+		for (int i = 0; pass.mipmaps != 0 && i < count * pass.locations.length;
 				++i) {
+			if (!pass.mipmapped(i / count)) {
+				continue;
+			}
 			var message = device.generateMipmap(
 					pass.textures[i / count][i % count]);
 			if (message != null) {
-				pass.mipmaps = false;
+				pass.mipmaps = 0;
 				errors.add(new ProjectDiagnostic(
 						ProjectDiagnostic.Severity.WARNING,
 						"Cannot make mipmaps of a target of " + size.width() +
@@ -137,9 +142,9 @@ final class PassTarget {
 						target.file(), target.line()));
 			}
 		}
-		for (var slot : pass.textures) {
-			for (var texture : slot) {
-				texture.setMipmaps(pass.mipmaps);
+		for (int i = 0; i < pass.textures.length; ++i) {
+			for (var texture : pass.textures[i]) {
+				texture.setMipmaps(pass.mipmapped(i));
 			}
 		}
 		return pass;
@@ -159,10 +164,14 @@ final class PassTarget {
 	// all of them, so that they never belong to different runs.
 	boolean fits(@NonNull RenderPlan.Target target,
 			@NonNull RenderPlan.Size size, int count, int read,
-			boolean mipmaps) {
+			int mipmaps) {
 		return this.size.equals(size) && format == target.format() &&
 				framebuffers.length == count && this.read == read &&
 				this.mipmaps == mipmaps;
+	}
+
+	private boolean mipmapped(int slot) {
+		return (mipmaps & 1 << locations[slot]) != 0;
 	}
 
 	// Whether the out variable at location has a texture.
@@ -232,6 +241,14 @@ final class PassTarget {
 		return textures[slot(location)][spare];
 	}
 
+	// Around a draw of the history by a shader that writes one output:
+	// only location 0 is drawn into, then all that are read again.
+	void seeding(boolean on) {
+		if (read != 1) {
+			device.drawBuffers(history(), on ? 1 : read);
+		}
+	}
+
 	void clearHistory() {
 		bind(history());
 	}
@@ -242,15 +259,19 @@ final class PassTarget {
 
 	// After the pass drew into drawn().
 	void updateMipmaps() {
-		for (int i = 0; mipmaps && i < locations.length; ++i) {
-			device.generateMipmap(textures[i][current]);
+		for (int i = 0; mipmaps != 0 && i < locations.length; ++i) {
+			if (mipmapped(i)) {
+				device.generateMipmap(textures[i][current]);
+			}
 		}
 	}
 
 	// After a reset cleared the history or drew into it.
 	void updateHistoryMipmaps() {
-		for (int i = 0; mipmaps && i < locations.length; ++i) {
-			device.generateMipmap(textures[i][previous]);
+		for (int i = 0; mipmaps != 0 && i < locations.length; ++i) {
+			if (mipmapped(i)) {
+				device.generateMipmap(textures[i][previous]);
+			}
 		}
 	}
 

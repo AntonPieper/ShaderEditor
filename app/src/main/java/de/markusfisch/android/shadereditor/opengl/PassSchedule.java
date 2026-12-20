@@ -144,9 +144,10 @@ final class PassSchedule {
 		var locations = new int[count];
 		for (int i = 0; i < count; ++i) {
 			// Only what is read gets a texture: the running picture, an
-			// initial one and a backbuffer are location 0, and so is what
-			// a pass with one out variable, or none, writes.
-			locations[i] |= backbuffer[i] ||
+			// initial one, one that starts as one and a backbuffer are
+			// location 0, and so is what a pass with one out variable, or
+			// none, writes.
+			locations[i] |= backbuffer[i] || passes.get(i).initial() != null ||
 					plan.programs().get(passes.get(i).program()).outputs()
 							.size() < 2 ? 1 : 0;
 			for (var input : passes.get(i).inputs()) {

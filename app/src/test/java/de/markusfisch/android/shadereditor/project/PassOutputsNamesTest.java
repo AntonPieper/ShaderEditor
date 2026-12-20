@@ -15,6 +15,13 @@ public class PassOutputsNamesTest {
 						"layout(location = 0) out vec4 ink;\n"));
 	}
 
+	// Completion runs this on the main thread, on text being typed.
+	@Test
+	public void aNumberThatDoesNotFitDoesNotThrow() {
+		assertEquals(List.of("ink"), PassOutputs.names(
+				"layout(location = 99999999999) out vec4 ink;"));
+	}
+
 	@Test
 	public void aCommentOrAnInputOfAnotherKindIsNoOutput() {
 		assertEquals(List.of(), PassOutputs.names(

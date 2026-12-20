@@ -146,8 +146,26 @@ final class ProjectLinks implements FileLinks {
 	@Nullable
 	private FileTexts.Callback<Boolean> afterBuild;
 	private int awaited;
-	// The passes whose out variables are being read.
-	private final Set<ProjectPath> reading = new HashSet<>();
+	private final PassNames passNames = new PassNames(new PassNames.Files() {
+		@Nullable
+		@Override
+		public PassNames.Text text(@NonNull ProjectPath path) {
+			Document document = document(path);
+			return document != null ? new PassNames.Text(document,
+					document.revision(),
+					() -> document.text().toString()) : null;
+		}
+
+		@Override
+		public void load(@NonNull ProjectPath path, @NonNull Runnable done) {
+			int asked = generation;
+			ProjectLinks.this.load(List.of(path), problem -> {
+				if (asked == generation) {
+					done.run();
+				}
+			});
+		}
+	});
 	// Counts the forgettings; a listing made before one is void.
 	private int generation;
 
@@ -223,6 +241,7 @@ final class ProjectLinks implements FileLinks {
 		listed.clear();
 		listing.clear();
 		fresh.clear();
+		passNames.forget();
 		pictures.evictAll();
 		unpictured.clear();
 		point(null, 0);
@@ -328,22 +347,14 @@ final class ProjectLinks implements FileLinks {
 		return entries;
 	}
 
-	// A pass is read once, off the main thread, and then it is in memory.
 	@NonNull
 	@Override
 	public List<String> outputs(@NonNull ProjectPath path) {
-		Document document = document(path);
-		if (document != null) {
-			return PassOutputs.names(document.text().toString());
-		} else if (reading.add(path)) {
-			load(List.of(path), problem -> {
-				reading.remove(path);
-				if (changed != null) {
-					changed.run();
-				}
-			});
-		}
-		return List.of();
+		return passNames.of(path, () -> {
+			if (changed != null) {
+				changed.run();
+			}
+		});
 	}
 
 	@Override

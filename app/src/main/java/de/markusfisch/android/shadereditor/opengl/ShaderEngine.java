@@ -957,7 +957,7 @@ public final class ShaderEngine {
 			inspector = new PassInspector(device);
 		}
 		build.lastFrames(inspector.sources());
-		var pictures = inspector.pictures(fit);
+		var pictures = inspector.pictures(fit, shownLocation);
 		// Not to one that stopped watching meanwhile, nor after.
 		if (!watching.frame(watcher, inputs.lastFrame()) ||
 				!watching.pictures(watcher, pictures)) {
@@ -968,7 +968,7 @@ public final class ShaderEngine {
 				now - lastFacts >= FACT_INTERVAL_NS) {
 			lastFacts = now;
 			watching.facts(watcher, inspector.facts(build.running(), now,
-					formats.glesVersion() >= 3));
+					formats.glesVersion() >= 3, shown, shownLocation));
 		}
 		return Change.NEVER;
 	}
