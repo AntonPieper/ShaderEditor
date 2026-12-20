@@ -67,6 +67,18 @@ public class PreviewsTest {
 		}
 	}
 
+	// Looking for many asks storage for those there are only.
+	@Test
+	public void listedPicturesAreThoseThereWereThen() {
+		Previews previews = previews();
+		assertNull(previews.listed().get(path("a.frag")));
+		previews.put(path("a.frag"), "r", Pictures.png(1));
+		Previews listed = previews.listed();
+		previews.put(path("b.frag"), "r", Pictures.png(2));
+		assertArrayEquals(Pictures.png(1), listed.get(path("a.frag")).png());
+		assertNull(listed.get(path("b.frag")));
+	}
+
 	@Test
 	public void followsARenamedFileAndForgetsADeletedOne() {
 		Previews previews = previews();
@@ -127,6 +139,23 @@ public class PreviewsTest {
 			out.write(new byte[]{1, 2, 3});
 		}
 		assertNull(previews.get(path("Plasma.frag")));
+	}
+
+	// The store keeps bytes: a picture of before (PNG) and one of now
+	// (WebP) lie side by side, each as it was put, and a run replaces one
+	// by the other.
+	@Test
+	public void keepsPicturesOfBothFormatsAsTheyWere() {
+		byte[] old = Pictures.png(1, 2, 3);
+		byte[] now = {'R', 'I', 'F', 'F', 9, 0, 0, 0, 'W', 'E', 'B', 'P'};
+		Previews previews = previews();
+		previews.put(path("Old.frag"), Previews.NOT_CAPTURED, old);
+		previews.put(path("New.frag"), "sha256:a", now);
+		assertArrayEquals(old, previews().get(path("Old.frag")).png());
+		assertArrayEquals(now, previews().get(path("New.frag")).png());
+		previews.put(path("Old.frag"), "sha256:b", now);
+		assertArrayEquals(now, previews().get(path("Old.frag")).png());
+		assertArrayEquals(now, previews().get(path("New.frag")).png());
 	}
 
 	private Previews previews() {
