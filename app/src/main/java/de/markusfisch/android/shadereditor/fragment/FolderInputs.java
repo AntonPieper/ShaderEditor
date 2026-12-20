@@ -8,6 +8,7 @@ import android.os.Looper;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
@@ -82,10 +83,12 @@ final class FolderInputs {
 	}
 
 	/**
-	 * Load the file edited and walk its folder; choose picks, off the
-	 * main thread, which files of a folder's listing the page lists.
+	 * Load the file edited and walk its folder, then shared, a folder
+	 * the page lists wherever the file lies; choose picks, off the main
+	 * thread, which files of a folder's listing the page lists.
 	 */
-	void open(@NonNull Choose choose, @NonNull Listener listener) {
+	void open(@NonNull Choose choose, @Nullable ProjectPath shared,
+			@NonNull Listener listener) {
 		ExecutorService walk = this.walk;
 		// The screen below has it open, and closes it.
 		projects.look(key, opened -> {
@@ -93,7 +96,7 @@ final class FolderInputs {
 			if (found != null && !walk.isShutdown()) {
 				found.load(edited, ProjectStore.UNKNOWN, problem -> {
 					if (!walk.isShutdown()) {
-						list(found, choose, listener);
+						list(found, choose, shared, listener);
 					}
 				});
 			} else if (!walk.isShutdown()) {
@@ -104,6 +107,7 @@ final class FolderInputs {
 
 	private void list(@NonNull OpenProject project,
 			@NonNull Choose choose,
+			@Nullable ProjectPath shared,
 			@NonNull Listener listener) {
 		Document document = project.document(edited);
 		if (document == null) {
@@ -141,6 +145,20 @@ final class FolderInputs {
 				read[0] += listed.items().size();
 				return read[0] < MOST && !walk.isShutdown();
 			});
+			if (shared != null && folder != null && !walk.isShutdown()) {
+				// Often it is not there, which is no problem to tell.
+				project.walk(shared, listed -> {
+					List<ProjectPath> files = new ArrayList<>();
+					for (ProjectPath file : choose.from(listed.items())) {
+						if (!file.toString().startsWith(folder + "/")) {
+							files.add(file);
+						}
+					}
+					post(walk, () -> listener.onFound(files));
+					read[0] += listed.items().size();
+					return read[0] < MOST && !walk.isShutdown();
+				});
+			}
 			post(walk, () -> listener.onNone(unread[0]
 					? context.getString(R.string.inputs_unread)
 					: context.getString(R.string.inputs_none, in)));
