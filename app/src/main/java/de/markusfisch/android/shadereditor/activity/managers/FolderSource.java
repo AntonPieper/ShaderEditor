@@ -191,6 +191,10 @@ final class FolderSource {
 	private String problem;
 	private boolean opening;
 	private boolean closed;
+	// Whether it lists the examples, assets of the app: nothing of them
+	// changes, so what was read of them stands, and reading them is not
+	// something to stop.
+	private final boolean examples;
 	private boolean file;
 	private Uri uri;
 
@@ -222,6 +226,7 @@ final class FolderSource {
 		this.listings = listings;
 		this.handler = handler;
 		this.key = key;
+		examples = holds.projects().isExamples(key);
 		this.folders = folders;
 		this.changed = changed;
 		words = words(context);
@@ -419,8 +424,31 @@ final class FolderSource {
 		changed.run();
 	}
 
+	/**
+	 * Reads the root before it is shown, so that it stands whole when it
+	 * is entered.
+	 */
+	void warm() {
+		if (!readings.containsKey("")) {
+			readings.put("", Reading.started());
+			read("");
+		}
+	}
+
+	/** Left, but kept: it comes into view anew when entered again. */
+	void away() {
+		if (viewingAll) {
+			holdings.collapse();
+		}
+		atRoot = false;
+		viewingAll = false;
+	}
+
 	/** Forgets every folder read, so that each is read again. */
 	void forget() {
+		if (examples) {
+			return;
+		}
 		readings.clear();
 		stale = true;
 		changed.run();
@@ -432,6 +460,9 @@ final class FolderSource {
 	 * where it was scrolled to.
 	 */
 	void forgetBut(@NonNull Level shown) {
+		if (examples) {
+			return;
+		}
 		String path = key.equals(shown.key()) ? path(shown) : null;
 		Reading reading = path != null ? readings.get(path) : null;
 		if (reading == null) {
@@ -454,6 +485,9 @@ final class FolderSource {
 	}
 
 	private void retain(@NonNull Level level) {
+		if (examples) {
+			return;
+		}
 		List<String> kept = new ArrayList<>();
 		for (Level at = level; at != null && key.equals(at.key());
 				at = at.up()) {
@@ -592,7 +626,11 @@ final class FolderSource {
 						? null
 						: ordered.intro(),
 				sections,
-				reading.notice());
+				// The app reads its own examples at once: nobody could press
+				// Stop in time.
+				examples && reading.phase() == Reading.Phase.READING
+						? null
+						: reading.notice());
 		return decoration != null
 				? decoration.decorate(level, listing)
 				: listing;
