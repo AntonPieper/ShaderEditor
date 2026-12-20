@@ -143,7 +143,7 @@
 	<string name="positions_of_touches">所有触碰点的像素坐标</string>
 	<string name="linear_acceleration_vector">线性加速度 (m/s^2)</string>
 	<string name="gravity_vector">重力矢量 (m/s^2)</string>
-	<string name="gyroscope">设备绕 x, y, z 轴的旋转速率积分解 (rad/s)</string>
+	<string name="gyroscope">向量 (1, 1, 1)，随设备自着色器启动以来的转动而转动</string>
 	<string name="last_notification_time">距上次通知的时间。若无通知则为 NaN。</string>
 	<string name="device_orientation">设备的方位角、俯仰角和滚动角</string>
 	<string name="device_inclination">设备的地磁倾角（弧度）</string>

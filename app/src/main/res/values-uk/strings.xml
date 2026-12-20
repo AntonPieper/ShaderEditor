@@ -151,7 +151,7 @@
 	<string name="positions_of_touches">Позиції дотиків у пікселях</string>
 	<string name="linear_acceleration_vector">Лінійне прискорення в м/с^2</string>
 	<string name="gravity_vector">Вектор сили тяжіння в м/с^2</string>
-	<string name="gyroscope">Швидкість обертання в рад/с навколо осі x, y та z пристрою, інтегрована за часом</string>
+	<string name="gyroscope">Вектор (1, 1, 1), повернутий так само, як пристрій від запуску шейдера</string>
 	<string name="last_notification_time">Час з моменту останнього сповіщення. NaN, якщо сповіщень ще не було.</string>
 	<string name="device_orientation">Азимут (від -π до π), тангаж (від -π до π) та крен (від -π/2 до π/2) пристрою</string>
 	<string name="device_inclination">Кут геомагнітного нахилу пристрою в радіанах</string>
