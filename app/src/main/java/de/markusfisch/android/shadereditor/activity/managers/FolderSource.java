@@ -28,6 +28,7 @@ import java.util.concurrent.RejectedExecutionException;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.navigation.Contents;
+import de.markusfisch.android.shadereditor.navigation.Explore;
 import de.markusfisch.android.shadereditor.navigation.FolderListing;
 import de.markusfisch.android.shadereditor.navigation.Holdings;
 import de.markusfisch.android.shadereditor.navigation.Latest;
@@ -172,6 +173,8 @@ final class FolderSource {
 	private final Holdings holdings;
 	// Whether the level of all shaders is shown, whose pictures are read.
 	private boolean viewingAll;
+	// Whether the root is the level shown.
+	private boolean atRoot;
 	// Whether the next reading of all folders follows what the user did.
 	private boolean follow;
 	// Whether files may have come, gone or changed since contents read.
@@ -479,6 +482,12 @@ final class FolderSource {
 			holdings.collapse();
 		}
 		boolean all = level.isAll();
+		boolean root = level.path() == null;
+		if (root && !atRoot && exploring()) {
+			// Its examples' pictures are read when the root comes into view.
+			handler.post(this::hold);
+		}
+		atRoot = root;
 		if (all && !viewingAll) {
 			handler.post(this::hold);
 		}
@@ -542,6 +551,17 @@ final class FolderSource {
 								? holdings
 								: null),
 				words);
+		if (exploring()) {
+			// Its examples are shaders here, and its root lists them all.
+			Latest read = readsBelow() ? holdings.latest() : null;
+			Map<String, byte[]> shots = new HashMap<>(holdings.pictures());
+			shots.putAll(pictures);
+			sections = Explore.level(sections, path.isEmpty(),
+					read != null ? read.all() : null, shots,
+					words.folders(),
+					context.getString(R.string.nav_explore_all),
+					context.getString(R.string.nav_example));
+		}
 		// A folder that cannot be changed, such as the examples, says
 		// so; New there makes a shader in the library.
 		boolean readOnly = !file && !reading.isLost() && isReadOnly();
@@ -550,7 +570,11 @@ final class FolderSource {
 				holds.projects().isLibrary(key)
 				? null
 				: location;
-		if (readOnly) {
+		if (exploring()) {
+			// Where another place says who made it, Explore says Example.
+			where = Explore.under(path, folders.hint(),
+					context.getString(R.string.nav_example));
+		} else if (readOnly) {
 			String said = context.getString(R.string.nav_read_only);
 			where = where != null ? where + " \u00b7 " + said : said;
 		}
@@ -558,7 +582,9 @@ final class FolderSource {
 				where,
 				readOnly,
 				true,
-				Listing.Bar.of(file, reading.isLost(), readOnly),
+				exploring()
+						? Listing.Bar.SEARCH
+						: Listing.Bar.of(file, reading.isLost(), readOnly),
 				// Not in landscape, so that a file shows at once there.
 				ordered == null || context.getResources()
 						.getConfiguration().orientation ==
@@ -707,6 +733,11 @@ final class FolderSource {
 		}
 	}
 
+	// Whether it is Explore: what comes with the app, shown as examples.
+	private boolean exploring() {
+		return project != null && project.fromElsewhere();
+	}
+
 	// Whether what its folders hold is read before they are entered: not
 	// through a provider of the system, which can be slow or ask a server
 	// for every folder.
@@ -768,8 +799,12 @@ final class FolderSource {
 		Latest read = Latest.of(known);
 		// Pictures and menus for what stands and for what comes to, as
 		// many as are shown.
+		// The root of Explore shows every example.
 		Set<Contents.Entry> wanted = Latest.wanted(holdings.wanted(read),
-				read, viewingAll ? holdings.shown() : Latest.FIRST);
+				read, viewingAll ? holdings.shown()
+				: atRoot && exploring() && read != null
+				? read.all().size()
+				: Latest.FIRST);
 		LOOKS.execute(() -> {
 			Looks listed = looks.listed();
 			Map<String, Holdings.Held> held = held(known, in, listed,

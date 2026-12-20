@@ -106,7 +106,6 @@ public record Row(String key, Kind kind, Picture picture, String name,
 
 		/** Icons for rows without a picture, without a tile. */
 		public enum Icon {
-			EXAMPLES,
 			FOLDER,
 			/** A folder the system's picker finds. */
 			ELSEWHERE,

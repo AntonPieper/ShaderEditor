@@ -308,10 +308,12 @@
 	<!-- A part of the drawer's path, its place in the path: "Examples, 2 of 3" -->
 	<string name="nav_path_part">%1$s, %2$d of %3$d</string>
 	<string name="nav_read_only">Read-only</string>
-	<string name="nav_built_in">Built in</string>
-	<string name="nav_examples_count">%d examples</string>
-	<string name="nav_examples_opening">Opening the examples…</string>
-	<string name="nav_examples_failed">The examples cannot be opened: their session cannot be kept</string>
+	<string name="nav_examples_failed">Explore cannot be opened: its session cannot be kept</string>
+	<string name="nav_explore">探索</string>
+	<string name="nav_search_hint">搜尋</string>
+	<string name="nav_example">範例</string>
+	<string name="nav_explore_all">全部</string>
+	<string name="nav_explore_wallpaper">其中任何一個都可以作為你的動態桌布。</string>
 	<string name="nav_order_changed">Last changed</string>
 	<string name="nav_order_name">By name</string>
 	<string name="nav_pictures">Pictures</string>
@@ -412,7 +414,7 @@
 	<string name="nav_try_again">Try again</string>
 	<string name="nav_empty_folder">Nothing in this folder</string>
 	<string name="nav_library_empty">No shaders yet. A new shader is saved here, in ShaderEditor.</string>
-	<string name="no_file_open">No file open. Create a shader or pick an example.</string>
+	<string name="no_file_open">No file open. Create a shader or open one from Explore.</string>
 	<string name="nav_cannot_read">This folder cannot be read</string>
 	<string name="nav_cannot_be_opened">Cannot be opened</string>
 	<string name="nav_lost_folder">Shader Editor can no longer open this folder</string>

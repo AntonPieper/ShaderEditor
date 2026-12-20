@@ -487,7 +487,11 @@ final class FolderBrowser {
 
 	private void show() {
 		path.show(path(level), this::go);
-		readOnly.setVisibility(listing.readOnly() ? View.VISIBLE : View.GONE);
+		// Explore says Example, not the lock.
+		readOnly.setVisibility(listing.readOnly() &&
+				listing.bar() != Listing.Bar.SEARCH
+				? View.VISIBLE
+				: View.GONE);
 		subtitle.setText(listing.subtitle());
 		((View) subtitle.getParent()).setVisibility(
 				listing.subtitle() == null ? View.GONE : View.VISIBLE);
@@ -558,6 +562,11 @@ final class FolderBrowser {
 					@Override
 					public void onOrder(@NonNull View view) {
 						host.onOrder(view);
+					}
+
+					@Override
+					public void onEnter(@NonNull Level level) {
+						go(level);
 					}
 
 					@Override

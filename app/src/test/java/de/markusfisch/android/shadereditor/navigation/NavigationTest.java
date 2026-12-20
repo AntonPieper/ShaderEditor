@@ -65,7 +65,7 @@ public class NavigationTest {
 	@Test
 	public void aFolderThatLeadsNowhereSaysWhy() {
 		Row moving = new Row("Shaders", Row.Kind.FOLDER,
-				Row.Picture.of(Row.Picture.Icon.EXAMPLES), "Shaders",
+				Row.Picture.of(Row.Picture.Icon.FOLDER), "Shaders",
 				"Moving", 0, null, EnumSet.noneOf(Row.Mark.class),
 				EnumSet.noneOf(Row.Action.class));
 		List<Item> items = Item.of(listing(new Listing.Section(null,
@@ -156,7 +156,7 @@ public class NavigationTest {
 
 	private static Row folder(String key, String name, long changed) {
 		return new Row(key, Row.Kind.FOLDER,
-				Row.Picture.of(Row.Picture.Icon.EXAMPLES), name, null, changed,
+				Row.Picture.of(Row.Picture.Icon.FOLDER), name, null, changed,
 				LIBRARY, EnumSet.noneOf(Row.Mark.class),
 				EnumSet.noneOf(Row.Action.class));
 	}
