@@ -12,7 +12,7 @@ public class MagneticFieldListener extends AbstractListener {
 	}
 
 	public boolean register() {
-		return register(Sensor.TYPE_MAGNETIC_FIELD);
+		return register(Sensor.TYPE_MAGNETIC_FIELD, SensorRegistry.STEADY);
 	}
 
 	@Override

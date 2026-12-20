@@ -54,13 +54,13 @@ public abstract class AbstractListener implements SensorEventListener {
 		last = event.timestamp;
 	}
 
-	boolean register(int type) {
+	boolean register(int type, int period) {
 		if (listening) {
 			return false;
 		}
 
 		last = 0;
-		listening = sensors.register(this, type);
+		listening = sensors.register(this, type, period);
 
 		return listening;
 	}

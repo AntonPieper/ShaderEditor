@@ -12,7 +12,7 @@ public class AccelerometerListener extends AbstractListener {
 	}
 
 	public boolean register() {
-		return register(Sensor.TYPE_ACCELEROMETER);
+		return register(Sensor.TYPE_ACCELEROMETER, SensorRegistry.STEADY);
 	}
 
 	@Override

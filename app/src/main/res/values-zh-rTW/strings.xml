@@ -43,7 +43,6 @@
 	<string name="save_battery">省电模式</string>
 	<string name="save_battery_summary">電量低或開啟省電模式時停止渲染</string>
 	<string name="sort_by_last_modification">按最後修改時間排序</string>
-	<string name="sensor_delay">感應器延遲</string>
 	<string name="no_shader_selected">未選取著色器</string>
 	<string name="file_in_folder">%1$s · %2$s</string>
 	<string name="shader">著色器</string>
@@ -107,10 +106,6 @@
 	<string name="jetbrains_mono">JetBrains Mono</string>
 	<string name="roboto_mono">Roboto Mono</string>
 	<string name="source_code_pro">Source Code Pro</string>
-	<string name="fastest">最快</string>
-	<string name="game">遊戲</string>
-	<string name="normal">正常</string>
-	<string name="ui">使用者介面 (UI)</string>
 	<string name="small">小號</string>
 	<string name="medium">中號</string>
 	<string name="big">大號</string>

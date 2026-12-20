@@ -22,7 +22,7 @@ public class GyroscopeListener extends AbstractListener {
 	public boolean register() {
 		rotation[0] = rotation[1] = rotation[2] = 1f;
 		sample.publish(rotation);
-		return register(Sensor.TYPE_GYROSCOPE);
+		return register(Sensor.TYPE_GYROSCOPE, SensorRegistry.MOTION);
 	}
 
 	@Override

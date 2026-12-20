@@ -76,6 +76,7 @@ public class SensorSourcesTest {
 	// Real sources on a device that has only the given sensor types.
 	private static final class Device implements SensorRegistry {
 		final List<Integer> registrations = new ArrayList<>();
+		final Map<Integer, Integer> periods = new HashMap<>();
 		final Set<Integer> present = new HashSet<>();
 		final Map<Integer, AbstractListener> listeners = new HashMap<>();
 		final UniformSources sources = new UniformSources(HOST, this);
@@ -87,8 +88,10 @@ public class SensorSourcesTest {
 		}
 
 		@Override
-		public boolean register(@NonNull SensorEventListener listener, int sensorType) {
+		public boolean register(@NonNull SensorEventListener listener, int sensorType,
+				int period) {
 			registrations.add(sensorType);
+			periods.put(sensorType, period);
 			if (!present.contains(sensorType)) {
 				return false;
 			}
@@ -124,6 +127,27 @@ public class SensorSourcesTest {
 			}
 			return count;
 		}
+	}
+
+	@Test
+	public void motionComesEvery5msAndWhatIsSmoothedPerReadingEvery20() {
+		var device = new Device(ACCELEROMETER, GRAVITY, LINEAR, MAGNETIC,
+				Sensor.TYPE_GYROSCOPE, Sensor.TYPE_GAME_ROTATION_VECTOR,
+				Sensor.TYPE_LIGHT, Sensor.TYPE_PRESSURE, Sensor.TYPE_PROXIMITY);
+		device.link("gravity", "linear", "gyroscope", "rotationVector", "magnetic",
+				"light", "pressure", "proximity");
+		assertEquals(5_000, (int) device.periods.get(GRAVITY));
+		assertEquals(5_000, (int) device.periods.get(LINEAR));
+		assertEquals(5_000, (int) device.periods.get(Sensor.TYPE_GYROSCOPE));
+		assertEquals(5_000, (int) device.periods.get(Sensor.TYPE_GAME_ROTATION_VECTOR));
+		assertEquals(20_000, (int) device.periods.get(MAGNETIC));
+		for (int slow : new int[]{Sensor.TYPE_LIGHT, Sensor.TYPE_PRESSURE,
+				Sensor.TYPE_PROXIMITY}) {
+			assertEquals(SensorRegistry.SLOW, (int) device.periods.get(slow));
+		}
+		var bare = new Device(ACCELEROMETER);
+		bare.link("gravity");
+		assertEquals(20_000, (int) bare.periods.get(ACCELEROMETER));
 	}
 
 	@Test

@@ -46,7 +46,6 @@
 	<string name="save_battery">Економія батареї</string>
 	<string name="save_battery_summary">Зупинити при низькому заряді або економії батареї</string>
 	<string name="sort_by_last_modification">Сортувати за датою останньої зміни</string>
-	<string name="sensor_delay">Затримка датчика</string>
 	<string name="no_shader_selected">Шейдер не вибрано</string>
 	<string name="file_in_folder">%1$s · %2$s</string>
 	<string name="shader">Шейдер</string>
@@ -111,10 +110,6 @@
 	<string name="jetbrains_mono">JetBrains Mono</string>
 	<string name="roboto_mono">Roboto Mono</string>
 	<string name="source_code_pro">Source Code Pro</string>
-	<string name="fastest">Найшвидший</string>
-	<string name="game">Гра</string>
-	<string name="normal">Звичайний</string>
-	<string name="ui">Інтерфейс користувача</string>
 	<string name="small">Малий</string>
 	<string name="medium">Середній</string>
 	<string name="big">Великий</string>
