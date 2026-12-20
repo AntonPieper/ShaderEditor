@@ -525,7 +525,7 @@ It has today (`project/OpenProject`, merged): `list(folder)`, `load`, `text`, `s
 | What the store can do: write, create, rename, delete | Read-only state; which row actions exist | The store knows; expose it |
 | One listener, called on the main thread when unsaved, diagnostics, running, used files or conflicts change | Drawer and toolbar redraw from one event instead of being pushed from many places | Small |
 | The folder's name and where it is, on the object (today only in the recents model) | Header, toolbar | Small |
-| A thumbnail per shader file, kept as app metadata by session and path, captured when the shader has run | Row pictures outside the library | A new small store |
+| A thumbnail per shader file, kept as app metadata by session and path, captured when the shader has run: 288 x 360 (4:5), the middle of what is on the screen, cut and never squeezed, lossy WebP; a picture of before (144 x 144 PNG) stays and is shown cut, until the shader runs again | Row pictures outside the library | A new small store |
 | From the engine: whether an earlier build succeeded; an operation that clears the picture | "Showing the last picture that worked"; the empty state | Done: `onLastPicture`, also after a turn, and `showNothing` (ENGINE 2.5) |
 
 ### 8.3 What the recents model must provide

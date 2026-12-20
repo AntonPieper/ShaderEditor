@@ -4,7 +4,6 @@ import static androidx.core.view.accessibility.AccessibilityNodeInfoCompat.Acces
 
 import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.text.SpannableString;
 import android.text.style.BackgroundColorSpan;
 import android.text.style.ForegroundColorSpan;
@@ -31,6 +30,7 @@ import com.google.android.material.color.MaterialColors;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.graphics.PictureSize;
 import de.markusfisch.android.shadereditor.navigation.Finding;
 import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Notice;
@@ -643,7 +643,10 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		private Bitmap decode(@NonNull byte[] png) {
 			Bitmap bitmap = bitmaps.get(png);
 			if (bitmap == null) {
-				bitmap = BitmapFactory.decodeByteArray(png, 0, png.length);
+				// At the size the place shows, as a row's 40 dp.
+				bitmap = PictureSize.decode(png, Math.max(
+						this.picture.getWidth(), itemView.getResources()
+								.getDimensionPixelSize(R.dimen.se_thumbnail)));
 				if (bitmap != null) {
 					bitmaps.put(png, bitmap);
 				}
