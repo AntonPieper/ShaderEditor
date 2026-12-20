@@ -9,7 +9,6 @@
 	<string name="cannot_open_content">На жаль, немає програми, яка може відкривати URL-адреси</string>
 	<string name="insert_tab">Вставити табуляцію</string>
 	<string name="run_code">Запустити код</string>
-	<string name="toggle_code">Переключити код</string>
 	<string name="undo">Відмінити</string>
 	<string name="redo">Повторити</string>
 	<string name="save_shader">Зберегти шейдер</string>
@@ -739,8 +738,8 @@
 	<string name="tuning_before">Before</string>
 	<string name="tuning_before_on">On: the values before tuning</string>
 	<string name="tuning_before_off">Off</string>
-	<string name="tuning_show_code">Show code</string>
-	<string name="tuning_hide_code">Hide code</string>
+	<string name="show_code">Show code</string>
+	<string name="hide_code">Hide code</string>
 	<string name="tuning_building">Building</string>
 	<string name="fix_add_uniform_name">Add uniform %1$s</string>
 	<string name="fix_add_uniform_short">Add uniform</string>
@@ -888,8 +887,6 @@
 	<string name="markdown_cut">Only the first 64 KB are shown.</string>
 	<string name="markdown_empty">This file is empty.</string>
 	<string name="markdown_picture">Picture</string>
-	<string name="markdown_show_rendered">Show rendered</string>
-	<string name="markdown_show_text">Show text</string>
 	<string name="share_missing">Поділитися без того, чого бракує?</string>
 	<string name="share_missing_message">Бракує або не можна надіслати:\n\n%s</string>
 	<string name="share_anyway">Усе одно поділитися</string>

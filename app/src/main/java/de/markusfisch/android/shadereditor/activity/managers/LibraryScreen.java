@@ -1010,11 +1010,6 @@ public final class LibraryScreen implements ShaderScreen {
 			code.setOnTap(this::tapTuningCode);
 			code.setCover(tuningBar.getHeight());
 		}
-		uiManager.nameCodeButton(code != null
-				? R.string.tuning_hide_code
-				: tuning != null
-						? R.string.tuning_show_code
-						: R.string.toggle_code);
 	}
 
 	private boolean tapTuningCode(int offset) {

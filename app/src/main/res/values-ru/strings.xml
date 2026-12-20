@@ -9,7 +9,6 @@
 	<string name="cannot_open_content">Извините, there is no app that can open URLs</string>
 	<string name="insert_tab">Вставить табуляцию</string>
 	<string name="run_code">Запустить код</string>
-	<string name="toggle_code">Скрыть/Показать код</string>
 	<string name="undo">Вернуть</string>
 	<string name="redo">Повторить</string>
 	<string name="save_shader">Сохранить шейдер</string>
@@ -734,8 +733,8 @@
 	<string name="tuning_before">Before</string>
 	<string name="tuning_before_on">On: the values before tuning</string>
 	<string name="tuning_before_off">Off</string>
-	<string name="tuning_show_code">Show code</string>
-	<string name="tuning_hide_code">Hide code</string>
+	<string name="show_code">Show code</string>
+	<string name="hide_code">Hide code</string>
 	<string name="tuning_building">Building</string>
 	<string name="fix_add_uniform_name">Add uniform %1$s</string>
 	<string name="fix_add_uniform_short">Add uniform</string>
@@ -883,8 +882,6 @@
 	<string name="markdown_cut">Only the first 64 KB are shown.</string>
 	<string name="markdown_empty">This file is empty.</string>
 	<string name="markdown_picture">Picture</string>
-	<string name="markdown_show_rendered">Show rendered</string>
-	<string name="markdown_show_text">Show text</string>
 	<string name="share_missing">Поделиться без того, чего не хватает?</string>
 	<string name="share_missing_message">Не хватает или нельзя отправить:\n\n%s</string>
 	<string name="share_anyway">Всё равно поделиться</string>
