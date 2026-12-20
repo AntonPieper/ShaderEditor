@@ -4903,6 +4903,29 @@ public class OpenProjectTest {
 				broke);
 	}
 
+	// The file shown and the file chosen to run change while the write of
+	// the first is on its way; the app then dies without a stop.
+	@Test
+	public void whatRanBeforeTheAppDiedRunsAgain() throws IOException {
+		write("a.frag", SHADER);
+		write("b.frag", SHADER);
+		ProjectPath b = path("b.frag");
+		OpenProject project = open();
+		shown(project, "a.frag");
+		project.runThisFile(path("a.frag"));
+		settle();
+		project.load(b, ProjectStore.UNKNOWN, problem -> assertNull(problem));
+		settle();
+
+		project.show(b);
+		project.runThisFile(b);
+		settle();
+
+		OpenProject restarted = open();
+		assertEquals(b, restarted.shown());
+		assertEquals(b, restarted.running());
+	}
+
 	// One the deletion did not concern leaves what the user chose to run.
 	@Test
 	public void whatRanRunsAgainOnceItsFileIsBack() throws IOException {
