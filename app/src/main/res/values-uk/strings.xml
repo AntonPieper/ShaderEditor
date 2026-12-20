@@ -930,4 +930,10 @@
 		<item quantity="many">%d помилок</item>
 		<item quantity="other">%d помилки</item>
 	</plurals>
+	<string name="app_icon">Значок застосунку</string>
+	<string name="app_icon_note">Деякі лаунчери прибирають значок з головного екрана, коли він змінюється. У списку застосунків він залишається.</string>
+	<string name="icon_vector">Vector</string>
+	<string name="icon_call">Call</string>
+	<string name="icon_fold">Fold</string>
+	<string name="icon_classic">Класичний</string>
 </resources>

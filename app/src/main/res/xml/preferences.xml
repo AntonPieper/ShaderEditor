@@ -68,6 +68,10 @@
 			android:title="@string/new_editor"
 			android:summary="@string/new_editor_summary"
 			android:defaultValue="@bool/project_mode"/>
+		<Preference
+			app:iconSpaceReserved="false"
+			android:key="app_icon"
+			android:title="@string/app_icon"/>
 	</PreferenceCategory>
 	<PreferenceCategory app:iconSpaceReserved="false" android:title="@string/keyboard">
 		<androidx.preference.SwitchPreferenceCompat

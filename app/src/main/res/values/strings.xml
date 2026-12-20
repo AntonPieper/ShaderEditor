@@ -883,4 +883,10 @@
 		<item quantity="one">%d error</item>
 		<item quantity="other">%d errors</item>
 	</plurals>
+	<string name="app_icon">App icon</string>
+	<string name="app_icon_note">Some launchers take the icon off the home screen when it changes. It stays in the app list.</string>
+	<string name="icon_vector">Vector</string>
+	<string name="icon_call">Call</string>
+	<string name="icon_fold">Fold</string>
+	<string name="icon_classic">Classic</string>
 </resources>

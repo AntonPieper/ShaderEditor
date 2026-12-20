@@ -925,4 +925,10 @@
 		<item quantity="many">%d ошибок</item>
 		<item quantity="other">%d ошибки</item>
 	</plurals>
+	<string name="app_icon">Значок приложения</string>
+	<string name="app_icon_note">Некоторые лаунчеры убирают значок с главного экрана, когда он меняется. В списке приложений он остаётся.</string>
+	<string name="icon_vector">Vector</string>
+	<string name="icon_call">Call</string>
+	<string name="icon_fold">Fold</string>
+	<string name="icon_classic">Классический</string>
 </resources>
