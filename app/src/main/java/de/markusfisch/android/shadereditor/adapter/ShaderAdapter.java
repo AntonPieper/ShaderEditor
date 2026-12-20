@@ -1,7 +1,6 @@
 package de.markusfisch.android.shadereditor.adapter;
 
 import android.content.Context;
-import android.graphics.BitmapFactory;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -23,6 +22,7 @@ import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.database.DataRecords;
+import de.markusfisch.android.shadereditor.graphics.PictureSize;
 import de.markusfisch.android.shadereditor.database.DataRecords.ShaderInfo;
 
 public class ShaderAdapter extends BaseAdapter {
@@ -125,7 +125,8 @@ public class ShaderAdapter extends BaseAdapter {
 							icon.getContext(), R.color.navigation_row_mark)
 					: null);
 			if (bytes != null && bytes.length > 0) {
-				icon.setImageBitmap(BitmapFactory.decodeByteArray(bytes, 0, bytes.length));
+				icon.setImageBitmap(PictureSize.decode(bytes, icon.getResources()
+						.getDimensionPixelSize(R.dimen.se_thumbnail)));
 			} else {
 				icon.setImageResource(placeholder);
 			}
