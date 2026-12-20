@@ -124,7 +124,7 @@ Quiet wallpapers, rows 31 to 33, each saving in its own way: `Night city` (every
 
 Tools and techniques the set lacked, beyond the table: `Plot` (the graph of the function at the top of the file) under First steps, `Still life` (ray marching) under 3D and `Julia` under Patterns. They bring `digits.glsl` to the library, numbers as distances to strokes; their passes of one to three pixels (`size=`) keep a mean, an angle or a place from frame to frame in `pack.glsl`.
 
-Where the other twelve live: `AntonPieper/pocket-shaders`. They were made to be looked at, or as a tool of their own; the app keeps the 32 that each teach one thing, with enough beauty for the first day without a network.
+Where the other twelve live: `AntonPieper/pocket-shaders`. They were made to be looked at, or are a tool of their own. The app keeps what teaches one thing, and six wallpapers for the first day without a network.
 
 Rows 1 to 20 declare all 39 builtin names. With rows 21 to 33 and `Plot` the set uses every project feature except the manifest and `format=rgba16f`; those two stay with the tests.
 
@@ -189,7 +189,7 @@ Changes to the documents:
 | How an example reaches the user in project mode | Opened in place from a read-only project inside the app; kept with Save a copy |
 | Coverage | A JVM test with a justified exemption list: every builtin name is declared by some bundled example |
 | Size and existing samples | About 20 now; the cap of 24 went on 2026-12-20, when the owner asked for more, and the set is 32; twelve more shaders live in `AntonPieper/pocket-shaders`. Circles, Gravity and Orientation are replaced; Cloudy Conway is removed |
-| Include library | Three small files; every function is used by a bundled example |
+| Include library | A few small files; every function is used by a bundled example |
 | Timing | Phase one (X1 to X8) now, beside the engine track |
 | Languages | Titles and descriptions are written in English. The app has no German locale and none is added. The Russian, Ukrainian and Chinese files receive the English text until translators replace it |
 

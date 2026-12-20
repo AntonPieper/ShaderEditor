@@ -1,6 +1,6 @@
 # Examples
 
-Thirty-two shaders, each teaching one thing you can check by looking. The drawer lists them under these six subjects; open any file to see how an example is built.
+Shaders to look at and to learn from. The drawer lists them under these headings; open any file to see how it is built.
 
 ## First steps
 - [Shapes](Shapes.frag) Touch the screen; the orbit moves to your finger
