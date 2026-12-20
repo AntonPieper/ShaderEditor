@@ -105,6 +105,12 @@ public final class Site {
 			this(why, 0, message, cause, false);
 		}
 
+		/** A file that arrived and is not one of Community's. */
+		static Failure unreadable(Index.Unreadable e) {
+			return new Failure(Why.UNREADABLE, 0, e.getMessage(), e,
+					e.needsNewerApp());
+		}
+
 		public Why why() {
 			return why;
 		}
@@ -222,6 +228,44 @@ public final class Site {
 	}
 
 	/**
+	 * A file of the site as it is stored, however old, or null: asks
+	 * nobody. Reads the disk on the caller's thread.
+	 */
+	public Got stored(URI url) {
+		Shelf.Stored stored = url != null && Address.isInside(root, url)
+				? shelf.read(url.toString())
+				: null;
+		return stored != null
+				? new Got(stored.bytes(), stored.at(), null)
+				: null;
+	}
+
+	/**
+	 * Community as it is stored, after its move if it moved, or null when
+	 * that cannot be said without asking. Reads the disk on the caller's
+	 * thread.
+	 */
+	public Front storedFront() {
+		try {
+			return storedFront(this, true);
+		} catch (Failure e) {
+			return null;
+		}
+	}
+
+	private Front storedFront(Site site, boolean mayMove) throws Failure {
+		Got got = site.stored(site.file("index.json"));
+		if (got == null) {
+			return null;
+		}
+		Index.Home home = home(site, got);
+		Site next = mayMove ? movedTo(site, home) : null;
+		return next != null
+				? storedFront(next, false)
+				: new Front(site, home, got);
+	}
+
+	/**
 	 * A file of the site; what the index gave is already an absolute
 	 * address inside it.
 	 */
@@ -255,20 +299,28 @@ public final class Site {
 	private Front frontOf(Site site, Flight flight, boolean mayMove)
 			throws Failure {
 		Got got = site.fetch(site.file("index.json"), Kind.DATA, flight);
-		Index.Home home;
+		Index.Home home = home(site, got);
+		Site next = mayMove ? movedTo(site, home) : null;
+		return next != null
+				? frontOf(next, flight, false)
+				: new Front(site, home, got);
+	}
+
+	private static Index.Home home(Site site, Got got) throws Failure {
 		try {
-			home = Index.home(new String(got.bytes(),
+			return Index.home(new String(got.bytes(),
 					StandardCharsets.UTF_8), site.root);
 		} catch (Index.Unreadable e) {
-			throw new Failure(Failure.Why.UNREADABLE, 0, e.getMessage(), e,
-					e.needsNewerApp());
+			throw Failure.unreadable(e);
 		}
+	}
+
+	// The site that takes over from site, or null.
+	private Site movedTo(Site site, Index.Home home) {
 		URI moved = home.moved() == null ? null : Address.root(home.moved());
-		if (mayMove && moved != null && !moved.equals(site.root)) {
-			return frontOf(new Site(moved, shelf, executor, opener), flight,
-					false);
-		}
-		return new Front(site, home, got);
+		return moved != null && !moved.equals(site.root)
+				? new Site(moved, shelf, executor, opener)
+				: null;
 	}
 
 	private Request share(String key, Work work, Callback callback) {
