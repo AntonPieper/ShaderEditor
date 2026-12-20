@@ -305,6 +305,8 @@ definition/t12b_declaring_macro_after_qualifier_es100.frag@project 51f4aa77ee45d
 definition/t12b_declaring_macro_after_qualifier_es100.frag@database d5d09f9a63926391
 definition/x_unnamed_param_invalid.frag@project 137a368014054d77
 definition/x_unnamed_param_invalid.frag@database de14f6c3ccf7ff68
+controls/controls.frag@project 97c7539c2a2631f2
+controls/controls.frag@database b21d1caa41863292
 generated/0@project 4859f61ca849aaa8
 generated/0@database ef91c8fceb8beae7
 generated/1@project afefb7d7c5188035

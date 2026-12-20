@@ -162,6 +162,13 @@ While numbers of the text are tuned, the host builds a temporary preparation wit
 - `heard`, if not null, is told on the GL thread whether the build drew (`onLive`) or was refused (`onRefused`); a refusal then goes to it instead of the engine's listener, and the build before keeps drawing. A host passes it for a build that tries a uniform the compiler might refuse (GLSL needs a constant there), and null for one whose errors should be shown as any build's are.
 - Such a build goes on from the picture: time, frame and the passes' histories run on when every target stays as it is.
 
+A control's value (SPEC 3.3) is the same mechanism, not a second one: `ControlValues.build` makes `Replacement`s and `Tuning`s of the values the host holds, to the same `prepare` and `continuePlan`.
+
+- A value that is not adjusted replaces the author's number on its line (`Replacement` of the value's span). A value that is, replaces the pragma and the declaration by blank lines (the pragma would find nothing to annotate) and is a `Tuning` named like the constant: float, int, or `VEC3` for a colour, which `applyTuning()` writes with `uniform3fv`. One name has one uniform: the same constant of a second file stays in the text.
+- Where GLSL needs a constant (an array size, a `const` initializer) the compiler refuses; `ControlValues.constants(prepared, build)` names those controls from the program's tree, and the host asks again with them out of `adjusting`, their value in the text.
+- A tuned number at the same place keeps it: `others` (the replacements of the tuning) are taken first and a control's part that overlaps one is dropped (`Build.dropped()`).
+- Text that no longer reads as the plan says (a value not at its span) is left as it is: the plan is of the text before an edit.
+
 Nothing outside a temporary preparation ever holds a uniform's name: documents, the journal, saves and the wallpaper read the text (ARCHITECTURE 2, `Preparation.temporary()`).
 
 ## 3. What is deleted

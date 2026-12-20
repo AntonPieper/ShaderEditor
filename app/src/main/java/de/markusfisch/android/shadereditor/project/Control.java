@@ -11,6 +11,7 @@ import java.util.Locale;
  *
  * @param file      the file that declares it; with constant its identity,
  *                  so one include read by two passes is one control
+ * @param pragma    line of the {@code #pragma}, from 1
  * @param line      of the declaration, from 1
  * @param constant  its name, or {@code time}
  * @param name      the one written, or made from the constant ({@code
@@ -25,6 +26,7 @@ import java.util.Locale;
  */
 public record Control(
 		ProjectPath file,
+		int pragma,
 		int line,
 		String constant,
 		String name,
