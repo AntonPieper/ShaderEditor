@@ -173,8 +173,8 @@ public class PreparationTest {
 						"uniform sampler2D heard;",
 						MAIN)));
 		assertNull(quoted.plan());
-		assertTrue(messages(quoted).toString(),
-				messages(quoted).get(0).contains("microphone"));
+		assertEquals(List.of("ERROR main.frag:1 File not found: microphone " +
+				"(the microphone is read without quotes)"), messages(quoted));
 	}
 
 	@Test

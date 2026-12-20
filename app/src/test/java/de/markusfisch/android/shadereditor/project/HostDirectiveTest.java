@@ -110,6 +110,11 @@ public class HostDirectiveTest {
 				"se input microphone frame=previous");
 		assertError("mipmap= does not apply to the microphone",
 				"se input microphone mipmap=linear");
+		// Whatever the value: not the error of any input.
+		assertError("frame= does not apply to the microphone",
+				"se input microphone frame=1");
+		assertError("mipmap= does not apply to the microphone",
+				"se input microphone mipmap=true");
 		assertEquals("sound", input("sound filter=linear").word());
 		assertError("frame= does not apply to the sound",
 				"se input sound frame=previous");

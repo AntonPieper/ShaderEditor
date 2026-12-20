@@ -1478,11 +1478,15 @@ public final class PassesSheet {
 					reads.add(chip(lines, picture.getFileName(),
 							R.drawable.ic_image));
 				}
+				// No file, so nothing to open: a word, not outlined as
+				// the files are.
 				for (var word : row.words()) {
-					reads.add(chip(lines, activity.getString(
+					Chip read = chip(lines, activity.getString(
 							HostDirective.SOUND.equals(word)
 									? R.string.passes_sound
-									: R.string.passes_microphone), 0));
+									: R.string.passes_microphone), 0);
+					read.setChipStrokeWidth(0f);
+					reads.add(read);
 				}
 			}
 			if (all) {

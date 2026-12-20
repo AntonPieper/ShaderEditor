@@ -11,6 +11,7 @@ import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.project.FileRole;
 import de.markusfisch.android.shadereditor.project.HostDirective;
+import de.markusfisch.android.shadereditor.project.MicrophoneNotes;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.PreprocessorScan;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -169,6 +170,82 @@ public final class InsertTexture {
 			return Offer.ANOTHER_FILE;
 		}
 		return offer(now, image);
+	}
+
+	/** What Add input does with the lines it chose. */
+	public enum Bringing {
+		/** They go in as they are: they read a word and need no file. */
+		PLACE,
+		/** The files of the app they read are written beside the file. */
+		BRING,
+		/** They need files a read-only folder cannot take: said, no more. */
+		READ_ONLY
+	}
+
+	/**
+	 * What Add input does with statement, for a file that may be read-only:
+	 * only Notes writes files whatever the folder holds.
+	 */
+	public static Bringing bringing(String statement, boolean readOnly) {
+		if (MicrophoneNotes.asked(statement) != null) {
+			return readOnly ? Bringing.READ_ONLY : Bringing.BRING;
+		}
+		Read read = firstRead(statement, ProjectPath.parse("a").value());
+		return read != null && read.word() != null
+				? Bringing.PLACE
+				: Bringing.BRING;
+	}
+
+	/**
+	 * The line of text, of the file at edited, whose
+	 * {@code #pragma se input} reads what the one statement starts with
+	 * does, the same file or word, whatever its options; 0 for none.
+	 */
+	public static int readAlready(String statement, String text,
+			ProjectPath edited) {
+		Read asked = firstRead(statement, edited);
+		if (asked == null) {
+			return 0;
+		}
+		for (Read read : reads(text, edited)) {
+			if (read.sameSource(asked)) {
+				return read.line();
+			}
+		}
+		return 0;
+	}
+
+	// A #pragma se input outside comments: its line and what it reads.
+	private record Read(int line, ProjectPath path, String word) {
+		boolean sameSource(Read other) {
+			return path != null ? path.equals(other.path)
+					: word != null && word.equals(other.word);
+		}
+	}
+
+	private static Read firstRead(String statement, ProjectPath edited) {
+		List<Read> reads = reads(statement, edited);
+		return reads.isEmpty() ? null : reads.get(0);
+	}
+
+	private static List<Read> reads(String text, ProjectPath edited) {
+		List<Read> reads = new ArrayList<>();
+		for (PreprocessorScan.Directive pragma : PreprocessorScan.scan(
+				SourceText.lines(text), edited).directives()) {
+			String argument = pragma.argument();
+			if (pragma.kind() != PreprocessorScan.Kind.PRAGMA ||
+					!HostDirective.isHostPragma(argument)) {
+				continue;
+			}
+			HostDirective.Input input = HostDirective.parse(argument,
+					new SourceLocation(edited, pragma.line(), null)).input();
+			if (input != null && (input.source() != null ||
+					input.word() != null)) {
+				reads.add(new Read(pragma.line(), input.source(),
+						input.word()));
+			}
+		}
+		return reads;
 	}
 
 	/**
