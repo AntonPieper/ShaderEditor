@@ -1,0 +1,404 @@
+package de.markusfisch.android.shadereditor.hardware;
+
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import org.junit.Test;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.atomic.AtomicInteger;
+
+// Samples in, samples out. The test is the maker and the loudspeaker
+// takes a block when the test says, so nothing waits for a time.
+public class SoundPlayerTest {
+	private static final int RATE = 48000;
+	private static final int BLOCK = SoundPlayer.BLOCK;
+	// 250 Hz of .25 does not change more than this from sample to sample.
+	private static final double STEEPEST = .0083;
+
+	private static final class Fake implements SoundPlayer.Opener,
+			SoundPlayer.Speaker {
+		final List<short[]> written = Collections.synchronizedList(
+				new ArrayList<>());
+		// A write began, and may return; it closed.
+		final Semaphore began = new Semaphore(0);
+		final Semaphore take = new Semaphore(0);
+		final Semaphore closed = new Semaphore(0);
+		final Semaphore refused = new Semaphore(0);
+		final AtomicInteger opened = new AtomicInteger();
+		volatile boolean free = true;
+		volatile boolean works = true;
+		volatile long played;
+		volatile Runnable lost;
+
+		@Override
+		public int rate() {
+			return RATE;
+		}
+
+		@Nullable
+		@Override
+		public SoundPlayer.Speaker open(@NonNull Runnable lost) {
+			opened.incrementAndGet();
+			this.lost = lost;
+			if (!free) {
+				refused.release();
+				return null;
+			}
+			return this;
+		}
+
+		@Override
+		public int buffer() {
+			return 2 * BLOCK;
+		}
+
+		@Override
+		public boolean write(@NonNull short[] pairs) {
+			written.add(pairs.clone());
+			began.release();
+			take.acquireUninterruptibly();
+			return works;
+		}
+
+		@Override
+		public long played() {
+			return played;
+		}
+
+		@Override
+		public void close() {
+			closed.release();
+		}
+
+		// The write under way returns, and the next one began.
+		void step() {
+			take.release();
+			began.acquireUninterruptibly();
+		}
+
+		double[] left() {
+			var all = new double[written.size() * BLOCK];
+			for (int i = 0; i < all.length; ++i) {
+				all[i] = written.get(i / BLOCK)[i % BLOCK * 2] / 32767.0;
+			}
+			return all;
+		}
+
+		void assertNoClick() {
+			var all = left();
+			double before = 0;
+			for (int i = 0; i < all.length; ++i) {
+				assertEquals("at " + i, before, all[i], STEEPEST + 1e-4);
+				before = all[i];
+			}
+		}
+	}
+
+	private final Fake speaker = new Fake();
+	private final Semaphore silenced = new Semaphore(0);
+	private final SoundPlayer player = new SoundPlayer(speaker,
+			silenced::release);
+
+	private static float[] sine(long first) {
+		var pairs = new float[2 * BLOCK];
+		for (int i = 0; i < BLOCK; ++i) {
+			pairs[2 * i] = .25f * (float) Math.sin(
+					2 * Math.PI * 250 * (first + i) / RATE);
+			pairs[2 * i + 1] = -pairs[2 * i];
+		}
+		return pairs;
+	}
+
+	private long make() {
+		long first = player.next();
+		player.put(first, sine(first));
+		return first;
+	}
+
+	// As many blocks as there is room for, which is count.
+	private void make(int count) {
+		for (int i = 0; i < count; ++i) {
+			make();
+		}
+		player.wake();
+		assertEquals(SoundPlayer.WOKEN, player.next());
+	}
+
+	// Audible, with a first block of silence under way.
+	private void start() {
+		player.setAudible(true);
+		speaker.began.acquireUninterruptibly();
+		speaker.played = 0;
+	}
+
+	private void play(int blocks) {
+		for (int i = 0; i < blocks; ++i) {
+			make();
+			speaker.step();
+		}
+	}
+
+	@Test
+	public void nothingIsOpenedOrMadeUntilItIsToldTo() {
+		player.wake();
+		assertEquals(SoundPlayer.WOKEN, player.next());
+		assertEquals(0, speaker.opened.get());
+		// The picture's time goes on all the same.
+		assertEquals(0, player.heard(0));
+		assertEquals(48000, player.heard(1));
+		assertEquals(50400, player.heard(.05));
+	}
+
+	@Test
+	public void itFadesInAndIsTheGuardedSoundSampleBySample() {
+		start();
+		play(8);
+		speaker.assertNoClick();
+		var guard = new SoundGuard(RATE);
+		for (int b = 0; b < 8; ++b) {
+			var expected = sine(b * BLOCK);
+			guard.run(expected);
+			if (b > 1) {
+				var out = speaker.written.get(b + 1);
+				for (int i = 0; i < out.length; ++i) {
+					assertEquals(expected[i], out[i] / 32767f, 1e-4f);
+				}
+			}
+		}
+	}
+
+	@Test
+	public void thePictureHasTheSampleAtTheLoudspeakerNotTheOneMade() {
+		start();
+		play(12);
+		// The first block was silence before sample 0.
+		speaker.played = 100;
+		assertEquals(0, player.heard(0));
+		speaker.played = BLOCK + 10 * BLOCK + 17;
+		assertEquals(10 * BLOCK + 17, player.heard(0));
+		// Its clock is the loudspeaker's, not the picture's.
+		assertEquals(10 * BLOCK + 17, player.heard(.5));
+		var left = new float[2048];
+		var right = new float[2048];
+		long place = player.samples(left, right);
+		assertEquals(place, player.samples(left, right));
+		var out = speaker.left();
+		for (int i = 0; i < 2048; ++i) {
+			assertEquals(out[(int) speaker.played - 2048 + i], left[i], 1e-4);
+			assertEquals(-left[i], right[i], 1e-4);
+		}
+		// A loudspeaker never says that a sample is unheard again, nor
+		// that one is that was not written.
+		speaker.played = 5;
+		assertEquals(10 * BLOCK + 17, player.heard(0));
+		speaker.played = 100 * BLOCK;
+		assertEquals(12 * BLOCK, player.heard(0));
+	}
+
+	@Test
+	public void aGapFadesGoesOnFromItsSampleAndMakesTheLeadLonger() {
+		start();
+		make(2);
+		speaker.step();
+		speaker.step();
+		// Nothing was made in time, twice.
+		speaker.step();
+		speaker.step();
+		speaker.assertNoClick();
+		assertEquals(0, speaker.written.get(4)[2 * BLOCK - 2]);
+		speaker.played = 5 * BLOCK;
+		assertEquals(2 * BLOCK, player.heard(0));
+		// One gap, however long: there is room for one block more.
+		make(3);
+		speaker.step();
+		speaker.assertNoClick();
+		speaker.played = 5 * BLOCK + 3;
+		assertEquals(2 * BLOCK + 3, player.heard(0));
+	}
+
+	@Test
+	public void theLeadDoesNotGrowForEver() {
+		start();
+		for (int gap = 0; gap < 40; ++gap) {
+			make();
+			speaker.step();
+			speaker.step();
+		}
+		make(16);
+	}
+
+	@Test
+	public void pausedItFadesClosesAndGoesOnFromItsSample() {
+		start();
+		play(6);
+		make(2);
+		player.setPlaying(false);
+		// Two blocks fade, two the loudspeaker holds play out, and one
+		// was under way.
+		for (int i = 0; i < 4; ++i) {
+			speaker.step();
+		}
+		speaker.take.release();
+		speaker.closed.acquireUninterruptibly();
+		speaker.assertNoClick();
+		assertEquals(0, speaker.written.get(8)[2 * BLOCK - 2], 1);
+		assertEquals(0, silenced.availablePermits());
+		long at = player.heard(0);
+		assertEquals(8 * BLOCK, at);
+		// A step is silent, and one frame later.
+		assertEquals(at + 800, player.heard(1 / 60.0));
+		player.setPlaying(true);
+		speaker.began.acquireUninterruptibly();
+		assertEquals(2, speaker.opened.get());
+		assertEquals((at + 800) / BLOCK * BLOCK, make());
+	}
+
+	@Test
+	public void restartBeginsAtSampleZeroWithoutAClickAndIsNoGap() {
+		start();
+		play(6);
+		make(2);
+		player.restart();
+		assertEquals(0, player.next());
+		speaker.step();
+		make(2);
+		speaker.step();
+		speaker.step();
+		speaker.assertNoClick();
+		speaker.played = 8 * BLOCK;
+		assertEquals(6 * BLOCK, player.heard(0));
+		speaker.played = 8 * BLOCK + 5;
+		assertEquals(5, player.heard(0));
+	}
+
+	@Test
+	public void aBlockOfBeforeARestartIsDropped() {
+		start();
+		make();
+		long first = player.next();
+		player.restart();
+		player.put(first, sine(first));
+		assertEquals(0, player.next());
+	}
+
+	@Test
+	public void whatTakesTheSoundAwaySilencesItAndSaysSoOnce() {
+		start();
+		play(4);
+		make(2);
+		speaker.lost.run();
+		speaker.lost.run();
+		silenced.acquireUninterruptibly();
+		for (int i = 0; i < 4; ++i) {
+			speaker.step();
+		}
+		speaker.take.release();
+		speaker.closed.acquireUninterruptibly();
+		speaker.assertNoClick();
+		assertEquals(0, silenced.availablePermits());
+		assertEquals(1, speaker.opened.get());
+	}
+
+	@Test
+	public void withoutALoudspeakerItIsSilentAndSaysSo() {
+		speaker.free = false;
+		player.setAudible(true);
+		silenced.acquireUninterruptibly();
+		assertEquals(1, speaker.opened.get());
+		assertEquals(4800, player.heard(.1));
+	}
+
+	@Test
+	public void aLoudspeakerThatFailsIsOpenedAgainOnlyIfItEverWorked() {
+		start();
+		play(3);
+		speaker.played = 2 * BLOCK;
+		speaker.works = false;
+		speaker.step();
+		speaker.closed.acquireUninterruptibly();
+		assertEquals(2, speaker.opened.get());
+		assertFalse(silenced.tryAcquire());
+		speaker.played = 0;
+		speaker.take.release();
+		silenced.acquireUninterruptibly();
+		assertEquals(2, speaker.opened.get());
+	}
+
+	@Test
+	public void unheardAPassSeesTheSamplesOfThePicturesTime() {
+		player.setRead(true);
+		var expected = new SoundGuard(RATE);
+		var all = new ArrayList<float[]>();
+		long sample = 0;
+		for (int frame = 0; frame < 40; ++frame) {
+			// More than a frame of 60 a second takes is made before it.
+			while (all.size() * BLOCK < sample + 4 * BLOCK) {
+				long first = make();
+				assertEquals((long) all.size() * BLOCK, first);
+				var block = sine(first);
+				expected.run(block);
+				all.add(block);
+			}
+			long heard = player.heard(1 / 60.0);
+			assertTrue(heard >= sample && heard <= (frame + 1) * 800);
+			sample = heard;
+		}
+		assertEquals(0, speaker.opened.get());
+		player.end();
+		assertEquals(SoundPlayer.ENDED, player.next());
+	}
+
+	@Test
+	public void madeAheadItIsASecondAndAskedForAgainAfterHalfOfIt() {
+		player.setAhead(true);
+		start();
+		int second = RATE / BLOCK;
+		make(second);
+		for (int i = 0; i < second / 2; ++i) {
+			speaker.step();
+		}
+		player.wake();
+		assertEquals(SoundPlayer.WOKEN, player.next());
+		speaker.step();
+		make(second / 2 + 1);
+		// Told that it changed, it makes all but the next blocks again.
+		player.setAhead(false);
+		speaker.step();
+		assertEquals((second / 2 + 1 + 2) * BLOCK, make());
+	}
+
+	@Test
+	public void theEndFadesAndSaysNothing() {
+		start();
+		play(4);
+		make(2);
+		player.end();
+		assertEquals(SoundPlayer.ENDED, player.next());
+		for (int i = 0; i < 4; ++i) {
+			speaker.step();
+		}
+		speaker.take.release();
+		speaker.closed.acquireUninterruptibly();
+		speaker.assertNoClick();
+		player.setAudible(true);
+		assertEquals(1, speaker.opened.get());
+		assertEquals(0, silenced.availablePermits());
+	}
+
+	@Test
+	public void theRingHasSilenceBeforeTheFirstSample() {
+		var left = new float[2048];
+		player.heard(0);
+		player.samples(left, new float[2048]);
+		assertArrayEquals(new float[2048], left, 0f);
+	}
+}
