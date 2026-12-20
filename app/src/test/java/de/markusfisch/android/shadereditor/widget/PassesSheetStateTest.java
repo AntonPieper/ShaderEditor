@@ -37,7 +37,7 @@ public class PassesSheetStateTest {
 		var state = PassesSheet.State.CLOSED.withPasses(new RunningPasses(
 				List.of(new RunningPasses.Row(r.file(), r.kind(), true, true,
 						r.reads(), r.pictures(), false, null, r.problems(),
-						r.sizeLine(), 20))));
+						r.sizeLine(), 20, 1))));
 		assertEquals(20, state.mostFrames());
 		assertEquals(20, state.withLimit(60).mostFrames());
 		assertEquals(15, state.withLimit(15).mostFrames());
@@ -52,7 +52,7 @@ public class PassesSheetStateTest {
 		var path = ProjectPath.parse(file).value();
 		return new RunningPasses.Row(path, RunningPasses.Kind.PASS, output,
 				true, List.of(), List.of(), false, null, List.of(),
-				new RunningPasses.SizeLine(path, 1, false, 1, 0, 0), 0);
+				new RunningPasses.SizeLine(path, 1, false, 1, 0, 0), 0, 1);
 	}
 
 	// A pass shown is grown, the output only once it is tapped, and

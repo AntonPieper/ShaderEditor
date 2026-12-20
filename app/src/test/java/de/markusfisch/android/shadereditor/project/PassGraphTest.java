@@ -350,6 +350,30 @@ public class PassGraphTest {
 				"limit of 2 passes"), messages(graph));
 	}
 
+	// A build draws at most 256 runs a frame; the pass that goes over
+	// it is told, at its own line, with the number.
+	@Test
+	public void rejectsMoreRunsThanTheLimit() {
+		String steps = "#pragma se target steps=64\n";
+		MemoryProjectFiles files = new MemoryProjectFiles()
+				.put("main.frag", lines(steps, input("a.glsl", "a"),
+						input("b.glsl", "b"), input("c.glsl", "c"), MAIN))
+				.put("a.glsl", lines(steps, MAIN))
+				.put("b.glsl", lines(steps, MAIN))
+				.put("c.glsl", lines(steps, MAIN));
+		assertEquals(List.of(), messages(discover(files)));
+		files.put("d.glsl", lines(steps, MAIN));
+		files.put("c.glsl", lines(steps, input("d.glsl", "d"), MAIN));
+		assertEquals(List.of("ERROR d.glsl:1 The passes of this build would " +
+				"run more than 256 times a frame; lower steps= here or in " +
+				"another pass"), messages(discover(files)));
+		// Also one without a line of its own that says steps=.
+		files.put("d.glsl", MAIN);
+		assertEquals(List.of("ERROR d.glsl:0 The passes of this build would " +
+				"run more than 256 times a frame; lower steps= here or in " +
+				"another pass"), messages(discover(files)));
+	}
+
 	private static String input(String source, String name) {
 		return "#pragma se input \"" + source + "\"\nuniform sampler2D " +
 				name + ";";

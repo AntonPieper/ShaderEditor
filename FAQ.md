@@ -102,6 +102,13 @@ battery; in a pass it is that pass alone, and whoever reads it gets its last
 picture in between. A simulation that steps once a frame so runs at the same
 speed on every screen that draws at least that often.
 
+`#pragma se target steps=32` draws a pass up to 64 times each time it is drawn,
+so that a simulation that carries a value one pixel per run reaches 32 pixels
+in a frame. Each run reads what the run before drew, in `backbuffer`; the
+other passes see the last run. In a pass that runs several times, `frame`
+counts the runs, so declare it `uniform highp int frame;`, or it may wrap
+after seconds. A build draws at most 256 runs in a frame.
+
 ## How can wallpaper animations continue after a pause?
 
 Use `uniform highp float runtime;` instead of `time` for animation time.

@@ -1,0 +1,112 @@
+<!-- A shader or a folder by its picture, its name under it: whole, or on
+	two lines with the ending on the second, or cut in its middle.  Its
+	parts are those of row_navigation. -->
+<RelativeLayout
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto"
+	android:layout_width="match_parent"
+	android:layout_height="wrap_content"
+	android:background="@drawable/tile_selected"
+	android:foreground="@drawable/tile_touched"
+	android:padding="4dp">
+
+	<de.markusfisch.android.shadereditor.widget.TilePlace
+		android:id="@+id/navigation_tile"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content">
+
+		<ImageView
+			android:id="@+id/navigation_picture"
+			android:layout_width="match_parent"
+			android:layout_height="match_parent"
+			android:importantForAccessibility="no" />
+	</de.markusfisch.android.shadereditor.widget.TilePlace>
+
+	<de.markusfisch.android.shadereditor.widget.FileNameView
+		android:id="@+id/navigation_name"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:layout_below="@id/navigation_tile"
+		android:layout_marginTop="4dp"
+		android:maxLines="2"
+		android:textAppearance="?attr/textAppearanceTitleSmall"
+		android:textColor="@color/navigation_row_text" />
+
+	<TextView
+		android:id="@+id/navigation_detail"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:layout_below="@id/navigation_name"
+		android:ellipsize="end"
+		android:maxLines="1"
+		android:textAppearance="?attr/textAppearanceBodySmall"
+		android:textColor="@color/navigation_row_mark" />
+
+	<!-- On one plate on the picture, so that they are seen on any and
+		take nothing from the name -->
+	<LinearLayout
+		android:id="@+id/navigation_marks"
+		android:layout_width="wrap_content"
+		android:layout_height="wrap_content"
+		android:layout_alignEnd="@id/navigation_tile"
+		android:layout_alignBottom="@id/navigation_tile"
+		android:layout_margin="4dp"
+		android:background="@drawable/picture_placeholder"
+		android:gravity="center_vertical"
+		android:orientation="horizontal"
+		android:paddingVertical="4dp"
+		android:paddingStart="0dp"
+		android:paddingEnd="4dp">
+
+		<TextView
+			android:id="@+id/navigation_unsaved"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:layout_marginStart="4dp"
+			android:contentDescription="@string/unsaved_changes"
+			android:text="@string/nav_unsaved_mark"
+			android:textAppearance="?attr/textAppearanceLabelLarge"
+			android:textColor="?attr/colorOnSurface"
+			android:visibility="gone" />
+
+		<ImageView
+			android:id="@+id/navigation_outside"
+			android:layout_width="@dimen/navigation_state_mark"
+			android:layout_height="@dimen/navigation_state_mark"
+			android:layout_marginStart="4dp"
+			android:contentDescription="@string/nav_changed_outside"
+			android:src="@drawable/ic_sync_problem"
+			android:visibility="gone"
+			app:tint="@color/se_warning" />
+
+		<ImageView
+			android:id="@+id/navigation_wallpaper"
+			android:layout_width="@dimen/navigation_state_mark"
+			android:layout_height="@dimen/navigation_state_mark"
+			android:layout_marginStart="4dp"
+			android:contentDescription="@string/wallpaper"
+			android:src="@drawable/ic_wallpaper"
+			android:visibility="gone"
+			app:tint="?attr/colorOnSurfaceVariant" />
+
+		<ImageView
+			android:id="@+id/navigation_read_only_mark"
+			android:layout_width="@dimen/navigation_state_mark"
+			android:layout_height="@dimen/navigation_state_mark"
+			android:layout_marginStart="4dp"
+			android:contentDescription="@string/nav_read_only"
+			android:src="@drawable/ic_lock"
+			android:visibility="gone"
+			app:tint="?attr/colorOnSurfaceVariant" />
+
+		<ImageView
+			android:id="@+id/navigation_running"
+			android:layout_width="@dimen/navigation_state_mark"
+			android:layout_height="@dimen/navigation_state_mark"
+			android:layout_marginStart="4dp"
+			android:contentDescription="@string/nav_running"
+			android:src="@drawable/ic_play_arrow_filled"
+			android:visibility="gone"
+			app:tint="?attr/colorPrimary" />
+	</LinearLayout>
+</RelativeLayout>
