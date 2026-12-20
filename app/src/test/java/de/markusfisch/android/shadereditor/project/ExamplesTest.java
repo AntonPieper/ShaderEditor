@@ -62,7 +62,13 @@ public class ExamplesTest {
 		assertNotNull(files);
 		StringBuilder examples = new StringBuilder();
 		for (ProjectPath shader : shaders()) {
-			examples.append(text(new File(folder(), shader.toString())));
+			// With the passes and the code beside it.
+			File file = new File(folder(), shader.toString());
+			for (File part : shader.toString().contains("/")
+					? file.getParentFile().listFiles()
+					: new File[]{file}) {
+				examples.append(text(part));
+			}
 		}
 		for (File file : files) {
 			// Library functions may call each other.

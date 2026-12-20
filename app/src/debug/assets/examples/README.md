@@ -15,7 +15,7 @@ Each example maps one group of inputs to a picture you can check by looking. The
 ## Device inputs
 - [Tilt](Tilt.frag) Tilt the phone; the ball rolls to the low side
 - [Compass](Compass.frag) Hold it flat and turn; the needle points north
-- [Window](Window.frag) Turn around; the sky stays put behind the glass
+- [Shadow box](Shadow%20box.frag) Tilt the phone; look around the corners of the box
 - [Meters](Meters.frag) Cover the phone's top; the left and right bars drop
 - [Battery](Battery.frag) Plug in the charger; the level rises in pulses
 - [Clock](Clock.frag) Compare with the status bar; the hands agree
@@ -35,6 +35,10 @@ Each example maps one group of inputs to a picture you can check by looking. The
 ## Several passes
 - [Game of Life](Game%20of%20Life/) Conway's Game of Life. Touch to spark new life.
 - [Bloom](Bloom/) Only the brightest lamps glow; touch to add one
+- [Sand](Sand/) Draw to pour sand; tilt the phone and it runs
+- [Smoke](Smoke/) Stir the smoke with a finger; it curls
+- [Coral](Coral/) Touch a bare rock; coral grows over it
+- [Sketch](Sketch/) What the camera sees, drawn in pencil (camera)
 
 ## Shared files
 - [lib](lib/) Code the examples include

@@ -27,7 +27,7 @@ Grow the set from 12 to about 20 now, as single-file shaders that work for today
 
 ## 2. Structure
 
-**What the user sees.** Menu, **Load sample** (rename to Examples), one scrolling list as today: thumbnail, title, one line. New: four section headings, and learning order instead of alphabetical order.
+**What the user sees.** Menu, **Load sample** (rename to Examples), one scrolling list as today: thumbnail, title, one line. New: five section headings, and learning order instead of alphabetical order.
 
 1. **Start here**: coordinates, time, touch, a texture.
 2. **Device inputs**: one example per source group. Examples that need a permission say so in their line and are the only ones that read those uniforms.
@@ -64,7 +64,7 @@ Yes, small, and only from the point where includes exist (Gate A). It answers th
 Rules that keep it from becoming a dumping ground:
 
 - **Every function is called by a bundled example.** This bounds the size and means every function has been seen running on a device. A 3D SDF file arrives together with an example that needs it.
-- Three files to start: `sdf.glsl` (2D shapes, smooth union), `noise.glsl` (hash, value noise, fbm), `color.glsl` (palette, HSV). About 80 lines each at most.
+- `sdf.glsl` (2D shapes, smooth union), `noise.glsl` (hash, value noise, fbm), `color.glsl` (palette) and `pack.glsl` (a number in two 8-bit channels, for the simulations). About 80 lines each at most.
 - **Pure functions only**: no uniforms, no `precision`, no `#version`, no host directives, no texture lookups. The last point matters: `texture2D` exists only in GLSL ES 1.00 and `texture` only in 3.00, so a library that samples cannot serve both. The sampler example in DECISIONS has this problem.
 - Include guards, since `#pragma once` is unsupported. Conventional names (`sdCircle`, `hash21`, `fbm`) without an app prefix, so pasted code reads the same.
 - Functions are added, not changed. A copy in a user's folder never updates.
@@ -86,7 +86,7 @@ Status: K keep, R rework, N new, X remove. Lengths are targets.
 | 4 | Start | Texture | Sampling an image; later wrap, filter and mipmap options | library texture; `se input` options, `mipmap` | K now, R after Gate A |
 | 5 | Inputs | Tilt | m/s² to a tilt vector; a ball rolls downhill; a shake kicks it | `gravity`, `linear` | R, replaces Gravity |
 | 6 | Inputs | Compass | A heading from the orientation angles; field strength and dip | `orientation`, `magnetic`, `inclination`, `inclinationMatrix` | R, replaces Orientation |
-| 7 | Inputs | Window | The phone as a window into a procedural sky; fast turns streak the stars | `rotationMatrix`, `gyroscope`, `rotationVector` | N |
+| 7 | Inputs | Shadow box | A box behind the glass; a tilt, measured from how the phone was lately held, moves the eye | `rotationMatrix`, `timeDelta`, `backbuffer` | N, replaces Window, which showed the ground to whoever held the phone to read |
 | 8 | Inputs | Meters | The raw-display example: three bars with unit-to-range mapping; swap in any uniform | `light`, `pressure`, `proximity` | N |
 | 9 | Inputs | Battery | Charge as a fill level; animates while charging | `battery`, `powerConnected` | R |
 | 10 | Inputs | Clock | Angles from time of day; date marks; dark palette at night | `daytime`, `date`, `nightMode` | N |
@@ -102,13 +102,15 @@ Status: K keep, R rework, N new, X remove. Lengths are targets.
 | 20 | Wallpapers | Horizon | A complete, cheap wallpaper: sky by time of day, layers that shift with the home screen | `offset`, `daytime`, `nightMode`, `se target present` later | N |
 | — | — | Cloudy Conway | — | — | X. Third variant of the same automaton; 67 lines that differ from Electric Fade in channel order |
 | 21 | Techniques | Blobs | Composing shapes and colour from the library | `#include`, `lib/sdf.glsl`, `lib/color.glsl` | N, after Gate A |
-| 22 | Techniques | Skybox | Window again, with the colour read from a cubemap | `samplerCube` strip, `rotationMatrix` | N, after Gate A. Needs a generated, original strip image |
+| 22 | Techniques | Skybox | The sky all around, read from a cubemap; the look is lifted by 45 degrees, so a phone held to read shows the horizon | `samplerCube` strip, `rotationMatrix` | N, after Gate A. Needs a generated, original strip image |
 | 23 | Techniques | Bloom | A second pass at quarter size, read in the same frame | shader input, `se target scale`, `filter=linear` | N, after Gate B |
 | 24 | Wallpapers | Ink | The technique kitchen sink: a simulation pass with history and a display pass | `frame=previous`, `initial` from a shader, `#include`, a texture, `touch`, `gravity` | N, after Gate B |
 
 Built: Blobs (X11); Skybox, whose strip `textures/sky.png` is drawn by `tools/examples/sky.py`, and Texture's floor in perspective with `filter`, `mipmap` and `wrap` (X12). Texture keeps its list picture and line, which release builds share. Bloom (X13): four files in `Bloom/` (scene, a bright pass at `scale=0.25`, a 5 x 5 blur at `scale=0.125`, the composite); every target is `rgba8`, so it runs the same on every device, and the threshold lies below 1 because a pixel cannot be brighter. Game of Life and Ink (X14): `Game of Life/` keeps the board in `life.frag` at `scale=0.125`, the one place the cell size is written, which reads its own previous frame and starts from `seed.frag` (drawn at full size and stretched over the board), and `main.frag` draws it large with cell borders, the board's size read with `textureSize`; `Ink/` moves ink in `ink.frag` at `scale=0.5` along a curl-noise flow and downhill with `gravity`, starts from `seed.frag` and is laid on paper grain from `textures/noise.png` by `main.frag`. In 8 bits a fade of a fraction per frame rounds back to the same value, so Ink fades one step in every fourth frame. Both simulations are drawn at most 60 times a second (`fps=60`), so they run as fast on a screen of 120 Hz as on one of 60; the ink moves by `timeDelta`, so it flows as fast where fewer frames are drawn. Game of Life keeps its list picture, which release builds share.
 
-Rows 1 to 20 declare all 39 builtin names. With rows 21 to 24 the set uses every project feature except the manifest, a fixed target `size`, and `format=rgba16f`; those three stay with the tests.
+Simulations and a drawing, each in a folder under Several passes, all with `rgba8` targets and a pace from `fps=`: `Sand/` (a Margolus block rule, four steps a frame, so grains are never lost or doubled; `gravity`), `Smoke/` (a fluid: push, four rounds of pressure, flow, then the smoke it carries; a pass of one pixel remembers the finger), `Coral/` (Gray-Scott, six steps a frame, only on the rocks `rocks.frag` draws, a pass that reads only `resolution` as they never move) and `Sketch/` (the back camera's brightness, its edges, and hatching that belongs to the paper; without the permission it draws a still life).
+
+Rows 1 to 20 declare all 39 builtin names. With rows 21 to 24 the set uses every project feature except the manifest and `format=rgba16f`; those two stay with the tests (Smoke has a pass of fixed `size`).
 
 ## 5. Quality bar
 
@@ -137,7 +139,7 @@ Now, with no dependency on project mode. These help the engine track at once: E6
 | X1 | JVM test: every builtin name is declared by a bundled sample; the exemption list starts with the 28 uncovered names and each later PR shortens it |
 | X2 ★ | Sample list in learning order with section headings |
 | X3 ★ | Start here: Shapes replaces Circles, Loop |
-| X4 ★ | Motion sensors: Tilt, Compass, Window |
+| X4 ★ | Motion sensors: Tilt, Compass, Window (now Shadow box) |
 | X5 ★ | Environment and system: Meters, Battery, Clock |
 | X6 ★ | Permission inputs: Sound, Notifications, Mirror |
 | X7 ★ | Techniques: Trails, GLES 3, Swirl; remove Cloudy Conway |

@@ -62,6 +62,69 @@ inactive 4
 off 0 0 0
 on 59 1
 end
+case examples/Coral/main.frag#0 b3bbe6ad772f7753
+clean
+active 0-2,6-52,54-77,80-94,96-123
+inactive 4
+off 0 0 0
+on 118 1
+end
+case examples/Coral/main.frag#1 71c54023fdc8de6f
+clean
+active 0-2,6-60,62-79,81,83-109
+inactive 4
+off 0 0 0
+on 105 1
+end
+case examples/Coral/main.frag#2 d36a7f80853d65c2
+clean
+active 0-2,6-59,61-78,80,82-97
+inactive 4
+off 0 0 0
+on 93 1
+end
+case examples/Coral/main.frag#3 30965f5cae16658b
+clean
+active 0-2,6-59,61-78,80,82-97
+inactive 4
+off 0 0 0
+on 93 1
+end
+case examples/Coral/main.frag#4 647081ee3169854a
+clean
+active 0-2,6-59,61-78,80,82-97
+inactive 4
+off 0 0 0
+on 93 1
+end
+case examples/Coral/main.frag#5 0671e71fc30f3c92
+clean
+active 0-2,6-59,61-78,80,82-97
+inactive 4
+off 0 0 0
+on 93 1
+end
+case examples/Coral/main.frag#6 afc4b2b7ad6e6ba2
+clean
+active 0-2,6-60,62-79,81,83-98
+inactive 4
+off 0 0 0
+on 94 1
+end
+case examples/Coral/main.frag#7 10be080e5aaeb008
+clean
+active 0-2,6-55,57-80,83-97,99-122,124-140
+inactive 4
+off 0 0 0
+on 134 1
+end
+case examples/Coral/main.frag#8 8a49093f23f18d87
+clean
+active 0-2,6-49,51-74,77-91,93-106
+inactive 4
+off 0 0 0
+on 101 1
+end
 case examples/Electric_Fade.frag#0 19b2b5bffd056cda
 clean
 active 0-2,6-7,10-23,25-37,43-70
@@ -153,6 +216,55 @@ inactive 4
 off 0 0 0
 on 55 1
 end
+case examples/Sand/main.frag#0 1d5a21af23c965db
+clean
+active 0-2,6-47,50-64,66-177
+inactive 4
+off 0 0 0
+on 173 1
+end
+case examples/Sand/main.frag#1 13172812e40b99f9
+clean
+active 0-2,6-45,48-62,64-175
+inactive 4
+off 0 0 0
+on 171 1
+end
+case examples/Sand/main.frag#2 dac6131ef3a5a0fd
+clean
+active 0-2,6-45,48-62,64-175
+inactive 4
+off 0 0 0
+on 171 1
+end
+case examples/Sand/main.frag#3 a6f8570a161418bb
+clean
+active 0-2,6-46,49-63,65-176
+inactive 4
+off 0 0 0
+on 172 1
+end
+case examples/Sand/main.frag#4 1b2708fc3e57f3ac
+clean
+active 0-2,6-36,39-53,55-89
+inactive 4
+off 0 0 0
+on 85 1
+end
+case examples/Sand/main.frag#5 f6572a194618e004
+clean
+active 0-2,6-33,36-50,52-62
+inactive 4
+off 0 0 0
+on 58 1
+end
+case examples/Shadow_box.frag#0 8b4915487ff080cc
+clean
+active 0-2,6-145
+inactive 4
+off 0 0 0
+on 144 1
+end
 case examples/Shapes.frag#0 44f6c384aa539fab
 clean
 active 0-2,6-49
@@ -160,12 +272,110 @@ inactive 4
 off 0 0 0
 on 48 1
 end
-case examples/Skybox.frag#0 c3182a1f47ce2c03
+case examples/Sketch/main.frag#0 aad0f4ed16a800f1
 clean
-active 0-2,6-33
+active 0-3,7-43,45-93
+inactive 5
+off 0 0 0
+on 91 1
+end
+case examples/Sketch/main.frag#1 f2651e79970adc34
+clean
+active 0-2,6-29
 inactive 4
 off 0 0 0
-on 32 1
+on 28 1
+end
+case examples/Sketch/main.frag#2 c8e3a8ec5125d331
+clean
+active 0-2,6-44,47-61,63-116
+inactive 4
+off 0 0 0
+on 112 1
+end
+case examples/Skybox.frag#0 33fc59c59e292d54
+clean
+active 0-2,6-44
+inactive 4
+off 0 0 0
+on 43 1
+end
+case examples/Smoke/main.frag#0 29c24d43db1d61e9
+clean
+active 0-2,6-50,52-64
+inactive 4
+off 0 0 0
+on 62 1
+end
+case examples/Smoke/main.frag#1 c35da455cf03963e
+clean
+active 0-2,6-65,67-95,98-112,114-152
+inactive 4
+off 0 0 0
+on 147 1
+end
+case examples/Smoke/main.frag#2 c7db1af32d18df30
+clean
+active 0-2,6-66,68-89,93-95
+inactive 4
+off 0 0 0
+on 90 1
+end
+case examples/Smoke/main.frag#3 1860e1eacb36da2a
+clean
+active 0-2,6-63,65-87
+inactive 4
+off 0 0 0
+on 85 1
+end
+case examples/Smoke/main.frag#4 b1494c0ef57586cd
+clean
+active 0-2,6-63,65-87
+inactive 4
+off 0 0 0
+on 85 1
+end
+case examples/Smoke/main.frag#5 a2d7fdf43dbd8ee3
+clean
+active 0-2,6-63,65-87
+inactive 4
+off 0 0 0
+on 85 1
+end
+case examples/Smoke/main.frag#6 be61643df4e45b0f
+clean
+active 0-2,6-61,63-72,77-80
+inactive 4
+off 0 0 0
+on 74 1
+end
+case examples/Smoke/main.frag#7 4dffdbef7513ce7f
+clean
+active 0-2,6-49,51-64
+inactive 4
+off 0 0 0
+on 62 1
+end
+case examples/Smoke/main.frag#8 c52222b92d220b93
+clean
+active 0-2,6-60,62-95
+inactive 4
+off 0 0 0
+on 93 1
+end
+case examples/Smoke/main.frag#9 39e8818ef2f379d1
+clean
+active 0-2,6-54,56-79,82-96,98-131
+inactive 4
+off 0 0 0
+on 126 1
+end
+case examples/Smoke/main.frag#10 d7ea55cd4624c770
+clean
+active 0-2,6-50,52-56
+inactive 4
+off 0 0 0
+on 54 1
 end
 case examples/Sound.frag#0 80aa2e72a6a0894e
 clean
@@ -208,13 +418,6 @@ active 0-2,6-49
 inactive 4
 off 0 0 0
 on 48 1
-end
-case examples/Window.frag#0 cb64ab054bba5f38
-clean
-active 0-2,6-61
-inactive 4
-off 0 0 0
-on 60 1
 end
 case raw/default_shader.glsl#0 687e5ac042456316
 clean
@@ -314,6 +517,13 @@ inactive 4
 off 0 0 0
 on 55 1
 end
+case raw/sample_shadow_box.glsl#0 8b4915487ff080cc
+clean
+active 0-2,6-145
+inactive 4
+off 0 0 0
+on 144 1
+end
 case raw/sample_shapes.glsl#0 44f6c384aa539fab
 clean
 active 0-2,6-49
@@ -362,13 +572,6 @@ active 0-2,6-48
 inactive 4
 off 0 0 0
 on 47 1
-end
-case raw/sample_window.glsl#0 cb64ab054bba5f38
-clean
-active 0-2,6-61
-inactive 4
-off 0 0 0
-on 60 1
 end
 case shadertoy/media.json#0 848c6b8f784c218d
 clean

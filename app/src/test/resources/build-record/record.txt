@@ -4,6 +4,7 @@ examples/Blobs.frag 46b6a9e482877ed6
 examples/Bloom/main.frag c31779833c699817
 examples/Clock.frag cb308625fcbebd08
 examples/Compass.frag 87d4d77a35993707
+examples/Coral/main.frag 06580f2b4b17c126
 examples/Electric Fade.frag e771612fa088a396
 examples/GLES 3.frag e16b8c50d8b50eba
 examples/Game of Life/main.frag 2eddeb58a68301df
@@ -13,26 +14,61 @@ examples/Loop.frag 1e73ecb0317cf424
 examples/Meters.frag 8c4321a4b06b78c4
 examples/Mirror.frag 362152af0fb881be
 examples/Notifications.frag 2e69180e63bd1830
+examples/Sand/main.frag 0e2c76f8fb4c72f4
+examples/Shadow box.frag a23cc103bae32b48
 examples/Shapes.frag f46673e648e19579
-examples/Skybox.frag 0a2a57e617dfda71
+examples/Sketch/main.frag 2e75852438584ca9
+examples/Skybox.frag 5e8a16038cf99b3c
+examples/Smoke/main.frag c603843dad791b20
 examples/Sound.frag 6bbf664611dbb808
 examples/Swirl.frag bbe2636533c047a4
 examples/Texture.frag 6a8a89b1617ee122
 examples/Tilt.frag 2edf08bc9e59664f
 examples/Touch.frag 7d32aaf3a936af86
 examples/Trails.frag fee3cd85d9ee7e87
-examples/Window.frag f462bfbc97e129e9
 raw/default_shader.glsl@project 81a15a22e7b0ea09
 raw/default_shader.glsl@database 046b6b48cb481077
 examples/Bloom/blur.frag f0e52d6ad421a0b1
 examples/Bloom/bright.frag 1412052f78932d11
 examples/Bloom/scene.frag 4dbe9ec43f1f9075
+examples/Coral/grow.glsl 6bf83e2a1a7215e8
+examples/Coral/grow1.frag bbc21aa038399f8f
+examples/Coral/grow2.frag 6ec3693223f64f9c
+examples/Coral/grow3.frag c2818031752e2c17
+examples/Coral/grow4.frag d3ee71952d3bac75
+examples/Coral/grow5.frag c798a044614b4c27
+examples/Coral/grow6.frag df9c919f3ca9ae13
+examples/Coral/rocks.frag 923a953b0b9d3c31
+examples/Coral/seed.frag 923a953b0b9d3c31
 examples/Game of Life/life.frag f764364de7770edd
 examples/Game of Life/seed.frag 9ced4c7ad11aa634
 examples/Ink/ink.frag 035a06f9bc6a1be8
 examples/Ink/seed.frag 6ae681a61d0c7f84
+examples/Sand/fall.glsl 9ced4c7ad11aa634
+examples/Sand/fall1.frag 44b0f9ce9a84c714
+examples/Sand/fall2.frag 3e57ee7579f09665
+examples/Sand/fall3.frag 56db1262e8d7dbf0
+examples/Sand/fall4.frag 24e07ff5d395be2e
+examples/Sand/seed.frag 9ced4c7ad11aa634
+examples/Sketch/edges.frag 1f7faf7f16d46ba0
+examples/Sketch/still life.glsl 5c2f5a70c584a945
+examples/Sketch/tone.frag 283b17c0d90b7f88
+examples/Smoke/finger.frag 6bf83e2a1a7215e8
+examples/Smoke/flow.frag 8ec2a24913446060
+examples/Smoke/fluid.glsl 6bf83e2a1a7215e8
+examples/Smoke/pressure.glsl dc4739d70c7a75a5
+examples/Smoke/pressure1.frag cb7ac8c542a6ea21
+examples/Smoke/pressure2.frag 84cba349e5aeb2e5
+examples/Smoke/pressure3.frag 04e6fe366174794f
+examples/Smoke/pressure4.frag f596a735e65fcc79
+examples/Smoke/push.frag 149f66c8b185f5a1
+examples/Smoke/seed.frag 676b69376e9a313a
+examples/Smoke/smoke.frag 226b0072eefce831
+examples/Smoke/stick.glsl 4dbe9ec43f1f9075
+examples/Smoke/still.frag 6bf83e2a1a7215e8
 examples/lib/color.glsl 4dbe9ec43f1f9075
 examples/lib/noise.glsl 4dbe9ec43f1f9075
+examples/lib/pack.glsl 4dbe9ec43f1f9075
 examples/lib/sdf.glsl 4dbe9ec43f1f9075
 raw/new_shader.glsl@project 191aae4461c34290
 raw/new_shader.glsl@database 2cad2269349e5d57
@@ -60,6 +96,8 @@ raw/sample_mirror.glsl@project ac9955251b2d0783
 raw/sample_mirror.glsl@database 4abdc47dc016fc2d
 raw/sample_notifications.glsl@project e9aaa9b3b2175dc1
 raw/sample_notifications.glsl@database cb9cf89c95ce8a4b
+raw/sample_shadow_box.glsl@project ffca912e19dd2905
+raw/sample_shadow_box.glsl@database 5c491ba7454c2af2
 raw/sample_shapes.glsl@project da7294b2d4e9bae5
 raw/sample_shapes.glsl@database 30b109db6eca2b35
 raw/sample_sound.glsl@project e2c4e902e8f35ca8
@@ -74,8 +112,6 @@ raw/sample_touch.glsl@project 9456d15cc719838b
 raw/sample_touch.glsl@database 3f3481946b7915b7
 raw/sample_trails.glsl@project 2d8cf9c584c6ad4e
 raw/sample_trails.glsl@database 67c49b915c43afa5
-raw/sample_window.glsl@project 61ea38b2699ad02a
-raw/sample_window.glsl@database 49e89c4418ef5119
 shadertoy/media.json 6e5badab5e04bd0f
 shadertoy/pace.json 7c2b0f6df1e5bf51
 shadertoy/rings.json c7d531e9865fa973

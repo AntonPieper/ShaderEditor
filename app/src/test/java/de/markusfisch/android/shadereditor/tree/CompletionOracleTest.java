@@ -28,10 +28,6 @@ public class CompletionOracleTest {
 			// A swizzle of components in an order the strip does not
 			// list: it lists each component, and xy, xyz and rgb.
 			"member examples/Ink/main.frag#0:main.frag#0:133@bgr",
-			"member examples/Window.frag#0:Window.frag#0:20@yz",
-			"member examples/Window.frag#0:Window.frag#0:20@zx",
-			"member raw/sample_window.glsl#0:sample_window.glsl#0:20@yz",
-			"member raw/sample_window.glsl#0:sample_window.glsl#0:20@zx",
 			"member shadertoy/pace.json#0:pace.json#0:60@zw",
 			// A struct declared twice, which the compiler refuses: the
 			// fields are those of the last one.

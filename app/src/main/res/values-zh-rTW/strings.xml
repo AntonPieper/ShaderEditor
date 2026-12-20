@@ -268,8 +268,8 @@
 	<string name="sample_touch_rationale">如何處理觸碰輸入</string>
 	<string name="sample_trails_name">Trails</string>
 	<string name="sample_trails_rationale">Draw with a finger; the stroke fades behind it</string>
-	<string name="sample_window_name">Window</string>
-	<string name="sample_window_rationale">Turn around; the sky stays put behind the glass</string>
+	<string name="sample_shadow_box_name">Shadow box</string>
+	<string name="sample_shadow_box_rationale">Tilt the phone; look around the corners of the box</string>
 
 	<string name="default_shader">預設</string>
 

@@ -17,6 +17,24 @@ case examples/Clock.frag#0 4a4c0d0f80af2a4b c0158de778f25479 agrees
 rename agrees
 case examples/Compass.frag#0 ecb2768495120709 9d6ba5ed9a2e1fef agrees
 rename agrees
+case examples/Coral/main.frag#0 b3bbe6ad772f7753 2ccc29ce10ae0ba3 agrees
+rename agrees
+case examples/Coral/main.frag#1 71c54023fdc8de6f 6e92917cc66e0e7a agrees
+rename agrees
+case examples/Coral/main.frag#2 d36a7f80853d65c2 efca997db38ab168 agrees
+rename agrees
+case examples/Coral/main.frag#3 30965f5cae16658b 25e3e18efe5569c0 agrees
+rename agrees
+case examples/Coral/main.frag#4 647081ee3169854a efca997db38ab168 agrees
+rename agrees
+case examples/Coral/main.frag#5 0671e71fc30f3c92 25e3e18efe5569c0 agrees
+rename agrees
+case examples/Coral/main.frag#6 afc4b2b7ad6e6ba2 9ee43a8e87154a5a agrees
+rename agrees
+case examples/Coral/main.frag#7 10be080e5aaeb008 bd7a90cdd1b2f0e9 agrees
+rename agrees
+case examples/Coral/main.frag#8 8a49093f23f18d87 f842d061bbac552d agrees
+rename agrees
 case examples/Electric_Fade.frag#0 19b2b5bffd056cda ef48fa523c6eb7b8 agrees
 rename agrees
 case examples/GLES_3.frag#0 885e087f1324037d c1a3a6459adca224 agrees
@@ -43,9 +61,51 @@ case examples/Mirror.frag#0 636bb2e70b29b249 1ad1243466ee7eb3 agrees
 rename agrees
 case examples/Notifications.frag#0 e1906a259bc0806e 33adc6d0443d1597 agrees
 rename agrees
+case examples/Sand/main.frag#0 1d5a21af23c965db 55d0909f1039b5e5 agrees
+rename agrees
+case examples/Sand/main.frag#1 13172812e40b99f9 8227ea50576a0473 agrees
+rename agrees
+case examples/Sand/main.frag#2 dac6131ef3a5a0fd e2923c080f65f1ac agrees
+rename agrees
+case examples/Sand/main.frag#3 a6f8570a161418bb 59b1b9395652aaeb agrees
+rename agrees
+case examples/Sand/main.frag#4 1b2708fc3e57f3ac 40303cceba97e4d5 agrees
+rename agrees
+case examples/Sand/main.frag#5 f6572a194618e004 67ab08b7163bff8a agrees
+rename agrees
+case examples/Shadow_box.frag#0 8b4915487ff080cc c12434ddfb6b11fe agrees
+rename agrees
 case examples/Shapes.frag#0 44f6c384aa539fab 3059254268e9a82d agrees
 rename agrees
-case examples/Skybox.frag#0 c3182a1f47ce2c03 10b81f55b251a884 agrees
+case examples/Sketch/main.frag#0 aad0f4ed16a800f1 4814624ea876e30f agrees
+rename agrees
+case examples/Sketch/main.frag#1 f2651e79970adc34 3b296a69da8eda07 agrees
+rename agrees
+case examples/Sketch/main.frag#2 c8e3a8ec5125d331 5b770e20e9c8bf31 agrees
+rename agrees
+case examples/Skybox.frag#0 33fc59c59e292d54 3f14de1840aea777 agrees
+rename agrees
+case examples/Smoke/main.frag#0 29c24d43db1d61e9 dbda995f4248157b agrees
+rename agrees
+case examples/Smoke/main.frag#1 c35da455cf03963e e063fc2880f449e0 agrees
+rename agrees
+case examples/Smoke/main.frag#2 c7db1af32d18df30 618ed7a2fc14eead agrees
+rename agrees
+case examples/Smoke/main.frag#3 1860e1eacb36da2a d67b88bb86ef066c agrees
+rename agrees
+case examples/Smoke/main.frag#4 b1494c0ef57586cd 8938feeae5fe0461 agrees
+rename agrees
+case examples/Smoke/main.frag#5 a2d7fdf43dbd8ee3 d67b88bb86ef066c agrees
+rename agrees
+case examples/Smoke/main.frag#6 be61643df4e45b0f d76b431b56ffc64b agrees
+rename agrees
+case examples/Smoke/main.frag#7 4dffdbef7513ce7f 38ed5fb824245bba agrees
+rename agrees
+case examples/Smoke/main.frag#8 c52222b92d220b93 5d6e34f782c53f3f agrees
+rename agrees
+case examples/Smoke/main.frag#9 39e8818ef2f379d1 29c7ef8868de8d9d agrees
+rename agrees
+case examples/Smoke/main.frag#10 d7ea55cd4624c770 99aa49b9d000d51e agrees
 rename agrees
 case examples/Sound.frag#0 80aa2e72a6a0894e 8c40516312385a27 agrees
 rename agrees
@@ -58,8 +118,6 @@ rename agrees
 case examples/Touch.frag#0 a9d341e3e50333f2 5ed93a7abf41e369 agrees
 rename agrees
 case examples/Trails.frag#0 c28aa65ce4941281 c5784b280467f057 agrees
-rename agrees
-case examples/Window.frag#0 cb64ab054bba5f38 f14ab4d65594518a agrees
 rename agrees
 case raw/default_shader.glsl#0 687e5ac042456316 9f84c2ddfe98a38b agrees
 rename agrees
@@ -89,6 +147,8 @@ case raw/sample_mirror.glsl#0 636bb2e70b29b249 1ad1243466ee7eb3 agrees
 rename agrees
 case raw/sample_notifications.glsl#0 e1906a259bc0806e 33adc6d0443d1597 agrees
 rename agrees
+case raw/sample_shadow_box.glsl#0 8b4915487ff080cc c12434ddfb6b11fe agrees
+rename agrees
 case raw/sample_shapes.glsl#0 44f6c384aa539fab 3059254268e9a82d agrees
 rename agrees
 case raw/sample_sound.glsl#0 80aa2e72a6a0894e 8c40516312385a27 agrees
@@ -102,8 +162,6 @@ rename agrees
 case raw/sample_touch.glsl#0 a9d341e3e50333f2 5ed93a7abf41e369 agrees
 rename agrees
 case raw/sample_trails.glsl#0 787da4ed89ce16ef 0b2e9f0a5dcd4737 agrees
-rename agrees
-case raw/sample_window.glsl#0 cb64ab054bba5f38 f14ab4d65594518a agrees
 rename agrees
 case shadertoy/media.json#0 848c6b8f784c218d 16226d62cbccaa7a agrees
 rename agrees
