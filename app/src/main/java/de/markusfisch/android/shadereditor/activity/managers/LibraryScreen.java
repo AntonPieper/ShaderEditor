@@ -1087,9 +1087,10 @@ public final class LibraryScreen implements ShaderScreen {
 		}
 	}
 
-	// The file is null for the one shown.
+	// The file is null for the one shown. Its line is in the code, so that
+	// shows, also when the eye hid it.
 	private void goToError(@Nullable ProjectPath file, int line) {
-		passes.close();
+		showCode();
 		if (file != null) {
 			files.openAt(file, line, EditorFragment.AT_ERROR);
 		} else {
