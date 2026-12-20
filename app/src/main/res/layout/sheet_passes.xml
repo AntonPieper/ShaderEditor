@@ -175,16 +175,32 @@
 		</LinearLayout>
 	</androidx.core.widget.NestedScrollView>
 
-	<Button
-		android:id="@+id/passes_add_input"
-		style="@style/Widget.ShaderEditor.Button.TextButton"
-		android:layout_width="wrap_content"
+	<com.google.android.material.chip.ChipGroup
+		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
 		android:layout_marginHorizontal="4dp"
-		android:minHeight="48dp"
-		android:text="@string/passes_add_input"
-		android:textColor="?attr/colorOnSurfaceVariant"
-		android:visibility="gone" />
+		app:chipSpacingVertical="0dp">
+
+		<Button
+			android:id="@+id/passes_add_input"
+			style="@style/Widget.ShaderEditor.Button.TextButton"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:minHeight="48dp"
+			android:text="@string/passes_add_input"
+			android:textColor="?attr/colorOnSurfaceVariant"
+			android:visibility="gone" />
+
+		<Button
+			android:id="@+id/passes_add_pass"
+			style="@style/Widget.ShaderEditor.Button.TextButton"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:minHeight="48dp"
+			android:text="@string/passes_add_pass"
+			android:textColor="?attr/colorOnSurfaceVariant"
+			android:visibility="gone" />
+	</com.google.android.material.chip.ChipGroup>
 
 	<Space
 		android:layout_width="match_parent"

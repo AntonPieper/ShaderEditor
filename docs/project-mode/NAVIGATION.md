@@ -662,6 +662,7 @@ The library's root ends with a section **Not moved (N)**, only while there are a
 | Drawer bar, **New**, at the library's root | The same sheet at the root, Shader chosen; Empty file and Folder as in any folder |
 | Drawer bar, New, in a folder of the library or of another folder | The sheet at that folder; Shader there writes the built-in template |
 | Drawer bar, New, at the top | The sheet at the root of the app's own storage; as in any folder. **Open** stands beside it |
+| Passes sheet, **Add pass** | The sheet at the folder of the shader that runs, titled Add pass, with the name only: no kinds and no Change, as it reads that shader beside it. Create writes a shader that draws that one unchanged, also at the library's root, and opens and runs it (UX 3) |
 
 The sheet's name check (`Naming`) refuses at the library's root the names `textures` and `presets` for a folder or a file without an ending, which the library keeps for itself, so it never suggests them.
 

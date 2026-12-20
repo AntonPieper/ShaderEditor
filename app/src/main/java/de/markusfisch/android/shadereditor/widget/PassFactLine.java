@@ -103,6 +103,11 @@ final class PassFactLine {
 		return writable && passes == 1;
 	}
 
+	// In a row grown: after one in the middle it would run without the rest.
+	static boolean hasAddPass(int passes, boolean output, boolean creates) {
+		return creates && passes > 1 && output;
+	}
+
 	static boolean offers(double scale) {
 		for (double offered : SCALES) {
 			if (scale == offered) {

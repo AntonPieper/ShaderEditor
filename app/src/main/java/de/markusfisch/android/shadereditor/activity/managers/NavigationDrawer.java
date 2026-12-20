@@ -131,6 +131,7 @@ public class NavigationDrawer implements ShaderList {
 	private static final String STATE = "navigation_drawer";
 	private static final String NEW = "new";
 	private static final String NEW_IN = "new_in";
+	private static final String NEW_READS = "new_reads";
 	private static final String CHOOSER = "chooser";
 	private static final String README = "readme";
 	private static final String README_PATH = "readme_path";
@@ -650,6 +651,18 @@ public class NavigationDrawer implements ShaderList {
 			return;
 		}
 		showNew(in, NewSheet.Kind.SHADER);
+	}
+
+	/** Shows it for a pass beside the shader at path, which it reads. */
+	public void showNewPass(@NonNull String key, @NonNull ProjectPath path) {
+		Item.Place at = browser.place(key, path);
+		showNew(at.level(), NewSheet.Kind.SHADER);
+		askPass(at.key());
+	}
+
+	private void askPass(@NonNull String reads) {
+		newFile.reads = ProjectPath.parse(reads).value();
+		sheet.showPass();
 	}
 
 	/**
@@ -1377,6 +1390,7 @@ public class NavigationDrawer implements ShaderList {
 		}
 		state.putBundle(NEW, made);
 		state.putString(NEW_IN, newFile.level().name());
+		state.putString(NEW_READS, Objects.toString(newFile.reads, null));
 		if (chooser != null) {
 			Bundle chosen = new Bundle();
 			chooser.browser().save(chosen);
@@ -1389,6 +1403,9 @@ public class NavigationDrawer implements ShaderList {
 		sheet = newSheet(NewSheet.Kind.SHADER);
 		sheet.restore(state.getBundle(NEW));
 		createIn(Level.of(state.getString(NEW_IN)));
+		if (state.getString(NEW_READS) != null) {
+			askPass(state.getString(NEW_READS));
+		}
 		if (state.getBundle(CHOOSER) != null) {
 			chooseLocation(state.getBundle(CHOOSER));
 		}

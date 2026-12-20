@@ -442,6 +442,18 @@ public final class Projects {
 				this::relocated), done);
 	}
 
+	// Both of from, for path too: a pass added draws as large and as often
+	// as the shader it reads.
+	public void copyLooks(ProjectPath from, ProjectPath path,
+			Callback<String> done) {
+		change(() -> {
+			Library library = library();
+			LibrarySettings settings = library.settings();
+			return library.keepLooks(path, settings.quality(from),
+					settings.frameRateLimit(from), this::relocated);
+		}, done);
+	}
+
 	// A file in the library's root, none when null.
 	public void setTemplate(ProjectPath path, Callback<String> done) {
 		change(() -> library().setTemplate(path, this::relocated), done);

@@ -174,6 +174,15 @@ public class PassFactLineTest {
 	}
 
 	@Test
+	public void addPassStandsOnlyAtTheShaderThatRuns() {
+		assertTrue(PassFactLine.hasAddPass(3, true, true));
+		assertFalse(PassFactLine.hasAddPass(3, false, true));
+		assertFalse(PassFactLine.hasAddPass(3, true, false));
+		// One pass has it at the end, as Add input.
+		assertFalse(PassFactLine.hasAddPass(1, true, true));
+	}
+
+	@Test
 	public void numbersReadAsNumbers() {
 		assertEquals("0", PassFactLine.number(0));
 		assertEquals("1", PassFactLine.number(1));
