@@ -65,7 +65,7 @@ public record HostDirective(
 
 	/**
 	 * width and height are set together by size=; fps is the most often
-	 * it is drawn a second.
+	 * it is drawn a second, steps how many times it runs when it is.
 	 */
 	public record Target(
 			ProjectPath file,
@@ -76,15 +76,19 @@ public record HostDirective(
 			Format format,
 			ProjectPath initial,
 			Filter present,
-			Integer fps) {
+			Integer fps,
+			Integer steps) {
 	}
 
 	// The option keys of each command; HostCompletion offers them.
 	static final List<String> INPUT_KEYS = List.of(
 			"frame", "filter", "min", "mag", "mipmap", "wrap");
 	static final List<String> TARGET_KEYS = List.of(
-			"scale", "size", "format", "initial", "present", "fps");
+			"scale", "size", "format", "initial", "present", "fps", "steps");
 	static final int MAX_FPS = 240;
+	/** Most runs of one pass in a frame, and of all passes of a build. */
+	public static final int MAX_STEPS = 64;
+	public static final int MAX_RUNS = 256;
 	private static final Pattern MISSPELLED = Pattern.compile(
 			"se(\\.|::|_)(input|target|sound)\\b.*", Pattern.DOTALL);
 	// se input, se target or se sound behind other text, such as a comment, which
@@ -303,11 +307,12 @@ public record HostDirective(
 			}
 			Filter present = choice(options, "present", Filter.values());
 			Integer fps = fps(options.get("fps"));
+			Integer steps = steps(options.get("steps"));
 			if (diagnostics.size() == errors) {
 				target = new Target(at.file(), at.line(), scale,
 						size != null ? size[0] : null,
 						size != null ? size[1] : null,
-						format, initialPath, present, fps);
+						format, initialPath, present, fps, steps);
 			}
 		}
 
@@ -375,6 +380,24 @@ public record HostDirective(
 				return null;
 			}
 			return fps.intValue();
+		}
+
+		private Integer steps(String value) {
+			if (value == null) {
+				return null;
+			} else if (!WHOLE.matcher(value).matches()) {
+				error("Invalid steps=" + value + ", write a whole number " +
+						"such as steps=8");
+				return null;
+			}
+			BigDecimal steps = new BigDecimal(value);
+			if (steps.signum() == 0 ||
+					steps.compareTo(BigDecimal.valueOf(MAX_STEPS)) > 0) {
+				error("steps=" + value + " must be at least 1 and at most " +
+						MAX_STEPS);
+				return null;
+			}
+			return steps.intValue();
 		}
 
 		private int[] size(String value) {

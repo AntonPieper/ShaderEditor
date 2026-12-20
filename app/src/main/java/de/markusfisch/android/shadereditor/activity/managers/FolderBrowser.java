@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.Rect;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Parcelable;
@@ -12,10 +13,12 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.os.BundleCompat;
-import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Executor;
 
 import de.markusfisch.android.shadereditor.R;
@@ -31,6 +34,7 @@ import de.markusfisch.android.shadereditor.navigation.Order;
 import de.markusfisch.android.shadereditor.navigation.Recent;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.Tap;
+import de.markusfisch.android.shadereditor.navigation.Tiles;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.Previews;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -59,6 +63,18 @@ final class FolderBrowser {
 
 		void onLongPress(@NonNull Item item, @NonNull View view);
 
+		/**
+		 * Whether its levels are shown as chosen, in pictures or as a
+		 * list, and the order is chosen at their headings: the drawer's.
+		 */
+		default boolean choosesLook() {
+			return false;
+		}
+
+		/** The order was tapped at view. */
+		default void onOrder(@NonNull View view) {
+		}
+
 		/** A way out was chosen that is more than to read on or again. */
 		void onNotice(@NonNull Notice.Action action);
 	}
@@ -85,7 +101,7 @@ final class FolderBrowser {
 	private final View lists;
 	// The images of the folder shown, read small for its rows.
 	private final ImageFaces imageFaces;
-	private final LruCache<byte[], Bitmap> bitmaps =
+	private final LruCache<NavigationAdapter.Decoded, Bitmap> bitmaps =
 			NavigationAdapter.bitmaps();
 
 	// The list in view and the one the next level slides in with.
@@ -96,6 +112,10 @@ final class FolderBrowser {
 	// The folder opened before whose levels are shown, or null.
 	@Nullable
 	private FolderSource folder;
+	// The examples' source, read before they are entered and kept after
+	// they are left, or null.
+	@Nullable
+	private FolderSource kept;
 	// Where the list was scrolled to before a rotation or a search, until
 	// it is listed again.
 	@Nullable
@@ -106,6 +126,7 @@ final class FolderBrowser {
 	// Whether the list shows what it found, and where the level's was
 	// scrolled to before.
 	private boolean finding;
+	private boolean restored;
 	@Nullable
 	private Parcelable scrollBefore;
 	// The row found that was tapped, until the project of its level is
@@ -197,12 +218,26 @@ final class FolderBrowser {
 		// The database's list, which was a level, is none any more.
 		if (restored != null) {
 			level = restored;
+			this.restored = true;
 			pendingScroll = BundleCompat.getParcelable(state, SCROLL,
 					Parcelable.class);
 			if (search != null) {
 				search.restore(state);
 			}
 		}
+	}
+
+	/**
+	 * Whether the screen was made again with a level it had: whoever turned
+	 * the phone looked at a place, which stays until the drawer is opened.
+	 */
+	boolean wasRestored() {
+		return restored;
+	}
+
+	/** The drawer was opened: the place from before the turn was shown. */
+	void arrived() {
+		restored = false;
 	}
 
 	/** Whether the place it was scrolled to is still to come. */
@@ -293,6 +328,7 @@ final class FolderBrowser {
 	void go(@NonNull Level to) {
 		Level from = outer(level);
 		to = outer(to);
+		restored = false;
 		if (search != null && search.close()) {
 			pendingScroll = null;
 		}
@@ -311,10 +347,10 @@ final class FolderBrowser {
 		}
 		level = to;
 		if (folder != null && !folder.key().equals(to.key())) {
-			folder.close();
-			folder = null;
+			// The one way a source is let go: the examples' stay.
+			closeFolder();
 		} else if (folder != null) {
-			folder.keep(to);
+			folder.enter(to);
 		}
 		// What the level left wanted is not read any more.
 		imageFaces.stop();
@@ -353,7 +389,8 @@ final class FolderBrowser {
 		return Crumb.path(level, UserFilesProvider.TITLE,
 				key == null || projects.isLibrary(key)
 						? null
-						: name(key));
+						: name(key),
+				context.getString(R.string.nav_all_shaders));
 	}
 
 	@NonNull
@@ -366,33 +403,79 @@ final class FolderBrowser {
 		return known != null ? known.name() : "";
 	}
 
+	/**
+	 * Reads the examples' root before it is shown: they are kept as long
+	 * as the drawer lives, so that entering them again shows what was
+	 * read.
+	 */
+	void warm(@NonNull String key) {
+		if (kept == null || !kept.key().equals(key)) {
+			if (kept != null) {
+				if (folder == kept) {
+					folder = null;
+				}
+				kept.close();
+			}
+			kept = make(key, Level.root(key));
+			kept.warm();
+		}
+	}
+
 	/** The source of the folder with key, whose levels are shown now. */
 	@NonNull
 	FolderSource source(@NonNull String key) {
 		if (folder == null || !folder.key().equals(key)) {
 			closeFolder();
-			folder = new FolderSource(context, holds, listings, handler,
-					key, storageRoot, opener, actor,
-					// Asked where it is known, not of what the drawer
-					// was told so far: a level listed before the start
-					// told it is the library's all the same.
-					looks(key),
-					() -> {
-				if (folder != null && folder.key().equals(level.key())) {
-					refresh();
+			if (kept != null && kept.key().equals(key)) {
+				folder = kept;
+				// As a source made anew is entered: again where the screen
+				// was made again, so that what stood there stands.
+				if (restored) {
+					folder.again(level);
+				} else {
+					folder.enter(level);
 				}
-			});
-			folder.setDecoration(projects.isLibrary(key)
-					? libraryRoot
-					: null);
+				return folder;
+			}
+			folder = make(key, level);
 		}
 		return folder;
+	}
+
+	@NonNull
+	private FolderSource make(@NonNull String key, @NonNull Level at) {
+		ContentsReader holdings = host.choosesLook()
+				? new ContentsReader(key)
+				: null;
+		FolderSource made = new FolderSource(context, holds, listings,
+				handler, key, storageRoot, opener, actor,
+				// Asked where it is known, not of what the drawer
+				// was told so far: a level listed before the start
+				// told it is the library's all the same.
+				looks(key), holdings,
+				() -> {
+			if (folder != null && folder.key().equals(level.key())) {
+				refresh();
+			}
+		});
+		made.setDecoration(projects.isLibrary(key) ? libraryRoot : null);
+		if (restored) {
+			made.again(at);
+		} else {
+			made.enter(at);
+		}
+		return made;
 	}
 
 	/** Lets the folder go: shown again, it opens anew. */
 	void closeFolder() {
 		if (folder != null) {
-			folder.close();
+			// The examples stay, read.
+			if (folder != kept) {
+				folder.close();
+			} else {
+				kept.away();
+			}
 			folder = null;
 			imageFaces.stop();
 		}
@@ -404,7 +487,7 @@ final class FolderBrowser {
 	 */
 	void setLibrary(@NonNull String key) {
 		if (folder != null && folder.key().equals(key)) {
-			folder.setLooks(looks(key, true));
+			folder.setLooks(looks(key, true, null), level);
 			folder.setDecoration(libraryRoot);
 		}
 		if (level.equals(Level.TOP)) {
@@ -417,6 +500,10 @@ final class FolderBrowser {
 			search.destroy();
 		}
 		closeFolder();
+		if (kept != null) {
+			kept.close();
+			kept = null;
+		}
 		imageFaces.destroy();
 	}
 
@@ -446,11 +533,29 @@ final class FolderBrowser {
 
 	private void show() {
 		path.show(path(level), this::go);
-		readOnly.setVisibility(listing.readOnly() ? View.VISIBLE : View.GONE);
+		// Explore says Example, not the lock.
+		readOnly.setVisibility(listing.readOnly() &&
+				listing.bar() != Listing.Bar.SEARCH
+				? View.VISIBLE
+				: View.GONE);
 		subtitle.setText(listing.subtitle());
 		((View) subtitle.getParent()).setVisibility(
 				listing.subtitle() == null ? View.GONE : View.VISIBLE);
 		adapter(list).setQuery(finding ? search.query() : null);
+		// What is found stays a list, and has an order of its own.
+		boolean chosen = host.choosesLook() && !finding;
+		boolean tiles = chosen && ShaderEditorApp.preferences.drawerPictures();
+		adapter(list).setTiles(tiles);
+		adapter(list).setOrder(chosen && listing.sortable()
+				? context.getString(ShaderEditorApp.preferences
+						.sortByLastModification()
+						? R.string.nav_order_changed
+						: R.string.nav_order_name)
+				: null);
+		((GridLayoutManager) list.getLayoutManager()).setSpanCount(tiles
+				? Tiles.perLine(context.getResources().getConfiguration()
+						.fontScale)
+				: 1);
 		host.onListed(adapter(list), level, listing);
 		tapWhenOpen();
 		// Back where it was before a rotation, once there is something
@@ -458,6 +563,7 @@ final class FolderBrowser {
 		Notice notice = listing.notice();
 		if (pendingScroll != null && listing.size() > 0 && (notice == null ||
 				notice.kind() != Notice.Kind.READING) &&
+				(folder == null || !folder.awaitsRows(level)) &&
 				(search == null || !search.isSettling())) {
 			RecyclerView.LayoutManager layout = list.getLayoutManager();
 			if (layout != null) {
@@ -470,7 +576,6 @@ final class FolderBrowser {
 	@NonNull
 	private RecyclerView initList(int id) {
 		RecyclerView recyclerView = lists.findViewById(id);
-		recyclerView.setLayoutManager(new LinearLayoutManager(context));
 		NavigationAdapter adapter = new NavigationAdapter(bitmaps,
 				new NavigationAdapter.Listener() {
 					@Override
@@ -499,6 +604,21 @@ final class FolderBrowser {
 					public void onLongPress(@NonNull Item item,
 							@NonNull View view) {
 						host.onLongPress(item, view);
+					}
+
+					@Override
+					public void onOrder(@NonNull View view) {
+						host.onOrder(view);
+					}
+
+					@Override
+					public void onEnter(@NonNull Level level) {
+						go(level);
+					}
+
+					@Override
+					public void onLink() {
+						go(level.enter(Level.ALL));
 					}
 
 					@Override
@@ -532,8 +652,50 @@ final class FolderBrowser {
 					}
 				});
 		adapter.setImages(images());
+		// A grid of one is the list.
+		GridLayoutManager layout = new GridLayoutManager(context, 1);
+		GridLayoutManager.SpanSizeLookup spans =
+				new GridLayoutManager.SpanSizeLookup() {
+					@Override
+					public int getSpanSize(int position) {
+						return adapter.isTile(position)
+								? 1
+								: layout.getSpanCount();
+					}
+				};
+		// Else each place is counted from the start of the list.
+		spans.setSpanIndexCacheEnabled(true);
+		spans.setSpanGroupIndexCacheEnabled(true);
+		layout.setSpanSizeLookup(spans);
+		recyclerView.setLayoutManager(layout);
+		recyclerView.addItemDecoration(new TileGaps());
 		recyclerView.setAdapter(adapter);
 		return recyclerView;
+	}
+
+	// Tiles begin and end where the rows do, a gap between two of them,
+	// each as wide as the others.
+	private static final class TileGaps extends RecyclerView.ItemDecoration {
+		@Override
+		public void getItemOffsets(@NonNull Rect out, @NonNull View view,
+				@NonNull RecyclerView parent,
+				@NonNull RecyclerView.State state) {
+			GridLayoutManager.LayoutParams at =
+					(GridLayoutManager.LayoutParams) view.getLayoutParams();
+			int count = ((GridLayoutManager) parent.getLayoutManager())
+					.getSpanCount();
+			if (count == 1 || at.getSpanSize() == count) {
+				return;
+			}
+			int edge = parent.getResources().getDimensionPixelSize(
+					R.dimen.navigation_row_inset);
+			int gap = parent.getResources().getDimensionPixelSize(
+					R.dimen.tile_gap);
+			int[] sides = Tiles.sides(at.getSpanIndex(), count, edge, gap);
+			boolean mirrored = parent.getLayoutDirection() ==
+					View.LAYOUT_DIRECTION_RTL;
+			out.set(sides[mirrored ? 1 : 0], 0, sides[mirrored ? 0 : 1], gap);
+		}
 	}
 
 	// The images rows of the folder shown stand for, read small.
@@ -609,23 +771,35 @@ final class FolderBrowser {
 	// library, the file the wallpaper shows. Read off the main thread.
 	@NonNull
 	FolderSource.Looks looks(@NonNull String key) {
-		return looks(key, projects.isLibrary(key));
+		return looks(key, projects.isLibrary(key), null);
 	}
 
 	@NonNull
-	private FolderSource.Looks looks(@NonNull String key, boolean library) {
+	private FolderSource.Looks looks(@NonNull String key, boolean library,
+			@Nullable Previews listed) {
 		Context app = context.getApplicationContext();
 		return new FolderSource.Looks() {
 			@Nullable
 			@Override
 			public byte[] picture(@NonNull ProjectPath path) {
-				Previews previews = projects.previews(key);
+				Previews previews = listed != null
+						? listed
+						: projects.previews(key);
 				Previews.Picture picture = previews != null
 						? previews.get(path)
 						: null;
 				return picture != null
 						? OldPlaceholder.real(app, picture.png())
 						: null;
+			}
+
+			@NonNull
+			@Override
+			public FolderSource.Looks listed() {
+				Previews previews = projects.previews(key);
+				return previews != null
+						? looks(key, library, previews.listed())
+						: this;
 			}
 
 			@Nullable

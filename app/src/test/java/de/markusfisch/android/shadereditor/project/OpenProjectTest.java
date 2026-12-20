@@ -573,6 +573,20 @@ public class OpenProjectTest {
 		assertEquals(path("main.frag"), open().running());
 	}
 
+	// The drawer offers it above a folder's rows until it was built.
+	@Test
+	public void aFileChosenToRunIsNoDefaultShader() throws IOException {
+		write("main.frag", SHADER);
+		write("other.frag", SHADER);
+		OpenProject project = open();
+		assertEquals(path("main.frag"), project.defaultShader());
+
+		project.runThisFile(path("other.frag"));
+
+		assertEquals(path("other.frag"), project.running());
+		assertNull(project.defaultShader());
+	}
+
 	@Test
 	public void runsTheManifestEntryOverMainU10() throws IOException {
 		write("main.frag", SHADER);

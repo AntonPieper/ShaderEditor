@@ -89,7 +89,7 @@ public final class ShaderEngine {
 	}
 
 	public interface ThumbnailCallback {
-		// Called on the GL thread with a PNG of the shader requested last
+		// Called on the GL thread with a WebP of the shader requested last
 		// when it was asked for, or null when it cannot be encoded or that
 		// shader will not draw. After the view was detached, null comes on
 		// the detaching or asking thread.

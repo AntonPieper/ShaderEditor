@@ -81,13 +81,13 @@ public class PreparationTest {
 								path("main.frag"), 6)),
 				main.inputs());
 		assertEquals(new RenderPlan.Target(0.5, 0, 0, Format.RGBA8,
-				Filter.LINEAR, 0, path("main.frag"), 8), main.target());
+				Filter.LINEAR, 0, 1, path("main.frag"), 8), main.target());
 		assertEquals(Source.pass(0),
 				plan.passes().get(1).inputs().get(0).source());
 		assertEquals(Source.pass(0),
 				plan.passes().get(2).inputs().get(0).source());
 		assertEquals(new RenderPlan.Target(1, 0, 0, Format.RGBA8,
-				Filter.NEAREST, 0, path("pass/d.glsl"), 0),
+				Filter.NEAREST, 0, 1, path("pass/d.glsl"), 0),
 				plan.passes().get(0).target());
 		for (Pass pass : plan.passes()) {
 			assertTrue(pass.perFrame());
@@ -859,7 +859,7 @@ public class PreparationTest {
 		assertEquals(List.of("Song.frag"), programFiles(sound.plan()));
 		Pass pass = sound.plan().passes().get(0);
 		assertEquals(new RenderPlan.Target(1, 256, 1, Format.RGBA16F,
-				Filter.NEAREST, 0, path("Song.frag"), 0), pass.target());
+				Filter.NEAREST, 0, 1, path("Song.frag"), 0), pass.target());
 		assertTrue(pass.history());
 		assertEquals(Source.image(path("wave.png")),
 				pass.inputs().get(0).source());
@@ -902,6 +902,9 @@ public class PreparationTest {
 				"#pragma se input microphone", "uniform sampler2D heard;");
 		assertSoundError("Song.frag", 1, "remove se target",
 				"#pragma se target scale=0.5");
+		// Not drawn per frame, it has no runs a frame either.
+		assertSoundError("Song.frag", 1, "remove se target",
+				"#pragma se target steps=4");
 		assertSoundError("Song.frag", 1, "reads pictures but no passes",
 				"#pragma se input \"b.frag\"", "uniform sampler2D b;");
 		assertSoundError("Song.frag", 1, "A sound has no sound itself",
