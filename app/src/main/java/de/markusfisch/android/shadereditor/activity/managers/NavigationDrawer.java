@@ -414,6 +414,7 @@ public class NavigationDrawer implements ShaderList {
 			host.onOthersChanged();
 		});
 		browser.setOthers(others);
+		storageRoot.setOthers(others);
 		newButton.setOnClickListener(v -> {
 			if (browser.listing().bar() == Listing.Bar.OPEN_FOLDER) {
 				pick(true);
@@ -492,6 +493,9 @@ public class NavigationDrawer implements ShaderList {
 			public void onDrawerClosed(@NonNull View view) {
 				back.setEnabled(false);
 				pendingReadme = null;
+				if (others != null) {
+					others.leave();
+				}
 				// It opens again where it was left, unless another file came
 				// into the editor: then where that file is.
 				alignWithFile();
@@ -1409,8 +1413,10 @@ public class NavigationDrawer implements ShaderList {
 				? shown.path().substring(shown.path().lastIndexOf('/') + 1)
 				: null;
 		if (shown.key() != null && shown.key().equals(examplesKey)) {
-			return OpenedFrom.of(OpenedFrom.Kind.EXPLORE, label, rows, shown,
-					List.of(), at);
+			return others != null
+					? others.listOf(row, browser.listing(), label, shown, at)
+					: OpenedFrom.of(OpenedFrom.Kind.EXPLORE, label, rows,
+							shown, List.of(), at);
 		}
 		Latest latest = folder.latest();
 		boolean recent = false;

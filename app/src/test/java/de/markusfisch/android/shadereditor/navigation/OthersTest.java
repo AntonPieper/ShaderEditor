@@ -117,6 +117,25 @@ public class OthersTest {
 		assertEquals("Wallpapers", now.key());
 	}
 
+	@Test
+	public void theBlockShowsWhatIsNewInPlaceOfItsPictures() {
+		Row block = Explore.block("Explore", Level.root("examples"),
+				List.of(1, 2, 3));
+		Row now = Others.news(block, List.of(
+				Others.row("a/None", "None", "by a", false, false),
+				Others.row("a/One", "One", "by a", true, true)), "2 new");
+		assertEquals("2 new", now.detail());
+		assertTrue(Explore.isLine(now));
+		assertEquals(block.enters(), now.enters());
+		List<Row> shown = now.picture().inside().shown();
+		assertEquals(3, shown.size());
+		assertEquals("a/One", Others.id(shown.get(1).key()));
+		assertTrue(shown.get(1).picture().own());
+		for (int i = 0; i < 3; ++i) {
+			assertEquals(i + 1, shown.get(i).picture().resource());
+		}
+	}
+
 	// One of another version of the app: the one here runs from here, one
 	// the app has in another folder is not listed twice, one it has not
 	// is a shader like any other.
@@ -146,6 +165,26 @@ public class OthersTest {
 				Others.place("mira/Low tide")).selected());
 		assertNull(Others.id("Wallpapers/Rain/main.frag"));
 		assertNull(Others.id(null));
+	}
+
+	@Test
+	public void aNewOneIsInTheListItWasTappedIn() {
+		List<Row> news = List.of(by("mira/a"), by("mira/b"), by("ben/c"));
+		Row again = by("mira/a");
+		Row example = example("Rain", null);
+		Listing listing = new Listing("", null, true, true,
+				Listing.Bar.SEARCH, List.of(
+				new Listing.Section("New", 3, false, false,
+						news.subList(0, 2)),
+				new Listing.Section("All", -1, true, false,
+						List.of(example, again))), null);
+		assertEquals(news, Others.listOf(news.get(0), listing, "New", news));
+		assertEquals(List.of(example, again), Others.listOf(again, listing,
+				"New", news));
+	}
+
+	private static Row by(String id) {
+		return Others.row(id, id, "by", false, false);
 	}
 
 	private static Item item(Row row, Level level, Item.Place open) {

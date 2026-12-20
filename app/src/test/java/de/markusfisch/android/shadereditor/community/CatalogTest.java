@@ -37,6 +37,8 @@ public class CatalogTest {
 	private final BlockingQueue<Runnable> posted = new LinkedBlockingQueue<>();
 	private TestServer server;
 	private ExecutorService pool;
+	// What the catalog writes is there for the next process.
+	private ExecutorService own;
 	private Shelf shelf;
 	private Catalog catalog;
 
@@ -44,6 +46,7 @@ public class CatalogTest {
 	public void setUp() throws IOException {
 		server = new TestServer();
 		pool = Executors.newCachedThreadPool();
+		own = Executors.newSingleThreadExecutor();
 		shelf = new Shelf(new File(folder.getRoot(), "cache"),
 				new File(folder.getRoot(), "kept"), 20 << 20, clock::get);
 		catalog = catalog();
@@ -54,13 +57,14 @@ public class CatalogTest {
 	@After
 	public void tearDown() {
 		pool.shutdownNow();
+		own.shutdownNow();
 		server.close();
 	}
 
 	// As the app makes it after its process died.
 	private Catalog catalog() {
 		return new Catalog(() -> new Catalog.Opened(new Site(ROOT, shelf,
-				pool, server.opener()), shelf), pool, posted::add);
+				pool, server.opener()), shelf), own, posted::add);
 	}
 
 	private void list(String... shaders) {
@@ -244,6 +248,66 @@ public class CatalogTest {
 				catalog.standing(Catalog.Order.NEWEST, null)));
 		assertEquals(List.of("b/Ant", "c/bee", "d/Cat", "a/zebra"), ids(
 				catalog.standing(Catalog.Order.NAME, null)));
+	}
+
+	private List<String> news() {
+		return ids(catalog.news());
+	}
+
+	@Test
+	public void theFirstVisitFindsNothingNew() throws InterruptedException {
+		look(true);
+		look(false);
+		assertEquals(List.of("ben/B", "anna/A"), standing());
+		assertEquals(List.of(), news());
+		// Nor does the next process.
+		catalog = catalog();
+		look(false);
+		assertEquals(List.of(), news());
+	}
+
+	@Test
+	public void whatCameSinceTheLastVisitIsNewUntilItWasShown()
+			throws InterruptedException {
+		look(true);
+		nextDay();
+		list("dora/D 0", "ben/B 9", "anna/A 1", "carl/C 5");
+		// The drawer is opened: the list comes, and stands the next time.
+		look(false);
+		assertEquals(List.of(), news());
+		look(false);
+		assertEquals(List.of("dora/D", "carl/C"), news());
+		// A start of the app and a look at a subject alone show nothing.
+		catalog = catalog();
+		look(false);
+		look(true);
+		assertEquals(List.of("dora/D", "carl/C"), news());
+		assertFalse(catalog.isSeen());
+
+		// Shown, they stay until the drawer is opened again.
+		catalog.see();
+		assertTrue(catalog.isSeen());
+		look(true);
+		assertEquals(List.of("dora/D", "carl/C"), news());
+		look(false);
+		assertEquals(List.of(), news());
+		catalog = catalog();
+		look(false);
+		assertEquals(List.of(), news());
+	}
+
+	// What comes in while somebody looks was below all else: it is still
+	// new the next time.
+	@Test
+	public void whatComesInDuringAVisitIsNewInTheNext()
+			throws InterruptedException {
+		look(true);
+		nextDay();
+		list("dora/D 0", "ben/B 9", "anna/A 1");
+		look(true);
+		catalog.see();
+		look(false);
+		assertEquals(List.of("dora/D"), news());
 	}
 
 	// One list, whatever its size: the subjects share it out.

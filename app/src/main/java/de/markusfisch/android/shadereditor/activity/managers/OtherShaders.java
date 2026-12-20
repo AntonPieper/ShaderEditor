@@ -25,9 +25,11 @@ import de.markusfisch.android.shadereditor.community.CommunityOpening;
 import de.markusfisch.android.shadereditor.community.Index;
 import de.markusfisch.android.shadereditor.community.Site;
 import de.markusfisch.android.shadereditor.navigation.Explore;
+import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Latest;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
+import de.markusfisch.android.shadereditor.navigation.OpenedFrom;
 import de.markusfisch.android.shadereditor.navigation.Others;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.project.Projects;
@@ -49,6 +51,8 @@ final class OtherShaders implements FolderSource.Decoration,
 	// The name of the shader that is being fetched, or null.
 	@Nullable
 	private String fetching;
+	// Whether somebody sees what is listed: the drawer is open.
+	private boolean seen;
 
 	/**
 	 * Those of activity, or null where nothing may be loaded.
@@ -99,6 +103,8 @@ final class OtherShaders implements FolderSource.Decoration,
 
 	/** Somebody looks anew, having gone into one of the levels or not. */
 	void look(boolean entered) {
+		seen = true;
+		hold.allNew &= entered;
 		catalog.look(entered);
 	}
 
@@ -112,6 +118,47 @@ final class OtherShaders implements FolderSource.Decoration,
 	/** Whether the rows of level are still to come. */
 	boolean isReading(@NonNull Level level) {
 		return areIn(level) && catalog.isReading();
+	}
+
+	/** The drawer closed: what is listed from now on nobody sees. */
+	void leave() {
+		seen = false;
+	}
+
+	/** Shows all that is new, not the first of it. */
+	void showAllNew() {
+		hold.allNew = true;
+	}
+
+	/** The block of Explore, which says what is new until that was shown. */
+	@NonNull
+	Row block(@NonNull Row block) {
+		List<Row> news = catalog.isSeen() ? List.of() : news();
+		return news.isEmpty() ? block : Others.news(block, news,
+				activity.getString(R.string.nav_new_count, news.size()));
+	}
+
+	/**
+	 * The list row, tapped in level at the place at, stands in: all that
+	 * is new, or what listing lists, called label.
+	 */
+	@Nullable
+	OpenedFrom listOf(@NonNull Row row, @NonNull Listing listing,
+			@Nullable String label, @NonNull Level level,
+			@NonNull Item.Place at) {
+		String heading = activity.getString(R.string.nav_new_since);
+		List<Row> news = news();
+		List<Row> rows = Others.listOf(row, listing, heading, news);
+		return OpenedFrom.of(OpenedFrom.Kind.EXPLORE, rows == news
+				? heading
+				: label, rows, level, List.of(), at);
+	}
+
+	// An example comes with the app, whenever the site got it.
+	@NonNull
+	private List<Row> news() {
+		return Others.among(List.of(), rows(catalog.news()), List.of(),
+				hold.names);
 	}
 
 	/** The shader being fetched is not wanted anymore. */
@@ -269,6 +316,18 @@ final class OtherShaders implements FolderSource.Decoration,
 			}
 		}
 		List<Listing.Section> sections = new ArrayList<>();
+		List<Row> news = level.path() == null ? news() : List.of();
+		if (!news.isEmpty()) {
+			boolean all = hold.allNew || news.size() <= Explore.PICTURES;
+			sections.add(new Listing.Section(activity.getString(
+					R.string.nav_new_since), all ? news.size() : -1, false,
+					false, all ? news : news.subList(0, Explore.PICTURES),
+					all ? null : activity.getString(R.string.nav_all_link,
+							news.size())));
+		}
+		if (seen && level.path() == null) {
+			catalog.see();
+		}
 		for (Listing.Section section : listing.sections()) {
 			List<Row> rows = section.rows();
 			if (!examples.isEmpty() && rows.contains(examples.get(0))) {

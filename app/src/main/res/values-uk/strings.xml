@@ -358,6 +358,8 @@
 	<string name="nav_order_liked">Популярні</string>
 	<string name="nav_order_newest">Нові</string>
 	<string name="nav_by">автор: %s</string>
+	<string name="nav_new_since">Нове з минулого разу</string>
+	<string name="nav_new_count">нових: %d</string>
 	<string name="nav_others_loading">Завантажуються шейдери інших людей…</string>
 	<string name="nav_others_offline">Немає з’єднання. Ці вже в телефоні.</string>
 	<string name="nav_others_grey">Немає з’єднання. Сірим воно потрібне.</string>

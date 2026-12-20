@@ -134,6 +134,49 @@ public final class Others {
 				inside.tile(), inside.known(), inside.one(), shown)), count);
 	}
 
+	/**
+	 * The block of Explore saying count, with the pictures of the first of
+	 * news, each in the place of one that comes with the app, which stands
+	 * there until it is loaded.
+	 */
+	public static Row news(Row block, List<Row> news, String count) {
+		Row.Inside inside = block.picture().inside();
+		List<Row> shown = new ArrayList<>(inside.shown());
+		for (int i = 0; i < Math.min(shown.size(), news.size()); ++i) {
+			Row.Picture stands = shown.get(i).picture();
+			if (news.get(i).picture().own()) {
+				shown.set(i, row(news.get(i), new Row.Picture(stands.icon(),
+						null, stands.resource(), true, false, false,
+						stands.spoken()), null));
+			}
+		}
+		return row(block, block.picture().with(null, new Row.Inside(
+				inside.tile(), inside.known(), inside.one(), shown)), count);
+	}
+
+	/**
+	 * The list row stands in, as listing lists it: what is new is listed
+	 * under heading and once more with the rest, and is then one of all
+	 * news, also of those not shown, or one of the rest, each once.
+	 */
+	public static List<Row> listOf(Row row, Listing listing, String heading,
+			List<Row> news) {
+		List<Row> rest = new ArrayList<>();
+		for (Listing.Section section : listing.sections()) {
+			if (!heading.equals(section.heading())) {
+				rest.addAll(section.rows());
+				continue;
+			}
+			for (Row listed : section.rows()) {
+				// Not equals: both rows of it say the same.
+				if (listed == row) {
+					return news;
+				}
+			}
+		}
+		return rest;
+	}
+
 	private static Row row(Row row, Row.Picture picture, String detail) {
 		return new Row(row.key(), row.kind(), picture, row.name(), detail,
 				row.changed(), row.enters(), row.marks(), row.actions());

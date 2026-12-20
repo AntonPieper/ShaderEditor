@@ -554,7 +554,7 @@ A shader of the Community site opens as a project of the kind `COMMUNITY`, read-
 | Somebody goes in after the site could not be reached | the same; a file that was current in the last ten minutes is not asked for |
 | The drawer opens, once the list is stored | the same, when it is a day old and the last time it was asked for is a day ago too, answered or not |
 
-The list, `index.json` and when they were asked for last lie beside the kept ZIPs, in `no_backup/community`: the pictures share 20 MB of the cache, where the oldest go first, and never push those out.
+The list, `index.json` and when they were asked for last, and what was seen of them, lie beside the kept ZIPs, in `no_backup/community`: the pictures share 20 MB of the cache, where the oldest go first, and never push those out.
 
 What is stored stands at once, and what comes in is kept apart from it (`standing`, `later`) until somebody looks anew. An answer that is no list, is too large or does not come leaves what stands and what is stored.
 

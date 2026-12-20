@@ -40,6 +40,8 @@ public final class CommunityHold extends ViewModel {
 	// The session of the examples, whose levels list the others too.
 	@Nullable
 	String examples;
+	// Whether all that is new is shown, not the first of it.
+	boolean allNew;
 	private Catalog catalog;
 
 	@NonNull

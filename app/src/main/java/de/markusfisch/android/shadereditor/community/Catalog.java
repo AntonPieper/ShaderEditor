@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.community;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -61,6 +62,11 @@ public final class Catalog {
 	private All all;
 	// What was known when somebody looked last.
 	private All stands;
+	// The ids shown so far, and when the drawer opened; null before there
+	// were any. What of stands is not in before is new.
+	private Set<String> seen;
+	private Set<String> before;
+	private List<Index.Shader> news = List.of();
 	private long askedAt;
 	private boolean entered;
 	private boolean reading;
@@ -90,7 +96,9 @@ public final class Catalog {
 		stands = all;
 		if (!entered) {
 			failure = null;
+			before = seen;
 		}
+		findNews();
 		this.entered |= entered;
 		if (opened != null) {
 			ask();
@@ -99,12 +107,19 @@ public final class Catalog {
 			threads.execute(() -> {
 				Opened with = opening.open();
 				Shelf.Stored asked = with.shelf().read(Shelf.ASKED);
+				Shelf.Stored shown = with.shelf().read(Shelf.SEEN);
 				load(with, with.site().stored(), (found, why) -> {
 					reading = false;
 					opened = with;
 					askedAt = asked != null ? asked.at() : 0;
 					know(found);
 					stands = found;
+					seen = before = shown != null
+							? new HashSet<>(Arrays.asList(new String(
+									shown.bytes(), StandardCharsets.UTF_8)
+									.split("\n")))
+							: null;
+					findNews();
 					ask();
 					changed();
 				});
@@ -124,6 +139,46 @@ public final class Catalog {
 				: of(all, order, subject, stands != null
 						? stands.byId().keySet()
 						: Set.of());
+	}
+
+	/**
+	 * What stands that nobody was shown before the drawer was opened,
+	 * newest first: the same until it is opened again.
+	 */
+	public List<Index.Shader> news() {
+		return news;
+	}
+
+	/** Whether they were shown since. */
+	public boolean isSeen() {
+		return seen != before;
+	}
+
+	/** What stands is shown now: the next time it is not new. */
+	public void see() {
+		see(stands);
+	}
+
+	private void see(All shown) {
+		if (shown != null && (seen == null ||
+				!seen.containsAll(shown.byId().keySet()))) {
+			seen = shown.byId().keySet();
+			byte[] ids = String.join("\n", seen)
+					.getBytes(StandardCharsets.UTF_8);
+			threads.execute(() -> {
+				try {
+					opened.shelf().write(Shelf.SEEN, ids, null);
+				} catch (IOException e) {
+					// Then they are new once more.
+				}
+			});
+		}
+	}
+
+	private void findNews() {
+		news = before != null
+				? of(stands, Order.NEWEST, null, before)
+				: List.of();
 	}
 
 	/** Whether there is any shader of the site to show. */
@@ -210,6 +265,10 @@ public final class Catalog {
 		load(opened, opened.site(), (now, why) -> {
 			asking = false;
 			know(why == null ? now : null);
+			if (seen == null) {
+				// The first visit, which finds nothing new in all of it.
+				see(all);
+			}
 			setFailure(why);
 		});
 	}
