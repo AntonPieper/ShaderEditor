@@ -38,7 +38,7 @@ public final class Site {
 	public enum Kind {
 		/** index.json, a list page, moved-ids.json */
 		DATA(1 << 20, true),
-		/** search.json */
+		/** search.json, all.json */
 		SEARCH(8 << 20, true),
 		/** A picture, which has its checksum in its name. */
 		PICTURE(512 << 10, false);
@@ -108,6 +108,12 @@ public final class Site {
 
 		Failure(Why why, String message, Throwable cause) {
 			this(why, 0, message, cause, false);
+		}
+
+		/** A file that arrived and is not one of Community's. */
+		static Failure unreadable(Index.Unreadable e) {
+			return new Failure(Why.UNREADABLE, 0, e.getMessage(), e,
+					e.needsNewerApp());
 		}
 
 		public Why why() {
@@ -239,6 +245,23 @@ public final class Site {
 		return root;
 	}
 
+	/** The same site, asked on other threads. */
+	public Site on(Executor threads) {
+		return new Site(root, shelf, threads, opener);
+	}
+
+	/** The site at root, loaded as this one is. */
+	Site at(URI root) {
+		return new Site(root, shelf, executor, opener);
+	}
+
+	/** The same site as it is stored, however old: it asks nobody. */
+	Site stored() {
+		return new Site(root, shelf, executor, url -> {
+			throw new IOException("only what is stored");
+		});
+	}
+
 	/** The address of a file of the site by its relative name, or null. */
 	public URI file(String relative) {
 		return Address.inside(root, relative);
@@ -285,8 +308,7 @@ public final class Site {
 			home = Index.home(new String(got.bytes(),
 					StandardCharsets.UTF_8), site.root);
 		} catch (Index.Unreadable e) {
-			throw new Failure(Failure.Why.UNREADABLE, 0, e.getMessage(), e,
-					e.needsNewerApp());
+			throw Failure.unreadable(e);
 		}
 		URI moved = home.moved() == null ? null : Address.root(home.moved());
 		if (mayMove && moved != null && !moved.equals(site.root)) {
@@ -435,6 +457,11 @@ public final class Site {
 			} else if (d.status != 200) {
 				throw new Failure(Failure.Why.STATUS, d.status,
 						"the site answered " + d.status, null, false);
+			} else if (stored != null && kind.grows &&
+					!Index.isFile(d.bytes, kind == Kind.SEARCH)) {
+				// What is stored is not given up for an answer that is none.
+				throw new Failure(Failure.Why.UNREADABLE,
+						"the answer is no file of a site", null);
 			}
 			try {
 				shelf.write(key, d.bytes, d.etag);

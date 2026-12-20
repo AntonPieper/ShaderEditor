@@ -1,7 +1,9 @@
 package de.markusfisch.android.shadereditor.community;
 
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -50,7 +52,8 @@ public final class Index {
 	public record Shader(String id, String name, String line, String author,
 			String licence, String licenceText, List<String> groups,
 			String picture, String square, Zip zip, int likes, int comments,
-			String talk, String changed) {
+			String talk, String changed, String subject, String folder,
+			String since) {
 	}
 
 	public record Pick(String heading, List<Shader> shaders) {
@@ -66,12 +69,51 @@ public final class Index {
 			List<Shader> shaders) {
 	}
 
+	/**
+	 * all.json: every shader, newest first, as rows whose columns its
+	 * "fields" name; the three of a ZIP stand in the row itself.
+	 */
+	public static List<Shader> all(String text, URI site)
+			throws Unreadable {
+		Map<?, ?> root = versioned(text);
+		List<?> fields = list(root.get("fields"));
+		if (!fields.contains("id")) {
+			throw new Unreadable("all.json has no id", false);
+		}
+		List<Object> entries = new ArrayList<>();
+		for (Object o : list(root.get("shaders"))) {
+			List<?> row = list(o);
+			Map<Object, Object> entry = new HashMap<>();
+			for (int i = 0; i < Math.min(fields.size(), row.size()); ++i) {
+				entry.put(fields.get(i), row.get(i));
+			}
+			entry.put("url", entry.get("zip"));
+			entry.put("zip", entry);
+			entries.add(entry);
+		}
+		return shaders(entries, site);
+	}
+
 	/** A row of search.json; what the file leaves out is "" or null. */
 	public record Found(String id, String name, String line, String author,
 			String square) {
 	}
 
 	private Index() {
+	}
+
+	/**
+	 * Whether bytes can be one of the site's files at all, of any version,
+	 * or where table is set, one of rows.
+	 */
+	static boolean isFile(byte[] bytes, boolean table) {
+		try {
+			return Json.parse(new String(bytes, StandardCharsets.UTF_8))
+					instanceof Map<?, ?> file &&
+					(!table || file.containsKey("fields"));
+		} catch (Json.Malformed e) {
+			return false;
+		}
 	}
 
 	public static Home home(String text, URI site) throws Unreadable {
@@ -258,7 +300,10 @@ public final class Index {
 				new Zip(url.toString(), b.longValue(), sha),
 				count(e.get("likes")), count(e.get("comments")),
 				talk == null ? null : talk.toString(),
-				clean(text(e.get("changed")), NAME));
+				clean(text(e.get("changed")), NAME),
+				clean(text(e.get("subject")), NAME),
+				clean(text(e.get("folder")), NAME),
+				clean(text(e.get("since")), NAME));
 	}
 
 	private static String inside(URI site, String relative) {
