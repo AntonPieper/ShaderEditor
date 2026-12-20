@@ -264,6 +264,18 @@ final class ProjectLinks implements FileLinks {
 		}
 	}
 
+	// Opens Add input for the first sampler of the file shown that reads
+	// image; null where Replace is not offered.
+	@Nullable
+	Runnable replace(@NonNull ProjectPath image) {
+		Document document = canAttachInput() ? project.document(file) : null;
+		String sampler = document != null
+				? AttachInput.annotated(document.text().toString(), file,
+						image)
+				: null;
+		return sampler != null ? () -> attachInput(sampler) : null;
+	}
+
 	@Override
 	public void refresh() {
 		fresh.clear();

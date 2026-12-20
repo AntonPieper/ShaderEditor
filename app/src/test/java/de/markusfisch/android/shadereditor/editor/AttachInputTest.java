@@ -275,8 +275,7 @@ public class AttachInputTest {
 				ProjectPath.parse("textures/n.png").value()));
 		assertNull(AttachInput.annotated(text, edited,
 				ProjectPath.parse("textures/m.png").value()));
-		// A first reader Replace is not offered for does not hand it to
-		// the second.
+		// The first one that can be replaced, not the first that reads it.
 		assertEquals("second", AttachInput.annotated(
 				"#pragma se input \"../textures/n.png\"\n" +
 						"uniform sampler2D a[2];\n" + text.substring(

@@ -7,7 +7,6 @@ import androidx.appcompat.app.AppCompatActivity;
 import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
-import de.markusfisch.android.shadereditor.editor.AttachInput;
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
 import de.markusfisch.android.shadereditor.editor.ShaderInputs;
 import de.markusfisch.android.shadereditor.navigation.Item;
@@ -43,8 +42,13 @@ final class ImageSheets {
 		 */
 		void insertTexture(@NonNull String statement, @NonNull String name);
 
-		/** Open Add input for sampler, which has an input to replace. */
-		void replaceInput(@NonNull String sampler);
+		/**
+		 * Opens Add input for the sampler of the file in the editor that
+		 * reads image, the first if several do; null where its input
+		 * cannot be replaced.
+		 */
+		@Nullable
+		Runnable replace(@NonNull ProjectPath image);
 	}
 
 	/** Reads the image for its sheet, until the sheet goes. */
@@ -123,22 +127,22 @@ final class ImageSheets {
 				? activity.getString(R.string.nav_image_read_only)
 				: activity.getString(R.string.nav_image_open_folder,
 						source.title(place.level()));
-		// The first sampler that reads it: the sheet does not know which.
-		String replaces = offer == InsertTexture.Offer.READS_ALREADY
-				? AttachInput.annotated(edited.text(), edited.path(), path)
+		Runnable replace = offer == InsertTexture.Offer.READS_ALREADY
+				? editor.replace(path)
 				: null;
 		dismiss();
 		ImageSheet shown = new ImageSheet(activity, row.name(), where,
-				replaces != null, lines != null ? edited.path().getFileName() : null, says,
+				replace != null,
+				lines != null ? edited.path().getFileName() : null, says,
 				noChanges, new ImageSheet.Listener() {
 					@Override
 					public void onInsert() {
-						if (replaces != null) {
-							editor.replaceInput(replaces);
+						if (replace != null) {
+							replace.run();
 							inserted.run();
-							return;
+						} else {
+							insert(project, key, edited, path);
 						}
-						insert(project, key, edited, path);
 					}
 
 					@Override
