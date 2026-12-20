@@ -9,7 +9,7 @@ public class LinearAccelerationListener extends AbstractListener {
 	}
 
 	public boolean register() {
-		return register(Sensor.TYPE_LINEAR_ACCELERATION);
+		return register(Sensor.TYPE_LINEAR_ACCELERATION, SensorRegistry.MOTION);
 	}
 
 	@Override

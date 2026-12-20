@@ -68,6 +68,10 @@
 			android:title="@string/new_editor"
 			android:summary="@string/new_editor_summary"
 			android:defaultValue="@bool/project_mode"/>
+		<Preference
+			app:iconSpaceReserved="false"
+			android:key="app_icon"
+			android:title="@string/app_icon"/>
 	</PreferenceCategory>
 	<PreferenceCategory app:iconSpaceReserved="false" android:title="@string/keyboard">
 		<androidx.preference.SwitchPreferenceCompat
@@ -113,13 +117,6 @@
 			android:entries="@array/update_delay_names"
 			android:entryValues="@array/update_delay_values"
 			android:defaultValue="1000"/>
-		<ListPreference
-			app:iconSpaceReserved="false"
-			android:key="sensor_delay"
-			android:title="@string/sensor_delay"
-			android:entries="@array/sensor_delay_names"
-			android:entryValues="@array/sensor_delay_values"
-			android:defaultValue="Normal"/>
 	</PreferenceCategory>
 	<PreferenceCategory app:iconSpaceReserved="false" android:title="@string/shaders">
 		<androidx.preference.SwitchPreferenceCompat

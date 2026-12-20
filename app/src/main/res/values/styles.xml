@@ -406,4 +406,15 @@
 		<item name="iconPadding">4dp</item>
 		<item name="android:fontFeatureSettings">tnum</item>
 	</style>
+
+	<!-- One of the three pictures on the line of Explore: they come with
+		the app and are only looked at; the line is what is tapped. -->
+	<style name="Widget.ShaderEditor.ExplorePicture" parent="">
+		<item name="android:layout_width">26dp</item>
+		<item name="android:layout_height">33dp</item>
+		<item name="android:layout_marginStart">6dp</item>
+		<item name="android:background">@drawable/navigation_explore_picture</item>
+		<item name="android:importantForAccessibility">no</item>
+		<item name="android:scaleType">centerCrop</item>
+	</style>
 </resources>
