@@ -6,12 +6,12 @@ import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
 import android.hardware.display.DisplayManager;
 import android.os.Handler;
+import android.os.HandlerThread;
 import android.os.Looper;
 import android.view.Display;
 import android.view.Surface;
 
 import androidx.annotation.NonNull;
-
 
 // Registers sensor listeners, so a test can decide which sensors exist.
 public interface SensorRegistry {
@@ -42,6 +42,24 @@ public interface SensorRegistry {
 		};
 	}
 
+	// The thread the readings of all sensors arrive on, so that they do not
+	// wait for the main thread, which a long file or a drawer keeps busy,
+	// and it does not wait for them: 200 a second for each sensor. It runs
+	// while a sensor is registered.
+	Shared<Handler> READINGS = new Shared<>() {
+		@Override
+		Handler create() {
+			var thread = new HandlerThread("SensorReadings");
+			thread.start();
+			return new Handler(thread.getLooper());
+		}
+
+		@Override
+		void end(Handler handler) {
+			handler.getLooper().quitSafely();
+		}
+	};
+
 	@NonNull
 	static SensorRegistry of(@NonNull Context context) {
 		SensorManager sensorManager = (SensorManager) context.getSystemService(
@@ -51,14 +69,22 @@ public interface SensorRegistry {
 			public boolean register(@NonNull SensorEventListener listener, int sensorType,
 					int period) {
 				Sensor sensor;
-				return sensorManager != null &&
-						(sensor = sensorManager.getDefaultSensor(sensorType)) != null &&
-						sensorManager.registerListener(listener, sensor, period);
+				if (sensorManager == null ||
+						(sensor = sensorManager.getDefaultSensor(sensorType)) == null) {
+					return false;
+				}
+				if (sensorManager.registerListener(listener, sensor, period,
+						READINGS.acquire())) {
+					return true;
+				}
+				READINGS.release();
+				return false;
 			}
 
 			@Override
 			public void unregister(@NonNull SensorEventListener listener) {
 				sensorManager.unregisterListener(listener);
+				READINGS.release();
 			}
 
 			@NonNull

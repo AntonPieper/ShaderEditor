@@ -11,7 +11,7 @@ public class MagneticFieldListener extends AbstractListener {
 		super(sensors, 6);
 	}
 
-	private boolean seed;
+	private volatile boolean seed;
 
 	public boolean register() {
 		return register(Sensor.TYPE_MAGNETIC_FIELD, SensorRegistry.STEADY);
@@ -26,6 +26,9 @@ public class MagneticFieldListener extends AbstractListener {
 
 	@Override
 	public void onSensorChanged(SensorEvent event) {
+		if (!Sample.usable(event.values, 3)) {
+			return;
+		}
 		final float a = seed ? 0f : .8f;
 		final float b = 1f - a;
 		seed = false;

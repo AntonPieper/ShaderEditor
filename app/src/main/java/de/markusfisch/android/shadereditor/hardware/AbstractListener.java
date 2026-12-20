@@ -10,7 +10,8 @@ import androidx.annotation.Nullable;
 public abstract class AbstractListener implements SensorEventListener {
 	public final Sample sample;
 
-	long last = 0;
+	// Written by the thread that registers, read by the one that reads.
+	volatile long last = 0;
 
 	private final SensorRegistry sensors;
 

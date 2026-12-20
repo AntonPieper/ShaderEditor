@@ -12,10 +12,12 @@ public class GyroscopeListener extends AbstractListener {
 	// How the device lay at the first reading, as a quaternion.
 	private final float[] start = new float[4];
 	private final float[] quaternion = new float[4];
-	private boolean viaVector;
-	private boolean started;
+	private volatile boolean viaVector;
+	private volatile boolean started;
 
 	private static final float NS2S = 1f / 1000000000f;
+	// A reading comes every 5 ms; later than this the sensor was not ours.
+	private static final float MAX_GAP = .25f;
 	// Only guards the division below: any larger speed normalizes to a
 	// unit axis in float, and below it the rotation is negligible.
 	private static final float EPSILON = 1e-6f;
@@ -31,8 +33,14 @@ public class GyroscopeListener extends AbstractListener {
 		rotation[0] = rotation[1] = rotation[2] = 1f;
 		sample.publish(rotation);
 		started = false;
-		viaVector = register(Sensor.TYPE_GAME_ROTATION_VECTOR, SensorRegistry.MOTION);
-		return viaVector || register(Sensor.TYPE_GYROSCOPE, SensorRegistry.MOTION);
+		// Set before registering: the first reading may arrive on the
+		// reading thread before register() returns.
+		viaVector = true;
+		if (register(Sensor.TYPE_GAME_ROTATION_VECTOR, SensorRegistry.MOTION)) {
+			return true;
+		}
+		viaVector = false;
+		return register(Sensor.TYPE_GYROSCOPE, SensorRegistry.MOTION);
 	}
 
 	@Override
@@ -42,8 +50,13 @@ public class GyroscopeListener extends AbstractListener {
 			return;
 		}
 
-		if (last > 0) {
-			final float dT = (event.timestamp - last) * NS2S;
+		if (!Sample.usable(event.values, 3)) {
+			return;
+		}
+		// A gap, or a timestamp that goes back (the phone slept), is no
+		// time to turn in.
+		final float dT = (event.timestamp - last) * NS2S;
+		if (last > 0 && dT > 0f && dT <= MAX_GAP) {
 
 			deltaRotation(
 					deltaRotationVector,
@@ -76,7 +89,13 @@ public class GyroscopeListener extends AbstractListener {
 
 	// The first reading is where the turn starts: the sample stays (1, 1, 1).
 	void onVector(float[] values) {
+		if (!Sample.usable(values, 3)) {
+			return;
+		}
 		RotationVectorListener.quaternion(values, quaternion);
+		if (!Sample.usable(quaternion, 4)) {
+			return;
+		}
 		if (!started) {
 			System.arraycopy(quaternion, 0, start, 0, 4);
 			started = true;
