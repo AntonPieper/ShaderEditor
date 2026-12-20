@@ -297,8 +297,8 @@ final class StepRow implements UIManager.Stepping {
 		if (incoming == null || !incoming.equals(from)) {
 			pictures.clear();
 			asked.clear();
+			from = incoming;
 		}
-		from = incoming;
 		left = incoming != null ? incoming.left(incoming.read(known(
 				incoming)), now) : List.of();
 		if (reopenFor != null && !reopenFor.equals(now)) {
@@ -350,6 +350,8 @@ final class StepRow implements UIManager.Stepping {
 			return;
 		}
 		shown = true;
+		// A shader may have run since and have a picture now.
+		asked.clear();
 		view.setVisibility(View.VISIBLE);
 		back.setEnabled(true);
 		render();
@@ -446,9 +448,11 @@ final class StepRow implements UIManager.Stepping {
 				}
 			}
 			handler.post(() -> {
-				if (!destroyed && of == from && shown && !read.isEmpty()) {
+				if (!destroyed && of == from && !read.isEmpty()) {
 					pictures.putAll(read);
-					render();
+					if (shown) {
+						render();
+					}
 				}
 			});
 		});
