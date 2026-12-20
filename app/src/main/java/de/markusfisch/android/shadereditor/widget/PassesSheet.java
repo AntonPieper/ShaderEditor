@@ -116,6 +116,11 @@ public final class PassesSheet {
 		/** Show the pass of file full size, the output for null. */
 		void showPass(@Nullable ProjectPath file);
 
+		// Of a pass with several out variables, the one at location.
+		default void showPass(@Nullable ProjectPath file, int location) {
+			showPass(file);
+		}
+
 		void setFit(@Nullable Fit fit);
 
 		/** Choose quality as if it were chosen in the chip. */
@@ -223,9 +228,13 @@ public final class PassesSheet {
 	 *                  for the first build's rows; it is never dropped
 	 *                  for the rows before them
 	 */
+	// The picture of the out variable at location of a pass's file.
+	record PictureKey(@NonNull ProjectPath file, int location) {
+	}
+
 	record State(boolean open, boolean available, boolean paused,
 			@NonNull RunningPasses passes, @Nullable ProjectPath shown,
-			float quality, @NonNull Map<ProjectPath, Bitmap> pictures,
+			float quality, @NonNull Map<PictureKey, Bitmap> pictures,
 			@NonNull Map<ProjectPath, PassFacts> facts, @Nullable Fit fit,
 			int limit, int frame, @NonNull List<ProjectDiagnostic> problems,
 			boolean tapped, boolean restoring) {
@@ -315,7 +324,7 @@ public final class PassesSheet {
 					pictures, facts, fit, limit, frame, problems, tapped, restoring);
 		}
 
-		State withPictures(@NonNull Map<ProjectPath, Bitmap> pictures) {
+		State withPictures(@NonNull Map<PictureKey, Bitmap> pictures) {
 			return new State(open, available, paused, passes, shown, quality,
 					pictures, facts, fit, limit, frame, problems, tapped, restoring);
 		}
@@ -863,7 +872,13 @@ public final class PassesSheet {
 
 	// After a tap on a row the output's row grows too, as any other does.
 	private void show(@Nullable ProjectPath file, boolean tapped) {
-		view.showPass(file);
+		show(file, 0, tapped);
+	}
+
+	// Of a pass with several out variables, the one at location.
+	private void show(@Nullable ProjectPath file, int location,
+			boolean tapped) {
+		view.showPass(file, location);
 		fit(null);
 		set(state.withShown(file).withTapped(tapped));
 	}
@@ -1008,23 +1023,25 @@ public final class PassesSheet {
 			view.watchPasses(token == null ? null : new ShaderEngine.PassWatcher() {
 				// Last round's pixels and pictures; a picture that did
 				// not change is not made or shown again.
-				private final Map<ProjectPath, int[]> pixels = new HashMap<>();
-				private Map<ProjectPath, Bitmap> last = Map.of();
+				private final Map<PictureKey, int[]> pixels = new HashMap<>();
+				private Map<PictureKey, Bitmap> last = Map.of();
 
 				@Override
 				public void onPictures(@NonNull List<PassPicture> pictures) {
 					// Copied before this returns, off the main thread:
 					// the next round fills the pictures again.
-					var bitmaps = new HashMap<ProjectPath, Bitmap>();
+					var bitmaps = new HashMap<PictureKey, Bitmap>();
 					for (var picture : pictures) {
+						var key = new PictureKey(picture.file(),
+								picture.location());
 						int[] argb = opaque(picture);
-						Bitmap bitmap = last.get(picture.file());
-						if (!Arrays.equals(argb, pixels.put(picture.file(), argb)) ||
+						Bitmap bitmap = last.get(key);
+						if (!Arrays.equals(argb, pixels.put(key, argb)) ||
 								bitmap == null) {
 							bitmap = Bitmap.createBitmap(argb, picture.width(),
 									picture.height(), Bitmap.Config.ARGB_8888);
 						}
-						bitmaps.put(picture.file(), bitmap);
+						bitmaps.put(key, bitmap);
 					}
 					if (!bitmaps.equals(last)) {
 						last = bitmaps;
@@ -1231,17 +1248,27 @@ public final class PassesSheet {
 			renderFacts();
 		}
 		var rows = state.passes.rows();
-		for (int i = 0; i < rows.size() && i < list.getChildCount(); ++i) {
-			Bitmap picture = state.pictures.get(rows.get(i).file());
-			if (!built && picture == seen.pictures.get(rows.get(i).file())) {
-				continue;
+		for (int i = 0; i < rows.size() && i < list.getChildCount() &&
+				(built || state.pictures != seen.pictures); ++i) {
+			var row = rows.get(i);
+			View view = list.getChildAt(i);
+			picture(view.findViewById(R.id.pass_picture), row, 0);
+			ViewGroup more = view.findViewById(R.id.pass_outputs);
+			for (int k = 0; k < more.getChildCount(); ++k) {
+				picture((ImageView) more.getChildAt(k), row, k + 1);
 			}
-			ImageView image = list.getChildAt(i).findViewById(R.id.pass_picture);
-			if (picture != null) {
-				image.setImageBitmap(picture);
-			} else {
-				image.setImageResource(R.drawable.picture_empty_frame);
-			}
+		}
+	}
+
+	// The picture of the k-th out variable of the row, or of its only one.
+	private void picture(@NonNull ImageView image,
+			@NonNull RunningPasses.Row row, int k) {
+		Bitmap picture = state.pictures.get(new PictureKey(row.file(),
+				k < row.outputs().size() ? row.outputs().get(k).location() : 0));
+		if (picture != null) {
+			image.setImageBitmap(picture);
+		} else {
+			image.setImageResource(R.drawable.picture_empty_frame);
 		}
 	}
 
@@ -1332,6 +1359,27 @@ public final class PassesSheet {
 						}
 					});
 			var file = row.file();
+			// A pass with several pictures shows the first at its left and
+			// the others in a line under its name, which a narrow row and
+			// a large font have room for; a tap on one shows that one.
+			ViewGroup more = view.findViewById(R.id.pass_outputs);
+			for (int k = 0; k < row.outputs().size(); ++k) {
+				var output = row.outputs().get(k);
+				ImageView image = k == 0
+						? view.findViewById(R.id.pass_picture)
+						: (ImageView) inflater.inflate(R.layout.pass_output,
+						more, false);
+				image.setContentDescription(output.name());
+				if (k > 0) {
+					more.addView(image);
+				}
+				if (row.drawn()) {
+					image.setOnClickListener(v -> show(file,
+							output.location(), true));
+				}
+			}
+			more.setVisibility(more.getChildCount() > 0 ? View.VISIBLE
+					: View.GONE);
 			if (rail.collapsed() && r != selected && !rail.touches(r)) {
 				view.setAlpha(.38f);
 			}

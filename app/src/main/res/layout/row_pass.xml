@@ -104,6 +104,15 @@
 				app:tint="?attr/colorPrimary" />
 		</LinearLayout>
 
+		<!-- The other pictures of a pass that writes several; the sheet adds
+			them. -->
+		<LinearLayout
+			android:id="@+id/pass_outputs"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:orientation="horizontal"
+			android:visibility="gone" />
+
 		<!-- The pass shown grows by what is worth knowing and its actions. -->
 		<TextView
 			android:id="@+id/pass_facts"

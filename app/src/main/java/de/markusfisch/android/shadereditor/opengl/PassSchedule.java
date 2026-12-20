@@ -39,9 +39,12 @@ final class PassSchedule {
 	private final boolean[] initialized;
 	@NonNull
 	private final boolean[] drawnOnReset;
-	// By pass: how many textures its target has.
+	// By pass: how many textures each output of its target has.
 	@NonNull
 	private final int[] textures;
+	// By pass: the locations of its out variables that are read, as bits.
+	@NonNull
+	private final int[] locations;
 
 	private PassSchedule(
 			@NonNull int[] frame,
@@ -51,7 +54,8 @@ final class PassSchedule {
 			@NonNull boolean[] history,
 			@NonNull boolean[] initialized,
 			@NonNull boolean[] drawnOnReset,
-			@NonNull int[] textures) {
+			@NonNull int[] textures,
+			@NonNull int[] locations) {
 		this.frame = frame;
 		this.reset = reset;
 		this.draws = draws;
@@ -60,6 +64,7 @@ final class PassSchedule {
 		this.initialized = initialized;
 		this.drawnOnReset = drawnOnReset;
 		this.textures = textures;
+		this.locations = locations;
 	}
 
 	// backbuffer tells for every pass whether its program reads its
@@ -136,7 +141,24 @@ final class PassSchedule {
 		var target = new boolean[count];
 		var history = new boolean[count];
 		var textures = new int[count];
+		var locations = new int[count];
 		for (int i = 0; i < count; ++i) {
+			// Only what is read gets a texture: the running picture, an
+			// initial one and a backbuffer are location 0, and so is what
+			// a pass with one out variable, or none, writes.
+			locations[i] |= backbuffer[i] ||
+					plan.programs().get(passes.get(i).program()).outputs()
+							.size() < 2 ? 1 : 0;
+			for (var input : passes.get(i).inputs()) {
+				if (producer(input) > -1) {
+					locations[producer(input)] |= 1 << input.source()
+							.output();
+				}
+			}
+			var initial = passes.get(i).initial();
+			if (initial != null && initial.kind() == Source.Kind.PASS) {
+				locations[initial.pass()] |= 1;
+			}
 			target[i] = passes.get(i).perFrame() || drawnOnReset[i] ||
 					initialized[i];
 			// A pass drawn on reset must not draw over what it starts as
@@ -148,8 +170,9 @@ final class PassSchedule {
 					? 1
 					: itself[i] && passes.get(i).target().steps() > 1 ? 3 : 2;
 		}
+		locations[plan.output()] |= 1;
 		return new PassSchedule(order(passes), reset, draws, target, history,
-				initialized, drawnOnReset, textures);
+				initialized, drawnOnReset, textures, locations);
 	}
 
 	// A later entry with the same shader stretches what that one drew.
@@ -175,6 +198,11 @@ final class PassSchedule {
 	// How many textures the target of the pass has.
 	int textures(int pass) {
 		return textures[pass];
+	}
+
+	// The locations of the out variables of the pass that are read, as bits.
+	int locations(int pass) {
+		return locations[pass];
 	}
 
 	// Whether its initial content is drawn on reset; initial content

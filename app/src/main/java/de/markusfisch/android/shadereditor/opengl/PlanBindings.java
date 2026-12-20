@@ -63,12 +63,13 @@ final class PlanBindings {
 			@NonNull Sampling sampling,
 			@Nullable RenderPlan.Input input,
 			int pass,
+			int location,
 			@NonNull Frame frame,
 			@NonNull ProjectPath file) {
 		// The texture it reads in a frame.
 		@NonNull
 		String output() {
-			return pass + " " + frame;
+			return pass + (location == 0 ? "" : ":" + location) + " " + frame;
 		}
 	}
 
@@ -145,7 +146,8 @@ final class PlanBindings {
 				images.add(new ImageBinding(sampler, input));
 			} else if (source.kind() == Source.Kind.PASS) {
 				passes.add(new PassBinding(sampler, input.sampling(), input,
-						source.pass(), input.frame(), file(plan, source.pass())));
+						source.pass(), source.output(), input.frame(),
+						file(plan, source.pass())));
 			} else if (sampler == camera) {
 				cameraSampling = input.sampling();
 			}
@@ -154,7 +156,7 @@ final class PlanBindings {
 		if (backbuffer != null && !declared.contains(backbuffer.name()) &&
 				backbuffer.textureTarget() == GLES20.GL_TEXTURE_2D) {
 			passes.add(0, new PassBinding(backbuffer, Sampling.PASS, null, self,
-					Frame.PREVIOUS, file(plan, self)));
+					0, Frame.PREVIOUS, file(plan, self)));
 		}
 		return new PlanBindings(samplers, external, images, passes, camera,
 				cameraSampling, warnings);
@@ -295,10 +297,10 @@ final class PlanBindings {
 		var errors = new ArrayList<ProjectDiagnostic>();
 		var first = new HashMap<Integer, PassBinding>();
 		for (var binding : passes) {
-			var earlier = first.get(binding.pass());
+			var earlier = first.get(binding.pass() * 32 + binding.location());
 			var input = binding.input();
 			if (earlier == null) {
-				first.put(binding.pass(), binding);
+				first.put(binding.pass() * 32 + binding.location(), binding);
 			} else if (glesVersion < 3 && input != null &&
 					earlier.frame() != binding.frame() &&
 					!earlier.sampling().equals(binding.sampling())) {

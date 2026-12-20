@@ -147,17 +147,40 @@ public class HostCompletionTest {
 
 	@Test
 	public void offersOptionsAfterThePathByWhatItReads() {
-		assertEquals(List.of("frame=", "filter=", "wrap=", "min=", "mag=",
-						"mipmap="),
+		assertEquals(List.of("frame=", "output=", "filter=", "wrap=", "min=",
+						"mag=", "mipmap="),
 				words("#pragma se input \"blur.frag\" |"));
 		assertEquals(List.of("filter=", "wrap=", "min=", "mag=", "mipmap="),
 				words("#pragma se input \"noise.png\" |"));
-		assertEquals(List.of("frame=", "wrap=", "mipmap="),
+		assertEquals(List.of("frame=", "output=", "wrap=", "mipmap="),
 				words("#pragma se input \"blur.frag\" filter=linear |"));
 		assertEquals(List.of("format=", "initial=", "present=", "fps=", "steps="),
 				words("#pragma se target size=64x64 |"));
 		assertEquals("#pragma se target initial=\"|",
 				choose("#pragma se target i|", "initial="));
+	}
+
+	@Test
+	public void offersTheOutVariablesOfTheFileNamedOnTheLine() {
+		HostCompletion.Listing listing = new HostCompletion.Listing() {
+			@Override
+			public List<Entry> list(ProjectPath folder) {
+				return HostCompletionTest.list(folder);
+			}
+
+			@Override
+			public List<String> outputs(ProjectPath file) {
+				return file.equals(path("fx/blur.frag"))
+						? List.of("flow", "ink") : List.of();
+			}
+		};
+		String line = "#pragma se input \"blur.frag\" output=i";
+		assertEquals(List.of("ink"), HostCompletion.offer(line,
+				line.length(), INK, listing, RGBA8_ONLY).words());
+		// Another file has none to name.
+		line = "#pragma se input \"seed.frag\" output=";
+		assertEquals(List.of(), HostCompletion.offer(line, line.length(),
+				INK, listing, RGBA8_ONLY).words());
 	}
 
 	@Test

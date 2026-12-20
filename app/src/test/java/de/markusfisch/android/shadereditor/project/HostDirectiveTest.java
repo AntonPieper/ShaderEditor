@@ -46,6 +46,15 @@ public class HostDirectiveTest {
 	}
 
 	@Test
+	public void parsesTheNameOfAnOutVariable() {
+		assertEquals("ink", input("\"pass.glsl\" output=ink").output());
+		assertNull(input("\"pass.glsl\"").output());
+		assertEquals(1, parse("se input \"pass.glsl\" output=2x")
+				.diagnostics().size());
+		assertEquals(1, parse("se target output=ink").diagnostics().size());
+	}
+
+	@Test
 	public void parsesFilterValues() {
 		Input nearest = input("\"a.png\" filter=nearest");
 		assertEquals(Filter.NEAREST, nearest.min());

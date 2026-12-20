@@ -141,6 +141,7 @@ Use a comment-aware lexer. A pragma-looking string inside a comment is not a dir
 ```text
 input-directive := #pragma se input [quoted-path] [input-option ...]
 input-option    := frame=current|previous
+                 | output=NAME
                  | filter=nearest|linear
                  | min=nearest|linear
                  | mag=nearest|linear
@@ -163,6 +164,12 @@ The variable name appears only in the GLSL declaration. Named-target syntax, `se
 ### 3.2 Sources
 
 A quoted path that names a picture supplies an image texture. A quoted path that names text supplies that file's default pass output (section 2.1). A shader output defaults to the current frame. `frame=previous` selects its previous completed frame. The `frame` key is invalid for images and for source-less annotations.
+
+**Outputs.** A pass writes to several textures when its text declares several `out` variables (`#version 300 es`): `layout(location = 0) out vec4 flow; layout(location = 1) out vec4 ink;`. The names and locations are GLSL's own; nothing is declared twice. `output=ink` on an input reads the texture of the variable `ink` of that pass, and an input without `output=` reads the one at location 0, as before. `output=` applies to a pass only, like `frame=`, and composes with it: `frame=previous output=ink` is the `ink` of the frame before. An input that names its own file reads its own outputs the same way, with `frame=previous` and, with `steps`, the run before; `backbuffer` is the picture at location 0. Every output of a pass belongs to the same run, so what one input reads of several is always one frame of the pass, whichever of `steps`, `fps`, `initial`, Step, Restart, a turn or a lost context made it.
+
+Only what is read gets a texture: a variable nobody reads is drawn to nowhere, and a pass whose only read output is `ink` holds the texture of `ink` alone. When an edit changes which outputs are read, the pass starts again, as it does for any change of its targets, so that no output ever holds the frame of another run. The screen shows the output at location 0 of the running pass, also as a wallpaper; the passes sheet can show another. A pass with several outputs asks for each of them to be a `vec4`, and a pass with one output stays as it was: its variable may be any type, with or without `layout`.
+
+Each of these is an error at its own line, in the words below or the compiler's own: an output inside `#if`; an array of outputs; an output without `layout(location = n)` where there are several; two outputs at one location; a location beyond what the device writes (`MAX_DRAW_BUFFERS` and `MAX_COLOR_ATTACHMENTS`, the lower); an output that is not a `vec4`; `output=NAME` where the file has no such variable, which lists the names it has; and a read without `output=` of a pass that writes nothing at location 0, which lists them too. All outputs of a pass share the target's `format`.
 
 With no quoted path, the attached uniform must be a recognized engine-provided sampler. Its source remains that engine provider; the annotation only customizes legal sampling settings. A bare input directive with neither path nor options is an error. Do not allow explicit file bindings to replace reserved builtin names.
 

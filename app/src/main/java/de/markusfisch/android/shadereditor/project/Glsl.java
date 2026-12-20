@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.project;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -25,8 +26,21 @@ final class Glsl {
 		SourceAssembly assembly = SourceAssembly.assemble(files, file,
 				limits);
 		HostDirectives directives = HostDirectives.parse(assembly, builtins);
-		List<String> code = PreprocessorScan.scan(directives.lines(),
-				null).code();
+		PreprocessorScan scan = PreprocessorScan.scan(directives.lines(),
+				null);
+		List<String> code = scan.code();
+		List<PassOutputs.Output> outputs = PassOutputs.scan(code,
+				scan.depths());
+		List<ProjectDiagnostic> diagnostics = new ArrayList<>(
+				directives.diagnostics());
+		for (PassOutputs.Problem problem : PassOutputs.problems(outputs)) {
+			SourceLocation at = directives.sourceMap().locate(problem.line());
+			if (at != null && !at.isGenerated()) {
+				diagnostics.add(new ProjectDiagnostic(
+						ProjectDiagnostic.Severity.ERROR, problem.message(),
+						at.file(), at.line()));
+			}
+		}
 		boolean main = false;
 		for (String line : code) {
 			if (MAIN.matcher(line).find()) {
@@ -37,9 +51,10 @@ final class Glsl {
 		return new PassSource(directives.lines(), code,
 				directives.sourceMap(), assembly.versionLine(),
 				directives.inputs(), directives.target(),
-				directives.references(), directives.diagnostics(),
+				directives.references(), diagnostics,
 				assembly.unread(), main,
-				main ? 0 : mainImageLine(code, directives.sourceMap(), file));
+				main ? 0 : mainImageLine(code, directives.sourceMap(), file),
+				outputs);
 	}
 
 	// Where file itself defines mainImage, not an include of it.

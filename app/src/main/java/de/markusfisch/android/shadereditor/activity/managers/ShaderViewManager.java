@@ -246,6 +246,12 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	 * output again for null. Nothing that runs changes; the library's
 	 * picture stays of the output.
 	 */
+	@Override
+	public void showPass(@Nullable ProjectPath file, int location) {
+		shaderView.showPass(file, location);
+	}
+
+	@Override
 	public void showPass(@Nullable ProjectPath file) {
 		shaderView.showPass(file);
 	}

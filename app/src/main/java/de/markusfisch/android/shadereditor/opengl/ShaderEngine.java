@@ -214,6 +214,7 @@ public final class ShaderEngine {
 	// The file of the pass shown instead of the output, or null.
 	@Nullable
 	private volatile ProjectPath shown;
+	private volatile int shownLocation;
 	private volatile boolean paused;
 	private volatile int glesVersion;
 	@Nullable
@@ -343,7 +344,13 @@ public final class ShaderEngine {
 	// frame); else, and for null, the output. Nothing that runs changes,
 	// and thumbnails stay of the output.
 	public void showPass(@Nullable ProjectPath file) {
+		showPass(file, 0);
+	}
+
+	// As above, of a pass with several out variables the one at location.
+	public void showPass(@Nullable ProjectPath file, int location) {
 		shown = file;
+		shownLocation = location;
 		requestRender();
 	}
 
@@ -544,6 +551,7 @@ public final class ShaderEngine {
 		}
 		renderPipeline.setLimit(limitAt(now));
 		int shownPass = build.shown(shown);
+		build.showOutput(shownLocation);
 		var fit = this.fit;
 		renderPipeline.setFit(fit != null &&
 				fit.file().equals(build.fileOf(shownPass)) ? fit : null);

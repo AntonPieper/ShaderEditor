@@ -41,6 +41,7 @@ import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.HostCompletion;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.PassOutputs;
 import de.markusfisch.android.shadereditor.project.Previews;
 import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -145,6 +146,8 @@ final class ProjectLinks implements FileLinks {
 	@Nullable
 	private FileTexts.Callback<Boolean> afterBuild;
 	private int awaited;
+	// The passes whose out variables are being read.
+	private final Set<ProjectPath> reading = new HashSet<>();
 	// Counts the forgettings; a listing made before one is void.
 	private int generation;
 
@@ -323,6 +326,24 @@ final class ProjectLinks implements FileLinks {
 			});
 		});
 		return entries;
+	}
+
+	// A pass is read once, off the main thread, and then it is in memory.
+	@NonNull
+	@Override
+	public List<String> outputs(@NonNull ProjectPath path) {
+		Document document = document(path);
+		if (document != null) {
+			return PassOutputs.names(document.text().toString());
+		} else if (reading.add(path)) {
+			load(List.of(path), problem -> {
+				reading.remove(path);
+				if (changed != null) {
+					changed.run();
+				}
+			});
+		}
+		return List.of();
 	}
 
 	@Override

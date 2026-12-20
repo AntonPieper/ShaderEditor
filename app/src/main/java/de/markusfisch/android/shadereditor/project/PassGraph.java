@@ -48,7 +48,8 @@ final class PassGraph {
 	}
 
 	// producer is null for an image or an engine sampler.
-	record Edge(HostDirective.Input input, Node producer) {
+	// output is the location of the out variable of the producer it reads.
+	record Edge(HostDirective.Input input, Node producer, int output) {
 	}
 
 	private record Link(Node from, Node to, ProjectPath file, int line,
@@ -153,8 +154,8 @@ final class PassGraph {
 		for (HostDirective.Input input : node.source.inputs()) {
 			Node producer = source(input.source(), input.file(),
 					input.line());
-			check(node, input, producer);
-			node.inputs.add(new Edge(input, producer));
+			node.inputs.add(new Edge(input, producer,
+					check(node, input, producer)));
 			if (producer != null && input.frame() == Frame.PREVIOUS) {
 				producer.history = true;
 			} else if (input.source() == null &&
@@ -214,13 +215,17 @@ final class PassGraph {
 		return producer;
 	}
 
-	// The options of an input that depend on what its file is.
-	private void check(Node node, HostDirective.Input input,
+	// The options of an input that depend on what its file is; the
+	// location it reads of a pass.
+	private int check(Node node, HostDirective.Input input,
 			Node producer) {
 		ProjectPath source = input.source();
 		if (source == null) {
-			return;
+			return 0;
 		} else if (producer != null) {
+			if (producer.source == null) {
+				return 0;
+			}
 			if (input.texture() != null &&
 					input.texture() != TextureKind.FLAT) {
 				error(input.file(), input.line(), "A pass is read as " +
@@ -228,10 +233,43 @@ final class PassGraph {
 								input.uniform()) + ", not " +
 						node.language.type(input.texture()));
 			}
+			return location(input, producer);
 		} else if (pictures.contains(source) && input.frame() != null) {
 			error(input.file(), input.line(), "frame= applies only to " +
 					"a pass, " + source + " is a picture; remove it");
+		} else if (pictures.contains(source) && input.output() != null) {
+			error(input.file(), input.line(), "output= applies only to " +
+					"a pass, " + source + " is a picture; remove it");
 		}
+		return 0;
+	}
+
+	// Where in the producer the input reads: the out variable it names, or
+	// the one at location 0. A pass with one out variable at 0, or with
+	// none, has nothing to choose.
+	private int location(HostDirective.Input input, Node producer) {
+		List<PassOutputs.Output> outputs = producer.source.outputs();
+		StringBuilder names = new StringBuilder();
+		boolean first = false;
+		for (PassOutputs.Output output : outputs) {
+			first |= output.location() == 0;
+			if (output.name().equals(input.output())) {
+				return Math.max(0, output.location());
+			}
+			names.append(names.length() > 0 ? ", " : "")
+					.append(output.name());
+		}
+		String has = outputs.isEmpty() ? "has no out variable"
+				: "has the out variables " + names;
+		if (input.output() != null) {
+			error(input.file(), input.line(), "output=" + input.output() +
+					": " + input.source() + " " + has);
+		} else if (!outputs.isEmpty() && !first) {
+			error(input.file(), input.line(), input.source() + " writes " +
+					"nothing at location 0, which a read without output= " +
+					"takes; name one with output=: " + names);
+		}
+		return 0;
 	}
 
 	// An initial shader is drawn at reset and sees the initial content

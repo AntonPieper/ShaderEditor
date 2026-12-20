@@ -196,7 +196,7 @@ public class PassFactsTest {
 				null, List.of(),
 				new RunningPasses.SizeLine(path("a.frag"), 1, false, 1, 0, 0), 0, 1);
 		return PassInspector.floatFacts(row, new PassInspector.Source(
-				path("a.frag"), new GlTexture2D(1), 8, 8,
+				path("a.frag"), 0, new GlTexture2D(1), 8, 8,
 				HostDirective.Format.RGBA16F), bits, 0);
 	}
 
