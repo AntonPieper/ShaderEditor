@@ -175,7 +175,7 @@ public class ErrorListModal extends BottomSheetDialogFragment {
 			}
 			case ERRORS -> {
 				waiting = false;
-				adapter.submitList(host.getListedErrors());
+				adapter.submitErrors(host.getListedErrors());
 				lastPicture.setVisibility(host.showsLastPicture()
 						? View.VISIBLE
 						: View.GONE);
@@ -194,10 +194,9 @@ public class ErrorListModal extends BottomSheetDialogFragment {
 		if (adapter == null) {
 			return false;
 		}
-		List<ProjectDiagnostic> others = new ArrayList<>(
-				adapter.getCurrentList());
+		List<ProjectDiagnostic> others = adapter.errors();
 		others.remove(error);
-		adapter.submitList(others);
+		adapter.submitErrors(others);
 		return !others.isEmpty();
 	}
 
