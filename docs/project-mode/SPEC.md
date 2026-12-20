@@ -252,7 +252,7 @@ One project frame has one input/time snapshot and one frame number; a pass with 
 Frame procedure:
 
 1. Freeze references to all previous-frame outputs and capture shared inputs/time.
-2. Draw reachable passes that are due (section 5, `fps`) once in current-edge order, using fixed previous references and freshly produced current references.
+2. Draw reachable passes that are due (section 5, `fps`) and do not stand (below) once in current-edge order, using fixed previous references and freshly produced current references.
 3. Complete the entry output and present it.
 4. Publish the frame and advance histories/frame number together.
 
@@ -268,6 +268,8 @@ Restart, successful activation of a new project revision, changed render-target 
 - never while it runs: `resolution`, `startRandom`.
 
 The user's limit and the running file's `fps` hold for these frames too. A pass with `fps` that was not due when something changed gets another frame when it is. Where the battery is low and *Save battery* is on, a wallpaper that moves by itself stands, also when it is touched or swiped, and one that rests goes on. Held by `ChangeTest` and `RestingPictureTest`.
+
+A pass that reads only `resolution`, `startRandom`, images and other passes of which this is true draws the same picture in every frame. It is drawn once, also while other passes go on and whatever its `fps`, and again after a reset, with a new build and when a paused frame is drawn again. A painted background is a plain pass. One whose previous picture is read is drawn every frame.
 
 ## 8. Includes and source maps
 
