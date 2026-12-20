@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.navigation;
 
+import java.util.List;
 import java.util.Set;
 
 import de.markusfisch.android.shadereditor.project.Naming;
@@ -76,15 +77,33 @@ public record Row(String key, Kind kind, Picture picture, String name,
 	}
 
 	/**
+	 * What a folder shows of what it holds: whether it stands as a tile
+	 * among tiles, whether it was read, whether it is one shader, the
+	 * first of shown, with its parts, and the files whose pictures are
+	 * shown.
+	 */
+	public record Inside(boolean tile, boolean known, boolean one,
+			List<Row> shown) {
+	}
+
+	/**
 	 * What stands at the start of a row, as {@link Face} decides it: a
 	 * picture edge to edge; the file itself, an image read small while
 	 * its row is shown and framed on a mat, with its icon until then;
 	 * an empty frame where a shader's picture will be; or an icon
 	 * without a tile. dim says that the row cannot be opened, and
-	 * spoken what the row is, for TalkBack.
+	 * spoken what the row is, for TalkBack. under is what a tile says
+	 * under its name, or null, and inside what the folder it is of holds,
+	 * or null where that is not shown.
 	 */
 	public record Picture(Icon icon, byte[] png, int resource, boolean own,
-			boolean frame, boolean dim, Spoken spoken) {
+			boolean frame, boolean dim, Spoken spoken, String under,
+			Inside inside) {
+		public Picture(Icon icon, byte[] png, int resource, boolean own,
+				boolean frame, boolean dim, Spoken spoken) {
+			this(icon, png, resource, own, frame, dim, spoken, null, null);
+		}
+
 		/** Icons for rows without a picture, without a tile. */
 		public enum Icon {
 			EXAMPLES,
@@ -126,7 +145,14 @@ public record Row(String key, Kind kind, Picture picture, String name,
 
 		/** The same, dimmed. */
 		public Picture dimmed() {
-			return new Picture(icon, png, resource, own, frame, true, spoken);
+			return new Picture(icon, png, resource, own, frame, true, spoken,
+					under, inside);
+		}
+
+		/** The same, with what stands under a tile's name. */
+		public Picture with(String under, Inside inside) {
+			return new Picture(icon, png, resource, own, frame, dim, spoken,
+					under, inside);
 		}
 
 		public static Picture of(Icon icon) {

@@ -374,6 +374,20 @@
 	<string name="nav_cannot_open_file">This file cannot be opened</string>
 	<string name="nav_show_more">Show more</string>
 	<string name="nav_shown_of">%1$d of %2$d</string>
+	<plurals name="nav_holds_shaders">
+		<item quantity="one">%d shader</item>
+		<item quantity="few">%d shaders</item>
+		<item quantity="many">%d shaders</item>
+		<item quantity="other">%d shaders</item>
+	</plurals>
+	<plurals name="nav_holds_files">
+		<item quantity="one">%d file</item>
+		<item quantity="few">%d files</item>
+		<item quantity="many">%d files</item>
+		<item quantity="other">%d files</item>
+	</plurals>
+	<string name="nav_holds_nothing">Empty</string>
+	<string name="nav_main_shader">Main shader</string>
 	<string name="nav_runs">Runs %1$s</string>
 	<string name="nav_manifest_invalid">Not valid: %1$s</string>
 	<string name="nav_default_shader">Default shader</string>

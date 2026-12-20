@@ -97,4 +97,7 @@
 	<!-- Between two tiles, and around the picture in a folder's frame -->
 	<dimen name="tile_gap">4dp</dimen>
 	<dimen name="tile_frame">4dp</dimen>
+	<!-- The same in the place of a row -->
+	<dimen name="held_gap_row">2dp</dimen>
+	<dimen name="held_inset_row">3dp</dimen>
 </resources>
