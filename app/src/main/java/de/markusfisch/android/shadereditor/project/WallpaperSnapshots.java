@@ -109,7 +109,7 @@ public final class WallpaperSnapshots {
 	 * or none when the file was deleted. Nothing else in the manifest
 	 * changes, so the wallpaper is not loaded again.
 	 */
-	static PictureStore.Follower follower(File root, StateFile.Gate gate) {
+	static PictureStore.Follower follower(File root) {
 		return new PictureStore.Follower() {
 			@Override
 			public boolean follow(Journal.Move move) {
@@ -123,7 +123,7 @@ public final class WallpaperSnapshots {
 				ProjectPath origin = origin(lines);
 				return lines == null || origin == null
 						|| !move.touches(origin)
-						|| write(root, gate, lines, move.moved(origin));
+						|| write(root, lines, move.moved(origin));
 			}
 
 			// A deletion undone: the origin is back if the same snapshot is
@@ -138,7 +138,7 @@ public final class WallpaperSnapshots {
 					String[] now = linesOrNull(root);
 					if (mine && now != null && now[0].equals(lines[0])
 							&& origin(now) == null) {
-						write(root, gate, now, origin);
+						write(root, now, origin);
 					}
 				};
 			}
@@ -170,10 +170,10 @@ public final class WallpaperSnapshots {
 		return origin != null && origin.isSuccess() ? origin.value() : null;
 	}
 
-	private static boolean write(File root, StateFile.Gate gate,
-			String[] lines, ProjectPath origin) {
+	private static boolean write(File root, String[] lines,
+			ProjectPath origin) {
 		lines[3] = origin != null ? origin.toString() : "";
-		return gate.open() && StateFile.replace(new File(root, CURRENT),
+		return StateFile.replace(new File(root, CURRENT),
 				String.join("\n", lines).getBytes(StandardCharsets.UTF_8));
 	}
 

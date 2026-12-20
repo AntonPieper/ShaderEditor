@@ -373,7 +373,7 @@ public final class LibraryAdd {
 			@NonNull String untitled, @NonNull String text, float quality,
 			@Nullable byte[] picture,
 			@NonNull Callback<Library.Created> done) {
-		projects.onLibrary((library, relocation) -> {
+		projects.onLibrary(library -> {
 			DatabaseProjectFiles files = DatabaseProjectFiles.convert(
 					database.texture, text, ProjectLimits.DEFAULT,
 					reserved);
@@ -381,7 +381,7 @@ public final class LibraryAdd {
 			return library.add(title, untitled,
 					new LibraryMove.Converted(files.conversion(),
 							kept.shader(), kept.loss(), files, picture),
-					quality, relocation);
+					quality);
 		}, problem -> new Library.Created(null, problem), done);
 	}
 
@@ -404,7 +404,7 @@ public final class LibraryAdd {
 	 */
 	private void importShaderToy(@NonNull String text,
 			@NonNull String untitled, @NonNull Callback<Imported> done) {
-		projects.onLibrary((library, relocation) -> {
+		projects.onLibrary(library -> {
 			ShaderToyProject.Converted converted =
 					ShaderToyProject.ofJson(text);
 			if (converted.refusal() != null) {
@@ -413,7 +413,7 @@ public final class LibraryAdd {
 			}
 			Library.Created created = library.addFolder(
 					converted.name(), untitled, converted.files(),
-					ShaderToyProject.ENTRY, relocation);
+					ShaderToyProject.ENTRY);
 			return new Imported(created.path(), converted.name(),
 					converted.warnings(), created.problem());
 		}, problem -> new Imported(null, null, List.of(), problem), done);

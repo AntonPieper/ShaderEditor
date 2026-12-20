@@ -65,19 +65,16 @@ public class ProjectSessionsTest {
 				sessions.open(new Locator(Kind.DOCUMENT, "17")));
 	}
 
-	// A folder of the app's storage is listed by its name now: a library
-	// put aside before a redo is "Shaders before redo", not "Shaders".
+	// A folder of the app's storage is listed by its name now, not by the
+	// name it was remembered under.
 	@Test
 	public void aFolderIsListedByItsNameNow() throws IOException {
-		File aside = temp.newFolder("Shaders before redo");
 		Locator from = new Locator(Kind.DIRECTORY, project.getPath());
 		String id = sessions.open(from);
 		assertTrue(sessions.remember(id, "Shaders", "ShaderEditor", 10));
 		assertEquals("project", sessions.recent(id).shownName());
-		assertTrue(sessions.relocate(from,
-				new Locator(Kind.DIRECTORY, aside.getPath())));
 		ProjectSessions.Recent recent = new ProjectSessions(root).recent(id);
-		assertEquals("Shaders before redo", recent.shownName());
+		assertEquals("project", recent.shownName());
 		assertEquals("ShaderEditor", recent.location());
 		// A granted folder keeps the name it was given.
 		String tree = sessions.open(new Locator(Kind.TREE,

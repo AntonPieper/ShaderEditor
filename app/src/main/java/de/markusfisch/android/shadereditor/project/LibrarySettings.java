@@ -27,16 +27,13 @@ public final class LibrarySettings implements PictureStore.Follower {
 	// What has not followed a rename or deletion yet, or null.
 	private final Following following;
 
-	private final StateFile.Gate gate;
-
 	LibrarySettings(File file) {
-		this(file, null, StateFile.Gate.OPEN);
+		this(file, null);
 	}
 
-	LibrarySettings(File file, Following following, StateFile.Gate gate) {
+	LibrarySettings(File file, Following following) {
 		this.file = file;
 		this.following = following;
-		this.gate = gate;
 	}
 
 	// 1 when none is kept.
@@ -301,7 +298,7 @@ public final class LibrarySettings implements PictureStore.Follower {
 			sb.append(LIMIT).append('\t').append(limit.getValue())
 					.append('\t').append(limit.getKey()).append('\n');
 		}
-		return gate.open() && StateFile.replace(file,
+		return StateFile.replace(file,
 				sb.toString().getBytes(StandardCharsets.UTF_8));
 	}
 }

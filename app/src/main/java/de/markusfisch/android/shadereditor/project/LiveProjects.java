@@ -95,29 +95,6 @@ final class LiveProjects {
 				opener.kept(id, locator));
 	}
 
-	// Openings asked for that have not come here yet.
-	private int beginning;
-
-	// On main, as its end.
-	void begin() {
-		++beginning;
-	}
-
-	// Such an opening came here, or to nothing.
-	void end() {
-		--beginning;
-	}
-
-	// On main.
-	boolean busy() {
-		return beginning > 0;
-	}
-
-	// Or being opened. On main.
-	boolean isOpen(String id) {
-		return live.containsKey(id) || opening.containsKey(id);
-	}
-
 	// What is open or being opened. On main.
 	Set<String> ids() {
 		Set<String> ids = new HashSet<>(live.keySet());
