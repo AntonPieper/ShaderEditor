@@ -329,6 +329,7 @@ public final class LibraryScreen implements ShaderScreen {
 				(key, path, png) -> {
 					if (drawer != null) {
 						drawer.setPicture(key, path, png);
+						steps.setPicture(key, path, png);
 					}
 				},
 				problem -> Message.show(activity, activity.getString(
@@ -510,6 +511,11 @@ public final class LibraryScreen implements ShaderScreen {
 					@Override
 					public void changed() {
 						uiManager.stepChanged();
+					}
+
+					@Override
+					public boolean codeShown() {
+						return editorFragment.isCodeShown();
 					}
 				});
 		uiManager.setStepping(steps);

@@ -89,24 +89,27 @@ public final class Steps {
 	 * folders are two tiles.
 	 *
 	 * @param pictures the PNGs read so far, by entry
-	 * @param in       "in %s", for the folder of a shader, or null for none
+	 * @param in       "in %s", for the folder of a shader, said for every
+	 *                 tile and shown under it where shown is set
+	 * @param shown    whether the folder stands under the name: where the
+	 *                 list mixes folders
 	 */
 	@NonNull
 	public static List<Item> items(@NonNull List<OpenedFrom.Entry> left,
 			@NonNull OpenedFrom.Entry open,
 			@NonNull Map<OpenedFrom.Entry, byte[]> pictures,
-			@Nullable String in) {
+			@NonNull String in, boolean shown) {
 		List<Item> items = new ArrayList<>(left.size());
 		for (OpenedFrom.Entry entry : left) {
 			String folder = entry.folder();
-			String line = in != null && !folder.isEmpty()
+			String line = !folder.isEmpty()
 					? String.format(in,
 					folder.substring(folder.lastIndexOf('/') + 1))
 					: null;
 			Row row = new Row(entry.key() + "\u0000" + entry.path(),
 					Row.Kind.SHADER, Face.of(Row.Kind.SHADER, entry.name(),
-					pictures.get(entry)).with(line, null), entry.name(),
-					null, 0, null, EnumSet.noneOf(Row.Mark.class),
+					pictures.get(entry)).with(shown ? line : null, null),
+					entry.name(), line, 0, null, EnumSet.noneOf(Row.Mark.class),
 					EnumSet.noneOf(Row.Action.class));
 			// The running one says it by standing selected, once.
 			items.add(new Item(null, -1, false, row, true,
