@@ -1,4 +1,4 @@
-package de.markusfisch.android.shadereditor.project.shadertoy;
+package de.markusfisch.android.shadereditor.project;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -10,12 +10,12 @@ import java.util.Map;
  * time and memory proportional to the text. A key that is there twice
  * has its last value.
  */
-final class Json {
+public final class Json {
 	/** The value null. */
-	static final Object NULL = new Object();
+	public static final Object NULL = new Object();
 
 	/** Why a text is not JSON, with the line it stops being it. */
-	static final class Malformed extends Exception {
+	public static final class Malformed extends Exception {
 		private Malformed(String message, int line) {
 			super("line " + line + ": " + message);
 		}
@@ -32,7 +32,7 @@ final class Json {
 		pos = !text.isEmpty() && text.charAt(0) == 0xFEFF ? 1 : 0;
 	}
 
-	static Object parse(String text) throws Malformed {
+	public static Object parse(String text) throws Malformed {
 		Json json = new Json(text);
 		Object value = json.value(0);
 		json.skipWhitespace();

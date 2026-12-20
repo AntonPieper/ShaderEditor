@@ -1,4 +1,4 @@
-package de.markusfisch.android.shadereditor.project.shadertoy;
+package de.markusfisch.android.shadereditor.project;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertSame;
