@@ -15,7 +15,14 @@ final class Names {
 	 * closes with token b of that step.
 	 */
 	static final byte OPEN = 1;
+	/**
+	 * a is CUT where the scope does not end by itself: the text ends in
+	 * it ("}" or ";" missing at its end, a loop with no body yet), or a
+	 * word that never stands in a function ends it, as "in" does while
+	 * "int" is typed. It goes on to the end of the text, or of that word.
+	 */
 	static final byte CLOSE = 2;
+	static final int CUT = 1;
 	/** Token a declares a variable; b is the step of its type. */
 	static final byte VARIABLE = 3;
 	/** Token a is the name of a function's head; b the step of what it returns. */

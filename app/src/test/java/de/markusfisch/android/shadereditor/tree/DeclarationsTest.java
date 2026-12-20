@@ -30,39 +30,167 @@ import de.markusfisch.android.shadereditor.syntax.LineCompletionTest;
  * in the scope that is open there.
  */
 public class DeclarationsTest {
+	// What a text of the app, or a damaged copy of it, is read as is drawn
+	// from the text alone (TreeTexts.drawsOf), so a text that is added or
+	// changed changes nothing for the others.
 	@Test
 	public void answersWhatTheWalkOfTheStepsAnswers() {
-		Random random = new Random(4);
-		List<String> texts = TreeTexts.own();
 		int places = 0;
-		for (int round = 0; round < 400; ++round) {
-			String text = round < texts.size() ? texts.get(round)
-					: texts.get(random.nextInt(texts.size()));
-			for (int i = round < texts.size() ? 0 : random.nextInt(4); i-- > 0; ) {
-				text = TreeTexts.damaged(text, random);
-			}
-			if (round % 5 == 4) {
-				text = TreeTexts.soup(random, 60);
-			}
-			ShaderTree tree = ShaderTree.read(text);
-			List<Integer> names = new ArrayList<>();
-			for (int k = 0; k < tree.pieces.length; ++k) {
-				RawTokens raw = tree.pieces[k].raw;
-				for (int r = 0; r < raw.size; ++r) {
-					if (raw.kind[r] == RawTokens.NAME) {
-						names.add(tree.starts[k] + raw.start[r]);
-					}
+		for (String own : TreeTexts.own()) {
+			Random random = TreeTexts.drawsOf(own, 4);
+			for (int draw = 0; draw < DRAWS; ++draw) {
+				String text = own;
+				for (int i = draw == 0 ? 0 : random.nextInt(4); i-- > 0; ) {
+					text = TreeTexts.damaged(text, random);
 				}
+				places += compareWalk(text);
 			}
-			int step = Math.max(1, names.size() / 60);
-			for (int i = 0; i < names.size(); i += step, ++places) {
-				int at = names.get(i);
-				assertEquals("at " + at + " of:\n" + text, walk(tree, at),
-						CompletionOracle.visible(tree, "", at));
-			}
+		}
+		for (int soup = 0; soup < SOUPS; ++soup) {
+			places += compareWalk(TreeTexts.soup(new Random(soup), 60));
 		}
 		assertTrue("places: " + places, places > 10000);
 	}
+
+	// What a construct the text leaves open declares is seen to the end
+	// of the text: a function, a block, a loop with its head and a body
+	// that is not finished, with or without braces, and what a text that
+	// goes on behind the place leaves open as well. What is closed ends.
+	@Test
+	public void whatIsOpenAtTheEndOfTheTextIsInScope() {
+		StringBuilder wrong = new StringBuilder();
+		// A function, a plain block.
+		sees(wrong, "float g;\nvoid f(float p) {\n\tfloat a = 1.;\n|", "g f p a");
+		sees(wrong, "void f() {\n\tfloat a = 1.;\n\t{\n\t\tfloat b = 2.;\n|",
+				"f a b");
+		sees(wrong, "void f() {\n\t{\n\t\t|float b = 2.;\n\t\t|b = 3.;\n|",
+				"f", "f b", "f b");
+		sees(wrong, "void f() {\n\t{\n\t\tfloat b = 2.;\n\t}\n|", "f");
+		// The head of a function is open until its ";" or its body.
+		sees(wrong, "float f(float p)\n|", "f p");
+		sees(wrong, "float f(float p);\n|", "f");
+		sees(wrong, "float f(float p) {\n\treturn p;\n}\n|", "f");
+		// A for, with and without braces.
+		sees(wrong, "void f() {\n\tfor (int i = 0; i < 4; ++i) {\n\t\tfloat b;\n|",
+				"f i b");
+		sees(wrong, "void f() {\n\tfor (int i = 0; i < 4; ++i) {\n\t\t|float b;\n"
+				+ "\t\t|b = float(i);\n|", "f i", "f i b", "f i b");
+		sees(wrong, "void f() {\n\tfor (int i = 0; i < 4; ++i) {\n\t}\n|", "f");
+		sees(wrong, "void f() {\n\tfor (int i = 0; i < 4; ++i)\n|", "f i");
+		sees(wrong, "void f() {\n\tfor (int i = 0; i < 4; ++i)\n\t\tg += |",
+				"f i");
+		sees(wrong, "void f() {\n\tfor (int i = 0; i < 4; ++i)\n\t\tg += float(i)|"
+				, "f i");
+		sees(wrong, "void f() {\n\tfor (int i = 0; i < 4; ++i) g();\n|", "f");
+		sees(wrong, "void f() {\n\tfor (int i = 0; i < 4;|", "f i");
+		sees(wrong, "void f() {\n\tfor (int i = 0; i < 4; ++i)|", "f i");
+		sees(wrong, "void f() {\n\tfor (int i = 0; i < 4; ++i)\n\t\t|g += 1.;\n|",
+				"f i", "f");
+		// A while, with and without braces.
+		sees(wrong, "void f() {\n\twhile (bool b = true) {\n|", "f b");
+		sees(wrong, "void f() {\n\twhile (bool b = true)\n|", "f b");
+		sees(wrong, "void f() {\n\twhile (bool b = true) {}\n|", "f");
+		sees(wrong, "void f() {\n\twhile (bool b = true) g();\n|", "f");
+		// An if and an else.
+		sees(wrong, "void f() {\n\tif (true) {\n\t\tfloat t;\n|", "f t");
+		sees(wrong, "void f() {\n\tif (true) {\n\t\tfloat t;\n\t} else {\n"
+				+ "\t\tfloat u;\n|", "f u");
+		sees(wrong, "void f() {\n\tif (true) {\n\t\tfloat t;\n\t} else\n|", "f");
+		sees(wrong, "void f() {\n\tif (true) g(); else\n|", "f");
+		// A for in a for, and a loop after another that is closed.
+		sees(wrong, "void f() {\n\tfor (int i = 0; i < 4; ++i) {\n"
+				+ "\t\tfor (int j = 0; j < 4; ++j) {\n|", "f i j");
+		sees(wrong, "void f() {\n\tfor (int i = 0; i < 4; ++i)\n"
+				+ "\t\tfor (int j = 0; j < 4; ++j)\n|", "f i j");
+		sees(wrong, "void f() {\n\tfor (int i = 0; i < 4; ++i) {\n"
+				+ "\t\tfor (int j = 0; j < 4; ++j) {}\n|", "f i");
+		sees(wrong, "void f() {\n\tfor (int i = 0; i < 4; ++i) {\n"
+				+ "\t\tfor (int j = 0; j < 4; ++j) {\n\t\t\t|g += 1.;\n\t\t}\n"
+				+ "\t\t|g += 1.;\n|", "f i j", "f i", "f i");
+		sees(wrong, "void f() {\n\tfor (int i = 0; i < 4; ++i) {}\n"
+				+ "\tfor (int j = 0; j < 4; ++j) {\n|", "f j");
+		// And behind an arm that is off, to the end of the text: where
+		// the compiled text ends in the loop.
+		sees(wrong, "#ifndef A\n#define A\nfloat f(float p) {\n\tfloat sum = 0.;\n"
+				+ "\tfor (int i = 0; i < 4; ++i) {\n#else\n|sum += p;\n|#endif\n|",
+				"A f i p sum");
+		// A word that only starts an item outside functions ends the
+		// scopes where it ends: "in" while "int" is typed, at its start.
+		String version = "#version 300 es\n";
+		sees(wrong, version + "void f() {\n\tfloat a;\n\t{\n\t\t|in", "f a");
+		sees(wrong, version + "void f() {\n\tfor (int i = 0; i < 4; ++i) {\n"
+				+ "\t\t|in", "f i");
+		sees(wrong, version + "void f() {\n\tfor (int i = 0; i < 4; ++i)\n"
+				+ "\t\t|in", "f i");
+		sees(wrong, version + "void f() {\n\tfor (int i = 0; i < 4;\n\t\t|in",
+				"f i");
+		assertEquals("", wrong.toString());
+	}
+
+	// Tells in wrong where the names declared at each "|" of marked, which
+	// is not in the text, are not those of names in order (the last one
+	// for the rest), as the tree says, or are not what the walk of its
+	// steps says.
+	private static void sees(StringBuilder wrong, String marked,
+			String... names) {
+		String text = marked.replace("|", "");
+		ShaderTree tree = ShaderTree.read(text);
+		int n = 0;
+		for (int bar = marked.indexOf('|'); bar >= 0;
+				bar = marked.indexOf('|', bar + 1), ++n) {
+			int at = bar - n;
+			Set<String> expected = new TreeSet<>(List.of(names[
+					Math.min(n, names.length - 1)].split(" ")));
+			Set<String> tells = new TreeSet<>(CompletionOracle.visible(tree, "", at));
+			Set<String> walks = walk(tree, at);
+			if (!expected.equals(tells) || !expected.equals(walks)) {
+				wrong.append("\n").append(marked.replace("\n", "\\n"))
+						.append("\n  place ").append(n).append(": ")
+						.append(expected).append(", the tree ").append(tells)
+						.append(", the walk ").append(walks);
+			}
+		}
+		if (names.length > 1 && n != names.length) {
+			wrong.append("\n").append(marked).append(" has ").append(n)
+					.append(" places");
+		}
+	}
+
+	// Draws of each text of the app: the text itself, and damaged copies.
+	private static final int DRAWS = 6;
+	// Texts of no order of pieces, from nothing.
+	private static final int SOUPS = 64;
+
+	// Asserts that the declarations are what the walk says at the names of
+	// text; how many places that compared.
+	private static int compareWalk(String text) {
+		ShaderTree tree = ShaderTree.read(text);
+		List<Integer> names = new ArrayList<>();
+		for (int k = 0; k < tree.pieces.length; ++k) {
+			RawTokens raw = tree.pieces[k].raw;
+			for (int r = 0; r < raw.size; ++r) {
+				if (raw.kind[r] == RawTokens.NAME) {
+					names.add(tree.starts[k] + raw.start[r]);
+				}
+			}
+		}
+		int places = 0;
+		int step = Math.max(1, names.size() / 60);
+		for (int i = 0; i < names.size(); i += step, ++places) {
+			int at = names.get(i);
+			assertEquals("at " + at + " of:\n" + text, walk(tree, at),
+					CompletionOracle.visible(tree, "", at));
+		}
+		return places;
+	}
+
+	// What a text of the app is asked for: it draws rounds, a kind and
+	// the other in turn, until it has this many cases of each, or MAX_ROUNDS
+	// were drawn: a text with fewer words gives fewer cases.
+	private static final int ASKED = 100;
+	private static final int OLDER = 20;
+	private static final int AHEAD = 20;
+	private static final int MAX_ROUNDS = 30;
 
 	// While the analysis is of the text a few edits ago, the new
 	// editor's strip offers no name the analysis of the text refuses at
@@ -71,22 +199,44 @@ public class DeclarationsTest {
 	// text is analysed.
 	@Test
 	public void anOlderAnalysisOffersNoNameFromTheWrongScope() {
-		Random random = new Random(5);
-		List<String> texts = TreeTexts.own();
+		int[] all = new int[3];
+		for (String own : TreeTexts.own()) {
+			Random random = TreeTexts.drawsOf(own, 5);
+			int[] has = new int[3];
+			for (int round = 0; round < MAX_ROUNDS && (has[0] < ASKED ||
+					has[1] < OLDER || has[2] < AHEAD); ++round) {
+				int[] got = compareRound(own, round, random);
+				for (int k = 0; k < 3; ++k) {
+					has[k] += got[k];
+				}
+			}
+			for (int k = 0; k < 3; ++k) {
+				all[k] += has[k];
+			}
+		}
+		// Only that it looked at some: each text gives what it has, and
+		// a text that is added takes nothing from the others.
+		assertTrue("asked: " + all[0] + ", older: " + all[1] + ", ahead: " +
+				all[2], all[0] > 0 && all[1] > 0 && all[2] > 0);
+	}
+
+	// One round on a copy of own, damaged: an even round types words ahead
+	// of the analysis, an odd one has it lag behind edits. Gives how many
+	// carets were asked where the older analysis was compared, how many of
+	// them were offered a word, and how many words typed ahead were compared.
+	private static int[] compareRound(String own, int round, Random random) {
 		String[] typing = {"z", "x", "in", "t", "_1", "float", "vec3", " ",
 				"\n", " zz", "\n\tzz"};
-		int asked = 0;
-		int older = 0;
-		int ahead = 0;
-		for (int round = 0; round < 600; ++round) {
-			String text = texts.get(random.nextInt(texts.size()));
-			for (int i = random.nextInt(3); i-- > 0; ) {
-				text = TreeTexts.damaged(text, random);
-			}
-			text = text.replace("\r\n", "\n").replace('\r', '\n');
+		int[] got = new int[3];
+		String text = own;
+		for (int i = random.nextInt(3); i-- > 0; ) {
+			text = TreeTexts.damaged(text, random);
+		}
+		text = text.replace("\r\n", "\n").replace('\r', '\n');
+		if (round % 2 == 0) {
 			// Words typed one to three keys ahead.
 			List<int[]> words = words(text, 0, text.length());
-			for (int w = 0; round % 2 == 0 && w < 8 && !words.isEmpty(); ++w) {
+			for (int w = 0; w < 8 && !words.isEmpty(); ++w) {
 				int[] word = words.get(random.nextInt(words.size()));
 				int length = word[1] - word[0];
 				if (length < 2) {
@@ -99,38 +249,36 @@ public class DeclarationsTest {
 				int j = 1 + random.nextInt(Math.min(3, length - k));
 				int from = blank ? word[0] - 1 : word[0] + k;
 				int caret = word[0] + k + j;
-				ahead += comparesAhead(text, from, word[0], caret, word[1]) ? 1 : 0;
+				got[2] += comparesAhead(text, from, word[0], caret, word[1])
+						? 1 : 0;
 			}
-			if (round % 2 == 0) {
-				continue;
-			}
-			Lagging lag = new Lagging(text);
-			for (int i = 1 + random.nextInt(4); i-- > 0; ) {
-				String now = lag.document.text().toString();
-				int at = random.nextInt(now.length() + 1);
-				int end = Math.min(now.length(), at + random.nextInt(3));
-				if (random.nextInt(8) == 0) {
-					lag.document.undo();
-				} else if (random.nextBoolean()) {
-					lag.document.replace(at, end, Text.of(
-							typing[random.nextInt(typing.length)]));
-				} else {
-					lag.become(TreeTexts.damaged(now, random));
-				}
-			}
-			String now = lag.document.text().toString();
-			List<Integer> carets = new ArrayList<>();
-			for (int[] word : words(now, 0, now.length())) {
-				if (random.nextInt(4) == 0) {
-					carets.add(word[0] + 1 + random.nextInt(word[1] - word[0]));
-				}
-			}
-			int[] compared = compareOlder(lag, carets);
-			asked += compared[0];
-			older += compared[1];
+			return got;
 		}
-		assertTrue("asked: " + asked + ", older: " + older + ", ahead: " +
-				ahead, asked > 10000 && older > 2500 && ahead > 1000);
+		Lagging lag = new Lagging(text);
+		for (int i = 1 + random.nextInt(4); i-- > 0; ) {
+			String now = lag.document.text().toString();
+			int at = random.nextInt(now.length() + 1);
+			int end = Math.min(now.length(), at + random.nextInt(3));
+			if (random.nextInt(8) == 0) {
+				lag.document.undo();
+			} else if (random.nextBoolean()) {
+				lag.document.replace(at, end, Text.of(
+						typing[random.nextInt(typing.length)]));
+			} else {
+				lag.become(TreeTexts.damaged(now, random));
+			}
+		}
+		String now = lag.document.text().toString();
+		List<Integer> carets = new ArrayList<>();
+		for (int[] word : words(now, 0, now.length())) {
+			if (random.nextInt(4) == 0) {
+				carets.add(word[0] + 1 + random.nextInt(word[1] - word[0]));
+			}
+		}
+		int[] compared = compareOlder(lag, carets);
+		got[0] = compared[0];
+		got[1] = compared[1];
+		return got;
 	}
 
 	// The walk's cases, cut down to what makes each one.
@@ -454,10 +602,15 @@ public class DeclarationsTest {
 						caret); m += 2) {
 					maybe(p, m, at - base, scopes, always);
 				}
+				// A scope that does not end by itself goes on to the end of
+				// the text, or to the end of the word that ends it.
+				boolean cut = step == Names.CLOSE && a == Names.CUT;
+				boolean word = cut && b + 1 < p.tokens.size;
+				if (cut && !word && k == tree.pieces.length - 1) {
+					continue;
+				}
 				if (step == Names.OPEN || step == Names.CLOSE) {
-					if (step == Names.OPEN ? b > caret
-							: (missing(p, scopes.size() == 2 || block(p, i), b)
-							? b + 1 : b) >= caret) {
+					if (step == Names.OPEN ? b > caret : (word ? b + 1 : b) >= caret) {
 						break walk;
 					}
 				} else if (step != Names.END && step != Names.EITHER &&
@@ -533,33 +686,5 @@ public class DeclarationsTest {
 			(name < 0 ? always : scopes.get(scopes.size() - 1)).add(
 					p.symbols.name(name < 0 ? ~name : name));
 		}
-	}
-
-	// Whether the scope that step close of p closes opens at a "{".
-	private static boolean block(Piece p, int close) {
-		int i = close;
-		while (p.names.step[i] != Names.OPEN || p.names.a[i] != close) {
-			--i;
-		}
-		int open = p.names.b[i];
-		return open < p.tokens.size &&
-				p.tokens.symbol[open] == Words.LEFT_BRACE;
-	}
-
-	// Whether a function or a block (body) that compiled token close of p
-	// ends is missing its "}" and goes on over the next token: a word
-	// that only starts an item outside functions, or the type of a
-	// function's head.
-	private static boolean missing(Piece p, boolean body, int close) {
-		int[] symbol = p.tokens.symbol;
-		int v = p.versionAfter;
-		int next = close + 1;
-		return body && symbol[close] != Words.RIGHT_BRACE &&
-				next < p.tokens.size &&
-				((Words.cls(symbol[next], v) & Words.TOP) != 0 ||
-						(next + 2 < p.tokens.size &&
-								(Words.cls(symbol[next], v) & ~Words.TYPE) == 0 &&
-								Words.cls(symbol[next + 1], v) == 0 &&
-								symbol[next + 2] == Words.LEFT_PAREN));
 	}
 }

@@ -29,6 +29,16 @@ final class TreeTexts {
 		}
 	}
 
+	/**
+	 * The draws of a test for one of the texts above, from the text and
+	 * the test alone: a text that is added or changed to the others does
+	 * not change what any other is tested with, as one random sequence
+	 * that runs over them all would.
+	 */
+	static Random drawsOf(String text, long test) {
+		return new Random(text.hashCode() * 0x9E3779B97F4A7C15L + test);
+	}
+
 	/** Text with one piece of it deleted, doubled or replaced. */
 	static String damaged(String text, Random random) {
 		int from = random.nextInt(text.length() + 1);

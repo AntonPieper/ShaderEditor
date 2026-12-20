@@ -46,6 +46,11 @@ final class Parser {
 	// something, and which assignment may follow it (see end).
 	private int gap = -1;
 	private int assigned;
+	// How many nodes there were when a MISSING node was last put where the
+	// text ends, or in front of a word that cannot stand in a function: a
+	// scope opened before that one is cut there (Names.CUT), and so is
+	// every scope that bail closes.
+	private int ended;
 
 	Parser(CompiledTokens tokens, int version, Nodes nodes, Names names) {
 		this.tokens = tokens;
@@ -77,6 +82,7 @@ final class Parser {
 			bodies = 0;
 			depth = 0;
 			gap = -1;
+			ended = 0;
 		}
 	}
 
@@ -90,6 +96,7 @@ final class Parser {
 		missing = count == 0 ? 0 : marks.at[count * 5 - 2];
 		deep = count == 0 ? 0 : marks.at[count * 5 - 1];
 		wantsMore = false;
+		ended = 0;
 	}
 
 	// Tokens. Every look at one goes through sym.
@@ -190,6 +197,9 @@ final class Parser {
 	private void miss(byte kind) {
 		++missing;
 		nodes.add(kind, p, p);
+		if (p >= n) {
+			ended = nodes.size;
+		}
 	}
 
 	private void skip(int count) {
@@ -214,13 +224,16 @@ final class Parser {
 		return false;
 	}
 
+	// Until the scope is closed, a of its step is the number of nodes
+	// there are when it opens.
 	private int open() {
-		return names.add(Names.OPEN, 0, p);
+		return names.add(Names.OPEN, nodes.size, p);
 	}
 
 	private void close(int open) {
 		// First the step, which may move the steps to a larger array.
-		int close = names.add(Names.CLOSE, 0, p - 1);
+		int close = names.add(Names.CLOSE,
+				bail || ended > names.a[open] ? Names.CUT : 0, p - 1);
 		names.a[open] = close;
 	}
 
@@ -569,8 +582,14 @@ final class Parser {
 
 	// The statement of if, else and the loops, in its own scope.
 	private void inner() {
-		if (ended() || at(Words.RIGHT_BRACE) || top(p)) {
+		boolean word = !ended() && !at(Words.RIGHT_BRACE) && top(p);
+		if (ended() || at(Words.RIGHT_BRACE) || word) {
 			miss(Nodes.MISSING);
+			// The word ends the scopes around, as it does when it comes
+			// after a statement (body).
+			if (word) {
+				ended = nodes.size;
+			}
 			return;
 		}
 		int open = open();
