@@ -167,23 +167,31 @@ public final class Shelf {
 		}
 	}
 
-	/**
-	 * Keeps the ZIP of a shader that was opened, and lets the oldest
-	 * go beyond {@link #SHADERS}, except those in keep (the one that is
-	 * shown, one with text not saved).
-	 */
-	public void putShader(String sha256, byte[] zip, Set<String> keep)
-			throws IOException {
+	/** Whether the ZIP of a shader is kept; not an opening of it. */
+	public boolean hasShader(String sha256) {
+		return SUM.matcher(sha256).matches() &&
+				new File(kept, sha256).isFile();
+	}
+
+	/** Keeps the ZIP of a shader that was opened. */
+	public void putShader(String sha256, byte[] zip) throws IOException {
 		if (!SUM.matcher(sha256).matches()) {
 			throw new IOException("not a checksum");
 		}
 		File file = new File(kept, sha256);
 		replace(file, zip);
 		file.setLastModified(now());
+	}
+
+	/**
+	 * Lets the oldest shaders go beyond {@link #SHADERS}, except those in
+	 * keep (the one that is shown, one with text not saved).
+	 */
+	public void letShadersGo(Set<String> keep) {
 		List<Aged> shaders = aged(kept, true);
 		for (int i = 0; shaders.size() > SHADERS && i < shaders.size(); ++i) {
 			File old = shaders.get(i).file();
-			if (!old.equals(file) && !keep.contains(old.getName())) {
+			if (!keep.contains(old.getName())) {
 				old.delete();
 				shaders.remove(i--);
 			}

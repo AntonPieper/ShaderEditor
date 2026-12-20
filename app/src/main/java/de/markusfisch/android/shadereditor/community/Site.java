@@ -13,8 +13,9 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.Executor;
+
+import de.markusfisch.android.shadereditor.project.ZipProjectFiles;
 
 /**
  * Community's one door to the network: the only class that opens a
@@ -75,7 +76,7 @@ public final class Site {
 			OFFLINE,
 			/** The site answered something else than the file; see status. */
 			STATUS,
-			/** More than the limit of its kind. */
+			/** More than the limit of its kind; a ZIP also by what it holds. */
 			TOO_LARGE,
 			/** The answer ended before it was whole. */
 			CUT_OFF,
@@ -85,6 +86,10 @@ public final class Site {
 			DAMAGED,
 			/** The file arrived but could not be stored. */
 			STORAGE,
+			/** The site has no shader of that id anymore. */
+			GONE,
+			/** The ZIP is the one of the index, but holds no shader to run. */
+			UNUSABLE,
 			/** The file was not readable as Community; see needsNewerApp. */
 			UNREADABLE
 		}
@@ -101,12 +106,17 @@ public final class Site {
 			this.newer = newer;
 		}
 
-		private Failure(Why why, String message, Throwable cause) {
+		Failure(Why why, String message, Throwable cause) {
 			this(why, 0, message, cause, false);
 		}
 
 		public Why why() {
 			return why;
+		}
+
+		// The site answered that there is no such file.
+		private boolean isMissing() {
+			return status == 404 || status == 410;
 		}
 
 		/** The HTTP status for {@link Why#STATUS}, else 0. */
@@ -118,6 +128,19 @@ public final class Site {
 		public boolean needsNewerApp() {
 			return newer;
 		}
+	}
+
+	/**
+	 * A shader with its ZIP, which was read once to its end. shader is the
+	 * entry the site has now, another than the one asked for when that was
+	 * renamed or has a newer version.
+	 */
+	public record Fetched(Index.Shader shader, byte[] zip) {
+	}
+
+	public interface ShaderDone {
+		/** Exactly one of the two is null. */
+		void done(Fetched fetched, Failure failure);
 	}
 
 	public interface Done {
@@ -231,14 +254,16 @@ public final class Site {
 	}
 
 	/**
-	 * The ZIP of a shader: the kept one if there is, else fetched, checked
-	 * against the size and sha256 the index gave, and kept. Nothing of a
-	 * ZIP that differs is kept. Shaders in keep are not let go to make room.
+	 * A shader's ZIP: the kept one if there is, else fetched, checked
+	 * against the size and sha256 the index gave, read, and kept. Nothing
+	 * of a ZIP that differs or cannot be opened is kept. When the ZIP is not
+	 * there anymore, the entry may be an old one: the site is asked once
+	 * what the shader is now. {@link CommunityShaders} lets the oldest go.
 	 */
-	public Request shader(Index.Zip zip, Set<String> keep, Done done) {
-		Set<String> protectedNow = Set.copyOf(keep);
-		return share(zip.url(), f -> zipWork(zip, protectedNow, f),
-				(got, failure) -> done.done((Got) got, failure));
+	public Request shader(Index.Shader shader, ShaderDone done) {
+		return share(shader.id() + " " + shader.zip().url(),
+				f -> shaderOf(shader, f),
+				(got, failure) -> done.done((Fetched) got, failure));
 	}
 
 	/**
@@ -311,13 +336,95 @@ public final class Site {
 		return request;
 	}
 
+	private Fetched shaderOf(Index.Shader shader, Flight abort)
+			throws Failure {
+		try {
+			return new Fetched(shader, zipWork(shader.zip(), abort));
+		} catch (Failure f) {
+			if (!f.isMissing()) {
+				throw f;
+			}
+		}
+		Index.Shader now = current(shader.id(), abort);
+		if (now != null && !now.zip().equals(shader.zip())) {
+			try {
+				return new Fetched(now, zipWork(now.zip(), abort));
+			} catch (Failure f) {
+				if (!f.isMissing()) {
+					throw f;
+				}
+			}
+		}
+		throw new Failure(Failure.Why.GONE, "the site has no " + shader.id() +
+				" anymore", null);
+	}
+
+	// The entry of a shader as the site has it now, under its new id when it
+	// was renamed; null when there is none.
+	private Index.Shader current(String id, Flight abort) throws Failure {
+		try {
+			String moves = asked("moved-ids.json", abort);
+			String now = moves == null
+					? id
+					: Index.movedIds(moves).getOrDefault(id, id);
+			int slash = now.indexOf('/');
+			if (slash < 0) {
+				return null;
+			}
+			String list = "lists/by-" + now.substring(0, slash) + "-";
+			for (int n = 1, pages = 1; n <= pages; ++n) {
+				String text = asked(list + n + ".json", abort);
+				if (text == null) {
+					return null;
+				}
+				Index.Page page = Index.page(text, root);
+				for (Index.Shader shader : page.shaders()) {
+					if (shader.id().equals(now)) {
+						return shader;
+					}
+				}
+				// An empty page ends a list, whatever it says of its length.
+				pages = page.shaders().isEmpty() ? 0 : page.pages();
+			}
+			return null;
+		} catch (Index.Unreadable e) {
+			throw new Failure(Failure.Why.UNREADABLE, 0, e.getMessage(), e,
+					e.needsNewerApp());
+		}
+	}
+
+	// A file as the site has it now, however new the stored one is; null
+	// when it has none.
+	private String asked(String relative, Flight abort) throws Failure {
+		Failure failure;
+		try {
+			Got got = fetch(file(relative), Kind.DATA, true, abort);
+			if (got.offline() == null) {
+				return new String(got.bytes(), StandardCharsets.UTF_8);
+			}
+			failure = got.offline();
+		} catch (Failure f) {
+			failure = f;
+		}
+		if (failure.isMissing()) {
+			return null;
+		}
+		throw failure;
+	}
+
 	private Got fetch(URI url, Kind kind, Flight abort) throws Failure {
+		return fetch(url, kind, false, abort);
+	}
+
+	// ask: also when what is stored is current.
+	private Got fetch(URI url, Kind kind, boolean ask, Flight abort)
+			throws Failure {
 		if (url == null || !Address.isInside(root, url)) {
 			throw new Failure(Failure.Why.REFUSED, "outside the site", null);
 		}
 		String key = url.toString();
 		Shelf.Stored stored = shelf.read(key);
-		if (stored != null && (!kind.grows || shelf.isFresh(stored))) {
+		if (stored != null && !ask && (!kind.grows || shelf.isFresh(stored))) {
 			return new Got(stored.bytes(), stored.at(), null);
 		}
 		try {
@@ -345,11 +452,10 @@ public final class Site {
 		}
 	}
 
-	private Got zipWork(Index.Zip zip, Set<String> keep, Flight abort)
-			throws Failure {
+	private byte[] zipWork(Index.Zip zip, Flight abort) throws Failure {
 		byte[] kept = shelf.shader(zip.sha256());
-		if (kept != null) {
-			return new Got(kept, shelf.now(), null);
+		if (kept != null && reads(kept)) {
+			return kept;
 		} else if (zip.bytes() > ZIP_LIMIT) {
 			throw new Failure(Failure.Why.TOO_LARGE, "the ZIP is too large",
 					null);
@@ -371,11 +477,27 @@ public final class Site {
 			throw new Failure(Failure.Why.DAMAGED, "the ZIP is damaged", null);
 		}
 		try {
-			shelf.putShader(zip.sha256(), d.bytes, keep);
+			ZipProjectFiles.of(d.bytes);
+		} catch (ZipProjectFiles.Unusable e) {
+			throw new Failure(e.tooLarge() ? Failure.Why.TOO_LARGE
+					: Failure.Why.UNUSABLE, e.getMessage(), e);
+		}
+		try {
+			shelf.putShader(zip.sha256(), d.bytes);
 		} catch (IOException e) {
 			throw new Failure(Failure.Why.STORAGE, "storage is full", e);
 		}
-		return new Got(d.bytes, shelf.now(), null);
+		return d.bytes;
+	}
+
+	// What the storage spoiled since is fetched again.
+	private static boolean reads(byte[] zip) {
+		try {
+			ZipProjectFiles.of(zip);
+			return true;
+		} catch (ZipProjectFiles.Unusable e) {
+			return false;
+		}
 	}
 
 	// One file: follows redirects that stay https and inside the site,

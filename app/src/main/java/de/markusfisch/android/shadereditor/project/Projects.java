@@ -13,9 +13,14 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 
+import de.markusfisch.android.shadereditor.community.CommunityOpening;
+import de.markusfisch.android.shadereditor.community.CommunityShaders;
+import de.markusfisch.android.shadereditor.community.Shelf;
+import de.markusfisch.android.shadereditor.community.Site;
 import de.markusfisch.android.shadereditor.project.FileTexts.Callback;
 import de.markusfisch.android.shadereditor.project.ProjectSessions.Kind;
 import de.markusfisch.android.shadereditor.project.ProjectSessions.Locator;
@@ -55,10 +60,13 @@ public final class Projects {
 	}
 
 	private static final String EXAMPLES = "examples";
+	private static final String COMMUNITY = "community";
+	private static final long COMMUNITY_CACHE = 20L << 20;
 	// The one queue every project of the process works on storage on.
 	private static final Executor QUEUE =
 			Executors.newSingleThreadExecutor();
 	private static LiveProjects live;
+	private static Shelf shelf;
 	// Listed once a process under that name, until removed. On the queue.
 	private static String examplesId;
 	private static String examplesName;
@@ -253,6 +261,7 @@ public final class Projects {
 			Locator locator = session.locator();
 			if (locator.kind() != Kind.DATABASE &&
 					locator.kind() != Kind.EXAMPLES &&
+					locator.kind() != Kind.COMMUNITY &&
 					!locator.equals(storage) && !locator.equals(library) &&
 					!isSpent(session, storage, library)) {
 				places.add(session);
@@ -312,6 +321,42 @@ public final class Projects {
 			}
 			String id = examplesId;
 			main.post(() -> done.done(id));
+		});
+	}
+
+	/**
+	 * What of Community is on the phone: one for the process, as its
+	 * files are cleaned up once. Off the main thread.
+	 */
+	public Shelf shelf() {
+		synchronized (Projects.class) {
+			if (shelf == null) {
+				shelf = new Shelf(new File(context.getCacheDir(), COMMUNITY),
+						new File(context.getNoBackupFilesDir(), COMMUNITY),
+						COMMUNITY_CACHE, System::currentTimeMillis);
+			}
+			return shelf;
+		}
+	}
+
+	private CommunityShaders community() {
+		return new CommunityShaders(sessions, shelf());
+	}
+
+	/**
+	 * The session of a shader of Community that was fetched, and the file
+	 * of it that runs; like the examples it is not listed among the recent
+	 * projects. {@link CommunityOpening} asks for it. On main.
+	 */
+	public void community(Site.Fetched fetched, CommunityOpening.Kept done) {
+		Set<String> open = live().ids();
+		QUEUE.execute(() -> {
+			try {
+				Shown shown = community().open(fetched, open);
+				main.post(() -> done.done(shown, null));
+			} catch (Site.Failure e) {
+				main.post(() -> done.done(null, e));
+			}
 		});
 	}
 
@@ -739,9 +784,13 @@ public final class Projects {
 		return locator != null ? openStore(locator) : null;
 	}
 
-	// The examples, assets of the app, open here beside examples(); every
-	// other folder and document as SafProjects opens it.
+	// The examples, assets of the app, open here beside examples(), and the
+	// shaders of Community from what is kept of them; every other folder and
+	// document as SafProjects opens it.
 	private SafProjects.Opened openStore(Locator locator) {
+		if (locator.kind() == Kind.COMMUNITY) {
+			return community().files(locator);
+		}
 		return locator.kind() == Kind.EXAMPLES
 				? new SafProjects.Opened(AssetProjectFiles.of(
 						context.getAssets(), locator.value()), null, null)

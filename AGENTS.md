@@ -94,6 +94,7 @@ This document captures how the app is structured today so you can change it conf
 - `TextureDao` (`database/dao/TextureDao.java:1`):
   - Stores user-imported 2D textures and cube maps (ratio differentiates them).
   - Saves both thumbnails (PNG) and full-resolution PNG matrices. Dimensions feed sampler defaults.
+- Community, project mode only and not reachable from the UI yet: `community/Site` fetches, `community/Shelf` keeps, and `community/CommunityOpening` turns an entry of the site into a read-only project (`docs/project-mode/FILES.md` 5.1d). Get the one `Shelf` from `Projects.shelf()`.
 - `DataRecords` (`database/DataRecords.java:1`) holds immutable records used throughout UI/DAOs.
 - Import/export:
   - `ImportExportAsFiles` (`io/ImportExportAsFiles.java:1`) reads/writes `.glsl` files under `Downloads/ShaderEditor`. Uses legacy storage APIs on Android < Q; guarded by runtime permissions from `PreferencesFragment`.

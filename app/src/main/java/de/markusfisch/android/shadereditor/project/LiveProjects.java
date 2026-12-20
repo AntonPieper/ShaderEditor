@@ -2,8 +2,10 @@ package de.markusfisch.android.shadereditor.project;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Executor;
 
 import de.markusfisch.android.shadereditor.project.ProjectSessions.Locator;
@@ -114,6 +116,13 @@ final class LiveProjects {
 	// Or being opened. On main.
 	boolean isOpen(String id) {
 		return live.containsKey(id) || opening.containsKey(id);
+	}
+
+	// What is open or being opened. On main.
+	Set<String> ids() {
+		Set<String> ids = new HashSet<>(live.keySet());
+		ids.addAll(opening.keySet());
+		return ids;
 	}
 
 	private void publish(String id, Opener opener, OpenProject project) {

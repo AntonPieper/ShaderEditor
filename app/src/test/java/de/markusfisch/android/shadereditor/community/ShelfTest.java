@@ -197,13 +197,14 @@ public class ShelfTest {
 		Shelf shelf = shelf();
 		for (int i = 1; i <= Shelf.SHADERS; ++i) {
 			tick();
-			shelf.putShader(sum(i), new byte[]{(byte) i}, Set.of());
+			shelf.putShader(sum(i), new byte[]{(byte) i});
 		}
 		for (int i = 1; i <= Shelf.SHADERS; ++i) {
 			assertNotNull(shelf.shader(sum(i)));
 		}
 		tick();
-		shelf.putShader(sum(99), new byte[]{99}, Set.of());
+		shelf.putShader(sum(99), new byte[]{99});
+		shelf.letShadersGo(Set.of());
 		assertNull("the first of the 31 is out", shelf.shader(sum(1)));
 		assertArrayEquals(new byte[]{99}, shelf.shader(sum(99)));
 		assertNotNull(shelf.shader(sum(2)));
@@ -214,12 +215,13 @@ public class ShelfTest {
 		Shelf shelf = shelf();
 		for (int i = 1; i <= Shelf.SHADERS; ++i) {
 			tick();
-			shelf.putShader(sum(i), new byte[]{(byte) i}, Set.of());
+			shelf.putShader(sum(i), new byte[]{(byte) i});
 		}
 		tick();
 		assertNotNull(shelf.shader(sum(1)));
 		tick();
-		shelf.putShader(sum(99), new byte[]{99}, Set.of());
+		shelf.putShader(sum(99), new byte[]{99});
+		shelf.letShadersGo(Set.of());
 		assertNotNull(shelf.shader(sum(1)));
 		assertNull(shelf.shader(sum(2)));
 	}
@@ -229,10 +231,11 @@ public class ShelfTest {
 		Shelf shelf = shelf();
 		for (int i = 1; i <= Shelf.SHADERS; ++i) {
 			tick();
-			shelf.putShader(sum(i), new byte[]{(byte) i}, Set.of());
+			shelf.putShader(sum(i), new byte[]{(byte) i});
 		}
 		tick();
-		shelf.putShader(sum(99), new byte[]{99}, Set.of(sum(1), sum(2)));
+		shelf.putShader(sum(99), new byte[]{99});
+		shelf.letShadersGo(Set.of(sum(1), sum(2)));
 		assertNotNull(shelf.shader(sum(1)));
 		assertNotNull(shelf.shader(sum(2)));
 		assertNull(shelf.shader(sum(3)));
@@ -246,7 +249,7 @@ public class ShelfTest {
 				sum(255).toUpperCase(), sum(1) + "0"}) {
 			assertNull(bad, shelf.shader(bad));
 			assertThrows(bad, IOException.class,
-					() -> shelf.putShader(bad, new byte[]{1}, Set.of()));
+					() -> shelf.putShader(bad, new byte[]{1}));
 		}
 		assertEquals(List.of(), shelf.hidden());
 	}

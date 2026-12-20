@@ -13,14 +13,14 @@ import java.util.zip.CRC32;
  * tool writes: any name, the same name twice, a link, a wrong
  * checksum, an end that lists other entries than there are.
  */
-final class Zips {
+public final class Zips {
 	/** The type bits of a symbolic link, as Unix tools write them. */
 	static final long LINK = 0120777L << 16;
 
 	private final ByteArrayOutputStream out = new ByteArrayOutputStream();
 	private final List<byte[]> central = new ArrayList<>();
 
-	Zips add(String name, String text) {
+	public Zips add(String name, String text) {
 		return add(name.getBytes(StandardCharsets.UTF_8),
 				text.getBytes(StandardCharsets.UTF_8), 0x800, 0, -1);
 	}
@@ -54,7 +54,7 @@ final class Zips {
 	}
 
 	/** Return the archive, its end listing its entries. */
-	byte[] end() {
+	public byte[] end() {
 		return end(central.size());
 	}
 
