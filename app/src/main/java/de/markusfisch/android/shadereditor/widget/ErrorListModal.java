@@ -179,9 +179,10 @@ public class ErrorListModal extends BottomSheetDialogFragment {
 				lastPicture.setVisibility(host.showsLastPicture()
 						? View.VISIBLE
 						: View.GONE);
-				// Before its start, onStart() shows it.
-				if (dialog != null && !dialog.isShowing() && getLifecycle()
-						.getCurrentState().isAtLeast(Lifecycle.State.STARTED)) {
+				// Before its start, onStart() shows it. Without asking
+				// isShowing(): Android 6 says yes of a hidden dialog.
+				if (dialog != null && getLifecycle().getCurrentState()
+						.isAtLeast(Lifecycle.State.STARTED)) {
 					dialog.show();
 				}
 			}
