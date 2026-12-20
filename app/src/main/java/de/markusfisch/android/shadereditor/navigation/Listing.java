@@ -26,7 +26,9 @@ public record Listing(String title, String subtitle, boolean readOnly,
 		/** A single file's level, whose folder loads the rest. */
 		OPEN_FOLDER,
 		/** Open alone: nothing can be made in a lost folder. */
-		OPEN;
+		OPEN,
+		/** Only the search: nothing can be made, as in Explore. */
+		SEARCH;
 
 		/** The bar of a folder's level. */
 		public static Bar of(boolean file, boolean lost, boolean readOnly) {

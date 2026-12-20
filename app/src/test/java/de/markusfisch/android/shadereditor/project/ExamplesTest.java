@@ -22,6 +22,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.adapter.Samples;
+import de.markusfisch.android.shadereditor.navigation.Explore;
 import de.markusfisch.android.shadereditor.navigation.Readme;
 
 public class ExamplesTest {
@@ -186,8 +187,8 @@ public class ExamplesTest {
 			assertTrue(entry.name(), entry.line() != null);
 			listed.add(entry.name());
 		}
-		assertEquals(List.of("Wallpapers", "Touch & tilt", "First steps",
-				"Patterns", "3D", "Simulations"), listed);
+		// The block on the first level names the same, in the same order.
+		assertEquals(Explore.SUBJECTS, listed);
 		assertEquals("Shared files", sections.get(1).heading());
 		assertEquals(List.of("lib", "textures"), List.of(
 				sections.get(1).entries().get(0).name(),
