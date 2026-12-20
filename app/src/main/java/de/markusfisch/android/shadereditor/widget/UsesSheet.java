@@ -152,6 +152,8 @@ public final class UsesSheet {
 	@NonNull
 	private String notes = "";
 	@Nullable
+	private BuiltTrees.Definition common;
+	@Nullable
 	private String renameNote;
 	// Whether the sheet opens renaming and has not listed the uses since:
 	// it closes as renaming is left. Or it opens as it was, if not null.
@@ -369,6 +371,11 @@ public final class UsesSheet {
 		if (content.unread() > 0) {
 			notes.add(res.getQuantityString(R.plurals.uses_unread,
 					content.unread(), content.unread()));
+		}
+		common = sameDeclaration(content);
+		if (common != null) {
+			notes.add(meaning(context, common, new WordPlaces.Place(
+					content.shown(), 0, -1, -1, "", false), "", null));
 		}
 		if (content.meanings() != null && content.meanings().isEmpty() &&
 				places > 0) {
@@ -650,7 +657,8 @@ public final class UsesSheet {
 	@Nullable
 	static String meaning(@NonNull Context context,
 			@Nullable BuiltTrees.Definition definition,
-			@NonNull WordPlaces.Place place, @NonNull String word) {
+			@NonNull WordPlaces.Place place, @NonNull String word,
+			@Nullable BuiltTrees.Definition common) {
 		if (definition == null) {
 			return null;
 		}
@@ -673,6 +681,9 @@ public final class UsesSheet {
 		}
 		BuiltTrees.Place at = places.get(0);
 		String file = Objects.toString(at.file(), "");
+		if (definition.equals(common) && !isHere(at, place)) {
+			return null;
+		}
 		String said = places.size() > 1
 				? context.getResources().getQuantityString(
 				R.plurals.uses_declared_places, places.size(),
@@ -680,13 +691,45 @@ public final class UsesSheet {
 				: !file.equals(place.file())
 				? context.getString(R.string.uses_declared_in, at.line() + 1,
 				file)
-				: at.line() != place.line() || at.start() != place.column()
+				: !isHere(at, place)
 				? context.getString(R.string.uses_declared_line, at.line() + 1)
 				: context.getString(R.string.uses_declared_here);
 		return guess ? context.getString(R.string.uses_guess, said)
 				: definition.orLanguage()
 				? context.getString(R.string.uses_or_built_in, said)
 				: said;
+	}
+
+	private static boolean isHere(@NonNull BuiltTrees.Place at,
+			@NonNull WordPlaces.Place place) {
+		return Objects.toString(at.file(), "").equals(place.file()) &&
+				at.line() == place.line() && at.start() == place.column();
+	}
+
+	// The one declaration that all rows certain of one mean, if two of
+	// them are elsewhere: the notes say it for them. Others say their own.
+	@Nullable
+	static BuiltTrees.Definition sameDeclaration(@NonNull Content content) {
+		if (content.meanings() == null) {
+			return null;
+		}
+		BuiltTrees.Definition found = null;
+		int elsewhere = 0;
+		for (Group group : content.groups()) {
+			for (WordPlaces.Place place : group.places()) {
+				BuiltTrees.Definition d = content.meanings().get(place);
+				if (d == null || d.why() != null || d.guess() ||
+						d.orLanguage() || d.places().size() != 1) {
+					continue;
+				}
+				if (found != null && !d.equals(found)) {
+					return null;
+				}
+				found = d;
+				elsewhere += isHere(d.places().get(0), place) ? 0 : 1;
+			}
+		}
+		return elsewhere > 1 ? found : null;
 	}
 
 	/**
@@ -914,7 +957,7 @@ public final class UsesSheet {
 			String word = left ? group.name() : content.word();
 			String meaning = content.meanings() == null ? null
 					: meaning(context, content.meanings().get(place), place,
-					word);
+					word, common);
 			TextView means = view.findViewById(R.id.use_meaning);
 			means.setText(meaning);
 			means.setVisibility(meaning != null ? View.VISIBLE : View.GONE);

@@ -136,6 +136,9 @@ public class CodeView extends View {
 		/** Whether it may be declared in the text: F12, a click with Ctrl. */
 		boolean definable();
 
+		/** Whether the caret rests on its declaration: Definition is Uses. */
+		boolean onDeclaration();
+
 		/** Whether its uses can be listed, and renamed there. */
 		boolean listsUses();
 

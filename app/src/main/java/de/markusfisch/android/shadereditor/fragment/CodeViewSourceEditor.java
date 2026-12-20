@@ -1171,6 +1171,12 @@ final class CodeViewSourceEditor implements SourceEditor {
 		}
 
 		@Override
+		public boolean onDeclaration() {
+			String word = name();
+			return word != null && docs.onDeclaration(word);
+		}
+
+		@Override
 		public boolean listsUses() {
 			String word = name();
 			return word != null && docs.listsUses(word);

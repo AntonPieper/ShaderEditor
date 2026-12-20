@@ -594,11 +594,29 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 			return first == null ? null : new NameView.Name(word, form,
 					spoken, open, null, 0, null, null);
 		}
+		boolean own = onDeclaration(declared, host.offset());
 		return new NameView.Name(word, form, spoken, open,
-				context.getString(R.string.definition),
+				context.getString(own ? R.string.uses : R.string.definition),
 				R.drawable.ic_arrow_forward,
-				context.getString(R.string.a11y_definition_of, word),
+				context.getString(own ? R.string.a11y_uses_of
+						: R.string.a11y_definition_of, word),
 				() -> host.definition(word, host.offset()));
+	}
+
+	// Whether the caret is in the name of the one declaration of this file,
+	// where Definition lists the uses. A macro or several keep Definition.
+	static boolean onDeclaration(@NonNull List<Knowledge.Symbol> declared,
+			int offset) {
+		Knowledge.Symbol symbol = declared.size() == 1 ? declared.get(0)
+				: null;
+		return symbol != null && symbol.file() == null &&
+				symbol.kind() != Knowledge.Kind.MACRO &&
+				symbol.kind() != Knowledge.Kind.FIELD &&
+				offset >= symbol.start() && offset <= symbol.end();
+	}
+
+	boolean onDeclaration(@NonNull String word) {
+		return onDeclaration(declared(word), host.offset());
 	}
 
 	@NonNull
