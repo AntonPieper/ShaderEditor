@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.hardware.AbstractListener;
 import de.markusfisch.android.shadereditor.hardware.SensorRegistry;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 
@@ -29,6 +30,8 @@ final class UniformSources {
 	private CameraSource.Binding cameraBinding;
 	@Nullable
 	private volatile Runnable onChange;
+	// The motion sensors, which rest with the picture.
+	private final ArrayList<AbstractListener> motion = new ArrayList<>();
 	private int deviceRotation;
 	private int renderWidth;
 	private int renderHeight;
@@ -103,6 +106,28 @@ final class UniformSources {
 		this.onChange = onChange;
 	}
 
+	// A source of motion tells its listener, which then rests and wakes
+	// with the host.
+	void motion(@NonNull AbstractListener listener) {
+		motion.add(listener);
+	}
+
+	// GL thread. The host draws only on demand to save power: no motion
+	// sensor is registered, and the values stay the last ones.
+	void rest() {
+		for (int i = 0, size = motion.size(); i < size; ++i) {
+			motion.get(i).unregister();
+		}
+	}
+
+	// GL thread. The host goes on: the sensors are registered again, and
+	// the first frame has the last values until the first reading comes.
+	void wake() {
+		for (int i = 0, size = motion.size(); i < size; ++i) {
+			motion.get(i).resume();
+		}
+	}
+
 	// Any thread. A running source has a new value for the next frame,
 	// which comes for it where the picture rests.
 	void changed() {
@@ -171,6 +196,7 @@ final class UniformSources {
 			running.get(i).stop();
 		}
 		running.clear();
+		motion.clear();
 		byKey.clear();
 		warnings.clear();
 		warned = false;

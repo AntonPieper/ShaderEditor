@@ -102,8 +102,15 @@ public class SensorSourcesTest {
 			return true;
 		}
 
+		final List<Integer> unregistrations = new ArrayList<>();
+
 		@Override
 		public void unregister(@NonNull SensorEventListener listener) {
+			listeners.forEach((type, registered) -> {
+				if (registered == listener) {
+					unregistrations.add(type);
+				}
+			});
 		}
 
 		final List<ScreenTurn> watching = new ArrayList<>();
@@ -164,6 +171,36 @@ public class SensorSourcesTest {
 		var bare = new Device(ACCELEROMETER);
 		bare.link("gravity");
 		assertEquals(20_000, (int) bare.periods.get(ACCELEROMETER));
+	}
+
+	@Test
+	public void aRestUnregistersTheMotionSensorsAndNotTheSlowOnes() {
+		var device = new Device(GRAVITY, LINEAR, MAGNETIC, ROTATION_VECTOR,
+				Sensor.TYPE_GAME_ROTATION_VECTOR, Sensor.TYPE_LIGHT);
+		device.link("gravity", "linear", "magnetic", "light", "rotationMatrix",
+				"gyroscope");
+		device.sources.rest();
+		assertEquals(Set.of(GRAVITY, LINEAR, MAGNETIC, ROTATION_VECTOR,
+				Sensor.TYPE_GAME_ROTATION_VECTOR), new HashSet<>(device.unregistrations));
+		assertEquals(1, device.registrationsOf(Sensor.TYPE_LIGHT));
+		// Resting again unregisters nothing twice that is unregistered.
+		device.sources.rest();
+		device.sources.wake();
+		assertEquals(2, device.registrationsOf(GRAVITY));
+		assertEquals(5_000, (int) device.periods.get(GRAVITY));
+		assertEquals(20_000, (int) device.periods.get(MAGNETIC));
+		assertEquals(1, device.registrationsOf(Sensor.TYPE_LIGHT));
+	}
+
+	@Test
+	public void restingWithNoMotionSensorAndStoppedSourcesIsHarmless() {
+		var device = new Device();
+		device.link("gravity", "linear", "rotationMatrix");
+		device.sources.rest();
+		device.sources.wake();
+		device.sources.stop();
+		device.sources.rest();
+		device.sources.wake();
 	}
 
 	@Test

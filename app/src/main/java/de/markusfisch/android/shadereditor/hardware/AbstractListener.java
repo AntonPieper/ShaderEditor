@@ -15,6 +15,9 @@ public abstract class AbstractListener implements SensorEventListener {
 	private final SensorRegistry sensors;
 
 	private boolean listening = false;
+	// What registered last, for resume().
+	private int type;
+	private int period;
 	// Hears of every reading that publish() finds new.
 	@Nullable
 	private Runnable onChange;
@@ -34,6 +37,15 @@ public abstract class AbstractListener implements SensorEventListener {
 		if (sample.publish(values) && onChange != null) {
 			onChange.run();
 		}
+	}
+
+	// Registers again as before, after unregister(): the next reading is
+	// the first one again. Nothing is registered that never was.
+	public boolean resume() {
+		if (type == 0) {
+			return false;
+		}
+		return register(type, period);
 	}
 
 	public void unregister() {
@@ -61,6 +73,10 @@ public abstract class AbstractListener implements SensorEventListener {
 
 		last = 0;
 		listening = sensors.register(this, type, period);
+		if (listening) {
+			this.type = type;
+			this.period = period;
+		}
 
 		return listening;
 	}
