@@ -33,6 +33,7 @@ final class SensorSources {
 		@Override
 		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
 			listener = new AccelerometerListener(sources.sensors());
+			sources.motion(listener);
 			if (listener.register()) {
 				gravity = new float[3];
 				linear = new float[3];
@@ -67,6 +68,7 @@ final class SensorSources {
 		@Override
 		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
 			listener = new GravityListener(sources.sensors());
+			sources.motion(listener);
 			registered = listener.register();
 			values = registered
 					? new float[3]
@@ -99,6 +101,7 @@ final class SensorSources {
 		@Override
 		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
 			listener = new LinearAccelerationListener(sources.sensors());
+			sources.motion(listener);
 			registered = listener.register();
 			values = registered
 					? new float[3]
@@ -130,6 +133,7 @@ final class SensorSources {
 		@Override
 		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
 			listener = new GyroscopeListener(sources.sensors());
+			sources.motion(listener);
 			values = listener.register() ? new float[3] : null;
 		}
 
@@ -160,6 +164,7 @@ final class SensorSources {
 		@Override
 		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
 			listener = new MagneticFieldListener(sources.sensors());
+			sources.motion(listener);
 			if (listener.register()) {
 				values = new float[3];
 				filtered = new float[3];
@@ -285,6 +290,7 @@ final class SensorSources {
 		@Override
 		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
 			listener = new RotationVectorListener(sources.sensors(), false);
+			sources.motion(listener);
 			values = listener.register() ? new float[3] : null;
 		}
 
@@ -314,6 +320,7 @@ final class SensorSources {
 		@Override
 		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
 			listener = new RotationVectorListener(sources.sensors(), true);
+			sources.motion(listener);
 			registered = listener.register();
 		}
 
