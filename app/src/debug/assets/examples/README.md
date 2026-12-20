@@ -5,7 +5,7 @@ Each example maps one group of inputs to a picture you can check by looking. The
 ## Start here
 - [Shapes](Shapes.frag) Touch the screen; the orbit moves to your finger
 - [Loop](Loop.frag) Rotate to restart; each hand loops at its own rate
-- [Touch](Touch.frag) How to process touch input
+- [Touch](Touch.frag) Put down several fingers; each one gets a ring
 - [Texture](Texture.frag) How to draw textures
 
 ## Wallpapers
@@ -44,7 +44,7 @@ Each example maps one group of inputs to a picture you can check by looking. The
 
 ## Several passes
 - [Game of Life](Game%20of%20Life/) Conway's Game of Life. Touch to spark new life.
-- [Bloom](Bloom/) Only the brightest lamps glow; touch to add one
+- [Bloom](Bloom/) Only the lit lanterns glow; touch to hang one up
 - [Sand](Sand/) Draw to pour sand; tilt the phone and it runs
 - [Smoke](Smoke/) Stir the smoke with a finger; it curls
 - [Coral](Coral/) Touch a bare rock; coral grows over it

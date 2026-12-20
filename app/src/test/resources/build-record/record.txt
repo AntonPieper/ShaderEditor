@@ -2,13 +2,13 @@ examples/Aurora/main.frag 400bbdd96348604e
 examples/Back camera.frag 3d3e6f69da6855b6
 examples/Battery.frag 192991c3580aff7a
 examples/Blobs.frag 46b6a9e482877ed6
-examples/Bloom/main.frag c31779833c699817
+examples/Bloom/main.frag f6134324f23629eb
 examples/Campfire/main.frag 87aea1cad644d81d
 examples/Clock.frag cb308625fcbebd08
 examples/Compass.frag 87d4d77a35993707
 examples/Contours.frag 4128b4f9d3366291
 examples/Coral/main.frag 06580f2b4b17c126
-examples/Electric Fade.frag e771612fa088a396
+examples/Electric Fade.frag 1b67b0d30f561a3c
 examples/GLES 3.frag e16b8c50d8b50eba
 examples/Game of Life/main.frag 2eddeb58a68301df
 examples/Glyphs/main.frag 5d65224585ef06ad
@@ -34,16 +34,18 @@ examples/Sound.frag 6bbf664611dbb808
 examples/Swirl.frag bbe2636533c047a4
 examples/Texture.frag 6a8a89b1617ee122
 examples/Tilt.frag 2edf08bc9e59664f
-examples/Touch.frag 7d32aaf3a936af86
+examples/Touch.frag 8729619643b28d27
 examples/Trails.frag fee3cd85d9ee7e87
 raw/default_shader.glsl@project 81a15a22e7b0ea09
 raw/default_shader.glsl@database 046b6b48cb481077
 examples/Aurora/curtains.frag 9ced4c7ad11aa634
 examples/Aurora/scene.frag ffea24a5cacb7698
 examples/Aurora/shore.glsl 4dbe9ec43f1f9075
-examples/Bloom/blur.frag f0e52d6ad421a0b1
+examples/Bloom/blur-x.frag f1a4cc28f36a64e8
+examples/Bloom/blur-y.frag 200a13c65f1644db
+examples/Bloom/blur.glsl 4dbe9ec43f1f9075
 examples/Bloom/bright.frag 1412052f78932d11
-examples/Bloom/scene.frag 4dbe9ec43f1f9075
+examples/Bloom/scene.frag 9ced4c7ad11aa634
 examples/Campfire/camp.frag 9ced4c7ad11aa634
 examples/Campfire/fire.frag beaa028784d3391d
 examples/Campfire/first.frag 9ced4c7ad11aa634

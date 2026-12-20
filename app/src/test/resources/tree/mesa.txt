@@ -11,13 +11,15 @@ case examples/Battery.frag#0 3d24f00da7fb520a d135be12f95374dc agrees
 rename agrees
 case examples/Blobs.frag#0 5a7bec477be6677d 48a58b2d4ae73f59 agrees
 rename agrees
-case examples/Bloom/main.frag#0 d368f65663813966 e1cb26f6936aa77e agrees
+case examples/Bloom/main.frag#0 01b8ad75a43228cd 913d9615f5c92865 agrees
 rename agrees
-case examples/Bloom/main.frag#1 38dff9e18b697c06 81cb9eae012c843f agrees
+case examples/Bloom/main.frag#1 d879b5c16d7f2915 eac501fc9d9f8f29 agrees
 rename agrees
-case examples/Bloom/main.frag#2 75955dddf8797866 0510473511c8d6ea agrees
+case examples/Bloom/main.frag#2 ac074d7cc7a20c3b ad936bffceae6b48 agrees
 rename agrees
-case examples/Bloom/main.frag#3 609969312240d941 9d7c7d6ced83370c agrees
+case examples/Bloom/main.frag#3 170b5e9dc57cf9b3 f86b769daa00e0f5 agrees
+rename agrees
+case examples/Bloom/main.frag#4 13a9ae013bc0f201 3f91dd1ee7c34502 agrees
 rename agrees
 case examples/Campfire/main.frag#0 7cffa51ce66fa727 6af44abacd58761a agrees
 rename agrees
@@ -51,7 +53,7 @@ case examples/Coral/main.frag#7 10be080e5aaeb008 bd7a90cdd1b2f0e9 agrees
 rename agrees
 case examples/Coral/main.frag#8 8a49093f23f18d87 f842d061bbac552d agrees
 rename agrees
-case examples/Electric_Fade.frag#0 19b2b5bffd056cda ef48fa523c6eb7b8 agrees
+case examples/Electric_Fade.frag#0 8b56f87b02230cb6 e0dcba54b84b7630 agrees
 rename agrees
 case examples/GLES_3.frag#0 885e087f1324037d c1a3a6459adca224 agrees
 rename agrees
@@ -173,7 +175,7 @@ case examples/Texture.frag#0 a1dbbc83b31657b2 d940c756fa200bf8 agrees
 rename agrees
 case examples/Tilt.frag#0 2845ea82f8e8c709 ca0d328fbdaea384 agrees
 rename agrees
-case examples/Touch.frag#0 a9d341e3e50333f2 5ed93a7abf41e369 agrees
+case examples/Touch.frag#0 9fdc23c6ec431b96 17d50b5be75a8429 agrees
 rename agrees
 case examples/Trails.frag#0 c28aa65ce4941281 c5784b280467f057 agrees
 rename agrees
