@@ -169,6 +169,7 @@
 				android:text="@string/passes_add_pass"
 				android:textColor="?attr/colorOnSecondaryContainer"
 				android:visibility="gone" />
+
 			<!-- Only while values leave 0 to 1, or while it is on. -->
 			<com.google.android.material.chip.Chip
 				android:id="@+id/pass_fit"

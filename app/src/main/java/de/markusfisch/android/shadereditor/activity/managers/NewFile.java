@@ -206,6 +206,15 @@ final class NewFile {
 			if (waiting) {
 				asking.dismiss();
 			}
+			if (pass != null && holds.projects().isLibrary(at)) {
+				// Asked before it is shown, so its first run has them.
+				holds.projects().copyLooks(pass, path, problem -> {
+					if (problem != null) {
+						failed(null, context.getString(
+								R.string.library_not_kept, problem));
+					}
+				});
+			}
 			made(new Made(at, path, kind == NewSheet.Kind.FOLDER, false));
 		});
 	}

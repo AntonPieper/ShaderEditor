@@ -180,6 +180,7 @@
 		android:layout_height="wrap_content"
 		android:layout_marginHorizontal="4dp"
 		app:chipSpacingVertical="0dp">
+
 		<Button
 			android:id="@+id/passes_add_input"
 			style="@style/Widget.ShaderEditor.Button.TextButton"
@@ -189,6 +190,7 @@
 			android:text="@string/passes_add_input"
 			android:textColor="?attr/colorOnSurfaceVariant"
 			android:visibility="gone" />
+
 		<Button
 			android:id="@+id/passes_add_pass"
 			style="@style/Widget.ShaderEditor.Button.TextButton"
