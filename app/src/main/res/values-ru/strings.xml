@@ -151,7 +151,7 @@
 	<string name="positions_of_touches">Позиции касаний в пикселях</string>
 	<string name="linear_acceleration_vector">Linear acceleration in m/s^2</string>
 	<string name="gravity_vector">Gravity vector in m/s^2</string>
-	<string name="gyroscope">Rate of rotation in rad/s around the device\'s x, y, and z axis integrated over time</string>
+	<string name="gyroscope">Вектор (1, 1, 1), повёрнутый так же, как устройство с момента запуска шейдера</string>
 	<string name="last_notification_time">Time since the last notification. Is NaN if no notifications have happened yet.</string>
 	<string name="device_orientation">Azimuth (-π to π), pitch (-π to π) and roll (-π/2 to π/2) of the device</string>
 	<string name="device_inclination">Geomagnetic inclination angle of the device in radians</string>

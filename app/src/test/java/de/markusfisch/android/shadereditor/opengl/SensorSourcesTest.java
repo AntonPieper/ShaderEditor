@@ -145,14 +145,17 @@ public class SensorSourcesTest {
 	@Test
 	public void motionComesEvery5msAndWhatIsSmoothedPerReadingEvery20() {
 		var device = new Device(ACCELEROMETER, GRAVITY, LINEAR, MAGNETIC,
-				Sensor.TYPE_GYROSCOPE, Sensor.TYPE_GAME_ROTATION_VECTOR,
+				Sensor.TYPE_GAME_ROTATION_VECTOR,
 				Sensor.TYPE_LIGHT, Sensor.TYPE_PRESSURE, Sensor.TYPE_PROXIMITY);
 		device.link("gravity", "linear", "gyroscope", "rotationVector", "magnetic",
 				"light", "pressure", "proximity");
 		assertEquals(5_000, (int) device.periods.get(GRAVITY));
 		assertEquals(5_000, (int) device.periods.get(LINEAR));
-		assertEquals(5_000, (int) device.periods.get(Sensor.TYPE_GYROSCOPE));
 		assertEquals(5_000, (int) device.periods.get(Sensor.TYPE_GAME_ROTATION_VECTOR));
+		// Without a game vector the gyroscope's own rate is added up.
+		var bareGyroscope = new Device(Sensor.TYPE_GYROSCOPE);
+		bareGyroscope.link("gyroscope");
+		assertEquals(5_000, (int) bareGyroscope.periods.get(Sensor.TYPE_GYROSCOPE));
 		assertEquals(20_000, (int) device.periods.get(MAGNETIC));
 		for (int slow : new int[]{Sensor.TYPE_LIGHT, Sensor.TYPE_PRESSURE,
 				Sensor.TYPE_PROXIMITY}) {
@@ -409,7 +412,7 @@ public class SensorSourcesTest {
 	@Test
 	public void sampleIsCapturedOnlyByUpdate() {
 		var device = new Device(GRAVITY, LINEAR, MAGNETIC,
-				Sensor.TYPE_GYROSCOPE, Sensor.TYPE_GAME_ROTATION_VECTOR,
+				Sensor.TYPE_GYROSCOPE, ROTATION_VECTOR,
 				Sensor.TYPE_LIGHT, Sensor.TYPE_PRESSURE, Sensor.TYPE_PROXIMITY);
 		device.link("gravity", "linear", "magnetic", "gyroscope", "rotationVector",
 				"light", "pressure", "proximity");
