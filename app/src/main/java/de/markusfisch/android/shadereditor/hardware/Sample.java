@@ -10,8 +10,14 @@ public final class Sample {
 		values = new float[size];
 	}
 
-	public synchronized void publish(@NonNull float[] source) {
-		System.arraycopy(source, 0, values, 0, values.length);
+	// Returns whether the reading is another than the one before.
+	public synchronized boolean publish(@NonNull float[] source) {
+		boolean changed = false;
+		for (int i = 0; i < values.length; ++i) {
+			changed |= source[i] != values[i];
+			values[i] = source[i];
+		}
+		return changed;
 	}
 
 	public synchronized void read(@NonNull float[] target) {

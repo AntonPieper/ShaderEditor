@@ -42,6 +42,9 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	public interface Listener {
 		void onFramesPerSecond(int fps);
 
+		// Instead of a rate, where the picture rests between changes.
+		void onDrawnOnChange();
+
 		void onInfoLog(@NonNull List<ProjectDiagnostic> infoLog);
 
 		// Nothing runs, so nothing reports: what was reported is gone,
@@ -459,6 +462,15 @@ public class ShaderViewManager implements PassesSheet.Engine,
 				DrawingListener told = drawing;
 				if (told != null) {
 					told.onDrawing(fps > 0);
+				}
+			}
+
+			@Override
+			public void onDrawnOnChange() {
+				listener.onDrawnOnChange();
+				DrawingListener told = drawing;
+				if (told != null) {
+					told.onDrawing(true);
 				}
 			}
 

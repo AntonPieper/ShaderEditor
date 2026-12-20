@@ -4,9 +4,11 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import de.markusfisch.android.shadereditor.project.HostDirective.Frame;
 import de.markusfisch.android.shadereditor.project.HostDirective.Mipmap;
@@ -36,6 +38,10 @@ final class PlanPass {
 	@NonNull
 	final List<ProjectDiagnostic> warnings;
 	final float fTimeMax;
+	// When what it reads changes, the pictures of other passes' frames not
+	// counted.
+	@NonNull
+	final Set<Change> changes;
 	@NonNull
 	private final GlDevice device;
 	@NonNull
@@ -62,6 +68,27 @@ final class PlanPass {
 		this.warnings = warnings;
 		this.source = source;
 		fTimeMax = source.fTimeMax();
+		changes = changes(uniforms, bindings, source.code());
+	}
+
+	@NonNull
+	private static Set<Change> changes(
+			@NonNull Map<String, GlUniform> uniforms,
+			@NonNull PlanBindings bindings,
+			@NonNull String code) {
+		var changes = EnumSet.of(Change.BUILD);
+		for (var builtin : UniformTable.BUILTINS) {
+			var uniform = uniforms.get(builtin.getName());
+			if (uniform != null && builtin.fits(uniform)) {
+				changes.add(builtin.change(code));
+			}
+		}
+		for (var binding : bindings.passes) {
+			if (binding.frame() == Frame.PREVIOUS) {
+				changes.add(Change.ALWAYS);
+			}
+		}
+		return changes;
 	}
 
 	// GL thread. Returns null and adds why when it does not link. textureFix

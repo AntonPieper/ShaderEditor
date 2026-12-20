@@ -12,6 +12,8 @@ package de.markusfisch.android.shadereditor.opengl;
 //   no sample holds the stopped time, the build's time or the pace
 //   before, and tell nothing before 200 ms of frames are in: neither one
 //   quick frame nor the first slow ones of a new picture are its rate;
+// - a picture that rests: ON_CHANGE, once, also while paused: how often
+//   something changed is no rate;
 // - nothing drawing: 0, when a rate was told since the last start.
 // After a new start, the first rate is told even when it is the one told
 // before: a host clears what it shows when the shader changes (the
@@ -19,6 +21,7 @@ package de.markusfisch.android.shadereditor.opengl;
 // Each call returns the rate to tell, or NOTHING.
 final class FrameRateReport {
 	static final int NOTHING = -1;
+	static final int ON_CHANGE = -2;
 
 	private static final float NS_PER_SECOND = 1000000000f;
 	private static final long TELL_EVERY_NS = 200000000L;
@@ -73,6 +76,11 @@ final class FrameRateReport {
 	// Any frame while paused: rate is Q.
 	int paused(float rate) {
 		return tell(Math.round(rate));
+	}
+
+	// Any frame of a picture that rests.
+	int rests() {
+		return tell(ON_CHANGE);
 	}
 
 	// Nothing draws.

@@ -81,6 +81,8 @@ public class ShaderView extends GLSurfaceView {
 	// and what the file that runs says.
 	private int frameRateLimit;
 	private int fileLimit;
+	// Whether frames come only when one is due (ShaderEngine.Pacer).
+	private boolean rests;
 	// When the next frame of the limit is due.
 	private long due;
 	private boolean resumed = true;
@@ -88,12 +90,22 @@ public class ShaderView extends GLSurfaceView {
 	// never in a window.
 	private boolean attached = true;
 	private boolean pacing;
+	// Not post(): the wallpaper's view is never in a window.
+	private final Handler main = new Handler(Looper.getMainLooper());
+	private final Runnable frameDue = this::drawOnChange;
 	// Asks for the next frame on the first display frame after a frame
-	// of the limit is over: the GL thread draws only then.
+	// of the limit is over: the GL thread draws only then. A picture that
+	// rests goes on when the next frame is due.
 	private final Choreographer.FrameCallback pace = frameTimeNanos -> {
 		if (pacing) {
 			requestRender();
-			schedulePace(frameTimeNanos);
+			due = Pace.next(due, frameTimeNanos,
+					limit(frameRateLimit, fileLimit));
+			if (rests) {
+				pacing = false;
+			} else {
+				schedulePace();
+			}
 		}
 	};
 
@@ -135,20 +147,57 @@ public class ShaderView extends GLSurfaceView {
 	// surface: Surface.setFrameRate() slows the whole display, so all that
 	// is over the picture too, also while it is touched. Main thread.
 	public void setFrameRateLimit(int limit) {
-		setLimits(Math.max(0, limit), fileLimit);
+		setPace(Math.max(0, limit), fileLimit, rests);
 	}
 
-	private void setLimits(int user, int file) {
+	private void setPace(int user, int file, boolean rests) {
 		int before = limit(frameRateLimit, fileLimit);
 		frameRateLimit = user;
 		fileLimit = file;
+		this.rests = rests;
 		if (limit(user, file) != before) {
 			// The rate it tells was of the limit before.
 			engine.paceChanged();
 			// Paced again from now: the frame that waits may be far away.
 			stopPacing();
+			due = System.nanoTime();
+			// The frame that waited may have been for a change.
+			drawOnChange();
 		}
 		applyRenderMode();
+	}
+
+	// Main thread. Draws what rests, when the limit allows; also while the
+	// host asks for no frames by itself, as a wallpaper on a low battery:
+	// what rests costs next to nothing, and a clock must not be wrong.
+	private void drawOnChange() {
+		if (!rests || !isPlaying()) {
+			return;
+		}
+		if (limit(frameRateLimit, fileLimit) == 0) {
+			requestRender();
+		} else if (!pacing) {
+			pacing = true;
+			schedulePace();
+		}
+	}
+
+	// Main thread. One that is not over waits in place of the one before.
+	private void drawAt(long at) {
+		long wait = at - System.nanoTime();
+		if (wait <= 0) {
+			drawOnChange();
+			return;
+		}
+		main.removeCallbacks(frameDue);
+		if (rests && isPlaying() && at != Long.MAX_VALUE) {
+			// Not before: the second must have turned.
+			main.postDelayed(frameDue, (wait + 999999L) / 1000000L);
+		}
+	}
+
+	private boolean isPlaying() {
+		return !paused && resumed && attached;
 	}
 
 	/** Return the lower of two limits, of which 0 is none. */
@@ -256,16 +305,23 @@ public class ShaderView extends GLSurfaceView {
 
 	private void applyRenderMode() {
 		int limit = limit(frameRateLimit, fileLimit);
-		super.setRenderMode(renderMode(paused, limit, requestedRenderMode));
-		boolean pace = paces(paused, limit, requestedRenderMode, resumed,
-				attached);
+		super.setRenderMode(renderMode(paused, limit, requestedRenderMode,
+				rests));
+		if (rests && isPlaying()) {
+			return;
+		}
+		// Play and a return draw a frame, which says when the next is due.
+		main.removeCallbacks(frameDue);
+		boolean pace = !rests && paces(paused, limit, requestedRenderMode,
+				resumed, attached);
 		if (!pace) {
 			stopPacing();
 		} else if (!pacing) {
 			pacing = true;
 			requestRender();
-			due = System.nanoTime();
-			schedulePace(due);
+			long now = System.nanoTime();
+			due = Pace.next(now, now, limit);
+			schedulePace();
 		}
 	}
 
@@ -276,8 +332,9 @@ public class ShaderView extends GLSurfaceView {
 		}
 	}
 
-	static int renderMode(boolean paused, int limit, int requested) {
-		return paused || paced(paused, limit, requested)
+	static int renderMode(boolean paused, int limit, int requested,
+			boolean rests) {
+		return paused || rests || paced(paused, limit, requested)
 				? GLSurfaceView.RENDERMODE_WHEN_DIRTY
 				: requested;
 	}
@@ -295,8 +352,7 @@ public class ShaderView extends GLSurfaceView {
 	// Timed from the display frame, not from when its callback ran, so a
 	// late callback does not make the next frame late; 4 ms, a quarter of
 	// a 60 Hz frame, early, as display frames do not come exactly evenly.
-	private void schedulePace(long frameTimeNanos) {
-		due = Pace.next(due, frameTimeNanos, limit(frameRateLimit, fileLimit));
+	private void schedulePace() {
 		Choreographer.getInstance().postFrameCallbackDelayed(pace, Math.max(0,
 				(due - 4000000L - System.nanoTime()) / 1000000L));
 	}
@@ -368,10 +424,17 @@ public class ShaderView extends GLSurfaceView {
 	private void init(Context context, int renderMode) {
 		engine = new ShaderEngine(new ContextEngineHost(context));
 		engine.setRenderRequester(this::requestRender);
-		// Not post(): the wallpaper's view is never in a window.
-		var main = new Handler(Looper.getMainLooper());
-		engine.setPaceListener(fps -> main.post(
-				() -> setLimits(frameRateLimit, fps)));
+		engine.setPacer(new ShaderEngine.Pacer() {
+			@Override
+			public void onPace(int fps, boolean rests) {
+				main.post(() -> setPace(frameRateLimit, fps, rests));
+			}
+
+			@Override
+			public void onFrameDue(long at) {
+				main.post(() -> drawAt(at));
+			}
+		});
 		engine.setCompileHint(new MissingSemicolonHint());
 
 		// On some devices it's important to setEGLContextClientVersion()

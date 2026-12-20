@@ -164,7 +164,7 @@ This document captures how the app is structured today so you can change it conf
 - Shared state flows through the `ShaderManager`/`ShaderListManager`/`ShaderViewManager` triad. If you add new shader metadata, update all of them plus the DAO and UI surfaces.
 - Rendering code runs on GL threads; do not touch UI widgets from inside `ShaderEngine`. Use `queueEvent()` or the provided listener callbacks to hand results back to the main thread.
 - Keep database interactions inside DAOs; they already open/close databases in `try-with-resources`. Long-running reads are dispatched to single-thread executors + main-thread handlers (follow the patterns in `ShaderListManager` and `UniformSampler2dPageFragment`).
-- When adding uniforms or sensors, add one entry to `UniformTable.BUILTINS` (name, type, description string, writer; a `UniformSource` when new hardware is involved). `PresetUniformAdapter` and editor completion read the same table.
+- When adding uniforms or sensors, add one entry to `UniformTable.BUILTINS` (name, type, description string, writer, and with `on(Change…)` when its value changes: without it, a picture that reads it is drawn in every frame; a `UniformSource` when new hardware is involved). `PresetUniformAdapter` and editor completion read the same table.
 - Build/res dependencies:
   - Material components for dialogs, tabs, snackbars.
   - `androidx.preference` for settings.

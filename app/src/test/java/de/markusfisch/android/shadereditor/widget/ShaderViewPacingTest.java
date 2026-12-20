@@ -38,9 +38,11 @@ public class ShaderViewPacingTest {
 
 	@Test
 	public void theRenderModeFollowsTheLimitAndPause() {
-		assertEquals(ON_DEMAND, ShaderView.renderMode(false, 15, ALWAYS));
-		assertEquals(ON_DEMAND, ShaderView.renderMode(true, 0, ALWAYS));
-		assertEquals(ALWAYS, ShaderView.renderMode(false, 0, ALWAYS));
-		assertEquals(ON_DEMAND, ShaderView.renderMode(false, 0, ON_DEMAND));
+		assertEquals(ON_DEMAND, ShaderView.renderMode(false, 15, ALWAYS, false));
+		assertEquals(ON_DEMAND, ShaderView.renderMode(true, 0, ALWAYS, false));
+		assertEquals(ALWAYS, ShaderView.renderMode(false, 0, ALWAYS, false));
+		assertEquals(ON_DEMAND, ShaderView.renderMode(false, 0, ON_DEMAND, false));
+		// A picture that rests.
+		assertEquals(ON_DEMAND, ShaderView.renderMode(false, 0, ALWAYS, true));
 	}
 }

@@ -34,7 +34,6 @@ import de.markusfisch.android.shadereditor.opengl.SystemSources.MediaVolume;
 import de.markusfisch.android.shadereditor.opengl.SystemSources.Microphone;
 import de.markusfisch.android.shadereditor.opengl.SystemSources.NightMode;
 import de.markusfisch.android.shadereditor.opengl.SystemSources.Notifications;
-import de.markusfisch.android.shadereditor.opengl.SystemSources.PowerConnected;
 import de.markusfisch.android.shadereditor.project.Builtins;
 import de.markusfisch.android.shadereditor.project.HostDirective.TextureKind;
 
@@ -49,7 +48,8 @@ public final class UniformTable {
 			uniform("runtime", FLOAT, R.string.rendered_runtime,
 					(in, out) -> out.setFloat(in.runtime)),
 			uniform("second", INT, R.string.int_seconds_since_load,
-					(in, out) -> out.setInt((int) in.time)),
+					(in, out) -> out.setInt((int) in.time))
+					.on(Change.PICTURE_SECOND),
 			uniform("subsecond", FLOAT, R.string.fractional_part_of_seconds_since_load,
 					(in, out) -> out.setFloat(in.time - (int) in.time)),
 			uniform("frame", INT, R.string.frame_number,
@@ -61,13 +61,17 @@ public final class UniformTable {
 			uniform("ftime", FLOAT, R.string.time_in_cycle,
 					(in, out) -> out.setFloat((in.time % in.fTimeMax) / in.fTimeMax * 2f - 1f)),
 			uniform("resolution", VEC2, R.string.resolution_in_pixels,
-					(in, out) -> out.setVec2(in.width, in.height)),
+					(in, out) -> out.setVec2(in.width, in.height))
+					.on(Change.BUILD),
 			uniform("touch", VEC2, R.string.touch_position_in_pixels,
-					(in, out) -> out.setVec2(in.touchX, in.touchY)),
+					(in, out) -> out.setVec2(in.touchX, in.touchY))
+					.on(Change.TOUCH),
 			uniform("touchStart", VEC2, R.string.touch_start_position_in_pixels,
-					(in, out) -> out.setVec2(in.touchStartX, in.touchStartY)),
+					(in, out) -> out.setVec2(in.touchStartX, in.touchStartY))
+					.on(Change.TOUCH),
 			uniform("mouse", VEC2, R.string.normalized_touch_position,
 					(in, out) -> out.setVec2(in.mouseX, in.mouseY))
+					.on(Change.TOUCH)
 					// As ShaderToy has it: where the touch is, in pixels,
 					// and where it began; z is negative once it ended,
 					// and w is positive only in the frame it began in.
@@ -76,17 +80,21 @@ public final class UniformTable {
 							(in.pointerCount > 0 ? 1 : -1) * in.touchStartX,
 							(in.touchBegan ? 1 : -1) * in.touchStartY)),
 			uniform("pointerCount", INT, R.string.number_of_touches,
-					(in, out) -> out.setInt(in.pointerCount)),
+					(in, out) -> out.setInt(in.pointerCount))
+					.on(Change.TOUCH),
 			array("pointers", VEC3, FrameInputs.MAX_POINTERS, R.string.positions_of_touches,
 					(in, out) -> {
 						if (in.pointerCount > 0) {
 							out.setVec3Array(in.pointers, in.pointerCount);
 						}
-					}),
+					})
+					.on(Change.TOUCH),
 			uniform("offset", VEC2, R.string.wallpaper_offset,
-					(in, out) -> out.setVec2(in.offsetX, in.offsetY)),
+					(in, out) -> out.setVec2(in.offsetX, in.offsetY))
+					.on(Change.OFFSET),
 			uniform("startRandom", FLOAT, R.string.start_random,
-					(in, out) -> out.setFloat(in.startRandom)),
+					(in, out) -> out.setFloat(in.startRandom))
+					.on(Change.BUILD),
 			uniform("gravity", VEC3, R.string.gravity_vector, Gravity.KEY,
 					(gravity, out) -> setVec3(out, gravity.values)),
 			uniform("linear", VEC3, R.string.linear_acceleration_vector, Linear.KEY,
@@ -100,19 +108,22 @@ public final class UniformTable {
 						if (light.registered) {
 							out.setFloat(light.ambient);
 						}
-					}),
+					})
+					.on(Change.TOLD),
 			uniform("pressure", FLOAT, R.string.pressure, Pressure.KEY,
 					(pressure, out) -> {
 						if (pressure.registered) {
 							out.setFloat(pressure.pressure);
 						}
-					}),
+					})
+					.on(Change.TOLD),
 			uniform("proximity", FLOAT, R.string.proximity, Proximity.KEY,
 					(proximity, out) -> {
 						if (proximity.registered) {
 							out.setFloat(proximity.centimeters);
 						}
-					}),
+					})
+					.on(Change.TOLD),
 			uniform("rotationVector", VEC3, R.string.device_rotation_vector,
 					RotationVector.KEY,
 					(vector, out) -> setVec3(out, vector.values)),
@@ -142,23 +153,31 @@ public final class UniformTable {
 						}
 					}),
 			uniform("nightMode", INT, R.string.night_mode, NightMode.KEY,
-					(nightMode, out) -> out.setInt(nightMode.night ? 1 : 0)),
+					(nightMode, out) -> out.setInt(nightMode.night ? 1 : 0))
+					.on(Change.TOLD),
 			uniform("notificationCount", INT, R.string.notification_count, Notifications.KEY,
-					(notifications, out) -> out.setInt(notifications.count)),
+					(notifications, out) -> out.setInt(notifications.count))
+					.on(Change.TOLD),
 			uniform("lastNotificationTime", FLOAT, R.string.last_notification_time,
 					Notifications.KEY,
 					(notifications, out) -> out.setFloat(notifications.secondsSinceLast)),
 			uniform("battery", FLOAT, R.string.battery_level, Battery.KEY,
-					(battery, out) -> out.setFloat(battery.level)),
-			uniform("powerConnected", INT, R.string.power_connected, PowerConnected.KEY,
-					(power, out) -> out.setInt(power.connected ? 1 : 0)),
+					(battery, out) -> out.setFloat(battery.level))
+					.on(Change.TOLD),
+			uniform("powerConnected", INT, R.string.power_connected, Battery.KEY,
+					(battery, out) -> out.setInt(battery.connected ? 1 : 0))
+					.on(Change.TOLD),
+			// The last component goes on with its fraction, in every frame.
 			uniform("date", VEC4, R.string.date_time, Clock.KEY,
 					(clock, out) -> out.setVec4(
-							clock.year, clock.month, clock.day, clock.secondOfDay)),
+							clock.year, clock.month, clock.day, clock.secondOfDay))
+					.on(Change.CLOCK_SECOND, "xyzrgbstp"),
 			uniform("daytime", VEC3, R.string.daytime, Clock.KEY,
-					(clock, out) -> out.setVec3(clock.hour, clock.minute, clock.second)),
+					(clock, out) -> out.setVec3(clock.hour, clock.minute, clock.second))
+					.on(Change.CLOCK_SECOND),
 			uniform("mediaVolume", FLOAT, R.string.media_volume_level, MediaVolume.KEY,
-					(volume, out) -> out.setFloat(volume.level)),
+					(volume, out) -> out.setFloat(volume.level))
+					.on(Change.CLOCK_SECOND),
 			uniform("micAmplitude", FLOAT, R.string.microphone_amplitude, Microphone.KEY,
 					(mic, out) -> {
 						if (mic.recording) {

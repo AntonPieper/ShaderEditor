@@ -1,0 +1,44 @@
+package de.markusfisch.android.shadereditor.opengl;
+
+import androidx.annotation.NonNull;
+
+import java.util.Set;
+
+// When the value of a builtin becomes another one, so that a picture
+// that reads only values that stand is not drawn again (SPEC 7).
+enum Change {
+	// By itself, in every frame. What nobody thought about is this.
+	ALWAYS,
+	// When time reaches its next whole second.
+	PICTURE_SECOND,
+	// When the clock on the wall does, or it is looked up then.
+	CLOCK_SECOND,
+	TOUCH,
+	OFFSET,
+	// When its source calls UniformSources.changed().
+	TOLD,
+	// With new targets, a new build or Restart only, which draw anyway.
+	BUILD;
+
+	static final long NEVER = Long.MAX_VALUE;
+
+	// When the frame after the one of now is due, for a picture that reads
+	// these: now is as soon as it can be, NEVER is when something calls for
+	// it. time is that frame's, in seconds, and wall its System
+	// .currentTimeMillis(), asked before its sources updated: asked later
+	// it could be of a second the frame does not show.
+	static long next(@NonNull Set<Change> read, long now, float time,
+			long wall) {
+		if (read.contains(ALWAYS)) {
+			return now;
+		}
+		long next = NEVER;
+		if (read.contains(PICTURE_SECOND)) {
+			next = now + (long) ((1 - (time - Math.floor(time))) * 1e9);
+		}
+		if (read.contains(CLOCK_SECOND)) {
+			next = Math.min(next, now + (1000 - wall % 1000) * 1000000L);
+		}
+		return next;
+	}
+}

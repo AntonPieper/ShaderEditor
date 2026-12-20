@@ -83,9 +83,9 @@ static final List<UniformDef> BUILTINS = List.of(
     uniform("time",       FLOAT, R.string.time_in_seconds,
             (in, out) -> out.set(in.time)),
     uniform("resolution", VEC2,  R.string.resolution_in_pixels,
-            (in, out) -> out.set(in.width, in.height)),
+            (in, out) -> out.set(in.width, in.height)).on(Change.BUILD),
     uniform("battery",    FLOAT, R.string.battery_level, Battery::new,
-            (battery, out) -> out.set(battery.level())),
+            (battery, out) -> out.set(battery.level())).on(Change.TOLD),
     uniform("gravity",    VEC3,  R.string.gravity_vector, Gravity::new,
             (gravity, out) -> out.set(gravity.values())),
     ...
@@ -108,9 +108,11 @@ The engine does the rest, the same way for every uniform:
 2. Start the sources that at least one active uniform of any pass needs; stop the ones no longer needed. Several uniforms share one source (`rotationMatrix`, `orientation`, `inclination`), and it starts once.
 3. Per frame, call `update` once per running source, then run each active entry's writer against its location, per pass.
 
+An entry also says when its value changes (`Change`), so that a picture that reads only values that stand is not drawn (SPEC 7); without `on(…)` it changes in every frame. A source with a new value calls `sources.changed()`, which asks for a frame where the picture rests. After each frame of such a picture the engine tells the host when the next is due (`Pacer.onFrameDue`), by the pure function `Change.next`; the host applies the limits.
+
 A table entry never mentions `has`, a location, registration, or release. The Add Uniform list (`PresetUniformAdapter`) and editor completion read the same table, so name, type, and description cannot drift.
 
-Adding a uniform becomes: one table line, one string, and a `UniformSource` class only when new hardware is involved.
+Adding a uniform becomes: one table line with when it changes, one string, and a `UniformSource` class only when new hardware is involved.
 
 ### 2.3 `FrameInputs`
 
@@ -143,6 +145,7 @@ drawFrame()
 pointer(event) / offset(x, y)    // queued to the GL thread
 requestThumbnail(callback)
 listener: diagnostics, fps
+pacer: fps of the running file, whether it rests, when a frame is due
 ```
 
 `ShaderView` holds the `GLSurfaceView.Renderer` adapter, a few lines that call the engine. A new plan is built on the GL thread while the old one keeps drawing, and it replaces the old one only when it links. The plan that becomes current is the newest requested revision at the moment it becomes current, or nothing changes: whether it is still the newest and the swap are one step under the lock that a new request takes, and the plan it replaces is released only after that step. The EGL context survives edits. A new engine starts with the last picture too: when the screen is made again, as by a turn, the open project hands what the engine before drew last (`ShaderEngine.drawn`, its sources and files, nothing of the context) to the next `setPlan`, which builds it only if the newest plan fails and is of the same picture, as after a lost context; time, frame and histories start again. It is kept in memory only, so after a new start of the app a shader with an error has no picture. All engine state is touched on the GL thread only.
