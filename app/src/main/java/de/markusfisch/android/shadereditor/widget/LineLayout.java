@@ -25,8 +25,8 @@ interface LineLayout extends TouchSelection.Line {
 
 	float width();
 
-	// Whether draw draws the whole line whatever left and right are, so its
-	// drawing may be recorded and replayed: a line of at most LONG characters.
+	// Whether the drawing of the whole line may be recorded and replayed: a
+	// line of at most LONG characters.
 	boolean isWhole();
 
 	// At least the part from left to right.
