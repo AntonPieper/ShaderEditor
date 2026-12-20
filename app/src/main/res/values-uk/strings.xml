@@ -768,6 +768,10 @@
 	<string name="passes_starts_from">Starts from</string>
 	<string name="passes_reads">Reads</string>
 	<string name="passes_microphone">Мікрофон</string>
+	<string name="microphone_notes">Ноти</string>
+	<string name="microphone_notes_rationale">Гучність кожної ноти, від низьких до високих, окремим проходом</string>
+	<string name="microphone_samples">Відліки</string>
+	<string name="microphone_samples_rationale">Останні 2048 відліків звуку, як вони є</string>
 	<string name="passes_read_by">Read by</string>
 	<string name="passes_itself_last">itself, last frame</string>
 	<string name="passes_last_chip">%1$s, last frame</string>

@@ -234,13 +234,15 @@ public final class InsertTexture {
 		Matcher declaration = Pattern.compile(
 				"(uniform\\s+(?:\\w+\\s+)?sampler(?:2D|Cube)\\s+)(\\w+)(\\s*;[^\\n]*)$")
 				.matcher(statement);
-		if (!path.find() || !declaration.find()) {
+		if (!declaration.find()) {
 			return new Lines(statement, "");
 		}
 		// A name the text reads and declares nowhere is waiting for this.
+		// Without a path, as for the microphone, the name asked is the
+		// stem.
 		String name = waits(text, declaration.group(2))
 				? declaration.group(2)
-				: name(text, path.group(1));
+				: name(text, path.find() ? path.group(1) : declaration.group(2));
 		return new Lines(statement.substring(0, declaration.start()) +
 				declaration.group(1) + name + declaration.group(3), name);
 	}
