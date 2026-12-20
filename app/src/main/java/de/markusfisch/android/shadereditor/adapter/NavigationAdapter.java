@@ -53,6 +53,7 @@ import de.markusfisch.android.shadereditor.navigation.PathText;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.Tap;
 import de.markusfisch.android.shadereditor.navigation.Tiles;
+import de.markusfisch.android.shadereditor.widget.ExploreLine;
 import de.markusfisch.android.shadereditor.widget.FileNameView;
 import de.markusfisch.android.shadereditor.widget.HeldPictures;
 import de.markusfisch.android.shadereditor.widget.TilePlace;
@@ -415,7 +416,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	// subjects as words: one line that scrolls, or wrapped where nothing
 	// else stands. Large text keeps the line alone.
 	private final class ExploreHolder extends RecyclerView.ViewHolder {
-		private final View line;
+		private final ExploreLine line;
 		private final TextView name;
 		private final View pictures;
 		private final ImageView[] shown;
@@ -462,9 +463,9 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			line.setContentDescription(itemView.getContext().getString(
 					R.string.nav_kind_folder) + ", " + row.name());
 			List<Row> pictures = row.picture().inside().shown();
+			line.setPictures(Math.min(pictures.size(), shown.length));
 			for (int i = 0; i < shown.length; ++i) {
 				boolean has = i < pictures.size();
-				shown[i].setVisibility(has ? View.VISIBLE : View.GONE);
 				if (has) {
 					shown[i].setImageResource(
 							pictures.get(i).picture().resource());
@@ -708,6 +709,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			marks = view.findViewById(R.id.navigation_marks);
 			folderMark = view.findViewById(R.id.navigation_folder_mark);
 			name = view.findViewById(R.id.navigation_name);
+			name.setTwoLines(place != null);
 			detail = view.findViewById(R.id.navigation_detail);
 			unsaved = view.findViewById(R.id.navigation_unsaved);
 			outside = view.findViewById(R.id.navigation_outside);
@@ -753,7 +755,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				@NonNull Row row) {
 			place.setFolder(row.kind() == Row.Kind.FOLDER);
 			bindPicture(item, row.picture());
-			name.setText(row.name());
+			name.setName(row.name());
 			name.setTextColor(color(item, R.color.navigation_row_text));
 			// A shader has nothing under its name but that it is the main
 			// one; its line is only said.
