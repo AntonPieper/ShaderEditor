@@ -28,13 +28,13 @@ public class LibraryTest {
 	public final TemporaryFolder temp = new TemporaryFolder();
 
 	@Test
-	public void theLibraryIsAFolderOfTheUserFilesAndItsStateIsNot()
+	public void theLibraryIsTheUserFilesAndItsStateIsBesideThem()
 			throws IOException {
 		Library library = library();
 		LibraryMove.Result result = move(library, 2);
 		assertEquals(2, result.moved().size());
 
-		assertEquals(new File(temp.getRoot(), "user-files/Shaders"),
+		assertEquals(new File(temp.getRoot(), "user-files"),
 				library.folder());
 		assertEquals(Map.of("Clouds.frag", "", "Plasma.frag", "",
 				"textures/noise.png", ""), names(library.folder()));

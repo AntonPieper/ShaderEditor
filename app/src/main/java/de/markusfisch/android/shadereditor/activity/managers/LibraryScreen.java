@@ -49,6 +49,7 @@ import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.TargetLine;
 import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyJson;
+import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 import de.markusfisch.android.shadereditor.tuning.Statement;
 import de.markusfisch.android.shadereditor.tuning.TunedPlace;
 import de.markusfisch.android.shadereditor.tuning.TuningSession;
@@ -1335,13 +1336,6 @@ public final class LibraryScreen implements ShaderScreen {
 					@Override
 					public void onLibrary(@NonNull String key) {
 						drawer.setLibrary(key);
-						// A file of it open in the storage's project is in it there.
-						showRunning();
-						// Let go of with the library, when the move was asked for again and
-						// refused.
-						if (!notMoved.isEmpty()) {
-							drawer.setNotMoved(notMoved);
-						}
 						looks.onLibrary();
 						files.onLibrary();
 						// A screen made again ran its file before the library was known: its
@@ -1372,6 +1366,7 @@ public final class LibraryScreen implements ShaderScreen {
 					@Override
 					public void onFailed(@NonNull String message) {
 						Message.show(activity, message);
+						drawer.setLibraryFailed(message);
 						settle();
 					}
 
@@ -1504,6 +1499,11 @@ public final class LibraryScreen implements ShaderScreen {
 					@Override
 					public void onOpening() {
 						files.endTuning(true);
+					}
+
+					@Override
+					public void onOpenLibrary() {
+						libraryStart.openAgain();
 					}
 
 					// For an image's sheet.
@@ -1891,8 +1891,7 @@ public final class LibraryScreen implements ShaderScreen {
 
 	@NonNull
 	private NothingOpen nothing(@NonNull OpenState.Kind kind) {
-		return new NothingOpen(activity.getString(R.string.nav_shaders),
-				kind);
+		return new NothingOpen(UserFilesProvider.TITLE, kind);
 	}
 
 	private boolean waits() {

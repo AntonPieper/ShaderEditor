@@ -104,11 +104,11 @@ public final class AppOnDisk {
 		return builds.get(0).preparation();
 	}
 
-	/** The ids listed under Other places. */
+	/** The ids listed as opened from elsewhere. */
 	public Collection<String> places() {
 		List<String> ids = new ArrayList<>();
 		for (ProjectSessions.Recent place : Projects.places(
-				sessions.recent(), null, null)) {
+				sessions.recent(), null)) {
 			ids.add(place.id());
 		}
 		return ids;
@@ -116,6 +116,6 @@ public final class AppOnDisk {
 
 	/** What a start of the app shows. */
 	public Projects.Shown lastShown() {
-		return Projects.lastShown(sessions, null, null);
+		return Projects.lastShown(sessions, null);
 	}
 }

@@ -31,7 +31,6 @@ import de.markusfisch.android.shadereditor.navigation.Order;
 import de.markusfisch.android.shadereditor.navigation.Recent;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.Tap;
-import de.markusfisch.android.shadereditor.project.Library;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.Previews;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -293,7 +292,7 @@ final class FolderBrowser {
 	// replaces it.
 	void go(@NonNull Level to) {
 		Level from = outer(level);
-		to = outer(at(to));
+		to = outer(to);
 		if (search != null && search.close()) {
 			pendingScroll = null;
 		}
@@ -307,8 +306,8 @@ final class FolderBrowser {
 				// read.
 				host.onTop();
 			}
-			String storage = projects.storageKey();
-			to = storage != null ? Level.root(storage) : to;
+			String library = projects.libraryKey();
+			to = library != null ? Level.root(library) : to;
 		}
 		level = to;
 		if (folder != null && !folder.key().equals(to.key())) {
@@ -347,28 +346,12 @@ final class FolderBrowser {
 				});
 	}
 
-	/** Where the file at path of the folder with key is listed. */
-	@NonNull
-	Item.Place place(@NonNull String key, @NonNull ProjectPath path) {
-		Projects.Shown at = projects.shown(key, path);
-		return Item.Place.file(at.id(), at.path().toString());
-	}
-
-	/** The level of the folder of level where it is listed. */
-	@NonNull
-	Level at(@NonNull Level level) {
-		var inside = ProjectPath.parse(level.path() + "/-");
-		return level.path() != null && inside.isSuccess()
-				? place(level.key(), inside.value()).level()
-				: level;
-	}
-
 	/** The parts of the path to level, which need not be shown. */
 	@NonNull
 	List<Crumb> path(@NonNull Level level) {
 		String key = level.key();
 		return Crumb.path(level, UserFilesProvider.TITLE,
-				key == null || key.equals(projects.storageKey())
+				key == null || projects.isLibrary(key)
 						? null
 						: name(key));
 	}
@@ -380,9 +363,7 @@ final class FolderBrowser {
 			return folder.name();
 		}
 		Recent known = storageRoot.find(key);
-		return known != null
-				? known.name()
-				: projects.isLibrary(key) ? Library.FOLDER : "";
+		return known != null ? known.name() : "";
 	}
 
 	/** The source of the folder with key, whose levels are shown now. */
@@ -403,8 +384,6 @@ final class FolderBrowser {
 			});
 			folder.setDecoration(projects.isLibrary(key)
 					? libraryRoot
-					: key.equals(projects.storageKey())
-					? storageRoot
 					: null);
 		}
 		return folder;
@@ -421,19 +400,12 @@ final class FolderBrowser {
 
 	/**
 	 * The library's session is key: a level of it listed before that was
-	 * known lists it as the library from now on.
+	 * known lists it as the library from now on, and the top lists it.
 	 */
 	void setLibrary(@NonNull String key) {
 		if (folder != null && folder.key().equals(key)) {
 			folder.setLooks(looks(key, true));
 			folder.setDecoration(libraryRoot);
-		}
-	}
-
-	/** The storage's session is key, or cannot be kept when null. */
-	void setStorage(@Nullable String key) {
-		if (folder != null && folder.key().equals(key)) {
-			folder.setDecoration(storageRoot);
 		}
 		if (level.equals(Level.TOP)) {
 			go(level);
@@ -453,23 +425,23 @@ final class FolderBrowser {
 		return (NavigationAdapter) list.getAdapter();
 	}
 
-	// The root of the app's own storage is the top.
+	// The root of the library is the top.
 	@NonNull
 	private Level outer(@NonNull Level level) {
-		String storage = projects.storageKey();
-		return storage != null && level.equals(Level.root(storage))
+		String library = projects.libraryKey();
+		return library != null && level.equals(Level.root(library))
 				? Level.TOP
 				: level;
 	}
 
 	@NonNull
 	private Listing list(@NonNull Level level) {
-		Order order = ShaderEditorApp.preferences.sortByLastModification()
-				? Order.CHANGED
-				: Order.BY_NAME;
 		return level.key() == null
-				? storageRoot.list(order)
-				: source(level.key()).at(level).list(order);
+				? storageRoot.list()
+				: source(level.key()).at(level).list(ShaderEditorApp
+						.preferences.sortByLastModification()
+						? Order.CHANGED
+						: Order.BY_NAME);
 	}
 
 	private void show() {

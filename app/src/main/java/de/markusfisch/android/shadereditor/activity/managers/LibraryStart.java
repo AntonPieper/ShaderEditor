@@ -180,6 +180,11 @@ public final class LibraryStart {
 		open(true, true);
 	}
 
+	/** Open the library after that failed, and show nothing by itself. */
+	public void openAgain() {
+		open(false, false);
+	}
+
 	public void destroy() {
 		destroyed = true;
 		handler.removeCallbacksAndMessages(null);

@@ -1,7 +1,6 @@
 package de.markusfisch.android.shadereditor.navigation;
 
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -74,8 +73,7 @@ public final class FolderListing {
 	 * the files with unsaved text, those of
 	 * them another app changed or deleted, those of them whose file
 	 * storage was last found not to hold, and the rows of other folders
-	 * that stand among its own at the root: in place of the entry with
-	 * the key, or beside the entries when there is none.
+	 * at the root: mounts before its own folders, places after them.
 	 */
 	public record Facts(Level level, Order order, Reading reading,
 			Map<String, byte[]> pictures, String wallpaper,
@@ -85,9 +83,10 @@ public final class FolderListing {
 			Runs runs, boolean writable, Set<String> writableFolders,
 			Set<String> movableFolders,
 			Set<String> unsaved, Set<String> outside, Set<String> gone,
-			Set<String> failed, List<Row> mounts) {
+			Set<String> failed, List<Row> mounts, List<Row> places) {
 		public Facts {
 			mounts = level.path() == null ? mounts : List.of();
+			places = level.path() == null ? places : List.of();
 		}
 	}
 
@@ -102,7 +101,8 @@ public final class FolderListing {
 	public static List<Listing.Section> sections(Facts facts, Words words) {
 		List<Listing.Section> sections = new ArrayList<>();
 		String level = facts.level().path();
-		List<String> keys = unlisted(facts);
+		List<String> keys = new ArrayList<>(facts.gone());
+		Collections.sort(keys);
 		if ((level == null || level.isEmpty()) && !keys.isEmpty()) {
 			List<Row> rows = new ArrayList<>(keys.size());
 			for (String key : keys) {
@@ -148,7 +148,7 @@ public final class FolderListing {
 		List<Row> rest = new ArrayList<>(files(facts, words, reading.rows(
 				facts.level(), words.showMore(), words.shownOf(),
 				facts.order(), taken)));
-		mount(rest, named.values(), facts);
+		mount(rest, facts);
 		List<Row> untitled = new ArrayList<>();
 		List<Listing.Section> described = new ArrayList<>();
 		for (Readme.Section section : facts.readme()) {
@@ -232,66 +232,22 @@ public final class FolderListing {
 			dressed.add(dressed(row, picture, passes.contains(row.key()),
 					row.key().equals(facts.wallpaper()), detail));
 		}
-		List<Row> offered = marked(FileActions.of(dressed, facts.running(),
+		return marked(FileActions.of(dressed, facts.running(),
 				runs, facts.writable(), facts.movableFolders().contains(
 						facts.level().path() != null
 								? facts.level().path()
 								: "")), facts);
-		for (Row mount : facts.mounts()) {
-			for (int i = 0; i < offered.size(); ++i) {
-				Row row = offered.get(i);
-				if (row.key().equals(mount.key())) {
-					offered.set(i, new Row(mount.key(), mount.kind(),
-							mount.picture(), mount.name(), mount.detail(),
-							row.changed(), mount.enters(), mount.marks(),
-							mount.actions()));
-				}
-			}
-		}
-		return offered;
 	}
 
-	// Adds the rows of other folders that stand for no entry to the rest,
-	// ordered with it; the row that shows more stays the last.
-	private static void mount(List<Row> rest, Collection<Row> named,
-			Facts facts) {
-		List<Row> listed = new ArrayList<>(named);
-		listed.addAll(rest);
-		Set<String> keys = new HashSet<>();
-		for (Row row : listed) {
-			keys.add(row.key());
+	// Adds the rows of other folders to the rest, around its own folders.
+	private static void mount(List<Row> rest, Facts facts) {
+		int files = 0;
+		while (files < rest.size() &&
+				rest.get(files).kind() == Row.Kind.FOLDER) {
+			++files;
 		}
-		int last = rest.size() - 1;
-		Row more = last > -1 && rest.get(last).kind() == Row.Kind.MORE
-				? rest.remove(last)
-				: null;
-		for (Row mount : facts.mounts()) {
-			if (keys.add(mount.key())) {
-				rest.add(mount);
-			}
-		}
-		List<Row> sorted = facts.order().sort(rest);
-		rest.clear();
-		rest.addAll(sorted);
-		if (more != null) {
-			rest.add(more);
-		}
-	}
-
-	// The files with unsaved text that are gone, and those in a folder
-	// whose row leads into another one's level.
-	private static List<String> unlisted(Facts facts) {
-		Set<String> unlisted = new HashSet<>(facts.gone());
-		for (Row mount : facts.mounts()) {
-			for (String path : facts.unsaved()) {
-				if (path.startsWith(mount.key() + "/")) {
-					unlisted.add(path);
-				}
-			}
-		}
-		List<String> sorted = new ArrayList<>(unlisted);
-		Collections.sort(sorted);
-		return sorted;
+		rest.addAll(files, facts.places());
+		rest.addAll(0, facts.mounts());
 	}
 
 	private static List<Row> marked(List<Row> rows, Facts facts) {
