@@ -109,6 +109,28 @@ other passes see the last run. In a pass that runs several times, `frame`
 counts the runs, so declare it `uniform highp int frame;`, or it may wrap
 after seconds. A build draws at most 256 runs in a frame.
 
+A line above a constant makes it a control, a value others can turn without
+touching your code:
+
+```glsl
+#pragma se control min=0 max=1
+const float DROPS = 0.5; // how much rain there is
+#pragma se control choices="Street, Neon, Harbour"
+const int LIGHTS = 0;
+#pragma se control "Mist colour"
+const vec3 MIST = vec3(0.48, 0.60, 0.80);
+#pragma se control min=0 max=2
+uniform float time;
+```
+
+The name in quotes is optional (`DROPS` is "Drops"); a `float` needs `min` and
+`max`, an `int` those or `choices`, a `vec3` is a colour and takes neither.
+Write the declaration on one line, with a plain number such as `0.5`, `.5`,
+`1e-3` or `-2.0`; your value stays in the code. `uniform float time;` is the
+speed: it must range from at least 0 to above 1. A control may be in an
+include, once for each file and constant, but not inside `#if`, except the
+`#ifndef` guard of the include.
+
 ## How can wallpaper animations continue after a pause?
 
 Use `uniform highp float runtime;` instead of `time` for animation time.

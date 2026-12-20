@@ -1,0 +1,9 @@
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+	<!-- A menu's ground (STYLE 6.2): solid, so it reads over a black
+		picture as over a white one. -->
+	<solid android:color="?attr/colorSurfaceContainerHigh" />
+	<corners android:radius="@dimen/se_corner_container" />
+	<stroke
+		android:width="@dimen/se_hairline"
+		android:color="?attr/colorOutlineVariant" />
+</shape>
