@@ -175,8 +175,8 @@ public class NameCutTest {
 	public void aNarrowNameGivesUpItsEndingForItsFirstLetters() {
 		assertEquals("ab.fr\u2026", NameCut.cut("ab.frag",
 				text -> text.length() <= 6));
-		assertEquals("Glacier\u2026", NameCut.cut("Glacier.frag",
-				text -> text.length() <= 8));
+		assertEquals("Glaci\u2026", NameCut.cut("Glacier.frag",
+				text -> text.length() <= 6));
 		// Nothing of the start fits: the ending is what is left to tell.
 		assertEquals("\u2026.frag", NameCut.cut("ab.frag",
 				text -> text.length() == 6 && text.startsWith("\u2026")));
