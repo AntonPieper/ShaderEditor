@@ -604,7 +604,8 @@ final class FolderSource {
 		Latest latest = readsBelow() ? holdings.latest() : null;
 		Notice notice = latest != null
 				? null
-				: new Notice(readsBelow() && !contents.isTooMuch()
+				: new Notice(contents != null && !contents.isTooMuch() &&
+				!file && (project != null ? readsBelow() : problem == null)
 				? Notice.Kind.READING
 				: Notice.Kind.EMPTY, null);
 		List<Listing.Section> sections = new ArrayList<>();
@@ -1135,6 +1136,9 @@ final class FolderSource {
 		for (String path : new ArrayList<>(readings.keySet())) {
 			read(path);
 		}
+		// A level that lists no folder, as all shaders, has none to start
+		// the walk: the project is open now, so it begins.
+		readBelow();
 		changed.run();
 	}
 
