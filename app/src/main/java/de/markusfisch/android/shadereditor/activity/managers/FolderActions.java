@@ -310,10 +310,60 @@ final class FolderActions {
 		host.changed(key, path);
 	}
 
+	// Who reads what Delete would remove: read while the row's menu is
+	// open, and told with the question once it is known, or at once.
+	private final class Reading {
+		// Asked off the main thread.
+		volatile boolean wanted = true;
+		OpenProject.Readers told;
+		Runnable then;
+
+		Reading(OpenProject project, ProjectPath path) {
+			project.readers(path, () -> wanted, told -> {
+				this.told = told;
+				if (then != null) {
+					then.run();
+				}
+			});
+		}
+	}
+
+	private Reading reading;
+
+	/** The menu of the row of path opened: Delete may be chosen. */
+	void menuOpened(@NonNull OpenProject project, @NonNull ProjectPath path) {
+		reading = new Reading(project, path);
+	}
+
+	/** The menu closed; a Delete chosen in it took the reading before. */
+	void menuClosed() {
+		if (reading != null) {
+			reading.wanted = false;
+			reading = null;
+		}
+	}
+
 	/** Ask whether to delete the file or folder at path, shown as name. */
 	void delete(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull String name, boolean folder) {
-		CharSequence uses = uses(project, path);
+		Reading asked = reading != null ? reading
+				: new Reading(project, path);
+		reading = null;
+		Runnable ask = () -> {
+			if (!activity.isFinishing() && !activity.isDestroyed()) {
+				delete(key, project, path, name, folder,
+						readers(asked.told));
+			}
+		};
+		asked.then = ask;
+		if (asked.told != null) {
+			ask.run();
+		}
+	}
+
+	private void delete(@NonNull String key, @NonNull OpenProject project,
+			@NonNull ProjectPath path, @NonNull String name, boolean folder,
+			@Nullable CharSequence uses) {
 		new MaterialAlertDialogBuilder(activity)
 				.setTitle(activity.getString(R.string.delete_shader_title,
 						name))
@@ -363,6 +413,22 @@ final class FolderActions {
 				holds.release(project);
 			});
 		});
+	}
+
+	// The shaders that read it, the running one first, two named; nothing
+	// where none is known to.
+	@Nullable
+	private CharSequence readers(@NonNull OpenProject.Readers readers) {
+		List<ProjectPath> users = readers.users();
+		if (users.isEmpty()) {
+			return null;
+		}
+		String named = users.get(0).getFileName() + (users.size() > 1
+				? ", " + users.get(1).getFileName() : "");
+		return users.size() > 2
+				? activity.getString(R.string.nav_read_by_more, named,
+				users.size() - 2)
+				: activity.getString(R.string.nav_read_by, named);
 	}
 
 	// What the running shader would miss, said before it happens.

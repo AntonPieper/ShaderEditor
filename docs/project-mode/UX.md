@@ -89,7 +89,7 @@ A uniform that nothing provides is a warning, and the shader still runs (SPEC 3.
 
 The list of errors says a mistake once: the same message on the same line of the same file, reported by every pass that includes the file, is one row, one mark and one count, in the order of its first report (two messages on one line stay two). A row of the file shown starts with its line (read "Line 51"), the message has the rest of the width; a row of another file starts with its path.
 
-Delete uses the provider capability and warns about known dependent files. Removing an item from Recents only removes the shortcut. Do not equate it with deleting a folder. Native Files operations are ordinary outside edits; they go through the same refresh/conflict handling.
+Delete uses the provider capability and says which shaders read the file ("Used by Swirl.frag, Photo.frag and 3 more", the running one first; for a folder, those outside it that read something in it; nothing where none does). It reads the folder's text files as Uses in the folder does, from the memory of the editor, while the row's menu is open, and stops when the menu closes unless Delete was chosen; the question comes when that is read and does not change after it appears. A shader that reads the file only through an include is named, not the include; where no shader reads it, the files that do are named. Where the reading could not read every file, it names what it found and says nothing of the rest. Removing an item from Recents only removes the shortcut. Do not equate it with deleting a folder. Native Files operations are ordinary outside edits; they go through the same refresh/conflict handling.
 
 ## 7. Share the shader, not unrelated folder contents
 

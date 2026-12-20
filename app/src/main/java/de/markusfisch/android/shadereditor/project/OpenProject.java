@@ -2067,6 +2067,79 @@ public final class OpenProject {
 		});
 	}
 
+	// readers: the first line of each file that names path, or a file
+	// below it, outside it; users: the shaders that read it through them,
+	// the running one first, and a reader that no shader reaches; unread:
+	// as FolderTexts.
+	public record Readers(List<Reader> readers, List<ProjectPath> users,
+			int unread) {
+	}
+
+	/** A file, and its first line, from 1, that names what is asked. */
+	public record Reader(ProjectPath file, int line) {
+	}
+
+	/**
+	 * Tell done who reads path, a file or a folder, from the texts as the
+	 * editor has them, as folderTexts reads them, and the walk and the
+	 * limits of it: what could not be read is counted in unread, and what
+	 * is told is read. Tells nothing once it is not wanted.
+	 */
+	public void readers(ProjectPath path, Wanted wanted,
+			Callback<Readers> done) {
+		ProjectPath entry = running;
+		folderTexts(wanted, folder -> worker.execute(() -> {
+			Readers told = readers(folder, path, entry);
+			if (wanted.wanted()) {
+				main.execute(() -> done.done(told));
+			}
+		}));
+	}
+
+	private static Readers readers(FolderTexts folder, ProjectPath path,
+			ProjectPath entry) {
+		Journal.Move at = new Journal.Move(path, null);
+		Set<ProjectPath> direct = new LinkedHashSet<>();
+		for (ProjectPath file : folder.texts().keySet()) {
+			for (ProjectPath named : folder.names().get(file)) {
+				if (at.touches(named) && !at.touches(file)) {
+					direct.add(file);
+					break;
+				}
+			}
+		}
+		List<Reader> readers = new ArrayList<>();
+		for (ProjectPath file : direct) {
+			for (EditorLanguage.Named named : EditorLanguage.namedAt(
+					ShaderLanguage.of(file.toString()), file,
+					folder.texts().get(file))) {
+				if (at.touches(named.path())) {
+					readers.add(new Reader(file, named.line()));
+					break;
+				}
+			}
+		}
+		// The shaders that read it, through includes too, else the files
+		// that read it.
+		Set<ProjectPath> users = new LinkedHashSet<>();
+		for (Map.Entry<ProjectPath, Text> text : folder.texts().entrySet()) {
+			ProjectPath file = text.getKey();
+			if (!at.touches(file) && reaches(folder.names(), file, direct) &&
+					EditorLanguage.runnable(ShaderLanguage.of(file.toString()),
+							text.getValue())) {
+				users.add(file);
+			}
+		}
+		if (users.isEmpty()) {
+			users.addAll(direct);
+		}
+		List<ProjectPath> told = new ArrayList<>(users);
+		if (told.remove(entry)) {
+			told.add(0, entry);
+		}
+		return new Readers(readers, told, folder.unread());
+	}
+
 	// The root for null; returns how many folders could not be listed.
 	private static int collect(Wanted wanted, ProjectStore store,
 			ProjectPath folder, List<ProjectPath> paths) {

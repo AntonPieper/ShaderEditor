@@ -43,11 +43,25 @@ public final class EditorLanguage {
 		return tree.definesMain() || tree.definesMainImage();
 	}
 
+	// A file a line of a file names.
+	record Named(ProjectPath path, int line) {
+	}
+
 	// What it includes and the files it reads as passes; none for a
 	// language that does not run.
 	static List<ProjectPath> named(ShaderLanguage language, ProjectPath file,
 			Text text) {
 		List<ProjectPath> named = new ArrayList<>();
+		for (Named one : namedAt(language, file, text)) {
+			named.add(one.path());
+		}
+		return named;
+	}
+
+	// The same, each with the line of file, from 1, that names it.
+	static List<Named> namedAt(ShaderLanguage language, ProjectPath file,
+			Text text) {
+		List<Named> named = new ArrayList<>();
 		if (language != ShaderLanguage.GLSL ||
 				text.toString().indexOf('#') < 0) {
 			return named;
@@ -76,7 +90,7 @@ public final class EditorLanguage {
 						directive.line(), null)).path();
 			}
 			if (path != null) {
-				named.add(path);
+				named.add(new Named(path, directive.line()));
 			}
 		}
 		return named;
