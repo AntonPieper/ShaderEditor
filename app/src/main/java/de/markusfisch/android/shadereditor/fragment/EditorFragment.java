@@ -13,7 +13,9 @@ import android.view.animation.LinearInterpolator;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.graphics.Insets;
+import androidx.core.view.GravityCompat;
 import androidx.core.view.ViewCompat;
+import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModel;
 import androidx.lifecycle.ViewModelProvider;
@@ -116,6 +118,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	// when the code button hid it: what covers it then takes the
 	// platform's one try to give it back, and showing it gives it back.
 	private boolean refocusCode;
+	private boolean placed;
 	// The diagnostics of every file while the editor shows a file of a
 	// folder, else null: then all are of the text shown.
 	@Nullable
@@ -502,9 +505,26 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		editor.destroy();
 	}
 
+	// The first time the code is shown with keys in use, before anyone has
+	// chosen a place, the focus is on it: the first key types there.
+	private void placeFocusForKeys() {
+		View view = getView();
+		if (placed || view == null || view.getVisibility() != View.VISIBLE ||
+				codeShown.covered() || codeShown.hidden()) {
+			return;
+		}
+		placed = true;
+		DrawerLayout drawer = requireActivity().findViewById(R.id.drawer_layout);
+		if (!view.isInTouchMode() &&
+				!(drawer != null && drawer.isDrawerVisible(GravityCompat.START))) {
+			focusCode();
+		}
+	}
+
 	@Override
 	public void onResume() {
 		super.onResume();
+		placeFocusForKeys();
 		if (newEditor != ShaderEditorApp.preferences.useNewEditor()) {
 			// The draft keeps the text while the other editor is made.
 			// Once the screen has resumed: made again from within its
@@ -1007,6 +1027,9 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		if (found != null && code != null) {
 			whenFindable = null;
 			found.found(code);
+		}
+		if (!covered) {
+			placeFocusForKeys();
 		}
 		if (!covered && refocusCode && !codeShown.hidden()) {
 			refocusCode = false;

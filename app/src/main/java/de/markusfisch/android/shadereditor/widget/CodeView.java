@@ -406,6 +406,7 @@ public class CodeView extends View {
 	private int fixPressed = -1;
 	private AnalysisScheduler.Callback analysisListener;
 	private boolean tabIndents = true;
+	private final EscapeTab escapeTab = new EscapeTab();
 	private boolean showLineNumbers = true;
 	private int composingStart = -1;
 	private int composingEnd = -1;
@@ -739,6 +740,11 @@ public class CodeView extends View {
 	// How many characters the text begins with as the analysis's text did.
 	public int getAnalysedAlike() {
 		return work.alike();
+	}
+
+	/** An Escape that closed something else is not one for the next Tab. */
+	public void escapeTaken() {
+		escapeTab.cancel();
 	}
 
 	// True by default; false leaves Tab to move the focus, as the platform
@@ -1262,6 +1268,9 @@ public class CodeView extends View {
 
 	@Override
 	public boolean onKeyDown(int keyCode, KeyEvent event) {
+		if (escapeTab.leaves(event)) {
+			return super.onKeyDown(keyCode, event);
+		}
 		if (keys == null ||
 				(keyCode == KeyEvent.KEYCODE_TAB && !tabIndents)) {
 			return super.onKeyDown(keyCode, event);
@@ -1375,6 +1384,9 @@ public class CodeView extends View {
 
 	@Override
 	public boolean onKeyUp(int keyCode, KeyEvent event) {
+		if (escapeTab.leaves(event)) {
+			return super.onKeyUp(keyCode, event);
+		}
 		int meta = event.getMetaState();
 		action("key", event.getAction(), keyCode, meta, null);
 		return keys != null &&

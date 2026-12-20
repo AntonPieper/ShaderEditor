@@ -200,7 +200,8 @@ public class MainActivity extends AppCompatActivity {
 				});
 	}
 
-	// Ctrl+F finds, Ctrl+H replaces, Ctrl+G goes to, as the menu does.
+	// Ctrl+F finds, Ctrl+H replaces, Ctrl+G goes to, Ctrl+S saves, as the
+	// menu does.
 	@Override
 	public boolean onKeyShortcut(int keyCode, KeyEvent event) {
 		if (event.isCtrlPressed() && !event.isAltPressed()) {
@@ -215,6 +216,10 @@ public class MainActivity extends AppCompatActivity {
 			} else if (keyCode == KeyEvent.KEYCODE_G && actions.canGoTo()) {
 				actions.onGoTo();
 				return true;
+			} else if (keyCode == KeyEvent.KEYCODE_S &&
+					screen.open().offers(OpenItem.Action.SAVE)) {
+				screen.open().save(true);
+				return true;
 			}
 		}
 		return super.onKeyShortcut(keyCode, event);
@@ -226,6 +231,10 @@ public class MainActivity extends AppCompatActivity {
 		if (keyCode == KeyEvent.KEYCODE_ESCAPE && findBar != null &&
 				findBar.isOpen()) {
 			findBar.close();
+			CodeView code = editorFragment.findableCode();
+			if (code != null) {
+				code.escapeTaken();
+			}
 			return true;
 		}
 		return super.onKeyDown(keyCode, event);

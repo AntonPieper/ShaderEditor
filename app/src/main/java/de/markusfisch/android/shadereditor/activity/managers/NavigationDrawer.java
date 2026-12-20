@@ -258,7 +258,7 @@ public class NavigationDrawer implements ShaderList {
 					public void open(@NonNull String key,
 							@NonNull ProjectPath path) {
 						if (host.onOpenFile(key, path, false, null)) {
-							close();
+							closeToCode();
 						}
 					}
 
@@ -309,7 +309,7 @@ public class NavigationDrawer implements ShaderList {
 							@NonNull ProjectPath path) {
 						reread(key, path);
 						if (host.onOpenFile(key, path, false, null)) {
-							close();
+							closeToCode();
 						}
 					}
 
@@ -376,8 +376,10 @@ public class NavigationDrawer implements ShaderList {
 			}
 		});
 
-		activity.findViewById(R.id.toolbar).setOnClickListener(v ->
-				drawerLayout.openDrawer(drawer));
+		View bar = activity.findViewById(R.id.toolbar);
+		bar.setOnClickListener(v -> drawerLayout.openDrawer(drawer));
+		// A tap on the bar opens the drawer; for keys its button does.
+		bar.setFocusable(false);
 		OnBackPressedCallback back = new OnBackPressedCallback(false) {
 			@Override
 			public void handleOnBackPressed() {
@@ -392,6 +394,7 @@ public class NavigationDrawer implements ShaderList {
 			public void onDrawerStateChanged(int newState) {
 				if (newState == DrawerLayout.STATE_IDLE &&
 						!drawerLayout.isDrawerOpen(drawer)) {
+					codeIsDefaultFocus(true);
 					giveBackFocus();
 				} else if (newState != DrawerLayout.STATE_IDLE &&
 						!drawerLayout.isDrawerOpen(drawer)) {
@@ -401,6 +404,7 @@ public class NavigationDrawer implements ShaderList {
 						keyboardBeforeOpening = SoftKeyboard.isOpen(list);
 					}
 					host.onOpening();
+					codeIsDefaultFocus(false);
 					// The code's keyboard does not stay over the drawer,
 					// nor come back when a dialog opened from it closes.
 					list.requestFocus();
@@ -442,7 +446,11 @@ public class NavigationDrawer implements ShaderList {
 		});
 		// A drawer left open before a rotation is opened again without
 		// telling the listener, once the layout has restored its state.
-		drawer.post(() -> back.setEnabled(drawerLayout.isDrawerOpen(drawer)));
+		drawer.post(() -> {
+			boolean open = drawerLayout.isDrawerOpen(drawer);
+			back.setEnabled(open);
+			codeIsDefaultFocus(!open);
+		});
 
 		Bundle state = activity.getSavedStateRegistry()
 				.consumeRestoredStateForKey(STATE);
@@ -799,7 +807,7 @@ public class NavigationDrawer implements ShaderList {
 				boolean opening = host.onOpenFile(at.id(), at.path(), single,
 						from);
 				if (opening) {
-					close();
+					closeToCode();
 				}
 				return opening;
 			}
@@ -1098,6 +1106,16 @@ public class NavigationDrawer implements ShaderList {
 			return open.level();
 		}
 		return libraryKey != null ? Level.root(libraryKey) : Level.TOP;
+	}
+
+	// Android gives the focus to the code whenever none is set; while the
+	// drawer is over it, that must not take it from the drawer.
+	private void codeIsDefaultFocus(boolean is) {
+		View code = activity.findViewById(R.id.code_view);
+		if (code != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+			code.setFocusedByDefault(is);
+			browser.list().setFocusedByDefault(!is);
+		}
 	}
 
 	private void giveBackFocus() {
@@ -1692,6 +1710,15 @@ public class NavigationDrawer implements ShaderList {
 
 	private void close() {
 		drawerLayout.closeDrawer(drawer);
+	}
+
+	// A file opened with keys leaves the focus in the code.
+	private void closeToCode() {
+		if (!drawer.isInTouchMode()) {
+			focusBeforeOpening = activity.findViewById(R.id.code_view);
+			keyboardBeforeOpening = false;
+		}
+		close();
 	}
 
 	// The drawer layout moves out from under the toolbar and holds the

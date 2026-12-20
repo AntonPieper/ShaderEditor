@@ -322,7 +322,7 @@ Transitions: a level change slides the list by its width, in the direction of tr
 
 After Android's picker returns a folder, the drawer is open on that folder's root. If it was open before, "Last opened" is on top; if the rule of SPEC 1 finds a shader (a manifest entry or `main.frag`), it is the first row under **Default shader**; otherwise the hint of 6.8 (`r-10`). Nothing runs until a file is tapped (decision D2).
 
-With a hardware keyboard: Ctrl+F finds, Ctrl+H replaces and Ctrl+G goes to a name or line in the file; Escape closes Find. Enter in the field of Go to file goes to the path typed (6.7.1). The drawer has no shortcut of its own.
+With a hardware keyboard: Ctrl+F finds, Ctrl+H replaces, Ctrl+G goes to a name or line in the file and Ctrl+S saves, as the menu's Save does, where the menu offers it; Escape closes Find. The first key after a start, or after a file opened with Enter on its row, goes to the code. Escape, then Tab or Shift+Tab, leaves the code for the toolbar, the passes and the menu, which Tab, the arrows and Enter then reach. Tab in Find stays in the bar: past its last control it comes to the first, Shift+Tab the other way. Enter in the field of Go to file goes to the path typed (6.7.1). The drawer has no shortcut of its own.
 
 ### 6.4 The sections
 

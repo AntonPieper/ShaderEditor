@@ -116,6 +116,7 @@ public class ShaderEditor extends LineNumberEditText {
 	private int updateDelay = 1000;
 	@NonNull
 	private List<ProjectDiagnostic> shaderErrors = Collections.emptyList();
+	private final EscapeTab escapeTab = new EscapeTab();
 	private boolean highlightErrorsAfterLayout;
 	// Whether a statement is added by the rule files have (AddUniform);
 	// a shader of the database keeps the place it always had.
@@ -592,6 +593,9 @@ public class ShaderEditor extends LineNumberEditText {
 		setTabWidth(ShaderEditorApp.preferences.getTabWidth());
 
 		setOnKeyListener((v, keyCode, event) -> {
+			if (escapeTab.leaves(event)) {
+				return false;
+			}
 			if (ShaderEditorApp.preferences.useTabForIndent() &&
 					event.getAction() == KeyEvent.ACTION_DOWN &&
 					keyCode == KeyEvent.KEYCODE_TAB) {

@@ -528,6 +528,7 @@ public final class PassesSheet {
 				}
 			});
 		}
+		blockFocusWhenClosed();
 		back = new OnBackPressedCallback(false) {
 			@Override
 			public void handleOnBackPressed() {
@@ -1052,11 +1053,19 @@ public final class PassesSheet {
 		return state.available ? state.passes.rows().size() : 0;
 	}
 
+	// What is not shown cannot hold the focus.
+	private void blockFocusWhenClosed() {
+		((ViewGroup) sheet).setDescendantFocusability(state.open
+				? ViewGroup.FOCUS_AFTER_DESCENDANTS
+				: ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+	}
+
 	// The one place that shows the state.
 	private void render(@NonNull State was) {
 		boolean animates = animates(activity);
 		if (state.open != was.open) {
 			back.setEnabled(state.open);
+			blockFocusWhenClosed();
 			editor.setAside(state.open, animates);
 			if (behavior != null) {
 				behavior.setState(state.open
