@@ -298,6 +298,8 @@ public final class OpenProject {
 	// unsaved text that no record tells of.
 	private boolean unscanned;
 	private List<ProjectDiagnostic> diagnostics = List.of();
+	// The build of each file that ran and failed, as it stood then.
+	private final Map<ProjectPath, Build> failed = new HashMap<>();
 	private List<Used> used = List.of();
 	// What the file shown sees of the files around it, as last read; the
 	// last reading asked, and how many were.
@@ -2290,7 +2292,30 @@ public final class OpenProject {
 		}
 		this.diagnostics = List.copyOf(diagnostics);
 		diagnosed = generation;
+		ProjectPath ran = running();
+		if (ran != null) {
+			// What the engine said of the build of what runs.
+			if (errors() > 0) {
+				failed.put(ran, build);
+			} else {
+				failed.remove(ran);
+			}
+		}
 		changed();
+	}
+
+	/**
+	 * The files that ran and failed, whose last build is of the texts the
+	 * project has now. Kept while the project is open, and lost with it.
+	 */
+	public Set<ProjectPath> failed() {
+		Set<ProjectPath> now = new HashSet<>();
+		for (Map.Entry<ProjectPath, Build> one : failed.entrySet()) {
+			if (one.getValue().isCurrent(this, one.getKey())) {
+				now.add(one.getKey());
+			}
+		}
+		return now;
 	}
 
 	// Changes with every change of the texts or of what runs.
@@ -2660,6 +2685,8 @@ public final class OpenProject {
 				? null
 				: record.base(), generation));
 		record.drop().removeListener(record.listener);
+		// Never again of the text that a file read anew has.
+		failed.remove(record.path);
 		if (!record.needed()) {
 			records.remove(record.path);
 		}

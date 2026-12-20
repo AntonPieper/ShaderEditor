@@ -392,6 +392,7 @@
 	<string name="nav_kind_folder">folder</string>
 	<string name="nav_kind_shader">shader</string>
 	<string name="nav_kind_shader_not_run">shader, not run yet</string>
+	<string name="nav_kind_shader_failed">shader, failed to build</string>
 	<string name="nav_kind_pass">shader pass</string>
 	<string name="nav_kind_image">image</string>
 	<string name="nav_kind_image_size">image, %1$d by %2$d</string>

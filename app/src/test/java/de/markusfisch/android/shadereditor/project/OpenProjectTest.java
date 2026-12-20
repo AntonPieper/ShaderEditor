@@ -2670,6 +2670,35 @@ public class OpenProjectTest {
 		assertEquals(1, project.errors());
 	}
 
+	// A file that ran and failed is said so only of the text it has now,
+	// and not once it draws.
+	@Test
+	public void aFileThatFailedIsSaidSoWhileItsTextIsTheSame()
+			throws IOException {
+		write("main.frag", SHADER);
+		OpenProject project = open();
+		Document main = document(project, "main.frag");
+		ProjectPath at = path("main.frag");
+		OpenProject.Build build = build(project);
+		assertTrue(project.failed().isEmpty());
+
+		project.setDiagnostics(build, List.of(ProjectDiagnostic.error("e")));
+		assertEquals(Set.of(at), project.failed());
+
+		write("new.frag", SHADER);
+		refresh(project);
+		assertEquals(Set.of(at), project.failed());
+
+		project.setDiagnostics(build(project), List.of());
+		assertTrue(project.failed().isEmpty());
+
+		project.setDiagnostics(build(project),
+				List.of(ProjectDiagnostic.error("e")));
+		assertEquals(Set.of(at), project.failed());
+		edit(project, main, main.text().toString() + " ");
+		assertTrue(project.failed().isEmpty());
+	}
+
 	@Test
 	public void refreshMakesABuildPreparedBeforeStale() throws IOException {
 		write("main.frag", "#include \"lib.glsl\"\n" + SHADER);

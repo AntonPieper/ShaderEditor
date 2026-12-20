@@ -527,6 +527,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				case DATA -> R.drawable.ic_data_object;
 				case NOTES -> R.drawable.ic_description;
 				case FILE -> R.drawable.ic_draft;
+				case WARNING -> R.drawable.ic_warning;
 			};
 			boolean isIcon = bitmap == null && picture.resource() == 0;
 			this.picture.setBackgroundResource(isIcon
@@ -564,6 +565,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				case FOLDER -> R.string.nav_kind_folder;
 				case SHADER -> R.string.nav_kind_shader;
 				case SHADER_NOT_RUN -> R.string.nav_kind_shader_not_run;
+				case SHADER_FAILED -> R.string.nav_kind_shader_failed;
 				case PASS -> R.string.nav_kind_pass;
 				case IMAGE -> R.string.nav_kind_image;
 				case INCLUDE -> R.string.nav_kind_include;

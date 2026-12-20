@@ -82,7 +82,9 @@ public record Row(String key, Kind kind, Picture picture, String name,
 			/** Markdown. */
 			NOTES,
 			/** Any other file. */
-			FILE
+			FILE,
+			/** A shader that ran and failed. */
+			WARNING
 		}
 
 		/** What a row is, as TalkBack says it. */
@@ -91,6 +93,7 @@ public record Row(String key, Kind kind, Picture picture, String name,
 			FOLDER,
 			SHADER,
 			SHADER_NOT_RUN,
+			SHADER_FAILED,
 			PASS,
 			IMAGE,
 			INCLUDE,
