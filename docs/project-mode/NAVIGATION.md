@@ -382,7 +382,7 @@ All of them need the Russian, Ukrainian and both Chinese files (AGENTS 15); unti
 **Change** shows the drawer's list in a sheet over the New sheet: the same levels, rows, headings, order and path (`FolderBrowser`, which both show). It opens at the folder the New sheet creates in. What differs is the same on every level (`FolderChoice`):
 
 - A tap on a folder goes in, a part of the path goes up. Files are dimmed and do nothing; they are there so that the folder is recognised. TalkBack says that such a row is disabled.
-- A folder nothing can be created in is dimmed the same way: Examples, a single file, the library while its shaders still move, and every folder of one that is read-only.
+- Explore is not listed at all: nothing is created or moved there. A folder nothing can be created in is dimmed: a single file, the library while its shaders still move, and every folder of one that is read-only.
 - A folder that can no longer be opened is dimmed but goes in, as in the drawer, where **Choose folder again** starts Android's picker at it.
 - No search, no menu and no long press. No **Default shader**, as nothing is run here.
 - At the end of the path is **New folder** (`ic_new_folder`, no fill), in a folder where something can be created and nowhere else: it asks for a name as Rename does, with the same check and the same "is already here", and **Create** makes the folder in the folder shown and goes into it, so that **Use this folder** or **Move here** is the next tap. Nothing is made before the name is confirmed; Cancel of the sheet afterwards leaves the folder, as one made with New stays. The name is asked in a dialog, which a rotation closes as it closes Rename's.
