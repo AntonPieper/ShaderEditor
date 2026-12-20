@@ -98,7 +98,7 @@ public class UserFilesProvider extends DocumentsProvider {
 				.add(Root.COLUMN_TITLE, TITLE)
 				.add(Root.COLUMN_FLAGS, Root.FLAG_SUPPORTS_CREATE |
 						Root.FLAG_SUPPORTS_IS_CHILD | Root.FLAG_LOCAL_ONLY)
-				.add(Root.COLUMN_ICON, R.mipmap.ic_launcher);
+				.add(Root.COLUMN_ICON, R.mipmap.ic_launcher_vector);
 		return result;
 	}
 

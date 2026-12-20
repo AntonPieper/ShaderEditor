@@ -9,9 +9,53 @@ import java.util.Set;
  * One line of the drawer's list: a section heading, what the README
  * says first, told by its tap, or a row as it is seen with what the
  * editor has open and what runs.
+ *
+ * @param count   how many the section has, or -1 to say none
+ * @param ordered whether the order can be chosen at the heading
+ * @param tile    whether the row is a tile where pictures are shown
+ * @param link    what stands at the end of a heading to go on, or null
  */
-public record Item(String heading, Row row, boolean selected,
-		Set<Row.Mark> marks, Tap tap) {
+public record Item(String heading, int count, boolean ordered, Row row,
+		boolean tile, boolean selected, Set<Row.Mark> marks, Tap tap,
+		String link) {
+	public Item(String heading, int count, boolean ordered, Row row,
+			boolean tile, boolean selected, Set<Row.Mark> marks, Tap tap) {
+		this(heading, count, ordered, row, tile, selected, marks, tap, null);
+	}
+
+	public Item(String heading, Row row, boolean selected,
+			Set<Row.Mark> marks, Tap tap) {
+		this(heading, -1, false, row, false, selected, marks, tap);
+	}
+
+	/** The same line for row, which is the same file. */
+	Item with(Row row) {
+		return new Item(heading, count, ordered, row, tile, selected, marks,
+				tap, link);
+	}
+
+	/**
+	 * The position of the selected row to show, or -1: the file in the
+	 * editor, else a folder that holds it. A folder tile of Explore's
+	 * subjects stands before the file's row in the list, and the file
+	 * is where the person was.
+	 */
+	public static int selectedAt(List<Item> items) {
+		int folder = -1;
+		for (int i = 0; i < items.size(); ++i) {
+			Item item = items.get(i);
+			if (!item.selected()) {
+				continue;
+			} else if (item.row() == null ||
+					item.row().kind() != Row.Kind.FOLDER) {
+				return i;
+			} else if (folder < 0) {
+				folder = i;
+			}
+		}
+		return folder;
+	}
+
 	/** A file as the drawer finds it: the level listing it and its key. */
 	public record Place(Level level, String key) {
 		/**
@@ -70,8 +114,11 @@ public record Item(String heading, Row row, boolean selected,
 		}
 		for (Listing.Section section : listing.sections()) {
 			if (section.heading() != null) {
-				items.add(new Item(section.heading(), null, false,
-						EnumSet.noneOf(Row.Mark.class), Tap.NOTHING));
+				items.add(new Item(section.heading(), section.count(),
+						// One has no order.
+						section.ordered() && section.count() > 1, null,
+						false, false, EnumSet.noneOf(Row.Mark.class),
+						Tap.NOTHING, section.link()));
 			}
 			for (Row row : section.rows()) {
 				// A row of a folder opened before is its file, wherever
@@ -86,11 +133,16 @@ public record Item(String heading, Row row, boolean selected,
 				if (runs) {
 					marks.add(Row.Mark.RUNNING);
 				}
-				items.add(new Item(null, row, place.equals(open) ||
-						holds(row, open), marks,
+				items.add(new Item(null, -1, false, row,
+						!section.listed() && Tiles.is(row),
+						place.equals(open) || holds(row, open), marks,
 						// A folder that leads nowhere yet says why.
 						row.kind() == Row.Kind.FOLDER && row.enters() == null
 								? Tap.SAY_WHY
+								// Where a shader will stand, not read yet.
+								: row.kind() == Row.Kind.SHADER &&
+								row.key().isEmpty()
+								? Tap.NOTHING
 								: Tap.of(row.kind(),
 										runs || used.contains(place))));
 			}

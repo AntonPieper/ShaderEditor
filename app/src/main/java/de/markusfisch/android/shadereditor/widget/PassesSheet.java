@@ -1617,6 +1617,10 @@ public final class PassesSheet {
 				more = activity.getString(R.string.passes_first_frame);
 			} else {
 				more = facts != null ? PassFactLine.second(facts, words) : null;
+				// What the pass does, where nothing is worth more.
+				if (more == null && row.steps() > 1) {
+					more = words.runs(row.steps());
+				}
 			}
 			TextView line = view.findViewById(R.id.pass_line);
 			line.setText(more);
@@ -1778,7 +1782,7 @@ public final class PassesSheet {
 			current = is ? i : current;
 			var size = scale == null
 					? new RenderPlan.Size(line.width(), line.height())
-					: new RenderPlan.Target(scale, 0, 0, null, null, 0,
+					: new RenderPlan.Target(scale, 0, 0, null, null, 0, 1,
 							row.file(), 0).size(render, Integer.MAX_VALUE)
 					.value();
 			items.add(1, i, i, scale == null
@@ -1909,6 +1913,12 @@ public final class PassesSheet {
 			@Override
 			public String unchanged(long seconds) {
 				return context.getString(R.string.passes_unchanged, seconds);
+			}
+
+			@Override
+			public String runs(int steps) {
+				return context.getResources().getQuantityString(
+						R.plurals.passes_runs, steps, steps);
 			}
 		};
 	}

@@ -93,10 +93,6 @@ public class FaceTest {
 		assertArrayEquals(PNG, Face.of(Row.Kind.FOLDER, "Ink", PNG).png());
 		assertFace(Icon.FOLDER, Spoken.FOLDER, false,
 				Face.of(Row.Kind.FOLDER, "lib", null));
-		assertFace(Icon.EXAMPLES, Spoken.FOLDER, false,
-				Face.of(Face.Of.EXAMPLES, null, new byte[0], true));
-		assertEquals(Spoken.FOLDER,
-				Face.of(Face.Of.EXAMPLES, null, PNG, true).spoken());
 	}
 
 	@Test

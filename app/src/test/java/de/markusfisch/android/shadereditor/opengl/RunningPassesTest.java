@@ -43,9 +43,9 @@ public class RunningPassesTest {
 	// main.frag reads ink.frag and a picture.
 	@Test
 	public void ink() {
-		var rows = example("Ink/main.frag").rows();
-		assertEquals(List.of("Ink/seed.frag", "Ink/ink.frag",
-				"Ink/main.frag"), files(rows));
+		var rows = example("Wallpapers/Ink/main.frag").rows();
+		assertEquals(List.of("Wallpapers/Ink/seed.frag", "Wallpapers/Ink/ink.frag",
+				"Wallpapers/Ink/main.frag"), files(rows));
 		var seed = rows.get(0);
 		assertEquals(Kind.FIRST_FRAME, seed.kind());
 		assertTrue(seed.drawn());
@@ -64,10 +64,10 @@ public class RunningPassesTest {
 	// main.frag.
 	@Test
 	public void bloom() {
-		var rows = example("Bloom/main.frag").rows();
-		assertEquals(List.of("Bloom/scene.frag", "Bloom/bright.frag",
-				"Bloom/blur-x.frag", "Bloom/blur-y.frag",
-				"Bloom/main.frag"), files(rows));
+		var rows = example("Touch & tilt/Bloom/main.frag").rows();
+		assertEquals(List.of("Touch & tilt/Bloom/scene.frag", "Touch & tilt/Bloom/bright.frag",
+				"Touch & tilt/Bloom/blur-x.frag", "Touch & tilt/Bloom/blur-y.frag",
+				"Touch & tilt/Bloom/main.frag"), files(rows));
 		for (var row : rows) {
 			assertEquals(Kind.PASS, row.kind());
 			assertTrue(row.drawn());
@@ -83,9 +83,10 @@ public class RunningPassesTest {
 
 	@Test
 	public void gameOfLife() {
-		var rows = example("Game of Life/main.frag").rows();
-		assertEquals(List.of("Game of Life/seed.frag",
-				"Game of Life/life.frag", "Game of Life/main.frag"),
+		var rows = example("Simulations/Game of Life/main.frag").rows();
+		assertEquals(List.of("Simulations/Game of Life/seed.frag",
+				"Simulations/Game of Life/life.frag",
+				"Simulations/Game of Life/main.frag"),
 				files(rows));
 		assertEquals(List.of(new Read(1, ReadKind.LAST_FRAME),
 				new Read(0, ReadKind.FIRST_FRAME)), rows.get(1).reads());
@@ -94,7 +95,7 @@ public class RunningPassesTest {
 	// An unannotated backbuffer is the pass reading itself.
 	@Test
 	public void trailsReadsItselfThroughItsBackbuffer() {
-		var rows = example("Trails.frag").rows();
+		var rows = example("Touch & tilt/Trails/main.frag").rows();
 		assertEquals(1, rows.size());
 		assertEquals(List.of(new Read(0, ReadKind.LAST_FRAME)),
 				rows.get(0).reads());
@@ -104,13 +105,13 @@ public class RunningPassesTest {
 	// where a new one goes.
 	@Test
 	public void everyRowSaysWhereItsSizeIsWritten() {
-		var ink = example("Ink/main.frag").rows();
+		var ink = example("Wallpapers/Ink/main.frag").rows();
 		// ink.frag: "#pragma se target scale=0.5 initial=..." on line 11.
-		assertEquals(new RunningPasses.SizeLine(path("Ink/ink.frag"), 11,
+		assertEquals(new RunningPasses.SizeLine(path("Wallpapers/Ink/ink.frag"), 11,
 						true, 0.5, 0, 0),
 				ink.get(1).sizeLine());
 		// main.frag has none and no #version: a new one goes first.
-		assertEquals(new RunningPasses.SizeLine(path("Ink/main.frag"), 1,
+		assertEquals(new RunningPasses.SizeLine(path("Wallpapers/Ink/main.frag"), 1,
 				false, 1, 0, 0), ink.get(2).sizeLine());
 		// With #version on line 1, it goes on line 2.
 		var engine = new FakeEngine(prepare("main.frag", lines(
@@ -151,7 +152,7 @@ public class RunningPassesTest {
 	// change of what draws.
 	@Test
 	public void theGraphIsWhatDrawsWithoutWarningsOrSizeLines() {
-		var ink = example("Ink/main.frag");
+		var ink = example("Wallpapers/Ink/main.frag");
 		var moved = new ArrayList<RunningPasses.Row>();
 		var read = new ArrayList<RunningPasses.Row>();
 		for (var r : ink.rows()) {
@@ -162,17 +163,18 @@ public class RunningPassesTest {
 							"w", r.file(), 7)),
 					new RunningPasses.SizeLine(size.file(), size.line() + 1,
 							size.exists(), size.scale(), size.width(),
-							size.height()), r.fps() + 1));
+							size.height()), r.fps() + 1, r.steps()));
 			read.add(new RunningPasses.Row(r.file(), r.kind(), r.output(),
 					r.drawn(), r.output() ? List.of() : r.reads(), r.pictures(),
-					r.words(), r.startsFrom(), r.problems(), size, r.fps()));
+					r.words(), r.startsFrom(), r.problems(), size, r.fps(),
+					r.steps()));
 		}
 
 		assertFalse(ink.equals(new RunningPasses(moved)));
 		assertTrue(ink.sameGraph(new RunningPasses(moved)));
 		assertFalse(ink.sameGraph(new RunningPasses(read)));
 		assertFalse(ink.sameGraph(new RunningPasses(moved.subList(1, 3))));
-		assertFalse(ink.sameGraph(example("Bloom/main.frag")));
+		assertFalse(ink.sameGraph(example("Touch & tilt/Bloom/main.frag")));
 	}
 
 	@NonNull

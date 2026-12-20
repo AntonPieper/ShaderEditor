@@ -31,6 +31,7 @@ import java.util.concurrent.Executors;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.activity.managers.LibraryStart;
+import de.markusfisch.android.shadereditor.app.AppIcons;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.database.DataRecords;
 import de.markusfisch.android.shadereditor.database.DataSource;
@@ -49,6 +50,8 @@ import de.markusfisch.android.shadereditor.widget.Message;
 public class PreferencesFragment
 		extends PreferenceFragmentCompat
 		implements SharedPreferences.OnSharedPreferenceChangeListener {
+	// Not a stored setting: the choice is which launcher entry is enabled.
+	private static final String APP_ICON = "app_icon";
 	// Keep imports serialized across fragment recreation: they share import.db.
 	private static final ExecutorService databaseExecutor = Executors.newSingleThreadExecutor();
 	private final Handler handler = new Handler(Looper.getMainLooper());
@@ -176,6 +179,7 @@ public class PreferencesFragment
 			moveDatabase.setVisible(false);
 		}
 		wireFontLicences();
+		wireAppIcon();
 		wireImportExport();
 		setDatabaseOperationInProgress(databaseOperationInProgress);
 	}
@@ -277,6 +281,8 @@ public class PreferencesFragment
 					}
 				});
 			});
+		} else if (APP_ICON.equals(preference.getKey())) {
+			preference.setSummary(AppIcons.chosenName(requireContext()));
 		} else if (preference instanceof ListPreference) {
 			preference.setSummary(((ListPreference) preference).getEntry());
 		} else if (preference instanceof PreferenceGroup) {
@@ -320,6 +326,21 @@ public class PreferencesFragment
 					FontLicencesSheet.TAG);
 			return true;
 		});
+	}
+
+	private void wireAppIcon() {
+		Preference icon = findPreference(APP_ICON);
+		if (icon == null) {
+			return;
+		}
+		icon.setOnPreferenceClickListener(preference -> {
+			new AppIconSheet().show(getParentFragmentManager(),
+					AppIconSheet.TAG);
+			return true;
+		});
+		getParentFragmentManager().setFragmentResultListener(
+				AppIconSheet.TAG, this,
+				(key, result) -> setSummary(icon));
 	}
 
 	private void wireImportExport() {
