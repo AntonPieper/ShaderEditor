@@ -13,9 +13,13 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
+import de.markusfisch.android.shadereditor.adapter.Samples;
 
 public class ExamplesTest {
 	/** The folder of the bundled examples, as the app opens it. */
@@ -81,6 +85,91 @@ public class ExamplesTest {
 								" is called by no example",
 						Pattern.compile("\\b" + m.group(1) + "\\s*\\(")
 								.matcher(examples).find());
+			}
+		}
+	}
+
+	/** The folder of the pictures of the examples that exist only here. */
+	private static File pictures() {
+		return new File(folder().getParentFile(), "example-pictures");
+	}
+
+	// An example has its picture in exactly one place: Samples, for
+	// those release builds share, or the pictures' folder, at its path.
+	@Test
+	public void everyExampleHasAPictureInExactlyOnePlace() {
+		Set<String> shared = new HashSet<>();
+		for (Samples.Sample sample : Samples.ALL) {
+			shared.add(sample.path());
+		}
+		for (ProjectPath shader : shaders()) {
+			String name = shader.toString();
+			boolean own = new File(pictures(), name.substring(0,
+					name.length() - ".frag".length()) + ".webp").isFile();
+			assertTrue(name + " has no picture or two",
+					own != shared.contains(name));
+		}
+	}
+
+	@Test
+	public void everyPictureBelongsToAnExample() {
+		Set<String> examples = new HashSet<>();
+		for (ProjectPath shader : shaders()) {
+			examples.add(shader.toString());
+		}
+		List<String> found = new ArrayList<>();
+		pictures(pictures(), "", found);
+		assertFalse(found.isEmpty());
+		for (String picture : found) {
+			assertTrue(picture, examples.contains(picture.substring(0,
+					picture.length() - ".webp".length()) + ".frag"));
+		}
+	}
+
+	@Test
+	public void everyExampleHasALineInTheReadme() throws IOException {
+		Set<String> linked = new HashSet<>();
+		for (String target : readmeLinks()) {
+			linked.add(target.endsWith("/")
+					? target.substring(0, target.length() - 1)
+					: target);
+		}
+		for (ProjectPath shader : shaders()) {
+			String name = shader.toString();
+			assertTrue(name + " is not in the README", linked.contains(
+					name.contains("/") ? name.split("/")[0] : name));
+		}
+	}
+
+	@Test
+	public void everyReadmeLinkLeadsToAFile() throws IOException {
+		List<String> links = readmeLinks();
+		assertFalse(links.isEmpty());
+		for (String target : links) {
+			assertTrue(target, new File(folder(), target).exists());
+		}
+	}
+
+	private static List<String> readmeLinks() throws IOException {
+		List<String> links = new ArrayList<>();
+		Matcher m = Pattern.compile("(?m)^- \\[[^\\]]*]\\(([^)]*)\\)")
+				.matcher(text(new File(folder(), "README.md")));
+		while (m.find()) {
+			links.add(java.net.URLDecoder.decode(m.group(1).replace("+",
+					"%2B"), StandardCharsets.UTF_8));
+		}
+		return links;
+	}
+
+	private static void pictures(File dir, String prefix,
+			List<String> into) {
+		File[] files = dir.listFiles();
+		assertNotNull(files);
+		for (File file : files) {
+			if (file.isDirectory()) {
+				pictures(file, prefix + file.getName() + "/", into);
+			} else {
+				into.add(prefix + file.getName());
 			}
 		}
 	}

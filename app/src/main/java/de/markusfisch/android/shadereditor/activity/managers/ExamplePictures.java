@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import android.content.Context;
+import android.content.res.AssetManager;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -9,8 +10,10 @@ import androidx.annotation.NonNull;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
@@ -27,9 +30,15 @@ import de.markusfisch.android.shadereditor.project.Projects;
  * shaders, marked as bundled: only where it has none yet, so a picture
  * taken when an example ran on this phone stays, and a run replaces a
  * bundled one. The drawer then shows the examples
- * as any folder, and knows nothing of them.
+ * as any folder, and knows nothing of them. The pictures come from
+ * two places, each example's from one: Samples, for the examples that
+ * release builds share, and assets/example-pictures, which lies beside
+ * the tree of examples and has a picture at the path of its example,
+ * ending in .webp, for the examples that exist only in the tree.
  */
 final class ExamplePictures {
+	private static final String PICTURES = "example-pictures";
+	private static final String WEBP = ".webp";
 	private static final Executor READING =
 			Executors.newSingleThreadExecutor();
 	// The session filled in this process, so that a rotation reads none of
@@ -54,10 +63,20 @@ final class ExamplePictures {
 				if (previews == null) {
 					return;
 				}
-				Map<ProjectPath, byte[]> missing = new LinkedHashMap<>();
+				Map<String, Integer> shared = new LinkedHashMap<>();
 				for (Samples.Sample sample : Samples.ALL) {
-					ProjectPath path = ProjectPath.parse(sample.path())
-							.value();
+					shared.put(sample.path(), sample.thumbId());
+				}
+				List<String> own = new ArrayList<>();
+				listPictures(app.getAssets(), PICTURES, own);
+				Map<ProjectPath, byte[]> missing = new LinkedHashMap<>();
+				List<String> paths = new ArrayList<>(shared.keySet());
+				for (String picture : own) {
+					paths.add(picture.substring(PICTURES.length() + 1,
+							picture.length() - WEBP.length()) + ".frag");
+				}
+				for (String name : paths) {
+					ProjectPath path = ProjectPath.parse(name).value();
 					Previews.Picture stored = path != null
 							? previews.get(path)
 							: null;
@@ -65,7 +84,12 @@ final class ExamplePictures {
 							.NOT_CAPTURED.equals(stored.revision()))) {
 						continue;
 					}
-					byte[] picture = read(app, sample.thumbId());
+					Integer id = shared.get(name);
+					byte[] picture = id != null
+							? read(app, id)
+							: read(app.getAssets(), PICTURES + "/" +
+							name.substring(0, name.length() - ".frag".length())
+							+ WEBP);
 					// A capture stays; the bundled picture, kept before it
 					// was marked so, is marked now.
 					if (picture != null && (stored == null ||
@@ -91,8 +115,43 @@ final class ExamplePictures {
 		});
 	}
 
+	// Every picture below dir, by its path in the assets.
+	private static void listPictures(@NonNull AssetManager assets,
+			@NonNull String dir, @NonNull List<String> into) {
+		try {
+			String[] names = assets.list(dir);
+			for (String name : names != null ? names : new String[0]) {
+				String path = dir + "/" + name;
+				if (name.endsWith(WEBP)) {
+					into.add(path);
+				} else {
+					listPictures(assets, path, into);
+				}
+			}
+		} catch (IOException e) {
+			// Release builds have no such folder.
+		}
+	}
+
 	private static byte[] read(@NonNull Context context, int id) {
-		try (InputStream in = context.getResources().openRawResource(id)) {
+		try {
+			return read(context.getResources().openRawResource(id));
+		} catch (RuntimeException e) {
+			return null;
+		}
+	}
+
+	private static byte[] read(@NonNull AssetManager assets,
+			@NonNull String path) {
+		try {
+			return read(assets.open(path));
+		} catch (IOException e) {
+			return null;
+		}
+	}
+
+	private static byte[] read(@NonNull InputStream stream) {
+		try (InputStream in = stream) {
 			ByteArrayOutputStream out = new ByteArrayOutputStream();
 			byte[] buffer = new byte[8192];
 			for (int n; (n = in.read(buffer)) > 0; ) {

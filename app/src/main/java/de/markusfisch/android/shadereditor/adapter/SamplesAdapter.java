@@ -23,8 +23,7 @@ public class SamplesAdapter extends BaseAdapter {
 		for (Samples.Section section : Samples.Section.values()) {
 			boolean hasHeading = false;
 			for (Samples.Sample sample : Samples.ALL) {
-				if (sample.section() != section ||
-						sample.resId() == Samples.NO_TEXT) {
+				if (sample.section() != section) {
 					continue;
 				}
 				if (!hasHeading) {
