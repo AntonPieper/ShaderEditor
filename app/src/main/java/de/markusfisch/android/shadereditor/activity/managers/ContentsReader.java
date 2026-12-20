@@ -1,16 +1,17 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import android.os.Handler;
+import android.os.Looper;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 import de.markusfisch.android.shadereditor.navigation.Contents;
+import de.markusfisch.android.shadereditor.navigation.Holdings;
+import de.markusfisch.android.shadereditor.navigation.Kept;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 
@@ -24,30 +25,30 @@ final class ContentsReader {
 	// more do not fit into the smallest heap.
 	private static final int MOST = 50_000;
 
-	private final Handler handler;
-	@Nullable
-	private volatile Contents known;
+	private final Handler handler = new Handler(Looper.getMainLooper());
+	// What was read stays with the place, past this screen.
+	private final Kept kept;
 	// Which walk is the last one asked for; those before it end.
 	private volatile int asked;
-	private boolean tooMuch;
-	// What the last walk listed, and the files saved here since, by time.
-	@Nullable
-	private volatile List<OpenProject.Item> items;
-	private final Map<String, Long> touched = new ConcurrentHashMap<>();
 
-	ContentsReader(@NonNull Handler handler) {
-		this.handler = handler;
+	ContentsReader(@NonNull String key) {
+		kept = Kept.of(key);
+	}
+
+	/** What the folders of the place hold, said by the drawer. */
+	Holdings holdings() {
+		return kept.holdings;
 	}
 
 	/** What was read last, or null. Any thread. */
 	@Nullable
 	Contents known() {
-		return known;
+		return kept.known;
 	}
 
 	/** Whether there was more than it reads: nothing is known then. */
 	boolean isTooMuch() {
-		return tooMuch;
+		return kept.tooMuch;
 	}
 
 	/** Reads all of project again; done is called unless it was stopped. */
@@ -64,15 +65,15 @@ final class ContentsReader {
 				return;
 			}
 			Contents read = items.size() <= MOST
-					? Contents.told("", items, touched)
+					? Contents.told("", items, kept.touched)
 					: null;
 			handler.post(() -> {
 				if (walk == asked) {
-					this.items = read != null ? items : null;
-					known = read;
+					kept.items = read != null ? items : null;
+					kept.known = read;
 					// It saw the files saved before it began.
-					Contents.forgetSaves(touched, began);
-					tooMuch = read == null;
+					Contents.forgetSaves(kept.touched, began);
+					kept.tooMuch = read == null;
 					done.run();
 				}
 			});
@@ -86,16 +87,16 @@ final class ContentsReader {
 	 * is known before a walk ended: the walk to come sees the file.
 	 */
 	void touch(@NonNull String path, long time, @NonNull Runnable done) {
-		touched.put(path, time);
-		List<OpenProject.Item> had = items;
+		kept.touched.put(path, time);
+		List<OpenProject.Item> had = kept.items;
 		if (had == null) {
 			return;
 		}
 		FolderSource.LOOKS.execute(() -> {
-			Contents read = Contents.told("", had, touched);
+			Contents read = Contents.told("", had, kept.touched);
 			handler.post(() -> {
-				if (items == had) {
-					known = read;
+				if (kept.items == had) {
+					kept.known = read;
 					done.run();
 				}
 			});
