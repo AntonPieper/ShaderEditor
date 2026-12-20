@@ -12,7 +12,7 @@
 	android:background="@drawable/navigation_explore"
 	android:orientation="vertical">
 
-	<LinearLayout
+	<de.markusfisch.android.shadereditor.widget.ExploreLine
 		android:id="@+id/explore_line"
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
@@ -36,6 +36,7 @@
 			android:layout_width="0dp"
 			android:layout_height="wrap_content"
 			android:layout_weight="1"
+			android:maxLines="1"
 			android:textAppearance="?attr/textAppearanceTitleMedium"
 			android:textColor="@color/navigation_row_text" />
 
@@ -65,7 +66,7 @@
 			android:importantForAccessibility="no"
 			android:src="@drawable/ic_chevron_right"
 			app:tint="@color/navigation_row_mark" />
-	</LinearLayout>
+	</de.markusfisch.android.shadereditor.widget.ExploreLine>
 
 	<!-- One line that scrolls, the last word cut where it goes on -->
 	<HorizontalScrollView

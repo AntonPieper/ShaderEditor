@@ -55,8 +55,8 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Objects;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -69,6 +69,8 @@ import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.fragment.LibraryBackup;
 import de.markusfisch.android.shadereditor.markdown.MarkdownRender;
+import de.markusfisch.android.shadereditor.navigation.Aligned;
+import de.markusfisch.android.shadereditor.navigation.Comeback;
 import de.markusfisch.android.shadereditor.navigation.Crumb;
 import de.markusfisch.android.shadereditor.navigation.Face;
 import de.markusfisch.android.shadereditor.navigation.FileActions;
@@ -113,6 +115,9 @@ public class NavigationDrawer implements ShaderList {
 		 */
 		boolean onOpenFile(@NonNull String key, @NonNull ProjectPath path,
 				boolean single, @Nullable Bundle from);
+
+		/** Open the file just made in a folder, to write in. */
+		void onOpenMade(@NonNull String key, @NonNull ProjectPath path);
 
 		/** Show the file at path of key; what runs stays. */
 		void onShowFile(@NonNull String key, @NonNull ProjectPath path);
@@ -168,11 +173,12 @@ public class NavigationDrawer implements ShaderList {
 
 	// The file in the editor, the file that runs and the files it uses.
 	private Item.Place open;
-	// The file opened from a list that is not its folder (all shaders,
-	// Explore), and that level: the drawer comes back to it while that
-	// file is the one in the editor.
-	private Item.Place fromList;
-	private Level listLevel;
+	// The file tapped, and the level it was tapped on: the drawer comes
+	// back to it while that file is the one in the editor.
+	private Comeback comeback = Comeback.NONE;
+	// The file the level shown was last set for: the drawer opens where it
+	// was left, until another file comes into the editor.
+	private final Aligned aligned = new Aligned();
 	// Whether the person has no shader of their own yet: the drawer
 	// opens in Explore then.
 	private boolean first;
@@ -318,9 +324,8 @@ public class NavigationDrawer implements ShaderList {
 					public void onFile(@NonNull String key,
 							@NonNull ProjectPath path) {
 						reread(key, path);
-						if (host.onOpenFile(key, path, false, null)) {
-							close();
-						}
+						host.onOpenMade(key, path);
+						close();
 					}
 
 					@Override
@@ -455,8 +460,9 @@ public class NavigationDrawer implements ShaderList {
 			public void onDrawerClosed(@NonNull View view) {
 				back.setEnabled(false);
 				pendingReadme = null;
-				// It opens again where the file in the editor is.
-				browser.go(home());
+				// It opens again where it was left, unless another file came
+				// into the editor: then where that file is.
+				alignWithFile();
 				// Nothing more is read for rows nobody sees.
 				browser.imageFaces().stop();
 			}
@@ -519,7 +525,7 @@ public class NavigationDrawer implements ShaderList {
 		this.first = first;
 		storageRoot.setFirst(first);
 		if (!drawerLayout.isDrawerVisible(drawer)) {
-			browser.go(home());
+			goHome();
 		} else {
 			browser.refresh();
 		}
@@ -529,11 +535,14 @@ public class NavigationDrawer implements ShaderList {
 	// there, the drawer stands in it.
 	private void examplesKnown(@Nullable String key) {
 		storageRoot.setExamples(key);
+		if (key != null) {
+			browser.warm(key);
+		}
 		if (browser.isTop()) {
 			browser.refresh();
 		}
 		if (first && !drawerLayout.isDrawerVisible(drawer)) {
-			browser.go(home());
+			goHome();
 		}
 	}
 
@@ -573,7 +582,7 @@ public class NavigationDrawer implements ShaderList {
 		newFile.resume();
 		loadRecent();
 		if (!drawerLayout.isDrawerVisible(drawer)) {
-			browser.go(home());
+			goHome();
 		}
 		if (newShaderAsked) {
 			showNewShader();
@@ -601,7 +610,9 @@ public class NavigationDrawer implements ShaderList {
 		libraryRoot.readPictures();
 		loadRecent();
 		if (browser.folder() != null) {
-			browser.folder().forget();
+			// Every resume, also after a turn: the level shown keeps its
+			// rows until it is read again, or the list is thrown back.
+			browser.folder().forgetBut(browser.level());
 		}
 	}
 
@@ -660,14 +671,11 @@ public class NavigationDrawer implements ShaderList {
 		}
 		this.used = places;
 		if (!drawerLayout.isDrawerVisible(drawer)) {
-			// It opens where the file in the editor is, also when that
-			// came after the drawer closed; the rows of the level it is
-			// at already are made when it opens.
-			if (home().equals(browser.level())) {
-				unlisted = true;
-			} else {
-				browser.go(home());
-			}
+			// A file that came after the drawer closed is where it opens;
+			// the same file leaves it where it was. The rows of the level
+			// it is at already are made when it opens.
+			alignWithFile();
+			unlisted = true;
 		} else if (browser.listing() != null) {
 			browser.refresh();
 		}
@@ -1117,13 +1125,24 @@ public class NavigationDrawer implements ShaderList {
 		return !activity.isFinishing() && !activity.isDestroyed();
 	}
 
+	// Goes to where the file in the editor is, or where it was tapped on.
+	private void goHome() {
+		browser.go(home());
+		aligned.set(open);
+	}
+
+	// Goes there only if another file came into the editor and its level
+	// is not the one shown: that one keeps its list.
+	private void alignWithFile() {
+		if (aligned.goes(open, browser.level(), home())) {
+			browser.go(home());
+		}
+	}
+
 	@NonNull
 	private Level home() {
-		if (open != null && open.equals(fromList)) {
-			return listLevel;
-		}
 		if (open != null) {
-			return open.level();
+			return comeback.level(open, open.level());
 		}
 		return Explore.start(first, examplesKey, libraryKey != null
 				? Level.root(libraryKey)
@@ -1225,12 +1244,8 @@ public class NavigationDrawer implements ShaderList {
 			case READ_README -> showReadme(
 					browser.listing().intro().key(), null);
 			case OPEN, OPEN_AND_RUN, SHOW_IMAGE -> {
-				Level shown = browser.level();
-				if (shown.isAll() || shown.key() != null &&
-						shown.key().equals(examplesKey)) {
-					fromList = Item.Place.of(shown, key, browser.mounts());
-					listLevel = shown;
-				}
+				comeback = new Comeback(Item.Place.of(browser.level(), key,
+						browser.mounts()), browser.level());
 				if (source().open(item.row(),
 						item.tap() == Tap.OPEN_AND_RUN)) {
 					close();

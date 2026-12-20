@@ -102,13 +102,25 @@ public class HoldingsTest {
 	}
 
 	@Test
-	public void whatNeverRanAndWhatIsEmptyIsARow() {
+	public void aFolderOfShadersIsATileWhetherOneRanOrNot() {
 		hold(read("New/", "Never/", "Never/a.frag 1", "One/",
 				"One/main.frag 1", "One/a.png 1", "lib/", "lib/a.glsl 1"),
 				"New", "Never", "One", "lib");
-		for (String name : List.of("New", "Never", "One", "lib")) {
-			assertEquals(false, Tiles.is(row(name)));
-		}
+		// What holds a shader, one that never ran too, is a tile with an
+		// empty frame; what holds none is a row.
+		assertEquals(true, Tiles.is(row("Never")));
+		assertEquals(true, Tiles.is(row("One")));
+		assertEquals(List.of(), row("Never").picture().inside().shown());
+		holdings.settle();
+		assertEquals(true, Tiles.is(row("Never")));
+		assertEquals(true, Tiles.is(row("One")));
+		assertEquals(false, Tiles.is(row("New")));
+		assertEquals(false, Tiles.is(row("lib")));
+		// Once one ran, it keeps its place.
+		pictures.put("Never/a.frag", new byte[]{1});
+		hold(read("Never/", "Never/a.frag 1"), "Never");
+		holdings.settle();
+		assertEquals(true, Tiles.is(row("Never")));
 		assertEquals("Empty", row("New").detail());
 		assertEquals("1 shaders \u00b7 a.frag", row("Never").detail());
 		assertEquals("2 files \u00b7 a.png", row("One").detail());
@@ -133,6 +145,9 @@ public class HoldingsTest {
 		hold(read("lib/", "lib/b.frag 1"), "lib");
 		assertEquals(false, Tiles.is(row("lib")));
 		assertEquals(List.of("lib/b.frag"), shown("lib"));
+		// A folder of a shader is a tile from the next settle.
+		holdings.settle();
+		assertEquals(true, Tiles.is(row("lib")));
 	}
 
 	// Its main.frag's picture is known with the level that lists it.
