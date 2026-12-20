@@ -38,6 +38,7 @@ public class ShaderEditorApp extends Application {
 		}
 
 		preferences.init(this);
+		AppIcons.repair(this);
 		// Initialize the singleton instance for the application lifecycle.
 		// Other components will get this instance via Database.getInstance().
 		Database.getInstance(this);
