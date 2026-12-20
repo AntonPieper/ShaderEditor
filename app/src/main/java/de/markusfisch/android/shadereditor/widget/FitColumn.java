@@ -29,10 +29,17 @@ public class FitColumn extends LinearLayout {
 		super(context, attrs);
 	}
 
-	/** Whether a file is searched for, which the path may give way to. */
+	/**
+	 * Whether a file is searched for: the path is one line, its beginning
+	 * giving way, and may give way altogether.
+	 */
 	public void setSearching(boolean searching) {
 		if (this.searching != searching) {
 			this.searching = searching;
+			Breadcrumbs path = findViewById(R.id.navigation_path);
+			if (path != null) {
+				path.setCompact(searching);
+			}
 			requestLayout();
 		}
 	}
@@ -60,7 +67,7 @@ public class FitColumn extends LinearLayout {
 				shown = PathLayout.pathFits(available,
 						header.getMeasuredHeight(),
 						getResources().getDimensionPixelSize(
-								R.dimen.se_row_height),
+								R.dimen.se_row_height_two_line),
 						bar.getMeasuredHeight());
 			}
 			int wanted = shown ? VISIBLE : GONE;

@@ -22,16 +22,25 @@ import de.markusfisch.android.shadereditor.project.HostDirective.Wrap;
  * @param output index of the running shader's pass
  * @param reset  indices of passes with an initial source, in the order
  *               their history is initialized on reset
+ * @param controls what the author lets others turn, in the order of the
+ *               text (SPEC 3.3); they change nothing of the plan
  */
 public record RenderPlan(
 		List<Program> programs,
 		List<Pass> passes,
 		int output,
-		List<Integer> reset) {
+		List<Integer> reset,
+		List<Control> controls) {
 	public RenderPlan {
 		programs = List.copyOf(programs);
 		passes = List.copyOf(passes);
 		reset = List.copyOf(reset);
+		controls = List.copyOf(controls);
+	}
+
+	public RenderPlan(List<Program> programs, List<Pass> passes, int output,
+			List<Integer> reset) {
+		this(programs, passes, output, reset, List.of());
 	}
 
 	/**

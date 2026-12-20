@@ -171,6 +171,10 @@ public class MainActivity extends AppCompatActivity {
 				v -> editorFragment.showErrors());
 
 		screen.start(state, getIntent());
+		// After every callback of the screen, which Back asks first
+		// otherwise.
+		uiManager.fullScreen().registerBack();
+		uiManager.fullScreen().restore();
 
 		editorFragment.setOnEditPausedListener(text ->
 				screen.onEditPaused(text));
@@ -205,7 +209,9 @@ public class MainActivity extends AppCompatActivity {
 	// menu does.
 	@Override
 	public boolean onKeyShortcut(int keyCode, KeyEvent event) {
-		if (event.isCtrlPressed() && !event.isAltPressed()) {
+		// Nothing of the code is in sight, and none of it is shown.
+		if (!uiManager.fullScreen().isActive() && event.isCtrlPressed() &&
+				!event.isAltPressed()) {
 			MainMenuManager.EditorActions actions = createEditorActions();
 			if ((keyCode == KeyEvent.KEYCODE_F ||
 					keyCode == KeyEvent.KEYCODE_H) && actions.canFind()) {
@@ -226,14 +232,20 @@ public class MainActivity extends AppCompatActivity {
 		return super.onKeyShortcut(keyCode, event);
 	}
 
-	// Escape closes what stands over the code: Find, the drawer, the
-	// passes. Before the views get it: those of Android 16 clear the focus
-	// with it and leave all of that open. The tuning bar has its own.
+	// Escape ends Full screen, or closes what stands over the code: Find,
+	// the drawer, the passes. Before the views get it: those of Android 16
+	// clear the focus with it and leave all of that open. The tuning bar has
+	// its own.
 	@Override
 	public boolean dispatchKeyEvent(KeyEvent event) {
-		return event.getKeyCode() == KeyEvent.KEYCODE_ESCAPE &&
-				event.getAction() == KeyEvent.ACTION_DOWN &&
-				!screen.isTuning() && closeTopmost() ||
+		boolean escape = event.getKeyCode() == KeyEvent.KEYCODE_ESCAPE &&
+				event.getAction() == KeyEvent.ACTION_DOWN;
+		// The picture alone ends first, also over a tuning that has its own.
+		if (escape && uiManager.fullScreen().isActive()) {
+			uiManager.fullScreen().end();
+			return true;
+		}
+		return escape && !screen.isTuning() && closeTopmost() ||
 				super.dispatchKeyEvent(event);
 	}
 
@@ -323,7 +335,18 @@ public class MainActivity extends AppCompatActivity {
 	@Override
 	protected void onNewIntent(Intent intent) {
 		super.onNewIntent(intent);
+		// What comes from outside is shown as it is; it is not the user's
+		// to wait behind a picture.
+		uiManager.fullScreen().end();
 		screen.onNewIntent(intent);
+	}
+
+	@Override
+	public void onWindowFocusChanged(boolean hasFocus) {
+		super.onWindowFocusChanged(hasFocus);
+		if (hasFocus) {
+			uiManager.fullScreen().onWindowFocus();
+		}
 	}
 
 	@Override
@@ -396,6 +419,7 @@ public class MainActivity extends AppCompatActivity {
 			public void onNothingReported() {
 				runOnUiThread(() -> {
 					screen.forgetErrors();
+					uiManager.fullScreen().setErrors(0);
 					showErrors.setVisibility(View.GONE);
 					shownWarnings = List.of();
 					lastError = null;
@@ -417,6 +441,7 @@ public class MainActivity extends AppCompatActivity {
 						return;
 					}
 					screen.showErrors(infoLog);
+					uiManager.fullScreen().setErrors(ProjectDiagnostic.errorCount(infoLog));
 					ProjectDiagnostic before = lastError;
 					lastError = null;
 					showErrors.setVisibility(infoLog.isEmpty()
@@ -497,7 +522,9 @@ public class MainActivity extends AppCompatActivity {
 				// Not over the few lines of code left while the toolbar
 				// steps aside: the code marks the error, and the error
 				// button is back with the toolbar.
-				if (uiManager.areTopBarsAside() || Message.isHeld()) {
+				// Nor over the picture alone, which no touch is taken from.
+				if (uiManager.areTopBarsAside() || Message.isHeld() ||
+						uiManager.fullScreen().isActive()) {
 					return null;
 				}
 				Snackbar snackbar = Snackbar.make(mainCoordinator,
@@ -657,6 +684,18 @@ public class MainActivity extends AppCompatActivity {
 								(dialog, which) -> screen.delete())
 						.setNegativeButton(android.R.string.cancel, null)
 						.show();
+			}
+
+			@Override
+			public boolean canFullScreen() {
+				return uiManager.canFullScreen();
+			}
+
+			@Override
+			public void onFullScreen() {
+				if (uiManager.canFullScreen()) {
+					uiManager.fullScreen().start();
+				}
 			}
 
 			@Override
