@@ -27,10 +27,12 @@ public class StartActivity extends AppCompatActivity {
 		// Every launcher entry is an alias of this activity, and Android
 		// removes a task whose base intent names a component that was
 		// just disabled, which a choice of another icon does. CLEAR_TASK
-		// makes MainActivity the root of the task, so its base intent
-		// is MainActivity and the choice leaves the task alone; RESET
-		// marks the task as started from its front door, so that a later
-		// tap on any entry only brings it forward as it is.
+		// makes MainActivity the root of the task, and
+		// relinquishTaskIdentity in the manifest, which every alias
+		// takes over, lets the task take its base intent from there, so
+		// the choice leaves the task alone; RESET marks the task as
+		// started from its front door, so that a later tap on any entry
+		// only brings it forward as it is.
 		startActivity(new Intent(this, MainActivity.class)
 				.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK |
 						Intent.FLAG_ACTIVITY_CLEAR_TASK |
