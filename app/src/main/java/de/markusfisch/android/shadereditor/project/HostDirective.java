@@ -36,24 +36,16 @@ public record HostDirective(
 	// and how many bits each. A one or two channel target reads as GL
 	// says, (r, 0, 0, 1) and (r, g, 0, 1).
 	public enum Format {
-		R8(1, 8, "one number, 8 bits"),
-		RG8(2, 8, "two numbers, 8 bits"),
-		RGBA8(4, 8, "four numbers, 8 bits"),
-		R16F(1, 16, "one number, half float"),
-		RG16F(2, 16, "two numbers, half float"),
-		RGBA16F(4, 16, "four numbers, half float"),
-		R32F(1, 32, "one number, full float"),
-		RG32F(2, 32, "two numbers, full float"),
-		RGBA32F(4, 32, "four numbers, full float");
+		R8(1, 8), RG8(2, 8), RGBA8(4, 8),
+		R16F(1, 16), RG16F(2, 16), RGBA16F(4, 16),
+		R32F(1, 32), RG32F(2, 32), RGBA32F(4, 32);
 
 		public final int channels;
 		public final int bits;
-		public final String summary;
 
-		Format(int channels, int bits, String summary) {
+		Format(int channels, int bits) {
 			this.channels = channels;
 			this.bits = bits;
-			this.summary = summary;
 		}
 
 		public boolean isFloat() {
