@@ -2,8 +2,6 @@ package de.markusfisch.android.shadereditor.activity;
 
 import androidx.annotation.NonNull;
 
-import java.util.List;
-
 /**
  * Which of the app's tasks is the main screen, whatever is on top of it.
  * A launcher entry starts the app in a task of its own, so the running
@@ -12,22 +10,21 @@ import java.util.List;
  */
 final class MainTask {
 	/** A task of the app, as getAppTasks() describes it. */
-	record Task(int id, @NonNull String component, boolean launcher) {
+	record Task(int id, @NonNull String component, boolean launcher,
+			int activities) {
 	}
 
 	private MainTask() {
 	}
 
-	/** The task to bring to the front, or -1 when there is none. */
-	static int find(@NonNull List<Task> tasks, int ownId,
+	/**
+	 * Whether the task is one to bring to the front. One without an
+	 * activity (the user left it by Back) would only be started again
+	 * from its base intent, the file it was opened with.
+	 */
+	static boolean is(@NonNull Task task, int ownId,
 			@NonNull String mainActivity) {
-		for (Task task : tasks) {
-			if (task.id() != ownId &&
-					(task.component().equals(mainActivity) ||
-							task.launcher())) {
-				return task.id();
-			}
-		}
-		return -1;
+		return task.id() != ownId && task.activities() > 0 &&
+				(task.component().equals(mainActivity) || task.launcher());
 	}
 }

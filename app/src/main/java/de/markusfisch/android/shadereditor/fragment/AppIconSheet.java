@@ -87,15 +87,16 @@ public class AppIconSheet extends BottomSheetDialogFragment {
 			});
 			cells.add(cell);
 		}
-		// The cell's own padding is 8 dp on each side. The sheet is no
-		// wider than 640 dp, so the grid says how wide it is.
-		float cellWidth = widest + 16 * density;
-		grid.addOnLayoutChangeListener((v, l, tp, r, b, ol, ot, or, ob) -> {
-			int columns = columns(r - l, cellWidth);
-			if (columns != grid.getColumnCount()) {
-				grid.setColumnCount(columns);
-			}
-		});
+		// The cell's own padding is 8 dp on each side. The sheet is as wide
+		// as the screen, but no wider than its own limit, less its margins.
+		int width = getResources().getDisplayMetrics().widthPixels;
+		if (getDialog() instanceof BottomSheetDialog dialog &&
+				dialog.getBehavior().getMaxWidth() > 0) {
+			width = Math.min(width, dialog.getBehavior().getMaxWidth());
+		}
+		grid.setColumnCount(columns(width - 2 * getResources()
+				.getDimensionPixelSize(R.dimen.se_margin_sheet),
+				widest + 16 * density));
 		ViewCompat.setAccessibilityDelegate(grid,
 				new AccessibilityDelegateCompat() {
 					@Override
