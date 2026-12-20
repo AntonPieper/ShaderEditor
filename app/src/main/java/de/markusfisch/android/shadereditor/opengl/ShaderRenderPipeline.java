@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.opengl;
 
 import android.graphics.Bitmap;
 import android.opengl.GLES20;
+import android.os.Build;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -21,6 +22,7 @@ final class ShaderRenderPipeline {
 			@NonNull GlProgram program,
 			int resolutionLocation,
 			int limitLocation,
+			int cutLocation,
 			int frameUnit) {
 		@NonNull
 		static SurfaceProgram of(@NonNull GlDevice device, @NonNull GlProgram program) {
@@ -28,14 +30,25 @@ final class ShaderRenderPipeline {
 					program,
 					device.getUniformLocation(program, SURFACE_RESOLUTION),
 					device.getUniformLocation(program, SURFACE_LIMIT),
+					device.getUniformLocation(program, SURFACE_CUT),
 					program.getTextureUnit(SURFACE_FRAME));
 		}
 	}
 
-	private static final int THUMBNAIL_WIDTH = 144;
-	private static final int THUMBNAIL_HEIGHT = 144;
+	private static final int THUMBNAIL_WIDTH = ThumbnailCut.WIDTH;
+	private static final int THUMBNAIL_HEIGHT = ThumbnailCut.HEIGHT;
+	// Lossy: 300 pictures are a few megabytes. WEBP is lossy below 100
+	// and is all there is before Android 11.
+	@SuppressWarnings("deprecation")
+	private static final Bitmap.CompressFormat WEBP =
+			Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+					? Bitmap.CompressFormat.WEBP_LOSSY
+					: Bitmap.CompressFormat.WEBP;
+	private static final int WEBP_QUALITY = 80;
+	private static final float[] WHOLE = {0f, 0f, 1f, 1f};
 	private static final String SURFACE_RESOLUTION = "resolution";
 	private static final String SURFACE_LIMIT = "limit";
+	private static final String SURFACE_CUT = "cut";
 	private static final String SURFACE_FRAME = "frame";
 	// Samplers are lowp unless told otherwise, which would lose what an
 	// rgba16f target holds.
@@ -50,9 +63,12 @@ final class ShaderRenderPipeline {
 			
 			uniform vec2 resolution;
 			uniform float limit;
+			// The part of frame drawn: left, bottom, width, height.
+			uniform vec4 cut;
 			uniform sampler2D frame;
 			void main(void) {
-				vec4 c = texture2D(frame, gl_FragCoord.xy / resolution.xy);
+				vec4 c = texture2D(frame,
+						cut.xy + gl_FragCoord.xy / resolution.xy * cut.zw);
 				// PictureLimit.apply; only presenting has a limit, a
 				// stretch into a history keeps values above 1.
 				if (limit > 0.0) {
@@ -190,7 +206,8 @@ final class ShaderRenderPipeline {
 				THUMBNAIL_WIDTH,
 				THUMBNAIL_HEIGHT,
 				thumbnailFramebuffer,
-				0f);
+				0f,
+				ThumbnailCut.of(source.getWidth(), source.getHeight()));
 
 		final int pixels = THUMBNAIL_WIDTH * THUMBNAIL_HEIGHT;
 		final int[] rgba = new int[pixels];
@@ -223,7 +240,7 @@ final class ShaderRenderPipeline {
 					THUMBNAIL_WIDTH,
 					THUMBNAIL_HEIGHT,
 					Bitmap.Config.ARGB_8888);
-			bitmap.compress(Bitmap.CompressFormat.PNG, 100, out);
+			bitmap.compress(WEBP, WEBP_QUALITY, out);
 			return out.toByteArray();
 		} catch (OutOfMemoryError | IllegalArgumentException | IOException e) {
 			return null;
@@ -279,6 +296,17 @@ final class ShaderRenderPipeline {
 			int drawHeight,
 			@Nullable GlFramebuffer targetFramebuffer,
 			float limit) {
+		drawSurface(sourceTexture, drawWidth, drawHeight, targetFramebuffer,
+				limit, WHOLE);
+	}
+
+	private void drawSurface(
+			@Nullable GlTexture2D sourceTexture,
+			int drawWidth,
+			int drawHeight,
+			@Nullable GlFramebuffer targetFramebuffer,
+			float limit,
+			@NonNull float[] cut) {
 		if (sourceTexture == null || surfaceProgram == null) {
 			return;
 		}
@@ -291,6 +319,7 @@ final class ShaderRenderPipeline {
 		device.useProgram(program);
 		device.uniform2fv(surfaceProgram.resolutionLocation(), 1, drawResolution);
 		device.uniform1f(surfaceProgram.limitLocation(), limit);
+		device.uniform4fv(surfaceProgram.cutLocation(), 1, cut);
 		device.bindTexture(surfaceProgram.frameUnit(), sourceTexture);
 		device.clear(GLES20.GL_COLOR_BUFFER_BIT);
 		device.draw(quad);

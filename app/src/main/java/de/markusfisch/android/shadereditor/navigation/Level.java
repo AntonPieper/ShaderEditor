@@ -14,6 +14,12 @@ public record Level(String name, Level up) {
 
 	private static final String FOLDER = "folder:";
 
+	/**
+	 * What the level of all shaders of a folder is called in its path:
+	 * no file is, and it needs no escape where a level is kept.
+	 */
+	public static final String ALL = "\uE000all";
+
 	/** The root of a folder opened before, known to its source by key. */
 	public static Level root(String key) {
 		return new Level(FOLDER + key, TOP);
@@ -76,6 +82,11 @@ public record Level(String name, Level up) {
 	public String path() {
 		int slash = name.startsWith(FOLDER) ? name.indexOf('/') : -1;
 		return slash < 0 ? null : name.substring(slash + 1);
+	}
+
+	/** Whether this is the level that lists all shaders of a folder. */
+	public boolean isAll() {
+		return ALL.equals(path());
 	}
 
 	/** Whether this level is below the other one, at any depth. */

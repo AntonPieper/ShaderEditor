@@ -1,13 +1,16 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 
 import androidx.annotation.NonNull;
 
 import org.junit.Test;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -53,5 +56,21 @@ public class FolderPicturesTest {
 				.containsKey("a.frag"));
 		assertFalse(FolderSource.pictures(LOOKS, items, null)
 				.containsKey("Waves/main.frag"));
+	}
+
+	@Test
+	public void aPictureReadAgainIsTheOneItWas() {
+		byte[] old = {1, 2};
+		byte[] other = {3};
+		Map<String, byte[]> read = new HashMap<>();
+		read.put("same.frag", new byte[]{1, 2});
+		read.put("ranAgain.frag", other);
+		read.put("new.frag", other);
+		FolderSource.keep(read, Map.of("same.frag", old,
+				"ranAgain.frag", old, "gone.frag", old));
+		assertSame(old, read.get("same.frag"));
+		assertSame(other, read.get("ranAgain.frag"));
+		assertSame(other, read.get("new.frag"));
+		assertEquals(3, read.size());
 	}
 }

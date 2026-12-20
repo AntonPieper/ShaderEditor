@@ -9,7 +9,7 @@ public class LightListener extends AbstractListener {
 	}
 
 	public boolean register() {
-		return register(Sensor.TYPE_LIGHT);
+		return register(Sensor.TYPE_LIGHT, SensorRegistry.SLOW);
 	}
 
 	@Override

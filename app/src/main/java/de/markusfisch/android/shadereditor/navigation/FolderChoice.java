@@ -10,7 +10,8 @@ import java.util.Set;
  * file to, instead of a file to open: the same rows, of which only
  * folders go in. Files, and folders nothing can be created in, are there
  * to be recognised: they are dimmed and do nothing, and what the README
- * says is left out. A folder that was lost is dimmed too and goes in,
+ * says is left out, and so is Explore, which holds no folder of one's
+ * own. A folder that was lost is dimmed too and goes in,
  * where it can be chosen again.
  */
 public final class FolderChoice {
@@ -48,7 +49,9 @@ public final class FolderChoice {
 			Places places, String elsewhere, Level moving) {
 		List<Item> items = new ArrayList<>();
 		for (Item item : Item.of(listing, level, null, null, Set.of())) {
-			if (item.tap() == Tap.READ_README) {
+			// Nothing can be moved into Explore, nor made there.
+			if (item.tap() == Tap.READ_README ||
+					item.row() != null && Explore.isLine(item.row())) {
 				continue;
 			}
 			items.add(item.row() == null || item.row().kind() == Row.Kind.MORE

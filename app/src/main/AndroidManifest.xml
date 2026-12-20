@@ -42,7 +42,7 @@
 		android:supportsRtl="false"
 		android:resizeableActivity="true"
 		android:label="@string/app_name"
-		android:icon="@mipmap/ic_launcher"
+		android:icon="@mipmap/ic_launcher_vector"
 		android:theme="@style/Theme.ShaderEditor">
 		<service
 			android:name=".service.ShaderWallpaperService"
@@ -89,14 +89,71 @@
 		</provider>
 
 		<activity
-			android:name=".activity.SplashActivity"
+			android:name=".activity.StartActivity"
 			android:theme="@style/Theme.ShaderEditor.Splash"
+			android:relinquishTaskIdentity="true"
+			android:exported="true"/>
+		<!-- The icons of the app, one launcher entry each; exactly one is
+			enabled, and Settings changes which (AppIcons). The first is
+			the default and has the name every home screen of an older
+			version points to: it keeps it. An alias that was released
+			stays, or a phone that has it chosen is left with no entry.
+			An icon is one more alias here and its layers. -->
+		<activity-alias
+			android:name=".activity.SplashActivity"
+			android:targetActivity=".activity.StartActivity"
+			android:icon="@mipmap/ic_launcher_vector"
 			android:exported="true">
+			<meta-data
+				android:name="de.markusfisch.android.shadereditor.ICON_NAME"
+				android:resource="@string/icon_vector"/>
 			<intent-filter>
 				<action android:name="android.intent.action.MAIN"/>
 				<category android:name="android.intent.category.LAUNCHER"/>
 			</intent-filter>
-		</activity>
+		</activity-alias>
+		<activity-alias
+			android:name=".activity.IconCall"
+			android:targetActivity=".activity.StartActivity"
+			android:icon="@mipmap/ic_launcher_call"
+			android:enabled="false"
+			android:exported="true">
+			<meta-data
+				android:name="de.markusfisch.android.shadereditor.ICON_NAME"
+				android:resource="@string/icon_call"/>
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN"/>
+				<category android:name="android.intent.category.LAUNCHER"/>
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name=".activity.IconFold"
+			android:targetActivity=".activity.StartActivity"
+			android:icon="@mipmap/ic_launcher_fold"
+			android:enabled="false"
+			android:exported="true">
+			<meta-data
+				android:name="de.markusfisch.android.shadereditor.ICON_NAME"
+				android:resource="@string/icon_fold"/>
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN"/>
+				<category android:name="android.intent.category.LAUNCHER"/>
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name=".activity.IconClassic"
+			android:targetActivity=".activity.StartActivity"
+			android:icon="@mipmap/ic_launcher_classic"
+			android:enabled="false"
+			android:exported="true">
+			<meta-data
+				android:name="de.markusfisch.android.shadereditor.ICON_NAME"
+				android:resource="@string/icon_classic"/>
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN"/>
+				<category android:name="android.intent.category.LAUNCHER"/>
+			</intent-filter>
+		</activity-alias>
 		<!-- One main screen: singleTop would put a second one, with its
 			own copy of the open file, over a screen opened from the first. -->
 		<activity

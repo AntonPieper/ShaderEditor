@@ -10,11 +10,15 @@ import androidx.annotation.Nullable;
 public abstract class AbstractListener implements SensorEventListener {
 	public final Sample sample;
 
-	long last = 0;
+	// Written by the thread that registers, read by the one that reads.
+	volatile long last = 0;
 
 	private final SensorRegistry sensors;
 
 	private boolean listening = false;
+	// What registered last, for resume().
+	private int type;
+	private int period;
 	// Hears of every reading that publish() finds new.
 	@Nullable
 	private Runnable onChange;
@@ -36,6 +40,15 @@ public abstract class AbstractListener implements SensorEventListener {
 		}
 	}
 
+	// Registers again as before, after unregister(): the next reading is
+	// the first one again. Nothing is registered that never was.
+	public boolean resume() {
+		if (type == 0) {
+			return false;
+		}
+		return register(type, period);
+	}
+
 	public void unregister() {
 		if (!listening) {
 			return;
@@ -54,13 +67,17 @@ public abstract class AbstractListener implements SensorEventListener {
 		last = event.timestamp;
 	}
 
-	boolean register(int type) {
+	boolean register(int type, int period) {
 		if (listening) {
 			return false;
 		}
 
 		last = 0;
-		listening = sensors.register(this, type);
+		listening = sensors.register(this, type, period);
+		if (listening) {
+			this.type = type;
+			this.period = period;
+		}
 
 		return listening;
 	}
