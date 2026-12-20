@@ -52,7 +52,7 @@ public final class Projects {
 	}
 
 	public interface LibraryWork<T> {
-		T run(Library library, Library.Relocation relocation);
+		T run(Library library);
 	}
 
 	public interface Failure<T> {
@@ -105,16 +105,15 @@ public final class Projects {
 	// session, and list it among the recent projects. A folder of the app's
 	// own storage opens where it already is.
 	public void openTree(Uri tree, int resultFlags, Callback<Opened> done) {
-		Callback<Opened> answer = counted(done);
 		QUEUE.execute(() -> {
 			Locator locator = SafProjects.locate(context, tree);
-			if (openOwn(locator, locator, answer)) {
+			if (openOwn(locator, locator, done)) {
 				return;
 			} else if (locator != null && locator.kind() == Kind.TREE) {
 				SafProjects.keepGrant(context.getContentResolver(), tree,
 						resultFlags);
 			}
-			openNew(locator, answer);
+			openNew(locator, done);
 		});
 	}
 
@@ -166,47 +165,33 @@ public final class Projects {
 	// the app's own storage in the project that has it.
 	public void openDocument(Uri uri, int resultFlags,
 			Callback<Opened> done) {
-		Callback<Opened> answer = counted(done);
 		QUEUE.execute(() -> {
 			Locator document = new Locator(Kind.DOCUMENT, uri.toString());
 			if (!openOwn(SafProjects.locateDocument(context, uri), document,
-					answer)) {
+					done)) {
 				SafProjects.keepGrant(context.getContentResolver(), uri,
 						resultFlags);
-				openNew(document, answer);
+				openNew(document, done);
 			}
 		});
 	}
 
 	// Like a folder the picker granted.
 	public void openDirectory(File dir, Callback<Opened> done) {
-		Callback<Opened> answer = counted(done);
-		QUEUE.execute(() -> openNew(directory(dir), answer));
+		QUEUE.execute(() -> openNew(directory(dir), done));
 	}
 
-	// Made when it is not there. While a redo of the move is not finished it
-	// is not opened, and problem says why.
+	// Made when it is not there.
 	public void openLibrary(Callback<Opened> done) {
-		Callback<Opened> answer = counted(opened -> {
-			if (opened.id() != null) {
-				libraryId = opened.id();
-			}
-			done.done(opened);
-		});
 		QUEUE.execute(() -> {
-			String barrier = guarded(() -> library().finishRedo(
-					this::relocated), problem -> problem);
 			File folder = library().folder();
-			if (barrier == null) {
-				folder.mkdirs();
-			}
-			main.post(() -> {
-				if (barrier != null) {
-					answer.done(new Opened(null, null, barrier));
-				} else {
-					openDirectory(folder, answer);
+			folder.mkdirs();
+			main.post(() -> openDirectory(folder, opened -> {
+				if (opened.id() != null) {
+					libraryId = opened.id();
 				}
-			});
+				done.done(opened);
+			}));
 		});
 	}
 
@@ -375,7 +360,7 @@ public final class Projects {
 		QUEUE.execute(() -> {
 			Library library = library();
 			Map<ProjectPath, ProjectPath> places = guarded(() ->
-					library.enter(this::relocated) == null
+					library.enter() == null
 							? library.places(entry, paths)
 							: null, problem -> null);
 			Library.Copy copy = places != null ? library.copy(places) : null;
@@ -401,7 +386,7 @@ public final class Projects {
 							ProjectPath runs = places.get(entry);
 							String unkept = guarded(() -> library.keepLooks(
 									runs, looks.quality(),
-									looks.frameRateLimit(), this::relocated),
+									looks.frameRateLimit()),
 									problem -> problem);
 							main.post(() -> done.done(new Library.Copied(runs,
 									places.containsKey(shown)
@@ -447,7 +432,7 @@ public final class Projects {
 			byte[] picture, Callback<Library.Created> done) {
 		QUEUE.execute(() -> {
 			Library.Created created = guarded(() -> library().create(
-					title, untitled, builtIn, picture, this::relocated),
+					title, untitled, builtIn, picture),
 					problem -> new Library.Created(null, problem));
 			main.post(() -> done.done(created));
 		});
@@ -456,8 +441,7 @@ public final class Projects {
 	// done gets what still could not be kept, or null.
 	public void dressNewShader(ProjectPath path, byte[] builtIn,
 			byte[] picture, Callback<String> done) {
-		change(() -> library().dress(path, builtIn, picture,
-				this::relocated), done);
+		change(() -> library().dress(path, builtIn, picture), done);
 	}
 
 	// frameRateLimit: none for 0.
@@ -476,15 +460,14 @@ public final class Projects {
 
 	public void setQuality(ProjectPath path, float quality,
 			Callback<String> done) {
-		change(() -> library().setQuality(path, quality, this::relocated),
+		change(() -> library().setQuality(path, quality),
 				done);
 	}
 
 	// None for 0. The editor and the wallpaper draw it at most that fast.
 	public void setFrameRateLimit(ProjectPath path, int limit,
 			Callback<String> done) {
-		change(() -> library().setFrameRateLimit(path, limit,
-				this::relocated), done);
+		change(() -> library().setFrameRateLimit(path, limit), done);
 	}
 
 	// Both of from, for path too: a pass added draws as large and as often
@@ -495,13 +478,13 @@ public final class Projects {
 			Library library = library();
 			LibrarySettings settings = library.settings();
 			return library.keepLooks(path, settings.quality(from),
-					settings.frameRateLimit(from), this::relocated);
+					settings.frameRateLimit(from));
 		}, done);
 	}
 
 	// A file in the library's root, none when null.
 	public void setTemplate(ProjectPath path, Callback<String> done) {
-		change(() -> library().setTemplate(path, this::relocated), done);
+		change(() -> library().setTemplate(path), done);
 	}
 
 	// Null for an id that names none. Off the main thread.
@@ -530,7 +513,7 @@ public final class Projects {
 			return null;
 		}
 		return locator.equals(libraryLocator())
-				? library().store(this::relocated)
+				? library().store()
 				: Previews.store(sessions.folder(id));
 	}
 
@@ -591,40 +574,14 @@ public final class Projects {
 		});
 	}
 
-	// After what was asked before, with the relocation that keeps a session
-	// with a folder put aside; failure gets why it threw.
+	// After what was asked before; failure gets why it threw.
 	public <T> void onLibrary(LibraryWork<T> work, Failure<T> failure,
 			Callback<T> done) {
 		QUEUE.execute(() -> {
-			T result = guarded(() -> work.run(library(), this::relocated),
+			T result = guarded(() -> work.run(library()),
 					failure);
 			main.post(() -> done.done(result));
 		});
-	}
-
-	// On main, before the library's folder is put aside; false while the
-	// library, session id or null, is open or an opening is under way.
-	public boolean letLibraryGo(String id) {
-		// An opening asked for and not come to a session yet counts: it would
-		// get the folder that is put aside.
-		if (live().busy() || (id != null && live().isOpen(id))) {
-			return false;
-		}
-		// The next opening tells the session of the new one.
-		libraryId = null;
-		return true;
-	}
-
-	// The session goes with the folder put aside, so that the new library
-	// starts a session of its own.
-	private boolean relocated(File from, File to) {
-		try {
-			return sessions.relocate(
-					new Locator(Kind.DIRECTORY, from.getCanonicalPath()),
-					new Locator(Kind.DIRECTORY, to.getCanonicalPath()));
-		} catch (IOException e) {
-			return false;
-		}
 	}
 
 	// Reads the disk.
@@ -660,36 +617,8 @@ public final class Projects {
 		open(id, false, done);
 	}
 
-	// Every opening comes through here, so here the library is kept shut
-	// while a redo of the move is unfinished.
 	private void open(String id, boolean remember, Callback<Opened> done) {
-		Callback<Opened> answer = counted(done);
-		QUEUE.execute(() -> {
-			String barrier = guarded(() -> {
-				Locator locator = sessions.locator(id);
-				return locator != null && locator.equals(libraryLocator())
-						? library().finishRedo(this::relocated)
-						: null;
-			}, problem -> problem);
-			main.post(() -> {
-				if (barrier != null) {
-					answer.done(new Opened(id, null, barrier));
-				} else {
-					opened(id, remember, answer);
-				}
-			});
-		});
-	}
-
-	// On main: an opening counts until it is answered, so that no redo of
-	// the move begins in the middle of one.
-	private Callback<Opened> counted(Callback<Opened> done) {
-		LiveProjects live = live();
-		live.begin();
-		return opened -> {
-			live.end();
-			done.done(opened);
-		};
+		QUEUE.execute(() -> main.post(() -> opened(id, remember, done)));
 	}
 
 	private void opened(String id, boolean remember, Callback<Opened> done) {
@@ -799,16 +728,6 @@ public final class Projects {
 
 	// On the queue.
 	private void openNew(Locator locator, Callback<Opened> done) {
-		// Before a session is found for the library's folder: a redo finished
-		// here gives the old one to the folder that was put aside.
-		String barrier = locator != null && locator.equals(libraryLocator())
-				? guarded(() -> library().finishRedo(this::relocated),
-						problem -> problem)
-				: null;
-		if (barrier != null) {
-			main.post(() -> done.done(new Opened(null, null, barrier)));
-			return;
-		}
 		String[] description = locator != null
 				? SafProjects.describe(context, locator)
 				: null;

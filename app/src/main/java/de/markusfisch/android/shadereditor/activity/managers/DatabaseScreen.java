@@ -184,10 +184,6 @@ public final class DatabaseScreen implements ShaderScreen {
 	}
 
 	@Override
-	public void moveLibraryAgain() {
-	}
-
-	@Override
 	public void run() {
 		host.runText(open, shaderManager.previewShaderLauncher);
 	}

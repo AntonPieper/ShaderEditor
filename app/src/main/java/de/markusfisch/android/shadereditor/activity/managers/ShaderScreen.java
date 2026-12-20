@@ -91,9 +91,6 @@ public interface ShaderScreen {
 
 	void showExamples();
 
-	// Only offered where the shaders are files.
-	void moveLibraryAgain();
-
 	void run();
 
 	void toggleCode();

@@ -509,8 +509,6 @@
 	<string name="move_database">Move database shaders into files</string>
 	<string name="move_database_summary">At the next start. Off, they stay rows after the library\'s files</string>
 	<string name="library_not_moved_line">Not moved</string>
-	<string name="library_move_again">Move shaders again</string>
-	<string name="library_move_again_message">The library is put aside under another name, and every shader of the database is moved into a new one. Nothing is deleted.</string>
 	<plurals name="nav_delete_unsaved">
 		<item quantity="one">%1$d file has unsaved changes, which are deleted too: %2$s</item>
 		<item quantity="few">%1$d files have unsaved changes, which are deleted too: %2$s</item>

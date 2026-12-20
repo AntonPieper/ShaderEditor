@@ -389,8 +389,6 @@ The move runs by itself at the first start of a build that has project mode on, 
 - A library texture that no shader reads is not moved. It stays in the database, where Add texture still finds it and copies it into `textures/` when it is used (UX 4). Before the database code is removed (phase 3), those have to be written too.
 - The process may die at any point. The note is written before a name is used and after a shader is complete, so a second run continues where the first stopped, makes no second copy and loses nothing (FILES 5.1b lists every step).
 
-A debug build can **redo the move**: the library folder and its metadata are renamed aside (`Shaders before redo`, with a number when that is taken), nothing is deleted, and the move runs again into an empty library. It refuses while the library is open or holds unsaved text. The old library keeps its session, so opening `Shaders before redo` finds its undo histories again; its settings and pictures are kept in `files/library before redo` and are not attached to it again. The new library starts with a session, settings and pictures of its own.
-
 #### The archive
 
 **Export library** writes the library as one zip file, and **Import library** reads such a file back into the library, adding to what is there and never changing or removing a file. It is the backup of a build in which shaders are files: the database export of older builds holds none of them. FILES 5.1c says how both stay safe; UX 8 what the user sees.

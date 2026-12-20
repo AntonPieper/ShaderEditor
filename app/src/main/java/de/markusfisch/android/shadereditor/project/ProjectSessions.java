@@ -46,8 +46,8 @@ public final class ProjectSessions {
 	 */
 	public record Recent(String id, Locator locator, String name,
 			String location, long opened, boolean unsaved) {
-		// A folder of the app's own storage by its name now, as "Shaders before
-		// redo" for a library put aside, never by the name it had when opened.
+		// A folder of the app's own storage by its name now, never by the
+		// name it had when opened.
 		public String shownName() {
 			if (locator.kind() == Kind.DIRECTORY) {
 				String folder = new File(locator.value()).getName();
@@ -113,25 +113,6 @@ public final class ProjectSessions {
 		return replace(new File(root, id), LOCATOR, bytes.toByteArray())
 				? id
 				: null;
-	}
-
-	// The files it is about were moved to to: the session, with its unsaved
-	// text, histories and what it shows, follows. Returns whether no session
-	// is of from now.
-	public synchronized boolean relocate(Locator from, Locator to) {
-		String id = find(from);
-		if (id == null) {
-			return true;
-		}
-		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-		try (DataOutputStream out = new DataOutputStream(bytes)) {
-			out.writeInt(MAGIC);
-			out.writeUTF(to.kind().name());
-			out.writeUTF(to.value());
-		} catch (IOException e) {
-			return false;
-		}
-		return replace(new File(root, id), LOCATOR, bytes.toByteArray());
 	}
 
 	// Listed or not, in no particular order.
