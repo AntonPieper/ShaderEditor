@@ -83,7 +83,7 @@ public class FitTest {
 		int before = engine.device.draws.size();
 		var inspector = new PassInspector(engine.device);
 		engine.runtime.lastFrames(inspector.sources());
-		inspector.pictures(fit);
+		inspector.pictures(fit, 0);
 		var draws = engine.device.draws.subList(before,
 				engine.device.draws.size());
 		// The three pictures, and the fitted pass once more as its target

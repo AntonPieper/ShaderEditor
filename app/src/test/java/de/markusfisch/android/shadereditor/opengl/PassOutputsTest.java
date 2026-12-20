@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.opengl;
 
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.lines;
+import static de.markusfisch.android.shadereditor.opengl.TestProjects.path;
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.prepare;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -100,11 +101,6 @@ public class PassOutputsTest {
 						"vec4 ink;"),
 				problems(lines(HEAD, "layout(location = 0) out vec4 flow;",
 						"layout(location = 1) out int ink;", BODY)));
-		assertEquals(List.of("flow.frag:5: ink is declared inside #if: the " +
-						"outputs of a pass must not depend on a condition"),
-				problems(lines(HEAD, "layout(location = 0) out vec4 flow;",
-						"#ifdef TWO", "layout(location = 1) out vec4 ink;",
-						"#endif", BODY)));
 	}
 
 	@Test
@@ -160,11 +156,11 @@ public class PassOutputsTest {
 				.filter(c -> c.startsWith("drawBuffers")).toList());
 		var written = device.attachments.values().stream()
 				.filter(a -> a.containsKey(1)).toList();
-		assertEquals(List.of(Map.of(1, textureOf(device, "flow.frag", 1))),
+		assertEquals(List.of(Map.of(1, textureOf(device, 1))),
 				written);
 		// Main reads that texture.
 		var main = engine.draws("main.frag").get(0);
-		assertEquals(textureOf(device, "flow.frag", 1),
+		assertEquals(textureOf(device, 1),
 				(int) main.units().get(engine.unit("main.frag", "ink")));
 	}
 
@@ -214,7 +210,7 @@ public class PassOutputsTest {
 	}
 
 	@Test
-	public void aSelfReadingInputReadsTheOthersToo() {
+	public void aSelfReadingInputReadsTheOutputItNamesFromTheFrameBefore() {
 		var swarm = lines(HEAD, "layout(location = 0) out vec4 place;",
 				"layout(location = 1) out vec4 speed;",
 				"#pragma se input \"move.frag\" output=place frame=previous",
@@ -228,14 +224,16 @@ public class PassOutputsTest {
 		engine.draw(0);
 		engine.draw(1);
 		var move = engine.draws("move.frag");
+		var before = attachedTo(engine, move.get(0).target());
+		var now = attachedTo(engine, move.get(1).target());
 		int place = engine.unit("move.frag", "lastPlace");
 		int speed = engine.unit("move.frag", "lastSpeed");
-		// What each read is what the same variable drew the frame before.
-		assertEquals(move.get(0).target() == 0, false);
-		assertNotEquals(move.get(1).units().get(place),
-				move.get(1).units().get(speed));
-		assertNotEquals(move.get(1).target(),
-				(int) move.get(1).units().get(place));
+		// Each reads what the variable of its name drew: not the other
+		// one, and not what this frame draws.
+		assertEquals(before.get(0), move.get(1).units().get(place));
+		assertEquals(before.get(1), move.get(1).units().get(speed));
+		assertNotEquals(now.get(0), before.get(0));
+		assertNotEquals(now.get(1), before.get(1));
 	}
 
 	@Test
@@ -247,26 +245,207 @@ public class PassOutputsTest {
 		var errors = new java.util.ArrayList<ProjectDiagnostic>();
 		var made = PassTarget.create(new FakeGlDevice(), target,
 				new de.markusfisch.android.shadereditor.project.RenderPlan
-						.Size(8, 4), 2, 3, false,
+						.Size(8, 4), 2, 3, 0,
 				TargetFormats.of(3, ""), errors);
 		var size8 = new de.markusfisch.android.shadereditor.project
 				.RenderPlan.Size(8, 4);
 		assertNotNull(made);
-		assertTrue(made.fits(target, size8, 2, 3, false));
+		assertTrue(made.fits(target, size8, 2, 3, 0));
 		// Reading only one of the two, or one more, is another target.
-		assertFalse(made.fits(target, size8, 2, 2, false));
-		assertFalse(made.fits(target, size8, 2, 1, false));
+		assertFalse(made.fits(target, size8, 2, 2, 0));
+		assertFalse(made.fits(target, size8, 2, 1, 0));
 		assertTrue(made.has(1));
 		assertEquals(0, made.orFirst(0));
 	}
 
-	private static int textureOf(FakeGlDevice device, String file, int at) {
+	@Test
+	public void aLocationIsANumberAsGlslWritesIt() {
+		String bad = "ink: the location must be a number, as in " +
+				"layout(location = 1)";
+		for (String text : new String[]{"99999999999", "INK", "1 + 1", "09"}) {
+			assertEquals(text, List.of("flow.frag:4: " + bad), problems(
+					lines(HEAD, "layout(location = 0) out vec4 flow;",
+							"layout(location = " + text + ") out vec4 ink;",
+							BODY)));
+		}
+		// 0x1 and 01 are one, as is 1u.
+		for (String text : new String[]{"0x1", "01", "1u"}) {
+			var preparation = prepare("main.frag", main(
+					"#pragma se input \"flow.frag\" output=ink",
+					"uniform sampler2D ink;"), "flow.frag", lines(HEAD,
+					"layout(location = 0) out vec4 flow;",
+					"layout(location = " + text + ") out vec4 ink;", BODY));
+			assertEquals(text, List.of(), errorsOf(preparation));
+			var plan = preparation.plan();
+			assertEquals(text, 1, plan.passes().get(plan.output()).inputs()
+					.get(0).source().output());
+		}
+	}
+
+	@Test
+	public void anArrayTypeIsAnArrayWhereverTheBracketsAre() {
+		assertEquals(List.of("flow.frag:4: ink is an array: write one out " +
+						"variable for each output, each with its own " +
+						"layout(location = n)"),
+				problems(lines(HEAD, "layout(location = 0) out vec4 flow;",
+						"layout(location = 1) out vec4[2] ink;", BODY)));
+	}
+
+	// Nothing that built before is refused now because of a condition:
+	// what the driver says of the branch it compiles stands.
+	@Test
+	public void aConditionIsNotJudged() {
+		assertEquals(List.of(), problems(lines(HEAD, "#ifdef X",
+				"out highp vec4 flow;", "#else", "out mediump vec4 flow;",
+				"#endif", "void main() { flow = vec4(1.0); }")));
+		// Two names, one to a branch: both are the pass's.
+		var plan = prepare("main.frag", main(
+				"#pragma se input \"flow.frag\" output=b",
+				"uniform sampler2D ink;"), "flow.frag", lines(HEAD,
+				"#ifdef A", "out vec4 a;", "#else", "out vec4 b;", "#endif",
+				"void main() { }"));
+		assertEquals(List.of(), errorsOf(plan));
+		// Several of a file and one more in a condition, with no layout.
+		assertEquals(List.of(), problems(lines(HEAD,
+				"layout(location = 0) out vec4 flow;",
+				"layout(location = 1) out vec4 ink;", "#ifdef X",
+				"out vec3 debug;", "#endif", BODY)));
+		// One of its own and a vec3 beside it in a condition.
+		assertEquals(List.of(), problems(lines(HEAD, "out vec3 color;",
+				"#ifdef X", "out vec4 debug;", "#endif",
+				"void main() { color = vec3(1.0); }")));
+	}
+
+	@Test
+	public void anIncludeGuardAroundTheOutputsIsFine() {
+		var plan = prepare("main.frag", main(
+						"#pragma se input \"flow.frag\" output=ink",
+						"uniform sampler2D ink;"),
+				"flow.frag", lines(HEAD, "#include \"outs.glsl\"", BODY),
+				"outs.glsl", lines("#ifndef OUTS", "#define OUTS",
+						"layout(location = 0) out vec4 flow;",
+						"layout(location = 1) out vec4 ink;", "#endif"));
+		assertEquals(List.of(), errorsOf(plan));
+		var built = plan.plan();
+		assertEquals(1, built.passes().get(built.output()).inputs().get(0)
+				.source().output());
+	}
+
+	// Only an output that something reads has a picture: here the shader
+	// reads its own ink from the frame before.
+	@Test
+	public void theRunningShaderShowsAnotherOfItsOutputsWhenAsked() {
+		var engine = new FakeEngine(prepare("main.frag", lines(HEAD,
+				"layout(location = 0) out vec4 flow;",
+				"layout(location = 1) out vec4 ink;",
+				"#pragma se input \"main.frag\" frame=previous output=ink",
+				"uniform sampler2D lastInk;",
+				"void main() { flow = vec4(1.0); " +
+						"ink = texture(lastInk, vec2(0.0)); }")), 3);
+		assertNotNull(engine.diagnostics.toString(), engine.runtime);
+		engine.resize(8, 4);
+		engine.draw(0);
+		int flow = presentedTexture(engine);
+		engine.runtime.showOutput(1);
+		engine.draw(1);
+		int ink = presentedTexture(engine);
+		assertNotEquals(flow, ink);
+		engine.runtime.showOutput(0);
+		engine.draw(2);
+		assertNotEquals(ink, presentedTexture(engine));
+	}
+
+	// What a draw into the texture at location 0 drew into, by location.
+	private static Map<Integer, Integer> attachedTo(FakeEngine engine,
+			int first) {
+		for (var attached : engine.device.attachments.values()) {
+			if (attached.get(0) != null && attached.get(0) == first) {
+				return attached;
+			}
+		}
+		throw new AssertionError("nothing attached to " + first);
+	}
+
+	private static int presentedTexture(FakeEngine engine) {
+		var presented = engine.presented();
+		var draw = presented.get(presented.size() - 1);
+		return draw.units().get(engine.stretchUnit(draw));
+	}
+
+	@Test
+	public void theInspectorFindsThePictureOfTheOutputShown() {
+		var inspector = new PassInspector(new FakeGlDevice());
+		var a = path("a.frag");
+		inspector.sources().add(a, 0, new GlTexture2D(1), 8, 8,
+				de.markusfisch.android.shadereditor.project.HostDirective
+						.Format.RGBA8);
+		inspector.sources().add(a, 1, new GlTexture2D(2), 8, 8,
+				de.markusfisch.android.shadereditor.project.HostDirective
+						.Format.RGBA8);
+		inspector.sources().add(path("b.frag"), 0, new GlTexture2D(3), 8, 8,
+				de.markusfisch.android.shadereditor.project.HostDirective
+						.Format.RGBA8);
+		assertEquals(1, inspector.slotOf(a, 1));
+		assertEquals(0, inspector.slotOf(a, 0));
+		// An output it has no picture of: the first of the file.
+		assertEquals(0, inspector.slotOf(a, 5));
+		assertEquals(2, inspector.slotOf(path("b.frag"), 1));
+		assertEquals(-1, inspector.slotOf(path("c.frag"), 0));
+	}
+
+	// A seed is drawn by a shader of one output: into location 0 alone,
+	// where the others start empty, and the draw buffers are all again.
+	@Test
+	public void aSeedGoesIntoLocation0OnlyAndTheOthersStayDrawnInto() {
+		var engine = new FakeEngine(prepare("main.frag", main(
+						"#pragma se input \"flow.frag\"",
+						"uniform sampler2D flow;"),
+				"flow.frag", lines(HEAD,
+						"#pragma se target initial=\"seed.frag\"",
+						"layout(location = 0) out vec4 flow;",
+						"layout(location = 1) out vec4 ink;",
+						"#pragma se input \"flow.frag\" frame=previous " +
+								"output=ink",
+						"uniform sampler2D lastInk;",
+						"void main() { flow = vec4(1.0); " +
+								"ink = texture(lastInk, vec2(0.0)); }"),
+				"seed.frag", lines(HEAD, "out vec4 c;",
+						"void main() { c = vec4(1.0); }")), 3);
+		assertNotNull(engine.diagnostics.toString(), engine.runtime);
+		engine.resize(8, 4);
+		engine.draw(0);
+		var calls = engine.device.calls;
+		int seed = calls.indexOf("drawBuffers 1");
+		assertTrue(calls.toString(), seed > -1);
+		int back = calls.subList(seed + 1, calls.size())
+				.indexOf("drawBuffers 3");
+		assertTrue(calls.toString(), back > -1);
+		assertTrue(calls.subList(seed + 1, seed + 1 + back).stream()
+				.anyMatch(c -> c.startsWith("draw ")));
+	}
+
+	// Only what is read with a mipmap filter costs mipmaps.
+	@Test
+	public void onlyTheOutputReadWithMipmapsMakesThem() {
+		var engine = engine(main(
+				"#pragma se input \"flow.frag\" mipmap=linear output=ink",
+				"uniform sampler2D ink;",
+				"#pragma se input \"flow.frag\"",
+				"uniform sampler2D flow;"), FLOW);
+		engine.draw(0);
+		var made = engine.device.calls.stream()
+				.filter(c -> c.startsWith("mipmap ")).distinct().toList();
+		assertEquals(made.toString(), 1, made.size());
+		assertEquals("mipmap " + textureOf(engine.device, 1), made.get(0));
+	}
+
+	private static int textureOf(FakeGlDevice device, int at) {
 		for (var attached : device.attachments.values()) {
 			if (attached.containsKey(at)) {
 				return attached.get(at);
 			}
 		}
-		throw new AssertionError(file);
+		throw new AssertionError("nothing drawn at " + at);
 	}
 
 	private static FakeEngine engine(String main, String flow) {
