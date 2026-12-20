@@ -936,11 +936,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 			if (picture instanceof GlTexture2D texture) {
 				device.applySampling(texture, Sampling.IMAGE);
-				// The picture is drawn by a shader of one output: it seeds
-				// the out variable at location 0, the others start empty.
-				targets[pass].seeding(true);
-				pipeline.stretch(texture, targets[pass].history());
-				targets[pass].seeding(false);
+				// Into the out variable the pass reads of itself, as a
+				// reader expects; the others start empty.
+				targets[pass].seed(pipeline, texture, seeded(pass));
 			}
 		}
 		for (var target : targets) {
@@ -948,6 +946,21 @@ final class PlanRuntime implements ShaderSwap.Build {
 				target.updateHistoryMipmaps();
 			}
 		}
+	}
+
+	// The out variable an initial picture is drawn into: the first the
+	// pass reads of the frame before, else the one at location 0.
+	private int seeded(int pass) {
+		int seeded = Integer.MAX_VALUE;
+		for (var input : plan.passes().get(pass).inputs()) {
+			var source = input.source();
+			if (source.kind() == RenderPlan.Source.Kind.PASS &&
+					source.pass() == pass &&
+					input.frame() == Frame.PREVIOUS) {
+				seeded = Math.min(seeded, source.output());
+			}
+		}
+		return backbuffer[pass] || seeded == Integer.MAX_VALUE ? 0 : seeded;
 	}
 
 	// With resolution and pixel positions in the target's size, and on

@@ -21,6 +21,18 @@ final class Glsl {
 	private Glsl() {
 	}
 
+	// Whether the text declares a uniform of this name.
+	private static boolean declaresUniform(List<String> code, String name) {
+		Pattern declaration = Pattern.compile("\\buniform\\s+(?:\\w+\\s+)*?" +
+				Pattern.quote(name) + "\\s*[;\\[,=]");
+		for (String line : code) {
+			if (declaration.matcher(line).find()) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	static PassSource pass(ProjectFiles files, ProjectPath file,
 			ProjectLimits limits, Builtins builtins) {
 		SourceAssembly assembly = SourceAssembly.assemble(files, file,
@@ -39,6 +51,21 @@ final class Glsl {
 				diagnostics.add(new ProjectDiagnostic(
 						ProjectDiagnostic.Severity.ERROR, problem.message(),
 						at.file(), at.line()));
+			}
+		}
+		for (PassOutputs.Output output : outputs) {
+			if (builtins.names().contains(output.name()) &&
+					declaresUniform(code, output.name())) {
+				SourceLocation at = directives.sourceMap()
+						.locate(output.line());
+				if (at != null && !at.isGenerated()) {
+					diagnostics.add(new ProjectDiagnostic(
+							ProjectDiagnostic.Severity.ERROR,
+							output.name() + " is an out variable and the " +
+									"builtin uniform " + output.name() +
+									" at once: rename the out variable",
+							at.file(), at.line()));
+				}
 			}
 		}
 		boolean main = false;
