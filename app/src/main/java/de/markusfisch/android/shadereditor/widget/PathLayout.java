@@ -10,7 +10,7 @@ public final class PathLayout {
 	 * after the one that does not fit; a child is never split from its
 	 * own end, and a line holds at least one.
 	 */
-	public static int[] lines(int[] widths, int room) {
+	static int[] lines(int[] widths, int room) {
 		int[] lines = new int[widths.length];
 		int line = 0;
 		int x = 0;
@@ -30,7 +30,7 @@ public final class PathLayout {
 	 * under it and the bar would then keep less than reserve, and never
 	 * less than one line. Beyond it the path scrolls.
 	 */
-	public static int maxHeight(int available, int reserve, int line) {
+	static int maxHeight(int available, int reserve, int line) {
 		return Math.max(line, Math.min(available / 2, available - reserve));
 	}
 
@@ -39,7 +39,7 @@ public final class PathLayout {
 	 * below: the first line takes edge above, the last below, so that
 	 * the room of the header's padding is part of their tap targets.
 	 */
-	public static int[] edges(int line, int last, int edge) {
+	static int[] edges(int line, int last, int edge) {
 		return new int[]{line == 0 ? edge : 0, line == last ? edge : 0};
 	}
 
