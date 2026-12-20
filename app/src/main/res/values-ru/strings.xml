@@ -886,4 +886,11 @@
 	<string name="share_missing_message">Не хватает или нельзя отправить:\n\n%s</string>
 	<string name="share_anyway">Всё равно поделиться</string>
 	<string name="not_shared">Не отправлено: %s</string>
+	<string name="app_icon">Значок приложения</string>
+	<string name="app_icon_note">Некоторые лаунчеры убирают значок с главного экрана, когда он меняется. В списке приложений он остаётся.</string>
+	<string name="app_icon_chosen">Выбрано</string>
+	<string name="icon_vector">Vector</string>
+	<string name="icon_call">Call</string>
+	<string name="icon_fold">Fold</string>
+	<string name="icon_classic">Классический</string>
 </resources>
