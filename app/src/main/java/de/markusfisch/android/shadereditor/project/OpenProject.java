@@ -2656,6 +2656,8 @@ public final class OpenProject {
 				? null
 				: record.base(), generation));
 		record.drop().removeListener(record.listener);
+		// Never again of the text that a file read anew has.
+		failed.remove(record.path);
 		if (!record.needed()) {
 			records.remove(record.path);
 		}

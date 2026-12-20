@@ -1,10 +1,12 @@
 package de.markusfisch.android.shadereditor.navigation;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
@@ -42,7 +44,7 @@ public class FileMarksTest {
 				new Reading.Entry("a.frag", false),
 				new Reading.Entry("b.frag", false),
 				new Reading.Entry("c.frag", false)));
-		List<Row> rows = new java.util.ArrayList<>();
+		List<Row> rows = new ArrayList<>();
 		rows.add(withFace(rows(reading, ROOT).get(0),
 				Face.of(Face.Of.FILE, "a.frag", null, true)));
 		rows.add(withFace(rows(reading, ROOT).get(1),
@@ -53,7 +55,7 @@ public class FileMarksTest {
 		assertEquals(Row.Picture.Spoken.SHADER_FAILED,
 				marked.get(0).picture().spoken());
 		assertEquals(Row.Picture.Icon.WARNING, marked.get(0).picture().icon());
-		assertTrue(!marked.get(0).picture().frame());
+		assertFalse(marked.get(0).picture().frame());
 		assertEquals(Row.Picture.Spoken.SHADER, marked.get(1).picture().spoken());
 		assertEquals(Row.Picture.Spoken.SHADER_NOT_RUN,
 				marked.get(2).picture().spoken());

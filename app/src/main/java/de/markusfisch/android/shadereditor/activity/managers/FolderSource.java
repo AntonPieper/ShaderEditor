@@ -454,7 +454,8 @@ final class FolderSource {
 								? ordered.sections()
 								: List.of(), used, running(),
 						this::runs, !file && writable.contains(path),
-						writableRead(), movable, unsaved(), outside(), gone(), failed(),
+						writableRead(), movable, unsaved(), outside(), gone(),
+						failed(),
 						decoration != null ? decoration.mounts() : List.of()),
 				words);
 		// A folder that cannot be changed, such as the examples, says
