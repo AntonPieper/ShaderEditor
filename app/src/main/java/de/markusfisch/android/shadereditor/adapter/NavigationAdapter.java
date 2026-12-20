@@ -7,6 +7,7 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.text.SpannableString;
 import android.text.style.BackgroundColorSpan;
+import android.text.style.ForegroundColorSpan;
 import android.util.LruCache;
 import android.view.Gravity;
 import android.view.LayoutInflater;
@@ -33,6 +34,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.navigation.Finding;
 import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Notice;
+import de.markusfisch.android.shadereditor.navigation.PathName;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.Tap;
 import de.markusfisch.android.shadereditor.widget.FileNameView;
@@ -378,6 +380,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 
 	private final class RowHolder extends RecyclerView.ViewHolder {
 		private final ImageView picture;
+		private final View frame;
+		private final View folderMark;
 		private final FileNameView name;
 		private final TextView detail;
 		private final View unsaved;
@@ -392,6 +396,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			super(view);
 			picture = view.findViewById(R.id.navigation_picture);
 			picture.setClipToOutline(true);
+			frame = view.findViewById(R.id.navigation_tile);
+			folderMark = view.findViewById(R.id.navigation_folder_mark);
 			name = view.findViewById(R.id.navigation_name);
 			detail = view.findViewById(R.id.navigation_detail);
 			unsaved = view.findViewById(R.id.navigation_unsaved);
@@ -425,12 +431,12 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 							: R.dimen.se_row_height_two_line));
 			bindPicture(item, row.picture());
 			// Its place stays, so that the text lines up with the names.
-			picture.setVisibility(row.kind() == Row.Kind.MORE
+			frame.setVisibility(row.kind() == Row.Kind.MORE
 					? View.INVISIBLE
 					: View.VISIBLE);
 			// Beside the name when there is a second line, else centred.
 			LinearLayout.LayoutParams place =
-					(LinearLayout.LayoutParams) picture.getLayoutParams();
+					(LinearLayout.LayoutParams) frame.getLayoutParams();
 			place.gravity = row.detail() == null
 					? Gravity.CENTER_VERTICAL
 					: Gravity.TOP;
@@ -438,7 +444,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					? 0
 					: itemView.getResources().getDimensionPixelSize(
 							R.dimen.se_row_padding_vertical);
-			name.setName(row.name());
+			bindName(item, row);
 			// The scale's medium weight for the selected row.
 			TextViewCompat.setTextAppearance(name, item.selected()
 					? com.google.android.material.R.style.TextAppearance_Material3_TitleMedium
@@ -474,18 +480,61 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					: View.GONE);
 		}
 
+		// A name on one line, cut in its middle where it does not fit. The
+		// name of a file listed from deeper down is its path from here: the
+		// part that tells it bright, the rest dim, on as many lines as it
+		// needs and never cut. What a search found in a name is marked.
+		private void bindName(@NonNull Item item, @NonNull Row row) {
+			String shown = row.name();
+			boolean file = row.kind() != Row.Kind.FOLDER &&
+					row.kind() != Row.Kind.MORE;
+			boolean path = file && PathName.is(shown);
+			int at = file && query != null && row.detail() == null
+					? Finding.at(shown, query)
+					: -1;
+			name.setMaxLines(path ? Integer.MAX_VALUE : 1);
+			if (!path && at < 0) {
+				name.setName(shown);
+				return;
+			}
+			SpannableString text = new SpannableString(shown);
+			if (path) {
+				int dim = AppCompatResources.getColorStateList(
+						itemView.getContext(), R.color.navigation_row_mark)
+						.getDefaultColor();
+				int start = PathName.start(shown);
+				int end = PathName.end(shown);
+				if (start > 0) {
+					text.setSpan(new ForegroundColorSpan(dim), 0, start, 0);
+				}
+				if (end < shown.length()) {
+					text.setSpan(new ForegroundColorSpan(dim), end,
+							shown.length(), 0);
+				}
+			}
+			if (at > -1) {
+				text.setSpan(highlight(), at, at + query.length(), 0);
+			}
+			name.setText(text);
+		}
+
+		@NonNull
+		private BackgroundColorSpan highlight() {
+			return new BackgroundColorSpan(ColorUtils.setAlphaComponent(
+					MaterialColors.getColor(detail,
+							androidx.appcompat.R.attr.colorPrimary), 0x4d));
+		}
+
 		@NonNull
 		private CharSequence marked(@NonNull String line, int at) {
 			SpannableString marked = new SpannableString(line);
-			marked.setSpan(new BackgroundColorSpan(
-					ColorUtils.setAlphaComponent(MaterialColors.getColor(detail,
-							androidx.appcompat.R.attr.colorPrimary), 0x4d)),
-					at, at + query.length(), 0);
+			marked.setSpan(highlight(), at, at + query.length(), 0);
 			return marked;
 		}
 
 		private void bindPicture(@NonNull Item item,
 				@NonNull Row.Picture picture) {
+			folderMark.setVisibility(View.GONE);
 			byte[] png = picture.png();
 			Bitmap bitmap = png != null && png.length > 0 ? decode(png) : null;
 			Row row = item.row();
@@ -530,6 +579,11 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				case WARNING -> R.drawable.ic_warning;
 			};
 			boolean isIcon = bitmap == null && picture.resource() == 0;
+			// A folder that shows a picture is told from a file by its mark;
+			// without one its icon says it.
+			folderMark.setVisibility(row.kind() == Row.Kind.FOLDER && !isIcon
+					? View.VISIBLE
+					: View.GONE);
 			this.picture.setBackgroundResource(isIcon
 					? 0
 					: R.drawable.picture_placeholder);

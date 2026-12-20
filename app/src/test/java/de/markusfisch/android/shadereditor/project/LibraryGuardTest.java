@@ -571,8 +571,8 @@ public class LibraryGuardTest {
 		List<Item.Place> places = new ArrayList<>();
 		for (Listing.Section section : finding.find("a", 99).sections()) {
 			for (Row row : section.rows()) {
-				found.add(row.detail());
-				if (row.name().equals("main.frag")) {
+				found.add(row.detail() != null ? row.detail() : row.name());
+				if (row.name().endsWith("main.frag")) {
 					places.add(Item.Place.of(Level.root("storage0"), row.key(),
 							List.of(shaders, examples)));
 				}
