@@ -24,7 +24,7 @@ examples/Mirror.frag 362152af0fb881be
 examples/Moon/main.frag bd7bc7ac6f0e63fa
 examples/Night city/main.frag 58b49fd9c190932e
 examples/Notifications.frag 2e69180e63bd1830
-examples/Plot.frag ab51219e4e5b6187
+examples/Plot.frag d95d8929c20746d7
 examples/Pond/main.frag 0eca63b7a77f2598
 examples/Rain/main.frag 8b70de54d97f8673
 examples/Sand/main.frag 0e2c76f8fb4c72f4

@@ -111,12 +111,12 @@ inactive 4
 off 0 0 0
 on 60 1
 end
-case examples/Colour_meter/main.frag#0 66823ea03dd41401
+case examples/Colour_meter/main.frag#0 bec022b60b995334
 clean
-active 0-3,7-25
+active 0-3,7-37
 inactive 5
 off 0 0 0
-on 24 1
+on 36 1
 end
 case examples/Colour_meter/main.frag#1 4dac2610060bd7f8
 clean
@@ -377,12 +377,12 @@ inactive 4
 off 0 0 0
 on 55 1
 end
-case examples/Plot.frag#0 f6d4f947a2726997
+case examples/Plot.frag#0 ca663febeb1579a0
 clean
-active 0-2,6-56,58,61,63,66,69,71,73,75,77-80,84-87,90,92,94-132,134-236,238-248
+active 0-2,6-56,58,61,63,66,69,71,73,75,77-80,84-87,90,92,94-132,134-238,240-250
 inactive 4
 off 0 0 0
-on 226 1
+on 228 1
 end
 case examples/Pond/main.frag#0 7399bb09c717c3ba
 clean

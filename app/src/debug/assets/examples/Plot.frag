@@ -114,8 +114,10 @@ void main(void) {
 	}
 
 	// Above, large, because the finger covers the dot: x and y, on a veil
-	// that keeps the curve out of the digits.
-	vec2 q = (p - vec2(CENTRE.x, 2.0 * CENTRE.y - corner.y - 70.0 * dp)) / (30.0 * dp);
+	// that keeps the curve out of the digits. In portrait there is room
+	// to stay below the editor's toolbar.
+	float below = resolution.y > resolution.x ? 135.0 : 70.0;
+	vec2 q = (p - vec2(CENTRE.x, 2.0 * CENTRE.y - corner.y - below * dp)) / (30.0 * dp);
 	color = mix(color, PAPER, 0.95 * (1.0 - smoothstep(0.7, 1.4, length(max(abs(q) - vec2(5.0, 0.1), 0.0)))));
 	bool left = q.x < 0.0;
 	q.x += left ? 4.7 : -1.3; // the letter's middle

@@ -31,7 +31,7 @@ case examples/Campfire/main.frag#3 7a77c2ab2a4085d9 5c3e7f759c8fba07 agrees
 rename agrees
 case examples/Clock.frag#0 4a4c0d0f80af2a4b c0158de778f25479 agrees
 rename agrees
-case examples/Colour_meter/main.frag#0 66823ea03dd41401 037c75216f394997 agrees
+case examples/Colour_meter/main.frag#0 bec022b60b995334 6f9ae56f829ca365 agrees
 rename agrees
 case examples/Colour_meter/main.frag#1 4dac2610060bd7f8 1de5b648ca3545dd agrees
 rename agrees
@@ -107,7 +107,7 @@ case examples/Night_city/main.frag#0 ae258eb556124a6e e963ce695f48fb03 agrees
 rename agrees
 case examples/Notifications.frag#0 e1906a259bc0806e 33adc6d0443d1597 agrees
 rename agrees
-case examples/Plot.frag#0 f6d4f947a2726997 56cd7b89b9ef2280 agrees
+case examples/Plot.frag#0 ca663febeb1579a0 166c393d32c7e296 agrees
 rename agrees
 case examples/Pond/main.frag#0 7399bb09c717c3ba 27a79f9a997ad7cf agrees
 rename agrees
