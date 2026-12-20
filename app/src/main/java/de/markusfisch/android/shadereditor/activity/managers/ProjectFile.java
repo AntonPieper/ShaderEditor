@@ -159,13 +159,16 @@ public final class ProjectFile implements OpenItem {
 	public String getSubtitle() {
 		// "▶ file" only while that file is drawn: chosen is not running.
 		ProjectPath running = drawing ? project.running() : null;
-		// What comes with the app is an example, what does not says whose
-		// it is, as a shader of Explore says under its name; the path
-		// stands on top of the drawer.
+		// A shader of Explore that is a folder is named, as one of mine is:
+		// the title is only the name of one of its files. One that is a
+		// file says what stands under its name there.
 		if (project.fromElsewhere() &&
 				(running == null || running.equals(path))) {
 			String made = project.madeAs();
-			return made != null
+			String shader = FileLine.shader(path.toString(), made);
+			return shader != null
+					? shader
+					: made != null
 					? context.getString(R.string.nav_by,
 							made.split("/")[0])
 					: context.getString(R.string.nav_example);

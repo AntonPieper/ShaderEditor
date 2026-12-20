@@ -27,4 +27,27 @@ public final class FileLine {
 				? in
 				: "▶ " + running;
 	}
+
+	/**
+	 * The name of the shader of Explore whose folder the file at path is
+	 * in, or null where the shader is that one file, or the file is one
+	 * that shaders share.
+	 *
+	 * @param made what Community knows the shader by, "author/path", or
+	 *             null for an example, which lies in the folder of its
+	 *             subject
+	 */
+	public static String shader(String path, String made) {
+		int subject = path.indexOf('/');
+		int end = path.indexOf('/', subject + 1);
+		String folder = made != null
+				? made.substring(made.indexOf('/') + 1)
+				: end > 0 && Explore.SUBJECTS.contains(
+						path.substring(0, subject))
+				? path.substring(0, end)
+				: null;
+		return folder != null && path.startsWith(folder + "/")
+				? folder.substring(folder.lastIndexOf('/') + 1)
+				: null;
+	}
 }
