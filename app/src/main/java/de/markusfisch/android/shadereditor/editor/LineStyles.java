@@ -12,10 +12,18 @@ import de.markusfisch.android.shadereditor.syntax.Syntax;
 // The colours of a document's lines, kept current as it changes. A line's
 // colours follow from its text and the lexer state it starts in, which is kept
 // for every line in one byte. An edit tokenizes the changed lines and the lines
-// below whose end state changed, up to budget lines, or as far as the shown
-// lines and budget more; the lines below that are stale until a continuation,
-// which may run on any thread, delivers their states.
+// below whose end state changed, up to budget characters, or as far as the
+// shown lines and budget more; the lines below that are stale until a
+// continuation, which may run on any thread, delivers their states.
 public final class LineStyles {
+	// The characters a key may tokenize beyond the shown lines, a line break
+	// being one. On a laptop one takes 12 ns in code and at most 50, as the
+	// break of an empty line, so this is at most 0.25 ms there and, ten
+	// times slower, 2.5 ms of the 4 ms a key may take on a slow phone.
+	public static final int BUDGET = 5_000;
+	// The characters of the lines whose colours or layout are kept besides
+	// those of the last frames. Colours take some 10 bytes a character.
+	public static final int CACHE_CHARS = 1 << 18;
 	// How many changes a continuation may lag behind and still be used.
 	private static final int HISTORY = 64;
 	// How many states apply stores per call.
@@ -28,6 +36,8 @@ public final class LineStyles {
 	private final LineTokens tokens = new LineTokens();
 	private final int[] changedLines = new int[HISTORY];
 	private final Runs[] cache = new Runs[CACHE];
+	private long cachedChars;
+	private int frame;
 	private final Document document;
 	private final Syntax syntax;
 	private final int budget;
@@ -61,8 +71,8 @@ public final class LineStyles {
 	private int shownFrom;
 	private int shownTo;
 
-	// budget: the lines on screen and a margin. The first budget lines are
-	// tokenized now, the rest by continuations.
+	// The lines of the first budget characters are tokenized now, the rest by
+	// show and by continuations.
 	public LineStyles(Document document, Syntax syntax, int budget) {
 		this.document = document;
 		this.syntax = syntax;
@@ -89,6 +99,15 @@ public final class LineStyles {
 	public boolean show(int from, int to) {
 		shownFrom = from;
 		shownTo = to;
+		if (cachedChars > CACHE_CHARS) {
+			// Such as the line a key changed, as it was before each key.
+			for (int i = 0; i < CACHE; ++i) {
+				if (cache[i] != null && cache[i].frame != frame) {
+					put(i, null);
+				}
+			}
+		}
+		++frame;
 		return Math.min(to, lines) > staleFrom && walk();
 	}
 
@@ -102,9 +121,17 @@ public final class LineStyles {
 		Runs runs = cache[slot];
 		if (runs == null || runs.line.text() != line || runs.key != key) {
 			runs = lex(line, key);
-			cache[slot] = runs;
+			put(slot, runs);
 		}
+		runs.frame = frame;
 		return runs;
+	}
+
+	private void put(int slot, Runs runs) {
+		Runs old = cache[slot];
+		cachedChars += (runs != null ? runs.line.text().length() : 0) -
+				(old != null ? old.line.text().length() : 0);
+		cache[slot] = runs;
 	}
 
 	// The lines drawn as comments are, or none for null.
@@ -121,6 +148,7 @@ public final class LineStyles {
 		}
 		this.names = names;
 		Arrays.fill(cache, null);
+		cachedChars = 0;
 		return true;
 	}
 
@@ -157,6 +185,11 @@ public final class LineStyles {
 		return staleFrom;
 	}
 
+	// The characters of the lines whose runs are kept.
+	long cachedChars() {
+		return cachedChars;
+	}
+
 	// The state line starts in, or -1 while it is stale.
 	public int state(int line) {
 		return line <= staleFrom ? startState(line) : -1;
@@ -190,25 +223,35 @@ public final class LineStyles {
 		}
 	}
 
-	// Tokenizes budget lines from staleFrom on, or as many more as reach
-	// the end of the shown lines, but no more than budget and the shown
-	// lines. Returns whether a state was stored.
+	// Tokenizes the lines of budget characters from staleFrom on, or of as
+	// many more as reach the end of the shown lines, but no more than budget
+	// and the shown lines have. Returns whether a state was stored.
 	private boolean walk() {
-		int limit = budget;
+		Text text = document.text();
+		int left = budget;
 		int to = Math.min(shownTo, lines);
 		if (to > staleFrom) {
-			limit = Math.max(limit, Math.min(to - staleFrom,
-					budget + Math.max(0, to - shownFrom)));
+			left = (int) Math.max(left, Math.min(chars(text, staleFrom, to),
+					(long) budget + chars(text, Math.min(shownFrom, to), to)));
 		}
-		Text text = document.text();
 		int from = staleFrom;
 		int state = startState(staleFrom);
-		for (int n = limit; staleFrom < lines && n-- > 0; ) {
-			state = syntax.lexLine(text.line(staleFrom),
-					staleFrom < lines - 1, state, tokens);
+		while (staleFrom < lines) {
+			String line = text.line(staleFrom);
+			left -= line.length() + 1;
+			if (left < 0) {
+				break;
+			}
+			state = syntax.lexLine(line, staleFrom < lines - 1, state, tokens);
 			settle(state);
 		}
 		return staleFrom != from;
+	}
+
+	// The characters of the lines [from, to), each with a line break.
+	private static int chars(Text text, int from, int to) {
+		return from < to ? text.lineStart(to - 1) +
+				text.line(to - 1).length() + 1 - text.lineStart(from) : 0;
 	}
 
 	// Stores the state of line staleFrom, whose start state is current.
@@ -300,6 +343,7 @@ public final class LineStyles {
 		private final LexedLine line;
 		private final int key;
 		private final int[] runs;
+		private int frame;
 
 		private Runs(LexedLine line, int key, int[] runs) {
 			this.line = line;
@@ -345,10 +389,14 @@ public final class LineStyles {
 			this.state = state;
 		}
 
-		// The thread that applies the result works in proportion to its lines.
-		public Result run(int maxLines) {
+		// Tokenizes the lines of at most maxChars characters, but at least
+		// one. The thread that applies the result works in proportion to its
+		// lines.
+		public Result run(int maxChars) {
 			int lines = text.lineCount();
-			int end = (int) Math.min(lines, (long) from + maxLines);
+			long stop = (long) text.lineStart(from) + maxChars;
+			int end = stop > text.length() ? lines
+					: Math.max(from + 1, text.lineOf((int) stop));
 			byte[] states = new byte[end - from];
 			LineTokens tokens = new LineTokens();
 			for (int line = from, s = state; line < end; ++line) {

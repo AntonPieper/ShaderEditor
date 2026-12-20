@@ -60,8 +60,6 @@ import de.markusfisch.android.shadereditor.widget.ShaderToySource;
  */
 final class CodeViewSourceEditor implements SourceEditor {
 	private static final String SELECTION = "code_view_selection";
-	// The lines LineStyles tokenizes per edit: a screen and a margin.
-	private static final int STYLE_BUDGET = 200;
 	private static final Pattern TRAILING_WHITE_SPACE = Pattern.compile(
 			"[\\t ]+$", Pattern.MULTILINE);
 	private static final List<String> BUILTIN_UNIFORMS = new ArrayList<>();
@@ -861,7 +859,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 		if (listener != null) {
 			listener.onName(null);
 		}
-		styles = new LineStyles(document, syntax, STYLE_BUDGET);
+		styles = new LineStyles(document, syntax, LineStyles.BUDGET);
 		// GLSL's words, in GLSL only.
 		view.setLookUp(syntax == GLSL ? docs : null);
 		view.setNames(syntax == GLSL ? names : null);

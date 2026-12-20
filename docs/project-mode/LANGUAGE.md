@@ -402,12 +402,10 @@ Closed with half 2: a type and a name before `=` or `;` at the start of a line l
 
 | Cap | Where | Beyond it |
 | --- | --- | --- |
-| 10,000 symbols | the new editor, and what files know of each other | later declarations are not known: they do not complete, fold marks and links are kept |
-| 524,288 characters, a quarter of them for names alone | the same | a symbol keeps its name while names fit (131,072 characters, what the scan's cap counted), and says no more than its name once the other three quarters are used up by declarations as text, comments and parts |
-| A line of more than 65,536 characters | the same | nothing of the text is known |
+| 100,000 tokens, some 11,000 lines of code, however they are cut into lines (since the syntax tree, 9.4; before: 10,000 symbols, 524,288 characters, and 65,536 characters in a line) | the new editor, and what files know of each other | nothing of the text is known; what asks for a name says that the text is too large |
 | none | the old editor, which reads the whole text as it always did | |
 
-In every case the knowledge is of the text it was made of: a text that outgrows a cap gets its own, smaller knowledge, never the one of the text before (`AnalysisTest.knowsNothingOfATextWithATooLongLine`). The editor may ask a knowledge of an older revision while the next is made; that is what `at`'s word is for, and nothing is drawn from it as fact.
+In every case the knowledge is of the text it was made of: a text that outgrows a cap gets its own, smaller knowledge, never the one of the text before. The editor may ask a knowledge of an older revision while the next is made; that is what `at`'s word is for, and nothing is drawn from it as fact.
 
 #### Half 2: what was settled before its code
 

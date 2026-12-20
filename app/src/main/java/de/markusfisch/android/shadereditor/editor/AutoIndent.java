@@ -8,8 +8,9 @@ import de.markusfisch.android.shadereditor.syntax.Style;
 // comment inside a commented line, and one more level after a character that
 // opens one, for C '{', an operator or a parenthesis.
 public final class AutoIndent {
-	// The lines of the longest block a typed closer finds the start of.
-	static final int BLOCK = 400;
+	// The characters of the longest block a typed closer finds the start of,
+	// line breaks among them: some 400 lines of code.
+	static final int BLOCK = 1 << 14;
 
 	private AutoIndent() {
 	}
@@ -33,7 +34,7 @@ public final class AutoIndent {
 	// in its line, the indent of the line its opener stands in, or null:
 	// the indent is right, the character closes nothing, or it or the
 	// opener is in a comment or a string. The opener is searched upwards,
-	// no further than BLOCK lines, so that a key costs the same in any
+	// no further than BLOCK characters, so that a key costs the same in any
 	// length of text, and only the lines that hold one of the pair are
 	// lexed.
 	public static Change closingIndent(Text text, int at, LineStyles styles) {
@@ -44,21 +45,32 @@ public final class AutoIndent {
 		int column = at - start;
 		int pair = column < s.length() ? blocks.indexOf(s.charAt(column)) : -1;
 		if (pair < 1 || (pair & 1) == 0 || indentEnd(s) != column ||
-				quoted(styles.runs(line), column)) {
+				quoted(styles.runs(line), 0, column)) {
 			return null;
 		}
 		char open = blocks.charAt(pair - 1);
 		char close = blocks.charAt(pair);
 		int depth = 0;
-		for (int n = line, last = Math.max(0, line - BLOCK); n-- > last; ) {
+		for (int n = line, left = BLOCK; n-- > 0; ) {
 			String t = text.line(n);
+			left -= t.length() + 1;
+			if (left < 0) {
+				return null;
+			}
 			if (t.indexOf(open) < 0 && t.indexOf(close) < 0) {
 				continue;
 			}
 			LineStyles.Runs runs = styles.runs(n);
-			for (int i = t.length(); i-- > 0; ) {
+			for (int i = t.length(), run = runs.size(); i-- > 0; ) {
 				char c = t.charAt(i);
-				if ((c != open && c != close) || quoted(runs, i)) {
+				if (c != open && c != close) {
+					continue;
+				}
+				// The last run that starts at or before i.
+				while (run > 0 && (run == runs.size() || runs.start(run) > i)) {
+					--run;
+				}
+				if (quoted(runs, run, i)) {
 					continue;
 				}
 				if (c == close) {
@@ -82,10 +94,11 @@ public final class AutoIndent {
 		return i;
 	}
 
-	// Whether the character at i is in a comment or a string.
-	private static boolean quoted(LineStyles.Runs runs, int i) {
-		for (int j = 0; j < runs.size(); ++j) {
-			if (runs.start(j) <= i && i < runs.end(j)) {
+	// Whether the character at i, in no run before run, is in a comment or
+	// a string.
+	private static boolean quoted(LineStyles.Runs runs, int run, int i) {
+		for (int j = run; j < runs.size() && runs.start(j) <= i; ++j) {
+			if (i < runs.end(j)) {
 				Style style = runs.style(j);
 				return style == Style.COMMENT || style == Style.STRING;
 			}

@@ -22,8 +22,12 @@ public final class Window implements CharSequence {
 		int state(int line);
 	}
 
-	/** How many lines it has above and below the offset's. */
+	/**
+	 * How many lines it has at most above and below the offset's, and how
+	 * many characters they have at most on either side.
+	 */
 	static final int LINES = 8;
+	static final int CHARS = 2_500;
 
 	@NonNull
 	final Tokens tokens;
@@ -45,8 +49,17 @@ public final class Window implements CharSequence {
 	public static Window around(@NonNull Text text, int offset,
 			@NonNull Lines lines) {
 		int line = text.lineOf(offset);
-		int first = Math.max(0, line - LINES);
-		int last = Math.min(text.lineCount() - 1, line + LINES);
+		int first = line;
+		for (int left = CHARS; first > Math.max(0, line - LINES) &&
+				(left -= text.line(first - 1).length() + 1) >= 0; ) {
+			--first;
+		}
+		int last = line;
+		for (int left = CHARS; last < Math.min(text.lineCount() - 1,
+				line + LINES) &&
+				(left -= text.line(last + 1).length() + 1) >= 0; ) {
+			++last;
+		}
 		int state = lines.state(first);
 		if (state < 0) {
 			first = 0;

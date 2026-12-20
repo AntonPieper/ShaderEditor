@@ -51,6 +51,8 @@ public class ClosingIndentTest {
 	@Test
 	public void aBraceInACommentDoesNotPair() {
 		assertEquals("a {\n\t// }\n}|", typed("a {\n\t// }\n\t|", "}"));
+		String line = "\ta /* } */ { b; /* { */ {} /* } */ // {\n";
+		assertEquals(line + "\t\tc;\n\t}|", typed(line + "\t\tc;\n\t\t|", "}"));
 	}
 
 	@Test
@@ -111,7 +113,12 @@ public class ClosingIndentTest {
 
 	@Test
 	public void theOpenerIsSearchedNoFurtherThanABlockIsLong() {
-		String block = "a;\n".repeat(AutoIndent.BLOCK - 1);
+		// In lines of any length: the opener's line counts too.
+		String longest = "a".repeat(AutoIndent.BLOCK - 3) + "\n";
+		assertEquals("{\n" + longest + "}|", typed("{\n" + longest + "\t|", "}"));
+		assertEquals("{\na" + longest + "\t}|",
+				typed("{\na" + longest + "\t|", "}"));
+		String block = "a;\n".repeat((AutoIndent.BLOCK - 2) / 3);
 		assertEquals("{\n" + block + "}|", typed("{\n" + block + "\t|", "}"));
 		assertEquals("{\n" + block + "a;\n\t}|",
 				typed("{\n" + block + "a;\n\t|", "}"));

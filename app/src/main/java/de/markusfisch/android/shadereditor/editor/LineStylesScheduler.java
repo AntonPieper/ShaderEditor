@@ -11,9 +11,10 @@ public final class LineStylesScheduler {
 		void onApplied();
 	}
 
-	// The most lines one continuation tokenizes before its result is
-	// stored, so the lines near the edit get their colours early.
-	private static final int CHUNK = 16384;
+	// The most characters one continuation tokenizes before its result is
+	// stored, so the lines near the edit get their colours early: some
+	// 14,000 lines of code.
+	private static final int CHUNK = 1 << 19;
 
 	private final LineStyles styles;
 	private final Document document;

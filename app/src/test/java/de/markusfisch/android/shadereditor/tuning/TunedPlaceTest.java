@@ -151,6 +151,23 @@ public class TunedPlaceTest {
 				.place(two).vector().parts().get(0).start);
 	}
 
+	// Its lines cost what their characters do, whatever their length.
+	@Test
+	public void aWindowTakesNoLongLinesAroundTheNumbers() {
+		String line = "x = 1.0;";
+		for (int length : new int[]{0, Window.CHARS - 1, Window.CHARS}) {
+			String other = "/".repeat(length);
+			String text = other + "\n" + line + "\n" + other;
+			int at = text.indexOf(line);
+			Window window = Window.around(Text.of(text), at + 4, n -> 0);
+			boolean fits = length < Window.CHARS;
+			assertEquals(fits ? 0 : at, window.start());
+			assertEquals(fits ? text.length() : at + line.length(),
+					window.end());
+			assertNotNull(window.place(at + 4));
+		}
+	}
+
 	// Review 3, L5: while the editor's colour states are stale, a window
 	// does not take them: a number inside a long comment is none.
 	@Test

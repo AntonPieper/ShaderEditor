@@ -19,6 +19,7 @@ final class LineCache {
 	private final CodeAppearance appearance;
 	private final Line[] lines = new Line[SIZE];
 	private int frame;
+	private long chars;
 
 	LineCache(CodeAppearance appearance) {
 		this.appearance = appearance;
@@ -26,6 +27,13 @@ final class LineCache {
 
 	// Lines got for drawing from now on are this frame's.
 	void nextFrame() {
+		if (chars > LineStyles.CACHE_CHARS) {
+			for (int i = 0; i < SIZE; ++i) {
+				if (lines[i] != null && lines[i].frame != frame) {
+					drop(i);
+				}
+			}
+		}
 		++frame;
 	}
 
@@ -42,7 +50,9 @@ final class LineCache {
 		} else if (line == null) {
 			line = lines[slot] = new Line(text, runs, layout(text, runs),
 					true);
+			chars += text.length();
 		} else {
+			chars += text.length() - line.text.length();
 			line.set(text, runs, layout(text, runs));
 		}
 		if (drawing) {
@@ -55,10 +65,15 @@ final class LineCache {
 	void clear() {
 		for (int i = 0; i < SIZE; ++i) {
 			if (lines[i] != null) {
-				lines[i].discard();
-				lines[i] = null;
+				drop(i);
 			}
 		}
+	}
+
+	private void drop(int slot) {
+		chars -= lines[slot].text.length();
+		lines[slot].discard();
+		lines[slot] = null;
 	}
 
 	private LineLayout layout(String text, LineStyles.Runs runs) {

@@ -82,19 +82,27 @@ public class AnalysisTest {
 	}
 
 	@Test
-	public void knowsNothingOfATextWithATooLongLine() {
-		String declarations = "uniform float a;\nstruct A { int b; };\n";
-		String fits = declarations + "x".repeat(Analysis.MAX_LINE_LENGTH);
-		assertEquals(2, Analysis.of(GLSL, Text.of(fits), 0, Analysis.NONE)
-				.knowledge().symbols().size());
-		String tooLong = fits + "x";
-		// Nor does it keep what it knew of the text before.
-		Analysis analysis = Analysis.of(GLSL, Text.of(tooLong), 1,
-				Analysis.of(GLSL, Text.of(fits), 0, Analysis.NONE));
-		assertEquals(1, analysis.revision());
-		assertEquals(List.of(), analysis.knowledge().symbols());
-		assertEquals(List.of(), analysis.knowledge().at(-1, "a"));
-		assertEquals(Map.of(), analysis.names());
+	public void aLineOfAnyLengthCostsNoNameOfTheOthers() {
+		String text = "uniform float a;\nfloat y = 1.0" +
+				" + 1.0".repeat(30_000) + ";\n" + "\n".repeat(20_000) + "/*" + " ".repeat(200_000) + "*/" +
+				"struct A { int b; };\n";
+		Analysis analysis = Analysis.of(GLSL, Text.of(text), 1,
+				Analysis.NONE);
+		assertEquals(List.of("a", "y", "A"), names(analysis));
+		assertEquals(Map.of("A", Style.TYPE), analysis.names());
+	}
+
+	@Test
+	public void aTextInOneLineDeclaresWhatItDoesInMany() {
+		String lines = "struct A { int b; };\n" +
+				"uniform float a; /* of a */\nA c;\n".repeat(2000);
+		Analysis many = Analysis.of(GLSL, Text.of(lines), 0, Analysis.NONE);
+		Analysis one = Analysis.of(GLSL, Text.of(lines.replace('\n', ' ')),
+				0, Analysis.NONE);
+		assertEquals(4001, names(one).size());
+		assertEquals(names(many), names(one));
+		assertEquals(many.names(), one.names());
+		assertEquals("of a", one.knowledge().symbols().get(3).documentation());
 	}
 
 	@Test
