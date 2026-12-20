@@ -848,4 +848,6 @@
 	<string name="step_search">搜尋「%s」</string>
 	<string name="step_name_opens">%1$s，開啟：%2$s</string>
 	<string name="step_position">第 %1$d 個，共 %2$d 個</string>
+	<string name="step_state_open">已展開</string>
+	<string name="step_state_closed">已收合</string>
 </resources>

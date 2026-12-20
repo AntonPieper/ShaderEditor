@@ -13,7 +13,9 @@ import java.util.Set;
  * @param count   how many the section has, or -1 to say none
  * @param ordered whether the order can be chosen at the heading
  * @param tile    whether the row is a tile where pictures are shown
- * @param link    what stands at the end of a heading to go on, or null
+ * @param link    what stands at the end of a heading to go on, or null;
+ *                a row has that of the section it stands in, so that it
+ *                is known to be one of Recent whatever its picture is
  */
 public record Item(String heading, int count, boolean ordered, Row row,
 		boolean tile, boolean selected, Set<Row.Mark> marks, Tap tap,
@@ -144,7 +146,8 @@ public record Item(String heading, int count, boolean ordered, Row row,
 								row.key().isEmpty()
 								? Tap.NOTHING
 								: Tap.of(row.kind(),
-										runs || used.contains(place))));
+										runs || used.contains(place)),
+						section.link()));
 			}
 		}
 		return items;

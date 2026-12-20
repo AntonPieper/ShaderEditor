@@ -12,6 +12,8 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
+import androidx.core.view.ViewCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -32,6 +34,7 @@ import de.markusfisch.android.shadereditor.navigation.Notice;
 import de.markusfisch.android.shadereditor.navigation.OpenedFrom;
 import de.markusfisch.android.shadereditor.navigation.Steps;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 
 /**
  * The row of pictures under the toolbar that the shader's name opens: the
@@ -52,6 +55,9 @@ final class StepRow implements UIManager.Stepping {
 
 		/** Whether the name has a row now, or not anymore. */
 		void changed();
+
+		/** Whether the code is in sight, over the picture. */
+		boolean codeShown();
 	}
 
 	/** What the rows of the folder with key show besides their names. */
@@ -104,6 +110,8 @@ final class StepRow implements UIManager.Stepping {
 	private List<Item> items = List.of();
 	private List<OpenedFrom.Entry> tiles = List.of();
 	private boolean destroyed;
+	// The tile that takes the focus once it is laid out, or -1.
+	private int focusAt = -1;
 
 	StepRow(@NonNull AppCompatActivity activity, @NonNull Looks looks,
 			@NonNull Host host) {
@@ -112,6 +120,7 @@ final class StepRow implements UIManager.Stepping {
 		this.host = host;
 		view = activity.findViewById(R.id.step_row);
 		heading = view.findViewById(R.id.step_heading);
+		ViewCompat.setAccessibilityHeading(heading, true);
 		list = view.findViewById(R.id.step_list);
 		Resources resources = activity.getResources();
 		// Wider where the text is larger, so that names keep their ends.
@@ -154,6 +163,12 @@ final class StepRow implements UIManager.Stepping {
 					public void onChildViewAttachedToWindow(
 							@NonNull View child) {
 						child.getLayoutParams().width = tileWidth;
+						if (focusAt >= 0 &&
+								list.getChildAdapterPosition(child) ==
+										focusAt) {
+							focusAt = -1;
+							child.post(() -> focus(child));
+						}
 					}
 
 					@Override
@@ -161,6 +176,16 @@ final class StepRow implements UIManager.Stepping {
 							@NonNull View child) {
 					}
 				});
+		// The room beside the tiles follows the width the row has, which a
+		// first layout and a turn change; the running one stays in the
+		// middle then.
+		list.addOnLayoutChangeListener((v, left, top, right, bottom,
+				oldLeft, oldTop, oldRight, oldBottom) -> {
+			int at = tiles.indexOf(open);
+			if (right - left != oldRight - oldLeft && fitSides() && at >= 0) {
+				layout.scrollToPositionWithOffset(at, 0);
+			}
+		});
 		list.addOnScrollListener(new RecyclerView.OnScrollListener() {
 			@Override
 			public void onScrollStateChanged(@NonNull RecyclerView list,
@@ -192,6 +217,22 @@ final class StepRow implements UIManager.Stepping {
 		if (open != null && this.runs != runs) {
 			this.runs = runs;
 			update(false);
+		}
+	}
+
+	/**
+	 * A picture of a shader was kept, as one that ran gets its own: it
+	 * stands in its tile at once, also while the row is open.
+	 */
+	void setPicture(@NonNull String key, @NonNull ProjectPath path,
+			@NonNull byte[] png) {
+		OpenedFrom.Entry entry = new OpenedFrom.Entry(key, path.toString());
+		if (tiles.contains(entry) || left.contains(entry)) {
+			pictures.put(entry, png);
+			asked.add(entry);
+			if (shown) {
+				render();
+			}
 		}
 	}
 
@@ -352,6 +393,13 @@ final class StepRow implements UIManager.Stepping {
 		shown = true;
 		// A shader may have run since and have a picture now.
 		asked.clear();
+		// Solid where the code is behind it, as lines must not shine
+		// through the names; over the picture alone, as the bars are.
+		view.setBackgroundColor(ContextCompat.getColor(activity,
+				host.codeShown() ? R.color.se_surface : R.color.se_level_bar));
+		// The code's keyboard does not stay over the row, as it does not
+		// over the drawer; the caret stays where it is.
+		SoftKeyboard.hide(activity, view);
 		view.setVisibility(View.VISIBLE);
 		back.setEnabled(true);
 		render();
@@ -391,35 +439,53 @@ final class StepRow implements UIManager.Stepping {
 		heading.setText(heading());
 		tiles = new ArrayList<>(left);
 		items = Steps.items(tiles, here, pictures,
-				now.kind() == OpenedFrom.Kind.FOLDER
-						? null
-						: activity.getString(R.string.nav_in_folder));
+				activity.getString(R.string.nav_in_folder),
+				now.kind() != OpenedFrom.Kind.FOLDER);
 		adapter.setItems(items, false, null);
 		read(tiles.indexOf(here));
 	}
 
-	// The running tile in the middle, once the row has its width; and
-	// there TalkBack and a keyboard start. What is asked for in a layout
-	// listener is lost, so it waits for the layout the scroll asks for.
+	// The running tile in the middle, once the row has its width, also
+	// where it is the first or the last: the list has as much room beside
+	// its tiles as the middle leaves. There TalkBack and a keyboard start.
 	private void centre(boolean focus) {
 		int at = tiles.indexOf(open);
 		list.post(() -> {
-			if (!shown) {
+			if (!shown || at < 0) {
 				return;
 			}
-			layout.scrollToPositionWithOffset(at,
-					(list.getWidth() - tileWidth) / 2);
+			fitSides();
 			if (focus) {
-				list.post(() -> {
-					View child = layout.findViewByPosition(at);
-					if (shown && child != null) {
-						child.requestFocus();
-						child.performAccessibilityAction(AccessibilityNodeInfo
-								.ACTION_ACCESSIBILITY_FOCUS, null);
-					}
-				});
+				View child = layout.findViewByPosition(at);
+				if (child != null) {
+					child.post(() -> focus(child));
+				} else {
+					// It takes it when it is laid out for the scroll.
+					focusAt = at;
+				}
 			}
+			layout.scrollToPositionWithOffset(at, 0);
 		});
+	}
+
+	// As much room before the first tile and after the last as puts a
+	// tile in the middle; whether it changed.
+	private boolean fitSides() {
+		int side = Math.max(0, (list.getWidth() - tileWidth) / 2);
+		if (list.getWidth() == 0 || list.getPaddingLeft() == side) {
+			return false;
+		}
+		list.setPadding(side, list.getPaddingTop(), side,
+				list.getPaddingBottom());
+		return true;
+	}
+
+	private void focus(@NonNull View child) {
+		if (shown) {
+			child.requestFocus();
+			child.performAccessibilityAction(
+					AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null);
+		}
 	}
 
 	// The pictures of the tiles around at, which are not read yet, off the
