@@ -41,6 +41,7 @@ import de.markusfisch.android.shadereditor.navigation.PathText;
 import de.markusfisch.android.shadereditor.navigation.Reading;
 import de.markusfisch.android.shadereditor.navigation.Readme;
 import de.markusfisch.android.shadereditor.navigation.Recent;
+import de.markusfisch.android.shadereditor.navigation.Rereads;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.Source;
 import de.markusfisch.android.shadereditor.navigation.Tap;
@@ -175,10 +176,8 @@ final class FolderSource {
 	private boolean viewingAll;
 	// Whether the root is the level shown.
 	private boolean atRoot;
-	// Whether the next reading of all folders follows what the user did.
-	private boolean follow;
 	// Whether files may have come, gone or changed since contents read.
-	private boolean stale = true;
+	private final Rereads rereads = new Rereads();
 
 	private final Map<String, Ordered> readmes = new HashMap<>();
 	// The paths of the folders that can be changed.
@@ -191,6 +190,10 @@ final class FolderSource {
 	private String problem;
 	private boolean opening;
 	private boolean closed;
+	// Whether it lists the examples, assets of the app: nothing of them
+	// changes, so what was read of them stands, and reading them is not
+	// something to stop.
+	private final boolean examples;
 	private boolean file;
 	private Uri uri;
 
@@ -222,6 +225,7 @@ final class FolderSource {
 		this.listings = listings;
 		this.handler = handler;
 		this.key = key;
+		examples = holds.projects().isExamples(key);
 		this.folders = folders;
 		this.changed = changed;
 		words = words(context);
@@ -300,7 +304,7 @@ final class FolderSource {
 			holds.hold(project);
 		}
 		readings.clear();
-		stale = true;
+		rereads.stale();
 		opened(project, problem);
 	}
 
@@ -373,7 +377,7 @@ final class FolderSource {
 	 * again, showing what was read until then.
 	 */
 	void reread(@NonNull Level level) {
-		stale = true;
+		invalidate();
 		String path = path(level);
 		Reading reading = readings.get(path);
 		if (reading == null) {
@@ -389,10 +393,11 @@ final class FolderSource {
 	 * after the source was made, as the library's wallpaper is after a
 	 * start: what was read is read again.
 	 */
-	void setLooks(@NonNull Looks looks) {
+	void setLooks(@NonNull Looks looks, @NonNull Level shown) {
 		if (this.looks != looks) {
 			this.looks = looks;
-			forget();
+			// The level shown keeps its rows, and the place in them.
+			forgetBut(shown);
 		}
 	}
 
@@ -419,10 +424,33 @@ final class FolderSource {
 		changed.run();
 	}
 
+	/**
+	 * Reads the root before it is shown, so that it stands whole when it
+	 * is entered.
+	 */
+	void warm() {
+		if (!readings.containsKey("")) {
+			readings.put("", Reading.started());
+			read("");
+		}
+	}
+
+	/** Left, but kept: it comes into view anew when entered again. */
+	void away() {
+		if (viewingAll) {
+			holdings.collapse();
+		}
+		atRoot = false;
+		viewingAll = false;
+	}
+
 	/** Forgets every folder read, so that each is read again. */
 	void forget() {
+		if (examples) {
+			return;
+		}
 		readings.clear();
-		stale = true;
+		invalidate();
 		changed.run();
 	}
 
@@ -432,6 +460,9 @@ final class FolderSource {
 	 * where it was scrolled to.
 	 */
 	void forgetBut(@NonNull Level shown) {
+		if (examples) {
+			return;
+		}
 		String path = key.equals(shown.key()) ? path(shown) : null;
 		Reading reading = path != null ? readings.get(path) : null;
 		if (reading == null) {
@@ -454,6 +485,9 @@ final class FolderSource {
 	}
 
 	private void retain(@NonNull Level level) {
+		if (examples) {
+			return;
+		}
 		List<String> kept = new ArrayList<>();
 		for (Level at = level; at != null && key.equals(at.key());
 				at = at.up()) {
@@ -482,6 +516,11 @@ final class FolderSource {
 			holdings.collapse();
 		}
 		boolean all = level.isAll();
+		if (all) {
+			// A screen made again may begin here, where no folder is
+			// listed that would open the project and start the walk.
+			open();
+		}
 		boolean root = level.path() == null;
 		if (root && !atRoot && exploring()) {
 			// Its examples' pictures are read when the root comes into view.
@@ -592,7 +631,11 @@ final class FolderSource {
 						? null
 						: ordered.intro(),
 				sections,
-				reading.notice());
+				// The app reads its own examples at once: nobody could press
+				// Stop in time.
+				examples && reading.phase() == Reading.Phase.READING
+						? null
+						: reading.notice());
 		return decoration != null
 				? decoration.decorate(level, listing)
 				: listing;
@@ -605,7 +648,8 @@ final class FolderSource {
 		Latest latest = readsBelow() ? holdings.latest() : null;
 		Notice notice = latest != null
 				? null
-				: new Notice(readsBelow() && !contents.isTooMuch()
+				: new Notice(contents != null && !contents.isTooMuch() &&
+				!file && (project != null ? readsBelow() : problem == null)
 				? Notice.Kind.READING
 				: Notice.Kind.EMPTY, null);
 		List<Listing.Section> sections = new ArrayList<>();
@@ -623,8 +667,7 @@ final class FolderSource {
 						FolderListing.dress(facts, section.rows())));
 			}
 		}
-		return new Listing(title(level), null, false, false, Listing.Bar.NEW,
-				sections, notice);
+		return Latest.listing(title(level), sections, notice);
 	}
 
 	// What is known of whether the file at key, named name, can run: a
@@ -731,6 +774,17 @@ final class FolderSource {
 				entry.setValue(old);
 			}
 		}
+	}
+
+	/**
+	 * Whether the rows of level are still to grow: Explore's root lists
+	 * its examples at once, from all folders, and its own folders and
+	 * files when it is read; a place in it that was restored before
+	 * then moves with the rows that come.
+	 */
+	boolean awaitsRows(@NonNull Level level) {
+		Reading reading = exploring() ? readings.get(path(level)) : null;
+		return reading != null && reading.phase() == Reading.Phase.READING;
 	}
 
 	// Whether it is Explore: what comes with the app, shown as examples.
@@ -871,7 +925,21 @@ final class FolderSource {
 	 * renamed, moved or deleted. What is read next shows at once.
 	 */
 	void deed() {
-		follow = true;
+		rereads.deed();
+	}
+
+	// Files may have changed: all folders are read again now, though the
+	// level shown, such as all shaders, is no folder that is listed again.
+	private void invalidate() {
+		rereads.stale();
+		readBelow();
+	}
+
+	private void readBelow() {
+		Boolean follows = rereads.due(readsBelow());
+		if (follows != null) {
+			contents.read(project, () -> hold(null, follows));
+		}
 	}
 
 	// The files that ran and failed with the text they have now.
@@ -910,17 +978,23 @@ final class FolderSource {
 				: Set.of();
 	}
 
+	// Opens the project, once, where it is not: a listing of a folder
+	// asks for it, and so does a level that lists none, as all shaders.
+	private void open() {
+		if (!opening && project == null && problem == null && !closed) {
+			opening = true;
+			holds.look(key, opened -> opened(opened.project(),
+					opened.problem()));
+		}
+	}
+
 	private void read(@NonNull String path) {
 		Reading reading = readings.get(path);
 		if (closed || reading == null ||
 				reading.phase() == Reading.Phase.STOPPED) {
 			return;
 		} else if (project == null && problem == null) {
-			if (!opening) {
-				opening = true;
-				holds.look(key, opened -> opened(opened.project(),
-						opened.problem()));
-			}
+			open();
 			return;
 		}
 		OpenProject listed = project;
@@ -1123,6 +1197,9 @@ final class FolderSource {
 		for (String path : new ArrayList<>(readings.keySet())) {
 			read(path);
 		}
+		// A level that lists no folder, as all shaders, has none to start
+		// the walk: the project is open now, so it begins.
+		readBelow();
 		changed.run();
 	}
 
@@ -1148,12 +1225,7 @@ final class FolderSource {
 					item.folder(), item.modified(), item.size()));
 		}
 		put(path, reading.listed(entries, generation));
-		if (stale && readsBelow()) {
-			stale = false;
-			boolean follows = follow;
-			follow = false;
-			contents.read(project, () -> hold(null, follows));
-		}
+		readBelow();
 	}
 
 	private void put(@NonNull String path, @NonNull Reading reading) {
