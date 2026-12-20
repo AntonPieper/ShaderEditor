@@ -7,8 +7,8 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -26,8 +26,10 @@ public class ProjectFileTest {
 		outcomes.put(c, new OpenProject.Created("sha256:c"));
 		outcomes.put(d, new OpenProject.Conflict("changed elsewhere"));
 
-		assertEquals(List.of(a, c), ProjectFile.written(outcomes));
-		assertTrue(ProjectFile.written(Map.of()).isEmpty());
+		assertEquals(Set.of(a, c), ProjectFile.written(outcomes, null));
+		assertTrue(ProjectFile.written(Map.of(), null).isEmpty());
+		// Saved on request, it gets a new picture also without a change.
+		assertEquals(Set.of(a), ProjectFile.written(Map.of(), a));
 	}
 
 	@Test

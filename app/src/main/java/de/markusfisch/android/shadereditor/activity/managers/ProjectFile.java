@@ -7,8 +7,10 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.navigation.FileActions;
@@ -30,9 +32,10 @@ public final class ProjectFile implements OpenItem {
 
 		void onSaved();
 
-		// Files were written, whatever else was not, on request or not.
+		// Files were written, whatever else was not. A save on request
+		// counts for the file shown also when it had nothing to write.
 		void onWritten(@NonNull ProjectFile file,
-				@NonNull List<ProjectPath> written);
+				@NonNull Set<ProjectPath> written);
 
 		void onFailed(@NonNull String message);
 
@@ -273,7 +276,8 @@ public final class ProjectFile implements OpenItem {
 		}
 		project.save(explicit, outcomes -> {
 			List<String> told = failures(outcomes, explicit);
-			List<ProjectPath> written = written(outcomes);
+			Set<ProjectPath> written = written(outcomes,
+					explicit ? getPath() : null);
 			if (!written.isEmpty()) {
 				listener.onWritten(this, written);
 			}
@@ -290,16 +294,21 @@ public final class ProjectFile implements OpenItem {
 		});
 	}
 
+	// asked is the file a save was asked for, or null.
 	@NonNull
-	static List<ProjectPath> written(
-			@NonNull Map<ProjectPath, OpenProject.Outcome> outcomes) {
-		List<ProjectPath> written = new ArrayList<>();
+	static Set<ProjectPath> written(
+			@NonNull Map<ProjectPath, OpenProject.Outcome> outcomes,
+			@Nullable ProjectPath asked) {
+		Set<ProjectPath> written = new LinkedHashSet<>();
 		for (Map.Entry<ProjectPath, OpenProject.Outcome> entry :
 				outcomes.entrySet()) {
 			if (entry.getValue() instanceof OpenProject.Saved ||
 					entry.getValue() instanceof OpenProject.Created) {
 				written.add(entry.getKey());
 			}
+		}
+		if (asked != null) {
+			written.add(asked);
 		}
 		return written;
 	}

@@ -25,6 +25,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
@@ -1606,7 +1607,7 @@ public final class LibraryScreen implements ShaderScreen {
 
 			@Override
 			public void onWritten(@NonNull ProjectFile file,
-					@NonNull List<ProjectPath> written) {
+					@NonNull Set<ProjectPath> written) {
 				// Of the project that wrote them, not the one shown now.
 				looks.saved(file.getProject().id(), file.getProject(),
 						written);

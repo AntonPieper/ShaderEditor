@@ -58,7 +58,7 @@ public final class LibraryLooks {
 	@Nullable
 	private ProjectPath ranPath;
 	private int ranGeneration;
-	private int ranRequested;
+	private int ranGiven;
 	// Counts the qualities and limits kept: a read asked before one may
 	// have found the one before it.
 	private int keeps;
@@ -171,7 +171,7 @@ public final class LibraryLooks {
 		ranKey = key;
 		ranPath = path;
 		ranGeneration = generation;
-		ranRequested = view.requested();
+		ranGiven = view.given();
 		String stored = project.generation() == generation
 				? project.stored(path) : null;
 		execute(() -> {
@@ -193,22 +193,22 @@ public final class LibraryLooks {
 	}
 
 	/**
-	 * The files written of project of the folder key: while what draws is
-	 * made of the texts written, the file that runs gets the final
-	 * picture and each other a pass of its own.
+	 * The files written, or saved on request, of project of the folder
+	 * key: while what draws is made of the texts written, the file that
+	 * runs gets the final picture and each other the one of its pass.
 	 */
 	public void saved(@Nullable String key, @NonNull OpenProject project,
-			@NonNull Collection<ProjectPath> written) {
+			@NonNull Collection<ProjectPath> saved) {
 		if (key == null || !key.equals(ranKey) ||
 				project.generation() != ranGeneration ||
-				view.requested() != ranRequested) {
+				view.given() != ranGiven) {
 			return;
 		}
 		String stored = project.stored(ranPath);
 		if (stored != null) {
 			capture(key, ranPath, null, stored);
 		}
-		for (ProjectPath path : written) {
+		for (ProjectPath path : saved) {
 			stored = project.stored(path);
 			if (stored != null && !path.equals(ranPath)) {
 				capture(key, path, path, stored);
