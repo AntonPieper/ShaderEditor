@@ -26,7 +26,7 @@ import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 
-public class ErrorAdapter extends ListAdapter<ProjectDiagnostic, ErrorAdapter.ViewHolder> {
+public class ErrorAdapter extends ListAdapter<ErrorAdapter.Row, ErrorAdapter.ViewHolder> {
 	@FunctionalInterface
 	public interface OnItemClickListener {
 		void onItemClick(@Nullable ProjectPath file, int lineNumber);
@@ -73,10 +73,35 @@ public class ErrorAdapter extends ListAdapter<ProjectDiagnostic, ErrorAdapter.Vi
 
 	@Override
 	public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
-		ProjectDiagnostic error = getItem(position);
-		if (error != null) {
-			holder.update(error, inShownFile.has(error), listener, fixes);
+		ProjectDiagnostic error = getItem(position).error();
+		holder.update(error, inShownFile.has(error), listener, fixes);
+	}
+
+	/**
+	 * Show errors, each with the fixes the code offers for it now: a
+	 * row whose fixes became known since the list was made is drawn
+	 * again in its place, without a fade.
+	 */
+	public void submitErrors(@NonNull List<ProjectDiagnostic> errors) {
+		List<Row> rows = new ArrayList<>();
+		for (ProjectDiagnostic error : errors) {
+			List<String> labels = new ArrayList<>();
+			for (CodeView.Fix fix : fixes.of(error)) {
+				labels.add(fix.labels().get(0));
+			}
+			rows.add(new Row(error, labels));
 		}
+		submitList(rows);
+	}
+
+	/** The errors listed now. */
+	@NonNull
+	public List<ProjectDiagnostic> errors() {
+		List<ProjectDiagnostic> errors = new ArrayList<>();
+		for (Row row : getCurrentList()) {
+			errors.add(row.error());
+		}
+		return errors;
 	}
 
 	public static class ViewHolder extends RecyclerView.ViewHolder {
@@ -184,20 +209,31 @@ public class ErrorAdapter extends ListAdapter<ProjectDiagnostic, ErrorAdapter.Vi
 		}
 	}
 
-	private static final DiffUtil.ItemCallback<ProjectDiagnostic> DIFF_CALLBACK =
-			new DiffUtil.ItemCallback<ProjectDiagnostic>() {
+	/** What a row shows: the error and the labels of its fixes. */
+	record Row(@NonNull ProjectDiagnostic error,
+			@NonNull List<String> labels) {
+	}
+
+	static final DiffUtil.ItemCallback<Row> DIFF_CALLBACK =
+			new DiffUtil.ItemCallback<>() {
 				@Override
-				public boolean areItemsTheSame(@NonNull ProjectDiagnostic oldItem,
-						@NonNull ProjectDiagnostic newItem) {
-					// Implement logic to check if items are the same
-					return oldItem.equals(newItem);
+				public boolean areItemsTheSame(@NonNull Row oldItem,
+						@NonNull Row newItem) {
+					return oldItem.error().equals(newItem.error());
 				}
 
 				@Override
-				public boolean areContentsTheSame(@NonNull ProjectDiagnostic oldItem,
-						@NonNull ProjectDiagnostic newItem) {
-					// Implement logic to check if item contents are the same
+				public boolean areContentsTheSame(@NonNull Row oldItem,
+						@NonNull Row newItem) {
 					return oldItem.equals(newItem);
+				}
+
+				// Any payload: the row is bound again without a fade.
+				@Nullable
+				@Override
+				public Object getChangePayload(@NonNull Row oldItem,
+						@NonNull Row newItem) {
+					return Boolean.TRUE;
 				}
 			};
 }
