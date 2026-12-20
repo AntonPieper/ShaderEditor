@@ -116,6 +116,16 @@ public final class OpenProject {
 			return true;
 		}
 
+		/**
+		 * Whether this build is of the texts the project has now, path's
+		 * too. A refresh or a new file changes no text; a keystroke does.
+		 */
+		public boolean isCurrent(OpenProject project, ProjectPath path) {
+			Document document = project.document(path);
+			return holds(project, path) && document != null &&
+					document.text() == texts.get(path);
+		}
+
 		public Preparation preparation() {
 			return preparation;
 		}
@@ -600,7 +610,35 @@ public final class OpenProject {
 	 * that cannot be read is told with its problem. Off the main thread.
 	 */
 	public void walk(ProjectPath path, Walker walker) {
+		walk(store.walk(), path, null, walker);
+	}
+
+	/**
+	 * As {@link #walk}, for the folder at path and then each folder
+	 * around it up to the root: the files beside and below path, then
+	 * beside and below its parent, and so on, each folder read once.
+	 */
+	public void walkOutward(ProjectPath path, Walker walker) {
 		ProjectStore walk = store.walk();
+		ProjectPath done = null;
+		for (ProjectPath at = path;; at = parent(at)) {
+			if (!walk(walk, at, done, walker) || at == null) {
+				return;
+			}
+			done = at;
+		}
+	}
+
+	private static ProjectPath parent(ProjectPath path) {
+		String text = path.toString();
+		int slash = text.lastIndexOf('/');
+		return slash < 0 ? null : ProjectPath.parse(
+				text.substring(0, slash)).value();
+	}
+
+	// Whether the walker wants more; the folder skip is not entered.
+	private static boolean walk(ProjectStore walk, ProjectPath path,
+			ProjectPath skip, Walker walker) {
 		List<ProjectPath> folders = new ArrayList<>();
 		folders.add(path);
 		for (int i = 0; i < folders.size(); ++i) {
@@ -609,15 +647,16 @@ public final class OpenProject {
 			for (Item item : listed.items()) {
 				if (!ProjectPath.isHidden(item.path().getFileName())) {
 					items.add(item);
-					if (item.folder()) {
+					if (item.folder() && !item.path().equals(skip)) {
 						folders.add(item.path());
 					}
 				}
 			}
 			if (!walker.take(new Folder(items, listed.problem()))) {
-				return;
+				return false;
 			}
 		}
+		return true;
 	}
 
 	// Its files as stored, without what is unsaved, to read off the main

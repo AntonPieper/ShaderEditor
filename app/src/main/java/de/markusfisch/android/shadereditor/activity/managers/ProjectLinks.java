@@ -83,9 +83,10 @@ final class ProjectLinks implements FileLinks {
 		// See FileLinks.undo.
 		void undo(@NonNull Document.Link link);
 
-		// Open Add input for sampler of file, in the folder shown.
+		// Open Add input for sampler of file, in the folder shown, on the
+		// page Shaders when shaders.
 		void attachInput(@NonNull ProjectPath file, @NonNull String sampler,
-				@Nullable String samplerType);
+				@Nullable String samplerType, boolean shaders);
 	}
 
 	// Shows a pass full size in place of its picture: the engine's, once it
@@ -254,13 +255,18 @@ final class ProjectLinks implements FileLinks {
 
 	@Override
 	public void attachInput(@NonNull String sampler) {
+		attachInput(sampler, false);
+	}
+
+	// Add input for sampler, on the page of what it reads now.
+	private void attachInput(@NonNull String sampler, boolean shaders) {
 		Document document = project != null && file != null
 				? project.document(file)
 				: null;
 		if (file != null) {
 			host.attachInput(file, sampler, document != null
 					? AttachInput.type(document.text().toString(), sampler)
-					: null);
+					: null, shaders);
 		}
 	}
 
@@ -395,7 +401,8 @@ final class ProjectLinks implements FileLinks {
 						? () -> show.show(path)
 						: null,
 				image ? null : () -> open(path, 0),
-				replacing != null ? () -> attachInput(replacing) : null);
+				replacing != null ? () -> attachInput(replacing, !image)
+						: null);
 	}
 
 	// Each once, in order, as the programs of the file shown compile it;

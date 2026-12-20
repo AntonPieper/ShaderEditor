@@ -403,6 +403,59 @@ public class OpenProjectTest {
 		assertEquals(List.of("", "a"), read);
 	}
 
+	// What lies beside and below the file, then beside and below its parent
+	// folder, up to the root; each folder is read once, and one that cannot
+	// be read between is told, the walk going on.
+	@Test
+	public void aWalkOutwardGoesRingByRingAndReadsNoFolderTwice() {
+		List<String> read = new ArrayList<>();
+		OpenProject project = open(new Rings(read));
+		read.clear();
+		List<String> told = new ArrayList<>();
+		project.walkOutward(path("a/b"), folder -> {
+			told.add(folder.problem() != null
+					? folder.problem()
+					: folder.items().stream().map(item -> item.path()
+							.toString()).collect(Collectors.joining(" ")));
+			return true;
+		});
+		assertEquals(List.of("a/b/c a/b/x.frag", "a/b/c/y.frag", "no grant",
+				"a r.frag"), told);
+		assertEquals(List.of("a/b", "a/b/c", "a", ""), read);
+	}
+
+	@Test
+	public void aWalkOutwardFromTheRootIsTheWalkOfTheRoot() {
+		List<String> read = new ArrayList<>();
+		OpenProject project = open(new Rings(read));
+		read.clear();
+		project.walkOutward(null, folder -> true);
+		assertEquals(List.of("", "a"), read);
+	}
+
+	// A root with a, which cannot be read, and a/b below it.
+	private record Rings(List<String> read) implements ProjectStore {
+		@Override
+		public Read read(ProjectPath path) {
+			return null;
+		}
+
+		@Override
+		public Listing list(ProjectPath folder) {
+			String path = folder != null ? folder.toString() : "";
+			read.add(path);
+			return switch (path) {
+				case "" -> new Entries(List.of(new Entry("a", true),
+						new Entry("r.frag", false)));
+				case "a/b" -> new Entries(List.of(new Entry("c", true),
+						new Entry("x.frag", false)));
+				case "a/b/c" -> new Entries(List.of(
+						new Entry("y.frag", false)));
+				default -> new Unlisted("no grant");
+			};
+		}
+	}
+
 	// A few folders, b of which cannot be read; read takes each that is
 	// listed.
 	private record Folders(List<String> read) implements ProjectStore {
@@ -1100,6 +1153,37 @@ public class OpenProjectTest {
 		assertEquals(List.of(5), off(project, "main.frag", 3));
 		edit(project, lib, "#define QUALITY 1\n");
 		assertEquals(List.of(7), off(project, "main.frag", 3));
+	}
+
+	// A picture of what draws is kept for the text stored while the build is
+	// of the texts as they are: a refresh, which a new file makes, bumps the
+	// project's generation twice but changes no text; a key or an include
+	// edited does.
+	@Test
+	public void aBuildIsOfTheTextsAfterARefreshButNotAfterAnEdit()
+			throws IOException {
+		write("lib.glsl", "float lib = 1.0;\n");
+		write("main.frag", SHADER.replace("void main",
+				"#include \"lib.glsl\"\nvoid main"));
+		OpenProject project = open();
+		Document main = document(project, "main.frag");
+		Document lib = document(project, "lib.glsl");
+		ProjectPath at = path("main.frag");
+		OpenProject.Build build = await(done -> project.prepare(
+				BuiltinNames.ALL, done));
+		assertTrue(build.isCurrent(project, at));
+		int generation = project.generation();
+
+		write("new.frag", SHADER);
+		refresh(project);
+
+		assertTrue(project.generation() > generation);
+		assertTrue(build.isCurrent(project, at));
+		edit(project, lib, "float lib = 2.0;\n");
+		assertFalse(build.isCurrent(project, at));
+		edit(project, lib, "float lib = 1.0;\n");
+		edit(project, main, main.text().toString() + " ");
+		assertFalse(build.isCurrent(project, at));
 	}
 
 	// A rename across files edits the include and the file shown: the

@@ -57,7 +57,8 @@ public final class LibraryLooks {
 	private String ranKey;
 	@Nullable
 	private ProjectPath ranPath;
-	private int ranGeneration;
+	@Nullable
+	private OpenProject.Build ranBuild;
 	private int ranGiven;
 	// Counts the qualities and limits kept: a read asked before one may
 	// have found the one before it.
@@ -162,17 +163,17 @@ public final class LibraryLooks {
 		}
 	}
 
-	/** The file at path of the folder key runs, made of generation of project. */
+	/** The file at path of the folder key runs, made of build of project. */
 	public void ran(@Nullable String key, @Nullable ProjectPath path,
-			@Nullable OpenProject project, int generation) {
-		if (path == null || key == null || project == null) {
+			@Nullable OpenProject project, @Nullable OpenProject.Build build) {
+		if (path == null || key == null || project == null || build == null) {
 			return;
 		}
 		ranKey = key;
 		ranPath = path;
-		ranGeneration = generation;
-		ranGiven = view.given();
-		String stored = project.generation() == generation
+		ranBuild = build;
+		int given = ranGiven = view.given();
+		String stored = build.isCurrent(project, path)
 				? project.stored(path) : null;
 		execute(() -> {
 			Previews previews = projects.previews(key);
@@ -185,7 +186,8 @@ public final class LibraryLooks {
 					!picture.shows(stored) ||
 					OldPlaceholder.real(context, picture.png()) == null);
 			handler.post(() -> {
-				if (missing && !destroyed) {
+				// Not of what took over meanwhile.
+				if (missing && !destroyed && view.given() == given) {
 					capture(key, path, null, stored);
 				}
 			});
@@ -199,8 +201,8 @@ public final class LibraryLooks {
 	 */
 	public void saved(@Nullable String key, @NonNull OpenProject project,
 			@NonNull Collection<ProjectPath> saved) {
-		if (key == null || !key.equals(ranKey) ||
-				project.generation() != ranGeneration ||
+		if (key == null || !key.equals(ranKey) || ranBuild == null ||
+				!ranBuild.isCurrent(project, ranPath) ||
 				view.given() != ranGiven) {
 			return;
 		}

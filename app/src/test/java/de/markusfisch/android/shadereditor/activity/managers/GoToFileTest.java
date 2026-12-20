@@ -5,6 +5,8 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import de.markusfisch.android.shadereditor.navigation.Level;
+
 public class GoToFileTest {
 	@Test
 	public void theFirstAnswerIsToCome() {
@@ -32,5 +34,15 @@ public class GoToFileTest {
 	@Test
 	public void nothingIsToComeFromASearchStopped() {
 		assertFalse(GoToFile.settling(true, false, 1, 1, 1));
+	}
+
+	@Test
+	public void theWholePlaceIsOfferedOnlyForNothingFoundBelowTheRoot() {
+		Level lib = Level.folder("abcd1234", "lib");
+		assertTrue(GoToFile.offersWider(0, false, lib));
+		assertFalse(GoToFile.offersWider(1, false, lib));
+		assertFalse(GoToFile.offersWider(0, true, lib));
+		assertFalse(GoToFile.offersWider(0, false, Level.root("abcd1234")));
+		assertFalse(GoToFile.offersWider(0, false, Level.TOP));
 	}
 }

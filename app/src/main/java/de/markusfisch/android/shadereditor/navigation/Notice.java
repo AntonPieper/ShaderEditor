@@ -5,11 +5,16 @@ import java.util.List;
 /**
  * What stands under the rows of a level that is being read or cannot
  * be: what is going on, the reason storage gave, or null, and the ways
- * out.
+ * out. The label names what {@link Action#SEARCH_ALL} searches.
  */
-public record Notice(Kind kind, String reason, List<Action> actions) {
+public record Notice(Kind kind, String reason, List<Action> actions,
+		String label) {
 	public Notice(Kind kind, String reason) {
-		this(kind, reason, actions(kind));
+		this(kind, reason, actions(kind), null);
+	}
+
+	public Notice(Kind kind, String reason, List<Action> actions) {
+		this(kind, reason, actions, null);
 	}
 
 	public enum Kind {
@@ -38,6 +43,8 @@ public record Notice(Kind kind, String reason, List<Action> actions) {
 	public enum Action {
 		STOP,
 		TRY_AGAIN,
+		/** Search again from the root of the place. */
+		SEARCH_ALL,
 		CHOOSE_AGAIN,
 		REMOVE,
 		NEW_SHADER,

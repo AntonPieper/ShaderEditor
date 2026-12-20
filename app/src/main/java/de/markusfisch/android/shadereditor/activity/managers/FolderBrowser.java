@@ -542,6 +542,9 @@ final class FolderBrowser {
 					public void onNotice(@NonNull Notice.Action action) {
 						if (finding && action == Notice.Action.STOP) {
 							search.stop();
+						} else if (finding &&
+								action == Notice.Action.SEARCH_ALL) {
+							search.widen();
 						} else if (finding) {
 							search.again();
 						} else if (folder != null &&

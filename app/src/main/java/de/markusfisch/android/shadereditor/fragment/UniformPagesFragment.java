@@ -48,6 +48,10 @@ public class UniformPagesFragment extends Fragment {
 				AbstractSamplerPropertiesFragment.SAMPLER_CUBE.equals(
 						intent.getStringExtra(AddUniformActivity.INPUT_TYPE)));
 		viewPager.setAdapter(adapter);
+		if (intent.getBooleanExtra(AddUniformActivity.SHADERS, false) &&
+				state == null) {
+			viewPager.setCurrentItem(adapter.shadersAt(), false);
+		}
 		TabLayout tabs = view.findViewById(R.id.tab_layout);
 		if (shaders) {
 			// Four words do not fit side by side in every language and
