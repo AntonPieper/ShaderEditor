@@ -66,7 +66,8 @@ public class RunningPassesTest {
 	public void bloom() {
 		var rows = example("Bloom/main.frag").rows();
 		assertEquals(List.of("Bloom/scene.frag", "Bloom/bright.frag",
-				"Bloom/blur.frag", "Bloom/main.frag"), files(rows));
+				"Bloom/blur-x.frag", "Bloom/blur-y.frag",
+				"Bloom/main.frag"), files(rows));
 		for (var row : rows) {
 			assertEquals(Kind.PASS, row.kind());
 			assertTrue(row.drawn());
@@ -76,7 +77,8 @@ public class RunningPassesTest {
 		}
 		assertEquals(List.of(0), producers(rows.get(1)));
 		assertEquals(List.of(1), producers(rows.get(2)));
-		assertTrue(producers(rows.get(3)).containsAll(List.of(0, 2)));
+		assertEquals(List.of(2), producers(rows.get(3)));
+		assertTrue(producers(rows.get(4)).containsAll(List.of(0, 3)));
 	}
 
 	@Test

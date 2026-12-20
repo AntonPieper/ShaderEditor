@@ -1,13 +1,16 @@
 package de.markusfisch.android.shadereditor.widget;
 
 import android.content.Context;
+import android.content.res.Resources;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
 import android.util.AttributeSet;
-import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.Button;
-import android.widget.HorizontalScrollView;
-import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -15,21 +18,24 @@ import androidx.core.view.AccessibilityDelegateCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 
+import com.google.android.material.color.MaterialColors;
+
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.navigation.Crumb;
 import de.markusfisch.android.shadereditor.navigation.Level;
+import de.markusfisch.android.shadereditor.navigation.PathText;
 
 /**
- * The path to the level shown, one part per level, on one row that
- * scrolls sideways and starts at its end. A tap on a part goes to its
- * level; the last part is the level shown, a heading and no button.
- * A long name is cut in its middle ({@link FileNameView}): the level
- * shown leaves a quarter of the row to the way up, a level above it
- * takes half of it.
+ * The path to the level shown, whole, from the top: one part per level,
+ * in a {@link FlowLayout}, as many lines as it needs. A line breaks
+ * after a separator, a name longer than a line breaks inside itself;
+ * nothing is cut. Up to half of the height there is it grows, only
+ * beyond that it scrolls, with its end in sight. A tap on a part goes to
+ * its level; the last part is the level shown, a heading and no button.
  */
-public class Breadcrumbs extends HorizontalScrollView {
+public class Breadcrumbs extends ScrollView {
 	/** Goes to the level of a part. */
 	public interface Listener {
 		void onGo(@NonNull Level level);
@@ -47,16 +53,23 @@ public class Breadcrumbs extends HorizontalScrollView {
 				}
 			};
 
-	private final LinearLayout row;
+	private final FlowLayout row;
 	private List<Crumb> shown = List.of();
 	private boolean toEnd;
 
 	public Breadcrumbs(@NonNull Context context,
 			@Nullable AttributeSet attrs) {
 		super(context, attrs);
-		row = new LinearLayout(context);
-		row.setGravity(Gravity.CENTER_VERTICAL);
-		addView(row, new LayoutParams(LayoutParams.WRAP_CONTENT,
+		setVerticalScrollBarEnabled(false);
+		setOverScrollMode(OVER_SCROLL_NEVER);
+		row = new FlowLayout(context, null);
+		// The first and the last line reach into the header's padding up
+		// to a tap target; the lines between stand one line apart.
+		Resources resources = getResources();
+		row.setEdge((resources.getDimensionPixelSize(R.dimen.se_tap_target) -
+				resources.getDimensionPixelSize(R.dimen.navigation_path_line)) /
+				2);
+		addView(row, new LayoutParams(LayoutParams.MATCH_PARENT,
 				LayoutParams.WRAP_CONTENT));
 	}
 
@@ -70,17 +83,25 @@ public class Breadcrumbs extends HorizontalScrollView {
 		row.removeAllViews();
 		LayoutInflater inflater = LayoutInflater.from(getContext());
 		int count = crumbs.size();
+		int dim = MaterialColors.getColor(this,
+				com.google.android.material.R.attr.colorOnSurfaceVariant);
 		for (int i = 0; i < count; ++i) {
 			Crumb crumb = crumbs.get(i);
 			boolean last = i == count - 1;
-			if (i > 0) {
-				inflater.inflate(R.layout.navigation_crumb_separator, row);
-			}
-			FileNameView part = (FileNameView) inflater.inflate(last
+			TextView part = (TextView) inflater.inflate(last
 					? R.layout.navigation_crumb_shown
 					: R.layout.navigation_crumb, row, false);
-			part.setName(crumb.name());
-			part.setWholeOnLongPress(true);
+			if (last) {
+				part.setText(PathText.part(crumb.name(), false));
+			} else {
+				SpannableString text = new SpannableString(
+						PathText.part(crumb.name(), true));
+				text.setSpan(new ForegroundColorSpan(dim),
+						PathText.separatorAt(crumb.name().length()),
+						text.length() - 1,
+						Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+				part.setText(text);
+			}
 			part.setContentDescription(getContext().getString(
 					R.string.nav_path_part, crumb.name(), i + 1, count));
 			if (last) {
@@ -96,19 +117,16 @@ public class Breadcrumbs extends HorizontalScrollView {
 
 	@Override
 	protected void onMeasure(int widthSpec, int heightSpec) {
-		if (MeasureSpec.getMode(widthSpec) != MeasureSpec.UNSPECIFIED) {
-			int room = MeasureSpec.getSize(widthSpec) - getPaddingLeft() -
-					getPaddingRight();
-			int last = row.getChildCount() - 1;
-			for (int i = 0; i <= last; ++i) {
-				if (row.getChildAt(i) instanceof FileNameView part) {
-					int most = i < last ? room / 2
-							: last > 0 ? room * 3 / 4 : room;
-					if (part.getMaxWidth() != most) {
-						part.setMaxWidth(most);
-					}
-				}
-			}
+		if (MeasureSpec.getMode(heightSpec) != MeasureSpec.UNSPECIFIED) {
+			Resources resources = getResources();
+			heightSpec = MeasureSpec.makeMeasureSpec(
+					Math.min(MeasureSpec.getSize(heightSpec),
+							PathLayout.maxHeight(MeasureSpec.getSize(heightSpec),
+									resources.getDimensionPixelSize(
+											R.dimen.navigation_path_reserve),
+									resources.getDimensionPixelSize(
+											R.dimen.navigation_path_line))),
+					MeasureSpec.AT_MOST);
 		}
 		super.onMeasure(widthSpec, heightSpec);
 	}
@@ -124,11 +142,7 @@ public class Breadcrumbs extends HorizontalScrollView {
 		super.onLayout(changed, l, t, r, b);
 		if (toEnd) {
 			toEnd = false;
-			// The end is on the left where text runs from the right;
-			// scrollTo keeps within the row.
-			scrollTo(getLayoutDirection() == LAYOUT_DIRECTION_RTL
-					? 0
-					: row.getWidth(), 0);
+			scrollTo(0, Math.max(0, row.getHeight() - getHeight()));
 		}
 	}
 }

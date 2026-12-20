@@ -24,6 +24,8 @@ import de.markusfisch.android.shadereditor.syntax.Knowledge.Symbol;
 public class GlslKnowledgeTest {
 	private static final Pattern UNIFORM = Pattern.compile(
 			"^uniform\\s+\\w+\\s+(\\w+)", Pattern.MULTILINE);
+	private static final Pattern CONSTANT = Pattern.compile(
+			"^const\\s+\\w+\\s+(\\w+)", Pattern.MULTILINE);
 	private static final Pattern FUNCTION = Pattern.compile(
 			"^\\w+\\s+(\\w+)\\s*\\(", Pattern.MULTILINE);
 
@@ -37,6 +39,10 @@ public class GlslKnowledgeTest {
 			for (Matcher m = UNIFORM.matcher(text); m.find(); ++found) {
 				assertTrue(shader.getKey() + ": " + m.group(1),
 						outline.contains("UNIFORM " + m.group(1)));
+			}
+			for (Matcher m = CONSTANT.matcher(text); m.find(); ++found) {
+				assertTrue(shader.getKey() + ": " + m.group(1),
+						outline.contains("CONSTANT " + m.group(1)));
 			}
 			for (Matcher m = FUNCTION.matcher(text); m.find(); ++found) {
 				assertTrue(shader.getKey() + ": " + m.group(1),

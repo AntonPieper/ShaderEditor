@@ -31,10 +31,10 @@ import de.markusfisch.android.shadereditor.project.Projects;
  * taken when an example ran on this phone stays, and a run replaces a
  * bundled one. The drawer then shows the examples
  * as any folder, and knows nothing of them. The pictures come from
- * two places, each example's from one: Samples, for the examples that
- * release builds share, and assets/example-pictures, which lies beside
- * the tree of examples and has a picture at the path of its example,
- * ending in .webp, for the examples that exist only in the tree.
+ * two places: assets/example-pictures, which lies beside the tree of
+ * examples and has a picture at the path of its example, ending in
+ * .webp; and Samples, for an example without one there, because it
+ * looks as in the list of release builds.
  */
 final class ExamplePictures {
 	private static final String PICTURES = "example-pictures";
@@ -70,11 +70,14 @@ final class ExamplePictures {
 				List<String> own = new ArrayList<>();
 				listPictures(app.getAssets(), PICTURES, own);
 				Map<ProjectPath, byte[]> missing = new LinkedHashMap<>();
-				List<String> paths = new ArrayList<>(shared.keySet());
+				List<String> paths = new ArrayList<>();
 				for (String picture : own) {
-					paths.add(picture.substring(PICTURES.length() + 1,
-							picture.length() - WEBP.length()) + ".frag");
+					String path = picture.substring(PICTURES.length() + 1,
+							picture.length() - WEBP.length()) + ".frag";
+					shared.remove(path);
+					paths.add(path);
 				}
+				paths.addAll(shared.keySet());
 				for (String name : paths) {
 					ProjectPath path = ProjectPath.parse(name).value();
 					Previews.Picture stored = path != null

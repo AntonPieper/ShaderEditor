@@ -20,33 +20,40 @@ inactive 4
 off 0 0 0
 on 133 1
 end
-case examples/Bloom/main.frag#0 d368f65663813966
+case examples/Bloom/main.frag#0 01b8ad75a43228cd
 clean
-active 0-2,6-42
+active 0-2,6-32,35-49,51-144
 inactive 4
 off 0 0 0
-on 41 1
+on 140 1
 end
-case examples/Bloom/main.frag#1 38dff9e18b697c06
+case examples/Bloom/main.frag#1 d879b5c16d7f2915
 clean
-active 0-2,6-25
+active 0-2,6-36
 inactive 4
 off 0 0 0
-on 24 1
+on 35 1
 end
-case examples/Bloom/main.frag#2 75955dddf8797866
+case examples/Bloom/main.frag#2 ac074d7cc7a20c3b
 clean
-active 0-2,6-32
+active 0-2,6-46
 inactive 4
 off 0 0 0
-on 31 1
+on 45 1
 end
-case examples/Bloom/main.frag#3 609969312240d941
+case examples/Bloom/main.frag#3 170b5e9dc57cf9b3
 clean
-active 0-2,6-29
+active 0-2,6-46
 inactive 4
 off 0 0 0
-on 28 1
+on 45 1
+end
+case examples/Bloom/main.frag#4 13a9ae013bc0f201
+clean
+active 0-2,6-39,42-56,58-78
+inactive 4
+off 0 0 0
+on 74 1
 end
 case examples/Clock.frag#0 4a4c0d0f80af2a4b
 clean
@@ -62,12 +69,19 @@ inactive 4
 off 0 0 0
 on 59 1
 end
-case examples/Electric_Fade.frag#0 19b2b5bffd056cda
+case examples/Contours.frag#0 b6564bceb05e132c
 clean
-active 0-2,6-7,10-23,25-37,43-70
+active 0-2,6-36,39-53,55-94,97-141
 inactive 4
 off 0 0 0
-on 61 1
+on 135 1
+end
+case examples/Electric_Fade.frag#0 8b56f87b02230cb6
+clean
+active 0-2,6-33,36-50,52-139
+inactive 4
+off 0 0 0
+on 135 1
 end
 case examples/GLES_3.frag#0 885e087f1324037d
 clean
@@ -125,6 +139,20 @@ inactive 4
 off 0 0 0
 on 74 1
 end
+case examples/Julia/main.frag#0 ab1e165a9624aa0b
+clean
+active 0-2,6-37,39-56,58-76
+inactive 4
+off 0 0 0
+on 73 1
+end
+case examples/Julia/main.frag#1 338c93c49287f0e3
+clean
+active 0-2,6-36,39-53,55-78,80-97,99-155
+inactive 4
+off 0 0 0
+on 149 1
+end
 case examples/Loop.frag#0 0f213a4c265db4e1
 clean
 active 0-2,6-42,44-57
@@ -146,12 +174,96 @@ inactive 5
 off 0 0 0
 on 45 1
 end
+case examples/Night_city/main.frag#0 ae258eb556124a6e
+clean
+active 0-2,6-37,40-54,56-79,81-197
+inactive 4
+off 0 0 0
+on 192 1
+end
 case examples/Notifications.frag#0 e1906a259bc0806e
 clean
 active 0-2,6-56
 inactive 4
 off 0 0 0
 on 55 1
+end
+case examples/Plot.frag#0 ca663febeb1579a0
+clean
+active 0-2,6-56,58,61,63,66,69,71,73,75,77-80,84-87,90,92,94-132,134-238,240-250
+inactive 4
+off 0 0 0
+on 228 1
+end
+case examples/Rain/main.frag#0 c51a6326131c54fe
+clean
+active 0-2,6-34,37-51,53-104
+inactive 4
+off 0 0 0
+on 100 1
+end
+case examples/Rain/main.frag#1 ac3799163ebc881c
+clean
+active 0-2,6-39,42-56,58-141
+inactive 4
+off 0 0 0
+on 137 1
+end
+case examples/Rain/main.frag#2 4d5080ffe9645092
+clean
+active 0-2,6-41,44-58,60-94
+inactive 4
+off 0 0 0
+on 90 1
+end
+case examples/Sand/main.frag#0 1d5a21af23c965db
+clean
+active 0-2,6-47,50-64,66-177
+inactive 4
+off 0 0 0
+on 173 1
+end
+case examples/Sand/main.frag#1 13172812e40b99f9
+clean
+active 0-2,6-45,48-62,64-175
+inactive 4
+off 0 0 0
+on 171 1
+end
+case examples/Sand/main.frag#2 dac6131ef3a5a0fd
+clean
+active 0-2,6-45,48-62,64-175
+inactive 4
+off 0 0 0
+on 171 1
+end
+case examples/Sand/main.frag#3 a6f8570a161418bb
+clean
+active 0-2,6-46,49-63,65-176
+inactive 4
+off 0 0 0
+on 172 1
+end
+case examples/Sand/main.frag#4 1b2708fc3e57f3ac
+clean
+active 0-2,6-36,39-53,55-89
+inactive 4
+off 0 0 0
+on 85 1
+end
+case examples/Sand/main.frag#5 f6572a194618e004
+clean
+active 0-2,6-33,36-50,52-62
+inactive 4
+off 0 0 0
+on 58 1
+end
+case examples/Shadow_box.frag#0 8b4915487ff080cc
+clean
+active 0-2,6-145
+inactive 4
+off 0 0 0
+on 144 1
 end
 case examples/Shapes.frag#0 44f6c384aa539fab
 clean
@@ -160,12 +272,26 @@ inactive 4
 off 0 0 0
 on 48 1
 end
-case examples/Skybox.frag#0 c3182a1f47ce2c03
+case examples/Silk/main.frag#0 d0b50901f61d2886
 clean
-active 0-2,6-33
+active 0-2,6-45
 inactive 4
 off 0 0 0
-on 32 1
+on 44 1
+end
+case examples/Silk/main.frag#1 ef3591cd225ac29c
+clean
+active 0-2,6-37,40-54,56-82
+inactive 4
+off 0 0 0
+on 78 1
+end
+case examples/Skybox.frag#0 33fc59c59e292d54
+clean
+active 0-2,6-44
+inactive 4
+off 0 0 0
+on 43 1
 end
 case examples/Sound.frag#0 80aa2e72a6a0894e
 clean
@@ -173,6 +299,20 @@ active 0-2,6-43,45-58
 inactive 4
 off 0 0 0
 on 56 1
+end
+case examples/Still_life/main.frag#0 91d4ab9d23b30a6d
+clean
+active 0-2,6-38,40-64
+inactive 4
+off 0 0 0
+on 62 1
+end
+case examples/Still_life/main.frag#1 8cc61dadfa15830e
+clean
+active 0-2,6-40,43-57,59-82,84-123,125-144,146-227
+inactive 4
+off 0 0 0
+on 220 1
 end
 case examples/Swirl.frag#0 957e948a41c50ca8
 clean
@@ -195,12 +335,12 @@ inactive 4
 off 0 0 0
 on 58 1
 end
-case examples/Touch.frag#0 a9d341e3e50333f2
+case examples/Touch.frag#0 9fdc23c6ec431b96
 clean
-active 0-2,6-17,21-25
+active 0-2,6-58
 inactive 4
 off 0 0 0
-on 21 1
+on 57 1
 end
 case examples/Trails.frag#0 c28aa65ce4941281
 clean
@@ -208,13 +348,6 @@ active 0-2,6-49
 inactive 4
 off 0 0 0
 on 48 1
-end
-case examples/Window.frag#0 cb64ab054bba5f38
-clean
-active 0-2,6-61
-inactive 4
-off 0 0 0
-on 60 1
 end
 case raw/default_shader.glsl#0 687e5ac042456316
 clean
@@ -314,6 +447,13 @@ inactive 4
 off 0 0 0
 on 55 1
 end
+case raw/sample_shadow_box.glsl#0 8b4915487ff080cc
+clean
+active 0-2,6-145
+inactive 4
+off 0 0 0
+on 144 1
+end
 case raw/sample_shapes.glsl#0 44f6c384aa539fab
 clean
 active 0-2,6-49
@@ -362,13 +502,6 @@ active 0-2,6-48
 inactive 4
 off 0 0 0
 on 47 1
-end
-case raw/sample_window.glsl#0 cb64ab054bba5f38
-clean
-active 0-2,6-61
-inactive 4
-off 0 0 0
-on 60 1
 end
 case shadertoy/media.json#0 848c6b8f784c218d
 clean
