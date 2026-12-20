@@ -159,20 +159,18 @@ public final class EditCommands {
 		shiftLines("\t");
 	}
 
-	// A key of the strip that opens a pair, with a selection, puts the pair
-	// around it and keeps it selected. A "{" around whole lines (from the
-	// first non-blank of a line or its start to the end of a line or the
-	// start of the next) stands in a line of its own before them, the lines
-	// a level deeper as Tab does, its "}" after them at the first line's
-	// indent, and the caret before the "{". One undo step. False, and
-	// nothing done, without a selection or for another key.
-	public boolean wrap(String open) {
-		int pair = "{([".indexOf(open);
+	// A key of the strip that opens a pair puts it around the selection,
+	// which stays selected. A "{" around whole lines stands in a line of
+	// its own before them, they go a level deeper, its "}" comes after
+	// them at the first line's indent, and the caret stays before the "{".
+	// False, and nothing done, without a selection or for another key.
+	public boolean wrap(String key) {
+		int pair = key.length() == 1 ? "{([".indexOf(key) : -1;
 		Selection selection = document.selection();
-		if (open.length() != 1 || pair < 0 || selection.isEmpty()) {
+		if (pair < 0 || selection.isEmpty()) {
 			return false;
 		}
-		String close = String.valueOf("})]".charAt(pair));
+		String close = "})]".substring(pair, pair + 1);
 		Text text = document.text();
 		int start = selection.start();
 		int end = selection.end();
@@ -181,40 +179,30 @@ public final class EditCommands {
 		if (last > first && end == text.lineStart(last)) {
 			--last;
 		}
-		String firstLine = text.line(first);
-		int indentEnd = 0;
-		while (indentEnd < firstLine.length() &&
-				(firstLine.charAt(indentEnd) == ' ' ||
-				firstLine.charAt(indentEnd) == '\t')) {
-			++indentEnd;
+		String line = text.line(first);
+		int indent = 0;
+		while (indent < line.length() && (line.charAt(indent) == ' ' ||
+				line.charAt(indent) == '\t')) {
+			++indent;
 		}
-		int firstStart = text.lineStart(first);
-		int lastEnd = text.lineStart(last) + text.line(last).length();
-		boolean lines = pair == 0 && start <= firstStart + indentEnd &&
-				end >= lastEnd && !text.substring(start, end).trim().isEmpty();
+		int lineStart = text.lineStart(first);
 		document.beginBatch();
-		if (!lines) {
+		if (pair == 0 && start <= lineStart + indent &&
+				end >= text.lineStart(last) + text.line(last).length() &&
+				!text.substring(start, end).isBlank()) {
+			String white = line.substring(0, indent);
+			shiftLines("\t");
+			text = document.text();
+			int after = text.lineStart(last) + text.line(last).length();
+			document.replace(after, after, Text.of("\n" + white + close));
+			document.replace(lineStart, lineStart,
+					Text.of(white + key + "\n"));
+			document.select(lineStart + indent, lineStart + indent);
+		} else {
 			document.replace(end, end, Text.of(close));
-			document.replace(start, start, Text.of(open));
-			boolean forward = selection.anchor() < selection.head();
-			document.select(forward ? start + 1 : end + 1,
-					forward ? end + 1 : start + 1);
-			document.endBatch();
-			return true;
+			document.replace(start, start, Text.of(key));
+			document.select(selection.anchor() + 1, selection.head() + 1);
 		}
-		String indent = firstLine.substring(0, indentEnd);
-		StringBuilder block = new StringBuilder(indent).append("{\n");
-		for (int line = first; line <= last; ++line) {
-			String s = text.line(line);
-			if (!s.isEmpty()) {
-				block.append('\t').append(s);
-			}
-			block.append('\n');
-		}
-		block.append(indent).append('}');
-		document.replace(firstStart, lastEnd, Text.of(block));
-		document.select(firstStart + indent.length(),
-				firstStart + indent.length());
 		document.endBatch();
 		return true;
 	}

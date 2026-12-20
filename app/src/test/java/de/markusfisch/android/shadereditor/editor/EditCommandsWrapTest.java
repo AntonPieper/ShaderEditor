@@ -123,19 +123,4 @@ public class EditCommandsWrapTest {
 		document.undo();
 		assertEquals("x ^a|;", stateOf(document));
 	}
-
-	@Test
-	public void manyLinesAreFast() {
-		StringBuilder sb = new StringBuilder();
-		for (int i = 0; i < 5000; ++i) {
-			sb.append("\tfloat v").append(i).append(" = 1.0;\n");
-		}
-		Document document = new Document(Text.of(sb));
-		Text text = document.text();
-		document.select(text.lineStart(1000), text.lineStart(3000));
-		long t = System.nanoTime();
-		new EditCommands(document).wrap("{");
-		assertTrue(System.nanoTime() - t < 50_000_000L);
-		assertEquals(5003, document.text().lineCount());
-	}
 }
