@@ -258,10 +258,10 @@ public final class LibraryScreen implements ShaderScreen {
 					@Override
 					public void attachInput(@NonNull ProjectPath file,
 							@NonNull String sampler,
-							@Nullable String samplerType) {
+							@Nullable String samplerType, boolean shaders) {
 						navigationManager.goToAddUniform(
 								shaderManager.addUniformLauncher, files.key(),
-								file, sampler, samplerType, true);
+								file, sampler, samplerType, true, shaders);
 					}
 				});
 		libraryAdd = new LibraryAdd(activity, holds.projects(), dataSource,

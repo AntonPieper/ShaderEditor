@@ -30,12 +30,11 @@ import de.markusfisch.android.shadereditor.database.Database;
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
 import de.markusfisch.android.shadereditor.editor.ShaderInputs;
 import de.markusfisch.android.shadereditor.navigation.Finding;
-import de.markusfisch.android.shadereditor.project.AppTextures;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 
 /**
- * The textures of the app and, for a file of a folder, the pictures
- * beside and below it before them, the nearest first. A picture is
+ * The textures of the app and, for a file of a folder, the pictures of
+ * the folder before them, the nearest first. A picture is
  * wanted from {@link ImageFaces} as its row binds.
  */
 public class UniformSampler2dPageFragment extends AddUniformPageFragment {
@@ -137,8 +136,8 @@ public class UniformSampler2dPageFragment extends AddUniformPageFragment {
 		return true;
 	}
 
-	// The pictures below the file edited and those the app put into the
-	// root's textures folder, as rows before the textures.
+	// The pictures of the folder, the nearest first, as rows before the
+	// textures.
 	private void openFolder() {
 		folder = new FolderInputs(requireContext(),
 				requireActivity().getIntent());
@@ -162,7 +161,7 @@ public class UniformSampler2dPageFragment extends AddUniformPageFragment {
 				faces.unwant(id);
 			}
 		});
-		inputs.open(ShaderInputs::picturesAmong, AppTextures.FOLDER,
+		inputs.open(ShaderInputs::picturesAmong,
 				new FolderInputs.Listener() {
 					@Override
 					public void onFound(@NonNull List<ProjectPath> files) {
@@ -313,10 +312,10 @@ public class UniformSampler2dPageFragment extends AddUniformPageFragment {
 		listView.setOnItemClickListener((parent, view1, position, id) -> {
 			if (position < texturesAdapter.pictures()) {
 				insert(listed.get(position));
-			} else if (attaching() &&
+			} else if (FolderInputs.of(requireActivity().getIntent()) &&
 					requireActivity() instanceof AddUniformActivity activity) {
-				// Add input: the defaults of the parameters screen stand
-				// in the line, where they can be changed.
+				// A file of a folder: the defaults of the parameters
+				// screen stand in the line, where they can be changed.
 				AddUniformActivity.setAddUniformResult(activity,
 						"uniform " + samplerType + " " +
 								texturesAdapter.getItem(position).name() + ";");
@@ -324,6 +323,16 @@ public class UniformSampler2dPageFragment extends AddUniformPageFragment {
 			} else {
 				showTexture(id);
 			}
+		});
+		// The whole picture, to rename or remove it, or to set the
+		// parameters first, for a file of a folder.
+		listView.setOnItemLongClickListener((parent, row, position, id) -> {
+			if (position < texturesAdapter.pictures() ||
+					!FolderInputs.of(requireActivity().getIntent())) {
+				return false;
+			}
+			showTexture(id);
+			return true;
 		});
 	}
 

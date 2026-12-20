@@ -41,6 +41,11 @@ public class UniformPageAdapter extends FragmentStateAdapter implements TabConfi
 		return attaching ? (cubes ? position + 1 : position * 2 + 1) : position;
 	}
 
+	/** The position of the page Shaders. */
+	public int shadersAt() {
+		return attaching ? (cubes ? 2 : 1) : 3;
+	}
+
 	@NonNull
 	@Override
 	public Fragment createFragment(int position) {
