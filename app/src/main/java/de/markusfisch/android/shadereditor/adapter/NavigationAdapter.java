@@ -352,15 +352,9 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 						? main
 						: action;
 				button.setVisibility(View.VISIBLE);
-				if (way == Notice.Action.SEARCH_ALL) {
-					button.setText(button.getContext().getString(
-							R.string.nav_search_all, notice.label()));
-					button.setOnClickListener(v -> listener.onNotice(way));
-					continue;
-				}
-				button.setText(switch (way) {
+				button.setText(itemView.getContext().getString(switch (way) {
 					case STOP -> R.string.nav_stop;
-					case SEARCH_ALL -> 0;
+					case SEARCH_ALL -> R.string.nav_search_all;
 					case TRY_AGAIN -> R.string.nav_try_again;
 					case CHOOSE_AGAIN -> kind == Notice.Kind.LOST_FILE
 							? R.string.nav_choose_file_again
@@ -368,7 +362,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					case REMOVE -> R.string.nav_remove_from_list;
 					case NEW_SHADER -> R.string.add_shader;
 					case EXAMPLES -> R.string.load_sample;
-				});
+				}, notice.label()));
 				button.setOnClickListener(v -> listener.onNotice(way));
 			}
 			// Read as one thing, and a double tap on it takes its one way.
