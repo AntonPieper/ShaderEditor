@@ -35,7 +35,8 @@ A shader is drawn only as often as something it reads changes. One that reads
 while it is touched, and costs next to nothing in between; the toolbar then says
 "on change" instead of a frame rate. `date` counts as once a second where only
 `date.x`, `date.y` and `date.z` are read, since `date.w` has the fraction of the
-second. A shader that reads its previous frame is drawn in every frame.
+second. A shader that reads its previous frame is drawn in every frame. A pass
+that reads only `resolution`, such as a painted background, is drawn once.
 
 When **Save battery** is enabled, a shader that is drawn in every frame stands still
 on low battery to reduce power use further. One drawn only on change goes on.
