@@ -42,15 +42,17 @@ public class ShaderTreeTest {
 		assertReadsAsWhole("#ifdef GL_FRAGMENT_PRECISION_HIGH\n" +
 				"precision highp flo;\n#else\nprecision mediump float;\n" +
 				"#endif\n#define A 1\nfloat x = A;\n");
-		Random random = new Random(13);
 		int pieces = 0;
-		for (String text : ParserTest.programs()) {
+		for (String program : ParserTest.programs()) {
+			Random random = TreeTexts.drawsOf(program, 13);
+			String text = program;
 			pieces += assertReadsAsWhole(text);
 			for (int i = 0; i < 6; ++i) {
 				text = TreeTexts.damaged(text, random);
 				assertReadsAsWhole(text);
 			}
 		}
+		Random random = new Random(13);
 		for (int i = 0; i < 2000; ++i) {
 			assertReadsAsWhole(TreeTexts.soup(random, 1 + random.nextInt(40)));
 		}
@@ -602,31 +604,33 @@ public class ShaderTreeTest {
 	}
 
 	private static void assertRandomEditsAsRead(int minimum) {
-		Random random = new Random(11);
 		int reused = 0;
 		int pieces = 0;
-		List<String> programs = ParserTest.programs();
-		for (int round = 0; round < 150; ++round) {
-			String text = programs.get(random.nextInt(programs.size()));
-			ShaderTree tree = ShaderTree.read(text, minimum);
-			for (int k = 0; k < 40; ++k) {
-				int start = random.nextInt(text.length() + 1);
-				int oldEnd = Math.min(text.length(), start + (random.nextInt(4) == 0
-						? random.nextInt(40) : random.nextInt(2)));
-				String with = random.nextInt(3) == 0 ? ""
-						: random.nextInt(8) == 0
-						? text.substring(start, Math.min(text.length(),
-								start + random.nextInt(300)))
-						: TreeTexts.soup(random, 1);
-				String edited = text.substring(0, start) + with +
-						text.substring(oldEnd);
-				tree = tree.edit(edited, start, oldEnd, start + with.length());
-				ShaderTree fresh = ShaderTree.read(edited, minimum);
-				assertEquals(text + "\n----\n" + edited, describe(fresh),
-						describe(tree));
-				reused += tree.reused;
-				pieces += tree.pieces.length;
-				text = edited;
+		for (String program : ParserTest.programs()) {
+			Random random = TreeTexts.drawsOf(program, 11);
+			// Two runs of edits, one after the other from the program.
+			for (int run = 0; run < 2; ++run) {
+				String text = program;
+				ShaderTree tree = ShaderTree.read(text, minimum);
+				for (int k = 0; k < 30; ++k) {
+					int start = random.nextInt(text.length() + 1);
+					int oldEnd = Math.min(text.length(), start + (random.nextInt(4) == 0
+							? random.nextInt(40) : random.nextInt(2)));
+					String with = random.nextInt(3) == 0 ? ""
+							: random.nextInt(8) == 0
+							? text.substring(start, Math.min(text.length(),
+									start + random.nextInt(300)))
+							: TreeTexts.soup(random, 1);
+					String edited = text.substring(0, start) + with +
+							text.substring(oldEnd);
+					tree = tree.edit(edited, start, oldEnd, start + with.length());
+					ShaderTree fresh = ShaderTree.read(edited, minimum);
+					assertEquals(text + "\n----\n" + edited, describe(fresh),
+							describe(tree));
+					reused += tree.reused;
+					pieces += tree.pieces.length;
+					text = edited;
+				}
 			}
 		}
 		// And it is not that nothing is ever taken over.

@@ -61,8 +61,8 @@ public class RawLineTest {
 
 	@Test
 	public void recordedCasesAndThemDamaged() {
-		Random random = new Random(41);
 		for (MeaningOracle.Case c : MeaningOracle.cases()) {
+			Random random = TreeTexts.drawsOf(c.text(), 41);
 			assertSameTokens(c.name(), c.text());
 			for (int k = 0; k < 6; ++k) {
 				assertSameTokens(c.name() + " damaged",

@@ -922,26 +922,15 @@ public final class ShaderTree {
 				}
 				if (step == Names.OPEN) {
 					int close = a > i ? steps.b[a] : -1;
-					int next = close + 1;
-					int[] symbol = piece.tokens.symbol;
-					int version = piece.versionAfter;
-					// A function or a block whose "}" is missing goes on
-					// up to the end of the text, or to the end of the word
-					// it ends at: one that only starts an item outside
-					// functions, as "in" does while "int" is typed, or the
-					// type of a function's head, as "r" in front of
-					// "length(p)". An unbraced body ends at its ";".
-					boolean missing = close >= 0 && symbol[close] != Words.RIGHT_BRACE &&
-							(ends.size == 0 || steps.b[i] < close &&
-									symbol[steps.b[i]] == Words.LEFT_BRACE) &&
-							(next >= piece.tokens.size ? k == pieces.length - 1
-									: (Words.cls(symbol[next], version) & Words.TOP) != 0 ||
-									(next + 2 < piece.tokens.size &&
-											(Words.cls(symbol[next], version) & ~Words.TYPE) == 0 &&
-											Words.cls(symbol[next + 1], version) == 0 &&
-											symbol[next + 2] == Words.LEFT_PAREN));
-					ends.add(close < 0 || (missing && next == piece.tokens.size)
-							? Integer.MAX_VALUE : base + end(piece, missing ? next : close, false));
+					// A scope that does not end by itself (Names.CUT) goes on to the end
+					// of the text, or to the end of the word that ends it: one that only
+					// starts an item outside functions, as "in" does while "int" is
+					// typed.
+					boolean cut = close >= 0 && steps.a[a] == Names.CUT;
+					boolean word = cut && close + 1 < piece.tokens.size;
+					ends.add(close < 0 || cut && !word && k == pieces.length - 1
+							? Integer.MAX_VALUE
+							: base + end(piece, word ? close + 1 : close, false));
 				} else if (step == Names.CLOSE) {
 					--ends.size;
 				} else if (step == Names.STRUCT || step == Names.BLOCK) {
