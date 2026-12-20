@@ -173,9 +173,10 @@ public class ShaderEngineTest {
 			return now;
 		}
 
+		@NonNull
 		@Override
-		public long wallMillis() {
-			return 250;
+		public WallClock wallClock() {
+			return () -> 250;
 		}
 
 		// With a gravity sensor only.

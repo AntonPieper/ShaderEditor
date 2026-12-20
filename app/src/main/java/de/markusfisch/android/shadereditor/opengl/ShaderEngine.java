@@ -545,7 +545,7 @@ public final class ShaderEngine {
 
 		long now = host.nanoTime();
 		// Before the sources update: see Change.next().
-		long wall = host.wallMillis();
+		long wall = host.wallClock().millis();
 		boolean rests = rests();
 		boolean paused = this.paused;
 		inputs.setPaused(paused, now);

@@ -34,7 +34,7 @@ enum Change {
 	// When the frame after the one of now is due, for a picture that reads
 	// these: now is as soon as it can be, NEVER is when something calls for
 	// it. time is that frame's, in seconds, and wall its
-	// EngineHost.wallMillis(), asked before its sources updated: asked later
+	// WallClock.millis(), asked before its sources updated: asked later
 	// it could be of a second the frame does not show. speed is the
 	// clock's: time reaches its second that much sooner, and never at 0.
 	static long next(@NonNull Set<Change> read, long now, float time,
