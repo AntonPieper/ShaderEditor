@@ -233,15 +233,15 @@ Why the others lose:
 **The drawer** is 328 dp wide on a phone (the standard maximum is the screen minus 56 dp), under the toolbar as today, with a background dark enough to read on; today's shows the code through it.
 
 ```text
-┌ header ─ path, levels above as buttons │ search │ menu ──┐   56 dp
-│          second line: where the folder is                │
+┌ header ─ the whole path, levels above as buttons ─────────┐   56 dp, taller
+│          second line: where the folder is                │   with more lines
 ├ list ────────────────────────────────────────────────────┤
 │  Running                (only in the open folder)        │
 │    the shader that runs                                  │
 │    the files it uses, with their folder                  │
 │  All files              (this folder, one level)         │
 │    folders, then files, by name                          │
-├ bar ─ New ───────────────────────────────────────────────┤   60 dp
+├ bar ─ New │ Open │ search │ menu ─────────────────────────┤   60 dp
 ```
 
 **A row**: a 40 dp place, chosen in one place (`navigation/Face`). A picture stands on a tile: a shader that has run, edge to edge; an image, whole on a mat (STYLE 6.4), read small while its row is shown, its line "PNG · 256 × 256"; a folder, by the picture of its `main.frag`; the library, the examples and a place opened from elsewhere, by the picture of what runs there. Anything without a picture gets a stock 24 dp icon without a tile, so it never looks like a missing picture: `code` for GLSL to include, `tune` for the manifest (line "Runs main.frag"), `data_object` for other JSON, `description` for Markdown, `draft` for anything else, the folder icon for a folder. A shader that never ran is the one exception: an empty outlined frame where its picture will be, with nothing in it; the play symbol means only "this runs now". Nobody compiles a folder to find out, so a folder of 50 shaders shows 50 frames until they are opened. One that ran in this session and failed, and still has the text it failed with, shows the warning icon in the place of the frame and speaks "shader, failed to build"; it goes when the shader draws or its text changes, and is not kept across a restart (the project's open state only). A shader that has a picture keeps it. A pass of the running shader or its first frame never shows a picture of its own, so it shows `code`, as an include does, and speaks "shader pass". Another shading language is dimmed `code`; a file the editor cannot open (larger than 16 MiB) is dimmed, says "Cannot be opened here · 17 MB", and a tap says why. Every row speaks its kind ("shader", "shader, not run yet", "shader, failed to build", "image, 256 by 256", "include", "project settings", "folder"); no cue is colour only. The face is chosen from a hint, the type the provider reports or the name, and never from the file's bytes (SPEC 2.1: a hint is not the truth; what a file is, is read when it is opened); the name, with its folder in front in dimmer type where the row is not in its folder, and where it does not fit cut in its middle by the width it has, as Finder does: its start, "…", and its end, the last part of the stem with the whole ending, about half and half, "A very long ske…at sunset.frag", so that two names that differ only at their end ("…sunset v1.frag", "…sunset v2.frag") stay apart; a folder in front of the name shrinks first; nothing is cut inside one character (an emoji, a letter with its marks). One rule (`navigation/NameCut`) for rows, the toolbar's title, the image sheet's title and the New sheet's location line. TalkBack hears the whole name; a long press on the toolbar's title or the image sheet's title shows it whole, and Rename in a row's menu holds it whole; an optional second line, for a folder when it was changed last; marks at the end. Sizes are said one way everywhere and on every Android version, in units of 1000: "88 kB", "1.5 MB", "17 MB" (`navigation/Sizes`). A library put aside before a redo is the folder `Shaders before redo` at the top. 48 dp high, 56 dp with a second line, 44 dp for the files under the running shader.
@@ -304,7 +304,7 @@ When the storage's session cannot be kept, as on a full disk, the top lists none
 | Gesture | Where | Effect |
 | --- | --- | --- |
 | Tap | menu button, or the title | Opens the drawer on the folder of the file in the editor, that row selected and scrolled into view. A level read again while it is shown (after a rename, a delete, a new file, a saved README) keeps its rows until the new ones come, and its place in the list; so does a rotation |
-| Tap | a part of the path | That level; the part before the last is one level up. The path scrolls sideways and opens at its end; a long part is cut in its middle |
+| Tap | a part of the path | That level; the part before the last is one level up. The path is always there whole, from the top: it takes as many lines as it needs, breaks after a separator, and breaks a name that is longer than a line inside itself; nothing is cut. Up to half of the drawer's height (in landscape less, so that the list keeps two whole rows); beyond that it scrolls, at its end. TalkBack reads each part as a button "name, 2 of 5" |
 | Tap | a folder row | Into that folder. Nothing else changes (principle 5) |
 | Tap | a file the running shader uses | Opens it in the editor; the shader keeps running. The drawer closes |
 | Tap | another file that can run (it defines `main`, or Shadertoy's `mainImage`) | Opens it and runs it; it becomes the folder's running shader (SPEC 1, rule 1). The drawer closes |
@@ -313,7 +313,7 @@ When the storage's session cannot be kept, as on a full disk, the top lists none
 | Tap | an image | A sheet with the image, its size, and **Insert as texture** (`r-23`) |
 | Tap | a file the editor cannot open | Nothing; the row is dimmed and says "cannot be opened here" |
 | Long press | a file or folder row | Its menu (6.6). Also offered to TalkBack as actions of the row and to a keyboard by the menu key |
-| Tap | the search button, "Go to file" | The header becomes a field, the bar goes, and typing finds files and folders below the folder shown (6.7.1) |
+| Tap | the search button, "Go to file" | The field takes the place of the bar's buttons, right above the keyboard; the path stays on top and says where is searched. Typing finds files and folders below the folder shown (6.7.1) |
 | Swipe left on the drawer, tap beside it | | Closes it |
 | Back | | Closes, in this order: the keyboard, a sheet or menu, the search, the drawer. Then leaves the app |
 | Edge swipe from the left | | Opens the drawer where the system leaves the gesture to the app (three-button navigation) |
@@ -415,7 +415,7 @@ A folder of `Shaders` is always the library's, however it was reached (`Projects
 
 #### 6.7.1 Go to file
 
-A search button in the header of every level, beside ⋮, puts a field in the header's place. What is typed is looked for in the paths of everything below the folder shown, from that folder, ignoring case: `noise` and `lib/no` both find `lib/noise.glsl`. It is the drawer's own list that shows the result (`FolderBrowser`), with the rows the drawer has: files under "In Shaders and its folders", then "Folders", each with those first that are named so, then the nearest, then by path (`Finding`). The path is a row's second line, whole, with the match marked.
+A search button in the bar of every level, beside ⋮, puts a field in the place of the bar's buttons, right above the keyboard; the path stays on top. What is typed is looked for in the paths of everything below the folder shown, from that folder, ignoring case: `noise` and `lib/no` both find `lib/noise.glsl`. It is the drawer's own list that shows the result (`FolderBrowser`), with the rows the drawer has: files under "In Shaders and its folders", then "Folders", each with those first that are named so, then the nearest, then by path (`Finding`). The path is a row's second line, whole, with the match marked.
 
 - **A tap** goes to the folder the file is in, which ends the search, and does there what a tap on its row does. A folder goes in. The rows have no menu.
 - **Enter** goes to the path typed when exactly one file or folder has it, in this case of letters, and else to nothing. While the folders are still read it waits for that path, until another key.
@@ -757,3 +757,7 @@ The owner took every open decision as recommended (option a in each):
 | D9 | File names in the library after migration | As the files are named, for example `Plasma.frag` |
 
 D1, D2 and D3 change sentences of UX.md; UX.md is to be edited accordingly before the first screen is built. The mock-ups this document refers to are not part of the repository.
+
+## Decisions of 2026-12-20
+
+- The drawer shows one folder with its whole path on top (design A, the owner's choice). Search and ⋮ sit in the bar beside New and Open; where the four do not fit side by side, New and Open stand one under the other and the two buttons stay at the end.

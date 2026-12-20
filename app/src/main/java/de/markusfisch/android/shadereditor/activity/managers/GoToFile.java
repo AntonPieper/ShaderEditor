@@ -33,7 +33,8 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 
 /**
- * Go to file: a field in the header's place that finds what is below the
+ * Go to file: a field in the place of the bar's buttons, above the
+ * keyboard, that finds what is below the
  * folder shown by name or path. The first key begins one walk through
  * the folders, off the main thread; every key asks what was collected
  * until then ({@link Finding}), one question at a time, and an answer to
@@ -77,8 +78,8 @@ final class GoToFile {
 	private final ProjectHolds holds;
 	private final Handler handler;
 	private final FolderBrowser browser;
-	private final View header;
-	private final View bar;
+	// The buttons of the bar, which the field takes the place of.
+	private final View buttons;
 	private final View search;
 	private final EditText field;
 
@@ -96,15 +97,14 @@ final class GoToFile {
 	@Nullable
 	private String said;
 
-	/** @param view holds the header, the field and the bar */
+	/** @param view holds the bar, with its buttons and the field */
 	GoToFile(@NonNull View view, @NonNull ProjectHolds holds,
 			@NonNull Handler handler, @NonNull FolderBrowser browser) {
 		context = view.getContext();
 		this.holds = holds;
 		this.handler = handler;
 		this.browser = browser;
-		header = view.findViewById(R.id.navigation_header);
-		bar = view.findViewById(R.id.navigation_bar);
+		buttons = view.findViewById(R.id.navigation_actions);
 		search = view.findViewById(R.id.navigation_search_bar);
 		field = view.findViewById(R.id.navigation_search_field);
 		view.findViewById(R.id.navigation_search).setOnClickListener(v -> {
@@ -254,8 +254,7 @@ final class GoToFile {
 		wide = false;
 		said = null;
 		field.setText("");
-		header.setVisibility(View.VISIBLE);
-		bar.setVisibility(View.VISIBLE);
+		buttons.setVisibility(View.VISIBLE);
 		if (browser.list().isShown()) {
 			browser.list().requestFocus();
 		}
@@ -289,8 +288,7 @@ final class GoToFile {
 	private void open() {
 		search.setVisibility(View.VISIBLE);
 		field.requestFocus();
-		header.setVisibility(View.GONE);
-		bar.setVisibility(View.GONE);
+		buttons.setVisibility(View.GONE);
 	}
 
 	private void type(@NonNull String text) {
