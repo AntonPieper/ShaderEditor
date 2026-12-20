@@ -138,7 +138,8 @@ public class StorageRootTest {
 				Order.CHANGED, Reading.started().listed(entries.subList(1, 3)),
 				Map.of(), null, null, null, List.of(), List.of(), null,
 				(key, name) -> null, true, Set.of(""), Set.of(), Set.of(),
-				Set.of(), Set.of(), Set.of(), List.of(EXAMPLES), List.of()),
+				Set.of(), Set.of(), Set.of(), List.of(EXAMPLES), List.of(),
+				null),
 				WORDS);
 		assertEquals(2, sections.size());
 		assertEquals("My shaders", sections.get(1).heading());
@@ -208,7 +209,7 @@ public class StorageRootTest {
 		return new FolderListing.Facts(level, order, reading, Map.of(), null,
 				null, null, Readme.sections(readme, names), List.of(), null,
 				(key, name) -> null, true, Set.of(""), Set.of(), Set.of(),
-				Set.of(), Set.of(), Set.of(), List.of(EXAMPLES), PLACES);
+				Set.of(), Set.of(), Set.of(), List.of(EXAMPLES), PLACES, null);
 	}
 
 	private static Listing listing(List<Row> rows, Notice notice) {
@@ -226,6 +227,26 @@ public class StorageRootTest {
 
 	private static final FolderListing.Words WORDS =
 			new FolderListing.Words() {
+				@Override
+				public String holdsShaders(int count) {
+					return count + " shaders";
+				}
+
+				@Override
+				public String holdsFiles(int count) {
+					return count + " files";
+				}
+
+				@Override
+				public String holdsNothing() {
+					return "Empty";
+				}
+
+				@Override
+				public String mainShader() {
+					return "Main shader";
+				}
+
 				@Override
 				public String myFolders() {
 					return "My folders";

@@ -24,7 +24,9 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.navigation.Contents;
 import de.markusfisch.android.shadereditor.navigation.FolderListing;
+import de.markusfisch.android.shadereditor.navigation.Holdings;
 import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
@@ -40,6 +42,7 @@ import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectSessions;
+import de.markusfisch.android.shadereditor.project.SafProjectFiles;
 import de.markusfisch.android.shadereditor.project.SafProjects;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
@@ -81,6 +84,12 @@ final class FolderSource {
 		/** Return the picture of the file at path, or null. */
 		@Nullable
 		byte[] picture(@NonNull ProjectPath path);
+
+		/** To ask for the pictures of many files, off the main thread. */
+		@NonNull
+		default Looks listed() {
+			return this;
+		}
 
 		/** Return the file the wallpaper shows, or null. */
 		@Nullable
@@ -152,6 +161,13 @@ final class FolderSource {
 			List<Readme.Section> sections) {
 	}
 
+	// Reads what its folders hold, or null where that is not shown.
+	@Nullable
+	private final ContentsReader contents;
+	private final Holdings holdings = new Holdings();
+	// Whether files may have come, gone or changed since contents read.
+	private boolean stale = true;
+
 	private final Map<String, Ordered> readmes = new HashMap<>();
 	// The paths of the folders that can be changed.
 	private final Set<String> writable = new HashSet<>();
@@ -174,13 +190,17 @@ final class FolderSource {
 	 * @param actor   does what the menus of its rows offer, or null where
 	 *                they have none
 	 * @param looks   what its rows show besides names
+	 * @param contents reads what its folders hold, or null where they do
+	 *                not say it
 	 * @param changed called when what a level lists changed
 	 */
 	FolderSource(@NonNull Context context, @NonNull ProjectHolds holds,
 			@NonNull Executor listings, @NonNull Handler handler,
 			@NonNull String key, @NonNull StorageRoot folders,
 			@Nullable Opener opener, @Nullable Actor actor,
-			@NonNull Looks looks, @NonNull Runnable changed) {
+			@NonNull Looks looks, @Nullable ContentsReader contents,
+			@NonNull Runnable changed) {
+		this.contents = contents;
 		this.looks = looks;
 		this.context = context;
 		this.holds = holds;
@@ -267,6 +287,7 @@ final class FolderSource {
 			holds.hold(project);
 		}
 		readings.clear();
+		stale = true;
 		opened(project, problem);
 	}
 
@@ -334,6 +355,7 @@ final class FolderSource {
 	 * again, showing what was read until then.
 	 */
 	void reread(@NonNull Level level) {
+		stale = true;
 		String path = path(level);
 		Reading reading = readings.get(path);
 		if (reading == null) {
@@ -370,7 +392,7 @@ final class FolderSource {
 				pictures.put(file.substring(0, slash), png);
 			}
 		}
-		changed.run();
+		hold();
 	}
 
 	/** Takes what its listings add that is no file of it, or null. */
@@ -382,6 +404,7 @@ final class FolderSource {
 	/** Forgets every folder read, so that each is read again. */
 	void forget() {
 		readings.clear();
+		stale = true;
 		changed.run();
 	}
 
@@ -404,9 +427,11 @@ final class FolderSource {
 
 	/**
 	 * Forgets the folders that are not level or above it, so that they
-	 * are read again when entered again.
+	 * are read again when entered again, and let the folders of level
+	 * stand anew, as it comes into view.
 	 */
 	void keep(@NonNull Level level) {
+		holdings.settle();
 		List<String> kept = new ArrayList<>();
 		for (Level at = level; at != null && key.equals(at.key());
 				at = at.up()) {
@@ -418,6 +443,9 @@ final class FolderSource {
 	/** Lets the project go; nothing it does later shows anymore. */
 	void close() {
 		closed = true;
+		if (contents != null) {
+			contents.stop();
+		}
 		if (project != null) {
 			holds.release(project);
 			project = null;
@@ -461,7 +489,10 @@ final class FolderSource {
 						writableRead(), movable, unsaved(), outside(), gone(),
 						failed(),
 						decoration != null ? decoration.mounts() : List.of(),
-						decoration != null ? decoration.places() : List.of()),
+						decoration != null ? decoration.places() : List.of(),
+						readsBelow() && !contents.isTooMuch()
+								? holdings
+								: null),
 				words);
 		// A folder that cannot be changed, such as the examples, says
 		// so; New there makes a shader in the library.
@@ -599,6 +630,68 @@ final class FolderSource {
 		}
 	}
 
+	// Whether what its folders hold is read before they are entered: not
+	// through a provider of the system, which can be slow or ask a server
+	// for every folder.
+	private boolean readsBelow() {
+		return contents != null && project != null && !file &&
+				!(project.files() instanceof SafProjectFiles);
+	}
+
+	// What the folders at paths of project hold, as far as it is known.
+	// Off the main thread.
+	@NonNull
+	private static Map<String, Holdings.Held> held(@Nullable Contents known,
+			@NonNull OpenProject project, @NonNull Looks looks,
+			@NonNull List<String> paths, @NonNull Map<String, byte[]> had) {
+		Map<String, Holdings.Held> held = new HashMap<>();
+		for (String path : known != null ? paths : List.<String>of()) {
+			Contents.Folder folder = ContentsReader.folder(known, project,
+					path);
+			if (folder != null) {
+				held.put(path, Holdings.hold(folder, file -> {
+					ProjectPath at = ProjectPath.parse(file).value();
+					byte[] png = at != null ? looks.picture(at) : null;
+					byte[] old = had.get(file);
+					// The same one, as keep says.
+					return Arrays.equals(old, png) ? old : png;
+				}));
+			}
+		}
+		return held;
+	}
+
+	// Says what the folders listed hold, as far as that was read.
+	private void hold() {
+		Contents known = readsBelow() ? contents.known() : null;
+		if (known == null) {
+			changed.run();
+			return;
+		}
+		List<String> paths = new ArrayList<>();
+		for (Map.Entry<String, Reading> level : readings.entrySet()) {
+			String in = level.getKey().isEmpty() ? "" : level.getKey() + "/";
+			for (Reading.Entry entry : level.getValue().entries()) {
+				if (entry.folder()) {
+					paths.add(in + entry.name());
+				}
+			}
+		}
+		OpenProject in = project;
+		Looks looks = this.looks;
+		Map<String, byte[]> had = holdings.pictures();
+		LOOKS.execute(() -> {
+			Map<String, Holdings.Held> held = held(known, in, looks.listed(),
+					paths, had);
+			handler.post(() -> {
+				if (!closed) {
+					holdings.put(held);
+					changed.run();
+				}
+			});
+		});
+	}
+
 	// The files that ran and failed with the text they have now.
 	@NonNull
 	Set<String> failed() {
@@ -656,6 +749,8 @@ final class FolderSource {
 		// written on this thread only.
 		Ordered was = readmes.get(path);
 		Map<String, byte[]> had = new HashMap<>(pictures);
+		Contents known = readsBelow() ? contents.known() : null;
+		Map<String, byte[]> hadBelow = holdings.pictures();
 		// Which read this is: one asked for later replaces it.
 		int generation = reading.generation();
 		ProjectPath folder = path.isEmpty()
@@ -678,8 +773,17 @@ final class FolderSource {
 				// Nothing of a folder whose root offers nothing changes.
 				boolean fixed = folder == null && listed != null &&
 						reachable && !listed.offers(null).any();
+				Looks looks = this.looks.listed();
 				Map<String, byte[]> read = pictures(looks, items.items(), runs);
 				keep(read, had);
+				List<String> folders = new ArrayList<>();
+				for (OpenProject.Item item : items.items()) {
+					if (item.folder()) {
+						folders.add(item.path().toString());
+					}
+				}
+				Map<String, Holdings.Held> held = held(known, listed, looks,
+						folders, hadBelow);
 				ProjectPath wallpaperFile = looks.wallpaper();
 				OpenProject.Manifest said = folder == null && listed != null
 						? listed.manifest()
@@ -725,6 +829,7 @@ final class FolderSource {
 					// the gone file's picture.
 					forgetPictures(path);
 					pictures.putAll(read);
+					holdings.put(held);
 					if (readme != null) {
 						readmes.put(path, readme);
 					} else {
@@ -750,6 +855,10 @@ final class FolderSource {
 						movable.remove(path);
 					}
 					listed(path, items, reachable, access, generation);
+					if (readsBelow() && contents.known() != known) {
+						// Read while this was.
+						hold();
+					}
 				});
 			});
 		} catch (RejectedExecutionException e) {
@@ -857,6 +966,10 @@ final class FolderSource {
 					item.folder(), item.modified(), item.size()));
 		}
 		put(path, reading.listed(entries, generation));
+		if (stale && readsBelow()) {
+			stale = false;
+			contents.read(project, this::hold);
+		}
 	}
 
 	private void put(@NonNull String path, @NonNull Reading reading) {
@@ -947,6 +1060,28 @@ final class FolderSource {
 			@Override
 			public String shaders() {
 				return context.getString(R.string.shaders);
+			}
+
+			@Override
+			public String holdsShaders(int count) {
+				return context.getResources().getQuantityString(
+						R.plurals.nav_holds_shaders, count, count);
+			}
+
+			@Override
+			public String holdsFiles(int count) {
+				return context.getResources().getQuantityString(
+						R.plurals.nav_holds_files, count, count);
+			}
+
+			@Override
+			public String holdsNothing() {
+				return context.getString(R.string.nav_holds_nothing);
+			}
+
+			@Override
+			public String mainShader() {
+				return context.getString(R.string.nav_main_shader);
 			}
 		};
 	}

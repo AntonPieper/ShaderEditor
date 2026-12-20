@@ -419,6 +419,9 @@ public class NavigationDrawer implements ShaderList {
 					// read again, keeping its rows until then, as files
 					// may have come or gone elsewhere while the app was
 					// in front.
+					if (browser.folder() != null) {
+						browser.folder().keep(browser.level());
+					}
 					reread();
 					scrollToSelected();
 					loadRecent();
@@ -665,16 +668,15 @@ public class NavigationDrawer implements ShaderList {
 	}
 
 	/**
-	 * Reads the folders of the folder opened before with key again, as
-	 * files of it were renamed or deleted.
-	 */
-	/**
 	 * Takes that the file at path of the folder opened before with key
-	 * was saved here: a README orders its folder, which is listed again.
+	 * was saved here: a README orders its folder, which is listed again,
+	 * and a list in view says what was changed last.
 	 */
 	public void saved(@NonNull String key, @NonNull ProjectPath path) {
 		if (Readme.is(path.getFileName())) {
 			reread(key, path);
+		} else if (drawerLayout.isDrawerVisible(drawer)) {
+			reread(key);
 		}
 	}
 
@@ -689,6 +691,10 @@ public class NavigationDrawer implements ShaderList {
 		folderActions.undo(link);
 	}
 
+	/**
+	 * Reads the folders of the folder opened before with key again, as
+	 * files of it were renamed or deleted.
+	 */
 	public void reread(@NonNull String key) {
 		if (folder(key) != null) {
 			reread();

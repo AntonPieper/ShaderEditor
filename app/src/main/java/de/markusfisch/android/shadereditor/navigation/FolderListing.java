@@ -69,6 +69,18 @@ public final class FolderListing {
 
 		/** And its shaders. */
 		String shaders();
+
+		/** The line of a folder: "14 shaders", those below it too. */
+		String holdsShaders(int count);
+
+		/** "7 files", of one shader, or where there is no shader. */
+		String holdsFiles(int count);
+
+		/** Of one without a file. */
+		String holdsNothing();
+
+		/** The line of the main.frag of a folder that is one shader. */
+		String mainShader();
 	}
 
 	/** Whether a file of the folder can run, as far as it is known. */
@@ -88,7 +100,9 @@ public final class FolderListing {
 	 * the files with unsaved text, those of
 	 * them another app changed or deleted, those of them whose file
 	 * storage was last found not to hold, and the rows of other folders
-	 * at the root: mounts above everything, places after its own folders.
+	 * at the root: mounts above everything, places after its own folders;
+	 * and what its folders hold, or null where nothing is read of a
+	 * folder before it is entered.
 	 */
 	public record Facts(Level level, Order order, Reading reading,
 			Map<String, byte[]> pictures, String wallpaper,
@@ -98,7 +112,8 @@ public final class FolderListing {
 			Runs runs, boolean writable, Set<String> writableFolders,
 			Set<String> movableFolders,
 			Set<String> unsaved, Set<String> outside, Set<String> gone,
-			Set<String> failed, List<Row> mounts, List<Row> places) {
+			Set<String> failed, List<Row> mounts, List<Row> places,
+			Holdings holdings) {
 		public Facts {
 			mounts = level.path() == null ? mounts : List.of();
 			places = level.path() == null ? places : List.of();
@@ -319,6 +334,7 @@ public final class FolderListing {
 			sizes.put(entry.name(), entry.size());
 		}
 		Set<String> passes = passes(facts.used());
+		boolean one = isOneShader(facts);
 		List<Row> dressed = new ArrayList<>(rows.size());
 		Map<String, OpenProject.Runs> runs = new HashMap<>();
 		for (Row row : rows) {
@@ -328,8 +344,10 @@ public final class FolderListing {
 			}
 			byte[] picture = facts.pictures().get(row.key());
 			if (row.kind() == Row.Kind.FOLDER) {
-				dressed.add(dressed(row, picture, false, false,
-						words.changed(row.changed())));
+				dressed.add(facts.holdings() != null
+						? facts.holdings().row(row, picture, one, words)
+						: dressed(row, picture, false, false,
+								words.changed(row.changed())));
 				continue;
 			}
 			OpenProject.Runs known = facts.runs().of(row.key(), row.name());
@@ -346,8 +364,11 @@ public final class FolderListing {
 					row.key().equals(ProjectManifest.FILE.toString())
 					? facts.manifestLine()
 					: words.changed(row.changed());
-			dressed.add(dressed(row, picture, passes.contains(row.key()),
-					row.key().equals(facts.wallpaper()), detail));
+			row = dressed(row, picture, passes.contains(row.key()),
+					row.key().equals(facts.wallpaper()), detail);
+			dressed.add(one && Order.isMain(row.name())
+					? withDetail(row, words.mainShader())
+					: row);
 		}
 		return marked(FileActions.of(dressed, facts.running(),
 				runs, facts.writable(), facts.movableFolders().contains(
@@ -424,9 +445,13 @@ public final class FolderListing {
 		return said;
 	}
 
+	// A tile says it under its name, if it says anything there.
 	private static Row withDetail(Row row, String detail) {
-		return new Row(row.key(), row.kind(), row.picture(), row.name(),
-				detail, row.changed(), row.enters(), row.marks(),
-				row.actions());
+		Row.Picture face = row.picture();
+		return new Row(row.key(), row.kind(), face.under() != null ||
+				Order.isMain(row.name())
+				? face.with(detail, face.inside())
+				: face, row.name(), detail, row.changed(), row.enters(),
+				row.marks(), row.actions());
 	}
 }

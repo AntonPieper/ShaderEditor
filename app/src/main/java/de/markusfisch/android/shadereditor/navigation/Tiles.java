@@ -14,8 +14,10 @@ public final class Tiles {
 	/** Whether row is a tile: a shader is one before it ran, too. */
 	static boolean is(Row row) {
 		return switch (row.group()) {
-			case FOLDER -> row.picture().png() != null ||
-					row.picture().resource() != 0;
+			case FOLDER -> row.picture().inside() != null
+					? row.picture().inside().tile()
+					: row.picture().png() != null ||
+							row.picture().resource() != 0;
 			case SHADER -> true;
 			case FILE -> false;
 		};
@@ -38,6 +40,27 @@ public final class Tiles {
 		int each = (2 * edge + (count - 1) * gap) / count;
 		int before = edge + index * (gap - each);
 		return new int[]{before, each - before};
+	}
+
+	/**
+	 * Where the picture at index of count stands in a folder's square of
+	 * size, gap between two: left, top, width and height. Several shaders
+	 * have a quarter each; one has all the height, and the width its
+	 * parts leave, small squares beside it, one under the other.
+	 */
+	public static int[] place(int index, int count, boolean one, int size,
+			int gap) {
+		if (!one) {
+			int side = (size - gap) / 2;
+			return new int[]{index % 2 * (side + gap),
+					index / 2 * (side + gap), side, side};
+		}
+		int part = (size - 2 * gap) / 3;
+		int large = count > 1 ? size - gap - part : size;
+		return index == 0
+				? new int[]{0, 0, large, size}
+				: new int[]{large + gap, (index - 1) * (part + gap), part,
+						part};
 	}
 
 	/**

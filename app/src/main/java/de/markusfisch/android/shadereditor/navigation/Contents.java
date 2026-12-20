@@ -1,0 +1,137 @@
+package de.markusfisch.android.shadereditor.navigation;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import de.markusfisch.android.shadereditor.project.FileKind;
+import de.markusfisch.android.shadereditor.project.OpenProject;
+
+/**
+ * What every folder of a place holds, from one reading of all of it: how
+ * many files, and its shaders, those of its folders among them. A shader
+ * is told as the headings of a level tell it, by its name, so that what
+ * stands inside a folder adds up to what is said of it. A folder with a
+ * main.frag is one shader, wherever it lies, with its files as parts.
+ */
+public final class Contents {
+	/**
+	 * A file by its path: a shader, with the time it or any of its parts
+	 * was changed, or an image beside one.
+	 */
+	public record Entry(String path, boolean image, long changed) {
+		/** Its name; a shader with parts is called as its folder is. */
+		String name() {
+			String folder = parent(path);
+			String shown = isMain(path) && !folder.isEmpty() ? folder : path;
+			return shown.substring(shown.lastIndexOf('/') + 1);
+		}
+	}
+
+	/**
+	 * What a folder holds: how many files, those below it too; its
+	 * main.frag, if it is one shader, else null; and its shaders, the one
+	 * changed last first, or beside main its parts: passes, then images,
+	 * by name.
+	 */
+	public static final class Folder {
+		final List<Entry> entries = new ArrayList<>();
+		int files;
+		Entry main;
+	}
+
+	private final Map<String, Folder> folders = new HashMap<>();
+
+	/**
+	 * @param in    the folder that was read, "" for the root
+	 * @param items all that was found below it, folders too
+	 */
+	public Contents(String in, List<OpenProject.Item> items) {
+		// When each folder that is one shader was changed.
+		Map<String, Long> projects = new HashMap<>();
+		folders.put(in, new Folder());
+		for (OpenProject.Item item : items) {
+			String path = item.path().toString();
+			if (item.folder()) {
+				folders.put(path, new Folder());
+			} else if (isMain(path)) {
+				projects.put(parent(path), 0L);
+			}
+		}
+		for (OpenProject.Item item : items) {
+			for (String at = item.path().toString(); !item.folder() &&
+					!at.equals(in); ) {
+				at = parent(at);
+				Long changed = projects.get(at);
+				if (changed != null) {
+					projects.put(at, Math.max(changed, item.modified()));
+				}
+			}
+		}
+		for (OpenProject.Item item : items) {
+			if (!item.folder()) {
+				add(in, item, projects);
+			}
+		}
+		for (Folder folder : folders.values()) {
+			Collections.sort(folder.entries, (a, b) -> {
+				int order = folder.main != null
+						? Boolean.compare(a.image, b.image)
+						: Long.compare(b.changed, a.changed);
+				if (order == 0) {
+					order = String.CASE_INSENSITIVE_ORDER.compare(a.name(),
+							b.name());
+				}
+				return order != 0 ? order : a.path.compareTo(b.path);
+			});
+		}
+	}
+
+	/** What the folder at path holds, or null where it was not read. */
+	public Folder of(String path) {
+		return folders.get(path);
+	}
+
+	// Counts the file in every folder it is below.
+	private void add(String in, OpenProject.Item file,
+			Map<String, Long> projects) {
+		String path = file.path().toString();
+		String name = file.path().getFileName();
+		boolean shader = new Reading.Entry(name, false, 0, file.size())
+				.group() == Row.Group.SHADER;
+		boolean image = !shader && file.size() <= Face.LARGEST &&
+				FileKind.hint(name, null) == FileKind.PICTURE;
+		Entry entry = new Entry(path, image, Math.max(0, isMain(path)
+				? projects.get(parent(path))
+				: file.modified()));
+		String at = path;
+		do {
+			at = parent(at);
+			Folder folder = folders.get(at);
+			++folder.files;
+			if (!projects.containsKey(at)) {
+				if (shader) {
+					folder.entries.add(entry);
+				}
+			} else if (isMain(path) && parent(path).equals(at)) {
+				folder.main = entry;
+			} else {
+				if (shader || image) {
+					folder.entries.add(entry);
+				}
+				// Above this folder it is only a part of it.
+				shader = false;
+			}
+		} while (!at.equals(in));
+	}
+
+	private static boolean isMain(String path) {
+		return Order.isMain(path.substring(path.lastIndexOf('/') + 1));
+	}
+
+	private static String parent(String path) {
+		return path.substring(0, Math.max(0, path.lastIndexOf('/')));
+	}
+}

@@ -141,6 +141,33 @@ public class TilesTest {
 		}
 	}
 
+	// The drawing's folder of 83 dp inside its frame: a quarter each, or
+	// one large with squares of 25 dp beside it, all inside the frame.
+	@Test
+	public void thePicturesOfAFolder() {
+		assertArrayEquals(new int[]{0, 0, 39, 39},
+				Tiles.place(0, 1, false, 83, 4));
+		assertArrayEquals(new int[]{43, 43, 39, 39},
+				Tiles.place(3, 4, false, 83, 4));
+		assertArrayEquals(new int[]{0, 0, 83, 83},
+				Tiles.place(0, 1, true, 83, 4));
+		assertArrayEquals(new int[]{0, 0, 54, 83},
+				Tiles.place(0, 2, true, 83, 4));
+		assertArrayEquals(new int[]{58, 58, 25, 25},
+				Tiles.place(3, 4, true, 83, 4));
+	}
+
+	// In a folder that is one shader, whatever was read of its folders.
+	@Test
+	public void mainIsCalledTheMainShader() {
+		Row main = items(List.of(file("main.frag", 1), file("a.frag", 1)),
+				Order.CHANGED, Map.of()).get(0).row();
+		assertEquals("mainShader", main.detail());
+		assertEquals("mainShader", main.picture().under());
+		assertNull(items(List.of(file("a.frag", 1)), Order.CHANGED,
+				Map.of()).get(1).row().picture().under());
+	}
+
 	// Every tile of a line is as wide, whatever its place in it.
 	@Test
 	public void tilesOfALineAreAsWide() {
@@ -194,7 +221,7 @@ public class TilesTest {
 						null, null, List.of(), List.of(), null,
 						(key, name) -> null, true, Set.of(""), Set.of(),
 						Set.of(), Set.of(), Set.of(), Set.of(), List.of(),
-						List.of()), WORDS), null), FOLDER, null, null,
+						List.of(), null), WORDS), null), FOLDER, null, null,
 				Set.of());
 	}
 

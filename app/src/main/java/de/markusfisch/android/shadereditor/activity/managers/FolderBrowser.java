@@ -16,7 +16,9 @@ import androidx.core.os.BundleCompat;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Executor;
 
 import de.markusfisch.android.shadereditor.R;
@@ -101,6 +103,10 @@ final class FolderBrowser {
 	private final ImageFaces imageFaces;
 	private final LruCache<NavigationAdapter.Decoded, Bitmap> bitmaps =
 			NavigationAdapter.bitmaps();
+
+	// What the folders hold of each place shown, by its key: kept while
+	// another is shown.
+	private final Map<String, ContentsReader> contents = new HashMap<>();
 
 	// The list in view and the one the next level slides in with.
 	private RecyclerView list;
@@ -385,12 +391,17 @@ final class FolderBrowser {
 	FolderSource source(@NonNull String key) {
 		if (folder == null || !folder.key().equals(key)) {
 			closeFolder();
+			ContentsReader holdings = contents.get(key);
+			if (holdings == null && host.choosesLook()) {
+				holdings = new ContentsReader(handler);
+				contents.put(key, holdings);
+			}
 			folder = new FolderSource(context, holds, listings, handler,
 					key, storageRoot, opener, actor,
 					// Asked where it is known, not of what the drawer
 					// was told so far: a level listed before the start
 					// told it is the library's all the same.
-					looks(key),
+					looks(key), holdings,
 					() -> {
 				if (folder != null && folder.key().equals(level.key())) {
 					refresh();
@@ -418,7 +429,7 @@ final class FolderBrowser {
 	 */
 	void setLibrary(@NonNull String key) {
 		if (folder != null && folder.key().equals(key)) {
-			folder.setLooks(looks(key, true));
+			folder.setLooks(looks(key, true, null));
 			folder.setDecoration(libraryRoot);
 		}
 		if (level.equals(Level.TOP)) {
@@ -683,23 +694,35 @@ final class FolderBrowser {
 	// library, the file the wallpaper shows. Read off the main thread.
 	@NonNull
 	FolderSource.Looks looks(@NonNull String key) {
-		return looks(key, projects.isLibrary(key));
+		return looks(key, projects.isLibrary(key), null);
 	}
 
 	@NonNull
-	private FolderSource.Looks looks(@NonNull String key, boolean library) {
+	private FolderSource.Looks looks(@NonNull String key, boolean library,
+			@Nullable Previews listed) {
 		Context app = context.getApplicationContext();
 		return new FolderSource.Looks() {
 			@Nullable
 			@Override
 			public byte[] picture(@NonNull ProjectPath path) {
-				Previews previews = projects.previews(key);
+				Previews previews = listed != null
+						? listed
+						: projects.previews(key);
 				Previews.Picture picture = previews != null
 						? previews.get(path)
 						: null;
 				return picture != null
 						? OldPlaceholder.real(app, picture.png())
 						: null;
+			}
+
+			@NonNull
+			@Override
+			public FolderSource.Looks listed() {
+				Previews previews = projects.previews(key);
+				return previews != null
+						? looks(key, library, previews.listed())
+						: this;
 			}
 
 			@Nullable

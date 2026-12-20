@@ -67,6 +67,18 @@ public class PreviewsTest {
 		}
 	}
 
+	// Looking for many asks storage for those there are only.
+	@Test
+	public void listedPicturesAreThoseThereWereThen() {
+		Previews previews = previews();
+		assertNull(previews.listed().get(path("a.frag")));
+		previews.put(path("a.frag"), "r", Pictures.png(1));
+		Previews listed = previews.listed();
+		previews.put(path("b.frag"), "r", Pictures.png(2));
+		assertArrayEquals(Pictures.png(1), listed.get(path("a.frag")).png());
+		assertNull(listed.get(path("b.frag")));
+	}
+
 	@Test
 	public void followsARenamedFileAndForgetsADeletedOne() {
 		Previews previews = previews();
