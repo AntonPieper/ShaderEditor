@@ -258,7 +258,7 @@ public class NavigationDrawer implements ShaderList {
 					public void open(@NonNull String key,
 							@NonNull ProjectPath path) {
 						if (host.onOpenFile(key, path, false, null)) {
-							closeToCode();
+							close();
 						}
 					}
 
@@ -309,7 +309,7 @@ public class NavigationDrawer implements ShaderList {
 							@NonNull ProjectPath path) {
 						reread(key, path);
 						if (host.onOpenFile(key, path, false, null)) {
-							closeToCode();
+							close();
 						}
 					}
 
@@ -807,7 +807,7 @@ public class NavigationDrawer implements ShaderList {
 				boolean opening = host.onOpenFile(at.id(), at.path(), single,
 						from);
 				if (opening) {
-					closeToCode();
+					close();
 				}
 				return opening;
 			}
@@ -1121,9 +1121,14 @@ public class NavigationDrawer implements ShaderList {
 	private void giveBackFocus() {
 		View focus = focusBeforeOpening;
 		focusBeforeOpening = null;
-		if (focus != null && focus.requestFocus() && keyboardBeforeOpening &&
-				focus instanceof CodeView code) {
-			code.showKeyboardWhenFocused();
+		View code = activity.findViewById(R.id.code_view);
+		if (!drawer.isInTouchMode() && code != null) {
+			// Keys are in use: the next one types into the code.
+			code.requestFocus();
+		} else if (focus != null && focus.requestFocus() &&
+				keyboardBeforeOpening &&
+				focus instanceof CodeView before) {
+			before.showKeyboardWhenFocused();
 		}
 	}
 
@@ -1710,15 +1715,6 @@ public class NavigationDrawer implements ShaderList {
 
 	private void close() {
 		drawerLayout.closeDrawer(drawer);
-	}
-
-	// A file opened with keys leaves the focus in the code.
-	private void closeToCode() {
-		if (!drawer.isInTouchMode()) {
-			focusBeforeOpening = activity.findViewById(R.id.code_view);
-			keyboardBeforeOpening = false;
-		}
-		close();
 	}
 
 	// The drawer layout moves out from under the toolbar and holds the

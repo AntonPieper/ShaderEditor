@@ -1059,6 +1059,10 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		} else if (view.getVisibility() == View.INVISIBLE) {
 			view.setVisibility(View.VISIBLE);
 		}
+		if (!aside && !view.isInTouchMode() && !codeShown.hidden()) {
+			// Keys are in use: the next one types into the code.
+			focusCode();
+		}
 		Runnable put = () -> {
 			if (codeShown.aside() && view.getVisibility() == View.VISIBLE) {
 				view.setVisibility(View.INVISIBLE);

@@ -11,6 +11,7 @@ import android.view.ViewGroup;
 import android.view.ViewStub;
 
 import androidx.activity.OnBackPressedCallback;
+import androidx.activity.OnBackPressedDispatcher;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -225,19 +226,28 @@ public class MainActivity extends AppCompatActivity {
 		return super.onKeyShortcut(keyCode, event);
 	}
 
-	// Escape closes Find from the code too.
+	// Escape closes what stands over the code: Find, the drawer, the
+	// passes. Before the views get it: those of Android 16 clear the focus
+	// with it and leave all of that open. The tuning bar has its own.
 	@Override
-	public boolean onKeyDown(int keyCode, KeyEvent event) {
-		if (keyCode == KeyEvent.KEYCODE_ESCAPE && findBar != null &&
-				findBar.isOpen()) {
-			findBar.close();
-			CodeView code = editorFragment.findableCode();
-			if (code != null) {
-				code.escapeTaken();
-			}
-			return true;
+	public boolean dispatchKeyEvent(KeyEvent event) {
+		return event.getKeyCode() == KeyEvent.KEYCODE_ESCAPE &&
+				event.getAction() == KeyEvent.ACTION_DOWN &&
+				!screen.isTuning() && closeTopmost() ||
+				super.dispatchKeyEvent(event);
+	}
+
+	// As Back does, but never to the page before nor out of the app.
+	private boolean closeTopmost() {
+		OnBackPressedDispatcher back = getOnBackPressedDispatcher();
+		boolean page = pageBack.isEnabled();
+		pageBack.setEnabled(false);
+		boolean closes = back.hasEnabledCallbacks();
+		if (closes) {
+			back.onBackPressed();
 		}
-		return super.onKeyDown(keyCode, event);
+		pageBack.setEnabled(page);
+		return closes;
 	}
 
 	@Override

@@ -742,11 +742,6 @@ public class CodeView extends View {
 		return work.alike();
 	}
 
-	/** An Escape that closed something else is not one for the next Tab. */
-	public void escapeTaken() {
-		escapeTab.cancel();
-	}
-
 	// True by default; false leaves Tab to move the focus, as the platform
 	// does.
 	public void setTabIndents(boolean tabIndents) {

@@ -32,11 +32,6 @@ final class EscapeTab {
 		return false;
 	}
 
-	/** An Escape that something else took arms nothing. */
-	void cancel() {
-		armed = false;
-	}
-
 	private static boolean modifier(int key) {
 		return key >= KeyEvent.KEYCODE_ALT_LEFT &&
 				key <= KeyEvent.KEYCODE_SHIFT_RIGHT ||

@@ -55,13 +55,6 @@ public class EscapeTabTest {
 	}
 
 	@Test
-	public void anEscapeSomethingElseTookArmsNothing() {
-		press(ESC);
-		tab.cancel();
-		assertFalse(press(TAB));
-	}
-
-	@Test
 	public void escapeHeldAndRepeatedStillArms() {
 		tab.leaves(ESC, true);
 		tab.leaves(ESC, true);
