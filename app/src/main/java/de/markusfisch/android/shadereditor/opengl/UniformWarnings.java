@@ -30,6 +30,8 @@ public final class UniformWarnings {
 					"attach an image there with #pragma se input \"path\"";
 	private static final String PROVIDES = "Nothing provides ";
 	private static final String BLACK = ", so it reads black";
+	private static final Pattern MISNAMED = Pattern.compile(
+			"Nothing provides (\\w+), so it reads zero; did you mean (\\w+)\\?");
 	private static final Pattern NAME = Pattern.compile("[A-Za-z_]\\w*");
 
 	// An active uniform by the name it is declared with; builtin is the
@@ -117,6 +119,10 @@ public final class UniformWarnings {
 			@NonNull String name,
 			@NonNull GlUniform uniform,
 			@NonNull List<UniformDef> table) {
+		if (name.equals("u_mouse") && // in pixels, as touch is
+				uniform.type() == GLES20.GL_FLOAT_VEC2) {
+			return builtin(table, "touch");
+		}
 		int limit = Math.min(2, name.length() / 3);
 		UniformDef nearest = null;
 		int nearestDistance = limit + 1;
@@ -228,11 +234,17 @@ public final class UniformWarnings {
 		return NAME.matcher(name).matches() ? name : null;
 	}
 
-	// The message of unattached without the way out the button gives.
+	@Nullable
+	public static String[] misnamed(@NonNull String message) {
+		Matcher m = MISNAMED.matcher(message);
+		return m.matches() ? new String[]{m.group(1), m.group(2)} : null;
+	}
+
+	// A message of unattached or misnamed without what its button says.
 	@NonNull
 	public static String withoutFix(@NonNull String message) {
-		return message.substring(0,
-				message.length() - ("; " + ADD_INPUT).length());
+		return message.replaceFirst("; (did you mean \\w+\\?|" +
+				Pattern.quote(ADD_INPUT) + ")$", "");
 	}
 
 	// Without the index of an array or the member of a struct.

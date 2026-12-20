@@ -105,6 +105,31 @@ public class UniformWarningsTest {
 	}
 
 	@Test
+	public void uMouseIsInPixelsAsVec2AndOtherwiseNearestAsBefore() {
+		assertEquals("touch", nearest("u_mouse", GLES20.GL_FLOAT_VEC2));
+		assertNull(nearest("u_mouse", GLES20.GL_FLOAT_VEC4));
+		assertEquals("time", nearest("u_time", GLES20.GL_FLOAT));
+		assertEquals("resolution",
+				nearest("u_resolution", GLES20.GL_FLOAT_VEC2));
+	}
+
+	@Test
+	public void aMessageOfATypoNamesTheUniformAndTheBuiltin() {
+		var names = UniformWarnings.misnamed(
+				"Nothing provides u_time, so it reads zero; did you mean time?");
+		assertEquals("u_time", names[0]);
+		assertEquals("time", names[1]);
+		assertEquals("Nothing provides u_time, so it reads zero",
+				UniformWarnings.withoutFix(
+						"Nothing provides u_time, so it reads zero; " +
+								"did you mean time?"));
+		assertNull(UniformWarnings.misnamed(
+				"Nothing provides u_time, so it reads zero"));
+		assertNull(UniformWarnings.misnamed(
+				"Nothing provides tx, so it reads black; did you mean noise?"));
+	}
+
+	@Test
 	public void typosSuggestTheNearestBuiltinOfTheSameType() {
 		assertEquals("time", nearest("tmie", GLES20.GL_FLOAT));
 		assertEquals("time", nearest("tme", GLES20.GL_FLOAT));

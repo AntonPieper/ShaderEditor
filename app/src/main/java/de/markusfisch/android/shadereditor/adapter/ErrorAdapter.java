@@ -132,9 +132,8 @@ public class ErrorAdapter extends ListAdapter<ProjectDiagnostic, ErrorAdapter.Vi
 			}
 
 			List<CodeView.Fix> offered = fixes.of(error);
-			// The button says how to attach an input.
-			errorMessage.setText(!offered.isEmpty() &&
-					UniformWarnings.unattached(error.message()) != null
+			// The button says how to attach an input, or what to use.
+			errorMessage.setText(!offered.isEmpty()
 					? UniformWarnings.withoutFix(error.message())
 					: error.message());
 
