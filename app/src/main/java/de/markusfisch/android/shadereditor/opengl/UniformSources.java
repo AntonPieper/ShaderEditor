@@ -30,8 +30,10 @@ final class UniformSources {
 	private CameraSource.Binding cameraBinding;
 	@Nullable
 	private volatile Runnable onChange;
-	// The motion sensors, which rest with the picture.
+	// The motion sensors, which rest while the host draws on demand.
 	private final ArrayList<AbstractListener> motion = new ArrayList<>();
+	// The microphone, which rests then too, and while the picture is paused.
+	private final ArrayList<AbstractListener> listening = new ArrayList<>();
 	private int deviceRotation;
 	private int renderWidth;
 	private int renderHeight;
@@ -112,19 +114,30 @@ final class UniformSources {
 		motion.add(listener);
 	}
 
-	// GL thread. The host draws only on demand to save power: no motion
-	// sensor is registered, and the values stay the last ones.
-	void rest() {
-		for (int i = 0, size = motion.size(); i < size; ++i) {
-			motion.get(i).unregister();
-		}
+	// The microphone's listener, which Android shows the person.
+	void listening(@NonNull AbstractListener listener) {
+		listening.add(listener);
 	}
 
-	// GL thread. The host goes on: the sensors are registered again, and
-	// the first frame has the last values until the first reading comes.
-	void wake() {
-		for (int i = 0, size = motion.size(); i < size; ++i) {
-			motion.get(i).resume();
+	// GL thread. Where the host draws only on demand to save power, no
+	// motion sensor and no microphone is registered; while the picture is
+	// paused, no microphone. The values stay the last ones. Otherwise the
+	// listeners are registered again, off the GL thread, and the first
+	// frame has the last values until the first reading comes.
+	void rest(boolean stands, boolean paused) {
+		rest(motion, stands);
+		rest(listening, stands || paused);
+	}
+
+	private static void rest(@NonNull ArrayList<AbstractListener> listeners,
+			boolean rest) {
+		for (int i = 0, size = listeners.size(); i < size; ++i) {
+			var listener = listeners.get(i);
+			if (rest) {
+				listener.unregister();
+			} else {
+				listener.resume();
+			}
 		}
 	}
 
@@ -197,6 +210,7 @@ final class UniformSources {
 		}
 		running.clear();
 		motion.clear();
+		listening.clear();
 		byKey.clear();
 		warnings.clear();
 		warned = false;

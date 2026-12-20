@@ -7,124 +7,230 @@ import android.media.AudioFormat;
 import android.media.AudioRecord;
 import android.media.MediaRecorder;
 
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 
+// The microphone: reads of BLOCK samples into a ring, while somebody
+// wants them. It opens and ends on a thread of its own, so a frame never
+// waits for it, and opens again whenever register() says it may work.
 public class MicInputListener extends AbstractListener {
-	private static final int SAMPLE_RATE = 44100; // Hz
-	private static final int CHANNEL_CONFIG = AudioFormat.CHANNEL_IN_MONO;
-	private static final int AUDIO_FORMAT = AudioFormat.ENCODING_PCM_16BIT;
-	private static final int BUFFER_SIZE = AudioRecord.getMinBufferSize(
-			SAMPLE_RATE,
-			CHANNEL_CONFIG,
-			AUDIO_FORMAT);
+	public static final int BLOCK = 256;
+	private static final int RING = 4096;
 
-	// Guarded by this; register() may run on the main thread to try again
-	// while unregister() runs on the GL thread.
-	private AudioRecord audioRecord;
-	private Thread recordingThread;
-	private boolean unregistered;
-	private volatile boolean isRecording = false;
+	// One open microphone.
+	public interface Recorder {
+		// Blocks until count samples are in block; negative if it failed.
+		int read(@NonNull short[] block, int count);
+
+		// Stops and releases it.
+		void stop();
+	}
+
+	public interface Opener {
+		boolean allowed();
+
+		// Null when another app records, or it does not open.
+		@Nullable
+		Recorder open();
+
+		int rate();
+
+		// How many of the newest samples micAmplitude is the mean of.
+		int window();
+	}
+
+	private final Opener opener;
+	private final SoundRing ring;
 	private final float[] amplitude = new float[1];
+	// Written under this; volatile so that isRecording() may read the one
+	// reference without it, and what it then reads is volatile too.
+	private volatile Reading reading;
+	private boolean resting;
+	private boolean ended;
 
-	private final Context context;
-
-	public MicInputListener(Context context) {
-		super(SensorRegistry.of(context), 1);
-		this.context = context;
+	public MicInputListener(@NonNull Context context) {
+		this(new Device(context));
 	}
 
-	@Override
-	public synchronized void unregister() {
-		unregistered = true;
-		if (!isRecording) {
-			return;
-		}
-
-		isRecording = false;
-		if (recordingThread != null) {
-			try {
-				recordingThread.join();
-			} catch (InterruptedException e) {
-				// Ignore.
-			}
-			recordingThread = null;
-		}
-
-		if (audioRecord != null) {
-			audioRecord.stop();
-			audioRecord.release();
-			audioRecord = null;
-		}
-		amplitude[0] = 0f;
-		sample.publish(amplitude);
+	MicInputListener(@NonNull Opener opener) {
+		// It is no sensor: nothing registers with a registry.
+		super(null, 1);
+		this.opener = opener;
+		ring = new SoundRing(RING, opener.window());
 	}
 
+	@NonNull
+	public SoundRing ring() {
+		return ring;
+	}
+
+	// Samples a second.
+	public int rate() {
+		return opener.rate();
+	}
+
+	// Starts reading, unless it does or rests; again when a read ended
+	// because the device failed. Any thread. False while it cannot: no
+	// permission, or after end().
 	public synchronized boolean register() {
-		if (isRecording) {
-			return true;
-		}
-		if (unregistered) {
+		if (ended || !opener.allowed()) {
 			return false;
 		}
-
-		if (ContextCompat.checkSelfPermission(this.context, Manifest.permission.RECORD_AUDIO)
-				!= PackageManager.PERMISSION_GRANTED) {
-			return false;
+		if (!resting && (reading == null || !reading.on)) {
+			reading = new Reading(reading);
+			reading.start();
 		}
-
-		if (BUFFER_SIZE == AudioRecord.ERROR_BAD_VALUE || BUFFER_SIZE == AudioRecord.ERROR) {
-			return false;
-		}
-
-		audioRecord = new AudioRecord(
-				MediaRecorder.AudioSource.MIC,
-				SAMPLE_RATE,
-				CHANNEL_CONFIG,
-				AUDIO_FORMAT,
-				BUFFER_SIZE);
-
-		if (audioRecord.getState() == AudioRecord.STATE_INITIALIZED) {
-			try {
-				audioRecord.startRecording();
-			} catch (IllegalStateException e) {
-				// Another app may record; the state below says so.
-			}
-		}
-		if (audioRecord.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {
-			audioRecord.release();
-			audioRecord = null;
-			return false;
-		}
-
-		isRecording = true;
-		recordingThread = new Thread(new Runnable() {
-			@Override
-			public void run() {
-				processAudioData();
-			}
-		});
-		recordingThread.start();
-
 		return true;
 	}
 
-	public boolean isRecording() {
-		return isRecording;
+	// Rests: the microphone is released, the samples stay.
+	@Override
+	public synchronized void unregister() {
+		resting = true;
+		if (reading != null) {
+			reading.on = false;
+		}
 	}
 
-	private void processAudioData() {
-		short[] buffer = new short[BUFFER_SIZE / 2]; // 16-bit PCM, so 2 bytes per sample
+	@Override
+	public boolean resume() {
+		synchronized (this) {
+			resting = false;
+		}
+		return register();
+	}
 
-		while (isRecording) {
-			int read = audioRecord.read(buffer, 0, buffer.length);
-			if (read > 0) {
-				long sum = 0;
-				for (int i = 0; i < read; i++) {
-					sum += Math.abs(buffer[i]);
+	// For good.
+	public synchronized void end() {
+		ended = true;
+		unregister();
+	}
+
+	// The thread of the newest read, which may have ended.
+	@Nullable
+	synchronized Thread reader() {
+		return reading;
+	}
+
+	public boolean isRecording() {
+		var current = reading;
+		return current != null && current.recording;
+	}
+
+	private final class Reading extends Thread {
+		// Let go of once joined, or every rest would keep the thread
+		// before it, and that the one before.
+		private Thread before;
+		volatile boolean on = true;
+		volatile boolean recording;
+
+		Reading(@Nullable Thread before) {
+			super("microphone");
+			setDaemon(true);
+			this.before = before;
+		}
+
+		@Override
+		public void run() {
+			try {
+				if (before != null) {
+					// One writer at a time.
+					before.join();
+					before = null;
 				}
-				amplitude[0] = ((float) sum / read) / (float) Short.MAX_VALUE;
-				sample.publish(amplitude);
+			} catch (InterruptedException e) {
+				return;
 			}
+			var recorder = on ? opener.open() : null;
+			if (recorder == null) {
+				on = false;
+				return;
+			}
+			var block = new short[BLOCK];
+			recording = on;
+			while (on) {
+				int read = recorder.read(block, BLOCK);
+				if (read < 0) {
+					break;
+				}
+				if (read > 0 && on) {
+					amplitude[0] = ring.append(block, read);
+					publish(amplitude);
+				}
+			}
+			on = false;
+			recording = false;
+			recorder.stop();
+		}
+	}
+
+	private static final class Device implements Opener {
+		private static final int RATE = 44100;
+		private static final int BUFFER_SIZE = AudioRecord.getMinBufferSize(
+				RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
+		private final Context context;
+
+		Device(Context context) {
+			this.context = context;
+		}
+
+		@Override
+		public boolean allowed() {
+			return BUFFER_SIZE > 0 && granted();
+		}
+
+		private boolean granted() {
+			return ContextCompat.checkSelfPermission(context,
+					Manifest.permission.RECORD_AUDIO)
+					== PackageManager.PERMISSION_GRANTED;
+		}
+
+		@Nullable
+		@Override
+		public Recorder open() {
+			// Also here: the permission may have been taken since allowed().
+			if (ContextCompat.checkSelfPermission(context,
+					Manifest.permission.RECORD_AUDIO)
+					!= PackageManager.PERMISSION_GRANTED) {
+				return null;
+			}
+			var audio = new AudioRecord(MediaRecorder.AudioSource.MIC, RATE,
+					AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
+					BUFFER_SIZE);
+			if (audio.getState() == AudioRecord.STATE_INITIALIZED) {
+				try {
+					audio.startRecording();
+				} catch (IllegalStateException e) {
+					// Another app may record; the state below says so.
+				}
+			}
+			if (audio.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {
+				audio.release();
+				return null;
+			}
+			return new Recorder() {
+				@Override
+				public int read(@NonNull short[] block, int count) {
+					return audio.read(block, 0, count);
+				}
+
+				@Override
+				public void stop() {
+					audio.stop();
+					audio.release();
+				}
+			};
+		}
+
+		@Override
+		public int rate() {
+			return RATE;
+		}
+
+		@Override
+		public int window() {
+			return Math.max(BLOCK, BUFFER_SIZE / 2);
 		}
 	}
 }
