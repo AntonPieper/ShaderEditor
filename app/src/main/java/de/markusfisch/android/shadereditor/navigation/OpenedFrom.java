@@ -107,6 +107,46 @@ public record OpenedFrom(@NonNull Kind kind, @Nullable String label,
 		return of(kind, label, entries, open);
 	}
 
+	/**
+	 * The list the shader of item, tapped in the level shown, stands in:
+	 * Explore's folder, Recent or All shaders (all of mine by last
+	 * change, from latest), else the folder with its rows. Recent is what
+	 * the section of the item says, not where the same file is listed
+	 * again below: loose shaders stand under the folders of the first
+	 * level as well. Null for what is no shader.
+	 *
+	 * @param rows   the rows of the level, in the order they stand
+	 * @param latest all shaders by last change, or null when not read
+	 * @param folder the name of the folder opened before
+	 */
+	@Nullable
+	public static OpenedFrom tapped(@NonNull Item item, @NonNull Level shown,
+			@NonNull List<Row> rows, @NonNull List<Row> mounts,
+			@Nullable Latest latest, boolean explore,
+			@NonNull String folder) {
+		Row row = item.row();
+		if (row == null) {
+			return null;
+		}
+		Item.Place at = Item.Place.of(shown, row.key(), mounts);
+		String label = shown.path() != null && !shown.isAll()
+				? shown.path().substring(shown.path().lastIndexOf('/') + 1)
+				: null;
+		if (explore) {
+			return of(Kind.EXPLORE, label, rows, shown, List.of(), at);
+		}
+		boolean recent = item.link() != null;
+		if (latest != null && (shown.isAll() || recent)) {
+			List<Entry> all = new ArrayList<>();
+			for (Contents.Entry entry : latest.all()) {
+				all.add(new Entry(shown.key(), entry.path()));
+			}
+			return of(shown.isAll() ? Kind.ALL : Kind.RECENT, null, all, at);
+		}
+		return of(Kind.FOLDER, label != null ? label : folder, rows, shown,
+				mounts, at);
+	}
+
 	/** As above, for entries read in one go. */
 	@Nullable
 	public static OpenedFrom of(@NonNull Kind kind, @Nullable String label,

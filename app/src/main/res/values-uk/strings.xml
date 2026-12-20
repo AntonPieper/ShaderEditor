@@ -46,7 +46,6 @@
 	<string name="save_battery">Економія батареї</string>
 	<string name="save_battery_summary">Зупинити при низькому заряді або економії батареї</string>
 	<string name="sort_by_last_modification">Сортувати за датою останньої зміни</string>
-	<string name="sensor_delay">Затримка датчика</string>
 	<string name="no_shader_selected">Шейдер не вибрано</string>
 	<string name="file_in_folder">%1$s · %2$s</string>
 	<string name="shader">Шейдер</string>
@@ -111,10 +110,6 @@
 	<string name="jetbrains_mono">JetBrains Mono</string>
 	<string name="roboto_mono">Roboto Mono</string>
 	<string name="source_code_pro">Source Code Pro</string>
-	<string name="fastest">Найшвидший</string>
-	<string name="game">Гра</string>
-	<string name="normal">Звичайний</string>
-	<string name="ui">Інтерфейс користувача</string>
 	<string name="small">Малий</string>
 	<string name="medium">Середній</string>
 	<string name="big">Великий</string>
@@ -156,7 +151,7 @@
 	<string name="positions_of_touches">Позиції дотиків у пікселях</string>
 	<string name="linear_acceleration_vector">Лінійне прискорення в м/с^2</string>
 	<string name="gravity_vector">Вектор сили тяжіння в м/с^2</string>
-	<string name="gyroscope">Швидкість обертання в рад/с навколо осі x, y та z пристрою, інтегрована за часом</string>
+	<string name="gyroscope">Вектор (1, 1, 1), повернутий так само, як пристрій від запуску шейдера</string>
 	<string name="last_notification_time">Час з моменту останнього сповіщення. NaN, якщо сповіщень ще не було.</string>
 	<string name="device_orientation">Азимут (від -π до π), тангаж (від -π до π) та крен (від -π/2 до π/2) пристрою</string>
 	<string name="device_inclination">Кут геомагнітного нахилу пристрою в радіанах</string>
@@ -956,4 +951,6 @@
 	<string name="step_search">Пошук «%s»</string>
 	<string name="step_name_opens">%1$s, відкриває: %2$s</string>
 	<string name="step_position">%1$d з %2$d</string>
+	<string name="step_state_open">Ряд відкрито</string>
+	<string name="step_state_closed">Ряд закрито</string>
 </resources>

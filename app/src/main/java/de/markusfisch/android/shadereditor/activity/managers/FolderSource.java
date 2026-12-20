@@ -564,7 +564,7 @@ final class FolderSource {
 		}
 		// The level as FolderListing builds it from what is known.
 		Ordered ordered = readmes.get(path);
-		ProjectPath runs = project != null ? project.running() : null;
+		ProjectPath runs = project != null ? project.defaultShader() : null;
 		List<OpenProject.Used> used = used(project);
 		// What the root's manifest says: what it runs, or why not.
 		String manifestLine = manifest == null
@@ -574,7 +574,8 @@ final class FolderSource {
 				: context.getString(R.string.nav_manifest_invalid,
 						manifest.problem());
 		// What runs by the rule of SPEC 1 before it was built here: the
-		// root offers it as its default shader.
+		// root offers it as its default shader. A file that was tapped
+		// is none: its rows would come and go, and the list with them.
 		String defaultShader = opener != null && path.isEmpty() &&
 				runs != null &&
 				project.used().isEmpty() && !project.reads(runs)

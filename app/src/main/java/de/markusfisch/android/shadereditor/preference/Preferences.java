@@ -4,7 +4,6 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Typeface;
-import android.hardware.SensorManager;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -27,7 +26,6 @@ public class Preferences {
 	static final String EXPLORE_ORDER = "explore_order";
 	public static final String RUN_MODE = "run_mode";
 	public static final String UPDATE_DELAY = "update_delay";
-	public static final String SENSOR_DELAY = "sensor_delay";
 	public static final String TEXT_SIZE = "text_size";
 	public static final String FONT = "font";
 	public static final String FONT_LICENCES = "font_licences";
@@ -79,7 +77,6 @@ public class Preferences {
 	private boolean sortByLastModification = true;
 	private int runMode = RUN_AUTO;
 	private int updateDelay = 1000;
-	private int sensorDelay = SensorManager.SENSOR_DELAY_NORMAL;
 	private int textSize = 12;
 	private @NonNull Typeface font = Typeface.MONOSPACE;
 	private boolean useLigatures = false;
@@ -143,9 +140,6 @@ public class Preferences {
 		updateDelay = parseInt(
 				preferences.getString(UPDATE_DELAY, null),
 				updateDelay);
-		sensorDelay = parseSensorDelay(
-				preferences.getString(SENSOR_DELAY, null),
-				sensorDelay);
 		textSize = parseInt(
 				preferences.getString(TEXT_SIZE, null),
 				textSize);
@@ -359,10 +353,6 @@ public class Preferences {
 		return updateDelay;
 	}
 
-	public int getSensorDelay() {
-		return sensorDelay;
-	}
-
 	public int getTextSize() {
 		return textSize;
 	}
@@ -545,21 +535,6 @@ public class Preferences {
 		}
 
 		return preset;
-	}
-
-	private static int parseSensorDelay(String s, int preset) {
-		if (s == null) {
-			return preset;
-		}
-
-		return switch (s) {
-			case "Fastest" -> SensorManager.SENSOR_DELAY_FASTEST;
-			case "Game" -> SensorManager.SENSOR_DELAY_GAME;
-			case "Normal" -> SensorManager.SENSOR_DELAY_NORMAL;
-			case "UI" -> SensorManager.SENSOR_DELAY_UI;
-			default -> preset;
-		};
-
 	}
 
 	private static int parsePictureCeiling(String s, int preset) {

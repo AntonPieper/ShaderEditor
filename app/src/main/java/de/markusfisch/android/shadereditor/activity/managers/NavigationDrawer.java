@@ -71,13 +71,11 @@ import de.markusfisch.android.shadereditor.fragment.LibraryBackup;
 import de.markusfisch.android.shadereditor.markdown.MarkdownRender;
 import de.markusfisch.android.shadereditor.community.Catalog;
 import de.markusfisch.android.shadereditor.navigation.Aligned;
-import de.markusfisch.android.shadereditor.navigation.Contents;
 import de.markusfisch.android.shadereditor.navigation.Crumb;
 import de.markusfisch.android.shadereditor.navigation.Face;
 import de.markusfisch.android.shadereditor.navigation.FileActions;
 import de.markusfisch.android.shadereditor.navigation.Explore;
 import de.markusfisch.android.shadereditor.navigation.Item;
-import de.markusfisch.android.shadereditor.navigation.Latest;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
 import de.markusfisch.android.shadereditor.navigation.Notice;
@@ -147,6 +145,8 @@ public class NavigationDrawer implements ShaderList {
 	private static final String NEW_READS = "new_reads";
 	private static final String CHOOSER = "chooser";
 	private static final String README = "readme";
+	private static final String ALIGNED_IN = "aligned_in";
+	private static final String ALIGNED = "aligned";
 	private static final String README_PATH = "readme_path";
 	private static final String README_IN = "readme_in";
 
@@ -472,7 +472,9 @@ public class NavigationDrawer implements ShaderList {
 					}
 					reread();
 					browser.arrived();
-					scrollToSelected();
+					if (aligned.scrolls()) {
+						scrollToSelected();
+					}
 					loadRecent();
 					// Faces let go when it closed are asked for again.
 					RecyclerView.Adapter<?> shown = list.getAdapter();
@@ -514,6 +516,11 @@ public class NavigationDrawer implements ShaderList {
 				.consumeRestoredStateForKey(STATE);
 		if (state != null) {
 			browser.restore(state);
+			Level in = Level.of(state.getString(ALIGNED_IN));
+			String file = state.getString(ALIGNED);
+			if (in != null && file != null) {
+				aligned.restore(new Item.Place(in, file));
+			}
 			pendingReadme = state.getBundle(README);
 			// A screen made again in the same process knows the library
 			// at once; then its level is a place to go to before the
@@ -527,6 +534,11 @@ public class NavigationDrawer implements ShaderList {
 				() -> {
 					Bundle bundle = new Bundle();
 					browser.save(bundle);
+					if (aligned.file() != null) {
+						bundle.putString(ALIGNED_IN,
+								aligned.file().level().name());
+						bundle.putString(ALIGNED, aligned.file().key());
+					}
 					saveNew(bundle);
 					saveReadme(bundle);
 					return bundle;
@@ -1403,32 +1415,11 @@ public class NavigationDrawer implements ShaderList {
 		if (found != null || row == null || folder == null) {
 			return found;
 		}
-		Item.Place at = Item.Place.of(shown, row.key(), browser.mounts());
-		List<Row> rows = browser.rows();
-		String label = shown.path() != null && !shown.isAll()
-				? shown.path().substring(shown.path().lastIndexOf('/') + 1)
-				: null;
-		if (shown.key() != null && shown.key().equals(examplesKey)) {
-			return OpenedFrom.of(OpenedFrom.Kind.EXPLORE, label, rows, shown,
-					List.of(), at);
-		}
-		Latest latest = folder.latest();
-		boolean recent = false;
-		for (Listing.Section section : browser.listing().sections()) {
-			recent |= section.leadsToAll() && section.rows().contains(row);
-		}
-		if (latest != null && (shown.isAll() || recent)) {
-			List<OpenedFrom.Entry> all = new ArrayList<>();
-			for (Contents.Entry entry : latest.all()) {
-				all.add(new OpenedFrom.Entry(shown.key(), entry.path()));
-			}
-			return OpenedFrom.of(shown.isAll()
-					? OpenedFrom.Kind.ALL
-					: OpenedFrom.Kind.RECENT, null, all, at);
-		}
-		return OpenedFrom.of(OpenedFrom.Kind.FOLDER,
-				label != null ? label : folder.name(), rows, shown,
-				browser.mounts(), at);
+		boolean explore = shown.key() != null &&
+				shown.key().equals(examplesKey);
+		return OpenedFrom.tapped(item, shown,
+				browser.listing().rows(explore), browser.mounts(),
+				folder.latest(), explore, folder.name());
 	}
 
 	// As an example opens from list, once it is on the phone.

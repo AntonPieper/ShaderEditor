@@ -1682,6 +1682,11 @@ public final class OpenProject {
 		return running;
 	}
 
+	/** What would run by itself, or null: also where a file was chosen. */
+	public ProjectPath defaultShader() {
+		return running != null && !running.equals(chosen) ? running : null;
+	}
+
 	// Also after reopening, until another file is chosen.
 	public void runThisFile(ProjectPath path) {
 		running = chosen = path;

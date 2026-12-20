@@ -34,4 +34,34 @@ public class AlignedTest {
 		aligned.set(A);
 		assertFalse(aligned.goes(A, ROOT, WATER));
 	}
+
+	// Scrolled away from the open file, closed and opened: not a row moves.
+	@Test
+	public void theListIsScrolledToAFileOnce() {
+		Aligned aligned = new Aligned();
+		aligned.set(A);
+		assertTrue(aligned.scrolls());
+		aligned.goes(A, ROOT, ROOT);
+		assertFalse(aligned.scrolls());
+		aligned.goes(B, ROOT, ROOT);
+		assertTrue(aligned.scrolls());
+	}
+
+	@Test
+	public void aListThrownToItsTopIsScrolledAgain() {
+		Aligned aligned = new Aligned();
+		aligned.set(A);
+		aligned.scrolls();
+		aligned.set(A);
+		assertTrue(aligned.scrolls());
+	}
+
+	// Open over a turn in another folder, then closed and opened.
+	@Test
+	public void aTurnKeepsTheLevelAndTheListTheUserWentTo() {
+		Aligned aligned = new Aligned();
+		aligned.restore(A);
+		assertFalse(aligned.goes(A, WATER, ROOT));
+		assertFalse(aligned.scrolls());
+	}
 }

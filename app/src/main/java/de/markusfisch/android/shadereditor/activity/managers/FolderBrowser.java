@@ -260,7 +260,7 @@ final class FolderBrowser {
 		return restored;
 	}
 
-	/** The drawer was opened: it shows the file in the editor again. */
+	/** The drawer was opened: the place from before the turn was shown. */
 	void arrived() {
 		restored = false;
 	}
