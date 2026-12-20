@@ -132,6 +132,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	// The pictures each row waits for; two rows may wait for the same.
 	private final Map<RowHolder, List<Decoded>> wanted = new ConcurrentHashMap<>();
 	private boolean tiles;
+	// Whether tiles are the short ones of the row under the toolbar.
+	private boolean stepping;
 	// Whether the subjects of Explore wrap, as where nothing else stands.
 	private boolean subjectsWrap;
 	// What the order chosen is called, or null where none is chosen.
@@ -191,6 +193,11 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				}
 			}
 		}
+	}
+
+	/** Takes whether tiles are the short ones of the row under the bar. */
+	public void setStepping(boolean stepping) {
+		this.stepping = stepping;
 	}
 
 	/**
@@ -379,9 +386,14 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	}
 
 	private Item item(int position) {
-		return items.get(notice != null && position > noticeAt
+		return items.get(index(position));
+	}
+
+	// The index in items of what the adapter shows at position.
+	private int index(int position) {
+		return notice != null && position > noticeAt
 				? position - 1
-				: position);
+				: position;
 	}
 
 	// The files whose pictures a folder shows.
@@ -792,6 +804,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		private void bindTile(@NonNull TilePlace place, @NonNull Item item,
 				@NonNull Row row) {
 			place.setFolder(row.kind() == Row.Kind.FOLDER);
+			place.setWide(stepping);
 			bindPicture(item, row.picture());
 			name.setName(marked(row.name(), 0));
 			name.setTextColor(color(item, R.color.navigation_row_text));
@@ -1120,7 +1133,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		// what it holds or its day, where it lies, how it is, and its
 		// marks (unsaved, changed outside, wallpaper, read only,
 		// running). detail is what stands under the name; the place is
-		// part of it.
+		// part of it. A tile of the row behind the name says where it
+		// stands in it before its marks.
 		private void speak(@NonNull Item item, @NonNull Row row,
 				@Nullable CharSequence detail) {
 			List<CharSequence> said = new ArrayList<>();
@@ -1139,6 +1153,11 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			String state = state(row.picture().spoken());
 			if (state != null) {
 				said.add(state);
+			}
+			if (stepping) {
+				said.add(itemView.getContext().getString(
+						R.string.step_position,
+						index(getBindingAdapterPosition()) + 1, items.size()));
 			}
 			for (Row.Mark mark : Row.Mark.values()) {
 				if (item.marks().contains(mark)) {

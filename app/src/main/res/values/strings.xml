@@ -889,4 +889,9 @@
 	<string name="icon_call">Call</string>
 	<string name="icon_fold">Fold</string>
 	<string name="icon_classic">Classic</string>
+	<!-- The row of pictures behind the shader's name: its heading for a search,
+		what a screen reader says of the name, and of each picture -->
+	<string name="step_search">Search “%s”</string>
+	<string name="step_name_opens">%1$s, opens %2$s</string>
+	<string name="step_position">%1$d of %2$d</string>
 </resources>

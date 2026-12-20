@@ -12,6 +12,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
+
 public class OpenedFromTest {
 	private static final Level ROOT = Level.root("lib");
 
@@ -117,23 +120,35 @@ public class OpenedFromTest {
 				Item.Place.file("lib", "s299.frag")).entries());
 	}
 
-	// What went since is left out, the others stay in their order, and the
-	// shader in the editor stays whatever the files say.
+	private static Contents contents(String... files) {
+		List<OpenProject.Item> items = new ArrayList<>();
+		for (String file : files) {
+			items.add(new OpenProject.Item(ProjectPath.parse(file).value(),
+					false, 100, 5));
+		}
+		return new Contents("", items);
+	}
+
+	// What went since is left out where the place was read, the others
+	// stay in their order, and the shader in the editor stays whatever the
+	// files say. A place that was not read stands as it was.
 	@Test
 	public void whatWentIsLeftOutAndTheOpenOneStays() {
 		OpenedFrom from = folder(List.of(row("a.frag", Row.Kind.SHADER),
 				row("b.frag", Row.Kind.SHADER),
 				row("c.frag", Row.Kind.SHADER),
 				row("d.frag", Row.Kind.SHADER)), "c.frag");
-		Map<String, Set<String>> there = Map.of("lib",
-				Set.of("a.frag", "d.frag"));
+		Map<String, Set<String>> there = from.read(
+				Map.of("lib", contents("a.frag", "d.frag", "e.frag")));
 
+		assertEquals(Set.of("a.frag", "d.frag", "e.frag"), there.get("lib"));
 		assertEquals(List.of(entry("a.frag"), entry("c.frag"),
 						entry("d.frag")),
 				from.left(there, entry("c.frag")));
-		// Its whole folder is gone, or unknown.
+		assertEquals(from.entries(),
+				from.left(from.read(Map.of()), entry("c.frag")));
 		assertEquals(List.of(entry("c.frag")),
-				from.left(Map.of(), entry("c.frag")));
+				from.left(Map.of("lib", Set.of()), entry("c.frag")));
 	}
 
 	// What is kept reads back the same, also across a line end in the

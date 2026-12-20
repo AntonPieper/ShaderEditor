@@ -62,6 +62,14 @@ public record Listing(String title, String subtitle, boolean readOnly,
 			this(heading, -1, false, false, rows);
 		}
 
+		/**
+		 * Whether this is Recent, the one section that leads on from its
+		 * heading to All shaders: the list its rows were taken from.
+		 */
+		public boolean leadsToAll() {
+			return link != null;
+		}
+
 		/** Rows that stay rows. */
 		public static Section listed(String heading, List<Row> rows) {
 			return new Section(heading, -1, false, true, rows);

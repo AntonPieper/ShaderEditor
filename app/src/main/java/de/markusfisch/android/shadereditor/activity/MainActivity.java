@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewStub;
@@ -203,6 +204,14 @@ public class MainActivity extends AppCompatActivity {
 						return screen.canTune();
 					}
 				});
+	}
+
+	// A touch on the code closes the row of the shader's name; one on the
+	// picture is the shader's, and the touch goes on as it was.
+	@Override
+	public boolean dispatchTouchEvent(MotionEvent event) {
+		screen.onTouch(event, editorFragment.isCodeShown());
+		return super.dispatchTouchEvent(event);
 	}
 
 	// Ctrl+F finds, Ctrl+H replaces, Ctrl+G goes to, Ctrl+S saves, as the
@@ -694,6 +703,7 @@ public class MainActivity extends AppCompatActivity {
 			@Override
 			public void onFullScreen() {
 				if (uiManager.canFullScreen()) {
+					uiManager.closeSteps();
 					uiManager.fullScreen().start();
 				}
 			}

@@ -36,6 +36,29 @@ import de.markusfisch.android.shadereditor.widget.PassesSheet;
 import de.markusfisch.android.shadereditor.widget.TouchThruDrawerLayout;
 
 public class UIManager implements PassesSheet.Line {
+	private static final int STEP_ARROW_DP = 16;
+	private static final int STEP_ARROW_GAP_DP = 2;
+
+	/**
+	 * The row of pictures the shader's name opens, where the shaders are
+	 * files: whether it can be opened now, what it lists, and the two
+	 * things the name and the bar do with it.
+	 */
+	interface Stepping {
+		boolean canStep();
+
+		/** What the row lists, as its heading says it. */
+		@Nullable
+		String heading();
+
+		/** Whether the row is shown. */
+		boolean isOpen();
+
+		void toggle();
+
+		void close();
+	}
+
 	private final AppCompatActivity activity;
 	private final EditorFragment editorFragment;
 	private final ExtraKeysManager extraKeysManager;
@@ -48,6 +71,7 @@ public class UIManager implements PassesSheet.Line {
 	private final View extraKeys;
 	private final FileNameView titleView;
 	private boolean titleIsFileName;
+	private boolean unsavedTitle;
 	private final TextView subtitleView;
 	private final Drawable unsavedDot;
 	private final View titleColumn;
@@ -58,6 +82,10 @@ public class UIManager implements PassesSheet.Line {
 	private int passesNamed;
 	private final TouchThruDrawerLayout drawerLayout;
 	private final Runnable showSubtitle = this::showSubtitle;
+	@Nullable
+	private Stepping stepping;
+	// The small arrow after the second line: none, down or up.
+	private int arrowShown;
 
 	// The toolbar's title without the unsaved mark.
 	@NonNull
@@ -101,7 +129,11 @@ public class UIManager implements PassesSheet.Line {
 		titleMin = activity.getResources().getDimensionPixelSize(
 				R.dimen.toolbar_title_min);
 		toolbar.addOnLayoutChangeListener((v, left, top, right, bottom,
-				oldLeft, oldTop, oldRight, oldBottom) -> fitFrameRate());
+				oldLeft, oldTop, oldRight, oldBottom) -> {
+			fitFrameRate();
+			// The arrow's room is known once the controls are placed.
+			toolbar.post(showSubtitle);
+		});
 		topBars = activity.findViewById(R.id.top_bars);
 		statusbar = activity.findViewById(R.id.statusbar);
 		extraKeys = activity.findViewById(R.id.extra_keys);
@@ -151,6 +183,14 @@ public class UIManager implements PassesSheet.Line {
 			public void onDrawerClosed(@NonNull View drawerView) {
 				closeDrawer.setEnabled(false);
 			}
+
+			// The drawer lies over where the row is.
+			@Override
+			public void onDrawerStateChanged(int newState) {
+				if (newState != DrawerLayout.STATE_IDLE) {
+					closeSteps();
+				}
+			}
 		});
 		// A drawer that is restored open tells no listener.
 		drawerLayout.post(() -> closeDrawer.setEnabled(
@@ -165,6 +205,32 @@ public class UIManager implements PassesSheet.Line {
 
 	public FullScreen fullScreen() {
 		return fullScreen;
+	}
+
+	void setStepping(@NonNull Stepping stepping) {
+		this.stepping = stepping;
+	}
+
+	/** The row of pictures closes: the eye, the drawer, Full screen. */
+	public void closeSteps() {
+		if (stepping != null) {
+			stepping.close();
+		}
+	}
+
+	/** The row came or went, or the shader it is for changed. */
+	void stepChanged() {
+		showTitleSpeech();
+		showSubtitle();
+	}
+
+	// A tap on the name: the row where there is one, else the drawer.
+	private void titleTapped() {
+		if (stepping != null && stepping.canStep()) {
+			stepping.toggle();
+		} else {
+			toolbar.performClick();
+		}
 	}
 
 	public void setupToolbar(View.OnClickListener menuClickListener,
@@ -369,10 +435,23 @@ public class UIManager implements PassesSheet.Line {
 		}
 		titleView.setCompoundDrawablesRelativeWithIntrinsicBounds(
 				null, null, unsaved ? unsavedDot : null, null);
-		titleView.setContentDescription(unsaved
-				? title + ", " + activity.getString(R.string.unsaved_changes)
-				: null);
+		unsavedTitle = unsaved;
+		showTitleSpeech();
 		showSubtitle();
+	}
+
+	// What a screen reader says of the name: the unsaved mark, and which
+	// row it opens.
+	private void showTitleSpeech() {
+		String opens = stepping != null && stepping.canStep()
+				? stepping.heading()
+				: null;
+		CharSequence said = unsavedTitle
+				? title + ", " + activity.getString(R.string.unsaved_changes)
+				: opens != null ? title : null;
+		titleView.setContentDescription(opens != null
+				? activity.getString(R.string.step_name_opens, said, opens)
+				: said);
 	}
 
 	/**
@@ -385,10 +464,10 @@ public class UIManager implements PassesSheet.Line {
 		// A long press shows the whole name; a tap still does what a tap
 		// on the toolbar does.
 		titleView.setWholeOnLongPress(fileName);
-		titleView.setOnClickListener(fileName
-				? v -> toolbar.performClick()
-				: null);
+		titleView.setOnClickListener(fileName ? v -> titleTapped() : null);
 		titleView.setClickable(fileName);
+		// A keyboard reaches it before Android 8 too.
+		titleView.setFocusable(fileName);
 	}
 
 	/** Show text in the second line for a while instead of what is there. */
@@ -490,6 +569,55 @@ public class UIManager implements PassesSheet.Line {
 		subtitleView.setVisibility(TextUtils.isEmpty(line)
 				? View.GONE
 				: View.VISIBLE);
+		showStepArrow(line);
+	}
+
+	// The small arrow after the second line takes only room that is free:
+	// where the line would be cut for it, it is not drawn, and the name
+	// opens the row all the same. The line is measured with every digit as
+	// a wide one, so that the rate changing never makes it come and go.
+	private void showStepArrow(@Nullable CharSequence line) {
+		float density = activity.getResources().getDisplayMetrics().density;
+		boolean fits = false;
+		if (stepping != null && stepping.canStep() &&
+				!TextUtils.isEmpty(line)) {
+			int end = toolbar.getWidth();
+			for (View control : new View[]{quality,
+					toolbar.findViewById(R.id.show_errors),
+					toolbar.findViewById(R.id.run_code),
+					toolbar.findViewById(R.id.toggle_code),
+					toolbar.findViewById(R.id.menu_btn)}) {
+				if (control.getVisibility() == View.VISIBLE &&
+						control.getLeft() > 0) {
+					end = Math.min(end, control.getLeft());
+				}
+			}
+			fits = subtitleView.getPaint().measureText(
+					line.toString().replaceAll("\\d", "8")) +
+					(STEP_ARROW_DP + STEP_ARROW_GAP_DP + 4) * density <=
+					end - titleColumn.getLeft();
+		}
+		boolean open = fits && stepping != null && stepping.isOpen();
+		int shown = !fits ? 0 : open ? 2 : 1;
+		subtitleView.setClickable(fits);
+		subtitleView.setOnClickListener(fits ? v -> titleTapped() : null);
+		if (shown == arrowShown) {
+			return;
+		}
+		arrowShown = shown;
+		Drawable arrow = null;
+		if (fits) {
+			int size = Math.round(STEP_ARROW_DP * density);
+			arrow = Objects.requireNonNull(AppCompatResources.getDrawable(
+					activity, open
+							? R.drawable.ic_keyboard_arrow_up
+							: R.drawable.ic_keyboard_arrow_down)).mutate();
+			arrow.setBounds(0, 0, size, size);
+			arrow.setTintList(subtitleView.getTextColors());
+		}
+		subtitleView.setCompoundDrawablePadding(Math.round(
+				STEP_ARROW_GAP_DP * density));
+		subtitleView.setCompoundDrawablesRelative(null, null, arrow, null);
 	}
 
 	// Code in front of the picture limits its brightness, so that the

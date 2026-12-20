@@ -1250,6 +1250,22 @@ public class NavigationDrawer implements ShaderList {
 		return browser.source(level.key()).at(level);
 	}
 
+	/**
+	 * Open the shader of the folder with entry's key as a tap on its tile
+	 * does, from list; the row under the bar uses it: there is no other way.
+	 */
+	void openShader(@NonNull OpenedFrom.Entry entry,
+			@NonNull OpenedFrom list) {
+		host.onOpenFile(entry.key(), ProjectPath.parse(entry.path()).value(),
+				false, null, list);
+	}
+
+	/** What the rows of the folder with key show besides their names. */
+	@NonNull
+	FolderSource.Looks looks(@NonNull String key) {
+		return browser.looks(key);
+	}
+
 	private void tap(@NonNull Item item) {
 		String key = item.row() != null ? item.row().key() : null;
 		long shader = LibraryRoot.shader(key);
@@ -1318,9 +1334,7 @@ public class NavigationDrawer implements ShaderList {
 		Latest latest = folder.latest();
 		boolean recent = false;
 		for (Listing.Section section : browser.listing().sections()) {
-			recent |= section.rows().contains(row) &&
-					activity.getString(R.string.nav_recent)
-							.equals(section.heading());
+			recent |= section.leadsToAll() && section.rows().contains(row);
 		}
 		if (latest != null && (shown.isAll() || recent)) {
 			List<OpenedFrom.Entry> all = new ArrayList<>();

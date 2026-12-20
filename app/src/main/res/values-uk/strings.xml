@@ -936,4 +936,9 @@
 	<string name="icon_call">Call</string>
 	<string name="icon_fold">Fold</string>
 	<string name="icon_classic">Класичний</string>
+	<!-- The row of pictures behind the shader's name: its heading for a search,
+		what a screen reader says of the name, and of each picture -->
+	<string name="step_search">Пошук «%s»</string>
+	<string name="step_name_opens">%1$s, відкриває: %2$s</string>
+	<string name="step_position">%1$d з %2$d</string>
 </resources>

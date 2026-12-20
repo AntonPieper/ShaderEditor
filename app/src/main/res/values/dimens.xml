@@ -89,6 +89,11 @@
 	<!-- The selected row is inset by this, its content by twice this -->
 	<dimen name="navigation_row_inset">8dp</dimen>
 	<dimen name="navigation_state_mark">16dp</dimen>
+	<!-- The row under the shader's name: a tile's width and its picture's
+		height, flatter in landscape, where the row keeps what it can -->
+	<dimen name="step_tile">88dp</dimen>
+	<dimen name="step_picture">64dp</dimen>
+	<dimen name="step_picture_landscape">44dp</dimen>
 	<dimen name="navigation_folder_mark_padding">2dp</dimen>
 	<dimen name="navigation_mark_spacing">8dp</dimen>
 	<dimen name="navigation_heading_height">36dp</dimen>
