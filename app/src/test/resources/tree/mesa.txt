@@ -29,7 +29,7 @@ case examples/Game_of_Life/main.frag#2 7ef7f74a8d07d269 4a9f28921c9dc820 agrees
 rename agrees
 case examples/Horizon.frag#0 39a4d53035477e5c 381a61c8f56967d9 agrees
 rename agrees
-case examples/Ink/main.frag#0 bdcee8174b97127b a2365deabdf43dc3 agrees
+case examples/Ink/main.frag#0 1253e1a96ad7fdd6 600a7ea70f55bd7f agrees
 rename agrees
 case examples/Ink/main.frag#1 6b1eb7dfc1e34e79 16416651e8f1024d agrees
 rename agrees

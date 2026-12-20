@@ -43,7 +43,7 @@ void main(void) {
 	// axes; in landscape the screen's axes are the phone's turned.
 	vec2 down = -gravity.xy / 9.81;
 	if (resolution.x > resolution.y) {
-		down = (gravity.x < 0.0 ? -1.0 : 1.0) * vec2(down.y, -down.x);
+		down = (gravity.x < 0.0 ? -1.0 : 1.0) * vec2(-down.y, down.x);
 	}
 	// Speed in pixels of this picture per sixtieth of a second. A frame
 	// moves the ink by the time it took, so the ink flows as fast where

@@ -8,7 +8,7 @@ examples/Electric Fade.frag e771612fa088a396
 examples/GLES 3.frag e16b8c50d8b50eba
 examples/Game of Life/main.frag 2eddeb58a68301df
 examples/Horizon.frag 7392f47cd52e01b3
-examples/Ink/main.frag f8118a3bde3cb90f
+examples/Ink/main.frag 0cb5226c9987e60a
 examples/Loop.frag 1e73ecb0317cf424
 examples/Meters.frag 8c4321a4b06b78c4
 examples/Mirror.frag 362152af0fb881be
