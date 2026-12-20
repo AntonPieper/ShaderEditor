@@ -44,7 +44,8 @@ public class NameCutTest {
 	}
 
 	// The ending is whole in every width where one character of the
-	// start fits beside it; narrower still, only the ending is shown.
+	// start fits beside it; narrower still, the ending goes and the
+	// first letters stay.
 	@Test
 	public void theEndingIsNeverCut() {
 		String name = "A shader whose name goes on long enough.frag.glsl";
@@ -54,7 +55,7 @@ public class NameCutTest {
 			assertTrue(cut, cut.length() <= width);
 		}
 		assertEquals("A\u2026.frag.glsl", NameCut.cut(name, chars(12)));
-		assertEquals("\u2026.frag.glsl", NameCut.cut(name, chars(11)));
+		assertEquals("A shader w\u2026", NameCut.cut(name, chars(11)));
 	}
 
 	@Test
@@ -167,11 +168,17 @@ public class NameCutTest {
 		assertTrue(cut, !cut.contains(" \u2026") && !cut.contains("\u2026 "));
 	}
 
-	// Where only the ellipsis and the ending fit, they are shown (from a
-	// review's probe).
+	// Where the ellipsis and the ending fit but no letter beside them,
+	// the first letters are shown, not "\u2026.frag" (the bar at 360 dp with
+	// an error said that, and told no shader from another).
 	@Test
-	public void aNarrowNameKeepsTheEndingWhenEllipsisAndEndingFit() {
-		assertEquals("\u2026.frag", NameCut.cut("ab.frag",
+	public void aNarrowNameGivesUpItsEndingForItsFirstLetters() {
+		assertEquals("ab.fr\u2026", NameCut.cut("ab.frag",
 				text -> text.length() <= 6));
+		assertEquals("Glaci\u2026", NameCut.cut("Glacier.frag",
+				text -> text.length() <= 6));
+		// Nothing of the start fits: the ending is what is left to tell.
+		assertEquals("\u2026.frag", NameCut.cut("ab.frag",
+				text -> text.length() == 6 && text.startsWith("\u2026")));
 	}
 }

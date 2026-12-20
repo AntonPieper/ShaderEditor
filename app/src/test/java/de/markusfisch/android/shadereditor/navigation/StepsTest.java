@@ -107,7 +107,7 @@ public class StepsTest {
 				"Rain/main.frag");
 
 		List<Item> items = Steps.items(List.of(mine, examples), examples,
-				Map.of(), Map.of(), "in %s");
+				Map.of(), Map.of(), "in %s", false);
 
 		assertEquals(2, items.size());
 		assertNotEquals(items.get(0), items.get(1));
@@ -115,6 +115,14 @@ public class StepsTest {
 		assertFalse(items.get(0).selected());
 		assertTrue(items.get(1).selected());
 		assertEquals("Rain", items.get(0).row().name());
+		// The place is said for every tile, and seen only where asked.
+		OpenedFrom.Entry deep = entry("Water/Rain/main.frag");
+		Item said = Steps.items(List.of(deep), deep, Map.of(),
+				Map.of(), "in %s", false).get(0);
+		assertEquals("in Water", said.row().detail());
+		assertNull(said.row().picture().under());
+		assertEquals("in Water", Steps.items(List.of(deep), deep, Map.of(),
+				Map.of(), "in %s", true).get(0).row().picture().under());
 	}
 
 	// A shader of somebody else stands as it does in Explore, and is the
@@ -129,7 +137,7 @@ public class StepsTest {
 				false);
 
 		List<Item> items = Steps.items(List.of(example, other), other,
-				Map.of(), Map.of(other, row), "in %s");
+				Map.of(), Map.of(other, row), "in %s", true);
 
 		assertEquals("in Water", items.get(0).row().picture().under());
 		assertEquals(row, items.get(1).row());

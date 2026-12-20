@@ -101,8 +101,11 @@ public class SystemBarMetrics {
 				find.setPadding(cutout.left, bars.top,
 						cutout.right, find.getPaddingBottom());
 			}
+			// The row of the shader's name keeps out of the cutout as the
+			// toolbar does, its ground reaching the edge.
 			for (View view : new View[]{content,
-					mainLayout.findViewById(R.id.conflict_bar)}) {
+					mainLayout.findViewById(R.id.conflict_bar),
+					mainLayout.findViewById(R.id.step_row)}) {
 				if (view != null) {
 					view.setPadding(cutout.left, 0, cutout.right, 0);
 				}

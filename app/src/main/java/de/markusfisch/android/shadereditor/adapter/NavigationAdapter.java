@@ -843,6 +843,14 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					: TextUtils.TruncateAt.END);
 			detail.setText(marked(line, row.placeAt()));
 			detail.setVisibility(line == null ? View.GONE : View.VISIBLE);
+			if (stepping) {
+				// Two lines of text under the picture in every tile, so
+				// that the row is as high for all of them: a name of two
+				// lines, or a name of one and the line under it.
+				name.setTwoLines(line == null);
+				name.setLines(line == null ? 2 : 1);
+				detail.setMinHeight(name.getLineHeight());
+			}
 			marks.setVisibility(item.marks().isEmpty()
 					? View.GONE
 					: View.VISIBLE);

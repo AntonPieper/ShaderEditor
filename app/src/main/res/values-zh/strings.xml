@@ -43,7 +43,6 @@
 	<string name="save_battery">省电模式</string>
 	<string name="save_battery_summary">电量低或开启省电模式时停止渲染</string>
 	<string name="sort_by_last_modification">按修改时间排序</string>
-	<string name="sensor_delay">传感器延迟</string>
 	<string name="no_shader_selected">未选择着色器</string>
 	<string name="file_in_folder">%1$s · %2$s</string>
 	<string name="shader">着色器</string>
@@ -107,10 +106,6 @@
 	<string name="jetbrains_mono">JetBrains Mono</string>
 	<string name="roboto_mono">Roboto Mono</string>
 	<string name="source_code_pro">Source Code Pro</string>
-	<string name="fastest">最快</string>
-	<string name="game">游戏</string>
-	<string name="normal">正常</string>
-	<string name="ui">用户界面</string>
 	<string name="small">小号</string>
 	<string name="medium">中号</string>
 	<string name="big">大号</string>
@@ -148,7 +143,7 @@
 	<string name="positions_of_touches">所有触碰点的像素坐标</string>
 	<string name="linear_acceleration_vector">线性加速度 (m/s^2)</string>
 	<string name="gravity_vector">重力矢量 (m/s^2)</string>
-	<string name="gyroscope">设备绕 x, y, z 轴的旋转速率积分解 (rad/s)</string>
+	<string name="gyroscope">向量 (1, 1, 1)，随设备自着色器启动以来的转动而转动</string>
 	<string name="last_notification_time">距上次通知的时间。若无通知则为 NaN。</string>
 	<string name="device_orientation">设备的方位角、俯仰角和滚动角</string>
 	<string name="device_inclination">设备的地磁倾角（弧度）</string>
@@ -865,4 +860,6 @@
 	<string name="step_search">搜索“%s”</string>
 	<string name="step_name_opens">%1$s，打开：%2$s</string>
 	<string name="step_position">第 %1$d 个，共 %2$d 个</string>
+	<string name="step_state_open">已展开</string>
+	<string name="step_state_closed">已收起</string>
 </resources>

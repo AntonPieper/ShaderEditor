@@ -24,6 +24,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
@@ -71,6 +72,8 @@ public class CommunityOpeningTest {
 		final CommunityOpening opening;
 		final List<Shown> opened = new ArrayList<>();
 		final List<Site.Failure> failed = new ArrayList<>();
+		// What was on its way each time somebody was told.
+		final List<String> loading = new ArrayList<>();
 		Index.Shader shader;
 
 		App(File root) {
@@ -93,7 +96,12 @@ public class CommunityOpeningTest {
 						projects.main.execute(() -> done.done(null, e));
 					}
 				});
-			}, projects.main);
+			}, projects.main, this::changed);
+		}
+
+		private void changed() {
+			Index.Shader shader = opening.loading();
+			loading.add(shader != null ? shader.name() : null);
 		}
 
 		@Override
@@ -133,6 +141,11 @@ public class CommunityOpeningTest {
 			assertEquals(List.of(), opened);
 			assertEquals(before + 1, failed.size());
 			return failed.get(before);
+		}
+
+		void assertLoading(String... names) {
+			assertEquals(Arrays.asList(names), loading);
+			loading.clear();
 		}
 
 		void assertNothingKept() {
@@ -437,6 +450,55 @@ public class CommunityOpeningTest {
 				List.of(app.opened.get(0).path(), app.opened.get(1).path()));
 		assertEquals(2, app.opened.size());
 		assertEquals(List.of(), app.failed);
+	}
+
+	// Whoever says that one is on its way hears of every end: it opened;
+	// the site has it no more, answers something else or breaks off; there
+	// is no connection; what came is damaged or no shader; the storage is
+	// full; another was tapped; or something else, such as a README, was.
+	@Test
+	public void howeverItEndsItIsNotOnItsWayAnymore() throws Exception {
+		byte[] zip = one("A.frag", MAIN);
+		Index.Shader broken = entry("anna/A", "zips/broken.zip", zip);
+		server.on("/a.test/zips/broken.zip", e -> {
+			e.sendResponseHeaders(200, zip.length);
+			e.getResponseBody().write(zip, 0, zip.length / 2);
+			e.close();
+		});
+		Index.Shader refused = entry("anna/A", "zips/refused.zip", zip);
+		server.on("/a.test/zips/refused.zip",
+				e -> TestServer.reply(e, 500, new byte[0]));
+		Index.Shader damaged = entry("anna/A", "zips/damaged.zip", zip);
+		server.on("/a.test/zips/damaged.zip", new byte[zip.length], "\"d\"");
+		App app = app();
+		for (Index.Shader shader : List.of(broken, refused, damaged,
+				entry("anna/A", "zips/gone.zip", zip),
+				served("anna/A", one("B.frag", MAIN)))) {
+			app.refuse(shader);
+			app.assertLoading("A", null);
+		}
+		assertTrue(app.kept.setWritable(false));
+		try {
+			app.refuse(ink());
+		} finally {
+			assertTrue(app.kept.setWritable(true));
+		}
+		app.assertLoading("Ink", null);
+
+		app.tap(ink());
+		app.tap(refused);
+		app.opening.cancel();
+		app.opening.cancel();
+		app.projects.settle();
+		app.assertLoading("Ink", "A", null);
+
+		app.failed.clear();
+		app.take(ink());
+		app.assertLoading("Ink", null);
+		offline();
+		app.opened.clear();
+		app.refuse(refused);
+		app.assertLoading("A", null);
 	}
 
 	@Test
