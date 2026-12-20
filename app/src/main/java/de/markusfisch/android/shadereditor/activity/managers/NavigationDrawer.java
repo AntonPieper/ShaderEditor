@@ -69,6 +69,7 @@ import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.fragment.LibraryBackup;
 import de.markusfisch.android.shadereditor.markdown.MarkdownRender;
+import de.markusfisch.android.shadereditor.navigation.Aligned;
 import de.markusfisch.android.shadereditor.navigation.Crumb;
 import de.markusfisch.android.shadereditor.navigation.Face;
 import de.markusfisch.android.shadereditor.navigation.FileActions;
@@ -175,7 +176,7 @@ public class NavigationDrawer implements ShaderList {
 	private Level listLevel;
 	// The file the level shown was last set for: the drawer opens where it
 	// was left, until another file comes into the editor.
-	private Item.Place aligned;
+	private final Aligned aligned = new Aligned();
 	// Whether the person has no shader of their own yet: the drawer
 	// opens in Explore then.
 	private boolean first;
@@ -672,12 +673,7 @@ public class NavigationDrawer implements ShaderList {
 			// A file that came after the drawer closed is where it opens;
 			// the same file leaves it where it was. The rows of the level
 			// it is at already are made when it opens.
-			if (!Objects.equals(open, aligned) &&
-					home().equals(browser.level())) {
-				aligned = open;
-			} else {
-				alignWithFile();
-			}
+			alignWithFile();
 			unlisted = true;
 		} else if (browser.listing() != null) {
 			browser.refresh();
@@ -1131,14 +1127,14 @@ public class NavigationDrawer implements ShaderList {
 	// Goes to where the file in the editor is, or where it was tapped on.
 	private void goHome() {
 		browser.go(home());
-		aligned = open;
+		aligned.set(open);
 	}
 
-	// Goes there only if the file in the editor is not the one the level
-	// shown was set for.
+	// Goes there only if another file came into the editor and its level
+	// is not the one shown: that one keeps its list.
 	private void alignWithFile() {
-		if (!Objects.equals(open, aligned)) {
-			goHome();
+		if (aligned.goes(open, browser.level(), home())) {
+			browser.go(home());
 		}
 	}
 
