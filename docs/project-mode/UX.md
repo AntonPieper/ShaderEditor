@@ -56,6 +56,8 @@ A single-file open has its selected file as the running shader. A file can run w
 
 Texture insertion uses an existing project-local file in place when it is within the selected folder. An outside/library resource is copied once into `textures/` at the project root, also a texture or cube map of the app chosen in Add uniform/texture or Add input: the same bytes there already are used as they are, other bytes are never written over (the copy takes the next free name, `noise 2.png`), and one Undo takes back the lines while the copied picture stays; a folder that cannot be changed does not offer them; imported unsupported image formats are converted to PNG. Suggest a collision-free name and valid unused variable, then insert:
 
+Add input has a page **Microphone** for a shader of a folder, with two rows. **Notes** writes `MicrophoneNotes.frag`, a pass of 512x1 that turns the samples into notes (`.r` how loud each note is now, `.g` the same falling slowly), and `lib/spectrum.glsl`, which it includes, beside the file edited, and adds `#pragma se input "MicrophoneNotes.frag"` over a `sampler2D`. **Samples** writes no file and adds `#pragma se input microphone` over `uniform highp sampler2D samples;`. A file there with the same text is used as it is; another file of that name is never written over, the new one takes the next free name (`MicrophoneNotes 2.frag`, `lib/spectrum 2.glsl`, which the pass then includes). One Undo takes back the lines, the files stay, as a copied picture does. Where Add input cannot give a file input (a single file, no shader of a folder) the page says what the page Shaders says, in place of the rows.
+
 ```glsl
 #pragma se input "textures/paper.png"
 uniform sampler2D paper;

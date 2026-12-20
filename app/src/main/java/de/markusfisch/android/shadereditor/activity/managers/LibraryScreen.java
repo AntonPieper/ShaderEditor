@@ -18,6 +18,7 @@ import androidx.core.util.Consumer;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 import org.jetbrains.annotations.Contract;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.math.BigDecimal;
 import java.util.Arrays;
@@ -25,6 +26,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Scanner;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -44,6 +46,7 @@ import de.markusfisch.android.shadereditor.project.AppTextures;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.MicrophoneNotes;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.Projects;
@@ -1155,7 +1158,9 @@ public final class LibraryScreen implements ShaderScreen {
 		ProjectPath edited = ProjectPath.parse(file).value();
 		AppTextures.Brought[] brought = {null};
 		holds.projects().change(key, store -> {
-			brought[0] = AppTextures.bring(dataSource.texture, statement,
+			brought[0] = MicrophoneNotes.asks(statement)
+					? notes(store, edited)
+					: AppTextures.bring(dataSource.texture, statement,
 					UniformTable.builtins().names(), store, edited);
 			return brought[0].problem() == null
 					? new ProjectStore.Done(null)
@@ -1169,7 +1174,9 @@ public final class LibraryScreen implements ShaderScreen {
 				return;
 			}
 			ProjectFile shown = files.file();
-			if (statement.equals(brought[0].text()) || shown == null ||
+			// Notes writes files whatever the text says.
+			if ((statement.equals(brought[0].text()) &&
+					!MicrophoneNotes.asks(statement)) || shown == null ||
 					!key.equals(files.key())) {
 				done.accept(brought[0].text());
 				return;
@@ -1178,6 +1185,25 @@ public final class LibraryScreen implements ShaderScreen {
 			drawer.reread(key);
 			shown.getProject().refresh(read -> done.accept(brought[0].text()));
 		});
+	}
+
+	// The pass of Notes and its library, from the app, beside edited.
+	private AppTextures.Brought notes(@NonNull ProjectStore store,
+			@NonNull ProjectPath edited) {
+		try {
+			return MicrophoneNotes.bring(store, edited,
+					asset(MicrophoneNotes.PASS), asset("spectrum.glsl"));
+		} catch (IOException e) {
+			return new AppTextures.Brought(null, MicrophoneNotes.PASS,
+					e.getMessage());
+		}
+	}
+
+	private String asset(@NonNull String name) throws IOException {
+		try (Scanner in = new Scanner(activity.getAssets().open(
+				"microphone/" + name), "UTF-8")) {
+			return in.useDelimiter("\\A").next();
+		}
 	}
 
 	// What the page wrote goes into the file it was opened for, once shown.

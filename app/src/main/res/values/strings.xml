@@ -663,6 +663,10 @@
 	<string name="passes_starts_from">Starts from</string>
 	<string name="passes_reads">Reads</string>
 	<string name="passes_microphone">Microphone</string>
+	<string name="microphone_notes">Notes</string>
+	<string name="microphone_notes_rationale">How loud each note is, low to high, from a pass of its own</string>
+	<string name="microphone_samples">Samples</string>
+	<string name="microphone_samples_rationale">The newest 2048 samples of the sound, as they are</string>
 	<string name="passes_read_by">Read by</string>
 	<string name="passes_itself_last">itself, last frame</string>
 	<string name="passes_last_chip">%1$s, last frame</string>

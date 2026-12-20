@@ -680,6 +680,10 @@
 	<string name="passes_starts_from">Starts from</string>
 	<string name="passes_reads">Reads</string>
 	<string name="passes_microphone">Микрофон</string>
+	<string name="microphone_notes">Ноты</string>
+	<string name="microphone_notes_rationale">Громкость каждой ноты, от низких к высоким, отдельным проходом</string>
+	<string name="microphone_samples">Отсчёты</string>
+	<string name="microphone_samples_rationale">Последние 2048 отсчётов звука, как они есть</string>
 	<string name="passes_read_by">Read by</string>
 	<string name="passes_itself_last">itself, last frame</string>
 	<string name="passes_last_chip">%1$s, last frame</string>
