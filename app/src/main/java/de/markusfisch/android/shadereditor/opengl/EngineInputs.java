@@ -1,26 +1,10 @@
 package de.markusfisch.android.shadereditor.opengl;
 
-import android.view.MotionEvent;
-
 import androidx.annotation.NonNull;
 
 // Clock, pointers, wallpaper offset and surface size. Other threads post
 // values; the GL thread captures them into FrameInputs once per frame.
 final class EngineInputs {
-	record Touch(int action, @NonNull float[] pointers, int count) {
-		@NonNull
-		static Touch of(@NonNull MotionEvent e) {
-			int count = Math.min(e.getPointerCount(), FrameInputs.MAX_POINTERS);
-			float[] pointers = new float[count * 3];
-			for (int i = 0, p = 0; i < count; ++i) {
-				pointers[p++] = e.getX(i);
-				pointers[p++] = e.getY(i);
-				pointers[p++] = e.getTouchMajor(i);
-			}
-			return new Touch(e.getActionMasked(), pointers, count);
-		}
-	}
-
 	// What a frame without one before it is said to have taken: the
 	// first after a restart or a pause.
 	static final float FIRST_TIME_DELTA = 1f / 60f;
@@ -118,10 +102,6 @@ final class EngineInputs {
 		counting = false;
 	}
 
-	void post(@NonNull MotionEvent e) {
-		post(Touch.of(e));
-	}
-
 	void post(@NonNull Touch touch) {
 		synchronized (lock) {
 			float[] p = touch.pointers();
@@ -131,14 +111,14 @@ final class EngineInputs {
 				touched = true;
 			}
 			switch (touch.action()) {
-				case MotionEvent.ACTION_DOWN:
+				case Touch.DOWN:
 					touchStartX = touchX;
 					touchStartY = touchY;
 					started = touched;
 					began = touched;
 					break;
-				case MotionEvent.ACTION_UP:
-				case MotionEvent.ACTION_CANCEL:
+				case Touch.UP:
+				case Touch.CANCEL:
 					pointerCount = 0;
 					return;
 				default:

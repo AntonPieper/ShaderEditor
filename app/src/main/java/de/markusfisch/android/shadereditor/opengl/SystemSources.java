@@ -78,9 +78,11 @@ final class SystemSources {
 		int count;
 		float secondsSinceLast = Float.NaN;
 		private Runnable changed;
+		private EngineHost host;
 
 		@Override
 		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
+			this.host = host;
 			if (NotificationService.isPermissionRequired(host.context()) &&
 					!host.onNotificationAccessNeeded()) {
 				sources.warn("Notification access is off; run this shader " +
@@ -101,7 +103,7 @@ final class SystemSources {
 			Long lastTime = NotificationService.getLastNotificationTime();
 			secondsSinceLast = lastTime == null
 					? Float.NaN
-					: (System.currentTimeMillis() - lastTime) / 1000f;
+					: (host.wallMillis() - lastTime) / 1000f;
 		}
 	}
 
@@ -149,12 +151,12 @@ final class SystemSources {
 	}
 
 	static final class Clock implements UniformSource {
-		// System.currentTimeMillis(), or a test's.
+		// EngineHost.wallMillis(), or a test's.
 		interface Wall {
 			long millis();
 		}
 
-		static final Key<Clock> KEY = () -> new Clock(System::currentTimeMillis);
+		static final Key<Clock> KEY = () -> new Clock(null);
 
 		float year;
 		float month;
@@ -163,17 +165,20 @@ final class SystemSources {
 		float hour;
 		float minute;
 		float second;
-		@NonNull
-		private final Wall wall;
+		@Nullable
+		private Wall wall;
 		// The second the calendar was last asked about.
 		private long asked = -1;
 
-		Clock(@NonNull Wall wall) {
+		Clock(@Nullable Wall wall) {
 			this.wall = wall;
 		}
 
 		@Override
 		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
+			if (wall == null) {
+				wall = host::wallMillis;
+			}
 		}
 
 		@Override

@@ -1,14 +1,6 @@
 package de.markusfisch.android.shadereditor.opengl;
 
-import android.annotation.SuppressLint;
-import android.annotation.TargetApi;
-import android.content.Context;
-import android.hardware.display.DisplayManager;
 import android.opengl.GLES20;
-import android.os.Build;
-import android.view.Display;
-import android.view.MotionEvent;
-import android.view.WindowManager;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -135,7 +127,7 @@ public final class ShaderEngine {
 		void onPace(int fps, boolean rests);
 
 		// Called on any thread, for a picture that rests: the next frame
-		// is due at at, of System.nanoTime(), or as soon as the limits
+		// is due at at, of EngineHost.nanoTime(), or as soon as the limits
 		// allow once that is over; Long.MAX_VALUE when nothing is due.
 		void onFrameDue(long at);
 	}
@@ -165,19 +157,17 @@ public final class ShaderEngine {
 	};
 
 	private static final Set<Change> NOTHING_DRAWS = Set.of(Change.ALWAYS);
-	private static final float DEFAULT_REFRESH_RATE = 60f;
 	private static final float DEFAULT_FTIME_MAX = 3f;
 	private static final long PICTURE_INTERVAL_NS = 250000000L;
 	private static final long FACT_INTERVAL_NS = 1000000000L;
 
-	private final GlDevice device = new GlDevice();
-	private final ShaderRenderPipeline renderPipeline =
-			new ShaderRenderPipeline(device);
+	private final GlDevice device;
+	private final ShaderRenderPipeline renderPipeline;
 	private final EngineInputs inputs = new EngineInputs();
 	private final ShaderSwap<Offer, PlanRuntime> shaders = new ShaderSwap<>(
 			(a, b) -> a.picture().equals(b.picture()));
 	private final UniformSources sources;
-	private final Context context;
+	private final EngineHost host;
 	// file: the pass of that file is what the picture is of, else the
 	// running one.
 	private record Thumbnail(@Nullable ProjectPath file,
@@ -258,7 +248,13 @@ public final class ShaderEngine {
 	private long limitSince;
 
 	public ShaderEngine(@NonNull EngineHost host) {
-		context = host.context();
+		this(host, new GlDevice());
+	}
+
+	ShaderEngine(@NonNull EngineHost host, @NonNull GlDevice device) {
+		this.host = host;
+		this.device = device;
+		renderPipeline = new ShaderRenderPipeline(device);
 		sources = new UniformSources(host);
 		sources.setOnChange(() -> changed(Change.TOLD));
 	}
@@ -493,10 +489,10 @@ public final class ShaderEngine {
 
 	// GL thread.
 	public void onSurfaceChanged(int width, int height) {
-		long now = System.nanoTime();
-		rate.setRefreshRate(getRefreshRate(context));
+		long now = host.nanoTime();
+		rate.setRefreshRate(host.refreshRate());
 		boolean renderSizeChanged = inputs.resize(width, height);
-		sources.setDeviceRotation(getDeviceRotation(context));
+		sources.setDeviceRotation(host.screenTurn());
 		sources.setRenderSize(inputs.getRenderWidth(), inputs.getRenderHeight());
 		var camera = sources.get(CameraSource.KEY);
 		if (camera != null) {
@@ -547,9 +543,9 @@ public final class ShaderEngine {
 			return;
 		}
 
-		long now = System.nanoTime();
+		long now = host.nanoTime();
 		// Before the sources update: see Change.next().
-		long wall = System.currentTimeMillis();
+		long wall = host.wallMillis();
 		boolean rests = rests();
 		boolean paused = this.paused;
 		inputs.setPaused(paused, now);
@@ -659,8 +655,8 @@ public final class ShaderEngine {
 		thumbnails.open();
 	}
 
-	public void pointer(@NonNull MotionEvent e) {
-		inputs.post(e);
+	public void pointer(@NonNull Touch touch) {
+		inputs.post(touch);
 		changed(Change.TOUCH);
 	}
 
@@ -677,7 +673,7 @@ public final class ShaderEngine {
 	private void changed(@NonNull Change change) {
 		var pacer = this.pacer;
 		if (pacer != null && !paused && rests() && reads.contains(change)) {
-			pacer.onFrameDue(System.nanoTime());
+			pacer.onFrameDue(host.nanoTime());
 		}
 	}
 
@@ -818,7 +814,7 @@ public final class ShaderEngine {
 		if (heard != null) {
 			heard.onLive();
 		}
-		long now = System.nanoTime();
+		long now = host.nanoTime();
 		if (!continues) {
 			inputs.showRuntime(
 					shown.shader().origin(),
@@ -1083,49 +1079,5 @@ public final class ShaderEngine {
 		} else if (fps != FrameRateReport.NOTHING) {
 			listener.onFramesPerSecond(fps);
 		}
-	}
-
-	private static int getDeviceRotation(@NonNull Context context) {
-		WindowManager windowManager = (WindowManager) context.getSystemService(
-				Context.WINDOW_SERVICE);
-		if (windowManager == null) {
-			return 0;
-		}
-
-		return windowManager.getDefaultDisplay().getRotation();
-	}
-
-	private static float getRefreshRate(Context context) {
-		float refreshRate = DEFAULT_REFRESH_RATE;
-		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-			Display display = getDisplay(context);
-			if (display != null && display.getMode() != null) {
-				refreshRate = display.getMode().getRefreshRate();
-			}
-		} else {
-			WindowManager windowManager = (WindowManager) context
-					.getSystemService(Context.WINDOW_SERVICE);
-			if (windowManager != null) {
-				refreshRate = windowManager.getDefaultDisplay()
-						.getRefreshRate();
-			}
-		}
-		return refreshRate > 0f ? refreshRate : DEFAULT_REFRESH_RATE;
-	}
-
-	@SuppressLint("UseRequiresApi")
-	@TargetApi(Build.VERSION_CODES.R)
-	private static Display getDisplay(Context context) {
-		try {
-			return context.getDisplay();
-		} catch (UnsupportedOperationException e) {
-			// Thrown when the context is not associated with a display.
-		}
-		DisplayManager displayManager = context.getSystemService(
-				DisplayManager.class);
-		if (displayManager == null) {
-			return null;
-		}
-		return displayManager.getDisplay(Display.DEFAULT_DISPLAY);
 	}
 }
