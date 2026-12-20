@@ -232,10 +232,6 @@
 	<string name="samples_section_wallpapers">Wallpapers</string>
 	<string name="sample_battery_name">电池电量</string>
 	<string name="sample_battery_rationale">Plug in the charger; the level rises in pulses</string>
-	<string name="sample_bloom_name">Bloom</string>
-	<string name="sample_bloom_rationale">Only the brightest lamps glow; touch to add one</string>
-	<string name="sample_blobs_name">Blobs</string>
-	<string name="sample_blobs_rationale">Drag a finger; its blob melts into the others</string>
 	<string name="sample_camera_back_name">后置摄像头</string>
 	<string name="sample_camera_back_rationale">Turn the phone; the view stays upright (camera)</string>
 	<string name="sample_clock_name">Clock</string>
@@ -250,8 +246,6 @@
 	<string name="sample_gles_300_rationale">Wait a moment; hashed tiles turn their paths</string>
 	<string name="sample_horizon_name">Horizon</string>
 	<string name="sample_horizon_rationale">Swipe home screen pages; near hills move most</string>
-	<string name="sample_ink_name">Ink</string>
-	<string name="sample_ink_rationale">Tilt the phone; the ink drifts downhill</string>
 	<string name="sample_loop_name">Loop</string>
 	<string name="sample_loop_rationale">Rotate to restart; each hand loops at its own rate</string>
 	<string name="sample_meters_name">Meters</string>
@@ -262,8 +256,6 @@
 	<string name="sample_notifications_rationale">Get a notification; a dot appears (notifications)</string>
 	<string name="sample_shapes_name">Shapes</string>
 	<string name="sample_shapes_rationale">Touch the screen; the orbit moves to your finger</string>
-	<string name="sample_skybox_name">Skybox</string>
-	<string name="sample_skybox_rationale">Turn around; the sun stays in the east</string>
 	<string name="sample_sound_name">Sound</string>
 	<string name="sample_sound_rationale">Make a sound; the ring swells (microphone)</string>
 	<string name="sample_swirl_name">旋涡</string>

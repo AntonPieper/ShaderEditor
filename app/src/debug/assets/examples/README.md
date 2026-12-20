@@ -8,6 +8,10 @@ Each example maps one group of inputs to a picture you can check by looking. The
 - [Touch](Touch.frag) How to process touch input
 - [Texture](Texture.frag) How to draw textures
 
+## Wallpapers
+- [Horizon](Horizon.frag) Swipe home screen pages; near hills move most
+- [Ink](Ink/) Tilt the phone; the ink drifts downhill
+
 ## Device inputs
 - [Tilt](Tilt.frag) Tilt the phone; the ball rolls to the low side
 - [Compass](Compass.frag) Hold it flat and turn; the needle points north
@@ -22,17 +26,15 @@ Each example maps one group of inputs to a picture you can check by looking. The
 
 ## Techniques
 - [Trails](Trails.frag) Draw with a finger; the stroke fades behind it
-- [Game of Life](Game%20of%20Life/) Conway's Game of Life. Touch to spark new life.
 - [Electric Fade](Electric%20Fade.frag) Touch to spark life; dead cells leave a glow
 - [Swirl](Swirl.frag) Drag across the image; it twists where you began
 - [GLES 3](GLES%203.frag) Wait a moment; hashed tiles turn their paths
 - [Blobs](Blobs.frag) Drag a finger; its blob melts into the others
 - [Skybox](Skybox.frag) Turn around; the sun stays in the east
-- [Bloom](Bloom/) Only the brightest lamps glow; touch to add one
 
-## Wallpapers
-- [Horizon](Horizon.frag) Swipe home screen pages; near hills move most
-- [Ink](Ink/) Tilt the phone; the ink drifts downhill
+## Several passes
+- [Game of Life](Game%20of%20Life/) Conway's Game of Life. Touch to spark new life.
+- [Bloom](Bloom/) Only the brightest lamps glow; touch to add one
 
 ## Shared files
 - [lib](lib/) Code the examples include

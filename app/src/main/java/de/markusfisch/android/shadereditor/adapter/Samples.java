@@ -38,12 +38,6 @@ public final class Samples {
 			float quality) {
 	}
 
-	/**
-	 * The resId of an example that reads other files, which a database
-	 * shader cannot: it exists only where shaders are files.
-	 */
-	public static final int NO_TEXT = 0;
-
 	// Within a section, samples are listed in this order.
 	public static final List<Sample> ALL = List.of(
 			new Sample(Section.START_HERE,
@@ -179,40 +173,12 @@ public final class Samples {
 					R.string.sample_gles_300_name,
 					R.string.sample_gles_300_rationale,
 					1f),
-			new Sample(Section.TECHNIQUES,
-					NO_TEXT,
-					"Blobs.frag",
-					R.drawable.thumbnail_blobs,
-					R.string.sample_blobs_name,
-					R.string.sample_blobs_rationale,
-					1f),
-			new Sample(Section.TECHNIQUES,
-					NO_TEXT,
-					"Skybox.frag",
-					R.drawable.thumbnail_skybox,
-					R.string.sample_skybox_name,
-					R.string.sample_skybox_rationale,
-					1f),
-			new Sample(Section.TECHNIQUES,
-					NO_TEXT,
-					"Bloom/main.frag",
-					R.drawable.thumbnail_bloom,
-					R.string.sample_bloom_name,
-					R.string.sample_bloom_rationale,
-					1f),
 			new Sample(Section.WALLPAPERS,
 					R.raw.sample_horizon,
 					"Horizon.frag",
 					R.drawable.thumbnail_horizon,
 					R.string.sample_horizon_name,
 					R.string.sample_horizon_rationale,
-					1f),
-			new Sample(Section.WALLPAPERS,
-					NO_TEXT,
-					"Ink/main.frag",
-					R.drawable.thumbnail_ink,
-					R.string.sample_ink_name,
-					R.string.sample_ink_rationale,
 					1f));
 
 	private Samples() {

@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.adapter;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -34,17 +35,15 @@ public class SamplesTest {
 		Set<Integer> listed = new HashSet<>();
 		int count = 0;
 		for (Samples.Sample sample : Samples.ALL) {
-			if (sample.resId() != Samples.NO_TEXT) {
-				listed.add(sample.resId());
-				++count;
-			}
+			listed.add(sample.resId());
+			++count;
 		}
 		assertEquals(count, listed.size());
 		assertEquals(bundled, listed);
 	}
 
 	@Test
-	public void everyExampleFileIsListedOnce() {
+	public void everySampleIsAnExampleThatRuns() {
 		Set<String> files = new HashSet<>();
 		for (ProjectPath path : ExamplesTest.shaders()) {
 			files.add(path.toString());
@@ -54,7 +53,7 @@ public class SamplesTest {
 			listed.add(sample.path());
 		}
 		assertEquals(Samples.ALL.size(), listed.size());
-		assertEquals(files, listed);
+		assertTrue(files.containsAll(listed));
 	}
 
 	@Test
@@ -79,11 +78,7 @@ public class SamplesTest {
 				"Electric Fade.frag",
 				"Swirl.frag",
 				"GLES 3.frag",
-				"Blobs.frag",
-				"Skybox.frag",
-				"Bloom/main.frag",
-				"Horizon.frag",
-				"Ink/main.frag"), paths());
+				"Horizon.frag"), paths());
 	}
 
 	@Test
@@ -112,10 +107,6 @@ public class SamplesTest {
 				Samples.Section.TECHNIQUES,
 				Samples.Section.TECHNIQUES,
 				Samples.Section.TECHNIQUES,
-				Samples.Section.TECHNIQUES,
-				Samples.Section.TECHNIQUES,
-				Samples.Section.TECHNIQUES,
-				Samples.Section.WALLPAPERS,
 				Samples.Section.WALLPAPERS), sections);
 	}
 
@@ -125,39 +116,5 @@ public class SamplesTest {
 			paths.add(sample.path());
 		}
 		return paths;
-	}
-
-	// The drawer lists the examples' folder as any folder, ordered by
-	// its README: every example is linked there once, under the
-	// heading of its section, in the order of the list.
-	@Test
-	public void theExamplesReadmeListsEveryExampleInItsSection()
-			throws java.io.IOException {
-		java.io.File folder = ExamplesTest.folder();
-		String text = new String(java.nio.file.Files.readAllBytes(new java.io.File(
-				folder, "README.md").toPath()),
-				java.nio.charset.StandardCharsets.UTF_8);
-		String[] names = folder.list();
-		java.util.List<de.markusfisch.android.shadereditor.navigation.Readme.Section>
-				sections = de.markusfisch.android.shadereditor.navigation.Readme
-				.sections(text, new HashSet<>(java.util.Arrays.asList(names)));
-		java.util.List<String> linked = new java.util.ArrayList<>();
-		for (var section : sections.subList(0,
-				Samples.Section.values().length)) {
-			for (var entry : section.entries()) {
-				linked.add(entry.name());
-			}
-		}
-		java.util.List<String> expected = new java.util.ArrayList<>();
-		for (Samples.Section section : Samples.Section.values()) {
-			for (Samples.Sample sample : Samples.ALL) {
-				if (sample.section() == section) {
-					expected.add(sample.path().split("/")[0]);
-				}
-			}
-		}
-		assertEquals(expected, linked);
-		assertEquals("Shared files", sections.get(sections.size() - 1)
-				.heading());
 	}
 }

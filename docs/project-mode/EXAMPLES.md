@@ -6,7 +6,7 @@ Status: accepted on 2026-11-11. This is the design for the bundled examples and 
 
 Do not overhaul everything at once, and do not write one shader per uniform. Rebuild the set around one rule: **an example maps one group of inputs to a picture through a mapping a person can check by looking** (tilt left, the ball rolls left). Such an example teaches and also serves as a device check, so one set does both jobs.
 
-Grow the set from 12 to about 20 now, as single-file shaders that work for today's database shaders and stay valid unchanged in project mode. Add four multi-file examples and a small include library when project mode can load them. Cap the set at 24. The examples' `README.md` lists them under four headings in learning order; the drawer shows the folder like any other, names as files are named, with their ending. In project mode, ship the examples as one read-only project inside the APK that the user opens in place and keeps with **Save a copy**; this needs no new copy or update rules.
+Grow the set from 12 to about 20 now, as single-file shaders that work for today's database shaders and stay valid unchanged in project mode. Add four multi-file examples and a small include library when project mode can load them. The set has no cap; what it takes to be in it is in section 5. The examples' `README.md` lists them under five headings (Start here, Wallpapers, Device inputs, Techniques, Several passes), so that whoever looks for a wallpaper does not scroll past everything else; the drawer shows the folder like any other, names as files are named, with their ending. In project mode, ship the examples as one read-only project inside the APK that the user opens in place and keeps with **Save a copy**; this needs no new copy or update rules.
 
 ## 1. What examples are for
 
@@ -34,7 +34,7 @@ Grow the set from 12 to about 20 now, as single-file shaders that work for today
 3. **Techniques**: feedback, textures, GLSL ES 3.00, later includes, cubemaps and passes.
 4. **Wallpapers**: finished pieces.
 
-No tabs, search, tags or difficulty levels; 24 rows do not need them. The description line is written as "do this, see that" ("Tilt the phone; the ball rolls downhill"), so it is also the instruction for a by-eye check.
+No tabs, search, tags or difficulty levels; a list of this length does not need them. The description line is written as "do this, see that" ("Tilt the phone; the ball rolls downhill"), so it is also the instruction for a by-eye check.
 
 **Today (database shaders).** Unchanged: a tap inserts a copy. Its known flaw, that browsing five samples leaves five shaders in the list, is not worth fixing in code that project mode replaces.
 
@@ -106,7 +106,7 @@ Status: K keep, R rework, N new, X remove. Lengths are targets.
 | 23 | Techniques | Bloom | A second pass at quarter size, read in the same frame | shader input, `se target scale`, `filter=linear` | N, after Gate B |
 | 24 | Wallpapers | Ink | The technique kitchen sink: a simulation pass with history and a display pass | `frame=previous`, `initial` from a shader, `#include`, a texture, `touch`, `gravity` | N, after Gate B |
 
-Built: Blobs (X11); Skybox, whose strip `textures/sky.png` is drawn by `tools/examples/sky.py`, and Texture's floor in perspective with `filter`, `mipmap` and `wrap` (X12). Texture keeps its list picture and line, which release builds share. Bloom (X13): four files in `Bloom/` (scene, a bright pass at `scale=0.25`, a 5 x 5 blur at `scale=0.125`, the composite); every target is `rgba8`, so it runs the same on every device, and the threshold lies below 1 because a pixel cannot be brighter. Game of Life and Ink (X14): `Game of Life/` keeps the board in `life.frag` at `scale=0.125`, the one place the cell size is written, which reads its own previous frame and starts from `seed.frag` (drawn at full size and stretched over the board), and `main.frag` draws it large with cell borders, the board's size read with `textureSize`; `Ink/` moves ink in `ink.frag` at `scale=0.5` along a curl-noise flow and downhill with `gravity`, starts from `seed.frag` and is laid on paper grain from `textures/noise.png` by `main.frag`. In 8 bits a fade of a fraction per frame rounds back to the same value, so Ink fades one step 15 times a second, which is every fourth frame at 60 frames a second: the number of frames between two steps comes from `frameRate`, and the ink moves by `timeDelta`, so both look the same at any frame rate. The set has 24 examples, the cap. Game of Life keeps its list picture, which release builds share.
+Built: Blobs (X11); Skybox, whose strip `textures/sky.png` is drawn by `tools/examples/sky.py`, and Texture's floor in perspective with `filter`, `mipmap` and `wrap` (X12). Texture keeps its list picture and line, which release builds share. Bloom (X13): four files in `Bloom/` (scene, a bright pass at `scale=0.25`, a 5 x 5 blur at `scale=0.125`, the composite); every target is `rgba8`, so it runs the same on every device, and the threshold lies below 1 because a pixel cannot be brighter. Game of Life and Ink (X14): `Game of Life/` keeps the board in `life.frag` at `scale=0.125`, the one place the cell size is written, which reads its own previous frame and starts from `seed.frag` (drawn at full size and stretched over the board), and `main.frag` draws it large with cell borders, the board's size read with `textureSize`; `Ink/` moves ink in `ink.frag` at `scale=0.5` along a curl-noise flow and downhill with `gravity`, starts from `seed.frag` and is laid on paper grain from `textures/noise.png` by `main.frag`. In 8 bits a fade of a fraction per frame rounds back to the same value, so Ink fades one step 15 times a second, which is every fourth frame at 60 frames a second: the number of frames between two steps comes from `frameRate`, and the ink moves by `timeDelta`, so both look the same at any frame rate. Game of Life keeps its list picture, which release builds share.
 
 Rows 1 to 20 declare all 39 builtin names. With rows 21 to 24 the set uses every project feature except the manifest, a fixed target `size`, and `format=rgba16f`; those three stay with the tests.
 
@@ -121,9 +121,10 @@ A reviewer checks each example against this list.
 5. **Permissions**: at most one permission per example, named in its description. No example outside its group reads those uniforms.
 6. **Cost**: holds the refresh rate on a mid-range phone at the quality it ships with; no loop over 32 iterations; no raymarching at full resolution. A Wallpapers example must be something one would leave on a home screen: calm, readable behind icons, correct in portrait and landscape.
 7. **Both language versions matter**: GLSL ES 1.00 unless the example is about 3.00. Use the `GL_FRAGMENT_PRECISION_HIGH` guard the current samples use.
-8. **Own thumbnail**, captured from the running example. No reused default thumbnail.
+8. **Own thumbnail**, captured from the running example. No reused default thumbnail. An example that lives only in the tree keeps its picture beside the tree, by path (`example-pictures/Bloom/main.webp` for `examples/Bloom/main.frag`), and `ExamplePictures` puts it into the store; one that release builds share has it in `Samples`. Never in both, and nothing else (no entry in `Samples`, no string) is needed for an example in the tree.
 9. **Original** code and images, or a licence stated in the file. Bundled images are generated by a script kept in the repository.
-10. **Strings**: a file name of one or two words and a README line under 60 characters, in English (the line is also the `sample_*_rationale` string the release build's examples screen shows, with the same text in every locale file).
+10. **Strings**: a file name of one or two words and a README line under 60 characters, in English (for an example that release builds share the line is also its `sample_*_rationale` string, with the same text in every locale file).
+11. **It earns its place**: one idea nobody else in the set shows, or a picture someone would keep on the home screen.
 
 ## 6. Delivery
 
@@ -169,7 +170,7 @@ Changes to the documents:
 | --- | --- |
 | How an example reaches the user in project mode | Opened in place from a read-only project inside the app; kept with Save a copy |
 | Coverage | A JVM test with a justified exemption list: every builtin name is declared by some bundled example |
-| Size and existing samples | About 20 now, cap 24. Circles, Gravity and Orientation are replaced; Cloudy Conway is removed |
+| Size and existing samples | About 20 now; the cap of 24 went on 2026-12-20, when the owner asked for more. Circles, Gravity and Orientation are replaced; Cloudy Conway is removed |
 | Include library | Three small files; every function is used by a bundled example |
 | Timing | Phase one (X1 to X8) now, beside the engine track |
 | Languages | Titles and descriptions are written in English. The app has no German locale and none is added. The Russian, Ukrainian and Chinese files receive the English text until translators replace it |
