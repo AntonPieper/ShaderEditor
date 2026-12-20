@@ -1,7 +1,7 @@
 package de.markusfisch.android.shadereditor.widget;
 
 /** What {@link FlowLayout} and {@link Breadcrumbs} decide, in pixels. */
-public final class PathLayout {
+final class PathLayout {
 	private PathLayout() {
 	}
 
@@ -50,7 +50,7 @@ public final class PathLayout {
 	 * taken off. If not, the path gives way; the line "In ... and its
 	 * folders" says where is searched.
 	 */
-	public static boolean pathFits(int available, int header, int row, int bar) {
+	static boolean pathFits(int available, int header, int row, int bar) {
 		return header + row + bar <= available;
 	}
 }

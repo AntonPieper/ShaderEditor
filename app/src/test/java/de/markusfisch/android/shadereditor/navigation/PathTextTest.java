@@ -34,4 +34,26 @@ public class PathTextTest {
 		assertEquals("\u202aShaderEditor\u202c / \u202a" + ARABIC + "\u202c",
 				PathText.join("ShaderEditor", ARABIC));
 	}
+
+	@Test
+	public void eachNameOfAFoundPathStandsOnItsOwn() {
+		String path = "\u05e6\u05d9\u05d5\u05e8\u05d9\u05dd/" + ARABIC + "/heb1.frag";
+		assertEquals("\u202a\u05e6\u05d9\u05d5\u05e8\u05d9\u05dd\u202c/\u202a" + ARABIC +
+				"\u202c/\u202aheb1.frag\u202c", PathText.embed(path));
+	}
+
+	@Test
+	public void aSpanOfThePathLiesOnTheSameLettersEmbedded() {
+		String path = "ab/cd/ef.frag";
+		String embedded = PathText.embed(path);
+		for (int at = 0; at < path.length(); ++at) {
+			if (path.charAt(at) != '/') {
+				assertEquals(path.charAt(at),
+						embedded.charAt(PathText.shift(path, at)));
+			}
+		}
+		// The end of the last name is before its closing mark.
+		assertEquals(embedded.length() - 1,
+				PathText.shift(path, path.length()));
+	}
 }

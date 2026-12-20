@@ -37,4 +37,27 @@ public final class PathText {
 		}
 		return joined.toString();
 	}
+
+	/** A path of a file, each name of it embedded as {@link #part} does. */
+	public static String embed(String path) {
+		StringBuilder embedded = new StringBuilder();
+		for (String name : path.split("/", -1)) {
+			if (embedded.length() > 0) {
+				embedded.append('/');
+			}
+			embedded.append(LTR).append(name).append(END);
+		}
+		return embedded.toString();
+	}
+
+	/** Where the character at index of path stands in {@link #embed}. */
+	public static int shift(String path, int index) {
+		int slashes = 0;
+		for (int i = 0; i < index; ++i) {
+			if (path.charAt(i) == '/') {
+				++slashes;
+			}
+		}
+		return index + 1 + 2 * slashes;
+	}
 }

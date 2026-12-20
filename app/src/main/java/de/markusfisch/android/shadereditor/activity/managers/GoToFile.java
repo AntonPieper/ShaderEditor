@@ -31,7 +31,7 @@ import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
-import de.markusfisch.android.shadereditor.widget.PathLayout;
+import de.markusfisch.android.shadereditor.widget.FitColumn;
 
 /**
  * Go to file: a field in the place of the bar's buttons, above the
@@ -79,16 +79,11 @@ final class GoToFile {
 	private final ProjectHolds holds;
 	private final Handler handler;
 	private final FolderBrowser browser;
-	private final View header;
 	// The buttons of the bar, which the field takes the place of.
 	private final View buttons;
-	// The drawer, whose height is what the header, a row and the bar share.
-	private final View drawer;
-	// How tall the header was when it last showed; it is not measured
-	// while it gives way.
-	private int headerHeight;
+	// The drawer's column, which lets the path give way to the field.
+	private final FitColumn column;
 	private final View search;
-	private final View bar;
 	private final EditText field;
 
 	private String query = "";
@@ -112,12 +107,8 @@ final class GoToFile {
 		this.holds = holds;
 		this.handler = handler;
 		this.browser = browser;
-		drawer = view;
-		header = view.findViewById(R.id.navigation_header);
+		column = (FitColumn) view;
 		buttons = view.findViewById(R.id.navigation_actions);
-		view.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) ->
-				fitHeader());
-		bar = view.findViewById(R.id.navigation_bar);
 		search = view.findViewById(R.id.navigation_search_bar);
 		field = view.findViewById(R.id.navigation_search_field);
 		view.findViewById(R.id.navigation_search).setOnClickListener(v -> {
@@ -268,7 +259,7 @@ final class GoToFile {
 		said = null;
 		field.setText("");
 		buttons.setVisibility(View.VISIBLE);
-		header.setVisibility(View.VISIBLE);
+		column.setSearching(false);
 		if (browser.list().isShown()) {
 			browser.list().requestFocus();
 		}
@@ -299,33 +290,11 @@ final class GoToFile {
 		SoftKeyboard.restore(field, state.getBoolean(KEYBOARD));
 	}
 
-	// The path gives way while the keyboard leaves no room for it, the
-	// field and a row: the field is always whole. What decides does not
-	// depend on whether the header shows, so it does not flip.
-	private void fitHeader() {
-		if (!isOpen()) {
-			return;
-		}
-		if (header.getVisibility() == View.VISIBLE && header.getHeight() > 0) {
-			headerHeight = header.getHeight();
-		}
-		boolean fits = PathLayout.pathFits(
-				drawer.getHeight() - drawer.getPaddingTop() -
-						drawer.getPaddingBottom(),
-				headerHeight,
-				context.getResources().getDimensionPixelSize(
-						R.dimen.se_row_height),
-				bar.getHeight());
-		int wanted = fits ? View.VISIBLE : View.GONE;
-		if (header.getVisibility() != wanted) {
-			header.setVisibility(wanted);
-		}
-	}
-
 	private void open() {
 		search.setVisibility(View.VISIBLE);
 		field.requestFocus();
 		buttons.setVisibility(View.GONE);
+		column.setSearching(true);
 	}
 
 	private void type(@NonNull String text) {

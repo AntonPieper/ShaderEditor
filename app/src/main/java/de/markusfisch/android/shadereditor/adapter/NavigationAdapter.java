@@ -35,6 +35,7 @@ import de.markusfisch.android.shadereditor.navigation.Finding;
 import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Notice;
 import de.markusfisch.android.shadereditor.navigation.PathName;
+import de.markusfisch.android.shadereditor.navigation.PathText;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.Tap;
 import de.markusfisch.android.shadereditor.widget.FileNameView;
@@ -498,7 +499,9 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				name.setName(shown);
 				return;
 			}
-			SpannableString text = new SpannableString(shown);
+			// A path in reading order, whichever the names are in.
+			String line = path ? PathText.embed(shown) : shown;
+			SpannableString text = new SpannableString(line);
 			if (path) {
 				ColorStateList marks = color(item, R.color.navigation_row_mark);
 				int dim = marks.getColorForState(itemView.getDrawableState(),
@@ -506,15 +509,19 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				int start = PathName.start(shown);
 				int end = PathName.end(shown);
 				if (start > 0) {
-					text.setSpan(new ForegroundColorSpan(dim), 0, start, 0);
+					text.setSpan(new ForegroundColorSpan(dim), 0,
+							PathText.shift(shown, start), 0);
 				}
 				if (end < shown.length()) {
-					text.setSpan(new ForegroundColorSpan(dim), end,
-							shown.length(), 0);
+					text.setSpan(new ForegroundColorSpan(dim),
+							PathText.shift(shown, end), line.length(), 0);
 				}
 			}
 			if (at > -1) {
-				text.setSpan(highlight(), at, at + query.length(), 0);
+				int from = path ? PathText.shift(shown, at) : at;
+				int to = path ? PathText.shift(shown, at + query.length())
+						: at + query.length();
+				text.setSpan(highlight(), from, to, 0);
 			}
 			name.setText(text);
 		}

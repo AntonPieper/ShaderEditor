@@ -1,4 +1,4 @@
-<LinearLayout
+<de.markusfisch.android.shadereditor.widget.FitColumn
 	xmlns:android="http://schemas.android.com/apk/res/android"
 	xmlns:app="http://schemas.android.com/apk/res-auto"
 	android:id="@+id/navigation_drawer"
@@ -143,4 +143,4 @@
 				android:textColorHint="?attr/colorOnSurfaceVariant" />
 		</LinearLayout>
 	</FrameLayout>
-</LinearLayout>
+</de.markusfisch.android.shadereditor.widget.FitColumn>
