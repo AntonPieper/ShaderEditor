@@ -1526,8 +1526,13 @@ public final class LibraryScreen implements ShaderScreen {
 
 					@Nullable
 					@Override
-					public Runnable replace(@NonNull ProjectPath image) {
-						return links.replace(image);
+					public String replaceable(@NonNull ProjectPath image) {
+						return links.replaceable(image);
+					}
+
+					@Override
+					public void replace(@NonNull String sampler) {
+						links.attachInput(sampler);
 					}
 				});
 	}

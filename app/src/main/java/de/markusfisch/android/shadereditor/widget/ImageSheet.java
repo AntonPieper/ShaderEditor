@@ -49,7 +49,8 @@ public final class ImageSheet {
 	 * @param where    the folder and, when the running shader reads
 	 *                 it, which shader
 	 * @param replaces whether Replace stands in place of Insert as
-	 *                 texture and its lines: the file reads the image
+	 *                 texture, and lines says what it changes: the file
+	 *                 reads the image
 	 * @param into     the file Insert as texture adds to, or null when
 	 *                 it cannot be offered
 	 * @param lines    the lines it adds, or why it cannot be offered
@@ -75,17 +76,15 @@ public final class ImageSheet {
 		TextView says = view.findViewById(R.id.image_insert_says);
 		TextView code = view.findViewById(R.id.image_insert_lines);
 		View insert = view.findViewById(R.id.image_insert);
-		if (replaces) {
-			view.findViewById(R.id.image_insert_box).setVisibility(View.GONE);
-			((TextView) insert).setText(R.string.replace);
-		} else if (into != null) {
+		if (into != null) {
 			says.setText(context.getString(R.string.nav_insert_adds, into));
 			code.setText(lines);
 		} else {
 			says.setText(lines);
 			code.setVisibility(View.GONE);
+			((TextView) insert).setText(R.string.replace);
 			// No button that does nothing.
-			insert.setVisibility(View.GONE);
+			insert.setVisibility(replaces ? View.VISIBLE : View.GONE);
 		}
 		View rename = view.findViewById(R.id.image_rename);
 		View delete = view.findViewById(R.id.image_delete);
