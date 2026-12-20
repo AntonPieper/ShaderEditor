@@ -69,6 +69,7 @@ import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.fragment.LibraryBackup;
 import de.markusfisch.android.shadereditor.markdown.MarkdownRender;
+import de.markusfisch.android.shadereditor.community.Catalog;
 import de.markusfisch.android.shadereditor.navigation.Aligned;
 import de.markusfisch.android.shadereditor.navigation.Contents;
 import de.markusfisch.android.shadereditor.navigation.Crumb;
@@ -1751,6 +1752,20 @@ public class NavigationDrawer implements ShaderList {
 	}
 
 	private void showOrderMenu(@NonNull View anchor) {
+		if (others != null && others.areIn(browser.level())) {
+			List<Catalog.Order> orders = others.orders();
+			int[] titles = new int[orders.size()];
+			for (int i = 0; i < titles.length; ++i) {
+				titles[i] = OtherShaders.title(orders.get(i));
+			}
+			showChoice(anchor, titles, orders.indexOf(others.order()),
+					chosen -> {
+						ShaderEditorApp.preferences.setExploreOrder(
+								orders.get(chosen));
+						others.look(true);
+					});
+			return;
+		}
 		showChoice(anchor, R.string.nav_order_changed,
 				R.string.nav_order_name,
 				ShaderEditorApp.preferences.sortByLastModification(),
@@ -1760,15 +1775,24 @@ public class NavigationDrawer implements ShaderList {
 	// One of two, the first or not, for the whole drawer.
 	private void showChoice(@NonNull View anchor, int first, int second,
 			boolean isFirst, @NonNull Consumer<Boolean> chosen) {
+		showChoice(anchor, new int[]{first, second}, isFirst ? 0 : 1,
+				index -> chosen.accept(index == 0));
+	}
+
+	// One of titles, by its index.
+	private void showChoice(@NonNull View anchor, @NonNull int[] titles,
+			int current, @NonNull Consumer<Integer> chosen) {
 		PopupMenu popup = new PopupMenu(drawer.getContext(), anchor,
 				Gravity.END);
 		Menu choice = popup.getMenu();
-		choice.add(Menu.NONE, first, Menu.NONE, first).setChecked(isFirst);
-		choice.add(Menu.NONE, second, Menu.NONE, second).setChecked(!isFirst);
+		for (int i = 0; i < titles.length; ++i) {
+			choice.add(Menu.NONE, i, Menu.NONE, titles[i])
+					.setChecked(i == current);
+		}
 		// One of them, marked at the end of its row.
 		choice.setGroupCheckable(Menu.NONE, true, true);
 		popup.setOnMenuItemClickListener(item -> {
-			chosen.accept(item.getItemId() == first);
+			chosen.accept(item.getItemId());
 			browser.refresh();
 			return true;
 		});

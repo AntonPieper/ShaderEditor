@@ -9,6 +9,7 @@ import org.junit.Test;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -87,6 +88,33 @@ public class OthersTest {
 				assertTrue(now.size() >= size);
 			}
 		}
+	}
+
+	// The first of the subject, and the example's picture until the one
+	// of somebody else is there.
+	@Test
+	public void aFolderShowsTheFirstThatAreInIt() {
+		byte[][] png = {{1}, {2}};
+		Row folder = new Row("Wallpapers", Row.Kind.FOLDER, Face.of(
+				Row.Kind.FOLDER, "Wallpapers", null).with("2", new Row.Inside(
+				true, true, false, List.of(example("Rain", png[0]),
+				example("Aurora", png[1])))), "Wallpapers", "2", 0, null,
+				EnumSet.noneOf(Row.Mark.class),
+				EnumSet.noneOf(Row.Action.class));
+		Row now = Others.folder(folder, List.of(
+				Others.row("a/None", "None", "by a", false, false),
+				Others.row("a/One", "One", "by a", true, true),
+				example("Rain", png[0]), example("Unseen", null),
+				Others.row("a/Two", "Two", "by a", true, false),
+				example("Aurora", png[1]),
+				Others.row("a/Five", "Five", "by a", true, false)), "7");
+		List<Row> shown = now.picture().inside().shown();
+		assertEquals(List.of("One", "Rain", "Two", "Aurora"), names(shown));
+		assertEquals(png[0], shown.get(0).picture().png());
+		assertTrue(shown.get(0).picture().own());
+		assertNull(shown.get(2).picture().png());
+		assertEquals("7", now.picture().under());
+		assertEquals("Wallpapers", now.key());
 	}
 
 	// One of another version of the app: the one here runs from here, one

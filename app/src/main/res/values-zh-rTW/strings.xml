@@ -321,6 +321,8 @@
 	<string name="nav_explore_wallpaper">其中任何一個都可以作為你的動態桌布。</string>
 	<string name="nav_order_changed">Last changed</string>
 	<string name="nav_order_name">By name</string>
+	<string name="nav_order_liked">最受喜愛</string>
+	<string name="nav_order_newest">最新</string>
 	<string name="nav_by">作者：%s</string>
 	<string name="nav_others_loading">正在載入其他人的作品…</string>
 	<string name="nav_others_offline">沒有網路連線。這些已在手機上。</string>

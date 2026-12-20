@@ -355,6 +355,8 @@
 	<string name="nav_explore_wallpaper">Будь-який із них можна зробити живими шпалерами.</string>
 	<string name="nav_order_changed">Last changed</string>
 	<string name="nav_order_name">By name</string>
+	<string name="nav_order_liked">Популярні</string>
+	<string name="nav_order_newest">Нові</string>
 	<string name="nav_by">автор: %s</string>
 	<string name="nav_others_loading">Завантажуються шейдери інших людей…</string>
 	<string name="nav_others_offline">Немає з’єднання. Ці вже в телефоні.</string>

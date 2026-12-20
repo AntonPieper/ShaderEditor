@@ -107,6 +107,38 @@ public final class Others {
 		return among;
 	}
 
+	/**
+	 * The row of a subject's folder that holds rows, showing the first of
+	 * them; until a picture of somebody else is loaded, the one that stood
+	 * in its place stays.
+	 */
+	public static Row folder(Row folder, List<Row> rows, String count) {
+		Row.Inside inside = folder.picture().inside();
+		List<Row> shown = new ArrayList<>();
+		for (Row row : rows) {
+			Row.Picture picture = row.picture();
+			int at = shown.size();
+			if (at == Holdings.MOST) {
+				break;
+			} else if (picture.own()) {
+				shown.add(row(row, new Row.Picture(picture.icon(),
+						at < inside.shown().size()
+								? inside.shown().get(at).picture().png()
+								: null, 0, true, true, false,
+						picture.spoken()), null));
+			} else if (picture.png() != null) {
+				shown.add(row);
+			}
+		}
+		return row(folder, folder.picture().with(count, new Row.Inside(
+				inside.tile(), inside.known(), inside.one(), shown)), count);
+	}
+
+	private static Row row(Row row, Row.Picture picture, String detail) {
+		return new Row(row.key(), row.kind(), picture, row.name(), detail,
+				row.changed(), row.enters(), row.marks(), row.actions());
+	}
+
 	// The name of the example the site knows by id, or "" for none.
 	private static String exampleOf(String id) {
 		return id.startsWith(EXAMPLE) ? id.substring(EXAMPLE.length()) : "";

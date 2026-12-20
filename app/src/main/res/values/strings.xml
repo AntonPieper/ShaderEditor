@@ -345,6 +345,8 @@
 	<string name="nav_explore_wallpaper">Any of them can be your live wallpaper.</string>
 	<string name="nav_order_changed">Last changed</string>
 	<string name="nav_order_name">By name</string>
+	<string name="nav_order_liked">Most liked</string>
+	<string name="nav_order_newest">Newest</string>
 	<string name="nav_by">by %s</string>
 	<string name="nav_others_loading">Loading what other people made…</string>
 	<string name="nav_others_offline">No connection. These are on this phone.</string>

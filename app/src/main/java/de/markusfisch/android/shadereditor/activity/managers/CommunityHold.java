@@ -23,14 +23,18 @@ import de.markusfisch.android.shadereditor.project.Projects;
 
 /**
  * What of the shaders of other people outlives a rotation: the list, so
- * that nothing in it moves, and the threads it is loaded on. Nothing is opened before something is asked for.
+ * that nothing in it moves, its pictures and the threads both are loaded
+ * on. Nothing is opened before something is asked for.
  */
 public final class CommunityHold extends ViewModel {
 	private static final URI HOME = URI.create(
 			"https://antonpieper.github.io/shadereditor-community/");
 
-	// A request that hangs holds its thread until it times out.
+	// A request that hangs holds its thread until it times out: pictures,
+	// of which there are many, have a few of their own.
 	private final ExecutorService threads = Executors.newCachedThreadPool();
+	private final ExecutorService few = Executors.newFixedThreadPool(4);
+	final CommunityPictures pictures = new CommunityPictures(few);
 	// The names of the examples that come with the app, of every subject.
 	volatile Set<String> names = Set.of();
 	// The session of the examples, whose levels list the others too.
@@ -63,5 +67,6 @@ public final class CommunityHold extends ViewModel {
 	@Override
 	protected void onCleared() {
 		threads.shutdownNow();
+		few.shutdownNow();
 	}
 }

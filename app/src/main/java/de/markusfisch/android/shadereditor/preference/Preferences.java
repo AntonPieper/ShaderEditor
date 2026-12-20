@@ -15,6 +15,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.community.Catalog;
 import de.markusfisch.android.shadereditor.opengl.PictureLimit;
 import de.markusfisch.android.shadereditor.receiver.LowPower;
 
@@ -23,6 +24,7 @@ public class Preferences {
 	public static final String SAVE_BATTERY = "save_battery";
 	public static final String SORT_BY_LAST_MODIFICATION = "sort_by_last_modification";
 	static final String DRAWER_PICTURES = "drawer_pictures";
+	static final String EXPLORE_ORDER = "explore_order";
 	public static final String RUN_MODE = "run_mode";
 	public static final String UPDATE_DELAY = "update_delay";
 	public static final String SENSOR_DELAY = "sensor_delay";
@@ -318,6 +320,17 @@ public class Preferences {
 	static void setDrawerPictures(SharedPreferences preferences,
 			boolean pictures) {
 		preferences.edit().putBoolean(DRAWER_PICTURES, pictures).apply();
+	}
+
+	/** How the shaders of Explore are ordered, also after a start. */
+	@NonNull
+	public Catalog.Order exploreOrder() {
+		return Catalog.Order.valueOf(preferences.getString(EXPLORE_ORDER,
+				Catalog.Order.LIKES.name()));
+	}
+
+	public void setExploreOrder(@NonNull Catalog.Order order) {
+		preferences.edit().putString(EXPLORE_ORDER, order.name()).apply();
 	}
 
 	public boolean sortByLastModification() {

@@ -34,6 +34,7 @@ import de.markusfisch.android.shadereditor.navigation.Listing;
 import de.markusfisch.android.shadereditor.navigation.Notice;
 import de.markusfisch.android.shadereditor.navigation.OpenedFrom;
 import de.markusfisch.android.shadereditor.navigation.Order;
+import de.markusfisch.android.shadereditor.navigation.Others;
 import de.markusfisch.android.shadereditor.navigation.Recent;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.Tap;
@@ -634,10 +635,13 @@ final class FolderBrowser {
 		boolean tiles = chosen && ShaderEditorApp.preferences.drawerPictures();
 		adapter(list).setTiles(tiles);
 		adapter(list).setOrder(chosen && listing.sortable()
-				? context.getString(ShaderEditorApp.preferences
-						.sortByLastModification()
-						? R.string.nav_order_changed
-						: R.string.nav_order_name)
+				? hasLine
+						? context.getString(OtherShaders.title(
+								others.order()))
+						: context.getString(ShaderEditorApp.preferences
+								.sortByLastModification()
+								? R.string.nav_order_changed
+								: R.string.nav_order_name)
 				: null);
 		((GridLayoutManager) list.getLayoutManager()).setSpanCount(tiles
 				? Tiles.perLine(context.getResources().getConfiguration()
@@ -789,6 +793,9 @@ final class FolderBrowser {
 			@Nullable
 			@Override
 			public Bitmap image(@NonNull Row row) {
+				if (isOther(row)) {
+					return others.picture(row);
+				}
 				ImageFaces.Small small = small(row);
 				return small != null ? small.bitmap() : null;
 			}
@@ -815,6 +822,10 @@ final class FolderBrowser {
 
 			@Override
 			public void want(@NonNull Row row, @NonNull Runnable ready) {
+				if (isOther(row)) {
+					others.want(row, ready);
+					return;
+				}
 				String id = imageId(row);
 				Item.Place at = Item.Place.of(level, row.key(), mounts());
 				OpenProject project = finding
@@ -828,10 +839,18 @@ final class FolderBrowser {
 
 			@Override
 			public void unwant(@NonNull Row row) {
+				if (isOther(row)) {
+					others.unwant(row);
+					return;
+				}
 				String id = imageId(row);
 				if (id != null) {
 					imageFaces.unwant(id);
 				}
+			}
+
+			private boolean isOther(@NonNull Row row) {
+				return others != null && Others.id(row.key()) != null;
 			}
 
 			@Nullable

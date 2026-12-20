@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import android.Manifest;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -33,7 +34,7 @@ import de.markusfisch.android.shadereditor.project.Projects;
 /**
  * The shaders of other people in the levels of Explore, among the
  * examples: their rows, the line under the path that says what goes on,
- * and a tap on one, which fetches it when it is not on
+ * their pictures, and a tap on one, which fetches it when it is not on
  * the phone. Call it on the main thread.
  */
 final class OtherShaders implements FolderSource.Decoration {
@@ -110,6 +111,33 @@ final class OtherShaders implements FolderSource.Decoration {
 		catalog.setListener(null);
 	}
 
+	/** The orders to choose from: likes are none until somebody liked one. */
+	@NonNull
+	List<Catalog.Order> orders() {
+		List<Catalog.Order> orders = new ArrayList<>(List.of(
+				Catalog.Order.values()));
+		if (!catalog.isLiked()) {
+			orders.remove(Catalog.Order.LIKES);
+		}
+		return orders;
+	}
+
+	/** The one of them the list is in: the first unless another was chosen. */
+	@NonNull
+	Catalog.Order order() {
+		Catalog.Order chosen = ShaderEditorApp.preferences.exploreOrder();
+		return orders().contains(chosen) ? chosen : orders().get(0);
+	}
+
+	@StringRes
+	static int title(@NonNull Catalog.Order order) {
+		return switch (order) {
+			case LIKES -> R.string.nav_order_liked;
+			case NEWEST -> R.string.nav_order_newest;
+			case NAME -> R.string.nav_order_name;
+		};
+	}
+
 	/**
 	 * Open the shader of row, fetched first if it is not on the phone, in
 	 * place of one on its way. done gets it; why it cannot be is told.
@@ -144,6 +172,34 @@ final class OtherShaders implements FolderSource.Decoration {
 		changed.run();
 	}
 
+	/** The picture of row, or null while it is not loaded. */
+	@Nullable
+	Bitmap picture(@NonNull Row row) {
+		String url = url(row);
+		return url != null ? hold.pictures.get(url) : null;
+	}
+
+	void want(@NonNull Row row, @NonNull Runnable ready) {
+		String url = url(row);
+		if (url != null) {
+			hold.pictures.want(catalog.site(), url, activity.getResources()
+					.getDisplayMetrics().widthPixels / 4, ready);
+		}
+	}
+
+	void unwant(@NonNull Row row) {
+		String url = url(row);
+		if (url != null) {
+			hold.pictures.unwant(url);
+		}
+	}
+
+	@Nullable
+	private String url(@NonNull Row row) {
+		Index.Shader shader = catalog.find(Others.id(row.key()));
+		return shader != null ? shader.picture() : null;
+	}
+
 	@NonNull
 	@Override
 	public Listing decorate(@NonNull Level level, @NonNull Listing listing) {
@@ -160,9 +216,18 @@ final class OtherShaders implements FolderSource.Decoration {
 		}
 		List<Listing.Section> sections = new ArrayList<>();
 		for (Listing.Section section : listing.sections()) {
-			if (!examples.isEmpty() && section.rows()
-					.contains(examples.get(0))) {
+			List<Row> rows = section.rows();
+			if (!examples.isEmpty() && rows.contains(examples.get(0))) {
 				section = list(examples, Others.subject(level.path()));
+			} else if (!catalog.standing(Catalog.Order.NEWEST, null)
+					.isEmpty()) {
+				rows = new ArrayList<>();
+				for (Row row : section.rows()) {
+					rows.add(folder(row, examples));
+				}
+				section = new Listing.Section(section.heading(),
+						section.count(), section.ordered(), section.listed(),
+						rows, section.link());
 			}
 			sections.add(section);
 		}
@@ -177,15 +242,37 @@ final class OtherShaders implements FolderSource.Decoration {
 	@NonNull
 	private Listing.Section list(@NonNull List<Row> examples,
 			@Nullable String subject) {
-		Catalog.Order order = Catalog.Order.NEWEST;
+		Catalog.Order order = order();
 		List<Row> standing = rows(catalog.standing(order, subject));
 		return new Listing.Section(activity.getString(
-				R.string.nav_explore_all), -1, false, false,
+				// An order is said only of what stands in it.
+				R.string.nav_explore_all), -1, !standing.isEmpty(), false,
 				// Their places, until it is known who else is among them.
 				catalog.isReading()
 						? Latest.waiting(examples.size())
 						: Others.among(examples, standing, rows(catalog.later(
 								order, subject)), hold.names));
+	}
+
+	// The folder of a subject shows the first that are in it.
+	@NonNull
+	private Row folder(@NonNull Row folder, @NonNull List<Row> examples) {
+		String subject = Others.subject(folder.key());
+		if (subject == null || examples.isEmpty()) {
+			return folder;
+		}
+		List<Row> own = new ArrayList<>();
+		for (Row row : examples) {
+			if (row.key().startsWith(folder.key() + "/")) {
+				own.add(row);
+			}
+		}
+		List<Row> rows = Others.among(own, rows(catalog.standing(order(),
+				subject)),
+				List.of(), hold.names);
+		return Others.folder(folder, rows, activity.getResources()
+				.getQuantityString(R.plurals.nav_holds_shaders, rows.size(),
+						rows.size()));
 	}
 
 	@NonNull
@@ -194,7 +281,7 @@ final class OtherShaders implements FolderSource.Decoration {
 		for (Index.Shader shader : shaders) {
 			rows.add(Others.row(shader.id(), shader.name(),
 					activity.getString(R.string.nav_by, shader.author()),
-					false, catalog.isOffline() &&
+					shader.picture() != null, catalog.isOffline() &&
 							!catalog.isKept(shader)));
 		}
 		return rows;

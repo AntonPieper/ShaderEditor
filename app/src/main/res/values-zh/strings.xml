@@ -321,6 +321,8 @@
 	<string name="nav_explore_wallpaper">其中任何一个都可以作为你的动态壁纸。</string>
 	<string name="nav_order_changed">Last changed</string>
 	<string name="nav_order_name">By name</string>
+	<string name="nav_order_liked">最受喜欢</string>
+	<string name="nav_order_newest">最新</string>
 	<string name="nav_by">作者：%s</string>
 	<string name="nav_others_loading">正在加载其他人的作品…</string>
 	<string name="nav_others_offline">无网络连接。这些已在手机上。</string>

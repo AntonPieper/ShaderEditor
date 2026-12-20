@@ -994,7 +994,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 						place == null));
 				return;
 			}
-			if (picture.frame()) {
+			if (picture.frame() && bitmap == null) {
 				// The empty place of a shader's picture: nothing in it.
 				this.picture.setBackgroundResource(
 						R.drawable.picture_empty_frame);
@@ -1063,23 +1063,24 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				@NonNull Row.Picture picture, @NonNull List<Decoded> missing) {
 			List<Bitmap> held = new ArrayList<>();
 			for (Row file : NavigationAdapter.held(picture)) {
-				Bitmap bitmap = null;
-				if (file.picture().png() != null) {
+				Bitmap bitmap = file.picture().own() && images != null
+						? images.image(file)
+						: null;
+				if (bitmap == null && file.picture().own() &&
+						images != null) {
+					images.want(file, () -> {
+						if (this.item == item) {
+							bind(item);
+						}
+					});
+				}
+				if (bitmap == null && file.picture().png() != null) {
 					Decoded decoded = new Decoded(file.picture().png(),
 							place != null && picture.inside().one() &&
 									held.isEmpty());
 					bitmap = bitmaps.get(decoded);
 					if (bitmap == null) {
 						missing.add(decoded);
-					}
-				} else if (images != null) {
-					bitmap = images.image(file);
-					if (bitmap == null) {
-						images.want(file, () -> {
-							if (this.item == item) {
-								bind(item);
-							}
-						});
 					}
 				}
 				held.add(bitmap);
