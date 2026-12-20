@@ -391,7 +391,7 @@ public final class HostCompletion {
 	// files it cannot: a pass or an initial frame names shaders before
 	// pictures, an include names text, .glsl first. JSON and Markdown are
 	// no shaders.
-	private static int rank(Kind kind, String name) {
+	static int rank(Kind kind, String name) {
 		boolean picture = FileKind.hint(name, null) == FileKind.PICTURE;
 		if (kind == Kind.INCLUDE) {
 			return picture || ShaderLanguage.of(name) != ShaderLanguage.GLSL

@@ -5,7 +5,9 @@ import androidx.annotation.Nullable;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
+import de.markusfisch.android.shadereditor.editor.AddUniform;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.BuiltTrees;
@@ -35,6 +37,10 @@ public interface FileLinks extends HostCompletion.Listing {
 	boolean canAttachInput();
 
 	void attachInput(@NonNull String sampler);
+
+	// See OpenProject.includes; none where the file cannot be changed.
+	void includes(@NonNull Set<Integer> lines, @NonNull
+			FileTexts.Callback<Map<Integer, AddUniform.Include>> done);
 
 	// A pass from the template for a new shader, or an empty include with
 	// an include guard; then build what runs again.

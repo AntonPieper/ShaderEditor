@@ -1,11 +1,13 @@
 package de.markusfisch.android.shadereditor.editor;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.project.PreprocessorScan;
+import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyProject;
 
 /**
  * Puts a uniform statement into a document as Add uniform does: in
@@ -98,13 +100,8 @@ public final class AddUniform {
 			text = text.substring(0, removeStart) + text.substring(removeEnd);
 		}
 		Place place = place(text);
-		String inserted = place.afterLine()
-				? "\n" + statement
-				: statement + "\n";
-		if (place.afterEndif()) {
-			inserted = "\n" + inserted;
-		}
-		return new Change(removeStart, removeEnd, place.offset(), inserted);
+		return new Change(removeStart, removeEnd, place.offset(),
+				place.lines(statement));
 	}
 
 	/**
@@ -114,6 +111,52 @@ public final class AddUniform {
 	 * an empty line from it.
 	 */
 	public record Place(int offset, boolean afterLine, boolean afterEndif) {
+		// What puts statement there.
+		private String lines(String statement) {
+			return (afterEndif ? "\n" : "") + (afterLine
+					? "\n" + statement
+					: statement + "\n");
+		}
+	}
+
+	// A line that includes path, and which of the places for it.
+	public record Include(String path, int place) {
+		public String line() {
+			return "#include \"" + path + "\"";
+		}
+
+		// As one undo step.
+		public void apply(Document document) {
+			List<Place> places = places(document.text().toString());
+			Place to = places.get(Math.min(place, places.size() - 1));
+			document.replace(to.offset(), to.offset(),
+					Text.of(to.lines(line())));
+		}
+	}
+
+	// Where an include goes that text uses from line on, from 0: as low as
+	// can be, so that it sees what it may read; null for nowhere.
+	public static Include include(String text, String path, int line) {
+		List<Place> places = places(text);
+		for (int i = 0; i < places.size(); ++i) {
+			if (places.get(i).offset() <= Text.of(text).lineStart(line)) {
+				return new Include(path, i);
+			}
+		}
+		return null;
+	}
+
+	// Below what an import from ShaderToy puts above the code, where its own
+	// include goes, below the uniforms, below the head.
+	private static List<Place> places(String text) {
+		List<Place> places = new ArrayList<>();
+		Matcher imported = ShaderToyProject.HEAD.matcher(text);
+		if (imported.find()) {
+			places.add(new Place(imported.end(), false, true));
+		}
+		places.add(place(text));
+		places.add(head(text));
+		return places;
 	}
 
 	/**

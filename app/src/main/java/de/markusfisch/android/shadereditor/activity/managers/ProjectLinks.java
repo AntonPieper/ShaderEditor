@@ -26,6 +26,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.editor.AddUniform;
 import de.markusfisch.android.shadereditor.editor.AttachInput;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
@@ -257,6 +258,16 @@ final class ProjectLinks implements FileLinks {
 			host.attachInput(file, sampler, document != null
 					? AttachInput.type(document.text().toString(), sampler)
 					: null);
+		}
+	}
+
+	@Override
+	public void includes(@NonNull Set<Integer> lines, @NonNull
+			FileTexts.Callback<Map<Integer, AddUniform.Include>> done) {
+		if (project != null && file != null && !project.isSingleFile() &&
+				project.diagnosedNow() && project.storage().access() !=
+				OpenProject.Access.READ_ONLY) {
+			project.includes(UniformTable.builtins(), file, lines, done);
 		}
 	}
 

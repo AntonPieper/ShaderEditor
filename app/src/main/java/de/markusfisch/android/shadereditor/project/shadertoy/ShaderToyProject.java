@@ -30,6 +30,13 @@ public final class ShaderToyProject {
 	static final String COMMON = "common.glsl";
 	static final String EMPTY = "empty.frag";
 	static final String README = "README.md";
+	private static final String PROTOTYPE =
+			"void mainImage(out vec4 c, in vec2 f);";
+	/** What the import puts above the code of a tab, from its prototype. */
+	public static final Pattern HEAD = Pattern.compile("^" +
+			Pattern.quote(PROTOTYPE) + "\n(?s:.*?)\n\\}\n(?:\n?(?://.*\n)?" +
+			"#define (?:HW_PERFORMANCE 0|\\w+ shaderToyOwn_\\w+)\n)*",
+			Pattern.MULTILINE);
 
 	/**
 	 * The files of the project by their paths in its folder, with
@@ -335,7 +342,7 @@ public final class ShaderToyProject {
 		}
 		sb.append('\n').append(ShaderToyHeader.inputs(all, channels));
 		sb.append("\nout vec4 shaderToyColor;\n\n" +
-				"void mainImage(out vec4 c, in vec2 f);\n\n" +
+				PROTOTYPE + "\n\n" +
 				"void main() {\n" +
 				"\tshaderToyInputs();\n" +
 				"\tvec4 color = vec4(1e20);\n" +

@@ -15,6 +15,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.Executor;
 
+import de.markusfisch.android.shadereditor.editor.AddUniform;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.FileTexts.Callback;
@@ -296,6 +297,8 @@ public final class OpenProject {
 	};
 	private volatile int readings;
 	private volatile int offAsks;
+	private volatile int includeAsks;
+	private BesideFiles beside = new BesideFiles();
 	private Object wayBack;
 	private List<HostDirectives.Reference> references = List.of();
 	private ProjectPath usedFor;
@@ -562,7 +565,7 @@ public final class OpenProject {
 		return list(store, folder);
 	}
 
-	private static Folder list(ProjectStore store, ProjectPath folder) {
+	static Folder list(ProjectStore store, ProjectPath folder) {
 		ProjectStore.Listing listing = store.list(folder);
 		if (!(listing instanceof ProjectStore.Entries entries)) {
 			return new Folder(List.of(), listing == null
@@ -1005,6 +1008,7 @@ public final class OpenProject {
 	public void refresh(Callback<Set<ProjectPath>> done) {
 		persist();
 		++generation;
+		beside = new BesideFiles();
 		worker.execute(store::forgetListings);
 		Set<ProjectPath> reread = new HashSet<>();
 		// What runs is found once every check was taken.
@@ -1611,6 +1615,7 @@ public final class OpenProject {
 	}
 
 	private void event(Moved change) {
+		beside = new BesideFiles();
 		events.add(new Event(++moves, change));
 		if (events.size() > 32) {
 			events.remove(0);
@@ -1938,6 +1943,36 @@ public final class OpenProject {
 			List<Integer> off = read != null
 					? read.off(path, glesVersion) : List.of();
 			main.execute(() -> done.done(off));
+		});
+	}
+
+	/**
+	 * Tell done the include that declares what each of lines, from 0, of path
+	 * uses and nothing in what runs declares, from a file beside it. A later
+	 * ask ends this one.
+	 */
+	public void includes(Builtins builtins, ProjectPath path,
+			Set<Integer> lines, Callback<Map<Integer, AddUniform.Include>> done) {
+		int asked = ++includeAsks;
+		int generation = this.generation;
+		ProjectPath entry = running;
+		Edited edited = new Edited(snapshot(), journaled());
+		BesideFiles files = beside;
+		worker.execute(new Runnable() {
+			@Override
+			public void run() {
+				if (asked != includeAsks) {
+					return;
+				}
+				Map<Integer, AddUniform.Include> found = files.includes(edited,
+						edited.snapshot, trees(builtins, entry, edited,
+								generation), path, lines);
+				if (found == null) {
+					worker.execute(this);
+				} else {
+					main.execute(() -> done.done(found));
+				}
+			}
 		});
 	}
 

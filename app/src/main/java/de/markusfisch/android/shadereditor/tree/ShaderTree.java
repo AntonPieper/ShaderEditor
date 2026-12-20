@@ -564,6 +564,16 @@ public final class ShaderTree {
 		return meanings;
 	}
 
+	/** Whether nothing declares the name written at offset. */
+	public boolean isUndeclared(int offset) {
+		for (Meaning meaning : meanings(offset)) {
+			if (meaning.kind() == Meaning.Kind.NOT_DECLARED) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/**
 	 * A name written from start to end and what it means there; null for
 	 * a word of a directive that reads no names (#extension). One across a

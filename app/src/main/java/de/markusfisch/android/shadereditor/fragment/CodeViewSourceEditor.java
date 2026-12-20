@@ -12,7 +12,10 @@ import androidx.core.view.WindowInsetsCompat;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
@@ -159,6 +162,9 @@ final class CodeViewSourceEditor implements SourceEditor {
 	// Where the name it calls is written.
 	private int callAt;
 	private final FileFixes fixes;
+	// By the messages of a line as the marks hold them, which move with it.
+	private final Map<List<String>, AddUniform.Include> includes =
+			new IdentityHashMap<>();
 	// In project mode.
 	@Nullable
 	private final WordUses uses;
@@ -269,6 +275,12 @@ final class CodeViewSourceEditor implements SourceEditor {
 			@Override
 			public Document document() {
 				return document;
+			}
+
+			@Nullable
+			@Override
+			public AddUniform.Include include(@NonNull List<String> messages) {
+				return includes.get(messages);
 			}
 		};
 		fixes = new FileFixes(view.getContext(), fileHost,
@@ -663,7 +675,12 @@ final class CodeViewSourceEditor implements SourceEditor {
 
 	@Override
 	public void markErrors() {
+		Map<Integer, AddUniform.Include> were = new HashMap<>();
+		for (int line : marks.errorLines()) {
+			were.put(line, includes.get(marks.messages(line)));
+		}
 		marks.set(document.revision(), errors);
+		findIncludes(were);
 		// The first error, if the compiler of the build reported it, and
 		// the ';' its row says is missing, where the trees place them.
 		for (ProjectDiagnostic error : errors) {
@@ -681,6 +698,28 @@ final class CodeViewSourceEditor implements SourceEditor {
 			marks.placeSemicolon(semicolon.end());
 		}
 		view.marksChanged();
+	}
+
+	// Until they are found, a line keeps the one it had, so that no button
+	// goes and comes back while typing.
+	private void findIncludes(@NonNull Map<Integer, AddUniform.Include> were) {
+		LineMarks asked = marks;
+		Map<Integer, List<String>> rows = new HashMap<>();
+		includes.clear();
+		for (int line : marks.errorLines()) {
+			rows.put(line, marks.messages(line));
+			includes.put(rows.get(line), were.get(line));
+		}
+		if (links != null && !rows.isEmpty()) {
+			links.includes(rows.keySet(), found -> {
+				if (marks == asked) {
+					for (Map.Entry<Integer, List<String>> row : rows.entrySet()) {
+						includes.put(row.getValue(), found.get(row.getKey()));
+					}
+					view.fixesChanged();
+				}
+			});
+		}
 	}
 
 	// Where the trees of the build place what it reported: only in the

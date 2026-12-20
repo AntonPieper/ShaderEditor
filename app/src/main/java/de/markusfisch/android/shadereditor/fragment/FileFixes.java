@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.editor.AddUniform;
 import de.markusfisch.android.shadereditor.editor.AttachInput;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
@@ -32,6 +33,10 @@ final class FileFixes implements CodeView.RowFix {
 		/** Return the document shown. */
 		@NonNull
 		Document document();
+
+		// What declares a name of the line whose row has messages, or null.
+		@Nullable
+		AddUniform.Include include(@NonNull List<String> messages);
 	}
 
 	@NonNull
@@ -61,6 +66,11 @@ final class FileFixes implements CodeView.RowFix {
 		if (missing != null && missing.creatable()) {
 			fixes.add(CodeView.Fix.of(context.getString(R.string.fix_create)));
 		}
+		AddUniform.Include include = include(messages);
+		if (include != null) {
+			fixes.add(use(context.getString(R.string.fix_include,
+					include.path()), include.path()));
+		}
 		fixes.addAll(other.fixes(line, messages));
 		return fixes;
 	}
@@ -83,6 +93,7 @@ final class FileFixes implements CodeView.RowFix {
 	public void apply(int line, @NonNull List<String> messages, int index) {
 		HostCompletion.Missing missing = missing(line, messages);
 		FileLinks links = host.links();
+		AddUniform.Include include = include(messages);
 		if (missing != null && missing.near() != null && index-- == 0) {
 			Document document = host.document();
 			int start = document.text().lineStart(line);
@@ -95,9 +106,19 @@ final class FileFixes implements CodeView.RowFix {
 				links.create(missing.path(),
 						missing.kind() == HostCompletion.Kind.INCLUDE);
 			}
+		} else if (include != null && index-- == 0) {
+			include.apply(host.document());
 		} else {
 			other.apply(line, messages, index);
 		}
+	}
+
+	// Not once its line is there: the rows stay until the next build.
+	@Nullable
+	private AddUniform.Include include(@NonNull List<String> messages) {
+		AddUniform.Include include = host.include(messages);
+		return include == null || host.document().text().toString()
+				.contains(include.line()) ? null : include;
 	}
 
 	@NonNull
