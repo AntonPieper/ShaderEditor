@@ -622,8 +622,7 @@ final class FolderSource {
 						FolderListing.dress(facts, section.rows())));
 			}
 		}
-		return new Listing(title(level), null, false, false, Listing.Bar.NEW,
-				sections, notice);
+		return Latest.listing(title(level), sections, notice);
 	}
 
 	// What is known of whether the file at key, named name, can run: a
