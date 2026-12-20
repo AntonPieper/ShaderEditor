@@ -197,6 +197,12 @@ public final class ProjectFileManager {
 		return file != null ? key : null;
 	}
 
+	// What runs was prepared by it, or null.
+	@Nullable
+	public OpenProject.Build build() {
+		return build;
+	}
+
 	// As a tap on it does.
 	public void open(@NonNull String key, @NonNull ProjectPath path,
 			boolean single) {
