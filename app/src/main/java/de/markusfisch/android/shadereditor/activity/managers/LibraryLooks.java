@@ -23,6 +23,8 @@ import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.Previews;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.WallpaperSnapshots;
+import de.markusfisch.android.shadereditor.service.ShaderWallpaperService;
 
 /**
  * What the app keeps of files besides their text, as the database
@@ -216,6 +218,33 @@ public final class LibraryLooks {
 				capture(key, path, path, stored);
 			}
 		}
+	}
+
+	/**
+	 * Tell done whether the wallpaper the system shows is made of one of
+	 * the files written of the folder key, so that saving them leaves the
+	 * home screen as it was, and whether that is the file running runs.
+	 */
+	public void wallpaperReads(@Nullable String key,
+			@Nullable ProjectPath running,
+			@NonNull Collection<ProjectPath> written,
+			@NonNull FileTexts.Callback<WallpaperSnapshots.Touched> done) {
+		WallpaperSnapshots.Touched none =
+				new WallpaperSnapshots.Touched(false, false);
+		if (!inLibrary(key) || written.isEmpty() ||
+				!ShaderWallpaperService.isActive(context)) {
+			done.done(none);
+			return;
+		}
+		execute(() -> {
+			WallpaperSnapshots.Touched touched =
+					projects.wallpaper().touched(written, running);
+			handler.post(() -> {
+				if (!destroyed) {
+					done.done(touched);
+				}
+			});
+		});
 	}
 
 	/** Return whether the wallpaper shows running of the folder key. */

@@ -74,10 +74,12 @@ final class LibraryChoice {
 					preference.setSummary(chosen.toString());
 				} else if (installed != null) {
 					String file = installed.entry().getFileName();
+					// No source and no file of the library: its file is gone.
 					preference.setSummary(installed.source() != null
 							? fragment.getString(R.string.file_in_folder,
 									file, installed.source())
-							: file);
+							: fragment.getString(
+									R.string.wallpaper_of_deleted_file));
 				} else {
 					preference.setSummary(fragment.getString(
 							R.string.no_shader_selected));

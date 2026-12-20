@@ -172,6 +172,12 @@ public final class DatabaseScreen implements ShaderScreen {
 		return open.isWallpaper();
 	}
 
+	@Nullable
+	@Override
+	public String wallpaperFrom() {
+		return null;
+	}
+
 	@Override
 	public void showExamples() {
 		navigationManager.goToLoadSample(shaderManager.loadSampleLauncher);

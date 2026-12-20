@@ -230,6 +230,46 @@ public class WallpaperSnapshotsTest {
 		assertEquals(path("Dusk.frag"), snapshots().current().entry());
 	}
 
+	// Saving the file the wallpaper was made of, or one it reads, leaves the
+	// home screen as it was; saving any other does not. The home screen can
+	// be updated from what runs, so only when that is the wallpaper's file.
+	@Test
+	public void theWallpaperReadsTheFileItWasSetFromAndTheFilesItReads()
+			throws IOException {
+		Library library = library();
+		library.move(database(), "Untitled", new LibraryMove.Chosen(0, 0),
+				null, null, null);
+		WallpaperSnapshots snapshots = snapshots();
+		assertEquals(new WallpaperSnapshots.Touched(false, false),
+				snapshots.touched(List.of(path("Plasma.frag")),
+						path("Plasma.frag")));
+
+		assertNull(snapshots.install(prepare(library, "Plasma.frag"),
+				path("Plasma.frag"), 1f, path("Plasma.frag")));
+		assertEquals(new WallpaperSnapshots.Touched(true, true),
+				snapshots.touched(List.of(path("Plasma.frag")),
+						path("Plasma.frag")));
+		// Another file runs: the wallpaper's file was saved, not what runs.
+		assertEquals(new WallpaperSnapshots.Touched(true, false),
+				snapshots.touched(List.of(path("Plasma.frag")),
+						path("Clouds.frag")));
+		assertEquals(new WallpaperSnapshots.Touched(true, false),
+				snapshots.touched(List.of(path("Clouds.frag"),
+						path("textures/noise.png")), path("Clouds.frag")));
+		assertEquals(new WallpaperSnapshots.Touched(false, false),
+				snapshots.touched(List.of(path("Clouds.frag")),
+						path("Plasma.frag")));
+		assertEquals(new WallpaperSnapshots.Touched(true, false),
+				snapshots.touched(List.of(path("Plasma.frag")), null));
+
+		// A shader of another folder is no file of the library.
+		assertNull(snapshots.install(prepare(library, "Plasma.frag"),
+				path("Plasma.frag"), 1f, 0, null, "Elsewhere"));
+		assertEquals(new WallpaperSnapshots.Touched(false, false),
+				snapshots.touched(List.of(path("Plasma.frag")),
+						path("Plasma.frag")));
+	}
+
 	// A shader of the database is set after a file was: the database
 	// shader shows, and a reader keeps the files it was told of.
 	@Test

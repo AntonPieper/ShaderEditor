@@ -493,6 +493,12 @@
 	<string name="cannot_install_wallpaper">The wallpaper was not set: %s</string>
 	<string name="nothing_runs_here">nothing runs here</string>
 	<string name="wallpaper_shader_has_errors">the shader has errors</string>
+	<string name="saved_wallpaper_unchanged">Saved. The wallpaper has not changed.</string>
+	<string name="set_file_as_wallpaper">Set %s as wallpaper</string>
+	<string name="update_wallpaper_from">Update wallpaper from %s</string>
+	<string name="delete_is_wallpaper">It is your wallpaper. The home screen keeps showing it.</string>
+	<string name="wallpaper_of_deleted_file">Copy of a deleted file</string>
+	<string name="wallpaper_not_updated_runs">Not updated: %s runs now</string>
 	<string name="library_not_moved_section">Not moved (%d)</string>
 	<string name="library_database_section">Database (%d)</string>
 	<string name="move_database">Move database shaders into files</string>
