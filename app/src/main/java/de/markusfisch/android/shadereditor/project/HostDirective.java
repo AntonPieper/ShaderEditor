@@ -242,6 +242,15 @@ public record HostDirective(
 			if (diagnostics.size() > errors) {
 				return;
 			}
+			// Whatever its value: the samples are one row in this frame.
+			for (String key : new String[]{"frame", "mipmap"}) {
+				if (word != null && options.containsKey(key)) {
+					error(key + "= does not apply to the " + word +
+							", whose samples are one row in this frame; " +
+							"remove it");
+					return;
+				}
+			}
 			Frame frame = choice(options, "frame", Frame.values());
 			Filter filter = choice(options, "filter", Filter.values());
 			Filter min = choice(options, "min", Filter.values());
@@ -254,11 +263,6 @@ public record HostDirective(
 			} else if (filter != null) {
 				min = filter;
 				mag = filter;
-			}
-			if (word != null && (frame != null || mipmap != null)) {
-				error((frame != null ? "frame=" : "mipmap=") + " does not " +
-						"apply to the " + word + ", whose samples are " +
-						"one row in this frame; remove it");
 			}
 			if (source == null && word == null && options.isEmpty()) {
 				error("#pragma se input needs a path or an option, for " +

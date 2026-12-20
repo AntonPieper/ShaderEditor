@@ -110,6 +110,11 @@ public class HostDirectiveTest {
 				"se input microphone frame=previous");
 		assertError("mipmap= does not apply to the microphone",
 				"se input microphone mipmap=linear");
+		// Whatever the value: not the error of any input.
+		assertError("frame= does not apply to the microphone",
+				"se input microphone frame=1");
+		assertError("mipmap= does not apply to the microphone",
+				"se input microphone mipmap=true");
 		// sound comes with a sound of its own; until then it is no source.
 		assertError("Unknown source sound", "se input sound");
 		assertError("Unknown source mic", "se input mic filter=linear");
