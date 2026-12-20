@@ -628,8 +628,9 @@ final class CodeViewSourceEditor implements SourceEditor {
 
 	@Override
 	public void navigateTo(int line, int column) {
-		int[] wave = column == EditorFragment.AT_ERROR
-				? marks.waveOf(line - 1) : null;
+		// The message chosen, which can stand below its wave.
+		int chosen = column == EditorFragment.AT_ERROR ? line - 1 : -1;
+		int[] wave = chosen > -1 ? marks.waveOf(chosen) : null;
 		if (wave != null) {
 			line = wave[0] + 1;
 			column = wave[1];
@@ -650,6 +651,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 		} else if (selection.start() < start || selection.end() > end) {
 			document.select(start, start);
 		}
+		view.openRow(chosen);
 		view.jumped();
 	}
 
