@@ -53,10 +53,6 @@ public class AppIconSheet extends BottomSheetDialogFragment {
 		GridLayout grid = view.findViewById(R.id.icons);
 		Context context = requireContext();
 		float density = getResources().getDisplayMetrics().density;
-		// The sheet is as wide as the screen, less its margins.
-		int available = getResources().getDisplayMetrics().widthPixels -
-				2 * getResources().getDimensionPixelSize(
-						R.dimen.se_margin_sheet);
 		var cells = new ArrayList<View>();
 		float widest = 56 * density;
 		for (AppIcons.Icon icon : AppIcons.list(context)) {
@@ -91,9 +87,15 @@ public class AppIconSheet extends BottomSheetDialogFragment {
 			});
 			cells.add(cell);
 		}
-		// The cell's own padding is 8 dp on each side.
-		int columns = columns(available, widest + 16 * density);
-		grid.setColumnCount(columns);
+		// The cell's own padding is 8 dp on each side. The sheet is no
+		// wider than 640 dp, so the grid says how wide it is.
+		float cellWidth = widest + 16 * density;
+		grid.addOnLayoutChangeListener((v, l, tp, r, b, ol, ot, or, ob) -> {
+			int columns = columns(r - l, cellWidth);
+			if (columns != grid.getColumnCount()) {
+				grid.setColumnCount(columns);
+			}
+		});
 		ViewCompat.setAccessibilityDelegate(grid,
 				new AccessibilityDelegateCompat() {
 					@Override
@@ -101,6 +103,7 @@ public class AppIconSheet extends BottomSheetDialogFragment {
 							@NonNull View host,
 							@NonNull AccessibilityNodeInfoCompat info) {
 						super.onInitializeAccessibilityNodeInfo(host, info);
+						int columns = ((GridLayout) host).getColumnCount();
 						info.setCollectionInfo(
 								AccessibilityNodeInfoCompat.CollectionInfoCompat
 										.obtain((cells.size() + columns - 1)
