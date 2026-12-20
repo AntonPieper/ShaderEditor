@@ -19,9 +19,10 @@ import java.util.concurrent.Executor;
  * What is stored stands at once. The site is asked when somebody goes in
  * and the list was never stored or is older than {@link #DAY_MS}; once
  * it is stored, also by itself, but no more than once a day, whether it
- * answers or not. What comes in is listed apart from what stands until
- * somebody looks anew, and an answer that is no list of the site costs
- * nothing that stands.
+ * answers or not. The first list stands as soon as it is there; what
+ * comes in over one that stands is listed apart from it until somebody
+ * looks anew. An answer that is no list of the site costs nothing that
+ * stands.
  *
  * Call it on the main thread, where it answers too. Lists are read and
  * sorted on the executor.
@@ -60,7 +61,7 @@ public final class Catalog {
 	private Runnable changed;
 	private Opened opened;
 	private All all;
-	// What was known when somebody looked last.
+	// What was known when somebody looked last, or the first list.
 	private All stands;
 	// The ids shown so far, and when the drawer opened; null before there
 	// were any. What of stands is not in before is new.
@@ -147,11 +148,6 @@ public final class Catalog {
 	 */
 	public List<Index.Shader> news() {
 		return news;
-	}
-
-	/** Whether they were shown since. */
-	public boolean isSeen() {
-		return seen != before;
 	}
 
 	/** What stands is shown now: the next time it is not new. */
@@ -282,6 +278,11 @@ public final class Catalog {
 		load(opened, opened.site(), (now, why) -> {
 			asking = false;
 			know(why == null ? now : null);
+			if (stands == null) {
+				// Nothing is there that it could move.
+				stands = all;
+				findNews();
+			}
 			if (seen == null) {
 				// The first visit, which finds nothing new in all of it.
 				see(all);
@@ -368,7 +369,7 @@ public final class Catalog {
 				Integer.compare(b.likes(), a.likes()));
 		List<Index.Shader> name = new ArrayList<>(newest);
 		Collections.sort(name, (a, b) ->
-				a.folder().compareToIgnoreCase(b.folder()));
+				a.name().compareToIgnoreCase(b.name()));
 		Map<Order, List<Index.Shader>> ordered = new EnumMap<>(Order.class);
 		ordered.put(Order.LIKES, likes);
 		ordered.put(Order.NEWEST, newest);

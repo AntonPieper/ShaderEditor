@@ -1,9 +1,10 @@
 package de.markusfisch.android.shadereditor.navigation;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNull;
 
 import org.junit.Test;
+
+import java.util.List;
 
 public class FileLineTest {
 	@Test
@@ -28,28 +29,38 @@ public class FileLineTest {
 				"Mix/Water/Ripples.frag", null, true));
 	}
 
-	@Test
-	public void aShaderOfExploreThatIsAFolderIsNamed() {
-		for (String file : new String[]{"main.frag", "life.frag",
-				"parts/cell.glsl"}) {
-			assertEquals("Game of Life", FileLine.shader(
-					"Simulations/Game of Life/" + file, null));
-			assertEquals("Low tide", FileLine.shader("Low tide/" + file,
-					"mira/Low tide"));
-		}
-		assertEquals("Low tide", FileLine.shader("Sea/Low tide/main.frag",
-				"mira/Sea/Low tide"));
+	private static List<String> example(String path) {
+		return FileLine.inExplore("Explore", path, null, null);
 	}
 
-	// They say "Example" or who made it.
 	@Test
-	public void aShaderThatIsOneFileAndWhatIsSharedAreNot() {
-		assertNull(FileLine.shader("Glow.frag", "mira/Glow"));
-		assertNull(FileLine.shader("Sea/Glow.frag", "mira/Sea/Glow"));
-		assertNull(FileLine.shader("lib/noise.glsl", "mira/Low tide"));
-		assertNull(FileLine.shader("Patterns/Glow.frag", null));
-		assertNull(FileLine.shader("lib/noise.glsl", null));
-		assertNull(FileLine.shader("lib/more/noise.glsl", null));
+	public void anExampleSaysThatItLiesInExplore() {
+		List<String> sand = List.of(PathText.join("Explore", "Sand"),
+				PathText.join("Sand"));
+		assertEquals(sand, example("Simulations/Sand/main.frag"));
+		assertEquals(sand, example("Simulations/Sand/lib/grain.glsl"));
+		// What they share lies there too, in no example.
+		assertEquals(PathText.join("Explore", "lib"),
+				example("lib/noise.glsl").get(0));
+		assertEquals(PathText.join("Explore", "Patterns"),
+				example("Patterns/Glow.frag").get(0));
+		assertEquals(List.of(PathText.join("Explore")), example("README.md"));
+	}
+
+	// Called as in Explore, whatever the site calls its folder, for each of
+	// its files; its name is what stays.
+	@Test
+	public void aShaderOfSomebodyElseSaysTheSameAndWhoMadeIt() {
+		for (String path : List.of("9/main.frag", "lib/noise.glsl",
+				"Glow.frag")) {
+			assertEquals(List.of(
+					PathText.join("Explore", "Broken Maze 10") +
+							" \u00b7 by anna",
+					PathText.join("Explore", "Broken Maze 10"),
+					PathText.join("Broken Maze 10")),
+					FileLine.inExplore("Explore", path, "Broken Maze 10",
+							"by anna"));
+		}
 	}
 
 	@Test

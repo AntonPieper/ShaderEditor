@@ -330,6 +330,7 @@ public final class LibraryScreen implements ShaderScreen {
 				(key, path, png) -> {
 					if (drawer != null) {
 						drawer.setPicture(key, path, png);
+						steps.setPicture(key, path, png);
 					}
 				},
 				problem -> Message.show(activity, activity.getString(
@@ -511,6 +512,11 @@ public final class LibraryScreen implements ShaderScreen {
 					@Override
 					public void changed() {
 						uiManager.stepChanged();
+					}
+
+					@Override
+					public boolean codeShown() {
+						return editorFragment.isCodeShown();
 					}
 				});
 		uiManager.setStepping(steps);
@@ -1891,7 +1897,7 @@ public final class LibraryScreen implements ShaderScreen {
 					open instanceof NothingOpen none &&
 							none.state() == OpenState.MOVING
 							? activity.getString(R.string.library_moving)
-							: null, false);
+							: null, List.of(), false);
 			return;
 		}
 		// Where the shaders are files, one of the database was not moved.
@@ -1900,6 +1906,7 @@ public final class LibraryScreen implements ShaderScreen {
 				? activity.getString(R.string.library_not_moved_line)
 				: open.getSubtitle();
 		uiManager.setToolbarTitle(open.getTitle(), subtitle,
+				open.getShorterSubtitles(),
 				open.isModified());
 	}
 

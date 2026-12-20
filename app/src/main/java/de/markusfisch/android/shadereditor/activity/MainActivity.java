@@ -368,6 +368,7 @@ public class MainActivity extends AppCompatActivity {
 				: uiManager.getToolbarTitle();
 		super.onPostCreate(state);
 		uiManager.setToolbarTitle(title, screen.open().getSubtitle(),
+				screen.open().getShorterSubtitles(),
 				screen.open().isModified());
 		screen.onPostCreate();
 		if (uiManager.drawerToggle != null) {

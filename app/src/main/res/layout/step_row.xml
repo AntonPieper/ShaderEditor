@@ -10,6 +10,7 @@
 	android:clickable="true"
 	android:elevation="8dp"
 	android:focusable="false"
+	android:importantForAccessibility="no"
 	android:orientation="vertical"
 	android:visibility="gone">
 
@@ -30,6 +31,5 @@
 		android:layout_height="wrap_content"
 		android:clipToPadding="false"
 		android:overScrollMode="never"
-		android:paddingHorizontal="8dp"
 		android:paddingBottom="8dp" />
 </LinearLayout>

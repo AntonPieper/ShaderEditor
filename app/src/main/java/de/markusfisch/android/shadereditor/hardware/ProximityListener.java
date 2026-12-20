@@ -9,7 +9,7 @@ public class ProximityListener extends AbstractListener {
 	}
 
 	public boolean register() {
-		return register(Sensor.TYPE_PROXIMITY);
+		return register(Sensor.TYPE_PROXIMITY, SensorRegistry.SLOW);
 	}
 
 	@Override

@@ -88,8 +88,7 @@ public final class Latest {
 	/** The folder a shader lies in, or "": that of a project is above it. */
 	static String place(Contents.Entry entry) {
 		String folder = parent(entry.path());
-		return Order.isMain(entry.path().substring(
-				entry.path().lastIndexOf('/') + 1)) ? parent(folder) : folder;
+		return entry.hasParts() ? parent(folder) : folder;
 	}
 
 	private static String parent(String path) {
@@ -103,8 +102,7 @@ public final class Latest {
 	public static Row row(Contents.Entry entry, byte[] png, String line) {
 		// As its folder lists it: a file is text named as a shader, which
 		// a folder with parts, called by its folder, is not.
-		Row.Kind kind = Order.isMain(entry.path().substring(
-				entry.path().lastIndexOf('/') + 1))
+		Row.Kind kind = entry.hasParts()
 				? Row.Kind.SHADER
 				: Row.Kind.TEXT;
 		return new Row(entry.path(), kind, Face.of(
@@ -161,8 +159,7 @@ public final class Latest {
 	/** "in Water", "main.frag" for one with parts, else null. */
 	static String line(Contents.Entry entry, String day, Words words) {
 		String folder = place(entry);
-		String where = Order.isMain(entry.path().substring(
-				entry.path().lastIndexOf('/') + 1))
+		String where = entry.hasParts()
 				? "main.frag"
 				: folder.isEmpty() ? null : words.in(folder);
 		return day == null ? where : where == null ? day : day + ", " + where;

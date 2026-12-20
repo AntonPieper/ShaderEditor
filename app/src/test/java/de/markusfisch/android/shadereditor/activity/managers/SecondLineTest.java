@@ -5,15 +5,19 @@ import static org.junit.Assert.assertNull;
 
 import org.junit.Test;
 
+import java.util.List;
+
 public class SecondLineTest {
+	private static final SecondLine.Room ANY = line -> true;
+
 	@Test
 	public void aNoticeHidesTheFrameRateUntilItsTime() {
 		SecondLine line = new SecondLine();
 		line.setFrameRate("60 fps");
 		line.showNotice("Shader saved", 2000);
 		line.setFrameRate("59 fps");
-		assertEquals("Shader saved", line.shown(1999));
-		assertEquals("59 fps", line.shown(2000));
+		assertEquals("Shader saved", line.shown(1999, ANY));
+		assertEquals("59 fps", line.shown(2000, ANY));
 	}
 
 	@Test
@@ -22,7 +26,7 @@ public class SecondLineTest {
 		line.setFrameRate("60 fps");
 		assertNull(line.besideQuality());
 		line.setOwn("aurora");
-		assertEquals("aurora", line.shown(0));
+		assertEquals("aurora", line.shown(0, ANY));
 		assertEquals("60 fps", line.besideQuality());
 	}
 
@@ -32,7 +36,7 @@ public class SecondLineTest {
 		line.setFrameRate("60 fps");
 		line.setOwn("Ink");
 		line.setRateFirst(true);
-		assertEquals("60 fps \u00b7 Ink", line.shown(0));
+		assertEquals("60 fps \u00b7 Ink", line.shown(0, ANY));
 		assertNull(line.besideQuality());
 	}
 
@@ -45,7 +49,7 @@ public class SecondLineTest {
 		line.setFrameRate("60 fps");
 		assertEquals("paused", line.besideQuality());
 		line.setRateFirst(true);
-		assertEquals("paused \u00b7 Ink", line.shown(0));
+		assertEquals("paused \u00b7 Ink", line.shown(0, ANY));
 	}
 
 	@Test
@@ -54,11 +58,11 @@ public class SecondLineTest {
 		line.setFrameRate("58 fps");
 		line.setOwn("Shaders / Bloom");
 		line.setPassesNamed(true, true);
-		assertEquals("58 fps \u00b7 Bloom", line.shown(0));
+		assertEquals("58 fps \u00b7 Bloom", line.shown(0, ANY));
 		assertNull(line.besideQuality());
 		// What runs elsewhere stays whole.
 		line.setOwn("\u25b6 Bloom/main.frag");
-		assertEquals("58 fps \u00b7 \u25b6 Bloom/main.frag", line.shown(0));
+		assertEquals("58 fps \u00b7 \u25b6 Bloom/main.frag", line.shown(0, ANY));
 	}
 
 	@Test
@@ -67,16 +71,64 @@ public class SecondLineTest {
 		line.setFrameRate("58 fps");
 		line.setOwn("Shaders / Bloom");
 		line.setPassesNamed(true, false);
-		assertEquals("Bloom", line.shown(0));
+		assertEquals("Bloom", line.shown(0, ANY));
 		assertNull(line.besideQuality());
 		// Before the first rate comes, too.
 		line.setFrameRate(null);
 		line.setPassesNamed(true, true);
-		assertEquals("Bloom", line.shown(0));
+		assertEquals("Bloom", line.shown(0, ANY));
 		// The passes named no more: the rate stands beside the quality.
 		line.setFrameRate("58 fps");
 		line.setPassesNamed(false, false);
-		assertEquals("Shaders / Bloom", line.shown(0));
+		assertEquals("Shaders / Bloom", line.shown(0, ANY));
 		assertEquals("58 fps", line.besideQuality());
+	}
+
+	private static String inExplore(SecondLine line, int room) {
+		return line.shown(0, text -> text.length() <= room).toString();
+	}
+
+	// A phone of 411 dp with the chip "3 passes" leaves the line about
+	// 140 dp, which is some 22 of its letters: Aurora's line is what it was
+	// before Explore said anything.
+	@Test
+	public void aUsualPhoneWithPassesKeepsTheFrameRate() {
+		SecondLine line = new SecondLine();
+		line.setFrameRate("13 fps");
+		line.setPassesNamed(true, true);
+		line.setOwn("Explore / Aurora \u00b7 by anna",
+				List.of("Explore / Aurora", "Aurora"));
+		assertEquals("13 fps \u00b7 Aurora", inExplore(line, 22));
+		line.setOwn("Explore / Sand", List.of("Sand"));
+		assertEquals("13 fps \u00b7 Explore / Sand", inExplore(line, 23));
+		assertEquals("13 fps \u00b7 Sand", inExplore(line, 22));
+	}
+
+	// Who made it goes first, then Explore; the name and the frame rate
+	// stay, as the rate is what the line is for in every shader.
+	@Test
+	public void ofAShaderOfExploreTheNameIsWhatStays() {
+		SecondLine line = new SecondLine();
+		line.setFrameRate("13 fps");
+		line.setOwn("Explore / Aurora \u00b7 by anna",
+				List.of("Explore / Aurora", "Aurora"));
+		assertEquals("13 fps", line.besideQuality());
+		assertEquals("Explore / Aurora \u00b7 by anna", inExplore(line, 26));
+		assertEquals("Explore / Aurora", inExplore(line, 25));
+		assertEquals("Aurora", inExplore(line, 15));
+
+		line.setPassesNamed(true, true);
+		assertEquals("13 fps \u00b7 Explore / Aurora \u00b7 by anna",
+				inExplore(line, 35));
+		assertEquals("13 fps \u00b7 Explore / Aurora", inExplore(line, 25));
+		assertEquals("13 fps \u00b7 Aurora", inExplore(line, 24));
+		assertEquals("13 fps \u00b7 Aurora", inExplore(line, 1));
+		// A chip that is short for lack of room keeps the rate out.
+		line.setPassesNamed(true, false);
+		assertEquals("Explore / Aurora", inExplore(line, 24));
+
+		// What is open next has none of it.
+		line.setOwn("Water");
+		assertEquals("Water", inExplore(line, 1));
 	}
 }

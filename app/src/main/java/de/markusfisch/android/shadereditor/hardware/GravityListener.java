@@ -9,7 +9,7 @@ public class GravityListener extends AbstractListener {
 	}
 
 	public boolean register() {
-		return register(Sensor.TYPE_GRAVITY);
+		return register(Sensor.TYPE_GRAVITY, SensorRegistry.MOTION);
 	}
 
 	@Override

@@ -51,14 +51,11 @@ final class OtherShaders implements FolderSource.Decoration,
 	private final Catalog catalog;
 	private final CommunityOpening opening;
 	private final Consumer<String> tell;
-	private final Runnable changed;
+	private Runnable changed;
 	private final Arrival arrival;
 	// What a link that is waited for is opened and, if it cannot be, left by.
 	private Consumer<Projects.Shown> linkedDone;
 	private Runnable linkedMissing;
-	// The name of the shader that is being fetched, or null.
-	@Nullable
-	private String fetching;
 	// Whether somebody sees what is listed: the drawer is open.
 	private boolean seen;
 
@@ -89,7 +86,8 @@ final class OtherShaders implements FolderSource.Decoration,
 		catalog = hold.catalog(activity.getApplicationContext().getAssets(),
 				projects);
 		opening = new CommunityOpening(projects::community,
-				new Handler(Looper.getMainLooper())::post);
+				new Handler(Looper.getMainLooper())::post,
+				() -> this.changed.run());
 		arrival = new Arrival(catalog, new Arrival.Then() {
 			@Override
 			public void open(@NonNull String id) {
@@ -101,17 +99,16 @@ final class OtherShaders implements FolderSource.Decoration,
 			public void missing(@NonNull String id,
 					@Nullable Site.Failure failure) {
 				hold.linked = null;
-				fetching = null;
 				tell.accept(activity.getString(failure != null
 						? why(failure)
 						: R.string.nav_other_gone, nameOf(id)));
-				changed.run();
+				OtherShaders.this.changed.run();
 				linkedMissing.run();
 			}
 		});
 		catalog.setListener(() -> {
 			arrival.changed();
-			changed.run();
+			this.changed.run();
 		});
 	}
 
@@ -138,9 +135,8 @@ final class OtherShaders implements FolderSource.Decoration,
 		hold.linked = wanted;
 		linkedDone = done;
 		linkedMissing = missing;
-		fetching = nameOf(wanted);
 		arrival.start(wanted);
-		changed.run();
+		this.changed.run();
 		return true;
 	}
 
@@ -195,10 +191,13 @@ final class OtherShaders implements FolderSource.Decoration,
 		hold.allNew = true;
 	}
 
-	/** The block of Explore, which says what is new until that was shown. */
+	/**
+	 * The block of Explore, which says how much is new as long as Explore
+	 * lists it: until the drawer is opened again after it was shown.
+	 */
 	@NonNull
 	Row block(@NonNull Row block) {
-		List<Row> news = catalog.isSeen() ? List.of() : news();
+		List<Row> news = news();
 		return news.isEmpty() ? block : Others.news(block, news,
 				activity.getString(R.string.nav_new_count, news.size()));
 	}
@@ -251,16 +250,18 @@ final class OtherShaders implements FolderSource.Decoration,
 	/** The shader being fetched is not wanted anymore. */
 	void cancel() {
 		opening.cancel();
+		opening.cancel();
 		arrival.cancel();
 		hold.linked = null;
-		fetching = null;
 	}
 
 	// A link that is waited for is not given up: the next screen goes on.
 	void destroy() {
+		// Nothing is listed anymore.
+		changed = () -> {
+		};
 		opening.cancel();
 		arrival.cancel();
-		fetching = null;
 		catalog.setListener(null);
 	}
 
@@ -301,13 +302,10 @@ final class OtherShaders implements FolderSource.Decoration,
 		if (shader == null) {
 			return;
 		}
-		cancel();
 		boolean kept = catalog.isKept(shader);
-		fetching = kept ? null : shader.name();
 		opening.open(catalog.site(), shader, new CommunityOpening.Done() {
 			@Override
 			public void opened(Projects.Shown shown, Index.Shader now) {
-				fetching = null;
 				catalog.keep(shader);
 				if (!kept) {
 					catalog.setFailure(null);
@@ -317,20 +315,25 @@ final class OtherShaders implements FolderSource.Decoration,
 
 			@Override
 			public void failed(Site.Failure failure) {
-				fetching = null;
 				catalog.setFailure(failure.why() ==
 						Site.Failure.Why.OFFLINE ? failure : null);
 				tell.accept(activity.getString(why(failure), shader.name()));
 			}
 		});
-		changed.run();
 	}
 
 	/** What says that a shader is being fetched, or null when none is. */
 	@Nullable
 	String loading() {
-		return fetching != null
-				? activity.getString(R.string.nav_other_loading, fetching)
+		Index.Shader shader = opening.loading();
+		String waiting = arrival.waiting();
+		return shader != null && !catalog.isKept(shader)
+				? activity.getString(R.string.nav_other_loading,
+						shader.name())
+				// A link waits for the list, which says what it is called.
+				: waiting != null
+				? activity.getString(R.string.nav_other_loading,
+						nameOf(waiting))
 				: null;
 	}
 
@@ -475,9 +478,7 @@ final class OtherShaders implements FolderSource.Decoration,
 		List<Row> rows = Others.among(own, rows(catalog.standing(order(),
 				subject)),
 				List.of(), hold.names);
-		return Others.folder(folder, rows, activity.getResources()
-				.getQuantityString(R.plurals.nav_holds_shaders, rows.size(),
-						rows.size()));
+		return Others.folder(folder, rows);
 	}
 
 	@NonNull
@@ -497,8 +498,9 @@ final class OtherShaders implements FolderSource.Decoration,
 	private String line() {
 		boolean others = catalog.isKnown();
 		Site.Failure failure = catalog.failure();
-		if (fetching != null) {
-			return loading();
+		String loading = loading();
+		if (loading != null) {
+			return loading;
 		} else if (catalog.isAsking()) {
 			// What stands is asked for anew without a word.
 			return others

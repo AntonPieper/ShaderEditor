@@ -95,10 +95,11 @@ public class OthersTest {
 	@Test
 	public void aFolderShowsTheFirstThatAreInIt() {
 		byte[][] png = {{1}, {2}};
+		String says = "To leave on the home screen";
 		Row folder = new Row("Wallpapers", Row.Kind.FOLDER, Face.of(
-				Row.Kind.FOLDER, "Wallpapers", null).with("2", new Row.Inside(
+				Row.Kind.FOLDER, "Wallpapers", null).with(says, new Row.Inside(
 				true, true, false, List.of(example("Rain", png[0]),
-				example("Aurora", png[1])))), "Wallpapers", "2", 0, null,
+				example("Aurora", png[1])))), "Wallpapers", says, 0, null,
 				EnumSet.noneOf(Row.Mark.class),
 				EnumSet.noneOf(Row.Action.class));
 		Row now = Others.folder(folder, List.of(
@@ -107,13 +108,15 @@ public class OthersTest {
 				example("Rain", png[0]), example("Unseen", null),
 				Others.row("a/Two", "Two", "by a", true, false),
 				example("Aurora", png[1]),
-				Others.row("a/Five", "Five", "by a", true, false)), "7");
+				Others.row("a/Five", "Five", "by a", true, false)));
 		List<Row> shown = now.picture().inside().shown();
 		assertEquals(List.of("One", "Rain", "Two", "Aurora"), names(shown));
 		assertEquals(png[0], shown.get(0).picture().png());
 		assertTrue(shown.get(0).picture().own());
 		assertNull(shown.get(2).picture().png());
-		assertEquals("7", now.picture().under());
+		// What the subject says of itself stays.
+		assertEquals(says, now.picture().under());
+		assertEquals(says, now.detail());
 		assertEquals("Wallpapers", now.key());
 	}
 
