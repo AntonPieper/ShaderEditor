@@ -114,8 +114,8 @@ final class ControlDeclaration {
 							"it has now");
 				}
 			}
-			return bad() ? null : new Control(here.file(), here.line(),
-					Control.TIME, name("Speed"), Control.Kind.SPEED, min, max,
+			return bad() ? null : new Control(here.file(), at.line(),
+					here.line(), Control.TIME, name("Speed"), Control.Kind.SPEED, min, max,
 					List.of(), List.of(1.0), null, null);
 		}
 
@@ -184,7 +184,7 @@ final class ControlDeclaration {
 				Control.Span statement, Control.Span value) {
 			String constant = m.group(3);
 			return bad() || author == null ? null : new Control(here.file(),
-					here.line(), constant, name(Control.nameOf(constant)),
+					at.line(), here.line(), constant, name(Control.nameOf(constant)),
 					kind, min, max, choices, author, statement, value);
 		}
 
