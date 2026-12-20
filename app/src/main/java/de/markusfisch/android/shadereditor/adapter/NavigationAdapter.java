@@ -996,11 +996,17 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				folderMark.setVisibility(View.VISIBLE);
 			}
 			// A shader's tile is one without a picture, too.
+			// A folder of shaders that never ran is a tile too, its frame
+			// empty as a shader's.
+			boolean emptyFolder = isIcon && place != null &&
+					row.kind() == Row.Kind.FOLDER &&
+					picture.inside() != null && picture.inside().tile();
 			this.picture.setBackgroundResource(!isIcon
 					? place != null && row.kind() == Row.Kind.FOLDER
 							? R.drawable.tile_picture_in_folder
 							: R.drawable.picture_placeholder
-					: place != null && row.kind() != Row.Kind.FOLDER
+					: place != null && (row.kind() != Row.Kind.FOLDER ||
+							emptyFolder)
 							? R.drawable.picture_empty_frame
 							: 0);
 			this.picture.setScaleType(isIcon
@@ -1016,8 +1022,9 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			} else {
 				// Its place is there until the picture is decoded, and a
 				// folder's frame until it is known what the folder holds.
-				this.picture.setImageResource(isIcon && (place == null ||
-						picture.inside() == null || picture.inside().known())
+				this.picture.setImageResource(isIcon && !emptyFolder &&
+						(place == null || picture.inside() == null ||
+								picture.inside().known())
 						? icon
 						: 0);
 			}
