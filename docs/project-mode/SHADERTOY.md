@@ -249,7 +249,7 @@ On a device with OpenGL ES 2.0 only, the engine says: "#version 300 es needs Ope
 ## 3. Where it lands
 
 ```text
-Shaders/
+ShaderEditor/
   Ink Drop/
     README.md
     main.frag

@@ -731,11 +731,6 @@ public class MainActivity extends AppCompatActivity {
 			public void onShowFaq() {
 				navigationManager.goToFaq();
 			}
-
-			@Override
-			public void onMoveLibraryAgain() {
-				screen.moveLibraryAgain();
-			}
 		};
 	}
 

@@ -13,7 +13,8 @@ import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 
-// Which pictures rest until something they read changes.
+// Which pictures rest until something they read changes, and which of
+// their passes are drawn when it did.
 public class RestingPictureTest {
 	private static final String DAYTIME = lines(
 			"uniform vec3 daytime;",
@@ -56,6 +57,84 @@ public class RestingPictureTest {
 				engine("main.frag", reads(DAYTIME, ""), "back.frag",
 						lines("#pragma se target initial=\"seed.frag\"", SIZE),
 						"seed.frag", TIME).runtime.changes());
+	}
+
+	// What reads only its size is drawn once, until it has new targets,
+	// Restart asks for it, or the paused frame is drawn again.
+	@Test
+	public void aPassThatStandsIsDrawnOnce() {
+		var engine = engine("main.frag", reads(TIME, ""), "back.frag", SIZE);
+		engine.resize(8, 4);
+		for (int i = 0; i < 4; ++i) {
+			engine.draw(i);
+		}
+		assertEquals(1, engine.draws("back.frag").size());
+		assertEquals(4, engine.draws("main.frag").size());
+		// It is still what the others read.
+		int unit = engine.unit("main.frag", "back");
+		int target = engine.draws("back.frag").get(0).target();
+		for (var draw : engine.draws("main.frag")) {
+			assertEquals(target, (int) draw.units().get(unit));
+		}
+		engine.runtime.restart();
+		engine.draw(0);
+		assertEquals(2, engine.draws("back.frag").size());
+		engine.resize(4, 2);
+		engine.draw(1);
+		engine.draw(2);
+		assertEquals(3, engine.draws("back.frag").size());
+		engine.runtime.draw(engine.pipeline, engine.builtins(), engine.frame,
+				engine.runtime.shown(null), true);
+		assertEquals(4, engine.draws("back.frag").size());
+	}
+
+	// Neither its own fps= nor another pass's draws it again, and it holds
+	// nothing back.
+	@Test
+	public void aPassThatStandsIsDrawnOnceWhateverTheOthersAsk() {
+		for (String fps : new String[]{"", "#pragma se target fps=1\n"}) {
+			var engine = engine("main.frag", lines(
+					"#pragma se input \"fall.frag\"",
+					"uniform sampler2D fall;", reads(SIZE, "")),
+					"back.frag", fps + SIZE,
+					"fall.frag", "#pragma se target fps=20\n" + TIME);
+			engine.resize(8, 4);
+			for (int i = 0; i < 120; ++i) {
+				engine.frame.timeDelta = 1f / 60;
+				engine.draw(i / 60f);
+				assertEquals(i % 3 != 0, engine.runtime.holds());
+			}
+			assertEquals(1, engine.draws("back.frag").size());
+			assertEquals(40, engine.draws("fall.frag").size());
+			assertEquals(120, engine.draws("main.frag").size());
+		}
+	}
+
+	@Test
+	public void whatReadsAPassThatChangesIsDrawnWithIt() {
+		var engine = engine("main.frag", reads(SIZE, ""), "back.frag", TIME);
+		engine.resize(8, 4);
+		for (int i = 0; i < 3; ++i) {
+			engine.draw(i);
+		}
+		assertEquals(3, engine.draws("back.frag").size());
+		assertEquals(3, engine.draws("main.frag").size());
+	}
+
+	// A build that goes on into the same targets has another text.
+	@Test
+	public void theNextBuildDrawsWhatStandsItself() {
+		var engine = engine("main.frag", SIZE);
+		engine.resize(8, 4);
+		engine.draw(0);
+		var next = new FakeEngine(engine.device, prepare("main.frag", SIZE),
+				TargetFormats.of(3, ""));
+		next.frame.width = next.frame.surfaceWidth = 8;
+		next.frame.height = next.frame.surfaceHeight = 4;
+		next.runtime.createTargets(8, 4, engine.runtime, new ArrayList<>());
+		next.draw(1);
+		next.draw(2);
+		assertEquals(1, next.draws("main.frag").size());
 	}
 
 	// The frame came for a change the pass may not have seen: one more.

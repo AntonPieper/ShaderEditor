@@ -252,7 +252,7 @@ One project frame has one input/time snapshot and one frame number; a pass with 
 Frame procedure:
 
 1. Freeze references to all previous-frame outputs and capture shared inputs/time.
-2. Draw reachable passes that are due (section 5, `fps`) once in current-edge order, using fixed previous references and freshly produced current references.
+2. Draw reachable passes that are due (section 5, `fps`) and do not stand (below) once in current-edge order, using fixed previous references and freshly produced current references.
 3. Complete the entry output and present it.
 4. Publish the frame and advance histories/frame number together.
 
@@ -268,6 +268,8 @@ Restart, successful activation of a new project revision, changed render-target 
 - never while it runs: `resolution`, `startRandom`.
 
 The user's limit and the running file's `fps` hold for these frames too. A pass with `fps` that was not due when something changed gets another frame when it is. Where the battery is low and *Save battery* is on, a wallpaper that moves by itself stands, also when it is touched or swiped, and one that rests goes on. Held by `ChangeTest` and `RestingPictureTest`.
+
+A pass that reads only `resolution`, `startRandom`, images and other passes of which this is true draws the same picture in every frame. It is drawn once, also while other passes go on and whatever its `fps`, and again after a reset, with a new build and when a paused frame is drawn again. A painted background is a plain pass. One whose previous picture is read is drawn every frame.
 
 ## 8. Includes and source maps
 
@@ -355,7 +357,7 @@ Text in a database shader that is project syntax is read as project syntax: an `
 
 #### The library
 
-The library is one ordinary project: the folder `Shaders` in the app's own user files (`files/user-files/Shaders`), read and written as a directory store without a grant or a prompt. Other apps see the same folder as `ShaderEditor / Shaders` through the app's document provider. Nothing about it is special to `prepare`: the rules of sections 1 to 11 apply as in any folder.
+The library is one ordinary project: the app's own user files (`files/user-files`), read and written as a directory store without a grant or a prompt. Other apps see the same folder as `ShaderEditor` through the app's document provider. Earlier debug builds had it one level lower, in `Shaders`; it is moved up once (FILES 5.1b). Nothing about it is special to `prepare`: the rules of sections 1 to 11 apply as in any folder.
 
 - **A shader is one text file in the library's root**, `<Title>.frag`. Shaders share the folders beside them: `textures/` holds every image once, and `presets/` the shaders the converter generates for backbuffer presets (section 12.1). A shader does not get a folder of its own, so the files the converter writes (`textures/noise.png`, `presets/noise.frag`) are valid as written, relative to the root. Folders the user makes in the library are ordinary folders.
 - **A file name is made from a title by one rule**, the one that says what a new name may be (`Naming`): characters no folder may hold in a name (`/ \ " : * ? < > |` and control characters) become `_`; white space at both ends and dots at the start go; an ending the language table lists (`.frag`, `.glsl`, `.fs`, `.fsh`) is taken off, so `plasma.glsl` does not become `plasma.glsl.frag`; a title is cut to 100 characters and to 200 bytes of UTF-8, between characters, because the storage of a phone takes names of 255 bytes; what is then empty, and a shader without a title, is `Untitled`. The file is `<stem>.frag`. A name that is taken, compared without regard to case, gets a number: `Plasma 2.frag`, `Plasma 3.frag`. Shaders are named in the order of their database ids, so the same database gives the same names.
@@ -386,8 +388,6 @@ The move runs by itself at the first start of a build that has project mode on, 
 - What the converter could not convert exactly (section 12.1) is reported with the shader, as its warnings.
 - A library texture that no shader reads is not moved. It stays in the database, where Add texture still finds it and copies it into `textures/` when it is used (UX 4). Before the database code is removed (phase 3), those have to be written too.
 - The process may die at any point. The note is written before a name is used and after a shader is complete, so a second run continues where the first stopped, makes no second copy and loses nothing (FILES 5.1b lists every step).
-
-A debug build can **redo the move**: the library folder and its metadata are renamed aside (`Shaders before redo`, with a number when that is taken), nothing is deleted, and the move runs again into an empty library. It refuses while the library is open or holds unsaved text. The old library keeps its session, so opening `Shaders before redo` finds its undo histories again; its settings and pictures are kept in `files/library before redo` and are not attached to it again. The new library starts with a session, settings and pictures of its own.
 
 #### The archive
 
@@ -421,7 +421,7 @@ ShaderEditor-library-2026-11-15.zip
 - **Preview pictures are not in it.** They are made again when a shader runs, they would make the archive several times larger than the shaders, and a picture in an archive somebody edited would show another shader than the file holds. After an import a shader shows the empty frame of one that never ran until it ran once. The folder `.shadereditor/` is kept for what a later version adds; an import skips what it does not know there.
 - **The same library gives the same archive.** The entries are in the order of their paths, compared character by character, behind the text file. Each has the time its file was last changed, as a zip keeps it: to two seconds, in the time zone of the phone. Only the `exported` line and the time of the text file differ between two exports of an unchanged library.
 - **An archive made by hand is read the same way.** Without the text file every file in it is imported with quality 1. Names are taken in either Unicode form and stored as NFC; an entry whose name begins with a dot is skipped, which leaves out what a Mac adds to an archive (`__MACOSX/._name`, `.DS_Store`). A single folder around everything is not taken off: it becomes a folder of the library.
-- **Limits, the same for writing and reading:** 20 000 entries and 1 GiB of file content. Export refuses a library beyond them with the reason (its folder can still be copied with the Files app, where it is `ShaderEditor / Shaders`), and for the same reason a file whose name Import would refuse (FILES 5.1c) fails the export with that name, to be renamed first. So every archive Export writes is one Import reads. A library without files is not exported. There is no limit of its own for one file, and so none for a text file: the editor refuses to open a text above 16 MiB wherever it lies, and an export that Import refused because of one would be a backup that cannot be restored.
+- **Limits, the same for writing and reading:** 20 000 entries and 1 GiB of file content. Export refuses a library beyond them with the reason (its folder can still be copied with the Files app, where it is `ShaderEditor`), and for the same reason a file whose name Import would refuse (FILES 5.1c) fails the export with that name, to be renamed first. So every archive Export writes is one Import reads. A library without files is not exported. There is no limit of its own for one file, and so none for a text file: the editor refuses to open a text above 16 MiB wherever it lies, and an export that Import refused because of one would be a backup that cannot be restored.
 
 ### 12.3 Old shader text from outside
 

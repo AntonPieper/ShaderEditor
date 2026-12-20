@@ -20,7 +20,6 @@ import java.util.List;
 public class PassFpsTest {
 	private static final float FRAME = 1f / 60f;
 	private static final float EPSILON = 1e-4f;
-	private static final String MAIN = "void main() {}";
 	private static final String CLOCK = lines(
 			"uniform float time;",
 			"uniform float timeDelta;",
@@ -229,7 +228,7 @@ public class PassFpsTest {
 	@Test
 	public void theRunningFilesOwnIsToldToTheHost() {
 		var engine = new FakeEngine(prepare("main.frag", lines(
-				"#pragma se target fps=20", MAIN)), 3);
+				"#pragma se target fps=20", CLOCK)), 3);
 		engine.resize(8, 4);
 		for (int i = 0; i < 3; ++i) {
 			frame(engine, i);

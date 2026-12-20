@@ -1,6 +1,8 @@
 package de.markusfisch.android.shadereditor.fragment;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -61,6 +63,24 @@ public class CodeShownTest {
 		code.setAside(true);
 		code.setAside(false);
 		assertEquals(List.of(true, false, true), told);
+	}
+
+	// The shader gets the finger wherever its picture lies open, under the
+	// passes sheet too: not through code, a page or the cover.
+	@Test
+	public void thePictureIsBareWithoutCodePageOrCover() {
+		assertFalse(code.bare());
+		code.setAside(true);
+		assertTrue(code.bare());
+		code.setAside(false);
+		code.setHidden(true);
+		assertTrue(code.bare());
+		code.setPage(true);
+		assertFalse(code.bare());
+		code.setAside(true);
+		assertTrue(code.bare());
+		code.setCovered(true);
+		assertFalse(code.bare());
 	}
 
 	// The page of a Markdown file stands where its hidden code was: the

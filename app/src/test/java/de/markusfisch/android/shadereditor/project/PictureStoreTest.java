@@ -71,7 +71,7 @@ public class PictureStoreTest {
 		List<String> followed = new ArrayList<>();
 		boolean[] settings = {false};
 		PictureStore store = new PictureStore(temp.newFolder(),
-				StateFile.Gate.OPEN, null, List.of(move -> {
+				null, List.of(move -> {
 					followed.add("settings");
 					return settings[0];
 				}, move -> followed.add("pictures")));

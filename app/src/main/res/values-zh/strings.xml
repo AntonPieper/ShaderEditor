@@ -301,7 +301,6 @@
 	<string name="successfully_imported">数据库已成功导入</string>
 
 	<!-- Navigation drawer -->
-	<string name="nav_shaders">Shaders</string>
 	<string name="nav_new">New</string>
 	<string name="nav_running">Running</string>
 	<string name="nav_all_files">All files</string>
@@ -328,7 +327,6 @@
 	<string name="nav_no_shaders">No shaders yet</string>
 	<string name="nav_no_shaders_text">A new shader is saved here.</string>
 	<string name="nav_untitled">Untitled</string>
-	<string name="nav_other_places">Other places</string>
 	<string name="nav_open_folder">Open folder</string>
 	<string name="nav_open">Open</string>
 	<string name="nav_open_folder_more">Open folder…</string>
@@ -397,7 +395,7 @@
 	<string name="nav_stopped">Stopped reading this folder</string>
 	<string name="nav_try_again">Try again</string>
 	<string name="nav_empty_folder">Nothing in this folder</string>
-	<string name="nav_library_empty">No shaders yet. A new shader is saved here, in ShaderEditor / Shaders.</string>
+	<string name="nav_library_empty">No shaders yet. A new shader is saved here, in ShaderEditor.</string>
 	<string name="no_file_open">No file open. Create a shader or pick an example.</string>
 	<string name="nav_cannot_read">This folder cannot be read</string>
 	<string name="nav_cannot_be_opened">Cannot be opened</string>
@@ -444,7 +442,7 @@
 	</plurals>
 	<string name="nav_remove_unread">It may have unsaved changes that cannot be read right now. They stay until you open it again.</string>
 	<plurals name="library_moved">
-		<item quantity="other">%d shaders are now files in ShaderEditor / Shaders</item>
+		<item quantity="other">%d shaders are now files in ShaderEditor</item>
 	</plurals>
 	<string name="library_moving">Moving shaders into files…</string>
 	<string name="library_not_moved">The shaders could not be moved into files: %s</string>
@@ -466,8 +464,6 @@
 	<string name="move_database">Move database shaders into files</string>
 	<string name="move_database_summary">At the next start. Off, they stay rows after the library\'s files</string>
 	<string name="library_not_moved_line">Not moved</string>
-	<string name="library_move_again">Move shaders again</string>
-	<string name="library_move_again_message">The library is put aside under another name, and every shader of the database is moved into a new one. Nothing is deleted.</string>
 	<plurals name="nav_delete_unsaved">
 		<item quantity="other">%1$d files have unsaved changes, which are deleted too: %2$s</item>
 	</plurals>

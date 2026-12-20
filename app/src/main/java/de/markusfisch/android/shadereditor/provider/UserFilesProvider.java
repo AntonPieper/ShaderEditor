@@ -25,6 +25,8 @@ import java.util.Map;
 
 import de.markusfisch.android.shadereditor.BuildConfig;
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.project.LibraryHome;
+import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.ProviderDocuments;
 
 /**
@@ -54,6 +56,10 @@ public class UserFilesProvider extends DocumentsProvider {
 			Document.COLUMN_LAST_MODIFIED,
 	};
 
+	// Where the library is in this process while LibraryHome could not move
+	// it, or null.
+	private static volatile File library;
+
 	private ProviderDocuments documents;
 
 	/**
@@ -65,8 +71,19 @@ public class UserFilesProvider extends DocumentsProvider {
 		return new File(context.getFilesDir(), "user-files");
 	}
 
+	/** Return the folder of the library: the user files themselves. */
+	@NonNull
+	public static File getLibraryDir(@NonNull Context context) {
+		File at = library;
+		return at != null ? at : getUserFilesDir(context);
+	}
+
+	// Before any activity, service or request of another app.
 	@Override
 	public boolean onCreate() {
+		Context context = context();
+		library = LibraryHome.settle(getUserFilesDir(context),
+				context.getFilesDir(), Projects.sessionsDir(context));
 		return true;
 	}
 
@@ -152,9 +169,7 @@ public class UserFilesProvider extends DocumentsProvider {
 			throws FileNotFoundException {
 		ProviderDocuments documents = documents();
 		String parentId = ProviderDocuments.parent(documentId);
-		// A folder that is refused keeps the grants of what is in it.
-		if (documents.file(documentId).isDirectory() &&
-				!ProviderDocuments.isFixed(documentId)) {
+		if (documents.file(documentId).isDirectory()) {
 			revokeChildren(documents, documentId);
 		}
 		documents.delete(documentId);
@@ -227,7 +242,7 @@ public class UserFilesProvider extends DocumentsProvider {
 		int flags = folder
 				? Document.FLAG_DIR_SUPPORTS_CREATE
 				: Document.FLAG_SUPPORTS_WRITE;
-		if (!ProviderDocuments.isFixed(id)) {
+		if (!root) {
 			flags |= Document.FLAG_SUPPORTS_DELETE |
 					Document.FLAG_SUPPORTS_RENAME;
 		}

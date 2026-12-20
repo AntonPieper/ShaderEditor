@@ -2,7 +2,6 @@ package de.markusfisch.android.shadereditor.project;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
@@ -17,8 +16,6 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -27,11 +24,6 @@ import java.util.stream.Collectors;
 
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
-import de.markusfisch.android.shadereditor.navigation.Finding;
-import de.markusfisch.android.shadereditor.navigation.Item;
-import de.markusfisch.android.shadereditor.navigation.Level;
-import de.markusfisch.android.shadereditor.navigation.Listing;
-import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.project.FileTexts.Callback;
 import de.markusfisch.android.shadereditor.project.ProjectSessions.Kind;
 import de.markusfisch.android.shadereditor.project.ProjectSessions.Locator;
@@ -39,13 +31,9 @@ import de.markusfisch.android.shadereditor.project.ProjectStore.Change;
 import de.markusfisch.android.shadereditor.project.ProjectStore.Done;
 import de.markusfisch.android.shadereditor.project.ProjectStore.Refusal;
 import de.markusfisch.android.shadereditor.project.ProjectStore.Refused;
-import de.markusfisch.android.shadereditor.project.Projects.Home;
-import de.markusfisch.android.shadereditor.project.Projects.Shown;
-import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 
-// A folder of the app's own files that overlaps the library's: picked
-// anywhere it opens in the library, and opened as a project before it
-// changes no name at or under the library's folder.
+// A folder that overlaps the library's, opened as a project of its own by
+// an earlier build, changes no name at or under the library's folder.
 public class LibraryGuardTest {
 	private static final Object NOTHING = new Object();
 
@@ -59,103 +47,11 @@ public class LibraryGuardTest {
 	@Before
 	public void setUp() throws IOException {
 		userFiles = new File(temp.newFolder("files"), "user-files");
-		library = new File(userFiles, Library.FOLDER);
+		library = new File(userFiles, "Shaders");
 		put("Shaders/a.frag", "a");
 		put("Shaders/Aurora/main.frag", "aurora");
 		put("Shaders before redo/old.frag", "old");
 		put("notes.txt", "notes");
-	}
-
-	// Rule 1: what the picker gives for a folder of the app's own files.
-	@Test
-	public void aFolderOfTheLibraryOpensInTheLibrary() {
-		assertEquals("Aurora", Projects.partOf(
-				SafProjects.locateOwn(userFiles, "root/Shaders/Aurora"),
-				library));
-		assertEquals("", Projects.partOf(
-				SafProjects.locateOwn(userFiles, "root/Shaders"), library));
-		// The root, and a folder whose name only starts like the library's,
-		// are not in it.
-		assertNull(Projects.partOf(
-				SafProjects.locateOwn(userFiles, "root"), library));
-		assertNull(Projects.partOf(SafProjects.locateOwn(userFiles,
-				"root/Shaders before redo"), library));
-		assertNull(Projects.partOf(new Locator(Kind.TREE,
-				"content://com.android.externalstorage.documents/tree/" +
-						"primary%3AShaders"), library));
-	}
-
-	// One file, one project: the rest of the app's own storage, and a file of
-	// it, has one place too; what is elsewhere has none here.
-	@Test
-	public void whatIsInTheStorageHasOnePlaceThere() {
-		assertEquals("", Projects.partOf(
-				SafProjects.locateOwn(userFiles, "root"), userFiles));
-		assertEquals("Shaders before redo", Projects.partOf(
-				SafProjects.locateOwn(userFiles, "root/Shaders before redo"),
-				userFiles));
-		assertEquals("notes.txt", Projects.partOf(
-				SafProjects.locateOwn(userFiles, "root/notes.txt"),
-				userFiles));
-		assertEquals("Aurora/main.frag", Projects.partOf(
-				SafProjects.locateOwn(userFiles,
-						"root/Shaders/Aurora/main.frag"), library));
-		assertNull(Projects.partOf(new Locator(Kind.DOCUMENT,
-				"content://com.android.externalstorage.documents/document/" +
-						"primary%3Anotes.txt"), userFiles));
-		assertNull(Projects.partOf(null, userFiles));
-	}
-
-	// What is picked opens where it has its home: the library is asked first,
-	// as its folder is in the storage too.
-	@Test
-	public void whatIsPickedOpensWhereItIs() {
-		assertEquals(new Home(true, "Aurora"), home("root/Shaders/Aurora"));
-		assertEquals(new Home(true, "a.frag"), home("root/Shaders/a.frag"));
-		assertEquals(new Home(true, ""), home("root/Shaders"));
-		assertEquals(new Home(false, "notes.txt"), home("root/notes.txt"));
-		assertEquals(new Home(false, ""), home("root"));
-		Locator away = new Locator(Kind.TREE, "content://away/tree/a");
-		assertNull(Projects.home(sessions(), away, away, userFiles, library));
-	}
-
-	// An old project removed from the list with its unsaved text opens again
-	// when it is picked again, as the question before the removal says;
-	// without text it is of the storage.
-	@Test
-	public void anOldProjectWithTextOpensAgainWhenItIsPicked()
-			throws IOException {
-		ProjectSessions sessions = sessions();
-		Locator folder = SafProjects.locateOwn(userFiles,
-				"root/Shaders before redo");
-		Locator file = new Locator(Kind.DOCUMENT, "content://" +
-				UserFilesProvider.AUTHORITY + "/document/root%2Fnotes.txt");
-		Locator picked = SafProjects.locateOwn(userFiles, "root/notes.txt");
-		for (Locator old : List.of(folder, file)) {
-			Locator now = old == file ? picked : old;
-			String id = remembered(sessions, old);
-			keep(sessions, id, "old.frag", "mine");
-			assertTrue(sessions.remove(id));
-			assertNull(sessions.recent(id));
-
-			assertNull(Projects.home(sessions, now, old, userFiles, library));
-			Journal journal = sessions.journal(id).own();
-			assertTrue(journal.remove(path("old.frag")));
-			journal.release();
-			assertNotNull(Projects.home(sessions, now, old, userFiles,
-					library));
-
-			// It may hold text while it cannot be read.
-			File drafts = new File(sessions.folder(id), "drafts");
-			assertTrue(drafts.delete() || !drafts.exists());
-			Files.write(drafts.toPath(), bytes("not a folder"));
-			assertNull(Projects.home(sessions, now, old, userFiles, library));
-		}
-		// The storage's own project is where its root opens.
-		Locator root = SafProjects.locateOwn(userFiles, "root");
-		keep(sessions, sessions.open(root), "notes.txt", "mine");
-		assertEquals(new Home(false, ""), Projects.home(sessions, root, root,
-				userFiles, library));
 	}
 
 	// The root lists the library's folder, as its name is taken, and nothing
@@ -283,136 +179,6 @@ public class LibraryGuardTest {
 				instanceof OpenProject.Saved);
 		assertEquals("mine", text("Shaders/a.frag"));
 		assertEquals("my notes", text("notes.txt"));
-	}
-
-	// Projects over the app's own storage from before: one without unsaved
-	// text is listed no more, one with it stays; nothing of either goes.
-	@Test
-	public void anOldProjectIsAPlaceOnlyWhileItHasUnsavedText()
-			throws IOException {
-		Locator storage = Projects.directory(userFiles);
-		Locator own = Projects.directory(library);
-		String document = "content://" + UserFilesProvider.AUTHORITY +
-				"/document/root%2Fnotes.txt";
-		String away = "content://com.android.externalstorage.documents/tree/a";
-		ProjectSessions sessions = sessions();
-		String clean = remembered(sessions, Projects.directory(
-				new File(library, "Aurora")));
-		String kept = remembered(sessions, Projects.directory(
-				new File(userFiles, "Shaders before redo")));
-		String folder = remembered(sessions, new Locator(Kind.TREE, away));
-		String file = remembered(sessions, new Locator(Kind.DOCUMENT,
-				away + ".frag"));
-		remembered(sessions, storage);
-		remembered(sessions, own);
-		remembered(sessions, new Locator(Kind.DOCUMENT, document));
-		remembered(sessions, new Locator(Kind.EXAMPLES, "examples"));
-		remembered(sessions, new Locator(Kind.DATABASE, "database"));
-		keep(sessions, kept, "old.frag", "mine");
-
-		assertEquals(Set.of(kept, folder, file),
-				places(sessions, storage, own));
-
-		// With unsaved text the clean one is back, and saved it is gone again;
-		// what it keeps besides is not touched.
-		keep(sessions, clean, "main.frag", "mine");
-		assertTrue(sessions.histories(clean).write(path("main.frag"), "h",
-				history()));
-		assertTrue(places(sessions, storage, own).contains(clean));
-		Journal journal = sessions.journal(clean).own();
-		assertTrue(journal.remove(path("main.frag")));
-		journal.release();
-		assertFalse(places(sessions, storage, own).contains(clean));
-		assertTrue(sessions.histories(clean).has(path("main.frag")));
-		assertEquals(Set.of(path("old.frag")), sessions.unsaved(kept));
-	}
-
-	// A journal that cannot be read may hold text: it counts as some.
-	@Test
-	public void anOldProjectWhoseJournalCannotBeReadStays()
-			throws IOException {
-		ProjectSessions sessions = sessions();
-		String old = remembered(sessions, Projects.directory(
-				new File(library, "Aurora")));
-		assertEquals(Set.of(), places(sessions, Projects.directory(userFiles),
-				Projects.directory(library)));
-		File drafts = new File(sessions.folder(old), "drafts");
-		assertTrue(drafts.delete() || !drafts.exists());
-		Files.write(drafts.toPath(), bytes("not a folder"));
-
-		assertEquals(Set.of(old), places(sessions,
-				Projects.directory(userFiles), Projects.directory(library)));
-	}
-
-	// The start shows no file through an old project but one with text.
-	@Test
-	public void theStartShowsNothingThroughAnOldProject() throws IOException {
-		Locator storage = Projects.directory(userFiles);
-		Locator own = Projects.directory(library);
-		ProjectSessions sessions = sessions();
-		String old = remembered(sessions, Projects.directory(
-				new File(library, "Aurora")));
-
-		assertNull(Projects.lastShown(sessions, storage, own));
-		assertTrue(sessions.setLast(old));
-		assertTrue(sessions.setShown(old, path("main.frag")));
-		assertNull(Projects.lastShown(sessions, storage, own));
-		keep(sessions, old, "main.frag", "mine");
-		assertEquals(new Shown(old, path("main.frag"), false),
-				Projects.lastShown(sessions, storage, own));
-	}
-
-	// The start shows a file of the library in the library, also one the old
-	// project of the root showed, unless that has unsaved text for it.
-	@Test
-	public void theStartShowsAFileOfTheLibraryInTheLibrary()
-			throws IOException {
-		Locator storage = Projects.directory(userFiles);
-		Locator own = Projects.directory(library);
-		ProjectSessions sessions = sessions();
-		String root = remembered(sessions, storage);
-		String shaders = remembered(sessions, own);
-		assertTrue(sessions.setLast(root));
-
-		assertTrue(sessions.setShown(root, path("notes.txt")));
-		assertEquals(new Shown(root, path("notes.txt"), false),
-				Projects.lastShown(sessions, storage, own));
-		assertTrue(sessions.setShown(root, path("Shaders/Aurora/main.frag")));
-		assertEquals(new Shown(shaders, path("Aurora/main.frag"), false),
-				Projects.lastShown(sessions, storage, own));
-		keep(sessions, root, "Shaders/Aurora/main.frag", "mine");
-		assertEquals(new Shown(root, path("Shaders/Aurora/main.frag"), false),
-				Projects.lastShown(sessions, storage, own));
-
-		// A single file opened from elsewhere is told as one.
-		String file = remembered(sessions, new Locator(Kind.DOCUMENT,
-				"content://away/document/a"));
-		assertTrue(sessions.setLast(file));
-		assertTrue(sessions.setShown(file, path("Shaders/a.frag")));
-		assertEquals(new Shown(file, path("Shaders/a.frag"), true),
-				Projects.lastShown(sessions, storage, own));
-	}
-
-	// A folder of the library reached through the storage's project, whose
-	// level is found by what would be in it, is the library's.
-	@Test
-	public void aFolderOfTheLibraryIsShownInTheLibrary() {
-		assertEquals(Level.root("library"), shownAt("Shaders", "library"));
-		assertEquals(Level.root("library").enter("Aurora").enter("lib"),
-				shownAt("Shaders/Aurora/lib", "library"));
-		for (String own : List.of("Shaders before redo", "drafts/Shaders")) {
-			assertEquals(Level.folder("storage", own),
-					shownAt(own, "library"));
-		}
-		// Of any other project, or while the library is not known.
-		assertEquals(Level.folder("storage", "Shaders"),
-				shownAt("Shaders", null));
-	}
-
-	private static Level shownAt(String folder, String library) {
-		Shown at = Projects.shown("storage", path(folder + "/-"), false,
-				library);
-		return Item.Place.file(at.id(), at.path().toString()).level();
 	}
 
 	@Test
@@ -550,66 +316,6 @@ public class LibraryGuardTest {
 		assertEquals("mine", text("Shaders/Aurora/main.frag"));
 	}
 
-	// Go to file at the top: below it are the storage, the library in place
-	// of its folder, and the examples. What is in Shaders is the library's.
-	@Test
-	public void aFileOfTheLibraryIsFoundOnceFromTheTop() throws IOException {
-		put("Aurora/main.frag", "the storage's");
-		put("../examples/Aurora/main.frag", "an example");
-		Row shaders = place("Shaders", "Shaders", "library0");
-		Row examples = place("\0examples", "Examples", "examples");
-		Finding finding = new Finding(new Finding.Words("", "", "", ""),
-				List.of(shaders, examples));
-		finding.add(shaders);
-		finding.add(examples);
-		walk(finding, userFiles, "storage0", "", "");
-		walk(finding, library, "library0", "Shaders/", "Shaders/");
-		walk(finding, new File(userFiles, "../examples"), "examples",
-				"\0examples/", "Examples/");
-
-		List<String> found = new ArrayList<>();
-		List<Item.Place> places = new ArrayList<>();
-		for (Listing.Section section : finding.find("a", 99).sections()) {
-			for (Row row : section.rows()) {
-				found.add(row.detail() != null ? row.detail() : row.name());
-				if (row.name().endsWith("main.frag")) {
-					places.add(Item.Place.of(Level.root("storage0"), row.key(),
-							List.of(shaders, examples)));
-				}
-			}
-		}
-		Collections.sort(found);
-		assertEquals(List.of("Aurora", "Aurora/main.frag", "Examples",
-				"Examples/Aurora", "Examples/Aurora/main.frag", "Shaders",
-				"Shaders before redo", "Shaders before redo/old.frag",
-				"Shaders/Aurora", "Shaders/Aurora/main.frag",
-				"Shaders/a.frag"), found);
-		assertEquals(List.of(Item.Place.file("storage0", "Aurora/main.frag"),
-				Item.Place.file("examples", "Aurora/main.frag"),
-				Item.Place.file("library0", "Aurora/main.frag")), places);
-	}
-
-	private static Row place(String key, String name, String session) {
-		return new Row(key, Row.Kind.FOLDER, null, name, null, 0,
-				Level.root(session), Set.of(), Set.of());
-	}
-
-	private void walk(Finding finding, File folder, String session,
-			String key, String path) throws IOException {
-		Finding.Root root = new Finding.Root(session, null, key, path,
-				Set.of(), Set.of(), Set.of(), null, item -> null);
-		open(folder).walk(null, listed -> {
-			assertNull(listed.problem());
-			finding.add(root, listed.items());
-			return true;
-		});
-	}
-
-	private Home home(String id) {
-		Locator picked = SafProjects.locateOwn(userFiles, id);
-		return Projects.home(sessions(), picked, picked, userFiles, library);
-	}
-
 	private ProjectStore guarded(File root) {
 		return LibraryGuard.of(new DirectoryProjectFiles(root), root, library);
 	}
@@ -626,32 +332,12 @@ public class LibraryGuardTest {
 		return new ProjectSessions(new File(temp.getRoot(), "sessions"));
 	}
 
-	private static String remembered(ProjectSessions sessions,
-			Locator locator) {
-		String id = sessions.open(locator);
-		assertTrue(sessions.remember(id, "name", "place", 1));
-		return id;
-	}
-
 	private static void keep(ProjectSessions sessions, String id, String path,
 			String text) {
 		Journal journal = sessions.journal(id).own();
 		assertTrue(journal.snapshot(new Journal.Header(path(path), "r0",
 				false, null), 0, Text.of(text)));
 		journal.release();
-	}
-
-	private static Document.History history() {
-		Document document = new Document(Text.of("a"));
-		document.replace(0, 1, Text.of("b"));
-		return document.history();
-	}
-
-	private static Set<String> places(ProjectSessions sessions,
-			Locator storage, Locator library) {
-		return Projects.places(sessions.recent(), storage, library).stream()
-				.map(ProjectSessions.Recent::id)
-				.collect(Collectors.toSet());
 	}
 
 	private static Set<String> names(ProjectStore files, String folder) {

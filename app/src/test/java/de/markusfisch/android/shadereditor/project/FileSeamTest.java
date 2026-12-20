@@ -73,8 +73,7 @@ public class FileSeamTest {
 			"Disk$1", "the seam itself: the files of the device",
 			"DirectoryProjectFiles", "the user's files in a folder of the" +
 					" app's storage, changed as the user asks",
-			"Library", "the library folder and the folder a redo of the" +
-					" move puts aside",
+			"Library", "the library folder",
 			"LibraryImport", "files the user imports into the library",
 			"WallpaperSnapshots", "the copy of a shader the wallpaper runs",
 			"StateFile", "settings and pictures beside the user's files," +

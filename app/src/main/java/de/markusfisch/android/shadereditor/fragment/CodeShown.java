@@ -35,6 +35,11 @@ public final class CodeShown {
 		return (!hidden || page) && !covered && !aside;
 	}
 
+	/** Whether the picture lies open: no code, page or cover is over it. */
+	public boolean bare() {
+		return !shown() && !covered;
+	}
+
 	public boolean hidden() {
 		return hidden;
 	}

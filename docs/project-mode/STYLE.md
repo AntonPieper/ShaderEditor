@@ -371,7 +371,7 @@ Shape, as recommended in S6 and open until it is decided: **anything up to 56 dp
 
 One family: **Material Symbols, Outlined, weight 400, grade 0, 24 dp optical size, not filled**, as vector drawables named `ic_<symbol name>` with `android:tint="?attr/colorControlNormal"`. The existing 24 already are. One deliberate exception: the running mark is a filled triangle, because filled means "happening now".
 
-Replace: `ic_delete_forever` → `ic_delete` (an ordinary delete) · `ic_quick_reference_all` → `ic_book_2` (Examples) · `ic_forum` → `ic_help` (FAQ) · `ic_file_copy` → `ic_content_copy`. Add for the drawer and sheets, from the same family: `folder`, `folder_open`, `draft` (a file), `image`, `grid_view` (the library), `lock`, `chevron_right`, `arrow_upward`, `edit`, `check`, `sync_problem`, `arrow_drop_down`. The navigation mock-ups and the first implementation use filled pencil, bin and book: those are the wrong family.
+Replace: `ic_delete_forever` → `ic_delete` (an ordinary delete) · `ic_quick_reference_all` → `ic_book_2` (Examples) · `ic_forum` → `ic_help` (FAQ) · `ic_file_copy` → `ic_content_copy`. Add for the drawer and sheets, from the same family: `folder`, `folder_open`, `draft` (a file), `image`, `lock`, `chevron_right`, `arrow_upward`, `edit`, `check`, `sync_problem`, `arrow_drop_down`. The navigation mock-ups and the first implementation use filled pencil, bin and book: those are the wrong family.
 
 An icon alone is a button only in a toolbar and with a `contentDescription`. Anywhere else an action has a word: the floating buttons become labelled ("Insert", "Save", "Crop").
 
@@ -483,7 +483,7 @@ Binding for the new editor view (EDITOR 4.4); the old widget gets the palette an
 | 6 | Section headings 13 sp | `TitleSmall`, 14 sp, in the accent |
 | 7 | Header 60 dp under the toolbar, 17 sp with the last path part bold; 44 dp buttons, 22 dp icons | Header in the toolbar's place and of its height (S8); `TitleMedium`, `BodySmall`; 48 dp buttons, 24 dp icons |
 | 8 | Bottom bar: tonal "New", a pill | The filled accent button, 8 dp corners: it is the screen's one main action |
-| 9 | Icons: classic filled pencil, bin, book, lock | Material Symbols outlined: `edit`, `delete`, `book_2`, `lock`, `draft`, `grid_view` |
+| 9 | Icons: classic filled pencil, bin, book, lock | Material Symbols outlined: `edit`, `delete`, `book_2`, `lock`, `draft` |
 | 10 | Marks in `#9DA1AD`; error `#FFB4AB`, warning `#FFD27A` | `colorOnSurfaceVariant`; `se_error`, `se_warning` |
 | 11 | Toolbar chip 13 sp on 10 % white; title 18 sp regular; bar 53 % of `#222` | `LabelLarge` (14 sp) on 14 % white, 36 dp; `TitleMedium`; `se_level_bar` |
 | 12 | Row menu: bold 14.5 sp labels, Delete like the rest | `BodyLarge`; Delete set apart and in `colorError` |
@@ -576,7 +576,7 @@ Why 1: it is the only one of the three that removes the mixture without creating
 
 ![edges](../show/style/sheet-drawer-edges.png)
 
-The owner found it wrong that the solid drawer stops abruptly under the toolbar and above the navigation bar. It does because the drawer layout is a child *under* the toolbar in `activity_main.xml`, and the strip over the gesture bar is a separate translucent view. (`TouchThruDrawerLayout` is not the reason: that class only lets touches through to the shader while the code is hidden, wherever the drawer is, and stays as it is.)
+The owner found it wrong that the solid drawer stops abruptly under the toolbar and above the navigation bar. It does because the drawer layout is a child *under* the toolbar in `activity_main.xml`, and the strip over the gesture bar is a separate translucent view. (`TouchThruDrawerLayout` is not the reason: that class only lets touches through to the shader where its picture lies open, wherever the drawer is, and stays as it is.)
 
 - **a (recommended). A standard full-height modal drawer.** The panel runs from the top edge to the bottom edge, behind the status bar and the navigation bar, with its own insets; its header sits in the toolbar's place and has the toolbar's height, so the list starts where the code starts; the scrim covers everything beside it, the rest of the toolbar included.
   - *The toolbar while open:* its title and menu button are covered. What is edited is the selected row, what runs has the running mark, and both are in view because the drawer opens on the folder of the edited file (NAVIGATION 6.3). Closing is by tapping beside it, swiping it away, or Back, which are the three ways NAVIGATION lists; the menu button was never one of them on paper, though the first build's toggle arrow is.

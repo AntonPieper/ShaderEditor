@@ -27,7 +27,6 @@ public final class PictureStore implements FileTexts.Kept {
 
 	private final File folder;
 	private final File following;
-	private final StateFile.Gate gate;
 	private final Entry entry;
 	private final List<Follower> followers;
 	// The moves that could not even be noted, by the note they wait
@@ -41,16 +40,14 @@ public final class PictureStore implements FileTexts.Kept {
 
 	/**
 	 * @param folder    the store's own folder, its notes in "following"
-	 * @param gate      whether anything may be written now
 	 * @param entry     what is checked before anything is written, or
 	 *                  null for following the noted moves
 	 * @param followers what follows the moves, each move in this order
 	 */
-	PictureStore(File folder, StateFile.Gate gate, Entry entry,
+	PictureStore(File folder, Entry entry,
 			List<Follower> followers) {
 		this.folder = folder;
 		this.following = new File(folder, "following");
-		this.gate = gate;
 		this.entry = entry;
 		this.followers = followers;
 		synchronized (UNNOTED) {
@@ -66,10 +63,6 @@ public final class PictureStore implements FileTexts.Kept {
 
 	File folder() {
 		return folder;
-	}
-
-	StateFile.Gate gate() {
-		return gate;
 	}
 
 	/** Return why nothing may be written now, or null. */
@@ -150,7 +143,7 @@ public final class PictureStore implements FileTexts.Kept {
 	/** The noted moves, which what is kept is answered under. */
 	Following following() {
 		synchronized (unnoted) {
-			return new Following(following, gate, new ArrayList<>(unnoted));
+			return new Following(following, new ArrayList<>(unnoted));
 		}
 	}
 }

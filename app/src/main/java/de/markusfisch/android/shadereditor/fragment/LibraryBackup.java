@@ -420,12 +420,12 @@ public final class LibraryBackup {
 	private static void exportLibrary(@NonNull Projects projects,
 			@NonNull DataSource database, @NonNull String app,
 			@NonNull Output output, @NonNull Callback<Exported> done) {
-		projects.onLibrary((library, relocation) -> {
+		projects.onLibrary(library -> {
 			Library.Exported written = null;
 			try (OutputStream out = output.open()) {
 				written = out != null
 						? library.export(app, System.currentTimeMillis(),
-								out, relocation)
+								out)
 						: new Library.Exported(0, 0,
 								"the file cannot be opened");
 			} catch (IOException e) {
@@ -461,12 +461,11 @@ public final class LibraryBackup {
 	private static void importLibrary(@NonNull Projects projects,
 			@NonNull File cache, @NonNull Input input,
 			@NonNull Callback<Library.Imported> done) {
-		projects.onLibrary((library, relocation) -> {
+		projects.onLibrary(library -> {
 			Library.Imported taken = null;
 			try (InputStream in = input.open()) {
 				taken = in != null
-						? library.take(in, new File(cache, "library-import"),
-								relocation)
+						? library.take(in, new File(cache, "library-import"))
 						: Library.Imported.refused(
 								"the file cannot be opened");
 			} catch (IOException e) {
