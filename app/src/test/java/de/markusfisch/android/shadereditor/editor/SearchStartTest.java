@@ -7,15 +7,15 @@ import org.junit.Test;
 // What Find shows for a query, as FindBar asks for it: from where the search
 // began, which typing does not move.
 public class SearchStartTest {
-	// What a key reads of the text, as FindBar does.
-	private static final int MAIN_LINES = 200;
 	private static final Search.Cancel GO_ON = () -> false;
 
-	// smo near the top; the rest of smoothstep beyond the lines a key reads.
+	private static final String WORD = "smoothstep";
+	// So that the lines before smoothstep are more than a key reads.
+	private static final String FILLER = " ".repeat(40);
+	// smo near the top; the rest of smoothstep beyond what a key reads.
 	private static final String CODE = lines(0, 5) + "smo\n" +
 			lines(6, 600) + "x = smoothstep(a, b, t);\n" + lines(601, 700) +
 			"end";
-	private static final String WORD = "smoothstep";
 
 	@Test
 	public void shorteningAQueryGoesBackToItsFirstMatchFromWhereItBegan() {
@@ -36,14 +36,14 @@ public class SearchStartTest {
 	public void theWayBackReadsNoMoreThanAKeyDoes() {
 		Find find = new Find(CODE, 0);
 		find.type(WORD);
-		// Not found within the lines a key reads, but by the count.
+		// Not found within what a key reads, but by the count.
 		assertEquals(CODE.indexOf(WORD), find.selection());
 		assertEquals(Search.UNKNOWN, Search.next(Text.of(CODE),
-				new Search.Query(WORD, false, false), 0, MAIN_LINES));
+				new Search.Query(WORD, false, false), 0, main()));
 		// The way back is a search of a key's size, from where it began.
 		assertEquals(CODE.indexOf("smo"), Search.next(Text.of(CODE),
 				new Search.Query("smo", false, false), find.origin.at(),
-				MAIN_LINES));
+				main()));
 	}
 
 	@Test
@@ -144,6 +144,14 @@ public class SearchStartTest {
 		assertEquals(CODE.indexOf("smo"), find.selection());
 	}
 
+	private static Search.Budget main() {
+		return new Search.Budget(Search.MAIN_CHARS);
+	}
+
+	private static Search.Budget unlimited() {
+		return new Search.Budget(Long.MAX_VALUE);
+	}
+
 	// The match a query shows, typed as the first.
 	private static int fresh(String query) {
 		return fresh(query, false, false);
@@ -161,7 +169,7 @@ public class SearchStartTest {
 	private static String lines(int from, int to) {
 		StringBuilder sb = new StringBuilder();
 		for (int i = from; i < to; ++i) {
-			sb.append("// ").append(i % 7).append('\n');
+			sb.append("// ").append(i % 7).append(FILLER).append('\n');
 		}
 		return sb.toString();
 	}
@@ -201,7 +209,7 @@ public class SearchStartTest {
 		void type(String text) {
 			query = new Search.Query(text, matchCase, wholeWord);
 			int at = Search.next(document.text(), query, origin.at(),
-					MAIN_LINES);
+					main());
 			if (at == Search.UNKNOWN) {
 				Search.Matches matches = Search.all(document.text(), query,
 						GO_ON);
@@ -218,7 +226,7 @@ public class SearchStartTest {
 
 		int next() {
 			int at = Search.next(document.text(), query,
-					document.selection().end(), Integer.MAX_VALUE);
+					document.selection().end(), unlimited());
 			select(at);
 			origin.begin(at);
 			return at;
@@ -226,7 +234,7 @@ public class SearchStartTest {
 
 		int previous() {
 			int at = Search.previous(document.text(), query,
-					document.selection().start());
+					document.selection().start(), unlimited());
 			select(at);
 			origin.begin(at);
 			return at;

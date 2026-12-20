@@ -71,9 +71,6 @@ public class FindBar extends LinearLayout {
 	private static final String TYPING_REPLACEMENT = "find_typing_replacement";
 	private static final String REPLACEMENT_START = "find_replacement_start";
 	private static final String REPLACEMENT_END = "find_replacement_end";
-	// The lines the main thread reads per keystroke for the match to
-	// show at once: about a few screens. Further on, the count finds it.
-	private static final int MAIN_LINES = 200;
 	// The longest selection Find starts with.
 	private static final int MAX_SELECTED = 200;
 	private static final long FADE_IN = 100;
@@ -120,6 +117,10 @@ public class FindBar extends LinearLayout {
 	private int revision;
 	// Counts the counts started; a result of an older one is dropped.
 	private int counts;
+	// Likewise for the searches for a match the main thread did not reach.
+	private int behind;
+	// What the main thread reads for a key: Search.MAIN_CHARS.
+	private final Search.Budget main = new Search.Budget(0);
 	private boolean matchCase;
 	private boolean wholeWord;
 	@Nullable
@@ -333,6 +334,7 @@ public class FindBar extends LinearLayout {
 	protected void onDetachedFromWindow() {
 		// A file's document outlives this screen.
 		++counts;
+		++behind;
 		listen(null);
 		super.onDetachedFromWindow();
 	}
@@ -407,6 +409,7 @@ public class FindBar extends LinearLayout {
 			return;
 		}
 		++counts;
+		++behind;
 		boolean typing = (field.hasFocus() || replacement.hasFocus()) &&
 				SoftKeyboard.isOpen(this);
 		set(State.CLOSED);
@@ -418,7 +421,7 @@ public class FindBar extends LinearLayout {
 		code = null;
 		if (shown != null) {
 			shown.setOnDocumentShown(null);
-			shown.setFound(Search.Query.NONE);
+			shown.setFound(Search.Query.NONE, null);
 			if (typing) {
 				SoftKeyboard.show(getContext(), shown);
 			} else {
@@ -437,7 +440,8 @@ public class FindBar extends LinearLayout {
 
 	private void render() {
 		if (code != null) {
-			code.setFound(state.open() ? state.query() : Search.Query.NONE);
+			code.setFound(state.open() ? state.query() : Search.Query.NONE,
+					state.matches());
 		}
 		Search.Matches matches = state.matches();
 		boolean none = state.query().isEmpty() ||
@@ -524,14 +528,21 @@ public class FindBar extends LinearLayout {
 				wholeWord);
 	}
 
+	private Search.Budget budget() {
+		main.reset(Search.MAIN_CHARS);
+		return main;
+	}
+
 	// The query changed: the match from origin on is shown at once when
-	// it is near, and the count goes on in the background.
+	// it is within the main thread's reach, and the count goes on in the
+	// background.
 	private void search() {
 		if (!state.open() || document == null) {
 			return;
 		}
+		++behind;
 		Search.Query query = query();
-		int at = Search.next(document.text(), query, origin.at(), MAIN_LINES);
+		int at = Search.next(document.text(), query, origin.at(), budget());
 		if (at >= 0) {
 			select(at, query);
 		}
@@ -567,6 +578,8 @@ public class FindBar extends LinearLayout {
 			current = following(matches, origin.at());
 			if (current >= 0) {
 				select(current, matches.query());
+			} else if (current == Search.UNKNOWN) {
+				findBehind(true, origin.at(), matches.query(), false);
 			}
 		}
 		boolean none = matches.count() == 0 && matched;
@@ -586,33 +599,42 @@ public class FindBar extends LinearLayout {
 		if (document == null || state.query().isEmpty()) {
 			return;
 		}
+		++behind;
 		Document.Selection selection = document.selection();
+		int from = forward ? selection.end() : selection.start();
 		Search.Query query = state.query();
 		Search.Matches matches = state.matches();
 		Text text = document.text();
 		int at;
 		if (matches == null || matches.text() != text) {
 			at = forward
-					? Search.next(text, query, selection.end(),
-					Integer.MAX_VALUE)
-					: Search.previous(text, query, selection.start());
+					? Search.next(text, query, from, budget())
+					: Search.previous(text, query, from, budget());
 		} else if (forward) {
-			at = following(matches, selection.end());
+			at = following(matches, from);
 		} else {
-			int i = matches.after(selection.start()) - 1;
+			int i = matches.after(from) - 1;
 			at = i >= 0 && !(i == matches.count() - 1 && matches.more())
 					? matches.start(i)
-					: matches.more() || matches.count() == 0
-					? Search.previous(text, query, selection.start())
+					: matches.more()
+					? Search.previous(text, query, from, budget())
+					: matches.count() == 0
+					? -1
 					: matches.start(matches.count() - 1);
 		}
-		if (at < 0) {
-			return;
+		if (at == Search.UNKNOWN) {
+			findBehind(forward, from, query, true);
+		} else if (at >= 0) {
+			stepped(at, query);
 		}
+	}
+
+	private void stepped(int at, @NonNull Search.Query query) {
 		select(at, query);
 		origin.begin(at);
 		set(state.with(state.matches(), at));
-		sayStep = matches == null || matches.text() != text;
+		Search.Matches counted = state.matches();
+		sayStep = counted == null || counted.text() != document.text();
 		String spoken = sayStep ? null : spoken();
 		if (spoken != null) {
 			announceForAccessibility(spoken);
@@ -667,16 +689,53 @@ public class FindBar extends LinearLayout {
 		code.showFound();
 	}
 
-	// Returns the first match at or after offset, round the end.
+	// Returns the first match at or after offset, round the end; UNKNOWN
+	// when only a search further than the main thread reads finds it.
 	private int following(@NonNull Search.Matches matches, int offset) {
 		int i = matches.after(offset);
 		if (i < matches.count()) {
 			return matches.start(i);
 		} else if (matches.more()) {
 			return Search.next(matches.text(), matches.query(), offset,
-					Integer.MAX_VALUE);
+					budget());
 		}
 		return matches.count() > 0 ? matches.start(0) : -1;
+	}
+
+	// Searches off the main thread for the match after or before from, which
+	// the main thread did not reach, and shows it when it is still wanted:
+	// stepped by Next or Previous, else for the query typed.
+	private void findBehind(boolean forward, int from,
+			@NonNull Search.Query query, boolean stepped) {
+		if (document == null) {
+			return;
+		}
+		int searched = ++behind;
+		Text text = document.text();
+		thread.execute(() -> {
+			Search.Budget all = new Search.Budget(Long.MAX_VALUE);
+			int at = forward
+					? Search.next(text, query, from, all)
+					: Search.previous(text, query, from, all);
+			handler.post(() -> {
+				if (searched != behind || document == null ||
+						document.text() != text || at < 0) {
+					return;
+				}
+				Document.Selection selection = document.selection();
+				if (stepped
+						? (forward ? selection.end() : selection.start()) ==
+						from
+						: state.current() == Search.UNKNOWN) {
+					if (stepped) {
+						stepped(at, query);
+					} else {
+						select(at, query);
+						set(state.with(state.matches(), at));
+					}
+				}
+			});
+		});
 	}
 
 	private void select(int at, @NonNull Search.Query query) {

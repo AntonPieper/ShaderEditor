@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.editor;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -77,6 +78,14 @@ public abstract class Text {
 	public final int lineOf(int offset) {
 		checkIndex(offset, length);
 		return indexAt(offset);
+	}
+
+	// The lines from line n on, in order, forwards or backwards. Each step
+	// goes to the next line along the leaves, instead of asking the root for
+	// it, so thousands of short lines cost one step each.
+	public final Cursor cursor(int n) {
+		checkIndex(n, lines - 1);
+		return new Cursor(this, n);
 	}
 
 	public final Text replace(int from, int to, Text text) {
@@ -249,6 +258,116 @@ public abstract class Text {
 				}
 			}
 			pos = end + 1;
+		}
+	}
+
+	public static final class Cursor {
+		// From the root to the leaf, which is nodes[depth].
+		private Text[] nodes = new Text[8];
+		// In a node, the child on the way; in the leaf, the line.
+		private int[] at = new int[8];
+		private int depth;
+		private int start;
+
+		private Cursor(Text root, int n) {
+			Text node = root;
+			for (int d = 0; ; ++d) {
+				grow(d);
+				nodes[d] = node;
+				if (node instanceof Leaf) {
+					String[] leaf = ((Leaf) node).text;
+					at[d] = n;
+					for (int i = 0; i < n; ++i) {
+						start += leaf[i].length() + 1;
+					}
+					depth = d;
+					return;
+				}
+				Text[] children = ((Node) node).children;
+				int i = 0;
+				for (; n >= children[i].lines; ++i) {
+					n -= children[i].lines;
+					start += children[i].length + 1;
+				}
+				at[d] = i;
+				node = children[i];
+			}
+		}
+
+		// Without its line break.
+		public String line() {
+			return ((Leaf) nodes[depth]).text[at[depth]];
+		}
+
+		// The offset of the line's first character.
+		public int start() {
+			return start;
+		}
+
+		// Whether there was a next line.
+		public boolean next() {
+			String[] leaf = ((Leaf) nodes[depth]).text;
+			int following = start + leaf[at[depth]].length() + 1;
+			if (at[depth] + 1 < leaf.length) {
+				++at[depth];
+			} else {
+				int d = depth - 1;
+				while (d >= 0 &&
+						at[d] + 1 >= ((Node) nodes[d]).children.length) {
+					--d;
+				}
+				if (d < 0) {
+					return false;
+				}
+				++at[d];
+				descend(d, true);
+			}
+			start = following;
+			return true;
+		}
+
+		// Whether there was a line before.
+		public boolean previous() {
+			if (at[depth] > 0) {
+				--at[depth];
+			} else {
+				int d = depth - 1;
+				while (d >= 0 && at[d] == 0) {
+					--d;
+				}
+				if (d < 0) {
+					return false;
+				}
+				--at[d];
+				descend(d, false);
+			}
+			start -= line().length() + 1;
+			return true;
+		}
+
+		// Goes down from child at[d] of nodes[d] to its first or last line.
+		private void descend(int d, boolean first) {
+			Text node = ((Node) nodes[d]).children[at[d]];
+			for (++d; ; ++d) {
+				grow(d);
+				nodes[d] = node;
+				if (node instanceof Leaf) {
+					String[] leaf = ((Leaf) node).text;
+					at[d] = first ? 0 : leaf.length - 1;
+					depth = d;
+					return;
+				}
+				Text[] children = ((Node) node).children;
+				at[d] = first ? 0 : children.length - 1;
+				node = children[at[d]];
+			}
+		}
+
+		private void grow(int d) {
+			if (d == nodes.length) {
+				nodes = Arrays.copyOf(nodes, d * 2);
+				at = Arrays.copyOf(at, d * 2);
+			}
 		}
 	}
 

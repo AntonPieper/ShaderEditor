@@ -258,6 +258,52 @@ public class TextTest {
 	}
 
 	@Test
+	public void aCursorWalksTheLinesInOrderEitherWay() {
+		Random random = new Random(8);
+		Text text = Text.EMPTY;
+		for (int i = 0; i < 3_000; ++i) {
+			int length = text.length();
+			int from = random.nextInt(length + 1);
+			int to = Math.min(length, from + removal(random, length));
+			text = text.replace(from, to, Text.of(randomString(random,
+					length > 40_000 ? 4 : insertion(random))));
+			if (i % 250 == 0 || i < 20) {
+				assertCursor(text, random);
+			}
+		}
+		assertCursor(Text.of("a"), random);
+		assertCursor(Text.of("\n".repeat(50_000)), random);
+		assertCursor(Text.of("x\n".repeat(30_000) + "y"), random);
+	}
+
+	private static void assertCursor(Text text, Random random) {
+		int lines = text.lineCount();
+		for (int i = 0; i < 4; ++i) {
+			int first = random.nextInt(lines);
+			Text.Cursor cursor = text.cursor(first);
+			assertEquals(text.line(first), cursor.line());
+			assertEquals(text.lineStart(first), cursor.start());
+			int n = first;
+			while (cursor.next()) {
+				++n;
+				assertEquals(text.line(n), cursor.line());
+				assertEquals(text.lineStart(n), cursor.start());
+			}
+			assertEquals(lines - 1, n);
+			while (cursor.previous()) {
+				--n;
+				assertEquals(text.line(n), cursor.line());
+				assertEquals(text.lineStart(n), cursor.start());
+			}
+			assertEquals(0, n);
+			// Back and forth over the same line.
+			if (cursor.next() && cursor.previous()) {
+				assertEquals(text.line(0), cursor.line());
+			}
+		}
+	}
+
+	@Test
 	public void editOfOneLineSharesTheRest() throws Exception {
 		Random random = new Random(7);
 		Text text = Text.of(randomLines(random, 500_000));
