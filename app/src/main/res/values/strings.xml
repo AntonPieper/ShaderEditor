@@ -852,7 +852,6 @@
 	<string name="not_shared">Not shared: %s</string>
 	<string name="app_icon">App icon</string>
 	<string name="app_icon_note">Some launchers take the icon off the home screen when it changes. It stays in the app list.</string>
-	<string name="app_icon_chosen">Chosen</string>
 	<string name="icon_vector">Vector</string>
 	<string name="icon_call">Call</string>
 	<string name="icon_fold">Fold</string>

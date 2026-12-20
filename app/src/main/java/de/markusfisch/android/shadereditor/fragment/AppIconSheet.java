@@ -7,15 +7,20 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.GridLayout;
 import android.widget.ImageView;
+import android.widget.RadioButton;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.view.AccessibilityDelegateCompat;
 import androidx.core.view.ViewCompat;
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment;
+
+import java.util.ArrayList;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.AppIcons;
@@ -24,7 +29,10 @@ import de.markusfisch.android.shadereditor.app.AppIcons;
 public class AppIconSheet extends BottomSheetDialogFragment {
 	public static final String TAG = "AppIconSheet";
 
-	private static final int CELL_DP = 80;
+	/** As many columns as fit, each as wide as the widest name needs. */
+	static int columns(float available, float cell) {
+		return Math.max(1, (int) (available / cell));
+	}
 
 	@Override
 	public void onStart() {
@@ -49,23 +57,60 @@ public class AppIconSheet extends BottomSheetDialogFragment {
 		int available = getResources().getDisplayMetrics().widthPixels -
 				2 * getResources().getDimensionPixelSize(
 						R.dimen.se_margin_sheet);
-		int columns = Math.max(1, (int) (available / (CELL_DP * density)));
-		grid.setColumnCount(columns);
+		var cells = new ArrayList<View>();
+		float widest = 56 * density;
 		for (AppIcons.Icon icon : AppIcons.list(context)) {
 			View cell = inflater.inflate(R.layout.row_app_icon, grid, false);
 			((ImageView) cell.findViewById(R.id.icon))
 					.setImageDrawable(icon.drawable());
-			((TextView) cell.findViewById(R.id.name)).setText(icon.name());
+			TextView name = cell.findViewById(R.id.name);
+			name.setText(icon.name());
+			// At the text size in use, so that no name breaks in a word.
+			widest = Math.max(widest, name.getPaint().measureText(
+					icon.name()));
 			cell.setActivated(icon.chosen());
-			ViewCompat.setStateDescription(cell, icon.chosen()
-					? getString(R.string.app_icon_chosen)
-					: null);
+			// One choice of several: a radio button that is checked or not.
+			ViewCompat.setAccessibilityDelegate(cell,
+					new AccessibilityDelegateCompat() {
+						@Override
+						public void onInitializeAccessibilityNodeInfo(
+								@NonNull View host,
+								@NonNull AccessibilityNodeInfoCompat info) {
+							super.onInitializeAccessibilityNodeInfo(host,
+									info);
+							info.setClassName(RadioButton.class.getName());
+							info.setCheckable(true);
+							info.setChecked(icon.chosen());
+						}
+					});
 			cell.setOnClickListener(v -> {
 				AppIcons.choose(context, icon.component());
 				getParentFragmentManager().setFragmentResult(TAG,
 						Bundle.EMPTY);
 				dismiss();
 			});
+			cells.add(cell);
+		}
+		// The cell's own padding is 8 dp on each side.
+		int columns = columns(available, widest + 16 * density);
+		grid.setColumnCount(columns);
+		ViewCompat.setAccessibilityDelegate(grid,
+				new AccessibilityDelegateCompat() {
+					@Override
+					public void onInitializeAccessibilityNodeInfo(
+							@NonNull View host,
+							@NonNull AccessibilityNodeInfoCompat info) {
+						super.onInitializeAccessibilityNodeInfo(host, info);
+						info.setCollectionInfo(
+								AccessibilityNodeInfoCompat.CollectionInfoCompat
+										.obtain((cells.size() + columns - 1)
+														/ columns, columns, false,
+												AccessibilityNodeInfoCompat
+														.CollectionInfoCompat
+														.SELECTION_MODE_SINGLE));
+					}
+				});
+		for (View cell : cells) {
 			var params = new GridLayout.LayoutParams(
 					GridLayout.spec(GridLayout.UNDEFINED, 1f),
 					GridLayout.spec(GridLayout.UNDEFINED, 1f));

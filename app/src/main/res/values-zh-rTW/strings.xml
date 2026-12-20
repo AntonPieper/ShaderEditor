@@ -809,7 +809,6 @@
 	<string name="not_shared">未分享：%s</string>
 	<string name="app_icon">應用程式圖示</string>
 	<string name="app_icon_note">部分啟動器會在圖示變更時將其從主畫面移除，但應用程式列表中仍然有它。</string>
-	<string name="app_icon_chosen">已選取</string>
 	<string name="icon_vector">Vector</string>
 	<string name="icon_call">Call</string>
 	<string name="icon_fold">Fold</string>

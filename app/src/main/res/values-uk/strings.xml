@@ -893,7 +893,6 @@
 	<string name="not_shared">Не надіслано: %s</string>
 	<string name="app_icon">Значок застосунку</string>
 	<string name="app_icon_note">Деякі лаунчери прибирають значок з головного екрана, коли він змінюється. У списку застосунків він залишається.</string>
-	<string name="app_icon_chosen">Вибрано</string>
 	<string name="icon_vector">Vector</string>
 	<string name="icon_call">Call</string>
 	<string name="icon_fold">Fold</string>

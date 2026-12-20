@@ -809,7 +809,6 @@
 	<string name="not_shared">未分享：%s</string>
 	<string name="app_icon">应用图标</string>
 	<string name="app_icon_note">有些启动器会在图标更改时将其从主屏幕移除，但应用列表中仍然有它。</string>
-	<string name="app_icon_chosen">已选择</string>
 	<string name="icon_vector">Vector</string>
 	<string name="icon_call">Call</string>
 	<string name="icon_fold">Fold</string>
