@@ -367,6 +367,11 @@ public class PassGraphTest {
 		assertEquals(List.of("ERROR d.glsl:1 The passes of this build would " +
 				"run more than 256 times a frame; lower steps= here or in " +
 				"another pass"), messages(discover(files)));
+		// Also one without a line of its own that says steps=.
+		files.put("d.glsl", MAIN);
+		assertEquals(List.of("ERROR d.glsl:0 The passes of this build would " +
+				"run more than 256 times a frame; lower steps= here or in " +
+				"another pass"), messages(discover(files)));
 	}
 
 	private static String input(String source, String name) {

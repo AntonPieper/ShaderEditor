@@ -302,10 +302,12 @@ final class PassGraph {
 			HostDirective.Target target = node.source.target();
 			runs += target != null && target.steps() != null
 					? target.steps() : 1;
-			if (runs > HostDirective.MAX_RUNS && target != null) {
-				error(target.file(), target.line(), "The passes of this " +
-						"build would run more than " + HostDirective.MAX_RUNS +
-						" times a frame; lower steps= here or in another pass");
+			if (runs > HostDirective.MAX_RUNS) {
+				error(target != null ? target.file() : node.file,
+						target != null ? target.line() : 0,
+						"The passes of this build would run more than " +
+								HostDirective.MAX_RUNS + " times a frame; " +
+								"lower steps= here or in another pass");
 				return;
 			}
 		}
