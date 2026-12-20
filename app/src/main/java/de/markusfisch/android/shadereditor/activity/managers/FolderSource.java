@@ -516,6 +516,11 @@ final class FolderSource {
 			holdings.collapse();
 		}
 		boolean all = level.isAll();
+		if (all) {
+			// A screen made again may begin here, where no folder is
+			// listed that would open the project and start the walk.
+			open();
+		}
 		boolean root = level.path() == null;
 		if (root && !atRoot && exploring()) {
 			// Its examples' pictures are read when the root comes into view.
@@ -948,17 +953,23 @@ final class FolderSource {
 				: Set.of();
 	}
 
+	// Opens the project, once, where it is not: a listing of a folder
+	// asks for it, and so does a level that lists none, as all shaders.
+	private void open() {
+		if (!opening && project == null && problem == null && !closed) {
+			opening = true;
+			holds.look(key, opened -> opened(opened.project(),
+					opened.problem()));
+		}
+	}
+
 	private void read(@NonNull String path) {
 		Reading reading = readings.get(path);
 		if (closed || reading == null ||
 				reading.phase() == Reading.Phase.STOPPED) {
 			return;
 		} else if (project == null && problem == null) {
-			if (!opening) {
-				opening = true;
-				holds.look(key, opened -> opened(opened.project(),
-						opened.problem()));
-			}
+			open();
 			return;
 		}
 		OpenProject listed = project;
