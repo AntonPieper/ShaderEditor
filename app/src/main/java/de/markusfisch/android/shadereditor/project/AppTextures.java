@@ -8,6 +8,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.database.DataRecords.TextureInfo;
 import de.markusfisch.android.shadereditor.database.dao.TextureDao;
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
 import de.markusfisch.android.shadereditor.project.ProjectFiles.Content;
@@ -39,6 +40,11 @@ public final class AppTextures {
 	 */
 	public record Brought(@Nullable String text, @Nullable String name,
 			@Nullable String problem) {
+	}
+
+	/** The image of a texture of the app as stored, null for none. */
+	public interface Images {
+		byte[] of(long id);
 	}
 
 	private record Placed(ProjectPath path, String problem) {
@@ -95,6 +101,48 @@ public final class AppTextures {
 		// The options are in the directive: the old comment is not kept.
 		return new Brought(text.replaceAll(";[ \\t]*///.*", ";"), null,
 				null);
+	}
+
+	/**
+	 * The textures of the app that no picture of the folder is a copy
+	 * of: a picture is the copy of a texture when its name without the
+	 * extension is the texture's and its bytes are the stored ones, so
+	 * the same name with other bytes is another picture. A copy that
+	 * was renamed or deleted is none, and its texture is listed again.
+	 * Reads files: off the main thread.
+	 *
+	 * @param bytes the image of a texture as stored, by its id
+	 */
+	@NonNull
+	public static List<TextureInfo> uncopied(
+			@NonNull List<TextureInfo> textures,
+			@NonNull List<ProjectPath> pictures,
+			@NonNull ProjectFiles files, @NonNull Images bytes) {
+		List<TextureInfo> left = new ArrayList<>();
+		for (TextureInfo texture : textures) {
+			boolean copied = false;
+			byte[] stored = null;
+			for (ProjectPath picture : pictures) {
+				String name = picture.getFileName();
+				int dot = name.lastIndexOf('.');
+				if (!texture.name().equals(dot > 0
+						? name.substring(0, dot)
+						: name)) {
+					continue;
+				}
+				stored = stored != null ? stored : bytes.of(texture.id());
+				copied = stored != null && files.read(picture) instanceof
+						Content content &&
+						Arrays.equals(content.bytes(), stored);
+				if (copied) {
+					break;
+				}
+			}
+			if (!copied) {
+				left.add(texture);
+			}
+		}
+		return left;
 	}
 
 	// The path written or found with the same bytes, or why none.

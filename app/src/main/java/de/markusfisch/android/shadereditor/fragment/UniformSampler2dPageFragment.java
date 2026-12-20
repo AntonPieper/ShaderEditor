@@ -30,6 +30,8 @@ import de.markusfisch.android.shadereditor.database.Database;
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
 import de.markusfisch.android.shadereditor.editor.ShaderInputs;
 import de.markusfisch.android.shadereditor.navigation.Finding;
+import de.markusfisch.android.shadereditor.project.AppTextures;
+import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 
 /**
@@ -46,6 +48,12 @@ public class UniformSampler2dPageFragment extends AddUniformPageFragment {
 	private ImageFaces faces;
 
 	private int loadGeneration;
+	private int settleGeneration;
+	// The textures of the app as loaded, and whether the walk of the
+	// folder is over: the rows of the app are shown once both are known,
+	// so that none shows and goes.
+	private List<DataRecords.TextureInfo> loaded;
+	private boolean walked;
 	private ListView listView;
 	private TextureAdapter texturesAdapter;
 	private View progressBar;
@@ -105,6 +113,8 @@ public class UniformSampler2dPageFragment extends AddUniformPageFragment {
 		}
 		found.clear();
 		listed.clear();
+		loaded = null;
+		walked = false;
 		if (texturesAdapter != null) {
 			texturesAdapter.setData(null);
 			texturesAdapter = null;
@@ -172,6 +182,8 @@ public class UniformSampler2dPageFragment extends AddUniformPageFragment {
 					@Override
 					public void onNone(@NonNull String why) {
 						// The textures of the app are there to choose.
+						walked = true;
+						settle();
 					}
 				});
 	}
@@ -263,6 +275,8 @@ public class UniformSampler2dPageFragment extends AddUniformPageFragment {
 		Handler handler = new Handler(Looper.getMainLooper());
 		View loadingView = getView();
 		int generation = ++loadGeneration;
+		loaded = null;
+		++settleGeneration;
 		String query = searchQuery;
 		ExecutorService executor = Executors.newSingleThreadExecutor();
 		try {
@@ -275,13 +289,46 @@ public class UniformSampler2dPageFragment extends AddUniformPageFragment {
 				handler.post(() -> {
 					if (isAdded() && getView() == loadingView &&
 							loadingView != null && generation == loadGeneration) {
-						updateAdapter(textures);
+						loaded = textures;
+						settle();
 					}
 				});
 			});
 		} finally {
 			executor.shutdown();
 		}
+	}
+
+	// Shows the textures of the app but those whose copy the folder
+	// lists above; the copies are told apart off the main thread.
+	private void settle() {
+		List<DataRecords.TextureInfo> textures = loaded;
+		FolderInputs inputs = folder;
+		if (textures == null || listView == null ||
+				inputs != null && !walked) {
+			return;
+		}
+		if (inputs == null || inputs.project() == null || found.isEmpty() ||
+				textures.isEmpty()) {
+			updateAdapter(textures);
+			return;
+		}
+		int generation = ++settleGeneration;
+		List<ProjectPath> pictures = new ArrayList<>(found);
+		DataSource dataSource = Database.getInstance(requireContext())
+				.getDataSource();
+		ProjectFiles files = inputs.project().files();
+		ExecutorService reader = inputs.reader();
+		reader.execute(() -> {
+			List<DataRecords.TextureInfo> left = AppTextures.uncopied(
+					textures, pictures, files,
+					dataSource.texture::getTextureData);
+			inputs.post(reader, () -> {
+				if (generation == settleGeneration && listView != null) {
+					updateAdapter(left);
+				}
+			});
+		});
 	}
 
 	/**
