@@ -55,8 +55,8 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Objects;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -69,6 +69,7 @@ import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.fragment.LibraryBackup;
 import de.markusfisch.android.shadereditor.markdown.MarkdownRender;
+import de.markusfisch.android.shadereditor.navigation.Aligned;
 import de.markusfisch.android.shadereditor.navigation.Crumb;
 import de.markusfisch.android.shadereditor.navigation.Face;
 import de.markusfisch.android.shadereditor.navigation.FileActions;
@@ -173,6 +174,9 @@ public class NavigationDrawer implements ShaderList {
 	// file is the one in the editor.
 	private Item.Place fromList;
 	private Level listLevel;
+	// The file the level shown was last set for: the drawer opens where it
+	// was left, until another file comes into the editor.
+	private final Aligned aligned = new Aligned();
 	// Whether the person has no shader of their own yet: the drawer
 	// opens in Explore then.
 	private boolean first;
@@ -455,8 +459,9 @@ public class NavigationDrawer implements ShaderList {
 			public void onDrawerClosed(@NonNull View view) {
 				back.setEnabled(false);
 				pendingReadme = null;
-				// It opens again where the file in the editor is.
-				browser.go(home());
+				// It opens again where it was left, unless another file came
+				// into the editor: then where that file is.
+				alignWithFile();
 				// Nothing more is read for rows nobody sees.
 				browser.imageFaces().stop();
 			}
@@ -519,7 +524,7 @@ public class NavigationDrawer implements ShaderList {
 		this.first = first;
 		storageRoot.setFirst(first);
 		if (!drawerLayout.isDrawerVisible(drawer)) {
-			browser.go(home());
+			goHome();
 		} else {
 			browser.refresh();
 		}
@@ -536,7 +541,7 @@ public class NavigationDrawer implements ShaderList {
 			browser.refresh();
 		}
 		if (first && !drawerLayout.isDrawerVisible(drawer)) {
-			browser.go(home());
+			goHome();
 		}
 	}
 
@@ -576,7 +581,7 @@ public class NavigationDrawer implements ShaderList {
 		newFile.resume();
 		loadRecent();
 		if (!drawerLayout.isDrawerVisible(drawer)) {
-			browser.go(home());
+			goHome();
 		}
 		if (newShaderAsked) {
 			showNewShader();
@@ -604,7 +609,9 @@ public class NavigationDrawer implements ShaderList {
 		libraryRoot.readPictures();
 		loadRecent();
 		if (browser.folder() != null) {
-			browser.folder().forget();
+			// Every resume, also after a turn: the level shown keeps its
+			// rows until it is read again, or the list is thrown back.
+			browser.folder().forgetBut(browser.level());
 		}
 	}
 
@@ -663,14 +670,11 @@ public class NavigationDrawer implements ShaderList {
 		}
 		this.used = places;
 		if (!drawerLayout.isDrawerVisible(drawer)) {
-			// It opens where the file in the editor is, also when that
-			// came after the drawer closed; the rows of the level it is
-			// at already are made when it opens.
-			if (home().equals(browser.level())) {
-				unlisted = true;
-			} else {
-				browser.go(home());
-			}
+			// A file that came after the drawer closed is where it opens;
+			// the same file leaves it where it was. The rows of the level
+			// it is at already are made when it opens.
+			alignWithFile();
+			unlisted = true;
 		} else if (browser.listing() != null) {
 			browser.refresh();
 		}
@@ -1118,6 +1122,20 @@ public class NavigationDrawer implements ShaderList {
 
 	private boolean isActivityAlive() {
 		return !activity.isFinishing() && !activity.isDestroyed();
+	}
+
+	// Goes to where the file in the editor is, or where it was tapped on.
+	private void goHome() {
+		browser.go(home());
+		aligned.set(open);
+	}
+
+	// Goes there only if another file came into the editor and its level
+	// is not the one shown: that one keeps its list.
+	private void alignWithFile() {
+		if (aligned.goes(open, browser.level(), home())) {
+			browser.go(home());
+		}
 	}
 
 	@NonNull
