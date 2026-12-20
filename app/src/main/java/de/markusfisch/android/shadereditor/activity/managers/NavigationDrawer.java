@@ -114,6 +114,9 @@ public class NavigationDrawer implements ShaderList {
 		boolean onOpenFile(@NonNull String key, @NonNull ProjectPath path,
 				boolean single, @Nullable Bundle from);
 
+		/** Open the file just made in a folder, to write in. */
+		void onOpenMade(@NonNull String key, @NonNull ProjectPath path);
+
 		/** Show the file at path of key; what runs stays. */
 		void onShowFile(@NonNull String key, @NonNull ProjectPath path);
 
@@ -318,9 +321,8 @@ public class NavigationDrawer implements ShaderList {
 					public void onFile(@NonNull String key,
 							@NonNull ProjectPath path) {
 						reread(key, path);
-						if (host.onOpenFile(key, path, false, null)) {
-							close();
-						}
+						host.onOpenMade(key, path);
+						close();
 					}
 
 					@Override
