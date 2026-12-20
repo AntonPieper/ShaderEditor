@@ -107,7 +107,7 @@ public class StepsTest {
 				"Rain/main.frag");
 
 		List<Item> items = Steps.items(List.of(mine, examples), examples,
-				Map.of(), "in %s");
+				Map.of(), Map.of(), "in %s");
 
 		assertEquals(2, items.size());
 		assertNotEquals(items.get(0), items.get(1));
@@ -115,6 +115,26 @@ public class StepsTest {
 		assertFalse(items.get(0).selected());
 		assertTrue(items.get(1).selected());
 		assertEquals("Rain", items.get(0).row().name());
+	}
+
+	// A shader of somebody else stands as it does in Explore, and is the
+	// one selected while what was fetched of it runs.
+	@Test
+	public void aShaderOfSomebodyElseIsATileAmongExamples() {
+		OpenedFrom.Entry example = new OpenedFrom.Entry("ex",
+				"Water/Rain/main.frag");
+		OpenedFrom.Entry other = new OpenedFrom.Entry(Others.PLACE,
+				"mira/tide");
+		Row row = Others.row("mira/tide", "Low tide", "by mira", true,
+				false);
+
+		List<Item> items = Steps.items(List.of(example, other), other,
+				Map.of(), Map.of(other, row), "in %s");
+
+		assertEquals("in Water", items.get(0).row().picture().under());
+		assertEquals(row, items.get(1).row());
+		assertTrue(items.get(1).selected());
+		assertEquals(Tap.OPEN_AND_RUN, items.get(1).tap());
 	}
 
 	// Only a touch on the code closes it: the picture's touch is the

@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.adapter.NavigationAdapter;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.community.Catalog;
 import de.markusfisch.android.shadereditor.community.CommunityOpening;
@@ -37,7 +38,8 @@ import de.markusfisch.android.shadereditor.project.Projects;
  * their pictures, and a tap on one, which fetches it when it is not on
  * the phone. Call it on the main thread.
  */
-final class OtherShaders implements FolderSource.Decoration {
+final class OtherShaders implements FolderSource.Decoration,
+		NavigationAdapter.Images {
 	private final AppCompatActivity activity;
 	private final CommunityHold hold;
 	private final Catalog catalog;
@@ -100,6 +102,18 @@ final class OtherShaders implements FolderSource.Decoration {
 		catalog.look(entered);
 	}
 
+	/** They are shown without the drawer having been opened. */
+	void wake() {
+		if (!catalog.isKnown()) {
+			catalog.look(false);
+		}
+	}
+
+	/** Whether the rows of level are still to come. */
+	boolean isReading(@NonNull Level level) {
+		return areIn(level) && catalog.isReading();
+	}
+
 	/** The shader being fetched is not wanted anymore. */
 	void cancel() {
 		opening.cancel();
@@ -139,11 +153,12 @@ final class OtherShaders implements FolderSource.Decoration {
 	}
 
 	/**
-	 * Open the shader of row, fetched first if it is not on the phone, in
-	 * place of one on its way. done gets it; why it cannot be is told.
+	 * Open the shader the site knows by id, fetched first if it is not on
+	 * the phone, in place of one on its way. done gets it; why it cannot
+	 * be is told.
 	 */
-	void open(@NonNull Row row, @NonNull Consumer<Projects.Shown> done) {
-		Index.Shader shader = catalog.find(Others.id(row.key()));
+	void open(@NonNull String id, @NonNull Consumer<Projects.Shown> done) {
+		Index.Shader shader = catalog.find(id);
 		if (shader == null) {
 			return;
 		}
@@ -172,14 +187,52 @@ final class OtherShaders implements FolderSource.Decoration {
 		changed.run();
 	}
 
+	/** What says that a shader is being fetched, or null when none is. */
+	@Nullable
+	String loading() {
+		return fetching != null
+				? activity.getString(R.string.nav_other_loading, fetching)
+				: null;
+	}
+
+	/**
+	 * The row of the shader the site knows by id, also where no list was
+	 * shown since the start: it is called by its id until that is read.
+	 */
+	@NonNull
+	Row row(@NonNull String id) {
+		Index.Shader shader = catalog.find(id);
+		if (shader != null) {
+			return rows(List.of(shader)).get(0);
+		}
+		wake();
+		return Others.row(id, id.substring(id.lastIndexOf('/') + 1),
+				activity.getString(R.string.nav_by, id.split("/")[0]),
+				false, false);
+	}
+
 	/** The picture of row, or null while it is not loaded. */
 	@Nullable
-	Bitmap picture(@NonNull Row row) {
+	@Override
+	public Bitmap image(@NonNull Row row) {
 		String url = url(row);
 		return url != null ? hold.pictures.get(url) : null;
 	}
 
-	void want(@NonNull Row row, @NonNull Runnable ready) {
+	@Nullable
+	@Override
+	public String size(@NonNull Row row) {
+		return null;
+	}
+
+	@Nullable
+	@Override
+	public String spoken(@NonNull Row row) {
+		return null;
+	}
+
+	@Override
+	public void want(@NonNull Row row, @NonNull Runnable ready) {
 		String url = url(row);
 		if (url != null) {
 			hold.pictures.want(catalog.site(), url, activity.getResources()
@@ -187,7 +240,8 @@ final class OtherShaders implements FolderSource.Decoration {
 		}
 	}
 
-	void unwant(@NonNull Row row) {
+	@Override
+	public void unwant(@NonNull Row row) {
 		String url = url(row);
 		if (url != null) {
 			hold.pictures.unwant(url);
@@ -293,7 +347,7 @@ final class OtherShaders implements FolderSource.Decoration {
 		boolean others = catalog.isKnown();
 		Site.Failure failure = catalog.failure();
 		if (fetching != null) {
-			return activity.getString(R.string.nav_other_loading, fetching);
+			return loading();
 		} else if (catalog.isAsking()) {
 			// What stands is asked for anew without a word.
 			return others

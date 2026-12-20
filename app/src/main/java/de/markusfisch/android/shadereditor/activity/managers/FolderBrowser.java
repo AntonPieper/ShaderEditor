@@ -655,6 +655,7 @@ final class FolderBrowser {
 		if (pendingScroll != null && listing.size() > 0 && (notice == null ||
 				notice.kind() != Notice.Kind.READING) &&
 				(folder == null || !folder.awaitsRows(level)) &&
+				(others == null || !others.isReading(level)) &&
 				(search == null || !search.isSettling())) {
 			RecyclerView.LayoutManager layout = list.getLayoutManager();
 			if (layout != null) {
@@ -794,7 +795,7 @@ final class FolderBrowser {
 			@Override
 			public Bitmap image(@NonNull Row row) {
 				if (isOther(row)) {
-					return others.picture(row);
+					return others.image(row);
 				}
 				ImageFaces.Small small = small(row);
 				return small != null ? small.bitmap() : null;

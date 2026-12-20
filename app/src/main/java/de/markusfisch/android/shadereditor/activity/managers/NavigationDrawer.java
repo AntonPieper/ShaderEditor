@@ -135,6 +135,9 @@ public class NavigationDrawer implements ShaderList {
 
 		/** Try once more to open the library. */
 		void onOpenLibrary();
+
+		/** Something is different about the shaders of other people. */
+		void onOthersChanged();
 	}
 
 	private static final int UNDO_MILLIS = 10000;
@@ -408,6 +411,7 @@ public class NavigationDrawer implements ShaderList {
 			if (browser.listing() != null) {
 				browser.refresh();
 			}
+			host.onOthersChanged();
 		});
 		browser.setOthers(others);
 		newButton.setOnClickListener(v -> {
@@ -501,6 +505,9 @@ public class NavigationDrawer implements ShaderList {
 			boolean open = drawerLayout.isDrawerOpen(drawer);
 			back.setEnabled(open);
 			codeIsDefaultFocus(!open);
+			if (open && others != null) {
+				others.wake();
+			}
 		});
 
 		Bundle state = activity.getSavedStateRegistry()
@@ -652,6 +659,10 @@ public class NavigationDrawer implements ShaderList {
 	private void setOpen(@Nullable Item.Place place) {
 		if (!Objects.equals(open, place)) {
 			imageSheets.dismiss();
+			if (others != null) {
+				// Whatever opened it came after the tap on that one.
+				others.cancel();
+			}
 		}
 		open = place;
 	}
@@ -1194,7 +1205,8 @@ public class NavigationDrawer implements ShaderList {
 	@NonNull
 	private Level home() {
 		if (open != null) {
-			Level back = cameFrom != null ? cameFrom.comeback(open) : null;
+			Level back = cameFrom != null ? cameFrom.comeback(
+					listed(open)) : null;
 			return back != null
 					? back
 					: openOther != null && examplesKey != null
@@ -1300,8 +1312,22 @@ public class NavigationDrawer implements ShaderList {
 	 */
 	void openShader(@NonNull OpenedFrom.Entry entry,
 			@NonNull OpenedFrom list) {
+		if (others != null) {
+			// The last tap is the one that counts.
+			others.cancel();
+			if (entry.key().equals(Others.PLACE)) {
+				openOther(entry.path(), list);
+				return;
+			}
+		}
 		host.onOpenFile(entry.key(), ProjectPath.parse(entry.path()).value(),
 				false, null, list);
+	}
+
+	/** The shaders of other people, or null where none are. */
+	@Nullable
+	OtherShaders others() {
+		return others;
 	}
 
 	/** What the rows of the folder with key show besides their names. */
@@ -1318,7 +1344,11 @@ public class NavigationDrawer implements ShaderList {
 			others.cancel();
 		}
 		if (others != null && Others.id(key) != null) {
-			openOther(item.row());
+			OpenedFrom list = listOf(item, browser.level());
+			openOther(Others.id(key), list != null && list.kind() !=
+					OpenedFrom.Kind.SEARCH
+					? list.at(browser.level())
+					: list);
 			return;
 		} else if (shader > -1) {
 			host.onOpenShader(shader);
@@ -1401,11 +1431,11 @@ public class NavigationDrawer implements ShaderList {
 				browser.mounts(), at);
 	}
 
-	// As an example opens, once it is on the phone.
-	private void openOther(@NonNull Row row) {
-		others.open(row, shown -> {
+	// As an example opens from list, once it is on the phone.
+	private void openOther(@NonNull String id, @Nullable OpenedFrom list) {
+		others.open(id, shown -> {
 			if (host.onOpenFile(shown.id(), shown.path(), false, null,
-					null)) {
+					list)) {
 				close();
 			}
 		});

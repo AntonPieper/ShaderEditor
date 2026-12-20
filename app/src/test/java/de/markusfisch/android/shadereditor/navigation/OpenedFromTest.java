@@ -193,4 +193,29 @@ public class OpenedFromTest {
 		assertNull(OpenedFrom.of(OpenedFrom.Kind.SEARCH, "a",
 				List.of(entry("Water/a.frag")), deep).comeback(deep));
 	}
+
+	// The list of a subject has the shaders of other people at their
+	// places. None of them is a file there, so what was read of the
+	// examples says nothing of them; and the level is come back to.
+	@Test
+	public void theShadersOfOtherPeopleStandInTheListOfASubject() {
+		Level water = Level.root("ex").enter("Water");
+		List<Row> rows = List.of(row("Water/Rain/main.frag",
+						Row.Kind.SHADER),
+				Others.row("mira/tide", "Low tide", "by mira", true, true),
+				row("Water/Sea/main.frag", Row.Kind.SHADER));
+		Item.Place open = Item.Place.of(water, rows.get(1).key(), List.of());
+		OpenedFrom from = OpenedFrom.of(OpenedFrom.Kind.EXPLORE, "Water",
+				rows, water, List.of(), open).at(water);
+		OpenedFrom.Entry tide = new OpenedFrom.Entry(Others.PLACE,
+				"mira/tide");
+
+		assertEquals(Others.place("mira/tide"), open);
+		assertEquals(tide, from.entries().get(1));
+		assertEquals(water, from.comeback(open));
+		assertEquals(from, OpenedFrom.decode(OpenedFrom.encode(from)));
+		assertEquals(List.of(from.entries().get(0), tide), from.left(
+				Map.of("ex", Set.of("Water/Rain/main.frag")),
+				from.entries().get(0)));
+	}
 }
