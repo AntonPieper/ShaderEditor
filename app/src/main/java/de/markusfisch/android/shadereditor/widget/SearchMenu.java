@@ -41,7 +41,8 @@ public class SearchMenu {
 			@Override
 			public boolean onQueryTextSubmit(String query) {
 				onSearchListener.filter(query);
-				return true;
+				// Not handled here: the field takes the keyboard down.
+				return false;
 			}
 		});
 		searchView.setOnCloseListener(() -> {
