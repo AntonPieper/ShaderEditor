@@ -21,9 +21,7 @@ import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 public final class Face {
 	/** What a row stands for, as far as its face is concerned. */
 	public enum Of {
-		/** The library, in the app's own storage. */
-		LIBRARY,
-		/** The examples, listed in the app's own storage. */
+		/** The examples, listed at the top. */
 		EXAMPLES,
 		/** A folder, or a folder opened before. */
 		FOLDER,
@@ -84,14 +82,11 @@ public final class Face {
 			case MORE:
 				return icon(Row.Picture.Icon.FILE, Row.Picture.Spoken.NONE,
 						false);
-			case LIBRARY:
 			case EXAMPLES:
 			case FOLDER:
 				return known
 						? png(picture, Row.Picture.Spoken.FOLDER)
-						: icon(of == Of.LIBRARY
-								? Row.Picture.Icon.LIBRARY
-								: of == Of.EXAMPLES
+						: icon(of == Of.EXAMPLES
 								? Row.Picture.Icon.EXAMPLES
 								: Row.Picture.Icon.FOLDER,
 								Row.Picture.Spoken.FOLDER, false);
