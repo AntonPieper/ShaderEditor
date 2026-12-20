@@ -11,7 +11,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.BooleanSupplier;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.navigation.FileActions;
@@ -113,9 +112,14 @@ public final class ProjectFile implements OpenItem {
 	@NonNull
 	private final Listener listener;
 	private final boolean single;
+	/** Whether the folder is the library; known late after a restart. */
+	public interface Library {
+		boolean is();
+	}
+
 	// Asked when the line is made: a screen made again shows its file
 	// before the library is known.
-	private final BooleanSupplier library;
+	private final Library library;
 	private float quality = 1f;
 	private boolean toldReadOnly;
 	private boolean drawing;
@@ -124,7 +128,7 @@ public final class ProjectFile implements OpenItem {
 	// it is the library.
 	public ProjectFile(@NonNull Context context, @NonNull OpenProject project,
 			@NonNull ProjectPath path, boolean single,
-			@NonNull BooleanSupplier library, @NonNull Listener listener) {
+			@NonNull Library library, @NonNull Listener listener) {
 		this.library = library;
 		this.context = context;
 		this.project = project;
@@ -170,7 +174,7 @@ public final class ProjectFile implements OpenItem {
 		}
 		return FileLine.of(folder, path.toString(),
 				running != null ? running.toString() : null,
-				library.getAsBoolean());
+				library.is());
 	}
 
 	// As the engine reports it.
