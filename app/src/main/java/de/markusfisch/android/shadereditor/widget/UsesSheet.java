@@ -384,7 +384,7 @@ public final class UsesSheet {
 				places > 0) {
 			notes.add(context.getString(R.string.uses_unbuilt));
 		}
-		this.notes = String.join(" ", notes);
+		this.notes = String.join("\n", notes);
 		renameNote = renameNote(context, content);
 		view.findViewById(R.id.uses_bar).setVisibility(content.renamable()
 				? View.VISIBLE
@@ -530,7 +530,7 @@ public final class UsesSheet {
 	private void note() {
 		String said = adapter.renaming && renameNote != null &&
 				content != null && adapter.ticked.equals(content.ticked())
-				? (notes.isEmpty() ? "" : notes + " ") + renameNote
+				? (notes.isEmpty() ? "" : notes + "\n") + renameNote
 				: notes;
 		TextView note = view.findViewById(R.id.uses_note);
 		note.setText(said);
