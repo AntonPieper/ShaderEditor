@@ -33,7 +33,7 @@ code: |-
 ---
 ShaderEditor can stream the device camera directly into your shader as a texture. The back camera appears as `cameraBack` (front as `cameraFront`). These use `samplerExternalOES` instead of `sampler2D` because Android camera frames are external GL textures.
 
-The catch: the camera's orientation doesn't always match the screen. ShaderEditor provides `cameraOrientation` (a mat2 rotation matrix) and `cameraAddent` (a vec2 offset) to correct the mapping. The formula `cameraAddent + uv * cameraOrientation` handles portrait/landscape and front/back differences automatically.
+The catch: the camera's orientation doesn't always match the screen. ShaderEditor provides `cameraOrientation` (a mat2 rotation matrix) and `cameraAddent` (a vec2 offset) to correct the mapping. The formula `cameraAddent + uv * cameraOrientation` handles portrait/landscape and front/back differences automatically, and crops the camera frame to the middle that fits your screen's aspect ratio, so the picture is never stretched.
 
 **How to use:** Add the camera uniform via menu → "Add uniform" → scroll down to "cameraBack" (needs camera permission).
 
