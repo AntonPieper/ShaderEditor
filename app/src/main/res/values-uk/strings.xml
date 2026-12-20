@@ -355,6 +355,14 @@
 	<string name="nav_order_name">By name</string>
 	<string name="nav_pictures">Pictures</string>
 	<string name="nav_list">List</string>
+	<string name="nav_recent">Нещодавні</string>
+	<string name="nav_all_link">Усі %d</string>
+	<string name="nav_all_shaders">Усі шейдери</string>
+	<string name="nav_this_week">Цього тижня</string>
+	<string name="nav_last_week">Минулого тижня</string>
+	<string name="nav_undated">Без дати</string>
+	<string name="nav_today">Сьогодні</string>
+	<string name="nav_in_folder">у %s</string>
 	<string name="nav_my_folders">My folders</string>
 	<string name="nav_in_no_folder">Not in a folder</string>
 	<string name="nav_my_shaders">My shaders</string>

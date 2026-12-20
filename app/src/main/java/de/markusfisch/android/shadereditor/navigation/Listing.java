@@ -46,9 +46,16 @@ public record Listing(String title, String subtitle, boolean readOnly,
 	 * @param count   how many it has, shown or not, or -1 to say none
 	 * @param ordered whether the order chosen is the order of its rows
 	 * @param listed  whether its rows stay rows where others are tiles
+	 * @param link    what stands at the end of its heading, to go on
+	 *                from there, or null
 	 */
 	public record Section(String heading, int count, boolean ordered,
-			boolean listed, List<Row> rows) {
+			boolean listed, List<Row> rows, String link) {
+		public Section(String heading, int count, boolean ordered,
+				boolean listed, List<Row> rows) {
+			this(heading, count, ordered, listed, rows, null);
+		}
+
 		public Section(String heading, List<Row> rows) {
 			this(heading, -1, false, false, rows);
 		}

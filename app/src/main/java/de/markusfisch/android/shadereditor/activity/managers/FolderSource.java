@@ -5,6 +5,7 @@ import android.content.UriPermission;
 import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Handler;
+import android.text.format.DateFormat;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -17,8 +18,10 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TimeZone;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
@@ -27,9 +30,11 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.navigation.Contents;
 import de.markusfisch.android.shadereditor.navigation.FolderListing;
 import de.markusfisch.android.shadereditor.navigation.Holdings;
+import de.markusfisch.android.shadereditor.navigation.Latest;
 import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
+import de.markusfisch.android.shadereditor.navigation.Notice;
 import de.markusfisch.android.shadereditor.navigation.Order;
 import de.markusfisch.android.shadereditor.navigation.PathText;
 import de.markusfisch.android.shadereditor.navigation.Reading;
@@ -165,6 +170,10 @@ final class FolderSource {
 	@Nullable
 	private final ContentsReader contents;
 	private final Holdings holdings = new Holdings();
+	// Whether the level of all shaders is shown, whose pictures are read.
+	private boolean viewingAll;
+	// Whether the next reading of all folders follows what the user did.
+	private boolean follow;
 	// Whether files may have come, gone or changed since contents read.
 	private boolean stale = true;
 
@@ -337,6 +346,11 @@ final class FolderSource {
 	}
 
 	void more(@NonNull Level level) {
+		if (level.isAll()) {
+			holdings.more();
+			hold();
+			return;
+		}
 		Reading reading = readings.get(path(level));
 		if (reading != null) {
 			put(path(level), reading.more());
@@ -440,6 +454,23 @@ final class FolderSource {
 		readings.keySet().retainAll(kept);
 	}
 
+	/**
+	 * The level shown is now level, which this source lists: what comes
+	 * into view settles, and the level of all shaders reads the pictures
+	 * of what it shows, where leaving it begins it at its first page.
+	 */
+	void enter(@NonNull Level level) {
+		keep(level);
+		if (viewingAll && !level.isAll()) {
+			holdings.collapse();
+		}
+		boolean all = level.isAll();
+		if (all && !viewingAll) {
+			handler.post(this::hold);
+		}
+		viewingAll = all;
+	}
+
 	/** Lets the project go; nothing it does later shows anymore. */
 	void close() {
 		closed = true;
@@ -454,6 +485,9 @@ final class FolderSource {
 
 	@NonNull
 	private Listing list(@NonNull Level level, @NonNull Order order) {
+		if (level.isAll()) {
+			return listAll(level);
+		}
 		String path = path(level);
 		Reading reading = readings.get(path);
 		if (reading == null) {
@@ -522,6 +556,35 @@ final class FolderSource {
 		return decoration != null
 				? decoration.decorate(level, listing)
 				: listing;
+	}
+
+	// Every shader of mine by the day it was changed, as far as it is
+	// read: the reading that stood when the level came into view.
+	@NonNull
+	private Listing listAll(@NonNull Level level) {
+		Latest latest = readsBelow() ? holdings.latest() : null;
+		Notice notice = latest != null
+				? null
+				: new Notice(readsBelow() && !contents.isTooMuch()
+				? Notice.Kind.READING
+				: Notice.Kind.EMPTY, null);
+		List<Listing.Section> sections = new ArrayList<>();
+		if (latest != null) {
+			FolderListing.Facts facts = new FolderListing.Facts(level,
+					Order.CHANGED, Reading.started(), pictures, wallpaper,
+					null, null, List.of(), List.of(), running(), this::runs,
+					false, writableRead(), movable, unsaved(), outside(),
+					gone(), failed(), List.of(), List.of(), holdings);
+			for (Listing.Section section : latest.sections(
+					holdings.shown(), 0, holdings.pictures(), words,
+					words.showMore(), words.shownOf())) {
+				sections.add(new Listing.Section(section.heading(),
+						section.count(), false, false,
+						FolderListing.dress(facts, section.rows())));
+			}
+		}
+		return new Listing(title(level), null, false, false, Listing.Bar.NEW,
+				sections, notice);
 	}
 
 	// What is known of whether the file at key, named name, can run: a
@@ -663,6 +726,13 @@ final class FolderSource {
 
 	// Says what the folders listed hold, as far as that was read.
 	private void hold() {
+		hold(null, false);
+	}
+
+	// The same for the folders in only, where that is not null: what a
+	// save changed lies in the folders above the file. follow: what this
+	// app did shows at once.
+	private void hold(@Nullable Set<String> only, boolean follow) {
 		Contents known = readsBelow() ? contents.known() : null;
 		if (known == null) {
 			changed.run();
@@ -672,7 +742,8 @@ final class FolderSource {
 		for (Map.Entry<String, Reading> level : readings.entrySet()) {
 			String in = level.getKey().isEmpty() ? "" : level.getKey() + "/";
 			for (Reading.Entry entry : level.getValue().entries()) {
-				if (entry.folder()) {
+				if (entry.folder() && (only == null ||
+						only.contains(in + entry.name()))) {
 					paths.add(in + entry.name());
 				}
 			}
@@ -680,16 +751,78 @@ final class FolderSource {
 		OpenProject in = project;
 		Looks looks = this.looks;
 		Map<String, byte[]> had = holdings.pictures();
+		Latest read = Latest.of(known);
+		// Pictures and menus for what stands and for what comes to, as
+		// many as are shown.
+		Set<Contents.Entry> wanted = Latest.wanted(holdings.wanted(read),
+				read, viewingAll ? holdings.shown() : Latest.FIRST);
 		LOOKS.execute(() -> {
-			Map<String, Holdings.Held> held = held(known, in, looks.listed(),
+			Looks listed = looks.listed();
+			Map<String, Holdings.Held> held = held(known, in, listed,
 					paths, had);
+			Map<String, byte[]> shots = new HashMap<>();
+			Set<String> write = new HashSet<>();
+			Set<String> move = new HashSet<>();
+			for (Contents.Entry entry : wanted) {
+				ProjectPath at = ProjectPath.parse(entry.path()).value();
+				byte[] png = at != null ? listed.picture(at) : null;
+				if (png != null) {
+					shots.put(entry.path(), png);
+				}
+				// Where its menu may change it.
+				String folder = at != null && at.toString().indexOf('/') > 0
+						? at.toString().substring(0,
+						at.toString().lastIndexOf('/'))
+						: "";
+				if (at != null && !write.contains(folder) &&
+						!move.contains(folder)) {
+					ProjectPath where = folder.isEmpty()
+							? null
+							: ProjectPath.parse(folder).value();
+					if (in.offers(where).create()) {
+						write.add(folder);
+					}
+					if (in.offers(at).move()) {
+						move.add(folder);
+					}
+				}
+			}
+			keep(shots, had);
 			handler.post(() -> {
 				if (!closed) {
 					holdings.put(held);
+					holdings.put(read, shots, follow);
+					holdings.putChanges(write, move);
 					changed.run();
 				}
 			});
 		});
+	}
+
+	/**
+	 * The file at path was saved here: what the folders hold and what
+	 * was changed last say so before it is read again (a pass over what
+	 * was listed, and the pictures of the few shown).
+	 */
+	void saved(@NonNull ProjectPath path) {
+		if (!readsBelow()) {
+			return;
+		}
+		Set<String> above = new HashSet<>();
+		for (String at = path.toString(); at.indexOf('/') > 0; ) {
+			at = at.substring(0, at.lastIndexOf('/'));
+			above.add(at);
+		}
+		contents.touch(path.toString(), System.currentTimeMillis(),
+				() -> hold(above, false));
+	}
+
+	/**
+	 * Something was done here, by the user, in the drawer: a file made,
+	 * renamed, moved or deleted. What is read next shows at once.
+	 */
+	void deed() {
+		follow = true;
 	}
 
 	// The files that ran and failed with the text they have now.
@@ -931,6 +1064,11 @@ final class FolderSource {
 			holds.release(this.project);
 		}
 		this.project = project;
+		Contents known = readsBelow() ? contents.known() : null;
+		if (known != null && !contents.isTooMuch()) {
+			// What the folders held when this was open before.
+			holdings.put(Latest.of(known), Map.of(), false);
+		}
 		this.problem = project != null
 				? null
 				: problem != null ? problem : "it cannot be opened";
@@ -968,7 +1106,9 @@ final class FolderSource {
 		put(path, reading.listed(entries, generation));
 		if (stale && readsBelow()) {
 			stale = false;
-			contents.read(project, this::hold);
+			boolean follows = follow;
+			follow = false;
+			contents.read(project, () -> hold(null, follows));
 		}
 	}
 
@@ -980,6 +1120,61 @@ final class FolderSource {
 	@NonNull
 	private static FolderListing.Words words(@NonNull Context context) {
 		return new FolderListing.Words() {
+			@Override
+			public String recent() {
+				return context.getString(R.string.nav_recent);
+			}
+
+			@Override
+			public String allLink(int count) {
+				return context.getString(R.string.nav_all_link, count);
+			}
+
+			@Override
+			public long now() {
+				return System.currentTimeMillis();
+			}
+
+			@Override
+			public TimeZone zone() {
+				return TimeZone.getDefault();
+			}
+
+			@Override
+			public Locale locale() {
+				return Locale.getDefault();
+			}
+
+			@Override
+			public String today() {
+				return context.getString(R.string.nav_today);
+			}
+
+			@Override
+			public String thisWeek() {
+				return context.getString(R.string.nav_this_week);
+			}
+
+			@Override
+			public String lastWeek() {
+				return context.getString(R.string.nav_last_week);
+			}
+
+			@Override
+			public String undated() {
+				return context.getString(R.string.nav_undated);
+			}
+
+			@Override
+			public String in(String folder) {
+				return context.getString(R.string.nav_in_folder, folder);
+			}
+
+			@Override
+			public String datePattern() {
+				return DateFormat.getBestDateTimePattern(locale(), "MMMd");
+			}
+
 			@Override
 			public String allFiles() {
 				return context.getString(R.string.nav_all_files);

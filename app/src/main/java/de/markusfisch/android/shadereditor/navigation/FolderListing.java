@@ -25,7 +25,13 @@ import de.markusfisch.android.shadereditor.project.ProjectManifest;
  */
 public final class FolderListing {
 	/** The words a listing says, in the user's language. */
-	public interface Words {
+	public interface Words extends Latest.Words {
+		/** The heading of what was changed last. */
+		String recent();
+
+		/** At its end: "All 39", the level of all shaders. */
+		String allLink(int count);
+
 		String allFiles();
 
 		String otherFiles();
@@ -224,11 +230,85 @@ public final class FolderListing {
 		sections.addAll(one && sections.isEmpty() && !leadsOn(rest)
 				? List.of(together(groups))
 				: groups);
+		Listing.Section recent = recent(facts, words);
+		if (recent != null) {
+			sections.add(0, recent);
+		}
 		if (!facts.mounts().isEmpty()) {
 			// Above everything, as it has no heading.
 			sections.add(0, Listing.Section.listed(null, facts.mounts()));
 		}
 		return sections;
+	}
+
+	// What was changed last, wherever it lies, under the other folders'
+	// rows of the first level: only where a folder holds a shader. Until
+	// that is read its place is kept for it, if there is a folder.
+	private static Listing.Section recent(Facts facts, Words words) {
+		Holdings holdings = facts.holdings();
+		if (holdings == null || facts.mounts().isEmpty()) {
+			return null;
+		}
+		Latest latest = holdings.latest();
+		if (latest == null) {
+			for (Reading.Entry entry : facts.reading().entries()) {
+				if (entry.folder()) {
+					return new Listing.Section(words.recent(),
+							Latest.waiting());
+				}
+			}
+			return null;
+		}
+		return latest.inFolder()
+				? new Listing.Section(words.recent(), -1, false, false,
+				dress(facts, latest.firstRows(holdings.pictures(), words)),
+				words.allLink(latest.all().size()))
+				: null;
+	}
+
+	/**
+	 * The rows of Recent and All shaders dressed as those of the folder
+	 * the shader lies in: its menu (that of its own folder, where that
+	 * can be changed; a folder with parts, called by its folder, only
+	 * runs), the mark of the wallpaper, unsaved text, a change by another
+	 * app, and the warning of one that failed to build.
+	 */
+	public static List<Row> dress(Facts facts, List<Row> rows) {
+		List<Row> dressed = new ArrayList<>(rows.size());
+		Holdings holdings = facts.holdings();
+		for (Row row : rows) {
+			if (row.kind() == Row.Kind.MORE || row.key().isEmpty()) {
+				dressed.add(row);
+				continue;
+			}
+			int slash = row.key().lastIndexOf('/');
+			String folder = slash < 0 ? "" : row.key().substring(0, slash);
+			String file = row.key().substring(slash + 1);
+			OpenProject.Runs known = facts.runs().of(row.key(), file);
+			Row offered = FileActions.of(List.of(row), facts.running(),
+					known != null ? Map.of(row.key(), known) : Map.of(),
+					facts.writableFolders().contains(folder) ||
+							holdings != null && holdings.writes(folder),
+					facts.movableFolders().contains(folder) ||
+							holdings != null && holdings.moves(folder)).get(0);
+			Set<Row.Action> actions = offered.actions();
+			if (Order.isMain(file)) {
+				// Of its folder's actions only Run: Rename would be of main.frag.
+				actions = EnumSet.noneOf(Row.Action.class);
+				if (offered.actions().contains(Row.Action.RUN)) {
+					actions.add(Row.Action.RUN);
+				}
+			}
+			Set<Row.Mark> marks = EnumSet.noneOf(Row.Mark.class);
+			marks.addAll(row.marks());
+			if (row.key().equals(facts.wallpaper())) {
+				marks.add(Row.Mark.WALLPAPER);
+			}
+			dressed.add(new Row(row.key(), row.kind(), row.picture(),
+					row.name(), row.detail(), row.changed(), row.enters(),
+					marks, actions));
+		}
+		return marked(dressed, facts);
 	}
 
 	// Not the first level, where a main.frag is one shader of many.

@@ -4,6 +4,7 @@ import static androidx.core.view.accessibility.AccessibilityNodeInfoCompat.Acces
 
 import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
+import android.graphics.drawable.Drawable;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.SpannableString;
@@ -68,6 +69,10 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 
 		/** The order was tapped, at view, a heading's end. */
 		default void onOrder(@NonNull View view) {
+		}
+
+		/** What stands at the end of a heading to go on was tapped. */
+		default void onLink() {
 		}
 	}
 
@@ -385,13 +390,26 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		private final boolean large;
 		private final TextView heading;
 		private final TextView order;
+		// Whether what stands at the end goes on, not chooses the order.
+		private boolean link;
+		// The arrow of a menu, which only the order has.
+		private final Drawable arrow;
+		private final int endPadding;
 
 		private HeadingHolder(@NonNull View view) {
 			super(view);
 			heading = view.findViewById(R.id.navigation_section);
 			ViewCompat.setAccessibilityHeading(heading, true);
 			order = view.findViewById(R.id.navigation_order);
-			order.setOnClickListener(listener::onOrder);
+			arrow = TextViewCompat.getCompoundDrawablesRelative(order)[2];
+			endPadding = order.getPaddingEnd();
+			order.setOnClickListener(tapped -> {
+				if (link) {
+					listener.onLink();
+				} else {
+					listener.onOrder(tapped);
+				}
+			});
 			ViewCompat.setAccessibilityDelegate(order,
 					new AccessibilityDelegateCompat() {
 						@Override
@@ -400,8 +418,10 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 								@NonNull AccessibilityNodeInfoCompat info) {
 							super.onInitializeAccessibilityNodeInfo(host,
 									info);
-							info.setRoleDescription(host.getContext()
-									.getString(R.string.nav_pop_up_menu));
+							if (!link) {
+								info.setRoleDescription(host.getContext()
+										.getString(R.string.nav_pop_up_menu));
+							}
 						}
 					});
 			// Over the lines beside it, where its order reaches into them.
@@ -429,9 +449,15 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 						text.length(), 0);
 				heading.setText(text);
 			}
-			boolean chooses = item.ordered() &&
+			link = item.link() != null;
+			boolean chooses = link || item.ordered() &&
 					NavigationAdapter.this.order != null;
-			order.setText(NavigationAdapter.this.order);
+			order.setText(link ? item.link() : NavigationAdapter.this.order);
+			TextViewCompat.setCompoundDrawablesRelative(order, null, null,
+					link ? null : arrow, null);
+			order.setPaddingRelative(order.getPaddingStart(),
+					order.getPaddingTop(), link ? order.getPaddingStart()
+					: endPadding, order.getPaddingBottom());
 			order.setVisibility(chooses ? View.VISIBLE : View.GONE);
 			// The line is no higher for what is tapped in it: what that
 			// takes more lies over the free space above and below.

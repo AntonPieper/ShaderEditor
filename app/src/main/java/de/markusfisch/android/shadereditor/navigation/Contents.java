@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.navigation;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 
@@ -86,6 +87,37 @@ public final class Contents {
 				}
 				return order != 0 ? order : a.path.compareTo(b.path);
 			});
+		}
+	}
+
+	/**
+	 * What items hold, where the files named in touched were changed
+	 * at the time said there if that is later than the reading's: what
+	 * this app saved since it read, which it knows without reading again.
+	 */
+	public static Contents told(String in, List<OpenProject.Item> items,
+			Map<String, Long> touched) {
+		List<OpenProject.Item> told = new ArrayList<>(items.size());
+		for (OpenProject.Item item : items) {
+			Long time = touched.get(item.path().toString());
+			told.add(time != null && time > item.modified()
+					? new OpenProject.Item(item.path(), item.folder(),
+					item.size(), time)
+					: item);
+		}
+		return new Contents(in, told);
+	}
+
+	/**
+	 * Forgets the saves made before a walk began: it saw those files,
+	 * which may have been deleted or renamed since. Those made since
+	 * stay.
+	 */
+	public static void forgetSaves(Map<String, Long> touched, long began) {
+		for (Iterator<Long> it = touched.values().iterator(); it.hasNext(); ) {
+			if (it.next() < began) {
+				it.remove();
+			}
 		}
 	}
 

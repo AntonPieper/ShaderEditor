@@ -3,8 +3,10 @@ package de.markusfisch.android.shadereditor.navigation;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import de.markusfisch.android.shadereditor.project.ProjectManifest;
 
@@ -34,6 +36,16 @@ public final class Holdings {
 
 	private final Map<String, Held> held = new HashMap<>();
 	private final Map<String, Boolean> tiles = new HashMap<>();
+	// My shaders by when they were changed: the reading that stands, and
+	// the last one, which stands from the next settle. And the pictures
+	// kept of the first of them, and how many of them are shown.
+	private Latest latest;
+	private Latest later;
+	private Map<String, byte[]> shots = new HashMap<>();
+	private int shown = Latest.PAGE;
+	// The folders of those shaders where files can be changed, and moved.
+	private final Set<String> writes = new HashSet<>();
+	private final Set<String> moves = new HashSet<>();
 
 	/**
 	 * What folder holds, with the pictures of the shaders changed last, or
@@ -76,9 +88,69 @@ public final class Holdings {
 		held.putAll(read);
 	}
 
+	/**
+	 * Takes the last reading of all shaders with the pictures read for
+	 * the first of them. It stands once nobody sees what stood before,
+	 * or at once where follow says that this app did what it shows: what
+	 * one does oneself is no surprise.
+	 */
+	public void put(Latest read, Map<String, byte[]> pictures,
+			boolean follow) {
+		later = read;
+		shots = pictures;
+		if (follow) {
+			latest = read;
+		}
+	}
+
+	/** Takes the folders where files can be changed and where moved. */
+	public void putChanges(Set<String> write,
+			Set<String> move) {
+		writes.addAll(write);
+		moves.addAll(move);
+	}
+
+	/** Whether the files of the folder at path can be changed. */
+	boolean writes(String path) {
+		return writes.contains(path);
+	}
+
+	/** Whether they can be moved. */
+	boolean moves(String path) {
+		return moves.contains(path);
+	}
+
+	/** The level of all shaders was left: it begins at its first page. */
+	public void collapse() {
+		shown = Latest.PAGE;
+	}
+
+	/** What stands: the first reading since {@link #settle()}, or null. */
+	public Latest latest() {
+		if (latest == null) {
+			latest = later;
+		}
+		return latest;
+	}
+
+	/** What pictures are to be read for: what stands, else what is read. */
+	public Latest wanted(Latest read) {
+		return latest != null ? latest : read;
+	}
+
+	/** How many of all shaders are shown with their pictures. */
+	public int shown() {
+		return shown;
+	}
+
+	/** Shows one page more of all shaders. */
+	public void more() {
+		shown += Latest.PAGE;
+	}
+
 	/** The pictures of shaders shown, by the paths of their files. */
 	public Map<String, byte[]> pictures() {
-		Map<String, byte[]> pictures = new HashMap<>();
+		Map<String, byte[]> pictures = new HashMap<>(shots);
 		for (Held folder : held.values()) {
 			for (Row row : folder.pictures()) {
 				if (row.picture().png() != null) {
@@ -92,6 +164,7 @@ public final class Holdings {
 	/** Nobody sees them now: each may stand anew. */
 	public void settle() {
 		tiles.clear();
+		latest = null;
 	}
 
 	/**

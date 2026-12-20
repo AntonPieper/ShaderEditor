@@ -350,6 +350,14 @@
 	<string name="nav_order_name">By name</string>
 	<string name="nav_pictures">Pictures</string>
 	<string name="nav_list">List</string>
+	<string name="nav_recent">Недавние</string>
+	<string name="nav_all_link">Все %d</string>
+	<string name="nav_all_shaders">Все шейдеры</string>
+	<string name="nav_this_week">На этой неделе</string>
+	<string name="nav_last_week">На прошлой неделе</string>
+	<string name="nav_undated">Без даты</string>
+	<string name="nav_today">Сегодня</string>
+	<string name="nav_in_folder">в %s</string>
 	<string name="nav_my_folders">My folders</string>
 	<string name="nav_in_no_folder">Not in a folder</string>
 	<string name="nav_my_shaders">My shaders</string>

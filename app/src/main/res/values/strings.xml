@@ -345,6 +345,14 @@
 	<string name="nav_order_name">By name</string>
 	<string name="nav_pictures">Pictures</string>
 	<string name="nav_list">List</string>
+	<string name="nav_recent">Recent</string>
+	<string name="nav_all_link">All %d</string>
+	<string name="nav_all_shaders">All shaders</string>
+	<string name="nav_this_week">This week</string>
+	<string name="nav_last_week">Last week</string>
+	<string name="nav_undated">No date</string>
+	<string name="nav_today">Today</string>
+	<string name="nav_in_folder">in %s</string>
 	<string name="nav_my_folders">My folders</string>
 	<string name="nav_in_no_folder">Not in a folder</string>
 	<string name="nav_my_shaders">My shaders</string>
