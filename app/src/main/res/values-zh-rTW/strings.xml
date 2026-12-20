@@ -284,6 +284,9 @@
 
 	<string name="write_access_required">需要外部存儲寫入權限才能匯出。</string>
 	<string name="read_access_required">需要外部存儲讀取權限才能匯入。</string>
+	<plurals name="n_files_saved">
+		<item quantity="other">已儲存 %1$d 個檔案</item>
+	</plurals>
 	<plurals name="n_shaders_successfully_exported">
 		<item quantity="other">%1$d 個著色器已成功匯出</item>
 	</plurals>

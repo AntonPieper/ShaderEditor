@@ -303,6 +303,11 @@
 	<!-- ImportExport -->
 	<string name="write_access_required">Для экспортирования на внешний носитель требуется доступ к записи.</string>
 	<string name="read_access_required">Для импортирования из внешнего носителя требуется доступ к чтению.</string>
+	<plurals name="n_files_saved">
+		<item quantity="one">Сохранён %1$d файл</item>
+		<item quantity="few">Сохранено %1$d файла</item>
+		<item quantity="many">Сохранено %1$d файлов</item>
+	</plurals>
 	<plurals name="n_shaders_successfully_exported">
 		<item quantity="one">%1$d шейдер успешно экспортирован</item>
 		<item quantity="few">%1$d шейдера успешно экспортированы</item>

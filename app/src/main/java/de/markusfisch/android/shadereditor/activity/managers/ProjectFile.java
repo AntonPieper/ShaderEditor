@@ -30,7 +30,8 @@ public final class ProjectFile implements OpenItem {
 	public interface Listener {
 		void onChanged();
 
-		void onSaved();
+		// An explicit save went through; count is how many files it wrote.
+		void onSaved(int count);
 
 		// Files were written, whatever else was not. A save on request
 		// counts for the file shown also when it had nothing to write.
@@ -285,7 +286,7 @@ public final class ProjectFile implements OpenItem {
 			// else each file is named with what became of it.
 			if (told.isEmpty()) {
 				if (explicit) {
-					listener.onSaved();
+					listener.onSaved(written.size());
 				}
 			} else {
 				listener.onFailed(TextUtils.join("\n", told));

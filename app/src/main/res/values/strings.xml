@@ -303,6 +303,10 @@
 	<!-- ImportExport -->
 	<string name="write_access_required">Write access to external storage is required for export to work.</string>
 	<string name="read_access_required">Read access to external storage is required for import to work.</string>
+	<plurals name="n_files_saved">
+		<item quantity="one">%1$d file saved</item>
+		<item quantity="other">%1$d files saved</item>
+	</plurals>
 	<plurals name="n_shaders_successfully_exported">
 		<item quantity="one">%1$d shader successfully exported</item>
 		<item quantity="other">%1$d shaders successfully exported</item>

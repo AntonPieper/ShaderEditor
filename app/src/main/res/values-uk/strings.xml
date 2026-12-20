@@ -303,6 +303,12 @@
 	<!-- ImportExport -->
 	<string name="write_access_required">Для роботи експорту потрібен доступ для запису на зовнішню пам\'ять.</string>
 	<string name="read_access_required">Для роботи імпорту потрібен доступ для читання зовнішньої пам\'яті.</string>
+	<plurals name="n_files_saved">
+		<item quantity="one">Збережено %1$d файл</item>
+		<item quantity="few">Збережено %1$d файли</item>
+		<item quantity="many">Збережено %1$d файлів</item>
+		<item quantity="other">Збережено %1$d файлів</item>
+	</plurals>
 	<plurals name="n_shaders_successfully_exported">
 		<item quantity="one">Успішно експортовано %1$d шейдер</item>
 		<item quantity="few">Успішно експортовано %1$d шейдери</item>

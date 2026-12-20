@@ -1617,8 +1617,11 @@ public final class LibraryScreen implements ShaderScreen {
 			}
 
 			@Override
-			public void onSaved() {
-				uiManager.showNotice(activity.getText(R.string.shader_saved),
+			public void onSaved(int count) {
+				uiManager.showNotice(count > 1
+								? activity.getResources().getQuantityString(
+										R.plurals.n_files_saved, count, count)
+								: activity.getText(R.string.shader_saved),
 						ShaderScreen.SAVED_NOTICE_MILLIS);
 				ProjectFile file = files.file();
 				if (file != null) {
