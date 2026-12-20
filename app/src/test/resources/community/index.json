@@ -1,0 +1,148 @@
+{
+ "version": 1,
+ "moved": null,
+ "shaders": 24,
+ "authors": 1,
+ "page": 50,
+ "groups": {
+  "touch": 9,
+  "tilt": 5,
+  "sound": 1,
+  "camera": 2,
+  "clock": 2,
+  "phone": 6,
+  "multipass": 3,
+  "wallpaper": 2
+ },
+ "picks": [
+  {
+   "heading": "For the home screen",
+   "shaders": [
+    {
+     "id": "anton/Horizon",
+     "name": "Horizon",
+     "line": "Swipe home screen pages; near hills move most",
+     "author": "anton",
+     "repository": "https://github.com/AntonPieper/ShaderEditor/tree/integration/project-mode/app/src/debug/assets/examples",
+     "commit": "a5ba04e76779cec0a9add81b081a3d0a56c49810",
+     "licence": "MIT",
+     "licenceText": "licences/f97454014f68.txt",
+     "groups": [
+      "clock",
+      "phone",
+      "wallpaper"
+     ],
+     "passes": 1,
+     "picture": "pictures/anton-horizon-2c044533.webp",
+     "square": "pictures/anton-horizon-2c044533-sq.webp",
+     "run": "runs/anton-horizon-2c044533.json",
+     "zip": {
+      "url": "zips/anton-horizon-2c044533.zip",
+      "bytes": 2854,
+      "sha256": "2c044533494f00836975cfe570c32ba94ec5aa57f0570ddd00abc82ace45f2b6"
+     },
+     "likes": 0,
+     "dislikes": 0,
+     "comments": 0,
+     "opens": 0,
+     "talk": "https://github.com/AntonPieper/shadereditor-community-talk/issues/14",
+     "since": "2026-12-20",
+     "changed": "2026-12-20"
+    },
+    {
+     "id": "anton/Ink",
+     "name": "Ink",
+     "line": "Tilt the phone; the ink drifts downhill",
+     "author": "anton",
+     "repository": "https://github.com/AntonPieper/ShaderEditor/tree/integration/project-mode/app/src/debug/assets/examples",
+     "commit": "a5ba04e76779cec0a9add81b081a3d0a56c49810",
+     "licence": "MIT",
+     "licenceText": "licences/f97454014f68.txt",
+     "groups": [
+      "touch",
+      "tilt",
+      "multipass",
+      "wallpaper"
+     ],
+     "passes": 2,
+     "picture": "pictures/anton-ink-3f090e7a.webp",
+     "square": "pictures/anton-ink-3f090e7a-sq.webp",
+     "run": "runs/anton-ink-3f090e7a.json",
+     "zip": {
+      "url": "zips/anton-ink-3f090e7a.zip",
+      "bytes": 93151,
+      "sha256": "3f090e7ad85990260313bb01f022d1438bdc29d0ccec3325dc5b067df2a70f6a"
+     },
+     "likes": 0,
+     "dislikes": 0,
+     "comments": 0,
+     "opens": 0,
+     "talk": "https://github.com/AntonPieper/shadereditor-community-talk/issues/15",
+     "since": "2026-12-20",
+     "changed": "2026-12-20"
+    }
+   ]
+  },
+  {
+   "heading": "To look at",
+   "shaders": [
+    {
+     "id": "anton/GLES 3",
+     "name": "GLES 3",
+     "line": "Wait a moment; hashed tiles turn their paths",
+     "author": "anton",
+     "repository": "https://github.com/AntonPieper/ShaderEditor/tree/integration/project-mode/app/src/debug/assets/examples",
+     "commit": "a5ba04e76779cec0a9add81b081a3d0a56c49810",
+     "licence": "MIT",
+     "licenceText": "licences/f97454014f68.txt",
+     "groups": [],
+     "passes": 1,
+     "picture": "pictures/anton-gles-3-c1948938.webp",
+     "square": "pictures/anton-gles-3-c1948938-sq.webp",
+     "run": "runs/anton-gles-3-c1948938.json",
+     "zip": {
+      "url": "zips/anton-gles-3-c1948938.zip",
+      "bytes": 90549,
+      "sha256": "c194893811a0606a9721eaa74478600da21b802d3e623faf913d2dc9d6c27633"
+     },
+     "likes": 0,
+     "dislikes": 0,
+     "comments": 0,
+     "opens": 0,
+     "talk": "https://github.com/AntonPieper/shadereditor-community-talk/issues/13",
+     "since": "2026-12-20",
+     "changed": "2026-12-20"
+    },
+    {
+     "id": "anton/Swirl",
+     "name": "Swirl",
+     "line": "Drag across the image; it twists where you began",
+     "author": "anton",
+     "repository": "https://github.com/AntonPieper/ShaderEditor/tree/integration/project-mode/app/src/debug/assets/examples",
+     "commit": "a5ba04e76779cec0a9add81b081a3d0a56c49810",
+     "licence": "MIT",
+     "licenceText": "licences/f97454014f68.txt",
+     "groups": [
+      "touch"
+     ],
+     "passes": 1,
+     "picture": "pictures/anton-swirl-237100e6.webp",
+     "square": "pictures/anton-swirl-237100e6-sq.webp",
+     "run": "runs/anton-swirl-237100e6.json",
+     "zip": {
+      "url": "zips/anton-swirl-237100e6.zip",
+      "bytes": 90234,
+      "sha256": "237100e609cf6fe27090d15bb66139ab86a9cc5701b2f06a8e3599e854413d39"
+     },
+     "likes": 0,
+     "dislikes": 0,
+     "comments": 0,
+     "opens": 0,
+     "talk": "https://github.com/AntonPieper/shadereditor-community-talk/issues/23",
+     "since": "2026-12-20",
+     "changed": "2026-12-20"
+    }
+   ]
+  }
+ ]
+}
