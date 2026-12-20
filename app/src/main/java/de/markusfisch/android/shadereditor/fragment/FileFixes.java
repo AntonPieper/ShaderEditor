@@ -132,11 +132,12 @@ final class FileFixes implements CodeView.RowFix {
 				: List.of();
 	}
 
-	void applyToWarning(@NonNull String message) {
+	// Returns whether the text was changed; Add input opens a screen.
+	boolean applyToWarning(@NonNull String message) {
 		String sampler = attachable(message);
 		if (sampler != null) {
 			host.links().attachInput(sampler);
-			return;
+			return false;
 		}
 		// By the text as it is now: nothing if the rule no longer holds.
 		UseBuiltin.Edit use = renaming(message);
@@ -144,6 +145,7 @@ final class FileFixes implements CodeView.RowFix {
 			host.document().replace(use.start(), use.end(),
 					Text.of(use.text()));
 		}
+		return use != null;
 	}
 
 	// The rename for a likely typo, where the file is a shader of a folder

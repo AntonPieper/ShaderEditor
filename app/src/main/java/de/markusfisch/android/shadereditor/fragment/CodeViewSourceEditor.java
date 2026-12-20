@@ -744,15 +744,15 @@ final class CodeViewSourceEditor implements SourceEditor {
 	}
 
 	@Override
-	public void applyFix(@NonNull ProjectDiagnostic error, int index) {
+	public boolean applyFix(@NonNull ProjectDiagnostic error, int index) {
 		if (error.severity() == ProjectDiagnostic.Severity.WARNING) {
-			fixes.applyToWarning(error.message());
-			return;
+			return fixes.applyToWarning(error.message());
 		}
 		int line = marks.lineOf(error.line() - 1, error.message());
 		if (line >= 0) {
 			view.applyFixOf(line, index);
 		}
+		return false;
 	}
 
 	@Override
