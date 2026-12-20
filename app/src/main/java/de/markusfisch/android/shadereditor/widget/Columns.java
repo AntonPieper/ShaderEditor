@@ -50,6 +50,23 @@ final class Columns {
 		return line.length();
 	}
 
+	// The first offset a match of length characters may start at to have a
+	// part in the columns shown, when offsetAtLeft is the offset nearest the
+	// left edge. A character cut by the edge counts, and when the edge is in
+	// its right half the nearest offset is the one after it, so a match that
+	// ends with it starts length offsets before that.
+	static int markFrom(int offsetAtLeft, int length) {
+		return Math.max(0, offsetAtLeft - length);
+	}
+
+	// The offset after the last a match may start at, when offsetAtRight is
+	// the offset nearest the right edge. A character cut by the edge counts,
+	// and it is the one at the nearest offset when the edge is in its left
+	// half, else the one before.
+	static int markTo(int offsetAtRight, int lineLength) {
+		return Math.min(lineLength, offsetAtRight + 1);
+	}
+
 	// What one drawText each draws: start, end, column and colour, four ints a
 	// piece. A piece holds no tab and is not only spaces; pieces of one colour
 	// that only spaces separate are one piece.

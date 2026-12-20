@@ -7,6 +7,8 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import java.util.Random;
+
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.LineStyles;
 import de.markusfisch.android.shadereditor.editor.Text;
@@ -43,6 +45,42 @@ public class ColumnsTest {
 		for (int offset = 0; offset <= line.length(); ++offset) {
 			assertEquals(offset, Columns.offsetAt(line,
 					Columns.columnOf(line, offset, 4), 4));
+		}
+	}
+
+	@Test
+	public void marksCoverEveryMatchWithAPartInTheColumnsShown() {
+		Random random = new Random(11);
+		String alphabet = "ab\t ";
+		for (int i = 0; i < 20_000; ++i) {
+			StringBuilder sb = new StringBuilder();
+			for (int n = random.nextInt(30); n > 0; --n) {
+				sb.append(alphabet.charAt(random.nextInt(alphabet.length())));
+			}
+			String line = sb.toString();
+			int tabWidth = 1 + random.nextInt(8);
+			// Edges anywhere, in the middle of a character too.
+			float left = random.nextInt(400) / 10f - 5;
+			float right = left + random.nextInt(300) / 10f;
+			String query = "";
+			for (int n = 1 + random.nextInt(3); n > 0; --n) {
+				query += alphabet.charAt(random.nextInt(alphabet.length()));
+			}
+			int length = query.length();
+			int from = Columns.markFrom(
+					Columns.offsetAt(line, left, tabWidth), length);
+			int to = Columns.markTo(
+					Columns.offsetAt(line, right, tabWidth), line.length());
+			for (int at = line.indexOf(query); at > -1;
+					at = line.indexOf(query, at + 1)) {
+				// Its columns: whether any shows between the edges.
+				float start = Columns.columnOf(line, at, tabWidth);
+				float end = Columns.columnOf(line, at + length, tabWidth);
+				if (end > left && start < right) {
+					assertTrue(line + " " + query + " at " + at + " " + left +
+							".." + right, at >= from && at < to);
+				}
+			}
 		}
 	}
 

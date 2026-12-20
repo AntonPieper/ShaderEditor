@@ -401,6 +401,12 @@ public class CodeView extends View {
 	private int[] markedLines = NO_LINES;
 	// What Find marks on the lines on screen; nothing when empty.
 	private Search.Query found = Search.Query.NONE;
+	// The count of found, which says where a stretch too hard to read for a
+	// frame has its matches; null while it is counted.
+	@Nullable
+	private Search.Matches foundMatches;
+	private final Search.Budget marksBudget = new Search.Budget(0);
+	private final FoundMarks foundMarks = new FoundMarks();
 	private Runnable documentShown;
 	// The fix pressed, or -1.
 	private int fixPressed = -1;
@@ -612,10 +618,12 @@ public class CodeView extends View {
 	}
 
 	// From the lines' own text in the frame that draws them; nothing for an
-	// empty query.
-	public void setFound(@NonNull Search.Query query) {
-		if (!query.equals(found)) {
+	// empty query. The matches are the count of it, if there is one.
+	public void setFound(@NonNull Search.Query query,
+			@Nullable Search.Matches matches) {
+		if (!query.equals(found) || matches != foundMatches) {
 			found = query;
+			foundMatches = matches;
 			invalidate();
 		}
 	}
@@ -1617,8 +1625,9 @@ public class CodeView extends View {
 			}
 			canvas.translate(textLeft, top);
 			if (!found.isEmpty()) {
-				drawFound(canvas, s, layout, selStart - lineStart,
-						selEnd - lineStart);
+				drawFound(canvas, text, lineStart, s, layout,
+						selStart - lineStart, selEnd - lineStart,
+						clipLeft - textLeft, right - textLeft);
 			}
 			if (selStart < selEnd && selStart <= lineEnd &&
 					selEnd > lineStart) {
@@ -1681,16 +1690,62 @@ public class CodeView extends View {
 		}
 	}
 
-	// Marks the matches of found in line s, but the one that is the
-	// selection, which the selection marks.
-	private void drawFound(Canvas canvas, String s, LineLayout layout,
-			int selStart, int selEnd) {
-		fill.setColor(appearance.foundColor);
+	// Marks the matches of found in the part of line s from left to right,
+	// but the one that is the selection, which the selection marks. It reads
+	// the part, and as far beyond as a match is long on each side; where
+	// that does not tell, the count does, if it is there.
+	private void drawFound(Canvas canvas, Text text, int lineStart, String s,
+			LineLayout layout, int selStart, int selEnd, float left,
+			float right) {
 		int length = found.text().length();
-		for (int at = Search.inLine(s, 0, found); at > -1;
-				at = Search.inLine(s, at + length, found)) {
-			if (at != selStart || at + length != selEnd) {
-				layout.drawSelection(canvas, at, at + length, fill);
+		int from = Columns.markFrom(layout.offsetAt(left), length);
+		int to = Columns.markTo(layout.offsetAt(right), s.length());
+		if (from >= to) {
+			return;
+		}
+		fill.setColor(appearance.foundColor);
+		foundMarks.begin(canvas, layout, length, selStart, selEnd);
+		marksBudget.reset(Search.marksBudget(from, to, length));
+		if (Search.marks(s, from, to, found, marksBudget, foundMarks)) {
+			return;
+		}
+		Search.Matches matches = foundMatches;
+		if (matches == null || matches.text() != text ||
+				!matches.query().equals(found)) {
+			return;
+		}
+		int first = Math.max(lineStart + from,
+				lineStart + foundMarks.last + 1);
+		for (int i = matches.after(first); i < matches.count() &&
+				matches.start(i) < lineStart + to; ++i) {
+			foundMarks.at(matches.start(i) - lineStart);
+		}
+	}
+
+	private final class FoundMarks implements Search.Mark {
+		private Canvas canvas;
+		private LineLayout layout;
+		private int length;
+		private int selStart;
+		private int selEnd;
+		// The last start marked in this line, or -1.
+		private int last;
+
+		private void begin(Canvas canvas, LineLayout layout, int length,
+				int selStart, int selEnd) {
+			this.canvas = canvas;
+			this.layout = layout;
+			this.length = length;
+			this.selStart = selStart;
+			this.selEnd = selEnd;
+			last = -1;
+		}
+
+		@Override
+		public void at(int start) {
+			last = start;
+			if (start != selStart || start + length != selEnd) {
+				layout.drawSelection(canvas, start, start + length, fill);
 			}
 		}
 	}
