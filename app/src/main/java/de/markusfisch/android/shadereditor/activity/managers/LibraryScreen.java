@@ -127,6 +127,8 @@ public final class LibraryScreen implements ShaderScreen {
 	private RunGuard guard;
 	@Nullable
 	private Snackbar heldMessage;
+	// What the save that is being told of wrote.
+	private Set<ProjectPath> lastWritten = Set.of();
 	// Null for a new screen, and where the shaders are rows of the
 	// database.
 	@Nullable
@@ -751,6 +753,20 @@ public final class LibraryScreen implements ShaderScreen {
 	@Override
 	public void updateWallpaper() {
 		updateFileWallpaper();
+	}
+
+	@Nullable
+	@Override
+	public String wallpaperFrom() {
+		// Set as wallpaper takes what runs: when that is not the open file,
+		// the entry says which file it is.
+		if (open instanceof ProjectFile file) {
+			ProjectPath running = file.getProject().running();
+			if (running != null && !running.equals(file.getPath())) {
+				return running.getFileName();
+			}
+		}
+		return null;
 	}
 
 	@Override
@@ -1617,11 +1633,36 @@ public final class LibraryScreen implements ShaderScreen {
 
 			@Override
 			public void onSaved(int count) {
-				uiManager.showNotice(count > 1
-								? activity.getResources().getQuantityString(
-										R.plurals.n_files_saved, count, count)
-								: activity.getText(R.string.shader_saved),
-						ShaderScreen.SAVED_NOTICE_MILLIS);
+				Set<ProjectPath> written = lastWritten;
+				lastWritten = Set.of();
+				// The home screen stays as it was: where the wallpaper is made of
+				// what was saved, that is said instead of "saved", with the way
+				// to change it.
+				ProjectFile saved = files.file();
+				ProjectPath running = saved != null
+						? saved.getProject().running()
+						: null;
+				looks.wallpaperReads(files.key(), running, written, touched -> {
+					if (touched.reads()) {
+						Snackbar bar = Message.make(activity,
+								activity.getString(
+										R.string.saved_wallpaper_unchanged),
+								Snackbar.LENGTH_LONG);
+						// The action updates from what runs: offered only when that is
+						// the file the wallpaper was made of.
+						if (touched.ofRunning()) {
+							bar.setAction(R.string.update_wallpaper,
+									v -> updateRunningWallpaper(running));
+						}
+						bar.show();
+						return;
+					}
+					uiManager.showNotice(count > 1
+									? activity.getResources().getQuantityString(
+											R.plurals.n_files_saved, count, count)
+									: activity.getText(R.string.shader_saved),
+							ShaderScreen.SAVED_NOTICE_MILLIS);
+				});
 				ProjectFile file = files.file();
 				if (file != null) {
 					drawer.saved(files.key(), file.getPath());
@@ -1631,6 +1672,7 @@ public final class LibraryScreen implements ShaderScreen {
 			@Override
 			public void onWritten(@NonNull ProjectFile file,
 					@NonNull Set<ProjectPath> written) {
+				lastWritten = written;
 				// Of the project that wrote them, not the one shown now.
 				looks.saved(file.getProject().id(), file.getProject(),
 						written);
@@ -1726,6 +1768,21 @@ public final class LibraryScreen implements ShaderScreen {
 				: open.getSubtitle();
 		uiManager.setToolbarTitle(open.getTitle(), subtitle,
 				open.isModified());
+	}
+
+	// The snackbar's action, some time after it was offered: what runs may
+	// be another file by now, which must not become the wallpaper.
+	private void updateRunningWallpaper(@NonNull ProjectPath offered) {
+		ProjectPath running = open instanceof ProjectFile file
+				? file.getProject().running()
+				: null;
+		if (offered.equals(running)) {
+			updateFileWallpaper();
+		} else if (running != null) {
+			Message.show(activity, activity.getString(
+					R.string.wallpaper_not_updated_runs,
+					running.getFileName()));
+		}
 	}
 
 	// A file of a folder, or a shader that was not moved while a file may

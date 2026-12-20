@@ -78,6 +78,32 @@ public final class WallpaperSnapshots {
 	}
 
 	/**
+	 * What saving paths means for the installed snapshot: reads, it was
+	 * taken of a file of the library and is made of one of them, the file
+	 * or a file it reads (they are in the snapshot's folder under the same
+	 * names); ofRunning, that file is running, so that what is made of
+	 * running is what the wallpaper shows. Off the main thread.
+	 */
+	public record Touched(boolean reads, boolean ofRunning) {
+	}
+
+	public Touched touched(java.util.Collection<ProjectPath> paths,
+			ProjectPath running) {
+		Snapshot installed = current();
+		if (installed == null || installed.origin() == null) {
+			return new Touched(false, false);
+		}
+		for (ProjectPath path : paths) {
+			if (path.equals(installed.origin()) ||
+					new File(installed.folder(), path.toString()).isFile()) {
+				return new Touched(true,
+						installed.origin().equals(running));
+			}
+		}
+		return new Touched(false, false);
+	}
+
+	/**
 	 * Follows the renames and deletions of the library's files like its
 	 * settings: the origin of the installed snapshot is the file's path now,
 	 * or none when the file was deleted. Nothing else in the manifest

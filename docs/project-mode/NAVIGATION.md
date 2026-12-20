@@ -346,7 +346,7 @@ Drawer menu: `Refresh` · `Last changed first` · `By name`.
 
 Row menu: `Run this file` · `Insert as texture` · `Rename` · `Move…` · `Duplicate` · `Delete` · `Set as default shader` · `New file here` · `Remove from list`.
 
-Toolbar menu: `New shader` · `Save` or `Save %d files` · `Save a copy` · `Delete` · `Share` · `Set as wallpaper` or `Update wallpaper` · `Run this file` · `Add uniform or texture` · `Add include` · `Examples` · `Settings` · `FAQ` · `Show extra keys`.
+Toolbar menu: `New shader` · `Save` or `Save %d files` · `Save a copy` · `Delete` · `Share` · `Set as wallpaper` or `Update wallpaper` (with the file's name, `Set Glow.frag as wallpaper`, when what runs is not the file open) · `Run this file` · `Add uniform or texture` · `Add include` · `Examples` · `Settings` · `FAQ` · `Show extra keys`.
 
 New sheet: `New` · `Shader` · `Empty file` · `Name` · `Location` · `Change` · `Cancel` · `Create`.
 

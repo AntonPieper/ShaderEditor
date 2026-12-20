@@ -84,6 +84,11 @@ public interface ShaderScreen {
 
 	boolean isWallpaper();
 
+	// The name of the file Set as wallpaper takes when it is not the one
+	// open, else null.
+	@Nullable
+	String wallpaperFrom();
+
 	void showExamples();
 
 	// Only offered where the shaders are files.

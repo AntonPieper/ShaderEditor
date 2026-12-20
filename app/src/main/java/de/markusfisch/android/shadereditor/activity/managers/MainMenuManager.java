@@ -11,6 +11,7 @@ import android.widget.CompoundButton;
 import android.widget.PopupWindow;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 
 import de.markusfisch.android.shadereditor.R;
@@ -55,6 +56,13 @@ public class MainMenuManager {
 		void onToggleExtraKeys();
 
 		boolean isWallpaper();
+
+		/**
+		 * The name of the file the wallpaper would be made of when it is
+		 * not the one open, else null.
+		 */
+		@Nullable
+		String wallpaperFrom();
 
 		/** Whether the menu shows the entry for action. */
 		boolean offers(@NonNull OpenItem.Action action);
@@ -171,10 +179,16 @@ public class MainMenuManager {
 		menuView.findViewById(R.id.go_to).setVisibility(
 				editorActions.canGoTo() ? View.VISIBLE : View.GONE);
 
+		String from = shaderActions.wallpaperFrom();
+		boolean update = shaderActions.isWallpaper();
 		((Button) menuView.findViewById(R.id.update_wallpaper)).setText(
-				shaderActions.isWallpaper()
-						? R.string.update_wallpaper
-						: R.string.set_as_wallpaper);
+				from == null
+						? activity.getString(update
+								? R.string.update_wallpaper
+								: R.string.set_as_wallpaper)
+						: activity.getString(update
+								? R.string.update_wallpaper_from
+								: R.string.set_file_as_wallpaper, from));
 
 		updateExtraKeysToggle(menuView.findViewById(R.id.show_extra_keys_box),
 				ShaderEditorApp.preferences.showExtraKeys());

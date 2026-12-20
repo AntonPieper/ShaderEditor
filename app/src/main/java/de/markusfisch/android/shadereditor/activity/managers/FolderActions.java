@@ -10,6 +10,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Moves;
@@ -21,6 +22,7 @@ import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.service.ShaderWallpaperService;
 import de.markusfisch.android.shadereditor.widget.NewSheet;
 import de.markusfisch.android.shadereditor.widget.RenameDialog;
 
@@ -362,8 +364,40 @@ final class FolderActions {
 	/** Ask whether to delete the file or folder at path, shown as name. */
 	void delete(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull String name, boolean folder) {
-		ask(project, path, told -> delete(key, project, path, name, folder,
-				readers(told)));
+		ask(project, path, told -> {
+			CharSequence uses = readers(told);
+			if (!holds.projects().isLibrary(key)) {
+				delete(key, project, path, name, folder, uses);
+				return;
+			}
+			// Where the files are, the home screen keeps its own copy of the
+			// wallpaper: the question says so when this is it.
+			holds.projects().onLibrary((library, relocation) ->
+							library.wallpaperFile(holds.projects().wallpaper()
+									.current(), ShaderEditorApp.preferences
+									.getWallpaperShader()),
+					problem -> null, wallpaper -> {
+						boolean its = wallpaper != null && (wallpaper.equals(path) ||
+								folder && wallpaper.toString()
+										.startsWith(path + "/")) &&
+								ShaderWallpaperService.isActive(activity);
+						delete(key, project, path, name, folder, its
+								? join(activity.getString(
+										R.string.delete_is_wallpaper), uses != null
+										? uses
+										: folder
+										? activity.getString(
+										R.string.nav_delete_folder)
+										: null)
+								: uses);
+					});
+		});
+	}
+
+	@NonNull
+	private static CharSequence join(@NonNull String first,
+			@Nullable CharSequence then) {
+		return then != null ? first + "\n\n" + then : first;
 	}
 
 	private void delete(@NonNull String key, @NonNull OpenProject project,

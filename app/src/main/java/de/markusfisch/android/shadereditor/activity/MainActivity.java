@@ -685,6 +685,12 @@ public class MainActivity extends AppCompatActivity {
 						ShaderWallpaperService.isActive(MainActivity.this);
 			}
 
+			@Nullable
+			@Override
+			public String wallpaperFrom() {
+				return screen.wallpaperFrom();
+			}
+
 			@Override
 			public boolean offers(@NonNull OpenItem.Action action) {
 				return screen.open().offers(action);
