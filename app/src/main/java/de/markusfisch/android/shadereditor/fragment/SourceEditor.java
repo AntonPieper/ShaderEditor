@@ -290,8 +290,12 @@ interface SourceEditor {
 		return List.of();
 	}
 
-	/** Apply fix index of fixes(error). */
-	default void applyFix(@NonNull ProjectDiagnostic error, int index) {
+	/**
+	 * Apply fix index of fixes(error). Returns whether it only mended the
+	 * text of a warning, so that the list of errors stays for the others.
+	 */
+	default boolean applyFix(@NonNull ProjectDiagnostic error, int index) {
+		return false;
 	}
 
 	/**

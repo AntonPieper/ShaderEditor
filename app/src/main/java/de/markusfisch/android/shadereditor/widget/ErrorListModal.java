@@ -19,6 +19,7 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
@@ -62,8 +63,12 @@ public class ErrorListModal extends BottomSheetDialogFragment {
 			return List.of();
 		}
 
-		/** Apply fix index of getFixes(error). */
-		default void applyFix(@NonNull ProjectDiagnostic error, int index) {
+		/**
+		 * Apply fix index of getFixes(error). Returns whether that
+		 * mended error and the others listed can be mended next.
+		 */
+		default boolean applyFix(@NonNull ProjectDiagnostic error, int index) {
+			return false;
 		}
 	}
 
@@ -134,8 +139,9 @@ public class ErrorListModal extends BottomSheetDialogFragment {
 			@Override
 			public void apply(@NonNull ProjectDiagnostic error, int index) {
 				Host host = host();
-				if (host != null) {
-					host.applyFix(error, index);
+				if (host != null && host.applyFix(error, index) &&
+						showsOthersThan(error)) {
+					return;
 				}
 				dismiss();
 			}
@@ -180,6 +186,19 @@ public class ErrorListModal extends BottomSheetDialogFragment {
 				}
 			}
 		}
+	}
+
+	// A row that was mended goes at once; the next build says what is
+	// left.
+	private boolean showsOthersThan(@NonNull ProjectDiagnostic error) {
+		if (adapter == null) {
+			return false;
+		}
+		List<ProjectDiagnostic> others = new ArrayList<>(
+				adapter.getCurrentList());
+		others.remove(error);
+		adapter.submitList(others);
+		return !others.isEmpty();
 	}
 
 	@Nullable

@@ -775,10 +775,9 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	}
 
 	@Override
-	public void applyFix(@NonNull ProjectDiagnostic error, int index) {
-		if (editor != null && isOfTextShown(error)) {
-			editor.applyFix(error, index);
-		}
+	public boolean applyFix(@NonNull ProjectDiagnostic error, int index) {
+		return editor != null && isOfTextShown(error) &&
+				editor.applyFix(error, index);
 	}
 
 	// Whether error is of the text the editor shows, whose lines it

@@ -12,6 +12,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.AttachInput;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
+import de.markusfisch.android.shadereditor.editor.UseBuiltin;
 import de.markusfisch.android.shadereditor.opengl.UniformWarnings;
 import de.markusfisch.android.shadereditor.project.HostCompletion;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -125,14 +126,38 @@ final class FileFixes implements CodeView.RowFix {
 		return attachable(message) != null
 				? List.of(CodeView.Fix.of(
 				context.getString(R.string.passes_add_input)))
+				: renaming(message) != null
+				? List.of(CodeView.Fix.of(context.getString(R.string.fix_use,
+				UniformWarnings.misnamed(message)[1])))
 				: List.of();
 	}
 
-	void applyToWarning(@NonNull String message) {
+	// Returns whether the text was changed; Add input opens a screen.
+	boolean applyToWarning(@NonNull String message) {
 		String sampler = attachable(message);
 		if (sampler != null) {
 			host.links().attachInput(sampler);
+			return false;
 		}
+		// By the text as it is now: nothing if the rule no longer holds.
+		UseBuiltin.Edit use = renaming(message);
+		if (use != null) {
+			host.document().replace(use.start(), use.end(),
+					Text.of(use.text()));
+		}
+		return use != null;
+	}
+
+	// The rename for a likely typo, where the file is a shader of a folder
+	// that can be changed (as for Add input) or one of the database.
+	@Nullable
+	private UseBuiltin.Edit renaming(@NonNull String message) {
+		String[] names = UniformWarnings.misnamed(message);
+		FileLinks links = host.links();
+		return names != null && (links == null || links.canAttachInput())
+				? UseBuiltin.edit(host.document().text().toString(),
+				names[0], names[1])
+				: null;
 	}
 
 	// The sampler of a message that reads black for want of an input,
