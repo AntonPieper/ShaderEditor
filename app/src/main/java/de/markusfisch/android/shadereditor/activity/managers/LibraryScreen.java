@@ -1259,6 +1259,21 @@ public final class LibraryScreen implements ShaderScreen {
 	private void bring(@NonNull String key, @NonNull String file,
 			@NonNull String statement, @NonNull Consumer<String> done) {
 		ProjectPath edited = ProjectPath.parse(file).value();
+		ProjectFile open = files.file();
+		boolean readOnly = open != null && key.equals(files.key()) &&
+				open.isReadOnly();
+		switch (InsertTexture.bringing(statement, readOnly)) {
+			case PLACE -> {
+				done.accept(statement);
+				return;
+			}
+			case READ_ONLY -> {
+				tellReadOnly(open);
+				return;
+			}
+			default -> {
+			}
+		}
 		AppTextures.Brought[] brought = {null};
 		holds.projects().change(key, store -> {
 			brought[0] = MicrophoneNotes.asks(statement)
@@ -1288,6 +1303,18 @@ public final class LibraryScreen implements ShaderScreen {
 			drawer.reread(key);
 			shown.getProject().refresh(read -> done.accept(brought[0].text()));
 		});
+	}
+
+	// Its action is the way out of a folder that cannot be written: it
+	// stays long enough to be read and reached, which a long message's
+	// 2.75 s are not.
+	private void tellReadOnly(@NonNull ProjectFile file) {
+		String name = file.getProject().name();
+		Message.make(activity, activity.getString(R.string.file_read_only,
+						name != null ? name : file.getTitle()),
+				READ_ONLY_MILLIS)
+				.setAction(R.string.duplicate_shader, v -> file.saveCopy())
+				.show();
 	}
 
 	// The pass of Notes and its library, from the app, beside edited.
@@ -1963,18 +1990,7 @@ public final class LibraryScreen implements ShaderScreen {
 
 			@Override
 			public void onReadOnly(@NonNull ProjectFile file) {
-				String name = file.getProject().name();
-				// Its action is the way out of a folder that cannot be written: it
-				// stays long enough to be read and reached, which a long message's
-				// 2.75 s are not.
-				Message.make(activity, activity.getString(
-								R.string.file_read_only, name != null
-										? name
-										: file.getTitle()),
-						READ_ONLY_MILLIS)
-						.setAction(R.string.duplicate_shader,
-								v -> file.saveCopy())
-						.show();
+				tellReadOnly(file);
 			}
 
 			@Override
