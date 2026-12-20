@@ -48,6 +48,34 @@ inactive 4
 off 0 0 0
 on 28 1
 end
+case examples/Campfire/main.frag#0 7cffa51ce66fa727
+clean
+active 0-2,6-34,37-51,53-133
+inactive 4
+off 0 0 0
+on 129 1
+end
+case examples/Campfire/main.frag#1 21bf3e2be34bce89
+clean
+active 0-2,6-38,41-55,57-98
+inactive 4
+off 0 0 0
+on 94 1
+end
+case examples/Campfire/main.frag#2 f027cddf6347aa54
+clean
+active 0-2,6-32,35-49,51-62
+inactive 4
+off 0 0 0
+on 58 1
+end
+case examples/Campfire/main.frag#3 7a77c2ab2a4085d9
+clean
+active 0-2,6-44,47-61,63-120
+inactive 4
+off 0 0 0
+on 116 1
+end
 case examples/Clock.frag#0 4a4c0d0f80af2a4b
 clean
 active 0-2,6-61
@@ -160,6 +188,20 @@ inactive 4
 off 0 0 0
 on 54 1
 end
+case examples/Glyphs/main.frag#0 7f29179b73f9ad17
+clean
+active 0-2,6-36,39-53,55-89
+inactive 4
+off 0 0 0
+on 85 1
+end
+case examples/Glyphs/main.frag#1 873bbfbf4a8a8a0e
+clean
+active 0-2,6-39,42-56,58-125
+inactive 4
+off 0 0 0
+on 121 1
+end
 case examples/Horizon.frag#0 39a4d53035477e5c
 clean
 active 0-2,6-28,30-99
@@ -215,6 +257,69 @@ active 0-2,6-56
 inactive 4
 off 0 0 0
 on 55 1
+end
+case examples/Pond/main.frag#0 7399bb09c717c3ba
+clean
+active 0-2,6-37
+inactive 4
+off 0 0 0
+on 36 1
+end
+case examples/Pond/main.frag#1 8a53fd20f79395f7
+clean
+active 0-2,6-20
+inactive 4
+off 0 0 0
+on 19 1
+end
+case examples/Pond/main.frag#2 e0b7829e04fb22cc
+clean
+active 0-2,6-33,36-50,52-110
+inactive 4
+off 0 0 0
+on 106 1
+end
+case examples/Pond/main.frag#3 cc0639f5e7d334bb
+clean
+active 0-2,6-47,50-64,66-88,90-113
+inactive 4
+off 0 0 0
+on 108 1
+end
+case examples/Pond/main.frag#4 18a06be08a9ad974
+clean
+active 0-2,6-41
+inactive 4
+off 0 0 0
+on 40 1
+end
+case examples/Pond/main.frag#5 36566f22d6e16134
+clean
+active 0-2,6-42,45-59,61-72,74-97
+inactive 4
+off 0 0 0
+on 92 1
+end
+case examples/Rain/main.frag#0 c51a6326131c54fe
+clean
+active 0-2,6-34,37-51,53-104
+inactive 4
+off 0 0 0
+on 100 1
+end
+case examples/Rain/main.frag#1 ac3799163ebc881c
+clean
+active 0-2,6-39,42-56,58-141
+inactive 4
+off 0 0 0
+on 137 1
+end
+case examples/Rain/main.frag#2 4d5080ffe9645092
+clean
+active 0-2,6-41,44-58,60-94
+inactive 4
+off 0 0 0
+on 90 1
 end
 case examples/Sand/main.frag#0 1d5a21af23c965db
 clean
@@ -376,6 +481,48 @@ active 0-2,6-50,52-56
 inactive 4
 off 0 0 0
 on 54 1
+end
+case examples/Snow/main.frag#0 f6da525f024caeab
+clean
+active 0-2,6-35,38-52,54-112
+inactive 4
+off 0 0 0
+on 108 1
+end
+case examples/Snow/main.frag#1 ad9391e991f6e23a
+clean
+active 0-2,6-34,37-51,53-108
+inactive 4
+off 0 0 0
+on 104 1
+end
+case examples/Snow/main.frag#2 76007133ea19d6d7
+clean
+active 0-2,6-20
+inactive 4
+off 0 0 0
+on 19 1
+end
+case examples/Snow/main.frag#3 4641dfa10875fa18
+clean
+active 0-2,6-62
+inactive 4
+off 0 0 0
+on 61 1
+end
+case examples/Snow/main.frag#4 32490b2a7d51f564
+clean
+active 0-2,6-34,37-51,53-72
+inactive 4
+off 0 0 0
+on 68 1
+end
+case examples/Snow/main.frag#5 79657b5cd2c1a332
+clean
+active 0-2,6-45,48-62,64-123
+inactive 4
+off 0 0 0
+on 119 1
 end
 case examples/Sound.frag#0 80aa2e72a6a0894e
 clean

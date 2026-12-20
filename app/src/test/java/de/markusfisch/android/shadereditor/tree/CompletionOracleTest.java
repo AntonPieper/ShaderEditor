@@ -27,7 +27,17 @@ public class CompletionOracleTest {
 	private static final List<String> MEMBERS_MISSED = List.of(
 			// A swizzle of components in an order the strip does not
 			// list: it lists each component, and xy, xyz and rgb.
+			"member examples/Campfire/main.frag#1:main.frag#1:80@yx",
 			"member examples/Ink/main.frag#0:main.frag#0:133@bgr",
+			"member examples/Pond/main.frag#3:main.frag#3:79@rg",
+			"member examples/Pond/main.frag#3:main.frag#3:84@rg",
+			"member examples/Pond/main.frag#3:main.frag#3:85@ba",
+			"member examples/Pond/main.frag#3:main.frag#3:112@rg",
+			"member examples/Pond/main.frag#4:main.frag#4:29@rg",
+			"member examples/Rain/main.frag#1:main.frag#1:135@yx",
+			"member examples/Rain/main.frag#2:main.frag#2:73@rg",
+			"member examples/Snow/main.frag#1:main.frag#1:102@yx",
+			"member examples/Snow/main.frag#5:main.frag#5:107@rg",
 			"member shadertoy/pace.json#0:pace.json#0:60@zw",
 			// A struct declared twice, which the compiler refuses: the
 			// fields are those of the last one.

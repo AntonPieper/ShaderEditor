@@ -13,6 +13,14 @@ case examples/Bloom/main.frag#2 75955dddf8797866 0510473511c8d6ea agrees
 rename agrees
 case examples/Bloom/main.frag#3 609969312240d941 9d7c7d6ced83370c agrees
 rename agrees
+case examples/Campfire/main.frag#0 7cffa51ce66fa727 6af44abacd58761a agrees
+rename agrees
+case examples/Campfire/main.frag#1 21bf3e2be34bce89 671d09a15e8f9323 agrees
+rename agrees
+case examples/Campfire/main.frag#2 f027cddf6347aa54 ef6721bcd5ca24eb agrees
+rename agrees
+case examples/Campfire/main.frag#3 7a77c2ab2a4085d9 5c3e7f759c8fba07 agrees
+rename agrees
 case examples/Clock.frag#0 4a4c0d0f80af2a4b c0158de778f25479 agrees
 rename agrees
 case examples/Compass.frag#0 ecb2768495120709 9d6ba5ed9a2e1fef agrees
@@ -45,6 +53,10 @@ case examples/Game_of_Life/main.frag#1 67a78f951af985b9 a0414b494f0c2b2c agrees
 rename agrees
 case examples/Game_of_Life/main.frag#2 7ef7f74a8d07d269 4a9f28921c9dc820 agrees
 rename agrees
+case examples/Glyphs/main.frag#0 7f29179b73f9ad17 4ba84b14f515041c agrees
+rename agrees
+case examples/Glyphs/main.frag#1 873bbfbf4a8a8a0e b22a1b98fea3c050 agrees
+rename agrees
 case examples/Horizon.frag#0 39a4d53035477e5c 381a61c8f56967d9 agrees
 rename agrees
 case examples/Ink/main.frag#0 1253e1a96ad7fdd6 600a7ea70f55bd7f agrees
@@ -60,6 +72,24 @@ rename agrees
 case examples/Mirror.frag#0 636bb2e70b29b249 1ad1243466ee7eb3 agrees
 rename agrees
 case examples/Notifications.frag#0 e1906a259bc0806e 33adc6d0443d1597 agrees
+rename agrees
+case examples/Pond/main.frag#0 7399bb09c717c3ba 27a79f9a997ad7cf agrees
+rename agrees
+case examples/Pond/main.frag#1 8a53fd20f79395f7 0133689b1213569f agrees
+rename agrees
+case examples/Pond/main.frag#2 e0b7829e04fb22cc 91b8574d4c1f61dd agrees
+rename agrees
+case examples/Pond/main.frag#3 cc0639f5e7d334bb 4871ba3c4f50a932 agrees
+rename agrees
+case examples/Pond/main.frag#4 18a06be08a9ad974 1b3039a2fbd075e5 agrees
+rename agrees
+case examples/Pond/main.frag#5 36566f22d6e16134 40050869b0f2d378 agrees
+rename agrees
+case examples/Rain/main.frag#0 c51a6326131c54fe 74e2629991963b99 agrees
+rename agrees
+case examples/Rain/main.frag#1 ac3799163ebc881c d4f68e1ae2807afd agrees
+rename agrees
+case examples/Rain/main.frag#2 4d5080ffe9645092 94be88316ee0f2fb agrees
 rename agrees
 case examples/Sand/main.frag#0 1d5a21af23c965db 55d0909f1039b5e5 agrees
 rename agrees
@@ -106,6 +136,18 @@ rename agrees
 case examples/Smoke/main.frag#9 39e8818ef2f379d1 29c7ef8868de8d9d agrees
 rename agrees
 case examples/Smoke/main.frag#10 d7ea55cd4624c770 99aa49b9d000d51e agrees
+rename agrees
+case examples/Snow/main.frag#0 f6da525f024caeab e209a372131904fb agrees
+rename agrees
+case examples/Snow/main.frag#1 ad9391e991f6e23a 9e516c6fdd17d6ef agrees
+rename agrees
+case examples/Snow/main.frag#2 76007133ea19d6d7 f38d052d0acd4076 agrees
+rename agrees
+case examples/Snow/main.frag#3 4641dfa10875fa18 5bcc5e883b12751e agrees
+rename agrees
+case examples/Snow/main.frag#4 32490b2a7d51f564 e4d0e04e7999e006 agrees
+rename agrees
+case examples/Snow/main.frag#5 79657b5cd2c1a332 762710a7ff9069da agrees
 rename agrees
 case examples/Sound.frag#0 80aa2e72a6a0894e 8c40516312385a27 agrees
 rename agrees

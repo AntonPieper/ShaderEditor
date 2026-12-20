@@ -11,6 +11,11 @@ Each example maps one group of inputs to a picture you can check by looking. The
 ## Wallpapers
 - [Horizon](Horizon.frag) Swipe home screen pages; near hills move most
 - [Ink](Ink/) Tilt the phone; the ink drifts downhill
+- [Rain](Rain/) Wipe the misted window; drops run down past the lights
+- [Pond](Pond/) Touch the water; rings cross and come back
+- [Campfire](Campfire/) Poke the fire; a camp at night in pixels
+- [Snow](Snow/) Tilt to look around the firs; sweep the snow off
+- [Glyphs](Glyphs/) Columns of falling signs; a finger lights them
 
 ## Device inputs
 - [Tilt](Tilt.frag) Tilt the phone; the ball rolls to the low side
