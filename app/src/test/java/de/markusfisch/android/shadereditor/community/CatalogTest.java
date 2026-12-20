@@ -321,11 +321,9 @@ public class CatalogTest {
 		look(false);
 		look(true);
 		assertEquals(List.of("dora/D", "carl/C"), news());
-		assertFalse(catalog.isSeen());
 
 		// Shown, they stay until the drawer is opened again.
 		catalog.see();
-		assertTrue(catalog.isSeen());
 		look(true);
 		assertEquals(List.of("dora/D", "carl/C"), news());
 		look(false);
@@ -333,6 +331,16 @@ public class CatalogTest {
 		catalog = catalog();
 		look(false);
 		assertEquals(List.of(), news());
+	}
+
+	// The list was lost and who saw what was not: the first that comes
+	// stands at once, and what is new in it is said.
+	@Test
+	public void theFirstListSaysWhatIsNewInIt()
+			throws InterruptedException, IOException {
+		shelf.write(Shelf.SEEN, "anna/A".getBytes(), null);
+		look(true);
+		assertEquals(List.of("ben/B"), news());
 	}
 
 	// What comes in while somebody looks was below all else: it is still

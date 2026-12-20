@@ -128,10 +128,13 @@ final class OtherShaders implements FolderSource.Decoration,
 		hold.allNew = true;
 	}
 
-	/** The block of Explore, which says what is new until that was shown. */
+	/**
+	 * The block of Explore, which says how much is new as long as Explore
+	 * lists it: until the drawer is opened again after it was shown.
+	 */
 	@NonNull
 	Row block(@NonNull Row block) {
-		List<Row> news = catalog.isSeen() ? List.of() : news();
+		List<Row> news = news();
 		return news.isEmpty() ? block : Others.news(block, news,
 				activity.getString(R.string.nav_new_count, news.size()));
 	}

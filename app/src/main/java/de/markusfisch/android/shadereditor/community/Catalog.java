@@ -150,11 +150,6 @@ public final class Catalog {
 		return news;
 	}
 
-	/** Whether they were shown since. */
-	public boolean isSeen() {
-		return seen != before;
-	}
-
 	/** What stands is shown now: the next time it is not new. */
 	public void see() {
 		see(stands);
