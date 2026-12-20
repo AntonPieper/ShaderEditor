@@ -88,15 +88,8 @@
 				android:resource="@xml/share_paths"/>
 		</provider>
 
-		<!-- No affinity: its own task holds only this screen, which starts
-			the main screen in the main screen's task (singleTask) and
-			finishes. Android removes a task whose base intent names a
-			component that was just disabled (RecentTasks.
-			cleanupDisabledPackageTasksLocked); the task with the editor
-			must therefore not be the one the launcher entry started. -->
 		<activity
 			android:name=".activity.StartActivity"
-			android:taskAffinity=""
 			android:theme="@style/Theme.ShaderEditor.Splash"
 			android:exported="true"/>
 		<!-- The icons of the app, one launcher entry each; exactly one is

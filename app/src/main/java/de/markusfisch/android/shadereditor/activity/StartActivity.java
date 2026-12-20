@@ -1,16 +1,10 @@
 package de.markusfisch.android.shadereditor.activity;
 
-import android.app.ActivityManager;
 import android.content.Intent;
 import android.os.Bundle;
 
 import androidx.appcompat.app.AppCompatActivity;
 
-/**
- * Where every launcher entry starts. It has a task of its own (no
- * affinity, see the manifest), so it brings the running main screen to
- * the front as it was left, with what is on top of it, or starts it.
- */
 public class StartActivity extends AppCompatActivity {
 	@Override
 	protected void onCreate(Bundle state) {
@@ -20,32 +14,27 @@ public class StartActivity extends AppCompatActivity {
 		// because that would happen after the app is fully
 		// initialized what is too late.
 
-		if (!moveMainTaskToFront()) {
-			startActivity(new Intent(this, MainActivity.class));
+		// A launch into the task where the app already runs, with an
+		// intent other than the one that started the task (as some
+		// launchers and the shell send), would put a second main
+		// screen on top. Show the running one instead.
+		if (!isTaskRoot() &&
+				Intent.ACTION_MAIN.equals(getIntent().getAction())) {
+			finish();
+			return;
 		}
-		finish();
-	}
 
-	private boolean moveMainTaskToFront() {
-		for (ActivityManager.AppTask appTask :
-				getSystemService(ActivityManager.class).getAppTasks()) {
-			try {
-				var info = appTask.getTaskInfo();
-				Intent base = info.baseIntent;
-				if (base != null && base.getComponent() != null &&
-						MainTask.is(new MainTask.Task(info.persistentId,
-										base.getComponent().getClassName(),
-										base.hasCategory(
-												Intent.CATEGORY_LAUNCHER),
-										info.numActivities),
-								getTaskId(), MainActivity.class.getName())) {
-					appTask.moveToFront();
-					return true;
-				}
-			} catch (IllegalArgumentException e) {
-				// The platform's "task not found": it ended meanwhile.
-			}
-		}
-		return false;
+		// Every launcher entry is an alias of this activity, and Android
+		// removes a task whose base intent names a component that was
+		// just disabled, which a choice of another icon does. CLEAR_TASK
+		// makes MainActivity the root of the task, so its base intent
+		// is MainActivity and the choice leaves the task alone; RESET
+		// marks the task as started from its front door, so that a later
+		// tap on any entry only brings it forward as it is.
+		startActivity(new Intent(this, MainActivity.class)
+				.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK |
+						Intent.FLAG_ACTIVITY_CLEAR_TASK |
+						Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED));
+		finish();
 	}
 }
