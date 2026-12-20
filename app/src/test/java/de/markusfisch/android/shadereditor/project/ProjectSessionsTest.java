@@ -221,6 +221,15 @@ public class ProjectSessionsTest {
 	}
 
 	@Test
+	public void theEyeIsKeptOnlyOnceItWasLeftAt() {
+		assertNull(sessions.codeHidden());
+		assertTrue(sessions.setCodeHidden(true));
+		assertEquals(Boolean.TRUE, sessions.codeHidden());
+		assertTrue(sessions.setCodeHidden(false));
+		assertEquals(Boolean.FALSE, sessions.codeHidden());
+	}
+
+	@Test
 	public void removingARecentProjectKeepsItsDrafts() {
 		Locator locator = new Locator(Kind.DIRECTORY, project.getPath());
 		String id = sessions.open(locator);

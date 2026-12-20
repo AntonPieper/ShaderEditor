@@ -1,5 +1,6 @@
 <!-- What stands below it, never in blue, as it cannot be tapped; the
-	order, which can, at its end. Under one another at large text. -->
+	order, which can, at its end. Under one another only where both do not
+	fit on one line. -->
 <LinearLayout
 	xmlns:android="http://schemas.android.com/apk/res/android"
 	xmlns:app="http://schemas.android.com/apk/res-auto"

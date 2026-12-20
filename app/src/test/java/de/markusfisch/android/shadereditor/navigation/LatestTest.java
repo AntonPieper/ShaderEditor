@@ -482,4 +482,11 @@ public class LatestTest {
 		}
 		return new Contents("", read);
 	}
+
+	@Test
+	public void allShadersHasTheMenuOfPicturesAndList() {
+		Listing listing = Latest.listing("All shaders", List.of(), null);
+		assertTrue(listing.sortable());
+		assertEquals(Listing.Bar.NEW, listing.bar());
+	}
 }
