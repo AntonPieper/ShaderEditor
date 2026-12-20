@@ -63,6 +63,7 @@ public class CameraListener {
 	@Nullable
 	private Preview preview;
 	private boolean held;
+	private int sensorDegrees;
 
 	// Guarded by this: set on the main thread when the camera is bound,
 	// read on the GL thread.
@@ -177,15 +178,7 @@ public class CameraListener {
 			return;
 		}
 		this.preview = preview;
-		synchronized (this) {
-			CameraOrientation.compute(
-					camera.getCameraInfo().getSensorRotationDegrees(),
-					facing == CameraSelector.LENS_FACING_FRONT,
-					deviceRotation,
-					orientation,
-					addent);
-			bound = true;
-		}
+		sensorDegrees = camera.getCameraInfo().getSensorRotationDegrees();
 	}
 
 	private void release() {
@@ -215,6 +208,21 @@ public class CameraListener {
 			texture.setDefaultBufferSize(size.getWidth(), size.getHeight());
 			surface = new Surface(texture);
 			surfaceTexture = texture;
+			// Only now the buffer's size is known, and it may change with
+			// the next request.
+			synchronized (this) {
+				CameraOrientation.compute(
+						sensorDegrees,
+						facing == CameraSelector.LENS_FACING_FRONT,
+						deviceRotation,
+						size.getWidth(),
+						size.getHeight(),
+						frameSize.getWidth(),
+						frameSize.getHeight(),
+						orientation,
+						addent);
+				bound = true;
+			}
 		}
 		surfaceRequest.provideSurface(surface,
 				ContextCompat.getMainExecutor(context),

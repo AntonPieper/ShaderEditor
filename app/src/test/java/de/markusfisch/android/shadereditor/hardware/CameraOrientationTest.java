@@ -47,7 +47,7 @@ public class CameraOrientationTest {
 		// table assumed 90 and showed this case upside down.
 		float[] matrix = new float[4];
 		float[] addent = new float[2];
-		CameraOrientation.compute(270, true, ROTATION_0, matrix, addent);
+		computeOwnAspect(270, true, ROTATION_0, matrix, addent);
 		// The buffer is turned 270 degrees clockwise: its first row runs
 		// up the left edge of the view, its first column along the bottom.
 		assertSample(matrix, addent, 0f, 0f, 0f, 0f);
@@ -69,6 +69,105 @@ public class CameraOrientationTest {
 				new float[]{-1f, 0f, 0f, 1f}, new float[]{1f, 0f});
 	}
 
+	@Test
+	public void aTallViewCutsTheSidesOfAnUprightLandscapeBuffer() {
+		// Back lens, upright 1080 x 1920 buffer (sensor 1920 x 1080), view
+		// 9 x 20: the middle 4 / 5 of the width, all of the height.
+		float[] matrix = new float[4];
+		float[] addent = new float[2];
+		CameraOrientation.compute(90, false, ROTATION_0,
+				1920, 1080, 900, 2000, matrix, addent);
+		// Upright x runs along the buffer's t axis, upright y along s,
+		// reversed: all of the height, the middle 4 / 5 of the width.
+		assertEquals(1f, sample(matrix, addent, .5f, 0f)[0], 1e-6f);
+		assertEquals(0f, sample(matrix, addent, .5f, 1f)[0], 1e-6f);
+		assertEquals(.5f + .4f, sample(matrix, addent, 0f, .5f)[1], 1e-6f);
+		assertEquals(.5f - .4f, sample(matrix, addent, 1f, .5f)[1], 1e-6f);
+	}
+
+	@Test
+	public void aWideViewCutsTopAndBottomOfAnUprightBuffer() {
+		float[] matrix = new float[4];
+		float[] addent = new float[2];
+		// Upright 1080 x 1920 buffer, view 2000 x 900.
+		CameraOrientation.compute(90, false, ROTATION_0,
+				1920, 1080, 2000, 900, matrix, addent);
+		// All of the width, the middle 0.253125 of the height.
+		assertEquals(1f, sample(matrix, addent, 0f, .5f)[1], 1e-6f);
+		assertEquals(0f, sample(matrix, addent, 1f, .5f)[1], 1e-6f);
+		assertEquals(.5f + .1265625f, sample(matrix, addent, .5f, 0f)[0], 1e-6f);
+		assertEquals(.5f - .1265625f, sample(matrix, addent, .5f, 1f)[0], 1e-6f);
+	}
+
+	@Test
+	public void everyLensAndRotationShowsTheCentreAndKeepsSquaresSquare() {
+		int[][] views = {{900, 2000}, {2000, 900}, {1000, 1000}};
+		for (int sensor : new int[]{0, 90, 180, 270}) {
+			for (boolean front : new boolean[]{false, true}) {
+				for (int rotation = ROTATION_0; rotation <= ROTATION_270; ++rotation) {
+					for (int[] view : views) {
+						float[] matrix = new float[4];
+						float[] addent = new float[2];
+						CameraOrientation.compute(sensor, front, rotation,
+								1920, 1080, view[0], view[1], matrix, addent);
+						String message = sensor + " " + front + " " + rotation
+								+ " " + view[0] + "x" + view[1];
+						float[] centre = sample(matrix, addent, .5f, .5f);
+						assertEquals(message, .5f, centre[0], 1e-6f);
+						assertEquals(message, .5f, centre[1], 1e-6f);
+						// A pixel of the view covers as many buffer pixels
+						// along u as along v.
+						float perU = (float) Math.hypot(
+								matrix[0] * 1920, matrix[2] * 1080) / view[0];
+						float perV = (float) Math.hypot(
+								matrix[1] * 1920, matrix[3] * 1080) / view[1];
+						assertEquals(message, perU, perV, perU * 1e-5f);
+						// The view never leaves the buffer, and touches it
+						// along one axis.
+						float[][] corners = {{0, 0}, {0, 1}, {1, 0}, {1, 1}};
+						float reach = 0;
+						for (float[] corner : corners) {
+							float[] st = sample(matrix, addent, corner[0], corner[1]);
+							for (float c : st) {
+								assertEquals(message, 0f, Math.max(
+										Math.max(-c, c - 1), 0f), 1e-6f);
+							}
+							reach = Math.max(reach, Math.max(
+									Math.abs(st[0] - .5f), Math.abs(st[1] - .5f)));
+						}
+						assertEquals(message, .5f, reach, 1e-6f);
+					}
+				}
+			}
+		}
+	}
+
+	private static float[] sample(
+			@NonNull float[] matrix,
+			@NonNull float[] addent,
+			float u,
+			float v) {
+		return new float[]{
+				addent[0] + u * matrix[0] + v * matrix[1],
+				addent[1] + u * matrix[2] + v * matrix[3]};
+	}
+
+	// A view of the upright buffer's own aspect ratio: nothing is cut.
+	private static void computeOwnAspect(
+			int sensorDegrees,
+			boolean front,
+			int rotation,
+			@NonNull float[] matrix,
+			@NonNull float[] addent) {
+		int degrees = front
+				? sensorDegrees + rotation * 90
+				: sensorDegrees - rotation * 90;
+		boolean turned = (((degrees / 90) % 4 + 4) % 4 & 1) == 1;
+		CameraOrientation.compute(sensorDegrees, front, rotation,
+				1920, 1080, turned ? 1080 : 1920, turned ? 1920 : 1080,
+				matrix, addent);
+	}
+
 	private static void assertUprightInEveryRotation(
 			int sensorDegrees,
 			boolean front,
@@ -76,8 +175,7 @@ public class CameraOrientationTest {
 		for (int rotation = ROTATION_0; rotation <= ROTATION_270; ++rotation) {
 			float[] matrix = new float[4];
 			float[] addent = new float[2];
-			CameraOrientation.compute(sensorDegrees, front, rotation,
-					matrix, addent);
+			computeOwnAspect(sensorDegrees, front, rotation, matrix, addent);
 			assertTurnedClockwise(expectedDegrees[rotation], matrix, addent);
 		}
 	}
@@ -112,7 +210,7 @@ public class CameraOrientationTest {
 			@NonNull float[] expectedAddent) {
 		float[] matrix = new float[4];
 		float[] addent = new float[2];
-		CameraOrientation.compute(sensorDegrees, front, rotation, matrix, addent);
+		computeOwnAspect(sensorDegrees, front, rotation, matrix, addent);
 		assertArrayEquals(expectedMatrix, matrix, 0f);
 		assertArrayEquals(expectedAddent, addent, 0f);
 	}
