@@ -288,6 +288,15 @@ public class HostCompletionTest {
 	}
 
 	@Test
+	public void offersAFileOfAWordsNameThoughTheMessageSaysMore() {
+		HostCompletion.Missing missing = HostCompletion.missing(
+				"#pragma se input \"microphone\"", INK,
+				"File not found: fx/microphone (the microphone is read " +
+						"without quotes)", HostCompletionTest::list);
+		assertEquals(path("fx/microphone"), missing.path());
+	}
+
+	@Test
 	public void offersItAlsoWhereACommentFollowsThePath() {
 		for (String end : new String[]{" // \"soft\" blur", " /* soft */",
 				" filter=linear // soft"}) {
