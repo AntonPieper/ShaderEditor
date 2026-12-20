@@ -842,6 +842,11 @@ public final class ShaderEngine {
 
 	private void build(@NonNull ShaderSwap.Revision<Offer> revision) {
 		var errors = new ArrayList<ProjectDiagnostic>();
+		var plan = revision.shader().shader().preparation().plan();
+		if (plan != null) {
+			formats = device.tried(formats, PlanSupport.formats(plan));
+			drawn = formats.drawn();
+		}
 		var build = PlanRuntime.link(device, revision.shader().shader(),
 				formats, errors);
 		if (build == null) {

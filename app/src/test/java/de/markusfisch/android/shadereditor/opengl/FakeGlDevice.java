@@ -102,6 +102,8 @@ class FakeGlDevice extends GlDevice {
 	// The locations of the attachments of each framebuffer, by its name,
 	// and the draw buffers it was told to draw into, as bits.
 	final Map<Integer, Map<Integer, Integer>> attachments = new HashMap<>();
+	// The pixel layout each texture was allocated with, by name.
+	final Map<Integer, Integer> layouts = new HashMap<>();
 	final Map<Integer, Integer> drawBuffers = new HashMap<>();
 
 	@Override
@@ -241,8 +243,9 @@ class FakeGlDevice extends GlDevice {
 	@Nullable
 	@Override
 	String allocateTexture2D(@NonNull GlTexture2D texture, int width,
-			int height, int internalFormat, int type) {
+			int height, int internalFormat, int layout, int type) {
 		types.put(texture.getId(), type);
+		layouts.put(texture.getId(), layout);
 		return allocate(texture, width, height);
 	}
 

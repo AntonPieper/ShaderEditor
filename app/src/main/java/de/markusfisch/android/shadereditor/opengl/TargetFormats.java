@@ -8,9 +8,11 @@ import androidx.annotation.Nullable;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 import de.markusfisch.android.shadereditor.project.HostDirective.Format;
@@ -18,9 +20,10 @@ import de.markusfisch.android.shadereditor.project.HostDirective.Format;
 // What a context can do with the formats of targets, from its version
 // and the extensions it names, never from its version alone. A device
 // may name an extension for drawing into half-float or float textures
-// and still not draw into them, so the device tries each once per
-// context (GlDevice.targetFormats) and a failure takes it back. A
-// float target is read with filter=nearest only: filtering 32-bit
+// and still not draw into them, so the device tries each format a build
+// uses once per context (GlDevice.tried) and a failure takes it back.
+// What a format is, its channels and bits, is all the rules ask: a 32-bit
+// float target is read with filter=nearest only, as filtering 32-bit
 // floats is an extension of its own that most devices lack.
 record TargetFormats(
 		int glesVersion,
@@ -28,18 +31,21 @@ record TargetFormats(
 		boolean halfFloatFiltering,
 		// Names drawing into half-float textures, or null.
 		@Nullable String drawingExtension,
-		// Whether drawing into a half-float texture failed all the same.
-		boolean drawingFailed,
 		// Whether the context names EXT_color_buffer_float, which draws
 		// into 32-bit float textures, OpenGL ES 3.0 only.
 		boolean floatNamed,
-		// Whether drawing into a 32-bit float texture failed all the same.
-		boolean floatFailed,
 		// Whether OpenGL ES 2.0 makes mipmaps of a size that is not a
 		// power of two (OES_texture_npot).
-		boolean npotMipmaps) {
+		boolean npotMipmaps,
+		// The formats tried so far, and whether it drew into them.
+		@NonNull Map<Format, Boolean> tried) {
 	// OES_texture_half_float.
 	private static final int GL_HALF_FLOAT_OES = 0x8D61;
+	// By bits (8, 16, 32), by channels (1, 2, 3, 4), on OpenGL ES 3.0.
+	private static final int[][] SIZED = {
+			{GLES30.GL_R8, GLES30.GL_RG8, 0, GLES20.GL_RGBA},
+			{GLES30.GL_R16F, GLES30.GL_RG16F, 0, GLES30.GL_RGBA16F},
+			{GLES30.GL_R32F, GLES30.GL_RG32F, 0, GLES30.GL_RGBA32F}};
 
 	@NonNull
 	static TargetFormats of(int glesVersion, @NonNull String extensions) {
@@ -55,39 +61,61 @@ record TargetFormats(
 		return new TargetFormats(glesVersion, textures,
 				textures && (es3 ||
 						names.contains("GL_OES_texture_half_float_linear")),
-				drawing, false,
-				es3 && names.contains("GL_EXT_color_buffer_float"), false,
-				names.contains("GL_OES_texture_npot"));
+				drawing,
+				es3 && names.contains("GL_EXT_color_buffer_float"),
+				names.contains("GL_OES_texture_npot"), Map.of());
 	}
 
+	// Whether it drew into the format when tried; later asks keep it.
 	@NonNull
-	TargetFormats withoutHalfFloatDrawing() {
+	TargetFormats tried(@NonNull Format format, boolean drew) {
+		var tried = new EnumMap<Format, Boolean>(Format.class);
+		tried.putAll(this.tried);
+		tried.put(format, drew);
 		return new TargetFormats(glesVersion, halfFloatTextures,
-				halfFloatFiltering, drawingExtension, true, floatNamed,
-				floatFailed, npotMipmaps);
+				halfFloatFiltering, drawingExtension, floatNamed,
+				npotMipmaps, Collections.unmodifiableMap(tried));
 	}
 
-	@NonNull
-	TargetFormats withoutFloatDrawing() {
-		return new TargetFormats(glesVersion, halfFloatTextures,
-				halfFloatFiltering, drawingExtension, drawingFailed,
-				floatNamed, true, npotMipmaps);
+	// What the context names for the format. OpenGL ES 2.0 has rgba8 and
+	// rgba16f only; the 8-bit formats are GL's promise, the half floats
+	// need what gives rgba16f, and 32 bits need EXT_color_buffer_float.
+	private boolean named(@NonNull Format format) {
+		boolean has = glesVersion >= 3 || format.channels == 4;
+		return format.bits == 8 ? has
+				: format.bits == 16 ? has && drawingExtension != null
+				: glesVersion >= 3 && floatNamed;
 	}
 
-	boolean halfFloatRendering() {
-		return drawingExtension != null && !drawingFailed;
+	// Whether the device is to be asked: named, beyond what GL promises,
+	// and not yet asked.
+	boolean asks(@NonNull Format format) {
+		return format.bits > 8 && named(format) && !tried.containsKey(format);
 	}
 
-	boolean floatRendering() {
-		return floatNamed && !floatFailed;
+	private boolean draws(@NonNull Format format) {
+		return named(format) && !Boolean.FALSE.equals(tried.get(format));
 	}
 
-	// The formats the context draws into, for the completion.
+	// Whether a format of as many bits failed: the device named what
+	// they need and could not draw, so the ones not tried are not offered.
+	private boolean siblingFailed(@NonNull Format format) {
+		for (var entry : tried.entrySet()) {
+			if (!entry.getValue() && entry.getKey().bits == format.bits) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	// The formats the context draws into, for the completion and for
+	// what a refusal names instead.
 	@NonNull
 	Set<Format> drawn() {
 		var drawn = EnumSet.noneOf(Format.class);
 		for (var format : Format.values()) {
-			if (refusal(format) == null) {
+			if (draws(format) && (Boolean.TRUE.equals(tried.get(format)) ||
+					!siblingFailed(format))) {
 				drawn.add(format);
 			}
 		}
@@ -96,49 +124,59 @@ record TargetFormats(
 
 	@Nullable
 	String refusal(@NonNull Format format) {
-		if (format == Format.RGBA32F) {
-			return floatRefusal();
-		} else if (format == Format.RGBA8 || halfFloatRendering()) {
+		if (draws(format)) {
 			return null;
-		} else if (drawingFailed) {
-			return "format=" + name(format) + " needs a device that " +
-					"draws into half-float textures, which this device " +
-					"cannot do: it names " + drawingExtension + ", but " +
-					"drawing into a half-float texture failed; use " +
-					"format=rgba8";
 		}
-		return "format=" + name(format) + " needs " + (halfFloatTextures
-				? "a device that draws into half-float textures " +
-				"(EXT_color_buffer_half_float" +
-				(glesVersion >= 3 ? " or EXT_color_buffer_float)" : ")")
-				: "half-float textures (OES_texture_half_float)") +
-				", which this device does not have; use format=rgba8";
+		String kind = format.bits == 16 ? "half-float" : "32-bit float";
+		String needs = "format=" + name(format) + " needs ";
+		String why;
+		if (tried.containsKey(format)) {
+			why = needs + "a device that draws into " + kind + " textures, " +
+					"which this device cannot do: it names " +
+					(format.bits == 16 ? drawingExtension
+					: "EXT_color_buffer_float") + ", but drawing into a " +
+					kind + " texture failed";
+		} else if (format.bits == 32) {
+			why = needs + (glesVersion >= 3
+					? "a device that draws into"
+					: "OpenGL ES 3.0 and a device that draws into") +
+					" 32-bit float textures (EXT_color_buffer_float), " +
+					"which this device does not have";
+		} else if (glesVersion < 3 && format.channels < 4) {
+			why = needs + "OpenGL ES 3.0, which this device does not have";
+		} else {
+			why = needs + (halfFloatTextures
+					? "a device that draws into half-float textures " +
+					"(EXT_color_buffer_half_float" + (glesVersion >= 3
+					? " or EXT_color_buffer_float)" : ")")
+					: "half-float textures (OES_texture_half_float)") +
+					", which this device does not have";
+		}
+		return why + "; use format=" + name(nearest(format));
 	}
 
-	@Nullable
-	private String floatRefusal() {
-		if (floatRendering()) {
-			return null;
+	// The format this device draws into that is the closest to this one,
+	// first in bits, then in channels.
+	@NonNull
+	private Format nearest(@NonNull Format format) {
+		var best = Format.RGBA8;
+		int cost = Integer.MAX_VALUE;
+		for (var other : drawn()) {
+			int c = 4 * Math.abs(other.bits / 16 - format.bits / 16) +
+					Math.abs(other.channels - format.channels);
+			if (c < cost) {
+				best = other;
+				cost = c;
+			}
 		}
-		String use = "; use format=" +
-				(halfFloatRendering() ? "rgba16f" : "rgba8");
-		return floatFailed
-				? "format=rgba32f needs a device that draws into 32-bit " +
-				"float textures, which this device cannot do: it names " +
-				"EXT_color_buffer_float, but drawing into a 32-bit float " +
-				"texture failed" + use
-				: "format=rgba32f needs " + (glesVersion >= 3
-				? "a device that draws into"
-				: "OpenGL ES 3.0 and a device that draws into") +
-				" 32-bit float textures (EXT_color_buffer_float), which " +
-				"this device does not have" + use;
+		return best;
 	}
 
 	// Whether a target of this format can be read with a linear filter.
 	// A 32-bit float never is.
 	boolean filters(@NonNull Format format) {
-		return format == Format.RGBA8 ||
-				format == Format.RGBA16F && halfFloatFiltering;
+		return format.bits == 8 ||
+				format.bits == 16 && halfFloatFiltering;
 	}
 
 	// Why a target of this format and size gets no mipmaps, or null.
@@ -148,8 +186,9 @@ record TargetFormats(
 	// a half-float target only where half floats filter.
 	@Nullable
 	String noMipmaps(@NonNull Format format, int width, int height) {
-		if (format == Format.RGBA32F) {
-			return "format=rgba32f is read with filter=nearest only";
+		if (format.bits == 32) {
+			return "format=" + name(format) + " is read with " +
+					"filter=nearest only";
 		} else if (glesVersion >= 3) {
 			return null;
 		} else if (!filters(format)) {
@@ -171,21 +210,22 @@ record TargetFormats(
 	}
 
 	int internalFormat(@NonNull Format format) {
-		if (format == Format.RGBA32F) {
-			return GLES30.GL_RGBA32F;
-		}
-		return format == Format.RGBA16F && glesVersion >= 3
-				? GLES30.GL_RGBA16F
+		return glesVersion >= 3
+				? SIZED[format.bits / 16][format.channels - 1]
 				: GLES20.GL_RGBA;
 	}
 
+	// The layout of the pixels given to glTexImage2D, which a texture of
+	// one or two channels must say.
+	int layout(@NonNull Format format) {
+		return glesVersion < 3 || format.channels == 4 ? GLES20.GL_RGBA
+				: format.channels == 1 ? GLES30.GL_RED : GLES30.GL_RG;
+	}
+
 	int type(@NonNull Format format) {
-		if (format == Format.RGBA8) {
-			return GLES20.GL_UNSIGNED_BYTE;
-		} else if (format == Format.RGBA32F) {
-			return GLES20.GL_FLOAT;
-		}
-		return glesVersion >= 3 ? GLES30.GL_HALF_FLOAT : GL_HALF_FLOAT_OES;
+		return format.bits == 8 ? GLES20.GL_UNSIGNED_BYTE
+				: format.bits == 32 ? GLES20.GL_FLOAT
+				: glesVersion >= 3 ? GLES30.GL_HALF_FLOAT : GL_HALF_FLOAT_OES;
 	}
 
 	@NonNull

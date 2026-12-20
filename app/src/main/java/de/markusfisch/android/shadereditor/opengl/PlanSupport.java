@@ -3,7 +3,9 @@ package de.markusfisch.android.shadereditor.opengl;
 import androidx.annotation.NonNull;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 
 import de.markusfisch.android.shadereditor.project.HostDirective.Filter;
 import de.markusfisch.android.shadereditor.project.HostDirective.Format;
@@ -91,10 +93,20 @@ final class PlanSupport {
 		return errors;
 	}
 
+	// The formats the targets of a plan are in.
+	@NonNull
+	static Set<Format> formats(@NonNull RenderPlan plan) {
+		var formats = EnumSet.noneOf(Format.class);
+		for (var pass : plan.passes()) {
+			formats.add(pass.target().format());
+		}
+		return formats;
+	}
+
 	// Why the target cannot be read with a linear filter.
 	@NonNull
 	private static String linear(@NonNull RenderPlan plan, int pass) {
-		return format(plan, pass) == Format.RGBA32F ? FLOAT : LINEAR;
+		return format(plan, pass).bits == 32 ? FLOAT : LINEAR;
 	}
 
 	private static boolean isLinear(@NonNull Sampling sampling) {

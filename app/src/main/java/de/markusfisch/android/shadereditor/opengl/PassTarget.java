@@ -92,7 +92,7 @@ final class PassTarget {
 				var texture = pass.textures[slot][i] = device.createTexture2D();
 				var made = device.allocateTexture2D(texture, size.width(),
 						size.height(), formats.internalFormat(format),
-						formats.type(format));
+						formats.layout(format), formats.type(format));
 				message = message != null ? message : made;
 				device.applySampling(texture, Sampling.PASS);
 			}

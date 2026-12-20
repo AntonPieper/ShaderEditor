@@ -220,6 +220,25 @@ public class HostCompletionTest {
 	}
 
 	@Test
+	public void offersTheNineFormatsInGlsOrderLeavingOutWhatTheDeviceCannot() {
+		assertEquals(List.of("r8", "rg8", "rgba8", "r16f", "rg16f",
+						"rgba16f", "r32f", "rg32f", "rgba32f"),
+				HostCompletion.offer("#pragma se target format=", 25, INK,
+						HostCompletionTest::list,
+						EnumSet.allOf(Format.class)).words());
+		assertEquals(List.of("r8", "rg8", "rgba8"),
+				HostCompletion.offer("#pragma se target format=", 25, INK,
+						HostCompletionTest::list,
+						EnumSet.of(Format.R8, Format.RG8, Format.RGBA8))
+						.words());
+		assertEquals(List.of("rg8", "rgba8", "rg16f", "rgba16f", "rg32f",
+						"rgba32f"),
+				HostCompletion.offer("#pragma se target format=rg", 27, INK,
+						HostCompletionTest::list,
+						EnumSet.allOf(Format.class)).words());
+	}
+
+	@Test
 	public void offersTheCommands() {
 		assertEquals(List.of("input", "target"), words("#pragma se |"));
 		assertEquals("#pragma se target |",
