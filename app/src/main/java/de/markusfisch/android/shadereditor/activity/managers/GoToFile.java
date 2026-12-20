@@ -111,10 +111,13 @@ final class GoToFile {
 		buttons = view.findViewById(R.id.navigation_actions);
 		search = view.findViewById(R.id.navigation_search_bar);
 		field = view.findViewById(R.id.navigation_search_field);
-		view.findViewById(R.id.navigation_search).setOnClickListener(v -> {
+		View.OnClickListener opens = v -> {
 			open();
 			SoftKeyboard.show(context, field);
-		});
+		};
+		view.findViewById(R.id.navigation_search).setOnClickListener(opens);
+		view.findViewById(R.id.navigation_search_hint)
+				.setOnClickListener(opens);
 		view.findViewById(R.id.navigation_search_close).setOnClickListener(
 				v -> browser.endSearch());
 		field.addTextChangedListener(new TextWatcher() {

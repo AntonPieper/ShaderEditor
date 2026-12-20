@@ -91,6 +91,7 @@ final class LibraryRoot implements FolderSource.Decoration {
 			return;
 		}
 		Context app = context.getApplicationContext();
+		Map<Long, byte[]> had = pictures;
 		try {
 			executor.execute(() -> {
 				Map<Long, byte[]> read = new HashMap<>();
@@ -103,6 +104,7 @@ final class LibraryRoot implements FolderSource.Decoration {
 						read.put(shader.id(), png);
 					}
 				}
+				FolderSource.keep(read, had);
 				handler.post(() -> {
 					if (notMoved == failed) {
 						pictures = read;
@@ -186,12 +188,13 @@ final class LibraryRoot implements FolderSource.Decoration {
 					Collections.emptySet()));
 		}
 		List<Listing.Section> sections = new ArrayList<>(listing.sections());
-		// Without a reason, no move was tried.
-		sections.add(new Listing.Section(context.getString(
-				notMoved.get(0).reason() != null
+		// Without a reason, no move was tried. A reason is read whole, so
+		// these stay rows.
+		boolean failed = notMoved.get(0).reason() != null;
+		sections.add(new Listing.Section(context.getString(failed
 						? R.string.library_not_moved_section
 						: R.string.library_database_section,
-				rows.size()), rows));
+				rows.size()), -1, false, failed, rows));
 		// Its rows make the folder no longer empty.
 		Notice notice = listing.notice();
 		return listing.with(sections, notice != null &&
