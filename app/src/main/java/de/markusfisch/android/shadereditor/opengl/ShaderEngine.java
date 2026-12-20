@@ -33,6 +33,8 @@ public final class ShaderEngine {
 
 		// Called on the GL thread before onDiagnostics: whether the picture
 		// is the last that worked, while the diagnostics are a newer one's.
+		// Also alone, with true, when that picture draws again in a new
+		// context or engine after the newer one failed there.
 		default void onLastPicture(boolean shown) {
 		}
 
@@ -103,6 +105,18 @@ public final class ShaderEngine {
 			@NonNull Reporting reporting,
 			@NonNull Object picture,
 			boolean continues) {
+	}
+
+	/**
+	 * What an engine drew last, to hand to the next one: the sources and
+	 * files it was built from, nothing of the context.
+	 */
+	public static final class Drawn {
+		private final Offer offer;
+
+		private Drawn(@NonNull Offer offer) {
+			this.offer = offer;
+		}
 	}
 
 	private record Reported(@NonNull Object origin,
@@ -216,11 +230,26 @@ public final class ShaderEngine {
 	// the edits of one file; the preparation's diagnostics come with the
 	// build's. The current plan draws until this one links and uploads its
 	// images; if this one fails, the current one goes on only when it is of
-	// the same picture.
+	// the same picture. earlier, if not null, is what the engine before this
+	// one drew last: where nothing drew here yet, it draws if this one fails
+	// and is of the same picture.
 	public void setPlan(@NonNull Preparation preparation, float quality,
-			@NonNull Object picture) {
-		setPlan(request(), preparation, quality, AS_PREPARED, preparation, 0,
-				picture);
+			@NonNull Object picture, @Nullable Drawn earlier) {
+		shaders.offer(new Offer(
+				new PlanShader(preparation, quality, AS_PREPARED.textureFix()),
+				preparation, 0, AS_PREPARED, picture, false),
+				earlier != null ? earlier.offer : null);
+	}
+
+	// Any thread, also once the context is lost. What draws or drew last,
+	// null when that is not of picture. Who heard of its build does not.
+	@Nullable
+	public Drawn drawn(@NonNull Object picture) {
+		var offer = shaders.drew();
+		return offer != null && offer.picture().equals(picture)
+				? new Drawn(new Offer(offer.shader().unheard(), offer.origin(),
+						0, offer.reporting(), picture, false))
+				: null;
 	}
 
 	// Any thread, before the host prepares the plan. From then on,
@@ -697,6 +726,10 @@ public final class ShaderEngine {
 		sources.takeWarned();
 		rate.start();
 		report(shown, sources.withWarnings(built));
+		var listener = this.listener;
+		if (listener != null && shaders.showsEarlier()) {
+			listener.onLastPicture(true);
+		}
 		return continues ? Playback.Swap.CONTINUED : Playback.Swap.NEW;
 	}
 

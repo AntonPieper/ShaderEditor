@@ -259,7 +259,7 @@ public class ProjectPreviewActivity extends PreviewActivity
 			} else {
 				// One project, so one picture.
 				getShaderView().getEngine().setPlan(preparation, quality,
-						this);
+						this, null);
 			}
 		});
 	}

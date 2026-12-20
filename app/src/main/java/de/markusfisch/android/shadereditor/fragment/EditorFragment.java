@@ -721,7 +721,10 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	 * errors are of a newer build; the list of errors says so.
 	 */
 	public void setShowsLastPicture(boolean shows) {
-		showsLastPicture = shows;
+		if (showsLastPicture != shows) {
+			showsLastPicture = shows;
+			listedErrorsChanged();
+		}
 	}
 
 	// A child, so that the system makes the list again with this

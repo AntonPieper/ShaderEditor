@@ -538,7 +538,7 @@ It has today (`project/OpenProject`, merged): `list(folder)`, `load`, `text`, `s
 | One listener, called on the main thread when unsaved, diagnostics, running, used files or conflicts change | Drawer and toolbar redraw from one event instead of being pushed from many places | Small |
 | The folder's name and where it is, on the object (today only in the recents model) | Header, toolbar | Small |
 | A thumbnail per shader file, kept as app metadata by session and path, captured when the shader has run | Row pictures outside the library | A new small store |
-| From the engine: whether an earlier build succeeded; an operation that clears the picture | "Showing the last picture that worked"; the empty state | Engine work, already named in the lessons |
+| From the engine: whether an earlier build succeeded; an operation that clears the picture | "Showing the last picture that worked"; the empty state | Done: `onLastPicture`, also after a turn, and `showNothing` (ENGINE 2.5) |
 
 ### 8.3 What the recents model must provide
 

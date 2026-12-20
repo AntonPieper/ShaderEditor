@@ -69,8 +69,9 @@ final class ShaderSwap<S, B extends ShaderSwap.Build> {
 	private Revision<S> latest;
 	@Nullable
 	private Revision<S> taken;
-	// What drew last before the context was lost: built again when nothing
-	// newer can draw, until something draws or its own build fails.
+	// What drew last before the context was lost, or in the engine before
+	// this one: built again when nothing newer can draw, until something
+	// draws or its own build fails.
 	@Nullable
 	private Revision<S> fallback;
 	// GL thread only.
@@ -116,6 +117,23 @@ final class ShaderSwap<S, B extends ShaderSwap.Build> {
 	// Any thread.
 	synchronized void offer(@NonNull S shader) {
 		offer(request(), shader);
+	}
+
+	// Any thread. earlier is what drew last in another engine: it draws
+	// here when shader cannot, as after a lost context. One that drew here
+	// is newer and stays.
+	synchronized void offer(@NonNull S shader, @Nullable S earlier) {
+		if (earlier != null && currentRevision == null && fallback == null) {
+			fallback = new Revision<>(earlier, request());
+		}
+		offer(shader);
+	}
+
+	// Any thread. What draws, or drew last before the context was lost.
+	@Nullable
+	synchronized S drew() {
+		var revision = currentRevision != null ? currentRevision : fallback;
+		return revision != null ? revision.shader() : null;
 	}
 
 	// Any thread. Offers a change of the shader requested last, if any;
@@ -272,16 +290,16 @@ final class ShaderSwap<S, B extends ShaderSwap.Build> {
 	// GL thread. The current build lost its targets for good: it is
 	// released and nothing draws until a newer revision does.
 	void currentFailed() {
-		if (currentRevision != null) {
-			synchronized (this) {
-				end(currentRevision.number());
-			}
-		}
 		if (current != null) {
 			current.release();
 		}
-		current = null;
-		currentRevision = null;
+		synchronized (this) {
+			if (currentRevision != null) {
+				end(currentRevision.number());
+			}
+			current = null;
+			currentRevision = null;
+		}
 	}
 
 	@Nullable
@@ -294,6 +312,13 @@ final class ShaderSwap<S, B extends ShaderSwap.Build> {
 	boolean showsEarlier(@NonNull Revision<S> revision) {
 		return currentRevision != null &&
 				currentRevision.number() != revision.number();
+	}
+
+	// GL thread. Whether what draws was built again after a newer revision
+	// was reported, which did not draw.
+	synchronized boolean showsEarlier() {
+		return currentRevision != null &&
+				currentRevision.number() < reported;
 	}
 
 	@Nullable

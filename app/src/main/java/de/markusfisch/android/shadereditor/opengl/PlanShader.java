@@ -27,6 +27,13 @@ record PlanShader(
 		this(preparation, quality, textureFix, List.of(), null);
 	}
 
+	// What its uniforms hold now stays; nobody hears of its builds.
+	@NonNull
+	PlanShader unheard() {
+		return new PlanShader(preparation, quality, textureFix, tunings,
+				null);
+	}
+
 	@NonNull
 	PlanShader withQuality(float quality) {
 		return new PlanShader(preparation, quality, textureFix, tunings,
