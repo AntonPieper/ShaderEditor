@@ -7,6 +7,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.project.ChosenValues;
 import de.markusfisch.android.shadereditor.project.ProjectParseResult;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectSessions;
@@ -70,6 +71,16 @@ public final class CommunityShaders {
 		}
 		String id = sessions.open(new Locator(Kind.COMMUNITY,
 				sum + "/" + entry));
+		if (id != null && sessions.recent(id) == null) {
+			// Not shown before: what was chosen for the version opened last.
+			for (ProjectSessions.Recent other : sessions.recent()) {
+				if (other.locator().kind() == Kind.COMMUNITY &&
+						other.location().equals(shader.id())) {
+					ChosenValues.carry(sessions, other.id(), id);
+					break;
+				}
+			}
+		}
 		if (id == null || !sessions.remember(id, shader.name(), shader.id(),
 				shelf.now()) || !sessions.setRunning(id, entry) ||
 				!sessions.setShown(id, entry)) {

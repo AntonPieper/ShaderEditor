@@ -542,7 +542,7 @@ A shader of the Community site opens as a project of the kind `COMMUNITY`, read-
 | The session: unsaved text, what runs, pictures | a session's folder, as of any project | it goes with its ZIP, through `ProjectSessions.remove`, which never removes unsaved text |
 
 - **Nothing is unpacked to the disk.** `ZipProjectFiles` holds the files in memory, so no name of a ZIP ever becomes a name on the phone, and an open project does not need its ZIP.
-- **A session is found by the ZIP's checksum and the file that runs**, not by the shader's id. A newer version is another session, and text typed into the old one stays there. A shader whose author was renamed has the same ZIP and keeps its session.
+- **A session is found by the ZIP's checksum and the file that runs**, not by the shader's id. A newer version is another session, and text typed into the old one stays there. What was chosen for its controls (5.1e) is copied once, from the version with the same id opened last, when the new session is made; a shader whose id changed starts with the author's values. A shader whose author was renamed has the same ZIP and keeps its session.
 - **What goes is decided on the projects' queue**, when a shader is opened, after everything written before.
 
 ### 5.1e What somebody chose for a shader's controls

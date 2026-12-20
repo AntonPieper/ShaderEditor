@@ -138,6 +138,22 @@ public final class ChosenValues implements PictureStore.Follower {
 		});
 	}
 
+	/**
+	 * Session to starts with what is kept in session from; with nothing
+	 * where that cannot be read.
+	 */
+	public static void carry(ProjectSessions sessions, String from,
+			String to) {
+		Map<Place, Value> kept;
+		try {
+			kept = new ChosenValues(sessions.folder(from)).read();
+		} catch (IOException e) {
+			return;
+		}
+		new ChosenValues(sessions.folder(to)).change(
+				state -> state.putAll(kept));
+	}
+
 	/** Whether text declares constant as a control can be declared. */
 	public static boolean declares(String text, String constant) {
 		for (String line : text.split("\n")) {

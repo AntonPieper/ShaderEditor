@@ -572,6 +572,38 @@ public class CommunityOpeningTest {
 		assertEquals("// mine", app.projects.text(app.show(old), "A.frag"));
 	}
 
+	// FILES 5.1e: the last opened of the same id, once, and nothing by
+	// another id.
+	@Test
+	public void aNewerVersionStartsWithWhatWasChosenForTheOld()
+			throws Exception {
+		App app = app();
+		app.take(served("anna/A", one("A.frag", "// 1\n" + MAIN)));
+		Shown second = app.take(served("anna/A", one("A.frag",
+				"// 2\n" + MAIN)));
+		String line = "A.frag\tA.frag\tX\tFLOAT\t0.75\t0.5\n";
+		Files.write(chosen(second).toPath(), line.getBytes(
+				StandardCharsets.UTF_8));
+
+		Index.Shader newer = served("anna/A", one("A.frag",
+				"// 3\n" + MAIN));
+		Shown third = app.take(newer);
+		assertEquals(line, new String(Files.readAllBytes(chosen(third)
+				.toPath()), StandardCharsets.UTF_8));
+		assertFalse(chosen(app.take(served("bo/A", one("A.frag",
+				"// 4\n" + MAIN)))).exists());
+
+		// Reset there stays, however often it is opened.
+		assertTrue(chosen(third).delete());
+		assertEquals(third.id(), app.take(newer).id());
+		assertFalse(chosen(third).exists());
+	}
+
+	private File chosen(Shown shown) {
+		return new File(folder.getRoot(), "projects/" + shown.id() +
+				"/controls");
+	}
+
 	// The site gave its author another name; the ZIP is the same.
 	@Test
 	public void aRenamedAuthorKeepsTheText() throws Exception {
