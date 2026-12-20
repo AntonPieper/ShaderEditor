@@ -14,7 +14,9 @@ import de.markusfisch.android.shadereditor.project.ProjectManifest;
  * How the folders of the levels shown say what they hold. What is known
  * later never moves what stands there: a folder not read yet is a tile
  * with nothing in its frame, and a folder stays the tile or the row it
- * was first until {@link #settle()}.
+ * was first until {@link #settle()}. A folder that holds a shader is a
+ * tile whether one ran or not, so that it does not change its place when
+ * one runs; a row is a folder that holds none.
  */
 public final class Holdings {
 	/** The most pictures a folder shows. */
@@ -185,7 +187,11 @@ public final class Holdings {
 				: List.of();
 		Boolean stands = tiles.get(row.key());
 		if (stands == null) {
-			stands = in == null ? main != null || !part : !pictures.isEmpty();
+			// A folder that holds a shader is a tile, its frame empty until
+			// one of them ran; a row is what holds none.
+			stands = in == null
+					? main != null || !part
+					: in.shaders() > 0 || in.one();
 			tiles.put(row.key(), stands);
 		}
 		// Its line has its place before it is known.

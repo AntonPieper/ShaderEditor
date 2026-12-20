@@ -529,6 +529,9 @@ public class NavigationDrawer implements ShaderList {
 	// there, the drawer stands in it.
 	private void examplesKnown(@Nullable String key) {
 		storageRoot.setExamples(key);
+		if (key != null) {
+			browser.warm(key);
+		}
 		if (browser.isTop()) {
 			browser.refresh();
 		}
