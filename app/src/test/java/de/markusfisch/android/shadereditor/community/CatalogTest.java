@@ -148,6 +148,32 @@ public class CatalogTest {
 	}
 
 	// Somebody may go in while what is stored is still being read.
+	// A link names a shader the list of this morning may not have; the
+	// site's own freshness (ten minutes) still holds.
+	@Test
+	public void askingNowAsksWhateverTheAgeOfTheListButWhileItIsAsked()
+			throws InterruptedException {
+		look(true);
+		int before = sent();
+		catalog.askNow();
+		settle();
+		assertEquals("a list of a minute ago is current", before, sent());
+
+		clock.addAndGet(Shelf.FRESH_MS);
+		catalog.askNow();
+		catalog.askNow();
+		settle();
+		assertEquals(before + 2, sent());
+	}
+
+	@Test
+	public void askingNowBeforeTheStoreWasReadAsksNothing()
+			throws InterruptedException {
+		catalog.askNow();
+		assertEquals(0, sent());
+		look(false);
+	}
+
 	@Test
 	public void goingInWhileTheStoreIsReadAsks()
 			throws InterruptedException {

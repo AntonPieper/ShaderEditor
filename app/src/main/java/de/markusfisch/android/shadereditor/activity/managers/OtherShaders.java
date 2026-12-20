@@ -22,6 +22,7 @@ import java.util.Map;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.adapter.NavigationAdapter;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
+import de.markusfisch.android.shadereditor.community.Arrival;
 import de.markusfisch.android.shadereditor.community.Catalog;
 import de.markusfisch.android.shadereditor.community.CommunityOpening;
 import de.markusfisch.android.shadereditor.community.Index;
@@ -51,6 +52,10 @@ final class OtherShaders implements FolderSource.Decoration,
 	private final CommunityOpening opening;
 	private final Consumer<String> tell;
 	private final Runnable changed;
+	private final Arrival arrival;
+	// What a link that is waited for is opened and, if it cannot be, left by.
+	private Consumer<Projects.Shown> linkedDone;
+	private Runnable linkedMissing;
 	// The name of the shader that is being fetched, or null.
 	@Nullable
 	private String fetching;
@@ -85,7 +90,64 @@ final class OtherShaders implements FolderSource.Decoration,
 				projects);
 		opening = new CommunityOpening(projects::community,
 				new Handler(Looper.getMainLooper())::post);
-		catalog.setListener(changed);
+		arrival = new Arrival(catalog, new Arrival.Then() {
+			@Override
+			public void open(@NonNull String id) {
+				hold.linked = null;
+				OtherShaders.this.open(id, linkedDone);
+			}
+
+			@Override
+			public void missing(@NonNull String id,
+					@Nullable Site.Failure failure) {
+				hold.linked = null;
+				fetching = null;
+				tell.accept(activity.getString(failure != null
+						? why(failure)
+						: R.string.nav_other_gone, nameOf(id)));
+				changed.run();
+				linkedMissing.run();
+			}
+		});
+		catalog.setListener(() -> {
+			arrival.changed();
+			changed.run();
+		});
+	}
+
+	/**
+	 * The shader a link names is opened as a tap on it in Explore opens
+	 * it, once the list says the site has it; the list is asked for it
+	 * if it does not. A link before it replaces. done gets the shader;
+	 * why it cannot be is told, and then missing is called.
+	 *
+	 * @param id null to go on with the link a screen before this one was
+	 *           waiting for, if there was one
+	 * @return whether there is a link to wait for
+	 */
+	boolean openLinked(@Nullable String id,
+			@NonNull Consumer<Projects.Shown> done,
+			@NonNull Runnable missing) {
+		String wanted = id != null ? id : hold.linked;
+		if (wanted == null) {
+			return false;
+		} else if (id == null && arrival.waiting() != null) {
+			return true;
+		}
+		cancel();
+		hold.linked = wanted;
+		linkedDone = done;
+		linkedMissing = missing;
+		fetching = nameOf(wanted);
+		arrival.start(wanted);
+		changed.run();
+		return true;
+	}
+
+	// What a shader is called before the list says so.
+	@NonNull
+	private static String nameOf(@NonNull String id) {
+		return id.substring(id.lastIndexOf('/') + 1);
 	}
 
 	/** Takes the session of the examples. */
@@ -189,11 +251,16 @@ final class OtherShaders implements FolderSource.Decoration,
 	/** The shader being fetched is not wanted anymore. */
 	void cancel() {
 		opening.cancel();
+		arrival.cancel();
+		hold.linked = null;
 		fetching = null;
 	}
 
+	// A link that is waited for is not given up: the next screen goes on.
 	void destroy() {
-		cancel();
+		opening.cancel();
+		arrival.cancel();
+		fetching = null;
 		catalog.setListener(null);
 	}
 
@@ -278,7 +345,7 @@ final class OtherShaders implements FolderSource.Decoration,
 			return rows(List.of(shader)).get(0);
 		}
 		wake();
-		return Others.row(id, id.substring(id.lastIndexOf('/') + 1),
+		return Others.row(id, nameOf(id),
 				activity.getString(R.string.nav_by, id.split("/")[0]),
 				false, false);
 	}

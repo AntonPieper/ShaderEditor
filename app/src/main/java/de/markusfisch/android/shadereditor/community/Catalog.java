@@ -260,6 +260,23 @@ public final class Catalog {
 				: !old || all == null || !isOld(askedAt))) {
 			return;
 		}
+		send();
+	}
+
+	/**
+	 * Asks the site for the list now, whatever the age of what stands:
+	 * a link names a shader the list of this morning may not have yet.
+	 * (A file the site gave in the last {@link Shelf#FRESH_MS} is
+	 * current for it, as for any asking.) Nothing happens while it is
+	 * being asked, or before it was read.
+	 */
+	public void askNow() {
+		if (opened != null && !asking) {
+			send();
+		}
+	}
+
+	private void send() {
 		asking = true;
 		askedAt = opened.shelf().now();
 		load(opened, opened.site(), (now, why) -> {

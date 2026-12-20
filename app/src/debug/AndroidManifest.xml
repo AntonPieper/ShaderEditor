@@ -24,6 +24,24 @@
 				<data android:mimeType="application/json"/>
 				<data android:mimeType="text/json"/>
 			</intent-filter>
+			<!-- The page of a shader of Community, which its own page
+				opens here with an intent: address that names this
+				package (BROWSABLE is what Chrome asks of such an
+				activity). Only here, where the network is: the app of
+				the store has no INTERNET and could not fetch it. It is
+				not verified, there is no assetlinks.json at the root
+				of github.io to verify it with, so a tap on the same
+				link elsewhere goes to the browser. What the address
+				holds is decided in ShaderLink alone. -->
+			<intent-filter>
+				<action android:name="android.intent.action.VIEW"/>
+				<category android:name="android.intent.category.DEFAULT"/>
+				<category android:name="android.intent.category.BROWSABLE"/>
+				<data
+					android:scheme="https"
+					android:host="antonpieper.github.io"
+					android:pathPrefix="/shadereditor-community/shaders/"/>
+			</intent-filter>
 		</activity>
 		<!-- Development harness; remove it when the project UI lands. -->
 		<activity

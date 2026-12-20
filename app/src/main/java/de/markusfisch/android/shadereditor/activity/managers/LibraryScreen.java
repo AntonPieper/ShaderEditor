@@ -31,6 +31,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.community.ShaderLink;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.database.DataSource;
 import de.markusfisch.android.shadereditor.editor.Document;
@@ -551,7 +552,8 @@ public final class LibraryScreen implements ShaderScreen {
 	public void start(@Nullable Bundle state, @Nullable Intent intent) {
 		// The library's file would replace incoming text. A file still being
 		// read comes back with the state.
-		boolean openedText = state == null &&
+		boolean linked = state == null && openLinked(intent);
+		boolean openedText = state == null && !linked &&
 				shaderManager.handleSendText(intent);
 		restored = state != null
 				? OpenState.decode(state.getString(OPEN))
@@ -569,7 +571,7 @@ public final class LibraryScreen implements ShaderScreen {
 		// that; one that had not come that far shows what the library shows, as
 		// a cold start does, unless shared text comes instead, or a shader the
 		// screen before asked for.
-		boolean show = !openedText && !libraryAdd.awaits() &&
+		boolean show = !openedText && !linked && !libraryAdd.awaits() &&
 				(restored == null || restored.showsLibrary());
 		// Nothing stands where the code is until what was open is back, or the
 		// start has shown a file.
@@ -658,6 +660,9 @@ public final class LibraryScreen implements ShaderScreen {
 
 	@Override
 	public void onStart() {
+		// A screen made again goes on with the link the one before waited
+		// for, after what it restored was shown.
+		drawer.openLinked(null, this::linkMissing);
 		passes.onStart();
 		// The editor's view exists by now.
 		if (!open.hasText()) {
@@ -763,7 +768,45 @@ public final class LibraryScreen implements ShaderScreen {
 
 	@Override
 	public void onNewIntent(@Nullable Intent intent) {
-		shaderManager.handleSendText(intent);
+		if (!openLinked(intent)) {
+			shaderManager.handleSendText(intent);
+		}
+	}
+
+	// A page of Community that a link or a shared text is, opened as a
+	// tap on that shader opens it, in place of the file shown. Whether
+	// the text is one is decided in ShaderLink alone.
+	private boolean openLinked(@Nullable Intent intent) {
+		String id = intent != null ? ShaderLink.idOf(CommunityHold.HOME,
+				Intent.ACTION_VIEW.equals(intent.getAction())
+						? intent.getDataString()
+						: Intent.ACTION_SEND.equals(intent.getAction()) &&
+						intent.getCharSequenceExtra(Intent.EXTRA_TEXT) != null
+						? intent.getCharSequenceExtra(Intent.EXTRA_TEXT)
+						.toString()
+						: null) : null;
+		if (id == null) {
+			// A web address that is none of the site's is nothing to read
+			// as a file either.
+			if (intent != null && Intent.ACTION_VIEW.equals(
+					intent.getAction()) && intent.getData() != null &&
+					"https".equalsIgnoreCase(intent.getData().getScheme())) {
+				intent.setAction(null);
+			}
+			return false;
+		} else if (!drawer.openLinked(id, this::linkMissing)) {
+			return false;
+		}
+		// What was taken is not taken again when the screen is made again.
+		intent.setAction(null);
+		return true;
+	}
+
+	// Nothing is open where the library would have shown its file.
+	private void linkMissing() {
+		if (!destroyed && open instanceof NothingOpen) {
+			showLibraryFile();
+		}
 	}
 
 	@NonNull
