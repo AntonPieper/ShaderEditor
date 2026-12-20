@@ -156,6 +156,16 @@ public class RenderPlanTest {
 				size(fixed, project(1080, 1920, 0.125f)));
 	}
 
+	// Replace keeps min, mag, wrap, mipmap and filter of a line when its
+	// input goes from a picture to a pass and back.
+	@Test
+	public void everySamplingOptionIsValidForAPictureAndForAPass() {
+		assertEquals(sampling("t", "a.png", Filter.NEAREST, Filter.LINEAR,
+						Mipmap.LINEAR, Wrap.REPEAT, Wrap.MIRROR),
+				sampling("t", "pass.glsl", Filter.NEAREST, Filter.LINEAR,
+						Mipmap.LINEAR, Wrap.REPEAT, Wrap.MIRROR));
+	}
+
 	@Test
 	public void rejectsFixedTargetAboveTextureLimit() {
 		Target big = Target.of(new HostDirective.Target(MAIN, 4, null, 8192,
