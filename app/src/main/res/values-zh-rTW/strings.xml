@@ -824,6 +824,14 @@
 	<string name="share_missing_message">缺少或無法傳送：\n\n%s</string>
 	<string name="share_anyway">仍要分享</string>
 	<string name="not_shared">未分享：%s</string>
+	<string name="full_screen">全螢幕</string>
+	<string name="full_screen_end">結束全螢幕</string>
+	<string name="full_screen_back_ends">按返回鍵結束全螢幕</string>
+	<string name="full_screen_back_shows">按返回鍵查看</string>
+	<string name="full_screen_failed">全螢幕，%1$s</string>
+	<plurals name="full_screen_errors">
+		<item quantity="other">%d 個錯誤</item>
+	</plurals>
 	<string name="app_icon">應用程式圖示</string>
 	<string name="app_icon_note">部分啟動器會在圖示變更時將其從主畫面移除，但應用程式列表中仍然有它。</string>
 	<string name="icon_vector">Vector</string>
