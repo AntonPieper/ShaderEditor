@@ -55,6 +55,17 @@ public class LibraryPlacesTest {
 		assertNull(Projects.home(sessions, null, null, library));
 	}
 
+	// A folder of the library is the library's whichever way it was reached.
+	@Test
+	public void aFolderIsOfTheLibraryHoweverItWasReached()
+			throws IOException {
+		assertEquals("Aurora", Projects.below(library,
+				new File(library, "Aurora/../Aurora/.")));
+		assertEquals("", Projects.below(library, new File(library, "Aurora/..")));
+		assertNull(Projects.below(library, library.getParentFile()));
+		assertNull(Projects.below(new File(library, "Aurora"), library));
+	}
+
 	// Removed from the list with its text, it opens again when it is picked
 	// again, as the question before the removal says.
 	@Test
