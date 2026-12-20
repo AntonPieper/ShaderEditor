@@ -12,6 +12,7 @@ import android.view.WindowManager;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.util.Consumer;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -171,6 +172,8 @@ public final class ShaderEngine {
 	private volatile Listener listener;
 	@Nullable
 	private volatile Runnable renderRequester;
+	@Nullable
+	private volatile Consumer<Integer> paceListener;
 	@Nullable
 	private ActiveBuiltins activeBuiltins;
 	// The current build's report, used again when a source warns later.
@@ -406,6 +409,13 @@ public final class ShaderEngine {
 	// when dirty draws the frame that waited for them.
 	public void setRenderRequester(@Nullable Runnable requester) {
 		renderRequester = requester;
+	}
+
+	// Told on the GL thread, when what draws changes, how many frames a
+	// second its running file asks for at most, 0 for any: a host that
+	// draws without end is to ask for frames only that often.
+	public void setPaceListener(@Nullable Consumer<Integer> listener) {
+		paceListener = listener;
 	}
 
 	public void setCompileHint(@Nullable CompileHint hint) {
@@ -720,6 +730,7 @@ public final class ShaderEngine {
 		}
 		sources.setRenderSize(inputs.getRenderWidth(), inputs.getRenderHeight());
 		fTimeMax = next.fTimeMax();
+		inputs.setFps(next.running().fps());
 		runSources(next);
 		showPasses(next.running());
 		built = errors;
@@ -907,6 +918,10 @@ public final class ShaderEngine {
 			return;
 		}
 		passes = running;
+		var paceListener = this.paceListener;
+		if (paceListener != null) {
+			paceListener.accept(running.fps());
+		}
 		var listener = this.listener;
 		if (listener != null) {
 			listener.onPasses(running);

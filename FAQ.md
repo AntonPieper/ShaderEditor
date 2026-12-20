@@ -78,12 +78,19 @@ frames a second as on one that draws 60.
 Use `uniform float timeDelta;` and move by what the frame took:
 `position += speed * timeDelta;`. `timeDelta` is the time between the frame
 before and this one in seconds. It is 1/60 on the first frame and on the
-first after a pause, and never more than 0.5.
+first after a pause, and never more than 0.5 (or than the time of two
+frames, where the shader asks for fewer than four a second, see below).
 
 `uniform float frameRate;` is the number of frames per second, counted over
 half a second, and 60 until it was counted for the first time. Use it where
 whole frames matter, such as "every fourth frame at 60 frames a second".
 It is not `1.0 / timeDelta`, which jumps from frame to frame.
+
+In a shader file, `#pragma se target fps=20` draws at most 20 times a second
+(1 to 240). In the file that runs it is the whole picture, which saves
+battery; in a pass it is that pass alone, and whoever reads it gets its last
+picture in between. A simulation that steps once a frame so runs at the same
+speed on every screen that draws at least that often.
 
 ## How can wallpaper animations continue after a pause?
 

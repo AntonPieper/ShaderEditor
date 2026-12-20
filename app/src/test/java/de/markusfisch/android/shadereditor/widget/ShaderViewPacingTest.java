@@ -26,6 +26,16 @@ public class ShaderViewPacingTest {
 		assertFalse(ShaderView.paces(false, 0, ALWAYS, true, true));
 	}
 
+	// The user's limit and the running file's.
+	@Test
+	public void theLowerOfTwoLimitsCounts() {
+		assertEquals(0, ShaderView.limit(0, 0));
+		assertEquals(20, ShaderView.limit(0, 20));
+		assertEquals(15, ShaderView.limit(15, 0));
+		assertEquals(15, ShaderView.limit(15, 20));
+		assertEquals(20, ShaderView.limit(60, 20));
+	}
+
 	@Test
 	public void theRenderModeFollowsTheLimitAndPause() {
 		assertEquals(ON_DEMAND, ShaderView.renderMode(false, 15, ALWAYS));

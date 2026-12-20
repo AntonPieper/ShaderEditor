@@ -81,13 +81,13 @@ public class PreparationTest {
 								path("main.frag"), 6)),
 				main.inputs());
 		assertEquals(new RenderPlan.Target(0.5, 0, 0, Format.RGBA8,
-				Filter.LINEAR, path("main.frag"), 8), main.target());
+				Filter.LINEAR, 0, path("main.frag"), 8), main.target());
 		assertEquals(Source.pass(0),
 				plan.passes().get(1).inputs().get(0).source());
 		assertEquals(Source.pass(0),
 				plan.passes().get(2).inputs().get(0).source());
 		assertEquals(new RenderPlan.Target(1, 0, 0, Format.RGBA8,
-				Filter.NEAREST, path("pass/d.glsl"), 0),
+				Filter.NEAREST, 0, path("pass/d.glsl"), 0),
 				plan.passes().get(0).target());
 		for (Pass pass : plan.passes()) {
 			assertTrue(pass.perFrame());

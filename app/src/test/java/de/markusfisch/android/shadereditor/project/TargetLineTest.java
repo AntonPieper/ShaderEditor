@@ -34,6 +34,14 @@ public class TargetLineTest {
 	}
 
 	@Test
+	public void keepsHowOftenItIsDrawn() {
+		assertEquals("#pragma se target scale=0.5 fps=20\n",
+				set("#pragma se target scale=0.25 fps=20\n", .5));
+		assertEquals("#pragma se target scale=0.5 fps=20\n",
+				set("#pragma se target fps=20\n", .5));
+	}
+
+	@Test
 	public void addsAScaleToALineWithoutOne() {
 		assertEquals("#pragma se target scale=0.5 format=rgba16f\n",
 				set("#pragma se target format=rgba16f\n", .5));

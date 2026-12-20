@@ -42,7 +42,7 @@ uniform sampler2D noise;
 - Save edits in place. No managed/linked/imported modes, mandatory manifest, or automatic whole-folder copy.
 - Share and Save a copy collect the selected shader and its dependencies; unrelated folder contents require explicit inclusion.
 - Resources selected from the library are copied into the project; already-local files are reused.
-- `se target` configures a pass file's output: size, format, initial content, and how the running shader is scaled to the screen (nearest by default).
+- `se target` configures a pass file's output: size, format, initial content, how the running shader is scaled to the screen (nearest by default), and how often it is drawn at most.
 - Programs, input bindings, and pass instances are separate internal concepts. File authoring creates one default instance per shader path; this is not a restriction on the runtime data model.
 - Native v1 includes basic multipass and previous-frame reads, and the format specifies them from the start. Implementation reaches a complete single-pass workflow first (Gate A after M14) and adds multipass in M15.
 - One rule selects the running shader: the remembered Run this file choice, else the manifest entry, else `main.frag`.

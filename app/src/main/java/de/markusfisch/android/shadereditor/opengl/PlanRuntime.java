@@ -66,6 +66,10 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// By pass; null where the schedule needs none or before they are made.
 	@NonNull
 	private final PassTarget[] targets;
+	// By pass; null for one drawn in every frame, as the running one is:
+	// the host asks for frames only as often as its fps= says.
+	@NonNull
+	private final PassClock[] clocks;
 	// The sizes of the targets, or null while there are none.
 	@Nullable
 	private RenderPlan.Size[] madeSizes;
@@ -115,6 +119,13 @@ final class PlanRuntime implements ShaderSwap.Build {
 		onReset = (pass, frame) -> targets[pass] == null
 				? null
 				: targets[pass].completed();
+		clocks = new PassClock[passes.size()];
+		for (int i = 0; i < clocks.length; ++i) {
+			int fps = plan.passes().get(i).target().fps();
+			if (fps > 0 && i != plan.output()) {
+				clocks[i] = new PassClock(fps);
+			}
+		}
 		var backbuffer = this.backbuffer = new boolean[passes.size()];
 		var mipmapped = this.mipmapped = new boolean[passes.size()];
 		// The running pass first: its camera opens.
@@ -482,6 +493,12 @@ final class PlanRuntime implements ShaderSwap.Build {
 		for (int i = 0; i < targets.length; ++i) {
 			var target = from.targets[i];
 			targets[i] = target != null ? target.share() : null;
+			// With its picture goes when that was drawn.
+			var clock = from.clocks[i];
+			if (clock != null && clocks[i] != null &&
+					clock.fps == clocks[i].fps) {
+				clocks[i] = clock;
+			}
 		}
 		// They hold the frame from drew last, if it drew one.
 		drawn = from.drawn && !from.reset;
@@ -548,7 +565,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// With again, the frame drawn last is drawn again in its place
 	// (Playback.Draw.AGAIN): the passes read the histories that frame read,
 	// and what they draw replaces it, so the next frame goes on from what
-	// is shown.
+	// is shown. A pass held in that frame is drawn again too, at the time
+	// it was drawn.
 	void draw(
 			@NonNull ShaderRenderPipeline pipeline,
 			@NonNull ActiveBuiltins builtins,
@@ -559,15 +577,29 @@ final class PlanRuntime implements ShaderSwap.Build {
 		if (output == null) {
 			return;
 		}
-		if (again && drawn && !reset) {
+		boolean redraws = again && drawn && !reset;
+		if (redraws) {
 			swapFrame();
 		}
 		if (reset) {
 			reset = false;
+			for (var clock : clocks) {
+				if (clock != null) {
+					clock.restart();
+				}
+			}
 			initialize(pipeline, builtins, frame);
 		}
 		for (int pass : schedule.frame) {
-			drawPass(pass, builtins, frame, false);
+			var clock = clocks[pass];
+			if (clock == null || redraws && clock.hasDrawn() ||
+					clock.advance(frame)) {
+				drawPass(pass, builtins, frame, false);
+			} else {
+				// Held: who reads it gets the picture it drew last, and as
+				// its previous one the picture before that.
+				targets[pass].swap();
+			}
 		}
 		var picture = output.drawn();
 		device.applySampling(picture, presentSampling);
@@ -807,6 +839,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 		if (initializing) {
 			passFrame.time = 0;
 			passFrame.frame = 0;
+		} else if (clocks[pass] != null) {
+			clocks[pass].write(passFrame);
 		}
 		builtins.write(pass, passFrame);
 		linked.bind(textures, camera, initializing ? onReset : inFrame);

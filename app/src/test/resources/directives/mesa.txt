@@ -76,12 +76,12 @@ inactive 8
 off 1 1 0
 on 69 0
 end
-case examples/Game_of_Life/main.frag#0 ebfa0b2808dbacb5
+case examples/Game_of_Life/main.frag#0 6cde2bfe88554c71
 clean
-active 0-2,6-34,36-49
+active 0-2,6-35,37-50
 inactive 4
 off 0 0 0
-on 47 1
+on 48 1
 end
 case examples/Game_of_Life/main.frag#1 67a78f951af985b9
 clean
@@ -104,12 +104,12 @@ inactive 4
 off 0 0 0
 on 97 1
 end
-case examples/Ink/main.frag#0 221409c28c114c35
+case examples/Ink/main.frag#0 bdcee8174b97127b
 clean
-active 0-2,6-38,41-55,57-72,74-122,124-126,128-139
+active 0-2,6-40,43-57,59-74,76-120,122-124,126-137
 inactive 4
 off 0 0 0
-on 132 1
+on 130 1
 end
 case examples/Ink/main.frag#1 6b1eb7dfc1e34e79
 clean

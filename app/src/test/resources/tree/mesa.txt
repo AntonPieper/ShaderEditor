@@ -21,7 +21,7 @@ case examples/Electric_Fade.frag#0 19b2b5bffd056cda ef48fa523c6eb7b8 agrees
 rename agrees
 case examples/GLES_3.frag#0 885e087f1324037d c1a3a6459adca224 agrees
 rename agrees
-case examples/Game_of_Life/main.frag#0 ebfa0b2808dbacb5 dacbfac638f293d4 agrees
+case examples/Game_of_Life/main.frag#0 6cde2bfe88554c71 fe6bfdbad7b10182 agrees
 rename agrees
 case examples/Game_of_Life/main.frag#1 67a78f951af985b9 a0414b494f0c2b2c agrees
 rename agrees
@@ -29,7 +29,7 @@ case examples/Game_of_Life/main.frag#2 7ef7f74a8d07d269 4a9f28921c9dc820 agrees
 rename agrees
 case examples/Horizon.frag#0 39a4d53035477e5c 381a61c8f56967d9 agrees
 rename agrees
-case examples/Ink/main.frag#0 221409c28c114c35 d3415033dea6e263 agrees
+case examples/Ink/main.frag#0 bdcee8174b97127b a2365deabdf43dc3 agrees
 rename agrees
 case examples/Ink/main.frag#1 6b1eb7dfc1e34e79 16416651e8f1024d agrees
 rename agrees

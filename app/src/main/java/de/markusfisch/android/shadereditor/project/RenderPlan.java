@@ -189,6 +189,8 @@ public record RenderPlan(
 	 * @param scale   a decimal with at most six digits after the point
 	 * @param present how the running shader's output is scaled to the
 	 *                surface; no effect on other passes
+	 * @param fps     the most often the pass is drawn a second, and of the
+	 *                running shader the whole picture; 0 for every frame
 	 * @param file    the pass file when there is no target directive
 	 * @param line    of the directive, from 1, or 0
 	 */
@@ -198,13 +200,14 @@ public record RenderPlan(
 			int height,
 			Format format,
 			Filter present,
+			int fps,
 			ProjectPath file,
 			int line) {
 		// target may be null.
 		public static Target of(HostDirective.Target target, ProjectPath file) {
 			if (target == null) {
 				return new Target(1, 0, 0, Format.RGBA8, Filter.NEAREST,
-						file, 0);
+						0, file, 0);
 			}
 			boolean fixed = target.width() != null;
 			return new Target(
@@ -213,6 +216,7 @@ public record RenderPlan(
 					fixed ? target.height() : 0,
 					target.format() != null ? target.format() : Format.RGBA8,
 					target.present() != null ? target.present() : Filter.NEAREST,
+					target.fps() != null ? target.fps() : 0,
 					target.file(), target.line());
 		}
 
