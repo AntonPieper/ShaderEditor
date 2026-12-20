@@ -15,6 +15,7 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.widget.NestedScrollView;
 
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
@@ -126,6 +127,18 @@ public final class NewSheet {
 			setKeyboard(SoftKeyboard.isOpen(nameView));
 			listener.onChangeLocation();
 		});
+		// The sheet stands on the keyboard: where that leaves it too
+		// little room, the end of it, with its buttons, is what shows,
+		// as far as the field stays in view.
+		if (view instanceof NestedScrollView scroll) {
+			scroll.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+				if (b - t < ob - ot) {
+					int end = scroll.getChildAt(0).getHeight() - (b - t);
+					scroll.scrollTo(0, Math.max(0, Math.min(end,
+							nameLayout.getTop() - nameLayout.getHeight() / 2)));
+				}
+			});
+		}
 		dialog = new BottomSheetDialog(context);
 		view.findViewById(R.id.new_cancel).setOnClickListener(v ->
 				dialog.dismiss());
