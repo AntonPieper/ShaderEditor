@@ -2992,6 +2992,14 @@ public class CodeView extends View {
 		}
 	}
 
+	/** Open the message under line, if it failed, as a tap on its mark. */
+	public void openRow(int line) {
+		if (marks != null && marks.open() != line &&
+				marks.severity(line) == ProjectDiagnostic.Severity.ERROR) {
+			toggleRow(line);
+		}
+	}
+
 	// Opens or closes the row of line and keeps that choice while the
 	// lines with errors stay the same.
 	private void toggleRow(int line) {
