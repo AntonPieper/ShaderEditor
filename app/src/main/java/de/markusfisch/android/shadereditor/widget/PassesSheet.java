@@ -393,8 +393,10 @@ public final class PassesSheet {
 	// A bottom sheet, or in landscape a side sheet under the toolbar.
 	@Nullable
 	private final BottomSheetBehavior<View> behavior;
-	// Where the code began when the sheet was placed last.
+	// Where the code began, and how high it was, when the sheet was
+	// placed last.
 	private int placedTop = -1;
+	private int placedHeight = -1;
 	@Nullable
 	private final SideSheetBehavior<View> side;
 	private final OnBackPressedCallback back;
@@ -536,13 +538,19 @@ public final class PassesSheet {
 			}
 		};
 		activity.getOnBackPressedDispatcher().addCallback(activity, back);
-		// The bar above the code comes and goes with the file shown,
-		// which makes the code's frame another height.
+		// The bar above the code comes and goes with the file shown, and
+		// the keyboard with a tap, which makes the code's frame another
+		// height. A sheet opened while the keyboard leaves was given the
+		// place of its edge and settles there: it is sent on to the new one.
 		activity.findViewById(R.id.content_frame).addOnLayoutChangeListener(
 				(v, left, top, right, bottom, oldLeft, oldTop, oldRight,
 						oldBottom) -> {
-					if (state.open && codeTop() != placedTop) {
+					if (state.open && (codeTop() != placedTop ||
+							bottom - top != placedHeight)) {
 						place();
+						if (behavior != null) {
+							behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
+						}
 					}
 				});
 
@@ -780,6 +788,7 @@ public final class PassesSheet {
 	// above the code's top.
 	private void place() {
 		int top = placedTop = codeTop();
+		placedHeight = activity.findViewById(R.id.content_frame).getHeight();
 		if (behavior != null) {
 			int height = ((View) sheet.getParent()).getHeight();
 			behavior.setMaxHeight(Math.min(Math.round(height * .7f),
