@@ -168,15 +168,20 @@ public class UsesSheetTest {
 				List.of(place(1), place(2)), meanings)));
 	}
 
+	// The rest, here those of line 3, say their own below the note.
 	@Test
-	public void twoDeclarationsAreNamedByTheirRows() {
+	public void ofTwoDeclarationsTheOneMostRowsMeanIsNamedAbove() {
 		Map<Place, BuiltTrees.Definition> meanings = new HashMap<>();
 		List<Place> places = List.of(place(5), place(6), place(7), place(8));
-		meanings.put(places.get(0), plain(declaration(1)));
+		meanings.put(places.get(0), plain(declaration(3)));
 		meanings.put(places.get(1), plain(declaration(1)));
-		meanings.put(places.get(2), plain(declaration(3)));
+		meanings.put(places.get(2), plain(declaration(1)));
+		assertEquals(plain(declaration(1)),
+				UsesSheet.sameDeclaration(with(places, meanings)));
+		// Of equals the first.
 		meanings.put(places.get(3), plain(declaration(3)));
-		assertNull(UsesSheet.sameDeclaration(with(places, meanings)));
+		assertEquals(plain(declaration(3)),
+				UsesSheet.sameDeclaration(with(places, meanings)));
 	}
 
 	// What explains a box that is not ticked stays on its row.

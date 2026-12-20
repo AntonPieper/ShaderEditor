@@ -48,6 +48,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -374,8 +375,10 @@ public final class UsesSheet {
 		}
 		common = sameDeclaration(content);
 		if (common != null) {
+			// Of several files it names the one it is in.
 			notes.add(meaning(context, common, new WordPlaces.Place(
-					content.shown(), 0, -1, -1, "", false), "", null));
+					files.size() > 1 ? "" : content.shown(), 0, -1, -1,
+					"", false), "", null));
 		}
 		if (content.meanings() != null && content.meanings().isEmpty() &&
 				places > 0) {
@@ -706,30 +709,36 @@ public final class UsesSheet {
 				at.line() == place.line() && at.start() == place.column();
 	}
 
-	// The one declaration that all rows certain of one mean, if two of
-	// them are elsewhere: the notes say it for them. Others say their own.
+	// The one declaration that most rows certain of one mean, the first of
+	// equals, if two of them are elsewhere: the notes say it for them.
+	// Others say their own.
 	@Nullable
 	static BuiltTrees.Definition sameDeclaration(@NonNull Content content) {
 		if (content.meanings() == null) {
 			return null;
 		}
-		BuiltTrees.Definition found = null;
-		int elsewhere = 0;
+		Map<BuiltTrees.Definition, Integer> elsewhere = new LinkedHashMap<>();
 		for (Group group : content.groups()) {
 			for (WordPlaces.Place place : group.places()) {
 				BuiltTrees.Definition d = content.meanings().get(place);
 				if (d == null || d.why() != null || d.guess() ||
-						d.orLanguage() || d.places().size() != 1) {
+						d.orLanguage() || d.places().size() != 1 ||
+						isHere(d.places().get(0), place)) {
 					continue;
 				}
-				if (found != null && !d.equals(found)) {
-					return null;
-				}
-				found = d;
-				elsewhere += isHere(d.places().get(0), place) ? 0 : 1;
+				Integer rows = elsewhere.get(d);
+				elsewhere.put(d, rows != null ? rows + 1 : 1);
 			}
 		}
-		return elsewhere > 1 ? found : null;
+		BuiltTrees.Definition most = null;
+		int rows = 1;
+		for (var one : elsewhere.entrySet()) {
+			if (one.getValue() > rows) {
+				most = one.getKey();
+				rows = one.getValue();
+			}
+		}
+		return most;
 	}
 
 	/**
