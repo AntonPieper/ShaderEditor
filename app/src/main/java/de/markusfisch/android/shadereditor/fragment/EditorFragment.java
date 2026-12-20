@@ -761,6 +761,11 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		}
 	}
 
+	@Override
+	public boolean isInShownFile(@NonNull ProjectDiagnostic error) {
+		return isOfTextShown(error);
+	}
+
 	@NonNull
 	@Override
 	public List<CodeView.Fix> getFixes(@NonNull ProjectDiagnostic error) {

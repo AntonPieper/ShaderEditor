@@ -760,7 +760,8 @@ public final class ShaderEngine {
 			return;
 		}
 		if (revision != null && shaders.report(revision)) {
-			var located = revision.shader().reporting().locate(errors);
+			var located = ProjectDiagnostic.distinct(
+					revision.shader().reporting().locate(errors));
 			reported = new Reported(revision.shader().origin(), located);
 			submitErrors(located, shaders.showsEarlier(revision));
 		}
