@@ -90,11 +90,13 @@ final class FolderSource {
 	 * it, as the library's root lists the shaders not moved.
 	 */
 	interface Decoration {
-		/** The rows of other folders among those of its root. */
+		/** The rows of other folders before those of its root. */
 		@NonNull
-		default List<Row> mounts() {
-			return List.of();
-		}
+		List<Row> mounts();
+
+		/** And after them. */
+		@NonNull
+		List<Row> places();
 
 		@NonNull
 		Listing decorate(@NonNull Level level, @NonNull Listing listing);
@@ -193,7 +195,7 @@ final class FolderSource {
 			name = known.name();
 			location = known.location();
 			file = known.file();
-		} else if (key.equals(holds.projects().storageKey())) {
+		} else if (holds.projects().isLibrary(key)) {
 			name = UserFilesProvider.TITLE;
 		}
 	}
@@ -456,7 +458,8 @@ final class FolderSource {
 						this::runs, !file && writable.contains(path),
 						writableRead(), movable, unsaved(), outside(), gone(),
 						failed(),
-						decoration != null ? decoration.mounts() : List.of()),
+						decoration != null ? decoration.mounts() : List.of(),
+						decoration != null ? decoration.places() : List.of()),
 				words);
 		// A folder that cannot be changed, such as the examples, says
 		// so; New there makes a shader in the library.

@@ -99,7 +99,6 @@ public class LibraryArchiveTest {
 		File userFiles = new File(temp.getRoot(), name + "/user-files");
 		File files = new File(temp.getRoot(), name + "/files");
 		assertTrue(userFiles.mkdirs() && files.mkdirs());
-		assertTrue(new File(userFiles, Library.FOLDER).mkdir());
 		return new Library(userFiles, files);
 	}
 

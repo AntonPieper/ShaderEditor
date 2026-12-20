@@ -6,8 +6,10 @@ import android.graphics.Paint;
 // One line laid out with its colours. Offsets count UTF-16 units into the line;
 // x is measured from the start of the line, y from its top.
 interface LineLayout extends TouchSelection.Line {
-	// Longer lines are drawn without colours, one column per character, and
-	// only where they are visible.
+	// What a line's length may decide, and the only thing it does: a longer
+	// line is laid out column by column (MonoLineLayout) whatever it holds,
+	// since the platform's layout costs its whole length, and is not recorded
+	// whole (isWhole). It is coloured and drawn only where it is visible.
 	int LONG = 10_000;
 
 	float xOf(int offset);
@@ -23,8 +25,8 @@ interface LineLayout extends TouchSelection.Line {
 
 	float width();
 
-	// Whether draw draws the whole line whatever left and right are, so its
-	// drawing may be recorded and replayed.
+	// Whether the drawing of the whole line may be recorded and replayed: a
+	// line of at most LONG characters.
 	boolean isWhole();
 
 	// At least the part from left to right.

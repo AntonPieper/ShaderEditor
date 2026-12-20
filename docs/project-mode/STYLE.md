@@ -349,6 +349,7 @@ Spacing is 4, 8, 12, 16 or 24 dp; nothing else.
 | `se_row_height` / `_two_line` / `_picture` | 48 / 56 / 72 dp | One line; two lines or a 40 dp picture; a 56 dp picture |
 | `se_tap_target` | 48 dp | Minimum for anything tappable; 44 dp only for keys in the extra-keys row (`se_key_height`), where a 48 dp row would cost a line of code |
 | `se_icon` / `se_mark` | 24 / 18 dp | Icons in a 48 dp target, and the chevron at the end of a row that opens a folder; the wallpaper mark at the end of a row |
+| `navigation_folder_mark_padding` | 2 dp | The folder mark: an 18 dp (`se_mark`) square on `colorSurfaceContainerHighest` with 8 dp corners, the `folder` icon at 14 dp in the row's mark colour, at the lower end of a folder's picture inside its 40 dp, only on a folder that shows a picture; a folder with the folder icon has no mark. It has no spoken text of its own: the row says "folder" |
 | `navigation_state_mark` | 16 dp | The running and read-only marks at the end of a row and in the drawer header (6.6) |
 | `navigation_mark_spacing` | 8 dp | Between the text of a row and each mark after it |
 | `se_thumbnail` / `_large` | 40 / 56 dp | Shader pictures in lists; in Examples. Never cut to a circle: the corners are part of the picture |
@@ -370,7 +371,7 @@ Shape, as recommended in S6 and open until it is decided: **anything up to 56 dp
 
 One family: **Material Symbols, Outlined, weight 400, grade 0, 24 dp optical size, not filled**, as vector drawables named `ic_<symbol name>` with `android:tint="?attr/colorControlNormal"`. The existing 24 already are. One deliberate exception: the running mark is a filled triangle, because filled means "happening now".
 
-Replace: `ic_delete_forever` → `ic_delete` (an ordinary delete) · `ic_quick_reference_all` → `ic_book_2` (Examples) · `ic_forum` → `ic_help` (FAQ) · `ic_file_copy` → `ic_content_copy`. Add for the drawer and sheets, from the same family: `folder`, `folder_open`, `draft` (a file), `image`, `grid_view` (the library), `lock`, `chevron_right`, `arrow_upward`, `edit`, `check`, `sync_problem`, `arrow_drop_down`. The navigation mock-ups and the first implementation use filled pencil, bin and book: those are the wrong family.
+Replace: `ic_delete_forever` → `ic_delete` (an ordinary delete) · `ic_quick_reference_all` → `ic_book_2` (Examples) · `ic_forum` → `ic_help` (FAQ) · `ic_file_copy` → `ic_content_copy`. Add for the drawer and sheets, from the same family: `folder`, `folder_open`, `draft` (a file), `image`, `lock`, `chevron_right`, `arrow_upward`, `edit`, `check`, `sync_problem`, `arrow_drop_down`. The navigation mock-ups and the first implementation use filled pencil, bin and book: those are the wrong family.
 
 An icon alone is a button only in a toolbar and with a `contentDescription`. Anywhere else an action has a word: the floating buttons become labelled ("Insert", "Save", "Crop").
 
@@ -482,7 +483,7 @@ Binding for the new editor view (EDITOR 4.4); the old widget gets the palette an
 | 6 | Section headings 13 sp | `TitleSmall`, 14 sp, in the accent |
 | 7 | Header 60 dp under the toolbar, 17 sp with the last path part bold; 44 dp buttons, 22 dp icons | Header in the toolbar's place and of its height (S8); `TitleMedium`, `BodySmall`; 48 dp buttons, 24 dp icons |
 | 8 | Bottom bar: tonal "New", a pill | The filled accent button, 8 dp corners: it is the screen's one main action |
-| 9 | Icons: classic filled pencil, bin, book, lock | Material Symbols outlined: `edit`, `delete`, `book_2`, `lock`, `draft`, `grid_view` |
+| 9 | Icons: classic filled pencil, bin, book, lock | Material Symbols outlined: `edit`, `delete`, `book_2`, `lock`, `draft` |
 | 10 | Marks in `#9DA1AD`; error `#FFB4AB`, warning `#FFD27A` | `colorOnSurfaceVariant`; `se_error`, `se_warning` |
 | 11 | Toolbar chip 13 sp on 10 % white; title 18 sp regular; bar 53 % of `#222` | `LabelLarge` (14 sp) on 14 % white, 36 dp; `TitleMedium`; `se_level_bar` |
 | 12 | Row menu: bold 14.5 sp labels, Delete like the rest | `BodyLarge`; Delete set apart and in `colorError` |

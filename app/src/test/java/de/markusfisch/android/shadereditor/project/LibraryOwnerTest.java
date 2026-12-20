@@ -75,7 +75,7 @@ public class LibraryOwnerTest {
 	// the root, last changed first, without folders and hidden files.
 	@Test
 	public void theRootsFilesAreListedLastChangedFirst() throws IOException {
-		Library library = new Library(temp.newFolder("user-files"),
+		Library library = new Library(new File(temp.getRoot(), "user-files"),
 				temp.newFolder("files"));
 		assertTrue(library.rootFiles().isEmpty());
 

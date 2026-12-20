@@ -60,11 +60,28 @@ public class FindingTest {
 		assertNull(finding.find("lib/Noise.glsl", 10).exact());
 	}
 
+	// A file found is named by its path from the folder searched, with no
+	// second line; a folder keeps its path as its line.
+	@Test
+	public void aFileFoundIsNamedByItsPath() {
+		Finding finding = finding("Ink/", "Ink/main.frag", "Horizon.frag");
+
+		List<Listing.Section> sections = finding.find("ink", 10).sections();
+		Row file = sections.get(0).rows().get(0);
+		assertEquals("Ink/main.frag", file.name());
+		assertNull(file.detail());
+		Row folder = sections.get(1).rows().get(0);
+		assertEquals("Ink", folder.name());
+		assertEquals("Ink", folder.detail());
+		assertEquals("Horizon.frag", finding.find("horizon", 10).sections()
+				.get(0).rows().get(0).name());
+	}
+
 	private static List<String> paths(Finding finding, String query) {
 		List<String> paths = new ArrayList<>();
 		for (Listing.Section section : finding.find(query, 10).sections()) {
 			for (Row row : section.rows()) {
-				paths.add(row.detail());
+				paths.add(row.detail() != null ? row.detail() : row.name());
 			}
 		}
 		return paths;

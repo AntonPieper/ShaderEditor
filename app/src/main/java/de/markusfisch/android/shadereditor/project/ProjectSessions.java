@@ -102,17 +102,20 @@ public final class ProjectSessions {
 		do {
 			id = newId();
 		} while (disk.exists(new File(root, id)));
+		return relocate(id, locator) ? id : null;
+	}
+
+	// What the session is over is at locator now. Returns whether it is kept.
+	synchronized boolean relocate(String id, Locator locator) {
 		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
 		try (DataOutputStream out = new DataOutputStream(bytes)) {
 			out.writeInt(MAGIC);
 			out.writeUTF(locator.kind().name());
 			out.writeUTF(locator.value());
 		} catch (IOException e) {
-			return null;
+			return false;
 		}
-		return replace(new File(root, id), LOCATOR, bytes.toByteArray())
-				? id
-				: null;
+		return replace(new File(root, id), LOCATOR, bytes.toByteArray());
 	}
 
 	// Listed or not, in no particular order.

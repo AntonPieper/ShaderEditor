@@ -6,7 +6,7 @@ Keep the existing Android editor and preview styling. This is a workflow simplif
 
 ## 1. One filesystem workflow
 
-The main actions are **New**, **Open folder**, **Save**, and **Run**. The drawer is one column: the app's own storage (its files and folders, among them the library **Shaders** and the read-only **Examples**, then what was opened from elsewhere), then a folder, then its files. A tap goes in, a part of the path at the top goes out; there is no tree. A path/location subtitle is enough where needed; do not introduce managed, linked, imported, virtual, or isolated project modes in the UI.
+The main actions are **New**, **Open folder**, **Save**, and **Run**. The drawer is one column: the library, which is the app's own storage (the read-only **Examples** first, then the user's folders, what was opened from elsewhere, and the files), then a folder, then its files. A tap goes in, a part of the path at the top goes out; there is no tree. A path/location subtitle is enough where needed; do not introduce managed, linked, imported, virtual, or isolated project modes in the UI.
 
 ShaderEditor publishes a `DocumentsProvider` root named **ShaderEditor** containing user-created folders, GLSL, assets, and other user documents. Other editors and Android's Files UI can open and edit those same files. Provider access does not expose the DB, preferences, draft journals, caches, or installed wallpaper snapshots.
 
@@ -25,7 +25,7 @@ Global **New** uses one small creation sheet:
 - A **Change** location action that opens Android's native directory picker.
 - **Create**.
 
-Location defaults to the folder the drawer shows, and on first use to the library folder `ShaderEditor / Shaders` (section 8). Show the result succinctly, for example `ShaderEditor / Shaders / Untitled.frag`. Create that file from a valid template, make it the running shader, and focus the editor. A new shader is a file, not a folder, so shaders in one folder can share textures and included code. No project-type, renderer, manifest, or storage-mode choices. A separate folder is one step away: Change opens the picker, which can create one, and any writable provider folder works with the identical flow. Remember the last explicitly selected creation parent as a convenience; first use defaults to ShaderEditor, and an unavailable remembered parent returns to that default with a visible location row.
+Location defaults to the folder the drawer shows, and on first use to the library, `ShaderEditor` (section 8). Show the result succinctly, for example `ShaderEditor / Untitled.frag`. Create that file from a valid template, make it the running shader, and focus the editor. A new shader is a file, not a folder, so shaders in one folder can share textures and included code. No project-type, renderer, manifest, or storage-mode choices. A separate folder is one step away: Change opens the picker, which can create one, and any writable provider folder works with the identical flow. Remember the last explicitly selected creation parent as a convenience; first use defaults to ShaderEditor, and an unavailable remembered parent returns to that default with a visible location row.
 
 **New** in the drawer offers **Shader** or **Empty file** in the same sheet. A shader has `main` and runs; an empty file opens beside what runs, for include files and passes. Keep optional templates in that action rather than a required wizard. Existing content is never overwritten silently. Suggest an unused name automatically.
 
@@ -114,18 +114,17 @@ Left for later:
 Existing shaders go through three steps (SPEC 12.2), and users notice only the second.
 
 1. At first nothing changes. DB shaders are listed, edited, and saved as today. Underneath they are converted on the fly, so they already run on the same engine as files.
-2. Then they move, by themselves, at the first start of a build that has project mode on. All shaders become files in the library folder, which is in the app's own storage, and the library textures they read go into its `textures/` folder once:
+2. Then they move, by themselves, at the first start of a build that has project mode on. All shaders become files in the library, which is the app's own storage, and the library textures they read go into its `textures/` folder once:
 
 ```text
 ShaderEditor/
-  Shaders/
-    Plasma.frag
-    Clouds.frag
-    Untitled.frag
-    textures/
-      noise.png
-    presets/
-      noise.frag
+  Plasma.frag
+  Clouds.frag
+  Untitled.frag
+  textures/
+    noise.png
+  presets/
+    noise.frag
 ```
 
 There is one list afterwards, the files of that folder, with the same pictures and in the same order by date, and the wallpaper keeps showing the same shader. Say once, plainly, what happened and where the files are, and name the shaders that could not be moved with the reason. A shader without a title is `Untitled`, a repeated title gets a number (`Plasma 2.frag`), and a character a file name cannot hold becomes `_`. If anything fails, the affected shader stays in the database and the move tries it again on the next start. Do not ask the user to choose anything. The database is not changed and nothing is deleted: it stays as a backup.
@@ -137,7 +136,7 @@ A shader in the library's own folder is converted from ShaderToy's form exactly 
 
 A shader pasted into the template: where the text is still exactly the template of a new shader and one paste brings a text that defines `main` or `mainImage` (the syntax tree says; a word in a comment or a string is no definition), the pasted text takes the place of the whole text, wherever the caret was, and one Undo brings the template back. What follows is as after Select all and Paste: converted by itself in the library's root, offered in a folder. A piece without either, or a template changed by one character, is a plain paste.
 
-On screen (NAVIGATION 11): the move runs at every start before the library opens, and only a start that moves something says so, once, with one line at the bottom. The library is the drawer's **Shaders** folder and where it opens; shaders that could not move are listed at the end of it under **Not moved**, each with its reason, and open as before.
+On screen (NAVIGATION 11): the move runs at every start before the library opens, and only a start that moves something says so, once, with one line at the bottom. The library is the top of the drawer and where it opens; shaders that could not move are listed at the end of it under **Not moved**, each with its reason, and open as before.
 
 **Backup.** Once the shaders are files, the settings offer **Export library** and **Import library** in place of the two database rows; a build without project mode keeps the database rows as they are. The old **Export shaders to files** row, which wrote the database's shaders, goes with them.
 
