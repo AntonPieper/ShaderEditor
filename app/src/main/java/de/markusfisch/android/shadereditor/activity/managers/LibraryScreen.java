@@ -1386,6 +1386,7 @@ public final class LibraryScreen implements ShaderScreen {
 					public void onShow(@NonNull String key,
 							@NonNull ProjectPath path, boolean single,
 							boolean chosen) {
+						drawer.setFirst(false);
 						if (chosen) {
 							files.show(key, path, single);
 						} else {
@@ -1395,6 +1396,7 @@ public final class LibraryScreen implements ShaderScreen {
 
 					@Override
 					public void onEmpty(@NonNull String key) {
+						drawer.setFirst(true);
 						settle();
 					}
 

@@ -290,7 +290,7 @@ public record Preparation(
 		}
 		RenderPlan.Target target = new RenderPlan.Target(1,
 				RenderPlan.SOUND_BLOCK, 1, HostDirective.Format.RGBA16F,
-				HostDirective.Filter.NEAREST, 0, node.file, 0);
+				HostDirective.Filter.NEAREST, 0, 1, node.file, 0);
 		HostDirectives.Reference at = graph.entry.source.sound();
 		return new RenderPlan.Sound(new RenderPlan(List.of(program(node)),
 				List.of(new RenderPlan.Pass(0, inputs(node, 0, Map.of(),

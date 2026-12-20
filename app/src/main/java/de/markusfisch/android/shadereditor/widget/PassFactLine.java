@@ -33,6 +33,8 @@ final class PassFactLine {
 		String size(int width, int height);
 
 		String unchanged(long seconds);
+
+		String runs(int steps);
 	}
 
 	// A pass that stays the same this long is said to be unchanged.

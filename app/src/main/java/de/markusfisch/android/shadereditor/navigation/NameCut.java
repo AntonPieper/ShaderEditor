@@ -73,6 +73,36 @@ public final class NameCut {
 	}
 
 	/**
+	 * name for a place of two lines, as a tile has: whole when it fits
+	 * on one; else broken at the last space where both lines fit; else
+	 * the stem on the first line and the ending alone on the second
+	 * ("Quartz", ".frag"); else cut on one line as {@link #cut} says.
+	 * Never inside a word or an ending. The lines are parted by a
+	 * newline.
+	 */
+	public static String wrapped(String name, Fits fits) {
+		if (name == null || name.isEmpty() || fits.fits(name)) {
+			return name;
+		}
+		for (int space = name.lastIndexOf(' '); space > 0;
+				space = name.lastIndexOf(' ', space - 1)) {
+			String first = name.substring(0, space).trim();
+			String second = name.substring(space + 1).trim();
+			if (!first.isEmpty() && !second.isEmpty() && fits.fits(first)
+					&& fits.fits(second)) {
+				return first + "\n" + second;
+			}
+		}
+		String ending = ending(name);
+		String stem = name.substring(0, name.length() - ending.length());
+		if (!ending.isEmpty() && !stem.isEmpty() && fits.fits(stem)
+				&& fits.fits(ending)) {
+			return stem + "\n" + ending;
+		}
+		return cut(name, fits);
+	}
+
+	/**
 	 * The ending of name that says what it is, ".frag", or for two,
 	 * ".frag.glsl", or "" for none: a name that starts with its only
 	 * dot, as ".gitignore", has none, nor has one whose ending is long,

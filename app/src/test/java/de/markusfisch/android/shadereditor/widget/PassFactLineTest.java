@@ -53,6 +53,11 @@ public class PassFactLineTest {
 		public String unchanged(long seconds) {
 			return "unchanged for " + seconds + " s";
 		}
+
+		@Override
+		public String runs(int steps) {
+			return steps + " runs";
+		}
 	};
 
 	// A pass that is black on purpose is told like any other.

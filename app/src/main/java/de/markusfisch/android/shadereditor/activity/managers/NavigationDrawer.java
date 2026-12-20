@@ -55,8 +55,8 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Objects;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -69,9 +69,12 @@ import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.fragment.LibraryBackup;
 import de.markusfisch.android.shadereditor.markdown.MarkdownRender;
+import de.markusfisch.android.shadereditor.navigation.Aligned;
+import de.markusfisch.android.shadereditor.navigation.Comeback;
 import de.markusfisch.android.shadereditor.navigation.Crumb;
 import de.markusfisch.android.shadereditor.navigation.Face;
 import de.markusfisch.android.shadereditor.navigation.FileActions;
+import de.markusfisch.android.shadereditor.navigation.Explore;
 import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
@@ -82,16 +85,13 @@ import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.Source;
 import de.markusfisch.android.shadereditor.navigation.Tap;
 import de.markusfisch.android.shadereditor.project.LibraryMove;
-import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.Previews;
 import de.markusfisch.android.shadereditor.project.ProjectFiles;
-import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectSessions;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
-import de.markusfisch.android.shadereditor.project.SafProjects;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.view.SystemBarMetrics;
@@ -136,6 +136,8 @@ public class NavigationDrawer implements ShaderList {
 	private static final String NEW_READS = "new_reads";
 	private static final String CHOOSER = "chooser";
 	private static final String README = "readme";
+	private static final String ALIGNED_IN = "aligned_in";
+	private static final String ALIGNED = "aligned";
 	private static final String README_PATH = "readme_path";
 	private static final String README_IN = "readme_in";
 
@@ -146,6 +148,9 @@ public class NavigationDrawer implements ShaderList {
 	private final View menu;
 	private final MaterialButton newButton;
 	private final View openButton;
+	private final View choices;
+	private final View searchButton;
+	private final View searchField;
 	private final FolderBrowser browser;
 	private final StorageRoot storageRoot;
 	private final Projects projects;
@@ -167,6 +172,15 @@ public class NavigationDrawer implements ShaderList {
 
 	// The file in the editor, the file that runs and the files it uses.
 	private Item.Place open;
+	// The file tapped, and the level it was tapped on: the drawer comes
+	// back to it while that file is the one in the editor.
+	private Comeback comeback = Comeback.NONE;
+	// The file the level shown was last set for: the drawer opens where it
+	// was left, until another file comes into the editor.
+	private final Aligned aligned = new Aligned();
+	// Whether the person has no shader of their own yet: the drawer
+	// opens in Explore then.
+	private boolean first;
 	private Item.Place running;
 	private Set<Item.Place> used = Collections.emptySet();
 	// Whether what the rows show changed while the drawer was closed;
@@ -222,13 +236,12 @@ public class NavigationDrawer implements ShaderList {
 				handler, this::refreshLibraryRoot);
 		this.holds = holds;
 		projects = holds.projects();
-		projects.examples(activity.getString(R.string.load_sample), key -> {
+		projects.examples(activity.getString(R.string.nav_explore), key -> {
 			examplesKey = key;
 			examplesFailed = key == null
 					? activity.getString(R.string.nav_examples_failed)
 					: null;
-			storageRoot.setExamplesFailed(examplesFailed);
-			loadRecent();
+			examplesKnown(key);
 			if (examplesAsked) {
 				// The menu asked for them before: they open now, or it is
 				// said why they cannot.
@@ -352,9 +365,12 @@ public class NavigationDrawer implements ShaderList {
 		clearSystemBars(activity);
 
 		menu = drawer.findViewById(R.id.navigation_menu);
-		menu.setOnClickListener(v -> showOrderMenu());
+		menu.setOnClickListener(v -> showLookMenu());
 		newButton = drawer.findViewById(R.id.navigation_new);
 		openButton = drawer.findViewById(R.id.navigation_open);
+		choices = drawer.findViewById(R.id.navigation_choices);
+		searchButton = drawer.findViewById(R.id.navigation_search);
+		searchField = drawer.findViewById(R.id.navigation_search_hint);
 		openButton.setOnClickListener(v -> showOpenMenu());
 		ViewCompat.setAccessibilityDelegate(openButton,
 				new AccessibilityDelegateCompat() {
@@ -419,8 +435,14 @@ public class NavigationDrawer implements ShaderList {
 					// read again, keeping its rows until then, as files
 					// may have come or gone elsewhere while the app was
 					// in front.
+					if (browser.folder() != null) {
+						browser.folder().keep(browser.level());
+					}
 					reread();
-					scrollToSelected();
+					browser.arrived();
+					if (aligned.scrolls()) {
+						scrollToSelected();
+					}
 					loadRecent();
 					// Faces let go when it closed are asked for again.
 					RecyclerView.Adapter<?> shown = list.getAdapter();
@@ -440,8 +462,9 @@ public class NavigationDrawer implements ShaderList {
 			public void onDrawerClosed(@NonNull View view) {
 				back.setEnabled(false);
 				pendingReadme = null;
-				// It opens again where the file in the editor is.
-				browser.go(home());
+				// It opens again where it was left, unless another file came
+				// into the editor: then where that file is.
+				alignWithFile();
 				// Nothing more is read for rows nobody sees.
 				browser.imageFaces().stop();
 			}
@@ -458,6 +481,11 @@ public class NavigationDrawer implements ShaderList {
 				.consumeRestoredStateForKey(STATE);
 		if (state != null) {
 			browser.restore(state);
+			Level in = Level.of(state.getString(ALIGNED_IN));
+			String file = state.getString(ALIGNED);
+			if (in != null && file != null) {
+				aligned.restore(new Item.Place(in, file));
+			}
 			pendingReadme = state.getBundle(README);
 			// A screen made again in the same process knows the library
 			// at once; then its level is a place to go to before the
@@ -471,6 +499,11 @@ public class NavigationDrawer implements ShaderList {
 				() -> {
 					Bundle bundle = new Bundle();
 					browser.save(bundle);
+					if (aligned.file() != null) {
+						bundle.putString(ALIGNED_IN,
+								aligned.file().level().name());
+						bundle.putString(ALIGNED, aligned.file().key());
+					}
 					saveNew(bundle);
 					saveReadme(bundle);
 					return bundle;
@@ -482,7 +515,7 @@ public class NavigationDrawer implements ShaderList {
 		// Open again over a rotation, it shows the file in the editor,
 		// as when opened (NAVIGATION 6.2).
 		drawer.post(() -> {
-			if (drawerLayout.isDrawerOpen(drawer) && !browser.isRestoring()) {
+			if (drawerLayout.isDrawerOpen(drawer) && !browser.wasRestored()) {
 				scrollToSelected();
 			}
 		});
@@ -492,13 +525,53 @@ public class NavigationDrawer implements ShaderList {
 		}
 	}
 
+	/**
+	 * Takes whether the library has no shader of the person's own: the
+	 * drawer then stands in Explore, which says under its path that any
+	 * of them can be the live wallpaper.
+	 */
+	public void setFirst(boolean first) {
+		if (this.first == first) {
+			return;
+		}
+		this.first = first;
+		storageRoot.setFirst(first);
+		if (!drawerLayout.isDrawerVisible(drawer)) {
+			goHome();
+		} else {
+			browser.refresh();
+		}
+	}
+
+	// Explore leads there from now on, where it was listed; where it starts
+	// there, the drawer stands in it.
+	private void examplesKnown(@Nullable String key) {
+		storageRoot.setExamples(key);
+		if (key != null) {
+			browser.warm(key);
+		}
+		if (browser.isTop()) {
+			browser.refresh();
+		}
+		if (first && !drawerLayout.isDrawerVisible(drawer)) {
+			goHome();
+		}
+	}
+
+	// A file of the library was made or saved: it has a shader of its own.
+	private void ownShader(@NonNull String key) {
+		if (first && key.equals(libraryKey)) {
+			setFirst(false);
+		}
+	}
+
 	/** Opens the drawer on the examples' folder. */
 	public void showExamples() {
 		examplesAsked = examplesKey == null && examplesFailed == null;
 		if (examplesKey != null) {
 			browser.go(Level.root(examplesKey));
 		} else {
-			// The top level, whose Examples row says what it waits for.
+			// The top level, whose block Explore waits for them.
 			browser.go(Level.TOP);
 			if (examplesFailed != null) {
 				tell(examplesFailed);
@@ -521,7 +594,7 @@ public class NavigationDrawer implements ShaderList {
 		newFile.resume();
 		loadRecent();
 		if (!drawerLayout.isDrawerVisible(drawer)) {
-			browser.go(home());
+			goHome();
 		}
 		if (newShaderAsked) {
 			showNewShader();
@@ -549,7 +622,9 @@ public class NavigationDrawer implements ShaderList {
 		libraryRoot.readPictures();
 		loadRecent();
 		if (browser.folder() != null) {
-			browser.folder().forget();
+			// Every resume, also after a turn: the level shown keeps its
+			// rows until it is read again, or the list is thrown back.
+			browser.folder().forgetBut(browser.level());
 		}
 	}
 
@@ -608,14 +683,11 @@ public class NavigationDrawer implements ShaderList {
 		}
 		this.used = places;
 		if (!drawerLayout.isDrawerVisible(drawer)) {
-			// It opens where the file in the editor is, also when that
-			// came after the drawer closed; the rows of the level it is
-			// at already are made when it opens.
-			if (home().equals(browser.level())) {
-				unlisted = true;
-			} else {
-				browser.go(home());
-			}
+			// A file that came after the drawer closed is where it opens;
+			// the same file leaves it where it was. The rows of the level
+			// it is at already are made when it opens.
+			alignWithFile();
+			unlisted = true;
 		} else if (browser.listing() != null) {
 			browser.refresh();
 		}
@@ -665,16 +737,23 @@ public class NavigationDrawer implements ShaderList {
 	}
 
 	/**
-	 * Reads the folders of the folder opened before with key again, as
-	 * files of it were renamed or deleted.
-	 */
-	/**
 	 * Takes that the file at path of the folder opened before with key
-	 * was saved here: a README orders its folder, which is listed again.
+	 * was saved here: a README orders its folder, which is listed again,
+	 * and a list in view says what was changed last.
 	 */
 	public void saved(@NonNull String key, @NonNull ProjectPath path) {
+		ownShader(key);
+		FolderSource folder = folder(key);
+		if (folder == null) {
+			return;
+		}
+		// What was changed last says so before the next opening, shown or
+		// not; it is no deed of the drawer, so nothing in view moves.
+		folder.saved(path);
 		if (Readme.is(path.getFileName())) {
-			reread(key, path);
+			folder.reread(Item.Place.file(key, path.toString()).level());
+		} else if (drawerLayout.isDrawerVisible(drawer)) {
+			reread();
 		}
 	}
 
@@ -689,8 +768,15 @@ public class NavigationDrawer implements ShaderList {
 		folderActions.undo(link);
 	}
 
+	/**
+	 * Reads the folders of the folder opened before with key again, as
+	 * files of it were renamed or deleted.
+	 */
 	public void reread(@NonNull String key) {
-		if (folder(key) != null) {
+		ownShader(key);
+		FolderSource folder = folder(key);
+		if (folder != null) {
+			folder.deed();
 			reread();
 		}
 	}
@@ -736,6 +822,7 @@ public class NavigationDrawer implements ShaderList {
 			public void onListed(@NonNull NavigationAdapter adapter,
 					@NonNull Level level, @NonNull Listing listing) {
 				showHeader(listing);
+				adapter.setSubjectsWrap(first);
 				List<Item> items = Item.of(listing, level, browser.mounts(),
 						open, running, used);
 				// What Go to file finds has no menu.
@@ -750,6 +837,16 @@ public class NavigationDrawer implements ShaderList {
 			@Override
 			public void onTop() {
 				loadRecent();
+			}
+
+			@Override
+			public boolean choosesLook() {
+				return true;
+			}
+
+			@Override
+			public void onOrder(@NonNull View view) {
+				showOrderMenu(view);
 			}
 
 			@Override
@@ -806,34 +903,8 @@ public class NavigationDrawer implements ShaderList {
 		};
 	}
 
-	/**
-	 * Return how many shaders the root of session id holds: the files
-	 * named as shaders that run, and the folders with a main.frag, or
-	 * -1 when it cannot be listed. Reads storage: off the main thread.
-	 */
-	private int shaderCount(String id) {
-		SafProjects.Opened opened = projects.openFiles(id);
-		ProjectStore files = opened != null ? opened.files() : null;
-		if (files == null ||
-				!(files.list(null) instanceof ProjectStore.Entries entries)) {
-			return -1;
-		}
-		int count = 0;
-		for (ProjectStore.Entry entry : entries.entries()) {
-			String name = entry.name();
-			if (entry.folder()) {
-				ProjectPath main = ProjectPath.parse(name + "/" +
-						ProjectManifest.MAIN).value();
-				count += main != null && files.head(main, 1) != null ? 1 : 0;
-			} else if (Naming.namesShader(name)) {
-				++count;
-			}
-		}
-		return count;
-	}
-
 	private void loadRecent() {
-		String examples = examplesKey;
+		Map<String, byte[]> had = storageRoot.pictures();
 		try {
 			executor.execute(() -> {
 				List<ProjectSessions.Recent> places = projects.places();
@@ -849,16 +920,9 @@ public class NavigationDrawer implements ShaderList {
 						pictures.put(key, png);
 					}
 				}
-				byte[] examplesPicture = runningPicture(examples);
-				if (examplesPicture != null) {
-					pictures.put(examples, examplesPicture);
-				}
-				int exampleShaders = examples != null
-						? shaderCount(examples)
-						: -1;
+				FolderSource.keep(pictures, had);
 				handler.post(() -> {
 					storageRoot.setPlaces(places);
-					storageRoot.setExamples(examples, exampleShaders);
 					storageRoot.setPictures(pictures);
 					if (browser.isTop()) {
 						browser.refresh();
@@ -1073,12 +1137,28 @@ public class NavigationDrawer implements ShaderList {
 		return !activity.isFinishing() && !activity.isDestroyed();
 	}
 
+	// Goes to where the file in the editor is, or where it was tapped on.
+	private void goHome() {
+		browser.go(home());
+		aligned.set(open);
+	}
+
+	// Goes there only if another file came into the editor and its level
+	// is not the one shown: that one keeps its list.
+	private void alignWithFile() {
+		if (aligned.goes(open, browser.level(), home())) {
+			browser.go(home());
+		}
+	}
+
 	@NonNull
 	private Level home() {
 		if (open != null) {
-			return open.level();
+			return comeback.level(open, open.level());
 		}
-		return libraryKey != null ? Level.root(libraryKey) : Level.TOP;
+		return Explore.start(first, examplesKey, libraryKey != null
+				? Level.root(libraryKey)
+				: Level.TOP);
 	}
 
 	// Android gives the focus to the code whenever none is set; while the
@@ -1136,6 +1216,11 @@ public class NavigationDrawer implements ShaderList {
 		drawerLayout.setDrawerTitle(GravityCompat.START, listing.title());
 		// Open stands beside the first button on every level.
 		Listing.Bar action = listing.bar();
+		// Where nothing can be made, the field stands in their place.
+		boolean field = action == Listing.Bar.SEARCH;
+		choices.setVisibility(field ? View.GONE : View.VISIBLE);
+		searchButton.setVisibility(field ? View.GONE : View.VISIBLE);
+		searchField.setVisibility(field ? View.VISIBLE : View.GONE);
 		newButton.setVisibility(action == Listing.Bar.OPEN
 				? View.GONE
 				: View.VISIBLE);
@@ -1171,6 +1256,8 @@ public class NavigationDrawer implements ShaderList {
 			case READ_README -> showReadme(
 					browser.listing().intro().key(), null);
 			case OPEN, OPEN_AND_RUN, SHOW_IMAGE -> {
+				comeback = new Comeback(Item.Place.of(browser.level(), key,
+						browser.mounts()), browser.level());
 				if (source().open(item.row(),
 						item.tap() == Tap.OPEN_AND_RUN)) {
 					close();
@@ -1366,7 +1453,9 @@ public class NavigationDrawer implements ShaderList {
 		if (browser.listing().readOnly()) {
 			showNewShader();
 		} else {
-			showNew(browser.level(), NewSheet.Kind.SHADER);
+			// All shaders is no folder: a shader is made in the library.
+			Level shown = browser.level();
+			showNew(shown.isAll() ? shown.up() : shown, NewSheet.Kind.SHADER);
 		}
 	}
 
@@ -1522,23 +1611,36 @@ public class NavigationDrawer implements ShaderList {
 	private void reread(@NonNull String key, @NonNull ProjectPath path) {
 		FolderSource folder = folder(key);
 		if (folder != null) {
+			folder.deed();
 			folder.reread(Item.Place.file(key, path.toString()).level());
 		}
 	}
 
-	private void showOrderMenu() {
-		boolean changed = ShaderEditorApp.preferences.sortByLastModification();
-		PopupMenu popup = new PopupMenu(drawer.getContext(), menu, Gravity.END);
-		Menu orderMenu = popup.getMenu();
-		orderMenu.add(Menu.NONE, R.string.nav_order_changed, Menu.NONE,
-				R.string.nav_order_changed).setChecked(changed);
-		orderMenu.add(Menu.NONE, R.string.nav_order_name, Menu.NONE,
-				R.string.nav_order_name).setChecked(!changed);
+	private void showLookMenu() {
+		showChoice(menu, R.string.nav_pictures, R.string.nav_list,
+				ShaderEditorApp.preferences.drawerPictures(),
+				ShaderEditorApp.preferences::setDrawerPictures);
+	}
+
+	private void showOrderMenu(@NonNull View anchor) {
+		showChoice(anchor, R.string.nav_order_changed,
+				R.string.nav_order_name,
+				ShaderEditorApp.preferences.sortByLastModification(),
+				ShaderEditorApp.preferences::setSortByLastModification);
+	}
+
+	// One of two, the first or not, for the whole drawer.
+	private void showChoice(@NonNull View anchor, int first, int second,
+			boolean isFirst, @NonNull Consumer<Boolean> chosen) {
+		PopupMenu popup = new PopupMenu(drawer.getContext(), anchor,
+				Gravity.END);
+		Menu choice = popup.getMenu();
+		choice.add(Menu.NONE, first, Menu.NONE, first).setChecked(isFirst);
+		choice.add(Menu.NONE, second, Menu.NONE, second).setChecked(!isFirst);
 		// One of them, marked at the end of its row.
-		orderMenu.setGroupCheckable(Menu.NONE, true, true);
+		choice.setGroupCheckable(Menu.NONE, true, true);
 		popup.setOnMenuItemClickListener(item -> {
-			ShaderEditorApp.preferences.setSortByLastModification(
-					item.getItemId() == R.string.nav_order_changed);
+			chosen.accept(item.getItemId() == first);
 			browser.refresh();
 			return true;
 		});

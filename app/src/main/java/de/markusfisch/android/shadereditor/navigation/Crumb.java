@@ -16,6 +16,12 @@ public record Crumb(String name, Level level) {
 	 * part of its own, when root is null.
 	 */
 	public static List<Crumb> path(Level level, String top, String root) {
+		return path(level, top, root, null);
+	}
+
+	/** The same, where the level of all shaders is called all. */
+	public static List<Crumb> path(Level level, String top, String root,
+			String all) {
 		List<Crumb> crumbs = new ArrayList<>();
 		for (Level at = level; at != null; at = at.up()) {
 			String path = at.path();
@@ -26,6 +32,8 @@ public record Crumb(String name, Level level) {
 					? top
 					: path == null
 					? root
+					: at.isAll() && all != null
+					? all
 					: path.substring(path.lastIndexOf('/') + 1), at));
 		}
 		Collections.reverse(crumbs);
