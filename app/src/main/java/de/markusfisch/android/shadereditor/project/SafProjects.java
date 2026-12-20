@@ -114,14 +114,8 @@ public final class SafProjects {
 		}
 		File dir = new File(locator.value());
 		return dir.isDirectory()
-				? new Opened(ownFolder(context, dir), null, null)
+				? new Opened(new DirectoryProjectFiles(dir), null, null)
 				: closed("this folder is no longer available");
-	}
-
-	// Guarded where it overlaps the library's folder.
-	private static ProjectStore ownFolder(Context context, File dir) {
-		return LibraryGuard.of(new DirectoryProjectFiles(dir), dir,
-				UserFilesProvider.getLibraryDir(context));
 	}
 
 	// The folder's name and where it is, to tell it apart in lists; null
@@ -185,7 +179,7 @@ public final class SafProjects {
 				File dir = new ProviderDocuments(
 						UserFilesProvider.getUserFilesDir(context)).file(id);
 				return dir.isDirectory()
-						? new Opened(ownFolder(context, dir), null, null)
+						? new Opened(new DirectoryProjectFiles(dir), null, null)
 						: closed("it is not a folder");
 			} catch (FileNotFoundException e) {
 				return closed("this folder is no longer available");

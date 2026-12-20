@@ -9,6 +9,7 @@ import android.os.Looper;
 
 import java.io.File;
 import java.io.IOException;
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -143,8 +144,31 @@ public final class Projects {
 	// it is not in it.
 	static String partOf(Locator locator, File folder) {
 		return locator != null && locator.kind() == Kind.DIRECTORY
-				? LibraryGuard.below(folder, new File(locator.value()))
+				? below(folder, new File(locator.value()))
 				: null;
+	}
+
+	/**
+	 * Return the path of file in folder, "" for folder itself, as the file
+	 * system resolves both, or null when it is not in folder.
+	 */
+	static String below(File folder, File file) {
+		try {
+			File in = folder.getCanonicalFile();
+			String path = "";
+			for (File f = file.getCanonicalFile(); f != null;
+					f = f.getParentFile()) {
+				if (f.equals(in)) {
+					return path;
+				}
+				String name = Normalizer.normalize(f.getName(),
+						Normalizer.Form.NFC);
+				path = path.isEmpty() ? name : name + "/" + path;
+			}
+		} catch (IOException e) {
+			// Not known to be in it.
+		}
+		return null;
 	}
 
 	// As a project of that one file, which runs whatever its name; a file of
