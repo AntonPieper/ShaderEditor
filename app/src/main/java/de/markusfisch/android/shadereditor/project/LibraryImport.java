@@ -8,7 +8,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -39,17 +41,27 @@ final class LibraryImport {
 			Facts facts, int hidden) {
 	}
 
+	// Where the bytes of each file go, as the entries come.
+	private interface Place {
+		OutputStream open(ProjectPath path, long modified)
+				throws IOException;
+	}
+
+	// What an archive has beside its files.
+	private record Rest(List<ProjectPath> folders, Facts facts, int hidden) {
+	}
+
 	// The end record of a zip without its comment, and with the longest.
 	private static final int END = 22;
 	private static final int END_SPAN = END + 0xffff;
 
-	private final File staging;
+	private final Place place;
 	private final Limits limits;
 	private final byte[] buffer = new byte[8192];
 	private long left;
 
-	private LibraryImport(File staging, Limits limits) {
-		this.staging = staging;
+	private LibraryImport(Place place, Limits limits) {
+		this.place = place;
 		this.limits = limits;
 		left = limits.bytes();
 	}
@@ -63,15 +75,38 @@ final class LibraryImport {
 	 */
 	static Archive read(InputStream in, File staging, Limits limits)
 			throws Refused {
-		return new LibraryImport(staging, limits).read(in);
-	}
-
-	private Archive read(InputStream in) throws Refused {
 		if (!staging.isDirectory() && !staging.mkdirs()) {
 			throw new Refused("there is no room to unpack it");
 		}
-		LibraryArchive.Names names = new LibraryArchive.Names();
 		List<Staged> files = new ArrayList<>();
+		Rest rest = new LibraryImport((path, modified) -> {
+			File file = new File(staging, String.valueOf(files.size()));
+			files.add(new Staged(path, file, modified));
+			return new FileOutputStream(file);
+		}, limits).read(in);
+		return new Archive(files, rest.folders(), rest.facts(),
+				rest.hidden());
+	}
+
+	/**
+	 * Read the archive in, which is not closed, into memory, by the same
+	 * checks: what each of its files holds.
+	 */
+	static Map<ProjectPath, byte[]> contents(InputStream in, Limits limits)
+			throws Refused {
+		Map<ProjectPath, byte[]> contents = new LinkedHashMap<>();
+		new LibraryImport((path, modified) -> new ByteArrayOutputStream() {
+			@Override
+			public void close() {
+				contents.put(path, toByteArray());
+			}
+		}, limits).read(in);
+		return contents;
+	}
+
+	private Rest read(InputStream in) throws Refused {
+		LibraryArchive.Names names = new LibraryArchive.Names();
+		int files = 0;
 		Facts facts = Facts.NONE;
 		int entries = 0;
 		int hidden = 0;
@@ -80,8 +115,7 @@ final class LibraryImport {
 			ZipInputStream zip = new ZipInputStream(tail);
 			for (ZipEntry entry; (entry = zip.getNextEntry()) != null; ) {
 				if (++entries > limits.entries()) {
-					throw new Refused("it holds more than " +
-							limits.entries() + " files");
+					throw new LibraryArchive.TooMany(limits);
 				}
 				String name = entry.getName();
 				if (entry.isDirectory()) {
@@ -96,11 +130,8 @@ final class LibraryImport {
 					++hidden;
 					copy(zip, null);
 				} else {
-					File file = new File(staging, String.valueOf(
-							files.size()));
-					stage(zip, file);
-					files.add(new Staged(path, file,
-							Math.max(0, entry.getTime())));
+					++files;
+					stage(zip, path, Math.max(0, entry.getTime()));
 				}
 			}
 			// What follows the entries is the zip's list of them.
@@ -120,17 +151,17 @@ final class LibraryImport {
 					"not list the " + entries + " entries that were read");
 		}
 		List<ProjectPath> folders = names.empty();
-		if (files.isEmpty() && folders.isEmpty()) {
+		if (files == 0 && folders.isEmpty()) {
 			throw new Refused("it holds no files");
 		}
-		return new Archive(files, folders, facts, hidden);
+		return new Rest(folders, facts, hidden);
 	}
 
-	private void stage(InputStream in, File file)
+	private void stage(InputStream in, ProjectPath path, long modified)
 			throws IOException, Refused {
 		OutputStream out;
 		try {
-			out = new FileOutputStream(file);
+			out = place.open(path, modified);
 		} catch (IOException e) {
 			throw new Refused("there is no room to unpack it");
 		}

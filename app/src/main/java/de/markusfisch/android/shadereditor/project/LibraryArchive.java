@@ -43,6 +43,13 @@ final class LibraryArchive {
 		}
 	}
 
+	/** It holds more entries than the limit. */
+	static final class TooMany extends Refused {
+		TooMany(Limits limits) {
+			super("it holds more than " + limits.entries() + " files");
+		}
+	}
+
 	/**
 	 * What the text file says beside the files: the shader new ones are
 	 * copied from, or null, and the qualities that are not 1, by path.

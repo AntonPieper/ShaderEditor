@@ -770,7 +770,8 @@ final class FolderSource {
 		} else if (locator.kind() == ProjectSessions.Kind.DIRECTORY) {
 			return new Access(new File(locator.value()).isDirectory(),
 					false, null);
-		} else if (locator.kind() == ProjectSessions.Kind.EXAMPLES) {
+		} else if (locator.kind() == ProjectSessions.Kind.EXAMPLES ||
+				locator.kind() == ProjectSessions.Kind.COMMUNITY) {
 			return new Access(true, false, null);
 		}
 		Uri uri = Uri.parse(locator.value());

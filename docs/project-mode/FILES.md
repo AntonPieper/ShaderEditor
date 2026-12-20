@@ -529,6 +529,21 @@ Names are compared without regard to case where a new one is chosen, as everywhe
 
 The tests are named after these rows: `LibraryExportTest` (round trip, order, the same bytes twice, some thousand entries), `LibraryImportTest` (every row of the first table with an archive built in the test), `LibraryMergeTest` (the three kinds, a second import, a refused write that leaves nothing).
 
+### 5.1d Shaders of Community
+
+A shader of the Community site opens as a project of the kind `COMMUNITY`, read-only as the examples are: what is typed is kept as unsaved text, it is not listed under Other places, and a start of the app comes back to it, also without a network. Nothing in the app leads to one yet.
+
+`CommunityOpening` takes an entry of the site's index on the main thread; the one asked for last wins, and `cancel` ends it. `Site.shader` gives the kept ZIP or fetches it, and checks it whole before it is kept: size and checksum, then every name and the limits (200 files, 16 MiB unpacked) by the reader that imports a library (5.1c). Where the site has no such ZIP anymore, the entry may be an old one: `moved-ids.json` and the author's list are asked once what the shader is now. `Projects.community` then starts or finds the session. Each way it can fail has its own `Failure.Why`.
+
+| What | Where | Until when |
+| --- | --- | --- |
+| The ZIP, as it came | `no_backup/community/<sha256>` | the last 30 opened; one with unsaved text, one that is open and the one shown last never go |
+| The session: unsaved text, what runs, pictures | a session's folder, as of any project | it goes with its ZIP, through `ProjectSessions.remove`, which never removes unsaved text |
+
+- **Nothing is unpacked to the disk.** `ZipProjectFiles` holds the files in memory, so no name of a ZIP ever becomes a name on the phone, and an open project does not need its ZIP.
+- **A session is found by the ZIP's checksum and the file that runs**, not by the shader's id. A newer version is another session, and text typed into the old one stays there. A shader whose author was renamed has the same ZIP and keeps its session.
+- **What goes is decided on the projects' queue**, when a shader is opened, after everything written before.
+
 ### 5.2 Checked with a model
 
 **[probe]** `file-lifecycle-probes/LifecycleProbe.java` beside this document is a 300-line model of the record with these rules: the real `Document` and `Text`, storage and journal as maps, worker and main as queues stepped by hand. It is not the implementation and its journal always sends whole texts. It ran these sequences, all with the expected result:

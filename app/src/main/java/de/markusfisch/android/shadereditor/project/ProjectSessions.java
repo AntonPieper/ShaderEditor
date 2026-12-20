@@ -33,7 +33,9 @@ public final class ProjectSessions {
 		DOCUMENT,
 		DATABASE,
 		// The examples that come with the app, by folder of its assets.
-		EXAMPLES
+		EXAMPLES,
+		// A shader of Community, by what CommunityShaders keeps of it.
+		COMMUNITY
 	}
 
 	/**
@@ -130,6 +132,21 @@ public final class ProjectSessions {
 			return false;
 		}
 		return replace(new File(root, id), LOCATOR, bytes.toByteArray());
+	}
+
+	// Listed or not, in no particular order.
+	public synchronized List<String> ids(Kind kind) {
+		List<String> ids = new ArrayList<>();
+		String[] names = disk.names(root);
+		if (names != null) {
+			for (String name : names) {
+				Locator locator = locator(name);
+				if (locator != null && locator.kind() == kind) {
+					ids.add(name);
+				}
+			}
+		}
+		return ids;
 	}
 
 	public synchronized String find(Locator locator) {
@@ -252,7 +269,7 @@ public final class ProjectSessions {
 
 	// Also of a session that is not listed: its journal holds unsaved text,
 	// readable or not, or cannot be looked at now.
-	boolean holdsText(String id) {
+	public boolean holdsText(String id) {
 		Journal.Scan journals = new Journal(file(id, DRAFTS), disk).scan();
 		return !journals.headers().isEmpty() || journals.damaged() > 0 ||
 				!journals.complete();
