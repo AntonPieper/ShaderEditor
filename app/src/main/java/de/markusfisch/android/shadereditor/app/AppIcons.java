@@ -13,12 +13,15 @@ import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * The icons the app can have, read from the manifest: every
- * activity-alias that names itself with the meta-data below is one, in
- * the order of the manifest. An icon is added by an alias there and its
+ * activity-alias with the meta-data below is one, in the order of the
+ * manifest, and exactly one is enabled, so there is one icon on the home
+ * screen and in the app list. An icon is one more alias there and its
  * layers; nothing here lists them. An alias that was released stays,
  * because a phone that has it chosen would have no entry without it.
  */
@@ -38,15 +41,22 @@ public final class AppIcons {
 	@NonNull
 	public static List<Icon> list(@NonNull Context context) {
 		PackageManager pm = context.getPackageManager();
+		List<ActivityInfo> aliases = aliases(context);
+		// The first enabled one counts; the default (the first) when none.
+		int chosen = 0;
+		for (int i = aliases.size(); i-- > 0; ) {
+			if (enabled(pm, context, aliases.get(i))) {
+				chosen = i;
+			}
+		}
 		var icons = new ArrayList<Icon>();
-		List<AppIconChoice.Entry> entries = entries(context);
-		for (ActivityInfo info : aliases(context)) {
-			String component = info.name;
+		for (int i = 0; i < aliases.size(); ++i) {
+			ActivityInfo info = aliases.get(i);
 			icons.add(new Icon(
-					new ComponentName(context.getPackageName(), component),
+					new ComponentName(context.getPackageName(), info.name),
 					context.getString(info.metaData.getInt(NAME)),
 					info.loadIcon(pm),
-					component.equals(AppIconChoice.chosen(entries))));
+					i == chosen));
 		}
 		return icons;
 	}
@@ -61,33 +71,74 @@ public final class AppIcons {
 		return null;
 	}
 
+	/**
+	 * Makes target the only entry. It is enabled first, so the app is
+	 * never without one; from Android 13 it is one change the launcher
+	 * sees. A process that dies in between leaves two, and the next
+	 * choice removes the extra.
+	 */
 	public static void choose(@NonNull Context context,
 			@NonNull ComponentName target) {
-		apply(context, AppIconChoice.choose(entries(context),
-				target.getClassName()));
-	}
-
-	/**
-	 * Called when the process starts: a process that died while the
-	 * icon changed left two entries, or a removed alias none.
-	 */
-	public static void repair(@NonNull Context context) {
-		apply(context, AppIconChoice.repair(entries(context)));
-	}
-
-	@NonNull
-	private static List<AppIconChoice.Entry> entries(@NonNull Context context) {
-		PackageManager pm = context.getPackageManager();
-		var entries = new ArrayList<AppIconChoice.Entry>();
+		var names = new ArrayList<String>();
 		for (ActivityInfo info : aliases(context)) {
-			int state = pm.getComponentEnabledSetting(new ComponentName(
-					context.getPackageName(), info.name));
-			entries.add(new AppIconChoice.Entry(info.name,
-					state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED ||
-							(state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT &&
-									info.enabled)));
+			names.add(info.name);
 		}
-		return entries;
+		Map<String, Boolean> settings = settings(names, target.getClassName());
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+			applyTogether(context, settings);
+			return;
+		}
+		PackageManager pm = context.getPackageManager();
+		for (Map.Entry<String, Boolean> setting : settings.entrySet()) {
+			pm.setComponentEnabledSetting(
+					new ComponentName(context.getPackageName(),
+							setting.getKey()),
+					state(setting.getValue()),
+					PackageManager.DONT_KILL_APP);
+		}
+	}
+
+	@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+	private static void applyTogether(@NonNull Context context,
+			@NonNull Map<String, Boolean> settings) {
+		var batch = new ArrayList<PackageManager.ComponentEnabledSetting>();
+		for (Map.Entry<String, Boolean> setting : settings.entrySet()) {
+			batch.add(new PackageManager.ComponentEnabledSetting(
+					new ComponentName(context.getPackageName(),
+							setting.getKey()),
+					state(setting.getValue()),
+					PackageManager.DONT_KILL_APP));
+		}
+		context.getPackageManager().setComponentEnabledSettings(batch);
+	}
+
+	private static int state(boolean enabled) {
+		return enabled
+				? PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+				: PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
+	}
+
+	/** In the order to apply them: the target on, then every other off. */
+	@NonNull
+	static Map<String, Boolean> settings(@NonNull List<String> names,
+			@NonNull String target) {
+		var settings = new LinkedHashMap<String, Boolean>();
+		settings.put(target, true);
+		for (String name : names) {
+			if (!name.equals(target)) {
+				settings.put(name, false);
+			}
+		}
+		return settings;
+	}
+
+	private static boolean enabled(PackageManager pm, Context context,
+			ActivityInfo info) {
+		int state = pm.getComponentEnabledSetting(
+				new ComponentName(context.getPackageName(), info.name));
+		return state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED ||
+				(state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT &&
+						info.enabled);
 	}
 
 	@NonNull
@@ -113,45 +164,5 @@ public final class AppIcons {
 			// The app is not installed, which it is not running from.
 		}
 		return aliases;
-	}
-
-	private static void apply(@NonNull Context context,
-			@NonNull List<AppIconChoice.Change> changes) {
-		if (changes.isEmpty()) {
-			return;
-		}
-		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-			applyTogether(context, changes);
-			return;
-		}
-		PackageManager pm = context.getPackageManager();
-		for (AppIconChoice.Change change : changes) {
-			pm.setComponentEnabledSetting(
-					new ComponentName(context.getPackageName(),
-							change.component()),
-					state(change),
-					PackageManager.DONT_KILL_APP);
-		}
-	}
-
-	// One change for the launcher to see, so it takes the icon along.
-	@RequiresApi(Build.VERSION_CODES.TIRAMISU)
-	private static void applyTogether(@NonNull Context context,
-			@NonNull List<AppIconChoice.Change> changes) {
-		var settings = new ArrayList<PackageManager.ComponentEnabledSetting>();
-		for (AppIconChoice.Change change : changes) {
-			settings.add(new PackageManager.ComponentEnabledSetting(
-					new ComponentName(context.getPackageName(),
-							change.component()),
-					state(change),
-					PackageManager.DONT_KILL_APP));
-		}
-		context.getPackageManager().setComponentEnabledSettings(settings);
-	}
-
-	private static int state(@NonNull AppIconChoice.Change change) {
-		return change.enabled()
-				? PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-				: PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
 	}
 }

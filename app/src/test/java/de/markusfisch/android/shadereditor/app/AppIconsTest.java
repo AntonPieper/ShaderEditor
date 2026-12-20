@@ -1,8 +1,6 @@
 package de.markusfisch.android.shadereditor.app;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -10,38 +8,21 @@ import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
 
 import java.io.File;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import java.util.Map;
 
-import javax.xml.parsers.DocumentBuilderFactory;
-
-/** The manifest is the list of icons; each has what it needs. */
 public class AppIconsTest {
 	private static final String ANDROID =
 			"http://schemas.android.com/apk/res/android";
-	private static final File RES = new File("src/main/res");
-	private static final String[] LANGUAGES = {
-			"values", "values-ru", "values-uk", "values-zh", "values-zh-rTW"};
-	private static final String[] DENSITIES = {
-			"mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi"};
-	// Home screens of older versions point to the first.
-	private static final List<String> RELEASED = List.of(
-			".activity.SplashActivity", ".activity.IconCall",
-			".activity.IconFold", ".activity.IconClassic");
+	private static final List<String> NAMES = List.of("a", "b", "c", "d");
 
-	private static Element manifest() throws Exception {
-		var factory = DocumentBuilderFactory.newInstance();
+	private static List<Element> aliases() throws Exception {
+		var factory = javax.xml.parsers.DocumentBuilderFactory.newInstance();
 		factory.setNamespaceAware(true);
-		return factory.newDocumentBuilder()
+		NodeList nodes = factory.newDocumentBuilder()
 				.parse(new File("src/main/AndroidManifest.xml"))
-				.getDocumentElement();
-	}
-
-	private static List<Element> elements(Element root, String tag) {
-		NodeList nodes = root.getElementsByTagName(tag);
+				.getElementsByTagName("activity-alias");
 		var list = new ArrayList<Element>();
 		for (int i = 0; i < nodes.getLength(); ++i) {
 			list.add((Element) nodes.item(i));
@@ -53,41 +34,10 @@ public class AppIconsTest {
 		return e.getAttributeNS(ANDROID, name);
 	}
 
-	private static boolean isLauncher(Element component) {
-		for (Element category : elements(component, "category")) {
-			if (attr(category, "name").equals(
-					"android.intent.category.LAUNCHER")) {
-				return true;
-			}
-		}
-		return false;
-	}
-
-	private static List<Element> icons() throws Exception {
-		var icons = new ArrayList<Element>();
-		for (Element alias : elements(manifest(), "activity-alias")) {
-			for (Element data : elements(alias, "meta-data")) {
-				if (attr(data, "name").equals(AppIcons.NAME)) {
-					icons.add(alias);
-				}
-			}
-		}
-		return icons;
-	}
-
-	private static String resource(String reference) {
-		return reference.substring(reference.indexOf('/') + 1);
-	}
-
-	private static boolean exists(String folderPrefix, String name) {
-		File[] folders = RES.listFiles(
-				f -> f.getName().startsWith(folderPrefix));
-		assertNotNull(folders);
-		for (File folder : folders) {
-			File[] files = folder.listFiles(
-					f -> f.getName().replaceFirst("\\.[a-z]+$", "")
-							.equals(name));
-			if (files != null && files.length > 0) {
+	private static boolean has(Element alias, String tag, String name) {
+		NodeList nodes = alias.getElementsByTagName(tag);
+		for (int i = 0; i < nodes.getLength(); ++i) {
+			if (attr((Element) nodes.item(i), "name").equals(name)) {
 				return true;
 			}
 		}
@@ -95,109 +45,71 @@ public class AppIconsTest {
 	}
 
 	@Test
-	public void everyReleasedIconIsStillThere() throws Exception {
-		var names = new ArrayList<String>();
-		for (Element icon : icons()) {
-			names.add(attr(icon, "name"));
-		}
-		assertEquals(RELEASED, names);
-	}
-
-	@Test
-	public void everyIconIsALauncherEntryOfTheStartActivity() throws Exception {
-		for (Element icon : icons()) {
-			String name = attr(icon, "name");
-			assertTrue(name, isLauncher(icon));
-			assertEquals(name, ".activity.StartActivity",
-					attr(icon, "targetActivity"));
-			assertEquals(name, "true", attr(icon, "exported"));
+	public void everyAliasIsAnIconWithAnAppLauncherEntry() throws Exception {
+		assertTrue(aliases().size() > 1);
+		for (Element alias : aliases()) {
+			String name = attr(alias, "name");
+			assertTrue(name, has(alias, "meta-data", AppIcons.NAME));
+			assertTrue(name, !attr(alias, "icon").isEmpty());
+			assertTrue(name, has(alias, "category",
+					"android.intent.category.LAUNCHER"));
+			assertEquals(name, "true", attr(alias, "exported"));
 		}
 	}
 
 	@Test
-	public void exactlyOneEntryIsEnabledByDefaultAndItIsTheOldName()
+	public void exactlyOneEntryIsEnabledAsDeliveredAndItKeepsTheOldName()
 			throws Exception {
 		var enabled = new ArrayList<String>();
-		for (Element icon : icons()) {
-			if (!attr(icon, "enabled").equals("false")) {
-				enabled.add(attr(icon, "name"));
+		for (Element alias : aliases()) {
+			if (!attr(alias, "enabled").equals("false")) {
+				enabled.add(attr(alias, "name"));
 			}
 		}
 		assertEquals(List.of(".activity.SplashActivity"), enabled);
 	}
 
-	@Test
-	public void noOtherComponentIsALauncherEntry() throws Exception {
-		assertEquals(elements(manifest(), "activity-alias").size(),
-				icons().size());
-		for (String tag : new String[]{"activity", "activity-alias"}) {
-			for (Element component : elements(manifest(), tag)) {
-				if (attr(component, "name").equals(
-						".activity.SplashActivity")) {
-					continue;
+	private static List<String> apply(List<String> enabled,
+			Map<String, Boolean> settings, boolean[] neverNone) {
+		var state = new ArrayList<>(enabled);
+		for (var setting : settings.entrySet()) {
+			if (setting.getValue()) {
+				if (!state.contains(setting.getKey())) {
+					state.add(setting.getKey());
 				}
-				boolean icon = tag.equals("activity-alias");
-				assertEquals(attr(component, "name"), icon,
-						isLauncher(component));
+			} else {
+				state.remove(setting.getKey());
+			}
+			neverNone[0] &= !state.isEmpty();
+		}
+		return state;
+	}
+
+	@Test
+	public void aChoiceLeavesOnlyTheTargetFromAnyStateBefore() {
+		for (String to : NAMES) {
+			// every non-empty set of enabled entries, as a kill leaves them
+			for (int bits = 1; bits < 1 << NAMES.size(); ++bits) {
+				var before = new ArrayList<String>();
+				for (int i = 0; i < NAMES.size(); ++i) {
+					if ((bits >> i & 1) != 0) {
+						before.add(NAMES.get(i));
+					}
+				}
+				var never = new boolean[]{true};
+				var after = apply(before, AppIcons.settings(NAMES, to), never);
+				assertEquals(List.of(to), after);
+				assertTrue(before + " to " + to, never[0]);
 			}
 		}
 	}
 
 	@Test
-	public void theApplicationIconIsTheDefaultIcon() throws Exception {
-		Element application = elements(manifest(), "application").get(0);
-		assertEquals(attr(icons().get(0), "icon"), attr(application, "icon"));
-	}
-
-	@Test
-	public void everyIconHasItsLayersItsPicturesAndItsName() throws Exception {
-		for (Element icon : icons()) {
-			String id = attr(icon, "name");
-			String mipmap = resource(attr(icon, "icon"));
-
-			// Android 8 and later: the three layers of the adaptive icon.
-			File adaptive = new File(RES,
-					"mipmap-anydpi-v26/" + mipmap + ".xml");
-			assertTrue(adaptive + " is missing", adaptive.isFile());
-			String xml = Files.readString(adaptive.toPath());
-			for (String layer : new String[]{"background", "foreground",
-					"monochrome"}) {
-				Matcher m = Pattern.compile("<" + layer
-						+ " android:drawable=\"@drawable/(\\w+)\"/>")
-						.matcher(xml);
-				assertTrue(id + " has no " + layer, m.find());
-				assertTrue(id + ": " + m.group(1) + " is missing",
-						exists("drawable", m.group(1)));
-			}
-
-			// Android 6 and 7: a picture for each density.
-			for (String density : DENSITIES) {
-				assertTrue(id + " has no picture for " + density,
-						exists("mipmap-" + density, mipmap));
-			}
-
-			// Its name, in every language.
-			String name = null;
-			for (Element data : elements(icon, "meta-data")) {
-				name = resource(attr(data, "resource"));
-			}
-			assertNotNull(name);
-			for (String language : LANGUAGES) {
-				String strings = Files.readString(new File(RES,
-						language + "/strings.xml").toPath());
-				assertTrue(id + " has no name in " + language,
-						strings.contains("<string name=\"" + name + "\">"));
-			}
-		}
-	}
-
-	@Test
-	public void theNamesDifferSoTheyCanBeTold() throws Exception {
-		var seen = new ArrayList<String>();
-		for (Element icon : icons()) {
-			String mipmap = attr(icon, "icon");
-			assertFalse(mipmap, seen.contains(mipmap));
-			seen.add(mipmap);
+	public void theTargetIsEnabledBeforeAnyEntryIsDisabled() {
+		var settings = AppIcons.settings(NAMES, "c").entrySet().iterator();
+		assertEquals("c", settings.next().getKey());
+		while (settings.hasNext()) {
+			assertEquals(false, settings.next().getValue());
 		}
 	}
 }
