@@ -282,6 +282,26 @@ public class PassOutputsTest {
 		}
 	}
 
+	// light is the light sensor: an out variable of that name beside the
+	// uniform is said at its line, not left to the driver.
+	@Test
+	public void anOutVariableNamedLikeABuiltinUniformIsSaidAtItsLine() {
+		assertEquals(List.of("flow.frag:4: light is an out variable and the " +
+						"builtin uniform light at once: rename the out " +
+						"variable"),
+				problems(lines(HEAD, "uniform float light;",
+						"layout(location = 0) out vec4 light;",
+						"layout(location = 1) out vec4 ink;",
+						"void main() { }")));
+		// Nothing that built before is refused: no uniform of that name.
+		assertEquals(List.of(), problems(lines(HEAD,
+				"layout(location = 0) out vec4 light;",
+				"layout(location = 1) out vec4 ink;", "void main() { }")));
+		assertEquals(List.of(), problems(lines(HEAD, "uniform float lit;",
+				"layout(location = 0) out vec4 lit;",
+				"layout(location = 1) out vec4 ink;", "void main() { }")));
+	}
+
 	@Test
 	public void anArrayTypeIsAnArrayWhereverTheBracketsAre() {
 		assertEquals(List.of("flow.frag:4: ink is an array: write one out " +
@@ -393,35 +413,48 @@ public class PassOutputsTest {
 		assertEquals(-1, inspector.slotOf(path("c.frag"), 0));
 	}
 
-	// A seed is drawn by a shader of one output: into location 0 alone,
-	// where the others start empty, and the draw buffers are all again.
+	// A seed is drawn by a shader of one output, which writes attachment 0
+	// alone: it is drawn into the output the pass reads of itself, through
+	// a framebuffer of that texture, never into another picture.
 	@Test
-	public void aSeedGoesIntoLocation0OnlyAndTheOthersStayDrawnInto() {
-		var engine = new FakeEngine(prepare("main.frag", main(
-						"#pragma se input \"flow.frag\"",
-						"uniform sampler2D flow;"),
-				"flow.frag", lines(HEAD,
-						"#pragma se target initial=\"seed.frag\"",
-						"layout(location = 0) out vec4 flow;",
-						"layout(location = 1) out vec4 ink;",
-						"#pragma se input \"flow.frag\" frame=previous " +
-								"output=ink",
-						"uniform sampler2D lastInk;",
-						"void main() { flow = vec4(1.0); " +
-								"ink = texture(lastInk, vec2(0.0)); }"),
-				"seed.frag", lines(HEAD, "out vec4 c;",
-						"void main() { c = vec4(1.0); }")), 3);
-		assertNotNull(engine.diagnostics.toString(), engine.runtime);
-		engine.resize(8, 4);
-		engine.draw(0);
-		var calls = engine.device.calls;
-		int seed = calls.indexOf("drawBuffers 1");
-		assertTrue(calls.toString(), seed > -1);
-		int back = calls.subList(seed + 1, calls.size())
-				.indexOf("drawBuffers 3");
-		assertTrue(calls.toString(), back > -1);
-		assertTrue(calls.subList(seed + 1, seed + 1 + back).stream()
-				.anyMatch(c -> c.startsWith("draw ")));
+	public void aSeedGoesIntoTheOutputThePassReadsOfItself() {
+		for (String read : new String[]{"ink", "flow"}) {
+			var engine = new FakeEngine(prepare("main.frag", main(
+							"#pragma se input \"flow.frag\"",
+							"uniform sampler2D flow;"),
+					"flow.frag", lines(HEAD,
+							"#pragma se target initial=\"seed.frag\"",
+							"layout(location = 0) out vec4 flow;",
+							"layout(location = 1) out vec4 ink;",
+							"#pragma se input \"flow.frag\" " +
+									"frame=previous output=" + read,
+							"uniform sampler2D last;",
+							"void main() { flow = vec4(1.0); " +
+									"ink = texture(last, vec2(0.0)); }"),
+					"seed.frag", lines(HEAD, "out vec4 c;",
+							"void main() { c = vec4(1.0); }")), 3);
+			assertNotNull(engine.diagnostics.toString(), engine.runtime);
+			engine.resize(8, 4);
+			engine.draw(0);
+			int at = read.equals("ink") ? 1 : 0;
+			var seeded = engine.stretched();
+			assertEquals(read, 1, seeded.size());
+			// The texture it was drawn into is one the pass holds at that
+			// location, and at no other.
+			boolean there = false;
+			for (var attached : engine.device.attachments.values()) {
+				if (attached.size() > 1) {
+					assertNotEquals(read, (long) attached.get(1 - at),
+							(long) seeded.get(0).target());
+					there |= attached.get(at) == seeded.get(0).target();
+				}
+			}
+			// Reading flow alone, nothing holds ink: the pass is as one
+			// with a single output and seeds as it always did.
+			assertTrue(read, there || read.equals("flow"));
+			// No draw buffers set for it: one framebuffer of one texture.
+			assertFalse(engine.device.calls.contains("drawBuffers 1"));
+		}
 	}
 
 	// Only what is read with a mipmap filter costs mipmaps.

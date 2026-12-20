@@ -241,12 +241,23 @@ final class PassTarget {
 		return textures[slot(location)][spare];
 	}
 
-	// Around a draw of the history by a shader that writes one output:
-	// only location 0 is drawn into, then all that are read again.
-	void seeding(boolean on) {
-		if (read != 1) {
-			device.drawBuffers(history(), on ? 1 : read);
+	// An initial picture is drawn by a shader of one output, which writes
+	// attachment 0 alone. With several outputs it is drawn into the
+	// history texture of the one at location, through a framebuffer of
+	// that texture only, made for it.
+	void seed(@NonNull ShaderRenderPipeline pipeline,
+			@NonNull GlTexture2D picture, int location) {
+		if (read == 1) {
+			pipeline.stretch(picture, history());
+			return;
 		}
+		var framebuffer = device.createFramebuffer();
+		if (device.attachColor(framebuffer,
+				textures[slot(location)][previous]) == null) {
+			pipeline.stretch(picture, framebuffer);
+		}
+		device.bindFramebuffer(null);
+		device.deleteFramebuffer(framebuffer);
 	}
 
 	void clearHistory() {
