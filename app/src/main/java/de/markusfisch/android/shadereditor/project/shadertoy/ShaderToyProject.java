@@ -27,7 +27,7 @@ import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyShader.Pas
 public final class ShaderToyProject {
 	/** The running shader among the files. */
 	public static final String ENTRY = "main.frag";
-	static final String COMMON = "common.glsl";
+	public static final String COMMON = "common.glsl";
 	static final String EMPTY = "empty.frag";
 	static final String README = "README.md";
 
@@ -99,16 +99,22 @@ public final class ShaderToyProject {
 	/**
 	 * The file for the code of one tab, pasted into a folder: a pass
 	 * that other files read keeps the alpha of its colour, as a buffer
-	 * does, any other file draws as Image does. The code must not
-	 * define main.
+	 * does, any other file draws as Image does. common is the text of
+	 * {@link #COMMON} beside it, which it then includes, or null. The
+	 * code must not define main.
 	 */
-	public static Tab tab(String code, boolean pass) {
+	public static Tab tab(String code, boolean pass, String common) {
 		// The text states its version above; a second line is an error.
 		code = VERSION_LINE.matcher(code).replaceFirst("");
 		ShaderToyShader one = ShaderToyShader.ofTabs(null,
 				Map.of(pass ? "Buffer A" : "Image", code));
 		ShaderToyProject project = new ShaderToyProject(one);
 		project.pasted = true;
+		if (common != null) {
+			// What it names is declared here too. Its line may be there.
+			project.common = ShaderToyHeader.code(common, false);
+			project.hasCommon = !code.contains('"' + COMMON + '"');
+		}
 		String text = project.text(new Drawn(one.passes().get(0), "", "",
 				pass ? 0 : Integer.MAX_VALUE));
 		return new Tab(text, text.length() - ended(code).length());

@@ -6,12 +6,16 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import java.lang.reflect.Proxy;
+import java.util.ArrayList;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.editor.AddPrecision;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
+import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
 
 /** When the row of a file offers a fix that changes the file as a whole. */
 public class WholeFileFixesTest {
@@ -38,7 +42,7 @@ public class WholeFileFixesTest {
 	public void theTapWritesTheTabAsOneStepOfUndo() {
 		Document document = new Document(Text.of(TOY));
 		WholeFileFixes.write(document,
-				List.of(ProjectDiagnostic.SHADERTOY_PASS));
+				List.of(ProjectDiagnostic.SHADERTOY_PASS), null);
 
 		String text = document.text().toString();
 		assertTrue(text.contains("shaderToyColor = color;"));
@@ -49,9 +53,56 @@ public class WholeFileFixesTest {
 		assertEquals(TOY, document.text().toString());
 		assertFalse(document.canUndo());
 
-		WholeFileFixes.write(document, FORM);
+		WholeFileFixes.write(document, FORM, null);
 		assertTrue(document.text().toString()
 				.contains("vec4(color.rgb, 1.0)"));
+	}
+
+	// Read off the main thread: what is typed until then is kept.
+	@Test
+	public void theCommonTabIsReadFirstAndAnEditKeepsTheText() {
+		Document document = new Document(Text.of(TOY));
+		List<FileTexts.Callback<String>> asked = new ArrayList<>();
+		FileLinks links = (FileLinks) Proxy.newProxyInstance(
+				FileLinks.class.getClassLoader(), new Class<?>[]{FileLinks.class},
+				(proxy, method, args) -> switch (method.getName()) {
+					case "file" -> ProjectPath.parse("Trail/a.frag").value();
+					case "document" -> "Trail/common.glsl".equals(
+							args[0].toString()) ? new Document(
+							Text.of("float f;\n")) : null;
+					case "load" -> asked.add((FileTexts.Callback<String>)
+							args[1]) ? null : null;
+					default -> throw new AssertionError(method);
+				});
+		WholeFileFixes fixes = new WholeFileFixes(null, new FileFixes.Host() {
+			@Override
+			public FileLinks links() {
+				return links;
+			}
+
+			@Override
+			public Document document() {
+				return document;
+			}
+		}, null);
+
+		fixes.apply(0, FORM, 0);
+		assertEquals(TOY, document.text().toString());
+		asked.get(0).done(null);
+		assertTrue(document.text().toString()
+				.contains("#include \"common.glsl\"\n"));
+		document.undo();
+
+		fixes.apply(0, FORM, 0);
+		asked.get(1).done("there is no such file");
+		assertFalse(document.text().toString().contains("#include"));
+		assertTrue(document.text().toString().contains("shaderToyInputs"));
+		document.undo();
+
+		fixes.apply(0, FORM, 0);
+		document.replace(0, 0, Text.of("// mine\n"));
+		asked.get(2).done(null);
+		assertEquals("// mine\n" + TOY, document.text().toString());
 	}
 
 	@Test
