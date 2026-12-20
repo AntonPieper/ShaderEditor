@@ -2062,6 +2062,78 @@ public final class OpenProject {
 		});
 	}
 
+	// readers: the first line of each file that names path, or a file
+	// below it, outside it; users: the shaders that read it through them,
+	// the running one first, and a reader that no shader reaches; unread:
+	// as FolderTexts.
+	public record Readers(List<Reader> readers, List<ProjectPath> users,
+			int unread) {
+	}
+
+	/** A file, and its first line, from 1, that names what is asked. */
+	public record Reader(ProjectPath file, int line) {
+	}
+
+	/**
+	 * Tell done who reads path, a file or a folder, from the texts as the
+	 * editor has them, as folderTexts reads them, and the walk and the
+	 * limits of it: what could not be read is counted in unread, and what
+	 * is told is read. Tells nothing once it is not wanted.
+	 */
+	public void readers(ProjectPath path, Wanted wanted,
+			Callback<Readers> done) {
+		ProjectPath entry = running;
+		folderTexts(wanted, folder -> worker.execute(() -> {
+			Readers told = readers(folder, path, entry);
+			main.execute(() -> done.done(told));
+		}));
+	}
+
+	private static Readers readers(FolderTexts folder, ProjectPath path,
+			ProjectPath entry) {
+		Journal.Move at = new Journal.Move(path, null);
+		List<Reader> readers = new ArrayList<>();
+		Set<ProjectPath> direct = new HashSet<>();
+		for (ProjectPath file : folder.texts().keySet()) {
+			for (EditorLanguage.Named named : at.touches(file) ? List
+					.<EditorLanguage.Named>of() : EditorLanguage.namedAt(
+					ShaderLanguage.of(file.toString()), file,
+					folder.texts().get(file))) {
+				if (at.touches(named.path())) {
+					readers.add(new Reader(file, named.line()));
+					direct.add(file);
+					break;
+				}
+			}
+		}
+		// The shaders that read it, through includes too, else the file
+		// that no shader includes.
+		Set<ProjectPath> users = new LinkedHashSet<>();
+		for (Map.Entry<ProjectPath, Text> text : folder.texts().entrySet()) {
+			ProjectPath file = text.getKey();
+			if (!at.touches(file) && EditorLanguage.runnable(ShaderLanguage
+					.of(file.toString()), text.getValue()) &&
+					reaches(folder.names(), file, direct)) {
+				users.add(file);
+			}
+		}
+		for (ProjectPath reader : direct) {
+			boolean included = false;
+			for (ProjectPath user : users) {
+				included |= reaches(folder.names(), user, Set.of(reader));
+			}
+			if (!included) {
+				users.add(reader);
+			}
+		}
+		List<ProjectPath> told = new ArrayList<>(users);
+		Collections.sort(told, (a, b) -> a.toString().compareTo(b.toString()));
+		if (told.remove(entry)) {
+			told.add(0, entry);
+		}
+		return new Readers(readers, told, folder.unread());
+	}
+
 	// The root for null; returns how many folders could not be listed.
 	private static int collect(Wanted wanted, ProjectStore store,
 			ProjectPath folder, List<ProjectPath> paths) {

@@ -1600,6 +1600,13 @@ public class NavigationDrawer implements ShaderList {
 						Menu.NONE, R.string.nav_remove_from_list);
 			}
 		}
+		FolderSource folder = browser.folder();
+		OpenProject project = folder != null ? folder.project() : null;
+		var parsed = ProjectPath.parse(row.key());
+		if (row.actions().contains(Row.Action.DELETE) && project != null &&
+				parsed.isSuccess()) {
+			folderActions.menuOpened(project, parsed.value());
+		}
 		popup.setOnMenuItemClickListener(menuItem -> {
 			Row.Action action = Row.Action.values()[menuItem.getItemId()];
 			String into = row.enters() != null ? row.enters().key() : null;

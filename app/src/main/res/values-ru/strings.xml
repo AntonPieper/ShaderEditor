@@ -463,6 +463,8 @@
 	<string name="nav_cannot_duplicate">%1$s cannot be duplicated: %2$s</string>
 	<string name="nav_delete_folder">Everything in it is deleted too.</string>
 	<string name="nav_used_by">%s, which runs, uses this file.</string>
+	<string name="nav_read_by">Used by %s</string>
+	<string name="nav_read_by_more">Used by %1$s and %2$d more</string>
 	<string name="nav_cannot_rename">%1$s cannot be renamed: %2$s</string>
 	<string name="nav_cannot_move">%1$s cannot be moved: %2$s</string>
 	<string name="nav_moved">%1$s moved to %2$s</string>

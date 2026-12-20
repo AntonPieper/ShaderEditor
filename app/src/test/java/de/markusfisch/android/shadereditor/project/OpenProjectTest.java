@@ -129,6 +129,72 @@ public class OpenProjectTest {
 		assertEquals(1, read.unread());
 	}
 
+	// The shaders that read a picture, the running one first, through the
+	// lines of their includes; the text of the editor counts, a comment
+	// does not.
+	@Test
+	public void readersOfAFileAreTheShadersThatReadItThroughIncludes()
+			throws IOException {
+		String texture = "#pragma se input \"textures/noise.png\"\n";
+		write("textures/noise.png", "png");
+		write("main.frag", SHADER + texture);
+		write("swirl.frag", SHADER + "// " + texture);
+		write("photo.frag", SHADER + "#include \"lib/tex.glsl\"\n");
+		write("other.frag", SHADER);
+		write("lib/tex.glsl", "\n#pragma se input \"../textures/noise.png\"\n");
+		write("lib/lonely.glsl", "// x\n#pragma se input \"../textures/noise.png\"\n");
+		OpenProject project = open();
+		document(project, "other.frag").replace(0, 0, Text.of(texture));
+
+		OpenProject.Readers read = await(done -> project.readers(
+				path("textures/noise.png"), () -> true, done));
+
+		assertEquals(List.of(path("main.frag"), path("lib/lonely.glsl"),
+				path("other.frag"), path("photo.frag")), read.users());
+		assertEquals(List.of(new OpenProject.Reader(path("lib/lonely.glsl"), 2),
+				new OpenProject.Reader(path("lib/tex.glsl"), 2),
+				new OpenProject.Reader(path("main.frag"),
+						SHADER.split("\n").length + 1),
+				new OpenProject.Reader(path("other.frag"), 1)),
+				read.readers());
+		assertEquals(0, read.unread());
+	}
+
+	// A folder is read by what outside it names something in it; nobody
+	// reading it tells nothing, and what cannot be read is counted.
+	@Test
+	public void readersOfAFolderAreOutsideItAndWhatIsNotReadIsCounted()
+			throws IOException {
+		write("main.frag", SHADER);
+		write("textures/a.png", "png");
+		write("textures/inner.frag", SHADER +
+				"#pragma se input \"a.png\"\n");
+		write("lib/bytes.glsl", "x");
+		Files.write(new File(root, "lib/bytes.glsl").toPath(),
+				new byte[]{(byte) 0xff, (byte) 0xfe, 0});
+		OpenProject project = open();
+
+		OpenProject.Readers none = await(done -> project.readers(
+				path("textures"), () -> true, done));
+
+		assertEquals(List.of(), none.readers());
+		assertEquals(List.of(), none.users());
+		assertEquals(1, none.unread());
+
+		// A shader of the folder goes with it: only what it includes stays.
+		write("lib/tex.glsl", "#pragma se input \"../textures/a.png\"\n");
+		write("textures/inner.frag", SHADER + "#include \"../lib/tex.glsl\"\n");
+		write("sky.frag", SHADER + "#pragma se input \"textures/a.png\"\n");
+		OpenProject.Readers sky = await(done -> project.readers(
+				path("textures"), () -> true, done));
+
+		assertEquals(List.of(path("lib/tex.glsl"), path("sky.frag")),
+				sky.users());
+		assertEquals(List.of(path("lib/tex.glsl"), path("sky.frag")),
+				List.of(sky.readers().get(0).file(),
+						sky.readers().get(1).file()));
+	}
+
 	// What a name means is read from the texts the documents have now,
 	// in whatever file it is declared; an answer that a change of a
 	// text overtakes is not given.

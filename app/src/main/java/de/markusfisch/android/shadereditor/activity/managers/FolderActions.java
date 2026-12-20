@@ -310,10 +310,62 @@ final class FolderActions {
 		host.changed(key, path);
 	}
 
+	// Who reads what Delete would remove: asked when the row's menu opens,
+	// and told with the question once it is known, or at once.
+	private final class Reading {
+		final OpenProject project;
+		final ProjectPath path;
+		final int generation;
+		OpenProject.Readers told;
+		Runnable then;
+
+		Reading(OpenProject project, ProjectPath path) {
+			this.project = project;
+			this.path = path;
+			generation = project.generation();
+			project.readers(path, () -> true, told -> {
+				this.told = told;
+				if (then != null) {
+					then.run();
+				}
+			});
+		}
+
+		boolean of(OpenProject project, ProjectPath path) {
+			return project == this.project && path.equals(this.path) &&
+					generation == project.generation();
+		}
+	}
+
+	private Reading reading;
+
+	/** The menu of the row of path opened: Delete may be chosen. */
+	void menuOpened(@NonNull OpenProject project, @NonNull ProjectPath path) {
+		reading = new Reading(project, path);
+	}
+
 	/** Ask whether to delete the file or folder at path, shown as name. */
 	void delete(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull String name, boolean folder) {
-		CharSequence uses = uses(project, path);
+		Reading asked = reading != null && reading.of(project, path)
+				? reading : new Reading(project, path);
+		reading = null;
+		Runnable ask = () -> {
+			if (!activity.isFinishing() && !activity.isDestroyed()) {
+				delete(key, project, path, name, folder,
+						readers(asked.told));
+			}
+		};
+		if (asked.told != null) {
+			ask.run();
+		} else {
+			asked.then = ask;
+		}
+	}
+
+	private void delete(@NonNull String key, @NonNull OpenProject project,
+			@NonNull ProjectPath path, @NonNull String name, boolean folder,
+			@Nullable CharSequence uses) {
 		new MaterialAlertDialogBuilder(activity)
 				.setTitle(activity.getString(R.string.delete_shader_title,
 						name))
@@ -363,6 +415,22 @@ final class FolderActions {
 				holds.release(project);
 			});
 		});
+	}
+
+	// The shaders that read it, the running one first, two named; nothing
+	// where none is known to.
+	@Nullable
+	private CharSequence readers(@NonNull OpenProject.Readers readers) {
+		List<ProjectPath> users = readers.users();
+		if (users.isEmpty()) {
+			return null;
+		}
+		String named = users.get(0).getFileName() + (users.size() > 1
+				? ", " + users.get(1).getFileName() : "");
+		return users.size() > 2
+				? activity.getString(R.string.nav_read_by_more, named,
+				users.size() - 2)
+				: activity.getString(R.string.nav_read_by, named);
 	}
 
 	// What the running shader would miss, said before it happens.
