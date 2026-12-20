@@ -27,12 +27,13 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 
 /**
- * Changes the lines of the running shader that name a renamed or moved
- * file, as its last build knew them, and those of a moved file itself that
- * name others from its folder, and nothing else. Each file changes in its
- * document, as one step of the rename: a file not in memory is loaded
- * first, and its change is unsaved text like any other, saved as the
- * project saves. A line that no longer names the file is left as it is.
+ * Changes the lines of every file of the folder that name a renamed or
+ * moved file, as {@link OpenProject#readers} told them, and those of a
+ * moved file itself that name others from its folder, and nothing else.
+ * Each file changes in its document, as one step of the rename: a file
+ * not in memory is loaded first, and its change is unsaved text like any
+ * other, saved as the project saves. A line that no longer names the file
+ * is left as it is.
  * A folder is renamed as a file is: the lines that name a file under it
  * change, and so do the lines of the files under it that the build read,
  * which may leave the folder and come in again.
@@ -80,7 +81,7 @@ final class RenameReferences {
 	private RenameReferences() {
 	}
 
-	// What the dialog names: files in the order the build read them, each
+	// What the dialog names: files in the order they were told, each
 	// with its lines ascending, no more than limit lines in all; more is
 	// how many were left out.
 	record Shown(Map<ProjectPath, List<Integer>> files, int more) {

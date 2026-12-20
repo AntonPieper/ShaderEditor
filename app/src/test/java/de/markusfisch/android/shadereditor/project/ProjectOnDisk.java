@@ -9,12 +9,22 @@ import java.util.List;
 
 /** A project in a folder, for tests of other packages; its tasks run when asked. */
 public final class ProjectOnDisk {
-	public final OpenProject project;
+	public OpenProject project;
 	private final Steps steps = new Steps();
 	private final File root;
+	private final File sessionsFolder;
+	private final long budget;
 
 	// files: paths and texts in turn.
 	public ProjectOnDisk(File folder, String... files) throws IOException {
+		this(folder, OpenProject.MAX_BUDGET, files);
+	}
+
+	// The documents besides the shown one may take budget bytes.
+	public ProjectOnDisk(File folder, long budget, String... files)
+			throws IOException {
+		this.budget = budget;
+		sessionsFolder = new File(folder, "sessions");
 		root = new File(folder, "project");
 		for (int i = 0; i < files.length; i += 2) {
 			File file = new File(root, files[i]);
@@ -22,13 +32,37 @@ public final class ProjectOnDisk {
 			Files.write(file.toPath(),
 					files[i + 1].getBytes(StandardCharsets.UTF_8));
 		}
-		ProjectSessions sessions = new ProjectSessions(
-				new File(folder, "sessions"));
-		project = OpenProject.open(sessions.open(new ProjectSessions.Locator(
+		project = open();
+	}
+
+	private OpenProject open() {
+		ProjectSessions sessions = new ProjectSessions(sessionsFolder);
+		return OpenProject.open(sessions.open(new ProjectSessions.Locator(
 						ProjectSessions.Kind.DIRECTORY, root.getPath())),
 				new DirectoryProjectFiles(root), null, null, sessions,
-				steps.worker, steps.main, steps.timers,
-				OpenProject.MAX_BUDGET);
+				steps.worker, steps.main, steps.timers, budget);
+	}
+
+	// What waits for a moment, as the journals do, ran.
+	public void later() {
+		steps.later.run();
+		settle();
+	}
+
+	// The timers of the journals ran, then the process dies and the app
+	// starts again.
+	public OpenProject restart() {
+		later();
+		steps.worker.clear();
+		steps.main.clear();
+		steps.later.clear();
+		project = open();
+		return project;
+	}
+
+	public String stored(String path) throws IOException {
+		return new String(Files.readAllBytes(new File(root, path).toPath()),
+				StandardCharsets.UTF_8);
 	}
 
 	public void settle() {
@@ -53,6 +87,14 @@ public final class ProjectOnDisk {
 			}
 		});
 		return builds;
+	}
+
+	// Every line, in every file, that names path or a file below it.
+	public List<HostDirectives.Reference> lines(ProjectPath path) {
+		List<HostDirectives.Reference> lines = new ArrayList<>();
+		project.readers(path, () -> true, read -> lines.addAll(read.lines()));
+		settle();
+		return lines;
 	}
 
 	public boolean has(String path) {

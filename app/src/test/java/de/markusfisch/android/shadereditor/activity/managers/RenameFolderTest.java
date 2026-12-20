@@ -79,17 +79,16 @@ public class RenameFolderTest {
 	}
 
 	@Test
-	public void theLinesAreOnlyThoseTheLastBuildRead() throws IOException {
+	public void theLinesAreThoseOfFilesOutsideIt() throws IOException {
 		open();
-		List<HostDirectives.Reference> named = project.references(
-				path("bits"));
+		List<HostDirectives.Reference> named = disk.lines(path("bits"));
 		assertEquals(2, named.size());
 		for (HostDirectives.Reference reference : named) {
 			assertEquals(path("main.frag"), reference.file());
 		}
 		assertTrue(project.reads(path("bits")));
-		assertEquals(1, project.references(path("bits2")).size());
-		assertTrue(project.references(path("bit")).isEmpty());
+		assertEquals(1, disk.lines(path("bits2")).size());
+		assertTrue(disk.lines(path("bit")).isEmpty());
 	}
 
 	@Test
@@ -207,7 +206,7 @@ public class RenameFolderTest {
 		ProjectPath from = path(at);
 		ProjectPath to = path(target);
 		List<HostDirectives.Reference> named = follow
-				? project.references(from)
+				? disk.lines(from)
 				: List.of();
 		rename = new RenameReferences.Rename("key", project, from, to);
 		RenameReferences.load(project, named, rename, () ->

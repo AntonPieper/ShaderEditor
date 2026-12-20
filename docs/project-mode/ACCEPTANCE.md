@@ -76,7 +76,7 @@ Use tiny deterministic pixel fixtures for R05/R06 (for example increment red by 
 | U03 | Add local/external/library texture, including name conflict and nested editing file | Local file reused; external/library copy; canonical annotation with correct relative path and unused name |
 | U04 | Add shader input in current/previous mode and inspect output | Correct dependency syntax; inspection shares graph state |
 | U05 | Compile error in another file; save invalid source | Correct file navigation; save and preview states are independent |
-| U06 | Rename a file the running shader depends on; external move then Refresh | Notice before renaming; no reference rewriting; located missing-file diagnostics afterwards; drafts kept |
+| U06 | Rename a file the running shader depends on; external move then Refresh | The lines of every file that names it listed before renaming and changed with it; located missing-file diagnostics for the rest; drafts kept |
 | U07 | Delete referenced file, remove recent shortcut, read-only save | Clear distinct actions; no accidental external deletion/overwrite |
 | U08 | Long paths, keyboard navigation/accessibility, localized status labels, auto/manual preview | Existing UX remains usable; state not conveyed solely by color |
 | U09 | Open empty/mixed/read-only folder with no main/manifest; create/open a shader and Run | Folder always browsable; no automatic import/scan/wizard; selected shader can run; writes respect capabilities |

@@ -156,7 +156,7 @@ public class MoveFileTest {
 	private void move(String at, String target) {
 		ProjectPath from = path(at);
 		ProjectPath to = path(target);
-		List<HostDirectives.Reference> named = project.references(from);
+		List<HostDirectives.Reference> named = disk.lines(from);
 		rename = new RenameReferences.Rename("key", project, from, to);
 		RenameReferences.load(project, named, rename, () ->
 				project.rename(from, to, moved ->

@@ -100,9 +100,13 @@ final class FolderActions {
 			case NEW_HERE -> host.showNew(key, path);
 			case DUPLICATE -> duplicate(key, project, path,
 					source.namesBeside(path));
-			case RENAME -> rename(key, project, path,
-					source.namesBeside(path));
-			case MOVE -> move(key, project, path, level);
+			case RENAME -> {
+				List<String> names = source.namesBeside(path);
+				ask(project, path, told -> rename(key, project, path, names,
+						told.lines()));
+			}
+			case MOVE -> ask(project, path, told ->
+					move(key, project, path, level, told.lines()));
 			case DELETE -> delete(key, project, path, row.name(),
 					row.kind() == Row.Kind.FOLDER);
 			default -> {
@@ -146,16 +150,14 @@ final class FolderActions {
 	}
 
 	private void rename(@NonNull String key, @NonNull OpenProject project,
-			@NonNull ProjectPath path, @NonNull List<String> names) {
+			@NonNull ProjectPath path, @NonNull List<String> names,
+			@NonNull List<HostDirectives.Reference> named) {
 		// Its own name, also where a row names it by its path.
 		String old = path.getFileName();
 		names.remove(old);
 		Naming naming = new Naming(names);
 		RenameDialog.Shown[] shown = {null};
-		// The lines of the running shader that name it change with it.
-		List<HostDirectives.Reference> named = project.reads(path)
-				? project.references(path)
-				: List.of();
+		// The lines of every file of the folder that name it change with it.
 		CharSequence also = RenameReferences.sentence(activity, named);
 		shown[0] = RenameDialog.show(activity, R.string.nav_rename,
 				R.string.nav_rename, old, name ->
@@ -202,15 +204,13 @@ final class FolderActions {
 	// The lines that name it, and its own that name others, change with
 	// it: without them it is broken.
 	private void move(@NonNull String key, @NonNull OpenProject project,
-			@NonNull ProjectPath path, @NonNull Level from) {
+			@NonNull ProjectPath path, @NonNull Level from,
+			@NonNull List<HostDirectives.Reference> named) {
 		String file = path.getFileName();
 		host.chooseFolder(from, file, (chooser, level, name) -> {
 			ProjectPath to = ProjectPath.parse(level.path() != null
 					? level.path() + "/" + file
 					: file).value();
-			List<HostDirectives.Reference> named = project.reads(path)
-					? project.references(path)
-					: List.of();
 			ProjectPath running = project.running();
 			// Until Undo is gone, which needs the documents changed.
 			holds.hold(project);
@@ -310,8 +310,8 @@ final class FolderActions {
 		host.changed(key, path);
 	}
 
-	// Who reads what Delete would remove: read while the row's menu is
-	// open, and told with the question once it is known, or at once.
+	// Who reads what Delete, Rename or Move would take: read while the row's
+	// menu is open, and told with the dialog once it is known, or at once.
 	private final class Reading {
 		// Asked off the main thread.
 		volatile boolean wanted = true;
@@ -330,12 +330,12 @@ final class FolderActions {
 
 	private Reading reading;
 
-	/** The menu of the row of path opened: Delete may be chosen. */
+	/** The menu of the row of path opened: one of them may be chosen. */
 	void menuOpened(@NonNull OpenProject project, @NonNull ProjectPath path) {
 		reading = new Reading(project, path);
 	}
 
-	/** The menu closed; a Delete chosen in it took the reading before. */
+	/** The menu closed; an action chosen in it took the reading before. */
 	void menuClosed() {
 		if (reading != null) {
 			reading.wanted = false;
@@ -343,22 +343,27 @@ final class FolderActions {
 		}
 	}
 
-	/** Ask whether to delete the file or folder at path, shown as name. */
-	void delete(@NonNull String key, @NonNull OpenProject project,
-			@NonNull ProjectPath path, @NonNull String name, boolean folder) {
+	// What the chosen action needs of the reading, once it is known.
+	private void ask(@NonNull OpenProject project, @NonNull ProjectPath path,
+			@NonNull FileTexts.Callback<OpenProject.Readers> then) {
 		Reading asked = reading != null ? reading
 				: new Reading(project, path);
 		reading = null;
-		Runnable ask = () -> {
+		asked.then = () -> {
 			if (!activity.isFinishing() && !activity.isDestroyed()) {
-				delete(key, project, path, name, folder,
-						readers(asked.told));
+				then.done(asked.told);
 			}
 		};
-		asked.then = ask;
 		if (asked.told != null) {
-			ask.run();
+			asked.then.run();
 		}
+	}
+
+	/** Ask whether to delete the file or folder at path, shown as name. */
+	void delete(@NonNull String key, @NonNull OpenProject project,
+			@NonNull ProjectPath path, @NonNull String name, boolean folder) {
+		ask(project, path, told -> delete(key, project, path, name, folder,
+				readers(told)));
 	}
 
 	private void delete(@NonNull String key, @NonNull OpenProject project,
