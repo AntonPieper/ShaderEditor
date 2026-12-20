@@ -23,11 +23,15 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class CatalogTest {
 	private static final URI ROOT = URI.create("https://a.test/");
 	private static final String INDEX = "/a.test/index.json";
 	private static final String ALL = "/a.test/all.json";
+	private static final Pattern ROW = Pattern.compile(
+			"(.+?) (\\d+)(?: (\\D.*))?");
 
 	@Rule
 	public TemporaryFolder folder = new TemporaryFolder();
@@ -67,18 +71,22 @@ public class CatalogTest {
 		server.on(ALL, all(shaders));
 	}
 
-	// Each "id likes".
+	// Each "id likes" or "id likes name".
 	private static String all(String... shaders) {
 		List<String> rows = new ArrayList<>();
 		for (String shader : shaders) {
-			String id = shader.substring(0, shader.lastIndexOf(' '));
+			Matcher row = ROW.matcher(shader);
+			assertTrue(shader, row.matches());
+			String id = row.group(1);
 			int slash = id.indexOf('/');
+			String name = row.group(3);
 			rows.add("[\"" + id + "\",\"" + id.substring(slash + 1) +
 					"\",\"" + id.substring(0, slash) + "\",\"" +
 					(id.hashCode() % 2 == 0 ? "patterns" : "3d") +
 					"\",\"zips/x.zip\",9,\"" + sum(id) + "\"," +
-					shader.substring(shader.lastIndexOf(' ') + 1) + ",\"" +
-					id.substring(slash + 1) + "\"]");
+					row.group(2) + ",\"" + (name != null
+							? name
+							: id.substring(slash + 1)) + "\"]");
 		}
 		return "{\"version\":1,\"fields\":[\"id\",\"folder\"," +
 				"\"author\",\"subject\",\"zip\",\"bytes\",\"sha256\"," +
@@ -214,12 +222,34 @@ public class CatalogTest {
 		assertEquals(4, sent());
 	}
 
+	// At the first visit nothing of the site is there that a list could
+	// move: it stands in every folder as soon as it comes, also to a
+	// drawer that was opened meanwhile.
+	@Test
+	public void theFirstListStandsAtOnce() throws InterruptedException {
+		look(true);
+		assertEquals(List.of("ben/B", "anna/A"), standing());
+		assertEquals(List.of(), later());
+		assertEquals(2, catalog.standing(Catalog.Order.NAME, "patterns")
+				.size() + catalog.standing(Catalog.Order.NAME, "3d").size());
+	}
+
+	@Test
+	public void theFirstListStandsAfterATryWithoutOne()
+			throws InterruptedException {
+		server.on(INDEX, e -> TestServer.reply(e, 500, new byte[0]));
+		look(true);
+		assertEquals(List.of(), standing());
+		server.on(INDEX, "{\"version\":1}");
+		catalog.look(false);
+		look(true);
+		assertEquals(List.of("ben/B", "anna/A"), standing());
+	}
+
 	@Test
 	public void whatComesInIsApartUntilSomebodyLooksAnew()
 			throws InterruptedException {
 		look(true);
-		assertEquals(List.of(), standing());
-		assertEquals(List.of("ben/B", "anna/A"), later());
 		nextDay();
 		list("dora/D 9", "anna/A 7", "ben/B 5");
 		look(true);
@@ -336,7 +366,7 @@ public class CatalogTest {
 		server.on(INDEX, "{\"version\":2}");
 		look(true);
 		assertTrue(catalog.failure().needsNewerApp());
-		assertEquals(List.of(), later());
+		assertEquals(List.of(), standing());
 	}
 
 	@Test
@@ -345,7 +375,7 @@ public class CatalogTest {
 		shelf.hide("carl");
 		list("anna/A 1", "ben/B 5", "carl/C 9");
 		look(true);
-		assertEquals(List.of("ben/B", "anna/A"), later());
+		assertEquals(List.of("ben/B", "anna/A"), standing());
 		assertNull(catalog.find("carl/C"));
 		assertTrue(catalog.isKept(catalog.find("ben/B")));
 		assertFalse(catalog.isKept(catalog.find("anna/A")));
@@ -360,7 +390,7 @@ public class CatalogTest {
 		server.on("/b.test/index.json", "{\"version\":1}");
 		server.on("/b.test/all.json", all("ben/B 1"));
 		look(true);
-		assertEquals(List.of("ben/B"), later());
+		assertEquals(List.of("ben/B"), standing());
 		catalog = catalog();
 		look(false);
 		assertEquals(List.of("ben/B"), standing());

@@ -556,7 +556,7 @@ A shader of the Community site opens as a project of the kind `COMMUNITY`, read-
 
 The list, `index.json` and when they were asked for last lie beside the kept ZIPs, in `no_backup/community`: the pictures share 20 MB of the cache, where the oldest go first, and never push those out.
 
-What is stored stands at once, and what comes in is kept apart from it (`standing`, `later`) until somebody looks anew. An answer that is no list, is too large or does not come leaves what stands and what is stored.
+What is stored stands at once. The first list stands as soon as it comes; what comes in over one that stands is kept apart from it (`standing`, `later`) until somebody looks anew. An answer that is no list, is too large or does not come leaves what stands and what is stored.
 
 ### 5.2 Checked with a model
 
