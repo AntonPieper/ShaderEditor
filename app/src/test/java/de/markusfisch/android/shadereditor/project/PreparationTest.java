@@ -902,6 +902,9 @@ public class PreparationTest {
 				"#pragma se input microphone", "uniform sampler2D heard;");
 		assertSoundError("Song.frag", 1, "remove se target",
 				"#pragma se target scale=0.5");
+		// Not drawn per frame, it has no runs a frame either.
+		assertSoundError("Song.frag", 1, "remove se target",
+				"#pragma se target steps=4");
 		assertSoundError("Song.frag", 1, "reads pictures but no passes",
 				"#pragma se input \"b.frag\"", "uniform sampler2D b;");
 		assertSoundError("Song.frag", 1, "A sound has no sound itself",
