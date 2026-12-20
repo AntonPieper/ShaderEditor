@@ -226,34 +226,27 @@ public class CatalogTest {
 		assertEquals(4, sent());
 	}
 
-	// At the first visit nothing of the site is there that a list could
-	// move: it stands in every folder as soon as it comes, also to a
-	// drawer that was opened meanwhile.
+	// At the first visit the examples stand and the first list comes
+	// under them, in every order: it takes its places at the next look,
+	// as every later one does.
 	@Test
-	public void theFirstListStandsAtOnce() throws InterruptedException {
-		look(true);
-		assertEquals(List.of("ben/B", "anna/A"), standing());
-		assertEquals(List.of(), later());
-		assertEquals(2, catalog.standing(Catalog.Order.NAME, "patterns")
-				.size() + catalog.standing(Catalog.Order.NAME, "3d").size());
-	}
-
-	@Test
-	public void theFirstListStandsAfterATryWithoutOne()
+	public void theFirstListComesBelowUntilTheNextLook()
 			throws InterruptedException {
-		server.on(INDEX, e -> TestServer.reply(e, 500, new byte[0]));
 		look(true);
 		assertEquals(List.of(), standing());
-		server.on(INDEX, "{\"version\":1}");
+		assertEquals(List.of("ben/B", "anna/A"), later());
+		assertEquals(List.of("anna/A", "ben/B"), ids(catalog.later(
+				Catalog.Order.NEWEST, null)));
 		catalog.look(false);
-		look(true);
 		assertEquals(List.of("ben/B", "anna/A"), standing());
+		assertEquals(List.of(), later());
 	}
 
 	@Test
 	public void whatComesInIsApartUntilSomebodyLooksAnew()
 			throws InterruptedException {
 		look(true);
+		catalog.look(false);
 		nextDay();
 		list("dora/D 9", "anna/A 7", "ben/B 5");
 		look(true);
@@ -285,6 +278,7 @@ public class CatalogTest {
 	public void byNameIsByTheNameShown() throws InterruptedException {
 		list("a/zebra 1 Aurora", "b/Ant 3 water", "c/bee 1 Lava");
 		look(true);
+		catalog.look(false);
 		assertEquals(List.of("a/zebra", "c/bee", "b/Ant"), ids(
 				catalog.standing(Catalog.Order.NAME, null)));
 	}
@@ -334,12 +328,14 @@ public class CatalogTest {
 	}
 
 	// The list was lost and who saw what was not: the first that comes
-	// stands at once, and what is new in it is said.
+	// is below until the next look, which says what is new in it.
 	@Test
-	public void theFirstListSaysWhatIsNewInIt()
+	public void theFirstListSaysWhatIsNewInItAtTheNextLook()
 			throws InterruptedException, IOException {
 		shelf.write(Shelf.SEEN, "anna/A".getBytes(), null);
 		look(true);
+		assertEquals(List.of(), news());
+		look(false);
 		assertEquals(List.of("ben/B"), news());
 	}
 
@@ -447,7 +443,7 @@ public class CatalogTest {
 		server.on(INDEX, "{\"version\":2}");
 		look(true);
 		assertTrue(catalog.failure().needsNewerApp());
-		assertEquals(List.of(), standing());
+		assertEquals(List.of(), later());
 	}
 
 	@Test
@@ -456,7 +452,7 @@ public class CatalogTest {
 		shelf.hide("carl");
 		list("anna/A 1", "ben/B 5", "carl/C 9");
 		look(true);
-		assertEquals(List.of("ben/B", "anna/A"), standing());
+		assertEquals(List.of("ben/B", "anna/A"), later());
 		assertNull(catalog.find("carl/C"));
 		assertTrue(catalog.isKept(catalog.find("ben/B")));
 		assertFalse(catalog.isKept(catalog.find("anna/A")));
@@ -471,7 +467,7 @@ public class CatalogTest {
 		server.on("/b.test/index.json", "{\"version\":1}");
 		server.on("/b.test/all.json", all("ben/B 1"));
 		look(true);
-		assertEquals(List.of("ben/B"), standing());
+		assertEquals(List.of("ben/B"), later());
 		catalog = catalog();
 		look(false);
 		assertEquals(List.of("ben/B"), standing());
