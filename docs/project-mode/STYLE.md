@@ -349,6 +349,7 @@ Spacing is 4, 8, 12, 16 or 24 dp; nothing else.
 | `se_row_height` / `_two_line` / `_picture` | 48 / 56 / 72 dp | One line; two lines or a 40 dp picture; a 56 dp picture |
 | `se_tap_target` | 48 dp | Minimum for anything tappable; 44 dp only for keys in the extra-keys row (`se_key_height`), where a 48 dp row would cost a line of code; and the parts of a path of several lines, which stand 36 dp apart (`navigation_path_line`), the first and the last line each with the header's padding added to it (42 dp at two lines), so a path of one line has 48 dp |
 | `se_icon` / `se_mark` | 24 / 18 dp | Icons in a 48 dp target, and the chevron at the end of a row that opens a folder; the wallpaper mark at the end of a row |
+| `navigation_folder_mark_padding` | 2 dp | The folder mark: an 18 dp (`se_mark`) square on `colorSurfaceContainerHighest` with 8 dp corners, the `folder` icon at 14 dp in the row's mark colour, at the lower end of a folder's picture inside its 40 dp, only on a folder that shows a picture; a folder with the folder icon has no mark. It has no spoken text of its own: the row says "folder" |
 | `navigation_state_mark` | 16 dp | The running and read-only marks at the end of a row and in the drawer header (6.6) |
 | `navigation_mark_spacing` | 8 dp | Between the text of a row and each mark after it |
 | `se_thumbnail` / `_large` | 40 / 56 dp | Shader pictures in lists; in Examples. Never cut to a circle: the corners are part of the picture |

@@ -186,7 +186,8 @@ public final class Finding {
 		return rows;
 	}
 
-	// As its own folder lists it, with its path as its line and no menu.
+	// As its own folder lists it, a file named by its path from the folder
+	// searched, a folder with its path as its line, and no menu.
 	private Row row(Found entry, Map<String, byte[]> before) {
 		Root root = entry.root;
 		Row row = entry.mount;
@@ -207,7 +208,10 @@ public final class Finding {
 			row = FileMarks.outside(FileMarks.unsaved(List.of(row),
 					root.unsaved()), root.outside()).get(0);
 		}
-		return new Row(key, row.kind(), row.picture(), row.name(), entry.path,
+		boolean file = entry.mount == null &&
+				row.kind() != Row.Kind.FOLDER;
+		return new Row(key, row.kind(), row.picture(),
+				file ? entry.path : row.name(), file ? null : entry.path,
 				row.changed(), row.enters(), row.marks(),
 				EnumSet.noneOf(Row.Action.class));
 	}

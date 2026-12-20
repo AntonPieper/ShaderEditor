@@ -12,15 +12,34 @@
 	android:paddingVertical="@dimen/se_row_padding_vertical">
 
 	<!-- At the top, so that it stays beside the name when the second
-	line wraps; centred in a two-line row by its margin -->
-	<ImageView
-		android:id="@+id/navigation_picture"
+	line wraps; centred in a two-line row by its margin. A folder that
+	shows a picture carries the folder mark at the picture's lower end -->
+	<FrameLayout
+		android:id="@+id/navigation_tile"
 		android:layout_width="@dimen/se_thumbnail"
 		android:layout_height="@dimen/se_thumbnail"
 		android:layout_gravity="top"
 		android:layout_marginTop="@dimen/se_row_padding_vertical"
-		android:layout_marginEnd="@dimen/se_margin_screen"
-		android:importantForAccessibility="no" />
+		android:layout_marginEnd="@dimen/se_margin_screen">
+
+		<ImageView
+			android:id="@+id/navigation_picture"
+			android:layout_width="match_parent"
+			android:layout_height="match_parent"
+			android:importantForAccessibility="no" />
+
+		<ImageView
+			android:id="@+id/navigation_folder_mark"
+			android:layout_width="@dimen/se_mark"
+			android:layout_height="@dimen/se_mark"
+			android:layout_gravity="bottom|end"
+			android:background="@drawable/picture_placeholder"
+			android:importantForAccessibility="no"
+			android:padding="@dimen/navigation_folder_mark_padding"
+			android:src="@drawable/ic_folder"
+			android:visibility="gone"
+			app:tint="@color/navigation_row_mark" />
+	</FrameLayout>
 
 	<LinearLayout
 		android:layout_width="0dp"
