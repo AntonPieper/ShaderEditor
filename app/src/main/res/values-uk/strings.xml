@@ -887,6 +887,8 @@
 	<string name="markdown_cut">Only the first 64 KB are shown.</string>
 	<string name="markdown_empty">This file is empty.</string>
 	<string name="markdown_picture">Picture</string>
+	<string name="markdown_show_rendered">Show rendered</string>
+	<string name="markdown_show_text">Show text</string>
 	<string name="share_missing">Поділитися без того, чого бракує?</string>
 	<string name="share_missing_message">Бракує або не можна надіслати:\n\n%s</string>
 	<string name="share_anyway">Усе одно поділитися</string>

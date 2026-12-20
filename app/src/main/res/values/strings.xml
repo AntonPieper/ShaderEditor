@@ -846,6 +846,8 @@
 	<string name="markdown_cut">Only the first 64 KB are shown.</string>
 	<string name="markdown_empty">This file is empty.</string>
 	<string name="markdown_picture">Picture</string>
+	<string name="markdown_show_rendered">Show rendered</string>
+	<string name="markdown_show_text">Show text</string>
 	<string name="share_missing">Share without what is missing?</string>
 	<string name="share_missing_message">Missing, or cannot be sent:\n\n%s</string>
 	<string name="share_anyway">Share anyway</string>

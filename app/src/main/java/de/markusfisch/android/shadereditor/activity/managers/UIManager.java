@@ -307,9 +307,13 @@ public class UIManager implements PassesSheet.Line {
 						? View.VISIBLE
 						: View.GONE);
 		eye.setActivated(hidden && page);
-		CharSequence name = activity.getText(hidden
-				? R.string.show_code
-				: R.string.hide_code);
+		CharSequence name = activity.getText(page
+				? hidden
+						? R.string.markdown_show_text
+						: R.string.markdown_show_rendered
+				: hidden
+						? R.string.show_code
+						: R.string.hide_code);
 		eye.setContentDescription(name);
 		ViewCompat.setTooltipText(eye, name);
 		if (page) {

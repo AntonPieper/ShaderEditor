@@ -803,6 +803,8 @@
 	<string name="markdown_cut">Only the first 64 KB are shown.</string>
 	<string name="markdown_empty">This file is empty.</string>
 	<string name="markdown_picture">Picture</string>
+	<string name="markdown_show_rendered">Show rendered</string>
+	<string name="markdown_show_text">Show text</string>
 	<string name="share_missing">不附上缺少的內容就分享嗎？</string>
 	<string name="share_missing_message">缺少或無法傳送：\n\n%s</string>
 	<string name="share_anyway">仍要分享</string>
