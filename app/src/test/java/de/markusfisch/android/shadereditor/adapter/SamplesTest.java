@@ -65,7 +65,7 @@ public class SamplesTest {
 				"Texture.frag",
 				"Tilt.frag",
 				"Compass.frag",
-				"Window.frag",
+				"Shadow box.frag",
 				"Meters.frag",
 				"Battery.frag",
 				"Clock.frag",

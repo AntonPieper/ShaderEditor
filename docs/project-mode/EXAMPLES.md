@@ -6,7 +6,7 @@ Status: accepted on 2026-11-11. This is the design for the bundled examples and 
 
 Do not overhaul everything at once, and do not write one shader per uniform. Rebuild the set around one rule: **an example maps one group of inputs to a picture through a mapping a person can check by looking** (tilt left, the ball rolls left). Such an example teaches and also serves as a device check, so one set does both jobs.
 
-Grow the set from 12 to about 20 now, as single-file shaders that work for today's database shaders and stay valid unchanged in project mode. Add four multi-file examples and a small include library when project mode can load them. The set has no cap; what it takes to be in it is in section 5. The examples' `README.md` lists them under five headings (Start here, Wallpapers, Device inputs, Techniques, Several passes), so that whoever looks for a wallpaper does not scroll past everything else; the drawer shows the folder like any other, names as files are named, with their ending. In project mode, ship the examples as one read-only project inside the APK that the user opens in place and keeps with **Save a copy**; this needs no new copy or update rules.
+Grow the set from 12 to about 20 now, as single-file shaders that work for today's database shaders and stay valid unchanged in project mode. Add four multi-file examples and a small include library when project mode can load them. The set has no cap; what it takes to be in it is in section 5. The examples' `README.md` lists them under six headings (First steps, Wallpapers, Touch & tilt, Patterns, 3D, Simulations), so that whoever looks for a wallpaper does not scroll past everything else; the drawer shows the folder like any other, names as files are named, with their ending. In project mode, ship the examples as one read-only project inside the APK that the user opens in place and keeps with **Save a copy**; this needs no new copy or update rules.
 
 ## 1. What examples are for
 
@@ -27,12 +27,16 @@ Grow the set from 12 to about 20 now, as single-file shaders that work for today
 
 ## 2. Structure
 
-**What the user sees.** Menu, **Load sample** (rename to Examples), one scrolling list as today: thumbnail, title, one line. New: four section headings, and learning order instead of alphabetical order.
+**What the user sees.** Menu, **Load sample** (rename to Examples), one scrolling list as today: thumbnail, title, one line. New: section headings, and learning order instead of alphabetical order. The examples' `README.md` has six, and the drawer shows them:
 
-1. **Start here**: coordinates, time, touch, a texture.
-2. **Device inputs**: one example per source group. Examples that need a permission say so in their line and are the only ones that read those uniforms.
-3. **Techniques**: feedback, textures, GLSL ES 3.00, later includes, cubemaps and passes.
-4. **Wallpapers**: finished pieces.
+1. **First steps**: coordinates, time, touch, a texture, a graph, GLSL ES 3.00.
+2. **Wallpapers**: finished pieces, each cheap in its own way.
+3. **Touch & tilt**: one example per source group, and what is built on them. Examples that need a permission say so in their line and are the only ones that read those uniforms.
+4. **Patterns**: a swirl, blobs, a fractal.
+5. **3D**: the sky all around, a box behind the glass, ray marched solids.
+6. **Simulations**: feedback and rules that run on the picture itself.
+
+The classic "Load sample" list keeps its own headings.
 
 No tabs, search, tags or difficulty levels; a list of this length does not need them. The description line is written as "do this, see that" ("Tilt the phone; the ball rolls downhill"), so it is also the instruction for a by-eye check.
 
@@ -64,7 +68,7 @@ Yes, small, and only from the point where includes exist (Gate A). It answers th
 Rules that keep it from becoming a dumping ground:
 
 - **Every function is called by a bundled example.** This bounds the size and means every function has been seen running on a device. A 3D SDF file arrives together with an example that needs it.
-- Three files to start: `sdf.glsl` (2D shapes, smooth union), `noise.glsl` (hash, value noise, fbm), `color.glsl` (palette, HSV). About 80 lines each at most.
+- `sdf.glsl` (2D shapes, smooth union), `noise.glsl` (hash, value noise, fbm), `color.glsl` (palette), `digits.glsl` (numbers as distances to strokes) and `pack.glsl` (a number in two 8-bit channels, for the simulations and the passes that remember). About 80 lines each at most.
 - **Pure functions only**: no uniforms, no `precision`, no `#version`, no host directives, no texture lookups. The last point matters: `texture2D` exists only in GLSL ES 1.00 and `texture` only in 3.00, so a library that samples cannot serve both. The sampler example in DECISIONS has this problem.
 - Include guards, since `#pragma once` is unsupported. Conventional names (`sdCircle`, `hash21`, `fbm`) without an app prefix, so pasted code reads the same.
 - Functions are added, not changed. A copy in a user's folder never updates.
@@ -76,17 +80,17 @@ Most examples keep their helpers inline. On a phone, the function the learner wa
 
 ## 4. The set
 
-Status: K keep, R rework, N new, X remove. Lengths are targets.
+Status: K keep, R rework, N new, X remove. Lengths are targets. The row numbers are those of the first design, so the gaps are examples that live in `AntonPieper/pocket-shaders` instead of the app.
 
 | # | Section | Title | Teaches | Exercises | Status and reason |
 | --- | --- | --- | --- | --- | --- |
 | 1 | Start | Shapes | Pixel to centered, aspect-correct coordinates; a circle by distance; a soft edge | `resolution`, `time`, `mouse` | R, replaces Circles, whose rings alias and teach nothing reusable |
 | 2 | Start | Loop | Animation that never drifts: `ftime` with `FTIME_PERIOD`, `second` + `subsecond` | `ftime`, `second`, `subsecond`, `frame`, `startRandom` | N. Answers a FAQ entry (`time` loses accuracy) |
-| 3 | Start | Touch | A glow under every finger | `pointers`, `pointerCount` | K |
+| 3 | Start | Touch | A ring around every finger, and the dots around it grow; calm waves without one | `pointers`, `pointerCount` | K |
 | 4 | Start | Texture | Sampling an image; later wrap, filter and mipmap options | library texture; `se input` options, `mipmap` | K now, R after Gate A |
 | 5 | Inputs | Tilt | m/s² to a tilt vector; a ball rolls downhill; a shake kicks it | `gravity`, `linear` | R, replaces Gravity |
 | 6 | Inputs | Compass | A heading from the orientation angles; field strength and dip | `orientation`, `magnetic`, `inclination`, `inclinationMatrix` | R, replaces Orientation |
-| 7 | Inputs | Window | The phone as a window into a procedural sky; fast turns streak the stars | `rotationMatrix`, `gyroscope`, `rotationVector` | N |
+| 7 | Inputs | Shadow box | A box behind the glass; a tilt, measured from how the phone was lately held, moves the eye | `rotationMatrix`, `timeDelta`, `backbuffer` | N, replaces Window, which showed the ground to whoever held the phone to read |
 | 8 | Inputs | Meters | The raw-display example: three bars with unit-to-range mapping; swap in any uniform | `light`, `pressure`, `proximity` | N |
 | 9 | Inputs | Battery | Charge as a fill level; animates while charging | `battery`, `powerConnected` | R |
 | 10 | Inputs | Clock | Angles from time of day; date marks; dark palette at night | `daytime`, `date`, `nightMode` | N |
@@ -96,19 +100,33 @@ Status: K keep, R rework, N new, X remove. Lengths are targets.
 | 14 | Inputs | Mirror | A filter on the front camera | `cameraFront` | N. A separate shader because both cameras cannot be open together |
 | 15 | Techniques | Trails | Feedback as previous × decay + new: finger painting that fades | `backbuffer` with linear sampling, `touch` | N. The most reusable feedback idiom |
 | 16 | Techniques | Game of Life | State in the backbuffer at low resolution | `backbuffer`, quality 1/8; later `se target scale` | K |
-| 17 | Techniques | Electric Fade | Starting feedback from an image | backbuffer preset; later `se target initial` | K |
+| 17 | Techniques | Electric Fade | Starting feedback from an image; sparks that burn out and leave a glow | `se target initial`, `scale`, `fps`; `backbuffer` | R |
 | 18 | Techniques | Swirl | Distorting texture coordinates by a drag | texture, `touch`, `touchStart` | R, small |
 | 19 | Techniques | GLES 3 | Something 3.00 only: integer hash, `textureSize` | `#version 300 es` | R. Today it is the default shader with a version line and the default thumbnail |
 | 20 | Wallpapers | Horizon | A complete, cheap wallpaper: sky by time of day, layers that shift with the home screen | `offset`, `daytime`, `nightMode`, `se target present` later | N |
 | — | — | Cloudy Conway | — | — | X. Third variant of the same automaton; 67 lines that differ from Electric Fade in channel order |
 | 21 | Techniques | Blobs | Composing shapes and colour from the library | `#include`, `lib/sdf.glsl`, `lib/color.glsl` | N, after Gate A |
-| 22 | Techniques | Skybox | Window again, with the colour read from a cubemap | `samplerCube` strip, `rotationMatrix` | N, after Gate A. Needs a generated, original strip image |
-| 23 | Techniques | Bloom | A second pass at quarter size, read in the same frame | shader input, `se target scale`, `filter=linear` | N, after Gate B |
+| 22 | Techniques | Skybox | The sky all around, read from a cubemap; the look is lifted by 45 degrees, so a phone held to read shows the horizon | `samplerCube` strip, `rotationMatrix` | N, after Gate A. Needs a generated, original strip image |
+| 23 | Techniques | Bloom | Bright parts out, blur small, add back | shader input, `se target scale`, `filter=linear` | N, after Gate B |
 | 24 | Wallpapers | Ink | The technique kitchen sink: a simulation pass with history and a display pass | `frame=previous`, `initial` from a shader, `#include`, a texture, `touch`, `gravity` | N, after Gate B |
+| 25 | Wallpapers | Rain | A lens is a second look at another pass; what is wiped is remembered in alpha | shader inputs, `scale`, `fps`, `frame=previous`, `pointers` | N |
+| 31 | Wallpapers | Night city | A picture from the clock alone; a hash that gives each window its own evening | `daytime`, `offset` | N |
+| 32 | Wallpapers | Silk | A soft picture at an eighth of the size, coloured and dithered at full size | `time`, `se target scale`, `filter=linear` | N |
+| 33 | Wallpapers | Contours | Lines equally thin on any slope, from an analytic gradient | `time` | N |
 
-Built: Blobs (X11); Skybox, whose strip `textures/sky.png` is drawn by `tools/examples/sky.py`, and Texture's floor in perspective with `filter`, `mipmap` and `wrap` (X12). Texture keeps its list picture and line, which release builds share. Bloom (X13): four files in `Bloom/` (scene, a bright pass at `scale=0.25`, a 5 x 5 blur at `scale=0.125`, the composite); every target is `rgba8`, so it runs the same on every device, and the threshold lies below 1 because a pixel cannot be brighter. Game of Life and Ink (X14): `Game of Life/` keeps the board in `life.frag` at `scale=0.125`, the one place the cell size is written, which reads its own previous frame and starts from `seed.frag` (drawn at full size and stretched over the board), and `main.frag` draws it large with cell borders, the board's size read with `textureSize`; `Ink/` moves ink in `ink.frag` at `scale=0.5` along a curl-noise flow and downhill with `gravity`, starts from `seed.frag` and is laid on paper grain from `textures/noise.png` by `main.frag`. In 8 bits a fade of a fraction per frame rounds back to the same value, so Ink fades one step in every fourth frame. Both simulations are drawn at most 60 times a second (`fps=60`), so they run as fast on a screen of 120 Hz as on one of 60; the ink moves by `timeDelta`, so it flows as fast where fewer frames are drawn. Game of Life keeps its list picture, which release builds share.
+Built: Blobs (X11); Skybox, whose strip `textures/sky.png` is drawn by `tools/examples/sky.py`, and Texture's floor in perspective with `filter`, `mipmap` and `wrap` (X12). Texture keeps its list picture and line, which release builds share. Bloom (X13): five passes in `Bloom/` (lanterns over a lake, a bright pass and a blur along x and then y at `scale=0.0625`, the composite); the small pictures hold square roots, because 8 bits are coarse in the dark; every target is `rgba8`, so it runs the same on every device, and the threshold lies below 1 because a pixel cannot be brighter. Game of Life and Ink (X14): `Game of Life/` keeps the board in `life.frag` at `scale=0.125`, the one place the cell size is written, which reads its own previous frame and starts from `seed.frag` (drawn at full size and stretched over the board), and `main.frag` draws it large with cell borders, the board's size read with `textureSize`; `Ink/` moves ink in `ink.frag` at `scale=0.5` along a curl-noise flow and downhill with `gravity`, starts from `seed.frag` and is laid on paper grain from `textures/noise.png` by `main.frag`. In 8 bits a fade of a fraction per frame rounds back to the same value, so Ink fades one step 15 times a second, which is every fourth frame at 60 frames a second: the number of frames between two steps comes from `frameRate`, and the ink moves by `timeDelta`, so both look the same at any frame rate. Game of Life keeps its list picture, which release builds share.
 
-Rows 1 to 20 declare all 39 builtin names. With rows 21 to 24 the set uses every project feature except the manifest, a fixed target `size`, and `format=rgba16f`; those three stay with the tests.
+Simulations, each in a folder under Simulations, with `rgba8` targets and a pace from `fps=`: `Sand/` (a Margolus block rule, four steps a frame, so grains are never lost or doubled; `gravity`).
+
+Living wallpaper, row 25: `Rain` (a misted window over blurred city lights; a lens pass bends the lights and drops clear a trail, remembered in alpha). What never moves is painted once and kept. It costs at most half of what Horizon costs at 60 pictures a second, measured on a Mac's GPU.
+
+Quiet wallpapers, rows 31 to 33, each saving in its own way: `Night city` (every window has its own evening from `daytime`; three rows of houses shift with `offset`, drawn front to back and stopping at the first house that hides the rest), `Silk` (soft folds from a pass at 1/8 size, three palettes by one number) and `Contours` (height lines equally thin on any slope, from the analytic gradient of the noise). Against Horizon at 60 pictures a second, measured on a Mac's GPU, they cost 0.03 (Silk) to 0.83 (Night city).
+
+Tools and techniques the set lacked, beyond the table: `Plot` (the graph of the function at the top of the file) under First steps, `Still life` (ray marching) under 3D and `Julia` under Patterns. They bring `digits.glsl` to the library, numbers as distances to strokes; their passes of one to three pixels (`size=`) keep a mean, an angle or a place from frame to frame in `pack.glsl`.
+
+Where the other twelve live: `AntonPieper/pocket-shaders`. They were made to be looked at, or as a tool of their own; the app keeps the 32 that each teach one thing, with enough beauty for the first day without a network.
+
+Rows 1 to 20 declare all 39 builtin names. With rows 21 to 33 and `Plot` the set uses every project feature except the manifest and `format=rgba16f`; those two stay with the tests.
 
 ## 5. Quality bar
 
@@ -121,7 +139,7 @@ A reviewer checks each example against this list.
 5. **Permissions**: at most one permission per example, named in its description. No example outside its group reads those uniforms.
 6. **Cost**: holds the refresh rate on a mid-range phone at the quality it ships with; no loop over 32 iterations; no raymarching at full resolution. A Wallpapers example must be something one would leave on a home screen: calm, readable behind icons, correct in portrait and landscape.
 7. **Both language versions matter**: GLSL ES 1.00 unless the example is about 3.00. Use the `GL_FRAGMENT_PRECISION_HIGH` guard the current samples use.
-8. **Own thumbnail**, captured from the running example. No reused default thumbnail. An example that lives only in the tree keeps its picture beside the tree, by path (`example-pictures/Bloom/main.webp` for `examples/Bloom/main.frag`), and `ExamplePictures` puts it into the store; one that release builds share has it in `Samples`. Never in both, and nothing else (no entry in `Samples`, no string) is needed for an example in the tree.
+8. **Own thumbnail**, captured from the running example. No reused default thumbnail. It lies beside the tree, by path (`example-pictures/Bloom/main.webp` for `examples/Bloom/main.frag`), and `ExamplePictures` puts it into the store. An example without one there shows the picture release builds have for it in `Samples`; one that looks different in the tree (Touch, Electric Fade) has its own. Nothing else (no entry in `Samples`, no string) is needed for an example in the tree.
 9. **Original** code and images, or a licence stated in the file. Bundled images are generated by a script kept in the repository.
 10. **Strings**: a file name of one or two words and a README line under 60 characters, in English (for an example that release builds share the line is also its `sample_*_rationale` string, with the same text in every locale file).
 11. **It earns its place**: one idea nobody else in the set shows, or a picture someone would keep on the home screen.
@@ -137,7 +155,7 @@ Now, with no dependency on project mode. These help the engine track at once: E6
 | X1 | JVM test: every builtin name is declared by a bundled sample; the exemption list starts with the 28 uncovered names and each later PR shortens it |
 | X2 ★ | Sample list in learning order with section headings |
 | X3 ★ | Start here: Shapes replaces Circles, Loop |
-| X4 ★ | Motion sensors: Tilt, Compass, Window |
+| X4 ★ | Motion sensors: Tilt, Compass, Window (now Shadow box) |
 | X5 ★ | Environment and system: Meters, Battery, Clock |
 | X6 ★ | Permission inputs: Sound, Notifications, Mirror |
 | X7 ★ | Techniques: Trails, GLES 3, Swirl; remove Cloudy Conway |
@@ -170,7 +188,7 @@ Changes to the documents:
 | --- | --- |
 | How an example reaches the user in project mode | Opened in place from a read-only project inside the app; kept with Save a copy |
 | Coverage | A JVM test with a justified exemption list: every builtin name is declared by some bundled example |
-| Size and existing samples | About 20 now; the cap of 24 went on 2026-12-20, when the owner asked for more. Circles, Gravity and Orientation are replaced; Cloudy Conway is removed |
+| Size and existing samples | About 20 now; the cap of 24 went on 2026-12-20, when the owner asked for more, and the set is 32; twelve more shaders live in `AntonPieper/pocket-shaders`. Circles, Gravity and Orientation are replaced; Cloudy Conway is removed |
 | Include library | Three small files; every function is used by a bundled example |
 | Timing | Phase one (X1 to X8) now, beside the engine track |
 | Languages | Titles and descriptions are written in English. The app has no German locale and none is added. The Russian, Ukrainian and Chinese files receive the English text until translators replace it |

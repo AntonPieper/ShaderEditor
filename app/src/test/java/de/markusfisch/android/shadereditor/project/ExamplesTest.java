@@ -56,13 +56,29 @@ public class ExamplesTest {
 		}
 	}
 
+	// GLSL ES 1.00 (Appendix A) promises only loops with a constant bound.
+	@Test
+	public void noLoopIsBoundByTheNumberOfFingers() throws IOException {
+		Pattern loop = Pattern.compile("\\bfor\\s*\\([^)]*\\bpointerCount\\b");
+		for (ProjectPath shader : shaders()) {
+			assertFalse(shader.toString(), loop.matcher(text(
+					new File(folder(), shader.toString()))).find());
+		}
+	}
+
 	@Test
 	public void theIncludeLibraryIsPureAndUsed() throws IOException {
 		File[] files = new File(folder(), "lib").listFiles();
 		assertNotNull(files);
 		StringBuilder examples = new StringBuilder();
 		for (ProjectPath shader : shaders()) {
-			examples.append(text(new File(folder(), shader.toString())));
+			// With the passes and the code beside it.
+			File file = new File(folder(), shader.toString());
+			for (File part : shader.toString().contains("/")
+					? file.getParentFile().listFiles()
+					: new File[]{file}) {
+				examples.append(text(part));
+			}
 		}
 		for (File file : files) {
 			// Library functions may call each other.
@@ -94,10 +110,10 @@ public class ExamplesTest {
 		return new File(folder().getParentFile(), "example-pictures");
 	}
 
-	// An example has its picture in exactly one place: Samples, for
-	// those release builds share, or the pictures' folder, at its path.
+	// An example has its picture in the pictures' folder, at its path;
+	// one that looks as in release builds has that of Samples.
 	@Test
-	public void everyExampleHasAPictureInExactlyOnePlace() {
+	public void everyExampleHasAPicture() {
 		Set<String> shared = new HashSet<>();
 		for (Samples.Sample sample : Samples.ALL) {
 			shared.add(sample.path());
@@ -106,8 +122,8 @@ public class ExamplesTest {
 			String name = shader.toString();
 			boolean own = new File(pictures(), name.substring(0,
 					name.length() - ".frag".length()) + ".webp").isFile();
-			assertTrue(name + " has no picture or two",
-					own != shared.contains(name));
+			assertTrue(name + " has no picture",
+					own || shared.contains(name));
 		}
 	}
 
