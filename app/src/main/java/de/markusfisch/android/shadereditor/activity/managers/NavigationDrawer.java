@@ -669,14 +669,15 @@ public class NavigationDrawer implements ShaderList {
 	// lines to the file shown when it opened: it goes when another is
 	// shown, as when an import opens the shader it made.
 	private void setOpen(@Nullable Item.Place place) {
-		if (!Objects.equals(open, place)) {
+		boolean another = !Objects.equals(open, place);
+		open = place;
+		if (another) {
 			imageSheets.dismiss();
 			if (others != null) {
 				// Whatever opened it came after the tap on that one.
 				others.cancel();
 			}
 		}
-		open = place;
 	}
 
 	/**
