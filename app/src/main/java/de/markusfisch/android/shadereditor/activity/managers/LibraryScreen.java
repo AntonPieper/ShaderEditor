@@ -514,6 +514,11 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
+					public void focusName() {
+						uiManager.focusName();
+					}
+
+					@Override
 					public boolean codeShown() {
 						return editorFragment.isCodeShown();
 					}
@@ -890,6 +895,8 @@ public final class LibraryScreen implements ShaderScreen {
 			return;
 		}
 		tuning = session;
+		// The bar takes the name's place: no row while it is up.
+		uiManager.setTuning(true);
 		sessionSteps.clear();
 		// The bar takes the sheet's place: a pass it shows stays shown, so the
 		// number is tuned in what is seen.
@@ -1081,7 +1088,6 @@ public final class LibraryScreen implements ShaderScreen {
 			tuningCode.setCover(0);
 		}
 		tuningCode = code;
-		uiManager.setTuning(code != null);
 		if (code != null) {
 			code.setOnTap(this::tapTuningCode);
 			code.setCover(tuningBar.getHeight());
@@ -1117,6 +1123,7 @@ public final class LibraryScreen implements ShaderScreen {
 		backTunes.setEnabled(false);
 		extraKeysManager.setCovered(false);
 		tuning = null;
+		uiManager.setTuning(false);
 		setTuningCode(null);
 		tuningBar.close();
 		if (codeBeforeTuning && !editorFragment.isCodeVisible()) {

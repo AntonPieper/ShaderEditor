@@ -56,6 +56,9 @@ final class StepRow implements UIManager.Stepping {
 		/** Whether the name has a row now, or not anymore. */
 		void changed();
 
+		/** The row closed with the focus in it: it goes back to the name. */
+		void focusName();
+
 		/** Whether the code is in sight, over the picture. */
 		boolean codeShown();
 	}
@@ -412,9 +415,13 @@ final class StepRow implements UIManager.Stepping {
 	}
 
 	private void hide() {
+		boolean focused = shown && list.hasFocus();
 		shown = false;
 		view.setVisibility(View.GONE);
 		back.setEnabled(false);
+		if (focused) {
+			host.focusName();
+		}
 	}
 
 	// A tap on a tile opens its shader as the drawer does and leaves the

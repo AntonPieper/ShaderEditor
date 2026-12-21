@@ -248,6 +248,13 @@ public class UIManager implements PassesSheet.Line {
 		}
 	}
 
+	/** The keyboard's focus goes to the name, as the row it came from closes. */
+	void focusName() {
+		if (titleColumn.isFocusable()) {
+			titleColumn.requestFocus();
+		}
+	}
+
 	/** The tuning bar is up or gone: the row is not for it. */
 	void setTuning(boolean on) {
 		tuning = on;
