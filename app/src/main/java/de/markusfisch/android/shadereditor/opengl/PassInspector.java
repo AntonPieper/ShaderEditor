@@ -107,6 +107,8 @@ final class PassInspector {
 	static final class Source {
 		@NonNull
 		ProjectPath file;
+		// Of the out variable it holds.
+		int location;
 		@NonNull
 		GlTexture2D texture;
 		int width;
@@ -114,9 +116,11 @@ final class PassInspector {
 		@NonNull
 		HostDirective.Format format;
 
-		Source(@NonNull ProjectPath file, @NonNull GlTexture2D texture,
-				int width, int height, @NonNull HostDirective.Format format) {
+		Source(@NonNull ProjectPath file, int location,
+				@NonNull GlTexture2D texture, int width, int height,
+				@NonNull HostDirective.Format format) {
 			this.file = file;
+			this.location = location;
 			this.texture = texture;
 			this.width = width;
 			this.height = height;
@@ -134,17 +138,20 @@ final class PassInspector {
 			size = 0;
 		}
 
-		void add(@NonNull ProjectPath file, @NonNull GlTexture2D texture,
-				int width, int height, @NonNull HostDirective.Format format) {
+		void add(@NonNull ProjectPath file, int location,
+				@NonNull GlTexture2D texture, int width, int height,
+				@NonNull HostDirective.Format format) {
 			if (size < slots.size()) {
 				var slot = slots.get(size);
 				slot.file = file;
+				slot.location = location;
 				slot.texture = texture;
 				slot.width = width;
 				slot.height = height;
 				slot.format = format;
 			} else {
-				slots.add(new Source(file, texture, width, height, format));
+				slots.add(new Source(file, location, texture, width, height,
+						format));
 			}
 			++size;
 		}
@@ -236,6 +243,22 @@ final class PassInspector {
 				: Math.max(1, Math.round(PICTURE * height / (float) width));
 	}
 
+	// The slot of the picture of the out variable at location of file,
+	// else the first of the file; -1 for none.
+	int slotOf(@NonNull ProjectPath file, int location) {
+		int first = -1;
+		for (int i = 0; i < sources.size(); ++i) {
+			var source = sources.get(i);
+			if (source.file.equals(file)) {
+				if (source.location == location) {
+					return i;
+				}
+				first = first < 0 ? i : first;
+			}
+		}
+		return first;
+	}
+
 	// The sources of the next round, for PlanRuntime.lastFrames().
 	@NonNull
 	Sources sources() {
@@ -246,15 +269,10 @@ final class PassInspector {
 	// context. The list, its pictures and their pixels are this round's:
 	// the next round fills them again.
 	@NonNull
-	List<PassPicture> pictures(@Nullable Fit fit) {
+	List<PassPicture> pictures(@Nullable Fit fit, int location) {
 		pictures.clear();
-		fittedSlot = -1;
 		int count = sources.size();
-		for (int i = 0; i < count && fit != null; ++i) {
-			if (fit.file().equals(sources.get(i).file)) {
-				fittedSlot = i;
-			}
-		}
+		fittedSlot = fit != null ? slotOf(fit.file(), location) : -1;
 		// The fitted pass once more, as its target holds it.
 		int cellCount = count + (fittedSlot > -1 ? 1 : 0);
 		if (count == 0 || !prepare(cellCount)) {
@@ -314,7 +332,7 @@ final class PassInspector {
 	// is OpenGL ES 3; anything else from its 8-bit picture.
 	@NonNull
 	List<PassFacts> facts(@NonNull RunningPasses running, long now,
-			boolean es3) {
+			boolean es3, @Nullable ProjectPath shown, int location) {
 		boolean[] isFloat = new boolean[sources.size()];
 		for (int i = 0; i < sources.size(); ++i) {
 			isFloat[i] = es3 && i < pictures.size() &&
@@ -324,11 +342,9 @@ final class PassInspector {
 		var facts = new ArrayList<PassFacts>();
 		for (var row : running.rows()) {
 			var file = row.file();
-			int slot = -1;
-			for (int i = 0; i < sources.size() && i < pictures.size(); ++i) {
-				if (sources.get(i).file.equals(file)) {
-					slot = i;
-				}
+			int slot = slotOf(file, file.equals(shown) ? location : 0);
+			if (slot >= pictures.size()) {
+				slot = -1;
 			}
 			if (slot < 0) {
 				facts.add(new PassFacts(file, row.drawn(), row.problems(),
@@ -479,10 +495,12 @@ final class PassInspector {
 		}
 		copyCell(i, argb);
 		var file = sources.get(i).file;
+		int location = sources.get(i).location;
 		var picture = made.get(i);
 		if (picture == null || picture.argb() != argb ||
-				!picture.file().equals(file) || picture.width() != width) {
-			picture = new PassPicture(file, width, height, argb);
+				!picture.file().equals(file) ||
+				picture.location() != location || picture.width() != width) {
+			picture = new PassPicture(file, location, width, height, argb);
 			made.set(i, picture);
 		}
 		return picture;

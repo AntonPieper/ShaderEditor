@@ -39,6 +39,7 @@ class GlDevice {
 	private int maxTextureUnits;
 	private int maxTextureSize;
 	private int maxCubemapSize;
+	private int maxOutputs = 1;
 	// Names by EmptyTexture, 0 where the context has none.
 	private final int[] empties = new int[EmptyTexture.values().length];
 	@Nullable
@@ -59,6 +60,12 @@ class GlDevice {
 		maxTextureSize = units[0];
 		GLES20.glGetIntegerv(GLES20.GL_MAX_CUBE_MAP_TEXTURE_SIZE, units, 0);
 		maxCubemapSize = units[0];
+		if (glesVersion >= 3) {
+			int[] outputs = new int[2];
+			GLES20.glGetIntegerv(GLES30.GL_MAX_DRAW_BUFFERS, outputs, 0);
+			GLES20.glGetIntegerv(GLES30.GL_MAX_COLOR_ATTACHMENTS, outputs, 1);
+			maxOutputs = Math.min(outputs[0], outputs[1]);
+		}
 
 		for (var kind : EmptyTexture.values()) {
 			empties[kind.ordinal()] = glesVersion >= kind.glesVersion
@@ -453,6 +460,13 @@ class GlDevice {
 	@Nullable
 	String attachColor(@NonNull GlFramebuffer framebuffer,
 			@NonNull GlTexture2D texture) {
+		return attachColor(framebuffer, texture, 0);
+	}
+
+	// As the attachment of an out variable at location.
+	@Nullable
+	String attachColor(@NonNull GlFramebuffer framebuffer,
+			@NonNull GlTexture2D texture, int location) {
 		if (!framebuffer.isValid() || !texture.isValid()) {
 			return NO_NAME;
 		}
@@ -460,12 +474,32 @@ class GlDevice {
 		bindFramebuffer(framebuffer);
 		GLES20.glFramebufferTexture2D(
 				GLES20.GL_FRAMEBUFFER,
-				GLES20.GL_COLOR_ATTACHMENT0,
+				GLES20.GL_COLOR_ATTACHMENT0 + location,
 				GLES20.GL_TEXTURE_2D,
 				texture.getId(),
 				0);
-		framebuffer.setColorAttachment(texture);
+		if (location == 0 || framebuffer.getColorAttachment() == null) {
+			framebuffer.setColorAttachment(texture);
+		}
 		return takeError("glFramebufferTexture2D");
+	}
+
+	// Draws only into the attachments at the locations in read, as bits.
+	void drawBuffers(@NonNull GlFramebuffer framebuffer, int read) {
+		int[] buffers = new int[32 - Integer.numberOfLeadingZeros(read)];
+		for (int i = 0; i < buffers.length; ++i) {
+			buffers[i] = (read & 1 << i) != 0
+					? GLES20.GL_COLOR_ATTACHMENT0 + i
+					: GLES30.GL_NONE;
+		}
+		bindFramebuffer(framebuffer);
+		GLES30.glDrawBuffers(buffers.length, buffers, 0);
+	}
+
+	// How many out variables a pass may write: draw buffers and color
+	// attachments, whichever is fewer; 1 before OpenGL ES 3.0.
+	int getMaxOutputs() {
+		return maxOutputs;
 	}
 
 	// The status of this framebuffer, or 0 when it is not the one bound:

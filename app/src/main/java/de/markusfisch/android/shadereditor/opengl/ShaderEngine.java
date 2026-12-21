@@ -204,6 +204,7 @@ public final class ShaderEngine {
 	// The file of the pass shown instead of the output, or null.
 	@Nullable
 	private volatile ProjectPath shown;
+	private volatile int shownLocation;
 	private volatile boolean paused;
 	// How fast the clock goes (SPEC 3.3), and what the GL thread told
 	// the inputs and the host of it last.
@@ -362,7 +363,13 @@ public final class ShaderEngine {
 	// frame); else, and for null, the output. Nothing that runs changes,
 	// and thumbnails stay of the output.
 	public void showPass(@Nullable ProjectPath file) {
+		showPass(file, 0);
+	}
+
+	// As above, of a pass with several out variables the one at location.
+	public void showPass(@Nullable ProjectPath file, int location) {
 		shown = file;
+		shownLocation = location;
 		requestRender();
 	}
 
@@ -600,6 +607,7 @@ public final class ShaderEngine {
 		}
 		renderPipeline.setLimit(limitAt(now));
 		int shownPass = build.shown(shown);
+		build.showOutput(shownLocation);
 		var fit = this.fit;
 		renderPipeline.setFit(fit != null &&
 				fit.file().equals(build.fileOf(shownPass)) ? fit : null);
@@ -1001,7 +1009,7 @@ public final class ShaderEngine {
 			inspector = new PassInspector(device);
 		}
 		build.lastFrames(inspector.sources());
-		var pictures = inspector.pictures(fit);
+		var pictures = inspector.pictures(fit, shownLocation);
 		// Not to one that stopped watching meanwhile, nor after.
 		if (!watching.frame(watcher, inputs.lastFrame()) ||
 				!watching.pictures(watcher, pictures)) {
@@ -1012,7 +1020,7 @@ public final class ShaderEngine {
 				now - lastFacts >= FACT_INTERVAL_NS) {
 			lastFacts = now;
 			watching.facts(watcher, inspector.facts(build.running(), now,
-					formats.glesVersion() >= 3));
+					formats.glesVersion() >= 3, shown, shownLocation));
 		}
 		return Change.NEVER;
 	}

@@ -30,11 +30,32 @@ final class PlanSupport {
 	static List<ProjectDiagnostic> refusals(
 			@NonNull RenderPlan plan,
 			@NonNull TargetFormats formats) {
+		return refusals(plan, formats, Integer.MAX_VALUE);
+	}
+
+	// maxOutputs: how many out variables a pass may write on the device.
+	@NonNull
+	static List<ProjectDiagnostic> refusals(
+			@NonNull RenderPlan plan,
+			@NonNull TargetFormats formats,
+			int maxOutputs) {
 		var errors = new ArrayList<ProjectDiagnostic>();
 		var passes = plan.passes();
 		for (int i = 0; i < passes.size(); ++i) {
 			var pass = passes.get(i);
 			var target = pass.target();
+			var program = plan.programs().get(pass.program());
+			for (var output : program.outputs()) {
+				var at = program.sourceMap().locate(output.line());
+				if (output.location() >= maxOutputs && at != null &&
+						!at.isGenerated()) {
+					errors.add(error(output.name() + " is at location " +
+							output.location() + ", and this device writes " +
+							"at most " + maxOutputs + " outputs a pass " +
+							"(locations 0 to " + (maxOutputs - 1) + ")",
+							at.file(), at.line()));
+				}
+			}
 			var refusal = formats.refusal(target.format());
 			if (refusal != null) {
 				errors.add(error(refusal, target.file(), target.line()));

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The output chosen: filled as the row shown is, or, on the row shown,
+	in its text colour, which reads on the row's own fill. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+	<item android:color="?attr/colorOnSecondaryContainer"
+		android:state_activated="true" android:state_checked="true" />
+	<item android:color="?attr/colorSecondaryContainer" android:state_checked="true" />
+	<item android:color="@android:color/transparent" />
+</selector>

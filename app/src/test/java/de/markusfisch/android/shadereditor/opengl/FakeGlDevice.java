@@ -25,9 +25,9 @@ import de.markusfisch.android.shadereditor.project.SourceMap;
 // call fail with failAt.
 class FakeGlDevice extends GlDevice {
 	// What one draw read and wrote. target is the texture drawn into, 0
-	// for the surface.
+	// for the surface; framebuffer is the one bound, 0 for the surface.
 	record Draw(int target, int program, Map<Integer, Integer> units,
-			Map<String, float[]> uniforms) {
+			Map<String, float[]> uniforms, int framebuffer) {
 	}
 
 	static final int EMPTY = -1;
@@ -43,6 +43,7 @@ class FakeGlDevice extends GlDevice {
 	final Map<Integer, GlProgram> programs = new HashMap<>();
 	int maxTextureSize = 4096;
 	int maxTextureUnits = 16;
+	int maxOutputs = 4;
 	// The extensions the context names.
 	String extensions = "";
 	// Whether a framebuffer with a half-float texture is complete. A
@@ -91,6 +92,22 @@ class FakeGlDevice extends GlDevice {
 	@Override
 	int getMaxCubemapSize() {
 		return maxTextureSize;
+	}
+
+	@Override
+	int getMaxOutputs() {
+		return maxOutputs;
+	}
+
+	// The locations of the attachments of each framebuffer, by its name,
+	// and the draw buffers it was told to draw into, as bits.
+	final Map<Integer, Map<Integer, Integer>> attachments = new HashMap<>();
+	final Map<Integer, Integer> drawBuffers = new HashMap<>();
+
+	@Override
+	void drawBuffers(@NonNull GlFramebuffer framebuffer, int read) {
+		calls.add("drawBuffers " + read);
+		drawBuffers.put(framebuffer.getId(), read);
 	}
 
 	@Override
@@ -280,7 +297,8 @@ class FakeGlDevice extends GlDevice {
 		if (written != null) {
 			uniforms.putAll(written);
 		}
-		draws.add(new Draw(target(), program, new HashMap<>(units), uniforms));
+		draws.add(new Draw(target(), program, new HashMap<>(units), uniforms,
+				framebuffer != null ? framebuffer.getId() : 0));
 		calls.add("draw " + target());
 		var drawn = programs.get(program);
 		int unit = drawn != null ? drawn.getTextureUnit("frame") : -1;
@@ -337,13 +355,17 @@ class FakeGlDevice extends GlDevice {
 	@Nullable
 	@Override
 	String attachColor(@NonNull GlFramebuffer framebuffer,
-			@NonNull GlTexture2D texture) {
+			@NonNull GlTexture2D texture, int location) {
 		if (!framebuffer.isValid() || !texture.isValid()) {
 			return "no name";
 		}
 		touched.add(texture.getId());
 		bindFramebuffer(framebuffer);
-		framebuffer.setColorAttachment(texture);
+		attachments.computeIfAbsent(framebuffer.getId(),
+				id -> new HashMap<>()).put(location, texture.getId());
+		if (location == 0 || framebuffer.getColorAttachment() == null) {
+			framebuffer.setColorAttachment(texture);
+		}
 		return fails("attachColor") ? "attach failed" : null;
 	}
 

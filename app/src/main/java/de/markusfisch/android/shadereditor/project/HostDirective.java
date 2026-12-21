@@ -43,7 +43,8 @@ public record HostDirective(
 	/**
 	 * uniform and texture are null until the input is attached to its
 	 * declaration; a null source means an engine sampler. filter= sets min
-	 * and mag, a single wrap= value both axes.
+	 * and mag, a single wrap= value both axes. output is the name of the
+	 * out variable of a pass that it reads, null for the one at location 0.
 	 */
 	public record Input(
 			ProjectPath file,
@@ -56,7 +57,15 @@ public record HostDirective(
 			Filter mag,
 			Mipmap mipmap,
 			Wrap wrapS,
-			Wrap wrapT) {
+			Wrap wrapT,
+			String output) {
+		public Input(ProjectPath file, int line, String uniform,
+				TextureKind texture, ProjectPath source, Frame frame,
+				Filter min, Filter mag, Mipmap mipmap, Wrap wrapS,
+				Wrap wrapT) {
+			this(file, line, uniform, texture, source, frame, min, mag,
+					mipmap, wrapS, wrapT, null);
+		}
 	}
 
 	/**
@@ -92,7 +101,7 @@ public record HostDirective(
 
 	// The option keys of each command; HostCompletion offers them.
 	static final List<String> INPUT_KEYS = List.of(
-			"frame", "filter", "min", "mag", "mipmap", "wrap");
+			"frame", "filter", "min", "mag", "mipmap", "wrap", "output");
 	static final List<String> TARGET_KEYS = List.of(
 			"scale", "size", "format", "initial", "present", "fps", "steps");
 	static final List<String> CONTROL_KEYS = List.of(
@@ -110,6 +119,7 @@ public record HostDirective(
 	private static final Pattern DECIMAL = Pattern.compile(
 			"[0-9]+(\\.[0-9]*)?|\\.[0-9]+");
 	private static final Pattern WHOLE = Pattern.compile("[0-9]+");
+	private static final Pattern NAME = Pattern.compile("[A-Za-z_]\\w*");
 	private static final Pattern SIZE = Pattern.compile(
 			"([0-9]+)x([0-9]+)");
 
@@ -269,10 +279,18 @@ public record HostDirective(
 			if (frame != null && source == null) {
 				error("frame= applies only to a pass, remove it");
 			}
+			String output = options.get("output");
+			if (output != null && source == null) {
+				error("output= applies only to a pass, remove it");
+			} else if (output != null && !NAME.matcher(output).matches()) {
+				error("Invalid output=" + output + ", write the name of an " +
+						"out variable such as output=ink");
+				output = null;
+			}
 			input = new Input(at.file(), at.line(), null, null, source,
 					frame, min, mag, mipmap,
 					wrap != null ? wrap[0] : null,
-					wrap != null ? wrap[1] : null);
+					wrap != null ? wrap[1] : null, output);
 		}
 
 		private void target(List<String> tokens) {
