@@ -609,7 +609,7 @@ public class UIManager implements PassesSheet.Line {
 
 	private void showSubtitle() {
 		CharSequence line = secondLine.shown(SystemClock.uptimeMillis(),
-				this::fitsSecondLine);
+				shown -> fitsSecondLine(shown, false));
 		if (!TextUtils.equals(line, subtitleView.getText())) {
 			subtitleView.setText(line);
 		}
@@ -620,8 +620,10 @@ public class UIManager implements PassesSheet.Line {
 	}
 
 	// Whether the controls leave the room for line, and for the arrow
-	// where there is one, with every digit as a wide one.
-	private boolean fitsSecondLine(@NonNull CharSequence line) {
+	// where withArrow, with every digit as a wide one. The line is chosen
+	// without it: the arrow gives way, never a part of the line.
+	private boolean fitsSecondLine(@NonNull CharSequence line,
+			boolean withArrow) {
 		int end = toolbar.getWidth();
 		for (View control : new View[]{quality,
 				toolbar.findViewById(R.id.show_errors),
@@ -633,7 +635,7 @@ public class UIManager implements PassesSheet.Line {
 				end = Math.min(end, control.getLeft());
 			}
 		}
-		float arrow = stepping != null && stepping.canStep()
+		float arrow = withArrow
 				? (STEP_ARROW_DP + STEP_ARROW_GAP_DP + 4) *
 						activity.getResources().getDisplayMetrics().density
 				: 0;
@@ -649,7 +651,7 @@ public class UIManager implements PassesSheet.Line {
 	private void showStepArrow(@Nullable CharSequence line) {
 		float density = activity.getResources().getDisplayMetrics().density;
 		boolean fits = stepping != null && stepping.canStep() &&
-				!TextUtils.isEmpty(line) && fitsSecondLine(line);
+				!TextUtils.isEmpty(line) && fitsSecondLine(line, true);
 		boolean open = fits && stepping != null && stepping.isOpen();
 		int shown = !fits ? 0 : open ? 2 : 1;
 		subtitleView.setClickable(fits);

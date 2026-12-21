@@ -104,6 +104,24 @@ public class SecondLineTest {
 		assertEquals("13 fps \u00b7 Sand", inExplore(line, 22));
 	}
 
+	// One pass on the same phone, "on change · 1/1" beside the quality:
+	// the line has some 17 letters. An example's whole line fits; that
+	// of a shader of somebody else with a longer name does not, and its
+	// name is what stays.
+	@Test
+	public void onePassBesideAWideChipKeepsWhatFits() {
+		SecondLine line = new SecondLine();
+		line.setFrameRate("on change");
+		line.setOwn("Explore / Blobs", List.of("Blobs"));
+		assertEquals("Explore / Blobs", inExplore(line, 17));
+		line.setOwn("Explore / Broken Choir 109 \u00b7 by emil",
+				List.of("Explore / Broken Choir 109", "Broken Choir 109"));
+		assertEquals("Broken Choir 109", inExplore(line, 17));
+		line.setOwn("Explore / Ink \u00b7 by anna",
+				List.of("Explore / Ink", "Ink"));
+		assertEquals("Explore / Ink", inExplore(line, 17));
+	}
+
 	// Who made it goes first, then Explore; the name and the frame rate
 	// stay, as the rate is what the line is for in every shader.
 	@Test
