@@ -420,6 +420,22 @@ public class SoundMakerTest {
 		assertEquals(0, host.opened.get());
 	}
 
+	// The declaration in #if 0 is not the one GL reads: the refusal is
+	// said in the file, not on that line.
+	@Test
+	public void aRefusalIsNotOnADeclarationThatIsNotCompiled() {
+		show("#if 0", "uniform float micAmplitude;", "#endif",
+				"#define AMP micAmplitude", "uniform float AMP;",
+				"uniform float nothingProvidesThis;",
+				"float a() { return AMP; }");
+		sound.setAudible(true);
+		told.acquireUninterruptibly();
+		var error = sound.problems().get(0);
+		assertTrue(error.message(), error.message().contains("micAmplitude"));
+		assertEquals(path("Song.frag"), error.file());
+		assertEquals(0, error.line());
+	}
+
 	@Test
 	public void aBrokenEditLeavesTheOldSoundPlaying() {
 		show("uniform vec2 touch;");
