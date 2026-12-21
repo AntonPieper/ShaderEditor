@@ -121,4 +121,13 @@ final class ToolbarSpace {
 		}
 		return away;
 	}
+
+	/**
+	 * Return how much wider a pass's chip is with the whole name, up to
+	 * most, than with the shown part of it; a compact chip also takes
+	 * back padding.
+	 */
+	static int grows(float name, float shown, float most, float padding) {
+		return Math.round(Math.min(name, most) - shown + padding);
+	}
 }

@@ -9,6 +9,7 @@ import java.util.List;
 
 public class SecondLineTest {
 	private static final SecondLine.Room ANY = line -> true;
+	private static final char SIGN = SecondLine.SHOWN_SIGN;
 
 	@Test
 	public void aNoticeHidesTheFrameRateUntilItsTime() {
@@ -155,12 +156,27 @@ public class SecondLineTest {
 		SecondLine line = new SecondLine();
 		line.setOwn("Bloom");
 		line.setRateFirst(true);
-		line.setShownBare("blur.frag");
-		assertEquals("\u25b6 blur.frag", line.shown(0, ANY));
+		line.setShownBare("blurred.frag");
+		assertEquals(SIGN + " blurred.frag", line.shown(0, ANY));
 		line.setFrameRate("58 fps");
-		assertEquals("58 fps \u00b7 \u25b6 blur.frag", line.shown(0, ANY));
+		assertEquals("58 fps \u00b7 " + SIGN + " blurred.frag",
+				line.shown(0, ANY));
 		line.setShownBare(null);
 		assertEquals("58 fps \u00b7 Bloom", line.shown(0, ANY));
+	}
+
+	@Test
+	public void thePassShownIsCutToItsLeastThenLeavesTheRateAlone() {
+		SecondLine line = new SecondLine();
+		line.setRateFirst(true);
+		line.setFrameRate("58 fps");
+		line.setShownBare("blurred.frag");
+		// "58 fps · ⧉ " is 11 characters; the least, "blu….frag", 9,
+		// and the name is cut in 9 as everywhere.
+		assertEquals("58 fps \u00b7 " + SIGN + " b\u2026ed.frag",
+				line.shown(0, text -> text.length() <= 20));
+		// Never the sign before a lone "…": the rate alone.
+		assertEquals("58 fps", line.shown(0, text -> text.length() <= 19));
 	}
 
 	@Test

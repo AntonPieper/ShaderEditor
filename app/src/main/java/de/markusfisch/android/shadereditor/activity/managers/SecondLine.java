@@ -3,6 +3,8 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import de.markusfisch.android.shadereditor.navigation.NameCut;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -18,6 +20,12 @@ import java.util.List;
  * the frame rate never gives way to it.
  */
 final class SecondLine {
+	/**
+	 * Where the line names the pass shown: the layers sign, as on its
+	 * chip and in the menu, is drawn in this character's place.
+	 */
+	static final char SHOWN_SIGN = '\ufffc';
+
 	/** Whether a line has the room to be shown whole. */
 	interface Room {
 		boolean fits(CharSequence line);
@@ -101,8 +109,14 @@ final class SecondLine {
 		}
 		CharSequence rate = rate();
 		if (shownBare != null) {
-			return (rate != null ? rate + " \u00b7 " : "") + "\u25b6 " +
-					shownBare;
+			// The pass's name as it fits, down to "blu….frag"; without
+			// even that the rate stands alone, the chip saying the rest.
+			String lead = (rate != null ? rate + " \u00b7 " : "") +
+					SHOWN_SIGN + " ";
+			return room.fits(lead + NameCut.least(shownBare))
+					? lead + NameCut.cut(shownBare,
+							text -> room.fits(lead + text))
+					: rate;
 		}
 		if (own != null && !shorter.isEmpty()) {
 			return longest(rateLeads() && rate != null

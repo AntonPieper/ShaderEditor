@@ -157,10 +157,10 @@ public final class PassesSheet {
 		int titleLeast();
 
 		/**
-		 * Take the pass shown, and with bare that its chip has no room
-		 * for its name.
+		 * Take the pass shown, with bare that its chip has no room
+		 * for its name, and the padding the chip takes back with it.
 		 */
-		void setShown(@NonNull String pass, boolean bare);
+		void setShown(@NonNull String pass, boolean bare, float padding);
 	}
 
 	/** Where the sheet goes to the code and to what is kept of it. */
@@ -475,12 +475,13 @@ public final class PassesSheet {
 	private boolean allAlso;
 	@NonNull
 	private State state = State.CLOSED;
-	// The pass's name as its chip shows it, "" for its ✕ alone.
+	// The pass's name as its chip shows it, "" for its sign and ✕ alone.
 	@NonNull
 	private String shownCut = "";
-	// The shown chip's paddings with a name: text start, text end, ✕
-	// start, chip end, ✕ end, chip start.
+	// The shown chip's paddings with a name: text start, text end, chip
+	// start; and without: chip start, so that sign and ✕ stand centred.
 	private final float[] textPadding;
+	private final float bareStart;
 	private final View qualityChip;
 	private final Chip shownChip;
 	private final FileNameView title;
@@ -709,11 +710,11 @@ public final class PassesSheet {
 				fitShownChip());
 		textPadding = new float[]{shownChip.getTextStartPadding(),
 				shownChip.getTextEndPadding(),
-				shownChip.getCloseIconStartPadding(),
-				shownChip.getChipEndPadding(),
-				shownChip.getCloseIconEndPadding(),
 				shownChip.getChipStartPadding()};
-		// The ✕ alone is all ✕: its whole 48 dp show the output again.
+		bareStart = Math.max(0, shownChip.getChipEndPadding() +
+				shownChip.getCloseIconEndPadding() -
+				shownChip.getIconStartPadding());
+		// Sign and ✕ alone are all ✕: the whole chip shows the output.
 		shownChip.setOnClickListener(v -> {
 			if (shownCut.isEmpty()) {
 				show(null);
@@ -1244,7 +1245,9 @@ public final class PassesSheet {
 				: state.shown == null ? qualityChip : shownChip,
 				qualityChip, shownChip);
 		if (state.shown == null) {
-			ui.setShown("", false);
+			ui.setShown("", false, 0);
+			// The next pass shown starts with the room for its name.
+			nameRoom = 120 * activity.getResources().getDisplayMetrics().density;
 		} else {
 			renderShownChip();
 		}
@@ -2046,8 +2049,8 @@ public final class PassesSheet {
 		String name = state.shown.getFileName();
 		var paint = shownChip.getPaint();
 		float most = nameRoom;
-		// Without room for the name the chip is its ✕, and the bar's
-		// second line names the pass.
+		// Without room for the name the chip is its sign and ✕, and the
+		// bar's second line names the pass where it has the room.
 		String cut = most <= 0
 				? ""
 				: NameCut.cut(name, t -> paint.measureText(t) <= most);
@@ -2055,19 +2058,29 @@ public final class PassesSheet {
 				? activity.getString(R.string.passes_name_fit, cut)
 				: cut);
 		shownCut = cut;
-		// The ✕ alone stands in the middle of a compact chip.
+		// Sign and ✕ alone stand in the middle of a compact chip.
 		boolean bare = most <= 0;
 		shownChip.setTextStartPadding(bare ? 0 : textPadding[0]);
 		shownChip.setTextEndPadding(bare ? 0 : textPadding[1]);
-		shownChip.setCloseIconStartPadding(bare ? 0 : textPadding[2]);
-		shownChip.setChipStartPadding(bare
-				? textPadding[3] + textPadding[4]
-				: textPadding[5]);
-		ui.setShown(name, most <= 0);
+		shownChip.setChipStartPadding(bare ? bareStart : textPadding[2]);
+		ui.setShown(name, bare, bare ? paddingBack() : 0);
 		shownChip.setContentDescription(activity.getString(
 				R.string.passes_showing, name));
-		shownChip.setChipIconResource(R.drawable.ic_pause);
-		shownChip.setChipIconVisible(state.paused);
+		// Compact, the whole chip shows the output again, and says so.
+		if (bare) {
+			ViewCompat.replaceAccessibilityAction(shownChip,
+					AccessibilityNodeInfoCompat.AccessibilityActionCompat
+							.ACTION_CLICK,
+					activity.getString(R.string.passes_show_output), null);
+		} else {
+			ViewCompat.removeAccessibilityAction(shownChip,
+					AccessibilityNodeInfoCompat.ACTION_CLICK);
+		}
+	}
+
+	// The padding the compact chip takes back with a name.
+	private float paddingBack() {
+		return textPadding[0] + textPadding[1] + textPadding[2] - bareStart;
 	}
 
 	// Where the toolbar is crowded, things give way in this order: the
@@ -2082,12 +2095,12 @@ public final class PassesSheet {
 		float dp = activity.getResources().getDisplayMetrics().density;
 		var paint = shownChip.getPaint();
 		String name = state.shown.getFileName();
-		// Everything of the chip but the name: padding, marks, ✕.
+		// Everything of the chip but the name: padding, sign, ✕.
 		float chrome = shownChip.getWidth() - paint.measureText(shownCut);
 		if (shownCut.isEmpty()) {
-			// As it is with a name, so that the ✕ alone does not flip back.
-			chrome += textPadding[0] + textPadding[1] + textPadding[2] +
-					textPadding[5] - textPadding[3] - textPadding[4];
+			// As it is with a name, so that the compact chip does not
+			// flip back.
+			chrome += paddingBack();
 		}
 		String whole = title.getName();
 		float titleNeeds = whole == null ? 0 : title.getPaint()
@@ -2100,10 +2113,7 @@ public final class PassesSheet {
 		View column = (View) title.getParent();
 		float room = shownChip.getRight() - column.getLeft() -
 				Math.max(titleNeeds, rateNeeds) - chrome - 4 * dp;
-		int ending = name.lastIndexOf('.');
-		String least = ending > 3
-				? name.substring(0, 3) + NameCut.ELLIPSIS + name.substring(ending)
-				: name;
+		String least = NameCut.least(name);
 		// Only the title's start kept, not even the least of the name fits:
 		// the chip is its ✕ alone.
 		boolean bare = shownChip.getRight() - column.getLeft() -

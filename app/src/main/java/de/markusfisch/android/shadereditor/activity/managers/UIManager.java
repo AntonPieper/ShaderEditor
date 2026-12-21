@@ -3,7 +3,11 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import android.graphics.drawable.Drawable;
 import android.os.SystemClock;
 import android.provider.Settings;
+import android.text.SpannableString;
+import android.text.Spanned;
 import android.text.TextUtils;
+import android.text.style.DynamicDrawableSpan;
+import android.text.style.ImageSpan;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
@@ -99,6 +103,8 @@ public class UIManager implements PassesSheet.Line,
 	// The pass shown full size, as its chip names it.
 	@NonNull
 	private String shownPass = "";
+	// The padding its chip takes back with the name, while compact.
+	private float shownPadding;
 	// How many passes the chip names, 0 when it names none.
 	private int passesNamed;
 	private final TouchThruDrawerLayout drawerLayout;
@@ -332,7 +338,13 @@ public class UIManager implements PassesSheet.Line,
 			toggleCodeVisibility();
 		}
 		showEye();
-		runWanted = !ShaderEditorApp.preferences.doesRunOnChange();
+		boolean wanted = !ShaderEditorApp.preferences.doesRunOnChange();
+		if (wanted != runWanted) {
+			runWanted = wanted;
+			// What gave way is measured again, as Run may not change
+			// its own visibility.
+			toolbar.requestLayout();
+		}
 		showYielding();
 		extraKeysManager.updateVisibility();
 		editorFragment.setShowLineNumbers(
@@ -628,18 +640,21 @@ public class UIManager implements PassesSheet.Line,
 				slots.add(each);
 			}
 		}
-		slot = chip;
+		if (chip != slot) {
+			slot = chip;
+			// The new chip may have the room the old one had not.
+			toolbar.requestLayout();
+		}
 		showYielding();
 	}
 
 	@Nullable
 	@Override
 	public CharSequence awayChip() {
-		return slot == null || !slotAway
-				? null
-				: slot == quality
+		// A pass's chip never gives way: only the quality or passes chip.
+		return slot == quality && slotAway
 				? shaderViewManager.chipLabel()
-				: slot.getContentDescription();
+				: null;
 	}
 
 	@Override
@@ -687,9 +702,10 @@ public class UIManager implements PassesSheet.Line,
 			// A pass's chip stays, the way back to the output: Run gives
 			// way to it with its whole name, which then gives way in it.
 			var paint = pass.getPaint();
-			chip += (int) (Math.min(paint.measureText(shownPass), 120 *
-					toolbar.getResources().getDisplayMetrics().density) -
-					paint.measureText(pass.getText().toString()));
+			chip += ToolbarSpace.grows(paint.measureText(shownPass),
+					paint.measureText(pass.getText().toString()), 120 *
+							toolbar.getResources().getDisplayMetrics().density,
+					shownPadding);
 			runGoes = ToolbarSpace.away(room - chip, need, runs) > 0;
 		} else {
 			int away = ToolbarSpace.away(room, need, chip, runs);
@@ -736,8 +752,9 @@ public class UIManager implements PassesSheet.Line,
 	}
 
 	@Override
-	public void setShown(@NonNull String pass, boolean bare) {
+	public void setShown(@NonNull String pass, boolean bare, float padding) {
 		shownPass = pass;
+		shownPadding = padding;
 		secondLine.setShownBare(bare ? pass : null);
 		showSubtitle();
 	}
@@ -802,12 +819,32 @@ public class UIManager implements PassesSheet.Line,
 		CharSequence line = secondLine.shown(SystemClock.uptimeMillis(),
 				shown -> fitsSecondLine(shown, false));
 		if (!TextUtils.equals(line, subtitleView.getText())) {
-			subtitleView.setText(line);
+			subtitleView.setText(withSign(line));
 		}
 		subtitleView.setVisibility(TextUtils.isEmpty(line)
 				? View.GONE
 				: View.VISIBLE);
 		showStepArrow(line);
+	}
+
+	// The layers sign drawn where the line names the pass shown, as big
+	// as the line's text.
+	@Nullable
+	private CharSequence withSign(@Nullable CharSequence line) {
+		int at = line == null ? -1 : TextUtils.indexOf(line,
+				SecondLine.SHOWN_SIGN);
+		if (at < 0) {
+			return line;
+		}
+		Drawable sign = Objects.requireNonNull(AppCompatResources.getDrawable(
+				activity, R.drawable.ic_layers)).mutate();
+		int size = Math.round(subtitleView.getTextSize());
+		sign.setBounds(0, 0, size, size);
+		sign.setTint(subtitleView.getCurrentTextColor());
+		var spanned = new SpannableString(line);
+		spanned.setSpan(new ImageSpan(sign, DynamicDrawableSpan.ALIGN_BOTTOM),
+				at, at + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+		return spanned;
 	}
 
 	// Whether the controls leave the room for line, and for the arrow
@@ -816,11 +853,13 @@ public class UIManager implements PassesSheet.Line,
 	private boolean fitsSecondLine(@NonNull CharSequence line,
 			boolean withArrow) {
 		int end = toolbar.getWidth();
-		for (View control : new View[]{quality,
+		var controls = new ArrayList<>(slots);
+		controls.addAll(Arrays.asList(
 				toolbar.findViewById(R.id.show_errors),
 				toolbar.findViewById(R.id.run_code),
 				toolbar.findViewById(R.id.toggle_code),
-				toolbar.findViewById(R.id.menu_btn)}) {
+				toolbar.findViewById(R.id.menu_btn)));
+		for (View control : controls) {
 			if (control.getVisibility() == View.VISIBLE &&
 					control.getLeft() > 0) {
 				end = Math.min(end, control.getLeft());
@@ -830,8 +869,13 @@ public class UIManager implements PassesSheet.Line,
 				? (STEP_ARROW_DP + STEP_ARROW_GAP_DP + 4) *
 						activity.getResources().getDisplayMetrics().density
 				: 0;
-		return subtitleView.getPaint().measureText(
-				line.toString().replaceAll("\\d", "8")) + arrow <=
+		String text = line.toString().replaceAll("\\d", "8");
+		// The sign is drawn as wide as the text is high.
+		float sign = text.indexOf(SecondLine.SHOWN_SIGN) < 0
+				? 0
+				: subtitleView.getTextSize();
+		return subtitleView.getPaint().measureText(text.replace(
+				String.valueOf(SecondLine.SHOWN_SIGN), "")) + sign + arrow <=
 				end - titleColumn.getLeft();
 	}
 
