@@ -84,6 +84,13 @@ public class MainMenuManager {
 
 		boolean isRunAway();
 
+		/** Adjust gave way; changed: a value differs from the author's. */
+		boolean isAdjustAway();
+
+		boolean isAdjustChanged();
+
+		void tapAdjust();
+
 		/** Tap Run with run, else the chip. */
 		void tapAway(boolean run);
 	}
@@ -143,6 +150,7 @@ public class MainMenuManager {
 		}, false);
 		setClickListener(R.id.run_away, () -> away.tapAway(true));
 		setClickListener(R.id.chip_away, () -> away.tapAway(false));
+		setClickListener(R.id.adjust_away, away::tapAdjust);
 		setClickListener(R.id.find, editorActions::onFind);
 		setClickListener(R.id.go_to, editorActions::onGoTo);
 		setClickListener(R.id.add_shader, shaderActions::onAddShader);
@@ -196,6 +204,11 @@ public class MainMenuManager {
 		// What gave way in the toolbar to the name leads the menu.
 		menuView.findViewById(R.id.run_away).setVisibility(
 				away.isRunAway() ? View.VISIBLE : View.GONE);
+		Button adjustAway = menuView.findViewById(R.id.adjust_away);
+		adjustAway.setVisibility(away.isAdjustAway() ? View.VISIBLE : View.GONE);
+		adjustAway.setText(away.isAdjustChanged()
+				? R.string.adjust_changed
+				: R.string.adjust);
 		CharSequence chip = away.awayChip();
 		Button chipAway = menuView.findViewById(R.id.chip_away);
 		chipAway.setText(chip);

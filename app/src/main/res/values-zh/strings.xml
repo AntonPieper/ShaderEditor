@@ -861,6 +861,8 @@
 	<string name="step_position">第 %1$d 个，共 %2$d 个</string>
 	<string name="step_state_open">已展开</string>
 	<string name="step_state_closed">已收起</string>
+	<string name="adjust">Adjust</string>
+	<string name="adjust_changed">Adjust · changed</string>
 	<string name="controls_reset_all">Reset all</string>
 	<string name="controls_undo_reset">Undo reset</string>
 	<string name="controls_reset">Reset %1$s</string>
@@ -868,4 +870,5 @@
 	<string name="controls_hue">Colour</string>
 	<string name="controls_strength">Strength</string>
 	<string name="controls_brightness">Brightness</string>
+	<string name="controls_kept">%1$s stays like this on this phone.</string>
 </resources>
