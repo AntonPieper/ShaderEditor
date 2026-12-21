@@ -11,6 +11,7 @@ import androidx.annotation.Nullable;
 import org.junit.Test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.Semaphore;
@@ -274,8 +275,10 @@ public class SoundPlayerTest {
 		speaker.step();
 		speaker.step();
 		speaker.assertNoClick();
+		// What the loudspeaker plays of before is heard as sample 0, as
+		// the picture's time is 0 again.
 		speaker.played = 8 * BLOCK;
-		assertEquals(6 * BLOCK, player.heard(0));
+		assertEquals(0, player.heard(0));
 		speaker.played = 8 * BLOCK + 5;
 		assertEquals(5, player.heard(0));
 	}
@@ -404,12 +407,79 @@ public class SoundPlayerTest {
 		player.end();
 	}
 
-	// A frame of a second, as at fps=1, moves the time a pass sees a second
-	// even though only a few blocks were made beyond what it saw.
+	// Unheard, frames of 60 a second with these pairs in every block made,
+	// from a restart or the start, until the sample heard is at least
+	// until. Returns it.
+	private long frames(@NonNull float[] pairs, long until) {
+		long sample = 0;
+		long made = 0;
+		while (sample < until) {
+			while (made < sample + 4 * BLOCK) {
+				long first = player.next();
+				player.put(first, pairs);
+				made = first + BLOCK;
+			}
+			sample = player.heard(1 / 60.0);
+		}
+		return sample;
+	}
+
+	// A restart that nobody heard or read, and a pass that reads the sound
+	// later, when its time is far from 0: the pass sees the sound.
 	@Test
+	public void aPassThatReadsAfterAnUnheardRestartSeesTheSound() {
+		player.restart();
+		player.heard(1);
+		player.setRead(true);
+		var loud = new float[2 * BLOCK];
+		for (int i = 0; i < loud.length; ++i) {
+			loud[i] = (i / 2 % 64 < 32) ? .25f : -.25f;
+		}
+		frames(loud, RATE + 10 * BLOCK);
+		var left = new float[2048];
+		player.samples(left, new float[2048]);
+		float most = 0f;
+		for (float sample : left) {
+			most = Math.max(most, Math.abs(sample));
+		}
+		assertTrue("loudest " + most, most > .1f);
+		player.end();
+	}
+
+	// What the guard took in before a restart is gone: silence after one
+	// is silence, not the end of a filter's memory.
+	@Test
+	public void aRestartForgetsWhatTheGuardHeardBefore() {
+		player.setRead(true);
+		var steady = new float[2 * BLOCK];
+		Arrays.fill(steady, .5f);
+		frames(steady, 2 * RATE);
+		player.restart();
+		// Of the 2048 samples a pass sees, the first after the restart.
+		frames(new float[2 * BLOCK], 600);
+		var left = new float[2048];
+		player.samples(left, new float[2048]);
+		assertArrayEquals(new float[2048], left, 1e-4f);
+		player.end();
+	}
+
+	// A frame of a second, as at fps=1: the next frame finds its second
+	// written and is a second later. The timeout only turns a writer that
+	// stops short into a failure; nothing waits for a time.
+	@Test(timeout = 20000)
 	public void unheardAFrameOfASecondIsASecond() {
-		assertEquals(RATE + 1024.0, SoundPlayer.due(1024, 1024 + 4 * BLOCK,
-				RATE, RATE / 2.0), 0);
+		player.setRead(true);
+		// Three blocks: the first is taken, so the picture's time began.
+		for (int i = 0; i < 3; ++i) {
+			make();
+		}
+		player.heard(1);
+		// The block after the second was taken, so the second was written.
+		while (make() < 2L * RATE + 2 * BLOCK) {
+			continue;
+		}
+		assertEquals(2 * RATE, player.heard(1));
+		player.end();
 	}
 
 	@Test
