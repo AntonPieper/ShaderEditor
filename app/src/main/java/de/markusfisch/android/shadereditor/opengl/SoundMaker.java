@@ -245,7 +245,7 @@ final class SoundMaker {
 		current = next;
 		next = null;
 		release(before);
-		builtins = new ActiveBuiltins(device, current.passes(), sources);
+		builtins = new ActiveBuiltins(device, current, sources);
 		current.applyTuning();
 		readsTouch = current.changes().contains(Change.TOUCH);
 		tell(sources.withWarnings(built));

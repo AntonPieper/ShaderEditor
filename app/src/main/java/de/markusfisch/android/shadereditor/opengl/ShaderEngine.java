@@ -1100,7 +1100,7 @@ public final class ShaderEngine {
 			return;
 		}
 		sources.setCameraBinding(build.getCameraBinding());
-		activeBuiltins = new ActiveBuiltins(device, build.passes(), sources);
+		activeBuiltins = new ActiveBuiltins(device, build, sources);
 		wasStands = stands;
 		wasSourcesPaused = paused;
 		sources.rest(stands, paused);

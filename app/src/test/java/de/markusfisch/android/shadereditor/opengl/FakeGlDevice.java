@@ -38,6 +38,10 @@ class FakeGlDevice extends GlDevice {
 			"//[^\n]*|/\\*.*?\\*/", Pattern.DOTALL);
 
 	final List<Draw> draws = new ArrayList<>();
+	// What each sampler made samples with, and the sampler last bound to
+	// each unit, by what it samples with.
+	private final Map<Integer, Sampling> samplings = new HashMap<>();
+	final Map<Integer, Sampling> unitSamplings = new HashMap<>();
 	// Calls by name, in order, for tests that count them.
 	final List<String> calls = new ArrayList<>();
 	final Map<Integer, GlProgram> programs = new HashMap<>();
@@ -266,7 +270,9 @@ class FakeGlDevice extends GlDevice {
 	}
 
 	// Each upload of half floats: the texture and its numbers.
-	record Halves(int texture, int width, int height, short[] values) {
+	// drawn: how many draws came before.
+	record Halves(int texture, int width, int height, short[] values,
+			int drawn) {
 	}
 
 	final List<Halves> halves = new ArrayList<>();
@@ -277,7 +283,8 @@ class FakeGlDevice extends GlDevice {
 			int height, int type, @NonNull Buffer data) {
 		var values = new short[data.remaining()];
 		((java.nio.ShortBuffer) data).duplicate().get(values);
-		halves.add(new Halves(texture.getId(), width, height, values));
+		halves.add(new Halves(texture.getId(), width, height, values,
+				draws.size()));
 		return null;
 	}
 
@@ -333,11 +340,16 @@ class FakeGlDevice extends GlDevice {
 
 	@Override
 	int createSampler(@NonNull Sampling sampling) {
-		return name("createSampler");
+		int sampler = name("createSampler");
+		samplings.put(sampler, sampling);
+		return sampler;
 	}
 
 	@Override
 	void bindSampler(int unit, int sampler) {
+		if (sampler != 0) {
+			unitSamplings.put(unit, samplings.get(sampler));
+		}
 	}
 
 	@Override

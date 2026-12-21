@@ -23,6 +23,7 @@ import java.util.concurrent.Semaphore;
 
 import de.markusfisch.android.shadereditor.hardware.MicInputListener;
 import de.markusfisch.android.shadereditor.project.HostDirective.Filter;
+import de.markusfisch.android.shadereditor.project.HostDirective.Wrap;
 import de.markusfisch.android.shadereditor.project.RenderPlan.Sampling;
 
 // A shader that reads the microphone: samples in, numbers out.
@@ -155,8 +156,9 @@ public class SoundInputTest {
 		// 1000 samples of 0, 1, 2, ... in blocks; the last block ends at 1023.
 		mic.give(0, 1024);
 		engine.draw(0);
-		assertEquals(1, device.halves.size());
-		var upload = device.halves.get(0);
+		// After the silence the build made.
+		assertEquals(2, device.halves.size());
+		var upload = device.halves.get(1);
 		assertEquals(2048, upload.width());
 		assertEquals(1, upload.height());
 		assertEquals(2048 * 4, upload.values().length);
@@ -172,8 +174,8 @@ public class SoundInputTest {
 		// The next frame, another block: the same row, moved.
 		mic.give(1024, 256);
 		engine.draw(0.1f);
-		assertEquals(2, device.halves.size());
-		assertEquals(1280 / 32768f, half(device.halves.get(1).values()[2047 * 4]),
+		assertEquals(3, device.halves.size());
+		assertEquals(1280 / 32768f, half(device.halves.get(2).values()[2047 * 4]),
 				1280 / 32768f / 1024f);
 		mic.blocks.add(new short[MicInputListener.BLOCK]);
 	}
@@ -189,7 +191,7 @@ public class SoundInputTest {
 		engine.draw(0);
 		engine.draw(0.1f);
 		engine.draw(0.2f);
-		assertEquals(1, device.halves.size());
+		assertEquals(2, device.halves.size());
 		mic.blocks.add(new short[MicInputListener.BLOCK]);
 	}
 
@@ -210,7 +212,7 @@ public class SoundInputTest {
 		mic.reading.acquire();
 		mic.give(0, 256);
 		two.draw(0);
-		assertEquals(1, device.halves.size());
+		assertEquals(2, device.halves.size());
 		int main = two.unit("main.frag", "samples");
 		int other = two.unit("other.frag", "heard");
 		assertEquals(two.draws("main.frag").get(0).units().get(main),
@@ -231,11 +233,77 @@ public class SoundInputTest {
 		assertTrue(device.halves.isEmpty());
 	}
 
+	// An initial shader that nothing reads is never drawn.
+	@Test
+	public void noMicrophoneIsOpenedForAShaderThatIsNeverDrawn() {
+		var mic = new Microphone();
+		var engine = new FakeEngine(new FakeGlDevice(), prepare(
+						"main.frag", lines(
+								"#pragma se target initial=\"seed.frag\"",
+								MAIN),
+						"seed.frag", shader("")),
+				HALF_FLOATS, List.of(), mic);
+		engine.resize(8, 4);
+		engine.draw(0);
+		assertNull(engine.builtins().microphone());
+		assertEquals(0, mic.opened);
+	}
+
 	@Test
 	public void aPassThatReadsItIsDrawnInEveryFrame() {
 		var mic = new Microphone();
 		var engine = engine(mic, new FakeGlDevice(), HALF_FLOATS, shader(""));
 		assertTrue(engine.runtime.changes().contains(Change.ALWAYS));
+		mic.blocks.add(new short[MicInputListener.BLOCK]);
+	}
+
+	// One texture, two settings: a sampler each on OpenGL ES 3.0, an
+	// error that names both lines on 2.0.
+	@Test
+	public void twoInputsOfOnePassReadTheMicrophoneEachWithItsOwnSettings()
+			throws Exception {
+		var both = lines(
+				"#pragma se input microphone wrap=clamp",
+				"uniform highp sampler2D samples;",
+				"#pragma se input microphone wrap=repeat",
+				"uniform highp sampler2D heard;", MAIN);
+		var mic = new Microphone();
+		var device = new FakeGlDevice();
+		var engine = engine(mic, device, HALF_FLOATS, both);
+		mic.reading.acquire();
+		mic.give(0, 256);
+		engine.draw(0);
+		assertEquals(Wrap.CLAMP, device.unitSamplings.get(
+				engine.unit("main.frag", "samples")).wrapS());
+		assertEquals(Wrap.REPEAT, device.unitSamplings.get(
+				engine.unit("main.frag", "heard")).wrapS());
+		mic.blocks.add(new short[MicInputListener.BLOCK]);
+		var es2 = engine(new Microphone(), new FakeGlDevice(),
+				TargetFormats.of(2, "GL_OES_texture_half_float"), both);
+		assertTrue(es2.runtime.hasFailed());
+		var error = es2.diagnostics.get(es2.diagnostics.size() - 1);
+		assertEquals(3, error.line());
+		assertTrue(error.message(), error.message().contains("samples (main.frag:1)"));
+	}
+
+	// An initial shader drawn on reset reads the samples of this frame.
+	@Test
+	public void anInitialShaderReadsTheSamplesOfItsFrame() throws Exception {
+		var mic = new Microphone();
+		var device = new FakeGlDevice();
+		var engine = new FakeEngine(device, prepare("main.frag", lines(
+						"#pragma se input \"main.frag\" frame=previous",
+						"uniform sampler2D self;",
+						"#pragma se target initial=\"seed.frag\"",
+						MAIN),
+				"seed.frag", shader("")), HALF_FLOATS, List.of(), mic);
+		engine.resize(8, 4);
+		mic.reading.acquire();
+		mic.give(0, 256);
+		engine.draw(0);
+		// The silence of the build, then this frame's samples.
+		assertEquals(2, device.halves.size());
+		assertEquals(0, device.halves.get(1).drawn());
 		mic.blocks.add(new short[MicInputListener.BLOCK]);
 	}
 
@@ -260,6 +328,20 @@ public class SoundInputTest {
 		assertTrue(errors.get(0).message(),
 				errors.get(0).message().contains("OES_texture_half_float"));
 		assertEquals(List.of(), PlanSupport.refusals(plan, HALF_FLOATS));
+	}
+
+	// The row is 2048 samples wide; a device whose textures are narrower
+	// refuses at the line of the input, before a frame draws.
+	@Test
+	public void aDeviceWithNarrowerTexturesRefusesOnTheLineOfTheInput() {
+		var device = new FakeGlDevice();
+		device.maxTextureSize = 1024;
+		var engine = engine(new Microphone(), device, HALF_FLOATS,
+				shader(""));
+		assertTrue(engine.runtime.hasFailed());
+		var error = engine.diagnostics.get(engine.diagnostics.size() - 1);
+		assertEquals(1, error.line());
+		assertTrue(error.message(), error.message().contains("1024"));
 	}
 
 	@Test
