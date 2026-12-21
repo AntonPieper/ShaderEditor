@@ -123,7 +123,12 @@ public final class CommunityShaders {
 	}
 
 	// An id is the author and the path of the file that runs, without its
-	// ending or, for a folder, without /main.frag.
+	// ending or, for a folder, without /main.frag, and without the folders
+	// of its author's README that it lies in: Wallpapers/Ink/main.frag is
+	// shadereditor/Ink (the site's FORMAT.md). So the file is the one whose
+	// path ends with that, at a folder's edge. Where there are several, the
+	// one with the fewest folders above it, and at the same depth the file
+	// itself before a folder's main.frag.
 	private static ProjectPath entry(ZipProjectFiles files, String id) {
 		ProjectParseResult<ProjectPath> parsed = ProjectPath.parse(
 				id.substring(id.indexOf('/') + 1) + ENDING);
@@ -132,18 +137,36 @@ public final class CommunityShaders {
 		}
 		String file = parsed.value().toString();
 		String stem = file.substring(0, file.length() - ENDING.length());
-		ProjectPath main = null;
+		ProjectPath best = null;
+		int bestCost = Integer.MAX_VALUE;
 		for (ProjectPath path : files.paths()) {
 			String name = path.toString();
+			int cost = -1;
 			// The site takes the ending in any case.
-			if (name.length() == file.length() && name.startsWith(stem) &&
-					name.toLowerCase(Locale.ROOT).endsWith(ENDING)) {
-				return path;
-			} else if (name.equals(stem + MAIN)) {
-				main = path;
+			int above = nameAt(name, stem.length() + ENDING.length());
+			if (above >= 0 && name.startsWith(stem, above) &&
+					name.regionMatches(true, above + stem.length(), ENDING,
+							0, ENDING.length())) {
+				cost = above * 2;
+			} else if ((above = nameAt(name, stem.length() + MAIN.length()))
+					>= 0 && name.startsWith(stem + MAIN, above)) {
+				cost = above * 2 + 1;
+			}
+			if (cost >= 0 && cost < bestCost) {
+				best = path;
+				bestCost = cost;
 			}
 		}
-		return main;
+		return best;
+	}
+
+	// Where the last length characters of name begin, when that is the
+	// start of a name or follows a /; else -1.
+	private static int nameAt(String name, int length) {
+		int from = name.length() - length;
+		return from == 0 || from > 0 && name.charAt(from - 1) == '/'
+				? from
+				: -1;
 	}
 
 	private static Site.Failure full(Throwable cause) {

@@ -361,6 +361,49 @@ public class CommunityOpeningTest {
 		assertEquals(List.of(), app.projects.sessions.recent());
 	}
 
+	// FORMAT.md of the site: an id has none of the folders of its author's
+	// README, Wallpapers/Ink/main.frag is shadereditor/Ink. The examples
+	// of the app are listed so, and a link or a tap on one opened nothing.
+	@Test
+	public void aShaderInAFolderOfItsAuthorsReadmeIsFoundByItsId()
+			throws Exception {
+		App app = app();
+		byte[] folder = new Zips()
+				.add("Wallpapers/Ink/ink.frag", MAIN)
+				.add("Wallpapers/Ink/main.frag", MAIN)
+				.add("lib/noise.glsl", "").end();
+		assertEquals(path("Wallpapers/Ink/main.frag"),
+				app.take(served("shadereditor/Ink", folder)).path());
+		byte[] single = new Zips().add("Wallpapers/Ink.frag", MAIN)
+				.add("Wallpapers/Inks/main.frag", MAIN).end();
+		assertEquals(path("Wallpapers/Ink.frag"),
+				app.take(served("shadereditor/Ink", single)).path());
+	}
+
+	@Test
+	public void theNearestFileOfTheNameIsTheOneThatRuns() throws Exception {
+		App app = app();
+		assertEquals(path("Ink/main.frag"), app.take(served("anna/Ink",
+				new Zips().add("Wallpapers/Ink/main.frag", MAIN)
+						.add("Ink/main.frag", MAIN).end())).path());
+		// The file itself before a folder's main.frag, as before.
+		assertEquals(path("Ink.frag"), app.take(served("anna/Ink",
+				new Zips().add("Ink/main.frag", MAIN)
+						.add("Ink.frag", MAIN).end())).path());
+	}
+
+	@Test
+	public void aNameThatOnlyEndsLikeTheIdIsNotThatShader() throws Exception {
+		App app = app();
+		for (String name : new String[]{"WallpapersInk/main.frag",
+				"Wallpapers/XInk.frag", "Wallpapers/ink/main.frag"}) {
+			assertEquals(name, Site.Failure.Why.UNUSABLE,
+					app.refuse(served("shadereditor/Ink",
+							one(name, MAIN))).why());
+		}
+		app.assertNothingKept();
+	}
+
 	@Test
 	public void moreThanAShaderNeedsIsTooLarge() throws Exception {
 		ByteArrayOutputStream large = new ByteArrayOutputStream();
