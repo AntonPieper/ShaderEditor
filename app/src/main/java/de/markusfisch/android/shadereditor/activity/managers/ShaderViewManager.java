@@ -295,6 +295,11 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		apply();
 	}
 
+	/** Whether a picture is on screen: the run mode shows it, and runs. */
+	public boolean showsPicture() {
+		return visible && picture;
+	}
+
 	private void showPicture(boolean picture) {
 		if (this.picture != picture) {
 			this.picture = picture;

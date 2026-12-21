@@ -1,11 +1,17 @@
 package de.markusfisch.android.shadereditor.widget;
 
+import android.annotation.SuppressLint;
+import android.annotation.TargetApi;
 import android.app.Activity;
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.hardware.display.DisplayManager;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.Display;
 import android.view.View;
+import android.view.WindowManager;
 
 import androidx.activity.ComponentActivity;
 import androidx.activity.result.ActivityResultLauncher;
@@ -149,6 +155,50 @@ final class ContextEngineHost implements EngineHost {
 	@Override
 	public LifecycleOwner cameraOwner() {
 		return context instanceof LifecycleOwner owner ? owner : null;
+	}
+
+	@Override
+	public int screenTurn() {
+		var windowManager = (WindowManager) context.getSystemService(
+				Context.WINDOW_SERVICE);
+		return windowManager != null
+				? windowManager.getDefaultDisplay().getRotation()
+				: 0;
+	}
+
+	@Override
+	public float refreshRate() {
+		float refreshRate = 0f;
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+			Display display = getDisplay(context);
+			if (display != null && display.getMode() != null) {
+				refreshRate = display.getMode().getRefreshRate();
+			}
+		} else {
+			var windowManager = (WindowManager) context.getSystemService(
+					Context.WINDOW_SERVICE);
+			if (windowManager != null) {
+				refreshRate = windowManager.getDefaultDisplay()
+						.getRefreshRate();
+			}
+		}
+		return refreshRate > 0f ? refreshRate : EngineHost.super.refreshRate();
+	}
+
+	@SuppressLint("UseRequiresApi")
+	@TargetApi(Build.VERSION_CODES.R)
+	private static Display getDisplay(Context context) {
+		try {
+			return context.getDisplay();
+		} catch (UnsupportedOperationException e) {
+			// Thrown when the context is not associated with a display.
+		}
+		DisplayManager displayManager = context.getSystemService(
+				DisplayManager.class);
+		if (displayManager == null) {
+			return null;
+		}
+		return displayManager.getDisplay(Display.DEFAULT_DISPLAY);
 	}
 
 	private boolean isGranted(@NonNull String permission) {

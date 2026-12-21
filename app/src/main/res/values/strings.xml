@@ -46,7 +46,6 @@
 	<string name="save_battery">Save battery</string>
 	<string name="save_battery_summary">Stop on low battery or Battery Saver</string>
 	<string name="sort_by_last_modification">Sort by last modification</string>
-	<string name="sensor_delay">Sensor delay</string>
 	<string name="no_shader_selected">No shader selected</string>
 	<string name="file_in_folder">%1$s · %2$s</string>
 	<string name="shader">Shader</string>
@@ -111,10 +110,6 @@
 	<string name="jetbrains_mono">JetBrains Mono</string>
 	<string name="roboto_mono">Roboto Mono</string>
 	<string name="source_code_pro">Source Code Pro</string>
-	<string name="fastest">Fastest</string>
-	<string name="game">Game</string>
-	<string name="normal">Normal</string>
-	<string name="ui">UI</string>
 	<string name="small">Small</string>
 	<string name="medium">Medium</string>
 	<string name="big">Big</string>
@@ -156,7 +151,7 @@
 	<string name="positions_of_touches">Positions of touches in pixels</string>
 	<string name="linear_acceleration_vector">Linear acceleration in m/s^2</string>
 	<string name="gravity_vector">Gravity vector in m/s^2</string>
-	<string name="gyroscope">Rate of rotation in rad/s around the device\'s x, y, and z axis integrated over time</string>
+	<string name="gyroscope">The vector (1, 1, 1), turned the way the device has turned since the shader started</string>
 	<string name="last_notification_time">Time since the last notification. Is NaN if no notifications have happened yet.</string>
 	<string name="device_orientation">Azimuth (-π to π), pitch (-π to π) and roll (-π/2 to π/2) of the device</string>
 	<string name="device_inclination">Geomagnetic inclination angle of the device in radians</string>
@@ -337,12 +332,28 @@
 	<!-- A part of the drawer's path, its place in the path: "Examples, 2 of 3" -->
 	<string name="nav_path_part">%1$s, %2$d of %3$d</string>
 	<string name="nav_read_only">Read-only</string>
-	<string name="nav_built_in">Built in</string>
-	<string name="nav_examples_count">%d examples</string>
-	<string name="nav_examples_opening">Opening the examples…</string>
-	<string name="nav_examples_failed">The examples cannot be opened: their session cannot be kept</string>
-	<string name="nav_order_changed">Last changed first</string>
+	<string name="nav_examples_failed">Explore cannot be opened: its session cannot be kept</string>
+	<string name="nav_explore">Explore</string>
+	<string name="nav_search_hint">Search</string>
+	<string name="nav_example">Example</string>
+	<string name="nav_explore_all">All</string>
+	<string name="nav_explore_wallpaper">Any of them can be your live wallpaper.</string>
+	<string name="nav_order_changed">Last changed</string>
 	<string name="nav_order_name">By name</string>
+	<string name="nav_pictures">Pictures</string>
+	<string name="nav_list">List</string>
+	<string name="nav_recent">Recent</string>
+	<string name="nav_all_link">All %d</string>
+	<string name="nav_all_link_spoken">%s shaders</string>
+	<string name="nav_all_shaders">All shaders</string>
+	<string name="nav_this_week">This week</string>
+	<string name="nav_last_week">Last week</string>
+	<string name="nav_undated">No date</string>
+	<string name="nav_today">Today</string>
+	<string name="nav_in_folder">in %s</string>
+	<string name="nav_my_folders">My folders</string>
+	<string name="nav_in_no_folder">Not in a folder</string>
+	<string name="nav_my_shaders">My shaders</string>
 	<string name="unsaved_changes">unsaved changes</string>
 	<string name="nav_rename">Rename</string>
 	<string name="nav_move">Move…</string>
@@ -365,6 +376,16 @@
 	<string name="nav_cannot_open_file">This file cannot be opened</string>
 	<string name="nav_show_more">Show more</string>
 	<string name="nav_shown_of">%1$d of %2$d</string>
+	<plurals name="nav_holds_shaders">
+		<item quantity="one">%d shader</item>
+		<item quantity="other">%d shaders</item>
+	</plurals>
+	<plurals name="nav_holds_files">
+		<item quantity="one">%d file</item>
+		<item quantity="other">%d files</item>
+	</plurals>
+	<string name="nav_holds_nothing">Empty</string>
+	<string name="nav_main_shader">Main shader</string>
 	<string name="nav_runs">Runs %1$s</string>
 	<string name="nav_manifest_invalid">Not valid: %1$s</string>
 	<string name="nav_default_shader">Default shader</string>
@@ -377,8 +398,8 @@
 	<string name="nav_cannot_open_tap">%1$s cannot be opened here: the editor opens files up to 16 MB</string>
 	<string name="nav_kind_folder">folder</string>
 	<string name="nav_kind_shader">shader</string>
-	<string name="nav_kind_shader_not_run">shader, not run yet</string>
-	<string name="nav_kind_shader_failed">shader, failed to build</string>
+	<string name="nav_state_not_run">not run yet</string>
+	<string name="nav_state_failed">failed to build</string>
 	<string name="nav_kind_pass">shader pass</string>
 	<string name="nav_kind_image">image</string>
 	<string name="nav_kind_image_size">image, %1$d by %2$d</string>
@@ -404,15 +425,13 @@
 	<string name="nav_image_not_read">%1$s could not be read now; open it again to try once more</string>
 	<string name="nav_image_size" translatable="false">%1$s · %2$d × %3$d</string>
 	<string name="nav_reading">Reading this folder…</string>
-	<string name="nav_go_to_file">Go to file</string>
 	<string name="nav_search_close">Close search</string>
-	<string name="nav_search_in">In %1$s and its folders</string>
 	<string name="nav_search_folders">Folders</string>
 	<string name="nav_searching">Still searching…</string>
 	<string name="nav_search_stopped">Stopped searching</string>
 	<string name="search_none">Nothing here matches “%1$s”</string>
-	<string name="nav_search_none">No name or path here contains “%1$s”</string>
-	<string name="nav_search_all">Search all of %1$s</string>
+	<string name="nav_search_none">Nothing found for “%1$s”</string>
+	<string name="nav_search_what">Searches your shaders and Explore: names, folders, and words such as rain, touch or sound.</string>
 	<string name="nav_search_cut">Too many files: only the nearest were searched</string>
 	<plurals name="nav_search_unread">
 		<item quantity="one">%d folder could not be read</item>
@@ -423,7 +442,7 @@
 	<string name="nav_try_again">Try again</string>
 	<string name="nav_empty_folder">Nothing in this folder</string>
 	<string name="nav_library_empty">No shaders yet. A new shader is saved here, in ShaderEditor.</string>
-	<string name="no_file_open">No file open. Create a shader or pick an example.</string>
+	<string name="no_file_open">No file open. Create a shader or open one from Explore.</string>
 	<string name="nav_cannot_read">This folder cannot be read</string>
 	<string name="nav_cannot_be_opened">Cannot be opened</string>
 	<string name="nav_lost_folder">Shader Editor can no longer open this folder</string>
@@ -854,4 +873,19 @@
 	<string name="share_missing_message">Missing, or cannot be sent:\n\n%s</string>
 	<string name="share_anyway">Share anyway</string>
 	<string name="not_shared">Not shared: %s</string>
+	<string name="full_screen">Full screen</string>
+	<string name="full_screen_end">End full screen</string>
+	<string name="full_screen_back_ends">Back ends full screen</string>
+	<string name="full_screen_back_shows">Back shows it</string>
+	<string name="full_screen_failed">Full screen, %1$s</string>
+	<plurals name="full_screen_errors">
+		<item quantity="one">%d error</item>
+		<item quantity="other">%d errors</item>
+	</plurals>
+	<string name="app_icon">App icon</string>
+	<string name="app_icon_note">Some launchers take the icon off the home screen when it changes. It stays in the app list.</string>
+	<string name="icon_vector">Vector</string>
+	<string name="icon_call">Call</string>
+	<string name="icon_fold">Fold</string>
+	<string name="icon_classic">Classic</string>
 </resources>

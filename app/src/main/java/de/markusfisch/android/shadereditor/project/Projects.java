@@ -231,6 +231,21 @@ public final class Projects {
 		return lastShown(sessions, libraryLocator());
 	}
 
+	/**
+	 * Whether the code starts hidden: as it was left, and where nothing
+	 * was kept, only for somebody who never showed a file. Off the main
+	 * thread.
+	 */
+	public boolean codeHidden() {
+		Boolean kept = sessions.codeHidden();
+		return kept != null ? kept : lastShown() == null;
+	}
+
+	/** Keep whether the code is hidden, for the next start. */
+	public void keepCodeHidden(boolean hidden) {
+		QUEUE.execute(() -> sessions.setCodeHidden(hidden));
+	}
+
 	static Shown lastShown(ProjectSessions sessions, Locator library) {
 		String id = sessions.last();
 		Recent session = id != null ? sessions.recent(id) : null;
@@ -373,6 +388,12 @@ public final class Projects {
 	// step. False until the library was opened once in this process. On main.
 	public boolean isLibrary(String key) {
 		return key != null && key.equals(libraryId);
+	}
+
+	// Whether key is the session of the examples, which are assets of the
+	// app: what they hold never changes while it runs. On main.
+	public boolean isExamples(String key) {
+		return key != null && key.equals(examplesId);
 	}
 
 	// Null while isLibrary() is false for every key.

@@ -6,12 +6,15 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.project.ExamplesTest;
 import de.markusfisch.android.shadereditor.project.FileRole;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -19,8 +22,108 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 /** The sections a level of a folder lists, from what is known of it. */
 public class FolderListingTest {
 	private static final Level ROOT = Level.root("abcd1234");
-	private static final FolderListing.Words WORDS =
+	static final FolderListing.Words WORDS =
 			new FolderListing.Words() {
+				@Override
+				public String recent() {
+					return "Recent";
+				}
+
+				@Override
+				public String allLink(int count) {
+					return "All " + count;
+				}
+
+				@Override
+				public long now() {
+					return 0;
+				}
+
+				@Override
+				public java.util.TimeZone zone() {
+					return java.util.TimeZone.getTimeZone("UTC");
+				}
+
+				@Override
+				public java.util.Locale locale() {
+					return java.util.Locale.US;
+				}
+
+				@Override
+				public String today() {
+					return "Today";
+				}
+
+				@Override
+				public String thisWeek() {
+					return "This week";
+				}
+
+				@Override
+				public String lastWeek() {
+					return "Last week";
+				}
+
+				@Override
+				public String undated() {
+					return "No date";
+				}
+
+				@Override
+				public String in(String folder) {
+					return "in " + folder;
+				}
+
+				@Override
+				public String datePattern() {
+					return "MMM d";
+				}
+
+				@Override
+				public String myFolders() {
+					return "My folders";
+				}
+
+				@Override
+				public String inNoFolder() {
+					return "Not in a folder";
+				}
+
+				@Override
+				public String myShaders() {
+					return "My shaders";
+				}
+
+				@Override
+				public String folders() {
+					return "Folders";
+				}
+
+				@Override
+				public String shaders() {
+					return "Shaders";
+				}
+
+				@Override
+				public String holdsShaders(int count) {
+					return count + " shaders";
+				}
+
+				@Override
+				public String holdsFiles(int count) {
+					return count + " files";
+				}
+
+				@Override
+				public String holdsNothing() {
+					return "Empty";
+				}
+
+				@Override
+				public String mainShader() {
+					return "Main shader";
+				}
+
 				@Override
 				public String allFiles() {
 					return "All files";
@@ -77,13 +180,14 @@ public class FolderListingTest {
 				}
 			};
 
-	// Without a README and without Running: one section, no heading.
+	// Without a README: what it is, with how many there are.
 	@Test
 	public void aFolderAsItIs() {
 		List<Listing.Section> sections = list(entries("b.frag", "a.frag"),
 				"", List.of());
 		assertEquals(1, sections.size());
-		assertNull(sections.get(0).heading());
+		assertEquals("Shaders", sections.get(0).heading());
+		assertEquals(2, sections.get(0).count());
 		assertEquals(List.of("a.frag", "b.frag"), names(sections.get(0)));
 	}
 
@@ -98,10 +202,11 @@ public class FolderListingTest {
 		assertEquals("Start", sections.get(0).heading());
 		assertEquals(List.of("b.frag", "a.frag"), names(sections.get(0)));
 		assertEquals("The second", sections.get(0).rows().get(0).detail());
-		assertEquals("Other files", sections.get(1).heading());
-		assertEquals(List.of("c.frag", "README.md"), names(sections.get(1)));
+		assertEquals("Shaders", sections.get(1).heading());
+		assertEquals(List.of("c.frag"), names(sections.get(1)));
+		assertNull(sections.get(2).heading());
 		assertEquals("Orders this list",
-				sections.get(1).rows().get(1).detail());
+				sections.get(2).rows().get(0).detail());
 	}
 
 	// A README that links itself appears once, where it links itself.
@@ -187,14 +292,17 @@ public class FolderListingTest {
 								"main.frag", "shader-project.json")),
 						Map.of(), null, "Not valid: entry is missing",
 						"main.frag", List.of(), List.of(), "main.frag",
-						(key, name) -> null, true, Set.of(""), Set.of(), Set.of(), Set.of(), Set.of(), Set.of(), List.of(), List.of()),
+						(key, name) -> null, true, Set.of(""), Set.of(), Set.of(), Set.of(), Set.of(), Set.of(), List.of(), List.of(), null),
 				WORDS);
 		assertEquals("Default shader", sections.get(0).heading());
 		assertEquals("main.frag", sections.get(0).rows().get(0).name());
 		assertEquals("Tap to run it", sections.get(0).rows().get(0).detail());
-		assertEquals("All files", sections.get(1).heading());
+		// Under a heading, the rest has its own.
+		assertEquals("Shaders", sections.get(1).heading());
+		assertEquals(List.of("main.frag", "blur.frag"),
+				names(sections.get(1)));
 		assertEquals("Not valid: entry is missing",
-				sections.get(1).rows().get(2).detail());
+				sections.get(2).rows().get(0).detail());
 		// Once it was built here it has a picture, and stands in its
 		// place only: the folder as it is, without a heading.
 		assertNull(FolderListing.sections(
@@ -203,7 +311,7 @@ public class FolderListingTest {
 								"main.frag")),
 						Map.of("main.frag", new byte[]{1}), null, null,
 						"main.frag", List.of(), List.of(), "main.frag",
-						(key, name) -> null, true, Set.of(""), Set.of(), Set.of(), Set.of(), Set.of(), Set.of(), List.of(), List.of()),
+						(key, name) -> null, true, Set.of(""), Set.of(), Set.of(), Set.of(), Set.of(), Set.of(), List.of(), List.of(), null),
 				WORDS).get(0).heading());
 	}
 
@@ -290,6 +398,79 @@ public class FolderListingTest {
 				other.picture().spoken());
 	}
 
+	// The examples: the root lists the six subjects, then the shared
+	// files; a subject lists its examples first, in its README's order and
+	// with its lines, and the README under them.
+	@Test
+	public void theExamplesListBySubject() throws IOException {
+		File root = ExamplesTest.folder();
+		List<Listing.Section> top = list(entriesOf(root), text(
+				new File(root, "README.md")), List.of());
+		assertEquals(java.util.Arrays.asList(null, "Shared files", "Other files"),
+				headings(top));
+		assertEquals(List.of("Wallpapers", "Touch & tilt", "First steps",
+				"Patterns", "3D", "Simulations"), names(top.get(0)));
+		assertEquals("Shaders to leave on the home screen",
+				top.get(0).rows().get(0).detail());
+		assertEquals(List.of("lib", "textures"), names(top.get(1)));
+		assertEquals(List.of("README.md"), names(top.get(2)));
+		for (Row subject : top.get(0).rows()) {
+			File dir = new File(root, subject.name());
+			List<Listing.Section> sections = list(entriesOf(dir),
+					text(new File(dir, "README.md")), List.of());
+			assertEquals(subject.name(), java.util.Arrays.asList(null, "Other files"),
+					headings(sections));
+			assertEquals(List.of("README.md"), names(sections.get(1)));
+			List<String> examples = new ArrayList<>();
+			for (File example : dir.listFiles(File::isDirectory)) {
+				examples.add(example.getName());
+			}
+			assertEquals(new HashSet<>(examples),
+					new HashSet<>(names(sections.get(0))));
+			for (Row row : sections.get(0).rows()) {
+				assertEquals(Row.Kind.FOLDER, row.kind());
+				assertTrue(row.name(), row.detail() != null &&
+						!row.detail().startsWith("changed"));
+			}
+		}
+		// In the README's order, not by name.
+		File wallpapers = new File(root, "Wallpapers");
+		assertEquals(List.of("Horizon", "Ink", "Rain", "Night city",
+						"Contours", "Silk"),
+				names(list(entriesOf(wallpapers), text(new File(wallpapers,
+						"README.md")), List.of()).get(0)));
+	}
+
+	private static List<Reading.Entry> entriesOf(File dir) {
+		List<Reading.Entry> entries = new ArrayList<>();
+		for (File file : dir.listFiles()) {
+			entries.add(new Reading.Entry(file.getName(),
+					file.isDirectory(), 0));
+		}
+		return entries;
+	}
+
+	private static List<String> headings(List<Listing.Section> sections) {
+		List<String> headings = new ArrayList<>();
+		for (Listing.Section section : sections) {
+			headings.add(section.heading());
+		}
+		return headings;
+	}
+
+	private static List<String> names(Listing.Section section) {
+		List<String> names = new ArrayList<>();
+		for (Row row : section.rows()) {
+			names.add(row.name());
+		}
+		return names;
+	}
+
+	private static String text(File file) throws IOException {
+		return new String(java.nio.file.Files.readAllBytes(file.toPath()),
+				java.nio.charset.StandardCharsets.UTF_8);
+	}
+
 	private static List<Listing.Section> list(List<Reading.Entry> entries,
 			String readme, List<OpenProject.Used> used) {
 		Set<String> names = new HashSet<>();
@@ -298,7 +479,7 @@ public class FolderListingTest {
 		}
 		return FolderListing.sections(new FolderListing.Facts(ROOT,
 				Order.BY_NAME, Reading.started().listed(entries), Map.of(),
-				null, null, null, Readme.sections(readme, names), used, null, (key, name) -> null, true, Set.of(""), Set.of(), Set.of(), Set.of(), Set.of(), Set.of(), List.of(), List.of()), WORDS);
+				null, null, null, Readme.sections(readme, names), used, null, (key, name) -> null, true, Set.of(""), Set.of(), Set.of(), Set.of(), Set.of(), Set.of(), List.of(), List.of(), null), WORDS);
 	}
 
 	// Unsaved text whose file is gone, also with its folder, is listed
@@ -325,11 +506,10 @@ public class FolderListingTest {
 		assertEquals(Set.of(Row.Mark.UNSAVED, Row.Mark.CHANGED_OUTSIDE),
 				rows.get(0).marks());
 		assertEquals(Set.of(Row.Mark.UNSAVED), rows.get(1).marks());
-		List<Row> all = sections.get(1).rows();
-		assertEquals(List.of("lib", "main.frag"),
-				List.of(all.get(0).name(), all.get(1).name()));
+		assertEquals(List.of("lib"), names(sections.get(1)));
+		assertEquals(List.of("main.frag"), names(sections.get(2)));
 		assertEquals(Set.of(Row.Mark.UNSAVED, Row.Mark.CHANGED_OUTSIDE),
-				all.get(0).marks());
+				sections.get(1).rows().get(0).marks());
 		// Also where the root cannot be listed.
 		assertEquals("Not in this folder", FolderListing.sections(
 				facts(ROOT, Reading.started().failed("gone"), unsaved,
@@ -354,7 +534,7 @@ public class FolderListingTest {
 			Set<String> unsaved, Set<String> outside, Set<String> gone) {
 		return new FolderListing.Facts(level, Order.BY_NAME, reading,
 				Map.of(), null, null, null, List.of(), List.of(), null,
-				(key, name) -> null, true, Set.of(""), Set.of(), unsaved, outside, gone, Set.of(), List.of(), List.of());
+				(key, name) -> null, true, Set.of(""), Set.of(), unsaved, outside, gone, Set.of(), List.of(), List.of(), null);
 	}
 
 	private static List<Reading.Entry> entries(String... names) {
@@ -363,14 +543,6 @@ public class FolderListingTest {
 			entries.add(new Reading.Entry(name, false, 1));
 		}
 		return entries;
-	}
-
-	private static List<String> names(Listing.Section section) {
-		List<String> names = new ArrayList<>();
-		for (Row row : section.rows()) {
-			names.add(row.name());
-		}
-		return names;
 	}
 
 	private static ProjectPath path(String path) {
@@ -388,7 +560,7 @@ public class FolderListingTest {
 								"b.frag")), Map.of(), null, null, "main.frag",
 						Readme.sections("- [B](b.frag)", Set.of("b.frag")),
 						List.of(), null, (key, name) -> null, true,
-						Set.of(""), Set.of(), Set.of(), Set.of(), Set.of(), Set.of(), List.of(), List.of()), WORDS);
+						Set.of(""), Set.of(), Set.of(), Set.of(), Set.of(), Set.of(), List.of(), List.of(), null), WORDS);
 		assertEquals("Default shader", sections.get(0).heading());
 		assertEquals(List.of("main.frag"), names(sections.get(0)));
 		assertEquals("Other files", sections.get(1).heading());
@@ -405,7 +577,7 @@ public class FolderListingTest {
 								new Reading.Entry("passes", true))),
 						Map.of(), null, null, "passes/main.frag", List.of(),
 						List.of(), null, (key, name) -> null, true,
-						Set.of(""), Set.of(), Set.of(), Set.of(), Set.of(), Set.of(), List.of(), List.of()), WORDS);
+						Set.of(""), Set.of(), Set.of(), Set.of(), Set.of(), Set.of(), List.of(), List.of(), null), WORDS);
 		assertEquals("Default shader", sections.get(0).heading());
 		Row row = sections.get(0).rows().get(0);
 		assertEquals("passes/main.frag", row.key());

@@ -76,7 +76,10 @@ public final class HostCompletion {
 			"frame", "filter", "wrap", "min", "mag", "mipmap");
 	static final List<String> TARGET_OPTIONS = List.of(
 			"scale", "size", "format", "initial", "present", "fps", "steps");
-	private static final List<String> COMMANDS = List.of("input", "target");
+	static final List<String> CONTROL_OPTIONS = List.of(
+			"min", "max", "choices");
+	private static final List<String> COMMANDS = List.of("input", "target",
+			"control");
 	private static final String INITIAL = "initial=\"";
 	private static final String UP = "../";
 
@@ -407,9 +410,12 @@ public final class HostCompletion {
 			Tokens tokens) {
 		boolean input = tokens.command.equals("input");
 		List<String> keys = new ArrayList<>();
-		for (String key : input ? INPUT_OPTIONS : TARGET_OPTIONS) {
-			if (fits(key, input, tokens)) {
-				keys.add(key + (key.equals("initial") ? "=\"" : "="));
+		for (String key : input ? INPUT_OPTIONS
+				: tokens.command.equals("control") ? CONTROL_OPTIONS
+				: TARGET_OPTIONS) {
+			if (fits(key, tokens)) {
+				keys.add(key + (key.equals("initial") || key.equals("choices")
+						? "=\"" : "="));
 			}
 		}
 		return words(keys, at, line, column, tokens.spaced ? " " : "", "");
@@ -417,11 +423,16 @@ public final class HostCompletion {
 
 	// It is not there, nothing there excludes it, and it applies to what
 	// the input reads.
-	private static boolean fits(String key, boolean input, Tokens tokens) {
+	private static boolean fits(String key, Tokens tokens) {
 		if (tokens.has(key)) {
 			return false;
 		}
-		if (!input) {
+		if (tokens.command.equals("control")) {
+			return switch (key) {
+				case "choices" -> !tokens.has("min") && !tokens.has("max");
+				default -> !tokens.has("choices");
+			};
+		} else if (tokens.command.equals("target")) {
 			return switch (key) {
 				case "scale" -> !tokens.has("size");
 				case "size" -> !tokens.has("scale");
@@ -457,9 +468,11 @@ public final class HostCompletion {
 					drawn.toArray(new HostDirective.Format[0]));
 			default -> null;
 		};
-		boolean known = tokens.command.equals("input")
-				? HostDirective.INPUT_KEYS.contains(key)
-				: HostDirective.TARGET_KEYS.contains(key);
+		boolean known = (switch (tokens.command) {
+			case "input" -> HostDirective.INPUT_KEYS;
+			case "control" -> HostDirective.CONTROL_KEYS;
+			default -> HostDirective.TARGET_KEYS;
+		}).contains(key);
 		if (values == null || !known) {
 			return new Offer(List.of(), 0);
 		}
