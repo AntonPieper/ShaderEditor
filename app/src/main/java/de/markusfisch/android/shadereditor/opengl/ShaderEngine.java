@@ -622,6 +622,7 @@ public final class ShaderEngine {
 			wasStands = stands;
 			wasSourcesPaused = paused;
 			sources.rest(stands, paused);
+			sound.rest(stands, paused);
 		}
 		if (draw == Playback.Draw.STEP) {
 			takeStep();
@@ -1105,6 +1106,7 @@ public final class ShaderEngine {
 		wasStands = stands;
 		wasSourcesPaused = paused;
 		sources.rest(stands, paused);
+		sound.rest(stands, paused);
 		pace(build.changes(), build.running().fps());
 	}
 

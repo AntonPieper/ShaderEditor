@@ -25,6 +25,8 @@ final class EngineSound implements SoundTexture.Samples {
 	private boolean audible;
 	private boolean paused;
 	private boolean read;
+	private boolean stands;
+	private boolean sourcesPaused;
 
 	// told and silenced are run on any thread: when problems() has news,
 	// and when it is silent other than by setAudible().
@@ -50,6 +52,15 @@ final class EngineSound implements SoundTexture.Samples {
 		this.read = read;
 		if (maker != null) {
 			maker.setRead(read);
+		}
+	}
+
+	// When the picture's sources rest, so do the sound's.
+	synchronized void rest(boolean stands, boolean paused) {
+		this.stands = stands;
+		this.sourcesPaused = paused;
+		if (maker != null) {
+			maker.setRests(stands, paused);
 		}
 	}
 
@@ -82,6 +93,7 @@ final class EngineSound implements SoundTexture.Samples {
 			maker.player.setPlaying(!paused);
 			maker.setAudible(audible);
 			maker.setRead(read);
+			maker.setRests(stands, sourcesPaused);
 		}
 		maker.offer(new SoundMaker.Offer(new PlanShader(new Preparation(
 				sound.plan(), List.of(), List.of(), preparation.files()),

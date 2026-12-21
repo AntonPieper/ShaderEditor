@@ -420,6 +420,15 @@ public class SoundMakerTest {
 		assertEquals(0, host.opened.get());
 	}
 
+	// A wallpaper that stands still: what its sound reads rests with it.
+	@Test
+	public void theSoundsSensorsRestWhileThePictureStands() {
+		assertTrue(SoundMaker.restsSources(false, true, true));
+		assertTrue(SoundMaker.restsSources(true, false, true));
+		assertFalse(SoundMaker.restsSources(false, true, false));
+		assertTrue(SoundMaker.restsSources(false, false, false));
+	}
+
 	@Test
 	public void aBrokenEditLeavesTheOldSoundPlaying() {
 		show("uniform vec2 touch;");

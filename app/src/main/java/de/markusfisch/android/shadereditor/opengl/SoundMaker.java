@@ -55,6 +55,8 @@ final class SoundMaker {
 	private boolean fresh;
 	private boolean audible;
 	private boolean read;
+	private boolean stands;
+	private boolean sourcesPaused;
 	private boolean ready;
 	private volatile boolean readsTouch;
 	// The thread's own.
@@ -119,6 +121,13 @@ final class SoundMaker {
 	}
 
 	// Any thread. Whether the picture reads it, heard or not.
+	// As the picture's: its sources rest when the picture's do.
+	synchronized void setRests(boolean stands, boolean paused) {
+		this.stands = stands;
+		this.sourcesPaused = paused;
+		player.wake();
+	}
+
 	synchronized void setRead(boolean read) {
 		this.read = read;
 		player.setRead(read && ready);
@@ -325,9 +334,15 @@ final class SoundMaker {
 		return true;
 	}
 
-	// The sensors rest while it is neither heard nor read.
 	private synchronized void rest() {
-		sources.rest(!audible && !read, false);
+		sources.rest(restsSources(audible, read, stands), sourcesPaused);
+	}
+
+	// The sensors rest while it is neither heard nor read, and while the
+	// picture stands, as a wallpaper out of sight.
+	static boolean restsSources(boolean audible, boolean read,
+			boolean stands) {
+		return stands || !audible && !read;
 	}
 
 	private synchronized void setReady(boolean ready) {
