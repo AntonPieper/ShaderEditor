@@ -401,7 +401,7 @@ public class CommunityOpeningTest {
 					app.refuse(served("shadereditor/Ink",
 							one(name, MAIN))).why());
 		}
-		app.assertNothingKept();
+		assertEquals(List.of(), app.projects.sessions.recent());
 	}
 
 	@Test
