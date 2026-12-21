@@ -2,8 +2,6 @@ package de.markusfisch.android.shadereditor.editor;
 
 import java.util.Collections;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.syntax.Style;
@@ -14,10 +12,6 @@ import de.markusfisch.android.shadereditor.syntax.Syntax;
 // the next analysis reads on from, and what the syntax knows of it from that
 // reading. How much of a text is read is the syntax's to bound.
 public final class Analysis {
-	private static final Pattern UNIFORM_LINE = Pattern.compile(
-			"^([ \t]*uniform.+)$",
-			Pattern.MULTILINE);
-	private static final Pattern ENDIF = Pattern.compile("(#endif)\\b");
 	interface Cancel {
 		// Called before the text is read, on the thread that analyses.
 		boolean cancelled();
@@ -61,18 +55,6 @@ public final class Analysis {
 				: Collections.unmodifiableMap(names));
 	}
 
-	// The end of the last uniform line, before its line break, or -1. Add
-	// uniform inserts there.
-	public static int uniformLineEnd(CharSequence text) {
-		return lastEnd(UNIFORM_LINE.matcher(text), 0, -1);
-	}
-
-	// Behind the last #endif, or -1. Add uniform inserts there when there is no
-	// uniform line.
-	public static int endifEnd(CharSequence text) {
-		return lastEnd(ENDIF.matcher(text), 0, -1);
-	}
-
 	public int revision() {
 		return revision;
 	}
@@ -91,14 +73,5 @@ public final class Analysis {
 	// analysis before had while they stay the same.
 	public Map<String, Style> names() {
 		return names;
-	}
-
-	// Return offset plus the end of the last match of m, or end if there
-	// is none.
-	private static int lastEnd(Matcher m, int offset, int end) {
-		while (m.find()) {
-			end = offset + m.end();
-		}
-		return end;
 	}
 }

@@ -198,13 +198,6 @@ interface SourceEditor {
 	}
 
 	/**
-	 * Add statements by the rule files have (AddUniform), as project
-	 * mode does; an editor that always does need not be told.
-	 */
-	default void setAddsByFileRule(boolean byFileRule) {
-	}
-
-	/**
 	 * Make edit, a change of the text that is not the user's typing and
 	 * starts no run of its own: the one who makes it runs it.
 	 */

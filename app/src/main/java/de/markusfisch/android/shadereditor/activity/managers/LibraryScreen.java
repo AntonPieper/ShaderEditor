@@ -218,9 +218,7 @@ public final class LibraryScreen implements ShaderScreen {
 		this.activity = activity;
 		this.editorFragment = editorFragment;
 		this.uiManager = uiManager;
-		// A uniform goes where a file's rule puts it.
 		uiManager.setTitleIsFileName(true);
-		editorFragment.setAddsByFileRule(true);
 		// Resized for the keyboard whatever has the focus, also the tuning
 		// bar's value with the code set aside, so that the views keep clear of
 		// it themselves (SystemBarMetrics).

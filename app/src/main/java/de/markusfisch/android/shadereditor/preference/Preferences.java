@@ -38,14 +38,12 @@ public class Preferences {
 	public static final String EXPORT_TABS = "export_tabs";
 	public static final String SAVE_ON_RUN = "save_on_run";
 	public static final String DEFAULT_NEW_SHADER = "default_new_shader";
-	public static final String DISABLE_HIGHLIGHTING = "disable_highlighting";
 	public static final String AUTO_SAVE = "auto_save";
 	public static final String IMPORT_FROM_DIRECTORY = "import_from_directory";
 	public static final String EXPORT_TO_DIRECTORY = "export_to_directory";
 	public static final String IMPORT_DATABASE = "import_database";
 	public static final String EXPORT_DATABASE = "export_database";
 	public static final String SHOW_LINE_NUMBERS = "show_line_numbers";
-	public static final String NEW_EDITOR = "new_editor";
 	public static final String MOVE_DATABASE = "move_database";
 	public static final String SHOW_EXTRA_KEYS = "show_extra_keys";
 	public static final String AUTO_HIDE_EXTRA_KEYS = "auto_hide_extra_keys";
@@ -94,10 +92,8 @@ public class Preferences {
 	private volatile boolean powerConnected = false;
 	private long defaultNewShaderId = 0;
 	private long lastOpenedShaderId = 0;
-	private boolean disableHighlighting = false;
 	private boolean autoSave = true;
 	private boolean showLineNumbers = true;
-	private boolean newEditor = false;
 	private boolean showExtraKeys = true;
 	private boolean autoHideExtraKeys = true;
 	private boolean hideNativeSuggestions = true;
@@ -168,9 +164,6 @@ public class Preferences {
 		saveOnRun = preferences.getBoolean(
 				SAVE_ON_RUN,
 				saveOnRun);
-		disableHighlighting = preferences.getBoolean(
-				DISABLE_HIGHLIGHTING,
-				disableHighlighting);
 		autoSave = preferences.getBoolean(
 				AUTO_SAVE,
 				autoSave);
@@ -180,9 +173,6 @@ public class Preferences {
 		showLineNumbers = preferences.getBoolean(
 				SHOW_LINE_NUMBERS,
 				showLineNumbers);
-		newEditor = newEditor(
-				context.getResources().getBoolean(R.bool.project_mode),
-				preferences);
 		showExtraKeys = preferences.getBoolean(
 				SHOW_EXTRA_KEYS,
 				showExtraKeys);
@@ -459,30 +449,12 @@ public class Preferences {
 		powerConnected = isConnected;
 	}
 
-	public boolean disableHighlighting() {
-		return disableHighlighting;
-	}
-
 	public boolean autoSave() {
 		return autoSave;
 	}
 
 	public boolean showLineNumbers() {
 		return showLineNumbers;
-	}
-
-	public boolean useNewEditor() {
-		return newEditor;
-	}
-
-	/**
-	 * Return whether the new editor is used: always where the shaders
-	 * are files, which open in it only, whatever stored says; else as
-	 * the switch in Settings stored it.
-	 */
-	static boolean newEditor(boolean projectMode,
-			@NonNull SharedPreferences stored) {
-		return projectMode || stored.getBoolean(NEW_EDITOR, false);
 	}
 
 	/**

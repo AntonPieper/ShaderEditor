@@ -35,7 +35,8 @@ public final class GlslCompletion {
 	}
 
 	// Nothing inside a comment, the keys where there is no word before the
-	// cursor or no other word that starts with it, else every word.
+	// cursor or no other word that starts with it, else every word. From
+	// the whole text: what the tests hold atColumn to.
 	public static Completions atOffset(Tokens tokens, CharSequence text,
 			int cursor, Syntax.Names reading, List<String> extraWords) {
 		int index = tokenBefore(tokens, cursor);

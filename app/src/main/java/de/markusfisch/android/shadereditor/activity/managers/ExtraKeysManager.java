@@ -105,8 +105,8 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 	private static final List<String> KEYS = List.of(CompletionsAdapter.TAB,
 			"(", ")", ";", "/", "=", "*", "{", "}");
 
-	// Whether the row follows the rules of the new editor in project
-	// mode; the release build's row stays as it was.
+	// Whether the row follows the rules of project mode; the release
+	// build's row stays as it was.
 	private final boolean projectMode;
 	private final int hairline;
 	// How wide a key is, in pixels, once the strip has a width.
