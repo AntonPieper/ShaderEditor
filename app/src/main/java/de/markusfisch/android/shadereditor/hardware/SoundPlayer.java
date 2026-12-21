@@ -109,6 +109,9 @@ public final class SoundPlayer {
 	// Unheard, a restart that its first block has not begun yet: nothing
 	// is heard of the blocks before, which the picture saw already.
 	private boolean restarted;
+	// Where in the ring the sound since the last restart begins; before
+	// it the picture sees silence. Unknown until its first block.
+	private long begins;
 	@Nullable
 	private Thread writer;
 	@Nullable
@@ -160,6 +163,7 @@ public final class SoundPlayer {
 		heard = 0;
 		jumped = true;
 		restarted = speaker instanceof Picture;
+		begins = Long.MAX_VALUE;
 		changed();
 	}
 
@@ -231,9 +235,10 @@ public final class SoundPlayer {
 
 	// The picture's, after heard(): the samples up to the one heard now,
 	// the newest last. Returns a number that is the same for the same.
-	public long samples(@NonNull float[] left, @NonNull float[] right) {
-		ring.copy(shown, left, right);
-		return shown;
+	public synchronized long samples(@NonNull float[] left,
+			@NonNull float[] right) {
+		ring.copy(begins, shown, left, right);
+		return begins == Long.MAX_VALUE ? ~shown : shown;
 	}
 
 	private boolean hasRoom() {
@@ -324,6 +329,9 @@ public final class SoundPlayer {
 				}
 				follows = taken < next && (level == 0f || taken == due);
 				if (follows) {
+					if (begins == Long.MAX_VALUE && taken == 0) {
+						begins = ring.written();
+					}
 					if (restarted && taken == 0 &&
 							speaker instanceof Picture picture) {
 						// Only this thread appends: the ring goes on here.
