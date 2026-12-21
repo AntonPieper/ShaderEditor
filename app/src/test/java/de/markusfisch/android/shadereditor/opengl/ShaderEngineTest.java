@@ -192,6 +192,62 @@ public class ShaderEngineTest {
 		assertFalse(device.live.contains(drewBefore));
 	}
 
+	// A pass of two outputs, both read, goes on in each of them: the new
+	// texture of each is the stretch of its own old one, and it is drawn
+	// through a framebuffer of that texture alone, not through the one
+	// that has both attached, whose draw buffers would take the stretch
+	// into both.
+	@Test
+	public void aPassOfSeveralOutputsGoesOnInEachOfThem() {
+		engine.setGoesOnOverResize(true);
+		var head = "#version 300 es\nprecision highp float;\n";
+		engine.setPlan(prepare("main.frag", lines(head.trim(),
+				"#pragma se input \"two.frag\"",
+				"uniform sampler2D a;",
+				"#pragma se input \"two.frag\" output=b",
+				"uniform sampler2D b;",
+				"out vec4 fragColor;",
+				"void main() { fragColor = texture(a, vec2(0.0)) +",
+				"		texture(b, vec2(0.0)); }"),
+				"two.frag", lines(head.trim(),
+						"layout(location = 0) out vec4 a;",
+						"layout(location = 1) out vec4 b;",
+						"void main() { a = vec4(1.0); b = vec4(0.5); }")),
+				1f, "main.frag", null);
+		engine.drawFrame();
+		var main = lastReading("a");
+		int unitA = device.programs.get(main.program()).getTextureUnit("a");
+		int unitB = device.programs.get(main.program()).getTextureUnit("b");
+		int oldA = main.units().get(unitA);
+		int oldB = main.units().get(unitB);
+		assertNotEquals(oldA, oldB);
+		var copies = copies(() -> resize(16, 8));
+		var copyA = copy(copies, oldA);
+		var copyB = copy(copies, oldB);
+		assertNotEquals(copyA.target(), copyB.target());
+		// The next frame reads each of its own.
+		var next = lastReading("a");
+		assertEquals(copyA.target(), (int) next.units().get(unitA));
+		assertEquals(copyB.target(), (int) next.units().get(unitB));
+		// Nothing was stretched through a framebuffer with both attached.
+		for (var copy : copies) {
+			assertEquals(1, device.attachments.get(copy.framebuffer()).size());
+		}
+		assertFalse(device.live.contains(oldA));
+		assertFalse(device.live.contains(oldB));
+	}
+
+	// The last draw of the program that reads the sampler.
+	@NonNull
+	private FakeGlDevice.Draw lastReading(@NonNull String sampler) {
+		for (int i = device.draws.size() - 1; i >= 0; --i) {
+			if (reads(device.draws.get(i), sampler)) {
+				return device.draws.get(i);
+			}
+		}
+		throw new AssertionError(sampler);
+	}
+
 	@Test
 	public void theThirdTextureOfStepsGoesOnToo() {
 		engine.setGoesOnOverResize(true);
