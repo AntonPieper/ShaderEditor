@@ -263,11 +263,19 @@ public class PassOutputsTest {
 	public void aLocationIsANumberAsGlslWritesIt() {
 		String bad = "ink: the location must be a number, as in " +
 				"layout(location = 1)";
-		for (String text : new String[]{"INK", "1 + 1", "09", "0xg"}) {
+		for (String text : new String[]{"INK", "1 + 1", "0xg"}) {
 			assertEquals(text, List.of("flow.frag:4: " + bad), problems(
 					lines(HEAD, "layout(location = 0) out vec4 flow;",
 							"layout(location = " + text + ") out vec4 ink;",
 							BODY)));
+		}
+		// 09 looks like a number, and says why it is none to GLSL.
+		for (String text : new String[]{"09", "018", "0789u"}) {
+			assertEquals(text, List.of("flow.frag:4: ink: the location " +
+					text + " is octal, because of its leading 0, and octal " +
+					"has no 8 or 9"), problems(lines(HEAD,
+					"layout(location = 0) out vec4 flow;",
+					"layout(location = " + text + ") out vec4 ink;", BODY)));
 		}
 		// A number too large for an int is a number, and is said so.
 		String large = "ink: the location is too large, write a small " +

@@ -72,11 +72,14 @@ public final class PassOutputs {
 		}
 	}
 
-	// Whether text is a number as GLSL writes one, whatever its size;
-	// 09 is none, there is no 9 in octal.
+	// Whether text is a number as GLSL writes one, whatever its size.
 	private static boolean isNumber(String text) {
-		return NUMBER.matcher(text).matches() &&
-				!text.matches("0[0-9]*[89][0-9]*[uU]?");
+		return NUMBER.matcher(text).matches() && !isBadOctal(text);
+	}
+
+	// 09: a leading 0 makes it octal, which has no 8 or 9.
+	private static boolean isBadOctal(String text) {
+		return text.matches("0[0-9]*[89][0-9]*[uU]?");
 	}
 
 	// depths: how many conditional blocks surround each line.
@@ -98,6 +101,9 @@ public final class PassOutputs {
 				Integer number = number(token);
 				if (number != null) {
 					location = number;
+				} else if (isBadOctal(token)) {
+					fault = "the location " + token + " is octal, because " +
+							"of its leading 0, and octal has no 8 or 9";
 				} else if (isNumber(token)) {
 					fault = "the location is too large, write a small " +
 							"number as in layout(location = 1)";

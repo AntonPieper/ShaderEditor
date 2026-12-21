@@ -258,6 +258,20 @@ public final class PassesSheet {
 			return errors;
 		}
 
+		// Of a pass with several pictures, the one its row stands for: the one
+		// shown where this pass is shown, else the first, as the facts are
+		// taken. An index of row.outputs().
+		int chosen(@NonNull RunningPasses.Row row) {
+			int want = row.file().equals(shown) ? location : 0;
+			var outputs = row.outputs();
+			for (int k = 0; k < outputs.size(); ++k) {
+				if (outputs.get(k).location() == want) {
+					return k;
+				}
+			}
+			return 0;
+		}
+
 		// The row selected: the pass shown, else the output.
 		int selected() {
 			var rows = passes.rows();
@@ -1256,27 +1270,30 @@ public final class PassesSheet {
 		}
 		var rows = state.passes.rows();
 		for (int i = 0; i < rows.size() && i < list.getChildCount() &&
-				(built || state.pictures != seen.pictures); ++i) {
+				(built || moved || state.pictures != seen.pictures); ++i) {
 			var row = rows.get(i);
 			View view = list.getChildAt(i);
-			picture(view.findViewById(R.id.pass_picture), row, 0);
-			ViewGroup more = view.findViewById(R.id.pass_outputs);
+			// The row's own picture is the one chosen.
+			ImageView image = view.findViewById(R.id.pass_picture);
+			Bitmap chosen = picture(row, state.chosen(row));
+			if (chosen != null) {
+				image.setImageBitmap(chosen);
+			} else {
+				image.setImageResource(R.drawable.picture_empty_frame);
+			}
+			ChipGroup more = view.findViewById(R.id.pass_outputs);
 			for (int k = 0; k < more.getChildCount(); ++k) {
-				picture((ImageView) more.getChildAt(k), row, k + 1);
+				OutputChips.picture(more, k, picture(row, k));
 			}
 		}
 	}
 
-	// The picture of the k-th out variable of the row, or of its only one.
-	private void picture(@NonNull ImageView image,
-			@NonNull RunningPasses.Row row, int k) {
-		Bitmap picture = state.pictures.get(new PictureKey(row.file(),
+	// The picture of the k-th out variable of the row, or of its only one;
+	// null while there is none.
+	@Nullable
+	private Bitmap picture(@NonNull RunningPasses.Row row, int k) {
+		return state.pictures.get(new PictureKey(row.file(),
 				k < row.outputs().size() ? row.outputs().get(k).location() : 0));
-		if (picture != null) {
-			image.setImageBitmap(picture);
-		} else {
-			image.setImageResource(R.drawable.picture_empty_frame);
-		}
 	}
 
 	// Whether the rows are listed: more than one, or one that reads more
@@ -1333,12 +1350,6 @@ public final class PassesSheet {
 		var rail = PassRail.layout(first, reads, selected);
 		float dp = activity.getResources().getDisplayMetrics().density;
 		var inflater = LayoutInflater.from(activity);
-		// The ring of the picture shown, as the row shown is filled.
-		var marks = new ColorStateList(new int[][]{
-				{android.R.attr.state_selected}, {}},
-				new int[]{MaterialColors.getColor(list,
-						com.google.android.material.R.attr.colorOnSecondaryContainer),
-						Color.TRANSPARENT});
 		boolean badged = false;
 		boolean dashed = false;
 		for (int r = 0; r < rows.size(); ++r) {
@@ -1372,29 +1383,15 @@ public final class PassesSheet {
 						}
 					});
 			var file = row.file();
-			// A pass with several pictures shows the first at its left and
-			// the others in a line under its name, which a narrow row and
-			// a large font have room for; a tap on one shows that one.
-			ViewGroup more = view.findViewById(R.id.pass_outputs);
-			for (int k = 0; k < row.outputs().size(); ++k) {
-				var output = row.outputs().get(k);
-				ImageView image = k == 0
-						? view.findViewById(R.id.pass_picture)
-						: (ImageView) inflater.inflate(R.layout.pass_output,
-						more, false);
-				image.setContentDescription(output.name());
-				// Said by name to TalkBack, and as selected where shown.
-				image.setImportantForAccessibility(
-						View.IMPORTANT_FOR_ACCESSIBILITY_YES);
-				((ShapeableImageView) image).setStrokeWidth(2 * dp);
-				((ShapeableImageView) image).setStrokeColor(marks);
-				if (k > 0) {
-					more.addView(image);
-				}
-				if (row.drawn()) {
-					image.setOnClickListener(v -> show(file,
-							output.location(), true));
-				}
+			// A pass with several pictures says each by its name in a line of
+			// chips under its name, which a narrow row and a large font have
+			// room for; the one chosen is filled and its picture is at the
+			// row's left. A tap on one shows that one.
+			ChipGroup more = view.findViewById(R.id.pass_outputs);
+			if (row.outputs().size() > 1) {
+				OutputChips.fill(more, row.outputs(), row.drawn()
+						? output -> show(file, output.location(), true)
+						: null);
 			}
 			more.setVisibility(more.getChildCount() > 0 ? View.VISIBLE
 					: View.GONE);
@@ -1623,37 +1620,26 @@ public final class PassesSheet {
 							? Typeface.create("sans-serif-medium", Typeface.NORMAL)
 							: Typeface.DEFAULT);
 			if (r < state.passes.rows().size()) {
-				markOutput(view, state.passes.rows().get(r), r == selected);
+				markOutput(view, state.passes.rows().get(r));
 			}
 		}
 	}
 
-	// Of a pass with several pictures, the one shown carries the ring.
+	// Of a pass with several pictures, the chip of the one chosen is filled,
+	// as the row shown is.
 	private void markOutput(@NonNull View view,
-			@NonNull RunningPasses.Row row, boolean selected) {
-		ViewGroup more = view.findViewById(R.id.pass_outputs);
-		for (int k = 0; k < row.outputs().size(); ++k) {
-			View image = k == 0
-					? view.findViewById(R.id.pass_picture)
-					: more.getChildAt(k - 1);
-			image.setSelected(selected &&
-					row.outputs().get(k).location() == state.location);
-		}
+			@NonNull RunningPasses.Row row) {
+		OutputChips.choose(view.findViewById(R.id.pass_outputs),
+				state.chosen(row));
 	}
 
-	// The name of the out variable of row shown, null where it has no
+	// The name of the out variable of row chosen, null where it has no
 	// several pictures.
 	@Nullable
 	private String shownName(@NonNull RunningPasses.Row row) {
-		if (row.outputs().size() < 2) {
-			return null;
-		}
-		for (var output : row.outputs()) {
-			if (output.location() == state.location) {
-				return output.name();
-			}
-		}
-		return null;
+		return row.outputs().size() < 2
+				? null
+				: row.outputs().get(state.chosen(row)).name();
 	}
 
 	// Scroll the row that grew into view whole: beside the code in
@@ -1711,9 +1697,9 @@ public final class PassesSheet {
 					more = words.runs(row.steps());
 				}
 			}
-			// Of a pass with several pictures, the selected row says which
-			// is shown, by its name.
-			if (problem == null && r == state.selected()) {
+			// Of a pass with several pictures, the line says which the facts
+			// are of, by its name.
+			if (problem == null) {
 				String name = shownName(row);
 				if (name != null) {
 					more = more != null ? name + " \u00b7 " + more : name;
