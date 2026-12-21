@@ -86,11 +86,8 @@ public final class Projects {
 
 	public Projects(Context context) {
 		this.context = context.getApplicationContext();
-		sessions = new ProjectSessions(sessionsDir(context));
-	}
-
-	public static File sessionsDir(Context context) {
-		return new File(context.getNoBackupFilesDir(), "projects");
+		sessions = new ProjectSessions(
+				new File(context.getNoBackupFilesDir(), "projects"));
 	}
 
 	// Use them off the main thread.
@@ -403,7 +400,7 @@ public final class Projects {
 	}
 
 	public Library library() {
-		return new Library(UserFilesProvider.getLibraryDir(context),
+		return new Library(UserFilesProvider.getUserFilesDir(context),
 				context.getFilesDir());
 	}
 
