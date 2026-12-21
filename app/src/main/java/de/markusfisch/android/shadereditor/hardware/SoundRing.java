@@ -55,10 +55,11 @@ public final class SoundRing {
 
 	// Any thread. The pairs before the place end, the newest last; 0 where
 	// there are none yet. The ring has to be longer than a copy takes.
-	void copy(long end, @NonNull float[] left, @NonNull float[] right) {
+	void copy(long begin, long end, @NonNull float[] left,
+			@NonNull float[] right) {
 		for (int i = 0, n = left.length; i < n; ++i) {
 			long at = end - n + i;
-			int pair = at < 0 ? 0 : ring.get((int) (at % size));
+			int pair = at < Math.max(begin, 0) ? 0 : ring.get((int) (at % size));
 			left[i] = (short) pair / 32768f;
 			right[i] = (pair >> 16) / 32768f;
 		}
