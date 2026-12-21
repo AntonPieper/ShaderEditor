@@ -43,6 +43,8 @@ final class BuiltinSensorUniforms {
 	@Nullable
 	private RotationVectorListener rotationVectorListener;
 	@Nullable
+	private RotationVectorListener headingListener;
+	@Nullable
 	private float[] gravityValues;
 	@Nullable
 	private float[] linearValues;
@@ -87,6 +89,15 @@ final class BuiltinSensorUniforms {
 		hasInclination = device.hasUniform(
 				program,
 				ShaderRenderer.UNIFORM_INCLINATION);
+
+		if (usesRotation()) {
+			if (headingListener == null) {
+				headingListener = new RotationVectorListener(context, true);
+			}
+			if (!headingListener.register()) {
+				headingListener = null;
+			}
+		}
 
 		if (needsGravitySource()) {
 			if (gravityListener == null) {
@@ -161,7 +172,9 @@ final class BuiltinSensorUniforms {
 		}
 
 		if (hasRotationVector ||
-				(magneticFieldListener == null && usesRotationUniforms())) {
+				(usesRotation() &&
+						headingListener == null &&
+						magneticFieldListener == null)) {
 			if (rotationVectorListener == null) {
 				rotationVectorListener = new RotationVectorListener(context);
 			}
@@ -257,14 +270,28 @@ final class BuiltinSensorUniforms {
 		if (rotationVectorListener != null) {
 			rotationVectorListener.unregister();
 		}
+
+		if (headingListener != null) {
+			headingListener.unregister();
+		}
 	}
 
 	private boolean needsGravitySource() {
-		return hasGravity || usesRotationUniforms();
+		return hasGravity || needsCompass();
 	}
 
 	private boolean needsMagneticSource() {
-		return hasMagnetic || usesRotationUniforms();
+		return hasMagnetic || needsCompass();
+	}
+
+	private boolean needsCompass() {
+		return hasInclinationMatrix ||
+				hasInclination ||
+				(usesRotation() && headingListener == null);
+	}
+
+	private boolean usesRotation() {
+		return hasRotationMatrix || hasOrientation;
 	}
 
 	private boolean usesRotationUniforms() {
@@ -275,21 +302,33 @@ final class BuiltinSensorUniforms {
 	}
 
 	private void bindRotationUniforms(@NonNull ProgramBindings bindings) {
+		boolean haveRotation = false;
+		if (headingListener != null) {
+			SensorManager.getRotationMatrixFromVector(
+					rotationMatrix,
+					headingListener.quaternion);
+			haveRotation = true;
+		}
+
 		boolean haveInclination = false;
 		if (gravityValues != null &&
 				magneticFieldListener != null &&
-				SensorManager.getRotationMatrix(
-						rotationMatrix,
-						inclinationMatrix,
-						gravityValues,
-						magneticFieldListener.filtered)) {
-			haveInclination = true;
-		} else if (rotationVectorListener != null) {
+				(!haveRotation || hasInclinationMatrix || hasInclination)) {
+			haveInclination = SensorManager.getRotationMatrix(
+					haveRotation ? null : rotationMatrix,
+					inclinationMatrix,
+					gravityValues,
+					magneticFieldListener.filtered);
+			haveRotation |= haveInclination;
+		}
+
+		if (!haveRotation) {
+			if (!usesRotation() || rotationVectorListener == null) {
+				return;
+			}
 			SensorManager.getRotationMatrixFromVector(
 					rotationMatrix,
-					rotationVectorListener.values);
-		} else {
-			return;
+					rotationVectorListener.quaternion);
 		}
 
 		if (deviceRotation != Surface.ROTATION_0) {
