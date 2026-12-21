@@ -57,6 +57,7 @@
 			android:orientation="horizontal">
 
 			<de.markusfisch.android.shadereditor.widget.FlowLayout
+				android:id="@+id/navigation_choices"
 				android:layout_width="0dp"
 				android:layout_height="wrap_content"
 				android:layout_weight="1">
@@ -84,12 +85,32 @@
 					app:iconGravity="end" />
 			</de.markusfisch.android.shadereditor.widget.FlowLayout>
 
+			<!-- Where nothing can be made, as in Explore, the field stands
+				in the buttons' place and opens the same search -->
+			<TextView
+				android:id="@+id/navigation_search_hint"
+				android:layout_width="0dp"
+				android:layout_height="wrap_content"
+				android:layout_marginEnd="4dp"
+				android:layout_weight="1"
+				android:background="@drawable/navigation_search_field"
+				android:drawablePadding="12dp"
+				android:gravity="center_vertical"
+				android:minHeight="@dimen/se_tap_target"
+				android:paddingHorizontal="12dp"
+				android:text="@string/nav_search_hint"
+				android:textAppearance="?attr/textAppearanceBodyLarge"
+				android:textColor="?attr/colorOnSurfaceVariant"
+				android:visibility="gone"
+				app:drawableStartCompat="@drawable/ic_search"
+				app:drawableTint="?attr/colorOnSurface" />
+
 			<ImageButton
 				android:id="@+id/navigation_search"
 				android:layout_width="@dimen/se_tap_target"
 				android:layout_height="@dimen/se_tap_target"
 				android:background="?attr/selectableItemBackgroundBorderless"
-				android:contentDescription="@string/nav_go_to_file"
+				android:contentDescription="@string/nav_search_hint"
 				android:src="@drawable/ic_search"
 				app:tint="?attr/colorOnSurface" />
 
@@ -120,7 +141,7 @@
 				android:layout_height="@dimen/se_tap_target"
 				android:background="?attr/selectableItemBackgroundBorderless"
 				android:contentDescription="@string/nav_search_close"
-				android:src="@drawable/ic_arrow_back"
+				android:src="@drawable/ic_close"
 				app:tint="?attr/colorOnSurface" />
 
 			<EditText
@@ -131,7 +152,7 @@
 				android:layout_marginEnd="4dp"
 				android:layout_weight="1"
 				android:background="@drawable/navigation_search_field"
-				android:hint="@string/nav_go_to_file"
+				android:hint="@string/nav_search_hint"
 				android:imeOptions="actionGo|flagNoExtractUi"
 				android:importantForAutofill="no"
 				android:inputType="text|textNoSuggestions|textVisiblePassword"

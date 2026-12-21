@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.navigation;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
@@ -9,6 +10,7 @@ import java.util.Map;
 import java.util.Set;
 
 import de.markusfisch.android.shadereditor.project.FileKind;
+import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 
 /**
@@ -41,6 +43,15 @@ public record Reading(Phase phase, List<Entry> entries, String reason,
 		/** An entry of which the listing told no time. */
 		public Entry(String name, boolean folder) {
 			this(name, folder, 0, 0);
+		}
+
+		/** As {@link Row#group()} of its row. */
+		Row.Group group() {
+			return folder
+					? Row.Group.FOLDER
+					: size <= Face.LARGEST && Naming.namesShader(name)
+					? Row.Group.SHADER
+					: Row.Group.FILE;
 		}
 
 		/** An entry of which the listing told no size. */
@@ -181,6 +192,24 @@ public record Reading(Phase phase, List<Entry> entries, String reason,
 			rows.add(more(more, shownOf, shown, visible.size()));
 		}
 		return rows;
+	}
+
+	/**
+	 * How many entries of each group the folder has without those named
+	 * taken, shown or not.
+	 */
+	Map<Row.Group, Integer> counts(Set<String> taken) {
+		Map<Row.Group, Integer> counts = new EnumMap<>(Row.Group.class);
+		for (Row.Group group : Row.Group.values()) {
+			counts.put(group, 0);
+		}
+		for (Entry entry : visible()) {
+			if (!taken.contains(entry.name)) {
+				Row.Group group = entry.group();
+				counts.put(group, counts.get(group) + 1);
+			}
+		}
+		return counts;
 	}
 
 	// The row that offers the rest of size rows; see rows.

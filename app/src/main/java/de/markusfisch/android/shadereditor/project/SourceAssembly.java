@@ -14,13 +14,15 @@ public final class SourceAssembly {
 	}
 
 	// One assembled line as the scan of its own file saw it. boundary:
-	// an include lies between it and the line before.
+	// an include lies between it and the line before; guarded: its file
+	// is wrapped in its own include guard.
 	record Line(
 			String raw,
 			String code,
 			SourceLocation at,
 			boolean boundary,
-			PreprocessorScan.Directive directive) {
+			PreprocessorScan.Directive directive,
+			boolean guarded) {
 		// Otherwise code is raw without a trailing // comment.
 		boolean blockComment() {
 			return !raw.startsWith(code);
@@ -93,7 +95,8 @@ public final class SourceAssembly {
 		return source;
 	}
 
-	private record LoadedFile(List<String> lines, PreprocessorScan scan) {
+	private record LoadedFile(List<String> lines, PreprocessorScan scan,
+			boolean guarded) {
 	}
 
 	private static final class Assembler {
@@ -139,7 +142,8 @@ public final class SourceAssembly {
 					directive = directives.get(next++);
 				}
 				Line line = new Line(source.lines.get(i),
-						source.scan.code().get(i), here, boundary, directive);
+						source.scan.code().get(i), here, boundary, directive,
+						source.guarded);
 				if (directive != null &&
 						directive.kind() == PreprocessorScan.Kind.INCLUDE) {
 					if (line.blockComment()) {
@@ -258,9 +262,33 @@ public final class SourceAssembly {
 									"guard: #ifndef NAME, #define NAME, #endif");
 				}
 			}
-			LoadedFile source = new LoadedFile(lines, scan);
+			LoadedFile source = new LoadedFile(lines, scan,
+					guarded(scan.directives()));
 			loaded.put(file, source);
 			return source;
+		}
+
+		// #ifndef NAME, #define NAME, and the #endif that closes the first
+		// is the last directive: all of the file is inside one block.
+		private static boolean guarded(
+				List<PreprocessorScan.Directive> directives) {
+			int n = directives.size();
+			if (n < 3 || directives.get(0).kind() !=
+					PreprocessorScan.Kind.IFNDEF ||
+					!directives.get(1).name().equals("define") ||
+					directives.get(n - 1).kind() !=
+							PreprocessorScan.Kind.ENDIF ||
+					!directives.get(1).argument().split("\\s+")[0].equals(
+							directives.get(0).argument())) {
+				return false;
+			}
+			for (int i = 0; i < n; ++i) {
+				if ((directives.get(i).depth() == 0) != (i == 0 ||
+						i == n - 1)) {
+					return false;
+				}
+			}
+			return true;
 		}
 
 		private LoadedFile unreadable(

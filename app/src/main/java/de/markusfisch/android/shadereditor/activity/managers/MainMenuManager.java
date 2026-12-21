@@ -47,6 +47,11 @@ public class MainMenuManager {
 
 		void onDeleteShader();
 
+		/** Whether a picture runs behind the code, to take alone. */
+		boolean canFullScreen();
+
+		void onFullScreen();
+
 		void onShareShader();
 
 		void onUpdateWallpaper();
@@ -126,11 +131,17 @@ public class MainMenuManager {
 		setClickListener(R.id.save_shader, shaderActions::onSaveShader);
 		setClickListener(R.id.duplicate_shader, shaderActions::onDuplicateShader);
 		setClickListener(R.id.delete_shader, shaderActions::onDeleteShader);
+		setClickListener(R.id.full_screen, shaderActions::onFullScreen);
 		setClickListener(R.id.share_shader, shaderActions::onShareShader);
 		setClickListener(R.id.update_wallpaper, shaderActions::onUpdateWallpaper);
 		setClickListener(R.id.run_this_file, shaderActions::onRunThisFile);
 		setClickListener(R.id.add_uniform, navigationActions::onAddUniform);
 		setClickListener(R.id.load_sample, navigationActions::onLoadSample);
+		if (activity.getResources().getBoolean(R.bool.project_mode)) {
+			// Releases still show the old screen of examples.
+			((Button) view.findViewById(R.id.load_sample))
+					.setText(R.string.nav_explore);
+		}
 		setClickListener(R.id.settings, navigationActions::onShowSettings);
 		setClickListener(R.id.faq, navigationActions::onShowFaq);
 
@@ -186,6 +197,8 @@ public class MainMenuManager {
 		offer(menuView, R.id.save_shader, OpenItem.Action.SAVE);
 		offer(menuView, R.id.duplicate_shader, OpenItem.Action.SAVE_COPY);
 		offer(menuView, R.id.delete_shader, OpenItem.Action.DELETE);
+		menuView.findViewById(R.id.full_screen).setVisibility(
+				shaderActions.canFullScreen() ? View.VISIBLE : View.GONE);
 		offer(menuView, R.id.share_shader, OpenItem.Action.SHARE);
 		offer(menuView, R.id.update_wallpaper, OpenItem.Action.WALLPAPER);
 		if (!activity.getPackageManager().hasSystemFeature(

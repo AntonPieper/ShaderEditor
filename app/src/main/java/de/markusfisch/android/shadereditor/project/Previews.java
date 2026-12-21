@@ -10,7 +10,10 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * The preview pictures of the shaders of one project: one PNG a path,
@@ -47,14 +50,32 @@ public final class Previews implements PictureStore.Follower {
 	private final File folder;
 	// What has not followed a rename or deletion yet, or null.
 	private final Following following;
+	// The names of its files where they were asked for once, or null.
+	private final Set<String> names;
 
 	Previews(File folder) {
 		this(folder, null);
 	}
 
 	Previews(File folder, Following following) {
+		this(folder, following, null);
+	}
+
+	private Previews(File folder, Following following, Set<String> names) {
 		this.folder = folder;
 		this.following = following;
+		this.names = names;
+	}
+
+	/**
+	 * These pictures to look for many: which there are is asked of storage
+	 * once, now, and not for each that there is none of.
+	 */
+	public Previews listed() {
+		String[] there = folder.list();
+		return new Previews(folder, following, there != null
+				? new HashSet<>(Arrays.asList(there))
+				: Set.of());
 	}
 
 	/**
@@ -100,7 +121,9 @@ public final class Previews implements PictureStore.Follower {
 			path = following.stored(path);
 		}
 		File file = path != null ? file(path) : null;
-		if (file == null || !file.isFile()) {
+		if (file == null || (names != null
+				? !names.contains(file.getName())
+				: !file.isFile())) {
 			return null;
 		}
 		try (DataInputStream in = new DataInputStream(

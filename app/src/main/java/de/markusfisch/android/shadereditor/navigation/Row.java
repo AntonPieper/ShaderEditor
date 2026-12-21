@@ -1,17 +1,29 @@
 package de.markusfisch.android.shadereditor.navigation;
 
+import java.util.List;
 import java.util.Set;
+
+import de.markusfisch.android.shadereditor.project.Naming;
 
 /**
  * One entry of a level as its source lists it: a key the source knows
  * it by, what it is, its picture, its name and an optional second
  * line, when it was last changed in milliseconds since the epoch (0
  * when not known), the level a folder leads into, its marks and what
- * its menu offers.
+ * its menu offers. A search says by placeAt that its detail names the
+ * folder the file is in, which starts there (0 for any other detail): the
+ * folder nearest to the file gives way last.
  */
 public record Row(String key, Kind kind, Picture picture, String name,
 		String detail, long changed, Level enters, Set<Mark> marks,
-		Set<Action> actions) {
+		Set<Action> actions, int placeAt) {
+	public Row(String key, Kind kind, Picture picture, String name,
+			String detail, long changed, Level enters, Set<Mark> marks,
+			Set<Action> actions) {
+		this(key, kind, picture, name, detail, changed, enters, marks,
+				actions, 0);
+	}
+
 	/** What a row stands for, which decides what a tap does. */
 	public enum Kind {
 		/** Leads into another level. */
@@ -26,6 +38,24 @@ public record Row(String key, Kind kind, Picture picture, String name,
 		OTHER,
 		/** Shows more rows of the level. */
 		MORE
+	}
+
+	/** What a level lists together, in this order. */
+	public enum Group {
+		FOLDER,
+		/** A file named as a shader is, whether it ran or not. */
+		SHADER,
+		/** Whatever is neither. */
+		FILE
+	}
+
+	public Group group() {
+		return kind == Kind.FOLDER
+				? Group.FOLDER
+				: kind == Kind.SHADER ||
+						kind == Kind.TEXT && Naming.namesShader(name)
+				? Group.SHADER
+				: Group.FILE;
 	}
 
 	/** Marks at the end of a row, in the order they are shown. */
@@ -56,18 +86,35 @@ public record Row(String key, Kind kind, Picture picture, String name,
 	}
 
 	/**
+	 * What a folder shows of what it holds: whether it stands as a tile
+	 * among tiles, whether it was read, whether it is one shader, the
+	 * first of shown, with its parts, and the files whose pictures are
+	 * shown.
+	 */
+	public record Inside(boolean tile, boolean known, boolean one,
+			List<Row> shown) {
+	}
+
+	/**
 	 * What stands at the start of a row, as {@link Face} decides it: a
 	 * picture edge to edge; the file itself, an image read small while
 	 * its row is shown and framed on a mat, with its icon until then;
 	 * an empty frame where a shader's picture will be; or an icon
 	 * without a tile. dim says that the row cannot be opened, and
-	 * spoken what the row is, for TalkBack.
+	 * spoken what the row is, for TalkBack. under is what a tile says
+	 * under its name, or null, and inside what the folder it is of holds,
+	 * or null where that is not shown.
 	 */
 	public record Picture(Icon icon, byte[] png, int resource, boolean own,
-			boolean frame, boolean dim, Spoken spoken) {
+			boolean frame, boolean dim, Spoken spoken, String under,
+			Inside inside) {
+		public Picture(Icon icon, byte[] png, int resource, boolean own,
+				boolean frame, boolean dim, Spoken spoken) {
+			this(icon, png, resource, own, frame, dim, spoken, null, null);
+		}
+
 		/** Icons for rows without a picture, without a tile. */
 		public enum Icon {
-			EXAMPLES,
 			FOLDER,
 			/** A folder the system's picker finds. */
 			ELSEWHERE,
@@ -106,7 +153,14 @@ public record Row(String key, Kind kind, Picture picture, String name,
 
 		/** The same, dimmed. */
 		public Picture dimmed() {
-			return new Picture(icon, png, resource, own, frame, true, spoken);
+			return new Picture(icon, png, resource, own, frame, true, spoken,
+					under, inside);
+		}
+
+		/** The same, with what stands under a tile's name. */
+		public Picture with(String under, Inside inside) {
+			return new Picture(icon, png, resource, own, frame, dim, spoken,
+					under, inside);
 		}
 
 		public static Picture of(Icon icon) {

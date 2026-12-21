@@ -49,7 +49,7 @@ public class ShaderToyImportTest {
 	public void feedbackHasTheShapeOfTheInkExample() {
 		RenderPlan ink = Preparation.prepare(
 				new DirectoryProjectFiles(ExamplesTest.folder()),
-				ProjectPath.parse("Ink/main.frag").value(),
+				ProjectPath.parse("Wallpapers/Ink/main.frag").value(),
 				ProjectLimits.DEFAULT, BuiltinNames.ALL).plan();
 		RenderPlan trail = prepare(ShaderToyProject.ofJson(
 				Fixtures.text("trail.json"))).plan();

@@ -43,7 +43,7 @@ This document captures how the app is structured today so you can change it conf
 
 ### 4.1 Application start
 - `ShaderEditorApp` (`app/src/main/java/de/markusfisch/android/shadereditor/app/ShaderEditorApp.java:1`) is the `Application`. It initializes the singleton `Preferences`, prewarms `Database`, keeps a process-wide `UndoRedo.EditHistory`, turns on StrictMode in debug builds, and registers `BatteryLevelReceiver` (API ≥ 24) to drive low-power behavior.
-- Splash flow: `SplashActivity` immediately launches `MainActivity` so the app initializes before the UI is drawn (`activity/SplashActivity.java:1`).
+- Splash flow: `StartActivity` immediately launches `MainActivity` so the app initializes before the UI is drawn (`activity/StartActivity.java:1`).
 
 ### 4.2 Main screen plumbing
 - `MainActivity` (`activity/MainActivity.java:1`) hosts everything. It instantiates:
@@ -79,6 +79,7 @@ This document captures how the app is structured today so you can change it conf
 ### 4.5 Wallpaper & services
 - `ShaderWallpaperService` (`service/ShaderWallpaperService.java:1`) hosts a `GLSurfaceView` inside a live wallpaper engine. It listens for preference changes (`Preferences.WALLPAPER_SHADER`, `SAVE_BATTERY`), enforces low-power render modes when the receiver marks the battery low, and reuses `ShaderView`/`ShaderEngine`.
 - `NotificationService` (`service/NotificationService.java:1`) is a notification listener. Its static getters feed `SystemSources.Notifications`, which provides the uniforms `notificationCount` and `lastNotificationTime`. It prompts the user to enable the listener when needed.
+- App icons: every icon is an `<activity-alias>` of `StartActivity` in the manifest with `ICON_NAME` meta-data, exactly one enabled; `AppIcons` lists them and `choose` enables the new entry before it disables the others, so the app is never without one. `.activity.SplashActivity` is the default alias and keeps its name for old home screens. A new icon is an alias, its layers (`mipmap-anydpi-v26/ic_launcher_<id>.xml`, `mipmap-*/ic_launcher_<id>.*`) and its `icon_<id>` name in every language; `AppIconsTest` checks the manifest. Released aliases stay.
 - `BatteryLevelReceiver` (`receiver/BatteryLevelReceiver.java:1`) toggles low-power mode and power-connected flags and updates wallpaper render modes.
 
 ---
@@ -125,7 +126,7 @@ This document captures how the app is structured today so you can change it conf
   - Update delay/debounce for shader recompiles.
   - Editor styling (font, tab width, ligatures, extra keys, line numbers).
   - Auto-save, save-on-run, default shader template ID, default wallpaper shader, "show extra keys".
-  - Sensor delay, hide native IME suggestions.
+  - Hide native IME suggestions.
   - Import/export directory preferences (only used for labeling).
 - `PreferencesFragment` (`fragment/PreferencesFragment.java:1`) renders `res/xml/preferences.xml`, requests runtime permissions for file I/O, and wires preference click listeners for import/export, database backup, etc. It also updates preference summaries (shader pickers via `ShaderListPreference`/`ShaderListPreferenceDialogFragment`) and triggers `BatteryLevelReceiver` when save-battery changes.
 - Many runtime checks reference `ShaderEditorApp.preferences`. Always read/update through this singleton to keep UI/resume logic consistent.
@@ -133,7 +134,7 @@ This document captures how the app is structured today so you can change it conf
 ---
 
 ## 8. Sensors, camera, audio, and permissions
-- Sensors (accelerometer, gyroscope, gravity, rotation vector, magnetic field, light, linear acceleration, pressure, proximity) share a base `AbstractListener` (`hardware/AbstractListener.java:1`). `ShaderEngine` starts and stops them (through `UniformSources`) based on the uniforms the running shader uses. Sensor delays honor the preference set in settings.
+- Sensors (accelerometer, gyroscope, gravity, rotation vector, magnetic field, light, linear acceleration, pressure, proximity) share a base `AbstractListener` (`hardware/AbstractListener.java:1`). `ShaderEngine` starts and stops them (through `UniformSources`) based on the uniforms the running shader uses. Motion sensors are asked for 200 readings a second (`SensorRegistry.MOTION`); the compass and the bare accelerometer for 50 (`STEADY`), because their filter counts readings; light, pressure and proximity for Android's normal rate.
 - Camera textures use `CameraX` (`hardware/CameraListener.java:1`) with `ProcessCameraProvider` and `SurfaceTexture`. Both front/back cameras are exposed, along with orientation matrices and addent vectors (`cameraAddent`, `cameraOrientation`). The wallpaper engine acts as the `LifecycleOwner` when rendering live wallpapers.
 - Microphone input (`hardware/MicInputListener.java:1`) samples amplitudes via `AudioRecord`. RECORD_AUDIO permission must already be granted (no custom request flow here).
 - Notifications require the Notification Listener permission; `NotificationService.requirePermissions()` prompts with a dialog.

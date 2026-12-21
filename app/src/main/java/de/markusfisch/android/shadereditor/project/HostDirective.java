@@ -16,6 +16,8 @@ import java.util.regex.Pattern;
  * @param command null when it could not be read
  * @param input   the input options when the line could be read, also when
  *                diagnostics report a problem with them
+ * @param control the control line when it could be read, also when
+ *                diagnostics report a problem with it
  * @param target  null unless valid
  * @param path    the file the line names as a source or initial, also when
  *                other parts are invalid; null when it names none or the
@@ -24,10 +26,11 @@ import java.util.regex.Pattern;
 public record HostDirective(
 		Command command,
 		Input input,
+		ControlLine control,
 		Target target,
 		ProjectPath path,
 		List<ProjectDiagnostic> diagnostics) {
-	public enum Command {INPUT, TARGET}
+	public enum Command {INPUT, TARGET, CONTROL}
 	public enum Frame {CURRENT, PREVIOUS}
 	public enum Filter {NEAREST, LINEAR}
 	public enum Mipmap {NONE, NEAREST, LINEAR}
@@ -101,21 +104,37 @@ public record HostDirective(
 			Integer steps) {
 	}
 
+	/**
+	 * What a control line says of itself; a null part was not written
+	 * (SPEC 3.3). choices are trimmed and apart; name has 1 to
+	 * {@link Control#MAX_NAME} characters.
+	 */
+	public record ControlLine(
+			ProjectPath file,
+			int line,
+			String name,
+			Double min,
+			Double max,
+			List<String> choices) {
+	}
+
 	// The option keys of each command; HostCompletion offers them.
 	static final List<String> INPUT_KEYS = List.of(
 			"frame", "filter", "min", "mag", "mipmap", "wrap", "output");
 	static final List<String> TARGET_KEYS = List.of(
 			"scale", "size", "format", "initial", "present", "fps", "steps");
+	static final List<String> CONTROL_KEYS = List.of(
+			"min", "max", "choices");
 	static final int MAX_FPS = 240;
 	/** Most runs of one pass in a frame, and of all passes of a build. */
 	public static final int MAX_STEPS = 64;
 	public static final int MAX_RUNS = 256;
 	private static final Pattern MISSPELLED = Pattern.compile(
-			"se(\\.|::|_)(input|target)\\b.*", Pattern.DOTALL);
+			"se(\\.|::|_)(input|target|control)\\b.*", Pattern.DOTALL);
 	// se input or se target behind other text, such as a comment, which
 	// starts none in a pragma: the compiler would ignore the line.
 	private static final Pattern MISPLACED = Pattern.compile(
-			"\\bse(\\s+|\\.|::|_)(input|target)\\b");
+			"\\bse(\\s+|\\.|::|_)(input|target|control)\\b");
 	private static final Pattern DECIMAL = Pattern.compile(
 			"[0-9]+(\\.[0-9]*)?|\\.[0-9]+");
 	private static final Pattern WHOLE = Pattern.compile("[0-9]+");
@@ -165,8 +184,8 @@ public record HostDirective(
 	public static HostDirective parse(String text, SourceLocation at) {
 		Reader reader = new Reader(at);
 		Command command = reader.parse(text);
-		return new HostDirective(command, reader.input, reader.target,
-				reader.named, reader.diagnostics);
+		return new HostDirective(command, reader.input, reader.control,
+				reader.target, reader.named, reader.diagnostics);
 	}
 
 	private static ProjectDiagnostic error(SourceLocation at, String message) {
@@ -178,6 +197,7 @@ public record HostDirective(
 		private final SourceLocation at;
 		private final List<ProjectDiagnostic> diagnostics = new ArrayList<>();
 		private Input input;
+		private ControlLine control;
 		private Target target;
 		private ProjectPath named;
 
@@ -190,22 +210,25 @@ public record HostDirective(
 			if (tokens == null) {
 				return null;
 			} else if (tokens.size() < 2) {
-				error("#pragma se needs a command, write " +
-						"#pragma se input or #pragma se target");
+				error("#pragma se needs a command, write #pragma se " +
+						"input, target or control");
 				return null;
 			}
 			Command command = switch (tokens.get(1)) {
 				case "input" -> Command.INPUT;
 				case "target" -> Command.TARGET;
+				case "control" -> Command.CONTROL;
 				default -> null;
 			};
 			if (command == Command.INPUT) {
 				input(tokens);
 			} else if (command == Command.TARGET) {
 				target(tokens);
+			} else if (command == Command.CONTROL) {
+				control(tokens);
 			} else {
-				error("Unknown command se " + tokens.get(1) +
-						", only #pragma se input and #pragma se target exist");
+				error("Unknown command se " + tokens.get(1) + ", only " +
+						"#pragma se input, target and control exist");
 			}
 			return command;
 		}
@@ -324,6 +347,100 @@ public record HostDirective(
 			}
 		}
 
+		// #pragma se control ["Name"] [min=n max=n | choices="A, B"]
+		private void control(List<String> tokens) {
+			int errors = diagnostics.size();
+			String name = null;
+			int first = 2;
+			if (tokens.size() > 2 && tokens.get(2).startsWith("\"")) {
+				name = quoted(tokens.get(2), "name", true);
+				++first;
+			}
+			Map<String, String> options = options(tokens, first,
+					CONTROL_KEYS, "control");
+			Double min = number(options, "min");
+			Double max = number(options, "max");
+			List<String> choices = choices(options.get("choices"));
+			if (diagnostics.size() == errors) {
+				control = new ControlLine(at.file(), at.line(), name, min,
+						max, choices);
+			}
+		}
+
+		// The text between the quotes of token, or null after an error;
+		// a name has 1 to MAX_NAME characters, some that show.
+		private String quoted(String token, String what, boolean name) {
+			String text = token.length() >= 2 && token.endsWith("\"") &&
+					token.indexOf('"', 1) == token.length() - 1
+					? token.substring(1, token.length() - 1)
+					: null;
+			if (text == null) {
+				error("Invalid " + what + " " + token + ", write it in " +
+						"double quotes such as \"Drops\"");
+			} else if (name && (text.isBlank() || text.codePointCount(0,
+					text.length()) > Control.MAX_NAME || hasControl(text))) {
+				error("The " + what + " " + token + " must have 1 to " +
+						Control.MAX_NAME + " characters, and some that " +
+						"show");
+				return null;
+			}
+			return text;
+		}
+
+		private static boolean hasControl(String text) {
+			for (int i = 0; i < text.length(); ++i) {
+				if (Character.isISOControl(text.charAt(i))) {
+					return true;
+				}
+			}
+			return false;
+		}
+
+		private Double number(Map<String, String> options, String key) {
+			String value = options.get(key);
+			Double number = value == null ? null
+					: ControlDeclaration.number(value);
+			if (value != null && (number == null ||
+					value.indexOf('f') > -1 || value.indexOf('F') > -1)) {
+				error("Invalid " + key + "=" + value + ", write a number " +
+						"such as " + key + "=" + (key.equals("min")
+						? "0" : "1"));
+				return null;
+			}
+			return number;
+		}
+
+		private List<String> choices(String value) {
+			if (value == null) {
+				return null;
+			}
+			String text = quoted(value, "choices", false);
+			if (text == null) {
+				return null;
+			}
+			List<String> choices = new ArrayList<>();
+			for (String choice : text.split(",", -1)) {
+				choice = choice.strip();
+				if (choice.isEmpty() || choice.codePointCount(0,
+						choice.length()) > Control.MAX_NAME) {
+					error("Each choice has 1 to " + Control.MAX_NAME +
+							" characters, write choices=\"Street, Neon\"");
+					return null;
+				} else if (choices.contains(choice)) {
+					error("The choice " + choice + " is there twice, a " +
+							"choice is kept by its word");
+					return null;
+				}
+				choices.add(choice);
+			}
+			if (choices.size() < 2) {
+				error("choices= needs at least two, write " +
+						"choices=\"Street, Neon\"");
+				return null;
+			}
+			return choices;
+		}
+
 		// The initial path, also when other options are invalid.
 		private ProjectPath initial(List<String> tokens) {
 			for (int i = 2; i < tokens.size(); ++i) {
@@ -429,8 +546,9 @@ public record HostDirective(
 				String token = tokens.get(i);
 				int equals = token.indexOf('=');
 				if (token.startsWith("\"")) {
-					error("The path must come right after " +
-							"#pragma se input, before any option");
+					error("The " + (command.equals("control") ? "name" :
+							"path") + " must come right after " +
+							"#pragma se " + command + ", before any option");
 				} else if (equals < 1) {
 					error("Unexpected '" + token + "' in #pragma se " +
 							command + ", write options as key=value");
