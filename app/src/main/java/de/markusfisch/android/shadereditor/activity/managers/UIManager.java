@@ -60,6 +60,9 @@ public class UIManager implements PassesSheet.Line {
 		void toggle();
 
 		void close();
+
+		/** The code came into sight or went: the ground follows it. */
+		void codeShown(boolean shown);
 	}
 
 	private final AppCompatActivity activity;
@@ -87,6 +90,10 @@ public class UIManager implements PassesSheet.Line {
 	private final Runnable showSubtitle = this::showSubtitle;
 	@Nullable
 	private Stepping stepping;
+	// What takes the name's place as the row's: a pass shown full size
+	// beside the title, the tuning bar.
+	private boolean passShown;
+	private boolean tuning;
 	// The small arrow after the second line: none, down or up.
 	private int arrowShown;
 
@@ -157,6 +164,9 @@ public class UIManager implements PassesSheet.Line {
 		// Code over a bright picture cannot be read, so the picture is
 		// dimmed at once when the code appears and only fades back.
 		editorFragment.setOnCodeShownListener(shown -> {
+			if (stepping != null) {
+				stepping.codeShown(shown);
+			}
 			limitPicture(!shown && Settings.Global.getFloat(
 					activity.getContentResolver(),
 					Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f);
@@ -238,9 +248,37 @@ public class UIManager implements PassesSheet.Line {
 		}
 	}
 
+	/** The keyboard's focus goes to the name, as the row it came from closes. */
+	void focusName() {
+		if (titleColumn.isFocusable()) {
+			titleColumn.requestFocus();
+		}
+	}
+
+	/** The tuning bar is up or gone: the row is not for it. */
+	void setTuning(boolean on) {
+		tuning = on;
+		awayFromName();
+	}
+
+	// Whether the name has a row: not while a pass is shown full size or
+	// a number is tuned, which take the name's place as Find does.
+	private boolean canStep() {
+		return stepping != null && !passShown && !tuning &&
+				stepping.canStep();
+	}
+
+	private void awayFromName() {
+		if (passShown || tuning) {
+			closeSteps();
+		}
+		showTitleSpeech();
+		showSubtitle();
+	}
+
 	// A tap on the name: the row where there is one, else the drawer.
 	private void titleTapped() {
-		if (stepping != null && stepping.canStep()) {
+		if (canStep()) {
 			stepping.toggle();
 		} else {
 			toolbar.performClick();
@@ -459,7 +497,7 @@ public class UIManager implements PassesSheet.Line {
 	// there is a row, one button for the whole name column: the name, that
 	// it opens the row and which list, and whether the row is open.
 	private void showTitleSpeech() {
-		String opens = stepping != null && stepping.canStep()
+		String opens = canStep()
 				? stepping.heading()
 				: null;
 		CharSequence said = unsavedTitle
@@ -551,6 +589,11 @@ public class UIManager implements PassesSheet.Line {
 	 */
 	@Override
 	public void setPicture(boolean passShown, int passes, boolean paused) {
+		boolean was = this.passShown;
+		this.passShown = passShown;
+		if (was != passShown) {
+			awayFromName();
+		}
 		secondLine.setRateFirst(passShown);
 		passesNamed = !passShown && passes > 1 ? passes : 0;
 		// Beside a pass's chip the title gives way last, at its end.
@@ -650,8 +693,8 @@ public class UIManager implements PassesSheet.Line {
 	// a wide one, so that the rate changing never makes it come and go.
 	private void showStepArrow(@Nullable CharSequence line) {
 		float density = activity.getResources().getDisplayMetrics().density;
-		boolean fits = stepping != null && stepping.canStep() &&
-				!TextUtils.isEmpty(line) && fitsSecondLine(line, true);
+		boolean fits = canStep() && !TextUtils.isEmpty(line) &&
+				fitsSecondLine(line, true);
 		boolean open = fits && stepping != null && stepping.isOpen();
 		int shown = !fits ? 0 : open ? 2 : 1;
 		subtitleView.setClickable(fits);

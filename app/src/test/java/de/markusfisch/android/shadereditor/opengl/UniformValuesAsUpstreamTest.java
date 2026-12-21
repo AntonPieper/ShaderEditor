@@ -154,7 +154,7 @@ public class UniformValuesAsUpstreamTest {
 	private static void touch(@NonNull EngineInputs fork,
 			@NonNull Upstream upstream, int action, float... pointers) {
 		int count = Math.min(pointers.length / 3, FrameInputs.MAX_POINTERS);
-		var touch = new EngineInputs.Touch(action, pointers, count);
+		var touch = new Touch(action, pointers, count);
 		fork.post(touch);
 		upstream.updateTouch(touch, pointers.length / 3);
 	}
@@ -228,7 +228,7 @@ public class UniformValuesAsUpstreamTest {
 		}
 
 		// :126–160; count is e.getPointerCount().
-		void updateTouch(@NonNull EngineInputs.Touch e, int count) {
+		void updateTouch(@NonNull Touch e, int count) {
 			float[] p = e.pointers();
 			float x = p[0] * quality;
 			float y = p[1] * quality;

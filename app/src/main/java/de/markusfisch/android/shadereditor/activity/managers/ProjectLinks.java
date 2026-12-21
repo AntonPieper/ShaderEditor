@@ -39,6 +39,7 @@ import de.markusfisch.android.shadereditor.project.BuiltTrees;
 import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.HostCompletion;
+import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.Previews;
 import de.markusfisch.android.shadereditor.project.ProjectFiles;
@@ -59,8 +60,8 @@ import de.markusfisch.android.shadereditor.syntax.Knowledge;
  */
 final class ProjectLinks implements FileLinks {
 	interface Host {
-		// Whether the picture's context draws into rgba16f targets.
-		boolean drawsHalfFloat();
+		// The formats the picture's context draws into.
+		Set<HostDirective.Format> drawnFormats();
 
 		// The completions when null.
 		void showReference(@Nullable ExtraKeysManager.Reference reference);
@@ -242,8 +243,8 @@ final class ProjectLinks implements FileLinks {
 	}
 
 	@Override
-	public boolean drawsHalfFloat() {
-		return host.drawsHalfFloat();
+	public Set<HostDirective.Format> drawnFormats() {
+		return host.drawnFormats();
 	}
 
 	@Override

@@ -18,6 +18,7 @@ import androidx.appcompat.content.res.AppCompatResources;
 import androidx.core.util.Consumer;
 
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.R;
@@ -25,6 +26,7 @@ import de.markusfisch.android.shadereditor.opengl.Fit;
 import de.markusfisch.android.shadereditor.opengl.RunningPasses;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.opengl.Tuning;
+import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -314,9 +316,9 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		shaderView.getEngine().limitPicture(ceiling, fade);
 	}
 
-	/** Whether the picture's context draws into rgba16f targets. */
-	public boolean drawsHalfFloat() {
-		return shaderView.getEngine().drawsHalfFloat();
+	/** The formats the picture's context draws into. */
+	public Set<HostDirective.Format> drawnFormats() {
+		return shaderView.getEngine().drawnFormats();
 	}
 
 	public void requestThumbnail(@NonNull ShaderEngine.ThumbnailCallback callback) {

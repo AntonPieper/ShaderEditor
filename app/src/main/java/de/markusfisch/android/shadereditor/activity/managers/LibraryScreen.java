@@ -40,6 +40,7 @@ import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.fragment.ListedErrors;
 import de.markusfisch.android.shadereditor.project.FileKind;
+import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.Library;
 import de.markusfisch.android.shadereditor.project.LibraryMove;
 import de.markusfisch.android.shadereditor.project.AppTextures;
@@ -234,8 +235,8 @@ public final class LibraryScreen implements ShaderScreen {
 		links = new ProjectLinks(activity, holds.projects(),
 				new ProjectLinks.Host() {
 					@Override
-					public boolean drawsHalfFloat() {
-						return shaderViewManager.drawsHalfFloat();
+					public Set<HostDirective.Format> drawnFormats() {
+						return shaderViewManager.drawnFormats();
 					}
 
 					@Override
@@ -512,6 +513,11 @@ public final class LibraryScreen implements ShaderScreen {
 					@Override
 					public void changed() {
 						uiManager.stepChanged();
+					}
+
+					@Override
+					public void focusName() {
+						uiManager.focusName();
 					}
 
 					@Override
@@ -936,6 +942,8 @@ public final class LibraryScreen implements ShaderScreen {
 			return;
 		}
 		tuning = session;
+		// The bar takes the name's place: no row while it is up.
+		uiManager.setTuning(true);
 		sessionSteps.clear();
 		// The bar takes the sheet's place: a pass it shows stays shown, so the
 		// number is tuned in what is seen.
@@ -1162,6 +1170,7 @@ public final class LibraryScreen implements ShaderScreen {
 		backTunes.setEnabled(false);
 		extraKeysManager.setCovered(false);
 		tuning = null;
+		uiManager.setTuning(false);
 		setTuningCode(null);
 		tuningBar.close();
 		if (codeBeforeTuning && !editorFragment.isCodeVisible()) {
@@ -1462,6 +1471,8 @@ public final class LibraryScreen implements ShaderScreen {
 						drawer.setLibrary(key);
 						looks.onLibrary();
 						files.onLibrary();
+						// The second line says the folder alone for a file of it.
+						showOpenTitle();
 						// A screen made again ran its file before the library was known: its
 						// quality is the library's.
 						if (key.equals(files.key())) {
