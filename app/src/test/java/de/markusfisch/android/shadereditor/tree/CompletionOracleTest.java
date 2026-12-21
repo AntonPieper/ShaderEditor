@@ -13,13 +13,13 @@ import java.util.List;
  * offers the name, but at the places recorded here.
  */
 public class CompletionOracleTest {
-	// Names a strip does not offer where they are used: the new editor
-	// offers 50 words, and here more than 50 start with the letters.
+	// Names the strip does not offer where they are used: it offers 50
+	// words, and here more than 50 start with the letters.
 	private static final List<String> MISSED = List.of(
-			"new editor probes/example-long.frag#0:example-long.frag#0:1998@f247",
+			"name probes/example-long.frag#0:example-long.frag#0:1998@f247",
 			// A macro that makes the declarator, behind a type: there a
 			// name is declared and the strip keeps the keys.
-			"new editor definition/t12_macro_around_name_es100.frag:t12_macro_around_name_es100.frag:3@NAME");
+			"name definition/t12_macro_around_name_es100.frag:t12_macro_around_name_es100.frag:3@NAME");
 
 	// Members the strip does not offer where they are written, and
 	// arguments whose type is not the parameter's, by class:

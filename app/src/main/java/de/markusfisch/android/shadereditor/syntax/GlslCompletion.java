@@ -95,9 +95,10 @@ public final class GlslCompletion {
 
 	private static final int SCAN = 200;
 
-	// The completions of the word at index of line: where a name is declared, the keys, but the names that can
-	// be meant; behind a word that is whole, the keys, then the longer
-	// words that start with it. Never the word itself.
+	// The completions of the word at index of line: where a name is
+	// declared, the keys, but the names that can be meant; behind a word
+	// that is whole, the keys, then the longer words that start with it.
+	// Never the word itself.
 	private static Completions ofWord(LexedLine run, CharSequence text,
 			int index, String prefix, boolean directive, Scopes scopes,
 			int place, int limit, List<String> extraWords) {
