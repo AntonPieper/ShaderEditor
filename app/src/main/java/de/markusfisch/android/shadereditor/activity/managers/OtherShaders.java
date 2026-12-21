@@ -88,8 +88,7 @@ final class OtherShaders implements FolderSource.Decoration,
 		opening = new CommunityOpening(projects::community,
 				new Handler(Looper.getMainLooper())::post,
 				() -> this.changed.run());
-		link = new Link(catalog, hold.linked, (id, opened, failed) ->
-				fetch(id, opened::accept, failed), new Link.Out() {
+		link = new Link(catalog, hold.linked, this::fetch, new Link.Out() {
 			@Override
 			public void opened(@NonNull Projects.Shown shown) {
 				linkedDone.accept(shown);
