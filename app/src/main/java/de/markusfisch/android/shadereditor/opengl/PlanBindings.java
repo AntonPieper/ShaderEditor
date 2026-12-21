@@ -285,7 +285,10 @@ final class PlanBindings {
 		for (var binding : sounds) {
 			var input = binding.input();
 			var word = input.source().word();
-			var earlier = heard.putIfAbsent(word, binding);
+			var earlier = heard.get(word);
+			if (earlier == null) {
+				heard.put(word, binding);
+			}
 			if (glesVersion < 3 && earlier != null &&
 					!earlier.input().sampling().equals(input.sampling())) {
 				var other = earlier.input();
