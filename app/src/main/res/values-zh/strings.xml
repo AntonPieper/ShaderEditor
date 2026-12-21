@@ -40,8 +40,6 @@
 	<string name="save_battery_summary">电池电量低时停止渲染</string>
 	<string name="sort_by_last_modification">按修改时间排序</string>
 	<string name="sort_by_last_modification_summary">根据最近修改的时间对比着色器进行排序</string>
-	<string name="sensors">传感器</string>
-	<string name="sensor_delay">传感器延迟</string>
 	<string name="no_shader_selected">未选择着色器</string>
 	<string name="shader">着色器</string>
 	<string name="editor">编辑器</string>
@@ -112,10 +110,6 @@
 	<string name="jetbrains_mono">JetBrains Mono</string>
 	<string name="roboto_mono">Roboto Mono</string>
 	<string name="source_code_pro">Source Code Pro</string>
-	<string name="fastest">最快</string>
-	<string name="game">游戏</string>
-	<string name="normal">正常</string>
-	<string name="ui">用户界面</string>
 	<string name="small">小号</string>
 	<string name="medium">中号</string>
 	<string name="big">大号</string>

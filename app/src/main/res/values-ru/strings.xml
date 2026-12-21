@@ -43,8 +43,6 @@
 	<string name="save_battery_summary">Прекратить отрисовку при низком заряде аккамулятора</string>
 	<string name="sort_by_last_modification">Сортировать по недавним изменениям</string>
 	<string name="sort_by_last_modification_summary">Сортировать шейдеры по недавним изменениям</string>
-	<string name="sensors">Сенсоры</string>
-	<string name="sensor_delay">Задержка сенсоров</string>
 	<string name="no_shader_selected">Шейдер не выбран</string>
 	<string name="shader">Шейдер</string>
 	<string name="editor">Редактор</string>
@@ -116,10 +114,6 @@
 	<string name="jetbrains_mono">JetBrains Mono</string>
 	<string name="roboto_mono">Roboto Mono</string>
 	<string name="source_code_pro">Source Code Pro</string>
-	<string name="fastest">Быстрейшая</string>
-	<string name="game">Игровая</string>
-	<string name="normal">Нормальная</string>
-	<string name="ui">Интерфейс</string>
 	<string name="small">Малый</string>
 	<string name="medium">Средний</string>
 	<string name="big">Большой</string>

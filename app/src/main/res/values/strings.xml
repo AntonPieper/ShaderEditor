@@ -43,8 +43,6 @@
 	<string name="save_battery_summary">Stop rendering when battery is low</string>
 	<string name="sort_by_last_modification">Sort by last modification</string>
 	<string name="sort_by_last_modification_summary">Sort shaders by last modification</string>
-	<string name="sensors">Sensors</string>
-	<string name="sensor_delay">Sensor Delay</string>
 	<string name="no_shader_selected">No shader selected</string>
 	<string name="shader">Shader</string>
 	<string name="editor">Editor</string>
@@ -117,10 +115,6 @@
 	<string name="jetbrains_mono">JetBrains Mono</string>
 	<string name="roboto_mono">Roboto Mono</string>
 	<string name="source_code_pro">Source Code Pro</string>
-	<string name="fastest">Fastest</string>
-	<string name="game">Game</string>
-	<string name="normal">Normal</string>
-	<string name="ui">UI</string>
 	<string name="small">Small</string>
 	<string name="medium">Medium</string>
 	<string name="big">Big</string>

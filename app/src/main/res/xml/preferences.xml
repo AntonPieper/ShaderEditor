@@ -121,14 +121,6 @@
 			android:key="default_new_shader"
 			android:title="@string/default_new_shader"/>
 	</PreferenceCategory>
-	<PreferenceCategory android:title="@string/sensors">
-		<ListPreference
-			android:key="sensor_delay"
-			android:title="@string/sensor_delay"
-			android:entries="@array/sensor_delay_names"
-			android:entryValues="@array/sensor_delay_values"
-			android:defaultValue="Normal"/>
-	</PreferenceCategory>
 	<PreferenceCategory
 			android:key="import_export"
 			android:title="@string/import_export">

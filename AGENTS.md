@@ -122,7 +122,7 @@ This document captures how the app is structured today so you can change it conf
   - Update delay/debounce for shader recompiles.
   - Editor styling (font, tab width, ligatures, extra keys, line numbers).
   - Auto-save, save-on-run, default shader template ID, default wallpaper shader, "show extra keys".
-  - Sensor delay, hide native IME suggestions.
+  - Hide native IME suggestions.
   - Import/export directory preferences (only used for labeling).
 - `PreferencesFragment` (`fragment/PreferencesFragment.java:1`) renders `res/xml/preferences.xml`, requests runtime permissions for file I/O, and wires preference click listeners for import/export, database backup, etc. It also updates preference summaries (shader pickers via `ShaderListPreference`/`ShaderListPreferenceDialogFragment`) and triggers `BatteryLevelReceiver` when save-battery changes.
 - Many runtime checks reference `ShaderEditorApp.preferences`. Always read/update through this singleton to keep UI/resume logic consistent.
@@ -130,7 +130,7 @@ This document captures how the app is structured today so you can change it conf
 ---
 
 ## 8. Sensors, camera, audio, and permissions
-- Sensors (accelerometer, gyroscope, gravity, rotation vector, magnetic field, light, linear acceleration, pressure, proximity) share a base `AbstractListener` (`hardware/AbstractListener.java:1`). `ShaderRenderer` registers/unregisters them based on uniforms in the shader source. Sensor delays honor the preference set in settings.
+- Sensors (accelerometer, gyroscope, gravity, rotation vector, magnetic field, light, linear acceleration, pressure, proximity) share a base `AbstractListener` (`hardware/AbstractListener.java:1`). `ShaderRenderer` registers/unregisters them based on uniforms in the shader source. Each sensor has a fixed sampling period (`AbstractListener.samplingPeriod`).
 - Camera textures use `CameraX` (`hardware/CameraListener.java:1`) with `ProcessCameraProvider` and `SurfaceTexture`. Both front/back cameras are exposed, along with orientation matrices and addent vectors (`UNIFORM_CAMERA_ADDENT`, `UNIFORM_CAMERA_ORIENTATION`). The wallpaper engine acts as the `LifecycleOwner` when rendering live wallpapers.
 - Microphone input (`hardware/MicInputListener.java:1`) samples amplitudes via `AudioRecord`. RECORD_AUDIO permission must already be granted (no custom request flow here).
 - Notifications require the Notification Listener permission; `NotificationService.requirePermissions()` prompts with a dialog.

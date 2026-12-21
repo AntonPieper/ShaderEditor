@@ -6,8 +6,6 @@ import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
 
-import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
-
 public abstract class AbstractListener implements SensorEventListener {
 	long last = 0;
 
@@ -47,8 +45,23 @@ public abstract class AbstractListener implements SensorEventListener {
 
 		last = 0;
 		listening = sensorManager.registerListener(this, sensor,
-				ShaderEditorApp.preferences.getSensorDelay());
+				samplingPeriod(type));
 
 		return listening;
+	}
+
+	// In microseconds. The 0.8/0.2 smoothing of the accelerometer and the
+	// compass counts readings, not time, so they get fewer of them.
+	static int samplingPeriod(int type) {
+		return switch (type) {
+			case Sensor.TYPE_GYROSCOPE,
+					Sensor.TYPE_GRAVITY,
+					Sensor.TYPE_LINEAR_ACCELERATION,
+					Sensor.TYPE_ROTATION_VECTOR,
+					Sensor.TYPE_GAME_ROTATION_VECTOR -> 5000;
+			case Sensor.TYPE_ACCELEROMETER,
+					Sensor.TYPE_MAGNETIC_FIELD -> 20000;
+			default -> SensorManager.SENSOR_DELAY_NORMAL;
+		};
 	}
 }
