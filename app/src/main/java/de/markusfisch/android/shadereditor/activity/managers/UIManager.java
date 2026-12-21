@@ -3,11 +3,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import android.graphics.drawable.Drawable;
 import android.os.SystemClock;
 import android.provider.Settings;
-import android.text.SpannableString;
-import android.text.Spanned;
 import android.text.TextUtils;
-import android.text.style.DynamicDrawableSpan;
-import android.text.style.ImageSpan;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
@@ -103,7 +99,9 @@ public class UIManager implements PassesSheet.Line,
 	// The pass shown full size, as its chip names it.
 	@NonNull
 	private String shownPass = "";
-	// The padding its chip takes back with the name, while compact.
+	// Whether its chip is compact, and the padding it takes back with
+	// the name.
+	private boolean shownBare;
 	private float shownPadding;
 	// How many passes the chip names, 0 when it names none.
 	private int passesNamed;
@@ -651,9 +649,12 @@ public class UIManager implements PassesSheet.Line,
 	@Nullable
 	@Override
 	public CharSequence awayChip() {
-		// A pass's chip never gives way: only the quality or passes chip.
+		// A pass's chip never gives way, but compact it leaves its name
+		// to the line, and to the menu where the line has no room.
 		return slot == quality && slotAway
 				? shaderViewManager.chipLabel()
+				: passShown && shownBare
+				? activity.getString(R.string.passes_showing, shownPass)
 				: null;
 	}
 
@@ -664,8 +665,8 @@ public class UIManager implements PassesSheet.Line,
 
 	@Override
 	public void tapAway(boolean run) {
-		Objects.requireNonNull(run ? toolbar.findViewById(R.id.run_code)
-				: slot).performClick();
+		// The quality chip opens the passes, also while it is gone.
+		(run ? toolbar.findViewById(R.id.run_code) : quality).performClick();
 	}
 
 	private void showYielding() {
@@ -754,9 +755,8 @@ public class UIManager implements PassesSheet.Line,
 	@Override
 	public void setShown(@NonNull String pass, boolean bare, float padding) {
 		shownPass = pass;
+		shownBare = bare;
 		shownPadding = padding;
-		secondLine.setShownBare(bare ? pass : null);
-		showSubtitle();
 	}
 
 	// The title's room for its start, cut at its end or in the middle.
@@ -819,32 +819,12 @@ public class UIManager implements PassesSheet.Line,
 		CharSequence line = secondLine.shown(SystemClock.uptimeMillis(),
 				shown -> fitsSecondLine(shown, false));
 		if (!TextUtils.equals(line, subtitleView.getText())) {
-			subtitleView.setText(withSign(line));
+			subtitleView.setText(line);
 		}
 		subtitleView.setVisibility(TextUtils.isEmpty(line)
 				? View.GONE
 				: View.VISIBLE);
 		showStepArrow(line);
-	}
-
-	// The layers sign drawn where the line names the pass shown, as big
-	// as the line's text.
-	@Nullable
-	private CharSequence withSign(@Nullable CharSequence line) {
-		int at = line == null ? -1 : TextUtils.indexOf(line,
-				SecondLine.SHOWN_SIGN);
-		if (at < 0) {
-			return line;
-		}
-		Drawable sign = Objects.requireNonNull(AppCompatResources.getDrawable(
-				activity, R.drawable.ic_layers)).mutate();
-		int size = Math.round(subtitleView.getTextSize());
-		sign.setBounds(0, 0, size, size);
-		sign.setTint(subtitleView.getCurrentTextColor());
-		var spanned = new SpannableString(line);
-		spanned.setSpan(new ImageSpan(sign, DynamicDrawableSpan.ALIGN_BOTTOM),
-				at, at + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-		return spanned;
 	}
 
 	// Whether the controls leave the room for line, and for the arrow
@@ -869,13 +849,8 @@ public class UIManager implements PassesSheet.Line,
 				? (STEP_ARROW_DP + STEP_ARROW_GAP_DP + 4) *
 						activity.getResources().getDisplayMetrics().density
 				: 0;
-		String text = line.toString().replaceAll("\\d", "8");
-		// The sign is drawn as wide as the text is high.
-		float sign = text.indexOf(SecondLine.SHOWN_SIGN) < 0
-				? 0
-				: subtitleView.getTextSize();
-		return subtitleView.getPaint().measureText(text.replace(
-				String.valueOf(SecondLine.SHOWN_SIGN), "")) + sign + arrow <=
+		return subtitleView.getPaint().measureText(
+				line.toString().replaceAll("\\d", "8")) + arrow <=
 				end - titleColumn.getLeft();
 	}
 
