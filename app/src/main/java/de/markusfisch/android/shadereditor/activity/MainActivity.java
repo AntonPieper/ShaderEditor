@@ -113,6 +113,8 @@ public class MainActivity extends AppCompatActivity {
 		}
 
 		navigationManager = new NavigationManager(this);
+		// One for the live picture and for what a preview reports: a
+		// warning already shown is not shown again by the other.
 		ShaderViewManager.Listener shaderViewListener =
 				createShaderViewListener();
 		shaderViewManager = new ShaderViewManager(this,
@@ -153,10 +155,10 @@ public class MainActivity extends AppCompatActivity {
 				? new LibraryScreen(this, editorFragment, uiManager,
 						shaderViewManager, extraKeysManager,
 						navigationManager, dataSource, shaderViewListener,
-						createShaderViewListener(), createScreenHost())
+						createScreenHost())
 				: new DatabaseScreen(this, editorFragment, uiManager,
 						shaderViewManager, navigationManager, dataSource,
-						createShaderViewListener(), createScreenHost());
+						shaderViewListener, createScreenHost());
 
 		MainMenuManager mainMenuManager = new MainMenuManager(
 				this,
