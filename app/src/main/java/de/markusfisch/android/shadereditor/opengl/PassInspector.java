@@ -318,7 +318,7 @@ final class PassInspector {
 		boolean[] isFloat = new boolean[sources.size()];
 		for (int i = 0; i < sources.size(); ++i) {
 			isFloat[i] = es3 && i < pictures.size() &&
-					sources.get(i).format == HostDirective.Format.RGBA16F;
+					sources.get(i).format != HostDirective.Format.RGBA8;
 		}
 		boolean encodedFloats = encode(isFloat);
 		var facts = new ArrayList<PassFacts>();

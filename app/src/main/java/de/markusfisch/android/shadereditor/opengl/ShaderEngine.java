@@ -12,6 +12,7 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -229,8 +230,9 @@ public final class ShaderEngine {
 	private final AtomicBoolean restartAsked = new AtomicBoolean();
 	private final AtomicBoolean againAsked = new AtomicBoolean();
 	private final AtomicBoolean paceChanged = new AtomicBoolean();
-	// What formats says of rgba16f targets, for any thread.
-	private volatile boolean halfFloat;
+	// The formats that formats says are drawn into, for any thread.
+	private volatile Set<HostDirective.Format> drawn =
+			Set.of(HostDirective.Format.RGBA8);
 	private float fTimeMax = DEFAULT_FTIME_MAX;
 	// GL thread only.
 	private final FrameRateReport rate = new FrameRateReport();
@@ -431,8 +433,8 @@ public final class ShaderEngine {
 	}
 
 	// Any thread; false before there is a context.
-	public boolean drawsHalfFloat() {
-		return halfFloat;
+	public Set<HostDirective.Format> drawnFormats() {
+		return drawn;
 	}
 
 	// The OpenGL ES major version; 0 before there is a context.
@@ -488,7 +490,7 @@ public final class ShaderEngine {
 		device.createContextResources(version);
 		formats = device.targetFormats(version);
 		glesVersion = formats.glesVersion();
-		halfFloat = formats.halfFloatRendering();
+		drawn = formats.drawn();
 		var errors = renderPipeline.createContextResources();
 		if (!errors.isEmpty()) {
 			submitErrors(errors);

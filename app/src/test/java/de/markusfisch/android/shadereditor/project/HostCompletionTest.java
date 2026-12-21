@@ -7,16 +7,20 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 
+import de.markusfisch.android.shadereditor.project.HostDirective.Format;
 import de.markusfisch.android.shadereditor.syntax.GlslCompletion;
 import de.markusfisch.android.shadereditor.project.HostCompletion.Choice;
 import de.markusfisch.android.shadereditor.project.HostCompletion.Entry;
 import de.markusfisch.android.shadereditor.project.HostCompletion.Offer;
 
 public class HostCompletionTest {
+	private static final java.util.Set<Format> RGBA8_ONLY =
+			EnumSet.of(Format.RGBA8);
 	private static final ProjectPath INK = path("fx/ink.frag");
 	private static final Map<String, List<Entry>> FOLDERS = Map.of(
 			"", List.of(new Entry("fx", true), new Entry("lib", true),
@@ -123,7 +127,7 @@ public class HostCompletionTest {
 	public void goesUpOnlyBelowTheRootAndWhenNothingIsTyped() {
 		assertEquals(List.of("main.frag", "fx/", "lib/"),
 				HostCompletion.offer("#include \"\"", 10, path("main.frag"),
-						HostCompletionTest::list, false).words());
+						HostCompletionTest::list, RGBA8_ONLY).words());
 		assertEquals(List.of(), words("#pragma se input \"../../x|"));
 		assertEquals("#pragma se input \"../|",
 				choose("#pragma se input \"|", "../"));
@@ -195,7 +199,13 @@ public class HostCompletionTest {
 				words("#pragma se target format=|"));
 		assertEquals(List.of("rgba8", "rgba16f"),
 				HostCompletion.offer("#pragma se target format=", 25, INK,
-						HostCompletionTest::list, true).words());
+						HostCompletionTest::list,
+						EnumSet.of(Format.RGBA8, Format.RGBA16F)).words());
+		// 32-bit floats are drawn where the extension for them is.
+		assertEquals(List.of("rgba8", "rgba32f"),
+				HostCompletion.offer("#pragma se target format=", 25, INK,
+						HostCompletionTest::list,
+						EnumSet.of(Format.RGBA8, Format.RGBA32F)).words());
 	}
 
 	@Test
@@ -220,7 +230,7 @@ public class HostCompletionTest {
 	@Test
 	public void offersNothingWhileTheFolderIsNotListed() {
 		Offer offer = HostCompletion.offer("#pragma se input \"", 18, INK,
-				folder -> null, false);
+				folder -> null, RGBA8_ONLY);
 		assertEquals(List.of(), offer.words());
 	}
 
@@ -451,7 +461,7 @@ public class HostCompletionTest {
 	private static Offer offer(String marked) {
 		int caret = marked.indexOf('|');
 		return HostCompletion.offer(marked.replace("|", ""), caret, INK,
-				HostCompletionTest::list, false);
+				HostCompletionTest::list, RGBA8_ONLY);
 	}
 
 	// The line with the choice applied, the caret marked.
