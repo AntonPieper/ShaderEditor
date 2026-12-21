@@ -265,7 +265,8 @@ final class PassGraph {
 					node.language.entryPoint() + ", so it makes no sound");
 		}
 		HostDirectives.Reference own = node.source.sound();
-		if (own != null && (drawn == null || drawn == entry)) {
+		// Whatever else the file is, as the sound it has none.
+		if (own != null) {
 			error(own.file(), own.line(), "A sound has no sound itself, " +
 					"remove the line");
 		}

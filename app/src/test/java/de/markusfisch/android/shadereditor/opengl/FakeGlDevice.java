@@ -278,6 +278,9 @@ class FakeGlDevice extends GlDevice {
 	}
 
 	final List<Halves> halves = new ArrayList<>();
+	// What uploadHalfFloats says from then on, or null.
+	@Nullable
+	String halvesFail;
 
 	@Nullable
 	@Override
@@ -287,7 +290,7 @@ class FakeGlDevice extends GlDevice {
 		((java.nio.ShortBuffer) data).duplicate().get(values);
 		halves.add(new Halves(texture.getId(), width, height, values,
 				draws.size()));
-		return null;
+		return halvesFail;
 	}
 
 	@Nullable
