@@ -511,19 +511,6 @@ public final class Projects {
 	// See WallpaperSnapshots.install. The wallpaper service looks again
 	// when the preference of the wallpaper shader changes.
 	public void setWallpaper(Preparation preparation, ProjectPath entry,
-			float quality, ProjectPath origin, Callback<String> done) {
-		setWallpaper(preparation, entry, quality, origin, null, done);
-	}
-
-	// source: the name of the folder the shader is from, to show.
-	public void setWallpaper(Preparation preparation, ProjectPath entry,
-			float quality, ProjectPath origin, String source,
-			Callback<String> done) {
-		setWallpaper(preparation, entry, quality, 0, origin, source, done);
-	}
-
-	// As fast as the screen for 0.
-	public void setWallpaper(Preparation preparation, ProjectPath entry,
 			float quality, int frameRateLimit, ProjectPath origin,
 			String source, Callback<String> done) {
 		change(() -> wallpaper().install(preparation, entry, quality,

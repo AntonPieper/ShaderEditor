@@ -192,21 +192,10 @@ public final class WallpaperSnapshots {
 	 * older picture than the one asked for. The snapshot before stays
 	 * installed until this one is whole, and its files stay until the
 	 * install after this one. Returns why it was not installed, or null.
-	 * origin: the file of the library this is, or null.
+	 * origin: the file of the library this is, or null. source: the name of
+	 * the folder it was taken from, to say where it is from, or null.
+	 * frameRateLimit: as fast as the screen for 0.
 	 */
-	public String install(Preparation preparation, ProjectPath entry,
-			float quality, ProjectPath origin) {
-		return install(preparation, entry, quality, origin, null);
-	}
-
-	// source: the name of the folder it was taken from, to say where it is
-	// from; null for none.
-	public String install(Preparation preparation, ProjectPath entry,
-			float quality, ProjectPath origin, String source) {
-		return install(preparation, entry, quality, 0, origin, source);
-	}
-
-	// As fast as the screen for 0.
 	public String install(Preparation preparation, ProjectPath entry,
 			float quality, int frameRateLimit, ProjectPath origin,
 			String source) {
