@@ -1325,11 +1325,9 @@ public final class LibraryScreen implements ShaderScreen {
 		}
 		if (ShaderEditorApp.preferences.doesRunOnChange() &&
 				open instanceof ProjectFile) {
-			editorFragment.runningEdit();
 			files.runEdit();
 		} else if (ShaderEditorApp.preferences.doesRunOnChange() &&
 				open.hasText()) {
-			editorFragment.runningEdit();
 			shaderViewManager.setShader(text.toString(), open.getQuality());
 		} else if (open instanceof ProjectFile &&
 				!ShaderEditorApp.preferences.doesRunInBackground() &&

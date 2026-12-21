@@ -65,8 +65,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		void leave();
 	}
 
-	private View editorContainer;
-	private SourceEditor editor;
+	private CodeViewSourceEditor editor;
 	// What runs once Find can find in the code, or null.
 	@Nullable
 	private FindableCode whenFindable;
@@ -169,8 +168,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	public View onCreateView(LayoutInflater inflater, ViewGroup container, Bundle state) {
 		View view = inflater.inflate(R.layout.fragment_code_view, container,
 				false);
-		editorContainer = view.findViewById(R.id.code_view);
-		editor = new CodeViewSourceEditor((CodeView) editorContainer);
+		editor = new CodeViewSourceEditor(view.findViewById(R.id.code_view));
 		pageView = view.findViewById(R.id.markdown_page);
 		int side = pageView.getPaddingLeft();
 		ViewCompat.setOnApplyWindowInsetsListener(pageView,
@@ -182,7 +180,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 					return insets;
 				});
 		editor.setFileLinks(fileLinks);
-		editor.setListener(new SourceEditor.Listener() {
+		editor.setListener(new CodeViewSourceEditor.Listener() {
 			@Override
 			public void onTextModified() {
 				if (textModifiedListener != null) {
@@ -304,9 +302,8 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		}
 		holder.retained = editor.getRetainedState();
 		outState.putString(DRAFT_KEY, holder.key);
-		View code = editor.getView();
 		outState.putBoolean(CODE_FOCUSED, refocusCode ||
-				(code != null && code.isFocused()));
+				editor.getView().isFocused());
 		editor.saveInstanceState(outState);
 	}
 
@@ -407,9 +404,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	 */
 	@Nullable
 	public CodeView findableCode() {
-		return canFind() && !codeShown.aside()
-				? (CodeView) editor.getView()
-				: null;
+		return canFind() && !codeShown.aside() ? editor.getView() : null;
 	}
 
 	/**
@@ -448,10 +443,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 
 	/** Give the code the input focus, without the keyboard. */
 	public void focusCode() {
-		View view = editor.getView();
-		if (view != null) {
-			view.requestFocus();
-		}
+		editor.getView().requestFocus();
 	}
 
 	/** Make edit, a change of the text that starts no run of its own. */
@@ -473,7 +465,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		signatureListener = listener;
 	}
 
-	/** Hears the name the caret rests in, see SourceEditor.Listener. */
+	/** Hears the name the caret rests in, see CodeViewSourceEditor.Listener. */
 	public interface OnNameListener {
 		void onName(@Nullable NameView.Name name);
 	}
@@ -519,7 +511,6 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		super.onResume();
 		placeFocusForKeys();
 		editor.applySettings(ShaderEditorApp.preferences);
-		editor.resume();
 	}
 
 	/**
@@ -567,7 +558,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	// What acts on the code goes back to it from the page first: every
 	// such call from outside the editor comes through here.
 	@NonNull
-	private SourceEditor shownEditor() {
+	private CodeViewSourceEditor shownEditor() {
 		if (isPageShown()) {
 			page.leave();
 		}
@@ -578,7 +569,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		shownEditor().undo();
 	}
 
-	/** See {@link SourceEditor#lineState}. */
+	/** See {@link CodeViewSourceEditor#lineState}. */
 	public int lineState(int line) {
 		return editor.lineState(line);
 	}
@@ -613,32 +604,17 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		listedErrorsChanged();
 	}
 
-	public void updateHighlighting() {
-		editor.updateHighlighting();
-	}
-
 	public void highlightErrors() {
 		editor.markErrors();
 	}
 
-	/**
-	 * Called when the text is run again after an edit: clear the errors
-	 * unless the editor keeps them until the result.
-	 */
-	public void runningEdit() {
-		if (hasErrors() && !editor.keepsErrorsUntilResult()) {
-			clearError();
-			highlightErrors();
-		}
-	}
-
 	/** Return whether the editor shows error next to its line now. */
 	public boolean showsErrorMessage(@NonNull ProjectDiagnostic error) {
-		return editor.showsErrorMessages() && error.line() > 0 &&
+		return editor.getView().isShown() && error.line() > 0 &&
 				(errorsFile == null || errorsFile.equals(error.file()));
 	}
 
-	/** See SourceEditor.setBuilt. */
+	/** See CodeViewSourceEditor.setBuilt. */
 	public void setBuilt(@Nullable List<Integer> off, @Nullable Text text,
 			int glesVersion, @Nullable BuiltTrees.Located located) {
 		if (editor != null) {
@@ -646,7 +622,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		}
 	}
 
-	/** See SourceEditor.forgetBuilt. */
+	/** See CodeViewSourceEditor.forgetBuilt. */
 	public void forgetBuilt() {
 		if (editor != null) {
 			editor.forgetBuilt();
@@ -827,16 +803,12 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	 * caret where it was: a screen reader hears the line it is on.
 	 */
 	public void landed() {
-		if (editor.getView() instanceof CodeView code) {
-			code.landed();
-		}
+		editor.getView().landed();
 	}
 
 	/** A file is opened from a line of another, or that ended. */
 	public void arriving(boolean arriving) {
-		if (editor.getView() instanceof CodeView code) {
-			code.arriving(arriving);
-		}
+		editor.getView().arriving(arriving);
 	}
 
 
@@ -896,7 +868,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		return editor != null ? editor.getDocumentState() : null;
 	}
 
-	/** Put in a completion; see SourceEditor.complete. */
+	/** Put in a completion; see CodeViewSourceEditor.complete. */
 	public void complete(@NonNull String word, int typed) {
 		editor.complete(word, typed);
 	}
@@ -959,7 +931,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 
 	public boolean isCodeVisible() {
 		// Set aside behind the passes sheet it is still visible.
-		return editorContainer.getVisibility() != View.GONE;
+		return editor.getView().getVisibility() != View.GONE;
 	}
 
 	/**
@@ -1063,9 +1035,9 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		View code = editor.getView();
 		if (visible) {
 			// Before it goes, which takes the focus.
-			refocusCode = code != null && code.isFocused();
+			refocusCode = code.isFocused();
 		}
-		editorContainer.setVisibility(visible ? View.GONE : View.VISIBLE);
+		code.setVisibility(visible ? View.GONE : View.VISIBLE);
 		if (visible) {
 			SoftKeyboard.hide(getActivity(), code);
 		}
