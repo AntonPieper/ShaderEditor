@@ -153,7 +153,7 @@ final class UniformSources {
 	@NonNull
 	SensorRegistry sensors() {
 		if (sensors == null) {
-			sensors = SensorRegistry.of(host.context());
+			sensors = host.sensors();
 		}
 		return sensors;
 	}

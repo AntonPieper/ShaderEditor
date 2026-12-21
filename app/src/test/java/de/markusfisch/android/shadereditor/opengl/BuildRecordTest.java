@@ -2,6 +2,8 @@ package de.markusfisch.android.shadereditor.opengl;
 
 import static org.junit.Assert.fail;
 
+import androidx.annotation.NonNull;
+
 import org.junit.Test;
 
 import java.io.File;
@@ -14,18 +16,22 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.BuildNames;
 import de.markusfisch.android.shadereditor.project.BuiltinNames;
+import de.markusfisch.android.shadereditor.project.Control;
 import de.markusfisch.android.shadereditor.project.DatabaseProjectFiles;
 import de.markusfisch.android.shadereditor.project.DirectiveCases;
 import de.markusfisch.android.shadereditor.project.DirectiveOracle;
 import de.markusfisch.android.shadereditor.project.DirectoryProjectFiles;
 import de.markusfisch.android.shadereditor.project.ExamplesTest;
+import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectFiles;
@@ -38,6 +44,8 @@ import de.markusfisch.android.shadereditor.project.legacy.LegacyShaderConverter;
 import de.markusfisch.android.shadereditor.project.shadertoy.Fixtures;
 import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyProject;
 import de.markusfisch.android.shadereditor.syntax.BundledShaders;
+import de.markusfisch.android.shadereditor.tuning.ControlValues;
+import de.markusfisch.android.shadereditor.tuning.TunedPreparation;
 
 /**
  * Everything the build makes of the repository's texts is what
@@ -169,6 +177,8 @@ public class BuildRecordTest {
 		singles("probes/", probes);
 		singles("definition/", new File(probes.getParentFile()
 				.getParentFile(), "tree/probes"));
+		singles("controls/", file(RECORD).getParentFile().toPath()
+				.resolve("controls").toFile());
 		for (int seed = 0; seed < 600; ++seed) {
 			single("generated/" + seed, BuildNames.generated(seed));
 		}
@@ -284,6 +294,79 @@ public class BuildRecordTest {
 			record(name, kind + "tuned", tuned == null
 					? "refused " + diagnostics(errors)
 					: tuned.fragment() + "\n" + tuned.sourceMap());
+		}
+		if (!plan.controls().isEmpty()) {
+			controlled(name, files, plan);
+		}
+	}
+
+	// The same shader with a value chosen for each of its controls: as
+	// text, and as the uniforms of an adjustment.
+	private void controlled(String name, ProjectFiles files,
+			RenderPlan plan) {
+		Map<Control.Key, double[]> values = new LinkedHashMap<>();
+		for (Control control : plan.controls()) {
+			double third = control.min() + (control.max() - control.min()) / 3;
+			values.put(control.key(), control.kind() == Control.Kind.COLOUR
+					? new double[]{0.25, 0.5, 0.75}
+					: new double[]{control.kind() == Control.Kind.SPEED
+					? 1 : third});
+		}
+		TunedPreparation.Project project = new TunedPreparation.Project() {
+			@Override
+			public Text text(@NonNull ProjectPath path) {
+				return files.read(path) instanceof ProjectFiles.Content content
+						? Text.of(new String(content.bytes(),
+						StandardCharsets.UTF_8)) : null;
+			}
+
+			@Override
+			public void prepare(
+					@NonNull List<TunedPreparation.Replacement> replacements,
+					@NonNull FileTexts.Callback<Preparation> done) {
+				Map<ProjectPath, String> texts = new HashMap<>();
+				List<TunedPreparation.Replacement> backwards =
+						new ArrayList<>(replacements);
+				backwards.sort((a, b) -> b.start() - a.start());
+				done.done(Preparation.prepare(path -> {
+					String text = texts.computeIfAbsent(path, k -> {
+						Text original = text(k);
+						String result = original == null ? null
+								: original.toString();
+						for (TunedPreparation.Replacement r : backwards) {
+							if (result != null && r.path().equals(k)) {
+								result = result.substring(0, r.start()) +
+										r.text() + result.substring(r.end());
+							}
+						}
+						return result;
+					});
+					return text == null ? null : content(text);
+				}, plan.programs().get(0).file(), ProjectLimits.DEFAULT,
+						BuiltinNames.ALL).asTemporary());
+			}
+		};
+		for (boolean adjusting : new boolean[]{false, true}) {
+			ControlValues.Build build = ControlValues.build(project,
+					plan.controls(), values, adjusting
+							? values.keySet() : Set.of(), List.of());
+			project.prepare(build.replacements(), prepared -> {
+				String kind = adjusting ? "adjusted" : "chosen";
+				record(name, kind, diagnostics(prepared.diagnostics()));
+				if (prepared.plan() == null) {
+					return;
+				}
+				for (RenderPlan.Program program :
+						prepared.plan().programs()) {
+					List<ProjectDiagnostic> errors = new ArrayList<>();
+					PlanSource source = PlanSource.of(program, 3,
+							build.tunings(), errors);
+					record(name, kind + " " + program.file(), source == null
+							? "refused " + diagnostics(errors)
+							: source.fragment() + "\n" +
+							source.sourceMap());
+				}
+			});
 		}
 	}
 

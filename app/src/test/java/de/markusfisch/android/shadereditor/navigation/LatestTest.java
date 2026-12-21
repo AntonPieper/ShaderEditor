@@ -240,6 +240,24 @@ public class LatestTest {
 				Latest.of(contents).all().size());
 	}
 
+	// The place itself is no shader, whatever lies loose in it: all are in
+	// it by time, and its main.frag is a file like the others, no image is.
+	@Test
+	public void aLooseMainIsOneShaderOfMany() {
+		Latest latest = Latest.of(read("A.frag 1", "main.frag 3",
+				"tex.png 8", "T/", "T/z.frag 9", "P/", "P/main.frag 2",
+				"P/p.frag 4"));
+		List<String> rows = new ArrayList<>();
+		for (Contents.Entry entry : latest.all()) {
+			Row row = Latest.row(entry, null, Latest.line(entry, null,
+					new Fake(SUNDAY, UTC)));
+			rows.add(row.name() + " | " + row.detail() + " | " + row.kind());
+		}
+		assertEquals(List.of("z.frag | in T | TEXT",
+				"P | main.frag | SHADER", "main.frag | null | TEXT",
+				"A.frag | null | TEXT"), rows);
+	}
+
 	@Test
 	public void aLaterReadingStandsOnlyWhenNobodySeesTheRest() {
 		Holdings holdings = new Holdings();
