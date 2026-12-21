@@ -177,10 +177,22 @@ public final class UniformWarnings {
 		return declarationLine(code, name, new BitSet());
 	}
 
-	// The first one not on a line of off, which counts from 0.
+	// The first one in the code that is compiled: lines of off, which
+	// count from 0, are read as empty.
 	static int declarationLine(@NonNull String code, @NonNull String name,
 			@NonNull BitSet off) {
-		int[] declaration = declaration(code, name, off);
+		if (!off.isEmpty()) {
+			var compiled = new StringBuilder(code);
+			for (int i = 0, line = 0; i < compiled.length(); ++i) {
+				if (compiled.charAt(i) == '\n') {
+					++line;
+				} else if (off.get(line)) {
+					compiled.setCharAt(i, ' ');
+				}
+			}
+			code = compiled.toString();
+		}
+		int[] declaration = declaration(code, name);
 		if (declaration == null) {
 			return 0;
 		}
@@ -197,20 +209,9 @@ public final class UniformWarnings {
 	// it says the name, or null.
 	@Nullable
 	private static int[] declaration(@NonNull String code,
-			@NonNull String name, @NonNull BitSet off) {
-		int line = 0;
-		int counted = 0;
+			@NonNull String name) {
 		for (int at = 0; (at = Word.find(code, "uniform", at)) >= 0; ) {
 			int end = Word.end(code, at);
-			for (; counted < at; ++counted) {
-				if (code.charAt(counted) == '\n') {
-					++line;
-				}
-			}
-			if (off.get(line)) {
-				at = end;
-				continue;
-			}
 			int said = Word.find(code, name, end);
 			if (said < 0) {
 				return null;
@@ -231,7 +232,7 @@ public final class UniformWarnings {
 	// own precision or by a default one for int before it; false for one
 	// not declared.
 	static boolean lacksHighp(@NonNull String code, @NonNull String name) {
-		int[] declaration = declaration(code, name, new BitSet());
+		int[] declaration = declaration(code, name);
 		if (declaration == null || Word.find(code.substring(declaration[0],
 				declaration[1]), "highp", 0) >= 0) {
 			return false;

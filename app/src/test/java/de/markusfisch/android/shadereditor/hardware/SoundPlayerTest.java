@@ -409,11 +409,12 @@ public class SoundPlayerTest {
 
 	// Unheard, frames of 60 a second with these pairs in every block made,
 	// from a restart or the start, until the sample heard is at least
-	// until. Returns it.
+	// until, or twice the frames that takes. Returns it.
 	private long frames(@NonNull float[] pairs, long until) {
 		long sample = 0;
 		long made = 0;
-		while (sample < until) {
+		for (long frame = 0; frame < 2 * (until / 800 + 4) && sample < until;
+				++frame) {
 			while (made < sample + 4 * BLOCK) {
 				long first = player.next();
 				player.put(first, pairs);
@@ -463,22 +464,42 @@ public class SoundPlayerTest {
 		player.end();
 	}
 
-	// A frame of a second, as at fps=1: the next frame finds its second
-	// written and is a second later. The timeout only turns a writer that
-	// stops short into a failure; nothing waits for a time.
-	@Test(timeout = 20000)
-	public void unheardAFrameOfASecondIsASecond() {
+	// Unheard: a block whenever the writer waits for one, until it waits
+	// for the picture's time; two seconds of blocks at most.
+	private void feed() {
+		for (int step = 0; step < 2 * RATE / BLOCK && !player.awaitRest();
+				++step) {
+			make();
+		}
+	}
+
+	// Frames longer than the ring, as at fps=1: the time goes on a second
+	// a frame, and a Step, of no time, moves nothing: not the sample, not
+	// what a pass sees.
+	@Test
+	public void unheardFramesLongerThanTheRingKeepWhatThePictureSees() {
 		player.setRead(true);
 		// Three blocks: the first is taken, so the picture's time began.
 		for (int i = 0; i < 3; ++i) {
 			make();
 		}
-		player.heard(1);
-		// The block after the second was taken, so the second was written.
-		while (make() < 2L * RATE + 2 * BLOCK) {
-			continue;
+		long sample = 0;
+		for (int frame = 0; frame < 4; ++frame) {
+			feed();
+			long heard = player.heard(1);
+			assertTrue(heard + " after " + sample, heard > sample &&
+					heard - sample <= RATE + 4 * BLOCK);
+			sample = heard;
 		}
-		assertEquals(2 * RATE, player.heard(1));
+		assertTrue("at " + sample, sample >= 3 * RATE);
+		var left = new float[SoundPlayer.READ];
+		var right = new float[SoundPlayer.READ];
+		long seen = player.samples(left, right);
+		var before = left.clone();
+		feed();
+		assertEquals(sample, player.heard(0));
+		assertEquals(seen, player.samples(left, right));
+		assertArrayEquals(before, left, 0f);
 		player.end();
 	}
 

@@ -8,6 +8,7 @@ import static de.markusfisch.android.shadereditor.opengl.TestProjects.path;
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.prepare;
 
 import android.content.Context;
+import android.hardware.SensorEventListener;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -19,10 +20,13 @@ import org.junit.Test;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import de.markusfisch.android.shadereditor.hardware.MicInputListener;
+import de.markusfisch.android.shadereditor.hardware.SensorRegistry;
 import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 
@@ -43,7 +47,28 @@ public class SoundMakerTest {
 		final Semaphore closed = new Semaphore(0);
 		final AtomicInteger opened = new AtomicInteger();
 		final AtomicInteger microphones = new AtomicInteger();
+		// The sensors registered now, of every kind.
+		final Map<SensorEventListener, Integer> sensors =
+				new ConcurrentHashMap<>();
 		volatile Runnable lost;
+
+		@NonNull
+		@Override
+		public SensorRegistry sensors() {
+			return new SensorRegistry() {
+				@Override
+				public boolean register(@NonNull SensorEventListener listener,
+						int sensorType, int period) {
+					sensors.put(listener, sensorType);
+					return true;
+				}
+
+				@Override
+				public void unregister(@NonNull SensorEventListener listener) {
+					sensors.remove(listener);
+				}
+			};
+		}
 
 		@NonNull
 		@Override
@@ -443,6 +468,30 @@ public class SoundMakerTest {
 		assertTrue(error.message(), error.message().contains("micAmplitude"));
 		assertEquals(path("Song.frag"), error.file());
 		assertEquals(0, error.line());
+	}
+
+	// Unheard, a sound holds no sensor, not even one that is not of
+	// motion, such as the light.
+	@Test
+	public void anUnheardSoundHoldsNoSensor() {
+		show("uniform float light;", "uniform float nothingProvidesThis;");
+		told.acquireUninterruptibly();
+		assertTrue(host.sensors.toString(), host.sensors.isEmpty());
+	}
+
+	// GL reads the declaration after the #if 0, whose name is on a line
+	// apart.
+	@Test
+	public void aRefusalIsAtTheDeclarationGlReadsAlsoAcrossLines() {
+		show("uniform float", "#if 0", "micAmplitude;", "#else", "spare;",
+				"#endif", "uniform float micAmplitude;",
+				"uniform float nothingProvidesThis;");
+		sound.setAudible(true);
+		told.acquireUninterruptibly();
+		var error = sound.problems().get(0);
+		assertTrue(error.message(), error.message().contains("micAmplitude"));
+		assertEquals(path("Song.frag"), error.file());
+		assertEquals(8, error.line());
 	}
 
 	@Test
