@@ -2,23 +2,12 @@ package de.markusfisch.android.shadereditor.hardware;
 
 import static org.junit.Assert.assertArrayEquals;
 
-import android.hardware.SensorEventListener;
 
-import androidx.annotation.NonNull;
 
 import org.junit.Test;
 
 public class AccelerometerListenerTest {
-	private static final SensorRegistry REGISTRY = new SensorRegistry() {
-		@Override
-		public boolean register(@NonNull SensorEventListener listener, int type, int period) {
-			return true;
-		}
-
-		@Override
-		public void unregister(@NonNull SensorEventListener listener) {
-		}
-	};
+	private static final SensorRegistry REGISTRY = FakeSensors.all();
 
 	// After a rest the filter starts from the first reading: gravity as
 	// it lies then, no linear acceleration, not a gravity of long ago.

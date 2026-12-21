@@ -18,22 +18,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 // What a sensor may do that Android's documentation allows.
 public class SensorReadingsTest {
-	private static class Registry implements SensorRegistry {
-		final AtomicInteger registered = new AtomicInteger();
-		final AtomicInteger unregistered = new AtomicInteger();
-
-		@Override
-		public boolean register(@NonNull SensorEventListener listener, int type, int period) {
-			registered.incrementAndGet();
-			return true;
-		}
-
-		@Override
-		public void unregister(@NonNull SensorEventListener listener) {
-			unregistered.incrementAndGet();
-		}
-	}
-
 	private static float[] read(AbstractListener listener, int size) {
 		float[] out = new float[size];
 		listener.sample.read(out);
@@ -42,7 +26,7 @@ public class SensorReadingsTest {
 
 	@Test
 	public void nanAndTooFewNumbersAreNoReading() {
-		var registry = new Registry();
+		var registry = FakeSensors.all();
 		var accelerometer = new AccelerometerListener(registry);
 		accelerometer.register();
 		accelerometer.onSensorChanged(SensorEvents.of(1, 0f, 0f, 9.81f));
@@ -83,7 +67,7 @@ public class SensorReadingsTest {
 
 	@Test
 	public void aBrokenRotationVectorIsNoStartAndNoTurn() {
-		var listener = new RotationVectorListener(new Registry(), false);
+		var listener = new RotationVectorListener(FakeSensors.all(), false);
 		listener.register();
 		listener.onSensorChanged(SensorEvents.of(1, .1f, .2f));
 		listener.onSensorChanged(SensorEvents.of(2, .1f, Float.NaN, .3f));
@@ -92,7 +76,7 @@ public class SensorReadingsTest {
 		listener.onSensorChanged(SensorEvents.of(4, .1f, .2f, .3f, .9273618f, .01f));
 		assertArrayEquals(new float[]{.1f, .2f, .3f, .9273618f}, read(listener, 4), 1e-6f);
 
-		var gyroscope = new GyroscopeListener(new Registry());
+		var gyroscope = new GyroscopeListener(FakeSensors.all());
 		gyroscope.register();
 		float[] pose = {0f, 0f, 0f, 1f};
 		gyroscope.onVector(new float[]{Float.NaN, 0f, 0f, 1f});
@@ -105,7 +89,7 @@ public class SensorReadingsTest {
 	// The sum of the gyroscope's rate, for a phone without a game vector.
 	@Test
 	public void aGapOrATimestampGoingBackTurnsNothing() {
-		var registry = new Registry() {
+		var registry = new FakeSensors() {
 			@Override
 			public boolean register(@NonNull SensorEventListener l, int type, int period) {
 				return type == Sensor.TYPE_GYROSCOPE;
@@ -126,7 +110,7 @@ public class SensorReadingsTest {
 
 	@Test
 	public void registeringAndUnregisteringInQuickSuccessionStaysBalanced() {
-		var registry = new Registry();
+		var registry = FakeSensors.all();
 		var listener = new GravityListener(registry);
 		assertTrue(listener.register());
 		// Registered already: nothing twice.
@@ -135,17 +119,17 @@ public class SensorReadingsTest {
 		listener.unregister();
 		assertTrue(listener.register());
 		listener.unregister();
-		assertEquals(2, registry.registered.get());
-		assertEquals(2, registry.unregistered.get());
+		assertEquals(2, registry.registered.size());
+		assertEquals(2, registry.unregistrations.size());
 		// Never registered: nothing to resume.
 		assertFalse(new GravityListener(registry).resume());
-		assertEquals(2, registry.registered.get());
+		assertEquals(2, registry.registered.size());
 	}
 
 	// A reading after unregister (one was under way) is harmless.
 	@Test
 	public void aReadingAfterUnregisterIsWholeAndHarmless() {
-		var listener = new GravityListener(new Registry());
+		var listener = new GravityListener(FakeSensors.all());
 		listener.register();
 		listener.unregister();
 		listener.onSensorChanged(SensorEvents.of(1, 1f, 2f, 3f));
@@ -156,7 +140,7 @@ public class SensorReadingsTest {
 	// one that holds the test (the main thread's role) does nothing.
 	@Test
 	public void readingsComeOutWholeWhileAnotherThreadIsHeld() throws Exception {
-		var listener = new GravityListener(new Registry());
+		var listener = new GravityListener(FakeSensors.all());
 		listener.register();
 		var held = new CountDownLatch(1);
 		var done = new AtomicBoolean();
@@ -192,7 +176,7 @@ public class SensorReadingsTest {
 	// register() returns: a quaternion is not a rate.
 	@Test
 	public void aReadingDuringRegisterIsAQuaternion() {
-		var listener = new GyroscopeListener(new Registry() {
+		var listener = new GyroscopeListener(new FakeSensors() {
 			@Override
 			public boolean register(@NonNull SensorEventListener l, int type, int period) {
 				// What registered is the listener itself.

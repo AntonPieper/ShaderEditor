@@ -9,13 +9,10 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
-import android.content.Context;
 import android.hardware.Sensor;
-import android.hardware.SensorEventListener;
 import android.view.Surface;
 
 import androidx.annotation.NonNull;
-import androidx.lifecycle.LifecycleOwner;
 
 import org.junit.Test;
 
@@ -30,6 +27,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.hardware.AbstractListener;
+import de.markusfisch.android.shadereditor.hardware.FakeSensors;
 import de.markusfisch.android.shadereditor.hardware.Sample;
 import de.markusfisch.android.shadereditor.hardware.SensorRegistry;
 import de.markusfisch.android.shadereditor.opengl.SensorSources.Accelerometer;
@@ -52,65 +50,13 @@ public class SensorSourcesTest {
 	private static final int MAGNETIC = Sensor.TYPE_MAGNETIC_FIELD;
 	private static final int ROTATION_VECTOR = Sensor.TYPE_ROTATION_VECTOR;
 	private static final int GAME_VECTOR = Sensor.TYPE_GAME_ROTATION_VECTOR;
-	private static final EngineHost HOST = new EngineHost() {
-		@NonNull
-		@Override
-		public Context context() {
-			throw new UnsupportedOperationException();
-		}
-
-		@Override
-		public boolean onPermissionNeeded(@NonNull String permission,
-				@NonNull Runnable granted, @NonNull Runnable denied) {
-			return false;
-		}
-
-		@Override
-		public boolean onNotificationAccessNeeded() {
-			return false;
-		}
-
-		@Override
-		public LifecycleOwner cameraOwner() {
-			return null;
-		}
-	};
 
 	// Real sources on a device that has only the given sensor types.
-	private static final class Device implements SensorRegistry {
-		final List<Integer> registrations = new ArrayList<>();
-		final Map<Integer, Integer> periods = new HashMap<>();
-		final Set<Integer> present = new HashSet<>();
-		final Map<Integer, AbstractListener> listeners = new HashMap<>();
-		final UniformSources sources = new UniformSources(HOST, this);
+	private static final class Device extends FakeSensors {
+		final UniformSources sources = new UniformSources(UniformSourcesTest.HOST, this);
 
 		Device(int... sensorTypes) {
-			for (int type : sensorTypes) {
-				present.add(type);
-			}
-		}
-
-		@Override
-		public boolean register(@NonNull SensorEventListener listener, int sensorType,
-				int period) {
-			registrations.add(sensorType);
-			periods.put(sensorType, period);
-			if (!present.contains(sensorType)) {
-				return false;
-			}
-			listeners.put(sensorType, (AbstractListener) listener);
-			return true;
-		}
-
-		final List<Integer> unregistrations = new ArrayList<>();
-
-		@Override
-		public void unregister(@NonNull SensorEventListener listener) {
-			listeners.forEach((type, registered) -> {
-				if (registered == listener) {
-					unregistrations.add(type);
-				}
-			});
+			super(sensorTypes);
 		}
 
 		final List<ScreenTurn> watching = new ArrayList<>();
@@ -135,7 +81,7 @@ public class SensorSourcesTest {
 
 		@NonNull
 		Sample sample(int sensorType) {
-			return listeners.get(sensorType).sample;
+			return ((AbstractListener) listeners.get(sensorType)).sample;
 		}
 
 		int registrationsOf(int sensorType) {
@@ -214,7 +160,7 @@ public class SensorSourcesTest {
 	@Test
 	public void twoEnginesReadOneSensorEachItsOwn() {
 		var device = new Device(GRAVITY);
-		var other = new UniformSources(HOST, device);
+		var other = new UniformSources(UniformSourcesTest.HOST, device);
 		device.sources.start(Gravity.KEY);
 		other.start(Gravity.KEY);
 		assertEquals(2, device.registrationsOf(GRAVITY));
@@ -440,7 +386,7 @@ public class SensorSourcesTest {
 			int[] told = new int[1];
 			device.sources.setOnChange(() -> ++told[0]);
 			device.link(sensor.getKey());
-			var listener = device.listeners.get(sensor.getValue());
+			var listener = (AbstractListener) device.listeners.get(sensor.getValue());
 			// Android gives more values than the sensor has.
 			for (float reading : new float[]{3f, 3f, 4f, 4f, 3f}) {
 				listener.publish(new float[]{reading, told[0], 0f});
