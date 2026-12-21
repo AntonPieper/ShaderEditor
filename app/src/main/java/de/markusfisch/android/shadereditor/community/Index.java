@@ -25,7 +25,8 @@ public final class Index {
 	// What the format promises; a site that sends more is cut short.
 	private static final int NAME = 48;
 	private static final int LINE = 140;
-	private static final int ID = 200;
+	/** The most characters an id has. */
+	static final int ID = 200;
 
 	/** A file that is not usable, and whether only a newer app reads it. */
 	public static final class Unreadable extends Exception {

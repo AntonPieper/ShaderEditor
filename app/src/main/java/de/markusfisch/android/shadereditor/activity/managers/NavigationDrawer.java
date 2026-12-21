@@ -1436,12 +1436,28 @@ public class NavigationDrawer implements ShaderList {
 
 	// As an example opens from list, once it is on the phone.
 	private void openOther(@NonNull String id, @Nullable OpenedFrom list) {
-		others.open(id, shown -> {
-			if (host.onOpenFile(shown.id(), shown.path(), false, null,
-					list)) {
-				close();
-			}
-		});
+		others.open(id, shown -> opened(shown, list));
+	}
+
+	private void opened(@NonNull Projects.Shown shown,
+			@Nullable OpenedFrom list) {
+		if (host.onOpenFile(shown.id(), shown.path(), false, null, list)) {
+			close();
+		}
+	}
+
+	/**
+	 * Open the shader of Community with id as a tap on it opens it,
+	 * which no list led to, once the list says the site has it. Without
+	 * id, go on with the one a screen before this one waited for.
+	 *
+	 * @param missing called after why the shader cannot be had was told
+	 * @return whether there is a shader to wait for: not where no shader
+	 * of other people can be had
+	 */
+	boolean openLinked(@Nullable String id, @NonNull Runnable missing) {
+		return others != null &&
+				others.openLinked(id, shown -> opened(shown, null), missing);
 	}
 
 	// The README with key of the folder shown, rendered in its sheet, as

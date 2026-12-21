@@ -17,6 +17,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import de.markusfisch.android.shadereditor.community.Catalog;
+import de.markusfisch.android.shadereditor.community.Link;
 import de.markusfisch.android.shadereditor.community.Site;
 import de.markusfisch.android.shadereditor.navigation.Explore;
 import de.markusfisch.android.shadereditor.project.Projects;
@@ -27,7 +28,8 @@ import de.markusfisch.android.shadereditor.project.Projects;
  * on. Nothing is opened before something is asked for.
  */
 public final class CommunityHold extends ViewModel {
-	private static final URI HOME = URI.create(
+	/** The top of the site, whose pages a link may name. */
+	static final URI HOME = URI.create(
 			"https://antonpieper.github.io/shadereditor-community/");
 
 	// A request that hangs holds its thread until it times out: pictures,
@@ -42,6 +44,9 @@ public final class CommunityHold extends ViewModel {
 	String examples;
 	// Whether all that is new is shown, not the first of it.
 	boolean allNew;
+	// The id of the shader a link named, until it is opened or not to be
+	// had: a screen made again goes on with it.
+	final Link.Held linked = new Link.Held();
 	private Catalog catalog;
 
 	@NonNull

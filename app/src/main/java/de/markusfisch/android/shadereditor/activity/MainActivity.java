@@ -30,6 +30,7 @@ import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.activity.managers.DatabaseScreen;
+import de.markusfisch.android.shadereditor.activity.managers.ErrorBanner;
 import de.markusfisch.android.shadereditor.activity.managers.ExtraKeysManager;
 import de.markusfisch.android.shadereditor.activity.managers.LibraryScreen;
 import de.markusfisch.android.shadereditor.activity.managers.MainMenuManager;
@@ -402,6 +403,8 @@ public class MainActivity extends AppCompatActivity {
 			// the code is hidden and every step is built again: the same
 			// error is not shown again then.
 			private ProjectDiagnostic lastError;
+			// The bar telling it: it stays only while the report holds it.
+			private final ErrorBanner errorBanner = new ErrorBanner();
 			// A new icon is a new drawable and a layout: only on a change.
 			private int shownIcon;
 
@@ -433,6 +436,7 @@ public class MainActivity extends AppCompatActivity {
 					showErrors.setVisibility(View.GONE);
 					shownWarnings = List.of();
 					lastError = null;
+					errorBanner.hide();
 				});
 			}
 
@@ -469,16 +473,28 @@ public class MainActivity extends AppCompatActivity {
 						for (var diagnostic : infoLog) {
 							if (diagnostic.severity() ==
 									ProjectDiagnostic.Severity.ERROR) {
-								if (!editorFragment.showsErrorMessage(
-										diagnostic) && !(screen.isTuning() &&
-										diagnostic.equals(before))) {
-									showError(diagnostic.toString());
-								}
 								lastError = diagnostic;
 								break;
 							}
 						}
+						// The build of another file is not of the error
+						// the bar tells, whatever time it has left.
+						errorBanner.reported(lastError);
+						if (lastError != null &&
+								!editorFragment.showsErrorMessage(lastError) &&
+								!(screen.isTuning() &&
+										lastError.equals(before))) {
+							Snackbar bar = showError(lastError.toString());
+							errorBanner.show(lastError, bar == null
+									? null
+									: () -> {
+										bar.getView()
+												.setVisibility(View.GONE);
+										bar.dismiss();
+									});
+						}
 					} else {
+						errorBanner.reported(null);
 						// One that no longer holds goes at once, as when
 						// the permission was allowed while the app was
 						// away: hidden, it is not animated out over the
