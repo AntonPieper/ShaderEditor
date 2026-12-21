@@ -13,9 +13,10 @@ import java.util.Map;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 
-/** What was read belongs to the place, not to the screen. */
-public class KeptTest {
+/** What was read belongs to the place, for as long as the screen's model. */
+public class PlacesTest {
 	private static final Level ROOT = Level.root("turn1234");
+	private final Places places = new Places();
 
 	private static Contents read() {
 		return new Contents("", List.of(
@@ -27,13 +28,13 @@ public class KeptTest {
 
 	@Test
 	public void aScreenMadeAgainFindsWhatWasRead() {
-		Kept before = Kept.of("place-a");
+		PlaceReading before = places.of("place-a");
 		before.known = read();
 		before.holdings.put(Latest.of(before.known), Map.of(), false);
-		assertNull(Kept.of("place-b").known);
-		assertNotSame(before, Kept.of("place-b"));
+		assertNull(places.of("place-b").known);
+		assertNotSame(before, places.of("place-b"));
 		// The same place, from the screen made after the turn.
-		Kept after = Kept.of("place-a");
+		PlaceReading after = places.of("place-a");
 		assertSame(before, after);
 		assertSame(before.known, after.known);
 		// So Recent does not stand as three empty places.
@@ -43,7 +44,7 @@ public class KeptTest {
 	// A folder read is a tile or a row as it first was, also after a turn.
 	@Test
 	public void aFolderKeepsItsKindAcrossATurn() {
-		Kept kept = Kept.of("place-c");
+		PlaceReading kept = places.of("place-c");
 		Row folder = Reading.row(ROOT, new Reading.Entry("F", true, 1));
 		// Listed before it was read: an empty frame, a tile.
 		assertEquals(true, Tiles.is(kept.holdings.row(folder, null, false,
@@ -52,9 +53,19 @@ public class KeptTest {
 				path -> null)));
 		// The screen made again asks the same holdings: still a tile, and
 		// what it holds is said at once.
-		Row again = Kept.of("place-c").holdings.row(folder, null, false,
+		Row again = places.of("place-c").holdings.row(folder, null, false,
 				Wording.AT_ZERO);
 		assertEquals(true, Tiles.is(again));
 		assertEquals("1 shaders", again.picture().under());
+	}
+
+	// A new screen, after it was left or its process ended, reads again.
+	@Test
+	public void aNewModelReadsAgain() {
+		places.of("place-a").known = read();
+		places.examplesFilled = "examples";
+		Places fresh = new Places();
+		assertNull(fresh.of("place-a").known);
+		assertNull(fresh.examplesFilled);
 	}
 }

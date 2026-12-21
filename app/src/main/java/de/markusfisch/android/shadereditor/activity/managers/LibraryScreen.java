@@ -43,6 +43,7 @@ import de.markusfisch.android.shadereditor.project.Library;
 import de.markusfisch.android.shadereditor.project.LibraryMove;
 import de.markusfisch.android.shadereditor.project.AppTextures;
 import de.markusfisch.android.shadereditor.navigation.OpenedFrom;
+import de.markusfisch.android.shadereditor.navigation.Places;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -109,6 +110,8 @@ public final class LibraryScreen implements ShaderScreen {
 	private StepRow steps;
 	@NonNull
 	private final ProjectHolds holds;
+	@NonNull
+	private final Places places;
 	@Nullable
 	private ProjectFileManager files;
 	@Nullable
@@ -223,6 +226,7 @@ public final class LibraryScreen implements ShaderScreen {
 		this.dataSource = dataSource;
 		this.host = host;
 		holds = new ProjectHolds(model.holds());
+		places = model.places();
 		links = new ProjectLinks(activity, holds,
 				new ProjectLinks.Host() {
 					@Override
@@ -493,7 +497,7 @@ public final class LibraryScreen implements ShaderScreen {
 		links.setPassShow(passes::show);
 	
 		drawer = createDrawer();
-		steps = new StepRow(activity, drawer::looks, drawer.others(),
+		steps = new StepRow(activity, places, drawer::looks, drawer.others(),
 				new StepRow.Host() {
 					@Override
 					public void open(@NonNull OpenedFrom.Entry entry,
@@ -586,7 +590,7 @@ public final class LibraryScreen implements ShaderScreen {
 		startLibrary(show);
 		libraryAdd.resume();
 		// The examples are a folder like any other, with their pictures.
-		ExamplePictures.fill(activity, holds.projects(),
+		ExamplePictures.fill(activity, holds.projects(), places,
 				shaderListManager::loadShadersAsync);
 	}
 
@@ -1516,7 +1520,7 @@ public final class LibraryScreen implements ShaderScreen {
 
 	@NonNull
 	private NavigationDrawer createDrawer() {
-		return new NavigationDrawer(activity, holds,
+		return new NavigationDrawer(activity, holds, places,
 				new NavigationDrawer.Host() {
 					@Override
 					public boolean onOpenFile(@NonNull String key,

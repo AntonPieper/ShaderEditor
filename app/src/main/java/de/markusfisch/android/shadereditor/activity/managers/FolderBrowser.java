@@ -34,6 +34,7 @@ import de.markusfisch.android.shadereditor.navigation.Listing;
 import de.markusfisch.android.shadereditor.navigation.Notice;
 import de.markusfisch.android.shadereditor.navigation.OpenedFrom;
 import de.markusfisch.android.shadereditor.navigation.Order;
+import de.markusfisch.android.shadereditor.navigation.Places;
 import de.markusfisch.android.shadereditor.navigation.Others;
 import de.markusfisch.android.shadereditor.navigation.Recent;
 import de.markusfisch.android.shadereditor.navigation.Row;
@@ -89,6 +90,9 @@ final class FolderBrowser {
 
 	private final Context context;
 	private final ProjectHolds holds;
+	// Null where nothing is searched and no look is chosen.
+	@Nullable
+	private final Places places;
 	private final Projects projects;
 	private final Executor listings;
 	private final Handler handler;
@@ -150,13 +154,15 @@ final class FolderBrowser {
 	 * @param actor  does what the menus of the rows offer, or null
 	 */
 	FolderBrowser(@NonNull View view, @NonNull ProjectHolds holds,
-			@NonNull Executor listings, @NonNull Handler handler,
+			@Nullable Places places, @NonNull Executor listings,
+			@NonNull Handler handler,
 			@NonNull StorageRoot storageRoot,
 			@NonNull LibraryRoot libraryRoot,
 			@Nullable FolderSource.Opener opener,
 			@Nullable FolderSource.Actor actor, @NonNull Host host) {
 		context = view.getContext();
 		this.holds = holds;
+		this.places = places;
 		projects = holds.projects();
 		this.listings = listings;
 		this.handler = handler;
@@ -173,7 +179,7 @@ final class FolderBrowser {
 		list = initList(R.id.navigation_list);
 		nextList = initList(R.id.navigation_list_next);
 		search = view.findViewById(R.id.navigation_search) != null
-				? new GoToFile(view, holds, handler, this)
+				? new GoToFile(view, holds, places, handler, this)
 				: null;
 	}
 
@@ -538,7 +544,7 @@ final class FolderBrowser {
 	@NonNull
 	private FolderSource make(@NonNull String key, @NonNull Level at) {
 		ContentsReader holdings = host.choosesLook()
-				? new ContentsReader(key)
+				? new ContentsReader(places.of(key))
 				: null;
 		FolderSource made = new FolderSource(context, holds, listings,
 				handler, key, storageRoot, opener, actor,

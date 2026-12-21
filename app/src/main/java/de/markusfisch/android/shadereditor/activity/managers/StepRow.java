@@ -29,10 +29,10 @@ import de.markusfisch.android.shadereditor.adapter.NavigationAdapter;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.navigation.Contents;
 import de.markusfisch.android.shadereditor.navigation.Item;
-import de.markusfisch.android.shadereditor.navigation.Kept;
 import de.markusfisch.android.shadereditor.navigation.Notice;
 import de.markusfisch.android.shadereditor.navigation.OpenedFrom;
 import de.markusfisch.android.shadereditor.navigation.Others;
+import de.markusfisch.android.shadereditor.navigation.Places;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.Steps;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -76,6 +76,8 @@ final class StepRow implements UIManager.Stepping {
 	private static final int AROUND = 24;
 
 	private final AppCompatActivity activity;
+	@NonNull
+	private final Places places;
 	private final Looks looks;
 	// The shaders of other people, or null where none are.
 	@Nullable
@@ -124,9 +126,11 @@ final class StepRow implements UIManager.Stepping {
 	// The tile that takes the focus once it is laid out, or -1.
 	private int focusAt = -1;
 
-	StepRow(@NonNull AppCompatActivity activity, @NonNull Looks looks,
-			@Nullable OtherShaders others, @NonNull Host host) {
+	StepRow(@NonNull AppCompatActivity activity, @NonNull Places places,
+			@NonNull Looks looks, @Nullable OtherShaders others,
+			@NonNull Host host) {
 		this.activity = activity;
+		this.places = places;
 		this.looks = looks;
 		this.others = others;
 		this.host = host;
@@ -393,12 +397,12 @@ final class StepRow implements UIManager.Stepping {
 	}
 
 	// What the drawer read last of the places the list lies in.
-	private static Map<String, Contents> known(
+	private Map<String, Contents> known(
 			@NonNull OpenedFrom incoming) {
 		Map<String, Contents> known = new HashMap<>();
 		for (OpenedFrom.Entry entry : incoming.entries()) {
 			if (!known.containsKey(entry.key())) {
-				known.put(entry.key(), Kept.of(entry.key()).known);
+				known.put(entry.key(), places.of(entry.key()).known);
 			}
 		}
 		return known;
@@ -407,7 +411,7 @@ final class StepRow implements UIManager.Stepping {
 	// The shaders of the folder a shader opened from no list lies in.
 	@Nullable
 	private OpenedFrom folderOf(@NonNull OpenedFrom.Entry now) {
-		return Steps.ofFolder(now.key(), Kept.of(now.key()).known, now,
+		return Steps.ofFolder(now.key(), places.of(now.key()).known, now,
 				activity.getString(R.string.app_name),
 				!ShaderEditorApp.preferences.sortByLastModification());
 	}

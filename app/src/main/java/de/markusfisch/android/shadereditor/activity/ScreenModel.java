@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelProvider;
 import androidx.lifecycle.viewmodel.ViewModelInitializer;
 
 import de.markusfisch.android.shadereditor.activity.managers.ProjectHolds;
+import de.markusfisch.android.shadereditor.navigation.Places;
 import de.markusfisch.android.shadereditor.project.Projects;
 
 /**
@@ -24,6 +25,7 @@ public final class ScreenModel extends ViewModel {
 
 	@NonNull
 	private final ProjectHolds.Shared holds;
+	private final Places places = new Places();
 
 	public ScreenModel(@NonNull ProjectHolds.Shared holds) {
 		this.holds = holds;
@@ -32,6 +34,11 @@ public final class ScreenModel extends ViewModel {
 	@NonNull
 	public ProjectHolds.Shared holds() {
 		return holds;
+	}
+
+	@NonNull
+	public Places places() {
+		return places;
 	}
 
 	@Override

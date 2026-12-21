@@ -20,6 +20,7 @@ import java.util.concurrent.Executors;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.adapter.Samples;
+import de.markusfisch.android.shadereditor.navigation.Places;
 import de.markusfisch.android.shadereditor.project.Previews;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
@@ -41,23 +42,20 @@ final class ExamplePictures {
 	private static final String WEBP = ".webp";
 	private static final Executor READING =
 			Executors.newSingleThreadExecutor();
-	// The session filled in this process, so that a rotation reads none of
-	// the pictures back. On main.
-	private static String filled;
 
 	private ExamplePictures() {
 	}
 
 	/** Fill the store; kept is called on the main thread after. */
 	static void fill(@NonNull Context context, @NonNull Projects projects,
-			@NonNull Runnable kept) {
+			@NonNull Places places, @NonNull Runnable kept) {
 		Context app = context.getApplicationContext();
 		Handler main = new Handler(Looper.getMainLooper());
 		projects.examples(app.getString(R.string.nav_explore), key -> {
-			if (key == null || key.equals(filled)) {
+			if (key == null || key.equals(places.examplesFilled)) {
 				return;
 			}
-			filled = key;
+			places.examplesFilled = key;
 			READING.execute(() -> {
 				Previews previews = projects.previews(key);
 				if (previews == null) {

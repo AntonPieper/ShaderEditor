@@ -81,6 +81,7 @@ import de.markusfisch.android.shadereditor.navigation.Listing;
 import de.markusfisch.android.shadereditor.navigation.Notice;
 import de.markusfisch.android.shadereditor.navigation.OpenedFrom;
 import de.markusfisch.android.shadereditor.navigation.Others;
+import de.markusfisch.android.shadereditor.navigation.Places;
 import de.markusfisch.android.shadereditor.navigation.Readme;
 import de.markusfisch.android.shadereditor.navigation.Recent;
 import de.markusfisch.android.shadereditor.navigation.Row;
@@ -164,6 +165,8 @@ public class NavigationDrawer implements ShaderList {
 	private final StorageRoot storageRoot;
 	private final Projects projects;
 	private final ProjectHolds holds;
+	@NonNull
+	private final Places places;
 	private final ActivityResultLauncher<Intent> pickFolder;
 	private final ActivityResultLauncher<Intent> pickFile;
 	private final ActivityResultLauncher<Intent> pickLocation;
@@ -248,7 +251,7 @@ public class NavigationDrawer implements ShaderList {
 	private Bundle following;
 
 	public NavigationDrawer(@NonNull AppCompatActivity activity,
-			@NonNull ProjectHolds holds,
+			@NonNull ProjectHolds holds, @NonNull Places places,
 			@NonNull Host host) {
 		this.activity = activity;
 		this.host = host;
@@ -257,6 +260,7 @@ public class NavigationDrawer implements ShaderList {
 		libraryRoot = new LibraryRoot(activity, storageRoot, executor,
 				handler, this::refreshLibraryRoot);
 		this.holds = holds;
+		this.places = places;
 		projects = holds.projects();
 		projects.examples(activity.getString(R.string.nav_explore), key -> {
 			examplesKey = key;
@@ -404,7 +408,7 @@ public class NavigationDrawer implements ShaderList {
 								R.string.nav_pop_up_menu));
 					}
 				});
-		browser = new FolderBrowser(drawer, holds, listings, handler,
+		browser = new FolderBrowser(drawer, holds, places, listings, handler,
 				storageRoot, libraryRoot, opener(), folderActions::act,
 				browserHost());
 		others = OtherShaders.of(activity, projects, this::tell, () -> {

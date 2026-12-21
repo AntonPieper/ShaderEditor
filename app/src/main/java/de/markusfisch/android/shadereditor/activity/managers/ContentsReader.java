@@ -11,7 +11,7 @@ import java.util.List;
 
 import de.markusfisch.android.shadereditor.navigation.Contents;
 import de.markusfisch.android.shadereditor.navigation.Holdings;
-import de.markusfisch.android.shadereditor.navigation.Kept;
+import de.markusfisch.android.shadereditor.navigation.PlaceReading;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 
@@ -27,12 +27,12 @@ final class ContentsReader {
 
 	private final Handler handler = new Handler(Looper.getMainLooper());
 	// What was read stays with the place, past this screen.
-	private final Kept kept;
+	private final PlaceReading kept;
 	// Which walk is the last one asked for; those before it end.
 	private volatile int asked;
 
-	ContentsReader(@NonNull String key) {
-		kept = Kept.of(key);
+	ContentsReader(@NonNull PlaceReading kept) {
+		this.kept = kept;
 	}
 
 	/** What the folders of the place hold, said by the drawer. */

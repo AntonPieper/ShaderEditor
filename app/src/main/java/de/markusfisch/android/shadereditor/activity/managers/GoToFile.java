@@ -25,9 +25,9 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.navigation.Explore;
 import de.markusfisch.android.shadereditor.navigation.Finding;
 import de.markusfisch.android.shadereditor.navigation.FolderListing;
-import de.markusfisch.android.shadereditor.navigation.Kept;
 import de.markusfisch.android.shadereditor.navigation.Listing;
 import de.markusfisch.android.shadereditor.navigation.Notice;
+import de.markusfisch.android.shadereditor.navigation.Places;
 import de.markusfisch.android.shadereditor.navigation.Readme;
 import de.markusfisch.android.shadereditor.navigation.Reading;
 import de.markusfisch.android.shadereditor.navigation.Row;
@@ -80,6 +80,8 @@ final class GoToFile {
 
 	private final Context context;
 	private final ProjectHolds holds;
+	@NonNull
+	private final Places places;
 	private final Handler handler;
 	private final FolderBrowser browser;
 	// The buttons of the bar, which the field takes the place of.
@@ -103,9 +105,11 @@ final class GoToFile {
 
 	/** @param view holds the bar, with its buttons and the field */
 	GoToFile(@NonNull View view, @NonNull ProjectHolds holds,
-			@NonNull Handler handler, @NonNull FolderBrowser browser) {
+			@NonNull Places places, @NonNull Handler handler,
+			@NonNull FolderBrowser browser) {
 		context = view.getContext();
 		this.holds = holds;
+		this.places = places;
 		this.handler = handler;
 		this.browser = browser;
 		column = (FitColumn) view;
@@ -371,9 +375,9 @@ final class GoToFile {
 					project.conflicts().keySet());
 			Set<String> passes = FolderListing.passes(
 					FolderSource.used(project));
-			// What the drawer read already, taken here: Kept is the main
-			// thread's. It counts, as what a walk reads does.
-			List<OpenProject.Item> kept = Kept.of(id).items;
+			// What the drawer read already, taken here: the places are the
+			// main thread's. It counts, as what a walk reads does.
+			List<OpenProject.Item> kept = places.of(id).items;
 			if (kept != null) {
 				walk.read.addAndGet(kept.size());
 			}
