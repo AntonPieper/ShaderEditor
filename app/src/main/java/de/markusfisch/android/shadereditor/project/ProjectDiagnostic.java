@@ -83,12 +83,18 @@ public record ProjectDiagnostic(
 
 	// Warnings alone leave the shader running.
 	public static boolean anyError(Iterable<ProjectDiagnostic> diagnostics) {
+		return errorCount(diagnostics) > 0;
+	}
+
+	/** How many of diagnostics are errors; warnings do not count. */
+	public static int errorCount(Iterable<ProjectDiagnostic> diagnostics) {
+		int errors = 0;
 		for (ProjectDiagnostic diagnostic : diagnostics) {
 			if (diagnostic.severity() == Severity.ERROR) {
-				return true;
+				++errors;
 			}
 		}
-		return false;
+		return errors;
 	}
 
 	// The warning a bar is made for: the first of reported that the last

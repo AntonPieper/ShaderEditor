@@ -5,8 +5,6 @@ import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.project.CompiledSource;
 import de.markusfisch.android.shadereditor.project.PreprocessorScan;
@@ -14,6 +12,7 @@ import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
 import de.markusfisch.android.shadereditor.project.SourceLocation;
 import de.markusfisch.android.shadereditor.project.SourceMap;
+import de.markusfisch.android.shadereditor.project.Word;
 
 // What a program of a plan compiles to. The vertex shader has the
 // fragment's version; code is the fragment with its comments blanked,
@@ -29,8 +28,6 @@ record PlanSource(
 	private static final float DEFAULT_FTIME_MAX = 3f;
 	// The macro whose number is the period of ftime.
 	static final String FTIME_PERIOD = "FTIME_PERIOD";
-	private static final Pattern FTIME = Pattern.compile(
-			FTIME_PERIOD + "[ \\t]+([0-9.]+)");
 
 	// Returns null and adds why when this context cannot compile it.
 	@Nullable
@@ -72,13 +69,15 @@ record PlanSource(
 		float fTimeMax = DEFAULT_FTIME_MAX;
 		List<ProjectDiagnostic> warnings = List.of();
 		for (var directive : scan.directives()) {
-			Matcher period = FTIME.matcher(directive.argument());
-			if (directive.name().equals("define") && period.matches()) {
-				fTimeMax = fTimeMax(period.group(1));
+			String period = directive.name().equals("define")
+					? fTimePeriod(directive.argument())
+					: null;
+			if (period != null) {
+				fTimeMax = fTimeMax(period);
 				if (Float.isNaN(fTimeMax)) {
 					// Upstream builds it with the default period.
 					warnings = List.of(fTimeWarning(program, directive.line(),
-							period.group(1)));
+							period));
 					fTimeMax = DEFAULT_FTIME_MAX;
 				}
 				break;
@@ -115,9 +114,8 @@ record PlanSource(
 	// Whether the code, not a comment, names the uniform.
 	private static boolean uses(@NonNull PreprocessorScan scan,
 			@NonNull String name) {
-		var token = Pattern.compile("\\b" + Pattern.quote(name) + "\\b");
 		for (String line : scan.code()) {
-			if (token.matcher(line).find()) {
+			if (Word.find(line, name, 0) >= 0) {
 				return true;
 			}
 		}
@@ -150,6 +148,23 @@ record PlanSource(
 			after = Math.max(after, line);
 		}
 		return after;
+	}
+
+	// The digits and dots a #define gives the period, or null.
+	@Nullable
+	private static String fTimePeriod(@NonNull String define) {
+		int end = FTIME_PERIOD.length();
+		if (!define.startsWith(FTIME_PERIOD) || end == define.length() ||
+				" \t".indexOf(define.charAt(end)) < 0) {
+			return null;
+		}
+		String period = define.substring(end).strip();
+		for (int i = 0; i < period.length(); ++i) {
+			if ("0123456789.".indexOf(period.charAt(i)) < 0) {
+				return null;
+			}
+		}
+		return period.isEmpty() ? null : period;
 	}
 
 	// NaN when the period is not a number, the default for one that is

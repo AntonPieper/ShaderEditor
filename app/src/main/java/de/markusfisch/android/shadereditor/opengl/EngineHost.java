@@ -9,6 +9,7 @@ import androidx.lifecycle.LifecycleOwner;
 import de.markusfisch.android.shadereditor.hardware.Loudspeaker;
 import de.markusfisch.android.shadereditor.hardware.MicInputListener;
 import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
+import de.markusfisch.android.shadereditor.hardware.SensorRegistry;
 
 public interface EngineHost {
 	@NonNull
@@ -45,4 +46,29 @@ public interface EngineHost {
 
 	@Nullable
 	LifecycleOwner cameraOwner();
+
+	// How the screen is turned, a Surface.ROTATION_*.
+	default int screenTurn() {
+		return 0;
+	}
+
+	// The frames the screen shows a second.
+	default float refreshRate() {
+		return 60f;
+	}
+
+	@NonNull
+	default SensorRegistry sensors() {
+		return SensorRegistry.of(context());
+	}
+
+	// Any thread: the clock frames are timed by.
+	default long nanoTime() {
+		return System.nanoTime();
+	}
+
+	@NonNull
+	default WallClock wallClock() {
+		return System::currentTimeMillis;
+	}
 }

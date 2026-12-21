@@ -14,8 +14,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.project.HostDirective.Frame;
 import de.markusfisch.android.shadereditor.project.HostDirective.Mipmap;
@@ -26,13 +24,13 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
 import de.markusfisch.android.shadereditor.project.RenderPlan.Sampling;
 import de.markusfisch.android.shadereditor.project.RenderPlan.Source;
+import de.markusfisch.android.shadereditor.project.Word;
 
 // What each active sampler of a pass reads, decided once after linking
 // from the pass's inputs and the samplers the program reflects. A sampler
 // without an input or an engine provider keeps the empty texture.
 final class PlanBindings {
-	private static final Pattern EXTERNAL = Pattern.compile(
-			"\\bsamplerExternalOES\\s+(\\w+)");
+	private static final String EXTERNAL = "samplerExternalOES";
 
 	// The texture made from an image: 2D, or a cubemap cut from a strip.
 	record Texture(@NonNull ProjectPath image, boolean cubemap) {
@@ -442,9 +440,13 @@ final class PlanBindings {
 	@NonNull
 	static Set<String> externalSamplers(@NonNull String code) {
 		var names = new LinkedHashSet<String>();
-		Matcher m = EXTERNAL.matcher(code);
-		while (m.find()) {
-			names.add(m.group(1));
+		// The word behind each samplerExternalOES.
+		for (int at = 0; (at = Word.find(code, EXTERNAL, at)) >= 0; ) {
+			int name = Word.skipSpace(code, at + EXTERNAL.length());
+			at = Word.end(code, name);
+			if (at > name) {
+				names.add(code.substring(name, at));
+			}
 		}
 		return names;
 	}

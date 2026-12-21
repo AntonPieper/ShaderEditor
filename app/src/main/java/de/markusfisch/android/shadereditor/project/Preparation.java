@@ -274,7 +274,7 @@ public record Preparation(
 		return hasErrors(diagnostics)
 				? null
 				: new RenderPlan(programs, passes, index.get(graph.entry),
-						reset, sound);
+						reset, graph.controls, sound);
 	}
 
 	private static RenderPlan.Program program(PassGraph.Node node) {

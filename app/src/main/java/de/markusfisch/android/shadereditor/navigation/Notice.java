@@ -5,16 +5,11 @@ import java.util.List;
 /**
  * What stands under the rows of a level that is being read or cannot
  * be: what is going on, the reason storage gave, or null, and the ways
- * out. The label names what {@link Action#SEARCH_ALL} searches.
+ * out.
  */
-public record Notice(Kind kind, String reason, List<Action> actions,
-		String label) {
+public record Notice(Kind kind, String reason, List<Action> actions) {
 	public Notice(Kind kind, String reason) {
-		this(kind, reason, actions(kind), null);
-	}
-
-	public Notice(Kind kind, String reason, List<Action> actions) {
-		this(kind, reason, actions, null);
+		this(kind, reason, actions(kind));
 	}
 
 	public enum Kind {
@@ -32,6 +27,8 @@ public record Notice(Kind kind, String reason, List<Action> actions,
 		LOST_FOLDER,
 		/** The single file opened before cannot be reached anymore. */
 		LOST_FILE,
+		/** The search is open and nothing is typed: the reason says what it searches. */
+		SEARCH_WHAT,
 		/** Folders are still searched. */
 		SEARCHING,
 		/** Searching was stopped. */
@@ -43,8 +40,6 @@ public record Notice(Kind kind, String reason, List<Action> actions,
 	public enum Action {
 		STOP,
 		TRY_AGAIN,
-		/** Search again from the root of the place. */
-		SEARCH_ALL,
 		CHOOSE_AGAIN,
 		REMOVE,
 		NEW_SHADER,
