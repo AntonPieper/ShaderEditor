@@ -1080,11 +1080,15 @@ final class PlanRuntime implements ShaderSwap.Build {
 		return taken;
 	}
 
-	// A problem with the samples, at the first input that reads them.
+	// A problem with the samples, at the first input that reads them in a
+	// pass that is drawn.
 	@NonNull
 	private ProjectDiagnostic soundError(@NonNull String problem) {
-		for (var linked : passes) {
-			for (var binding : linked.bindings.sounds) {
+		for (int i = 0; i < passes.size(); ++i) {
+			if (!schedule.draws(i)) {
+				continue;
+			}
+			for (var binding : passes.get(i).bindings.sounds) {
 				var input = binding.input();
 				return new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
 						input.uniform() + " " + problem, input.file(),
