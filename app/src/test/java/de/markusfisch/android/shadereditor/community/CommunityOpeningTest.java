@@ -386,6 +386,11 @@ public class CommunityOpeningTest {
 		assertEquals(path("Ink/main.frag"), app.take(served("anna/Ink",
 				new Zips().add("Wallpapers/Ink/main.frag", MAIN)
 						.add("Ink/main.frag", MAIN).end())).path());
+		// Fewer folders, not a shorter prefix: one folder of a long name is
+		// nearer than two of short ones.
+		assertEquals(path("Wallpapers/Ink.frag"), app.take(served("anna/Ink",
+				new Zips().add("X/Y/Ink/main.frag", MAIN)
+						.add("Wallpapers/Ink.frag", MAIN).end())).path());
 		// The file itself before a folder's main.frag, as before.
 		assertEquals(path("Ink.frag"), app.take(served("anna/Ink",
 				new Zips().add("Ink/main.frag", MAIN)

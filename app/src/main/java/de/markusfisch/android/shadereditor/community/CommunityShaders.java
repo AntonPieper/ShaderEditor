@@ -147,10 +147,10 @@ public final class CommunityShaders {
 			if (above >= 0 && name.startsWith(stem, above) &&
 					name.regionMatches(true, above + stem.length(), ENDING,
 							0, ENDING.length())) {
-				cost = above * 2;
+				cost = folders(name, above) * 2;
 			} else if ((above = nameAt(name, stem.length() + MAIN.length()))
 					>= 0 && name.startsWith(stem + MAIN, above)) {
-				cost = above * 2 + 1;
+				cost = folders(name, above) * 2 + 1;
 			}
 			if (cost >= 0 && cost < bestCost) {
 				best = path;
@@ -158,6 +158,17 @@ public final class CommunityShaders {
 			}
 		}
 		return best;
+	}
+
+	// How many folders name lies in above where its id's part begins.
+	private static int folders(String name, int above) {
+		int folders = 0;
+		for (int i = 0; i < above; ++i) {
+			if (name.charAt(i) == '/') {
+				++folders;
+			}
+		}
+		return folders;
 	}
 
 	// Where the last length characters of name begin, when that is the
