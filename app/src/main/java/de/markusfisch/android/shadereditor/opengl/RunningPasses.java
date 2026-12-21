@@ -73,6 +73,7 @@ public record RunningPasses(@NonNull List<Row> rows) {
 	 * @param problems   the build's warnings in its file
 	 * @param fps        the most often it is drawn a second, as its file
 	 *                   says, 0 for every frame
+	 * @param steps      how many times it runs when it is drawn
 	 */
 	public record Row(
 			@NonNull ProjectPath file,
@@ -84,7 +85,8 @@ public record RunningPasses(@NonNull List<Row> rows) {
 			@Nullable ProjectPath startsFrom,
 			@NonNull List<ProjectDiagnostic> problems,
 			@NonNull SizeLine sizeLine,
-			int fps) {
+			int fps,
+			int steps) {
 		public Row {
 			reads = List.copyOf(reads);
 			pictures = List.copyOf(pictures);
@@ -203,7 +205,7 @@ public record RunningPasses(@NonNull List<Row> rows) {
 					pass.perFrame() || drawnOnce[index],
 					reads, pictures, startsFrom, problems,
 					sizeLine(plan.programs().get(pass.program()), pass),
-					pass.target().fps()));
+					pass.target().fps(), pass.target().steps()));
 		}
 		return new RunningPasses(rows);
 	}

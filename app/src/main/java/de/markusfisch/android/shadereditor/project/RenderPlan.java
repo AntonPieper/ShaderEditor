@@ -1,7 +1,5 @@
 package de.markusfisch.android.shadereditor.project;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.project.HostDirective.Filter;
@@ -24,16 +22,25 @@ import de.markusfisch.android.shadereditor.project.HostDirective.Wrap;
  * @param output index of the running shader's pass
  * @param reset  indices of passes with an initial source, in the order
  *               their history is initialized on reset
+ * @param controls what the author lets others turn, in the order of the
+ *               text (SPEC 3.3); they change nothing of the plan
  */
 public record RenderPlan(
 		List<Program> programs,
 		List<Pass> passes,
 		int output,
-		List<Integer> reset) {
+		List<Integer> reset,
+		List<Control> controls) {
 	public RenderPlan {
 		programs = List.copyOf(programs);
 		passes = List.copyOf(passes);
 		reset = List.copyOf(reset);
+		controls = List.copyOf(controls);
+	}
+
+	public RenderPlan(List<Program> programs, List<Pass> passes, int output,
+			List<Integer> reset) {
+		this(programs, passes, output, reset, List.of());
 	}
 
 	/**
@@ -191,6 +198,7 @@ public record RenderPlan(
 	 *                surface; no effect on other passes
 	 * @param fps     the most often the pass is drawn a second, and of the
 	 *                running shader the whole picture; 0 for every frame
+	 * @param steps   how many times it runs when it is drawn, from 1
 	 * @param file    the pass file when there is no target directive
 	 * @param line    of the directive, from 1, or 0
 	 */
@@ -201,13 +209,14 @@ public record RenderPlan(
 			Format format,
 			Filter present,
 			int fps,
+			int steps,
 			ProjectPath file,
 			int line) {
 		// target may be null.
 		public static Target of(HostDirective.Target target, ProjectPath file) {
 			if (target == null) {
 				return new Target(1, 0, 0, Format.RGBA8, Filter.NEAREST,
-						0, file, 0);
+						0, 1, file, 0);
 			}
 			boolean fixed = target.width() != null;
 			return new Target(
@@ -217,6 +226,7 @@ public record RenderPlan(
 					target.format() != null ? target.format() : Format.RGBA8,
 					target.present() != null ? target.present() : Filter.NEAREST,
 					target.fps() != null ? target.fps() : 0,
+					target.steps() != null ? target.steps() : 1,
 					target.file(), target.line());
 		}
 
@@ -239,14 +249,11 @@ public record RenderPlan(
 			return ProjectParseResult.success(size);
 		}
 
-		// A written scale has at most six digits after the point, so this
-		// is exactly that decimal.
+		// A written scale has at most six digits after the point, so in
+		// millionths it is a whole number and this is exactly that decimal.
 		private int scaled(int dimension) {
-			return Math.max(1, BigDecimal.valueOf(scale)
-					.setScale(6, RoundingMode.HALF_EVEN)
-					.multiply(BigDecimal.valueOf(dimension))
-					.setScale(0, RoundingMode.FLOOR)
-					.intValue());
+			return (int) Math.max(1,
+					Math.round(scale * 1000000) * dimension / 1000000);
 		}
 	}
 

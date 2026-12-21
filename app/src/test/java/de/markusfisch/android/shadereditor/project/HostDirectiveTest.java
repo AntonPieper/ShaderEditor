@@ -206,6 +206,20 @@ public class HostDirectiveTest {
 	}
 
 	@Test
+	public void readsHowManyTimesAPassRuns() {
+		assertEquals(Integer.valueOf(1), target("steps=1").steps());
+		assertEquals(Integer.valueOf(64), target("fps=5 steps=64").steps());
+		assertNull(target("scale=0.5").steps());
+		assertError("at least 1 and at most 64", "se target steps=0");
+		assertError("at least 1 and at most 64", "se target steps=65");
+		assertError("at most 64", "se target steps=99999999999");
+		for (String value : new String[]{"", "-1", "2.5", "8x", "1e1"}) {
+			assertError("write a whole number such as steps=8",
+					"se target steps=" + value);
+		}
+	}
+
+	@Test
 	public void rejectsFrameOnAnEngineSampler() {
 		assertError("frame= applies only", "se input frame=current");
 	}

@@ -231,16 +231,20 @@ class GlDevice {
 		return takeError("glTexImage2D");
 	}
 
-	// A device may name drawing into half-float textures and fail at it,
-	// so that is tried once here, on a small target; call it once per
-	// context.
+	// A device may name drawing into half-float or float textures and
+	// fail at it, so that is tried once here for each, on a small target;
+	// call it once per context.
 	@NonNull
 	TargetFormats targetFormats(int glesVersion) {
 		var named = TargetFormats.of(glesVersion, extensions());
-		return named.refusal(Format.RGBA16F) != null ||
-				drawsInto(named, Format.RGBA16F)
+		if (named.refusal(Format.RGBA16F) == null &&
+				!drawsInto(named, Format.RGBA16F)) {
+			named = named.withoutHalfFloatDrawing();
+		}
+		return named.refusal(Format.RGBA32F) != null ||
+				drawsInto(named, Format.RGBA32F)
 				? named
-				: named.withoutHalfFloatDrawing();
+				: named.withoutFloatDrawing();
 	}
 
 	@NonNull

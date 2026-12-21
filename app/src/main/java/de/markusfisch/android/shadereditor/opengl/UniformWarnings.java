@@ -10,12 +10,14 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.StringTokenizer;
 import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.SourceMap;
+import de.markusfisch.android.shadereditor.project.Word;
 
 // What a linked program reads that the engine does not set: an active
 // uniform that nothing provides, and a builtin declared with a type that
@@ -25,14 +27,10 @@ public final class UniformWarnings {
 	static final String ADD_INPUT =
 			"attach an image to it with #pragma se input \"path\"";
 	// In an included file, which may hold no directive (SPEC 3.1).
-	private static final String MOVE_AND_ADD_INPUT =
-			"move its declaration to %s and " +
-					"attach an image there with #pragma se input \"path\"";
+	private static final String AND_ADD_INPUT =
+			" and attach an image there with #pragma se input \"path\"";
 	private static final String PROVIDES = "Nothing provides ";
 	private static final String BLACK = ", so it reads black";
-	private static final Pattern MISNAMED = Pattern.compile(
-			"Nothing provides (\\w+), so it reads zero; did you mean (\\w+)\\?");
-	private static final Pattern NAME = Pattern.compile("[A-Za-z_]\\w*");
 
 	// An active uniform by the name it is declared with; builtin is the
 	// table entry its type does not fit, or null when nothing provides it.
@@ -61,7 +59,7 @@ public final class UniformWarnings {
 					message(finding, UniformTable.BUILTINS,
 							textureFix.equals(ADD_INPUT)
 									? inputFix(line, sourceMap)
-									: textureFix),
+									: textureFix.replace("%s", finding.name())),
 					line,
 					sourceMap));
 		}
@@ -77,9 +75,8 @@ public final class UniformWarnings {
 		while (at.includedFrom() != null) {
 			at = at.includedFrom();
 		}
-		// message() formats it once more.
-		return String.format(Locale.ROOT, MOVE_AND_ADD_INPUT,
-				at.file().getFileName().replace("%", "%%"));
+		return "move its declaration to " + at.file().getFileName() +
+				AND_ADD_INPUT;
 	}
 
 	// The active uniforms, once per declared name and in name order, that
@@ -176,13 +173,12 @@ public final class UniformWarnings {
 	// The first one, 1-based, or 0. code has no comments; preprocessor
 	// conditions are not evaluated.
 	static int declarationLine(@NonNull String code, @NonNull String name) {
-		Matcher declaration = Pattern.compile("\\buniform\\b[^;{}]*?\\b(" +
-				Pattern.quote(name) + ")\\b").matcher(code);
-		if (!declaration.find()) {
+		int[] declaration = declaration(code, name);
+		if (declaration == null) {
 			return 0;
 		}
 		int line = 1;
-		for (int i = declaration.start(1); i-- > 0; ) {
+		for (int i = declaration[1]; i-- > 0; ) {
 			if (code.charAt(i) == '\n') {
 				++line;
 			}
@@ -190,6 +186,57 @@ public final class UniformWarnings {
 		return line;
 	}
 
+	// Where the first declaration of name as a uniform starts and where
+	// it says the name, or null.
+	@Nullable
+	private static int[] declaration(@NonNull String code,
+			@NonNull String name) {
+		for (int at = 0; (at = Word.find(code, "uniform", at)) >= 0; ) {
+			int end = Word.end(code, at);
+			int said = Word.find(code, name, end);
+			if (said < 0) {
+				return null;
+			}
+			int ends = end;
+			while (ends < said && ";{}".indexOf(code.charAt(ends)) < 0) {
+				++ends;
+			}
+			if (ends == said) {
+				return new int[]{at, said};
+			}
+			at = end;
+		}
+		return null;
+	}
+
+	// Whether the uniform name is declared in code without highp, by its
+	// own precision or by a default one for int before it; false for one
+	// not declared.
+	static boolean lacksHighp(@NonNull String code, @NonNull String name) {
+		int[] declaration = declaration(code, name);
+		if (declaration == null || Word.find(code.substring(declaration[0],
+				declaration[1]), "highp", 0) >= 0) {
+			return false;
+		}
+		// "precision highp int;" before it, with any white space.
+		for (int at = 0; (at = Word.find(code, "precision", at)) >= 0 &&
+				at < declaration[0]; ) {
+			int end = code.indexOf(';', at);
+			if (end < 0) {
+				break;
+			}
+			var words = new StringTokenizer(code.substring(
+					Word.end(code, at), end));
+			if (words.countTokens() == 2 && words.nextToken().equals("highp") &&
+					words.nextToken().equals("int")) {
+				return false;
+			}
+			at = end;
+		}
+		return true;
+	}
+
+	// textureFix is for this sampler.
 	@NonNull
 	static String message(
 			@NonNull Finding finding,
@@ -216,7 +263,7 @@ public final class UniformWarnings {
 		return PROVIDES + name + BLACK +
 				(target == GLES20.GL_TEXTURE_2D ||
 						target == GLES20.GL_TEXTURE_CUBE_MAP
-						? "; " + String.format(Locale.ROOT, textureFix, name)
+						? "; " + textureFix
 						: "");
 	}
 
@@ -231,12 +278,13 @@ public final class UniformWarnings {
 		}
 		String name = message.substring(PROVIDES.length(),
 				message.length() - tail.length());
-		return NAME.matcher(name).matches() ? name : null;
+		return name.matches("[A-Za-z_]\\w*") ? name : null;
 	}
 
 	@Nullable
 	public static String[] misnamed(@NonNull String message) {
-		Matcher m = MISNAMED.matcher(message);
+		Matcher m = Pattern.compile("Nothing provides (\\w+), so it reads " +
+				"zero; did you mean (\\w+)\\?").matcher(message);
 		return m.matches() ? new String[]{m.group(1), m.group(2)} : null;
 	}
 
