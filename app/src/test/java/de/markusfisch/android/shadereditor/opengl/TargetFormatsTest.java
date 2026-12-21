@@ -67,7 +67,8 @@ public class TargetFormatsTest {
 		assertEquals(EnumSet.allOf(Format.class), drawn.drawn());
 		assertEquals(EnumSet.of(Format.RGBA8),
 				TargetFormats.of(2, "").drawn());
-		assertEquals(EnumSet.of(Format.RGBA8, Format.RGBA16F),
+		assertEquals(EnumSet.of(Format.R8, Format.RG8, Format.RGBA8,
+						Format.R16F, Format.RG16F, Format.RGBA16F),
 				TargetFormats.of(3, "GL_EXT_color_buffer_half_float")
 						.drawn());
 	}

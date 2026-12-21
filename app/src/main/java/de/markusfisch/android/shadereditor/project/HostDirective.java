@@ -35,7 +35,26 @@ public record HostDirective(
 	public enum Filter {NEAREST, LINEAR}
 	public enum Mipmap {NONE, NEAREST, LINEAR}
 	public enum Wrap {CLAMP, REPEAT, MIRROR}
-	public enum Format {RGBA8, RGBA16F, RGBA32F}
+	// What a target holds, GL's own names: how many numbers a pixel has
+	// and how many bits each. A one or two channel target reads as GL
+	// says, (r, 0, 0, 1) and (r, g, 0, 1).
+	public enum Format {
+		R8(1, 8), RG8(2, 8), RGBA8(4, 8),
+		R16F(1, 16), RG16F(2, 16), RGBA16F(4, 16),
+		R32F(1, 32), RG32F(2, 32), RGBA32F(4, 32);
+
+		public final int channels;
+		public final int bits;
+
+		Format(int channels, int bits) {
+			this.channels = channels;
+			this.bits = bits;
+		}
+
+		public boolean isFloat() {
+			return bits > 8;
+		}
+	}
 	// One picture, the six faces of a cube, or one the platform owns, such
 	// as a camera frame.
 	public enum TextureKind {FLAT, CUBE, EXTERNAL}

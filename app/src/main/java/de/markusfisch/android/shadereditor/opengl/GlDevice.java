@@ -11,6 +11,7 @@ import androidx.annotation.Nullable;
 import java.nio.Buffer;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 
 import javax.microedition.khronos.opengles.GL11ExtensionPack;
@@ -212,13 +213,13 @@ class GlDevice {
 
 	void allocateTexture2D(@NonNull GlTexture2D texture, int width, int height) {
 		allocateTexture2D(texture, width, height, GLES20.GL_RGBA,
-				GLES20.GL_UNSIGNED_BYTE);
+				GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE);
 	}
 
 	// Returns why it could not, or null.
 	@Nullable
 	String allocateTexture2D(@NonNull GlTexture2D texture, int width,
-			int height, int internalFormat, int type) {
+			int height, int internalFormat, int layout, int type) {
 		if (!texture.isValid()) {
 			return NO_NAME;
 		}
@@ -231,27 +232,31 @@ class GlDevice {
 				width,
 				height,
 				0,
-				GLES20.GL_RGBA,
+				layout,
 				type,
 				null);
 		texture.setSize(width, height);
 		return takeError("glTexImage2D");
 	}
 
-	// A device may name drawing into half-float or float textures and
-	// fail at it, so that is tried once here for each, on a small target;
-	// call it once per context.
+	// What the context names, from its version and extensions.
 	@NonNull
 	TargetFormats targetFormats(int glesVersion) {
-		var named = TargetFormats.of(glesVersion, extensions());
-		if (named.refusal(Format.RGBA16F) == null &&
-				!drawsInto(named, Format.RGBA16F)) {
-			named = named.withoutHalfFloatDrawing();
+		return TargetFormats.of(glesVersion, extensions());
+	}
+
+	// A device may name drawing into half-float or float textures and
+	// fail at it, so each format a build uses that GL does not promise is
+	// tried once, on a small target, and kept in the result.
+	@NonNull
+	TargetFormats tried(@NonNull TargetFormats formats,
+			@NonNull Collection<Format> used) {
+		for (var format : used) {
+			if (formats.asks(format)) {
+				formats = formats.tried(format, drawsInto(formats, format));
+			}
 		}
-		return named.refusal(Format.RGBA32F) != null ||
-				drawsInto(named, Format.RGBA32F)
-				? named
-				: named.withoutFloatDrawing();
+		return formats;
 	}
 
 	@NonNull
@@ -267,7 +272,7 @@ class GlDevice {
 		var framebuffer = createFramebuffer();
 		try {
 			if (allocateTexture2D(texture, PROBE_SIZE, PROBE_SIZE,
-					formats.internalFormat(format),
+					formats.internalFormat(format), formats.layout(format),
 					formats.type(format)) != null) {
 				return false;
 			}

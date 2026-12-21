@@ -17,8 +17,8 @@ import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 
 // A device may name an extension for drawing into half-float textures
-// and still not draw into them. What it can do is tried once, when the
-// context is made, and rgba16f is refused where the try fails.
+// and still not draw into them. A format a build uses is tried once per
+// context, and refused where the try fails.
 public class HalfFloatProbeTest {
 	private static final String NAMED = "GL_OES_texture_half_float " +
 			"GL_OES_texture_half_float_linear GL_EXT_color_buffer_half_float";
@@ -40,7 +40,7 @@ public class HalfFloatProbeTest {
 	public void aDeviceThatNamesItAndDrawsIntoItKeepsRgba16f() {
 		var device = new FakeGlDevice();
 		device.extensions = NAMED;
-		var formats = device.targetFormats(2);
+		var formats = tried(device, 2, Format.RGBA16F);
 		assertNull(formats.refusal(Format.RGBA16F));
 		assertTrue(formats.filters(Format.RGBA16F));
 		assertTrue(device.calls.contains("createFramebuffer"));
@@ -52,7 +52,7 @@ public class HalfFloatProbeTest {
 		var device = new FakeGlDevice();
 		device.extensions = NAMED;
 		device.drawsHalfFloat = false;
-		var formats = device.targetFormats(2);
+		var formats = tried(device, 2, Format.RGBA16F);
 		assertEquals(CANNOT, formats.refusal(Format.RGBA16F));
 		assertNull(formats.refusal(Format.RGBA8));
 		assertTrue(device.live.isEmpty());
@@ -61,7 +61,7 @@ public class HalfFloatProbeTest {
 		device.extensions = "GL_EXT_color_buffer_float";
 		assertEquals(CANNOT.replace("EXT_color_buffer_half_float",
 						"EXT_color_buffer_float"),
-				device.targetFormats(3).refusal(Format.RGBA16F));
+				tried(device, 3, Format.RGBA16F).refusal(Format.RGBA16F));
 	}
 
 	// 32-bit floats are tried of their own, only where the device names
@@ -71,7 +71,7 @@ public class HalfFloatProbeTest {
 		var device = new FakeGlDevice();
 		device.extensions = "GL_EXT_color_buffer_float";
 		device.drawsFloat = false;
-		var formats = device.targetFormats(3);
+		var formats = tried(device, 3, Format.RGBA16F, Format.RGBA32F);
 		assertEquals("format=rgba32f needs a device that draws into 32-bit " +
 						"float textures, which this device cannot do: it " +
 						"names EXT_color_buffer_float, but drawing into a " +
@@ -82,13 +82,14 @@ public class HalfFloatProbeTest {
 
 		device = new FakeGlDevice();
 		device.extensions = "GL_EXT_color_buffer_float";
-		assertNull(device.targetFormats(3).refusal(Format.RGBA32F));
+		assertNull(tried(device, 3, Format.RGBA16F, Format.RGBA32F)
+				.refusal(Format.RGBA32F));
 		assertEquals(2, device.calls.stream()
 				.filter("createFramebuffer"::equals).count());
 
 		device = new FakeGlDevice();
 		device.extensions = "GL_EXT_color_buffer_half_float";
-		device.targetFormats(3);
+		tried(device, 3, Format.RGBA16F, Format.RGBA32F);
 		assertEquals(1, device.calls.stream()
 				.filter("createFramebuffer"::equals).count());
 	}
@@ -100,7 +101,7 @@ public class HalfFloatProbeTest {
 		assertEquals("format=rgba16f needs a device that draws into " +
 						"half-float textures (EXT_color_buffer_half_float), " +
 						"which this device does not have; use format=rgba8",
-				device.targetFormats(2).refusal(Format.RGBA16F));
+				tried(device, 2, Format.RGBA16F).refusal(Format.RGBA16F));
 		assertFalse(device.calls.contains("createFramebuffer"));
 	}
 
@@ -146,12 +147,19 @@ public class HalfFloatProbeTest {
 		assertEquals(k.toString(), 2, k.size());
 	}
 
+	// What a build that uses these formats makes the device try.
+	private static TargetFormats tried(FakeGlDevice device, int version,
+			Format... used) {
+		return device.tried(device.targetFormats(version), List.of(used));
+	}
+
 	private static List<ProjectDiagnostic> refused(
 			Preparation preparation) {
 		var device = new FakeGlDevice();
 		device.extensions = NAMED;
 		device.drawsHalfFloat = false;
-		var formats = device.targetFormats(2);
+		var formats = device.tried(device.targetFormats(2),
+				PlanSupport.formats(preparation.plan()));
 		var engine = new FakeEngine(device, preparation, formats);
 		assertNull(engine.runtime);
 		// No half-float texture but the one that was tried.
