@@ -711,7 +711,12 @@ final class FolderBrowser {
 
 					@Override
 					public void onLink() {
-						go(level.enter(Level.ALL));
+						if (others != null && others.areIn(level)) {
+							others.showAllNew();
+							refresh();
+						} else {
+							go(level.enter(Level.ALL));
+						}
 					}
 
 					@Override

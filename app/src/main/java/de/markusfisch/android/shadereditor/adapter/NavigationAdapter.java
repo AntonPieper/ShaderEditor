@@ -427,6 +427,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	private final class ExploreHolder extends RecyclerView.ViewHolder {
 		private final ExploreLine line;
 		private final TextView name;
+		private final TextView news;
 		private final View pictures;
 		private final ImageView[] shown;
 		private final View scroll;
@@ -440,6 +441,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			super(view);
 			line = view.findViewById(R.id.explore_line);
 			name = view.findViewById(R.id.explore_name);
+			news = view.findViewById(R.id.explore_new);
 			pictures = view.findViewById(R.id.explore_pictures);
 			shown = new ImageView[]{
 					view.findViewById(R.id.explore_picture_0),
@@ -470,14 +472,17 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			line.setOnClickListener(v -> enter(root));
 			// As every row says what it is first.
 			line.setContentDescription(itemView.getContext().getString(
-					R.string.nav_kind_folder) + ", " + row.name());
+					R.string.nav_kind_folder) + ", " + row.name() +
+					(row.detail() != null ? ", " + row.detail() : ""));
+			news.setText(row.detail());
+			news.setVisibility(row.detail() != null
+					? View.VISIBLE
+					: View.GONE);
 			List<Row> pictures = row.picture().inside().shown();
 			line.setPictures(Math.min(pictures.size(), shown.length));
 			for (int i = 0; i < shown.length; ++i) {
-				boolean has = i < pictures.size();
-				if (has) {
-					shown[i].setImageResource(
-							pictures.get(i).picture().resource());
+				if (i < pictures.size()) {
+					show(shown[i], pictures.get(i), item);
 				}
 			}
 			boolean words = !large || subjectsWrap;
@@ -499,6 +504,26 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 						? root.enter(subject)
 						: null));
 				group.addView(word);
+			}
+		}
+
+		// One that does not come with the app stands once it is loaded.
+		private void show(@NonNull ImageView view, @NonNull Row row,
+				@NonNull Item item) {
+			Bitmap loaded = row.picture().own() && images != null
+					? images.image(row)
+					: null;
+			if (loaded != null) {
+				view.setImageBitmap(loaded);
+				return;
+			}
+			view.setImageResource(row.picture().resource());
+			if (row.picture().own() && images != null) {
+				images.want(row, () -> {
+					if (bound == item) {
+						show(view, row, item);
+					}
+				});
 			}
 		}
 

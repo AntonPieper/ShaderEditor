@@ -343,6 +343,8 @@
 	<string name="nav_order_liked">Most liked</string>
 	<string name="nav_order_newest">Newest</string>
 	<string name="nav_by">by %s</string>
+	<string name="nav_new_since">New since your last visit</string>
+	<string name="nav_new_count">%d new</string>
 	<string name="nav_others_loading">Loading what other people made…</string>
 	<string name="nav_others_offline">No connection. These are on this phone.</string>
 	<string name="nav_others_grey">No connection. The grey ones need one.</string>

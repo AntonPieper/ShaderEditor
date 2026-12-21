@@ -119,12 +119,13 @@ public class ShelfTest {
 		assertNotNull(again.read("u7"));
 	}
 
-	// Without the list Explore is empty when there is no connection.
+	// Without the list Explore is empty when there is no connection, and
+	// without what was seen everything is new again.
 	@Test
 	public void noNumberOfPicturesTakesThePlaceOfTheList()
 			throws IOException {
 		String[] stay = {"https://a.test/index.json",
-				"https://a.test/all.json", Shelf.ASKED};
+				"https://a.test/all.json", Shelf.ASKED, Shelf.SEEN};
 		Shelf shelf = shelf(100);
 		for (String name : stay) {
 			// Each alone is more than all pictures may take.

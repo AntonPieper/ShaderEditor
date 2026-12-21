@@ -319,6 +319,8 @@
 	<string name="nav_order_liked">最受喜欢</string>
 	<string name="nav_order_newest">最新</string>
 	<string name="nav_by">作者：%s</string>
+	<string name="nav_new_since">上次之后新增</string>
+	<string name="nav_new_count">%d 个新作品</string>
 	<string name="nav_others_loading">正在加载其他人的作品…</string>
 	<string name="nav_others_offline">无网络连接。这些已在手机上。</string>
 	<string name="nav_others_grey">无网络连接。灰色的需要联网。</string>
