@@ -952,4 +952,11 @@
 	<string name="step_position">%1$d из %2$d</string>
 	<string name="step_state_open">Ряд открыт</string>
 	<string name="step_state_closed">Ряд закрыт</string>
+	<string name="controls_reset_all">Reset all</string>
+	<string name="controls_undo_reset">Undo reset</string>
+	<string name="controls_reset">Reset %1$s</string>
+	<string name="controls_author">author\'s value %1$s</string>
+	<string name="controls_hue">Colour</string>
+	<string name="controls_strength">Strength</string>
+	<string name="controls_brightness">Brightness</string>
 </resources>
