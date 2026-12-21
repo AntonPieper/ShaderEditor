@@ -1,0 +1,15 @@
+package de.markusfisch.android.shadereditor.opengl;
+
+import androidx.annotation.NonNull;
+
+// What the surface reports of the pointers on it: for each its x and y
+// from the top left, in pixels, and its size.
+public record Touch(int action, @NonNull float[] pointers, int count) {
+	public static final int MAX_POINTERS = FrameInputs.MAX_POINTERS;
+
+	// The actions that mean something here, numbered as MotionEvent has
+	// them; any other moves the pointers.
+	public static final int DOWN = 0;
+	public static final int UP = 1;
+	public static final int CANCEL = 3;
+}

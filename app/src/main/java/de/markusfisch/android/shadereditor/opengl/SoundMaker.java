@@ -36,6 +36,7 @@ final class SoundMaker {
 	}
 
 	final SoundPlayer player;
+	private final EngineHost host;
 	private final EngineInputs inputs;
 	private final SoundContext context;
 	private final GlDevice device;
@@ -78,6 +79,7 @@ final class SoundMaker {
 	SoundMaker(@NonNull EngineHost host, @NonNull EngineInputs inputs,
 			@NonNull SoundContext context, @NonNull Runnable told,
 			@NonNull Runnable silenced) {
+		this.host = host;
 		this.inputs = inputs;
 		this.context = context;
 		this.told = told;
@@ -290,7 +292,7 @@ final class SoundMaker {
 	}
 
 	private boolean draw(boolean again, @NonNull float[] pairs) {
-		sources.update(System.nanoTime());
+		sources.update(host.nanoTime());
 		pixels.clear();
 		var problem = current.drawBlock(builtins, frame, again, pixels);
 		if (problem != null) {

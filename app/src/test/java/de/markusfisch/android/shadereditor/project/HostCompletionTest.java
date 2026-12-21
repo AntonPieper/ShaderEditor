@@ -182,6 +182,18 @@ public class HostCompletionTest {
 				words("#pragma se target size=64x64 |"));
 		assertEquals("#pragma se target initial=\"|",
 				choose("#pragma se target i|", "initial="));
+		// A name in quotes does not start an option; min and max exclude
+		// choices, which exclude them.
+		assertEquals(List.of("min=", "max=", "choices="),
+				words("#pragma se control |"));
+		assertEquals(List.of("max="),
+				words("#pragma se control \"Drops\" min=0 |"));
+		assertEquals(List.of("min=", "max=", "choices="),
+				words("#pragma se control \"Drops\" |"));
+		assertEquals("#pragma se control choices=\"|",
+				choose("#pragma se control c|", "choices="));
+		assertEquals(List.of(), words("#pragma se control choices=\"A\" |"));
+		assertEquals(List.of(), words("#pragma se control \"Dr|ops\""));
 	}
 
 	@Test
@@ -216,8 +228,10 @@ public class HostCompletionTest {
 
 	@Test
 	public void offersTheCommands() {
-		assertEquals(List.of("input", "target", "sound"),
+		assertEquals(List.of("input", "target", "control", "sound"),
 				words("#pragma se |"));
+		assertEquals("#pragma se control |",
+				choose("#pragma se c|", "control"));
 		assertEquals("#pragma se target |",
 				choose("#pragma se t|", "target"));
 	}
@@ -244,6 +258,8 @@ public class HostCompletionTest {
 				new HashSet<>(HostCompletion.INPUT_OPTIONS));
 		assertEquals(new HashSet<>(HostDirective.TARGET_KEYS),
 				new HashSet<>(HostCompletion.TARGET_OPTIONS));
+		assertEquals(new HashSet<>(HostDirective.CONTROL_KEYS),
+				new HashSet<>(HostCompletion.CONTROL_OPTIONS));
 	}
 
 	@Test

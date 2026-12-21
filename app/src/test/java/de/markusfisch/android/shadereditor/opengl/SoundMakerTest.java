@@ -8,7 +8,6 @@ import static de.markusfisch.android.shadereditor.opengl.TestProjects.path;
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.prepare;
 
 import android.content.Context;
-import android.view.MotionEvent;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -249,7 +248,7 @@ public class SoundMakerTest {
 		show("uniform vec2 touch;");
 		sound.setAudible(true);
 		until(1);
-		inputs.post(new EngineInputs.Touch(MotionEvent.ACTION_DOWN,
+		inputs.post(new Touch(Touch.DOWN,
 				new float[]{50, 100, 1}, 1));
 		// Those under way may not have it yet.
 		until(6);

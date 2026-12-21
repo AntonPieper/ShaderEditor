@@ -429,15 +429,13 @@
 	<string name="nav_image_not_read">%1$s could not be read now; open it again to try once more</string>
 	<string name="nav_image_size" translatable="false">%1$s · %2$d × %3$d</string>
 	<string name="nav_reading">Reading this folder…</string>
-	<string name="nav_go_to_file">Go to file</string>
 	<string name="nav_search_close">Close search</string>
-	<string name="nav_search_in">In %1$s and its folders</string>
 	<string name="nav_search_folders">Folders</string>
 	<string name="nav_searching">Still searching…</string>
 	<string name="nav_search_stopped">Stopped searching</string>
 	<string name="search_none">Nothing here matches “%1$s”</string>
-	<string name="nav_search_none">No name or path here contains “%1$s”</string>
-	<string name="nav_search_all">Search all of %1$s</string>
+	<string name="nav_search_none">Nothing found for “%1$s”</string>
+	<string name="nav_search_what">Searches your shaders and Explore: names, folders, and words such as rain, touch or sound.</string>
 	<string name="nav_search_cut">Too many files: only the nearest were searched</string>
 	<plurals name="nav_search_unread">
 		<item quantity="one">%d folder could not be read</item>
@@ -888,6 +886,15 @@
 	<string name="share_missing_message">Missing, or cannot be sent:\n\n%s</string>
 	<string name="share_anyway">Share anyway</string>
 	<string name="not_shared">Not shared: %s</string>
+	<string name="full_screen">Full screen</string>
+	<string name="full_screen_end">End full screen</string>
+	<string name="full_screen_back_ends">Back ends full screen</string>
+	<string name="full_screen_back_shows">Back shows it</string>
+	<string name="full_screen_failed">Full screen, %1$s</string>
+	<plurals name="full_screen_errors">
+		<item quantity="one">%d error</item>
+		<item quantity="other">%d errors</item>
+	</plurals>
 	<string name="app_icon">App icon</string>
 	<string name="app_icon_note">Some launchers take the icon off the home screen when it changes. It stays in the app list.</string>
 	<string name="icon_vector">Vector</string>
