@@ -119,6 +119,31 @@ public class ShelfTest {
 		assertNotNull(again.read("u7"));
 	}
 
+	// Without the list Explore is empty when there is no connection.
+	@Test
+	public void noNumberOfPicturesTakesThePlaceOfTheList()
+			throws IOException {
+		String[] stay = {"https://a.test/index.json",
+				"https://a.test/all.json", Shelf.ASKED};
+		Shelf shelf = shelf(100);
+		for (String name : stay) {
+			// Each alone is more than all pictures may take.
+			shelf.write(name, new byte[200], "\"e\"");
+		}
+		for (int i = 0; i < 50; ++i) {
+			tick();
+			shelf.write("https://a.test/p/" + i + ".webp", new byte[20],
+					null);
+		}
+		assertNull(shelf.read("https://a.test/p/0.webp"));
+		// They take no room from the pictures either.
+		assertNotNull(shelf.read("https://a.test/p/47.webp"));
+		shelf.letShadersGo(Set.of());
+		for (String name : stay) {
+			assertEquals(200, shelf(100).read(name).bytes().length);
+		}
+	}
+
 	@Test
 	public void aWriteBelowTheLimitListsNothing() throws IOException {
 		int[] listings = {0};

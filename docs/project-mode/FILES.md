@@ -545,6 +545,19 @@ A shader of the Community site opens as a project of the kind `COMMUNITY`, read-
 - **A session is found by the ZIP's checksum and the file that runs**, not by the shader's id. A newer version is another session, and text typed into the old one stays there. A shader whose author was renamed has the same ZIP and keeps its session.
 - **What goes is decided on the projects' queue**, when a shader is opened, after everything written before.
 
+**The list.** `Catalog` holds every shader of the site in one list, read from one file, `all.json` (about 450 bytes a shader; at most 8 MiB are taken). Its orders, its subjects and what is new are worked out on the phone, so no list is ever asked for by a name.
+
+| What happens | What is asked |
+| --- | --- |
+| The app starts; the drawer opens before anybody went into Explore | nothing |
+| Somebody goes in, and the list was never stored or is a day old | `index.json`, which says whether the site moved, then `all.json`; each with the ETag of the stored one, so a list that is still current costs two short answers |
+| Somebody goes in after the site could not be reached | the same; a file that was current in the last ten minutes is not asked for |
+| The drawer opens, once the list is stored | the same, when it is a day old and the last time it was asked for is a day ago too, answered or not |
+
+The list, `index.json` and when they were asked for last lie beside the kept ZIPs, in `no_backup/community`: the pictures share 20 MB of the cache, where the oldest go first, and never push those out.
+
+What is stored stands at once, and what comes in is kept apart from it (`standing`, `later`) until somebody looks anew, the first list too. An answer that is no list, is too large or does not come leaves what stands and what is stored.
+
 ### 5.2 Checked with a model
 
 **[probe]** `file-lifecycle-probes/LifecycleProbe.java` beside this document is a 300-line model of the record with these rules: the real `Document` and `Text`, storage and journal as maps, worker and main as queues stepped by hand. It is not the implementation and its journal always sends whole texts. It ran these sequences, all with the expected result:
