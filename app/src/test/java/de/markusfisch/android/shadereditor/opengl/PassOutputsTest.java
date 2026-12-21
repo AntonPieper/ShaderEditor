@@ -378,7 +378,8 @@ public class PassOutputsTest {
 		assertEquals(1, passes.rows().size());
 		assertEquals(List.of("flow", "ink"), passes.rows().get(0).outputs()
 				.stream().map(PassOutputs.Output::name).toList());
-		assertEquals(List.of("drawBuffers 2"), engine.device.calls.stream()
+		// Both locations, as the mask 0b11.
+		assertEquals(List.of("drawBuffers 3"), engine.device.calls.stream()
 				.filter(c -> c.startsWith("drawBuffers")).distinct()
 				.toList());
 		int flow = presentedTexture(engine);
