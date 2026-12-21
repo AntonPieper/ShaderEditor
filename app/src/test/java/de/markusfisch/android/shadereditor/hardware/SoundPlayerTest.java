@@ -357,6 +357,36 @@ public class SoundPlayerTest {
 		assertEquals(SoundPlayer.ENDED, player.next());
 	}
 
+	// A restart, unheard, begins at sample 0 on the next frame, not at the
+	// blocks the picture had before.
+	@Test
+	public void unheardARestartBeginsAtSampleZero() {
+		player.setRead(true);
+		long sample = 0;
+		long made = 0;
+		for (int frame = 0; frame < 20; ++frame) {
+			while (made < sample + 4 * BLOCK) {
+				make();
+				made += BLOCK;
+			}
+			sample = player.heard(1 / 60.0);
+		}
+		assertTrue(sample > 10 * BLOCK);
+		player.restart();
+		assertTrue(player.heard(1 / 60.0) <= BLOCK);
+		assertEquals(0, make());
+		assertTrue(player.heard(1 / 60.0) <= BLOCK);
+		player.end();
+	}
+
+	// A frame of a second, as at fps=1, moves the time a pass sees a second
+	// even though only a few blocks were made beyond what it saw.
+	@Test
+	public void unheardAFrameOfASecondIsASecond() {
+		assertEquals(RATE + 1024.0, SoundPlayer.due(1024, 1024 + 4 * BLOCK,
+				RATE, RATE / 2.0), 0);
+	}
+
 	@Test
 	public void madeAheadItIsASecondAndAskedForAgainAfterHalfOfIt() {
 		player.setAhead(true);
