@@ -86,11 +86,6 @@ public enum ShaderLanguage {
 		return Glsl.ENTRY_POINT;
 	}
 
-	// The compiled line that declares a uniform the code uses, or 0.
-	int lineOfUsed(PassSource source, String uniform) {
-		return Glsl.lineOfUsed(source.code(), uniform);
-	}
-
 	// As a message quotes it.
 	String declaration(TextureKind kind, String name) {
 		return Glsl.declaration(kind, name);
