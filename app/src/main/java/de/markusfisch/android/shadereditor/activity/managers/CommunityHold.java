@@ -1,6 +1,6 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
-import android.content.res.AssetManager;
+import android.content.res.Resources;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -19,6 +19,7 @@ import java.util.concurrent.Executors;
 import de.markusfisch.android.shadereditor.community.Catalog;
 import de.markusfisch.android.shadereditor.community.Link;
 import de.markusfisch.android.shadereditor.community.Site;
+import de.markusfisch.android.shadereditor.community.SiteTrust;
 import de.markusfisch.android.shadereditor.navigation.Explore;
 import de.markusfisch.android.shadereditor.project.Projects;
 
@@ -50,14 +51,14 @@ public final class CommunityHold extends ViewModel {
 	private Catalog catalog;
 
 	@NonNull
-	Catalog catalog(@NonNull AssetManager assets,
+	Catalog catalog(@NonNull Resources resources,
 			@NonNull Projects projects) {
 		if (catalog == null) {
 			catalog = new Catalog(() -> {
 				Set<String> found = new HashSet<>();
 				try {
 					for (String subject : Explore.SUBJECTS) {
-						found.addAll(Arrays.asList(assets.list(
+						found.addAll(Arrays.asList(resources.getAssets().list(
 								Projects.EXAMPLES + "/" + subject)));
 					}
 				} catch (IOException e) {
@@ -65,7 +66,7 @@ public final class CommunityHold extends ViewModel {
 				}
 				names = found;
 				return new Catalog.Opened(new Site(HOME, projects.shelf(),
-						threads), projects.shelf());
+						threads, new SiteTrust(resources)), projects.shelf());
 			}, threads, new Handler(Looper.getMainLooper())::post);
 		}
 		return catalog;

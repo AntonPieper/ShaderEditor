@@ -237,6 +237,18 @@ public class SiteTest {
 	}
 
 	@Test
+	public void aSiteThatCannotBeVerifiedIsNotOffline() throws Exception {
+		Site untrusted = new Site(ROOT, shelf, pool, url -> {
+			throw new javax.net.ssl.SSLHandshakeException(
+					"Trust anchor for certification path not found.");
+		});
+		Result r = new Result();
+		untrusted.get(ROOT.resolve("x.json"), Site.Kind.DATA, r);
+		r.await();
+		assertEquals(Site.Failure.Why.UNTRUSTED, r.failure.why());
+	}
+
+	@Test
 	public void anAnswerThatEndsEarlyIsCutOffAndNotStored() throws Exception {
 		server.on("/a.test/x.json", e -> {
 			e.sendResponseHeaders(200, 100);

@@ -83,7 +83,7 @@ final class OtherShaders implements FolderSource.Decoration,
 		this.tell = tell;
 		this.changed = changed;
 		hold = new ViewModelProvider(activity).get(CommunityHold.class);
-		catalog = hold.catalog(activity.getApplicationContext().getAssets(),
+		catalog = hold.catalog(activity.getApplicationContext().getResources(),
 				projects);
 		opening = new CommunityOpening(projects::community,
 				new Handler(Looper.getMainLooper())::post,
