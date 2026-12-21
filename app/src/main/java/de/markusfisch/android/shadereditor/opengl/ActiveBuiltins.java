@@ -108,12 +108,14 @@ final class ActiveBuiltins {
 	@NonNull
 	private final Slot[][] slots;
 
+	// Of the passes that build draws: one that is never drawn starts no
+	// source.
 	ActiveBuiltins(
 			@NonNull GlDevice device,
-			@NonNull List<PlanPass> passes,
+			@NonNull PlanRuntime build,
 			@NonNull UniformSources sources) {
-		this(UniformTable.BUILTINS, uniforms(passes), sources,
-				outputs(device, passes), listens(passes));
+		this(UniformTable.BUILTINS, uniforms(build), sources,
+				outputs(device, build.passes()), listens(build));
 	}
 
 	ActiveBuiltins(
@@ -187,9 +189,11 @@ final class ActiveBuiltins {
 		return sources.get(SystemSources.Microphone.KEY);
 	}
 
-	private static boolean listens(@NonNull List<PlanPass> passes) {
-		for (var pass : passes) {
-			if (pass.bindings.reads(HostDirective.MICROPHONE)) {
+	private static boolean listens(@NonNull PlanRuntime build) {
+		var passes = build.passes();
+		for (int i = 0; i < passes.size(); ++i) {
+			if (build.draws(i) &&
+					passes.get(i).bindings.reads(HostDirective.MICROPHONE)) {
 				return true;
 			}
 		}
@@ -212,10 +216,13 @@ final class ActiveBuiltins {
 
 	@NonNull
 	private static List<Map<String, GlUniform>> uniforms(
-			@NonNull List<PlanPass> passes) {
+			@NonNull PlanRuntime build) {
+		var passes = build.passes();
 		var uniforms = new ArrayList<Map<String, GlUniform>>();
-		for (var pass : passes) {
-			uniforms.add(pass.uniforms);
+		for (int i = 0; i < passes.size(); ++i) {
+			uniforms.add(build.draws(i)
+					? passes.get(i).uniforms
+					: Map.of());
 		}
 		return uniforms;
 	}

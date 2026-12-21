@@ -290,6 +290,21 @@ final class PlanBindings {
 						"settings of " + binding.input().uniform()));
 			}
 		}
+		var heard = new HashMap<String, SoundBinding>();
+		for (var binding : sounds) {
+			var input = binding.input();
+			var word = input.source().word();
+			var earlier = heard.putIfAbsent(word, binding);
+			if (glesVersion < 3 && earlier != null &&
+					!earlier.input().sampling().equals(input.sampling())) {
+				var other = earlier.input();
+				errors.add(error(input, other.uniform() + " (" +
+						other.file() + ":" + other.line() + ") and " +
+						input.uniform() + " read the " + word +
+						" with different settings, which needs OpenGL ES " +
+						"3.0; this device only has OpenGL ES 2.0"));
+			}
+		}
 		var outputs = new HashMap<String, PassBinding>();
 		for (var binding : passes) {
 			var earlier = outputs.get(binding.output());

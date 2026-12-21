@@ -641,8 +641,7 @@ public final class ShaderEngine {
 			return;
 		}
 		var frame = inputs.capture(draw, now, fTimeMax);
-		frame.soundSample = sound.heard(draw,
-				frame.frame > 0 ? frame.timeDelta : 0);
+		frame.soundSample = sound.heard(draw, soundSeconds(frame));
 		// Once for every program the frame draws.
 		sources.update(now);
 		build.draw(renderPipeline, builtins, frame, shownPass,
@@ -1102,11 +1101,17 @@ public final class ShaderEngine {
 			return;
 		}
 		sources.setCameraBinding(build.getCameraBinding());
-		activeBuiltins = new ActiveBuiltins(device, build.passes(), sources);
+		activeBuiltins = new ActiveBuiltins(device, build, sources);
 		wasStands = stands;
 		wasSourcesPaused = paused;
 		sources.rest(stands, paused);
 		pace(build.changes(), build.running().fps());
+	}
+
+	// How far a sound that is not heard goes in this frame: as far as
+	// the picture's time.
+	static float soundSeconds(@NonNull FrameInputs frame) {
+		return frame.frame > 0 ? frame.timeDelta * frame.speed : 0;
 	}
 
 	private void pace(@NonNull Set<Change> reads, int fps) {

@@ -247,6 +247,24 @@ public class ControlValuesTest {
 		assertTrue(ControlValues.constants(prepare(again), again).isEmpty());
 	}
 
+	// Its sound is part of what the build makes.
+	@Test
+	public void whereTheSoundNeedsAConstantTheValueStaysInTheText() {
+		texts.put("main.frag", lines("#pragma se sound \"song.frag\"",
+				"void main() { gl_FragColor = vec4(1.0); }"));
+		texts.put("song.frag", lines(
+				"#pragma se control min=1 max=8",
+				"const int N = 4;",
+				"float a[N];",
+				"void main() { gl_FragColor = vec4(a[0]); }"));
+		var controls = controls();
+		var build = ControlValues.build(new Project(), controls, Map.of(
+				key(controls, "N"), new double[]{6}),
+				Set.of(key(controls, "N")), List.of());
+		assertEquals(List.of(key(controls, "N")),
+				ControlValues.constants(prepare(build), build));
+	}
+
 	@Test
 	public void aTunedNumberAtTheSamePlaceKeepsItAndTheValueIsDropped() {
 		texts.put("main.frag", SHADER);

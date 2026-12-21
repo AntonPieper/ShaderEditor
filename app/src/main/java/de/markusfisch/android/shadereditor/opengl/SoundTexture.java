@@ -12,8 +12,9 @@ import de.markusfisch.android.shadereditor.project.HostDirective.Format;
 
 // The newest samples of the microphone, or of the shader's own sound, as
 // one row of half floats, the newest at the right, left in red and blue,
-// right in green and alpha: what every input of that word reads. It is made once for a frame, so two
-// passes see the same numbers. Nothing is made until a frame draws.
+// right in green and alpha: what every input of that word reads. It is
+// made once for a frame, so two passes see the same numbers. It is made,
+// silent, with the build.
 final class SoundTexture {
 	interface Samples {
 		// GL thread. The newest, the newest last, and a number that is the
@@ -21,7 +22,7 @@ final class SoundTexture {
 		long newest(@NonNull float[] left, @NonNull float[] right);
 	}
 
-	private static final int SIZE = MicInputListener.SAMPLES;
+	static final int SIZE = MicInputListener.SAMPLES;
 	@NonNull
 	private final GlDevice device;
 	@NonNull
@@ -34,7 +35,6 @@ final class SoundTexture {
 			.allocateDirect(SIZE * 4 * 2)
 			.order(ByteOrder.nativeOrder())
 			.asShortBuffer();
-	private boolean made;
 	private boolean failed;
 	// How many samples were appended when it was made last.
 	private long uploaded = -1;
@@ -43,6 +43,25 @@ final class SoundTexture {
 		this.device = device;
 		this.formats = formats;
 		texture = device.createTexture2D();
+	}
+
+	// GL thread, once: silence, so no pass reads a texture without
+	// pixels. Why it cannot be made, or null.
+	@Nullable
+	String make(int maxTextureSize) {
+		if (SIZE > maxTextureSize) {
+			return "reads " + SIZE + " samples in a row, wider than " +
+					maxTextureSize + ", the widest texture this device " +
+					"supports";
+		}
+		String problem = device.allocateTexture2D(texture, SIZE, 1,
+				formats.internalFormat(Format.RGBA16F),
+				formats.type(Format.RGBA16F));
+		if (problem == null) {
+			problem = upload();
+		}
+		failed = problem != null;
+		return problem == null ? null : "cannot get its samples: " + problem;
 	}
 
 	// GL thread. Where there is nothing new, as while the microphone
@@ -55,22 +74,22 @@ final class SoundTexture {
 		if (written == uploaded) {
 			return;
 		}
-		int type = formats.type(Format.RGBA16F);
-		String problem = made ? null : device.allocateTexture2D(texture,
-				SIZE, 1, formats.internalFormat(Format.RGBA16F), type);
-		made = problem == null;
-		if (made) {
-			halves.clear();
-			for (int i = 0; i < SIZE; ++i) {
-				short l = half(left[i]);
-				short r = half(right[i]);
-				halves.put(l).put(r).put(l).put(r);
-			}
-			halves.flip();
-			problem = device.uploadHalfFloats(texture, SIZE, 1, type, halves);
-		}
-		failed = problem != null;
+		// Made as it was, the same row can only fail where GL is lost.
+		failed = upload() != null;
 		uploaded = written;
+	}
+
+	@Nullable
+	private String upload() {
+		halves.clear();
+		for (int i = 0; i < SIZE; ++i) {
+			short l = half(left[i]);
+			short r = half(right[i]);
+			halves.put(l).put(r).put(l).put(r);
+		}
+		halves.flip();
+		return device.uploadHalfFloats(texture, SIZE, 1,
+				formats.type(Format.RGBA16F), halves);
 	}
 
 	// The nearest half float, ties to even; for numbers of the sound's
