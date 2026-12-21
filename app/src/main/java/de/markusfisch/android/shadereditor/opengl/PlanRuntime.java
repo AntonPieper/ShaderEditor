@@ -56,6 +56,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// Told with the outcome, whatever it is.
 	@NonNull
 	private final List<ProjectDiagnostic> warnings = new ArrayList<>();
+	private final List<ProjectDiagnostic> late = new ArrayList<>();
 	private final Map<PlanBindings.Texture, GlTexture> textures =
 			new HashMap<>();
 	private final TextureHandOver<DecodedImages> decoded =
@@ -835,7 +836,10 @@ final class PlanRuntime implements ShaderSwap.Build {
 			@Nullable SoundTexture.Samples samples) {
 		var sound = sounds.get(word);
 		if (sound != null) {
-			sound.update(samples);
+			var problem = sound.update(samples);
+			if (problem != null) {
+				late.add(soundError(word, problem));
+			}
 		}
 	}
 
@@ -1090,6 +1094,14 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 		}
 		return false;
+	}
+
+	// GL thread. The problems that came up while it drew, each once.
+	@NonNull
+	List<ProjectDiagnostic> takeLate() {
+		var taken = new ArrayList<>(late);
+		late.clear();
+		return taken;
 	}
 
 	// A problem with the samples of word, at the first input that reads
