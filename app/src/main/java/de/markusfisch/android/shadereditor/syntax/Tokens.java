@@ -4,7 +4,7 @@ import java.util.Arrays;
 
 // In order, without overlap, with UTF-16 offsets into exactly the text that was
 // tokenized.
-public final class Tokens implements TokenRun {
+public final class Tokens {
 	private static final Style[] STYLES = Style.values();
 
 	private final int[] starts;
@@ -15,12 +15,6 @@ public final class Tokens implements TokenRun {
 		this.starts = Arrays.copyOf(starts, size);
 		this.ends = Arrays.copyOf(ends, size);
 		this.kinds = Arrays.copyOf(kinds, size);
-	}
-
-	Tokens(Tokens tokens, int[] kinds) {
-		starts = tokens.starts;
-		ends = tokens.ends;
-		this.kinds = kinds;
 	}
 
 	public int size() {

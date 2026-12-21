@@ -10,7 +10,7 @@ import java.util.List;
 /**
  * {@link CompletionOracle} over the cases of {@link MeaningOracle}: at
  * every use of a name the text declares, cut to two letters, the strip
- * of each editor offers the name, but at the places recorded here.
+ * offers the name, but at the places recorded here.
  */
 public class CompletionOracleTest {
 	// Names a strip does not offer where they are used: the new editor
@@ -19,7 +19,6 @@ public class CompletionOracleTest {
 			"new editor probes/example-long.frag#0:example-long.frag#0:1998@f247",
 			// A macro that makes the declarator, behind a type: there a
 			// name is declared and the strip keeps the keys.
-			"old editor definition/t12_macro_around_name_es100.frag:t12_macro_around_name_es100.frag:3@NAME",
 			"new editor definition/t12_macro_around_name_es100.frag:t12_macro_around_name_es100.frag:3@NAME");
 
 	// Members the strip does not offer where they are written, and

@@ -22,10 +22,9 @@ import de.markusfisch.android.shadereditor.syntax.Syntax;
  * a value, a call, a type or a macro expanded there, written as one
  * name in a text the tree reads without error, that the text itself
  * declares; at most 40 places per text, spread evenly. What is
- * offered is what the strip of each editor offers there: the old
- * editor's ({@link GlslCompletion#atOffset}), and the new editor's
- * from the line ({@link GlslCompletion#atColumn}), which offers at
- * most {@link GlslCompletion#MAX_WORDS} words.
+ * offered is what the strip offers there, from the line
+ * ({@link GlslCompletion#atColumn}), which offers at most
+ * {@link GlslCompletion#MAX_WORDS} words.
  *
  * {@link CompletionOracleTest} runs it over the cases of
  * {@link MeaningOracle}; tools/tree/complete.sh over the files given
@@ -233,8 +232,6 @@ public final class CompletionOracle {
 		String where = c.name().replaceAll(".*/", "") + ":" +
 				text.substring(0, start).split("\n", -1).length + "@" + word;
 		count("places", null);
-		judge("old editor", GlslCompletion.atOffset(GlslSyntax.lex(cut), cut,
-				caret, reading, List.of()).words(), word, place, where, c);
 		judge("new editor", LineCompletionTest.strip(cut, caret, reading,
 				Syntax.CURRENT, List.of()), word, place, where,
 				c);

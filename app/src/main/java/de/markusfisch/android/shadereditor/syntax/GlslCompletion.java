@@ -34,28 +34,12 @@ public final class GlslCompletion {
 	private GlslCompletion() {
 	}
 
-	// Nothing inside a comment, the keys where there is no word before the
-	// cursor or no other word that starts with it, else every word. From
-	// the whole text: what the tests hold atColumn to.
-	public static Completions atOffset(Tokens tokens, CharSequence text,
-			int cursor, Syntax.Names reading, List<String> extraWords) {
-		int index = tokenBefore(tokens, cursor);
-		if (index < 0) {
-			return NO_WORD;
-		} else if (isInComment(tokens, text, index, cursor)) {
-			return IN_COMMENT;
-		}
-		int start = tokens.start(index);
-		String prefix = text.subSequence(start, cursor).toString();
-		return ofWord(tokens, text, lineFirst(tokens, text, index), index,
-				prefix, tokens.inDirective(index), GlslSyntax.scopes(reading),
-				start, Integer.MAX_VALUE, extraWords);
-	}
-
 	/**
-	 * What atOffset gives for the same cursor, from the cursor's line
-	 * alone, but at most MAX_WORDS words, so that a key costs the same in
-	 * any length of text. The reading may be of an older text (place).
+	 * Nothing inside a comment, the keys where there is no word before the
+	 * cursor or no other word that starts with it, else the words, from
+	 * the cursor's line alone and at most MAX_WORDS, so that a key costs
+	 * the same in any length of text. The reading may be of an older text
+	 * (place).
 	 *
 	 * With outside not null, behind a ".", also one that ends the line
 	 * before, it offers the members of the value before it when the
@@ -104,28 +88,27 @@ public final class GlslCompletion {
 			return ofMembers(dot == index ? "" : prefix, members(reading,
 					lineStart + (below ? 0 : line.start(dot)), alike, outside));
 		}
-		return ofWord(line, text, 0, index, prefix, line.inDirective(index),
+		return ofWord(line, text, index, prefix, line.inDirective(index),
 				GlslSyntax.scopes(reading), place(lineStart + start, alike),
 				MAX_WORDS, extraWords);
 	}
 
 	private static final int SCAN = 200;
 
-	// The completions of the word at index, whose line starts at token
-	// first: where a name is declared, the keys, but the names that can
+	// The completions of the word at index of line: where a name is declared, the keys, but the names that can
 	// be meant; behind a word that is whole, the keys, then the longer
 	// words that start with it. Never the word itself.
-	private static Completions ofWord(TokenRun run, CharSequence text, int first,
+	private static Completions ofWord(LexedLine run, CharSequence text,
 			int index, String prefix, boolean directive, Scopes scopes,
 			int place, int limit, List<String> extraWords) {
 		if (!directive && (Character.isLetter(prefix.charAt(0)) ||
 				prefix.charAt(0) == '_') &&
-				declares(run, text, first, index, scopes, place)) {
+				declares(run, text, index, scopes, place)) {
 			Set<String> declared = new LinkedHashSet<>();
-			if (isUniformLine(run, text, first, index)) {
+			if (isUniformLine(run, text, index)) {
 				add(declared, extraWords, prefix, limit);
 			}
-			int type = before(run, first, index);
+			int type = before(run, index);
 			if (type >= 0 && "void".contentEquals(text.subSequence(
 					run.start(type), run.end(type))) &&
 					"main".startsWith(prefix) && declared.size() < limit) {
@@ -149,36 +132,23 @@ public final class GlslCompletion {
 		return !words.isEmpty() && words.get(0).equals(KEYS.get(0));
 	}
 
-	// The first token on the line of token index.
-	private static int lineFirst(Tokens tokens, CharSequence text, int index) {
-		int lineStart = tokens.start(index);
-		while (lineStart > 0 && text.charAt(lineStart - 1) != '\n') {
-			--lineStart;
-		}
-		int first = index;
-		while (first > 0 && tokens.end(first - 1) > lineStart) {
-			--first;
-		}
-		return first;
-	}
-
-	// The token before index, no comment, not before first; -1 for none.
-	private static int before(TokenRun run, int first, int index) {
+	// The token before index, no comment; -1 for none.
+	private static int before(LexedLine run, int index) {
 		do {
 			--index;
-		} while (index >= first && run.style(index) == Style.COMMENT);
-		return index >= first ? index : -1;
+		} while (index >= 0 && run.style(index) == Style.COMMENT);
+		return index;
 	}
 
-	private static char operator(TokenRun run, CharSequence text, int index) {
+	private static char operator(LexedLine run, CharSequence text, int index) {
 		return run.style(index) == Style.OPERATOR
 				? text.charAt(run.start(index)) : 0;
 	}
 
 	// Whether the line starts with "uniform".
-	private static boolean isUniformLine(TokenRun run, CharSequence text,
-			int first, int index) {
-		int i = first - 1;
+	private static boolean isUniformLine(LexedLine run, CharSequence text,
+			int index) {
+		int i = -1;
 		while (++i < index && run.style(i) == Style.COMMENT) {
 		}
 		return i < index && run.style(i) == Style.TYPE_QUALIFIER &&
@@ -189,10 +159,10 @@ public final class GlslCompletion {
 	// Whether the word at index is a name being declared: behind a type
 	// word, or behind a "," in a declaration that starts with one on this
 	// line. Where a "," is not sure to be in a declaration, no.
-	private static boolean declares(TokenRun run, CharSequence text, int first,
+	private static boolean declares(LexedLine run, CharSequence text,
 			int index, Scopes scopes, int place) {
 		int budget = SCAN;
-		int j = before(run, first, index);
+		int j = before(run, index);
 		if (j < 0) {
 			return false;
 		} else if (isType(run, text, j, scopes, place)) {
@@ -201,8 +171,8 @@ public final class GlslCompletion {
 			return false;
 		}
 		int depth = 0;
-		int k = before(run, first, j);
-		for (; k >= 0; k = before(run, first, k)) {
+		int k = before(run, j);
+		for (; k >= 0; k = before(run, k)) {
 			char c = operator(run, text, k);
 			if (--budget < 0) {
 				return false;
@@ -216,7 +186,7 @@ public final class GlslCompletion {
 				break;
 			}
 		}
-		for (int i = k < 0 ? first : k + 1; i < index; ++i) {
+		for (int i = k + 1; i < index; ++i) {
 			Style style = run.style(i);
 			if (style != Style.COMMENT && style != Style.TYPE_QUALIFIER &&
 					style != Style.PRECISION) {
@@ -233,7 +203,7 @@ public final class GlslCompletion {
 	}
 
 	// A type of GLSL, a struct or a macro seen there.
-	private static boolean isType(TokenRun run, CharSequence text, int index,
+	private static boolean isType(LexedLine run, CharSequence text, int index,
 			Scopes scopes, int place) {
 		Style style = run.style(index);
 		if (style != Style.IDENTIFIER) {
@@ -417,7 +387,7 @@ public final class GlslCompletion {
 	// returns, a name there being a struct's. A macro's text may follow the
 	// macro's name.
 	private static boolean isDeclared(LexedLine line, int index) {
-		int type = line.inDirective(index) ? -1 : before(line, 0, index);
+		int type = line.inDirective(index) ? -1 : before(line, index);
 		return type >= 0 && (isTypeWord(line.style(type)) ||
 				line.style(type) == Style.IDENTIFIER);
 	}
@@ -459,25 +429,6 @@ public final class GlslCompletion {
 			result.add(function ? word + "(" : word);
 		}
 		return result;
-	}
-
-	// The text to complete runs from the start of this token to the cursor.
-	public static int tokenBefore(Tokens tokens, int cursor) {
-		return cursor > 0 ? tokens.indexAt(cursor - 1) : -1;
-	}
-
-	public static boolean isInComment(Tokens tokens, CharSequence text,
-			int index, int cursor) {
-		if (tokens.style(index) != Style.COMMENT) {
-			return false;
-		}
-		int start = tokens.start(index);
-		int end = tokens.end(index);
-		return text.charAt(start + 1) == '/' ||
-				cursor < end ||
-				end - start < 4 ||
-				text.charAt(end - 2) != '*' ||
-				text.charAt(end - 1) != '/';
 	}
 
 	// In a directive the directive names, then the names seen at place,

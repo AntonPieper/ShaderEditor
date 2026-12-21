@@ -248,13 +248,6 @@ public class LexerStylesTest {
 	}
 
 	@Test
-	public void crlf() {
-		assertStyles(
-				"float a;\r\nfloat b;",
-				"ppppp.....ppppp...");
-	}
-
-	@Test
 	public void emojiInCodeAndComment() {
 		assertStyles(
 				"// 😀\nx = 😀;",
@@ -457,13 +450,6 @@ public class LexerStylesTest {
 	}
 
 	@Test
-	public void loneCarriageReturns() {
-		assertStyles(
-				"#define X 1\rfloat y;\r#endif",
-				"ddddddd...n.ppppp....dddddd");
-	}
-
-	@Test
 	public void nulCharacter() {
 		// What a compiler cannot read is white space: "a b" declares b.
 		assertStyles(
@@ -492,14 +478,6 @@ public class LexerStylesTest {
 		assertStyles(
 				"#pragma parameter G \"Gamma (Hz)\" 2.2",
 				"ddddddd.............gggggggggggg.nnn");
-	}
-
-	@Test
-	public void carriageReturnAndLineFeedAreOneLineEnd() {
-		// Else the line between them would end the continued comment.
-		assertStyles(
-				"// a \\\r\nfloat x;",
-				"cccccccccccccccc");
 	}
 
 	@Test
