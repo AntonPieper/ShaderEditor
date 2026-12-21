@@ -249,6 +249,20 @@ public class SoundInputTest {
 		assertEquals(0, mic.opened);
 	}
 
+	// As the microphone: what reads the own sound but is never drawn
+	// starts no sound.
+	@Test
+	public void anUndrawnShaderDoesNotReadTheOwnSound() {
+		var engine = new FakeEngine(new FakeGlDevice(), prepare(
+						"main.frag", lines(
+								"#pragma se target initial=\"seed.frag\"",
+								MAIN),
+						"seed.frag", lines("#pragma se input sound",
+								"uniform highp sampler2D heard;", MAIN)),
+				HALF_FLOATS, List.of(), new Microphone());
+		assertFalse(engine.runtime.readsOwnSound());
+	}
+
 	@Test
 	public void aPassThatReadsItIsDrawnInEveryFrame() {
 		var mic = new Microphone();

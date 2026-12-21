@@ -196,8 +196,13 @@ final class PlanRuntime implements ShaderSwap.Build {
 		presentSampling = sampling(
 				plan.passes().get(plan.output()).target().present());
 		checkInitial(plan, schedule, warnings);
-		for (var linked : passes) {
-			for (var binding : linked.bindings.sounds) {
+		// Only what is drawn hears: an initial shader nobody reads opens
+		// and starts nothing.
+		for (int i = 0; i < passes.size(); ++i) {
+			if (!schedule.draws(i)) {
+				continue;
+			}
+			for (var binding : passes.get(i).bindings.sounds) {
 				var word = binding.input().source().word();
 				if (!sounds.containsKey(word)) {
 					sounds.put(word, new SoundTexture(device, formats));
