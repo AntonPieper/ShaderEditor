@@ -445,6 +445,43 @@ public class LibraryTest {
 				library.places(ink, List.of(ink, pass, noise)));
 	}
 
+	// A main.frag takes its own folder along, wherever it lies, under its
+	// own name; alone in it, it becomes one file; what it reads outside
+	// keeps its path and the lines that name it are written from the new
+	// place.
+	@Test
+	public void aMainFragTakesItsOwnFolderAlong() throws IOException {
+		Library library = library();
+		ProjectPath waves = path("a/b/Waves/main.frag");
+		ProjectPath pass = path("a/b/Waves/wave.frag");
+		ProjectPath shared = path("a/b/shared.glsl");
+		Map<ProjectPath, ProjectPath> places = library.places(waves,
+				List.of(waves, pass, shared));
+		assertEquals(Map.of(waves, path("Waves/main.frag"),
+				pass, path("Waves/wave.frag"), shared, shared), places);
+		Library.Copy copy = library.copy(places);
+		String text = "#include \"../shared.glsl\"\n#pragma se input "
+				+ "\"wave.frag\"\n" + MAIN;
+		assertTrue(copy.write(waves, text.getBytes(StandardCharsets.UTF_8),
+				null) instanceof ProjectStore.Done);
+		assertEquals("#include \"../a/b/shared.glsl\"\n#pragma se input "
+				+ "\"wave.frag\"\n" + MAIN, text(new File(
+				library.folder(), "Waves/main.frag")));
+
+		ProjectPath alone = path("x/Waves/main.frag");
+		assertEquals(Map.of(alone, path("Waves.frag"), shared, shared),
+				library.places(alone, List.of(alone, shared)));
+		assertEquals(Map.of(alone, path("Waves.frag")),
+				library.places(alone, List.of(alone)));
+		// Another entry keeps the rule of the first folder.
+		ProjectPath other = path("x/Waves/other.frag");
+		assertEquals(Map.of(other, other),
+				library.places(other, List.of(other)));
+		new File(library.folder(), "Waves").mkdirs();
+		assertEquals(path("Waves 2/main.frag"), library.places(waves,
+				List.of(waves, pass)).get(waves));
+	}
+
 	// A lib/ the library has with other bytes is kept and named; a copy
 	// that fails half way leaves nothing behind.
 	@Test

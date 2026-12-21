@@ -56,6 +56,7 @@ public class Breadcrumbs extends ScrollView {
 	private final FlowLayout row;
 	private List<Crumb> shown = List.of();
 	private boolean toEnd;
+	private boolean compact;
 
 	public Breadcrumbs(@NonNull Context context,
 			@Nullable AttributeSet attrs) {
@@ -71,6 +72,15 @@ public class Breadcrumbs extends ScrollView {
 				2);
 		addView(row, new LayoutParams(LayoutParams.MATCH_PARENT,
 				LayoutParams.WRAP_CONTENT));
+	}
+
+	/** Whether the path is one line, scrolled to its end. */
+	public void setCompact(boolean compact) {
+		if (this.compact != compact) {
+			this.compact = compact;
+			toEnd = true;
+			requestLayout();
+		}
 	}
 
 	/** Shows crumbs, scrolled to the end when they changed. */
@@ -120,8 +130,10 @@ public class Breadcrumbs extends ScrollView {
 		if (MeasureSpec.getMode(heightSpec) != MeasureSpec.UNSPECIFIED) {
 			Resources resources = getResources();
 			heightSpec = MeasureSpec.makeMeasureSpec(
-					Math.min(MeasureSpec.getSize(heightSpec),
-							PathLayout.maxHeight(MeasureSpec.getSize(heightSpec),
+					Math.min(MeasureSpec.getSize(heightSpec), compact
+							? resources.getDimensionPixelSize(
+									R.dimen.se_tap_target)
+							: PathLayout.maxHeight(MeasureSpec.getSize(heightSpec),
 									resources.getDimensionPixelSize(
 											R.dimen.navigation_path_reserve),
 									resources.getDimensionPixelSize(

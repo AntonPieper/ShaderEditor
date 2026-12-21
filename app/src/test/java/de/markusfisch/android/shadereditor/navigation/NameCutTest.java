@@ -71,6 +71,29 @@ public class NameCutTest {
 		assertEquals("", NameCut.ending("README"));
 	}
 
+	// Under a tile's picture: whole, else the ending alone on the second
+	// line, else cut in the middle; never a break inside the ending.
+	@Test
+	public void aTileNameBreaksBeforeItsEnding() {
+		assertEquals("Quartz.frag", NameCut.wrapped("Quartz.frag", chars(11)));
+		assertEquals("Quartz\n.frag", NameCut.wrapped("Quartz.frag", chars(10)));
+		assertEquals("Quartz\n.frag", NameCut.wrapped("Quartz.frag", chars(6)));
+		for (int width = 6; width < 11; ++width) {
+			String shown = NameCut.wrapped("Quartz.frag", chars(width));
+			assertTrue(shown, shown.endsWith(".frag"));
+			for (String line : shown.split("\n")) {
+				assertTrue(shown, line.length() <= width);
+			}
+		}
+		// At a space where both lines fit, the last one first.
+		assertEquals("Passes\nthree", NameCut.wrapped("Passes three", chars(8)));
+		assertEquals("Electric\nFade.frag",
+				NameCut.wrapped("Electric Fade.frag", chars(10)));
+		// Where no space helps and no ending is there, it is cut.
+		assertEquals(NameCut.cut("Passes three", chars(5)),
+				NameCut.wrapped("Passes three", chars(5)));
+	}
+
 	// A name without an ending, as a folder's, is cut in its middle too.
 	@Test
 	public void aNameWithoutEndingIsCutInItsMiddle() {

@@ -59,26 +59,26 @@ public class SamplesTest {
 	@Test
 	public void samplesAreInLearningOrder() {
 		assertEquals(List.of(
-				"Shapes.frag",
-				"Loop.frag",
-				"Touch.frag",
-				"Texture.frag",
-				"Tilt.frag",
-				"Compass.frag",
-				"Shadow box.frag",
-				"Meters.frag",
-				"Battery.frag",
-				"Clock.frag",
-				"Sound.frag",
-				"Notifications.frag",
-				"Back camera.frag",
-				"Mirror.frag",
-				"Trails.frag",
-				"Game of Life/main.frag",
-				"Electric Fade.frag",
-				"Swirl.frag",
-				"GLES 3.frag",
-				"Horizon.frag"), paths());
+				"First steps/Shapes/main.frag",
+				"First steps/Loop/main.frag",
+				"First steps/Touch/main.frag",
+				"First steps/Texture/main.frag",
+				"Touch & tilt/Tilt/main.frag",
+				"Touch & tilt/Compass/main.frag",
+				"3D/Shadow box/main.frag",
+				"Touch & tilt/Meters/main.frag",
+				"Touch & tilt/Battery/main.frag",
+				"Touch & tilt/Clock/main.frag",
+				"Touch & tilt/Sound/main.frag",
+				"Touch & tilt/Notifications/main.frag",
+				"Touch & tilt/Back camera/main.frag",
+				"Touch & tilt/Mirror/main.frag",
+				"Touch & tilt/Trails/main.frag",
+				"Simulations/Game of Life/main.frag",
+				"Simulations/Electric Fade/main.frag",
+				"Patterns/Swirl/main.frag",
+				"First steps/GLES 3/main.frag",
+				"Wallpapers/Horizon/main.frag"), paths());
 	}
 
 	@Test

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What says that a tile is a folder: a frame around its picture. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+	<corners android:radius="@dimen/se_corner" />
+	<solid android:color="@color/se_picture_mat" />
+</shape>

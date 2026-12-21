@@ -196,6 +196,45 @@ final class PassTarget {
 		return this;
 	}
 
+	// Every texture of from, which has as many, stretched into its own:
+	// the pass goes on from them at this size. A pass of several outputs
+	// goes on in each of them, through a framebuffer of that texture only.
+	void goOnFrom(@NonNull PassTarget from,
+			@NonNull ShaderRenderPipeline pipeline,
+			@NonNull Sampling sampling) {
+		for (int slot = 0; slot < textures.length; ++slot) {
+			int before = from.has(locations[slot])
+					? from.slot(locations[slot]) : -1;
+			for (int i = 0; before >= 0 && i < textures[slot].length; ++i) {
+				device.applySampling(from.textures[before][i], sampling);
+				if (read == 1) {
+					pipeline.stretch(from.textures[before][i],
+							framebuffers[i]);
+				} else {
+					stretchInto(pipeline, from.textures[before][i],
+							textures[slot][i]);
+				}
+				if (mipmapped(slot)) {
+					device.generateMipmap(textures[slot][i]);
+				}
+			}
+		}
+		current = from.current;
+		previous = from.previous;
+		spare = from.spare;
+	}
+
+	// What picture shows, stretched into texture alone.
+	private void stretchInto(@NonNull ShaderRenderPipeline pipeline,
+			@NonNull GlTexture2D picture, @NonNull GlTexture2D texture) {
+		var framebuffer = device.createFramebuffer();
+		if (device.attachColor(framebuffer, texture) == null) {
+			pipeline.stretch(picture, framebuffer);
+		}
+		device.bindFramebuffer(null);
+		device.deleteFramebuffer(framebuffer);
+	}
+
 	// What the pass draws into, and until swap() the frame it drew.
 	@NonNull
 	GlTexture2D drawn() {
@@ -251,13 +290,7 @@ final class PassTarget {
 			pipeline.stretch(picture, history());
 			return;
 		}
-		var framebuffer = device.createFramebuffer();
-		if (device.attachColor(framebuffer,
-				textures[slot(location)][previous]) == null) {
-			pipeline.stretch(picture, framebuffer);
-		}
-		device.bindFramebuffer(null);
-		device.deleteFramebuffer(framebuffer);
+		stretchInto(pipeline, picture, textures[slot(location)][previous]);
 	}
 
 	void clearHistory() {

@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.project;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -19,6 +20,8 @@ import de.markusfisch.android.shadereditor.project.HostDirective.TextureKind;
  * source map stay valid. A null option was not written.
  *
  * @param inputs      attached to their declarations, in order
+ * @param controls    the controls of the file and its includes, in the
+ *                    order of the text, each identity once
  * @param references  paths that invalid directives name: not in inputs
  *                    nor the target, and still files the build depends on
  * @param diagnostics assembly diagnostics followed by directive ones
@@ -27,6 +30,7 @@ public record HostDirectives(
 		List<String> lines,
 		SourceMap sourceMap,
 		List<Input> inputs,
+		List<Control> controls,
 		Target target,
 		List<Reference> references,
 		List<ProjectDiagnostic> diagnostics) {
@@ -51,6 +55,7 @@ public record HostDirectives(
 	public HostDirectives {
 		lines = List.copyOf(lines);
 		inputs = List.copyOf(inputs);
+		controls = List.copyOf(controls);
 		references = List.copyOf(references);
 		diagnostics = List.copyOf(diagnostics);
 	}
@@ -64,7 +69,9 @@ public record HostDirectives(
 				new ArrayList<>(assembly.diagnostics());
 		diagnostics.addAll(parser.diagnostics);
 		return new HostDirectives(parser.lines, assembly.sourceMap(),
-				parser.inputs, parser.target, parser.references, diagnostics);
+				parser.inputs, new ArrayList<>(parser.controls.values()),
+				parser.target,
+				parser.references, diagnostics);
 	}
 
 	public String text() {
@@ -88,8 +95,11 @@ public record HostDirectives(
 		private final Builtins builtins;
 		private final List<String> lines;
 		private final List<Input> inputs = new ArrayList<>();
+		private final Map<Control.Key, Control> controls =
+				new LinkedHashMap<>();
 		private final List<Reference> references = new ArrayList<>();
 		private final List<ProjectDiagnostic> diagnostics = new ArrayList<>();
+		private int found;
 		private Target target;
 		private int targetLine;
 
@@ -124,18 +134,23 @@ public record HostDirectives(
 				}
 				lines.set(line - 1, "");
 				HostDirective parsed = HostDirective.parse(argument, at);
+				boolean control = parsed.command() ==
+						HostDirective.Command.CONTROL;
 				if (here.blockComment()) {
 					error(at, "Block comments are not allowed on a line " +
 							"with a host directive, use a trailing // comment");
-				} else if (at.includedFrom() != null) {
+				} else if (at.includedFrom() != null && !control) {
 					error(at, "Host directives are not allowed in included " +
 							"files (included from " + at.includedFrom() +
 							"), write them in the shader that includes " +
 							"this file and pass samplers as parameters");
-				} else if (directive.depth() > 0) {
+				} else if (directive.depth() > (control &&
+						at.includedFrom() != null && here.guarded() ? 1 : 0)) {
 					error(at, "Host directives are not allowed inside " +
 							"#if, #ifdef or #ifndef, move it outside the " +
-							"conditional block");
+							"conditional block" + (control ? " (a control " +
+							"may stand in the guard of an included file)"
+							: ""));
 				} else if (apply(parsed, line, at)) {
 					continue;
 				}
@@ -220,12 +235,46 @@ public record HostDirectives(
 				return input(directive.input(),
 						directive.diagnostics().isEmpty(), line, at);
 			}
+			if (directive.command() == HostDirective.Command.CONTROL) {
+				return directive.diagnostics().isEmpty() &&
+						control(directive.control(), line, at);
+			}
 			return directive.target() != null;
+		}
+
+		// The declaration under the pragma is read; false after an error.
+		private boolean control(HostDirective.ControlLine pragma, int line,
+				SourceLocation at) {
+			String text = attach(line, at, "control",
+					ControlDeclaration.SHAPE, true);
+			if (text != null && found == 0) {
+				error(at, "#pragma se control needs a declaration on the " +
+						"next line, " + ControlDeclaration.SHAPE);
+			}
+			int next = found;
+			Control control = null;
+			if (next > 0 && text != null) {
+				SourceAssembly.Line declaration = source.get(next - 1);
+				control = ControlDeclaration.read(pragma, at,
+						declaration.code(), declaration.at(), diagnostics);
+			}
+			Control seen = control != null ? controls.get(control.key()) : null;
+			if (seen != null && seen.line() != control.line()) {
+				error(source.get(next - 1).at(), control.constant() + " is " +
+						"declared as a control on line " + seen.line() +
+						" of the same file already");
+				return false;
+			} else if (control != null && seen == null) {
+				controls.put(control.key(), control);
+			}
+			return control != null;
 		}
 
 		private boolean input(Input parsed, boolean valid, int line,
 				SourceLocation at) {
-			Declaration declaration = attach(line, at);
+			String text = attach(line, at, "input", SHAPE, false);
+			Declaration declaration = text != null ? declaration(text, at)
+					: null;
 			if (declaration == null || !valid) {
 				return false;
 			}
@@ -267,40 +316,48 @@ public record HostDirectives(
 			return true;
 		}
 
-		private Declaration attach(int line, SourceLocation at) {
+		// The code that follows the pragma of command, where only comments
+		// and blank lines may stand between: up to the ';' of an input's
+		// declaration, or the first line of code when single. Null after
+		// an error; "" when nothing follows. found is where it starts.
+		private String attach(int line, SourceLocation at, String command,
+				String shape, boolean single) {
 			StringBuilder text = new StringBuilder();
+			found = 0;
 			for (int l = line + 1; l <= source.size(); ++l) {
 				SourceAssembly.Line next = source.get(l - 1);
 				SourceLocation here = next.at();
 				if (here.isGenerated()) {
 					continue;
 				} else if (next.boundary()) {
-					error(at, "The declaration after #pragma se input must " +
-							"follow it in the same file, with no #include " +
-							"in between, " + SHAPE);
+					error(at, "The declaration after #pragma se " + command +
+							" must follow it in the same file, with no " +
+							"#include in between, " + shape);
 					return null;
 				}
 				PreprocessorScan.Directive directive = next.directive();
 				if (directive != null) {
-					boolean input = directive.kind() ==
+					boolean same = directive.kind() ==
 							PreprocessorScan.Kind.PRAGMA &&
-							directive.argument().matches("se\\s+input\\b.*");
-					error(at, input
-							? "Only one #pragma se input may annotate a " +
-									"declaration, remove one of them"
-							: "Only comments may separate #pragma se input " +
-									"from its declaration, found #" +
-									directive.name() + " on line " +
-									here.line());
+							directive.argument().matches("se\\s+" + command +
+									"\\b.*");
+					error(at, same
+							? "Only one #pragma se " + command + " may " +
+							"annotate a declaration, remove one of them"
+							: "Only comments may separate #pragma se " +
+							command + " from its declaration, found #" +
+							directive.name() + " on line " + here.line());
 					return null;
 				}
 				String code = next.code();
+				found = single && !code.isBlank() && found == 0 ? l : found;
 				text.append(code).append('\n');
-				if (code.indexOf(';') > -1 || code.indexOf('{') > -1) {
+				if (single ? found > 0 : code.indexOf(';') > -1 ||
+						code.indexOf('{') > -1) {
 					break;
 				}
 			}
-			return declaration(text.toString(), at);
+			return text.toString();
 		}
 
 		private Declaration declaration(String text, SourceLocation at) {

@@ -14,6 +14,7 @@ import de.markusfisch.android.shadereditor.project.HostDirective.Target;
  * @param code       the lines without their comments
  * @param head       how many lines must stay first, as in
  *                   {@link RenderPlan.Program}
+ * @param controls   what the author lets others turn, in order
  * @param target     null when there is none
  * @param references paths that invalid directives name: not in inputs
  *                   nor the target, and still files the build depends on
@@ -30,6 +31,7 @@ record PassSource(
 		SourceMap sourceMap,
 		int head,
 		List<Input> inputs,
+		List<Control> controls,
 		Target target,
 		List<HostDirectives.Reference> references,
 		List<ProjectDiagnostic> diagnostics,
@@ -41,6 +43,7 @@ record PassSource(
 		lines = List.copyOf(lines);
 		code = List.copyOf(code);
 		inputs = List.copyOf(inputs);
+		controls = List.copyOf(controls);
 		references = List.copyOf(references);
 		diagnostics = List.copyOf(diagnostics);
 		outputs = List.copyOf(outputs);

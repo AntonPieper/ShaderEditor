@@ -161,6 +161,8 @@ final class PlanPass {
 				// them.
 				case UINT -> device.uniform1ui(uniform.location(),
 						(int) (long) value);
+				case VEC3 -> device.uniform3fv(uniform.location(), 1,
+						tuning.colour());
 			}
 		}
 	}
