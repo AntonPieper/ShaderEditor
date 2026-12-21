@@ -4,7 +4,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 
-import java.util.regex.Pattern;
+import de.markusfisch.android.shadereditor.project.Word;
 
 public final class UniformDef {
 	interface Writer {
@@ -39,10 +39,9 @@ public final class UniformDef {
 	private final UniformDef alternative;
 	@NonNull
 	private final Change change;
-	// Finds a use of more than the components that change as partly says,
-	// or null.
+	// The components that change as partly says, or null for all.
 	@Nullable
-	private final Pattern whole;
+	private final String components;
 	@NonNull
 	private final Change partly;
 
@@ -95,7 +94,7 @@ public final class UniformDef {
 			@Nullable Body body,
 			@Nullable UniformDef alternative,
 			@NonNull Change change,
-			@Nullable Pattern whole,
+			@Nullable String components,
 			@NonNull Change partly) {
 		this.name = name;
 		this.type = type;
@@ -105,7 +104,7 @@ public final class UniformDef {
 		this.body = body;
 		this.alternative = alternative;
 		this.change = change;
-		this.whole = whole;
+		this.components = components;
 		this.partly = partly;
 	}
 
@@ -116,7 +115,7 @@ public final class UniformDef {
 		return new UniformDef(name, this.type, arrayLength, description,
 				source, body, new UniformDef(name, type, arrayLength,
 				description, source, (in, s, out) -> writer.write(in, out)),
-				change, whole, partly);
+				change, components, partly);
 	}
 
 	// This builtin, whose value changes only then; without it, always.
@@ -130,17 +129,42 @@ public final class UniformDef {
 	@NonNull
 	UniformDef on(@NonNull Change change, @NonNull String components) {
 		return new UniformDef(name, type, arrayLength, description, source,
-				body, alternative, this.change, Pattern.compile(
-				"(?<!" + type.getKeyword() + "\\s)\\b" + name +
-						"\\b(?!\\s*\\.\\s*[" + components + "]+\\b)"),
-				change);
+				body, alternative, this.change, components, change);
 	}
 
 	// When it changes for a program of this code, whose comments are
 	// blanked.
 	@NonNull
 	Change change(@NonNull String code) {
-		return whole != null && !whole.matcher(code).find() ? partly : change;
+		return components != null && !usesMore(code) ? partly : change;
+	}
+
+	// Whether code says its name without "." and some of the components
+	// behind it; the name in its declaration, behind its type, is no use.
+	private boolean usesMore(@NonNull String code) {
+		String type = this.type.getKeyword();
+		for (int at = 0, end; (at = Word.find(code, name, at)) >= 0; at = end) {
+			end = at + name.length();
+			if (at > 0 && Word.isSpace(code.charAt(at - 1)) &&
+					code.startsWith(type, at - 1 - type.length())) {
+				continue;
+			}
+			int dot = Word.skipSpace(code, end);
+			if (dot == code.length() || code.charAt(dot) != '.') {
+				return true;
+			}
+			int from = Word.skipSpace(code, dot + 1);
+			int to = Word.end(code, from);
+			for (int i = from; i < to; ++i) {
+				if (components.indexOf(code.charAt(i)) < 0) {
+					return true;
+				}
+			}
+			if (from == to) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	@NonNull

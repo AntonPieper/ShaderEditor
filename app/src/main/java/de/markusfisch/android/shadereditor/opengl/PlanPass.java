@@ -161,8 +161,25 @@ final class PlanPass {
 				// them.
 				case UINT -> device.uniform1ui(uniform.location(),
 						(int) (long) value);
+				case VEC3 -> device.uniform3fv(uniform.location(), 1,
+						tuning.colour());
 			}
 		}
+	}
+
+	// For a pass of steps runs a frame: where frame is declared without
+	// highp, as a driver may then count it in 16 bits, or null.
+	@Nullable
+	ProjectDiagnostic frameWithoutHighp(int steps) {
+		var frame = uniforms.get("frame");
+		if (frame == null ||
+				!UniformWarnings.lacksHighp(source.code(), "frame")) {
+			return null;
+		}
+		return warning("frame", "frame counts the runs of this pass, " +
+				steps + " in each frame, and without highp it may be 16 " +
+				"bits and wrap after " + 32767 / (60 * steps) + " seconds; " +
+				"declare it uniform highp int frame;");
 	}
 
 	// A warning at the declaration of the uniform name.

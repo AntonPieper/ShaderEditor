@@ -39,6 +39,9 @@ final class PassSchedule {
 	private final boolean[] initialized;
 	@NonNull
 	private final boolean[] drawnOnReset;
+	// By pass: how many textures its target has.
+	@NonNull
+	private final int[] textures;
 
 	private PassSchedule(
 			@NonNull int[] frame,
@@ -47,7 +50,8 @@ final class PassSchedule {
 			@NonNull boolean[] target,
 			@NonNull boolean[] history,
 			@NonNull boolean[] initialized,
-			@NonNull boolean[] drawnOnReset) {
+			@NonNull boolean[] drawnOnReset,
+			@NonNull int[] textures) {
 		this.frame = frame;
 		this.reset = reset;
 		this.draws = draws;
@@ -55,6 +59,7 @@ final class PassSchedule {
 		this.history = history;
 		this.initialized = initialized;
 		this.drawnOnReset = drawnOnReset;
+		this.textures = textures;
 	}
 
 	// backbuffer tells for every pass whether its program reads its
@@ -67,16 +72,21 @@ final class PassSchedule {
 		int count = passes.size();
 		// Whose previous frame a pass drawn every frame reads.
 		var read = new boolean[count];
+		// Whether a pass reads its own last frame, which a pass of several
+		// runs reads as the run before.
+		var itself = new boolean[count];
 		for (int i = 0; i < count; ++i) {
 			var pass = passes.get(i);
 			if (!pass.perFrame()) {
 				continue;
 			}
 			read[i] |= backbuffer[i];
+			itself[i] |= backbuffer[i];
 			for (var input : pass.inputs()) {
 				int producer = producer(input);
 				if (producer > -1 && input.frame() == Frame.PREVIOUS) {
 					read[producer] = true;
+					itself[i] |= producer == i;
 				}
 			}
 		}
@@ -125,15 +135,21 @@ final class PassSchedule {
 		}
 		var target = new boolean[count];
 		var history = new boolean[count];
+		var textures = new int[count];
 		for (int i = 0; i < count; ++i) {
 			target[i] = passes.get(i).perFrame() || drawnOnReset[i] ||
 					initialized[i];
 			// A pass drawn on reset must not draw over what it starts as
 			// while another reads that.
 			history[i] = read[i] || (drawnOnReset[i] && readOnReset[i]);
+			// Runs that read one another take turns in two textures, and
+			// the frame before is not lost to them.
+			textures[i] = !history[i]
+					? 1
+					: itself[i] && passes.get(i).target().steps() > 1 ? 3 : 2;
 		}
 		return new PassSchedule(order(passes), reset, draws, target, history,
-				initialized, drawnOnReset);
+				initialized, drawnOnReset, textures);
 	}
 
 	// A later entry with the same shader stretches what that one drew.
@@ -154,6 +170,11 @@ final class PassSchedule {
 
 	boolean keepsHistory(int pass) {
 		return history[pass];
+	}
+
+	// How many textures the target of the pass has.
+	int textures(int pass) {
+		return textures[pass];
 	}
 
 	// Whether its initial content is drawn on reset; initial content
