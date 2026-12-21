@@ -15,7 +15,9 @@ import androidx.core.util.Consumer;
 import androidx.lifecycle.ViewModelProvider;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.adapter.NavigationAdapter;
@@ -25,6 +27,7 @@ import de.markusfisch.android.shadereditor.community.CommunityOpening;
 import de.markusfisch.android.shadereditor.community.Index;
 import de.markusfisch.android.shadereditor.community.Site;
 import de.markusfisch.android.shadereditor.navigation.Explore;
+import de.markusfisch.android.shadereditor.navigation.Finding;
 import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Latest;
 import de.markusfisch.android.shadereditor.navigation.Level;
@@ -153,6 +156,28 @@ final class OtherShaders implements FolderSource.Decoration,
 		return OpenedFrom.of(OpenedFrom.Kind.EXPLORE, rows == news
 				? heading
 				: label, rows, level, List.of(), at);
+	}
+
+	/** Has finding look through all of them, beside the examples of root. */
+	@NonNull
+	Runnable into(@NonNull Finding finding, @NonNull Finding.Root root) {
+		List<Index.Shader> shaders = new ArrayList<>(catalog.standing(
+				Catalog.Order.NEWEST, null));
+		shaders.addAll(catalog.later(Catalog.Order.NEWEST, null));
+		List<Row> rows = Others.among(List.of(), rows(shaders), List.of(),
+				hold.names);
+		return () -> {
+			Map<String, Row> byKey = new HashMap<>();
+			for (Row row : rows) {
+				byKey.put(row.key(), row);
+			}
+			for (Index.Shader shader : shaders) {
+				Row row = byKey.get(Others.key(shader.id()));
+				if (row != null) {
+					finding.add(root, row, shader.author(), shader.line());
+				}
+			}
+		};
 	}
 
 	// An example comes with the app, whenever the site got it.

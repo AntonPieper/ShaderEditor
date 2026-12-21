@@ -532,7 +532,7 @@ The tests are named after these rows: `LibraryExportTest` (round trip, order, th
 
 ### 5.1d Shaders of Community
 
-A shader of the Community site opens as a project of the kind `COMMUNITY`, read-only as the examples are: what is typed is kept as unsaved text, it is not listed at the top, and a start of the app comes back to it, also without a network. Nothing in the app leads to one yet.
+A shader of the Community site opens as a project of the kind `COMMUNITY`, read-only as the examples are: what is typed is kept as unsaved text, it is not listed at the top, and a start of the app comes back to it, also without a network. Explore leads to them (NAVIGATION 6.2.2).
 
 `CommunityOpening` takes an entry of the site's index on the main thread; the one asked for last wins, and `cancel` ends it. `Site.shader` gives the kept ZIP or fetches it, and checks it whole before it is kept: size and checksum, then every name and the limits (200 files, 16 MiB unpacked) by the reader that imports a library (5.1c). Where the site has no such ZIP anymore, the entry may be an old one: `moved-ids.json` and the author's list are asked once what the shader is now. `Projects.community` then starts or finds the session. Each way it can fail has its own `Failure.Why`.
 

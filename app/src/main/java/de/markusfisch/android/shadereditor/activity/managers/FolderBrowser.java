@@ -182,6 +182,11 @@ final class FolderBrowser {
 		this.others = others;
 	}
 
+	@Nullable
+	OtherShaders others() {
+		return others;
+	}
+
 	/** The session of the examples, which list them too, is key. */
 	void setExamples(@Nullable String key) {
 		if (others != null && !others.isIn(key)) {
@@ -354,6 +359,12 @@ final class FolderBrowser {
 		Item.Place at = Item.Place.of(level, row.key(), mounts());
 		foundIn = finding ? OpenedFrom.of(OpenedFrom.Kind.SEARCH,
 				search.query(), rows(), level, mounts(), at) : null;
+		if (Others.id(row.key()) != null) {
+			go(storageRoot.mounts().get(0).enters());
+			host.onTap(new Item(null, row, false, row.marks(),
+					Tap.of(row.kind(), false)));
+			return;
+		}
 		go(at.level());
 		tapped = new Item(null, new Row(at.key(), row.kind(), row.picture(),
 				row.name(), null, row.changed(), null, row.marks(),

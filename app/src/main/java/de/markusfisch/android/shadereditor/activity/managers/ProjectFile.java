@@ -164,22 +164,43 @@ public final class ProjectFile implements OpenItem {
 	@Nullable
 	@Override
 	public String getSubtitle() {
-		// "▶ file" only while that file is drawn: chosen is not running.
-		ProjectPath running = drawing ? project.running() : null;
-		// What comes with the app is an example, what does not says whose
-		// it is, as a shader of Explore says under its name; the path
-		// stands on top of the drawer.
-		if (project.fromElsewhere() &&
-				(running == null || running.equals(path))) {
-			String made = project.madeAs();
-			return made != null
-					? context.getString(R.string.nav_by,
-							made.split("/")[0])
-					: context.getString(R.string.nav_example);
+		List<String> there = inExplore();
+		if (!there.isEmpty()) {
+			return there.get(0);
 		}
+		ProjectPath running = running();
 		return FileLine.of(folder, path.toString(),
 				running != null ? running.toString() : null,
 				library.is());
+	}
+
+	@NonNull
+	@Override
+	public List<String> getShorterSubtitles() {
+		List<String> there = inExplore();
+		return there.isEmpty() ? there : there.subList(1, there.size());
+	}
+
+	// None for what is not of Explore, or while another file runs.
+	@NonNull
+	private List<String> inExplore() {
+		ProjectPath running = running();
+		if (!project.fromElsewhere() ||
+				running != null && !running.equals(path)) {
+			return List.of();
+		}
+		String made = project.madeAs();
+		return FileLine.inExplore(context.getString(R.string.nav_explore),
+				path.toString(), made != null ? folder : null, made != null
+						? context.getString(R.string.nav_by,
+								made.split("/")[0])
+						: null);
+	}
+
+	// "▶ file" only while that file is drawn: chosen is not running.
+	@Nullable
+	private ProjectPath running() {
+		return drawing ? project.running() : null;
 	}
 
 	// As the engine reports it.
