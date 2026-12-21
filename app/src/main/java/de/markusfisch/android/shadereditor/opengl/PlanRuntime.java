@@ -1104,18 +1104,25 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// GL thread. The problems that came up while it drew, each once.
 	@NonNull
 	List<ProjectDiagnostic> takeLate() {
+		if (late.isEmpty()) {
+			// Once a frame: nothing is made for nothing.
+			return List.of();
+		}
 		var taken = new ArrayList<>(late);
 		late.clear();
 		return taken;
 	}
 
 	// A problem with the samples of word, at the first input that reads
-	// them.
+	// them in a pass that is drawn.
 	@NonNull
 	private ProjectDiagnostic soundError(@NonNull String word,
 			@NonNull String problem) {
-		for (var linked : passes) {
-			for (var binding : linked.bindings.sounds) {
+		for (int i = 0; i < passes.size(); ++i) {
+			if (!schedule.draws(i)) {
+				continue;
+			}
+			for (var binding : passes.get(i).bindings.sounds) {
 				var input = binding.input();
 				if (!word.equals(input.source().word())) {
 					continue;

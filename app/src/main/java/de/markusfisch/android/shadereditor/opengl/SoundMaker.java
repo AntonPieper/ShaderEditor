@@ -272,7 +272,9 @@ final class SoundMaker {
 		current = next;
 		next = null;
 		release(before);
-		builtins = new ActiveBuiltins(device, current, sources);
+		// Made when it draws: unheard, it holds no sensor.
+		sources.stop();
+		builtins = null;
 		current.applyTuning();
 		readsTouch = current.changes().contains(Change.TOUCH);
 		tell(sources.withWarnings(built));
@@ -321,6 +323,12 @@ final class SoundMaker {
 	private boolean draw(boolean again, @NonNull float[] pairs) {
 		sources.update(host.nanoTime());
 		pixels.clear();
+		if (builtins == null) {
+			builtins = new ActiveBuiltins(device, current, sources);
+			if (!sources.getWarnings().isEmpty()) {
+				tell(sources.withWarnings(built));
+			}
+		}
 		var problem = current.drawBlock(builtins, frame, again, pixels);
 		if (problem != null) {
 			stop();
@@ -335,6 +343,12 @@ final class SoundMaker {
 	}
 
 	private synchronized void rest() {
+		if (!audible && !read) {
+			// Nothing draws until it is heard or read: no sensor at all,
+			// to start again with the next block it draws.
+			sources.stop();
+			builtins = null;
+		}
 		sources.rest(restsSources(audible, read, stands), sourcesPaused);
 	}
 

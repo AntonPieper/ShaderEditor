@@ -10,8 +10,8 @@ import java.util.concurrent.atomic.AtomicLongArray;
 // pairs of left and right where next() says there is room, a thread here
 // writes them to the loudspeaker, and the picture asks which sample is
 // heard now. Unheard, the picture's time is the loudspeaker. Nobody waits
-// for a time: the maker waits for room, the writer in write(), the
-// picture for nothing.
+// for a time: the maker waits for room, the writer for the loudspeaker
+// or the picture's time, the picture for nothing.
 public final class SoundPlayer {
 	public static final int BLOCK = 256;
 	// What next() returns instead of a sample.
@@ -26,6 +26,10 @@ public final class SoundPlayer {
 	private static final int UNHEARD = 4;
 	// The blocks in the ring, over half a second.
 	private static final int MARKS = 128;
+	private static final int RING = MARKS * BLOCK;
+	// The most samples() copies: unheard, the writer never writes over
+	// as many before the one shown.
+	public static final int READ = 2048;
 
 	// Only the thread that opened it writes and closes it.
 	public interface Speaker {
@@ -55,9 +59,6 @@ public final class SoundPlayer {
 	private final class Picture implements Speaker {
 		private double due;
 		private long written;
-		// How far it writes beyond due: a frame, so that the next frame
-		// finds its samples written.
-		private double ahead = UNHEARD * BLOCK;
 
 		@Override
 		public int buffer() {
@@ -67,10 +68,6 @@ public final class SoundPlayer {
 		@Override
 		public boolean write(@NonNull short[] pairs) {
 			synchronized (SoundPlayer.this) {
-				while (written >= due + ahead && !sounds() && read &&
-						!ended && run.begun()) {
-					await();
-				}
 				written += BLOCK;
 				return true;
 			}
@@ -125,6 +122,9 @@ public final class SoundPlayer {
 	private boolean filling;
 	private boolean woken;
 	private boolean ended;
+	// Unheard, what the writer waits for: 0 nothing, 1 blocks, 2 the
+	// picture's time.
+	private int waits;
 	@Nullable
 	private Thread writer;
 	@Nullable
@@ -221,6 +221,7 @@ public final class SoundPlayer {
 					2 * BLOCK);
 			run.next += BLOCK;
 			run.jumped = false;
+			waits = 0;
 			changed();
 		}
 	}
@@ -229,24 +230,51 @@ public final class SoundPlayer {
 	// the frame before. Returns the sample heard now.
 	public synchronized long heard(double seconds) {
 		double frames = seconds * rate;
-		if (speaker instanceof Picture picture && run.begun()) {
-			picture.due = due(picture.due, picture.written, frames,
-					second / 2.0);
-			picture.ahead = Math.max(UNHEARD * BLOCK, frames);
-			notifyAll();
-		}
 		if (speaker == null) {
 			shown = ring.written();
 			run.heard += frames;
 		} else {
-			shown = Math.min(ring.written(),
-					Math.max(shown, start + speaker.played()));
+			if (!(speaker instanceof Picture picture)) {
+				shown = Math.min(ring.written(),
+						Math.max(shown, start + speaker.played()));
+			} else if (frames > 0 && run.begun()) {
+				// A Step, of no time, shows what it showed.
+				picture.due = due(picture.due, picture.written, frames,
+						second / 2.0);
+				shown = Math.min(ring.written(),
+						Math.max(shown, start + picture.played()));
+				skip(picture);
+				waits = 0;
+				notifyAll();
+			}
 			if (shown > Math.max(start, run.begins)) {
 				long mark = run.marks.get((int) ((shown - 1) / BLOCK % MARKS));
 				run.heard = mark < 0 ? ~mark : mark + (shown - 1) % BLOCK + 1;
 			}
 		}
 		return (long) run.heard;
+	}
+
+	// Unheard, what the ring cannot hold before the picture's time without
+	// writing over what the picture sees is never made: a sound is the
+	// same of its sample, so it goes on after the gap.
+	private void skip(@NonNull Picture picture) {
+		long room = shown + RING - READ - ring.written();
+		long wanted = (long) picture.due + UNHEARD * BLOCK - picture.written;
+		if (wanted > room) {
+			long gap = (wanted - room + BLOCK - 1) / BLOCK * BLOCK;
+			run.taken += gap;
+			run.next = run.taken;
+			run.jumped = true;
+			picture.due -= gap;
+		}
+	}
+
+	// Unheard, whether the writer waits for the picture's time, so as not
+	// to run ahead of it or write over what it sees.
+	private boolean full(@NonNull Picture picture) {
+		return picture.written >= picture.due + UNHEARD * BLOCK ||
+				ring.written() + BLOCK > shown + RING - READ;
 	}
 
 	// Unheard, the sample due after a frame of frames samples, of written
@@ -286,6 +314,22 @@ public final class SoundPlayer {
 			writer.start();
 		}
 		notifyAll();
+	}
+
+	// For a test, which must not wait for a time: blocks until the
+	// unheard writer waits, and says whether it waits for the picture's
+	// time, so that more blocks would not be taken, or for blocks.
+	synchronized boolean awaitRest() {
+		while (writer != null && !ended && waits == 0) {
+			await();
+		}
+		return waits != 1;
+	}
+
+	private void rest(boolean forThePicture) {
+		waits = forThePicture ? 2 : 1;
+		notifyAll();
+		await();
 	}
 
 	private void await() {
@@ -346,11 +390,19 @@ public final class SoundPlayer {
 			boolean goes;
 			boolean follows;
 			synchronized (this) {
-				// The picture's time waits for the maker.
-				while (unheard && read && !sounds() && !ended &&
-						this.run.taken == this.run.next) {
-					await();
+				// The picture's time waits for the maker, and the writer for
+				// the picture's time.
+				while (unheard && read && !sounds() && !ended) {
+					if (this.run.taken == this.run.next) {
+						rest(false);
+					} else if (this.run.begun() &&
+							full((Picture) speaker)) {
+						rest(true);
+					} else {
+						break;
+					}
 				}
+				waits = 0;
 				run = this.run;
 				long taken = run.taken;
 				goes = unheard ? read && !sounds() && !ended : sounds();
