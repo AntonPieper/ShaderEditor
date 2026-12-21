@@ -34,10 +34,16 @@ class FakeGlDevice extends GlDevice {
 	private static final Pattern UNIFORM = Pattern.compile(
 			"\\buniform\\s+(?:(?:lowp|mediump|highp)\\s+)?(\\w+)\\s+(\\w+)" +
 					"\\s*(?:\\[\\s*(\\d+)\\s*\\])?\\s*;");
+	private static final Pattern DEFINE = Pattern.compile(
+			"(?m)^\\s*#\\s*define\\s+(\\w+)\\s+(\\w+)\\s*$");
 	private static final Pattern COMMENT = Pattern.compile(
 			"//[^\n]*|/\\*.*?\\*/", Pattern.DOTALL);
 
 	final List<Draw> draws = new ArrayList<>();
+	// What each sampler made samples with, and the sampler last bound to
+	// each unit, by what it samples with.
+	private final Map<Integer, Sampling> samplings = new HashMap<>();
+	final Map<Integer, Sampling> unitSamplings = new HashMap<>();
 	// Calls by name, in order, for tests that count them.
 	final List<String> calls = new ArrayList<>();
 	final Map<Integer, GlProgram> programs = new HashMap<>();
@@ -266,7 +272,9 @@ class FakeGlDevice extends GlDevice {
 	}
 
 	// Each upload of half floats: the texture and its numbers.
-	record Halves(int texture, int width, int height, short[] values) {
+	// drawn: how many draws came before.
+	record Halves(int texture, int width, int height, short[] values,
+			int drawn) {
 	}
 
 	final List<Halves> halves = new ArrayList<>();
@@ -277,7 +285,8 @@ class FakeGlDevice extends GlDevice {
 			int height, int type, @NonNull Buffer data) {
 		var values = new short[data.remaining()];
 		((java.nio.ShortBuffer) data).duplicate().get(values);
-		halves.add(new Halves(texture.getId(), width, height, values));
+		halves.add(new Halves(texture.getId(), width, height, values,
+				draws.size()));
 		return null;
 	}
 
@@ -333,11 +342,16 @@ class FakeGlDevice extends GlDevice {
 
 	@Override
 	int createSampler(@NonNull Sampling sampling) {
-		return name("createSampler");
+		int sampler = name("createSampler");
+		samplings.put(sampler, sampling);
+		return sampler;
 	}
 
 	@Override
 	void bindSampler(int unit, int sampler) {
+		if (sampler != 0) {
+			unitSamplings.put(unit, samplings.get(sampler));
+		}
 	}
 
 	@Override
@@ -409,8 +423,8 @@ class FakeGlDevice extends GlDevice {
 					ProjectDiagnostic.error("link failed")));
 		}
 		var uniforms = new ArrayList<GlUniform>();
-		var matcher = UNIFORM.matcher(COMMENT.matcher(fragmentSource)
-				.replaceAll(" "));
+		var matcher = UNIFORM.matcher(defined(COMMENT.matcher(fragmentSource)
+				.replaceAll(" ")));
 		int location = 0;
 		while (matcher.find()) {
 			int size = matcher.group(3) != null
@@ -425,6 +439,23 @@ class FakeGlDevice extends GlDevice {
 		var program = new GlProgram(nextName++, uniforms);
 		programs.put(program.getId(), program);
 		return GlProgramBuildResult.success(program);
+	}
+
+	// As a compiler reads it: a word that #define names is what it stands
+	// for.
+	@NonNull
+	private static String defined(@NonNull String source) {
+		var names = new java.util.LinkedHashMap<String, String>();
+		var define = DEFINE.matcher(source);
+		while (define.find()) {
+			names.put(define.group(1), define.group(2));
+		}
+		source = DEFINE.matcher(source).replaceAll("");
+		for (var name : names.entrySet()) {
+			source = source.replaceAll("\\b" + name.getKey() + "\\b",
+					name.getValue());
+		}
+		return source;
 	}
 
 	@Override

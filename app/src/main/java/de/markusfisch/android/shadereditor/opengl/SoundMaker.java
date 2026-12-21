@@ -25,6 +25,9 @@ final class SoundMaker {
 	// What a build reads when every block of it can be made long before it
 	// is heard. Not the block before: what is thrown away for a new build
 	// would be in it.
+	private static final List<String> NOT_IN_A_SOUND = List.of(
+			"micAmplitude", "cameraBack", "cameraFront", "cameraOrientation",
+			"cameraAddent");
 	private static final Set<String> AHEAD = Set.of("soundSample",
 			"soundRate", "time", "runtime", "second", "subsecond", "ftime",
 			"frame", "timeDelta", "frameRate", "resolution", "startRandom");
@@ -52,6 +55,8 @@ final class SoundMaker {
 	private boolean fresh;
 	private boolean audible;
 	private boolean read;
+	private boolean stands;
+	private boolean sourcesPaused;
 	private boolean ready;
 	private volatile boolean readsTouch;
 	// The thread's own.
@@ -116,6 +121,13 @@ final class SoundMaker {
 	}
 
 	// Any thread. Whether the picture reads it, heard or not.
+	// As the picture's: its sources rest when the picture's do.
+	synchronized void setRests(boolean stands, boolean paused) {
+		this.stands = stands;
+		this.sourcesPaused = paused;
+		player.wake();
+	}
+
 	synchronized void setRead(boolean read) {
 		this.read = read;
 		player.setRead(read && ready);
@@ -221,6 +233,13 @@ final class SoundMaker {
 			tell(errors);
 			return;
 		}
+		var refused = notInASound(next);
+		if (!refused.isEmpty()) {
+			release(next);
+			next = null;
+			tell(refused);
+			return;
+		}
 		next.loadTextures(player::wake);
 	}
 
@@ -253,7 +272,7 @@ final class SoundMaker {
 		current = next;
 		next = null;
 		release(before);
-		builtins = new ActiveBuiltins(device, current.passes(), sources);
+		builtins = new ActiveBuiltins(device, current, sources);
 		current.applyTuning();
 		readsTouch = current.changes().contains(Change.TOUCH);
 		tell(sources.withWarnings(built));
@@ -315,9 +334,15 @@ final class SoundMaker {
 		return true;
 	}
 
-	// The sensors rest while it is neither heard nor read.
 	private synchronized void rest() {
-		sources.rest(!audible && !read, false);
+		sources.rest(restsSources(audible, read, stands), sourcesPaused);
+	}
+
+	// The sensors rest while it is neither heard nor read, and while the
+	// picture stands, as a wallpaper out of sight.
+	static boolean restsSources(boolean audible, boolean read,
+			boolean stands) {
+		return stands || !audible && !read;
 	}
 
 	private synchronized void setReady(boolean ready) {
@@ -342,6 +367,27 @@ final class SoundMaker {
 			fresh = true;
 		}
 		told.run();
+	}
+
+	// What GL says the sound reads and it cannot: the loudspeaker would
+	// feed the microphone, and a camera belongs to the picture's context.
+	@NonNull
+	private static List<ProjectDiagnostic> notInASound(
+			@NonNull PlanRuntime build) {
+		var errors = new ArrayList<ProjectDiagnostic>();
+		for (var pass : build.passes()) {
+			for (var name : NOT_IN_A_SOUND) {
+				if (pass.uniforms.containsKey(name)) {
+					errors.add(pass.error(name, name.startsWith("mic")
+							? "A sound cannot read micAmplitude: the " +
+							"microphone would hear it; read it in a pass " +
+							"of the picture"
+							: "A sound cannot read the camera, remove " +
+							name));
+				}
+			}
+		}
+		return errors;
 	}
 
 	private static boolean isAhead(@NonNull PlanRuntime build) {

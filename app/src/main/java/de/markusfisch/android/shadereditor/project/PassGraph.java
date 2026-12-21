@@ -59,11 +59,6 @@ final class PassGraph {
 			a.file.toString().compareTo(b.file.toString());
 	private static final Pattern BACKBUFFER = Pattern.compile(
 			"\\bbackbuffer\\b");
-	// What a sound cannot read: the loudspeaker would feed the microphone,
-	// and a camera belongs to the picture's context.
-	private static final List<String> NOT_IN_A_SOUND = List.of(
-			"micAmplitude", "cameraBack", "cameraFront", "cameraOrientation",
-			"cameraAddent");
 
 	/** Passes in execution order, or in discovery order on errors. */
 	final List<Node> nodes = new ArrayList<>();
@@ -231,16 +226,9 @@ final class PassGraph {
 	}
 
 	// The shader se sound names in the file that runs: its inputs
-	// are pictures and its own block before.
+	// are pictures and its own block before. A pass that another reads
+	// keeps its own line for when it runs itself.
 	private void findSound() {
-		for (Node node : nodes) {
-			if (node != entry && node.source != null &&
-					node.source.sound() != null) {
-				HostDirectives.Reference at = node.source.sound();
-				error(at.file(), at.line(), "Only the shader that runs has " +
-						"a sound, move the line to " + entry.file);
-			}
-		}
 		HostDirectives.Reference from = entry.source != null
 				? entry.source.sound()
 				: null;
@@ -295,7 +283,6 @@ final class PassGraph {
 			node.inputs.add(new Edge(input, null));
 			node.history |= "backbuffer".equals(input.uniform());
 		}
-		checkUniforms(node);
 	}
 
 	private void warnOfSilence() {
@@ -339,20 +326,6 @@ final class PassGraph {
 		return "A sound reads pictures but no passes; the block of " +
 				"samples before is in " + node.language.declaration(
 				TextureKind.FLAT, "backbuffer");
-	}
-
-	private void checkUniforms(Node node) {
-		for (String name : NOT_IN_A_SOUND) {
-			int line = node.language.lineOfUsed(node.source, name);
-			if (line == 0) {
-				continue;
-			}
-			SourceLocation at = node.source.sourceMap().locate(line);
-			error(at.file(), at.line(), name.startsWith("mic")
-					? "A sound cannot read micAmplitude: the microphone " +
-					"would hear it; read it in a pass of the picture"
-					: "A sound cannot read the camera, remove " + name);
-		}
 	}
 
 	// Return the pass of a source that is text, null for a picture:

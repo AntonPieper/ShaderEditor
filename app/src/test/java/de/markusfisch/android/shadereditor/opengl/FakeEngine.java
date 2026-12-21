@@ -56,7 +56,7 @@ final class FakeEngine {
 		if (runtime != null) {
 			runtime.loadTextures(null);
 			runtime.upload(diagnostics);
-			builtins = new ActiveBuiltins(device, runtime.passes(),
+			builtins = new ActiveBuiltins(device, runtime,
 					new UniformSources(host));
 		}
 	}

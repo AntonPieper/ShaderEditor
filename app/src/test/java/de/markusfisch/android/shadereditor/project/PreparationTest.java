@@ -903,18 +903,15 @@ public class PreparationTest {
 				"#pragma se input \"b.frag\"", "uniform sampler2D b;");
 		assertSoundError("Song.frag", 1, "A sound has no sound itself",
 				"#pragma se sound \"b.frag\"");
-		assertSoundError("Song.frag", 2, "micAmplitude",
-				"// micAmplitude", "uniform float time, micAmplitude;",
-				"float a() { return micAmplitude; }");
-		assertSoundError("Song.frag", 1, "remove cameraOrientation",
-				"uniform mat2 cameraOrientation;",
-				"mat2 a() { return cameraOrientation; }");
-		assertSoundError("lib/mic.glsl", 1, "micAmplitude",
-				"#include \"lib/mic.glsl\"",
-				"float a() { return micAmplitude; }");
-		// Declared by an include but not used, it is never read.
-		assertEquals(List.of(), messages(prepare(sound(
-				"#include \"lib/mic.glsl\""))));
+	}
+
+	// Whether a sound reads micAmplitude or the camera is what GL says
+	// once it is linked; the text alone does not refuse it.
+	@Test
+	public void aSoundIsNotRefusedForWhatItsTextNamesOutsideTheCode() {
+		assertEquals(List.of(), messages(prepare(sound("#if 0",
+				"uniform float micAmplitude;",
+				"float a() { return micAmplitude; }", "#endif"))));
 	}
 
 	@Test
@@ -933,15 +930,14 @@ public class PreparationTest {
 		}
 	}
 
+	// A pass that another reads keeps its line for when it runs itself.
 	@Test
-	public void onlyTheShaderThatRunsHasASound() {
+	public void onlyTheShaderThatRunsIsHeard() {
 		Preparation preparation = prepare(sound("")
 				.put("main.frag", lines(input("b.frag", "b"), MAIN))
 				.put("b.frag", lines("#pragma se sound \"Song.frag\"", MAIN)));
-		assertEquals(1, preparation.diagnostics().size());
-		ProjectDiagnostic error = preparation.diagnostics().get(0);
-		assertEquals(path("b.frag"), error.file());
-		assertTrue(error.message().contains("move the line to main.frag"));
+		assertEquals(List.of(), messages(preparation));
+		assertNull(preparation.plan().sound());
 		// Its own sound is one error, not two.
 		assertEquals(1, prepare(new MemoryProjectFiles().put("main.frag",
 				lines("#pragma se sound \"main.frag\"", MAIN)))

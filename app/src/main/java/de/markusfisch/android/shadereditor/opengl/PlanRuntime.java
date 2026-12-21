@@ -345,6 +345,12 @@ final class PlanRuntime implements ShaderSwap.Build {
 		return passes;
 	}
 
+	// Whether the pass is drawn at all; what one that is not reads is
+	// never read.
+	boolean draws(int pass) {
+		return schedule.draws(pass);
+	}
+
 	float quality() {
 		return quality;
 	}
@@ -482,6 +488,14 @@ final class PlanRuntime implements ShaderSwap.Build {
 		if (camera != null && !camera.texture().isValid()) {
 			errors.add(ProjectDiagnostic.error("Cannot make the texture of " +
 					camera.sampler() + ": GL gave it no name"));
+		}
+		for (var sound : sounds.entrySet()) {
+			var problem = errors.isEmpty()
+					? sound.getValue().make(maxSize)
+					: null;
+			if (problem != null) {
+				errors.add(soundError(sound.getKey(), problem));
+			}
 		}
 		for (int i = 0; glesVersion >= 3 && errors.isEmpty() &&
 				i < passes.size(); ++i) {
@@ -775,6 +789,10 @@ final class PlanRuntime implements ShaderSwap.Build {
 		if (redraws) {
 			swapFrame();
 		}
+		// Once for the frame, whatever passes read them, an initial shader
+		// too.
+		update(HostDirective.MICROPHONE, builtins.microphone());
+		update(HostDirective.SOUND, own);
 		if (reset) {
 			reset = false;
 			stillDrawn = false;
@@ -786,9 +804,6 @@ final class PlanRuntime implements ShaderSwap.Build {
 			initialize(pipeline, builtins, frame);
 		}
 		holds = false;
-		// Once for the frame, whatever passes read them.
-		update(HostDirective.MICROPHONE, builtins.microphone());
-		update(HostDirective.SOUND, own);
 		for (int pass : schedule.frame) {
 			if (still[pass] && stillDrawn && !again) {
 				continue;
@@ -1075,6 +1090,25 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 		}
 		return false;
+	}
+
+	// A problem with the samples of word, at the first input that reads
+	// them.
+	@NonNull
+	private ProjectDiagnostic soundError(@NonNull String word,
+			@NonNull String problem) {
+		for (var linked : passes) {
+			for (var binding : linked.bindings.sounds) {
+				var input = binding.input();
+				if (!word.equals(input.source().word())) {
+					continue;
+				}
+				return new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
+						input.uniform() + " " + problem, input.file(),
+						input.line());
+			}
+		}
+		return ProjectDiagnostic.error(problem);
 	}
 
 	// A problem with an image, at the first input that reads it, or else

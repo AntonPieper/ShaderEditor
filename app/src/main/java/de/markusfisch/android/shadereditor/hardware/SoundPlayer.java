@@ -65,7 +65,7 @@ public final class SoundPlayer {
 		public boolean write(@NonNull short[] pairs) {
 			synchronized (SoundPlayer.this) {
 				while (written >= due + UNHEARD * BLOCK && !sounds() &&
-						read && !ended) {
+						read && !ended && !restarted) {
 					await();
 				}
 				written += BLOCK;
@@ -106,6 +106,12 @@ public final class SoundPlayer {
 	private boolean ended;
 	// An empty queue after a jump is no gap.
 	private boolean jumped;
+	// Unheard, a restart that its first block has not begun yet: nothing
+	// is heard of the blocks before, which the picture saw already.
+	private boolean restarted;
+	// Where in the ring the sound since the last restart begins; before
+	// it the picture sees silence. Unknown until its first block.
+	private long begins;
 	@Nullable
 	private Thread writer;
 	@Nullable
@@ -156,6 +162,8 @@ public final class SoundPlayer {
 		taken = next = 0;
 		heard = 0;
 		jumped = true;
+		restarted = speaker instanceof Picture;
+		begins = Long.MAX_VALUE;
 		changed();
 	}
 
@@ -206,10 +214,11 @@ public final class SoundPlayer {
 	// The picture's, once a frame. seconds is how far its time went since
 	// the frame before. Returns the sample heard now.
 	public synchronized long heard(double seconds) {
-		if (speaker instanceof Picture picture) {
-			// Half a second behind, it goes on from there.
-			picture.due = Math.min(picture.due + seconds * rate,
-					picture.written + second / 2.0);
+		if (restarted) {
+			return 0;
+		} else if (speaker instanceof Picture picture) {
+			picture.due = due(picture.due, picture.written, seconds * rate,
+					second / 2.0);
 			notifyAll();
 		}
 		if (speaker == null) {
@@ -226,11 +235,19 @@ public final class SoundPlayer {
 		return (long) heard;
 	}
 
+	// Unheard, the sample due after a frame of frames samples, of written
+	// so far. Half a second behind, or a frame where frames are longer, it
+	// goes on from there.
+	static double due(double due, long written, double frames, double half) {
+		return Math.min(due + frames, written + Math.max(half, frames));
+	}
+
 	// The picture's, after heard(): the samples up to the one heard now,
 	// the newest last. Returns a number that is the same for the same.
-	public long samples(@NonNull float[] left, @NonNull float[] right) {
-		ring.copy(shown, left, right);
-		return shown;
+	public synchronized long samples(@NonNull float[] left,
+			@NonNull float[] right) {
+		ring.copy(begins, shown, left, right);
+		return begins == Long.MAX_VALUE ? ~shown : shown;
 	}
 
 	private boolean hasRoom() {
@@ -297,6 +314,7 @@ public final class SoundPlayer {
 			}
 			shown = start = ring.written();
 			lead = LEAD;
+			restarted = false;
 			this.speaker = speaker;
 			notifyAll();
 		}
@@ -320,6 +338,16 @@ public final class SoundPlayer {
 				}
 				follows = taken < next && (level == 0f || taken == due);
 				if (follows) {
+					if (begins == Long.MAX_VALUE && taken == 0) {
+						begins = ring.written();
+					}
+					if (restarted && taken == 0 &&
+							speaker instanceof Picture picture) {
+						// Only this thread appends: the ring goes on here.
+						restarted = false;
+						shown = start = ring.written();
+						picture.due = picture.written = 0;
+					}
 					System.arraycopy(queue, (int) (2 * (taken % second)),
 							block, 0, 2 * BLOCK);
 					due = taken += BLOCK;
@@ -358,6 +386,7 @@ public final class SoundPlayer {
 		}
 		synchronized (this) {
 			heard = taken;
+			restarted = false;
 			this.speaker = null;
 		}
 		speaker.close();
