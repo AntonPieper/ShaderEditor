@@ -57,18 +57,21 @@ final class SoundTexture {
 	}
 
 	// GL thread. Where there is nothing new, as while the microphone
-	// rests, the texture keeps what it has.
-	void update(@Nullable SystemSources.Microphone microphone) {
+	// rests, the texture keeps what it has. Why it stopped, the one time
+	// it does, or null.
+	@Nullable
+	String update(@Nullable SystemSources.Microphone microphone) {
 		if (microphone == null || failed) {
-			return;
+			return null;
 		}
 		long written = microphone.newest(samples);
 		if (written == uploaded) {
-			return;
+			return null;
 		}
-		// Made as it was, the same row can only fail where GL is lost.
-		failed = upload() != null;
+		var problem = upload();
+		failed = problem != null;
 		uploaded = written;
+		return problem == null ? null : "cannot get its samples: " + problem;
 	}
 
 	@Nullable
