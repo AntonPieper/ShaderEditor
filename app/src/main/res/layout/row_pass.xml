@@ -104,14 +104,17 @@
 				app:tint="?attr/colorPrimary" />
 		</LinearLayout>
 
-		<!-- The other pictures of a pass that writes several; the sheet adds
-			them. -->
-		<LinearLayout
+		<!-- The pictures of a pass that writes several, by name, and the
+			one chosen; the sheet adds them. -->
+		<com.google.android.material.chip.ChipGroup
 			android:id="@+id/pass_outputs"
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
-			android:orientation="horizontal"
-			android:visibility="gone" />
+			android:visibility="gone"
+			app:chipSpacingHorizontal="8dp"
+			app:chipSpacingVertical="0dp"
+			app:selectionRequired="true"
+			app:singleSelection="true" />
 
 		<!-- The pass shown grows by what is worth knowing and its actions. -->
 		<TextView
