@@ -337,6 +337,31 @@ public class SoundInputTest {
 		assertTrue(error.message(), error.message().contains("1024"));
 	}
 
+	// Samples that cannot be uploaded after the build made the row: said
+	// at the input, as when it could not be made.
+	@Test
+	public void anUploadThatFailsLaterIsSaidOnTheLineOfTheInput()
+			throws Exception {
+		var mic = new Microphone();
+		var device = new FakeGlDevice();
+		var engine = engine(mic, device, HALF_FLOATS, shader(""));
+		mic.reading.acquire();
+		int before = engine.diagnostics.size();
+		device.halvesFail = "GL_OUT_OF_MEMORY";
+		mic.give(0, 1024);
+		engine.draw(0);
+		assertEquals(before + 1, engine.diagnostics.size());
+		var error = engine.diagnostics.get(before);
+		assertEquals(1, error.line());
+		assertTrue(error.message(), error.message().contains(
+				"cannot get its samples: GL_OUT_OF_MEMORY"));
+		// Once.
+		mic.give(1024, 256);
+		engine.draw(0.1f);
+		assertEquals(before + 1, engine.diagnostics.size());
+		mic.blocks.add(new short[MicInputListener.BLOCK]);
+	}
+
 	@Test
 	public void aLinearFilterNeedsHalfFloatsThatFilter() {
 		var linear = prepare("main.frag", shader(" filter=linear")).plan();
