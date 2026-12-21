@@ -34,6 +34,7 @@ final class SecondLine {
 	private boolean rateFirst;
 	private boolean passesNamed;
 	private boolean longChip = true;
+	private boolean chipAway;
 	@Nullable
 	private CharSequence paused;
 
@@ -66,9 +67,14 @@ final class SecondLine {
 		longChip = longFits;
 	}
 
+	/** The chip gave way to the name, so the frame rate leads the line. */
+	void setChipAway(boolean away) {
+		chipAway = away;
+	}
+
 	/** Whether the frame rate leads the line. */
 	boolean rateLeads() {
-		return rateFirst || passesNamed && longChip;
+		return rateFirst || chipAway || passesNamed && longChip;
 	}
 
 	/** Say paused where the frame rate stands; null while it runs. */
@@ -92,7 +98,7 @@ final class SecondLine {
 					? rate + " \u00b7 "
 					: "", room);
 		}
-		if (own != null && (rateFirst || passesNamed)) {
+		if (own != null && (rateFirst || chipAway || passesNamed)) {
 			// "Shaders / Bloom" is "Bloom"; "▶ file" stays whole.
 			int slash = own.toString().lastIndexOf(" / ");
 			CharSequence tail = slash < 0 || own.charAt(0) == '\u25b6'

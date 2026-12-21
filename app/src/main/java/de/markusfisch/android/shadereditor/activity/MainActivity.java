@@ -162,7 +162,7 @@ public class MainActivity extends AppCompatActivity {
 				this,
 				createEditorActions(),
 				shaderActions,
-				createNavigationActions());
+				createNavigationActions(), uiManager);
 
 		uiManager.setupToolbar(mainMenuManager::show,
 				v -> screen.run(),

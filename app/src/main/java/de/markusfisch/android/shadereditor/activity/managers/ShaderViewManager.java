@@ -372,6 +372,19 @@ public class ShaderViewManager implements PassesSheet.Engine,
 				res.getDimensionPixelSize(R.dimen.quality_chip_padding_end_names);
 	}
 
+	/** What the chip says without the rate: "4 passes", "Quality 1/2". */
+	@NonNull
+	public CharSequence chipLabel() {
+		var res = qualitySpinner.getResources();
+		int selected = qualitySpinner.getSelectedItemPosition();
+		return passCount > 0
+				? res.getQuantityString(R.plurals.passes_chip_count,
+						passCount, passCount)
+				: res.getString(R.string.a11y_quality, selected < 0
+						? ""
+						: adapter.getItem(selected));
+	}
+
 	/**
 	 * Return the width of the quality chip with frameRate in it, or -1
 	 * before it was laid out. It is measured with the widest quality, so

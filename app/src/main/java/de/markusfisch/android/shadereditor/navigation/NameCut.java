@@ -38,6 +38,14 @@ public final class NameCut {
 	private NameCut() {
 	}
 
+	/** The least of a file's name that still tells it: "blu….frag". */
+	public static String least(String name) {
+		int ending = name.lastIndexOf('.');
+		return ending > 3
+				? name.substring(0, 3) + ELLIPSIS + name.substring(ending)
+				: name;
+	}
+
 	/** name as it fits: whole, else cut as the class says. */
 	public static String cut(String name, Fits fits) {
 		if (name == null || name.isEmpty() || fits.fits(name)) {

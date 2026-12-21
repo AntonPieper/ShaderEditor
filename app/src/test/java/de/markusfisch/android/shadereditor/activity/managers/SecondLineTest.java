@@ -149,4 +149,14 @@ public class SecondLineTest {
 		line.setOwn("Water");
 		assertEquals("Water", inExplore(line, 1));
 	}
+
+	@Test
+	public void theChipAwayPutsTheFrameRateFirstInTheLine() {
+		SecondLine line = new SecondLine();
+		line.setFrameRate("60 fps");
+		line.setOwn("Walk");
+		line.setChipAway(true);
+		assertEquals("60 fps \u00b7 Walk", line.shown(0, ANY));
+		assertNull(line.besideQuality());
+	}
 }
