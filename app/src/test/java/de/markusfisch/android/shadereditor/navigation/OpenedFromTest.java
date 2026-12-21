@@ -1,0 +1,181 @@
+package de.markusfisch.android.shadereditor.navigation;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+
+import org.junit.Test;
+
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+public class OpenedFromTest {
+	private static final Level ROOT = Level.root("lib");
+
+	private static Row row(String key, Row.Kind kind) {
+		return new Row(key, kind, Row.Picture.of(Row.Picture.Icon.FILE),
+				key, null, 0, null, EnumSet.noneOf(Row.Mark.class),
+				EnumSet.noneOf(Row.Action.class));
+	}
+
+	private static Row project(String key) {
+		Row.Picture picture = Row.Picture.of(Row.Picture.Icon.FOLDER)
+				.with(null, new Row.Inside(true, true, true,
+						List.of()));
+		return new Row(key, Row.Kind.FOLDER, picture, key, null, 0,
+				ROOT.enter(key), EnumSet.noneOf(Row.Mark.class),
+				EnumSet.noneOf(Row.Action.class));
+	}
+
+	private static OpenedFrom.Entry entry(String path) {
+		return new OpenedFrom.Entry("lib", path);
+	}
+
+	private static OpenedFrom folder(List<Row> rows, String open) {
+		return OpenedFrom.of(OpenedFrom.Kind.FOLDER, "Water", rows, ROOT,
+				List.of(), Item.Place.of(ROOT, open, List.of()));
+	}
+
+	// Only shaders stand in the list, in the order the rows had; a shader
+	// of several parts is one, by its main.frag.
+	@Test
+	public void onlyShadersStandInTheListInTheirOrder() {
+		OpenedFrom from = folder(List.of(row("a.frag", Row.Kind.SHADER),
+				row("tex.png", Row.Kind.IMAGE),
+				project("Ink"),
+				row("More", Row.Kind.MORE),
+				row("b.frag", Row.Kind.SHADER),
+				new Row("sub", Row.Kind.FOLDER,
+						Row.Picture.of(Row.Picture.Icon.FOLDER), "sub", null,
+						0, ROOT.enter("sub"), EnumSet.noneOf(Row.Mark.class),
+						EnumSet.noneOf(Row.Action.class))), "b.frag");
+
+		assertNotNull(from);
+		assertEquals(OpenedFrom.Kind.FOLDER, from.kind());
+		assertEquals("Water", from.label());
+		assertEquals(List.of(entry("a.frag"), entry("Ink/main.frag"),
+				entry("b.frag")), from.entries());
+	}
+
+	// A shader that is not among the rows is in no list.
+	@Test
+	public void aShaderNotAmongTheRowsHasNoList() {
+		assertNull(folder(List.of(row("a.frag", Row.Kind.SHADER)),
+				"other.frag"));
+	}
+
+	// A row of a folder opened from elsewhere is its own folder's file.
+	@Test
+	public void aMountedRowIsAFileOfItsOwnFolder() {
+		Row mount = new Row("m", Row.Kind.FOLDER,
+				Row.Picture.of(Row.Picture.Icon.FOLDER), "m", null, 0,
+				Level.root("other"), EnumSet.noneOf(Row.Mark.class),
+				EnumSet.noneOf(Row.Action.class));
+		List<Row> mounts = List.of(mount);
+		OpenedFrom from = OpenedFrom.of(OpenedFrom.Kind.SEARCH, "rain",
+				List.of(row("m/x.frag", Row.Kind.SHADER),
+						row("y.frag", Row.Kind.SHADER)), ROOT, mounts,
+				Item.Place.of(ROOT, "m/x.frag", mounts));
+
+		assertEquals(List.of(new OpenedFrom.Entry("other", "x.frag"),
+				entry("y.frag")), from.entries());
+	}
+
+	// A list of thousands keeps a window around the shader opened, which
+	// is always in it, whatever end it is near.
+	@Test
+	public void aLongListKeepsAWindowAroundTheShaderOpened() {
+		List<OpenedFrom.Entry> all = new ArrayList<>();
+		for (int i = 0; i < 3000; ++i) {
+			all.add(entry("s" + i + ".frag"));
+		}
+		for (int at : new int[]{0, 1, 1500, 2998, 2999}) {
+			OpenedFrom from = OpenedFrom.of(OpenedFrom.Kind.ALL, null, all,
+					Item.Place.file("lib", "s" + at + ".frag"));
+
+			assertEquals(OpenedFrom.MOST, from.entries().size());
+			assertEquals(true, from.entries().contains(all.get(at)));
+			// In their order.
+			int first = all.indexOf(from.entries().get(0));
+			assertEquals(all.subList(first, first + OpenedFrom.MOST),
+					from.entries());
+		}
+	}
+
+	// A list that fits is kept whole.
+	@Test
+	public void aFolderOf300IsKeptWhole() {
+		List<OpenedFrom.Entry> all = new ArrayList<>();
+		for (int i = 0; i < 300; ++i) {
+			all.add(entry("s" + i + ".frag"));
+		}
+
+		assertEquals(all, OpenedFrom.of(OpenedFrom.Kind.RECENT, null, all,
+				Item.Place.file("lib", "s299.frag")).entries());
+	}
+
+	// What went since is left out, the others stay in their order, and the
+	// shader in the editor stays whatever the files say.
+	@Test
+	public void whatWentIsLeftOutAndTheOpenOneStays() {
+		OpenedFrom from = folder(List.of(row("a.frag", Row.Kind.SHADER),
+				row("b.frag", Row.Kind.SHADER),
+				row("c.frag", Row.Kind.SHADER),
+				row("d.frag", Row.Kind.SHADER)), "c.frag");
+		Map<String, Set<String>> there = Map.of("lib",
+				Set.of("a.frag", "d.frag"));
+
+		assertEquals(List.of(entry("a.frag"), entry("c.frag"),
+						entry("d.frag")),
+				from.left(there, entry("c.frag")));
+		// Its whole folder is gone, or unknown.
+		assertEquals(List.of(entry("c.frag")),
+				from.left(Map.of(), entry("c.frag")));
+	}
+
+	// What is kept reads back the same, also across a line end in the
+	// words of a search, and what cannot be kept is left out.
+	@Test
+	public void theListReadsBackAsItWasKept() {
+		OpenedFrom from = OpenedFrom.of(OpenedFrom.Kind.SEARCH, "two\nwords",
+				List.of(row("a b/\u00e4.frag", Row.Kind.SHADER),
+						row("bad\nname.frag", Row.Kind.SHADER),
+						row("c.frag", Row.Kind.SHADER)), ROOT, List.of(),
+				Item.Place.of(ROOT, "c.frag", List.of()));
+
+		assertEquals("two words", from.label());
+		assertEquals(List.of(entry("a b/\u00e4.frag"), entry("c.frag")),
+				from.entries());
+		assertEquals(from, OpenedFrom.decode(OpenedFrom.encode(from)));
+		assertNull(OpenedFrom.decode(OpenedFrom.encode(null)));
+	}
+
+	// Text that says nothing a list can come back to is no list.
+	@Test
+	public void whatCannotBeReadIsNoList() {
+		for (String text : new String[]{null, "", "FOLDER", "NOWHERE\u001f",
+				"FOLDER\u001f\u001elib\u001f", "FOLDER\u001f\u001eonly"}) {
+			assertNull(String.valueOf(text), OpenedFrom.decode(text));
+		}
+	}
+
+	// A tap in Recent on the first level, the file lies two deep: the
+	// drawer comes back to the level tapped on, for that file only, and
+	// the level is kept with the list.
+	@Test
+	public void theLevelTappedOnIsComeBackToForItsShaderOnly() {
+		Item.Place deep = Item.Place.file("lib", "Water/a.frag");
+		OpenedFrom from = OpenedFrom.of(OpenedFrom.Kind.RECENT, null,
+				List.of(entry("Water/a.frag"), entry("b.frag")), deep)
+				.at(ROOT);
+
+		assertEquals(ROOT, from.comeback(deep));
+		assertNull(from.comeback(Item.Place.file("lib", "c.frag")));
+		assertEquals(from, OpenedFrom.decode(OpenedFrom.encode(from)));
+		assertNull(OpenedFrom.of(OpenedFrom.Kind.SEARCH, "a",
+				List.of(entry("Water/a.frag")), deep).comeback(deep));
+	}
+}

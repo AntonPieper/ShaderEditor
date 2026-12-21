@@ -41,6 +41,7 @@ import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.Library;
 import de.markusfisch.android.shadereditor.project.LibraryMove;
 import de.markusfisch.android.shadereditor.project.AppTextures;
+import de.markusfisch.android.shadereditor.navigation.OpenedFrom;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -139,6 +140,14 @@ public final class LibraryScreen implements ShaderScreen {
 	// database.
 	@Nullable
 	private OpenState restored;
+	// The list the file in the editor was opened from, or null; and the
+	// one of the file being opened, which takes its place once that is shown.
+	@Nullable
+	private OpenedFrom listFrom;
+	@Nullable
+	private OpenedFrom listAsked;
+	@Nullable
+	private String listAskedFor;
 	// The pages a link was followed from: a README in its sheet, as the
 	// drawer keeps it, or a page in the editor, by the keys above.
 	private final Back<Bundle> back = new Back<>();
@@ -564,6 +573,8 @@ public final class LibraryScreen implements ShaderScreen {
 			back.restore(BundleCompat.getParcelableArrayList(state,
 					PAGE_BACK, Bundle.class));
 			host.canGoBack(!back.isEmpty());
+			listAsked = restored.from();
+			listAskedFor = restored.key() + "/" + restored.path();
 			files.restore(restored);
 		} else if (restored != null &&
 				restored.kind() == OpenState.Kind.NOT_MOVED) {
@@ -1448,12 +1459,16 @@ public final class LibraryScreen implements ShaderScreen {
 	// As a tap on its row does.
 	private void openFile(@NonNull String key, @NonNull ProjectPath path,
 			boolean single) {
-		openFile(key, path, single, null);
+		openFile(key, path, single, null, null);
 	}
 
-	// from: the page of the link it follows.
+	// from: the page of the link it follows; list: the list it is opened
+	// from, which is of this file alone.
 	private void openFile(@NonNull String key, @NonNull ProjectPath path,
-			boolean single, @Nullable Bundle from) {
+			boolean single, @Nullable Bundle from,
+			@Nullable OpenedFrom list) {
+		listAsked = list;
+		listAskedFor = key + "/" + path;
 		back.cancel();
 		eye.follow(from != null ? key + "/" + path : null);
 		if (from != null) {
@@ -1507,8 +1522,8 @@ public final class LibraryScreen implements ShaderScreen {
 					@Override
 					public boolean onOpenFile(@NonNull String key,
 							@NonNull ProjectPath path, boolean single,
-							@Nullable Bundle from) {
-						openFile(key, path, single, from);
+							@Nullable Bundle from, @Nullable OpenedFrom list) {
+						openFile(key, path, single, from, list);
 						return true;
 					}
 
@@ -1587,6 +1602,12 @@ public final class LibraryScreen implements ShaderScreen {
 
 			@Override
 			public void onShown(@NonNull ProjectFile file) {
+				// Only the file that was asked for from a list has it.
+				listFrom = (files.key() + "/" + file.getPath())
+						.equals(listAskedFor) ? listAsked : null;
+				listAsked = null;
+				listAskedFor = null;
+				drawer.setCameFrom(listFrom);
 				leaveNotMoved();
 				open = file;
 				file.setDrawing(drawing);
@@ -1914,9 +1935,10 @@ public final class LibraryScreen implements ShaderScreen {
 						} else if (!file.isSingle()) {
 							drawer.enterFolder(key, file.getProject().files(),
 									path, () -> open == file,
-									() -> openFile(key, path, false, from));
+									() -> openFile(key, path, false, from,
+											null));
 						} else {
-							openFile(key, path, true, from);
+							openFile(key, path, true, from, null);
 						}
 					}
 
@@ -1937,7 +1959,7 @@ public final class LibraryScreen implements ShaderScreen {
 					shaderManager.isModified());
 		}
 		OpenState file = files.state();
-		return file != null ? file
+		return file != null ? file.from(listFrom)
 				: open instanceof NothingOpen none ? none.state()
 				: OpenState.NOTHING;
 	}

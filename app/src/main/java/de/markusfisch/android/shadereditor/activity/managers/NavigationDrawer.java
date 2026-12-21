@@ -70,15 +70,17 @@ import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.fragment.LibraryBackup;
 import de.markusfisch.android.shadereditor.markdown.MarkdownRender;
 import de.markusfisch.android.shadereditor.navigation.Aligned;
-import de.markusfisch.android.shadereditor.navigation.Comeback;
+import de.markusfisch.android.shadereditor.navigation.Contents;
 import de.markusfisch.android.shadereditor.navigation.Crumb;
 import de.markusfisch.android.shadereditor.navigation.Face;
 import de.markusfisch.android.shadereditor.navigation.FileActions;
 import de.markusfisch.android.shadereditor.navigation.Explore;
 import de.markusfisch.android.shadereditor.navigation.Item;
+import de.markusfisch.android.shadereditor.navigation.Latest;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
 import de.markusfisch.android.shadereditor.navigation.Notice;
+import de.markusfisch.android.shadereditor.navigation.OpenedFrom;
 import de.markusfisch.android.shadereditor.navigation.Readme;
 import de.markusfisch.android.shadereditor.navigation.Recent;
 import de.markusfisch.android.shadereditor.navigation.Row;
@@ -114,7 +116,8 @@ public class NavigationDrawer implements ShaderList {
 		 * opened.
 		 */
 		boolean onOpenFile(@NonNull String key, @NonNull ProjectPath path,
-				boolean single, @Nullable Bundle from);
+				boolean single, @Nullable Bundle from,
+				@Nullable OpenedFrom list);
 
 		/** Open the file just made in a folder, to write in. */
 		void onOpenMade(@NonNull String key, @NonNull ProjectPath path);
@@ -175,9 +178,14 @@ public class NavigationDrawer implements ShaderList {
 
 	// The file in the editor, the file that runs and the files it uses.
 	private Item.Place open;
-	// The file tapped, and the level it was tapped on: the drawer comes
-	// back to it while that file is the one in the editor.
-	private Comeback comeback = Comeback.NONE;
+	// The list the file in the editor was opened from, and with it the
+	// level it was tapped on: the drawer comes back to that level while
+	// the file is the one in the editor.
+	@Nullable
+	private OpenedFrom cameFrom;
+	// The list the shader tapped last stands in, until it is opened.
+	@Nullable
+	private OpenedFrom tappedIn;
 	// The file the level shown was last set for: the drawer opens where it
 	// was left, until another file comes into the editor.
 	private final Aligned aligned = new Aligned();
@@ -275,7 +283,7 @@ public class NavigationDrawer implements ShaderList {
 					@Override
 					public void open(@NonNull String key,
 							@NonNull ProjectPath path) {
-						if (host.onOpenFile(key, path, false, null)) {
+						if (host.onOpenFile(key, path, false, null, null)) {
 							close();
 						}
 					}
@@ -655,6 +663,14 @@ public class NavigationDrawer implements ShaderList {
 		}
 	}
 
+	/**
+	 * The list the file in the editor was opened from, null for none: the
+	 * drawer opens on the level the file was tapped on.
+	 */
+	public void setCameFrom(@Nullable OpenedFrom from) {
+		cameFrom = from;
+	}
+
 	@Override
 	public void setSelectedShaderId(long id) {
 		// Only a shader that was not moved is still in the database.
@@ -889,8 +905,13 @@ public class NavigationDrawer implements ShaderList {
 				FolderSource folder = browser.folder();
 				Bundle from = following;
 				following = null;
+				OpenedFrom list = tappedIn;
+				tappedIn = null;
 				boolean opening = host.onOpenFile(folder.key(), path, single,
-						from);
+						from, list != null && list.entries().contains(
+						new OpenedFrom.Entry(folder.key(), path.toString()))
+						? list
+						: null);
 				if (opening) {
 					close();
 				}
@@ -1156,7 +1177,8 @@ public class NavigationDrawer implements ShaderList {
 	@NonNull
 	private Level home() {
 		if (open != null) {
-			return comeback.level(open, open.level());
+			Level back = cameFrom != null ? cameFrom.comeback(open) : null;
+			return back != null ? back : open.level();
 		}
 		return Explore.start(first, examplesKey, libraryKey != null
 				? Level.root(libraryKey)
@@ -1258,8 +1280,11 @@ public class NavigationDrawer implements ShaderList {
 			case READ_README -> showReadme(
 					browser.listing().intro().key(), null);
 			case OPEN, OPEN_AND_RUN, SHOW_IMAGE -> {
-				comeback = new Comeback(Item.Place.of(browser.level(), key,
-						browser.mounts()), browser.level());
+				OpenedFrom list = listOf(item, browser.level());
+				tappedIn = list != null && list.kind() !=
+						OpenedFrom.Kind.SEARCH
+						? list.at(browser.level())
+						: list;
 				if (source().open(item.row(),
 						item.tap() == Tap.OPEN_AND_RUN)) {
 					close();
@@ -1282,6 +1307,47 @@ public class NavigationDrawer implements ShaderList {
 			default -> {
 			}
 		}
+	}
+
+	// The list the shader of item, tapped in the level shown, stands in:
+	// the search that found it, Recent, All shaders, a folder of Explore or
+	// the folder. Null for what is no shader.
+	@Nullable
+	private OpenedFrom listOf(@NonNull Item item, @NonNull Level shown) {
+		OpenedFrom found = browser.takeFoundIn();
+		Row row = item.row();
+		FolderSource folder = browser.folder();
+		if (found != null || row == null || folder == null) {
+			return found;
+		}
+		Item.Place at = Item.Place.of(shown, row.key(), browser.mounts());
+		List<Row> rows = browser.rows();
+		String label = shown.path() != null && !shown.isAll()
+				? shown.path().substring(shown.path().lastIndexOf('/') + 1)
+				: null;
+		if (shown.key() != null && shown.key().equals(examplesKey)) {
+			return OpenedFrom.of(OpenedFrom.Kind.EXPLORE, label, rows, shown,
+					List.of(), at);
+		}
+		Latest latest = folder.latest();
+		boolean recent = false;
+		for (Listing.Section section : browser.listing().sections()) {
+			recent |= section.rows().contains(row) &&
+					activity.getString(R.string.nav_recent)
+							.equals(section.heading());
+		}
+		if (latest != null && (shown.isAll() || recent)) {
+			List<OpenedFrom.Entry> all = new ArrayList<>();
+			for (Contents.Entry entry : latest.all()) {
+				all.add(new OpenedFrom.Entry(shown.key(), entry.path()));
+			}
+			return OpenedFrom.of(shown.isAll()
+					? OpenedFrom.Kind.ALL
+					: OpenedFrom.Kind.RECENT, null, all, at);
+		}
+		return OpenedFrom.of(OpenedFrom.Kind.FOLDER,
+				label != null ? label : folder.name(), rows, shown,
+				browser.mounts(), at);
 	}
 
 	// The README with key of the folder shown, rendered in its sheet, as

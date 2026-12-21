@@ -32,6 +32,7 @@ import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
 import de.markusfisch.android.shadereditor.navigation.Notice;
+import de.markusfisch.android.shadereditor.navigation.OpenedFrom;
 import de.markusfisch.android.shadereditor.navigation.Order;
 import de.markusfisch.android.shadereditor.navigation.Recent;
 import de.markusfisch.android.shadereditor.navigation.Row;
@@ -135,6 +136,9 @@ final class FolderBrowser {
 	// open.
 	@Nullable
 	private Item tapped;
+	// The search the tapped row was found by, until it is taken.
+	@Nullable
+	private OpenedFrom foundIn;
 
 	/**
 	 * @param view   holds the path and the lists
@@ -329,11 +333,31 @@ final class FolderBrowser {
 			return;
 		}
 		Item.Place at = Item.Place.of(level, row.key(), mounts());
+		foundIn = finding ? OpenedFrom.of(OpenedFrom.Kind.SEARCH,
+				search.query(), rows(), level, mounts(), at) : null;
 		go(at.level());
 		tapped = new Item(null, new Row(at.key(), row.kind(), row.picture(),
 				row.name(), null, row.changed(), null, row.marks(),
 				row.actions()), false, row.marks(), Tap.of(row.kind(), false));
 		tapWhenOpen();
+	}
+
+	/** The search the row tapped last was found by, once. */
+	@Nullable
+	OpenedFrom takeFoundIn() {
+		OpenedFrom taken = foundIn;
+		foundIn = null;
+		return taken;
+	}
+
+	/** The rows the level lists, in the order they stand. */
+	@NonNull
+	List<Row> rows() {
+		List<Row> rows = new ArrayList<>();
+		for (Listing.Section section : listing.sections()) {
+			rows.addAll(section.rows());
+		}
+		return rows;
 	}
 
 	private void tapWhenOpen() {
