@@ -40,36 +40,6 @@ final class PassInspector {
 	static final int PICTURE = 96;
 	// Cells per row of the atlas.
 	private static final int COLUMNS = 8;
-	static final String FRAGMENT_SHADER = """
-			#ifdef GL_FRAGMENT_PRECISION_HIGH
-			precision highp float;
-			precision highp sampler2D;
-			#else
-			precision mediump float;
-			precision mediump sampler2D;
-			#endif
-
-			uniform vec2 origin;
-			uniform vec2 resolution;
-			uniform sampler2D frame;
-			// A fit: value times scale plus offset, alpha 1; scale 0 for
-			// none. limit as in ShaderRenderPipeline.
-			uniform float scale;
-			uniform float offset;
-			uniform float limit;
-			void main(void) {
-				vec4 c = texture2D(frame,
-						(gl_FragCoord.xy - origin) / resolution);
-				if (scale != 0.0) {
-					c = vec4(clamp(c.rgb * scale + offset, 0.0, 1.0), 1.0);
-				}
-				if (limit > 0.0) {
-					c = clamp(c, 0.0, 1.0);
-					c.rgb /= 1.0 + limit * max(c.r, max(c.g, c.b));
-				}
-				gl_FragColor = c;
-			}
-			""";
 
 	// The side of the sample of a float target.
 	static final int FLOAT_SAMPLE = 32;
@@ -200,6 +170,7 @@ final class PassInspector {
 	private GlProgram program;
 	private int originLocation;
 	private int resolutionLocation;
+	private int cutLocation;
 	private int scaleLocation;
 	private int offsetLocation;
 	private int frameUnit;
@@ -287,6 +258,7 @@ final class PassInspector {
 		}
 		device.bindFramebuffer(framebuffer);
 		device.useProgram(program);
+		device.uniform4fv(cutLocation, 1, ShaderRenderPipeline.WHOLE);
 		samplings.clear();
 		for (int i = 0; i < count; ++i) {
 			var texture = sources.get(i).texture;
@@ -649,7 +621,7 @@ final class PassInspector {
 		}
 		if (program == null) {
 			var built = device.createProgram(FullScreenQuad.VERTEX_SHADER,
-					FRAGMENT_SHADER, null);
+					ShaderRenderPipeline.SURFACE_FRAGMENT_SHADER, null);
 			var made = built.getProgram();
 			if (made == null) {
 				failed = true;
@@ -658,6 +630,7 @@ final class PassInspector {
 			program = made;
 			originLocation = device.getUniformLocation(made, "origin");
 			resolutionLocation = device.getUniformLocation(made, "resolution");
+			cutLocation = device.getUniformLocation(made, "cut");
 			scaleLocation = device.getUniformLocation(made, "scale");
 			offsetLocation = device.getUniformLocation(made, "offset");
 			frameUnit = made.getTextureUnit("frame");

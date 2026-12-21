@@ -54,24 +54,23 @@ public class FitTest {
 				() -> new Fit(path("a.frag"), 0, Float.POSITIVE_INFINITY));
 	}
 
-	// Fitted, the screen is drawn by the fit's own program with its
-	// mapping; without, by the surface program as always.
+	// The screen is mapped only while fitted; the program is the same.
 	@Test
 	public void theScreenIsMappedOnlyWhileFitted() {
 		var engine = life();
 		engine.draw(0, "life.frag");
 		int plain = last(engine).program();
-		assertNull(last(engine).uniforms().get("scale"));
+		assertEquals(0f, last(engine).uniforms().get("scale")[0], 0);
 		var fit = new Fit(path("life.frag"), -1, 3);
 		engine.pipeline.setFit(fit);
 		engine.draw(1, "life.frag");
 		var fitted = last(engine);
-		assertNotEquals(plain, fitted.program());
+		assertEquals(plain, fitted.program());
 		assertEquals(fit.scale(), fitted.uniforms().get("scale")[0], 0);
 		assertEquals(fit.offset(), fitted.uniforms().get("offset")[0], 0);
 		engine.pipeline.setFit(null);
 		engine.draw(2, "life.frag");
-		assertEquals(plain, last(engine).program());
+		assertEquals(0f, last(engine).uniforms().get("scale")[0], 0);
 	}
 
 	// Only the fitted pass's picture is mapped.
