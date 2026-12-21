@@ -172,6 +172,15 @@ final class PassSchedule {
 					: itself[i] && passes.get(i).target().steps() > 1 ? 3 : 2;
 		}
 		locations[plan.output()] |= 1;
+		// The running file with several out variables keeps each of them:
+		// the sheet shows what it writes, also what nothing reads.
+		var written = plan.programs().get(passes.get(plan.output())
+				.program()).outputs();
+		for (var output : written) {
+			if (written.size() > 1 && output.location() >= 0) {
+				locations[plan.output()] |= 1 << output.location();
+			}
+		}
 		return new PassSchedule(order(passes), reset, draws, target, history,
 				initialized, drawnOnReset, textures, locations);
 	}

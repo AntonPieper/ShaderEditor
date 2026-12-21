@@ -151,7 +151,7 @@ public record RunningPasses(@NonNull List<Row> rows) {
 		var graph = new ArrayList<List<Object>>();
 		for (var r : rows) {
 			graph.add(Arrays.asList(r.file, r.kind, r.output, r.drawn, r.reads,
-					r.pictures, r.startsFrom));
+					r.pictures, r.startsFrom, r.outputs));
 		}
 		return graph;
 	}

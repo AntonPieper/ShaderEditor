@@ -15,6 +15,7 @@ import org.junit.Test;
 import java.util.List;
 import java.util.Map;
 
+import de.markusfisch.android.shadereditor.project.PassOutputs;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 
@@ -262,8 +263,18 @@ public class PassOutputsTest {
 	public void aLocationIsANumberAsGlslWritesIt() {
 		String bad = "ink: the location must be a number, as in " +
 				"layout(location = 1)";
-		for (String text : new String[]{"99999999999", "INK", "1 + 1", "09"}) {
+		for (String text : new String[]{"INK", "1 + 1", "09", "0xg"}) {
 			assertEquals(text, List.of("flow.frag:4: " + bad), problems(
+					lines(HEAD, "layout(location = 0) out vec4 flow;",
+							"layout(location = " + text + ") out vec4 ink;",
+							BODY)));
+		}
+		// A number too large for an int is a number, and is said so.
+		String large = "ink: the location is too large, write a small " +
+				"number as in layout(location = 1)";
+		for (String text : new String[]{"99999999999", "0xFFFFFFFFF",
+				"077777777777", "4294967296u"}) {
+			assertEquals(text, List.of("flow.frag:4: " + large), problems(
 					lines(HEAD, "layout(location = 0) out vec4 flow;",
 							"layout(location = " + text + ") out vec4 ink;",
 							BODY)));
@@ -351,8 +362,34 @@ public class PassOutputsTest {
 				.source().output());
 	}
 
-	// Only an output that something reads has a picture: here the shader
-	// reads its own ink from the frame before.
+	// The shader that runs keeps all its outputs, read or not, and its
+	// row says them, also when it is the only pass: that is how the
+	// second one is seen.
+	@Test
+	public void theRunningShaderKeepsEachOfItsOutputsAndIsListed() {
+		var engine = new FakeEngine(prepare("main.frag", lines(HEAD,
+				"layout(location = 0) out vec4 flow;",
+				"layout(location = 1) out vec4 ink;",
+				"void main() { flow = vec4(1.0); ink = vec4(0.5); }")), 3);
+		assertNotNull(engine.diagnostics.toString(), engine.runtime);
+		engine.resize(8, 4);
+		engine.draw(0);
+		var passes = engine.runtime.running();
+		assertEquals(1, passes.rows().size());
+		assertEquals(List.of("flow", "ink"), passes.rows().get(0).outputs()
+				.stream().map(PassOutputs.Output::name).toList());
+		// Both locations, as the mask 0b11.
+		assertEquals(List.of("drawBuffers 3"), engine.device.calls.stream()
+				.filter(c -> c.startsWith("drawBuffers")).distinct()
+				.toList());
+		int flow = presentedTexture(engine);
+		engine.runtime.showOutput(1);
+		engine.draw(1);
+		assertNotEquals(flow, presentedTexture(engine));
+	}
+
+	// Only an output that something reads has a picture, but for the
+	// running shader's: here it reads its own ink from the frame before.
 	@Test
 	public void theRunningShaderShowsAnotherOfItsOutputsWhenAsked() {
 		var engine = new FakeEngine(prepare("main.frag", lines(HEAD,

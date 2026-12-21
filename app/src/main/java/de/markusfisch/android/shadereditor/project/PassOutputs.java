@@ -72,6 +72,13 @@ public final class PassOutputs {
 		}
 	}
 
+	// Whether text is a number as GLSL writes one, whatever its size;
+	// 09 is none, there is no 9 in octal.
+	private static boolean isNumber(String text) {
+		return NUMBER.matcher(text).matches() &&
+				!text.matches("0[0-9]*[89][0-9]*[uU]?");
+	}
+
 	// depths: how many conditional blocks surround each line.
 	static List<Output> scan(List<String> code, List<Integer> depths) {
 		String text = String.join("\n", code);
@@ -87,9 +94,13 @@ public final class PassOutputs {
 			int location = -1;
 			String fault = null;
 			if (where != null && where.find()) {
-				Integer number = number(where.group(1).trim());
+				String token = where.group(1).trim();
+				Integer number = number(token);
 				if (number != null) {
 					location = number;
+				} else if (isNumber(token)) {
+					fault = "the location is too large, write a small " +
+							"number as in layout(location = 1)";
 				} else {
 					fault = "the location must be a number, as in " +
 							"layout(location = 1)";
