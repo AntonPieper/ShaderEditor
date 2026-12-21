@@ -25,6 +25,9 @@ final class SoundMaker {
 	// What a build reads when every block of it can be made long before it
 	// is heard. Not the block before: what is thrown away for a new build
 	// would be in it.
+	private static final List<String> NOT_IN_A_SOUND = List.of(
+			"micAmplitude", "cameraBack", "cameraFront", "cameraOrientation",
+			"cameraAddent");
 	private static final Set<String> AHEAD = Set.of("soundSample",
 			"soundRate", "time", "runtime", "second", "subsecond", "ftime",
 			"frame", "timeDelta", "frameRate", "resolution", "startRandom");
@@ -213,6 +216,13 @@ final class SoundMaker {
 			tell(errors);
 			return;
 		}
+		var refused = notInASound(next);
+		if (!refused.isEmpty()) {
+			release(next);
+			next = null;
+			tell(refused);
+			return;
+		}
 		next.loadTextures(player::wake);
 	}
 
@@ -333,6 +343,27 @@ final class SoundMaker {
 			fresh = true;
 		}
 		told.run();
+	}
+
+	// What GL says the sound reads and it cannot: the loudspeaker would
+	// feed the microphone, and a camera belongs to the picture's context.
+	@NonNull
+	private static List<ProjectDiagnostic> notInASound(
+			@NonNull PlanRuntime build) {
+		var errors = new ArrayList<ProjectDiagnostic>();
+		for (var pass : build.passes()) {
+			for (var name : NOT_IN_A_SOUND) {
+				if (pass.uniforms.containsKey(name)) {
+					errors.add(pass.error(name, name.startsWith("mic")
+							? "A sound cannot read micAmplitude: the " +
+							"microphone would hear it; read it in a pass " +
+							"of the picture"
+							: "A sound cannot read the camera, remove " +
+							name));
+				}
+			}
+		}
+		return errors;
 	}
 
 	private static boolean isAhead(@NonNull PlanRuntime build) {

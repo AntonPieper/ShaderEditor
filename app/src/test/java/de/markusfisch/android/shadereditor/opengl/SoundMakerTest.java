@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import de.markusfisch.android.shadereditor.hardware.MicInputListener;
 import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 
@@ -41,6 +42,7 @@ public class SoundMakerTest {
 		final Semaphore take = new Semaphore(0);
 		final Semaphore closed = new Semaphore(0);
 		final AtomicInteger opened = new AtomicInteger();
+		final AtomicInteger microphones = new AtomicInteger();
 		volatile Runnable lost;
 
 		@NonNull
@@ -111,6 +113,35 @@ public class SoundMakerTest {
 		@Override
 		public LifecycleOwner cameraOwner() {
 			return null;
+		}
+
+		// Counts what would open it.
+		@NonNull
+		@Override
+		public MicInputListener.Opener microphone() {
+			return new MicInputListener.Opener() {
+				@Override
+				public boolean allowed() {
+					return true;
+				}
+
+				@Nullable
+				@Override
+				public MicInputListener.Recorder open() {
+					microphones.incrementAndGet();
+					return null;
+				}
+
+				@Override
+				public int rate() {
+					return 48000;
+				}
+
+				@Override
+				public int window() {
+					return 1792;
+				}
+			};
 		}
 	}
 
@@ -369,6 +400,22 @@ public class SoundMakerTest {
 		assertFalse(sound.takeFresh());
 		var error = sound.problems().get(0);
 		assertEquals(ProjectDiagnostic.Severity.ERROR, error.severity());
+		assertEquals(path("Song.frag"), error.file());
+		assertEquals(0, host.opened.get());
+	}
+
+	// What GL reads decides, a name behind a #define too: the loudspeaker
+	// would feed the microphone.
+	@Test
+	public void aSoundThatReadsTheMicrophoneIsRefusedAndOpensNone() {
+		show("#define AMP micAmplitude", "uniform float AMP;",
+				"uniform float nothingProvidesThis;",
+				"float a() { return AMP; }");
+		sound.setAudible(true);
+		told.acquireUninterruptibly();
+		var error = sound.problems().get(0);
+		assertEquals(ProjectDiagnostic.Severity.ERROR, error.severity());
+		assertTrue(error.message(), error.message().contains("micAmplitude"));
 		assertEquals(path("Song.frag"), error.file());
 		assertEquals(0, host.opened.get());
 	}

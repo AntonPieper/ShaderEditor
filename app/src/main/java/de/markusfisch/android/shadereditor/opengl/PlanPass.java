@@ -189,6 +189,18 @@ final class PlanPass {
 				"declare it uniform highp int frame;");
 	}
 
+	// An error at the declaration of the uniform name, or in the pass's
+	// file where that is not to be found, as behind a #define.
+	@NonNull
+	ProjectDiagnostic error(@NonNull String name, @NonNull String message) {
+		var at = warning(name, message);
+		return at.file() != null
+				? new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
+				message, at.file(), at.line())
+				: new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
+				message, pass.target().file(), 0);
+	}
+
 	// A warning at the declaration of the uniform name.
 	@NonNull
 	ProjectDiagnostic warning(@NonNull String name, @NonNull String message) {
