@@ -51,6 +51,9 @@ final class PlanPass {
 	private int[] samplers;
 	@Nullable
 	private int[] passSamplers;
+	// Of bindings.sounds: one texture that two inputs may read with
+	// different settings.
+	private int[] soundSamplers;
 
 	private PlanPass(
 			@NonNull GlDevice device,
@@ -208,6 +211,17 @@ final class PlanPass {
 		for (int i = 0; i < passSamplers.length; ++i) {
 			passSamplers[i] = device.createSampler(passes.get(i).sampling());
 		}
+		var sounds = bindings.sounds;
+		soundSamplers = new int[sounds.size()];
+		for (int i = 0; i < soundSamplers.length; ++i) {
+			soundSamplers[i] = device.createSampler(
+					sounds.get(i).input().sampling());
+		}
+		for (int sampler : soundSamplers) {
+			if (sampler == 0) {
+				return "GL gave a sampler no name";
+			}
+		}
 		for (int sampler : samplers) {
 			if (sampler == 0) {
 				return "GL gave a sampler no name";
@@ -263,10 +277,15 @@ final class PlanPass {
 						: sampling);
 			}
 		}
-		for (var binding : bindings.sounds) {
-			if (sound != null) {
-				device.applySampling(binding.sampler().unit(), sound,
-						binding.input().sampling());
+		var sounds = bindings.sounds;
+		for (int i = 0; sound != null && i < sounds.size(); ++i) {
+			var binding = sounds.get(i);
+			int unit = binding.sampler().unit();
+			if (soundSamplers != null) {
+				device.bindTexture(unit, sound);
+				device.bindSampler(unit, soundSamplers[i]);
+			} else {
+				device.applySampling(unit, sound, binding.input().sampling());
 			}
 		}
 		// Another program may read the camera with other settings.
@@ -290,6 +309,9 @@ final class PlanPass {
 		for (var binding : bindings.passes) {
 			device.bindSampler(binding.sampler().unit(), 0);
 		}
+		for (var binding : bindings.sounds) {
+			device.bindSampler(binding.sampler().unit(), 0);
+		}
 	}
 
 	void release() {
@@ -298,13 +320,18 @@ final class PlanPass {
 			device.deleteSamplers(samplers);
 			device.deleteSamplers(passSamplers);
 		}
+		if (soundSamplers != null) {
+			device.deleteSamplers(soundSamplers);
+		}
 		samplers = null;
 		passSamplers = null;
+		soundSamplers = null;
 	}
 
 	void discard() {
 		program.invalidate();
 		samplers = null;
 		passSamplers = null;
+		soundSamplers = null;
 	}
 }

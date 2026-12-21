@@ -39,6 +39,9 @@ final class PassSchedule {
 	private final boolean[] initialized;
 	@NonNull
 	private final boolean[] drawnOnReset;
+	// Whether it is drawn at all, in every frame or on reset.
+	@NonNull
+	private final boolean[] drawing;
 	// By pass: how many textures its target has.
 	@NonNull
 	private final int[] textures;
@@ -51,6 +54,7 @@ final class PassSchedule {
 			@NonNull boolean[] history,
 			@NonNull boolean[] initialized,
 			@NonNull boolean[] drawnOnReset,
+			@NonNull boolean[] drawing,
 			@NonNull int[] textures) {
 		this.frame = frame;
 		this.reset = reset;
@@ -59,6 +63,7 @@ final class PassSchedule {
 		this.history = history;
 		this.initialized = initialized;
 		this.drawnOnReset = drawnOnReset;
+		this.drawing = drawing;
 		this.textures = textures;
 	}
 
@@ -136,7 +141,9 @@ final class PassSchedule {
 		var target = new boolean[count];
 		var history = new boolean[count];
 		var textures = new int[count];
+		var drawing = new boolean[count];
 		for (int i = 0; i < count; ++i) {
+			drawing[i] = passes.get(i).perFrame() || drawnOnReset[i];
 			target[i] = passes.get(i).perFrame() || drawnOnReset[i] ||
 					initialized[i];
 			// A pass drawn on reset must not draw over what it starts as
@@ -149,7 +156,7 @@ final class PassSchedule {
 					: itself[i] && passes.get(i).target().steps() > 1 ? 3 : 2;
 		}
 		return new PassSchedule(order(passes), reset, draws, target, history,
-				initialized, drawnOnReset, textures);
+				initialized, drawnOnReset, drawing, textures);
 	}
 
 	// A later entry with the same shader stretches what that one drew.
@@ -161,6 +168,12 @@ final class PassSchedule {
 	// current and its previous frame are then the same texture.
 	boolean isDrawnOnReset(int pass) {
 		return drawnOnReset[pass];
+	}
+
+	// Whether its shader is drawn at all: an initial shader that nothing
+	// reads never is.
+	boolean draws(int pass) {
+		return drawing[pass];
 	}
 
 	// Whether the pass draws, or holds what it starts as.

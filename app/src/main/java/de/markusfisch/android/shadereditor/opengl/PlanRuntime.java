@@ -337,6 +337,12 @@ final class PlanRuntime implements ShaderSwap.Build {
 		return passes;
 	}
 
+	// Whether the pass is drawn at all; what one that is not reads is
+	// never read.
+	boolean draws(int pass) {
+		return schedule.draws(pass);
+	}
+
 	float quality() {
 		return quality;
 	}
@@ -465,6 +471,12 @@ final class PlanRuntime implements ShaderSwap.Build {
 		if (camera != null && !camera.texture().isValid()) {
 			errors.add(ProjectDiagnostic.error("Cannot make the texture of " +
 					camera.sampler() + ": GL gave it no name"));
+		}
+		if (sound != null && errors.isEmpty()) {
+			var problem = sound.make(maxSize);
+			if (problem != null) {
+				errors.add(soundError(problem));
+			}
 		}
 		for (int i = 0; glesVersion >= 3 && errors.isEmpty() &&
 				i < passes.size(); ++i) {
@@ -722,6 +734,11 @@ final class PlanRuntime implements ShaderSwap.Build {
 		if (redraws) {
 			swapFrame();
 		}
+		if (sound != null) {
+			// Once for the frame, whatever passes read it, an initial
+			// shader too.
+			sound.update(builtins.microphone());
+		}
 		if (reset) {
 			reset = false;
 			stillDrawn = false;
@@ -733,10 +750,6 @@ final class PlanRuntime implements ShaderSwap.Build {
 			initialize(pipeline, builtins, frame);
 		}
 		holds = false;
-		if (sound != null) {
-			// Once for the frame, whatever passes read it.
-			sound.update(builtins.microphone());
-		}
 		for (int pass : schedule.frame) {
 			if (still[pass] && stillDrawn && !again) {
 				continue;
@@ -1028,6 +1041,20 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 		}
 		return false;
+	}
+
+	// A problem with the samples, at the first input that reads them.
+	@NonNull
+	private ProjectDiagnostic soundError(@NonNull String problem) {
+		for (var linked : passes) {
+			for (var binding : linked.bindings.sounds) {
+				var input = binding.input();
+				return new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
+						input.uniform() + " " + problem, input.file(),
+						input.line());
+			}
+		}
+		return ProjectDiagnostic.error(problem);
 	}
 
 	// A problem with an image, at the first input that reads it, or else
