@@ -250,6 +250,14 @@ public class SoundInputTest {
 		assertEquals(0, mic.opened);
 	}
 
+	// Nothing late, nothing is made for it, once a frame.
+	@Test
+	public void nothingLateMakesNoList() {
+		var engine = engine(new Microphone(), new FakeGlDevice(), HALF_FLOATS,
+				shader(""));
+		assertTrue(engine.runtime.takeLate() == engine.runtime.takeLate());
+	}
+
 	// As the microphone: what reads the own sound but is never drawn
 	// starts no sound.
 	@Test

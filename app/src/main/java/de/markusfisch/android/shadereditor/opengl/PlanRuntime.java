@@ -1104,6 +1104,10 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// GL thread. The problems that came up while it drew, each once.
 	@NonNull
 	List<ProjectDiagnostic> takeLate() {
+		if (late.isEmpty()) {
+			// Once a frame: nothing is made for nothing.
+			return List.of();
+		}
 		var taken = new ArrayList<>(late);
 		late.clear();
 		return taken;
