@@ -487,6 +487,13 @@ public class NavigationDrawer implements ShaderList {
 
 			@Override
 			public void onDrawerOpened(@NonNull View view) {
+				// The drawer is invisible when it starts to open, and from
+				// Android 8 on a view that is not visible takes no focus: the
+				// request there is lost, and the keys would go on into the
+				// code under the drawer.
+				if (!drawer.hasFocus()) {
+					browser.list().requestFocus();
+				}
 				focusBeforeOpening = null;
 				back.setEnabled(true);
 			}
