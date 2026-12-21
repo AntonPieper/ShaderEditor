@@ -130,6 +130,11 @@ interface EngineHost {
     boolean onPermissionNeeded(String permission);    // the host decides whether and how to ask; false: it cannot
     boolean onNotificationAccessNeeded();             // the same, for notification access
     @Nullable LifecycleOwner cameraOwner();           // null: camera inputs report "not available here"
+    default int screenTurn();                         // a Surface.ROTATION_*
+    default float refreshRate();
+    default SensorRegistry sensors();
+    default long nanoTime();                          // the clocks, so that a test, or a page, has its own
+    default long wallMillis();
 }
 ```
 
@@ -144,7 +149,7 @@ setPlan(plan)                    // any thread; applied on the GL thread at a fr
 onContextCreated / onContextLost
 onSurfaceChanged(width, height)
 drawFrame()
-pointer(event) / offset(x, y)    // queued to the GL thread
+pointer(touch) / offset(x, y)    // queued to the GL thread
 requestThumbnail(callback)
 listener: diagnostics, fps
 pacer: fps of the running file, whether it rests, when a frame is due
@@ -164,7 +169,22 @@ While numbers of the text are tuned, the host builds a temporary preparation wit
 - `heard`, if not null, is told on the GL thread whether the build drew (`onLive`) or was refused (`onRefused`); a refusal then goes to it instead of the engine's listener, and the build before keeps drawing. A host passes it for a build that tries a uniform the compiler might refuse (GLSL needs a constant there), and null for one whose errors should be shown as any build's are.
 - Such a build goes on from the picture: time, frame and the passes' histories run on when every target stays as it is.
 
+A control's value (SPEC 3.3) is the same mechanism, not a second one: `ControlValues.build` makes `Replacement`s and `Tuning`s of the values the host holds, to the same `prepare` and `continuePlan`.
+
+- A value that is not adjusted replaces the author's number on its line (`Replacement` of the value's span). A value that is, replaces the pragma and the declaration by blank lines (the pragma would find nothing to annotate) and is a `Tuning` named like the constant: float, int, or `VEC3` for a colour, which `applyTuning()` writes with `uniform3fv`. One name has one uniform: the same constant of a second file stays in the text.
+- Where GLSL needs a constant (an array size, a `const` initializer) the compiler refuses; `ControlValues.constants(prepared, build)` names those controls from the program's tree, and the host asks again with them out of `adjusting`, their value in the text.
+- A tuned number at the same place keeps it: `others` (the replacements of the tuning) are taken first and a control's part that overlaps one is dropped (`Build.dropped()`).
+- Text that no longer reads as the plan says (a value not at its span) is left as it is: the plan is of the text before an edit.
+
 Nothing outside a temporary preparation ever holds a uniform's name: documents, the journal, saves and the wallpaper read the text (ARCHITECTURE 2, `Preparation.temporary()`).
+
+### 2.7 The speed of the clock
+
+`ShaderEngine.setSpeed(rate)` (any thread; 1 is the clock of the wall, 0 stands, below 0 or not a number is not taken) is the speed a shader's own control on `uniform float time;` has (SPEC 3.3). The host owns the value and hands it over again for every engine; the engine keeps it through builds, Restart and a pause, and has no setting of its own.
+
+- **Time is counted, not computed.** `EngineInputs` holds `time` as a base at an instant and the rate since. A rate asked for is taken by the next frame that is drawn playing: that frame still ends at the old rate and the base moves to where it ended, so `time`, `ftime`, `second` and `subsecond` never jump, whatever the rate was and however long a picture that rested stood. Restart starts at 0; a pause and Play go on from the frame drawn last (Playback), and a Step moves by one frame of the speed it is drawn at.
+- **What is scaled, and what stays.** `FrameInputs.timeDelta` is the time the wall took, `FrameInputs.speed` the rate that frame was counted with, and the uniform `timeDelta` is their product. `ftime` wraps where `time` reaches its period. `frame`, `frameRate`, `runtime`, the date and every pace of the wall stay: a pass with `fps=` or `steps=` runs at the pace it asks for (`PassClock` counts the wall), and is told the scaled `timeDelta` and `time`.
+- **A stopped clock rests.** `time`, `timeDelta`, `ftime` and `subsecond` are `Change.CLOCK`: drawn in every frame while the speed is above 0, never while it is 0, so a picture that reads nothing else rests (`Change.rests`) and is drawn again when the speed changes (`setSpeed` asks for a frame, which tells the host's `Pacer`). `second` is due at the next whole second of `time`, sooner as the speed grows, never at 0.
 
 ## 3. What is deleted
 

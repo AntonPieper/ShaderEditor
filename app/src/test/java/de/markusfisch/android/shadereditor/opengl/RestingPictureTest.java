@@ -30,7 +30,7 @@ public class RestingPictureTest {
 	public void aPictureChangesWhenAPassThatRunsDoes() {
 		assertEquals(EnumSet.of(Change.BUILD, Change.CLOCK_SECOND),
 				engine("main.frag", DAYTIME).runtime.changes());
-		assertEquals(EnumSet.of(Change.BUILD, Change.ALWAYS,
+		assertEquals(EnumSet.of(Change.BUILD, Change.CLOCK,
 				Change.CLOCK_SECOND), engine("main.frag", reads(DAYTIME, ""),
 				"back.frag", TIME).runtime.changes());
 		// What nothing runs does not count.

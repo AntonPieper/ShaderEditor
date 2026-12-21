@@ -1,12 +1,27 @@
-// One step of falling sand. The steps of a frame are the passes
-// fall1.frag to fall4.frag, each a few lines around this file.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+precision highp int; // frame counts every run: in 16 bits it would wrap in two minutes
+#else
+precision mediump float;
+#endif
+
+// The sand, one pixel per cell, a fifth of the screen each way. This is one
+// step of falling sand, and `steps=4` draws it four times a frame: each run
+// goes on from what the run before drew, and the first from the last run of
+// the frame before. `frame` counts the runs, not the frames, so it is the
+// number of the step, and the same file does a different step each time.
 //
 // The picture is cut into blocks of 2 x 2 cells, and grains only change
 // places within their block. All four cells of a block look at the same
 // four cells and throw the same dice, so they agree on who goes where,
 // and no grain is ever lost or doubled. Every other step the blocks lie
-// one cell further, so a grain finds its way from block to block.
-// This is called a Margolus neighbourhood.
+// one cell further, so a grain finds its way from block to block. This is
+// called a Margolus neighbourhood.
+//
+// Before the first frame the sand is the heap that seed.frag draws.
+#pragma se target scale=0.2 fps=60 steps=4 initial="seed.frag"
+#pragma se input "fall.frag" frame=previous
+uniform sampler2D grains;
 
 #include "../../lib/noise.glsl"
 
@@ -15,10 +30,10 @@ const float POUR = 0.035; // radius of a finger's sand, of the screen's short si
 const float FLOW = 0.04; // the share of the empty cells there that get a grain each frame
 const float BAND = 20.0; // seconds in which the poured sand goes through all its colours
 
-// The pass that includes this declares `grains`, the sand one step before.
+// `grains`, declared above, is the sand one step before.
 // Red: 1 where a grain is; green: its colour; blue: its shade.
 uniform vec2 resolution; // size of the sand in cells
-uniform int frame; // steps of this pass since the start
+uniform int frame; // runs of this pass since the start
 uniform float time; // seconds since load
 uniform vec3 gravity; // m/s^2 along the phone's axes, points up; 0 without the sensor
 uniform int pointerCount; // fingers on the screen now, 0..10
@@ -102,10 +117,12 @@ vec4 fall(float n) {
 	return here;
 }
 
-// A finger lets grains trickle into empty cells around it.
+// A finger lets grains trickle into empty cells around it, once a frame: in
+// its first run.
 vec4 pour(vec4 here) {
 	float reach = POUR * min(resolution.x, resolution.y);
-	float luck = hash21(gl_FragCoord.xy + 7.0 * mod(float(frame), 83.0));
+	int frames = frame / 4; // a frame is four runs
+	float luck = hash21(gl_FragCoord.xy + 7.0 * mod(float(frames), 83.0));
 	for (int i = 0; i < 10; ++i) {
 		if (i >= pointerCount) {
 			break;
@@ -115,4 +132,14 @@ vec4 pour(vec4 here) {
 		}
 	}
 	return here;
+}
+
+void main(void) {
+	// GLSL ES 1.00 has no % for whole numbers: a - a / n * n is a mod n.
+	// Going round at 40000, a whole number of frames, keeps the numbers of
+	// the dice small.
+	int n = frame - frame / 40000 * 40000;
+	vec4 sand = fall(float(n));
+	// The first run of a frame has the steps 0, 4, 8 ... for its number.
+	gl_FragColor = n - n / 4 * 4 == 0 ? pour(sand) : sand;
 }

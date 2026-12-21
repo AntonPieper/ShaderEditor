@@ -295,7 +295,7 @@ public record Preparation(
 		return hasErrors(diagnostics)
 				? null
 				: new RenderPlan(programs, passes, index.get(graph.entry),
-						reset);
+						reset, graph.controls);
 	}
 
 	private static boolean hasErrors(List<ProjectDiagnostic> diagnostics) {
