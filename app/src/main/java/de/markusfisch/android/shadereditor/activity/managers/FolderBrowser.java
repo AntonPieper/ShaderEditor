@@ -16,6 +16,8 @@ import androidx.core.os.BundleCompat;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -281,10 +283,35 @@ final class FolderBrowser {
 		return finding ? search.mounts() : List.of();
 	}
 
-	/** The places that are searched with the level. */
+	/**
+	 * The places a search looks through, as rows that lead into them: the
+	 * place shown, where it lies elsewhere, then the library, then Explore.
+	 */
 	@NonNull
 	List<Row> places() {
-		return isTop() ? storageRoot.mounts() : List.of();
+		List<Row> places = new ArrayList<>();
+		List<Row> explore = storageRoot.mounts();
+		String library = projects.libraryKey();
+		String shown = level.key();
+		if (shown != null && !shown.equals(library) &&
+				(explore.get(0).enters() == null ||
+						!shown.equals(explore.get(0).enters().key()))) {
+			places.add(place(shown));
+		}
+		places.add(place(library));
+		places.addAll(explore);
+		return places;
+	}
+
+	// A row that leads into the folder opened before with key, or into
+	// none yet when key is null.
+	@NonNull
+	private static Row place(@Nullable String key) {
+		return new Row("\u0000" + key, Row.Kind.FOLDER,
+				Row.Picture.of(Row.Picture.Icon.FOLDER), "", null, 0,
+				key != null ? Level.root(key) : null,
+				EnumSet.noneOf(Row.Mark.class),
+				EnumSet.noneOf(Row.Action.class));
 	}
 
 	void toTop() {
@@ -542,8 +569,8 @@ final class FolderBrowser {
 		((View) subtitle.getParent()).setVisibility(
 				listing.subtitle() == null ? View.GONE : View.VISIBLE);
 		adapter(list).setQuery(finding ? search.query() : null);
-		// What is found stays a list, and has an order of its own.
-		boolean chosen = host.choosesLook() && !finding;
+		// What is found has an order of its own, which is not chosen.
+		boolean chosen = host.choosesLook();
 		boolean tiles = chosen && ShaderEditorApp.preferences.drawerPictures();
 		adapter(list).setTiles(tiles);
 		adapter(list).setOrder(chosen && listing.sortable()
@@ -635,9 +662,6 @@ final class FolderBrowser {
 					public void onNotice(@NonNull Notice.Action action) {
 						if (finding && action == Notice.Action.STOP) {
 							search.stop();
-						} else if (finding &&
-								action == Notice.Action.SEARCH_ALL) {
-							search.widen();
 						} else if (finding) {
 							search.again();
 						} else if (folder != null &&

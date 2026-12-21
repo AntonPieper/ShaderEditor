@@ -231,6 +231,21 @@ public final class Projects {
 		return lastShown(sessions, libraryLocator());
 	}
 
+	/**
+	 * Whether the code starts hidden: as it was left, and where nothing
+	 * was kept, only for somebody who never showed a file. Off the main
+	 * thread.
+	 */
+	public boolean codeHidden() {
+		Boolean kept = sessions.codeHidden();
+		return kept != null ? kept : lastShown() == null;
+	}
+
+	/** Keep whether the code is hidden, for the next start. */
+	public void keepCodeHidden(boolean hidden) {
+		QUEUE.execute(() -> sessions.setCodeHidden(hidden));
+	}
+
 	static Shown lastShown(ProjectSessions sessions, Locator library) {
 		String id = sessions.last();
 		Recent session = id != null ? sessions.recent(id) : null;

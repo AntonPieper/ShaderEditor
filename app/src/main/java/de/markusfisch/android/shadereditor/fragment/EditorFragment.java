@@ -1003,6 +1003,11 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		return codeShown.shown();
 	}
 
+	/** Whether nothing is open, so that no picture runs behind. */
+	public boolean isCovered() {
+		return codeShown.covered();
+	}
+
 	/** Whether a touch on the picture is for the shader. */
 	public boolean isPictureBare() {
 		return codeShown.bare();

@@ -138,6 +138,23 @@ final class PassTarget {
 		return this;
 	}
 
+	// Every texture of from, which has as many, stretched into its own:
+	// the pass goes on from them at this size.
+	void goOnFrom(@NonNull PassTarget from,
+			@NonNull ShaderRenderPipeline pipeline,
+			@NonNull Sampling sampling) {
+		for (int i = 0; i < textures.length; ++i) {
+			device.applySampling(from.textures[i], sampling);
+			pipeline.stretch(from.textures[i], framebuffers[i]);
+			if (mipmaps) {
+				device.generateMipmap(textures[i]);
+			}
+		}
+		current = from.current;
+		previous = from.previous;
+		spare = from.spare;
+	}
+
 	// What the pass draws into, and until swap() the frame it drew.
 	@NonNull
 	GlTexture2D drawn() {

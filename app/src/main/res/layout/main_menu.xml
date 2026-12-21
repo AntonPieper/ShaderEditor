@@ -105,6 +105,14 @@
 			app:dividerInsetStart="8dp" />
 
 		<Button
+			android:id="@+id/full_screen"
+			style="@style/MenuItem"
+			android:layout_width="match_parent"
+			android:layout_height="@dimen/menu_item_height"
+			android:text="@string/full_screen"
+			app:icon="@drawable/ic_fullscreen" />
+
+		<Button
 			android:id="@+id/share_shader"
 			style="@style/MenuItem"
 			android:layout_width="match_parent"

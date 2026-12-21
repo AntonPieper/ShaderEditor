@@ -124,6 +124,22 @@ public class DriverLogTest {
 	}
 
 	@Test
+	public void aNumberThatFitsNoIntIsNoPlace() {
+		for (String log : List.of(
+				"Internal error: 4294967295 in pass",
+				"ERROR: 0:99999999999: 'foo' : undeclared identifier",
+				"ERROR: 99999999999:5: 'foo' : undeclared identifier",
+				"0:99999999999: x",
+				"0:99999999999(5): error: `foo' undeclared",
+				"0(99999999999) : error C1008: undefined variable \"foo\"")) {
+			ProjectDiagnostic error = single(log, null);
+			assertEquals(log, Severity.ERROR, error.severity());
+			assertEquals(log, 0, error.line());
+			assertEquals(log, error.message());
+		}
+	}
+
+	@Test
 	public void aLineInTheMessageStaysInTheMessage() {
 		// A compiled "#error see 1:6: x" on line 5, in each format read.
 		for (String log : List.of(
