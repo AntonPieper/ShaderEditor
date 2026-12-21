@@ -55,6 +55,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// Told with the outcome, whatever it is.
 	@NonNull
 	private final List<ProjectDiagnostic> warnings = new ArrayList<>();
+	@Nullable
+	private ProjectDiagnostic late;
 	private final Map<PlanBindings.Texture, GlTexture> textures =
 			new HashMap<>();
 	private final TextureHandOver<DecodedImages> decoded =
@@ -774,7 +776,10 @@ final class PlanRuntime implements ShaderSwap.Build {
 		if (sound != null) {
 			// Once for the frame, whatever passes read it, an initial
 			// shader too.
-			sound.update(builtins.microphone());
+			var problem = sound.update(builtins.microphone());
+			if (problem != null) {
+				late = soundError(problem);
+			}
 		}
 		if (reset) {
 			reset = false;
@@ -1065,6 +1070,14 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 		}
 		return false;
+	}
+
+	// GL thread. A problem that came up while it drew, once, or null.
+	@Nullable
+	ProjectDiagnostic takeLate() {
+		var taken = late;
+		late = null;
+		return taken;
 	}
 
 	// A problem with the samples, at the first input that reads them.

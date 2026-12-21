@@ -936,6 +936,24 @@ public class PreparationTest {
 		}
 	}
 
+	// The sound has no sound, also where it is a pass of the picture too.
+	@Test
+	public void aSoundThatIsAlsoAPassHasNoSoundItself() {
+		Preparation preparation = prepare(new MemoryProjectFiles()
+				.put("main.frag", lines("#pragma se sound \"a.frag\"",
+						input("a.frag", "a"), MAIN))
+				.put("a.frag", lines("#pragma se sound \"b.frag\"", MAIN))
+				.put("b.frag", MAIN));
+		assertNull(preparation.plan());
+		assertEquals(messages(preparation).toString(), 1,
+				preparation.diagnostics().size());
+		ProjectDiagnostic error = preparation.diagnostics().get(0);
+		assertTrue(error.message(), error.message().contains(
+				"A sound has no sound itself"));
+		assertEquals(path("a.frag"), error.file());
+		assertEquals(1, error.line());
+	}
+
 	// A pass that another reads keeps its line for when it runs itself.
 	@Test
 	public void onlyTheShaderThatRunsIsHeard() {
