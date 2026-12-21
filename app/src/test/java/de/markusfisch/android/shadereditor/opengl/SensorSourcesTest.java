@@ -31,14 +31,9 @@ import de.markusfisch.android.shadereditor.hardware.FakeSensors;
 import de.markusfisch.android.shadereditor.hardware.Sample;
 import de.markusfisch.android.shadereditor.hardware.SensorRegistry;
 import de.markusfisch.android.shadereditor.opengl.SensorSources.Accelerometer;
-import de.markusfisch.android.shadereditor.opengl.SensorSources.Gravity;
 import de.markusfisch.android.shadereditor.opengl.SensorSources.Gyroscope;
 import de.markusfisch.android.shadereditor.opengl.SensorSources.Inclination;
-import de.markusfisch.android.shadereditor.opengl.SensorSources.Light;
-import de.markusfisch.android.shadereditor.opengl.SensorSources.Linear;
 import de.markusfisch.android.shadereditor.opengl.SensorSources.Magnetic;
-import de.markusfisch.android.shadereditor.opengl.SensorSources.Pressure;
-import de.markusfisch.android.shadereditor.opengl.SensorSources.Proximity;
 import de.markusfisch.android.shadereditor.opengl.SensorSources.Rotation;
 import de.markusfisch.android.shadereditor.opengl.SensorSources.RotationVector;
 
@@ -143,8 +138,8 @@ public class SensorSourcesTest {
 	@Test
 	public void sourcesStopAndStartAgain() {
 		var device = new Device(GRAVITY, MAGNETIC, ROTATION_VECTOR, Sensor.TYPE_LIGHT);
-		var keys = Set.<UniformSource.Key<?>>of(Gravity.KEY, Magnetic.KEY,
-				Rotation.KEY, Light.KEY);
+		var keys = Set.<UniformSource.Key<?>>of(SensorSources.GRAVITY, Magnetic.KEY,
+				Rotation.KEY, SensorSources.LIGHT);
 		for (int round = 1; round <= 3; ++round) {
 			device.sources.run(keys);
 			assertEquals(round, device.registrationsOf(GRAVITY));
@@ -161,12 +156,12 @@ public class SensorSourcesTest {
 	public void twoEnginesReadOneSensorEachItsOwn() {
 		var device = new Device(GRAVITY);
 		var other = new UniformSources(UniformSourcesTest.HOST, device);
-		device.sources.start(Gravity.KEY);
-		other.start(Gravity.KEY);
+		device.sources.start(SensorSources.GRAVITY);
+		other.start(SensorSources.GRAVITY);
 		assertEquals(2, device.registrationsOf(GRAVITY));
 		other.stop();
-		assertNotNull(device.sources.get(Gravity.KEY).values);
-		assertNull(other.get(Gravity.KEY));
+		assertNotNull(device.sources.get(SensorSources.GRAVITY).values);
+		assertNull(other.get(SensorSources.GRAVITY));
 		device.sources.stop();
 	}
 
@@ -184,8 +179,8 @@ public class SensorSourcesTest {
 	@Test
 	public void gravityAndLinearShareOneAccelerometer() {
 		for (var order : List.of(
-				List.of(Gravity.KEY, Linear.KEY),
-				List.of(Linear.KEY, Gravity.KEY))) {
+				List.of(SensorSources.GRAVITY, SensorSources.LINEAR),
+				List.of(SensorSources.LINEAR, SensorSources.GRAVITY))) {
 			var device = new Device(ACCELEROMETER);
 			for (var key : order) {
 				device.sources.start(key);
@@ -193,15 +188,15 @@ public class SensorSourcesTest {
 			var accelerometer = device.sources.get(Accelerometer.KEY);
 			assertNotNull(accelerometer);
 			assertNotNull(accelerometer.gravity);
-			assertSame(accelerometer.gravity, device.sources.get(Gravity.KEY).values);
-			assertSame(accelerometer.linear, device.sources.get(Linear.KEY).values);
+			assertSame(accelerometer.gravity, device.sources.get(SensorSources.GRAVITY).values);
+			assertSame(accelerometer.linear, device.sources.get(SensorSources.LINEAR).values);
 			assertEquals(1, device.registrationsOf(ACCELEROMETER));
 			device.sources.stop();
 		}
 		var device = new Device(ACCELEROMETER);
 		device.link("gravity", "linear");
-		assertNotNull(device.sources.get(Gravity.KEY).values);
-		assertNotNull(device.sources.get(Linear.KEY).values);
+		assertNotNull(device.sources.get(SensorSources.GRAVITY).values);
+		assertNotNull(device.sources.get(SensorSources.LINEAR).values);
 	}
 
 	@Test
@@ -209,12 +204,12 @@ public class SensorSourcesTest {
 		var gravity = new Device(ACCELEROMETER);
 		gravity.link("gravity");
 		assertSame(gravity.sources.get(Accelerometer.KEY).gravity,
-				gravity.sources.get(Gravity.KEY).values);
+				gravity.sources.get(SensorSources.GRAVITY).values);
 
 		var linear = new Device(ACCELEROMETER);
 		linear.link("linear");
 		assertSame(linear.sources.get(Accelerometer.KEY).linear,
-				linear.sources.get(Linear.KEY).values);
+				linear.sources.get(SensorSources.LINEAR).values);
 	}
 
 	@Test
@@ -223,8 +218,8 @@ public class SensorSourcesTest {
 				LINEAR,
 				ACCELEROMETER);
 		device.link("gravity", "linear");
-		assertNotNull(device.sources.get(Gravity.KEY).values);
-		assertNotNull(device.sources.get(Linear.KEY).values);
+		assertNotNull(device.sources.get(SensorSources.GRAVITY).values);
+		assertNotNull(device.sources.get(SensorSources.LINEAR).values);
 		assertNull(device.sources.get(Accelerometer.KEY));
 		assertEquals(0, device.registrationsOf(ACCELEROMETER));
 	}
@@ -234,25 +229,25 @@ public class SensorSourcesTest {
 		var device = new Device(GRAVITY, ACCELEROMETER);
 		device.link("gravity", "linear");
 		var accelerometer = device.sources.get(Accelerometer.KEY);
-		assertNotSame(accelerometer.gravity, device.sources.get(Gravity.KEY).values);
-		assertNotNull(device.sources.get(Gravity.KEY).values);
-		assertSame(accelerometer.linear, device.sources.get(Linear.KEY).values);
+		assertNotSame(accelerometer.gravity, device.sources.get(SensorSources.GRAVITY).values);
+		assertNotNull(device.sources.get(SensorSources.GRAVITY).values);
+		assertSame(accelerometer.linear, device.sources.get(SensorSources.LINEAR).values);
 	}
 
 	@Test
 	public void noAccelerometerLeavesBothEmpty() {
 		var device = new Device();
 		device.link("gravity", "linear");
-		assertNull(device.sources.get(Gravity.KEY).values);
-		assertNull(device.sources.get(Linear.KEY).values);
+		assertNull(device.sources.get(SensorSources.GRAVITY).values);
+		assertNull(device.sources.get(SensorSources.LINEAR).values);
 		assertEquals(1, device.registrationsOf(ACCELEROMETER));
 	}
 
 	@Test
 	public void linearWithRotationAndNoGravityUniform() {
 		for (var order : List.of(
-				List.of(Linear.KEY, Rotation.KEY),
-				List.of(Rotation.KEY, Linear.KEY))) {
+				List.of(SensorSources.LINEAR, Rotation.KEY),
+				List.of(Rotation.KEY, SensorSources.LINEAR))) {
 			var device = new Device(ACCELEROMETER,
 					MAGNETIC);
 			for (var key : order) {
@@ -260,7 +255,7 @@ public class SensorSourcesTest {
 			}
 			var accelerometer = device.sources.get(Accelerometer.KEY);
 			var rotation = device.sources.get(Rotation.KEY);
-			assertSame(accelerometer.linear, device.sources.get(Linear.KEY).values);
+			assertSame(accelerometer.linear, device.sources.get(SensorSources.LINEAR).values);
 			assertSame(accelerometer.gravity, rotation.gravity.values);
 			assertNull(rotation.vector);
 			assertEquals(1, device.registrationsOf(ACCELEROMETER));
@@ -268,7 +263,7 @@ public class SensorSourcesTest {
 		}
 		var device = new Device(ACCELEROMETER, MAGNETIC);
 		device.link("linear", "orientation");
-		assertNotNull(device.sources.get(Linear.KEY).values);
+		assertNotNull(device.sources.get(SensorSources.LINEAR).values);
 		assertNotNull(device.sources.get(Rotation.KEY).gravity.values);
 	}
 
@@ -309,7 +304,7 @@ public class SensorSourcesTest {
 		device.link("rotationMatrix");
 		var rotation = device.sources.get(Rotation.KEY);
 		assertFalse(rotation.heading.registered);
-		assertSame(device.sources.get(Gravity.KEY).values, rotation.gravity.values);
+		assertSame(device.sources.get(SensorSources.GRAVITY).values, rotation.gravity.values);
 		assertNotNull(rotation.magnetic.filtered);
 		assertNull(rotation.vector);
 		assertEquals(0, device.registrationsOf(GAME_VECTOR));
@@ -399,8 +394,8 @@ public class SensorSourcesTest {
 	public void framesSeeGravityAndLinearFromOneAccelerometerSample() throws Exception {
 		var device = new Device(ACCELEROMETER);
 		device.link("gravity", "linear");
-		var gravity = device.sources.get(Gravity.KEY);
-		var linear = device.sources.get(Linear.KEY);
+		var gravity = device.sources.get(SensorSources.GRAVITY);
+		var linear = device.sources.get(SensorSources.LINEAR);
 		var sample = device.sample(ACCELEROMETER);
 		var done = new AtomicBoolean();
 		var publisher = new Thread(() -> {
@@ -440,20 +435,20 @@ public class SensorSourcesTest {
 		}
 
 		float[] vector = {1f, 2f, 3f};
-		assertArrayEquals(vector, device.sources.get(Gravity.KEY).values, 0f);
-		assertArrayEquals(vector, device.sources.get(Linear.KEY).values, 0f);
+		assertArrayEquals(vector, device.sources.get(SensorSources.GRAVITY).values, 0f);
+		assertArrayEquals(vector, device.sources.get(SensorSources.LINEAR).values, 0f);
 		assertArrayEquals(vector, device.sources.get(Gyroscope.KEY).values, 0f);
 		assertArrayEquals(vector, device.sources.get(RotationVector.KEY).values, 0f);
 		var magnetic = device.sources.get(Magnetic.KEY);
 		assertArrayEquals(vector, magnetic.values, 0f);
 		assertArrayEquals(new float[]{4f, 5f, 6f}, magnetic.filtered, 0f);
-		assertEquals(1f, device.sources.get(Light.KEY).ambient, 0f);
-		assertEquals(1f, device.sources.get(Pressure.KEY).pressure, 0f);
-		assertEquals(1f, device.sources.get(Proximity.KEY).centimeters, 0f);
+		assertEquals(1f, device.sources.get(SensorSources.LIGHT).values[0], 0f);
+		assertEquals(1f, device.sources.get(SensorSources.PRESSURE).values[0], 0f);
+		assertEquals(1f, device.sources.get(SensorSources.PROXIMITY).values[0], 0f);
 
 		device.sources.update(2L);
 		assertArrayEquals(new float[]{10f, 11f, 12f}, magnetic.filtered, 0f);
-		assertEquals(7f, device.sources.get(Light.KEY).ambient, 0f);
+		assertEquals(7f, device.sources.get(SensorSources.LIGHT).values[0], 0f);
 	}
 
 	// SensorManager is not available here, so this checks what Rotation
@@ -475,12 +470,12 @@ public class SensorSourcesTest {
 
 	@Test
 	public void writesVectorSensors() {
-		var gravity = new Gravity();
+		var gravity = new SensorSources.Motion(GRAVITY, false);
 		assertNotWritten("gravity", gravity);
 		gravity.values = new float[]{1f, 2f, 3f};
 		assertWritten("gravity", gravity, "vec3", 1f, 2f, 3f);
 
-		var linear = new Linear();
+		var linear = new SensorSources.Motion(LINEAR, true);
 		assertNotWritten("linear", linear);
 		linear.values = new float[]{4f, 5f, 6f};
 		assertWritten("linear", linear, "vec3", 4f, 5f, 6f);
@@ -504,23 +499,12 @@ public class SensorSourcesTest {
 
 	@Test
 	public void writesScalarSensors() {
-		var light = new Light();
-		light.ambient = 120f;
-		assertNotWritten("light", light);
-		light.registered = true;
-		assertWritten("light", light, "float", 120f);
-
-		var pressure = new Pressure();
-		pressure.pressure = 1013f;
-		assertNotWritten("pressure", pressure);
-		pressure.registered = true;
-		assertWritten("pressure", pressure, "float", 1013f);
-
-		var proximity = new Proximity();
-		proximity.centimeters = 5f;
-		assertNotWritten("proximity", proximity);
-		proximity.registered = true;
-		assertWritten("proximity", proximity, "float", 5f);
+		for (var name : List.of("light", "pressure", "proximity")) {
+			var reading = new SensorSources.Reading(0);
+			assertNotWritten(name, reading);
+			reading.values = new float[]{120f};
+			assertWritten(name, reading, "float", 120f);
+		}
 	}
 
 	@Test

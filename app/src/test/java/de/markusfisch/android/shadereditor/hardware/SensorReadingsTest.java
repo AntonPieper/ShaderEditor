@@ -18,6 +18,11 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 // What a sensor may do that Android's documentation allows.
 public class SensorReadingsTest {
+	private static SensorListener gravityOn(SensorRegistry registry) {
+		return new SensorListener(registry, Sensor.TYPE_GRAVITY,
+				SensorRegistry.MOTION, 3);
+	}
+
 	private static float[] read(AbstractListener listener, int size) {
 		float[] out = new float[size];
 		listener.sample.read(out);
@@ -48,7 +53,7 @@ public class SensorReadingsTest {
 		compass.onSensorChanged(SensorEvents.of(3, 1f));
 		assertArrayEquals(new float[]{0f, 30f, 0f, 0f, 6f, 0f}, read(compass, 6), 1e-5f);
 
-		var gravity = new GravityListener(registry);
+		var gravity = gravityOn(registry);
 		gravity.register();
 		gravity.onSensorChanged(SensorEvents.of(1, 1f, 2f));
 		gravity.onSensorChanged(SensorEvents.of(2, 1f, 2f, Float.NaN));
@@ -56,7 +61,7 @@ public class SensorReadingsTest {
 		gravity.onSensorChanged(SensorEvents.of(3, 1f, 2f, 3f));
 		assertArrayEquals(new float[]{1f, 2f, 3f}, read(gravity, 3), 0f);
 
-		var light = new LightListener(registry);
+		var light = new SensorListener(registry, Sensor.TYPE_LIGHT, SensorRegistry.SLOW, 1);
 		light.register();
 		light.onSensorChanged(SensorEvents.of(1));
 		light.onSensorChanged(SensorEvents.of(2, Float.NaN));
@@ -111,7 +116,7 @@ public class SensorReadingsTest {
 	@Test
 	public void registeringAndUnregisteringInQuickSuccessionStaysBalanced() {
 		var registry = FakeSensors.all();
-		var listener = new GravityListener(registry);
+		var listener = gravityOn(registry);
 		assertTrue(listener.register());
 		// Registered already: nothing twice.
 		assertFalse(listener.register());
@@ -122,14 +127,14 @@ public class SensorReadingsTest {
 		assertEquals(2, registry.registered.size());
 		assertEquals(2, registry.unregistrations.size());
 		// Never registered: nothing to resume.
-		assertFalse(new GravityListener(registry).resume());
+		assertFalse(gravityOn(registry).resume());
 		assertEquals(2, registry.registered.size());
 	}
 
 	// A reading after unregister (one was under way) is harmless.
 	@Test
 	public void aReadingAfterUnregisterIsWholeAndHarmless() {
-		var listener = new GravityListener(FakeSensors.all());
+		var listener = gravityOn(FakeSensors.all());
 		listener.register();
 		listener.unregister();
 		listener.onSensorChanged(SensorEvents.of(1, 1f, 2f, 3f));
@@ -140,7 +145,7 @@ public class SensorReadingsTest {
 	// one that holds the test (the main thread's role) does nothing.
 	@Test
 	public void readingsComeOutWholeWhileAnotherThreadIsHeld() throws Exception {
-		var listener = new GravityListener(FakeSensors.all());
+		var listener = gravityOn(FakeSensors.all());
 		listener.register();
 		var held = new CountDownLatch(1);
 		var done = new AtomicBoolean();
