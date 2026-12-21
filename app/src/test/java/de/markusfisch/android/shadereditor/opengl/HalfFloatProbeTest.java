@@ -64,6 +64,35 @@ public class HalfFloatProbeTest {
 				device.targetFormats(3).refusal(Format.RGBA16F));
 	}
 
+	// 32-bit floats are tried of their own, only where the device names
+	// the extension for them.
+	@Test
+	public void aDeviceThatCannotDrawIntoFloatsRefusesRgba32fOnly() {
+		var device = new FakeGlDevice();
+		device.extensions = "GL_EXT_color_buffer_float";
+		device.drawsFloat = false;
+		var formats = device.targetFormats(3);
+		assertEquals("format=rgba32f needs a device that draws into 32-bit " +
+						"float textures, which this device cannot do: it " +
+						"names EXT_color_buffer_float, but drawing into a " +
+						"32-bit float texture failed; use format=rgba16f",
+				formats.refusal(Format.RGBA32F));
+		assertNull(formats.refusal(Format.RGBA16F));
+		assertTrue(device.live.isEmpty());
+
+		device = new FakeGlDevice();
+		device.extensions = "GL_EXT_color_buffer_float";
+		assertNull(device.targetFormats(3).refusal(Format.RGBA32F));
+		assertEquals(2, device.calls.stream()
+				.filter("createFramebuffer"::equals).count());
+
+		device = new FakeGlDevice();
+		device.extensions = "GL_EXT_color_buffer_half_float";
+		device.targetFormats(3);
+		assertEquals(1, device.calls.stream()
+				.filter("createFramebuffer"::equals).count());
+	}
+
 	@Test
 	public void aDeviceThatDoesNotNameItIsNotTried() {
 		var device = new FakeGlDevice();

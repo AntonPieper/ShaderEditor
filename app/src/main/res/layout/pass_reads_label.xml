@@ -1,7 +1,8 @@
 <TextView
 	xmlns:android="http://schemas.android.com/apk/res/android"
 	android:layout_width="wrap_content"
-	android:layout_height="28dp"
+	android:layout_height="wrap_content"
+	android:minHeight="28dp"
 	android:gravity="center_vertical"
 	android:textAppearance="?attr/textAppearanceBodyLarge"
 	android:textColor="@color/pass_line" />

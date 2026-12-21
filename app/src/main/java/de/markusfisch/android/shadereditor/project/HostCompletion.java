@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.project;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 import de.markusfisch.android.shadereditor.syntax.GlslCompletion;
 
@@ -74,8 +75,11 @@ public final class HostCompletion {
 	static final List<String> INPUT_OPTIONS = List.of(
 			"frame", "filter", "wrap", "min", "mag", "mipmap");
 	static final List<String> TARGET_OPTIONS = List.of(
-			"scale", "size", "format", "initial", "present", "fps");
-	private static final List<String> COMMANDS = List.of("input", "target");
+			"scale", "size", "format", "initial", "present", "fps", "steps");
+	static final List<String> CONTROL_OPTIONS = List.of(
+			"min", "max", "choices");
+	private static final List<String> COMMANDS = List.of("input", "target",
+			"control");
 	private static final String INITIAL = "initial=\"";
 	private static final String UP = "../";
 
@@ -85,10 +89,10 @@ public final class HostCompletion {
 	/**
 	 * Null when the caret is not in a part of a host line this completes;
 	 * an offer may then have no choices, as while the folder is not listed
-	 * yet. halfFloat: this device draws into rgba16f targets.
+	 * yet. drawn: the formats this device draws into.
 	 */
 	public static Offer offer(String line, int column, ProjectPath file,
-			Listing listing, boolean halfFloat) {
+			Listing listing, Set<HostDirective.Format> drawn) {
 		if (!owns(line, column, true)) {
 			return null;
 		}
@@ -104,7 +108,7 @@ public final class HostCompletion {
 		}
 		int equals = line.indexOf('=', at.start);
 		if (equals >= 0 && equals < at.end && column > equals) {
-			return values(line, column, at, equals, tokens, halfFloat);
+			return values(line, column, at, equals, tokens, drawn);
 		}
 		return options(line, column, at, tokens);
 	}
@@ -406,9 +410,12 @@ public final class HostCompletion {
 			Tokens tokens) {
 		boolean input = tokens.command.equals("input");
 		List<String> keys = new ArrayList<>();
-		for (String key : input ? INPUT_OPTIONS : TARGET_OPTIONS) {
-			if (fits(key, input, tokens)) {
-				keys.add(key + (key.equals("initial") ? "=\"" : "="));
+		for (String key : input ? INPUT_OPTIONS
+				: tokens.command.equals("control") ? CONTROL_OPTIONS
+				: TARGET_OPTIONS) {
+			if (fits(key, tokens)) {
+				keys.add(key + (key.equals("initial") || key.equals("choices")
+						? "=\"" : "="));
 			}
 		}
 		return words(keys, at, line, column, tokens.spaced ? " " : "", "");
@@ -416,11 +423,16 @@ public final class HostCompletion {
 
 	// It is not there, nothing there excludes it, and it applies to what
 	// the input reads.
-	private static boolean fits(String key, boolean input, Tokens tokens) {
+	private static boolean fits(String key, Tokens tokens) {
 		if (tokens.has(key)) {
 			return false;
 		}
-		if (!input) {
+		if (tokens.command.equals("control")) {
+			return switch (key) {
+				case "choices" -> !tokens.has("min") && !tokens.has("max");
+				default -> !tokens.has("choices");
+			};
+		} else if (tokens.command.equals("target")) {
 			return switch (key) {
 				case "scale" -> !tokens.has("size");
 				case "size" -> !tokens.has("scale");
@@ -439,7 +451,7 @@ public final class HostCompletion {
 	}
 
 	private static Offer values(String line, int column, Token at,
-			int equals, Tokens tokens, boolean halfFloat) {
+			int equals, Tokens tokens, Set<HostDirective.Format> drawn) {
 		String key = line.substring(at.start, equals);
 		List<String> values = switch (key) {
 			case "frame" -> names(HostDirective.Frame.values());
@@ -451,14 +463,16 @@ public final class HostCompletion {
 			case "scale" -> List.of("1", "0.5", "0.25", "0.125", "0.0625",
 					"0.03125");
 			case "fps" -> List.of("60", "30", "20", "15", "5", "1");
-			case "format" -> halfFloat
-					? names(HostDirective.Format.values())
-					: List.of("rgba8");
+			case "steps" -> List.of("32", "16", "8", "4", "2");
+			case "format" -> names(
+					drawn.toArray(new HostDirective.Format[0]));
 			default -> null;
 		};
-		boolean known = tokens.command.equals("input")
-				? HostDirective.INPUT_KEYS.contains(key)
-				: HostDirective.TARGET_KEYS.contains(key);
+		boolean known = (switch (tokens.command) {
+			case "input" -> HostDirective.INPUT_KEYS;
+			case "control" -> HostDirective.CONTROL_KEYS;
+			default -> HostDirective.TARGET_KEYS;
+		}).contains(key);
 		if (values == null || !known) {
 			return new Offer(List.of(), 0);
 		}

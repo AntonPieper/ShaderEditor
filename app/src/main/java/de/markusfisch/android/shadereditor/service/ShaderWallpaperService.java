@@ -191,7 +191,7 @@ public class ShaderWallpaperService extends WallpaperService {
 		public void onTouchEvent(MotionEvent e) {
 			super.onTouchEvent(e);
 			if (view != null) {
-				view.getEngine().pointer(e);
+				view.pointer(e);
 			}
 		}
 

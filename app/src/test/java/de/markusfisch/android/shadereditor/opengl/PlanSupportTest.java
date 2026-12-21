@@ -121,6 +121,44 @@ public class PlanSupportTest {
 		assertEquals(2, refusals(TargetFormats.of(2, ""), plan).size());
 	}
 
+	// 32-bit floats are drawn into where the device names the extension,
+	// and read with filter=nearest only, also where half floats filter.
+	@Test
+	public void refusesLinearReadsOfRgba32fAlways() {
+		var plan = plan("main.frag", lines(
+						"#pragma se input \"a.frag\" filter=nearest",
+						"uniform sampler2D crisp;",
+						"#pragma se input \"a.frag\" mag=linear",
+						"uniform sampler2D smooth;",
+						"#pragma se input \"main.frag\" frame=previous",
+						"uniform sampler2D self;",
+						"#pragma se target format=rgba32f present=linear " +
+								"initial=\"a.frag\"",
+						MAIN),
+				"a.frag", lines(
+						"#pragma se target format=rgba32f",
+						MAIN));
+		var a = "a.frag, a target in format=rgba32f,";
+		var float32 = ", which a 32-bit float target does not allow, ";
+		assertEquals(List.of(
+						error("smooth reads " + a + " with a linear filter" +
+								float32 + "read it with filter=nearest", 3),
+						error("initial stretches " + a + " linearly" +
+								float32 + "start from a pass in " +
+								"format=rgba8", 7),
+						error("present=linear scales main.frag, a target in " +
+								"format=rgba32f," + float32 + "use " +
+								"present=nearest", 7)),
+				refusals(ALL, plan));
+		// Where it cannot be drawn into: that, and not the filters.
+		assertEquals(2, refusals(TargetFormats.of(3, ""), plan).size());
+		assertTrue(refusals(ALL, plan("main.frag", lines(
+				"#pragma se input \"main.frag\" frame=previous",
+				"uniform sampler2D self;",
+				"#pragma se target format=rgba32f",
+				MAIN))).isEmpty());
+	}
+
 	@Test
 	public void acceptsAnInitialImage() {
 		assertTrue(refusals(ALL, plan("main.frag", lines(
