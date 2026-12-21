@@ -70,10 +70,16 @@ public class SystemBarMetrics {
 			@Nullable final View content,
 			@Nullable final Rect windowInsets) {
 		ViewCompat.setOnApplyWindowInsetsListener(mainLayout, (v, insets) -> {
-			Insets bars = insets.getInsets(
-					WindowInsetsCompat.Type.systemBars() |
-							WindowInsetsCompat.Type.displayCutout() |
-							WindowInsetsCompat.Type.ime());
+			// Bars that are hidden, as in Full screen, count as well: the
+			// screen is laid out for them while it is gone, so that it
+			// comes back as it was. Insets that change as it returns
+			// reach it between its measuring and its layout on Android
+			// 6, and the layout they ask for is lost.
+			Insets bars = Insets.max(
+					insets.getInsetsIgnoringVisibility(
+							WindowInsetsCompat.Type.systemBars() |
+									WindowInsetsCompat.Type.displayCutout()),
+					insets.getInsets(WindowInsetsCompat.Type.ime()));
 			Insets cutout = cutoutBesideBars(insets);
 
 			int bottom = bottomInset(v, insets);

@@ -35,17 +35,11 @@ case examples/Simulations/Game_of_Life/main.frag#1 67a78f951af985b9 a0414b494f0c
 rename agrees
 case examples/Simulations/Game_of_Life/main.frag#2 7ef7f74a8d07d269 4a9f28921c9dc820 agrees
 rename agrees
-case examples/Simulations/Sand/main.frag#0 1d5a21af23c965db 55d0909f1039b5e5 agrees
+case examples/Simulations/Sand/main.frag#0 27957af27970f46b 092590a372103ec7 agrees
 rename agrees
-case examples/Simulations/Sand/main.frag#1 13172812e40b99f9 8227ea50576a0473 agrees
+case examples/Simulations/Sand/main.frag#1 12e91ff0f9e672f9 4eda62f563859ed7 agrees
 rename agrees
-case examples/Simulations/Sand/main.frag#2 dac6131ef3a5a0fd e2923c080f65f1ac agrees
-rename agrees
-case examples/Simulations/Sand/main.frag#3 a6f8570a161418bb 59b1b9395652aaeb agrees
-rename agrees
-case examples/Simulations/Sand/main.frag#4 1b2708fc3e57f3ac 40303cceba97e4d5 agrees
-rename agrees
-case examples/Simulations/Sand/main.frag#5 f6572a194618e004 67ab08b7163bff8a agrees
+case examples/Simulations/Sand/main.frag#2 f6572a194618e004 67ab08b7163bff8a agrees
 rename agrees
 case examples/Touch_&_tilt/Back_camera/main.frag#0 21090adc61afbeb8 7807b26fe45010d9 agrees
 rename agrees

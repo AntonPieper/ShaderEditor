@@ -70,6 +70,13 @@ final class PassGraph {
 	/** Passes with an initial source, in the order of reset. */
 	final List<Node> reset = new ArrayList<>();
 	final List<ProjectDiagnostic> diagnostics = new ArrayList<>();
+	/**
+	 * What the author lets others turn, in the order of the text: the
+	 * running shader, then its inputs in their order, then what starts
+	 * them, then its sound. A control is its file and constant, however
+	 * many passes read it.
+	 */
+	final List<Control> controls = new ArrayList<>();
 	/** The running shader's pass, or null when the pass limit is 0. */
 	final Node entry;
 	/** What makes its sound, which is no pass of the picture, or null. */
@@ -109,6 +116,9 @@ final class PassGraph {
 					", so it cannot run");
 		}
 		graph.findSound();
+		Set<Node> seen = new HashSet<>();
+		graph.collectControls(graph.entry, seen);
+		graph.collectControls(graph.sound, seen);
 		graph.validate();
 		return graph;
 	}
@@ -120,6 +130,34 @@ final class PassGraph {
 			all.add(sound);
 		}
 		return all;
+	}
+
+	private void collectControls(Node node, Set<Node> seen) {
+		if (node == null || !seen.add(node)) {
+			return;
+		}
+		for (Control control : node.source != null
+				? node.source.controls() : List.<Control>of()) {
+			Control speed = null;
+			boolean known = false;
+			for (Control other : controls) {
+				known |= other.key().equals(control.key());
+				speed = other.kind() == Control.Kind.SPEED ? other : speed;
+			}
+			if (known) {
+				continue;
+			} else if (speed != null && control.kind() == Control.Kind.SPEED) {
+				error(control.file(), control.line(), "time is a control " +
+						"already, in " + speed.file() + ":" + speed.line() +
+						"; the speed is set once in a shader");
+				continue;
+			}
+			controls.add(control);
+		}
+		for (Edge edge : node.inputs) {
+			collectControls(edge.producer, seen);
+		}
+		collectControls(node.initialPass, seen);
 	}
 
 	// A problem of the file that runs is located at it, so it does not

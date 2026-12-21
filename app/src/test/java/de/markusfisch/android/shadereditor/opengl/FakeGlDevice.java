@@ -107,6 +107,11 @@ class FakeGlDevice extends GlDevice {
 	}
 
 	@Override
+	void finish() {
+		calls.add("finish");
+	}
+
+	@Override
 	void setViewport(int x, int y, int width, int height) {
 		viewport = new int[]{x, y, width, height};
 	}

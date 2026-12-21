@@ -1,0 +1,70 @@
+package de.markusfisch.android.shadereditor.project;
+
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * One thing a shader's author lets others turn: a constant, or the speed
+ * of {@code time}, marked by a {@code #pragma se control} line (SPEC 3.3).
+ * The text keeps the author's value; what somebody chose is handed to the
+ * build beside it.
+ *
+ * @param file      the file that declares it; with constant its identity,
+ *                  so one include read by two passes is one control
+ * @param pragma    line of the {@code #pragma}, from 1
+ * @param line      of the declaration, from 1
+ * @param constant  its name, or {@code time}
+ * @param name      the one written, or made from the constant ({@code
+ *                  GLOW_SIZE} is "Glow size"); "Speed" for time
+ * @param min       the range of a number or a speed; 0 to the last choice
+ *                  for a choice, 0 to 1 for a colour
+ * @param choices   the words of a choice, else empty
+ * @param author    the value in the text: one number, three for a colour
+ * @param statement where the declaration stands in its line, null for
+ *                  time; the line holds nothing else
+ * @param value     where its value stands in it, null for time
+ */
+public record Control(
+		ProjectPath file,
+		int pragma,
+		int line,
+		String constant,
+		String name,
+		Kind kind,
+		double min,
+		double max,
+		List<String> choices,
+		List<Double> author,
+		Span statement,
+		Span value) {
+	public enum Kind {FLOAT, INT, CHOICE, COLOUR, SPEED}
+
+	/** Characters of the line from start up to, not with, end. */
+	public record Span(int start, int end) {
+	}
+
+	/** What a control is told by: the same in every pass that reads it. */
+	public record Key(ProjectPath file, String constant) {
+	}
+
+	public static final String TIME = "time";
+	/** The most characters of a name and of a choice. */
+	public static final int MAX_NAME = 40;
+
+	public Control {
+		choices = List.copyOf(choices);
+		author = List.copyOf(author);
+	}
+
+	public Key key() {
+		return new Key(file, constant);
+	}
+
+	/** GLOW_SIZE as "Glow size": lower case, "_" a space. */
+	static String nameOf(String constant) {
+		String words = String.join(" ", constant.toLowerCase(Locale.ROOT)
+				.split("_+")).strip();
+		return words.isEmpty() ? constant
+				: Character.toUpperCase(words.charAt(0)) + words.substring(1);
+	}
+}
