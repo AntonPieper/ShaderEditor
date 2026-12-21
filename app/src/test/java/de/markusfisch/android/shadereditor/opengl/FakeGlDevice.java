@@ -25,9 +25,9 @@ import de.markusfisch.android.shadereditor.project.SourceMap;
 // call fail with failAt.
 class FakeGlDevice extends GlDevice {
 	// What one draw read and wrote. target is the texture drawn into, 0
-	// for the surface.
+	// for the surface; framebuffer is the one bound, 0 for the surface.
 	record Draw(int target, int program, Map<Integer, Integer> units,
-			Map<String, float[]> uniforms) {
+			Map<String, float[]> uniforms, int framebuffer) {
 	}
 
 	static final int EMPTY = -1;
@@ -297,7 +297,8 @@ class FakeGlDevice extends GlDevice {
 		if (written != null) {
 			uniforms.putAll(written);
 		}
-		draws.add(new Draw(target(), program, new HashMap<>(units), uniforms));
+		draws.add(new Draw(target(), program, new HashMap<>(units), uniforms,
+				framebuffer != null ? framebuffer.getId() : 0));
 		calls.add("draw " + target());
 		var drawn = programs.get(program);
 		int unit = drawn != null ? drawn.getTextureUnit("frame") : -1;
