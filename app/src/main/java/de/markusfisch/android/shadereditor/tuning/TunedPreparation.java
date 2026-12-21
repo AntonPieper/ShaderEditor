@@ -181,8 +181,7 @@ public final class TunedPreparation {
 		List<ShaderTree> trees = new ArrayList<>();
 		for (RenderPlan.Program program : plan.programs()) {
 			if (!asked.isEmpty() && reads(program, path)) {
-				trees.add(ShaderTree.read(CompiledSource.of(program.lines(),
-						program.head(), program.sourceMap()).text()));
+				trees.add(tree(program));
 			}
 		}
 		List<Integer> constants = new ArrayList<>();
@@ -193,11 +192,8 @@ public final class TunedPreparation {
 				Matcher name = NAMES.matcher(part.text());
 				if (part.start() <= offset && offset < part.end() &&
 						name.find()) {
-					for (ShaderTree tree : trees) {
-						ShaderTree.Place its = tree.placeOf(name.group(),
-								Tuning.HOST_MACROS);
-						place = its.compareTo(place) > 0 ? its : place;
-					}
+					ShaderTree.Place its = place(trees, name.group());
+					place = its.compareTo(place) > 0 ? its : place;
 				}
 			}
 			if (place == ShaderTree.Place.CONSTANT) {
@@ -207,6 +203,25 @@ public final class TunedPreparation {
 			}
 		}
 		return new Ready(preparation, constants, notCompiled);
+	}
+
+	/** The program as the engine compiles it. */
+	@NonNull
+	public static ShaderTree tree(@NonNull RenderPlan.Program program) {
+		return ShaderTree.read(CompiledSource.of(program.lines(),
+				program.head(), program.sourceMap()).text());
+	}
+
+	/** What GLSL allows where name is compiled in trees, the strictest. */
+	@NonNull
+	public static ShaderTree.Place place(@NonNull List<ShaderTree> trees,
+			@NonNull String name) {
+		ShaderTree.Place place = ShaderTree.Place.NOT_COMPILED;
+		for (ShaderTree tree : trees) {
+			ShaderTree.Place its = tree.placeOf(name, Tuning.HOST_MACROS);
+			place = its.compareTo(place) > 0 ? its : place;
+		}
+		return place;
 	}
 
 	// Null when the files of preparation have each of ours once, as the

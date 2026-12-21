@@ -399,15 +399,13 @@
 	<string name="nav_image_unreadable">%1$s cannot be shown as a picture</string>
 	<string name="nav_image_not_read">%1$s could not be read now; open it again to try once more</string>
 	<string name="nav_reading">Reading this folder…</string>
-	<string name="nav_go_to_file">Go to file</string>
 	<string name="nav_search_close">Close search</string>
-	<string name="nav_search_in">In %1$s and its folders</string>
 	<string name="nav_search_folders">Folders</string>
 	<string name="nav_searching">Still searching…</string>
 	<string name="nav_search_stopped">Stopped searching</string>
 	<string name="search_none">没有与“%1$s”匹配的内容</string>
-	<string name="nav_search_none">No name or path here contains “%1$s”</string>
-	<string name="nav_search_all">Search all of %1$s</string>
+	<string name="nav_search_none">未找到“%1$s”</string>
+	<string name="nav_search_what">在你的着色器和 Explore 中搜索：名称、文件夹，以及 rain、touch 或 sound 等词。</string>
 	<string name="nav_search_cut">Too many files: only the nearest were searched</string>
 	<plurals name="nav_search_unread">
 		<item quantity="other">%d folders could not be read</item>
@@ -838,6 +836,14 @@
 	<string name="share_missing_message">缺失或无法发送：\n\n%s</string>
 	<string name="share_anyway">仍要分享</string>
 	<string name="not_shared">未分享：%s</string>
+	<string name="full_screen">全屏</string>
+	<string name="full_screen_end">退出全屏</string>
+	<string name="full_screen_back_ends">按返回键退出全屏</string>
+	<string name="full_screen_back_shows">按返回键查看</string>
+	<string name="full_screen_failed">全屏，%1$s</string>
+	<plurals name="full_screen_errors">
+		<item quantity="other">%d 个错误</item>
+	</plurals>
 	<string name="app_icon">应用图标</string>
 	<string name="app_icon_note">有些启动器会在图标更改时将其从主屏幕移除，但应用列表中仍然有它。</string>
 	<string name="icon_vector">Vector</string>

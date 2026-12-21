@@ -15,7 +15,8 @@ import de.markusfisch.android.shadereditor.project.OpenProject;
  * many files, and its shaders, those of its folders among them. A shader
  * is told as the headings of a level tell it, by its name, so that what
  * stands inside a folder adds up to what is said of it. A folder with a
- * main.frag is one shader, wherever it lies, with its files as parts.
+ * main.frag is one shader, wherever it lies, with its files as parts; the
+ * root is none, where a main.frag is one shader of many.
  */
 public final class Contents {
 	/**
@@ -25,9 +26,13 @@ public final class Contents {
 	public record Entry(String path, boolean image, long changed) {
 		/** Its name; a shader with parts is called as its folder is. */
 		String name() {
-			String folder = parent(path);
-			String shown = isMain(path) && !folder.isEmpty() ? folder : path;
+			String shown = hasParts() ? parent(path) : path;
 			return shown.substring(shown.lastIndexOf('/') + 1);
+		}
+
+		/** Whether it is the main.frag of a folder that is one shader. */
+		boolean hasParts() {
+			return isMain(path) && !parent(path).isEmpty();
 		}
 	}
 
@@ -57,7 +62,7 @@ public final class Contents {
 			String path = item.path().toString();
 			if (item.folder()) {
 				folders.put(path, new Folder());
-			} else if (isMain(path)) {
+			} else if (isMain(path) && !parent(path).isEmpty()) {
 				projects.put(parent(path), 0L);
 			}
 		}
@@ -135,8 +140,9 @@ public final class Contents {
 				.group() == Row.Group.SHADER;
 		boolean image = !shader && file.size() <= Face.LARGEST &&
 				FileKind.hint(name, null) == FileKind.PICTURE;
-		Entry entry = new Entry(path, image, Math.max(0, isMain(path)
-				? projects.get(parent(path))
+		Long project = isMain(path) ? projects.get(parent(path)) : null;
+		Entry entry = new Entry(path, image, Math.max(0, project != null
+				? project
 				: file.modified()));
 		String at = path;
 		do {

@@ -24,6 +24,11 @@ public final class ProjectPath {
 		this.path = path;
 	}
 
+	// What a path said as text (toString), which needs no look any more.
+	public static ProjectPath of(String path) {
+		return new ProjectPath(path);
+	}
+
 	// Relative to the project root.
 	public static ProjectParseResult<ProjectPath> parse(String path) {
 		return resolve(new ArrayList<>(), path, null);

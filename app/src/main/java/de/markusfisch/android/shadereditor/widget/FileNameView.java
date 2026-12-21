@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.widget;
 
 import android.content.Context;
+import android.text.SpannableStringBuilder;
 import android.text.TextUtils;
 import android.util.AttributeSet;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -23,6 +24,8 @@ import de.markusfisch.android.shadereditor.navigation.NameCut;
 public class FileNameView extends AppCompatTextView {
 	@Nullable
 	private String name;
+	// The name as it was given, with the marks of a search.
+	private CharSequence given;
 	private boolean wholeOnLongPress;
 	// Cut at the end by the view's own ellipsis instead of in the middle.
 	private boolean cutsAtEnd;
@@ -48,6 +51,7 @@ public class FileNameView extends AppCompatTextView {
 		super.setText(name, BufferType.NORMAL);
 		// After the text, which forgets the name of text set otherwise.
 		this.name = name != null ? name.toString() : null;
+		given = name;
 		requestLayout();
 	}
 
@@ -124,7 +128,7 @@ public class FileNameView extends AppCompatTextView {
 					? NameCut.wrapped(whole, fits)
 					: NameCut.cut(whole, fits);
 			if (!TextUtils.equals(shown, getText())) {
-				super.setText(shown, BufferType.NORMAL);
+				super.setText(marked(given, shown), BufferType.NORMAL);
 				name = whole;
 			}
 			if (wholeOnLongPress) {
@@ -136,5 +140,17 @@ public class FileNameView extends AppCompatTextView {
 			}
 		}
 		super.onMeasure(widthSpec, heightSpec);
+	}
+
+	// shown with the marks of the name given, which it is whole or on two
+	// lines; a name that is cut has none.
+	private static CharSequence marked(CharSequence given, String shown) {
+		SpannableStringBuilder text = new SpannableStringBuilder(given);
+		int at = shown.indexOf('\n');
+		int end = at + given.length() - shown.length() + 1;
+		if (at > -1 && at <= end && end <= given.length()) {
+			text.replace(at, end, "\n");
+		}
+		return TextUtils.equals(text, shown) ? text : shown;
 	}
 }

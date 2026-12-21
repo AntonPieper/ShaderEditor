@@ -39,7 +39,8 @@ public class ScreenSeamTest {
 			"de/markusfisch/android/shadereditor/activity/MainActivity";
 	// What belongs to no world, and the interface.
 	private static final Set<String> NO_WORLD = Set.of(
-			"ExtraKeysManager", "MainMenuManager", "NavigationManager",
+			"ExtraKeysManager", "FullScreen", "MainMenuManager",
+			"NavigationManager",
 			"OpenItem", "ShaderScreen", "ShaderViewManager", "UIManager");
 	// Made in the one place that chooses the world, and only made.
 	private static final Set<String> SCREENS = Set.of(
