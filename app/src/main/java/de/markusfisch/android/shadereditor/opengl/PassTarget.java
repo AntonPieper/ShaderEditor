@@ -13,8 +13,11 @@ import de.markusfisch.android.shadereditor.project.RenderPlan;
 import de.markusfisch.android.shadereditor.project.RenderPlan.Sampling;
 
 // What a pass draws into: one texture, or two when its previous frame is
-// read, which change roles at swap(). When an input reads it with a
-// mipmap filter, its textures have mipmaps, made again after every draw.
+// read, which change roles at swap(). A pass that runs several times in a
+// frame and reads its own last run has a third: the runs take turns in
+// two, and the previous frame stays what it was, for the passes that read
+// it and to draw the frame again. When an input reads it with a mipmap
+// filter, its textures have mipmaps, made again after every draw.
 final class PassTarget {
 	@NonNull
 	private final GlDevice device;
@@ -28,6 +31,11 @@ final class PassTarget {
 	private final HostDirective.Format format;
 	private boolean mipmaps;
 	private int current;
+	// Of completed(), and of what holds the run before in a frame of
+	// several runs; the same as current without a second texture, and
+	// spare is -1 without a third.
+	private int previous;
+	private int spare = -1;
 	// The builds that draw into it: the one it was made for, and the
 	// build that goes on from that one, until either is released.
 	private int owners = 1;
@@ -42,6 +50,8 @@ final class PassTarget {
 		this.format = format;
 		textures = new GlTexture2D[count];
 		framebuffers = new GlFramebuffer[count];
+		previous = count > 1 ? 1 : 0;
+		spare = count > 2 ? 2 : -1;
 	}
 
 	// Returns null and adds why when it cannot be drawn into. Where the
@@ -51,12 +61,12 @@ final class PassTarget {
 			@NonNull GlDevice device,
 			@NonNull RenderPlan.Target target,
 			@NonNull RenderPlan.Size size,
-			boolean history,
+			int count,
 			boolean mipmaps,
 			@NonNull TargetFormats formats,
 			@NonNull List<ProjectDiagnostic> errors) {
 		var format = target.format();
-		var pass = new PassTarget(device, size, format, history ? 2 : 1);
+		var pass = new PassTarget(device, size, format, count);
 		pass.mipmaps = mipmaps;
 		for (int i = 0; i < pass.textures.length; ++i) {
 			var texture = pass.textures[i] = device.createTexture2D();
@@ -115,9 +125,9 @@ final class PassTarget {
 	}
 
 	boolean fits(@NonNull RenderPlan.Target target,
-			@NonNull RenderPlan.Size size, boolean history, boolean mipmaps) {
+			@NonNull RenderPlan.Size size, int count, boolean mipmaps) {
 		return this.size.equals(size) && format == target.format() &&
-				(textures.length == 2) == history && this.mipmaps == mipmaps;
+				textures.length == count && this.mipmaps == mipmaps;
 	}
 
 	// One more build draws into it, as the one that has it did, and
@@ -126,6 +136,23 @@ final class PassTarget {
 	PassTarget share() {
 		++owners;
 		return this;
+	}
+
+	// Every texture of from, which has as many, stretched into its own:
+	// the pass goes on from them at this size.
+	void goOnFrom(@NonNull PassTarget from,
+			@NonNull ShaderRenderPipeline pipeline,
+			@NonNull Sampling sampling) {
+		for (int i = 0; i < textures.length; ++i) {
+			device.applySampling(from.textures[i], sampling);
+			pipeline.stretch(from.textures[i], framebuffers[i]);
+			if (mipmaps) {
+				device.generateMipmap(textures[i]);
+			}
+		}
+		current = from.current;
+		previous = from.previous;
+		spare = from.spare;
 	}
 
 	// What the pass draws into, and until swap() the frame it drew.
@@ -137,13 +164,30 @@ final class PassTarget {
 	// The frame completed last: before swap() the previous one.
 	@NonNull
 	GlTexture2D completed() {
-		return textures[textures.length - 1 - current];
+		return textures[previous];
 	}
 
 	// What holds the previous frame until swap().
 	@NonNull
 	GlFramebuffer history() {
-		return framebuffers[framebuffers.length - 1 - current];
+		return framebuffers[previous];
+	}
+
+	// Before each run of a frame but the first: the run drawn last stays
+	// to be read, lastRun(), and the next draws into the texture the run
+	// before it drew into.
+	void nextRun() {
+		if (spare >= 0) {
+			int run = current;
+			current = spare;
+			spare = run;
+		}
+	}
+
+	// What the run before drew, after nextRun().
+	@NonNull
+	GlTexture2D lastRun() {
+		return textures[spare];
 	}
 
 	void clearHistory() {
@@ -169,7 +213,9 @@ final class PassTarget {
 	}
 
 	void swap() {
-		current = textures.length - 1 - current;
+		int drawn = current;
+		current = previous;
+		previous = drawn;
 	}
 
 	void release() {

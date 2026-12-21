@@ -112,7 +112,14 @@ public final class ProjectFile implements OpenItem {
 	@NonNull
 	private final Listener listener;
 	private final boolean single;
-	private final boolean library;
+	/** Whether the folder is the library; known late after a restart. */
+	public interface Library {
+		boolean is();
+	}
+
+	// Asked when the line is made: a screen made again shows its file
+	// before the library is known.
+	private final Library library;
 	private float quality = 1f;
 	private boolean toldReadOnly;
 	private boolean drawing;
@@ -120,8 +127,8 @@ public final class ProjectFile implements OpenItem {
 	// single: the project is a single file rather than a folder; library:
 	// it is the library.
 	public ProjectFile(@NonNull Context context, @NonNull OpenProject project,
-			@NonNull ProjectPath path, boolean single, boolean library,
-			@NonNull Listener listener) {
+			@NonNull ProjectPath path, boolean single,
+			@NonNull Library library, @NonNull Listener listener) {
 		this.library = library;
 		this.context = context;
 		this.project = project;
@@ -166,7 +173,8 @@ public final class ProjectFile implements OpenItem {
 			return context.getString(R.string.nav_example);
 		}
 		return FileLine.of(folder, path.toString(),
-				running != null ? running.toString() : null, library);
+				running != null ? running.toString() : null,
+				library.is());
 	}
 
 	// As the engine reports it.

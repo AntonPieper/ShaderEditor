@@ -25,7 +25,9 @@ public final class Tuning {
 		FLOAT,
 		INT,
 		// A literal with a u suffix; only in GLSL ES 3.00.
-		UINT;
+		UINT,
+		// A colour of a control: a vec3 of its own name (SPEC 3.3).
+		VEC3;
 
 		@NonNull
 		String glsl() {
@@ -58,6 +60,7 @@ public final class Tuning {
 	@NonNull
 	final Type type;
 	private volatile double value;
+	private volatile float[] parts = new float[3];
 
 	/**
 	 * name is unused by the text; value is the number's own, so the first
@@ -69,6 +72,24 @@ public final class Tuning {
 		this.name = name;
 		this.type = type;
 		this.value = value;
+	}
+
+	/** A VEC3 uniform, the colour of a control. */
+	@NonNull
+	public static Tuning colour(@NonNull String name, double r, double g,
+			double b) {
+		var tuning = new Tuning(name, Type.VEC3, 0);
+		tuning.setColour(r, g, b);
+		return tuning;
+	}
+
+	/** Any thread. As {@link #set} for a VEC3. */
+	public void setColour(double r, double g, double b) {
+		parts = new float[]{(float) r, (float) g, (float) b};
+	}
+
+	float[] colour() {
+		return parts;
 	}
 
 	@NonNull

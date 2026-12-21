@@ -381,6 +381,6 @@ public class UniformWarningsTest {
 		var findings = UniformWarnings.find(List.of(uniform), TABLE, Set.of());
 		assertEquals(1, findings.size());
 		return UniformWarnings.message(findings.get(0), TABLE,
-				ADD_TEXTURE);
+				ADD_TEXTURE.replace("%s", uniform.name()));
 	}
 }
