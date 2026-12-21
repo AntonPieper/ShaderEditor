@@ -24,6 +24,7 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
 
 import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
@@ -38,7 +39,8 @@ import de.markusfisch.android.shadereditor.widget.FittingLinearLayout;
 import de.markusfisch.android.shadereditor.widget.PassesSheet;
 import de.markusfisch.android.shadereditor.widget.TouchThruDrawerLayout;
 
-public class UIManager implements PassesSheet.Line {
+public class UIManager implements PassesSheet.Line,
+		MainMenuManager.Away {
 	private static final int STEP_ARROW_DP = 16;
 	private static final int STEP_ARROW_GAP_DP = 2;
 
@@ -84,6 +86,19 @@ public class UIManager implements PassesSheet.Line {
 	private final View quality;
 	private final int titleMin;
 	private boolean frameRateFits = true;
+	// What stands in the chip's place: the chip, a pass's chip or none.
+	// Without room for the name it gives way first, then Run, to the menu;
+	// a pass's chip last.
+	private final List<View> slots = new ArrayList<>();
+	@Nullable
+	private View slot;
+	private boolean slotAway;
+	private boolean runWanted;
+	private boolean runAway;
+	private boolean nameShort;
+	// The pass shown full size, as its chip names it.
+	@NonNull
+	private String shownPass = "";
 	// How many passes the chip names, 0 when it names none.
 	private int passesNamed;
 	private final TouchThruDrawerLayout drawerLayout;
@@ -136,10 +151,13 @@ public class UIManager implements PassesSheet.Line {
 		unsavedDot.setTintList(titleView.getTextColors());
 		titleColumn = (View) titleView.getParent();
 		quality = toolbar.findViewById(R.id.quality);
+		slots.add(quality);
+		slot = quality;
 		titleMin = activity.getResources().getDimensionPixelSize(
 				R.dimen.toolbar_title_min);
 		toolbar.addOnLayoutChangeListener((v, left, top, right, bottom,
 				oldLeft, oldTop, oldRight, oldBottom) -> {
+			fitName();
 			fitFrameRate();
 			// The arrow's room is known once the controls are placed.
 			toolbar.post(showSubtitle);
@@ -314,10 +332,8 @@ public class UIManager implements PassesSheet.Line {
 			toggleCodeVisibility();
 		}
 		showEye();
-		toolbar.findViewById(R.id.run_code).setVisibility(
-				!ShaderEditorApp.preferences.doesRunOnChange()
-						? View.VISIBLE
-						: View.GONE);
+		runWanted = !ShaderEditorApp.preferences.doesRunOnChange();
+		showYielding();
 		extraKeysManager.updateVisibility();
 		editorFragment.setShowLineNumbers(
 				ShaderEditorApp.preferences.showLineNumbers());
@@ -597,12 +613,144 @@ public class UIManager implements PassesSheet.Line {
 		secondLine.setRateFirst(passShown);
 		passesNamed = !passShown && passes > 1 ? passes : 0;
 		// Beside a pass's chip the title gives way last, at its end.
-		titleView.setCutsAtEnd(passShown);
+		titleView.setCutsAtEnd(passShown || nameShort);
 		secondLine.setPaused(paused
 				? activity.getString(R.string.passes_paused)
 				: null);
 		showFrameRate();
 		showSubtitle();
+	}
+
+	@Override
+	public void setChipSlot(@Nullable View chip, @NonNull View... chips) {
+		for (View each : chips) {
+			if (!slots.contains(each)) {
+				slots.add(each);
+			}
+		}
+		slot = chip;
+		showYielding();
+	}
+
+	@Nullable
+	@Override
+	public CharSequence awayChip() {
+		return slot == null || !slotAway
+				? null
+				: slot == quality
+				? shaderViewManager.chipLabel()
+				: slot.getContentDescription();
+	}
+
+	@Override
+	public boolean isRunAway() {
+		return runWanted && runAway;
+	}
+
+	@Override
+	public void tapAway(boolean run) {
+		Objects.requireNonNull(run ? toolbar.findViewById(R.id.run_code)
+				: slot).performClick();
+	}
+
+	private void showYielding() {
+		for (View chip : slots) {
+			chip.setVisibility(chip == slot && !slotAway
+					? View.VISIBLE
+					: View.GONE);
+		}
+		toolbar.findViewById(R.id.run_code).setVisibility(
+				runWanted && !runAway ? View.VISIBLE : View.GONE);
+	}
+
+	// From the room measured: the controls the menu can stand for give
+	// way, the chip first, until the name shows its start, and come back
+	// as soon as there is the room.
+	private void fitName() {
+		View run = toolbar.findViewById(R.id.run_code);
+		int end = toolbar.getWidth() - toolbar.getPaddingRight() -
+				toolbar.getCurrentContentInsetRight();
+		for (int id : new int[]{R.id.show_errors, R.id.toggle_code,
+				R.id.menu_btn}) {
+			View control = toolbar.findViewById(id);
+			if (control.getVisibility() == View.VISIBLE) {
+				end -= widthOf(control);
+			}
+		}
+		int room = end - titleColumn.getLeft();
+		int need = titleLeast();
+		int chip = slot == null ? 0 : widthOf(slot);
+		int runs = runWanted ? widthOf(run) : 0;
+		boolean chipGoes = false;
+		boolean runGoes;
+		if (passShown && slot instanceof TextView pass) {
+			// A pass's chip stays, the way back to the output: Run gives
+			// way to it with its whole name, which then gives way in it.
+			var paint = pass.getPaint();
+			chip += (int) (Math.min(paint.measureText(shownPass), 120 *
+					toolbar.getResources().getDisplayMetrics().density) -
+					paint.measureText(pass.getText().toString()));
+			runGoes = ToolbarSpace.away(room - chip, need, runs) > 0;
+		} else {
+			int away = ToolbarSpace.away(room, need, chip, runs);
+			chipGoes = away > 0;
+			runGoes = away > 1;
+		}
+		// Where the middle cut would lose the start, cut at the end.
+		boolean shortNow = room - (chipGoes ? 0 : chip) -
+				(runGoes ? 0 : runs) < nameRoom(passShown);
+		if (chipGoes != slotAway || runGoes != runAway ||
+				shortNow != nameShort) {
+			slotAway = chipGoes;
+			runAway = runGoes;
+			nameShort = shortNow;
+			toolbar.post(() -> {
+				titleView.setCutsAtEnd(passShown || nameShort);
+				showYielding();
+				// Back, the chip is short until the rate has the room.
+				frameRateFits &= !slotAway;
+				secondLine.setChipAway(slotAway);
+				showFrameRate();
+				showSubtitle();
+			});
+		}
+	}
+
+	// The width a control takes with its margins, also while it is gone:
+	// measured then as the toolbar measures it.
+	private int widthOf(@NonNull View control) {
+		if (control.getVisibility() != View.VISIBLE) {
+			control.measure(View.MeasureSpec.makeMeasureSpec(
+							toolbar.getWidth(), View.MeasureSpec.AT_MOST),
+					View.MeasureSpec.makeMeasureSpec(toolbar.getHeight(),
+							View.MeasureSpec.AT_MOST));
+		}
+		var params = (ViewGroup.MarginLayoutParams) control.getLayoutParams();
+		return control.getMeasuredWidth() + params.getMarginStart() +
+				params.getMarginEnd();
+	}
+
+	@Override
+	public int titleLeast() {
+		return nameRoom(true);
+	}
+
+	@Override
+	public void setShown(@NonNull String pass, boolean bare) {
+		shownPass = pass;
+		secondLine.setShownBare(bare ? pass : null);
+		showSubtitle();
+	}
+
+	// The title's room for its start, cut at its end or in the middle.
+	// Cut at its end, the unsaved mark may take a letter, not a control;
+	// in the middle it is always counted, so that the start stays.
+	private int nameRoom(boolean atEnd) {
+		var paint = titleView.getPaint();
+		return ToolbarSpace.nameRoom(title.toString(), atEnd,
+				text -> (int) Math.ceil(paint.measureText(text))) +
+				(atEnd ? 0 : titleView.getCompoundDrawablePadding() +
+						unsavedDot.getIntrinsicWidth());
 	}
 
 	// The frame rate stands in the quality chip only while the title
@@ -625,7 +773,7 @@ public class UIManager implements PassesSheet.Line {
 	// the chip, or "4 passes" in it, only while the title keeps its room.
 	private void fitFrameRate() {
 		CharSequence frameRate = secondLine.besideQuality();
-		if (passesNamed == 0 && frameRate == null) {
+		if (slotAway || passesNamed == 0 && frameRate == null) {
 			return;
 		}
 		int chipWithRate = passesNamed > 0
@@ -640,7 +788,7 @@ public class UIManager implements PassesSheet.Line {
 				unsavedDot.getIntrinsicWidth();
 		boolean fits = ToolbarSpace.frameRateFits(
 				quality.getRight() - titleColumn.getLeft(), chipWithRate,
-				titleNeeds, titleMin);
+				titleNeeds, Math.max(titleMin, titleLeast()));
 		if (fits != frameRateFits) {
 			frameRateFits = fits;
 			toolbar.post(() -> {

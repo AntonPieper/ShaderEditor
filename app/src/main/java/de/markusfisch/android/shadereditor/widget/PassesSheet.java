@@ -146,6 +146,21 @@ public final class PassesSheet {
 		 * nothing can run), and whether the picture is paused.
 		 */
 		void setPicture(boolean passShown, int passes, boolean paused);
+
+		/**
+		 * Take which of chips stands in the chip's place, or null for
+		 * none; the others are not shown.
+		 */
+		void setChipSlot(@Nullable View chip, @NonNull View... chips);
+
+		/** The least room of the title, cut at its end. */
+		int titleLeast();
+
+		/**
+		 * Take the pass shown, and with bare that its chip has no room
+		 * for its name.
+		 */
+		void setShown(@NonNull String pass, boolean bare);
 	}
 
 	/** Where the sheet goes to the code and to what is kept of it. */
@@ -460,6 +475,12 @@ public final class PassesSheet {
 	private boolean allAlso;
 	@NonNull
 	private State state = State.CLOSED;
+	// The pass's name as its chip shows it, "" for its ✕ alone.
+	@NonNull
+	private String shownCut = "";
+	// The shown chip's paddings with a name: text start, text end, ✕
+	// start, chip end, ✕ end, chip start.
+	private final float[] textPadding;
 	private final View qualityChip;
 	private final Chip shownChip;
 	private final FileNameView title;
@@ -686,7 +707,20 @@ public final class PassesSheet {
 		nameRoom = 120 * activity.getResources().getDisplayMetrics().density;
 		toolbar.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) ->
 				fitShownChip());
-		shownChip.setOnClickListener(v -> toggle());
+		textPadding = new float[]{shownChip.getTextStartPadding(),
+				shownChip.getTextEndPadding(),
+				shownChip.getCloseIconStartPadding(),
+				shownChip.getChipEndPadding(),
+				shownChip.getCloseIconEndPadding(),
+				shownChip.getChipStartPadding()};
+		// The ✕ alone is all ✕: its whole 48 dp show the output again.
+		shownChip.setOnClickListener(v -> {
+			if (shownCut.isEmpty()) {
+				show(null);
+			} else {
+				toggle();
+			}
+		});
 		shownChip.setOnCloseIconClickListener(v -> show(null));
 		shownChip.setCloseIconContentDescription(activity.getText(
 				R.string.passes_show_output));
@@ -1205,13 +1239,13 @@ public final class PassesSheet {
 					(ViewGroup) shownChip.getParent(),
 					new Fade().setDuration(150));
 		}
-		qualityChip.setVisibility(state.available && state.shown == null
-				? View.VISIBLE
-				: View.GONE);
-		shownChip.setVisibility(state.available && state.shown != null
-				? View.VISIBLE
-				: View.GONE);
-		if (state.shown != null) {
+		ui.setChipSlot(!state.available
+				? null
+				: state.shown == null ? qualityChip : shownChip,
+				qualityChip, shownChip);
+		if (state.shown == null) {
+			ui.setShown("", false);
+		} else {
 			renderShownChip();
 		}
 		int named = named(state);
@@ -2012,10 +2046,24 @@ public final class PassesSheet {
 		String name = state.shown.getFileName();
 		var paint = shownChip.getPaint();
 		float most = nameRoom;
-		String cut = NameCut.cut(name, t -> paint.measureText(t) <= most);
-		shownChip.setText(state.fit != null
+		// Without room for the name the chip is its ✕, and the bar's
+		// second line names the pass.
+		String cut = most <= 0
+				? ""
+				: NameCut.cut(name, t -> paint.measureText(t) <= most);
+		shownChip.setText(most > 0 && state.fit != null
 				? activity.getString(R.string.passes_name_fit, cut)
 				: cut);
+		shownCut = cut;
+		// The ✕ alone stands in the middle of a compact chip.
+		boolean bare = most <= 0;
+		shownChip.setTextStartPadding(bare ? 0 : textPadding[0]);
+		shownChip.setTextEndPadding(bare ? 0 : textPadding[1]);
+		shownChip.setCloseIconStartPadding(bare ? 0 : textPadding[2]);
+		shownChip.setChipStartPadding(bare
+				? textPadding[3] + textPadding[4]
+				: textPadding[5]);
+		ui.setShown(name, most <= 0);
 		shownChip.setContentDescription(activity.getString(
 				R.string.passes_showing, name));
 		shownChip.setChipIconResource(R.drawable.ic_pause);
@@ -2035,8 +2083,12 @@ public final class PassesSheet {
 		var paint = shownChip.getPaint();
 		String name = state.shown.getFileName();
 		// Everything of the chip but the name: padding, marks, ✕.
-		float chrome = shownChip.getWidth() - paint.measureText(
-				NameCut.cut(name, t -> paint.measureText(t) <= nameRoom));
+		float chrome = shownChip.getWidth() - paint.measureText(shownCut);
+		if (shownCut.isEmpty()) {
+			// As it is with a name, so that the ✕ alone does not flip back.
+			chrome += textPadding[0] + textPadding[1] + textPadding[2] +
+					textPadding[5] - textPadding[3] - textPadding[4];
+		}
 		String whole = title.getName();
 		float titleNeeds = whole == null ? 0 : title.getPaint()
 				.measureText(whole) + title.getCompoundPaddingLeft() +
@@ -2052,7 +2104,12 @@ public final class PassesSheet {
 		String least = ending > 3
 				? name.substring(0, 3) + NameCut.ELLIPSIS + name.substring(ending)
 				: name;
-		room = Math.max(paint.measureText(least),
+		// Only the title's start kept, not even the least of the name fits:
+		// the chip is its ✕ alone.
+		boolean bare = shownChip.getRight() - column.getLeft() -
+				Math.max(ui.titleLeast(), rateNeeds) - chrome - 4 * dp <
+				paint.measureText(least);
+		room = bare ? 0 : Math.max(paint.measureText(least),
 				Math.min(120 * dp, room));
 		if (Math.abs(room - nameRoom) > 1) {
 			nameRoom = room;

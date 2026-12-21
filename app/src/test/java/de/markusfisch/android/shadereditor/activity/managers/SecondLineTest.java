@@ -149,4 +149,27 @@ public class SecondLineTest {
 		line.setOwn("Water");
 		assertEquals("Water", inExplore(line, 1));
 	}
+
+	@Test
+	public void aChipWithoutRoomForItsNameLeavesItToTheLine() {
+		SecondLine line = new SecondLine();
+		line.setOwn("Bloom");
+		line.setRateFirst(true);
+		line.setShownBare("blur.frag");
+		assertEquals("\u25b6 blur.frag", line.shown(0, ANY));
+		line.setFrameRate("58 fps");
+		assertEquals("58 fps \u00b7 \u25b6 blur.frag", line.shown(0, ANY));
+		line.setShownBare(null);
+		assertEquals("58 fps \u00b7 Bloom", line.shown(0, ANY));
+	}
+
+	@Test
+	public void theChipAwayPutsTheFrameRateFirstInTheLine() {
+		SecondLine line = new SecondLine();
+		line.setFrameRate("60 fps");
+		line.setOwn("Walk");
+		line.setChipAway(true);
+		assertEquals("60 fps \u00b7 Walk", line.shown(0, ANY));
+		assertNull(line.besideQuality());
+	}
 }
