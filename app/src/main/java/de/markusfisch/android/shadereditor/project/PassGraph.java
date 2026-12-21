@@ -65,6 +65,13 @@ final class PassGraph {
 	/** Passes with an initial source, in the order of reset. */
 	final List<Node> reset = new ArrayList<>();
 	final List<ProjectDiagnostic> diagnostics = new ArrayList<>();
+	/**
+	 * What the author lets others turn, in the order of the text: the
+	 * running shader, then its inputs in their order, then what starts
+	 * them. A control is its file and constant, however many passes
+	 * read it.
+	 */
+	final List<Control> controls = new ArrayList<>();
 	/** The running shader's pass, or null when the pass limit is 0. */
 	final Node entry;
 
@@ -101,8 +108,37 @@ final class PassGraph {
 					: "defines no " + graph.entry.language.entryPoint() +
 					", so it cannot run");
 		}
+		graph.collectControls(graph.entry, new HashSet<>());
 		graph.validate();
 		return graph;
+	}
+
+	private void collectControls(Node node, Set<Node> seen) {
+		if (node == null || !seen.add(node)) {
+			return;
+		}
+		for (Control control : node.source != null
+				? node.source.controls() : List.<Control>of()) {
+			Control speed = null;
+			boolean known = false;
+			for (Control other : controls) {
+				known |= other.key().equals(control.key());
+				speed = other.kind() == Control.Kind.SPEED ? other : speed;
+			}
+			if (known) {
+				continue;
+			} else if (speed != null && control.kind() == Control.Kind.SPEED) {
+				error(control.file(), control.line(), "time is a control " +
+						"already, in " + speed.file() + ":" + speed.line() +
+						"; the speed is set once in a shader");
+				continue;
+			}
+			controls.add(control);
+		}
+		for (Edge edge : node.inputs) {
+			collectControls(edge.producer, seen);
+		}
+		collectControls(node.initialPass, seen);
 	}
 
 	// A problem of the file that runs is located at it, so it does not
@@ -264,6 +300,7 @@ final class PassGraph {
 			}
 		}
 		markPerFrame();
+		checkRuns();
 		List<Node> order = order(current, "Current-frame cycle",
 				"read one of them with frame=previous", true);
 		List<Node> resetOrder = order(initial, "Initial source cycle",
@@ -286,6 +323,28 @@ final class PassGraph {
 				HostDirective.Target target = node.source.target();
 				diagnostics.add(Preparation.initialWithoutEffect(node.file,
 						target.file(), target.line()));
+			}
+		}
+	}
+
+	// A build runs its passes at most MAX_RUNS times a frame, those with
+	// fps= counted as if they were due; the pass that passes it is told.
+	private void checkRuns() {
+		int runs = 0;
+		for (Node node : nodes) {
+			if (!node.perFrame || node.source == null) {
+				continue;
+			}
+			HostDirective.Target target = node.source.target();
+			runs += target != null && target.steps() != null
+					? target.steps() : 1;
+			if (runs > HostDirective.MAX_RUNS) {
+				error(target != null ? target.file() : node.file,
+						target != null ? target.line() : 0,
+						"The passes of this build would run more than " +
+								HostDirective.MAX_RUNS + " times a frame; " +
+								"lower steps= here or in another pass");
+				return;
 			}
 		}
 	}

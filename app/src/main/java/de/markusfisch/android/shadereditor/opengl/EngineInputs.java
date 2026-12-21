@@ -1,26 +1,10 @@
 package de.markusfisch.android.shadereditor.opengl;
 
-import android.view.MotionEvent;
-
 import androidx.annotation.NonNull;
 
 // Clock, pointers, wallpaper offset and surface size. Other threads post
 // values; the GL thread captures them into FrameInputs once per frame.
 final class EngineInputs {
-	record Touch(int action, @NonNull float[] pointers, int count) {
-		@NonNull
-		static Touch of(@NonNull MotionEvent e) {
-			int count = Math.min(e.getPointerCount(), FrameInputs.MAX_POINTERS);
-			float[] pointers = new float[count * 3];
-			for (int i = 0, p = 0; i < count; ++i) {
-				pointers[p++] = e.getX(i);
-				pointers[p++] = e.getY(i);
-				pointers[p++] = e.getTouchMajor(i);
-			}
-			return new Touch(e.getActionMasked(), pointers, count);
-		}
-	}
-
 	// What a frame without one before it is said to have taken: the
 	// first after a restart or a pause.
 	static final float FIRST_TIME_DELTA = 1f / 60f;
@@ -59,7 +43,13 @@ final class EngineInputs {
 	// GL thread only.
 	private int surfaceWidth;
 	private int surfaceHeight;
-	private long startTime;
+	// The clock: time is base at baseNow and goes on at rate. The rate
+	// wanted is taken by the frame after it was asked for, from where
+	// time is then, so that time never jumps.
+	private float base;
+	private long baseNow;
+	private float rate = 1f;
+	private float wanted = 1f;
 	private int frame;
 	private float startRandom;
 	// When the frame before was captured; none after a restart or a
@@ -78,7 +68,10 @@ final class EngineInputs {
 	// and whether the clock started again since: see Playback.
 	private float lastTime;
 	private int lastFrame;
+	// What it took on the clock of the wall, never longer than longestDelta,
+	// and the speed it went at.
 	private float lastDelta = FIRST_TIME_DELTA;
+	private float lastSpeed = 1f;
 	private float lastRuntime;
 	private boolean paused;
 	private boolean restarted;
@@ -109,10 +102,6 @@ final class EngineInputs {
 		counting = false;
 	}
 
-	void post(@NonNull MotionEvent e) {
-		post(Touch.of(e));
-	}
-
 	void post(@NonNull Touch touch) {
 		synchronized (lock) {
 			float[] p = touch.pointers();
@@ -122,14 +111,14 @@ final class EngineInputs {
 				touched = true;
 			}
 			switch (touch.action()) {
-				case MotionEvent.ACTION_DOWN:
+				case Touch.DOWN:
 					touchStartX = touchX;
 					touchStartY = touchY;
 					started = touched;
 					began = touched;
 					break;
-				case MotionEvent.ACTION_UP:
-				case MotionEvent.ACTION_CANCEL:
+				case Touch.UP:
+				case Touch.CANCEL:
 					pointerCount = 0;
 					return;
 				default:
@@ -170,7 +159,9 @@ final class EngineInputs {
 	// next frame is frame 0, drawn as Playback.Draw.FIRST while paused.
 	void restart(float quality, long now) {
 		runtimeClock.pause();
-		startTime = now;
+		base = 0;
+		baseNow = now;
+		rate = wanted;
 		startRandom = (float) Math.random();
 		frame = 0;
 		restarted = true;
@@ -195,10 +186,37 @@ final class EngineInputs {
 				: LONGEST_TIME_DELTA;
 	}
 
+	// GL thread, at the start of a frame. How fast time, timeDelta and
+	// what they make go from the frame this is told in: 1 is the clock
+	// of the wall, 0 stands (SPEC 3.3, ENGINE 2.7).
+	void setSpeed(float speed) {
+		wanted = speed;
+	}
+
 	// GL thread. Whether frames come only when something changed. No pass
 	// reads how long they took, but one with fps= counts all of it.
 	void setRests(boolean rests) {
 		this.rests = rests;
+	}
+
+	// GL thread, before a resize() over which the picture goes on: the
+	// touches stay where they are in it.
+	void stretchTouches(int width, int height) {
+		if (surfaceWidth < 1 || surfaceHeight < 1) {
+			return;
+		}
+		float x = width / (float) surfaceWidth;
+		float y = height / (float) surfaceHeight;
+		synchronized (lock) {
+			touchX *= x;
+			touchY *= y;
+			touchStartX *= x;
+			touchStartY *= y;
+			for (int i = 0, end = pointerCount * 3; i < end; i += 3) {
+				pointers[i] *= x;
+				pointers[i + 1] *= y;
+			}
+		}
 	}
 
 	// Guarded by lock.
@@ -257,9 +275,10 @@ final class EngineInputs {
 			counting = false;
 			return;
 		}
-		long delta = (long) (lastDelta * NS_PER_SECOND);
-		startTime = now - (long) (lastTime * NS_PER_SECOND) - delta;
-		lastCapture = now - delta;
+		rate = wanted;
+		base = lastTime + lastDelta * rate;
+		baseNow = now;
+		lastCapture = now - (long) (lastDelta * NS_PER_SECOND);
 		hasLastCapture = true;
 		// The rate is counted from the first frame on, not over the time
 		// it stood.
@@ -294,18 +313,21 @@ final class EngineInputs {
 	FrameInputs capture(@NonNull Playback.Draw draw, long now,
 			float fTimeMax) {
 		var in = frameInputs;
+		if (draw != Playback.Draw.FRAME) {
+			rate = wanted;
+		}
+		float used = rate;
 		switch (draw) {
 			case FIRST -> {
 				in.time = 0;
 				in.frame = frame++;
-				in.timeDelta = FIRST_TIME_DELTA;
+				lastDelta = FIRST_TIME_DELTA;
 				in.frameRate = frameRate;
 				in.runtime = seconds(runtimeClock.elapsed());
 			}
 			case STEP -> {
-				in.time = lastTime + lastDelta;
+				in.time = lastTime + lastDelta * used;
 				in.frame = frame++;
-				in.timeDelta = lastDelta;
 				in.frameRate = frameRate;
 				in.runtime = seconds(runtimeClock.add(
 						(long) (lastDelta * NS_PER_SECOND)));
@@ -313,20 +335,28 @@ final class EngineInputs {
 			case AGAIN -> {
 				in.time = lastTime;
 				in.frame = lastFrame;
-				in.timeDelta = lastDelta;
+				used = lastSpeed;
 				in.frameRate = frameRate;
 				in.runtime = lastRuntime;
 			}
 			default -> {
-				in.time = (now - startTime) / NS_PER_SECOND;
+				in.time = base + used * (now - baseNow) / NS_PER_SECOND;
 				in.runtime = seconds(runtimeClock.advance(now));
 				in.frame = frame++;
-				in.timeDelta = hasLastCapture
-						? Math.min((now - lastCapture) / NS_PER_SECOND,
-						rests ? Float.MAX_VALUE : longestDelta)
+				float wall = hasLastCapture
+						? (now - lastCapture) / NS_PER_SECOND
 						: FIRST_TIME_DELTA;
+				lastDelta = hasLastCapture ? Math.min(wall, longestDelta)
+						: FIRST_TIME_DELTA;
+				// A picture that rests is told how long it did.
+				in.timeDelta = hasLastCapture && rests ? wall : lastDelta;
 				lastCapture = now;
 				hasLastCapture = true;
+				if (wanted != rate) {
+					base = in.time;
+					baseNow = now;
+					rate = wanted;
+				}
 				if (rests) {
 					counting = false;
 					in.frameRate = frameRate;
@@ -335,11 +365,14 @@ final class EngineInputs {
 				}
 			}
 		}
+		if (draw != Playback.Draw.FRAME) {
+			in.timeDelta = lastDelta;
+		}
+		in.speed = used;
 		restarted = false;
 		lastTime = in.time;
 		lastFrame = in.frame;
-		// A Step is never longer.
-		lastDelta = Math.min(in.timeDelta, longestDelta);
+		lastSpeed = used;
 		lastRuntime = in.runtime;
 		return fill(in, fTimeMax);
 	}

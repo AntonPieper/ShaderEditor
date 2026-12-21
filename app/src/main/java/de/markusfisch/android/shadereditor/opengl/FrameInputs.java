@@ -8,7 +8,10 @@ final class FrameInputs {
 	final float[] pointers = new float[MAX_POINTERS * 3];
 	float time;
 	float runtime;
+	// On the clock of the wall; the timeDelta of a shader is that much
+	// of it at the speed of the clock, which time has been counted with.
 	float timeDelta;
+	float speed = 1f;
 	float frameRate;
 	int frame;
 	float fTimeMax;
@@ -37,6 +40,7 @@ final class FrameInputs {
 		time = project.time;
 		runtime = project.runtime;
 		timeDelta = project.timeDelta;
+		speed = project.speed;
 		frameRate = project.frameRate;
 		frame = project.frame;
 		fTimeMax = project.fTimeMax;
