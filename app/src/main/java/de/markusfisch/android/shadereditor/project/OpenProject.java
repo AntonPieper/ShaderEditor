@@ -3077,10 +3077,8 @@ public final class OpenProject {
 			if (bytes.length > limit) {
 				return new Failed(TOO_LARGE);
 			}
-			String revision = ProjectFiles.revision(bytes);
-			return revision != null
-					? new Content(bytes, "editor:" + revision)
-					: new Failed("SHA-256 is not available");
+			return new Content(bytes,
+					"editor:" + ProjectFiles.revision(bytes));
 		}
 
 		@Override

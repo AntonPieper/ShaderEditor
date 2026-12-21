@@ -1234,7 +1234,7 @@ final class Journal {
 	}
 
 	// A block is its length, its bytes and their CRC-32.
-	private static void writeBlock(DataOutputStream out, byte[] bytes)
+	static void writeBlock(DataOutputStream out, byte[] bytes)
 			throws IOException {
 		out.writeInt(bytes.length);
 		out.write(bytes);
@@ -1243,7 +1243,7 @@ final class Journal {
 
 	// Null at the end, at a torn block, one of more than max bytes or one
 	// whose checksum does not match.
-	private static byte[] readBlock(DataInputStream in, long max)
+	static byte[] readBlock(DataInputStream in, long max)
 			throws IOException {
 		try {
 			int length = in.readInt();
@@ -1328,12 +1328,9 @@ final class Journal {
 		return digest(path) + SUFFIX;
 	}
 
-	private static String digest(ProjectPath path) {
+	static String digest(ProjectPath path) {
 		String digest = ProjectFiles.revision(
 				path.toString().getBytes(StandardCharsets.UTF_8));
-		if (digest == null) {
-			throw new IllegalStateException("SHA-256 is not available");
-		}
 		return digest.substring(digest.indexOf(':') + 1);
 	}
 }
