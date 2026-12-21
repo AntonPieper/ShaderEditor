@@ -70,13 +70,11 @@ import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.fragment.LibraryBackup;
 import de.markusfisch.android.shadereditor.markdown.MarkdownRender;
 import de.markusfisch.android.shadereditor.navigation.Aligned;
-import de.markusfisch.android.shadereditor.navigation.Contents;
 import de.markusfisch.android.shadereditor.navigation.Crumb;
 import de.markusfisch.android.shadereditor.navigation.Face;
 import de.markusfisch.android.shadereditor.navigation.FileActions;
 import de.markusfisch.android.shadereditor.navigation.Explore;
 import de.markusfisch.android.shadereditor.navigation.Item;
-import de.markusfisch.android.shadereditor.navigation.Latest;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
 import de.markusfisch.android.shadereditor.navigation.Notice;
@@ -1264,6 +1262,22 @@ public class NavigationDrawer implements ShaderList {
 		return browser.source(level.key()).at(level);
 	}
 
+	/**
+	 * Open the shader of the folder with entry's key as a tap on its tile
+	 * does, from list; the row under the bar uses it: there is no other way.
+	 */
+	void openShader(@NonNull OpenedFrom.Entry entry,
+			@NonNull OpenedFrom list) {
+		host.onOpenFile(entry.key(), ProjectPath.parse(entry.path()).value(),
+				false, null, list);
+	}
+
+	/** What the rows of the folder with key show besides their names. */
+	@NonNull
+	FolderSource.Looks looks(@NonNull String key) {
+		return browser.looks(key);
+	}
+
 	private void tap(@NonNull Item item) {
 		String key = item.row() != null ? item.row().key() : null;
 		long shader = LibraryRoot.shader(key);
@@ -1320,34 +1334,11 @@ public class NavigationDrawer implements ShaderList {
 		if (found != null || row == null || folder == null) {
 			return found;
 		}
-		Item.Place at = Item.Place.of(shown, row.key(), browser.mounts());
-		List<Row> rows = browser.rows();
-		String label = shown.path() != null && !shown.isAll()
-				? shown.path().substring(shown.path().lastIndexOf('/') + 1)
-				: null;
-		if (shown.key() != null && shown.key().equals(examplesKey)) {
-			return OpenedFrom.of(OpenedFrom.Kind.EXPLORE, label, rows, shown,
-					List.of(), at);
-		}
-		Latest latest = folder.latest();
-		boolean recent = false;
-		for (Listing.Section section : browser.listing().sections()) {
-			recent |= section.rows().contains(row) &&
-					activity.getString(R.string.nav_recent)
-							.equals(section.heading());
-		}
-		if (latest != null && (shown.isAll() || recent)) {
-			List<OpenedFrom.Entry> all = new ArrayList<>();
-			for (Contents.Entry entry : latest.all()) {
-				all.add(new OpenedFrom.Entry(shown.key(), entry.path()));
-			}
-			return OpenedFrom.of(shown.isAll()
-					? OpenedFrom.Kind.ALL
-					: OpenedFrom.Kind.RECENT, null, all, at);
-		}
-		return OpenedFrom.of(OpenedFrom.Kind.FOLDER,
-				label != null ? label : folder.name(), rows, shown,
-				browser.mounts(), at);
+		boolean explore = shown.key() != null &&
+				shown.key().equals(examplesKey);
+		return OpenedFrom.tapped(item, shown,
+				browser.listing().rows(explore), browser.mounts(),
+				folder.latest(), explore, folder.name());
 	}
 
 	// The README with key of the folder shown, rendered in its sheet, as

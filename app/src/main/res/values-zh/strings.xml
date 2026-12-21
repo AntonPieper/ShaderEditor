@@ -841,4 +841,11 @@
 	<string name="icon_call">Call</string>
 	<string name="icon_fold">Fold</string>
 	<string name="icon_classic">经典</string>
+	<!-- The row of pictures behind the shader's name: its heading for a search,
+		what a screen reader says of the name, and of each picture -->
+	<string name="step_search">搜索“%s”</string>
+	<string name="step_name_opens">%1$s，打开：%2$s</string>
+	<string name="step_position">第 %1$d 个，共 %2$d 个</string>
+	<string name="step_state_open">已展开</string>
+	<string name="step_state_closed">已收起</string>
 </resources>

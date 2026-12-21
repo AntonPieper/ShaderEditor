@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.navigation;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -62,6 +63,14 @@ public record Listing(String title, String subtitle, boolean readOnly,
 			this(heading, -1, false, false, rows);
 		}
 
+		/**
+		 * Whether this is Recent, the one section that leads on from its
+		 * heading to All shaders: the list its rows were taken from.
+		 */
+		public boolean leadsToAll() {
+			return link != null;
+		}
+
 		/** Rows that stay rows. */
 		public static Section listed(String heading, List<Row> rows) {
 			return new Section(heading, -1, false, true, rows);
@@ -80,6 +89,20 @@ public record Listing(String title, String subtitle, boolean readOnly,
 	public Listing with(List<Section> sections, Notice notice) {
 		return new Listing(title, subtitle, readOnly, sortable, bar, intro,
 				sections, notice);
+	}
+
+	/**
+	 * The rows of the sections, in the order they stand; without those
+	 * of Recent, which list again what the folders below list as well.
+	 */
+	public List<Row> rows(boolean withRecent) {
+		List<Row> rows = new ArrayList<>();
+		for (Section section : sections) {
+			if (withRecent || !section.leadsToAll()) {
+				rows.addAll(section.rows());
+			}
+		}
+		return rows;
 	}
 
 	public int size() {

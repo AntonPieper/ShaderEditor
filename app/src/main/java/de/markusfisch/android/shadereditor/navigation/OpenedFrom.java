@@ -4,6 +4,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -50,6 +52,30 @@ public record OpenedFrom(@NonNull Kind kind, @Nullable String label,
 
 	/** A shader: the key of its folder opened before, and its path. */
 	public record Entry(@NonNull String key, @NonNull String path) {
+		/** Its name; a shader with parts is called as its folder is. */
+		@NonNull
+		public String name() {
+			int slash = path.lastIndexOf('/');
+			String shown = Order.isMain(path.substring(slash + 1)) &&
+					slash > 0 ? path.substring(0, slash) : path;
+			return shown.substring(shown.lastIndexOf('/') + 1);
+		}
+
+		/** The folder its file lies in, "" for the root. */
+		@NonNull
+		public String parent() {
+			return path.substring(0, Math.max(0, path.lastIndexOf('/')));
+		}
+
+		/** The folder it lies in, a shader with parts above its own. */
+		@NonNull
+		public String folder() {
+			int slash = path.lastIndexOf('/');
+			String in = path.substring(0, Math.max(0, slash));
+			return Order.isMain(path.substring(slash + 1))
+					? in.substring(0, Math.max(0, in.lastIndexOf('/')))
+					: in;
+		}
 	}
 
 	/**
@@ -79,6 +105,46 @@ public record OpenedFrom(@NonNull Kind kind, @Nullable String label,
 			}
 		}
 		return of(kind, label, entries, open);
+	}
+
+	/**
+	 * The list the shader of item, tapped in the level shown, stands in:
+	 * Explore's folder, Recent or All shaders (all of mine by last
+	 * change, from latest), else the folder with its rows. Recent is what
+	 * the section of the item says, not where the same file is listed
+	 * again below: loose shaders stand under the folders of the first
+	 * level as well. Null for what is no shader.
+	 *
+	 * @param rows   the rows of the level, in the order they stand
+	 * @param latest all shaders by last change, or null when not read
+	 * @param folder the name of the folder opened before
+	 */
+	@Nullable
+	public static OpenedFrom tapped(@NonNull Item item, @NonNull Level shown,
+			@NonNull List<Row> rows, @NonNull List<Row> mounts,
+			@Nullable Latest latest, boolean explore,
+			@NonNull String folder) {
+		Row row = item.row();
+		if (row == null) {
+			return null;
+		}
+		Item.Place at = Item.Place.of(shown, row.key(), mounts);
+		String label = shown.path() != null && !shown.isAll()
+				? shown.path().substring(shown.path().lastIndexOf('/') + 1)
+				: null;
+		if (explore) {
+			return of(Kind.EXPLORE, label, rows, shown, List.of(), at);
+		}
+		boolean recent = item.link() != null;
+		if (latest != null && (shown.isAll() || recent)) {
+			List<Entry> all = new ArrayList<>();
+			for (Contents.Entry entry : latest.all()) {
+				all.add(new Entry(shown.key(), entry.path()));
+			}
+			return of(shown.isAll() ? Kind.ALL : Kind.RECENT, null, all, at);
+		}
+		return of(Kind.FOLDER, label != null ? label : folder, rows, shown,
+				mounts, at);
 	}
 
 	/** As above, for entries read in one go. */
@@ -156,8 +222,9 @@ public record OpenedFrom(@NonNull Kind kind, @Nullable String label,
 	}
 
 	/**
-	 * The entries that are still there, in their order: what the
-	 * project of each lists now, by its key, as paths. The shader open is
+	 * The entries that are still there, in their order: where a place was
+	 * read, those it lists as shaders now, by its key and their paths;
+	 * a place that was not read stands as it was. The shader open is
 	 * always left, as it is in the editor whatever the files say.
 	 */
 	@NonNull
@@ -166,12 +233,31 @@ public record OpenedFrom(@NonNull Kind kind, @Nullable String label,
 		List<Entry> left = new ArrayList<>();
 		for (Entry entry : entries) {
 			Set<String> paths = there.get(entry.key());
-			if (entry.equals(open) || paths != null &&
+			if (paths == null || entry.equals(open) ||
 					paths.contains(entry.path())) {
 				left.add(entry);
 			}
 		}
 		return left;
+	}
+
+	/** The paths of the shaders of the places read, by their keys. */
+	@NonNull
+	public Map<String, Set<String>> read(
+			@NonNull Map<String, Contents> known) {
+		Map<String, Set<String>> there = new HashMap<>();
+		for (Entry entry : entries) {
+			Contents contents = known.get(entry.key());
+			Latest latest = contents != null ? Latest.of(contents) : null;
+			if (latest != null && !there.containsKey(entry.key())) {
+				Set<String> paths = new HashSet<>();
+				for (Contents.Entry shader : latest.all()) {
+					paths.add(shader.path());
+				}
+				there.put(entry.key(), paths);
+			}
+		}
+		return there;
 	}
 
 	/** The text to keep it as, or the empty text for none. */

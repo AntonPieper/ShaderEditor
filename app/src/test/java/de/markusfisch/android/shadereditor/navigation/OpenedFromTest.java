@@ -6,11 +6,18 @@ import static org.junit.Assert.assertNull;
 
 import org.junit.Test;
 
+import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
+
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+
+import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
 
 public class OpenedFromTest {
 	private static final Level ROOT = Level.root("lib");
@@ -117,23 +124,35 @@ public class OpenedFromTest {
 				Item.Place.file("lib", "s299.frag")).entries());
 	}
 
-	// What went since is left out, the others stay in their order, and the
-	// shader in the editor stays whatever the files say.
+	private static Contents contents(String... files) {
+		List<OpenProject.Item> items = new ArrayList<>();
+		for (String file : files) {
+			items.add(new OpenProject.Item(ProjectPath.parse(file).value(),
+					false, 100, 5));
+		}
+		return new Contents("", items);
+	}
+
+	// What went since is left out where the place was read, the others
+	// stay in their order, and the shader in the editor stays whatever the
+	// files say. A place that was not read stands as it was.
 	@Test
 	public void whatWentIsLeftOutAndTheOpenOneStays() {
 		OpenedFrom from = folder(List.of(row("a.frag", Row.Kind.SHADER),
 				row("b.frag", Row.Kind.SHADER),
 				row("c.frag", Row.Kind.SHADER),
 				row("d.frag", Row.Kind.SHADER)), "c.frag");
-		Map<String, Set<String>> there = Map.of("lib",
-				Set.of("a.frag", "d.frag"));
+		Map<String, Set<String>> there = from.read(
+				Map.of("lib", contents("a.frag", "d.frag", "e.frag")));
 
+		assertEquals(Set.of("a.frag", "d.frag", "e.frag"), there.get("lib"));
 		assertEquals(List.of(entry("a.frag"), entry("c.frag"),
 						entry("d.frag")),
 				from.left(there, entry("c.frag")));
-		// Its whole folder is gone, or unknown.
+		assertEquals(from.entries(),
+				from.left(from.read(Map.of()), entry("c.frag")));
 		assertEquals(List.of(entry("c.frag")),
-				from.left(Map.of(), entry("c.frag")));
+				from.left(Map.of("lib", Set.of()), entry("c.frag")));
 	}
 
 	// What is kept reads back the same, also across a line end in the
@@ -177,5 +196,60 @@ public class OpenedFromTest {
 		assertEquals(from, OpenedFrom.decode(OpenedFrom.encode(from)));
 		assertNull(OpenedFrom.of(OpenedFrom.Kind.SEARCH, "a",
 				List.of(entry("Water/a.frag")), deep).comeback(deep));
+	}
+
+	// The first level lists the three changed last under Recent and the
+	// loose shaders below its folders: Probe stands in both. A tap on the
+	// one in Recent is in the list of all by last change; a tap on the
+	// loose one is in the level's own, which has Probe once.
+	@Test
+	public void aTapInRecentOfALevelWithLooseShadersIsInRecent() {
+		List<OpenProject.Item> files = new ArrayList<>();
+		files.add(new OpenProject.Item(ProjectPath.parse("Walk").value(),
+				true, 0, 0));
+		for (String file : new String[]{"Probe.frag 10", "Walk/b.frag 9",
+				"Walk/a.frag 8", "loose.frag 1"}) {
+			String[] parts = file.split(" ");
+			files.add(new OpenProject.Item(
+					ProjectPath.parse(parts[0]).value(), false, 100,
+					Long.parseLong(parts[1])));
+		}
+		Latest latest = Latest.of(new Contents("", files));
+		Listing listing = new Listing(null, null, false, false, null,
+				List.of(new Listing.Section("Recent", -1, false, false,
+								List.of(row("Probe.frag", Row.Kind.SHADER),
+										row("Walk/b.frag", Row.Kind.SHADER)),
+								"All 4"),
+						new Listing.Section("Files",
+								List.of(row("Probe.frag", Row.Kind.SHADER),
+										row("loose.frag", Row.Kind.SHADER)))),
+				null);
+		List<Item> items = new ArrayList<>(Item.of(listing, ROOT, null, null,
+				new HashSet<>()));
+		Item inRecent = null;
+		Item loose = null;
+		for (Item item : items) {
+			if (item.row() != null && item.row().key().equals("Probe.frag")) {
+				if (inRecent == null) {
+					inRecent = item;
+				} else {
+					loose = item;
+				}
+			}
+		}
+		assertNotNull(loose);
+
+		OpenedFrom recent = OpenedFrom.tapped(inRecent, ROOT,
+				listing.rows(false), List.of(), latest, false, "Lib");
+		OpenedFrom own = OpenedFrom.tapped(loose, ROOT, listing.rows(false),
+				List.of(), latest, false, "Lib");
+
+		assertEquals(OpenedFrom.Kind.RECENT, recent.kind());
+		assertEquals(List.of(entry("Probe.frag"), entry("Walk/b.frag"),
+				entry("Walk/a.frag"), entry("loose.frag")), recent.entries());
+		assertEquals(OpenedFrom.Kind.FOLDER, own.kind());
+		assertEquals("Lib", own.label());
+		assertEquals(List.of(entry("Probe.frag"), entry("loose.frag")),
+				own.entries());
 	}
 }
