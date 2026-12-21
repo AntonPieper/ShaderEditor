@@ -379,6 +379,31 @@ public class SoundPlayerTest {
 		player.end();
 	}
 
+	// A restart whose sound never comes, as one that does not build, shows
+	// silence, not the end of the sound before.
+	@Test
+	public void afterARestartThePictureSeesNoSampleOfBefore() {
+		player.setRead(true);
+		long sample = 0;
+		long made = 0;
+		for (int frame = 0; frame < 20; ++frame) {
+			while (made < sample + 4 * BLOCK) {
+				make();
+				made += BLOCK;
+			}
+			sample = player.heard(1 / 60.0);
+		}
+		player.restart();
+		player.heard(1 / 60.0);
+		var left = new float[2048];
+		var right = new float[2048];
+		player.samples(left, right);
+		for (int i = 0; i < left.length; ++i) {
+			assertEquals("at " + i, 0f, left[i], 0f);
+		}
+		player.end();
+	}
+
 	// A frame of a second, as at fps=1, moves the time a pass sees a second
 	// even though only a few blocks were made beyond what it saw.
 	@Test
