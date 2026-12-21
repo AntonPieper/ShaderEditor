@@ -89,6 +89,7 @@ public final class Steps {
 	 * folders are two tiles.
 	 *
 	 * @param pictures the PNGs read so far, by entry
+	 * @param others   the rows of those that are somebody else's, by entry
 	 * @param in       "in %s", for the folder of a shader, said for every
 	 *                 tile and shown under it where shown is set
 	 * @param shown    whether the folder stands under the name: where the
@@ -98,6 +99,7 @@ public final class Steps {
 	public static List<Item> items(@NonNull List<OpenedFrom.Entry> left,
 			@NonNull OpenedFrom.Entry open,
 			@NonNull Map<OpenedFrom.Entry, byte[]> pictures,
+			@NonNull Map<OpenedFrom.Entry, Row> others,
 			@NonNull String in, boolean shown) {
 		List<Item> items = new ArrayList<>(left.size());
 		for (OpenedFrom.Entry entry : left) {
@@ -106,7 +108,9 @@ public final class Steps {
 					? String.format(in,
 					folder.substring(folder.lastIndexOf('/') + 1))
 					: null;
-			Row row = new Row(entry.key() + "\u0000" + entry.path(),
+			Row other = others.get(entry);
+			Row row = other != null ? other
+					: new Row(entry.key() + "\u0000" + entry.path(),
 					Row.Kind.SHADER, Face.of(Row.Kind.SHADER, entry.name(),
 					pictures.get(entry)).with(shown ? line : null, null),
 					entry.name(), line, 0, null, EnumSet.noneOf(Row.Mark.class),

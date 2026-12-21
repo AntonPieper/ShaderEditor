@@ -32,6 +32,8 @@ import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Kept;
 import de.markusfisch.android.shadereditor.navigation.Notice;
 import de.markusfisch.android.shadereditor.navigation.OpenedFrom;
+import de.markusfisch.android.shadereditor.navigation.Others;
+import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.Steps;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
@@ -75,6 +77,9 @@ final class StepRow implements UIManager.Stepping {
 
 	private final AppCompatActivity activity;
 	private final Looks looks;
+	// The shaders of other people, or null where none are.
+	@Nullable
+	private final OtherShaders others;
 	private final Host host;
 	private final View view;
 	private final TextView heading;
@@ -103,6 +108,9 @@ final class StepRow implements UIManager.Stepping {
 	private List<OpenedFrom.Entry> left = List.of();
 	@Nullable
 	private OpenedFrom.Entry open;
+	// The file of it: for a shader of somebody else the one fetched.
+	@Nullable
+	private OpenedFrom.Entry file;
 	private boolean runs;
 	private boolean shown;
 	// The shader the row was open for before a turn, while it is not shown
@@ -117,9 +125,10 @@ final class StepRow implements UIManager.Stepping {
 	private int focusAt = -1;
 
 	StepRow(@NonNull AppCompatActivity activity, @NonNull Looks looks,
-			@NonNull Host host) {
+			@Nullable OtherShaders others, @NonNull Host host) {
 		this.activity = activity;
 		this.looks = looks;
+		this.others = others;
 		this.host = host;
 		view = activity.findViewById(R.id.step_row);
 		heading = view.findViewById(R.id.step_heading);
@@ -159,6 +168,7 @@ final class StepRow implements UIManager.Stepping {
 				});
 		adapter.setTiles(true);
 		adapter.setStepping(true);
+		adapter.setImages(others);
 		list.setAdapter(adapter);
 		list.addOnChildAttachStateChangeListener(
 				new RecyclerView.OnChildAttachStateChangeListener() {
@@ -203,11 +213,16 @@ final class StepRow implements UIManager.Stepping {
 	/**
 	 * The shader in the editor, the list it was opened from, or null, and
 	 * whether it is the one that runs. A shader opened from none has the
-	 * list of its folder.
+	 * list of its folder. other is what the site knows it by, or null
+	 * when it is not somebody else's.
 	 */
 	void setOpen(@NonNull String key, @NonNull ProjectPath path,
-			@Nullable OpenedFrom list, boolean runs) {
-		open = new OpenedFrom.Entry(key, path.toString());
+			@Nullable String other, @Nullable OpenedFrom list,
+			boolean runs) {
+		file = new OpenedFrom.Entry(key, path.toString());
+		open = other != null
+				? new OpenedFrom.Entry(Others.PLACE, other)
+				: file;
 		given = list;
 		this.runs = runs;
 		update(true);
@@ -218,6 +233,13 @@ final class StepRow implements UIManager.Stepping {
 		if (open != null && this.runs != runs) {
 			this.runs = runs;
 			update(false);
+		}
+	}
+
+	/** Something is different about the shaders of other people. */
+	void othersChanged() {
+		if (shown) {
+			render();
 		}
 	}
 
@@ -353,7 +375,7 @@ final class StepRow implements UIManager.Stepping {
 		}
 		left = incoming != null ? incoming.left(incoming.read(known(
 				incoming)), now) : List.of();
-		if (reopenFor != null && !reopenFor.equals(now)) {
+		if (reopenFor != null && !reopenFor.equals(file)) {
 			reopenFor = null;
 		}
 		if (!canStep()) {
@@ -447,9 +469,16 @@ final class StepRow implements UIManager.Stepping {
 		if (now == null || here == null) {
 			return;
 		}
-		heading.setText(heading());
+		String loading = others != null ? others.loading() : null;
+		heading.setText(loading != null ? loading : heading());
 		tiles = new ArrayList<>(left);
-		items = Steps.items(tiles, here, pictures,
+		Map<OpenedFrom.Entry, Row> theirs = new HashMap<>();
+		for (OpenedFrom.Entry entry : tiles) {
+			if (others != null && entry.key().equals(Others.PLACE)) {
+				theirs.put(entry, others.row(entry.path()));
+			}
+		}
+		items = Steps.items(tiles, here, pictures, theirs,
 				activity.getString(R.string.nav_in_folder),
 				now.kind() != OpenedFrom.Kind.FOLDER);
 		codeShown(host.codeShown());
@@ -508,7 +537,9 @@ final class StepRow implements UIManager.Stepping {
 		List<OpenedFrom.Entry> want = new ArrayList<>();
 		for (int i = Math.max(0, at - AROUND); i < Math.min(tiles.size(),
 				at + AROUND + 1); ++i) {
-			if (asked.add(tiles.get(i))) {
+			// Those of other people are loaded while their tiles are shown.
+			if (!tiles.get(i).key().equals(Others.PLACE) &&
+					asked.add(tiles.get(i))) {
 				want.add(tiles.get(i));
 			}
 		}

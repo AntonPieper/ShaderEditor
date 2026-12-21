@@ -501,7 +501,7 @@ public final class LibraryScreen implements ShaderScreen {
 		links.setPassShow(passes::show);
 	
 		drawer = createDrawer();
-		steps = new StepRow(activity, drawer::looks,
+		steps = new StepRow(activity, drawer::looks, drawer.others(),
 				new StepRow.Host() {
 					@Override
 					public void open(@NonNull OpenedFrom.Entry entry,
@@ -1393,7 +1393,8 @@ public final class LibraryScreen implements ShaderScreen {
 				used.add(use.path());
 			}
 			drawer.setOpenFile(files.key(), file.getPath(),
-					drawing ? project.running() : null, used);
+					drawing ? project.running() : null, used,
+					project.madeAs());
 		}
 	}
 
@@ -1607,6 +1608,11 @@ public final class LibraryScreen implements ShaderScreen {
 						libraryStart.openAgain();
 					}
 
+					@Override
+					public void onOthersChanged() {
+						steps.othersChanged();
+					}
+
 					// For an image's sheet.
 					@Nullable
 					@Override
@@ -1657,7 +1663,8 @@ public final class LibraryScreen implements ShaderScreen {
 				listAskedFor = null;
 				drawer.setCameFrom(listFrom);
 				// A shader opened from a list runs once it is decided.
-				steps.setOpen(files.key(), file.getPath(), listFrom,
+				steps.setOpen(files.key(), file.getPath(),
+						file.getProject().madeAs(), listFrom,
 						listFrom != null || file.getPath().equals(
 								file.getProject().running()));
 				leaveNotMoved();

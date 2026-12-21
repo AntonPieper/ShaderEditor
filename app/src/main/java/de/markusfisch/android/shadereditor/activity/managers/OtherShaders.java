@@ -1,0 +1,374 @@
+package de.markusfisch.android.shadereditor.activity.managers;
+
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.os.Handler;
+import android.os.Looper;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
+import androidx.core.util.Consumer;
+import androidx.lifecycle.ViewModelProvider;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.adapter.NavigationAdapter;
+import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
+import de.markusfisch.android.shadereditor.community.Catalog;
+import de.markusfisch.android.shadereditor.community.CommunityOpening;
+import de.markusfisch.android.shadereditor.community.Index;
+import de.markusfisch.android.shadereditor.community.Site;
+import de.markusfisch.android.shadereditor.navigation.Explore;
+import de.markusfisch.android.shadereditor.navigation.Latest;
+import de.markusfisch.android.shadereditor.navigation.Level;
+import de.markusfisch.android.shadereditor.navigation.Listing;
+import de.markusfisch.android.shadereditor.navigation.Others;
+import de.markusfisch.android.shadereditor.navigation.Row;
+import de.markusfisch.android.shadereditor.project.Projects;
+
+/**
+ * The shaders of other people in the levels of Explore, among the
+ * examples: their rows, the line under the path that says what goes on,
+ * their pictures, and a tap on one, which fetches it when it is not on
+ * the phone. Call it on the main thread.
+ */
+final class OtherShaders implements FolderSource.Decoration,
+		NavigationAdapter.Images {
+	private final AppCompatActivity activity;
+	private final CommunityHold hold;
+	private final Catalog catalog;
+	private final CommunityOpening opening;
+	private final Consumer<String> tell;
+	private Runnable changed;
+
+	/**
+	 * Those of activity, or null where nothing may be loaded.
+	 *
+	 * @param tell    shows why a shader cannot be opened
+	 * @param changed lists the level shown again
+	 */
+	@Nullable
+	static OtherShaders of(@NonNull AppCompatActivity activity,
+			@NonNull Projects projects, @NonNull Consumer<String> tell,
+			@NonNull Runnable changed) {
+		return ContextCompat.checkSelfPermission(activity,
+				Manifest.permission.INTERNET) ==
+				PackageManager.PERMISSION_GRANTED
+				? new OtherShaders(activity, projects, tell, changed)
+				: null;
+	}
+
+	private OtherShaders(@NonNull AppCompatActivity activity,
+			@NonNull Projects projects, @NonNull Consumer<String> tell,
+			@NonNull Runnable changed) {
+		this.activity = activity;
+		this.tell = tell;
+		this.changed = changed;
+		hold = new ViewModelProvider(activity).get(CommunityHold.class);
+		catalog = hold.catalog(activity.getApplicationContext().getAssets(),
+				projects);
+		opening = new CommunityOpening(projects::community,
+				new Handler(Looper.getMainLooper())::post,
+				() -> this.changed.run());
+		catalog.setListener(changed);
+	}
+
+	/** Takes the session of the examples. */
+	void setExamples(@Nullable String key) {
+		hold.examples = key;
+	}
+
+	/** Whether key is the session whose levels list them. */
+	boolean isIn(@Nullable String key) {
+		return key != null && key.equals(hold.examples);
+	}
+
+	/** Whether level lists them: Explore itself or one of its subjects. */
+	boolean areIn(@NonNull Level level) {
+		return isIn(level.key()) && (level.path() == null ||
+				Others.subject(level.path()) != null);
+	}
+
+	/** Somebody looks anew, having gone into one of the levels or not. */
+	void look(boolean entered) {
+		catalog.look(entered);
+	}
+
+	/** They are shown without the drawer having been opened. */
+	void wake() {
+		if (!catalog.isKnown()) {
+			catalog.look(false);
+		}
+	}
+
+	/** Whether the rows of level are still to come. */
+	boolean isReading(@NonNull Level level) {
+		return areIn(level) && catalog.isReading();
+	}
+
+	/** The shader being fetched is not wanted anymore. */
+	void cancel() {
+		opening.cancel();
+	}
+
+	void destroy() {
+		// Nothing is listed anymore.
+		changed = () -> {
+		};
+		cancel();
+		catalog.setListener(null);
+	}
+
+	/** The orders to choose from: likes are none until somebody liked one. */
+	@NonNull
+	List<Catalog.Order> orders() {
+		List<Catalog.Order> orders = new ArrayList<>(List.of(
+				Catalog.Order.values()));
+		if (!catalog.isLiked()) {
+			orders.remove(Catalog.Order.LIKES);
+		}
+		return orders;
+	}
+
+	/** The one of them the list is in: the first unless another was chosen. */
+	@NonNull
+	Catalog.Order order() {
+		Catalog.Order chosen = ShaderEditorApp.preferences.exploreOrder();
+		return orders().contains(chosen) ? chosen : orders().get(0);
+	}
+
+	@StringRes
+	static int title(@NonNull Catalog.Order order) {
+		return switch (order) {
+			case LIKES -> R.string.nav_order_liked;
+			case NEWEST -> R.string.nav_order_newest;
+			case NAME -> R.string.nav_order_name;
+		};
+	}
+
+	/**
+	 * Open the shader the site knows by id, fetched first if it is not on
+	 * the phone, in place of one on its way. done gets it; why it cannot
+	 * be is told.
+	 */
+	void open(@NonNull String id, @NonNull Consumer<Projects.Shown> done) {
+		Index.Shader shader = catalog.find(id);
+		if (shader == null) {
+			return;
+		}
+		boolean kept = catalog.isKept(shader);
+		opening.open(catalog.site(), shader, new CommunityOpening.Done() {
+			@Override
+			public void opened(Projects.Shown shown, Index.Shader now) {
+				catalog.keep(shader);
+				if (!kept) {
+					catalog.setFailure(null);
+				}
+				done.accept(shown);
+			}
+
+			@Override
+			public void failed(Site.Failure failure) {
+				catalog.setFailure(failure.why() ==
+						Site.Failure.Why.OFFLINE ? failure : null);
+				tell.accept(activity.getString(why(failure), shader.name()));
+			}
+		});
+	}
+
+	/** What says that a shader is being fetched, or null when none is. */
+	@Nullable
+	String loading() {
+		Index.Shader shader = opening.loading();
+		return shader != null && !catalog.isKept(shader)
+				? activity.getString(R.string.nav_other_loading,
+						shader.name())
+				: null;
+	}
+
+	/**
+	 * The row of the shader the site knows by id, also where no list was
+	 * shown since the start: it is called by its id until that is read.
+	 */
+	@NonNull
+	Row row(@NonNull String id) {
+		Index.Shader shader = catalog.find(id);
+		if (shader != null) {
+			return rows(List.of(shader)).get(0);
+		}
+		wake();
+		return Others.row(id, id.substring(id.lastIndexOf('/') + 1),
+				activity.getString(R.string.nav_by, id.split("/")[0]),
+				false, false);
+	}
+
+	/** The picture of row, or null while it is not loaded. */
+	@Nullable
+	@Override
+	public Bitmap image(@NonNull Row row) {
+		String url = url(row);
+		return url != null ? hold.pictures.get(url) : null;
+	}
+
+	@Nullable
+	@Override
+	public String size(@NonNull Row row) {
+		return null;
+	}
+
+	@Nullable
+	@Override
+	public String spoken(@NonNull Row row) {
+		return null;
+	}
+
+	@Override
+	public void want(@NonNull Row row, @NonNull Runnable ready) {
+		String url = url(row);
+		if (url != null) {
+			hold.pictures.want(catalog.site(), url, activity.getResources()
+					.getDisplayMetrics().widthPixels / 4, ready);
+		}
+	}
+
+	@Override
+	public void unwant(@NonNull Row row) {
+		String url = url(row);
+		if (url != null) {
+			hold.pictures.unwant(url);
+		}
+	}
+
+	@Nullable
+	private String url(@NonNull Row row) {
+		Index.Shader shader = catalog.find(Others.id(row.key()));
+		return shader != null ? shader.picture() : null;
+	}
+
+	@NonNull
+	@Override
+	public Listing decorate(@NonNull Level level, @NonNull Listing listing) {
+		if (!areIn(level)) {
+			return listing;
+		}
+		List<Row> examples = new ArrayList<>();
+		for (Listing.Section section : listing.sections()) {
+			for (Row row : section.rows()) {
+				if (Others.example(row.key()) != null) {
+					examples.add(row);
+				}
+			}
+		}
+		List<Listing.Section> sections = new ArrayList<>();
+		for (Listing.Section section : listing.sections()) {
+			List<Row> rows = section.rows();
+			if (!examples.isEmpty() && rows.contains(examples.get(0))) {
+				section = list(examples, Others.subject(level.path()));
+			} else if (!catalog.standing(Catalog.Order.NEWEST, null)
+					.isEmpty()) {
+				rows = new ArrayList<>();
+				for (Row row : section.rows()) {
+					rows.add(folder(row, examples));
+				}
+				section = new Listing.Section(section.heading(),
+						section.count(), section.ordered(), section.listed(),
+						rows, section.link());
+			}
+			sections.add(section);
+		}
+		String line = line();
+		return new Listing(listing.title(), line != null
+				? line
+				: listing.subtitle(), listing.readOnly(),
+				listing.sortable(), listing.bar(), listing.intro(),
+				sections, listing.notice());
+	}
+
+	@NonNull
+	private Listing.Section list(@NonNull List<Row> examples,
+			@Nullable String subject) {
+		Catalog.Order order = order();
+		List<Row> standing = rows(catalog.standing(order, subject));
+		return new Listing.Section(activity.getString(
+				// An order is said only of what stands in it.
+				R.string.nav_explore_all), -1, !standing.isEmpty(), false,
+				// Their places, until it is known who else is among them.
+				catalog.isReading()
+						? Latest.waiting(examples.size())
+						: Others.among(examples, standing, rows(catalog.later(
+								order, subject)), hold.names));
+	}
+
+	// The folder of a subject shows the first that are in it.
+	@NonNull
+	private Row folder(@NonNull Row folder, @NonNull List<Row> examples) {
+		String subject = Others.subject(folder.key());
+		if (subject == null || examples.isEmpty()) {
+			return folder;
+		}
+		List<Row> own = new ArrayList<>();
+		for (Row row : examples) {
+			if (row.key().startsWith(folder.key() + "/")) {
+				own.add(row);
+			}
+		}
+		List<Row> rows = Others.among(own, rows(catalog.standing(order(),
+				subject)),
+				List.of(), hold.names);
+		return Others.folder(folder, rows);
+	}
+
+	@NonNull
+	private List<Row> rows(@NonNull List<Index.Shader> shaders) {
+		List<Row> rows = new ArrayList<>();
+		for (Index.Shader shader : shaders) {
+			rows.add(Others.row(shader.id(), shader.name(),
+					activity.getString(R.string.nav_by, shader.author()),
+					shader.picture() != null, catalog.isOffline() &&
+							!catalog.isKept(shader)));
+		}
+		return rows;
+	}
+
+	// What goes on, as far as it matters to what is seen, or null.
+	@Nullable
+	private String line() {
+		boolean others = catalog.isKnown();
+		Site.Failure failure = catalog.failure();
+		String loading = loading();
+		if (loading != null) {
+			return loading;
+		} else if (catalog.isAsking()) {
+			// What stands is asked for anew without a word.
+			return others
+					? null
+					: activity.getString(R.string.nav_others_loading);
+		} else if (failure == null || others && !catalog.isOffline()) {
+			return null;
+		}
+		return activity.getString(catalog.isOffline()
+				? others ? R.string.nav_others_grey : R.string.nav_others_offline
+				: failure.needsNewerApp()
+				? R.string.nav_others_newer_app
+				: R.string.nav_others_failed);
+	}
+
+	// Why a shader, by its name, cannot be had.
+	@StringRes
+	private static int why(@NonNull Site.Failure failure) {
+		return switch (failure.why()) {
+			case OFFLINE -> R.string.nav_other_offline;
+			case GONE -> R.string.nav_other_gone;
+			case DAMAGED, CUT_OFF, UNUSABLE -> R.string.nav_other_damaged;
+			case TOO_LARGE -> R.string.nav_other_too_large;
+			case STORAGE -> R.string.nav_other_storage;
+			default -> R.string.nav_other_failed;
+		};
+	}
+}

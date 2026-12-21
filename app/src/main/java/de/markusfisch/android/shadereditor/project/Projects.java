@@ -60,7 +60,8 @@ public final class Projects {
 		T of(String problem);
 	}
 
-	private static final String EXAMPLES = "examples";
+	/** The folder of the assets with the examples. */
+	public static final String EXAMPLES = "examples";
 	private static final String COMMUNITY = "community";
 	private static final long COMMUNITY_CACHE = 20L << 20;
 	// The one queue every project of the process works on storage on.

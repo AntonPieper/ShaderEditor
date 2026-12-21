@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+	<!-- For the lists of Community only. Not in the release: where it is
+		not granted, the app has nothing that leads to them. -->
+	<uses-permission android:name="android.permission.INTERNET"/>
+
 	<application>
 		<!-- A shader from ShaderToy as JSON, which becomes a folder of
 			the library: files are shaders only where project mode is

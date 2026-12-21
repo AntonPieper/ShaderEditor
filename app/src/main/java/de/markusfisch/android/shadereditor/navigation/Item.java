@@ -76,9 +76,14 @@ public record Item(String heading, int count, boolean ordered, Row row,
 		/**
 		 * The place of the row with key that level lists, where a row of
 		 * mounts leads into another folder opened before: the key of what
-		 * is in that folder starts with the row's key and a slash.
+		 * is in that folder starts with the row's key and a slash. A
+		 * shader of somebody else is in a place of its own.
 		 */
 		public static Place of(Level level, String key, List<Row> mounts) {
+			String other = Others.id(key);
+			if (other != null) {
+				return Others.place(other);
+			}
 			for (Row mount : mounts) {
 				if (key.startsWith(mount.key() + "/")) {
 					return file(mount.enters().key(),
@@ -118,7 +123,7 @@ public record Item(String heading, int count, boolean ordered, Row row,
 			if (section.heading() != null) {
 				items.add(new Item(section.heading(), section.count(),
 						// One has no order.
-						section.ordered() && section.count() > 1, null,
+						section.ordered() && section.count() != 1, null,
 						false, false, EnumSet.noneOf(Row.Mark.class),
 						Tap.NOTHING, section.link()));
 			}

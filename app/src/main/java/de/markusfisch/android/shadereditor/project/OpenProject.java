@@ -503,6 +503,16 @@ public final class OpenProject {
 	}
 
 	/**
+	 * What Community knows the shader by, "author/path", when it is one
+	 * of somebody else, or null.
+	 */
+	public String madeAs() {
+		return fromElsewhere && location != null && !location.isEmpty()
+				? location
+				: null;
+	}
+
+	/**
 	 * Keep everything typed in the journal, durably, and let the project go:
 	 * its timers stop, late results do nothing, and the next opening of its
 	 * session makes a new one. Its documents stay, but nothing follows them

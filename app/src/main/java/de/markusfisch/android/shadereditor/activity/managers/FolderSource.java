@@ -110,11 +110,15 @@ final class FolderSource {
 	interface Decoration {
 		/** The rows of other folders before those of its root. */
 		@NonNull
-		List<Row> mounts();
+		default List<Row> mounts() {
+			return List.of();
+		}
 
 		/** And after them. */
 		@NonNull
-		List<Row> places();
+		default List<Row> places() {
+			return List.of();
+		}
 
 		@NonNull
 		Listing decorate(@NonNull Level level, @NonNull Listing listing);
@@ -788,9 +792,11 @@ final class FolderSource {
 		return reading != null && reading.phase() == Reading.Phase.READING;
 	}
 
-	// Whether it is Explore: what comes with the app, shown as examples.
+	// Whether it is Explore: what comes with the app, shown as examples,
+	// and not one shader of somebody else.
 	private boolean exploring() {
-		return project != null && project.fromElsewhere();
+		return project != null && project.fromElsewhere() &&
+				project.madeAs() == null;
 	}
 
 	// All shaders of the place by last change, as Recent and All shaders show
