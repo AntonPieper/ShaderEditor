@@ -17,6 +17,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import de.markusfisch.android.shadereditor.community.Catalog;
+import de.markusfisch.android.shadereditor.community.Link;
 import de.markusfisch.android.shadereditor.community.Site;
 import de.markusfisch.android.shadereditor.navigation.Explore;
 import de.markusfisch.android.shadereditor.project.Projects;
@@ -45,8 +46,7 @@ public final class CommunityHold extends ViewModel {
 	boolean allNew;
 	// The id of the shader a link named, until it is opened or not to be
 	// had: a screen made again goes on with it.
-	@Nullable
-	String linked;
+	final Link.Held linked = new Link.Held();
 	private Catalog catalog;
 
 	@NonNull

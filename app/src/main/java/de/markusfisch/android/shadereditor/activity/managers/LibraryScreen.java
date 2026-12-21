@@ -810,8 +810,11 @@ public final class LibraryScreen implements ShaderScreen {
 
 	// Nothing is open where the library would have shown its file.
 	private void linkMissing() {
-		if (!destroyed && open instanceof NothingOpen) {
-			showLibraryFile();
+		if (!destroyed && open instanceof NothingOpen &&
+				libraryStart != null) {
+			open = nothing(OpenState.Kind.STARTING);
+			showOpen();
+			libraryStart.showStart();
 		}
 	}
 
