@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.opengl;
 
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.lines;
+import static de.markusfisch.android.shadereditor.opengl.TestProjects.path;
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.prepare;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -359,6 +360,31 @@ public class SoundInputTest {
 		mic.give(1024, 256);
 		engine.draw(0.1f);
 		assertEquals(before + 1, engine.diagnostics.size());
+		mic.blocks.add(new short[MicInputListener.BLOCK]);
+	}
+
+	// Of the inputs that read the samples, the one a pass that is drawn
+	// has: not that of an initial shader nobody reads.
+	@Test
+	public void aProblemIsSaidAtAnInputThatIsDrawn() throws Exception {
+		var mic = new Microphone();
+		var device = new FakeGlDevice();
+		// Passes go by path where nothing orders them: a.frag first.
+		var engine = new FakeEngine(device, prepare(
+						"main.frag", lines(
+								"#pragma se target initial=\"a.frag\"",
+								shader("")),
+						"a.frag", shader("")),
+				HALF_FLOATS, List.of(), mic);
+		engine.resize(8, 4);
+		mic.reading.acquire();
+		int before = engine.diagnostics.size();
+		device.halvesFail = "GL_OUT_OF_MEMORY";
+		mic.give(0, 1024);
+		engine.draw(0);
+		var error = engine.diagnostics.get(before);
+		assertEquals(path("main.frag"), error.file());
+		assertEquals(2, error.line());
 		mic.blocks.add(new short[MicInputListener.BLOCK]);
 	}
 
