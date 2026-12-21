@@ -66,12 +66,11 @@ public class ControlValuesTest {
 		var build = ControlValues.build(new Project(), controls, Map.of(
 				key(controls, "DROPS"), new double[]{0.85},
 				key(controls, "LIGHTS"), new double[]{2},
-				key(controls, "MIST"), new double[]{1, 0, 0.25}), Set.of(),
-				List.of());
+				key(controls, "MIST"), new double[]{1, 0, 0.25}), Map.of());
 		assertTrue(build.tunings().isEmpty());
 		var lines = program(prepare(build), "main.frag");
 		var author = program(prepare(ControlValues.build(new Project(),
-				controls, Map.of(), Set.of(), List.of())), "main.frag");
+				controls, Map.of(), Map.of())), "main.frag");
 		assertEquals(author.size(), lines.size());
 		for (int i = 0; i < lines.size(); ++i) {
 			if (!author.get(i).equals(lines.get(i))) {
@@ -93,7 +92,7 @@ public class ControlValuesTest {
 		var controls = controls();
 		var build = ControlValues.build(new Project(), controls, Map.of(
 				key(controls, "DROPS"), new double[]{0.5},
-				key(controls, "time"), new double[]{2}), Set.of(), List.of());
+				key(controls, "time"), new double[]{2}), Map.of());
 		assertTrue(build.replacements().isEmpty());
 		assertTrue(build.tunings().isEmpty());
 	}
@@ -107,7 +106,7 @@ public class ControlValuesTest {
 		String[][] cases = {{"1", "1.0"}, {"0.85", "0.85"}, {"-2", "-2.0"},
 				{"1e-7", "0.00000010"}, {"0.3", "0.3"}, {"1e30",
 				"1000000000000000000000000000000.0"}, {"0.1", "0.1"},
-				{"123456.789", "123456.79"}};
+				{"123456.789", "123456.789"}};
 		for (String[] c : cases) {
 			String text = ControlValues.literal(drops, new double[]{
 					Double.parseDouble(c[0])});
@@ -136,36 +135,25 @@ public class ControlValuesTest {
 		var drops = control(controls, "DROPS");
 		var lights = control(controls, "LIGHTS");
 		var mist = control(controls, "MIST");
-		assertArrayEquals(new double[]{0.5}, ControlValues.safe(drops, null),
+		assertArrayEquals(new double[]{0.5}, drops.safe(null),
 				0);
-		assertArrayEquals(new double[]{0.5}, ControlValues.safe(drops,
-				new double[]{Double.NaN}), 0);
-		assertArrayEquals(new double[]{0.5}, ControlValues.safe(drops,
-				new double[]{1, 2}), 0);
-		assertArrayEquals(new double[]{1}, ControlValues.safe(drops,
-				new double[]{7}), 0);
-		assertArrayEquals(new double[]{0}, ControlValues.safe(drops,
-				new double[]{Double.NEGATIVE_INFINITY}), 0);
-		assertArrayEquals(new double[]{1}, ControlValues.safe(drops,
-				new double[]{Double.POSITIVE_INFINITY}), 0);
-		assertArrayEquals(new double[]{2}, ControlValues.safe(lights,
-				new double[]{1.6}), 0);
-		assertArrayEquals(new double[]{2}, ControlValues.safe(lights,
-				new double[]{99}), 0);
-		assertArrayEquals(new double[]{0}, ControlValues.safe(lights,
-				new double[]{-3}), 0);
-		assertArrayEquals(new double[]{0.48, 0.6, 0.8}, ControlValues.safe(
-				mist, new double[]{0.1, 0.2}), 0);
-		assertArrayEquals(new double[]{0.48, 0.6, 0.8}, ControlValues.safe(
-				mist, new double[]{0.1, Double.NaN, 0.2}), 0);
-		assertArrayEquals(new double[]{0, 1, 0.5}, ControlValues.safe(mist,
-				new double[]{-1, 4, 0.5}), 0);
+		assertArrayEquals(new double[]{0.5}, drops.safe(new double[]{Double.NaN}), 0);
+		assertArrayEquals(new double[]{0.5}, drops.safe(new double[]{1, 2}), 0);
+		assertArrayEquals(new double[]{1}, drops.safe(new double[]{7}), 0);
+		assertArrayEquals(new double[]{0}, drops.safe(new double[]{Double.NEGATIVE_INFINITY}), 0);
+		assertArrayEquals(new double[]{1}, drops.safe(new double[]{Double.POSITIVE_INFINITY}), 0);
+		assertArrayEquals(new double[]{2}, lights.safe(new double[]{1.6}), 0);
+		assertArrayEquals(new double[]{2}, lights.safe(new double[]{99}), 0);
+		assertArrayEquals(new double[]{0}, lights.safe(new double[]{-3}), 0);
+		assertArrayEquals(new double[]{0.48, 0.6, 0.8}, mist.safe(new double[]{0.1, 0.2}), 0);
+		assertArrayEquals(new double[]{0.48, 0.6, 0.8}, mist.safe(new double[]{0.1, Double.NaN, 0.2}), 0);
+		assertArrayEquals(new double[]{0, 1, 0.5}, mist.safe(new double[]{-1, 4, 0.5}), 0);
 		// A build with such values is a build of the shader.
 		var build = ControlValues.build(new Project(), controls, Map.of(
 				drops.key(), new double[]{Double.NaN},
 				lights.key(), new double[]{99},
 				new Control.Key(path("gone.glsl"), "X"), new double[]{1}),
-				Set.of(), List.of());
+				Map.of());
 		assertEquals(1, build.replacements().size());
 		assertEquals("2", build.replacements().get(0).text());
 	}
@@ -178,30 +166,25 @@ public class ControlValuesTest {
 		texts.put("main.frag", SHADER.replace("const float DROPS = 0.5;",
 				"float x = 0.5;"));
 		var build = ControlValues.build(new Project(), controls, Map.of(
-				key(controls, "DROPS"), new double[]{0.9}), Set.of(),
-				List.of());
+				key(controls, "DROPS"), new double[]{0.9}), Map.of());
 		assertTrue(build.replacements().isEmpty());
 		texts.clear();
 		assertTrue(ControlValues.build(new Project(), controls, Map.of(
-				key(controls, "DROPS"), new double[]{0.9}), Set.of(),
-				List.of()).replacements().isEmpty());
+				key(controls, "DROPS"), new double[]{0.9}), Map.of()).replacements().isEmpty());
 		texts.put("main.frag", "x");
 		assertTrue(ControlValues.build(new Project(), controls, Map.of(
-				key(controls, "DROPS"), new double[]{0.9}), Set.of(),
-				List.of()).replacements().isEmpty());
+				key(controls, "DROPS"), new double[]{0.9}), Map.of()).replacements().isEmpty());
 	}
 
 	@Test
-	public void anAdjustedControlIsAUniformOfTheConstantsName() {
+	public void theNameOfAnAdjustedControlStandsForItsUniform() {
 		texts.put("main.frag", SHADER);
 		var controls = controls();
-		var keys = Set.of(key(controls, "DROPS"), key(controls, "MIST"),
-				key(controls, "LIGHTS"));
+		var keys = ControlValues.uniforms(prepare(null).plan());
 		var build = ControlValues.build(new Project(), controls, Map.of(
 				key(controls, "DROPS"), new double[]{0.85},
-				key(controls, "MIST"), new double[]{1, 0, 0}), keys,
-				List.of());
-		assertEquals(2, build.tunings().size());
+				key(controls, "MIST"), new double[]{1, 0, 0}), keys);
+		assertEquals(3, build.tunings().size());
 		var prepared = prepare(build);
 		assertNotNull(prepared.diagnostics().toString(), prepared.plan());
 		RenderPlan plan = prepared.plan();
@@ -210,89 +193,203 @@ public class ControlValuesTest {
 				build.tunings(), errors);
 		assertEquals(List.of(), errors);
 		var code = List.of(source.fragment().split("\n"));
-		assertTrue(code.contains("uniform highp float DROPS;"));
-		assertTrue(code.contains("uniform highp vec3 MIST;"));
+		assertTrue(code.contains("uniform highp float se_control0;"));
+		assertTrue(code.contains("#define DROPS se_control0 // how much rain"));
+		assertTrue(code.contains("uniform highp vec3 se_control2;"));
 		assertFalse(source.fragment().contains("const float DROPS"));
 		assertFalse(source.fragment().contains("const vec3 MIST"));
 		assertEquals(program(prepare(ControlValues.build(new Project(),
-				controls, Map.of(), Set.of(), List.of())), "main.frag")
+				controls, Map.of(), Map.of())), "main.frag")
 				.size(), program(prepared, "main.frag").size());
 		// Written without a build: a value is made safe.
 		assertTrue(build.set(key(controls, "DROPS"), new double[]{7}));
-		assertFalse(build.set(key(controls, "LIGHTS"), new double[]{1}));
+		assertFalse(build.set(key(controls, "time"), new double[]{1}));
+	}
+
+	// A number tuned at a control's place wins, any other tuned number
+	// goes with what is chosen; no file of the values has to be open.
+	@Test
+	public void aTuningBuildTakesWhatIsChosen() {
+		texts.put("main.frag", lines("#include \"lib/rain.glsl\"",
+				"#pragma se control min=0 max=1",
+				"const float WIND = 0.5;",
+				"void main() { gl_FragColor = vec4(DROPS * WIND * 2.0); }"));
+		texts.put("lib/rain.glsl", lines("#pragma se control min=0 max=1",
+				"const float DROPS = 0.5;"));
+		var author = controls();
+		var values = Map.of(key(author, "DROPS"), new double[]{0.85},
+				key(author, "WIND"), new double[]{0.125});
+		var beside = program(ControlValues.prepareTuned(tuned("2.0", "3.0"),
+				path("main.frag"), author, values, BuiltinNames.ALL),
+				"main.frag");
+		assertTrue(beside.contains("const float DROPS = 0.85;"));
+		assertTrue(beside.contains("const float WIND = 0.125;"));
+		assertTrue(beside.contains(
+				"void main() { gl_FragColor = vec4(DROPS * WIND * 3.0); }"));
+		var at = program(ControlValues.prepareTuned(tuned("0.5", "0.75"),
+				path("main.frag"), author, values, BuiltinNames.ALL),
+				"main.frag");
+		assertTrue(at.contains("const float DROPS = 0.85;"));
+		assertTrue(at.contains("const float WIND = 0.75;"));
+	}
+
+	// main.frag with the first from tuned to be to.
+	private Preparation tuned(String from, String to) {
+		int at = texts.get("main.frag").indexOf(from);
+		var done = new Preparation[1];
+		new Project().prepare(List.of(new TunedPreparation.Replacement(
+				path("main.frag"), at, at + from.length(), to)),
+				prepared -> done[0] = prepared);
+		return done[0];
 	}
 
 	@Test
-	public void whereGlslNeedsAConstantTheValueStaysInTheText() {
-		texts.put("main.frag", lines(
-				"#pragma se control min=1 max=8",
-				"const int N = 4;",
+	public void twoPassesMayControlConstantsOfOneName() {
+		texts.put("main.frag", lines("#pragma se input \"sim.frag\"",
+				"uniform sampler2D sim;",
 				"#pragma se control min=0 max=1",
 				"const float K = 0.5;",
-				"float a[N];",
-				"void main() { gl_FragColor = vec4(K + a[0]); }"));
-		var controls = controls();
-		var all = Set.of(key(controls, "N"), key(controls, "K"));
-		var build = ControlValues.build(new Project(), controls, Map.of(
-				key(controls, "N"), new double[]{6},
-				key(controls, "K"), new double[]{0.25}), all, List.of());
-		assertEquals(List.of(key(controls, "N")),
-				ControlValues.constants(prepare(build), build));
-		var again = ControlValues.build(new Project(), controls, Map.of(
-				key(controls, "N"), new double[]{6},
-				key(controls, "K"), new double[]{0.25}),
-				Set.of(key(controls, "K")), List.of());
-		var lines = program(prepare(again), "main.frag");
-		assertTrue(lines.contains("const int N = 6;"));
-		assertTrue(ControlValues.constants(prepare(again), again).isEmpty());
+				"void main() { gl_FragColor = texture2D(sim, vec2(K)); }"));
+		texts.put("sim.frag", lines("#pragma se control min=0 max=1",
+				"const float K = 0.25;",
+				"void main() { gl_FragColor = vec4(K); }"));
+		var made = adjusted(Map.of());
+		assertEquals(2, made.preparation().plan().programs().size());
+		for (RenderPlan.Program program :
+				made.preparation().plan().programs()) {
+			String code = source(program, made.build());
+			assertFalse(code, code.contains("const float K"));
+			assertEquals(code, 1, code.split("uniform highp float ", -1)
+					.length - 1);
+		}
+		assertEquals(2, made.build().tunings().size());
 	}
 
 	@Test
-	public void aTunedNumberAtTheSamePlaceKeepsItAndTheValueIsDropped() {
+	public void aControlNamedAsAValueOfTheEngineIsNotThatValue() {
+		texts.put("main.frag", lines("#pragma se control min=0 max=1",
+				"const float micAmplitude = 0.5;",
+				"#pragma se control min=0 max=1",
+				"const float light = 0.5;",
+				"void main() { gl_FragColor = vec4(micAmplitude * light); }"));
+		var made = adjusted(Map.of());
+		assertEquals(2, made.build().tunings().size());
+		String code = source(made.preparation().plan().programs().get(0),
+				made.build());
+		assertFalse(code, code.matches(
+				"(?s).*uniform[^;]*\\b(micAmplitude|light)\\b.*"));
+	}
+
+	// The name that stands for the uniform knows no scope, no field and no
+	// directive: where a K is another one the value stays in the text.
+	@Test
+	public void aConstantWhoseNameMeansMoreStaysInTheText() {
+		String control = "#pragma se control min=0 max=1\n" +
+				"const float K = 0.5;\n";
+		for (String text : List.of(
+				control + "#ifdef K\nfloat a = 1.0;\n#else\nfloat a = K;\n" +
+						"#endif\nvoid main() { gl_FragColor = vec4(a); }",
+				control + "#undef K\n" +
+						"void main() { gl_FragColor = vec4(K); }",
+				control + "#define K 2.0\n" +
+						"void main() { gl_FragColor = vec4(K); }",
+				control + "float f(float K) { return K; }\n" +
+						"void main() { gl_FragColor = vec4(f(K)); }",
+				control + "struct S { float K; };\n" +
+						"void main() { gl_FragColor = vec4(S(K).K); }",
+				"const float J = 1.0;\n" + control +
+						"#define LOCAL float K = J;\n" +
+						"void main() { float a = K; LOCAL " +
+						"gl_FragColor = vec4(K * a); }",
+				"const float K = 1.0;\nvoid main() {\n{\n" + control +
+						"gl_FragColor = vec4(K);\n}\n" +
+						"gl_FragColor *= K;\n}")) {
+			texts.put("main.frag", text);
+			var made = adjusted(Map.of(new Control.Key(path("main.frag"),
+					"K"), new double[]{0.25}));
+			assertTrue(text, made.build().tunings().isEmpty());
+			assertTrue(text, program(made.preparation(), "main.frag")
+					.contains("const float K = 0.25;"));
+		}
+		texts.put("main.frag", control.replace("K", "r") +
+				"void main() { gl_FragColor = vec4(vec4(r).r); }");
+		assertTrue(adjusted(Map.of()).build().tunings().isEmpty());
+	}
+
+	@Test
+	public void aNameThatIsNotCompiledOrOfAnotherPassIsInNoWay() {
+		texts.put("main.frag", lines("#pragma se input \"sim.frag\"",
+				"uniform sampler2D sim;",
+				"#pragma se control \"K\" min=0 max=1",
+				"const float K = 0.5; // K",
+				"#define TWICE (K * 2.0)",
+				"#if 0", "float K;", "#endif",
+				"void main() {",
+				"gl_FragColor = texture2D(sim, vec2(TWICE + K)); }"));
+		texts.put("sim.frag", lines("float f(float K) { return K; }",
+				"void main() { float K = 1.0; gl_FragColor = vec4(f(K)); }"));
+		assertEquals(1, adjusted(Map.of()).build().tunings().size());
+	}
+
+	@Test
+	public void aUniformHasANameNoProgramHas() {
+		texts.put("main.frag", lines("#pragma se input \"sim.frag\"",
+				"uniform sampler2D sim;",
+				"#pragma se control min=0 max=1",
+				"const float K = 0.5;",
+				"float se_control0 = 2.0;",
+				"void main() {",
+				"gl_FragColor = texture2D(sim, vec2(K * se_control0)); }"));
+		texts.put("sim.frag", lines("float se_con\\\ntrol1 = 2.0;",
+				"void main() { gl_FragColor = vec4(se_control1); }"));
+		var names = adjusted(Map.of()).build().tunings();
+		assertEquals(1, names.size());
+		assertFalse(names.get(0).name(), Set.of("se_control0", "se_control1")
+				.contains(names.get(0).name()));
+	}
+
+	// Kept values are doubles: one at the end of its range stays in it.
+	@Test
+	public void aValueAtTheEndOfItsRangeIsInIt() {
+		texts.put("main.frag", lines(
+				"#pragma se control min=1 max=1.00000008",
+				"const float K = 1.0;",
+				"void main() { gl_FragColor = vec4(K); }"));
+		var prepared = ControlValues.prepare(prepare(null), path("main.frag"),
+				Map.of(new Control.Key(path("main.frag"), "K"),
+						new double[]{1.00000008}), BuiltinNames.ALL);
+		assertTrue(program(prepared, "main.frag").contains(
+				"const float K = 1.00000008;"));
+	}
+
+	// The text may have changed since it ran: a choice is its word.
+	@Test
+	public void aTuningBuildTakesAChoiceByItsWord() {
 		texts.put("main.frag", SHADER);
-		var controls = controls();
-		int at = SHADER.indexOf("0.5; // how");
-		var tuned = new TunedPreparation.Replacement(path("main.frag"), at,
-				at + 3, "(se_tune0)");
-		var build = ControlValues.build(new Project(), controls, Map.of(
-				key(controls, "DROPS"), new double[]{0.85},
-				key(controls, "LIGHTS"), new double[]{1}),
-				Set.of(key(controls, "DROPS")), List.of(tuned));
-		assertEquals(List.of(key(controls, "DROPS")), build.dropped());
-		assertEquals(List.of("(se_tune0)", "1"), build.replacements().stream()
-				.map(TunedPreparation.Replacement::text)
-				.collect(java.util.stream.Collectors.toList()));
-		assertTrue(build.tunings().isEmpty());
-		// Tuned beside it, nothing is dropped.
-		int other = SHADER.indexOf("1.0);");
-		var beside = ControlValues.build(new Project(), controls, Map.of(
-				key(controls, "DROPS"), new double[]{0.85}), Set.of(),
-				List.of(new TunedPreparation.Replacement(path("main.frag"),
-						other, other + 3, "(se_tune0)")));
-		assertTrue(beside.dropped().isEmpty());
-		assertEquals(2, beside.replacements().size());
+		var author = controls();
+		var values = Map.of(key(author, "LIGHTS"), new double[]{1});
+		texts.put("main.frag", SHADER.replace("Neon, Harbour",
+				"Harbour, Neon"));
+		assertTrue(program(ControlValues.prepareTuned(tuned("1.0);", "0.5);"),
+				path("main.frag"), author, values, BuiltinNames.ALL),
+				"main.frag").contains("const int LIGHTS = 2;"));
+		texts.put("main.frag", SHADER.replace("Neon", "Moon"));
+		assertTrue(program(ControlValues.prepareTuned(tuned("1.0);", "0.5);"),
+				path("main.frag"), author, values, BuiltinNames.ALL),
+				"main.frag").contains("const int LIGHTS = 0;"));
 	}
 
-	@Test
-	public void theSameConstantOfTwoFilesIsOneUniformAndOneText() {
-		texts.put("main.frag", lines("#include \"a.glsl\"",
-				"#include \"b.glsl\"", "void main() {}"));
-		texts.put("a.glsl", lines("#pragma se control min=0 max=1",
-				"const float K = 0.5;"));
-		texts.put("b.glsl", lines("#pragma se control min=0 max=1",
-				"const float K = 0.25;"));
-		var controls = controls();
-		var both = Set.of(controls.get(0).key(), controls.get(1).key());
-		var build = ControlValues.build(new Project(), controls, Map.of(
-				controls.get(0).key(), new double[]{0.75},
-				controls.get(1).key(), new double[]{0.125}), both,
-				List.of());
-		assertEquals(1, build.tunings().size());
-		assertEquals(List.of(controls.get(0).key()),
-				List.copyOf(build.uniforms().keySet()));
-		assertEquals(List.of("\n", "0.125"), build.replacements().stream()
-				.map(TunedPreparation.Replacement::text)
-				.collect(java.util.stream.Collectors.toList()));
+	private ControlValues.Made adjusted(Map<Control.Key, double[]> values) {
+		return ControlValues.prepare(prepare(null), path("main.frag"), values,
+				true, BuiltinNames.ALL);
+	}
+
+	private static String source(RenderPlan.Program program,
+			ControlValues.Build build) {
+		var errors = new ArrayList<ProjectDiagnostic>();
+		var source = PlanSource.of(program, 2, build.tunings(), errors);
+		assertEquals(List.of(), errors);
+		return source.fragment();
 	}
 
 	// The build that starts, of files no editor has open: the include that
@@ -321,6 +418,40 @@ public class ControlValuesTest {
 				same, BuiltinNames.ALL));
 		assertTrue(author == ControlValues.prepare(author, path("main.frag"),
 				Map.of(), BuiltinNames.ALL));
+	}
+
+	// The open panel's build: every control a uniform, also one at the
+	// author's value, but one GLSL needs as a constant; closed, the text.
+	@Test
+	public void theOpenPanelsBuildHasUniformsButForConstants() {
+		texts.put("main.frag", lines(
+				"#pragma se control min=1 max=8",
+				"const int N = 4;",
+				"#pragma se control min=0 max=1",
+				"const float K = 0.5;",
+				"#pragma se control min=0 max=2",
+				"uniform float time;",
+				"float a[N];",
+				"void main() { gl_FragColor = vec4(K + a[0]); }"));
+		var author = prepare(null);
+		var n = key(author.plan().controls(), "N");
+		var k = key(author.plan().controls(), "K");
+		var values = Map.of(n, new double[]{6});
+		var open = ControlValues.prepare(author, path("main.frag"), values,
+				true, BuiltinNames.ALL);
+		assertEquals(List.of(k), List.copyOf(open.build().uniforms()
+				.keySet()));
+		var lines = program(open.preparation(), "main.frag");
+		assertTrue(lines.contains("const int N = 6;"));
+		assertFalse(lines.contains("const float K = 0.5;"));
+		// A value set without a build is taken.
+		assertTrue(open.build().set(k, new double[]{0.25}));
+		assertEquals(0.25, open.build().tunings().get(0).value(), 0);
+		var closed = ControlValues.prepare(author, path("main.frag"), values,
+				false, BuiltinNames.ALL);
+		assertTrue(closed.build().tunings().isEmpty());
+		assertTrue(program(closed.preparation(), "main.frag")
+				.contains("const float K = 0.5;"));
 	}
 
 	private List<Control> controls() {

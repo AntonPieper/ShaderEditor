@@ -21,6 +21,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -90,6 +91,13 @@ public final class ProjectFileManager {
 		// could not be tuned (errors say why; empty otherwise).
 		default void onTuningEnded(@NonNull List<ProjectDiagnostic> errors) {
 		}
+
+		// A build of the text runs: shader, if any, has these controls, with
+		// these values chosen.
+		default void onControls(@Nullable ProjectPath shader,
+				@NonNull List<Control> controls,
+				@NonNull Map<Control.Key, double[]> values) {
+		}
 	}
 
 	public interface Engine {
@@ -158,6 +166,16 @@ public final class ProjectFileManager {
 	private OpenProject tunedProject;
 	@Nullable
 	private Set<Integer> tunedStates;
+	// What runs.
+	@Nullable
+	private Chosen ran;
+	// The open panel's build, whose uniforms take a value without a build,
+	// and the values set since it was asked for; an answer for a panel
+	// asked before is void.
+	@Nullable
+	private ControlValues.Build adjusted;
+	private final Map<Control.Key, double[]> adjustedNow = new HashMap<>();
+	private int adjustAsked;
 	@Nullable
 	private ProjectFile file;
 	// What changed outside the app, once made.
@@ -414,7 +432,15 @@ public final class ProjectFileManager {
 	}
 
 	// A build with what somebody chose for its controls.
-	private record Chosen(@Nullable Preparation preparation, float speed) {
+	private record Chosen(@Nullable ProjectPath entry,
+			@Nullable Preparation author, @Nullable Preparation preparation,
+			float speed, @NonNull Map<Control.Key, double[]> values) {
+		@NonNull
+		private List<Control> controls() {
+			return author != null && author.plan() != null
+					? author.plan().controls()
+					: List.of();
+		}
 	}
 
 	// At once for a build without controls.
@@ -425,7 +451,8 @@ public final class ProjectFileManager {
 		if (entry == null || preparation == null ||
 				preparation.plan() == null ||
 				preparation.plan().controls().isEmpty()) {
-			done.done(new Chosen(preparation, 1f));
+			done.done(new Chosen(entry, preparation, preparation, 1f,
+					Map.of()));
 			return;
 		}
 		holds.projects().chosen(project, entry,
@@ -436,8 +463,9 @@ public final class ProjectFileManager {
 					speed = (float) value.getValue()[0];
 				}
 			}
-			return new Chosen(ControlValues.prepare(preparation, entry,
-					values, UniformTable.builtins()), speed);
+			return new Chosen(entry, preparation, ControlValues.prepare(
+					preparation, entry, values, UniformTable.builtins()),
+					speed, values);
 		}, done);
 	}
 
@@ -462,12 +490,75 @@ public final class ProjectFileManager {
 			engine.continuePlan(preparation, now.getQuality(),
 					Arrays.asList(key, project.running()), List.of(),
 					null);
+		} else {
+			// Nothing runs, as for a folder without a shader: a picture or
+			// errors left from before are not this project's.
+			runner.run(preparation, prepared.nothingRuns(),
+					now.getQuality(), made.speed());
+		}
+		runs(made);
+	}
+
+	// A build of the text replaces the open panel's.
+	private void runs(@NonNull Chosen made) {
+		ran = made;
+		adjusted = null;
+		++adjustAsked;
+		listener.onControls(made.entry(), made.controls(), made.values());
+	}
+
+	/**
+	 * Build what runs with values, as the last build of the text read it:
+	 * while open with its controls as uniforms (but those GLSL needs as
+	 * constants), else in the text. The picture goes on meanwhile.
+	 */
+	public void adjust(@NonNull Map<Control.Key, double[]> values,
+			boolean open) {
+		Chosen runs = ran;
+		if (runs == null || runs.controls().isEmpty()) {
 			return;
 		}
-		// Nothing runs, as for a folder without a shader: a picture or errors
-		// left from before are not this project's.
-		runner.run(preparation, prepared.nothingRuns(),
-				now.getQuality(), made.speed());
+		int asked = ++adjustAsked;
+		adjustedNow.clear();
+		if (!open) {
+			adjusted = null;
+		}
+		ran = new Chosen(runs.entry(), runs.author(), runs.preparation(),
+				runs.speed(), values);
+		tuning.execute(() -> {
+			ControlValues.Made made = ControlValues.prepare(runs.author(),
+					runs.entry(), values, open, UniformTable.builtins());
+			ContextCompat.getMainExecutor(activity).execute(() -> {
+				if (asked != adjustAsked) {
+					return;
+				}
+				ControlValues.Build uniforms = made.build();
+				// What a finger set meanwhile.
+				for (Map.Entry<Control.Key, double[]> value :
+						adjustedNow.entrySet()) {
+					uniforms.set(value.getKey(), value.getValue());
+				}
+				adjusted = open ? uniforms : null;
+				engine.continuePlan(made.preparation(), file.getQuality(),
+						Arrays.asList(key, runs.entry()),
+						uniforms.tunings(), null);
+			});
+		});
+	}
+
+	/**
+	 * Write value of a control that is a uniform of the open panel's
+	 * build, shown with the next frame; false for any other.
+	 */
+	public boolean setAdjusted(@NonNull Control.Key key,
+			@NonNull double[] value) {
+		adjustedNow.put(key, value);
+		ControlValues.Build uniforms = adjusted;
+		if (uniforms == null || !uniforms.set(key, value)) {
+			return false;
+		}
+		engine.applyTuning();
+		return true;
 	}
 
 	// Its context's once it has one, else the device's, which the context
@@ -503,6 +594,8 @@ public final class ProjectFileManager {
 		build = null;
 		built = null;
 		builtEntry = null;
+		ran = null;
+		++adjustAsked;
 		OpenProject project = left.getProject();
 		Object drawn = engine.drawn(Arrays.asList(key, project.running()));
 		if (drawn != null) {
@@ -675,8 +768,22 @@ public final class ProjectFileManager {
 				done.done(null);
 				return;
 			}
-			project.prepare(UniformTable.builtins(), texts, false,
-					prepared -> done.done(prepared.preparation()));
+			project.prepare(UniformTable.builtins(), texts, false, prepared -> {
+				Preparation tuned = prepared.preparation();
+				Chosen runs = ran;
+				if (project() != project || tuned == null || runs == null ||
+						runs.values().isEmpty()) {
+					done.done(tuned);
+					return;
+				}
+				tuning.execute(() -> {
+					Preparation made = ControlValues.prepareTuned(tuned,
+							runs.entry(), runs.controls(), runs.values(),
+							UniformTable.builtins());
+					ContextCompat.getMainExecutor(activity).execute(
+							() -> done.done(made));
+				});
+			});
 		}
 
 		// Even of a text that changed meanwhile: it retires the session's.
@@ -685,7 +792,13 @@ public final class ProjectFileManager {
 			OpenProject project = project();
 			if (project != null) {
 				project.prepare(UniformTable.builtins(), Map.of(), true,
-						prepared -> done.done(prepared.preparation()));
+						prepared -> chosen(project, prepared.preparation(),
+								made -> {
+							if (project() == project) {
+								runs(made);
+								done.done(made.preparation());
+							}
+						}));
 			}
 		}
 

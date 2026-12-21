@@ -257,7 +257,7 @@ public final class TunedPreparation {
 		return null;
 	}
 
-	private static boolean reads(@NonNull RenderPlan.Program program,
+	static boolean reads(@NonNull RenderPlan.Program program,
 			@NonNull ProjectPath path) {
 		for (SourceLocation location : program.sourceMap().lines()) {
 			if (location != null && path.equals(location.file())) {
