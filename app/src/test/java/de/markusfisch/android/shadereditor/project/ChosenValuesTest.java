@@ -205,6 +205,16 @@ public class ChosenValuesTest {
 		assertValue("a.frag", "DROPS", 0.85);
 	}
 
+	@Test
+	public void aCommentNeitherHidesADeclarationNorMakesOne() {
+		assertTrue(ChosenValues.declares(
+				"const float DROPS = 0.5; // rain", "DROPS"));
+		assertTrue(ChosenValues.declares(
+				"/* a */ const float DROPS = 0.5; /* b\nc */", "DROPS"));
+		assertFalse(ChosenValues.declares(
+				"/*\nconst float DROPS = 0.5;\n*/", "DROPS"));
+	}
+
 	// "I change the number in the code".
 	@Test
 	public void aNumberTypedWhereFilesCanBeChangedTakesMineAway() {

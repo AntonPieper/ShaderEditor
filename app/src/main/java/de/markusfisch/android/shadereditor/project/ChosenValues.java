@@ -156,7 +156,7 @@ public final class ChosenValues implements PictureStore.Follower {
 
 	/** Whether text declares constant as a control can be declared. */
 	public static boolean declares(String text, String constant) {
-		for (String line : text.split("\n")) {
+		for (String line : PreprocessorScan.code(text).split("\n")) {
 			if (line.contains(constant) &&
 					ControlDeclaration.declares(line, constant)) {
 				return true;
