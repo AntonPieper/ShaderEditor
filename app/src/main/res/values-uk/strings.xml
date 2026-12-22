@@ -358,7 +358,7 @@
 	<string name="nav_others_loading">Завантажуються шейдери інших людей…</string>
 	<string name="nav_others_offline">Немає з’єднання. Ці вже в телефоні.</string>
 	<string name="nav_others_grey">Немає з’єднання. Сірим воно потрібне.</string>
-	<string name="nav_others_failed">What other people made cannot be read right now</string>
+	<string name="nav_others_failed">Сайт зараз недоступний. Ці вже в телефоні.</string>
 	<string name="nav_others_newer_app">What other people made needs a newer ShaderEditor</string>
 	<string name="nav_other_loading">Завантаження: %s…</string>
 	<string name="nav_other_offline">%s is not on this phone yet and needs a connection</string>

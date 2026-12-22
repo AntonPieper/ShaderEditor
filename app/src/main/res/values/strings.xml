@@ -348,7 +348,7 @@
 	<string name="nav_others_loading">Loading what other people made…</string>
 	<string name="nav_others_offline">No connection. These are on this phone.</string>
 	<string name="nav_others_grey">No connection. The grey ones need one.</string>
-	<string name="nav_others_failed">What other people made cannot be read right now</string>
+	<string name="nav_others_failed">The site cannot be reached now. These are on this phone.</string>
 	<string name="nav_others_newer_app">What other people made needs a newer ShaderEditor</string>
 	<string name="nav_other_loading">Loading %s…</string>
 	<string name="nav_other_offline">%s is not on this phone yet and needs a connection</string>
