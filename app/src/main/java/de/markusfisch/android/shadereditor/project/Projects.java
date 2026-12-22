@@ -86,11 +86,8 @@ public final class Projects {
 
 	public Projects(Context context) {
 		this.context = context.getApplicationContext();
-		sessions = new ProjectSessions(sessionsDir(context));
-	}
-
-	public static File sessionsDir(Context context) {
-		return new File(context.getNoBackupFilesDir(), "projects");
+		sessions = new ProjectSessions(
+				new File(context.getNoBackupFilesDir(), "projects"));
 	}
 
 	// Use them off the main thread.
@@ -403,7 +400,7 @@ public final class Projects {
 	}
 
 	public Library library() {
-		return new Library(UserFilesProvider.getLibraryDir(context),
+		return new Library(UserFilesProvider.getUserFilesDir(context),
 				context.getFilesDir());
 	}
 
@@ -510,19 +507,6 @@ public final class Projects {
 
 	// See WallpaperSnapshots.install. The wallpaper service looks again
 	// when the preference of the wallpaper shader changes.
-	public void setWallpaper(Preparation preparation, ProjectPath entry,
-			float quality, ProjectPath origin, Callback<String> done) {
-		setWallpaper(preparation, entry, quality, origin, null, done);
-	}
-
-	// source: the name of the folder the shader is from, to show.
-	public void setWallpaper(Preparation preparation, ProjectPath entry,
-			float quality, ProjectPath origin, String source,
-			Callback<String> done) {
-		setWallpaper(preparation, entry, quality, 0, origin, source, done);
-	}
-
-	// As fast as the screen for 0.
 	public void setWallpaper(Preparation preparation, ProjectPath entry,
 			float quality, int frameRateLimit, ProjectPath origin,
 			String source, Callback<String> done) {
