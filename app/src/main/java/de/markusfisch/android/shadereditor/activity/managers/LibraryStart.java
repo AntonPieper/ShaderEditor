@@ -183,6 +183,15 @@ public final class LibraryStart {
 		open(true, true);
 	}
 
+	/**
+	 * Show what the start shows, the file of another folder that was open
+	 * last included: a link that gave nothing leaves the screen as it
+	 * would have been without it.
+	 */
+	public void showStart() {
+		open(true, false);
+	}
+
 	/** Open the library after that failed, and show nothing by itself. */
 	public void openAgain() {
 		open(false, false);

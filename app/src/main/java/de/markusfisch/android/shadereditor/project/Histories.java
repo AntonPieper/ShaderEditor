@@ -6,13 +6,10 @@ import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.File;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.zip.CRC32;
 
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Document.Change;
@@ -57,17 +54,12 @@ final class Histories {
 
 	/**
 	 * The SHA-256 of the characters, each encoded by itself as the journal
-	 * does, lines ended by a line feed, or null. Unlike a file's bytes,
+	 * does, lines ended by a line feed. Unlike a file's bytes,
 	 * where every lone surrogate is the same '?', it differs for texts that
 	 * differ.
 	 */
 	static String hash(Text text) {
-		MessageDigest digest;
-		try {
-			digest = MessageDigest.getInstance("SHA-256");
-		} catch (NoSuchAlgorithmException e) {
-			return null;
-		}
+		MessageDigest digest = ProjectFiles.sha256();
 		for (int i = 0, lines = text.lineCount(); i < lines; ++i) {
 			digest.update(Journal.encode(text.line(i)));
 			digest.update((byte) '\n');
@@ -93,17 +85,7 @@ final class Histories {
 		} catch (IOException e) {
 			return false;
 		}
-		byte[] body = bytes.toByteArray();
-		CRC32 crc = new CRC32();
-		crc.update(body, 0, body.length);
-		boolean written = Journal.replace(disk, dir, name(path), out -> {
-			DataOutputStream data = new DataOutputStream(out);
-			data.writeInt(MAGIC);
-			data.writeInt(body.length);
-			data.write(body);
-			data.writeInt((int) crc.getValue());
-			data.flush();
-		}, null);
+		boolean written = write(name(path), bytes.toByteArray());
 		// The bound holds while a project stays open, not only when one opens;
 		// the one just written is the newest and stays.
 		trim();
@@ -198,34 +180,25 @@ final class Histories {
 		return listed.toArray(new File[0]);
 	}
 
-	// Null when it is not one.
+	// Null when it is not one: the magic, one block and nothing after.
 	private byte[] body(File file) {
 		try (DataInputStream in = new DataInputStream(
 				new ByteArrayInputStream(disk.read(file,
 						Document.MAX_BYTES)))) {
-			int length = in.readInt() == MAGIC ? in.readInt() : -1;
-			if (length < 0 || length > disk.length(file) - 12) {
-				return null;
-			}
-			byte[] body = new byte[length];
-			in.readFully(body);
-			CRC32 crc = new CRC32();
-			crc.update(body, 0, body.length);
-			return in.readInt() == (int) crc.getValue() ? body : null;
+			byte[] body = in.readInt() == MAGIC
+					? Journal.readBlock(in, Long.MAX_VALUE)
+					: null;
+			return in.read() < 0 ? body : null;
 		} catch (IOException e) {
 			return null;
 		}
 	}
 
 	private boolean write(String name, byte[] body) {
-		CRC32 crc = new CRC32();
-		crc.update(body, 0, body.length);
 		return Journal.replace(disk, dir, name, out -> {
 			DataOutputStream data = new DataOutputStream(out);
 			data.writeInt(MAGIC);
-			data.writeInt(body.length);
-			data.write(body);
-			data.writeInt((int) crc.getValue());
+			Journal.writeBlock(data, body);
 			data.flush();
 		}, null);
 	}
@@ -251,21 +224,9 @@ final class Histories {
 
 	private History parse(ProjectPath path, String hash, File file)
 			throws IOException {
-		byte[] body;
-		try (DataInputStream in = new DataInputStream(
-				new ByteArrayInputStream(disk.read(file,
-						Document.MAX_BYTES)))) {
-			int length = in.readInt() == MAGIC ? in.readInt() : -1;
-			if (length < 0 || length > disk.length(file) - 12) {
-				return null;
-			}
-			body = new byte[length];
-			in.readFully(body);
-			CRC32 crc = new CRC32();
-			crc.update(body, 0, body.length);
-			if (in.readInt() != (int) crc.getValue() || in.read() > -1) {
-				return null;
-			}
+		byte[] body = body(file);
+		if (body == null) {
+			return null;
 		}
 		DataInputStream in = new DataInputStream(
 				new ByteArrayInputStream(body));
@@ -356,11 +317,6 @@ final class Histories {
 	}
 
 	private static String name(ProjectPath path) {
-		String digest = ProjectFiles.revision(
-				path.toString().getBytes(StandardCharsets.UTF_8));
-		if (digest == null) {
-			throw new IllegalStateException("SHA-256 is not available");
-		}
-		return digest.substring(digest.indexOf(':') + 1) + SUFFIX;
+		return Journal.digest(path) + SUFFIX;
 	}
 }

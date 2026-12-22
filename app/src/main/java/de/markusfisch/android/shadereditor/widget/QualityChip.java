@@ -11,6 +11,10 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.widget.AppCompatSpinner;
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+
+import de.markusfisch.android.shadereditor.R;
+
 /**
  * The toolbar's frame-rate and quality chip: a spinner of the
  * qualities, whose tap can open something else instead of its list,
@@ -46,6 +50,21 @@ public class QualityChip extends AppCompatSpinner {
 
 	@Override
 	public boolean performClick() {
+		if (opener == null && !isShown()) {
+			// Gone from the toolbar, from its menu: the list has no
+			// place to drop down from.
+			CharSequence[] items = new CharSequence[getCount()];
+			for (int i = 0; i < items.length; ++i) {
+				items[i] = String.valueOf(getItemAtPosition(i));
+			}
+			new MaterialAlertDialogBuilder(getContext()).setTitle(
+					R.string.passes_quality_label).setSingleChoiceItems(
+					items, getSelectedItemPosition(), (dialog, which) -> {
+						setSelection(which);
+						dialog.dismiss();
+					}).show();
+			return true;
+		}
 		if (opener == null) {
 			return super.performClick();
 		}

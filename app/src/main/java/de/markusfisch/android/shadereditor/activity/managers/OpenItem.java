@@ -3,6 +3,8 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.util.List;
+
 /**
  * What the editor of the main screen has open. The activity and its
  * managers ask it for the toolbar's text and let it save, copy, delete,
@@ -25,6 +27,12 @@ public interface OpenItem {
 	// Null when it has none of its own and shows the frame rate.
 	@Nullable
 	String getSubtitle();
+
+	// What of it is left where there is no room for all, longest first.
+	@NonNull
+	default List<String> getShorterSubtitles() {
+		return List.of();
+	}
 
 	boolean isModified();
 

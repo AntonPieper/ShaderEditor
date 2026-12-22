@@ -11,6 +11,7 @@ import androidx.annotation.Nullable;
 import java.nio.Buffer;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 
 import javax.microedition.khronos.opengles.GL11ExtensionPack;
@@ -39,6 +40,7 @@ class GlDevice {
 	private int maxTextureUnits;
 	private int maxTextureSize;
 	private int maxCubemapSize;
+	private int maxOutputs = 1;
 	// Names by EmptyTexture, 0 where the context has none.
 	private final int[] empties = new int[EmptyTexture.values().length];
 	@Nullable
@@ -59,6 +61,12 @@ class GlDevice {
 		maxTextureSize = units[0];
 		GLES20.glGetIntegerv(GLES20.GL_MAX_CUBE_MAP_TEXTURE_SIZE, units, 0);
 		maxCubemapSize = units[0];
+		if (glesVersion >= 3) {
+			int[] outputs = new int[2];
+			GLES20.glGetIntegerv(GLES30.GL_MAX_DRAW_BUFFERS, outputs, 0);
+			GLES20.glGetIntegerv(GLES30.GL_MAX_COLOR_ATTACHMENTS, outputs, 1);
+			maxOutputs = Math.min(outputs[0], outputs[1]);
+		}
 
 		for (var kind : EmptyTexture.values()) {
 			empties[kind.ordinal()] = glesVersion >= kind.glesVersion
@@ -205,13 +213,13 @@ class GlDevice {
 
 	void allocateTexture2D(@NonNull GlTexture2D texture, int width, int height) {
 		allocateTexture2D(texture, width, height, GLES20.GL_RGBA,
-				GLES20.GL_UNSIGNED_BYTE);
+				GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE);
 	}
 
 	// Returns why it could not, or null.
 	@Nullable
 	String allocateTexture2D(@NonNull GlTexture2D texture, int width,
-			int height, int internalFormat, int type) {
+			int height, int internalFormat, int layout, int type) {
 		if (!texture.isValid()) {
 			return NO_NAME;
 		}
@@ -224,7 +232,7 @@ class GlDevice {
 				width,
 				height,
 				0,
-				GLES20.GL_RGBA,
+				layout,
 				type,
 				null);
 		texture.setSize(width, height);
@@ -246,16 +254,24 @@ class GlDevice {
 		return takeError("glTexSubImage2D");
 	}
 
-	// A device may name drawing into half-float textures and fail at it,
-	// so that is tried once here, on a small target; call it once per
-	// context.
+	// What the context names, from its version and extensions.
 	@NonNull
 	TargetFormats targetFormats(int glesVersion) {
-		var named = TargetFormats.of(glesVersion, extensions());
-		return named.refusal(Format.RGBA16F) != null ||
-				drawsInto(named, Format.RGBA16F)
-				? named
-				: named.withoutHalfFloatDrawing();
+		return TargetFormats.of(glesVersion, extensions());
+	}
+
+	// A device may name drawing into half-float or float textures and
+	// fail at it, so each format a build uses that GL does not promise is
+	// tried once, on a small target, and kept in the result.
+	@NonNull
+	TargetFormats tried(@NonNull TargetFormats formats,
+			@NonNull Collection<Format> used) {
+		for (var format : used) {
+			if (formats.asks(format)) {
+				formats = formats.tried(format, drawsInto(formats, format));
+			}
+		}
+		return formats;
 	}
 
 	@NonNull
@@ -271,7 +287,7 @@ class GlDevice {
 		var framebuffer = createFramebuffer();
 		try {
 			if (allocateTexture2D(texture, PROBE_SIZE, PROBE_SIZE,
-					formats.internalFormat(format),
+					formats.internalFormat(format), formats.layout(format),
 					formats.type(format)) != null) {
 				return false;
 			}
@@ -321,27 +337,6 @@ class GlDevice {
 			texture.setSize(width, height);
 		}
 		return message;
-	}
-
-	// Takes the faces in CUBE_MAP_TARGETS order.
-	@Nullable
-	String uploadCubemap(@NonNull GlCubemap cubemap, @NonNull Bitmap[] faces) {
-		if (!cubemap.isValid()) {
-			return NO_NAME;
-		}
-		clearGlErrors();
-		bindTexture(0, cubemap);
-		for (int i = 0; i < CUBE_MAP_TARGETS.length; ++i) {
-			String message = uploadBitmapInternal(
-					CUBE_MAP_TARGETS[i],
-					faces[i],
-					false);
-			if (message != null) {
-				return message;
-			}
-		}
-		cubemap.setSideLength(faces[0].getWidth());
-		return null;
 	}
 
 	// Takes face 0 to 5, +X, -X, +Y, -Y, +Z, -Z, as RGBA8 rows from the
@@ -464,6 +459,13 @@ class GlDevice {
 	@Nullable
 	String attachColor(@NonNull GlFramebuffer framebuffer,
 			@NonNull GlTexture2D texture) {
+		return attachColor(framebuffer, texture, 0);
+	}
+
+	// As the attachment of an out variable at location.
+	@Nullable
+	String attachColor(@NonNull GlFramebuffer framebuffer,
+			@NonNull GlTexture2D texture, int location) {
 		if (!framebuffer.isValid() || !texture.isValid()) {
 			return NO_NAME;
 		}
@@ -471,12 +473,32 @@ class GlDevice {
 		bindFramebuffer(framebuffer);
 		GLES20.glFramebufferTexture2D(
 				GLES20.GL_FRAMEBUFFER,
-				GLES20.GL_COLOR_ATTACHMENT0,
+				GLES20.GL_COLOR_ATTACHMENT0 + location,
 				GLES20.GL_TEXTURE_2D,
 				texture.getId(),
 				0);
-		framebuffer.setColorAttachment(texture);
+		if (location == 0 || framebuffer.getColorAttachment() == null) {
+			framebuffer.setColorAttachment(texture);
+		}
 		return takeError("glFramebufferTexture2D");
+	}
+
+	// Draws only into the attachments at the locations in read, as bits.
+	void drawBuffers(@NonNull GlFramebuffer framebuffer, int read) {
+		int[] buffers = new int[32 - Integer.numberOfLeadingZeros(read)];
+		for (int i = 0; i < buffers.length; ++i) {
+			buffers[i] = (read & 1 << i) != 0
+					? GLES20.GL_COLOR_ATTACHMENT0 + i
+					: GLES30.GL_NONE;
+		}
+		bindFramebuffer(framebuffer);
+		GLES30.glDrawBuffers(buffers.length, buffers, 0);
+	}
+
+	// How many out variables a pass may write: draw buffers and color
+	// attachments, whichever is fewer; 1 before OpenGL ES 3.0.
+	int getMaxOutputs() {
+		return maxOutputs;
 	}
 
 	// The status of this framebuffer, or 0 when it is not the one bound:

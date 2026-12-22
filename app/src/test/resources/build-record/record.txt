@@ -1,21 +1,21 @@
 examples/3D/Shadow box/main.frag f98b278834f97795
-examples/3D/Skybox/main.frag ec4bd45f3d878ce9
-examples/3D/Still life/main.frag e16d55cd5adba4d5
-examples/First steps/GLES 3/main.frag 3e2c5af7fff1e126
+examples/3D/Skybox/main.frag 3c0a6aeb09480943
+examples/3D/Still life/main.frag ba0b92eeb94d2aa0
+examples/First steps/GLES 3/main.frag 4e56eac5b78e681e
 examples/First steps/Loop/main.frag 23d7094b33f94e16
 examples/First steps/Plot/main.frag a3a881d6ed8dda67
 examples/First steps/Shapes/main.frag aaa56f4ccb5ad758
-examples/First steps/Texture/main.frag e9d2ca7541483697
+examples/First steps/Texture/main.frag dfcb9fc37efbd007
 examples/First steps/Touch/main.frag 5e6c20c33020f389
 examples/Patterns/Blobs/main.frag 67e72a8d81be09fe
-examples/Patterns/Julia/main.frag d881c18b2f02fb39
-examples/Patterns/Swirl/main.frag f86a60360fad2392
-examples/Simulations/Electric Fade/main.frag 824871b381949297
-examples/Simulations/Game of Life/main.frag 9a1a160892dafe7a
-examples/Simulations/Sand/main.frag fc0d4e7c62ba87d9
+examples/Patterns/Julia/main.frag a26478d67526256e
+examples/Patterns/Swirl/main.frag 14833df641a1830b
+examples/Simulations/Electric Fade/main.frag b84727bc5534d59e
+examples/Simulations/Game of Life/main.frag df3c08a292068851
+examples/Simulations/Sand/main.frag 4a47cb6880aa58aa
 examples/Touch & tilt/Back camera/main.frag 377d81bad9e0f116
 examples/Touch & tilt/Battery/main.frag 75a73a30c4053cba
-examples/Touch & tilt/Bloom/main.frag 907e577344c74053
+examples/Touch & tilt/Bloom/main.frag ac4de51ab61835ec
 examples/Touch & tilt/Clock/main.frag 3fc8f23a9e214944
 examples/Touch & tilt/Compass/main.frag a6400b07cdcd8992
 examples/Touch & tilt/Meters/main.frag 0b1f5d693a8bbef2
@@ -23,13 +23,13 @@ examples/Touch & tilt/Mirror/main.frag e312d0a7aef88d16
 examples/Touch & tilt/Notifications/main.frag 84afc87f0c0ed742
 examples/Touch & tilt/Sound/main.frag d166e5e6b3bcf40f
 examples/Touch & tilt/Tilt/main.frag b6efe43b50e0fd28
-examples/Touch & tilt/Trails/main.frag b95b91b7d441b45f
+examples/Touch & tilt/Trails/main.frag b6448993ca698b7d
 examples/Wallpapers/Contours/main.frag e53659780bd49bc6
 examples/Wallpapers/Horizon/main.frag d3c40ca6f1132c27
-examples/Wallpapers/Ink/main.frag 9724c04290141a13
+examples/Wallpapers/Ink/main.frag 0410ca784b41c1e6
 examples/Wallpapers/Night city/main.frag fa6b9df5c1ad640e
-examples/Wallpapers/Rain/main.frag 2e25b30d3de44d35
-examples/Wallpapers/Silk/main.frag 9a9e58e2d0c4babf
+examples/Wallpapers/Rain/main.frag ce9214c5fe0127fe
+examples/Wallpapers/Silk/main.frag d461a76e60dccec8
 raw/default_shader.glsl@project 3d5010f6842566be
 raw/default_shader.glsl@database 466650c59c0a7b29
 examples/3D/Still life/eye.frag fd2655fdd4a7db40
@@ -67,11 +67,11 @@ raw/sample_clock.glsl@database 9c69be108a70daed
 raw/sample_compass.glsl@project bdfcc31ee422835e
 raw/sample_compass.glsl@database ecc3f4e10fe96715
 raw/sample_electric_fade.glsl@project 67291f080c83cd45
-raw/sample_electric_fade.glsl@database 3d2308ac94ae6ade
+raw/sample_electric_fade.glsl@database 1721b93a8992589f
 raw/sample_game_of_life.glsl@project ffa1ff1412b1c895
 raw/sample_game_of_life.glsl@database c9a784285058ceb8
 raw/sample_gles_300.glsl@project dad35687d514307a
-raw/sample_gles_300.glsl@database d1c34faa48b04868
+raw/sample_gles_300.glsl@database 64caad75ea88476b
 raw/sample_horizon.glsl@project 6c178710a4b95ec2
 raw/sample_horizon.glsl@database ab336e2e9db91c90
 raw/sample_loop.glsl@project 18918bbf85ea51b0
@@ -89,20 +89,20 @@ raw/sample_shapes.glsl@database 72d4b9f88839096d
 raw/sample_sound.glsl@project 76f0dcbb6b180c65
 raw/sample_sound.glsl@database 8e0052fa0e3340e5
 raw/sample_swirl.glsl@project 02c34e177056a144
-raw/sample_swirl.glsl@database 33b5fd42472aeac8
+raw/sample_swirl.glsl@database 8a914f16080af658
 raw/sample_texture.glsl@project 083cf1b6aac745c9
-raw/sample_texture.glsl@database 29385f9e05544a34
+raw/sample_texture.glsl@database 7d653fdf404438b4
 raw/sample_tilt.glsl@project 2d20595d4215470e
 raw/sample_tilt.glsl@database 5323cae7e268ef1b
 raw/sample_touch.glsl@project fc40d99d06cbe939
 raw/sample_touch.glsl@database 01d86beec51ab206
 raw/sample_trails.glsl@project 79ac83a9bbaa8dc3
-raw/sample_trails.glsl@database e77423b5ab674b43
-shadertoy/media.json 5638edbe98b61192
-shadertoy/pace.json ff82b74ce317cd24
+raw/sample_trails.glsl@database dd1e9515d267b2ee
+shadertoy/media.json 0a7f9cd305cfcd35
+shadertoy/pace.json 77d7f0131e599f59
 shadertoy/rings.json ee688059e2d07cdb
-shadertoy/ripples.json 32a3493d79277403
-shadertoy/trail.json 169a4805c1ac9b2c
+shadertoy/ripples.json 5137679a8c772ed9
+shadertoy/trail.json ee8919d064d36357
 probes/active-then-elif.frag@project d86a97a3ce89ed85
 probes/active-then-elif.frag@database 52dadae2f5462e9e
 probes/array-prototype.frag@project 6b4c44623700b9c6
@@ -178,7 +178,7 @@ definition/b01_local_prototype_es100.frag@database 965616e6b1251043
 definition/b02_local_prototype_es300.frag@project 5da9a8f658e9e96b
 definition/b02_local_prototype_es300.frag@database 5eb1f0e0b280b3ce
 definition/c01_ext_types_es100.frag@project 435f7b1724ae001f
-definition/c01_ext_types_es100.frag@database ec5bffe696b953b1
+definition/c01_ext_types_es100.frag@database e889e614053ccae9
 definition/d01_global_redeclared_es300.frag@project a3929f4a0020b62e
 definition/d01_global_redeclared_es300.frag@database 276f8d1d042476fb
 definition/e01_loops_scopes_es300.frag@project 856d013ab55137e7
@@ -275,8 +275,8 @@ definition/t03_precision_declarator_list_es100.frag@project 3ddf6ecad8ca22d6
 definition/t03_precision_declarator_list_es100.frag@database 38e41adc2494224b
 definition/t03c_varying_list_and_param_es100.frag@project 5920a0a86170ee20
 definition/t03c_varying_list_and_param_es100.frag@database 38e68c186d2ea600
-definition/t04c_layout_list_and_param.frag@project 5d84444e92cb62cb
-definition/t04c_layout_list_and_param.frag@database f3cf596ebc6636a2
+definition/t04c_layout_list_and_param.frag@project 2ce18551386052a9
+definition/t04c_layout_list_and_param.frag@database a05de9b7bca29c0d
 definition/t05_nonascii_letter_as_compiled_es100.frag@project 899dae4b042e6415
 definition/t05_nonascii_letter_as_compiled_es100.frag@database 8bcb5edc00e78b58
 definition/t05b_nonascii_global_as_compiled_es100.frag@project 4cc6b4a23b7dba72
@@ -292,7 +292,7 @@ definition/t07c_nbsp_local_as_compiled_es100.frag@database 66f56a336ffc2db7
 definition/t07d_continuation_local_es100.frag@project d7b3457b3fa497f1
 definition/t07d_continuation_local_es100.frag@database 5523d2dadf4f5d3c
 definition/t09a_dead_shim_es100.frag@project a99488f61ea1d3bf
-definition/t09a_dead_shim_es100.frag@database dbf5be4e055ea854
+definition/t09a_dead_shim_es100.frag@database 25ad8b4bb21706b9
 definition/t09b_engine_macro_as_compiled_es100.frag@project cab992b52f3fcabc
 definition/t09b_engine_macro_as_compiled_es100.frag@database 0f7a130ca98b39a4
 definition/t10_predefined_es100.frag@project ae3e4b1d92b511e7

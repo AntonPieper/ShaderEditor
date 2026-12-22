@@ -60,7 +60,7 @@ public final class AssetProjectFiles implements ProjectStore {
 			byte[] bytes = DirectoryProjectFiles.readBytes(in, -1, limit);
 			return bytes == null
 					? new Failed(TOO_LARGE)
-					: new Content(bytes, SafProjectFiles.revision(bytes));
+					: new Content(bytes, ProjectFiles.revision(bytes));
 		} catch (FileNotFoundException e) {
 			return null;
 		} catch (IOException e) {
@@ -89,7 +89,7 @@ public final class AssetProjectFiles implements ProjectStore {
 			List<Entry> entries = new ArrayList<>();
 			for (String name : names) {
 				String[] inside = assets.list(dir + "/" + name);
-				entries.add(new Entry(SafProjectFiles.nfc(name),
+				entries.add(new Entry(StoreProblem.nfc(name),
 						inside != null && inside.length > 0));
 			}
 			return new Entries(entries);

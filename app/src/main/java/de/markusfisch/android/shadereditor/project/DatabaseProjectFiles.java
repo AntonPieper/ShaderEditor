@@ -197,10 +197,7 @@ public final class DatabaseProjectFiles implements ProjectFiles {
 
 	@NonNull
 	private static Read content(@NonNull byte[] bytes) {
-		String revision = ProjectFiles.revision(bytes);
-		return revision != null
-				? new Content(bytes, revision)
-				: new Failed("SHA-256 is not available on this device");
+		return new Content(bytes, ProjectFiles.revision(bytes));
 	}
 
 	// A texture that is neither square nor an atlas is in neither list;
