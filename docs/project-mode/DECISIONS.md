@@ -189,3 +189,6 @@ The owner's, kept here as they have no other place.
 - **A pull request for upstream brings its strings translated** (ru, uk, zh, zh-rTW) and says they are machine-made (the maintainer's remark, 2026-12-19).
 - **Debug builds keep the notification listener**, because the notification uniforms must keep working. Play Protect blocks such an APK from a browser, so debug builds are installed with Obtainium (2026-12-19).
 
+## A folder with a manifest is a project (2026-12-23)
+
+The owner's. A folder with a `shader-project.json` is a project, and the main entry written there is that folder's main entry, wherever the folder lies (SPEC 1). Asked whether such a file in a subfolder should name what starts there, the owner said the rule is not about the Run button: it is about what the folder is, and how UI and UX use it stays open. It replaces "a `shader-project.json` deeper in the tree is an ordinary file".
