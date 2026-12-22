@@ -22,6 +22,8 @@ This folder is the design. The implementation plan, its ledger, and the prompts 
 | [EXAMPLES.md](EXAMPLES.md) | The bundled examples and include library: purpose, structure, the set, quality bar |
 | [SHADERTOY.md](SHADERTOY.md) | Importing a shader from ShaderToy without the network: the forms a user can get, the mapping of tabs, buffers and inputs to a project, where it lands, and what is not supported |
 | [ACCEPTANCE.md](ACCEPTANCE.md) | Named, observable acceptance cases |
+| [GLOSSARY.md](GLOSSARY.md) | The words the project uses, and the ones it avoids |
+| [COMMUNITY.md](COMMUNITY.md) | What holds for shared shaders: the community repositories, the gallery site and `pocket-shaders` |
 | [examples/README.md](examples/README.md) | Small executable source fixtures and expected results |
 
 The work is a list of small pull requests in four tracks: **E** cleans up the rendering engine, **M** adds project mode, **X** rebuilds the bundled examples, **L** reworks the editor's language tooling. References to "IMPLEMENTATION" and to PR IDs such as E15 or M4 in this folder mean `docs/agents/project-mode/IMPLEMENTATION.md`.
@@ -38,7 +40,7 @@ uniform sampler2D noise;
 - Ordinary GLSL declarations remain explicit. An input directive attaches to the immediately following direct declaration.
 - There is one directive spelling for inputs: `se input`. No named-target form, `se bind`, `se sampler`, generated uniforms, or `$`/`@`/`_` placeholder expressions.
 - Files have exact logical paths. No pass IDs, asset IDs, basename inference, global-resource fallback, or mandatory directory roles.
-- Open any folder granted by Android. ShaderEditor exposes its own user files through a DocumentsProvider; creation defaults there and Change uses the same native folder picker. Code shared by several shaders lives in a folder that contains them all; that folder is the project.
+- Open any folder granted by Android. ShaderEditor exposes its own user files through a DocumentsProvider; creation defaults there and Change uses the app's own chooser, which leads to Android's picker only for another folder on the device. Code shared by several shaders lives in a folder that contains them all; that folder is the project.
 - Save edits in place. No managed/linked/imported modes, mandatory manifest, or automatic whole-folder copy.
 - Share and Save a copy collect the selected shader and its dependencies; unrelated folder contents require explicit inclusion.
 - Resources selected from the library are copied into the project; already-local files are reused.

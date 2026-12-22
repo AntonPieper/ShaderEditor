@@ -16,7 +16,6 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -384,6 +383,21 @@ public class ChosenValuesTest {
 	}
 
 	@Test
+	public void aLineHalfTypedLosesNothingWhateverElseIsChosen() {
+		choose("a.frag", "DROPS", 0.85);
+		choose("a.frag", "LIGHTS", 1);
+		declare("#pragma se control min", "// #pragma se control min");
+		declare("Neon", "Neo");
+		choose("a.frag", "MIST", 1, 0, 0.125);
+		assertEquals(1, mine("a.frag").size());
+		declare("// #pragma", "#pragma");
+		declare("Neo,", "Neon,");
+		assertValue("a.frag", "DROPS", 0.85);
+		assertValue("a.frag", "LIGHTS", 1);
+		assertValue("a.frag", "MIST", 1, 0, 0.125);
+	}
+
+	@Test
 	public void nothingChosenLeavesNothing() {
 		assertTrue(mine("a.frag").isEmpty());
 		assertNull(keep("a.frag", Map.of()));
@@ -414,13 +428,12 @@ public class ChosenValuesTest {
 
 	// One more of them, as a finger that lifts.
 	private void choose(String shader, String constant, double... value) {
-		Map<Control.Key, double[]> values = new HashMap<>(mine(shader));
 		for (Control control : controls(shader)) {
 			if (control.constant().equals(constant)) {
-				values.put(control.key(), value);
+				assertNull(ChosenValues.keep(store, path(shader),
+						List.of(control), Map.of(control.key(), value)));
 			}
 		}
-		assertNull(keep(shader, values));
 	}
 
 	private String keep(String shader, Map<Control.Key, double[]> values) {

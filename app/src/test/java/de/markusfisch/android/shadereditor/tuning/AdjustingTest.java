@@ -279,7 +279,9 @@ public class AdjustingTest {
 		next.reset(DROPS);
 		next = next.runs(RAIN, ALL, Map.of(DROPS.key(), new double[]{0.8}));
 		assertFalse(next.isChanged(DROPS));
-		assertEquals("time=2.0", text(kept.get(kept.size() - 1)));
+		// Kept once each, by the finger and the reset, not by a build.
+		assertEquals(2, kept.size());
+		assertEquals("LIGHTS=2.0 time=2.0", text(kept.get(1)));
 	}
 
 	// Typed after it was chosen: the author's new number, as the store has

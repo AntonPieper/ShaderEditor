@@ -128,10 +128,11 @@ public final class ProjectFileManager {
 
 	public interface Runner {
 		// Null when nothing runs, and then report nothingRuns. speed: of
-		// the clock, 1 but where somebody chose another.
+		// the clock, 1 but where somebody chose another. given, once the
+		// engine has both, now or later; never when another run came first.
 		void run(@Nullable Preparation preparation,
 				@NonNull List<ProjectDiagnostic> nothingRuns, float quality,
-				float speed);
+				float speed, @NonNull Runnable given);
 	}
 
 
@@ -432,7 +433,7 @@ public final class ProjectFileManager {
 	}
 
 	// A build with what somebody chose for its controls.
-	private record Chosen(@Nullable ProjectPath entry,
+	record Chosen(@Nullable ProjectPath entry,
 			@Nullable Preparation author, @Nullable Preparation preparation,
 			float speed, @NonNull Map<Control.Key, double[]> values) {
 		@NonNull
@@ -485,18 +486,34 @@ public final class ProjectFileManager {
 						error.isMissingSemicolon()) : null;
 		editor.setBuilt(lines != null ? lines.off(at, gles) : null,
 				prepared.texts().get(at), gles, located);
-		if (goesOn && preparation != null) {
+		run(runner, engine, made, prepared.nothingRuns(), now.getQuality(),
+				goesOn ? Arrays.asList(key, project.running()) : null, () -> {
+			// The library answers later, and another build may be made then.
+			if (build == prepared && file != null &&
+					file.getProject() == project) {
+				runs(made);
+			}
+		});
+	}
+
+	// The panel hears of a build only when the engine has its plan and
+	// speed: what a finger set meanwhile then comes last. Goes on from
+	// picture, if any.
+	static void run(@NonNull Runner runner, @NonNull Engine engine,
+			@NonNull Chosen made, @NonNull List<ProjectDiagnostic> nothingRuns,
+			float quality, @Nullable Object picture,
+			@NonNull Runnable given) {
+		Preparation preparation = made.preparation();
+		if (picture != null && preparation != null) {
 			engine.setSpeed(made.speed());
-			engine.continuePlan(preparation, now.getQuality(),
-					Arrays.asList(key, project.running()), List.of(),
+			engine.continuePlan(preparation, quality, picture, List.of(),
 					null);
+			given.run();
 		} else {
 			// Nothing runs, as for a folder without a shader: a picture or
 			// errors left from before are not this project's.
-			runner.run(preparation, prepared.nothingRuns(),
-					now.getQuality(), made.speed());
+			runner.run(preparation, nothingRuns, quality, made.speed(), given);
 		}
-		runs(made);
 	}
 
 	// A build of the text replaces the open panel's.
