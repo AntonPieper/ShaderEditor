@@ -356,7 +356,7 @@ final class FolderBrowser {
 			go(row.enters());
 			return;
 		}
-		Item.Place at = Item.Place.of(level, row.key(), mounts());
+		Item.Place at = placeOf(row);
 		foundIn = finding ? OpenedFrom.of(OpenedFrom.Kind.SEARCH,
 				search.query(), rows(), level, mounts(), at) : null;
 		if (Others.id(row.key()) != null) {
@@ -370,6 +370,12 @@ final class FolderBrowser {
 				row.name(), null, row.changed(), null, row.marks(),
 				row.actions()), false, row.marks(), Tap.of(row.kind(), false));
 		tapWhenOpen();
+	}
+
+	/** Where row, which is listed, is: where a tap on it goes. */
+	@NonNull
+	Item.Place placeOf(@NonNull Row row) {
+		return Item.Place.of(level, row.key(), mounts());
 	}
 
 	/** The search the row tapped last was found by, once. */

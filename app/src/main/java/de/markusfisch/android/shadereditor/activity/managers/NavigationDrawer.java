@@ -70,6 +70,7 @@ import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.fragment.LibraryBackup;
 import de.markusfisch.android.shadereditor.markdown.MarkdownRender;
 import de.markusfisch.android.shadereditor.community.Catalog;
+import de.markusfisch.android.shadereditor.community.Index;
 import de.markusfisch.android.shadereditor.navigation.Aligned;
 import de.markusfisch.android.shadereditor.navigation.Crumb;
 import de.markusfisch.android.shadereditor.navigation.Face;
@@ -136,10 +137,20 @@ public class NavigationDrawer implements ShaderList {
 
 		/** Something is different about the shaders of other people. */
 		void onOthersChanged();
+
+		/**
+		 * Do entry of About, Set as wallpaper or Share, with whole,
+		 * never with the shader open.
+		 */
+		void onWhole(@NonNull AboutMenu.Entry entry,
+				@NonNull Projects.Whole whole);
 	}
 
 	private static final int UNDO_MILLIS = 10000;
+	// What the site calls an example of the app before its name.
+	private static final String EXAMPLE = "shadereditor/";
 	private static final String STATE = "navigation_drawer";
+	private boolean destroyed;
 	private static final String NEW = "new";
 	private static final String NEW_IN = "new_in";
 	private static final String NEW_READS = "new_reads";
@@ -865,6 +876,8 @@ public class NavigationDrawer implements ShaderList {
 
 	@Override
 	public void destroy() {
+		// What this screen asked for shows nowhere from now on.
+		destroyed = true;
 		if (chooser != null) {
 			chooser.dismiss();
 		}
@@ -1882,7 +1895,17 @@ public class NavigationDrawer implements ShaderList {
 
 	private void showRowMenu(@NonNull Item item, @NonNull View view) {
 		Row row = item.row();
-		if (row.actions().isEmpty()) {
+		if (row.actions().contains(Row.Action.ABOUT)) {
+			// An example is where a tap goes, also from a search.
+			String id = Others.id(row.key());
+			Item.Place example = id == null ? browser.placeOf(row) : null;
+			String name = example != null
+					? Others.example(example.key())
+					: null;
+			about(example == null ? id : name != null ? EXAMPLE + name : null,
+					example, null);
+			return;
+		} else if (row.actions().isEmpty()) {
 			return;
 		}
 		PopupMenu popup = new PopupMenu(drawer.getContext(), view, Gravity.END);
@@ -1935,6 +1958,113 @@ public class NavigationDrawer implements ShaderList {
 			return true;
 		});
 		popup.show();
+	}
+
+	/**
+	 * The menu of the shader the site knows by id, the same from a long
+	 * press and from the toolbar: an example of the app's own at example,
+	 * else one of somebody else; version is the checksum of the ZIP of
+	 * the one open, whose licence is the list's only where its entry is
+	 * of that ZIP, else null. An id without its author is no shader of
+	 * the site.
+	 */
+	void about(@Nullable String id, @Nullable Item.Place example,
+			@Nullable String version) {
+		if (id == null || id.indexOf('/') < 1) {
+			return;
+		} else if (others == null) {
+			showAbout(id, example, version);
+		} else {
+			others.read(() -> {
+				if (!destroyed) {
+					showAbout(id, example, version);
+				}
+			});
+		}
+	}
+
+	private void showAbout(@NonNull String asked,
+			@Nullable Item.Place example, @Nullable String version) {
+		Index.Shader shader = others != null ? others.find(asked) : null;
+		// What the list says it is now, also after its author was renamed.
+		String id = shader != null ? shader.id() : asked;
+		String licence = shader != null && (version == null ||
+				version.equals(shader.zip().sha256()))
+				? shader.licence()
+				: "";
+		String author = shader != null
+				? shader.author()
+				: id.substring(0, id.indexOf('/'));
+		String name = shader != null
+				? shader.name()
+				: id.substring(id.indexOf('/') + 1);
+		AboutMenu.Chosen chosen = (entry, answer) -> {
+			if (entry == AboutMenu.Entry.LIKE) {
+				answer.answered();
+				browse(shader.talk());
+			} else {
+				act(id, example, name, entry, answer);
+			}
+		};
+		AboutMenu.show(activity, name, author, shader, licence,
+				example != null, chosen);
+	}
+
+	/**
+	 * Do entry of About with the shader the site knows by id as one
+	 * answer, never with the one open: an example at example is its own
+	 * folder, one of somebody else is what is kept or fetched of it,
+	 * which the menu says it loads until it is there. Where there is no
+	 * answer, nothing is done, and why is told; where the menu was closed
+	 * meanwhile, nothing.
+	 */
+	private void act(@NonNull String id, @Nullable Item.Place example,
+			@NonNull String name, @NonNull AboutMenu.Entry entry,
+			@NonNull AboutMenu.Answer answer) {
+		if (example != null) {
+			answer.answered();
+			act(new Projects.Whole(example.level().key(), null,
+					ProjectPath.parse(example.key()).value(), name), entry);
+		} else if (others != null) {
+			answer.loading();
+			others.take(id, entry == AboutMenu.Entry.FILES, (whole, why) -> {
+				if (destroyed || !answer.answered()) {
+					return;
+				} else if (whole == null) {
+					tell(why);
+				} else {
+					act(whole, entry);
+				}
+			});
+		}
+	}
+
+	private void act(@NonNull Projects.Whole whole,
+			@NonNull AboutMenu.Entry entry) {
+		if (entry == AboutMenu.Entry.FILES) {
+			showFolderOf(whole.key(), whole.entry());
+		} else {
+			host.onWhole(entry, whole);
+		}
+	}
+
+	// Only https leaves the app, as the list was read.
+	private void browse(@NonNull String address) {
+		try {
+			activity.startActivity(new Intent(Intent.ACTION_VIEW,
+					Uri.parse(address)).addCategory(Intent.CATEGORY_BROWSABLE));
+		} catch (ActivityNotFoundException e) {
+			tell(activity.getString(R.string.about_no_browser));
+		}
+	}
+
+	/** Shows the folder the file at path of key lies in. */
+	void showFolderOf(@NonNull String key, @NonNull ProjectPath path) {
+		String folder = path.getFolder();
+		browser.go(folder.isEmpty()
+				? Level.root(key)
+				: Level.folder(key, folder));
+		drawerLayout.openDrawer(drawer);
 	}
 
 	private void addDestructive(@NonNull Menu menu, int id, int title,

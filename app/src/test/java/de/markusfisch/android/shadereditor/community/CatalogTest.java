@@ -94,7 +94,8 @@ public class CatalogTest {
 		}
 		return "{\"version\":1,\"fields\":[\"id\",\"folder\"," +
 				"\"author\",\"subject\",\"zip\",\"bytes\",\"sha256\"," +
-				"\"likes\",\"name\"],\"shaders\":[" + String.join(",", rows) +
+				"\"likes\",\"name\",\"entry\"],\"shaders\":[" +
+				String.join(",", rows) +
 				"]}";
 	}
 
@@ -484,6 +485,56 @@ public class CatalogTest {
 		assertFalse(catalog.isKept(catalog.find("anna/A")));
 		catalog.keep(catalog.find("anna/A"));
 		assertTrue(catalog.isKept(catalog.find("anna/A")));
+	}
+
+	// An id is the shader it leads to by was, in either list.
+	@Test
+	public void anOldIdIsTheShaderItLeadsTo() throws Exception {
+		list("anna/Rain 1", "ben/B 5");
+		look(true);
+		look(true);
+		nextDay();
+		server.on(ALL, "{\"version\":1,\"fields\":[\"id\",\"name\"," +
+				"\"author\",\"zip\",\"bytes\",\"sha256\",\"likes\"," +
+				"\"was\",\"entry\"],\"shaders\":[[\"anna/Drizzle\",\"Drizzle\"," +
+				"\"anna\",\"zips/x.zip\",9,\"" + sum("anna/Drizzle") +
+				"\",1,[\"anna/Rain\"]],[\"ben/B\",\"B\",\"ben\"," +
+				"\"zips/y.zip\",9,\"" + sum("ben/B") + "\",5,[]]]}");
+		look(true);
+		assertEquals(List.of("ben/B", "anna/Rain"), standing());
+		assertEquals(List.of("anna/Drizzle"), later());
+		// Also while its old row stands; any other is as it stands.
+		assertEquals("anna/Drizzle", catalog.find("anna/Rain").id());
+		assertEquals("ben/B", catalog.find("ben/B").id());
+		catalog.look(false);
+		assertEquals("anna/Drizzle", catalog.find("anna/Rain").id());
+	}
+
+	// A list stored before the site said which file runs is no list to
+	// use: the next process asks the site for one that says.
+	@Test
+	public void aListThatSaysNoFileThatRunsIsAskedForAgain()
+			throws InterruptedException {
+		server.on(ALL, all("ben/B 1").replace(",\"entry\"]", "]"));
+		look(true);
+		list("anna/A 1");
+		catalog = catalog();
+		look(true);
+		assertEquals(List.of(), standing());
+		assertEquals(List.of("anna/A"), later());
+	}
+
+	@Test
+	public void whatWaitsForWhatIsStoredRunsOnceItIsRead()
+			throws InterruptedException {
+		boolean[] read = new boolean[1];
+		catalog.read(() -> read[0] = true);
+		assertFalse(read[0]);
+		settle();
+		assertTrue(read[0]);
+		read[0] = false;
+		catalog.read(() -> read[0] = true);
+		assertTrue("read before", read[0]);
 	}
 
 	@Test

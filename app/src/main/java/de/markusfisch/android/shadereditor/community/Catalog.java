@@ -46,10 +46,15 @@ public final class Catalog {
 		void loaded(All all, Site.Failure failure);
 	}
 
-	// The list as it was read once.
+	// The list as it was read once; byWas: each old id, what it leads to.
 	private record All(Site site, long at,
 			Map<Order, List<Index.Shader>> ordered,
-			Map<String, Index.Shader> byId, Set<String> kept) {
+			Map<String, Index.Shader> byId, Map<String, Index.Shader> byWas,
+			Set<String> kept) {
+		Index.Shader find(String id) {
+			Index.Shader shader = byId.get(id);
+			return shader != null ? shader : byWas.get(id);
+		}
 	}
 
 	private final Opening opening;
@@ -72,6 +77,8 @@ public final class Catalog {
 	private boolean reading;
 	private boolean asking;
 	private Site.Failure failure;
+	// What waits for what is stored to be read.
+	private final List<Runnable> waiting = new ArrayList<>();
 
 	public Catalog(Opening opening, Executor threads, Executor main) {
 		this.opening = opening;
@@ -122,6 +129,11 @@ public final class Catalog {
 					findNews();
 					ask();
 					changed();
+					List<Runnable> then = new ArrayList<>(waiting);
+					waiting.clear();
+					for (Runnable run : then) {
+						run.run();
+					}
 				});
 			});
 		}
@@ -181,10 +193,18 @@ public final class Catalog {
 		return all != null && !all.byId().isEmpty();
 	}
 
-	/** The shader the site knows by id, or null. */
+	/**
+	 * The shader the site knows by id, also by an id it had before, which
+	 * its was says; null when no list has it. One that stands is what it
+	 * was when somebody looked, unless it has another id since.
+	 */
 	public Index.Shader find(String id) {
 		Index.Shader shader = stands != null ? stands.byId().get(id) : null;
-		return shader == null && all != null ? all.byId().get(id) : shader;
+		if (all != null && (shader == null || !all.byId().containsKey(id))) {
+			Index.Shader now = all.find(id);
+			shader = now != null ? now : shader;
+		}
+		return shader == null && stands != null ? stands.find(id) : shader;
 	}
 
 	/** Whether what is stored is being read. */
@@ -322,6 +342,16 @@ public final class Catalog {
 		});
 	}
 
+	/** Runs then once what is stored was read, reading it if not yet. */
+	public void read(Runnable then) {
+		if (opened != null) {
+			then.run();
+			return;
+		}
+		waiting.add(then);
+		look(false);
+	}
+
 	// Also after a clock was set back, or the list would never be.
 	private boolean isOld(long at) {
 		long age = opened.shelf().now() - at;
@@ -342,9 +372,15 @@ public final class Catalog {
 		return shaders;
 	}
 
+	// null for a stored list of before the site said which file of a
+	// shader runs: none of it opens, so it is asked for again first.
 	private static All read(Site site, Shelf shelf, Site.Got got)
 			throws Index.Unreadable {
+		if (got.offline() != null && !Index.saysEntry(got.bytes())) {
+			return null;
+		}
 		Map<String, Index.Shader> byId = new HashMap<>();
+		Map<String, Index.Shader> byWas = new HashMap<>();
 		Set<String> kept = new HashSet<>();
 		List<Index.Shader> newest = new ArrayList<>();
 		for (Index.Shader shader : Index.all(new String(got.bytes(),
@@ -352,6 +388,11 @@ public final class Catalog {
 			if (!shelf.isHidden(shader.author()) &&
 					byId.put(shader.id(), shader) == null) {
 				newest.add(shader);
+				for (String was : shader.was()) {
+					if (!byWas.containsKey(was)) {
+						byWas.put(was, shader);
+					}
+				}
 				if (shelf.hasShader(shader.zip().sha256())) {
 					kept.add(shader.zip().sha256());
 				}
@@ -368,6 +409,6 @@ public final class Catalog {
 		ordered.put(Order.LIKES, likes);
 		ordered.put(Order.NEWEST, newest);
 		ordered.put(Order.NAME, name);
-		return new All(site, got.at(), ordered, byId, kept);
+		return new All(site, got.at(), ordered, byId, byWas, kept);
 	}
 }

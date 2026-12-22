@@ -961,4 +961,16 @@
 	<string name="step_position">%1$d з %2$d</string>
 	<string name="step_state_open">Ряд відкрито</string>
 	<string name="step_state_closed">Ряд закрито</string>
+	<string name="about_shader">Про шейдер %s</string>
+	<string name="about_licence">ліцензія %s</string>
+	<string name="about_licence_other">власна ліцензія</string>
+	<string name="about_files">Показати його файли</string>
+	<string name="about_like">Вподобати чи коментувати</string>
+	<string name="about_no_browser">На пристрої немає застосунку для вебсторінок</string>
+	<plurals name="about_likes">
+		<item quantity="one">%d вподобання · відкриється сайт</item>
+		<item quantity="few">%d вподобання · відкриється сайт</item>
+		<item quantity="many">%d вподобань · відкриється сайт</item>
+		<item quantity="other">%d вподобання · відкриється сайт</item>
+	</plurals>
 </resources>

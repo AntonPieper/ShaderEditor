@@ -82,7 +82,9 @@ public record Row(String key, Kind kind, Picture picture, String name,
 		NEW_HERE,
 		DELETE,
 		/** Removes it from the top; its files stay. */
-		REMOVE
+		REMOVE,
+		/** Who made it and what can be done with it, all in one menu. */
+		ABOUT
 	}
 
 	/**

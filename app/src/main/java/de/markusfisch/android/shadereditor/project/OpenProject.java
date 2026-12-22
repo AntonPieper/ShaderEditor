@@ -15,6 +15,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.Executor;
 
+import de.markusfisch.android.shadereditor.community.CommunityShaders;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.FileTexts.Callback;
@@ -275,6 +276,7 @@ public final class OpenProject {
 	private final String id;
 	private final String name;
 	private final String location;
+	private final String version;
 	private final ProjectStore store;
 	private final ProjectSessions sessions;
 	// Used on the worker only.
@@ -358,6 +360,10 @@ public final class OpenProject {
 		fromElsewhere = locator != null && locator.kind().fromElsewhere();
 		name = recent != null ? recent.name() : null;
 		location = recent != null ? recent.location() : null;
+		version = locator != null &&
+				locator.kind() == ProjectSessions.Kind.COMMUNITY
+				? CommunityShaders.sum(locator)
+				: null;
 		this.store = store;
 		this.sessions = sessions;
 		this.journal = journal;
@@ -503,6 +509,14 @@ public final class OpenProject {
 		return fromElsewhere && location != null && !location.isEmpty()
 				? location
 				: null;
+	}
+
+	/**
+	 * The checksum of the ZIP of the shader of somebody else this is a
+	 * version of, or null.
+	 */
+	public String version() {
+		return version;
 	}
 
 	/**

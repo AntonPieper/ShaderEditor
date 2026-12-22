@@ -35,6 +35,17 @@ public class OthersTest {
 		assertNull(Others.subject("lib"));
 	}
 
+	// About knows a shader by author and path: an id without both has none.
+	@Test
+	public void onlyAnIdOfAuthorAndPathHasAbout() {
+		assertTrue(Others.row("mira/Tide", "Tide", "mira", false, false)
+				.actions().contains(Row.Action.ABOUT));
+		for (String id : List.of("mira", "/Tide", "")) {
+			assertFalse(id, Others.row(id, "Tide", "mira", false, false)
+					.actions().contains(Row.Action.ABOUT));
+		}
+	}
+
 	@Test
 	public void everyExampleHasANameOfItsOwn() {
 		List<String> names = new ArrayList<>();
