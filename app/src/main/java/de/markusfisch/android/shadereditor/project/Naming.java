@@ -81,6 +81,20 @@ public final class Naming {
 	}
 
 	/**
+	 * The pass that {@link #checkPass} wants beside vertex: the file that
+	 * is there where only its case differs, else X.frag for X.vert.
+	 */
+	public String passNamed(String vertex) {
+		String pass = ShaderLanguage.passOf(vertex);
+		for (String name : names) {
+			if (fold(name).equals(fold(pass))) {
+				return name;
+			}
+		}
+		return pass;
+	}
+
+	/**
 	 * The stem of a file name made from title, anything a shader was once
 	 * called, or null: a character {@link #check} would refuse becomes '_',
 	 * white space at both ends, dots at the start and a shader ending go,

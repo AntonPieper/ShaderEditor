@@ -143,4 +143,12 @@ public class NamingTest {
 		// Anywhere else a .vert is a file like any other.
 		assertEquals(Naming.Problem.NONE, naming.check("other.vert"));
 	}
+
+	@Test
+	public void theRefusalNamesThePassThatIsThere() {
+		Naming naming = new Naming(List.of("X.frag", "Blur.FRAG"));
+		assertEquals("X.frag", naming.passNamed("x.vert"));
+		assertEquals("Blur.FRAG", naming.passNamed("blur.vert"));
+		assertEquals("other.frag", naming.passNamed("other.vert"));
+	}
 }

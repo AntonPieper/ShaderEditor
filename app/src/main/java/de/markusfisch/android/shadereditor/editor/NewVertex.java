@@ -19,7 +19,7 @@ public final class NewVertex {
 			#pragma se draw points vertices=12 blend=add
 			void main() { // gl_VertexID is which point this is: 0 to 11
 				float x = (float(gl_VertexID) + 0.5) / 6.0 - 1.0;
-				gl_Position = vec4(x, 0.5 * sin(3.1416 * x), 0.0, 1.0);
+				gl_Position = vec4(x, 0.4 * sin(3.1416 * x), 0.0, 1.0);
 				gl_PointSize = 32.0;
 			}
 			""";

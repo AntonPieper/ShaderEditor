@@ -507,7 +507,6 @@ public final class BuiltTrees implements BuiltLines {
 		return null;
 	}
 
-
 	// Whether the declaration of symbol has the qualifier word.
 	private static boolean qualified(Knowledge.Symbol symbol, String word) {
 		String detail = symbol.detail();

@@ -305,7 +305,8 @@ public final class NewSheet {
 
 	/**
 	 * Say why name cannot be taken, for problem: null when it can, empty
-	 * when nothing needs to be said.
+	 * when nothing needs to be said. For NO_PASS, name is the pass that is
+	 * wanted (see {@link Naming#passNamed}).
 	 */
 	@Nullable
 	public static String describe(@NonNull Context context,
@@ -318,7 +319,7 @@ public final class NewSheet {
 			case HIDDEN -> context.getString(R.string.nav_name_hidden);
 			case TAKEN -> context.getString(R.string.nav_name_taken, name);
 			case NO_PASS -> context.getString(R.string.nav_name_no_pass,
-					ShaderLanguage.passOf(name));
+					name);
 		};
 	}
 
@@ -327,7 +328,9 @@ public final class NewSheet {
 		Naming.Problem problem = naming == null
 				? Naming.Problem.NONE
 				: pass ? naming.checkPass(name) : naming.check(name);
-		String says = describe(context, problem, name);
+		String says = describe(context, problem,
+				problem == Naming.Problem.NO_PASS
+						? naming.passNamed(name) : name);
 		nameLayout.setError(says != null && !says.isEmpty() ? says : null);
 		create.setEnabled(!busy && ready && problem == Naming.Problem.NONE &&
 				!name.isEmpty());
