@@ -256,6 +256,38 @@ public class FindingTest {
 				.kind());
 	}
 
+	// Beside the examples, under the same heading and by the same ranks:
+	// by name, by who made it, by what they say of it.
+	@Test
+	public void shadersOfOtherPeopleAreFoundAmongTheExamples() {
+		Finding finding = new Finding(words());
+		Finding.Root explore = root(true, false);
+		finding.add(explore, items("Wallpapers/Rain/main.frag"));
+		finding.add(explore, Others.row("mira/Wet/Rainy day", "Rainy day",
+				"by mira", true, true), "mira", "Umbrellas cross the street");
+		finding.add(explore, Others.row("tomoko/Koi", "Koi", "by tomoko",
+				true, false), "tomoko", "A pond in the rain");
+
+		assertEquals(List.of("Rainy day", "Rain", "Koi"),
+				names(finding, "rain", "Explore"));
+		assertEquals(List.of("Rainy day"), names(finding, "MIRA"));
+		assertEquals(List.of("Koi"), names(finding, "pond tomoko"));
+		List<Row> rows = finding.find("rain", 10).sections().get(0).rows();
+		// As an example does, each says its sentence, whatever found it.
+		assertEquals("Umbrellas cross the street", rows.get(0).detail());
+		assertEquals("Umbrellas cross the street",
+				rows.get(0).picture().under());
+		assertTrue(rows.get(0).picture().dim());
+		assertEquals("A pond in the rain", rows.get(2).detail());
+		// The row it is in Explore: a tap and its picture find it by its key.
+		assertEquals("mira/Wet/Rainy day", Others.id(rows.get(0).key()));
+		// One that says nothing of itself says who made it.
+		finding.add(explore, Others.row("ben/Fog", "Fog", "by ben", true,
+				false), "ben", "");
+		assertEquals("by ben", finding.find("fog", 10).sections().get(0)
+				.rows().get(0).detail());
+	}
+
 	private static Finding.Root root(boolean explore, boolean near) {
 		return new Finding.Root("abcd1234", explore ? "\u0000explore/" : KEY,
 				Set.of(), Set.of(), Set.of(), null, item -> null, explore,

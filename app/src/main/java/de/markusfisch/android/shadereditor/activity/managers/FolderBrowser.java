@@ -32,7 +32,9 @@ import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
 import de.markusfisch.android.shadereditor.navigation.Notice;
+import de.markusfisch.android.shadereditor.navigation.OpenedFrom;
 import de.markusfisch.android.shadereditor.navigation.Order;
+import de.markusfisch.android.shadereditor.navigation.Others;
 import de.markusfisch.android.shadereditor.navigation.Recent;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.Tap;
@@ -92,6 +94,9 @@ final class FolderBrowser {
 	private final Handler handler;
 	private final StorageRoot storageRoot;
 	private final LibraryRoot libraryRoot;
+	// The shaders of other people in Explore, or null where none are.
+	@Nullable
+	private OtherShaders others;
 	@Nullable
 	private final FolderSource.Opener opener;
 	@Nullable
@@ -135,6 +140,9 @@ final class FolderBrowser {
 	// open.
 	@Nullable
 	private Item tapped;
+	// The search the tapped row was found by, until it is taken.
+	@Nullable
+	private OpenedFrom foundIn;
 
 	/**
 	 * @param view   holds the path and the lists
@@ -167,6 +175,26 @@ final class FolderBrowser {
 		search = view.findViewById(R.id.navigation_search) != null
 				? new GoToFile(view, holds, handler, this)
 				: null;
+	}
+
+	/** Takes what lists the shaders of other people in Explore. */
+	void setOthers(@Nullable OtherShaders others) {
+		this.others = others;
+	}
+
+	@Nullable
+	OtherShaders others() {
+		return others;
+	}
+
+	/** The session of the examples, which list them too, is key. */
+	void setExamples(@Nullable String key) {
+		if (others != null && !others.isIn(key)) {
+			others.setExamples(key);
+			if (folder != null && folder.key().equals(key)) {
+				folder.setDecoration(others);
+			}
+		}
 	}
 
 	@NonNull
@@ -329,11 +357,37 @@ final class FolderBrowser {
 			return;
 		}
 		Item.Place at = Item.Place.of(level, row.key(), mounts());
+		foundIn = finding ? OpenedFrom.of(OpenedFrom.Kind.SEARCH,
+				search.query(), rows(), level, mounts(), at) : null;
+		if (Others.id(row.key()) != null) {
+			go(storageRoot.mounts().get(0).enters());
+			host.onTap(new Item(null, row, false, row.marks(),
+					Tap.of(row.kind(), false)));
+			return;
+		}
 		go(at.level());
 		tapped = new Item(null, new Row(at.key(), row.kind(), row.picture(),
 				row.name(), null, row.changed(), null, row.marks(),
 				row.actions()), false, row.marks(), Tap.of(row.kind(), false));
 		tapWhenOpen();
+	}
+
+	/** The search the row tapped last was found by, once. */
+	@Nullable
+	OpenedFrom takeFoundIn() {
+		OpenedFrom taken = foundIn;
+		foundIn = null;
+		return taken;
+	}
+
+	/** The rows the level lists, in the order they stand. */
+	@NonNull
+	List<Row> rows() {
+		List<Row> rows = new ArrayList<>();
+		for (Listing.Section section : listing.sections()) {
+			rows.addAll(section.rows());
+		}
+		return rows;
 	}
 
 	private void tapWhenOpen() {
@@ -349,10 +403,22 @@ final class FolderBrowser {
 		return outer(level).equals(Level.TOP);
 	}
 
+	/** Goes to a level somebody tapped: what it lists may be asked for. */
+	void visit(@NonNull Level to) {
+		if (others != null && others.isIn(to.key())) {
+			others.look(true);
+		}
+		go(to);
+	}
+
 	// Slides the next level in from the side it lies on; a level
 	// beside this one, or one shown while the list is not in view, just
 	// replaces it.
 	void go(@NonNull Level to) {
+		if (others != null) {
+			// While the level it was tapped in is still the one listed.
+			others.cancel();
+		}
 		Level from = outer(level);
 		to = outer(to);
 		restored = false;
@@ -485,7 +551,9 @@ final class FolderBrowser {
 				refresh();
 			}
 		});
-		made.setDecoration(projects.isLibrary(key) ? libraryRoot : null);
+		made.setDecoration(projects.isLibrary(key)
+				? libraryRoot
+				: others != null && others.isIn(key) ? others : null);
 		if (restored) {
 			made.again(at);
 		} else {
@@ -559,25 +627,33 @@ final class FolderBrowser {
 	}
 
 	private void show() {
-		path.show(path(level), this::go);
+		path.show(path(level), this::visit);
 		// Explore says Example, not the lock.
 		readOnly.setVisibility(listing.readOnly() &&
 				listing.bar() != Listing.Bar.SEARCH
 				? View.VISIBLE
 				: View.GONE);
 		subtitle.setText(listing.subtitle());
+		boolean hasLine = others != null && others.areIn(level);
+		// Where a line can come, its room is kept, so that the list does
+		// not move when it does.
 		((View) subtitle.getParent()).setVisibility(
-				listing.subtitle() == null ? View.GONE : View.VISIBLE);
+				listing.subtitle() != null
+						? View.VISIBLE
+						: hasLine ? View.INVISIBLE : View.GONE);
 		adapter(list).setQuery(finding ? search.query() : null);
 		// What is found has an order of its own, which is not chosen.
 		boolean chosen = host.choosesLook();
 		boolean tiles = chosen && ShaderEditorApp.preferences.drawerPictures();
 		adapter(list).setTiles(tiles);
 		adapter(list).setOrder(chosen && listing.sortable()
-				? context.getString(ShaderEditorApp.preferences
-						.sortByLastModification()
-						? R.string.nav_order_changed
-						: R.string.nav_order_name)
+				? hasLine
+						? context.getString(OtherShaders.title(
+								others.order()))
+						: context.getString(ShaderEditorApp.preferences
+								.sortByLastModification()
+								? R.string.nav_order_changed
+								: R.string.nav_order_name)
 				: null);
 		((GridLayoutManager) list.getLayoutManager()).setSpanCount(tiles
 				? Tiles.perLine(context.getResources().getConfiguration()
@@ -591,6 +667,7 @@ final class FolderBrowser {
 		if (pendingScroll != null && listing.size() > 0 && (notice == null ||
 				notice.kind() != Notice.Kind.READING) &&
 				(folder == null || !folder.awaitsRows(level)) &&
+				(others == null || !others.isReading(level)) &&
 				(search == null || !search.isSettling())) {
 			RecyclerView.LayoutManager layout = list.getLayoutManager();
 			if (layout != null) {
@@ -608,7 +685,7 @@ final class FolderBrowser {
 					@Override
 					public void onTap(@NonNull Item item) {
 						switch (item.tap()) {
-							case ENTER -> go(item.row().enters());
+							case ENTER -> visit(item.row().enters());
 							case MORE -> {
 								if (finding) {
 									search.more();
@@ -640,12 +717,17 @@ final class FolderBrowser {
 
 					@Override
 					public void onEnter(@NonNull Level level) {
-						go(level);
+						visit(level);
 					}
 
 					@Override
 					public void onLink() {
-						go(level.enter(Level.ALL));
+						if (others != null && others.areIn(level)) {
+							others.showAllNew();
+							refresh();
+						} else {
+							go(level.enter(Level.ALL));
+						}
 					}
 
 					@Override
@@ -729,6 +811,9 @@ final class FolderBrowser {
 			@Nullable
 			@Override
 			public Bitmap image(@NonNull Row row) {
+				if (isOther(row)) {
+					return others.image(row);
+				}
 				ImageFaces.Small small = small(row);
 				return small != null ? small.bitmap() : null;
 			}
@@ -755,6 +840,10 @@ final class FolderBrowser {
 
 			@Override
 			public void want(@NonNull Row row, @NonNull Runnable ready) {
+				if (isOther(row)) {
+					others.want(row, ready);
+					return;
+				}
 				String id = imageId(row);
 				Item.Place at = Item.Place.of(level, row.key(), mounts());
 				OpenProject project = finding
@@ -768,10 +857,18 @@ final class FolderBrowser {
 
 			@Override
 			public void unwant(@NonNull Row row) {
+				if (isOther(row)) {
+					others.unwant(row);
+					return;
+				}
 				String id = imageId(row);
 				if (id != null) {
 					imageFaces.unwant(id);
 				}
+			}
+
+			private boolean isOther(@NonNull Row row) {
+				return others != null && Others.id(row.key()) != null;
 			}
 
 			@Nullable

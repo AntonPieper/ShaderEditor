@@ -317,6 +317,23 @@
 	<string name="nav_explore_wallpaper">其中任何一个都可以作为你的动态壁纸。</string>
 	<string name="nav_order_changed">Last changed</string>
 	<string name="nav_order_name">By name</string>
+	<string name="nav_order_liked">最受喜欢</string>
+	<string name="nav_order_newest">最新</string>
+	<string name="nav_by">作者：%s</string>
+	<string name="nav_new_since">上次之后新增</string>
+	<string name="nav_new_count">%d 个新作品</string>
+	<string name="nav_others_loading">正在加载其他人的作品…</string>
+	<string name="nav_others_offline">无网络连接。这些已在手机上。</string>
+	<string name="nav_others_grey">无网络连接。灰色的需要联网。</string>
+	<string name="nav_others_failed">目前无法连接网站。这些已在手机上。</string>
+	<string name="nav_others_newer_app">What other people made needs a newer ShaderEditor</string>
+	<string name="nav_other_loading">正在加载 %s…</string>
+	<string name="nav_other_offline">%s is not on this phone yet and needs a connection</string>
+	<string name="nav_other_gone">%s is not there any more</string>
+	<string name="nav_other_damaged">%s arrived damaged. Tap it to try again</string>
+	<string name="nav_other_too_large">%s is too large to open</string>
+	<string name="nav_other_storage">%s could not be kept: the storage is full</string>
+	<string name="nav_other_failed">%s cannot be loaded right now</string>
 	<string name="nav_pictures">Pictures</string>
 	<string name="nav_list">List</string>
 	<string name="nav_recent">最近</string>
@@ -850,4 +867,11 @@
 	<string name="icon_call">Call</string>
 	<string name="icon_fold">Fold</string>
 	<string name="icon_classic">经典</string>
+	<!-- The row of pictures behind the shader's name: its heading for a search,
+		what a screen reader says of the name, and of each picture -->
+	<string name="step_search">搜索“%s”</string>
+	<string name="step_name_opens">%1$s，打开：%2$s</string>
+	<string name="step_position">第 %1$d 个，共 %2$d 个</string>
+	<string name="step_state_open">已展开</string>
+	<string name="step_state_closed">已收起</string>
 </resources>

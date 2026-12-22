@@ -1,0 +1,35 @@
+<!-- The row of pictures the shader's name opens: over the code and the
+	picture, which it moves nothing of. -->
+<LinearLayout
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	android:id="@+id/step_row"
+	android:layout_width="match_parent"
+	android:layout_height="wrap_content"
+	android:layout_gravity="top"
+	android:background="@color/se_level_bar"
+	android:clickable="true"
+	android:elevation="8dp"
+	android:focusable="false"
+	android:importantForAccessibility="no"
+	android:orientation="vertical"
+	android:visibility="gone">
+
+	<TextView
+		android:id="@+id/step_heading"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:ellipsize="middle"
+		android:paddingHorizontal="@dimen/se_margin_screen"
+		android:paddingTop="8dp"
+		android:singleLine="true"
+		android:textAppearance="?attr/textAppearanceTitleSmall"
+		android:textColor="?attr/colorOnSurface" />
+
+	<androidx.recyclerview.widget.RecyclerView
+		android:id="@+id/step_list"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:clipToPadding="false"
+		android:overScrollMode="never"
+		android:paddingBottom="8dp" />
+</LinearLayout>

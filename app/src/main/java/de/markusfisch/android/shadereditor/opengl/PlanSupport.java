@@ -3,7 +3,9 @@ package de.markusfisch.android.shadereditor.opengl;
 import androidx.annotation.NonNull;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 
 import de.markusfisch.android.shadereditor.project.HostDirective.Filter;
 import de.markusfisch.android.shadereditor.project.HostDirective.Format;
@@ -20,6 +22,8 @@ import de.markusfisch.android.shadereditor.project.RenderPlan.Source;
 final class PlanSupport {
 	private static final String LINEAR = ", which needs " +
 			"OES_texture_half_float_linear; this device does not have it, ";
+	private static final String FLOAT = ", which a 32-bit float target " +
+			"does not allow, ";
 
 	private PlanSupport() {
 	}
@@ -28,11 +32,32 @@ final class PlanSupport {
 	static List<ProjectDiagnostic> refusals(
 			@NonNull RenderPlan plan,
 			@NonNull TargetFormats formats) {
+		return refusals(plan, formats, Integer.MAX_VALUE);
+	}
+
+	// maxOutputs: how many out variables a pass may write on the device.
+	@NonNull
+	static List<ProjectDiagnostic> refusals(
+			@NonNull RenderPlan plan,
+			@NonNull TargetFormats formats,
+			int maxOutputs) {
 		var errors = new ArrayList<ProjectDiagnostic>();
 		var passes = plan.passes();
 		for (int i = 0; i < passes.size(); ++i) {
 			var pass = passes.get(i);
 			var target = pass.target();
+			var program = plan.programs().get(pass.program());
+			for (var output : program.outputs()) {
+				var at = program.sourceMap().locate(output.line());
+				if (output.location() >= maxOutputs && at != null &&
+						!at.isGenerated()) {
+					errors.add(error(output.name() + " is at location " +
+							output.location() + ", and this device writes " +
+							"at most " + maxOutputs + " outputs a pass " +
+							"(locations 0 to " + (maxOutputs - 1) + ")",
+							at.file(), at.line()));
+				}
+			}
 			var refusal = formats.refusal(target.format());
 			if (refusal != null) {
 				errors.add(error(refusal, target.file(), target.line()));
@@ -51,7 +76,8 @@ final class PlanSupport {
 						!filters(plan, source.pass(), formats)) {
 					errors.add(error(input.uniform() + " reads " +
 							describe(plan, source.pass()) + " with a linear " +
-							"filter" + LINEAR + "read it with filter=nearest",
+							"filter" + linear(plan, source.pass()) +
+							"read it with filter=nearest",
 							input.file(), input.line()));
 				}
 			}
@@ -59,18 +85,35 @@ final class PlanSupport {
 			if (initial != null && initial.kind() == Source.Kind.PASS &&
 					!filters(plan, initial.pass(), formats)) {
 				errors.add(error("initial stretches " +
-						describe(plan, initial.pass()) + " linearly" + LINEAR +
+						describe(plan, initial.pass()) + " linearly" +
+						linear(plan, initial.pass()) +
 						"start from a pass in format=rgba8", target.file(),
 						target.line()));
 			}
 			if (i == plan.output() && target.present() == Filter.LINEAR &&
 					!filters(plan, i, formats)) {
 				errors.add(error("present=linear scales " + describe(plan, i) +
-						LINEAR + "use present=nearest", target.file(),
+						linear(plan, i) + "use present=nearest", target.file(),
 						target.line()));
 			}
 		}
 		return errors;
+	}
+
+	// The formats the targets of a plan are in.
+	@NonNull
+	static Set<Format> formats(@NonNull RenderPlan plan) {
+		var formats = EnumSet.noneOf(Format.class);
+		for (var pass : plan.passes()) {
+			formats.add(pass.target().format());
+		}
+		return formats;
+	}
+
+	// Why the target cannot be read with a linear filter.
+	@NonNull
+	private static String linear(@NonNull RenderPlan plan, int pass) {
+		return format(plan, pass).bits == 32 ? FLOAT : LINEAR;
 	}
 
 	private static boolean isLinear(@NonNull Sampling sampling) {

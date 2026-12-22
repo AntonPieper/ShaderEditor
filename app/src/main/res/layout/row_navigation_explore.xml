@@ -40,6 +40,15 @@
 			android:textAppearance="?attr/textAppearanceTitleMedium"
 			android:textColor="@color/navigation_row_text" />
 
+		<TextView
+			android:id="@+id/explore_new"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:layout_marginStart="8dp"
+			android:maxLines="1"
+			android:textAppearance="?attr/textAppearanceBodyMedium"
+			android:textColor="?attr/colorOnSurfaceVariant" />
+
 		<LinearLayout
 			android:id="@+id/explore_pictures"
 			android:layout_width="wrap_content"

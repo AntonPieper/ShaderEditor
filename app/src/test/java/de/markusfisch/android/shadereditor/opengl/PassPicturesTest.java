@@ -87,7 +87,7 @@ public class PassPicturesTest {
 	static java.util.List<PassPicture> pictures(
 			@NonNull PassInspector inspector, @NonNull FakeEngine engine) {
 		engine.runtime.lastFrames(inspector.sources());
-		return inspector.pictures(null);
+		return inspector.pictures(null, 0);
 	}
 
 	@NonNull

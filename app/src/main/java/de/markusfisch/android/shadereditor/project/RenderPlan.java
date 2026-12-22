@@ -54,20 +54,28 @@ public record RenderPlan(
 	 *              of one read where a plan cannot be made, the first file
 	 *              its includes name that cannot be read, or file where
 	 *              its text has errors but every file named could be read
+	 * @param outputs its out variables, as {@link PassOutputs} reads them
 	 */
 	public record Program(
 			ProjectPath file,
 			List<String> lines,
 			SourceMap sourceMap,
 			int head,
-			ProjectPath lacks) {
+			ProjectPath lacks,
+			List<PassOutputs.Output> outputs) {
 		public Program {
 			lines = List.copyOf(lines);
+			outputs = List.copyOf(outputs);
+		}
+
+		public Program(ProjectPath file, List<String> lines,
+				SourceMap sourceMap, int head, ProjectPath lacks) {
+			this(file, lines, sourceMap, head, lacks, List.of());
 		}
 
 		public Program(ProjectPath file, List<String> lines,
 				SourceMap sourceMap, int head) {
-			this(file, lines, sourceMap, head, null);
+			this(file, lines, sourceMap, head, null, List.of());
 		}
 
 		public String text() {
@@ -120,23 +128,41 @@ public record RenderPlan(
 	 * An image, the output of a pass, the engine sampler named by the
 	 * input's uniform, or what the engine makes of a word (the microphone).
 	 * image is null, pass -1 and word null where they do not apply.
+	 * output is the location of the pass's out variable that is read.
 	 */
-	public record Source(Kind kind, ProjectPath image, int pass, String word) {
+	public record Source(Kind kind, ProjectPath image, int pass,
+			int output, String word) {
 		public enum Kind {IMAGE, PASS, ENGINE, WORD}
 
-		public static final Source ENGINE = new Source(Kind.ENGINE, null, -1,
-				null);
+		public static final Source ENGINE = new Source(Kind.ENGINE, null, -1);
+
+		public Source(Kind kind, ProjectPath image, int pass) {
+			this(kind, image, pass, 0, null);
+		}
+
+		// The first out variable and a word that is none are not written:
+		// whoever has them reads what the text of a plan always said.
+		@Override
+		public String toString() {
+			return "Source[kind=" + kind + ", image=" + image + ", pass=" +
+					pass + (output != 0 ? ", output=" + output : "") +
+					(word != null ? ", word=" + word : "") + "]";
+		}
 
 		public static Source image(ProjectPath image) {
-			return new Source(Kind.IMAGE, image, -1, null);
+			return new Source(Kind.IMAGE, image, -1);
 		}
 
 		public static Source pass(int pass) {
-			return new Source(Kind.PASS, null, pass, null);
+			return new Source(Kind.PASS, null, pass);
+		}
+
+		public static Source pass(int pass, int output) {
+			return new Source(Kind.PASS, null, pass, output, null);
 		}
 
 		public static Source word(String word) {
-			return new Source(Kind.WORD, null, -1, word);
+			return new Source(Kind.WORD, null, -1, 0, word);
 		}
 	}
 

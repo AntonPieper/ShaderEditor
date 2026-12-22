@@ -112,7 +112,14 @@ public final class ProjectFile implements OpenItem {
 	@NonNull
 	private final Listener listener;
 	private final boolean single;
-	private final boolean library;
+	/** Whether the folder is the library; known late after a restart. */
+	public interface Library {
+		boolean is();
+	}
+
+	// Asked when the line is made: a screen made again shows its file
+	// before the library is known.
+	private final Library library;
 	private float quality = 1f;
 	private boolean toldReadOnly;
 	private boolean drawing;
@@ -120,8 +127,8 @@ public final class ProjectFile implements OpenItem {
 	// single: the project is a single file rather than a folder; library:
 	// it is the library.
 	public ProjectFile(@NonNull Context context, @NonNull OpenProject project,
-			@NonNull ProjectPath path, boolean single, boolean library,
-			@NonNull Listener listener) {
+			@NonNull ProjectPath path, boolean single,
+			@NonNull Library library, @NonNull Listener listener) {
 		this.library = library;
 		this.context = context;
 		this.project = project;
@@ -157,16 +164,43 @@ public final class ProjectFile implements OpenItem {
 	@Nullable
 	@Override
 	public String getSubtitle() {
-		// "▶ file" only while that file is drawn: chosen is not running.
-		ProjectPath running = drawing ? project.running() : null;
-		// What comes with the app is an example, as a shader of Explore
-		// says under its name; the path stands on top of the drawer.
-		if (project.fromElsewhere() &&
-				(running == null || running.equals(path))) {
-			return context.getString(R.string.nav_example);
+		List<String> there = inExplore();
+		if (!there.isEmpty()) {
+			return there.get(0);
 		}
+		ProjectPath running = running();
 		return FileLine.of(folder, path.toString(),
-				running != null ? running.toString() : null, library);
+				running != null ? running.toString() : null,
+				library.is());
+	}
+
+	@NonNull
+	@Override
+	public List<String> getShorterSubtitles() {
+		List<String> there = inExplore();
+		return there.isEmpty() ? there : there.subList(1, there.size());
+	}
+
+	// None for what is not of Explore, or while another file runs.
+	@NonNull
+	private List<String> inExplore() {
+		ProjectPath running = running();
+		if (!project.fromElsewhere() ||
+				running != null && !running.equals(path)) {
+			return List.of();
+		}
+		String made = project.madeAs();
+		return FileLine.inExplore(context.getString(R.string.nav_explore),
+				path.toString(), made != null ? folder : null, made != null
+						? context.getString(R.string.nav_by,
+								made.split("/")[0])
+						: null);
+	}
+
+	// "▶ file" only while that file is drawn: chosen is not running.
+	@Nullable
+	private ProjectPath running() {
+		return drawing ? project.running() : null;
 	}
 
 	// As the engine reports it.

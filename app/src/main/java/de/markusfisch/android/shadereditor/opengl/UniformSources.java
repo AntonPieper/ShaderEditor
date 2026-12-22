@@ -93,11 +93,6 @@ final class UniformSources {
 	}
 
 	@NonNull
-	List<ProjectDiagnostic> getWarnings() {
-		return warnings;
-	}
-
-	@NonNull
 	List<ProjectDiagnostic> withWarnings(@NonNull List<ProjectDiagnostic> built) {
 		var diagnostics = new ArrayList<>(built);
 		diagnostics.addAll(warnings);
