@@ -604,7 +604,7 @@ class GlDevice {
 					GLES20.glGetProgramInfoLog(programId),
 					vertexSourceMap != null ? null : fragmentSourceMap);
 			GLES20.glDeleteProgram(programId);
-			return GlProgramBuildResult.failure(infoLog);
+			return GlProgramBuildResult.linkFailure(infoLog);
 		}
 
 		var program = new GlProgram(programId, queryActiveUniforms(programId));

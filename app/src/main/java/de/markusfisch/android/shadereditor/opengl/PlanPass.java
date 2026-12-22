@@ -127,7 +127,11 @@ final class PlanPass {
 			var file = result.failedInVertexShader() &&
 					compiled.vertex() != null
 					? compiled.vertex().file() : compiled.file();
-			for (var error : result.getInfoLog()) {
+			for (var error : result.failedToLink() &&
+					compiled.vertex() != null
+					? StageLink.place(source, compiled.vertex().file(),
+							result.getInfoLog())
+					: result.getInfoLog()) {
 				errors.add(error.file() != null
 						? error
 						: new ProjectDiagnostic(error.severity(),

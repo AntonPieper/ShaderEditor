@@ -431,7 +431,7 @@ class FakeGlDevice extends GlDevice {
 					ProjectDiagnostic.error("syntax error")));
 		}
 		if (vertexSourceMap != null && fails("link")) {
-			return GlProgramBuildResult.failure(DriverLog.parse(linkLog,
+			return GlProgramBuildResult.linkFailure(DriverLog.parse(linkLog,
 					null));
 		}
 		var uniforms = new ArrayList<GlUniform>();
@@ -459,7 +459,7 @@ class FakeGlDevice extends GlDevice {
 				? samplers(vertexSource) : "";
 		int all = samplers.isEmpty() ? 0 : samplers.split(" ").length;
 		if (all > maxVertexTextureUnits) {
-			return GlProgramBuildResult.failure(List.of(
+			return GlProgramBuildResult.linkFailure(List.of(
 					ProjectDiagnostic.error("L0010 too many samplers in " +
 							"the vertex shader: " + samplers)));
 		}
@@ -468,7 +468,7 @@ class FakeGlDevice extends GlDevice {
 				? maxCombinedTextureUnits : maxTextureUnits);
 		if (tooMany != null) {
 			return vertexSourceMap != null
-					? GlProgramBuildResult.failure(List.of(tooMany))
+					? GlProgramBuildResult.linkFailure(List.of(tooMany))
 					: GlProgramBuildResult.failure(List.of(tooMany));
 		}
 		programs.put(program.getId(), program);
