@@ -36,7 +36,7 @@ final class SoundMaker {
 
 	// shader draws the sound; sound has the line that names it.
 	record Offer(@NonNull PlanShader shader, @NonNull RenderPlan.Sound sound,
-			int deviceRotation, boolean restarts) {
+			boolean restarts) {
 	}
 
 	final SoundPlayer player;
@@ -103,8 +103,7 @@ final class SoundMaker {
 	// Any thread. What is heard goes on until this one is built, unless it
 	// restarts: then it ends now, and this one begins at sample 0.
 	synchronized void offer(@NonNull Offer offer) {
-		offered = new Offer(offer.shader, offer.sound,
-				offer.deviceRotation, offer.restarts ||
+		offered = new Offer(offer.shader, offer.sound, offer.restarts ||
 				offered != null && offered.restarts);
 		diagnostics = List.of();
 		fresh = false;
@@ -212,7 +211,6 @@ final class SoundMaker {
 			tell(List.of(atLine("No sound: " + refusal)));
 			return;
 		}
-		sources.setDeviceRotation(offer.deviceRotation);
 		var errors = new ArrayList<ProjectDiagnostic>();
 		next = PlanRuntime.link(device, offer.shader, formats, errors);
 		if (next == null) {

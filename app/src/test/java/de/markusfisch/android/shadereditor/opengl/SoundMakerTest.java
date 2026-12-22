@@ -19,6 +19,7 @@ import org.junit.Test;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -237,14 +238,18 @@ public class SoundMakerTest {
 	}
 
 	private static PlanShader shader(String... song) {
+		return shaderOf(lines("uniform int soundSample;",
+				String.join("\n", song), MAIN));
+	}
+
+	private static PlanShader shaderOf(String song) {
 		return new PlanShader(prepare("main.frag", lines("",
 				"#pragma se sound \"Song.frag\"", MAIN),
-				"Song.frag", lines("uniform int soundSample;",
-						String.join("\n", song), MAIN)), 1f, "fix");
+				"Song.frag", song), 1f, "fix");
 	}
 
 	private void show(String... song) {
-		sound.show(shader(song), true, 0);
+		sound.show(shader(song), true);
 	}
 
 	// The blocks up to this one are drawn, a loudspeaker block for each.
@@ -260,7 +265,7 @@ public class SoundMakerTest {
 		// Every call on the host throws or counts.
 		sound.setAudible(true);
 		sound.show(new PlanShader(prepare("main.frag", MAIN), 1f, "fix"),
-				false, 0);
+				false);
 		sound.setPaused(true);
 		sound.restart();
 		sound.applyTuning();
@@ -381,6 +386,41 @@ public class SoundMakerTest {
 		assertEquals(was.units().get(unit), now.units().get(newUnit));
 	}
 
+	// The mark is set at sample 0 and handed on from block to block.
+	@Test
+	public void anUnusedOutputKeepsTheBlockBefore() {
+		var marked = new HashSet<Integer>();
+		var heard = Collections.synchronizedList(new ArrayList<Boolean>());
+		device.floats = draw -> {
+			Integer before = draw.units().get(device.programs.get(
+					draw.program()).getTextureUnit("backbuffer"));
+			boolean on = draw.uniforms().get("soundSample")[0] == 0 ||
+					marked.contains(before);
+			if (on) {
+				marked.add(draw.target());
+			} else {
+				marked.remove(draw.target());
+			}
+			heard.add(on);
+			return new float[]{on ? .2f : 0, on ? .2f : 0, 0, 0};
+		};
+		String song = lines("#version 300 es", "uniform int soundSample;",
+				"uniform sampler2D backbuffer;", "uniform vec2 touch;",
+				"layout(location = 0) out vec4 color;");
+		sound.show(shaderOf(song + MAIN), true);
+		sound.setAudible(true);
+		until(5);
+		int old = device.blocks.get(0).program();
+		sound.show(shaderOf(song + lines(
+				"layout(location = 1) out vec4 unused;", MAIN)), true);
+		int at = 5;
+		while (device.blocks.get(device.blocks.size() - 1).program() == old) {
+			until(++at);
+		}
+		until(device.blocks.size() + 3);
+		assertFalse(heard.contains(false));
+	}
+
 	@Test
 	public void anotherSoundBeginsAtItsFirstSample() {
 		show("uniform vec2 touch;");
@@ -390,7 +430,7 @@ public class SoundMakerTest {
 		sound.show(new PlanShader(prepare("main.frag",
 				lines("#pragma se sound \"Other.frag\"", MAIN),
 				"Other.frag", lines("uniform int soundSample;",
-						"uniform vec2 touch;", MAIN)), 1f, "fix"), true, 0);
+						"uniform vec2 touch;", MAIN)), 1f, "fix"), true);
 		int at = 5;
 		while (device.blocks.get(device.blocks.size() - 1).program() == old) {
 			host.take.release();
@@ -616,7 +656,7 @@ public class SoundMakerTest {
 		sound.setAudible(true);
 		until(3);
 		sound.show(new PlanShader(prepare("main.frag", MAIN), 1f, "fix"),
-				true, 0);
+				true);
 		host.take.release(100);
 		contextClosed.acquireUninterruptibly();
 		host.closed.acquireUninterruptibly();

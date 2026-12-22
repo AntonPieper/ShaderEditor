@@ -895,8 +895,7 @@ public final class ShaderEngine {
 		inputs.setFps(next.running().fps());
 		runSources(next);
 		showPasses(next.running());
-		sound.show(shown.shader().shader(), samePicture,
-				sources.getDeviceRotation());
+		sound.show(shown.shader().shader(), samePicture);
 		built = errors;
 		sources.takeWarned();
 		rate.start();

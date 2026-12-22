@@ -52,8 +52,7 @@ final class EngineSound {
 
 	// When this shader draws. A new build of the same picture and sound
 	// goes on from the sample heard.
-	synchronized void show(@NonNull PlanShader shader, boolean samePicture,
-			int deviceRotation) {
+	synchronized void show(@NonNull PlanShader shader, boolean samePicture) {
 		var preparation = shader.preparation();
 		var plan = preparation.plan();
 		var sound = plan != null ? plan.sound() : null;
@@ -75,7 +74,7 @@ final class EngineSound {
 		maker.offer(new SoundMaker.Offer(new PlanShader(new Preparation(
 				sound.plan(), List.of(), List.of(), preparation.files()),
 				1f, shader.textureFix(), shader.tunings(), null), sound,
-				deviceRotation, restarts));
+				restarts));
 		if (starts) {
 			maker.start();
 		}
