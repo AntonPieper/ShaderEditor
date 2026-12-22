@@ -74,6 +74,8 @@ public final class NewSheet {
 	private boolean busy;
 	// Whether the keyboard is open when the sheet is in front again.
 	private boolean keyboard = true;
+	// Whether it makes a pass beside the shader it reads.
+	private boolean pass;
 
 	// The sheet gives its content a parent only once it is set.
 	@SuppressLint("InflateParams")
@@ -172,6 +174,8 @@ public final class NewSheet {
 
 	/** For a pass beside the shader it reads: only its name is asked. */
 	public void showPass() {
+		pass = true;
+		check();
 		dialog.<TextView>findViewById(R.id.new_title).setText(
 				R.string.passes_add_pass);
 		kinds.setVisibility(View.GONE);
@@ -313,6 +317,8 @@ public final class NewSheet {
 					R.string.nav_name_invalid);
 			case HIDDEN -> context.getString(R.string.nav_name_hidden);
 			case TAKEN -> context.getString(R.string.nav_name_taken, name);
+			case NO_PASS -> context.getString(R.string.nav_name_no_pass,
+					ShaderLanguage.passOf(name));
 		};
 	}
 
@@ -320,7 +326,7 @@ public final class NewSheet {
 		String name = nameView.getText().toString().trim();
 		Naming.Problem problem = naming == null
 				? Naming.Problem.NONE
-				: naming.check(name);
+				: pass ? naming.checkPass(name) : naming.check(name);
 		String says = describe(context, problem, name);
 		nameLayout.setError(says != null && !says.isEmpty() ? says : null);
 		create.setEnabled(!busy && ready && problem == Naming.Problem.NONE &&

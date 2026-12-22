@@ -19,7 +19,9 @@ public final class Naming {
 		INVALID_CHARACTER,
 		// It starts with a dot, so the drawer would not show it.
 		HIDDEN,
-		TAKEN
+		TAKEN,
+		// A vertex shader X.vert without the pass X.frag it belongs to.
+		NO_PASS
 	}
 
 	private static final String INVALID = "/\\\":*?<>|";
@@ -30,6 +32,8 @@ public final class Naming {
 	private static final int LONGEST_BYTES = 200;
 
 	private final Set<String> taken = new HashSet<>();
+	// As they are spelled.
+	private final Set<String> names = new HashSet<>();
 
 	// By its name alone: named as GLSL, and not as code meant to be
 	// included. For a count or a guess, never for what runs.
@@ -43,6 +47,7 @@ public final class Naming {
 	public Naming(Iterable<String> names) {
 		for (String name : names) {
 			taken.add(fold(name));
+			this.names.add(name);
 		}
 	}
 
@@ -62,6 +67,17 @@ public final class Naming {
 			return Problem.TAKEN;
 		}
 		return Problem.NONE;
+	}
+
+	/**
+	 * As check, for a pass Add pass makes: X.vert is the vertex stage of
+	 * the pass X.frag, so it is taken only beside it, spelled the same.
+	 */
+	public Problem checkPass(String name) {
+		Problem problem = check(name);
+		String pass = ShaderLanguage.passOf(name.trim());
+		return problem == Problem.NONE && pass != null &&
+				!names.contains(pass) ? Problem.NO_PASS : problem;
 	}
 
 	/**

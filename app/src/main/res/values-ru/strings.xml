@@ -487,6 +487,7 @@
 	<string name="nav_name_invalid">A name cannot contain / \\ : * ? \" &lt; &gt; |</string>
 	<string name="nav_name_hidden">A name that starts with a dot is not shown</string>
 	<string name="nav_name_taken">%s is already here</string>
+	<string name="nav_name_no_pass">A vertex shader belongs beside its pass, %s</string>
 	<string name="nav_cannot_create">%1$s cannot be created: %2$s</string>
 	<string name="nav_cannot_change_folder">Nothing can be created in this folder</string>
 	<string name="nav_run_this_file">Run this file</string>
