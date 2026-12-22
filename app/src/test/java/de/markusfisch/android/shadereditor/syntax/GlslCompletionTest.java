@@ -31,18 +31,6 @@ public class GlslCompletionTest {
 	}
 
 	@Test
-	public void tokenBeforeTheCursor() {
-		Tokens tokens = GlslSyntax.lex("float x;");
-		assertEquals(0, GlslCompletion.tokenBefore(tokens, 1));
-		assertEquals(0, GlslCompletion.tokenBefore(tokens, 5));
-		assertEquals(-1, GlslCompletion.tokenBefore(tokens, 6));
-		assertEquals(1, GlslCompletion.tokenBefore(tokens, 7));
-		assertEquals(2, GlslCompletion.tokenBefore(tokens, 8));
-		assertEquals(-1, GlslCompletion.tokenBefore(tokens, 0));
-		assertEquals(-1, GlslCompletion.tokenBefore(GlslSyntax.lex(""), 0));
-	}
-
-	@Test
 	public void completeKeywordsByPrefix() {
 		assertEquals(Arrays.asList("vec2", "vec3", "vec4"),
 				complete("vec"));
@@ -282,9 +270,8 @@ public class GlslCompletionTest {
 	@Test
 	public void prefixInADirective() {
 		Tokens tokens = GlslSyntax.lex("#def");
-		int index = GlslCompletion.tokenBefore(tokens, 4);
 		assertEquals("def", prefixAt("#def", 4));
-		assertTrue(tokens.inDirective(index));
+		assertTrue(tokens.inDirective(tokens.indexAt(3)));
 		assertFalse(GlslSyntax.lex("x = def").inDirective(2));
 	}
 
@@ -392,7 +379,7 @@ public class GlslCompletionTest {
 	private static List<String> completeAt(@NonNull String text, int cursor,
 			@NonNull List<String> uniforms) {
 		Tokens tokens = GlslSyntax.lex(text);
-		int index = GlslCompletion.tokenBefore(tokens, cursor);
+		int index = tokens.indexAt(cursor - 1);
 		return GlslCompletion.words(
 				text.substring(tokens.start(index), cursor),
 				tokens.inDirective(index),
@@ -406,19 +393,20 @@ public class GlslCompletionTest {
 	 */
 	@NonNull
 	private static String prefixAt(@NonNull String text, int cursor) {
-		Tokens tokens = GlslSyntax.lex(text);
-		int index = GlslCompletion.tokenBefore(tokens, cursor);
-		if (index < 0) {
-			return "";
-		}
-		return text.substring(tokens.start(index), cursor);
+		return text.substring(cursor - at(text, cursor).position(), cursor);
 	}
 
+	// Inside a comment nothing is offered, not even the keys.
 	private static boolean inComment(@NonNull String text, int cursor) {
-		Tokens tokens = GlslSyntax.lex(text);
-		int index = GlslCompletion.tokenBefore(tokens, cursor);
-		return index > -1 &&
-				GlslCompletion.isInComment(tokens, text, index, cursor);
+		return at(text, cursor).words().isEmpty();
+	}
+
+	@NonNull
+	private static GlslCompletion.Completions at(@NonNull String text,
+			int cursor) {
+		return LineCompletionTest.completions(text, cursor,
+				GlslSyntax.INSTANCE.names(text, Syntax.Names.NONE),
+				Syntax.CURRENT, Collections.emptyList(), null);
 	}
 
 	// The call the caret is in, from the tokens before it.
