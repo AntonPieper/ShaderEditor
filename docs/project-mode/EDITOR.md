@@ -48,6 +48,8 @@ The owner's words: a keystroke "must take milliseconds, not 10s, not 100s and de
 - **Up to 500,000 lines or 25 MB: typing, scrolling, pasting and undo stay as fast** (the cost per keystroke of the document model is flat to 500,000 lines, section 5.1). What grows is everything that is O(n) by nature: loading takes on the order of a second off the main thread, the whole-file analysis that feeds completion lags by about a second, memory is about 2 bytes per character, and the shader compiler has long since refused the file. This is where the design degrades instead of falling over.
 - **Above an admission limit the editor does not open the file for editing** and says so. I recommend 16 MB (decision D7). A limit that is checked before the read is how the project layer already treats its other resources (SPEC 11).
 
+**No special case for long lines** (owner, 2026-12-20): work in the editor is measured in characters or in what is visible, never in lines, and nothing has a threshold on a line's length; an algorithm has to take any text, long lines and thousands of empty ones mixed.
+
 **Long lines are the one known exception to "bounded by what is visible".** The unit of storage, tokenizing and layout is the line, so a keystroke costs time proportional to the length of the line it is in. Measured for the document model on the JVM: 8 µs in a line of 10,000 characters, 100 µs in a line of 1,000,000 (section 5.1). Tokenizing it twice, for its state and for its colours, and laying it out add 37 ns per character (measured on the JVM on 2026-12-20): 0.4 ms in a line of 10,000 characters, 7 ms in one of 200,000, and some ten times that on a slow phone. Such a file is slow to edit but does not hang or crash. What is coloured besides the edited and the shown lines is bounded in characters, not in lines. The stock widget has the same limit, because `DynamicLayout` reflows whole paragraphs.
 
 ## 2. Why the stock widget cannot meet them
@@ -275,7 +277,7 @@ Everything the user does becomes one of a small set of commands on the `Document
 | Double tap, long press | Select the word, show the two handles and the floating toolbar | `startActionMode(callback, ActionMode.TYPE_FLOATING)`, available from API 23 |
 | Drag after long press | Extend the selection by words | |
 | Drag a handle | Move that end of the selection; scroll when near an edge | The platform's handle drawables (`textSelectHandleLeft`, `textSelectHandleRight`, `textSelectHandle`), drawn inside the view |
-| Magnifier | While a handle is dragged | `android.widget.Magnifier`, API 28; none before, as in `EditText` |
+| Magnifier | While something is dragged, a handle or the selection a long press started; the handles show once the finger lifts (owner, 2026-11-14) | `android.widget.Magnifier`, API 28; none before, as in `EditText` |
 | Scroll, fling | Both directions, locked to the dominant axis | `OverScroller`, `VelocityTracker` |
 | Mouse | Click, drag to select, wheel to scroll, right click for the toolbar | `onGenericMotionEvent`; needed for desktop mode |
 
@@ -351,7 +353,7 @@ Decision D6 asks for parity with `EditText` before the switch. `EditText` gives 
 
 - **Load:** a background thread reads the bytes, decodes them with `SourceText.decode`, builds the `Text` and the line states, and posts the finished values to the main thread, which wraps them in a `Document`. The main thread's share is setting a field and drawing one frame. Measured on the phone: the main thread's share is 2.0 to 2.7 ms at 5,000 and at 50,000 lines.
 - **Save, drafts, compile:** each takes the document's current `Text` (a reference) and does its O(n) work on its own thread: joining to a string, encoding, stripping trailing white space for the saved copy as `getCleanText` does today.
-- **Paste:** splitting the clip into lines is O(pasted size): 0.7 to 8.6 ms for 235 KB on the phone. For a paste from the clipboard that work, and reading the clip, go to a background thread, and the main thread does one replace when the text is ready, a frame or two later. Text that a keyboard commits arrives on the main thread and is inserted there; that is "the size of the edit". Tokenizing pasted lines beyond the budget goes to the background, so the end of a large paste can be without colours for a few frames.
+- **Paste:** splitting the clip into lines is O(pasted size): 0.7 to 8.6 ms for 235 KB on the phone. A paste reads the clip at once, as Android's text fields do, with no background read and no waiting line; a 1 MB clip or a slow file link may stall once (owner, 2026-11-25; it replaces the background read planned here). Text that a keyboard commits arrives on the main thread and is inserted there; that is "the size of the edit". Tokenizing pasted lines beyond the budget goes to the background, so the end of a large paste can be without colours for a few frames.
 
 ### 4.8 Threading
 
@@ -369,7 +371,7 @@ The main thread owns every `Document`, `LineStyles`, `TextInput` and view; nothi
 
 ### 4.10 What is deliberately not built
 
-Multiple cursors. Code folding. Soft line wrap. A minimap. Bracket matching and auto-closing brackets (neither exists today). Find and replace (it does not exist today; the document makes it easy to add, and it is the first thing I would add afterwards). Rectangular selection. Drag and drop of text. Spell checking. Inline squiggles under error ranges (errors mark whole lines, as today). Variable line heights, images or widgets between lines. Right-to-left paragraphs. A general marker or span API on the document. A plug-in interface for languages beyond `Syntax`. Stylus handwriting gestures, cursor anchor updates for keyboards, content commit (images). The "process text" entries (Translate and the like) that the platform adds to an `EditText`'s toolbar. Autofill and smart text selection, which are switched off or useless for code today.
+Multiple cursors. Code folding. Soft line wrap. A minimap. Bracket matching and auto-closing brackets (neither exists today). Find and replace (it does not exist today; the document makes it easy to add, and it is the first thing I would add afterwards). Rectangular selection. (Drag and drop of text was on this list; the owner asked for it on 2026-11-14 and it is built: a long press picks the selection up.) Spell checking. Inline squiggles under error ranges (errors mark whole lines, as today). Variable line heights, images or widgets between lines. Right-to-left paragraphs. A general marker or span API on the document. A plug-in interface for languages beyond `Syntax`. Stylus handwriting gestures, cursor anchor updates for keyboards, content commit (images). The "process text" entries (Translate and the like) that the platform adds to an `EditText`'s toolbar. Autofill and smart text selection, which are switched off or useless for code today.
 
 ### 4.11 Every behaviour of today's editor, and what becomes of it
 
@@ -416,7 +418,8 @@ From `ShaderEditor`, `LineNumberEditText`, `LineNumberGutter`, `IndentTabs`, `Sh
 | Platform selection handles, magnifier, floating toolbar with cut, copy, paste, select all | Rebuilt (4.5). The toolbar loses the platform's extra entries (Share, Translate and other "process text" apps); Share can be added in one line if wanted |
 | Platform undo on Ctrl+Z, separate from the app's | Replaced by the one history |
 | TalkBack support of `EditText` | Rebuilt to parity before the switch (D6, 4.6); the text a service sees is a window around the caret instead of the first 100,000 characters |
-| Text drag and drop, stylus handwriting into the field | Lost, declared (4.10) |
+| Text drag and drop | Kept (4.10) |
+| Stylus handwriting into the field | Lost, declared (4.10) |
 | The preview behind the editor, the drawer, the toolbar | Untouched; the editor is one view in the same place |
 
 ## 5. Proof
@@ -752,6 +755,8 @@ The new editor draws the lines of a shader's own file that the texts as they are
 - **As the engine compiles it.** A program the engine refuses before compiling it was not compiled: one of GLSL ES 3.00 or later where the device has only OpenGL ES 2.0 dims no line, and the user sees the refusal and plain code. A program of ES 1.00 beside it still does. The OpenGL ES version is that of the engine's context once there is one, else the one the device says it supports, which the context asks for first; the engine and `BuiltTrees` use the same rule (`CompiledSource.compiles`).
 - **Cost.** On the main thread, per edit: the check of the edited lines, at most 4 KB, and a walk over the ranges of dimmed lines. A dimmed line is one run of colour. Per build, on the worker: the trees, read again from those of the build before, which Go to definition then reads too; read from nothing, 3.0 ms for a 2,000-line text and 4.3 ms for 6,000 on the desktop JVM. Per key on a directive line, on the project's worker: 2.7, 5.7 and 9.8 ms for 1,000, 5,000 and 11,000 lines on the desktop JVM (preparing 1.6, 3.5 and 6.1 ms, the trees read on 1.0, 2.2 and 3.6 ms), after which the scope reading only reads the names. Before, a re-check on the editor's own thread read the trees from nothing (2.1, 6.7 and 11.1 ms) and the scope reading prepared and read them a second time. A phone is about ten times slower, and the stale lines wait for the answer as long as it takes.
 - Look up reads the document's own tree since stage 4 (PR 4, LANGUAGE.md 9.12): what an arm that is off by the document's own directives declares is not in it, as for completion, and Look up on a name written there shows the declaration of it seen there; nothing it knows comes from the dimmed lines. Go to lists the file's own names as the programs that compile it with the files around it compile them, the trees the scope reading reads (`Scope.compiled`), so an `#if` on a macro an include defines lists the arm the dims show as compiled; in a file what runs does not compile, those of the file's own programs, as Go to definition. Where no program compiles the file with another file, or before the first reading, it lists what the document's own tree declares. Word completion reads the document's own tree, whose arms that are off by the document's own directives offer nothing; the dimmed lines do not change it.
+
+**Dimming is wanted, macro expansion in Look up is not** (owner, 2026-11-24, after trying both on the phone): grey lines are "the most useful one", the expansions are niche.
 
 ## 16. Tuning several numbers (2026-11-18)
 

@@ -10,9 +10,9 @@ The main actions are **New**, **Open folder**, **Save**, and **Run**. The drawer
 
 ShaderEditor publishes a `DocumentsProvider` root named **ShaderEditor** containing user-created folders, GLSL, assets, and other user documents. Other editors and Android's Files UI can open and edit those same files. Provider access does not expose the DB, preferences, draft journals, caches, or installed wallpaper snapshots.
 
-**Examples** is a folder at the top of the drawer, and the menu entry is a shortcut to it. It holds the bundled examples, one read-only project inside the app. It is listed like any folder; its README gives the sections. Tapping an example opens and runs it in place; edits stay local until the user chooses Save a copy, exactly as for any read-only folder (section 5). An app update replaces the bundled examples and never touches a copy. EXAMPLES.md describes the set and its sections.
+**Explore** is a folder at the top of the drawer, and the menu's Examples is a shortcut to it (NAVIGATION 6.2; examples and other people's shaders are one folder, owner 2026-12-20). It holds the bundled examples, one read-only project inside the app. It is listed like any folder; its README gives the sections. Tapping an example opens and runs it in place; edits stay local until the user chooses Save a copy, exactly as for any read-only folder (section 5). An app update replaces the bundled examples and never touches a copy. EXAMPLES.md describes the set and its sections.
 
-Use the native picker to choose folders, standalone documents, new locations, and external resources. The drawer shows the folders the user has opened and, inside each, its files. It never shows storage the user has not granted; choosing a location stays with Android's picker. Do not build a second device-wide storage browser. Android/provider restrictions still apply: accept any directory the picker grants, including empty folders and folders with unrelated files. A manifest or `main.frag` is never required just to open/browse a folder. Handle read-only folders without rejecting the open action.
+Use the native picker to choose folders and documents outside the app's storage, and external resources. The drawer's top level is the app's own storage, and the folders there are chosen in the drawer's own list (NAVIGATION 6.6.1): the file browser is the same on every level, never a different UI at one of them (owner, 2026-12-06). It never shows storage the user has not granted, and it is not a second device-wide storage browser. Android/provider restrictions still apply: accept any directory the picker grants, including empty folders and folders with unrelated files. A manifest or `main.frag` is never required just to open/browse a folder. Handle read-only folders without rejecting the open action.
 
 Opening a folder edits its files in place. There is no `import versus link` question and no automatic copy into private storage. Expose copying as the familiar explicit **Save a copy** action. Archive opening extracts to a user-chosen folder; it is an operation, not a persistent project type.
 
@@ -22,10 +22,10 @@ Global **New** uses one small creation sheet:
 
 - Name, prefilled with an unused `Untitled` name.
 - Location, defaulting to the folder the drawer shows.
-- A **Change** location action that opens Android's native directory picker.
+- A **Change** location action that opens the app's own chooser, whose last row leads to Android's directory picker.
 - **Create**.
 
-Location defaults to the folder the drawer shows, and on first use to the library, `ShaderEditor` (section 8). Show the result succinctly, for example `ShaderEditor / Untitled.frag`. Create that file from a valid template, make it the running shader, and focus the editor. A new shader is a file, not a folder, so shaders in one folder can share textures and included code. No project-type, renderer, manifest, or storage-mode choices. A separate folder is one step away: Change opens the picker, which can create one, and any writable provider folder works with the identical flow. Remember the last explicitly selected creation parent as a convenience; first use defaults to ShaderEditor, and an unavailable remembered parent returns to that default with a visible location row.
+Location defaults to the folder the drawer shows, and on first use to the library, `ShaderEditor` (section 8). Show the result succinctly, for example `ShaderEditor / Untitled.frag`. Create that file from a valid template, make it the running shader, and focus the editor. A new shader is a file, not a folder, so shaders in one folder can share textures and included code. No project-type, renderer, manifest, or storage-mode choices. A separate folder is one step away: Change opens the chooser, where a folder can be made, and any writable provider folder picked from there works with the identical flow. Remember the last explicitly selected creation parent as a convenience; first use defaults to ShaderEditor, and an unavailable remembered parent returns to that default with a visible location row.
 
 **New** in the drawer offers **Shader** or **Empty file** in the same sheet. A shader has `main` and runs; an empty file opens beside what runs, for include files and passes. Keep optional templates in that action rather than a required wizard. Existing content is never overwritten silently. Suggest an unused name automatically.
 
@@ -66,6 +66,8 @@ Calculate the path relative to the edited file. Do not ask users to type the sam
 Shader inputs default to current frame; a shader that needs the edited one drawn first is inserted with `frame=previous`, as the same frame would be a circle (SPEC 6). Previous frame is a contextual option, not a compulsory decision dialog. A newly created file executes only after it is referenced. Shared include files hold code, not input/target metadata; explain the restriction at the relevant annotation error rather than on every include action.
 
 Output inspection shows a texture from the existing frame/graph and never runs a separate simulation. Hide output selection when only the final image is relevant. Restart is a secondary preview action. Keep per-file text/undo/selection independent.
+
+**Controls of a shader** (SPEC 3.3; decided, not built yet, owner 2026-12-20): their button and the sound switch stand in the toolbar. Moving a slider on a shader of one's own changes nothing in its code until the user taps **Write**.
 
 ## 5. Saving and outside edits without storage modes
 
@@ -150,7 +152,7 @@ Before step 2, **Save as files** converts one shader on request with the usual N
 
 ## 9. Acceptance and implementation restraint
 
-Use the existing Android components and localization/accessibility conventions. Long filenames retain a way to see the full path (the drawer's header shows it, and rows under Running show each file's folder), focus returns to the editor after insertion, and save/error state is not color-only. Do not add an onboarding tour for concepts that the actions already explain.
+Use the existing Android components and localization/accessibility conventions. Long filenames retain a way to see the full path (the drawer's header shows it, and the passes sheet's **Also reads** says what each file is for), focus returns to the editor after insertion, and save/error state is not color-only. Do not add an onboarding tour for concepts that the actions already explain.
 
 Native authoring stays behind one temporary development gate. The gate lifts for single-pass projects once M14 is validated (Gate A); shader inputs then report that they need a newer version until Gate B. No public claim before rendering, provider access, file recovery, and wallpaper cases work. Provider failures and conflicts still need correct handling; simplify their frequency and presentation instead of hiding data loss.
 
