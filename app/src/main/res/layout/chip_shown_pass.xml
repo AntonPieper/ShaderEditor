@@ -1,5 +1,6 @@
 <!-- In the toolbar in place of the frame-rate chip while a pass is
-	shown: its name, and ✕ to show the output again. -->
+	shown: the layers sign of the passes, its name, and ✕ to show the
+	output again. -->
 <com.google.android.material.chip.Chip
 	xmlns:android="http://schemas.android.com/apk/res/android"
 	style="@style/Widget.ShaderEditor.Chip.Shown"

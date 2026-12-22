@@ -25,6 +25,7 @@ import de.markusfisch.android.shadereditor.navigation.Reading;
 import de.markusfisch.android.shadereditor.navigation.Readme;
 import de.markusfisch.android.shadereditor.navigation.Recent;
 import de.markusfisch.android.shadereditor.navigation.Row;
+import de.markusfisch.android.shadereditor.navigation.Wording;
 
 // What the top level, the library's root, lists besides its files: the
 // block Explore first, and what was opened from elsewhere between the
@@ -86,7 +87,7 @@ public class StorageRootTest {
 		for (Reading reading : List.of(Reading.started(),
 				Reading.started().failed("no space"))) {
 			List<Listing.Section> sections = FolderListing.sections(
-					facts(TOP, Order.BY_NAME, reading, ""), WORDS);
+					facts(TOP, Order.BY_NAME, reading, ""), Wording.AT_ZERO);
 			assertEquals(withBlock("wave.frag", "Sketches"),
 					names(rows(sections)));
 		}
@@ -116,7 +117,7 @@ public class StorageRootTest {
 				new Reading.Entry("a.frag", false, 2),
 				new Reading.Entry("main.frag", false, 1));
 		List<Listing.Section> sections = FolderListing.sections(facts(TOP,
-				Order.CHANGED, Reading.started().listed(entries), ""), WORDS);
+				Order.CHANGED, Reading.started().listed(entries), ""), Wording.AT_ZERO);
 		assertNull(sections.get(0).heading());
 		assertTrue(sections.get(0).listed());
 		assertEquals("My folders", sections.get(1).heading());
@@ -135,7 +136,7 @@ public class StorageRootTest {
 				(key, name) -> null, true, Set.of(""), Set.of(), Set.of(),
 				Set.of(), Set.of(), Set.of(), BLOCK, List.of(),
 				null),
-				WORDS);
+				Wording.AT_ZERO);
 		assertEquals(2, sections.size());
 		assertEquals("My shaders", sections.get(1).heading());
 	}
@@ -146,7 +147,7 @@ public class StorageRootTest {
 		List<Listing.Section> sections = FolderListing.sections(facts(TOP,
 				Order.BY_NAME, Reading.started().listed(List.of(
 						new Reading.Entry("fx", true, 3))),
-				"## Mine\n- [All](fx/) What I keep\n"), WORDS);
+				"## Mine\n- [All](fx/) What I keep\n"), Wording.AT_ZERO);
 		assertEquals(withBlock(), names(sections.get(0).rows()));
 		assertEquals("Mine", sections.get(1).heading());
 		assertEquals(List.of("wave.frag", "Sketches"),
@@ -158,7 +159,7 @@ public class StorageRootTest {
 		assertEquals(List.of("a.frag"), names(FolderListing.sections(
 				facts(TOP.enter("fx"), Order.BY_NAME, Reading.started()
 						.listed(List.of(new Reading.Entry("a.frag", false,
-								3))), ""), WORDS).get(0).rows()));
+								3))), ""), Wording.AT_ZERO).get(0).rows()));
 	}
 
 	// A library without a shader says so beside what else the top lists;
@@ -207,7 +208,7 @@ public class StorageRootTest {
 
 	private static List<Row> rest(Order order, List<Reading.Entry> entries) {
 		List<Listing.Section> sections = FolderListing.sections(facts(TOP,
-				order, Reading.started().listed(entries), ""), WORDS);
+				order, Reading.started().listed(entries), ""), Wording.AT_ZERO);
 		return rows(sections);
 	}
 
@@ -243,162 +244,4 @@ public class StorageRootTest {
 	private static List<Boolean> selected(List<Item> items) {
 		return items.stream().map(Item::selected).toList();
 	}
-
-	private static final FolderListing.Words WORDS =
-			new FolderListing.Words() {
-				@Override
-				public String recent() {
-					return "Recent";
-				}
-
-				@Override
-				public String allLink(int count) {
-					return "All " + count;
-				}
-
-				@Override
-				public long now() {
-					return 0;
-				}
-
-				@Override
-				public java.util.TimeZone zone() {
-					return java.util.TimeZone.getTimeZone("UTC");
-				}
-
-				@Override
-				public java.util.Locale locale() {
-					return java.util.Locale.US;
-				}
-
-				@Override
-				public String today() {
-					return "Today";
-				}
-
-				@Override
-				public String thisWeek() {
-					return "This week";
-				}
-
-				@Override
-				public String lastWeek() {
-					return "Last week";
-				}
-
-				@Override
-				public String undated() {
-					return "No date";
-				}
-
-				@Override
-				public String in(String folder) {
-					return "in " + folder;
-				}
-
-				@Override
-				public String datePattern() {
-					return "MMM d";
-				}
-
-				@Override
-				public String holdsShaders(int count) {
-					return count + " shaders";
-				}
-
-				@Override
-				public String holdsFiles(int count) {
-					return count + " files";
-				}
-
-				@Override
-				public String holdsNothing() {
-					return "Empty";
-				}
-
-				@Override
-				public String mainShader() {
-					return "Main shader";
-				}
-
-				@Override
-				public String myFolders() {
-					return "My folders";
-				}
-
-				@Override
-				public String inNoFolder() {
-					return "Not in a folder";
-				}
-
-				@Override
-				public String myShaders() {
-					return "My shaders";
-				}
-
-				@Override
-				public String folders() {
-					return "Folders";
-				}
-
-				@Override
-				public String shaders() {
-					return "Shaders";
-				}
-
-				@Override
-				public String allFiles() {
-					return "All files";
-				}
-
-				@Override
-				public String otherFiles() {
-					return "Other files";
-				}
-
-				@Override
-				public String readmeOrders() {
-					return "Orders this list";
-				}
-
-				@Override
-				public String showMore() {
-					return "Show more";
-				}
-
-				@Override
-				public String shownOf() {
-					return "%1$d of %2$d";
-				}
-
-				@Override
-				public String cannotOpen(long bytes) {
-					return "Cannot be opened here";
-				}
-
-				@Override
-				public String runs(String entry) {
-					return "Runs " + entry;
-				}
-
-				@Override
-				public String defaultShader() {
-					return "Default shader";
-				}
-
-				@Override
-				public String defaultShaderLine() {
-					return "Tap to run it";
-				}
-
-				@Override
-				public String notInFolder() {
-					return "Not in this folder";
-				}
-
-				@Override
-				public String changed(long time) {
-					return "changed " + time;
-				}
-			};
 }

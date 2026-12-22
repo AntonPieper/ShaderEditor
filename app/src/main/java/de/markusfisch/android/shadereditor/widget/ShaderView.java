@@ -28,6 +28,7 @@ import de.markusfisch.android.shadereditor.database.Database;
 import de.markusfisch.android.shadereditor.opengl.Fit;
 import de.markusfisch.android.shadereditor.opengl.Pace;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
+import de.markusfisch.android.shadereditor.opengl.Touch;
 import de.markusfisch.android.shadereditor.opengl.Tuning;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.DatabaseProjectFiles;
@@ -228,8 +229,19 @@ public class ShaderView extends GLSurfaceView {
 	@SuppressLint("ClickableViewAccessibility")
 	@Override
 	public boolean onTouchEvent(MotionEvent event) {
-		engine.pointer(event);
+		pointer(event);
 		return true;
+	}
+
+	public void pointer(@NonNull MotionEvent event) {
+		int count = Math.min(event.getPointerCount(), Touch.MAX_POINTERS);
+		float[] pointers = new float[count * 3];
+		for (int i = 0, p = 0; i < count; ++i) {
+			pointers[p++] = event.getX(i);
+			pointers[p++] = event.getY(i);
+			pointers[p++] = event.getTouchMajor(i);
+		}
+		engine.pointer(new Touch(event.getActionMasked(), pointers, count));
 	}
 
 	public void setShader(@NonNull String text, float quality) {
@@ -369,6 +381,11 @@ public class ShaderView extends GLSurfaceView {
 	// null shows the output.
 	public void showPass(@Nullable ProjectPath file) {
 		engine.showPass(file);
+	}
+
+	// Of a pass with several out variables, the one at location.
+	public void showPass(@Nullable ProjectPath file, int location) {
+		engine.showPass(file, location);
 	}
 
 	// After the value of a tuning set with the plan changed.

@@ -91,11 +91,6 @@ final class UniformSources {
 	}
 
 	@NonNull
-	List<ProjectDiagnostic> getWarnings() {
-		return warnings;
-	}
-
-	@NonNull
 	List<ProjectDiagnostic> withWarnings(@NonNull List<ProjectDiagnostic> built) {
 		var diagnostics = new ArrayList<>(built);
 		diagnostics.addAll(warnings);
@@ -140,7 +135,7 @@ final class UniformSources {
 	@NonNull
 	SensorRegistry sensors() {
 		if (sensors == null) {
-			sensors = SensorRegistry.of(host.context());
+			sensors = host.sensors();
 		}
 		return sensors;
 	}

@@ -350,6 +350,23 @@
 	<string name="nav_explore_wallpaper">Будь-який із них можна зробити живими шпалерами.</string>
 	<string name="nav_order_changed">Last changed</string>
 	<string name="nav_order_name">By name</string>
+	<string name="nav_order_liked">Популярні</string>
+	<string name="nav_order_newest">Нові</string>
+	<string name="nav_by">автор: %s</string>
+	<string name="nav_new_since">Нове з минулого разу</string>
+	<string name="nav_new_count">нових: %d</string>
+	<string name="nav_others_loading">Завантажуються шейдери інших людей…</string>
+	<string name="nav_others_offline">Немає з’єднання. Ці вже в телефоні.</string>
+	<string name="nav_others_grey">Немає з’єднання. Сірим воно потрібне.</string>
+	<string name="nav_others_failed">Сайт зараз недоступний. Ці вже в телефоні.</string>
+	<string name="nav_others_newer_app">What other people made needs a newer ShaderEditor</string>
+	<string name="nav_other_loading">Завантаження: %s…</string>
+	<string name="nav_other_offline">%s is not on this phone yet and needs a connection</string>
+	<string name="nav_other_gone">%s is not there any more</string>
+	<string name="nav_other_damaged">%s arrived damaged. Tap it to try again</string>
+	<string name="nav_other_too_large">%s is too large to open</string>
+	<string name="nav_other_storage">%s could not be kept: the storage is full</string>
+	<string name="nav_other_failed">%s cannot be loaded right now</string>
 	<string name="nav_pictures">Pictures</string>
 	<string name="nav_list">List</string>
 	<string name="nav_recent">Нещодавні</string>
@@ -437,15 +454,13 @@
 	<string name="nav_image_unreadable">%1$s cannot be shown as a picture</string>
 	<string name="nav_image_not_read">%1$s could not be read now; open it again to try once more</string>
 	<string name="nav_reading">Reading this folder…</string>
-	<string name="nav_go_to_file">Go to file</string>
 	<string name="nav_search_close">Close search</string>
-	<string name="nav_search_in">In %1$s and its folders</string>
 	<string name="nav_search_folders">Folders</string>
 	<string name="nav_searching">Still searching…</string>
 	<string name="nav_search_stopped">Stopped searching</string>
 	<string name="search_none">Нічого не знайдено за запитом «%1$s»</string>
-	<string name="nav_search_none">No name or path here contains “%1$s”</string>
-	<string name="nav_search_all">Search all of %1$s</string>
+	<string name="nav_search_none">Нічого не знайдено за запитом «%1$s»</string>
+	<string name="nav_search_what">Шукає серед ваших шейдерів і в Explore: назви, папки та слова, наприклад rain, touch або sound.</string>
 	<string name="nav_search_cut">Too many files: only the nearest were searched</string>
 	<plurals name="nav_search_unread">
 		<item quantity="one">%d folder could not be read</item>
@@ -922,10 +937,28 @@
 	<string name="share_missing_message">Бракує або не можна надіслати:\n\n%s</string>
 	<string name="share_anyway">Усе одно поділитися</string>
 	<string name="not_shared">Не надіслано: %s</string>
+	<string name="full_screen">На весь екран</string>
+	<string name="full_screen_end">Вийти з повноекранного режиму</string>
+	<string name="full_screen_back_ends">Назад — вийти з повноекранного режиму</string>
+	<string name="full_screen_back_shows">Назад покаже її</string>
+	<string name="full_screen_failed">На весь екран, %1$s</string>
+	<plurals name="full_screen_errors">
+		<item quantity="one">%d помилка</item>
+		<item quantity="few">%d помилки</item>
+		<item quantity="many">%d помилок</item>
+		<item quantity="other">%d помилки</item>
+	</plurals>
 	<string name="app_icon">Значок застосунку</string>
 	<string name="app_icon_note">Деякі лаунчери прибирають значок з головного екрана, коли він змінюється. У списку застосунків він залишається.</string>
 	<string name="icon_vector">Vector</string>
 	<string name="icon_call">Call</string>
 	<string name="icon_fold">Fold</string>
 	<string name="icon_classic">Класичний</string>
+	<!-- The row of pictures behind the shader's name: its heading for a search,
+		what a screen reader says of the name, and of each picture -->
+	<string name="step_search">Пошук «%s»</string>
+	<string name="step_name_opens">%1$s, відкриває: %2$s</string>
+	<string name="step_position">%1$d з %2$d</string>
+	<string name="step_state_open">Ряд відкрито</string>
+	<string name="step_state_closed">Ряд закрито</string>
 </resources>

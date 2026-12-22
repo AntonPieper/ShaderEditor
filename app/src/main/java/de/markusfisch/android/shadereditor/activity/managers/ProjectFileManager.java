@@ -46,6 +46,7 @@ import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.tuning.ControlValues;
 import de.markusfisch.android.shadereditor.tuning.TunedPlace;
@@ -63,8 +64,13 @@ import de.markusfisch.android.shadereditor.tuning.Window;
  */
 public final class ProjectFileManager {
 	public interface Listener extends ProjectFile.Listener {
-		// tapped: it was opened by a tap, not shown by something else.
-		void onShown(@NonNull ProjectFile file, boolean tapped);
+		void onShown(@NonNull ProjectFile file);
+
+		// What a tap opened was decided: it shows a picture of its own, as a
+		// shader that starts or ran already, or not, as a file of what ran
+		// or a text.
+		default void onTapDecided(@NonNull ProjectFile file, boolean runs) {
+		}
 
 		// A file was opened, rather than followed to a new name.
 		void onOpened();
@@ -78,11 +84,6 @@ public final class ProjectFileManager {
 		// Files were renamed, deleted or brought back: what a screen read
 		// about a path of the project may have moved.
 		default void onFilesMoved() {
-		}
-
-		// What a tap opened was decided: runs, a shader of its own that
-		// starts or ran already, or not, a file of what ran or a text.
-		default void onTapDecided(@NonNull ProjectFile file, boolean runs) {
 		}
 
 		// As asked, because the text was about to change or run, or because it
@@ -323,7 +324,7 @@ public final class ProjectFileManager {
 		leave();
 		this.key = key;
 		ProjectFile shown = new ProjectFile(activity, project, path, single,
-				holds.projects().isLibrary(key), listener);
+				() -> holds.projects().isLibrary(key), listener);
 		Kept kept = keptQuality;
 		keptQuality = null;
 		if (kept != null && kept.key().equals(key) &&
@@ -340,7 +341,7 @@ public final class ProjectFileManager {
 				project.editorState(path),
 				holds.projects().isLibrary(key) &&
 						Library.convertsShaderToy(path));
-		listener.onShown(shown, tapped);
+		listener.onShown(shown);
 		listener.onOpened();
 		showOutside();
 		if (line > 0) {
@@ -961,11 +962,11 @@ public final class ProjectFileManager {
 				deciding = now;
 			}
 			file = new ProjectFile(activity, project, now, shown.isSingle(),
-					holds.projects().isLibrary(key), listener);
+					() -> holds.projects().isLibrary(key), listener);
 			file.setQuality(shown.getQuality());
 			// A file moved to or from the library's root.
 			onLibrary();
-			listener.onShown(file, false);
+			listener.onShown(file);
 		}
 		stale |= renamed;
 		listener.onFilesMoved();
@@ -989,7 +990,11 @@ public final class ProjectFileManager {
 			return;
 		}
 		OpenProject project = tapped.getProject();
-		OpenProject.Runs runs = project.runs(deciding);
+		// A text is known not to run before its build is.
+		OpenProject.Runs runs = ShaderLanguage.of(deciding.toString()) ==
+				ShaderLanguage.GLSL
+				? project.runs(deciding)
+				: OpenProject.Runs.NO;
 		if (runs == OpenProject.Runs.UNKNOWN) {
 			return;
 		}

@@ -44,6 +44,9 @@ public final class LibraryStart {
 		/** The move found shaders to move; say so until it is done. */
 		void onMoving();
 
+		/** The code starts hidden, or not: see {@link Projects#codeHidden}. */
+		void onEye(boolean hidden);
+
 		/** The library is open, as the session key. */
 		void onLibrary(@NonNull String key);
 
@@ -180,6 +183,15 @@ public final class LibraryStart {
 		open(true, true);
 	}
 
+	/**
+	 * Show what the start shows, the file of another folder that was open
+	 * last included: a link that gave nothing leaves the screen as it
+	 * would have been without it.
+	 */
+	public void showStart() {
+		open(true, false);
+	}
+
 	/** Open the library after that failed, and show nothing by itself. */
 	public void openAgain() {
 		open(false, false);
@@ -251,6 +263,7 @@ public final class LibraryStart {
 		Set<ProjectPath> unsaved = project.unsaved();
 		try {
 			listing.execute(() -> {
+				boolean hidden = projects.codeHidden();
 				Projects.Shown last = library ? null : projects.lastShown();
 				boolean other = last != null && !key.equals(last.id());
 				ProjectPath own = last != null && !other ? last.path() : shown;
@@ -262,7 +275,9 @@ public final class LibraryStart {
 				handler.post(() -> {
 					if (destroyed) {
 						return;
-					} else if (other) {
+					}
+					listener.onEye(hidden);
+					if (other) {
 						listener.onShow(last.id(), last.path(), last.single(),
 								true);
 					} else if (start != null) {

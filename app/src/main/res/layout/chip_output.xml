@@ -1,0 +1,7 @@
+<!-- One picture of a pass that writes several, by its name: a choice among
+	them, the one chosen filled. -->
+<com.google.android.material.chip.Chip
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	style="@style/Widget.ShaderEditor.Chip.Output"
+	android:layout_width="wrap_content"
+	android:layout_height="wrap_content" />

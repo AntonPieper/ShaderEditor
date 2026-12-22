@@ -58,6 +58,16 @@ public class ProjectDiagnosticTest {
 				ProjectDiagnostic.error("bad"))));
 	}
 
+	@Test
+	public void countsTheErrorsAndNotTheWarnings() {
+		ProjectDiagnostic warning = new ProjectDiagnostic(
+				ProjectDiagnostic.Severity.WARNING, "unused", null, 2);
+		assertEquals(0, ProjectDiagnostic.errorCount(List.of()));
+		assertEquals(0, ProjectDiagnostic.errorCount(List.of(warning)));
+		assertEquals(2, ProjectDiagnostic.errorCount(List.of(warning,
+				ProjectDiagnostic.error("a"), ProjectDiagnostic.error("b"))));
+	}
+
 	// Every pass that includes a file reports its faults.
 	@Test
 	public void saysTheSameMistakeOnceInTheOrderOfTheFirst() {

@@ -11,21 +11,24 @@ import android.widget.EditText;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import de.markusfisch.android.shadereditor.R;
-import de.markusfisch.android.shadereditor.navigation.Crumb;
+import de.markusfisch.android.shadereditor.navigation.Explore;
 import de.markusfisch.android.shadereditor.navigation.Finding;
 import de.markusfisch.android.shadereditor.navigation.FolderListing;
-import de.markusfisch.android.shadereditor.navigation.Level;
+import de.markusfisch.android.shadereditor.navigation.Kept;
 import de.markusfisch.android.shadereditor.navigation.Listing;
 import de.markusfisch.android.shadereditor.navigation.Notice;
+import de.markusfisch.android.shadereditor.navigation.Readme;
 import de.markusfisch.android.shadereditor.navigation.Reading;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.project.OpenProject;
@@ -34,19 +37,19 @@ import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.widget.FitColumn;
 
 /**
- * Go to file: a field in the place of the bar's buttons, above the
- * keyboard, that finds what is below the
- * folder shown by name or path. The first key begins one walk through
- * the folders, off the main thread; every key asks what was collected
- * until then ({@link Finding}), one question at a time, and an answer to
- * an older query is dropped. The {@link FolderBrowser} lists the answer.
- * Call it on the main thread.
+ * Search: a field in the place of the bar's buttons, above the keyboard,
+ * that finds what is mine and what is in Explore by the words typed, from
+ * whichever level; the place shown, where it lies elsewhere, is searched
+ * too, and first. The first key begins one walk through the folders, off
+ * the main thread, which reads none that the drawer has read; every key
+ * asks what was collected until then ({@link Finding}), one question at
+ * a time, and an answer to an older query is dropped. The
+ * {@link FolderBrowser} lists the answer. Call it on the main thread.
  */
 final class GoToFile {
 	private static final String QUERY = "query";
 	private static final String SHOWN = "shown";
 	private static final String KEYBOARD = "keyboard";
-	private static final String WIDE = "wide";
 	// After so many files and folders, each some 200 bytes kept, no other
 	// folder is read: 90,000 were more than a heap of 48 MB holds.
 	private static final int MOST = 50_000;
@@ -93,8 +96,6 @@ final class GoToFile {
 	// To query, or to the one before it until that is answered.
 	@Nullable
 	private Finding.Result result;
-	// The walk begins at the root of the place, not at the folder shown.
-	private boolean wide;
 	// Enter was pressed: what query names exactly opens once it is found.
 	private boolean entered;
 	@Nullable
@@ -113,6 +114,7 @@ final class GoToFile {
 		field = view.findViewById(R.id.navigation_search_field);
 		View.OnClickListener opens = v -> {
 			open();
+			browser.refresh();
 			SoftKeyboard.show(context, field);
 		};
 		view.findViewById(R.id.navigation_search).setOnClickListener(opens);
@@ -167,16 +169,22 @@ final class GoToFile {
 	}
 
 	/**
-	 * What is found, in place of listing, or null while nothing is
-	 * searched.
+	 * What is found, in place of listing, or what is searched while there
+	 * is nothing to show yet; null while no search is open.
 	 */
 	@Nullable
 	Listing found(@NonNull Listing listing) {
-		return result != null && walk != null
-				? new Listing(listing.title(), listing.subtitle(),
-						listing.readOnly(), listing.sortable(), listing.bar(),
-						result.sections(), notice(walk, result))
-				: null;
+		if (!isOpen()) {
+			return null;
+		}
+		boolean answered = result != null && walk != null;
+		return new Listing(listing.title(), listing.subtitle(),
+				listing.readOnly(), false, listing.bar(),
+				answered ? result.sections() : List.of(),
+				answered ? notice(walk, result) : query.isEmpty()
+						? new Notice(Notice.Kind.SEARCH_WHAT,
+						context.getString(R.string.nav_search_what))
+						: new Notice(Notice.Kind.SEARCHING, null));
 	}
 
 	/** What the rows found are marked with, or null. */
@@ -196,7 +204,7 @@ final class GoToFile {
 		return walk != null ? walk.projects.get(key) : null;
 	}
 
-	/** Searches the places the top leads into that are known by now. */
+	/** Searches the places that are known by now, as the browser says. */
 	void mount() {
 		Walk walk = this.walk;
 		if (walk == null || walk.stopped) {
@@ -208,9 +216,9 @@ final class GoToFile {
 				++walk.waiting;
 			} else if (!searches(mount)) {
 				walk.mounts.add(mount);
-				walk.found.add(() -> walk.finding.add(mount));
-				read(walk, mount.enters().key(), null, mount.key() + "/",
-						mount.name() + "/");
+				read(walk, mount.enters().key(), mount.key() + "/",
+						Explore.isLine(mount), mount.enters().key().equals(
+								browser.level().key()));
 			}
 		}
 	}
@@ -234,12 +242,6 @@ final class GoToFile {
 		ask();
 	}
 
-	/** Searches again from the root of the place, with the same text. */
-	void widen() {
-		wide = true;
-		again();
-	}
-
 	/**
 	 * The screen goes: nothing more is read. The keyboard is not put down,
 	 * as {@link #close()} does: with the screen made again it is kept or
@@ -258,7 +260,6 @@ final class GoToFile {
 		query = "";
 		result = null;
 		entered = false;
-		wide = false;
 		said = null;
 		field.setText("");
 		buttons.setVisibility(View.VISIBLE);
@@ -276,7 +277,6 @@ final class GoToFile {
 			state.putString(QUERY, field.getText().toString());
 			state.putInt(SHOWN, shown);
 			state.putBoolean(KEYBOARD, SoftKeyboard.isOpen(field));
-			state.putBoolean(WIDE, wide);
 		}
 	}
 
@@ -286,7 +286,6 @@ final class GoToFile {
 			return;
 		}
 		open();
-		wide = state.getBoolean(WIDE);
 		field.setText(typed);
 		field.setSelection(typed.length());
 		shown = state.getInt(SHOWN);
@@ -318,20 +317,12 @@ final class GoToFile {
 	}
 
 	private void begin() {
-		Level level = wide ? Level.root(browser.level().key())
-				: browser.level();
-		List<Crumb> path = browser.path(level);
 		walk = new Walk(new Finding(new Finding.Words(
-				context.getString(R.string.nav_search_in,
-						path.get(path.size() - 1).name()),
-				context.getString(R.string.nav_search_folders),
+				context.getString(R.string.nav_my_shaders),
+				context.getString(R.string.nav_explore),
 				context.getString(R.string.nav_show_more),
-				context.getString(R.string.nav_shown_of)), browser.places()));
-		if (level.key() != null) {
-			read(walk, level.key(), level.path(), "", "");
-		} else {
-			++walk.unread;
-		}
+				context.getString(R.string.nav_shown_of),
+				context.getString(R.string.nav_in_folder))));
 		mount();
 	}
 
@@ -354,10 +345,11 @@ final class GoToFile {
 		return false;
 	}
 
-	// Collects what is below the folder at in of the folder opened before
-	// with id; key and path as Finding.Root says.
+	// Collects what is in the folder opened before with id, which the keys
+	// of its rows start with key: what the drawer read of it already, else
+	// by one walk.
 	private void read(@NonNull Walk walk, @NonNull String id,
-			@Nullable String in, @NonNull String key, @NonNull String path) {
+			@NonNull String key, boolean explore, boolean near) {
 		++walk.reading;
 		holds.look(id, opened -> {
 			OpenProject project = opened.project();
@@ -379,19 +371,42 @@ final class GoToFile {
 					project.conflicts().keySet());
 			Set<String> passes = FolderListing.passes(
 					FolderSource.used(project));
+			// What the drawer read already, taken here: Kept is the main
+			// thread's. It counts, as what a walk reads does.
+			List<OpenProject.Item> kept = Kept.of(id).items;
+			if (kept != null) {
+				walk.read.addAndGet(kept.size());
+			}
 			FolderSource.LOOKS.execute(() -> {
 				ProjectPath wallpaper = looks.wallpaper();
-				Finding.Root root = new Finding.Root(id, in, key, path,
-						unsaved, outside, passes, wallpaper != null
-								? wallpaper.toString()
-								: null,
-						item -> FolderSource.picture(looks, item));
-				project.walk(in != null ? ProjectPath.parse(in).value() : null,
-						folder -> {
-					handler.post(() -> take(walk, root, folder));
-					return walk.read.addAndGet(folder.items().size()) <= MOST &&
-							!walk.stopped;
-				});
+				Finding.Root root = new Finding.Root(id, key, unsaved, outside,
+						passes, wallpaper != null ? wallpaper.toString() : null,
+						item -> FolderSource.picture(looks, item), explore,
+						near);
+				Set<String> names = new HashSet<>();
+				if (kept != null) {
+					handler.post(() -> take(walk, root, kept, null));
+					names(kept, names);
+				} else {
+					project.walk(null, folder -> {
+						handler.post(() -> take(walk, root, folder.items(),
+								folder.problem()));
+						names(folder.items(), names);
+						return walk.read.addAndGet(folder.items().size()) <=
+								MOST && !walk.stopped;
+					});
+				}
+				if (explore) {
+					Map<String, String> said = sentences(project, names);
+					handler.post(() -> {
+						walk.found.add(() -> walk.finding.say(root, said));
+						if (browser.others() != null) {
+							walk.found.add(browser.others().into(
+									walk.finding, root));
+						}
+						ask();
+					});
+				}
 				handler.post(() -> {
 					--walk.reading;
 					walk.cut = walk.read.get() > MOST;
@@ -401,11 +416,42 @@ final class GoToFile {
 		});
 	}
 
+	private static void names(@NonNull List<OpenProject.Item> items,
+			@NonNull Set<String> names) {
+		for (OpenProject.Item item : items) {
+			names.add(item.path().getFileName());
+		}
+	}
+
+	// What the README of each subject of Explore says of its examples, by
+	// their paths: the line after the link to one.
+	@NonNull
+	private static Map<String, String> sentences(
+			@NonNull OpenProject project, @NonNull Set<String> names) {
+		Map<String, String> said = new HashMap<>();
+		for (String subject : Explore.SUBJECTS) {
+			byte[] head = project.files().head(ProjectPath.parse(
+					subject + "/README.md").value(), Readme.HEAD);
+			if (head == null) {
+				continue;
+			}
+			for (Readme.Section section : Readme.sections(new String(head,
+					StandardCharsets.UTF_8), names)) {
+				for (Readme.Linked linked : section.entries()) {
+					if (linked.line() != null && !linked.line().isEmpty()) {
+						said.put(subject + "/" + linked.name(), linked.line());
+					}
+				}
+			}
+		}
+		return said;
+	}
+
 	private void take(@NonNull Walk walk, @NonNull Finding.Root root,
-			@NonNull OpenProject.Folder folder) {
+			@NonNull List<OpenProject.Item> items, @Nullable String problem) {
 		if (!walk.stopped) {
-			walk.unread += folder.problem() != null ? 1 : 0;
-			walk.found.add(() -> walk.finding.add(root, folder.items()));
+			walk.unread += problem != null ? 1 : 0;
+			walk.found.add(() -> walk.finding.add(root, items));
 			ask();
 		}
 	}
@@ -487,36 +533,15 @@ final class GoToFile {
 		} else if (walk.reading > 0) {
 			return new Notice(Notice.Kind.SEARCHING, line);
 		}
-		List<Notice.Action> ways = List.of();
-		String label = null;
 		if (found.count() == 0) {
 			String none = context.getString(R.string.nav_search_none,
 					found.query());
 			line = line != null ? none + "\n" + line : none;
-			if (offersWider(found.count(), wide, browser.level())) {
-				List<Crumb> up = browser.path(Level.root(
-						browser.level().key()));
-				ways = List.of(Notice.Action.SEARCH_ALL);
-				label = up.get(up.size() - 1).name();
-			}
 		}
 		if (walk.cut) {
 			String cut = context.getString(R.string.nav_search_cut);
 			line = line != null ? line + "\n" + cut : cut;
 		}
-		return line != null
-				? new Notice(Notice.Kind.SEARCHED, line, ways, label)
-				: null;
-	}
-
-	/**
-	 * Whether a search offers the whole place: it found nothing, and was
-	 * of a folder below the root of one.
-	 */
-	static boolean offersWider(int count, boolean wide,
-			@NonNull Level level) {
-		String path = level.path();
-		return count == 0 && !wide && level.key() != null && path != null &&
-				!path.isEmpty();
+		return line != null ? new Notice(Notice.Kind.SEARCHED, line) : null;
 	}
 }

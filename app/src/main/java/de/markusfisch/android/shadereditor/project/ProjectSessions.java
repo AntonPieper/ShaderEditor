@@ -87,6 +87,7 @@ public final class ProjectSessions {
 	private static final String PREVIEWS = "previews";
 	private static final String FOLLOWING = "following";
 	private static final String LAST = "last";
+	private static final String EYE = "eye";
 	private static final String DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz";
 	private static final int LENGTH = 8;
 	private static final Pattern ID = Pattern.compile(
@@ -313,6 +314,32 @@ public final class ProjectSessions {
 		} catch (IOException e) {
 			return null;
 		}
+	}
+
+	// Whether the code was hidden where the app was left last; null when
+	// that was never kept.
+	public Boolean codeHidden() {
+		File file = new File(root, EYE);
+		if (!disk.isFile(file)) {
+			return null;
+		}
+		try (DataInputStream in = new DataInputStream(
+				disk.open(file))) {
+			return in.readInt() == MAGIC ? in.readBoolean() : null;
+		} catch (IOException e) {
+			return null;
+		}
+	}
+
+	public boolean setCodeHidden(boolean hidden) {
+		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+		try (DataOutputStream out = new DataOutputStream(bytes)) {
+			out.writeInt(MAGIC);
+			out.writeBoolean(hidden);
+		} catch (IOException e) {
+			return false;
+		}
+		return replace(root, EYE, bytes.toByteArray());
 	}
 
 	// Null when no session is.

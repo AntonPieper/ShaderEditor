@@ -41,7 +41,9 @@ import de.markusfisch.android.shadereditor.project.ChosenValues;
 import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.HostCompletion;
+import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.PassOutputs;
 import de.markusfisch.android.shadereditor.project.Previews;
 import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -61,8 +63,8 @@ import de.markusfisch.android.shadereditor.syntax.Knowledge;
  */
 final class ProjectLinks implements FileLinks {
 	interface Host {
-		// Whether the picture's context draws into rgba16f targets.
-		boolean drawsHalfFloat();
+		// The formats the picture's context draws into.
+		Set<HostDirective.Format> drawnFormats();
 
 		// The completions when null.
 		void showReference(@Nullable ExtraKeysManager.Reference reference);
@@ -146,6 +148,26 @@ final class ProjectLinks implements FileLinks {
 	@Nullable
 	private FileTexts.Callback<Boolean> afterBuild;
 	private int awaited;
+	private final PassNames passNames = new PassNames(new PassNames.Files() {
+		@Nullable
+		@Override
+		public PassNames.Text text(@NonNull ProjectPath path) {
+			Document document = document(path);
+			return document != null ? new PassNames.Text(document,
+					document.revision(),
+					() -> document.text().toString()) : null;
+		}
+
+		@Override
+		public void load(@NonNull ProjectPath path, @NonNull Runnable done) {
+			int asked = generation;
+			ProjectLinks.this.load(List.of(path), problem -> {
+				if (asked == generation) {
+					done.run();
+				}
+			});
+		}
+	});
 	// Counts the forgettings; a listing made before one is void.
 	private int generation;
 
@@ -221,6 +243,7 @@ final class ProjectLinks implements FileLinks {
 		listed.clear();
 		listing.clear();
 		fresh.clear();
+		passNames.forget();
 		pictures.evictAll();
 		unpictured.clear();
 		point(null, 0);
@@ -244,8 +267,8 @@ final class ProjectLinks implements FileLinks {
 	}
 
 	@Override
-	public boolean drawsHalfFloat() {
-		return host.drawsHalfFloat();
+	public Set<HostDirective.Format> drawnFormats() {
+		return host.drawnFormats();
 	}
 
 	@Override
@@ -324,6 +347,16 @@ final class ProjectLinks implements FileLinks {
 			});
 		});
 		return entries;
+	}
+
+	@NonNull
+	@Override
+	public List<String> outputs(@NonNull ProjectPath path) {
+		return passNames.of(path, () -> {
+			if (changed != null) {
+				changed.run();
+			}
+		});
 	}
 
 	@Override

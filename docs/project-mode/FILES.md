@@ -467,16 +467,6 @@ What a death leaves, for one shader, and what the next run does:
 | in a write to the store | the old state: a file appears by one rename | as above |
 | in a line of the note | bytes without a line end | reads the whole lines, cuts the rest before it appends |
 
-**The folder `Shaders` goes, once.** Earlier debug builds had the library in `files/user-files/Shaders`. `LibraryHome` moves it up before anything else of the process looks at it (`UserFilesProvider.onCreate`), by renaming folders; nothing is read or copied, and what is kept by path stays true, as the paths are from the library's root.
-
-1. The library gets a session if it has none. `user-files` is renamed to `user-files.moving`.
-2. `user-files.moving/Shaders` is renamed to `user-files`.
-3. The session over the user files goes to `Beside Shaders`, then the library's to the user files. While the library's session still names `Shaders`, this step is not done.
-4. The mark `files/library-home` is written.
-5. What is left in `user-files.moving` becomes the folder `Beside Shaders` of the library, numbered if the name is taken; an empty one is deleted.
-
-A start that finds `user-files.moving` goes on at the first step not done; the mark without it means done, so a folder the user names `Shaders` later stays. A refusal up to step 3 puts the folders back, and this process uses the library where it was; after step 3 the library is complete, and only what lay beside it waits for the next start. Not kept are the addresses other apps stored for files in `Shaders`, and the undo histories and pictures of files that lay beside it. An `#include "Shaders/…"` in such a file is `"../…"` now.
-
 **Previews** are app data, not project files. Every folder opened before has its own store: the library's is `files/library/previews/`, any other folder's is `previews/` in its session's directory, and it goes with the session when the folder is removed from Recent. Each holds one file per path, named by a hash of the path and holding the path, the revision of the content the picture was made from, and the PNG. A reader gets a picture only from a file that names the path it asked for, with the revision, and decides whether the picture is current. A picture is taken when a shader of any folder runs; nothing is written among a folder's files. Every store is of one kind (`PictureStore`): a rename or deletion the app makes in a folder is noted beside its pictures before they follow it, and taken off once they did, exactly as the library's settings and pictures follow its files (5.1a, M7/M8). A follow that fails stays noted and is done the next time; until then a picture is answered from where it is kept, and a file made under the old name shows none. The examples' store starts with the pictures that come with the app, marked as bundled; a capture of an example as it runs on the phone replaces its bundled picture.
 
 **Settings** are the file `files/library/settings`: the quality of a path where it is not 1, and the file in the library's root new shaders are copied from. It is small and replaced whole in one rename.
@@ -532,9 +522,9 @@ The tests are named after these rows: `LibraryExportTest` (round trip, order, th
 
 ### 5.1d Shaders of Community
 
-A shader of the Community site opens as a project of the kind `COMMUNITY`, read-only as the examples are: what is typed is kept as unsaved text, it is not listed at the top, and a start of the app comes back to it, also without a network. Nothing in the app leads to one yet.
+A shader of the Community site opens as a project of the kind `COMMUNITY`, read-only as the examples are: what is typed is kept as unsaved text, it is not listed at the top, and a start of the app comes back to it, also without a network. Explore leads to them (NAVIGATION 6.2.2).
 
-`CommunityOpening` takes an entry of the site's index on the main thread; the one asked for last wins, and `cancel` ends it. `Site.shader` gives the kept ZIP or fetches it, and checks it whole before it is kept: size and checksum, then every name and the limits (200 files, 16 MiB unpacked) by the reader that imports a library (5.1c). Where the site has no such ZIP anymore, the entry may be an old one: `moved-ids.json` and the author's list are asked once what the shader is now. `Projects.community` then starts or finds the session. Each way it can fail has its own `Failure.Why`.
+`CommunityOpening` takes an entry of the site's index on the main thread; the one asked for last wins, and `cancel` ends it. `Site.shader` gives the kept ZIP or fetches it, and checks it whole before it is kept: size and checksum, then every name and the limits (200 files, 16 MiB unpacked) by the reader that imports a library (5.1c). Where the site has no such ZIP anymore, the entry may be an old one: `moved-ids.json` and the author's list are asked once what the shader is now. `Projects.community` then starts or finds the session. Each way it can fail has its own `Failure.Why`. The file that runs is found in the ZIP by the id: the id has none of the folders of the author's README (`Wallpapers/Ink/main.frag` is `shadereditor/Ink`), so it is the file whose path ends with the id's, at a folder's edge, the nearest one when there are several (`CommunityShaders.entry`).
 
 | What | Where | Until when |
 | --- | --- | --- |
@@ -544,6 +534,19 @@ A shader of the Community site opens as a project of the kind `COMMUNITY`, read-
 - **Nothing is unpacked to the disk.** `ZipProjectFiles` holds the files in memory, so no name of a ZIP ever becomes a name on the phone, and an open project does not need its ZIP.
 - **A session is found by the ZIP's checksum and the file that runs**, not by the shader's id. A newer version is another session, and text typed into the old one stays there. What was chosen for its controls (5.1e) is copied once, from the version with the same id opened last, when the new session is made (what its own file had goes to the file that runs now, whatever its path); a shader whose id changed starts with the author's values. A shader whose author was renamed has the same ZIP and keeps its session.
 - **What goes is decided on the projects' queue**, when a shader is opened, after everything written before.
+
+**The list.** `Catalog` holds every shader of the site in one list, read from one file, `all.json` (about 450 bytes a shader; at most 8 MiB are taken). Its orders, its subjects and what is new are worked out on the phone, so no list is ever asked for by a name.
+
+| What happens | What is asked |
+| --- | --- |
+| The app starts; the drawer opens before anybody went into Explore | nothing |
+| Somebody goes in, and the list was never stored or is a day old | `index.json`, which says whether the site moved, then `all.json`; each with the ETag of the stored one, so a list that is still current costs two short answers |
+| Somebody goes in after the site could not be reached | the same; a file that was current in the last ten minutes is not asked for |
+| The drawer opens, once the list is stored | the same, when it is a day old and the last time it was asked for is a day ago too, answered or not |
+
+The list, `index.json` and when they were asked for last, and what was seen of them, lie beside the kept ZIPs, in `no_backup/community`: the pictures share 20 MB of the cache, where the oldest go first, and never push those out.
+
+What is stored stands at once, and what comes in is kept apart from it (`standing`, `later`) until somebody looks anew, the first list too. An answer that is no list, is too large or does not come leaves what stands and what is stored.
 
 ### 5.1e What somebody chose for a shader's controls
 

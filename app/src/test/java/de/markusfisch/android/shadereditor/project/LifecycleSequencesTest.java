@@ -416,7 +416,7 @@ public class LifecycleSequencesTest {
 				Steps steps = new Steps();
 				OpenProject project = OpenProject.open(id, store, null, null,
 						sessions, steps.worker, steps.main, steps.timers,
-						OpenProject.MAX_BUDGET);
+						OpenProject.MAX_BUDGET, null);
 				for (ProjectPath path : List.of(gone, there)) {
 					store.put(path.toString(), "stored");
 					project.load(path, ProjectStore.UNKNOWN, problem -> {
@@ -437,7 +437,7 @@ public class LifecycleSequencesTest {
 				disk.arm(fault, at);
 				OpenProject opened = OpenProject.open(id, store, null, null,
 						sessions, steps.worker, steps.main, steps.timers,
-						OpenProject.MAX_BUDGET);
+						OpenProject.MAX_BUDGET, null);
 				steps.settle();
 				List<FaultyDisk.Kind> kinds = disk.kinds();
 				operations = Math.max(operations, disk.disarm());
@@ -481,7 +481,7 @@ public class LifecycleSequencesTest {
 		Steps steps = new Steps();
 		OpenProject project = OpenProject.open(id, store, null, null,
 				sessions(files), steps.worker, steps.main,
-				steps.timers, OpenProject.MAX_BUDGET);
+				steps.timers, OpenProject.MAX_BUDGET, null);
 		for (String name : List.of("clean", "mine", "gone", "lost")) {
 			project.load(path(name), ProjectStore.UNKNOWN, problem -> {
 			});
@@ -547,7 +547,7 @@ public class LifecycleSequencesTest {
 		Steps steps = new Steps();
 		OpenProject project = OpenProject.open(id, store, null, null,
 				sessions(files), steps.worker, steps.main,
-				steps.timers, OpenProject.MAX_BUDGET);
+				steps.timers, OpenProject.MAX_BUDGET, null);
 		Set<ProjectPath> gone = new HashSet<>();
 		for (String name : edited) {
 			project.load(path(name), ProjectStore.UNKNOWN, problem -> {
@@ -578,7 +578,7 @@ public class LifecycleSequencesTest {
 		Steps next = new Steps();
 		OpenProject restarted = OpenProject.open(id, store, null, null,
 				sessions(files), next.worker, next.main,
-				next.timers, OpenProject.MAX_BUDGET);
+				next.timers, OpenProject.MAX_BUDGET, null);
 		assertEquals(gone, restarted.missing());
 		assertEquals(gone, restarted.conflicts().keySet());
 		for (ProjectPath path : gone) {
@@ -1012,7 +1012,7 @@ public class LifecycleSequencesTest {
 			steps = new Steps();
 			project = OpenProject.open(id, store, null, null, sessions(disk),
 					steps.worker, steps.main, steps.timers,
-					OpenProject.MAX_BUDGET);
+					OpenProject.MAX_BUDGET, null);
 			closed = false;
 			failed = false;
 			load(A);
@@ -1578,7 +1578,7 @@ public class LifecycleSequencesTest {
 			steps = new Steps();
 			OpenProject failing = OpenProject.open(id, store, null, null,
 					sessions(disk), steps.worker, steps.main, steps.timers,
-					OpenProject.MAX_BUDGET);
+					OpenProject.MAX_BUDGET, null);
 			for (ProjectPath path : List.of(A, B)) {
 				failing.load(path, ProjectStore.UNKNOWN, problem -> {
 				});
@@ -1625,7 +1625,7 @@ public class LifecycleSequencesTest {
 			steps = new Steps();
 			project = OpenProject.open(id, store, null, null, sessions(disk),
 					steps.worker, steps.main, steps.timers,
-					OpenProject.MAX_BUDGET);
+					OpenProject.MAX_BUDGET, null);
 			closed = false;
 			List<ProjectPath> stored = new ArrayList<>();
 			for (ProjectPath path : List.of(A, B)) {

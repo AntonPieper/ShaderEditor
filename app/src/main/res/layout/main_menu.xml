@@ -45,6 +45,25 @@
 				app:iconPadding="0dp" />
 		</LinearLayout>
 
+		<!-- Run and the chip, where they gave way to the name in the
+		toolbar -->
+		<Button
+			android:id="@+id/run_away"
+			style="@style/MenuItem"
+			android:layout_width="match_parent"
+			android:layout_height="@dimen/menu_item_height"
+			android:text="@string/run_code"
+			android:visibility="gone"
+			app:icon="@drawable/ic_play_arrow" />
+
+		<Button
+			android:id="@+id/chip_away"
+			style="@style/MenuItem"
+			android:layout_width="match_parent"
+			android:layout_height="@dimen/menu_item_height"
+			android:visibility="gone"
+			app:icon="@drawable/ic_layers" />
+
 		<!-- Only the new editor, where shaders are files. -->
 		<Button
 			android:id="@+id/find"
@@ -103,6 +122,14 @@
 			android:layout_marginVertical="4dp"
 			app:dividerInsetEnd="8dp"
 			app:dividerInsetStart="8dp" />
+
+		<Button
+			android:id="@+id/full_screen"
+			style="@style/MenuItem"
+			android:layout_width="match_parent"
+			android:layout_height="@dimen/menu_item_height"
+			android:text="@string/full_screen"
+			app:icon="@drawable/ic_fullscreen" />
 
 		<Button
 			android:id="@+id/share_shader"

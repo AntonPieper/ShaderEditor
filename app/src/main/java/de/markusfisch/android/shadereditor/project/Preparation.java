@@ -251,7 +251,8 @@ public record Preparation(
 			int self = index.get(node);
 			PassSource source = node.source;
 			programs.add(new RenderPlan.Program(node.file, source.lines(),
-					source.sourceMap(), source.head()));
+					source.sourceMap(), source.head(), null,
+					source.outputs()));
 			List<RenderPlan.Input> inputs = new ArrayList<>();
 			for (PassGraph.Edge edge : node.inputs) {
 				HostDirective.Input input = edge.input();
@@ -264,7 +265,7 @@ public record Preparation(
 				Source from = Source.ENGINE;
 				Frame frame = Frame.CURRENT;
 				if (edge.producer() != null) {
-					from = Source.pass(index.get(edge.producer()));
+					from = Source.pass(index.get(edge.producer()), edge.output());
 					frame = input.frame() != null ? input.frame() : frame;
 				} else if (input.source() != null) {
 					from = Source.image(input.source());

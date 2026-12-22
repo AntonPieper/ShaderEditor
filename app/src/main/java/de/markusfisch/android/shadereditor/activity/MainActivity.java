@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewStub;
@@ -29,6 +30,7 @@ import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.activity.managers.DatabaseScreen;
+import de.markusfisch.android.shadereditor.activity.managers.ErrorBanner;
 import de.markusfisch.android.shadereditor.activity.managers.ExtraKeysManager;
 import de.markusfisch.android.shadereditor.activity.managers.LibraryScreen;
 import de.markusfisch.android.shadereditor.activity.managers.MainMenuManager;
@@ -111,6 +113,8 @@ public class MainActivity extends AppCompatActivity {
 		}
 
 		navigationManager = new NavigationManager(this);
+		// One for the live picture and for what a preview reports: a
+		// warning already shown is not shown again by the other.
 		ShaderViewManager.Listener shaderViewListener =
 				createShaderViewListener();
 		shaderViewManager = new ShaderViewManager(this,
@@ -151,16 +155,16 @@ public class MainActivity extends AppCompatActivity {
 				? new LibraryScreen(this, editorFragment, uiManager,
 						shaderViewManager, extraKeysManager,
 						navigationManager, dataSource, shaderViewListener,
-						createShaderViewListener(), createScreenHost())
+						createScreenHost())
 				: new DatabaseScreen(this, editorFragment, uiManager,
 						shaderViewManager, navigationManager, dataSource,
-						createShaderViewListener(), createScreenHost());
+						shaderViewListener, createScreenHost());
 
 		MainMenuManager mainMenuManager = new MainMenuManager(
 				this,
 				createEditorActions(),
 				shaderActions,
-				createNavigationActions());
+				createNavigationActions(), uiManager);
 
 		uiManager.setupToolbar(mainMenuManager::show,
 				v -> screen.run(),
@@ -171,6 +175,10 @@ public class MainActivity extends AppCompatActivity {
 				v -> editorFragment.showErrors());
 
 		screen.start(state, getIntent());
+		// After every callback of the screen, which Back asks first
+		// otherwise.
+		uiManager.fullScreen().registerBack();
+		uiManager.fullScreen().restore();
 
 		editorFragment.setOnEditPausedListener(text ->
 				screen.onEditPaused(text));
@@ -201,11 +209,21 @@ public class MainActivity extends AppCompatActivity {
 				});
 	}
 
+	// A touch on the code closes the row of the shader's name; one on the
+	// picture is the shader's, and the touch goes on as it was.
+	@Override
+	public boolean dispatchTouchEvent(MotionEvent event) {
+		screen.onTouch(event, editorFragment.isCodeShown());
+		return super.dispatchTouchEvent(event);
+	}
+
 	// Ctrl+F finds, Ctrl+H replaces, Ctrl+G goes to, Ctrl+S saves, as the
 	// menu does.
 	@Override
 	public boolean onKeyShortcut(int keyCode, KeyEvent event) {
-		if (event.isCtrlPressed() && !event.isAltPressed()) {
+		// Nothing of the code is in sight, and none of it is shown.
+		if (!uiManager.fullScreen().isActive() && event.isCtrlPressed() &&
+				!event.isAltPressed()) {
 			MainMenuManager.EditorActions actions = createEditorActions();
 			if ((keyCode == KeyEvent.KEYCODE_F ||
 					keyCode == KeyEvent.KEYCODE_H) && actions.canFind()) {
@@ -226,14 +244,20 @@ public class MainActivity extends AppCompatActivity {
 		return super.onKeyShortcut(keyCode, event);
 	}
 
-	// Escape closes what stands over the code: Find, the drawer, the
-	// passes. Before the views get it: those of Android 16 clear the focus
-	// with it and leave all of that open. The tuning bar has its own.
+	// Escape ends Full screen, or closes what stands over the code: Find,
+	// the drawer, the passes. Before the views get it: those of Android 16
+	// clear the focus with it and leave all of that open. The tuning bar has
+	// its own.
 	@Override
 	public boolean dispatchKeyEvent(KeyEvent event) {
-		return event.getKeyCode() == KeyEvent.KEYCODE_ESCAPE &&
-				event.getAction() == KeyEvent.ACTION_DOWN &&
-				!screen.isTuning() && closeTopmost() ||
+		boolean escape = event.getKeyCode() == KeyEvent.KEYCODE_ESCAPE &&
+				event.getAction() == KeyEvent.ACTION_DOWN;
+		// The picture alone ends first, also over a tuning that has its own.
+		if (escape && uiManager.fullScreen().isActive()) {
+			uiManager.fullScreen().end();
+			return true;
+		}
+		return escape && !screen.isTuning() && closeTopmost() ||
 				super.dispatchKeyEvent(event);
 	}
 
@@ -323,7 +347,18 @@ public class MainActivity extends AppCompatActivity {
 	@Override
 	protected void onNewIntent(Intent intent) {
 		super.onNewIntent(intent);
+		// What comes from outside is shown as it is; it is not the user's
+		// to wait behind a picture.
+		uiManager.fullScreen().end();
 		screen.onNewIntent(intent);
+	}
+
+	@Override
+	public void onWindowFocusChanged(boolean hasFocus) {
+		super.onWindowFocusChanged(hasFocus);
+		if (hasFocus) {
+			uiManager.fullScreen().onWindowFocus();
+		}
 	}
 
 	@Override
@@ -336,6 +371,7 @@ public class MainActivity extends AppCompatActivity {
 				: uiManager.getToolbarTitle();
 		super.onPostCreate(state);
 		uiManager.setToolbarTitle(title, screen.open().getSubtitle(),
+				screen.open().getShorterSubtitles(),
 				screen.open().isModified());
 		screen.onPostCreate();
 		if (uiManager.drawerToggle != null) {
@@ -369,6 +405,8 @@ public class MainActivity extends AppCompatActivity {
 			// the code is hidden and every step is built again: the same
 			// error is not shown again then.
 			private ProjectDiagnostic lastError;
+			// The bar telling it: it stays only while the report holds it.
+			private final ErrorBanner errorBanner = new ErrorBanner();
 			// A new icon is a new drawable and a layout: only on a change.
 			private int shownIcon;
 
@@ -396,9 +434,11 @@ public class MainActivity extends AppCompatActivity {
 			public void onNothingReported() {
 				runOnUiThread(() -> {
 					screen.forgetErrors();
+					uiManager.fullScreen().setErrors(0);
 					showErrors.setVisibility(View.GONE);
 					shownWarnings = List.of();
 					lastError = null;
+					errorBanner.hide();
 				});
 			}
 
@@ -417,6 +457,7 @@ public class MainActivity extends AppCompatActivity {
 						return;
 					}
 					screen.showErrors(infoLog);
+					uiManager.fullScreen().setErrors(ProjectDiagnostic.errorCount(infoLog));
 					ProjectDiagnostic before = lastError;
 					lastError = null;
 					showErrors.setVisibility(infoLog.isEmpty()
@@ -434,16 +475,28 @@ public class MainActivity extends AppCompatActivity {
 						for (var diagnostic : infoLog) {
 							if (diagnostic.severity() ==
 									ProjectDiagnostic.Severity.ERROR) {
-								if (!editorFragment.showsErrorMessage(
-										diagnostic) && !(screen.isTuning() &&
-										diagnostic.equals(before))) {
-									showError(diagnostic.toString());
-								}
 								lastError = diagnostic;
 								break;
 							}
 						}
+						// The build of another file is not of the error
+						// the bar tells, whatever time it has left.
+						errorBanner.reported(lastError);
+						if (lastError != null &&
+								!editorFragment.showsErrorMessage(lastError) &&
+								!(screen.isTuning() &&
+										lastError.equals(before))) {
+							Snackbar bar = showError(lastError.toString());
+							errorBanner.show(lastError, bar == null
+									? null
+									: () -> {
+										bar.getView()
+												.setVisibility(View.GONE);
+										bar.dismiss();
+									});
+						}
 					} else {
+						errorBanner.reported(null);
 						// One that no longer holds goes at once, as when
 						// the permission was allowed while the app was
 						// away: hidden, it is not animated out over the
@@ -497,7 +550,9 @@ public class MainActivity extends AppCompatActivity {
 				// Not over the few lines of code left while the toolbar
 				// steps aside: the code marks the error, and the error
 				// button is back with the toolbar.
-				if (uiManager.areTopBarsAside() || Message.isHeld()) {
+				// Nor over the picture alone, which no touch is taken from.
+				if (uiManager.areTopBarsAside() || Message.isHeld() ||
+						uiManager.fullScreen().isActive()) {
 					return null;
 				}
 				Snackbar snackbar = Snackbar.make(mainCoordinator,
@@ -657,6 +712,19 @@ public class MainActivity extends AppCompatActivity {
 								(dialog, which) -> screen.delete())
 						.setNegativeButton(android.R.string.cancel, null)
 						.show();
+			}
+
+			@Override
+			public boolean canFullScreen() {
+				return uiManager.canFullScreen();
+			}
+
+			@Override
+			public void onFullScreen() {
+				if (uiManager.canFullScreen()) {
+					uiManager.closeSteps();
+					uiManager.fullScreen().start();
+				}
 			}
 
 			@Override

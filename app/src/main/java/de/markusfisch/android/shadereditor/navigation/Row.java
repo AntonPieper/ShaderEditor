@@ -10,11 +10,20 @@ import de.markusfisch.android.shadereditor.project.Naming;
  * it by, what it is, its picture, its name and an optional second
  * line, when it was last changed in milliseconds since the epoch (0
  * when not known), the level a folder leads into, its marks and what
- * its menu offers.
+ * its menu offers. A search says by placeAt that its detail names the
+ * folder the file is in, which starts there (0 for any other detail): the
+ * folder nearest to the file gives way last.
  */
 public record Row(String key, Kind kind, Picture picture, String name,
 		String detail, long changed, Level enters, Set<Mark> marks,
-		Set<Action> actions) {
+		Set<Action> actions, int placeAt) {
+	public Row(String key, Kind kind, Picture picture, String name,
+			String detail, long changed, Level enters, Set<Mark> marks,
+			Set<Action> actions) {
+		this(key, kind, picture, name, detail, changed, enters, marks,
+				actions, 0);
+	}
+
 	/** What a row stands for, which decides what a tap does. */
 	public enum Kind {
 		/** Leads into another level. */

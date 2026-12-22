@@ -6,12 +6,14 @@ import androidx.annotation.Nullable;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.BuiltTrees;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.HostCompletion;
+import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 
@@ -25,7 +27,8 @@ public interface FileLinks extends HostCompletion.Listing {
 	@NonNull
 	ProjectPath file();
 
-	boolean drawsHalfFloat();
+	// The formats the picture's context draws into.
+	Set<HostDirective.Format> drawnFormats();
 
 	// The caret rests in a path that names a file, or in none when null:
 	// the strip shows that file in place of completions; line is where.

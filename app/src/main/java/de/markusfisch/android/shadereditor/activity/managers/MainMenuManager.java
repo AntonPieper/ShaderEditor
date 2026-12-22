@@ -47,6 +47,11 @@ public class MainMenuManager {
 
 		void onDeleteShader();
 
+		/** Whether a picture runs behind the code, to take alone. */
+		boolean canFullScreen();
+
+		void onFullScreen();
+
 		void onShareShader();
 
 		void onUpdateWallpaper();
@@ -71,6 +76,18 @@ public class MainMenuManager {
 		boolean hasText();
 	}
 
+	/** What gave way in the toolbar to the shader's name. */
+	public interface Away {
+		/** What the chip says where it gave way, else null. */
+		@Nullable
+		CharSequence awayChip();
+
+		boolean isRunAway();
+
+		/** Tap Run with run, else the chip. */
+		void tapAway(boolean run);
+	}
+
 	public interface NavigationActions {
 		void onAddUniform();
 
@@ -89,12 +106,16 @@ public class MainMenuManager {
 	private final ShaderActions shaderActions;
 	@NonNull
 	private final Activity activity;
+	@NonNull
+	private final Away away;
 
 	public MainMenuManager(@NonNull Activity activity,
 			@NonNull EditorActions editorActions,
 			@NonNull ShaderActions shaderActions,
-			@NonNull NavigationActions navigationActions) {
+			@NonNull NavigationActions navigationActions,
+			@NonNull Away away) {
 		this.activity = activity;
+		this.away = away;
 		this.editorActions = editorActions;
 		this.shaderActions = shaderActions;
 		ViewGroup root = activity.findViewById(android.R.id.content);
@@ -120,12 +141,15 @@ public class MainMenuManager {
 			editorActions.onRedo();
 			updateUndoRedoMenu(popupWindow.getContentView());
 		}, false);
+		setClickListener(R.id.run_away, () -> away.tapAway(true));
+		setClickListener(R.id.chip_away, () -> away.tapAway(false));
 		setClickListener(R.id.find, editorActions::onFind);
 		setClickListener(R.id.go_to, editorActions::onGoTo);
 		setClickListener(R.id.add_shader, shaderActions::onAddShader);
 		setClickListener(R.id.save_shader, shaderActions::onSaveShader);
 		setClickListener(R.id.duplicate_shader, shaderActions::onDuplicateShader);
 		setClickListener(R.id.delete_shader, shaderActions::onDeleteShader);
+		setClickListener(R.id.full_screen, shaderActions::onFullScreen);
 		setClickListener(R.id.share_shader, shaderActions::onShareShader);
 		setClickListener(R.id.update_wallpaper, shaderActions::onUpdateWallpaper);
 		setClickListener(R.id.run_this_file, shaderActions::onRunThisFile);
@@ -169,6 +193,13 @@ public class MainMenuManager {
 		// It opens at the top, not where it was scrolled to last.
 		menuView.scrollTo(0, 0);
 		updateUndoRedoMenu(menuView);
+		// What gave way in the toolbar to the name leads the menu.
+		menuView.findViewById(R.id.run_away).setVisibility(
+				away.isRunAway() ? View.VISIBLE : View.GONE);
+		CharSequence chip = away.awayChip();
+		Button chipAway = menuView.findViewById(R.id.chip_away);
+		chipAway.setText(chip);
+		chipAway.setVisibility(chip != null ? View.VISIBLE : View.GONE);
 		menuView.findViewById(R.id.find).setVisibility(
 				editorActions.canFind() ? View.VISIBLE : View.GONE);
 		menuView.findViewById(R.id.go_to).setVisibility(
@@ -191,6 +222,8 @@ public class MainMenuManager {
 		offer(menuView, R.id.save_shader, OpenItem.Action.SAVE);
 		offer(menuView, R.id.duplicate_shader, OpenItem.Action.SAVE_COPY);
 		offer(menuView, R.id.delete_shader, OpenItem.Action.DELETE);
+		menuView.findViewById(R.id.full_screen).setVisibility(
+				shaderActions.canFullScreen() ? View.VISIBLE : View.GONE);
 		offer(menuView, R.id.share_shader, OpenItem.Action.SHARE);
 		offer(menuView, R.id.update_wallpaper, OpenItem.Action.WALLPAPER);
 		if (!activity.getPackageManager().hasSystemFeature(

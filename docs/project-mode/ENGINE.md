@@ -128,6 +128,11 @@ interface EngineHost {
     boolean onPermissionNeeded(String permission);    // the host decides whether and how to ask; false: it cannot
     boolean onNotificationAccessNeeded();             // the same, for notification access
     @Nullable LifecycleOwner cameraOwner();           // null: camera inputs report "not available here"
+    default int screenTurn();                         // a Surface.ROTATION_*
+    default float refreshRate();
+    default SensorRegistry sensors();
+    default long nanoTime();                          // the clocks, so that a test, or a page, has its own
+    default long wallMillis();
 }
 ```
 
@@ -142,7 +147,7 @@ setPlan(plan)                    // any thread; applied on the GL thread at a fr
 onContextCreated / onContextLost
 onSurfaceChanged(width, height)
 drawFrame()
-pointer(event) / offset(x, y)    // queued to the GL thread
+pointer(touch) / offset(x, y)    // queued to the GL thread
 requestThumbnail(callback)
 listener: diagnostics, fps
 pacer: fps of the running file, whether it rests, when a frame is due
@@ -151,6 +156,8 @@ pacer: fps of the running file, whether it rests, when a frame is due
 `ShaderView` holds the `GLSurfaceView.Renderer` adapter, a few lines that call the engine. A new plan is built on the GL thread while the old one keeps drawing, and it replaces the old one only when it links. The plan that becomes current is the newest requested revision at the moment it becomes current, or nothing changes: whether it is still the newest and the swap are one step under the lock that a new request takes, and the plan it replaces is released only after that step. The EGL context survives edits. A new engine starts with the last picture too: when the screen is made again, as by a turn, the open project hands what the engine before drew last (`ShaderEngine.drawn`, its sources and files, nothing of the context) to the next `setPlan`, which builds it only if the newest plan fails and is of the same picture, as after a lost context; time, frame and histories start again. It is kept in memory only, so after a new start of the app a shader with an error has no picture. All engine state is touched on the GL thread only.
 
 A pass with `steps` runs several times in a frame by the clock that holds `fps` back (`PassClock`), so the rule for what counts as a frame of the pass is in one place: the runs of a frame are its draws one after another, each reading the texture the run before wrote (`PassTarget.nextRun`), and the frame ends when the last run has. The target of such a pass holds a third texture for the frame before (SPEC 5); `PassSchedule.textures` says how many any pass holds.
+
+A pass with several out variables (SPEC 3.1) draws all of them into one framebuffer, a texture to each location that something reads, and to each of the running pass (`PassSchedule.locations`, `PassTarget`); `glDrawBuffers` names them, and is called only where it is not the first alone, so a pass with one output makes the calls it always made. The number of textures in the history (1, 2, 3) is the pass's, shared by its outputs, and a target is kept only for the same set of read locations (`PassTarget.fits`), so a pass whose reads change is made again with all of them and never mixes runs. The maximum is read once from the context (`GlDevice.getMaxOutputs`) and a plan with a location beyond it is refused at the declaration (`PlanSupport.refusals`). `PlanBindings` keys a read by pass and location; the sheet keys its pictures the same way, and a tap on another picture of a row calls `showPass(file, location)`.
 
 A plan is the `RenderPlan` of ARCHITECTURE 2, and `prepare` is its only producer. A DB shader is converted to project files in memory first (SPEC 12), so the engine has one dialect: name-based texture lookup, `///` comments, and backbuffer presets are known to the converter and to nothing else. Images are decoded before the plan reaches the GL thread.
 

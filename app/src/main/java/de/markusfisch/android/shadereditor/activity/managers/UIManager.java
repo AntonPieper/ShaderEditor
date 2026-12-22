@@ -6,6 +6,7 @@ import android.provider.Settings;
 import android.text.TextUtils;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -16,11 +17,14 @@ import androidx.appcompat.app.ActionBarDrawerToggle;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.content.res.AppCompatResources;
 import androidx.appcompat.widget.Toolbar;
+import androidx.core.view.AccessibilityDelegateCompat;
 import androidx.core.view.GravityCompat;
 import androidx.core.view.ViewCompat;
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
 
 import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
@@ -35,7 +39,34 @@ import de.markusfisch.android.shadereditor.widget.FittingLinearLayout;
 import de.markusfisch.android.shadereditor.widget.PassesSheet;
 import de.markusfisch.android.shadereditor.widget.TouchThruDrawerLayout;
 
-public class UIManager implements PassesSheet.Line {
+public class UIManager implements PassesSheet.Line,
+		MainMenuManager.Away {
+	private static final int STEP_ARROW_DP = 16;
+	private static final int STEP_ARROW_GAP_DP = 2;
+
+	/**
+	 * The row of pictures the shader's name opens, where the shaders are
+	 * files: whether it can be opened now, what it lists, and the two
+	 * things the name and the bar do with it.
+	 */
+	interface Stepping {
+		boolean canStep();
+
+		/** What the row lists, as its heading says it. */
+		@Nullable
+		String heading();
+
+		/** Whether the row is shown. */
+		boolean isOpen();
+
+		void toggle();
+
+		void close();
+
+		/** The code came into sight or went: the ground follows it. */
+		void codeShown(boolean shown);
+	}
+
 	private final AppCompatActivity activity;
 	private final EditorFragment editorFragment;
 	private final ExtraKeysManager extraKeysManager;
@@ -48,16 +79,42 @@ public class UIManager implements PassesSheet.Line {
 	private final View extraKeys;
 	private final FileNameView titleView;
 	private boolean titleIsFileName;
+	private boolean unsavedTitle;
 	private final TextView subtitleView;
 	private final Drawable unsavedDot;
 	private final View titleColumn;
 	private final View quality;
 	private final int titleMin;
 	private boolean frameRateFits = true;
+	// What stands in the chip's place: the chip, a pass's chip or none.
+	// Without room for the name it gives way first, then Run, to the menu;
+	// a pass's chip last.
+	private final List<View> slots = new ArrayList<>();
+	@Nullable
+	private View slot;
+	private boolean slotAway;
+	private boolean runWanted;
+	private boolean runAway;
+	private boolean nameShort;
+	// The pass shown full size, as its chip names it.
+	@NonNull
+	private String shownPass = "";
+	// Whether its chip is compact, and the padding it takes back with
+	// the name.
+	private boolean shownBare;
+	private float shownPadding;
 	// How many passes the chip names, 0 when it names none.
 	private int passesNamed;
 	private final TouchThruDrawerLayout drawerLayout;
 	private final Runnable showSubtitle = this::showSubtitle;
+	@Nullable
+	private Stepping stepping;
+	// What takes the name's place as the row's: a pass shown full size
+	// beside the title, the tuning bar.
+	private boolean passShown;
+	private boolean tuning;
+	// The small arrow after the second line: none, down or up.
+	private int arrowShown;
 
 	// The toolbar's title without the unsaved mark.
 	@NonNull
@@ -67,6 +124,7 @@ public class UIManager implements PassesSheet.Line {
 	@Nullable
 	private List<Object> shownTitle;
 	private final SecondLine secondLine = new SecondLine();
+	private final FullScreen fullScreen;
 
 	public final ActionBarDrawerToggle drawerToggle;
 
@@ -97,25 +155,40 @@ public class UIManager implements PassesSheet.Line {
 		unsavedDot.setTintList(titleView.getTextColors());
 		titleColumn = (View) titleView.getParent();
 		quality = toolbar.findViewById(R.id.quality);
+		slots.add(quality);
+		slot = quality;
 		titleMin = activity.getResources().getDimensionPixelSize(
 				R.dimen.toolbar_title_min);
 		toolbar.addOnLayoutChangeListener((v, left, top, right, bottom,
-				oldLeft, oldTop, oldRight, oldBottom) -> fitFrameRate());
+				oldLeft, oldTop, oldRight, oldBottom) -> {
+			fitName();
+			fitFrameRate();
+			// The arrow's room is known once the controls are placed.
+			toolbar.post(showSubtitle);
+		});
 		topBars = activity.findViewById(R.id.top_bars);
 		statusbar = activity.findViewById(R.id.statusbar);
 		extraKeys = activity.findViewById(R.id.extra_keys);
+		fullScreen = new FullScreen(activity, editorFragment,
+				() -> limitPicture(false));
 		// Whether the top bars step aside is decided where the room is
 		// measured, from what is there then: the keyboard opening or
 		// closing, Find closing, the conflict bar, the code shown.
 		FittingLinearLayout mainLayout = activity.findViewById(
 				R.id.main_layout);
-		mainLayout.setFit(layout -> fitTopBars(layout) | fitFind(layout));
+		mainLayout.setFit(layout -> {
+			closeStepsWithoutName();
+			return fitTopBars(layout) | fitFind(layout);
+		});
 		// The one place that limits the picture for the code over it, for
 		// every way the code comes to be shown or not: the start, a
 		// restore, the code button, nothing open and something opened.
 		// Code over a bright picture cannot be read, so the picture is
 		// dimmed at once when the code appears and only fades back.
 		editorFragment.setOnCodeShownListener(shown -> {
+			if (stepping != null) {
+				stepping.codeShown(shown);
+			}
 			limitPicture(!shown && Settings.Global.getFloat(
 					activity.getContentResolver(),
 					Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f);
@@ -148,10 +221,90 @@ public class UIManager implements PassesSheet.Line {
 			public void onDrawerClosed(@NonNull View drawerView) {
 				closeDrawer.setEnabled(false);
 			}
+
+			// The drawer lies over where the row is.
+			@Override
+			public void onDrawerStateChanged(int newState) {
+				if (newState != DrawerLayout.STATE_IDLE) {
+					closeSteps();
+				}
+			}
 		});
 		// A drawer that is restored open tells no listener.
 		drawerLayout.post(() -> closeDrawer.setEnabled(
 				drawerLayout.isDrawerOpen(GravityCompat.START)));
+	}
+
+	/** Whether Full screen is offered: a picture runs behind the code. */
+	public boolean canFullScreen() {
+		return FullScreenRules.offered(shaderViewManager.showsPicture(),
+				editorFragment.isCovered());
+	}
+
+	public FullScreen fullScreen() {
+		return fullScreen;
+	}
+
+	void setStepping(@NonNull Stepping stepping) {
+		this.stepping = stepping;
+	}
+
+	/** The row of pictures closes: the eye, the drawer, Full screen. */
+	public void closeSteps() {
+		if (stepping != null) {
+			stepping.close();
+		}
+	}
+
+	/** The row came or went, or the shader it is for changed. */
+	void stepChanged() {
+		showTitleSpeech();
+		showSubtitle();
+	}
+
+	// The row hangs from the name: whatever takes the toolbar's place, as
+	// Find does, or sets it aside, takes the row with it.
+	private void closeStepsWithoutName() {
+		if (stepping != null && stepping.isOpen() && !toolbar.isShown()) {
+			toolbar.post(stepping::close);
+		}
+	}
+
+	/** The keyboard's focus goes to the name, as the row it came from closes. */
+	void focusName() {
+		if (titleColumn.isFocusable()) {
+			titleColumn.requestFocus();
+		}
+	}
+
+	/** The tuning bar is up or gone: the row is not for it. */
+	void setTuning(boolean on) {
+		tuning = on;
+		awayFromName();
+	}
+
+	// Whether the name has a row: not while a pass is shown full size or
+	// a number is tuned, which take the name's place as Find does.
+	private boolean canStep() {
+		return stepping != null && !passShown && !tuning &&
+				stepping.canStep();
+	}
+
+	private void awayFromName() {
+		if (passShown || tuning) {
+			closeSteps();
+		}
+		showTitleSpeech();
+		showSubtitle();
+	}
+
+	// A tap on the name: the row where there is one, else the drawer.
+	private void titleTapped() {
+		if (canStep()) {
+			stepping.toggle();
+		} else {
+			toolbar.performClick();
+		}
 	}
 
 	public void setupToolbar(View.OnClickListener menuClickListener,
@@ -183,10 +336,14 @@ public class UIManager implements PassesSheet.Line {
 			toggleCodeVisibility();
 		}
 		showEye();
-		toolbar.findViewById(R.id.run_code).setVisibility(
-				!ShaderEditorApp.preferences.doesRunOnChange()
-						? View.VISIBLE
-						: View.GONE);
+		boolean wanted = !ShaderEditorApp.preferences.doesRunOnChange();
+		if (wanted != runWanted) {
+			runWanted = wanted;
+			// What gave way is measured again, as Run may not change
+			// its own visibility.
+			toolbar.requestLayout();
+		}
+		showYielding();
 		extraKeysManager.updateVisibility();
 		editorFragment.setShowLineNumbers(
 				ShaderEditorApp.preferences.showLineNumbers());
@@ -331,13 +488,14 @@ public class UIManager implements PassesSheet.Line {
 	 * before it, and the name's start never moves.
 	 */
 	public void setToolbarTitle(@Nullable CharSequence title,
-			@Nullable CharSequence subtitle, boolean unsaved) {
+			@Nullable CharSequence subtitle,
+			@NonNull List<String> shorterSubtitles, boolean unsaved) {
 		if (title == null) {
 			title = "";
 		}
 		List<Object> shown = Arrays.asList(title.toString(),
-				subtitle != null ? subtitle.toString() : null, unsaved,
-				titleIsFileName);
+				subtitle != null ? subtitle.toString() : null,
+				shorterSubtitles, unsaved, titleIsFileName);
 		if (shown.equals(shownTitle)) {
 			return;
 		}
@@ -346,7 +504,7 @@ public class UIManager implements PassesSheet.Line {
 			secondLine.setFrameRate(null);
 		}
 		this.title = title;
-		secondLine.setOwn(subtitle);
+		secondLine.setOwn(subtitle, shorterSubtitles);
 		showFrameRate();
 		// The name never moves: the dot is an end drawable, after it.
 		if (titleIsFileName) {
@@ -356,10 +514,54 @@ public class UIManager implements PassesSheet.Line {
 		}
 		titleView.setCompoundDrawablesRelativeWithIntrinsicBounds(
 				null, null, unsaved ? unsavedDot : null, null);
-		titleView.setContentDescription(unsaved
-				? title + ", " + activity.getString(R.string.unsaved_changes)
-				: null);
+		unsavedTitle = unsaved;
+		showTitleSpeech();
 		showSubtitle();
+	}
+
+	// What a screen reader says of the name: the unsaved mark, and where
+	// there is a row, one button for the whole name column: the name, that
+	// it opens the row and which list, and whether the row is open.
+	private void showTitleSpeech() {
+		String opens = canStep()
+				? stepping.heading()
+				: null;
+		CharSequence said = unsavedTitle
+				? title + ", " + activity.getString(R.string.unsaved_changes)
+				: null;
+		titleView.setContentDescription(said);
+		boolean button = opens != null && titleIsFileName;
+		titleColumn.setClickable(button);
+		titleColumn.setFocusable(button);
+		titleColumn.setOnClickListener(button ? v -> titleTapped() : null);
+		titleColumn.setContentDescription(button
+				? activity.getString(R.string.step_name_opens,
+				said != null ? said : title, opens)
+				: null);
+		ViewCompat.setStateDescription(titleColumn, button
+				? activity.getString(stepping.isOpen()
+				? R.string.step_state_open
+				: R.string.step_state_closed)
+				: null);
+		ViewCompat.setAccessibilityDelegate(titleColumn, button
+				? new AccessibilityDelegateCompat() {
+			@Override
+			public void onInitializeAccessibilityNodeInfo(
+					@NonNull View host,
+					@NonNull AccessibilityNodeInfoCompat info) {
+				super.onInitializeAccessibilityNodeInfo(host, info);
+				info.setClassName(Button.class.getName());
+			}
+		}
+				: null);
+		// Its two lines are the one node: not read once more apart, nor
+		// a second stop for a keyboard.
+		int apart = button
+				? View.IMPORTANT_FOR_ACCESSIBILITY_NO
+				: View.IMPORTANT_FOR_ACCESSIBILITY_AUTO;
+		titleView.setImportantForAccessibility(apart);
+		subtitleView.setImportantForAccessibility(apart);
+		titleView.setFocusable(titleIsFileName && !button);
 	}
 
 	/**
@@ -372,10 +574,10 @@ public class UIManager implements PassesSheet.Line {
 		// A long press shows the whole name; a tap still does what a tap
 		// on the toolbar does.
 		titleView.setWholeOnLongPress(fileName);
-		titleView.setOnClickListener(fileName
-				? v -> toolbar.performClick()
-				: null);
+		titleView.setOnClickListener(fileName ? v -> titleTapped() : null);
 		titleView.setClickable(fileName);
+		// A keyboard reaches it before Android 8 too.
+		showTitleSpeech();
 	}
 
 	/** Show text in the second line for a while instead of what is there. */
@@ -413,15 +615,159 @@ public class UIManager implements PassesSheet.Line {
 	 */
 	@Override
 	public void setPicture(boolean passShown, int passes, boolean paused) {
+		boolean was = this.passShown;
+		this.passShown = passShown;
+		if (was != passShown) {
+			awayFromName();
+		}
 		secondLine.setRateFirst(passShown);
 		passesNamed = !passShown && passes > 1 ? passes : 0;
 		// Beside a pass's chip the title gives way last, at its end.
-		titleView.setCutsAtEnd(passShown);
+		titleView.setCutsAtEnd(passShown || nameShort);
 		secondLine.setPaused(paused
 				? activity.getString(R.string.passes_paused)
 				: null);
 		showFrameRate();
 		showSubtitle();
+	}
+
+	@Override
+	public void setChipSlot(@Nullable View chip, @NonNull View... chips) {
+		for (View each : chips) {
+			if (!slots.contains(each)) {
+				slots.add(each);
+			}
+		}
+		if (chip != slot) {
+			slot = chip;
+			// The new chip may have the room the old one had not.
+			toolbar.requestLayout();
+		}
+		showYielding();
+	}
+
+	@Nullable
+	@Override
+	public CharSequence awayChip() {
+		// A pass's chip never gives way, but compact it leaves its name
+		// to the line, and to the menu where the line has no room.
+		return slot == quality && slotAway
+				? shaderViewManager.chipLabel()
+				: passShown && shownBare
+				? activity.getString(R.string.passes_showing, shownPass)
+				: null;
+	}
+
+	@Override
+	public boolean isRunAway() {
+		return runWanted && runAway;
+	}
+
+	@Override
+	public void tapAway(boolean run) {
+		// The quality chip opens the passes, also while it is gone.
+		(run ? toolbar.findViewById(R.id.run_code) : quality).performClick();
+	}
+
+	private void showYielding() {
+		for (View chip : slots) {
+			chip.setVisibility(chip == slot && !slotAway
+					? View.VISIBLE
+					: View.GONE);
+		}
+		toolbar.findViewById(R.id.run_code).setVisibility(
+				runWanted && !runAway ? View.VISIBLE : View.GONE);
+	}
+
+	// From the room measured: the controls the menu can stand for give
+	// way, the chip first, until the name shows its start, and come back
+	// as soon as there is the room.
+	private void fitName() {
+		View run = toolbar.findViewById(R.id.run_code);
+		int end = toolbar.getWidth() - toolbar.getPaddingRight() -
+				toolbar.getCurrentContentInsetRight();
+		for (int id : new int[]{R.id.show_errors, R.id.toggle_code,
+				R.id.menu_btn}) {
+			View control = toolbar.findViewById(id);
+			if (control.getVisibility() == View.VISIBLE) {
+				end -= widthOf(control);
+			}
+		}
+		int room = end - titleColumn.getLeft();
+		int need = titleLeast();
+		int chip = slot == null ? 0 : widthOf(slot);
+		int runs = runWanted ? widthOf(run) : 0;
+		boolean chipGoes = false;
+		boolean runGoes;
+		if (passShown && slot instanceof TextView pass) {
+			// A pass's chip stays, the way back to the output: Run gives
+			// way to it with its whole name, which then gives way in it.
+			var paint = pass.getPaint();
+			chip += ToolbarSpace.grows(paint.measureText(shownPass),
+					paint.measureText(pass.getText().toString()), 120 *
+							toolbar.getResources().getDisplayMetrics().density,
+					shownPadding);
+			runGoes = ToolbarSpace.away(room - chip, need, runs) > 0;
+		} else {
+			int away = ToolbarSpace.away(room, need, chip, runs);
+			chipGoes = away > 0;
+			runGoes = away > 1;
+		}
+		// Where the middle cut would lose the start, cut at the end.
+		boolean shortNow = room - (chipGoes ? 0 : chip) -
+				(runGoes ? 0 : runs) < nameRoom(passShown);
+		if (chipGoes != slotAway || runGoes != runAway ||
+				shortNow != nameShort) {
+			slotAway = chipGoes;
+			runAway = runGoes;
+			nameShort = shortNow;
+			toolbar.post(() -> {
+				titleView.setCutsAtEnd(passShown || nameShort);
+				showYielding();
+				// Back, the chip is short until the rate has the room.
+				frameRateFits &= !slotAway;
+				secondLine.setChipAway(slotAway);
+				showFrameRate();
+				showSubtitle();
+			});
+		}
+	}
+
+	// The width a control takes with its margins, also while it is gone:
+	// measured then as the toolbar measures it.
+	private int widthOf(@NonNull View control) {
+		if (control.getVisibility() != View.VISIBLE) {
+			control.measure(View.MeasureSpec.makeMeasureSpec(
+							toolbar.getWidth(), View.MeasureSpec.AT_MOST),
+					View.MeasureSpec.makeMeasureSpec(toolbar.getHeight(),
+							View.MeasureSpec.AT_MOST));
+		}
+		var params = (ViewGroup.MarginLayoutParams) control.getLayoutParams();
+		return control.getMeasuredWidth() + params.getMarginStart() +
+				params.getMarginEnd();
+	}
+
+	@Override
+	public int titleLeast() {
+		return nameRoom(true);
+	}
+
+	@Override
+	public void setShown(@NonNull String pass, boolean bare, float padding) {
+		shownPass = pass;
+		shownBare = bare;
+		shownPadding = padding;
+	}
+
+	// The title's room for its start, cut at its end or in the middle.
+	// Cut at its end, the unsaved mark may take a letter, not a control;
+	// in the middle it is always counted, so that the start stays.
+	private int nameRoom(boolean atEnd) {
+		var paint = titleView.getPaint();
+		return ToolbarSpace.nameRoom(title.toString(), atEnd,
+				text -> (int) Math.ceil(paint.measureText(text))) +
+				(atEnd ? 0 : titleView.getCompoundDrawablePadding() +
+						unsavedDot.getIntrinsicWidth());
 	}
 
 	// The frame rate stands in the quality chip only while the title
@@ -433,6 +779,7 @@ public class UIManager implements PassesSheet.Line {
 		shaderViewManager.setFrameRate(passesNamed > 0
 				? secondLine.rate()
 				: frameRateFits ? secondLine.besideQuality() : null);
+		fullScreen.setRate(secondLine.rate());
 		// The rate leads the line, and must not be what is cut.
 		subtitleView.setEllipsize(secondLine.rateLeads()
 				? TextUtils.TruncateAt.END
@@ -443,7 +790,7 @@ public class UIManager implements PassesSheet.Line {
 	// the chip, or "4 passes" in it, only while the title keeps its room.
 	private void fitFrameRate() {
 		CharSequence frameRate = secondLine.besideQuality();
-		if (passesNamed == 0 && frameRate == null) {
+		if (slotAway || passesNamed == 0 && frameRate == null) {
 			return;
 		}
 		int chipWithRate = passesNamed > 0
@@ -458,7 +805,7 @@ public class UIManager implements PassesSheet.Line {
 				unsavedDot.getIntrinsicWidth();
 		boolean fits = ToolbarSpace.frameRateFits(
 				quality.getRight() - titleColumn.getLeft(), chipWithRate,
-				titleNeeds, titleMin);
+				titleNeeds, Math.max(titleMin, titleLeast()));
 		if (fits != frameRateFits) {
 			frameRateFits = fits;
 			toolbar.post(() -> {
@@ -469,19 +816,80 @@ public class UIManager implements PassesSheet.Line {
 	}
 
 	private void showSubtitle() {
-		CharSequence line = secondLine.shown(SystemClock.uptimeMillis());
+		CharSequence line = secondLine.shown(SystemClock.uptimeMillis(),
+				shown -> fitsSecondLine(shown, false));
 		if (!TextUtils.equals(line, subtitleView.getText())) {
 			subtitleView.setText(line);
 		}
 		subtitleView.setVisibility(TextUtils.isEmpty(line)
 				? View.GONE
 				: View.VISIBLE);
+		showStepArrow(line);
+	}
+
+	// Whether the controls leave the room for line, and for the arrow
+	// where withArrow, with every digit as a wide one. The line is chosen
+	// without it: the arrow gives way, never a part of the line.
+	private boolean fitsSecondLine(@NonNull CharSequence line,
+			boolean withArrow) {
+		int end = toolbar.getWidth();
+		var controls = new ArrayList<>(slots);
+		controls.addAll(Arrays.asList(
+				toolbar.findViewById(R.id.show_errors),
+				toolbar.findViewById(R.id.run_code),
+				toolbar.findViewById(R.id.toggle_code),
+				toolbar.findViewById(R.id.menu_btn)));
+		for (View control : controls) {
+			if (control.getVisibility() == View.VISIBLE &&
+					control.getLeft() > 0) {
+				end = Math.min(end, control.getLeft());
+			}
+		}
+		float arrow = withArrow
+				? (STEP_ARROW_DP + STEP_ARROW_GAP_DP + 4) *
+						activity.getResources().getDisplayMetrics().density
+				: 0;
+		return subtitleView.getPaint().measureText(
+				line.toString().replaceAll("\\d", "8")) + arrow <=
+				end - titleColumn.getLeft();
+	}
+
+	// The small arrow after the second line takes only room that is free:
+	// where the line would be cut for it, it is not drawn, and the name
+	// opens the row all the same. The line is measured with every digit as
+	// a wide one, so that the rate changing never makes it come and go.
+	private void showStepArrow(@Nullable CharSequence line) {
+		float density = activity.getResources().getDisplayMetrics().density;
+		boolean fits = canStep() && !TextUtils.isEmpty(line) &&
+				fitsSecondLine(line, true);
+		boolean open = fits && stepping != null && stepping.isOpen();
+		int shown = !fits ? 0 : open ? 2 : 1;
+		subtitleView.setClickable(fits);
+		subtitleView.setOnClickListener(fits ? v -> titleTapped() : null);
+		if (shown == arrowShown) {
+			return;
+		}
+		arrowShown = shown;
+		Drawable arrow = null;
+		if (fits) {
+			int size = Math.round(STEP_ARROW_DP * density);
+			arrow = Objects.requireNonNull(AppCompatResources.getDrawable(
+					activity, open
+							? R.drawable.ic_keyboard_arrow_up
+							: R.drawable.ic_keyboard_arrow_down)).mutate();
+			arrow.setBounds(0, 0, size, size);
+			arrow.setTintList(subtitleView.getTextColors());
+		}
+		subtitleView.setCompoundDrawablePadding(Math.round(
+				STEP_ARROW_GAP_DP * density));
+		subtitleView.setCompoundDrawablesRelative(null, null, arrow, null);
 	}
 
 	// Code in front of the picture limits its brightness, so that the
 	// code can be read.
 	private void limitPicture(boolean fade) {
-		shaderViewManager.limitPicture(editorFragment.isCodeShown()
+		shaderViewManager.limitPicture(editorFragment.isCodeShown() &&
+				!fullScreen.isActive()
 				? ShaderEditorApp.preferences.getPictureCeiling()
 				: PictureLimit.NONE, fade);
 	}

@@ -2,8 +2,10 @@ package de.markusfisch.android.shadereditor.widget;
 
 import android.content.Context;
 import android.util.AttributeSet;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -12,8 +14,9 @@ import androidx.annotation.Nullable;
  * Children in a row that continues on the next line where one does not
  * fit ({@link PathLayout#lines}). Each is measured with no more than a
  * line, so a text wider than that breaks inside itself; nothing is cut
- * and nothing overlaps. A line is as tall as its tallest child, the
- * others are centred in it.
+ * and nothing overlaps; a size it asks for in dp is kept. A line is as tall as its tallest child, the
+ * others are centred in it. A child with {@code layout_gravity="end"}
+ * stands at the end of its line.
  */
 public class FlowLayout extends ViewGroup {
 	/** A child that takes room above its first or below its last line. */
@@ -58,11 +61,13 @@ public class FlowLayout extends ViewGroup {
 			MarginLayoutParams lp = (MarginLayoutParams) child.getLayoutParams();
 			int margins = lp.leftMargin + lp.rightMargin;
 			child.measure(
-					MeasureSpec.makeMeasureSpec(Math.max(0, room - margins),
+					getChildMeasureSpec(MeasureSpec.makeMeasureSpec(
+							Math.max(0, room - margins),
 							room == Integer.MAX_VALUE
 									? MeasureSpec.UNSPECIFIED
-									: MeasureSpec.AT_MOST),
-					MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+									: MeasureSpec.AT_MOST), 0, lp.width),
+					getChildMeasureSpec(MeasureSpec.makeMeasureSpec(0,
+							MeasureSpec.UNSPECIFIED), 0, lp.height));
 			widths[i] = child.getMeasuredWidth() + margins;
 		}
 		lines = PathLayout.lines(widths, room);
@@ -124,6 +129,13 @@ public class FlowLayout extends ViewGroup {
 			MarginLayoutParams lp = (MarginLayoutParams) child.getLayoutParams();
 			int top = y + lp.topMargin + (heights[line] - lp.topMargin -
 					lp.bottomMargin - child.getMeasuredHeight()) / 2;
+			if (lp instanceof FrameLayout.LayoutParams flp &&
+					(flp.gravity & Gravity.RELATIVE_HORIZONTAL_GRAVITY_MASK) ==
+							Gravity.END) {
+				x = Math.max(x, getWidth() - getPaddingRight() -
+						lp.rightMargin - child.getMeasuredWidth() -
+						lp.leftMargin);
+			}
 			x += lp.leftMargin;
 			child.layout(x, top, x + child.getMeasuredWidth(),
 					top + child.getMeasuredHeight());
@@ -139,7 +151,7 @@ public class FlowLayout extends ViewGroup {
 
 	@Override
 	public LayoutParams generateLayoutParams(AttributeSet attrs) {
-		return new MarginLayoutParams(getContext(), attrs);
+		return new FrameLayout.LayoutParams(getContext(), attrs);
 	}
 
 	@Override

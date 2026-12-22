@@ -14,8 +14,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.project.HostDirective.Frame;
 import de.markusfisch.android.shadereditor.project.HostDirective.Mipmap;
@@ -26,13 +24,13 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
 import de.markusfisch.android.shadereditor.project.RenderPlan.Sampling;
 import de.markusfisch.android.shadereditor.project.RenderPlan.Source;
+import de.markusfisch.android.shadereditor.project.Word;
 
 // What each active sampler of a pass reads, decided once after linking
 // from the pass's inputs and the samplers the program reflects. A sampler
 // without an input or an engine provider keeps the empty texture.
 final class PlanBindings {
-	private static final Pattern EXTERNAL = Pattern.compile(
-			"\\bsamplerExternalOES\\s+(\\w+)");
+	private static final String EXTERNAL = "samplerExternalOES";
 
 	// The texture made from an image: 2D, or a cubemap cut from a strip.
 	record Texture(@NonNull ProjectPath image, boolean cubemap) {
@@ -63,12 +61,13 @@ final class PlanBindings {
 			@NonNull Sampling sampling,
 			@Nullable RenderPlan.Input input,
 			int pass,
+			int location,
 			@NonNull Frame frame,
 			@NonNull ProjectPath file) {
 		// The texture it reads in a frame.
 		@NonNull
 		String output() {
-			return pass + " " + frame;
+			return pass + (location == 0 ? "" : ":" + location) + " " + frame;
 		}
 	}
 
@@ -145,7 +144,8 @@ final class PlanBindings {
 				images.add(new ImageBinding(sampler, input));
 			} else if (source.kind() == Source.Kind.PASS) {
 				passes.add(new PassBinding(sampler, input.sampling(), input,
-						source.pass(), input.frame(), file(plan, source.pass())));
+						source.pass(), source.output(), input.frame(),
+						file(plan, source.pass())));
 			} else if (sampler == camera) {
 				cameraSampling = input.sampling();
 			}
@@ -154,7 +154,7 @@ final class PlanBindings {
 		if (backbuffer != null && !declared.contains(backbuffer.name()) &&
 				backbuffer.textureTarget() == GLES20.GL_TEXTURE_2D) {
 			passes.add(0, new PassBinding(backbuffer, Sampling.PASS, null, self,
-					Frame.PREVIOUS, file(plan, self)));
+					0, Frame.PREVIOUS, file(plan, self)));
 		}
 		return new PlanBindings(samplers, external, images, passes, camera,
 				cameraSampling, warnings);
@@ -295,10 +295,10 @@ final class PlanBindings {
 		var errors = new ArrayList<ProjectDiagnostic>();
 		var first = new HashMap<Integer, PassBinding>();
 		for (var binding : passes) {
-			var earlier = first.get(binding.pass());
+			var earlier = first.get(binding.pass() * 32 + binding.location());
 			var input = binding.input();
 			if (earlier == null) {
-				first.put(binding.pass(), binding);
+				first.put(binding.pass() * 32 + binding.location(), binding);
 			} else if (glesVersion < 3 && input != null &&
 					earlier.frame() != binding.frame() &&
 					!earlier.sampling().equals(binding.sampling())) {
@@ -421,9 +421,13 @@ final class PlanBindings {
 	@NonNull
 	static Set<String> externalSamplers(@NonNull String code) {
 		var names = new LinkedHashSet<String>();
-		Matcher m = EXTERNAL.matcher(code);
-		while (m.find()) {
-			names.add(m.group(1));
+		// The word behind each samplerExternalOES.
+		for (int at = 0; (at = Word.find(code, EXTERNAL, at)) >= 0; ) {
+			int name = Word.skipSpace(code, at + EXTERNAL.length());
+			at = Word.end(code, name);
+			if (at > name) {
+				names.add(code.substring(name, at));
+			}
 		}
 		return names;
 	}

@@ -7,6 +7,7 @@ import android.graphics.Bitmap;
 import android.graphics.drawable.Drawable;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.Spannable;
 import android.text.SpannableString;
 import android.text.TextUtils;
 import android.text.style.BackgroundColorSpan;
@@ -131,6 +132,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	// The pictures each row waits for; two rows may wait for the same.
 	private final Map<RowHolder, List<Decoded>> wanted = new ConcurrentHashMap<>();
 	private boolean tiles;
+	// Whether tiles are the short ones of the row under the toolbar.
+	private boolean stepping;
 	// Whether the subjects of Explore wrap, as where nothing else stands.
 	private boolean subjectsWrap;
 	// What the order chosen is called, or null where none is chosen.
@@ -192,6 +195,11 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		}
 	}
 
+	/** Takes whether tiles are the short ones of the row under the bar. */
+	public void setStepping(boolean stepping) {
+		this.stepping = stepping;
+	}
+
 	/**
 	 * Takes whether the items set next are shown in pictures, as
 	 * {@link Tiles} says, or all as rows.
@@ -222,7 +230,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		this.order = order;
 	}
 
-	/** Takes what the lines of the rows set next were found by, or null. */
+	/** Takes what the words of the rows set next were found by, or null. */
 	public void setQuery(@Nullable String query) {
 		this.query = query;
 	}
@@ -378,9 +386,14 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	}
 
 	private Item item(int position) {
-		return items.get(notice != null && position > noticeAt
+		return items.get(index(position));
+	}
+
+	// The index in items of what the adapter shows at position.
+	private int index(int position) {
+		return notice != null && position > noticeAt
 				? position - 1
-				: position);
+				: position;
 	}
 
 	// The files whose pictures a folder shows.
@@ -414,6 +427,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	private final class ExploreHolder extends RecyclerView.ViewHolder {
 		private final ExploreLine line;
 		private final TextView name;
+		private final TextView news;
 		private final View pictures;
 		private final ImageView[] shown;
 		private final View scroll;
@@ -427,6 +441,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			super(view);
 			line = view.findViewById(R.id.explore_line);
 			name = view.findViewById(R.id.explore_name);
+			news = view.findViewById(R.id.explore_new);
 			pictures = view.findViewById(R.id.explore_pictures);
 			shown = new ImageView[]{
 					view.findViewById(R.id.explore_picture_0),
@@ -457,14 +472,17 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			line.setOnClickListener(v -> enter(root));
 			// As every row says what it is first.
 			line.setContentDescription(itemView.getContext().getString(
-					R.string.nav_kind_folder) + ", " + row.name());
+					R.string.nav_kind_folder) + ", " + row.name() +
+					(row.detail() != null ? ", " + row.detail() : ""));
+			news.setText(row.detail());
+			news.setVisibility(row.detail() != null
+					? View.VISIBLE
+					: View.GONE);
 			List<Row> pictures = row.picture().inside().shown();
 			line.setPictures(Math.min(pictures.size(), shown.length));
 			for (int i = 0; i < shown.length; ++i) {
-				boolean has = i < pictures.size();
-				if (has) {
-					shown[i].setImageResource(
-							pictures.get(i).picture().resource());
+				if (i < pictures.size()) {
+					show(shown[i], pictures.get(i), item);
 				}
 			}
 			boolean words = !large || subjectsWrap;
@@ -486,6 +504,26 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 						? root.enter(subject)
 						: null));
 				group.addView(word);
+			}
+		}
+
+		// One that does not come with the app stands once it is loaded.
+		private void show(@NonNull ImageView view, @NonNull Row row,
+				@NonNull Item item) {
+			Bitmap loaded = row.picture().own() && images != null
+					? images.image(row)
+					: null;
+			if (loaded != null) {
+				view.setImageBitmap(loaded);
+				return;
+			}
+			view.setImageResource(row.picture().resource());
+			if (row.picture().own() && images != null) {
+				images.want(row, () -> {
+					if (bound == item) {
+						show(view, row, item);
+					}
+				});
 			}
 		}
 
@@ -642,6 +680,16 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 
 		private void bind(@NonNull Notice notice) {
 			Notice.Kind kind = notice.kind();
+			// What a search looks through is a plain line, high up.
+			boolean plain = kind == Notice.Kind.SEARCH_WHAT;
+			((LinearLayout) itemView).setGravity(plain
+					? Gravity.START
+					: Gravity.CENTER_HORIZONTAL);
+			reason.setGravity(plain ? Gravity.START : Gravity.CENTER);
+			itemView.setPaddingRelative(itemView.getPaddingStart(),
+					(int) ((plain ? 16 : 48) * itemView.getResources()
+							.getDisplayMetrics().density),
+					itemView.getPaddingEnd(), itemView.getPaddingBottom());
 			boolean reading = kind == Notice.Kind.READING;
 			progress.setVisibility(reading || kind == Notice.Kind.SEARCHING
 					? View.VISIBLE
@@ -682,7 +730,6 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				button.setVisibility(View.VISIBLE);
 				button.setText(itemView.getContext().getString(switch (way) {
 					case STOP -> R.string.nav_stop;
-					case SEARCH_ALL -> R.string.nav_search_all;
 					case TRY_AGAIN -> R.string.nav_try_again;
 					case CHOOSE_AGAIN -> kind == Notice.Kind.LOST_FILE
 							? R.string.nav_choose_file_again
@@ -690,7 +737,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					case REMOVE -> R.string.nav_remove_from_list;
 					case NEW_SHADER -> R.string.add_shader;
 					case EXAMPLES -> R.string.nav_explore;
-				}, notice.label()));
+				}));
 				button.setOnClickListener(v -> listener.onNotice(way));
 			}
 			// Read as one thing, and a double tap on it takes its one way.
@@ -782,16 +829,28 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		private void bindTile(@NonNull TilePlace place, @NonNull Item item,
 				@NonNull Row row) {
 			place.setFolder(row.kind() == Row.Kind.FOLDER);
+			place.setWide(stepping);
 			bindPicture(item, row.picture());
-			name.setName(row.name());
+			name.setName(marked(row.name(), 0));
 			name.setTextColor(color(item, R.color.navigation_row_text));
 			// A shader has nothing under its name but that it is the main
-			// one; its line is only said.
+			// one; its line is only said, or what a search found it by.
 			String line = row.picture().under() != null
 					? row.picture().under()
 					: row.kind() == Row.Kind.FOLDER ? row.detail() : null;
-			detail.setText(line);
+			detail.setEllipsize(row.placeAt() > 0
+					? TextUtils.TruncateAt.START
+					: TextUtils.TruncateAt.END);
+			detail.setText(marked(line, row.placeAt()));
 			detail.setVisibility(line == null ? View.GONE : View.VISIBLE);
+			if (stepping) {
+				// Two lines of text under the picture in every tile, so
+				// that the row is as high for all of them: a name of two
+				// lines, or a name of one and the line under it.
+				name.setTwoLines(line == null);
+				name.setLines(line == null ? 2 : 1);
+				detail.setMinHeight(name.getLineHeight());
+			}
 			marks.setVisibility(item.marks().isEmpty()
 					? View.GONE
 					: View.VISIBLE);
@@ -835,17 +894,18 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					? images.size(row)
 					: null;
 			String line = size != null ? size : row.detail();
-			// The whole path of a row found, with what it was found by
-			// marked.
-			int at = query != null && line != null
-					? Finding.at(line, query)
-					: -1;
+			// The line of a row found, with what it was found by marked.
+			CharSequence said = marked(line, row.placeAt());
 			// What a folder holds is cut at one line: it comes when it was
-			// read, and the row is as high before.
-			detail.setMaxLines(at > -1
-					? Integer.MAX_VALUE
-					: face.inside() != null ? 1 : 2);
-			detail.setText(at > -1 ? marked(line, at) : line);
+			// read, and the row is as high before. The folder a file is in
+			// is cut at its beginning, on one line.
+			detail.setEllipsize(row.placeAt() > 0
+					? TextUtils.TruncateAt.START
+					: TextUtils.TruncateAt.END);
+			detail.setMaxLines(row.placeAt() > 0 || face.inside() != null
+					? 1
+					: said instanceof Spannable ? Integer.MAX_VALUE : 2);
+			detail.setText(said);
 			detail.setVisibility(line == null ? View.GONE : View.VISIBLE);
 			enters.setVisibility(row.enters() != null
 					? View.VISIBLE
@@ -862,11 +922,11 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			boolean file = row.kind() != Row.Kind.FOLDER &&
 					row.kind() != Row.Kind.MORE;
 			boolean path = file && PathName.is(shown);
-			int at = file && query != null && row.detail() == null
-					? Finding.at(shown, query)
-					: -1;
+			List<int[]> found = query != null && row.kind() != Row.Kind.MORE
+					? Finding.marks(shown, query)
+					: List.of();
 			name.setMaxLines(path ? Integer.MAX_VALUE : 1);
-			if (!path && at < 0) {
+			if (!path && found.isEmpty()) {
 				name.setName(shown);
 				return;
 			}
@@ -888,11 +948,10 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 							PathText.shift(shown, end), line.length(), 0);
 				}
 			}
-			if (at > -1) {
-				int from = path ? PathText.shift(shown, at) : at;
-				int to = path ? PathText.shift(shown, at + query.length())
-						: at + query.length();
-				text.setSpan(highlight(), from, to, 0);
+			for (int[] mark : found) {
+				text.setSpan(highlight(), path ? PathText.shift(shown, mark[0])
+						: mark[0], path ? PathText.shift(shown, mark[1])
+						: mark[1], 0);
 			}
 			name.setText(text);
 		}
@@ -904,10 +963,19 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 							androidx.appcompat.R.attr.colorPrimary), 0x4d));
 		}
 
-		@NonNull
-		private CharSequence marked(@NonNull String line, int at) {
-			SpannableString marked = new SpannableString(line);
-			marked.setSpan(highlight(), at, at + query.length(), 0);
+		// text, with what a search found in it marked.
+		@Nullable
+		private CharSequence marked(@Nullable String text, int start) {
+			List<int[]> found = query != null && text != null
+					? Finding.marks(text, query, start)
+					: List.of();
+			if (found.isEmpty()) {
+				return text;
+			}
+			SpannableString marked = new SpannableString(text);
+			for (int[] mark : found) {
+				marked.setSpan(highlight(), mark[0], mark[1], 0);
+			}
 			return marked;
 		}
 
@@ -959,7 +1027,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 						place == null));
 				return;
 			}
-			if (picture.frame()) {
+			if (picture.frame() && bitmap == null) {
 				// The empty place of a shader's picture: nothing in it.
 				this.picture.setBackgroundResource(
 						R.drawable.picture_empty_frame);
@@ -1028,23 +1096,24 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				@NonNull Row.Picture picture, @NonNull List<Decoded> missing) {
 			List<Bitmap> held = new ArrayList<>();
 			for (Row file : NavigationAdapter.held(picture)) {
-				Bitmap bitmap = null;
-				if (file.picture().png() != null) {
+				Bitmap bitmap = file.picture().own() && images != null
+						? images.image(file)
+						: null;
+				if (bitmap == null && file.picture().own() &&
+						images != null) {
+					images.want(file, () -> {
+						if (this.item == item) {
+							bind(item);
+						}
+					});
+				}
+				if (bitmap == null && file.picture().png() != null) {
 					Decoded decoded = new Decoded(file.picture().png(),
 							place != null && picture.inside().one() &&
 									held.isEmpty());
 					bitmap = bitmaps.get(decoded);
 					if (bitmap == null) {
 						missing.add(decoded);
-					}
-				} else if (images != null) {
-					bitmap = images.image(file);
-					if (bitmap == null) {
-						images.want(file, () -> {
-							if (this.item == item) {
-								bind(item);
-							}
-						});
 					}
 				}
 				held.add(bitmap);
@@ -1098,7 +1167,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		// what it holds or its day, where it lies, how it is, and its
 		// marks (unsaved, changed outside, wallpaper, read only,
 		// running). detail is what stands under the name; the place is
-		// part of it.
+		// part of it. A tile of the row behind the name says where it
+		// stands in it before its marks.
 		private void speak(@NonNull Item item, @NonNull Row row,
 				@Nullable CharSequence detail) {
 			List<CharSequence> said = new ArrayList<>();
@@ -1117,6 +1187,11 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			String state = state(row.picture().spoken());
 			if (state != null) {
 				said.add(state);
+			}
+			if (stepping) {
+				said.add(itemView.getContext().getString(
+						R.string.step_position,
+						index(getBindingAdapterPosition()) + 1, items.size()));
 			}
 			for (Row.Mark mark : Row.Mark.values()) {
 				if (item.marks().contains(mark)) {

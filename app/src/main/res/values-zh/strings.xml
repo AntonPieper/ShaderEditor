@@ -316,6 +316,23 @@
 	<string name="nav_explore_wallpaper">其中任何一个都可以作为你的动态壁纸。</string>
 	<string name="nav_order_changed">Last changed</string>
 	<string name="nav_order_name">By name</string>
+	<string name="nav_order_liked">最受喜欢</string>
+	<string name="nav_order_newest">最新</string>
+	<string name="nav_by">作者：%s</string>
+	<string name="nav_new_since">上次之后新增</string>
+	<string name="nav_new_count">%d 个新作品</string>
+	<string name="nav_others_loading">正在加载其他人的作品…</string>
+	<string name="nav_others_offline">无网络连接。这些已在手机上。</string>
+	<string name="nav_others_grey">无网络连接。灰色的需要联网。</string>
+	<string name="nav_others_failed">目前无法连接网站。这些已在手机上。</string>
+	<string name="nav_others_newer_app">What other people made needs a newer ShaderEditor</string>
+	<string name="nav_other_loading">正在加载 %s…</string>
+	<string name="nav_other_offline">%s is not on this phone yet and needs a connection</string>
+	<string name="nav_other_gone">%s is not there any more</string>
+	<string name="nav_other_damaged">%s arrived damaged. Tap it to try again</string>
+	<string name="nav_other_too_large">%s is too large to open</string>
+	<string name="nav_other_storage">%s could not be kept: the storage is full</string>
+	<string name="nav_other_failed">%s cannot be loaded right now</string>
 	<string name="nav_pictures">Pictures</string>
 	<string name="nav_list">List</string>
 	<string name="nav_recent">最近</string>
@@ -397,15 +414,13 @@
 	<string name="nav_image_unreadable">%1$s cannot be shown as a picture</string>
 	<string name="nav_image_not_read">%1$s could not be read now; open it again to try once more</string>
 	<string name="nav_reading">Reading this folder…</string>
-	<string name="nav_go_to_file">Go to file</string>
 	<string name="nav_search_close">Close search</string>
-	<string name="nav_search_in">In %1$s and its folders</string>
 	<string name="nav_search_folders">Folders</string>
 	<string name="nav_searching">Still searching…</string>
 	<string name="nav_search_stopped">Stopped searching</string>
 	<string name="search_none">没有与“%1$s”匹配的内容</string>
-	<string name="nav_search_none">No name or path here contains “%1$s”</string>
-	<string name="nav_search_all">Search all of %1$s</string>
+	<string name="nav_search_none">未找到“%1$s”</string>
+	<string name="nav_search_what">在你的着色器和 Explore 中搜索：名称、文件夹，以及 rain、touch 或 sound 等词。</string>
 	<string name="nav_search_cut">Too many files: only the nearest were searched</string>
 	<plurals name="nav_search_unread">
 		<item quantity="other">%d folders could not be read</item>
@@ -829,10 +844,25 @@
 	<string name="share_missing_message">缺失或无法发送：\n\n%s</string>
 	<string name="share_anyway">仍要分享</string>
 	<string name="not_shared">未分享：%s</string>
+	<string name="full_screen">全屏</string>
+	<string name="full_screen_end">退出全屏</string>
+	<string name="full_screen_back_ends">按返回键退出全屏</string>
+	<string name="full_screen_back_shows">按返回键查看</string>
+	<string name="full_screen_failed">全屏，%1$s</string>
+	<plurals name="full_screen_errors">
+		<item quantity="other">%d 个错误</item>
+	</plurals>
 	<string name="app_icon">应用图标</string>
 	<string name="app_icon_note">有些启动器会在图标更改时将其从主屏幕移除，但应用列表中仍然有它。</string>
 	<string name="icon_vector">Vector</string>
 	<string name="icon_call">Call</string>
 	<string name="icon_fold">Fold</string>
 	<string name="icon_classic">经典</string>
+	<!-- The row of pictures behind the shader's name: its heading for a search,
+		what a screen reader says of the name, and of each picture -->
+	<string name="step_search">搜索“%s”</string>
+	<string name="step_name_opens">%1$s，打开：%2$s</string>
+	<string name="step_position">第 %1$d 个，共 %2$d 个</string>
+	<string name="step_state_open">已展开</string>
+	<string name="step_state_closed">已收起</string>
 </resources>

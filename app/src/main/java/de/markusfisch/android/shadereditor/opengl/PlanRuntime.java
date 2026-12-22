@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.project.HostDirective.Filter;
 import de.markusfisch.android.shadereditor.project.HostDirective.Frame;
 import de.markusfisch.android.shadereditor.project.HostDirective.Mipmap;
 import de.markusfisch.android.shadereditor.project.HostDirective.Wrap;
@@ -97,9 +98,10 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// unannotated backbuffer.
 	@NonNull
 	private final boolean[] backbuffer;
-	// By pass: whether an input reads its output with a mipmap filter.
+	// By pass: the out variables, as bits, that an input reads with a
+	// mipmap filter.
 	@NonNull
-	private final boolean[] mipmapped;
+	private final int[] mipmapped;
 	@Nullable
 	private RunningPasses running;
 	@Nullable
@@ -111,6 +113,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 	@Nullable
 	private ProjectPath shownFile;
 	private int shownIndex;
+	private int shownLocation;
 	private boolean complete;
 	private boolean failed;
 
@@ -129,17 +132,18 @@ final class PlanRuntime implements ShaderSwap.Build {
 		this.formats = formats;
 		glesVersion = formats.glesVersion();
 		var targets = this.targets = new PassTarget[passes.size()];
-		inFrame = (pass, frame) -> targets[pass] == null
+		inFrame = (pass, location, frame) -> targets[pass] == null
 				? null
 				: frame == Frame.PREVIOUS
-						? targets[pass].completed()
-						: targets[pass].drawn();
-		onReset = (pass, frame) -> targets[pass] == null
+						? targets[pass].completed(location)
+						: targets[pass].drawn(location);
+		onReset = (pass, location, frame) -> targets[pass] == null
 				? null
-				: targets[pass].completed();
-		inRun = (pass, frame) -> pass == runPass && frame == Frame.PREVIOUS
-				? targets[pass].lastRun()
-				: inFrame.get(pass, frame);
+				: targets[pass].completed(location);
+		inRun = (pass, location, frame) -> pass == runPass &&
+				frame == Frame.PREVIOUS
+				? targets[pass].lastRun(location)
+				: inFrame.get(pass, location, frame);
 		clocks = new PassClock[passes.size()];
 		for (int i = 0; i < clocks.length; ++i) {
 			var target = plan.passes().get(i).target();
@@ -150,7 +154,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 		}
 		var backbuffer = this.backbuffer = new boolean[passes.size()];
-		var mipmapped = this.mipmapped = new boolean[passes.size()];
+		var mipmapped = this.mipmapped = new int[passes.size()];
 		// The running pass first: its camera opens.
 		var bindings = new ArrayList<PlanBindings>();
 		bindings.add(passes.get(plan.output()).bindings);
@@ -160,7 +164,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			backbuffer[i] = linked.bindings.readsBackbuffer();
 			for (var binding : linked.bindings.passes) {
 				if (binding.sampling().mipmap() != Mipmap.NONE) {
-					mipmapped[binding.pass()] = true;
+					mipmapped[binding.pass()] |= 1 << binding.location();
 				}
 			}
 			warnings.addAll(linked.warnings);
@@ -183,9 +187,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 			still[pass] = stands;
 		}
-		var present = plan.passes().get(plan.output()).target().present();
-		presentSampling = new Sampling(present, present, Mipmap.NONE,
-				Wrap.CLAMP, Wrap.CLAMP);
+		presentSampling = sampling(
+				plan.passes().get(plan.output()).target().present());
 		checkInitial(plan, schedule, warnings);
 		checkSteps(plan, passes, backbuffer, warnings);
 		var open = PlanBindings.openCamera(bindings);
@@ -200,6 +203,13 @@ final class PlanRuntime implements ShaderSwap.Build {
 						"and the running shader reads " + open));
 			}
 		}
+	}
+
+	// Of a target as its filter= says.
+	@NonNull
+	private static Sampling sampling(@NonNull Filter filter) {
+		return new Sampling(filter, filter, Mipmap.NONE, Wrap.CLAMP,
+				Wrap.CLAMP);
 	}
 
 	// Initial content that nothing reads has no effect. Preparation warns
@@ -267,7 +277,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		var plan = preparation.plan();
 		var reasons = new ArrayList<>(preparation.diagnostics());
 		var refusals = plan != null
-				? PlanSupport.refusals(plan, formats)
+				? PlanSupport.refusals(plan, formats, device.getMaxOutputs())
 				: List.<ProjectDiagnostic>of();
 		if (plan == null || !refusals.isEmpty()) {
 			errors.addAll(reasons);
@@ -488,7 +498,20 @@ final class PlanRuntime implements ShaderSwap.Build {
 			int width,
 			int height,
 			@NonNull List<ProjectDiagnostic> errors) {
-		return createTargets(width, height, null, errors);
+		return createTargets(width, height, null, null, errors);
+	}
+
+	// As above, but what the targets hold goes on: one of another size
+	// starts with it stretched, by pipeline. With no frame drawn since a
+	// reset there is nothing to go on from.
+	@NonNull
+	ShaderSwap.Allocation resizeTargets(
+			int width,
+			int height,
+			@NonNull ShaderRenderPipeline pipeline,
+			@NonNull List<ProjectDiagnostic> errors) {
+		return createTargets(width, height, null,
+				needsFrame() ? null : pipeline, errors);
 	}
 
 	// For a build that goes on from from, which draws: when every target
@@ -499,6 +522,17 @@ final class PlanRuntime implements ShaderSwap.Build {
 			int width,
 			int height,
 			@Nullable PlanRuntime from,
+			@NonNull List<ProjectDiagnostic> errors) {
+		return createTargets(width, height, from, null, errors);
+	}
+
+	// With stretcher, the targets go on as resizeTargets() says.
+	@NonNull
+	private ShaderSwap.Allocation createTargets(
+			int width,
+			int height,
+			@Nullable PlanRuntime from,
+			@Nullable ShaderRenderPipeline stretcher,
 			@NonNull List<ProjectDiagnostic> errors) {
 		var invalid = new ArrayList<ProjectDiagnostic>();
 		var sizes = targetSizes(plan, schedule, width, height,
@@ -518,12 +552,12 @@ final class PlanRuntime implements ShaderSwap.Build {
 		// The targets read with mipmaps that can have them; the inputs
 		// of the others read them with their base filter, and say why.
 		var why = new String[sizes.length];
-		var mipmaps = new boolean[sizes.length];
+		var mipmaps = new int[sizes.length];
 		for (int i = 0; i < sizes.length; ++i) {
-			if (mipmapped[i] && sizes[i] != null) {
+			if (mipmapped[i] != 0 && sizes[i] != null) {
 				why[i] = formats.noMipmaps(plan.passes().get(i).target()
 						.format(), sizes[i].width(), sizes[i].height());
-				mipmaps[i] = why[i] == null;
+				mipmaps[i] = why[i] == null ? mipmapped[i] : 0;
 			}
 		}
 		for (var linked : passes) {
@@ -532,31 +566,51 @@ final class PlanRuntime implements ShaderSwap.Build {
 		if (Arrays.equals(sizes, madeSizes)) {
 			return ShaderSwap.Allocation.KEPT;
 		}
-		releaseTargets();
+		if (stretcher == null) {
+			releaseTargets();
+		}
 		madeSizes = sizes;
 		if (from != null && adopt(from, sizes, mipmaps)) {
 			reset = false;
 			return ShaderSwap.Allocation.MADE;
 		}
 		for (int i = 0; i < targets.length; ++i) {
-			if (sizes[i] == null) {
+			// Only what goes on is still there. Whether a pass has a target
+			// is its plan's (schedule.hasTarget), so one without a size
+			// never had one to release.
+			var before = targets[i];
+			if (sizes[i] == null ||
+					(before != null && before.size().equals(sizes[i]))) {
 				continue;
 			}
-			targets[i] = PassTarget.create(device, plan.passes().get(i).target(),
-					sizes[i], schedule.textures(i), mipmaps[i], formats,
-					errors);
+			var target = plan.passes().get(i).target();
+			targets[i] = PassTarget.create(device, target,
+					sizes[i], schedule.textures(i), schedule.locations(i),
+					mipmaps[i], formats, errors);
+			if (targets[i] != null && before != null) {
+				targets[i].goOnFrom(before, stretcher,
+						formats.filters(target.format())
+								? sampling(target.present())
+								: Sampling.PASS);
+			}
+			if (before != null) {
+				before.release();
+			}
 			if (targets[i] == null) {
 				releaseTargets();
 				return ShaderSwap.Allocation.FAILED;
 			}
 		}
-		reset = true;
+		reset = stretcher == null;
+		// What stands is drawn again, at its new size. Without stretcher
+		// the reset does that too: the new targets are empty.
+		stillDrawn = false;
 		return ShaderSwap.Allocation.MADE;
 	}
 
 	// Shares all targets of from or none.
 	private boolean adopt(@NonNull PlanRuntime from,
-			@NonNull RenderPlan.Size[] sizes, @NonNull boolean[] mipmaps) {
+			@NonNull RenderPlan.Size[] sizes, @NonNull int[] mipmaps) {
 		if (!Arrays.equals(from.madeSizes, sizes)) {
 			return false;
 		}
@@ -565,7 +619,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 			var pass = plan.passes().get(i).target();
 			if ((target == null) != (sizes[i] == null) ||
 					(target != null && (!target.fits(pass, sizes[i],
-							schedule.textures(i), mipmaps[i]) ||
+							schedule.textures(i), schedule.locations(i),
+							mipmaps[i]) ||
 							!pass.file().equals(from.plan.passes().get(i)
 									.target().file())))) {
 				return false;
@@ -702,9 +757,11 @@ final class PlanRuntime implements ShaderSwap.Build {
 		var picture = output.drawn();
 		device.applySampling(picture, presentSampling);
 		var texture = picture;
-		if (shown != plan.output() && targets[shown] != null) {
+		if ((shown != plan.output() || shownLocation != 0) &&
+				targets[shown] != null) {
 			// With its own pixels, as a pass reads another.
-			texture = targets[shown].drawn();
+			texture = targets[shown].drawn(
+					targets[shown].orFirst(shownLocation));
 			device.applySampling(texture, Sampling.PASS);
 		}
 		pipeline.present(texture, picture, frame.surfaceWidth,
@@ -737,8 +794,10 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 		device.applySampling(picture, presentSampling);
 		var texture = picture;
-		if (shown != plan.output()) {
-			var last = last(shown);
+		if (shown != plan.output() || shownLocation != 0) {
+			var last = targets[shown] != null
+					? last(shown, targets[shown].orFirst(shownLocation))
+					: null;
 			if (last != null) {
 				texture = last;
 				device.applySampling(texture, Sampling.PASS);
@@ -754,11 +813,14 @@ final class PlanRuntime implements ShaderSwap.Build {
 			rowOrder = RunningPasses.order(plan, schedule);
 		}
 		for (int pass : rowOrder) {
-			var texture = last(pass);
-			if (texture != null) {
-				var size = targets[pass].size();
-				sources.add(fileOf(pass), texture, size.width(),
-						size.height(), targets[pass].format());
+			for (int location = 0; location < Integer.SIZE; ++location) {
+				var texture = last(pass, location);
+				if (texture != null) {
+					var size = targets[pass].size();
+					sources.add(fileOf(pass), location, texture,
+							size.width(), size.height(),
+							targets[pass].format());
+				}
 			}
 		}
 	}
@@ -780,13 +842,19 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// What pass drew in the frame drawn last.
 	@Nullable
 	private GlTexture2D last(int pass) {
+		return last(pass, 0);
+	}
+
+	// What the out variable at location drew, null where it has no texture.
+	@Nullable
+	private GlTexture2D last(int pass, int location) {
 		var target = targets[pass];
-		if (target == null || !drawn) {
+		if (target == null || !drawn || !target.has(location)) {
 			return null;
 		}
 		return passes.get(pass).pass.perFrame()
-				? target.completed()
-				: target.drawn();
+				? target.completed(location)
+				: target.drawn(location);
 	}
 
 	@NonNull
@@ -808,6 +876,12 @@ final class PlanRuntime implements ShaderSwap.Build {
 
 	// The pass of file to present: one drawn every frame, or a first
 	// frame that was drawn; else, and for null, the running one.
+	// GL thread. Which out variable of the pass shown is shown, 0 for the
+	// first; where it has no texture, the first.
+	void showOutput(int location) {
+		shownLocation = location;
+	}
+
 	int shown(@Nullable ProjectPath file) {
 		if (file == null) {
 			return plan.output();
@@ -913,7 +987,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 			if (picture instanceof GlTexture2D texture) {
 				device.applySampling(texture, Sampling.IMAGE);
-				pipeline.stretch(texture, targets[pass].history());
+				// Into the out variable the pass reads of itself, as a
+				// reader expects; the others start empty.
+				targets[pass].seed(pipeline, texture, seeded(pass));
 			}
 		}
 		for (var target : targets) {
@@ -921,6 +997,21 @@ final class PlanRuntime implements ShaderSwap.Build {
 				target.updateHistoryMipmaps();
 			}
 		}
+	}
+
+	// The out variable an initial picture is drawn into: the first the
+	// pass reads of the frame before, else the one at location 0.
+	private int seeded(int pass) {
+		int seeded = Integer.MAX_VALUE;
+		for (var input : plan.passes().get(pass).inputs()) {
+			var source = input.source();
+			if (source.kind() == RenderPlan.Source.Kind.PASS &&
+					source.pass() == pass &&
+					input.frame() == Frame.PREVIOUS) {
+				seeded = Math.min(seeded, source.output());
+			}
+		}
+		return backbuffer[pass] || seeded == Integer.MAX_VALUE ? 0 : seeded;
 	}
 
 	// With resolution and pixel positions in the target's size, and on
