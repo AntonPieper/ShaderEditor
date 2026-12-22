@@ -350,6 +350,23 @@
 	<string name="nav_explore_wallpaper">Будь-який із них можна зробити живими шпалерами.</string>
 	<string name="nav_order_changed">Last changed</string>
 	<string name="nav_order_name">By name</string>
+	<string name="nav_order_liked">Популярні</string>
+	<string name="nav_order_newest">Нові</string>
+	<string name="nav_by">автор: %s</string>
+	<string name="nav_new_since">Нове з минулого разу</string>
+	<string name="nav_new_count">нових: %d</string>
+	<string name="nav_others_loading">Завантажуються шейдери інших людей…</string>
+	<string name="nav_others_offline">Немає з’єднання. Ці вже в телефоні.</string>
+	<string name="nav_others_grey">Немає з’єднання. Сірим воно потрібне.</string>
+	<string name="nav_others_failed">Сайт зараз недоступний. Ці вже в телефоні.</string>
+	<string name="nav_others_newer_app">What other people made needs a newer ShaderEditor</string>
+	<string name="nav_other_loading">Завантаження: %s…</string>
+	<string name="nav_other_offline">%s is not on this phone yet and needs a connection</string>
+	<string name="nav_other_gone">%s is not there any more</string>
+	<string name="nav_other_damaged">%s arrived damaged. Tap it to try again</string>
+	<string name="nav_other_too_large">%s is too large to open</string>
+	<string name="nav_other_storage">%s could not be kept: the storage is full</string>
+	<string name="nav_other_failed">%s cannot be loaded right now</string>
 	<string name="nav_pictures">Pictures</string>
 	<string name="nav_list">List</string>
 	<string name="nav_recent">Нещодавні</string>
@@ -937,4 +954,11 @@
 	<string name="icon_call">Call</string>
 	<string name="icon_fold">Fold</string>
 	<string name="icon_classic">Класичний</string>
+	<!-- The row of pictures behind the shader's name: its heading for a search,
+		what a screen reader says of the name, and of each picture -->
+	<string name="step_search">Пошук «%s»</string>
+	<string name="step_name_opens">%1$s, відкриває: %2$s</string>
+	<string name="step_position">%1$d з %2$d</string>
+	<string name="step_state_open">Ряд відкрито</string>
+	<string name="step_state_closed">Ряд закрито</string>
 </resources>

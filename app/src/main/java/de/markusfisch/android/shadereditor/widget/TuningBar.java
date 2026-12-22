@@ -36,7 +36,9 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.slider.Slider;
 
 import java.math.BigDecimal;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
@@ -51,17 +53,14 @@ import de.markusfisch.android.shadereditor.view.SystemBarMetrics;
 /**
  * The bar that tunes numbers of the code while the picture shows (EDITOR
  * 15). What is tuned, its step and where it started are one value,
- * {@link Tuned}; the bar shows it and tells its {@link Session} every
- * change. Main thread.
+ * {@link Tuned}; the bar shows it and tells its {@link TuningSession}
+ * every change. Main thread.
  */
 public class TuningBar extends LinearLayout {
-	/** Where the values of the bar go. */
-	public interface Session {
-		/** Show what tuned has now. */
-		void set(@NonNull Tuned tuned);
-
-		/** The value stopped changing for now, as the finger rests. */
-		void rest();
+	/** What the screen does where the bar cannot. */
+	public interface Host {
+		/** A value was set: the picture shows whole again. */
+		void changed();
 
 		/**
 		 * The bar closes: keep the values (Done, Back), or every number
@@ -69,58 +68,11 @@ public class TuningBar extends LinearLayout {
 		 */
 		void end(boolean keep);
 
-		/**
-		 * Tune part index of the vector instead, keeping the value of
-		 * the one tuned now; the bar is told with {@link #retarget}.
-		 */
-		default void selectPart(int index) {
-		}
-
-		default boolean canUndo() {
-			return false;
-		}
-
-		default boolean canRedo() {
-			return false;
-		}
-
-		/** Undo; the bar is told with {@link #retarget}. */
-		default void undo() {
-		}
-
-		/** Redo; the bar is told with {@link #retarget}. */
-		default void redo() {
-		}
-
-		@Nullable
-		default Statement statement() {
-			return null;
-		}
-
-		/** The text of the next or previous number, or null at an end. */
-		@Nullable
-		default String neighbour(boolean forward) {
-			return null;
-		}
-
-		/** Tune the next or previous number; told with {@link #retarget}. */
-		default void step(boolean forward) {
-		}
-
-		default void select(int offset) {
-		}
-
-		default void setBefore(boolean on) {
-		}
-
-		default boolean isBefore() {
-			return false;
-		}
-
 		/** Close what lies over the bar, as Back does first: whether any. */
-		default boolean closeOver() {
-			return false;
-		}
+		boolean closeOver();
+
+		/** Another number is tuned: bring its line into view. */
+		void retargeted(@NonNull TuningSession.Tuned tuned);
 	}
 
 	private static final String[] XYZW = {"x", "y", "z", "w"};
@@ -190,7 +142,15 @@ public class TuningBar extends LinearLayout {
 	@NonNull
 	private String startStyle = "";
 	@Nullable
-	private Session session;
+	private TuningSession session;
+	@Nullable
+	private Host host;
+	// The steps chosen per number while that file is open: by where the
+	// number starts, and by its id in the session while edits move it.
+	private final Map<String, BigDecimal> stepsByStart = new HashMap<>();
+	private final Map<Integer, BigDecimal> stepsById = new HashMap<>();
+	@Nullable
+	private String stepsFor;
 	private TuningLine lineView;
 	private android.widget.ImageButton previous;
 	private android.widget.ImageButton next;
@@ -577,7 +537,7 @@ public class TuningBar extends LinearLayout {
 					done();
 					return true;
 				case KeyEvent.KEYCODE_ESCAPE:
-					if (session == null || !session.closeOver()) {
+					if (host == null || !host.closeOver()) {
 						revert();
 					}
 					return true;
@@ -611,14 +571,22 @@ public class TuningBar extends LinearLayout {
 	}
 
 	/**
-	 * Open the bar on place with step, or the first step for it when
-	 * null; session hears every change.
+	 * Open the bar on place of the file, with the step chosen for that
+	 * number while the file is open, or the first step for it; session
+	 * hears every change.
 	 */
-	public void open(@NonNull TunedPlace place, @Nullable BigDecimal step,
-			@NonNull Session session) {
+	public void open(@NonNull TunedPlace place, @NonNull String file,
+			@NonNull TuningSession session, @NonNull Host host) {
 		BigDecimal first = TuningStep.first(place.literal,
 				place.value.abs(), place.degrees);
+		if (!file.equals(stepsFor)) {
+			stepsByStart.clear();
+			stepsFor = file;
+		}
+		stepsById.clear();
+		BigDecimal step = stepsByStart.get(String.valueOf(place.start));
 		this.session = session;
+		this.host = host;
 		tuned = new Tuned(place, place.value, place.value,
 				step != null ? step : first, first, place.literal);
 		startStyle = place.literal;
@@ -664,14 +632,18 @@ public class TuningBar extends LinearLayout {
 	}
 
 	/**
-	 * Tune another number, or the same with another value, with step or
-	 * its first step; the mode stays. announce says the number to a
-	 * screen reader, where nothing else does.
+	 * Tune another number, or the same with another value, with the step
+	 * chosen for it or its first step; the mode stays. announce says the
+	 * number to a screen reader, where nothing else does.
 	 */
-	public void retarget(@NonNull TuningSession.Tuned number,
-			@Nullable BigDecimal step, boolean announce) {
-		if (tuned == null) {
+	public void retarget(@Nullable TuningSession.Tuned number,
+			boolean announce) {
+		if (tuned == null || host == null || number == null) {
 			return;
+		}
+		BigDecimal step = stepsById.get(number.id());
+		if (step == null) {
+			step = stepsByStart.get(String.valueOf(number.place().start));
 		}
 		TunedPlace place = number.place();
 		BigDecimal start = number.startValue();
@@ -692,6 +664,7 @@ public class TuningBar extends LinearLayout {
 			announceForAccessibility(getContext().getString(
 					R.string.a11y_tuning_open, shownValue(tuned)));
 		}
+		host.retargeted(number);
 	}
 
 	/** Also a value typed and not taken yet. */
@@ -775,7 +748,7 @@ public class TuningBar extends LinearLayout {
 		Tuned now = tuned;
 		TunedPlace.Vector vector = now != null ? now.place().vector() : null;
 		if (vector != null && index != vector.index() && session != null) {
-			session.selectPart(index);
+			retarget(session.selectPart(index), false);
 		}
 	}
 
@@ -991,6 +964,7 @@ public class TuningBar extends LinearLayout {
 		tuned = null;
 		focusing = false;
 		session = null;
+		host = null;
 		typing = false;
 		showBefore();
 		setNote(TuningSession.Note.NONE);
@@ -1069,7 +1043,7 @@ public class TuningBar extends LinearLayout {
 
 	private void end(boolean keep) {
 		Tuned now = tuned;
-		Session ending = session;
+		Host ending = host;
 		if (now == null || ending == null) {
 			return;
 		}
@@ -1134,7 +1108,7 @@ public class TuningBar extends LinearLayout {
 		tuned = now.with(value);
 		flipped = false;
 		if (session != null) {
-			session.set(tuned);
+			tell(tuned);
 		}
 		if (moveRuler) {
 			ruler.show(value, tuned.start(), tuned.step());
@@ -1172,6 +1146,17 @@ public class TuningBar extends LinearLayout {
 				typed.style());
 		change(typed.value(), true);
 		rest();
+	}
+
+	// The session takes the value, and the step is remembered.
+	private void tell(@NonNull Tuned now) {
+		host.changed();
+		TuningSession.Tuned at = session.tuned();
+		if (at != null) {
+			stepsById.put(at.id(), now.step());
+			stepsByStart.put(String.valueOf(at.place().start), now.step());
+		}
+		session.set(now.text());
 	}
 
 	private void rest() {
@@ -1238,7 +1223,7 @@ public class TuningBar extends LinearLayout {
 		}
 		tuned = now.withStep(step);
 		if (session != null) {
-			session.set(tuned);
+			tell(tuned);
 		}
 		show();
 	}
@@ -1300,7 +1285,7 @@ public class TuningBar extends LinearLayout {
 
 	private void step(boolean forward) {
 		if (session != null) {
-			session.step(forward);
+			retarget(session.step(forward), true);
 		}
 	}
 
@@ -1387,7 +1372,7 @@ public class TuningBar extends LinearLayout {
 		// A tap on any number shows the values of now, as a move does.
 		lineView.setMarks(ranges, changed, index -> {
 			if (index < marks.size() && session != null) {
-				session.select(marks.get(index).offset());
+				retarget(session.move(marks.get(index).offset()), true);
 			} else {
 				setBefore(false);
 			}

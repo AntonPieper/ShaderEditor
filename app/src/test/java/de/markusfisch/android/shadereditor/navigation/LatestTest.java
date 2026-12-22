@@ -37,52 +37,6 @@ public class LatestTest {
 		return calendar.getTimeInMillis();
 	}
 
-	private static class Fake implements Latest.Words {
-		private final long now;
-		private final TimeZone zone;
-
-		Fake(long now, TimeZone zone) {
-			this.now = now;
-			this.zone = zone;
-		}
-
-		public long now() {
-			return now;
-		}
-
-		public TimeZone zone() {
-			return zone;
-		}
-
-		public Locale locale() {
-			return Locale.US;
-		}
-
-		public String today() {
-			return "Today";
-		}
-
-		public String thisWeek() {
-			return "This week";
-		}
-
-		public String lastWeek() {
-			return "Last week";
-		}
-
-		public String undated() {
-			return "No date";
-		}
-
-		public String in(String folder) {
-			return "in " + folder;
-		}
-
-		public String datePattern() {
-			return "MMM d";
-		}
-	}
-
 	private static Contents.Entry entry(String path, long changed) {
 		return new Contents.Entry(path, false, changed);
 	}
@@ -91,7 +45,7 @@ public class LatestTest {
 			int firstDay) {
 		List<String> lines = new ArrayList<>();
 		for (Listing.Section section : latest.sections(100, firstDay,
-				Map.of(), new Fake(now, zone), "", "")) {
+				Map.of(), new Wording(now, zone), "", "")) {
 			lines.add(section.heading());
 			for (Row row : section.rows()) {
 				lines.add(row.name() + " | " + row.detail());
@@ -191,7 +145,7 @@ public class LatestTest {
 				"Water/w.frag 4");
 		Latest latest = Latest.of(contents);
 		assertEquals(3, latest.all().size());
-		List<Row> rows = latest.firstRows(Map.of(), new Fake(SUNDAY, UTC));
+		List<Row> rows = latest.firstRows(Map.of(), new Wording(SUNDAY, UTC));
 		assertEquals(List.of("P", "w.frag", "L"), names(rows));
 		// A folder that is one shader says so, loose or not.
 		assertEquals("main.frag", rows.get(0).detail());
@@ -250,7 +204,7 @@ public class LatestTest {
 		List<String> rows = new ArrayList<>();
 		for (Contents.Entry entry : latest.all()) {
 			Row row = Latest.row(entry, null, Latest.line(entry, null,
-					new Fake(SUNDAY, UTC)));
+					new Wording(SUNDAY, UTC)));
 			rows.add(row.name() + " | " + row.detail() + " | " + row.kind());
 		}
 		assertEquals(List.of("z.frag | in T | TEXT",
@@ -429,7 +383,7 @@ public class LatestTest {
 						(key, name) -> null, true, Set.of(""), Set.of(),
 						Set.of(), Set.of(), Set.of(), Set.of(), mounts,
 						List.of(), holdings),
-				FolderListingTest.WORDS)) {
+				Wording.AT_ZERO)) {
 			if ("Recent".equals(section.heading())) {
 				return section;
 			}
@@ -457,7 +411,7 @@ public class LatestTest {
 		}
 		Latest latest = new Latest(all);
 		List<Listing.Section> sections = latest.sections(Latest.PAGE, 0,
-				new HashMap<>(), new Fake(SUNDAY, UTC), "More", "%d/%d");
+				new HashMap<>(), new Wording(SUNDAY, UTC), "More", "%d/%d");
 		int rows = 0;
 		for (Listing.Section section : sections) {
 			rows += section.rows().size();

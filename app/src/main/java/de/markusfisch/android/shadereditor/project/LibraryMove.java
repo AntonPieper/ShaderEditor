@@ -351,9 +351,6 @@ public final class LibraryMove {
 
 	private String dependency(ProjectPath path, byte[] bytes) {
 		String revision = ProjectFiles.revision(bytes);
-		if (revision == null) {
-			return "SHA-256 is not available on this device";
-		}
 		between.run();
 		ProjectStore.Change change = files.write(path, bytes, null);
 		if (change instanceof Refused refused) {

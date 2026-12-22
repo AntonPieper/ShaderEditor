@@ -1286,7 +1286,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 			return true;
 		}
 		HostCompletion.Offer offer = HostCompletion.offer(text, column,
-				links.file(), links, links.drawsHalfFloat());
+				links.file(), links, links.drawnFormats());
 		if (offer.choices().isEmpty()) {
 			// A name typed whole is shown as if the caret rested in it.
 			HostCompletion.Named whole = HostCompletion.named(text, column,

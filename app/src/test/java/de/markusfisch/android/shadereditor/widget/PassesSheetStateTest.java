@@ -9,6 +9,7 @@ import org.junit.Test;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.opengl.RunningPasses;
+import de.markusfisch.android.shadereditor.project.PassOutputs;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
@@ -46,6 +47,48 @@ public class PassesSheetStateTest {
 		assertFalse(PassesSheet.offersLimit(30, 20));
 		assertFalse(PassesSheet.offersLimit(15, 15));
 		assertTrue(PassesSheet.offersLimit(60, 0));
+	}
+
+	// A running file that reads nothing but itself has no row to show,
+	// unless it has several outputs: its row is how the others are seen.
+	@Test
+	public void aLoneFileWithSeveralOutputsIsListed() {
+		var path = ProjectPath.parse("main.frag").value();
+		var plain = row("main.frag", true);
+		assertFalse(PassesSheet.lists(new RunningPasses(List.of(plain)),
+				false));
+		var several = new RunningPasses.Row(path, RunningPasses.Kind.PASS,
+				true, true, plain.reads(), plain.pictures(), null,
+				plain.problems(), plain.sizeLine(), 0, 1,
+				List.of(output("a", 0), output("b", 1)));
+		assertTrue(PassesSheet.lists(new RunningPasses(List.of(several)),
+				false));
+	}
+
+	// The row of a pass with several outputs stands for the one shown where
+	// it is shown, and for the first elsewhere, as its facts are taken: a
+	// location that is not read leaves the first.
+	@Test
+	public void theOutputChosenIsTheOneShownInTheRowShown() {
+		var plain = row("move.frag", false);
+		var move = new RunningPasses.Row(plain.file(), plain.kind(), false,
+				true, plain.reads(), plain.pictures(), null, plain.problems(),
+				plain.sizeLine(), 0, 1,
+				List.of(output("place", 0), output("speed", 1)));
+		var state = PassesSheet.State.CLOSED
+				.withPasses(new RunningPasses(List.of(move)));
+
+		assertEquals(0, state.chosen(move));
+		assertEquals(1, state.withShown(move.file(), 1).chosen(move));
+		assertEquals(0, state.withShown(move.file(), 5).chosen(move));
+		// Another pass shown: this row keeps its first.
+		var other = ProjectPath.parse("main.frag").value();
+		assertEquals(0, state.withShown(other, 1).chosen(move));
+	}
+
+	private static PassOutputs.Output output(String name, int location) {
+		return new PassOutputs.Output(name, location, "vec4", false, false,
+				1, null);
 	}
 
 	private static RunningPasses.Row row(String file, boolean output) {

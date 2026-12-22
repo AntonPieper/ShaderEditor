@@ -23,9 +23,11 @@ import java.util.regex.Pattern;
  * Two places: the cache (the site's files, pictures; at most a given
  * number of bytes, the oldest out first; Android may clear it) and the
  * kept shaders (the ZIPs that were opened, the last {@link #SHADERS}),
- * with the list of hidden authors beside them. Every file is written
- * whole beside its place and moved there, so a file that is there is a
- * whole one, also after the process died in the middle of writing it.
+ * with the list of hidden authors beside them, and the list of all
+ * shaders with what is noted of it (STAYS): no number of pictures takes
+ * the place of those. Every file is written whole beside its place and
+ * moved there, so a file that is there is a whole one, also after the
+ * process died in the middle of writing it.
  * Nothing is keyed by the site: cached files by their whole address, kept
  * ZIPs by their checksum, so a site never reads what another stored, and
  * what is not used goes by itself.
@@ -36,6 +38,14 @@ public final class Shelf {
 	/** How many opened shaders are kept. */
 	public static final int SHADERS = 30;
 
+	/** A note: when the site was asked for its list last. */
+	static final String ASKED = "asked";
+	/** A note: the ids of the shaders somebody was shown, one to a line. */
+	static final String SEEN = "seen";
+
+	// The last part of the addresses of what never goes: few, and small.
+	private static final Set<String> STAYS = Set.of("index.json",
+			"all.json", ASKED, SEEN);
 	private static final Pattern SUM = Pattern.compile("[0-9a-f]{64}");
 	private static final String TEMP = ".tmp";
 
@@ -140,6 +150,9 @@ public final class Shelf {
 			long before = file.length();
 			replace(file, all);
 			file.setLastModified(now());
+			if (file.getParentFile().equals(kept)) {
+				return;
+			}
 			cacheBytes += all.length - before;
 			if (cacheBytes > maxBytes) {
 				trim();
@@ -288,7 +301,9 @@ public final class Shelf {
 			for (int i = 0; i < 20; ++i) {
 				name.append(String.format("%02x", sum[i]));
 			}
-			return new File(cache, name.toString());
+			return new File(STAYS.contains(url.substring(
+					url.lastIndexOf('/') + 1)) ? kept : cache,
+					name.toString());
 		} catch (NoSuchAlgorithmException e) {
 			throw new AssertionError(e);
 		}
