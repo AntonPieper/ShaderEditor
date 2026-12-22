@@ -6,6 +6,7 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URI;
 import java.net.URL;
+import java.net.URLConnection;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -14,6 +15,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executor;
+
+import javax.net.ssl.HttpsURLConnection;
+import javax.net.ssl.SSLException;
 
 import de.markusfisch.android.shadereditor.project.ZipProjectFiles;
 
@@ -74,6 +78,8 @@ public final class Site {
 		public enum Why {
 			/** No connection, no answer, a refused or timed out one. */
 			OFFLINE,
+			/** An answer whose certificate or TLS cannot be trusted. */
+			UNTRUSTED,
 			/** The site answered something else than the file; see status. */
 			STATUS,
 			/** More than the limit of its kind; a ZIP also by what it holds. */
@@ -230,8 +236,14 @@ public final class Site {
 	private final Map<String, Flight> flights = new HashMap<>();
 
 	/** A site at the address {@link Address#root} made. Connects to nothing yet. */
-	public Site(URI root, Shelf shelf, Executor executor) {
-		this(root, shelf, executor, url -> (HttpURLConnection) url.openConnection());
+	public Site(URI root, Shelf shelf, Executor executor, SiteTrust trust) {
+		this(root, shelf, executor, url -> {
+			URLConnection c = url.openConnection();
+			if (c instanceof HttpsURLConnection https) {
+				https.setSSLSocketFactory(trust.factory());
+			}
+			return (HttpURLConnection) c;
+		});
 	}
 
 	Site(URI root, Shelf shelf, Executor executor, Opener opener) {
@@ -572,6 +584,10 @@ public final class Site {
 				return new Download(200, body(c, limit, abort), c.getHeaderField("ETag"));
 			} catch (Failure f) {
 				throw f;
+			} catch (SSLException e) {
+				// The network is there: the site cannot be verified.
+				throw new Failure(answered ? Failure.Why.CUT_OFF
+						: Failure.Why.UNTRUSTED, e.getMessage(), e);
 			} catch (IOException e) {
 				throw new Failure(answered ? Failure.Why.CUT_OFF
 						: Failure.Why.OFFLINE, e.getMessage(), e);

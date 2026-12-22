@@ -320,7 +320,7 @@
 	<string name="nav_others_loading">正在加载其他人的作品…</string>
 	<string name="nav_others_offline">无网络连接。这些已在手机上。</string>
 	<string name="nav_others_grey">无网络连接。灰色的需要联网。</string>
-	<string name="nav_others_failed">What other people made cannot be read right now</string>
+	<string name="nav_others_failed">目前无法连接网站。这些已在手机上。</string>
 	<string name="nav_others_newer_app">What other people made needs a newer ShaderEditor</string>
 	<string name="nav_other_loading">正在加载 %s…</string>
 	<string name="nav_other_offline">%s is not on this phone yet and needs a connection</string>

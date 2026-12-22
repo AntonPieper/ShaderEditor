@@ -20,11 +20,8 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 import org.jetbrains.annotations.Contract;
 import java.util.ArrayList;
-import java.math.BigDecimal;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
@@ -54,7 +51,6 @@ import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.TargetLine;
 import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyJson;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
-import de.markusfisch.android.shadereditor.tuning.Statement;
 import de.markusfisch.android.shadereditor.tuning.TunedPlace;
 import de.markusfisch.android.shadereditor.tuning.TuningSession;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
@@ -176,13 +172,8 @@ public final class LibraryScreen implements ShaderScreen {
 	@Nullable
 	private AlertDialog importQuestion;
 	private boolean asksImportAgain;
-	// The steps chosen per number while that file is open, and what showed
-	// before tuning.
 	private TuningBar tuningBar;
-	private final Map<String, BigDecimal> tuningSteps = new HashMap<>();
-	private final Map<Integer, BigDecimal> sessionSteps = new HashMap<>();
-	@Nullable
-	private String tuningStepsFor;
+	// What showed before tuning.
 	private boolean codeBeforeTuning;
 	private boolean keyboardBeforeTuning;
 	// The pause left its save to the stop, as a number was tuned.
@@ -213,7 +204,6 @@ public final class LibraryScreen implements ShaderScreen {
 			@NonNull NavigationManager navigationManager,
 			@NonNull DataSource dataSource,
 			@NonNull ShaderViewManager.Listener shaderViewListener,
-			@NonNull ShaderViewManager.Listener shaderListener,
 			@NonNull Host host) {
 		this.activity = activity;
 		this.editorFragment = editorFragment;
@@ -532,7 +522,7 @@ public final class LibraryScreen implements ShaderScreen {
 				navigationManager,
 				dataSource,
 				true,
-				shaderListener,
+				shaderViewListener,
 				this::showOpenTitle,
 				() -> uiManager.showNotice(activity.getText(R.string.shader_saved),
 						ShaderScreen.SAVED_NOTICE_MILLIS));
@@ -927,14 +917,6 @@ public final class LibraryScreen implements ShaderScreen {
 		if (place == null) {
 			return;
 		}
-		// The step chosen for a number stays while its file is open.
-		String steps = files.key() + "/" + file.getPath();
-		if (!steps.equals(tuningStepsFor)) {
-			tuningSteps.clear();
-			tuningStepsFor = steps;
-		}
-		// Kept by where the number starts.
-		String number = String.valueOf(place.start);
 		TuningSession session = files.tune(place, tunedListener());
 		if (session == null) {
 			return;
@@ -942,30 +924,17 @@ public final class LibraryScreen implements ShaderScreen {
 		tuning = session;
 		// The bar takes the name's place: no row while it is up.
 		uiManager.setTuning(true);
-		sessionSteps.clear();
 		// The bar takes the sheet's place: a pass it shows stays shown, so the
 		// number is tuned in what is seen.
 		passes.close();
 		codeBeforeTuning = editorFragment.isCodeVisible();
 		keyboardBeforeTuning = SoftKeyboard.isOpen(tuningBar);
-		tuningBar.open(place, tuningSteps.get(number), new TuningBar.Session() {
+		tuningBar.open(place, files.key() + "/" + file.getPath(), session,
+				new TuningBar.Host() {
 			@Override
-			public void set(@NonNull TuningBar.Tuned tuned) {
+			public void changed() {
 				// A change shows the picture whole again.
 				showTuningCode(false);
-				TuningSession.Tuned now = session.tuned();
-				if (now != null) {
-					// By id while edits move it, by place for next time.
-					sessionSteps.put(now.id(), tuned.step());
-					tuningSteps.put(String.valueOf(now.place().start),
-							tuned.step());
-				}
-				session.set(tuned.text());
-			}
-
-			@Override
-			public void rest() {
-				session.rest();
 			}
 
 			@Override
@@ -974,65 +943,15 @@ public final class LibraryScreen implements ShaderScreen {
 			}
 
 			@Override
-			public void selectPart(int index) {
-				retune(session.selectPart(index), false);
-			}
-
-			@Override
-			public boolean canUndo() {
-				return session.canUndo();
-			}
-
-			@Override
-			public boolean canRedo() {
-				return session.canRedo();
-			}
-
-			@Override
-			public void undo() {
-				session.undo();
-			}
-
-			@Override
-			public void redo() {
-				session.redo();
-			}
-
-			@Override
-			public Statement statement() {
-				return session.statement();
-			}
-
-			@Override
-			public String neighbour(boolean forward) {
-				return session.neighbour(forward);
-			}
-
-			@Override
-			public void step(boolean forward) {
-				retune(session.step(forward), true);
-			}
-
-			@Override
-			public void select(int offset) {
-				retune(session.move(offset), true);
-			}
-
-			@Override
-			public void setBefore(boolean on) {
-				session.setBefore(on);
-			}
-
-			@Override
-			public boolean isBefore() {
-				return session.isBefore();
-			}
-
-			@Override
 			public boolean closeOver() {
 				boolean shown = tuningCode != null;
 				showTuningCode(false);
 				return shown;
+			}
+
+			@Override
+			public void retargeted(@NonNull TuningSession.Tuned tuned) {
+				caretOnTuned(tuned);
 			}
 		});
 		backTunes.setEnabled(true);
@@ -1066,7 +985,7 @@ public final class LibraryScreen implements ShaderScreen {
 
 			@Override
 			public void onTuned(@NonNull TuningSession.Tuned tuned) {
-				retune(tuned, true);
+				tuningBar.retarget(tuned, true);
 			}
 
 			@Override
@@ -1074,19 +993,6 @@ public final class LibraryScreen implements ShaderScreen {
 				tuningEnded(errors);
 			}
 		};
-	}
-
-	// announce says it to a screen reader, as after Undo.
-	private void retune(@Nullable TuningSession.Tuned tuned,
-			boolean announce) {
-		if (tuned != null) {
-			BigDecimal step = sessionSteps.get(tuned.id());
-			tuningBar.retarget(tuned, step != null
-					? step
-					: tuningSteps.get(String.valueOf(tuned.place().start)),
-					announce);
-			caretOnTuned(tuned);
-		}
 	}
 
 	// Its line in view. Its place can be the one it was first tuned at:
@@ -1142,7 +1048,7 @@ public final class LibraryScreen implements ShaderScreen {
 	private boolean tapTuningCode(int offset) {
 		TuningSession.Tuned tuned = tuning != null ? tuning.move(offset) : null;
 		if (tuned != null) {
-			retune(tuned, true);
+			tuningBar.retarget(tuned, true);
 			return true;
 		}
 		files.endTuning(true);

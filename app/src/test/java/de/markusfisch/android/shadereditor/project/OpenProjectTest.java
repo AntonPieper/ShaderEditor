@@ -1845,7 +1845,7 @@ public class OpenProjectTest {
 		OpenProject second = OpenProject.open(id,
 				new DirectoryProjectFiles(root), null, null,
 				new ProjectSessions(new File(sessionsDir, ".")), worker,
-				main, steps.timers, budget);
+				main, steps.timers, budget, null);
 		edit(second, document(second, "a.glsl"), "second");
 		flush(second);
 
@@ -2703,7 +2703,7 @@ public class OpenProjectTest {
 		OpenProject project = OpenProject.open(id, store,
 				path("standalone.frag"), null,
 				new ProjectSessions(sessionsDir), worker, main, steps.timers,
-				budget);
+				budget, null);
 
 		assertEquals(path("standalone.frag"), project.running());
 		assertNotNull(prepare(project).plan());
@@ -5767,7 +5767,7 @@ public class OpenProjectTest {
 		ProjectSessions sessions = new ProjectSessions(sessionsDir);
 		sessions.disk = disk;
 		return OpenProject.open(id, store, null, null, sessions, worker,
-				main, steps.timers, budget);
+				main, steps.timers, budget, null);
 	}
 
 	// The files of the journals, which a test makes fail.
