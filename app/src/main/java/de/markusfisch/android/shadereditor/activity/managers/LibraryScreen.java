@@ -172,8 +172,8 @@ public final class LibraryScreen implements ShaderScreen {
 	@Nullable
 	private AlertDialog importQuestion;
 	private boolean asksImportAgain;
-	// What showed before tuning.
 	private TuningBar tuningBar;
+	// What showed before tuning.
 	private boolean codeBeforeTuning;
 	private boolean keyboardBeforeTuning;
 	// The pause left its save to the stop, as a number was tuned.
