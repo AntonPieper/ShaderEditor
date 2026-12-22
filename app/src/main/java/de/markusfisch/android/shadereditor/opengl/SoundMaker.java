@@ -346,6 +346,9 @@ final class SoundMaker {
 
 	private void startSources() {
 		builtins = new ActiveBuiltins(device, current, sources);
+		synchronized (this) {
+			sources.rest(stands, sourcesPaused);
+		}
 	}
 
 	private void stopSources() {
