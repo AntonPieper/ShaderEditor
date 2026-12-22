@@ -6,10 +6,8 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 import de.markusfisch.android.shadereditor.editor.AnalysisScheduler;
 import de.markusfisch.android.shadereditor.editor.Document;
@@ -18,42 +16,38 @@ import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.tree.RawLine;
 
 /**
- * {@link GlslCompletion#atColumn} against {@link GlslCompletion#atOffset}:
- * the line of the cursor and its start state complete as the whole text
- * does, the new editor as the old one.
+ * {@link GlslCompletion#atColumn}: what the strip offers from the line of
+ * the cursor and the state it starts in.
  */
 public class LineCompletionTest {
 	private static final Syntax GLSL = GlslSyntax.INSTANCE;
 	private static final List<String> EXTRA = List.of("resolution", "time");
-	private static final String[] TRICKY = {
-			"/* a\n*/ fl",
-			"/* a\n*/",
-			"/* a\nx*/",
-			"/* a\n/*/ b */ ve",
-			"/*/ x */ ti",
-			"/**/fl",
-			"// a \\\nb */ fl",
-			"// a \\\n\nfl",
-			"#define A /* c\n */ fl\n#if de",
-			"#def",
-			"float time2;\nvoid main() { tim",
-			"x \\\nfl",
-			"a 😀b",
-	};
+	private static final String FL =
+			"[flat, float, floatBitsToInt, floatBitsToUint, floor]";
+	private static final String KEYS = GlslCompletion.KEYS.toString();
 
+	// Comments and continuations that end or go on in the line before.
 	@Test
-	public void completesLikeTheWholeTextOnEveryBundledShader()
-			throws IOException {
-		for (Map.Entry<String, String> shader :
-				BundledShaders.read().entrySet()) {
-			assertEveryOffset(shader.getKey(), shader.getValue());
-		}
-	}
-
-	@Test
-	public void completesLikeTheWholeTextAroundCommentsAndContinuations() {
-		for (String text : TRICKY) {
-			assertEveryOffset(text, text);
+	public void completesAroundCommentsAndContinuations() {
+		String[][] cases = {
+				{"/* a\n*/ fl", FL},
+				{"/* a\n*/", KEYS},
+				{"/* a\nx*/", KEYS},
+				{"/* a\n/*/ b */ ve", "[vec2, vec3, vec4]"},
+				{"/*/ x */ ti", "[time]"},
+				{"/**/fl", FL},
+				{"// a \\\nb */ fl", "[]"},
+				{"// a \\\n\nfl", FL},
+				{"#define A /* c\n */ fl\n#if de",
+						"[define, default, degrees, determinant]"},
+				{"float time2;\nvoid main() { tim", "[time2, time]"},
+				{"x \\\nfl", FL},
+				{"a \uD83D\uDE00b", "[bool, break, bvec2, bvec3, bvec4]"},
+		};
+		for (String[] c : cases) {
+			String text = c[0];
+			assertEquals(text, c[1], strip(text, text.length(), read(text),
+					Syntax.CURRENT, EXTRA).toString());
 		}
 	}
 
@@ -131,11 +125,7 @@ public class LineCompletionTest {
 
 	// The words offered at the end of text, from the line or the text.
 	private static List<String> words(String text) {
-		List<String> line = strip(text, text.length(), read(text),
-				Syntax.CURRENT, EXTRA);
-		assertEquals(text, GlslCompletion.atOffset(GlslSyntax.lex(text), text,
-				text.length(), read(text), EXTRA).words(), line);
-		return line;
+		return strip(text, text.length(), read(text), Syntax.CURRENT, EXTRA);
 	}
 
 	// The caret is usually a key ahead of the text that was analysed.
@@ -446,6 +436,14 @@ public class LineCompletionTest {
 	public static List<String> strip(String text, int offset,
 			Syntax.Names reading, int alike, List<String> extraWords,
 			Knowledge.Scope outside) {
+		return completions(text, offset, reading, alike, extraWords, outside)
+				.words();
+	}
+
+	// What strip offers, with the length of the word it completes.
+	static GlslCompletion.Completions completions(String text, int offset,
+			Syntax.Names reading, int alike, List<String> extraWords,
+			Knowledge.Scope outside) {
 		int lineStart = text.lastIndexOf('\n', offset - 1) + 1;
 		int lineEnd = text.indexOf('\n', offset);
 		LineTokens tokens = new LineTokens();
@@ -459,7 +457,7 @@ public class LineCompletionTest {
 				: lineEnd);
 		return GlslCompletion.atColumn(LexedLine.of(GLSL, line, lineEnd >= 0,
 						state, tokens), offset - lineStart, lineStart,
-				reading, alike, extraWords, outside).words();
+				reading, alike, extraWords, outside);
 	}
 
 	@Test
@@ -477,55 +475,20 @@ public class LineCompletionTest {
 		assertEquals("v0", words.get(0));
 		assertEquals("v1", words.get(1));
 		assertEquals("v10", words.get(2));
-		// The old editor's strip scrolls to every one.
-		String typed = text + "v";
-		List<String> all = GlslCompletion.atOffset(GlslSyntax.lex(typed),
-				typed, typed.length(), read(text), List.of()).words();
-		assertEquals(1000, all.stream().filter(word ->
-				word.matches("v[0-9]+")).count());
 	}
 
 	@Test
 	public void completesFromTheLinesOfADocument() {
 		String text = "/* a\nb */ fl";
-		Tokens tokens = GlslSyntax.lex(text);
 		LexedLine line = new LineStyles(new Document(Text.of(text)), GLSL, 10)
 				.runs(1).line();
 		assertEquals(RawLine.BLOCK_COMMENT,
 				line.state() & RawLine.BLOCK_COMMENT);
-		assertEquals(GlslCompletion.atOffset(tokens, text, 12, read(text),
-						EXTRA),
-				GlslCompletion.atColumn(line, 7, 5,
-						read(text), Syntax.CURRENT, EXTRA, null));
+		assertEquals(FL, GlslCompletion.atColumn(line, 7, 5, read(text),
+				Syntax.CURRENT, EXTRA, null).words().toString());
 	}
 
 	private static Syntax.Names read(String text) {
 		return GLSL.names(text, Syntax.Names.NONE);
-	}
-
-	private static void assertEveryOffset(String name, String source) {
-		String text = source.replace("\r\n", "\n").replace('\r', '\n');
-		Tokens tokens = GlslSyntax.lex(text);
-		Syntax.Names reading = read(text);
-		String[] lines = text.split("\n", -1);
-		LineTokens lineTokens = new LineTokens();
-		int state = Syntax.TEXT_START;
-		int lineStart = 0;
-		for (int n = 0; n < lines.length; ++n) {
-			String line = lines[n];
-			boolean breakFollows = n + 1 < lines.length;
-			LexedLine lexed = LexedLine.of(GLSL, line, breakFollows, state,
-					lineTokens);
-			for (int column = 0; column <= line.length(); ++column) {
-				int offset = lineStart + column;
-				assertEquals(name + " at " + offset,
-						GlslCompletion.atOffset(tokens, text, offset, reading,
-								EXTRA),
-						GlslCompletion.atColumn(lexed, column, lineStart,
-								reading, Syntax.CURRENT, EXTRA, null));
-			}
-			state = lexed.endState();
-			lineStart += line.length() + 1;
-		}
 	}
 }

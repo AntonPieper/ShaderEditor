@@ -138,9 +138,8 @@ public record HostDirective(
 	public static final int MAX_RUNS = 256;
 	private static final Pattern MISSPELLED = Pattern.compile(
 			"se(\\.|::|_)(input|target|control|sound)\\b.*", Pattern.DOTALL);
-	// se input, target, control or sound behind other text, such as a
-	// comment, which
-	// starts none in a pragma: the compiler would ignore the line.
+	// se input, target, control or sound behind other text: the compiler
+	// would ignore the line.
 	private static final Pattern MISPLACED = Pattern.compile(
 			"\\bse(\\s+|\\.|::|_)(input|target|control|sound)\\b");
 	private static final Pattern DECIMAL = Pattern.compile(

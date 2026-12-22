@@ -22,10 +22,9 @@ import de.markusfisch.android.shadereditor.syntax.Syntax;
  * a value, a call, a type or a macro expanded there, written as one
  * name in a text the tree reads without error, that the text itself
  * declares; at most 40 places per text, spread evenly. What is
- * offered is what the strip of each editor offers there: the old
- * editor's ({@link GlslCompletion#atOffset}), and the new editor's
- * from the line ({@link GlslCompletion#atColumn}), which offers at
- * most {@link GlslCompletion#MAX_WORDS} words.
+ * offered is what the strip offers there, from the line
+ * ({@link GlslCompletion#atColumn}), which offers at most
+ * {@link GlslCompletion#MAX_WORDS} words.
  *
  * {@link CompletionOracleTest} runs it over the cases of
  * {@link MeaningOracle}; tools/tree/complete.sh over the files given
@@ -61,9 +60,9 @@ public final class CompletionOracle {
 	 * Members and argument types (stage 4, PR 3), over cases the tree
 	 * reads without error:
 	 * - at every place where a member is written as a name, cut to its
-	 *   first two letters (to none of one letter), the new editor's
-	 *   strip offers it ({@link GlslCompletion#atColumn}), counted by
-	 *   what the value before the "." is of;
+	 *   first two letters (to none of one letter), the strip offers it
+	 *   ({@link GlslCompletion#atColumn}), counted by what the value
+	 *   before the "." is of;
 	 * - at every call of a function the text declares, the types the
 	 *   strip's argument types give ({@link GlslCompletion#argumentTypes})
 	 *   for the arguments, with the caret before its ")", against the
@@ -233,11 +232,8 @@ public final class CompletionOracle {
 		String where = c.name().replaceAll(".*/", "") + ":" +
 				text.substring(0, start).split("\n", -1).length + "@" + word;
 		count("places", null);
-		judge("old editor", GlslCompletion.atOffset(GlslSyntax.lex(cut), cut,
-				caret, reading, List.of()).words(), word, place, where, c);
-		judge("new editor", LineCompletionTest.strip(cut, caret, reading,
-				Syntax.CURRENT, List.of()), word, place, where,
-				c);
+		judge(LineCompletionTest.strip(cut, caret, reading, Syntax.CURRENT,
+				List.of()), word, place, where, c);
 		if (!today) {
 			return;
 		}
@@ -266,14 +262,14 @@ public final class CompletionOracle {
 		}
 	}
 
-	private void judge(String editor, List<String> words, String word,
-			int[] place, String where, MeaningOracle.Case c) {
+	private void judge(List<String> words, String word, int[] place,
+			String where, MeaningOracle.Case c) {
 		if (words.contains(word)) {
-			count(editor + ": offered, " + (place[2] == 1
+			count("names: offered, " + (place[2] == 1
 					? "a local or a parameter" : "declared at the top"), null);
 		} else {
-			count(editor + ": missed", where + " " + words.size() + " words");
-			missed.add(editor + " " + c.name() + ":" + where);
+			count("names: missed", where + " " + words.size() + " words");
+			missed.add("name " + c.name() + ":" + where);
 		}
 	}
 

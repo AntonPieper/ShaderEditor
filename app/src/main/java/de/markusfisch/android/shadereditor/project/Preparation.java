@@ -293,7 +293,11 @@ public record Preparation(
 				RenderPlan.SOUND_BLOCK, 1, HostDirective.Format.RGBA16F,
 				HostDirective.Filter.NEAREST, 0, 1, node.file, 0);
 		HostDirectives.Reference at = graph.entry.source.sound();
-		return new RenderPlan.Sound(new RenderPlan(List.of(program(node)),
+		// Its first output only: no sheet shows the others.
+		RenderPlan.Program program = new RenderPlan.Program(node.file,
+				node.source.lines(), node.source.sourceMap(),
+				node.source.head());
+		return new RenderPlan.Sound(new RenderPlan(List.of(program),
 				List.of(new RenderPlan.Pass(0, inputs(node, 0, Map.of(),
 						diagnostics), target, null, node.history, true)), 0,
 				List.of()), at.file(), at.line());

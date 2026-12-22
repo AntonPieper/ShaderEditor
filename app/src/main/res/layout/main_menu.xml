@@ -64,7 +64,7 @@
 			android:visibility="gone"
 			app:icon="@drawable/ic_layers" />
 
-		<!-- Only the new editor, where shaders are files. -->
+		<!-- Only where shaders are files. -->
 		<Button
 			android:id="@+id/find"
 			style="@style/MenuItem"

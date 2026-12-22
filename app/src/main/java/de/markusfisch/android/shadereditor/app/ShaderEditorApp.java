@@ -10,11 +10,9 @@ import de.markusfisch.android.shadereditor.BuildConfig;
 import de.markusfisch.android.shadereditor.database.Database;
 import de.markusfisch.android.shadereditor.preference.Preferences;
 import de.markusfisch.android.shadereditor.receiver.BatteryLevelReceiver;
-import de.markusfisch.android.shadereditor.view.UndoRedo;
 
 public class ShaderEditorApp extends Application {
 	public static final Preferences preferences = new Preferences();
-	public static final UndoRedo.EditHistory editHistory = new UndoRedo.EditHistory();
 
 	private static final BatteryLevelReceiver batteryLevelReceiver = new BatteryLevelReceiver();
 
