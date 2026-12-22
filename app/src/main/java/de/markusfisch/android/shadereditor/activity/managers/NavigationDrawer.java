@@ -1998,16 +1998,29 @@ public class NavigationDrawer implements ShaderList {
 		String name = shader != null
 				? shader.name()
 				: id.substring(id.indexOf('/') + 1);
+		String report = others != null && example == null
+				? others.report(id)
+				: null;
 		AboutMenu.Chosen chosen = (entry, answer) -> {
-			if (entry == AboutMenu.Entry.LIKE) {
-				answer.answered();
-				browse(shader.talk());
-			} else {
-				act(id, example, name, entry, answer);
+			switch (entry) {
+				case WALLPAPER, SHARE, FILES ->
+						act(id, example, name, entry, answer);
+				default -> {
+					answer.answered();
+					switch (entry) {
+						case LIKE -> browse(shader.talk());
+						case REPORT -> browse(report);
+						case HIDE -> hide(id, name);
+						case HIDE_AUTHOR -> hide(author, activity.getString(
+								R.string.nav_by, author));
+						default -> {
+						}
+					}
+				}
 			}
 		};
 		AboutMenu.show(activity, name, author, shader, licence,
-				example != null, chosen);
+				example != null, report != null, chosen);
 	}
 
 	/**
@@ -2046,6 +2059,28 @@ public class NavigationDrawer implements ShaderList {
 		} else {
 			host.onWhole(entry, whole);
 		}
+	}
+
+	// Gone from every list, the search too, once the disk took it; Undo
+	// takes back only what this Hide added.
+	private void hide(@NonNull String what, @NonNull String name) {
+		others.hide(what, true, (taken, changed) -> {
+			if (destroyed) {
+				return;
+			}
+			browser.searchAgain();
+			if (!taken) {
+				tell(activity.getString(R.string.about_not_hidden, name));
+				return;
+			}
+			tell(activity.getString(R.string.about_hidden, name),
+					!changed ? null : () -> others.hide(what, false,
+							(back, again) -> {
+						if (!destroyed) {
+							browser.searchAgain();
+						}
+					}), null);
+		});
 	}
 
 	// Only https leaves the app, as the list was read.

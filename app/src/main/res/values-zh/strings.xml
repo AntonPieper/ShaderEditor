@@ -879,7 +879,17 @@
 	<string name="about_licence_other">自有许可证</string>
 	<string name="about_files">显示其文件</string>
 	<string name="about_like">点赞或评论</string>
+	<string name="about_apart">隐藏或举报…</string>
+	<string name="about_report">举报 %s</string>
+	<string name="about_hide">隐藏 %s</string>
+	<string name="about_hide_author">隐藏 %s 的全部作品</string>
+	<string name="about_back">可在设置中恢复</string>
+	<string name="about_hidden">已隐藏 %s</string>
+	<string name="about_not_hidden">现在无法隐藏 %s</string>
 	<string name="about_no_browser">此设备上没有可以打开网页的应用</string>
+	<string name="pref_hidden">在“探索”中隐藏的内容</string>
+	<string name="pref_hidden_none">没有隐藏任何内容。</string>
+	<string name="pref_show_again">重新显示</string>
 	<plurals name="about_likes">
 		<item quantity="other">%d 个赞 · 打开网页</item>
 	</plurals>

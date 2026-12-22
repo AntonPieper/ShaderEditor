@@ -28,14 +28,14 @@ import de.markusfisch.android.shadereditor.community.Index;
 /**
  * The menu of a shader of somebody else, or of an example, the same from
  * a long press on it and from About in the menu of the open one: its
- * name, who made it and its licence once, with its sentence, and what can
- * be done with it.
+ * name, who made it and its licence once, with its sentence; what can be
+ * done with it; apart from that, hiding or reporting it, a step further.
  * A list in a dialog, so that it scrolls at any font size and a keyboard
  * and TalkBack reach every entry. Names and sentences are only text.
  */
 final class AboutMenu {
 	enum Entry {
-		WALLPAPER, SHARE, FILES, LIKE
+		WALLPAPER, SHARE, FILES, LIKE, APART, REPORT, HIDE, HIDE_AUTHOR
 	}
 
 	interface Chosen {
@@ -59,26 +59,43 @@ final class AboutMenu {
 
 	/**
 	 * What the menu offers: what the site does not have is left out, never
-	 * shown grey.
+	 * shown grey, and an example of the app's own is not hidden or
+	 * reported.
 	 */
 	@NonNull
-	static List<Entry> entries(boolean talk) {
+	static List<Entry> entries(boolean example, boolean talk) {
 		List<Entry> entries = new ArrayList<>(List.of(Entry.WALLPAPER,
 				Entry.SHARE, Entry.FILES));
 		if (talk) {
 			entries.add(Entry.LIKE);
 		}
+		if (!example) {
+			entries.add(Entry.APART);
+		}
+		return entries;
+	}
+
+	/** What Hide or report… offers. */
+	@NonNull
+	static List<Entry> apart(boolean report) {
+		List<Entry> entries = new ArrayList<>();
+		if (report) {
+			entries.add(Entry.REPORT);
+		}
+		entries.add(Entry.HIDE);
+		entries.add(Entry.HIDE_AUTHOR);
 		return entries;
 	}
 
 	/**
 	 * Shows the menu of the shader called name by author, with shader its
 	 * entry in the list where it has one and licence, "" where it is not
-	 * known.
+	 * known; report says whether it can be reported.
 	 */
 	static void show(@NonNull Context context, @NonNull String name,
 			@NonNull String author, @Nullable Index.Shader shader,
-			@NonNull String licence, boolean example, @NonNull Chosen chosen) {
+			@NonNull String licence, boolean example, boolean report,
+			@NonNull Chosen chosen) {
 		String under = example
 				? context.getString(R.string.nav_example)
 				: context.getString(R.string.nav_by, author);
@@ -97,34 +114,45 @@ final class AboutMenu {
 			append(context, title, "\n" + line, com.google.android.material.R
 					.style.TextAppearance_Material3_BodyMedium, true);
 		}
-		show(context, title, entries(shader != null && shader.talk() != null),
-				name, shader, chosen);
+		show(context, title, entries(example, shader != null &&
+				shader.talk() != null), name, author, shader,
+				(entry, answer) -> {
+			if (entry == Entry.APART) {
+				answer.answered();
+				show(context, null, apart(report), name, author, shader,
+						chosen);
+			} else {
+				chosen.chosen(entry, answer);
+			}
+		});
 	}
 
 	private static void show(@NonNull Context context,
-			@NonNull CharSequence title, @NonNull List<Entry> entries,
-			@NonNull String name, @Nullable Index.Shader shader,
-			@NonNull Chosen tapped) {
+			@Nullable CharSequence title, @NonNull List<Entry> entries,
+			@NonNull String name, @NonNull String author,
+			@Nullable Index.Shader shader, @NonNull Chosen tapped) {
 		CharSequence[] items = new CharSequence[entries.size()];
 		for (int i = 0; i < items.length; ++i) {
-			items[i] = label(context, entries.get(i), shader);
+			items[i] = label(context, entries.get(i), name, author, shader);
 		}
 		MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(
 				context).setItems(items, null);
-		// The title of a dialog is one line; this one has three.
-		TextView head = new TextView(builder.getContext());
-		int pad = Math.round(TypedValue.applyDimension(
-				TypedValue.COMPLEX_UNIT_DIP, 24,
-				context.getResources().getDisplayMetrics()));
-		head.setPadding(pad, pad, pad, pad / 3);
-		head.setText(title);
-		// Large type on a phone held across leaves room for the
-		// entries: the header scrolls within a third of the screen.
-		head.setMaxHeight(context.getResources().getDisplayMetrics()
-				.heightPixels / 3);
-		head.setVerticalScrollBarEnabled(true);
-		head.setMovementMethod(new ScrollingMovementMethod());
-		builder.setCustomTitle(head);
+		if (title != null) {
+			// The title of a dialog is one line; this one has three.
+			TextView head = new TextView(builder.getContext());
+			int pad = Math.round(TypedValue.applyDimension(
+					TypedValue.COMPLEX_UNIT_DIP, 24,
+					context.getResources().getDisplayMetrics()));
+			head.setPadding(pad, pad, pad, pad / 3);
+			head.setText(title);
+			// Large type on a phone held across leaves room for the
+			// entries: the header scrolls within a third of the screen.
+			head.setMaxHeight(context.getResources().getDisplayMetrics()
+					.heightPixels / 3);
+			head.setVerticalScrollBarEnabled(true);
+			head.setMovementMethod(new ScrollingMovementMethod());
+			builder.setCustomTitle(head);
+		}
 		AlertDialog dialog = builder.show();
 		ListView list = dialog.getListView();
 		boolean[] waits = new boolean[1];
@@ -155,18 +183,28 @@ final class AboutMenu {
 
 	@NonNull
 	private static CharSequence label(@NonNull Context context,
-			@NonNull Entry entry, @Nullable Index.Shader shader) {
+			@NonNull Entry entry, @NonNull String name,
+			@NonNull String author, @Nullable Index.Shader shader) {
 		SpannableStringBuilder sb = new SpannableStringBuilder(switch (entry) {
 			case WALLPAPER -> context.getString(R.string.set_as_wallpaper);
 			case SHARE -> context.getString(R.string.share_shader);
 			case FILES -> context.getString(R.string.about_files);
 			case LIKE -> context.getString(R.string.about_like);
+			case APART -> context.getString(R.string.about_apart);
+			case REPORT -> context.getString(R.string.about_report, name);
+			case HIDE -> context.getString(R.string.about_hide, name);
+			case HIDE_AUTHOR -> context.getString(R.string.about_hide_author,
+					author);
 		});
-		if (entry == Entry.LIKE) {
-			append(context, sb, "\n" + context.getResources().getQuantityString(
-					R.plurals.about_likes, shader.likes(), shader.likes()),
-					com.google.android.material.R.style
-							.TextAppearance_Material3_BodySmall, true);
+		String detail = switch (entry) {
+			case LIKE -> context.getResources().getQuantityString(
+					R.plurals.about_likes, shader.likes(), shader.likes());
+			case HIDE, HIDE_AUTHOR -> context.getString(R.string.about_back);
+			default -> null;
+		};
+		if (detail != null) {
+			append(context, sb, "\n" + detail, com.google.android.material.R
+					.style.TextAppearance_Material3_BodySmall, true);
 		}
 		return sb;
 	}
