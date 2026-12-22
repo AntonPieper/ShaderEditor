@@ -343,6 +343,23 @@
 	<string name="nav_explore_wallpaper">Any of them can be your live wallpaper.</string>
 	<string name="nav_order_changed">Last changed</string>
 	<string name="nav_order_name">By name</string>
+	<string name="nav_order_liked">Most liked</string>
+	<string name="nav_order_newest">Newest</string>
+	<string name="nav_by">by %s</string>
+	<string name="nav_new_since">New since your last visit</string>
+	<string name="nav_new_count">%d new</string>
+	<string name="nav_others_loading">Loading what other people made…</string>
+	<string name="nav_others_offline">No connection. These are on this phone.</string>
+	<string name="nav_others_grey">No connection. The grey ones need one.</string>
+	<string name="nav_others_failed">The site cannot be reached now. These are on this phone.</string>
+	<string name="nav_others_newer_app">What other people made needs a newer ShaderEditor</string>
+	<string name="nav_other_loading">Loading %s…</string>
+	<string name="nav_other_offline">%s is not on this phone yet and needs a connection</string>
+	<string name="nav_other_gone">%s is not there any more</string>
+	<string name="nav_other_damaged">%s arrived damaged. Tap it to try again</string>
+	<string name="nav_other_too_large">%s is too large to open</string>
+	<string name="nav_other_storage">%s could not be kept: the storage is full</string>
+	<string name="nav_other_failed">%s cannot be loaded right now</string>
 	<string name="nav_pictures">Pictures</string>
 	<string name="nav_list">List</string>
 	<string name="nav_recent">Recent</string>
@@ -902,4 +919,11 @@
 	<string name="icon_call">Call</string>
 	<string name="icon_fold">Fold</string>
 	<string name="icon_classic">Classic</string>
+	<!-- The row of pictures behind the shader's name: its heading for a search,
+		what a screen reader says of the name, and of each picture -->
+	<string name="step_search">Search “%s”</string>
+	<string name="step_name_opens">%1$s, opens %2$s</string>
+	<string name="step_position">%1$d of %2$d</string>
+	<string name="step_state_open">Row open</string>
+	<string name="step_state_closed">Row closed</string>
 </resources>

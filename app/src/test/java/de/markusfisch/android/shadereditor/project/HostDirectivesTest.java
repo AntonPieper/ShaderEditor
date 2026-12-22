@@ -253,7 +253,7 @@ public class HostDirectivesTest {
 				TEX);
 		assertError("Invalid wrap",
 				"#pragma se input \"a.png\" wrap=clamp,clamp,clamp", TEX);
-		assertError("format=rgba8|rgba16f", "#pragma se target format=rgb8");
+		assertError("format=r8|rg8|rgba8|r16f|rg16f|rgba16f|r32f|rg32f|rgba32f", "#pragma se target format=rgb8");
 		assertError("Invalid scale", "#pragma se target scale=1e-1");
 		assertError("Invalid size", "#pragma se target size=12");
 		assertError("double quotes", "#pragma se target initial=start.png");

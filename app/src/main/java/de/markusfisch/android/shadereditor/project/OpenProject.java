@@ -396,16 +396,9 @@ public final class OpenProject {
 	 * document, else null. A null store cannot be reached for problem: the
 	 * project opens with its unsaved text and tells that through
 	 * {@link #storage}. budget is what the documents besides the one shown
-	 * may take.
+	 * may take. kept follows its files when one is renamed or deleted, or is
+	 * null.
 	 */
-	static OpenProject open(String id, ProjectStore store, ProjectPath lone,
-			String problem, ProjectSessions sessions, Executor worker,
-			Executor main, Later later, long budget) {
-		return open(id, store, lone, problem, sessions, worker, main, later,
-				budget, null);
-	}
-
-	// kept follows its files when one is renamed or deleted, or is null.
 	static OpenProject open(String id, ProjectStore store, ProjectPath lone,
 			String problem, ProjectSessions sessions, Executor worker,
 			Executor main, Later later, long budget, FileTexts.Kept kept) {
@@ -500,6 +493,16 @@ public final class OpenProject {
 	/** See {@link ProjectSessions.Kind#fromElsewhere}. */
 	public boolean fromElsewhere() {
 		return fromElsewhere;
+	}
+
+	/**
+	 * What Community knows the shader by, "author/path", when it is one
+	 * of somebody else, or null.
+	 */
+	public String madeAs() {
+		return fromElsewhere && location != null && !location.isEmpty()
+				? location
+				: null;
 	}
 
 	/**
@@ -3067,10 +3070,8 @@ public final class OpenProject {
 			if (bytes.length > limit) {
 				return new Failed(TOO_LARGE);
 			}
-			String revision = ProjectFiles.revision(bytes);
-			return revision != null
-					? new Content(bytes, "editor:" + revision)
-					: new Failed("SHA-256 is not available");
+			return new Content(bytes,
+					"editor:" + ProjectFiles.revision(bytes));
 		}
 
 		@Override

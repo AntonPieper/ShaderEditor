@@ -65,4 +65,15 @@ public class ImageDecodeTest {
 			assertTrue(plan.bytes() <= 4 * PIXELS);
 		}
 	}
+
+	// A picture from elsewhere says what it likes in its header.
+	@Test
+	public void aPictureThatFillsASquareIsDecodedOnlyAtASaneSize() {
+		assertEquals(1, ImageDecode.filling(144, 144, SIDE));
+		assertEquals(2, ImageDecode.filling(270, 600, SIDE));
+		assertEquals(1, ImageDecode.filling(16, 16, SIDE));
+		assertEquals(0, ImageDecode.filling(60_000, 60_000, SIDE));
+		assertEquals(0, ImageDecode.filling(4_000, 200, SIDE));
+		assertEquals(0, ImageDecode.filling(-1, -1, SIDE));
+	}
 }

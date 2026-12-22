@@ -24,6 +24,7 @@ import de.markusfisch.android.shadereditor.project.HostDirective.Target;
  *                   the compiler judges whether it is one
  * @param shaderToyLine the line, from 1, of the file itself that defines
  *                   mainImage as Shadertoy's form does, 0 if none
+ * @param outputs    its out variables, which an input reads by name
  */
 record PassSource(
 		List<String> lines,
@@ -38,7 +39,8 @@ record PassSource(
 		List<ProjectDiagnostic> diagnostics,
 		ProjectPath unread,
 		boolean entryPoint,
-		int shaderToyLine) {
+		int shaderToyLine,
+		List<PassOutputs.Output> outputs) {
 	PassSource {
 		lines = List.copyOf(lines);
 		code = List.copyOf(code);
@@ -46,5 +48,6 @@ record PassSource(
 		controls = List.copyOf(controls);
 		references = List.copyOf(references);
 		diagnostics = List.copyOf(diagnostics);
+		outputs = List.copyOf(outputs);
 	}
 }

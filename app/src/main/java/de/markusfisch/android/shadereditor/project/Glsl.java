@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.project;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -20,13 +21,53 @@ final class Glsl {
 	private Glsl() {
 	}
 
+	// Whether the text declares a uniform of this name.
+	private static boolean declaresUniform(List<String> code, String name) {
+		Pattern declaration = Pattern.compile("\\buniform\\s+(?:\\w+\\s+)*?" +
+				Pattern.quote(name) + "\\s*[;\\[,=]");
+		for (String line : code) {
+			if (declaration.matcher(line).find()) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	static PassSource pass(ProjectFiles files, ProjectPath file,
 			ProjectLimits limits, Builtins builtins) {
 		SourceAssembly assembly = SourceAssembly.assemble(files, file,
 				limits);
 		HostDirectives directives = HostDirectives.parse(assembly, builtins);
-		List<String> code = PreprocessorScan.scan(directives.lines(),
-				null).code();
+		PreprocessorScan scan = PreprocessorScan.scan(directives.lines(),
+				null);
+		List<String> code = scan.code();
+		List<PassOutputs.Output> outputs = PassOutputs.scan(code,
+				scan.depths());
+		List<ProjectDiagnostic> diagnostics = new ArrayList<>(
+				directives.diagnostics());
+		for (PassOutputs.Problem problem : PassOutputs.problems(outputs)) {
+			SourceLocation at = directives.sourceMap().locate(problem.line());
+			if (at != null && !at.isGenerated()) {
+				diagnostics.add(new ProjectDiagnostic(
+						ProjectDiagnostic.Severity.ERROR, problem.message(),
+						at.file(), at.line()));
+			}
+		}
+		for (PassOutputs.Output output : outputs) {
+			if (builtins.names().contains(output.name()) &&
+					declaresUniform(code, output.name())) {
+				SourceLocation at = directives.sourceMap()
+						.locate(output.line());
+				if (at != null && !at.isGenerated()) {
+					diagnostics.add(new ProjectDiagnostic(
+							ProjectDiagnostic.Severity.ERROR,
+							output.name() + " is an out variable and the " +
+									"builtin uniform " + output.name() +
+									" at once: rename the out variable",
+							at.file(), at.line()));
+				}
+			}
+		}
 		boolean main = false;
 		for (String line : code) {
 			if (MAIN.matcher(line).find()) {
@@ -38,9 +79,10 @@ final class Glsl {
 				directives.sourceMap(), assembly.versionLine(),
 				directives.inputs(), directives.controls(), directives.target(),
 				directives.sound(),
-				directives.references(), directives.diagnostics(),
+				directives.references(), diagnostics,
 				assembly.unread(), main,
-				main ? 0 : mainImageLine(code, directives.sourceMap(), file));
+				main ? 0 : mainImageLine(code, directives.sourceMap(), file),
+				outputs);
 	}
 
 	// Where file itself defines mainImage, not an include of it.

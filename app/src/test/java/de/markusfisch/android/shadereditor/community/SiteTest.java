@@ -237,6 +237,18 @@ public class SiteTest {
 	}
 
 	@Test
+	public void aSiteThatCannotBeVerifiedIsNotOffline() throws Exception {
+		Site untrusted = new Site(ROOT, shelf, pool, url -> {
+			throw new javax.net.ssl.SSLHandshakeException(
+					"Trust anchor for certification path not found.");
+		});
+		Result r = new Result();
+		untrusted.get(ROOT.resolve("x.json"), Site.Kind.DATA, r);
+		r.await();
+		assertEquals(Site.Failure.Why.UNTRUSTED, r.failure.why());
+	}
+
+	@Test
 	public void anAnswerThatEndsEarlyIsCutOffAndNotStored() throws Exception {
 		server.on("/a.test/x.json", e -> {
 			e.sendResponseHeaders(200, 100);
@@ -449,7 +461,8 @@ public class SiteTest {
 	private Result shader(Index.Zip zip) throws InterruptedException {
 		Result r = new Result();
 		site.shader(new Index.Shader("anna/Ink", "Ink", "", "anna", "", null,
-				List.of(), null, null, zip, 0, 0, null, ""), r);
+				List.of(), null, null, zip, 0, 0, null, "", "", "",
+				""), r);
 		return r.await();
 	}
 
@@ -570,10 +583,11 @@ public class SiteTest {
 		newer.await();
 		assertEquals(Site.Failure.Why.UNREADABLE, newer.failure.why());
 		assertTrue(newer.failure.needsNewerApp());
-		server.on("/a.test/index.json", "<html>");
-		clock.addAndGet(Shelf.FRESH_MS);
+		// Where one is stored, that one counts (CatalogTest).
+		server.on("/b.test/index.json", "<html>");
 		Result broken = new Result();
-		site.front(broken);
+		new Site(URI.create("https://b.test/"), shelf, pool,
+				server.opener()).front(broken);
 		broken.await();
 		assertEquals(Site.Failure.Why.UNREADABLE, broken.failure.why());
 		assertFalse(broken.failure.needsNewerApp());

@@ -250,7 +250,7 @@ public final class DatabaseScreen implements ShaderScreen {
 
 	private void showTitle() {
 		uiManager.setToolbarTitle(open.getTitle(), open.getSubtitle(),
-				open.isModified());
+				open.getShorterSubtitles(), open.isModified());
 	}
 
 	@NonNull

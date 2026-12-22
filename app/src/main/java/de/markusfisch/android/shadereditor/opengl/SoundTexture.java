@@ -56,6 +56,7 @@ final class SoundTexture {
 		}
 		String problem = device.allocateTexture2D(texture, SIZE, 1,
 				formats.internalFormat(Format.RGBA16F),
+				formats.layout(Format.RGBA16F),
 				formats.type(Format.RGBA16F));
 		if (problem == null) {
 			problem = upload();
