@@ -167,23 +167,6 @@ public final class GlslSyntax implements Syntax {
 		return names;
 	}
 
-	/** Tokens with the identifiers names has a colour for in that colour. */
-	public static Tokens named(Tokens tokens, CharSequence text,
-			Map<String, Style> names) {
-		int[] kinds = null;
-		for (int i = 0, size = tokens.size(); i < size && !names.isEmpty();
-				++i) {
-			Style style = tokens.style(i) == Style.IDENTIFIER ? names.get(
-					text.subSequence(tokens.start(i), tokens.end(i))
-							.toString()) : null;
-			if (style != null) {
-				kinds = kinds != null ? kinds : tokens.kinds.clone();
-				kinds[i] = kinds[i] & ~0xff | style.ordinal();
-			}
-		}
-		return kinds != null ? new Tokens(tokens, kinds) : tokens;
-	}
-
 	private static boolean isQuote(RawLine raw, String line, int index) {
 		return raw.kind(index) == RawLine.INVALID &&
 				line.charAt(raw.start(index)) == '"';

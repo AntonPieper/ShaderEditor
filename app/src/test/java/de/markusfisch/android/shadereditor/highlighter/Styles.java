@@ -6,14 +6,17 @@ import androidx.annotation.NonNull;
 
 import java.util.Arrays;
 
+import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.editor.LineStyles;
+import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
 import de.markusfisch.android.shadereditor.syntax.Style;
 import de.markusfisch.android.shadereditor.syntax.Syntax;
-import de.markusfisch.android.shadereditor.syntax.Tokens;
 
 /**
  * Turns a text into one letter per character for the colour the editor
- * gives it, the names of the tree included, so expectations read like the source
+ * draws it in (LineStyles, a line at a time), the names of the tree included,
+ * white space as no colour, since none is seen, so expectations read like the source
  * they describe.
  *
  * <pre>
@@ -32,22 +35,44 @@ final class Styles {
 	}
 
 	static void assertStyles(@NonNull String source, @NonNull String expected) {
-		assertEquals(source, expected, of(source));
+		assertEquals(source, blank(source, expected), of(source));
 	}
 
 	@NonNull
 	static String of(@NonNull String source) {
 		char[] styles = new char[source.length()];
 		Arrays.fill(styles, '.');
-		Tokens tokens = GlslSyntax.named(GlslSyntax.lex(source), source,
-				GlslSyntax.INSTANCE.names(source, Syntax.Names.NONE).colours());
-		for (int t = 0; t < tokens.size(); ++t) {
-			char letter = letter(tokens.style(t));
-			for (int i = tokens.start(t); i < tokens.end(t); ++i) {
-				styles[i] = letter;
+		Document document = new Document(Text.of(source));
+		LineStyles lines = new LineStyles(document, GlslSyntax.INSTANCE,
+				LineStyles.BUDGET);
+		lines.setNames(GlslSyntax.INSTANCE.names(source, Syntax.Names.NONE)
+				.colours());
+		int lineStart = 0;
+		for (int n = 0; n < document.text().lineCount(); ++n) {
+			LineStyles.Runs runs = lines.runs(n);
+			for (int r = 0; r < runs.size(); ++r) {
+				char letter = letter(runs.style(r));
+				for (int i = runs.start(r); i < runs.end(r); ++i) {
+					styles[lineStart + i] = letter;
+				}
+			}
+			lineStart += runs.line().text().length() + 1;
+		}
+		lines.close();
+		return blank(source, new String(styles));
+	}
+
+	// The letters with a '.' where source has white space.
+	@NonNull
+	private static String blank(@NonNull String source,
+			@NonNull String letters) {
+		char[] chars = letters.toCharArray();
+		for (int i = 0; i < chars.length && i < source.length(); ++i) {
+			if (Character.isWhitespace(source.charAt(i))) {
+				chars[i] = '.';
 			}
 		}
-		return new String(styles);
+		return new String(chars);
 	}
 
 	private static char letter(@NonNull Style style) {

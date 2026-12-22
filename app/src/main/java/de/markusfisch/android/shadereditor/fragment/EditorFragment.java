@@ -1,6 +1,5 @@
 package de.markusfisch.android.shadereditor.fragment;
 
-import android.app.Activity;
 import android.os.Bundle;
 import android.os.Parcelable;
 import android.os.StrictMode;
@@ -42,7 +41,6 @@ import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.ErrorListModal;
 import de.markusfisch.android.shadereditor.widget.MarkdownView;
 import de.markusfisch.android.shadereditor.widget.PassesSheet;
-import de.markusfisch.android.shadereditor.widget.ShaderEditor;
 import de.markusfisch.android.shadereditor.widget.NameView;
 import de.markusfisch.android.shadereditor.widget.SignatureView;
 
@@ -67,10 +65,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		void leave();
 	}
 
-	private View editorContainer;
-	private SourceEditor editor;
-	// Which editor the view was made with.
-	private boolean newEditor;
+	private CodeViewSourceEditor editor;
 	// What runs once Find can find in the code, or null.
 	@Nullable
 	private FindableCode whenFindable;
@@ -88,12 +83,27 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	private Object pendingDocumentState;
 	private boolean pendingShaderToy;
 
+	/** Hears the text the update delay after the last edit. */
+	public interface OnEditPausedListener {
+		void onEditPaused(@NonNull CharSequence text);
+	}
+
+	/** Hears every edit and every new text. */
+	public interface OnTextModifiedListener {
+		void onTextModified();
+	}
+
+	/** Hears the words to offer at the caret. */
+	public interface CodeCompletionListener {
+		void onCodeCompletions(@NonNull List<String> completions, int position);
+	}
+
 	@Nullable
-	private ShaderEditor.OnEditPausedListener editPausedListener;
+	private OnEditPausedListener editPausedListener;
 	@Nullable
-	private ShaderEditor.OnTextModifiedListener textModifiedListener;
+	private OnTextModifiedListener textModifiedListener;
 	@Nullable
-	private ShaderEditor.CodeCompletionListener codeCompletionListener;
+	private CodeCompletionListener codeCompletionListener;
 	@Nullable
 	private OnSignatureListener signatureListener;
 	@Nullable
@@ -134,7 +144,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	private final ListedErrors listed = new ListedErrors();
 	// Whether code is shown over the picture, for its brightness limit.
 	private final CodeShown codeShown = new CodeShown();
-	// The page of the file shown, and the new editor's view for it.
+	// The page of the file shown, and the view for it.
 	@Nullable
 	private Page page;
 	@Nullable
@@ -156,40 +166,21 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 
 	@Override
 	public View onCreateView(LayoutInflater inflater, ViewGroup container, Bundle state) {
-		View view;
-		newEditor = ShaderEditorApp.preferences.useNewEditor();
-		if (newEditor) {
-			view = inflater.inflate(R.layout.fragment_code_view, container,
-					false);
-			editorContainer = view.findViewById(R.id.code_view);
-			editor = new CodeViewSourceEditor((CodeView) editorContainer);
-			pageView = view.findViewById(R.id.markdown_page);
-			int side = pageView.getPaddingLeft();
-			ViewCompat.setOnApplyWindowInsetsListener(pageView,
-					(v, insets) -> {
-						Insets cutout = SystemBarMetrics.cutoutBesideBars(
-								insets);
-						v.setPadding(side + cutout.left, side,
-								side + cutout.right, side);
-						return insets;
-					});
-			// The old editor's history is of a text the new one may change.
-			ShaderEditorApp.editHistory.clear();
-		} else {
-			view = inflater.inflate(R.layout.fragment_editor, container, false);
-			editor = new EditTextSourceEditor(view.findViewById(R.id.editor));
-			editorContainer = view.findViewById(R.id.editor_container);
-			ViewCompat.setOnApplyWindowInsetsListener(editorContainer,
-					(v, insets) -> {
-						Insets cutout = SystemBarMetrics.cutoutBesideBars(
-								insets);
-						v.setPadding(cutout.left, 0, cutout.right, 0);
-						return insets;
-					});
-		}
-		editor.setAddsByFileRule(addsByFileRule);
+		View view = inflater.inflate(R.layout.fragment_code_view, container,
+				false);
+		editor = new CodeViewSourceEditor(view.findViewById(R.id.code_view));
+		pageView = view.findViewById(R.id.markdown_page);
+		int side = pageView.getPaddingLeft();
+		ViewCompat.setOnApplyWindowInsetsListener(pageView,
+				(v, insets) -> {
+					Insets cutout = SystemBarMetrics.cutoutBesideBars(
+							insets);
+					v.setPadding(side + cutout.left, side,
+							side + cutout.right, side);
+					return insets;
+				});
 		editor.setFileLinks(fileLinks);
-		editor.setListener(new SourceEditor.Listener() {
+		editor.setListener(new CodeViewSourceEditor.Listener() {
 			@Override
 			public void onTextModified() {
 				if (textModifiedListener != null) {
@@ -311,9 +302,8 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		}
 		holder.retained = editor.getRetainedState();
 		outState.putString(DRAFT_KEY, holder.key);
-		View code = editor.getView();
 		outState.putBoolean(CODE_FOCUSED, refocusCode ||
-				(code != null && code.isFocused()));
+				editor.getView().isFocused());
 		editor.saveInstanceState(outState);
 	}
 
@@ -378,11 +368,11 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		return draft;
 	}
 
-	public void setOnTextModifiedListener(@Nullable ShaderEditor.OnTextModifiedListener listener) {
+	public void setOnTextModifiedListener(@Nullable OnTextModifiedListener listener) {
 		textModifiedListener = listener;
 	}
 
-	public void setOnEditPausedListener(@Nullable ShaderEditor.OnEditPausedListener listener) {
+	public void setOnEditPausedListener(@Nullable OnEditPausedListener listener) {
 		editPausedListener = listener;
 	}
 
@@ -396,9 +386,9 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	}
 
 	/**
-	 * Return whether there is code to find in: the new editor's where
-	 * shaders are files, unless a cover stands where it is. It may be
-	 * hidden or behind the passes sheet.
+	 * Return whether there is code to find in: where shaders are files,
+	 * unless a cover stands where it is. It may be hidden or behind the
+	 * passes sheet.
 	 */
 	public boolean canFind() {
 		// No editor yet: the activity can ask before the view is made,
@@ -414,9 +404,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	 */
 	@Nullable
 	public CodeView findableCode() {
-		return canFind() && !codeShown.aside()
-				? (CodeView) editor.getView()
-				: null;
+		return canFind() && !codeShown.aside() ? editor.getView() : null;
 	}
 
 	/**
@@ -455,10 +443,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 
 	/** Give the code the input focus, without the keyboard. */
 	public void focusCode() {
-		View view = editor.getView();
-		if (view != null) {
-			view.requestFocus();
-		}
+		editor.getView().requestFocus();
 	}
 
 	/** Make edit, a change of the text that starts no run of its own. */
@@ -466,7 +451,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		editor.withoutRun(edit);
 	}
 
-	public void setCodeCompletionListener(@Nullable ShaderEditor.CodeCompletionListener listener) {
+	public void setCodeCompletionListener(@Nullable CodeCompletionListener listener) {
 		codeCompletionListener = listener;
 	}
 
@@ -480,7 +465,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		signatureListener = listener;
 	}
 
-	/** Hears the name the caret rests in, see SourceEditor.Listener. */
+	/** Hears the name the caret rests in, see CodeViewSourceEditor.Listener. */
 	public interface OnNameListener {
 		void onName(@Nullable NameView.Name name);
 	}
@@ -525,21 +510,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	public void onResume() {
 		super.onResume();
 		placeFocusForKeys();
-		if (newEditor != ShaderEditorApp.preferences.useNewEditor()) {
-			// The draft keeps the text while the other editor is made.
-			// Once the screen has resumed: made again from within its
-			// onResume, the picture of the new screen stayed black on
-			// Android 6.
-			requireView().post(() -> {
-				Activity activity = getActivity();
-				if (activity != null) {
-					activity.recreate();
-				}
-			});
-			return;
-		}
 		editor.applySettings(ShaderEditorApp.preferences);
-		editor.resume();
 	}
 
 	/**
@@ -587,7 +558,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	// What acts on the code goes back to it from the page first: every
 	// such call from outside the editor comes through here.
 	@NonNull
-	private SourceEditor shownEditor() {
+	private CodeViewSourceEditor shownEditor() {
 		if (isPageShown()) {
 			page.leave();
 		}
@@ -598,7 +569,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		shownEditor().undo();
 	}
 
-	/** See {@link SourceEditor#lineState}. */
+	/** See {@link CodeViewSourceEditor#lineState}. */
 	public int lineState(int line) {
 		return editor.lineState(line);
 	}
@@ -633,32 +604,17 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		listedErrorsChanged();
 	}
 
-	public void updateHighlighting() {
-		editor.updateHighlighting();
-	}
-
 	public void highlightErrors() {
 		editor.markErrors();
 	}
 
-	/**
-	 * Called when the text is run again after an edit: clear the errors
-	 * unless the editor keeps them until the result.
-	 */
-	public void runningEdit() {
-		if (hasErrors() && !editor.keepsErrorsUntilResult()) {
-			clearError();
-			highlightErrors();
-		}
-	}
-
 	/** Return whether the editor shows error next to its line now. */
 	public boolean showsErrorMessage(@NonNull ProjectDiagnostic error) {
-		return editor.showsErrorMessages() && error.line() > 0 &&
+		return editor.getView().isShown() && error.line() > 0 &&
 				(errorsFile == null || errorsFile.equals(error.file()));
 	}
 
-	/** See SourceEditor.setBuilt. */
+	/** See CodeViewSourceEditor.setBuilt. */
 	public void setBuilt(@Nullable List<Integer> off, @Nullable Text text,
 			int glesVersion, @Nullable BuiltTrees.Located located) {
 		if (editor != null) {
@@ -666,7 +622,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		}
 	}
 
-	/** See SourceEditor.forgetBuilt. */
+	/** See CodeViewSourceEditor.forgetBuilt. */
 	public void forgetBuilt() {
 		if (editor != null) {
 			editor.forgetBuilt();
@@ -847,16 +803,12 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	 * caret where it was: a screen reader hears the line it is on.
 	 */
 	public void landed() {
-		if (editor.getView() instanceof CodeView code) {
-			code.landed();
-		}
+		editor.getView().landed();
 	}
 
 	/** A file is opened from a line of another, or that ended. */
 	public void arriving(boolean arriving) {
-		if (editor.getView() instanceof CodeView code) {
-			code.arriving(arriving);
-		}
+		editor.getView().arriving(arriving);
 	}
 
 
@@ -916,7 +868,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		return editor != null ? editor.getDocumentState() : null;
 	}
 
-	/** Put in a completion; see SourceEditor.complete. */
+	/** Put in a completion; see CodeViewSourceEditor.complete. */
 	public void complete(@NonNull String word, int typed) {
 		editor.complete(word, typed);
 	}
@@ -933,16 +885,6 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		editor.tab();
 	}
 
-	/** Add statements by the rule files have; see ShaderEditor. */
-	public void setAddsByFileRule(boolean byFileRule) {
-		addsByFileRule = byFileRule;
-		if (editor != null) {
-			editor.setAddsByFileRule(byFileRule);
-		}
-	}
-
-	// Whether statements are added by the rule files have.
-	private boolean addsByFileRule;
 	@Nullable
 	private FileLinks fileLinks;
 
@@ -989,7 +931,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 
 	public boolean isCodeVisible() {
 		// Set aside behind the passes sheet it is still visible.
-		return editorContainer.getVisibility() != View.GONE;
+		return editor.getView().getVisibility() != View.GONE;
 	}
 
 	/**
@@ -1027,10 +969,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	public void setCovered(boolean covered) {
 		View view = getView();
 		if (view != null) {
-			// In the old editor the view is the code, which the code
-			// button may have hidden.
-			view.setVisibility(covered ||
-					(view == editorContainer && codeShown.hidden())
+			view.setVisibility(covered
 					? View.GONE
 					: codeShown.aside() ? View.INVISIBLE : View.VISIBLE);
 		}
@@ -1096,13 +1035,9 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		View code = editor.getView();
 		if (visible) {
 			// Before it goes, which takes the focus.
-			refocusCode = code != null && code.isFocused();
+			refocusCode = code.isFocused();
 		}
-		editorContainer.setVisibility(visible
-				? View.GONE
-				: editorContainer == getView() && codeShown.aside()
-						? View.INVISIBLE
-						: View.VISIBLE);
+		code.setVisibility(visible ? View.GONE : View.VISIBLE);
 		if (visible) {
 			SoftKeyboard.hide(getActivity(), code);
 		}
