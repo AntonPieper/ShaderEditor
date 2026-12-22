@@ -65,15 +65,18 @@ public class LexerTest {
 		assertFalse(tokens.is(4, RawTokens.DIRECTIVE));
 	}
 
-	// Mesa takes "##define A 9" for the pasting operator.
+	// No directive is named "#", so the second "#" is no token.
 	@Test
-	public void twoHashesAreOneOperatorAndStartNoDirective() {
-		String text = "##define A 9\n#\\\n#define B\n# #x";
+	public void aSecondHashFirstOnALineIsNoToken() {
+		String text = "##define A 9\n#\\\n#define B\n# #x\na ## b";
 		RawTokens tokens = lex(text);
-		assertEquals("## define A 9 ## define B # # x", words(text));
-		assertFalse(tokens.is(0, RawTokens.DIRECTIVE));
-		assertFalse(tokens.is(4, RawTokens.DIRECTIVE));
-		assertTrue(tokens.is(7, RawTokens.DIRECTIVE));
+		assertEquals("# # define A 9 # # define B # # x a ## b",
+				words(text));
+		for (int t : new int[]{1, 6, 10}) {
+			assertTrue(tokens.is(t - 1, RawTokens.DIRECTIVE));
+			assertEquals(RawTokens.INVALID, tokens.kind[t]);
+		}
+		assertEquals(RawTokens.PUNCTUATOR, tokens.kind[13]);
 	}
 
 	@Test
@@ -83,64 +86,22 @@ public class LexerTest {
 		assertEquals("# include \"a//b y", words("#include \"a//b\ny"));
 		assertEquals("# pragma se input \"a//ä.png\" x",
 				words("#pragma se input \"a//ä.png\" /* n */ x"));
-		RawTokens tokens = lex("x = \"a//b\";");
-		assertEquals(RawTokens.QUOTE, tokens.kind[2]);
-		assertEquals(4, tokens.size);
-		// A quote not closed on its line is nothing, and a comment
-		// starts behind it: Mesa compiles the A below as 2.
-		assertEquals("# define Q \" const int A = 2 ;",
-				words("#define Q \"/*\n#define A 9\n*/\nconst int A=2;"));
-	}
-
-	// Each as Mesa's glsl_compiler 26.3.1 reads it, in GLSL ES 1.00 and
-	// 3.00: its preprocessor's PATH token.
-	@Test
-	public void aQuoteClosedOnItsLineIsOneToken() {
-		assertEquals("# define S \"a/*b\" x", words("#define S \"a/*b\"\nx"));
-		assertEquals("# define S \"a//b\" x",
-				words("#define S \"a//b\" // c\nx"));
-		assertEquals("x \"a/*b\" y", words("x \"a/*b\" y"));
-		assertEquals("# define S \"\" x", words("#define S \"\"/* c */ x"));
-		assertEquals("\"a\" b \"c/*d\"", words("\"a\" b \"c/*d\""));
-		// What the engine gets as a space is one in the quote, too.
-		assertEquals("\"a\u00e9b/*c\" x", words("\"a\u00e9b/*c\" x"));
-		// A quote holding a character of none of Mesa's PATH, or one
-		// not closed on its line, is no token: the comment starts.
-		for (String c : new String[]{"#", "$", "'", "<", ">", "@", "\\",
-				"`", "\t"}) {
-			String w = words("x \"a" + c + "/*b\"\n*/ y");
-			assertTrue(w, w.startsWith("x \" a") && w.endsWith(" y") &&
-					!w.contains("b"));
-		}
-		assertEquals("\" a x", words("\"a /* b\n*/ x"));
-		assertEquals("\" a b \" x", words("\"a\nb\" x"));
-		// In a comment a quote is comment.
-		assertEquals("x y", words("/* \"a */ x /* \" */ y"));
-		assertEquals("\"b\"", words("// \"a\n\"b\""));
-		// Single quotes are characters.
-		assertEquals("' a", words("'a/*b'"));
-		// Mesa joins the lines of "a\, b/*c" first and reads one
-		// token. The tree reads a quote on one line only (a quote over
-		// a continuation would need a state no line has room for), so
-		// there a comment starts.
-		assertEquals("# define S \" ab x",
-				words("#define S \"a\\\nb/*c\"\n*/ x"));
+		// Anywhere else a quote is a character, and a comment starts
+		// behind it, as GLSL says.
+		assertEquals("x = \" a", words("x = \"a//b\";"));
+		assertEquals(RawTokens.INVALID, lex("x = \"a\";").kind[2]);
+		assertEquals("# define S \" a x", words("#define S \"a/*b\"\n*/ x"));
+		assertEquals("# pragma x \" y", words("#pragma x \"// c\ny"));
+		assertEquals("# error \" x y", words("#error \"x /* c */ y"));
 	}
 
 	@Test
-	public void noCommentStartsInAPragmaOrErrorLine() {
-		// Mesa takes the rest of these lines raw, as glcpp-lex.l says.
-		assertEquals("# pragma x \" / / c y", words("#pragma x \"// c\ny"));
-		assertEquals("# pragma / * x y", words("#pragma/* x\ny"));
-		assertEquals("# pragma x / * c * / y", words("#pragma x /* c */ y"));
-		assertEquals("# error \"x // y\" z", words("#error \"x // y\"\nz"));
-		assertEquals("# error a / * b c", words("# /**/ error a \\\n/* b\nc"));
-		// The app's own lines keep their paths and comments.
+	public void commentsStartInAPragmaOrErrorLine() {
+		assertEquals("# pragma y", words("#pragma/* x\n*/ y"));
+		assertEquals("# pragma x y", words("#pragma x /* c */ y"));
+		assertEquals("# error a c", words("# /**/ error a \\\n/* b */\nc"));
 		assertEquals("# pragma se \"a\" x", words("#pragma se \"a\" /* b\n*/ x"));
 		assertEquals("# include \"a\" x", words("#include \"a\" // b\nx"));
-		// Mesa reads no directive in a pragma a macro makes.
-		assertEquals("# define P pragma # P y",
-				words("#define P pragma\n#P /* c\n*/ y"));
 	}
 
 	@Test
@@ -150,8 +111,15 @@ public class LexerTest {
 				words("1.e5 .5 1e-3F 0x1Fu 1u 1f"));
 		assertEquals("a . x 1. xx", words("a.x 1.xx"));
 		// What is no whole number ends where it stops being one.
-		assertEquals("0 9 077 8 0 x 0 xg 1 e + 2 1. e 08.5",
-				words("09 0778 0x 0xg 1e+ 2 1.e 08.5"));
+		assertEquals("0 x 0 xg 08.5 09e1", words("0x 0xg 08.5 09e1"));
+		// But an 8 or a 9 behind a leading 0 and an exponent without
+		// digits make no number, as GlslLexer upstream reads them.
+		for (String text : new String[]{"09", "0778", "019u", "1e", "1e+",
+				"1.e", ".5E-"}) {
+			RawTokens tokens = lex(text);
+			assertEquals(text, 1, tokens.size);
+			assertEquals(text, RawTokens.INVALID, tokens.kind[0]);
+		}
 		// Only ASCII digits are digits: the engine compiles a space there.
 		assertEquals("0xA u", words("0xA１u"));
 	}
@@ -165,7 +133,7 @@ public class LexerTest {
 		assertEquals("", glued("0x1e +A"));
 		assertEquals("oo", glued("1.0foo"));
 		assertEquals("A", glued("1.5.A"));
-		assertEquals("e B", glued("1.5e+B"));
+		assertEquals("B", glued("1.5e+B"));
 		assertEquals("", glued("v.x+A 2e3+A 1.0+e x1e+A"));
 		assertEquals("x", glued("0x;x"));
 	}

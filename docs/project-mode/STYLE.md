@@ -427,7 +427,7 @@ Every changed string changes in all five languages (AGENTS 15); a rule about Eng
 
 ### 6.10 The code editor
 
-Binding for the new editor view (EDITOR 4.4); the old widget gets the palette and the limit only.
+Binding for the editor view (EDITOR 4.4).
 
 | Part | Rule | Resource |
 | --- | --- | --- |
@@ -458,7 +458,7 @@ Binding for the new editor view (EDITOR 4.4); the old widget gets the palette an
 | Saved state | State, not a message: the unsaved dot (6.6) is there while the open shader has changes nobody saved and goes as soon as any save writes them (explicit, auto save, save on run) |
 | The success of an explicit save | "Shader saved" for 2 s in the toolbar's second line ("3 files saved" when the save wrote several), in place of the frame rate, which then returns. Auto save and save on run say nothing: the dot going is the signal. One owner of the second line decides what it shows: a notice until its time, otherwise the line of what is open, otherwise the frame rate |
 | A failure, or a result with an action | Snackbar at the bottom, above the extra-keys row when it is shown, otherwise above the navigation bar and the keyboard; in a form, above the button that was pressed. `colorSurfaceInverse` (`se_surface_3`), 8 dp corners. An action only where it leads somewhere. Results of actions on other screens (Settings, the texture screens) are shown the same way |
-| The compile error | In the new editor, the message row under the failing line (6.10); the list of all errors stays behind the toolbar's error button. Today's editor, and the new one while its code is hidden, keep the snackbar with a Details action, right under the toolbar: three walks of newcomers met it over the buttons that lead to the error. So does an error in a file that is not shown |
+| The compile error | In the new editor, the message row under the failing line (6.10); the list of all errors stays behind the toolbar's error button. While the code is hidden the editor keeps the snackbar with a Details action, right under the toolbar: three walks of newcomers met it over the buttons that lead to the error. So does an error in a file that is not shown |
 | Rule for the editor | Nothing floats over the line being edited. With the keyboard up a snackbar at the bottom covers the caret's line when the caret is on the last visible line, so the editor sends there only failures, which are rare and must be read, and the few results of menu actions that are not a save (wallpaper set, a link that cannot be opened) |
 | Where no screen of the app is in front | A toast: the wallpaper service, filling the database on first start, and a screen that closes right after its message |
 | Something wrong that stays wrong | In place: the error button with its count, a bar in the file, a line in the list |

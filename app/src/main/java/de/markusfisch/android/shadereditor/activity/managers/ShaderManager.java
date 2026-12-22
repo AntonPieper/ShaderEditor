@@ -364,7 +364,7 @@ public class ShaderManager implements OpenItem {
 			titleListener.run();
 		}
 		// The EditorFragment's modified state is managed internally by its
-		// UndoRedo helper. It cannot and should not be set from the outside.
+		// undo history. It cannot and should not be set from the outside.
 		// When a shader is loaded via `selectShader`,
 		// `editorFragment.setText()` is called, which clears the history
 		// and resets the modified state.
