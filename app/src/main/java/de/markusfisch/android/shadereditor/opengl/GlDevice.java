@@ -324,27 +324,6 @@ class GlDevice {
 		return message;
 	}
 
-	// Takes the faces in CUBE_MAP_TARGETS order.
-	@Nullable
-	String uploadCubemap(@NonNull GlCubemap cubemap, @NonNull Bitmap[] faces) {
-		if (!cubemap.isValid()) {
-			return NO_NAME;
-		}
-		clearGlErrors();
-		bindTexture(0, cubemap);
-		for (int i = 0; i < CUBE_MAP_TARGETS.length; ++i) {
-			String message = uploadBitmapInternal(
-					CUBE_MAP_TARGETS[i],
-					faces[i],
-					false);
-			if (message != null) {
-				return message;
-			}
-		}
-		cubemap.setSideLength(faces[0].getWidth());
-		return null;
-	}
-
 	// Takes face 0 to 5, +X, -X, +Y, -Y, +Z, -Z, as RGBA8 rows from the
 	// top.
 	@Nullable

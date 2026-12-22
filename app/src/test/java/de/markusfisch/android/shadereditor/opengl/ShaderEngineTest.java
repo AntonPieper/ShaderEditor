@@ -10,7 +10,6 @@ import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
 import android.hardware.Sensor;
-import android.hardware.SensorEventListener;
 
 import androidx.annotation.NonNull;
 import androidx.lifecycle.LifecycleOwner;
@@ -21,6 +20,7 @@ import org.junit.Test;
 import java.util.ArrayList;
 import java.util.List;
 
+import de.markusfisch.android.shadereditor.hardware.FakeSensors;
 import de.markusfisch.android.shadereditor.hardware.SensorRegistry;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 
@@ -51,7 +51,7 @@ public class ShaderEngineTest {
 			"		time * float(frame); }");
 
 	// What the engine asked of the sensors, and when frames are due.
-	private final List<String> sensors = new ArrayList<>();
+	private final FakeSensors sensors = new FakeSensors(Sensor.TYPE_GRAVITY);
 	private final List<Long> due = new ArrayList<>();
 	private final FakeGlDevice device = new FakeGlDevice();
 	private final ShaderEngine engine = new ShaderEngine(new Host(), device);
@@ -130,19 +130,19 @@ public class ShaderEngineTest {
 	@Test
 	public void theSensorsRunWithWhatReadsThem() {
 		run(TIME);
-		assertEquals(List.of(), sensors);
+		assertEquals(List.of(), sensors.events);
 		run(GRAVITY);
-		assertEquals(List.of("on"), sensors);
+		assertEquals(List.of("on"), sensors.events);
 		engine.drawFrame();
-		assertEquals(List.of("on"), sensors);
+		assertEquals(List.of("on"), sensors.events);
 		// Away and back.
 		engine.onContextLost();
-		assertEquals(List.of("on", "off"), sensors);
+		assertEquals(List.of("on", "off"), sensors.events);
 		engine.onContextCreated(3);
 		engine.drawFrame();
-		assertEquals(List.of("on", "off", "on"), sensors);
+		assertEquals(List.of("on", "off", "on"), sensors.events);
 		run(TIME);
-		assertEquals(List.of("on", "off", "on", "off"), sensors);
+		assertEquals(List.of("on", "off", "on", "off"), sensors.events);
 	}
 
 	@Test
@@ -150,12 +150,12 @@ public class ShaderEngineTest {
 		run(GRAVITY);
 		engine.setStands(true);
 		engine.drawFrame();
-		assertEquals(List.of("on", "off"), sensors);
+		assertEquals(List.of("on", "off"), sensors.events);
 		engine.drawFrame();
-		assertEquals(List.of("on", "off"), sensors);
+		assertEquals(List.of("on", "off"), sensors.events);
 		engine.setStands(false);
 		engine.drawFrame();
-		assertEquals(List.of("on", "off", "on"), sensors);
+		assertEquals(List.of("on", "off", "on"), sensors.events);
 	}
 
 	@Test
@@ -477,18 +477,7 @@ public class ShaderEngineTest {
 		@NonNull
 		@Override
 		public SensorRegistry sensors() {
-			return new SensorRegistry() {
-				@Override
-				public boolean register(@NonNull SensorEventListener listener,
-						int sensorType, int period) {
-					return sensorType == Sensor.TYPE_GRAVITY && sensors.add("on");
-				}
-
-				@Override
-				public void unregister(@NonNull SensorEventListener listener) {
-					sensors.add("off");
-				}
-			};
+			return sensors;
 		}
 	}
 }
