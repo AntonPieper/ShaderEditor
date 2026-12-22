@@ -51,11 +51,17 @@ public record RenderPlan(
 
 	/** The programs of the picture and of its sound, each file once. */
 	public List<Program> allPrograms() {
-		if (sound == null || programs.containsAll(sound.plan.programs)) {
+		if (sound == null) {
 			return programs;
 		}
+		Program heard = sound.plan.programs.get(0);
+		for (Program program : programs) {
+			if (program.file.equals(heard.file)) {
+				return programs;
+			}
+		}
 		List<Program> all = new ArrayList<>(programs);
-		all.addAll(sound.plan.programs);
+		all.add(heard);
 		return all;
 	}
 

@@ -882,6 +882,24 @@ public class PreparationTest {
 		assertNotNull(preparation.plan().sound());
 	}
 
+	// The passes sheet shows each output of what runs, but no sound: an
+	// output nothing reads would only change its target.
+	@Test
+	public void aSoundKeepsItsFirstOutputOnly() {
+		var files = new MemoryProjectFiles()
+				.put("main.frag", lines("#pragma se sound \"a.frag\"",
+						input("a.frag", "a"), MAIN))
+				.put("a.frag", lines("#version 300 es",
+						"layout(location = 0) out vec4 heard;",
+						"layout(location = 1) out vec4 unused;", MAIN));
+		var plan = prepare(files).plan();
+		assertEquals(2, plan.programs().get(0).outputs().size());
+		assertEquals(List.of(),
+				plan.sound().plan().programs().get(0).outputs());
+		// Still told once.
+		assertEquals(plan.programs(), plan.allPrograms());
+	}
+
 	@Test
 	public void aSoundRefusesWhatItCannotReadAndNamesTheFix() {
 		assertSoundError("Song.frag", 1, "read it in a pass of the picture",
