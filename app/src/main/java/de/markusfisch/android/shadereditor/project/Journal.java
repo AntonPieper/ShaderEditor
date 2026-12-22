@@ -130,14 +130,14 @@ final class Journal {
 
 	/**
 	 * text is null and problem tells why when the header or the snapshot is
-	 * damaged or holds more than a document may: no more than that is taken
-	 * into memory. tooLarge: the records after the snapshot made the text
-	 * larger than {@link Document#MAX_BYTES}; it is recovered all the same.
+	 * damaged or holds more than {@link ProjectFiles#LARGEST}: no more than
+	 * that is taken into memory. Unsaved text larger than a document may
+	 * be, as an earlier version allowed, is recovered all the same.
 	 * damaged: reading it again gives nothing else; a null text without it
 	 * means the device had no memory to read a journal that may be whole.
 	 */
 	record Recovered(Header header, Text text, int revision, String problem,
-			boolean tooLarge, boolean damaged) {
+			boolean damaged) {
 	}
 
 	/**
@@ -195,7 +195,7 @@ final class Journal {
 	// text, whose characters take at most twice the bytes here that they
 	// take in a file.
 	private static final int MAX_HEAD = 256 * 1024;
-	private static final long MAX_TEXT = 2 * Document.MAX_BYTES;
+	private static final long MAX_TEXT = 2 * ProjectFiles.LARGEST;
 	// The most bytes a journal file is read as: more is no journal.
 	private static final long MAX_FILE = 12L + MAX_HEAD + 8 + MAX_TEXT +
 			MAX_RECORDS + 1024;
@@ -939,9 +939,9 @@ final class Journal {
 			byte[] bytes = readBlock(in, MAX_TEXT);
 			if (bytes == null) {
 				return damaged(path, "its text is damaged");
-			} else if (fileBytes(bytes) > Document.MAX_BYTES) {
+			} else if (fileBytes(bytes) > ProjectFiles.LARGEST) {
 				return damaged(path,
-						"its text is larger than a document may be");
+						"its text is larger than can be recovered");
 			}
 			Text text = Text.of(decode(bytes));
 			long length = 12L + head.length + 8 + bytes.length;
@@ -958,8 +958,7 @@ final class Journal {
 				length += record.length + 8;
 				records += record.length + 8;
 			}
-			return new Parsed(new Recovered(header, text, revision, null,
-					TextBytes.length(text) > Document.MAX_BYTES, false),
+			return new Parsed(new Recovered(header, text, revision, null, false),
 					new Tail(revision, length, bytes.length, records,
 							header.id()));
 		} catch (IOException | RuntimeException e) {
@@ -1117,7 +1116,7 @@ final class Journal {
 			boolean damaged) {
 		return new Recovered(null, null, -1,
 				"the unsaved text of " + path + " cannot be recovered: " +
-						problem, false, damaged);
+						problem, damaged);
 	}
 
 	private record Replayed(int revision, Text text) {

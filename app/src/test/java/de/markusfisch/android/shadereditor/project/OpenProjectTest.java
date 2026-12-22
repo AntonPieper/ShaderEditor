@@ -659,7 +659,7 @@ public class OpenProjectTest {
 
 		assertNull(open(huge).running());
 
-		assertEquals(List.of(Document.MAX_BYTES, Document.MAX_BYTES),
+		assertEquals(List.of(ProjectFiles.LARGEST, ProjectFiles.LARGEST),
 				limits);
 	}
 
@@ -3095,13 +3095,20 @@ public class OpenProjectTest {
 
 	@Test
 	public void reloadOfALargeFileLeavesTypingKept() throws IOException {
-		OpenProject project = open();
 		ProjectPath a = path("a.glsl");
+		// Unsaved text as an earlier version allowed it, longer than a
+		// document may grow now.
 		String line = "u".repeat(99) + "\n";
-		String stored = line.replace('u', 's').repeat(21_000);
-		Document document = shown(project, "a.glsl", stored);
-		edit(project, document, line.repeat(21_000));
-		flush(project);
+		String stored = "stored";
+		write("a.glsl", stored);
+		Journal before = new ProjectSessions(sessionsDir).journal(id).own();
+		assertTrue(before.snapshot(new Journal.Header(a, ProjectFiles.revision(
+				stored.getBytes(StandardCharsets.UTF_8)), false, null), 0,
+				Text.of(line.repeat(42_000))));
+		before.release();
+		OpenProject project = open();
+		Document document = shown(project, "a.glsl");
+		assertEquals(line.repeat(42_000), document.text().toString());
 
 		String problem = await(done -> project.reload(a, done));
 
@@ -3111,7 +3118,7 @@ public class OpenProjectTest {
 		assertTrue(document.historyChars() > Histories.MAX_CHARS);
 		assertEquals(stored, document.text().toString());
 		assertTrue(kept().isEmpty());
-		assertEquals(line.repeat(21_000), new ProjectSessions(sessionsDir)
+		assertEquals(line.repeat(42_000), new ProjectSessions(sessionsDir)
 				.journal(id).replaced(a).get(0).text().toString());
 
 		document.replace(0, 0, Text.of("my work of an hour "));
@@ -3121,7 +3128,7 @@ public class OpenProjectTest {
 		flush(project);
 
 		String reopened = text(open(), "a.glsl");
-		assertTrue(reopened.startsWith("my work of an hour sss"));
+		assertTrue(reopened.startsWith("my work of an hour stored"));
 	}
 
 	@Test
@@ -5451,7 +5458,7 @@ public class OpenProjectTest {
 	public void findsWhetherALargeFileRunsOnTheWorkerOncePerText()
 			throws IOException {
 		StringBuilder text = new StringBuilder();
-		for (int i = 0; i < 500_000; ++i) {
+		for (int i = 0; i < 100_000; ++i) {
 			text.append("float x;\n");
 		}
 		write("big.glsl", text.append("void main() {}\n").toString());
@@ -5674,7 +5681,7 @@ public class OpenProjectTest {
 	}
 
 	@Test
-	public void opensOnlyTextOfAtMost16MiBInTheEditor() throws IOException {
+	public void opensOnlyTextOfAtMost1MiBInTheEditor() throws IOException {
 		// A picture named like a shader, a shader named like a picture.
 		Files.write(new File(root, "image.frag").toPath(), Pictures.png(1));
 		write("shader.png", "void main() {}");
@@ -5696,10 +5703,12 @@ public class OpenProjectTest {
 		assertNotNull(load(project, "data.bin"));
 		assertNotNull(load(project, "missing.glsl"));
 		assertEquals("notes", text(project, "notes.txt"));
-		assertEquals("big.glsl is larger than 16 MiB",
+		assertEquals("big.glsl is larger than 1 MiB",
 				this.<String>await(done -> project.load(path("big.glsl"),
 						Document.MAX_BYTES + 1, done)));
-		assertNull(load(project, "big.glsl"));
+		// The same when the listing told no size.
+		assertEquals("big.glsl is larger than 1 MiB",
+				load(project, "big.glsl"));
 	}
 
 	@Test

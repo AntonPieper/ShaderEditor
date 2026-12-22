@@ -46,7 +46,7 @@ The owner's words: a keystroke "must take milliseconds, not 10s, not 100s and de
 
 - **Up to 50,000 lines or 2.5 MB per file: every criterion holds as written.** That is ten times today's stress file. Real shaders are 50 to 3,000 lines; project mode splits code into several files, so files get smaller, not larger. A band of ten times the largest file anyone has shown is a margin, not a use case.
 - **Up to 500,000 lines or 25 MB: typing, scrolling, pasting and undo stay as fast** (the cost per keystroke of the document model is flat to 500,000 lines, section 5.1). What grows is everything that is O(n) by nature: loading takes on the order of a second off the main thread, the whole-file analysis that feeds completion lags by about a second, memory is about 2 bytes per character, and the shader compiler has long since refused the file. This is where the design degrades instead of falling over.
-- **Above an admission limit the editor does not open the file for editing** and says so. I recommend 16 MB (decision D7). A limit that is checked before the read is how the project layer already treats its other resources (SPEC 11).
+- **Above an admission limit the editor does not open the file for editing** and says so. The limit is 1 MiB (decision D7). A limit that is checked before the read is how the project layer already treats its other resources (SPEC 11).
 
 **Long lines are the one known exception to "bounded by what is visible".** The unit of storage, tokenizing and layout is the line, so a keystroke costs time proportional to the length of the line it is in. Measured for the document model on the JVM: 8 µs in a line of 10,000 characters, 100 µs in a line of 1,000,000 (section 5.1). Tokenizing it twice, for its state and for its colours, and laying it out add 37 ns per character (measured on the JVM on 2026-12-20): 0.4 ms in a line of 10,000 characters, 7 ms in one of 200,000, and some ten times that on a slow phone. Such a file is slow to edit but does not hang or crash. What is coloured besides the edited and the shown lines is bounded in characters, not in lines. The stock widget has the same limit, because `DynamicLayout` reflows whole paragraphs.
 
@@ -616,7 +616,7 @@ Each has a recommendation; they are independent unless noted.
 | D4 | Tabs after text | Every tab is one tab width wide, as today. Or real tab stops (a tab advances to the next multiple of the tab width), as other editors do | **As today at the switch**, so that nothing moves on screen; real tab stops as a separate small change afterwards if wanted |
 | D5 | Line numbers during horizontal scrolling | Stay in place. Or scroll away with the text, as today | **Stay in place.** Errors are reported by line number |
 | D6 | Accessibility before the switch | The minimum of 4.6 before the default changes. Or full parity with `EditText` first. Or switch first and follow up | **The minimum first**, and keep the old editor selectable for TalkBack users until explore-by-touch works |
-| D7 | Largest file the editor opens | 16 MB. Or 5 MB. Or no limit | **16 MB**, with a message above it |
+| D7 | Largest file the editor opens | 1 MiB. Or 16 MB, 5 MB or no limit | **1 MiB**, with a message above it |
 | D8 | The "disable highlighting" setting | Remove it with the old editor. Or keep it | **Remove.** It exists because highlighting was slow |
 | D9 | Life of the old editor after the switch | Selectable for one release, then deleted. Or deleted at the switch. Or kept | **One release** |
 | D10 | Typing and undo | A run of typing is one undo step. Or one step per keystroke, as today | **Grouped** |
@@ -673,7 +673,7 @@ The owner decided the open decisions of section 7. Where a decision differs from
 | D4 | Tabs after text | **Real tab stops from the start**: a tab advances to the next multiple of the tab width. Shaders with tabs after code look slightly different from the switch on; say so in the change that switches |
 | D5 | Line numbers during horizontal scrolling | Stay in place |
 | D6 | Accessibility before the switch | **Full parity with `EditText` first.** T13 grows from "the minimum" to parity (explore by touch, granular navigation, text selection and editing through the accessibility actions, announcements), is checked with TalkBack on a phone, and gates T17 |
-| D7 | Largest file the editor opens | 16 MB, with a message above it |
+| D7 | Largest file the editor opens | 1 MiB, with a message above it |
 | D8 | The "disable highlighting" setting | Removed with the old editor |
 | D9 | Life of the old editor after the switch | **Deleted at the switch.** The period in which the new editor is selectable behind a setting is the safety net, so T17 and T18 land together and there is one editor afterwards. **Done:** the old editor is deleted |
 | D10 | Typing and undo | A run of typing is one undo step |

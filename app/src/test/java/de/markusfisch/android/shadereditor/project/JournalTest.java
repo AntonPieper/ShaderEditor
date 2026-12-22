@@ -209,7 +209,7 @@ public class JournalTest {
 	}
 
 	@Test
-	public void textGrownOverTheLimitByItsRecordsIsToldTooLarge() {
+	public void textOverTheLimitOfADocumentIsRecovered() {
 		String text = "x".repeat((int) Document.MAX_BYTES);
 		assertTrue(journal.snapshot(HEADER, 0, Text.of(text)));
 		assertEquals(Appended.DONE, journal.append(A, 0, 1,
@@ -217,7 +217,6 @@ public class JournalTest {
 
 		Recovered recovered = new Journal(dir).read(A);
 
-		assertTrue(recovered.tooLarge());
 		assertEquals(text.length() + 1, recovered.text().length());
 		assertTrue(journal.sync());
 	}
@@ -267,7 +266,7 @@ public class JournalTest {
 				file, "rw")) {
 			raf.seek(4);
 			long at = 8 + raf.readInt() + 4;
-			long claimed = 2 * Document.MAX_BYTES + 1;
+			long claimed = 2 * ProjectFiles.LARGEST + 1;
 			raf.seek(at);
 			raf.writeInt((int) claimed);
 			raf.setLength(at + 4 + claimed + 4);
@@ -276,15 +275,15 @@ public class JournalTest {
 		assertNull(claimed.text());
 		assertTrue(claimed.problem(), claimed.problem().contains("damaged"));
 
-		// A text over the limit of a document is not built.
+		// A text over what can be recovered is not built.
 		assertTrue(journal.snapshot(HEADER, 0, Text.of("x".repeat(
-				(int) Document.MAX_BYTES + 1))));
+				(int) ProjectFiles.LARGEST + 1))));
 		Recovered large = new Journal(dir).read(A);
 		assertNull(large.text());
 		assertTrue(large.problem(), large.problem().contains("larger"));
 		assertTrue(journal.snapshot(HEADER, 0, Text.of("\uD83D\uDE00".repeat(
-				(int) Document.MAX_BYTES / 4))));
-		assertEquals(Document.MAX_BYTES / 2,
+				(int) ProjectFiles.LARGEST / 4))));
+		assertEquals(ProjectFiles.LARGEST / 2,
 				new Journal(dir).read(A).text().length());
 	}
 
@@ -717,7 +716,7 @@ public class JournalTest {
 		assertFalse(whole.damaged());
 		// What a read that ran out of memory tells: no text, not damaged.
 		Recovered unread = new Recovered(null, null, -1, "too large here",
-				false, false);
+				false);
 		assertNull(unread.text());
 
 		// A journal that reads is never dismissed.

@@ -287,7 +287,8 @@ public final class FileTexts {
 		run(() -> {
 			Stored stored = null;
 			try {
-				if (store.read(path, Document.MAX_BYTES) instanceof
+				// Any file may be deleted and put back, a picture too.
+				if (store.read(path, ProjectFiles.LARGEST) instanceof
 						Content content) {
 					stored = new Stored(content.bytes(),
 							history ? histories.keep(path) : null,
@@ -876,9 +877,8 @@ public final class FileTexts {
 
 	private static Opening recovered(ProjectPath path,
 			Journal.Recovered recovered, boolean noted) {
-		if (recovered.tooLarge()) {
-			return tooLarge(path, null, null);
-		}
+		// Also one larger than the limit, as an earlier version allowed: it
+		// is the only copy. It can be made shorter, not longer.
 		Text text = recovered.text();
 		return new Opened(new Document(text, Document.bytes(text)), true,
 				recovered.header().base(), recovered.revision(),
@@ -897,16 +897,12 @@ public final class FileTexts {
 	// unread: why its journal could not be read, or null.
 	private Opening read(ProjectPath path, long size, Unread unread) {
 		if (size > Document.MAX_BYTES) {
-			// Its first bytes tell a picture without reading it.
-			byte[] head = store.head(path, FileKind.HEAD);
-			return head != null && FileKind.picture(head) != null
-					? picture(path, unread, null)
-					: tooLarge(path, unread, null);
+			return oversized(path, unread);
 		}
 		Read read = store.read(path, Document.MAX_BYTES);
 		if (read instanceof ProjectFiles.Failed failed &&
 				ProjectFiles.TOO_LARGE.equals(failed.reason())) {
-			return tooLarge(path, unread, null);
+			return oversized(path, unread);
 		}
 		if (!(read instanceof Content content)) {
 			return unopened(CapturedFiles.problem(path, read), unread,
@@ -929,6 +925,14 @@ public final class FileTexts {
 				content.revision(), -1, 0, false,
 				unread != null ? unread.reason() : null,
 				unread != null && unread.damaged(), List.of());
+	}
+
+	// Its first bytes tell a picture without reading it.
+	private Opening oversized(ProjectPath path, Unread unread) {
+		byte[] head = store.head(path, FileKind.HEAD);
+		return head != null && FileKind.picture(head) != null
+				? picture(path, unread, null)
+				: tooLarge(path, unread, null);
 	}
 
 	// Null when they are not text the editor opens.

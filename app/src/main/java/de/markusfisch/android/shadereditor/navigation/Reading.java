@@ -9,6 +9,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -49,7 +50,7 @@ public record Reading(Phase phase, List<Entry> entries, String reason,
 		Row.Group group() {
 			return folder
 					? Row.Group.FOLDER
-					: size <= Face.LARGEST && Naming.namesShader(name)
+					: size <= Document.MAX_BYTES && Naming.namesShader(name)
 					? Row.Group.SHADER
 					: Row.Group.FILE;
 		}
@@ -249,7 +250,9 @@ public record Reading(Phase phase, List<Entry> entries, String reason,
 		// the editor opens cannot be opened here.
 		Row.Kind kind = entry.folder
 				? Row.Kind.FOLDER
-				: entry.size > Face.LARGEST
+				: entry.size > (Naming.namesShader(name)
+				? Document.MAX_BYTES
+				: Face.LARGEST)
 				? Row.Kind.OTHER
 				: FileKind.hint(name, null) == FileKind.PICTURE
 				? Row.Kind.IMAGE

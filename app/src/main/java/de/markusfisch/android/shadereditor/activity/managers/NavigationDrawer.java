@@ -1405,7 +1405,8 @@ public class NavigationDrawer implements ShaderList {
 				String why = row.picture().spoken() ==
 						Row.Picture.Spoken.CANNOT_OPEN
 						? activity.getString(R.string.nav_cannot_open_tap,
-								row.name())
+								row.name(), SizeWords.of(activity,
+										Document.MAX_BYTES))
 						: row.detail();
 				tell(why != null
 						? why

@@ -59,9 +59,13 @@ public final class Message {
 
 	// In the screen view is in.
 	public static void show(@NonNull View view, @StringRes int text) {
+		show(view, view.getResources().getText(text));
+	}
+
+	public static void show(@NonNull View view,
+			@NonNull CharSequence text) {
 		if (!isHeld()) {
-			make(view, view.getResources().getText(text),
-					Snackbar.LENGTH_LONG).show();
+			make(view, text, Snackbar.LENGTH_LONG).show();
 		}
 	}
 

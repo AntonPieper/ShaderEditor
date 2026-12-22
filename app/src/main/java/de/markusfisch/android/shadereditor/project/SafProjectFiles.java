@@ -105,12 +105,11 @@ public final class SafProjectFiles implements ProjectStore {
 		return read(path, Long.MAX_VALUE);
 	}
 
-	// Read only up to the largest text a document may have: a larger file
-	// was never read whole, so no revision a caller expects can be its own.
+	// Read only up to the largest file that is read whole: a larger one was
+	// never read, so no revision a caller expects can be its own.
 	static boolean isAt(DocumentResolver resolver, String id,
 			String revision) throws IOException {
-		byte[] bytes = resolver.read(id,
-				de.markusfisch.android.shadereditor.editor.Document.MAX_BYTES);
+		byte[] bytes = resolver.read(id, LARGEST);
 		return bytes != null && ProjectFiles.revision(bytes).equals(revision);
 	}
 

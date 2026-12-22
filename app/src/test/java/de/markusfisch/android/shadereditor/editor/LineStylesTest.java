@@ -76,7 +76,7 @@ public class LineStylesTest {
 	@Test
 	public void openingACommentAtTheTopIsBoundedByTheBudget()
 			throws IOException {
-		Text text = Text.of(repeat(bundled(true), 50_000));
+		Text text = Text.of(repeat(bundled(true), 25_000));
 		Document document = new Document(text);
 		LineStyles styles = new LineStyles(document, GLSL, 5000);
 		drain(styles, Integer.MAX_VALUE);
@@ -92,7 +92,7 @@ public class LineStylesTest {
 		drain(styles, 100_000);
 		assertCurrent(styles, document.text());
 		// Far from the top, on a line that has text whatever the bundle holds.
-		int line = 40_000;
+		int line = 20_000;
 		while (document.text().line(line).trim().isEmpty()) {
 			++line;
 		}

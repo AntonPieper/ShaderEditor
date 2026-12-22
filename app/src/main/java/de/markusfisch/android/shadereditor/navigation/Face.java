@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.navigation;
 
 import java.util.Locale;
 
+import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 
@@ -49,8 +50,11 @@ public final class Face {
 
 	/** A strip longer than this to one is shown by its middle. */
 	public static final int LONGEST = 3;
-	/** The largest file the editor opens, in bytes. */
-	public static final long LARGEST = 16L * 1024 * 1024;
+	/**
+	 * The largest file that can be opened here, in bytes. A shader is a
+	 * text and has less: {@code Document.MAX_BYTES}.
+	 */
+	public static final long LARGEST = ProjectFiles.LARGEST;
 
 	private Face() {
 	}

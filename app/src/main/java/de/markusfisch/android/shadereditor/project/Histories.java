@@ -22,7 +22,7 @@ import de.markusfisch.android.shadereditor.editor.Text;
  * survives a document leaving memory and the process. A history is kept
  * for exactly one text, named by the SHA-256 of its characters, each
  * encoded by itself, so no two texts share a name: read for another
- * text, damaged, or larger than a document may be, it is ignored and
+ * text, damaged, or larger than is read, it is ignored and
  * deleted. Nothing depends on it; losing it loses undo and the
  * selection, never text or whether it is saved. A document's history
  * keeps at most a thousand steps and four million characters; a
@@ -34,7 +34,11 @@ final class Histories {
 	// document with more is not kept.
 	static final int MAX_CHARS = 4_000_000;
 
-	static final long MAX_BYTES = 2 * Document.MAX_BYTES;
+	// The most bytes one history file is read as; it holds steps, not the
+	// text, so it has its own room.
+	private static final long MAX_FILE = ProjectFiles.LARGEST;
+
+	static final long MAX_BYTES = 2 * MAX_FILE;
 
 	// "SEH2"
 	private static final int MAGIC = 0x53454832;
@@ -105,7 +109,7 @@ final class Histories {
 	// As read, but deletes nothing.
 	History find(ProjectPath path, String hash) {
 		File file = file(path);
-		if (!disk.isFile(file) || disk.length(file) > Document.MAX_BYTES) {
+		if (!disk.isFile(file) || disk.length(file) > MAX_FILE) {
 			return null;
 		}
 		try {
@@ -134,7 +138,7 @@ final class Histories {
 	// One that cannot be followed is deleted too; that loses undo.
 	void follow(Journal.Move move) {
 		for (File file : list()) {
-			byte[] body = disk.length(file) <= Document.MAX_BYTES
+			byte[] body = disk.length(file) <= MAX_FILE
 					? body(file)
 					: null;
 			ProjectPath path = null;
@@ -184,7 +188,7 @@ final class Histories {
 	private byte[] body(File file) {
 		try (DataInputStream in = new DataInputStream(
 				new ByteArrayInputStream(disk.read(file,
-						Document.MAX_BYTES)))) {
+						MAX_FILE)))) {
 			byte[] body = in.readInt() == MAGIC
 					? Journal.readBlock(in, Long.MAX_VALUE)
 					: null;

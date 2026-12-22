@@ -265,7 +265,7 @@ public class LibraryTest {
 	@Test
 	public void aLargeTemplateIsCopiedWhole() throws IOException {
 		Library library = library();
-		String source = "//" + "x".repeat((1 << 20) + 1) + "\n" + MAIN;
+		String source = "//" + "x".repeat(1 << 19) + "\n" + MAIN;
 		write(new File(library.folder(), "Template.frag"), source);
 		assertNull(library.setTemplate(path("Template.frag")));
 		Library.Created created = library.create(null, "Untitled",

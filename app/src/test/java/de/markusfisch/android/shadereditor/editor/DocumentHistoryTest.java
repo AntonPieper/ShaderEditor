@@ -422,8 +422,9 @@ public class DocumentHistoryTest {
 	public void historyKeepsFourMillionCharacters() {
 		Document document = document("");
 		Text million = Text.of("y".repeat(1_000_000));
-		for (int i = 0; i < 6; ++i) {
+		for (int i = 0; i < 3; ++i) {
 			document.replace(0, 0, million);
+			document.replace(0, 1_000_000, Text.of(""));
 		}
 		int steps = 0;
 		while (document.canUndo()) {
@@ -431,16 +432,18 @@ public class DocumentHistoryTest {
 			++steps;
 		}
 		assertEquals(4, steps);
-		assertEquals(2_000_000, document.text().length());
+		assertEquals(0, document.text().length());
 	}
 
 	@Test
 	public void newestStepIsKeptWhateverItsSize() {
-		Document document = document("abc");
-		document.replace(0, 3, Text.of("z".repeat(5_000_000)));
+		// Such a text may only be shortened.
+		String longer = "z".repeat(5_000_000);
+		Document document = document(longer);
+		document.replace(0, longer.length(), Text.of("abc"));
 		assertTrue(document.canUndo());
 		document.undo();
-		assertEquals("abc", document.text().toString());
+		assertEquals(longer, document.text().toString());
 		assertFalse(document.isModified());
 	}
 

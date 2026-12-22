@@ -2040,7 +2040,8 @@ public final class OpenProject {
 						continue;
 					}
 				}
-				ProjectFiles.Read got = walking.read(path);
+				// Texts: none above what the editor opens.
+				ProjectFiles.Read got = walking.read(path, Document.MAX_BYTES);
 				String text = got instanceof Content content
 						? SourceText.decode(content.bytes())
 						: null;
@@ -2943,7 +2944,8 @@ public final class OpenProject {
 			return lone;
 		}
 		ProjectFiles files = new Edited(snapshot, journaled);
-		long limit = Document.MAX_BYTES;
+		// A file too large to build still runs: its build says why.
+		long limit = ProjectFiles.LARGEST;
 		ProjectPath found = sessions.running(id);
 		if (found == null ||
 				!(files.read(found, limit) instanceof Content)) {
@@ -3018,8 +3020,8 @@ public final class OpenProject {
 	}
 
 	// The project as the editor had it at the snapshot: documents, else
-	// journals, else storage, none read beyond the largest text a document
-	// may have. Read on the worker.
+	// journals, else storage, none read beyond the largest file that is
+	// read whole. Read on the worker.
 	private final class Edited implements ProjectStore {
 		private final Map<ProjectPath, Text> snapshot;
 		private final Set<ProjectPath> journaled;
@@ -3044,7 +3046,7 @@ public final class OpenProject {
 
 		@Override
 		public Read read(ProjectPath path) {
-			return read(path, Document.MAX_BYTES);
+			return read(path, ProjectFiles.LARGEST);
 		}
 
 		@Override

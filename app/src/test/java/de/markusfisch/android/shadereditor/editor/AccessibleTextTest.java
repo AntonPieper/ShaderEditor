@@ -246,7 +246,7 @@ public class AccessibleTextTest {
 
 	@Test
 	public void largeChangesAreCutAtTheWindowsSize() {
-		Document document = new Document(lines(100_000));
+		Document document = new Document(lines(50_000));
 		int caret = document.text().lineStart(500);
 		AccessibleText.Edit paste = edit(document, caret, caret,
 				"y".repeat(100_000));

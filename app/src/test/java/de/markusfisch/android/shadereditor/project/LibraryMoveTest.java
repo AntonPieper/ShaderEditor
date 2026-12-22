@@ -590,12 +590,13 @@ public class LibraryMoveTest {
 	@Test
 	public void aShaderLargerThanAFileMayBeIsNotMoved() throws IOException {
 		MoveDatabase database = new MoveDatabase()
-				.add(1, "Large", "//" + "x".repeat(16 * 1024 * 1024) +
+				.add(1, "Large", "//" + "x".repeat((int) de.markusfisch.android
+				.shadereditor.editor.Document.MAX_BYTES) +
 						"\n" + MAIN)
 				.add(2, "Small", MAIN);
 		Start start = new Start(temp.getRoot());
 		Result result = start.move(database);
-		assertEquals(List.of("1 Large: it is larger than 16 MiB, the " +
+		assertEquals(List.of("1 Large: it is larger than 1 MiB, the " +
 				"most text a file may hold"), failed(result));
 		assertEquals(List.of("2 Small.frag"), moved(result));
 		// Told by its size, before its text was read.

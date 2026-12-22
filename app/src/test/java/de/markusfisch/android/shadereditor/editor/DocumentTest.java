@@ -88,7 +88,7 @@ public class DocumentTest {
 		assertTrue(document.type(0, 0, Text.of("\u00e9")));
 		assertFalse(document.type(0, 0, Text.of("y")));
 
-		assertEquals(List.of("the text would be larger than 16 MiB"),
+		assertEquals(List.of("the text would be larger than 1 MiB"),
 				refused);
 		assertEquals(limit - 1, document.text().length());
 		assertEquals(1, document.revision());

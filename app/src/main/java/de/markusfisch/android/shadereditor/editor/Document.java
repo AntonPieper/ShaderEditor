@@ -10,8 +10,9 @@ import java.util.List;
 // complete. Used on one thread; its texts may be read on any.
 public final class Document {
 	// The most bytes of UTF-8 a text may grow to by editing; files are opened
-	// for editing up to the same size.
-	public static final long MAX_BYTES = 16L * 1024 * 1024;
+	// for editing up to the same size. It is what one build takes, and every
+	// phone holds it.
+	public static final long MAX_BYTES = 1024 * 1024;
 
 	public record Change(int start, Text removed, Text inserted) {
 		// An offset inside or at either end of the removed range ends up behind

@@ -145,7 +145,9 @@ final class CodeViewSourceEditor {
 
 		@Override
 		public void onRefused(String reason) {
-			Message.show(view, R.string.text_too_large);
+			Message.show(view, view.getContext().getString(
+						R.string.text_too_large,
+						Document.MAX_BYTES / (1024 * 1024)));
 		}
 
 		// What this screen did is undone by what is on it now.

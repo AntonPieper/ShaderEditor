@@ -143,8 +143,8 @@ public class LifecycleSequencesTest {
 		 */
 		UNDONE(4, 2552),
 		/**
-		 * A file and unsaved text too large for a history to keep both,
-		 * reloaded. Without the steps that fail or repeat what the
+		 * Unsaved text an earlier version allowed, too long for a
+		 * history to keep it beside the stored one, reloaded. Without the steps that fail or repeat what the
 		 * other starts cover, a step less deep: each text is megabytes.
 		 */
 		LARGE(3, 65),
@@ -768,14 +768,10 @@ public class LifecycleSequencesTest {
 		return texts;
 	}
 
-	// Texts of more than two million characters each: together more
-	// than a history may keep.
-	private static final String LARGE_STORED = large('s');
-	private static final String LARGE_TYPED = large('u');
-
-	private static String large(char c) {
-		return (String.valueOf(c).repeat(99) + "\n").repeat(21_000);
-	}
+	// More than four million characters: more than a history may keep,
+	// and than a document may grow to.
+	private static final String LARGE_TYPED =
+			("u".repeat(99) + "\n").repeat(42_000);
 
 	// Return which of texts undo or redo of document lead to, or it has
 	// now; the document is left as it was.
@@ -913,18 +909,30 @@ public class LifecycleSequencesTest {
 					assertTrue(files.delete(file));
 				}
 			}
-			stored = start == Start.LARGE ? LARGE_STORED : "stored";
+			stored = "stored";
 			store.writable = true;
 			store.put("a.glsl", stored);
 			texts.add(stored);
 			saved.add(0);
+			if (start == Start.LARGE) {
+				Journal before = sessions(files).journal(id).own();
+				assertTrue(before.snapshot(new Journal.Header(A,
+						ProjectFiles.revision(stored.getBytes(
+								StandardCharsets.UTF_8)), false, null), 0,
+						Text.of(LARGE_TYPED)));
+				before.release();
+				texts.add(LARGE_TYPED);
+			}
 			open();
 			text = document.text().toString();
-			assertEquals(stored, text);
+			assertEquals(start == Start.LARGE ? LARGE_TYPED : stored, text);
+			// The large text is held by its journal already.
 			if (held) {
-				take(Step.TYPE, "held");
-				project.persist();
-				steps.settle();
+				if (start != Start.LARGE) {
+					take(Step.TYPE, "held");
+					project.persist();
+					steps.settle();
+				}
 				see(Step.MAIN, "held");
 				assertEquals(1, floor);
 			}
@@ -1120,17 +1128,8 @@ public class LifecycleSequencesTest {
 						return;
 					}
 					int length = document.text().length();
-					if (start != Start.LARGE) {
-						document.replace(0, length, Text.of("typed " +
-								++typed + (start == Start.UNSTORABLE
-										? " \uD800" : "")));
-					} else if (++typed == 1) {
-						document.replace(0, length, Text.of(LARGE_TYPED));
-					} else {
-						// It stays large: typed in front of it.
-						document.replace(0, 0, Text.of("typed " + typed +
-								" "));
-					}
+					document.replace(0, length, Text.of("typed " + ++typed +
+							(start == Start.UNSTORABLE ? " \uD800" : "")));
 				}
 				case UNDO -> document.undo();
 				case TIMER -> steps.later.run();

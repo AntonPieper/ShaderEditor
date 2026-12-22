@@ -66,7 +66,7 @@ public class FileTextsTest {
 	public void refusesFileOverLimitWithoutReadingIt() {
 		store.put("main.frag", new byte[(int) Document.MAX_BYTES + 1]);
 		Opening opening = open(MAIN, Document.MAX_BYTES + 1);
-		assertEquals("main.frag is larger than 16 MiB",
+		assertEquals("main.frag is larger than 1 MiB",
 				((Unopened) opening).reason());
 		assertEquals(0, store.reads);
 
@@ -222,7 +222,9 @@ public class FileTextsTest {
 		assertTrue(open(MAIN, ProjectStore.UNKNOWN) instanceof Unopened);
 		assertEquals(FileTexts.Found.TOO_LARGE, reread(MAIN).found());
 		assertTrue("handed out " + handed[0],
-				handed[0] <= 2 * (Document.MAX_BYTES + 8192));
+				// Twice the text, and once the first bytes of a picture.
+				handed[0] <= 2 * (Document.MAX_BYTES + 8192) + 8192 +
+						FileKind.HEAD);
 	}
 
 	@Test

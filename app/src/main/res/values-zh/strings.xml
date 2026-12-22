@@ -71,7 +71,7 @@
 	<string name="show_insert_tab">显示插入制表符选项</string>
 	<string name="save_on_run">运行即保存</string>
 	<string name="save_on_run_summary">手动启动着色器时自动保存更改</string>
-	<string name="text_too_large">未更改：文本将超过 16 MiB</string>
+	<string name="text_too_large">未更改：文本将超过 %1$d MiB</string>
 	<string name="auto_save">自动保存</string>
 	<string name="auto_hide_extra_keys">自动隐藏扩展按键</string>
 	<string name="auto_hide_extra_keys_summary">自动隐藏键盘上方的额外按键行</string>
@@ -381,7 +381,7 @@
 	<string name="nav_size_kilobytes">%1$s kB</string>
 	<string name="nav_size_megabytes">%1$s MB</string>
 	<string name="nav_size_gigabytes">%1$s GB</string>
-	<string name="nav_cannot_open_tap">%1$s cannot be opened here: the editor opens files up to 16 MB</string>
+	<string name="nav_cannot_open_tap">%1$s cannot be opened here: the editor opens text up to %2$s</string>
 	<string name="nav_kind_folder">folder</string>
 	<string name="nav_kind_shader">shader</string>
 	<string name="nav_state_not_run">not run yet</string>

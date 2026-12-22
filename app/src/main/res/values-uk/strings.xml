@@ -74,7 +74,7 @@
 	<string name="show_insert_tab">Показувати вставити табуляцію</string>
 	<string name="save_on_run">Зберегти при запуску</string>
 	<string name="save_on_run_summary">Зберегти зміни під час ручного запуску</string>
-	<string name="text_too_large">Не змінено: текст став би більшим за 16 МіБ</string>
+	<string name="text_too_large">Не змінено: текст став би більшим за %1$d МіБ</string>
 	<string name="auto_save">Автоматичне збереження</string>
 	<string name="auto_hide_extra_keys">Автоматично приховувати додаткові клавіші</string>
 	<string name="auto_hide_extra_keys_summary">Автоматично приховувати рядок додаткових клавіш над програмною клавіатурою</string>
@@ -421,7 +421,7 @@
 	<string name="nav_size_kilobytes">%1$s kB</string>
 	<string name="nav_size_megabytes">%1$s MB</string>
 	<string name="nav_size_gigabytes">%1$s GB</string>
-	<string name="nav_cannot_open_tap">%1$s cannot be opened here: the editor opens files up to 16 MB</string>
+	<string name="nav_cannot_open_tap">%1$s cannot be opened here: the editor opens text up to %2$s</string>
 	<string name="nav_kind_folder">folder</string>
 	<string name="nav_kind_shader">shader</string>
 	<string name="nav_state_not_run">not run yet</string>

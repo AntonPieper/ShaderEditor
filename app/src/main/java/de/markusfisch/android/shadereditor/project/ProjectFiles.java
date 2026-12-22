@@ -21,6 +21,13 @@ public interface ProjectFiles {
 	record Failed(String reason) implements Read {
 	}
 
+	/**
+	 * The most that is read whole of a file that need not be a text the
+	 * editor opens, such as a picture. A text has less:
+	 * {@code Document.MAX_BYTES}.
+	 */
+	long LARGEST = 16L * 1024 * 1024;
+
 	/** Why a file was not read: it is larger than the limit asked. */
 	String TOO_LARGE = "it is too large";
 

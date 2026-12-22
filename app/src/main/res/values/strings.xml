@@ -74,7 +74,7 @@
 	<string name="show_insert_tab">Show insert tab</string>
 	<string name="save_on_run">Save on run</string>
 	<string name="save_on_run_summary">Save changes when running manually</string>
-	<string name="text_too_large">Not changed: the text would be larger than 16 MiB</string>
+	<string name="text_too_large">Not changed: the text would be larger than %1$d MiB</string>
 	<string name="auto_save">Auto save</string>
 	<string name="auto_hide_extra_keys">Auto hide extra keys</string>
 	<string name="auto_hide_extra_keys_summary">When the keyboard is closed</string>
@@ -408,7 +408,7 @@
 	<string name="nav_size_kilobytes">%1$s kB</string>
 	<string name="nav_size_megabytes">%1$s MB</string>
 	<string name="nav_size_gigabytes">%1$s GB</string>
-	<string name="nav_cannot_open_tap">%1$s cannot be opened here: the editor opens files up to 16 MB</string>
+	<string name="nav_cannot_open_tap">%1$s cannot be opened here: the editor opens text up to %2$s</string>
 	<string name="nav_kind_folder">folder</string>
 	<string name="nav_kind_shader">shader</string>
 	<string name="nav_state_not_run">not run yet</string>

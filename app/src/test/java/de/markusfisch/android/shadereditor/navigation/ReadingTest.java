@@ -9,6 +9,9 @@ import org.junit.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
+import de.markusfisch.android.shadereditor.editor.Document;
 
 public class ReadingTest {
 	private static final Level ROOT = Level.root("abcd1234");
@@ -259,13 +262,25 @@ public class ReadingTest {
 		List<Row> rows = listed(
 				new Reading.Entry("data.bin", false, 0, Face.LARGEST + 1),
 				new Reading.Entry("huge.png", false, 0, Face.LARGEST + 1),
-				new Reading.Entry("main.frag", false, 0, Face.LARGEST))
+				new Reading.Entry("main.frag", false, 0, Document.MAX_BYTES),
+				new Reading.Entry("long.frag", false, 0,
+						Document.MAX_BYTES + 1),
+				new Reading.Entry("large.png", false, 0,
+						Document.MAX_BYTES + 1))
 				.rows(ROOT, "Show more", "%1$d of %2$d");
-		assertEquals(Row.Kind.OTHER, rows.get(0).kind());
-		assertEquals(Row.Kind.OTHER, rows.get(1).kind());
-		assertEquals(Row.Kind.TEXT, rows.get(2).kind());
-		assertEquals(Tap.SAY_WHY, Tap.of(rows.get(0).kind(), false));
-		assertTrue(rows.get(0).picture().dim());
+		Map<String, Row.Kind> kinds = new HashMap<>();
+		for (Row row : rows) {
+			kinds.put(row.name(), row.kind());
+			if (row.kind() == Row.Kind.OTHER) {
+				assertEquals(Tap.SAY_WHY, Tap.of(row.kind(), false));
+				assertTrue(row.picture().dim());
+			}
+		}
+		assertEquals(Row.Kind.OTHER, kinds.get("data.bin"));
+		assertEquals(Row.Kind.OTHER, kinds.get("huge.png"));
+		assertEquals(Row.Kind.OTHER, kinds.get("long.frag"));
+		assertEquals(Row.Kind.TEXT, kinds.get("main.frag"));
+		assertEquals(Row.Kind.IMAGE, kinds.get("large.png"));
 	}
 
 	private static Reading listed(Reading.Entry... entries) {

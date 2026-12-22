@@ -1,5 +1,7 @@
 package de.markusfisch.android.shadereditor.project;
 
+import de.markusfisch.android.shadereditor.editor.Document;
+
 /**
  * Resource bounds of one build. Each is checked before the read,
  * expansion or allocation it guards; exceeding one is an error that
@@ -22,5 +24,5 @@ public record ProjectLimits(
 		int passes,
 		int imagePixels) {
 	public static final ProjectLimits DEFAULT = new ProjectLimits(
-			16, 1024 * 1024, 20000, 64, 16, 4096 * 4096);
+			16, (int) Document.MAX_BYTES, 20000, 64, 16, 4096 * 4096);
 }
