@@ -20,7 +20,7 @@ Status: proposed implementation contract. MUST, MUST NOT, and SHOULD describe re
 
 A native project is an ordinary folder used as a bounded logical file tree. Any folder granted by Android can be opened, including an empty, mixed-content, or read-only folder. Opening/browsing does not require a manifest or a runnable shader. The portable default entry is `main.frag`. Only the selected entry and its dependencies participate in execution. Directory names such as `passes`, `include`, and `assets` are conveniences, not semantic namespaces.
 
-An optional UTF-8 `shader-project.json` at the root supports exactly:
+An optional UTF-8 `shader-project.json` in a folder supports exactly:
 
 ```json
 {
@@ -29,18 +29,26 @@ An optional UTF-8 `shader-project.json` at the root supports exactly:
 }
 ```
 
-Both fields are optional and default to the values shown. A missing manifest permanently means v1 with portable default `main.frag`; it never means the latest format. This default does not prevent explicitly running another file. The manifest must be a JSON object. Duplicate keys, unknown keys, a version other than integer 1, or a non-string entry are errors. Entry resolves relative to the project root and may name any file, whatever it is called; what the file must be is decided when it runs (section 2.1).
+Both fields are optional and default to the values shown. A missing manifest permanently means v1 with portable default `main.frag`; it never means the latest format. This default does not prevent explicitly running another file. The manifest must be a JSON object. Duplicate keys, unknown keys, a version other than integer 1, or a non-string entry are errors. Entry resolves relative to the folder that holds the manifest and may name any file, whatever it is called; what the file must be is decided when it runs (section 2.1).
 
 A folder without a manifest is a complete project: nothing in this format needs one. The manifest exists only to make another file than `main.frag` the portable default.
 
 `README.md` is an ordinary file; the format never reads it. The drawer may use it to order a listing (NAVIGATION 6.4).
 
-The project root is the folder the user opened. Only a manifest directly in that root is read; a `shader-project.json` deeper in the tree is an ordinary file. A file can therefore sit under different roots at different times, and a reference that leaves the current root is an error. Code shared by several shaders belongs in a folder that contains all of them (DECISIONS, Reusing code across shaders).
+The project root is the folder the user opened. A folder that holds a `shader-project.json`, the root or a folder below it, is a project, and the `entry` of that manifest (`main.frag` where it names none) is that folder's main entry (DECISIONS, A folder with a manifest is a project). A file can therefore sit under different roots at different times, and a reference that leaves the current root is an error. Code shared by several shaders belongs in a folder that contains all of them (DECISIONS, Reusing code across shaders).
+
+Not decided for a project below the root; until it is, paths, the rule below and Set default shader speak of the root:
+
+- what the UI and UX do with its entry, such as what a tap or Run starts;
+- whether its `../` references may leave its folder, and whether that folder or the opened root bounds its paths;
+- whether a remembered Run this file choice wins over its entry, and for which of the two folders it is remembered;
+- which manifest Set default shader writes, and where an invalid manifest below the root is reported;
+- whether a folder below the root with a `main.frag` and no manifest is a project too.
 
 One rule selects the running shader, and it applies identically on open, reopen, and refresh:
 
 1. the file the user last ran in this folder (by tapping it or with Run this file), if it still exists;
-2. otherwise the `entry` of a valid manifest;
+2. otherwise the `entry` of a valid manifest in the root;
 3. otherwise `main.frag`, if present;
 4. otherwise nothing runs.
 

@@ -7,11 +7,11 @@ The Project Mode contract is [SPEC.md](SPEC.md). This glossary follows it; where
 ## Language
 
 **Shader Project**:
-A folder used as a bounded file tree: shader files, images, and an optional manifest. Any folder can be one; nothing needs to be initialized.
+A folder used as a bounded file tree: shader files, images, and an optional manifest. Any folder can be one; nothing needs to be initialized. A folder that holds a Shader Project Manifest is one, also below the Project Root.
 _Avoid_: Sketch, folder shader, workspace
 
 **Project Root**:
-The folder the user opened. Every path reference resolves inside it, and only a manifest directly in it is read.
+The folder the user opened. Every path reference resolves inside it.
 _Avoid_: Base path, project folder
 
 **Project Location**:
@@ -23,7 +23,7 @@ The file-based workflow where ShaderEditor opens, edits, previews, and saves fil
 _Avoid_: Folder mode, file mode
 
 **Shader Project Manifest**:
-The optional `shader-project.json` in the Project Root. It holds exactly `projectVersion` and `entry`.
+The optional `shader-project.json` in a Shader Project's folder. It holds exactly `projectVersion` and `entry`; `entry` names that folder's main entry.
 _Avoid_: Root config, project config, lock file
 
 **Project Version**:
@@ -31,7 +31,7 @@ The integer format version. A folder without a manifest is version 1 permanently
 _Avoid_: App version, semantic version
 
 **Running Shader**:
-The one text file whose output is shown, by convention a `.frag`: the remembered Run this file choice, else the manifest `entry`, else `main.frag`. Also called the entry.
+The one text file whose output is shown, by convention a `.frag`: the remembered Run this file choice, else the `entry` of the manifest in the Project Root, else `main.frag`. Also called the entry.
 _Avoid_: Main shader, root shader, render target, session entry
 
 **Pass File**:
