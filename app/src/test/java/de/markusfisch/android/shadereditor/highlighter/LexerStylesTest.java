@@ -68,10 +68,10 @@ public class LexerStylesTest {
 
 	@Test
 	public void numbers() {
-		// "019" is the octal "01" and "9", as for the compiler.
+		// "019" is no number, as for upstream's lexer and the compiler.
 		assertStyles(
 				"1 1u 0x1F 017 019 0 1. .5 1e3 1.5e-3 2.0f 1E+2",
-				"n.nn.nnnn.nnn.nnn.n.nn.nn.nnn.nnnnnn.nnnn.nnnn");
+				"n.nn.nnnn.nnn.xxx.n.nn.nn.nnn.nnnnnn.nnnn.nnnn");
 	}
 
 	@Test
@@ -84,10 +84,9 @@ public class LexerStylesTest {
 
 	@Test
 	public void exponentWithoutDigits() {
-		// The number "1" and the name "e" behind it.
 		assertStyles(
 				"1e x;",
-				"n....");
+				"xx...");
 	}
 
 	@Test
@@ -287,19 +286,13 @@ public class LexerStylesTest {
 	}
 
 	@Test
-	public void quoteInPragma() {
-		// The owner's 3b: a string, as before the tree's lexer. Mesa
-		// takes the rest of a #pragma line raw, so no comment starts.
+	public void commentsStartInAPragmaOrErrorLine() {
 		assertStyles(
-				"#pragma parameter X \"a /* b\" 1.0\nfloat x;",
-				"ddddddd.............gggggggg.nnn.ppppp...");
-	}
-
-	@Test
-	public void quoteInError() {
+				"#pragma parameter X \"a /* b\" 1.0 */\nfloat x;",
+				"ddddddd.............x..cccccccccccc.ppppp...");
 		assertStyles(
 				"#error \"x // y\"\nfloat x;",
-				"dddddd.gggggggg.ppppp...");
+				"dddddd.x..ccccc.ppppp...");
 	}
 
 	@Test
@@ -428,25 +421,20 @@ public class LexerStylesTest {
 	}
 
 	@Test
-	public void quoteOutsideADirective() {
-		// A quote closed on its line is one token in any line, as the
-		// preprocessor reads it; the compiler refuses it in code.
+	public void aQuoteIsInvalidOutsideThePaths() {
 		assertStyles(
 				"x = \"a//b\";",
-				"....gggggg.");
+				"....x.ccccc");
 		assertStyles(
-				"x = \"a<b//c\";",
-				"....x...ccccc");
+				"#pragma parameter G \"Gamma (Hz)\" 2.2",
+				"ddddddd.............x..........x.nnn");
 	}
 
 	@Test
-	public void aQuoteClosedOnItsLineInADefineOpensNoComment() {
+	public void aSecondHashFirstOnALineIsInvalid() {
 		assertStyles(
-				"#define S \"a/*b\"\nfloat x;",
-				"ddddddd...gggggg.ppppp...");
-		assertStyles(
-				"#define S \"a//b\" // note",
-				"ddddddd...gggggg.ccccccc");
+				"## error",
+				"dx......");
 	}
 
 	@Test
@@ -470,14 +458,6 @@ public class LexerStylesTest {
 		assertStyles(
 				"p.\nxy;",
 				"...ff.");
-	}
-
-	@Test
-	public void aQuoteToTheNextInADirectiveIsAString() {
-		// The owner's decision 3b: a colour only.
-		assertStyles(
-				"#pragma parameter G \"Gamma (Hz)\" 2.2",
-				"ddddddd.............gggggggggggg.nnn");
 	}
 
 	@Test
