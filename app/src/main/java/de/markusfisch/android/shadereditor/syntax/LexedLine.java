@@ -2,7 +2,7 @@ package de.markusfisch.android.shadereditor.syntax;
 
 // One tokenized line, with UTF-16 offsets into it. Immutable, so it may be
 // handed to any thread.
-public final class LexedLine implements TokenRun {
+public final class LexedLine {
 	private static final Style[] STYLES = Style.values();
 
 	private final String text;

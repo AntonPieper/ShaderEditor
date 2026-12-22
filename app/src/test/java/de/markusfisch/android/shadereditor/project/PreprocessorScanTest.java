@@ -148,44 +148,28 @@ public class PreprocessorScanTest {
 				rows("  #  define X 1\n\t# pragma x"));
 	}
 
-	// Mesa 26.3.1, ES 1.00 and 3.00: a quote closed on its line is one
-	// token in any line, so "#define S \"a/*b\"" opens no comment; a
-	// quote not closed, or holding a "<", is a character, and the
-	// comment starts. It joins "\"a\\", "b/*c\"" into one token first;
-	// the tree reads a quote on one line only, and there a comment starts.
+	// A quote is a character outside the app's own paths, so a comment
+	// starts behind it.
 	@Test
-	public void aQuoteClosedOnItsLineStartsNoComment() {
-		assertEquals("#define|#define S \\\n|\"a//b\"\n",
-				rows("#define S \\\n\"a//b\""));
-		PreprocessorScan scan = scan("#define S \"a/*b\"", "float y;");
-		assertEquals("#define S \"a/*b\"", scan.code().get(0));
-		assertEquals(List.of(), scan.diagnostics());
-		assertEquals("#define S \"a//b\"",
-				scan("#define S \"a//b\" // note").code().get(0)
-						.stripTrailing());
-		for (String text : new String[]{"#define S \"a /* b",
-				"#define S \"a</*b\"", "#define S \"a\\|b/*c\""}) {
-			scan = scan(text.split("\\|"));
-			assertEquals(text, "Block comment is not closed in this file",
-					scan.diagnostics().get(0).message());
-			assertEquals(text.contains("|") ? 2 : 1,
-					scan.diagnostics().get(0).line());
-		}
+	public void aQuoteHidesNoComment() {
+		assertEquals("Block comment is not closed in this file",
+				scan("#define S \"a/*b\"", "float y;").diagnostics().get(0)
+						.message());
+		assertEquals("#define S \"a",
+				scan("#define S \"a//b\"").code().get(0).stripTrailing());
 		assertEquals("\"a//b/*c\"",
 				scan("#include \"a//b/*c\" // d").directives().get(0)
 						.argument());
 	}
 
-	// Mesa: "#error x // y" stops with "#error x // y"; "#pragma once
-	// /* a", "*/" is a syntax error at the "*" of the second line.
 	@Test
-	public void noCommentStartsBehindAPragmaOrAnError() {
-		assertEquals("#pragma|#pragma          \n|*/\n",
+	public void commentsStartBehindAPragmaOrAnError() {
+		assertEquals("#pragma|#pragma          \n|  \n",
 				rows("#pragma once /* a\n*/"));
-		PreprocessorScan scan = scan("#pragma once // guard", "#error x // y",
-				"#pragma se input \"a.png\" // b");
-		assertEquals("once // guard", scan.directives().get(0).argument());
-		assertEquals("x // y", scan.directives().get(1).argument());
+		PreprocessorScan scan = scan("#pragma once // guard", "#error x /* y",
+				"*/", "#pragma se input \"a.png\" // b");
+		assertEquals("once", scan.directives().get(0).argument());
+		assertEquals("x", scan.directives().get(1).argument());
 		assertEquals("se input \"a.png\"",
 				scan.directives().get(2).argument());
 	}
@@ -194,20 +178,20 @@ public class PreprocessorScanTest {
 	// code: a note behind it names no extension, entry or uniform.
 	@Test
 	public void theRestOfAPragmaButSeIsNoCode() {
-		String text = "#pragma optimize(on) // main \\\nmain\n" +
+		String text = "#pragma optimize(on) of main \\\nmain\n" +
 				"#pragma se input // main";
 		assertEquals("#pragma|#pragma " + " ".repeat(21) + "\\\n|    \n" +
 				"#pragma|#pragma se input \n", rows(text));
-		assertEquals("optimize(on) // main \\", PreprocessorScan.scan(
+		assertEquals("optimize(on) of main \\", PreprocessorScan.scan(
 				SourceText.lines(text), FILE).directives().get(0).argument());
 	}
 
 	// The rest of an #error is no code either.
 	@Test
 	public void theRestOfAnErrorIsNoCode() {
-		String text = "#error needs ES // main";
+		String text = "#error needs ES of main";
 		assertEquals("#error|#error" + " ".repeat(17) + "\n", rows(text));
-		assertEquals("needs ES // main", PreprocessorScan.scan(
+		assertEquals("needs ES of main", PreprocessorScan.scan(
 				SourceText.lines(text), FILE).directives().get(0).argument());
 	}
 

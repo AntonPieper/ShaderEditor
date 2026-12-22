@@ -159,13 +159,6 @@ public class PreferencesFragment
 				getPreferenceScreen().removePreference(wallpaper);
 			}
 		}
-		// Where the shaders are files, the new editor is always used,
-		// and the database may be moved; that is a development choice.
-		Preference newEditor = findPreference(Preferences.NEW_EDITOR);
-		if (newEditor != null &&
-				getResources().getBoolean(R.bool.project_mode)) {
-			newEditor.setVisible(false);
-		}
 		// The drawer's menu has it there.
 		Preference sort = findPreference(
 				Preferences.SORT_BY_LAST_MODIFICATION);

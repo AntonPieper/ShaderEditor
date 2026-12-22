@@ -378,7 +378,7 @@ From `ShaderEditor`, `LineNumberEditText`, `LineNumberGutter`, `IndentTabs`, `Sh
 | Behaviour today | In the new editor |
 | --- | --- |
 | Syntax colours per token, 21 styles, from resources | Kept. Colours update with each keystroke instead of one update delay after the last one (LANGUAGE.md already decided this) |
-| "Disable highlighting" setting, applied above 4,096 characters | Kept as a switch that makes `LineStyles` return no runs. Its reason (slow highlighting) is gone; decision D8 offers to remove it |
+| "Disable highlighting" setting, applied above 4,096 characters | Removed with the old editor (D8). Its reason (slow highlighting) is gone |
 | Update delay: after a pause, `onEditPaused(text)` triggers the compile | Kept, same setting, same callback. The text is handed over as a `Text` once the receiver takes one; a `String` until then |
 | `onTextModified` after each user edit; "modified" state | Kept, from the document. Also true again/false again through undo |
 | Line numbers, optional, gutter as wide as the digit count | Kept. The gutter stays in place during horizontal scrolling (D5) |
@@ -584,8 +584,8 @@ I call this track T. It follows the plan's standing rules: one idea per pull req
 | T14 | `Analysis`, `LineMarks`, completion from line tokens | 250 | JVM | No |
 | T15 | `EditorFragment` can host either editor behind a setting "New editor", off by default: fonts, sizes, tab width, line numbers, update delay, errors, completion strip, Add uniform, ShaderToy check. Probably two PRs | 400 | Emulator: the table of 4.11 as a checklist, old and new side by side | No |
 | T16 | Loading, saving and drafts take and give a `Text` | 200 | JVM for the seam; emulator | No |
-| T17 ★ | The new editor is the default; the old one stays selectable for one release | 20 | Phone: every criterion of section 1 measured with a release build at 500, 5,000 and 50,000 lines | Yes |
-| T18 | Delete `ShaderEditor`'s `EditText` code, `LineNumberEditText`, `LineNumberGutter`, `IndentTabs`, `UndoRedo`, `EditedRange`, `TokenDiff` | −1,900 | The existing tests | No |
+| T17 ★ | The new editor is the default; the old one stays selectable for one release. **Done:** the new editor is the only one, in release builds too (D9) | 20 | Phone: every criterion of section 1 measured with a release build at 500, 5,000 and 50,000 lines | Yes |
+| T18 | Delete `ShaderEditor`'s `EditText` code, `LineNumberEditText`, `LineNumberGutter`, `IndentTabs`, `UndoRedo`, `EditedRange`, `TokenDiff`. **Done** with T17, with the "New editor" and "Disable highlighting" settings | −1,900 | The existing tests | No |
 
 **Size of the whole:** about 4,000 added production lines and 2,000 test lines in 18 to 20 pull requests, 1,900 lines removed at the end. T1 to T7 and T14 are about 1,800 lines of pure Java that can be built and reviewed without a device, in parallel with other work.
 
@@ -675,7 +675,7 @@ The owner decided the open decisions of section 7. Where a decision differs from
 | D6 | Accessibility before the switch | **Full parity with `EditText` first.** T13 grows from "the minimum" to parity (explore by touch, granular navigation, text selection and editing through the accessibility actions, announcements), is checked with TalkBack on a phone, and gates T17 |
 | D7 | Largest file the editor opens | 16 MB, with a message above it |
 | D8 | The "disable highlighting" setting | Removed with the old editor |
-| D9 | Life of the old editor after the switch | **Deleted at the switch.** The period in which the new editor is selectable behind a setting is the safety net, so T17 and T18 land together and there is one editor afterwards |
+| D9 | Life of the old editor after the switch | **Deleted at the switch.** The period in which the new editor is selectable behind a setting is the safety net, so T17 and T18 land together and there is one editor afterwards. **Done:** the old editor is deleted |
 | D10 | Typing and undo | A run of typing is one undo step |
 | D11 | Upstream | **Build and prove it in the fork first**, then offer the finished editor behind a setting in small pieces. Nothing is offered upstream while earlier pull requests wait for the maintainer |
 | D12 | Keyboards | **A keyboard matrix, with composing text exercised on purpose.** Today's default mode (native suggestions hidden) makes keyboards send plain key events and committed text, which is why the prototype never saw composing text; the matrix therefore runs every keyboard in both modes. Keyboards: Gboard (typing, glide typing, voice input, and one layout that always composes, such as Pinyin or Japanese, because the app has Chinese, Russian and Ukrainian users who write comments in their language), Samsung Keyboard, Microsoft SwiftKey, and a hardware keyboard. They are tested on the owner's phone; a worker may switch the default keyboard for the test and must switch it back; a keyboard that is not installed is installed by the owner, not sideloaded. Each session's calls to the input connection are recorded and replayed as JVM tests of `TextInput` (T6), so a keyboard's behaviour stays covered after the session |
