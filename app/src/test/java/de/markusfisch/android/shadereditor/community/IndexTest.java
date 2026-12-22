@@ -283,6 +283,45 @@ public class IndexTest {
 		}
 	}
 
+	// As the site's own build made it of the shaders of December 2026.
+	@Test
+	public void theWholeListIsReadFromOneFile() throws Exception {
+		List<Index.Shader> all = Index.all(Resources.text("all.json"), SITE);
+		assertEquals(44, all.size());
+		Index.Shader meter = all.get(2);
+		assertEquals("AntonPieper/Colour meter", meter.id());
+		assertEquals("Colour meter", meter.name());
+		assertEquals("Colour meter", meter.folder());
+		assertEquals("AntonPieper", meter.author());
+		assertEquals("touch-and-tilt", meter.subject());
+		assertEquals("2026-12-20", meter.since());
+		assertEquals("MIT", meter.licence());
+		assertEquals(SITE + "pictures/antonpieper-colour-meter-a33703ba.webp",
+				meter.picture());
+		assertEquals(SITE + "zips/antonpieper-colour-meter-a33703ba.zip",
+				meter.zip().url());
+		assertEquals(7927, meter.zip().bytes());
+		assertEquals("a33703bacf42d87bbdeae6f08dccde1f52ae1624a1f10048ad9fb09" +
+				"d8576d07c", meter.zip().sha256());
+	}
+
+	@Test
+	public void aRowThatCannotBeUsedIsLeftOut() throws Exception {
+		String head = "{\"version\":1,\"fields\":[\"id\",\"name\"," +
+				"\"author\",\"zip\",\"bytes\",\"sha256\",\"new\"],";
+		List<Index.Shader> all = Index.all(head + "\"shaders\":[[],7," +
+				"[\"a/A\",\"A\",\"a\"],[\"a/A\",\"A\",\"a\"," +
+				"\"https://elsewhere.test/a.zip\",9,\"" + SHA + "\"]," +
+				"[\"a/A\",\"A\",\"a\",\"zips/a.zip\",9,\"" + SHA +
+				"\",1,2,3]]}", SITE);
+		assertEquals(1, all.size());
+		assertEquals("", all.get(0).subject());
+		assertThrows(Index.Unreadable.class, () -> Index.all(
+				"{\"version\":1,\"shaders\":[]}", SITE));
+		assertThrows(Index.Unreadable.class, () -> Index.all(
+				"{\"version\":2,\"fields\":[\"id\"]}", SITE));
+	}
+
 	@Test
 	public void tenThousandEntriesAreReadInOnePass() throws Exception {
 		StringBuilder list = new StringBuilder("{\"shaders\":[");

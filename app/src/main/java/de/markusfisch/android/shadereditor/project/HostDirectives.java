@@ -322,7 +322,8 @@ public record HostDirectives(
 			}
 			inputs.add(new Input(parsed.file(), parsed.line(), name, texture,
 					source, word, parsed.frame(), parsed.min(), parsed.mag(),
-					parsed.mipmap(), parsed.wrapS(), parsed.wrapT()));
+					parsed.mipmap(), parsed.wrapS(), parsed.wrapT(),
+					parsed.output()));
 			return true;
 		}
 

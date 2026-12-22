@@ -400,6 +400,10 @@ final class GoToFile {
 					Map<String, String> said = sentences(project, names);
 					handler.post(() -> {
 						walk.found.add(() -> walk.finding.say(root, said));
+						if (browser.others() != null) {
+							walk.found.add(browser.others().into(
+									walk.finding, root));
+						}
 						ask();
 					});
 				}

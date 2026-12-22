@@ -58,10 +58,12 @@ public final class Finding {
 			List<Listing.Section> sections, Row exact) {
 	}
 
-	// An entry of a root.
-	private record Found(Root root, OpenProject.Item item, String path) {
+	// An entry of a root: a file or folder of it, or other, the row of a
+	// shader of somebody else, whose path is who made it and its name.
+	private record Found(Root root, OpenProject.Item item, String path,
+			Row other) {
 		boolean main() {
-			return !item.folder() && path.indexOf('/') > 0 &&
+			return other == null && !item.folder() && path.indexOf('/') > 0 &&
 					Order.isMain(path.substring(path.lastIndexOf('/') + 1));
 		}
 
@@ -112,11 +114,24 @@ public final class Finding {
 	/** Takes the items of one folder of root. */
 	public void add(Root root, List<OpenProject.Item> items) {
 		for (OpenProject.Item item : items) {
-			Found entry = new Found(root, item, item.path().toString());
+			Found entry = new Found(root, item, item.path().toString(),
+					null);
 			found.add(entry);
 			if (entry.main()) {
 				projects.add(root.key() + entry.shown());
 			}
+		}
+	}
+
+	/**
+	 * Takes a shader of somebody else, listed with those of root as row:
+	 * who made it, and what they say of it.
+	 */
+	public void add(Root root, Row row, String author, String said) {
+		String path = author + "/" + row.name();
+		found.add(new Found(root, null, path, row));
+		if (!said.isEmpty()) {
+			says.put(root.key() + path, said);
 		}
 	}
 
@@ -149,7 +164,9 @@ public final class Finding {
 			if (entry.path.equals(exactly)) {
 				exact.add(entry);
 			}
-			String folder = entry.root.explore() ? example(entry) : null;
+			String folder = entry.root.explore() && entry.other == null
+					? example(entry)
+					: null;
 			if (folder != null) {
 				String id = entry.root.key() + folder;
 				Example one = examples.get(id);
@@ -167,7 +184,7 @@ public final class Finding {
 				}
 				continue;
 			}
-			Match match = entry.item.folder() &&
+			Match match = entry.other == null && entry.item.folder() &&
 					projects.contains(entry.root.key() + entry.path)
 					? null
 					: match(entry, typed);
@@ -368,6 +385,13 @@ public final class Finding {
 	// is in, or what its subject says of it, as its second line; no menu.
 	private Row row(Found entry, Map<String, byte[]> before) {
 		Root root = entry.root;
+		if (entry.other != null) {
+			Row other = entry.other;
+			String said = says.get(root.key() + entry.path);
+			return said == null ? other : new Row(other.key(), other.kind(),
+					other.picture().with(said, null), other.name(), said, 0,
+					null, other.marks(), other.actions());
+		}
 		String key = root.key() + entry.path;
 		byte[] picture = before.containsKey(key)
 				? before.get(key)

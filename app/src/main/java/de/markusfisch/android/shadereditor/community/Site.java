@@ -6,6 +6,7 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URI;
 import java.net.URL;
+import java.net.URLConnection;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -14,6 +15,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executor;
+
+import javax.net.ssl.HttpsURLConnection;
+import javax.net.ssl.SSLException;
 
 import de.markusfisch.android.shadereditor.project.ZipProjectFiles;
 
@@ -38,7 +42,7 @@ public final class Site {
 	public enum Kind {
 		/** index.json, a list page, moved-ids.json */
 		DATA(1 << 20, true),
-		/** search.json */
+		/** search.json, all.json */
 		SEARCH(8 << 20, true),
 		/** A picture, which has its checksum in its name. */
 		PICTURE(512 << 10, false);
@@ -74,6 +78,8 @@ public final class Site {
 		public enum Why {
 			/** No connection, no answer, a refused or timed out one. */
 			OFFLINE,
+			/** An answer whose certificate or TLS cannot be trusted. */
+			UNTRUSTED,
 			/** The site answered something else than the file; see status. */
 			STATUS,
 			/** More than the limit of its kind; a ZIP also by what it holds. */
@@ -108,6 +114,12 @@ public final class Site {
 
 		Failure(Why why, String message, Throwable cause) {
 			this(why, 0, message, cause, false);
+		}
+
+		/** A file that arrived and is not one of Community's. */
+		static Failure unreadable(Index.Unreadable e) {
+			return new Failure(Why.UNREADABLE, 0, e.getMessage(), e,
+					e.needsNewerApp());
 		}
 
 		public Why why() {
@@ -224,8 +236,14 @@ public final class Site {
 	private final Map<String, Flight> flights = new HashMap<>();
 
 	/** A site at the address {@link Address#root} made. Connects to nothing yet. */
-	public Site(URI root, Shelf shelf, Executor executor) {
-		this(root, shelf, executor, url -> (HttpURLConnection) url.openConnection());
+	public Site(URI root, Shelf shelf, Executor executor, SiteTrust trust) {
+		this(root, shelf, executor, url -> {
+			URLConnection c = url.openConnection();
+			if (c instanceof HttpsURLConnection https) {
+				https.setSSLSocketFactory(trust.factory());
+			}
+			return (HttpURLConnection) c;
+		});
 	}
 
 	Site(URI root, Shelf shelf, Executor executor, Opener opener) {
@@ -237,6 +255,23 @@ public final class Site {
 
 	public URI root() {
 		return root;
+	}
+
+	/** The same site, asked on other threads. */
+	public Site on(Executor threads) {
+		return new Site(root, shelf, threads, opener);
+	}
+
+	/** The site at root, loaded as this one is. */
+	Site at(URI root) {
+		return new Site(root, shelf, executor, opener);
+	}
+
+	/** The same site as it is stored, however old: it asks nobody. */
+	Site stored() {
+		return new Site(root, shelf, executor, url -> {
+			throw new IOException("only what is stored");
+		});
 	}
 
 	/** The address of a file of the site by its relative name, or null. */
@@ -285,8 +320,7 @@ public final class Site {
 			home = Index.home(new String(got.bytes(),
 					StandardCharsets.UTF_8), site.root);
 		} catch (Index.Unreadable e) {
-			throw new Failure(Failure.Why.UNREADABLE, 0, e.getMessage(), e,
-					e.needsNewerApp());
+			throw Failure.unreadable(e);
 		}
 		URI moved = home.moved() == null ? null : Address.root(home.moved());
 		if (mayMove && moved != null && !moved.equals(site.root)) {
@@ -435,6 +469,11 @@ public final class Site {
 			} else if (d.status != 200) {
 				throw new Failure(Failure.Why.STATUS, d.status,
 						"the site answered " + d.status, null, false);
+			} else if (stored != null && kind.grows &&
+					!Index.isFile(d.bytes, kind == Kind.SEARCH)) {
+				// What is stored is not given up for an answer that is none.
+				throw new Failure(Failure.Why.UNREADABLE,
+						"the answer is no file of a site", null);
 			}
 			try {
 				shelf.write(key, d.bytes, d.etag);
@@ -545,6 +584,10 @@ public final class Site {
 				return new Download(200, body(c, limit, abort), c.getHeaderField("ETag"));
 			} catch (Failure f) {
 				throw f;
+			} catch (SSLException e) {
+				// The network is there: the site cannot be verified.
+				throw new Failure(answered ? Failure.Why.CUT_OFF
+						: Failure.Why.UNTRUSTED, e.getMessage(), e);
 			} catch (IOException e) {
 				throw new Failure(answered ? Failure.Why.CUT_OFF
 						: Failure.Why.OFFLINE, e.getMessage(), e);

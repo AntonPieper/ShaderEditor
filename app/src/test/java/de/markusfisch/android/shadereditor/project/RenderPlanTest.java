@@ -201,7 +201,7 @@ public class RenderPlanTest {
 			Wrap wrapS,
 			Wrap wrapT) {
 		return new HostDirective.Input(MAIN, 3, uniform, TextureKind.FLAT,
-				source != null ? path(source) : null, null, null, min, mag, mipmap,
+				source != null ? path(source) : null, null, min, mag, mipmap,
 				wrapS, wrapT);
 	}
 

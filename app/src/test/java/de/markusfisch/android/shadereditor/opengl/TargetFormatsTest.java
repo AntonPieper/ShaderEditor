@@ -10,6 +10,8 @@ import android.opengl.GLES30;
 
 import org.junit.Test;
 
+import java.util.EnumSet;
+
 import de.markusfisch.android.shadereditor.project.HostDirective.Format;
 
 public class TargetFormatsTest {
@@ -41,6 +43,46 @@ public class TargetFormatsTest {
 		assertNull(drawn.refusal(Format.RGBA16F));
 		assertEquals(GLES20.GL_RGBA, drawn.internalFormat(Format.RGBA16F));
 		assertEquals(0x8D61, drawn.type(Format.RGBA16F));
+	}
+
+	@Test
+	public void rgba32fNeedsOpenGlEs3AndItsExtension() {
+		assertEquals("format=rgba32f needs OpenGL ES 3.0 and a device that " +
+						"draws into 32-bit float textures " +
+						"(EXT_color_buffer_float), which this device does " +
+						"not have; use format=rgba8",
+				TargetFormats.of(2, "GL_EXT_color_buffer_float")
+						.refusal(Format.RGBA32F));
+		assertEquals("format=rgba32f needs a device that draws into 32-bit " +
+						"float textures (EXT_color_buffer_float), which this " +
+						"device does not have; use format=rgba8",
+				TargetFormats.of(3, "").refusal(Format.RGBA32F));
+		// Where half floats are drawn, they are what to use instead.
+		assertTrue(TargetFormats.of(3, "GL_EXT_color_buffer_half_float")
+				.refusal(Format.RGBA32F).endsWith("; use format=rgba16f"));
+		var drawn = TargetFormats.of(3, "GL_EXT_color_buffer_float");
+		assertNull(drawn.refusal(Format.RGBA32F));
+		assertEquals(GLES30.GL_RGBA32F, drawn.internalFormat(Format.RGBA32F));
+		assertEquals(GLES20.GL_FLOAT, drawn.type(Format.RGBA32F));
+		assertEquals(EnumSet.allOf(Format.class), drawn.drawn());
+		assertEquals(EnumSet.of(Format.RGBA8),
+				TargetFormats.of(2, "").drawn());
+		assertEquals(EnumSet.of(Format.R8, Format.RG8, Format.RGBA8,
+						Format.R16F, Format.RG16F, Format.RGBA16F),
+				TargetFormats.of(3, "GL_EXT_color_buffer_half_float")
+						.drawn());
+	}
+
+	// OES_texture_float_linear is not asked for: no format=rgba32f is
+	// ever filtered, nor has mipmaps.
+	@Test
+	public void rgba32fIsNeverFiltered() {
+		var formats = TargetFormats.of(3, "GL_EXT_color_buffer_float " +
+				"GL_OES_texture_float_linear");
+		assertFalse(formats.filters(Format.RGBA32F));
+		assertTrue(formats.filters(Format.RGBA16F));
+		assertEquals("format=rgba32f is read with filter=nearest only",
+				formats.noMipmaps(Format.RGBA32F, 8, 4));
 	}
 
 	@Test

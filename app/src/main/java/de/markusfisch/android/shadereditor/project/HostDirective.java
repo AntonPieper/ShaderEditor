@@ -38,7 +38,26 @@ public record HostDirective(
 	public enum Filter {NEAREST, LINEAR}
 	public enum Mipmap {NONE, NEAREST, LINEAR}
 	public enum Wrap {CLAMP, REPEAT, MIRROR}
-	public enum Format {RGBA8, RGBA16F}
+	// What a target holds, GL's own names: how many numbers a pixel has
+	// and how many bits each. A one or two channel target reads as GL
+	// says, (r, 0, 0, 1) and (r, g, 0, 1).
+	public enum Format {
+		R8(1, 8), RG8(2, 8), RGBA8(4, 8),
+		R16F(1, 16), RG16F(2, 16), RGBA16F(4, 16),
+		R32F(1, 32), RG32F(2, 32), RGBA32F(4, 32);
+
+		public final int channels;
+		public final int bits;
+
+		Format(int channels, int bits) {
+			this.channels = channels;
+			this.bits = bits;
+		}
+
+		public boolean isFloat() {
+			return bits > 8;
+		}
+	}
 	// One picture, the six faces of a cube, or one the platform owns, such
 	// as a camera frame.
 	public enum TextureKind {FLAT, CUBE, EXTERNAL}
@@ -48,7 +67,8 @@ public record HostDirective(
 	 * declaration; a null source and word mean an engine sampler. word is
 	 * what the engine makes the texture of, written without quotes (a name
 	 * in quotes is a file): MICROPHONE. filter= sets min and mag, a single
-	 * wrap= value both axes.
+	 * wrap= value both axes. output is the name of the out variable of a
+	 * pass that it reads, null for the one at location 0.
 	 */
 	public record Input(
 			ProjectPath file,
@@ -62,7 +82,15 @@ public record HostDirective(
 			Filter mag,
 			Mipmap mipmap,
 			Wrap wrapS,
-			Wrap wrapT) {
+			Wrap wrapT,
+			String output) {
+		public Input(ProjectPath file, int line, String uniform,
+				TextureKind texture, ProjectPath source, Frame frame,
+				Filter min, Filter mag, Mipmap mipmap, Wrap wrapS,
+				Wrap wrapT) {
+			this(file, line, uniform, texture, source, null, frame, min,
+					mag, mipmap, wrapS, wrapT, null);
+		}
 	}
 
 	/**
@@ -98,7 +126,7 @@ public record HostDirective(
 
 	// The option keys of each command; HostCompletion offers them.
 	static final List<String> INPUT_KEYS = List.of(
-			"frame", "filter", "min", "mag", "mipmap", "wrap");
+			"frame", "filter", "min", "mag", "mipmap", "wrap", "output");
 	static final List<String> TARGET_KEYS = List.of(
 			"scale", "size", "format", "initial", "present", "fps", "steps");
 	static final List<String> CONTROL_KEYS = List.of(
@@ -116,6 +144,7 @@ public record HostDirective(
 	private static final Pattern DECIMAL = Pattern.compile(
 			"[0-9]+(\\.[0-9]*)?|\\.[0-9]+");
 	private static final Pattern WHOLE = Pattern.compile("[0-9]+");
+	private static final Pattern NAME = Pattern.compile("[A-Za-z_]\\w*");
 	private static final Pattern SIZE = Pattern.compile(
 			"([0-9]+)x([0-9]+)");
 
@@ -310,10 +339,18 @@ public record HostDirective(
 			if (frame != null && source == null && word == null) {
 				error("frame= applies only to a pass, remove it");
 			}
+			String output = options.get("output");
+			if (output != null && source == null) {
+				error("output= applies only to a pass, remove it");
+			} else if (output != null && !NAME.matcher(output).matches()) {
+				error("Invalid output=" + output + ", write the name of an " +
+						"out variable such as output=ink");
+				output = null;
+			}
 			input = new Input(at.file(), at.line(), null, null, source, word,
 					frame, min, mag, mipmap,
 					wrap != null ? wrap[0] : null,
-					wrap != null ? wrap[1] : null);
+					wrap != null ? wrap[1] : null, output);
 		}
 
 		private void target(List<String> tokens) {

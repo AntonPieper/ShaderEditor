@@ -25,8 +25,6 @@ import java.util.Map;
 
 import de.markusfisch.android.shadereditor.BuildConfig;
 import de.markusfisch.android.shadereditor.R;
-import de.markusfisch.android.shadereditor.project.LibraryHome;
-import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.ProviderDocuments;
 
 /**
@@ -56,10 +54,6 @@ public class UserFilesProvider extends DocumentsProvider {
 			Document.COLUMN_LAST_MODIFIED,
 	};
 
-	// Where the library is in this process while LibraryHome could not move
-	// it, or null.
-	private static volatile File library;
-
 	private ProviderDocuments documents;
 
 	/**
@@ -71,19 +65,8 @@ public class UserFilesProvider extends DocumentsProvider {
 		return new File(context.getFilesDir(), "user-files");
 	}
 
-	/** Return the folder of the library: the user files themselves. */
-	@NonNull
-	public static File getLibraryDir(@NonNull Context context) {
-		File at = library;
-		return at != null ? at : getUserFilesDir(context);
-	}
-
-	// Before any activity, service or request of another app.
 	@Override
 	public boolean onCreate() {
-		Context context = context();
-		library = LibraryHome.settle(getUserFilesDir(context),
-				context.getFilesDir(), Projects.sessionsDir(context));
 		return true;
 	}
 

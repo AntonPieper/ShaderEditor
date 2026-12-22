@@ -7,6 +7,7 @@
 	android:layout_width="match_parent"
 	android:layout_height="wrap_content"
 	android:background="@drawable/tile_selected"
+	android:focusable="true"
 	android:foreground="@drawable/tile_touched"
 	android:padding="4dp">
 

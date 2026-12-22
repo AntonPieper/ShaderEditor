@@ -132,6 +132,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	// The pictures each row waits for; two rows may wait for the same.
 	private final Map<RowHolder, List<Decoded>> wanted = new ConcurrentHashMap<>();
 	private boolean tiles;
+	// Whether tiles are the short ones of the row under the toolbar.
+	private boolean stepping;
 	// Whether the subjects of Explore wrap, as where nothing else stands.
 	private boolean subjectsWrap;
 	// What the order chosen is called, or null where none is chosen.
@@ -191,6 +193,11 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				}
 			}
 		}
+	}
+
+	/** Takes whether tiles are the short ones of the row under the bar. */
+	public void setStepping(boolean stepping) {
+		this.stepping = stepping;
 	}
 
 	/**
@@ -379,9 +386,14 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	}
 
 	private Item item(int position) {
-		return items.get(notice != null && position > noticeAt
+		return items.get(index(position));
+	}
+
+	// The index in items of what the adapter shows at position.
+	private int index(int position) {
+		return notice != null && position > noticeAt
 				? position - 1
-				: position);
+				: position;
 	}
 
 	// The files whose pictures a folder shows.
@@ -415,6 +427,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	private final class ExploreHolder extends RecyclerView.ViewHolder {
 		private final ExploreLine line;
 		private final TextView name;
+		private final TextView news;
 		private final View pictures;
 		private final ImageView[] shown;
 		private final View scroll;
@@ -428,6 +441,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			super(view);
 			line = view.findViewById(R.id.explore_line);
 			name = view.findViewById(R.id.explore_name);
+			news = view.findViewById(R.id.explore_new);
 			pictures = view.findViewById(R.id.explore_pictures);
 			shown = new ImageView[]{
 					view.findViewById(R.id.explore_picture_0),
@@ -458,14 +472,17 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			line.setOnClickListener(v -> enter(root));
 			// As every row says what it is first.
 			line.setContentDescription(itemView.getContext().getString(
-					R.string.nav_kind_folder) + ", " + row.name());
+					R.string.nav_kind_folder) + ", " + row.name() +
+					(row.detail() != null ? ", " + row.detail() : ""));
+			news.setText(row.detail());
+			news.setVisibility(row.detail() != null
+					? View.VISIBLE
+					: View.GONE);
 			List<Row> pictures = row.picture().inside().shown();
 			line.setPictures(Math.min(pictures.size(), shown.length));
 			for (int i = 0; i < shown.length; ++i) {
-				boolean has = i < pictures.size();
-				if (has) {
-					shown[i].setImageResource(
-							pictures.get(i).picture().resource());
+				if (i < pictures.size()) {
+					show(shown[i], pictures.get(i), item);
 				}
 			}
 			boolean words = !large || subjectsWrap;
@@ -487,6 +504,26 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 						? root.enter(subject)
 						: null));
 				group.addView(word);
+			}
+		}
+
+		// One that does not come with the app stands once it is loaded.
+		private void show(@NonNull ImageView view, @NonNull Row row,
+				@NonNull Item item) {
+			Bitmap loaded = row.picture().own() && images != null
+					? images.image(row)
+					: null;
+			if (loaded != null) {
+				view.setImageBitmap(loaded);
+				return;
+			}
+			view.setImageResource(row.picture().resource());
+			if (row.picture().own() && images != null) {
+				images.want(row, () -> {
+					if (bound == item) {
+						show(view, row, item);
+					}
+				});
 			}
 		}
 
@@ -792,6 +829,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		private void bindTile(@NonNull TilePlace place, @NonNull Item item,
 				@NonNull Row row) {
 			place.setFolder(row.kind() == Row.Kind.FOLDER);
+			place.setWide(stepping);
 			bindPicture(item, row.picture());
 			name.setName(marked(row.name(), 0));
 			name.setTextColor(color(item, R.color.navigation_row_text));
@@ -805,6 +843,14 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					: TextUtils.TruncateAt.END);
 			detail.setText(marked(line, row.placeAt()));
 			detail.setVisibility(line == null ? View.GONE : View.VISIBLE);
+			if (stepping) {
+				// Two lines of text under the picture in every tile, so
+				// that the row is as high for all of them: a name of two
+				// lines, or a name of one and the line under it.
+				name.setTwoLines(line == null);
+				name.setLines(line == null ? 2 : 1);
+				detail.setMinHeight(name.getLineHeight());
+			}
 			marks.setVisibility(item.marks().isEmpty()
 					? View.GONE
 					: View.VISIBLE);
@@ -981,7 +1027,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 						place == null));
 				return;
 			}
-			if (picture.frame()) {
+			if (picture.frame() && bitmap == null) {
 				// The empty place of a shader's picture: nothing in it.
 				this.picture.setBackgroundResource(
 						R.drawable.picture_empty_frame);
@@ -1050,23 +1096,24 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				@NonNull Row.Picture picture, @NonNull List<Decoded> missing) {
 			List<Bitmap> held = new ArrayList<>();
 			for (Row file : NavigationAdapter.held(picture)) {
-				Bitmap bitmap = null;
-				if (file.picture().png() != null) {
+				Bitmap bitmap = file.picture().own() && images != null
+						? images.image(file)
+						: null;
+				if (bitmap == null && file.picture().own() &&
+						images != null) {
+					images.want(file, () -> {
+						if (this.item == item) {
+							bind(item);
+						}
+					});
+				}
+				if (bitmap == null && file.picture().png() != null) {
 					Decoded decoded = new Decoded(file.picture().png(),
 							place != null && picture.inside().one() &&
 									held.isEmpty());
 					bitmap = bitmaps.get(decoded);
 					if (bitmap == null) {
 						missing.add(decoded);
-					}
-				} else if (images != null) {
-					bitmap = images.image(file);
-					if (bitmap == null) {
-						images.want(file, () -> {
-							if (this.item == item) {
-								bind(item);
-							}
-						});
 					}
 				}
 				held.add(bitmap);
@@ -1120,7 +1167,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		// what it holds or its day, where it lies, how it is, and its
 		// marks (unsaved, changed outside, wallpaper, read only,
 		// running). detail is what stands under the name; the place is
-		// part of it.
+		// part of it. A tile of the row behind the name says where it
+		// stands in it before its marks.
 		private void speak(@NonNull Item item, @NonNull Row row,
 				@Nullable CharSequence detail) {
 			List<CharSequence> said = new ArrayList<>();
@@ -1139,6 +1187,11 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			String state = state(row.picture().spoken());
 			if (state != null) {
 				said.add(state);
+			}
+			if (stepping) {
+				said.add(itemView.getContext().getString(
+						R.string.step_position,
+						index(getBindingAdapterPosition()) + 1, items.size()));
 			}
 			for (Row.Mark mark : Row.Mark.values()) {
 				if (item.marks().contains(mark)) {

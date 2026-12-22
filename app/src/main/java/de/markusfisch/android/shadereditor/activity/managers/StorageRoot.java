@@ -34,6 +34,8 @@ final class StorageRoot {
 	private List<ProjectSessions.Recent> places = List.of();
 	// The picture of what runs in each place, by its session.
 	private Map<String, byte[]> pictures = Map.of();
+	@Nullable
+	private OtherShaders others;
 	// The session of the examples, which Explore leads into, or null while
 	// it is not known.
 	@Nullable
@@ -73,6 +75,11 @@ final class StorageRoot {
 	/** Takes the picture of what runs in each place, by its session. */
 	void setPictures(@NonNull Map<String, byte[]> pictures) {
 		this.pictures = pictures;
+	}
+
+	/** Takes the shaders of other people, which Explore says are new. */
+	void setOthers(@Nullable OtherShaders others) {
+		this.others = others;
 	}
 
 	/** Takes the session of the examples, which Explore leads into. */
@@ -122,9 +129,10 @@ final class StorageRoot {
 	 */
 	@NonNull
 	List<Row> mounts() {
-		return List.of(Explore.block(context.getString(R.string.nav_explore),
+		Row block = Explore.block(context.getString(R.string.nav_explore),
 				examples != null ? Level.root(examples) : null,
-				resources()));
+				resources());
+		return List.of(others != null ? others.block(block) : block);
 	}
 
 	/**

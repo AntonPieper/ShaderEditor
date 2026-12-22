@@ -99,15 +99,19 @@ public class PassFactsTest {
 	// 8-bit picture in OpenGL ES 2.
 	@Test
 	public void aFloatPassIsSampledInEs3Only() {
-		var engine = life(HostDirective.Format.RGBA16F, 3);
-		engine.draw(0);
-		var life = facts(engine, new PassInspector(engine.device), 0).get(1);
-		assertEquals(HostDirective.Format.RGBA16F, life.format());
-		assertEquals(PassInspector.FLOAT_SAMPLE, life.sample());
-		var es2 = facts(engine, new PassInspector(engine.device), 0, false)
-				.get(1);
-		assertEquals(PassInspector.PICTURE, es2.sample());
-		assertNull(es2.low());
+		for (var format : new HostDirective.Format[]{
+				HostDirective.Format.RGBA16F, HostDirective.Format.RGBA32F}) {
+			var engine = life(format, 3);
+			engine.draw(0);
+			var life = facts(engine, new PassInspector(engine.device), 0)
+					.get(1);
+			assertEquals(format, life.format());
+			assertEquals(PassInspector.FLOAT_SAMPLE, life.sample());
+			var es2 = facts(engine, new PassInspector(engine.device), 0,
+					false).get(1);
+			assertEquals(PassInspector.PICTURE, es2.sample());
+			assertNull(es2.low());
+		}
 	}
 
 	// F4: facts are of the target, never of its fitted view: fitting a
@@ -159,7 +163,7 @@ public class PassFactsTest {
 		var before = output.sampling();
 		assertNotNull(before);
 		assertTrue(before != de.markusfisch.android.shadereditor.project.RenderPlan.Sampling.PASS);
-		inspector.pictures(null);
+		inspector.pictures(null, 0);
 		assertEquals(before, output.sampling());
 	}
 
@@ -171,10 +175,10 @@ public class PassFactsTest {
 		var inspector = new PassInspector(engine.device);
 		engine.draw(0);
 		engine.runtime.lastFrames(inspector.sources());
-		var first = new java.util.ArrayList<>(inspector.pictures(null));
+		var first = new java.util.ArrayList<>(inspector.pictures(null, 0));
 		engine.draw(1);
 		engine.runtime.lastFrames(inspector.sources());
-		var second = inspector.pictures(null);
+		var second = inspector.pictures(null, 0);
 		for (int i = 0; i < first.size(); ++i) {
 			assertSame(first.get(i).argb(), second.get(i).argb());
 			assertSame(first.get(i), second.get(i));
@@ -189,10 +193,10 @@ public class PassFactsTest {
 		}
 		var row = new RunningPasses.Row(path("a.frag"),
 				RunningPasses.Kind.PASS, false, true, List.of(), List.of(),
-				false, null, List.of(),
+				null, List.of(),
 				new RunningPasses.SizeLine(path("a.frag"), 1, false, 1, 0, 0), 0, 1);
 		return PassInspector.floatFacts(row, new PassInspector.Source(
-				path("a.frag"), new GlTexture2D(1), 8, 8,
+				path("a.frag"), 0, new GlTexture2D(1), 8, 8,
 				HostDirective.Format.RGBA16F), bits, 0);
 	}
 
@@ -214,8 +218,9 @@ public class PassFactsTest {
 			@NonNull PassInspector inspector, @androidx.annotation.Nullable Fit fit,
 			long now, boolean es3) {
 		engine.runtime.lastFrames(inspector.sources());
-		inspector.pictures(fit);
-		var facts = inspector.facts(engine.runtime.running(), now, es3);
+		inspector.pictures(fit, 0);
+		var facts = inspector.facts(engine.runtime.running(), now, es3,
+				null, 0);
 		assertNotNull(facts);
 		return facts;
 	}
