@@ -396,7 +396,7 @@ public final class InsertTexture {
 		return candidate;
 	}
 
-	// A word in a comment or a quote, such as the path of a directive,
+	// A word in a comment or the quoted path of a directive
 	// is no use of a name.
 	private static boolean used(String text, String name) {
 		if (RESERVED.contains(name) ||
@@ -410,8 +410,7 @@ public final class InsertTexture {
 			state = raw.read(line, state);
 			for (int t = 0; t < raw.size(); ++t) {
 				int kind = raw.kind(t);
-				if (kind != RawLine.COMMENT && kind != RawLine.QUOTE &&
-						kind != RawLine.PATH &&
+				if (kind != RawLine.COMMENT && kind != RawLine.PATH &&
 						raw.end(t) - raw.start(t) == name.length() &&
 						line.startsWith(name, raw.start(t))) {
 					return true;

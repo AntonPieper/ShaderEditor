@@ -211,9 +211,7 @@ public final class LibraryScreen implements ShaderScreen {
 		this.activity = activity;
 		this.editorFragment = editorFragment;
 		this.uiManager = uiManager;
-		// A uniform goes where a file's rule puts it.
 		uiManager.setTitleIsFileName(true);
-		editorFragment.setAddsByFileRule(true);
 		// Resized for the keyboard whatever has the focus, also the tuning
 		// bar's value with the code set aside, so that the views keep clear of
 		// it themselves (SystemBarMetrics).
@@ -1287,11 +1285,9 @@ public final class LibraryScreen implements ShaderScreen {
 		}
 		if (ShaderEditorApp.preferences.doesRunOnChange() &&
 				open instanceof ProjectFile) {
-			editorFragment.runningEdit();
 			files.runEdit();
 		} else if (ShaderEditorApp.preferences.doesRunOnChange() &&
 				open.hasText()) {
-			editorFragment.runningEdit();
 			shaderViewManager.setShader(text.toString(), open.getQuality());
 		} else if (open instanceof ProjectFile &&
 				!ShaderEditorApp.preferences.doesRunInBackground() &&

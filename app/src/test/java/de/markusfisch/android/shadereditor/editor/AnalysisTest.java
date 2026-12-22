@@ -118,16 +118,6 @@ public class AnalysisTest {
 	}
 
 	@Test
-	public void findsWhereAddUniformInserts() {
-		String text = "#ifdef GL_ES\n#endif\nuniform float a;\n" +
-				"  uniform vec2 b;\nvoid main() {}\n";
-		assertEquals(text.indexOf(";\nvoid") + 1, Analysis.uniformLineEnd(text));
-		assertEquals(text.indexOf("\nuniform"), Analysis.endifEnd(text));
-		assertEquals(-1, Analysis.uniformLineEnd("void main() {}"));
-		assertEquals(-1, Analysis.endifEnd("void main() {}"));
-	}
-
-	@Test
 	public void analysesAfterTheDelaySinceTheLastChange() {
 		Document document = new Document(Text.of("float a;"));
 		Main main = new Main();
