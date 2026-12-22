@@ -347,7 +347,6 @@ public class UIManager implements PassesSheet.Line,
 		extraKeysManager.updateVisibility();
 		editorFragment.setShowLineNumbers(
 				ShaderEditorApp.preferences.showLineNumbers());
-		editorFragment.updateHighlighting();
 		limitPicture(false);
 		activity.invalidateOptionsMenu();
 	}
