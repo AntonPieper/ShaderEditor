@@ -991,6 +991,7 @@
 	<string name="about_back">Повернути можна в налаштуваннях</string>
 	<string name="about_hidden">%s сховано</string>
 	<string name="about_not_hidden">%s зараз не можна сховати</string>
+	<string name="copy_busy">Копія ще зберігається</string>
 	<string name="about_no_browser">На пристрої немає застосунку для вебсторінок</string>
 	<string name="pref_hidden">Сховане в «Огляді»</string>
 	<string name="pref_hidden_none">Нічого не сховано.</string>

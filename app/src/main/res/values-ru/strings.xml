@@ -986,6 +986,7 @@
 	<string name="about_back">Вернуть можно в настройках</string>
 	<string name="about_hidden">%s скрыт</string>
 	<string name="about_not_hidden">%s сейчас нельзя скрыть</string>
+	<string name="copy_busy">Копия ещё сохраняется</string>
 	<string name="about_no_browser">На устройстве нет приложения для веб-страниц</string>
 	<string name="pref_hidden">Скрытое в «Обзоре»</string>
 	<string name="pref_hidden_none">Ничего не скрыто.</string>

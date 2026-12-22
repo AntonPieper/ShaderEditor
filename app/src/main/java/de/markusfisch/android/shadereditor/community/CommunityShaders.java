@@ -103,14 +103,34 @@ public final class CommunityShaders {
 	}
 
 	/**
-	 * A shader that was fetched, as one answer of its own, with no session.
+	 * A shader that was fetched, as one answer of its own, with no session:
+	 * its copy is named as its folder in the app is.
 	 */
-	public static Projects.Whole whole(Site.Fetched fetched)
+	public static Projects.Whole whole(Site.Fetched fetched, String site)
 			throws Site.Failure {
 		Index.Shader shader = fetched.shader();
 		ZipProjectFiles files = files(fetched);
 		return new Projects.Whole(null, files, entry(files, shader),
-				shader.name());
+				shader.folder().isEmpty() ? shader.name() : shader.folder(),
+				about(shader.name(), shader.id(), shader.licence(), site));
+	}
+
+	/**
+	 * What a copy says of a shader called name the site knows by id: who
+	 * made it, licence where the list says one ("" where it is not known)
+	 * and where it is from, in the words of its entry only.
+	 */
+	public static String about(String name, String id, String licence,
+			String site) {
+		StringBuilder text = new StringBuilder(name).append("\nby ")
+				.append(id, 0, Math.max(0, id.indexOf('/'))).append('\n');
+		if (!licence.isEmpty()) {
+			text.append("Licence: ").append(licence.equals("other")
+					? "none the list knows by name"
+					: licence).append(", as the list says\n");
+		}
+		return text.append("From ").append(site).append(" as ").append(id)
+				.append('\n').toString();
 	}
 
 	/** The checksum of the ZIP a session of it is over. */

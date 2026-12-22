@@ -886,6 +886,7 @@
 	<string name="about_back">可在设置中恢复</string>
 	<string name="about_hidden">已隐藏 %s</string>
 	<string name="about_not_hidden">现在无法隐藏 %s</string>
+	<string name="copy_busy">仍在保存副本</string>
 	<string name="about_no_browser">此设备上没有可以打开网页的应用</string>
 	<string name="pref_hidden">在“探索”中隐藏的内容</string>
 	<string name="pref_hidden_none">没有隐藏任何内容。</string>

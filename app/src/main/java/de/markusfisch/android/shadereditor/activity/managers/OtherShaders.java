@@ -368,7 +368,8 @@ final class OtherShaders implements FolderSource.Decoration,
 				Site.Failure why = failure;
 				if (why == null && !files) {
 					try {
-						whole = CommunityShaders.whole(got);
+						whole = CommunityShaders.whole(got,
+								site.root().toString());
 					} catch (Site.Failure problem) {
 						why = problem;
 					}
@@ -387,7 +388,7 @@ final class OtherShaders implements FolderSource.Decoration,
 						projects.communityFiles(got, (shown, problem) ->
 								done.taken(problem != null ? null
 										: new Projects.Whole(shown.id(), null,
-												shown.path(), name),
+												shown.path(), name, null),
 										problem != null ? activity.getString(
 												why(problem), name) : null));
 					} else {
@@ -401,6 +402,30 @@ final class OtherShaders implements FolderSource.Decoration,
 				site.shader(id, fetched);
 			}
 		});
+	}
+
+	/**
+	 * What a copy of the open shader the site knows by id says of it:
+	 * the licence only where the list's entry is of the version open, the
+	 * ZIP with checksum version; name where the list has no entry.
+	 */
+	@NonNull
+	Credit credit(@NonNull String id, @NonNull String version,
+			@Nullable String name) {
+		Index.Shader shader = catalog.find(id);
+		String called = shader != null ? shader.name()
+				: name != null ? name : nameOf(id);
+		String folder = shader != null && !shader.folder().isEmpty()
+				? shader.folder()
+				: called;
+		return new Credit(CommunityShaders.about(called, shader != null
+				? shader.id()
+				: id, shader != null && version.equals(shader.zip().sha256())
+				? shader.licence()
+				: "", catalog.site().root().toString()), folder);
+	}
+
+	record Credit(@NonNull String about, @NonNull String name) {
 	}
 
 	/** See {@link Catalog#isHidden(String)}. */
