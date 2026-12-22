@@ -6,6 +6,7 @@ import androidx.annotation.Nullable;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -38,7 +39,7 @@ public final class Adjusting {
 
 		void setSpeed(float speed);
 
-		/** Keep values beside shader, as all that is chosen for it. */
+		/** Keep beside shader what values has for controls, the changed. */
 		void keep(@NonNull Shader shader, @NonNull List<Control> controls,
 				@NonNull Map<Control.Key, double[]> values);
 	}
@@ -54,8 +55,8 @@ public final class Adjusting {
 	// What was changed here: a build of the text may have been made before
 	// it was kept.
 	private final Set<Control.Key> changed = new HashSet<>();
-	// Something moved and is not yet kept; something moved needs a build.
-	private boolean moved;
+	// What moved and is not yet kept; something moved needs a build.
+	private final Set<Control> moved = new LinkedHashSet<>();
 	private boolean unbuilt;
 	// What Reset all took away, until another change.
 	@Nullable
@@ -85,35 +86,47 @@ public final class Adjusting {
 
 	/**
 	 * A build of the text of shader runs now, with controls and with
-	 * values as the store hands them: return the panel of it, open where
-	 * this is open for the same shader, and then with what was changed
-	 * here, but where the text says otherwise since. Unless it is this one,
-	 * this one is over, and builds and keeps nothing.
+	 * values as the store handed them: return the panel of it, open where
+	 * this is open for the same shader. The store may have been read before
+	 * what was changed here was kept, so that is taken over, but where the
+	 * text says otherwise since. Unless it is this one, this one is over,
+	 * and builds and keeps nothing.
 	 */
 	@NonNull
 	public Adjusting runs(@Nullable Shader shader,
 			@NonNull List<Control> controls,
 			@NonNull Map<Control.Key, double[]> values) {
-		boolean goesOn = open && !controls.isEmpty() &&
-				this.shader.equals(shader);
+		boolean same = shader != null && shader.equals(this.shader);
+		boolean goesOn = open && same && !controls.isEmpty();
 		Adjusting next = goesOn && controls.equals(this.controls)
 				? this
 				: new Adjusting(host, shader, controls, values);
 		open = false;
-		if (goesOn) {
-			for (Control now : next.controls) {
-				for (Control was : this.controls) {
-					double[] value = was.key().equals(now.key()) &&
-							changed.contains(was.key())
-							? now.from(was, value(was))
-							: null;
-					if (value != null) {
-						next.put(now, now.safe(value));
-					}
+		if (!same) {
+			return next;
+		}
+		// Of the text it was moved in, which is all that is known of a
+		// control whose line is half typed now.
+		keepMoved();
+		boolean early = false;
+		for (Control now : next.controls) {
+			for (Control was : this.controls) {
+				double[] value = was.key().equals(now.key()) &&
+						changed.contains(was.key())
+						? now.from(was, value(was))
+						: null;
+				if (value != null && !Arrays.equals(now.safe(value),
+						now.safe(values.get(now.key())))) {
+					next.show(now, now.safe(value));
+					early = true;
 				}
 			}
-			next.keepMoved();
+		}
+		if (goesOn) {
+			next.changedWhileOpen = changedWhileOpen;
 			next.open();
+		} else if (early) {
+			host.build(Map.copyOf(next.values), false);
 		}
 		return next;
 	}
@@ -247,6 +260,17 @@ public final class Adjusting {
 	}
 
 	private void put(Control control, double[] value) {
+		show(control, value);
+		moved.add(control);
+		changedWhileOpen = true;
+		if (control.kind() != Control.Kind.SPEED &&
+				!host.set(control.key(), value)) {
+			unbuilt = true;
+		}
+	}
+
+	// The value it has from now on; the clock takes a speed at once.
+	private void show(Control control, double[] value) {
 		Control.Key key = control.key();
 		if (Arrays.equals(value, control.safe(null))) {
 			values.remove(key);
@@ -254,19 +278,15 @@ public final class Adjusting {
 			values.put(key, value);
 		}
 		changed.add(key);
-		moved = true;
-		changedWhileOpen = true;
 		if (control.kind() == Control.Kind.SPEED) {
 			host.setSpeed((float) value[0]);
-		} else if (!host.set(key, value)) {
-			unbuilt = true;
 		}
 	}
 
 	private void keepMoved() {
-		if (moved) {
-			moved = false;
-			host.keep(shader, controls, Map.copyOf(values));
+		if (!moved.isEmpty()) {
+			host.keep(shader, List.copyOf(moved), Map.copyOf(values));
+			moved.clear();
 		}
 	}
 }
