@@ -3,7 +3,6 @@ package de.markusfisch.android.shadereditor.fragment;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.util.TypedValue;
-import android.view.View;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -58,7 +57,62 @@ import de.markusfisch.android.shadereditor.widget.ShaderToySource;
  * The editor built on CodeView: one document, its colours and its line
  * marks, made again for every new text.
  */
-final class CodeViewSourceEditor implements SourceEditor {
+final class CodeViewSourceEditor {
+	/** What hears the editor. */
+	interface Listener {
+		/** Called after every edit and after a new text. */
+		void onTextModified();
+
+		/**
+		 * Called with the text the update delay after the last edit,
+		 * and at once after a new text.
+		 */
+		void onEditPaused(@NonNull CharSequence text);
+
+		/**
+		 * Called with the words to offer at the caret and how many
+		 * characters of the word before the caret each repeats.
+		 */
+		void onCompletions(@NonNull List<String> words, int position);
+
+		/**
+		 * Called once when the text has become a shader from ShaderToy
+		 * as JSON, in a file whose text is converted from ShaderToy's
+		 * form: no file can hold its passes, so it is not converted
+		 * in place.
+		 */
+		void onShaderToyShader(@NonNull String json);
+
+		/**
+		 * Called with the call the caret is an argument of while the
+		 * strip shows its keys, and with null when there is none.
+		 */
+		void onSignature(
+				@Nullable SignatureView.Signature signature);
+
+		/**
+		 * Called with the name the caret rests in, moved there, not
+		 * typed, as the strip shows it; with null when there is none.
+		 */
+		void onName(@Nullable NameView.Name name);
+
+		/**
+		 * Called to show file, a path of the project of the document
+		 * shown, at line, from 1: where a name is declared.
+		 */
+		void onOpenFile(@NonNull String file, int line);
+
+		/**
+		 * Called when the caret was moved, not typed, onto a number of
+		 * the code that can be tuned, with its text, and with null when
+		 * it moves off it.
+		 */
+		void onTunable(@Nullable String number);
+
+		/** Return whether what is shown can be tuned. */
+		boolean canTune();
+	}
+
 	private static final String SELECTION = "code_view_selection";
 	private static final Pattern TRAILING_WHITE_SPACE = Pattern.compile(
 			"[\\t ]+$", Pattern.MULTILINE);
@@ -336,35 +390,37 @@ final class CodeViewSourceEditor implements SourceEditor {
 		show(new Document(Text.EMPTY), GLSL);
 	}
 
+	/** Return the view that shows the text and takes the keyboard. */
 	@NonNull
-	@Override
-	public View getView() {
+	public CodeView getView() {
 		return view;
 	}
 
-	@Override
+	/** Return the height of one line of the text, in pixels. */
 	public int getLineHeight() {
 		return view.getLineHeight();
 	}
 
-	@Override
 	public void setListener(@NonNull Listener listener) {
 		this.listener = listener;
 	}
 
+	/** Return the text as it is. */
 	@NonNull
-	@Override
 	public String getText() {
 		return document.text().toString();
 	}
 
+	/**
+	 * Return the text without white space at the ends of its lines:
+	 * what is saved, run and shared.
+	 */
 	@NonNull
-	@Override
 	public String getCleanText() {
 		return TRAILING_WHITE_SPACE.matcher(getText()).replaceAll("");
 	}
 
-	@Override
+	/** Show text in place of the old one, without history and errors. */
 	public void setText(@NonNull String text) {
 		scope = Knowledge.Scope.NONE;
 		show(new Document(Text.of(text)), GLSL);
@@ -376,7 +432,21 @@ final class CodeViewSourceEditor implements SourceEditor {
 		}
 	}
 
-	@Override
+	/**
+	 * Show document itself, with its selection and undo history, in
+	 * place of the text shown, without telling the listener: showing it
+	 * is no edit. Edits go into document from then on. syntax is how
+	 * the language of its file is coloured, completed and indented.
+	 *
+	 * @param scope     what the file sees of other files: the names
+	 *                  they declare complete here
+	 * @param state     what getDocumentState returned when it was shown
+	 *                  before, or null
+	 * @param shaderToy whether text the user puts in that defines
+	 *                  mainImage and no main is converted from
+	 *                  ShaderToy's form, as the text of a shader of the
+	 *                  database is
+	 */
 	public void showDocument(@NonNull Document document,
 			@NonNull Syntax syntax, @NonNull Knowledge.Scope scope,
 			@Nullable Object state, boolean shaderToy) {
@@ -398,7 +468,6 @@ final class CodeViewSourceEditor implements SourceEditor {
 
 	// What is in the document now is as it was written; only what is
 	// put in from here on is converted.
-	@Override
 	public void setShaderToy(boolean shaderToy) {
 		if (shaderToy != convert) {
 			converting = shaderToy ? getText() : null;
@@ -406,8 +475,11 @@ final class CodeViewSourceEditor implements SourceEditor {
 		}
 	}
 
+	/**
+	 * Return what the view keeps of the document shown besides the
+	 * document itself, such as where it scrolled to, or null.
+	 */
 	@Nullable
-	@Override
 	public Object getDocumentState() {
 		return new int[]{view.getScrollX(), view.getScrollY()};
 	}
@@ -418,21 +490,34 @@ final class CodeViewSourceEditor implements SourceEditor {
 			@Nullable Object uses) {
 	}
 
+	/**
+	 * Return what is kept in memory over a configuration change besides
+	 * the text, such as the undo history, or null.
+	 */
 	@Nullable
-	@Override
 	public Object getRetainedState() {
 		return new Retained(document.history(),
 				uses != null ? uses.kept() : null);
 	}
 
-	@Override
+	/**
+	 * Put what is restored after the process ended besides the text into
+	 * state; never the text, which can be too large for it.
+	 */
 	public void saveInstanceState(@NonNull Bundle state) {
 		Document.Selection selection = document.selection();
 		state.putIntArray(SELECTION, new int[]{selection.anchor(),
 				selection.head()});
 	}
 
-	@Override
+	/**
+	 * Show the text the editor showed before its view was made again,
+	 * keeping the undo history.
+	 *
+	 * @param retained what getRetainedState returned then, if still in
+	 *                 memory
+	 * @param state    the saved instance state, if any
+	 */
 	public void restoreText(@NonNull String text, @Nullable Object retained,
 			@Nullable Bundle state) {
 		Document restored = new Document(Text.of(text));
@@ -454,14 +539,17 @@ final class CodeViewSourceEditor implements SourceEditor {
 		view.bringCaretIntoView();
 	}
 
-	@Override
-	public void insert(@NonNull CharSequence text) {
+	/** Replace the selection by text. */
+	private void insert(@NonNull CharSequence text) {
 		Document.Selection selection = document.selection();
 		document.replace(selection.start(), selection.end(), Text.of(text));
 		view.bringCaretIntoView();
 	}
 
-	@Override
+	/**
+	 * Put in a word offered last, of which typed characters are typed
+	 * already before the caret.
+	 */
 	public void complete(@NonNull String word, int typed) {
 		HostCompletion.Offer offer = hostOffer;
 		HostCompletion.Choice choice = offer != null &&
@@ -482,7 +570,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 			} else if (new EditCommands(document).complete(word, typed)) {
 				view.bringCaretIntoView();
 			} else {
-				SourceEditor.super.complete(word, typed);
+				insert(word.substring(Math.min(typed, word.length())));
 			}
 			return;
 		}
@@ -497,7 +585,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 		view.bringCaretIntoView();
 	}
 
-	@Override
+	/** Complete the lines that name files from links, or not when null. */
 	public void setFileLinks(@Nullable FileLinks links) {
 		if (this.links != null) {
 			this.links.point(null, 0);
@@ -515,18 +603,21 @@ final class CodeViewSourceEditor implements SourceEditor {
 		view.fixesChanged();
 	}
 
-	@Override
+	/** Do what the Tab key does, for a Tab key on the screen. */
 	public void tab() {
 		view.tab();
 	}
 
-	@Override
+	/** Add a uniform statement, in place of one of the same uniform. */
 	public void addUniform(@NonNull String statement) {
 		AddUniform.apply(document, statement);
 		view.bringCaretIntoView();
 	}
 
-	@Override
+	/**
+	 * Attach the input statement adds to sampler, which the text declares:
+	 * returns its line, from 1, or 0 where that cannot be.
+	 */
 	public int attachInput(@NonNull String statement,
 			@NonNull String sampler) {
 		AttachInput.Edit edit = AttachInput.edit(document.text().toString(),
@@ -562,12 +653,12 @@ final class CodeViewSourceEditor implements SourceEditor {
 				WordDocs.joinAnd(numbers, and)));
 	}
 
-	@Override
+	/** Return whether lookUp explains word. */
 	public boolean hasDocs(@NonNull String word) {
 		return styles.syntax() == GLSL && docs.has(word);
 	}
 
-	@Override
+	/** Explain word, if it can. */
 	public void lookUp(@NonNull String word) {
 		if (hasDocs(word)) {
 			docs.lookUp(word);
@@ -575,12 +666,14 @@ final class CodeViewSourceEditor implements SourceEditor {
 	}
 
 	// Go to comes with Definition: in project mode, in GLSL.
-	@Override
 	public boolean canGoTo() {
 		return projectMode && styles.syntax() == GLSL;
 	}
 
-	@Override
+	/**
+	 * List the declarations of the file and of the files it includes,
+	 * and go to the one chosen, or to a line.
+	 */
 	public void goTo() {
 		if (!canGoTo()) {
 			return;
@@ -619,12 +712,15 @@ final class CodeViewSourceEditor implements SourceEditor {
 		}
 	}
 
-	@Override
+	/** Put the caret at the start of line, from 1, unless it is in it. */
 	public void navigateToLine(int line) {
 		navigateTo(line, -1);
 	}
 
-	@Override
+	/**
+	 * Put the caret at column, from 0, of line, from 1, as above for -1,
+	 * at the start of the wave of its error for EditorFragment.AT_ERROR.
+	 */
 	public void navigateTo(int line, int column) {
 		// The message chosen, which can stand below its wave.
 		int chosen = column == EditorFragment.AT_ERROR ? line - 1 : -1;
@@ -654,17 +750,16 @@ final class CodeViewSourceEditor implements SourceEditor {
 	}
 
 	@NonNull
-	@Override
 	public List<ProjectDiagnostic> getErrors() {
 		return errors;
 	}
 
-	@Override
+	/** Remember errors; markErrors marks their lines. */
 	public void setErrors(@NonNull List<ProjectDiagnostic> errors) {
 		this.errors = errors;
 	}
 
-	@Override
+	/** Mark the lines of the errors last set, and no others. */
 	public void markErrors() {
 		marks.set(document.revision(), errors);
 		// The first error, if the compiler of the build reported it, and
@@ -697,7 +792,12 @@ final class CodeViewSourceEditor implements SourceEditor {
 				.regionMatches(0, at.code(), 0, at.end()) ? at : null;
 	}
 
-	@Override
+	/**
+	 * Take the lines of the file shown that the last build does not
+	 * compile on OpenGL ES glesVersion, as of text, the text it read;
+	 * null for off forgets them. located places the errors of the build
+	 * in text.
+	 */
 	public void setBuilt(@Nullable List<Integer> off, @Nullable Text text,
 			int glesVersion, @Nullable BuiltTrees.Located located) {
 		this.located = located;
@@ -710,7 +810,11 @@ final class CodeViewSourceEditor implements SourceEditor {
 		view.invalidate();
 	}
 
-	@Override
+	/**
+	 * The last build no longer holds for the other files it read:
+	 * forget where it placed errors; the lines it did not compile stay
+	 * until the project tells them for the files as they are now.
+	 */
 	public void forgetBuilt() {
 		located = null;
 		builtText = null;
@@ -735,8 +839,8 @@ final class CodeViewSourceEditor implements SourceEditor {
 		}
 	}
 
+	/** Return the fixes the row of the line of error, of those last set, offers. */
 	@NonNull
-	@Override
 	public List<CodeView.Fix> fixes(@NonNull ProjectDiagnostic error) {
 		// The marks keep no message of a warning.
 		if (error.severity() == ProjectDiagnostic.Severity.WARNING) {
@@ -746,7 +850,10 @@ final class CodeViewSourceEditor implements SourceEditor {
 		return line >= 0 ? view.fixesOf(line) : List.of();
 	}
 
-	@Override
+	/**
+	 * Apply fix index of fixes(error). Returns whether it only mended the
+	 * text of a warning, so that the list of errors stays for the others.
+	 */
 	public boolean applyFix(@NonNull ProjectDiagnostic error, int index) {
 		if (error.severity() == ProjectDiagnostic.Severity.WARNING) {
 			return fixes.applyToWarning(error.message());
@@ -758,49 +865,32 @@ final class CodeViewSourceEditor implements SourceEditor {
 		return false;
 	}
 
-	@Override
-	public boolean keepsErrorsUntilResult() {
-		return true;
-	}
-
-	@Override
-	public boolean showsErrorMessages() {
-		return view.isShown();
-	}
-
-	@Override
-	public void updateHighlighting() {
-		// The colours are always current.
-	}
-
-	@Override
 	public boolean canUndo() {
 		return document.canUndo();
 	}
 
-	@Override
 	public void undo() {
 		view.tell(R.string.a11y_undone, document::undo);
 		view.bringCaretIntoView();
 	}
 
-	@Override
 	public boolean canRedo() {
 		return document.canRedo();
 	}
 
-	@Override
 	public void redo() {
 		view.tell(R.string.a11y_redone, document::redo);
 		view.bringCaretIntoView();
 	}
 
-	@Override
 	public void setShowLineNumbers(boolean show) {
 		view.setShowLineNumbers(show);
 	}
 
-	@Override
+	/**
+	 * Apply the settings of the editor's appearance and behaviour, after
+	 * they may have changed.
+	 */
 	public void applySettings(@NonNull Preferences preferences) {
 		updateDelay = preferences.getUpdateDelay();
 		view.setTextSize(TypedValue.COMPLEX_UNIT_SP, preferences.getTextSize());
@@ -819,11 +909,7 @@ final class CodeViewSourceEditor implements SourceEditor {
 		}
 	}
 
-	@Override
-	public void resume() {
-	}
-
-	@Override
+	/** Called when the view goes; the editor is not used after it. */
 	public void destroy() {
 		view.removeCallbacks(editPaused);
 		// Its sheets go with the screen, once what they show is kept: a
@@ -907,7 +993,10 @@ final class CodeViewSourceEditor implements SourceEditor {
 		view.postDelayed(editPaused, updateDelay);
 	}
 
-	@Override
+	/**
+	 * Make edit, a change of the text that is not the user's typing and
+	 * starts no run of its own: the one who makes it runs it.
+	 */
 	public void withoutRun(@NonNull Runnable edit) {
 		withoutRun = true;
 		try {
@@ -917,7 +1006,10 @@ final class CodeViewSourceEditor implements SourceEditor {
 		}
 	}
 
-	@Override
+	/**
+	 * Return the lexer state line of the text starts in, as the editor
+	 * keeps it for its colours, or -1 when it keeps none.
+	 */
 	public int lineState(int line) {
 		return styles != null && styles.syntax() == GLSL &&
 				line < document.text().lineCount()

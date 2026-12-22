@@ -28,7 +28,7 @@
 				android:visibility="gone" />
 
 			<!-- Find, in the toolbar's place while it is open; made only
-				where the new editor finds. Outside the top bars: it stays
+				where shaders are files. Outside the top bars: it stays
 				while they step aside, as what is typed into it. -->
 			<ViewStub
 				android:id="@+id/find_bar_stub"

@@ -530,7 +530,7 @@ public final class ProjectFileManager {
 		return saved.getPath().equals(deciding) ? state.undecided() : state;
 	}
 
-	// Or the one asked for when the new editor was turned on.
+	// Open the file state names, as it was before the screen was made again.
 	public void restore(@NonNull OpenState state) {
 		var parsed = state.isFile() && state.path() != null
 				? ProjectPath.parse(state.path())

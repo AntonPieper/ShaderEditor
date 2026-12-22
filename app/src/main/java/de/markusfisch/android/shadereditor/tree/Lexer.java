@@ -11,9 +11,6 @@ final class Lexer {
 	private static final String PUNCTUATORS = "<>+-*/%&|^=!,~;:?(){}[].#";
 	// Those of them another character may make a longer operator of.
 	private static final String GROWING = "<>+-*/%&|^=!#";
-	// What a quote of the preprocessor cannot hold (Mesa's PATH): a
-	// backslash also where it joins the next line.
-	private static final String UNQUOTED = "#$'<>@\\`\t\n\r";
 
 	// A String and no CharSequence: every character is read through it,
 	// and on Android 6 a call through the interface costs ten times
@@ -28,12 +25,11 @@ final class Lexer {
 	private int reach;
 	private boolean lineStart;
 	private boolean spaced;
-	// In a directive line: how many tokens it has so far, whether a
-	// quote starts a path in it, and whether no comment starts.
+	// In a directive line: how many tokens it has so far, and whether a
+	// quote starts a path in it.
 	private boolean directive;
 	private int directiveTokens;
 	private boolean paths;
-	private boolean raw;
 	// Whether the token being read is written across a line continuation.
 	private boolean joined;
 	// Where the number ends that the preprocessor sees at this place.
@@ -70,7 +66,6 @@ final class Lexer {
 		directive = progress != 0;
 		directiveTokens = Math.min(progress, 3);
 		pragma = progress == 2;
-		raw = pragma || progress == 5;
 		paths = progress == 4;
 		half = (state & RawLine.HALF) != 0;
 		int from = half ? past(0, (state & RawLine.BLOCK_COMMENT) == 0) : 0;
@@ -79,7 +74,7 @@ final class Lexer {
 					? from + 1 : blockCommentEnd(0);
 		} else if ((state & RawLine.LINE_COMMENT) != 0) {
 			position = lineCommentEnd(0);
-		} else if (half && !raw && (at(from) == '/' || at(from) == '*')) {
+		} else if (half && (at(from) == '/' || at(from) == '*')) {
 			// The "/" the line before ends with starts a comment.
 			position = at(from) == '/'
 					? lineCommentEnd(from + 1) : blockCommentEnd(from + 1);
@@ -103,7 +98,7 @@ final class Lexer {
 				text.charAt(out.start[last]) == '/' &&
 				past(out.end[last], true) == length;
 		int progress = !directive ? 0 : paths ? 4 : directiveTokens == 1 ? 1
-				: pragma ? 2 : raw ? 5 : 3;
+				: pragma ? 2 : 3;
 		return open | (lineStart ? 0 : RawLine.GOES_ON) |
 				progress << RawLine.DIRECTIVE_SHIFT | (goesOn ? RawLine.HALF : 0);
 	}
@@ -129,11 +124,14 @@ final class Lexer {
 		byte kind = RawTokens.PUNCTUATOR;
 		int end = start + 1;
 		joined = false;
-		if (c == '#' && lineStart && !directive && after(end) != '#') {
+		if (c == '#' && lineStart && !directive) {
 			directive = true;
 			directiveTokens = 0;
 			paths = false;
 			flags |= RawTokens.DIRECTIVE;
+		} else if (c == '#' && directive && directiveTokens == 1) {
+			// "##" first on a line: no directive has the name "#".
+			kind = RawTokens.INVALID;
 		} else if (isNameStart(c)) {
 			kind = start < numberEnd ? RawTokens.GLUED_NAME : RawTokens.NAME;
 			while (isNamePart(after(end))) {
@@ -142,12 +140,14 @@ final class Lexer {
 		} else if (isDigit(c) || (c == '.' && isDigit(after(end)))) {
 			kind = RawTokens.NUMBER;
 			end = number(start, c);
+			if (end < 0) {
+				kind = RawTokens.INVALID;
+				end = ~end;
+			}
 			numberEnd = Math.max(numberEnd, preprocessingNumberEnd(end));
 		} else if (c == '"' && paths) {
 			kind = RawTokens.STRING;
 			end = stringEnd(end);
-		} else if (c == '"' && (end = quoteEnd(end)) > start + 1) {
-			kind = RawTokens.QUOTE;
 		} else if (GROWING.indexOf(c) >= 0) {
 			end = operator(end, c);
 		} else if (PUNCTUATORS.indexOf(c) < 0) {
@@ -165,8 +165,6 @@ final class Lexer {
 			paths |= directiveTokens == 2 ? symbol == Words.INCLUDE
 					: directiveTokens == 3 && symbol == Words.SE && pragma;
 			pragma = directiveTokens == 2 && symbol == Words.PRAGMA;
-			raw = directiveTokens == 2 ? pragma || symbol == Words.ERROR
-					: directiveTokens == 3 && raw && !paths;
 		}
 		return true;
 	}
@@ -239,7 +237,7 @@ final class Lexer {
 			} else if (c == '/') {
 				int j = past(i + 1, true);
 				char d = at(j);
-				if ((d != '/' && d != '*') || (directive && raw)) {
+				if (d != '/' && d != '*') {
 					return i;
 				}
 				int end = d == '/' ? lineCommentEnd(j + 1)
@@ -300,20 +298,10 @@ final class Lexer {
 		return length;
 	}
 
-	// Behind the quote that closes one opened before i, or i.
-	private int quoteEnd(int i) {
-		for (int j = i; ; ++j) {
-			char c = at(j);
-			if (c == '"') {
-				return j + 1;
-			} else if (j >= length || UNQUOTED.indexOf(c) >= 0) {
-				return i;
-			}
-		}
-	}
-
 	// The end of the number of the language that starts at start with
-	// first: no longer than it is one.
+	// first: no longer than it is one. ~end for what is none: a decimal
+	// integer that starts with 0 and has an 8 or a 9, an exponent
+	// without digits.
 	private int number(int start, char first) {
 		int end = start + 1;
 		if (first == '0' && (after(end) | 0x20) == 'x') {
@@ -328,7 +316,11 @@ final class Lexer {
 			return (after(end) | 0x20) == 'u' ? take(end) : end;
 		}
 		boolean real = first == '.';
-		end = digits(end);
+		boolean notOctal = false;
+		for (char c; isDigit(c = after(end)); ) {
+			notOctal |= c > '7';
+			end = take(end);
+		}
 		if (!real && after(end) == '.') {
 			real = true;
 			end = digits(take(end));
@@ -339,20 +331,15 @@ final class Lexer {
 			if (sign == '+' || sign == '-') {
 				exponent = take(exponent);
 			}
-			if (isDigit(after(exponent))) {
-				real = true;
-				end = digits(exponent);
+			if (!isDigit(after(exponent))) {
+				return ~exponent;
 			}
-		}
-		if (!real && first == '0') {
-			// Octal: it ends before an 8 or a 9.
-			end = start + 1;
-			for (char c; (c = after(end)) >= '0' && c <= '7'; ) {
-				end = take(end);
-			}
+			real = true;
+			end = digits(exponent);
 		}
 		char suffix = (char) (after(end) | 0x20);
-		return suffix == (real ? 'f' : 'u') ? take(end) : end;
+		end = suffix == (real ? 'f' : 'u') ? take(end) : end;
+		return !real && first == '0' && notOctal ? ~end : end;
 	}
 
 	private int digits(int end) {
