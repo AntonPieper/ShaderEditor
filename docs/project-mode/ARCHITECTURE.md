@@ -133,6 +133,8 @@ Maintain stable local session/recent IDs as app metadata. Folder/document locato
 
 ## 8. Avoid these implementation detours
 
+- No waiting on real time, in app code or tests: no sleep, no timeout or delay that decides that something did or did not happen; synchronize on the event. A timeout may only bound a test that would hang (owner, 2026-12-05).
+- No splitting by line count: moving code from one class to another brought bugs and made it harder to read. A large file has to earn it by one responsibility, and clean-ups aim at less code in total and a better design (owner, 2026-11-15, 2026-12-21). Simplicity has a floor: it never trades away a feature, a fix or a clean seam (owner, 2026-11-17).
 - No app-wide rewrite, Compose migration, new DI framework, or speculative module split.
 - No full custom GLSL preprocessor. V1 explicitly uses static include assembly and restricted host annotations.
 - No metadata synthesized by guessing variable names or interpreting arbitrary comments.
