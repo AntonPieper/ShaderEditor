@@ -213,7 +213,6 @@ public final class LibraryScreen implements ShaderScreen {
 			@NonNull NavigationManager navigationManager,
 			@NonNull DataSource dataSource,
 			@NonNull ShaderViewManager.Listener shaderViewListener,
-			@NonNull ShaderViewManager.Listener shaderListener,
 			@NonNull Host host) {
 		this.activity = activity;
 		this.editorFragment = editorFragment;
@@ -534,7 +533,7 @@ public final class LibraryScreen implements ShaderScreen {
 				navigationManager,
 				dataSource,
 				true,
-				shaderListener,
+				shaderViewListener,
 				this::showOpenTitle,
 				() -> uiManager.showNotice(activity.getText(R.string.shader_saved),
 						ShaderScreen.SAVED_NOTICE_MILLIS));
