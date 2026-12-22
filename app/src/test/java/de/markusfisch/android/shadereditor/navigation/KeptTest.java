@@ -47,13 +47,13 @@ public class KeptTest {
 		Row folder = Reading.row(ROOT, new Reading.Entry("F", true, 1));
 		// Listed before it was read: an empty frame, a tile.
 		assertEquals(true, Tiles.is(kept.holdings.row(folder, null, false,
-				FolderListingTest.WORDS)));
+				Wording.AT_ZERO)));
 		kept.holdings.put(Map.of("F", Holdings.hold(read().of("F"),
 				path -> null)));
 		// The screen made again asks the same holdings: still a tile, and
 		// what it holds is said at once.
 		Row again = Kept.of("place-c").holdings.row(folder, null, false,
-				FolderListingTest.WORDS);
+				Wording.AT_ZERO);
 		assertEquals(true, Tiles.is(again));
 		assertEquals("1 shaders", again.picture().under());
 	}

@@ -10,8 +10,6 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.security.DigestOutputStream;
 import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -78,7 +76,7 @@ public final class DirectoryProjectFiles implements ProjectStore {
 			}
 			byte[] bytes = readBytes(file, limit);
 			return bytes != null
-					? new Content(bytes, revision(bytes))
+					? new Content(bytes, ProjectFiles.revision(bytes))
 					: new Failed(TOO_LARGE);
 		} catch (IOException e) {
 			return new Failed(reason(e));
@@ -127,7 +125,7 @@ public final class DirectoryProjectFiles implements ProjectStore {
 				if (!isLink(file)) {
 					boolean isFolder = file.isDirectory();
 					long modified = file.lastModified();
-					entries.add(new Entry(nfc(name), isFolder,
+					entries.add(new Entry(StoreProblem.nfc(name), isFolder,
 							isFolder ? UNKNOWN : file.length(),
 							modified > 0 ? modified : UNKNOWN));
 				}
@@ -169,15 +167,15 @@ public final class DirectoryProjectFiles implements ProjectStore {
 			String expectedRevision) {
 		try {
 			changes();
-			String[] segments = segments(path);
+			String[] segments = StoreProblem.segments(path);
 			File file = find(segments, segments.length);
 			if (file != null && file.isDirectory()) {
-				throw new Problem(Refusal.FAILED, "it is a folder");
+				throw new StoreProblem(Refusal.FAILED, "it is a folder");
 			}
 			String revision = file != null ? revision(file) : null;
 			if (revision == null ? expectedRevision != null
 					: !revision.equals(expectedRevision)) {
-				throw new Problem(Refusal.CONFLICT, file == null
+				throw new StoreProblem(Refusal.CONFLICT, file == null
 						? "the file was deleted"
 						: expectedRevision == null
 								? "the file exists"
@@ -197,9 +195,9 @@ public final class DirectoryProjectFiles implements ProjectStore {
 	public Change createFolder(ProjectPath folder) {
 		try {
 			changes();
-			String[] segments = segments(folder);
+			String[] segments = StoreProblem.segments(folder);
 			if (find(segments, segments.length) != null) {
-				throw new Problem(Refusal.EXISTS, "it exists");
+				throw new StoreProblem(Refusal.EXISTS, "it exists");
 			}
 			folders(segments, segments.length);
 			return new Done(null);
@@ -214,27 +212,27 @@ public final class DirectoryProjectFiles implements ProjectStore {
 			changes();
 			File source = find(from);
 			if (source == null) {
-				throw new Problem(Refusal.ABSENT, "there is no " + from);
+				throw new StoreProblem(Refusal.ABSENT, "there is no " + from);
 			} else if (from.equals(to)) {
 				return new Done(null);
 			} else if (to.toString().startsWith(from + "/")) {
-				throw new Problem(Refusal.FAILED,
+				throw new StoreProblem(Refusal.FAILED,
 						"a folder cannot move into itself");
 			}
-			String[] segments = segments(to);
+			String[] segments = StoreProblem.segments(to);
 			if (find(segments, segments.length) != null) {
-				throw new Problem(Refusal.EXISTS, to + " exists");
+				throw new StoreProblem(Refusal.EXISTS, to + " exists");
 			}
 			File folder = folders(segments, segments.length - 1);
 			String name = segments[segments.length - 1];
 			// A case-insensitive file system finds the source itself under a name
 			// that differs only in case.
 			if (!folder.equals(source.getParentFile()) ||
-					!nfc(source.getName()).equalsIgnoreCase(name)) {
+					!StoreProblem.nfc(source.getName()).equalsIgnoreCase(name)) {
 				name = newName(folder, name);
 			}
 			if (!source.renameTo(new File(folder, name))) {
-				throw new Problem(Refusal.FAILED, "cannot rename " + from);
+				throw new StoreProblem(Refusal.FAILED, "cannot rename " + from);
 			}
 			return new Done(null);
 		} catch (IOException e) {
@@ -248,7 +246,7 @@ public final class DirectoryProjectFiles implements ProjectStore {
 			changes();
 			File file = find(path);
 			if (file == null) {
-				throw new Problem(Refusal.ABSENT, "there is no " + path);
+				throw new StoreProblem(Refusal.ABSENT, "there is no " + path);
 			}
 			deleteTree(file);
 			return new Done(null);
@@ -261,7 +259,7 @@ public final class DirectoryProjectFiles implements ProjectStore {
 	File root() throws IOException {
 		File dir = root.getCanonicalFile();
 		if (!dir.isDirectory()) {
-			throw new Problem(Refusal.FAILED, "the project folder is missing");
+			throw new StoreProblem(Refusal.FAILED, "the project folder is missing");
 		}
 		return dir;
 	}
@@ -269,7 +267,7 @@ public final class DirectoryProjectFiles implements ProjectStore {
 	// Null when there is none. Throws for a link, for two entries with one
 	// name, and when a folder cannot be listed.
 	File find(ProjectPath path) throws IOException {
-		String[] segments = segments(path);
+		String[] segments = StoreProblem.segments(path);
 		return find(segments, segments.length);
 	}
 
@@ -292,11 +290,11 @@ public final class DirectoryProjectFiles implements ProjectStore {
 			if (next == null) {
 				next = new File(folder, newName(folder, segments[i]));
 				if (!next.mkdir()) {
-					throw new Problem(Refusal.FAILED,
+					throw new StoreProblem(Refusal.FAILED,
 							"cannot create the folder " + segments[i]);
 				}
 			} else if (!next.isDirectory()) {
-				throw new Problem(Refusal.FAILED,
+				throw new StoreProblem(Refusal.FAILED,
 						segments[i] + " is not a folder");
 			}
 			folder = next;
@@ -307,7 +305,7 @@ public final class DirectoryProjectFiles implements ProjectStore {
 	// A walk keeps what it listed, so what it reads stays as it listed.
 	private void changes() throws IOException {
 		if (listed != null) {
-			throw new Problem(Refusal.UNSUPPORTED, "a walk changes nothing");
+			throw new StoreProblem(Refusal.UNSUPPORTED, "a walk changes nothing");
 		}
 	}
 
@@ -316,7 +314,7 @@ public final class DirectoryProjectFiles implements ProjectStore {
 		if (byName == null) {
 			byName = new HashMap<>();
 			for (String entry : names(folder)) {
-				String nfc = nfc(entry);
+				String nfc = StoreProblem.nfc(entry);
 				byName.put(nfc, byName.containsKey(nfc) ? TWICE : entry);
 			}
 			if (listed != null) {
@@ -325,11 +323,11 @@ public final class DirectoryProjectFiles implements ProjectStore {
 		}
 		String entry = byName.get(name);
 		if (TWICE.equals(entry)) {
-			throw new Problem(Refusal.FAILED, "two entries are named " + name);
+			throw new StoreProblem(Refusal.FAILED, "two entries are named " + name);
 		}
 		File found = entry != null ? new File(folder, entry) : null;
 		if (found != null && isLink(found)) {
-			throw new Problem(Refusal.FAILED, name + " is a link");
+			throw new StoreProblem(Refusal.FAILED, name + " is a link");
 		}
 		return found;
 	}
@@ -339,7 +337,7 @@ public final class DirectoryProjectFiles implements ProjectStore {
 	private static String newName(File folder, String name)
 			throws IOException {
 		if (new File(folder, name).exists()) {
-			throw new Problem(Refusal.EXISTS, "the storage cannot tell " +
+			throw new StoreProblem(Refusal.EXISTS, "the storage cannot tell " +
 					name + " from an existing name");
 		}
 		return name;
@@ -348,12 +346,7 @@ public final class DirectoryProjectFiles implements ProjectStore {
 	// Returns its revision.
 	private static String replace(File folder, String name, Source source,
 			String expectedRevision) throws IOException {
-		MessageDigest digest;
-		try {
-			digest = MessageDigest.getInstance("SHA-256");
-		} catch (NoSuchAlgorithmException e) {
-			throw new IOException("SHA-256 is not available");
-		}
+		MessageDigest digest = ProjectFiles.sha256();
 		File temp;
 		// Made and marked as one step against removeDead. A name a write
 		// still holds is drawn again.
@@ -379,12 +372,12 @@ public final class DirectoryProjectFiles implements ProjectStore {
 					: null;
 			if (revision == null ? expectedRevision != null
 					: !revision.equals(expectedRevision)) {
-				throw new Problem(Refusal.CONFLICT, revision == null
+				throw new StoreProblem(Refusal.CONFLICT, revision == null
 						? "the file was deleted"
 						: "the file changed while it was written");
 			}
 			if (!temp.renameTo(target)) {
-				throw new Problem(Refusal.FAILED, "cannot replace " + name);
+				throw new StoreProblem(Refusal.FAILED, "cannot replace " + name);
 			}
 			removeDead(folder);
 			return ProjectFiles.revision(digest);
@@ -428,7 +421,7 @@ public final class DirectoryProjectFiles implements ProjectStore {
 			}
 		}
 		if (!file.delete()) {
-			throw new Problem(Refusal.FAILED, "cannot delete " +
+			throw new StoreProblem(Refusal.FAILED, "cannot delete " +
 					file.getName());
 		}
 	}
@@ -441,7 +434,7 @@ public final class DirectoryProjectFiles implements ProjectStore {
 	private static String[] names(File folder) throws IOException {
 		String[] names = folder.list();
 		if (names == null) {
-			throw new Problem(Refusal.FAILED, "cannot list " +
+			throw new StoreProblem(Refusal.FAILED, "cannot list " +
 					folder.getName());
 		}
 		return names;
@@ -449,12 +442,7 @@ public final class DirectoryProjectFiles implements ProjectStore {
 
 	// A buffer at a time.
 	private static String revision(File file) throws IOException {
-		MessageDigest digest;
-		try {
-			digest = MessageDigest.getInstance("SHA-256");
-		} catch (NoSuchAlgorithmException e) {
-			throw new IOException("SHA-256 is not available");
-		}
+		MessageDigest digest = ProjectFiles.sha256();
 		try (InputStream in = new FileInputStream(file)) {
 			byte[] buffer = new byte[8192];
 			for (int n; (n = in.read(buffer)) > -1; ) {
@@ -506,41 +494,14 @@ public final class DirectoryProjectFiles implements ProjectStore {
 		return out != null ? out.toByteArray() : bytes;
 	}
 
-	private static String revision(byte[] bytes) throws IOException {
-		String revision = ProjectFiles.revision(bytes);
-		if (revision == null) {
-			throw new IOException("SHA-256 is not available");
-		}
-		return revision;
-	}
-
-	private static String[] segments(ProjectPath path) {
-		return path.toString().split("/");
-	}
-
-	private static String nfc(String name) {
-		return Normalizer.normalize(name, Normalizer.Form.NFC);
-	}
-
 	private static String reason(IOException e) {
 		String message = e.getMessage();
-		return e instanceof Problem
+		return e instanceof StoreProblem
 				? message
 				: "I/O error" + (message != null ? ": " + message : "");
 	}
 
 	private static Change refused(IOException e) {
-		return new Refused(e instanceof Problem problem
-				? problem.refusal
-				: Refusal.FAILED, reason(e));
-	}
-
-	private static final class Problem extends IOException {
-		private final Refusal refusal;
-
-		private Problem(Refusal refusal, String reason) {
-			super(reason);
-			this.refusal = refusal;
-		}
+		return StoreProblem.refused(e, reason(e));
 	}
 }

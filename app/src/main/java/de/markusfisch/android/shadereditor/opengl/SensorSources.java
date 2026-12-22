@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.opengl;
 
+import android.hardware.Sensor;
 import android.hardware.SensorManager;
 import android.view.Surface;
 
@@ -7,14 +8,11 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import de.markusfisch.android.shadereditor.hardware.AccelerometerListener;
-import de.markusfisch.android.shadereditor.hardware.GravityListener;
 import de.markusfisch.android.shadereditor.hardware.GyroscopeListener;
-import de.markusfisch.android.shadereditor.hardware.LightListener;
-import de.markusfisch.android.shadereditor.hardware.LinearAccelerationListener;
 import de.markusfisch.android.shadereditor.hardware.MagneticFieldListener;
-import de.markusfisch.android.shadereditor.hardware.PressureListener;
-import de.markusfisch.android.shadereditor.hardware.ProximityListener;
 import de.markusfisch.android.shadereditor.hardware.RotationVectorListener;
+import de.markusfisch.android.shadereditor.hardware.SensorListener;
+import de.markusfisch.android.shadereditor.hardware.SensorRegistry;
 
 // Each source copies its listener's latest sample in update(), so a frame
 // sees whole vectors, and sources that read other sources update after them.
@@ -57,22 +55,32 @@ final class SensorSources {
 		}
 	}
 
-	static final class Gravity implements UniformSource {
-		static final Key<Gravity> KEY = Gravity::new;
-
+	// A sensor of motion, or else a half of the accelerometer's reading.
+	static final class Motion implements UniformSource {
 		@Nullable
 		float[] values;
-		private GravityListener listener;
+		private final int type;
+		private final boolean linear;
+		private SensorListener listener;
 		private boolean registered;
+
+		Motion(int type, boolean linear) {
+			this.type = type;
+			this.linear = linear;
+		}
 
 		@Override
 		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
-			listener = new GravityListener(sources.sensors());
+			listener = new SensorListener(sources.sensors(), type,
+					SensorRegistry.MOTION, 3);
 			sources.motion(listener);
 			registered = listener.register();
-			values = registered
-					? new float[3]
-					: sources.start(Accelerometer.KEY).gravity;
+			if (registered) {
+				values = new float[3];
+			} else {
+				var accelerometer = sources.start(Accelerometer.KEY);
+				values = linear ? accelerometer.linear : accelerometer.gravity;
+			}
 		}
 
 		@Override
@@ -90,38 +98,9 @@ final class SensorSources {
 		}
 	}
 
-	static final class Linear implements UniformSource {
-		static final Key<Linear> KEY = Linear::new;
-
-		@Nullable
-		float[] values;
-		private LinearAccelerationListener listener;
-		private boolean registered;
-
-		@Override
-		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
-			listener = new LinearAccelerationListener(sources.sensors());
-			sources.motion(listener);
-			registered = listener.register();
-			values = registered
-					? new float[3]
-					: sources.start(Accelerometer.KEY).linear;
-		}
-
-		@Override
-		public void stop() {
-			listener.unregister();
-			registered = false;
-			values = null;
-		}
-
-		@Override
-		public void update(long now) {
-			if (registered) {
-				listener.sample.read(values);
-			}
-		}
-	}
+	static final UniformSource.Key<Motion> GRAVITY = () -> new Motion(Sensor.TYPE_GRAVITY, false);
+	static final UniformSource.Key<Motion> LINEAR = () -> new Motion(
+			Sensor.TYPE_LINEAR_ACCELERATION, true);
 
 	static final class Gyroscope implements UniformSource {
 		static final Key<Gyroscope> KEY = Gyroscope::new;
@@ -188,95 +167,45 @@ final class SensorSources {
 		}
 	}
 
-	static final class Light implements UniformSource {
-		static final Key<Light> KEY = Light::new;
+	// A sensor that changes slowly and tells when it does, so that a
+	// resting picture wakes: light, pressure, proximity.
+	static final class Reading implements UniformSource {
+		@Nullable
+		float[] values;
+		private final int type;
+		private SensorListener listener;
 
-		boolean registered;
-		float ambient;
-		private final float[] sample = new float[1];
-		private LightListener listener;
+		Reading(int type) {
+			this.type = type;
+		}
 
 		@Override
 		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
-			listener = new LightListener(sources.sensors());
+			listener = new SensorListener(sources.sensors(), type,
+					SensorRegistry.SLOW, 1);
 			listener.setOnChange(sources::changed);
-			registered = listener.register();
+			if (listener.register()) {
+				values = new float[1];
+			}
 		}
 
 		@Override
 		public void stop() {
 			listener.unregister();
-			registered = false;
+			values = null;
 		}
 
 		@Override
 		public void update(long now) {
-			if (registered) {
-				listener.sample.read(sample);
-				ambient = sample[0];
+			if (values != null) {
+				listener.sample.read(values);
 			}
 		}
 	}
 
-	static final class Pressure implements UniformSource {
-		static final Key<Pressure> KEY = Pressure::new;
-
-		boolean registered;
-		float pressure;
-		private final float[] sample = new float[1];
-		private PressureListener listener;
-
-		@Override
-		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
-			listener = new PressureListener(sources.sensors());
-			listener.setOnChange(sources::changed);
-			registered = listener.register();
-		}
-
-		@Override
-		public void stop() {
-			listener.unregister();
-			registered = false;
-		}
-
-		@Override
-		public void update(long now) {
-			if (registered) {
-				listener.sample.read(sample);
-				pressure = sample[0];
-			}
-		}
-	}
-
-	static final class Proximity implements UniformSource {
-		static final Key<Proximity> KEY = Proximity::new;
-
-		boolean registered;
-		float centimeters;
-		private final float[] sample = new float[1];
-		private ProximityListener listener;
-
-		@Override
-		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
-			listener = new ProximityListener(sources.sensors());
-			listener.setOnChange(sources::changed);
-			registered = listener.register();
-		}
-
-		@Override
-		public void stop() {
-			listener.unregister();
-			registered = false;
-		}
-
-		@Override
-		public void update(long now) {
-			if (registered) {
-				listener.sample.read(sample);
-				centimeters = sample[0];
-			}
-		}
-	}
+	static final UniformSource.Key<Reading> LIGHT = () -> new Reading(Sensor.TYPE_LIGHT);
+	static final UniformSource.Key<Reading> PRESSURE = () -> new Reading(Sensor.TYPE_PRESSURE);
+	static final UniformSource.Key<Reading> PROXIMITY = () -> new Reading(Sensor.TYPE_PROXIMITY);
 
 	static final class RotationVector implements UniformSource {
 		static final Key<RotationVector> KEY = RotationVector::new;
@@ -350,7 +279,7 @@ final class SensorSources {
 		boolean available;
 		Heading heading;
 		@Nullable
-		Gravity gravity;
+		Motion gravity;
 		@Nullable
 		Magnetic magnetic;
 		@Nullable
@@ -364,7 +293,7 @@ final class SensorSources {
 			this.sources = sources;
 			heading = sources.start(Heading.KEY);
 			if (!heading.registered) {
-				gravity = sources.start(Gravity.KEY);
+				gravity = sources.start(GRAVITY);
 				magnetic = sources.start(Magnetic.KEY);
 				if (!fields()) {
 					vector = sources.start(RotationVector.KEY);
@@ -463,13 +392,13 @@ final class SensorSources {
 
 		final float[] matrix = new float[9];
 		boolean inclined;
-		private Gravity gravity;
+		private Motion gravity;
 		private Magnetic magnetic;
 		private final float[] columns = new float[9];
 
 		@Override
 		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
-			gravity = sources.start(Gravity.KEY);
+			gravity = sources.start(GRAVITY);
 			magnetic = sources.start(Magnetic.KEY);
 		}
 

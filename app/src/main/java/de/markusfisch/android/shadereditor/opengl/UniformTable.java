@@ -19,14 +19,9 @@ import java.util.HashSet;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
-import de.markusfisch.android.shadereditor.opengl.SensorSources.Gravity;
 import de.markusfisch.android.shadereditor.opengl.SensorSources.Gyroscope;
 import de.markusfisch.android.shadereditor.opengl.SensorSources.Inclination;
-import de.markusfisch.android.shadereditor.opengl.SensorSources.Light;
-import de.markusfisch.android.shadereditor.opengl.SensorSources.Linear;
 import de.markusfisch.android.shadereditor.opengl.SensorSources.Magnetic;
-import de.markusfisch.android.shadereditor.opengl.SensorSources.Pressure;
-import de.markusfisch.android.shadereditor.opengl.SensorSources.Proximity;
 import de.markusfisch.android.shadereditor.opengl.SensorSources.Rotation;
 import de.markusfisch.android.shadereditor.opengl.SensorSources.RotationVector;
 import de.markusfisch.android.shadereditor.opengl.SystemSources.Battery;
@@ -101,34 +96,22 @@ public final class UniformTable {
 			uniform("startRandom", FLOAT, R.string.start_random,
 					(in, out) -> out.setFloat(in.startRandom))
 					.on(Change.BUILD),
-			uniform("gravity", VEC3, R.string.gravity_vector, Gravity.KEY,
+			uniform("gravity", VEC3, R.string.gravity_vector, SensorSources.GRAVITY,
 					(gravity, out) -> setVec3(out, gravity.values)),
-			uniform("linear", VEC3, R.string.linear_acceleration_vector, Linear.KEY,
+			uniform("linear", VEC3, R.string.linear_acceleration_vector, SensorSources.LINEAR,
 					(linear, out) -> setVec3(out, linear.values)),
 			uniform("gyroscope", VEC3, R.string.gyroscope, Gyroscope.KEY,
 					(gyroscope, out) -> setVec3(out, gyroscope.values)),
 			uniform("magnetic", VEC3, R.string.magnetic_field, Magnetic.KEY,
 					(magnetic, out) -> setVec3(out, magnetic.values)),
-			uniform("light", FLOAT, R.string.light, Light.KEY,
-					(light, out) -> {
-						if (light.registered) {
-							out.setFloat(light.ambient);
-						}
-					})
+			uniform("light", FLOAT, R.string.light, SensorSources.LIGHT,
+					(light, out) -> setFloat(out, light.values))
 					.on(Change.TOLD),
-			uniform("pressure", FLOAT, R.string.pressure, Pressure.KEY,
-					(pressure, out) -> {
-						if (pressure.registered) {
-							out.setFloat(pressure.pressure);
-						}
-					})
+			uniform("pressure", FLOAT, R.string.pressure, SensorSources.PRESSURE,
+					(pressure, out) -> setFloat(out, pressure.values))
 					.on(Change.TOLD),
-			uniform("proximity", FLOAT, R.string.proximity, Proximity.KEY,
-					(proximity, out) -> {
-						if (proximity.registered) {
-							out.setFloat(proximity.centimeters);
-						}
-					})
+			uniform("proximity", FLOAT, R.string.proximity, SensorSources.PROXIMITY,
+					(proximity, out) -> setFloat(out, proximity.values))
 					.on(Change.TOLD),
 			uniform("rotationVector", VEC3, R.string.device_rotation_vector,
 					RotationVector.KEY,
@@ -241,6 +224,12 @@ public final class UniformTable {
 			}
 		}
 		throw new IllegalArgumentException("No builtin uniform " + name);
+	}
+
+	private static void setFloat(@NonNull UniformOutput out, @Nullable float[] values) {
+		if (values != null) {
+			out.setFloat(values[0]);
+		}
 	}
 
 	private static void setVec3(@NonNull UniformOutput out, @Nullable float[] values) {

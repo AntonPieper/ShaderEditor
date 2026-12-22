@@ -321,7 +321,8 @@
 		<item name="android:fontFeatureSettings">tnum</item>
 	</style>
 	<!-- The pass shown, in the toolbar: filled as what is selected is,
-	so that its picture is never taken for the output. -->
+	so that its picture is never taken for the output, and with the
+	layers sign of the passes, so that it is never taken for a file. -->
 	<style name="Widget.ShaderEditor.Chip.Shown" parent="Widget.Material3.Chip.Input">
 		<item name="shapeAppearance">?attr/shapeAppearanceCornerSmall</item>
 		<item name="chipMinHeight">@dimen/quality_chip_height</item>
@@ -330,7 +331,9 @@
 		<item name="android:textColor">?attr/colorOnSecondaryContainer</item>
 		<item name="android:textAppearance">?attr/textAppearanceLabelLarge</item>
 		<item name="android:checkable">false</item>
-		<item name="chipIconSize">16dp</item>
+		<item name="chipIcon">@drawable/ic_layers</item>
+		<item name="chipIconVisible">true</item>
+		<item name="chipIconSize">18dp</item>
 		<item name="chipIconTint">?attr/colorOnSecondaryContainer</item>
 		<item name="closeIcon">@drawable/ic_close</item>
 		<item name="closeIconSize">18dp</item>
@@ -351,6 +354,27 @@
 		<item name="chipIconTint">@color/pass_name</item>
 		<item name="chipIconSize">18dp</item>
 		<item name="android:textAppearance">?attr/textAppearanceBodyMedium</item>
+	</style>
+	<!-- An output of a pass that writes several, in the row of the pass: its
+	picture and its name; the fill says which is chosen. -->
+	<style name="Widget.ShaderEditor.Chip.Output" parent="Widget.Material3.Chip.Filter">
+		<item name="chipSurfaceColor">@android:color/transparent</item>
+		<item name="shapeAppearance">?attr/shapeAppearanceCornerSmall</item>
+		<item name="chipMinHeight">32dp</item>
+		<item name="checkedIconVisible">false</item>
+		<item name="chipIconVisible">true</item>
+		<item name="chipIconSize">20dp</item>
+		<item name="chipStartPadding">6dp</item>
+		<item name="iconStartPadding">0dp</item>
+		<item name="iconEndPadding">0dp</item>
+		<item name="textStartPadding">6dp</item>
+		<item name="textEndPadding">2dp</item>
+		<item name="chipEndPadding">6dp</item>
+		<item name="android:textAppearance">?attr/textAppearanceLabelLarge</item>
+		<item name="android:textColor">@color/output_chip_text</item>
+		<item name="chipBackgroundColor">@color/output_chip_fill</item>
+		<item name="chipStrokeColor">@color/pass_line</item>
+		<item name="chipStrokeWidth">1dp</item>
 	</style>
 	<!-- Fit, on the pass shown: a filter chip with a check while on. -->
 	<style name="Widget.ShaderEditor.Chip.Fit" parent="Widget.Material3.Chip.Filter">

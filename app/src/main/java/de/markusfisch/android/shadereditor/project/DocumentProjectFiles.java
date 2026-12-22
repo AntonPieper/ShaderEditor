@@ -36,7 +36,7 @@ public final class DocumentProjectFiles implements ProjectStore {
 	// would still not be a plain file name, like ".." or "c:x".
 	public static ProjectPath path(String name) {
 		StringBuilder sb = new StringBuilder();
-		for (char c : SafProjectFiles.nfc(name != null ? name : "")
+		for (char c : StoreProblem.nfc(name != null ? name : "")
 				.toCharArray()) {
 			sb.append(c == '/' || c == '\\' || c == '"' ||
 					Character.isISOControl(c) ? '_' : c);
@@ -85,7 +85,7 @@ public final class DocumentProjectFiles implements ProjectStore {
 		try {
 			byte[] bytes = resolver.read(id, limit);
 			return bytes != null
-					? new Content(bytes, SafProjectFiles.revision(bytes))
+					? new Content(bytes, ProjectFiles.revision(bytes))
 					: new Failed(TOO_LARGE);
 		} catch (IOException | RuntimeException e) {
 			return new Failed(SafProjectFiles.reason(e, LOST_FILE));
@@ -118,7 +118,7 @@ public final class DocumentProjectFiles implements ProjectStore {
 						: "the file has changed");
 			}
 			SafProjectFiles.write(resolver, id, bytes, LOST_FILE);
-			return new Done(SafProjectFiles.revision(bytes));
+			return new Done(ProjectFiles.revision(bytes));
 		} catch (IOException | RuntimeException e) {
 			return SafProjectFiles.refused(e, LOST_FILE);
 		}

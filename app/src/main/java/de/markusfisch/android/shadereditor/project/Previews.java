@@ -8,8 +8,6 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
@@ -120,10 +118,11 @@ public final class Previews implements PictureStore.Follower {
 		if (following != null) {
 			path = following.stored(path);
 		}
-		File file = path != null ? file(path) : null;
-		if (file == null || (names != null
-				? !names.contains(file.getName())
-				: !file.isFile())) {
+		if (path == null) {
+			return null;
+		}
+		File file = file(path);
+		if (names != null ? !names.contains(file.getName()) : !file.isFile()) {
 			return null;
 		}
 		try (DataInputStream in = new DataInputStream(
@@ -134,12 +133,7 @@ public final class Previews implements PictureStore.Follower {
 				return null;
 			}
 			String revision = in.readUTF();
-			ByteArrayOutputStream png = new ByteArrayOutputStream();
-			byte[] buffer = new byte[8192];
-			for (int n; (n = in.read(buffer)) > 0; ) {
-				png.write(buffer, 0, n);
-			}
-			return new Picture(png.toByteArray(), revision);
+			return new Picture(StateFile.read(in, file.length()), revision);
 		} catch (IOException e) {
 			return null;
 		}
@@ -152,9 +146,6 @@ public final class Previews implements PictureStore.Follower {
 	 */
 	boolean put(ProjectPath path, String revision, byte[] png) {
 		File file = file(path);
-		if (file == null) {
-			return false;
-		}
 		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
 		try (DataOutputStream out = new DataOutputStream(bytes)) {
 			out.writeInt(MAGIC);
@@ -236,14 +227,8 @@ public final class Previews implements PictureStore.Follower {
 	// Named by a hash of the whole path, so that no path is a file
 	// name here.
 	private File file(ProjectPath path) {
-		MessageDigest digest;
-		try {
-			digest = MessageDigest.getInstance("SHA-256");
-		} catch (NoSuchAlgorithmException e) {
-			return null;
-		}
 		StringBuilder name = new StringBuilder();
-		for (byte b : digest.digest(path.toString().getBytes(
+		for (byte b : ProjectFiles.sha256().digest(path.toString().getBytes(
 				StandardCharsets.UTF_8))) {
 			name.append(HEX[(b >> 4) & 15]).append(HEX[b & 15]);
 		}

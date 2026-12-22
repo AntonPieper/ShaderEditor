@@ -1,0 +1,199 @@
+package de.markusfisch.android.shadereditor.project;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * The out variables of a pass, as its compiled text declares them: the
+ * names {@code output=} reads by and the locations they are written to.
+ * Declared in an include they are the pass's too. What stands in a
+ * condition is not judged: the driver says what it says of the branch it
+ * compiles, and here the names and locations of every branch are the
+ * pass's, a name and a location written twice being one. A file with
+ * several outputs of its own is told what the engine cannot draw.
+ */
+public final class PassOutputs {
+	/**
+	 * location is -1 where no layout says it and there are several, or
+	 * where fault says why the number is not one; a single output, or one
+	 * in a condition, without a layout is at 0, as it always was. line,
+	 * from 1, is of the text scanned.
+	 */
+	public record Output(String name, int location, String type,
+			boolean array, boolean conditional, int line, String fault) {
+	}
+
+	/** An error of a file with several outputs, at line of its text. */
+	record Problem(int line, String message) {
+	}
+
+	private static final Pattern DECLARATION = Pattern.compile(
+			"(?:\\blayout\\s*\\(([^)]*)\\)\\s*)?\\bout\\s+" +
+					"(?:(?:highp|mediump|lowp)\\s+)?([A-Za-z_]\\w*)" +
+					"(\\s*\\[[^\\]]*\\])?\\s+([^;{}()]*);");
+	private static final Pattern LOCATION = Pattern.compile(
+			"\\blocation\\s*=\\s*([^,]*)");
+	private static final Pattern NUMBER = Pattern.compile(
+			"(?:0[xX][0-9a-fA-F]+|[0-9]+)[uU]?");
+
+	private PassOutputs() {
+	}
+
+	/** The names of text, which is a file of its own. */
+	public static List<String> names(String text) {
+		List<String> lines = List.of(text.split("\n", -1));
+		PreprocessorScan scan = PreprocessorScan.scan(lines, null);
+		List<String> names = new ArrayList<>();
+		for (Output output : scan(scan.code(), scan.depths())) {
+			names.add(output.name());
+		}
+		return names;
+	}
+
+	// A number as GLSL writes one: decimal, 0x hex, or octal with a
+	// leading 0. Null where it is none, or does not fit.
+	private static Integer number(String text) {
+		if (!NUMBER.matcher(text).matches()) {
+			return null;
+		}
+		String digits = text.replaceAll("[uU]$", "");
+		try {
+			if (digits.startsWith("0x") || digits.startsWith("0X")) {
+				return Integer.parseInt(digits.substring(2), 16);
+			}
+			return digits.length() > 1 && digits.startsWith("0")
+					? Integer.parseInt(digits, 8) : Integer.parseInt(digits);
+		} catch (NumberFormatException e) {
+			return null;
+		}
+	}
+
+	// Whether text is a number as GLSL writes one, whatever its size.
+	private static boolean isNumber(String text) {
+		return NUMBER.matcher(text).matches() && !isBadOctal(text);
+	}
+
+	// 09: a leading 0 makes it octal, which has no 8 or 9.
+	private static boolean isBadOctal(String text) {
+		return text.matches("0[0-9]*[89][0-9]*[uU]?");
+	}
+
+	// depths: how many conditional blocks surround each line.
+	static List<Output> scan(List<String> code, List<Integer> depths) {
+		String text = String.join("\n", code);
+		List<Output> found = new ArrayList<>();
+		Matcher match = DECLARATION.matcher(text);
+		int line = 1, at = 0;
+		while (match.find()) {
+			for (; at < match.start(); ++at) {
+				line += text.charAt(at) == '\n' ? 1 : 0;
+			}
+			Matcher where = match.group(1) != null
+					? LOCATION.matcher(match.group(1)) : null;
+			int location = -1;
+			String fault = null;
+			if (where != null && where.find()) {
+				String token = where.group(1).trim();
+				Integer number = number(token);
+				if (number != null) {
+					location = number;
+				} else if (isBadOctal(token)) {
+					fault = "the location " + token + " is octal, because " +
+							"of its leading 0, and octal has no 8 or 9";
+				} else if (isNumber(token)) {
+					fault = "the location is too large, write a small " +
+							"number as in layout(location = 1)";
+				} else {
+					fault = "the location must be a number, as in " +
+							"layout(location = 1)";
+				}
+			}
+			boolean conditional = depths != null && line <= depths.size() &&
+					depths.get(line - 1) > 0;
+			for (String declarator : match.group(4).split(",")) {
+				String name = declarator.trim().split("[^\\w]", 2)[0];
+				if (!name.isEmpty()) {
+					found.add(new Output(name, location, match.group(2),
+							match.group(3) != null ||
+									declarator.contains("["),
+							conditional, line, fault));
+				}
+			}
+		}
+		return resolved(found);
+	}
+
+	// What reads as one output each: a name at a location written twice
+	// is one; one without a layout is at 0 where nothing asks for more:
+	// in a condition, or the only one of the file that is not.
+	private static List<Output> resolved(List<Output> found) {
+		Set<String> own = new HashSet<>();
+		for (Output o : found) {
+			if (!o.conditional()) {
+				own.add(o.name());
+			}
+		}
+		List<Output> outputs = new ArrayList<>();
+		Set<String> seen = new HashSet<>();
+		for (Output o : found) {
+			Output at = o.location() < 0 && o.fault() == null &&
+					(o.conditional() || own.size() < 2)
+					? new Output(o.name(), 0, o.type(), o.array(),
+					o.conditional(), o.line(), null) : o;
+			if (seen.add(at.name() + "@" + at.location())) {
+				outputs.add(at);
+			}
+		}
+		return outputs;
+	}
+
+	/**
+	 * Why the engine cannot draw them, for a file with several outputs
+	 * of its own; what stands in a condition is left to the driver.
+	 */
+	static List<Problem> problems(List<Output> outputs) {
+		List<Problem> problems = new ArrayList<>();
+		List<Output> own = new ArrayList<>();
+		for (Output o : outputs) {
+			if (!o.conditional()) {
+				own.add(o);
+			}
+		}
+		if (own.size() < 2) {
+			return problems;
+		}
+		for (int i = 0; i < own.size(); ++i) {
+			Output o = own.get(i);
+			String message = null;
+			if (o.array()) {
+				message = o.name() + " is an array: write one out " +
+						"variable for each output, each with its own " +
+						"layout(location = n)";
+			} else if (o.fault() != null) {
+				message = o.name() + ": " + o.fault();
+			} else if (o.location() < 0) {
+				message = o.name() + " has no location: with several " +
+						"outputs each needs layout(location = n)";
+			} else if (!o.type().equals("vec4")) {
+				message = o.name() + " is a " + o.type() + ": an output " +
+						"is drawn into a texture of four numbers, write " +
+						"out vec4 " + o.name() + ";";
+			} else {
+				for (int j = 0; j < i && message == null; ++j) {
+					message = own.get(j).location() == o.location()
+							? o.name() + " and " + own.get(j).name() +
+							" are both at location " + o.location()
+							: null;
+				}
+			}
+			if (message != null) {
+				problems.add(new Problem(o.line(), message));
+			}
+		}
+		return problems;
+	}
+}

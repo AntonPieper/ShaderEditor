@@ -18,6 +18,7 @@ import androidx.appcompat.content.res.AppCompatResources;
 import androidx.core.util.Consumer;
 
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.R;
@@ -25,6 +26,7 @@ import de.markusfisch.android.shadereditor.opengl.Fit;
 import de.markusfisch.android.shadereditor.opengl.RunningPasses;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.opengl.Tuning;
+import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -244,6 +246,12 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	 * output again for null. Nothing that runs changes; the library's
 	 * picture stays of the output.
 	 */
+	@Override
+	public void showPass(@Nullable ProjectPath file, int location) {
+		shaderView.showPass(file, location);
+	}
+
+	@Override
 	public void showPass(@Nullable ProjectPath file) {
 		shaderView.showPass(file);
 	}
@@ -314,9 +322,9 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		shaderView.getEngine().limitPicture(ceiling, fade);
 	}
 
-	/** Whether the picture's context draws into rgba16f targets. */
-	public boolean drawsHalfFloat() {
-		return shaderView.getEngine().drawsHalfFloat();
+	/** The formats the picture's context draws into. */
+	public Set<HostDirective.Format> drawnFormats() {
+		return shaderView.getEngine().drawnFormats();
 	}
 
 	public void requestThumbnail(@NonNull ShaderEngine.ThumbnailCallback callback) {
@@ -362,6 +370,19 @@ public class ShaderViewManager implements PassesSheet.Engine,
 				res.getDimensionPixelSize(R.dimen.quality_chip_icon) +
 				res.getDimensionPixelSize(R.dimen.quality_chip_icon_gap) +
 				res.getDimensionPixelSize(R.dimen.quality_chip_padding_end_names);
+	}
+
+	/** What the chip says without the rate: "4 passes", "Quality 1/2". */
+	@NonNull
+	public CharSequence chipLabel() {
+		var res = qualitySpinner.getResources();
+		int selected = qualitySpinner.getSelectedItemPosition();
+		return passCount > 0
+				? res.getQuantityString(R.plurals.passes_chip_count,
+						passCount, passCount)
+				: res.getString(R.string.a11y_quality, selected < 0
+						? ""
+						: adapter.getItem(selected));
 	}
 
 	/**

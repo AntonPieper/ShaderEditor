@@ -30,12 +30,13 @@ public class ShaderRenderPipelineTest {
 	}
 
 	// A thumbnail shows the middle part of the picture (ThumbnailCut); the
-	// shader maps the surface onto it, and nothing else draws with a cut.
+	// shader maps the surface onto it, from the origin a cell of the
+	// inspector's atlas starts at.
 	@Test
 	public void theInternalShaderSamplesOnlyTheCutOfTheFrame() {
 		String shader = ShaderRenderPipeline.SURFACE_FRAGMENT_SHADER;
 		assertTrue(shader.contains("uniform vec4 cut;"));
 		assertTrue(shader.contains(
-				"cut.xy + gl_FragCoord.xy / resolution.xy * cut.zw"));
+				"(gl_FragCoord.xy - origin) / resolution * cut.zw"));
 	}
 }

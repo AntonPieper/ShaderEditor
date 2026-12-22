@@ -1,10 +1,10 @@
 package de.markusfisch.android.shadereditor.project;
 
-import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 
 /**
  * A small file of what the app keeps beside the user's files. Reading
@@ -23,13 +23,13 @@ final class StateFile {
 			return null;
 		}
 		try (FileInputStream in = new FileInputStream(file)) {
-			ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-			byte[] buffer = new byte[8192];
-			for (int n; (n = in.read(buffer)) > 0; ) {
-				bytes.write(buffer, 0, n);
-			}
-			return bytes.toByteArray();
+			return read(in, file.length());
 		}
+	}
+
+	// What is left of in, the length of which is about.
+	static byte[] read(InputStream in, long length) throws IOException {
+		return DirectoryProjectFiles.readBytes(in, length, Long.MAX_VALUE);
 	}
 
 	// In one rename; returns whether it holds them.

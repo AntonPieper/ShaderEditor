@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.project;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 import de.markusfisch.android.shadereditor.syntax.GlslCompletion;
 
@@ -32,6 +33,12 @@ public final class HostCompletion {
 	public interface Listing {
 		// The root when null; null while not listed yet.
 		List<Entry> list(ProjectPath folder);
+
+		// The out variables of the pass in file, as far as they are read;
+		// none while not.
+		default List<String> outputs(ProjectPath file) {
+			return List.of();
+		}
 	}
 
 	// Choosing it replaces start to end with text and puts the caret at
@@ -80,7 +87,7 @@ public final class HostCompletion {
 
 	// The common ones first.
 	static final List<String> INPUT_OPTIONS = List.of(
-			"frame", "filter", "wrap", "min", "mag", "mipmap");
+			"frame", "output", "filter", "wrap", "min", "mag", "mipmap");
 	static final List<String> TARGET_OPTIONS = List.of(
 			"scale", "size", "format", "initial", "present", "fps", "steps");
 	static final List<String> CONTROL_OPTIONS = List.of(
@@ -96,10 +103,10 @@ public final class HostCompletion {
 	/**
 	 * Null when the caret is not in a part of a host line this completes;
 	 * an offer may then have no choices, as while the folder is not listed
-	 * yet. halfFloat: this device draws into rgba16f targets.
+	 * yet. drawn: the formats this device draws into.
 	 */
 	public static Offer offer(String line, int column, ProjectPath file,
-			Listing listing, boolean halfFloat) {
+			Listing listing, Set<HostDirective.Format> drawn) {
 		if (!owns(line, column, true)) {
 			return null;
 		}
@@ -115,7 +122,8 @@ public final class HostCompletion {
 		}
 		int equals = line.indexOf('=', at.start);
 		if (equals >= 0 && equals < at.end && column > equals) {
-			return values(line, column, at, equals, tokens, halfFloat);
+			return values(line, column, at, equals, tokens, drawn, file,
+					listing);
 		}
 		return options(line, column, at, tokens);
 	}
@@ -466,14 +474,24 @@ public final class HostCompletion {
 		return switch (key) {
 			case "filter" -> !tokens.has("min") && !tokens.has("mag");
 			case "min", "mag" -> !tokens.has("filter");
-			case "frame" -> source != null && !picture;
+			case "frame", "output" -> source != null && !picture;
 			case "mipmap" -> !tokens.reads(HostDirective.MICROPHONE);
 			default -> true;
 		};
 	}
 
+	// What the file the line reads has to name with output=.
+	private static List<String> outputsOf(String line, Tokens tokens,
+			ProjectPath file, Listing listing) {
+		ProjectParseResult<ProjectPath> read = tokens.path != null
+				? ProjectPath.resolve(file, tokens.path.text(line)) : null;
+		return read != null && read.isSuccess()
+				? listing.outputs(read.value()) : List.of();
+	}
+
 	private static Offer values(String line, int column, Token at,
-			int equals, Tokens tokens, boolean halfFloat) {
+			int equals, Tokens tokens, Set<HostDirective.Format> drawn,
+			ProjectPath file, Listing listing) {
 		String key = line.substring(at.start, equals);
 		List<String> values = switch (key) {
 			case "frame" -> names(HostDirective.Frame.values());
@@ -486,9 +504,9 @@ public final class HostCompletion {
 					"0.03125");
 			case "fps" -> List.of("60", "30", "20", "15", "5", "1");
 			case "steps" -> List.of("32", "16", "8", "4", "2");
-			case "format" -> halfFloat
-					? names(HostDirective.Format.values())
-					: List.of("rgba8");
+			case "output" -> outputsOf(line, tokens, file, listing);
+			case "format" -> names(
+					drawn.toArray(new HostDirective.Format[0]));
 			default -> null;
 		};
 		boolean known = (switch (tokens.command) {
