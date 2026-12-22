@@ -26,10 +26,8 @@ public final class SoundPlayer {
 	private static final int UNHEARD = 4;
 	// The blocks in the ring, over half a second.
 	private static final int MARKS = 128;
-	private static final int RING = MARKS * BLOCK;
-	// The most samples() copies: unheard, the writer never writes over
-	// as many before the one shown.
-	public static final int READ = 2048;
+	// The most samples() copies.
+	private static final int READ = 2048;
 
 	// Only the thread that opened it writes and closes it.
 	public interface Speaker {
@@ -76,6 +74,12 @@ public final class SoundPlayer {
 		@Override
 		public long played() {
 			return Math.min((long) due, written);
+		}
+
+		// Whether the writer waits for the picture's time, so as not to
+		// run ahead of it.
+		private boolean full() {
+			return written >= due + UNHEARD * BLOCK;
 		}
 
 		@Override
@@ -133,7 +137,10 @@ public final class SoundPlayer {
 	// the picture shows.
 	private long start;
 	private long shown;
-	// What samples() gave last, and for which.
+	// What samples() gives, copied when the picture came there: the writer
+	// is free to write over it in the ring. How often that was, and where.
+	private final float[] left = new float[READ];
+	private final float[] right = new float[READ];
 	private long copied;
 	private long copiedBegins = -1;
 	private long copiedShown = -1;
@@ -221,6 +228,7 @@ public final class SoundPlayer {
 	// the frame before. Returns the sample heard now.
 	public synchronized long heard(double seconds) {
 		double frames = seconds * rate;
+		long before = shown;
 		if (speaker == null) {
 			shown = ring.written();
 			run.heard += frames;
@@ -234,38 +242,22 @@ public final class SoundPlayer {
 						second / 2.0);
 				shown = Math.min(ring.written(),
 						Math.max(shown, start + picture.played()));
-				skip(picture);
 				waits = 0;
 				notifyAll();
 			}
-			if (shown > Math.max(start, run.begins)) {
+			// Where it stays, its mark may be written over.
+			if (shown > before && shown > Math.max(start, run.begins)) {
 				long mark = run.marks.get((int) ((shown - 1) / BLOCK % MARKS));
 				run.heard = mark < 0 ? ~mark : mark + (shown - 1) % BLOCK + 1;
 			}
 		}
-		return (long) run.heard;
-	}
-
-	// Unheard, what the ring cannot hold before the picture's time without
-	// writing over what the picture sees is never made: a sound is the
-	// same of its sample, so it goes on after the gap.
-	private void skip(@NonNull Picture picture) {
-		long room = shown + RING - READ - ring.written();
-		long wanted = (long) picture.due + UNHEARD * BLOCK - picture.written;
-		if (wanted > room) {
-			long gap = (wanted - room + BLOCK - 1) / BLOCK * BLOCK;
-			run.taken += gap;
-			run.next = run.taken;
-			run.jumped = true;
-			picture.due -= gap;
+		if (run.begins != copiedBegins || shown != copiedShown) {
+			ring.copy(run.begins, shown, left, right);
+			copiedBegins = run.begins;
+			copiedShown = shown;
+			++copied;
 		}
-	}
-
-	// Unheard, whether the writer waits for the picture's time, so as not
-	// to run ahead of it or write over what it sees.
-	private boolean full(@NonNull Picture picture) {
-		return picture.written >= picture.due + UNHEARD * BLOCK ||
-				ring.written() + BLOCK > shown + RING - READ;
+		return (long) run.heard;
 	}
 
 	// Unheard, the sample due after a frame of frames samples, of written
@@ -276,15 +268,13 @@ public final class SoundPlayer {
 	}
 
 	// The picture's, after heard(): the samples up to the one heard now,
-	// the newest last. Returns a number that is the same for the same.
+	// the newest last, no more than READ. Returns a number that is the
+	// same for the same.
 	public synchronized long samples(@NonNull float[] left,
 			@NonNull float[] right) {
-		ring.copy(run.begins, shown, left, right);
-		if (run.begins != copiedBegins || shown != copiedShown) {
-			copiedBegins = run.begins;
-			copiedShown = shown;
-			++copied;
-		}
+		int n = left.length;
+		System.arraycopy(this.left, READ - n, left, 0, n);
+		System.arraycopy(this.right, READ - n, right, 0, n);
 		return copied;
 	}
 
@@ -387,7 +377,7 @@ public final class SoundPlayer {
 					if (this.run.taken == this.run.next) {
 						rest(false);
 					} else if (this.run.begun() &&
-							full((Picture) speaker)) {
+							((Picture) speaker).full()) {
 						rest(true);
 					} else {
 						break;
