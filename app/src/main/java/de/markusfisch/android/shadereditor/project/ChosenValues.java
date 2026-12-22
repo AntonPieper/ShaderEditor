@@ -100,22 +100,25 @@ public final class ChosenValues implements PictureStore.Follower {
 	}
 
 	/**
-	 * Keep values as all that is chosen for shader, whose build has
-	 * controls: one left out, or with the author's value, is kept no more.
-	 * Return why they are not kept, or null.
+	 * Keep the values chosen for controls of shader: one left out, or with
+	 * the author's value, is kept no more. What is kept for any other stays,
+	 * also where the text has it no more. Return why they are not kept, or
+	 * null.
 	 */
 	static String keep(PictureStore store, ProjectPath shader,
 			List<Control> controls, Map<Control.Key, double[]> values) {
 		return change(store, state -> {
-			remove(state, place -> place.shader().equals(shader));
 			for (Control control : controls) {
+				Place place = new Place(shader, control.file(),
+						control.constant());
 				String author = text(control, control.safe(null));
 				String chosen = text(control, control.safe(
 						values.get(control.key())));
-				if (!chosen.equals(author)) {
-					state.put(new Place(shader, control.file(),
-							control.constant()), new Value(
-							control.kind().name(), chosen, author));
+				if (chosen.equals(author)) {
+					state.remove(place);
+				} else {
+					state.put(place, new Value(control.kind().name(), chosen,
+							author));
 				}
 			}
 		});

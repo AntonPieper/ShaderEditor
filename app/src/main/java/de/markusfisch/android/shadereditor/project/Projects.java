@@ -513,9 +513,9 @@ public final class Projects {
 	}
 
 	/**
-	 * Keep values as all that is chosen for shader in the folder id, whose
-	 * build has controls: none for Reset all. When a finger lifts or a
-	 * choice is made; done gets why it is not kept, or null.
+	 * Keep the values chosen for controls of shader in the folder id, those
+	 * that were changed; see {@link ChosenValues#keep}. When a finger lifts
+	 * or a choice is made; done gets why it is not kept, or null.
 	 */
 	public void setChosen(String id, ProjectPath shader,
 			List<Control> controls, Map<Control.Key, double[]> values,
