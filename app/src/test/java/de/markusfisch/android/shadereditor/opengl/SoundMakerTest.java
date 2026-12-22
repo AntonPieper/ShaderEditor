@@ -50,6 +50,11 @@ public class SoundMakerTest {
 		// The sensors registered now, of every kind.
 		final Map<SensorEventListener, Integer> sensors =
 				new ConcurrentHashMap<>();
+		// How often one was registered; a permit for each that began and
+		// for each that ended.
+		final AtomicInteger registered = new AtomicInteger();
+		final Semaphore registrations = new Semaphore(0);
+		final Semaphore unregistered = new Semaphore(0);
 		volatile Runnable lost;
 
 		@NonNull
@@ -60,12 +65,15 @@ public class SoundMakerTest {
 				public boolean register(@NonNull SensorEventListener listener,
 						int sensorType, int period) {
 					sensors.put(listener, sensorType);
+					registered.incrementAndGet();
+					registrations.release();
 					return true;
 				}
 
 				@Override
 				public void unregister(@NonNull SensorEventListener listener) {
 					sensors.remove(listener);
+					unregistered.release();
 				}
 			};
 		}
@@ -445,13 +453,19 @@ public class SoundMakerTest {
 		assertEquals(0, host.opened.get());
 	}
 
-	// A wallpaper that stands still: what its sound reads rests with it.
+	// A wallpaper that stands still from the start, as in battery saver:
+	// what its sound reads rests with it, and wakes with it.
 	@Test
 	public void theSoundsSensorsRestWhileThePictureStands() {
-		assertTrue(SoundMaker.restsSources(false, true, true));
-		assertTrue(SoundMaker.restsSources(true, false, true));
-		assertFalse(SoundMaker.restsSources(false, true, false));
-		assertTrue(SoundMaker.restsSources(false, false, false));
+		sound.rest(true, false);
+		sound.setRead(true);
+		show("uniform vec3 gyroscope;");
+		device.read.acquireUninterruptibly();
+		assertTrue(host.sensors.toString(), host.sensors.isEmpty());
+		int before = host.registered.get();
+		sound.rest(false, false);
+		host.registrations.acquireUninterruptibly(before + 1);
+		assertEquals(1, host.sensors.size());
 	}
 
 	// The declaration in #if 0 is not the one GL reads: the refusal is
@@ -477,6 +491,52 @@ public class SoundMakerTest {
 		show("uniform float light;", "uniform float nothingProvidesThis;");
 		told.acquireUninterruptibly();
 		assertTrue(host.sensors.toString(), host.sensors.isEmpty());
+	}
+
+	// It fades out with what was made: nothing is drawn after its sensor
+	// is gone, so none is registered again.
+	@Test
+	public void aSoundThatIsSilencedTakesNoSensorAgain() {
+		show("uniform float light;");
+		sound.setAudible(true);
+		until(5);
+		assertEquals(1, host.sensors.size());
+		sound.setAudible(false);
+		host.unregistered.acquireUninterruptibly();
+		int made = device.blocks.size();
+		host.take.release(100);
+		host.closed.acquireUninterruptibly();
+		sound.end();
+		contextClosed.acquireUninterruptibly();
+		assertEquals(made, device.blocks.size());
+		assertEquals(1, host.registered.get());
+	}
+
+	// A sequence may begin with what the first block reads.
+	@Test
+	public void theFirstBlockReadsTheDate() {
+		show("uniform vec4 date;");
+		sound.setAudible(true);
+		until(1);
+		float year = device.blocks.get(0).uniforms().get("date")[0];
+		assertTrue("year " + year, year > 2000f);
+	}
+
+	// An edit that leaves what the sound reads keeps its sensor, and with
+	// it the turn since it began.
+	@Test
+	public void aNewBuildKeepsTheSensorsOfTheOneBefore() {
+		show("uniform vec3 gyroscope;");
+		sound.setAudible(true);
+		until(5);
+		int old = device.blocks.get(0).program();
+		show("uniform vec3 gyroscope;");
+		int at = device.blocks.size();
+		while (device.blocks.get(device.blocks.size() - 1).program() == old) {
+			until(++at);
+		}
+		assertEquals(1, host.registered.get());
+		assertEquals(0, host.unregistered.availablePermits());
 	}
 
 	// GL reads the declaration after the #if 0, whose name is on a line
