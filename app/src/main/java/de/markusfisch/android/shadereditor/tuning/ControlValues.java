@@ -270,8 +270,12 @@ public final class ControlValues {
 
 	// Whether every name that is compiled in tree means one declaration, for
 	// sure, and none stands where GLSL needs a constant: only then can the
-	// text have another name for each, which is what a #define does.
+	// text have another name for each, which is what a #define does. The tree
+	// of a text too large for one knows nothing.
 	private static boolean isOneVariable(ShaderTree tree, String name) {
+		if (tree.large()) {
+			return false;
+		}
 		ShaderTree.Meaning one = null;
 		for (ShaderTree.Reference reference : tree.references(name)) {
 			ShaderTree.Meaning meaning = reference.meaning();
