@@ -465,41 +465,61 @@ public class SoundPlayerTest {
 	}
 
 	// Unheard: a block whenever the writer waits for one, until it waits
-	// for the picture's time; two seconds of blocks at most.
-	private void feed() {
-		for (int step = 0; step < 2 * RATE / BLOCK && !player.awaitRest();
-				++step) {
-			make();
+	// for the picture's time or got most of them. Each begins where the
+	// one before ended, at made: a shader may read the block before.
+	// Returns the end of the last.
+	private long feed(long made, int most) {
+		for (int i = 0; i < most && !player.awaitRest(); ++i) {
+			assertEquals(made, make());
+			made += BLOCK;
 		}
+		return made;
 	}
 
-	// Frames longer than the ring, as at fps=1: the time goes on a second
-	// a frame, and a Step, of no time, moves nothing: not the sample, not
-	// what a pass sees.
+	// Frames longer than the ring, as at fps=1: every block is made, the
+	// time goes on a second a frame and loses nothing, and a Step, of no
+	// time, moves nothing: not the sample, not what a pass sees.
 	@Test
 	public void unheardFramesLongerThanTheRingKeepWhatThePictureSees() {
 		player.setRead(true);
-		// Three blocks: the first is taken, so the picture's time began.
-		for (int i = 0; i < 3; ++i) {
-			make();
+		// The first of three is taken, so the picture's time began.
+		long made = 0;
+		for (; made < 3 * BLOCK; made += BLOCK) {
+			assertEquals(made, make());
 		}
-		long sample = 0;
-		for (int frame = 0; frame < 4; ++frame) {
-			feed();
+		for (int frame = 0; frame < 60; ++frame) {
+			made = feed(made, 2 * RATE / BLOCK);
 			long heard = player.heard(1);
-			assertTrue(heard + " after " + sample, heard > sample &&
-					heard - sample <= RATE + 4 * BLOCK);
-			sample = heard;
+			// What was made for the frame before, up to a block more.
+			long least = (long) frame * RATE + 4 * BLOCK;
+			assertTrue(heard + " in frame " + frame, heard >= least &&
+					heard < least + BLOCK);
 		}
-		assertTrue("at " + sample, sample >= 3 * RATE);
-		var left = new float[SoundPlayer.READ];
-		var right = new float[SoundPlayer.READ];
+		long sample = player.heard(0);
+		var left = new float[2048];
+		var right = new float[2048];
 		long seen = player.samples(left, right);
 		var before = left.clone();
-		feed();
+		feed(made, 2 * RATE / BLOCK);
 		assertEquals(sample, player.heard(0));
 		assertEquals(seen, player.samples(left, right));
 		assertArrayEquals(before, left, 0f);
+		player.end();
+	}
+
+	// A maker that cannot make a second in a second: the picture goes on
+	// by what was made, and no block is left out.
+	@Test
+	public void unheardAMakerTooSlowForTheFramesMakesTheTimeSlower() {
+		player.setRead(true);
+		long made = feed(0, 2 * RATE / BLOCK);
+		player.heard(1);
+		for (int frame = 0; frame < 10; ++frame) {
+			made = feed(made, 10);
+			// Until all of them are written.
+			player.awaitRest();
+			assertEquals(made, player.heard(1));
+		}
 		player.end();
 	}
 
