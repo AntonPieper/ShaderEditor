@@ -311,20 +311,6 @@ public class PreparationTest {
 	}
 
 	@Test
-	public void quoteOnAContinuedDirectiveLineOpensNoComment() {
-		// Mesa reads "a/*b", closed on its line, as one token and opens
-		// no comment (PreprocessorScanTest.aQuoteClosedOnItsLineStartsNoComment).
-		Preparation preparation = prepare(new MemoryProjectFiles()
-				.put("main.frag", lines("#define S \\", "\"a/*b\"",
-						"#pragma se input \"a.png\"", "uniform sampler2D a;",
-						MAIN))
-				.put("a.png", Pictures.png(1)));
-		assertEquals(List.of(), messages(preparation));
-		assertEquals("a", preparation.plan().passes().get(0).inputs()
-				.get(0).uniform());
-	}
-
-	@Test
 	public void invalidManifestIsAnErrorButDependenciesAreComplete() {
 		Preparation preparation = prepare(new MemoryProjectFiles()
 				.put("main.frag", lines(

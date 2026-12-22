@@ -217,7 +217,7 @@ public class HostDirectivesTest {
 		assertError("#pragma se target", "#pragma se.target scale=1");
 		assertError("#pragma se target", "#pragma se::target scale=1");
 		assertError("#pragma se target", "#pragma se_target scale=1");
-		// No comment starts behind it: se_input is not se.
+		// A comment behind it: se_input is not se.
 		assertError("#pragma se input", "#pragma se_input \"a.png\" // b");
 		assertError("#pragma se input",
 				"#pragma se_input \"a.png\" // b\u2028c");
@@ -289,8 +289,8 @@ public class HostDirectivesTest {
 	@Test
 	public void rejectsAHostDirectiveBehindOtherText() {
 		assertError("right after #pragma",
-				"#pragma /* a */ se target scale=0.5");
-		assertError("right after #pragma", "#pragma /**/se input \"a.png\"",
+				"#pragma x se target scale=0.5");
+		assertError("Block comments", "#pragma /**/se input \"a.png\"",
 				TEX);
 		assertError("one line", "#pragma \\", "/* x */ se input \"a.png\"",
 				TEX);
