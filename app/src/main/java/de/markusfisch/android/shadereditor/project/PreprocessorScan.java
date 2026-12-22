@@ -17,13 +17,11 @@ import de.markusfisch.android.shadereditor.tree.RawLine;
  * Comments and directive lines are those of the tree's lexer
  * ({@link RawLine}), so the build reads a file as the editor does: a
  * backslash at the end of a line joins the next one, where a "#" starts
- * no directive; a block comment across lines does not end a directive; no
- * comment starts in the rest of a #pragma (but #pragma se) or an #error,
- * nor in a quote closed on its line. GLSL ES 1.00 has no line
- * continuation, but a file says its version only on its #version line,
- * after the first comment may have been read. The rest of a #pragma (but
- * #pragma se) or an #error is no code: code has spaces there, and keeps
- * its backslashes.
+ * no directive; a block comment across lines does not end a directive.
+ * GLSL ES 1.00 has no line continuation, but a file says its version only
+ * on its #version line, after the first comment may have been read. The
+ * rest of a #pragma (but #pragma se) or an #error is no code: code has
+ * spaces there, and keeps its backslashes.
  */
 public record PreprocessorScan(
 		List<String> code,
