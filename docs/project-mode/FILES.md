@@ -467,16 +467,6 @@ What a death leaves, for one shader, and what the next run does:
 | in a write to the store | the old state: a file appears by one rename | as above |
 | in a line of the note | bytes without a line end | reads the whole lines, cuts the rest before it appends |
 
-**The folder `Shaders` goes, once.** Earlier debug builds had the library in `files/user-files/Shaders`. `LibraryHome` moves it up before anything else of the process looks at it (`UserFilesProvider.onCreate`), by renaming folders; nothing is read or copied, and what is kept by path stays true, as the paths are from the library's root.
-
-1. The library gets a session if it has none. `user-files` is renamed to `user-files.moving`.
-2. `user-files.moving/Shaders` is renamed to `user-files`.
-3. The session over the user files goes to `Beside Shaders`, then the library's to the user files. While the library's session still names `Shaders`, this step is not done.
-4. The mark `files/library-home` is written.
-5. What is left in `user-files.moving` becomes the folder `Beside Shaders` of the library, numbered if the name is taken; an empty one is deleted.
-
-A start that finds `user-files.moving` goes on at the first step not done; the mark without it means done, so a folder the user names `Shaders` later stays. A refusal up to step 3 puts the folders back, and this process uses the library where it was; after step 3 the library is complete, and only what lay beside it waits for the next start. Not kept are the addresses other apps stored for files in `Shaders`, and the undo histories and pictures of files that lay beside it. An `#include "Shaders/…"` in such a file is `"../…"` now.
-
 **Previews** are app data, not project files. Every folder opened before has its own store: the library's is `files/library/previews/`, any other folder's is `previews/` in its session's directory, and it goes with the session when the folder is removed from Recent. Each holds one file per path, named by a hash of the path and holding the path, the revision of the content the picture was made from, and the PNG. A reader gets a picture only from a file that names the path it asked for, with the revision, and decides whether the picture is current. A picture is taken when a shader of any folder runs; nothing is written among a folder's files. Every store is of one kind (`PictureStore`): a rename or deletion the app makes in a folder is noted beside its pictures before they follow it, and taken off once they did, exactly as the library's settings and pictures follow its files (5.1a, M7/M8). A follow that fails stays noted and is done the next time; until then a picture is answered from where it is kept, and a file made under the old name shows none. The examples' store starts with the pictures that come with the app, marked as bundled; a capture of an example as it runs on the phone replaces its bundled picture.
 
 **Settings** are the file `files/library/settings`: the quality of a path where it is not 1, and the file in the library's root new shaders are copied from. It is small and replaced whole in one rename.

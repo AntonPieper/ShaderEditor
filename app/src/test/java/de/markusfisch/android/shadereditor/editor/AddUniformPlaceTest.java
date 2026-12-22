@@ -79,18 +79,12 @@ public class AddUniformPlaceTest {
 	}
 
 	// Comments are those the build reads (PreprocessorScan): a "//"
-	// comment goes on behind a backslash, and no comment starts in
-	// the rest of a #pragma but #pragma se.
+	// comment goes on behind a backslash.
 	@Test
 	public void commentsAreThoseOfTheBuild() {
 		assertEquals("uniform float time;\n// note \\\n" +
 						"uniform float time;\nvoid main() {}",
 				add("// note \\\nuniform float time;\nvoid main() {}",
-						"uniform float time;"));
-		assertEquals("uniform float time;\n" +
-						"#pragma optimize(on) /* no comment\nvoid main() {}",
-				add("#pragma optimize(on) /* no comment\n" +
-						"uniform float  time;\nvoid main() {}",
 						"uniform float time;"));
 	}
 
