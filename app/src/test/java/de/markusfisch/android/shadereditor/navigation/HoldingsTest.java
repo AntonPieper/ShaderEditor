@@ -155,7 +155,7 @@ public class HoldingsTest {
 	public void aProjectShowsItsPictureBeforeItIsRead() {
 		byte[] png = {1};
 		Row row = holdings.row(folder("Walk"), png, false,
-				FolderListingTest.WORDS);
+				Wording.AT_ZERO);
 		assertSame(png, row.picture().inside().shown().get(0).picture().png());
 		assertEquals("Walk/main.frag",
 				row.picture().inside().shown().get(0).key());
@@ -167,7 +167,7 @@ public class HoldingsTest {
 	@Test
 	public void inOneShaderAFolderNotReadIsARow() {
 		Row row = holdings.row(folder("lib"), null, true,
-				FolderListingTest.WORDS);
+				Wording.AT_ZERO);
 		assertEquals(false, Tiles.is(row));
 	}
 
@@ -256,7 +256,7 @@ public class HoldingsTest {
 
 	private Row row(String folder) {
 		return holdings.row(folder(folder), null, false,
-				FolderListingTest.WORDS);
+				Wording.AT_ZERO);
 	}
 
 	private List<String> shown(String folder) {

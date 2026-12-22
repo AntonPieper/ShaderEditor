@@ -27,6 +27,10 @@ public final class ImageDecode {
 		}
 	}
 
+	// A shader's picture from elsewhere is a few hundred pixels; one far
+	// larger than any screen is not decoded at all.
+	private static final int LARGEST_SIDE = 4096;
+
 	private ImageDecode() {
 	}
 
@@ -49,6 +53,28 @@ public final class ImageDecode {
 		}
 		return new Plan(placed.left(), placed.top(), placed.right(),
 				placed.bottom(), sample);
+	}
+
+	/**
+	 * The step to decode a picture of width by height from elsewhere
+	 * with, so that it fills a square of side pixels: the largest that
+	 * keeps its shorter side at side or more, or 0 when it is not to be
+	 * decoded, as its header does not give the size of a picture. A
+	 * strip is refused too: filling the square with it would take a
+	 * decode many times the square.
+	 */
+	public static int filling(int width, int height, int side) {
+		int shorter = Math.min(width, height);
+		int longer = Math.max(width, height);
+		if (shorter < 1 || longer > LARGEST_SIDE ||
+				longer / shorter > 2 * Face.LONGEST) {
+			return 0;
+		}
+		int sample = 1;
+		while (shorter / (sample * 2) >= side) {
+			sample *= 2;
+		}
+		return sample;
 	}
 
 	/**

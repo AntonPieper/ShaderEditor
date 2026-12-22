@@ -22,7 +22,7 @@ final class PlanPass {
 	// for a pass without one.
 	interface Outputs {
 		@Nullable
-		GlTexture2D get(int pass, @NonNull Frame frame);
+		GlTexture2D get(int pass, int location, @NonNull Frame frame);
 	}
 
 	@NonNull
@@ -259,7 +259,8 @@ final class PlanPass {
 		var passes = bindings.passes;
 		for (int i = 0; i < passes.size(); ++i) {
 			var binding = passes.get(i);
-			var texture = outputs.get(binding.pass(), binding.frame());
+			var texture = outputs.get(binding.pass(), binding.location(),
+					binding.frame());
 			int unit = binding.sampler().unit();
 			var sampling = binding.sampling();
 			// A target without the mipmaps it is read with, where the

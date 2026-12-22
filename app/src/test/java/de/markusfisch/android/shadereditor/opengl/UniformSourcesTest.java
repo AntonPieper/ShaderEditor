@@ -233,11 +233,11 @@ public class UniformSourcesTest {
 		var sources = new UniformSources(HOST);
 		new ActiveBuiltins(UniformTable.BUILTINS,
 				program("cameraBack", 0), sources, new LocatedOutput());
-		assertEquals(1, sources.getWarnings().size());
+		assertEquals(1, sources.withWarnings(List.of()).size());
 		assertEquals(ProjectDiagnostic.Severity.WARNING,
-				sources.getWarnings().get(0).severity());
+				sources.withWarnings(List.of()).get(0).severity());
 		sources.stop();
-		assertEquals(List.of(), sources.getWarnings());
+		assertEquals(List.of(), sources.withWarnings(List.of()));
 	}
 
 	// The shader showed with a warning of its build, then the camera
@@ -268,7 +268,7 @@ public class UniformSourcesTest {
 		assertFalse(sources.takeWarned());
 		sources.warn("The front camera cannot be opened");
 		assertTrue(sources.takeWarned());
-		assertEquals(2, sources.getWarnings().size());
+		assertEquals(2, sources.withWarnings(List.of()).size());
 		sources.warn("again");
 		sources.stop();
 		assertFalse(sources.takeWarned());

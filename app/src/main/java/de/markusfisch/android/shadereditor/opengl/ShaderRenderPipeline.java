@@ -12,7 +12,6 @@ import java.io.IOException;
 import java.nio.IntBuffer;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.RenderPlan.Sampling;
@@ -23,6 +22,8 @@ final class ShaderRenderPipeline {
 			int resolutionLocation,
 			int limitLocation,
 			int cutLocation,
+			int scaleLocation,
+			int offsetLocation,
 			int frameUnit) {
 		@NonNull
 		static SurfaceProgram of(@NonNull GlDevice device, @NonNull GlProgram program) {
@@ -31,6 +32,8 @@ final class ShaderRenderPipeline {
 					device.getUniformLocation(program, SURFACE_RESOLUTION),
 					device.getUniformLocation(program, SURFACE_LIMIT),
 					device.getUniformLocation(program, SURFACE_CUT),
+					device.getUniformLocation(program, "scale"),
+					device.getUniformLocation(program, "offset"),
 					program.getTextureUnit(SURFACE_FRAME));
 		}
 	}
@@ -45,13 +48,14 @@ final class ShaderRenderPipeline {
 					? Bitmap.CompressFormat.WEBP_LOSSY
 					: Bitmap.CompressFormat.WEBP;
 	private static final int WEBP_QUALITY = 80;
-	private static final float[] WHOLE = {0f, 0f, 1f, 1f};
+	static final float[] WHOLE = {0f, 0f, 1f, 1f};
 	private static final String SURFACE_RESOLUTION = "resolution";
 	private static final String SURFACE_LIMIT = "limit";
 	private static final String SURFACE_CUT = "cut";
 	private static final String SURFACE_FRAME = "frame";
-	// Samplers are lowp unless told otherwise, which would lose what an
-	// rgba16f target holds.
+	// The one shader that presents, stretches, cuts a thumbnail and draws
+	// a cell of the inspector's atlas. Samplers are lowp unless told
+	// otherwise, which would lose what an rgba16f target holds.
 	static final String SURFACE_FRAGMENT_SHADER = """
 			#ifdef GL_FRAGMENT_PRECISION_HIGH
 			precision highp float;
@@ -61,14 +65,23 @@ final class ShaderRenderPipeline {
 			precision mediump sampler2D;
 			#endif
 			
+			// Where the picture starts, in pixels; the pipeline leaves it 0.
+			uniform vec2 origin;
 			uniform vec2 resolution;
 			uniform float limit;
 			// The part of frame drawn: left, bottom, width, height.
 			uniform vec4 cut;
+			// A fit: value times scale plus offset, alpha 1; scale 0 for
+			// none.
+			uniform float scale;
+			uniform float offset;
 			uniform sampler2D frame;
 			void main(void) {
-				vec4 c = texture2D(frame,
-						cut.xy + gl_FragCoord.xy / resolution.xy * cut.zw);
+				vec4 c = texture2D(frame, cut.xy +
+						(gl_FragCoord.xy - origin) / resolution * cut.zw);
+				if (scale != 0.0) {
+					c = vec4(clamp(c.rgb * scale + offset, 0.0, 1.0), 1.0);
+				}
 				// PictureLimit.apply; only presenting has a limit, a
 				// stretch into a history keeps values above 1.
 				if (limit > 0.0) {
@@ -93,18 +106,9 @@ final class ShaderRenderPipeline {
 	@Nullable
 	private GlTexture2D presented;
 	private float limit;
-	// A fit for what present() draws, or null; the program that maps it,
-	// made when it is first asked for.
+	// A fit for what present() draws, or null.
 	@Nullable
 	private Fit fit;
-	@Nullable
-	private GlProgram fitProgram;
-	private int fitOrigin;
-	private int fitResolution;
-	private int fitScale;
-	private int fitOffset;
-	private int fitLimit;
-	private int fitFrame;
 
 	ShaderRenderPipeline(@NonNull GlDevice device) {
 		this.device = device;
@@ -145,7 +149,6 @@ final class ShaderRenderPipeline {
 
 	void discardContextResources() {
 		surfaceProgram = null;
-		fitProgram = null;
 		presented = null;
 		thumbnailFramebuffer = null;
 		thumbnailTexture = null;
@@ -169,11 +172,8 @@ final class ShaderRenderPipeline {
 			int surfaceWidth,
 			int surfaceHeight) {
 		presented = picture;
-		if (fit != null && texture != null && prepareFit()) {
-			drawFitted(texture, surfaceWidth, surfaceHeight);
-			return;
-		}
-		drawSurface(texture, surfaceWidth, surfaceHeight, null, limit);
+		drawSurface(texture, surfaceWidth, surfaceHeight, null, limit, WHOLE,
+				fit);
 	}
 
 	// The fit for what present() draws from now on, or none.
@@ -189,7 +189,7 @@ final class ShaderRenderPipeline {
 	// Sampled as texture is set up.
 	void stretch(@NonNull GlTexture2D texture, @NonNull GlFramebuffer framebuffer) {
 		drawSurface(texture, framebuffer.getWidth(), framebuffer.getHeight(),
-				framebuffer, 0f);
+				framebuffer, 0f, WHOLE, null);
 	}
 
 	// Of texture, else of the frame presented last, without the limit.
@@ -207,7 +207,8 @@ final class ShaderRenderPipeline {
 				THUMBNAIL_HEIGHT,
 				thumbnailFramebuffer,
 				0f,
-				ThumbnailCut.of(source.getWidth(), source.getHeight()));
+				ThumbnailCut.of(source.getWidth(), source.getHeight()),
+				null);
 
 		final int pixels = THUMBNAIL_WIDTH * THUMBNAIL_HEIGHT;
 		final int[] rgba = new int[pixels];
@@ -251,62 +252,14 @@ final class ShaderRenderPipeline {
 		}
 	}
 
-	private boolean prepareFit() {
-		if (fitProgram != null) {
-			return true;
-		}
-		var made = device.createProgram(FullScreenQuad.VERTEX_SHADER,
-				PassInspector.FRAGMENT_SHADER, null).getProgram();
-		if (made == null) {
-			return false;
-		}
-		fitProgram = made;
-		fitOrigin = device.getUniformLocation(made, "origin");
-		fitResolution = device.getUniformLocation(made, "resolution");
-		fitScale = device.getUniformLocation(made, "scale");
-		fitOffset = device.getUniformLocation(made, "offset");
-		fitLimit = device.getUniformLocation(made, "limit");
-		fitFrame = made.getTextureUnit("frame");
-		return true;
-	}
-
-	private void drawFitted(@NonNull GlTexture2D texture, int width,
-			int height) {
-		var fit = Objects.requireNonNull(this.fit);
-		device.bindFramebuffer(null);
-		device.setViewport(0, 0, width, height);
-		device.useProgram(fitProgram);
-		drawResolution[0] = 0;
-		drawResolution[1] = 0;
-		device.uniform2fv(fitOrigin, 1, drawResolution);
-		drawResolution[0] = width;
-		drawResolution[1] = height;
-		device.uniform2fv(fitResolution, 1, drawResolution);
-		device.uniform1f(fitScale, fit.scale());
-		device.uniform1f(fitOffset, fit.offset());
-		device.uniform1f(fitLimit, limit);
-		device.bindTexture(fitFrame, texture);
-		device.clear(GLES20.GL_COLOR_BUFFER_BIT);
-		device.draw(quad);
-	}
-
-	private void drawSurface(
-			@Nullable GlTexture2D sourceTexture,
-			int drawWidth,
-			int drawHeight,
-			@Nullable GlFramebuffer targetFramebuffer,
-			float limit) {
-		drawSurface(sourceTexture, drawWidth, drawHeight, targetFramebuffer,
-				limit, WHOLE);
-	}
-
 	private void drawSurface(
 			@Nullable GlTexture2D sourceTexture,
 			int drawWidth,
 			int drawHeight,
 			@Nullable GlFramebuffer targetFramebuffer,
 			float limit,
-			@NonNull float[] cut) {
+			@NonNull float[] cut,
+			@Nullable Fit fit) {
 		if (sourceTexture == null || surfaceProgram == null) {
 			return;
 		}
@@ -320,6 +273,10 @@ final class ShaderRenderPipeline {
 		device.uniform2fv(surfaceProgram.resolutionLocation(), 1, drawResolution);
 		device.uniform1f(surfaceProgram.limitLocation(), limit);
 		device.uniform4fv(surfaceProgram.cutLocation(), 1, cut);
+		device.uniform1f(surfaceProgram.scaleLocation(),
+				fit != null ? fit.scale() : 0f);
+		device.uniform1f(surfaceProgram.offsetLocation(),
+				fit != null ? fit.offset() : 0f);
 		device.bindTexture(surfaceProgram.frameUnit(), sourceTexture);
 		device.clear(GLES20.GL_COLOR_BUFFER_BIT);
 		device.draw(quad);

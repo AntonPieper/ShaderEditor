@@ -22,163 +22,6 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 /** The sections a level of a folder lists, from what is known of it. */
 public class FolderListingTest {
 	private static final Level ROOT = Level.root("abcd1234");
-	static final FolderListing.Words WORDS =
-			new FolderListing.Words() {
-				@Override
-				public String recent() {
-					return "Recent";
-				}
-
-				@Override
-				public String allLink(int count) {
-					return "All " + count;
-				}
-
-				@Override
-				public long now() {
-					return 0;
-				}
-
-				@Override
-				public java.util.TimeZone zone() {
-					return java.util.TimeZone.getTimeZone("UTC");
-				}
-
-				@Override
-				public java.util.Locale locale() {
-					return java.util.Locale.US;
-				}
-
-				@Override
-				public String today() {
-					return "Today";
-				}
-
-				@Override
-				public String thisWeek() {
-					return "This week";
-				}
-
-				@Override
-				public String lastWeek() {
-					return "Last week";
-				}
-
-				@Override
-				public String undated() {
-					return "No date";
-				}
-
-				@Override
-				public String in(String folder) {
-					return "in " + folder;
-				}
-
-				@Override
-				public String datePattern() {
-					return "MMM d";
-				}
-
-				@Override
-				public String myFolders() {
-					return "My folders";
-				}
-
-				@Override
-				public String inNoFolder() {
-					return "Not in a folder";
-				}
-
-				@Override
-				public String myShaders() {
-					return "My shaders";
-				}
-
-				@Override
-				public String folders() {
-					return "Folders";
-				}
-
-				@Override
-				public String shaders() {
-					return "Shaders";
-				}
-
-				@Override
-				public String holdsShaders(int count) {
-					return count + " shaders";
-				}
-
-				@Override
-				public String holdsFiles(int count) {
-					return count + " files";
-				}
-
-				@Override
-				public String holdsNothing() {
-					return "Empty";
-				}
-
-				@Override
-				public String mainShader() {
-					return "Main shader";
-				}
-
-				@Override
-				public String allFiles() {
-					return "All files";
-				}
-
-				@Override
-				public String otherFiles() {
-					return "Other files";
-				}
-
-				@Override
-				public String readmeOrders() {
-					return "Orders this list";
-				}
-
-				@Override
-				public String showMore() {
-					return "Show more";
-				}
-
-				@Override
-				public String shownOf() {
-					return "%1$d of %2$d";
-				}
-
-				@Override
-				public String cannotOpen(long bytes) {
-					return "Cannot be opened here";
-				}
-
-				@Override
-				public String runs(String entry) {
-					return "Runs " + entry;
-				}
-
-				@Override
-				public String defaultShader() {
-					return "Default shader";
-				}
-
-				@Override
-				public String defaultShaderLine() {
-					return "Tap to run it";
-				}
-
-				@Override
-				public String notInFolder() {
-					return "Not in this folder";
-				}
-
-				@Override
-				public String changed(long time) {
-					return "date";
-				}
-			};
 
 	// Without a README: what it is, with how many there are.
 	@Test
@@ -293,7 +136,7 @@ public class FolderListingTest {
 						Map.of(), null, "Not valid: entry is missing",
 						"main.frag", List.of(), List.of(), "main.frag",
 						(key, name) -> null, true, Set.of(""), Set.of(), Set.of(), Set.of(), Set.of(), Set.of(), List.of(), List.of(), null),
-				WORDS);
+				Wording.AT_ZERO);
 		assertEquals("Default shader", sections.get(0).heading());
 		assertEquals("main.frag", sections.get(0).rows().get(0).name());
 		assertEquals("Tap to run it", sections.get(0).rows().get(0).detail());
@@ -312,7 +155,7 @@ public class FolderListingTest {
 						Map.of("main.frag", new byte[]{1}), null, null,
 						"main.frag", List.of(), List.of(), "main.frag",
 						(key, name) -> null, true, Set.of(""), Set.of(), Set.of(), Set.of(), Set.of(), Set.of(), List.of(), List.of(), null),
-				WORDS).get(0).heading());
+				Wording.AT_ZERO).get(0).heading());
 	}
 
 	// A link with nothing after it takes the next line that is text as
@@ -479,7 +322,7 @@ public class FolderListingTest {
 		}
 		return FolderListing.sections(new FolderListing.Facts(ROOT,
 				Order.BY_NAME, Reading.started().listed(entries), Map.of(),
-				null, null, null, Readme.sections(readme, names), used, null, (key, name) -> null, true, Set.of(""), Set.of(), Set.of(), Set.of(), Set.of(), Set.of(), List.of(), List.of(), null), WORDS);
+				null, null, null, Readme.sections(readme, names), used, null, (key, name) -> null, true, Set.of(""), Set.of(), Set.of(), Set.of(), Set.of(), Set.of(), List.of(), List.of(), null), Wording.AT_ZERO);
 	}
 
 	// Unsaved text whose file is gone, also with its folder, is listed
@@ -497,7 +340,7 @@ public class FolderListingTest {
 
 		List<Listing.Section> sections = FolderListing.sections(
 				facts(ROOT, Reading.started().listed(listed), unsaved,
-						outside, gone), WORDS);
+						outside, gone), Wording.AT_ZERO);
 
 		assertEquals("Not in this folder", sections.get(0).heading());
 		List<Row> rows = sections.get(0).rows();
@@ -513,7 +356,7 @@ public class FolderListingTest {
 		// Also where the root cannot be listed.
 		assertEquals("Not in this folder", FolderListing.sections(
 				facts(ROOT, Reading.started().failed("gone"), unsaved,
-						outside, gone), WORDS).get(0).heading());
+						outside, gone), Wording.AT_ZERO).get(0).heading());
 	}
 
 	// Unsaved files whose paths are shorter than the folder shown do not
@@ -525,7 +368,7 @@ public class FolderListingTest {
 				facts(folder, Reading.started().listed(List.of(
 								new Reading.Entry("x.glsl", false, 1))),
 						Set.of("a.glsl"), Set.of("a.glsl"), Set.of("a.glsl")),
-				WORDS);
+				Wording.AT_ZERO);
 		assertEquals(1, sections.size());
 		assertEquals("x.glsl", sections.get(0).rows().get(0).name());
 	}
@@ -560,7 +403,7 @@ public class FolderListingTest {
 								"b.frag")), Map.of(), null, null, "main.frag",
 						Readme.sections("- [B](b.frag)", Set.of("b.frag")),
 						List.of(), null, (key, name) -> null, true,
-						Set.of(""), Set.of(), Set.of(), Set.of(), Set.of(), Set.of(), List.of(), List.of(), null), WORDS);
+						Set.of(""), Set.of(), Set.of(), Set.of(), Set.of(), Set.of(), List.of(), List.of(), null), Wording.AT_ZERO);
 		assertEquals("Default shader", sections.get(0).heading());
 		assertEquals(List.of("main.frag"), names(sections.get(0)));
 		assertEquals("Other files", sections.get(1).heading());
@@ -577,7 +420,7 @@ public class FolderListingTest {
 								new Reading.Entry("passes", true))),
 						Map.of(), null, null, "passes/main.frag", List.of(),
 						List.of(), null, (key, name) -> null, true,
-						Set.of(""), Set.of(), Set.of(), Set.of(), Set.of(), Set.of(), List.of(), List.of(), null), WORDS);
+						Set.of(""), Set.of(), Set.of(), Set.of(), Set.of(), Set.of(), List.of(), List.of(), null), Wording.AT_ZERO);
 		assertEquals("Default shader", sections.get(0).heading());
 		Row row = sections.get(0).rows().get(0);
 		assertEquals("passes/main.frag", row.key());

@@ -76,7 +76,7 @@ public class SeveralFilesTest {
 			steps = new Steps();
 			project = OpenProject.open(id, store, null, null,
 					new ProjectSessions(root), steps.worker, steps.main,
-					steps.timers, budget);
+					steps.timers, budget, null);
 		}
 
 		// The process dies: nothing that waited runs. It opens again.

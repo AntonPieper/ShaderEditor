@@ -46,6 +46,15 @@ public class HostDirectiveTest {
 	}
 
 	@Test
+	public void parsesTheNameOfAnOutVariable() {
+		assertEquals("ink", input("\"pass.glsl\" output=ink").output());
+		assertNull(input("\"pass.glsl\"").output());
+		assertEquals(1, parse("se input \"pass.glsl\" output=2x")
+				.diagnostics().size());
+		assertEquals(1, parse("se target output=ink").diagnostics().size());
+	}
+
+	@Test
 	public void parsesFilterValues() {
 		Input nearest = input("\"a.png\" filter=nearest");
 		assertEquals(Filter.NEAREST, nearest.min());
@@ -185,7 +194,7 @@ public class HostDirectiveTest {
 		assertError("filter=nearest|linear", "se input \"a.png\" filter=cubic");
 		assertError("Invalid wrap", "se input \"a.png\" wrap=clamp,");
 		assertError("Invalid wrap", "se input \"a.png\" wrap=clamp,clamp,clamp");
-		assertError("format=rgba8|rgba16f", "se target format=rgb8");
+		assertError("format=r8|rg8|rgba8|r16f|rg16f|rgba16f|r32f|rg32f|rgba32f", "se target format=rgb8");
 		assertError("Invalid scale", "se target scale=1e-1");
 		assertError("Invalid size", "se target size=12");
 		assertError("double quotes", "se target initial=start.png");
