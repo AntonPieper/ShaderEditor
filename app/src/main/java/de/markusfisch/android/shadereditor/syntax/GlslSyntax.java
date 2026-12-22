@@ -50,18 +50,6 @@ public final class GlslSyntax implements Syntax {
 			for (; kind == RawLine.PUNCTUATOR && start < end - 1; ++start) {
 				out.add(start, start + 1, style, directive);
 			}
-			if (directive && isQuote(raw, text, i)) {
-				// In a directive line, what stands from a quote the lexer
-				// reads as no token to the next is painted as a string too:
-				// it is a label or a message (#pragma, #error), not code.
-				style = Style.STRING;
-				while (i + 1 < size && raw.kind(i + 1) != RawLine.COMMENT) {
-					end = raw.end(++i);
-					if (isQuote(raw, text, i)) {
-						break;
-					}
-				}
-			}
 			out.add(start, end, style, directive);
 			if (kind != RawLine.COMMENT && !directive) {
 				dot = kind == RawLine.PUNCTUATOR && text.charAt(end - 1) == '.';
@@ -167,11 +155,6 @@ public final class GlslSyntax implements Syntax {
 		return names;
 	}
 
-	private static boolean isQuote(RawLine raw, String line, int index) {
-		return raw.kind(index) == RawLine.INVALID &&
-				line.charAt(raw.start(index)) == '"';
-	}
-
 	// What a token of the tree's lexer is painted as. Of the
 	// directive's tokens the "#" and the name have a colour of their own.
 	private static Style style(String line, int kind, int start, int end,
@@ -182,7 +165,6 @@ public final class GlslSyntax implements Syntax {
 			case RawLine.NUMBER:
 				return Style.NUMBER;
 			case RawLine.PATH:
-			case RawLine.QUOTE:
 				return Style.STRING;
 			case RawLine.INVALID:
 				return Style.INVALID;
