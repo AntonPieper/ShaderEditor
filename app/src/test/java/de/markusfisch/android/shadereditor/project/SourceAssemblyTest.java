@@ -52,12 +52,11 @@ public class SourceAssemblyTest {
 		assertEquals("float a;\n  #  pragma once\n", text(assembly));
 	}
 
-	// No comment starts behind #pragma, so the warning reads the
-	// first word of the rest.
+	// A comment behind it is none of its words.
 	@Test
 	public void warnsAboutPragmaOnceWithACommentBehind() {
 		for (String once : List.of("once // guard", "once//guard",
-				"once/*guard*/")) {
+				"once/*guard*/", "once a\u2028b")) {
 			assertWarnsAboutPragmaOnce(assemble(new MemoryProjectFiles()
 					.put("main.frag", "#include \"a.glsl\"\n")
 					.put("a.glsl", "float a;\n#pragma " + once + "\n")));

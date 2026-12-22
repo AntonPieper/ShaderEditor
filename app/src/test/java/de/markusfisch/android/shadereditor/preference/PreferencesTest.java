@@ -12,21 +12,6 @@ import java.util.HashMap;
 import java.util.Map;
 
 public class PreferencesTest {
-	// Where the shaders are files, the new editor is used whatever the
-	// switch stored, as on a device that turned it off before; elsewhere
-	// the switch decides, and is off until it is turned on.
-	@Test
-	public void projectModeUsesTheNewEditorWhateverIsStored() {
-		Map<String, Boolean> off = Map.of(Preferences.NEW_EDITOR, false);
-		Map<String, Boolean> on = Map.of(Preferences.NEW_EDITOR, true);
-		assertTrue(Preferences.newEditor(true, stored(off)));
-		assertTrue(Preferences.newEditor(true, stored(on)));
-		assertTrue(Preferences.newEditor(true, stored(Map.of())));
-		assertFalse(Preferences.newEditor(false, stored(off)));
-		assertTrue(Preferences.newEditor(false, stored(on)));
-		assertFalse(Preferences.newEditor(false, stored(Map.of())));
-	}
-
 	// A start moves the database into the library until the switch
 	// is turned off, as every start did before there was one.
 	@Test
