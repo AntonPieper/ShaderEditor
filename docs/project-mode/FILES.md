@@ -2,7 +2,7 @@
 
 status: proposal, for the owner to decide (section 8)
 written: 2026-11-13, design sub-agent, on `integration/project-mode` at `f2da2e33`
-answers: `.foreman/reviews/project-core-2.md` (verdict "rework") and the owner's questions on memory, undo, drafts and flash wear
+answers: an independent review of the project core (verdict "rework") and the owner's questions on memory, undo, drafts and flash wear
 
 How to read the evidence marks: **[code]** I read it in this checkout, **[doc]** quoted from documentation or source I fetched today, **[probe]** I ran it (throwaway, outside the repo), **[review]** the reviewer ran or traced it, **[memory]** from my memory and not checked, **[judgement]** my assessment.
 
@@ -293,7 +293,7 @@ record*  length, start, removed length, inserted UTF-8, CRC-32      (appended, n
 
 Replaying yielded the same text as editing in memory in all three. Replay costs 3 to 5 µs a record whatever the file size, so the 128 KB bound (about 12,000 records) is about 40 to 70 ms here and well under a second on a phone, once, on the worker, when that file is opened. The same probe measured 2.2 bytes of heap per character for a 2 MB `Text` on the JVM, which agrees with EDITOR.md 4.1 ("about 2 bytes per character including the tree").
 
-Probe source: `/Users/anton/dev/ShaderEditor/.foreman/proposals/file-lifecycle-probes/JournalProbe.java` (it does not write files and does not measure sync or flash behaviour).
+The probe source is not part of the repository (it does not write files and does not measure sync or flash behaviour).
 
 **What a refresh costs, and where.** For every file with unsaved text a refresh reads the stored file, decodes it as opening does and compares it with the unsaved text; for a file that is not in memory it also reads the journal. A reviewer measured, on a desktop JVM with real folders: one shown modified 16 MiB document about 140 to 180 ms, twenty unsaved 1 MiB files not in memory about 260 to 300 ms; no phone number. All of it, the read, the decoding, the journal replay and the comparison, runs on the worker. Main captures the document's immutable text when it asks (constant time) and takes the answer (a few field assignments; a replacement of the text only when a file without unsaved text changed).
 
@@ -554,7 +554,7 @@ A value chosen for a control (SPEC 3.3) is kept beside the shader, never in its 
 
 - **It belongs to the shader that runs.** A line holds the shader, the file that declares the constant, the constant, the kind, the value and the author's value it was chosen against. A choice is kept by its word. Two shaders that read one include have each their own.
 - **What was typed last is what shows.** When the text has another author's value, mine stays only where the folder is read-only *and* the declaring file has no unsaved text: then it can only be an update, and mine is held to the new range and stands against the new value from then on. Anywhere else somebody typed the number, and mine goes.
-- **A constant that is gone, of another kind, or whose word is no choice anymore** shows the author's value. The line stays, so a line half typed loses nothing, until something else is chosen for the shader.
+- **A constant that is gone, of another kind, or whose word is no choice anymore** shows the author's value. The line stays, so a line half typed loses nothing, whatever is chosen for another control meanwhile: only the controls that were changed are written. One that never comes back costs its line, some hundred bytes, until its shader or its file goes.
 - **It follows its files** as a picture does (M7, M8), both the shader and the file that declares, for every shader that has a value; Undo of a deletion brings back both. Rename in Uses takes it along to the constant's new name, and its Undo back.
 - **Reading has three outcomes** (5.1b). A file that cannot be read shows the author's values and is not written over. What somebody wrote into it is taken only as far as its control can take it.
 - **A build starts with it.** The author's build tells the controls; only when there are some is the file looked for, and the build is made once more from the bytes it read, with the values in the text (`ControlValues.prepare`), before the engine gets any. Nothing chosen is no file.

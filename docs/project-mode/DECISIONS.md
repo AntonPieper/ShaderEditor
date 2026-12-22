@@ -179,3 +179,16 @@ Made with the maintainer, one by one, after both reviews. The guiding principle 
 
 The first version of SPEC 9 released the previous plan's targets before allocating the new ones, so that the two never coexist and peak memory stays at one set. An independent review of the engine showed the cost: a candidate was swapped in before anyone knew whether its targets could be made, and a failure replaced a working picture with nothing. Targets are now part of the candidate and are allocated and checked before the swap. The price is two sets of targets for the moment of the swap. To keep the old guarantee for devices where two sets do not fit, a failed allocation releases the previous plan's targets and tries once more; only if that fails too is the error state shown.
 
+## Decisions on upstream and distribution (2026-11 and 2026-12)
+
+The owner's, kept here as they have no other place.
+
+- **Upstream comes in chapters**, a few larger pull requests, each working on its own, with a meaningful history, sent after the fork has the feature. What Markus may refuse is its own small pull request. Order and contents as decided so far: the new editor behind a setting (merged 2026-12-05); 1b, the line-continuation fixes in upstream's `GlslLexer`; then what the editor knows about code, the syntax tree replacing `GlslLexer`, with dimming in its own pull request first and Look up's documentation shipped in release; the build (includes, `#pragma se`, passes, converter, no folders) before the engine; files and folders, with the plain browser, undo across restarts and `#include`. Database shaders are not moved into files before the last chapters. New examples' headings and order go beside 1b.
+- **The web site** of the app is left as it is during those chapters and overhauled later, with new videos.
+- **Visual changes go upstream as small pull requests first**, the theme only after asking the maintainer (STYLE S7).
+- **A pull request for upstream brings its strings translated** (ru, uk, zh, zh-rTW) and says they are machine-made (the maintainer's remark, 2026-12-19).
+- **Debug builds keep the notification listener**, because the notification uniforms must keep working. Play Protect blocks such an APK from a browser, so debug builds are installed with Obtainium (2026-12-19).
+
+## A folder with a manifest is a project (2026-12-23)
+
+The owner's. A folder with a `shader-project.json` is a project, and the main entry written there is that folder's main entry, wherever the folder lies (SPEC 1). Asked whether such a file in a subfolder should name what starts there, the owner said the rule is not about the Run button: it is about what the folder is, and how UI and UX use it stays open. It replaces "a `shader-project.json` deeper in the tree is an ordinary file".
