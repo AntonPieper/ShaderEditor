@@ -255,9 +255,11 @@ final class SoundMaker {
 		current = next;
 		next = null;
 		release(before);
-		// Made when it draws: unheard, it holds no sensor.
-		sources.stop();
-		builtins = null;
+		// Where the one before drew, what both read keeps running; else its
+		// first block starts it: unheard, it holds no sensor.
+		if (builtins != null) {
+			startSources();
+		}
 		current.applyTuning();
 		readsTouch = current.changes().contains(Change.TOUCH);
 		tell(sources.withWarnings(built));
@@ -271,7 +273,7 @@ final class SoundMaker {
 		release(current);
 		current = null;
 		readsTouch = false;
-		sources.stop();
+		stopSources();
 	}
 
 	private void make(long first) {
@@ -304,14 +306,14 @@ final class SoundMaker {
 	}
 
 	private boolean draw(boolean again, @NonNull float[] pairs) {
-		sources.update(host.nanoTime());
 		pixels.clear();
 		if (builtins == null) {
-			builtins = new ActiveBuiltins(device, current, sources);
+			startSources();
 			if (!sources.getWarnings().isEmpty()) {
 				tell(sources.withWarnings(built));
 			}
 		}
+		sources.update(host.nanoTime());
 		var problem = current.drawBlock(builtins, frame, again, pixels);
 		if (problem != null) {
 			stop();
@@ -325,15 +327,21 @@ final class SoundMaker {
 		return true;
 	}
 
-	// The sensors rest while it is not heard; unheard, as nothing draws,
-	// the sources stop, to start again with the next block it draws.
+	private void startSources() {
+		builtins = new ActiveBuiltins(device, current, sources);
+	}
+
+	private void stopSources() {
+		sources.stop();
+		builtins = null;
+	}
+
+	// Nothing draws until it is heard: no sensor at all, until the next
+	// block it draws.
 	private synchronized void rest() {
 		if (!audible) {
-			// Nothing draws until it is heard: no sensor at all.
-			sources.stop();
-			builtins = null;
+			stopSources();
 		}
-		sources.rest(!audible, false);
 	}
 
 	private synchronized void setReady(boolean ready) {

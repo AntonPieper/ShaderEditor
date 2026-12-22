@@ -287,10 +287,13 @@ public final class SoundPlayer {
 		return copied;
 	}
 
+	// Not while it fades out for good or a pause: that takes what was made,
+	// and what it reads may rest already.
 	private boolean hasRoom() {
 		long made = run.next - run.taken;
 		filling = made < (filling ? second : second / 2);
-		return speaker != null && (ahead ? filling : made < lead * BLOCK);
+		return speaker != null && (sounds() || read) &&
+				(ahead ? filling : made < lead * BLOCK);
 	}
 
 	private boolean sounds() {
