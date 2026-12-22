@@ -139,19 +139,27 @@ public final class ChosenValues implements PictureStore.Follower {
 	}
 
 	/**
-	 * Session to starts with what is kept in session from; with nothing
-	 * where that cannot be read.
+	 * Session to, of the shader now, starts with what is kept in session
+	 * from, where it was the shader was; with nothing where that cannot
+	 * be read.
 	 */
 	public static void carry(ProjectSessions sessions, String from,
-			String to) {
+			ProjectPath was, String to, ProjectPath now) {
 		Map<Place, Value> kept;
 		try {
 			kept = new ChosenValues(sessions.folder(from)).read();
 		} catch (IOException e) {
 			return;
 		}
-		new ChosenValues(sessions.folder(to)).change(
-				state -> state.putAll(kept));
+		Journal.Move move = new Journal.Move(was, now);
+		new ChosenValues(sessions.folder(to)).change(state -> {
+			for (Map.Entry<Place, Value> value : kept.entrySet()) {
+				Place place = value.getKey();
+				state.put(new Place(move.moved(place.shader()),
+						move.moved(place.file()), place.constant()),
+						value.getValue());
+			}
+		});
 	}
 
 	/** Whether text declares constant as a control can be declared. */

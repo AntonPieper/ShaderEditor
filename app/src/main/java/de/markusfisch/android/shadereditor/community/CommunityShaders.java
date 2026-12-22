@@ -76,7 +76,8 @@ public final class CommunityShaders {
 			for (ProjectSessions.Recent other : sessions.recent()) {
 				if (other.locator().kind() == Kind.COMMUNITY &&
 						other.location().equals(shader.id())) {
-					ChosenValues.carry(sessions, other.id(), id);
+					ChosenValues.carry(sessions, other.id(),
+							file(other.locator()), id, entry);
 					break;
 				}
 			}
@@ -131,6 +132,11 @@ public final class CommunityShaders {
 	private static String sum(Locator locator) {
 		String value = locator.value();
 		return value.substring(0, Math.min(SUM, value.length()));
+	}
+
+	private static ProjectPath file(Locator locator) {
+		return ProjectPath.parse(locator.value().substring(SUM + 1))
+				.value();
 	}
 
 	// An id is the author and the path of the file that runs, without its

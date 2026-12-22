@@ -599,6 +599,27 @@ public class CommunityOpeningTest {
 		assertFalse(chosen(third).exists());
 	}
 
+	// The site found another file for the same id: what was chosen for its
+	// own file and for an include goes with it, for another shader stays.
+	@Test
+	public void aNewerVersionWithAnotherFileKeepsWhatWasChosen()
+			throws Exception {
+		App app = app();
+		Shown first = app.take(served("anna/Ink", one("Ink.frag", MAIN)));
+		Files.write(chosen(first).toPath(), ("""
+				Ink.frag\tInk.frag\tX\tFLOAT\t0.75\t0.5
+				Ink.frag\tlib/a.glsl\tY\tFLOAT\t0.75\t0.5
+				B.frag\tlib/a.glsl\tY\tFLOAT\t0.25\t0.5
+				""").getBytes(StandardCharsets.UTF_8));
+		Shown second = app.take(served("anna/Ink",
+				one("Ink/main.frag", MAIN)));
+		assertEquals(Set.of(
+				"Ink/main.frag\tInk/main.frag\tX\tFLOAT\t0.75\t0.5",
+				"Ink/main.frag\tlib/a.glsl\tY\tFLOAT\t0.75\t0.5",
+				"B.frag\tlib/a.glsl\tY\tFLOAT\t0.25\t0.5"),
+				Set.copyOf(Files.readAllLines(chosen(second).toPath())));
+	}
+
 	private File chosen(Shown shown) {
 		return new File(folder.getRoot(), "projects/" + shown.id() +
 				"/controls");
