@@ -454,6 +454,27 @@ public class ControlValuesTest {
 				.contains("const float K = 0.5;"));
 	}
 
+	// Too large for a tree, nothing is known of its names; and what the
+	// tree says of an offset holds for a control too.
+	@Test
+	public void whereNothingIsKnownOrAnOffsetStandsTheTextHasIt() {
+		String control = "#pragma se control min=1 max=8\n" +
+				"const int N = 4;\n";
+		for (String text : List.of(
+				control + "float a[N];\nvoid main() {" +
+						";".repeat(100_000) + "}",
+				"#version 300 es\nprecision highp float;\n" + control +
+						"uniform sampler2D s;\nout vec4 c;\nvoid main() " +
+						"{ c = textureOffset(s, vec2(0.5), ivec2(N)); }")) {
+			texts.put("main.frag", text);
+			var made = adjusted(Map.of(new Control.Key(path("main.frag"),
+					"N"), new double[]{6}));
+			assertTrue(made.build().tunings().isEmpty());
+			assertTrue(program(made.preparation(), "main.frag")
+					.contains("const int N = 6;"));
+		}
+	}
+
 	private List<Control> controls() {
 		var prepared = prepare(null);
 		assertNotNull(prepared.diagnostics().toString(), prepared.plan());

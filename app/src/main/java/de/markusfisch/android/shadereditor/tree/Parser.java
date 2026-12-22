@@ -905,8 +905,9 @@ final class Parser {
 		}
 	}
 
-	// The arguments of a call; returns how many.
-	private int arguments() {
+	// The arguments of a call, the one of number constant, from 1, a
+	// constant; returns how many.
+	private int arguments(int constant) {
 		++p;
 		int count = 0;
 		if (at(Words.VOID) && at(1, Words.RIGHT_PAREN)) {
@@ -918,8 +919,9 @@ final class Parser {
 					miss(Nodes.MISSING);
 					break;
 				}
-				++count;
+				int from = p;
 				assignment();
+				constant(++count == constant, from);
 			} while (accept(Words.COMMA));
 		}
 		expect(Words.RIGHT_PAREN);
@@ -948,7 +950,7 @@ final class Parser {
 			++p;
 			arrays(true);
 			if (at(Words.LEFT_PAREN)) {
-				arguments();
+				arguments(0);
 			} else {
 				miss(Nodes.MISSING);
 			}
@@ -956,9 +958,10 @@ final class Parser {
 		} else if (!name(p)) {
 			miss(Nodes.MISSING);
 		} else if (at(1, Words.LEFT_PAREN)) {
+			int offset = version >= 300 ? Words.offset(s) : 0;
 			value = names.add(Names.CALL, p++, 0);
 			// After the arguments, which may move the steps to a larger array.
-			int count = arguments();
+			int count = arguments(offset);
 			names.b[value] = count;
 			node(Nodes.CALL, from);
 		} else if (at(1, Words.LEFT_BRACKET) &&
@@ -966,7 +969,7 @@ final class Parser {
 			// The constructor of an array of structs: S[2](a, b).
 			value = names.add(Names.TYPE, p++, 0);
 			arrays(true);
-			arguments();
+			arguments(0);
 			node(Nodes.CALL, from);
 		} else {
 			value = names.add(Names.VALUE, p++, 0);
