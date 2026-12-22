@@ -726,7 +726,7 @@ Where the shaders are files the screen is `LibraryScreen`. It owns everything th
 
 Which folder is the library is known in one place, `Projects.isLibrary(key)`: what the library keeps of a file, the ShaderToy conversion and the New sheet ask there instead of being handed the library's session to keep in step. It answers from the first opening of the library in the process, so a screen that is made again knows at once. The drawer alone is still told (`setLibrary`, `closeLibrary`), because for it this is a place to go to, not a question about a file.
 
-The activity keeps what no world owns: the views, the editor, the toolbar and its menu, the picture behind the code and what a run reports of it, the live wallpaper picker. `ScreenSeamTest` keeps it so: the activity names no class of either world besides the two screens where it makes one, and reads `project_mode` once.
+The activity keeps what no world owns: the views, the editor, the toolbar and its menu, the picture behind the code and what a run reports of it, the live wallpaper picker. Review keeps it so, no test: the activity names no class of either world besides the two screens where it makes one, and reads `project_mode` once.
 
 The activity also hands the screen what the user asks for, without looking at what is open: a new shader, a copy, Delete (after the question), Set as wallpaper, the examples, Run, the code button, Add uniform, a quality, and what the editor and the engine report (typing paused, a frame drawn, what a run reported). What needs no world, the activity does on what the screen says is open (`open()`): Save, Share, Run this file, the unsaved mark, and which entries the menu offers.
 
