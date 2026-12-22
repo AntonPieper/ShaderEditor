@@ -1,8 +1,8 @@
 # A visual language for ShaderEditor
 
-Status: proposal of 2026-11-12, revised the same day after the owner's decisions (last section). Two decisions are open: S6, the shape rule, and S8, where the drawer ends (section 9). No production code was written, nothing was pushed. Pictures are in `.foreman/show/style/`; every sheet named below is a PNG there with the HTML it was rendered from next to it (section 11 says how to rebuild them).
+Status: proposal of 2026-11-12, revised the same day after the owner's decisions (last section). Two decisions are open: S6, the shape rule, and S8, where the drawer ends (section 9). No production code was written, nothing was pushed. The sheets named below are not part of the repository.
 
-What is evidence and what is taste is marked. "Measured" means computed from pixels of real screenshots by `show/style/data/measure.mjs`. "Computed" means arithmetic on colour values. Everything about how the recommended design looks is a mock-up; none of it has run on a device.
+What is evidence and what is taste is marked. "Measured" means computed from pixels of real screenshots. "Computed" means arithmetic on colour values. Everything about how the recommended design looks is a mock-up; none of it has run on a device.
 
 ## Summary
 
@@ -36,8 +36,6 @@ What is evidence and what is taste is marked. "Measured" means computed from pix
 ---
 
 ## 1. Audit
-
-![audit](../show/style/sheet-audit.png)
 
 The sheet has the screenshots; each caption names what is wrong and which root cause it comes from. The root causes, each with where it sits in the code:
 
@@ -73,8 +71,6 @@ Argued from the app, not from preference:
 
 ### A. Material 3 by the book
 
-![A](../show/style/sheet-direction-a-material.png)
-
 - **Says:** an Android app like the others on this phone.
 - **What it is:** what the theme already asks for, carried through: dynamic colour, tonal opaque surfaces, pill selection, 28 dp sheets, standard components everywhere, hard-coded colours deleted.
 - **Cost to build:** the lowest. Mostly deleting overrides. It does not answer the app's own problem, text over a picture; that needs section 5 in any direction.
@@ -87,8 +83,6 @@ Argued from the app, not from preference:
 
 ### B. Glass over the shader
 
-![B](../show/style/sheet-direction-b-glass.png)
-
 - **Says:** the picture is everything; the app is a pane on it.
 - **What it is:** every surface is a translucent pane with the picture blurred behind it, on every screen; white is the only accent; colour comes from the picture.
 - **Cost to build:** the highest. Android cannot blur a GL surface behind views: the window-blur API (Android 12) blurs what is behind the window, a `RenderEffect` blurs a view's own content. The blur has to be drawn by the app's presentation step for each pane's rectangle, every frame. Settings, Examples and Add uniform are separate activities without the GL surface; they would have to become panels of the main activity or carry a frozen frame.
@@ -100,8 +94,6 @@ Argued from the app, not from preference:
 - **Worst at:** cost and legibility at once. And a settings list over a moving picture is harder to read for no gain.
 
 ### C. Instrument (recommended)
-
-![C](../show/style/sheet-direction-c-instrument.png)
 
 - **Says:** a precise tool; your picture and your code are the colour.
 - **What it is:** a fixed neutral dark scheme of four surface tones, one accent (icon blue), an error red and a warning amber. The library's standard components with their standard shapes and behaviour, fed that scheme through the theme. Translucent only where the picture is being looked at: the code and its bars. The picture behind code limited in brightness; a lighter syntax palette. The code font for everything that is GLSL.
@@ -167,9 +159,7 @@ A flat layer of black cannot fix this without removing the picture: to bring a w
 
 ### 5.2 Options, on the same frames
 
-![options](../show/style/sheet-reading-1-options.png)
-
-Lowest "worst" contrast over the eight frames, for comments and for the weakest other code colour (measured; the full tables are in `show/style/data/report.txt`):
+Lowest "worst" contrast over the eight frames, for comments and for the weakest other code colour (measured):
 
 | Treatment | Today's colours | Lighter colours (5.4) | Picture left, mean brightness of 255 (GLES 3 / Clock) | Cost |
 | --- | --- | --- | --- | --- |
@@ -198,15 +188,13 @@ Feasibility I checked in the code: the presentation step exists for every frame 
 ### 5.3 What is decided
 
 - **The limit, default ceiling `#333`, with the lighter palette of 5.4.** The scrim `@color/background_editor` becomes transparent.
-- **Target: 4.5 : 1 for every code colour against the brightest pixel the limit allows.** That is WCAG's AA for body text. Not 3 : 1, because 12 sp regular monospace is the opposite of large text. Not 7 : 1, because that needs a ceiling near `#1A` and leaves a mean brightness under 20 of 255. **Comments and line numbers are held to 3 : 1** instead: they are read when one wants to, not at a glance, and at 4.8 comments stood as bright as the code beside them, so they could not be skipped (the owner, 2026-11-15: "too strong, making them hard to ignore"). 3 : 1 is WCAG's floor for large text and for parts of the screen one must still make out; comments keep a margin above it at Balanced (3.8) and are 6.3 on a dark picture (`show/comment-colour-1/`).
+- **Target: 4.5 : 1 for every code colour against the brightest pixel the limit allows.** That is WCAG's AA for body text. Not 3 : 1, because 12 sp regular monospace is the opposite of large text. Not 7 : 1, because that needs a ceiling near `#1A` and leaves a mean brightness under 20 of 255. **Comments and line numbers are held to 3 : 1** instead: they are read when one wants to, not at a glance, and at 4.8 comments stood as bright as the code beside them, so they could not be skipped (the owner, 2026-11-15: "too strong, making them hard to ignore"). 3 : 1 is WCAG's floor for large text and for parts of the screen one must still make out; comments keep a margin above it at Balanced (3.8) and are 6.3 on a dark picture.
 - **It holds for every shader, by construction, not only for the examples**: no pixel behind code is brighter than `#333`, and on `#333` the palette has 5.9 (keywords), 6.5 to 8.7 (the others), 12.6 (text), and 3.8 (comments) and 3.9 (line numbers) against their own target. Measured on the eight frames for the earlier comment colour `#9BA1A8` the worst was 5.0 and 6.0, a first-percentile figure on frames that never reach white; in the running app, on shaders that do reach the ceiling (Texture, Electric Fade), the measured worst was the computed 4.85 and 5.9.
 - **What stays adjustable:** one setting, "Picture behind code", with three values (`sheet-reading-2-levels.png`): **Bright** (ceiling `#4D`: in the worst case comments 2.5, invalid characters 3.4, keywords 3.9, control-flow words 4.4 and line numbers 2.6, all below their target; for people who prefer the picture), **Balanced** (`#33`, default), **Dim** (`#1A`: comments 5.2, every other code colour 8.1 or more). A list of three, like the other settings, not a slider: each value has a known guarantee.
 - **The eye button** shows the picture untouched, as today; on a Markdown file it shows the rendered page, and the limit stays.
 - **How it fits the rest:** it is the first of the two translucency levels of 6.2, and both follow one rule: fix the brightest thing that can be behind a surface's text, so that the surface's dimmest text keeps 4.5 : 1. For code the limit does it in the engine; for the bars a view colour does it.
 - **It changes on one occasion only:** the eye button, which today removes the black and then removes the limit. Nothing else moves it: not the shader, not typing, not the drawer.
 - **Line marks and selection darken, never lighten.** A light tint over the ceiling would eat the margin that comments have. The marks in 6.9 are dark tints: comments keep 4.2 on an error line and 3.8 on a warning line; on a selection text has 9.8, keywords 4.6, comments 2.9 (all computed for the worst case).
-
-![levels](../show/style/sheet-reading-2-levels.png)
 
 ### 5.4 The syntax palette
 
@@ -238,8 +226,6 @@ The 21 `syntax_*` names stay as they are and point at these nine, so the highlig
 It is not free of confusions, and no palette with five hues is. The honest weak pair is number against flow for red-green deficiencies. Today's palette is worse in every row (protanopia: keyword / built-in 12, number / flow 11; tritanopia: built-in / qualifier 6).
 
 ### 5.5 Two awkward pictures
-
-![questions](../show/style/sheet-reading-3-questions.png)
 
 The owner asked what happens with a shader that is mostly black with a few bright spots, and with one that constantly changes brightness. Both questions assume the backdrop is adjusted dynamically. It is not: the limit is the same fixed curve for every pixel of every frame, and a pixel value always comes out the same. The option that *would* adjust dynamically is "adaptive" in 5.2, and these two cases are why it is rejected.
 
@@ -286,8 +272,6 @@ All fixed, in `values/colors.xml`, mapped once in the theme (`Theme.Material3.Da
 | `se_on_accent_container` | `#D6EAFF` | `colorOnPrimaryContainer`, `colorOnSecondaryContainer` | All text and marks on it (7.3 : 1) |
 
 **The accent is a setting.** By default it is the fixed blue above. The setting "Use device colours" (`use_device_colours`, under a new category Appearance, off by default, shown only on Android 12 and later, where the device has such colours) lets it follow the wallpaper (`sheet-accent-setting.png`).
-
-![accent](../show/style/sheet-accent-setting.png)
 
 | Follows the device when the setting is on | Stays fixed, always |
 | --- | --- |
@@ -472,8 +456,6 @@ Binding for the editor view (EDITOR 4.4).
 
 ## 7. The new drawer in the recommended style
 
-![drawer](../show/style/sheet-recommended-2-drawer.png)
-
 `c-11-drawer-library.png`, `c-12-drawer-folders.png`, `c-13-drawer-project.png` and `c-14-row-menu.png` (drawn with the recommended answers to S6 and S8) redraw `r-02`, `r-03`, `r-04` and `r-21`. Structure, content and gestures are unchanged, and so is more of the look than in my first draft: the pill-shaped buttons and the filled chip in the toolbar were right. Every difference:
 
 | # | Mock-up as accepted | Redrawn |
@@ -496,7 +478,7 @@ Binding for the editor view (EDITOR 4.4).
 
 **The accent**: the icon's blue by default, the device's colours as a setting (decided; 6.1).
 
-**The first implementation** (`show/nav-1/`, three screenshots on the sheet). To change:
+**The first implementation** (three screenshots on the sheet). To change:
 
 1. The code shows through the panel. Make the panel solid, and let it run from the top edge to the bottom edge (S8): today it stops under a translucent toolbar and above a translucent strip.
 2. The selected row is a 17 % tint that is hard to find over a bright shader; make it the solid container colour (difference 3).
@@ -549,9 +531,7 @@ Two. Everything else is decided (last section).
 
 ### S6. Shape: one rule
 
-![shapes](../show/style/sheet-shapes.png)
-
-**What is in use.** Going through `c-01` to `c-19` as they were, and the first built drawer (`show/nav-1/`):
+**What is in use.** Going through `c-01` to `c-19` as they were, and the first built drawer:
 
 | Corner | In the recommended frames until now | In the first built drawer |
 | --- | --- | --- |
@@ -577,8 +557,6 @@ Why 1: it is the only one of the three that removes the mixture without creating
 
 ### S8. Where the drawer ends
 
-![edges](../show/style/sheet-drawer-edges.png)
-
 The owner found it wrong that the solid drawer stops abruptly under the toolbar and above the navigation bar. It does because the drawer layout is a child *under* the toolbar in `activity_main.xml`, and the strip over the gesture bar is a separate translucent view. (`TouchThruDrawerLayout` is not the reason: that class only lets touches through to the shader where its picture lies open, wherever the drawer is, and stays as it is.)
 
 - **a (recommended). A standard full-height modal drawer.** The panel runs from the top edge to the bottom edge, behind the status bar and the navigation bar, with its own insets; its header sits in the toolbar's place and has the toolbar's height, so the list starts where the code starts; the scrim covers everything beside it, the rest of the toolbar included.
@@ -594,7 +572,7 @@ Why a: it is the drawer every Android user knows, it removes both seams instead 
 
 ## 10. Not captured, not verified
 
-- **Not captured:** the crop screen and the screens after picking an image (they need Android's picker, which I may not drive); the wallpaper picker and the full-screen preview (older captures exist under `show/sweep-3`, `show/camera`); landscape (an older capture exists, `show/X2`). The soft keyboard does not appear on this emulator, so audit 23 and 24 are earlier captures.
+- **Not captured:** the crop screen and the screens after picking an image (they need Android's picker, which I may not drive); the wallpaper picker and the full-screen preview (older captures exist); landscape (an older capture exists). The soft keyboard does not appear on this emulator, so audit 23 and 24 are earlier captures.
 - **Five of the eight measured frames are from today's emulator**: GLES 3, Clock, Texture, Electric Fade and Swirl. Three are earlier captures of the same build family, one of which (the white corner) is a user's shader, not a bundled example. Fourteen of the twenty examples were not measured; the limit's guarantee does not depend on them.
 - **The limit was simulated on screenshots, not compiled.** The arithmetic is on encoded values, as the screen blends today; I checked that model against one real screenshot. That the presentation shader is the only place the picture reaches the screen is read from the code, not tested.
 - **WCAG contrast is a model.** It ignores hue, motion and the thinness of strokes. Nobody has read code over the limited picture on a phone.
@@ -611,14 +589,7 @@ Why a: it is the drawer every Android user knows, it removes both seams instead 
 
 ## 11. Files
 
-All under `.foreman/show/style/`.
-
-- `sheet-*.png` (15) and `c-*.png` (20), each with its `.html`. The `c-*` frames are drawn with the recommended answers to S6 and S8.
-- `shots/`: the real screenshots. `a*` (28) and `r-<example>-code` / `-picture` (20) were captured today; `x-*`, `n-*` and `r-NN-*` are copies from other folders of `show/`.
-- `assets/frames/`: the pictures behind the code, cropped from `r-*-picture.png`, and their limited versions (`-l4d`, `-l33`, `-l1a`).
-- `data/measure.mjs` (contrast), `data/palette.mjs` (colour-vision check), `data/frames.mjs` (applies the limit), `data/questions.mjs` (the two cases of 5.5), `data/report.txt` and `data/contrast.json` (results).
-- `lib.mjs` (parts), `screens.mjs` (screens per direction), `sheets.mjs` and `build.mjs` (pages), `assets/style.css` (the three directions as CSS variables).
-- Rebuild: `node data/measure.mjs > data/report.txt; node build.mjs && ./render.sh`. Rendering uses Playwright's Chromium from the npx cache.
+None of these is part of the repository.
 
 The mock-ups use the app's own material: `jetbrains_mono.ttf`, the thumbnails from `drawable-nodpi`, the bundled sources from `res/raw` coloured by a small lexer, the app's vector icons, and Material Symbols outlined (fetched from Google Fonts) for icons the app does not have yet. The keyboard is a grey placeholder.
 

@@ -52,7 +52,7 @@ The owner's words: a keystroke "must take milliseconds, not 10s, not 100s and de
 
 ## 2. Why the stock widget cannot meet them
 
-Read from the API 36.1 framework sources in the local SDK (`android/widget/TextView.java`, `Editor.java`, `android/text/DynamicLayout.java`, `SpannableStringBuilder.java`, `Layout.java`). Line numbers refer to those files. The other agent's report (`.foreman/reviews/editor-large-file.md`) found the first three mechanisms by profiling; I confirmed them in the source and add the rest.
+Read from the API 36.1 framework sources in the local SDK (`android/widget/TextView.java`, `Editor.java`, `android/text/DynamicLayout.java`, `SpannableStringBuilder.java`, `Layout.java`). Line numbers refer to those files. A separate report found the first three mechanisms by profiling; I confirmed them in the source and add the rest.
 
 ### What is proportional to the text, and whether configuration removes it
 

@@ -2,7 +2,7 @@
 
 status: proposal, for the owner to decide (section 8)
 written: 2026-11-13, design sub-agent, on `integration/project-mode` at `f2da2e33`
-answers: `.foreman/reviews/project-core-2.md` (verdict "rework") and the owner's questions on memory, undo, drafts and flash wear
+answers: an independent review of the project core (verdict "rework") and the owner's questions on memory, undo, drafts and flash wear
 
 How to read the evidence marks: **[code]** I read it in this checkout, **[doc]** quoted from documentation or source I fetched today, **[probe]** I ran it (throwaway, outside the repo), **[review]** the reviewer ran or traced it, **[memory]** from my memory and not checked, **[judgement]** my assessment.
 
@@ -293,7 +293,7 @@ record*  length, start, removed length, inserted UTF-8, CRC-32      (appended, n
 
 Replaying yielded the same text as editing in memory in all three. Replay costs 3 to 5 µs a record whatever the file size, so the 128 KB bound (about 12,000 records) is about 40 to 70 ms here and well under a second on a phone, once, on the worker, when that file is opened. The same probe measured 2.2 bytes of heap per character for a 2 MB `Text` on the JVM, which agrees with EDITOR.md 4.1 ("about 2 bytes per character including the tree").
 
-Probe source: `/Users/anton/dev/ShaderEditor/.foreman/proposals/file-lifecycle-probes/JournalProbe.java` (it does not write files and does not measure sync or flash behaviour).
+The probe source is not part of the repository (it does not write files and does not measure sync or flash behaviour).
 
 **What a refresh costs, and where.** For every file with unsaved text a refresh reads the stored file, decodes it as opening does and compares it with the unsaved text; for a file that is not in memory it also reads the journal. A reviewer measured, on a desktop JVM with real folders: one shown modified 16 MiB document about 140 to 180 ms, twenty unsaved 1 MiB files not in memory about 260 to 300 ms; no phone number. All of it, the read, the decoding, the journal replay and the comparison, runs on the worker. Main captures the document's immutable text when it asks (constant time) and takes the answer (a few field assignments; a replacement of the text only when a file without unsaved text changed).
 

@@ -1,6 +1,6 @@
 # Navigation once the app has projects
 
-Status: proposal of 2026-11-12, for the owner to decide. No production code was written. Pictures are in `.foreman/show/nav-design/`; each one named below is a PNG there, with the HTML it was rendered from next to it.
+Status: proposal of 2026-11-12, for the owner to decide. No production code was written. The pictures named below are not part of the repository.
 
 ## Summary
 
@@ -500,8 +500,6 @@ On a phone in landscape the drawer is the same, with 44 dp rows. From 840 dp of 
 
 ### 6.10 The first attempt's lessons, one by one
 
-From `.foreman/proposals/first-ui-lessons.md`.
-
 | Lesson | Here |
 | --- | --- |
 | The title area is crushed; "Preview: main.frag" and the error count are cut off; the project's name is never visible | The frame rate leaves the second line (D3). The second line is "▶ file · folder" and is cut from the end, so the folder goes first and the running file last. The error count is on the error button |
@@ -525,7 +523,7 @@ From `.foreman/proposals/first-ui-lessons.md`.
 
 ## 7. Pictures
 
-All under `.foreman/show/nav-design/`. `node build.mjs && ./render.sh` regenerates every page and picture; `lib.mjs` has the parts, `frames-recommended.mjs` and `frames-models.mjs` the screens, `assets/nav.css` the styles. Rendering used Playwright's headless Chromium, which is installed on this machine; `render.sh` falls back to Google Chrome.
+The mock-ups and the scripts that render them are not part of the repository.
 
 The mock-ups use the app's own material: colours from `colors.xml` and `syntax_colors.xml`, the editor font `jetbrains_mono.ttf`, icons from the app's vector drawables (the folder, file and image icons from the first attempt's branch), thumbnails from `drawable-nodpi/thumbnail_*.png`, and the list style of today's Examples screen as seen on the emulator. Icons the app does not have (arrows, lock, pencil and a few more) are standard Material shapes. The pictures behind the code are gradients or blurred thumbnails, not running shaders. The three screenshots of today's app and the five of the first attempt on sheet 0 are real.
 
@@ -665,7 +663,7 @@ Decided again on 2026-11-15, after following references made going back frequent
 
 ## 11. One library on screen
 
-Where project mode is on, the shaders of the database have moved into the library (SPEC 12.2, UX 8), and the screens show the library only. Nothing on screen reads the list of database shaders any more, except the one section below for the shaders that could not move. This section says how the parts of section 6 apply to that. Pictures: `.foreman/show/library-ui-1/`.
+Where project mode is on, the shaders of the database have moved into the library (SPEC 12.2, UX 8), and the screens show the library only. Nothing on screen reads the list of database shaders any more, except the one section below for the shaders that could not move. This section says how the parts of section 6 apply to that.
 
 ### 11.1 Where the library sits
 
