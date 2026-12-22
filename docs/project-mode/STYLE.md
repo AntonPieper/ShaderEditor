@@ -316,7 +316,7 @@ Fixed colours exist because of the picture: a surface that takes the device's co
 | Level | What it is | Where | Over white, computed |
 | --- | --- | --- | --- |
 | **Code** | No colour. The engine limits the picture: `limit` uniform, ceiling from the setting, default `@integer/code_picture_ceiling` = 51 | The editor | Comments 3.8, text 12.6 |
-| **Bar** | `se_level_bar` = `#CC121316` (80 % of `se_surface`) | Toolbar with the status bar, the extra-keys row, the gesture or navigation bar strip | Becomes `#414245`; text 8.6, dim text 4.5 |
+| **Bar** | `se_level_bar` = `#CC121316` (80 % of `se_surface`) | Toolbar with the status bar, the row of pictures under it that the name opens (NAVIGATION 6.1), the extra-keys row, the gesture or navigation bar strip | Becomes `#414245`; text 8.6, dim text 4.5 |
 | **Solid** | `se_surface` … `_3`, opaque | The drawer, sheets, menus, dialogs, the conflict bar, Full screen's line, every screen without a picture | – |
 
 Behind the drawer, a sheet or a dialog: the library's scrim. `primary_translucent`, `background_editor`, `background_drawer`, `background_progress` and `background_item_pressed` go.
@@ -350,6 +350,7 @@ Spacing is 4, 8, 12, 16 or 24 dp; nothing else.
 | `se_tap_target` | 48 dp | Minimum for anything tappable; 44 dp only for keys in the extra-keys row (`se_key_height`), where a 48 dp row would cost a line of code; and the parts of a path of several lines, which stand 36 dp apart (`navigation_path_line`), the first and the last line each with the header's padding added to it (42 dp at two lines), so a path of one line has 48 dp |
 | `se_icon` / `se_mark` | 24 / 18 dp | Icons in a 48 dp target, and the chevron at the end of a row that opens a folder; the wallpaper mark at the end of a row |
 | `navigation_folder_mark_padding` | 2 dp | The folder mark: an 18 dp (`se_mark`) square on `colorSurfaceContainerHighest` with 8 dp corners, the `folder` icon at 14 dp in the row's mark colour, at the lower end of a folder's picture inside its 40 dp, only on a folder that shows one picture, as in the folder chooser and the search; a folder with the folder icon has no mark. It has no spoken text of its own: the row says "folder" |
+| `step_tile` / `step_picture` | 88 dp, 64 dp (44 dp in landscape, `step_picture_landscape`) | A tile of the row under the shader's name, and its picture: wider by 0.6 of the font scale above 1, so that two names that differ at their end stay apart. The row says its list as a `TitleSmall` heading, has no border and no fill of its own but the bar level, and marks the running tile by the selected background alone |
 | `navigation_state_mark` | 16 dp | The running and read-only marks at the end of a row and in the drawer header (6.6) |
 | `navigation_mark_spacing` | 8 dp | Between the text of a row and each mark after it |
 | `se_thumbnail` / `_large` | 40 / 56 dp | Shader pictures in lists; in Examples. Never cut to a circle: the corners are part of the picture |

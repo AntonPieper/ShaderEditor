@@ -14,6 +14,7 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
+import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
 
@@ -188,8 +189,10 @@ final class SoundMaker {
 		device.disable(GLES20.GL_DEPTH_TEST);
 		device.setClearColor(0f, 0f, 0f, 1f);
 		device.createContextResources(version);
-		formats = device.targetFormats(version);
-		return version < 3 || !formats.halfFloatRendering()
+		formats = device.tried(device.targetFormats(version),
+				List.of(HostDirective.Format.RGBA16F));
+		return version < 3 ||
+				!formats.drawn().contains(HostDirective.Format.RGBA16F)
 				? "it needs OpenGL ES 3.0 and a device that draws into " +
 				"half-float textures"
 				: null;
@@ -326,7 +329,7 @@ final class SoundMaker {
 		pixels.clear();
 		if (builtins == null) {
 			startSources();
-			if (!sources.getWarnings().isEmpty()) {
+			if (sources.takeWarned()) {
 				tell(sources.withWarnings(built));
 			}
 		}

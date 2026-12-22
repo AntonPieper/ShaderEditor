@@ -42,9 +42,12 @@ final class PassSchedule {
 	// Whether it is drawn at all, in every frame or on reset.
 	@NonNull
 	private final boolean[] drawing;
-	// By pass: how many textures its target has.
+	// By pass: how many textures each output of its target has.
 	@NonNull
 	private final int[] textures;
+	// By pass: the locations of its out variables that are read, as bits.
+	@NonNull
+	private final int[] locations;
 
 	private PassSchedule(
 			@NonNull int[] frame,
@@ -55,7 +58,8 @@ final class PassSchedule {
 			@NonNull boolean[] initialized,
 			@NonNull boolean[] drawnOnReset,
 			@NonNull boolean[] drawing,
-			@NonNull int[] textures) {
+			@NonNull int[] textures,
+			@NonNull int[] locations) {
 		this.frame = frame;
 		this.reset = reset;
 		this.draws = draws;
@@ -65,6 +69,7 @@ final class PassSchedule {
 		this.drawnOnReset = drawnOnReset;
 		this.drawing = drawing;
 		this.textures = textures;
+		this.locations = locations;
 	}
 
 	// backbuffer tells for every pass whether its program reads its
@@ -142,8 +147,26 @@ final class PassSchedule {
 		var history = new boolean[count];
 		var textures = new int[count];
 		var drawing = new boolean[count];
+		var locations = new int[count];
 		for (int i = 0; i < count; ++i) {
 			drawing[i] = passes.get(i).perFrame() || drawnOnReset[i];
+			// Only what is read gets a texture: the running picture, an
+			// initial one, one that starts as one and a backbuffer are
+			// location 0, and so is what a pass with one out variable, or
+			// none, writes.
+			locations[i] |= backbuffer[i] || passes.get(i).initial() != null ||
+					plan.programs().get(passes.get(i).program()).outputs()
+							.size() < 2 ? 1 : 0;
+			for (var input : passes.get(i).inputs()) {
+				if (producer(input) > -1) {
+					locations[producer(input)] |= 1 << input.source()
+							.output();
+				}
+			}
+			var initial = passes.get(i).initial();
+			if (initial != null && initial.kind() == Source.Kind.PASS) {
+				locations[initial.pass()] |= 1;
+			}
 			target[i] = passes.get(i).perFrame() || drawnOnReset[i] ||
 					initialized[i];
 			// A pass drawn on reset must not draw over what it starts as
@@ -155,8 +178,18 @@ final class PassSchedule {
 					? 1
 					: itself[i] && passes.get(i).target().steps() > 1 ? 3 : 2;
 		}
+		locations[plan.output()] |= 1;
+		// The running file with several out variables keeps each of them:
+		// the sheet shows what it writes, also what nothing reads.
+		var written = plan.programs().get(passes.get(plan.output())
+				.program()).outputs();
+		for (var output : written) {
+			if (written.size() > 1 && output.location() >= 0) {
+				locations[plan.output()] |= 1 << output.location();
+			}
+		}
 		return new PassSchedule(order(passes), reset, draws, target, history,
-				initialized, drawnOnReset, drawing, textures);
+				initialized, drawnOnReset, drawing, textures, locations);
 	}
 
 	// A later entry with the same shader stretches what that one drew.
@@ -188,6 +221,11 @@ final class PassSchedule {
 	// How many textures the target of the pass has.
 	int textures(int pass) {
 		return textures[pass];
+	}
+
+	// The locations of the out variables of the pass that are read, as bits.
+	int locations(int pass) {
+		return locations[pass];
 	}
 
 	// Whether its initial content is drawn on reset; initial content

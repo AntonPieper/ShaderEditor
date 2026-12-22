@@ -24,7 +24,8 @@ final class FakeEngine {
 	// A context of this version that draws into every format.
 	FakeEngine(@NonNull Preparation preparation, int glesVersion) {
 		this(new FakeGlDevice(), preparation, TargetFormats.of(glesVersion,
-				"GL_OES_texture_half_float GL_EXT_color_buffer_half_float"));
+				"GL_OES_texture_half_float GL_EXT_color_buffer_half_float " +
+						"GL_EXT_color_buffer_float"));
 	}
 
 	FakeEngine(@NonNull FakeGlDevice device,

@@ -49,14 +49,17 @@ public interface ProjectFiles {
 				: null;
 	}
 
-	// null when SHA-256 is not available.
-	static String revision(byte[] bytes) {
-		MessageDigest digest;
+	// Every Java platform has it.
+	static MessageDigest sha256() {
 		try {
-			digest = MessageDigest.getInstance("SHA-256");
+			return MessageDigest.getInstance("SHA-256");
 		} catch (NoSuchAlgorithmException e) {
-			return null;
+			throw new AssertionError(e);
 		}
+	}
+
+	static String revision(byte[] bytes) {
+		MessageDigest digest = sha256();
 		digest.update(bytes);
 		return revision(digest);
 	}

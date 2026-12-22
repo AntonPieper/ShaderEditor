@@ -4,15 +4,10 @@ import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 
 import android.hardware.Sensor;
-import android.hardware.SensorEventListener;
-
-import androidx.annotation.NonNull;
 
 import org.junit.Test;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 
 public class GyroscopeListenerTest {
 	private static final float EPSILON = 1e-6f;
@@ -143,46 +138,23 @@ public class GyroscopeListenerTest {
 		assertArrayEquals(a, again, 0f);
 	}
 
-	private static final class Registry implements SensorRegistry {
-		final Set<Integer> present;
-		final List<Integer> registered = new ArrayList<>();
-		int unregistered;
-
-		Registry(Integer... types) {
-			present = Set.of(types);
-		}
-
-		@Override
-		public boolean register(@NonNull SensorEventListener listener, int type, int period) {
-			if (present.contains(type)) {
-				registered.add(type);
-			}
-			return present.contains(type);
-		}
-
-		@Override
-		public void unregister(@NonNull SensorEventListener listener) {
-			++unregistered;
-		}
-	}
-
 	@Test
 	public void theGameVectorIsUsedAndWithoutOneTheGyroscope() {
-		var withVector = new Registry(Sensor.TYPE_GAME_ROTATION_VECTOR,
+		var withVector = new FakeSensors(Sensor.TYPE_GAME_ROTATION_VECTOR,
 				Sensor.TYPE_GYROSCOPE);
 		assertEquals(true, new GyroscopeListener(withVector).register());
 		assertEquals(List.of(Sensor.TYPE_GAME_ROTATION_VECTOR), withVector.registered);
 
-		var without = new Registry(Sensor.TYPE_GYROSCOPE);
+		var without = new FakeSensors(Sensor.TYPE_GYROSCOPE);
 		assertEquals(true, new GyroscopeListener(without).register());
 		assertEquals(List.of(Sensor.TYPE_GYROSCOPE), without.registered);
 
-		assertEquals(false, new GyroscopeListener(new Registry()).register());
+		assertEquals(false, new GyroscopeListener(new FakeSensors()).register());
 	}
 
 	@Test
 	public void startsAtOnesAndTheFirstReadingMovesNothing() {
-		var listener = new GyroscopeListener(new Registry(Sensor.TYPE_GAME_ROTATION_VECTOR));
+		var listener = new GyroscopeListener(new FakeSensors(Sensor.TYPE_GAME_ROTATION_VECTOR));
 		listener.register();
 		float[] out = new float[3];
 		listener.sample.read(out);
@@ -199,13 +171,13 @@ public class GyroscopeListenerTest {
 	// is the new start.
 	@Test
 	public void afterHomeAndBackItStartsAgainFromWhereThePhoneLies() {
-		var registry = new Registry(Sensor.TYPE_GAME_ROTATION_VECTOR);
+		var registry = new FakeSensors(Sensor.TYPE_GAME_ROTATION_VECTOR);
 		var listener = new GyroscopeListener(registry);
 		listener.register();
 		listener.onVector(lie());
 		listener.onVector(lying(lie(), new float[]{1f, 0f, 0f}, 1f));
 		listener.unregister();
-		assertEquals(1, registry.unregistered);
+		assertEquals(1, registry.unregistrations.size());
 
 		float[] later = lying(lie(), new float[]{0f, 1f, 0f}, 2f);
 		listener.register();
@@ -220,7 +192,7 @@ public class GyroscopeListenerTest {
 	// The screen's turn is no input: the phone has not moved, the value stays.
 	@Test
 	public void theScreenTurningChangesNothing() {
-		var listener = new GyroscopeListener(new Registry(Sensor.TYPE_GAME_ROTATION_VECTOR));
+		var listener = new GyroscopeListener(new FakeSensors(Sensor.TYPE_GAME_ROTATION_VECTOR));
 		listener.register();
 		listener.onVector(lie());
 		float[] pose = lying(lie(), new float[]{0f, 1f, 0f}, 1f);

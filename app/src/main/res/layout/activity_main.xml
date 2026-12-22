@@ -86,6 +86,9 @@
 						android:textColor="?attr/colorOnSurfaceVariant"
 						android:visibility="gone" />
 
+					<!-- The row of the shader's name, over what is below -->
+					<include layout="@layout/step_row" />
+
 				</androidx.coordinatorlayout.widget.CoordinatorLayout>
 
 				<!-- Navigation Drawer -->

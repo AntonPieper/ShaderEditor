@@ -387,6 +387,11 @@ public class ShaderView extends GLSurfaceView {
 		engine.showPass(file);
 	}
 
+	// Of a pass with several out variables, the one at location.
+	public void showPass(@Nullable ProjectPath file, int location) {
+		engine.showPass(file, location);
+	}
+
 	// After the value of a tuning set with the plan changed.
 	public void applyTuning() {
 		queueEvent(engine::applyTuning);

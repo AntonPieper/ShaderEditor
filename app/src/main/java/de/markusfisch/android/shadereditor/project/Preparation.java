@@ -279,7 +279,8 @@ public record Preparation(
 
 	private static RenderPlan.Program program(PassGraph.Node node) {
 		return new RenderPlan.Program(node.file, node.source.lines(),
-				node.source.sourceMap(), node.source.head());
+				node.source.sourceMap(), node.source.head(), null,
+				node.source.outputs());
 	}
 
 	private static RenderPlan.Sound sound(PassGraph graph,
@@ -314,7 +315,7 @@ public record Preparation(
 			Source from = Source.ENGINE;
 			Frame frame = Frame.CURRENT;
 			if (edge.producer() != null) {
-				from = Source.pass(index.get(edge.producer()));
+				from = Source.pass(index.get(edge.producer()), edge.output());
 				frame = input.frame() != null ? input.frame() : frame;
 			} else if (input.word() != null) {
 				from = Source.word(input.word());

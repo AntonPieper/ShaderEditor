@@ -13,7 +13,9 @@ import java.util.Set;
  * @param count   how many the section has, or -1 to say none
  * @param ordered whether the order can be chosen at the heading
  * @param tile    whether the row is a tile where pictures are shown
- * @param link    what stands at the end of a heading to go on, or null
+ * @param link    what stands at the end of a heading to go on, or null;
+ *                a row has that of the section it stands in, so that it
+ *                is known to be one of Recent whatever its picture is
  */
 public record Item(String heading, int count, boolean ordered, Row row,
 		boolean tile, boolean selected, Set<Row.Mark> marks, Tap tap,
@@ -74,9 +76,14 @@ public record Item(String heading, int count, boolean ordered, Row row,
 		/**
 		 * The place of the row with key that level lists, where a row of
 		 * mounts leads into another folder opened before: the key of what
-		 * is in that folder starts with the row's key and a slash.
+		 * is in that folder starts with the row's key and a slash. A
+		 * shader of somebody else is in a place of its own.
 		 */
 		public static Place of(Level level, String key, List<Row> mounts) {
+			String other = Others.id(key);
+			if (other != null) {
+				return Others.place(other);
+			}
 			for (Row mount : mounts) {
 				if (key.startsWith(mount.key() + "/")) {
 					return file(mount.enters().key(),
@@ -116,7 +123,7 @@ public record Item(String heading, int count, boolean ordered, Row row,
 			if (section.heading() != null) {
 				items.add(new Item(section.heading(), section.count(),
 						// One has no order.
-						section.ordered() && section.count() > 1, null,
+						section.ordered() && section.count() != 1, null,
 						false, false, EnumSet.noneOf(Row.Mark.class),
 						Tap.NOTHING, section.link()));
 			}
@@ -144,7 +151,8 @@ public record Item(String heading, int count, boolean ordered, Row row,
 								row.key().isEmpty()
 								? Tap.NOTHING
 								: Tap.of(row.kind(),
-										runs || used.contains(place))));
+										runs || used.contains(place)),
+						section.link()));
 			}
 		}
 		return items;

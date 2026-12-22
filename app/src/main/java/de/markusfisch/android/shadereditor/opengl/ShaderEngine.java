@@ -12,6 +12,7 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -209,6 +210,7 @@ public final class ShaderEngine {
 	// The file of the pass shown instead of the output, or null.
 	@Nullable
 	private volatile ProjectPath shown;
+	private volatile int shownLocation;
 	private volatile boolean paused;
 	// How fast the clock goes (SPEC 3.3), and what the GL thread told
 	// the inputs and the host of it last.
@@ -236,8 +238,9 @@ public final class ShaderEngine {
 	private final AtomicBoolean restartAsked = new AtomicBoolean();
 	private final AtomicBoolean againAsked = new AtomicBoolean();
 	private final AtomicBoolean paceChanged = new AtomicBoolean();
-	// What formats says of rgba16f targets, for any thread.
-	private volatile boolean halfFloat;
+	// The formats that formats says are drawn into, for any thread.
+	private volatile Set<HostDirective.Format> drawn =
+			Set.of(HostDirective.Format.RGBA8);
 	private float fTimeMax = DEFAULT_FTIME_MAX;
 	// GL thread only.
 	private final FrameRateReport rate = new FrameRateReport();
@@ -388,7 +391,13 @@ public final class ShaderEngine {
 	// frame); else, and for null, the output. Nothing that runs changes,
 	// and thumbnails stay of the output.
 	public void showPass(@Nullable ProjectPath file) {
+		showPass(file, 0);
+	}
+
+	// As above, of a pass with several out variables the one at location.
+	public void showPass(@Nullable ProjectPath file, int location) {
 		shown = file;
+		shownLocation = location;
 		requestRender();
 	}
 
@@ -460,8 +469,8 @@ public final class ShaderEngine {
 	}
 
 	// Any thread; false before there is a context.
-	public boolean drawsHalfFloat() {
-		return halfFloat;
+	public Set<HostDirective.Format> drawnFormats() {
+		return drawn;
 	}
 
 	// The OpenGL ES major version; 0 before there is a context.
@@ -517,7 +526,7 @@ public final class ShaderEngine {
 		device.createContextResources(version);
 		formats = device.targetFormats(version);
 		glesVersion = formats.glesVersion();
-		halfFloat = formats.halfFloatRendering();
+		drawn = formats.drawn();
 		var errors = renderPipeline.createContextResources();
 		if (!errors.isEmpty()) {
 			submitErrors(errors);
@@ -629,6 +638,7 @@ public final class ShaderEngine {
 		}
 		renderPipeline.setLimit(limitAt(now));
 		int shownPass = build.shown(shown);
+		build.showOutput(shownLocation);
 		var fit = this.fit;
 		renderPipeline.setFit(fit != null &&
 				fit.file().equals(build.fileOf(shownPass)) ? fit : null);
@@ -935,6 +945,11 @@ public final class ShaderEngine {
 
 	private void build(@NonNull ShaderSwap.Revision<Offer> revision) {
 		var errors = new ArrayList<ProjectDiagnostic>();
+		var plan = revision.shader().shader().preparation().plan();
+		if (plan != null) {
+			formats = device.tried(formats, PlanSupport.formats(plan));
+			drawn = formats.drawn();
+		}
 		var build = PlanRuntime.link(device, revision.shader().shader(),
 				formats, errors);
 		if (build == null) {
@@ -1054,7 +1069,7 @@ public final class ShaderEngine {
 			inspector = new PassInspector(device);
 		}
 		build.lastFrames(inspector.sources());
-		var pictures = inspector.pictures(fit);
+		var pictures = inspector.pictures(fit, shownLocation);
 		// Not to one that stopped watching meanwhile, nor after.
 		if (!watching.frame(watcher, inputs.lastFrame()) ||
 				!watching.pictures(watcher, pictures)) {
@@ -1065,7 +1080,7 @@ public final class ShaderEngine {
 				now - lastFacts >= FACT_INTERVAL_NS) {
 			lastFacts = now;
 			watching.facts(watcher, inspector.facts(build.running(), now,
-					formats.glesVersion() >= 3));
+					formats.glesVersion() >= 3, shown, shownLocation));
 		}
 		return Change.NEVER;
 	}

@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.widget;
 
 import android.content.Context;
+import android.content.res.Configuration;
 import android.util.AttributeSet;
 import android.widget.FrameLayout;
 
@@ -18,11 +19,20 @@ import de.markusfisch.android.shadereditor.navigation.Tiles;
 public class TilePlace extends FrameLayout {
 	private final boolean square;
 	private boolean folder;
+	// The shorter picture of the row under the toolbar's name.
+	private boolean wide;
 
 	public TilePlace(@NonNull Context context, @Nullable AttributeSet attrs) {
 		super(context, attrs);
 		square = Tiles.perLine(getResources().getConfiguration()
 				.fontScale) < 3;
+	}
+
+	public void setWide(boolean wide) {
+		if (this.wide != wide) {
+			this.wide = wide;
+			requestLayout();
+		}
 	}
 
 	public void setFolder(boolean folder) {
@@ -39,7 +49,12 @@ public class TilePlace extends FrameLayout {
 	protected void onMeasure(int widthSpec, int heightSpec) {
 		int width = MeasureSpec.getSize(widthSpec);
 		super.onMeasure(widthSpec, MeasureSpec.makeMeasureSpec(
-				folder || square ? width : width * 5 / 4,
+				wide ? getResources().getDimensionPixelSize(
+						getResources().getConfiguration().orientation ==
+								Configuration.ORIENTATION_LANDSCAPE
+								? R.dimen.step_picture_landscape
+								: R.dimen.step_picture)
+				: folder || square ? width : width * 5 / 4,
 				MeasureSpec.EXACTLY));
 	}
 }

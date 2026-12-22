@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
+import de.markusfisch.android.shadereditor.project.PassOutputs;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
@@ -76,6 +77,9 @@ public record RunningPasses(@NonNull List<Row> rows) {
 	 * @param fps        the most often it is drawn a second, as its file
 	 *                   says, 0 for every frame
 	 * @param steps      how many times it runs when it is drawn
+	 * @param outputs    the out variables of a pass that has several and
+	 *                   that are read, by location; none for one with a
+	 *                   single picture
 	 */
 	public record Row(
 			@NonNull ProjectPath file,
@@ -89,12 +93,24 @@ public record RunningPasses(@NonNull List<Row> rows) {
 			@NonNull List<ProjectDiagnostic> problems,
 			@NonNull SizeLine sizeLine,
 			int fps,
-			int steps) {
+			int steps,
+			@NonNull List<PassOutputs.Output> outputs) {
 		public Row {
 			reads = List.copyOf(reads);
 			pictures = List.copyOf(pictures);
 			words = List.copyOf(words);
 			problems = List.copyOf(problems);
+			outputs = List.copyOf(outputs);
+		}
+
+		public Row(@NonNull ProjectPath file, @NonNull Kind kind,
+				boolean output, boolean drawn, @NonNull List<Read> reads,
+				@NonNull List<ProjectPath> pictures,
+				@Nullable ProjectPath startsFrom,
+				@NonNull List<ProjectDiagnostic> problems,
+				@NonNull SizeLine sizeLine, int fps, int steps) {
+			this(file, kind, output, drawn, reads, pictures, List.of(),
+					startsFrom, problems, sizeLine, fps, steps, List.of());
 		}
 	}
 
@@ -139,7 +155,7 @@ public record RunningPasses(@NonNull List<Row> rows) {
 		var graph = new ArrayList<List<Object>>();
 		for (var r : rows) {
 			graph.add(Arrays.asList(r.file, r.kind, r.output, r.drawn, r.reads,
-					r.pictures, r.words, r.startsFrom));
+					r.pictures, r.words, r.startsFrom, r.outputs));
 		}
 		return graph;
 	}
@@ -214,9 +230,27 @@ public record RunningPasses(@NonNull List<Row> rows) {
 					pass.perFrame() || drawnOnce[index],
 					reads, pictures, words, startsFrom, problems,
 					sizeLine(plan.programs().get(pass.program()), pass),
-					pass.target().fps(), pass.target().steps()));
+					pass.target().fps(), pass.target().steps(),
+					written(plan.programs().get(pass.program()),
+							schedule.locations(index))));
 		}
 		return new RunningPasses(rows);
+	}
+
+	// The out variables of a program with several that are read.
+	@NonNull
+	private static List<PassOutputs.Output> written(
+			@NonNull RenderPlan.Program program, int read) {
+		var written = new ArrayList<PassOutputs.Output>();
+		for (var output : program.outputs()) {
+			if (program.outputs().size() > 1 && output.location() >= 0 &&
+					(read & 1 << output.location()) != 0) {
+				written.add(output);
+			}
+		}
+		java.util.Collections.sort(written, (a, b) ->
+				Integer.compare(a.location(), b.location()));
+		return written;
 	}
 
 	// The target line of pass, or where one goes: after the #version of

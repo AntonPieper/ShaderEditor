@@ -63,7 +63,10 @@ public class ShaderManager implements OpenItem {
 	private final ShaderList shaderListManager;
 	private final NavigationManager navigationManager;
 	private final DataSource dataSource;
-	private final ShaderInserts inserts;
+	// Whether the shaders are files, where no shader makes a row of the
+	// database: a new shader is a file of the library, and a row made
+	// behind it would turn up as a file nobody made at the next start.
+	private final boolean files;
 	private final ExecutorService executor = Executors.newSingleThreadExecutor();
 	private final Handler handler = new Handler(Looper.getMainLooper());
 	private final Runnable titleListener;
@@ -131,7 +134,7 @@ public class ShaderManager implements OpenItem {
 		this.shaderListManager = shaderListManager;
 		this.navigationManager = navigationManager;
 		this.dataSource = dataSource;
-		inserts = new ShaderInserts(dataSource.shader, files);
+		this.files = files;
 		this.titleListener = titleListener;
 		this.savedListener = savedListener;
 		activity.getLifecycle().addObserver(new DefaultLifecycleObserver() {
@@ -301,13 +304,13 @@ public class ShaderManager implements OpenItem {
 
 	public void createShaderFromResource(@Nullable String name,
 			int sourceId, int thumbId, float quality) {
-		if (!inserts.possible()) {
+		if (files) {
 			return;
 		}
 		cancelImportIntoEditor();
 		long request = importRequest;
 		executor.execute(() -> {
-			long newId = inserts.insertFromResource(
+			long newId = dataSource.shader.insertShaderFromResource(
 					activity.getApplicationContext(), name, sourceId, thumbId, quality);
 			handler.post(() -> {
 				if (activity.isFinishing() || activity.isDestroyed()) {
@@ -429,7 +432,7 @@ public class ShaderManager implements OpenItem {
 
 		PreviewActivity.renderStatus.reset();
 		var shader = dataSource.shader.getShader(id);
-		if (shader == null && !inserts.possible()) {
+		if (shader == null && files) {
 			// No text without a row stands in for it: it could only
 			// be saved as a new row.
 			gone();
@@ -480,8 +483,7 @@ public class ShaderManager implements OpenItem {
 		}
 
 		String src = editorFragment.getText();
-		if (selectedShaderId <= 0 && (src.trim().isEmpty() ||
-				!inserts.possible())) {
+		if (selectedShaderId <= 0 && (src.trim().isEmpty() || files)) {
 			return true;
 		}
 
@@ -494,7 +496,8 @@ public class ShaderManager implements OpenItem {
 			dataSource.shader.updateShader(
 					selectedShaderId, src, thumbnail, quality);
 		} else {
-			long newId = inserts.insert(src, null, thumbnail, quality);
+			long newId = dataSource.shader.insertShader(
+					src, null, thumbnail, quality);
 			if (newId <= 0) {
 				Message.show(activity, R.string.storage_not_writeable);
 				return false;
@@ -673,12 +676,15 @@ public class ShaderManager implements OpenItem {
 	}
 
 	public long duplicateShader(long shaderId) {
+		if (files) {
+			return NO_SHADER;
+		}
 		var shader = dataSource.shader.getShader(shaderId);
 		if (shader == null) {
 			return NO_SHADER;
 		}
 		var thumbnail = dataSource.shader.getThumbnail(shaderId);
-		return inserts.insert(
+		return dataSource.shader.insertShader(
 				shader.fragmentShader(),
 				null,
 				thumbnail,
@@ -721,7 +727,7 @@ public class ShaderManager implements OpenItem {
 			return;
 		}
 		deleteShader(selectedShaderId);
-		if (inserts.possible()) {
+		if (!files) {
 			selectShader(dataSource.shader.getFirstShaderId());
 		} else {
 			// What comes next is not another row of the database.
