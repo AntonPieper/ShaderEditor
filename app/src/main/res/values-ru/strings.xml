@@ -330,6 +330,7 @@
 	<string name="nav_role_first_frame">First frame of %1$s</string>
 	<string name="nav_role_include">Included by %1$s</string>
 	<string name="nav_role_texture">Texture of %1$s</string>
+	<string name="nav_role_vertex">Vertex shader of %1$s</string>
 	<!-- A part of the drawer's path, its place in the path: "Examples, 2 of 3" -->
 	<string name="nav_path_part">%1$s, %2$d of %3$d</string>
 	<string name="nav_read_only">Read-only</string>
@@ -686,6 +687,26 @@
 		<item quantity="many">%d passes</item>
 		<item quantity="other">%d passes</item>
 	</plurals>
+	<plurals name="passes_points">
+		<item quantity="one">%1$s point</item>
+		<item quantity="few">%1$s points</item>
+		<item quantity="many">%1$s points</item>
+		<item quantity="other">%1$s points</item>
+	</plurals>
+	<plurals name="passes_lines">
+		<item quantity="one">%1$s line</item>
+		<item quantity="few">%1$s lines</item>
+		<item quantity="many">%1$s lines</item>
+		<item quantity="other">%1$s lines</item>
+	</plurals>
+	<plurals name="passes_triangles">
+		<item quantity="one">%1$s triangle</item>
+		<item quantity="few">%1$s triangles</item>
+		<item quantity="many">%1$s triangles</item>
+		<item quantity="other">%1$s triangles</item>
+	</plurals>
+	<string name="passes_copies">%1$s × %2$s</string>
+	<string name="passes_point_size">%1$s, up to %2$d px</string>
 	<plurals name="passes_runs">
 		<item quantity="one">%d run</item>
 		<item quantity="few">%d runs</item>

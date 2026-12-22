@@ -321,7 +321,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 	@NonNull
 	RunningPasses running() {
 		if (running == null) {
-			running = RunningPasses.of(plan, schedule, backbuffer, warnings);
+			running = RunningPasses.of(plan, schedule, backbuffer, warnings,
+					(int) device.getMaxPointSize());
 		}
 		return running;
 	}

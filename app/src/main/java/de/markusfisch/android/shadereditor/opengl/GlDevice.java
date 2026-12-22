@@ -46,6 +46,7 @@ class GlDevice {
 	private int maxOutputs = 1;
 	// Of both stages together; a unit below it can be bound.
 	private int maxCombinedTextureUnits;
+	private float maxPointSize = 1f;
 	// Names by EmptyTexture, 0 where the context has none.
 	private final int[] empties = new int[EmptyTexture.values().length];
 	@Nullable
@@ -69,6 +70,9 @@ class GlDevice {
 		GLES20.glGetIntegerv(GLES20.GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS,
 				units, 0);
 		maxCombinedTextureUnits = units[0];
+		float[] pointSizes = new float[2];
+		GLES20.glGetFloatv(GLES20.GL_ALIASED_POINT_SIZE_RANGE, pointSizes, 0);
+		maxPointSize = Math.max(1f, pointSizes[1]);
 		if (glesVersion >= 3) {
 			int[] outputs = new int[2];
 			GLES20.glGetIntegerv(GLES30.GL_MAX_DRAW_BUFFERS, outputs, 0);
@@ -99,6 +103,11 @@ class GlDevice {
 
 	int getMaxTextureSize() {
 		return maxTextureSize;
+	}
+
+	// The widest point in pixels, at least 1.
+	float getMaxPointSize() {
+		return maxPointSize;
 	}
 
 	int getMaxCubemapSize() {

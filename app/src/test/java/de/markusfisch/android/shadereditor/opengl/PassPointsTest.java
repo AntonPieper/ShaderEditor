@@ -73,6 +73,10 @@ public class PassPointsTest {
 		assertEquals(0f, engine.device.clearedAlpha.get(draw.target()), 0f);
 		// The picture moves by itself.
 		assertTrue(engine.runtime.changes().contains(Change.CLOCK));
+		// The passes sheet says it, with the widest point of the device.
+		var row = engine.runtime.running().output();
+		assertEquals(draw.drawn(), row.draw());
+		assertEquals(64, row.pointSize());
 		// Shown as any running pass: one more draw, onto the surface.
 		var surface = engine.device.draws.get(
 				engine.device.draws.size() - 1);
@@ -113,7 +117,7 @@ public class PassPointsTest {
 	}
 
 	// copies draws all vertices that many times in one draw, each copy
-	// numbered by gl_InstanceID.
+	// numbered by gl_InstanceID; the sheet counts what GL makes of them.
 	@Test
 	public void copiesAreOneInstancedDraw() {
 		var engine = new FakeEngine(prepare("main.frag", SPARKS_FRAG,
@@ -138,6 +142,9 @@ public class PassPointsTest {
 		assertEquals(Mode.TRIANGLE_STRIP, draws.get(0).drawn().mode());
 		assertEquals(4, draws.get(0).drawn().vertices());
 		assertEquals(64, draws.get(0).drawn().copies());
+		var row = engine.runtime.running().output();
+		assertEquals(2, row.draw().mode().primitives(row.draw().vertices()));
+		assertEquals(64, row.draw().copies());
 	}
 
 	@Test

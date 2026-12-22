@@ -109,6 +109,11 @@ class FakeGlDevice extends GlDevice {
 		return maxOutputs;
 	}
 
+	@Override
+	float getMaxPointSize() {
+		return 64f;
+	}
+
 	// The locations of the attachments of each framebuffer, by its name,
 	// and the draw buffers it was told to draw into, as bits.
 	final Map<Integer, Map<Integer, Integer>> attachments = new HashMap<>();

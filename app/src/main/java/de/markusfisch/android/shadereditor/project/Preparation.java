@@ -130,7 +130,14 @@ public record Preparation(
 			if (node.source == null) {
 				continue;
 			}
-			for (SourceLocation at : node.source.sourceMap().lines()) {
+			List<SourceLocation> lines = new ArrayList<>(
+					node.source.sourceMap().lines());
+			if (node.vertex != null) {
+				role(kinds, of, node.vertexFile, FileRole.Kind.VERTEX,
+						node.file);
+				lines.addAll(node.vertex.sourceMap().lines());
+			}
+			for (SourceLocation at : lines) {
 				for (SourceLocation site = at; site != null &&
 						site.includedFrom() != null;
 						site = site.includedFrom()) {
