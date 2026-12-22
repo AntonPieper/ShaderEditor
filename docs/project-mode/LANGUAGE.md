@@ -422,13 +422,13 @@ Half 2 reads the statements of bodies and answers three things half 1 cannot: wh
 
 #### Half 2, reworked: certain means proven
 
-An independent review of half 2's first shape (`.foreman/reviews/knowledge-half-2.md`, 18 findings) showed that its uses called places certain that were not: it asked a knowledge that reads every branch of every conditional, with scopes that ended at the wrong token, and a second, partial reading of directives beside it. A rename will change the user's text at the certain places, so this is the rule above all others, and the model that follows from it. It was written before the code.
+An independent review of half 2's first shape (18 findings) showed that its uses called places certain that were not: it asked a knowledge that reads every branch of every conditional, with scopes that ended at the wrong token, and a second, partial reading of directives beside it. A rename will change the user's text at the certain places, so this is the rule above all others, and the model that follows from it. It was written before the code.
 
 **The rule. A place is certain only if it is proven: the program the compiler sees has that token there, and in that program the token means that declaration.** Whatever the model does not execute, cannot bound or cannot read is not certain: it is listed with its reason, or the question is not answered at all (null). No answer is better than a wrong certain one. This is enforced in one place, where a use gets its kind (`GlslUses.kind`, and `GlslUses.both` where one place is read more than once), and nowhere is a kind upgraded afterwards.
 
 What follows is the model as it was written before the code, corrected where building it showed it to be wrong or too coarse; those places say so.
 
-**State: the reader, the types and the editor's three features are built on it; the exact resolver is not landed.** A second independent review (`.foreman/reviews/knowledge-half-2-second.md`) found the editor's side safe and the resolver still calling places certain that are not: each time in something it reasons about instead of executing (the arguments of a macro, a type written with a macro, a `#define` continued over a line end, what the app does to a text before it compiles it, a cut by a budget of its own, a symbol of an older text). Its next shape turns the rule around, a place is certain only when a short list of positive conditions holds, and is written down before it is built.
+**State: the reader, the types and the editor's three features are built on it; the exact resolver is not landed.** A second independent review found the editor's side safe and the resolver still calling places certain that are not: each time in something it reasons about instead of executing (the arguments of a macro, a type written with a macro, a `#define` continued over a line end, what the app does to a text before it compiles it, a cut by a budget of its own, a symbol of an older text). Its next shape turns the rule around, a place is certain only when a short list of positive conditions holds, and is written down before it is built.
 
 **One reader, two feeds.** The reader of declarations stays one reader, and the statement and the recogniser stay what it is made of.
 
@@ -935,7 +935,7 @@ Since stage 4 (PR 4) `GlslKnowledge` answers from the document's syntax tree, th
 - **`links()`** are the `#include` paths that may be compiled; one in an arm that is off is not one (the build splices it all the same; the compiler does not see it).
 - **Uses** scopes a rename of a local with the analysis' knowledge when it is that of the text, else with a knowledge of the text read once.
 
-**Oracle and tests.** Run on the 668 recorded cases (`MeaningOracle.cases()`), base against head, with the probe `.foreman/show/tree-stage-4/pr4-oracle/` (it needs the old reader, so it does not stay in the repository):
+**Oracle and tests.** Run on the 668 recorded cases (`MeaningOracle.cases()`), base against head, with a probe that needs the old reader, so it does not stay in the repository:
 
 | Outline: kind, name, line, type, detail, parts, comment | Rows | Not generated | Judged |
 | --- | --- | --- | --- |
