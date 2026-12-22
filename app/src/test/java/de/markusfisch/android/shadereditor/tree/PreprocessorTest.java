@@ -62,7 +62,7 @@ public class PreprocessorTest {
 				new Compiled("#define A 9\nx = 0x1e+A + 0x1e +A;").text());
 		assertEquals("x = 1.0f oo + 1 ;",
 				new Compiled("#define oo 1\nx = 1.0foo + oo;").text());
-		assertEquals("y = 1. e ;", new Compiled("#define e 2\n" +
+		assertEquals("y = 1.e ;", new Compiled("#define e 2\n" +
 				"#define G(e) 1.e\ny = G(3);").text());
 	}
 
