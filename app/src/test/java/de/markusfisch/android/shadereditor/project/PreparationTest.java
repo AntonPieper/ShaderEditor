@@ -644,12 +644,20 @@ public class PreparationTest {
 				.put("lib.glsl", "float x;\n")
 				.put("pass.glsl", MAIN)
 				.put("noise.png", Pictures.png(1));
-		ProjectFiles failing = path -> {
-			ProjectFiles.Read read = files.read(path);
-			return path.equals(ProjectManifest.FILE) ||
-					path.getFileName().equals("main.frag")
-					? read
-					: new ProjectFiles.Failed("permission lost");
+		ProjectFiles failing = new ProjectFiles() {
+			@Override
+			public Read read(ProjectPath path) {
+				Read read = files.read(path);
+				return path.equals(ProjectManifest.FILE) ||
+						path.getFileName().equals("main.frag")
+						? read
+						: new ProjectFiles.Failed("permission lost");
+			}
+
+			@Override
+			public boolean exists(ProjectPath path) {
+				return files.exists(path);
+			}
 		};
 		Preparation preparation = Preparation.prepare(failing,
 				path("main.frag"), ProjectLimits.DEFAULT, BuiltinNames.ALL);

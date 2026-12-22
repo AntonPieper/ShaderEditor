@@ -374,6 +374,23 @@ public class PassGraphTest {
 				"another pass"), messages(discover(files)));
 	}
 
+	// A name kept free for a later version: a model.
+	@Test
+	public void aModelNamedByAnInputIsNotThereYet() {
+		MemoryProjectFiles files = new MemoryProjectFiles()
+				.put("main.frag", lines(input("fish.obj", "fish"), MAIN))
+				.put("fish.obj", "v 0 0 0\n");
+		String expected = "ERROR main.frag:1 fish.obj is a model, which " +
+				"this version does not use yet; it cannot be an input";
+		assertEquals(List.of(expected), messages(discover(files)));
+		// Whatever is in it, or nothing.
+		files.put("fish.obj", MAIN);
+		assertEquals(List.of(expected), messages(discover(files)));
+		assertEquals(List.of(expected), messages(discover(
+				new MemoryProjectFiles().put("main.frag",
+						lines(input("fish.obj", "fish"), MAIN)))));
+	}
+
 	private static String input(String source, String name) {
 		return "#pragma se input \"" + source + "\"\nuniform sampler2D " +
 				name + ";";

@@ -160,8 +160,11 @@ final class PassSchedule {
 			if (initial != null && initial.kind() == Source.Kind.PASS) {
 				locations[initial.pass()] |= 1;
 			}
+			// One of points read on reset reads as it starts, (0,0,0,0),
+			// and not as no texture.
 			target[i] = passes.get(i).perFrame() || drawnOnReset[i] ||
-					initialized[i];
+					initialized[i] ||
+					(readOnReset[i] && passes.get(i).draw() != null);
 			// A pass drawn on reset must not draw over what it starts as
 			// while another reads that.
 			history[i] = read[i] || (drawnOnReset[i] && readOnReset[i]);

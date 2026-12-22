@@ -40,6 +40,29 @@ public enum ShaderLanguage {
 
 	/** The ending a new shader that runs or is a pass is named with. */
 	public static final String PASS = ".frag";
+	/**
+	 * The ending of the vertex shader of a pass beside it: X.vert of
+	 * X.frag.
+	 */
+	public static final String VERTEX = ".vert";
+	/**
+	 * X.vert of the pass X.frag, by the name alone, whether it is there
+	 * or not; null for a name that is not a pass's. The two endings are
+	 * spelled so, in small letters: any other file belongs to no pass.
+	 */
+	public static String vertexOf(String pass) {
+		return pass.endsWith(PASS)
+				? pass.substring(0, pass.length() - PASS.length()) + VERTEX
+				: null;
+	}
+
+	/** X.frag of the vertex shader X.vert, by the name alone; else null. */
+	public static String passOf(String vertex) {
+		return vertex.endsWith(VERTEX)
+				? vertex.substring(0, vertex.length() - VERTEX.length()) + PASS
+				: null;
+	}
+
 	/** The ending code that is meant to be included is named with. */
 	public static final String INCLUDE = ".glsl";
 
@@ -75,15 +98,26 @@ public enum ShaderLanguage {
 	// Only for a language that runs.
 	PassSource pass(ProjectFiles files, ProjectPath file,
 			ProjectLimits limits, Builtins builtins) {
+		return pass(files, file, limits, builtins, false);
+	}
+
+	// vertex for the vertex shader of a pass.
+	PassSource pass(ProjectFiles files, ProjectPath file,
+			ProjectLimits limits, Builtins builtins, boolean vertex) {
 		if (this != GLSL) {
 			throw new IllegalStateException(refusal(file));
 		}
-		return Glsl.pass(files, file, limits, builtins);
+		return Glsl.pass(files, file, limits, builtins, vertex);
 	}
 
 	/** Return what a file must define to run, as a message names it. */
 	String entryPoint() {
 		return Glsl.ENTRY_POINT;
+	}
+
+	// A host directive of command, as a message quotes it.
+	String directive(String command) {
+		return Glsl.directive(command);
 	}
 
 	// As a message quotes it.

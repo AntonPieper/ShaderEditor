@@ -68,7 +68,15 @@ final class PlanPass {
 		this.warnings = warnings;
 		this.source = source;
 		fTimeMax = source.fTimeMax();
-		changes = changes(uniforms, bindings, source.code());
+		changes = changes(uniforms, bindings, code(source));
+	}
+
+	// Both its shaders' code, where it has a vertex shader of its own.
+	@NonNull
+	private static String code(@NonNull PlanSource source) {
+		return source.vertexCode().isEmpty()
+				? source.code()
+				: source.code() + "\n" + source.vertexCode();
 	}
 
 	@NonNull
@@ -108,12 +116,17 @@ final class PlanPass {
 		if (source == null) {
 			return null;
 		}
-		var result = device.createProgram(source.vertex(), source.fragment(),
+		var result = device.createProgram(source.vertex(),
+				source.vertexSourceMap(), source.fragment(),
 				source.sourceMap());
 		var program = result.getProgram();
 		if (!result.succeeded() || program == null) {
-			// A driver may name no line; the pass file is still known.
-			var file = plan.programs().get(pass.program()).file();
+			// A driver may name no line; the file it is about is still
+			// known.
+			var compiled = plan.programs().get(pass.program());
+			var file = result.failedInVertexShader() &&
+					compiled.vertex() != null
+					? compiled.vertex().file() : compiled.file();
 			for (var error : result.getInfoLog()) {
 				errors.add(error.file() != null
 						? error
@@ -123,7 +136,7 @@ final class PlanPass {
 			return null;
 		}
 		var bindings = PlanBindings.of(plan, index, program.getSamplers(),
-				source.code());
+				code(source));
 		var uniforms = bindings.declared(program.getUniforms());
 		var warnings = new ArrayList<>(source.warnings());
 		warnings.addAll(bindings.warnings);
@@ -135,8 +148,20 @@ final class PlanPass {
 		for (var tuning : tunings) {
 			inputs.add(tuning.name);
 		}
-		warnings.addAll(UniformWarnings.check(uniforms.values(), inputs,
+		// Each at its declaration: one the fragment shader lacks in the
+		// vertex shader.
+		var fragment = new ArrayList<GlUniform>();
+		var vertex = new ArrayList<GlUniform>();
+		for (var uniform : uniforms.values()) {
+			String name = uniform.name().replace("[0]", "");
+			(source.vertexSourceMap() != null &&
+					UniformWarnings.declarationLine(source.code(), name) == 0
+					? vertex : fragment).add(uniform);
+		}
+		warnings.addAll(UniformWarnings.check(fragment, inputs,
 				textureFix, source.code(), source.sourceMap()));
+		warnings.addAll(UniformWarnings.check(vertex, inputs,
+				textureFix, source.vertexCode(), source.vertexSourceMap()));
 		return new PlanPass(device, pass, program, bindings, uniforms,
 				warnings, source);
 	}
