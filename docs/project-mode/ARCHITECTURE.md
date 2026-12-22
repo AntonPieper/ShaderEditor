@@ -72,7 +72,7 @@ All paths below are under `app/src/main/java/de/markusfisch/android/shadereditor
 | Project models | `project/ProjectFiles`, `OpenProject`, `EditingSession`, `ProjectSessions`, `Preparation`, `RenderPlan` | Keep origins/locators separate from semantic descriptions; support binary resources and revision snapshots |
 | Editor/session loading | `activity/managers/ShaderManager`, `ShaderViewManager` | Stop reducing every session to the entry source; route save to its actual store |
 | Navigation | `activity/managers/NavigationManager`, `activity/PreviewActivity` | Small recoverable session/snapshot identifiers instead of serialized project payloads |
-| Editor UI | `fragment/EditorFragment`, `widget/ShaderEditor`, `view/UndoRedo` | File-aware editing, source diagnostics, separate per-file history |
+| Editor UI | `fragment/EditorFragment`, `widget/CodeView`, `editor/Document` | File-aware editing, source diagnostics, separate per-file history |
 | Source preparation | `project/Preparation`, `SourceAssembly`, `SourceMap`, `opengl/PlanSource` | `prepare` produces the plan and diagnostics; the sampler pattern and `///` parsing are in the converter (`project/legacy/LegacyShaderConverter`) |
 | Program lifecycle | `opengl/ShaderSwap`, `PlanRuntime` | Candidate build/activation; old plan survives failed build |
 | Rendering | `opengl/ShaderEngine`, `PlanRuntime`, `ShaderRenderPipeline` | Consume ordered plan; targets per instance; project-wide frame transaction |

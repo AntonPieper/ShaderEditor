@@ -42,7 +42,7 @@ This document captures how the app is structured today so you can change it conf
 ## 4. Runtime architecture
 
 ### 4.1 Application start
-- `ShaderEditorApp` (`app/src/main/java/de/markusfisch/android/shadereditor/app/ShaderEditorApp.java:1`) is the `Application`. It initializes the singleton `Preferences`, prewarms `Database`, keeps a process-wide `UndoRedo.EditHistory`, turns on StrictMode in debug builds, and registers `BatteryLevelReceiver` (API ≥ 24) to drive low-power behavior.
+- `ShaderEditorApp` (`app/src/main/java/de/markusfisch/android/shadereditor/app/ShaderEditorApp.java:1`) is the `Application`. It initializes the singleton `Preferences`, prewarms `Database`, turns on StrictMode in debug builds, and registers `BatteryLevelReceiver` (API ≥ 24) to drive low-power behavior.
 - Splash flow: `StartActivity` immediately launches `MainActivity` so the app initializes before the UI is drawn (`activity/StartActivity.java:1`).
 
 ### 4.2 Main screen plumbing
@@ -59,9 +59,8 @@ This document captures how the app is structured today so you can change it conf
 - State flow: the editor notifies `ShaderManager` when text changes; `ShaderManager` updates `ShaderViewManager` and `ShaderListManager`; UI state (title/subtitle, show-errors pill) is adjusted via `UIManager`.
 
 ### 4.3 Editor stack
-- `EditorFragment` (`fragment/EditorFragment.java:1`) wires the custom `ShaderEditor` widget to undo/redo, completion listeners, and preference-driven appearance (font, ligatures, line numbers, update delay).
-- `ShaderEditor` (`widget/ShaderEditor.java:1`) extends `LineNumberEditText`. Responsibilities: syntax highlighting (`highlighter/*`), debounce compile requests, auto-insert braces, convert ShaderToy snippets, completion entry, lint error highlighting. Highlights/errors are recalculated on a worker thread (`TokenListUpdater`).
-- `UndoRedo` (`view/UndoRedo.java:1`) tracks a shared, process-wide edit history so the editor can preserve undo stacks between fragment recreations (history object is kept in `ShaderEditorApp.editHistory`).
+- `EditorFragment` (`fragment/EditorFragment.java:1`) hosts the one editor, `CodeView`, through `CodeViewSourceEditor` (`fragment/CodeViewSourceEditor.java:1`): listeners, completion, errors, preference-driven appearance (font, ligatures, line numbers, update delay). Release and project mode use the same editor (`docs/project-mode/EDITOR.md`).
+- `CodeView` (`widget/CodeView.java:1`) is a custom view, not an `EditText`: it draws an `editor/Document` (text, selection, undo history) line by line, colours only the visible lines (`editor/LineStyles`), and serves the keyboard and accessibility services itself (`CodeInputConnection`, `CodeAccessibility`).
 - `ExtraKeysManager` (`activity/managers/ExtraKeysManager.java:1`) shows tab/brace buttons and completion chips, auto-hiding when the IME is closed if preferences demand.
 - Compile errors from the GL renderer are visualized by `ErrorListModal` and `ErrorAdapter` (`widget/ErrorListModal.java:1`, `adapter/ErrorAdapter.java:1`).
 

@@ -51,7 +51,7 @@
 			android:launchMode="singleTask"
 			android:label="@string/preview"
 			android:theme="@style/Theme.ShaderEditor.Preview"/>
-		<!-- Development harness for the new editor view. -->
+		<!-- Development harness for the editor view. -->
 		<activity
 			android:name=".activity.CodeViewActivity"
 			android:exported="true"
