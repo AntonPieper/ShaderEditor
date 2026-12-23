@@ -116,6 +116,15 @@ public final class ShaderEngine {
 		private Drawn(@NonNull Offer offer) {
 			this.offer = offer;
 		}
+
+		// Of the files it holds.
+		public long bytes() {
+			long bytes = 0;
+			for (var file : offer.shader().preparation().files().values()) {
+				bytes += file.bytes().length;
+			}
+			return bytes;
+		}
 	}
 
 	// A host that draws by itself, told how often it is to.

@@ -19,7 +19,6 @@ import androidx.core.content.ContextCompat;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -35,6 +34,7 @@ import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.navigation.Moves;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.Tap;
+import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.opengl.Tuning;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.BuiltLines;
@@ -102,7 +102,7 @@ public final class ProjectFileManager {
 		// What it drew last, to be drawn when picture runs again and does not
 		// build, or null when that is not of picture.
 		@Nullable
-		Object drawn(@NonNull Object picture);
+		ShaderEngine.Drawn drawn(@NonNull Object picture);
 
 		// 0 while unknown.
 		int glesVersion();
@@ -165,6 +165,9 @@ public final class ProjectFileManager {
 	private OpenProject built;
 	@Nullable
 	private ProjectPath builtEntry;
+	// Of what runs, as built; null while nothing does.
+	@Nullable
+	private ProjectHolds.Picture picture;
 	// Once the file asked for last is shown, or 0; the column, or -1.
 	private int line;
 	private int column;
@@ -213,6 +216,12 @@ public final class ProjectFileManager {
 	@Nullable
 	public OpenProject.Build build() {
 		return build;
+	}
+
+	// Of what was built last, or null.
+	@Nullable
+	ProjectHolds.Picture picture() {
+		return picture;
 	}
 
 	// As a tap on it does.
@@ -387,11 +396,10 @@ public final class ProjectFileManager {
 			tunedStates = null;
 		}
 		boolean goesOn = edit && tuned;
-		if (!Objects.equals(project.running(), builtEntry)) {
-			keepDrawn();
-		}
 		built = project;
 		builtEntry = project.running();
+		setPicture(builtEntry != null
+				? holds.picture(project, builtEntry) : null);
 		project.prepare(UniformTable.builtins(), prepared -> {
 			ProjectFile now = file;
 			if (now == null || now.getProject() != project) {
@@ -411,10 +419,9 @@ public final class ProjectFileManager {
 							error.isMissingSemicolon()) : null;
 			editor.setBuilt(lines != null ? lines.off(at, gles) : null,
 					prepared.texts().get(at), gles, located);
-			if (goesOn && preparation != null) {
+			if (goesOn && preparation != null && picture != null) {
 				engine.continuePlan(preparation, now.getQuality(),
-						Arrays.asList(key, project.running()), List.of(),
-						null);
+						picture, List.of(), null);
 				return;
 			}
 			// Nothing runs, as for a folder without a shader: a picture or errors
@@ -454,7 +461,7 @@ public final class ProjectFileManager {
 		file = null;
 		deciding = null;
 		stale = false;
-		keepDrawn();
+		setPicture(null);
 		build = null;
 		built = null;
 		builtEntry = null;
@@ -466,13 +473,14 @@ public final class ProjectFileManager {
 		showOutside();
 	}
 
-	// Before something else runs.
-	private void keepDrawn() {
-		Object picture = Arrays.asList(key, builtEntry);
-		Object drawn = built != null ? engine.drawn(picture) : null;
+	// What the one before drew last is kept for when it runs again.
+	private void setPicture(@Nullable ProjectHolds.Picture next) {
+		ShaderEngine.Drawn drawn = picture != null && picture != next
+				? engine.drawn(picture) : null;
 		if (drawn != null) {
-			holds.setDrawn(picture, drawn);
+			holds.keepDrawn(picture, drawn);
 		}
+		picture = next;
 	}
 
 	// When the app is in front again.
@@ -655,10 +663,10 @@ public final class ProjectFileManager {
 				@Nullable Tuning.Listener heard) {
 			// Another project shown now runs its own picture.
 			ProjectFile shown = file;
-			if (shown != null && shown.getProject() == tunedProject) {
+			if (shown != null && shown.getProject() == tunedProject &&
+					picture != null) {
 				engine.continuePlan(preparation, shown.getQuality(),
-						Arrays.asList(key, shown.getProject().running()),
-						tunings, heard);
+						picture, tunings, heard);
 			}
 		}
 

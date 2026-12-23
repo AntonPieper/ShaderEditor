@@ -169,13 +169,12 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	 * of drawn(), is shown then unless what is shown is of picture.
 	 */
 	public void setPlan(@NonNull Preparation preparation, float quality,
-			@NonNull Object picture, @Nullable Object earlier) {
+			@NonNull Object picture, @Nullable ShaderEngine.Drawn earlier) {
 		setQuality(quality);
 		shaderSource = null;
 		++given;
 		listener.onShaderLoading(null);
-		shaderView.setPlan(preparation, quality, picture,
-				earlier instanceof ShaderEngine.Drawn drawn ? drawn : null);
+		shaderView.setPlan(preparation, quality, picture, earlier);
 		showPicture(true);
 	}
 
@@ -264,7 +263,7 @@ public class ShaderViewManager implements PassesSheet.Engine,
 
 	@Nullable
 	@Override
-	public Object drawn(@NonNull Object picture) {
+	public ShaderEngine.Drawn drawn(@NonNull Object picture) {
 		return shaderView.getEngine().drawn(picture);
 	}
 
