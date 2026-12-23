@@ -19,6 +19,35 @@ val robolectricJars = tasks.register<Sync>("robolectricJars") {
 	into(layout.buildDirectory.dir("robolectric"))
 }
 
+// The files of an asset folder, listed once by the build: the app cannot list
+// its assets cheaply, see AssetProjectFiles.
+abstract class AssetIndex : DefaultTask() {
+	@get:InputDirectory
+	@get:PathSensitive(PathSensitivity.RELATIVE)
+	abstract val folder: DirectoryProperty
+
+	@get:OutputDirectory
+	abstract val assets: DirectoryProperty
+
+	@TaskAction
+	fun write() {
+		val root = folder.get().asFile
+		assets.file("${root.name}.index").get().asFile.writeText(
+			root.walk().filter { it.isFile && !it.name.startsWith(".") }
+				.map { it.toRelativeString(root) }.sorted().joinToString("\n"))
+	}
+}
+
+// Debug builds alone have the examples.
+androidComponents {
+	onVariants(selector().withBuildType("debug")) { variant ->
+		val index = tasks.register<AssetIndex>("examplesIndex") {
+			folder = layout.projectDirectory.dir("src/debug/assets/examples")
+		}
+		variant.sources.assets?.addGeneratedSourceDirectory(index, AssetIndex::assets)
+	}
+}
+
 android {
 	namespace = "de.markusfisch.android.shadereditor"
 
