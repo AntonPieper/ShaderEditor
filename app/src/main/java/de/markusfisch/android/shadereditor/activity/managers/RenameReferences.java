@@ -172,6 +172,17 @@ final class RenameReferences {
 			done.run();
 			return;
 		}
+		// What each line named, for those that only say a library.
+		Map<ProjectPath, Map<Integer, ProjectPath>> named =
+				new LinkedHashMap<>();
+		for (HostDirectives.Reference reference : references) {
+			Map<Integer, ProjectPath> of = named.get(reference.file());
+			if (of == null) {
+				of = new LinkedHashMap<>();
+				named.put(reference.file(), of);
+			}
+			of.put(reference.line(), reference.path());
+		}
 		int[] waiting = {byFile.size()};
 		for (Map.Entry<ProjectPath, List<Integer>> entry :
 				byFile.entrySet()) {
@@ -183,7 +194,8 @@ final class RenameReferences {
 			Runnable change = () -> {
 				Document document = project.document(file);
 				if (document != null && change(document, was,
-						entry.getValue(), from, to, rename) > 0) {
+						entry.getValue(), named.get(was), from, to,
+						rename) > 0) {
 					rename.changed.put(document, file);
 				}
 				if (--waiting[0] == 0) {
@@ -258,6 +270,14 @@ final class RenameReferences {
 	static int change(@NonNull Document document, @NonNull ProjectPath file,
 			@Nullable List<Integer> lines, @NonNull ProjectPath from,
 			@NonNull ProjectPath to, @Nullable Document.Link link) {
+		return change(document, file, lines, null, from, to, link);
+	}
+
+	private static int change(@NonNull Document document,
+			@NonNull ProjectPath file, @Nullable List<Integer> lines,
+			@Nullable Map<Integer, ProjectPath> named,
+			@NonNull ProjectPath from, @NonNull ProjectPath to,
+			@Nullable Document.Link link) {
 		int changed = 0;
 		document.beginBatch();
 		int count = lines != null ? lines.size() : document.text().lineCount();
@@ -268,7 +288,8 @@ final class RenameReferences {
 				continue;
 			}
 			HostCompletion.Choice choice = HostCompletion.retarget(
-					text.line(line - 1), file, from, to);
+					text.line(line - 1), file, from, to,
+					named != null ? named.get(line) : null);
 			if (choice != null) {
 				int start = text.lineStart(line - 1);
 				document.replace(start + choice.start(),

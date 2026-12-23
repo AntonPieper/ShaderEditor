@@ -86,6 +86,44 @@ public record ProjectManifest(int projectVersion, ProjectPath entry) {
 				: "{}\n").getBytes(StandardCharsets.UTF_8);
 	}
 
+	// Whether a file is at path, as the one who searches knows it.
+	interface There {
+		boolean at(ProjectPath path);
+	}
+
+	/**
+	 * The file that marks the project folder of file (SPEC 1): the nearest
+	 * one upwards that is there, or null. noProject: why the root is none,
+	 * or null.
+	 */
+	static ProjectPath marker(ProjectPath file, String noProject,
+			There there) {
+		ProjectPath at = file;
+		while (!at.getFolder().isEmpty() || noProject == null) {
+			ProjectPath manifest = beside(at);
+			if (there.at(manifest)) {
+				return manifest;
+			}
+			ProjectPath main = ProjectPath.resolve(manifest,
+					MAIN.toString()).value();
+			if (there.at(main)) {
+				return main;
+			}
+			if (at.getFolder().isEmpty()) {
+				break;
+			}
+			at = ProjectPath.of(at.getFolder());
+		}
+		return null;
+	}
+
+	/** Where #include &lt;path&gt; looks in the folder marker marks. */
+	static ProjectPath library(ProjectPath marker, ProjectPath path) {
+		String folder = marker.getFolder();
+		return ProjectPath.of((folder.isEmpty() ? "" : folder + "/") +
+				"lib/" + path);
+	}
+
 	private enum Type {
 		STRING,
 		NUMBER,

@@ -312,6 +312,12 @@ final class ProjectLinks implements FileLinks {
 
 	@Nullable
 	@Override
+	public String noProject() {
+		return project != null ? project.noProject() : null;
+	}
+
+	@Nullable
+	@Override
 	public List<HostCompletion.Entry> list(@Nullable ProjectPath folder) {
 		String key = folder != null ? folder.toString() : "";
 		List<HostCompletion.Entry> entries = listed.get(key);
