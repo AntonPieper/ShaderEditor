@@ -23,7 +23,9 @@ import de.markusfisch.android.shadereditor.project.HostDirective.Target;
  *                   the compiler judges whether it is one
  * @param shaderToyLine the line, from 1, of the file itself that defines
  *                   mainImage as Shadertoy's form does, 0 if none
- * @param outputs    its out variables, which an input reads by name
+ * @param outputs    its out variables, which an input reads by name;
+ *                   none of a vertex shader
+ * @param draw       what a vertex shader draws, or null
  */
 record PassSource(
 		List<String> lines,
@@ -38,7 +40,8 @@ record PassSource(
 		ProjectPath unread,
 		boolean entryPoint,
 		int shaderToyLine,
-		List<PassOutputs.Output> outputs) {
+		List<PassOutputs.Output> outputs,
+		HostDirective.Draw draw) {
 	PassSource {
 		lines = List.copyOf(lines);
 		code = List.copyOf(code);

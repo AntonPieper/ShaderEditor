@@ -110,6 +110,8 @@ Options are checked against the kind once it is known: `frame=` on a picture, `m
 
 The names other shading languages are known by are reserved, so that a file so named never means GLSL. As the running shader, as a pass or as an include, such a text file is an error that says so and how to fix it: `fx/blur.wgsl is named as a shader in another language than GLSL, which ShaderEditor does not run; rename it if it is GLSL`. Run this file is not offered on it. It is still text: it can be browsed, edited and shared, and a picture with such a name is a picture, because kind comes first. A text file named as JSON or Markdown is refused the same way, `data.json is named as JSON, which is not a shader; rename it if it is GLSL`. This is what lets a later version add a row for such a language without a new `projectVersion` (section 1): no project that is valid today changes its meaning.
 
+One more name is kept for a later version, for the same reason: a file named `.obj` that an input or `initial` names is an error at that line (`fish.obj is a model, which this version does not use yet; it cannot be an input`), whatever it holds or whether it exists; an `.obj` nothing names is a file like any other. A `.vert` beside a pass is its vertex shader (section 5); one that no pass of the build stands beside or names is a file like any other. Whether `X.vert` is beside `X.frag` is looked up without reading it, so a pass without one does not depend on that name.
+
 This table is the only place where the ending of a file name has meaning, and it is consulted only for text. Endings are compared without regard to case; path lookup stays case-sensitive (section 2). The endings of shading languages are also what the app offers itself for when another app opens a file, and what the folder list may use as a hint. The editor colours, completes and indents a file as the table's language says: GLSL as GLSL, JSON as JSON, and Markdown and the shading languages v1 does not run as plain text, never as GLSL.
 
 **Names by convention.** None of this is enforced: a fragment shader that runs or is a pass is named `*.frag`, and code meant to be included is named `*.glsl`. The default name, the examples, the converter and the New sheet follow it. It matches what the common tools do: `.frag` is the stage extension of the Khronos tools and of most editors, and `.glsl` is what shader libraries use for files without a stage.
@@ -126,7 +128,7 @@ Keep ordinary GLSL declarations, precision statements, functions, and version di
 
 The engine generates only the source lines it generates today: `#define SHADER_EDITOR 1`, and the external-image extension that a camera sampler needs. Both follow `#version` and map to the generated-source origin of section 8. `#define FTIME_PERIOD` keeps its existing meaning for `ftime` and is read from each pass's assembled source: the first `#define FTIME_PERIOD` directive whose value is digits and dots counts, and comments mean nothing there, as for the compiler (`#define FTIME_PERIOD 4.0 // seconds` is 4; a definition inside a comment is none).
 
-Three host directives exist in v1:
+Four host directives exist in v1; `se draw` belongs in the vertex shader of a pass (section 5):
 
 ```glsl
 #pragma se input "assets/noise.png" filter=nearest wrap=repeat
@@ -136,6 +138,8 @@ uniform sampler2D noise;
 
 #pragma se control min=0 max=1
 const float DROPS = 0.5;
+
+#pragma se draw points vertices=3000 blend=add
 ```
 
 Every option has a default, so the short forms above are the common case. Sections 3.1, 3.3 and 5 list all options.
@@ -272,7 +276,15 @@ As with `fps`, to the pass **its own draws are the frames**, here its runs: `fra
 
 A pass that reads itself and runs more than once holds three textures: the runs take turns in two, and the one the frame before ended in stays, for passes that read it with `frame=previous` and to draw the frame again. A pass that reads no run of itself holds what it did, one texture or two; `steps` on it is a warning at its line, because each run draws what the one before did. A pass that draws the same picture in every frame (section 7) runs once. `frame` declared without `highp` may be 16 bits and wrap after 32767 runs, 17 seconds at 32 runs and 60 frames a second: a pass with `steps` that reads it so is warned, at the declaration, and so is nobody else. Held by `PassStepsTest`.
 
-Every pass has one color output, no depth attachment, and no blending. Clear every draw destination to `(0,0,0,1)` before drawing, so discarded or unwritten pixels have defined contents.
+**What it draws.** A pass covers its target, unless it has a vertex shader of its own: `X.frag` with `X.vert` beside it in the same folder, both endings spelled so, and no other file. Passes that share a vertex shader share it as code: each `X.vert` includes it. An `X.vert` that is there but cannot be read is an error of the pass, never a pass that covers its target. A shader opened alone, without its folder, reaches nothing beside it and so has none. Run on either file runs the pass. Both are `#version 300 es`; an OpenGL ES 2.0 device refuses it with the message of any `#version 300 es`, and never draws it as something less. The vertex shader is part of the pass: it may have inputs and includes, reads every uniform, and an input of the same name in both files is one input (written twice, it must read the same, or the second is an error). Its target, `se target`, stands in the fragment shader. One line of the vertex shader says what it draws, and without it there is an error whose fix is that line:
+
+```text
+#pragma se draw MODE vertices=N [copies=M] [blend=add|mix]
+```
+
+`MODE` comes first and is GL's own name of what it makes of the vertices: `points`, `lines`, `line_strip`, `line_loop`, `triangles`, `triangle_strip` or `triangle_fan`. `vertices` is what GL counts, 1 to 1,000,000, and each gets its number from GLSL, `gl_VertexID`, from 0. `copies` draws all of them that many times, 1 to 1,000,000 and 1 without it, in one instanced draw, each copy numbered by `gl_InstanceID` from 0. All passes of a frame together, vertices times copies, each as often as it runs, and once more where another starts as it (`initial`), as the first frame draws them, draw at most 1,000,000 (`HostDirective.MAX_VERTICES`), and the pass that goes over is an error at its line. Every mode is the same one draw call with GL's constant for it. A point's size is `gl_PointSize`: 1 pixel is promised and the largest is the device's (`GL_ALIASED_POINT_SIZE_RANGE`); a larger one is cut. Such a pass starts every draw as `(0,0,0,0)`, so its alpha says where something was drawn, and its history starts so too. `blend=add` sums what is drawn, `mix` covers what is there by its alpha (`src * a + dst * (1 - a)`, its alpha `a + dst.a * (1 - a)`), in the order of the numbers, into every output. A 32-bit float target is never blended: `blend` into one is an error at the draw line. Without `blend` a later version draws what is nearer over what is behind, with a depth buffer; so that this changes no project that runs, it is an error in this one. `model` and `fit` are kept for later and say so. Each compiler message goes to the file it is about, one without a line to the start of that file.
+
+Every pass has its color outputs and no depth attachment; only a pass with `blend` blends. Clear every draw destination to `(0,0,0,1)` before drawing, or `(0,0,0,0)` for a pass with a vertex shader, so discarded or unwritten pixels have defined contents.
 
 **Initial content.** A pass's history starts as `(0,0,0,1)` unless `initial` names a source. `initial` takes a path exactly as an input does:
 

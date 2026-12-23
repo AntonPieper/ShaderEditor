@@ -2709,6 +2709,23 @@ public class OpenProjectTest {
 		assertNotNull(prepare(project).plan());
 	}
 
+	// A .frag opened alone reaches nothing beside it: it has no vertex
+	// shader there and runs as any fragment shader.
+	@Test
+	public void aLoneFragmentShaderHasNoVertexShaderBesideIt() {
+		FakeDocuments documents = new FakeDocuments();
+		FakeDocuments.Node wave = documents.put("dir/wave.frag", SHADER);
+		DocumentProjectFiles store = new DocumentProjectFiles(documents,
+				wave.id, wave.name, true);
+		OpenProject project = OpenProject.open(id, store, store.getPath(),
+				null, new ProjectSessions(sessionsDir), worker, main,
+				steps.timers, budget, null);
+		Preparation preparation = prepare(project);
+		assertNotNull(preparation.diagnostics().toString(),
+				preparation.plan());
+		assertEquals(List.of(), preparation.diagnostics());
+	}
+
 	@Test
 	public void refreshFindsWhatRunsFromTheManifestItTook()
 			throws IOException {

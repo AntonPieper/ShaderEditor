@@ -250,9 +250,13 @@ public record Preparation(
 		for (PassGraph.Node node : graph.nodes) {
 			int self = index.get(node);
 			PassSource source = node.source;
+			PassSource vertex = node.vertex;
 			programs.add(new RenderPlan.Program(node.file, source.lines(),
 					source.sourceMap(), source.head(), null,
-					source.outputs()));
+					source.outputs(), vertex != null
+					? new RenderPlan.Vertex(node.vertexFile, vertex.lines(),
+							vertex.sourceMap(), vertex.head())
+					: null));
 			List<RenderPlan.Input> inputs = new ArrayList<>();
 			for (PassGraph.Edge edge : node.inputs) {
 				HostDirective.Input input = edge.input();
@@ -285,7 +289,8 @@ public record Preparation(
 			}
 			passes.add(new RenderPlan.Pass(self, inputs,
 					RenderPlan.Target.of(source.target(), node.file),
-					initial, node.history, node.perFrame));
+					initial, node.history, node.perFrame,
+					vertex != null ? vertex.draw() : null));
 		}
 		List<Integer> reset = new ArrayList<>();
 		for (PassGraph.Node node : graph.reset) {

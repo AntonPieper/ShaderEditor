@@ -19,6 +19,7 @@ import java.util.regex.Pattern;
  * @param control the control line when it could be read, also when
  *                diagnostics report a problem with it
  * @param target  null unless valid
+ * @param draw    null unless valid
  * @param path    the file the line names as a source or initial, also when
  *                other parts are invalid; null when it names none or the
  *                path itself is invalid
@@ -28,13 +29,47 @@ public record HostDirective(
 		Input input,
 		ControlLine control,
 		Target target,
+		Draw draw,
 		ProjectPath path,
 		List<ProjectDiagnostic> diagnostics) {
-	public enum Command {INPUT, TARGET, CONTROL}
+	public enum Command {INPUT, TARGET, CONTROL, DRAW}
 	public enum Frame {CURRENT, PREVIOUS}
 	public enum Filter {NEAREST, LINEAR}
 	public enum Mipmap {NONE, NEAREST, LINEAR}
 	public enum Wrap {CLAMP, REPEAT, MIRROR}
+	// How what a vertex shader draws meets what is drawn already: summed,
+	// or covering it by its alpha.
+	public enum Blend {ADD, MIX}
+
+	/**
+	 * What GL makes of the vertices of a draw, by its own names. corners:
+	 * the vertices of one of them; a strip or fan shares some, a loop
+	 * closes: of n vertices, (n - shared) / step, none under corners.
+	 */
+	public enum Mode {
+		POINTS(1, 0, 1),
+		LINES(2, 0, 2),
+		LINE_STRIP(2, 1, 1),
+		LINE_LOOP(2, 0, 1),
+		TRIANGLES(3, 0, 3),
+		TRIANGLE_STRIP(3, 2, 1),
+		TRIANGLE_FAN(3, 2, 1);
+
+		public final int corners;
+		private final int shared;
+		private final int step;
+
+		Mode(int corners, int shared, int step) {
+			this.corners = corners;
+			this.shared = shared;
+			this.step = step;
+		}
+
+		/** How many points, lines or triangles GL makes of vertices. */
+		public int primitives(int vertices) {
+			return vertices < corners ? 0 : (vertices - shared) / step;
+		}
+	}
 	// What a target holds, GL's own names: how many numbers a pixel has
 	// and how many bits each. A one or two channel target reads as GL
 	// says, (r, 0, 0, 1) and (r, g, 0, 1).
@@ -105,6 +140,19 @@ public record HostDirective(
 	}
 
 	/**
+	 * What a vertex shader draws: vertices as mode, all of them copies
+	 * times, and how they blend.
+	 */
+	public record Draw(
+			ProjectPath file,
+			int line,
+			Mode mode,
+			int vertices,
+			int copies,
+			Blend blend) {
+	}
+
+	/**
 	 * What a control line says of itself; a null part was not written
 	 * (SPEC 3.3). choices are trimmed and apart; name has 1 to
 	 * {@link Control#MAX_NAME} characters.
@@ -125,16 +173,23 @@ public record HostDirective(
 			"scale", "size", "format", "initial", "present", "fps", "steps");
 	static final List<String> CONTROL_KEYS = List.of(
 			"min", "max", "choices");
+	static final List<String> DRAW_KEYS = List.of(
+			"vertices", "copies", "blend");
+	// Of se draw, kept for a later version.
+	private static final List<String> LATER_DRAW_KEYS = List.of(
+			"model", "fit");
+	/** Most vertices the passes of a build draw in a frame, copies too. */
+	public static final int MAX_VERTICES = 1000000;
 	static final int MAX_FPS = 240;
 	/** Most runs of one pass in a frame, and of all passes of a build. */
 	public static final int MAX_STEPS = 64;
 	public static final int MAX_RUNS = 256;
 	private static final Pattern MISSPELLED = Pattern.compile(
-			"se(\\.|::|_)(input|target|control)\\b.*", Pattern.DOTALL);
+			"se(\\.|::|_)(input|target|control|draw)\\b.*", Pattern.DOTALL);
 	// se input or se target behind other text: the compiler would ignore
 	// the line.
 	private static final Pattern MISPLACED = Pattern.compile(
-			"\\bse(\\s+|\\.|::|_)(input|target|control)\\b");
+			"\\bse(\\s+|\\.|::|_)(input|target|control|draw)\\b");
 	private static final Pattern DECIMAL = Pattern.compile(
 			"[0-9]+(\\.[0-9]*)?|\\.[0-9]+");
 	private static final Pattern WHOLE = Pattern.compile("[0-9]+");
@@ -185,7 +240,7 @@ public record HostDirective(
 		Reader reader = new Reader(at);
 		Command command = reader.parse(text);
 		return new HostDirective(command, reader.input, reader.control,
-				reader.target, reader.named, reader.diagnostics);
+				reader.target, reader.draw, reader.named, reader.diagnostics);
 	}
 
 	private static ProjectDiagnostic error(SourceLocation at, String message) {
@@ -199,6 +254,7 @@ public record HostDirective(
 		private Input input;
 		private ControlLine control;
 		private Target target;
+		private Draw draw;
 		private ProjectPath named;
 
 		private Reader(SourceLocation at) {
@@ -211,13 +267,14 @@ public record HostDirective(
 				return null;
 			} else if (tokens.size() < 2) {
 				error("#pragma se needs a command, write #pragma se " +
-						"input, target or control");
+						"input, target, control or draw");
 				return null;
 			}
 			Command command = switch (tokens.get(1)) {
 				case "input" -> Command.INPUT;
 				case "target" -> Command.TARGET;
 				case "control" -> Command.CONTROL;
+				case "draw" -> Command.DRAW;
 				default -> null;
 			};
 			if (command == Command.INPUT) {
@@ -226,9 +283,12 @@ public record HostDirective(
 				target(tokens);
 			} else if (command == Command.CONTROL) {
 				control(tokens);
+			} else if (command == Command.DRAW) {
+				draw(tokens);
 			} else {
 				error("Unknown command se " + tokens.get(1) + ", only " +
-						"#pragma se input, target and control exist");
+						"#pragma se input, target, control and draw " +
+						"exist");
 			}
 			return command;
 		}
@@ -345,6 +405,66 @@ public record HostDirective(
 						size != null ? size[1] : null,
 						format, initialPath, present, fps, steps);
 			}
+		}
+
+		// #pragma se draw MODE vertices=N [copies=M] [blend=add|mix]
+		private void draw(List<String> tokens) {
+			for (String token : tokens.subList(2, tokens.size())) {
+				String key = token.split("=", 2)[0];
+				if (LATER_DRAW_KEYS.contains(key)) {
+					error(key + "= comes in a later version, this one " +
+							"draws vertices=N");
+					return;
+				}
+			}
+			Mode mode = tokens.size() > 2 ? find(tokens.get(2),
+					Mode.values()) : null;
+			if (mode == null) {
+				error("#pragma se draw needs what it draws first, one of " +
+						names(Mode.values()) + ", for example " +
+						"#pragma se draw points vertices=1000 blend=add");
+				return;
+			}
+			int errors = diagnostics.size();
+			Map<String, String> options = options(tokens, 3, DRAW_KEYS,
+					"draw");
+			if (diagnostics.size() > errors) {
+				return;
+			} else if (!options.containsKey("vertices")) {
+				error("#pragma se draw needs how many vertices it draws, " +
+						"for example #pragma se draw " +
+						mode.name().toLowerCase(Locale.ROOT) +
+						" vertices=1000 blend=add");
+				return;
+			}
+			int vertices = count(options, "vertices", 1000);
+			int copies = options.containsKey("copies")
+					? count(options, "copies", 64) : 1;
+			Blend blend = choice(options, "blend", Blend.values());
+			if (diagnostics.size() == errors) {
+				draw = new Draw(at.file(), at.line(), mode, vertices,
+						copies, blend);
+			}
+		}
+
+		// A whole number from 1 to MAX_VERTICES, else 0 and an error that
+		// shows example.
+		private int count(Map<String, String> options, String key,
+				int example) {
+			String value = options.get(key);
+			BigDecimal count = WHOLE.matcher(value).matches()
+					? new BigDecimal(value) : null;
+			if (count == null) {
+				error("Invalid " + key + "=" + value + ", write a whole " +
+						"number such as " + key + "=" + example);
+			} else if (count.signum() == 0 ||
+					count.compareTo(BigDecimal.valueOf(MAX_VERTICES)) > 0) {
+				error(key + "=" + value + " must be at least 1 and at " +
+						"most " + MAX_VERTICES);
+			} else {
+				return count.intValue();
+			}
+			return 0;
 		}
 
 		// #pragma se control ["Name"] [min=n max=n | choices="A, B"]

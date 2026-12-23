@@ -55,6 +55,8 @@ public record RenderPlan(
 	 *              its includes name that cannot be read, or file where
 	 *              its text has errors but every file named could be read
 	 * @param outputs its out variables, as {@link PassOutputs} reads them
+	 * @param vertex  its own vertex shader, or null for the engine's, which
+	 *                covers the target
 	 */
 	public record Program(
 			ProjectPath file,
@@ -62,10 +64,17 @@ public record RenderPlan(
 			SourceMap sourceMap,
 			int head,
 			ProjectPath lacks,
-			List<PassOutputs.Output> outputs) {
+			List<PassOutputs.Output> outputs,
+			Vertex vertex) {
 		public Program {
 			lines = List.copyOf(lines);
 			outputs = List.copyOf(outputs);
+		}
+
+		public Program(ProjectPath file, List<String> lines,
+				SourceMap sourceMap, int head, ProjectPath lacks,
+				List<PassOutputs.Output> outputs) {
+			this(file, lines, sourceMap, head, lacks, outputs, null);
 		}
 
 		public Program(ProjectPath file, List<String> lines,
@@ -84,6 +93,20 @@ public record RenderPlan(
 	}
 
 	/**
+	 * The vertex shader of a pass, as a {@link Program}'s fragment shader:
+	 * includes expanded, host directives blanked.
+	 */
+	public record Vertex(
+			ProjectPath file,
+			List<String> lines,
+			SourceMap sourceMap,
+			int head) {
+		public Vertex {
+			lines = List.copyOf(lines);
+		}
+	}
+
+	/**
 	 * One draw per project frame into its own target.
 	 *
 	 * @param initial  what its history starts as on reset: an image, a pass
@@ -92,6 +115,8 @@ public record RenderPlan(
 	 * @param history  whether a declared input reads its previous frame
 	 * @param perFrame false for a pass only drawn on reset, as an initial
 	 *                 source
+	 * @param draw     what its vertex shader draws, null when it covers
+	 *                 its target
 	 */
 	public record Pass(
 			int program,
@@ -99,9 +124,24 @@ public record RenderPlan(
 			Target target,
 			Source initial,
 			boolean history,
-			boolean perFrame) {
+			boolean perFrame,
+			HostDirective.Draw draw) {
 		public Pass {
 			inputs = List.copyOf(inputs);
+		}
+
+		public Pass(int program, List<Input> inputs, Target target,
+				Source initial, boolean history, boolean perFrame) {
+			this(program, inputs, target, initial, history, perFrame, null);
+		}
+
+		// One that covers its target reads as a plan always said.
+		@Override
+		public String toString() {
+			return "Pass[program=" + program + ", inputs=" + inputs +
+					", target=" + target + ", initial=" + initial +
+					", history=" + history + ", perFrame=" + perFrame +
+					(draw != null ? ", draw=" + draw : "") + "]";
 		}
 	}
 
