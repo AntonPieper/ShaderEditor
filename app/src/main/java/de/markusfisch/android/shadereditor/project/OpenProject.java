@@ -17,6 +17,7 @@ import java.util.concurrent.Executor;
 
 import de.markusfisch.android.shadereditor.community.CommunityShaders;
 import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.editor.Room;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.FileTexts.Callback;
 import de.markusfisch.android.shadereditor.project.ProjectFiles.Content;
@@ -695,14 +696,23 @@ public final class OpenProject {
 	}
 
 	public record Manifest(ProjectPath entry, String problem) {
+		private static final Manifest NO_MEMORY = new Manifest(null,
+				ProjectFiles.NO_MEMORY);
 	}
 
 	// Null where there is none. Off the main thread.
 	public Manifest manifest() {
-		if (lone != null || !(store.read(ProjectManifest.FILE,
-				Document.MAX_BYTES) instanceof Content content)) {
+		if (lone != null) {
 			return null;
 		}
+		Read read = store.read(ProjectManifest.FILE, Document.MAX_BYTES);
+		return ProjectFiles.isNoMemory(read) ? Manifest.NO_MEMORY
+				: read instanceof Content content
+				? Room.orElse(() -> manifest(content), Manifest.NO_MEMORY)
+				: null;
+	}
+
+	private static Manifest manifest(Content content) {
 		String text = SourceText.decode(content.bytes());
 		if (text == null) {
 			return new Manifest(null, "it is not text");
@@ -2205,9 +2215,7 @@ public final class OpenProject {
 					}
 				} else if (i < walked || got != null) {
 					unread.add(path.toString());
-					if (tooLarge == null &&
-							got instanceof ProjectFiles.Failed failed &&
-							ProjectFiles.NO_MEMORY.equals(failed.reason())) {
+					if (tooLarge == null && ProjectFiles.isNoMemory(got)) {
 						tooLarge = path;
 					}
 				}

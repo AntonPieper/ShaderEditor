@@ -917,8 +917,7 @@ public final class FileTexts {
 		if (read instanceof ProjectFiles.Failed failed &&
 				ProjectFiles.TOO_LARGE.equals(failed.reason())) {
 			return tooLarge(path, unread, null);
-		} else if (read instanceof ProjectFiles.Failed failed &&
-				ProjectFiles.NO_MEMORY.equals(failed.reason())) {
+		} else if (ProjectFiles.isNoMemory(read)) {
 			return tooLargeHere(path, unread);
 		}
 		if (!(read instanceof Content content)) {

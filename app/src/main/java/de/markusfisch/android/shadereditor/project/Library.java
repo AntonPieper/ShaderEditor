@@ -124,6 +124,9 @@ public final class Library {
 					ShaderLanguage.GLSL, Text.of(text));
 		} catch (IOException e) {
 			return false;
+		} catch (OutOfMemoryError e) {
+			// Its build tells more, as OpenProject.runs has it.
+			return true;
 		}
 	}
 
