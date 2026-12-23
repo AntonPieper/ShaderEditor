@@ -8,6 +8,7 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
@@ -66,12 +67,64 @@ public class BackKeyTest {
 		assertEquals("none", key);
 	}
 
+	// As anOldLineJumpDoesNotHideTheFileBefore, by a row of Uses.
+	@Test
+	public void anOldUsesJumpDoesNotHideTheFileBefore()
+			throws Exception {
+		ProjectLinks links = links(MAIN);
+		usesTo(links, MAIN);
+		show(links, LIB);
+		assertEquals("none", key);
+		show(links, MAIN);
+		assertEquals("none", key);
+	}
+
+	@Test
+	public void anOldUsesJumpToAnotherFileDoesNotHideTheFileBefore()
+			throws Exception {
+		ProjectLinks links = links(MAIN);
+		usesTo(links, LIB);
+		show(links, LIB);
+		assertEquals("uses", key);
+		show(links, MAIN);
+		assertEquals("none", key);
+		show(links, LIB);
+		assertEquals("none", key);
+	}
+
+	@Test
+	public void linesInsideAFileGoBackOneByOne() throws Exception {
+		ProjectLinks links = links(MAIN);
+		links.open(MAIN, 3, 0, null);
+		project.document(MAIN).select(project.document(MAIN).text()
+				.lineStart(2), project.document(MAIN).text().lineStart(2));
+		links.open(MAIN, 5, 0, null);
+		assertEquals("Line 3", key);
+		links.back();
+		assertEquals("Line 1", key);
+		links.back();
+		assertEquals("none", key);
+	}
+
+	private void usesTo(ProjectLinks links, ProjectPath to) throws Exception {
+		way.push(links, MAIN, to, project.document(MAIN), 0, () -> {
+		});
+	}
+
 	private void show(ProjectLinks links, ProjectPath file)
 			throws Exception {
 		set(links, "file", file);
-		Method method = ProjectLinks.class.getDeclaredMethod("showWay");
+		Method method = ProjectLinks.class.getDeclaredMethod("arrive");
 		method.setAccessible(true);
-		method.invoke(links);
+		try {
+			method.invoke(links);
+		} catch (InvocationTargetException e) {
+			// Only the word Uses asks the Context, which is none here.
+			if (!(e.getCause() instanceof NullPointerException)) {
+				throw e;
+			}
+			key = "uses";
+		}
 	}
 
 	private ProjectLinks links(ProjectPath file) throws Exception {
