@@ -43,6 +43,18 @@ public class KeptFocusLayout extends GridLayoutManager {
 		}
 	}
 
+	// A wheel scrolls a row out without a layout.
+	@Override
+	public int scrollVerticallyBy(int dy, RecyclerView.Recycler recycler,
+			RecyclerView.State state) {
+		View row = getFocusedChild();
+		int by = super.scrollVerticallyBy(dy, recycler, state);
+		if (row != null && row.getParent() == null) {
+			hold();
+		}
+		return by;
+	}
+
 	@Override
 	public void onLayoutCompleted(RecyclerView.State state) {
 		super.onLayoutCompleted(state);

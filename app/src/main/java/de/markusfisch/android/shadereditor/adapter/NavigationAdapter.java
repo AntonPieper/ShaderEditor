@@ -260,6 +260,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 
 	// What each line is, whatever stands around it. A file listed twice is
 	// one of Recent first: from the end, its own row is not told by that.
+	// Show more is another line once more are shown: the focus stays there.
 	@NonNull
 	private long[] ids() {
 		long[] ids = new long[getItemCount()];
@@ -268,7 +269,9 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			int type = getItemViewType(i);
 			Item item = type == EMPTY || type == NOTICE ? null : item(i);
 			long id = (long) (item == null ? 0 : Objects.hashCode(
-					item.row() != null ? item.row().key() : item.heading()))
+					item.row() == null ? item.heading()
+							: item.row().kind() == Row.Kind.MORE
+							? item.row().detail() : item.row().key()))
 					<< 32 | (long) type << 24;
 			while (!taken.add(id)) {
 				++id;
