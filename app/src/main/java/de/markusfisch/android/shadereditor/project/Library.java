@@ -449,8 +449,8 @@ public final class Library {
 	}
 
 	/**
-	 * A shader of the database's form, such as an example or text another
-	 * app shared, converted as the move converts: its textures go to
+	 * A shader of the database's form, such as a copy of one still in the
+	 * database, converted as the move converts: its textures go to
 	 * textures/, where one with the same bytes is used and another is never
 	 * written over, and the file gets quality and the converted picture.
 	 * Named as by {@link #create}.
@@ -486,6 +486,20 @@ public final class Library {
 					: "the quality or the picture of " + path +
 							" could not be kept";
 		});
+	}
+
+	/**
+	 * A shader of today made elsewhere, such as a shared text with host
+	 * directives: its text as it is. Named as by {@link #create}.
+	 */
+	public Created addAsIs(String title, String untitled, String text) {
+		String barrier = enter();
+		if (barrier != null) {
+			return new Created(null, barrier);
+		}
+		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+		return write(files(), Naming.stem(title, untitled), bytes,
+				path -> dress(path, (Template) null, bytes, null));
 	}
 
 	/**
