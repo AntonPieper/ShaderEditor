@@ -16,6 +16,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -72,8 +73,8 @@ final class ProjectLinks implements FileLinks {
 		// column, from 0, or in it for -1.
 		void open(@NonNull ProjectPath path, int line, int column);
 
-		// The key back to the file named name at line, from 1, or to line of
-		// the file shown when name is null; none when back is null.
+		// The key back to the place named name, or to line of the file shown,
+		// from 1, when name is null; none when back is null.
 		void showBack(@Nullable String name, int line,
 				@Nullable Runnable back);
 
@@ -537,8 +538,8 @@ final class ProjectLinks implements FileLinks {
 		}
 	}
 
-	// "Uses" where going back shows Uses again, a line of this file, or
-	// another file at a line; none without a way back.
+	// "Uses" where going back shows Uses again, else a line of this file;
+	// none without a way back.
 	private void showWay() {
 		WayBack.Place place = top();
 		if (place == null) {
@@ -548,8 +549,7 @@ final class ProjectLinks implements FileLinks {
 		int line = place.document.text().lineOf(place.offset) + 1;
 		host.showBack(place.then != null
 						? context.getString(R.string.uses)
-						: place.path.equals(file) ? null
-						: place.path.getFileName(),
+						: null,
 				place.then != null ? 0 : line, this::back);
 	}
 
@@ -563,14 +563,12 @@ final class ProjectLinks implements FileLinks {
 			return context.getString(R.string.a11y_back_to,
 					context.getString(R.string.uses));
 		}
-		int line = place.document.text().lineOf(place.offset) + 1;
-		return place.path.equals(file)
-				? context.getString(R.string.a11y_back_to_line, line)
-				: context.getString(R.string.a11y_back_to_file,
-				place.path.getFileName(), line);
+		return context.getString(R.string.a11y_back_to_line,
+				place.document.text().lineOf(place.offset) + 1);
 	}
 
-	// A place whose document is no longer that of its file is dropped.
+	// The last place of a jump that went to the file shown, or null. A place
+	// whose document is no longer that of its file is dropped.
 	@Nullable
 	private WayBack.Place top() {
 		OpenProject open = project;
@@ -578,18 +576,29 @@ final class ProjectLinks implements FileLinks {
 		if (open == null || places == null) {
 			return null;
 		}
-		for (WayBack.Place place = places.top(this); place != null;
-				place = places.top(this)) {
-			ProjectPath now = renamed(place.path);
-			if (now != null) {
-				place.path = now;
+		List<WayBack.Place> gone = new ArrayList<>();
+		WayBack.Place found = null;
+		for (Iterator<WayBack.Place> it = places.fromTop(this);
+				found == null && it.hasNext(); ) {
+			WayBack.Place place = it.next();
+			place.path = now(place.path);
+			place.to = now(place.to);
+			if (open.document(place.path) != place.document) {
+				gone.add(place);
+			} else if (place.to.equals(file)) {
+				found = place;
 			}
-			if (open.document(place.path) == place.document) {
-				return place;
-			}
-			places.pop();
 		}
-		return null;
+		for (WayBack.Place place : gone) {
+			places.remove(place);
+		}
+		return found;
+	}
+
+	@NonNull
+	private ProjectPath now(@NonNull ProjectPath path) {
+		ProjectPath renamed = renamed(path);
+		return renamed != null ? renamed : path;
 	}
 
 	@Override
@@ -603,7 +612,7 @@ final class ProjectLinks implements FileLinks {
 		if (place == null) {
 			return false;
 		}
-		way.pop();
+		way.remove(place);
 		Text text = place.document.text();
 		int line = text.lineOf(place.offset);
 		host.open(place.path, line + 1, place.offset - text.lineStart(line));
@@ -687,9 +696,10 @@ final class ProjectLinks implements FileLinks {
 		}
 		Text text = document.text();
 		int caret = document.selection().head();
-		if (way != null && (!path.equals(from) ||
-				line != text.lineOf(caret) + 1 || then != null)) {
-			way.push(this, from, document, caret, then);
+		// To another file, the row of files and its key lead back.
+		if (way != null && (then != null || path.equals(from) &&
+				line != text.lineOf(caret) + 1)) {
+			way.push(this, from, path, document, caret, then);
 		}
 		host.open(path, line, column);
 		showWay();

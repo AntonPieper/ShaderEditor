@@ -32,16 +32,24 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.adapter.CompletionsAdapter;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
+import de.markusfisch.android.shadereditor.project.FileTexts.Callback;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.syntax.GlslCompletion;
 import de.markusfisch.android.shadereditor.view.SystemBarMetrics;
 import de.markusfisch.android.shadereditor.widget.NameView;
 import de.markusfisch.android.shadereditor.widget.SignatureView;
 
 public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeListener {
+	/** Whether the code is shown, over the picture. */
+	public interface Code {
+		boolean shown();
+	}
+
 	public interface Editor extends CompletionsAdapter.LookUp {
 		/** Put in word, of which typed characters are typed already. */
 		void complete(@NonNull String word, int typed);
@@ -86,6 +94,16 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 	private final MaterialButton nameAction;
 	@NonNull
 	private final Button backView;
+	@NonNull
+	private final FileRow files;
+	// The way back, and the file looked at before, which the strip's one
+	// key shows where there is no way back.
+	@Nullable
+	private Key back;
+	@Nullable
+	private Key before;
+	@NonNull
+	private Code codeShown = () -> false;
 	@NonNull
 	private final View insertTabView;
 	@NonNull
@@ -176,6 +194,7 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 					return true;
 				});
 		backView = extraKeysView.findViewById(R.id.back_to_file);
+		files = new FileRow(rootView);
 		tuneView = extraKeysView.findViewById(R.id.tune);
 		tuneView.setOnClickListener(v -> {
 			if (onTune != null) {
@@ -236,6 +255,7 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 		ViewCompat.setOnApplyWindowInsetsListener(extraKeysView, (v, insets) -> {
 			Insets cutout = SystemBarMetrics.cutoutBesideBars(insets);
 			v.setPadding(padding + cutout.left, 0, padding + cutout.right, 0);
+			files.pad(padding + cutout.left, padding + cutout.right);
 			setVisible(ShaderEditorApp.preferences.showExtraKeys());
 			return insets;
 		});
@@ -476,23 +496,79 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 	}
 
 	/**
-	 * Show the key back to the file named name at line, from 1, or to
-	 * line of the file shown when name is null, in front of the keys,
-	 * doing back; none when back is null.
+	 * Show the key back to the place named name, or to line of the file
+	 * shown, from 1, when name is null, in front of the keys, doing back;
+	 * none when back is null.
 	 */
 	public void showBack(@Nullable String name, int line,
 			@Nullable Runnable back) {
 		Context context = backView.getContext();
-		backView.setVisibility(getVisibility(back != null));
-		backView.setText(name != null
+		this.back = back == null ? null : new Key(name != null
 				? name
-				: context.getString(R.string.back_to_line, line));
-		backView.setOnClickListener(back != null ? v -> back.run() : null);
-		backView.setContentDescription(name == null
-				? context.getString(R.string.a11y_back_to_line, line)
-				: line > 0
-				? context.getString(R.string.a11y_back_to_file, name, line)
-				: context.getString(R.string.a11y_back_to, name));
+				: context.getString(R.string.back_to_line, line),
+				name == null
+						? context.getString(R.string.a11y_back_to_line, line)
+						: context.getString(R.string.a11y_back_to, name),
+				back);
+		showKeys();
+	}
+
+	/** What says whether the code is shown, for the row of files. */
+	public void setCodeShown(@NonNull Code codeShown) {
+		this.codeShown = codeShown;
+		setVisible(ShaderEditorApp.preferences.showExtraKeys());
+	}
+
+	/**
+	 * Show the files opened in the shader that runs, with file in the
+	 * editor, or none for null; open goes to one of them.
+	 */
+	public void showFiles(@Nullable ProjectFile file,
+			@NonNull Callback<ProjectPath> open) {
+		List<ProjectPath> row = file != null
+				? file.getProject().row()
+				: Collections.emptyList();
+		List<String> names = FileRow.names(row);
+		Set<ProjectPath> unsaved = file != null && row.size() > 1
+				? file.getProject().unsaved()
+				: Collections.emptySet();
+		List<FileRow.Entry> entries = new ArrayList<>();
+		ProjectPath last = file != null
+				? file.getProject().before(file.getPath())
+				: null;
+		before = null;
+		for (int i = 0; i < row.size(); ++i) {
+			ProjectPath path = row.get(i);
+			String name = names.get(i);
+			entries.add(new FileRow.Entry(path, name,
+					path.equals(file.getPath()), unsaved.contains(path)));
+			if (path.equals(last)) {
+				before = new Key(name, backView.getContext()
+						.getString(R.string.a11y_back_to, name),
+						() -> open.done(path));
+			}
+		}
+		files.show(entries, open);
+		// The editor may have come to show its code since the last asked.
+		setVisible(ShaderEditorApp.preferences.showExtraKeys());
+		showKeys();
+	}
+
+	// The strip's key, and the row's own key back where the strip is not.
+	private void showKeys() {
+		Key key = back != null ? back : before;
+		backView.setVisibility(getVisibility(key != null));
+		backView.setText(key != null ? key.label() : null);
+		backView.setContentDescription(key != null ? key.spoken() : null);
+		backView.setOnClickListener(key != null
+				? v -> key.action().run()
+				: null);
+		Key rows = back != null &&
+				extraKeysView.getVisibility() != View.VISIBLE ? back : null;
+		files.showBack(rows != null ? rows.label() : null,
+				rows != null ? rows.spoken() : null,
+				rows != null ? rows.action() : null);
+		fitKeys();
 	}
 
 	private static void bind(@NonNull View button, @Nullable Runnable action,
@@ -534,10 +610,18 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 	}
 
 	public void setVisible(boolean visible) {
-		extraKeysView.setVisibility(getVisibility(visible && hasText &&
-				!covered && !inFind() &&
-				(!ShaderEditorApp.preferences.autoHideExtraKeys() ||
-						isKeyboardOpen())));
+		boolean code = hasText && !covered && !inFind();
+		boolean keyboard = isKeyboardOpen();
+		boolean shown = visible && code &&
+				(!ShaderEditorApp.preferences.autoHideExtraKeys() || keyboard);
+		boolean changed = shown !=
+				(extraKeysView.getVisibility() == View.VISIBLE);
+		extraKeysView.setVisibility(getVisibility(shown));
+		// The files are no keys: the settings of those leave them.
+		files.setReading(code && !keyboard && codeShown.shown());
+		if (changed) {
+			showKeys();
+		}
 	}
 
 	/** Without a text to insert into, the keys are not shown. */
@@ -570,6 +654,10 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 	private boolean isKeyboardOpen() {
 		WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(extraKeysView);
 		return insets != null && insets.isVisible(WindowInsetsCompat.Type.ime());
+	}
+
+	private record Key(@NonNull CharSequence label,
+			@NonNull CharSequence spoken, @NonNull Runnable action) {
 	}
 
 	// A hairline after each cell of what inserts; with notLast none after

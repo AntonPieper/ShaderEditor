@@ -14,7 +14,9 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 
 /**
  * The places the editor jumped from, the last on top, at most
- * {@link #MOST}. A place keeps its offset in its document as the text
+ * {@link #MOST}: lines of one file, and where Uses was. Between files the
+ * row of files and its key lead back. A place is offered in the file its
+ * jump went to. A place keeps its offset in its document as the text
  * changes, as line marks do, and is dropped when the text around it is
  * removed: a place that cannot be told apart is better missing than
  * wrong. What follows going back, Uses showing again, belongs to the
@@ -27,15 +29,20 @@ final class WayBack {
 	static final class Place {
 		@NonNull
 		ProjectPath path;
+		// The file the jump went to.
+		@NonNull
+		ProjectPath to;
 		@NonNull
 		final Document document;
 		int offset;
 		@Nullable
 		Runnable then;
 
-		private Place(@NonNull ProjectPath path, @NonNull Document document,
-				int offset, @Nullable Runnable then) {
+		private Place(@NonNull ProjectPath path, @NonNull ProjectPath to,
+				@NonNull Document document, int offset,
+				@Nullable Runnable then) {
 			this.path = path;
+			this.to = to;
 			this.document = document;
 			this.offset = offset;
 			this.then = then;
@@ -50,13 +57,14 @@ final class WayBack {
 	private Object owner;
 
 	void push(@NonNull Object owner, @NonNull ProjectPath path,
-			@NonNull Document document, int offset, @Nullable Runnable then) {
+			@NonNull ProjectPath to, @NonNull Document document, int offset,
+			@Nullable Runnable then) {
 		adopt(owner);
 		if (places.size() == MOST) {
 			places.removeFirst();
 			stopListening();
 		}
-		places.addLast(new Place(path, document, offset, then));
+		places.addLast(new Place(path, to, document, offset, then));
 		if (!listening.containsKey(document)) {
 			Document.Listener listener = new Document.Listener() {
 				@Override
@@ -69,14 +77,15 @@ final class WayBack {
 		}
 	}
 
-	@Nullable
-	Place top(@NonNull Object owner) {
+	// The places of owner, the last on top.
+	@NonNull
+	Iterator<Place> fromTop(@NonNull Object owner) {
 		adopt(owner);
-		return places.peekLast();
+		return places.descendingIterator();
 	}
 
-	void pop() {
-		places.pollLast();
+	void remove(@NonNull Place place) {
+		places.remove(place);
 		stopListening();
 	}
 

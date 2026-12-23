@@ -146,9 +146,9 @@ public class ScreenModelTest {
 		OpenProject[] projects = {examples, project};
 		for (int i = 0; i < 2; ++i) {
 			WayBack way = holds.wayBack(projects[i]);
-			way.push(screen, MAIN, new Document(Text.of("x")), 0, () -> {
+			way.push(screen, MAIN, MAIN, new Document(Text.of("x")), 0, () -> {
 			});
-			places[i] = way.top(screen);
+			places[i] = way.fromTop(screen).next();
 			assertNotNull(places[i].then);
 		}
 		holds.releaseWaysBack(screen);

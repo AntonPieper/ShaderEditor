@@ -192,6 +192,7 @@ public class MainActivity extends AppCompatActivity {
 		editorFragment.setCodeCompletionListener(extraKeysManager::setCompletions);
 		editorFragment.setOnSignatureListener(extraKeysManager::setSignature);
 		editorFragment.setOnNameListener(extraKeysManager::showName);
+		extraKeysManager.setCodeShown(editorFragment::isCodeShown);
 		// The tuning bar and Find never stand together: tuning closes Find.
 		editorFragment.setOnTunableListener(
 				new EditorFragment.OnTunableListener() {
@@ -260,7 +261,13 @@ public class MainActivity extends AppCompatActivity {
 			uiManager.fullScreen().end();
 			return true;
 		}
-		return escape && !screen.isTuning() && closeTopmost() ||
+		// Before the code, which types a tab.
+		boolean before = event.getKeyCode() == KeyEvent.KEYCODE_TAB &&
+				event.isCtrlPressed() &&
+				event.getAction() == KeyEvent.ACTION_DOWN &&
+				!uiManager.fullScreen().isActive();
+		return before && screen.toFileBefore() ||
+				escape && !screen.isTuning() && closeTopmost() ||
 				super.dispatchKeyEvent(event);
 	}
 

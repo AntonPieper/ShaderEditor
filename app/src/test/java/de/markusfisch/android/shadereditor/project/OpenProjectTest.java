@@ -5961,6 +5961,40 @@ public class OpenProjectTest {
 	}
 
 	@Test
+	public void theRowOfWhatRunsFollowsItsFiles() throws IOException {
+		OpenProject project = open();
+		write("main.glsl", "void main() {}\n");
+		write("lib/a.glsl", "float a;\n");
+		write("lib/b.glsl", "float b;\n");
+		shown(project, "main.glsl");
+		assertEquals(List.of(), project.row());
+		project.runThisFile(path("main.glsl"));
+		settle();
+		assertTrue(project.look(path("main.glsl")));
+		assertTrue(project.look(path("lib/a.glsl")));
+		assertTrue(project.look(path("lib/b.glsl")));
+		assertFalse(project.look(path("lib/b.glsl")));
+
+		assertTrue(this.<OpenProject.Moved>await(done -> project.rename(
+				path("lib"), path("include"), done)) instanceof
+				OpenProject.Renamed);
+		assertEquals(List.of(path("main.glsl"), path("include/a.glsl"),
+				path("include/b.glsl")), project.row());
+		assertEquals(path("include/a.glsl"),
+				project.before(path("include/b.glsl")));
+
+		// Deleted while it is the one shown.
+		shown(project, "include/b.glsl");
+		assertTrue(this.<OpenProject.Moved>await(done -> project.delete(
+				path("include/b.glsl"), Map.of(), done)) instanceof
+				OpenProject.Deleted);
+		project.keepPlace(path("include/b.glsl"), new int[]{0, 1});
+		assertNull(project.scroll(path("include/b.glsl")));
+		assertEquals(List.of(path("main.glsl"), path("include/a.glsl")),
+				project.row());
+	}
+
+	@Test
 	public void aPlaceBeyondATextMadeShorterElsewhereIsItsEnd()
 			throws IOException {
 		budget = 0;

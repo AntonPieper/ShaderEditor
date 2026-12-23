@@ -799,6 +799,28 @@ public final class OpenProject {
 		}
 	}
 
+	// path is in the editor while what runs runs, and is of its row; whether
+	// that changed anything.
+	public boolean look(ProjectPath path) {
+		return running != null && openedFiles.look(running, path);
+	}
+
+	// The files opened in the shader that runs, it first, then the others
+	// in the order opened; none while nothing runs.
+	public List<ProjectPath> row() {
+		return running != null ? openedFiles.row(running) : List.of();
+	}
+
+	// The file of the row looked at last before path, or null.
+	public ProjectPath before(ProjectPath path) {
+		return running != null ? openedFiles.before(running, path) : null;
+	}
+
+	// path cannot be opened: it leaves every row.
+	public void forget(ProjectPath path) {
+		openedFiles.forget(path);
+	}
+
 	/**
 	 * Run runs, the copy of what ran, and load shown, the copy of the file
 	 * in the editor, with the selection and the scroll that file had,

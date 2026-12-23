@@ -627,6 +627,8 @@ Each with my recommendation first.
 
 Decided again on 2026-11-15, after following references made going back frequent: b, but only after a file is opened from a line: **Open** from a line that names a file, or **Open file** in Look up's sheet, which go the same way. The key ("‹ main.frag", `colorSecondaryContainer`, 36 dp tall, the name cut in the middle at 160 dp) returns to the line Open was tapped on, once, and goes when it is used or another file is shown.
 
+Decided again on 2026-12-23, once the drawer trip between the files of one shader was the frequent one: c's row, but only while reading, so that no line of code is lost while typing, and without tabs to close; b's key while typing (EDITOR, "The files of the shader").
+
 **D5. What Back does.**
 - **a (recommended).** It closes what is on top, then leaves the app.
 - b. With the drawer open it goes up one level first. Familiar from file managers; leaving the drawer from a deep folder takes several presses.
@@ -773,7 +775,7 @@ The owner took every open decision as recommended (option a in each):
 | D1 | What a tap on a file does to what runs | Runs it, unless the running shader already uses it or it has no `main` |
 | D2 | What entering a folder does | Shows it, with the shader that ran there last as the first row; nothing starts running by entering |
 | D3 | Where the frame rate goes | Into the quality control; the toolbar's second line names what runs and the folder |
-| D4 | A faster way back to the previous file | None in the first version: two taps through Running. Changed on 2026-11-15: after **Open** from a line that names a file, or **Open file** in Look up's sheet, a key "‹ main.frag" stands in front of the extra keys of the file opened; one tap returns to the line Open was tapped on, once. It goes when it is used or another file is shown. Android's Back never changes the file here (principle 9; after a link in a Markdown page it shows the page again); with the extra keys hidden, the passes sheet's Also reads is the way to the file |
+| D4 | A faster way back to the previous file | The files of the shader in a row while reading, and one key for the file before while typing (EDITOR, "The files of the shader"; decided 2026-12-23). It replaces the key "‹ main.frag" that only Open left. Android's Back never changes the file here (principle 9; after a link in a Markdown page it shows the page again) |
 | D5 | What Back does | Closes what is on top, then shows the Markdown page a followed link came from, where it was read, page by page; then leaves the app |
 | D6 | Where Examples is reached | A folder at the top of the drawer, plus the menu entry as a shortcut |
 | D7 | Wide screens | The drawer stays open from 840 dp |

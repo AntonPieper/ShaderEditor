@@ -135,6 +135,11 @@ public interface ShaderScreen {
 		return false;
 	}
 
+	// Go to the file looked at before; whether there was one.
+	default boolean toFileBefore() {
+		return false;
+	}
+
 	default void onTextModified() {
 	}
 
