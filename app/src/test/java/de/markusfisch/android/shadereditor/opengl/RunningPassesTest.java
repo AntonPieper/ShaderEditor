@@ -57,7 +57,8 @@ public class RunningPassesTest {
 		assertTrue(main.output());
 		assertFalse(ink.output());
 		assertEquals(List.of(new Read(1, ReadKind.THIS_FRAME)), main.reads());
-		assertEquals(List.of(path("textures/noise.png")), main.pictures());
+		assertEquals(List.of(path("Wallpapers/Ink/textures/noise.png")),
+				main.pictures());
 	}
 
 	// A chain with a fan-out: scene.frag is read by bright.frag and by

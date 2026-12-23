@@ -69,7 +69,7 @@ inactive 4
 off 0 0 0
 on 57 1
 end
-case examples/Patterns/Blobs/main.frag#0 e43b057e0cd06e9b
+case examples/Patterns/Blobs/main.frag#0 28cd5f50844b0ed2
 clean
 active 0-2,6-39,41-64,67-81,83-98,100-133,135-140
 inactive 4
@@ -286,7 +286,7 @@ inactive 4
 off 0 0 0
 on 74 1
 end
-case examples/Wallpapers/Night_city/main.frag#0 3b4f01018b4ee5ff
+case examples/Wallpapers/Night_city/main.frag#0 570ae2b39816ca4a
 clean
 active 0-2,6-37,40-54,56-79,81-197
 inactive 4

@@ -388,6 +388,11 @@ public final class ProjectFileManager {
 		});
 	}
 
+	// A reason that names the file says enough by itself.
+	static boolean names(@NonNull String reason, @NonNull ProjectPath path) {
+		return reason.startsWith(path + " ") || reason.endsWith(": " + path);
+	}
+
 	private void failed(int ask, @NonNull ProjectPath path,
 			@Nullable String problem, @Nullable Runnable then) {
 		if (ask == asked) {
@@ -396,8 +401,7 @@ public final class ProjectFileManager {
 		if (ask != asked || destroyed || problem == null) {
 			return;
 		}
-		// A reason that names the file says enough by itself.
-		listener.onFailed(problem.startsWith(path + " ")
+		listener.onFailed(names(problem, path)
 				? problem
 				: activity.getString(R.string.file_cannot_open,
 						path.toString(), problem));
