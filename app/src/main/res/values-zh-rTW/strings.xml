@@ -880,18 +880,22 @@
 	<string name="about_files">顯示其檔案</string>
 	<string name="about_like">按讚或留言</string>
 	<string name="about_apart">隱藏或檢舉…</string>
-	<string name="about_report">檢舉 %s</string>
+	<string name="about_report">在 GitHub 上檢舉著色器 %s</string>
 	<string name="about_hide">隱藏 %s</string>
 	<string name="about_hide_author">隱藏 %s 的所有作品</string>
-	<string name="about_back">可在設定中復原</string>
+	<string name="about_back">復原方式：設定 → 在「探索」中隱藏的內容</string>
 	<string name="about_hidden">已隱藏 %s</string>
+	<string name="about_hidden_author">已隱藏 %s 的所有作品</string>
 	<string name="about_not_hidden">現在無法隱藏 %s</string>
+	<string name="about_not_hidden_author">現在無法隱藏 %s 的作品</string>
 	<string name="copy_busy">仍在儲存副本</string>
 	<string name="about_no_browser">這部裝置上沒有可以開啟網頁的應用程式</string>
 	<string name="pref_hidden">在「探索」中隱藏的內容</string>
+	<string name="pref_hidden_author">%s 的所有作品</string>
 	<string name="pref_hidden_none">沒有隱藏任何內容。</string>
+	<string name="pref_hidden_pick">要重新顯示哪些？</string>
 	<string name="pref_show_again">重新顯示</string>
 	<plurals name="about_likes">
-		<item quantity="other">%d 個讚 · 開啟網頁</item>
+		<item quantity="other">%d 個讚 · 開啟 GitHub</item>
 	</plurals>
 </resources>
