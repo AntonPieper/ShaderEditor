@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.project.ChosenValues;
 import de.markusfisch.android.shadereditor.project.ProjectParseResult;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectSessions;
@@ -52,9 +53,11 @@ public final class CommunityShaders {
 			throws Site.Failure {
 		Index.Shader shader = fetched.shader();
 		String sum = shader.zip().sha256();
+		ZipProjectFiles files;
 		ProjectPath entry;
 		try {
-			entry = entry(files(fetched), shader);
+			files = files(fetched);
+			entry = entry(files, shader);
 		} catch (Site.Failure e) {
 			// Its ZIP was kept when it was fetched, and counts.
 			letGo(open);
@@ -90,6 +93,9 @@ public final class CommunityShaders {
 		if (id == null) {
 			id = sessions.open(at);
 		}
+		if (id != null && sessions.recent(id) == null) {
+			carry(shader, files, id, entry);
+		}
 		if (id == null || !sessions.remember(id, shader.name(), shader.id(),
 				shelf.now()) || (show || !there) &&
 				(!sessions.setRunning(id, entry) ||
@@ -100,6 +106,23 @@ public final class CommunityShaders {
 		inUse.add(id);
 		letGo(inUse);
 		return new Shown(id, entry, false);
+	}
+
+	// A version not shown before starts with what was chosen for the one
+	// opened last: what its running file had goes to the file that runs now,
+	// where this version has the old one no more.
+	private void carry(Index.Shader shader, ZipProjectFiles files, String id,
+			ProjectPath entry) {
+		for (Recent other : sessions.recent()) {
+			if (other.locator().kind() == Kind.COMMUNITY &&
+					(other.location().equals(shader.id()) ||
+							shader.was().contains(other.location()))) {
+				ProjectPath was = sessions.running(other.id());
+				ChosenValues.carry(sessions, other.id(), was == null ||
+						files.paths().contains(was) ? entry : was, id, entry);
+				return;
+			}
+		}
 	}
 
 	/**

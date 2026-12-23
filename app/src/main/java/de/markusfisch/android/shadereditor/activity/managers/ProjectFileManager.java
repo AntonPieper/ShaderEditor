@@ -19,8 +19,8 @@ import androidx.core.content.ContextCompat;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -35,10 +35,12 @@ import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.navigation.Moves;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.Tap;
+import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.opengl.Tuning;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.BuiltLines;
 import de.markusfisch.android.shadereditor.project.BuiltTrees;
+import de.markusfisch.android.shadereditor.project.Control;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.Library;
 import de.markusfisch.android.shadereditor.project.OpenProject;
@@ -47,6 +49,7 @@ import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
+import de.markusfisch.android.shadereditor.tuning.ControlValues;
 import de.markusfisch.android.shadereditor.tuning.TunedPlace;
 import de.markusfisch.android.shadereditor.tuning.TunedPreparation;
 import de.markusfisch.android.shadereditor.tuning.Tuner;
@@ -88,6 +91,13 @@ public final class ProjectFileManager {
 		// could not be tuned (errors say why; empty otherwise).
 		default void onTuningEnded(@NonNull List<ProjectDiagnostic> errors) {
 		}
+
+		// A build of the text runs: shader, if any, has these controls, with
+		// these values chosen.
+		default void onControls(@Nullable ProjectPath shader,
+				@NonNull List<Control> controls,
+				@NonNull Map<Control.Key, double[]> values) {
+		}
 	}
 
 	public interface Engine {
@@ -96,13 +106,16 @@ public final class ProjectFileManager {
 				@NonNull Object picture, @NonNull List<Tuning> tunings,
 				@Nullable Tuning.Listener heard);
 
+		// See ShaderEngine.setSpeed.
+		void setSpeed(float speed);
+
 		// With the next frame.
 		void applyTuning();
 
-		// What it drew last, for the engine of the screen made again, or null
-		// when that is not of picture.
+		// What it drew last, to be drawn when picture runs again and does not
+		// build, or null when that is not of picture.
 		@Nullable
-		Object drawn(@NonNull Object picture);
+		ShaderEngine.Drawn drawn(@NonNull Object picture);
 
 		// 0 while unknown.
 		int glesVersion();
@@ -114,9 +127,12 @@ public final class ProjectFileManager {
 	}
 
 	public interface Runner {
-		// Null when nothing runs, and then report nothingRuns.
+		// Null when nothing runs, and then report nothingRuns. speed: of
+		// the clock, 1 but where somebody chose another. given, once the
+		// engine has both, now or later; never when another run came first.
 		void run(@Nullable Preparation preparation,
-				@NonNull List<ProjectDiagnostic> nothingRuns, float quality);
+				@NonNull List<ProjectDiagnostic> nothingRuns, float quality,
+				float speed, @NonNull Runnable given);
 	}
 
 
@@ -153,6 +169,16 @@ public final class ProjectFileManager {
 	private OpenProject tunedProject;
 	@Nullable
 	private Set<Integer> tunedStates;
+	// What runs.
+	@Nullable
+	private Chosen ran;
+	// The open panel's build, whose uniforms take a value without a build,
+	// and the values set since it was asked for; an answer for a panel
+	// asked before is void.
+	@Nullable
+	private ControlValues.Build adjusted;
+	private final Map<Control.Key, double[]> adjustedNow = new HashMap<>();
+	private int adjustAsked;
 	@Nullable
 	private ProjectFile file;
 	// What changed outside the app, once made.
@@ -167,6 +193,9 @@ public final class ProjectFileManager {
 	private OpenProject built;
 	@Nullable
 	private ProjectPath builtEntry;
+	// Of what runs, as built; null while nothing does.
+	@Nullable
+	private ProjectHolds.Picture picture;
 	// Once the file asked for last is shown, or 0; the column, or -1.
 	private int line;
 	private int column;
@@ -215,6 +244,12 @@ public final class ProjectFileManager {
 	@Nullable
 	public OpenProject.Build build() {
 		return build;
+	}
+
+	// Of what was built last, or null.
+	@Nullable
+	ProjectHolds.Picture picture() {
+		return picture;
 	}
 
 	// As a tap on it does.
@@ -435,6 +470,12 @@ public final class ProjectFileManager {
 		boolean goesOn = edit && tuned;
 		built = project;
 		builtEntry = project.running();
+		setPicture(builtEntry != null
+				? holds.picture(project, builtEntry) : null);
+		// The file tapped may be what runs next.
+		if (deciding == null) {
+			holds.trim(picture);
+		}
 		project.prepare(UniformTable.builtins(), prepared -> {
 			ProjectFile now = file;
 			if (now == null || now.getProject() != project) {
@@ -442,29 +483,161 @@ public final class ProjectFileManager {
 			}
 			build = prepared;
 			stale = false;
-			// Delivered only for the texts as they are now.
-			ProjectPath at = now.getPath();
-			int gles = glesVersion();
-			BuiltLines lines = prepared.lines();
-			Preparation preparation = prepared.preparation();
-			// Only for what this build reported.
-			BuiltTrees.Located located = lines == null ? null : error ->
-					engine.reported(preparation, error)
-							? lines.located(at, error.line(), gles,
-							error.isMissingSemicolon()) : null;
-			editor.setBuilt(lines != null ? lines.off(at, gles) : null,
-					prepared.texts().get(at), gles, located);
-			if (goesOn && preparation != null) {
-				engine.continuePlan(preparation, now.getQuality(),
-						Arrays.asList(key, project.running()), List.of(),
-						null);
-				return;
-			}
-			// Nothing runs, as for a folder without a shader: a picture or errors
-			// left from before are not this project's.
-			runner.run(preparation, prepared.nothingRuns(),
-					now.getQuality());
+			chosen(project, prepared.preparation(), made -> {
+				// Another file of the project may show meanwhile.
+				if (build == prepared && file != null &&
+						file.getProject() == project) {
+					run(prepared, made, goesOn);
+				}
+			});
 		});
+	}
+
+	// A build with what somebody chose for its controls.
+	record Chosen(@Nullable ProjectPath entry,
+			@Nullable Preparation author, @Nullable Preparation preparation,
+			float speed, @NonNull Map<Control.Key, double[]> values) {
+		@NonNull
+		private List<Control> controls() {
+			return author != null && author.plan() != null
+					? author.plan().controls()
+					: List.of();
+		}
+	}
+
+	// At once for a build without controls.
+	private void chosen(@NonNull OpenProject project,
+			@Nullable Preparation preparation,
+			@NonNull FileTexts.Callback<Chosen> done) {
+		ProjectPath entry = project.running();
+		if (entry == null || preparation == null ||
+				preparation.plan() == null ||
+				preparation.plan().controls().isEmpty()) {
+			done.done(new Chosen(entry, preparation, preparation, 1f,
+					Map.of()));
+			return;
+		}
+		holds.projects().chosen(project, entry,
+				preparation.plan().controls(), values -> {
+			float speed = 1f;
+			for (Map.Entry<Control.Key, double[]> value : values.entrySet()) {
+				if (value.getKey().constant().equals(Control.TIME)) {
+					speed = (float) value.getValue()[0];
+				}
+			}
+			return new Chosen(entry, preparation, ControlValues.prepare(
+					preparation, entry, values, UniformTable.builtins()),
+					speed, values);
+		}, done);
+	}
+
+	private void run(@NonNull OpenProject.Build prepared,
+			@NonNull Chosen made, boolean goesOn) {
+		ProjectFile now = file;
+		OpenProject project = now.getProject();
+		// Delivered only for the texts as they are now.
+		ProjectPath at = now.getPath();
+		int gles = glesVersion();
+		BuiltLines lines = prepared.lines();
+		Preparation preparation = made.preparation();
+		// Only for what this build reported.
+		BuiltTrees.Located located = lines == null ? null : error ->
+				engine.reported(preparation, error)
+						? lines.located(at, error.line(), gles,
+						error.isMissingSemicolon()) : null;
+		editor.setBuilt(lines != null ? lines.off(at, gles) : null,
+				prepared.texts().get(at), gles, located);
+		run(runner, engine, made, prepared.nothingRuns(), now.getQuality(),
+				goesOn ? picture : null, () -> {
+			// The library answers later, and another build may be made then.
+			if (build == prepared && file != null &&
+					file.getProject() == project) {
+				runs(made);
+			}
+		});
+	}
+
+	// The panel hears of a build only when the engine has its plan and
+	// speed: what a finger set meanwhile then comes last. Goes on from
+	// picture, if any.
+	static void run(@NonNull Runner runner, @NonNull Engine engine,
+			@NonNull Chosen made, @NonNull List<ProjectDiagnostic> nothingRuns,
+			float quality, @Nullable Object picture,
+			@NonNull Runnable given) {
+		Preparation preparation = made.preparation();
+		if (picture != null && preparation != null) {
+			engine.setSpeed(made.speed());
+			engine.continuePlan(preparation, quality, picture, List.of(),
+					null);
+			given.run();
+		} else {
+			// Nothing runs, as for a folder without a shader: a picture or
+			// errors left from before are not this project's.
+			runner.run(preparation, nothingRuns, quality, made.speed(), given);
+		}
+	}
+
+	// A build of the text replaces the open panel's.
+	private void runs(@NonNull Chosen made) {
+		ran = made;
+		adjusted = null;
+		++adjustAsked;
+		listener.onControls(made.entry(), made.controls(), made.values());
+	}
+
+	/**
+	 * Build what runs with values, as the last build of the text read it:
+	 * while open with its controls as uniforms (but those GLSL needs as
+	 * constants), else in the text. The picture goes on meanwhile.
+	 */
+	public void adjust(@NonNull Map<Control.Key, double[]> values,
+			boolean open) {
+		Chosen runs = ran;
+		if (runs == null || runs.controls().isEmpty()) {
+			return;
+		}
+		int asked = ++adjustAsked;
+		adjustedNow.clear();
+		if (!open) {
+			adjusted = null;
+		}
+		ran = new Chosen(runs.entry(), runs.author(), runs.preparation(),
+				runs.speed(), values);
+		tuning.execute(() -> {
+			ControlValues.Made made = ControlValues.prepare(runs.author(),
+					runs.entry(), values, open, UniformTable.builtins());
+			ContextCompat.getMainExecutor(activity).execute(() -> {
+				if (asked != adjustAsked) {
+					return;
+				}
+				ControlValues.Build uniforms = made.build();
+				// What a finger set meanwhile.
+				for (Map.Entry<Control.Key, double[]> value :
+						adjustedNow.entrySet()) {
+					uniforms.set(value.getKey(), value.getValue());
+				}
+				adjusted = open ? uniforms : null;
+				if (picture != null) {
+					engine.continuePlan(made.preparation(), file.getQuality(),
+							picture, uniforms.tunings(), null);
+				}
+			});
+		});
+	}
+
+	/**
+	 * Write value of a control that is a uniform of the open panel's
+	 * build, shown with the next frame; false for any other.
+	 */
+	public boolean setAdjusted(@NonNull Control.Key key,
+			@NonNull double[] value) {
+		adjustedNow.put(key, value);
+		ControlValues.Build uniforms = adjusted;
+		if (uniforms == null || !uniforms.set(key, value)) {
+			return false;
+		}
+		engine.applyTuning();
+		return true;
 	}
 
 	// Its context's once it has one, else the device's, which the context
@@ -497,20 +670,29 @@ public final class ProjectFileManager {
 		file = null;
 		deciding = null;
 		stale = false;
+		setPicture(null);
 		build = null;
 		built = null;
 		builtEntry = null;
+		ran = null;
+		++adjustAsked;
 		OpenProject project = left.getProject();
-		Object drawn = engine.drawn(Arrays.asList(key, project.running()));
-		if (drawn != null) {
-			holds.setDrawn(project, drawn);
-		}
 		project.setEditorState(left.getPath(), editor.getDocumentState());
 		project.setListener(null, null);
 		project.setBeforeReading(null);
 		holds.release(project);
 		noteOpen();
 		showOutside();
+	}
+
+	// What the one before drew last is kept for when it runs again.
+	private void setPicture(@Nullable ProjectHolds.Picture next) {
+		ShaderEngine.Drawn drawn = picture != null && picture != next
+				? engine.drawn(picture) : null;
+		if (drawn != null) {
+			holds.keepDrawn(picture, drawn);
+		}
+		picture = next;
 	}
 
 	// When the app is in front again.
@@ -677,8 +859,22 @@ public final class ProjectFileManager {
 				done.done(null);
 				return;
 			}
-			project.prepare(UniformTable.builtins(), texts, false,
-					prepared -> done.done(prepared.preparation()));
+			project.prepare(UniformTable.builtins(), texts, false, prepared -> {
+				Preparation tuned = prepared.preparation();
+				Chosen runs = ran;
+				if (project() != project || tuned == null || runs == null ||
+						runs.values().isEmpty()) {
+					done.done(tuned);
+					return;
+				}
+				tuning.execute(() -> {
+					Preparation made = ControlValues.prepareTuned(tuned,
+							runs.entry(), runs.controls(), runs.values(),
+							UniformTable.builtins());
+					ContextCompat.getMainExecutor(activity).execute(
+							() -> done.done(made));
+				});
+			});
 		}
 
 		// Even of a text that changed meanwhile: it retires the session's.
@@ -687,7 +883,13 @@ public final class ProjectFileManager {
 			OpenProject project = project();
 			if (project != null) {
 				project.prepare(UniformTable.builtins(), Map.of(), true,
-						prepared -> done.done(prepared.preparation()));
+						prepared -> chosen(project, prepared.preparation(),
+								made -> {
+							if (project() == project) {
+								runs(made);
+								done.done(made.preparation());
+							}
+						}));
 			}
 		}
 
@@ -697,10 +899,10 @@ public final class ProjectFileManager {
 				@Nullable Tuning.Listener heard) {
 			// Another project shown now runs its own picture.
 			ProjectFile shown = file;
-			if (shown != null && shown.getProject() == tunedProject) {
+			if (shown != null && shown.getProject() == tunedProject &&
+					picture != null) {
 				engine.continuePlan(preparation, shown.getQuality(),
-						Arrays.asList(key, shown.getProject().running()),
-						tunings, heard);
+						picture, tunings, heard);
 			}
 		}
 

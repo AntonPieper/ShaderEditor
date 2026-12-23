@@ -32,6 +32,21 @@
 		app:iconSize="24dp"
 		app:iconTint="@color/pass_name" />
 
+	<!-- Only for a shader with controls; filled while its panel is open. -->
+	<Button
+		android:id="@+id/adjust"
+		style="@style/IconButton"
+		android:contentDescription="@string/adjust"
+		android:layout_width="48dp"
+		android:layout_height="48dp"
+		android:layout_gravity="end"
+		android:layout_marginEnd="4dp"
+		android:visibility="gone"
+		app:backgroundTint="@color/eye_background"
+		app:icon="@drawable/ic_tune"
+		app:iconSize="24dp"
+		app:iconTint="@color/pass_name" />
+
 	<Button
 		android:id="@+id/run_code"
 		style="@style/IconButton"
