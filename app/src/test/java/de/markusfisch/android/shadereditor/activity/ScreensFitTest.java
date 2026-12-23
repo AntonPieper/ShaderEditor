@@ -140,7 +140,10 @@ public class ScreensFitTest {
 			at.drawer();
 			// Into the examples, where the pictures and their names are.
 			at.tap(R.string.nav_examples);
-			at.await(() -> at.find(at.saying("README.md")));
+			// The level is whole once all their shaders stand in it, which
+			// takes the count of what is below.
+			at.await(() -> at.find(v -> v instanceof RecyclerView &&
+					((RecyclerView) v).getAdapter().getItemCount() > 40));
 		});
 
 		private final Way way;
@@ -602,11 +605,22 @@ public class ScreensFitTest {
 		return false;
 	}
 
+	// The line of a tile that is said to be a folder.
+	private static boolean isFolderLine(View view) {
+		return view.getId() == R.id.navigation_detail &&
+				String.valueOf(((View) view.getParent())
+						.getContentDescription()).startsWith(view
+						.getResources().getString(R.string.nav_kind_folder) +
+						", ");
+	}
+
 	private static void checkWords(TextView view, List<String> faults) {
 		String words = view.getText().toString();
 		Layout text = view.getLayout();
-		// What a README says first is the text of a file, as the code is.
-		if (view.getId() == R.id.navigation_intro || words.isEmpty() ||
+		// What a README says, first or of a folder, is the text of a file,
+		// as the code is.
+		if (view.getId() == R.id.navigation_intro || isFolderLine(view) ||
+				words.isEmpty() ||
 				text == null || view.getWidth() == 0 && view.getHeight() == 0) {
 			return;
 		}
