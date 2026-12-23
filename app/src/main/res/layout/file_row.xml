@@ -1,6 +1,6 @@
 <!-- The files opened in the shader that runs, while the code is read,
 	see FileRow. It is no extra key. -->
-<LinearLayout
+<de.markusfisch.android.shadereditor.widget.FileRowView
 	xmlns:android="http://schemas.android.com/apk/res/android"
 	xmlns:app="http://schemas.android.com/apk/res-auto"
 	android:id="@+id/file_row"
@@ -45,10 +45,10 @@
 		android:layout_weight="1"
 		android:scrollbars="none">
 
-		<de.markusfisch.android.shadereditor.widget.FileNames
+		<LinearLayout
 			android:id="@+id/file_row_others"
 			android:layout_width="wrap_content"
 			android:layout_height="wrap_content"
 			android:orientation="horizontal" />
 	</HorizontalScrollView>
-</LinearLayout>
+</de.markusfisch.android.shadereditor.widget.FileRowView>
