@@ -31,6 +31,9 @@ public final class ColourControl extends LinearLayout {
 
 		/** A finger came down on a slider, or lifted. */
 		void onDrag(boolean down);
+
+		/** The swatch was tapped: the sliders show now, or no more. */
+		void onOpen();
 	}
 
 	private static final int[] PARTS = {R.string.controls_hue,
@@ -95,7 +98,14 @@ public final class ColourControl extends LinearLayout {
 		}
 		addView(parts);
 		open(false);
-		swatch.setOnClickListener(v -> open(parts.getVisibility() != VISIBLE));
+		swatch.setOnClickListener(v -> {
+			open(!isOpen());
+			listener.onOpen();
+		});
+	}
+
+	boolean isOpen() {
+		return parts.getVisibility() == VISIBLE;
 	}
 
 	// Colour, Strength and Brightness show, and the swatch says so.

@@ -81,6 +81,14 @@ public class ControlPanelTest {
 		assertEquals(0.3, value(DROPS, steps, false), 0);
 	}
 
+	@Test
+	public void talkBackSaysTheNameTheValueAndThenTheAuthorsOtherOne() {
+		assertEquals("X, 85, author's value 50", ControlPanel.spoken(COUNT,
+				85, true, "author's value 50"));
+		assertEquals("X, 50", ControlPanel.spoken(COUNT, 50, false,
+				"author's value 50"));
+	}
+
 	private static double value(Control control, float position,
 			boolean dragging) {
 		return ControlPanel.valueAt(control, position, dragging);

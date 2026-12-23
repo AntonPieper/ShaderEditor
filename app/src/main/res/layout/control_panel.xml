@@ -10,6 +10,7 @@
 	android:layout_gravity="bottom|end"
 	android:background="@drawable/tuning_bar_background"
 	android:clickable="true"
+	android:focusable="false"
 	android:orientation="vertical"
 	android:visibility="gone">
 
