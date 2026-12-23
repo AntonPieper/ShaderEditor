@@ -98,6 +98,8 @@ final class PassGraph {
 	private static final Comparator<Node> BY_PATH = (a, b) ->
 			a.file.toString().compareTo(b.file.toString());
 
+	// The warnings of loops, told where nothing is wrong.
+	private final List<ProjectDiagnostic> sameTurns = new ArrayList<>();
 	/** Passes in execution order, or in discovery order on errors. */
 	final List<Node> nodes = new ArrayList<>();
 	/** Passes with an initial source, in the order of reset. */
@@ -810,6 +812,10 @@ final class PassGraph {
 			}
 		}
 		checkVertices(drawn);
+		// What an error left out may be what the turns go on by.
+		if (!hasError(diagnostics)) {
+			diagnostics.addAll(sameTurns);
+		}
 		if (order != null) {
 			nodes.clear();
 			nodes.addAll(order);
@@ -852,7 +858,7 @@ final class PassGraph {
 			}
 		}
 		if (!goesOn) {
-			diagnostics.add(new ProjectDiagnostic(
+			sameTurns.add(new ProjectDiagnostic(
 					ProjectDiagnostic.Severity.WARNING, "Every turn draws " +
 					"what the one before did, because no file of the loop " +
 					"reads another or itself with frame=previous",

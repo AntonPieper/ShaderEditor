@@ -934,7 +934,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			if (stands(pass, again)) {
 				continue;
 			} else if (clock != null && !(redraws && clock.hasDrawn())) {
-				clock.advance(frame, due);
+				clock.advance(frame);
 			}
 			targets[pass].begin();
 			if (!due) {

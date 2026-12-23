@@ -442,6 +442,14 @@ public class LoopTest {
 						"did, because no file of the loop reads another or " +
 						"itself with frame=previous"),
 				texts(preparation.diagnostics()));
+		// Not beside an error, which may be why.
+		var missing = texts(prepare("main.frag", MAIN, "e.frag",
+				"#pragma se loop 2 \"m.frag\"\nvoid main() { }\n", "m.frag",
+				"#pragma se input \"gone.frag\" frame=previous\n" +
+						"uniform sampler2D g;\nvoid main() { }\n")
+				.diagnostics());
+		assertEquals(missing.toString(), 1, missing.size());
+		assertTrue(missing.get(0).contains("File not found: gone.frag"));
 	}
 
 	private static int read(@NonNull FakeEngine engine,

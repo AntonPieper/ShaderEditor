@@ -340,11 +340,9 @@ final class PassTarget {
 	void turn(int turn, boolean keeps, boolean alternates) {
 		this.turn = turn;
 		before = turn > 0 ? current : previous;
-		if (keeps) {
-			current = turn > 0 ? free(-1) : current;
-			int other = alternates ? free(current) : -1;
-			spare = alternates && other < 0 ? before : other;
-		}
+		current = keeps && turn > 0 ? free(-1) : current;
+		int other = alternates ? free(current) : -1;
+		spare = alternates && other < 0 ? before : other;
 	}
 
 	private int free(int but) {

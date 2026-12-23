@@ -433,6 +433,33 @@ public class StateGoesOnTest {
 		assertEquals(15f, last("state")[2], 0f);
 	}
 
+	// One without a past too: drawn again alone it would read what the
+	// last turn left, not what the turn before it did.
+	@Test
+	public void aPausedLoopShowsThePictureOfAFileWithoutAPast() {
+		String read = "void main() { gl_FragColor = texture2D(before, " +
+				"vec2(0.0)); }";
+		show(prepare("main.frag", lines("#pragma se input \"m.frag\"",
+						"uniform sampler2D shown;",
+						read.replace("before", "shown")),
+				"m.frag", lines("#pragma se input \"sim.frag\" " +
+						"frame=previous", "uniform sampler2D before;", read),
+				"sim.frag", past("#pragma se loop 4 \"m.frag\"\n" +
+						"#pragma se input \"m.frag\"\n" +
+						"uniform sampler2D m;\n")
+						.replace("texture2D(self, vec2(0.0))",
+								"texture2D(self, vec2(0.0)) + " +
+										"texture2D(m, vec2(0.0))")), 3);
+		engine.setPaused(true);
+		frame();
+		var picture = write("rgba8", readBy("shown"));
+		pause();
+		int from = device.draws.size();
+		resume();
+		assertEquals(0, drawsOf("before", from));
+		assertTexels("shown", picture, device.texels.get(readBy("shown")));
+	}
+
 	// The host sets the broken text again as it comes back.
 	@Test
 	public void homeAndBackWithAnErrorInTheTextGoesOn() {

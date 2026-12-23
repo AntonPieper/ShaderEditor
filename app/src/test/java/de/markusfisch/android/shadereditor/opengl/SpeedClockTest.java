@@ -161,7 +161,7 @@ public class SpeedClockTest {
 			int draws = 0;
 			for (int i = 0; i < 8; ++i) {
 				boolean due = clock.isDue(in);
-				clock.advance(in, due);
+				clock.advance(in);
 				draws += due ? 1 : 0;
 			}
 			assertEquals(4, draws);

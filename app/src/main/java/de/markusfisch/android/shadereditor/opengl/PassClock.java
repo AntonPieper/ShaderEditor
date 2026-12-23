@@ -70,9 +70,9 @@ final class PassClock implements Cloneable {
 		return (long) (in.timeDelta * 1e9);
 	}
 
-	// Goes on by in, in which the pass is drawn or not: also one that is
-	// not due, when another of its loop is.
-	void advance(@NonNull FrameInputs in, boolean draws) {
+	// Goes on by in, in which the pass is drawn when it is due.
+	void advance(@NonNull FrameInputs in) {
+		boolean draws = isDue(in);
 		if (!drawn) {
 			now = due = 0;
 			waited = 0;
