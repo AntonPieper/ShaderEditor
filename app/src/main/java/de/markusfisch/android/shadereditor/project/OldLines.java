@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.project;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -80,7 +81,7 @@ public final class OldLines {
 				return new Updated(text, file + ": " + problem);
 			}
 		}
-		lines.removeIf(line -> line == null);
+		lines.removeAll(Collections.singleton(null));
 		return new Updated(old == null ? text : String.join("\n", lines),
 				null);
 	}
