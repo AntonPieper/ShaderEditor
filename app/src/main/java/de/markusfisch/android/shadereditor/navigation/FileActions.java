@@ -88,7 +88,7 @@ public final class FileActions {
 			return items;
 		}
 		Set<ProjectPath> taken = InsertTexture.inputs(edited.text(),
-				edited.path(), false);
+				edited.path());
 		taken.add(edited.path());
 		List<Item> offered = new ArrayList<>(items.size());
 		for (Item item : items) {

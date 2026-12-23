@@ -35,9 +35,11 @@ public class LeaveKeepsPlaceTest {
 		set(ProjectFileManager.class, files, "file", file);
 		set(ProjectFileManager.class, files, "editor",
 				allocate(Scrolled.class));
+		set(ProjectFileManager.class, files, "memory",
+				allocate(MemoryGuard.class));
 		set(ProjectFileManager.class, files, "tuner", allocate(Tuner.class));
 		set(ProjectFileManager.class, files, "holds",
-				new ProjectHolds(new ProjectHolds.Shared(null)));
+				new ProjectHolds(new ProjectHolds.Shared(null, 0)));
 
 		files.leave();
 

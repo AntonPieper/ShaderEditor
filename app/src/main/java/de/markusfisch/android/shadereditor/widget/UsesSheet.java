@@ -109,7 +109,8 @@ public final class UsesSheet {
 	// are the places a rename changes unless told otherwise; refused, with
 	// none ticked, says why, if that is known.
 	public record Content(@NonNull String word, @NonNull String shown,
-			@NonNull List<Group> groups, int unread, boolean glued,
+			@NonNull List<Group> groups, @NonNull List<String> unread,
+			boolean glued,
 			boolean renamable,
 			@Nullable Map<WordPlaces.Place, BuiltTrees.Definition> meanings,
 			@NonNull Set<WordPlaces.Place> ticked,
@@ -373,9 +374,12 @@ public final class UsesSheet {
 		if (content.glued()) {
 			notes.add(context.getString(R.string.uses_glued));
 		}
-		if (content.unread() > 0) {
-			notes.add(res.getQuantityString(R.plurals.uses_unread,
-					content.unread(), content.unread()));
+		int unread = content.unread().size();
+		if (unread > 0) {
+			// Three by name.
+			notes.add(context.getString(R.string.uses_unread,
+					String.join(", ", content.unread().subList(0,
+							Math.min(unread, 3))) + (unread > 3 ? ", …" : "")));
 		}
 		common = sameDeclaration(content);
 		if (common != null) {

@@ -45,8 +45,9 @@ final class PlanPass {
 	final Set<Change> changes;
 	@NonNull
 	private final GlDevice device;
-	@NonNull
-	private final PlanSource source;
+	// Until every warning is told.
+	@Nullable
+	private PlanSource source;
 	// Per image and per pass binding on a GLES3 context, else null.
 	@Nullable
 	private int[] samplers;
@@ -242,6 +243,10 @@ final class PlanPass {
 		return UniformWarnings.locate(message,
 				UniformWarnings.declarationLine(source.code(), name),
 				source.sourceMap());
+	}
+
+	void forgetSource() {
+		source = null;
 	}
 
 	// GL thread, GLES3 context only; why they could not be made, or null.
