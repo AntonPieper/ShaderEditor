@@ -13,7 +13,7 @@ precision mediump float;
 // 4. blur-y.frag up and down;
 // 5. this file   adds the blur to the scene and is what you see.
 // Change first: GLOW, then REACH in blur.glsl.
-#include "../../lib/noise.glsl"
+#include <noise/noise.glsl>
 
 const float GLOW = 2.8; // 0 shows the scene as it is
 

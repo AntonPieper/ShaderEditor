@@ -21,8 +21,8 @@ public class WayBackTest {
 	public void goesBackOnePlaceAtATime() {
 		Document document = new Document(Text.of("a\nb\nc\n"));
 		WayBack way = new WayBack();
-		way.push(screen, MAIN, document, 0, null);
-		way.push(screen, MAIN, document, 4, null);
+		way.push(screen, MAIN, MAIN, document, 0, null);
+		way.push(screen, MAIN, MAIN, document, 4, null);
 		assertEquals(4, way.top(screen).offset);
 		way.pop();
 		assertEquals(0, way.top(screen).offset);
@@ -34,7 +34,7 @@ public class WayBackTest {
 	public void aPlaceMovesWithEditsAboveAndGoesWithItsText() {
 		Document document = new Document(Text.of("one\ntwo\nthree\n"));
 		WayBack way = new WayBack();
-		way.push(screen, MAIN, document, 5, null);
+		way.push(screen, MAIN, MAIN, document, 5, null);
 		document.replace(0, 0, Text.of("zero\n"));
 		assertEquals(10, way.top(screen).offset);
 		// Text after it changes nothing; text around it drops it.
@@ -51,14 +51,14 @@ public class WayBackTest {
 		Runnable uses = () -> {
 		};
 		for (int i = 0; i < WayBack.MOST + 5; ++i) {
-			way.push(screen, MAIN, document, 0, uses);
+			way.push(screen, MAIN, MAIN, document, 0, uses);
 		}
 		int count = 0;
 		for (; way.top(screen) != null; way.pop()) {
 			++count;
 		}
 		assertEquals(WayBack.MOST, count);
-		way.push(screen, MAIN, document, 0, uses);
+		way.push(screen, MAIN, MAIN, document, 0, uses);
 		assertSame(uses, way.top(screen).then);
 		assertNull(way.top(new Object()).then);
 	}
@@ -67,7 +67,7 @@ public class WayBackTest {
 	public void aReloadDropsThePlacesOfItsDocument() {
 		Document document = new Document(Text.of("a\nb\n"));
 		WayBack way = new WayBack();
-		way.push(screen, MAIN, document, 0, null);
+		way.push(screen, MAIN, MAIN, document, 0, null);
 		document.replace(0, document.text().length(), Text.of("a\nb\nc\n"));
 		assertNull(way.top(screen));
 	}
@@ -76,7 +76,7 @@ public class WayBackTest {
 	public void aPlaceDroppedByAnEditStopsListening() throws Exception {
 		Document document = new Document(Text.of("one\ntwo\nthree\n"));
 		WayBack way = new WayBack();
-		way.push(screen, MAIN, document, 5, null);
+		way.push(screen, MAIN, MAIN, document, 5, null);
 		assertEquals(1, listeners(document));
 		document.replace(4, 8, Text.of(""));
 		assertNull(way.top(screen));

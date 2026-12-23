@@ -98,6 +98,39 @@ public class HostDirectiveTest {
 				input("\"../my assets/a b.png\"").source());
 	}
 
+	// A word without quotes is what the engine makes; in quotes it is a file.
+	@Test
+	public void parsesTheMicrophoneWordAndItsSampling() {
+		Input bare = input("microphone");
+		assertEquals("microphone", bare.word());
+		assertNull(bare.source());
+		Input sampled = input("microphone filter=linear wrap=repeat");
+		assertEquals("microphone", sampled.word());
+		assertEquals(Filter.LINEAR, sampled.min());
+		assertEquals(Wrap.REPEAT, sampled.wrapT());
+		Input file = input("\"microphone\"");
+		assertNull(file.word());
+		assertEquals(path("shaders/microphone"), file.source());
+	}
+
+	@Test
+	public void theMicrophoneRefusesWhatHasNoMeaningForItAndNamesTheFix() {
+		assertError("frame= does not apply to the microphone",
+				"se input microphone frame=previous");
+		assertError("mipmap= does not apply to the microphone",
+				"se input microphone mipmap=linear");
+		// Whatever the value: not the error of any input.
+		assertError("frame= does not apply to the microphone",
+				"se input microphone frame=1");
+		assertError("mipmap= does not apply to the microphone",
+				"se input microphone mipmap=true");
+		assertEquals("sound", input("sound filter=linear").word());
+		assertError("frame= does not apply to the sound",
+				"se input sound frame=previous");
+		assertError("Unknown source mic", "se input mic filter=linear");
+		assertError("write a file in quotes", "se input noise");
+	}
+
 	@Test
 	public void parsesEveryTargetProperty() {
 		Target scaled = target("scale=0.5 format=rgba16f " +

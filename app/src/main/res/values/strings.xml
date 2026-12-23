@@ -173,6 +173,8 @@
 	<string name="start_random">Random value from 0.0 to 1.0, initialized at load</string>
 	<string name="media_volume_level">Media volume level from 0.0 to 1.0</string>
 	<string name="microphone_amplitude">Microphone input amplitude from 0.0 to 1.0</string>
+	<string name="sound_sample">In a sound the first sample of the block drawn, in a picture the one heard now</string>
+	<string name="sound_rate">Samples a second of all sound, in and out</string>
 
 	<!-- UniformSampler2dPageFragment -->
 	<string name="texture_preview">Texture preview</string>
@@ -326,6 +328,7 @@
 	<string name="nav_role_include">Included by %1$s</string>
 	<string name="nav_role_texture">Texture of %1$s</string>
 	<string name="nav_role_vertex">Vertex shader of %1$s</string>
+	<string name="nav_role_sound">Sound of %1$s</string>
 	<!-- A part of the drawer's path, its place in the path: "Examples, 2 of 3" -->
 	<string name="nav_path_part">%1$s, %2$d of %3$d</string>
 	<string name="nav_read_only">Read-only</string>
@@ -440,6 +443,7 @@
 	<string name="nav_insert_where">Open a shader of this folder to insert it as a texture.</string>
 	<string name="nav_insert_not_shader">%1$s is no shader: open a shader of this folder to insert this image as a texture.</string>
 	<string name="nav_insert_reads_already">%1$s reads this picture already.</string>
+	<string name="nav_input_reads_already">Line %1$d reads this already.</string>
 	<string name="nav_replace_picks">Replace picks another input for %1$s in %2$s.</string>
 	<string name="nav_insert_another_file">The editor shows another file now: open the picture again to insert it.</string>
 	<string name="nav_insert_not_now">Not inserted: %1$s cannot take this picture now. Open the picture again to see why.</string>
@@ -502,6 +506,8 @@
 	<string name="nav_cannot_rename">%1$s cannot be renamed: %2$s</string>
 	<string name="nav_cannot_move">%1$s cannot be moved: %2$s</string>
 	<string name="nav_moved">%1$s moved to %2$s</string>
+	<string name="nav_moved_libraries">%1$s moved to %2$s. Its &lt;…> lines now mean that project\'s libraries</string>
+	<string name="nav_manifest_names">shader-project.json now names %1$s as what runs.</string>
 	<string name="nav_moved_back">%1$s moved back</string>
 	<string name="nav_move_not_undone">The move of %1$s is not undone: %2$s was changed since</string>
 	<string name="nav_cannot_delete">%1$s cannot be deleted: %2$s</string>
@@ -549,6 +555,7 @@
 	<string name="file_cannot_open">%1$s cannot be opened: %2$s</string>
 	<string name="showing_last_picture">Showing the last picture that worked</string>
 	<string name="file_read_only">%s is read-only. Save a copy to keep your changes.</string>
+	<string name="file_read_only_add">%s is read-only. Save a copy to add this.</string>
 	<string name="copy_not_saved">The copy was not saved: %s</string>
 	<string name="copy_saved">Copy saved</string>
 	<string name="copy_kept">These files were in your library already and are kept as they are. The copy uses them, not the example\'s own:%s</string>
@@ -600,6 +607,10 @@
 	<string name="a11y_takes_nothing">%1$s takes nothing</string>
 	<string name="a11y_uses_of">Uses of %1$s</string>
 	<string name="docs_name">Name</string>
+	<string name="docs_microphone_kind">Source of an input</string>
+	<string name="docs_microphone">The newest 2048 samples of the microphone as one row, the newest at the right, from -1 to 1, in red and green alike. Nothing is recorded unless a pass reads it.</string>
+	<string name="docs_sound_kind">Sound of a shader</string>
+	<string name="docs_sound">The shader that makes the sound of this one. Each of its pixels is one sample, from -1 to 1, red for the left and green for the right: int n = soundSample + int(gl_FragCoord.x). Silent until you turn it on. As an input: the 2048 samples heard last, the newest at the right, heard or silent.</string>
 	<string name="a11y_rename_name">Rename %1$s</string>
 	<string name="a11y_and">%1$s and %2$s</string>
 	<string name="docs_builtin_uniform">Built-in uniform</string>
@@ -650,7 +661,6 @@
 	<string name="a11y_reference_show">Show %1$s</string>
 	<string name="a11y_reference_open">Open %1$s</string>
 	<string name="a11y_back_to">Back to %1$s</string>
-	<string name="a11y_back_to_file">Back to %1$s, line %2$d</string>
 	<string name="fix_use">Use %1$s</string>
 	<string name="fix_create">Create</string>
 	<string name="fix_insert_semicolon">Insert \';\'</string>
@@ -727,6 +737,12 @@
 	<string name="passes_warning">warning</string>
 	<string name="passes_starts_from">Starts from</string>
 	<string name="passes_reads">Reads</string>
+	<string name="passes_microphone">Microphone</string>
+	<string name="passes_sound">Sound</string>
+	<string name="microphone_notes">Notes</string>
+	<string name="microphone_notes_rationale">How loud each note is, low to high, from a pass of its own</string>
+	<string name="microphone_samples">Samples</string>
+	<string name="microphone_samples_rationale">The newest 2048 samples of the sound, as they are</string>
 	<string name="passes_read_by">Read by</string>
 	<string name="passes_itself_last">itself, last frame</string>
 	<string name="passes_last_chip">%1$s, last frame</string>

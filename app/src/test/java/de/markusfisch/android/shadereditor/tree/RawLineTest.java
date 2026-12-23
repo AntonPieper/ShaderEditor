@@ -84,7 +84,7 @@ public class RawLineTest {
 	public void statesAreEqualExactlyWhenTheRestIsTheSame() {
 		String[] probes = {"x", "define x", "/ x", "* x", "/x", "*/x",
 				"*/define", "\"a\" x", "se \"a\"", "\\\nx", "#x", "\nx",
-				"*/#x", "*/\"a\" x", "*/se \"a\"", "*/define x", "// x"};
+				"*/#x", "*/\"a\" x", "*/se \"a\"", "*/define x", "// x", "<//x>", "*/<//x>"};
 		// The first text to end in each state, and what each probe reads
 		// as behind it.
 		Map<Integer, String> prefixes = new HashMap<>();

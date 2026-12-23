@@ -21,9 +21,13 @@ import de.markusfisch.android.shadereditor.syntax.Syntax;
 final class ManifestSyntax implements Syntax {
 	private static final Syntax JSON = JsonSyntax.INSTANCE;
 	private static final List<String> KEYS = List.of(
-			ProjectManifest.VERSION_KEY, ProjectManifest.ENTRY_KEY);
+			ProjectManifest.VERSION_KEY, ProjectManifest.ENTRY_KEY,
+			ProjectManifest.LIBRARIES_KEY);
 	private static final String ENTRY = "\"" + ProjectManifest.ENTRY_KEY +
 			"\"";
+
+	// The state of a line that starts inside "libraries".
+	private static final int IN_LIBRARIES = 1;
 
 	private List<String> files = Collections.emptyList();
 
@@ -35,7 +39,43 @@ final class ManifestSyntax implements Syntax {
 	@Override
 	public int lexLine(CharSequence line, boolean breakFollows, int state,
 			LineTokens out) {
-		return JSON.lexLine(line, breakFollows, state, out);
+		JSON.lexLine(line, breakFollows, state, out);
+		return breakFollows && inLibraries(line, line.length(), state)
+				? IN_LIBRARIES : TEXT_START;
+	}
+
+	// Whether end is between the braces of "libraries", in a line that
+	// starts in state.
+	private static boolean inLibraries(CharSequence line, int end,
+			int state) {
+		boolean inside = state == IN_LIBRARIES;
+		String last = "";
+		String before = "";
+		for (int i = 0; i < end; ++i) {
+			char c = line.charAt(i);
+			if (c == ' ' || c == '\t') {
+				continue;
+			}
+			String token = String.valueOf(c);
+			if (c == '"') {
+				int from = i;
+				while (++i < end && line.charAt(i) != '"') {
+					if (line.charAt(i) == '\\') {
+						++i;
+					}
+				}
+				token = line.subSequence(from, Math.min(i + 1, end))
+						.toString();
+			} else if (c == '}') {
+				inside = false;
+			} else if (c == '{' && last.equals(":") && before.equals(
+					"\"" + ProjectManifest.LIBRARIES_KEY + "\"")) {
+				inside = true;
+			}
+			before = last;
+			last = token;
+		}
+		return inside;
 	}
 
 	@Override
@@ -55,7 +95,8 @@ final class ManifestSyntax implements Syntax {
 			String prefix = text.substring(start + 1, column);
 			List<String> candidates = isEntry(line, index)
 					? files
-					: isKey(line, index) ? KEYS : Collections.emptyList();
+					: isKey(line, index) &&
+					!inLibraries(text, start, line.state()) ? KEYS : Collections.emptyList();
 			for (String word : candidates) {
 				if (word.startsWith(prefix) && !word.equals(prefix)) {
 					words.add(word);

@@ -59,6 +59,11 @@ public final class ShaderEngine {
 		// one; after the diagnostics that say why. See requested().
 		default void onSettled(int request, boolean drew) {
 		}
+
+		// Called on any thread: the sound setAudible() let out is silent,
+		// as another app or the person took it, or the context is gone.
+		default void onSilenced() {
+		}
 	}
 
 	public interface PassWatcher {
@@ -185,6 +190,7 @@ public final class ShaderEngine {
 			(a, b) -> a.picture().equals(b.picture()));
 	private final UniformSources sources;
 	private final EngineHost host;
+	private final EngineSound sound;
 	// file: the pass of that file is what the picture is of, else the
 	// running one.
 	private record Thumbnail(@Nullable ProjectPath file,
@@ -229,8 +235,9 @@ public final class ShaderEngine {
 	private int pacedFps;
 	private volatile boolean stands;
 	private volatile boolean goesOnOverResize;
-	// GL thread: whether the motion sensors were told of stands.
+	// GL thread: what the sources that rest were told of stands and paused.
 	private boolean wasStands;
+	private boolean wasSourcesPaused;
 	private volatile int glesVersion;
 	@Nullable
 	private volatile Fit fit;
@@ -277,6 +284,26 @@ public final class ShaderEngine {
 		renderPipeline = new ShaderRenderPipeline(device);
 		sources = new UniformSources(host);
 		sources.setOnChange(() -> changed(Change.TOLD));
+		sound = new EngineSound(host, inputs, SoundContext.Egl::new,
+				this::requestRender, () -> {
+			var listener = this.listener;
+			if (listener != null) {
+				listener.onSilenced();
+			}
+		});
+	}
+
+	// Any thread. Whether the sound of what runs, if it has one, is heard.
+	// Silent until a host says so, and again when the context is lost: see
+	// Listener.onSilenced().
+	public void setAudible(boolean audible) {
+		sound.setAudible(audible);
+	}
+
+	// Any thread. Whether a movement is heard, so that it must not wait for
+	// the next picture.
+	public boolean hearsTouch() {
+		return sound.hearsTouch();
 	}
 
 	// Any thread. The host draws only when asked, to save power: the
@@ -369,6 +396,7 @@ public final class ShaderEngine {
 		var build = shaders.current();
 		if (build != null) {
 			build.applyTuning();
+			sound.applyTuning();
 			// Paused, the frame drawn last shows the value.
 			againAsked.set(paused);
 		}
@@ -392,6 +420,7 @@ public final class ShaderEngine {
 	// Any thread. See Playback. The host draws only on demand while paused.
 	public void setPaused(boolean paused) {
 		this.paused = paused;
+		sound.setPaused(paused);
 		if (!paused) {
 			steps.set(0);
 		}
@@ -605,18 +634,20 @@ public final class ShaderEngine {
 		if (restartAsked.getAndSet(false)) {
 			build.restart();
 			inputs.restart(now);
+			sound.restart();
 			thumbnails.onFramesLost();
+		}
+		if (sound.takeFresh()) {
+			report(revision, diagnostics());
 		}
 		var draw = Playback.decide(paused, steps.get() > 0,
 				againAsked.getAndSet(false), inputs.restarted(),
 				build.needsFrame(), swap);
-		if (stands != wasStands) {
+		if (stands != wasStands || paused != wasSourcesPaused) {
 			wasStands = stands;
-			if (stands) {
-				sources.rest();
-			} else {
-				sources.wake();
-			}
+			wasSourcesPaused = paused;
+			sources.rest(stands, paused);
+			sound.rest(stands, paused);
 		}
 		if (draw == Playback.Draw.STEP) {
 			takeStep();
@@ -637,14 +668,22 @@ public final class ShaderEngine {
 			return;
 		}
 		var frame = inputs.capture(draw, now, fTimeMax);
+		frame.soundSample = sound.heard(draw, soundSeconds(frame));
 		// Once for every program the frame draws.
 		sources.update(now);
 		build.draw(renderPipeline, builtins, frame, shownPass,
 				draw == Playback.Draw.AGAIN);
 		// A source that failed after it started, such as a camera that
 		// did not open.
-		if (sources.takeWarned()) {
-			report(revision, sources.withWarnings(built));
+		// Or samples that could not be had any more: said as the build's.
+		var late = build.takeLate();
+		if (!late.isEmpty()) {
+			var all = new ArrayList<>(built);
+			all.addAll(late);
+			built = all;
+		}
+		if (sources.takeWarned() || !late.isEmpty()) {
+			report(revision, diagnostics());
 		}
 		thumbnails.onFrame(revision.number());
 		answerThumbnails();
@@ -684,12 +723,14 @@ public final class ShaderEngine {
 	// After the host released the context, when its view was detached
 	// or paused; the GL thread is not running.
 	public void onContextLost() {
+		sound.lost();
 		discardContextResources();
 	}
 
 	// Like onContextLost(), when the view was detached. A plan still being
 	// prepared is dropped once set; thumbnails get null until onAttached().
 	public void onDetached() {
+		sound.lost();
 		discardContextResources();
 		shaders.cancel();
 		answerThumbnails(thumbnails.close(), null);
@@ -845,6 +886,7 @@ public final class ShaderEngine {
 			endCurrentWithoutTargets();
 			return Playback.Swap.NONE;
 		}
+		boolean samePicture = shaders.nextIsSamePicture();
 		// Unless a newer request superseded it while it uploaded.
 		if (shaders.swapIfComplete() == null) {
 			endCurrentWithoutTargets();
@@ -871,10 +913,13 @@ public final class ShaderEngine {
 		runSources(next);
 		showPasses(next.running());
 		tellOrientation(next.orientation());
+		next.setOwnSound(sound);
+		sound.setRead(next.readsOwnSound());
+		sound.show(shown.shader().shader(), samePicture);
 		built = errors;
 		sources.takeWarned();
 		rate.start();
-		report(shown, sources.withWarnings(built));
+		report(shown, diagnostics());
 		var listener = this.listener;
 		if (listener != null && shaders.showsEarlier()) {
 			listener.onLastPicture(true);
@@ -994,7 +1039,16 @@ public final class ShaderEngine {
 		}
 	}
 
+	// Of the current build, its sources and its sound.
+	@NonNull
+	private List<ProjectDiagnostic> diagnostics() {
+		var diagnostics = sources.withWarnings(built);
+		diagnostics.addAll(sound.problems());
+		return diagnostics;
+	}
+
 	private void clearConfiguration() {
+		sound.end();
 		inputs.pause();
 		fTimeMax = DEFAULT_FTIME_MAX;
 		runSources(null);
@@ -1096,11 +1150,18 @@ public final class ShaderEngine {
 			return;
 		}
 		sources.setCameraBinding(build.getCameraBinding());
-		activeBuiltins = new ActiveBuiltins(device, build.passes(), sources);
-		if (stands) {
-			sources.rest();
-		}
+		activeBuiltins = new ActiveBuiltins(device, build, sources);
+		wasStands = stands;
+		wasSourcesPaused = paused;
+		sources.rest(stands, paused);
+		sound.rest(stands, paused);
 		pace(build.changes(), build.running().fps());
+	}
+
+	// How far a sound that is not heard goes in this frame: as far as
+	// the picture's time.
+	static float soundSeconds(@NonNull FrameInputs frame) {
+		return frame.frame > 0 ? frame.timeDelta * frame.speed : 0;
 	}
 
 	private void pace(@NonNull Set<Change> reads, int fps) {

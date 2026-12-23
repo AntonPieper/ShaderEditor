@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Draw the sky of the Skybox example as a cubemap strip.
 
-Writes app/src/debug/assets/examples/textures/sky.png: six square faces
+Writes app/src/debug/assets/examples/3D/Skybox/textures/sky.png: six square faces
 in one row, +X, -X, +Y, -Y, +Z, -Z, as ShaderEditor reads a samplerCube
 (SPEC 4). The directions are the world's of rotationMatrix: x east,
 y north, z up, so +Z is the zenith and -Z the ground.
@@ -18,7 +18,7 @@ import struct
 import zlib
 
 SIZE = 256
-OUT = "app/src/debug/assets/examples/textures/sky.png"
+OUT = "app/src/debug/assets/examples/3D/Skybox/textures/sky.png"
 
 
 def direction(face, s, t):

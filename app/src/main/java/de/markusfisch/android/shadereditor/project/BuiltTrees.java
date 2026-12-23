@@ -167,7 +167,7 @@ public final class BuiltTrees implements BuiltLines {
 	 * plan has it, which whoever has plan holds.
 	 */
 	public static BuiltTrees of(RenderPlan plan, BuiltTrees before) {
-		return of(plan.programs(), before, true);
+		return of(plan.allPrograms(), before, true);
 	}
 
 	// One that did not change is kept as before has it.

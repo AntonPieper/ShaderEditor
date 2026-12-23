@@ -1,21 +1,21 @@
 examples/3D/Shadow box/main.frag f98b278834f97795
-examples/3D/Skybox/main.frag 3c0a6aeb09480943
-examples/3D/Still life/main.frag ba0b92eeb94d2aa0
-examples/First steps/GLES 3/main.frag 4e56eac5b78e681e
+examples/3D/Skybox/main.frag d88ffab801f31514
+examples/3D/Still life/main.frag 45b5e27812ac480a
+examples/First steps/GLES 3/main.frag 45950a9c1a53de98
 examples/First steps/Loop/main.frag 23d7094b33f94e16
-examples/First steps/Plot/main.frag a3a881d6ed8dda67
+examples/First steps/Plot/main.frag 52afeffaf8b56cfd
 examples/First steps/Shapes/main.frag aaa56f4ccb5ad758
-examples/First steps/Texture/main.frag dfcb9fc37efbd007
+examples/First steps/Texture/main.frag 4560d64a1041fe24
 examples/First steps/Touch/main.frag 5e6c20c33020f389
-examples/Patterns/Blobs/main.frag 67e72a8d81be09fe
-examples/Patterns/Julia/main.frag a26478d67526256e
-examples/Patterns/Swirl/main.frag 14833df641a1830b
-examples/Simulations/Electric Fade/main.frag b84727bc5534d59e
-examples/Simulations/Game of Life/main.frag df3c08a292068851
-examples/Simulations/Sand/main.frag 4a47cb6880aa58aa
+examples/Patterns/Blobs/main.frag a47397d4a4ef43c2
+examples/Patterns/Julia/main.frag e6e9963f2bc48cfb
+examples/Patterns/Swirl/main.frag 752a9b1e48cb8725
+examples/Simulations/Electric Fade/main.frag d30a1dda9263bc2f
+examples/Simulations/Game of Life/main.frag 89232987c8929397
+examples/Simulations/Sand/main.frag 8c07c50c31fabf01
 examples/Touch & tilt/Back camera/main.frag 377d81bad9e0f116
 examples/Touch & tilt/Battery/main.frag 75a73a30c4053cba
-examples/Touch & tilt/Bloom/main.frag ac4de51ab61835ec
+examples/Touch & tilt/Bloom/main.frag 5364e8b8b2ab5869
 examples/Touch & tilt/Clock/main.frag 3fc8f23a9e214944
 examples/Touch & tilt/Compass/main.frag a6400b07cdcd8992
 examples/Touch & tilt/Meters/main.frag 0b1f5d693a8bbef2
@@ -24,38 +24,51 @@ examples/Touch & tilt/Notifications/main.frag 84afc87f0c0ed742
 examples/Touch & tilt/Sound/main.frag d166e5e6b3bcf40f
 examples/Touch & tilt/Tilt/main.frag b6efe43b50e0fd28
 examples/Touch & tilt/Trails/main.frag b6448993ca698b7d
-examples/Wallpapers/Contours/main.frag e53659780bd49bc6
+examples/Wallpapers/Contours/main.frag a43ddac0c0008ec6
 examples/Wallpapers/Horizon/main.frag d3c40ca6f1132c27
-examples/Wallpapers/Ink/main.frag 0410ca784b41c1e6
-examples/Wallpapers/Night city/main.frag fa6b9df5c1ad640e
-examples/Wallpapers/Rain/main.frag ce9214c5fe0127fe
-examples/Wallpapers/Silk/main.frag d461a76e60dccec8
+examples/Wallpapers/Ink/main.frag 75abc3c618ef61a8
+examples/Wallpapers/Night city/main.frag 54fee250bb829a71
+examples/Wallpapers/Rain/main.frag 0b382e06f6494c38
+examples/Wallpapers/Silk/main.frag b0bdadd3237e5645
 raw/default_shader.glsl@project 3d5010f6842566be
 raw/default_shader.glsl@database 466650c59c0a7b29
-examples/3D/Still life/eye.frag fd2655fdd4a7db40
+examples/3D/Still life/eye.frag c978b18d6336fcb0
+examples/3D/Still life/lib/noise/noise.glsl 4dbe9ec43f1f9075
+examples/3D/Still life/lib/pack/pack.glsl 4dbe9ec43f1f9075
 examples/3D/Still life/solids.glsl 4dbe9ec43f1f9075
-examples/Patterns/Julia/constant.frag 59d25123d1aeb30f
+examples/First steps/Plot/lib/digits/digits.glsl 4dbe9ec43f1f9075
+examples/Patterns/Blobs/lib/color/color.glsl 4dbe9ec43f1f9075
+examples/Patterns/Blobs/lib/noise/noise.glsl 4dbe9ec43f1f9075
+examples/Patterns/Blobs/lib/sdf/sdf.glsl 4dbe9ec43f1f9075
+examples/Patterns/Julia/constant.frag 676be1cb2d8ed037
+examples/Patterns/Julia/lib/noise/noise.glsl 4dbe9ec43f1f9075
+examples/Patterns/Julia/lib/pack/pack.glsl 4dbe9ec43f1f9075
 examples/Patterns/Julia/path.glsl 4dbe9ec43f1f9075
+examples/Simulations/Electric Fade/lib/noise/noise.glsl 4dbe9ec43f1f9075
+examples/Simulations/Game of Life/lib/noise/noise.glsl 4dbe9ec43f1f9075
 examples/Simulations/Game of Life/life.frag 73da4361b4277de2
-examples/Simulations/Game of Life/seed.frag 9ced4c7ad11aa634
-examples/Simulations/Sand/fall.frag e46e025dd700d47c
-examples/Simulations/Sand/seed.frag 9ced4c7ad11aa634
+examples/Simulations/Game of Life/seed.frag 4dbe9ec43f1f9075
+examples/Simulations/Sand/fall.frag 2b479cf0cad6888f
+examples/Simulations/Sand/lib/noise/noise.glsl 4dbe9ec43f1f9075
+examples/Simulations/Sand/seed.frag 4dbe9ec43f1f9075
 examples/Touch & tilt/Bloom/blur-x.frag bc8be40ea5a3424e
 examples/Touch & tilt/Bloom/blur-y.frag 4c601fda3c8f6066
 examples/Touch & tilt/Bloom/blur.glsl 4dbe9ec43f1f9075
 examples/Touch & tilt/Bloom/bright.frag 464639decb642c70
-examples/Touch & tilt/Bloom/scene.frag 9ced4c7ad11aa634
-examples/Wallpapers/Ink/ink.frag 9cbb43708f5686aa
-examples/Wallpapers/Ink/seed.frag 6ae681a61d0c7f84
+examples/Touch & tilt/Bloom/lib/noise/noise.glsl 4dbe9ec43f1f9075
+examples/Touch & tilt/Bloom/scene.frag 4dbe9ec43f1f9075
+examples/Wallpapers/Contours/lib/noise/noise.glsl 4dbe9ec43f1f9075
+examples/Wallpapers/Ink/ink.frag bcf8ef78be40be29
+examples/Wallpapers/Ink/lib/color/color.glsl 4dbe9ec43f1f9075
+examples/Wallpapers/Ink/lib/noise/noise.glsl 4dbe9ec43f1f9075
+examples/Wallpapers/Ink/seed.frag 4dbe9ec43f1f9075
 examples/Wallpapers/Night city/houses.glsl 4dbe9ec43f1f9075
-examples/Wallpapers/Rain/city.frag 9ced4c7ad11aa634
-examples/Wallpapers/Rain/glass.frag f11eb29601916c25
+examples/Wallpapers/Night city/lib/noise/noise.glsl 4dbe9ec43f1f9075
+examples/Wallpapers/Rain/city.frag 4dbe9ec43f1f9075
+examples/Wallpapers/Rain/glass.frag 58de3a61d87f4d93
+examples/Wallpapers/Rain/lib/noise/noise.glsl 4dbe9ec43f1f9075
 examples/Wallpapers/Silk/folds.frag 4dbe9ec43f1f9075
-examples/lib/color.glsl 4dbe9ec43f1f9075
-examples/lib/digits.glsl 4dbe9ec43f1f9075
-examples/lib/noise.glsl 4dbe9ec43f1f9075
-examples/lib/pack.glsl 4dbe9ec43f1f9075
-examples/lib/sdf.glsl 4dbe9ec43f1f9075
+examples/Wallpapers/Silk/lib/noise/noise.glsl 4dbe9ec43f1f9075
 raw/new_shader.glsl@project a05f1340e575da09
 raw/new_shader.glsl@database fd352ff60fba0e9c
 raw/sample_battery.glsl@project a1c63f577174bdd7
