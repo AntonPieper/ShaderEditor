@@ -140,13 +140,6 @@ public record HostDirective(
 			Integer fps,
 			Integer steps,
 			Orientation orientation) {
-		public Target(ProjectPath file, int line, Double scale,
-				Integer width, Integer height, Format format,
-				ProjectPath initial, Filter present, Integer fps,
-				Integer steps) {
-			this(file, line, scale, width, height, format, initial, present,
-					fps, steps, null);
-		}
 	}
 
 	/**

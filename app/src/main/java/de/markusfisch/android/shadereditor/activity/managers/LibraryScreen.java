@@ -101,6 +101,7 @@ public final class LibraryScreen implements ShaderScreen {
 	private final EditorFragment editorFragment;
 	private final UIManager uiManager;
 	private final ShaderViewManager shaderViewManager;
+	private final ShaderViewManager.Listener shaderViewListener;
 	private final ExtraKeysManager extraKeysManager;
 	private final NavigationManager navigationManager;
 	private final DataSource dataSource;
@@ -269,6 +270,7 @@ public final class LibraryScreen implements ShaderScreen {
 		activity.getWindow().setSoftInputMode(
 				WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
 		this.shaderViewManager = shaderViewManager;
+		this.shaderViewListener = shaderViewListener;
 		this.extraKeysManager = extraKeysManager;
 		this.navigationManager = navigationManager;
 		this.dataSource = dataSource;
@@ -1391,6 +1393,11 @@ public final class LibraryScreen implements ShaderScreen {
 		guard.none();
 		shaderViewManager.showNothing();
 		setDrawing(false);
+		// A screen that waits for its file says nothing of how the screen
+		// is held: after a turn, letting go would turn it back.
+		if (!waits()) {
+			shaderViewListener.onOrientation(null);
+		}
 	}
 
 	private void setDrawing(boolean drawing) {

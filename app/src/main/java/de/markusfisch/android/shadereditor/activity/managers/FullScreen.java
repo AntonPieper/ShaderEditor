@@ -124,6 +124,9 @@ public final class FullScreen {
 	public void restore() {
 		if (state.active) {
 			show();
+		} else {
+			// Android may keep a request over the end of the process.
+			holdOrientation();
 		}
 	}
 
