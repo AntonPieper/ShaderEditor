@@ -207,7 +207,7 @@ Each declared input path is a required static dependency, even if the GLSL compi
 
 ### 3.3 Controls
 
-A control is a value its author lets others turn, such as how much rain there is, a colour, or how fast the shader goes. The text keeps the author's value, so the shader runs unchanged where nothing reads the line: a compiler ignores a pragma it does not know. What somebody chose is kept beside the shader and handed to the build, never written into the text.
+A control is a value its author lets others turn, such as how much rain there is, a colour, or how fast the shader goes. The text keeps the author's value, so the shader runs unchanged where nothing reads the line: a compiler ignores a pragma it does not know. What somebody chose is kept beside the shader and handed to the build, never written into the text. A shader held back after the app ended on it offers no Adjust until Run, since every build of the panel runs it.
 
 ```text
 control-directive := #pragma se control [quoted-name] [control-option ...]

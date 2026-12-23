@@ -204,6 +204,19 @@ public class ChosenValuesTest {
 		assertValue("a.frag", "DROPS", 0.85);
 	}
 
+	// A line left over, as of a constant deleted, is not the one's that
+	// Rename gives its name, nor after the rename's Undo.
+	@Test
+	public void aConstantRenamedTakesNoLineLeftUnderItsNewName() {
+		choose("a.frag", "DROPS", 0.85);
+		assertNull(ChosenValues.renamed(store, List.of(path(RAIN)), "WET",
+				"DROPS"));
+		assertFalse(mine("a.frag").containsKey(key("DROPS")));
+		assertNull(ChosenValues.renamed(store, List.of(path(RAIN)), "DROPS",
+				"WET"));
+		assertFalse(kept().exists());
+	}
+
 	@Test
 	public void aCommentNeitherHidesADeclarationNorMakesOne() {
 		assertTrue(ChosenValues.declares(

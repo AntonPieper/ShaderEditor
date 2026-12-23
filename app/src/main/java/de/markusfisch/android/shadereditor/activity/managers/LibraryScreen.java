@@ -214,10 +214,12 @@ public final class LibraryScreen implements ShaderScreen {
 		@Override
 		public void keep(@NonNull Adjusting.Shader shader,
 				@NonNull List<Control> controls,
-				@NonNull Map<Control.Key, double[]> values) {
+				@NonNull Map<Control.Key, double[]> values,
+				@NonNull Runnable refused) {
 			holds.projects().setChosen(shader.folder(), shader.path(),
 					controls, values, problem -> {
 				if (problem != null) {
+					refused.run();
 					Message.show(activity, problem);
 				}
 			});
@@ -1752,6 +1754,9 @@ public final class LibraryScreen implements ShaderScreen {
 					holds.projects().isLibrary(key) || file.isSingle()
 							? null
 							: file.getProject().name());
+		}
+		if (runs) {
+			controls = guard.offered(key, shader.toString(), controls);
 		}
 		Adjusting before = adjusting;
 		boolean open = before.isOpen();

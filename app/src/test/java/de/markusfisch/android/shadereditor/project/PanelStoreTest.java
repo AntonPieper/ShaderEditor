@@ -43,6 +43,8 @@ public class PanelStoreTest {
 	private final List<Integer> builds = new ArrayList<>();
 	private PictureStore store;
 	private Adjusting panel;
+	// As while a rename is not followed yet.
+	private boolean refuses;
 
 	@Before
 	public void setUp() throws IOException {
@@ -67,7 +69,12 @@ public class PanelStoreTest {
 			@Override
 			public void keep(@NonNull Adjusting.Shader shader,
 					@NonNull List<Control> controls,
-					@NonNull Map<Control.Key, double[]> values) {
+					@NonNull Map<Control.Key, double[]> values,
+					@NonNull Runnable refused) {
+				if (refuses) {
+					refused.run();
+					return;
+				}
 				assertNull(ChosenValues.keep(store, shader.path(), controls,
 						values));
 			}
@@ -128,6 +135,33 @@ public class PanelStoreTest {
 		// What was read in time needs no other build.
 		read(TEXT).run();
 		assertEquals(List.of(1), builds);
+	}
+
+	// Typed over and back, and the build between read the store but was
+	// replaced before the panel heard of it: what shows is kept.
+	@Test
+	public void aValueTheStoreDroppedUnheardIsKeptAgain() {
+		panel.choose(control("WIND"), new double[]{0.8});
+		read(TEXT.replace("0.3", "0.4"));
+		read(TEXT).run();
+		assertArrayEquals(new double[]{0.8}, panel.value(control("WIND")), 0);
+		assertArrayEquals(new double[]{0.8}, kept("WIND"), 0);
+	}
+
+	@Test
+	public void whatWasRefusedIsKeptWithTheNextChoice() {
+		refuses = true;
+		panel.choose(control("INK"), BLUE);
+		refuses = false;
+		panel.choose(control("WIND"), new double[]{0.8});
+		assertArrayEquals(BLUE, kept("INK"), 0);
+	}
+
+	// What the store has for constant, else the author's.
+	private double[] kept(String constant) {
+		Control control = control(constant);
+		return control.safe(ChosenValues.take(store, MAIN, panel.controls(),
+				true, Set.of()).get(control.key()));
 	}
 
 	// Reads the store for a build of text; what it returns runs the build.
