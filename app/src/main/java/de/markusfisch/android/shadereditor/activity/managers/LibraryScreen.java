@@ -29,6 +29,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.activity.ScreenModel;
+import de.markusfisch.android.shadereditor.community.Index;
 import de.markusfisch.android.shadereditor.community.ShaderLink;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.database.DataSource;
@@ -43,6 +44,8 @@ import de.markusfisch.android.shadereditor.project.Library;
 import de.markusfisch.android.shadereditor.project.LibraryMove;
 import de.markusfisch.android.shadereditor.project.AppTextures;
 import de.markusfisch.android.shadereditor.navigation.OpenedFrom;
+import de.markusfisch.android.shadereditor.navigation.Item;
+import de.markusfisch.android.shadereditor.navigation.Others;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -294,11 +297,19 @@ public final class LibraryScreen implements ShaderScreen {
 
 					@Override
 					public void onCopied(@NonNull String key,
-							@NonNull ProjectPath path) {
+							@NonNull ProjectPath path,
+							@NonNull OpenProject.Moment moment,
+							@NonNull List<ProjectPath> copied) {
 						if (ShaderEditorApp.preferences.autoSave()) {
 							open.save(false);
 						}
-						files.show(key, path, false);
+						files.showCopy(key, path, () -> {
+							// Open until its files were read again.
+							OpenProject original = moment.project();
+							holds.hold(original);
+							moment.reread(copied,
+									() -> holds.release(original));
+						});
 						shaderListManager.loadShadersAsync();
 					}
 
@@ -1340,7 +1351,7 @@ public final class LibraryScreen implements ShaderScreen {
 			}
 			drawer.setOpenFile(files.key(), file.getPath(),
 					drawing ? project.running() : null, used,
-					project.madeAs());
+					project.madeAs(), project.version());
 		}
 	}
 
@@ -1559,6 +1570,35 @@ public final class LibraryScreen implements ShaderScreen {
 						steps.othersChanged();
 					}
 
+					// Of what is seen, as the snackbar's.
+					@Override
+					public void onSaveCopyOfOpen() {
+						if (open instanceof ProjectFile file) {
+							file.saveCopy();
+						}
+					}
+
+					@Override
+					public void onWhole(@NonNull AboutMenu.Entry entry,
+							@NonNull Projects.Whole whole) {
+						switch (entry) {
+							case WALLPAPER -> looks.setWallpaper(whole,
+									problem -> {
+								if (problem != null) {
+									Message.show(activity, activity.getString(
+											R.string.cannot_install_wallpaper,
+											problem));
+								} else {
+									host.showWallpaper();
+								}
+							});
+							case COPY -> libraryAdd.saveWhole(whole);
+							case SHARE -> share.share(whole);
+							default -> {
+							}
+						}
+					}
+
 					// For an image's sheet.
 					@Nullable
 					@Override
@@ -1765,34 +1805,108 @@ public final class LibraryScreen implements ShaderScreen {
 			}
 
 			// What runs and what it reads, and the file in the editor, whose
-			// unsaved text is what the copy is for.
+			// unsaved text is what the copy is for. A shader not mine is
+			// copied whole, in the layout and with the credit of About's
+			// copy.
 			@Override
 			public void onSaveCopy(@NonNull ProjectFile file) {
 				OpenProject project = file.getProject();
+				ProjectPath shown = file.getPath();
 				ProjectPath running = project.running();
-				List<ProjectPath> paths = new ArrayList<>();
-				paths.add(running != null ? running : file.getPath());
-				if (running != null) {
-					for (OpenProject.Used use : project.used()) {
-						if (!paths.contains(use.path())) {
-							paths.add(use.path());
+				ProjectPath entry = running != null ? running : shown;
+				Document document = project.document(shown);
+				if (document == null) {
+					return;
+				}
+				OpenProject.Moment moment = project.moment();
+				Projects.Looks looks = new Projects.Looks(
+						shaderViewManager.getQuality(),
+						shaderViewManager.getFrameRateLimit());
+				Document.Selection selection = document.selection();
+				int[] state = editorFragment.getDocumentState();
+				OtherShaders others = drawer.others();
+				String made = project.madeAs();
+				if (made != null && project.version() != null &&
+						others != null) {
+					others.read(() -> {
+						if (destroyed) {
+							return;
 						}
+						OtherShaders.Credit credit = others.credit(made,
+								project.version(), project.name());
+						libraryAdd.saveCopy(moment, entry, shown, null,
+								credit.about(), credit.name(), looks,
+								selection, state);
+					});
+					return;
+				}
+				moment.reads(UniformTable.builtins(), entry, shown,
+						paths -> {
+					if (destroyed) {
+						return;
+					} else if (!holds.projects().isExamples(project.id())) {
+						libraryAdd.saveCopy(moment, entry, shown, paths,
+								looks, selection, state);
+						return;
 					}
-				}
-				if (!paths.contains(file.getPath())) {
-					paths.add(file.getPath());
-				}
-				Document document = project.document(file.getPath());
-				if (document != null) {
-					libraryAdd.saveCopy(project, paths.get(0), file.getPath(),
-							paths, new Projects.Looks(
-									shaderViewManager.getQuality(),
-									shaderViewManager.getFrameRateLimit()),
-							document.selection(),
-							editorFragment.getDocumentState());
-				}
+					// Its own folder with what it reads, never resolved
+					// against the library's files.
+					String example = Others.example(entry.toString());
+					String stem = entry.getFileName();
+					libraryAdd.saveCopy(moment, entry, shown, paths, null,
+							example != null ? example : stem.contains(".")
+									? stem.substring(0, stem.lastIndexOf('.'))
+									: stem, looks, selection, state);
+				});
 			}
 		};
+	}
+
+	@Nullable
+	@Override
+	public String aboutName() {
+		String id = aboutOpen();
+		Index.Shader shader = id != null && drawer.others() != null
+				? drawer.others().find(id)
+				: null;
+		return id == null ? null : shader != null
+				? shader.name()
+				: id.substring(id.indexOf('/') + 1);
+	}
+
+	@Override
+	public void about() {
+		drawer.about(aboutOpen(), aboutExample(),
+				open instanceof ProjectFile file
+						? file.getProject().version()
+						: null, true);
+	}
+
+	// What the site calls the open shader, an example as one of its own;
+	// null for one that is neither, or whose id names no author.
+	@Nullable
+	private String aboutOpen() {
+		if (!(open instanceof ProjectFile file) || files == null) {
+			return null;
+		}
+		String made = file.getProject().madeAs();
+		String example = aboutExample() != null
+				? Others.example(file.getPath().toString())
+				: null;
+		String id = made != null ? made : example != null
+				? "shadereditor/" + example
+				: null;
+		return id != null && id.indexOf('/') > 0 ? id : null;
+	}
+
+	// Where the open example is, or null when it is none.
+	@Nullable
+	private Item.Place aboutExample() {
+		return open instanceof ProjectFile file && files != null &&
+				holds.projects().isExamples(files.key()) &&
+				Others.example(file.getPath().toString()) != null
+				? Item.Place.file(files.key(), file.getPath().toString())
+				: null;
 	}
 
 	// As when another shader is chosen: what was typed is saved first.

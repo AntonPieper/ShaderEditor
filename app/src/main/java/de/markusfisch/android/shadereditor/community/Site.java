@@ -302,6 +302,22 @@ public final class Site {
 	}
 
 	/**
+	 * The shader the site has under id now, also when it was renamed, and
+	 * its ZIP, as {@link #shader(Index.Shader, ShaderDone)}: for an id no
+	 * list kept here has.
+	 */
+	public Request shader(String id, ShaderDone done) {
+		return share("id " + id, f -> {
+			Index.Shader now = current(id, f);
+			if (now == null) {
+				throw new Failure(Failure.Why.GONE, "the site has no " + id,
+						null);
+			}
+			return new Fetched(now, zipWork(now.zip(), f));
+		}, (got, failure) -> done.done((Fetched) got, failure));
+	}
+
+	/**
 	 * Community's index.json, read; when it says the site moved, that
 	 * site's, once: what that one says of moving is not followed, so a
 	 * circle ends after one step. The front's site is the one to ask for
@@ -457,7 +473,8 @@ public final class Site {
 		}
 		String key = url.toString();
 		Shelf.Stored stored = shelf.read(key);
-		if (stored != null && !ask && (!kind.grows || shelf.isFresh(stored))) {
+		if (stored != null && !ask && (!kind.grows || shelf.isFresh(stored)) &&
+				(kind != Kind.SEARCH || Index.saysEntry(stored.bytes()))) {
 			return new Got(stored.bytes(), stored.at(), null);
 		}
 		try {

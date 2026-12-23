@@ -16,6 +16,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -480,6 +481,92 @@ public class LibraryTest {
 		new File(library.folder(), "Waves").mkdirs();
 		assertEquals(path("Waves 2/main.frag"), library.places(waves,
 				List.of(waves, pass)).get(waves));
+	}
+
+	// A shader somebody else made is put together aside, in the app's own
+	// storage, and comes into the library whole in one rename, named as
+	// the shader: no line that names a file changes, its lib/ is its own,
+	// who made it lies beside it, and nothing of the library is written
+	// over or deleted. What a copy a process ended left aside goes first.
+	@Test
+	public void aShaderOfSomebodyElseComesIntoTheLibraryWhole()
+			throws IOException {
+		Library library = library();
+		File folder = library.folder();
+		new File(folder, "lib").mkdirs();
+		new File(folder, "Low tide").mkdirs();
+		new File(folder, ".copy/x").mkdirs();
+		Files.write(new File(folder, "lib/noise.glsl").toPath(),
+				"mine".getBytes(StandardCharsets.UTF_8));
+		File aside = new File(temp.getRoot(), "files/copying");
+		new File(aside, "left/over").mkdirs();
+		ProjectPath main = path("Wallpapers/Tide/main.frag");
+		String text = "#include \"../../lib/noise.glsl\"\r" + MAIN;
+		Map<ProjectPath, byte[]> files = new HashMap<>(Map.of(main,
+				text.getBytes(StandardCharsets.UTF_8), path("lib/noise.glsl"),
+				"theirs".getBytes(StandardCharsets.UTF_8), path("ABOUT.txt"),
+				"their own".getBytes(StandardCharsets.UTF_8),
+				path("ABOUT 2.txt/tint.glsl"), new byte[0],
+				path("about 3.TXT/x.glsl"), new byte[0]));
+		Library.Created made = library.copyWhole(aside, files, main,
+				"by mira\n", "Low tide");
+		assertNull(made.problem());
+		assertEquals(path("Low tide 2/Wallpapers/Tide/main.frag"),
+				made.path());
+		assertEquals(text, text(new File(folder,
+				"Low tide 2/Wallpapers/Tide/main.frag")));
+		assertEquals("theirs", text(new File(folder,
+				"Low tide 2/lib/noise.glsl")));
+		assertEquals("their own", text(new File(folder,
+				"Low tide 2/ABOUT.txt")));
+		assertEquals("by mira\n", text(new File(folder,
+				"Low tide 2/ABOUT 4.txt")));
+		assertTrue(new File(folder, "Low tide 2/ABOUT 2.txt/tint.glsl")
+				.isFile());
+		assertEquals("mine", text(new File(folder, "lib/noise.glsl")));
+		assertTrue(new File(folder, ".copy/x").isDirectory());
+		assertTrue(new File(folder, "Low tide").isDirectory());
+		String[] left = aside.list();
+		assertTrue(left == null || left.length == 0);
+	}
+
+	// A copy that cannot be put together leaves the library as it was.
+	@Test
+	public void aCopyThatFailsLeavesTheLibraryAsItWas() throws IOException {
+		Library library = library();
+		File aside = new File(temp.getRoot(), "files/copying");
+		aside.getParentFile().mkdirs();
+		Files.write(aside.toPath(), new byte[]{1});
+		Library.Created made = library.copyWhole(aside, Map.of(
+				path("Tide.frag"), MAIN.getBytes(StandardCharsets.UTF_8)),
+				path("Tide.frag"), null, "Tide");
+		assertNull(made.path());
+		assertNotNull(made.problem());
+		String[] listed = library.folder().list();
+		assertTrue(listed == null || listed.length == 0);
+	}
+
+	// An undo removes the folders the copy made, never one that was there,
+	// empty or not.
+	@Test
+	public void anUndoLeavesTheFoldersThatWereThere() throws IOException {
+		Library library = library();
+		File folder = library.folder();
+		new File(folder, "lib").mkdirs();
+		ProjectPath ink = path("Ink/main.frag");
+		ProjectPath pass = path("Ink/ink.frag");
+		ProjectPath noise = path("lib/noise.glsl");
+		Library.Copy copy = library.copy(library.places(ink,
+				List.of(ink, pass, noise)));
+		byte[] main = MAIN.getBytes(StandardCharsets.UTF_8);
+		for (ProjectPath path : List.of(ink, pass, noise)) {
+			assertTrue(copy.write(path, main, null)
+					instanceof ProjectStore.Done);
+		}
+		assertNull(copy.undo());
+		assertFalse(new File(folder, "Ink").exists());
+		assertFalse(new File(folder, "lib/noise.glsl").exists());
+		assertTrue(new File(folder, "lib").isDirectory());
 	}
 
 	// A lib/ the library has with other bytes is kept and named; a copy
