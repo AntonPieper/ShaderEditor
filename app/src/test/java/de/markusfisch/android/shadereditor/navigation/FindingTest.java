@@ -1,6 +1,8 @@
 package de.markusfisch.android.shadereditor.navigation;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -99,7 +101,7 @@ public class FindingTest {
 
 		assertEquals(List.of("tide.frag", "Low tide.frag", "a.frag"),
 				names(finding, "tide", "My shaders"));
-		assertEquals(List.of("Low"), names(finding, "tide", "Explore"));
+		assertEquals(List.of("Low"), names(finding, "tide", "Examples"));
 		Finding sorted = new Finding(words());
 		sorted.add(root(false, false), items("a/x.frag", "b/tide.frag",
 				"tide/c.frag"));
@@ -120,7 +122,7 @@ public class FindingTest {
 		Row mine = sections.get(0).rows().get(0);
 		assertEquals("Ripples.frag", mine.name());
 		assertEquals("in Water", mine.detail());
-		assertEquals("Explore", sections.get(1).heading());
+		assertEquals("Examples", sections.get(1).heading());
 		Row explore = sections.get(1).rows().get(0);
 		assertEquals("Pond", explore.name());
 		assertEquals("Touch the water; rings cross", explore.detail());
@@ -268,17 +270,18 @@ public class FindingTest {
 		finding.add(explore, Others.row("tomoko/Koi", "Koi", "by tomoko",
 				true, false), "tomoko", "A pond in the rain");
 
-		assertEquals(List.of("Rainy day", "Rain", "Koi"),
-				names(finding, "rain", "Explore"));
+		assertEquals(List.of("Rain"), names(finding, "rain", "Examples"));
+		assertEquals(List.of("Rainy day", "Koi"),
+				names(finding, "rain", "Community"));
 		assertEquals(List.of("Rainy day"), names(finding, "MIRA"));
 		assertEquals(List.of("Koi"), names(finding, "pond tomoko"));
-		List<Row> rows = finding.find("rain", 10).sections().get(0).rows();
+		List<Row> rows = finding.find("rain", 10).sections().get(1).rows();
 		// As an example does, each says its sentence, whatever found it.
 		assertEquals("Umbrellas cross the street", rows.get(0).detail());
 		assertEquals("Umbrellas cross the street",
 				rows.get(0).picture().under());
 		assertTrue(rows.get(0).picture().dim());
-		assertEquals("A pond in the rain", rows.get(2).detail());
+		assertEquals("A pond in the rain", rows.get(1).detail());
 		// The row it is in Explore: a tap and its picture find it by its key.
 		assertEquals("mira/Wet/Rainy day", Others.id(rows.get(0).key()));
 		// One that says nothing of itself says who made it.
@@ -288,6 +291,24 @@ public class FindingTest {
 				.rows().get(0).detail());
 	}
 
+	// A search looks through a place from its row, whose key therefore
+	// begins that of every file found there. Only the row itself is drawn
+	// as a place's row, which shows what no file has.
+	@Test
+	public void whatIsFoundInAPlaceIsNotTheRowOfThePlace() {
+		Row place = Explore.heading(Explore.EXAMPLES, "Examples", "line");
+		Finding finding = new Finding(words());
+		finding.add(new Finding.Root("abcd1234", place.key() + "/", Set.of(),
+				Set.of(), Set.of(), null, item -> null, true, false),
+				items("Wallpapers/Rain/main.frag"));
+
+		assertTrue(Explore.isLine(place));
+		assertNotNull(place.picture().inside());
+		List<Row> found = rows(finding, "rain");
+		assertEquals(1, found.size());
+		assertFalse(found.get(0).key(), Explore.isLine(found.get(0)));
+	}
+
 	private static Finding.Root root(boolean explore, boolean near) {
 		return new Finding.Root("abcd1234", explore ? "\u0000explore/" : KEY,
 				Set.of(), Set.of(), Set.of(), null, item -> null, explore,
@@ -295,7 +316,7 @@ public class FindingTest {
 	}
 
 	private static Finding.Words words() {
-		return new Finding.Words("My shaders", "Explore", "Show more",
+		return new Finding.Words("My shaders", "Examples", "Community", "Show more",
 				"%1$d of %2$d", "in %s");
 	}
 
