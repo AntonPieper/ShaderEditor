@@ -19,7 +19,6 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
-import org.robolectric.annotation.GraphicsMode;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -30,7 +29,6 @@ import de.markusfisch.android.shadereditor.navigation.Level;
 
 // The drawer's header as it is laid out, at the font sizes of Android.
 @RunWith(RobolectricTestRunner.class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(application = Application.class)
 public class SearchPathTest {
 	private static final float[] FONTS = {.85f, 1, 1.15f, 1.3f, 1.5f, 1.8f, 2};

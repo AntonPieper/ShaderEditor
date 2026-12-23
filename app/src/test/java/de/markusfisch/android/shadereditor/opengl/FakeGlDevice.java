@@ -355,6 +355,11 @@ class FakeGlDevice extends GlDevice {
 	}
 
 	@Override
+	void updateMipmap(@NonNull GlTexture texture) {
+		calls.add("mipmap " + texture.getId());
+	}
+
+	@Override
 	void clearErrors() {
 	}
 
