@@ -240,7 +240,7 @@ public class LibAddTest {
 				why.contains("shadereditor/noise@1"));
 		project("main.frag", "", "lib/noise/noise.glsl", "other");
 		why = refusal("main.frag", "noise");
-		assertTrue(why, why.contains("lib/noise is there already"));
+		assertTrue(why, why.contains("lib/noise was there already"));
 	}
 
 	@Test
@@ -287,6 +287,41 @@ public class LibAddTest {
 			assertEquals(List.of(name + "/" + name + ".glsl"),
 					add("main.frag", name).includes());
 		}
+	}
+
+	// Copied from elsewhere, a needed one has no line in the manifest.
+	@Test
+	public void whatItsLibHoldsAndItsFilesNameComesAlong() throws Exception {
+		project("Sunset/main.frag", "", "glow/glow.glsl",
+				"#include <sdf/sdf.glsl>\n", "glow/lib/sdf/sdf.glsl",
+				"#include <ease/ease.glsl>\n", "glow/lib/ease/ease.glsl", "",
+				"glow/lib/unused/unused.glsl", "");
+		assertEquals(List.of("sdf", "ease"),
+				look("Sunset/main.frag", own("glow")).needed());
+		add("Sunset/main.frag", own("glow"));
+		assertTrue(new File(project, "Sunset/lib/ease/ease.glsl").exists());
+		assertFalse(new File(project, "Sunset/lib/unused").exists());
+		assertEquals("{\"libraries\": {\"glow\": \"../glow\"}}\n",
+				read("Sunset/shader-project.json"));
+	}
+
+	@Test
+	public void aNameAnIncludeCannotSayIsRefused() throws Exception {
+		project("main.frag", "", "a>b/x.glsl", "", "c/c>d.glsl", "");
+		assertEquals("an include cannot say \"a>b\"; rename the folder",
+				why("main.frag", own("a>b")));
+		assertEquals("an include cannot say \"c>d.glsl\"; rename the file",
+				why("main.frag", own("c")));
+	}
+
+	// Its own lib/ is what comes along, not part of its 200 files.
+	@Test
+	public void theFilesOfItsLibDoNotCount() throws Exception {
+		project("Sunset/main.frag", "", "glow/glow.glsl", "");
+		for (int i = 0; i <= ZipProjectFiles.LIMITS.entries(); ++i) {
+			put(project, "glow/lib/other/f" + i + ".glsl", "");
+		}
+		assertTrue(add("Sunset/main.frag", own("glow")).copied());
 	}
 
 	private String why(String file, LibraryAdding.Source source)
@@ -410,7 +445,7 @@ public class LibAddTest {
 	public void aFileNamedOutsideRefusesWithItsLine() throws Exception {
 		libraries("noise/noise.glsl", "");
 		for (String line : new String[]{"#include \"../other.glsl\"",
-				"#include \"../../../up.glsl\"", "#include <color/color.glsl>",
+				"#include \"../../../up.glsl\"", "#include <../color.glsl>",
 				"#include \"main.frag\"",
 				"#pragma se input \"../p.png\"\nuniform sampler2D p;"}) {
 			project("main.frag", "", "bad/bad.glsl",
@@ -425,7 +460,7 @@ public class LibAddTest {
 		libraries("noise/noise.glsl", "");
 		project("main.frag", "", "a/a.glsl", "", "a/shader-project.json",
 				"{\"libraries\": {\"far\": \"anna/far@1\"}}");
-		assertEquals("a needs far, which is not in its lib/",
+		assertEquals("a needs far. Open a, add far to it, then add a",
 				why("main.frag", own("a")));
 		// Gone while the page was open.
 		assertEquals("gone cannot be read", why("main.frag", own("gone")));

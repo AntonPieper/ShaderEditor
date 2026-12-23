@@ -182,6 +182,18 @@ public class FolderChoiceTest {
 				FolderChoice.use(null, true, Level.TOP, lib));
 	}
 
+	// Sheet-01: what comes is shown plain, and the shader stays.
+	@Test
+	public void aLibraryChosenShowsWhatComes() {
+		List<Item> items = FolderChoice.items(listing(false, null,
+				rows(TOP, "lib/", "main.frag", "a.glsl")), TOP,
+				FolderChoiceTest::find, null, null, "Stays here");
+		assertEquals(List.of(), dimmed(items));
+		assertEquals("Stays here", items.stream()
+				.filter(item -> item.row().name().equals("main.frag"))
+				.findFirst().get().row().detail());
+	}
+
 	@Test
 	public void aNoticeOffersOnlyToReadOrChooseAgain() {
 		assertNull(FolderChoice.notice(null, null));

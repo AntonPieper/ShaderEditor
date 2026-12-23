@@ -117,6 +117,8 @@ public class AddingLibraryTest {
 			@Override
 			public void tell(int message, Runnable action, Object... args) {
 				told.add(message == R.string.library_added ? "added"
+						: message == R.string.library_was_there
+								? "was there " + args[0]
 						: (message == R.string.library_not_undone
 								? "not undone " : "cannot add ") + args[0]);
 				undo = action != null ? action : undo;
@@ -290,6 +292,16 @@ public class AddingLibraryTest {
 		String line = "#include <a/a.glsl>";
 		assertEquals(-1, AddingLibrary.find(Text.of("/*\n" + line + "\n*/"),
 				line));
+	}
+
+	@Test
+	public void aCopyThatIsThereIsSaidToHaveStayed() {
+		add();
+		run();
+		told.clear();
+		add();
+		run();
+		assertEquals(List.of("caret 1:26", "was there lib/noise"), told);
 	}
 
 	@Test

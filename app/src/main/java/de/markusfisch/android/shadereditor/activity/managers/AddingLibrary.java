@@ -66,8 +66,7 @@ final class AddingLibrary {
 	}
 
 	// Add source to the project of the file path, which is in the editor,
-	// with an include line for each of chosen, or for its entry. bundled
-	// holds the app's libraries.
+	// with an include line for each of chosen.
 	void add(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull LibraryAdding.Source source,
 			@NonNull List<String> chosen) {
@@ -184,6 +183,10 @@ final class AddingLibrary {
 			host.changed(link.key());
 			if (link.added().copied()) {
 				host.tell(R.string.library_added, () -> undo(link), name);
+			} else {
+				String include = link.added().includes().get(0);
+				host.tell(R.string.library_was_there, null,
+						"lib/" + include.substring(0, include.indexOf('/')));
 			}
 			host.release(project);
 		});

@@ -117,7 +117,10 @@ final class FolderChooser {
 								listing.notice(), folder != null &&
 										folder.creates(level),
 								level, moving);
-						use.setEnabled(offer == FolderChoice.Use.OFFERED);
+						// The top of My shaders is no one library.
+						use.setEnabled(offer == FolderChoice.Use.OFFERED &&
+								!(library && level.path() == null && holds
+										.projects().isLibrary(level.key())));
 						if (library) {
 							use.setText(context.getString(
 									R.string.library_add_named, name(level)));
@@ -136,7 +139,9 @@ final class FolderChooser {
 										browser.isTop()
 										? context.getString(
 												R.string.nav_another_folder)
-										: null, moving), false,
+										: null, moving,
+								library ? context.getString(
+										R.string.library_stays) : null), false,
 								FolderChoice.notice(listing.notice(),
 										moving));
 					}
@@ -262,8 +267,10 @@ final class FolderChooser {
 
 	/** Choose a library: the button says which folder it adds. */
 	void library() {
-		dialog.setTitle(R.string.library_mine);
+		dialog.setTitle(R.string.library_add_mine);
 		library = true;
+		// Listed before it was known what for.
+		browser.refresh();
 	}
 
 	/** The name of the folder of level, as its path shows it. */

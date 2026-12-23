@@ -1717,8 +1717,7 @@ public class NavigationDrawer implements ShaderList {
 		}
 	}
 
-	// The folder of one's own that is a library to add.
-	/** The folder chosen as a library, and its name. */
+	/** The folder of one's own chosen as a library, and its name. */
 	interface LibraryChosen {
 		void accept(@NonNull Level level, @NonNull String name);
 	}
