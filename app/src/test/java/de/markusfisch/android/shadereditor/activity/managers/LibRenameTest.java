@@ -131,8 +131,9 @@ public class LibRenameTest {
 		runs("main.frag");
 		disk.delete(path("shader-project.json"));
 		runs("main.frag");
-		assertEquals(List.of("lib/snoise/x.glsl", "main.frag",
-				"shader-project.json"), disk.shared(path("main.frag")));
+		// The main.frag that goes along marks the project by itself.
+		assertEquals(List.of("lib/snoise/x.glsl", "main.frag"),
+				disk.shared(path("main.frag")));
 		// Without a main.frag the manifest was all that marked the folder.
 		rename("main.frag", "b.frag");
 		runs("b.frag");
