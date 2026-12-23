@@ -8,7 +8,7 @@ precision mediump float;
 // a fifth of the pixels alive. It is drawn at full size and stretched
 // over the board, whatever size that has; life.frag reads a cell as
 // alive from one half up.
-#include "../../lib/noise.glsl"
+#include <noise/noise.glsl>
 
 void main(void) {
 	float is = step(0.8, hash21(gl_FragCoord.xy));

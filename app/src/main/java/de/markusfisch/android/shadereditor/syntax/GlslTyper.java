@@ -55,6 +55,27 @@ final class GlslTyper {
 		return members.isEmpty() ? null : members;
 	}
 
+	// The field name of value's struct, where another file declares that;
+	// none where it cannot be told.
+	List<Symbol> field(Expression value, String name) {
+		Typed typed = typed(value);
+		if (typed == null || isType(typed.type) ||
+				scopes.fields(typed.type, typed.at) != null) {
+			return Collections.emptyList();
+		}
+		for (Symbol symbol : outside.find(typed.type)) {
+			if (symbol.kind() == Kind.TYPE) {
+				for (Symbol field : symbol.parts()) {
+					if (field.name().equals(name)) {
+						return Collections.singletonList(
+								field.in(symbol.file()));
+					}
+				}
+			}
+		}
+		return Collections.emptyList();
+	}
+
 	// Without an array's size or a missing argument.
 	static List<Expression> arguments(List<Expression> parts) {
 		List<Expression> arguments = new ArrayList<>(parts.size());

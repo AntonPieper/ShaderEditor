@@ -8,7 +8,7 @@ precision mediump float;
 // points; discs this soft need a quarter of the size and few frames.
 #pragma se target scale=0.25 fps=15
 
-#include "../../lib/noise.glsl"
+#include <noise/noise.glsl>
 
 uniform vec2 resolution; // size of this pass's picture in pixels
 uniform float time; // seconds since load

@@ -17,7 +17,7 @@ const vec3 PAPER = vec3(0.055, 0.065, 0.09);
 const vec3 LINES = vec3(0.45, 0.55, 0.72);
 const vec3 CURVE = vec3(1.0, 0.72, 0.3);
 
-#include "../../lib/digits.glsl"
+#include <digits/digits.glsl>
 
 uniform vec2 resolution; // size of the surface in pixels
 uniform vec2 touch; // last touch in pixels; 0,0 before any; kept after the finger lifts
