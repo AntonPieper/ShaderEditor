@@ -6,6 +6,8 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
+import de.markusfisch.android.shadereditor.widget.DocsSheet;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
 
 import java.util.List;
 import java.util.Map;
@@ -244,5 +246,52 @@ public class WordDocsTest {
 		assertEquals("float", known.at(inMain + 7, "speed").get(0).type());
 		assertFalse(WordDocs.isLocal(known, inMain, "missing"));
 		assertFalse(WordDocs.isLocal(Knowledge.NONE, 3, "time"));
+	}
+
+	@Test
+	public void anIncludeFileShowsEachFunctionWithItsFirstSentence() {
+		DocsSheet.Content content = WordDocs.file(
+				ProjectPath.of("lib/noise/noise.glsl"), "Noise.",
+				List.of(function("float hash(vec2 p)",
+								"A number in 0..1, e.g. for p. It repeats."),
+						symbol(Knowledge.Kind.MACRO, "#define N 4", null),
+						function("float bare(float x)", null),
+						function("float bare(float x)", null),
+						function("float top()", "Noise. And more.")));
+		assertEquals("noise.glsl", content.word());
+		assertEquals("lib/noise/noise.glsl", content.kind());
+		assertEquals("Noise.", content.text());
+		assertEquals("// A number in 0..1, e.g. for p.\n" +
+				"float hash(vec2 p)\n\nfloat bare(float x)\n\nfloat top()",
+				content.code());
+	}
+
+	@Test
+	public void anIncludeFileWithNothingToSayHasNoSheet() {
+		ProjectPath path = ProjectPath.of("a.glsl");
+		assertNull(WordDocs.file(path, null, List.of()));
+		assertNull(WordDocs.file(path, null, List.of(
+				symbol(Knowledge.Kind.UNIFORM, "uniform float t", null))));
+		assertNull(WordDocs.file(path, "Only a comment.", List.of()).code());
+	}
+
+	@Test
+	public void aSentenceEndsOnlyWhereAnotherMayStart() {
+		assertEquals("No stop", WordDocs.sentence("No stop"));
+		assertEquals("Is it? ", (WordDocs.sentence("Is it? Yes.") + " "));
+		assertEquals("\u5149\u3002", WordDocs.sentence("\u5149\u3002\u5f71"));
+		assertEquals("Version 1.5 of it, i.e. this.",
+				WordDocs.sentence("Version 1.5 of it, i.e. this. Then."));
+		assertEquals("", WordDocs.sentence(""));
+	}
+
+	private static Knowledge.Symbol function(String detail, String comment) {
+		return symbol(Knowledge.Kind.FUNCTION, detail, comment);
+	}
+
+	private static Knowledge.Symbol symbol(Knowledge.Kind kind, String detail,
+			String comment) {
+		return new Knowledge.Symbol("f", kind, detail, comment, null, 0, 0, 0,
+				0, List.of(), null);
 	}
 }

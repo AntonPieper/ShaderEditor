@@ -61,6 +61,7 @@ import de.markusfisch.android.shadereditor.tuning.Adjusting;
 import de.markusfisch.android.shadereditor.tuning.TunedPlace;
 import de.markusfisch.android.shadereditor.tuning.TuningSession;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
+import de.markusfisch.android.shadereditor.widget.DocsSheet;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.ControlPanel;
 import de.markusfisch.android.shadereditor.widget.Message;
@@ -285,6 +286,11 @@ public final class LibraryScreen implements ShaderScreen {
 					public void showReference(
 							@Nullable ExtraKeysManager.Reference reference) {
 						extraKeysManager.showReference(reference);
+					}
+
+					@Override
+					public void lookUp(@NonNull DocsSheet.Content content) {
+						editorFragment.lookUp(content);
 					}
 
 					@Override

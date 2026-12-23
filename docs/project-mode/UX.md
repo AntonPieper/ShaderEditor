@@ -67,6 +67,8 @@ Calculate the path relative to the edited file. Do not ask users to type the sam
 
 Shader inputs default to current frame; a shader that needs the edited one drawn first is inserted with `frame=previous`, as the same frame would be a circle (SPEC 6). Previous frame is a contextual option, not a compulsory decision dialog. A newly created file executes only after it is referenced. Shared include files hold code, not input/target metadata; explain the restriction at the relevant annotation error rather than on every include action.
 
+With the caret in the path of an include, the row above the keyboard shows the names the file declares, **Look up** and **Open**. Look up says what the file holds without opening it: its first comment, then each function with its types and the first sentence of its comment, as the last build read them. It stands only where there is one of the two to say.
+
 Output inspection shows a texture from the existing frame/graph and never runs a separate simulation. Hide output selection when only the final image is relevant. Restart is a secondary preview action. Keep per-file text/undo/selection independent.
 
 **Controls of a shader** (SPEC 3.3; decided, not built yet, owner 2026-12-20): their button and the sound switch stand in the toolbar. Moving a slider on a shader of one's own changes nothing in its code until the user taps **Write**.

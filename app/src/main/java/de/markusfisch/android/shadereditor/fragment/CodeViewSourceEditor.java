@@ -45,6 +45,7 @@ import de.markusfisch.android.shadereditor.syntax.Syntax;
 import de.markusfisch.android.shadereditor.tree.ShaderTree;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.view.SystemBarMetrics;
+import de.markusfisch.android.shadereditor.widget.DocsSheet;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.GoToSheet;
 import de.markusfisch.android.shadereditor.widget.Message;
@@ -671,6 +672,10 @@ final class CodeViewSourceEditor {
 		if (hasDocs(word)) {
 			docs.lookUp(word);
 		}
+	}
+
+	void lookUp(@NonNull DocsSheet.Content content) {
+		docs.show(content);
 	}
 
 	// Go to comes with Definition: in project mode, in GLSL.
