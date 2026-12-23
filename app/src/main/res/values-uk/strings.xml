@@ -506,6 +506,7 @@
 	<string name="nav_cannot_move">%1$s cannot be moved: %2$s</string>
 	<string name="nav_moved">%1$s moved to %2$s</string>
 	<string name="nav_moved_libraries">Файл %1$s переміщено в %2$s. Його рядки &lt;…> тепер вказують на бібліотеки того проєкту</string>
+	<string name="nav_manifest_names">Тепер shader-project.json вказує, що запускається %1$s.</string>
 	<string name="nav_moved_back">%1$s moved back</string>
 	<string name="nav_move_not_undone">The move of %1$s is not undone: %2$s was changed since</string>
 	<string name="nav_cannot_delete">%1$s cannot be deleted: %2$s</string>

@@ -71,6 +71,8 @@ public final class EditorLanguage {
 		for (int i = 0; i < text.lineCount(); ++i) {
 			lines.add(text.line(i));
 		}
+		ProjectPath marker = null;
+		boolean searched = false;
 		for (PreprocessorScan.Directive directive :
 				PreprocessorScan.scan(lines, file).directives()) {
 			String argument = directive.argument();
@@ -82,11 +84,12 @@ public final class EditorLanguage {
 				ProjectParseResult<ProjectPath> below = close > 0
 						? ProjectPath.parse(argument.substring(1, close))
 						: null;
-				ProjectPath marker = below != null && below.isSuccess()
-						? ProjectManifest.marker(file, files.noProject(),
-						files::exists)
-						: null;
-				if (marker != null) {
+				if (marker == null && !searched) {
+					searched = true;
+					marker = ProjectManifest.marker(file, files.noProject(),
+							files::exists);
+				}
+				if (marker != null && below != null && below.isSuccess()) {
 					path = ProjectManifest.library(marker, below.value());
 					library = true;
 				}

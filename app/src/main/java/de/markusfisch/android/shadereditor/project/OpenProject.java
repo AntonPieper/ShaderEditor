@@ -1479,8 +1479,7 @@ public final class OpenProject {
 					done.done(new Refused(failed.refusal(),
 							failed.reason()));
 				} else {
-					if (from.getFolder().equals(to.getFolder()) &&
-							(isMain(from) || isMain(to))) {
+					if (from.getFolder().equals(to.getFolder())) {
 						worker.execute(() -> keepProject(from, to));
 					}
 					renamed(move, held, done);
@@ -1489,29 +1488,61 @@ public final class OpenProject {
 		});
 	}
 
+	// The manifests keepProject made. On the worker.
+	private final Set<ProjectPath> made = new HashSet<>();
+
 	// A main.frag with a lib/ beside it, renamed in its folder, still marks
-	// it through a manifest; one renamed back needs that no more. On the
-	// worker.
+	// it through a manifest, which follows the next rename and goes when the
+	// file is main.frag again. On the worker.
 	private void keepProject(ProjectPath from, ProjectPath to) {
+		named = null;
 		ProjectPath manifest = ProjectManifest.beside(from);
-		boolean back = isMain(to);
-		ProjectPath other = back ? from : to;
-		// What a manifest says is read from its own folder.
-		byte[] text = ProjectManifest.standIn(ProjectManifest.FILE,
-				ProjectPath.of(other.getFileName()));
 		ProjectFiles.Read read = store.read(manifest);
-		if (back) {
-			if (read instanceof Content content &&
-					Arrays.equals(content.bytes(), text)) {
+		if (read instanceof Content content && Arrays.equals(
+				content.bytes(), entry(from))) {
+			if (isMain(to) && made.remove(manifest)) {
 				store.delete(manifest);
+			} else {
+				write(manifest, to, content.revision());
 			}
-		} else if (read == null && hasLibraries(from)) {
-			store.write(manifest, text, null);
+		} else if (read == null && isMain(from) && (store.noProject() == null
+				|| !from.getFolder().isEmpty()) && hasLibraries(from)) {
+			write(manifest, to, null);
+			made.add(manifest);
 		}
+	}
+
+	private void write(ProjectPath manifest, ProjectPath entry,
+			String revision) {
+		if (!(store.write(manifest, entry(entry), revision) instanceof
+				ProjectStore.Refused)) {
+			named = entry;
+		}
+	}
+
+	// The file the last rename's manifest was written to name. On the worker.
+	private ProjectPath named;
+
+	/** Tell done that file once the last rename is through, or null. */
+	public void manifestNamed(Callback<ProjectPath> done) {
+		worker.execute(() -> {
+			ProjectPath file = named;
+			main.execute(() -> done.done(file));
+		});
+	}
+
+	// What a manifest says is read from its own folder.
+	private static byte[] entry(ProjectPath file) {
+		return ProjectManifest.standIn(ProjectManifest.FILE,
+				ProjectPath.of(file.getFileName()));
 	}
 
 	private static boolean isMain(ProjectPath path) {
 		return ProjectManifest.MAIN.getFileName().equals(path.getFileName());
+	}
+
+	private static boolean isManifest(ProjectPath path) {
+		return ProjectManifest.FILE.getFileName().equals(path.getFileName());
 	}
 
 	private boolean hasLibraries(ProjectPath main) {
@@ -2224,10 +2255,10 @@ public final class OpenProject {
 	// it or from path itself, the running shader's file first, then the
 	// files it reads, then the others as the folder lists them; users: the
 	// other shaders that read it through them, the running one first, else
-	// the files that do; unread: as FolderTexts; needs: the files whose
-	// <...> lines would mean something else without path.
+	// the files that do; unread: as FolderTexts. A file whose <...> lines need
+	// path, a marker, reads it too.
 	public record Readers(List<HostDirectives.Reference> lines,
-			List<ProjectPath> users, int unread, List<ProjectPath> needs) {
+			List<ProjectPath> users, int unread) {
 	}
 
 	/**
@@ -2273,7 +2304,10 @@ public final class OpenProject {
 		first.addAll(then);
 		List<HostDirectives.Reference> lines = new ArrayList<>();
 		for (ProjectPath file : folder.texts().keySet()) {
-			if (!direct.contains(file) && at.touches(file)) {
+			// Unless its project goes with it.
+			if (!direct.contains(file) && at.touches(file) &&
+					!at.touches(ProjectPath.of(libraries(folder.files(), file,
+							null) + "/_"))) {
 				first.add(file);
 			}
 		}
@@ -2291,6 +2325,15 @@ public final class OpenProject {
 			}
 		}
 		direct.remove(path);
+		if (isMain(path) || isManifest(path)) {
+			for (Map.Entry<ProjectPath, Text> text :
+					folder.texts().entrySet()) {
+				if (needs(text.getKey(), text.getValue(), path,
+						folder.files())) {
+					direct.add(text.getKey());
+				}
+			}
+		}
 		// The shaders that read it, through includes too, else the files
 		// that read it.
 		Set<ProjectPath> users = new LinkedHashSet<>();
@@ -2309,26 +2352,15 @@ public final class OpenProject {
 		if (told.remove(entry)) {
 			told.add(0, entry);
 		}
-		return new Readers(lines, told, folder.unread(), needs(folder, path));
+		return new Readers(lines, told, folder.unread());
 	}
 
-	// The files with <...> lines that path alone makes a project for.
-	private static List<ProjectPath> needs(FolderTexts folder,
-			ProjectPath path) {
-		ProjectFiles files = folder.files();
-		List<ProjectPath> needs = new ArrayList<>();
-		for (Map.Entry<ProjectPath, Text> text : folder.texts().entrySet()) {
-			ProjectPath file = text.getKey();
-			if (!file.equals(path) && path.equals(ProjectManifest.marker(file,
-					files.noProject(), files::exists)) && !Objects.equals(
-					libraries(files, file, null),
-					libraries(files, file, path)) && EditorLanguage.runnable(
-					ShaderLanguage.of(file.toString()), text.getValue()) &&
-					readsLibrary(file, text.getValue(), files)) {
-				needs.add(file);
-			}
-		}
-		return needs;
+	// Whether path alone makes the project of file, which has <...> lines.
+	private static boolean needs(ProjectPath file, Text text,
+			ProjectPath path, ProjectFiles files) {
+		return !file.equals(path) && !Objects.equals(
+				libraries(files, file, null), libraries(files, file, path)) &&
+				readsLibrary(file, text, files);
 	}
 
 	private static boolean readsLibrary(ProjectPath file, byte[] bytes,
@@ -2370,7 +2402,10 @@ public final class OpenProject {
 			Callback<Boolean> done) {
 		ProjectFiles files = new Edited(snapshot(), journaled());
 		worker.execute(() -> {
-			String was = libraries(files, from, null);
+			ProjectPath marker = ProjectManifest.marker(from,
+					files.noProject(),
+					path -> path.equals(from) || files.exists(path));
+			String was = marker != null ? marker.getFolder() : null;
 			boolean other = !Objects.equals(was, libraries(files, to, null)) &&
 					files.read(to) instanceof Content content &&
 					readsLibrary(to, content.bytes(), files);
