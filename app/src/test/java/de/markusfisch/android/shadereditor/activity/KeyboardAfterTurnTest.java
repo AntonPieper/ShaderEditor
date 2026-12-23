@@ -10,6 +10,7 @@ import android.os.Bundle;
 import android.view.MotionEvent;
 import android.view.View;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -46,6 +47,12 @@ public class KeyboardAfterTurnTest {
 		Keyboard.open = false;
 		screen = Robolectric.buildActivity(MainActivity.class).setup();
 		screen.windowFocusChanged(true);
+	}
+
+	// One left alive takes the memory of the tests after it.
+	@After
+	public void end() {
+		screen.pause().stop().destroy();
 	}
 
 	private void keyboard(boolean open) {
