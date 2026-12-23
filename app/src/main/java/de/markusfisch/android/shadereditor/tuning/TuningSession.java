@@ -14,6 +14,7 @@ import java.util.concurrent.Executor;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.opengl.Tuning;
+import de.markusfisch.android.shadereditor.project.Control;
 import de.markusfisch.android.shadereditor.project.FileTexts.Callback;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
@@ -174,6 +175,9 @@ public final class TuningSession {
 	private int undone;
 	// A build was ready once; a failure before means no tuning at all.
 	private boolean known;
+	// The controls of the last build prepared.
+	@NonNull
+	private List<Control> controls = List.of();
 	// Ids of the newest build asked for, answered and handed over.
 	private int builds;
 	private int answered;
@@ -234,6 +238,30 @@ public final class TuningSession {
 				? now
 				: n.place.movedBy(n.from - n.place.signStart),
 				n.start, text(n), n.id);
+	}
+
+	/** value, kept in the range of the control the tuned number is in. */
+	@NonNull
+	public BigDecimal within(@NonNull BigDecimal value) {
+		Text text = document.text();
+		int line = tuned != null ? text.lineOf(tuned.from) : -1;
+		// What stands before the number on its line: the declaration.
+		String head = line < 0 ? ""
+				: text.substring(text.lineStart(line), tuned.from);
+		for (Control control : controls) {
+			// By name: lines typed above move it before a build tells.
+			// Speed stands on no number.
+			if (control.value() != null && control.file().equals(path) &&
+					head.matches("\\s*const\\s.*\\b" + control.constant() +
+							"\\s*=.*")) {
+				// A minus apart from its number is outside what is tuned.
+				int sign = head.stripTrailing().endsWith("-") ? -1 : 1;
+				BigDecimal a = BigDecimal.valueOf(sign * control.min());
+				BigDecimal b = BigDecimal.valueOf(sign * control.max());
+				return value.max(a.min(b)).min(a.max(b));
+			}
+		}
+		return value;
 	}
 
 	/** Try text, from signStart to end, for the tuned number. */
@@ -823,18 +851,30 @@ public final class TuningSession {
 			return;
 		}
 		if (result instanceof TunedPreparation.Failed failed) {
-			// Nothing to blame and nothing to try: asking again would fail
-			// the same way.
-			if (!known || build.trying.isEmpty()) {
+			// Without a uniform there is nothing left to try.
+			if (build.trying.isEmpty()) {
 				drop();
 				listener.onFailed(failed.errors());
+			} else if (!known) {
+				// The first build: the text itself may not take a uniform, as
+				// a control's declaration does not. Built as text, a shader
+				// that is broken anyway fails with its errors.
+				for (Number n : build.trying) {
+					n.uniform = null;
+					n.constant = true;
+				}
+				build();
 			} else {
 				refused(build);
 			}
 			return;
 		}
 		var ready = (TunedPreparation.Ready) result;
+		if (!known && tuned != null && tuned.constant) {
+			listener.onNote(Note.CONSTANT);
+		}
 		known = true;
+		controls = ready.preparation().plan().controls();
 		boolean again = false;
 		for (Number n : numbers) {
 			if (n.uniform == null || !build.uniforms.contains(n.uniform)) {

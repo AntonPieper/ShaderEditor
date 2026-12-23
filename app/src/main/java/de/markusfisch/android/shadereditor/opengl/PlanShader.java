@@ -34,6 +34,16 @@ record PlanShader(
 				null);
 	}
 
+	// How next goes on from this: paused, the same files are not drawn
+	// again, unless values of controls may have moved.
+	@NonNull
+	Playback.Swap goOnTo(@NonNull PlanShader next) {
+		return tunings.isEmpty() && next.tunings.isEmpty() &&
+				Preparation.sameFiles(preparation.files(),
+						next.preparation.files())
+				? Playback.Swap.NONE : Playback.Swap.CONTINUED;
+	}
+
 	@NonNull
 	PlanShader withQuality(float quality) {
 		return new PlanShader(preparation, quality, textureFix, tunings,

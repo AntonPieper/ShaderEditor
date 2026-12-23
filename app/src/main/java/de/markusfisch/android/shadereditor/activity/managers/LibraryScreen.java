@@ -1522,9 +1522,8 @@ public final class LibraryScreen implements ShaderScreen {
 						files.onLibrary();
 						// The second line says the folder alone for a file of it.
 						showOpenTitle();
-						// A screen made again ran its file before the library was known: its
-						// quality is the library's.
-						if (key.equals(files.key())) {
+						// Only then: a run starts the shader anew, which a turn must not.
+						if (looks.missed(key, files.key())) {
 							files.run();
 						}
 					}

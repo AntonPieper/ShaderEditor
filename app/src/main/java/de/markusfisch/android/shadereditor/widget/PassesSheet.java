@@ -1537,7 +1537,8 @@ public final class PassesSheet {
 		if (line == null) {
 			row.setMinimumHeight(activity.getResources()
 					.getDimensionPixelSize(R.dimen.se_row_height));
-			var place = (LinearLayout.LayoutParams) picture.getLayoutParams();
+			var place = (LinearLayout.LayoutParams) row.findViewById(
+					R.id.navigation_tile).getLayoutParams();
 			place.gravity = Gravity.CENTER_VERTICAL;
 			place.topMargin = 0;
 		}

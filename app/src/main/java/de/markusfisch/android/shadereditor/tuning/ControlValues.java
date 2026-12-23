@@ -192,8 +192,8 @@ public final class ControlValues {
 		told.add(new ProjectDiagnostic(ProjectDiagnostic.Severity.WARNING,
 				NOT_CHOSEN, entry, 0));
 		return new Made(new Preparation(preparation.plan(), told,
-				preparation.uses(), preparation.files(), preparation.roles(),
-				preparation.temporary()), none);
+				preparation.uses(), preparation.files(), preparation.author(),
+				preparation.roles(), preparation.temporary()), none);
 	}
 
 	// Null where there is no room for its build.
@@ -235,7 +235,8 @@ public final class ControlValues {
 				? as
 				: new Made(new Preparation(built.plan(),
 				preparation.diagnostics(), preparation.uses(),
-				built.files(), preparation.roles(), true), build);
+				built.files(), preparation.author(),
+				preparation.roles(), true), build);
 	}
 
 	/**
