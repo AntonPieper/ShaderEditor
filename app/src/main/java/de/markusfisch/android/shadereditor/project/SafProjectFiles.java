@@ -511,7 +511,6 @@ public final class SafProjectFiles implements ProjectStore {
 		return document;
 	}
 
-	// Creating the missing ones.
 	// Takes back a move out of "from" and a rename that did not both work.
 	private boolean putBack(String id, String name, Document movedInto,
 			Document from) {
@@ -538,6 +537,7 @@ public final class SafProjectFiles implements ProjectStore {
 		}
 	}
 
+	// Creating the missing ones.
 	private Document folders(Document root, String[] segments, int count)
 			throws IOException {
 		return folders(root, segments, count, new ArrayDeque<>());
