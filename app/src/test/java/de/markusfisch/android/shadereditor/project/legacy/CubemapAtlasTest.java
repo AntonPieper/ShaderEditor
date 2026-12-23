@@ -35,23 +35,6 @@ public class CubemapAtlasTest {
 	}
 
 	@Test
-	public void cutsOddSizesLikeTheOldUpload() {
-		// 7 wide gives columns at 0 and 4, 10 high rows at 0, 3 and 6;
-		// faces are 3 pixels.
-		int width = 7;
-		int height = 10;
-		assertEquals(3, CubemapAtlas.faceSize(width, height));
-		int[] atlas = pixels(width, height);
-		int[] strip = CubemapAtlas.toStrip(atlas, width, height);
-		assertNotNull(strip);
-		// +X is the sixth square, at column 4 of row 6.
-		assertEquals(atlas[6 * width + 4], strip[0]);
-		assertEquals(atlas[8 * width + 6], strip[2 * 18 + 2]);
-		// -Z is the second square, at column 4 of row 0.
-		assertEquals(atlas[4], strip[15]);
-	}
-
-	@Test
 	public void rejectsSizesWhosePixelCountsOverflow() {
 		// 65536 * 65536 wraps to 0 in int arithmetic.
 		assertNull(CubemapAtlas.toStrip(new int[0], 65536, 65536));
@@ -62,10 +45,10 @@ public class CubemapAtlasTest {
 	}
 
 	@Test
-	public void rejectsImagesTooSmallForTheOldCut() {
-		assertNull(CubemapAtlas.toStrip(new int[1], 1, 1));
-		// Faces of 3 pixels at column 3 do not fit 5 pixels.
-		assertNull(CubemapAtlas.toStrip(new int[5 * 9], 5, 9));
+	public void rejectsWhatIsNotSixSquareFaces() {
+		// The old upload cut these unevenly, or read past their edge.
+		assertNull(CubemapAtlas.toStrip(new int[7 * 10], 7, 10));
+		assertNull(CubemapAtlas.toStrip(new int[9 * 9], 9, 9));
 		assertNull(CubemapAtlas.toStrip(new int[3], 2, 3));
 	}
 

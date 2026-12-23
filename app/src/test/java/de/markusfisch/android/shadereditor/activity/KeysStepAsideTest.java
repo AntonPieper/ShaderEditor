@@ -20,7 +20,6 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
-import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.annotation.Implementation;
 import org.robolectric.annotation.Implements;
 
@@ -42,9 +41,7 @@ import de.markusfisch.android.shadereditor.widget.FindBar;
 // The key strip gives the code room while an on-screen keyboard leaves it
 // too little, with the insets of a phone (1080 x 2424, 420 dpi).
 @RunWith(RobolectricTestRunner.class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = 35, shadows = KeysStepAsideTest.Keyboard.class,
-		instrumentedPackages = "de.markusfisch.android.shadereditor.view")
+@Config(sdk = 35, shadows = KeysStepAsideTest.Keyboard.class)
 public class KeysStepAsideTest {
 	@Rule
 	public final Screens screens = new Screens();

@@ -1,15 +1,29 @@
 package de.markusfisch.android.shadereditor.view;
 
 import android.content.Context;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.ResultReceiver;
 import android.view.View;
 import android.view.ViewTreeObserver;
 import android.view.Window;
 import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
 
+import androidx.annotation.NonNull;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
+
 import de.markusfisch.android.shadereditor.R;
 
 public class SoftKeyboard {
+	// Why a screen keeps the room of a keyboard that is not there: a sheet is
+	// over it, or the sheet went and the keyboard is on its way back.
+	private enum Room {
+		SHEET, RETURNING
+	}
+
 	public static void hide(Context context, View view) {
 		if (context != null && view != null) {
 			InputMethodManager imm = ((InputMethodManager) context.getSystemService(
@@ -106,11 +120,87 @@ public class SoftKeyboard {
 				view.getRootView().getTag(R.id.keyboard_returning));
 	}
 
+	/**
+	 * Keep the screen of view laid out for its open keyboard while a sheet
+	 * over it sends that away, so that nothing behind the sheet moves;
+	 * until releaseRoom() or showAgain().
+	 */
+	public static void holdRoom(@NonNull View view) {
+		if (isOpen(view)) {
+			setRoom(view, Room.SHEET);
+		}
+	}
+
+	/** Lay the screen out as its insets are again. */
+	public static void releaseRoom(@NonNull View view) {
+		if (room(view) != null) {
+			setRoom(view, null);
+			ViewCompat.requestApplyInsets(view.getRootView());
+		}
+	}
+
+	/**
+	 * Show the keyboard for view, which has the focus, again after a sheet,
+	 * once the window has the focus. The room held for it is released when
+	 * it is there, or when it does not come.
+	 */
+	public static void showAgain(@NonNull View view) {
+		if (room(view) != null) {
+			setRoom(view, Room.RETURNING);
+		}
+		// Posted, as in restore(). The root, as view may be hidden by then.
+		View root = view.getRootView();
+		whenWindowFocused(root, () -> root.post(() -> {
+			InputMethodManager imm = (InputMethodManager) view.getContext()
+					.getSystemService(Context.INPUT_METHOD_SERVICE);
+			boolean asked = view.isShown() && imm != null &&
+					imm.showSoftInput(view, 0, new ResultReceiver(
+							new Handler(Looper.getMainLooper())) {
+						@Override
+						protected void onReceiveResult(int result,
+								Bundle data) {
+							if (result != InputMethodManager.RESULT_SHOWN &&
+									result != InputMethodManager
+											.RESULT_UNCHANGED_SHOWN) {
+								releaseRoom(root);
+							}
+						}
+					});
+			// Open already, it sends no insets anymore.
+			if (!asked || isOpen(root)) {
+				releaseRoom(root);
+			}
+		}));
+	}
+
+	/** Return whether the screen is laid out for a keyboard, open or held. */
+	public static boolean takesRoom(@NonNull View view) {
+		return room(view) != null || isOpen(view);
+	}
+
+	// Whether insets are not to reach the screen of view, which keeps the
+	// room it has. Those of the keyboard that came back end that.
+	static boolean holdsRoom(@NonNull View view,
+			@NonNull WindowInsetsCompat insets) {
+		if (room(view) == Room.RETURNING &&
+				insets.isVisible(WindowInsetsCompat.Type.ime())) {
+			setRoom(view, null);
+		}
+		return room(view) != null;
+	}
+
+	private static Object room(View view) {
+		return view.getRootView().getTag(R.id.keyboard_room);
+	}
+
+	private static void setRoom(View view, Room room) {
+		view.getRootView().setTag(R.id.keyboard_room, room);
+	}
+
 	/** Return whether an on-screen keyboard is open over view's window. */
 	public static boolean isOpen(View view) {
-		androidx.core.view.WindowInsetsCompat insets =
-				androidx.core.view.ViewCompat.getRootWindowInsets(view);
-		return insets != null && insets.isVisible(
-				androidx.core.view.WindowInsetsCompat.Type.ime());
+		WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(view);
+		return insets != null &&
+				insets.isVisible(WindowInsetsCompat.Type.ime());
 	}
 }
