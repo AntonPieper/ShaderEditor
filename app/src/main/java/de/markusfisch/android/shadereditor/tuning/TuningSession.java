@@ -14,6 +14,7 @@ import java.util.concurrent.Executor;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.opengl.Tuning;
+import de.markusfisch.android.shadereditor.project.Control;
 import de.markusfisch.android.shadereditor.project.FileTexts.Callback;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
@@ -174,6 +175,9 @@ public final class TuningSession {
 	private int undone;
 	// A build was ready once; a failure before means no tuning at all.
 	private boolean known;
+	// The controls of the last build prepared.
+	@NonNull
+	private List<Control> controls = List.of();
 	// Ids of the newest build asked for, answered and handed over.
 	private int builds;
 	private int answered;
@@ -234,6 +238,26 @@ public final class TuningSession {
 				? now
 				: n.place.movedBy(n.from - n.place.signStart),
 				n.start, text(n), n.id);
+	}
+
+	/** value, kept in the range of the control the tuned number is in. */
+	@NonNull
+	public BigDecimal within(@NonNull BigDecimal value) {
+		Text text = document.text();
+		int line = tuned != null ? text.lineOf(tuned.from) : -1;
+		for (Control control : controls) {
+			// Its line holds nothing else; speed stands on no number.
+			if (control.value() != null && control.line() == line + 1 &&
+					control.file().equals(path)) {
+				// A minus apart from its number is outside what is tuned.
+				int sign = text.substring(text.lineStart(line), tuned.from)
+						.stripTrailing().endsWith("-") ? -1 : 1;
+				BigDecimal a = BigDecimal.valueOf(sign * control.min());
+				BigDecimal b = BigDecimal.valueOf(sign * control.max());
+				return value.max(a.min(b)).min(a.max(b));
+			}
+		}
+		return value;
 	}
 
 	/** Try text, from signStart to end, for the tuned number. */
@@ -846,6 +870,7 @@ public final class TuningSession {
 			listener.onNote(Note.CONSTANT);
 		}
 		known = true;
+		controls = ready.preparation().plan().controls();
 		boolean again = false;
 		for (Number n : numbers) {
 			if (n.uniform == null || !build.uniforms.contains(n.uniform)) {

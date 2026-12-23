@@ -111,6 +111,35 @@ public class TuningSessionTest {
 	}
 
 	@Test
+	public void aControlsNumberStopsAtItsRange() {
+		// Float, int, choice, a colour's part, and a minus apart.
+		String[][] cases = {
+				{"min=0.0 max=1.0", "const float a = 0.5;", "0.5", "0", "1"},
+				{"min=2 max=20", "const int a = 3;", "3", "2", "20"},
+				{"choices=\"x, y, z\"", "const int a = 1;", "1", "0", "2"},
+				{"", "const vec3 a = vec3(0.2, 0.4, 0.6);", "0.4", "0", "1"},
+				{"min=-1.0 max=0.0", "const float a = - 0.5;", "0.5", "0", "1"}};
+		for (String[] c : cases) {
+			String shader = SHADER.replace("float glow(vec2 p) {", lines(
+					"#pragma se control " + c[0], c[1],
+					"float glow(vec2 p) {"));
+			document.replace(0, document.text().length(), Text.of(shader));
+			files.put("main.frag", shader);
+			var session = tuner.begin(document, path("main.frag"),
+					TunedPlace.at(shader, shader.indexOf(c[1]) +
+							c[1].indexOf(c[2])), listener());
+			assertEquals(c[1], 0, new BigDecimal(c[3]).compareTo(
+					session.within(new BigDecimal("-100"))));
+			assertEquals(c[1], 0, new BigDecimal(c[4]).compareTo(
+					session.within(new BigDecimal("100"))));
+			session.end(false);
+		}
+		var other = begin("0.3");
+		assertEquals(new BigDecimal("100"),
+				other.within(new BigDecimal("100")));
+	}
+
+	@Test
 	public void aControlsNumberIsTunedAsText() {
 		String shader = SHADER.replace("float glow(vec2 p) {", lines(
 				"#pragma se control min=0.0 max=1.0",
