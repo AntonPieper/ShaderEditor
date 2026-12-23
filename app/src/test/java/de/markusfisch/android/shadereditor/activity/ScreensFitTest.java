@@ -12,6 +12,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.ExtractedTextRequest;
 import android.widget.AbsListView;
 import android.widget.AdapterView;
@@ -53,6 +54,7 @@ import java.util.Collections;
 import java.util.Deque;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -109,6 +111,17 @@ public class ScreensFitTest {
 			at.definition("quarter(x) +");
 			at.typing();
 			at.await(() -> at.find(v -> v.getId() == R.id.back_to_file));
+		}),
+		INCLUDE_BEING_TYPED(at -> {
+			State.KEYS_IN_INCLUDE.way.go(at);
+			InputConnection keyboard = at.code()
+					.onCreateInputConnection(new EditorInfo());
+			keyboard.setSelection(0, 0);
+			keyboard.commitText("\n", 1);
+			keyboard.setSelection(0, 0);
+			keyboard.commitText("#include <", 1);
+			at.settle();
+			at.await(() -> at.find(v -> v.getId() == R.id.add_library));
 		}),
 		UNDO_MESSAGE(at -> {
 			// A shader of its own, in the library's top folder.
