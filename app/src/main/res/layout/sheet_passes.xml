@@ -80,7 +80,8 @@
 		android:id="@+id/passes_render"
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
-		android:minHeight="20dp"
+		android:gravity="center_vertical"
+		android:minHeight="48dp"
 		android:orientation="horizontal"
 		android:paddingHorizontal="@dimen/se_margin_screen">
 
@@ -99,6 +100,17 @@
 			android:fontFeatureSettings="tnum"
 			android:textAppearance="?attr/textAppearanceBodyMedium"
 			android:textColor="?attr/colorOnSurface" />
+
+		<Space
+			android:layout_width="0dp"
+			android:layout_height="0dp"
+			android:layout_weight="1" />
+
+		<com.google.android.material.chip.Chip
+			android:id="@+id/passes_own_quality"
+			style="@style/Widget.ShaderEditor.Chip.Quality"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content" />
 	</LinearLayout>
 
 	<!-- Seven chips spread over the width, or on two lines when they do

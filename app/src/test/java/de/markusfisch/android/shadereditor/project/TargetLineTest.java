@@ -8,7 +8,8 @@ import org.junit.Test;
 public class TargetLineTest {
 	// The text after the edit, null where there is none.
 	private static String set(String text, double scale) {
-		var edit = TargetLine.scale(text, scale);
+		var edit = TargetLine.size(text,
+				TargetLine.scaleProperty(scale));
 		return edit == null
 				? null
 				: text.substring(0, edit.start()) + edit.text() +

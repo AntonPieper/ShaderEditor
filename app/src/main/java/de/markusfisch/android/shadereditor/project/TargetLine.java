@@ -30,14 +30,22 @@ public final class TargetLine {
 	private TargetLine() {
 	}
 
+	/** The property that makes a pass scale its project's size. */
+	@NonNull
+	public static String scaleProperty(double scale) {
+		return "scale=" + new BigDecimal(scale)
+				.setScale(6, RoundingMode.HALF_UP)
+				.stripTrailingZeros().toPlainString();
+	}
+
 	/**
-	 * The edit that makes the pass of text scale its project's size, a
-	 * decimal above 0 and up to 1, or null when its target line cannot
-	 * be changed for sure: a second one, one in a condition or over
-	 * several lines, or a property that is no name=value.
+	 * The edit that gives the pass of text the size property says,
+	 * scale= or size=, or null when its target line cannot be changed
+	 * for sure: a second one, one in a condition or over several lines,
+	 * or a property that is no name=value.
 	 */
 	@Nullable
-	public static Edit scale(@NonNull String text, double scale) {
+	public static Edit size(@NonNull String text, @NonNull String property) {
 		String[] lines = text.split("\n", -1);
 		var scan = PreprocessorScan.scan(Arrays.asList(lines), null);
 		PreprocessorScan.Directive target = null;
@@ -54,22 +62,21 @@ public final class TargetLine {
 				target = directive;
 			}
 		}
-		String value = new BigDecimal(scale).setScale(6, RoundingMode.HALF_UP)
-				.stripTrailingZeros().toPlainString();
 		if (target == null) {
 			return added(text, lines, version != null ? version.end() : 0,
-					"#pragma se target scale=" + value);
+					"#pragma se target " + property);
 		} else if (target.depth() != 0 || target.end() != target.line()) {
 			return null;
 		}
 		int line = target.line() - 1;
-		return changed(scan.code().get(line), offset(lines, line), value);
+		return changed(scan.code().get(line), offset(lines, line),
+				property);
 	}
 
 	// The change of the target line code, which starts at offset at.
 	@Nullable
 	private static Edit changed(@NonNull String code, int at,
-			@NonNull String value) {
+			@NonNull String property) {
 		Matcher head = PRAGMA.matcher(code);
 		var tokens = head.find() ? tokens(code, head.end()) : null;
 		if (tokens == null || tokens.size() < 2) {
@@ -88,10 +95,10 @@ public final class TargetLine {
 			}
 		}
 		if (size != null) {
-			return new Edit(at + size[0], at + size[1], "scale=" + value);
+			return new Edit(at + size[0], at + size[1], property);
 		}
 		int after = at + tokens.get(1)[1];
-		return new Edit(after, after, " scale=" + value);
+		return new Edit(after, after, " " + property);
 	}
 
 	// The words of code from offset start on as [start, end), a quoted
