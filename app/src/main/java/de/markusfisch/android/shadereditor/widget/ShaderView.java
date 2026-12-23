@@ -183,7 +183,7 @@ public class ShaderView extends GLSurfaceView {
 		this.rests = rests;
 		if (limit(user, file) != before) {
 			// The rate it tells was of the limit before.
-			engine.paceChanged();
+			engine.paceChanged(limit(user, file));
 			// Paced again from now: the frame that waits may be far away.
 			stopPacing();
 			due = System.nanoTime();
