@@ -138,6 +138,40 @@ public class ReferenceRowTest {
 		assertTrue(button(R.id.add_library).getIcon() != null);
 	}
 
+	// As above at the largest text on a narrow screen, where an include
+	// still being typed shows the key back, Open and Add library, in each
+	// language the app has. Where the words do not fit, Add library is its
+	// plus sign; Open keeps its word.
+	@Test
+	public void theThreeOfAnIncludeBeingTypedFitInEveryLanguage() {
+		for (String language : new String[]{"en", "ru", "uk", "zh-rCN",
+				"zh-rTW"}) {
+			RuntimeEnvironment.setQualifiers("+" + language);
+			lay(2, "glow.glsl");
+			keys.showAddLibrary(() -> {
+			});
+			keys.showReference(new ExtraKeysManager.Reference("noise.glsl",
+					null, ExtraKeysManager.Reference.Kind.CODE, "hash21",
+					null, null, () -> {
+			}, null));
+			Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+			assertWhole(R.id.reference_open);
+			MaterialButton add = button(R.id.add_library);
+			assertEquals(language, View.VISIBLE, add.getVisibility());
+			assertTrue(language, add.getRight() <=
+					((View) add.getParent()).getWidth());
+			if (add.getText().length() > 0) {
+				assertWhole(R.id.add_library);
+			} else {
+				assertTrue(language, add.getIcon() != null &&
+						add.getContentDescription().length() > 0);
+			}
+			// Only the Chinese words are short enough.
+			assertEquals(language, language.startsWith("zh-rCN"),
+					add.getText().length() > 0);
+		}
+	}
+
 	@Test
 	public void theFunctionsComeFirstAndNoGuard() {
 		assertEquals("a, b, SIZE", names("#ifndef A_GLSL\n#define A_GLSL\n" +
