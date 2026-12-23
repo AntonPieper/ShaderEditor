@@ -1,6 +1,5 @@
 package de.markusfisch.android.shadereditor.view;
 
-import android.annotation.SuppressLint;
 import android.content.Context;
 import android.view.View;
 import android.view.ViewTreeObserver;
@@ -15,11 +14,6 @@ public class SoftKeyboard {
 		if (context != null && view != null) {
 			InputMethodManager imm = ((InputMethodManager) context.getSystemService(
 					Context.INPUT_METHOD_SERVICE));
-			// Android ignores it for a window without the focus, as one
-			// still being made.
-			if (view.hasWindowFocus()) {
-				want(view, false);
-			}
 			if (imm != null) {
 				imm.hideSoftInputFromWindow(view.getWindowToken(), 0);
 			}
@@ -29,40 +23,12 @@ public class SoftKeyboard {
 	/** Show the keyboard for view, which takes the focus. */
 	public static void show(Context context, View view) {
 		if (context != null && view != null && view.requestFocus()) {
-			want(view, true);
 			InputMethodManager imm = ((InputMethodManager) context.getSystemService(
 					Context.INPUT_METHOD_SERVICE));
 			if (imm != null) {
 				imm.showSoftInput(view, 0);
 			}
 		}
-	}
-
-	/**
-	 * Follow whether window's keyboard is wanted: as last asked for with
-	 * show() or hide(), or as last seen to come or go, whichever is newer.
-	 * So one asked for that is not up yet counts, and a window that saw
-	 * and asked for nothing keeps wanted, what it was before it.
-	 */
-	public static void follow(Window window, boolean wanted) {
-		View view = window.getDecorView();
-		want(view, wanted);
-		boolean[] up = {false};
-		view.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
-			if (up[0] != isOpen(view)) {
-				up[0] = !up[0];
-				want(view, up[0]);
-			}
-		});
-	}
-
-	public static boolean isWanted(Window window) {
-		return Boolean.TRUE.equals(
-				window.getDecorView().getTag(R.id.keyboard_wanted));
-	}
-
-	private static void want(View view, boolean wanted) {
-		view.getRootView().setTag(R.id.keyboard_wanted, wanted);
 	}
 
 	/**
@@ -112,27 +78,32 @@ public class SoftKeyboard {
 	 * text field. Only that first focus; later ones are Android's again.
 	 */
 	public static void keepClosed(Window window) {
-		int before = setState(window,
+		int usual = window.getAttributes().softInputMode;
+		window.setSoftInputMode(usual |
 				WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
 		View view = window.getDecorView();
 		// Posted: the input method manager is told of the focus after the
 		// views are.
-		whenWindowFocused(view,
-				() -> view.post(() -> setState(window, before)));
+		whenWindowFocused(view, () -> view.post(() -> {
+			// setSoftInputMode() ignores a mode of zero.
+			WindowManager.LayoutParams attributes = window.getAttributes();
+			attributes.softInputMode = usual;
+			window.setAttributes(attributes);
+		}));
 	}
 
-	// Returns the state it replaces. Window.setSoftInputMode() ignores a
-	// mode of zero, so the attributes are set.
-	// The state is one of the SOFT_INPUT_STATE constants or was read.
-	@SuppressLint("WrongConstant")
-	private static int setState(Window window, int state) {
-		WindowManager.LayoutParams attributes = window.getAttributes();
-		int mask = WindowManager.LayoutParams.SOFT_INPUT_MASK_STATE;
-		int before = attributes.softInputMode & mask;
-		attributes.softInputMode =
-				attributes.softInputMode & ~mask | state;
-		window.setAttributes(attributes);
-		return before;
+	/**
+	 * Say that a keyboard that was open is on its way back, as after a
+	 * turn, or that it is no more: it is up, or the user went on.
+	 */
+	public static void setReturning(Window window, boolean returning) {
+		window.getDecorView().setTag(R.id.keyboard_returning, returning);
+	}
+
+	/** Return whether the keyboard is open, or was and is on its way back. */
+	public static boolean isOpenOrReturning(View view) {
+		return isOpen(view) || Boolean.TRUE.equals(
+				view.getRootView().getTag(R.id.keyboard_returning));
 	}
 
 	/** Return whether an on-screen keyboard is open over view's window. */

@@ -199,7 +199,7 @@ public final class OpenProject {
 	 * before, where the deletion may have changed that, else null.
 	 */
 	public record Undo(ProjectPath path, FileTexts.Stored stored,
-			boolean shown, ProjectPath ran) {
+			boolean shown, ProjectPath ran, OpenedFiles.Kept opened) {
 	}
 
 	// The file is back as it was stored before it was deleted.
@@ -246,9 +246,10 @@ public final class OpenProject {
 	}
 
 	// What the session keeps; opened is when the project was opened as the
-	// one open last, 0 for not at all.
+	// one open last, 0 for not at all; files counts the changes to the
+	// files opened.
 	private record Selection(ProjectPath shown, ProjectPath chosen,
-			long opened) {
+			long opened, int files) {
 	}
 
 	private record State(Set<ProjectPath> unsaved,
@@ -274,6 +275,8 @@ public final class OpenProject {
 			new HashMap<>();
 	// Opened or shown most recently last.
 	private final Set<ProjectPath> recent = new LinkedHashSet<>();
+	// Where each file was left, also while its document is not in memory.
+	private OpenedFiles openedFiles = new OpenedFiles();
 	private final String id;
 	private final String name;
 	private final String location;
@@ -329,7 +332,7 @@ public final class OpenProject {
 	private long opened;
 	// What the session keeps, as the worker said; the write on its way;
 	// why the last could not keep all.
-	private Selection kept = new Selection(null, null, 0);
+	private Selection kept = new Selection(null, null, 0, 0);
 	private Selection sending;
 	private String unkept;
 	private State announced;
@@ -448,7 +451,9 @@ public final class OpenProject {
 		project.histories.trim();
 		project.take(project.texts.journals(Set.of()));
 		project.shown = sessions.shown(id);
-		project.kept = new Selection(project.shown, null, 0);
+		project.openedFiles = OpenedFiles.read(sessions.opened(id));
+		project.kept = new Selection(project.shown, null, 0,
+				project.openedFiles.version());
 		project.running = project.findRunning(Map.of(),
 				project.journaled());
 		return project;
@@ -479,6 +484,10 @@ public final class OpenProject {
 		ProjectPath running = sessions.running(id);
 		if (running != null && move.touches(running)) {
 			sessions.setRunning(id, move.moved(running));
+		}
+		OpenedFiles opened = OpenedFiles.read(sessions.opened(id));
+		if (opened.follow(move)) {
+			sessions.setOpened(id, opened.encode());
 		}
 	}
 
@@ -796,33 +805,62 @@ public final class OpenProject {
 		return record != null ? record.document() : null;
 	}
 
-	// Such as where it scrolled to; it goes with the document.
-	public Object editorState(ProjectPath path) {
-		FileRecord record = loaded(path);
-		return record != null ? record.state : null;
+	// Where path was left: what CodeView.scroll() returned, or null.
+	public int[] scroll(ProjectPath path) {
+		return openedFiles.scroll(path);
 	}
 
-	public void setEditorState(ProjectPath path, Object state) {
-		FileRecord record = loaded(path);
-		if (record != null) {
-			record.state = state;
+	// The file in the editor is left or about to be: its scroll is where it
+	// is shown again. Not for a file that is not in memory, or gone.
+	public void keepPlace(ProjectPath path, int[] scroll) {
+		if (document(path) != null && scroll != null) {
+			openedFiles.keep(path, scroll);
+			keepSelection(false);
 		}
+	}
+
+	// path is in the editor, and is of the row of what runs; whether that
+	// changed anything.
+	public boolean look(ProjectPath path) {
+		boolean changed = openedFiles.look(running, path);
+		if (changed) {
+			keepSelection(false);
+		}
+		return changed;
+	}
+
+	// The files opened in the shader that runs, it first, then the others
+	// in the order opened; none while nothing runs.
+	public List<ProjectPath> row() {
+		return running != null ? openedFiles.row(running) : List.of();
+	}
+
+	// The file looked at last before path, of the row while something runs, or
+	// null.
+	public ProjectPath before(ProjectPath path) {
+		return openedFiles.before(running, path);
+	}
+
+	// path cannot be opened: it leaves every row.
+	public void forget(ProjectPath path) {
+		openedFiles.forget(path);
+		keepSelection(false);
 	}
 
 	/**
 	 * Run runs, the copy of what ran, and load shown, the copy of the file
-	 * in the editor, with the selection and the editor state that file had,
+	 * in the editor, with the selection and the scroll that file had,
 	 * as a file opened again comes back where it was; done after.
 	 */
 	public void takeCopy(ProjectPath runs, ProjectPath shown,
-			Document.Selection selection, Object state, Runnable done) {
+			Document.Selection selection, int[] scroll, Runnable done) {
 		runThisFile(runs);
 		load(shown, ProjectStore.UNKNOWN, problem -> {
 			Document document = problem == null ? document(shown) : null;
 			if (document != null && selection.end() <=
 					document.text().length()) {
 				document.select(selection.anchor(), selection.head());
-				setEditorState(shown, state);
+				keepPlace(shown, scroll);
 			}
 			done.run();
 		});
@@ -905,7 +943,8 @@ public final class OpenProject {
 		if (sending != null && !fence) {
 			return;
 		}
-		Selection sent = new Selection(shown, chosen, opened);
+		Selection sent = new Selection(shown, chosen, opened,
+				openedFiles.version());
 		Selection on = sending != null ? sending : kept;
 		boolean showing = !Objects.equals(sent.shown(), kept.shown()) ||
 				!Objects.equals(sent.shown(), on.shown());
@@ -913,15 +952,19 @@ public final class OpenProject {
 				!Objects.equals(sent.chosen(), on.chosen());
 		boolean lasting = sent.opened() != kept.opened() ||
 				sent.opened() != on.opened();
-		if (!showing && !choosing && !lasting) {
+		boolean placing = sent.files() != kept.files() ||
+				sent.files() != on.files();
+		if (!showing && !choosing && !lasting && !placing) {
 			return;
 		}
 		sending = sent;
+		byte[] files = placing ? openedFiles.encode() : null;
 		worker.execute(() -> {
 			boolean shownKept = !showing ||
 					sessions.setShown(id, sent.shown());
 			boolean chosenKept = !choosing ||
 					sessions.setRunning(id, sent.chosen());
+			boolean filesKept = !placing || sessions.setOpened(id, files);
 			// A project that is not listed has no time to keep.
 			boolean lastKept = !lasting || sessions.setLast(id) &&
 					(sessions.recent(id) == null ||
@@ -935,13 +978,15 @@ public final class OpenProject {
 				kept = new Selection(
 						shownKept ? sent.shown() : kept.shown(),
 						chosenKept ? sent.chosen() : kept.chosen(),
-						lastKept ? sent.opened() : kept.opened());
-				unkept = shownKept && chosenKept && lastKept
+						lastKept ? sent.opened() : kept.opened(),
+						filesKept ? sent.files() : kept.files());
+				unkept = shownKept && chosenKept && lastKept && filesKept
 						? null
 						: "the session cannot be written";
 				// What changed while this was on its way is sent now, not
 				// by whichever call comes next, if one does.
-				if (!new Selection(shown, chosen, opened).equals(sent)) {
+				if (!new Selection(shown, chosen, opened,
+						openedFiles.version()).equals(sent)) {
 					keepSelection(false);
 				}
 				changed();
@@ -1532,7 +1577,8 @@ public final class OpenProject {
 							failed.reason()));
 				} else {
 					deleted(move, held, stored[0] == null ? null
-							: new Undo(path, stored[0], shows, ran), done);
+							: new Undo(path, stored[0], shows, ran,
+									openedFiles.kept(path)), done);
 				}
 			});
 		});
@@ -1550,6 +1596,8 @@ public final class OpenProject {
 				done.done(new Refused(refused.refusal(), refused.reason()));
 				return;
 			}
+			openedFiles.putBack(undo.path(), undo.opened());
+			keepSelection(false);
 			++generation;
 			event(new Restored(undo.path()));
 			updateRunning(() -> {
@@ -1589,13 +1637,16 @@ public final class OpenProject {
 		}
 		// The session forgets them; a document that stayed is shown.
 		if (shown != null && move.touches(shown)) {
-			kept = new Selection(null, kept.chosen(), kept.opened());
+			kept = new Selection(null, kept.chosen(), kept.opened(),
+					kept.files());
 			shown = loaded(shown) != null ? shown : null;
 		}
 		if (chosen != null && move.touches(chosen)) {
-			kept = new Selection(kept.shown(), null, kept.opened());
+			kept = new Selection(kept.shown(), null, kept.opened(),
+					kept.files());
 			chosen = null;
 		}
+		openedFiles.follow(move);
 		++generation;
 		worker.execute(() -> follow(sessions, id, move));
 		Deleted deleted = new Deleted(move.from(), undo);
@@ -1704,7 +1755,7 @@ public final class OpenProject {
 		if (chosen != null) {
 			if (chosen.equals(kept.chosen())) {
 				kept = new Selection(kept.shown(), move.moved(chosen),
-						kept.opened());
+						kept.opened(), kept.files());
 			}
 			chosen = move.moved(chosen);
 		}
@@ -1732,6 +1783,7 @@ public final class OpenProject {
 		// What was built is of the old paths.
 		++generation;
 		// Behind what was written to them meanwhile.
+		openedFiles.follow(move);
 		texts.follow(move);
 		worker.execute(() -> follow(sessions, id, move));
 		Renamed renamed = new Renamed(move.from(), move.to());
@@ -2854,7 +2906,6 @@ public final class OpenProject {
 	private void drop(FileRecord record) {
 		keepHistory(record);
 		recent.remove(record.path);
-		record.state = null;
 		record.runs = Runs.UNKNOWN;
 		record.runsRevision = record.runsAsked = -1;
 		left.put(record.path, new Closed(record.document().isModified()

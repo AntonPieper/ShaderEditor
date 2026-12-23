@@ -90,14 +90,16 @@ public class MainActivity extends AppCompatActivity {
 				}
 			};
 	private DataSource dataSource;
-	// SoftKeyboard.isWanted(), as the state saves it.
+	// Or on its way back, as the state saves it.
 	private boolean keyboardOpen;
 
 	@Override
 	protected void onCreate(@Nullable Bundle state) {
 		super.onCreate(state);
 		keyboardOpen = state != null && state.getBoolean(KEYBOARD_OPEN);
-		SoftKeyboard.follow(getWindow(), keyboardOpen);
+		SoftKeyboard.setReturning(getWindow(), keyboardOpen);
+		getWindow().getDecorView().getViewTreeObserver()
+				.addOnGlobalLayoutListener(this::keyboardSeen);
 		setContentView(R.layout.activity_main);
 		SystemBarMetrics.initMainLayout(this, null, null);
 
@@ -197,6 +199,7 @@ public class MainActivity extends AppCompatActivity {
 		editorFragment.setCodeCompletionListener(extraKeysManager::setCompletions);
 		editorFragment.setOnSignatureListener(extraKeysManager::setSignature);
 		editorFragment.setOnNameListener(extraKeysManager::showName);
+		extraKeysManager.setCodeShown(editorFragment::isCodeShown);
 		// The tuning bar and Find never stand together: tuning closes Find.
 		editorFragment.setOnTunableListener(
 				new EditorFragment.OnTunableListener() {
@@ -265,8 +268,16 @@ public class MainActivity extends AppCompatActivity {
 			uiManager.fullScreen().end();
 			return true;
 		}
-		// The panel of controls closes as Done closes it.
-		return escape && screen.closeAdjust() ||
+		// Before the code, which types a tab.
+		boolean before = event.getKeyCode() == KeyEvent.KEYCODE_TAB &&
+				event.isCtrlPressed() &&
+				event.getAction() == KeyEvent.ACTION_DOWN &&
+				!uiManager.fullScreen().isActive();
+		// A key held down goes there once. The panel of controls closes as
+		// Done closes it.
+		return before && (event.getRepeatCount() > 0 ||
+				screen.toFileBefore()) ||
+				escape && screen.closeAdjust() ||
 				escape && !screen.isTuning() && closeTopmost() ||
 				super.dispatchKeyEvent(event);
 	}
@@ -327,13 +338,23 @@ public class MainActivity extends AppCompatActivity {
 	@Override
 	public void onUserInteraction() {
 		Message.letGo();
+		SoftKeyboard.setReturning(getWindow(), false);
+	}
+
+	// Without the focus it may still be the one of the window before.
+	private void keyboardSeen() {
+		if (hasWindowFocus() &&
+				SoftKeyboard.isOpen(getWindow().getDecorView())) {
+			SoftKeyboard.setReturning(getWindow(), false);
+		}
 	}
 
 	@Override
 	protected void onPause() {
 		// Read now: the keyboard may be gone by the time the state is
 		// saved, once another app is in front.
-		keyboardOpen = SoftKeyboard.isWanted(getWindow());
+		keyboardOpen = SoftKeyboard.isOpenOrReturning(
+				getWindow().getDecorView());
 		// A dialog over the app pauses it too: tuning goes on, and the
 		// screen saves once it stops.
 		if (ShaderEditorApp.preferences.autoSave() && !screen.isTuning()) {
@@ -371,6 +392,7 @@ public class MainActivity extends AppCompatActivity {
 	public void onWindowFocusChanged(boolean hasFocus) {
 		super.onWindowFocusChanged(hasFocus);
 		if (hasFocus) {
+			keyboardSeen();
 			uiManager.fullScreen().onWindowFocus();
 		}
 	}
