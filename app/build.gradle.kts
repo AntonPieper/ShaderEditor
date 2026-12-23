@@ -105,4 +105,6 @@ dependencies {
 
 	testImplementation(libs.junit)
 	testImplementation(libs.robolectric)
+	// The jar of Android 6 lacks the classes of javax.microedition.
+	testImplementation(libs.opengl.api)
 }

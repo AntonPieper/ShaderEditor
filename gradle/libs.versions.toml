@@ -7,6 +7,7 @@ junit = "4.13.2"
 leakcanary = "2.14"
 preference = "1.2.1"
 robolectric = "4.16.1"
+openglApi = "gl1.1-android-2.1_r1"
 # The Android jars Robolectric 4.16.1 asks for, one per SDK the tests use.
 robolectricSdk23 = "6.0.1_r3-robolectric-r1-i7"
 robolectricSdk35 = "15-robolectric-13954326-i7"
@@ -21,6 +22,7 @@ androidx-concurrent-futures = { module = "androidx.concurrent:concurrent-futures
 androidx-preference = { module = "androidx.preference:preference", version.ref = "preference" }
 junit = { module = "junit:junit", version.ref = "junit" }
 leakcanary-android = { module = "com.squareup.leakcanary:leakcanary-android", version.ref = "leakcanary" }
+opengl-api = { module = "org.khronos:opengl-api", version.ref = "openglApi" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 robolectric-sdk23 = { module = "org.robolectric:android-all-instrumented", version.ref = "robolectricSdk23" }
 robolectric-sdk35 = { module = "org.robolectric:android-all-instrumented", version.ref = "robolectricSdk35" }

@@ -134,7 +134,8 @@ public class ExamplesCopyTest {
 				BuiltinNames.ALL).files().keySet()) {
 			paths.add(path(path));
 		}
-		Map<ProjectPath, ProjectPath> places = library.places(shader, paths, null);
+		Map<ProjectPath, ProjectPath> places = library.places(shader, paths, null,
+				OwnNumbers.NONE);
 		assertNotNull(places);
 		Library.Copy copy = library.copy(places);
 		for (ProjectPath path : paths) {

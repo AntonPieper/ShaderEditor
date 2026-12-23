@@ -1407,7 +1407,7 @@ public final class PassesSheet {
 				picture.getLayoutParams().height = size;
 			}
 			((FittingLinearLayout) view.findViewById(R.id.pass_column))
-					.setFit(PassesSheet::fitSize);
+					.setFits(PassesSheet::fitSize);
 			ViewCompat.setAccessibilityDelegate(
 					view.findViewById(R.id.pass_size),
 					new AccessibilityDelegateCompat() {

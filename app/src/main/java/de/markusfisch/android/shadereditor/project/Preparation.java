@@ -71,6 +71,25 @@ public record Preparation(
 		return same;
 	}
 
+	/** What this read, with contents for its files, for a build of them. */
+	public ProjectFiles reading(
+			Map<ProjectPath, ProjectFiles.Content> contents) {
+		return new ProjectFiles() {
+			@Override
+			public Read read(ProjectPath path) {
+				return contents.get(path);
+			}
+
+			// Also the file that marks the project and is not read.
+			@Override
+			public boolean exists(ProjectPath path) {
+				return contents.containsKey(path) || uses.contains(
+						new SourceAssembly.Dependency(path,
+								SourceAssembly.Dependency.MARKS));
+			}
+		};
+	}
+
 	/** Whether it has no plan for lack of memory. */
 	public boolean isNoMemory() {
 		return plan == null && diagnostics.size() == 1 &&
@@ -371,7 +390,14 @@ public record Preparation(
 		return hasErrors(diagnostics)
 				? null
 				: new RenderPlan(programs, passes, index.get(graph.entry),
-						reset, graph.controls, sound);
+						reset, graph.controls, orientation(graph.entry),
+						sound);
+	}
+
+	// Only the running file's line says it.
+	private static HostDirective.Orientation orientation(PassGraph.Node entry) {
+		var target = entry.source.target();
+		return target != null ? target.orientation() : null;
 	}
 
 	private static RenderPlan.Sound sound(PassGraph graph,

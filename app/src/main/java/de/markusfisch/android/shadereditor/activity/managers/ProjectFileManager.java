@@ -41,6 +41,7 @@ import de.markusfisch.android.shadereditor.opengl.Tuning;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.BuiltLines;
 import de.markusfisch.android.shadereditor.project.BuiltTrees;
+import de.markusfisch.android.shadereditor.project.ChosenValues;
 import de.markusfisch.android.shadereditor.project.Control;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.Library;
@@ -609,17 +610,10 @@ public final class ProjectFileManager {
 			return;
 		}
 		holds.projects().chosen(project, entry,
-				preparation.plan().controls(), values -> {
-			float speed = 1f;
-			for (Map.Entry<Control.Key, double[]> value : values.entrySet()) {
-				if (value.getKey().constant().equals(Control.TIME)) {
-					speed = (float) value.getValue()[0];
-				}
-			}
-			return new Chosen(entry, preparation, ControlValues.prepare(
-					preparation, entry, values, UniformTable.builtins()),
-					speed, values);
-		}, done);
+				preparation.plan().controls(), values -> new Chosen(entry,
+				preparation, ControlValues.prepare(preparation, entry, values,
+				UniformTable.builtins()), ChosenValues.speed(values), values),
+				done);
 	}
 
 	private void run(@NonNull OpenProject.Build prepared,

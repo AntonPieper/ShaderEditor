@@ -5,9 +5,13 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+
 // What the engine tells of its frame rate follows Playback's table: a
-// measured mean while playing, Q while paused, and nothing that drifts
-// while paused or counts the stopped time after Play.
+// frames by the time they took while playing, Q while paused, and nothing
+// that drifts while paused or counts the stopped time after Play.
 public class FrameRateReportTest {
 	private static final long MILLI = 1000000L;
 	private static final int NOTHING = FrameRateReport.NOTHING;
@@ -24,6 +28,85 @@ public class FrameRateReportTest {
 			}
 		}
 		assertEquals(60, told);
+	}
+
+	@Test
+	public void anEvenRateIsToldAsItIs() {
+		for (int rate : new int[]{60, 120}) {
+			var report = new FrameRateReport();
+			report.setRefreshRate(120f);
+			report.start();
+			var told = play(report, 0, 5000 * MILLI, 1_000_000_000L / rate);
+			assertEquals(List.of(rate), told);
+		}
+	}
+
+	// Each frame up to 3 ms early or late: the mean of 1/dt read 62.
+	@Test
+	public void unevenFramesAreNotReadTooHigh() {
+		var report = new FrameRateReport();
+		report.setRefreshRate(120f);
+		report.start();
+		var jitter = new Random(1);
+		for (int i = 0; i < 3600; ++i) {
+			int told = report.frame(i * 1_000_000_000L / 60 +
+					jitter.nextInt((int) (6 * MILLI)) - 3 * MILLI);
+			if (told != NOTHING) {
+				assertTrue("told " + told, told >= 59 && told <= 61);
+			}
+		}
+	}
+
+	@Test
+	public void droppedFramesAreNotCounted() {
+		var report = new FrameRateReport();
+		report.start();
+		for (int i = 0; i < 600; ++i) {
+			if (i % 5 == 4) {
+				continue;
+			}
+			int told = report.frame(i * 1_000_000_000L / 60);
+			if (told != NOTHING && i > 60) {
+				assertTrue("told " + told, told >= 47 && told <= 49);
+			}
+		}
+	}
+
+	@Test
+	public void aSlowerPictureSaysSoASecondLater() {
+		var report = new FrameRateReport();
+		report.start();
+		play(report, 0, 60_000 * MILLI, 16_667_000L);
+		long t = 60_000 * MILLI;
+		while (report.frame(t) != 20) {
+			t += 50 * MILLI;
+			assertTrue(t <= 61_300 * MILLI);
+		}
+	}
+
+	// One stall of a second is in the number while it is in the last
+	// second, and gone after it.
+	@Test
+	public void aStallShowsAndPasses() {
+		var report = new FrameRateReport();
+		report.start();
+		play(report, 0, 5000 * MILLI, 16_667_000L);
+		var told = play(report, 6000 * MILLI, 7300 * MILLI, 16_667_000L);
+		assertTrue("told " + told, told.get(0) < 20);
+		assertEquals(Integer.valueOf(60), told.get(told.size() - 1));
+	}
+
+	// The first frames after a start are queued without waiting for the
+	// screen.
+	@Test
+	public void nothingReadsAboveTheScreensRate() {
+		var report = new FrameRateReport();
+		report.start();
+		report.frame(0);
+		report.frame(MILLI);
+		report.frame(2 * MILLI);
+		assertEquals(List.of(60),
+				play(report, 18 * MILLI, 2000 * MILLI, 16_667_000L));
 	}
 
 	// Paused, it tells Q once and nothing else: Steps and redraws do not
@@ -74,32 +157,21 @@ public class FrameRateReportTest {
 			t += 16_667_000L;
 			told = report.frame(t);
 			if (told == NOTHING) {
-				assertTrue(t <= 200 * MILLI);
+				assertTrue(t <= 290 * MILLI);
 			}
 		}
-		assertTrue(t > 200 * MILLI);
-		assertTrue("told " + told, told > 50);
+		assertTrue(t > 290 * MILLI);
+		assertEquals(60, told);
 	}
 
-	// A limit of 15 set after 25 s at 60: measured on, the mean of all
-	// frames creeps down for seconds; measured again from the change, the
-	// first rate is the new one, after its window.
+	// A limit of 15 set after 25 s at 60: measured again from the change,
+	// the first rate is the new one, after its window.
 	@Test
 	public void aNewLimitIsMeasuredAgain() {
-		long limited = 1000000000L / 14;
-		var creeping = playedFor25sAt60();
-		long t = 25_000 * MILLI;
-		int told = NOTHING;
-		for (long end = t + 2000 * MILLI; t < end; t += limited) {
-			int fps = creeping.frame(t);
-			if (fps != NOTHING) {
-				told = fps;
-			}
-		}
-		assertTrue("told " + told, told > 40);
-		var again = playedFor25sAt60();
-		again.start();
-		assertEquals(14, firstTold(again, 25_000 * MILLI, limited));
+		var report = playedAt60();
+		report.start();
+		assertEquals(14,
+				firstTold(report, 1000 * MILLI, 1_000_000_000L / 14));
 	}
 
 	// The host cleared its label for the new shader: the same rate is
@@ -142,13 +214,17 @@ public class FrameRateReportTest {
 		return NOTHING;
 	}
 
-	private static FrameRateReport playedFor25sAt60() {
-		var report = new FrameRateReport();
-		report.start();
-		for (long t = 0; t < 25_000 * MILLI; t += 16_667_000L) {
-			report.frame(t);
+	// What it tells of frames every interval from start to end.
+	private static List<Integer> play(FrameRateReport report, long start,
+			long end, long interval) {
+		var told = new ArrayList<Integer>();
+		for (long t = start; t < end; t += interval) {
+			int fps = report.frame(t);
+			if (fps != NOTHING) {
+				told.add(fps);
+			}
 		}
-		return report;
+		return told;
 	}
 
 	private static FrameRateReport playedAt60() {

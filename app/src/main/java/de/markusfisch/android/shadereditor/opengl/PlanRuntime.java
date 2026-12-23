@@ -228,6 +228,12 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 	}
 
+	/** How the running file wants the screen held, null for any way. */
+	@Nullable
+	HostDirective.Orientation orientation() {
+		return plan.orientation();
+	}
+
 	// Of a target as its filter= says.
 	@NonNull
 	private static Sampling sampling(@NonNull Filter filter) {

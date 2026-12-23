@@ -1,13 +1,32 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import android.content.pm.ActivityInfo;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-/** What Full screen's one line says, decided without Android. */
-final class FullScreenRules {
+import de.markusfisch.android.shadereditor.project.HostDirective;
+
+/** What Full screen says and asks of Android, decided without a screen. */
+public final class FullScreenRules {
 	private static final String SEPARATOR = " \u00b7 ";
 
 	private FullScreenRules() {
+	}
+
+	/**
+	 * What to request where the picture is alone, for what its shader says.
+	 * Portrait is the one upright way, so that the sensors' axes fit the
+	 * picture; landscape is either side, as the user's settings allow.
+	 */
+	public static int requested(
+			@Nullable HostDirective.Orientation orientation) {
+		if (orientation == null) {
+			return ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
+		}
+		return orientation == HostDirective.Orientation.PORTRAIT
+				? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+				: ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE;
 	}
 
 	/**
