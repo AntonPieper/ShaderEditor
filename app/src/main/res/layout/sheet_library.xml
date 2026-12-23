@@ -135,16 +135,16 @@
 			android:layout_marginTop="@dimen/se_margin_screen"
 			android:textAppearance="?attr/textAppearanceBodyMedium" />
 
-		<LinearLayout
+		<de.markusfisch.android.shadereditor.widget.ButtonRow
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
 			android:layout_marginHorizontal="@dimen/se_margin_sheet"
 			android:layout_marginTop="@dimen/se_margin_screen"
-			android:gravity="end"
-			android:orientation="horizontal">
+			android:gravity="end">
 
 			<Button
 				android:id="@+id/library_cancel"
+				android:minWidth="64dp"
 				style="@style/Widget.Material3.Button.TextButton"
 				android:layout_width="wrap_content"
 				android:layout_height="wrap_content"
@@ -157,6 +157,6 @@
 				android:layout_height="wrap_content"
 				android:layout_marginStart="8dp"
 				android:text="@string/add_uniform" />
-		</LinearLayout>
+		</de.markusfisch.android.shadereditor.widget.ButtonRow>
 	</LinearLayout>
 </androidx.core.widget.NestedScrollView>
