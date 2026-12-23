@@ -775,6 +775,18 @@ public final class LibraryScreen implements ShaderScreen {
 	}
 
 	@Override
+	public boolean toFileBefore() {
+		ProjectFile file = files.file();
+		ProjectPath before = file != null && file == open
+				? file.getProject().before(file.getPath())
+				: null;
+		if (before != null) {
+			files.switchTo(before);
+		}
+		return before != null;
+	}
+
+	@Override
 	public void onResume() {
 		shaderListManager.loadShadersAsync();
 		shaderManager.setResumed(true);
@@ -2065,6 +2077,10 @@ public final class LibraryScreen implements ShaderScreen {
 	}
 
 	private void showOpenTitle() {
+		ProjectFile edited = open instanceof ProjectFile shown ? shown : null;
+		extraKeysManager.showFiles(
+				edited != null ? edited.getProject() : null,
+				edited != null ? edited.getPath() : null, files::switchTo);
 		if (!open.hasText()) {
 			uiManager.setToolbarTitle(open.getTitle(),
 					open instanceof NothingOpen none &&

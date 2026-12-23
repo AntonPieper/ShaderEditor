@@ -6109,8 +6109,42 @@ public class OpenProjectTest {
 				shown(project, moved.toString()).selection());
 	}
 
+	@Test
+	public void theRowOfWhatRunsFollowsItsFiles() throws IOException {
+		OpenProject project = open();
+		write("main.glsl", "void main() {}\n");
+		write("lib/a.glsl", "float a;\n");
+		write("lib/b.glsl", "float b;\n");
+		shown(project, "main.glsl");
+		assertEquals(List.of(), project.row());
+		project.runThisFile(path("main.glsl"));
+		settle();
+		assertTrue(project.look(path("main.glsl")));
+		assertTrue(project.look(path("lib/a.glsl")));
+		assertTrue(project.look(path("lib/b.glsl")));
+		assertFalse(project.look(path("lib/b.glsl")));
+
+		assertTrue(this.<OpenProject.Moved>await(done -> project.rename(
+				path("lib"), path("include"), done)) instanceof
+				OpenProject.Renamed);
+		assertEquals(List.of(path("main.glsl"), path("include/a.glsl"),
+				path("include/b.glsl")), project.row());
+		assertEquals(path("include/a.glsl"),
+				project.before(path("include/b.glsl")));
+
+		// Deleted while it is the one shown.
+		shown(project, "include/b.glsl");
+		assertTrue(this.<OpenProject.Moved>await(done -> project.delete(
+				path("include/b.glsl"), Map.of(), done)) instanceof
+				OpenProject.Deleted);
+		project.keepPlace(path("include/b.glsl"), new int[]{0, 1});
+		assertNull(project.scroll(path("include/b.glsl")));
+		assertEquals(List.of(path("main.glsl"), path("include/a.glsl")),
+				project.row());
+	}
+
 	// As ProjectFileManager.open: load, keep the place of the file left,
-	// then show.
+	// then show and look.
 	private void goTo(OpenProject project, String from, int[] scroll,
 			String to) {
 		project.load(path(to), ProjectStore.UNKNOWN, problem -> {
@@ -6119,6 +6153,7 @@ public class OpenProjectTest {
 				project.keepPlace(path(from), scroll);
 			}
 			project.show(path(to));
+			project.look(path(to));
 		});
 		settle();
 	}
@@ -6185,6 +6220,205 @@ public class OpenProjectTest {
 		restored(project, deleted(project, path("a.glsl")));
 		assertArrayEquals(new int[]{0, 40},
 				project.scroll(path("a.glsl")));
+	}
+
+	@Test
+	public void undoOfADeleteBringsCaretAndRowBack()
+			throws IOException {
+		OpenProject project = open();
+		write("main.glsl", "void main() {}\n");
+		write("a.glsl", "float a;\nfloat b;\n");
+		write("b.glsl", "float b;\n");
+		project.runThisFile(path("main.glsl"));
+		goTo(project, null, null, "main.glsl");
+		goTo(project, "main.glsl", new int[]{0, 0}, "a.glsl");
+		project.document(path("a.glsl")).select(4, 4);
+		goTo(project, "a.glsl", new int[]{0, 40}, "b.glsl");
+		OpenProject.Undo undo = deleted(project, path("a.glsl"));
+		restored(project, undo);
+		assertEquals("caret", new Document.Selection(4, 4),
+				document(project, "a.glsl").selection());
+		assertEquals("row", List.of(path("main.glsl"), path("a.glsl"),
+				path("b.glsl")), project.row());
+	}
+
+	@Test
+	public void whereNothingRunsThereIsAFileBefore()
+			throws IOException {
+		OpenProject project = open();
+		write("a.glsl", "float a;\n");
+		write("b.glsl", "float b;\n");
+		goTo(project, null, null, "a.glsl");
+		goTo(project, "a.glsl", new int[]{0, 0}, "b.glsl");
+		assertNull(project.running());
+		assertEquals(path("a.glsl"), project.before(path("b.glsl")));
+	}
+
+	@Test
+	public void anotherShaderAndBackHasItsRow() throws IOException {
+		OpenProject project = open();
+		for (String name : List.of("m.glsl", "n.glsl", "a.glsl", "b.glsl")) {
+			write(name, "void main() {}\n");
+		}
+		project.runThisFile(path("m.glsl"));
+		goTo(project, null, null, "m.glsl");
+		goTo(project, "m.glsl", new int[]{0, 1}, "a.glsl");
+		project.runThisFile(path("n.glsl"));
+		goTo(project, "a.glsl", new int[]{0, 2}, "n.glsl");
+		goTo(project, "n.glsl", new int[]{0, 3}, "b.glsl");
+		assertEquals(List.of(path("n.glsl"), path("b.glsl")), project.row());
+		project.runThisFile(path("m.glsl"));
+		goTo(project, "b.glsl", new int[]{0, 4}, "m.glsl");
+		assertEquals(List.of(path("m.glsl"), path("a.glsl")), project.row());
+		assertArrayEquals(new int[]{0, 1}, project.scroll(path("m.glsl")));
+	}
+
+	// As ProjectFileManager.switchTo for a file in memory, up to where the
+	// text is read again behind it.
+	private void tap(OpenProject project, String from, String to) {
+		project.keepPlace(path(from), new int[]{0, 7});
+		assertNotNull(project.show(path(to)));
+		project.look(path(to));
+		project.load(path(to), ProjectStore.UNKNOWN, problem -> {
+		});
+	}
+
+	private OpenProject two(ProjectStore store) throws IOException {
+		write("main.glsl", "void main() {}\n");
+		write("a.glsl", "float a;\nfloat b;\n");
+		OpenProject project = open(store);
+		project.runThisFile(path("main.glsl"));
+		goTo(project, null, null, "main.glsl");
+		goTo(project, "main.glsl", new int[]{0, 0}, "a.glsl");
+		project.document(path("a.glsl")).select(12, 12);
+		goTo(project, "a.glsl", new int[]{0, 5}, "main.glsl");
+		return project;
+	}
+
+	@Test
+	public void textTypedDuringTheCheckStays() throws IOException {
+		OpenProject project = two(new DirectoryProjectFiles(root));
+		write("a.glsl", "float elsewhere;\n");
+		tap(project, "main.glsl", "a.glsl");
+		project.document(path("a.glsl")).replace(0, 0, Text.of("mine "));
+		settle();
+		assertEquals("mine float a;\nfloat b;\n",
+				project.document(path("a.glsl")).text().toString());
+		assertEquals(Set.of(path("a.glsl")), project.conflicts().keySet());
+	}
+
+	@Test
+	public void aTextChangedOutsideIsShownWithItsCaret()
+			throws IOException {
+		OpenProject project = two(new DirectoryProjectFiles(root));
+		write("a.glsl", "float x;\nfloat yy;\nfloat z;\n");
+		tap(project, "main.glsl", "a.glsl");
+		Document a = project.document(path("a.glsl"));
+		settle();
+		assertSame(a, project.document(path("a.glsl")));
+		assertEquals("float x;\nfloat yy;\nfloat z;\n", a.text().toString());
+		assertEquals(new Document.Selection(12, 12), a.selection());
+		assertTrue(project.conflicts().isEmpty());
+	}
+
+	@Test
+	public void aFileGoneStaysShownAndSaysSo() throws IOException {
+		OpenProject project = two(new DirectoryProjectFiles(root));
+		assertTrue(new File(root, "a.glsl").delete());
+		tap(project, "main.glsl", "a.glsl");
+		settle();
+		assertNotNull(project.document(path("a.glsl")));
+		assertEquals(FileTexts.Found.MISSING, project.found(path("a.glsl")));
+	}
+
+	@Test
+	public void anUnreadableFileStaysShownAndSaysSo()
+			throws IOException {
+		OpenProject project = two(new DirectoryProjectFiles(root));
+		Files.write(new File(root, "a.glsl").toPath(),
+				new byte[]{(byte) 0xff, (byte) 0xfe, 0});
+		tap(project, "main.glsl", "a.glsl");
+		settle();
+		assertEquals("float a;\nfloat b;\n",
+				project.document(path("a.glsl")).text().toString());
+		assertNotEquals(FileTexts.Found.SAME, project.found(path("a.glsl")));
+	}
+
+	@Test
+	public void twoQuickTapsShowTheSecond() throws IOException {
+		OpenProject project = two(new DirectoryProjectFiles(root));
+		assertTrue(new File(root, "a.glsl").delete());
+		tap(project, "main.glsl", "a.glsl");
+		tap(project, "a.glsl", "main.glsl");
+		settle();
+		assertEquals(path("main.glsl"), project.shown());
+		assertNotNull(project.document(path("main.glsl")));
+		assertNull(project.document(path("a.glsl")));
+	}
+
+	@Test
+	public void theShaderThatCannotBeOpenedKeepsItsRow()
+			throws IOException {
+		OpenProject project = two(new DirectoryProjectFiles(root));
+		write("b.glsl", "float b;\n");
+		goTo(project, "main.glsl", new int[]{0, 0}, "b.glsl");
+		// A tap on main.glsl, which cannot be read this time.
+		project.forget(path("main.glsl"));
+		project.look(path("b.glsl"));
+		assertEquals(List.of(path("main.glsl"), path("a.glsl"),
+				path("b.glsl")), project.row());
+	}
+
+	@Test
+	public void undoOfADeleteKeepsTheFileBefore() throws IOException {
+		OpenProject project = two(new DirectoryProjectFiles(root));
+		write("b.glsl", "float b;\n");
+		write("c.glsl", "float c;\n");
+		goTo(project, "main.glsl", new int[]{0, 0}, "b.glsl");
+		goTo(project, "b.glsl", new int[]{0, 0}, "c.glsl");
+		assertEquals(path("b.glsl"), project.before(path("c.glsl")));
+		restored(project, deleted(project, path("a.glsl")));
+		project.look(path("c.glsl"));
+		assertEquals(path("b.glsl"), project.before(path("c.glsl")));
+	}
+
+	@Test
+	public void undoOfADeleteTwice() throws IOException {
+		OpenProject project = two(new DirectoryProjectFiles(root));
+		write("b.glsl", "float b;\n");
+		goTo(project, "main.glsl", new int[]{0, 0}, "b.glsl");
+		List<ProjectPath> row = project.row();
+		for (int i = 0; i < 2; ++i) {
+			OpenProject.Undo undo = deleted(project, path("a.glsl"));
+			assertEquals(List.of(path("main.glsl"), path("b.glsl")),
+					project.row());
+			restored(project, undo);
+			assertEquals(row, project.row());
+			assertArrayEquals(new int[]{0, 5},
+					project.scroll(path("a.glsl")));
+			// The same one again is refused and changes nothing.
+			assertTrue(restored(project, undo) instanceof OpenProject.Refused);
+			assertEquals(row, project.row());
+		}
+		assertEquals(new Document.Selection(12, 12),
+				document(project, "a.glsl").selection());
+		// The shader itself, with its row.
+		restored(project, deleted(project, path("main.glsl")));
+		assertEquals(path("main.glsl"), project.running());
+		assertEquals(row, project.row());
+	}
+
+	@Test
+	public void aFolderDeletedHasNoUndoAndLeavesTheRow()
+			throws IOException {
+		OpenProject project = two(new DirectoryProjectFiles(root));
+		write("lib/x.glsl", "float x;\n");
+		goTo(project, "main.glsl", new int[]{0, 0}, "lib/x.glsl");
+		goTo(project, "lib/x.glsl", new int[]{0, 3}, "main.glsl");
+		assertNull(deleted(project, path("lib")));
+		assertEquals(List.of(path("main.glsl"), path("a.glsl")),
+				project.row());
+		assertNull(project.scroll(path("lib/x.glsl")));
 	}
 
 	private Document document(OpenProject project, String path) {

@@ -204,7 +204,7 @@ public final class OpenProject {
 	 * before, where the deletion may have changed that, else null.
 	 */
 	public record Undo(ProjectPath path, FileTexts.Stored stored,
-			boolean shown, ProjectPath ran, int[] scroll) {
+			boolean shown, ProjectPath ran, OpenedFiles.Kept opened) {
 	}
 
 	// The file is back as it was stored before it was deleted.
@@ -819,6 +819,29 @@ public final class OpenProject {
 		if (document(path) != null && scroll != null) {
 			openedFiles.keep(path, scroll);
 		}
+	}
+
+	// path is in the editor, and is of the row of what runs; whether that
+	// changed anything.
+	public boolean look(ProjectPath path) {
+		return openedFiles.look(running, path);
+	}
+
+	// The files opened in the shader that runs, it first, then the others
+	// in the order opened; none while nothing runs.
+	public List<ProjectPath> row() {
+		return running != null ? openedFiles.row(running) : List.of();
+	}
+
+	// The file looked at last before path, of the row while something runs, or
+	// null.
+	public ProjectPath before(ProjectPath path) {
+		return openedFiles.before(running, path);
+	}
+
+	// path cannot be opened: it leaves every row.
+	public void forget(ProjectPath path) {
+		openedFiles.forget(path);
 	}
 
 	/**
@@ -1619,7 +1642,7 @@ public final class OpenProject {
 				} else {
 					deleted(move, held, stored[0] == null ? null
 							: new Undo(path, stored[0], shows, ran,
-									openedFiles.scroll(path)), done);
+									openedFiles.kept(path)), done);
 				}
 			});
 		});
@@ -1637,9 +1660,7 @@ public final class OpenProject {
 				done.done(new Refused(refused.refusal(), refused.reason()));
 				return;
 			}
-			if (undo.scroll() != null) {
-				openedFiles.keep(undo.path(), undo.scroll());
-			}
+			openedFiles.putBack(undo.path(), undo.opened());
 			++generation;
 			event(new Restored(undo.path()));
 			updateRunning(() -> {

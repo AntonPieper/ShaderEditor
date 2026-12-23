@@ -958,7 +958,7 @@ public class CodeView extends View {
 		int scrollY = lines.landing(getScrollY(), n, insets.top - textTop,
 				getHeight() - insets.bottom - textTop);
 		scroller.forceFinished(true);
-		scrollInside(getScrollX(), scrollY);
+		scrollInside(fitsFromTheLineStart(n) ? 0 : getScrollX(), scrollY);
 		bringCaretIntoView();
 		// Its start too, which a long line can leave beside the screen.
 		Text text = document.text();
@@ -969,6 +969,27 @@ public class CodeView extends View {
 		if (x < getScrollX() + left) {
 			scrollInside((int) Math.floor(x - left), getScrollY());
 		}
+	}
+
+	// Whether line n shows the caret, and the name or match it is at, with
+	// no sideways scroll. A jump then shows the line from its start: the
+	// scroll the file was left with would cut its first letters.
+	private boolean fitsFromTheLineStart(int n) {
+		Text text = document.text();
+		int lineStart = text.lineStart(n);
+		String line = text.line(n);
+		int head = document.selection().head() - lineStart;
+		int end = Math.min(document.selection().end() - lineStart,
+				line.length());
+		while (end < line.length() &&
+				Character.isJavaIdentifierPart(line.charAt(end))) {
+			++end;
+		}
+		LineLayout layout = layoutOf(n);
+		float right = textLeft(text.lineCount()) + Math.max(layout.xOf(end),
+				layout.xOf(Math.min(head, line.length())) +
+						appearance.charWidth * 4);
+		return right <= getWidth() - insets.right;
 	}
 
 	// In pixels per second.
