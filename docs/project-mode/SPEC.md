@@ -160,7 +160,7 @@ Use a comment-aware lexer. A pragma-looking string inside a comment is not a dir
 
 ```text
 input-directive := #pragma se input [quoted-path | word] [input-option ...]
-word            := microphone
+word            := microphone | sound
 input-option    := frame=current|previous
                  | output=NAME
                  | filter=nearest|linear
@@ -204,7 +204,7 @@ uniform sampler2D previousState;
 uniform sampler2D backbuffer;
 ```
 
-A word without quotes names what the engine makes the texture of; `"microphone"` in quotes is still a file. The only word is `microphone`; any other (`sound` among them, which comes with what plays a shader's own sound) is an error that says the word is unknown and that a file goes in quotes. `#pragma se input microphone` is complete as it stands, and takes `filter=`, `min=`, `mag=` and `wrap=` as for an image. `frame=` and `mipmap=` are errors that say they do not apply, and so is a sampler type other than `sampler2D`, or a uniform of a builtin's name, as for a file. The sampler's name is the author's.
+A word without quotes names what the engine makes the texture of; `"microphone"` in quotes is still a file. The words are `microphone` and `sound`; any other is an error that says the word is unknown and that a file goes in quotes. `#pragma se input microphone` is complete as it stands, and takes `filter=`, `min=`, `mag=` and `wrap=` as for an image. `frame=` and `mipmap=` are errors that say they do not apply, and so is a sampler type other than `sampler2D`, or a uniform of a builtin's name, as for a file. The sampler's name is the author's.
 
 ```glsl
 #pragma se input microphone
@@ -247,7 +247,7 @@ Decode to RGBA8 numeric channel values with straight alpha; do not implicitly li
 | --- | --- | --- | --- |
 | Image | linear | none | clamp |
 | Pass output, backbuffer | nearest | none | clamp |
-| Microphone samples | nearest | not available | clamp |
+| Microphone and sound samples | nearest | not available | clamp |
 | Other engine sampler | existing provider default | not available | existing provider default |
 
 `clamp` means clamp-to-edge. Unsupported combinations (including GLES2 non-power-of-two images with `repeat`, `mirror`, or mipmaps, and external-texture constraints) fail clearly rather than changing sampling silently. The one exception is a pass output read with mipmaps where GLES2 cannot make them (below): it is read with its base filter and a warning, so the picture does not turn black.
@@ -269,6 +269,8 @@ sound-directive := #pragma se sound quoted-path
 The shader that runs may name one other shader that makes its sound, at conditional depth zero and not in an include. The line has no options. A pass that the running shader reads keeps its own line for when it runs itself, unless it is the sound too; only the running shader's is heard, and Add pass writes it into the new pass, which then runs. The sound is no pass of the picture: nothing reads it as an input, it counts towards no limit of passes, and Uses, Rename, Share and the wallpaper's copy treat its file as that of an input.
 
 Each pixel is one sample, from -1 to 1, `.r` left and `.g` right, 256 of them in a target of 256x1 `rgba16f`. The new uniform `int soundSample` is the first sample of the block, so a pixel's own is `soundSample + int(gl_FragCoord.x)`; in a pass of the picture it is the sample heard as the frame is drawn. Nothing is left out of a sound while it is made, because the block before would be missing: one made too slowly goes on from where it is and may stay behind `time`, so a picture that follows the sound reads `soundSample`, not `time`. `backbuffer` is the block before. Where a sound that reads it has none, as after a time in which it was not made, or when an edit adds the `backbuffer`, it begins anew at sample 0; a sound that does not read it goes on from the picture's time. A sound reads pictures as a pass does, and the uniforms. These are errors on their line, each with its fix: a second `se sound`; one in a sound or in a vertex shader; `se target` in the sound's file, `steps=` among it, because a sound is drawn once a block; the microphone and the camera as inputs of a sound, and `micAmplitude` and the camera's uniforms where the linked sound reads them, as GL says, so a `#define` hides none and a declaration in `#if 0` is none; another shader as its input; a file that is no shader.
+
+`#pragma se input sound` in a pass of the picture reads what was heard last: the 2048 samples up to `soundSample`, as the microphone's, but left in `.r` and right in `.g`. It is made while silent too, as long as a pass reads it, and goes by the picture's time then. Where the running file has no `se sound` it is silence, with a warning on the line.
 
 ## 5. Targets
 

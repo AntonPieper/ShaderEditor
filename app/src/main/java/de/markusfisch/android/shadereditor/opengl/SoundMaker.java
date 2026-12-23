@@ -55,6 +55,9 @@ final class SoundMaker {
 	private List<ProjectDiagnostic> diagnostics = List.of();
 	private boolean fresh;
 	private boolean audible;
+	private boolean read;
+	private boolean stands;
+	private boolean sourcesPaused;
 	private boolean ready;
 	private volatile boolean readsTouch;
 	// The thread's own.
@@ -116,6 +119,20 @@ final class SoundMaker {
 	synchronized void setAudible(boolean audible) {
 		this.audible = audible;
 		player.setAudible(audible && ready);
+		player.wake();
+	}
+
+	// Any thread. As the picture's: its sources rest when those do.
+	synchronized void setRests(boolean stands, boolean paused) {
+		this.stands = stands;
+		this.sourcesPaused = paused;
+		player.wake();
+	}
+
+	// Any thread. Whether the picture reads it, heard or not.
+	synchronized void setRead(boolean read) {
+		this.read = read;
+		player.setRead(read && ready);
 		player.wake();
 	}
 
@@ -346,6 +363,9 @@ final class SoundMaker {
 
 	private void startSources() {
 		builtins = new ActiveBuiltins(device, current, sources);
+		synchronized (this) {
+			sources.rest(stands, sourcesPaused);
+		}
 	}
 
 	private void stopSources() {
@@ -353,17 +373,19 @@ final class SoundMaker {
 		builtins = null;
 	}
 
-	// Nothing draws until it is heard: no sensor at all, until the next
-	// block it draws.
+	// Nothing draws until it is heard or read: no sensor at all, until
+	// the next block it draws. Else they rest when the picture's do.
 	private synchronized void rest() {
-		if (!audible) {
+		if (!audible && !read) {
 			stopSources();
 		}
+		sources.rest(stands, sourcesPaused);
 	}
 
 	private synchronized void setReady(boolean ready) {
 		this.ready = ready;
 		player.setAudible(audible && ready);
+		player.setRead(read && ready);
 	}
 
 	@NonNull

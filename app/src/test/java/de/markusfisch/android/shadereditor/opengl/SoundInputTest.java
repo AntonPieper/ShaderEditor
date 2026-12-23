@@ -250,6 +250,28 @@ public class SoundInputTest {
 		assertEquals(0, mic.opened);
 	}
 
+	// Nothing late, nothing is made for it, once a frame.
+	@Test
+	public void nothingLateMakesNoList() {
+		var engine = engine(new Microphone(), new FakeGlDevice(), HALF_FLOATS,
+				shader(""));
+		assertTrue(engine.runtime.takeLate() == engine.runtime.takeLate());
+	}
+
+	// As the microphone: what reads the own sound but is never drawn
+	// starts no sound.
+	@Test
+	public void anUndrawnShaderDoesNotReadTheOwnSound() {
+		var engine = new FakeEngine(new FakeGlDevice(), prepare(
+						"main.frag", lines(
+								"#pragma se target initial=\"seed.frag\"",
+								MAIN),
+						"seed.frag", lines("#pragma se input sound",
+								"uniform highp sampler2D heard;", MAIN)),
+				HALF_FLOATS, List.of(), new Microphone());
+		assertFalse(engine.runtime.readsOwnSound());
+	}
+
 	@Test
 	public void aPassThatReadsItIsDrawnInEveryFrame() {
 		var mic = new Microphone();
@@ -419,5 +441,26 @@ public class SoundInputTest {
 			float ulp = Math.max(Math.abs(exact) / 1024f, (float) Math.pow(2, -24));
 			assertTrue("sample " + k, Math.abs(rounded - exact) <= ulp / 2 * 1.0001f);
 		}
+	}
+
+	@Test
+	public void theOwnSoundIsLeftInRedAndRightInGreenAndOpensNoMicrophone() {
+		var device = new FakeGlDevice();
+		var mic = new Microphone();
+		var engine = engine(mic, device, HALF_FLOATS, lines(
+				"#pragma se input sound",
+				"uniform highp sampler2D heard;", MAIN));
+		assertTrue(engine.runtime.readsOwnSound());
+		engine.runtime.setOwnSound((left, right) -> {
+			left[2047] = .5f;
+			right[2047] = -.25f;
+			return 1;
+		});
+		engine.draw(0);
+		// After the silence the build made.
+		var values = device.halves.get(1).values();
+		assertEquals(.5f, half(values[2047 * 4]), 0f);
+		assertEquals(-.25f, half(values[2047 * 4 + 1]), 0f);
+		assertEquals(0, mic.opened);
 	}
 }

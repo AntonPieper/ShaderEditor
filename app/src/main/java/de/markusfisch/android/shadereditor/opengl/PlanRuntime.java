@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.HostDirective.Filter;
 import de.markusfisch.android.shadereditor.project.HostDirective.Frame;
 import de.markusfisch.android.shadereditor.project.HostDirective.Mipmap;
@@ -55,8 +56,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// Told with the outcome, whatever it is.
 	@NonNull
 	private final List<ProjectDiagnostic> warnings = new ArrayList<>();
-	@Nullable
-	private ProjectDiagnostic late;
+	private final List<ProjectDiagnostic> late = new ArrayList<>();
 	private final Map<PlanBindings.Texture, GlTexture> textures =
 			new HashMap<>();
 	private final TextureHandOver<DecodedImages> decoded =
@@ -69,9 +69,12 @@ final class PlanRuntime implements ShaderSwap.Build {
 	private final PlanPass.Outputs onReset;
 	@Nullable
 	private final CameraSource.Binding camera;
-	// The samples of the microphone, or null when no pass reads them.
+	// The samples each word that a pass reads names.
+	@NonNull
+	private final Map<String, SoundTexture> sounds = new HashMap<>();
+	// What #pragma se input sound reads, the shader's own.
 	@Nullable
-	private final SoundTexture sound;
+	private SoundTexture.Samples own;
 	// By pass; null where the schedule needs none or before they are made.
 	@NonNull
 	private final PassTarget[] targets;
@@ -196,11 +199,19 @@ final class PlanRuntime implements ShaderSwap.Build {
 		presentSampling = sampling(
 				plan.passes().get(plan.output()).target().present());
 		checkInitial(plan, schedule, warnings);
-		boolean listens = false;
-		for (var linked : passes) {
-			listens |= !linked.bindings.sounds.isEmpty();
+		// Only what is drawn hears: an initial shader nobody reads opens
+		// and starts nothing.
+		for (int i = 0; i < passes.size(); ++i) {
+			if (!schedule.draws(i)) {
+				continue;
+			}
+			for (var binding : passes.get(i).bindings.sounds) {
+				var word = binding.input().source().word();
+				if (!sounds.containsKey(word)) {
+					sounds.put(word, new SoundTexture(device, formats));
+				}
+			}
 		}
-		sound = listens ? new SoundTexture(device, formats) : null;
 		checkSteps(plan, passes, backbuffer, warnings);
 		var open = PlanBindings.openCamera(bindings);
 		camera = open != null
@@ -354,6 +365,15 @@ final class PlanRuntime implements ShaderSwap.Build {
 		return quality;
 	}
 
+	// Whether a pass reads the shader's own sound.
+	boolean readsOwnSound() {
+		return sounds.containsKey(HostDirective.SOUND);
+	}
+
+	void setOwnSound(@NonNull SoundTexture.Samples own) {
+		this.own = own;
+	}
+
 	@NonNull
 	Set<Change> changes() {
 		return changes;
@@ -479,10 +499,12 @@ final class PlanRuntime implements ShaderSwap.Build {
 			errors.add(ProjectDiagnostic.error("Cannot make the texture of " +
 					camera.sampler() + ": GL gave it no name"));
 		}
-		if (sound != null && errors.isEmpty()) {
-			var problem = sound.make(maxSize);
+		for (var sound : sounds.entrySet()) {
+			var problem = errors.isEmpty()
+					? sound.getValue().make(maxSize)
+					: null;
 			if (problem != null) {
-				errors.add(soundError(problem));
+				errors.add(soundError(sound.getKey(), problem));
 			}
 		}
 		for (int i = 0; glesVersion >= 3 && errors.isEmpty() &&
@@ -780,14 +802,10 @@ final class PlanRuntime implements ShaderSwap.Build {
 		if (redraws) {
 			swapFrame();
 		}
-		if (sound != null) {
-			// Once for the frame, whatever passes read it, an initial
-			// shader too.
-			var problem = sound.update(builtins.microphone());
-			if (problem != null) {
-				late = soundError(problem);
-			}
-		}
+		// Once for the frame, whatever passes read them, an initial shader
+		// too.
+		update(HostDirective.MICROPHONE, builtins.microphone());
+		update(HostDirective.SOUND, own);
 		if (reset) {
 			reset = false;
 			stillDrawn = false;
@@ -822,6 +840,17 @@ final class PlanRuntime implements ShaderSwap.Build {
 				// its previous one the picture before that.
 				targets[pass].swap();
 				holds = true;
+			}
+		}
+	}
+
+	private void update(@NonNull String word,
+			@Nullable SoundTexture.Samples samples) {
+		var sound = sounds.get(word);
+		if (sound != null) {
+			var problem = sound.update(samples);
+			if (problem != null) {
+				late.add(soundError(word, problem));
 			}
 		}
 	}
@@ -982,7 +1011,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		if (camera != null) {
 			device.deleteTexture(camera.texture());
 		}
-		if (sound != null) {
+		for (var sound : sounds.values()) {
 			device.deleteTexture(sound.texture);
 		}
 		releaseTargets();
@@ -1001,7 +1030,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		if (camera != null) {
 			camera.texture().invalidate();
 		}
-		if (sound != null) {
+		for (var sound : sounds.values()) {
 			sound.texture.invalidate();
 		}
 		for (int i = 0; i < targets.length; ++i) {
@@ -1100,7 +1129,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			clocks[pass].write(passFrame, run);
 		}
 		builtins.write(pass, passFrame);
-		linked.bind(textures, camera, sound != null ? sound.texture : null,
+		linked.bind(textures, camera, sounds,
 				initializing
 						? onReset
 						: run > 0 ? inRun : inFrame);
@@ -1140,24 +1169,32 @@ final class PlanRuntime implements ShaderSwap.Build {
 		return false;
 	}
 
-	// GL thread. A problem that came up while it drew, once, or null.
-	@Nullable
-	ProjectDiagnostic takeLate() {
-		var taken = late;
-		late = null;
+	// GL thread. The problems that came up while it drew, each once.
+	@NonNull
+	List<ProjectDiagnostic> takeLate() {
+		if (late.isEmpty()) {
+			// Once a frame: nothing is made for nothing.
+			return List.of();
+		}
+		var taken = new ArrayList<>(late);
+		late.clear();
 		return taken;
 	}
 
-	// A problem with the samples, at the first input that reads them in a
-	// pass that is drawn.
+	// A problem with the samples of word, at the first input that reads
+	// them in a pass that is drawn.
 	@NonNull
-	private ProjectDiagnostic soundError(@NonNull String problem) {
+	private ProjectDiagnostic soundError(@NonNull String word,
+			@NonNull String problem) {
 		for (int i = 0; i < passes.size(); ++i) {
 			if (!schedule.draws(i)) {
 				continue;
 			}
 			for (var binding : passes.get(i).bindings.sounds) {
 				var input = binding.input();
+				if (!word.equals(input.source().word())) {
+					continue;
+				}
 				return new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
 						input.uniform() + " " + problem, input.file(),
 						input.line());

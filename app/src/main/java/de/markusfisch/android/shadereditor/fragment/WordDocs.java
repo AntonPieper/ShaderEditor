@@ -262,7 +262,9 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 							"microphone\nuniform highp sampler2D samples;");
 		} else if (HostDirective.SOUND.equals(word)) {
 			showSource(word, R.string.docs_sound_kind, R.string.docs_sound,
-					"#pragma se sound \"Song.frag\"");
+					"#pragma se sound \"Song.frag\"\n" +
+							"#pragma se input sound\n" +
+							"uniform highp sampler2D samples;");
 		} else if (listsUses(word)) {
 			// Declared nowhere the editor knows: its Uses and Rename.
 			show(new DocsSheet.Content(word, view.getContext().getString(

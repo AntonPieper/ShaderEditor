@@ -124,8 +124,9 @@ public class HostDirectiveTest {
 				"se input microphone frame=1");
 		assertError("mipmap= does not apply to the microphone",
 				"se input microphone mipmap=true");
-		// sound comes with a sound of its own; until then it is no source.
-		assertError("Unknown source sound", "se input sound");
+		assertEquals("sound", input("sound filter=linear").word());
+		assertError("frame= does not apply to the sound",
+				"se input sound frame=previous");
 		assertError("Unknown source mic", "se input mic filter=linear");
 		assertError("write a file in quotes", "se input noise");
 	}

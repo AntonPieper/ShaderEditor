@@ -88,10 +88,7 @@ final class FakeEngine {
 		frame.fTimeMax = runtime.fTimeMax();
 		runtime.draw(pipeline, builtins, frame,
 				runtime.shown(file != null ? path(file) : null));
-		var late = runtime.takeLate();
-		if (late != null) {
-			diagnostics.add(late);
-		}
+		diagnostics.addAll(runtime.takeLate());
 		++frame.frame;
 	}
 

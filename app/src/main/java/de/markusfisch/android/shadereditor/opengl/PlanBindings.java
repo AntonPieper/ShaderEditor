@@ -53,8 +53,7 @@ final class PlanBindings {
 		}
 	}
 
-	// An input that reads what the engine makes of a word, the samples of
-	// the microphone.
+	// An input that reads what the engine makes of a word, samples.
 	record SoundBinding(@NonNull GlUniform sampler, @NonNull RenderPlan.Input input) {
 	}
 
@@ -170,6 +169,16 @@ final class PlanBindings {
 		}
 		return new PlanBindings(samplers, external, images, passes, sounds,
 				camera, cameraSampling, warnings);
+	}
+
+	// Whether an active input reads this word.
+	boolean reads(@NonNull String word) {
+		for (var sound : sounds) {
+			if (word.equals(sound.input().source().word())) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	// The uniforms of the program as the text declares them, so a camera

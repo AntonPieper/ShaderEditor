@@ -640,6 +640,7 @@ public final class ShaderEngine {
 			wasStands = stands;
 			wasSourcesPaused = paused;
 			sources.rest(stands, paused);
+			sound.rest(stands, paused);
 		}
 		if (draw == Playback.Draw.STEP) {
 			takeStep();
@@ -669,12 +670,12 @@ public final class ShaderEngine {
 		// did not open.
 		// Or samples that could not be had any more: said as the build's.
 		var late = build.takeLate();
-		if (late != null) {
+		if (!late.isEmpty()) {
 			var all = new ArrayList<>(built);
-			all.add(late);
+			all.addAll(late);
 			built = all;
 		}
-		if (sources.takeWarned() || late != null) {
+		if (sources.takeWarned() || !late.isEmpty()) {
 			report(revision, diagnostics());
 		}
 		thumbnails.onFrame(revision.number());
@@ -904,6 +905,8 @@ public final class ShaderEngine {
 		inputs.setFps(next.running().fps());
 		runSources(next);
 		showPasses(next.running());
+		next.setOwnSound(sound);
+		sound.setRead(next.readsOwnSound());
 		sound.show(shown.shader().shader(), samePicture);
 		built = errors;
 		sources.takeWarned();
@@ -1133,6 +1136,7 @@ public final class ShaderEngine {
 		wasStands = stands;
 		wasSourcesPaused = paused;
 		sources.rest(stands, paused);
+		sound.rest(stands, paused);
 		pace(build.changes(), build.running().fps());
 	}
 

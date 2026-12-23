@@ -166,7 +166,7 @@ public class PreparationTest {
 	}
 
 	@Test
-	public void theMicrophoneInQuotesIsAFileAndSoundIsNoSourceYet() {
+	public void theMicrophoneInQuotesIsAFile() {
 		var quoted = prepare(new MemoryProjectFiles()
 				.put("main.frag", lines(
 						"#pragma se input \"microphone\"",
@@ -175,14 +175,6 @@ public class PreparationTest {
 		assertNull(quoted.plan());
 		assertEquals(List.of("ERROR main.frag:1 File not found: microphone " +
 				"(the microphone is read without quotes)"), messages(quoted));
-		var sound = prepare(new MemoryProjectFiles()
-				.put("main.frag", lines(
-						"#pragma se input sound",
-						"uniform highp sampler2D heard;",
-						MAIN)));
-		assertNull(sound.plan());
-		assertTrue(messages(sound).toString(),
-				messages(sound).get(0).contains("Unknown source sound"));
 	}
 
 	@Test
@@ -943,6 +935,8 @@ public class PreparationTest {
 	public void aSoundRefusesWhatItCannotReadAndNamesTheFix() {
 		assertSoundError("Song.frag", 1, "read it in a pass of the picture",
 				"#pragma se input microphone", "uniform sampler2D heard;");
+		assertSoundError("Song.frag", 1, "backbuffer",
+				"#pragma se input sound", "uniform sampler2D heard;");
 		assertSoundError("Song.frag", 1, "remove se target",
 				"#pragma se target scale=0.5");
 		// Not drawn per frame, it has no runs a frame either.
@@ -1009,6 +1003,21 @@ public class PreparationTest {
 		assertEquals(1, prepare(new MemoryProjectFiles().put("main.frag",
 				lines("#pragma se sound \"main.frag\"", MAIN)))
 				.diagnostics().size());
+	}
+
+	@Test
+	public void theSoundOfAShaderWithoutOneIsSilenceAndAWarning() {
+		String reads = lines("#pragma se input sound",
+				"uniform sampler2D heard;", MAIN);
+		Preparation preparation = prepare(new MemoryProjectFiles()
+				.put("main.frag", reads));
+		assertNotNull(preparation.plan());
+		assertEquals(1, preparation.diagnostics().size());
+		ProjectDiagnostic warning = preparation.diagnostics().get(0);
+		assertEquals(ProjectDiagnostic.Severity.WARNING, warning.severity());
+		assertEquals(1, warning.line());
+		assertEquals(List.of(), messages(prepare(sound("").put("main.frag",
+				"#pragma se sound \"Song.frag\"\n" + reads))));
 	}
 
 	private static MemoryProjectFiles sound(String... song) {

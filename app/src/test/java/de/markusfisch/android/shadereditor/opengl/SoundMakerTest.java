@@ -59,8 +59,10 @@ public class SoundMakerTest {
 		// The sensors registered now, of every kind.
 		final Map<SensorEventListener, Integer> sensors =
 				new ConcurrentHashMap<>();
-		// How often one was registered; a permit for each that ended.
+		// How often one was registered; a permit for each that began and
+		// for each that ended.
 		final AtomicInteger registered = new AtomicInteger();
+		final Semaphore registrations = new Semaphore(0);
 		final Semaphore unregistered = new Semaphore(0);
 		volatile Runnable lost;
 
@@ -73,6 +75,7 @@ public class SoundMakerTest {
 						int sensorType, int period) {
 					sensors.put(listener, sensorType);
 					registered.incrementAndGet();
+					registrations.release();
 					return true;
 				}
 
@@ -682,6 +685,21 @@ public class SoundMakerTest {
 		assertEquals(0, host.opened.get());
 	}
 
+	// A wallpaper that stands still from the start, as in battery saver:
+	// what its sound reads rests with it, and wakes with it.
+	@Test
+	public void theSoundsSensorsRestWhileThePictureStands() {
+		sound.rest(true, false);
+		sound.setRead(true);
+		show("uniform vec3 gyroscope;");
+		device.read.acquireUninterruptibly();
+		assertTrue(host.sensors.toString(), host.sensors.isEmpty());
+		int before = host.registered.get();
+		sound.rest(false, false);
+		host.registrations.acquireUninterruptibly(before + 1);
+		assertEquals(1, host.sensors.size());
+	}
+
 	// The declaration in #if 0 is not the one GL reads: the refusal is
 	// said in the file, not on that line.
 	@Test
@@ -854,6 +872,48 @@ public class SoundMakerTest {
 		host.closed.acquireUninterruptibly();
 		assertTrue(device.live.isEmpty());
 		assertEquals(0, silenced.availablePermits());
+	}
+
+	private static int sign(long sample) {
+		return sample / BLOCK % 2 == 0 ? 1 : -1;
+	}
+
+	@Test
+	public void readByThePictureItIsMadeSilentlyByThePicturesTime() {
+		// The other way round in each block, which the guard lets through.
+		device.floats = draw -> {
+			float x = sign((long) draw.uniforms().get("soundSample")[0]) * .1f;
+			return new float[]{x, -x, 0, 0};
+		};
+		sound.setRead(true);
+		show("uniform vec2 touch;");
+		var left = new float[2048];
+		var right = new float[2048];
+		// Each picture lets it make what that picture is about to show.
+		// Which sample is the first depends on how many pictures came
+		// before it was built.
+		long heard;
+		while ((heard = sound.heard(Playback.Draw.FRAME,
+				BLOCK / 48000f)) < 4096) {
+			device.read.acquireUninterruptibly();
+		}
+		sound.newest(left, right);
+		for (int i = 1024; i < 2048; ++i) {
+			float x = left[i] * sign(heard - 2048 + i);
+			assertTrue(i + ": " + x, x > .07f && x < .13f);
+			assertEquals(-left[i], right[i], 1e-4f);
+		}
+		assertEquals(0, host.opened.get());
+	}
+
+	@Test
+	public void withoutASoundItReadsSilence() {
+		sound.setRead(true);
+		var left = new float[]{1, 1};
+		var right = new float[]{1, 1};
+		sound.newest(left, right);
+		assertEquals(0f, left[0] + left[1] + right[0] + right[1], 0f);
+		assertEquals(0, contexts.get());
 	}
 
 	@Test

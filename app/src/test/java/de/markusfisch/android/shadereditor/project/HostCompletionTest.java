@@ -102,6 +102,12 @@ public class HostCompletionTest {
 	}
 
 	@Test
+	public void theSoundIsOfferedAsTheMicrophoneIs() {
+		assertEquals(List.of("sound"), words("#pragma se input so|"));
+		assertFalse(words("#pragma se input sound |").contains("mipmap="));
+	}
+
+	@Test
 	public void aSoundIsAShaderAndHasNoOptions() {
 		assertEquals(List.of("Blur.frag", "bright.frag", "ink.frag",
 				"seed.frag", "textures/", "../"), words("#pragma se sound \"|"));

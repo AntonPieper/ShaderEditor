@@ -286,7 +286,7 @@ final class PlanPass {
 	void bind(
 			@NonNull Map<PlanBindings.Texture, GlTexture> textures,
 			@Nullable CameraSource.Binding camera,
-			@Nullable GlTexture sound,
+			@NonNull Map<String, SoundTexture> sounds,
 			@NonNull Outputs outputs) {
 		device.bindEmptyTextures(bindings.samplers);
 		var images = bindings.images;
@@ -325,15 +325,19 @@ final class PlanPass {
 						: sampling);
 			}
 		}
-		var sounds = bindings.sounds;
-		for (int i = 0; sound != null && i < sounds.size(); ++i) {
-			var binding = sounds.get(i);
+		var heard = bindings.sounds;
+		for (int i = 0; i < heard.size(); ++i) {
+			var binding = heard.get(i);
+			var sound = sounds.get(binding.input().source().word());
 			int unit = binding.sampler().unit();
-			if (soundSamplers != null) {
-				device.bindTexture(unit, sound);
+			if (sound == null) {
+				continue;
+			} else if (soundSamplers != null) {
+				device.bindTexture(unit, sound.texture);
 				device.bindSampler(unit, soundSamplers[i]);
 			} else {
-				device.applySampling(unit, sound, binding.input().sampling());
+				device.applySampling(unit, sound.texture,
+						binding.input().sampling());
 			}
 		}
 		// Another program may read the camera with other settings.

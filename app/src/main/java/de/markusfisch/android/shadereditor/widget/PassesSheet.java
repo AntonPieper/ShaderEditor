@@ -75,6 +75,7 @@ import de.markusfisch.android.shadereditor.opengl.PassPicture;
 import de.markusfisch.android.shadereditor.opengl.RunningPasses;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.project.FileRole;
+import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -1581,13 +1582,15 @@ public final class PassesSheet {
 					reads.add(chip(lines, picture.getFileName(),
 							R.drawable.ic_image));
 				}
-				if (row.listens()) {
-					// No file, so nothing to open: a word, not outlined
-					// as the files are.
-					Chip microphone = chip(lines, activity.getString(
-							R.string.passes_microphone), 0);
-					microphone.setChipStrokeWidth(0f);
-					reads.add(microphone);
+				// No file, so nothing to open: a word, not outlined as
+				// the files are.
+				for (var word : row.words()) {
+					Chip read = chip(lines, activity.getString(
+							HostDirective.SOUND.equals(word)
+									? R.string.passes_sound
+									: R.string.passes_microphone), 0);
+					read.setChipStrokeWidth(0f);
+					reads.add(read);
 				}
 			}
 			if (all) {

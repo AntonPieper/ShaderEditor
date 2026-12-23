@@ -65,7 +65,7 @@ final class PlanSupport {
 			for (var input : pass.inputs()) {
 				var source = input.source();
 				var sound = source.kind() == Source.Kind.WORD
-						? formats.soundRefusal(input.sampling())
+						? formats.soundRefusal(source.word(), input.sampling())
 						: null;
 				if (sound != null) {
 					errors.add(error(input.uniform() + " " + sound,

@@ -35,7 +35,7 @@ public record HostDirective(
 	public static final String MICROPHONE = "microphone";
 	public static final String SOUND = "sound";
 	// The sources a word names.
-	static final List<String> WORDS = List.of(MICROPHONE);
+	static final List<String> WORDS = List.of(MICROPHONE, SOUND);
 	public enum Command {INPUT, TARGET, CONTROL, DRAW, SOUND}
 	public enum Frame {CURRENT, PREVIOUS}
 	public enum Filter {NEAREST, LINEAR}
@@ -102,7 +102,7 @@ public record HostDirective(
 	 * uniform and texture are null until the input is attached to its
 	 * declaration; a null source and word mean an engine sampler. word is
 	 * what the engine makes the texture of, written without quotes (a name
-	 * in quotes is a file): MICROPHONE. filter= sets min and mag, a single
+	 * in quotes is a file): one of WORDS. filter= sets min and mag, a single
 	 * wrap= value both axes. output is the name of the out variable of a
 	 * pass that it reads, null for the one at location 0.
 	 */
@@ -362,7 +362,8 @@ public record HostDirective(
 				++first;
 				if (!WORDS.contains(word)) {
 					error("Unknown source " + word + " in #pragma se " +
-							"input, the only word is " + MICROPHONE +
+							"input, the words are " + MICROPHONE +
+							" and " + SOUND +
 							"; write a file in quotes, \"" + word + "\"");
 					return;
 				}

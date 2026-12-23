@@ -10,11 +10,18 @@ import java.nio.ShortBuffer;
 import de.markusfisch.android.shadereditor.hardware.MicInputListener;
 import de.markusfisch.android.shadereditor.project.HostDirective.Format;
 
-// The newest samples of the microphone as one row of half floats, the
-// newest at the right, the same in all four channels: what every input
-// that reads the microphone samples. It is made once for a frame, so two
-// passes see the same numbers. It is made, silent, with the build.
+// The newest samples of the microphone, or of the shader's own sound, as
+// one row of half floats, the newest at the right, left in red and blue,
+// right in green and alpha: what every input of that word reads. It is
+// made once for a frame, so two passes see the same numbers. It is made,
+// silent, with the build.
 final class SoundTexture {
+	interface Samples {
+		// GL thread. The newest, the newest last, and a number that is the
+		// same for the same samples.
+		long newest(@NonNull float[] left, @NonNull float[] right);
+	}
+
 	static final int SIZE = MicInputListener.SAMPLES;
 	@NonNull
 	private final GlDevice device;
@@ -22,7 +29,8 @@ final class SoundTexture {
 	private final TargetFormats formats;
 	@NonNull
 	final GlTexture2D texture;
-	private final float[] samples = new float[SIZE];
+	private final float[] left = new float[SIZE];
+	private final float[] right = new float[SIZE];
 	private final ShortBuffer halves = ByteBuffer
 			.allocateDirect(SIZE * 4 * 2)
 			.order(ByteOrder.nativeOrder())
@@ -61,11 +69,11 @@ final class SoundTexture {
 	// rests, the texture keeps what it has. Why it stopped, the one time
 	// it does, or null.
 	@Nullable
-	String update(@Nullable SystemSources.Microphone microphone) {
-		if (microphone == null || failed) {
+	String update(@Nullable Samples samples) {
+		if (samples == null || failed) {
 			return null;
 		}
-		long written = microphone.newest(samples);
+		long written = samples.newest(left, right);
 		if (written == uploaded) {
 			return null;
 		}
@@ -78,9 +86,10 @@ final class SoundTexture {
 	@Nullable
 	private String upload() {
 		halves.clear();
-		for (float sample : samples) {
-			short half = half(sample);
-			halves.put(half).put(half).put(half).put(half);
+		for (int i = 0; i < SIZE; ++i) {
+			short l = half(left[i]);
+			short r = half(right[i]);
+			halves.put(l).put(r).put(l).put(r);
 		}
 		halves.flip();
 		return device.uploadHalfFloats(texture, SIZE, 1,

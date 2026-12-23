@@ -159,7 +159,7 @@ public class RunningPassesTest {
 		for (var r : ink.rows()) {
 			var size = r.sizeLine();
 			moved.add(new RunningPasses.Row(r.file(), r.kind(), r.output(),
-					r.drawn(), r.reads(), r.pictures(), r.listens(), r.startsFrom(),
+					r.drawn(), r.reads(), r.pictures(), r.words(), r.startsFrom(),
 					List.of(new ProjectDiagnostic(ProjectDiagnostic.Severity.WARNING,
 							"w", r.file(), 7)),
 					new RunningPasses.SizeLine(size.file(), size.line() + 1,
@@ -167,7 +167,7 @@ public class RunningPassesTest {
 							size.height()), r.fps() + 1, r.steps(), r.outputs()));
 			read.add(new RunningPasses.Row(r.file(), r.kind(), r.output(),
 					r.drawn(), r.output() ? List.of() : r.reads(), r.pictures(),
-					r.listens(), r.startsFrom(), r.problems(), size, r.fps(),
+					r.words(), r.startsFrom(), r.problems(), size, r.fps(),
 					r.steps(), r.outputs()));
 		}
 
