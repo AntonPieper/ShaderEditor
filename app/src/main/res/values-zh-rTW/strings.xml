@@ -311,6 +311,12 @@
 	<string name="nav_community">社群</string>
 	<string name="nav_examples_line">官方 · 已在手機上</string>
 	<string name="nav_community_line">大家分享的作品 · 線上</string>
+	<string name="nav_community_line_offline">大家分享的作品</string>
+	<string name="nav_kept">已在手機上</string>
+	<string name="nav_no_connection">沒有網路連線。</string>
+	<plurals name="nav_need_one">
+		<item quantity="other">還有 %d 個需要連線。</item>
+	</plurals>
 	<string name="nav_search_hint">搜尋</string>
 	<string name="nav_explore_all">全部</string>
 	<string name="nav_explore_wallpaper">其中任何一個都可以作為你的動態桌布。</string>

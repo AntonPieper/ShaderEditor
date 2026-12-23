@@ -23,6 +23,8 @@ public final class Explore {
 	public static final String EXAMPLES = "Examples";
 	/** And the one that is what other people made. */
 	public static final String COMMUNITY = "Community";
+	/** The level below it of what is on the phone. */
+	public static final String KEPT = "Kept";
 	/** How many pictures a place shows: those of the first subjects. */
 	public static final int PICTURES = 3;
 	/** The subjects, in their order. */
@@ -118,9 +120,9 @@ public final class Explore {
 	 * The row of a place: its name, what it is, at its end trailing or
 	 * pictures, and where it leads.
 	 *
-	 * @param place   {@link #EXAMPLES} or {@link #COMMUNITY}
-	 * @param root    Explore, or null while that is not known (a tap
-	 *                waits for it)
+	 * @param place   {@link #EXAMPLES}, {@link #COMMUNITY} or {@link #KEPT}
+	 * @param root    the level it is a line of, or null while that is not
+	 *                known (a tap waits for it)
 	 * @param detail  what the place is
 	 * @param trailing what stands at its end, or null
 	 */
@@ -128,12 +130,28 @@ public final class Explore {
 			String trailing, Level root, List<Row> pictures) {
 		return new Row(KEY + "/" + place, Row.Kind.FOLDER, new Row.Picture(
 				EXAMPLES.equals(place) ? Row.Picture.Icon.EXAMPLES
+						: KEPT.equals(place) ? Row.Picture.Icon.KEPT
 						: Row.Picture.Icon.COMMUNITY,
 				null, 0, false, false, false, Row.Picture.Spoken.FOLDER,
 				trailing, new Row.Inside(false, true, false, pictures)),
 				name, detail, 0, root != null ? root.enter(place) : null,
 				EnumSet.noneOf(Row.Mark.class),
 				EnumSet.noneOf(Row.Action.class));
+	}
+
+	/**
+	 * What a screen reader says of the line of a place, kind first where
+	 * it leads somewhere: only what it has.
+	 */
+	public static List<String> spoken(String kind, Row row) {
+		List<String> said = new ArrayList<>();
+		for (String part : new String[]{kind, row.name(), row.detail(),
+				row.picture().under()}) {
+			if (part != null) {
+				said.add(part);
+			}
+		}
+		return said;
 	}
 
 	/** A row that stands for a picture that comes with the app. */

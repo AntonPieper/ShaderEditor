@@ -187,4 +187,24 @@ public class ExploreTest {
 		assertEquals(Row.Kind.OTHER, heading.kind());
 	}
 
+	@Test
+	public void aLineSaysOnlyWhatItHas() {
+		Row row = Explore.block(Explore.KEPT, "On this phone", null, "3",
+				ROOT, List.of());
+		assertEquals(List.of("folder", "On this phone", "3"),
+				Explore.spoken("folder", row));
+		assertEquals(List.of("Community", "Shared"), Explore.spoken(null,
+				Explore.heading(Explore.COMMUNITY, "Community", "Shared")));
+	}
+
+	@Test
+	public void whatIsOnThePhoneIsALineOfCommunity() {
+		Level community = Level.folder("examples", Explore.COMMUNITY);
+		Row row = Explore.block(Explore.KEPT, "On this phone", null, "3",
+				community, List.of());
+		assertTrue(Explore.isLine(row));
+		assertEquals(Row.Picture.Icon.KEPT, row.picture().icon());
+		assertEquals("Community/Kept", row.enters().path());
+	}
+
 }

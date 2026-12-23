@@ -510,12 +510,15 @@ final class FolderBrowser {
 			for (int i = 0; i < crumbs.size(); ++i) {
 				Crumb crumb = crumbs.get(i);
 				String path = crumb.level().path();
-				if (Explore.EXAMPLES.equals(path) ||
-						Explore.COMMUNITY.equals(path)) {
-					crumbs.set(i, new Crumb(context.getString(
-							Explore.EXAMPLES.equals(path)
-									? R.string.nav_examples
-									: R.string.nav_community),
+				int name = Explore.EXAMPLES.equals(path)
+						? R.string.nav_examples
+						: Explore.COMMUNITY.equals(path)
+						? R.string.nav_community
+						: (Explore.COMMUNITY + "/" + Explore.KEPT).equals(path)
+						? R.string.nav_kept
+						: 0;
+				if (name != 0) {
+					crumbs.set(i, new Crumb(context.getString(name),
 							crumb.level()));
 				}
 			}

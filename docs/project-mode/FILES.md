@@ -539,9 +539,10 @@ A shader of the Community site opens as a project of the kind `COMMUNITY`, read-
 
 | What happens | What is asked |
 | --- | --- |
-| The app starts; the drawer shows its first level, or a level of Examples | nothing |
+| The app starts; the drawer shows its first level, or a level of Examples; or the list is current | nothing |
 | Somebody goes into Explore or Community, or the drawer stands there (also at a first start and after a restart), and the list was never stored or is a day old | `index.json`, which says whether the site moved, then `all.json`; each with the ETag of the stored one, so a list that is still current costs two short answers |
-| Somebody goes in after the site could not be reached | the same; a file that was current in the last ten minutes is not asked for |
+
+Whether there is a connection is asked of Android (`Catalog.Connection`, the debug build's `ACCESS_NETWORK_STATE`), never of the site.
 
 The list, `index.json` and what was seen of them, lie beside the kept ZIPs, in `no_backup/community`: the pictures share 20 MB of the cache, where the oldest go first, and never push those out.
 

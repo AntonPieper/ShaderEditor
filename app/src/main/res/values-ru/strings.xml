@@ -340,6 +340,15 @@
 	<string name="nav_community">Сообщество</string>
 	<string name="nav_examples_line">Официальные · в телефоне</string>
 	<string name="nav_community_line">Поделились люди · в сети</string>
+	<string name="nav_community_line_offline">Поделились люди</string>
+	<string name="nav_kept">В телефоне</string>
+	<string name="nav_no_connection">Нет соединения.</string>
+	<plurals name="nav_need_one">
+		<item quantity="one">Ещё %d требует соединения.</item>
+		<item quantity="few">Ещё %d требуют соединения.</item>
+		<item quantity="many">Ещё %d требуют соединения.</item>
+		<item quantity="other">Ещё %d требуют соединения.</item>
+	</plurals>
 	<string name="nav_search_hint">Поиск</string>
 	<string name="nav_explore_all">Все</string>
 	<string name="nav_explore_wallpaper">Любой из них можно сделать живыми обоями.</string>

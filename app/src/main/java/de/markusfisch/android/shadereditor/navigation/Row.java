@@ -65,7 +65,9 @@ public record Row(String key, Kind kind, Picture picture, String name,
 		CHANGED_OUTSIDE,
 		WALLPAPER,
 		READ_ONLY,
-		RUNNING
+		RUNNING,
+		/** One of Community that is on the phone. */
+		KEPT
 	}
 
 	/** Entries of a row's menu. */
@@ -118,6 +120,8 @@ public record Row(String key, Kind kind, Picture picture, String name,
 		/** Icons for rows without a picture, without a tile. */
 		public enum Icon {
 			FOLDER,
+			/** What of Community is on the phone. */
+			KEPT,
 			/** A folder the system's picker finds. */
 			ELSEWHERE,
 			IMAGE,
