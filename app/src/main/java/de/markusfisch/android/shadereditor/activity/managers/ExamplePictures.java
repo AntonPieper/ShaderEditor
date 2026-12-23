@@ -10,7 +10,6 @@ import androidx.annotation.NonNull;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -20,6 +19,7 @@ import java.util.concurrent.Executors;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.adapter.Samples;
+import de.markusfisch.android.shadereditor.project.AssetProjectFiles;
 import de.markusfisch.android.shadereditor.project.Previews;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
@@ -67,18 +67,18 @@ final class ExamplePictures {
 				for (Samples.Sample sample : Samples.ALL) {
 					shared.put(sample.path(), sample.thumbId());
 				}
-				List<String> own = new ArrayList<>();
-				listPictures(app.getAssets(), PICTURES, own);
-				Map<ProjectPath, byte[]> missing = new LinkedHashMap<>();
-				List<String> paths = new ArrayList<>();
-				for (String picture : own) {
-					String path = picture.substring(PICTURES.length() + 1,
-							picture.length() - WEBP.length()) + ".frag";
-					shared.remove(path);
-					paths.add(path);
+				List<String> paths;
+				try {
+					paths = AssetProjectFiles.of(app.getAssets(),
+							Projects.EXAMPLES).files();
+				} catch (IOException e) {
+					return;
 				}
-				paths.addAll(shared.keySet());
+				Map<ProjectPath, byte[]> missing = new LinkedHashMap<>();
 				for (String name : paths) {
+					if (!name.endsWith(".frag")) {
+						continue;
+					}
 					ProjectPath path = ProjectPath.parse(name).value();
 					Previews.Picture stored = path != null
 							? previews.get(path)
@@ -116,24 +116,6 @@ final class ExamplePictures {
 				}
 			});
 		});
-	}
-
-	// Every picture below dir, by its path in the assets.
-	private static void listPictures(@NonNull AssetManager assets,
-			@NonNull String dir, @NonNull List<String> into) {
-		try {
-			String[] names = assets.list(dir);
-			for (String name : names != null ? names : new String[0]) {
-				String path = dir + "/" + name;
-				if (name.endsWith(WEBP)) {
-					into.add(path);
-				} else {
-					listPictures(assets, path, into);
-				}
-			}
-		} catch (IOException e) {
-			// Release builds have no such folder.
-		}
 	}
 
 	private static byte[] read(@NonNull Context context, int id) {
