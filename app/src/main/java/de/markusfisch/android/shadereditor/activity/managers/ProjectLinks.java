@@ -5,7 +5,6 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.os.Handler;
 import android.os.Looper;
-import android.text.TextUtils;
 import android.util.LruCache;
 
 import androidx.annotation.NonNull;
@@ -54,6 +53,7 @@ import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.resource.Resources;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.widget.DocsSheet;
+import de.markusfisch.android.shadereditor.widget.GoToSheet;
 
 /**
  * The files around the file of a folder in the editor. A folder is
@@ -452,20 +452,30 @@ final class ProjectLinks implements FileLinks {
 						: null);
 	}
 
-	// Each once, in order, as the programs of the file shown compile it;
-	// null where they do not, or there are none.
+	// As the programs of the file shown compile it.
 	@Nullable
 	private String names(@NonNull ProjectPath path) {
-		OpenProject open = project;
-		Set<String> names = new LinkedHashSet<>();
-		for (Knowledge.Symbol symbol : open != null ? open.declared(path)
-				: List.<Knowledge.Symbol>of()) {
-			if (names.size() == MAX_NAMES) {
+		return project != null ? names(project.declared(path)) : null;
+	}
+
+	// Each once, in order, the functions first, without include guards;
+	// null where there are none.
+	@Nullable
+	static String names(@NonNull List<Knowledge.Symbol> declared) {
+		Set<String> functions = new LinkedHashSet<>();
+		Set<String> others = new LinkedHashSet<>();
+		for (Knowledge.Symbol symbol : declared) {
+			if (functions.size() == MAX_NAMES) {
 				break;
+			} else if (symbol.kind() == Knowledge.Kind.FUNCTION) {
+				functions.add(symbol.name());
+			} else if (others.size() < MAX_NAMES &&
+					!GoToSheet.isFlag(symbol)) {
+				others.add(symbol.name());
 			}
-			names.add(symbol.name());
 		}
-		return names.isEmpty() ? null : TextUtils.join(", ", names);
+		functions.addAll(others);
+		return functions.isEmpty() ? null : String.join(", ", functions);
 	}
 
 	@Nullable

@@ -615,19 +615,14 @@ public final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 				forms.put(symbol.detail(), comment);
 			}
 		}
-		StringBuilder code = new StringBuilder();
+		List<DocsSheet.Function> functions = new ArrayList<>();
 		for (Map.Entry<String, String> form : forms.entrySet()) {
-			code.append(code.length() > 0 ? "\n\n" : "");
-			if (form.getValue() != null) {
-				code.append("// ").append(sentence(form.getValue()))
-						.append('\n');
-			}
-			code.append(form.getKey());
+			functions.add(new DocsSheet.Function(form.getValue() != null
+					? sentence(form.getValue()) : null, form.getKey()));
 		}
-		return header == null && code.length() == 0 ? null
+		return header == null && functions.isEmpty() ? null
 				: new DocsSheet.Content(path.getFileName(), path.toString(),
-				header, code.length() > 0 ? code.toString() : null, null,
-				null, null, null);
+				header, null, null, null, null, null, functions);
 	}
 
 	// To the first full stop that a new sentence or nothing follows, so
