@@ -45,6 +45,12 @@ public class ControlPanelTest {
 	}
 
 	@Test
+	public void aDraggedNumberIsShort() {
+		assertEquals(0.953901, value(DROPS, 95.39006805f, true), 0);
+		assertEquals(0.33, value(DROPS, 33, true), 0);
+	}
+
+	@Test
 	public void aFingerStopsAtTheAuthorsValueAndAKeyDoesNot() {
 		assertEquals(0.3, value(DROPS, 31.5f, true), 0);
 		assertEquals(0.33, value(DROPS, 33, true), 1e-6);
