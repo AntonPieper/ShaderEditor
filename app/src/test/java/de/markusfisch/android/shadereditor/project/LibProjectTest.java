@@ -165,21 +165,25 @@ public class LibProjectTest {
 		assertEquals("\"lib/n/a>b.glsl\"", choice.text());
 	}
 
-	// Files without <...>: 60 folders with 5 files each.
+	// Files without <...>: 60 folders with 5 files each, and the two rows
+	// whose menu looks for who needs them.
 	@Test
 	public void theMenuOfARowListsNoMoreThanBefore() throws IOException {
 		FakeDocuments documents = new FakeDocuments();
 		for (int i = 0; i < 300; ++i) {
 			documents.put("p" + i % 60 + "/f" + i + ".frag", END);
 		}
+		documents.put("main.frag", END);
 		OpenProject project = open(new SafProjectFiles(documents,
 				documents.root.id, true), "saf");
 		steps.settle();
-		documents.calls.clear();
-		readers(project, "p1/f1.frag");
-		long listed = documents.calls.stream().filter(
-				call -> call.startsWith("children")).count();
-		assertTrue("listings " + listed, listed <= 130);
+		for (String row : new String[]{"p1/f1.frag", "main.frag"}) {
+			documents.calls.clear();
+			readers(project, row);
+			long listed = documents.calls.stream().filter(
+					call -> call.startsWith("children")).count();
+			assertTrue(row + " listings " + listed, listed <= 130);
+		}
 	}
 
 	private static ProjectPath path(String path) {
