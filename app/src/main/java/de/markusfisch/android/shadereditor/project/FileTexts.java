@@ -279,10 +279,11 @@ public final class FileTexts {
 					} else {
 						unfollowed = follow(note);
 					}
-				} else if (((ProjectStore.Refused) change).refusal() !=
-						ProjectStore.Refusal.PARTIAL) {
-					// Nothing happened; half of it is looked at when the project opens
-					// again.
+				} else if (move.to() == null ||
+						((ProjectStore.Refused) change).refusal() !=
+								ProjectStore.Refusal.PARTIAL) {
+					// Nothing happened, or part of a deletion, which nothing follows;
+					// half a rename is looked at when the project opens again.
 					journal.setNote(null);
 				}
 			}

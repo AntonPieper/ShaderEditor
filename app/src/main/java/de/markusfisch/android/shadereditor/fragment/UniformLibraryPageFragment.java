@@ -115,7 +115,9 @@ public class UniformLibraryPageFragment extends AddUniformPageFragment {
 					(line = in.readLine()) != null; ) {
 				lines.add(line);
 			}
-			return IncludedNames.comment(lines);
+			// The list says one sentence, the library's sheet all of it.
+			String comment = IncludedNames.comment(lines);
+			return comment != null ? WordDocs.sentence(comment) : null;
 		} catch (IOException e) {
 			return null;
 		}

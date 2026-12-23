@@ -20,6 +20,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -5050,6 +5051,46 @@ public class OpenProjectTest {
 		flush(project);
 		assertEquals("mine still", journaled("a.glsl"));
 		assertNull(new ProjectSessions(sessionsDir).journal(id).note());
+	}
+
+	@Test
+	public void aFolderDeletedHalfWayIsLookedAtAndKeepsTheTextThatIsLeft()
+			throws IOException {
+		write("lib/a.glsl", "a");
+		write("lib/b.glsl", "b");
+		ProjectStore real = new DirectoryProjectFiles(root);
+		OpenProject project = open((ProjectStore) Proxy.newProxyInstance(
+				ProjectStore.class.getClassLoader(),
+				new Class<?>[]{ProjectStore.class},
+				(proxy, method, args) -> {
+					if (!method.getName().equals("delete")) {
+						return method.invoke(real, args);
+					}
+					real.delete(path("lib/a.glsl"));
+					return new ProjectStore.Refused(
+							ProjectStore.Refusal.PARTIAL, "half");
+				}));
+		shown(project, "lib/a.glsl");
+		edit(project, document(project, "lib/b.glsl"), "mine");
+		flush(project);
+		OpenProject.Moved asked = await(done -> project.delete(path("lib"),
+				Map.of(), done));
+
+		OpenProject.Moved half = await(done -> project.delete(path("lib"),
+				((OpenProject.Unsaved) asked).texts(), done));
+
+		assertEquals(new OpenProject.Refused(ProjectStore.Refusal.PARTIAL,
+				"half"), half);
+		assertEquals(FileTexts.Found.MISSING,
+				project.found(path("lib/a.glsl")));
+		assertEquals(Set.of(path("lib/b.glsl")), project.unsaved());
+
+		assertNull(new ProjectSessions(sessionsDir).journal(id).note());
+
+		// The rest goes elsewhere, and the process ends.
+		real.delete(path("lib"));
+		assertEquals(Set.of(path("lib/b.glsl")), open().unsaved());
+		assertEquals("mine", journaled("lib/b.glsl"));
 	}
 
 	// With its bytes, not its text; with its steps and its caret; and

@@ -152,8 +152,7 @@ public class LibIncludeTest {
 				"main.frag", MAIN, "lib/n/x.glsl", "float x;\n");
 		ProjectDiagnostic error = single(assemble(
 				DirectoryProjectFiles.own(own), "Sunset.frag"));
-		assertContains(error, "no project", "main.frag",
-				"shader-project.json");
+		assertContains(error, "no folder of its own", "Add library");
 		// The same tree opened as a folder is a project.
 		assertEquals(List.of(), assemble(new DirectoryProjectFiles(own),
 				"Sunset.frag").diagnostics());
@@ -164,7 +163,7 @@ public class LibIncludeTest {
 				"Rain/main.frag").diagnostics());
 		assertContains(single(assemble(new MemoryProjectFiles()
 				.put("a/b.frag", "#include <n/x.glsl>\n" + MAIN), "a/b.frag")),
-				"no project");
+				"no folder of its own");
 	}
 
 	// What is prepared from the library of the app, as for its thumbnails.
@@ -175,7 +174,8 @@ public class LibIncludeTest {
 		Preparation preparation = new Library(own, temp.newFolder())
 				.prepareSaved(path("Sunset.frag"), BuiltinNames.ALL);
 		assertNull(preparation.plan());
-		assertContains(preparation.diagnostics().get(0), "no project");
+		assertContains(preparation.diagnostics().get(0),
+				"no folder of its own");
 	}
 
 	@Test

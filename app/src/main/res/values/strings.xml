@@ -504,7 +504,7 @@
 	<string name="nav_run_this_file">Run this file</string>
 	<string name="nav_new_file_here">New file here</string>
 	<string name="nav_cannot_duplicate">%1$s cannot be duplicated: %2$s</string>
-	<string name="nav_delete_folder">Everything in it is deleted too.</string>
+	<string name="nav_delete_folder">Everything in it is deleted too. This cannot be undone.</string>
 	<string name="nav_used_by">%s, which runs, uses this file.</string>
 	<string name="nav_read_by">Used by %s</string>
 	<string name="nav_read_by_more">Used by %1$s and %2$d more</string>
@@ -1008,7 +1008,8 @@
 	<string name="libraries">Libraries</string>
 	<string name="library_added">Added %1$s</string>
 	<string name="library_cannot_add">Cannot add %1$s: %2$s</string>
-	<string name="library_not_undone">Not undone: %1$s was changed</string>
+	<string name="library_not_undone">%1$s stays in the shader: %2$s was changed since</string>
+	<string name="library_line_stays">The files of %1$s are gone, its line stays: %2$s was changed since</string>
 	<string name="library_mine">A library of mine…</string>
 	<string name="library_official">Official · on this phone</string>
 	<string name="library_add_named">Add %1$s</string>
@@ -1016,6 +1017,13 @@
 	<string name="library_needed">Added with it, because %1$s needs it</string>
 	<string name="library_add_mine">Add a library of mine</string>
 	<string name="library_was_there">%1$s was there already and stayed as it is</string>
+	<string name="library_moves">%1$s moves into a folder of its own</string>
+	<string name="library_until_now">until now %1$s</string>
+	<string name="library_move_add">Move and add</string>
+	<string name="library_added_moved">Added %1$s. %2$s is now main.frag in the folder %3$s</string>
+	<string name="library_already">Already in this shader, in %1$s</string>
+	<string name="library_remove">Remove</string>
+	<string name="library_included">Included by %1$s</string>
 	<string name="library_stays">The small shader to try it. Stays here</string>
 	<string name="nav_update">Update</string>
 	<string name="nav_updated">%1$s was updated</string>

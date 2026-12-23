@@ -141,7 +141,7 @@ public class LibRenameTest {
 		List<String> messages = disk.messages(path("b.frag"));
 		assertTrue(messages.toString(), messages.size() == 1 &&
 				messages.get(0).startsWith("b.frag: ") &&
-				messages.get(0).contains("shader-project.json"));
+				messages.get(0).contains("no folder of its own"));
 	}
 
 	private void runs(String entry) {

@@ -573,6 +573,11 @@ public final class OpenProject {
 		}
 	}
 
+	/** Whether nothing asked of it is answered anymore. */
+	public boolean closed() {
+		return closed;
+	}
+
 	void onClose(Runnable release) {
 		this.release = release;
 	}
@@ -1813,6 +1818,11 @@ public final class OpenProject {
 						record.discard(false);
 					}
 					release(held, null);
+					if (failed.refusal() == ProjectStore.Refusal.PARTIAL) {
+						// Some of the files may be gone.
+						refresh(reread -> {
+						});
+					}
 					done.done(new Refused(failed.refusal(),
 							failed.reason()));
 				} else {

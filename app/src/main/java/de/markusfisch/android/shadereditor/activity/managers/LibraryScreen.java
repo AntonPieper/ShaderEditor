@@ -343,6 +343,10 @@ public final class LibraryScreen implements ShaderScreen {
 
 					@Override
 					public void undo(@NonNull Document.Link link) {
+						if (link instanceof RenameReferences.Rename rename &&
+								rename.of != null) {
+							link = rename.of;
+						}
 						if (link instanceof AddingLibrary.Link added) {
 							addingLibrary.undo(added);
 						} else if (drawer != null) {
