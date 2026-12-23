@@ -332,7 +332,16 @@ public final class SafProjectFiles implements ProjectStore {
 				throw new StoreProblem(Refusal.UNSUPPORTED,
 						"the storage cannot delete " + path);
 			}
-			resolver.delete(document.id());
+			try {
+				resolver.delete(document.id());
+			} catch (IOException | IllegalStateException e) {
+				if (!document.folder()) {
+					throw e;
+				}
+				// The provider does not say how far it came.
+				throw new StoreProblem(Refusal.PARTIAL,
+						"part of it may be gone, " + reason(e, LOST_FOLDER));
+			}
 			return new Done(null);
 		} catch (IOException | RuntimeException e) {
 			return refused(e);

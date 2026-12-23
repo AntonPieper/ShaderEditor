@@ -77,6 +77,7 @@ public interface ProjectStore extends ProjectFiles {
 		FAILED,
 		// The storage failed while changing the file, which may hold part of
 		// the new bytes or be left behind: read it again before changing it.
+		// Of a folder being deleted, part may be gone.
 		PARTIAL
 	}
 
