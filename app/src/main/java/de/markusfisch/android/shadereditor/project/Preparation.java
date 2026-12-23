@@ -73,6 +73,10 @@ public record Preparation(
 		if (manifest != null && !manifest.isSuccess()) {
 			diagnostics.add(manifest.diagnostic());
 		}
+		ProjectDiagnostic warning = manifestWarning(files, entry, manifest);
+		if (warning != null) {
+			diagnostics.add(warning);
+		}
 		int before = captured.dependencies().size();
 		PassGraph graph = PassGraph.discover(captured, entry, limits,
 				builtins);
@@ -223,10 +227,34 @@ public record Preparation(
 				: List.of();
 	}
 
+	// Of the manifest of entry's project, which below the top, as in the
+	// app's library, is not the one top holds; null for none. Only told: no
+	// later stage reads it, so it is none of the build's files.
+	private static ProjectDiagnostic manifestWarning(ProjectFiles files,
+			ProjectPath entry, ProjectParseResult<ProjectManifest> top) {
+		ProjectPath marker = ProjectManifest.marker(entry, files.noProject(),
+				files::exists);
+		ProjectPath path = marker != null
+				? ProjectManifest.beside(marker)
+				: ProjectManifest.FILE;
+		ProjectParseResult<ProjectManifest> own =
+				path.equals(ProjectManifest.FILE)
+						? top : readManifest(files, path);
+		ProjectDiagnostic problem = own != null && own.isSuccess()
+				? own.value().problem() : null;
+		return problem == null ? null : new ProjectDiagnostic(
+				problem.severity(), problem.message(), path, problem.line());
+	}
+
 	// Return null when there is no manifest.
 	private static ProjectParseResult<ProjectManifest> readManifest(
 			ProjectFiles files) {
-		ProjectFiles.Read read = files.read(ProjectManifest.FILE);
+		return readManifest(files, ProjectManifest.FILE);
+	}
+
+	private static ProjectParseResult<ProjectManifest> readManifest(
+			ProjectFiles files, ProjectPath path) {
+		ProjectFiles.Read read = files.read(path);
 		if (read == null) {
 			return null;
 		}

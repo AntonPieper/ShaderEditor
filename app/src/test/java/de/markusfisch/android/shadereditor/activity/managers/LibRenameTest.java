@@ -65,6 +65,95 @@ public class LibRenameTest {
 		assertEquals(X, disk.stored("x.glsl"));
 	}
 
+	private static final String MANIFEST = "{\"libraries\": " +
+			"{\"noise\": \"anna/noise@3\", \"glow\": \"../glow\"}}\n";
+
+	@Test
+	public void theManifestsKeyFollowsItsFolder() throws IOException {
+		open("shader-project.json", MANIFEST);
+		rename("lib/noise", "lib/snoise");
+		assertEquals(MANIFEST.replace("\"noise\":", "\"snoise\":"),
+				text("shader-project.json"));
+		RenameReferences.takeBack(rename, moved -> {
+		});
+		disk.settle();
+		assertEquals(MANIFEST, text("shader-project.json"));
+		assertEquals(MAIN, text("main.frag"));
+	}
+
+	@Test
+	public void theKeyFollowsAlsoWhereNoLineNamesTheLibrary()
+			throws IOException {
+		disk = new ProjectOnDisk(temp.newFolder(), "Rain/main.frag", END,
+				"Rain/shader-project.json", MANIFEST,
+				"Rain/lib/glow/g.glsl", "float g;\n");
+		project = disk.project;
+		rename("Rain/lib/glow", "Rain/lib/shine");
+		assertEquals(MANIFEST.replace("\"glow\":", "\"shine\":"),
+				text("Rain/shader-project.json"));
+	}
+
+	@Test
+	public void onlyALibrarysFolderChangesTheManifest() throws IOException {
+		open("shader-project.json", MANIFEST);
+		rename("lib/noise/x.glsl", "lib/noise/z.glsl");
+		rename("lib/noise", "noise");
+		assertEquals(MANIFEST, disk.stored("shader-project.json"));
+		// None is made for it.
+		open();
+		rename("lib/noise", "lib/snoise");
+		assertFalse(disk.has("shader-project.json"));
+	}
+
+	// Each step leaves a shader that runs, or says why and in which file.
+	@Test
+	public void theWayAUserGoes() throws IOException {
+		String manifest = "{\"libraries\": {\"noise\": \"anna/noise@3\"}}\n";
+		disk = new ProjectOnDisk(temp.newFolder(), "main.frag",
+				"#include <noise/x.glsl>\n" + END, "lib/noise/x.glsl",
+				"float x;\n", "shader-project.json", manifest);
+		project = disk.project;
+		runs("main.frag");
+		rename("main.frag", "a.frag");
+		RenameReferences.Rename first = rename;
+		assertEquals(path("a.frag"), first.named);
+		runs("a.frag");
+		rename("a.frag", "b.frag");
+		assertEquals(path("b.frag"), rename.named);
+		runs("b.frag");
+		undo(rename);
+		runs("a.frag");
+		undo(first);
+		runs("main.frag");
+		assertEquals(manifest, text("shader-project.json"));
+		rename("lib/noise", "lib/snoise");
+		assertNull(rename.named);
+		runs("main.frag");
+		disk.delete(path("shader-project.json"));
+		runs("main.frag");
+		assertEquals(List.of("lib/snoise/x.glsl", "main.frag",
+				"shader-project.json"), disk.shared(path("main.frag")));
+		// Without a main.frag the manifest was all that marked the folder.
+		rename("main.frag", "b.frag");
+		runs("b.frag");
+		disk.delete(path("shader-project.json"));
+		List<String> messages = disk.messages(path("b.frag"));
+		assertTrue(messages.toString(), messages.size() == 1 &&
+				messages.get(0).startsWith("b.frag: ") &&
+				messages.get(0).contains("shader-project.json"));
+	}
+
+	private void runs(String entry) {
+		assertEquals(List.of(), disk.messages(path(entry)));
+	}
+
+	private void undo(RenameReferences.Rename done) {
+		assertNull(RenameReferences.changedSince(done));
+		RenameReferences.takeBack(done, moved -> {
+		});
+		disk.settle();
+	}
+
 	// The manifest is in memory, as after a look at it.
 	@Test
 	public void anOpenManifestSeesWhatTheRenameAndUndoWrite()
@@ -124,8 +213,9 @@ public class LibRenameTest {
 		open();
 		rename("main.frag", "a.frag");
 		assertEquals(path("a.frag"), named());
+		// The manifest is there now, and follows as a file that names it.
 		rename("a.frag", "b.frag");
-		assertEquals(path("b.frag"), named());
+		assertEquals(path("b.frag"), rename.named);
 		// Back to main.frag, the manifest it made is gone.
 		rename("b.frag", "main.frag");
 		assertNull(named());

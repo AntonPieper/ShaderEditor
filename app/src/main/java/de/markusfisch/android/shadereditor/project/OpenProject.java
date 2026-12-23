@@ -313,6 +313,9 @@ public final class OpenProject {
 	private List<Used> used = List.of();
 	// What marks a project folder of the last build, not of used for it.
 	private List<ProjectPath> marks = List.of();
+	// What that build found wrong, also in files it is not made of, as the
+	// manifest.
+	private List<ProjectDiagnostic> found = List.of();
 	// What the file shown sees of the files around it, as last read; the
 	// last reading asked, and how many were.
 	private IncludedNames included = IncludedNames.NONE;
@@ -1500,31 +1503,24 @@ public final class OpenProject {
 	private final Set<ProjectPath> made = new HashSet<>();
 
 	// A main.frag with a lib/ beside it, renamed in its folder, still marks
-	// it through a manifest, which follows the next rename and goes when the
-	// file is main.frag again. On the worker.
+	// it through a manifest, which goes when the file is main.frag again. One
+	// that is there follows in its document (RenameReferences). On the worker.
 	private void keepProject(ProjectPath from, ProjectPath to) {
 		named = null;
 		ProjectPath manifest = ProjectManifest.beside(from);
 		ProjectFiles.Read read = store.read(manifest);
-		if (read instanceof Content content && Arrays.equals(
-				content.bytes(), entry(from))) {
-			if (isMain(to) && made.remove(manifest)) {
+		if (isMain(to) && made.remove(manifest)) {
+			if (read instanceof Content content && Arrays.equals(
+					content.bytes(), entry(from))) {
 				store.delete(manifest);
-			} else {
-				write(manifest, to, content.revision());
 			}
 		} else if (read == null && isMain(from) && (store.noProject() == null
 				|| !from.getFolder().isEmpty()) && hasLibraries(from)) {
-			write(manifest, to, null);
-			made.add(manifest);
-		}
-	}
-
-	private void write(ProjectPath manifest, ProjectPath entry,
-			String revision) {
-		if (!(store.write(manifest, entry(entry), revision) instanceof
-				ProjectStore.Refused)) {
-			named = entry;
+			if (!(store.write(manifest, entry(to), null) instanceof
+					ProjectStore.Refused)) {
+				named = to;
+				made.add(manifest);
+			}
 		}
 	}
 
@@ -1952,6 +1948,8 @@ public final class OpenProject {
 				}
 				used = Collections.unmodifiableList(read);
 				marks = marking;
+				found = preparation != null
+						? preparation.diagnostics() : List.of();
 				usedFor = entry;
 				changed();
 				done.done(new Build(preparation, nothingRuns, generation,
@@ -2574,11 +2572,21 @@ public final class OpenProject {
 		});
 	}
 
-	// False while what runs changed and was not built yet, as the last
-	// build is of what ran before.
+	// Whether the last build read the file at path or has something to say
+	// about it. False while what runs changed and was not built yet, as the
+	// last build is of what ran before.
 	public boolean reads(ProjectPath path) {
 		return running != null && running.equals(usedFor) &&
-				usesWithin(path);
+				(usesWithin(path) || foundIn(path));
+	}
+
+	private boolean foundIn(ProjectPath path) {
+		for (ProjectDiagnostic one : found) {
+			if (path.equals(one.file())) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	// Whether the last build read the file at path, or one below it, or
