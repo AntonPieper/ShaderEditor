@@ -16,7 +16,7 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
  * The places the editor jumped from, the last on top, at most
  * {@link #MOST}: lines of one file, and where Uses was. Between files the
  * row of files and its key lead back. A place is offered in the file its
- * jump went to. A place keeps its offset in its document as the text
+ * jump went to, and dropped on arriving elsewhere. A place keeps its offset in its document as the text
  * changes, as line marks do, and is dropped when the text around it is
  * removed: a place that cannot be told apart is better missing than
  * wrong. What follows going back, Uses showing again, belongs to the

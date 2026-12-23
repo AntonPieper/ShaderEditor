@@ -201,7 +201,7 @@ final class ProjectLinks implements FileLinks {
 		this.project = project;
 		this.file = file;
 		way = holds.wayBack(project);
-		showWay();
+		arrive();
 	}
 
 	void hide() {
@@ -537,19 +537,18 @@ final class ProjectLinks implements FileLinks {
 		}
 	}
 
+	// A file left takes its places along: only the jump that led here stays.
+	private void arrive() {
+		while (top() == null && way.top(this) != null) {
+			way.pop();
+		}
+		showWay();
+	}
+
 	// "Uses" where going back shows Uses again, else a line of this file;
 	// none without a way back.
 	private void showWay() {
 		WayBack.Place place = top();
-		// A file left takes its lines along.
-		while (place == null && way != null) {
-			WayBack.Place left = way.top(this);
-			if (left == null || left.then != null) {
-				break;
-			}
-			way.pop();
-			place = top();
-		}
 		if (place == null) {
 			host.showBack("", 0, null);
 			return;

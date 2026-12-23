@@ -144,9 +144,11 @@ final class OpenedFiles {
 
 	// The deleted file is there again.
 	void putBack(ProjectPath file, Kept kept) {
-		if (kept.scroll() != null) {
-			keep(file, kept.scroll());
-		}
+		// First in the order looked at: the file before stays the one it was.
+		Map<ProjectPath, int[]> later = new LinkedHashMap<>(files);
+		files.clear();
+		files.put(file, kept.scroll());
+		files.putAll(later);
 		if (kept.own() != null) {
 			rows.put(file, new ArrayList<>(kept.own()));
 		}
@@ -162,7 +164,13 @@ final class OpenedFiles {
 
 	// It cannot be opened: it leaves every row.
 	void forget(ProjectPath file) {
-		follow(new Journal.Move(file, null));
+		// A shader keeps its own row: it may be read another time.
+		for (List<ProjectPath> row : rows.values()) {
+			row.remove(file);
+		}
+		files.remove(file);
+		last = null;
+		++version;
 	}
 
 	// Renamed or deleted; whether anything was touched.
