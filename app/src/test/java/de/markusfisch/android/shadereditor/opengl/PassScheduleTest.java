@@ -189,14 +189,16 @@ public class PassScheduleTest {
 	public void aPlanWithACurrentFrameCycleIsAMistake() {
 		var plan = plan("main.frag", MAIN);
 		var pass = plan.passes().get(0);
-		var self = new RenderPlan.Input("self", TextureKind.FLAT,
-				Source.pass(0), Frame.CURRENT, Sampling.PASS, path("main.frag"),
-				1);
-		var cyclic = new RenderPlan(plan.programs(), List.of(
-				new RenderPlan.Pass(0, List.of(self), pass.target(), null,
-						false, true)), 0, List.of());
+		var passes = new java.util.ArrayList<RenderPlan.Pass>();
+		for (int other : new int[]{1, 0}) {
+			passes.add(new RenderPlan.Pass(0, List.of(new RenderPlan.Input(
+					"other", TextureKind.FLAT, Source.pass(other),
+					Frame.CURRENT, Sampling.PASS, path("main.frag"), 1)),
+					pass.target(), null, false, true));
+		}
+		var cyclic = new RenderPlan(plan.programs(), passes, 0, List.of());
 		assertThrows(IllegalArgumentException.class,
-				() -> PassSchedule.of(cyclic, new boolean[1]));
+				() -> PassSchedule.of(cyclic, new boolean[2]));
 	}
 
 	private static PassSchedule schedule(RenderPlan plan) {

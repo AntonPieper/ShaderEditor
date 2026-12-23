@@ -30,11 +30,11 @@ final class GlFramebuffer {
 		return colorAttachment;
 	}
 
-	void setColorAttachment(GlTexture2D colorAttachment) {
+	void setColorAttachment(GlTexture2D colorAttachment, int level) {
 		this.colorAttachment = colorAttachment;
 		if (colorAttachment != null) {
-			width = colorAttachment.getWidth();
-			height = colorAttachment.getHeight();
+			width = Math.max(1, colorAttachment.getWidth() >> level);
+			height = Math.max(1, colorAttachment.getHeight() >> level);
 		}
 	}
 

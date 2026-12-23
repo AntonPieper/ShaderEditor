@@ -35,6 +35,8 @@ final class FrameInputs {
 	int touches;
 	// Of a sound the first of the block, of a picture the one heard now.
 	int soundSample;
+	// The mip level of its target a pass draws.
+	int level;
 
 	// Takes a frame of the project render size as a pass of this size
 	// sees it: its resolution, with pixel positions scaled to it.

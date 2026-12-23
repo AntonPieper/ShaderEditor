@@ -9,6 +9,7 @@ import java.util.Set;
 
 import de.markusfisch.android.shadereditor.project.HostDirective.Filter;
 import de.markusfisch.android.shadereditor.project.HostDirective.Format;
+import de.markusfisch.android.shadereditor.project.HostDirective.Mipmap;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
@@ -62,6 +63,12 @@ final class PlanSupport {
 			if (refusal != null) {
 				errors.add(error(refusal, target.file(), target.line()));
 			}
+			if (target.levels() > 1 && formats.glesVersion() < 3) {
+				errors.add(error("levels= needs OpenGL ES 3.0, and this " +
+						"device only has OpenGL ES 2.0, which draws into " +
+						"no level of a texture but the first", target.file(),
+						target.line()));
+			}
 			for (var input : pass.inputs()) {
 				var source = input.source();
 				var sound = source.kind() == Source.Kind.WORD
@@ -72,7 +79,8 @@ final class PlanSupport {
 							input.file(), input.line()));
 				}
 				if (source.kind() == Source.Kind.PASS &&
-						isLinear(input.sampling()) &&
+						(isLinear(input.sampling()) ||
+								blendsLevels(plan, input)) &&
 						!filters(plan, source.pass(), formats)) {
 					errors.add(error(input.uniform() + " reads " +
 							describe(plan, source.pass()) + " with a linear " +
@@ -114,6 +122,14 @@ final class PlanSupport {
 	@NonNull
 	private static String linear(@NonNull RenderPlan plan, int pass) {
 		return format(plan, pass).bits == 32 ? FLOAT : LINEAR;
+	}
+
+	// Where GL makes the levels it reads the base filter instead.
+	private static boolean blendsLevels(@NonNull RenderPlan plan,
+			@NonNull RenderPlan.Input input) {
+		return input.sampling().mipmap() == Mipmap.LINEAR &&
+				plan.passes().get(input.source().pass()).target()
+						.levels() > 1;
 	}
 
 	private static boolean isLinear(@NonNull Sampling sampling) {

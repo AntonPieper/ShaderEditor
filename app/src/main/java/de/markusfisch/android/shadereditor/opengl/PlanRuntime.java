@@ -62,12 +62,13 @@ final class PlanRuntime implements ShaderSwap.Build {
 			new HashMap<>();
 	private final TextureHandOver<DecodedImages> decoded =
 			new TextureHandOver<>();
-	// The frame another pass drew before it, or a previous frame.
+	// What the pass drawing reads: of itself what its target says, of
+	// others the frame they drew before it or their previous one, on reset
+	// what they start as.
 	@NonNull
-	private final PlanPass.Outputs inFrame;
-	// What a pass drawn on reset reads: what every pass starts as.
-	@NonNull
-	private final PlanPass.Outputs onReset;
+	private final PlanPass.Outputs outputs;
+	private int drawing = -1;
+	private boolean initializing;
 	@Nullable
 	private final CameraSource.Binding camera;
 	// The samples each word that a pass reads names.
@@ -84,11 +85,6 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// its fps= says.
 	@NonNull
 	private final PassClock[] clocks;
-	// What a run of a pass that reads its own last run reads of it, and the
-	// pass drawing a run but the first, or -1.
-	@NonNull
-	private final PlanPass.Outputs inRun;
-	private int runPass = -1;
 	// When what the passes drawn in the frames read changes.
 	private final EnumSet<Change> changes = EnumSet.noneOf(Change.class);
 	// By pass: whether it draws the same picture in every frame, as it
@@ -142,18 +138,13 @@ final class PlanRuntime implements ShaderSwap.Build {
 		this.formats = formats;
 		glesVersion = formats.glesVersion();
 		var targets = this.targets = new PassTarget[passes.size()];
-		inFrame = (pass, location, frame) -> targets[pass] == null
+		outputs = (pass, location, frame) -> targets[pass] == null
 				? null
-				: frame == Frame.PREVIOUS
-						? targets[pass].completed(location)
-						: targets[pass].drawn(location);
-		onReset = (pass, location, frame) -> targets[pass] == null
-				? null
-				: targets[pass].completed(location);
-		inRun = (pass, location, frame) -> pass == runPass &&
-				frame == Frame.PREVIOUS
-				? targets[pass].lastRun(location)
-				: inFrame.get(pass, location, frame);
+				: pass == drawing
+						? targets[pass].own(location, frame)
+						: initializing || frame == Frame.PREVIOUS
+								? targets[pass].completed(location)
+								: targets[pass].drawn(location);
 		clocks = new PassClock[passes.size()];
 		for (int i = 0; i < clocks.length; ++i) {
 			var target = plan.passes().get(i).target();
@@ -193,7 +184,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			boolean stands = linked.changes.equals(EnumSet.of(Change.BUILD)) &&
 					!schedule.keepsHistory(pass);
 			for (var binding : linked.bindings.passes) {
-				stands &= still[binding.pass()];
+				stands &= binding.pass() == pass || still[binding.pass()];
 			}
 			still[pass] = stands;
 		}
@@ -620,7 +611,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 		var why = new String[sizes.length];
 		var mipmaps = new int[sizes.length];
 		for (int i = 0; i < sizes.length; ++i) {
-			if (mipmapped[i] != 0 && sizes[i] != null) {
+			// One that draws its levels itself has them.
+			if (mipmapped[i] != 0 && sizes[i] != null &&
+					plan.passes().get(i).target().levels() == 1) {
 				why[i] = formats.noMipmaps(plan.passes().get(i).target()
 						.format(), sizes[i].width(), sizes[i].height());
 				mipmaps[i] = why[i] == null ? mipmapped[i] : 0;
@@ -651,7 +644,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 			var target = plan.passes().get(i).target();
 			targets[i] = PassTarget.create(device, target,
-					sizes[i], schedule.textures(i), schedule.locations(i),
+					sizes[i], schedule.textures(i),
+					schedule.keepsHistory(i), schedule.locations(i),
 					mipmaps[i], formats, errors);
 			if (targets[i] != null && before != null) {
 				targets[i].goOnFrom(before, stretcher,
@@ -685,8 +679,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 			var pass = plan.passes().get(i).target();
 			if ((target == null) != (sizes[i] == null) ||
 					(target != null && (!target.fits(pass, sizes[i],
-							schedule.textures(i), schedule.locations(i),
-							mipmaps[i]) ||
+							schedule.textures(i), schedule.keepsHistory(i),
+							schedule.locations(i), mipmaps[i]) ||
 							!pass.file().equals(from.plan.passes().get(i)
 									.target().file())))) {
 				return false;
@@ -844,17 +838,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			var clock = clocks[pass];
 			if (clock == null || redraws && clock.hasDrawn() ||
 					clock.advance(frame)) {
-				// A picture that stands is the same after any run.
-				int runs = still[pass] ? 1 : plan.passes().get(pass).target()
-						.steps();
-				for (int run = 0; run < runs; ++run) {
-					if (run > 0) {
-						targets[pass].nextRun();
-					}
-					runPass = run > 0 ? pass : -1;
-					drawPass(pass, builtins, frame, false, run);
-				}
-				runPass = -1;
+				drawPass(pass, builtins, frame);
 			} else {
 				// Held: who reads it gets the picture it drew last, and as
 				// its previous one the picture before that.
@@ -980,7 +964,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 			if (past.pass() != pass || !past.file().equals(fileOf(pass)) ||
 					!past.size().equals(target.size()) ||
 					past.format() != target.format() ||
-					past.locations() != target.read()) {
+					past.locations() != target.read() ||
+					past.completed().length != Integer.bitCount(
+							target.read()) * target.levels()) {
 				return false;
 			}
 		}
@@ -1030,8 +1016,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		if (paused) {
 			for (int pass : schedule.frame) {
 				if (!schedule.keepsHistory(pass)) {
-					drawPass(pass, builtins, frame, false,
-							plan.passes().get(pass).target().steps() - 1);
+					drawPass(pass, builtins, frame);
 				}
 			}
 			stillDrawn = true;
@@ -1204,7 +1189,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 			GlTexture picture;
 			if (initial.kind() == RenderPlan.Source.Kind.PASS) {
 				if (schedule.drawsInitial(i)) {
-					drawPass(initial.pass(), builtins, frame, true, 0);
+					initializing = true;
+					drawPass(initial.pass(), builtins, frame);
+					initializing = false;
 				}
 				picture = targets[initial.pass()].drawn();
 			} else {
@@ -1240,18 +1227,39 @@ final class PlanRuntime implements ShaderSwap.Build {
 		return backbuffer[pass] || seeded == Integer.MAX_VALUE ? 0 : seeded;
 	}
 
-	// With resolution and pixel positions in the target's size, and on
-	// reset with time and frame at zero.
+	// Every level of its target, each as many times as steps= says. On
+	// reset once, and so is a picture that stands, which is the same after
+	// any run, unless one goes on from the run before.
 	private void drawPass(
 			int pass,
 			@NonNull ActiveBuiltins builtins,
+			@NonNull FrameInputs frame) {
+		var target = targets[pass];
+		int runs = initializing || still[pass] && schedule.textures(pass) == 1
+				? 1 : plan.passes().get(pass).target().steps();
+		drawing = pass;
+		for (int at = 0; at < target.levels(); ++at) {
+			for (int run = 0; run < runs; ++run) {
+				target.start(at, run, runs);
+				drawRun(pass, builtins, frame, run);
+			}
+		}
+		drawing = -1;
+		target.finish();
+	}
+
+	// With resolution and pixel positions in the size of the level, and on
+	// reset with time and frame at zero.
+	private void drawRun(
+			int pass,
+			@NonNull ActiveBuiltins builtins,
 			@NonNull FrameInputs frame,
-			boolean initializing,
 			int run) {
 		var target = targets[pass];
 		var linked = passes.get(pass);
 		clear(pass, false);
-		passFrame.scale(frame, target.size().width(), target.size().height());
+		passFrame.scale(frame, target.width(), target.height());
+		passFrame.level = target.level();
 		passFrame.fTimeMax = linked.fTimeMax;
 		if (initializing) {
 			passFrame.time = 0;
@@ -1260,10 +1268,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			clocks[pass].write(passFrame, run);
 		}
 		builtins.write(pass, passFrame);
-		linked.bind(textures, camera, sounds,
-				initializing
-						? onReset
-						: run > 0 ? inRun : inFrame);
+		linked.bind(textures, camera, sounds, outputs);
 		var draw = linked.pass.draw();
 		if (draw != null) {
 			device.drawVertices(draw);

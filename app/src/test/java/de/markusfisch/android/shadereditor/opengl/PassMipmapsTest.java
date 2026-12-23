@@ -84,6 +84,27 @@ public class PassMipmapsTest {
 				next);
 	}
 
+	// Each run reads the one before, so each needs its own.
+	@Test
+	public void everyRunOfStepsMakesThem() {
+		var engine = new FakeEngine(prepare("main.frag", lines(
+				"#pragma se target steps=3",
+				"#pragma se input filter=linear mipmap=linear",
+				"uniform sampler2D backbuffer;",
+				MAIN)), 3);
+		engine.resize(8, 4);
+		engine.draw(0);
+		var frame = frame(engine, 1);
+		var runs = engine.draws("main.frag");
+		var expected = new java.util.ArrayList<String>();
+		for (var run : runs.subList(3, 6)) {
+			expected.add("draw " + run.target());
+			expected.add("mipmap " + run.target());
+		}
+		expected.add("draw 0");
+		assertEquals(expected, frame);
+	}
+
 	// OpenGL ES 2.0 makes no mipmaps of 6x4 without OES_texture_npot:
 	// the input reads with its base filter, and says why.
 	@Test
