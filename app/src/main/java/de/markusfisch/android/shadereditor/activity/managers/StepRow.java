@@ -471,10 +471,18 @@ final class StepRow implements UIManager.Stepping {
 		}
 		String loading = others != null ? others.loading() : null;
 		heading.setText(loading != null ? loading : heading());
-		tiles = new ArrayList<>(left);
+		// A shader hidden goes, unless it is the one open.
+		tiles = new ArrayList<>();
 		Map<OpenedFrom.Entry, Row> theirs = new HashMap<>();
-		for (OpenedFrom.Entry entry : tiles) {
-			if (others != null && entry.key().equals(Others.PLACE)) {
+		for (OpenedFrom.Entry entry : left) {
+			boolean other = others != null &&
+					entry.key().equals(Others.PLACE);
+			if (other && !entry.equals(here) &&
+					others.isHidden(entry.path())) {
+				continue;
+			}
+			tiles.add(entry);
+			if (other) {
 				theirs.put(entry, others.row(entry.path()));
 			}
 		}

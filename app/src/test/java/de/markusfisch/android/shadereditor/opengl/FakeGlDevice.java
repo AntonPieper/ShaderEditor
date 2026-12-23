@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 
+import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.RenderPlan.Sampling;
 import de.markusfisch.android.shadereditor.project.SourceMap;
@@ -25,9 +26,11 @@ import de.markusfisch.android.shadereditor.project.SourceMap;
 // call fail with failAt.
 class FakeGlDevice extends GlDevice {
 	// What one draw read and wrote. target is the texture drawn into, 0
-	// for the surface; framebuffer is the one bound, 0 for the surface.
+	// for the surface; framebuffer is the one bound, 0 for the surface;
+	// points how many a vertex shader drew and how, 0 for a cover.
 	record Draw(int target, int program, Map<Integer, Integer> units,
-			Map<String, float[]> uniforms, int framebuffer) {
+			Map<String, float[]> uniforms, int framebuffer,
+			@Nullable HostDirective.Draw drawn) {
 	}
 
 	static final int EMPTY = -1;
@@ -50,6 +53,13 @@ class FakeGlDevice extends GlDevice {
 	int maxTextureSize = 4096;
 	int maxTextureUnits = 16;
 	int maxOutputs = 4;
+	int maxVertexTextureUnits = 16;
+	int maxCombinedTextureUnits = 32;
+	// What a link that fails says.
+	String linkLog = "L0008 link failed";
+	// The alpha each texture was cleared to last, by name.
+	final Map<Integer, Float> clearedAlpha = new HashMap<>();
+	private float clearAlpha = 1f;
 	// The extensions the context names.
 	String extensions = "";
 	// Whether a framebuffer with a half-float texture is complete. A
@@ -105,6 +115,11 @@ class FakeGlDevice extends GlDevice {
 		return maxOutputs;
 	}
 
+	@Override
+	float getMaxPointSize() {
+		return 64f;
+	}
+
 	// The locations of the attachments of each framebuffer, by its name,
 	// and the draw buffers it was told to draw into, as bits.
 	final Map<Integer, Map<Integer, Integer>> attachments = new HashMap<>();
@@ -126,11 +141,13 @@ class FakeGlDevice extends GlDevice {
 
 	@Override
 	void setClearColor(float red, float green, float blue, float alpha) {
+		clearAlpha = alpha;
 	}
 
 	@Override
 	void clear(int mask) {
 		calls.add("clear " + target());
+		clearedAlpha.put(target(), clearAlpha);
 	}
 
 	@Override
@@ -341,14 +358,25 @@ class FakeGlDevice extends GlDevice {
 	}
 
 	@Override
-	void draw(@NonNull FullScreenQuad quad) {
+	void drawVertices(@NonNull HostDirective.Draw draw) {
+		record(draw);
+		calls.add("drawVertices " + target());
+	}
+
+	private Map<String, float[]> record(@Nullable HostDirective.Draw drawn) {
 		var uniforms = new HashMap<String, float[]>();
 		var written = values.get(program);
 		if (written != null) {
 			uniforms.putAll(written);
 		}
 		draws.add(new Draw(target(), program, new HashMap<>(units), uniforms,
-				framebuffer != null ? framebuffer.getId() : 0));
+				framebuffer != null ? framebuffer.getId() : 0, drawn));
+		return uniforms;
+	}
+
+	@Override
+	void draw(@NonNull FullScreenQuad quad) {
+		var uniforms = record(null);
 		calls.add("draw " + target());
 		var drawn = programs.get(program);
 		int unit = drawn != null ? drawn.getTextureUnit("frame") : -1;
@@ -447,17 +475,33 @@ class FakeGlDevice extends GlDevice {
 	@Override
 	GlProgramBuildResult createProgram(
 			@NonNull String vertexSource,
+			@Nullable SourceMap vertexSourceMap,
 			@NonNull String fragmentSource,
 			@Nullable SourceMap fragmentSourceMap) {
 		if (fails("createProgram")) {
 			return GlProgramBuildResult.failure(List.of(
 					ProjectDiagnostic.error("link failed")));
 		}
+		// As a driver words it, with no line; of a pass's own shaders.
+		if (vertexSourceMap != null && fails("compileVertex")) {
+			return GlProgramBuildResult.vertexFailure(List.of(
+					ProjectDiagnostic.error("syntax error")));
+		}
+		if (vertexSourceMap != null && fails("link")) {
+			return GlProgramBuildResult.linkFailure(DriverLog.parse(linkLog,
+					null));
+		}
 		var uniforms = new ArrayList<GlUniform>();
-		var matcher = UNIFORM.matcher(defined(COMMENT.matcher(fragmentSource)
+		// A pass's own vertex shader declares uniforms too, once a name.
+		var names = new java.util.HashSet<String>();
+		var matcher = UNIFORM.matcher(defined(COMMENT.matcher(fragmentSource +
+				(vertexSourceMap != null ? "\n" + vertexSource : ""))
 				.replaceAll(" ")));
 		int location = 0;
 		while (matcher.find()) {
+			if (!names.add(matcher.group(2))) {
+				continue;
+			}
 			int size = matcher.group(3) != null
 					? Integer.parseInt(matcher.group(3))
 					: 1;
@@ -467,7 +511,23 @@ class FakeGlDevice extends GlDevice {
 					location));
 			location += size;
 		}
+		// As a driver refuses too many samplers of a stage, or of both.
+		String samplers = vertexSourceMap != null
+				? samplers(vertexSource) : "";
+		int all = samplers.isEmpty() ? 0 : samplers.split(" ").length;
+		if (all > maxVertexTextureUnits) {
+			return GlProgramBuildResult.linkFailure(List.of(
+					ProjectDiagnostic.error("L0010 too many samplers in " +
+							"the vertex shader: " + samplers)));
+		}
 		var program = new GlProgram(nextName++, uniforms);
+		var tooMany = program.checkTextureUnits(vertexSourceMap != null
+				? maxCombinedTextureUnits : maxTextureUnits);
+		if (tooMany != null) {
+			return vertexSourceMap != null
+					? GlProgramBuildResult.linkFailure(List.of(tooMany))
+					: GlProgramBuildResult.failure(List.of(tooMany));
+		}
 		programs.put(program.getId(), program);
 		return GlProgramBuildResult.success(program);
 	}
@@ -487,6 +547,19 @@ class FakeGlDevice extends GlDevice {
 					name.getValue());
 		}
 		return source;
+	}
+
+	// The sampler uniforms source declares, by name.
+	@NonNull
+	private static String samplers(@NonNull String source) {
+		var names = new ArrayList<String>();
+		var matcher = UNIFORM.matcher(COMMENT.matcher(source).replaceAll(" "));
+		while (matcher.find()) {
+			if (matcher.group(1).startsWith("sampler")) {
+				names.add(matcher.group(2));
+			}
+		}
+		return String.join(" ", names);
 	}
 
 	@Override

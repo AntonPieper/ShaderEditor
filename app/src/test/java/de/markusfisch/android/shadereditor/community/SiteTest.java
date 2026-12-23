@@ -462,7 +462,7 @@ public class SiteTest {
 		Result r = new Result();
 		site.shader(new Index.Shader("anna/Ink", "Ink", "", "anna", "", null,
 				List.of(), null, null, zip, 0, 0, null, "", "", "",
-				""), r);
+				"", List.of(), "Ink.frag"), r);
 		return r.await();
 	}
 

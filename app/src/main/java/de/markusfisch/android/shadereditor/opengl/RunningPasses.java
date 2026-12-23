@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
+import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.PassOutputs;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -80,6 +81,8 @@ public record RunningPasses(@NonNull List<Row> rows) {
 	 * @param outputs    the out variables of a pass that has several and
 	 *                   that are read, by location; none for one with a
 	 *                   single picture
+	 * @param draw       what its vertex shader draws, null for none
+	 * @param pointSize  the widest point of the device, in pixels
 	 */
 	public record Row(
 			@NonNull ProjectPath file,
@@ -94,13 +97,28 @@ public record RunningPasses(@NonNull List<Row> rows) {
 			@NonNull SizeLine sizeLine,
 			int fps,
 			int steps,
-			@NonNull List<PassOutputs.Output> outputs) {
+			@NonNull List<PassOutputs.Output> outputs,
+			@Nullable HostDirective.Draw draw,
+			int pointSize) {
 		public Row {
 			reads = List.copyOf(reads);
 			pictures = List.copyOf(pictures);
 			words = List.copyOf(words);
 			problems = List.copyOf(problems);
 			outputs = List.copyOf(outputs);
+		}
+
+		public Row(@NonNull ProjectPath file, @NonNull Kind kind,
+				boolean output, boolean drawn, @NonNull List<Read> reads,
+				@NonNull List<ProjectPath> pictures,
+				@NonNull List<String> words,
+				@Nullable ProjectPath startsFrom,
+				@NonNull List<ProjectDiagnostic> problems,
+				@NonNull SizeLine sizeLine, int fps, int steps,
+				@NonNull List<PassOutputs.Output> outputs) {
+			this(file, kind, output, drawn, reads, pictures, words,
+					startsFrom, problems, sizeLine, fps, steps, outputs, null,
+					1);
 		}
 
 		public Row(@NonNull ProjectPath file, @NonNull Kind kind,
@@ -167,7 +185,8 @@ public record RunningPasses(@NonNull List<Row> rows) {
 			@NonNull RenderPlan plan,
 			@NonNull PassSchedule schedule,
 			@NonNull boolean[] backbuffer,
-			@NonNull List<ProjectDiagnostic> warnings) {
+			@NonNull List<ProjectDiagnostic> warnings,
+			int pointSize) {
 		var passes = plan.passes();
 		int count = passes.size();
 		var order = order(plan, schedule);
@@ -232,7 +251,8 @@ public record RunningPasses(@NonNull List<Row> rows) {
 					sizeLine(plan.programs().get(pass.program()), pass),
 					pass.target().fps(), pass.target().steps(),
 					written(plan.programs().get(pass.program()),
-							schedule.locations(index))));
+							schedule.locations(index)),
+					pass.draw(), pointSize));
 		}
 		return new RunningPasses(rows);
 	}
