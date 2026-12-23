@@ -121,11 +121,12 @@ final class UpdateLines implements CodeView.RowFix {
 		});
 	}
 
-	private void write(@NonNull Found found,
+	void write(@NonNull Found found,
 			@NonNull OpenProject.FolderTexts folder,
 			@NonNull Documents documents) {
 		List<String> told = new ArrayList<>();
-		String changed = write(found, folder.texts(), documents, new Update());
+		String changed = write(found, folder.texts(), documents,
+				host.links() != null ? new Update() : null);
 		if (changed != null) {
 			told.add(context().getString(R.string.update_changed, changed));
 		} else if (!found.left().isEmpty()) {
@@ -175,7 +176,7 @@ final class UpdateLines implements CodeView.RowFix {
 	@Nullable
 	static String write(@NonNull Found found,
 			@NonNull Map<ProjectPath, Text> texts,
-			@NonNull Documents documents, @NonNull Update update) {
+			@NonNull Documents documents, @Nullable Update update) {
 		for (ProjectPath file : found.now().keySet()) {
 			Document document = documents.of(file);
 			if (document == null || !document.text().toString().equals(
@@ -186,13 +187,15 @@ final class UpdateLines implements CodeView.RowFix {
 		for (Map.Entry<ProjectPath, String> entry : found.now().entrySet()) {
 			Document document = documents.of(entry.getKey());
 			write(document, entry.getValue(), update);
-			update.changed.put(document, entry.getKey());
+			if (update != null) {
+				update.changed.put(document, entry.getKey());
+			}
 		}
 		return null;
 	}
 
 	private static void write(@NonNull Document document,
-			@NonNull String now, @NonNull Update update) {
+			@NonNull String now, @Nullable Update update) {
 		String was = document.text().toString();
 		int start = 0;
 		int end = Math.min(was.length(), now.length());
@@ -207,7 +210,10 @@ final class UpdateLines implements CodeView.RowFix {
 		document.beginBatch();
 		document.replace(start, was.length() - tail,
 				Text.of(now.substring(start, now.length() - tail)));
-		document.link(update);
+		// Without a folder it is a step like any other.
+		if (update != null) {
+			document.link(update);
+		}
 		document.endBatch();
 	}
 
