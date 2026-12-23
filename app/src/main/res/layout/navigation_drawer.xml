@@ -33,7 +33,19 @@
 		android:layout_height="@dimen/se_hairline"
 		android:background="?attr/colorOutlineVariant" />
 
-	<include layout="@layout/navigation_lists" />
+	<!-- Pulled down, the level shown is read again, as Reload in the menu
+		does. -->
+	<androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+		android:id="@+id/navigation_refresh"
+		android:layout_width="match_parent"
+		android:layout_height="0dp"
+		android:layout_weight="1">
+
+		<include
+			layout="@layout/navigation_lists"
+			android:layout_width="match_parent"
+			android:layout_height="match_parent" />
+	</androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
 
 	<!-- The hairline on top goes with the bar. Search and the menu stay at
 		the end; New and Open are before them, one under the other where

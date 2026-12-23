@@ -35,6 +35,7 @@ import androidx.core.util.Consumer;
 import androidx.core.util.Supplier;
 import androidx.core.view.MenuCompat;
 import androidx.core.view.AccessibilityDelegateCompat;
+import androidx.core.view.MenuCompat;
 import androidx.core.view.MenuItemCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
@@ -43,6 +44,7 @@ import androidx.core.view.GravityCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.color.MaterialColors;
@@ -177,6 +179,7 @@ public class NavigationDrawer implements ShaderList {
 	private final View drawer;
 	private final Host host;
 	private final View menu;
+	private final SwipeRefreshLayout refresh;
 	private final MaterialButton newButton;
 	private final View openButton;
 	private final View choices;
@@ -412,6 +415,10 @@ public class NavigationDrawer implements ShaderList {
 
 		menu = drawer.findViewById(R.id.navigation_menu);
 		menu.setOnClickListener(v -> showLookMenu());
+		refresh = drawer.findViewById(R.id.navigation_refresh);
+		refresh.setOnRefreshListener(this::reload);
+		// The list shown is inside a frame, which never scrolls itself.
+		refresh.setOnChildScrollUpCallback((parent, child) -> isScrolled());
 		newButton = drawer.findViewById(R.id.navigation_new);
 		openButton = drawer.findViewById(R.id.navigation_open);
 		choices = drawer.findViewById(R.id.navigation_choices);
@@ -1863,10 +1870,52 @@ public class NavigationDrawer implements ShaderList {
 		}
 	}
 
+	private boolean isScrolled() {
+		return browser.list().canScrollVertically(-1);
+	}
+
+	// Pictures or a list, and apart from that Reload, on every level.
 	private void showLookMenu() {
-		showChoice(menu, R.string.nav_pictures, R.string.nav_list,
-				ShaderEditorApp.preferences.drawerPictures(),
-				ShaderEditorApp.preferences::setDrawerPictures);
+		PopupMenu popup = new PopupMenu(drawer.getContext(), menu,
+				Gravity.END);
+		Menu items = popup.getMenu();
+		MenuCompat.setGroupDividerEnabled(items, true);
+		boolean pictures = ShaderEditorApp.preferences.drawerPictures();
+		items.add(1, R.string.nav_pictures, Menu.NONE, R.string.nav_pictures)
+				.setChecked(pictures);
+		items.add(1, R.string.nav_list, Menu.NONE, R.string.nav_list)
+				.setChecked(!pictures);
+		items.setGroupCheckable(1, true, true);
+		items.add(2, R.string.nav_reload, Menu.NONE, R.string.nav_reload);
+		popup.setOnMenuItemClickListener(item -> {
+			if (item.getItemId() == R.string.nav_reload) {
+				refresh.setRefreshing(true);
+				reload();
+			} else {
+				ShaderEditorApp.preferences.setDrawerPictures(
+						item.getItemId() == R.string.nav_pictures);
+				browser.refresh();
+			}
+			return true;
+		});
+		popup.show();
+	}
+
+	// The level shown is read again: Community asks the site, a folder
+	// its storage.
+	private void reload() {
+		Level level = browser.level();
+		if (others != null && others.areIn(level) && !Explore.EXAMPLES.equals(
+				Explore.place(level.path()))) {
+			others.reload(() -> refresh.setRefreshing(false));
+			return;
+		}
+		if (browser.folder() != null) {
+			browser.folder().reread(level);
+		}
+		loadRecent();
+		browser.refresh();
+		refresh.setRefreshing(false);
 	}
 
 	private void showOrderMenu(@NonNull View anchor) {

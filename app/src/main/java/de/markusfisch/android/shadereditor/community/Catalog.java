@@ -53,6 +53,15 @@ public final class Catalog {
 		Set<String> get();
 	}
 
+	/** What a reload brought. */
+	public interface Reloaded {
+		/**
+		 * How many shaders are new and how many on the phone have an
+		 * update; -1 each where the site gave no answer.
+		 */
+		void reloaded(int fresh, int updates);
+	}
+
 	public interface Opening {
 		Opened open();
 	}
@@ -98,6 +107,9 @@ public final class Catalog {
 	// Whether the site answered since the drawer was opened.
 	private boolean answered;
 	private boolean reading;
+	// Who waits for the answer to a reload, and what stood when asked.
+	private Reloaded reloading;
+	private All reloadedFrom;
 	private boolean asking;
 	private Site.Failure failure;
 	// Counts the looks and the answers that came: what was asked before
@@ -171,6 +183,64 @@ public final class Catalog {
 				});
 			});
 		}
+	}
+
+	/**
+	 * Somebody asks for it anew: the site is asked at once, and what it
+	 * answers stands, new ones and updates with it.
+	 */
+	public void reload(Reloaded done) {
+		read(() -> {
+			offline = !connection.isThere();
+			failure = null;
+			++since;
+			recount();
+			reloading = done;
+			reloadedFrom = stands != null ? stands : all;
+			if (!asking) {
+				send(opened.site().asking());
+			}
+			changed();
+		});
+	}
+
+	private void reloaded(Site.Failure why) {
+		Reloaded done = reloading;
+		if (done == null) {
+			return;
+		}
+		reloading = null;
+		All from = reloadedFrom;
+		reloadedFrom = null;
+		int fresh = why == null ? 0 : -1;
+		int updates = fresh;
+		if (why == null) {
+			stands = all;
+			findNews();
+			for (Index.Shader shader : all.byId().values()) {
+				Index.Shader had = from != null
+						? had(from, shader)
+						: null;
+				if (from == null || isHidden(shader)) {
+					continue;
+				} else if (had == null) {
+					++fresh;
+				} else if (!had.zip().sha256()
+						.equals(shader.zip().sha256()) && isKept(shader)) {
+					++updates;
+				}
+			}
+		}
+		changed();
+		done.reloaded(fresh, updates);
+	}
+
+	private static Index.Shader had(All from, Index.Shader shader) {
+		Index.Shader had = from.byId().get(shader.id());
+		for (String was : shader.was()) {
+			had = had != null ? had : from.byId().get(was);
+		}
+		return had;
 	}
 
 	// Shaders come to the phone and are let go without the list being read.
@@ -426,6 +496,7 @@ public final class Catalog {
 				see(all);
 			}
 			setFailure(why, asked != since);
+			reloaded(why);
 		});
 	}
 

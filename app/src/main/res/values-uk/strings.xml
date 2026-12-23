@@ -1050,4 +1050,12 @@
 	<string name="about_open_update">Відкрити оновлення</string>
 	<string name="about_open_previous">Відкрити попередню версію</string>
 	<string name="about_has_changes">У ній ваші зміни</string>
+	<string name="nav_reload">Оновити</string>
+	<string name="nav_nothing_new">Нічого нового</string>
+	<plurals name="nav_updates">
+		<item quantity="one">%d оновлення</item>
+		<item quantity="few">%d оновлення</item>
+		<item quantity="many">%d оновлень</item>
+		<item quantity="other">%d оновлення</item>
+	</plurals>
 </resources>

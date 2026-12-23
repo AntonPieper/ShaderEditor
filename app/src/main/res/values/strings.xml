@@ -993,4 +993,10 @@
 	<string name="about_open_update">Open the update</string>
 	<string name="about_open_previous">Open the previous version</string>
 	<string name="about_has_changes">It has your changes</string>
+	<string name="nav_reload">Reload</string>
+	<string name="nav_nothing_new">Nothing new</string>
+	<plurals name="nav_updates">
+		<item quantity="one">%d update</item>
+		<item quantity="other">%d updates</item>
+	</plurals>
 </resources>

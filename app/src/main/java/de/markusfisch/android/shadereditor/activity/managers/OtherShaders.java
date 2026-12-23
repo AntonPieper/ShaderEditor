@@ -68,6 +68,8 @@ final class OtherShaders implements FolderSource.Decoration,
 	private boolean seen;
 	// Whether the site was asked for since somebody last looked.
 	private boolean asked;
+	// What the last reload found, until somebody looks anew.
+	private String answered;
 
 	/**
 	 * Those of activity, or null where nothing may be loaded.
@@ -209,8 +211,41 @@ final class OtherShaders implements FolderSource.Decoration,
 	void look(boolean entered) {
 		seen = true;
 		asked = entered;
+		answered = null;
 		hold.allNew &= entered;
 		catalog.look(entered);
+	}
+
+	/**
+	 * Ask the site at once, and say under the path what it brought; done
+	 * is run once it answered or did not.
+	 */
+	void reload(@NonNull Runnable done) {
+		seen = true;
+		asked = true;
+		answered = null;
+		catalog.reload((fresh, updates) -> {
+			if (fresh >= 0) {
+				answered = came(fresh, updates);
+				changed.run();
+			}
+			done.run();
+		});
+	}
+
+	@NonNull
+	private String came(int fresh, int updates) {
+		List<String> parts = new ArrayList<>();
+		if (fresh > 0) {
+			parts.add(activity.getString(R.string.nav_new_count, fresh));
+		}
+		if (updates > 0) {
+			parts.add(activity.getResources().getQuantityString(
+					R.plurals.nav_updates, updates, updates));
+		}
+		return parts.isEmpty()
+				? activity.getString(R.string.nav_nothing_new)
+				: String.join(", ", parts);
 	}
 
 	/** The drawer is open without having been opened, as after a turn. */
@@ -1029,6 +1064,8 @@ final class OtherShaders implements FolderSource.Decoration,
 		String loading = loading();
 		if (loading != null) {
 			return loading;
+		} else if (answered != null) {
+			return answered;
 		} else if (catalog.isAsking()) {
 			// What stands is asked for anew without a word.
 			return others

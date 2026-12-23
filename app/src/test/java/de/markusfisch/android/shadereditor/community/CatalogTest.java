@@ -17,6 +17,7 @@ import java.io.IOException;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -48,6 +49,8 @@ public class CatalogTest {
 	private Catalog catalog;
 	private volatile boolean connected = true;
 	private volatile Site.Opener opener;
+	// The ids of which the phone holds some version.
+	private volatile Set<String> onPhone = Set.of();
 
 	@Before
 	public void setUp() throws IOException {
@@ -72,7 +75,7 @@ public class CatalogTest {
 	// As the app makes it after its process died.
 	private Catalog catalog() {
 		return new Catalog(() -> new Catalog.Opened(new Site(ROOT, shelf,
-				pool, url -> opener.open(url)), shelf), () -> connected, own,
+				pool, url -> opener.open(url)), shelf, () -> onPhone), () -> connected, own,
 				posted::add);
 	}
 
@@ -227,6 +230,42 @@ public class CatalogTest {
 		look(true);
 		assertNull(catalog.failure());
 		assertEquals(List.of("anna/A"), later());
+	}
+
+	private final List<String> came = new ArrayList<>();
+
+	private void reload() throws InterruptedException {
+		catalog.reload((fresh, updates) -> came.add(fresh + " " + updates));
+		settle();
+	}
+
+	@Test
+	public void aReloadAsksAtOnceAndWhatItBringsStands() throws Exception {
+		look(true);
+		catalog.look(false);
+		int before = sent();
+		reload();
+		assertEquals(before + 2, sent());
+		assertEquals(List.of("0 0"), came);
+		onPhone = Set.of("anna/A");
+		server.on(ALL, all("anna/A 1", "ben/B 5", "carl/C 2")
+				.replace(sum("anna/A"), sum("anna/new")));
+		came.clear();
+		reload();
+		assertEquals(List.of("1 1"), came);
+		assertEquals(List.of("ben/B", "carl/C", "anna/A"), standing());
+		assertEquals(List.of(), later());
+	}
+
+	@Test
+	public void aReloadWithoutAnAnswerSaysAsToday() throws Exception {
+		look(true);
+		catalog.look(false);
+		server.close();
+		reload();
+		assertEquals(List.of("-1 -1"), came);
+		assertTrue(catalog.isUnreached());
+		assertEquals(List.of("ben/B", "anna/A"), standing());
 	}
 
 	@Test

@@ -942,4 +942,9 @@
 	<string name="about_open_update">開啟更新</string>
 	<string name="about_open_previous">開啟上一版本</string>
 	<string name="about_has_changes">其中有你的變更</string>
+	<string name="nav_reload">重新載入</string>
+	<string name="nav_nothing_new">沒有新內容</string>
+	<plurals name="nav_updates">
+		<item quantity="other">%d 個更新</item>
+	</plurals>
 </resources>

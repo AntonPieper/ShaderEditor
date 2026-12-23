@@ -1045,4 +1045,12 @@
 	<string name="about_open_update">Открыть обновление</string>
 	<string name="about_open_previous">Открыть прошлую версию</string>
 	<string name="about_has_changes">В ней ваши изменения</string>
+	<string name="nav_reload">Обновить</string>
+	<string name="nav_nothing_new">Ничего нового</string>
+	<plurals name="nav_updates">
+		<item quantity="one">%d обновление</item>
+		<item quantity="few">%d обновления</item>
+		<item quantity="many">%d обновлений</item>
+		<item quantity="other">%d обновления</item>
+	</plurals>
 </resources>
