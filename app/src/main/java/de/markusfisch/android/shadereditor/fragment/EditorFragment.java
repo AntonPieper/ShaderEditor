@@ -917,6 +917,9 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		if (at < 0 && text != null) {
 			at = text.indexOf("uniform samplerCube " + name + ";");
 		}
+		if (at < 0 && text != null) {
+			at = text.indexOf("uniform highp sampler2D " + name + ";");
+		}
 		if (at > -1) {
 			int line = 1;
 			for (int i = 0; i < at; ++i) {

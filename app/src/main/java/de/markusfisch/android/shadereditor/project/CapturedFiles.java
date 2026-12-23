@@ -23,6 +23,8 @@ final class CapturedFiles implements ProjectFiles {
 
 	// What the message for a file that is not there starts with.
 	static final String NOT_FOUND = "File not found: ";
+	// What follows it where an input's file has a word as its name.
+	static final String WITHOUT_QUOTES = " (the %s is read without quotes)";
 
 	CapturedFiles(ProjectFiles files, ProjectLimits limits) {
 		this.files = files;
