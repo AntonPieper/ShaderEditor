@@ -55,6 +55,7 @@
 	<string name="run_mode">Run mode</string>
 	<string name="update_delay">Update delay</string>
 	<string name="text_size">Text size</string>
+	<string name="number_text_size_label">Size in sp</string>
 	<string name="font">Font</string>
 	<string name="font_licences">Font licences</string>
 	<string name="use_ligatures">Use ligatures</string>

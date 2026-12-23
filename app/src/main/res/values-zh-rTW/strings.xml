@@ -52,6 +52,7 @@
 	<string name="run_mode">執行模式</string>
 	<string name="update_delay">更新延遲</string>
 	<string name="text_size">字型大小</string>
+	<string name="number_text_size_label">字型大小（sp）</string>
 	<string name="font">字型</string>
 	<string name="font_licences">字型授權</string>
 	<string name="use_ligatures">啟用連字 (Ligatures)</string>

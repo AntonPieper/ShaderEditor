@@ -55,6 +55,7 @@
 	<string name="run_mode">Режим запуску</string>
 	<string name="update_delay">Затримка оновлення</string>
 	<string name="text_size">Розмір тексту</string>
+	<string name="number_text_size_label">Розмір у sp</string>
 	<string name="font">Шрифт</string>
 	<string name="font_licences">Ліцензії шрифтів</string>
 	<string name="use_ligatures">Використовувати лігатури</string>

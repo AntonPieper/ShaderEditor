@@ -55,6 +55,7 @@
 	<string name="run_mode">Режим исполнения</string>
 	<string name="update_delay">Задержка в обновлении</string>
 	<string name="text_size">Размер шрифта</string>
+	<string name="number_text_size_label">Размер в sp</string>
 	<string name="font">Шрифт</string>
 	<string name="font_licences">Лицензии шрифтов</string>
 	<string name="use_ligatures">Использовать лигатуры</string>
