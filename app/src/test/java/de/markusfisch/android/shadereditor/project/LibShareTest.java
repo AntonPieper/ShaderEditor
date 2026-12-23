@@ -15,9 +15,11 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -93,8 +95,9 @@ public class LibShareTest {
 		put("Rain/passes/blur.frag", MAIN);
 		for (String entry : new String[]{"main.frag", "passes/blur.frag"}) {
 			Sharing sharing = share(rain, entry);
-			File zip = sharing.write(temp.newFolder(), "Rain", null, 1f, "1",
-					TIME);
+			// Named after the shader, the folder in it after the project.
+			File zip = sharing.write(temp.newFolder(), "blur", "Rain", null,
+					1f, "1", TIME);
 			File library = temp.newFolder();
 			Map<String, String> got = importInto(library, zip);
 
@@ -169,39 +172,170 @@ public class LibShareTest {
 				names(sharing));
 	}
 
-	// One listing for each folder of a library, however many its files.
+	// On a SAF tree each folder of a library is listed once and no file is
+	// asked for by itself over and over.
 	@Test
-	public void eachFolderOfALibraryIsListedOnce() throws Exception {
-		for (int i = 0; i < 40; ++i) {
-			put("Rain/lib/noise/f" + i + ".glsl", "");
+	public void aProviderIsAskedForEachThingOnce() throws Exception {
+		FakeDocuments documents = new FakeDocuments();
+		documents.put("main.frag", "#include <noise/n.glsl>\nvoid main() {}\n");
+		documents.put("shader-project.json", SENT);
+		documents.put("lib/noise/n.glsl", "float n() { return 1.0; }\n");
+		for (int i = 0; i < 30; ++i) {
+			documents.put("lib/noise/a/" + i + ".glsl", "");
 		}
-		List<ProjectPath> listed = new ArrayList<>();
-		DirectoryProjectFiles files = new DirectoryProjectFiles(source);
 
-		Sharing.of(new Listed(files, listed), null,
-				path("Rain/main.frag"), BuiltinNames.ALL);
+		Sharing sharing = Sharing.of(new SafProjectFiles(documents,
+				documents.root.id), null, path("main.frag"),
+				BuiltinNames.ALL);
 
-		assertEquals(List.of(path("Rain/lib/noise"),
-				path("Rain/lib/noise/demo"),
-				path("Rain/lib/noise/demo/tief")), sorted(listed));
+		assertEquals(33, sharing.files().size());
+		assertTrue(documents.calls.size() + " calls: " + documents.calls,
+				documents.calls.size() < 33 + 10);
 	}
 
+	// A copy, of a folder or of somebody else's shader, takes no path to a
+	// library of one's own along.
 	@Test
-	public void savingACopyRewritesOrDropsTheOwnPaths() throws Exception {
-		Library library = new Library(temp.newFolder("Shaders"),
-				temp.newFolder("state"));
-		File shaders = new File(temp.getRoot(), "Shaders");
-		// A folder of another root: the path cannot lead there.
-		assertEquals(SENT, copy(library, shaders, "Rain/shader-project.json",
-				"Sun/shader-project.json", false));
-		// Of the library itself, where it holds the library named.
-		Files.createDirectories(new File(shaders, "deep/glow").toPath());
-		Files.createDirectories(new File(shaders, "mine").toPath());
-		assertEquals("{\"libraries\": {\"glow\": \"../deep/glow\"}}",
-				copy(library, shaders, "deep/a/shader-project.json",
-						"b/shader-project.json", true,
-						"{\"libraries\": {\"glow\": \"../glow\", " +
-								"\"gone\": \"../gone\"}}"));
+	public void aCopyLeavesTheOwnPathsBehind() throws Exception {
+		File shaders = temp.newFolder("Shaders");
+		Library library = new Library(shaders, temp.newFolder("state"));
+		Library.Copy copy = library.copy(Map.of(
+				path("Rain/shader-project.json"),
+				path("Sun/shader-project.json")));
+		assertNotNull(copy.write(path("Rain/shader-project.json"),
+				bytes(MANIFEST), null));
+		assertEquals(SENT, read(new File(shaders, "Sun/shader-project.json")));
+
+		assertNull(library.copyWhole(temp.newFolder("aside"), Map.of(
+				path("main.frag"), bytes("void main() {}\n"),
+				path("shader-project.json"), bytes(MANIFEST)),
+				path("main.frag"), null, "Whole").problem());
+		assertEquals(SENT, read(new File(shaders,
+				"Whole/shader-project.json")));
+	}
+
+	// Refused halfway, a copy of somebody else's shader leaves nothing.
+	@Test
+	public void aCopyThatCannotBeWrittenLeavesNothing() throws Exception {
+		File shaders = temp.newFolder("Shaders");
+		File aside = temp.newFolder("aside");
+		Map<ProjectPath, byte[]> files = new LinkedHashMap<>();
+		files.put(path("a.glsl"), bytes(""));
+		// A file cannot hold another, as a full disk cannot take one.
+		files.put(path("a.glsl/b.glsl"), bytes(""));
+
+		assertNotNull(new Library(shaders, temp.newFolder("state"))
+				.copyWhole(aside, files, path("a.glsl"), null, "Rain")
+				.problem());
+
+		assertEquals(0, aside.list().length);
+		assertEquals(0, shaders.list().length);
+	}
+
+	// What the last build read is copied for a line half typed: the library
+	// it is in is whole there too.
+	@Test
+	public void aHalfTypedLineKeepsTheLibraryWhole() throws Exception {
+		ProjectOnDisk disk = rain(temp.newFolder());
+		disk.build(path("passes/blur.frag"));
+		disk.project.load(path("passes/blur.frag"), ProjectStore.UNKNOWN,
+				problem -> assertNull(problem));
+		disk.settle();
+		disk.project.document(path("passes/blur.frag"))
+				.replace(0, 5, Text.of(""));
+
+		List<ProjectPath> paths = reads(disk, "passes/blur.frag");
+
+		assertTrue(paths.toString(), paths.containsAll(List.of(
+				path("lib/noise/n.glsl"), path("lib/noise/LICENSE"),
+				path("shader-project.json"))));
+	}
+
+	// A file of a library, or its manifest, that cannot be read is told:
+	// Share names it, Save a copy fails and leaves nothing.
+	@Test
+	public void whatCannotBeReadIsToldAndNothingHalfStays()
+			throws Exception {
+		for (String unreadable : new String[]{"lib/noise/n.glsl",
+				"lib/noise/LICENSE", "shader-project.json"}) {
+			File folder = temp.newFolder();
+			ProjectOnDisk disk = rain(folder);
+			assertTrue(new File(folder, "project/" + unreadable)
+					.setReadable(false));
+			File shaders = temp.newFolder();
+			Library library = new Library(shaders, temp.newFolder());
+
+			List<ProjectPath> paths = reads(disk, "main.frag");
+			Map<ProjectPath, ProjectPath> places = library.places(
+					path("main.frag"), paths, "Rain");
+			Library.Copy copy = library.copy(places);
+			Map<ProjectPath, String> problems = new LinkedHashMap<>();
+			disk.project.moment().copyTo(copy, paths, problems::putAll);
+			disk.settle();
+
+			if (!unreadable.endsWith(".glsl")) {
+				List<String> missing = new ArrayList<>();
+				disk.project.share(BuiltinNames.ALL, path("passes/blur.frag"),
+						(sharing, problem) ->
+								missing.addAll(sharing.missing()));
+				disk.settle();
+				assertEquals(List.of(unreadable), missing);
+			}
+			assertNotNull(unreadable, problems.get(path(unreadable)));
+			assertNull(copy.undo());
+			assertEquals(unreadable, 0, shaders.list().length);
+		}
+	}
+
+	// Storage that fills up is told for the file it could not take.
+	@Test
+	public void aFullStorageIsToldByTheCopy() throws Exception {
+		ProjectOnDisk disk = rain(temp.newFolder());
+		List<ProjectPath> paths = reads(disk, "main.frag");
+		Map<ProjectPath, String> problems = new LinkedHashMap<>();
+
+		disk.project.moment().copyTo(new Counting(1), paths,
+				problems::putAll);
+		disk.settle();
+
+		assertTrue(problems.toString(),
+				problems.containsValue("no space left"));
+	}
+
+	// Libraries far larger than the heap, sparse files: Save a copy holds
+	// one file at a time, Share refuses with a sentence.
+	@Test
+	public void aLibraryLargerThanTheHeapIsCopiedWholeAndNotShared()
+			throws Exception {
+		File folder = temp.newFolder();
+		ProjectOnDisk disk = rain(folder);
+		int count = (int) (Runtime.getRuntime().maxMemory() >> 24) + 8;
+		for (int i = 0; i < count; ++i) {
+			try (RandomAccessFile file = new RandomAccessFile(new File(folder,
+					"project/lib/noise/" + i + ".png"), "rw")) {
+				file.setLength(1 << 24);
+			}
+		}
+
+		List<ProjectPath> paths = reads(disk, "main.frag");
+		Counting copy = new Counting(Integer.MAX_VALUE);
+		disk.project.moment().copyTo(copy, paths, problems -> {
+			for (String problem : problems.values()) {
+				assertNull(problem);
+			}
+		});
+		disk.settle();
+		assertEquals(paths.size(), copy.written);
+		assertTrue(paths.size() > count);
+
+		String[] why = {null};
+		disk.project.share(BuiltinNames.ALL, path("main.frag"),
+				(sharing, problem) -> {
+					assertNull(sharing);
+					why[0] = problem;
+				});
+		disk.settle();
+		assertEquals("its libraries hold more than 16 MiB", why[0]);
 	}
 
 	// A folder that is a project itself goes into one folder of its name.
@@ -260,7 +394,7 @@ public class LibShareTest {
 	}
 
 	@Test
-	public void aManyThousandLibrariesAreRelinked() {
+	public void aManyThousandLibrariesAreLeftOut() {
 		StringBuilder manifest = new StringBuilder("{\"libraries\": {");
 		for (int i = 0; i < 20000; ++i) {
 			manifest.append(i > 0 ? "," : "").append("\n\"l").append(i)
@@ -268,22 +402,78 @@ public class LibShareTest {
 		}
 		manifest.append("}}");
 
-		assertEquals("{\"libraries\": {}}", ProjectManifest.relink(
-				manifest.toString(), link -> null));
+		assertEquals("{\"libraries\": {}}", ProjectManifest.sent(
+				manifest.toString()));
 	}
 
-	private String copy(Library library, File shaders, String from,
-			String to, boolean own) throws IOException {
-		return copy(library, shaders, from, to, own, MANIFEST);
+	// First, middle, last and only entry go; all else stays as written.
+	@Test
+	public void onlyTheEntriesOfOwnPathsGo() {
+		String[][] rows = {
+				{"{\"libraries\":{\"a\":\"../a\",\"b\":\"x/b@1\",\"c\":\"../c\"}}",
+						"{\"libraries\":{\"b\":\"x/b@1\"}}"},
+				{"{\"libraries\":{\"a\":\"x/a@1\" , \"b\":\"../b\" , \"c\":[1,{}]}}",
+						"{\"libraries\":{\"a\":\"x/a@1\" , \"c\":[1,{}]}}"},
+				{"\uFEFF{\"libraries\":{\"ü\":\"\\u002e./ü\"},\r\n\"entry\":\"ä.frag\"}",
+						"\uFEFF{\"libraries\":{},\r\n\"entry\":\"ä.frag\"}"},
+				{"{\"libraries\":[\"../a\"]}", "{\"libraries\":[\"../a\"]}"},
+				{"{\"libraries\":{\"a\":\"../a\"", "{\"libraries\":{\"a\":\"../a\""}};
+		for (String[] row : rows) {
+			assertEquals(row[1], ProjectManifest.sent(row[0]));
+		}
 	}
 
-	private String copy(Library library, File shaders, String from,
-			String to, boolean own, String manifest) throws IOException {
-		Library.Copy copy = library.copy(Map.of(path(from), path(to)), own);
-		assertNotNull(copy.write(path(from),
-				manifest.getBytes(StandardCharsets.UTF_8), null));
-		return new String(Files.readAllBytes(
-				new File(shaders, to).toPath()), StandardCharsets.UTF_8);
+	private ProjectOnDisk rain(File folder) throws IOException {
+		return new ProjectOnDisk(folder,
+				"main.frag", "#include <noise/n.glsl>\nvoid main() {}\n",
+				"passes/blur.frag",
+				"#include <noise/n.glsl>\nvoid main() {}\n",
+				"shader-project.json", SENT,
+				"lib/noise/n.glsl", "float n() { return 1.0; }\n",
+				"lib/noise/LICENSE", "MIT");
+	}
+
+	private static List<ProjectPath> reads(ProjectOnDisk disk,
+			String entry) {
+		List<ProjectPath> paths = new ArrayList<>();
+		disk.project.moment().reads(BuiltinNames.ALL, path(entry),
+				path(entry), paths::addAll);
+		disk.settle();
+		return paths;
+	}
+
+	private static byte[] bytes(String text) {
+		return text.getBytes(StandardCharsets.UTF_8);
+	}
+
+	private static String read(File file) throws IOException {
+		return new String(Files.readAllBytes(file.toPath()),
+				StandardCharsets.UTF_8);
+	}
+
+	// Takes so many writes, and keeps nothing.
+	private static final class Counting implements ProjectStore {
+		private final int room;
+		private int written;
+
+		private Counting(int room) {
+			this.room = room;
+		}
+
+		@Override
+		public Read read(ProjectPath path) {
+			return null;
+		}
+
+		@Override
+		public Change write(ProjectPath path, byte[] bytes,
+				String expectedRevision) {
+			if (written >= room) {
+				return new Refused(Refusal.FAILED, "no space left");
+			}
+			++written;
+			return new Done(null);
+		}
 	}
 
 	// The lines a build assembles, without the folder they come from.

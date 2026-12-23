@@ -1349,14 +1349,27 @@ public final class OpenProject {
 				paths.add(shown);
 				ProjectStore current = new Edited(texts, journaled);
 				CapturedFiles read = Sharing.read(current, entry, builtins);
-				paths.addAll(read.contents().keySet());
+				// Also one that cannot be read: it fails the copy.
+				for (SourceAssembly.Dependency used : read.dependencies()) {
+					if (!used.marks() && current.exists(used.path())) {
+						paths.add(used.path());
+					}
+				}
 				Map<ProjectPath, byte[]> made = new HashMap<>();
-				for (Map.Entry<String, byte[]> file : Sharing.collect(current,
-						read, entry).files().entrySet()) {
+				Sharing all = Sharing.collect(current, read, entry, paths);
+				for (Map.Entry<String, byte[]> file : all.files().entrySet()) {
 					ProjectPath path = ProjectPath.of(file.getKey());
 					paths.add(path);
-					if (Sharing.isManifest(file.getKey())) {
+					// One that cannot be read fails the copy.
+					if (Sharing.isManifest(file.getKey()) &&
+							file.getValue() != null &&
+							!all.missing().contains(file.getKey())) {
 						made.put(path, file.getValue());
+					}
+				}
+				for (String name : all.missing()) {
+					if (Sharing.isManifest(name)) {
+						paths.add(ProjectPath.of(name));
 					}
 				}
 				anyMain.execute(() -> {
@@ -1377,16 +1390,10 @@ public final class OpenProject {
 			anyWorker.execute(() -> {
 				Map<ProjectPath, String> problems = new LinkedHashMap<>();
 				for (ProjectPath path : copied) {
-					if (made.containsKey(path)) {
-						ProjectStore.Change written = destination.write(path,
-								made.get(path), null);
-						problems.put(path, written instanceof
-								ProjectStore.Refused refused
-								? refused.reason() : null);
-						continue;
-					}
-					Text text = texts.get(path);
-					Read read = text == null ? current.read(path) : null;
+					byte[] manifest = made.get(path);
+					Text text = manifest == null ? texts.get(path) : null;
+					Read read = manifest != null ? new Content(manifest, "")
+							: text == null ? current.read(path) : null;
 					String unstorable = text != null
 							? FileTexts.unstorable(text)
 							: null;

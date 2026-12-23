@@ -357,17 +357,16 @@ public final class Projects {
 	public void saveCopy(OpenProject.Moment moment, ProjectPath entry,
 			ProjectPath shown, Collection<ProjectPath> paths, Looks looks,
 			Callback<Library.Copied> done) {
-		boolean own = isLibrary(moment.project().id());
 		String name = moment.project().name();
-		String root = own ? null : name != null ? name : entry.getFileName();
+		String root = isLibrary(moment.project().id())
+				? null : name != null ? name : entry.getFileName();
 		QUEUE.execute(() -> {
 			Library library = library();
 			Map<ProjectPath, ProjectPath> places = guarded(() ->
 					library.enter() == null
 							? library.places(entry, paths, root)
 							: null, problem -> null);
-			Library.Copy copy = places != null
-					? library.copy(places, own) : null;
+			Library.Copy copy = places != null ? library.copy(places) : null;
 			main.post(() -> {
 				if (copy == null) {
 					done.done(new Library.Copied(null, null, List.of(),
@@ -481,20 +480,6 @@ public final class Projects {
 						if (failed == null && problem.getValue() != null) {
 							failed = problem.getKey() + ": " +
 									problem.getValue();
-						}
-					}
-					// No path to a library of one's own comes along.
-					for (ProjectPath path : copied) {
-						if (failed == null &&
-								Sharing.isManifest(path.toString()) &&
-								out.read(path) instanceof
-										ProjectFiles.Content content &&
-								out.write(path, Sharing.relink(content.bytes(),
-										link -> link.startsWith("../")
-												? null : link),
-										content.revision()) instanceof
-										ProjectStore.Refused refused) {
-							failed = path + ": " + refused.reason();
 						}
 					}
 					if (failed != null) {

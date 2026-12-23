@@ -101,13 +101,14 @@ Delete uses the provider capability and says which shaders read the file ("Used 
 
 - **One file** that reads nothing goes as text, with tabs or spaces as "Export tabs" says. A text of more than 100,000 characters is too large to hand to an app and goes as a ZIP.
 - **More files** go as one ZIP named after the shader (a `main.frag` after its folder). It keeps the relative paths and the bytes, holds the quality, and Import library takes it as it is (SPEC 12.2). What an import would refuse, such as two names that differ only by case, is not shared, and why is said.
+- **Libraries** (SPEC 8.1, 10): a library the folder's manifest names goes whole, its licence with it, and with it the manifest, without the entries of paths to libraries of one's own. More than 16 MiB of libraries is not shared, and why is said. In the ZIP a folder that is itself a project lies in a folder of its name. Save a copy takes the same files and fails, saying why, where one of them cannot be read.
 - **Something missing:** a file that is not there, cannot be read or is too large for a build, and a file whose name begins with a dot, are not sent. A dialog asks **Share without what is missing?**, lists the paths under "Missing, or cannot be sent:" and offers **Share anyway**. A line whose path is no path, such as one that leaves the folder, is an error in the editor and not named here.
 
 Sharing does not require successful GLSL compilation. The ZIP lies in the app's cache, the app chosen may only read it, and the next share removes those older than a day. Turning the phone or leaving the app while a share is prepared ends it.
 
 Left for later:
 
-- The manifest is not in the ZIP; with libraries it goes along (SPEC 10). If the shared entry differs from the folder's portable default, generate/adjust the entry manifest IN THE COPY. Preserve an invalid/unsupported manifest in an explicitly incomplete source export; do not silently replace it with a supported one. Until then a shader not named `main.frag` is run with Run this file where the ZIP is unpacked as a folder.
+- A manifest that is not valid JSON goes as it is, with every path in it, and no notice says so yet (SPEC 10).
 - **Include more files** lets users explicitly add unused experiments or documentation. General whole-folder copying belongs to the native file explorer; no second project-export mode is necessary.
 - A ZIP reaches the app through Open file or as a share target; today only through Import library. Do not register ShaderEditor as a default viewer for every ZIP on the device. Opening a ZIP offers a destination using the same location picker, extracts into a new folder without overwriting unrelated files, then opens that folder normally. A portable-default override exists only in the extracted manifest; there is no imported-project mode.
 

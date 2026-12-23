@@ -645,7 +645,7 @@ public final class Library {
 		for (Map.Entry<ProjectPath, byte[]> file : files.entrySet()) {
 			if (out.write(file.getKey(), file.getValue(), null)
 					instanceof ProjectStore.Refused refused) {
-				empty(out);
+				clear(aside);
 				return new Created(null, file.getKey() +
 						" cannot be written: " + refused.reason());
 			}
@@ -659,14 +659,14 @@ public final class Library {
 	 * was left by a copy a process ended, and goes first. Null when the
 	 * library cannot be listed.
 	 */
-	ProjectStore aside(File aside) {
+	Copy aside(File aside) {
 		if (enter() != null) {
 			return null;
 		}
 		aside.mkdirs();
 		DirectoryProjectFiles out = new DirectoryProjectFiles(aside);
 		empty(out);
-		return out;
+		return new Copy(out, null);
 	}
 
 	/**
@@ -734,17 +734,12 @@ public final class Library {
 	 * noted as kept when the copy's bytes differ. One thread at a time.
 	 */
 	Copy copy(Map<ProjectPath, ProjectPath> places) {
-		return copy(places, false);
-	}
-
-	// own: the copy is of files of the library itself, so that a path to
-	// a library of one's own can still lead to it.
-	Copy copy(Map<ProjectPath, ProjectPath> places, boolean own) {
-		return new Copy(files(), places, own);
+		return new Copy(files(), places);
 	}
 
 	static final class Copy implements ProjectStore {
 		private final ProjectStore files;
+		// Null: each file at its own path.
 		private final Map<ProjectPath, ProjectPath> places;
 		private final List<ProjectPath> copied =
 				Collections.synchronizedList(new ArrayList<>());
@@ -758,16 +753,13 @@ public final class Library {
 		// and no other.
 		private final List<ProjectPath> made =
 				Collections.synchronizedList(new ArrayList<>());
-		private final boolean own;
-
-		private Copy(ProjectStore files, Map<ProjectPath, ProjectPath> places,
-				boolean own) {
+		private Copy(ProjectStore files, Map<ProjectPath, ProjectPath> places) {
 			this.files = files;
 			this.places = places;
-			this.own = own;
 			Journal.Move found = null;
-			for (Map.Entry<ProjectPath, ProjectPath> place :
-					places.entrySet()) {
+			for (Map.Entry<ProjectPath, ProjectPath> place : places != null
+					? places.entrySet()
+					: Map.<ProjectPath, ProjectPath>of().entrySet()) {
 				if (!place.getKey().equals(place.getValue())) {
 					found = moved(place.getKey(), place.getValue());
 					break;
@@ -798,7 +790,7 @@ public final class Library {
 		// still do from its place, as a move of the file writes them.
 		private byte[] retargeted(ProjectPath path, byte[] bytes) {
 			if (Sharing.isManifest(path.toString())) {
-				return Sharing.relink(bytes, link -> fromCopy(path, link));
+				return Sharing.sent(bytes);
 			}
 			if (move == null ||
 					FileKind.hint(path.getFileName(), null) == FileKind.PICTURE) {
@@ -827,20 +819,6 @@ public final class Library {
 					: bytes;
 		}
 
-		// The path the manifest at path writes for link from its new
-		// place (SPEC 10), or null where the new root does not hold the
-		// library.
-		private String fromCopy(ProjectPath path, String link) {
-			ProjectParseResult<ProjectPath> target =
-					ProjectPath.resolve(path, link);
-			if (!own || !target.isSuccess() || !(files.list(target.value())
-					instanceof ProjectStore.Entries)) {
-				return null;
-			}
-			String from = places.get(path).relative(target.value());
-			return from.startsWith("../") ? from : null;
-		}
-
 		@Override
 		public Read read(ProjectPath path) {
 			return null;
@@ -849,7 +827,7 @@ public final class Library {
 		@Override
 		public Change write(ProjectPath path, byte[] bytes,
 				String expectedRevision) {
-			ProjectPath place = places.get(path);
+			ProjectPath place = places != null ? places.get(path) : path;
 			if (place != null) {
 				String at = place.toString();
 				for (int slash = at.indexOf('/'); slash > 0;

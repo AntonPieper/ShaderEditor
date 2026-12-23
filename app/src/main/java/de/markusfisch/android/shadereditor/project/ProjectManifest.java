@@ -157,16 +157,11 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 		return edit;
 	}
 
-	/** What a path to a library of one's own becomes; null drops it. */
-	interface Relink {
-		String path(String path);
-	}
-
 	/**
-	 * The manifest text of a copy: every path to a library of one's own as
-	 * relink has it, all else as it is. A text that is no JSON object stays.
+	 * The manifest text of a copy: without the paths to libraries of one's
+	 * own, all else as it is. A text that is no JSON object stays.
 	 */
-	static String relink(String text, Relink relink) {
+	static String sent(String text) {
 		Value root;
 		try {
 			root = new Reader(text).readManifest();
@@ -179,37 +174,22 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 		}
 		List<Member> members = new ArrayList<>(
 				libraries.value.members.values());
-		StringBuilder kept = new StringBuilder();
-		boolean changed = false;
-		for (int i = 0; i < members.size(); ++i) {
-			Member member = members.get(i);
-			Value value = member.value;
-			String source = text.substring(value.start, value.end);
-			if (value.type == Type.STRING && value.text.startsWith("..")) {
-				String path = relink.path(value.text);
-				changed |= !value.text.equals(path);
-				if (path == null) {
-					continue;
-				} else if (!path.equals(value.text)) {
-					source = "\"" + path + "\"";
-				}
+		StringBuilder copy = new StringBuilder(text);
+		// From the last on, so that what stands before is where it was.
+		boolean kept = false;
+		for (int i = members.size(); i-- > 0; ) {
+			Value value = members.get(i).value;
+			if (value.type != Type.STRING || !value.text.startsWith("../")) {
+				kept = true;
+				continue;
 			}
-			if (kept.length() > 0) {
-				// The comma and the space that stood before it.
-				kept.append(text, members.get(i - 1).value.end,
-						member.keyStart);
-			}
-			kept.append(text, member.keyStart, value.start).append(source);
+			// With the comma to its neighbour that stays.
+			copy.delete(kept ? members.get(i).keyStart : i > 0
+							? members.get(i - 1).value.end
+							: libraries.value.start + 1,
+					kept ? members.get(i + 1).keyStart : value.end);
 		}
-		if (!changed) {
-			return text;
-		}
-		int from = members.get(0).keyStart;
-		int to = members.get(members.size() - 1).value.end;
-		return kept.length() > 0
-				? text.substring(0, from) + kept + text.substring(to)
-				: text.substring(0, libraries.value.start + 1) +
-				text.substring(libraries.value.end - 1);
+		return copy.toString();
 	}
 
 	/**
