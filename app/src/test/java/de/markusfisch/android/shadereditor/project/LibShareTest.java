@@ -129,6 +129,69 @@ public class LibShareTest {
 				"shader-project.json"));
 	}
 
+	// Below the top, as in the app's library, the manifest of the shared
+	// shader's project names it, from its own folder; that of a folder
+	// inside it says what it said.
+	@Test
+	public void theProjectsManifestNamesWhatIsSharedBelowTheTop()
+			throws Exception {
+		String inner = "{\"entry\": \"s.frag\", \"libraries\": " +
+				"{\"dot\": \"anna/dot@1\"}}";
+		put("Rain/passes/blur.frag",
+				"#pragma se input \"../sub/s.frag\"\n" +
+						"uniform sampler2D s;\n" + MAIN);
+		put("Rain/sub/s.frag",
+				"#include <dot/d.glsl>\nvoid main() {}\n");
+		put("Rain/sub/main.frag", "void main() {}\n");
+		put("Rain/sub/shader-project.json", inner);
+		put("Rain/sub/lib/dot/d.glsl", "float d;\n");
+		String named = SENT.replace("{\n  \"libraries\"",
+				"{\n  \"entry\": \"passes/blur.frag\",\n  \"libraries\"");
+		DirectoryProjectFiles library = DirectoryProjectFiles.own(source);
+		// The project names none, then another.
+		for (String manifest : new String[]{MANIFEST, MANIFEST.replace(
+				"{\n  \"libraries\"",
+				"{\n  \"entry\": \"main.frag\",\n  \"libraries\"")}) {
+			put("Rain/shader-project.json", manifest);
+			Sharing sharing = Sharing.of(library, null,
+					path("Rain/passes/blur.frag"), BuiltinNames.ALL);
+			assertEquals(named, text(sharing, "Rain/shader-project.json"));
+			assertEquals(inner,
+					text(sharing, "Rain/sub/shader-project.json"));
+		}
+		assertTrue(new File(source, "Rain/shader-project.json").delete());
+		assertEquals("{\"entry\": \"passes/blur.frag\"}\n", text(Sharing.of(
+				library, null, path("Rain/passes/blur.frag"),
+				BuiltinNames.ALL), "Rain/shader-project.json"));
+	}
+
+	@Test
+	public void theCopyOfAShaderBelowTheTopNamesIt() throws Exception {
+		ProjectOnDisk disk = new ProjectOnDisk(temp.newFolder(),
+				"Rain/passes/blur.frag",
+				"#include <noise/n.glsl>\nvoid main() {}\n",
+				"Rain/shader-project.json",
+				"{\"entry\": \"other.frag\", \"libraries\": " +
+						"{\"noise\": \"anna/noise@3\"}}",
+				"Rain/lib/noise/n.glsl", "float n() { return 1.0; }\n");
+		OpenProject.Moment moment = disk.project.moment();
+		List<ProjectPath> paths = new ArrayList<>();
+		moment.reads(BuiltinNames.ALL, path("Rain/passes/blur.frag"),
+				path("Rain/passes/blur.frag"), paths::addAll);
+		disk.settle();
+		File copy = temp.newFolder("copy");
+		moment.copyTo(new DirectoryProjectFiles(copy), paths,
+				problems -> {
+				});
+		disk.settle();
+
+		assertEquals("{\"entry\": \"passes/blur.frag\", \"libraries\": " +
+				"{\"noise\": \"anna/noise@3\"}}", new String(
+				Files.readAllBytes(new File(copy,
+						"Rain/shader-project.json").toPath()),
+				StandardCharsets.UTF_8));
+	}
+
 	@Test
 	public void anUnreadMainFragIsReplacedByAManifest() throws Exception {
 		File rain = new File(source, "Rain");
