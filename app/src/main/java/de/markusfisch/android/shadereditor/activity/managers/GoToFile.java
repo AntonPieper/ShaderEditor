@@ -276,7 +276,8 @@ final class GoToFile {
 		if (isOpen()) {
 			state.putString(QUERY, field.getText().toString());
 			state.putInt(SHOWN, shown);
-			state.putBoolean(KEYBOARD, SoftKeyboard.isOpen(field));
+			state.putBoolean(KEYBOARD,
+					SoftKeyboard.isOpenOrReturning(field));
 		}
 	}
 

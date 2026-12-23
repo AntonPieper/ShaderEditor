@@ -25,6 +25,8 @@ import de.markusfisch.android.shadereditor.project.HostDirective.Wrap;
  *               their history is initialized on reset
  * @param controls what the author lets others turn, in the order of the
  *               text (SPEC 3.3); they change nothing of the plan
+ * @param orientation how the running shader wants the screen held while its
+ *                 picture is alone on it (SPEC 5), null for any way
  * @param sound  what makes its sound, or null
  */
 public record RenderPlan(
@@ -33,6 +35,7 @@ public record RenderPlan(
 		int output,
 		List<Integer> reset,
 		List<Control> controls,
+		HostDirective.Orientation orientation,
 		Sound sound) {
 	/** The samples a block of a sound has, one a pixel. */
 	public static final int SOUND_BLOCK = 256;
@@ -46,7 +49,7 @@ public record RenderPlan(
 
 	public RenderPlan(List<Program> programs, List<Pass> passes, int output,
 			List<Integer> reset) {
-		this(programs, passes, output, reset, List.of(), null);
+		this(programs, passes, output, reset, List.of(), null, null);
 	}
 
 	/** The programs of the picture and of its sound, each file once. */

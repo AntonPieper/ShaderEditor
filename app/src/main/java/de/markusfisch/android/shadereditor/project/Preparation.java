@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.project;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -27,6 +28,8 @@ import de.markusfisch.android.shadereditor.project.RenderPlan.Source;
  * @param files      the content of every file read, in reading order:
  *                   later stages use these bytes and never read a file
  *                   again
+ * @param author     the same as its author has them: other than files where
+ *                   what somebody chose for the controls is in their text
  * @param temporary  whether a text no document has went into it, as while
  *                   a number is tuned: it runs and is never kept, as the
  *                   wallpaper is
@@ -36,12 +39,14 @@ public record Preparation(
 		List<ProjectDiagnostic> diagnostics,
 		List<SourceAssembly.Dependency> uses,
 		Map<ProjectPath, ProjectFiles.Content> files,
+		Map<ProjectPath, ProjectFiles.Content> author,
 		Map<ProjectPath, FileRole> roles,
 		boolean temporary) {
 	public Preparation {
 		diagnostics = List.copyOf(diagnostics);
 		uses = List.copyOf(uses);
 		files = Collections.unmodifiableMap(new LinkedHashMap<>(files));
+		author = Collections.unmodifiableMap(new LinkedHashMap<>(author));
 		roles = Collections.unmodifiableMap(new LinkedHashMap<>(roles));
 	}
 
@@ -51,7 +56,38 @@ public record Preparation(
 	public Preparation(RenderPlan plan, List<ProjectDiagnostic> diagnostics,
 			List<SourceAssembly.Dependency> uses,
 			Map<ProjectPath, ProjectFiles.Content> files) {
-		this(plan, diagnostics, uses, files, Map.of(), false);
+		this(plan, diagnostics, uses, files, files, Map.of(), false);
+	}
+
+	/** Whether both read the same files with the same bytes. */
+	public static boolean sameFiles(
+			Map<ProjectPath, ProjectFiles.Content> a,
+			Map<ProjectPath, ProjectFiles.Content> b) {
+		boolean same = a.keySet().equals(b.keySet());
+		for (var file : a.entrySet()) {
+			same = same && Arrays.equals(file.getValue().bytes(),
+					b.get(file.getKey()).bytes());
+		}
+		return same;
+	}
+
+	/** What this read, with contents for its files, for a build of them. */
+	public ProjectFiles reading(
+			Map<ProjectPath, ProjectFiles.Content> contents) {
+		return new ProjectFiles() {
+			@Override
+			public Read read(ProjectPath path) {
+				return contents.get(path);
+			}
+
+			// Also the file that marks the project and is not read.
+			@Override
+			public boolean exists(ProjectPath path) {
+				return contents.containsKey(path) || uses.contains(
+						new SourceAssembly.Dependency(path,
+								SourceAssembly.Dependency.MARKS));
+			}
+		};
 	}
 
 	/** Whether it has no plan for lack of memory. */
@@ -61,8 +97,8 @@ public record Preparation(
 	}
 
 	public Preparation asTemporary() {
-		return new Preparation(plan, diagnostics, uses, files, roles,
-				true);
+		return new Preparation(plan, diagnostics, uses, files, author,
+				roles, true);
 	}
 
 	/**
@@ -122,7 +158,7 @@ public record Preparation(
 				? null
 				: plan(graph, diagnostics);
 		return new Preparation(plan, diagnostics, uses, captured.contents(),
-				roles(graph), false);
+				captured.contents(), roles(graph), false);
 	}
 
 	/**
@@ -354,7 +390,14 @@ public record Preparation(
 		return hasErrors(diagnostics)
 				? null
 				: new RenderPlan(programs, passes, index.get(graph.entry),
-						reset, graph.controls, sound);
+						reset, graph.controls, orientation(graph.entry),
+						sound);
+	}
+
+	// Only the running file's line says it.
+	private static HostDirective.Orientation orientation(PassGraph.Node entry) {
+		var target = entry.source.target();
+		return target != null ? target.orientation() : null;
 	}
 
 	private static RenderPlan.Sound sound(PassGraph graph,

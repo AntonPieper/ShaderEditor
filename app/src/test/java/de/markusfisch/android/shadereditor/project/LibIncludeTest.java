@@ -465,7 +465,7 @@ public class LibIncludeTest {
 		WallpaperSnapshots snapshots = new WallpaperSnapshots(
 				temp.newFolder());
 		assertNull(snapshots.install(preparation, path(entry), 1f, 0, null,
-				null));
+				null, OwnNumbers.NONE));
 		return snapshots.current();
 	}
 

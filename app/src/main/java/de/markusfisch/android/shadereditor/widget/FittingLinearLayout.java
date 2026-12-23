@@ -5,13 +5,13 @@ import android.util.AttributeSet;
 import android.widget.LinearLayout;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 
 /**
  * A LinearLayout that, once measured, lets its {@link Fit} change its
  * children for the sizes found, and measures again when it did: the
  * change and the sizes that follow from it come in one layout, so no
- * child is given a size that is taken back at once.
+ * child is given a size that is taken back at once. Several fits run in
+ * their order, each on the sizes the ones before it left.
  */
 public class FittingLinearLayout extends LinearLayout {
 	/** Changes the children of a measured layout. */
@@ -23,23 +23,25 @@ public class FittingLinearLayout extends LinearLayout {
 		boolean fit(@NonNull FittingLinearLayout layout);
 	}
 
-	@Nullable
-	private Fit fit;
+	@NonNull
+	private Fit[] fits = {};
 
 	public FittingLinearLayout(Context context, AttributeSet attrs) {
 		super(context, attrs);
 	}
 
-	public void setFit(@Nullable Fit fit) {
-		this.fit = fit;
+	public void setFits(@NonNull Fit... fits) {
+		this.fits = fits;
 		requestLayout();
 	}
 
 	@Override
 	protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
 		super.onMeasure(widthMeasureSpec, heightMeasureSpec);
-		if (fit != null && fit.fit(this)) {
-			super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+		for (Fit fit : fits) {
+			if (fit.fit(this)) {
+				super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+			}
 		}
 	}
 }
