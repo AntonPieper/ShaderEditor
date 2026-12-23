@@ -128,12 +128,15 @@ public class SharingTest {
 		File shared = temp.newFolder("share");
 		LibraryImport.Archive other = read(sharing.write(shared, "Ink", null,
 				.5f, "1", TIME));
-		assertEquals(Map.of("main.frag", .5f), other.facts().qualities());
+		// A project at the top lies in a folder of the archive's name.
+		assertEquals(Map.of("Ink/main.frag", .5f),
+				other.facts().qualities());
 		assertNull(other.facts().template());
 		List<String> names = new ArrayList<>();
 		for (LibraryImport.Staged file : other.files()) {
-			names.add(file.path().toString());
-			assertArrayEquals(files.read(file.path()).bytes(),
+			names.add(file.path().toString().substring("Ink/".length()));
+			assertArrayEquals(files.read(path(names.get(names.size() - 1)))
+							.bytes(),
 					java.nio.file.Files.readAllBytes(file.file().toPath()));
 		}
 		assertEquals(names(sharing), names);

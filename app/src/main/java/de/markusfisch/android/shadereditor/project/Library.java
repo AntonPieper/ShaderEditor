@@ -543,10 +543,13 @@ public final class Library {
 	 * the first folder of its path along. The other files keep their
 	 * paths, so that a shared lib/ or textures/ is reached as before; one
 	 * the library has already is used as it is and left out, never written
-	 * over. Null when the root cannot be listed.
+	 * over. Where the folder that paths are of is itself a project with
+	 * libraries, all of them go into one folder named root: the top of
+	 * the library is no project; null when it is none. Null when the root
+	 * cannot be listed.
 	 */
 	Map<ProjectPath, ProjectPath> places(ProjectPath entry,
-			Collection<ProjectPath> paths) {
+			Collection<ProjectPath> paths, String root) {
 		ProjectStore files = files();
 		ProjectStore.Listing listing = files.list(null);
 		if (!(listing instanceof ProjectStore.Entries entries)) {
@@ -557,6 +560,20 @@ public final class Library {
 			names.add(listed.name());
 		}
 		Naming naming = new Naming(names);
+		boolean lib = false;
+		for (ProjectPath copied : paths) {
+			lib |= copied.toString().startsWith("lib/");
+		}
+		if (root != null && (paths.contains(ProjectManifest.FILE) ||
+				lib && paths.contains(ProjectManifest.MAIN))) {
+			String in = naming.unused(Naming.stem(root, "Untitled"), "");
+			Map<ProjectPath, ProjectPath> places = new LinkedHashMap<>();
+			for (ProjectPath copied : paths) {
+				places.put(copied, ProjectPath.parse(in + "/" + copied)
+						.value());
+			}
+			return places;
+		}
 		String path = entry.toString();
 		int slash = path.indexOf('/');
 		boolean main = slash > 0 && entry.getFileName().equals(
@@ -717,7 +734,13 @@ public final class Library {
 	 * noted as kept when the copy's bytes differ. One thread at a time.
 	 */
 	Copy copy(Map<ProjectPath, ProjectPath> places) {
-		return new Copy(files(), places);
+		return copy(places, false);
+	}
+
+	// own: the copy is of files of the library itself, so that a path to
+	// a library of one's own can still lead to it.
+	Copy copy(Map<ProjectPath, ProjectPath> places, boolean own) {
+		return new Copy(files(), places, own);
 	}
 
 	static final class Copy implements ProjectStore {
@@ -735,9 +758,13 @@ public final class Library {
 		// and no other.
 		private final List<ProjectPath> made =
 				Collections.synchronizedList(new ArrayList<>());
-		private Copy(ProjectStore files, Map<ProjectPath, ProjectPath> places) {
+		private final boolean own;
+
+		private Copy(ProjectStore files, Map<ProjectPath, ProjectPath> places,
+				boolean own) {
 			this.files = files;
 			this.places = places;
+			this.own = own;
 			Journal.Move found = null;
 			for (Map.Entry<ProjectPath, ProjectPath> place :
 					places.entrySet()) {
@@ -770,6 +797,9 @@ public final class Library {
 		// The lines of a copied text that name another file, so that they
 		// still do from its place, as a move of the file writes them.
 		private byte[] retargeted(ProjectPath path, byte[] bytes) {
+			if (Sharing.isManifest(path.toString())) {
+				return Sharing.relink(bytes, link -> fromCopy(path, link));
+			}
 			if (move == null ||
 					FileKind.hint(path.getFileName(), null) == FileKind.PICTURE) {
 				return bytes;
@@ -795,6 +825,20 @@ public final class Library {
 			return changed
 					? String.join("\n", lines).getBytes(StandardCharsets.UTF_8)
 					: bytes;
+		}
+
+		// The path the manifest at path writes for link from its new
+		// place (SPEC 10), or null where the new root does not hold the
+		// library.
+		private String fromCopy(ProjectPath path, String link) {
+			ProjectParseResult<ProjectPath> target =
+					ProjectPath.resolve(path, link);
+			if (!own || !target.isSuccess() || !(files.list(target.value())
+					instanceof ProjectStore.Entries)) {
+				return null;
+			}
+			String from = places.get(path).relative(target.value());
+			return from.startsWith("../") ? from : null;
 		}
 
 		@Override

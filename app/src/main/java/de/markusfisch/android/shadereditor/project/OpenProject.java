@@ -1333,10 +1333,13 @@ public final class OpenProject {
 			return OpenProject.this;
 		}
 
+		// The manifests a copy takes, as reads made them.
+		private final Map<ProjectPath, byte[]> manifests = new HashMap<>();
+
 		/**
 		 * Tell done the files a copy of entry takes: what it reads, run or
 		 * not, what the last build read, as a line half typed may end that
-		 * reading early, and shown.
+		 * reading early, shown, and what {@link Sharing#collect} adds.
 		 */
 		public void reads(Builtins builtins, ProjectPath entry,
 				ProjectPath shown, Callback<List<ProjectPath>> done) {
@@ -1344,9 +1347,22 @@ public final class OpenProject {
 				Set<ProjectPath> paths = new LinkedHashSet<>(built);
 				paths.add(entry);
 				paths.add(shown);
-				paths.addAll(Sharing.read(new Edited(texts, journaled), entry,
-						builtins).contents().keySet());
-				anyMain.execute(() -> done.done(new ArrayList<>(paths)));
+				ProjectStore current = new Edited(texts, journaled);
+				CapturedFiles read = Sharing.read(current, entry, builtins);
+				paths.addAll(read.contents().keySet());
+				Map<ProjectPath, byte[]> made = new HashMap<>();
+				for (Map.Entry<String, byte[]> file : Sharing.collect(current,
+						read, entry).files().entrySet()) {
+					ProjectPath path = ProjectPath.of(file.getKey());
+					paths.add(path);
+					if (Sharing.isManifest(file.getKey())) {
+						made.put(path, file.getValue());
+					}
+				}
+				anyMain.execute(() -> {
+					manifests.putAll(made);
+					done.done(new ArrayList<>(paths));
+				});
 			});
 		}
 
@@ -1357,9 +1373,18 @@ public final class OpenProject {
 			List<ProjectPath> copied = new ArrayList<>(paths);
 			ProjectFiles current = new Edited(Map.of(), journaled, true,
 					store);
+			Map<ProjectPath, byte[]> made = new HashMap<>(manifests);
 			anyWorker.execute(() -> {
 				Map<ProjectPath, String> problems = new LinkedHashMap<>();
 				for (ProjectPath path : copied) {
+					if (made.containsKey(path)) {
+						ProjectStore.Change written = destination.write(path,
+								made.get(path), null);
+						problems.put(path, written instanceof
+								ProjectStore.Refused refused
+								? refused.reason() : null);
+						continue;
+					}
 					Text text = texts.get(path);
 					Read read = text == null ? current.read(path) : null;
 					String unstorable = text != null
@@ -1428,7 +1453,7 @@ public final class OpenProject {
 			texts.put(path, record.document().text());
 		}
 		ProjectPath entry = running;
-		ProjectFiles current = new Edited(texts, journaled(), true, store);
+		ProjectStore current = new Edited(texts, journaled(), true, store);
 		anyWorker.execute(() -> {
 			Sharing sharing = null;
 			String problem = null;
@@ -3346,6 +3371,11 @@ public final class OpenProject {
 		@Override
 		public Listing list(ProjectPath folder) {
 			return stored.list(folder);
+		}
+
+		@Override
+		public ProjectStore walk() {
+			return new Edited(snapshot, journaled, exact, stored.walk());
 		}
 	}
 }

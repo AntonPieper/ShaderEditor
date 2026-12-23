@@ -2,9 +2,11 @@ package de.markusfisch.android.shadereditor.project;
 
 import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -153,6 +155,61 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 			}
 		}
 		return edit;
+	}
+
+	/** What a path to a library of one's own becomes; null drops it. */
+	interface Relink {
+		String path(String path);
+	}
+
+	/**
+	 * The manifest text of a copy: every path to a library of one's own as
+	 * relink has it, all else as it is. A text that is no JSON object stays.
+	 */
+	static String relink(String text, Relink relink) {
+		Value root;
+		try {
+			root = new Reader(text).readManifest();
+		} catch (SyntaxException e) {
+			return text;
+		}
+		Member libraries = root.members.get(LIBRARIES_KEY);
+		if (libraries == null || libraries.value.type != Type.OBJECT) {
+			return text;
+		}
+		List<Member> members = new ArrayList<>(
+				libraries.value.members.values());
+		StringBuilder kept = new StringBuilder();
+		boolean changed = false;
+		for (int i = 0; i < members.size(); ++i) {
+			Member member = members.get(i);
+			Value value = member.value;
+			String source = text.substring(value.start, value.end);
+			if (value.type == Type.STRING && value.text.startsWith("..")) {
+				String path = relink.path(value.text);
+				changed |= !value.text.equals(path);
+				if (path == null) {
+					continue;
+				} else if (!path.equals(value.text)) {
+					source = "\"" + path + "\"";
+				}
+			}
+			if (kept.length() > 0) {
+				// The comma and the space that stood before it.
+				kept.append(text, members.get(i - 1).value.end,
+						member.keyStart);
+			}
+			kept.append(text, member.keyStart, value.start).append(source);
+		}
+		if (!changed) {
+			return text;
+		}
+		int from = members.get(0).keyStart;
+		int to = members.get(members.size() - 1).value.end;
+		return kept.length() > 0
+				? text.substring(0, from) + kept + text.substring(to)
+				: text.substring(0, libraries.value.start + 1) +
+				text.substring(libraries.value.end - 1);
 	}
 
 	/**
@@ -472,16 +529,20 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 			}
 		}
 
+		// Counted on from the last place asked for, which pos never goes
+		// back behind.
+		private int counted;
+		private int lines = 1;
+
 		private int line() {
-			int line = 1;
-			for (int i = 0; i < pos; ++i) {
-				char c = text.charAt(i);
-				if (c == '\n' || (c == '\r' && (i + 1 >= text.length() ||
-						text.charAt(i + 1) != '\n'))) {
-					++line;
+			for (; counted < pos; ++counted) {
+				char c = text.charAt(counted);
+				if (c == '\n' || (c == '\r' && (counted + 1 >= text.length() ||
+						text.charAt(counted + 1) != '\n'))) {
+					++lines;
 				}
 			}
-			return line;
+			return lines;
 		}
 
 		private SyntaxException error(String message) {

@@ -18,7 +18,8 @@ import de.markusfisch.android.shadereditor.project.LibraryImport.Staged;
  * Adds the files of a checked archive to the library. It only adds:
  * no file is written over and none is deleted. A shader whose name
  * is taken comes in beside it under the next free name, a shader of
- * several files, a folder that holds main.frag, as a whole; any other
+ * several files, a folder that holds main.frag or a manifest, as a whole;
+ * any other
  * file the library has already stays as it is, see {@link Library#copy}.
  * A shader appears whole, and when one write is refused everything
  * this import made is removed again. Use it on the queue the projects
@@ -102,12 +103,15 @@ final class LibraryMerge {
 		for (ProjectPath folder : archive.folders()) {
 			take(folder);
 		}
-		// The outermost folders that hold main.frag, each one shader.
+		// The outermost folders that hold main.frag or a manifest, each one
+		// shader.
 		List<String> wholes = new ArrayList<>();
 		for (Staged staged : archive.files()) {
 			String folder = parent(staged.path().toString());
-			if (!folder.isEmpty() && staged.path().getFileName().equals(
-					ProjectManifest.MAIN.toString())) {
+			String name = staged.path().getFileName();
+			if (!folder.isEmpty() &&
+					(name.equals(ProjectManifest.MAIN.toString()) ||
+							name.equals(ProjectManifest.FILE.toString()))) {
 				for (int i = wholes.size(); i-- > 0; ) {
 					if (wholes.get(i).startsWith(folder + "/")) {
 						wholes.remove(i);
