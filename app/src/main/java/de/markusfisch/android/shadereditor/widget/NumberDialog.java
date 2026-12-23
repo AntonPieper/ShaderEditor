@@ -167,8 +167,9 @@ public final class NumberDialog extends DialogFragment {
 				() -> scroll.scrollTo(0, layout.getBottom()));
 		scroll.addOnLayoutChangeListener(reveal);
 		layout.addOnLayoutChangeListener(reveal);
-		int inset = getResources().getDimensionPixelSize(
-				R.dimen.number_dialog_inset);
+		int inset = getResources().getDimensionPixelSize(compact
+				? R.dimen.number_dialog_inset_compact
+				: R.dimen.se_margin_sheet);
 		var builder = new MaterialAlertDialogBuilder(context)
 				.setBackgroundInsetTop(inset)
 				.setBackgroundInsetBottom(inset)
