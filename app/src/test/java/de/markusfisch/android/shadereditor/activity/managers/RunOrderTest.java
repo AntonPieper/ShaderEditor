@@ -96,6 +96,51 @@ public class RunOrderTest {
 		assertFalse(ProjectFileManager.unchanged(null, before));
 	}
 
+	// The start of every screen tells the library, before or after its file
+	// runs. After a turn the process knows it already, and a second run
+	// would start the shader anew.
+	@Test
+	public void afterATurnTheFileRunsOnceInEitherOrder() {
+		for (boolean fileFirst : new boolean[]{true, false}) {
+			assertEquals(1, runs("library", fileFirst));
+		}
+	}
+
+	// In a new process the first run could not read the library's quality.
+	@Test
+	public void aFileThatRanBeforeTheLibraryWasKnownRunsAgain() {
+		assertEquals(2, runs(null, true));
+		assertEquals(1, runs(null, false));
+	}
+
+	@Test
+	public void aFileOfAnotherFolderDoesNotRunAgain() {
+		var run = new LibraryLooks.LastRun();
+		run.asked(null);
+		assertFalse(run.missed("library", "folder"));
+		assertFalse(run.missed("library", null));
+	}
+
+	// How often a new screen runs its file of the library; known is the
+	// library as the process knows it before.
+	private static int runs(String known, boolean fileFirst) {
+		var run = new LibraryLooks.LastRun();
+		int runs = 0;
+		if (fileFirst) {
+			run.asked(known);
+			++runs;
+		}
+		if (run.missed("library", fileFirst ? "library" : null)) {
+			run.asked("library");
+			++runs;
+		}
+		if (!fileFirst) {
+			run.asked("library");
+			++runs;
+		}
+		return runs;
+	}
+
 	private static ProjectFileManager.Chosen chosen(String text, float speed) {
 		var files = Map.of(MAIN, new ProjectFiles.Content(
 				text.getBytes(StandardCharsets.UTF_8), text));
