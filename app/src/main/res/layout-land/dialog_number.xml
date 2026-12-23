@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Other… above a keyboard in landscape, where about 180dp are left: no
+title and no button bar. Cancel and Set stand beside the field, and under
+them only the line with the range or the reason. -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto"
+	android:id="@+id/number_scroll"
+	android:layout_width="match_parent"
+	android:layout_height="wrap_content">
+
+	<LinearLayout
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:orientation="vertical"
+		android:paddingHorizontal="12dp"
+		android:paddingVertical="4dp">
+
+		<LinearLayout
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:baselineAligned="false"
+			android:gravity="center_vertical"
+			android:orientation="horizontal">
+
+			<com.google.android.material.textfield.TextInputLayout
+				android:id="@+id/number_layout"
+				style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+				android:layout_width="0dp"
+				android:layout_height="wrap_content"
+				android:layout_weight="1">
+
+				<com.google.android.material.textfield.TextInputEditText
+					android:id="@+id/number"
+					android:layout_width="match_parent"
+					android:layout_height="wrap_content"
+					android:imeOptions="actionDone|flagNoExtractUi"
+					android:importantForAutofill="no"
+					android:minHeight="48dp"
+					android:paddingVertical="8dp"
+					android:selectAllOnFocus="true"
+					android:singleLine="true" />
+			</com.google.android.material.textfield.TextInputLayout>
+
+			<Button
+				android:id="@+id/number_cancel"
+				style="?attr/borderlessButtonStyle"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:minWidth="48dp"
+				android:minHeight="48dp"
+				android:paddingHorizontal="8dp"
+				android:text="@android:string/cancel" />
+
+			<Button
+				android:id="@+id/number_set"
+				style="?attr/borderlessButtonStyle"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:minWidth="48dp"
+				android:minHeight="48dp"
+				android:paddingHorizontal="8dp"
+				android:text="@string/number_set" />
+		</LinearLayout>
+
+		<TextView
+			android:id="@+id/number_line"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:accessibilityLiveRegion="polite"
+			android:paddingHorizontal="16dp"
+			android:textAppearance="?attr/textAppearanceBodySmall" />
+	</LinearLayout>
+</ScrollView>

@@ -2,16 +2,17 @@ package de.markusfisch.android.shadereditor.widget;
 
 import android.app.Dialog;
 import android.content.Context;
-import android.content.res.Configuration;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ScrollView;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -20,6 +21,7 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.DialogFragment;
 import androidx.fragment.app.FragmentManager;
 
+import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.textfield.TextInputLayout;
 
@@ -85,6 +87,10 @@ public final class NumberDialog extends DialogFragment {
 
 	private EditText field;
 	private TextInputLayout layout;
+	// Set, and the line under the row of the layout for landscape, null in
+	// portrait.
+	private Button accept;
+	private TextView line;
 
 	/** Ask under key, with text in the field. */
 	public static void show(@NonNull FragmentManager fragments,
@@ -121,11 +127,13 @@ public final class NumberDialog extends DialogFragment {
 		Context context = requireContext();
 		View view = View.inflate(context, R.layout.dialog_number, null);
 		layout = view.findViewById(R.id.number_layout);
-		// A keyboard in landscape leaves no room for a title: the label
-		// says it then.
-		boolean landscape = getResources().getConfiguration().orientation ==
-				Configuration.ORIENTATION_LANDSCAPE;
-		layout.setHint(args.getInt(landscape ? TITLE : LABEL));
+		// Above a keyboard in landscape there is room for one row and the
+		// line under it: that layout has its own buttons, and the label says
+		// what the title would.
+		accept = view.findViewById(R.id.number_set);
+		line = view.findViewById(R.id.number_line);
+		boolean compact = accept != null;
+		layout.setHint(args.getInt(compact ? TITLE : LABEL));
 		layout.setErrorIconDrawable(null);
 		field = view.findViewById(R.id.number);
 		// Only which keyboard comes: a number one would drop what it does
@@ -159,18 +167,25 @@ public final class NumberDialog extends DialogFragment {
 				() -> scroll.scrollTo(0, layout.getBottom()));
 		scroll.addOnLayoutChangeListener(reveal);
 		layout.addOnLayoutChangeListener(reveal);
-		// Material's 80dp above and below leave no room between the
-		// keyboard and the status bar.
 		int inset = getResources().getDimensionPixelSize(
-				R.dimen.se_margin_sheet);
-		var dialog = new MaterialAlertDialogBuilder(context)
+				R.dimen.number_dialog_inset);
+		var builder = new MaterialAlertDialogBuilder(context)
 				.setBackgroundInsetTop(inset)
 				.setBackgroundInsetBottom(inset)
-				.setTitle(landscape ? null : getString(args.getInt(TITLE)))
-				.setView(view)
-				.setNegativeButton(android.R.string.cancel, null)
-				.setPositiveButton(R.string.number_set, (d, w) -> set())
-				.create();
+				.setView(view);
+		if (compact) {
+			accept.setOnClickListener(v -> {
+				set();
+				dismiss();
+			});
+			view.findViewById(R.id.number_cancel)
+					.setOnClickListener(v -> dismiss());
+		} else {
+			builder.setTitle(args.getInt(TITLE))
+					.setNegativeButton(android.R.string.cancel, null)
+					.setPositiveButton(R.string.number_set, (d, w) -> set());
+		}
+		var dialog = builder.create();
 		field.setOnEditorActionListener((v, action, event) -> {
 			if (action != EditorInfo.IME_ACTION_DONE) {
 				return false;
@@ -195,7 +210,16 @@ public final class NumberDialog extends DialogFragment {
 	@Override
 	public void onStart() {
 		super.onStart();
-		// The buttons exist from now on.
+		var dialog = (AlertDialog) requireDialog();
+		if (line == null) {
+			// The buttons exist from now on.
+			accept = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+		} else {
+			// All the width, or the buttons squeeze the field.
+			dialog.getWindow().setLayout(
+					ViewGroup.LayoutParams.MATCH_PARENT,
+					ViewGroup.LayoutParams.WRAP_CONTENT);
+		}
 		read();
 	}
 
@@ -205,13 +229,21 @@ public final class NumberDialog extends DialogFragment {
 		var rule = (Rule) requireArguments().getSerializable(RULE);
 		Reading reading = rule.read(requireContext(), text);
 		boolean wrong = reading.value() == null && !text.isEmpty();
-		layout.setHelperText(wrong ? null : reading.line());
-		layout.setError(wrong ? reading.line() : null);
-		if (getDialog() instanceof AlertDialog dialog) {
-			Button set = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
-			if (set != null) {
-				set.setEnabled(reading.value() != null);
-			}
+		if (line == null) {
+			layout.setHelperText(wrong ? null : reading.line());
+			layout.setError(wrong ? reading.line() : null);
+		} else {
+			// Under the whole row: the field alone is too narrow for it.
+			int error = MaterialColors.getColor(line,
+					androidx.appcompat.R.attr.colorError);
+			line.setText(reading.line());
+			line.setTextColor(wrong ? error : MaterialColors.getColor(line,
+					com.google.android.material.R.attr.colorOnSurfaceVariant));
+			layout.setBoxStrokeColor(wrong ? error : MaterialColors.getColor(
+					line, androidx.appcompat.R.attr.colorPrimary));
+		}
+		if (accept != null) {
+			accept.setEnabled(reading.value() != null);
 		}
 		return reading;
 	}

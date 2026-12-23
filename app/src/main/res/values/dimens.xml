@@ -25,6 +25,9 @@
 	<dimen name="se_margin_sheet">24dp</dimen>
 	<!-- Room above a field in a dialog for its label -->
 	<dimen name="se_dialog_field_top">8dp</dimen>
+	<!-- Material's 80dp above and below leave no room between the keyboard
+		and the status bar. -->
+	<dimen name="number_dialog_inset">@dimen/se_margin_sheet</dimen>
 	<dimen name="se_row_height">48dp</dimen>
 	<dimen name="se_row_height_two_line">56dp</dimen>
 	<dimen name="se_row_height_picture">72dp</dimen>
