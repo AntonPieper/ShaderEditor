@@ -96,10 +96,16 @@ public final class GlslSyntax implements Syntax {
 	/** Reads the syntax tree of text, or edits that of previous. */
 	@Override
 	public Names names(CharSequence text, Names previous) {
+		return names(text, previous, 100);
+	}
+
+	@Override
+	public Names names(CharSequence text, Names previous, int version) {
 		String s = text.toString();
-		ShaderTree tree = previous instanceof TreeNames read
+		ShaderTree tree = previous instanceof TreeNames read &&
+				read.tree.startVersion() == version
 				? read.tree.edit(s)
-				: ShaderTree.read(s);
+				: ShaderTree.readIn(s, version);
 		return new TreeNames(tree, names(tree),
 				GlslCompletion.Scopes.of(tree), GlslKnowledge.of(tree, s));
 	}

@@ -14,6 +14,7 @@ import java.util.regex.Pattern;
 import de.markusfisch.android.shadereditor.syntax.GlslKnowledge;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.tree.OneText;
+import de.markusfisch.android.shadereditor.tree.ShaderTree;
 
 /**
  * Look up against Go to definition (stage 4, PR 4), over the files of
@@ -148,8 +149,9 @@ public final class LookUpOracle {
 	private void file(BuiltTrees trees, IncludedNames outside, File folder,
 			String file, String entry) throws IOException {
 		String text = read(folder, file);
-		Knowledge known = GlslKnowledge.of(text);
 		ProjectPath path = ProjectPath.parse(file).value();
+		Knowledge known = GlslKnowledge.of(ShaderTree.readIn(text,
+				outside.version(path)), text);
 		int line = 0;
 		int lineStart = 0;
 		for (Matcher m = NAME.matcher(text); m.find(); ) {

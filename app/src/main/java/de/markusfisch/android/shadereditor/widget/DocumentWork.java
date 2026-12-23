@@ -67,6 +67,13 @@ final class DocumentWork {
 				: Analysis.NONE;
 	}
 
+	// See AnalysisScheduler.setVersion.
+	void setVersion(int version) {
+		if (analysisScheduler != null) {
+			analysisScheduler.setVersion(version);
+		}
+	}
+
 	// See AnalysisScheduler.alike.
 	int alike() {
 		return analysisScheduler != null

@@ -740,6 +740,12 @@ public class CodeView extends View {
 		return work.latest();
 	}
 
+	// The GLSL ES version of a text that says none, for the document
+	// shown.
+	public void setVersion(int version) {
+		work.setVersion(version);
+	}
+
 	// Runs task on the thread that analyses, which owns the analysis' tree.
 	public void onAnalysisThread(@NonNull Runnable task) {
 		work.run(task);

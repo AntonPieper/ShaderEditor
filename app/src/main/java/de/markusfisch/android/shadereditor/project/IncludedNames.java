@@ -46,6 +46,8 @@ public final class IncludedNames {
 	private List<String> names = Collections.emptyList();
 	// A program that compiles path with another file was read.
 	private boolean told;
+	// The highest of the programs that include path, else 100.
+	private int version = 100;
 
 	private IncludedNames(ProjectPath path) {
 		this.path = path;
@@ -82,6 +84,8 @@ public final class IncludedNames {
 				continue;
 			} else if (included) {
 				above.addAll(files);
+				read.version = Math.max(read.version,
+						program.compiled().version());
 			}
 			compiled = true;
 			if (files.size() == 1) {
@@ -183,6 +187,12 @@ public final class IncludedNames {
 	 */
 	public List<String> names(ProjectPath path) {
 		return path.equals(this.path) ? names : Collections.emptyList();
+	}
+
+	// The GLSL ES version path is in where it says none
+	// (Knowledge.Scope.version).
+	public int version(ProjectPath path) {
+		return path.equals(this.path) ? version : 100;
 	}
 
 	// By file in the order their text comes in.

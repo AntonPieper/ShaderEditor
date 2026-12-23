@@ -2479,6 +2479,11 @@ public final class OpenProject {
 			}
 
 			@Override
+			public int version() {
+				return included.version(path());
+			}
+
+			@Override
 			public ShaderStage stage() {
 				ProjectPath file = path();
 				FileRole role = null;

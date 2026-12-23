@@ -1063,7 +1063,10 @@ final class CodeViewSourceEditor {
 		}
 		complete();
 		// What other files declare follows the text as the analysis does.
-		scope.read(this::complete);
+		scope.read(() -> {
+			view.setVersion(scope.version());
+			complete();
+		});
 		if (convert && isShaderToySource(analysis.knowledge())) {
 			String source = getText();
 			// Only if an edit put its mainImage() in (#122), and not
