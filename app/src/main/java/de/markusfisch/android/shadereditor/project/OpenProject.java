@@ -201,11 +201,13 @@ public final class OpenProject {
 
 	/**
 	 * What {@link #restore} puts back. It is in memory alone: let go, the
-	 * deletion is final. shown: the file was the one shown; ran: what ran
-	 * before, where the deletion may have changed that, else null.
+	 * deletion is final. shown: the file that was shown, else null;
+	 * ran: what ran before, where the deletion may have changed that, else
+	 * null.
 	 */
 	public record Undo(ProjectPath path, FileTexts.Stored stored,
-			boolean shown, ProjectPath ran, OpenedFiles.Kept opened) {
+			ProjectPath shown, ProjectPath ran,
+			Map<ProjectPath, OpenedFiles.Kept> opened) {
 	}
 
 	// The file is back as it was stored before it was deleted.
@@ -1733,12 +1735,12 @@ public final class OpenProject {
 			for (FileRecord record : held.keySet()) {
 				record.discard(true);
 			}
-			boolean shows = path.equals(shown);
-			ProjectPath ran = shows || path.equals(running) ? running : null;
-			FileTexts.Stored[] stored = {null};
-			texts.keep(path, unsaved.isEmpty(), kept -> stored[0] = kept);
-			texts.move(move, change -> {
-				if (change instanceof ProjectStore.Refused failed) {
+			ProjectPath shows = shown != null && move.touches(shown)
+					? shown : null;
+			ProjectPath ran = shows != null ||
+					running != null && move.touches(running) ? running : null;
+			texts.delete(move, unsaved.isEmpty(), deletion -> {
+				if (deletion.change() instanceof ProjectStore.Refused failed) {
 					for (FileRecord record : held.keySet()) {
 						record.discard(false);
 					}
@@ -1746,17 +1748,31 @@ public final class OpenProject {
 					done.done(new Refused(failed.refusal(),
 							failed.reason()));
 				} else {
-					deleted(move, held, stored[0] == null ? null
-							: new Undo(path, stored[0], shows, ran,
-									openedFiles.kept(path)), done);
+					FileTexts.Stored stored = deletion.stored();
+					Map<ProjectPath, OpenedFiles.Kept> opened =
+							new LinkedHashMap<>();
+					if (stored != null) {
+						for (ProjectPath file : stored.files().keySet()) {
+							opened.put(file, openedFiles.kept(file));
+						}
+					}
+					deleted(move, held, stored == null ? null
+							: new Undo(path, stored, shows, ran, opened),
+							done);
 				}
 			});
 		});
 	}
 
+	// Whether a deletion of what is at path now has an Undo.
+	public void undoable(ProjectPath path, FileTexts.Callback<Boolean> done) {
+		texts.fits(path, done::done);
+	}
+
 	/**
-	 * Put back the file undo is of, where there is none now; else it is
-	 * refused and nothing happens. Text typed in since the deletion stays,
+	 * Put back what undo is of, where there is nothing now and its folder
+	 * is there; else, or when it cannot all be written, it is refused and
+	 * nothing of it is there. Text typed in since the deletion stays,
 	 * and no save writes it over the file. What ran before runs again. It
 	 * may be asked of a project of the session opened since.
 	 */
@@ -1766,7 +1782,10 @@ public final class OpenProject {
 				done.done(new Refused(refused.refusal(), refused.reason()));
 				return;
 			}
-			openedFiles.putBack(undo.path(), undo.opened());
+			for (Map.Entry<ProjectPath, OpenedFiles.Kept> file :
+					undo.opened().entrySet()) {
+				openedFiles.putBack(file.getKey(), file.getValue());
+			}
 			keepSelection(false);
 			++generation;
 			event(new Restored(undo.path()));

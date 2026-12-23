@@ -428,14 +428,23 @@ final class FolderActions {
 	private void delete(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull String name, boolean folder,
 			@Nullable CharSequence uses) {
+		CharSequence also = uses != null
+				? uses
+				: folder
+				? activity.getString(R.string.nav_delete_folder)
+				: null;
+		project.undoable(path, undoable -> confirm(key, project, path, name,
+				undoable ? also : join(activity.getString(
+						R.string.nav_delete_no_undo), also)));
+	}
+
+	private void confirm(@NonNull String key, @NonNull OpenProject project,
+			@NonNull ProjectPath path, @NonNull String name,
+			@Nullable CharSequence message) {
 		new MaterialAlertDialogBuilder(activity)
 				.setTitle(activity.getString(R.string.delete_shader_title,
 						name))
-				.setMessage(uses != null
-						? uses
-						: folder
-						? activity.getString(R.string.nav_delete_folder)
-						: null)
+				.setMessage(message)
 				.setPositiveButton(R.string.nav_delete, (d, which) ->
 						Deleting.delete(activity, holds, project, path, moved -> {
 							if (moved instanceof OpenProject.Deleted deleted &&
@@ -470,8 +479,8 @@ final class FolderActions {
 				if (moved instanceof OpenProject.Refused refused) {
 					offer(R.string.nav_not_put_back, refused.reason(), key,
 							undo);
-				} else if (undo.shown()) {
-					host.show(key, undo.path());
+				} else if (undo.shown() != null) {
+					host.show(key, undo.shown());
 				}
 				host.changed(key, undo.path());
 				holds.release(project);
