@@ -16,6 +16,7 @@ import de.markusfisch.android.shadereditor.project.HostDirective.Target;
  *                   {@link RenderPlan.Program}
  * @param controls   what the author lets others turn, in order
  * @param target     null when there is none
+ * @param sound      the shader whose pixels are its sound, or null
  * @param references paths that invalid directives name: not in inputs
  *                   nor the target, and still files the build depends on
  * @param unread     the first file named that cannot be read, or null
@@ -35,6 +36,7 @@ record PassSource(
 		List<Input> inputs,
 		List<Control> controls,
 		Target target,
+		HostDirectives.Reference sound,
 		List<HostDirectives.Reference> references,
 		List<ProjectDiagnostic> diagnostics,
 		ProjectPath unread,

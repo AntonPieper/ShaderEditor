@@ -173,7 +173,8 @@
 	<string name="start_random">Random value from 0.0 to 1.0, initialized at load</string>
 	<string name="media_volume_level">Media volume level from 0.0 to 1.0</string>
 	<string name="microphone_amplitude">Microphone input amplitude from 0.0 to 1.0</string>
-	<string name="sound_rate">Samples a second of the sound input</string>
+	<string name="sound_sample">In a sound the first sample of the block drawn, in a picture the one heard now</string>
+	<string name="sound_rate">Samples a second of all sound, in and out</string>
 
 	<!-- UniformSampler2dPageFragment -->
 	<string name="texture_preview">Texture preview</string>
@@ -327,6 +328,7 @@
 	<string name="nav_role_include">Included by %1$s</string>
 	<string name="nav_role_texture">Texture of %1$s</string>
 	<string name="nav_role_vertex">Vertex shader of %1$s</string>
+	<string name="nav_role_sound">Sound of %1$s</string>
 	<!-- A part of the drawer's path, its place in the path: "Examples, 2 of 3" -->
 	<string name="nav_path_part">%1$s, %2$d of %3$d</string>
 	<string name="nav_read_only">Read-only</string>
@@ -606,6 +608,8 @@
 	<string name="docs_name">Name</string>
 	<string name="docs_microphone_kind">Source of an input</string>
 	<string name="docs_microphone">The newest 2048 samples of the microphone as one row, the newest at the right, from -1 to 1, in red and green alike. Nothing is recorded unless a pass reads it.</string>
+	<string name="docs_sound_kind">Sound of a shader</string>
+	<string name="docs_sound">The shader that makes the sound of this one. Each of its pixels is one sample, from -1 to 1, red for the left and green for the right: int n = soundSample + int(gl_FragCoord.x). Silent until you turn it on.</string>
 	<string name="a11y_rename_name">Rename %1$s</string>
 	<string name="a11y_and">%1$s and %2$s</string>
 	<string name="docs_builtin_uniform">Built-in uniform</string>

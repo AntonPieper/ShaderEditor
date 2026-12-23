@@ -16,8 +16,7 @@ import androidx.core.content.ContextCompat;
 // waits for it, and opens again whenever register() says it may work.
 public class MicInputListener extends AbstractListener {
 	public static final int BLOCK = 256;
-	// Samples a second; a shader reads the newest SAMPLES of them.
-	public static final int RATE = 44100;
+	// A shader reads the newest of them.
 	public static final int SAMPLES = 2048;
 	private static final int RING = 4096;
 
@@ -171,17 +170,21 @@ public class MicInputListener extends AbstractListener {
 	}
 
 	private static final class Device implements Opener {
-		private static final int BUFFER_SIZE = AudioRecord.getMinBufferSize(
-				RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
 		private final Context context;
+		private final int rate;
+		private final int bufferSize;
 
 		Device(Context context) {
 			this.context = context;
+			rate = Loudspeaker.rate(context);
+			bufferSize = AudioRecord.getMinBufferSize(rate,
+					AudioFormat.CHANNEL_IN_MONO,
+					AudioFormat.ENCODING_PCM_16BIT);
 		}
 
 		@Override
 		public boolean allowed() {
-			return BUFFER_SIZE > 0 && granted();
+			return bufferSize > 0 && granted();
 		}
 
 		private boolean granted() {
@@ -199,9 +202,9 @@ public class MicInputListener extends AbstractListener {
 					!= PackageManager.PERMISSION_GRANTED) {
 				return null;
 			}
-			var audio = new AudioRecord(MediaRecorder.AudioSource.MIC, RATE,
+			var audio = new AudioRecord(MediaRecorder.AudioSource.MIC, rate,
 					AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
-					BUFFER_SIZE);
+					bufferSize);
 			if (audio.getState() == AudioRecord.STATE_INITIALIZED) {
 				try {
 					audio.startRecording();
@@ -229,12 +232,12 @@ public class MicInputListener extends AbstractListener {
 
 		@Override
 		public int rate() {
-			return RATE;
+			return rate;
 		}
 
 		@Override
 		public int window() {
-			return Math.max(BLOCK, BUFFER_SIZE / 2);
+			return Math.max(BLOCK, bufferSize / 2);
 		}
 	}
 }

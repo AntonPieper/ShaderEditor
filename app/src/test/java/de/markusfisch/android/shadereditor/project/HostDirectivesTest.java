@@ -411,6 +411,31 @@ public class HostDirectivesTest {
 	}
 
 	@Test
+	public void namesTheShaderOfItsSound() {
+		HostDirectives result = parse("#pragma se sound \"a/Song.frag\" // x",
+				"void main() {}");
+		assertEquals(List.of(), result.diagnostics());
+		assertEquals(new HostDirectives.Reference(path("shaders/a/Song.frag"),
+				path("shaders/main.frag"), 1), result.sound());
+		assertEquals("", result.lines().get(0).trim());
+		assertNull(parse("void main() {}").sound());
+	}
+
+	@Test
+	public void rejectsASoundItCannotRead() {
+		assertError("needs the shader that makes the sound",
+				"#pragma se sound");
+		assertError("takes only a path, remove fps=30",
+				"#pragma se sound \"Song.frag\" fps=30");
+		assertError("#pragma se sound", "#pragma se.sound \"Song.frag\"");
+		ProjectDiagnostic second = singleError(parse(
+				"#pragma se sound \"Song.frag\"",
+				"#pragma se sound \"Other.frag\""));
+		assertEquals(2, second.line());
+		assertTrue(second.message(), second.message().contains("line 1"));
+	}
+
+	@Test
 	public void rejectsInvalidTargetSizes() {
 		assertError("cannot be combined",
 				"#pragma se target scale=0.5 size=2x2");

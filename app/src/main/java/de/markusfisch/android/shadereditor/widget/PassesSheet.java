@@ -1487,7 +1487,8 @@ public final class PassesSheet {
 					? R.string.nav_kind_image
 					: file.kind() == FileRole.Kind.INCLUDE
 					? R.string.nav_kind_include
-					: file.kind() == FileRole.Kind.VERTEX
+					: file.kind() == FileRole.Kind.VERTEX ||
+					file.kind() == FileRole.Kind.SOUND
 					? R.string.nav_kind_shader
 					: R.string.nav_kind_file);
 			row.setContentDescription(file.role() != null
@@ -1549,6 +1550,7 @@ public final class PassesSheet {
 			case FIRST_FRAME -> activity.getString(R.string.nav_role_first_frame,
 					of);
 			case TEXTURE -> activity.getString(R.string.nav_role_texture, of);
+			case SOUND -> activity.getString(R.string.nav_role_sound, of);
 			case VERTEX -> activity.getString(R.string.nav_role_vertex, of);
 			// An include: what runs and its passes are not listed.
 			default -> activity.getString(R.string.nav_role_include, of);

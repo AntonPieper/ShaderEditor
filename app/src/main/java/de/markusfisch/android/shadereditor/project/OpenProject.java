@@ -2207,7 +2207,7 @@ public final class OpenProject {
 			ProjectFiles source, ProjectPath entry, ProjectLimits limits,
 			Builtins builtins) {
 		if (prepared.plan() != null) {
-			return prepared.plan().programs();
+			return prepared.plan().allPrograms();
 		}
 		for (ProjectDiagnostic diagnostic : prepared.diagnostics()) {
 			Content content = prepared.files().get(diagnostic.file());

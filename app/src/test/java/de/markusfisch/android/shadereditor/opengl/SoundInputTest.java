@@ -29,6 +29,7 @@ import de.markusfisch.android.shadereditor.project.RenderPlan.Sampling;
 
 // A shader that reads the microphone: samples in, numbers out.
 public class SoundInputTest {
+	private static final int RATE = 48000;
 	private static final String MAIN = "void main() {}";
 	private static final TargetFormats HALF_FLOATS = TargetFormats.of(3, "");
 
@@ -81,7 +82,12 @@ public class SoundInputTest {
 
 		@Override
 		public int rate() {
-			return MicInputListener.RATE;
+			return RATE;
+		}
+
+		@Override
+		public int soundRate() {
+			return RATE;
 		}
 
 		@Override
@@ -304,11 +310,12 @@ public class SoundInputTest {
 
 	@Test
 	public void soundRateIsTheRateTheMicrophoneIsOpenedAt() {
-		var def = UniformTable.get("soundRate");
+		var rate = new SystemSources.SoundRate();
+		rate.start(new Microphone(), null);
 		var out = new UniformTableTest.RecordingOutput();
-		def.write(new FrameInputs(), null, out);
+		UniformTable.get("soundRate").write(new FrameInputs(), rate, out);
 		assertEquals(List.of("int"), out.calls);
-		assertEquals(MicInputListener.RATE, (int) out.values.get(0)[0]);
+		assertEquals(RATE, (int) out.values.get(0)[0]);
 	}
 
 	@Test

@@ -74,12 +74,14 @@ final class PassGraph {
 	/**
 	 * What the author lets others turn, in the order of the text: the
 	 * running shader, then its inputs in their order, then what starts
-	 * them. A control is its file and constant, however many passes
-	 * read it.
+	 * them, then its sound. A control is its file and constant, however
+	 * many passes read it.
 	 */
 	final List<Control> controls = new ArrayList<>();
 	/** The running shader's pass, or null when the pass limit is 0. */
 	final Node entry;
+	/** What makes its sound, which is no pass of the picture, or null. */
+	Node sound;
 
 	private final Map<ProjectPath, Node> byPath = new HashMap<>();
 	// The files inputs name that are pictures, by their bytes.
@@ -115,9 +117,21 @@ final class PassGraph {
 					: "defines no " + graph.entry.language.entryPoint() +
 					", so it cannot run");
 		}
-		graph.collectControls(graph.entry, new HashSet<>());
+		graph.findSound();
+		Set<Node> seen = new HashSet<>();
+		graph.collectControls(graph.entry, seen);
+		graph.collectControls(graph.sound, seen);
 		graph.validate();
 		return graph;
+	}
+
+	// The passes and the sound, a file that is both once.
+	List<Node> all() {
+		List<Node> all = new ArrayList<>(nodes);
+		if (sound != null && !byPath.containsKey(sound.file)) {
+			all.add(sound);
+		}
+		return all;
 	}
 
 	private void collectControls(Node node, Set<Node> seen) {
@@ -354,10 +368,112 @@ final class PassGraph {
 					(format.channels == 4 ? "rgba16f" : format.channels == 2
 					? "rg16f" : "r16f") + " in " + node.file.getFileName());
 		}
+		HostDirectives.Reference sound = vertex.sound();
+		if (sound != null) {
+			error(sound.file(), sound.line(), "The sound of a shader is " +
+					"named in its fragment shader, move this line to " +
+					node.file.getFileName());
+		}
 		addInputs(node, vertex.inputs());
 		for (HostDirectives.Reference reference : vertex.references()) {
 			source(reference.path(), reference.file(), reference.line());
 		}
+	}
+
+	// The shader se sound names in the file that runs: its inputs
+	// are pictures and its own block before. A pass that another reads
+	// keeps its own line for when it runs itself.
+	private void findSound() {
+		HostDirectives.Reference from = entry.source != null
+				? entry.source.sound()
+				: null;
+		if (from == null) {
+			return;
+		}
+		ProjectPath file = from.path();
+		Node node = new Node(file);
+		ProjectFiles.Read read = files.read(file);
+		String problem = CapturedFiles.problem(file, read);
+		if (problem == null && FileKind.of(((ProjectFiles.Content) read)
+				.bytes()) != FileKind.TEXT) {
+			problem = file + " is not a shader; name one that writes a " +
+					"sample into each pixel";
+		} else if (problem == null) {
+			problem = node.language.refusal(file);
+		}
+		if (problem != null) {
+			error(from.file(), from.line(), problem);
+			return;
+		}
+		Node drawn = byPath.get(file);
+		node.source = drawn != null && drawn.source != null
+				? drawn.source
+				: node.language.pass(files, file, limits, builtins,
+						false);
+		sound = node;
+		if (drawn == null) {
+			diagnostics.addAll(node.source.diagnostics());
+			ProjectPath unused = there(ShaderLanguage.vertexOf(
+					file.toString()));
+			if (unused != null) {
+				diagnostics.add(new ProjectDiagnostic(
+						ProjectDiagnostic.Severity.WARNING, unused + " is " +
+						"not used: a sound has no vertex shader",
+						from.file(), from.line()));
+			}
+		}
+		if (!node.source.entryPoint() &&
+				!hasError(node.source.diagnostics())) {
+			error(from.file(), from.line(), file + " defines no " +
+					node.language.entryPoint() + ", so it makes no sound");
+		}
+		HostDirectives.Reference own = node.source.sound();
+		// Whatever else the file is, as the sound it has none.
+		if (own != null) {
+			error(own.file(), own.line(), "A sound has no sound itself, " +
+					"remove the line");
+		}
+		HostDirective.Target target = node.source.target();
+		if (target != null) {
+			error(target.file(), target.line(), "A sound is always drawn " +
+					"256 samples at a time, remove se target");
+		}
+		HostDirective.Draw draw = node.source.draw();
+		if (draw != null) {
+			error(draw.file(), draw.line(), "A sound is no vertex shader, " +
+					"remove se draw");
+		}
+		for (HostDirective.Input input : node.source.inputs()) {
+			String why = notInASound(node, input);
+			if (why != null) {
+				error(input.file(), input.line(), why);
+			}
+			node.inputs.add(new Edge(input, null, check(node, input, null)));
+			node.history |= "backbuffer".equals(input.uniform());
+		}
+	}
+
+	private String notInASound(Node node, HostDirective.Input input) {
+		if (input.word() != null) {
+			return "A sound cannot read the " + input.word() + ", which " +
+					"would hear it; read it in a pass of the picture";
+		} else if (input.texture() == TextureKind.EXTERNAL) {
+			return "A sound cannot read the camera, remove it";
+		} else if (input.source() == null) {
+			return null;
+		}
+		ProjectFiles.Read read = files.read(input.source());
+		String problem = CapturedFiles.problem(input.source(), read);
+		if (problem != null) {
+			return problem;
+		} else if (FileKind.of(((ProjectFiles.Content) read).bytes()) ==
+				FileKind.PICTURE) {
+			pictures.add(input.source());
+			return null;
+		}
+		return "A sound reads pictures but no passes; the block of " +
+				"samples before is in " + node.language.declaration(
+				TextureKind.FLAT, "backbuffer");
 	}
 
 	// The file at path, null for none, when one is there, readable or not.

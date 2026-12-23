@@ -22,6 +22,7 @@ import de.markusfisch.android.shadereditor.project.HostDirective.TextureKind;
  * @param inputs      attached to their declarations, in order
  * @param controls    the controls of the file and its includes, in the
  *                    order of the text, each identity once
+ * @param sound       the shader whose pixels are the sound, or null
  * @param references  paths that invalid directives name: not in inputs
  *                    nor the target, and still files the build depends on
  * @param draw        what a vertex shader draws, null when it says nothing
@@ -33,6 +34,7 @@ public record HostDirectives(
 		List<Input> inputs,
 		List<Control> controls,
 		Target target,
+		Reference sound,
 		List<Reference> references,
 		HostDirective.Draw draw,
 		List<ProjectDiagnostic> diagnostics) {
@@ -72,7 +74,7 @@ public record HostDirectives(
 		diagnostics.addAll(parser.diagnostics);
 		return new HostDirectives(parser.lines, assembly.sourceMap(),
 				parser.inputs, new ArrayList<>(parser.controls.values()),
-				parser.target,
+				parser.target, parser.sound,
 				parser.references, parser.draw, diagnostics);
 	}
 
@@ -104,6 +106,7 @@ public record HostDirectives(
 		private int found;
 		private Target target;
 		private int targetLine;
+		private Reference sound;
 		private HostDirective.Draw draw;
 		private int drawLine;
 
@@ -242,6 +245,17 @@ public record HostDirectives(
 				draw = directive.draw();
 			}
 			diagnostics.addAll(directive.diagnostics());
+			if (directive.command() == HostDirective.Command.SOUND) {
+				if (sound != null) {
+					error(at, "Only one #pragma se sound, remove this one " +
+							"or the one on line " + sound.line());
+				} else if (directive.diagnostics().isEmpty()) {
+					sound = new Reference(directive.path(), at.file(),
+							at.line());
+					return true;
+				}
+				return false;
+			}
 			if (directive.command() == HostDirective.Command.INPUT &&
 					directive.input() != null) {
 				return input(directive.input(),

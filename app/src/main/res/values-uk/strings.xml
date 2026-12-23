@@ -173,7 +173,8 @@
 	<string name="start_random">Випадкове значення від 0,0 до 1,0, ініціалізується під час завантаження</string>
 	<string name="media_volume_level">Рівень гучності медіа від 0,0 до 1,0</string>
 	<string name="microphone_amplitude">Амплітуда вхідного сигналу мікрофона від 0,0 до 1,0</string>
-	<string name="sound_rate">Частота дискретизації звуку з мікрофона, відліків за секунду</string>
+	<string name="sound_sample">У звуці перший відлік блока, що малюється, у картинці той, що чути зараз</string>
+	<string name="sound_rate">Частота дискретизації всього звуку, відліків за секунду</string>
 
 	<!-- UniformSampler2dPageFragment -->
 	<string name="texture_preview">Попередній перегляд текстури</string>
@@ -337,6 +338,7 @@
 	<string name="nav_role_include">Included by %1$s</string>
 	<string name="nav_role_texture">Texture of %1$s</string>
 	<string name="nav_role_vertex">Vertex shader of %1$s</string>
+	<string name="nav_role_sound">Звук для %1$s</string>
 	<!-- A part of the drawer's path, its place in the path: "Examples, 2 of 3" -->
 	<string name="nav_path_part">%1$s, %2$d of %3$d</string>
 	<string name="nav_read_only">Read-only</string>
@@ -628,6 +630,8 @@
 	<string name="docs_name">Name</string>
 	<string name="docs_microphone_kind">Джерело входу</string>
 	<string name="docs_microphone">Останні 2048 відліків мікрофона в одному рядку, найновіший справа, від -1 до 1, однаково в червоному й зеленому. Запис іде, лише якщо його читає прохід.</string>
+	<string name="docs_sound_kind">Звук шейдера</string>
+	<string name="docs_sound">Шейдер, який створює звук цього шейдера. Кожен його піксель — один відлік від -1 до 1, червоний для лівого каналу, зелений для правого: int n = soundSample + int(gl_FragCoord.x). Звуку немає, доки ви його не ввімкнете.</string>
 	<string name="a11y_rename_name">Rename %1$s</string>
 	<string name="a11y_and">%1$s and %2$s</string>
 	<string name="docs_builtin_uniform">Built-in uniform</string>

@@ -165,7 +165,8 @@
 	<string name="start_random">加载时生成的 0.0 到 1.0 之间的随机值</string>
 	<string name="media_volume_level">媒体音量 (0.0 到 1.0)</string>
 	<string name="microphone_amplitude">麦克风输入振幅 (0.0 到 1.0)</string>
-	<string name="sound_rate">麦克风声音输入的采样率 (每秒采样数)</string>
+	<string name="sound_sample">在声音着色器中是所绘块的第一个采样，在画面中是此刻听到的采样</string>
+	<string name="sound_rate">所有声音输入和输出的采样率 (每秒采样数)</string>
 
 	<string name="texture_preview">纹理预览</string>
 	<string name="texture_name_noise">noise (噪声)</string>
@@ -303,6 +304,7 @@
 	<string name="nav_role_include">Included by %1$s</string>
 	<string name="nav_role_texture">Texture of %1$s</string>
 	<string name="nav_role_vertex">Vertex shader of %1$s</string>
+	<string name="nav_role_sound">%1$s 的声音</string>
 	<!-- A part of the drawer's path, its place in the path: "Examples, 2 of 3" -->
 	<string name="nav_path_part">%1$s, %2$d of %3$d</string>
 	<string name="nav_read_only">Read-only</string>
@@ -573,6 +575,8 @@
 	<string name="docs_name">Name</string>
 	<string name="docs_microphone_kind">输入的来源</string>
 	<string name="docs_microphone">麦克风最新的 2048 个采样排成一行，最新的在右边，范围 -1 到 1，红色和绿色相同。只有渲染通道读取时才会录音。</string>
+	<string name="docs_sound_kind">着色器的声音</string>
+	<string name="docs_sound">为此着色器发声的着色器。它的每个像素是一个采样，范围 -1 到 1，红色为左声道，绿色为右声道：int n = soundSample + int(gl_FragCoord.x)。在您打开之前保持静音。</string>
 	<string name="a11y_rename_name">Rename %1$s</string>
 	<string name="a11y_and">%1$s and %2$s</string>
 	<string name="docs_builtin_uniform">Built-in uniform</string>

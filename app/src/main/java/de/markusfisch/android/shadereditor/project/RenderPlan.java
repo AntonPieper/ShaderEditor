@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.project;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.project.HostDirective.Filter;
@@ -24,13 +25,18 @@ import de.markusfisch.android.shadereditor.project.HostDirective.Wrap;
  *               their history is initialized on reset
  * @param controls what the author lets others turn, in the order of the
  *               text (SPEC 3.3); they change nothing of the plan
+ * @param sound  what makes its sound, or null
  */
 public record RenderPlan(
 		List<Program> programs,
 		List<Pass> passes,
 		int output,
 		List<Integer> reset,
-		List<Control> controls) {
+		List<Control> controls,
+		Sound sound) {
+	/** The samples a block of a sound has, one a pixel. */
+	public static final int SOUND_BLOCK = 256;
+
 	public RenderPlan {
 		programs = List.copyOf(programs);
 		passes = List.copyOf(passes);
@@ -40,7 +46,30 @@ public record RenderPlan(
 
 	public RenderPlan(List<Program> programs, List<Pass> passes, int output,
 			List<Integer> reset) {
-		this(programs, passes, output, reset, List.of());
+		this(programs, passes, output, reset, List.of(), null);
+	}
+
+	/** The programs of the picture and of its sound, each file once. */
+	public List<Program> allPrograms() {
+		if (sound == null) {
+			return programs;
+		}
+		Program heard = sound.plan.programs.get(0);
+		for (Program program : programs) {
+			if (program.file.equals(heard.file)) {
+				return programs;
+			}
+		}
+		List<Program> all = new ArrayList<>(programs);
+		all.add(heard);
+		return all;
+	}
+
+	/**
+	 * A sound: a plan of one pass, SOUND_BLOCK x 1 half floats, and the
+	 * line of file that names it.
+	 */
+	public record Sound(RenderPlan plan, ProjectPath file, int line) {
 	}
 
 	/**

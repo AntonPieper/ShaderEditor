@@ -10,7 +10,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * One #pragma se input or #pragma se target line parsed into values. Only
+ * One #pragma se input, se target or se sound line parsed into values. Only
  * the directive's own text is checked here; a null option was not written.
  *
  * @param command null when it could not be read
@@ -20,9 +20,9 @@ import java.util.regex.Pattern;
  *                diagnostics report a problem with it
  * @param target  null unless valid
  * @param draw    null unless valid
- * @param path    the file the line names as a source or initial, also when
- *                other parts are invalid; null when it names none or the
- *                path itself is invalid
+ * @param path    the file the line names as a source, initial or sound,
+ *                also when other parts are invalid; null when it names
+ *                none or the path itself is invalid
  */
 public record HostDirective(
 		Command command,
@@ -33,9 +33,10 @@ public record HostDirective(
 		ProjectPath path,
 		List<ProjectDiagnostic> diagnostics) {
 	public static final String MICROPHONE = "microphone";
+	public static final String SOUND = "sound";
 	// The sources a word names.
 	static final List<String> WORDS = List.of(MICROPHONE);
-	public enum Command {INPUT, TARGET, CONTROL, DRAW}
+	public enum Command {INPUT, TARGET, CONTROL, DRAW, SOUND}
 	public enum Frame {CURRENT, PREVIOUS}
 	public enum Filter {NEAREST, LINEAR}
 	public enum Mipmap {NONE, NEAREST, LINEAR}
@@ -191,11 +192,11 @@ public record HostDirective(
 	public static final int MAX_STEPS = 64;
 	public static final int MAX_RUNS = 256;
 	private static final Pattern MISSPELLED = Pattern.compile(
-			"se(\\.|::|_)(input|target|control|draw)\\b.*", Pattern.DOTALL);
-	// se input or se target behind other text: the compiler would ignore
-	// the line.
+			"se(\\.|::|_)(input|target|control|draw|sound)\\b.*", Pattern.DOTALL);
+	// se input, target, control, draw or sound behind other text: the
+	// compiler would ignore the line.
 	private static final Pattern MISPLACED = Pattern.compile(
-			"\\bse(\\s+|\\.|::|_)(input|target|control|draw)\\b");
+			"\\bse(\\s+|\\.|::|_)(input|target|control|draw|sound)\\b");
 	private static final Pattern DECIMAL = Pattern.compile(
 			"[0-9]+(\\.[0-9]*)?|\\.[0-9]+");
 	private static final Pattern WHOLE = Pattern.compile("[0-9]+");
@@ -237,8 +238,8 @@ public record HostDirective(
 				MISPLACED.matcher(argument).find();
 	}
 
-	// For se.input, se::input or se_input, or se input or se target
-	// behind other text; else null.
+	// For se.input, se::input or se_input, or a host directive behind
+	// other text; else null.
 	public static ProjectDiagnostic checkSpelling(
 			String argument,
 			SourceLocation at) {
@@ -289,7 +290,7 @@ public record HostDirective(
 				return null;
 			} else if (tokens.size() < 2) {
 				error("#pragma se needs a command, write #pragma se " +
-						"input, target, control or draw");
+						"input, target, control, draw or sound");
 				return null;
 			}
 			Command command = switch (tokens.get(1)) {
@@ -297,6 +298,7 @@ public record HostDirective(
 				case "target" -> Command.TARGET;
 				case "control" -> Command.CONTROL;
 				case "draw" -> Command.DRAW;
+				case "sound" -> Command.SOUND;
 				default -> null;
 			};
 			if (command == Command.INPUT) {
@@ -307,9 +309,11 @@ public record HostDirective(
 				control(tokens);
 			} else if (command == Command.DRAW) {
 				draw(tokens);
+			} else if (command == Command.SOUND) {
+				sound(tokens);
 			} else {
 				error("Unknown command se " + tokens.get(1) + ", only " +
-						"#pragma se input, target, control and draw " +
+						"#pragma se input, target, control, draw and sound " +
 						"exist");
 			}
 			return command;
@@ -445,6 +449,19 @@ public record HostDirective(
 						size != null ? size[0] : null,
 						size != null ? size[1] : null,
 						format, initialPath, present, fps, steps);
+			}
+		}
+
+		private void sound(List<String> tokens) {
+			if (tokens.size() < 3) {
+				error("#pragma se sound needs the shader that makes the " +
+						"sound, for example #pragma se sound \"Song.frag\"");
+				return;
+			}
+			named = path(tokens.get(2));
+			if (tokens.size() > 3) {
+				error("#pragma se sound takes only a path, remove " +
+						tokens.get(3));
 			}
 		}
 

@@ -102,6 +102,19 @@ public class HostCompletionTest {
 	}
 
 	@Test
+	public void aSoundIsAShaderAndHasNoOptions() {
+		assertEquals(List.of("Blur.frag", "bright.frag", "ink.frag",
+				"seed.frag", "textures/", "../"), words("#pragma se sound \"|"));
+		assertEquals(List.of(), words("#pragma se sound \"seed.frag\" |"));
+		assertEquals(path("fx/seed.frag"), HostCompletion.namedOn(
+				"#pragma se sound \"seed.frag\"", INK,
+				HostCompletionTest::list).path());
+		assertEquals("#pragma se sound \"song.frag\"", retargeted(
+				"#pragma se sound \"seed.frag\"", INK, path("fx/seed.frag"),
+				path("fx/song.frag")));
+	}
+
+	@Test
 	public void ownsTheStripOnlyWhereItCompletes() {
 		String input = "#pragma se input \"blur.frag\" filter=linear";
 		// In the path, among the options, at the command.
@@ -288,7 +301,7 @@ public class HostCompletionTest {
 
 	@Test
 	public void offersTheCommands() {
-		assertEquals(List.of("input", "target", "control"),
+		assertEquals(List.of("input", "target", "control", "sound"),
 				words("#pragma se |"));
 		assertEquals("#pragma se control |",
 				choose("#pragma se c|", "control"));
