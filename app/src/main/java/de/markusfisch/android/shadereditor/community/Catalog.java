@@ -14,7 +14,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Executor;
-import java.util.function.Supplier;
 
 /**
  * Every shader of the site, in one list.
@@ -42,11 +41,16 @@ public final class Catalog {
 	 * the ids of the shaders of which some version is on the phone, asked
 	 * off the main thread.
 	 */
-	public record Opened(Site site, Shelf shelf, Supplier<Set<String>> own) {
+	public record Opened(Site site, Shelf shelf, Ids own) {
 		/** Where only what the list's own entries say counts. */
 		public Opened(Site site, Shelf shelf) {
-			this(site, shelf, Set::of);
+			this(site, shelf, Collections::emptySet);
 		}
+	}
+
+	/** Some ids of shaders. */
+	public interface Ids {
+		Set<String> get();
 	}
 
 	public interface Opening {
