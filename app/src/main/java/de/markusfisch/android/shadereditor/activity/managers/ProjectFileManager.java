@@ -218,7 +218,7 @@ public final class ProjectFileManager {
 	// As a tap on it does.
 	public void open(@NonNull String key, @NonNull ProjectPath path,
 			boolean single) {
-		open(key, path, single, true);
+		open(key, path, single, true, null);
 	}
 
 	// The library, whose root files are shaders, is known. A screen made
@@ -235,7 +235,16 @@ public final class ProjectFileManager {
 	// is.
 	public void show(@NonNull String key, @NonNull ProjectPath path,
 			boolean single) {
-		open(key, path, single, false);
+		open(key, path, single, false, null);
+	}
+
+	/**
+	 * Show the copy at path of the library, known by key; made runs once
+	 * it is, before the file it is of is let go.
+	 */
+	public void showCopy(@NonNull String key, @NonNull ProjectPath path,
+			@NonNull Runnable made) {
+		open(key, path, false, false, made);
 	}
 
 	/**
@@ -254,7 +263,7 @@ public final class ProjectFileManager {
 			editor.navigateTo(line, column);
 			return;
 		}
-		open(key, path, shown.isSingle(), false);
+		open(key, path, shown.isSingle(), false, null);
 		this.line = line;
 		this.column = column;
 		landing = true;
@@ -262,7 +271,7 @@ public final class ProjectFileManager {
 	}
 
 	private void open(@NonNull String key, @NonNull ProjectPath path,
-			boolean single, boolean tapped) {
+			boolean single, boolean tapped, @Nullable Runnable made) {
 		int ask = ++asked;
 		line = 0;
 		arrived();
@@ -287,6 +296,9 @@ public final class ProjectFileManager {
 						listener.onMoved(key);
 					}
 					return;
+				}
+				if (made != null) {
+					made.run();
 				}
 				show(key, project, path, document, single, tapped);
 			});
@@ -544,7 +556,8 @@ public final class ProjectFileManager {
 			keptQuality = new Kept(restored, parsed.value(),
 					state.quality());
 		}
-		open(restored, parsed.value(), state.single(), state.tapped());
+		open(restored, parsed.value(), state.single(), state.tapped(),
+				null);
 	}
 
 	public void destroy() {

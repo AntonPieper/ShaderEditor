@@ -139,8 +139,14 @@ public class NavigationDrawer implements ShaderList {
 		void onOthersChanged();
 
 		/**
-		 * Do entry of About, Set as wallpaper or Share, with whole,
-		 * never with the shader open.
+		 * Save a copy of the shader open, of what the editor shows, as
+		 * About's Save a copy of it.
+		 */
+		void onSaveCopyOfOpen();
+
+		/**
+		 * Do entry of About, Set as wallpaper, Save a copy or Share, with
+		 * whole, never with the shader open.
 		 */
 		void onWhole(@NonNull AboutMenu.Entry entry,
 				@NonNull Projects.Whole whole);
@@ -211,6 +217,9 @@ public class NavigationDrawer implements ShaderList {
 	// not somebody else's: its row and its way back are in Explore.
 	@Nullable
 	private String openOther;
+	// The file in the editor, as About asks whether its row is open.
+	@Nullable
+	private Others.Shown shown;
 	// Whether the person has no shader of their own yet: the drawer
 	// opens in Explore then.
 	private boolean first;
@@ -729,6 +738,7 @@ public class NavigationDrawer implements ShaderList {
 	public void setSelectedShaderId(long id) {
 		// Only a shader that was not moved is still in the database.
 		openOther = null;
+		shown = null;
 		setOpen(id > 0 && libraryKey != null
 				? new Item.Place(Level.root(libraryKey), LibraryRoot.key(id))
 				: null);
@@ -744,14 +754,17 @@ public class NavigationDrawer implements ShaderList {
 	 * the one in the editor, running as the file that runs, if any, and
 	 * used as the files that runs uses; and the unsaved text there.
 	 *
-	 * @param other what Community knows it by, or null when it is not
-	 *              somebody else's
+	 * @param other   what Community knows it by, or null when it is not
+	 *                somebody else's
+	 * @param version the checksum of the ZIP of the shader of somebody
+	 *                else it is a version of, or null
 	 */
 	public void setOpenFile(@NonNull String key, @NonNull ProjectPath shown,
 			@Nullable ProjectPath running, @NonNull List<ProjectPath> used,
-			@Nullable String other) {
+			@Nullable String other, @Nullable String version) {
 		openOther = other;
 		setOpen(Item.Place.file(key, shown.toString()));
+		this.shown = new Others.Shown(open, other, version);
 		this.running = running != null
 				? Item.Place.file(key, running.toString())
 				: null;
@@ -1903,7 +1916,7 @@ public class NavigationDrawer implements ShaderList {
 					? Others.example(example.key())
 					: null;
 			about(example == null ? id : name != null ? EXAMPLE + name : null,
-					example, null);
+					example, null, false);
 			return;
 		} else if (row.actions().isEmpty()) {
 			return;
@@ -1965,26 +1978,29 @@ public class NavigationDrawer implements ShaderList {
 	 * press and from the toolbar: an example of the app's own at example,
 	 * else one of somebody else; version is the checksum of the ZIP of
 	 * the one open, whose licence is the list's only where its entry is
-	 * of that ZIP, else null. An id without its author is no shader of
-	 * the site.
+	 * of that ZIP, else null. ofOpen: asked from the shader that is open,
+	 * as the toolbar asks. Save a copy of the one open, so asked or its
+	 * row, is the editor's, of what it shows. An id without its author is
+	 * no shader of the site.
 	 */
 	void about(@Nullable String id, @Nullable Item.Place example,
-			@Nullable String version) {
+			@Nullable String version, boolean ofOpen) {
 		if (id == null || id.indexOf('/') < 1) {
 			return;
 		} else if (others == null) {
-			showAbout(id, example, version);
+			showAbout(id, example, version, ofOpen);
 		} else {
 			others.read(() -> {
 				if (!destroyed) {
-					showAbout(id, example, version);
+					showAbout(id, example, version, ofOpen);
 				}
 			});
 		}
 	}
 
 	private void showAbout(@NonNull String asked,
-			@Nullable Item.Place example, @Nullable String version) {
+			@Nullable Item.Place example, @Nullable String version,
+			boolean ofOpen) {
 		Index.Shader shader = others != null ? others.find(asked) : null;
 		// What the list says it is now, also after its author was renamed.
 		String id = shader != null ? shader.id() : asked;
@@ -2003,7 +2019,7 @@ public class NavigationDrawer implements ShaderList {
 				: null;
 		AboutMenu.Chosen chosen = (entry, answer) -> {
 			switch (entry) {
-				case WALLPAPER, SHARE, FILES ->
+				case WALLPAPER, COPY, SHARE, FILES ->
 						act(id, example, name, entry, answer);
 				default -> {
 					answer.answered();
@@ -2020,7 +2036,25 @@ public class NavigationDrawer implements ShaderList {
 			}
 		};
 		AboutMenu.show(activity, name, author, shader, licence,
-				example != null, report != null, chosen);
+				example != null, report != null, ofOpen || isOpen(example,
+						shader)
+						? AboutMenu.ofOpen(host::onSaveCopyOfOpen, chosen)
+						: chosen);
+	}
+
+	// Whether the row of About is the file in the editor.
+	private boolean isOpen(@Nullable Item.Place example,
+			@Nullable Index.Shader shader) {
+		if (shown == null || (example == null && shader == null)) {
+			return false;
+		}
+		List<String> ids = new ArrayList<>();
+		if (shader != null) {
+			ids.add(shader.id());
+			ids.addAll(shader.was());
+		}
+		return shown.is(example, ids,
+				shader != null ? shader.zip().sha256() : null);
 	}
 
 	/**
@@ -2037,7 +2071,8 @@ public class NavigationDrawer implements ShaderList {
 		if (example != null) {
 			answer.answered();
 			act(new Projects.Whole(example.level().key(), null,
-					ProjectPath.parse(example.key()).value(), name), entry);
+					ProjectPath.parse(example.key()).value(), name, null),
+					entry);
 		} else if (others != null) {
 			answer.loading();
 			others.take(id, entry == AboutMenu.Entry.FILES, (whole, why) -> {

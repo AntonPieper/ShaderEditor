@@ -35,7 +35,7 @@ import de.markusfisch.android.shadereditor.community.Index;
  */
 final class AboutMenu {
 	enum Entry {
-		WALLPAPER, SHARE, FILES, LIKE, APART, REPORT, HIDE, HIDE_AUTHOR
+		WALLPAPER, COPY, SHARE, FILES, LIKE, APART, REPORT, HIDE, HIDE_AUTHOR
 	}
 
 	interface Chosen {
@@ -58,6 +58,22 @@ final class AboutMenu {
 	}
 
 	/**
+	 * chosen, but Save a copy is copyOpen, the editor's own Save a copy:
+	 * the menu is of the shader that is open, and its copy is of what is
+	 * seen, unsaved text and all, as the copy the editor offers.
+	 */
+	@NonNull
+	static Chosen ofOpen(@NonNull Runnable copyOpen, @NonNull Chosen chosen) {
+		return (entry, answer) -> {
+			if (entry != Entry.COPY) {
+				chosen.chosen(entry, answer);
+			} else if (answer.answered()) {
+				copyOpen.run();
+			}
+		};
+	}
+
+	/**
 	 * What the menu offers: what the site does not have is left out, never
 	 * shown grey, and an example of the app's own is not hidden or
 	 * reported.
@@ -65,7 +81,7 @@ final class AboutMenu {
 	@NonNull
 	static List<Entry> entries(boolean example, boolean talk) {
 		List<Entry> entries = new ArrayList<>(List.of(Entry.WALLPAPER,
-				Entry.SHARE, Entry.FILES));
+				Entry.COPY, Entry.SHARE, Entry.FILES));
 		if (talk) {
 			entries.add(Entry.LIKE);
 		}
@@ -187,6 +203,7 @@ final class AboutMenu {
 			@NonNull String author, @Nullable Index.Shader shader) {
 		SpannableStringBuilder sb = new SpannableStringBuilder(switch (entry) {
 			case WALLPAPER -> context.getString(R.string.set_as_wallpaper);
+			case COPY -> context.getString(R.string.duplicate_shader);
 			case SHARE -> context.getString(R.string.share_shader);
 			case FILES -> context.getString(R.string.about_files);
 			case LIKE -> context.getString(R.string.about_like);

@@ -936,6 +936,7 @@
 	<string name="about_back">Settings brings it back</string>
 	<string name="about_hidden">%s is hidden</string>
 	<string name="about_not_hidden">%s cannot be hidden now</string>
+	<string name="copy_busy">A copy is still being saved</string>
 	<string name="about_no_browser">No app on this device can open web pages</string>
 	<string name="pref_hidden">Hidden in Explore</string>
 	<string name="pref_hidden_none">Nothing is hidden.</string>

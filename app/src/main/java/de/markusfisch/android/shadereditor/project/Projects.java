@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -62,6 +63,9 @@ public final class Projects {
 
 	/** The folder of the assets with the examples. */
 	public static final String EXAMPLES = "examples";
+	// Where a copy of a shader somebody else made is put together; the
+	// app's own, on the disk of the library.
+	private static final String COPYING = "copying";
 	private static final String COMMUNITY = "community";
 	private static final long COMMUNITY_CACHE = 20L << 20;
 	// The one queue every project of the process works on storage on.
@@ -342,15 +346,15 @@ public final class Projects {
 	}
 
 	/**
-	 * Save a copy of paths of project, a read-only folder, in the library,
-	 * where {@link Library#places} says, with the text each has now; a file
+	 * Save a copy of paths of a read-only folder in the library, where
+	 * {@link Library#places} says, with the text each had at moment; a file
 	 * the library has already is used as it is. A copy that fails halfway
 	 * is removed again. Entry is the file that runs, shown the one in the
 	 * editor; each comes back at its place, a kept file at its own. The
 	 * file that runs keeps looks, so its first frame has them; when they
 	 * cannot be written the copy stands and problem says so.
 	 */
-	public void saveCopy(OpenProject project, ProjectPath entry,
+	public void saveCopy(OpenProject.Moment moment, ProjectPath entry,
 			ProjectPath shown, Collection<ProjectPath> paths, Looks looks,
 			Callback<Library.Copied> done) {
 		QUEUE.execute(() -> {
@@ -367,7 +371,7 @@ public final class Projects {
 					return;
 				}
 				// Every path: those the library has are compared, not written.
-				project.copyTo(copy, paths, problems -> {
+				moment.copyTo(copy, paths, problems -> {
 					String failed = null;
 					for (Map.Entry<ProjectPath, String> problem :
 							problems.entrySet()) {
@@ -408,10 +412,116 @@ public final class Projects {
 	/**
 	 * A shader somebody else made, or an example, as one answer: entry
 	 * runs in zip, a ZIP fetched, or else in the folder opened before with
-	 * key; name is what it is called.
+	 * key; name names its copy, and about says who made it, for the copy;
+	 * null for an example.
 	 */
 	public record Whole(String key, ZipProjectFiles zip, ProjectPath entry,
-			String name) {
+			String name, String about) {
+	}
+
+	/**
+	 * Save a copy of whole, see {@link Library#copyWhole}: of a shader of
+	 * Community every file of its ZIP, the licence and notices with them,
+	 * of an example what it reads. done gets where it runs in the library.
+	 */
+	public void copy(Whole whole, Builtins builtins,
+			Callback<Library.Created> done) {
+		QUEUE.execute(() -> {
+			Library.Created made = guarded(() -> {
+				try {
+					return library().copyWhole(new File(context.getFilesDir(),
+							COPYING), contents(whole, builtins), whole.entry(),
+							whole.about(), whole.name());
+				} catch (IOException e) {
+					return new Library.Created(null, e.getMessage());
+				}
+			}, problem -> new Library.Created(null, problem));
+			main.post(() -> done.done(made));
+		});
+	}
+
+	/**
+	 * Save a copy of a shader somebody else made or an example, with the
+	 * text each file had at moment, see {@link Library#bringIn}: paths, or
+	 * for null every file of its ZIP, never a file of the library; about
+	 * says who made it (null for none), name names it. Entry is the file
+	 * that runs, shown the one in the editor; each comes back at its place
+	 * in the copy, which copied lists as project has them. The file that
+	 * runs keeps looks, as for {@link #saveCopy}.
+	 */
+	public void saveWhole(OpenProject.Moment moment, ProjectPath entry,
+			ProjectPath shown, Collection<ProjectPath> paths, String about,
+			String name, Looks looks, Callback<Library.Copied> done) {
+		QUEUE.execute(() -> {
+			Library library = library();
+			File aside = new File(context.getFilesDir(), COPYING);
+			ProjectStore out = guarded(() -> library.aside(aside),
+					problem -> null);
+			List<ProjectPath> copied = paths != null
+					? new ArrayList<>(paths)
+					: files(moment.project().id()) instanceof ZipProjectFiles zip
+					? new ArrayList<>(zip.paths())
+					: null;
+			main.post(() -> {
+				if (out == null || copied == null) {
+					done.done(new Library.Copied(null, null, List.of(),
+							List.of(), out == null
+									? "the library cannot be listed"
+									: "this shader is no longer on the phone"));
+					return;
+				}
+				moment.copyTo(out, copied, problems -> QUEUE.execute(() -> {
+					String failed = null;
+					for (Map.Entry<ProjectPath, String> problem :
+							problems.entrySet()) {
+						if (failed == null && problem.getValue() != null) {
+							failed = problem.getKey() + ": " +
+									problem.getValue();
+						}
+					}
+					if (failed != null) {
+						Library.clear(aside);
+					}
+					Library.Created made = failed != null
+							? new Library.Created(null, failed)
+							: guarded(() -> library.bringIn(aside, entry,
+									about, name),
+									problem -> new Library.Created(null,
+											problem));
+					ProjectPath runs = made.path();
+					String unkept = runs == null ? made.problem() : guarded(
+							() -> library.keepLooks(runs, looks.quality(),
+									looks.frameRateLimit()),
+							problem -> problem);
+					ProjectPath copy = runs == null ? null : ProjectPath.parse(
+							runs.toString().substring(0, runs.toString()
+									.length() - entry.toString().length()) +
+									shown).value();
+					main.post(() -> done.done(new Library.Copied(runs, copy,
+							runs != null ? copied : List.of(), List.of(),
+							unkept)));
+				}));
+			});
+		});
+	}
+
+	// Of a ZIP all of it, of a folder what entry reads.
+	private Map<ProjectPath, byte[]> contents(Whole whole, Builtins builtins)
+			throws IOException {
+		Map<ProjectPath, byte[]> files = new LinkedHashMap<>();
+		if (store(whole) instanceof ZipProjectFiles zip) {
+			for (ProjectPath path : zip.paths()) {
+				files.put(path, ((ProjectFiles.Content) zip.read(path))
+						.bytes());
+			}
+			return files;
+		}
+		for (Map.Entry<String, byte[]> file : read(whole, builtins).files()
+				.entrySet()) {
+			files.put(ProjectPath.parse(file.getKey()).value(),
+					file.getValue());
+		}
+		return files;
 	}
 
 	/** Make whole what the wallpaper shows; done gets why not, or null. */

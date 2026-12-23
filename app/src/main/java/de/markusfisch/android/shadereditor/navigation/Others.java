@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.navigation;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -26,6 +27,34 @@ public final class Others {
 	private static final String MAIN = "/" + ProjectManifest.MAIN;
 
 	private Others() {
+	}
+
+	/**
+	 * The file in the editor, as About asks whether its row is that file:
+	 * where it is, and for one of somebody else what Community knows it
+	 * by and the checksum of its ZIP, else null.
+	 */
+	public record Shown(Item.Place place, String id, String version) {
+		/**
+		 * Whether the row of About is the shader open, whichever of its
+		 * files this is, so its copy is of what the editor shows: the
+		 * example that runs at example where this is in its folder; one
+		 * of somebody else under one of ids, of the ZIP with sha256. A
+		 * newer version on the site is another shader: nothing is
+		 * guessed.
+		 */
+		public boolean is(Item.Place example, Collection<String> ids,
+				String sha256) {
+			if (example != null) {
+				String runs = example.key();
+				return place != null && place.level().key() != null &&
+						place.level().key().equals(example.level().key()) &&
+						place.key().startsWith(runs.substring(0,
+								runs.lastIndexOf('/') + 1));
+			}
+			return id != null && ids.contains(id) && version != null &&
+					version.equals(sha256);
+		}
 	}
 
 	/**
