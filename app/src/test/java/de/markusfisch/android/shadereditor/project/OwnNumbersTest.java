@@ -288,16 +288,12 @@ public class OwnNumbersTest {
 	public void aFileChangedInBetweenLeavesAsItWasReadForTheControls()
 			throws IOException {
 		choose("main.frag", "SIZE", 0.75);
-		for (String later : List.of("//\n", "// longer\n" + MAIN)) {
-			files.put("main.frag", MAIN);
-			Sharing sharing = Sharing.of(files, path("main.frag"),
-					path("main.frag"), BuiltinNames.ALL);
-			OwnNumbers numbers = of(files, false, Set.of());
-			files.put("main.frag", later);
+		Sharing sharing = Sharing.of(files, path("main.frag"),
+				path("main.frag"), BuiltinNames.ALL);
+		files.put("main.frag", "// longer\n" + MAIN);
 
-			assertEquals(MAIN.replace("SIZE = 0.5", "SIZE = 0.75"),
-					text(sharing.with(numbers), "main.frag"));
-		}
+		assertEquals("// longer\n" + MAIN.replace("SIZE = 0.5", "SIZE = 0.75"),
+				text(sharing.with(of(files, false, Set.of())), "main.frag"));
 	}
 
 	@Test

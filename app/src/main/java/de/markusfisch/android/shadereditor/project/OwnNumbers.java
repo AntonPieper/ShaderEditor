@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.project;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -54,7 +55,12 @@ public final class OwnNumbers {
 					ProjectLimits.DEFAULT, builtins).controls);
 			return controls;
 		}, writable, unsaved, false);
-		return new OwnNumbers(controls, values, read.contents());
+		// Not the pictures, which would be held until a copy is written.
+		Map<ProjectPath, ProjectFiles.Content> texts = new HashMap<>();
+		for (Control control : controls) {
+			texts.put(control.file(), read.contents().get(control.file()));
+		}
+		return new OwnNumbers(controls, values, texts);
 	}
 
 	/** As fast as the clock goes: 1 where nothing was chosen. */
