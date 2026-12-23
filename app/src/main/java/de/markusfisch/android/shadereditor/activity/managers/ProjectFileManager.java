@@ -230,9 +230,12 @@ public final class ProjectFileManager {
 			return;
 		}
 		OpenProject project = shown.getProject();
-		Document document = project.document(path) != null
-				? project.show(path)
-				: null;
+		Document document = null;
+		if (project.document(path) != null) {
+			// Showing may drop the file left from memory.
+			keepPlace();
+			document = project.show(path);
+		}
 		if (document == null) {
 			open(key, path, shown.isSingle(), false, null, () -> {
 				project.forget(path);
@@ -246,6 +249,10 @@ public final class ProjectFileManager {
 		// show() lets go of the file left, which is of the same project.
 		holds.hold(project);
 		show(key, project, path, document, shown.isSingle(), false);
+		// Another app may have written it: read again behind the text shown,
+		// as every opening does. What is found shows as changes do.
+		project.load(path, ProjectStore.UNKNOWN, problem -> {
+		});
 	}
 
 	// The library, whose root files are shaders, is known. A screen made
@@ -323,6 +330,10 @@ public final class ProjectFileManager {
 			}
 			project.load(path, ProjectStore.UNKNOWN, problem -> {
 				boolean asks = problem == null && ask == asked && !destroyed;
+				if (asks) {
+					// Showing may drop the file left from memory.
+					keepPlace();
+				}
 				Document document = asks ? project.show(path) : null;
 				if (document == null) {
 					holds.release(project);
@@ -401,6 +412,15 @@ public final class ProjectFileManager {
 		if (project != built ||
 				!Objects.equals(project.running(), builtEntry)) {
 			run();
+		}
+	}
+
+	// Of the file in the editor, while its document is in memory.
+	private void keepPlace() {
+		ProjectFile shown = file;
+		if (shown != null) {
+			shown.getProject().keepPlace(shown.getPath(),
+					editor.getDocumentState());
 		}
 	}
 
@@ -511,7 +531,7 @@ public final class ProjectFileManager {
 		if (drawn != null) {
 			holds.setDrawn(project, drawn);
 		}
-		project.keepPlace(left.getPath(), editor.getDocumentState());
+		keepPlace();
 		project.setListener(null, null);
 		project.setBeforeReading(null);
 		holds.release(project);
@@ -558,8 +578,7 @@ public final class ProjectFileManager {
 		// Back in front, a bar that is still shown is pointed out again.
 		pointed = null;
 		if (file != null) {
-			file.getProject().keepPlace(file.getPath(),
-					editor.getDocumentState());
+			keepPlace();
 			file.getProject().flush(() -> {
 			});
 		}
@@ -572,8 +591,7 @@ public final class ProjectFileManager {
 		if (saved == null) {
 			return null;
 		}
-		saved.getProject().keepPlace(saved.getPath(),
-				editor.getDocumentState());
+		keepPlace();
 		if (key == null) {
 			return null;
 		}

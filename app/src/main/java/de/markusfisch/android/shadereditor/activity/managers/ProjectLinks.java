@@ -16,7 +16,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -542,6 +541,15 @@ final class ProjectLinks implements FileLinks {
 	// none without a way back.
 	private void showWay() {
 		WayBack.Place place = top();
+		// A file left takes its lines along.
+		while (place == null && way != null) {
+			WayBack.Place left = way.top(this);
+			if (left == null || left.then != null) {
+				break;
+			}
+			way.pop();
+			place = top();
+		}
 		if (place == null) {
 			host.showBack("", 0, null);
 			return;
@@ -567,7 +575,7 @@ final class ProjectLinks implements FileLinks {
 				place.document.text().lineOf(place.offset) + 1);
 	}
 
-	// The last place of a jump that went to the file shown, or null. A place
+	// The place on top if its jump went to the file shown, or null. A place
 	// whose document is no longer that of its file is dropped.
 	@Nullable
 	private WayBack.Place top() {
@@ -576,23 +584,16 @@ final class ProjectLinks implements FileLinks {
 		if (open == null || places == null) {
 			return null;
 		}
-		List<WayBack.Place> gone = new ArrayList<>();
-		WayBack.Place found = null;
-		for (Iterator<WayBack.Place> it = places.fromTop(this);
-				found == null && it.hasNext(); ) {
-			WayBack.Place place = it.next();
+		for (WayBack.Place place = places.top(this); place != null;
+				place = places.top(this)) {
 			place.path = now(place.path);
 			place.to = now(place.to);
-			if (open.document(place.path) != place.document) {
-				gone.add(place);
-			} else if (place.to.equals(file)) {
-				found = place;
+			if (open.document(place.path) == place.document) {
+				return place.to.equals(file) ? place : null;
 			}
+			places.pop();
 		}
-		for (WayBack.Place place : gone) {
-			places.remove(place);
-		}
-		return found;
+		return null;
 	}
 
 	@NonNull
@@ -612,11 +613,16 @@ final class ProjectLinks implements FileLinks {
 		if (place == null) {
 			return false;
 		}
-		way.remove(place);
+		way.pop();
 		Text text = place.document.text();
 		int line = text.lineOf(place.offset);
 		host.open(place.path, line + 1, place.offset - text.lineStart(line));
-		showWay();
+		// Another file is shown once it is there; then its way is.
+		if (place.path.equals(file)) {
+			showWay();
+		} else {
+			host.showBack("", 0, null);
+		}
 		if (place.then != null) {
 			place.then.run();
 		}

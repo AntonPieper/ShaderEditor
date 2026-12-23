@@ -77,15 +77,14 @@ final class WayBack {
 		}
 	}
 
-	// The places of owner, the last on top.
-	@NonNull
-	Iterator<Place> fromTop(@NonNull Object owner) {
+	@Nullable
+	Place top(@NonNull Object owner) {
 		adopt(owner);
-		return places.descendingIterator();
+		return places.peekLast();
 	}
 
-	void remove(@NonNull Place place) {
-		places.remove(place);
+	void pop() {
+		places.pollLast();
 		stopListening();
 	}
 
@@ -99,9 +98,15 @@ final class WayBack {
 	private void adopt(@NonNull Object owner) {
 		if (this.owner != owner) {
 			this.owner = owner;
-			for (Place place : places) {
+			// Without what followed, a place in another file is none.
+			for (Iterator<Place> it = places.iterator(); it.hasNext(); ) {
+				Place place = it.next();
+				if (place.then != null && !place.path.equals(place.to)) {
+					it.remove();
+				}
 				place.then = null;
 			}
+			stopListening();
 		}
 	}
 

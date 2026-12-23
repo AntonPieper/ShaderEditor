@@ -266,7 +266,9 @@ public class MainActivity extends AppCompatActivity {
 				event.isCtrlPressed() &&
 				event.getAction() == KeyEvent.ACTION_DOWN &&
 				!uiManager.fullScreen().isActive();
-		return before && screen.toFileBefore() ||
+		// A key held down goes there once.
+		return before && (event.getRepeatCount() > 0 ||
+				screen.toFileBefore()) ||
 				escape && !screen.isTuning() && closeTopmost() ||
 				super.dispatchKeyEvent(event);
 	}

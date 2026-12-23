@@ -199,7 +199,7 @@ public final class OpenProject {
 	 * before, where the deletion may have changed that, else null.
 	 */
 	public record Undo(ProjectPath path, FileTexts.Stored stored,
-			boolean shown, ProjectPath ran) {
+			boolean shown, ProjectPath ran, OpenedFiles.Kept opened) {
 	}
 
 	// The file is back as it was stored before it was deleted.
@@ -803,20 +803,18 @@ public final class OpenProject {
 		return openedFiles.scroll(path);
 	}
 
-	// The file in the editor is left or about to be: its caret, as its
-	// document has it, and its scroll are where it is shown again. Not for
-	// a file that is not in memory, or gone.
+	// The file in the editor is left or about to be: its scroll is where it
+	// is shown again. Not for a file that is not in memory, or gone.
 	public void keepPlace(ProjectPath path, int[] scroll) {
-		Document document = document(path);
-		if (document != null && scroll != null) {
-			openedFiles.keep(path, document.selection(), scroll);
+		if (document(path) != null && scroll != null) {
+			openedFiles.keep(path, scroll);
 		}
 	}
 
-	// path is in the editor while what runs runs, and is of its row; whether
-	// that changed anything.
+	// path is in the editor, and is of the row of what runs; whether that
+	// changed anything.
 	public boolean look(ProjectPath path) {
-		return running != null && openedFiles.look(running, path);
+		return openedFiles.look(running, path);
 	}
 
 	// The files opened in the shader that runs, it first, then the others
@@ -825,9 +823,10 @@ public final class OpenProject {
 		return running != null ? openedFiles.row(running) : List.of();
 	}
 
-	// The file of the row looked at last before path, or null.
+	// The file looked at last before path, of the row while something runs, or
+	// null.
 	public ProjectPath before(ProjectPath path) {
-		return running != null ? openedFiles.before(running, path) : null;
+		return openedFiles.before(running, path);
 	}
 
 	// path cannot be opened: it leaves every row.
@@ -1558,7 +1557,8 @@ public final class OpenProject {
 							failed.reason()));
 				} else {
 					deleted(move, held, stored[0] == null ? null
-							: new Undo(path, stored[0], shows, ran), done);
+							: new Undo(path, stored[0], shows, ran,
+									openedFiles.kept(path)), done);
 				}
 			});
 		});
@@ -1576,6 +1576,7 @@ public final class OpenProject {
 				done.done(new Refused(refused.refusal(), refused.reason()));
 				return;
 			}
+			openedFiles.putBack(undo.path(), undo.opened());
 			++generation;
 			event(new Restored(undo.path()));
 			updateRunning(() -> {
@@ -2614,7 +2615,6 @@ public final class OpenProject {
 						opened.replaced())) {
 			return false;
 		}
-		openedFiles.select(record.path, document);
 		record.historyAt = document.revision();
 		record.historySelection = document.selection();
 		record.listener = new Document.Listener() {

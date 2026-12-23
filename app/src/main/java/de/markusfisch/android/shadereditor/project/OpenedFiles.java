@@ -2,85 +2,68 @@ package de.markusfisch.android.shadereditor.project;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import de.markusfisch.android.shadereditor.editor.Document;
-
 /**
- * The files opened in a project, with their places: per file the caret
- * and the scroll, whether or not its document is still in memory, and
- * per shader that ran the files opened in it, in the order opened, at
- * most {@link #MOST} with the shader itself, beyond which the one not
- * looked at longest leaves. A file or a folder above renamed takes what
- * is kept along, deleted it goes. Main thread only.
+ * The files opened in a project: where each was scrolled to, and per
+ * shader that ran the others opened in it, in the order opened, at most
+ * {@link #MOST} with the shader itself, beyond which the one not looked
+ * at longest leaves. The caret is kept with the undo history, see
+ * {@link Histories}. A rename takes both along, a deletion drops them.
+ * Main thread only.
  */
 final class OpenedFiles {
 	static final int MOST = 8;
+	// Files whose scroll is kept.
+	private static final int MOST_KEPT = 200;
 
-	// x and y in pixels of the editor's scroll.
-	private record Place(int anchor, int head, int x, int y) {
+	// What a deleted file had: at its index in the rows of others, own the
+	// row it had as a shader.
+	record Kept(int[] scroll, Map<ProjectPath, Integer> at,
+			List<ProjectPath> own) {
 	}
 
-	private final Map<ProjectPath, Place> places = new HashMap<>();
-	// Per shader the other files.
+	// x and y in pixels or null, the file looked at last at the end.
+	private final Map<ProjectPath, int[]> files = new LinkedHashMap<>();
 	private final Map<ProjectPath, List<ProjectPath>> rows = new HashMap<>();
-	// When each file was looked at last: the higher, the later.
-	private final Map<ProjectPath, Long> looked = new HashMap<>();
-	private long looks;
+	private ProjectPath last;
 
-	void keep(ProjectPath file, Document.Selection selection, int[] scroll) {
-		places.put(file, new Place(selection.anchor(), selection.head(),
-				scroll[0], scroll[1]));
+	void keep(ProjectPath file, int[] scroll) {
+		files.put(file, scroll.clone());
+		trim();
 	}
 
 	// The scroll left, or null.
 	int[] scroll(ProjectPath file) {
-		Place place = places.get(file);
-		return place != null ? new int[]{place.x(), place.y()} : null;
+		return files.get(file);
 	}
 
-	// The caret left, in a document just opened; a text that changed
-	// elsewhere meanwhile may be shorter.
-	void select(ProjectPath file, Document document) {
-		Place place = places.get(file);
-		if (place != null) {
-			int length = document.text().length();
-			document.select(Math.min(place.anchor(), length),
-					Math.min(place.head(), length));
-		}
-	}
-
-	// file is in the editor while shader runs; whether anything changed.
+	// file is in the editor while shader runs, or while nothing does for
+	// null; whether anything changed.
 	boolean look(ProjectPath shader, ProjectPath file) {
-		boolean changed = false;
-		Long at = looked.get(file);
-		if (at == null || at != looks) {
-			looked.put(file, ++looks);
-			changed = true;
-		}
-		if (file.equals(shader)) {
-			return changed;
-		}
-		List<ProjectPath> row = rows.get(shader);
-		if (row == null) {
-			row = new ArrayList<>();
-			rows.put(shader, row);
-		}
-		if (row.contains(file)) {
-			return changed;
-		}
-		row.add(file);
-		if (row.size() >= MOST) {
-			ProjectPath oldest = null;
-			for (ProjectPath path : row) {
-				if (!path.equals(file) && (oldest == null ||
-						lookedAt(path) < lookedAt(oldest))) {
-					oldest = path;
-				}
+		List<ProjectPath> row = null;
+		if (shader != null) {
+			row = rows.get(shader);
+			if (row == null) {
+				row = new ArrayList<>();
+				rows.put(shader, row);
 			}
-			row.remove(oldest);
+		}
+		boolean listed = row == null || file.equals(shader) ||
+				row.contains(file);
+		if (listed && file.equals(last)) {
+			return false;
+		}
+		int[] scroll = files.remove(file);
+		files.put(last = file, scroll);
+		trim();
+		if (!listed) {
+			row.add(file);
+			if (row.size() >= MOST) {
+				row.remove(oldest(row));
+			}
 		}
 		return true;
 	}
@@ -100,62 +83,103 @@ final class OpenedFiles {
 		return row;
 	}
 
-	// The file of the row looked at last before file, or null.
+	// The file looked at last before file, of the row of shader, or of all
+	// while nothing runs; null when there is none.
 	ProjectPath before(ProjectPath shader, ProjectPath file) {
+		List<ProjectPath> row = shader != null ? row(shader) : null;
 		ProjectPath before = null;
-		for (ProjectPath path : row(shader)) {
-			if (!path.equals(file) && looked.containsKey(path) &&
-					(before == null || lookedAt(path) > lookedAt(before))) {
+		for (ProjectPath path : files.keySet()) {
+			if (!path.equals(file) && (row == null || row.contains(path))) {
 				before = path;
 			}
 		}
 		return before;
 	}
 
+	private ProjectPath oldest(List<ProjectPath> row) {
+		for (ProjectPath path : files.keySet()) {
+			if (row.contains(path)) {
+				return path;
+			}
+		}
+		return row.get(0);
+	}
+
+	private void trim() {
+		if (files.size() > MOST_KEPT) {
+			files.remove(files.keySet().iterator().next());
+		}
+	}
+
+	Kept kept(ProjectPath file) {
+		Map<ProjectPath, Integer> at = new HashMap<>();
+		for (Map.Entry<ProjectPath, List<ProjectPath>> row : rows.entrySet()) {
+			int index = row.getValue().indexOf(file);
+			if (index >= 0) {
+				at.put(row.getKey(), index);
+			}
+		}
+		List<ProjectPath> own = rows.get(file);
+		return new Kept(files.get(file), at,
+				own != null ? new ArrayList<>(own) : null);
+	}
+
+	// The deleted file is there again.
+	void putBack(ProjectPath file, Kept kept) {
+		if (kept.scroll() != null) {
+			keep(file, kept.scroll());
+		}
+		if (kept.own() != null) {
+			rows.put(file, new ArrayList<>(kept.own()));
+		}
+		for (Map.Entry<ProjectPath, Integer> at : kept.at().entrySet()) {
+			List<ProjectPath> row = rows.get(at.getKey());
+			if (row != null && !row.contains(file) && row.size() < MOST - 1) {
+				row.add(Math.min(at.getValue(), row.size()), file);
+			}
+		}
+		last = null;
+	}
+
 	// It cannot be opened: it leaves every row.
 	void forget(ProjectPath file) {
-		for (List<ProjectPath> row : rows.values()) {
-			row.remove(file);
-		}
-		looked.remove(file);
+		follow(new Journal.Move(file, null));
 	}
 
-	// Renamed, or deleted: what move says of each path.
-	void follow(Journal.Move move) {
-		follow(places, move);
-		follow(looked, move);
-		follow(rows, move);
+	// Renamed or deleted; whether anything was touched.
+	boolean follow(Journal.Move move) {
+		boolean changed = follow(files, move) | follow(rows, move);
 		for (List<ProjectPath> row : rows.values()) {
 			for (int i = row.size() - 1; i >= 0; --i) {
-				ProjectPath to = move.moved(row.get(i));
-				if (to == null) {
-					row.remove(i);
-				} else {
-					row.set(i, to);
+				if (move.touches(row.get(i))) {
+					ProjectPath to = move.moved(row.get(i));
+					if (to == null) {
+						row.remove(i);
+					} else {
+						row.set(i, to);
+					}
+					changed = true;
 				}
 			}
 		}
+		if (changed) {
+			last = null;
+		}
+		return changed;
 	}
 
-	private static <T> void follow(Map<ProjectPath, T> map,
+	// In the same order.
+	private static <T> boolean follow(Map<ProjectPath, T> map,
 			Journal.Move move) {
-		Map<ProjectPath, T> moved = new HashMap<>();
-		for (Iterator<Map.Entry<ProjectPath, T>> it =
-				map.entrySet().iterator(); it.hasNext(); ) {
-			Map.Entry<ProjectPath, T> entry = it.next();
-			if (move.touches(entry.getKey())) {
-				ProjectPath to = move.moved(entry.getKey());
-				if (to != null) {
-					moved.put(to, entry.getValue());
-				}
-				it.remove();
+		Map<ProjectPath, T> before = new LinkedHashMap<>(map);
+		map.clear();
+		for (Map.Entry<ProjectPath, T> entry : before.entrySet()) {
+			ProjectPath path = entry.getKey();
+			ProjectPath to = move.touches(path) ? move.moved(path) : path;
+			if (to != null) {
+				map.put(to, entry.getValue());
 			}
 		}
-		map.putAll(moved);
-	}
-
-	private long lookedAt(ProjectPath path) {
-		Long at = looked.get(path);
-		return at != null ? at : 0;
+		return !map.keySet().equals(before.keySet());
 	}
 }

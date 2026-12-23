@@ -6064,24 +6064,134 @@ public class OpenProjectTest {
 				project.row());
 	}
 
+	// As ProjectFileManager.open: load, keep the place of the file left,
+	// then show and look.
+	private void goTo(OpenProject project, String from, int[] scroll,
+			String to) {
+		project.load(path(to), ProjectStore.UNKNOWN, problem -> {
+			assertNull(problem);
+			if (from != null) {
+				project.keepPlace(path(from), scroll);
+			}
+			project.show(path(to));
+			project.look(path(to));
+		});
+		settle();
+	}
+
 	@Test
-	public void aPlaceBeyondATextMadeShorterElsewhereIsItsEnd()
-			throws IOException {
+	public void aLargeFileLeftKeepsItsScroll() throws IOException {
 		budget = 0;
 		OpenProject project = open();
-		write("a.glsl", "float aVeryLongName;\n");
+		write("a.glsl", "float a;\nfloat b;\n");
 		write("main.glsl", "void main() {}\n");
-		shown(project, "a.glsl").select(5, 18);
-		project.keepPlace(path("a.glsl"), new int[]{0, 900});
-		shown(project, "main.glsl");
-		settle();
-
-		write("a.glsl", "int i;\n");
-		assertEquals(new Document.Selection(5, 7),
-				shown(project, "a.glsl").selection());
+		goTo(project, null, null, "a.glsl");
+		goTo(project, "a.glsl", new int[]{3, 40}, "main.glsl");
+		assertArrayEquals(new int[]{3, 40},
+				project.scroll(path("a.glsl")));
 		// Gone, nothing is kept of it.
 		project.keepPlace(path("gone.glsl"), new int[]{1, 1});
 		assertNull(project.scroll(path("gone.glsl")));
+	}
+
+	@Test
+	public void aScrollKeptBeforeDoesNotMoveTheCaretBack()
+			throws IOException {
+		budget = 0;
+		OpenProject project = open();
+		write("a.glsl", "float a;\nfloat b;\n");
+		write("main.glsl", "void main() {}\n");
+		goTo(project, null, null, "a.glsl");
+		project.document(path("a.glsl")).select(2, 2);
+		// The app went to the background once.
+		project.keepPlace(path("a.glsl"), new int[]{0, 5});
+		project.document(path("a.glsl")).select(12, 12);
+		goTo(project, "a.glsl", new int[]{0, 40}, "main.glsl");
+		goTo(project, "main.glsl", new int[]{0, 0}, "a.glsl");
+		assertEquals(new Document.Selection(12, 12),
+				project.document(path("a.glsl")).selection());
+	}
+
+	@Test
+	public void aKilledProcessKeepsTheNewerCaret() throws IOException {
+		OpenProject project = open();
+		write("a.glsl", "float a;\nfloat b;\n");
+		goTo(project, null, null, "a.glsl");
+		Document a = project.document(path("a.glsl"));
+		a.select(2, 2);
+		project.keepPlace(path("a.glsl"), new int[]{0, 5});
+		settle();
+		// Typed and journaled in front, then killed.
+		a.select(9, 9);
+		a.replace(9, 9, Text.of("xy"));
+		a.select(11, 11);
+		project.persist();
+		settle();
+		assertEquals(new Document.Selection(11, 11),
+				shown(open(), "a.glsl").selection());
+	}
+
+	@Test
+	public void undoOfADeleteBringsTheScrollBack() throws IOException {
+		OpenProject project = open();
+		write("main.glsl", "void main() {}\n");
+		write("a.glsl", "float a;\nfloat b;\n");
+		goTo(project, null, null, "a.glsl");
+		goTo(project, "a.glsl", new int[]{0, 40}, "main.glsl");
+		restored(project, deleted(project, path("a.glsl")));
+		assertArrayEquals(new int[]{0, 40},
+				project.scroll(path("a.glsl")));
+	}
+
+	@Test
+	public void undoOfADeleteBringsCaretAndRowBack()
+			throws IOException {
+		OpenProject project = open();
+		write("main.glsl", "void main() {}\n");
+		write("a.glsl", "float a;\nfloat b;\n");
+		write("b.glsl", "float b;\n");
+		project.runThisFile(path("main.glsl"));
+		goTo(project, null, null, "main.glsl");
+		goTo(project, "main.glsl", new int[]{0, 0}, "a.glsl");
+		project.document(path("a.glsl")).select(4, 4);
+		goTo(project, "a.glsl", new int[]{0, 40}, "b.glsl");
+		OpenProject.Undo undo = deleted(project, path("a.glsl"));
+		restored(project, undo);
+		assertEquals("caret", new Document.Selection(4, 4),
+				document(project, "a.glsl").selection());
+		assertEquals("row", List.of(path("main.glsl"), path("a.glsl"),
+				path("b.glsl")), project.row());
+	}
+
+	@Test
+	public void whereNothingRunsThereIsAFileBefore()
+			throws IOException {
+		OpenProject project = open();
+		write("a.glsl", "float a;\n");
+		write("b.glsl", "float b;\n");
+		goTo(project, null, null, "a.glsl");
+		goTo(project, "a.glsl", new int[]{0, 0}, "b.glsl");
+		assertNull(project.running());
+		assertEquals(path("a.glsl"), project.before(path("b.glsl")));
+	}
+
+	@Test
+	public void anotherShaderAndBackHasItsRow() throws IOException {
+		OpenProject project = open();
+		for (String name : List.of("m.glsl", "n.glsl", "a.glsl", "b.glsl")) {
+			write(name, "void main() {}\n");
+		}
+		project.runThisFile(path("m.glsl"));
+		goTo(project, null, null, "m.glsl");
+		goTo(project, "m.glsl", new int[]{0, 1}, "a.glsl");
+		project.runThisFile(path("n.glsl"));
+		goTo(project, "a.glsl", new int[]{0, 2}, "n.glsl");
+		goTo(project, "n.glsl", new int[]{0, 3}, "b.glsl");
+		assertEquals(List.of(path("n.glsl"), path("b.glsl")), project.row());
+		project.runThisFile(path("m.glsl"));
+		goTo(project, "b.glsl", new int[]{0, 4}, "m.glsl");
+		assertEquals(List.of(path("m.glsl"), path("a.glsl")), project.row());
+		assertArrayEquals(new int[]{0, 1}, project.scroll(path("m.glsl")));
 	}
 
 	private Document document(OpenProject project, String path) {
