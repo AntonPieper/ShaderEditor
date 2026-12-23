@@ -1,0 +1,46 @@
+package de.markusfisch.android.shadereditor;
+
+import android.app.Activity;
+
+import org.junit.rules.ExternalResource;
+import org.robolectric.Robolectric;
+import org.robolectric.android.controller.ActivityController;
+import org.robolectric.util.ReflectionHelpers;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import de.markusfisch.android.shadereditor.project.Projects;
+
+// The screens of a test, ended with it. All tests of an Android version run
+// in one process: a screen left alive stays in memory until the last of them,
+// as Android keeps every list it shows.
+public final class Screens extends ExternalResource {
+	private final List<ActivityController<?>> built = new ArrayList<>();
+
+	public <T extends Activity> ActivityController<T> build(Class<T> type) {
+		ActivityController<T> screen = Robolectric.buildActivity(type);
+		built.add(screen);
+		return screen;
+	}
+
+	@Override
+	protected void before() {
+		forgetProjects();
+	}
+
+	@Override
+	protected void after() {
+		for (ActivityController<?> screen : built) {
+			screen.close();
+		}
+		forgetProjects();
+	}
+
+	// The open projects are static and keep the storage of the test that
+	// opened the first, which no later test has, and the screens still
+	// waiting for one.
+	private static void forgetProjects() {
+		ReflectionHelpers.setStaticField(Projects.class, "live", null);
+	}
+}
