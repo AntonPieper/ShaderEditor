@@ -274,11 +274,11 @@ public class PlanRuntimeTest {
 						"#pragma se target scale=0.5",
 						MAIN),
 				"sim.frag", lines(
-						"#pragma se input \"sim.frag\" frame=previous",
+						"#pragma se input self frame=previous",
 						"uniform sampler2D state;",
 						"#pragma se target size=256x256",
 						MAIN));
-		var schedule = PassSchedule.of(plan, new boolean[2]);
+		var schedule = PassSchedule.of(plan);
 		var errors = new ArrayList<ProjectDiagnostic>();
 		var portrait = PlanRuntime.targetSizes(plan, schedule, 1080, 2400,
 				4096, errors);
@@ -294,7 +294,7 @@ public class PlanRuntimeTest {
 				"#pragma se target size=512x512",
 				"uniform sampler2D backbuffer;",
 				MAIN));
-		var fixedSchedule = PassSchedule.of(fixed, new boolean[]{true});
+		var fixedSchedule = PassSchedule.of(fixed);
 		assertArrayEquals(
 				PlanRuntime.targetSizes(fixed, fixedSchedule, 1080, 2400, 4096,
 						errors),
@@ -310,7 +310,7 @@ public class PlanRuntimeTest {
 				MAIN));
 		var errors = new ArrayList<ProjectDiagnostic>();
 		assertNull(PlanRuntime.targetSizes(plan,
-				PassSchedule.of(plan, new boolean[1]), 100, 100, 4096, errors));
+				PassSchedule.of(plan), 100, 100, 4096, errors));
 		assertEquals(1, errors.size());
 		assertEquals(1, errors.get(0).line());
 	}
@@ -324,20 +324,17 @@ public class PlanRuntimeTest {
 				"#pragma se target size=16x16",
 				MAIN));
 		assertArrayEquals(new Size[]{new Size(16, 16)},
-				PlanRuntime.targetSizes(fixed, PassSchedule.of(fixed,
-						new boolean[1]), 4097, 100, 4096, errors));
+				PlanRuntime.targetSizes(fixed, PassSchedule.of(fixed), 4097, 100, 4096, errors));
 		var half = plan("main.frag", lines(
 				"#pragma se target scale=0.5",
 				MAIN));
 		assertArrayEquals(new Size[]{new Size(2048, 50)},
-				PlanRuntime.targetSizes(half, PassSchedule.of(half,
-						new boolean[1]), 4097, 100, 4096, errors));
+				PlanRuntime.targetSizes(half, PassSchedule.of(half), 4097, 100, 4096, errors));
 		assertEquals(List.of(), errors);
 		var full = plan("main.frag", lines(
 				"#pragma se target scale=1",
 				MAIN));
-		assertNull(PlanRuntime.targetSizes(full, PassSchedule.of(full,
-				new boolean[1]), 4097, 100, 4096, errors));
+		assertNull(PlanRuntime.targetSizes(full, PassSchedule.of(full), 4097, 100, 4096, errors));
 		assertEquals(1, errors.size());
 		assertEquals(path("main.frag"), errors.get(0).file());
 		assertEquals(1, errors.get(0).line());
@@ -393,7 +390,7 @@ public class PlanRuntimeTest {
 						MAIN),
 				"a.frag", MAIN,
 				"b.frag", lines(
-						"#pragma se input \"b.frag\" frame=previous",
+						"#pragma se input self frame=previous",
 						"uniform sampler2D self;",
 						MAIN));
 		var formats = TargetFormats.of(3, "GL_EXT_color_buffer_float");
@@ -452,7 +449,7 @@ public class PlanRuntimeTest {
 	@Test
 	public void onlyThePresentedPictureIsLimited() {
 		var engine = new FakeEngine(prepare("main.frag", lines(
-						"#pragma se input \"main.frag\" frame=previous",
+						"#pragma se input self frame=previous",
 						"uniform sampler2D self;",
 						"#pragma se output format=rgba16f initial=\"seed.frag\"",
 						MAIN),
@@ -478,8 +475,9 @@ public class PlanRuntimeTest {
 			boolean history) {
 		var plan = preparation.plan();
 		var warnings = new ArrayList<>(preparation.diagnostics());
-		PlanRuntime.checkInitial(plan,
-				PassSchedule.of(plan, new boolean[]{history}), warnings);
+		var linked = plan.linked(new boolean[]{history, false});
+		PlanRuntime.checkInitial(linked,
+				PassSchedule.of(linked), warnings);
 		return warnings;
 	}
 }

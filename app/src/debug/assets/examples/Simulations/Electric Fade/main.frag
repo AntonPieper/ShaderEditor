@@ -20,7 +20,8 @@ const float PAUSE = 1.2; // seconds from one strike by itself to the next
 #pragma se output initial="textures/noise.png"
 // What this shader drew last. Red is 1 for a live spark and less for a
 // glow, blue is the glow, alpha the charge a spark has left.
-uniform sampler2D backbuffer;
+#pragma se input self frame=previous
+uniform sampler2D before;
 
 uniform vec2 resolution; // size of the picture in cells
 uniform float time; // seconds since load
@@ -29,7 +30,7 @@ uniform int pointerCount; // fingers on the screen now, 0..10
 uniform vec3 pointers[10]; // x, y in cells, and pressure
 
 vec4 cell(float x, float y) {
-	return texture2D(backbuffer, (gl_FragCoord.xy + vec2(x, y)) / resolution);
+	return texture2D(before, (gl_FragCoord.xy + vec2(x, y)) / resolution);
 }
 
 void main(void) {

@@ -105,7 +105,7 @@ public class LegacyShaderConverterTest {
 				"uniform sampler2D backbuffer; ///min:l;mag:l;s:c;t:c;"));
 		assertEquals(lines("#version 300 es",
 				"#pragma se target present=linear",
-				"#pragma se input filter=linear",
+				"#pragma se input self frame=previous filter=linear",
 				"uniform sampler2D backbuffer;"), result.shader());
 		assertEquals(List.of(1, -2, -2, 2), result.lines());
 		assertTrue(result.diagnostics().isEmpty());
@@ -469,12 +469,12 @@ public class LegacyShaderConverterTest {
 	public void backbufferSettingsReachTheQualifiedDeclaration() {
 		assertEquals(lines("#pragma se target present=linear",
 						"// uniform sampler2D backbuffer; ///mag:l;",
-						"#pragma se input min=nearest mag=linear",
+						"#pragma se input self frame=previous min=nearest mag=linear",
 						"uniform highp sampler2D backbuffer;"),
 				convert(lines("// uniform sampler2D backbuffer; ///mag:l;",
 						"uniform highp sampler2D backbuffer;")).shader());
 		assertEquals(lines("// uniform sampler2D backbuffer; ///s:m;",
-						"#pragma se input wrap=mirror,clamp",
+						"#pragma se input self frame=previous wrap=mirror,clamp",
 						"uniform sampler2D",
 						"backbuffer;"),
 				convert(lines("// uniform sampler2D backbuffer; ///s:m;",
@@ -501,7 +501,7 @@ public class LegacyShaderConverterTest {
 	public void backbufferSettingsInACommentStillScaleTheOutput() {
 		assertEquals(lines("#pragma se target present=linear",
 						"// uniform sampler2D backbuffer; ///mag:l;",
-						"#pragma se input min=nearest mag=linear",
+						"#pragma se input self frame=previous min=nearest mag=linear",
 						"uniform sampler2D backbuffer;"),
 				convert(lines("// uniform sampler2D backbuffer; ///mag:l;",
 						"uniform sampler2D backbuffer;")).shader());
@@ -514,7 +514,7 @@ public class LegacyShaderConverterTest {
 		Result result = convert(lines("uniform sampler2D backbuffer; " +
 				"///min:ll;mag:l;s:c;t:c;"));
 		assertEquals(lines("#pragma se target present=linear",
-				"#pragma se input filter=linear mipmap=linear",
+				"#pragma se input self frame=previous filter=linear mipmap=linear",
 				"uniform sampler2D backbuffer;"), result.shader());
 		assertEquals(List.of(), result.diagnostics());
 	}
@@ -524,7 +524,7 @@ public class LegacyShaderConverterTest {
 		Result result = convert(lines("uniform sampler2D backbuffer; " +
 				"///min:n;mag:l;s:r;t:c;"));
 		assertEquals(lines("#pragma se target present=linear",
-				"#pragma se input min=nearest mag=linear wrap=repeat,clamp",
+				"#pragma se input self frame=previous min=nearest mag=linear wrap=repeat,clamp",
 				"uniform sampler2D backbuffer;"), result.shader());
 		assertEquals(List.of(
 				"The output is scaled to the screen with linear filtering " +
@@ -587,7 +587,7 @@ public class LegacyShaderConverterTest {
 		assertEquals(lines("#version 300 es /* note",
 				"*/",
 				"#pragma se target present=linear",
-				"#pragma se input min=nearest mag=linear",
+				"#pragma se input self frame=previous min=nearest mag=linear",
 				"uniform sampler2D backbuffer;"), result.shader());
 		assertEquals(List.of(1, 2, -3, -3, 3), result.lines());
 		assertEquals(lines("#version 300 es /* a",
@@ -595,7 +595,7 @@ public class LegacyShaderConverterTest {
 				"*/",
 				"#pragma se target present=linear",
 				" precision mediump float;",
-				"#pragma se input min=nearest mag=linear",
+				"#pragma se input self frame=previous min=nearest mag=linear",
 				"uniform sampler2D backbuffer;"),
 				convert(lines("#version 300 es /* a",
 						"b",

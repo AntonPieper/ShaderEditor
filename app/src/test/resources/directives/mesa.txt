@@ -1,10 +1,10 @@
 # Written by tools/directives/oracle.sh from Mesa's glsl_compiler; do not edit.
-case examples/3D/Shadow_box/main.frag#0 8b4915487ff080cc
+case examples/3D/Shadow_box/main.frag#0 8043f18b00bbec54
 clean
-active 0-2,6-145
+active 0-2,6-146
 inactive 4
 off 0 0 0
-on 144 1
+on 145 1
 end
 case examples/3D/Skybox/main.frag#0 33fc59c59e292d54
 clean
@@ -97,12 +97,12 @@ inactive 4
 off 0 0 0
 on 48 1
 end
-case examples/Simulations/Electric_Fade/main.frag#0 3bf174a5ad717554
+case examples/Simulations/Electric_Fade/main.frag#0 6ae33af8147c4f87
 clean
-active 0-2,6-33,36-50,52-140
+active 0-2,6-33,36-50,52-141
 inactive 4
 off 0 0 0
-on 136 1
+on 137 1
 end
 case examples/Simulations/Game_of_Life/main.frag#0 5092435d4f0dbf2e
 clean
@@ -230,12 +230,12 @@ inactive 4
 off 0 0 0
 on 55 1
 end
-case examples/Touch_&_tilt/Sound/main.frag#0 80aa2e72a6a0894e
+case examples/Touch_&_tilt/Sound/main.frag#0 44c9de634e7839f9
 clean
-active 0-2,6-43,45-58
+active 0-2,6-44,46-59
 inactive 4
 off 0 0 0
-on 56 1
+on 57 1
 end
 case examples/Touch_&_tilt/Tilt/main.frag#0 2845ea82f8e8c709
 clean
@@ -244,7 +244,7 @@ inactive 4
 off 0 0 0
 on 58 1
 end
-case examples/Touch_&_tilt/Trails/main.frag#0 c28aa65ce4941281
+case examples/Touch_&_tilt/Trails/main.frag#0 664d58ae1607b65e
 clean
 active 0-2,6-49
 inactive 4

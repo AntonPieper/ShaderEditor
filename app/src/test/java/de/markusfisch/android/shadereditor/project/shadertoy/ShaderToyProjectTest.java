@@ -86,7 +86,7 @@ public class ShaderToyProjectTest {
 		String buffer = converted.files().get("bufferA.frag");
 		assertTrue(buffer, buffer.contains(
 				"// iChannel0: Buffer A, as it was the frame before.\n" +
-						"#pragma se input \"bufferA.frag\" frame=previous " +
+						"#pragma se input self frame=previous " +
 						"filter=linear\n" +
 						"uniform sampler2D iChannel0;\n"));
 		assertTrue(buffer, buffer.contains(
@@ -183,11 +183,11 @@ public class ShaderToyProjectTest {
 				inputs(converted, "main.frag"));
 		assertEquals(List.of(
 				"#pragma se input \"bufferA.frag\" frame=previous",
-				"#pragma se input \"bufferB.frag\" frame=previous " +
+				"#pragma se input self frame=previous " +
 						"filter=linear wrap=repeat"),
 				inputs(converted, "bufferB.frag"));
 		assertEquals(List.of(
-				"#pragma se input \"bufferA.frag\" frame=previous",
+				"#pragma se input self frame=previous",
 				"#pragma se input \"bufferB.frag\" filter=linear " +
 						"wrap=repeat"),
 				inputs(converted, "bufferA.frag"));
@@ -373,7 +373,7 @@ public class ShaderToyProjectTest {
 						"// Take the \"//\" off the line of what it " +
 						"reads:\n" +
 						"// #pragma se input \"bufferA.frag\"\n" +
-						"// #pragma se input \"bufferB.frag\" " +
+						"// #pragma se input self " +
 						"frame=previous\n" +
 						"// #pragma se input \"channel0.png\"\n" +
 						"uniform sampler2D iChannel0;\n"));

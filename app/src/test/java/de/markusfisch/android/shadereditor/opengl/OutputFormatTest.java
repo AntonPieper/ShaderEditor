@@ -32,7 +32,8 @@ public class OutputFormatTest {
 			"layout(location = 1) out uint id;",
 			"void main() { flow = vec4(1.0); id = 7u; }");
 	private static final String MAIN = main(
-			"#pragma se input \"a.frag\"", "uniform sampler2D flow;",
+			"#pragma se input \"a.frag\" output=flow",
+			"uniform sampler2D flow;",
 			"#pragma se input \"a.frag\" output=id",
 			"uniform highp usampler2D id;");
 
@@ -69,7 +70,7 @@ public class OutputFormatTest {
 	@Test
 	public void coloursOfTwoFormatsAreClearedTogether() {
 		var engine = engine(main("#pragma se input \"a.frag\" output=b",
-				"uniform sampler2D b;", "#pragma se input \"a.frag\"",
+				"uniform sampler2D b;", "#pragma se input \"a.frag\" output=a",
 				"uniform sampler2D a;"), lines(HEAD,
 				"layout(location = 0) out vec4 a;",
 				"// Any comment may stand between.",
@@ -150,7 +151,7 @@ public class OutputFormatTest {
 				"layout(location = 0) out vec4 flow;",
 				"#pragma se output initial=\"seed.frag\"",
 				"layout(location = 1) out vec4 ink;",
-				"#pragma se input \"a.frag\" frame=previous",
+				"#pragma se input self frame=previous output=flow",
 				"uniform sampler2D before;",
 				"void main() { flow = ink = texture(before, vec2(0.0)); }"),
 				"seed.frag", lines(HEAD,
@@ -196,7 +197,7 @@ public class OutputFormatTest {
 						"filter=nearest"),
 				problems(main("#pragma se input \"a.frag\" output=b " +
 								"filter=linear", "uniform sampler2D b;",
-						"#pragma se input \"a.frag\" filter=linear",
+						"#pragma se input \"a.frag\" output=a filter=linear",
 						"uniform sampler2D a;"), lines(HEAD,
 						"layout(location = 0) out vec4 a;",
 						"#pragma se output format=r32f",

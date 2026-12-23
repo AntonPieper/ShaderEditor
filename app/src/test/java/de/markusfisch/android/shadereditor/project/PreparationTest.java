@@ -901,7 +901,8 @@ public class PreparationTest {
 	public void aSoundKeepsItsFirstOutputOnly() {
 		var files = new MemoryProjectFiles()
 				.put("main.frag", lines("#pragma se sound \"a.frag\"",
-						input("a.frag", "a"), MAIN))
+						"#pragma se input \"a.frag\" output=heard",
+						"uniform sampler2D a;", MAIN))
 				.put("a.frag", lines("#version 300 es",
 						"layout(location = 0) out vec4 heard;",
 						"layout(location = 1) out vec4 unused;", MAIN));
@@ -948,7 +949,7 @@ public class PreparationTest {
 	public void aSoundRefusesWhatItCannotReadAndNamesTheFix() {
 		assertSoundError("Song.frag", 1, "read it in a pass of the picture",
 				"#pragma se input microphone", "uniform sampler2D heard;");
-		assertSoundError("Song.frag", 1, "backbuffer",
+		assertSoundError("Song.frag", 1, "self frame=previous",
 				"#pragma se input sound", "uniform sampler2D heard;");
 		assertSoundError("Song.frag", 1, "remove se target",
 				"#pragma se target scale=0.5");
@@ -1062,7 +1063,7 @@ public class PreparationTest {
 						"#pragma se input \"a.frag\" mipmap=none",
 						"uniform sampler2D b;", MAIN))
 				.put("a.frag", lines("#pragma se target levels=3",
-						input("a.frag", "self"), MAIN))).plan();
+						"#pragma se input self", "uniform sampler2D before;", MAIN))).plan();
 		assertEquals(Mipmap.NONE,
 				plan.passes().get(0).inputs().get(0).sampling().mipmap());
 		assertEquals(Mipmap.NEAREST,

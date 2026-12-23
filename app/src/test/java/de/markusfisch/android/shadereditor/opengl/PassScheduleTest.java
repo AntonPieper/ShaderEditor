@@ -70,12 +70,13 @@ public class PassScheduleTest {
 		var plain = plan("main.frag", lines(
 				"uniform sampler2D backbuffer;",
 				MAIN));
-		assertFalse(PassSchedule.of(plain, new boolean[]{false})
+		// Linking knows whether the text has one or only seemed to.
+		assertFalse(schedule(plain.linked(new boolean[]{false}))
 				.keepsHistory(0));
-		assertTrue(PassSchedule.of(plain, new boolean[]{true})
+		assertTrue(schedule(plain.linked(new boolean[]{true}))
 				.keepsHistory(0));
 		assertTrue(schedule(plan("main.frag", lines(
-				"#pragma se input \"main.frag\" frame=previous",
+				"#pragma se input self frame=previous",
 				"uniform sampler2D self;",
 				MAIN))).keepsHistory(0));
 	}
@@ -83,7 +84,7 @@ public class PassScheduleTest {
 	@Test
 	public void anInitialShaderIsDrawnOnResetOnly() {
 		var plan = plan("main.frag", lines(
-						"#pragma se input \"main.frag\" frame=previous",
+						"#pragma se input self frame=previous",
 						"uniform sampler2D self;",
 						"#pragma se output initial=\"seed.frag\"",
 						MAIN),
@@ -115,7 +116,7 @@ public class PassScheduleTest {
 	@Test
 	public void whatAnInitialShaderReadsOnResetIsInitializedFirst() {
 		var plan = plan("main.frag", lines(
-						"#pragma se input \"main.frag\" frame=previous",
+						"#pragma se input self frame=previous",
 						"uniform sampler2D self;",
 						"#pragma se output initial=\"seed.frag\"",
 						MAIN),
@@ -144,7 +145,7 @@ public class PassScheduleTest {
 		var plan = plan("main.frag", lines(
 						"#pragma se input \"b.frag\" frame=previous",
 						"uniform sampler2D b;",
-						"#pragma se input \"main.frag\" frame=previous",
+						"#pragma se input self frame=previous",
 						"uniform sampler2D self;",
 						"#pragma se output initial=\"s.frag\"",
 						MAIN),
@@ -196,11 +197,11 @@ public class PassScheduleTest {
 		}
 		var cyclic = new RenderPlan(plan.programs(), passes, 0, List.of());
 		assertThrows(IllegalArgumentException.class,
-				() -> PassSchedule.of(cyclic, new boolean[2]));
+				() -> PassSchedule.of(cyclic));
 	}
 
 	private static PassSchedule schedule(RenderPlan plan) {
-		return PassSchedule.of(plan, new boolean[plan.passes().size()]);
+		return PassSchedule.of(plan);
 	}
 
 	private static int[] passes(RenderPlan plan, String... files) {

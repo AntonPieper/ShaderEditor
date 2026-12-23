@@ -10,7 +10,7 @@ precision mediump float;
 #pragma se target scale=0.5 fps=30
 // The picture of the frame before: only alpha is read, so that what a
 // drop or a finger wiped stays clear for a while.
-#pragma se input "glass.frag" frame=previous
+#pragma se input self frame=previous
 uniform sampler2D before;
 
 #include <noise/noise.glsl>

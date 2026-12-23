@@ -46,7 +46,7 @@ public class OldLinesTest {
 	// The one the pass reads of the frame before, as it was filled.
 	@Test
 	public void theStartGoesAboveTheOutputItFilled() {
-		String read = "#pragma se input \"main.frag\" frame=previous";
+		String read = "#pragma se input self frame=previous";
 		String a = "layout(location = 0) out vec4 a;\n";
 		String b = "layout(location = 1) out vec4 b;\n";
 		String line = "#pragma se output initial=\"s.png\"\n";
@@ -58,6 +58,32 @@ public class OldLinesTest {
 	}
 
 	@Test
+	public void thePassItselfIsSelf() {
+		String end = "\nuniform sampler2D s;\n";
+		assertUpdated("#pragma se input self frame=previous // why" + end,
+				"#pragma se input \"main.frag\" frame=previous // why" + end);
+		assertUpdated("  # pragma se input self" + end,
+				"  # pragma se input \"../x/main.frag\"" + end,
+				"x/main.frag");
+		assertUpdated("#pragma se input self filter=linear" + end,
+				"#pragma se input \"main.frag\" filter=linear" + end,
+				"main.vert");
+		String two = "layout(location = 1) out vec4 b;\n" +
+				"layout(location = 0) out vec4 a;\n";
+		assertUpdated(two + "#pragma se input self frame=previous " +
+						"output=a\r" + end,
+				two + "#pragma se input \"main.frag\" frame=previous\r" +
+						end);
+		// All of a file at once, and what is another's stays.
+		assertUpdated("#pragma se output format=r8\n" +
+						"#pragma se input self" + end +
+						"#pragma se input \"a/main.frag\"" + end,
+				"#pragma se target format=r8\n" +
+						"#pragma se input \"main.frag\"" + end +
+						"#pragma se input \"a/main.frag\"" + end);
+	}
+
+	@Test
 	public void whatIsWrittenAsNowStays() {
 		for (String text : new String[]{"", "#pragma se target scale=0.5\n",
 				"// #pragma se target format=r8\n",
@@ -65,12 +91,18 @@ public class OldLinesTest {
 			assertEquals(text, OldLines.update(ProjectPath.of("main.frag"),
 					text));
 		}
-		assertTrue(OldLines.has("#pragma se target format=r8"));
-		assertFalse(OldLines.has("#pragma se target scale=1 // format=r8"));
+		assertTrue(OldLines.has(ProjectPath.of("main.frag"),
+				"#pragma se target format=r8"));
+		assertFalse(OldLines.has(ProjectPath.of("main.frag"),
+				"#pragma se target scale=1 // format=r8"));
 	}
 
 	private static void assertUpdated(String now, String old) {
-		ProjectPath file = ProjectPath.of("main.frag");
+		assertUpdated(now, old, "main.frag");
+	}
+
+	private static void assertUpdated(String now, String old, String name) {
+		ProjectPath file = ProjectPath.of(name);
 		assertEquals(now, OldLines.update(file, old));
 		assertEquals(now, OldLines.update(file, now));
 	}

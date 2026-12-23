@@ -366,7 +366,7 @@ public record Preparation(
 		for (PassGraph.Node node : graph.nodes) {
 			int self = index.get(node);
 			programs.add(program(node));
-			List<RenderPlan.Input> inputs = inputs(node, self, index,
+			List<RenderPlan.Input> inputs = inputs(node, index,
 					diagnostics);
 			List<RenderPlan.Start> starts = new ArrayList<>();
 			for (PassGraph.Start start : node.starts) {
@@ -422,7 +422,7 @@ public record Preparation(
 				node.source.lines(), node.source.sourceMap(),
 				node.source.head(), null, highest(node.source.outputs()));
 		return new RenderPlan.Sound(new RenderPlan(List.of(program),
-				List.of(new RenderPlan.Pass(0, inputs(node, 0, Map.of(),
+				List.of(new RenderPlan.Pass(0, inputs(node, Map.of(node, 0),
 						diagnostics), target, List.of(), node.history, true)), 0,
 				List.of()), at.file(), at.line());
 	}
@@ -441,7 +441,7 @@ public record Preparation(
 
 	// Adds an error for an input that cannot be sampled as it says.
 	private static List<RenderPlan.Input> inputs(PassGraph.Node node,
-			int self, Map<PassGraph.Node, Integer> index,
+			Map<PassGraph.Node, Integer> index,
 			List<ProjectDiagnostic> diagnostics) {
 		List<RenderPlan.Input> inputs = new ArrayList<>();
 		for (PassGraph.Edge edge : node.inputs) {
@@ -469,9 +469,6 @@ public record Preparation(
 				from = Source.word(input.word());
 			} else if (input.source() != null) {
 				from = Source.image(input.source());
-			} else if ("backbuffer".equals(input.uniform())) {
-				from = Source.pass(self);
-				frame = Frame.PREVIOUS;
 			}
 			inputs.add(new RenderPlan.Input(input.uniform(),
 					input.texture(), from, frame, sampled,

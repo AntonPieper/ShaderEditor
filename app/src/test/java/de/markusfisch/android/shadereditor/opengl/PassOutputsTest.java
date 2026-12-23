@@ -41,7 +41,7 @@ public class PassOutputsTest {
 		var plan = prepare("main.frag", main(
 				"#pragma se input \"flow.frag\" output=ink",
 				"uniform sampler2D ink;",
-				"#pragma se input \"flow.frag\"",
+				"#pragma se input \"flow.frag\" output=flow",
 				"uniform sampler2D flow;"), "flow.frag", FLOW).plan();
 		assertNotNull(plan);
 		var inputs = plan.passes().get(plan.output()).inputs();
@@ -64,14 +64,16 @@ public class PassOutputsTest {
 	}
 
 	@Test
-	public void withoutOutputTheOneAtLocation0IsRead() {
-		var only1 = lines(HEAD, "layout(location = 1) out vec4 ink;",
-				"void main() { ink = vec4(1.0); }");
-		assertEquals(List.of("main.frag:3: flow.frag writes nothing at " +
-						"location 0, which a read without output= takes; " +
-						"name one with output=: ink"),
-				errors(null, only1));
-		// One out variable with no layout is at 0, as it always was.
+	public void withoutOutputTheOnlyOneIsRead() {
+		assertEquals(List.of("main.frag:3: flow.frag has the outputs flow, " +
+						"ink: name the one to read with output="),
+				errors(null, FLOW));
+		var plan = prepare("main.frag", main(
+				"#pragma se input \"flow.frag\"", "uniform sampler2D ink;"),
+				"flow.frag", lines(HEAD, "layout(location = 1) out vec4 ink;",
+						"void main() { ink = vec4(1.0); }")).plan();
+		assertEquals(1, plan.passes().get(plan.output()).inputs().get(0)
+				.source().output());
 		assertEquals(List.of(), errors(null, lines(HEAD, "out vec4 c;",
 				"void main() { c = vec4(1.0); }")));
 	}
@@ -169,7 +171,7 @@ public class PassOutputsTest {
 		var engine = engine(main(
 				"#pragma se input \"flow.frag\" output=ink",
 				"uniform sampler2D ink;",
-				"#pragma se input \"flow.frag\"",
+				"#pragma se input \"flow.frag\" output=flow",
 				"uniform sampler2D flow;",
 				"#pragma se input \"flow.frag\" frame=previous output=ink",
 				"uniform sampler2D lastInk;"), FLOW);
@@ -213,13 +215,13 @@ public class PassOutputsTest {
 	public void aSelfReadingInputReadsTheOutputItNamesFromTheFrameBefore() {
 		var swarm = lines(HEAD, "layout(location = 0) out vec4 place;",
 				"layout(location = 1) out vec4 speed;",
-				"#pragma se input \"move.frag\" output=place frame=previous",
+				"#pragma se input self output=place frame=previous",
 				"uniform sampler2D lastPlace;",
-				"#pragma se input \"move.frag\" output=speed frame=previous",
+				"#pragma se input self output=speed frame=previous",
 				"uniform sampler2D lastSpeed;",
 				"void main() { place = texture(lastPlace, vec2(0.0));",
 				"speed = texture(lastSpeed, vec2(0.0)); }");
-		var engine = engine(main("#pragma se input \"move.frag\"",
+		var engine = engine(main("#pragma se input \"move.frag\" output=place",
 				"uniform sampler2D place;"), swarm, "move.frag");
 		engine.draw(0);
 		engine.draw(1);
@@ -410,7 +412,7 @@ public class PassOutputsTest {
 		var engine = new FakeEngine(prepare("main.frag", lines(HEAD,
 				"layout(location = 0) out vec4 flow;",
 				"layout(location = 1) out vec4 ink;",
-				"#pragma se input \"main.frag\" frame=previous output=ink",
+				"#pragma se input self frame=previous output=ink",
 				"uniform sampler2D lastInk;",
 				"void main() { flow = vec4(1.0); " +
 						"ink = texture(lastInk, vec2(0.0)); }")), 3);
@@ -473,14 +475,14 @@ public class PassOutputsTest {
 		String seed = "#pragma se output initial=\"seed.frag\"";
 		for (String read : new String[]{"ink", "flow"}) {
 			var engine = new FakeEngine(prepare("main.frag", main(
-							"#pragma se input \"flow.frag\"",
+							"#pragma se input \"flow.frag\" output=flow",
 							"uniform sampler2D flow;"),
 					"flow.frag", lines(HEAD,
 							read.equals("flow") ? seed : "",
 							"layout(location = 0) out vec4 flow;",
 							read.equals("ink") ? seed : "",
 							"layout(location = 1) out vec4 ink;",
-							"#pragma se input \"flow.frag\" " +
+							"#pragma se input self " +
 									"frame=previous output=" + read,
 							"uniform sampler2D last;",
 							"void main() { flow = vec4(1.0); " +
@@ -517,7 +519,7 @@ public class PassOutputsTest {
 		var engine = engine(main(
 				"#pragma se input \"flow.frag\" mipmap=linear output=ink",
 				"uniform sampler2D ink;",
-				"#pragma se input \"flow.frag\"",
+				"#pragma se input \"flow.frag\" output=flow",
 				"uniform sampler2D flow;"), FLOW);
 		engine.draw(0);
 		var made = engine.device.calls.stream()
@@ -562,10 +564,10 @@ public class PassOutputsTest {
 				"uniform sampler2D ink;")));
 	}
 
+	// Those flow.frag itself has.
 	private static List<String> problems(String flow) {
-		return errorsOf(prepare("main.frag", main(
-				"#pragma se input \"flow.frag\"", "uniform sampler2D ink;"),
-				"flow.frag", flow));
+		return errors(null, flow).stream()
+				.filter(error -> error.startsWith("flow.frag:")).toList();
 	}
 
 	private static List<String> errorsOf(Preparation preparation) {

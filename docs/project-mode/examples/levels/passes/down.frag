@@ -4,7 +4,7 @@
 precision highp float;
 
 // Its own file: the level drawn just before, as a plain texture.
-#pragma se input "down.frag"
+#pragma se input self
 uniform highp sampler2D before;
 
 uniform int level;

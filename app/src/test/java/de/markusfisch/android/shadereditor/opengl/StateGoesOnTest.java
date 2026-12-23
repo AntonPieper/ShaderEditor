@@ -79,7 +79,7 @@ public class StateGoesOnTest {
 							"void main() { color = vec4(texelFetch(sim, " +
 									"ivec2(0), 0)); }"),
 					"sim.frag", lines("#version 300 es",
-							"#pragma se input \"sim.frag\" frame=previous",
+							"#pragma se input self frame=previous",
 							"uniform highp usampler2D self;",
 							"out highp " + format + " color;",
 							"void main() { color = " + format +

@@ -367,7 +367,7 @@ public class ShaderEngineTest {
 	// quarter of a second, the first at 0.
 	private void runSim(@NonNull String target, int frames) {
 		engine.setPlan(prepare("main.frag", MAIN, "sim.frag", lines(target,
-				"#pragma se input \"sim.frag\" frame=previous",
+				"#pragma se input self frame=previous",
 				"uniform sampler2D self;",
 				"void main() { gl_FragColor = texture2D(self, vec2(0.0)); }")),
 				1f, "main.frag", null);

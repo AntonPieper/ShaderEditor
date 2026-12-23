@@ -66,12 +66,10 @@ final class PassSchedule {
 		this.locations = locations;
 	}
 
-	// backbuffer tells for every pass whether its program reads its
-	// previous frame through an unannotated backbuffer, which only
-	// linking knows. A plan that lists a pass before one whose current
+	// A plan that lists a pass before one whose current
 	// frame it reads, as a cycle would need, is a mistake of its maker.
 	@NonNull
-	static PassSchedule of(@NonNull RenderPlan plan, @NonNull boolean[] backbuffer) {
+	static PassSchedule of(@NonNull RenderPlan plan) {
 		var passes = plan.passes();
 		int count = passes.size();
 		// Whose previous frame a pass drawn every frame reads.
@@ -86,8 +84,6 @@ final class PassSchedule {
 			if (!pass.perFrame()) {
 				continue;
 			}
-			read[i] |= backbuffer[i];
-			itself[i] |= backbuffer[i];
 			for (var input : pass.inputs()) {
 				int producer = producer(input);
 				if (producer > -1 && input.frame() == Frame.PREVIOUS) {
@@ -118,7 +114,6 @@ final class PassSchedule {
 				}
 				int shader = start.source().pass();
 				drawnOnReset[shader] = true;
-				readOnReset[shader] |= backbuffer[shader];
 				for (var input : passes.get(shader).inputs()) {
 					int producer = producer(input);
 					if (producer > -1 && (producer != shader ||
@@ -143,9 +138,9 @@ final class PassSchedule {
 		for (int i = 0; i < count; ++i) {
 			drawing[i] = passes.get(i).perFrame() || drawnOnReset[i];
 			// Only what is read or starts as something gets a texture: the
-			// running picture and a backbuffer are location 0, and so is
-			// what a pass with one out variable, or none, writes.
-			locations[i] |= backbuffer[i] || plan.programs().get(passes.get(i).program()).outputs()
+			// running picture is location 0, and so is what a pass with one
+			// out variable, or none, writes.
+			locations[i] |= plan.programs().get(passes.get(i).program()).outputs()
 							.size() < 2 ? 1 : 0;
 			for (var input : passes.get(i).inputs()) {
 				if (producer(input) > -1) {

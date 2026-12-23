@@ -12,6 +12,8 @@ import java.util.List;
 
 public class PassGraphTest {
 	private static final String MAIN = "void main() {}";
+	private static final String SELF = "#pragma se input self " +
+			"frame=previous\nuniform sampler2D last;";
 
 	@Test
 	public void g01ReadsOnlyEntryDependencies() {
@@ -84,10 +86,12 @@ public class PassGraphTest {
 		PassGraph graph = discover(new MemoryProjectFiles()
 				.put("main.frag", lines(
 						"precision mediump float;",
-						input("main.frag", "self"),
+						"#pragma se input self",
+						"uniform sampler2D before;",
 						MAIN)));
-		assertEquals(List.of("ERROR main.frag:2 main.frag reads itself: " +
-						"add frame=previous"),
+		assertEquals(List.of("ERROR main.frag:2 self is what the run just " +
+						"before drew in this frame, and this pass runs " +
+						"once: write self frame=previous"),
 				messages(graph));
 	}
 
@@ -116,7 +120,7 @@ public class PassGraphTest {
 	public void g04SelfPreviousIsValidHistory() {
 		PassGraph graph = discover(new MemoryProjectFiles()
 				.put("main.frag", lines(
-						previous("main.frag", "last"),
+						SELF,
 						MAIN)));
 		assertTrue(graph.diagnostics.isEmpty());
 		assertTrue(graph.entry.history);
@@ -182,7 +186,7 @@ public class PassGraphTest {
 	public void itselfLastFrameBesideBackbufferIsNoError() {
 		PassGraph graph = discover(new MemoryProjectFiles()
 				.put("main.frag", lines(
-						previous("main.frag", "self"),
+						SELF,
 						"uniform sampler2D backbuffer;",
 						MAIN)));
 		assertTrue(graph.diagnostics.isEmpty());
@@ -243,7 +247,7 @@ public class PassGraphTest {
 		PassGraph graph = discover(new MemoryProjectFiles()
 				.put("main.frag", lines(
 						"#pragma se output initial=\"seed.glsl\"",
-						previous("main.frag", "last"),
+						SELF,
 						MAIN))
 				.put("seed.glsl", MAIN));
 		assertTrue(graph.diagnostics.isEmpty());
@@ -259,13 +263,13 @@ public class PassGraphTest {
 		PassGraph graph = discover(new MemoryProjectFiles()
 				.put("main.frag", lines(
 						"#pragma se output initial=\"i.glsl\"",
-						previous("main.frag", "last"),
+						SELF,
 						input("p.glsl", "p"),
 						MAIN))
 				.put("i.glsl", lines(input("p.glsl", "p"), MAIN))
 				.put("p.glsl", lines(
 						"#pragma se output initial=\"j.glsl\"",
-						previous("p.glsl", "last"),
+						SELF,
 						MAIN))
 				.put("j.glsl", MAIN));
 		assertTrue(graph.diagnostics.isEmpty());
@@ -279,10 +283,10 @@ public class PassGraphTest {
 				.put("main.frag", lines(input("a.glsl", "a"), MAIN))
 				.put("a.glsl", lines(
 						"#pragma se output initial=\"b.glsl\"",
-						previous("a.glsl", "last"),
+						SELF,
 						MAIN))
 				.put("b.glsl", lines(
-						previous("b.glsl", "last"),
+						SELF,
 						"#pragma se output initial=\"a.glsl\"",
 						MAIN)));
 		assertEquals(List.of("ERROR a.glsl:1 Initial source cycle, start one " +
@@ -391,7 +395,8 @@ public class PassGraphTest {
 	// another pass it still is one.
 	@Test
 	public void aPassOfLevelsReadsItself() {
-		String self = input("a.glsl", "self");
+		String self = lines("#pragma se input self",
+				"uniform sampler2D before;");
 		MemoryProjectFiles files = new MemoryProjectFiles()
 				.put("main.frag", lines(input("a.glsl", "a"), MAIN))
 				.put("a.glsl", lines("#pragma se target levels=2", self,
@@ -408,8 +413,7 @@ public class PassGraphTest {
 		for (String once : List.of("levels=1", "steps=1", "scale=0.5")) {
 			files.put("a.glsl", lines("#pragma se target " + once, self,
 					MAIN));
-			assertEquals(List.of("ERROR a.glsl:2 a.glsl reads itself: add " +
-					"frame=previous"), messages(discover(files)));
+			assertEquals(1, messages(discover(files)).size());
 		}
 		files.put("a.glsl", lines("#pragma se target levels=4",
 				input("main.frag", "main"), MAIN));

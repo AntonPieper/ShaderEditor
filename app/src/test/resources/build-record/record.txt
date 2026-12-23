@@ -1,4 +1,4 @@
-examples/3D/Shadow box/main.frag 20183678bdc73e79
+examples/3D/Shadow box/main.frag 12c16c3e2017cb14
 examples/3D/Skybox/main.frag 9a70cca9163b5199
 examples/3D/Still life/main.frag ce11fe25500b5485
 examples/First steps/GLES 3/main.frag 4d49f48547b08709
@@ -10,7 +10,7 @@ examples/First steps/Touch/main.frag a75b403e2f24fc43
 examples/Patterns/Blobs/main.frag de58cc20871ac59a
 examples/Patterns/Julia/main.frag e9af8f3ae6eaff8e
 examples/Patterns/Swirl/main.frag 7ceedad5be2630e4
-examples/Simulations/Electric Fade/main.frag 3883aa32519f03c2
+examples/Simulations/Electric Fade/main.frag 884f88ba9c5077f2
 examples/Simulations/Game of Life/main.frag 3212fa81f223d210
 examples/Simulations/Sand/main.frag c6ffd3c5a0d5335e
 examples/Touch & tilt/Back camera/main.frag f827c29ada2d0fa8
@@ -21,9 +21,9 @@ examples/Touch & tilt/Compass/main.frag 6fe77fe4d3f00bd1
 examples/Touch & tilt/Meters/main.frag 8112852d8dfd2567
 examples/Touch & tilt/Mirror/main.frag 2de4525abc915531
 examples/Touch & tilt/Notifications/main.frag 80e8cd8862591619
-examples/Touch & tilt/Sound/main.frag bd2d2d6766c03018
+examples/Touch & tilt/Sound/main.frag 85f98bb1c2ea681d
 examples/Touch & tilt/Tilt/main.frag 64a9e539ece19ec2
-examples/Touch & tilt/Trails/main.frag 21051319e77362c9
+examples/Touch & tilt/Trails/main.frag f886e80cf186ba80
 examples/Wallpapers/Contours/main.frag 38bbbef6df05dec2
 examples/Wallpapers/Horizon/main.frag 230c8adbb501f868
 examples/Wallpapers/Ink/main.frag 8fd2682832e09390
@@ -32,7 +32,7 @@ examples/Wallpapers/Rain/main.frag fcd70b4e8d5950bd
 examples/Wallpapers/Silk/main.frag 1a37d5ea66c226ee
 raw/default_shader.glsl@project a1c7cf1bf56bedcd
 raw/default_shader.glsl@database 72b0b1075278645d
-examples/3D/Still life/eye.frag c978b18d6336fcb0
+examples/3D/Still life/eye.frag 4dbe9ec43f1f9075
 examples/3D/Still life/lib/noise/noise.glsl 4dbe9ec43f1f9075
 examples/3D/Still life/lib/pack/pack.glsl 4dbe9ec43f1f9075
 examples/3D/Still life/solids.glsl 4dbe9ec43f1f9075
@@ -40,15 +40,15 @@ examples/First steps/Plot/lib/digits/digits.glsl 4dbe9ec43f1f9075
 examples/Patterns/Blobs/lib/color/color.glsl 4dbe9ec43f1f9075
 examples/Patterns/Blobs/lib/noise/noise.glsl 4dbe9ec43f1f9075
 examples/Patterns/Blobs/lib/sdf/sdf.glsl 4dbe9ec43f1f9075
-examples/Patterns/Julia/constant.frag 676be1cb2d8ed037
+examples/Patterns/Julia/constant.frag 605f3795939a0b74
 examples/Patterns/Julia/lib/noise/noise.glsl 4dbe9ec43f1f9075
 examples/Patterns/Julia/lib/pack/pack.glsl 4dbe9ec43f1f9075
 examples/Patterns/Julia/path.glsl 4dbe9ec43f1f9075
 examples/Simulations/Electric Fade/lib/noise/noise.glsl 4dbe9ec43f1f9075
 examples/Simulations/Game of Life/lib/noise/noise.glsl 4dbe9ec43f1f9075
-examples/Simulations/Game of Life/life.frag 73da4361b4277de2
+examples/Simulations/Game of Life/life.frag 461775b4d9d0523c
 examples/Simulations/Game of Life/seed.frag 4dbe9ec43f1f9075
-examples/Simulations/Sand/fall.frag 2b479cf0cad6888f
+examples/Simulations/Sand/fall.frag 238e89e38aecef8f
 examples/Simulations/Sand/lib/noise/noise.glsl 4dbe9ec43f1f9075
 examples/Simulations/Sand/seed.frag 4dbe9ec43f1f9075
 examples/Touch & tilt/Bloom/blur-x.frag bc8be40ea5a3424e
@@ -58,14 +58,14 @@ examples/Touch & tilt/Bloom/bright.frag 464639decb642c70
 examples/Touch & tilt/Bloom/lib/noise/noise.glsl 4dbe9ec43f1f9075
 examples/Touch & tilt/Bloom/scene.frag 4dbe9ec43f1f9075
 examples/Wallpapers/Contours/lib/noise/noise.glsl 4dbe9ec43f1f9075
-examples/Wallpapers/Ink/ink.frag bcf8ef78be40be29
+examples/Wallpapers/Ink/ink.frag 3031bc0b6e5a5e93
 examples/Wallpapers/Ink/lib/color/color.glsl 4dbe9ec43f1f9075
 examples/Wallpapers/Ink/lib/noise/noise.glsl 4dbe9ec43f1f9075
 examples/Wallpapers/Ink/seed.frag 4dbe9ec43f1f9075
 examples/Wallpapers/Night city/houses.glsl 4dbe9ec43f1f9075
 examples/Wallpapers/Night city/lib/noise/noise.glsl 4dbe9ec43f1f9075
 examples/Wallpapers/Rain/city.frag 4dbe9ec43f1f9075
-examples/Wallpapers/Rain/glass.frag 58de3a61d87f4d93
+examples/Wallpapers/Rain/glass.frag 4dbe9ec43f1f9075
 examples/Wallpapers/Rain/lib/noise/noise.glsl 4dbe9ec43f1f9075
 examples/Wallpapers/Silk/folds.frag 4dbe9ec43f1f9075
 examples/Wallpapers/Silk/lib/noise/noise.glsl 4dbe9ec43f1f9075
@@ -79,10 +79,10 @@ raw/sample_clock.glsl@project 76e2f2d5878d10ea
 raw/sample_clock.glsl@database 22e11e9daf08df11
 raw/sample_compass.glsl@project e1596e006a59d6d5
 raw/sample_compass.glsl@database d8e33db7409ea293
-raw/sample_electric_fade.glsl@project 623abfbf6c265f74
-raw/sample_electric_fade.glsl@database 7dd226cd68f86f7a
-raw/sample_game_of_life.glsl@project f5c1b32a27dc0fb4
-raw/sample_game_of_life.glsl@database 6b77902386d3730d
+raw/sample_electric_fade.glsl@project 471596e5f5f53df8
+raw/sample_electric_fade.glsl@database 8b93410fed44f9f6
+raw/sample_game_of_life.glsl@project 4c63e43677b4e547
+raw/sample_game_of_life.glsl@database c0cbb8c14a30b6ad
 raw/sample_gles_300.glsl@project e163891ba47e5252
 raw/sample_gles_300.glsl@database 8de86f7413af9a84
 raw/sample_horizon.glsl@project 16a14742135f6c8d
@@ -95,12 +95,12 @@ raw/sample_mirror.glsl@project d8c9080df6b9cafe
 raw/sample_mirror.glsl@database 6e4ac58f5f42fc4c
 raw/sample_notifications.glsl@project a22ef3c669d187f5
 raw/sample_notifications.glsl@database fa703e6a488d00c0
-raw/sample_shadow_box.glsl@project 13e370fabb51b469
-raw/sample_shadow_box.glsl@database f3a352e0e943de3e
+raw/sample_shadow_box.glsl@project c8ed96b10a4b5a99
+raw/sample_shadow_box.glsl@database 3761f1e3ebb091b8
 raw/sample_shapes.glsl@project 416901e8cfeb4ebf
 raw/sample_shapes.glsl@database e51c67dabfe7b92a
-raw/sample_sound.glsl@project 42a9a94917a4db3e
-raw/sample_sound.glsl@database 0e80e40cf2768d11
+raw/sample_sound.glsl@project 270e28b9be55f665
+raw/sample_sound.glsl@database 55c8743c164fca11
 raw/sample_swirl.glsl@project fa82ad00f35caaf4
 raw/sample_swirl.glsl@database 03b1bac4756b95f2
 raw/sample_texture.glsl@project a6f120a153f61688
@@ -109,13 +109,13 @@ raw/sample_tilt.glsl@project 6dbb7fe89bb76001
 raw/sample_tilt.glsl@database 2fb082d2e611ad90
 raw/sample_touch.glsl@project 33dd3581a020e111
 raw/sample_touch.glsl@database cd1795c7787b71ae
-raw/sample_trails.glsl@project e86433b10a26cb83
-raw/sample_trails.glsl@database d2ee999c380486c1
+raw/sample_trails.glsl@project 9663f1872aeee179
+raw/sample_trails.glsl@database 9cf3c99554a9f12b
 shadertoy/media.json eb3ace8432d3b52b
-shadertoy/pace.json 5de2a4e57610aabb
+shadertoy/pace.json 742c390e400dc4de
 shadertoy/rings.json 7db7aea1693b248d
-shadertoy/ripples.json bb630df56b753b65
-shadertoy/trail.json 56d7b2fa27f01ef9
+shadertoy/ripples.json a7e189bfa6fa8e1d
+shadertoy/trail.json 43b4359def4bcbe3
 probes/active-then-elif.frag@project 4ad143024ef34d72
 probes/active-then-elif.frag@database 26c415004a5fff9a
 probes/array-prototype.frag@project ee542ab08fc18c8f

@@ -89,7 +89,9 @@ final class UpdateLines implements CodeView.RowFix {
 
 	private boolean isOld(int line) {
 		Text text = host.document().text();
-		return line < text.lineCount() && OldLines.has(text.line(line));
+		FileLinks links = host.links();
+		return line < text.lineCount() && OldLines.has(links != null
+				? links.file() : ONE, text.line(line));
 	}
 
 	@NonNull

@@ -106,6 +106,9 @@ public final class HostCompletion {
 			"min", "max", "choices");
 	private static final List<String> COMMANDS = List.of("input", "target",
 			"output", "control", "draw", "sound");
+	// What a pass reads of itself, in most of them.
+	private static final String BEFORE = HostDirective.SELF +
+			" frame=previous";
 	private static final String INITIAL = "initial=\"";
 	private static final String UP = "../";
 
@@ -127,8 +130,7 @@ public final class HostCompletion {
 		Tokens tokens = Tokens.of(line, column);
 		Path path = tokens.path;
 		if (path != null && path.start <= column && column <= path.end) {
-			return files(line, column, path, file, listing,
-					tokens.has("frame"));
+			return files(line, column, path, file, listing);
 		}
 		Token at = tokens.at;
 		if (tokens.command == null) {
@@ -446,7 +448,7 @@ public final class HostCompletion {
 	}
 
 	private static Offer files(String line, int column, Path path,
-			ProjectPath file, Listing listing, boolean hasFrame) {
+			ProjectPath file, Listing listing) {
 		String typed = line.substring(path.start, column);
 		int slash = typed.lastIndexOf('/');
 		int nameStart = path.start + slash + 1;
@@ -485,17 +487,16 @@ public final class HostCompletion {
 			if (rank < 0 || (path.closed && n.equals(name))) {
 				continue;
 			}
-			// The options are offered after the closing quote.
-			String text = n + (library ? ">" : "\"");
 			ProjectParseResult<ProjectPath> named = ProjectPath.parse(
 					folder != null ? folder + "/" + n : n);
-			if (path.kind == Kind.INPUT && !hasFrame &&
-					named.isSuccess() && ShaderLanguage.passFile(named.value())
-					.equals(ShaderLanguage.passFile(file))) {
-				// Reading oneself in the same frame is an error; a vertex
-				// shader is its pass.
-				text += " frame=previous";
+			if (path.kind == Kind.INPUT && named.isSuccess() &&
+					ShaderLanguage.passFile(named.value())
+							.equals(ShaderLanguage.passFile(file))) {
+				// A pass reads itself as self, its vertex shader too.
+				continue;
 			}
+			// The options are offered after the closing quote.
+			String text = n + (library ? ">" : "\"");
 			(rank == 0 ? first : then).add(new Choice(n, nameStart,
 					path.closed ? path.end + 1 : path.end, text,
 					nameStart + text.length()));
@@ -554,6 +555,7 @@ public final class HostCompletion {
 		}
 		if (input && at.index == 2 && tokens.source == null) {
 			keys.addAll(0, HostDirective.WORDS);
+			keys.add(0, BEFORE);
 		}
 		return words(keys, at, line, column, tokens.spaced ? " " : "", "");
 	}
@@ -583,8 +585,10 @@ public final class HostCompletion {
 		return switch (key) {
 			case "filter" -> !tokens.has("min") && !tokens.has("mag");
 			case "min", "mag" -> !tokens.has("filter");
-			case "frame", "output" -> source != null && !picture;
-			case "mipmap" -> !tokens.readsWord();
+			case "frame", "output" -> source != null && !picture ||
+					tokens.reads(HostDirective.SELF);
+			case "mipmap" -> !tokens.reads(HostDirective.MICROPHONE) &&
+					!tokens.reads(HostDirective.SOUND);
 			default -> true;
 		};
 	}
@@ -594,6 +598,9 @@ public final class HostCompletion {
 			ProjectPath file, Listing listing) {
 		ProjectParseResult<ProjectPath> read = tokens.path != null
 				? ProjectPath.resolve(file, tokens.path.text(line)) : null;
+		if (tokens.reads(HostDirective.SELF)) {
+			return listing.outputs(ShaderLanguage.passFile(file));
+		}
 		return read != null && read.isSuccess()
 				? listing.outputs(read.value()) : List.of();
 	}
@@ -808,10 +815,9 @@ public final class HostCompletion {
 			return line.substring(token.start, token.end);
 		}
 
-		// Whether input reads what the engine makes, not a file.
-		private boolean readsWord() {
-			return words.size() > 2 &&
-					HostDirective.WORDS.contains(word(2));
+		// Whether input reads this word, not a file.
+		private boolean reads(String word) {
+			return words.size() > 2 && word(2).equals(word);
 		}
 
 		// A word other than the caret's.

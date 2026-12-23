@@ -141,7 +141,7 @@ public class PassStepsTest {
 	public void theRunningPassCountsItsRunsToo() {
 		var engine = new FakeEngine(prepare("main.frag", lines(
 				"#pragma se target steps=3",
-				"#pragma se input \"main.frag\" frame=previous",
+				"#pragma se input self frame=previous",
 				"uniform sampler2D self;", CLOCK)), 3);
 		engine.resize(8, 4);
 		for (int i = 0; i < 2; ++i) {
@@ -391,7 +391,7 @@ public class PassStepsTest {
 								"vec2(0.0)); }"),
 				"sim.frag", lines(
 						"#pragma se target steps=" + steps,
-						"#pragma se input \"sim.frag\" frame=previous",
+						"#pragma se input self frame=previous",
 						"uniform sampler2D self;",
 						declared,
 						"void main() {",
@@ -429,7 +429,7 @@ public class PassStepsTest {
 						CLOCK),
 				"sim.frag", lines(
 						target.isEmpty() ? "" : "#pragma se target " + target,
-						itself ? "#pragma se input \"sim.frag\" frame=previous"
+						itself ? "#pragma se input self frame=previous"
 								: "",
 						itself ? "uniform sampler2D self;" : "",
 						CLOCK));

@@ -265,7 +265,7 @@ public class PassFpsTest {
 						CLOCK),
 				"sim.frag", lines(
 						"#pragma se target fps=" + fps,
-						"#pragma se input \"sim.frag\" frame=previous",
+						"#pragma se input self frame=previous",
 						"uniform sampler2D self;",
 						CLOCK));
 	}

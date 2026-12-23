@@ -57,7 +57,7 @@ public class PlanSupportTest {
 		assertTrue(refusals(ALL, plan("main.frag", lines(
 				"#pragma se input filter=linear",
 				"uniform sampler2D backbuffer;",
-				"#pragma se input \"main.frag\" frame=previous",
+				"#pragma se input self frame=previous",
 				"uniform sampler2D self;",
 				MAIN))).isEmpty());
 	}
@@ -92,7 +92,7 @@ public class PlanSupportTest {
 						"uniform sampler2D crisp;",
 						"#pragma se input \"a.frag\" mag=linear",
 						"uniform sampler2D smooth;",
-						"#pragma se input \"main.frag\" frame=previous",
+						"#pragma se input self frame=previous",
 						"uniform sampler2D self;",
 						"#pragma se target present=linear\n#pragma se output format=rgba16f " +
 								"initial=\"a.frag\"",
@@ -130,7 +130,7 @@ public class PlanSupportTest {
 						"uniform sampler2D crisp;",
 						"#pragma se input \"a.frag\" mag=linear",
 						"uniform sampler2D smooth;",
-						"#pragma se input \"main.frag\" frame=previous",
+						"#pragma se input self frame=previous",
 						"uniform sampler2D self;",
 						"#pragma se target present=linear\n#pragma se output format=rgba32f " +
 								"initial=\"a.frag\"",
@@ -153,7 +153,7 @@ public class PlanSupportTest {
 		// Where it cannot be drawn into: that, and not the filters.
 		assertEquals(2, refusals(TargetFormats.of(3, ""), plan).size());
 		assertTrue(refusals(ALL, plan("main.frag", lines(
-				"#pragma se input \"main.frag\" frame=previous",
+				"#pragma se input self frame=previous",
 				"uniform sampler2D self;",
 				"#pragma se output format=rgba32f",
 				MAIN))).isEmpty());
@@ -243,6 +243,6 @@ public class PlanSupportTest {
 				"GL_EXT_color_buffer_half_float"), 4);
 		assertEquals(errors.toString(), 1, errors.size());
 		assertEquals(4, errors.get(0).line());
-		assertEquals(1, PassSchedule.of(plan, new boolean[1]).locations(0));
+		assertEquals(1, PassSchedule.of(plan).locations(0));
 	}
 }

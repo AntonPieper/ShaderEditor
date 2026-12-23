@@ -139,7 +139,9 @@ public class ShaderToyImportTest {
 		Map<String, String> files = new LinkedHashMap<>(converted.files());
 		files.replaceAll((path, text) -> text.replace(
 				"// #pragma se input \"bufferA.frag\"",
-				"#pragma se input \"bufferA.frag\""));
+				"#pragma se input \"bufferA.frag\"")
+				.replace("// #pragma se input self",
+						"#pragma se input self"));
 		preparation = prepare(files);
 		assertEquals(List.of(), preparation.diagnostics());
 		assertEquals(List.of(

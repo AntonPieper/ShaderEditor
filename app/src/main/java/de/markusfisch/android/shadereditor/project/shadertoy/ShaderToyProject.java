@@ -11,6 +11,7 @@ import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyShader.Input;
 import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyShader.Kind;
 import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyShader.Pass;
@@ -397,7 +398,7 @@ public final class ShaderToyProject {
 					? find(input)
 					: null;
 			channels.add(buffer != null
-					? ShaderToyChannel.buffer(n, input, buffer.file(),
+					? ShaderToyChannel.buffer(n, input, source(drawn, buffer),
 							buffer.label(), previous(drawn, buffer))
 					: input != null
 					? ShaderToyChannel.missing(n, input)
@@ -443,11 +444,17 @@ public final class ShaderToyProject {
 		return buffer.order() >= reader.order();
 	}
 
+	// As an input line of reader names buffer.
+	private static String source(Drawn reader, Drawn buffer) {
+		return buffer == reader ? HostDirective.SELF
+				: "\"" + buffer.file() + "\"";
+	}
+
 	// The input lines a channel of drawn may get, one per buffer.
 	private List<String> choices(Drawn drawn) {
 		List<String> choices = new ArrayList<>();
 		for (Drawn buffer : buffers) {
-			choices.add("#pragma se input \"" + buffer.file() + "\"" +
+			choices.add("#pragma se input " + source(drawn, buffer) +
 					(previous(drawn, buffer) ? " frame=previous" : ""));
 		}
 		return choices;

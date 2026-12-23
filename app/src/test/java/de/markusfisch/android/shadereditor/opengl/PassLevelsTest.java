@@ -23,10 +23,10 @@ public class PassLevelsTest {
 	private static final String MAIN = "void main() {\n" +
 			"\tgl_FragColor = vec4(1.0);\n}\n";
 	private static final String SELF = lines(
-			"#pragma se input \"a.frag\"",
+			"#pragma se input self",
 			"uniform sampler2D before;");
 	private static final String PREVIOUS = lines(
-			"#pragma se input \"a.frag\" frame=previous",
+			"#pragma se input self frame=previous",
 			"uniform sampler2D old;");
 	private static final String CLOCK = lines(
 			"uniform int level;",
@@ -313,7 +313,7 @@ public class PassLevelsTest {
 	@Test
 	public void itsOwnLevelsAreNeverBlended() {
 		assertEquals(List.of(), errors(engine("size=8x8 levels=3\n" +
-				"#pragma se output format=r32f", lines("#pragma se input \"a.frag\" " +
+				"#pragma se output format=r32f", lines("#pragma se input self " +
 				"mipmap=linear", "uniform sampler2D before;"))));
 	}
 

@@ -286,7 +286,8 @@ public class HostDirectiveTest {
 
 	@Test
 	public void rejectsFrameOnAnEngineSampler() {
-		assertError("frame= applies only", "se input frame=current");
+		assertError("frame= needs the pass it is of",
+				"se input frame=current");
 	}
 
 	// What a file is, is not read out of its name: whether an option

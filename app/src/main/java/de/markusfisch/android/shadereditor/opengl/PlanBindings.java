@@ -57,13 +57,12 @@ final class PlanBindings {
 	record SoundBinding(@NonNull GlUniform sampler, @NonNull RenderPlan.Input input) {
 	}
 
-	// An input that reads a frame of a pass, its own included, or with a
-	// null input the active backbuffer that no input annotates. file is
-	// the pass file of that pass.
+	// An input that reads a frame of a pass, its own included. file is the
+	// pass file of that pass.
 	record PassBinding(
 			@NonNull GlUniform sampler,
 			@NonNull Sampling sampling,
-			@Nullable RenderPlan.Input input,
+			@NonNull RenderPlan.Input input,
 			int pass,
 			int location,
 			@NonNull Frame frame,
@@ -80,7 +79,6 @@ final class PlanBindings {
 	final List<GlUniform> samplers;
 	@NonNull
 	final List<ImageBinding> images;
-	// The unannotated backbuffer first.
 	@NonNull
 	final List<PassBinding> passes;
 	@NonNull
@@ -143,7 +141,11 @@ final class PlanBindings {
 			declared.add(input.uniform());
 			var source = input.source();
 			var sampler = active.get(input.uniform());
-			if (sampler == null) {
+			if (input.line() == 0 && (sampler == null ||
+					sampler.textureTarget() != GLES20.GL_TEXTURE_2D)) {
+				// The text only seemed to have a backbuffer.
+				declared.remove(input.uniform());
+			} else if (sampler == null) {
 				warnings.add(new ProjectDiagnostic(
 						ProjectDiagnostic.Severity.WARNING,
 						input.uniform() + " has an input but the shader does " +
@@ -160,12 +162,6 @@ final class PlanBindings {
 			} else if (sampler == camera) {
 				cameraSampling = input.sampling();
 			}
-		}
-		var backbuffer = active.get(UniformTable.BACKBUFFER);
-		if (backbuffer != null && !declared.contains(backbuffer.name()) &&
-				backbuffer.textureTarget() == GLES20.GL_TEXTURE_2D) {
-			passes.add(0, new PassBinding(backbuffer, Sampling.PASS, null, self,
-					0, Frame.PREVIOUS, file(plan, self)));
 		}
 		return new PlanBindings(samplers, external, images, passes, sounds,
 				camera, cameraSampling, warnings);
@@ -206,9 +202,9 @@ final class PlanBindings {
 		return null;
 	}
 
-	// Through an active backbuffer that no input annotates.
+	// Whether it has the backbuffer that no line says.
 	boolean readsBackbuffer() {
-		return !passes.isEmpty() && passes.get(0).input() == null;
+		return !passes.isEmpty() && passes.get(0).input().line() == 0;
 	}
 
 	@NonNull
@@ -316,7 +312,7 @@ final class PlanBindings {
 			var input = binding.input();
 			if (earlier == null) {
 				outputs.put(binding.output(), binding);
-			} else if (glesVersion < 3 && input != null &&
+			} else if (glesVersion < 3 &&
 					!earlier.sampling().equals(binding.sampling())) {
 				errors.add(error(input, describe(earlier) + " and " +
 						input.uniform() + " read " + read(binding) +
@@ -338,7 +334,7 @@ final class PlanBindings {
 			var input = binding.input();
 			if (earlier == null) {
 				first.put(binding.pass() * 32 + binding.location(), binding);
-			} else if (glesVersion < 3 && input != null &&
+			} else if (glesVersion < 3 &&
 					earlier.frame() != binding.frame() &&
 					!earlier.sampling().equals(binding.sampling())) {
 				errors.add(error(input, describe(earlier) + " and " +
@@ -364,7 +360,7 @@ final class PlanBindings {
 			var input = binding.input();
 			var size = sizes[binding.pass()];
 			var sampling = binding.sampling();
-			if (glesVersion < 3 && input != null && size != null &&
+			if (glesVersion < 3 && size != null &&
 					!(isPowerOfTwo(size.width()) &&
 							isPowerOfTwo(size.height())) &&
 					(sampling.wrapS() != Wrap.CLAMP ||
@@ -389,7 +385,7 @@ final class PlanBindings {
 		for (var binding : passes) {
 			var input = binding.input();
 			var sampling = binding.sampling();
-			if (input != null && sampling.mipmap() != Mipmap.NONE &&
+			if (sampling.mipmap() != Mipmap.NONE &&
 					why[binding.pass()] != null &&
 					why[binding.pass()][binding.location()] != null) {
 				warnings.add(new ProjectDiagnostic(
@@ -493,8 +489,7 @@ final class PlanBindings {
 	@NonNull
 	private static String describe(@NonNull PassBinding binding) {
 		var input = binding.input();
-		return input == null
-				? binding.sampler().name()
+		return input.line() == 0 ? input.uniform()
 				: input.uniform() + " (" + input.file() + ":" + input.line() + ")";
 	}
 
@@ -511,7 +506,7 @@ final class PlanBindings {
 	// An input is in the file of its pass.
 	private static boolean readsOwnHistory(@NonNull PassBinding binding) {
 		var input = binding.input();
-		return binding.frame() == Frame.PREVIOUS && input != null &&
+		return binding.frame() == Frame.PREVIOUS &&
 				binding.file().equals(input.file());
 	}
 

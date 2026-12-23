@@ -13,7 +13,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.project.HostDirective.Frame;
 import de.markusfisch.android.shadereditor.project.HostDirective.TextureKind;
@@ -85,8 +84,6 @@ final class PassGraph {
 
 	private static final Comparator<Node> BY_PATH = (a, b) ->
 			a.file.toString().compareTo(b.file.toString());
-	private static final Pattern BACKBUFFER = Pattern.compile(
-			"\\bbackbuffer\\b");
 
 	/** Passes in execution order, or in discovery order on errors. */
 	final List<Node> nodes = new ArrayList<>();
@@ -240,6 +237,7 @@ final class PassGraph {
 		}
 		addInputs(node, node.source.inputs());
 		vertex(node);
+		addBackbuffer(node);
 		for (Map.Entry<Integer, HostDirective.Output> of :
 				node.source.said().entrySet()) {
 			start(node, of.getKey(), of.getValue());
@@ -298,8 +296,15 @@ final class PassGraph {
 	private void addInputs(Node node, List<HostDirective.Input> inputs) {
 		for (HostDirective.Input input : inputs) {
 			// Each is resolved and told on its own.
-			Node producer = source(input.source(), input.file(),
-					input.line());
+			Node producer = input.isSelf() ? node : source(input.source(),
+					input.file(), input.line());
+			if (producer == node && input.source() != null) {
+				error(input.file(), input.line(), input.source() + " reads " +
+						"itself by its name: write se input self" +
+						(input.frame() == Frame.PREVIOUS || node.runs() == 1
+								? " frame=previous" : ""));
+				continue;
+			}
 			Edge edge = new Edge(input, producer,
 					check(node, input, producer));
 			// One name in both files of a pass is one input.
@@ -323,10 +328,29 @@ final class PassGraph {
 			node.inputs.add(edge);
 			if (producer != null && input.frame() == Frame.PREVIOUS) {
 				producer.history = true;
-			} else if (input.source() == null &&
-					"backbuffer".equals(input.uniform())) {
-				node.history = true;
 			}
+		}
+	}
+
+	// A uniform backbuffer without a line reads what one with self
+	// frame=previous does. Its text may only seem to have one: linking
+	// knows, and leaves out what the program does not have.
+	private static void addBackbuffer(Node node) {
+		List<String> code = new ArrayList<>(node.source.code());
+		if (node.vertex != null) {
+			code.addAll(node.vertex.code());
+		}
+		boolean named = false;
+		for (String line : code) {
+			named |= line.contains("backbuffer");
+		}
+		for (Edge edge : node.inputs) {
+			named &= !edge.input.uniform().equals("backbuffer");
+		}
+		if (named) {
+			node.inputs.add(0, new Edge(HostDirective.Input.backbuffer(
+					node.file), node, 0));
+			node.history = true;
 		}
 	}
 
@@ -516,9 +540,11 @@ final class PassGraph {
 			if (why != null) {
 				error(input.file(), input.line(), why);
 			}
-			node.inputs.add(new Edge(input, null, check(node, input, null)));
-			node.history |= "backbuffer".equals(input.uniform());
+			Node self = input.isSelf() ? node : null;
+			node.inputs.add(new Edge(input, self, check(node, input, self)));
+			node.history |= self != null;
 		}
+		addBackbuffer(node);
 	}
 
 	private void warnOfSilence() {
@@ -539,9 +565,10 @@ final class PassGraph {
 
 	private String notInASound(Node node, HostDirective.Input input) {
 		if (HostDirective.SOUND.equals(input.word())) {
-			return "A sound cannot read itself; the block of samples " +
-					"before is in " + node.language.declaration(
-					TextureKind.FLAT, "backbuffer");
+			return "A sound cannot read all that was heard; the block of " +
+					"samples before is se input self frame=previous";
+		} else if (input.isSelf()) {
+			return null;
 		} else if (input.word() != null) {
 			return "A sound cannot read the " + input.word() + ", which " +
 					"would hear it; read it in a pass of the picture";
@@ -560,8 +587,7 @@ final class PassGraph {
 			return null;
 		}
 		return "A sound reads pictures but no passes; the block of " +
-				"samples before is in " + node.language.declaration(
-				TextureKind.FLAT, "backbuffer");
+				"samples before is se input self frame=previous";
 	}
 
 	// The file at path, null for none, when one is there, readable or not.
@@ -625,10 +651,14 @@ final class PassGraph {
 	private int check(Node node, HostDirective.Input input,
 			Node producer) {
 		ProjectPath source = input.source();
-		if (source == null) {
-			return 0;
-		} else if (producer != null) {
+		if (producer != null) {
 			if (producer.source == null) {
+				return 0;
+			} else if (producer == node && node.runs() == 1 &&
+					input.frame() != Frame.PREVIOUS) {
+				error(input.file(), input.line(), "self is what the run " +
+						"just before drew in this frame, and this pass runs " +
+						"once: write self frame=previous");
 				return 0;
 			}
 			int location = location(input, producer);
@@ -636,12 +666,14 @@ final class PassGraph {
 					? TextureKind.WHOLE : TextureKind.FLAT;
 			if (input.texture() != null && input.texture() != kind) {
 				error(input.file(), input.line(), (kind == TextureKind.WHOLE
-						? source + " draws whole numbers, which are read as "
+						? producer.file + " draws whole numbers, which are read as "
 						: "A pass is read as ") +
 						node.language.declaration(kind, input.uniform()) +
 						", not " + node.language.type(input.texture()));
 			}
 			return location;
+		} else if (source == null) {
+			return 0;
 		} else if (input.texture() == TextureKind.WHOLE) {
 			error(input.file(), input.line(), source + " is a picture and " +
 					"holds no whole numbers, read it as " +
@@ -658,31 +690,30 @@ final class PassGraph {
 	}
 
 	// Where in the producer the input reads: the out variable it names, or
-	// the one at location 0. A pass with one out variable at 0, or with
-	// none, has nothing to choose.
+	// the only one there is. A backbuffer without a name is at location 0.
 	private int location(HostDirective.Input input, Node producer) {
 		List<PassOutputs.Output> outputs = producer.source.outputs();
-		StringBuilder names = new StringBuilder();
 		boolean first = false;
 		for (PassOutputs.Output output : outputs) {
 			first |= output.location() == 0;
 			if (output.name().equals(input.output())) {
 				return Math.max(0, output.location());
 			}
-			names.append(names.length() > 0 ? ", " : "")
-					.append(output.name());
 		}
-		String has = outputs.isEmpty() ? "has no out variable"
-				: "has the out variables " + names;
+		String names = PassOutputs.list(outputs);
+		int only = PassOutputs.above(outputs, 0);
 		if (input.output() != null) {
 			error(input.file(), input.line(), "output=" + input.output() +
-					": " + input.source() + " " + has);
-		} else if (!outputs.isEmpty() && !first) {
-			error(input.file(), input.line(), input.source() + " writes " +
-					"nothing at location 0, which a read without output= " +
-					"takes; name one with output=: " + names);
+					": " + producer.file + " " + (outputs.isEmpty()
+					? "has no out variable"
+					: "has the out variables " + names));
+		} else if (only < 0 && !(first && input.source() == null &&
+				input.word() == null)) {
+			error(input.file(), input.line(), producer.file + " has the " +
+					"outputs " + names + ": name the one to read with " +
+					"output=");
 		}
-		return 0;
+		return Math.max(0, only);
 	}
 
 	// An initial shader is drawn at reset and sees the initial content
@@ -707,10 +738,9 @@ final class PassGraph {
 				}
 			}
 			for (Edge edge : node.inputs) {
-				// A pass of several runs reads what the one before drew.
-				if (edge.producer != null &&
-						edge.input.frame() != Frame.PREVIOUS &&
-						(edge.producer != node || node.runs() == 1)) {
+				// What a pass reads of itself its runs before drew.
+				if (edge.producer != null && edge.producer != node &&
+						edge.input.frame() != Frame.PREVIOUS) {
 					link(current, node, edge.producer, edge.input.file(),
 							edge.input.line(), "reads");
 				}
@@ -719,9 +749,9 @@ final class PassGraph {
 		markPerFrame();
 		checkRuns();
 		List<Node> order = order(current, "Current-frame cycle",
-				"read one of them with frame=previous", true);
+				"read one of them with frame=previous");
 		List<Node> resetOrder = order(initial, "Initial source cycle",
-				"start one of them from an image or from black", false);
+				"start one of them from an image or from black");
 		if (resetOrder != null) {
 			for (Node node : resetOrder) {
 				if (node.hasInitial()) {
@@ -730,14 +760,12 @@ final class PassGraph {
 			}
 		}
 		// From the last to the first, as the engine does: only a shader that
-		// is drawn on reset reads what other passes start as. With a
-		// backbuffer in the text, linking decides.
+		// is drawn on reset reads what other passes start as.
 		Set<Node> drawn = new HashSet<>();
 		Set<Node> read = new HashSet<>();
 		for (int i = reset.size() - 1; i >= 0; --i) {
 			Node node = reset.get(i);
-			if (!node.history && !read.contains(node) &&
-					!mentionsBackbuffer(node)) {
+			if (!node.history && !read.contains(node)) {
 				HostDirective.Output said = node.starts.get(0).said;
 				diagnostics.add(Preparation.initialWithoutEffect(node.file,
 						said.file(), said.line()));
@@ -833,14 +861,14 @@ final class PassGraph {
 	 * every link target before its source, ties broken by path.
 	 */
 	private List<Node> order(Map<Node, Set<Link>> links, String cycle,
-			String hint, boolean itself) {
+			String hint) {
 		List<Node> sorted = new ArrayList<>(nodes);
 		Collections.sort(sorted, BY_PATH);
 		Map<Node, Integer> state = new HashMap<>();
 		int errors = diagnostics.size();
 		for (Node node : sorted) {
 			// The remedy comes first: a row of the code is cut short.
-			visit(node, links, state, new ArrayList<>(), itself,
+			visit(node, links, state, new ArrayList<>(),
 					cycle + ", " + hint + ": %s");
 		}
 		if (diagnostics.size() > errors) {
@@ -871,8 +899,7 @@ final class PassGraph {
 
 	// State 1 is on the current path, 2 is done.
 	private void visit(Node node, Map<Node, Set<Link>> links,
-			Map<Node, Integer> state, List<Link> path, boolean itself,
-			String message) {
+			Map<Node, Integer> state, List<Link> path, String message) {
 		if (state.containsKey(node)) {
 			return;
 		}
@@ -881,9 +908,9 @@ final class PassGraph {
 			Integer seen = state.get(link.to);
 			path.add(link);
 			if (seen == null) {
-				visit(link.to, links, state, path, itself, message);
+				visit(link.to, links, state, path, message);
 			} else if (seen == 1) {
-				reportCycle(path, itself, message);
+				reportCycle(path, message);
 			}
 			path.remove(path.size() - 1);
 		}
@@ -895,8 +922,7 @@ final class PassGraph {
 		return out != null ? out : Set.of();
 	}
 
-	private void reportCycle(List<Link> path, boolean itself,
-			String message) {
+	private void reportCycle(List<Link> path, String message) {
 		Node start = path.get(path.size() - 1).to;
 		int first = path.size() - 1;
 		while (path.get(first).from != start) {
@@ -912,11 +938,6 @@ final class PassGraph {
 					.append(link.to.file);
 		}
 		Link at = path.get(first);
-		if (itself && path.size() - first == 1) {
-			error(at.file, at.line, at.to.file.getFileName() +
-					" reads itself: add frame=previous");
-			return;
-		}
 		error(at.file, at.line, String.format(message,
 				files + " (" + sites + ")"));
 	}
@@ -924,20 +945,6 @@ final class PassGraph {
 	private static boolean hasError(List<ProjectDiagnostic> diagnostics) {
 		for (ProjectDiagnostic diagnostic : diagnostics) {
 			if (diagnostic.severity() == ProjectDiagnostic.Severity.ERROR) {
-				return true;
-			}
-		}
-		return false;
-	}
-
-	// Whether the code of node, comments apart, names the backbuffer.
-	private static boolean mentionsBackbuffer(Node node) {
-		List<String> code = new ArrayList<>(node.source.code());
-		if (node.vertex != null) {
-			code.addAll(node.vertex.code());
-		}
-		for (String line : code) {
-			if (BACKBUFFER.matcher(line).find()) {
 				return true;
 			}
 		}

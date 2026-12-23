@@ -12,10 +12,7 @@ import de.markusfisch.android.shadereditor.project.HostDirective.Wrap;
 
 /**
  * What to render, with every default applied. Passes refer to programs
- * and to other passes by index. Whether a pass reads an unannotated
- * backbuffer is known only after linking, so the plan leaves it out; the
- * renderer then gives such a pass a history sampled with
- * {@link Sampling#PASS}.
+ * and to other passes by index.
  *
  * @param passes in execution order: a pass comes after every pass it
  *               reads in the current frame, ties broken by the order of
@@ -39,6 +36,28 @@ public record RenderPlan(
 		Sound sound) {
 	/** The samples a block of a sound has, one a pixel. */
 	public static final int SOUND_BLOCK = 256;
+
+	/**
+	 * What is left once linking knows which passes read a backbuffer that
+	 * no line says: the others only seemed to.
+	 */
+	public RenderPlan linked(boolean[] backbuffer) {
+		List<Pass> linked = new ArrayList<>();
+		for (int i = 0; i < passes.size(); ++i) {
+			Pass pass = passes.get(i);
+			List<Input> inputs = new ArrayList<>();
+			for (Input input : pass.inputs()) {
+				if (input.line() > 0 || backbuffer[i]) {
+					inputs.add(input);
+				}
+			}
+			linked.add(new Pass(pass.program(), inputs, pass.target(),
+					pass.starts(), pass.history(), pass.perFrame(),
+					pass.draw()));
+		}
+		return new RenderPlan(programs, linked, output, reset, controls,
+				orientation, sound);
+	}
 
 	public RenderPlan {
 		programs = List.copyOf(programs);
@@ -204,13 +223,13 @@ public record RenderPlan(
 	}
 
 	/**
-	 * A texture a program reads and where it comes from. An annotated
-	 * backbuffer reads the previous frame of its own pass.
+	 * A texture a program reads and where it comes from.
 	 *
 	 * @param uniform the name the program's text declares it with
 	 * @param frame   images and engine samplers are always
 	 *                {@link Frame#CURRENT}
-	 * @param line    of the input directive, from 1
+	 * @param line    of the input directive, from 1, or 0 for a backbuffer
+	 *                without one, which linking keeps when it is read
 	 */
 	public record Input(
 			String uniform,
@@ -297,7 +316,7 @@ public record RenderPlan(
 				defaults = PASS;
 			} else if (input.source() != null) {
 				defaults = picture ? IMAGE : PASS;
-			} else if ("backbuffer".equals(input.uniform())) {
+			} else if (input.isSelf()) {
 				defaults = PASS;
 			} else {
 				defaults = CAMERA;

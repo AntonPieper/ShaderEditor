@@ -18,7 +18,8 @@ const vec3 LAMP = vec3(1.0, 0.76, 0.48); // the light around the moon
 uniform vec2 resolution; // size of the surface in pixels
 uniform mat3 rotationMatrix; // screen to world (z up); 0 without sensors
 uniform float timeDelta; // seconds since the frame before
-uniform sampler2D backbuffer; // the frame before
+#pragma se input self frame=previous
+uniform sampler2D before; // this picture, a frame ago
 
 // Which way is up, seen from the screen, is the bottom row of the matrix.
 // The way the hand has lately held the phone is the up it had on average.
@@ -35,7 +36,7 @@ vec2 pack(float v) {
 }
 
 vec4 kept(float i) {
-	return texture2D(backbuffer, vec2(i + 0.5, 0.5) / resolution);
+	return texture2D(before, vec2(i + 0.5, 0.5) / resolution);
 }
 
 float hash(vec2 p) {

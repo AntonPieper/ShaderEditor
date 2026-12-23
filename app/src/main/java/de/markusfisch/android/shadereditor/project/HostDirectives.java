@@ -354,17 +354,20 @@ public record HostDirectives(
 				error(at, "A file is read as sampler2D, samplerCube or, " +
 						"a pass of whole numbers, usampler2D, not " + type);
 			}
-			if (word != null && !type.equals("sampler2D")) {
-				error(at, "The " + word + " is read as sampler2D, not " +
-						type + ", write: uniform highp sampler2D " + name +
-						";");
+			boolean self = HostDirective.SELF.equals(word);
+			if (self ? !type.equals("sampler2D") && !type.equals("usampler2D")
+					: word != null && !type.equals("sampler2D")) {
+				error(at, (self ? "A pass" : "The " + word) + " is read as " +
+						"sampler2D, not " + type + ", write: uniform highp " +
+						"sampler2D " + name + ";");
 			}
 			TextureKind texture = SAMPLER_TYPES.get(type);
 			TextureKind sampler = builtins.samplers().get(name);
 			if (word != null) {
-				if (sampler != null) {
+				if (sampler != null && !(self &&
+						sampler == TextureKind.FLAT)) {
 					error(at, name + " is an engine sampler, rename the " +
-							"uniform to bind the " + word);
+							"uniform to bind " + (self ? word : "the " + word));
 				}
 			} else if (source == null && sampler != null &&
 					sampler != texture && !(sampler == TextureKind.FLAT &&
@@ -375,9 +378,9 @@ public record HostDirectives(
 				error(at, name + " is an engine sampler of type " + builtin +
 						", declare it as uniform " + builtin + " " + name);
 			} else if (source == null && sampler == null) {
-				error(at, name + " is not an engine sampler, add a path " +
-						"such as #pragma se input \"assets/" + name +
-						".png\"");
+				error(at, "Say what " + name + " reads: a file, #pragma se " +
+						"input \"assets/" + name + ".png\", or this pass, " +
+						"#pragma se input self frame=previous");
 			} else if (source != null && sampler != null) {
 				error(at, name + " is an engine sampler, rename the " +
 						"uniform to bind " + source);
@@ -386,7 +389,9 @@ public record HostDirectives(
 				return false;
 			}
 			inputs.add(new Input(parsed.file(), parsed.line(), name, texture,
-					source, word, parsed.frame(), parsed.min(), parsed.mag(),
+					source, word, source == null && word == null &&
+					sampler == TextureKind.FLAT ? HostDirective.Frame.PREVIOUS
+					: parsed.frame(), parsed.min(), parsed.mag(),
 					parsed.mipmap(), parsed.wrapS(), parsed.wrapT(),
 					parsed.output()));
 			return true;

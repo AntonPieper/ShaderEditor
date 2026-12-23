@@ -115,7 +115,7 @@ public class ContinuedTargetsTest {
 						MAIN),
 				"sim.frag", lines(
 						simTarget,
-						"#pragma se input \"sim.frag\" frame=previous",
+						"#pragma se input self frame=previous",
 						"uniform sampler2D sim;",
 						MAIN)), formats);
 	}

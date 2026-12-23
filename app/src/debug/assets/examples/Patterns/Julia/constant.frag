@@ -8,7 +8,7 @@ precision mediump float;
 // It follows the finger and glides back when that lifts, so the picture
 // never jumps. Both numbers are kept as 0..1 for -2..2.
 #pragma se target size=1x1
-#pragma se input "constant.frag" frame=previous
+#pragma se input self frame=previous
 uniform sampler2D before;
 
 #include <pack/pack.glsl>

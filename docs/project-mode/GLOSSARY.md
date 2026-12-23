@@ -70,7 +70,7 @@ The output texture of a Pass File, configured by `#pragma se target`: scale or s
 _Avoid_: Render target when you mean the Running Shader
 
 **History**:
-A pass's output from the previous completed frame, read through `backbuffer` or `frame=previous`.
+A pass's output from the previous completed frame, read with `frame=previous`: another pass's by its file, its own as `self`, or as `backbuffer`.
 _Avoid_: Feedback buffer
 
 **Initial Content**:

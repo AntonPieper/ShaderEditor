@@ -7,7 +7,7 @@ precision highp float;
 uniform highp sampler2D down;
 
 // Its own file: the level drawn just before, here the next smaller one.
-#pragma se input "up.frag" filter=linear
+#pragma se input self filter=linear
 uniform highp sampler2D before;
 
 uniform int level;

@@ -7,7 +7,8 @@ precision mediump float;
 uniform vec2 resolution; // size of the surface in pixels
 uniform float micAmplitude; // mean level of the last ~40 ms, 0..1; 0 without permission
 uniform float mediaVolume; // media volume 0..1 as set by the volume keys; read once a second
-uniform sampler2D backbuffer; // the previous frame
+#pragma se input self frame=previous
+uniform sampler2D before; // this picture, a frame ago
 
 // The ring's radius for a level 0..1.
 float radius(float level) {
@@ -25,10 +26,10 @@ void main(void) {
 
 	// Smooth. The amplitude jumps from one 40 ms window to the next, and
 	// a curve or a glow can soften a jump but not slow it down. That needs
-	// memory, and a shader has none except backbuffer: the level is kept in
-	// the bottom left pixel. It rises at once and falls by 1/90 a frame,
-	// 1.5 s from full at 60 Hz, like the needle of a level meter.
-	float held = texture2D(backbuffer, 0.5 / resolution).r;
+	// memory, and a shader has none except its last picture: the level is
+	// kept in the bottom left pixel. It rises at once and falls by 1/90 a
+	// frame, 1.5 s from full at 60 Hz, like the needle of a level meter.
+	float held = texture2D(before, 0.5 / resolution).r;
 	float level = max(now, held - 1.0 / 90.0);
 
 	// Draw faint rings every 10 dB, then the level ring with a glow that

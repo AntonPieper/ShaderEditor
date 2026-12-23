@@ -11,7 +11,7 @@ precision mediump float;
 #pragma se target scale=0.125 fps=60
 #pragma se output initial="seed.frag"
 // This pass's own picture of the frame before: the board it advances.
-#pragma se input "life.frag" frame=previous
+#pragma se input self frame=previous
 uniform sampler2D board;
 
 uniform vec2 resolution; // size of the board in cells

@@ -527,7 +527,7 @@ public class HostDirectivesTest {
 
 	@Test
 	public void rejectsFrameOnTheBackbuffer() {
-		assertError("frame= applies only", "#pragma se input frame=current",
+		assertError("self for this one: #pragma se input self", "#pragma se input frame=current",
 				"uniform sampler2D backbuffer;");
 	}
 
@@ -553,7 +553,7 @@ public class HostDirectivesTest {
 
 	@Test
 	public void rejectsSourcelessNonEngineSampler() {
-		assertError("not an engine sampler",
+		assertError("Say what tex reads: a file, ",
 				"#pragma se input filter=linear", TEX);
 	}
 
@@ -608,7 +608,7 @@ public class HostDirectivesTest {
 	// Only an engine sampler of its own type has a provider.
 	@Test
 	public void rejectsSourcelessInputOnABuiltinThatIsNoSamplerOfItsType() {
-		assertError("time is not an engine sampler",
+		assertError("Say what time reads: a file, ",
 				"#pragma se input filter=linear",
 				"uniform sampler2D time;");
 		assertError("backbuffer is an engine sampler of type sampler2D, " +

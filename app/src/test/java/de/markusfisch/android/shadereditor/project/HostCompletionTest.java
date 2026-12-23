@@ -45,8 +45,8 @@ public class HostCompletionTest {
 
 	@Test
 	public void offersShadersThenPicturesThenFoldersInAnInputPath() {
-		assertEquals(List.of("Blur.frag", "bright.frag", "ink.frag",
-						"seed.frag", "noise.png", "textures/", "../"),
+		assertEquals(List.of("Blur.frag", "bright.frag", "seed.frag",
+						"noise.png", "textures/", "../"),
 				words("#pragma se input \"|"));
 	}
 
@@ -147,28 +147,28 @@ public class HostCompletionTest {
 	}
 
 	@Test
-	public void choosingTheFileItselfReadsItsLastFrame() {
-		assertEquals("#pragma se input \"ink.frag\" frame=previous|",
-				choose("#pragma se input \"i|", "ink.frag"));
-		assertEquals("#pragma se input \"ink.frag\"| frame=current",
-				choose("#pragma se input \"i|\" frame=current", "ink.frag"));
+	public void aPassReadsItselfAsSelf() {
+		assertEquals("self frame=previous",
+				words("#pragma se input |").get(0));
+		assertEquals("#pragma se input self frame=previous|",
+				choose("#pragma se input s|", "self frame=previous"));
+		assertEquals(List.of("current", "previous"),
+				words("#pragma se input self frame=|"));
+		assertTrue(words("#pragma se input self |").containsAll(
+				List.of("frame=", "output=", "mipmap=")));
 	}
 
 	// Its pass is what a vertex shader is part of.
 	@Test
-	public void choosingThePassOfAVertexShaderReadsItsLastFrame() {
+	public void theFileItselfIsNotOfferedByItsName() {
 		String line = "#pragma se input \"";
 		for (String file : new String[]{"fx/ink.vert", "fx/seed.vert"}) {
-			var texts = new ArrayList<String>();
-			for (var choice : HostCompletion.offer(line, line.length(),
+			var words = HostCompletion.offer(line, line.length(),
 					path(file), HostCompletionTest::list, RGBA8_ONLY,
-					ShaderStage.VERTEX).choices()) {
-				if (choice.text().contains("frame=")) {
-					texts.add(choice.text());
-				}
-			}
-			assertEquals(List.of(file.substring(3).replace(".vert",
-					".frag\" frame=previous")), texts);
+					ShaderStage.VERTEX).words();
+			assertFalse(words.contains(file.substring(3).replace(".vert",
+					".frag")));
+			assertTrue(words.contains("Blur.frag"));
 		}
 	}
 

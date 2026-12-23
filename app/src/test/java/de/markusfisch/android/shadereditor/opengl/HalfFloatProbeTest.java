@@ -135,7 +135,7 @@ public class HalfFloatProbeTest {
 				"state.frag", lines(
 						"#pragma se output format=rgba16f " +
 								"initial=\"seed.frag\"",
-						"#pragma se input \"state.frag\" frame=previous",
+						"#pragma se input self frame=previous",
 						"uniform highp sampler2D previous;",
 						PRECISION,
 						"void main(void) { gl_FragColor = " +

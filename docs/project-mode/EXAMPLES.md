@@ -98,7 +98,7 @@ Status: K keep, R rework, N new, X remove. Lengths are targets. The row numbers 
 | 4 | Start | Texture | Sampling an image; later wrap, filter and mipmap options | library texture; `se input` options, `mipmap` | K now, R after Gate A |
 | 5 | Inputs | Tilt | m/s² to a tilt vector; a ball rolls downhill; a shake kicks it | `gravity`, `linear` | R, replaces Gravity |
 | 6 | Inputs | Compass | A heading from the orientation angles; field strength and dip | `orientation`, `magnetic`, `inclination`, `inclinationMatrix` | R, replaces Orientation |
-| 7 | Inputs | Shadow box | A box behind the glass; a tilt, measured from how the phone was lately held, moves the eye | `rotationMatrix`, `timeDelta`, `backbuffer` | N, replaces Window, which showed the ground to whoever held the phone to read |
+| 7 | Inputs | Shadow box | A box behind the glass; a tilt, measured from how the phone was lately held, moves the eye | `rotationMatrix`, `timeDelta`, `self frame=previous` | N, replaces Window, which showed the ground to whoever held the phone to read |
 | 8 | Inputs | Meters | The raw-display example: three bars with unit-to-range mapping; swap in any uniform | `light`, `pressure`, `proximity` | N |
 | 9 | Inputs | Battery | Charge as a fill level; animates while charging | `battery`, `powerConnected` | R |
 | 10 | Inputs | Clock | Angles from time of day; date marks; dark palette at night | `daytime`, `date`, `nightMode` | N |
@@ -106,9 +106,9 @@ Status: K keep, R rework, N new, X remove. Lengths are targets. The row numbers 
 | 12 | Inputs | Notifications | A dot per notification, a pulse for a new one; handles the NaN "none yet" value (notification access) | `notificationCount`, `lastNotificationTime` | N |
 | 13 | Inputs | Camera | Getting the camera image upright; the orientation maths is the lesson (camera permission) | `cameraBack`, `cameraAddent`, `cameraOrientation` | K; fix the description, which still mentions Ice Cream Sandwich |
 | 14 | Inputs | Mirror | A filter on the front camera | `cameraFront` | N. A separate shader because both cameras cannot be open together |
-| 15 | Techniques | Trails | Feedback as previous × decay + new: finger painting that fades | `backbuffer` with linear sampling, `touch` | N. The most reusable feedback idiom |
-| 16 | Techniques | Game of Life | State in the backbuffer at low resolution | `backbuffer`, quality 1/8; later `se target scale` | K |
-| 17 | Techniques | Electric Fade | Starting feedback from an image; sparks that burn out and leave a glow | `se output initial`, `se target scale`, `fps`; `backbuffer` | R |
+| 15 | Techniques | Trails | Feedback as previous × decay + new: finger painting that fades | `self frame=previous filter=linear`, `touch` | N. The most reusable feedback idiom |
+| 16 | Techniques | Game of Life | State in its own last picture at low resolution | `self frame=previous`, `se target scale` | K |
+| 17 | Techniques | Electric Fade | Starting feedback from an image; sparks that burn out and leave a glow | `se output initial`, `se target scale`, `fps`; `self frame=previous` | R |
 | 18 | Techniques | Swirl | Distorting texture coordinates by a drag | texture, `touch`, `touchStart` | R, small |
 | 19 | Techniques | GLES 3 | Something 3.00 only: integer hash, `textureSize` | `#version 300 es` | R. Today it is the default shader with a version line and the default thumbnail |
 | 20 | Wallpapers | Horizon | A complete, cheap wallpaper: sky by time of day, layers that shift with the home screen | `offset`, `daytime`, `nightMode`, `se target present` later | N |

@@ -37,7 +37,9 @@ public record HostDirective(
 	public static final String MICROPHONE = "microphone";
 	public static final String SOUND = "sound";
 	// The sources a word names.
-	static final List<String> WORDS = List.of(MICROPHONE, SOUND);
+	/** The pass itself: what its own runs drew. */
+	public static final String SELF = "self";
+	static final List<String> WORDS = List.of(SELF, MICROPHONE, SOUND);
 	public enum Command {INPUT, TARGET, OUTPUT, CONTROL, DRAW, SOUND}
 	public enum Frame {CURRENT, PREVIOUS}
 	public enum Filter {NEAREST, LINEAR}
@@ -122,7 +124,8 @@ public record HostDirective(
 	 * what the engine makes the texture of, written without quotes (a name
 	 * in quotes is a file): one of WORDS. filter= sets min and mag, a single
 	 * wrap= value both axes. output is the name of the out variable of a
-	 * pass that it reads, null for the one at location 0.
+	 * pass that it reads. line is 0 for one that no line says: a uniform
+	 * backbuffer reads the pass itself, previous, at location 0.
 	 */
 	public record Input(
 			ProjectPath file,
@@ -144,6 +147,18 @@ public record HostDirective(
 				Wrap wrapT) {
 			this(file, line, uniform, texture, source, null, frame, min,
 					mag, mipmap, wrapS, wrapT, null);
+		}
+
+		/** What a uniform backbuffer in file reads without a line. */
+		static Input backbuffer(ProjectPath file) {
+			return new Input(file, 0, "backbuffer", null, null,
+					Frame.PREVIOUS, null, null, null, null, null);
+		}
+
+		/** Whether it reads the pass it is in. */
+		boolean isSelf() {
+			return SELF.equals(word) || (source == null && word == null &&
+					"backbuffer".equals(uniform));
 		}
 	}
 
@@ -401,8 +416,8 @@ public record HostDirective(
 				++first;
 				if (!WORDS.contains(word)) {
 					error("Unknown source " + word + " in #pragma se " +
-							"input, the words are " + MICROPHONE +
-							" and " + SOUND +
+							"input, the words are " + SELF + ", " +
+							MICROPHONE + " and " + SOUND +
 							"; write a file in quotes, \"" + word + "\"");
 					return;
 				}
@@ -414,7 +429,8 @@ public record HostDirective(
 			}
 			// Whatever its value: the samples are one row in this frame.
 			for (String key : new String[]{"frame", "mipmap"}) {
-				if (word != null && options.containsKey(key)) {
+				if (word != null && !word.equals(SELF) &&
+						options.containsKey(key)) {
 					error(key + "= does not apply to the " + word +
 							", whose samples are one row in this frame; " +
 							"remove it");
@@ -441,10 +457,12 @@ public record HostDirective(
 			// What a path names, a picture or a pass, is known once the
 			// file is read; only an engine sampler is known here.
 			if (frame != null && source == null && word == null) {
-				error("frame= applies only to a pass, remove it");
+				error("frame= needs the pass it is of, a file in quotes or " +
+						"self for this one: #pragma se input self " +
+						"frame=previous");
 			}
 			String output = options.get("output");
-			if (output != null && source == null) {
+			if (output != null && source == null && !SELF.equals(word)) {
 				error("output= applies only to a pass, remove it");
 			} else if (output != null && !NAME.matcher(output).matches()) {
 				error("Invalid output=" + output + ", write the name of an " +

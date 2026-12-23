@@ -100,10 +100,6 @@ final class PlanRuntime implements ShaderSwap.Build {
 	private RenderPlan.Size[] madeSizes;
 	// Whether the targets were made since the last frame.
 	private boolean reset;
-	// By pass: whether its program reads its own last frame through an
-	// unannotated backbuffer.
-	@NonNull
-	private final boolean[] backbuffer;
 	// By pass: the out variables, as bits, that an input reads with a
 	// mipmap filter.
 	@NonNull
@@ -154,7 +150,6 @@ final class PlanRuntime implements ShaderSwap.Build {
 				clocks[i] = new PassClock(fps, target.steps());
 			}
 		}
-		var backbuffer = this.backbuffer = new boolean[passes.size()];
 		var mipmapped = this.mipmapped = new int[passes.size()];
 		// The running pass first: its camera opens.
 		var bindings = new ArrayList<PlanBindings>();
@@ -162,7 +157,6 @@ final class PlanRuntime implements ShaderSwap.Build {
 		warnings.addAll(preparation.diagnostics());
 		for (int i = 0; i < passes.size(); ++i) {
 			var linked = passes.get(i);
-			backbuffer[i] = linked.bindings.readsBackbuffer();
 			for (var binding : linked.bindings.passes) {
 				if (binding.sampling().mipmap() != Mipmap.NONE) {
 					mipmapped[binding.pass()] |= 1 << binding.location();
@@ -173,7 +167,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 				bindings.add(linked.bindings);
 			}
 		}
-		schedule = PassSchedule.of(plan, backbuffer);
+		schedule = PassSchedule.of(plan);
 		for (int pass : schedule.frame) {
 			changes.addAll(passes.get(pass).changes);
 		}
@@ -204,7 +198,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 				}
 			}
 		}
-		checkSteps(plan, passes, backbuffer, warnings);
+		checkSteps(plan, passes, warnings);
 		var open = PlanBindings.openCamera(bindings);
 		camera = open != null
 				? new CameraSource.Binding(open, device.createExternalTexture())
@@ -259,14 +253,13 @@ final class PlanRuntime implements ShaderSwap.Build {
 	private static void checkSteps(
 			@NonNull RenderPlan plan,
 			@NonNull List<PlanPass> passes,
-			@NonNull boolean[] backbuffer,
 			@NonNull List<ProjectDiagnostic> warnings) {
 		for (int i = 0; i < passes.size(); ++i) {
 			var target = plan.passes().get(i).target();
 			if (target.steps() < 2 || !plan.passes().get(i).perFrame()) {
 				continue;
 			}
-			boolean itself = backbuffer[i];
+			boolean itself = false;
 			for (var binding : passes.get(i).bindings.passes) {
 				itself |= binding.pass() == i;
 			}
@@ -274,8 +267,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 					? new ProjectDiagnostic(ProjectDiagnostic.Severity.WARNING,
 					"steps=" + target.steps() + " runs this pass " +
 							target.steps() + " times a frame, but it reads " +
-							"neither backbuffer nor itself, so a run draws " +
-							"what the run before did; remove steps=",
+							"nothing of itself, so a run draws what " +
+							"the run before did; read self or remove steps=",
 					target.file(),
 					target.line())
 					: passes.get(i).frameWithoutHighp(target.steps());
@@ -332,7 +325,12 @@ final class PlanRuntime implements ShaderSwap.Build {
 			errors.addAll(reasons);
 			return null;
 		}
-		var runtime = new PlanRuntime(device, shader, plan, passes, formats);
+		var backbuffer = new boolean[passes.size()];
+		for (int i = 0; i < backbuffer.length; ++i) {
+			backbuffer[i] = passes.get(i).bindings.readsBackbuffer();
+		}
+		var runtime = new PlanRuntime(device, shader, plan.linked(backbuffer),
+				passes, formats);
 		// Its first frame shows the numbers as the text has them.
 		runtime.applyTuning();
 		return runtime;
@@ -359,7 +357,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 	@NonNull
 	RunningPasses running() {
 		if (running == null) {
-			running = RunningPasses.of(plan, schedule, backbuffer, warnings,
+			running = RunningPasses.of(plan, schedule, warnings,
 					(int) device.getMaxPointSize());
 		}
 		return running;

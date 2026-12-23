@@ -312,12 +312,19 @@ public final class InsertTexture {
 		return of(text, edited, image, false);
 	}
 
-	/** As above; previous reads the last frame of image, a shader. */
+	/**
+	 * As above; previous reads the last frame of image, a shader, as that
+	 * of the shader itself always is.
+	 */
 	public static Lines of(String text, String edited, String image,
 			boolean previous) {
 		String name = name(text, image);
-		return new Lines("#pragma se input \"" + relative(edited, image) +
-				(previous ? "\" frame=previous" : "\"") + "\nuniform sampler2D " + name + ";", name);
+		boolean self = ShaderLanguage.passFile(ProjectPath.of(image)).equals(
+				ShaderLanguage.passFile(ProjectPath.of(edited)));
+		return new Lines("#pragma se input " + (self ? HostDirective.SELF
+				: "\"" + relative(edited, image) + "\"") +
+				(previous || self ? " frame=previous" : "") +
+				"\nuniform sampler2D " + name + ";", name);
 	}
 
 	/**

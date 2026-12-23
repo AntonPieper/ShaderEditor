@@ -178,13 +178,11 @@ public record RunningPasses(@NonNull List<Row> rows) {
 		return graph;
 	}
 
-	// The rows of a linked plan: schedule says what draws, backbuffer
-	// which passes read their own last frame without an input.
+	// The rows of a linked plan: schedule says what draws.
 	@NonNull
 	static RunningPasses of(
 			@NonNull RenderPlan plan,
 			@NonNull PassSchedule schedule,
-			@NonNull boolean[] backbuffer,
 			@NonNull List<ProjectDiagnostic> warnings,
 			int pointSize) {
 		var passes = plan.passes();
@@ -219,9 +217,6 @@ public record RunningPasses(@NonNull List<Row> rows) {
 						!pictures.contains(source.image())) {
 					pictures.add(source.image());
 				}
-			}
-			if (backbuffer[index]) {
-				reads.add(new Read(rowOf[index], ReadKind.LAST_FRAME));
 			}
 			ProjectPath startsFrom = null;
 			for (var start : pass.starts()) {

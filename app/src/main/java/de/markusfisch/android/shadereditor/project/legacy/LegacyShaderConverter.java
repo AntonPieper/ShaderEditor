@@ -535,7 +535,8 @@ public final class LegacyShaderConverter {
 			}
 		} else {
 			place(placeable(readers),
-					new Line("#pragma se input " + options, 0));
+					new Line("#pragma se input self frame=previous " +
+							options, 0));
 		}
 		List<String> target = new ArrayList<>();
 		if (preset != null && !readers.isEmpty()) {

@@ -95,7 +95,7 @@ The import writes exactly that:
 | The pass reads | Line the import writes |
 | --- | --- |
 | a buffer drawn before it | `#pragma se input "bufferA.frag"` |
-| itself | `#pragma se input "bufferA.frag" frame=previous` |
+| itself | `#pragma se input self frame=previous` |
 | a buffer drawn after it | `#pragma se input "bufferB.frag" frame=previous` |
 | any buffer, from Image | `#pragma se input "bufferA.frag"` |
 

@@ -10,8 +10,9 @@ import java.util.regex.Pattern;
 
 /**
  * Host lines as they were written before the format and the start of an
- * output stood at the output, written as they are now; nothing else of a
- * text changes. The build refuses the old ones, each at its line.
+ * output stood at the output, and a pass that reads itself said self,
+ * written as they are now; nothing else of a text changes. The build
+ * refuses the old ones, each at its line.
  */
 public final class OldLines {
 	private static final Pattern TARGET = Pattern.compile(
@@ -21,14 +22,31 @@ public final class OldLines {
 	private static final Pattern EMPTY = Pattern.compile(
 			"(\\s*#\\s*pragma\\s+se\\s+)target\\s*(//.*)?");
 
+	private static final Pattern INPUT = Pattern.compile(
+			"(\\s*#\\s*pragma\\s+se\\s+input\\s+)\"([^\"]*)\"(.*?)(\\s*)",
+			Pattern.DOTALL);
+
 	private OldLines() {
 	}
 
-	/** Whether the line is one that {@link #update} writes anew. */
-	public static boolean has(String line) {
+	/** Whether the line of file is one {@link #update} writes anew. */
+	public static boolean has(ProjectPath file, String line) {
 		String code = PreprocessorScan.code(line);
+		return isTarget(code) || itself(file, code) != null;
+	}
+
+	private static boolean isTarget(String code) {
 		return TARGET.matcher(code).matches() &&
 				OF_OUTPUT.matcher(code).find();
+	}
+
+	// The parts of an input that names the pass it is in, or null.
+	private static Matcher itself(ProjectPath file, String code) {
+		Matcher input = INPUT.matcher(code);
+		ProjectPath named = input.matches()
+				? ProjectPath.resolve(file, input.group(2)).value() : null;
+		return named != null && ShaderLanguage.passFile(named).equals(
+				ShaderLanguage.passFile(file)) ? input : null;
 	}
 
 	/** The text of file as it is written now; the same when it is new. */
@@ -36,16 +54,49 @@ public final class OldLines {
 		List<String> lines = new ArrayList<>(Arrays.asList(
 				text.split("\n", -1)));
 		PreprocessorScan scan = PreprocessorScan.scan(lines, null);
-		for (PreprocessorScan.Directive directive : scan.directives()) {
-			int line = directive.line() - 1;
-			if (directive.kind() == PreprocessorScan.Kind.PRAGMA &&
-					directive.end() == directive.line() &&
-					has(scan.code().get(line))) {
-				toOutputs(file, lines, line, scan);
-				return String.join("\n", lines);
+		for (int line : pragmas(scan)) {
+			Matcher input = itself(file, scan.code().get(line));
+			if (input != null) {
+				lines.set(line, self(input, lines.get(line), scan));
 			}
 		}
-		return text;
+		scan = PreprocessorScan.scan(lines, null);
+		for (int line : pragmas(scan)) {
+			if (isTarget(scan.code().get(line))) {
+				toOutputs(file, lines, line, scan);
+				break;
+			}
+		}
+		return String.join("\n", lines);
+	}
+
+	// From 0, of those that stand on one line.
+	private static List<Integer> pragmas(PreprocessorScan scan) {
+		List<Integer> lines = new ArrayList<>();
+		for (PreprocessorScan.Directive directive : scan.directives()) {
+			if (directive.kind() == PreprocessorScan.Kind.PRAGMA &&
+					directive.end() == directive.line()) {
+				lines.add(directive.line() - 1);
+			}
+		}
+		return lines;
+	}
+
+	// Of several outputs it read the one at location 0.
+	private static String self(Matcher input, String line,
+			PreprocessorScan scan) {
+		List<PassOutputs.Output> outputs = PassOutputs.scan(scan.code(),
+				scan.depths());
+		String options = input.group(3);
+		String output = "";
+		for (PassOutputs.Output of : outputs) {
+			output = of.location() == 0 && output.isEmpty() &&
+					PassOutputs.above(outputs, 0) < 0 &&
+					!options.contains("output=")
+					? " output=" + of.name() : output;
+		}
+		return input.group(1) + HostDirective.SELF + options + output +
+				line.substring(input.end(3));
 	}
 
 	// The format was of every output, what it starts as of the one the
@@ -115,7 +166,7 @@ public final class OldLines {
 					? HostDirective.parse(directive.argument(),
 					new SourceLocation(file, directive.line(), null)) : null;
 			HostDirective.Input input = parsed != null ? parsed.input() : null;
-			if (input == null || !file.equals(input.source()) ||
+			if (input == null || !input.isSelf() ||
 					input.frame() != HostDirective.Frame.PREVIOUS) {
 				continue;
 			}

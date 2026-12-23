@@ -12,7 +12,7 @@ precision mediump float;
 #pragma se output initial="seed.frag"
 // This pass's own picture of the frame before, read between pixels as
 // the ink moves less than a pixel a frame.
-#pragma se input "ink.frag" frame=previous filter=linear
+#pragma se input self frame=previous filter=linear
 uniform sampler2D ink;
 
 #include <noise/noise.glsl>

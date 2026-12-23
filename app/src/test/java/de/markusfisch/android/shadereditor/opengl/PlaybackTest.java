@@ -256,7 +256,7 @@ public class PlaybackTest {
 						MAIN),
 				"life.frag", lines(
 						"#pragma se target scale=0.5\n#pragma se output initial=\"seed.frag\"",
-						"#pragma se input \"life.frag\" frame=previous",
+						"#pragma se input self frame=previous",
 						"uniform sampler2D life;",
 						MAIN),
 				"seed.frag", MAIN), 3);

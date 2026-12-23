@@ -315,7 +315,7 @@ public class SoundInputTest {
 		var mic = new Microphone();
 		var device = new FakeGlDevice();
 		var engine = new FakeEngine(device, prepare("main.frag", lines(
-						"#pragma se input \"main.frag\" frame=previous",
+						"#pragma se input self frame=previous",
 						"uniform sampler2D self;",
 						"#pragma se output initial=\"seed.frag\"",
 						MAIN),

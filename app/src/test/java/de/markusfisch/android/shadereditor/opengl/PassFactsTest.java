@@ -237,7 +237,7 @@ public class PassFactsTest {
 						"#pragma se target scale=0.5\n#pragma se output initial=\"seed.frag\" " +
 								"format=" + format.name().toLowerCase(
 										java.util.Locale.ROOT),
-						"#pragma se input \"life.frag\" frame=previous",
+						"#pragma se input self frame=previous",
 						"uniform sampler2D life;",
 						MAIN),
 				"seed.frag", MAIN), glesVersion);
