@@ -28,7 +28,6 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
-import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.shadows.ShadowLooper;
 
 import de.markusfisch.android.shadereditor.R;
@@ -39,7 +38,6 @@ import de.markusfisch.android.shadereditor.opengl.Tuning;
 // of 24dp with them. Field, line and both buttons are whole in it, without a
 // scroll; text is measured as it is drawn.
 @RunWith(RobolectricTestRunner.class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(application = Application.class, sdk = 35)
 public class NumberDialogLandscapeTest {
 	@Rule
