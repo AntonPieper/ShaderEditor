@@ -98,6 +98,8 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 	private final Map<MaterialButton, Drawable> referenceActions =
 			new LinkedHashMap<>();
 	@NonNull
+	private final MaterialButton addLibrary;
+	@NonNull
 	private final View nameRow;
 	@NonNull
 	private final NameView nameForm;
@@ -181,9 +183,9 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 		referenceLookUp = extraKeysView.findViewById(R.id.reference_look_up);
 		referenceOpen = extraKeysView.findViewById(R.id.reference_open);
 		referenceReplace = extraKeysView.findViewById(R.id.reference_replace);
+		addLibrary = extraKeysView.findViewById(R.id.add_library);
 		for (View action : new View[]{referenceReplace, referenceShow,
-				referenceLookUp, referenceOpen,
-				extraKeysView.findViewById(R.id.add_library)}) {
+				referenceLookUp, referenceOpen, addLibrary}) {
 			MaterialButton button = (MaterialButton) action;
 			referenceActions.put(button, button.getIcon());
 		}
@@ -479,8 +481,10 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 
 	// An action keeps its word, which says what it does: where they do
 	// not all fit beside the key back, as at the largest text sizes, their
-	// icons go, then the file name on that key is cut. Reckoned from the
-	// words, not from what is laid out, so that it settles at once.
+	// icons go, then the file name on that key is cut. Where that is not
+	// enough beside Add library, whose words are long in some languages,
+	// it shows its plus sign alone. Reckoned from the words, not from what
+	// is laid out, so that it settles at once.
 	private void fitReference() {
 		Resources resources = extraKeysView.getResources();
 		int most = resources.getDimensionPixelSize(
@@ -488,6 +492,7 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 		int room = extraKeysView.getWidth() - extraKeysView.getPaddingLeft() -
 				extraKeysView.getPaddingRight();
 		boolean icons = true;
+		boolean addWord = true;
 		if (reference != null && room > 0) {
 			room -= referencePicture.getVisibility() == View.VISIBLE
 					? outer(referencePicture,
@@ -496,19 +501,37 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 					? outer(backView, Math.min(most, wide(backView, true)))
 					: 0;
 			icons = back + actions(true) <= room;
-			most = Math.min(most, Math.max(resources.getDimensionPixelSize(
-					R.dimen.strip_back_min_width),
-					room - actions(icons) - outer(backView, 0)));
+			int leastBack = resources.getDimensionPixelSize(
+					R.dimen.strip_back_min_width);
+			int words = actions(icons);
+			if (addLibrary.getVisibility() == View.VISIBLE && words +
+					(back > 0 ? outer(backView, leastBack) : 0) > room) {
+				addWord = false;
+				words -= wide(addLibrary, false) - addLibrary.getPaddingLeft() -
+						addLibrary.getPaddingRight() - addLibrary.getIconSize();
+			}
+			most = Math.min(most, Math.max(leastBack,
+					room - words - outer(backView, 0)));
 		}
 		for (Map.Entry<MaterialButton, Drawable> action :
 				referenceActions.entrySet()) {
-			if (icons != (action.getKey().getIcon() != null)) {
-				action.getKey().setIcon(icons ? action.getValue() : null);
+			boolean icon = icons || action.getKey() == addLibrary && !addWord;
+			if (icon != (action.getKey().getIcon() != null)) {
+				action.getKey().setIcon(icon ? action.getValue() : null);
 			}
+		}
+		// Only when it changes: a new text lays the strip out again.
+		if (addWord == (addLibrary.getText().length() == 0)) {
+			addLibrary.setText(addWord ? addLibraryWord() : null);
 		}
 		if (backView.getMaxWidth() != most) {
 			backView.setMaxWidth(most);
 		}
+	}
+
+	@NonNull
+	private CharSequence addLibraryWord() {
+		return extraKeysView.getResources().getText(R.string.add_library);
 	}
 
 	private int actions(boolean icons) {
@@ -520,10 +543,13 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 		return width;
 	}
 
-	private static int wide(@NonNull MaterialButton button, boolean icon) {
+	private int wide(@NonNull MaterialButton button, boolean icon) {
+		// Add library may show none at the moment.
+		CharSequence word = button == addLibrary ? addLibraryWord()
+				: button.getText();
 		return button.getPaddingLeft() + button.getPaddingRight() +
 				(int) Math.ceil(button.getPaint().measureText(
-						button.getText().toString())) +
+						word.toString())) +
 				(icon ? button.getIconSize() + button.getIconPadding() : 0);
 	}
 
