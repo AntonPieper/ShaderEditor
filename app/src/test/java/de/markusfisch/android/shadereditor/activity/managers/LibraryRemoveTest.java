@@ -18,11 +18,10 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 
-import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
@@ -36,6 +35,7 @@ import java.util.List;
 import java.util.function.BooleanSupplier;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.OpenProject;
@@ -54,16 +54,15 @@ public class LibraryRemoveTest {
 	private AppCompatActivity activity;
 	private Projects projects;
 
-	// The library and what is open are of the process, in the storage of
-	// whoever asked first: each test has its own.
+	@Rule
+	public final Screens screens = new Screens();
+
+	// The library's id outlives the storage of the test that read it.
 	@Before
-	@After
 	public void forget() throws ReflectiveOperationException {
-		for (String name : new String[]{"live", "libraryId"}) {
-			Field field = Projects.class.getDeclaredField(name);
-			field.setAccessible(true);
-			field.set(null, null);
-		}
+		Field field = Projects.class.getDeclaredField("libraryId");
+		field.setAccessible(true);
+		field.set(null, null);
 	}
 
 	// Runs what the queue of the projects posts until done.
@@ -106,7 +105,7 @@ public class LibraryRemoveTest {
 
 	@Test
 	public void itAsksNamingWhoIncludesItAndUndoBringsBackWhatWasChanged() {
-		var controller = Robolectric.buildActivity(AppCompatActivity.class);
+		var controller = screens.build(AppCompatActivity.class);
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
 		activity = controller.setup().get();
 		projects = new Projects(activity);
@@ -188,7 +187,7 @@ public class LibraryRemoveTest {
 
 	@Test
 	public void aSecondTapOnTheSheetDoesNothing() {
-		var controller = Robolectric.buildActivity(AppCompatActivity.class);
+		var controller = screens.build(AppCompatActivity.class);
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
 		AppCompatActivity activity = controller.setup().get();
 		LibraryAdding.Look look = new LibraryAdding.Look(null,
