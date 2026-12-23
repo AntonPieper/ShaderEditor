@@ -240,6 +240,7 @@ public class MainActivity extends AppCompatActivity {
 	// picture is the shader's, and the touch goes on as it was.
 	@Override
 	public boolean dispatchTouchEvent(MotionEvent event) {
+		SoftKeyboard.userWentOn(getWindow(), event.getDownTime());
 		screen.onTouch(event, editorFragment.isCodeShown());
 		return super.dispatchTouchEvent(event);
 	}
@@ -277,6 +278,7 @@ public class MainActivity extends AppCompatActivity {
 	// its own.
 	@Override
 	public boolean dispatchKeyEvent(KeyEvent event) {
+		SoftKeyboard.userWentOn(getWindow(), event.getDownTime());
 		boolean escape = event.getKeyCode() == KeyEvent.KEYCODE_ESCAPE &&
 				event.getAction() == KeyEvent.ACTION_DOWN;
 		// A held key is one press: its repeats close nothing more, also
@@ -330,9 +332,8 @@ public class MainActivity extends AppCompatActivity {
 		if (findBar != null) {
 			findBar.save(state);
 		}
-		CodeView code = editorFragment.findableCode();
-		state.putBoolean(CODE_TYPING, code != null && code.hasFocus() &&
-				keyboardOpen);
+		state.putBoolean(CODE_TYPING, keyboardOpen &&
+				editorFragment.hasCodeFocus());
 		state.putBoolean(KEYBOARD_OPEN, keyboardOpen);
 		super.onSaveInstanceState(state);
 	}
@@ -360,7 +361,6 @@ public class MainActivity extends AppCompatActivity {
 	@Override
 	public void onUserInteraction() {
 		Message.letGo();
-		SoftKeyboard.setReturning(getWindow(), false);
 	}
 
 	// Without the focus it may still be the one of the window before.
