@@ -23,7 +23,7 @@ precision mediump float;
 #pragma se input "fall.frag" frame=previous
 uniform sampler2D grains;
 
-#include "../../lib/noise.glsl"
+#include <noise/noise.glsl>
 
 const float FRICTION = 0.3; // how much steeper than 0 a tilt must be to move sand: its tangent
 const float POUR = 0.035; // radius of a finger's sand, of the screen's short side

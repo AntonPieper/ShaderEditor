@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.project;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -70,18 +71,84 @@ public class ExamplesTest {
 		}
 	}
 
+	/** The libraries the examples have their copies from. */
+	private static File[] libraries() {
+		File[] libraries = new File(folder().getParentFile(), "libraries")
+				.listFiles();
+		assertNotNull(libraries);
+		return libraries;
+	}
+
+	// Each example that uses a library has a whole copy in its lib/ and
+	// names it in its manifest; a picture has the same bytes everywhere.
 	@Test
-	public void theIncludeLibraryIsPureAndUsed() throws IOException {
-		File[] files = new File(folder(), "lib").listFiles();
-		assertNotNull(files);
+	public void everyCopyIsEqualToItsLibrary() throws IOException {
+		Map<String, File> libraries = new HashMap<>();
+		for (File library : libraries()) {
+			libraries.put(library.getName(), library);
+			assertTrue(new File(library, "LICENSE").isFile());
+			assertTrue(new File(library, "shader-project.json").isFile());
+		}
+		Map<String, byte[]> pictures = new HashMap<>();
+		for (ProjectPath shader : shaders()) {
+			File example = new File(folder(), shader.toString())
+					.getParentFile();
+			Set<String> named = new HashSet<>();
+			File manifest = new File(example, "shader-project.json");
+			if (manifest.isFile()) {
+				ProjectManifest read = ProjectManifest.parse(text(manifest))
+						.value();
+				assertEquals(manifest.toString(), null, read.problem());
+				read.libraries().forEach((name, source) -> {
+					assertEquals("shadereditor/" + name + "@1", source);
+					named.add(name);
+				});
+			}
+			File[] copies = new File(example, "lib").listFiles();
+			Set<String> there = new HashSet<>();
+			for (File copy : copies != null ? copies : new File[0]) {
+				there.add(copy.getName());
+				File library = libraries.get(copy.getName());
+				assertNotNull(copy.toString(), library);
+				List<String> files = new ArrayList<>(Arrays.asList(
+						library.list()));
+				files.remove("shader-project.json");
+				assertEquals(copy.toString(), new HashSet<>(files),
+						new HashSet<>(Arrays.asList(copy.list())));
+				for (String name : files) {
+					assertArrayEquals(copy + "/" + name,
+							Files.readAllBytes(new File(library, name)
+									.toPath()),
+							Files.readAllBytes(new File(copy, name)
+									.toPath()));
+				}
+			}
+			assertEquals(shader.toString(), named, there);
+			File[] textures = new File(example, "textures").listFiles();
+			for (File texture : textures != null ? textures : new File[0]) {
+				byte[] bytes = Files.readAllBytes(texture.toPath());
+				byte[] first = pictures.putIfAbsent(texture.getName(), bytes);
+				if (first != null) {
+					assertArrayEquals(texture.toString(), first, bytes);
+				}
+			}
+		}
+	}
+
+	@Test
+	public void theLibrariesArePureAndUsed() throws IOException {
+		List<File> files = new ArrayList<>();
+		for (File library : libraries()) {
+			files.add(new File(library, library.getName() + ".glsl"));
+		}
 		StringBuilder examples = new StringBuilder();
 		for (ProjectPath shader : shaders()) {
 			// With the passes and the code beside it.
-			File file = new File(folder(), shader.toString());
-			for (File part : shader.toString().contains("/")
-					? file.getParentFile().listFiles()
-					: new File[]{file}) {
-				examples.append(text(part));
+			for (File part : new File(folder(), shader.toString())
+					.getParentFile().listFiles()) {
+				if (part.isFile()) {
+					examples.append(text(part));
+				}
 			}
 		}
 		for (File file : files) {
@@ -172,15 +239,14 @@ public class ExamplesTest {
 		}
 	}
 
-	// The drawer lists the six folders, each with a line, then lib and
-	// textures.
+	// The drawer lists the six folders, each with a line, and nothing else.
 	@Test
-	public void theRootReadmeListsTheSixFoldersThenLibAndTextures()
+	public void theRootReadmeListsTheSixFolders()
 			throws IOException {
 		Set<String> top = new HashSet<>(Arrays.asList(folder().list()));
 		List<Readme.Section> sections = Readme.sections(
 				text(new File(folder(), "README.md")), top);
-		assertEquals(2, sections.size());
+		assertEquals(1, sections.size());
 		assertEquals(null, sections.get(0).heading());
 		List<String> listed = new ArrayList<>();
 		for (Readme.Linked entry : sections.get(0).entries()) {
@@ -189,11 +255,7 @@ public class ExamplesTest {
 		}
 		// The block on the first level names the same, in the same order.
 		assertEquals(Explore.SUBJECTS, listed);
-		assertEquals("Shared files", sections.get(1).heading());
-		assertEquals(List.of("lib", "textures"), List.of(
-				sections.get(1).entries().get(0).name(),
-				sections.get(1).entries().get(1).name()));
-		assertEquals(9, top.size());
+		assertEquals(7, top.size());
 	}
 
 	@Test

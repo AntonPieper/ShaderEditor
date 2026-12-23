@@ -10,8 +10,8 @@ precision mediump float;
 #pragma se input "constant.frag"
 uniform sampler2D constant;
 
-#include "../../lib/noise.glsl"
-#include "../../lib/pack.glsl"
+#include <noise/noise.glsl>
+#include <pack/pack.glsl>
 #include "path.glsl"
 
 const float ZOOM = 1.02; // half the short side, in units of the plane
