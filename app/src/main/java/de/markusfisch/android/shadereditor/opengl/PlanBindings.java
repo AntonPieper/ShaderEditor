@@ -53,6 +53,10 @@ final class PlanBindings {
 		}
 	}
 
+	// An input that reads what the engine makes of a word, samples.
+	record SoundBinding(@NonNull GlUniform sampler, @NonNull RenderPlan.Input input) {
+	}
+
 	// An input that reads a frame of a pass, its own included, or with a
 	// null input the active backbuffer that no input annotates. file is
 	// the pass file of that pass.
@@ -79,6 +83,8 @@ final class PlanBindings {
 	// The unannotated backbuffer first.
 	@NonNull
 	final List<PassBinding> passes;
+	@NonNull
+	final List<SoundBinding> sounds;
 	// The active camera sampler declared first, or null.
 	@Nullable
 	final GlUniform camera;
@@ -96,6 +102,7 @@ final class PlanBindings {
 			@NonNull Set<String> external,
 			@NonNull List<ImageBinding> images,
 			@NonNull List<PassBinding> passes,
+			@NonNull List<SoundBinding> sounds,
 			@Nullable GlUniform camera,
 			@NonNull Sampling cameraSampling,
 			@NonNull List<ProjectDiagnostic> warnings) {
@@ -103,6 +110,7 @@ final class PlanBindings {
 		this.external = external;
 		this.images = List.copyOf(images);
 		this.passes = List.copyOf(passes);
+		this.sounds = List.copyOf(sounds);
 		this.camera = camera;
 		this.cameraSampling = cameraSampling;
 		this.warnings = List.copyOf(warnings);
@@ -127,6 +135,7 @@ final class PlanBindings {
 		var camera = camera(external, samplers, active);
 		var images = new ArrayList<ImageBinding>();
 		var passes = new ArrayList<PassBinding>();
+		var sounds = new ArrayList<SoundBinding>();
 		var declared = new HashSet<String>();
 		var warnings = new ArrayList<ProjectDiagnostic>();
 		var cameraSampling = Sampling.CAMERA;
@@ -142,6 +151,8 @@ final class PlanBindings {
 						input.file(), input.line()));
 			} else if (source.kind() == Source.Kind.IMAGE) {
 				images.add(new ImageBinding(sampler, input));
+			} else if (source.kind() == Source.Kind.WORD) {
+				sounds.add(new SoundBinding(sampler, input));
 			} else if (source.kind() == Source.Kind.PASS) {
 				passes.add(new PassBinding(sampler, input.sampling(), input,
 						source.pass(), source.output(), input.frame(),
@@ -156,8 +167,18 @@ final class PlanBindings {
 			passes.add(0, new PassBinding(backbuffer, Sampling.PASS, null, self,
 					0, Frame.PREVIOUS, file(plan, self)));
 		}
-		return new PlanBindings(samplers, external, images, passes, camera,
-				cameraSampling, warnings);
+		return new PlanBindings(samplers, external, images, passes, sounds,
+				camera, cameraSampling, warnings);
+	}
+
+	// Whether an active input reads this word.
+	boolean reads(@NonNull String word) {
+		for (var sound : sounds) {
+			if (word.equals(sound.input().source().word())) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	// The uniforms of the program as the text declares them, so a camera
@@ -269,6 +290,24 @@ final class PlanBindings {
 						"with wrap=clamp and mipmap=none, and this device has " +
 						"no OpenGL ES 3.0; resize the image or change the " +
 						"settings of " + binding.input().uniform()));
+			}
+		}
+		var heard = new HashMap<String, SoundBinding>();
+		for (var binding : sounds) {
+			var input = binding.input();
+			var word = input.source().word();
+			var earlier = heard.get(word);
+			if (earlier == null) {
+				heard.put(word, binding);
+			}
+			if (glesVersion < 3 && earlier != null &&
+					!earlier.input().sampling().equals(input.sampling())) {
+				var other = earlier.input();
+				errors.add(error(input, other.uniform() + " (" +
+						other.file() + ":" + other.line() + ") and " +
+						input.uniform() + " read the " + word +
+						" with different settings, which needs OpenGL ES " +
+						"3.0; this device only has OpenGL ES 2.0"));
 			}
 		}
 		var outputs = new HashMap<String, PassBinding>();
