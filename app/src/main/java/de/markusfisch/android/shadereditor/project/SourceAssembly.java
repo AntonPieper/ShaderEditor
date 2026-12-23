@@ -305,7 +305,9 @@ public final class SourceAssembly {
 		}
 
 		private void emit(Line line) {
-			bytes += line.raw().getBytes(StandardCharsets.UTF_8).length + 1;
+			// The line end before it: the last line may have none.
+			bytes += line.raw().getBytes(StandardCharsets.UTF_8).length +
+					(assembled.isEmpty() ? 0 : 1);
 			if (bytes > limits.sourceBytes()) {
 				error(line.at(), "Assembled source is larger than the limit " +
 						"of " + limits.sourceBytes() + " bytes");

@@ -5845,6 +5845,31 @@ public class OpenProjectTest {
 		assertEquals("stored", text(project, "a.glsl"));
 	}
 
+	// What the editor opens runs, is shared and becomes the wallpaper.
+	@Test
+	public void aFileOfTwoMebibytesRuns() throws IOException {
+		write("main.frag", SHADER + "// some words\n".repeat(160_000));
+		OpenProject project = open();
+		document(project, "main.frag").type(0, 0, Text.of(""));
+		Preparation[] made = {null};
+		project.prepare(BuiltinNames.ALL,
+				build -> made[0] = build.preparation());
+		steps.settle();
+
+		assertEquals(List.of(), made[0].diagnostics());
+		assertNotNull(made[0].plan());
+		OpenProject.Shared shared = (sharing, problem) -> {
+			assertNull(problem);
+			assertEquals(Set.of("main.frag"), sharing.files().keySet());
+			assertEquals(List.of(), sharing.missing());
+		};
+		project.share(BuiltinNames.ALL, path("main.frag"), shared);
+		steps.settle();
+		assertNull(new WallpaperSnapshots(new File(root, "wallpaper"))
+				.install(made[0], path("main.frag"), 1f, 0, path("main.frag"),
+						null));
+	}
+
 	// Each answers that there is nothing, and the text stays.
 	@Test
 	public void aRenameIsNotToldWithoutTheTextsOfTheFolder()

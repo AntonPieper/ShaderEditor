@@ -110,7 +110,7 @@ public final class Library {
 	}
 
 	private static boolean starts(File file) {
-		if (file.length() > ProjectLimits.DEFAULT.sourceBytes()) {
+		if (file.length() > Document.MAX_BYTES) {
 			return false;
 		}
 		try {
@@ -122,7 +122,7 @@ public final class Library {
 			String text = SourceText.decode(bytes);
 			return text != null && EditorLanguage.runnable(
 					ShaderLanguage.GLSL, Text.of(text));
-		} catch (IOException e) {
+		} catch (IOException | OutOfMemoryError e) {
 			return false;
 		}
 	}

@@ -384,7 +384,7 @@ A 20 KB shader is about 40 KB of text, and with a day's history under 200 KB. A 
 
 **What the user loses when a document is dropped.** With the history file: a reopen (read and decode: under 1 ms for a shader and about 30 ms for 2 MB on the desktop **[probe]**, a frame or a few on a phone) and nothing else; text, unsaved edits, undo, selection and scroll come back. Without the history file (if decision D1 goes the other way): undo and scroll position of that file.
 
-**One more limit worth stating.** The review's probe needed more than 64 MiB of heap to lex a 4.5 MB file **[review, finding 19]**. The 16 MiB open limit is therefore not safe on small heaps regardless of this design. Proposal: files above 1 MB open as plain text without whole-file analysis; that belongs to the editor, not to this lifecycle, and is listed as an open point.
+**One more limit worth stating.** The review's probe needed more than 64 MiB of heap to lex a 4.5 MB file **[review, finding 19]**. The 16 MiB open limit is therefore not safe on small heaps regardless of this design. Decided as D7: the same limit everywhere, and what a device has not the memory for is given up whole.
 
 ## 5. Concurrency
 
@@ -755,7 +755,7 @@ The owner decided every question of section 8; where he wrote text it is quoted.
 | D4 | What "Keep my edits" consents to | Overwriting the revision the dialog showed, at the next explicit save, remembered across restarts; a later outside change asks again |
 | D5 | Save a copy | One core operation `copyTo(destination, paths)` that never touches the source |
 | D6 | A clean file deleted elsewhere while shown | Keep showing its text with a notice; it is not built; Save re-creates it |
-| D7 | Large files | Whole-file analysis runs at every size (it is bounded in memory and paced). **One fixed size limit of 16 MiB on every device, for opening and for editing**: an edit that would grow a text past it is refused with a message and the text stays as it was |
+| D7 | Large files | Whole-file analysis runs at every size (it is bounded in memory and paced). **One fixed size limit of 16 MiB on every device, for opening, for editing and for running** (`Document.MAX_BYTES`): an edit that would grow a text past it is refused with a message and the text stays as it was |
 | D7, on small devices | Work a device has not the memory for | A text that does not fit is "too large for this device" (`FileTexts.open`). The app asks for the large heap, and the last 16 MiB of it are the main thread's (`editor/Room`): whatever reads or makes a whole text on another thread fails before it takes them, so that drawing and the drawer never run out because of it. What was kept of the files shown before (trees, texts included) is let go before the next is read. Analysis, a build and what other files declare are each given up whole where they do not fit; the text stays editable, and the build's error or one message says what is missing. Uses tells what it finds in the texts that fit and names the files that do not; a rename then ticks nothing, and Delete, Rename and Move say so where nobody is known to use the file. |
 
 On D7 the owner asked about a limit derived from the device's memory: "would this make some files editable by some devices and block on others? E.g. someone shares a shader with someone that has a lower-end phone. Would that be expected?" It would not be expected, so the limit is the same number everywhere. A device that cannot hold a text below the limit reports that it is too large for this device instead of crashing.

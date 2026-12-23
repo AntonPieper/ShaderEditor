@@ -53,9 +53,9 @@ public class LargeTextTest {
 	}
 
 	// What was kept of the first is let go: with it, the second one is not
-	// built below 34 MiB.
+	// built below 60 MiB.
 	@Test
 	public void oneLargeFileAfterTheOtherIsBuilt() throws IOException {
-		assertEquals("OK", run(30, 4, "code", "1000", "code", "1000"));
+		assertEquals("OK", run(56, 4, "code", "2048", "code", "2048"));
 	}
 }
