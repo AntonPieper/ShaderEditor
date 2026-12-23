@@ -30,7 +30,6 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 
 // The real row at phone width.
 @RunWith(RobolectricTestRunner.class)
-// Names have the width they have on a phone.
 @Config(application = Application.class, qualifiers = "w360dp-h640dp")
 public class FileRowLayoutTest {
 	@Rule

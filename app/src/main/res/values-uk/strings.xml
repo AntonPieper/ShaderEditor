@@ -575,7 +575,7 @@
 	<string name="copy_failed">Не вдалося скопіювати в буфер обміну</string>
 	<string name="file_not_saved">%1$s was not saved: %2$s</string>
 	<string name="file_saved_again">%s was not in its folder anymore and was saved again</string>
-	<string name="file_read_again">%s was changed outside ShaderEditor and was read again</string>
+	<string name="file_read_again">%s was changed and was read again</string>
 	<string name="file_cannot_open">%1$s cannot be opened: %2$s</string>
 	<string name="showing_last_picture">Showing the last picture that worked</string>
 	<string name="file_read_only">%s is read-only. Save a copy to keep your changes.</string>
@@ -850,9 +850,9 @@
 	<string name="a11y_replaced">%1$s replaces %2$s</string>
 	<string name="a11y_lines">%1$d lines</string>
 	<string name="a11y_list_and">%1$s and %2$s</string>
-	<string name="conflict_changed">%s was changed outside ShaderEditor and has unsaved text here</string>
-	<string name="conflict_deleted">%s was deleted outside ShaderEditor and has unsaved text here</string>
-	<string name="conflict_gone">%s was deleted outside ShaderEditor</string>
+	<string name="conflict_changed">Збережений файл %s змінено; тут є незбережений текст</string>
+	<string name="conflict_deleted">%s was deleted and has unsaved text here</string>
+	<string name="conflict_gone">%s was deleted</string>
 	<string name="conflict_unreadable">ShaderEditor cannot read %s anymore</string>
 	<string name="conflict_unreadable_unsaved">ShaderEditor cannot read %s anymore; its unsaved text is kept here</string>
 	<string name="conflict_reload">Reload from file</string>
@@ -863,9 +863,9 @@
 	<string name="conflict_discard">Discard</string>
 	<string name="conflict_discard_title">Discard the unsaved text of %s?</string>
 	<string name="conflict_discard_message">ShaderEditor could not read it, and it cannot be brought back once it is discarded. The file itself stays as it is.</string>
-	<string name="nav_delete_changed">Changed outside ShaderEditor and deleted as it is now, with what was written there: %s</string>
-	<string name="conflict_others">Changed outside ShaderEditor, with unsaved text: %s</string>
-	<string name="nav_changed_outside">changed outside</string>
+	<string name="nav_delete_changed">Changed and deleted as it is now, with what was written there: %s</string>
+	<string name="conflict_others">Збережений файл змінено, а тут є незбережений текст: %s</string>
+	<string name="nav_changed_outside">changed</string>
 	<string name="find">Знайти</string>
 	<string name="find_hint">Знайти</string>
 	<string name="find_close">Закрити пошук</string>
