@@ -349,7 +349,7 @@ public class BuildRecordTest {
 		for (boolean adjusting : new boolean[]{false, true}) {
 			ControlValues.Build build = ControlValues.build(project,
 					plan.controls(), values, adjusting
-							? values.keySet() : Set.of(), List.of());
+							? ControlValues.uniforms(plan) : Map.of());
 			project.prepare(build.replacements(), prepared -> {
 				String kind = adjusting ? "adjusted" : "chosen";
 				record(name, kind, diagnostics(prepared.diagnostics()));

@@ -364,7 +364,7 @@ public class GlslCompletionTest {
 			boolean inDirective) {
 		return GlslCompletion.words(prefix, inDirective,
 				GlslCompletion.Scopes.NONE, 0, Integer.MAX_VALUE,
-				Collections.emptyList());
+				Collections.emptyList(), ShaderStage.BOTH);
 	}
 
 	/**
@@ -385,7 +385,8 @@ public class GlslCompletionTest {
 				tokens.inDirective(index),
 				GlslSyntax.scopes(GlslSyntax.INSTANCE.names(text,
 						Syntax.Names.NONE)),
-				tokens.start(index), Integer.MAX_VALUE, uniforms);
+				tokens.start(index), Integer.MAX_VALUE, uniforms,
+				ShaderStage.BOTH);
 	}
 
 	/**

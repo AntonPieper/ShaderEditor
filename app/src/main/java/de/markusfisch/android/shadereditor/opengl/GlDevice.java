@@ -17,7 +17,10 @@ import java.util.List;
 import javax.microedition.khronos.opengles.GL11ExtensionPack;
 
 import de.markusfisch.android.shadereditor.graphics.BitmapEditor;
+import de.markusfisch.android.shadereditor.project.HostDirective.Blend;
+import de.markusfisch.android.shadereditor.project.HostDirective.Draw;
 import de.markusfisch.android.shadereditor.project.HostDirective.Format;
+import de.markusfisch.android.shadereditor.project.HostDirective.Mode;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.RenderPlan.Sampling;
 import de.markusfisch.android.shadereditor.project.SourceMap;
@@ -41,6 +44,9 @@ class GlDevice {
 	private int maxTextureSize;
 	private int maxCubemapSize;
 	private int maxOutputs = 1;
+	// Of both stages together; a unit below it can be bound.
+	private int maxCombinedTextureUnits;
+	private float maxPointSize = 1f;
 	// Names by EmptyTexture, 0 where the context has none.
 	private final int[] empties = new int[EmptyTexture.values().length];
 	@Nullable
@@ -61,6 +67,12 @@ class GlDevice {
 		maxTextureSize = units[0];
 		GLES20.glGetIntegerv(GLES20.GL_MAX_CUBE_MAP_TEXTURE_SIZE, units, 0);
 		maxCubemapSize = units[0];
+		GLES20.glGetIntegerv(GLES20.GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS,
+				units, 0);
+		maxCombinedTextureUnits = units[0];
+		float[] pointSizes = new float[2];
+		GLES20.glGetFloatv(GLES20.GL_ALIASED_POINT_SIZE_RANGE, pointSizes, 0);
+		maxPointSize = Math.max(1f, pointSizes[1]);
 		if (glesVersion >= 3) {
 			int[] outputs = new int[2];
 			GLES20.glGetIntegerv(GLES30.GL_MAX_DRAW_BUFFERS, outputs, 0);
@@ -82,7 +94,7 @@ class GlDevice {
 			var kind = EmptyTexture.of(sampler.type());
 			int name = kind != null ? empties[kind.ordinal()] : 0;
 			for (int i = 0; name != 0 && i < sampler.size() &&
-					sampler.unit() + i < maxTextureUnits; ++i) {
+					sampler.unit() + i < maxCombinedTextureUnits; ++i) {
 				GLES20.glActiveTexture(GLES20.GL_TEXTURE0 + sampler.unit() + i);
 				GLES20.glBindTexture(kind.target, name);
 			}
@@ -91,6 +103,11 @@ class GlDevice {
 
 	int getMaxTextureSize() {
 		return maxTextureSize;
+	}
+
+	// The widest point in pixels, at least 1.
+	float getMaxPointSize() {
+		return maxPointSize;
 	}
 
 	int getMaxCubemapSize() {
@@ -153,7 +170,8 @@ class GlDevice {
 	}
 
 	void bindTexture(int unit, @Nullable GlTexture texture) {
-		if (texture == null || !texture.isValid() || unit < 0 || unit >= maxTextureUnits) {
+		if (texture == null || !texture.isValid() || unit < 0 ||
+				unit >= maxCombinedTextureUnits) {
 			return;
 		}
 		GLES20.glActiveTexture(GLES20.GL_TEXTURE0 + unit);
@@ -400,6 +418,36 @@ class GlDevice {
 		GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
 	}
 
+	// Draws what a vertex shader says with the program in use: its
+	// vertices numbered from 0 and with no attributes, all of them copies
+	// times in one call, blended into what is there.
+	void drawVertices(@NonNull Draw draw) {
+		GLES20.glDisableVertexAttribArray(FullScreenQuad.POSITION_LOCATION);
+		GLES20.glEnable(GLES20.GL_BLEND);
+		if (draw.blend() == Blend.ADD) {
+			GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE);
+		} else {
+			GLES20.glBlendFuncSeparate(GLES20.GL_SRC_ALPHA,
+					GLES20.GL_ONE_MINUS_SRC_ALPHA, GLES20.GL_ONE,
+					GLES20.GL_ONE_MINUS_SRC_ALPHA);
+		}
+		GLES30.glDrawArraysInstanced(glMode(draw.mode()), 0,
+				draw.vertices(), draw.copies());
+		GLES20.glDisable(GLES20.GL_BLEND);
+	}
+
+	private static int glMode(@NonNull Mode mode) {
+		return switch (mode) {
+			case POINTS -> GLES20.GL_POINTS;
+			case LINES -> GLES20.GL_LINES;
+			case LINE_STRIP -> GLES20.GL_LINE_STRIP;
+			case LINE_LOOP -> GLES20.GL_LINE_LOOP;
+			case TRIANGLES -> GLES20.GL_TRIANGLES;
+			case TRIANGLE_STRIP -> GLES20.GL_TRIANGLE_STRIP;
+			case TRIANGLE_FAN -> GLES20.GL_TRIANGLE_FAN;
+		};
+	}
+
 	// GLES3. 0 when none could be made.
 	int createSampler(@NonNull Sampling sampling) {
 		int[] sampler = new int[1];
@@ -521,16 +569,27 @@ class GlDevice {
 	}
 
 	@NonNull
+	final GlProgramBuildResult createProgram(
+			@NonNull String vertexSource,
+			@NonNull String fragmentSource,
+			@Nullable SourceMap fragmentSourceMap) {
+		return createProgram(vertexSource, null, fragmentSource,
+				fragmentSourceMap);
+	}
+
+	// A vertexSourceMap maps the messages of the pass's own vertex shader.
+	@NonNull
 	GlProgramBuildResult createProgram(
 			@NonNull String vertexSource,
+			@Nullable SourceMap vertexSourceMap,
 			@NonNull String fragmentSource,
 			@Nullable SourceMap fragmentSourceMap) {
 		ShaderCompileResult vertexCompile = compileShader(
 				GLES20.GL_VERTEX_SHADER,
 				vertexSource,
-				null);
+				vertexSourceMap);
 		if (vertexCompile.shader == null) {
-			return GlProgramBuildResult.failure(vertexCompile.infoLog);
+			return GlProgramBuildResult.vertexFailure(vertexCompile.infoLog);
 		}
 
 		ShaderCompileResult fragmentCompile = compileShader(
@@ -564,15 +623,19 @@ class GlDevice {
 		int[] linkStatus = new int[1];
 		GLES20.glGetProgramiv(programId, GLES20.GL_LINK_STATUS, linkStatus, 0);
 		if (linkStatus[0] != GLES20.GL_TRUE) {
+			// The numbers of a link log of two files name neither.
 			List<ProjectDiagnostic> infoLog = DriverLog.parse(
 					GLES20.glGetProgramInfoLog(programId),
-					fragmentSourceMap);
+					vertexSourceMap != null ? null : fragmentSourceMap);
 			GLES20.glDeleteProgram(programId);
-			return GlProgramBuildResult.failure(infoLog);
+			return GlProgramBuildResult.linkFailure(infoLog);
 		}
 
 		var program = new GlProgram(programId, queryActiveUniforms(programId));
-		ProjectDiagnostic unitError = program.checkTextureUnits(maxTextureUnits);
+		// With a pass's own vertex shader the driver refuses too many
+		// units of a stage as it links.
+		ProjectDiagnostic unitError = vertexSourceMap != null ? null
+				: program.checkTextureUnits(maxTextureUnits);
 		if (unitError != null) {
 			GLES20.glDeleteProgram(programId);
 			return GlProgramBuildResult.failure(List.of(unitError));
