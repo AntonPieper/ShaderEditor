@@ -14,9 +14,9 @@ import androidx.preference.PreferenceManager;
 
 import com.google.android.material.button.MaterialButton;
 
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
@@ -26,6 +26,7 @@ import org.robolectric.annotation.GraphicsMode;
 import java.lang.reflect.Proxy;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.preference.Preferences;
 import de.markusfisch.android.shadereditor.project.IncludedNamesTest;
@@ -36,12 +37,15 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(application = Application.class, qualifiers = "w360dp-h640dp")
 public class ReferenceRowTest {
+	@Rule
+	public final Screens screens = new Screens();
+
 	private FrameLayout root;
 	private ExtraKeysManager keys;
 
 	private void lay(float font, String back) {
 		RuntimeEnvironment.setFontScale(font);
-		var controller = Robolectric.buildActivity(AppCompatActivity.class);
+		var controller = screens.build(AppCompatActivity.class);
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
 		AppCompatActivity activity = controller.setup().get();
 		PreferenceManager.getDefaultSharedPreferences(activity).edit()
