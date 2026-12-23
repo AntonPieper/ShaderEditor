@@ -520,7 +520,10 @@ final class PassGraph {
 		ProjectFiles.Read read = files.read(source);
 		String problem = CapturedFiles.problem(source, read);
 		if (problem != null) {
-			error(from, line, problem);
+			String name = source.getFileName();
+			error(from, line, read == null && HostDirective.WORDS.contains(name)
+					? problem + String.format(CapturedFiles.WITHOUT_QUOTES, name)
+					: problem);
 			return null;
 		}
 		FileKind kind = FileKind.of(((ProjectFiles.Content) read).bytes());

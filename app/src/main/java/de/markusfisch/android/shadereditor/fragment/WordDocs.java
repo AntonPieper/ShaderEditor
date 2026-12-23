@@ -256,11 +256,13 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 			showUniform(uniform, !declared(word).isEmpty());
 		} else if (!declared(word).isEmpty()) {
 			showDeclared(declared(word));
-		} else if (HostDirective.MICROPHONE.equals(word)) {
+		} else if (HostDirective.MICROPHONE.equals(word) &&
+				host.field(word) == null) {
 			showSource(word, R.string.docs_microphone_kind,
 					R.string.docs_microphone, "#pragma se input " +
 							"microphone\nuniform highp sampler2D samples;");
-		} else if (HostDirective.SOUND.equals(word)) {
+		} else if (HostDirective.SOUND.equals(word) &&
+				host.field(word) == null) {
 			showSource(word, R.string.docs_sound_kind, R.string.docs_sound,
 					"#pragma se sound \"Song.frag\"\n" +
 							"#pragma se input sound\n" +

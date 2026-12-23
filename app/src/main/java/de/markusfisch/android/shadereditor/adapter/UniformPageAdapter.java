@@ -15,6 +15,7 @@ import de.markusfisch.android.shadereditor.fragment.UniformPresetPageFragment;
 import de.markusfisch.android.shadereditor.fragment.UniformSampler2dPageFragment;
 import de.markusfisch.android.shadereditor.fragment.UniformSamplerCubePageFragment;
 import de.markusfisch.android.shadereditor.fragment.UniformShaderPageFragment;
+import de.markusfisch.android.shadereditor.project.HostDirective;
 
 public class UniformPageAdapter extends FragmentStateAdapter implements TabConfigurationStrategy {
 	private final boolean shaders;
@@ -55,13 +56,15 @@ public class UniformPageAdapter extends FragmentStateAdapter implements TabConfi
 			case 1 -> new UniformSampler2dPageFragment();
 			case 2 -> new UniformSamplerCubePageFragment();
 			case 3 -> new UniformShaderPageFragment();
-			case 4 -> new UniformMicrophonePageFragment();
+			case 4 -> UniformMicrophonePageFragment.of(
+					HostDirective.MICROPHONE);
+			case 5 -> UniformMicrophonePageFragment.of(HostDirective.SOUND);
 		};
 	}
 
 	@Override
 	public int getItemCount() {
-		return attaching ? cubes ? 3 : 2 : shaders ? 5 : 3;
+		return attaching ? cubes ? 3 : 2 : shaders ? 6 : 3;
 	}
 
 	@Override
@@ -72,6 +75,7 @@ public class UniformPageAdapter extends FragmentStateAdapter implements TabConfi
 			case 2 -> R.string.sampler_cube;
 			case 3 -> R.string.shaders;
 			case 4 -> R.string.passes_microphone;
+			case 5 -> R.string.passes_sound;
 		});
 	}
 }

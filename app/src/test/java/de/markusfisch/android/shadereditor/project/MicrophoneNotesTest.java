@@ -34,9 +34,14 @@ public class MicrophoneNotesTest {
 	}
 
 	private AppTextures.Brought bring(String edited) throws IOException {
+		return bring(edited, "MicrophoneNotes.frag");
+	}
+
+	private AppTextures.Brought bring(String edited, String pass)
+			throws IOException {
 		return MicrophoneNotes.bring(new DirectoryProjectFiles(
 						temp.getRoot()), ProjectPath.parse(edited).value(),
-				asset("MicrophoneNotes.frag"), asset("spectrum.glsl"));
+				pass, asset(pass), asset("spectrum.glsl"));
 	}
 
 	private void put(String path, String text) throws IOException {
@@ -131,9 +136,32 @@ public class MicrophoneNotesTest {
 		assertEquals("uniform sampler2D microphoneNotes;",
 				InsertTexture.named(LINES, "").statement().split("\n")[1]);
 		assertEquals("uniform highp sampler2D samples2;",
-				InsertTexture.named(MicrophoneNotes.SAMPLES,
+				InsertTexture.named(MicrophoneNotes.samples("microphone"),
 						"uniform float samples;").statement().split("\n")[1]);
-		assertEquals(MicrophoneNotes.SAMPLES, InsertTexture.named(
-				MicrophoneNotes.SAMPLES, "").statement());
+		assertEquals(MicrophoneNotes.samples("microphone"), InsertTexture.named(
+				MicrophoneNotes.samples("microphone"), "").statement());
+	}
+
+	@Test
+	public void theNotesOfTheSoundShareTheLibrary() throws IOException {
+		bring("main.frag");
+		var brought = bring("main.frag", "SoundNotes.frag");
+		assertEquals(MicrophoneNotes.notes("sound"), brought.text());
+		assertEquals("SoundNotes.frag",
+				MicrophoneNotes.asked(MicrophoneNotes.notes("sound")));
+		assertNull(MicrophoneNotes.asked(MicrophoneNotes.samples("sound")));
+		assertEquals(1, new File(temp.getRoot(), "lib").list().length);
+		// The two passes differ in the source only.
+		assertEquals(asset("MicrophoneNotes.frag").replace("microphone",
+				"sound"), asset("SoundNotes.frag"));
+		put("Song.frag", "void main() {}\n");
+		put("main.frag", "#pragma se sound \"Song.frag\"\n" +
+				brought.text() + "\nvoid main() {}\n");
+		var preparation = Preparation.prepare(
+				new DirectoryProjectFiles(temp.getRoot()),
+				ProjectPath.parse("main.frag").value(),
+				ProjectLimits.DEFAULT, BuiltinNames.ALL);
+		assertEquals(List.of(), preparation.diagnostics());
+		assertNotNull(preparation.plan());
 	}
 }

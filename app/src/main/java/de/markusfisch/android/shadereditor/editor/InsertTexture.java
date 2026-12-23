@@ -187,7 +187,7 @@ public final class InsertTexture {
 	 * only Notes writes files whatever the folder holds.
 	 */
 	public static Bringing bringing(String statement, boolean readOnly) {
-		if (MicrophoneNotes.asks(statement)) {
+		if (MicrophoneNotes.asked(statement) != null) {
 			return readOnly ? Bringing.READ_ONLY : Bringing.BRING;
 		}
 		Read read = firstRead(statement, ProjectPath.parse("a").value());

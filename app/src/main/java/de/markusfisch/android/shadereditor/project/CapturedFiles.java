@@ -23,7 +23,7 @@ final class CapturedFiles implements ProjectFiles {
 
 	// What the message for a file that is not there starts with.
 	static final String NOT_FOUND = "File not found: ";
-	// What follows it where the file's name is a word, as microphone.
+	// What follows it where an input's file has a word as its name.
 	static final String WITHOUT_QUOTES = " (the %s is read without quotes)";
 
 	CapturedFiles(ProjectFiles files, ProjectLimits limits) {
@@ -36,10 +36,7 @@ final class CapturedFiles implements ProjectFiles {
 		if (read instanceof Content) {
 			return null;
 		} else if (read == null) {
-			String name = path.getFileName();
-			return NOT_FOUND + path + (HostDirective.WORDS.contains(name)
-					? String.format(WITHOUT_QUOTES, name)
-					: "");
+			return NOT_FOUND + path;
 		}
 		return "Could not read " + path + (read instanceof Failed failed
 				? ": " + failed.reason()

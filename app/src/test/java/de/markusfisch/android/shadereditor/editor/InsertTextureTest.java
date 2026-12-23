@@ -23,7 +23,7 @@ public class InsertTextureTest {
 				"#pragma se input microphone filter=linear\n" +
 				"uniform highp sampler2D samples;\n";
 		assertEquals(2, InsertTexture.readAlready(NOTES, text, edited));
-		assertEquals(5, InsertTexture.readAlready(MicrophoneNotes.SAMPLES,
+		assertEquals(5, InsertTexture.readAlready(MicrophoneNotes.samples("microphone"),
 				text, edited));
 		// The same file by another way to it, and not another file.
 		assertEquals(2, InsertTexture.readAlready("#pragma se input " +
@@ -33,7 +33,7 @@ public class InsertTextureTest {
 				"\"MicrophoneNotes 2.frag\"\nuniform sampler2D a;", text,
 				edited));
 		// A comment reads nothing.
-		assertEquals(0, InsertTexture.readAlready(MicrophoneNotes.SAMPLES,
+		assertEquals(0, InsertTexture.readAlready(MicrophoneNotes.samples("microphone"),
 				"// #pragma se input microphone\n", edited));
 		assertEquals(0, InsertTexture.readAlready("uniform float time;",
 				text, edited));
@@ -47,7 +47,11 @@ public class InsertTextureTest {
 				InsertTexture.bringing(NOTES, false));
 		// Samples writes no file, so it goes in as any edit does.
 		assertEquals(InsertTexture.Bringing.PLACE,
-				InsertTexture.bringing(MicrophoneNotes.SAMPLES, true));
+				InsertTexture.bringing(MicrophoneNotes.samples("microphone"), true));
+		assertEquals(InsertTexture.Bringing.PLACE,
+				InsertTexture.bringing(MicrophoneNotes.samples("sound"), true));
+		assertEquals(InsertTexture.Bringing.READ_ONLY,
+				InsertTexture.bringing(MicrophoneNotes.notes("sound"), true));
 		assertEquals(InsertTexture.Bringing.BRING, InsertTexture.bringing(
 				"#pragma se input \"noise.png\"\nuniform sampler2D a;",
 				true));

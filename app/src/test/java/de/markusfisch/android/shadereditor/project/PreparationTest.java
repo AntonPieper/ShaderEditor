@@ -177,6 +177,17 @@ public class PreparationTest {
 				"(the microphone is read without quotes)"), messages(quoted));
 	}
 
+	// An #include or a sound cannot be written without them.
+	@Test
+	public void onlyAnInputIsToldToLeaveTheQuotes() {
+		for (String line : List.of("#include <sound>", "#include \"sound\"",
+				"#pragma se sound \"sound\"")) {
+			String message = messages(prepare(new MemoryProjectFiles()
+					.put("main.frag", lines(line, MAIN)))).get(0);
+			assertFalse(message, message.contains("without quotes"));
+		}
+	}
+
 	@Test
 	public void cameraWrapIsAnErrorWithoutPlan() {
 		Preparation preparation = prepare(new MemoryProjectFiles()
