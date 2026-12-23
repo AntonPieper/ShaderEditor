@@ -19,7 +19,7 @@ case examples/First_steps/Texture/main.frag#0 a1dbbc83b31657b2 d940c756fa200bf8 
 rename agrees
 case examples/First_steps/Touch/main.frag#0 9fdc23c6ec431b96 17d50b5be75a8429 agrees
 rename agrees
-case examples/Patterns/Blobs/main.frag#0 e43b057e0cd06e9b 62899b1a46a32546 agrees
+case examples/Patterns/Blobs/main.frag#0 28cd5f50844b0ed2 48a58b2d4ae73f59 agrees
 rename agrees
 case examples/Patterns/Julia/main.frag#0 ab1e165a9624aa0b 9e8db2c0484314c8 agrees
 rename agrees
@@ -81,7 +81,7 @@ case examples/Wallpapers/Ink/main.frag#1 6b1eb7dfc1e34e79 16416651e8f1024d agree
 rename agrees
 case examples/Wallpapers/Ink/main.frag#2 8ee41b28cfa70902 58e7f46ec64fb629 agrees
 rename agrees
-case examples/Wallpapers/Night_city/main.frag#0 3b4f01018b4ee5ff 85d7a179893bf8bb agrees
+case examples/Wallpapers/Night_city/main.frag#0 570ae2b39816ca4a 751f41a635e99689 agrees
 rename agrees
 case examples/Wallpapers/Rain/main.frag#0 c51a6326131c54fe 74e2629991963b99 agrees
 rename agrees

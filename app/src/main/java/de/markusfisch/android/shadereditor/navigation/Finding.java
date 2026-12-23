@@ -27,7 +27,8 @@ public final class Finding {
 	 * What the results say, in the user's language; shownOf is like
 	 * "%1$d of %2$d", in like "in %s".
 	 */
-	public record Words(String mine, String explore, String more,
+	public record Words(String mine, String examples, String community,
+			String more,
 			String shownOf, String in) {
 	}
 
@@ -222,16 +223,23 @@ public final class Finding {
 		pictures = new HashMap<>();
 		List<Listing.Section> sections = new ArrayList<>();
 		int left = shown;
-		for (int i = 0; i < 2; ++i) {
+		List<Match> shipped = new ArrayList<>();
+		List<Match> community = new ArrayList<>();
+		for (Match match : explore) {
+			(match.found.other != null ? community : shipped).add(match);
+		}
+		List<List<Match>> places = List.of(mine, shipped, community);
+		List<String> headings = List.of(words.mine(), words.examples(),
+				words.community());
+		for (int i = 0; i < places.size(); ++i) {
 			List<Row> rows = new ArrayList<>();
-			for (Match match : (i == 0 ? mine : explore).subList(0,
-					Math.min(left, (i == 0 ? mine : explore).size()))) {
+			for (Match match : places.get(i).subList(0,
+					Math.min(left, places.get(i).size()))) {
 				rows.add(row(match.found, before));
 			}
 			left -= rows.size();
 			if (!rows.isEmpty()) {
-				sections.add(new Listing.Section(
-						i == 0 ? words.mine() : words.explore(), rows));
+				sections.add(new Listing.Section(headings.get(i), rows));
 			}
 		}
 		int count = mine.size() + explore.size();

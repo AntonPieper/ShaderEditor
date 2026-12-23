@@ -11,7 +11,7 @@ precision mediump float;
 #pragma se input "constant.frag" frame=previous
 uniform sampler2D before;
 
-#include "../../lib/pack.glsl"
+#include <pack/pack.glsl>
 #include "path.glsl"
 
 const float GLIDE = 0.35; // seconds

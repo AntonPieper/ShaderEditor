@@ -19,11 +19,14 @@ import java.util.concurrent.Executor;
  * Every shader of the site, in one list.
  *
  * What is stored stands at once. The site is asked when somebody goes in
- * and the list was never stored or is older than {@link #DAY_MS}; once
- * it is stored, also by itself, but no more than once a day, whether it
- * answers or not. What comes in is listed apart from what stands until
+ * and the list was never stored or is older than {@link #DAY_MS}, never
+ * by looking at the first level. What comes in is listed apart from what stands until
  * somebody looks anew, the first list too, and an answer that is no list
  * of the site costs nothing that stands.
+ *
+ * Whether there is a connection is not learned from the site: it is read
+ * from {@link Connection} when somebody looks, and holds until they look
+ * again.
  *
  * Call it on the main thread, where it answers too. Lists are read and
  * sorted on the executor.
@@ -44,6 +47,11 @@ public final class Catalog {
 		Opened open();
 	}
 
+	/** Whether there is a connection now, which is the system's to say. */
+	public interface Connection {
+		boolean isThere();
+	}
+
 	private interface Loaded {
 		void loaded(All all, Site.Failure failure);
 	}
@@ -62,6 +70,7 @@ public final class Catalog {
 	private final Opening opening;
 	private final Executor threads;
 	private final Executor main;
+	private final Connection connection;
 	// The checksums of the shaders found or brought to the phone.
 	private final Set<String> kept = new HashSet<>();
 	private Runnable changed;
@@ -74,16 +83,23 @@ public final class Catalog {
 	private Set<String> seen;
 	private Set<String> before;
 	private List<Index.Shader> news = List.of();
-	private long askedAt;
 	private boolean entered;
 	private boolean reading;
 	private boolean asking;
 	private Site.Failure failure;
+	// Counts the looks and the answers that came: what was asked before
+	// the last of them and fails after it greys nothing.
+	private int since;
+	private boolean overtaken;
+	// Whether there was no connection when somebody looked last.
+	private boolean offline;
 	// What waits for what is stored to be read.
 	private final List<Runnable> waiting = new ArrayList<>();
 
-	public Catalog(Opening opening, Executor threads, Executor main) {
+	public Catalog(Opening opening, Connection connection, Executor threads,
+			Executor main) {
 		this.opening = opening;
+		this.connection = connection;
 		this.threads = threads;
 		this.main = main;
 	}
@@ -97,30 +113,29 @@ public final class Catalog {
 	 * Somebody looks anew: all that is known stands, in order.
 	 *
 	 * @param entered whether they went in, so that the site may be asked
-	 *                for what was never stored, and whether it can be
-	 *                reached again; else that is not known until something
-	 *                is asked for
+	 *                for what is old or was never stored
 	 */
 	public void look(boolean entered) {
 		stands = all;
+		offline = !connection.isThere();
+		failure = null;
+		++since;
 		if (!entered) {
-			failure = null;
 			before = seen;
 		}
 		findNews();
 		this.entered |= entered;
 		if (opened != null) {
+			recount();
 			ask();
 		} else if (!reading) {
 			reading = true;
 			threads.execute(() -> {
 				Opened with = opening.open();
-				Shelf.Stored asked = with.shelf().read(Shelf.ASKED);
 				Shelf.Stored shown = with.shelf().read(Shelf.SEEN);
 				load(with, with.site().stored(), (found, why) -> {
 					reading = false;
 					opened = with;
-					askedAt = asked != null ? asked.at() : 0;
 					know(found);
 					stands = found;
 					seen = before = shown != null
@@ -139,6 +154,38 @@ public final class Catalog {
 				});
 			});
 		}
+	}
+
+	// Shaders come to the phone and are let go without the list being read.
+	private void recount() {
+		All list = all;
+		if (list == null) {
+			return;
+		}
+		Set<String> had = new HashSet<>(kept);
+		threads.execute(() -> {
+			Set<String> there = kept(opened.shelf(), list.byId().values());
+			Set<String> gone = new HashSet<>(had);
+			gone.removeAll(there);
+			if (!gone.isEmpty() || !had.containsAll(there)) {
+				main.execute(() -> {
+					kept.removeAll(gone);
+					kept.addAll(there);
+					changed();
+				});
+			}
+		});
+	}
+
+	private static Set<String> kept(Shelf shelf,
+			Iterable<Index.Shader> shaders) {
+		Set<String> kept = new HashSet<>();
+		for (Index.Shader shader : shaders) {
+			if (shelf.hasShader(shader.zip().sha256())) {
+				kept.add(shader.zip().sha256());
+			}
+		}
+		return kept;
 	}
 
 	/** What stands of subject, or of all for null. */
@@ -161,6 +208,33 @@ public final class Catalog {
 	 */
 	public List<Index.Shader> news() {
 		return news;
+	}
+
+	public interface Wanted {
+		boolean is(Index.Shader shader);
+	}
+
+	/**
+	 * The newest of what stands and of what came in since, at most this
+	 * many that wanted takes: for a few, not all of them are looked at.
+	 */
+	public List<Index.Shader> newest(int most, Wanted wanted) {
+		List<Index.Shader> newest = new ArrayList<>();
+		for (All list : new All[]{stands, all == stands ? null : all}) {
+			if (list == null) {
+				continue;
+			}
+			for (Index.Shader shader : list.ordered().get(Order.NEWEST)) {
+				if (newest.size() == most) {
+					return newest;
+				} else if ((list == stands || stands == null ||
+						!stands.byId().containsKey(shader.id())) &&
+						wanted.is(shader) && !isHidden(shader)) {
+					newest.add(shader);
+				}
+			}
+		}
+		return newest;
 	}
 
 	/** What stands is shown now: the next time it is not new. */
@@ -223,9 +297,18 @@ public final class Catalog {
 		return failure;
 	}
 
-	/** Whether the site could not be reached when it was asked last. */
+	/**
+	 * Whether there was no connection when somebody looked last: then only
+	 * what is on the phone is listed.
+	 */
 	public boolean isOffline() {
-		return failure != null && failure.why() == Site.Failure.Why.OFFLINE;
+		return offline;
+	}
+
+	/** Whether the site gave no answer when it was last asked for one. */
+	public boolean isUnreached() {
+		return !overtaken && failure != null &&
+				failure.why() == Site.Failure.Why.OFFLINE;
 	}
 
 	/** Whether anybody liked any of what stands: else likes order nothing. */
@@ -236,6 +319,14 @@ public final class Catalog {
 
 	/** Takes why the site did not give something else, or null: it did. */
 	public void setFailure(Site.Failure failure) {
+		setFailure(failure, false);
+	}
+
+	private void setFailure(Site.Failure failure, boolean late) {
+		if (failure == null) {
+			++since;
+		}
+		overtaken = late;
 		this.failure = failure;
 		changed();
 	}
@@ -268,42 +359,40 @@ public final class Catalog {
 		}
 	}
 
+	// Only when somebody went in.
 	private void ask() {
 		boolean wanted = entered;
 		entered = false;
-		boolean old = isOld(all != null ? all.at() : 0);
-		if (asking || (wanted
-				? !old && !isOffline()
-				: !old || all == null || !isOld(askedAt))) {
+		if (asking || !wanted || !isOld(all != null ? all.at() : 0)) {
 			return;
 		}
-		send();
+		send(opened.site());
 	}
 
 	/**
 	 * Asks the site for the list now, whatever the age of what stands:
 	 * a link names a shader the list of this morning may not have yet.
-	 * (A file the site gave in the last {@link Shelf#FRESH_MS} is
-	 * current for it, as for any asking.) Nothing happens while it is
-	 * being asked, or before it was read.
+	 * No stored file answers for the site, however new: else a shader
+	 * would be said to be gone where nothing was asked. Nothing happens
+	 * while it is being asked, or before it was read.
 	 */
 	public void askNow() {
 		if (opened != null && !asking) {
-			send();
+			send(opened.site().asking());
 		}
 	}
 
-	private void send() {
+	private void send(Site site) {
 		asking = true;
-		askedAt = opened.shelf().now();
-		load(opened, opened.site(), (now, why) -> {
+		int asked = since;
+		load(opened, site, (now, why) -> {
 			asking = false;
 			know(why == null ? now : null);
 			if (seen == null) {
 				// The first visit, which finds nothing new in all of it.
 				see(all);
 			}
-			setFailure(why);
+			setFailure(why, asked != since);
 		});
 	}
 
@@ -313,12 +402,7 @@ public final class Catalog {
 			Site.Failure down = front != null
 					? front.got().offline()
 					: problem;
-			if (site == with.site()) {
-				try {
-					with.shelf().write(Shelf.ASKED, new byte[0], null);
-				} catch (IOException e) {
-					// Then the next process asks once more.
-				}
+			if (site == with.site() || site.asking) {
 				if (down != null) {
 					// The list would wait as long for the same.
 					main.execute(() -> done.loaded(null, down));
@@ -344,6 +428,18 @@ public final class Catalog {
 				main.execute(() -> done.loaded(found, failure));
 			});
 		});
+	}
+
+	/** Whether something of the list is hidden. */
+	public boolean hidesAny() {
+		if (all != null) {
+			for (Index.Shader shader : all.byId().values()) {
+				if (isHidden(shader)) {
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	/** See {@link #isHidden(String)}. */
@@ -483,7 +579,6 @@ public final class Catalog {
 		}
 		Map<String, Index.Shader> byId = new HashMap<>();
 		Map<String, Index.Shader> byWas = new HashMap<>();
-		Set<String> kept = new HashSet<>();
 		List<Index.Shader> newest = new ArrayList<>();
 		for (Index.Shader shader : Index.all(new String(got.bytes(),
 				StandardCharsets.UTF_8), site.root())) {
@@ -493,9 +588,6 @@ public final class Catalog {
 					if (!byWas.containsKey(was)) {
 						byWas.put(was, shader);
 					}
-				}
-				if (shelf.hasShader(shader.zip().sha256())) {
-					kept.add(shader.zip().sha256());
 				}
 			}
 		}
@@ -510,7 +602,7 @@ public final class Catalog {
 		ordered.put(Order.LIKES, likes);
 		ordered.put(Order.NEWEST, newest);
 		ordered.put(Order.NAME, name);
-		return new All(site, got.at(), ordered, byId, byWas, kept,
-				report);
+		return new All(site, got.at(), ordered, byId, byWas,
+				kept(shelf, newest), report);
 	}
 }

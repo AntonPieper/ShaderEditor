@@ -30,6 +30,8 @@ final class Lexer {
 	private boolean directive;
 	private int directiveTokens;
 	private boolean paths;
+	// And whether a "<" does, as behind #include.
+	private boolean angles;
 	// Whether the token being read is written across a line continuation.
 	private boolean joined;
 	// Where the number ends that the preprocessor sees at this place.
@@ -66,7 +68,8 @@ final class Lexer {
 		directive = progress != 0;
 		directiveTokens = Math.min(progress, 3);
 		pragma = progress == 2;
-		paths = progress == 4;
+		paths = progress >= 4;
+		angles = progress == 5;
 		half = (state & RawLine.HALF) != 0;
 		int from = half ? past(0, (state & RawLine.BLOCK_COMMENT) == 0) : 0;
 		if ((state & RawLine.BLOCK_COMMENT) != 0) {
@@ -97,7 +100,8 @@ final class Lexer {
 				out.end[last] - out.start[last] == 1 &&
 				text.charAt(out.start[last]) == '/' &&
 				past(out.end[last], true) == length;
-		int progress = !directive ? 0 : paths ? 4 : directiveTokens == 1 ? 1
+		int progress = !directive ? 0 : angles ? 5 : paths ? 4
+				: directiveTokens == 1 ? 1
 				: pragma ? 2 : 3;
 		return open | (lineStart ? 0 : RawLine.GOES_ON) |
 				progress << RawLine.DIRECTIVE_SHIFT | (goesOn ? RawLine.HALF : 0);
@@ -128,6 +132,7 @@ final class Lexer {
 			directive = true;
 			directiveTokens = 0;
 			paths = false;
+			angles = false;
 			flags |= RawTokens.DIRECTIVE;
 		} else if (c == '#' && directive && directiveTokens == 1) {
 			// "##" first on a line: no directive has the name "#".
@@ -145,9 +150,9 @@ final class Lexer {
 				end = ~end;
 			}
 			numberEnd = Math.max(numberEnd, preprocessingNumberEnd(end));
-		} else if (c == '"' && paths) {
+		} else if (c == '"' && paths || c == '<' && angles) {
 			kind = RawTokens.STRING;
-			end = stringEnd(end);
+			end = stringEnd(end, c == '<' ? '>' : '"');
 		} else if (GROWING.indexOf(c) >= 0) {
 			end = operator(end, c);
 		} else if (PUNCTUATORS.indexOf(c) < 0) {
@@ -160,8 +165,11 @@ final class Lexer {
 		flags |= line && directive
 				? Math.min(directiveTokens + 1, 3) << RawTokens.PLACE : 0;
 		out.add(kind, start - base, end - base, symbol, flags);
+		// Only the token right behind "# include" is its operand.
+		angles = false;
 		if (directive && ++directiveTokens <= 3) {
 			// "# include", or "# pragma se".
+			angles = directiveTokens == 2 && symbol == Words.INCLUDE;
 			paths |= directiveTokens == 2 ? symbol == Words.INCLUDE
 					: directiveTokens == 3 && symbol == Words.SE && pragma;
 			pragma = directiveTokens == 2 && symbol == Words.PRAGMA;
@@ -248,6 +256,7 @@ final class Lexer {
 				lineStart = true;
 				directive = false;
 				paths = false;
+				angles = false;
 				++i;
 			} else if (c == ' ' || c == '\t' || !compilerReads(c)) {
 				++i;
@@ -284,10 +293,10 @@ final class Lexer {
 		return length;
 	}
 
-	private int stringEnd(int i) {
+	private int stringEnd(int i, char close) {
 		for (; i < length; ++i) {
 			char c = at(i);
-			if (c == '"') {
+			if (c == close) {
 				return i + 1;
 			} else if (c == '\n' || c == '\r' ||
 					(c == '\\' && past(i, true) != i)) {

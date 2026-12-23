@@ -132,22 +132,18 @@ public class OthersTest {
 	}
 
 	@Test
-	public void theBlockShowsWhatIsNewInPlaceOfItsPictures() {
-		Row block = Explore.block("Explore", Level.root("examples"),
-				List.of(1, 2, 3));
-		Row now = Others.news(block, List.of(
-				Others.row("a/None", "None", "by a", false, false),
-				Others.row("a/One", "One", "by a", true, true)), "2 new");
-		assertEquals("2 new", now.detail());
-		assertTrue(Explore.isLine(now));
-		assertEquals(block.enters(), now.enters());
-		List<Row> shown = now.picture().inside().shown();
-		assertEquals(3, shown.size());
-		assertEquals("a/One", Others.id(shown.get(1).key()));
-		assertTrue(shown.get(1).picture().own());
-		for (int i = 0; i < 3; ++i) {
-			assertEquals(i + 1, shown.get(i).picture().resource());
-		}
+	public void theFolderOfASubjectOfCommunityLeadsIntoIt() {
+		Level place = Level.root("examples").enter(Explore.COMMUNITY);
+		Row folder = Others.folder(Others.subjectFolder(place, "3D",
+				"2 shaders"), List.of(
+				Others.row("a/One", "One", "by a", true, false),
+				Others.row("a/Two", "Two", "by a", true, false)));
+		assertEquals(place.enter("3D"), folder.enters());
+		assertEquals("2 shaders", folder.detail());
+		assertEquals("3d", Others.subject(Explore.below(
+				folder.enters().path())));
+		assertEquals(2, folder.picture().inside().shown().size());
+		assertTrue(folder.picture().inside().tile());
 	}
 
 	// One of another version of the app: the one here runs from here, one
@@ -195,6 +191,13 @@ public class OthersTest {
 		assertEquals(news, Others.listOf(news.get(0), listing, "New", news));
 		assertEquals(List.of(example, again), Others.listOf(again, listing,
 				"New", news));
+	}
+
+	@Test
+	public void oneOnThePhoneSaysSo() {
+		Row row = Others.row("a/One", "One", "by a", true, false);
+		assertFalse(row.marks().contains(Row.Mark.KEPT));
+		assertTrue(Others.kept(row).marks().contains(Row.Mark.KEPT));
 	}
 
 	private static Row by(String id) {

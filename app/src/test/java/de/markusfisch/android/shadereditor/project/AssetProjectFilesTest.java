@@ -47,7 +47,7 @@ public class AssetProjectFilesTest {
 				((ProjectStore.Entries) FILES.list(null)).entries()) {
 			folders.put(entry.name(), entry.folder());
 		}
-		assertEquals(Boolean.TRUE, folders.get("textures"));
+		assertEquals(Boolean.TRUE, folders.get("3D"));
 		assertEquals(Boolean.TRUE, folders.get("Touch & tilt"));
 		assertEquals(Boolean.FALSE, folders.get("README.md"));
 	}
