@@ -18,6 +18,7 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 
+import org.junit.After;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
@@ -27,6 +28,7 @@ import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.shadows.ShadowPausedLooper;
 
+import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -50,6 +52,17 @@ public class LibraryRemoveTest {
 	private Runnable undo;
 	private AppCompatActivity activity;
 	private Projects projects;
+
+	// The library and what is open are of the process: the next test has
+	// its own storage.
+	@After
+	public void forget() throws ReflectiveOperationException {
+		for (String name : new String[]{"live", "libraryId"}) {
+			Field field = Projects.class.getDeclaredField(name);
+			field.setAccessible(true);
+			field.set(null, null);
+		}
+	}
 
 	// Runs what the queue of the projects posts until done.
 	private static void until(BooleanSupplier done) {
