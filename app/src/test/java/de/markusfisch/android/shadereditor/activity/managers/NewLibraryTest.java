@@ -11,9 +11,9 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
@@ -25,6 +25,7 @@ import java.lang.reflect.Proxy;
 import java.util.function.BooleanSupplier;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -35,6 +36,9 @@ import de.markusfisch.android.shadereditor.widget.NewSheet;
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class)
 public class NewLibraryTest {
+	@Rule
+	public final Screens screens = new Screens();
+
 	private ProjectPath opened;
 
 	// Runs what the queue of the projects posts until done.
@@ -59,7 +63,7 @@ public class NewLibraryTest {
 
 	@Test
 	public void itsFunctionsOpenAndItsSmallShaderRuns() {
-		var controller = Robolectric.buildActivity(AppCompatActivity.class);
+		var controller = screens.build(AppCompatActivity.class);
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
 		AppCompatActivity activity = controller.setup().get();
 		Projects projects = new Projects(activity);

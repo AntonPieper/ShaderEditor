@@ -11,9 +11,9 @@ import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
@@ -25,14 +25,18 @@ import java.lang.reflect.Proxy;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
 
 @RunWith(RobolectricTestRunner.class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(application = Application.class, qualifiers = "w360dp-h640dp")
 public class NewSheetTest {
+	@Rule
+	public final Screens screens = new Screens();
+
 	// Each kind named by words, or as the app names it for none.
-	private static void assertWhole(List<String> words) {
-		var controller = Robolectric.buildActivity(AppCompatActivity.class);
+	private void assertWhole(List<String> words) {
+		var controller = screens.build(AppCompatActivity.class);
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
 		new NewSheet(controller.setup().get(), NewSheet.Kind.LIBRARY,
 				(NewSheet.Listener) Proxy.newProxyInstance(
