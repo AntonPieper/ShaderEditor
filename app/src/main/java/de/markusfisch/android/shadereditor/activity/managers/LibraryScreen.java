@@ -2077,9 +2077,10 @@ public final class LibraryScreen implements ShaderScreen {
 	}
 
 	private void showOpenTitle() {
-		extraKeysManager.showFiles(open instanceof ProjectFile file
-				? file
-				: null, files::switchTo);
+		ProjectFile edited = open instanceof ProjectFile shown ? shown : null;
+		extraKeysManager.showFiles(
+				edited != null ? edited.getProject() : null,
+				edited != null ? edited.getPath() : null, files::switchTo);
 		if (!open.hasText()) {
 			uiManager.setToolbarTitle(open.getTitle(),
 					open instanceof NothingOpen none &&

@@ -38,6 +38,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.adapter.CompletionsAdapter;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.project.FileTexts.Callback;
+import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.syntax.GlslCompletion;
 import de.markusfisch.android.shadereditor.view.SystemBarMetrics;
@@ -521,33 +522,35 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 	}
 
 	/**
-	 * Show the files opened in the shader that runs, with file in the
-	 * editor, or none for null; open goes to one of them.
+	 * Show the files opened in the shader that runs, with path of project
+	 * in the editor, or none for null; open goes to one of them.
 	 */
-	public void showFiles(@Nullable ProjectFile file,
-			@NonNull Callback<ProjectPath> open) {
-		List<ProjectPath> row = file != null
-				? file.getProject().row()
+	public void showFiles(@Nullable OpenProject project,
+			@Nullable ProjectPath path, @NonNull Callback<ProjectPath> open) {
+		List<ProjectPath> row = project != null
+				? project.row()
 				: Collections.emptyList();
 		List<String> names = FileRow.names(row);
-		Set<ProjectPath> unsaved = file != null && row.size() > 1
-				? file.getProject().unsaved()
+		Set<ProjectPath> unsaved = project != null && row.size() > 1
+				? project.unsaved()
 				: Collections.emptySet();
 		List<FileRow.Entry> entries = new ArrayList<>();
-		ProjectPath last = file != null
-				? file.getProject().before(file.getPath())
-				: null;
-		before = null;
 		for (int i = 0; i < row.size(); ++i) {
-			ProjectPath path = row.get(i);
-			String name = names.get(i);
-			entries.add(new FileRow.Entry(path, name,
-					path.equals(file.getPath()), unsaved.contains(path)));
-			if (path.equals(last)) {
-				before = new Key(name, backView.getContext()
-						.getString(R.string.a11y_back_to, name),
-						() -> open.done(path));
-			}
+			ProjectPath entry = row.get(i);
+			entries.add(new FileRow.Entry(entry, names.get(i),
+					entry.equals(path), unsaved.contains(entry)));
+		}
+		// The key goes where Ctrl+Tab goes, also while nothing runs.
+		ProjectPath last = project != null ? project.before(path) : null;
+		before = null;
+		if (last != null) {
+			List<ProjectPath> among = row.contains(last)
+					? row
+					: List.of(path, last);
+			String name = FileRow.names(among).get(among.indexOf(last));
+			before = new Key(name, backView.getContext()
+					.getString(R.string.a11y_back_to, name),
+					() -> open.done(last));
 		}
 		files.show(entries, open);
 		// The editor may have come to show its code since the last asked.
@@ -557,7 +560,8 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 
 	// The strip's key, and the row's own key back where the strip is not.
 	private void showKeys() {
-		Key key = back != null ? back : before;
+		// The row names every file, the one before too.
+		Key key = back != null ? back : files.shows() ? null : before;
 		backView.setVisibility(getVisibility(key != null));
 		backView.setText(key != null ? key.label() : null);
 		backView.setContentDescription(key != null ? key.spoken() : null);
@@ -625,8 +629,9 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 				(extraKeysView.getVisibility() == View.VISIBLE);
 		extraKeysView.setVisibility(getVisibility(shown));
 		// The files are no keys: the settings of those leave them.
+		boolean row = files.shows();
 		files.setReading(code && !keyboard && !adjusting && codeShown.shown());
-		if (changed) {
+		if (changed || row != files.shows()) {
 			showKeys();
 		}
 	}
