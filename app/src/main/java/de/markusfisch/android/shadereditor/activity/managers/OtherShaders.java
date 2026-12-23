@@ -523,6 +523,19 @@ final class OtherShaders implements FolderSource.Decoration,
 	record Credit(@NonNull String about, @NonNull String name) {
 	}
 
+	/** The one the phone has under id and the list read has not, or null. */
+	@Nullable
+	Index.Shader dropped(@NonNull String id) {
+		if (catalog.isKnown()) {
+			for (Index.Shader shader : catalog.unlisted()) {
+				if (shader.id().equals(id)) {
+					return shader;
+				}
+			}
+		}
+		return null;
+	}
+
 	/** See {@link Catalog#isHidden(String)}. */
 	boolean isHidden(@NonNull String id) {
 		return catalog.isHidden(id);

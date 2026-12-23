@@ -18,12 +18,14 @@ public class AboutMenuTest {
 	public void itOffersWhatThereIsOnly() {
 		assertEquals(List.of(Entry.WALLPAPER, Entry.COPY, Entry.SHARE,
 						Entry.FILES, Entry.APART),
-				AboutMenu.entries(false, false));
+				AboutMenu.entries(false, false, false));
 		assertEquals(List.of(Entry.WALLPAPER, Entry.COPY, Entry.SHARE,
 						Entry.FILES, Entry.LIKE, Entry.APART),
-				AboutMenu.entries(false, true));
+				AboutMenu.entries(false, false, true));
 		assertEquals(List.of(Entry.WALLPAPER, Entry.COPY, Entry.SHARE,
-				Entry.FILES), AboutMenu.entries(true, false));
+				Entry.FILES), AboutMenu.entries(true, false, false));
+		assertEquals(List.of(Entry.APART),
+				AboutMenu.entries(false, true, false));
 		assertEquals(List.of(Entry.REPORT, Entry.HIDE, Entry.HIDE_AUTHOR),
 				AboutMenu.apart(true));
 		assertEquals(List.of(Entry.HIDE, Entry.HIDE_AUTHOR),

@@ -533,7 +533,7 @@ A shader of the Community site opens as a project of the kind `COMMUNITY`, read-
 
 - **Nothing is unpacked to the disk.** `ZipProjectFiles` holds the files in memory, so no name of a ZIP ever becomes a name on the phone, and an open project does not need its ZIP.
 - **A session is found by the ZIP's checksum and the file that runs**, not by the shader's id. A newer version is another session, and text typed into the old one stays there. What was chosen for its controls (5.1e) is copied once, from the version with the same id opened last, when the new session is made (what its own file had goes to the file that runs now, whatever its path); a shader whose id changed starts with the author's values. A shader whose author was renamed has the same ZIP and keeps its session.
-- **On the phone is by the id** (`CommunityShaders.ids`): a shader of which any version has a session and its ZIP stays marked and listed after an update, offline too.
+- **On the phone is by the id** (`CommunityShaders.names`): a shader of which any version has a session and its ZIP stays marked and listed after an update, offline too. One the site dropped from its list stays under "On this phone", by the name it was opened under, and only the phone is asked about it.
 - **A tap may show the version on the phone** (`CommunityShaders.own`): the one opened last that holds unsaved text, else the one opened last where values were chosen for it; and, where the site does not answer for the newest, the one opened last. Else the newest.
 - **What goes is decided on the projects' queue**, when a shader is opened, after everything written before.
 

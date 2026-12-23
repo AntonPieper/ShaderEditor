@@ -2103,8 +2103,13 @@ public class NavigationDrawer implements ShaderList {
 		String author = shader != null
 				? shader.author()
 				: id.substring(0, id.indexOf('/'));
+		// Taken off the site: only the phone has it.
+		Index.Shader dropped = shader == null && example == null &&
+				others != null ? others.dropped(id) : null;
 		String name = shader != null
 				? shader.name()
+				: dropped != null
+				? dropped.name()
 				: id.substring(id.indexOf('/') + 1);
 		String report = others != null && example == null
 				? others.report(id)
@@ -2130,7 +2135,7 @@ public class NavigationDrawer implements ShaderList {
 			}
 		};
 		AboutMenu.show(activity, name, author, shader, licence,
-				example != null, report != null, ofOpen || isOpen(example,
+				example != null, dropped != null, report != null, ofOpen || isOpen(example,
 						shader)
 						? AboutMenu.ofOpen(host::onSaveCopyOfOpen, chosen)
 						: chosen);

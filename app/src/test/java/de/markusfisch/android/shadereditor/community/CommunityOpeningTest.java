@@ -615,6 +615,22 @@ public class CommunityOpeningTest {
 				one("A.frag", "old")));
 		assertEquals(path("lib/Rain.frag"), shown.path());
 		assertEquals("bo/lib/Rain", app.shader.id());
+		assertEquals(List.of("anna/A"), app.shader.was());
+	}
+
+	// The list's was is filtered where it is read; an entry asked from the
+	// site for a ZIP that is gone brings no id the list left out.
+	@Test
+	public void anEntryOfTheSiteBringsNoIdUsedAgain() throws Exception {
+		Index.Shader now = served("anna/Drizzle",
+				one("Drizzle.frag", MAIN), "Drizzle.frag",
+				List.of("anna/Rain"));
+		server.on("/a.test/lists/by-anna-1.json", list(1, 1, now)
+				.replace("\"entry\":", "\"was\":[\"anna/Rain\"],\"entry\":"));
+		App app = app();
+		app.take(entry("anna/Drizzle", "zips/gone.zip",
+				one("Drizzle.frag", "old")));
+		assertEquals(List.of(), app.shader.was());
 	}
 
 	@Test
