@@ -1488,7 +1488,8 @@ public final class PassesSheet {
 					? R.string.nav_kind_image
 					: file.kind() == FileRole.Kind.INCLUDE
 					? R.string.nav_kind_include
-					: file.kind() == FileRole.Kind.VERTEX
+					: file.kind() == FileRole.Kind.VERTEX ||
+					file.kind() == FileRole.Kind.SOUND
 					? R.string.nav_kind_shader
 					: R.string.nav_kind_file);
 			row.setContentDescription(file.role() != null

@@ -522,6 +522,46 @@ public class SoundMakerTest {
 		assertTrue(device.sample(at) < made * BLOCK);
 	}
 
+	// A sound made a second ahead is edited while it is heard: what was
+	// ahead is made again, and the old and the new one fade at one block.
+	private int editedAhead() {
+		device.floats = draw -> draw.uniforms().containsKey("timeDelta")
+				? new float[]{.2f, .2f, 0, 0}
+				: new float[]{-.2f, -.2f, 0, 0};
+		show("uniform float time;");
+		sound.setAudible(true);
+		device.read.acquireUninterruptibly(48000 / BLOCK);
+		int last = device.blocks.size() - 1;
+		show("uniform float time; uniform float timeDelta;",
+				"uniform float nothingProvidesThis;");
+		// Built, and what was ahead is thrown away.
+		told.acquireUninterruptibly();
+		return untilAnotherProgram(last);
+	}
+
+	@Test
+	public void anEditOfASoundMadeAheadDrawsOneBlockWithBoth() {
+		int first = editedAhead();
+		assertEquals(device.sample(first), device.sample(first - 1));
+	}
+
+	@Test
+	public void anEditOfASoundMadeAheadMakesNoStep() {
+		int block = device.sample(editedAhead()) / BLOCK;
+		host.take.release(block + 10);
+		host.began.acquireUninterruptibly(block + 3);
+		int most = 0;
+		for (int b = 0; b < block + 3; ++b) {
+			for (int i = 0; i < 2 * BLOCK; i += 2) {
+				int before = i > 0 ? host.written.get(b)[i - 2]
+						: b > 0 ? host.written.get(b - 1)[2 * BLOCK - 2] : 0;
+				most = Math.max(most, Math.abs(
+						host.written.get(b)[i] - before));
+			}
+		}
+		assertTrue("step of " + most + " of 32767", most < 1000);
+	}
+
 	private void silentForASecond() {
 		sound.setAudible(false);
 		host.take.release(100);
