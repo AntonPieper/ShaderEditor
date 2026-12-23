@@ -11,6 +11,7 @@ import de.markusfisch.android.shadereditor.editor.Analysis;
 import de.markusfisch.android.shadereditor.editor.AnalysisScheduler;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.LineStyles;
+import de.markusfisch.android.shadereditor.editor.RoomKept;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.BuiltinNames;
 import de.markusfisch.android.shadereditor.project.OpenProject;
@@ -21,8 +22,9 @@ import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
 
 /**
- * What the app does with one file, step after step, for LargeTextTest: open
- * it, colour and analyse it, build it, read its names and type into it. A
+ * What the app does with files, one opened after the other, step after step,
+ * for LargeTextTest: open it, run it, colour and analyse it, build it, read
+ * its names and type into it. A
  * JVM of its own with a fixed heap runs it, so whether it fits depends on
  * what is kept alone, not on when the collector runs. Prints OK and what
  * was given up, or the step that ran out of memory. With -Dlive=true, what
@@ -62,11 +64,25 @@ public final class LargeTextRun {
 		}
 	}
 
-	// form, size in KiB, the folder of the test.
+	// The folder of the test, the MiB kept for the main thread, and for each
+	// file its form and its size in KiB.
 	public static void main(String[] args) throws IOException {
+		RoomKept.set(Long.parseLong(args[1]) << 20);
 		try {
-			System.out.println("OK" + run(new File(args[2]), args[0],
-					Integer.parseInt(args[1]) * 1024));
+			StringBuilder without = new StringBuilder();
+			ProjectOnDisk disk = null;
+			// As the app has it: the build before draws until the next does.
+			for (int i = 2; i < args.length; i += 2) {
+				File root = new File(args[0], "project");
+				root.mkdirs();
+				String name = "f" + i + ".frag";
+				write(new File(root, name), args[i],
+						Integer.parseInt(args[i + 1]) * 1024);
+				disk = disk != null ? disk : new ProjectOnDisk(new File(args[0]));
+				without.append(run(disk, name));
+				picture = drawn != null ? drawn.preparation() : null;
+			}
+			System.out.println("OK" + without);
 		} catch (OutOfMemoryError e) {
 			StringBuilder at = new StringBuilder("out of memory: " + step);
 			for (StackTraceElement frame : e.getStackTrace()) {
@@ -79,22 +95,27 @@ public final class LargeTextRun {
 		}
 	}
 
-	private static String run(File folder, String form, int size)
-			throws IOException {
-		File root = new File(folder, "project");
-		root.mkdirs();
-		write(new File(root, "main.frag"), form, size);
-		ProjectOnDisk disk = new ProjectOnDisk(folder);
+	private static OpenProject.Build drawn;
+	// Of the file before, for when it runs again (ProjectHolds.Picture).
+	private static Preparation picture;
+
+	private static String run(ProjectOnDisk disk, String name) {
 		OpenProject project = disk.project;
-		ProjectPath path = ProjectPath.parse("main.frag").value();
+		ProjectPath path = ProjectPath.parse(name).value();
 		step("open");
 		String[] problem = {null};
-		project.load(path, ProjectStore.UNKNOWN, told -> problem[0] = told);
+		Document[] shown = {null};
+		project.load(path, ProjectStore.UNKNOWN, told -> {
+			problem[0] = told;
+			shown[0] = told == null ? project.show(path) : null;
+		});
 		disk.settle();
 		if (problem[0] != null) {
 			return " not opened: " + problem[0];
 		}
-		Document document = project.show(path);
+		project.runThisFile(path);
+		disk.settle();
+		Document document = shown[0];
 		LineStyles styles = new LineStyles(document, GlslSyntax.INSTANCE,
 				LineStyles.BUDGET);
 		Main main = new Main();
@@ -102,8 +123,7 @@ public final class LargeTextRun {
 		AnalysisScheduler scheduler = new AnalysisScheduler(document,
 				GlslSyntax.INSTANCE, 0, Runnable::run, main,
 				made -> analysis[0] = made);
-		OpenProject.Build[] built = {null};
-		PlanSource linked = null;
+		OpenProject.Build[] built = {drawn};
 		String without = "";
 		// Twice more: the build and the names before are kept while the
 		// next are made.
@@ -126,8 +146,14 @@ public final class LargeTextRun {
 				without += " " + made.diagnostics().get(0).message();
 			} else {
 				step("link " + round);
-				linked = PlanSource.of(made.plan().programs().get(0), 3,
-						new ArrayList<>());
+				try {
+					PlanSource.of(made.plan().programs().get(0), 3,
+							new ArrayList<>());
+					drawn = built[0];
+				} catch (OutOfMemoryError e) {
+					// As PlanRuntime.link does.
+					without += " not linked";
+				}
 			}
 			step("scope " + round);
 			project.scope(path, BuiltinNames.ALL).read(() -> {
@@ -141,8 +167,19 @@ public final class LargeTextRun {
 		step("kept");
 		// All of it is reachable until here, as in the app.
 		scheduler.close();
-		return document.text().length() > 0 && (linked == null ||
-				linked.fTimeMax() > 0) ? without : " nothing";
+		return document.text().length() > 0 ? without : " nothing";
+	}
+
+	private static String part(String form, int n) {
+		return switch (form) {
+			case "comments" -> "// The quick brown fox jumps over the lazy " +
+					"dog, again and again.\n";
+			case "empty" -> "\n";
+			case "ifs" -> "#if 1\n#endif\n";
+			default -> "float g" + n + "(float x) {\n" +
+					"\tx = abs(x - u_one);\n".repeat(100) +
+					"\treturn x;\n}\n";
+		};
 	}
 
 	private static void write(File file, String form, int size)
@@ -155,14 +192,9 @@ public final class LargeTextRun {
 					"void main() {\n\tfloat x = 0.0;\n");
 			int at = head.length() + 200;
 			for (int n = 0; ; ++n) {
-				String part = form.equals("comments")
-						? "// The quick brown fox jumps over the lazy dog, " +
-								"again and again.\n"
-						: "float g" + n + "(float x) {\n" +
-								"\tx = abs(x - u_one);\n".repeat(100) +
-								"\treturn x;\n}\n";
-				String call = form.equals("comments") ? ""
-						: "\tx = g" + n + "(x);\n";
+				String part = part(form, n);
+				String call = form.equals("code") ? "\tx = g" + n + "(x);\n"
+						: "";
 				at += part.length() + call.length();
 				if (at > size) {
 					break;

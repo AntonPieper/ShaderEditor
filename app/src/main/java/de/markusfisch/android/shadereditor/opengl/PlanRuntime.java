@@ -335,6 +335,13 @@ final class PlanRuntime implements ShaderSwap.Build {
 		return runtime;
 	}
 
+	// Once every error and warning that needs a source line is told.
+	void forgetSources() {
+		for (var pass : passes) {
+			pass.forgetSource();
+		}
+	}
+
 	// GL thread.
 	void applyTuning() {
 		if (tunings.isEmpty()) {

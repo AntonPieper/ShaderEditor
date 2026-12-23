@@ -37,10 +37,6 @@ public final class ProjectHolds {
 		private final long mostBytes;
 		private boolean cleared;
 
-		public Shared(@NonNull Projects projects) {
-			this(projects, Runtime.getRuntime().maxMemory() / 8);
-		}
-
 		// What was drawn holds its files, images too: together at most
 		// mostBytes, see trim().
 		public Shared(@NonNull Projects projects, long mostBytes) {

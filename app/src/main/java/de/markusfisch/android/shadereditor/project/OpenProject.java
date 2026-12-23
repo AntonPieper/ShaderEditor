@@ -18,6 +18,7 @@ import java.util.concurrent.Executor;
 
 import de.markusfisch.android.shadereditor.community.CommunityShaders;
 import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.editor.Room;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.FileTexts.Callback;
 import de.markusfisch.android.shadereditor.project.ProjectFiles.Content;
@@ -331,9 +332,10 @@ public final class OpenProject {
 	// texts then: a file opened shows what storage has, which no generation
 	// counts. Only worker tasks touch them: trees are read again from the
 	// ones before, by one thread at a time.
-	private BuiltTrees trees;
+	BuiltTrees trees;
 	private int treesAt = -1;
 	private Map<ProjectPath, Text> treesOf;
+	private ProjectPath treesFor;
 	// The same of the file shown where what runs does not compile it.
 	private BuiltTrees aside;
 	private ProjectPath running;
@@ -465,7 +467,7 @@ public final class OpenProject {
 		project.kept = new Selection(project.shown, null, 0,
 				project.openedFiles.version());
 		project.running = project.findRunning(Map.of(),
-				project.journaled());
+				project.journaled(), null);
 		return project;
 	}
 
@@ -713,14 +715,23 @@ public final class OpenProject {
 	}
 
 	public record Manifest(ProjectPath entry, String problem) {
+		private static final Manifest NO_MEMORY = new Manifest(null,
+				ProjectFiles.NO_MEMORY);
 	}
 
 	// Null where there is none. Off the main thread.
 	public Manifest manifest() {
-		if (lone != null || !(store.read(ProjectManifest.FILE,
-				Document.MAX_BYTES) instanceof Content content)) {
+		if (lone != null) {
 			return null;
 		}
+		Read read = store.read(ProjectManifest.FILE, Document.MAX_BYTES);
+		return ProjectFiles.isNoMemory(read) ? Manifest.NO_MEMORY
+				: read instanceof Content content
+				? Room.orElse(() -> manifest(content), Manifest.NO_MEMORY)
+				: null;
+	}
+
+	private static Manifest manifest(Content content) {
 		String text = SourceText.decode(content.bytes());
 		if (text == null) {
 			return new Manifest(null, "it is not text");
@@ -886,6 +897,10 @@ public final class OpenProject {
 	public Document show(ProjectPath path) {
 		if (!Objects.equals(path, shown)) {
 			shown = path;
+			// The scope of the file shown now asks for itself.
+			reading = () -> {
+			};
+			included = IncludedNames.NONE;
 			persist();
 		}
 		if (loaded(path) != null) {
@@ -1387,44 +1402,58 @@ public final class OpenProject {
 		/**
 		 * Tell done the files a copy of entry takes: what it reads, run or
 		 * not, what the last build read, as a line half typed may end that
-		 * reading early, shown, and what {@link Sharing#collect} adds.
+		 * reading early, shown, and what {@link Sharing#collect} adds. Null
+		 * where this device has not the memory to find them all: a copy would
+		 * lack files.
 		 */
 		public void reads(Builtins builtins, ProjectPath entry,
 				ProjectPath shown, Callback<List<ProjectPath>> done) {
 			anyWorker.execute(() -> {
-				Set<ProjectPath> paths = new LinkedHashSet<>(built);
-				paths.add(entry);
-				paths.add(shown);
-				ProjectStore current = new Edited(texts, journaled);
-				CapturedFiles read = Sharing.read(current, entry, builtins);
-				// Also one that cannot be read: it fails the copy.
-				for (SourceAssembly.Dependency used : read.dependencies()) {
-					if (!used.marks() && current.exists(used.path())) {
-						paths.add(used.path());
-					}
-				}
 				Map<ProjectPath, byte[]> made = new HashMap<>();
-				Sharing all = Sharing.collect(current, read, entry, paths);
-				for (Map.Entry<String, byte[]> file : all.files().entrySet()) {
-					ProjectPath path = ProjectPath.of(file.getKey());
-					paths.add(path);
-					// One that cannot be read fails the copy.
-					if (Sharing.isManifest(file.getKey()) &&
-							file.getValue() != null &&
-							!all.missing().contains(file.getKey())) {
-						made.put(path, file.getValue());
-					}
-				}
-				for (String name : all.missing()) {
-					if (Sharing.isManifest(name)) {
-						paths.add(ProjectPath.of(name));
-					}
-				}
+				List<ProjectPath> paths = Room.orElse(() ->
+						reads(builtins, entry, shown, made), null);
 				anyMain.execute(() -> {
 					manifests.putAll(made);
-					done.done(new ArrayList<>(paths));
+					done.done(paths);
 				});
 			});
+		}
+
+		private List<ProjectPath> reads(Builtins builtins, ProjectPath entry,
+				ProjectPath shown, Map<ProjectPath, byte[]> made) {
+			Set<ProjectPath> paths = new LinkedHashSet<>(built);
+			paths.add(entry);
+			paths.add(shown);
+			ProjectStore current = new Edited(texts, journaled);
+			CapturedFiles read = Sharing.read(current, entry, builtins);
+			for (SourceAssembly.Dependency used : read.dependencies()) {
+				if (ProjectFiles.isNoMemory(read.read(used.path()))) {
+					return null;
+				}
+			}
+			// Also one that cannot be read: it fails the copy.
+			for (SourceAssembly.Dependency used : read.dependencies()) {
+				if (!used.marks() && current.exists(used.path())) {
+					paths.add(used.path());
+				}
+			}
+			Sharing all = Sharing.collect(current, read, entry, paths);
+			for (Map.Entry<String, byte[]> file : all.files().entrySet()) {
+				ProjectPath path = ProjectPath.of(file.getKey());
+				paths.add(path);
+				// One that cannot be read fails the copy.
+				if (Sharing.isManifest(file.getKey()) &&
+						file.getValue() != null &&
+						!all.missing().contains(file.getKey())) {
+					made.put(path, file.getValue());
+				}
+			}
+			for (String name : all.missing()) {
+				if (Sharing.isManifest(name)) {
+					paths.add(ProjectPath.of(name));
+				}
+			}
+			return new ArrayList<>(paths);
 		}
 
 		/** See {@link OpenProject#copyTo}. */
@@ -1432,7 +1461,7 @@ public final class OpenProject {
 				Collection<ProjectPath> paths,
 				Callback<Map<ProjectPath, String>> done) {
 			List<ProjectPath> copied = new ArrayList<>(paths);
-			ProjectFiles current = new Edited(Map.of(), journaled, true,
+			Edited current = new Edited(Map.of(), journaled, true,
 					store);
 			Map<ProjectPath, byte[]> made = new HashMap<>(manifests);
 			anyWorker.execute(() -> {
@@ -1441,7 +1470,7 @@ public final class OpenProject {
 					byte[] manifest = made.get(path);
 					Text text = manifest == null ? texts.get(path) : null;
 					Read read = manifest != null ? new Content(manifest, "")
-							: text == null ? current.read(path) : null;
+							: text == null ? current.readAlone(path) : null;
 					String unstorable = text != null
 							? FileTexts.unstorable(text)
 							: null;
@@ -1517,7 +1546,7 @@ public final class OpenProject {
 			} catch (IOException e) {
 				problem = e.getMessage();
 			} catch (OutOfMemoryError e) {
-				problem = "it does not fit into memory";
+				problem = Projects.NO_MEMORY;
 			}
 			Sharing shared = sharing;
 			String reason = problem;
@@ -1984,6 +2013,7 @@ public final class OpenProject {
 		Edited edited = new Edited(snapshot, journaled());
 		boolean temporary = !texts.isEmpty();
 		worker.execute(() -> {
+			forgetOthers(entry);
 			Preparation prepared = entry != null
 					? Preparation.prepare(edited, entry,
 							ProjectLimits.DEFAULT, builtins)
@@ -2098,8 +2128,8 @@ public final class OpenProject {
 			public Read read(ProjectPath path) {
 				Text text = texts.get(path);
 				return text == null ? folder.files().read(path)
-						: new Content(text.toString().getBytes(
-								StandardCharsets.UTF_8), "uses");
+						: new Content(TextBytes.of(text, Integer.MAX_VALUE),
+								"uses", text);
 			}
 
 			@Override
@@ -2194,6 +2224,7 @@ public final class OpenProject {
 	// Read again on the worker when the trees are not of generation.
 	private BuiltTrees trees(Builtins builtins, ProjectPath entry,
 			Edited edited, int generation) {
+		forgetOthers(entry);
 		if (treesAt != generation || !edited.snapshot.equals(treesOf)) {
 			trees = BuiltTrees.of(entry == null ? List.of() : Preparation
 					.programs(edited, entry, ProjectLimits.DEFAULT, builtins),
@@ -2217,10 +2248,9 @@ public final class OpenProject {
 		}
 		for (ProjectDiagnostic diagnostic : prepared.diagnostics()) {
 			Content content = prepared.files().get(diagnostic.file());
-			String text = content != null
-					? SourceText.decode(content.bytes()) : null;
-			List<String> lines = text != null
-					? SourceText.lines(text) : List.of();
+			List<String> read = content != null
+					? SourceText.lines(content) : null;
+			List<String> lines = read != null ? read : List.of();
 			int line = diagnostic.line() - 1;
 			if (diagnostic.severity() == ProjectDiagnostic.Severity.ERROR &&
 					(line < 0 || line >= lines.size() ||
@@ -2250,6 +2280,15 @@ public final class OpenProject {
 		treesAt = generation;
 		treesOf = edited.snapshot;
 		return trees;
+	}
+
+	// What was read of the shader that ran before is let go before this one
+	// is read, not after: two large ones may not fit.
+	private void forgetOthers(ProjectPath entry) {
+		if (!Objects.equals(entry, treesFor)) {
+			forgetTrees();
+			treesFor = entry;
+		}
 	}
 
 	private void forgetTrees() {
@@ -2330,6 +2369,9 @@ public final class OpenProject {
 			List<ProjectPath> paths = new ArrayList<>();
 			List<String> unread = new ArrayList<>();
 			ProjectPath tooLarge = null;
+			// Of all that is kept: many small texts take what a large one does.
+			Room room = new Room();
+			boolean full = false;
 			if (lone != null) {
 				paths.add(lone);
 			} else {
@@ -2342,6 +2384,13 @@ public final class OpenProject {
 					return;
 				}
 				ProjectPath path = paths.get(i);
+				if (full) {
+					// Each would be refused after a collection of its own.
+					if (i < walked || walking.exists(path)) {
+						unread.add(path.toString());
+					}
+					continue;
+				}
 				ProjectFiles.Read got;
 				Text read;
 				try {
@@ -2353,8 +2402,14 @@ public final class OpenProject {
 					}
 					got = walking.read(path);
 					read = textOf(got);
+					if (read != null && !snapshot.containsKey(path)) {
+						// Two bytes a character, and its lines.
+						full = true;
+						room.take(4 * ((Content) got).bytes().length);
+						full = false;
+					}
 				} catch (OutOfMemoryError e) {
-					got = new ProjectFiles.Failed(ProjectFiles.TOO_LARGE);
+					got = new ProjectFiles.Failed(ProjectFiles.NO_MEMORY);
 					read = null;
 				}
 				if (read != null) {
@@ -2370,9 +2425,7 @@ public final class OpenProject {
 					}
 				} else if (i < walked || got != null) {
 					unread.add(path.toString());
-					if (tooLarge == null &&
-							got instanceof ProjectFiles.Failed failed &&
-							ProjectFiles.TOO_LARGE.equals(failed.reason())) {
+					if (tooLarge == null && ProjectFiles.isNoMemory(got)) {
 						tooLarge = path;
 					}
 				}
@@ -2386,10 +2439,13 @@ public final class OpenProject {
 
 	// Null where it is no text.
 	private static Text textOf(ProjectFiles.Read read) {
-		String text = read instanceof Content content
-				? SourceText.decode(content.bytes())
-				: null;
-		return text != null ? Text.of(text) : null;
+		if (!(read instanceof Content content)) {
+			return null;
+		} else if (content.text() != null) {
+			return content.text();
+		}
+		List<String> lines = SourceText.split(content.bytes());
+		return lines != null ? Text.ofLines(lines) : null;
 	}
 
 	// lines: every line that names path, or a file below it, from outside
@@ -2701,7 +2757,9 @@ public final class OpenProject {
 			}
 			IncludedNames read = IncludedNames.of(trees(builtins, entry,
 					edited, generation), path);
-			if (read == null) {
+			if (read != null) {
+				aside = null;
+			} else {
 				aside = BuiltTrees.of(Preparation.programs(edited, path,
 						ProjectLimits.DEFAULT, builtins), aside);
 				read = IncludedNames.of(aside, path);
@@ -3352,8 +3410,10 @@ public final class OpenProject {
 		int generation = this.generation;
 		Map<ProjectPath, Text> snapshot = snapshot();
 		Set<ProjectPath> journaled = journaled();
+		ProjectPath now = running;
 		worker.execute(() -> {
-			ProjectPath found = findRunning(snapshot, journaled);
+			ProjectPath found = Room.orElse(() ->
+					findRunning(snapshot, journaled, now), now);
 			main.execute(() -> {
 				if (choice != this.choice) {
 					then.run();
@@ -3377,28 +3437,29 @@ public final class OpenProject {
 
 	// The one rule: the file last chosen with Run this file if it still
 	// exists, else the entry of a valid manifest, else main.frag, else
-	// nothing. It asks only whether a file exists, never what is in it. On
-	// the worker.
+	// nothing. It asks only whether a file exists, never what is in it; now
+	// where this device has not the memory to read the manifest. On the
+	// worker.
 	private ProjectPath findRunning(Map<ProjectPath, Text> snapshot,
-			Set<ProjectPath> journaled) {
+			Set<ProjectPath> journaled, ProjectPath now) {
 		if (lone != null) {
 			return lone;
 		}
-		ProjectFiles files = new Edited(snapshot, journaled);
-		long limit = Document.MAX_BYTES;
+		Edited files = new Edited(snapshot, journaled);
 		ProjectPath found = sessions.running(id);
-		if (found == null ||
-				!(files.read(found, limit) instanceof Content)) {
+		if (found == null || !files.has(found)) {
 			found = null;
 			ProjectParseResult<ProjectManifest> manifest = null;
-			if (files.read(ProjectManifest.FILE, limit) instanceof
-					Content content) {
+			Read read = files.readAlone(ProjectManifest.FILE);
+			if (ProjectFiles.isNoMemory(read)) {
+				return now;
+			} else if (read instanceof Content content) {
 				String text = SourceText.decode(content.bytes());
 				manifest = text != null ? ProjectManifest.parse(text) : null;
 			}
 			if (manifest != null && manifest.isSuccess()) {
 				found = manifest.value().entry();
-			} else if (files.read(ProjectManifest.MAIN, limit) instanceof Content) {
+			} else if (files.has(ProjectManifest.MAIN)) {
 				found = ProjectManifest.MAIN;
 			}
 		}
@@ -3500,6 +3561,22 @@ public final class OpenProject {
 					stored.exists(path);
 		}
 
+		// Whether it is there to be run, also where it does not fit into
+		// memory now.
+		private boolean has(ProjectPath path) {
+			if (snapshot.containsKey(path) || journaled.contains(path)) {
+				return true;
+			}
+			Read read = readAlone(path);
+			return read instanceof Content || ProjectFiles.isNoMemory(read);
+		}
+
+		// For a task that is about this file. A build gets the error, as it
+		// is given up whole.
+		private Read readAlone(ProjectPath path) {
+			return Room.orElse(() -> read(path), new Failed(NO_MEMORY));
+		}
+
 		@Override
 		public Read read(ProjectPath path, long limit) {
 			Text text = snapshot.get(path);
@@ -3519,12 +3596,12 @@ public final class OpenProject {
 			if (unstorable != null) {
 				return new Failed(unstorable);
 			}
-			byte[] bytes = text.toString().getBytes(StandardCharsets.UTF_8);
-			if (bytes.length > limit) {
+			byte[] bytes = TextBytes.of(text, limit);
+			if (bytes == null) {
 				return new Failed(TOO_LARGE);
 			}
 			return new Content(bytes,
-					"editor:" + ProjectFiles.revision(bytes));
+					"editor:" + ProjectFiles.revision(bytes), text);
 		}
 
 		@Override

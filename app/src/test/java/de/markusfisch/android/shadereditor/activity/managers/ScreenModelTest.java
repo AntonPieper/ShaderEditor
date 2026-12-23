@@ -40,7 +40,7 @@ public class ScreenModelTest {
 		// Without projects: asking them for one fails the test.
 		model = new ViewModelProvider(store, ViewModelProvider.Factory.from(
 				new ViewModelInitializer<>(ScreenModel.class, extras ->
-						new ScreenModel(new ProjectHolds.Shared(null)))))
+						new ScreenModel(new ProjectHolds.Shared(null, 0)))))
 				.get(ScreenModel.class);
 		holds = new ProjectHolds(model.holds());
 		disk = new ProjectOnDisk(temp.getRoot(), "main.frag",

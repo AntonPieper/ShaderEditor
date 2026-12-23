@@ -6,6 +6,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import de.markusfisch.android.shadereditor.editor.Room;
+
 /**
  * One shader file with its literal includes expanded statically.
  */
@@ -68,6 +70,8 @@ public final class SourceAssembly {
 			ProjectLimits limits) {
 		Assembler assembler = new Assembler(files, entry, limits);
 		assembler.expand(entry, null, "");
+		// The list is copied twice.
+		assembler.room.take(8 * assembler.assembled.size());
 		return new SourceAssembly(assembler.assembled, assembler.diagnostics,
 				assembler.versionLine,
 				assembler.unread);
@@ -118,6 +122,7 @@ public final class SourceAssembly {
 		private int versionLine;
 		private ProjectPath unread;
 		private int expansions;
+		private final Room room = new Room();
 		private long bytes;
 		private boolean stopped;
 		private boolean boundary;
@@ -296,11 +301,10 @@ public final class SourceAssembly {
 				return unreadable(site, file,
 						CapturedFiles.problem(file, read) + where);
 			}
-			String text = SourceText.decode(content.bytes());
-			if (text == null) {
+			List<String> lines = SourceText.lines(content);
+			if (lines == null) {
 				return unreadable(site, file, "File is not UTF-8 text: " + file);
 			}
-			List<String> lines = SourceText.lines(text);
 			PreprocessorScan scan = PreprocessorScan.scan(lines, file);
 			for (ProjectDiagnostic problem : scan.diagnostics()) {
 				error(new SourceLocation(file, problem.line(), from),
@@ -367,6 +371,7 @@ public final class SourceAssembly {
 				stopped = true;
 				return;
 			}
+			room.take(64);
 			assembled.add(line);
 			boundary = false;
 		}

@@ -23,6 +23,7 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -32,6 +33,7 @@ import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.editor.RoomKept;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.editor.WordPlaces;
 import de.markusfisch.android.shadereditor.project.FileTexts.Callback;
@@ -122,8 +124,8 @@ public class OpenProjectTest {
 		assertEquals(List.of(path("lib/sdf.glsl"), path("main.frag")),
 				read.names().get(path("pass.frag")));
 		assertEquals(List.of(), read.names().get(path("main.frag")));
-		assertEquals(main.text().toString(),
-				read.texts().get(path("main.frag")).toString());
+		// The one in memory, not a second one.
+		assertSame(main.text(), read.texts().get(path("main.frag")));
 		// Not in memory: as stored, its lines as a document has them.
 		assertEquals("float sdf;\n",
 				read.texts().get(path("lib/sdf.glsl")).toString());
@@ -6040,6 +6042,184 @@ public class OpenProjectTest {
 				build -> again[0] = build.preparation());
 		steps.settle();
 		assertNotNull(again[0].plan());
+	}
+
+	// Back in the app while there is no room: nothing is in conflict, and
+	// what ran runs.
+	@Test
+	public void unsavedTextIsSavedAfterAReturnWithoutRoom()
+			throws IOException {
+		write("shader-project.json", "{\"entry\": \"b.frag\"}");
+		write("b.frag", SHADER);
+		write("a.frag", SHADER);
+		OpenProject project = open();
+		edit(project, document(project, "a.frag"), "mine");
+		ProjectPath ran = project.running();
+
+		RoomKept.none(() -> refresh(project));
+
+		assertEquals(Map.of(), project.conflicts());
+		assertEquals(ran, project.running());
+		save(project, true);
+		assertEquals("mine", read("a.frag"));
+	}
+
+	// The chosen file is there, though it cannot be read now.
+	@Test
+	public void whatRunsStaysWhereItsUnsavedTextHasNoRoom()
+			throws IOException {
+		write("main.frag", SHADER);
+		write("b.frag", SHADER);
+		OpenProject project = open();
+		edit(project, document(project, "b.frag"), "mine");
+		project.runThisFile(path("b.frag"));
+		steps.settle();
+		project.close();
+		steps.settle();
+
+		OpenProject[] again = {null};
+		RoomKept.none(() -> {
+			again[0] = open();
+			refresh(again[0]);
+		});
+
+		assertEquals(path("b.frag"), again[0].running());
+		assertEquals("mine", document(again[0], "b.frag").text()
+				.toString());
+	}
+
+	// Never a copy that lacks what its shader reads.
+	@Test
+	public void aCopyThereIsNoRoomForIsNotMade() throws IOException {
+		write("main.frag", "#include \"lib.glsl\"\n" + SHADER);
+		write("lib.glsl", "float a;\n");
+		OpenProject project = open();
+		edit(project, document(project, "lib.glsl"), "float b;\n");
+		OpenProject.Moment moment = project.moment();
+		List<Object> told = new ArrayList<>();
+
+		RoomKept.none(() -> {
+			moment.reads(BuiltinNames.ALL, path("main.frag"),
+					path("main.frag"), told::add);
+			project.close();
+			steps.settle();
+		});
+
+		assertEquals(Collections.singletonList(null), told);
+	}
+
+	@Test
+	public void aCopyNamesTheFileThereIsNoRoomFor() throws IOException {
+		write("a.glsl", "stored");
+		OpenProject before = open();
+		edit(before, document(before, "a.glsl"), "mine");
+		before.close();
+		steps.settle();
+		OpenProject project = open();
+		MemoryProjectFiles copy = new MemoryProjectFiles();
+		copy.writable = true;
+		Map<ProjectPath, String> problems = new HashMap<>();
+
+		RoomKept.none(() -> {
+			project.copyTo(copy, List.of(path("a.glsl")), problems::putAll);
+			steps.settle();
+		});
+
+		assertTrue("" + problems, problems.get(path("a.glsl")).contains(
+				"it is too large for this device"));
+		assertNull(copy.read(path("a.glsl")));
+	}
+
+	// Together small texts take as much as a large one: where they do, the
+	// rest is not even read, as each would be refused on its own.
+	@Test
+	public void smallTextsAreReadWhileAllOfThemFit() throws IOException {
+		String text = "// sixteen here\n".repeat(4 << 10);
+		for (int i = 0; i < 10; ++i) {
+			write(i + ".glsl", text);
+		}
+		DirectoryProjectFiles files = new DirectoryProjectFiles(root);
+		List<ProjectPath> read = new ArrayList<>();
+		OpenProject project = open(new ProjectStore() {
+			@Override
+			public Read read(ProjectPath path) {
+				return read(path, Long.MAX_VALUE);
+			}
+
+			@Override
+			public Read read(ProjectPath path, long limit) {
+				read.add(path);
+				return files.read(path, limit);
+			}
+
+			@Override
+			public byte[] head(ProjectPath path, int count) {
+				return files.head(path, count);
+			}
+
+			@Override
+			public Listing list(ProjectPath folder) {
+				return files.list(folder);
+			}
+		});
+		read.clear();
+		OpenProject.FolderTexts[] folder = {null};
+
+		RoomKept.small(() -> {
+			project.folderTexts(() -> true, told -> folder[0] = told);
+			steps.settle();
+		});
+
+		// Four of 64 KiB, at four bytes a character, are the first MiB.
+		assertEquals(4, read.size());
+		assertEquals(3, folder[0].texts().size());
+		assertEquals(7, folder[0].unread().size());
+		assertEquals(read.get(3), folder[0].tooLarge());
+	}
+
+	// Two large ones may not fit beside each other.
+	@Test
+	public void whatWasReadOfAShaderIsLetGoBeforeTheNextIsRead()
+			throws IOException {
+		write("a.frag", SHADER);
+		write("b.frag", "#include \"b.glsl\"\n" + SHADER);
+		write("b.glsl", "float b;\n");
+		DirectoryProjectFiles files = new DirectoryProjectFiles(root);
+		OpenProject[] project = {null};
+		List<Object> kept = new ArrayList<>();
+		project[0] = open(new ProjectStore() {
+			@Override
+			public Read read(ProjectPath path) {
+				if (path.equals(path("b.glsl"))) {
+					kept.add(project[0].trees);
+				}
+				return files.read(path);
+			}
+
+			@Override
+			public Listing list(ProjectPath folder) {
+				return files.list(folder);
+			}
+		});
+		shown(project[0], "a.frag");
+		project[0].runThisFile(path("a.frag"));
+		prepare(project[0]);
+		assertNotNull(project[0].trees);
+
+		shown(project[0], "b.frag");
+		project[0].runThisFile(path("b.frag"));
+		assertNotNull(prepare(project[0]).plan());
+
+		assertNull(kept.get(0));
+	}
+
+	@Test
+	public void aManifestThereIsNoRoomForIsNotNone() throws IOException {
+		write("shader-project.json", "{\"entry\": \"b.frag\"}");
+		OpenProject project = open();
+
+		RoomKept.none(() -> assertNotNull(
+				project.manifest().problem()));
 	}
 
 	@Test

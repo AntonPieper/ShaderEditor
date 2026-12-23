@@ -163,6 +163,10 @@ final class CodeViewSourceEditor {
 	@Nullable
 	private Listener listener;
 	private Document document;
+	private static final int LARGE = 1_000_000;
+	// The document of a file shown last.
+	@Nullable
+	private Document shownFile;
 	// Told that no name of it is known, as this device has not the memory.
 	@Nullable
 	private Document givenUp;
@@ -187,7 +191,7 @@ final class CodeViewSourceEditor {
 	private int inputType = -1;
 	// The text converted from ShaderToy's form last.
 	@Nullable
-	private String converting;
+	private Text converting;
 	// Whether ShaderToy's form is converted, which a file is only in
 	// the library's root.
 	private boolean convert = true;
@@ -430,6 +434,14 @@ final class CodeViewSourceEditor {
 		return TRAILING_WHITE_SPACE.matcher(getText()).replaceAll("");
 	}
 
+	/**
+	 * Whether it shows a file, which its project keeps, of a text too
+	 * long to be copied on the main thread.
+	 */
+	public boolean isLargeFile() {
+		return shownFile == document && document.text().length() > LARGE;
+	}
+
 	/** Show text in place of the old one, without history and errors. */
 	public void setText(@NonNull String text) {
 		show(new Document(Text.of(text)), GLSL);
@@ -461,6 +473,7 @@ final class CodeViewSourceEditor {
 			@NonNull Syntax syntax, @NonNull Knowledge.Scope scope,
 			@Nullable int[] scroll, boolean shaderToy) {
 		show(document, syntax);
+		shownFile = document;
 		this.scope = scope;
 		view.setVersion(scope.version());
 		if (uses != null) {
@@ -468,7 +481,7 @@ final class CodeViewSourceEditor {
 		}
 		// The text as it is now is not the user's doing: only what is
 		// put in after is converted.
-		converting = shaderToy ? getText() : null;
+		converting = shaderToy ? document.text() : null;
 		convert = shaderToy;
 		if (scroll != null) {
 			view.restoreScroll(scroll[0], scroll[1]);
@@ -481,7 +494,7 @@ final class CodeViewSourceEditor {
 	// put in from here on is converted.
 	public void setShaderToy(boolean shaderToy) {
 		if (shaderToy != convert) {
-			converting = shaderToy ? getText() : null;
+			converting = shaderToy ? document.text() : null;
 			convert = shaderToy;
 		}
 	}
@@ -1085,15 +1098,19 @@ final class CodeViewSourceEditor {
 			view.setVersion(scope.version());
 			complete();
 		});
-		if (convert && isShaderToySource(analysis.knowledge())) {
+		// Only if an edit put its mainImage() in (#122): the text is copied
+		// for it.
+		if (convert && !inserted.isEmpty() &&
+				isShaderToySource(analysis.knowledge())) {
 			String source = getText();
-			// Only if an edit put its mainImage() in (#122), and not
-			// again after the conversion was undone.
-			String converted = source.equals(converting)
+			// Not again after the conversion was undone.
+			Text now = document.text();
+			String converted = now == converting || converting != null &&
+					source.equals(converting.toString())
 					? null
 					: ShaderToySource.convert(document, source, inserted);
 			if (converted != null) {
-				converting = source;
+				converting = now;
 				view.bringCaretIntoView();
 			}
 		}

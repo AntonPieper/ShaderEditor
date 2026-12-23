@@ -572,7 +572,9 @@ public final class FileTexts {
 		try {
 			return compare(path, base, mine, unsaved);
 		} catch (OutOfMemoryError e) {
-			return new Checked(Found.TOO_LARGE, null, null, false);
+			// Not that the stored file is too large, which is a conflict: it
+			// was not compared, and is again later.
+			return new Checked(Found.UNAVAILABLE, null, null, false);
 		}
 	}
 
@@ -917,6 +919,8 @@ public final class FileTexts {
 		if (read instanceof ProjectFiles.Failed failed &&
 				ProjectFiles.TOO_LARGE.equals(failed.reason())) {
 			return tooLarge(path, unread, null);
+		} else if (ProjectFiles.isNoMemory(read)) {
+			return tooLargeHere(path, unread);
 		}
 		if (!(read instanceof Content content)) {
 			return unopened(CapturedFiles.problem(path, read), unread,
@@ -943,10 +947,20 @@ public final class FileTexts {
 
 	// Null when they are not text the editor opens.
 	private static Text decode(byte[] bytes) {
-		String text = bytes.length <= Document.MAX_BYTES
-				? SourceText.decode(bytes)
+		List<String> lines = bytes.length <= Document.MAX_BYTES
+				? SourceText.split(bytes)
 				: null;
-		return text != null && text.indexOf('\0') < 0 ? Text.of(text) : null;
+		if (lines == null) {
+			return null;
+		}
+		for (int i = 0; i < lines.size(); ++i) {
+			String line = lines.get(i);
+			if (line.indexOf('\0') >= 0) {
+				return null;
+			}
+			lines.set(i, line.replace('\u00a0', ' '));
+		}
+		return Text.ofLines(lines);
 	}
 
 	private static Unopened picture(ProjectPath path, Unread unread,

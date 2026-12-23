@@ -287,6 +287,14 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 			return;
 		}
 		DraftHolder holder = getDraftHolder();
+		outState.putBoolean(CODE_FOCUSED, refocusCode ||
+				editor.getView().isFocused());
+		if (editor.isLargeFile()) {
+			// Its project has the text, the place and the journal.
+			holder.key = null;
+			holder.text = null;
+			return;
+		}
 		String text = editor.getText();
 		if (holder.key == null || !text.equals(holder.text)) {
 			holder.key = UUID.randomUUID().toString();
@@ -302,8 +310,6 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		}
 		holder.retained = editor.getRetainedState();
 		outState.putString(DRAFT_KEY, holder.key);
-		outState.putBoolean(CODE_FOCUSED, refocusCode ||
-				editor.getView().isFocused());
 		editor.saveInstanceState(outState);
 	}
 
