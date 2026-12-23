@@ -235,10 +235,10 @@
 	<string name="insert_code">Вставить код</string>
 
 	<!-- LoadSampleFragment -->
-	<string name="load_sample">Examples</string>
-	<string name="samples_section_start_here">Start here</string>
-	<string name="samples_section_device_inputs">Device inputs</string>
-	<string name="samples_section_techniques">Techniques</string>
+	<string name="load_sample">Загрузить пример</string>
+	<string name="samples_section_start_here">С чего начать</string>
+	<string name="samples_section_device_inputs">Данные устройства</string>
+	<string name="samples_section_techniques">Приёмы</string>
 	<string name="samples_section_wallpapers">Wallpapers</string>
 	<string name="sample_battery_name">Баттарея</string>
 	<string name="sample_battery_rationale">Plug in the charger; the level rises in pulses</string>
@@ -609,7 +609,7 @@
 	<string name="library_database_in_settings">This is a database backup of an older version: import it in Settings</string>
 	<string name="look_up">Look up</string>
 	<string name="a11y_look_up">Look up %1$s</string>
-	<string name="a11y_code_line">Line %1$d of %2$d</string>
+	<string name="a11y_code_line">Строка %1$d из %2$d</string>
 	<string name="a11y_code_line_error">Line %1$d of %2$d, error</string>
 	<string name="docs_kind_versions">%1$s · %2$s</string>
 	<string name="docs_builtin_function">Built-in function</string>
@@ -675,7 +675,7 @@
 		<item quantity="other">%1$d errors, first on line %2$d</item>
 	</plurals>
 	<string name="a11y_no_errors">No errors</string>
-	<string name="a11y_selected">Selected %1$s</string>
+	<string name="a11y_selected">Выделено: %1$s</string>
 	<string name="reference_show">Show</string>
 	<string name="reference_open">Open</string>
 	<string name="a11y_reference_pass">Pass %1$s</string>
@@ -861,19 +861,19 @@
 	<string name="nav_delete_changed">Changed outside ShaderEditor and deleted as it is now, with what was written there: %s</string>
 	<string name="conflict_others">Changed outside ShaderEditor, with unsaved text: %s</string>
 	<string name="nav_changed_outside">changed outside</string>
-	<string name="find">Find</string>
-	<string name="find_hint">Find</string>
-	<string name="find_close">Close find</string>
-	<string name="find_previous">Previous match</string>
-	<string name="find_next">Next match</string>
+	<string name="find">Найти</string>
+	<string name="find_hint">Найти</string>
+	<string name="find_close">Закрыть поиск</string>
+	<string name="find_previous">Предыдущее совпадение</string>
+	<string name="find_next">Следующее совпадение</string>
 	<string name="find_count">%1$d/%2$s</string>
 	<string name="find_many">9999+</string>
-	<string name="match_case">Match case</string>
-	<string name="whole_word">Whole word</string>
-	<string name="replace">Replace</string>
-	<string name="replace_with">Replace with</string>
-	<string name="replace_all_short">All</string>
-	<string name="a11y_replace_all">Replace all</string>
+	<string name="match_case">Учитывать регистр</string>
+	<string name="whole_word">Слово целиком</string>
+	<string name="replace">Заменить</string>
+	<string name="replace_with">Заменить на</string>
+	<string name="replace_all_short">Все</string>
+	<string name="a11y_replace_all">Заменить все</string>
 	<string name="go_to">Go to</string>
 	<string name="go_to_hint">Name or line</string>
 	<string name="go_to_line_row">Line %1$d</string>
@@ -881,9 +881,9 @@
 	<string name="a11y_back_to_line">Back to line %1$d</string>
 	<string name="a11y_landed">Line %1$d: %2$s</string>
 	<string name="a11y_landed_blank">Line %1$d, blank</string>
-	<string name="a11y_find_match">Match %1$d of %2$s, line %3$d</string>
-	<string name="a11y_find_none">No matches</string>
-	<string name="a11y_find_matches">Matches: %1$s</string>
+	<string name="a11y_find_match">Совпадение %1$d из %2$s, строка %3$d</string>
+	<string name="a11y_find_none">Нет совпадений</string>
+	<string name="a11y_find_matches">Совпадений: %1$s</string>
 	<string name="uses">Uses</string>
 	<string name="uses_count">%1$s in %2$s</string>
 	<string name="uses_searching">Searching…</string>
