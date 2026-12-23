@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.widget;
 
 import android.app.Dialog;
 import android.content.Context;
+import android.content.res.Configuration;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -10,6 +11,7 @@ import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ScrollView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -119,7 +121,11 @@ public final class NumberDialog extends DialogFragment {
 		Context context = requireContext();
 		View view = View.inflate(context, R.layout.dialog_number, null);
 		layout = view.findViewById(R.id.number_layout);
-		layout.setHint(args.getInt(LABEL));
+		// A keyboard in landscape leaves no room for a title: the label
+		// says it then.
+		boolean landscape = getResources().getConfiguration().orientation ==
+				Configuration.ORIENTATION_LANDSCAPE;
+		layout.setHint(args.getInt(landscape ? TITLE : LABEL));
 		layout.setErrorIconDrawable(null);
 		field = view.findViewById(R.id.number);
 		// Only which keyboard comes: a number one would drop what it does
@@ -145,8 +151,22 @@ public final class NumberDialog extends DialogFragment {
 				read();
 			}
 		});
+		// The line under the field comes into sight above the keyboard, and
+		// as much of the field as fits.
+		ScrollView scroll = view.findViewById(R.id.number_scroll);
+		View.OnLayoutChangeListener reveal = (v, left, top, right, bottom,
+				oldLeft, oldTop, oldRight, oldBottom) -> scroll.post(
+				() -> scroll.scrollTo(0, layout.getBottom()));
+		scroll.addOnLayoutChangeListener(reveal);
+		layout.addOnLayoutChangeListener(reveal);
+		// Material's 80dp above and below leave no room between the
+		// keyboard and the status bar.
+		int inset = getResources().getDimensionPixelSize(
+				R.dimen.se_margin_sheet);
 		var dialog = new MaterialAlertDialogBuilder(context)
-				.setTitle(args.getInt(TITLE))
+				.setBackgroundInsetTop(inset)
+				.setBackgroundInsetBottom(inset)
+				.setTitle(landscape ? null : getString(args.getInt(TITLE)))
 				.setView(view)
 				.setNegativeButton(android.R.string.cancel, null)
 				.setPositiveButton(R.string.number_set, (d, w) -> set())
@@ -165,7 +185,9 @@ public final class NumberDialog extends DialogFragment {
 		var window = dialog.getWindow();
 		if (window != null) {
 			window.setSoftInputMode(
-					WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
+					WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE |
+							WindowManager.LayoutParams
+									.SOFT_INPUT_ADJUST_RESIZE);
 		}
 		return dialog;
 	}
