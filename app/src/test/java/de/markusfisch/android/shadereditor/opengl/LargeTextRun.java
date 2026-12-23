@@ -80,6 +80,7 @@ public final class LargeTextRun {
 						Integer.parseInt(args[i + 1]) * 1024);
 				disk = disk != null ? disk : new ProjectOnDisk(new File(args[0]));
 				without.append(run(disk, name));
+				picture = drawn != null ? drawn.preparation() : null;
 			}
 			System.out.println("OK" + without);
 		} catch (OutOfMemoryError e) {
@@ -95,6 +96,8 @@ public final class LargeTextRun {
 	}
 
 	private static OpenProject.Build drawn;
+	// Of the file before, for when it runs again (ProjectHolds.Picture).
+	private static Preparation picture;
 
 	private static String run(ProjectOnDisk disk, String name) {
 		OpenProject project = disk.project;

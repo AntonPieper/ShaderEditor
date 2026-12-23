@@ -56,6 +56,7 @@ public class LargeTextTest {
 	// built below 34 MiB.
 	@Test
 	public void oneLargeFileAfterTheOtherIsBuilt() throws IOException {
-		assertEquals("OK", run(30, 4, "code", "1000", "code", "1000"));
+		assertEquals("OK", run(30, 4, "comments", "1000", "code",
+				"1000"));
 	}
 }
