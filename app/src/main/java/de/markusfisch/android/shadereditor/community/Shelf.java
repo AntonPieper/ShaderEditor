@@ -18,7 +18,8 @@ import java.util.TreeSet;
 import java.util.regex.Pattern;
 
 /**
- * What of Community is on the phone, and which authors are hidden.
+ * What of Community is on the phone, and which authors and shaders are
+ * hidden.
  *
  * Two places: the cache (the site's files, pictures; at most a given
  * number of bytes, the oldest out first; Android may clear it) and the
@@ -211,7 +212,7 @@ public final class Shelf {
 		}
 	}
 
-	/** The authors the person hid, sorted. */
+	/** The authors and the ids of shaders the person hid, sorted. */
 	public synchronized List<String> hidden() {
 		return new ArrayList<>(hidden);
 	}
@@ -220,16 +221,19 @@ public final class Shelf {
 		return hidden.contains(author);
 	}
 
-	/** Throws when the disk does not take the list; it is then unchanged. */
-	public synchronized void hide(String author) throws IOException {
-		change(hidden.add(author));
+	/**
+	 * Returns whether the list changed. Throws when the disk does not take
+	 * the list; it is then unchanged.
+	 */
+	public synchronized boolean hide(String author) throws IOException {
+		return change(hidden.add(author));
 	}
 
-	public synchronized void unhide(String author) throws IOException {
-		change(hidden.remove(author));
+	public synchronized boolean unhide(String author) throws IOException {
+		return change(hidden.remove(author));
 	}
 
-	private void change(boolean changed) throws IOException {
+	private boolean change(boolean changed) throws IOException {
 		if (changed) {
 			try {
 				replace(new File(kept, "hidden"), String.join("\n", hidden)
@@ -245,6 +249,7 @@ public final class Shelf {
 				throw e;
 			}
 		}
+		return changed;
 	}
 
 	// Counts again from the disk and removes the oldest down to three

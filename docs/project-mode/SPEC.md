@@ -40,7 +40,7 @@ A folder with a `main.frag` needs no manifest to be a project. The manifest exis
 
 A file belongs to the project of the nearest folder upwards that holds a `shader-project.json` or a `main.frag`, its own folder first and the root last. The top of the app's own storage is where projects and loose files lie, and is no project itself, whatever it holds. The `entry` of that manifest (`main.frag` where it names none) is that folder's main entry (DECISIONS, A folder with a manifest is a project). A file with no such folder above it belongs to no project: it runs, and has no libraries. Only what lies below the root is seen: where Android granted `Rain/passes` alone, its files do not know `Rain`.
 
-A project is whole when everything it reads lies in its folder: it can then be moved, copied and shared as it is. A `"..."` reference may still leave the project folder with `../`, as in C, up to the root; the app adds none, and code used by several projects is a library (section 8.1).
+A project is whole when everything it reads lies in its folder: it can then be moved, copied and shared as it is. A `"..."` reference may still leave the project folder with `../`, as in C, up to the root; the app adds one only where it moves or copies a file away from what the file names, and code used by several projects is a library (section 8.1).
 
 Not decided for a project below the root; until it is, the rule below and Set default shader speak of the root:
 
@@ -356,24 +356,20 @@ Map every prepared line back to original file and line, preserving an include st
 
 A library is an ordinary folder, and may be a project like any other. Writing one's own, using it and updating its copies needs no connection, no account and no author name. An id such as `anna/noise` exists only once it is published; a connection is needed only to fetch from the community or publish to it.
 
-A project that uses a library holds a copy of its files in `lib/<name>/`. Its manifest names a published one with its version:
+A project that uses a library holds a copy of its files in `lib/<name>/`. Its manifest says where each came from, a published one by its id and version, one's own by the path to its folder:
 
 ```json
-{"libraries": {"noise": "anna/noise@3"}}
+{"libraries": {"noise": "anna/noise@3", "glow": "../glow"}}
 ```
 
-The key is the folder in `lib/`: one path segment without `>` or a dot at its start; keys that differ only in case are an error. The value is the id, `@`, and the version, a whole number from 1. **A build never asks for it**: it reads the files in `lib/`, and a folder there that the manifest does not name works the same. Only adding a library and looking for a newer version read the value, when the user taps, one library at its own source. Nothing is searched, indexed or fetched otherwise.
+The key is the folder in `lib/`: one path segment without `>` or a dot at its start; keys that differ only in case are an error. The value is the id, `@`, and the version, a whole number from 1; or a path that begins with `../`, from the folder of the manifest. **A build never asks for it**: it reads the files in `lib/`, and a folder there that the manifest does not name works the same. Only adding a library, looking for a newer version and comparing with one's own read the value, when the user taps, one library at its own source. Nothing is searched, indexed or fetched otherwise.
 
 - **What is copied** is the library's folder without its manifest, its `main.frag` and its `lib/`, and with its `LICENSE` and notices, also where they lay above the folder. A library whose files name one outside what is copied cannot be added; the message names the line.
 - **Inside a library** its own files name each other with `"..."`.
 - **A library that uses a library** says `<sdf/shapes.glsl>` and names `sdf` in its own manifest. All of them lie side by side in the `lib/` of the project that is built, so there is one copy and one version of each name. Adding or updating a library adds those it names that are missing, and says which; one that is there in an older version than named is reported and stays. Where the name is taken by a library of another source, the new one is not added, and the message names both.
 - **Two functions of one name** and the same parameters are a compile error, as in C, and the message names both places. The app renames nothing; the way out is another name, in one's own code or in the copy. A file included twice without an include guard gives the same error.
 - **The copy is the project's own file** and may be edited. A newer version replaces the folder: the app first names the files that would change or go, and offers to keep the old folder beside it (`lib/noise 2/`).
-
-Not decided:
-
-- whether the manifest records where a library of one's own came from, as a path (`"noise": "../noise"`), or the user picks its folder each time;
-- how a change made in a project's copy gets back into one's own library.
+- **A copy of one's own library** is compared with it on a tap. Where they differ, either one can be put into the place of the other: the app shows when each was changed, preselects the later, and offers to keep the old files as above. The library's own manifest, `main.frag` and `lib/` stay. Where the path leads to no folder any more, the app asks once for the folder and writes the new path.
 
 ## 9. Diagnostics and revision activation
 
@@ -387,7 +383,7 @@ Follow UX.md for the native picker, saving in place, external edits, drafts, and
 
 Render immutable snapshots of the selected dependency closure, overlaid with current drafts. Do not clone or recursively read an entire folder on open. Capture each required file once for a build; all consumers of it use those bytes. Check available revisions/content on acquisition and before publishing when practical. Retry/report observed concurrent changes. Providers need not offer a transaction across files, so do not claim a globally atomic external snapshot. Once acquired, candidate bytes remain immutable: no lazy read of newer provider content midway through preparation/drawing.
 
-Share and Save a copy gather the selected entry plus the transitive closure of shader inputs, literal includes, and local images, following both current and previous edges. Where that closure holds a file of a library the manifest names, its whole folder goes along, its licence with it, and so does the manifest of each project whose libraries are read. Never implicitly copy unrelated files. Preserve root-relative paths so relative references remain valid. A dependency-free shader may be shared as a single shader document only when no manifest metadata is required to preserve its meaning. Otherwise use a ZIP in which every project lies in a folder; one that is the root itself gets a folder of its name; include a minimal v1 manifest when needed to make the selected entry portable. Adjust the manifest only in the copy, never as a side effect in the source folder. Allow explicit extra files; omit app state and VCS administration directories. Save a copy uses the same collection rules and switches to the copy only on successful completion.
+Share and Save a copy gather the selected entry plus the transitive closure of shader inputs, literal includes, and local images, following both current and previous edges. Where that closure holds a file of a library the manifest names, its whole folder goes along, its licence with it, and so does the manifest of each project whose libraries are read. Never implicitly copy unrelated files. Preserve root-relative paths so relative references remain valid. A dependency-free shader may be shared as a single shader document only when no manifest metadata is required to preserve its meaning. Otherwise use a ZIP in which every project lies in a folder; one that is the root itself gets a folder of its name; include a minimal v1 manifest when needed to make the selected entry portable. Adjust the manifest only in the copy, never as a side effect in the source folder: what leaves the app has no entry with a path to a library of one's own, which means nothing elsewhere, while its files in `lib/` go along; Save a copy writes the path from the new place, or leaves it out where the new root does not hold the library. Allow explicit extra files; omit app state and VCS administration directories. Save a copy uses the same collection rules and switches to the copy only on successful completion.
 
 Sharing does not require successful compilation. Dependency collection is a tolerant use of the same lexer/path rules, not a second guessed language. If malformed directives, missing files, or unreadable resources prevent complete collection, identify them and allow explicit extras or an acknowledged incomplete source package. Never describe that package as self-contained. Invalid/unsupported existing manifests are not silently downgraded; an incomplete source export retains that file as-is, with the limitation shown.
 

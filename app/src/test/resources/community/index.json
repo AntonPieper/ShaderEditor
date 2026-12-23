@@ -51,6 +51,7 @@
     },
     {
      "id": "anton/Ink",
+     "entry": "Ink/main.frag",
      "name": "Ink",
      "line": "Tilt the phone; the ink drifts downhill",
      "author": "anton",

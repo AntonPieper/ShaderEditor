@@ -931,4 +931,29 @@
 	<string name="controls_hue">Colour</string>
 	<string name="controls_strength">Strength</string>
 	<string name="controls_brightness">Brightness</string>
+	<string name="about_shader">About %s</string>
+	<string name="about_licence">%s licence</string>
+	<string name="about_licence_other">its own licence</string>
+	<string name="about_files">Show its files</string>
+	<string name="about_like">Like or comment</string>
+	<string name="about_apart">Hide or report…</string>
+	<string name="about_report">Report the shader %s on GitHub</string>
+	<string name="about_hide">Hide %s</string>
+	<string name="about_hide_author">Hide everything by %s</string>
+	<string name="about_back">You can undo this in Settings, under Hidden in Explore</string>
+	<string name="about_hidden">%s is hidden</string>
+	<string name="about_hidden_author">Shaders by %s are hidden</string>
+	<string name="about_not_hidden">%s cannot be hidden now</string>
+	<string name="about_not_hidden_author">Shaders by %s cannot be hidden now</string>
+	<string name="copy_busy">A copy is still being saved</string>
+	<string name="about_no_browser">No app on this device can open web pages</string>
+	<string name="pref_hidden">Hidden in Explore</string>
+	<string name="pref_hidden_author">Everything by %s</string>
+	<string name="pref_hidden_none">Nothing is hidden.</string>
+	<string name="pref_hidden_pick">Choose what to show again</string>
+	<string name="pref_show_again">Show again</string>
+	<plurals name="about_likes">
+		<item quantity="one">%d like · opens GitHub</item>
+		<item quantity="other">%d likes · opens GitHub</item>
+	</plurals>
 </resources>
