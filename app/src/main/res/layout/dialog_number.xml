@@ -1,23 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Other…: a step typed for the tuning bar. -->
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- Other…: a number typed. It scrolls where keyboard and large text
+leave no room. -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+	android:id="@+id/number_scroll"
 	android:layout_width="match_parent"
 	android:layout_height="wrap_content"
 	android:paddingHorizontal="@dimen/se_margin_sheet"
 	android:paddingTop="@dimen/se_dialog_field_top">
 
 	<com.google.android.material.textfield.TextInputLayout
+		android:id="@+id/number_layout"
 		style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
 		android:layout_width="match_parent"
-		android:layout_height="wrap_content"
-		android:hint="@string/tuning_step_title">
+		android:layout_height="wrap_content">
 
 		<com.google.android.material.textfield.TextInputEditText
-			android:id="@+id/step"
+			android:id="@+id/number"
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
+			android:imeOptions="actionDone|flagNoExtractUi"
 			android:importantForAutofill="no"
-			android:inputType="numberDecimal"
-			android:selectAllOnFocus="true" />
+			android:selectAllOnFocus="true"
+			android:singleLine="true" />
 	</com.google.android.material.textfield.TextInputLayout>
-</FrameLayout>
+</ScrollView>

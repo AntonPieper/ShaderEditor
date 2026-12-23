@@ -2,8 +2,10 @@ package de.markusfisch.android.shadereditor.widget;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.content.ContextWrapper;
 import android.graphics.Paint;
 import android.text.Editable;
+import android.text.InputType;
 import android.text.SpannableString;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
@@ -30,9 +32,9 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsAnimationCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.fragment.app.FragmentActivity;
 
 import com.google.android.material.button.MaterialButton;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.slider.Slider;
 
 import java.math.BigDecimal;
@@ -75,6 +77,8 @@ public class TuningBar extends LinearLayout {
 		void retargeted(@NonNull TuningSession.Tuned tuned);
 	}
 
+	/** The key of the field a step of one's own is typed in. */
+	public static final String STEP_FIELD = "tuning_step";
 	private static final String[] XYZW = {"x", "y", "z", "w"};
 	private static final String[] RGBA = {"r", "g", "b", "a"};
 
@@ -961,6 +965,11 @@ public class TuningBar extends LinearLayout {
 
 	/** Close the bar without telling the session: it ended. */
 	public void close() {
+		// A step typed for this number is no other's.
+		if (isAttachedToWindow()) {
+			NumberDialog.dismiss(activity().getSupportFragmentManager(),
+					STEP_FIELD);
+		}
 		tuned = null;
 		focusing = false;
 		session = null;
@@ -1190,7 +1199,7 @@ public class TuningBar extends LinearLayout {
 		}
 		items.setGroupCheckable(1, true, true);
 		items.add(2, steps.size(), steps.size(),
-				R.string.tuning_step_other);
+				R.string.number_other);
 		menu.setOnMenuItemClickListener(item -> {
 			if (item.getItemId() < steps.size()) {
 				setStep(steps.get(item.getItemId()));
@@ -1207,22 +1216,25 @@ public class TuningBar extends LinearLayout {
 		if (now == null) {
 			return;
 		}
+		var activity = activity();
+		var fragments = activity.getSupportFragmentManager();
+		fragments.setFragmentResultListener(STEP_FIELD, activity,
+				(key, result) -> setStep(new BigDecimal(
+						result.getString(NumberDialog.VALUE))));
+		NumberDialog.show(fragments, STEP_FIELD, R.string.tuning_step_title,
+				R.string.tuning_step_title, TuningStep.label(now.step()),
+				InputType.TYPE_CLASS_NUMBER |
+						InputType.TYPE_NUMBER_FLAG_DECIMAL,
+				new StepRule(now.place().type));
+	}
+
+	// The activity the bar is in, whatever wraps its context.
+	private FragmentActivity activity() {
 		Context context = getContext();
-		View view = inflate(context, R.layout.dialog_tuning_step, null);
-		EditText field = view.findViewById(R.id.step);
-		field.setText(TuningStep.label(now.step()));
-		new MaterialAlertDialogBuilder(context)
-				.setTitle(R.string.tuning_step_title)
-				.setView(view)
-				.setNegativeButton(android.R.string.cancel, null)
-				.setPositiveButton(android.R.string.ok, (d, w) -> {
-					BigDecimal step = TuningStep.parse(
-							field.getText().toString(), now.place().type);
-					if (step != null) {
-						setStep(step);
-					}
-				})
-				.show();
+		while (!(context instanceof FragmentActivity)) {
+			context = ((ContextWrapper) context).getBaseContext();
+		}
+		return (FragmentActivity) context;
 	}
 
 	private void setStep(@NonNull BigDecimal step) {
