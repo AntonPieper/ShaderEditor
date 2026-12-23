@@ -315,7 +315,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 				reasons.add(ProjectDiagnostic.error(
 						"too large to run on this device"));
 			}
-			var wrong = pass != null ? pass.wrongBackbuffer() : null;
+			var wrong = pass != null ? pass.wrongBackbuffer(
+					plan.format(i, 0).whole) : null;
 			if (wrong != null) {
 				reasons.add(wrong);
 			}
@@ -612,15 +613,20 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 		// The targets read with mipmaps that can have them; the inputs
 		// of the others read them with their base filter, and say why.
-		var why = new String[sizes.length];
+		var why = new String[sizes.length][];
 		var mipmaps = new int[sizes.length];
 		for (int i = 0; i < sizes.length; ++i) {
 			// One that draws its levels itself has them.
 			if (mipmapped[i] != 0 && sizes[i] != null &&
 					plan.passes().get(i).target().levels() == 1) {
-				why[i] = formats.noMipmaps(plan.passes().get(i).target()
-						.format(), sizes[i].width(), sizes[i].height());
-				mipmaps[i] = why[i] == null ? mipmapped[i] : 0;
+				why[i] = new String[Integer.SIZE];
+				for (int at = 0; at < Integer.SIZE; ++at) {
+					if ((mipmapped[i] & 1 << at) != 0) {
+						why[i][at] = formats.noMipmaps(plan.format(i, at),
+								sizes[i].width(), sizes[i].height());
+						mipmaps[i] |= why[i][at] == null ? 1 << at : 0;
+					}
+				}
 			}
 		}
 		for (var linked : passes) {
@@ -650,12 +656,11 @@ final class PlanRuntime implements ShaderSwap.Build {
 			targets[i] = PassTarget.create(device, target,
 					sizes[i], schedule.textures(i),
 					schedule.keepsHistory(i), schedule.locations(i),
-					mipmaps[i], formats, errors);
+					mipmaps[i], plan.formats(i, schedule.locations(i)),
+					formats, errors);
 			if (targets[i] != null && before != null) {
 				targets[i].goOnFrom(before, stretcher,
-						formats.filters(target.format())
-								? sampling(target.present())
-								: Sampling.PASS);
+						sampling(target.present()), formats);
 			}
 			if (before != null) {
 				before.release();
@@ -684,7 +689,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 			if ((target == null) != (sizes[i] == null) ||
 					(target != null && (!target.fits(pass, sizes[i],
 							schedule.textures(i), schedule.keepsHistory(i),
-							schedule.locations(i), mipmaps[i]) ||
+							schedule.locations(i), mipmaps[i],
+							plan.formats(i, schedule.locations(i))) ||
 							!pass.file().equals(from.plan.passes().get(i)
 									.target().file())))) {
 				return false;
@@ -911,7 +917,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 					var size = targets[pass].size();
 					sources.add(fileOf(pass), location, texture,
 							size.width(), size.height(),
-							targets[pass].format());
+							targets[pass].format(location));
 				}
 			}
 		}
@@ -937,7 +943,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 				return null;
 			}
 			pasts.add(new ShaderState.Past(pass, fileOf(pass), target.size(),
-					target.format(), target.read(), completed, older));
+					target.formats(), target.read(), completed, older));
 		}
 		return pasts.isEmpty() ? null : pasts;
 	}
@@ -967,7 +973,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			var past = pasts.get(i++);
 			if (past.pass() != pass || !past.file().equals(fileOf(pass)) ||
 					!past.size().equals(target.size()) ||
-					past.format() != target.format() ||
+					!past.formats().equals(target.formats()) ||
 					past.locations() != target.read() ||
 					past.completed().length != Integer.bitCount(
 							target.read()) * target.levels()) {
@@ -1219,16 +1225,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// The out variable an initial picture is drawn into: the first the
 	// pass reads of the frame before, else the one at location 0.
 	private int seeded(int pass) {
-		int seeded = Integer.MAX_VALUE;
-		for (var input : plan.passes().get(pass).inputs()) {
-			var source = input.source();
-			if (source.kind() == RenderPlan.Source.Kind.PASS &&
-					source.pass() == pass &&
-					input.frame() == Frame.PREVIOUS) {
-				seeded = Math.min(seeded, source.output());
-			}
-		}
-		return backbuffer[pass] || seeded == Integer.MAX_VALUE ? 0 : seeded;
+		return backbuffer[pass] ? 0 : PlanSupport.seeded(plan, pass);
 	}
 
 	// Every level of its target, each as many times as steps= says. On

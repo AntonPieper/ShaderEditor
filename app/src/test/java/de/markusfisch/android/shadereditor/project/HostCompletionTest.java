@@ -316,7 +316,8 @@ public class HostCompletionTest {
 
 	@Test
 	public void offersTheCommands() {
-		assertEquals(List.of("input", "target", "control", "sound"),
+		assertEquals(List.of("input", "target", "output", "control",
+						"sound"),
 				words("#pragma se |"));
 		assertEquals("#pragma se control |",
 				choose("#pragma se c|", "control"));

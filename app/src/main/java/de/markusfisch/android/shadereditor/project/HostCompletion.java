@@ -105,7 +105,7 @@ public final class HostCompletion {
 	static final List<String> CONTROL_OPTIONS = List.of(
 			"min", "max", "choices");
 	private static final List<String> COMMANDS = List.of("input", "target",
-			"control", "draw", "sound");
+			"output", "control", "draw", "sound");
 	private static final String INITIAL = "initial=\"";
 	private static final String UP = "../";
 
@@ -133,10 +133,11 @@ public final class HostCompletion {
 		Token at = tokens.at;
 		if (tokens.command == null) {
 			List<String> commands = new ArrayList<>(COMMANDS);
-			// A target and a sound are a pass's, what is drawn its vertex
-			// shader's; an include has controls alone.
+			// A target, its outputs and a sound are a pass's, what is drawn
+			// its vertex shader's; an include has controls alone.
 			if (stage != ShaderStage.FRAGMENT) {
 				commands.remove("target");
+				commands.remove("output");
 				commands.remove("sound");
 			}
 			if (stage != ShaderStage.VERTEX) {
@@ -544,6 +545,7 @@ public final class HostCompletion {
 		for (String key : input ? INPUT_OPTIONS
 				: tokens.command.equals("control") ? CONTROL_OPTIONS
 				: tokens.command.equals("draw") ? HostDirective.DRAW_KEYS
+				: tokens.command.equals("output") ? HostDirective.OUTPUT_KEYS
 				: TARGET_OPTIONS) {
 			if (fits(key, tokens)) {
 				keys.add(key + (key.equals("initial") || key.equals("choices")
@@ -624,6 +626,7 @@ public final class HostCompletion {
 			case "input" -> HostDirective.INPUT_KEYS;
 			case "control" -> HostDirective.CONTROL_KEYS;
 			case "draw" -> HostDirective.DRAW_KEYS;
+			case "output" -> HostDirective.OUTPUT_KEYS;
 			default -> HostDirective.TARGET_KEYS;
 		}).contains(key);
 		if (values == null || !known) {

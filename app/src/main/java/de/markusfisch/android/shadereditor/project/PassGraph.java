@@ -354,8 +354,13 @@ final class PassGraph {
 		diagnostics.addAll(vertex.diagnostics());
 		HostDirective.Target target = vertex.target();
 		HostDirective.Draw draw = vertex.draw();
-		HostDirective.Format format = node.source.target() != null
-				? node.source.target().format() : null;
+		// Of several outputs the first that cannot be blended.
+		HostDirective.Format format = null;
+		for (PassOutputs.Output output : node.source.outputs()) {
+			format = format != null && format.bits == 32 ? format
+					: format(node, output.location());
+		}
+		format = format != null ? format : format(node, 0);
 		if (target != null) {
 			error(target.file(), target.line(), "The target of a pass is " +
 					"set in its fragment shader, move this line to " +
@@ -378,7 +383,7 @@ final class PassGraph {
 			error(draw.file(), draw.line(), "Without blend= a later " +
 					"version draws what is nearer over what is behind; " +
 					"this one needs blend=add or blend=mix");
-		} else if (format != null && format.bits == 32) {
+		} else if (format.bits == 32) {
 			error(draw.file(), draw.line(), "blend=" +
 					draw.blend().name().toLowerCase(Locale.ROOT) + " into " +
 					(format.whole ? "whole numbers is not possible, remove it"
@@ -456,6 +461,11 @@ final class PassGraph {
 		if (target != null) {
 			error(target.file(), target.line(), "A sound is always drawn " +
 					"256 samples at a time, remove se target");
+		}
+		for (HostDirectives.OutputFormat output :
+				node.source.outputFormats()) {
+			error(output.file(), output.line(), "A sound is always made " +
+					"of the same numbers, remove se output");
 		}
 		HostDirective.Draw draw = node.source.draw();
 		if (draw != null) {
@@ -571,11 +581,12 @@ final class PassGraph {
 		return producer;
 	}
 
-	// How a pass is read, by what its target holds.
-	private static TextureKind kind(Node producer) {
-		HostDirective.Target target = producer.source.target();
-		return target != null && target.format() != null &&
-				target.format().whole ? TextureKind.WHOLE : TextureKind.FLAT;
+	// What the target of a pass holds at location.
+	private static HostDirective.Format format(Node node, int location) {
+		HostDirective.Target target = node.source.target();
+		return PassOutputs.format(node.source.outputs(), location,
+				target != null && target.format() != null ? target.format()
+						: HostDirective.Format.RGBA8);
 	}
 
 	// The options of an input that depend on what its file is; the
@@ -589,7 +600,9 @@ final class PassGraph {
 			if (producer.source == null) {
 				return 0;
 			}
-			TextureKind kind = kind(producer);
+			int location = location(input, producer);
+			TextureKind kind = format(producer, location).whole
+					? TextureKind.WHOLE : TextureKind.FLAT;
 			if (input.texture() != null && input.texture() != kind) {
 				error(input.file(), input.line(), (kind == TextureKind.WHOLE
 						? source + " draws whole numbers, which are read as "
@@ -597,7 +610,7 @@ final class PassGraph {
 						node.language.declaration(kind, input.uniform()) +
 						", not " + node.language.type(input.texture()));
 			}
-			return location(input, producer);
+			return location;
 		} else if (input.texture() == TextureKind.WHOLE) {
 			error(input.file(), input.line(), source + " is a picture and " +
 					"holds no whole numbers, read it as " +

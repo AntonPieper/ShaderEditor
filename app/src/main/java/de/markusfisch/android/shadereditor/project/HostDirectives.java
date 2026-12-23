@@ -25,6 +25,8 @@ import de.markusfisch.android.shadereditor.project.HostDirective.TextureKind;
  * @param sound       the shader whose pixels are the sound, or null
  * @param references  paths that invalid directives name: not in inputs
  *                    nor the target, and still files the build depends on
+ * @param outputs     the formats of single out variables, by the line of
+ *                    the text, from 1, that declares them; 0 for none
  * @param draw        what a vertex shader draws, null when it says nothing
  * @param diagnostics assembly diagnostics followed by directive ones
  */
@@ -36,10 +38,16 @@ public record HostDirectives(
 		Target target,
 		Reference sound,
 		List<Reference> references,
+		Map<Integer, OutputFormat> outputs,
 		HostDirective.Draw draw,
 		List<ProjectDiagnostic> diagnostics) {
 	/** A path named on a 1-based line of file. */
 	public record Reference(ProjectPath path, ProjectPath file, int line) {
+	}
+
+	/** What a 1-based line of file says of the declaration after it. */
+	public record OutputFormat(HostDirective.Format format, ProjectPath file,
+			int line) {
 	}
 
 	// The GLSL types an input can be declared with.
@@ -56,12 +64,15 @@ public record HostDirectives(
 			"[A-Za-z_][A-Za-z0-9_]*|\\S");
 	private static final String SHAPE =
 			"write it as: uniform sampler2D name;";
+	private static final String OUTPUT_SHAPE =
+			"write it as: layout(location = 1) out vec4 name;";
 
 	public HostDirectives {
 		lines = List.copyOf(lines);
 		inputs = List.copyOf(inputs);
 		controls = List.copyOf(controls);
 		references = List.copyOf(references);
+		outputs = Map.copyOf(outputs);
 		diagnostics = List.copyOf(diagnostics);
 	}
 
@@ -76,7 +87,8 @@ public record HostDirectives(
 		return new HostDirectives(parser.lines, assembly.sourceMap(),
 				parser.inputs, new ArrayList<>(parser.controls.values()),
 				parser.target, parser.sound,
-				parser.references, parser.draw, diagnostics);
+				parser.references, parser.outputs, parser.draw,
+				diagnostics);
 	}
 
 	public String text() {
@@ -108,6 +120,8 @@ public record HostDirectives(
 		private Target target;
 		private int targetLine;
 		private Reference sound;
+		private final Map<Integer, OutputFormat> outputs =
+				new LinkedHashMap<>();
 		private HostDirective.Draw draw;
 		private int drawLine;
 
@@ -261,6 +275,13 @@ public record HostDirectives(
 					directive.input() != null) {
 				return input(directive.input(),
 						directive.diagnostics().isEmpty(), line, at);
+			}
+			if (directive.output() != null) {
+				if (attach(line, at, "output", OUTPUT_SHAPE, true) != null) {
+					outputs.put(found, new OutputFormat(directive.output(),
+							at.file(), at.line()));
+				}
+				return true;
 			}
 			if (directive.command() == HostDirective.Command.CONTROL) {
 				return directive.diagnostics().isEmpty() &&

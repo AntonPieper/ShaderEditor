@@ -174,7 +174,7 @@ public class HostDirectiveTest {
 
 	@Test
 	public void rejectsMisspelledNamespace() {
-		for (String command : List.of("input", "target")) {
+		for (String command : List.of("input", "target", "output")) {
 			for (String separator : List.of(".", "::", "_")) {
 				ProjectDiagnostic error = HostDirective.checkSpelling(
 						"se" + separator + command + " x", AT);

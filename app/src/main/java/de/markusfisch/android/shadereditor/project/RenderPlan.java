@@ -124,6 +124,23 @@ public record RenderPlan(
 		}
 	}
 
+	/** What the target of pass holds of the out variable at location. */
+	public Format format(int pass, int location) {
+		return PassOutputs.format(programs.get(passes.get(pass).program())
+				.outputs(), location, passes.get(pass).target().format());
+	}
+
+	/** The same of each location that is a bit of read, ascending. */
+	public Format[] formats(int pass, int read) {
+		Format[] formats = new Format[Integer.bitCount(read)];
+		for (int slot = 0, at = 0; slot < formats.length; ++at) {
+			if ((read & 1 << at) != 0) {
+				formats[slot++] = format(pass, at);
+			}
+		}
+		return formats;
+	}
+
 	/**
 	 * The vertex shader of a pass, as a {@link Program}'s fragment shader:
 	 * includes expanded, host directives blanked; lacks as there.

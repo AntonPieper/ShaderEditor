@@ -20,6 +20,7 @@ import java.util.regex.Pattern;
  *                diagnostics report a problem with it
  * @param target  null unless valid
  * @param draw    null unless valid
+ * @param output  the format of an out variable, null unless valid
  * @param path    the file the line names as a source, initial or sound,
  *                also when other parts are invalid; null when it names
  *                none or the path itself is invalid
@@ -30,13 +31,14 @@ public record HostDirective(
 		ControlLine control,
 		Target target,
 		Draw draw,
+		Format output,
 		ProjectPath path,
 		List<ProjectDiagnostic> diagnostics) {
 	public static final String MICROPHONE = "microphone";
 	public static final String SOUND = "sound";
 	// The sources a word names.
 	static final List<String> WORDS = List.of(MICROPHONE, SOUND);
-	public enum Command {INPUT, TARGET, CONTROL, DRAW, SOUND}
+	public enum Command {INPUT, TARGET, OUTPUT, CONTROL, DRAW, SOUND}
 	public enum Frame {CURRENT, PREVIOUS}
 	public enum Filter {NEAREST, LINEAR}
 	// Which way up the screen is held while the picture is alone on it.
@@ -199,6 +201,7 @@ public record HostDirective(
 	static final List<String> TARGET_KEYS = List.of(
 			"scale", "size", "format", "initial", "present", "fps", "steps",
 			"levels", "order", "orientation");
+	static final List<String> OUTPUT_KEYS = List.of("format");
 	static final List<String> CONTROL_KEYS = List.of(
 			"min", "max", "choices");
 	static final List<String> DRAW_KEYS = List.of(
@@ -215,11 +218,11 @@ public record HostDirective(
 	/** More than the largest texture of any device has. */
 	private static final int MAX_LEVELS = 16;
 	private static final Pattern MISSPELLED = Pattern.compile(
-			"se(\\.|::|_)(input|target|control|draw|sound)\\b.*", Pattern.DOTALL);
-	// se input, target, control, draw or sound behind other text: the
+			"se(\\.|::|_)(input|target|output|control|draw|sound)\\b.*", Pattern.DOTALL);
+	// se input, target, output, control, draw or sound behind other text: the
 	// compiler would ignore the line.
 	private static final Pattern MISPLACED = Pattern.compile(
-			"\\bse(\\s+|\\.|::|_)(input|target|control|draw|sound)\\b");
+			"\\bse(\\s+|\\.|::|_)(input|target|output|control|draw|sound)\\b");
 	private static final Pattern DECIMAL = Pattern.compile(
 			"[0-9]+(\\.[0-9]*)?|\\.[0-9]+");
 	private static final Pattern WHOLE = Pattern.compile("[0-9]+");
@@ -286,7 +289,8 @@ public record HostDirective(
 		Reader reader = new Reader(at);
 		Command command = reader.parse(text);
 		return new HostDirective(command, reader.input, reader.control,
-				reader.target, reader.draw, reader.named, reader.diagnostics);
+				reader.target, reader.draw, reader.output, reader.named,
+				reader.diagnostics);
 	}
 
 	private static ProjectDiagnostic error(SourceLocation at, String message) {
@@ -301,6 +305,7 @@ public record HostDirective(
 		private ControlLine control;
 		private Target target;
 		private Draw draw;
+		private Format output;
 		private ProjectPath named;
 
 		private Reader(SourceLocation at) {
@@ -313,12 +318,13 @@ public record HostDirective(
 				return null;
 			} else if (tokens.size() < 2) {
 				error("#pragma se needs a command, write #pragma se " +
-						"input, target, control, draw or sound");
+						"input, target, output, control, draw or sound");
 				return null;
 			}
 			Command command = switch (tokens.get(1)) {
 				case "input" -> Command.INPUT;
 				case "target" -> Command.TARGET;
+				case "output" -> Command.OUTPUT;
 				case "control" -> Command.CONTROL;
 				case "draw" -> Command.DRAW;
 				case "sound" -> Command.SOUND;
@@ -328,6 +334,8 @@ public record HostDirective(
 				input(tokens);
 			} else if (command == Command.TARGET) {
 				target(tokens);
+			} else if (command == Command.OUTPUT) {
+				output(tokens);
 			} else if (command == Command.CONTROL) {
 				control(tokens);
 			} else if (command == Command.DRAW) {
@@ -336,8 +344,8 @@ public record HostDirective(
 				sound(tokens);
 			} else {
 				error("Unknown command se " + tokens.get(1) + ", only " +
-						"#pragma se input, target, control, draw and sound " +
-						"exist");
+						"#pragma se input, target, output, control, draw " +
+						"and sound exist");
 			}
 			return command;
 		}
@@ -482,6 +490,18 @@ public record HostDirective(
 						size != null ? size[1] : null,
 						format, initialPath, present, fps, steps,
 						levels, order, orientation);
+			}
+		}
+
+		private void output(List<String> tokens) {
+			int errors = diagnostics.size();
+			Map<String, String> options = options(tokens, 2, OUTPUT_KEYS,
+					"output");
+			if (options.isEmpty() && diagnostics.size() == errors) {
+				error("#pragma se output needs a format, for example " +
+						"#pragma se output format=rgba16f");
+			} else if (diagnostics.size() == errors) {
+				output = choice(options, "format", Format.values());
 			}
 		}
 

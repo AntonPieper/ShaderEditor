@@ -227,8 +227,7 @@ final class PlanPass {
 	// What GL reads in a backbuffer that is not of the kind of numbers the
 	// pass draws is undefined, and it says so to nobody. Null when it is.
 	@Nullable
-	ProjectDiagnostic wrongBackbuffer() {
-		boolean whole = pass.target().format().whole;
+	ProjectDiagnostic wrongBackbuffer(boolean whole) {
 		for (var binding : bindings.passes) {
 			var sampler = binding.sampler();
 			if (UniformTable.BACKBUFFER.equals(sampler.name()) &&

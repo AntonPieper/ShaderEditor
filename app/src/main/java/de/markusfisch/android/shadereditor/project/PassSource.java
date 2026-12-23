@@ -26,6 +26,7 @@ import de.markusfisch.android.shadereditor.project.HostDirective.Target;
  *                   mainImage as Shadertoy's form does, 0 if none
  * @param outputs    its out variables, which an input reads by name;
  *                   none of a vertex shader
+ * @param outputFormats what the text says of the formats of single ones
  * @param draw       what a vertex shader draws, or null
  */
 record PassSource(
@@ -43,6 +44,7 @@ record PassSource(
 		boolean entryPoint,
 		int shaderToyLine,
 		List<PassOutputs.Output> outputs,
+		List<HostDirectives.OutputFormat> outputFormats,
 		HostDirective.Draw draw) {
 	PassSource {
 		lines = List.copyOf(lines);
@@ -52,5 +54,6 @@ record PassSource(
 		references = List.copyOf(references);
 		diagnostics = List.copyOf(diagnostics);
 		outputs = List.copyOf(outputs);
+		outputFormats = List.copyOf(outputFormats);
 	}
 }

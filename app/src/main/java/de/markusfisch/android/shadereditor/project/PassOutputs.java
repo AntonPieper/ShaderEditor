@@ -25,10 +25,11 @@ public final class PassOutputs {
 	 * location is -1 where no layout says it and there are several, or
 	 * where fault says why the number is not one; a single output, or one
 	 * in a condition, without a layout is at 0, as it always was. line,
-	 * from 1, is of the text scanned.
+	 * from 1, is of the text scanned. format is null for the target's.
 	 */
 	public record Output(String name, int location, String type,
-			boolean array, boolean conditional, int line, String fault) {
+			boolean array, boolean conditional, int line, String fault,
+			Format format) {
 	}
 
 	/** An error of a file's outputs, at line of its text. */
@@ -133,7 +134,7 @@ public final class PassOutputs {
 					found.add(new Output(name, location, match.group(2),
 							match.group(3) != null ||
 									declarator.contains("["),
-							conditional, line, fault));
+							conditional, line, fault, null));
 				}
 			}
 		}
@@ -156,7 +157,7 @@ public final class PassOutputs {
 			Output at = o.location() < 0 && o.fault() == null &&
 					(o.conditional() || own.size() < 2)
 					? new Output(o.name(), 0, o.type(), o.array(),
-					o.conditional(), o.line(), null) : o;
+					o.conditional(), o.line(), null, null) : o;
 			if (seen.add(at.name() + "@" + at.location())) {
 				outputs.add(at);
 			}
@@ -164,11 +165,33 @@ public final class PassOutputs {
 		return outputs;
 	}
 
+	/** The outputs declared on line, which has a format of its own. */
+	static List<Output> inFormat(List<Output> outputs, int line,
+			Format format) {
+		List<Output> all = new ArrayList<>();
+		for (Output o : outputs) {
+			all.add(o.line() != line ? o : new Output(o.name(), o.location(),
+					o.type(), o.array(), o.conditional(), line, o.fault(),
+					format));
+		}
+		return all;
+	}
+
+	/** The format at location; target is the one of who says nothing. */
+	static Format format(List<Output> outputs, int location, Format target) {
+		for (Output o : outputs) {
+			if (o.location() == location && o.format() != null) {
+				return o.format();
+			}
+		}
+		return target;
+	}
+
 	/**
-	 * Why the engine cannot draw them into a target of format, null for
-	 * the default; what stands in a condition is left to the driver.
+	 * Why the engine cannot draw them into a target of format; what stands
+	 * in a condition is left to the driver.
 	 */
-	static List<Problem> problems(List<Output> outputs, Format format) {
+	static List<Problem> problems(List<Output> outputs, Format target) {
 		List<Problem> problems = new ArrayList<>();
 		List<Output> own = new ArrayList<>();
 		for (Output o : outputs) {
@@ -176,16 +199,20 @@ public final class PassOutputs {
 				own.add(o);
 			}
 		}
-		boolean whole = format != null && format.whole;
-		if (own.size() == 1 && !fits(own.get(0).type(), whole)) {
-			problems.add(new Problem(own.get(0).line(),
-					mismatch(own.get(0), whole, format)));
+		if (own.size() == 1) {
+			Output o = own.get(0);
+			Format format = o.format() != null ? o.format() : target;
+			if (!fits(o.type(), format.whole)) {
+				problems.add(new Problem(o.line(), mismatch(o, format)));
+			}
 		}
 		if (own.size() < 2) {
 			return problems;
 		}
 		for (int i = 0; i < own.size(); ++i) {
 			Output o = own.get(i);
+			Format format = o.format() != null ? o.format() : target;
+			boolean whole = format.whole;
 			String message = null;
 			if (o.array()) {
 				message = o.name() + " is an array: write one out " +
@@ -197,7 +224,7 @@ public final class PassOutputs {
 				message = o.name() + " has no location: with several " +
 						"outputs each needs layout(location = n)";
 			} else if (!fits(o.type(), whole)) {
-				message = mismatch(o, whole, format);
+				message = mismatch(o, format);
 			} else if (!o.type().equals(whole ? "uvec4" : "vec4")) {
 				message = o.name() + " is a " + o.type() + ": an output " +
 						"is drawn into a texture of four numbers, write " +
@@ -230,9 +257,9 @@ public final class PassOutputs {
 		};
 	}
 
-	private static String mismatch(Output o, boolean whole, Format format) {
+	private static String mismatch(Output o, Format format) {
 		return o.name() + " is " + (o.type().startsWith("i") ? "an " : "a ") +
-				o.type() + (whole
+				o.type() + (format.whole
 				? ", but format=" + format.name().toLowerCase(Locale.ROOT) +
 				" holds whole numbers without a sign, write out uvec4 " +
 				o.name() + ";"

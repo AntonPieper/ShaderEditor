@@ -49,8 +49,24 @@ final class Glsl {
 		List<ProjectDiagnostic> diagnostics = new ArrayList<>(
 				directives.diagnostics());
 		HostDirective.Target target = directives.target();
-		HostDirective.Format format = target != null ? target.format() : null;
-		if (outputs.isEmpty() && !vertex && format != null && format.whole) {
+		HostDirective.Format format = target != null &&
+				target.format() != null ? target.format()
+				: HostDirective.Format.RGBA8;
+		for (var said : directives.outputs().entrySet()) {
+			List<PassOutputs.Output> all = PassOutputs.inFormat(outputs,
+					said.getKey(), said.getValue().format());
+			if (all.equals(outputs)) {
+				diagnostics.add(new ProjectDiagnostic(
+						ProjectDiagnostic.Severity.ERROR, vertex
+						? "The format of an output is set in the fragment " +
+						"shader, remove this line"
+						: "#pragma se output needs an out variable on the " +
+						"next line, layout(location = 1) out vec4 name;",
+						said.getValue().file(), said.getValue().line()));
+			}
+			outputs = all;
+		}
+		if (outputs.isEmpty() && !vertex && format.whole) {
 			diagnostics.add(new ProjectDiagnostic(
 					ProjectDiagnostic.Severity.ERROR, "format=" +
 					format.name().toLowerCase(Locale.ROOT) + " holds whole " +
@@ -96,7 +112,8 @@ final class Glsl {
 				directives.references(), diagnostics,
 				assembly.unread(), main,
 				main ? 0 : mainImageLine(code, directives.sourceMap(), file),
-				outputs, directives.draw());
+				outputs, List.copyOf(directives.outputs().values()),
+				directives.draw());
 	}
 
 	// Where file itself defines mainImage, not an include of it.

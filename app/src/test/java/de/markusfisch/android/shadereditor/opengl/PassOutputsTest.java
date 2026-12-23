@@ -246,15 +246,23 @@ public class PassOutputsTest {
 		var errors = new java.util.ArrayList<ProjectDiagnostic>();
 		var made = PassTarget.create(new FakeGlDevice(), target,
 				new de.markusfisch.android.shadereditor.project.RenderPlan
-						.Size(8, 4), 2, false, 3, 0,
+						.Size(8, 4), 2, false, 3, 0, plan.formats(0, 3),
 				TargetFormats.of(3, ""), errors);
 		var size8 = new de.markusfisch.android.shadereditor.project
 				.RenderPlan.Size(8, 4);
 		assertNotNull(made);
-		assertTrue(made.fits(target, size8, 2, false, 3, 0));
+		assertTrue(made.fits(target, size8, 2, false, 3, 0,
+				plan.formats(0, 3)));
 		// Reading only one of the two, or one more, is another target.
-		assertFalse(made.fits(target, size8, 2, false, 2, 0));
-		assertFalse(made.fits(target, size8, 2, false, 1, 0));
+		assertFalse(made.fits(target, size8, 2, false, 2, 0,
+				plan.formats(0, 2)));
+		assertFalse(made.fits(target, size8, 2, false, 1, 0,
+				plan.formats(0, 1)));
+		// Nor one of the same outputs in another format.
+		assertFalse(made.fits(target, size8, 2, false, 3, 0,
+				new de.markusfisch.android.shadereditor.project.HostDirective
+						.Format[]{plan.format(0, 0), de.markusfisch.android
+						.shadereditor.project.HostDirective.Format.R8}));
 		assertTrue(made.has(1));
 		assertEquals(0, made.orFirst(0));
 	}
