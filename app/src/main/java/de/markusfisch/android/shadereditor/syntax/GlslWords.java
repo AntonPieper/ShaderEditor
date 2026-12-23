@@ -18,7 +18,8 @@ public final class GlslWords {
 	private static int count;
 
 	// The keywords, built-in variables, constants, types and functions of
-	// GLSL ES 1.00 and 3.00 that a fragment shader can use.
+	// GLSL ES 1.00 and 3.00 that a shader can use; ShaderStage says which
+	// are of one stage only.
 	static {
 		add(Style.PRIMITIVE, "void", "bool", "float", "int", "uint");
 		add(Style.BOOL, "true", "false");
@@ -48,7 +49,9 @@ public final class GlslWords {
 				"gl_MaxVertexTextureImageUnits",
 				"gl_MaxCombinedTextureImageUnits", "gl_MaxTextureImageUnits",
 				"gl_MaxFragmentUniformVectors", "gl_MaxDrawBuffers",
-				"gl_MinProgramTexelOffset", "gl_MaxProgramTexelOffset");
+				"gl_MinProgramTexelOffset", "gl_MaxProgramTexelOffset",
+				"gl_Position", "gl_PointSize", "gl_VertexID",
+				"gl_InstanceID");
 		add(Style.BUILTIN_FUNCTION, "radians", "degrees", "sin", "cos",
 				"tan", "asin", "acos", "atan", "sinh", "cosh", "tanh", "asinh",
 				"acosh", "atanh", "pow", "exp", "log", "exp2", "log2", "sqrt",

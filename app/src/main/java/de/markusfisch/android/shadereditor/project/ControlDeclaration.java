@@ -33,6 +33,11 @@ final class ControlDeclaration {
 	private ControlDeclaration() {
 	}
 
+	static boolean declares(String line, String constant) {
+		Matcher m = CONSTANT.matcher(line);
+		return m.matches() && m.group(3).equals(constant);
+	}
+
 	/**
 	 * Return the number text writes: {@code -2.0}, {@code .5},
 	 * {@code 1.}, {@code 1e-3}, {@code 0.5f} or {@code 3}; null when it

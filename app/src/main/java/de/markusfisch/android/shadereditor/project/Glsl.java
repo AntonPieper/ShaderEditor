@@ -33,16 +33,18 @@ final class Glsl {
 		return false;
 	}
 
+	// A vertex shader's out variables go to the fragment shader, not to
+	// textures, so it has no outputs.
 	static PassSource pass(ProjectFiles files, ProjectPath file,
-			ProjectLimits limits, Builtins builtins) {
+			ProjectLimits limits, Builtins builtins, boolean vertex) {
 		SourceAssembly assembly = SourceAssembly.assemble(files, file,
 				limits);
 		HostDirectives directives = HostDirectives.parse(assembly, builtins);
 		PreprocessorScan scan = PreprocessorScan.scan(directives.lines(),
 				null);
 		List<String> code = scan.code();
-		List<PassOutputs.Output> outputs = PassOutputs.scan(code,
-				scan.depths());
+		List<PassOutputs.Output> outputs = vertex ? List.of()
+				: PassOutputs.scan(code, scan.depths());
 		List<ProjectDiagnostic> diagnostics = new ArrayList<>(
 				directives.diagnostics());
 		for (PassOutputs.Problem problem : PassOutputs.problems(outputs)) {
@@ -82,7 +84,7 @@ final class Glsl {
 				directives.references(), diagnostics,
 				assembly.unread(), main,
 				main ? 0 : mainImageLine(code, directives.sourceMap(), file),
-				outputs);
+				outputs, directives.draw());
 	}
 
 	// Where file itself defines mainImage, not an include of it.
@@ -97,6 +99,10 @@ final class Glsl {
 			}
 		}
 		return 0;
+	}
+
+	static String directive(String command) {
+		return "#pragma se " + command;
 	}
 
 	static String declaration(TextureKind kind, String name) {

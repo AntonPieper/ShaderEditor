@@ -43,6 +43,11 @@ final class MemoryProjectFiles implements ProjectStore {
 	}
 
 	@Override
+	public boolean exists(ProjectPath path) {
+		return files.containsKey(path);
+	}
+
+	@Override
 	public Read read(ProjectPath path, long limit) {
 		return unreadable != null
 				? new Failed(unreadable)

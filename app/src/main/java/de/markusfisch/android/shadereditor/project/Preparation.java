@@ -106,16 +106,29 @@ public record Preparation(
 		List<RenderPlan.Program> programs = new ArrayList<>();
 		for (PassGraph.Node node : PassGraph.discover(new CapturedFiles(files,
 				limits), entry, limits, builtins).all()) {
-			PassSource source = node.source;
-			if (source != null) {
-				programs.add(new RenderPlan.Program(node.file, source.lines(),
-						source.sourceMap(), source.head(),
-						source.unread() != null ? source.unread()
-								: hasErrors(source.diagnostics()) ? node.file
-								: null));
+			if (node.source != null) {
+				programs.add(program(node));
 			}
 		}
 		return programs;
+	}
+
+	// Of a pass that was read, with its vertex shader.
+	private static RenderPlan.Program program(PassGraph.Node node) {
+		PassSource source = node.source;
+		PassSource vertex = node.vertex;
+		return new RenderPlan.Program(node.file, source.lines(),
+				source.sourceMap(), source.head(), lacks(source, node.file),
+				source.outputs(), vertex != null
+				? new RenderPlan.Vertex(node.vertexFile, vertex.lines(),
+						vertex.sourceMap(), vertex.head(),
+						lacks(vertex, node.vertexFile))
+				: null);
+	}
+
+	private static ProjectPath lacks(PassSource source, ProjectPath file) {
+		return source.unread() != null ? source.unread()
+				: hasErrors(source.diagnostics()) ? file : null;
 	}
 
 	// What each file is to the running shader, from the pass graph: a
@@ -134,7 +147,14 @@ public record Preparation(
 			if (node.source == null) {
 				continue;
 			}
-			for (SourceLocation at : node.source.sourceMap().lines()) {
+			List<SourceLocation> lines = new ArrayList<>(
+					node.source.sourceMap().lines());
+			if (node.vertex != null) {
+				role(kinds, of, node.vertexFile, FileRole.Kind.VERTEX,
+						node.file);
+				lines.addAll(node.vertex.sourceMap().lines());
+			}
+			for (SourceLocation at : lines) {
 				for (SourceLocation site = at; site != null &&
 						site.includedFrom() != null;
 						site = site.includedFrom()) {
@@ -264,7 +284,8 @@ public record Preparation(
 			}
 			passes.add(new RenderPlan.Pass(self, inputs,
 					RenderPlan.Target.of(node.source.target(), node.file),
-					initial, node.history, node.perFrame));
+					initial, node.history, node.perFrame,
+					node.vertex != null ? node.vertex.draw() : null));
 		}
 		List<Integer> reset = new ArrayList<>();
 		for (PassGraph.Node node : graph.reset) {
@@ -275,12 +296,6 @@ public record Preparation(
 				? null
 				: new RenderPlan(programs, passes, index.get(graph.entry),
 						reset, graph.controls, sound);
-	}
-
-	private static RenderPlan.Program program(PassGraph.Node node) {
-		return new RenderPlan.Program(node.file, node.source.lines(),
-				node.source.sourceMap(), node.source.head(), null,
-				node.source.outputs());
 	}
 
 	private static RenderPlan.Sound sound(PassGraph graph,

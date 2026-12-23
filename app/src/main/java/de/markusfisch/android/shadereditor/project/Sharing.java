@@ -40,7 +40,7 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 				: of(read(files, shown, builtins), shown);
 	}
 
-	private static CapturedFiles read(ProjectFiles files, ProjectPath entry,
+	static CapturedFiles read(ProjectFiles files, ProjectPath entry,
 			Builtins builtins) {
 		CapturedFiles read = new CapturedFiles(files, ProjectLimits.DEFAULT);
 		PassGraph.discover(read, entry, ProjectLimits.DEFAULT, builtins);

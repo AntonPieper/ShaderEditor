@@ -125,4 +125,30 @@ public class NamingTest {
 		naming.take(second);
 		assertEquals("Plasma 3.frag", naming.unused("Plasma", ".frag"));
 	}
+
+	// A .vert is the vertex stage of the pass of its name, never a pass
+	// itself: Add pass takes it only beside that pass, any other name as
+	// before.
+	@Test
+	public void aPassNamedAsAVertexShaderNeedsItsFragmentShader() {
+		Naming naming = new Naming(List.of("main.frag", "Blur.FRAG"));
+		assertEquals(Naming.Problem.NONE, naming.checkPass("main.vert"));
+		// The vertex shader of a pass is found by its spelling.
+		assertEquals(Naming.Problem.NO_PASS, naming.checkPass("Main.vert"));
+		assertEquals(Naming.Problem.NO_PASS, naming.checkPass("Blur.vert"));
+		assertEquals(Naming.Problem.NONE, naming.checkPass("main.VERT"));
+		assertEquals(Naming.Problem.NO_PASS, naming.checkPass("other.vert"));
+		assertEquals(Naming.Problem.NONE, naming.checkPass("other.frag"));
+		assertEquals(Naming.Problem.TAKEN, naming.checkPass("main.frag"));
+		// Anywhere else a .vert is a file like any other.
+		assertEquals(Naming.Problem.NONE, naming.check("other.vert"));
+	}
+
+	@Test
+	public void theRefusalNamesThePassThatIsThere() {
+		Naming naming = new Naming(List.of("X.frag", "Blur.FRAG"));
+		assertEquals("X.frag", naming.passNamed("x.vert"));
+		assertEquals("Blur.FRAG", naming.passNamed("blur.vert"));
+		assertEquals("other.frag", naming.passNamed("other.vert"));
+	}
 }

@@ -1487,6 +1487,8 @@ public final class PassesSheet {
 					? R.string.nav_kind_image
 					: file.kind() == FileRole.Kind.INCLUDE
 					? R.string.nav_kind_include
+					: file.kind() == FileRole.Kind.VERTEX
+					? R.string.nav_kind_shader
 					: R.string.nav_kind_file);
 			row.setContentDescription(file.role() != null
 					? TextUtils.join(", ", List.of(name, kind, file.role()))
@@ -1548,6 +1550,7 @@ public final class PassesSheet {
 					of);
 			case TEXTURE -> activity.getString(R.string.nav_role_texture, of);
 			case SOUND -> activity.getString(R.string.nav_role_sound, of);
+			case VERTEX -> activity.getString(R.string.nav_role_vertex, of);
 			// An include: what runs and its passes are not listed.
 			default -> activity.getString(R.string.nav_role_include, of);
 		};
@@ -1739,8 +1742,9 @@ public final class PassesSheet {
 			} else {
 				more = facts != null ? PassFactLine.second(facts, words) : null;
 				// What the pass does, where nothing is worth more.
-				if (more == null && row.steps() > 1) {
-					more = words.runs(row.steps());
+				if (more == null) {
+					more = PassFactLine.does(row.draw(), row.pointSize(),
+							row.steps(), words);
 				}
 			}
 			// Of a pass with several pictures, the line says which the facts
@@ -2048,6 +2052,40 @@ public final class PassesSheet {
 			public String runs(int steps) {
 				return context.getResources().getQuantityString(
 						R.plurals.passes_runs, steps, steps);
+			}
+
+			@Override
+			public String points(int count) {
+				return counted(R.plurals.passes_points, count);
+			}
+
+			@Override
+			public String lines(int count) {
+				return counted(R.plurals.passes_lines, count);
+			}
+
+			@Override
+			public String triangles(int count) {
+				return counted(R.plurals.passes_triangles, count);
+			}
+
+			@Override
+			public String copies(String drawn, int copies) {
+				return context.getString(R.string.passes_copies, drawn,
+						java.text.NumberFormat.getIntegerInstance().format(
+								copies));
+			}
+
+			@Override
+			public String pointSize(String drawn, int size) {
+				return context.getString(R.string.passes_point_size, drawn,
+						size);
+			}
+
+			private String counted(int plural, int count) {
+				return context.getResources().getQuantityString(plural,
+						count, java.text.NumberFormat.getIntegerInstance()
+								.format(count));
 			}
 		};
 	}

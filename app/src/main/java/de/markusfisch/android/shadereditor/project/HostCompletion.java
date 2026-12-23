@@ -6,6 +6,7 @@ import java.util.Locale;
 import java.util.Set;
 
 import de.markusfisch.android.shadereditor.syntax.GlslCompletion;
+import de.markusfisch.android.shadereditor.syntax.ShaderStage;
 
 /**
  * What the editor offers in the lines that name files to the host: the
@@ -93,7 +94,7 @@ public final class HostCompletion {
 	static final List<String> CONTROL_OPTIONS = List.of(
 			"min", "max", "choices");
 	private static final List<String> COMMANDS = List.of("input", "target",
-			"control", "sound");
+			"control", "draw", "sound");
 	private static final String INITIAL = "initial=\"";
 	private static final String UP = "../";
 
@@ -103,10 +104,12 @@ public final class HostCompletion {
 	/**
 	 * Null when the caret is not in a part of a host line this completes;
 	 * an offer may then have no choices, as while the folder is not listed
-	 * yet. drawn: the formats this device draws into.
+	 * yet. drawn: the formats this device draws into; stage: what the
+	 * file is written for, which has only its own commands.
 	 */
 	public static Offer offer(String line, int column, ProjectPath file,
-			Listing listing, Set<HostDirective.Format> drawn) {
+			Listing listing, Set<HostDirective.Format> drawn,
+			ShaderStage stage) {
 		if (!owns(line, column, true)) {
 			return null;
 		}
@@ -118,7 +121,19 @@ public final class HostCompletion {
 		}
 		Token at = tokens.at;
 		if (tokens.command == null) {
-			return words(COMMANDS, at, line, column, "", " ");
+			List<String> commands = new ArrayList<>(COMMANDS);
+			// A target is a pass's, what is drawn its vertex shader's; an
+			// include has controls alone.
+			if (stage != ShaderStage.FRAGMENT) {
+				commands.remove("target");
+			}
+			if (stage != ShaderStage.VERTEX) {
+				commands.remove("draw");
+			}
+			if (stage == ShaderStage.BOTH) {
+				commands.remove("input");
+			}
+			return words(commands, at, line, column, "", " ");
 		}
 		int equals = line.indexOf('=', at.start);
 		if (equals >= 0 && equals < at.end && column > equals) {
@@ -392,8 +407,10 @@ public final class HostCompletion {
 			ProjectParseResult<ProjectPath> named = ProjectPath.parse(
 					folder != null ? folder + "/" + n : n);
 			if (path.kind == Kind.INPUT && !hasFrame &&
-					named.isSuccess() && named.value().equals(file)) {
-				// Reading oneself in the same frame is an error.
+					named.isSuccess() && ShaderLanguage.passFile(named.value())
+					.equals(ShaderLanguage.passFile(file))) {
+				// Reading oneself in the same frame is an error; a vertex
+				// shader is its pass.
 				text += " frame=previous";
 			}
 			(rank == 0 ? first : then).add(new Choice(n, nameStart,
@@ -434,10 +451,16 @@ public final class HostCompletion {
 		if (tokens.command.equals("sound")) {
 			return new Offer(List.of(), 0);
 		}
+		if (tokens.command.equals("draw") && at.index == 2) {
+			// What is drawn comes first.
+			return words(names(HostDirective.Mode.values()), at, line,
+					column, "", " ");
+		}
 		boolean input = tokens.command.equals("input");
 		List<String> keys = new ArrayList<>();
 		for (String key : input ? INPUT_OPTIONS
 				: tokens.command.equals("control") ? CONTROL_OPTIONS
+				: tokens.command.equals("draw") ? HostDirective.DRAW_KEYS
 				: TARGET_OPTIONS) {
 			if (fits(key, tokens)) {
 				keys.add(key + (key.equals("initial") || key.equals("choices")
@@ -505,6 +528,7 @@ public final class HostCompletion {
 			case "fps" -> List.of("60", "30", "20", "15", "5", "1");
 			case "steps" -> List.of("32", "16", "8", "4", "2");
 			case "output" -> outputsOf(line, tokens, file, listing);
+			case "blend" -> names(HostDirective.Blend.values());
 			case "format" -> names(
 					drawn.toArray(new HostDirective.Format[0]));
 			default -> null;
@@ -512,6 +536,7 @@ public final class HostCompletion {
 		boolean known = (switch (tokens.command) {
 			case "input" -> HostDirective.INPUT_KEYS;
 			case "control" -> HostDirective.CONTROL_KEYS;
+			case "draw" -> HostDirective.DRAW_KEYS;
 			default -> HostDirective.TARGET_KEYS;
 		}).contains(key);
 		if (values == null || !known) {

@@ -23,6 +23,7 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -47,6 +48,7 @@ import de.markusfisch.android.shadereditor.syntax.JsonSyntax;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.syntax.LexedLine;
 import de.markusfisch.android.shadereditor.syntax.LineTokens;
+import de.markusfisch.android.shadereditor.syntax.ShaderStage;
 import de.markusfisch.android.shadereditor.syntax.Syntax;
 import de.markusfisch.android.shadereditor.tree.OneText;
 import de.markusfisch.android.shadereditor.widget.GoToSheet;
@@ -733,6 +735,75 @@ public class OpenProjectTest {
 				StandardCharsets.UTF_8));
 	}
 
+	// A line typed since the last build counts for a copy, which would
+	// not build without what it reads; what that build read stays.
+	@Test
+	public void aCopyTakesWhatTheTextsReadNow() throws IOException {
+		write("main.frag", "#include \"lib/a.glsl\"\n" + SHADER);
+		write("lib/a.glsl", "float a;\n");
+		write("lib/b.glsl", "#include \"c.glsl\"\n");
+		write("lib/c.glsl", "float c;\n");
+		write("lib/other.glsl", "float d;\n");
+		OpenProject project = open();
+		prepare(project);
+		assertEquals(Set.of(path("main.frag"), path("lib/a.glsl"),
+				path("lib/other.glsl")), reads(project.moment(),
+				"lib/other.glsl"));
+
+		document(project, "main.frag").replace(0, 0,
+				Text.of("#include \"lib/b.glsl\"\n"));
+		assertEquals(Set.of(path("main.frag"), path("lib/a.glsl"),
+				path("lib/b.glsl"), path("lib/c.glsl")),
+				reads(project.moment(), "main.frag"));
+	}
+
+	// What is typed while a copy is made is not in it, nor is what that
+	// reads, and it stays in the editor; the rest leaves it.
+	@Test
+	public void aCopyIsOfOneMoment() throws IOException {
+		write("main.frag", "#include \"lib/a.glsl\"\n" + SHADER);
+		write("lib/a.glsl", "float a;\n");
+		write("lib/b.glsl", "float b;\n");
+		OpenProject project = open();
+		document(project, "main.frag");
+		document(project, "lib/a.glsl");
+		edit(project, "lib/a.glsl", "float edited;\n");
+		edit(project, "main.frag", "#include \"lib/a.glsl\"\n// 1\n");
+
+		OpenProject.Moment moment = project.moment();
+		edit(project, "main.frag", "#include \"lib/b.glsl\"\n// 2\n");
+		Set<ProjectPath> paths = reads(moment, "main.frag");
+		MemoryProjectFiles copy = new MemoryProjectFiles();
+		copy.writable = true;
+		this.<Map<ProjectPath, String>>await(done ->
+				moment.copyTo(copy, paths, done));
+		// It closes, as when the copy is shown, once all are read.
+		Boolean[] left = {null};
+		moment.reread(paths, () -> {
+			left[0] = true;
+			project.close();
+		});
+		settle();
+
+		assertEquals(Set.of(path("main.frag"), path("lib/a.glsl")), paths);
+		assertEquals("#include \"lib/a.glsl\"\n// 1\n",
+				copy.text("main.frag"));
+		assertEquals("float edited;\n", copy.text("lib/a.glsl"));
+		assertEquals(true, left[0]);
+		OpenProject again = open();
+		assertEquals(Set.of(path("main.frag")), again.unsaved());
+		assertEquals("#include \"lib/b.glsl\"\n// 2\n",
+				document(again, "main.frag").text().toString());
+		assertEquals("float a;\n",
+				document(again, "lib/a.glsl").text().toString());
+	}
+
+	private Set<ProjectPath> reads(OpenProject.Moment moment, String shown) {
+		return new HashSet<>(this.<List<ProjectPath>>await(done ->
+				moment.reads(BuiltinNames.ALL, path("main.frag"),
+						path(shown), done)));
+	}
+
 	// What a file sees of the others is read from the texts as they
 	// are, after each analysis of the file shown: no build is asked for.
 	@Test
@@ -766,6 +837,32 @@ public class OpenProjectTest {
 		read(scope);
 		assertEquals(List.of("third"), scope.names());
 		assertEquals(List.of(), project.used());
+	}
+
+	// Completion offers the words of the stage a file is written for, as
+	// its role in the last build says, before one by its name: a .vert an
+	// input reads is a pass, an include may be read by either stage.
+	@Test
+	public void aFileIsWrittenForTheStageItsRoleSays() throws IOException {
+		write("main.frag", "#version 300 es\nprecision highp float;\n" +
+				"#pragma se input \"trail.vert\"\nuniform sampler2D trail;\n" +
+				"in vec3 colour;\nout vec4 color;\n" +
+				"void main() { color = vec4(colour, 1.0); }\n");
+		write("main.vert", "#version 300 es\n" +
+				"#pragma se draw points vertices=3 blend=add\n#include \"lib.glsl\"\n" +
+				"out vec3 colour;\n" +
+				"void main() { gl_Position = vec4(f); colour = vec3(1.0); }\n");
+		write("lib.glsl", "float f = 0.5;\n");
+		write("trail.vert", SHADER);
+		OpenProject project = open();
+		assertEquals(ShaderStage.VERTEX, scope(project, "trail.vert").stage());
+		assertEquals(ShaderStage.BOTH, scope(project, "lib.glsl").stage());
+		assertEquals(List.of(), build(project).preparation().diagnostics());
+		assertEquals(ShaderStage.VERTEX, scope(project, "main.vert").stage());
+		assertEquals(ShaderStage.FRAGMENT, scope(project, "main.frag").stage());
+		assertEquals(ShaderStage.BOTH, scope(project, "lib.glsl").stage());
+		assertEquals(ShaderStage.FRAGMENT,
+				scope(project, "trail.vert").stage());
 	}
 
 	// The macros of the file that includes, as its document has them
@@ -844,6 +941,50 @@ public class OpenProjectTest {
 		settle();
 		assertEquals(List.of("noise", "other"), names(project.declared(
 				path("lib.glsl"))));
+	}
+
+	// The project outlives the screen that asked: nothing it does after,
+	// nor a reading on its way, may reach that screen.
+	@Test
+	public void aClosedScopeIsNotHeldByTheProject() throws IOException {
+		write("main.frag", "#include \"lib.glsl\"\n" + SHADER);
+		write("other.frag", SHADER);
+		write("lib.glsl", "float noise;\n");
+		OpenProject project = open();
+		shown(project, "main.frag");
+		Knowledge.Scope scope = scope(project, "main.frag");
+		scope.read(() -> fail("heard"));
+		scope.close();
+		settle();
+
+		write("lib.glsl", "float saved;\n");
+		refresh(project);
+		edit(project, document(project, "lib.glsl"), "float edited;\n");
+		project.runThisFile(path("other.frag"));
+		settle();
+		assertEquals(List.of(), scope.names());
+	}
+
+	// The next screen may ask before the one it replaces is gone.
+	@Test
+	public void closingAScopeLeavesTheReadingOfAnother()
+			throws IOException {
+		write("main.frag", "#include \"lib.glsl\"\n" + SHADER);
+		write("lib.glsl", "float noise;\n");
+		OpenProject project = open();
+		shown(project, "main.frag");
+		Knowledge.Scope before = scope(project, "main.frag");
+		read(before);
+		Knowledge.Scope next = scope(project, "main.frag");
+		int[] heard = {0};
+		next.read(() -> ++heard[0]);
+		before.close();
+		settle();
+		assertEquals(1, heard[0]);
+		edit(project, document(project, "lib.glsl"), "float edited;\n");
+		settle();
+		assertEquals(2, heard[0]);
+		assertEquals(List.of("edited"), next.names());
 	}
 
 	// Go to lists every declaration of a big include on its line, more
@@ -2707,6 +2848,23 @@ public class OpenProjectTest {
 
 		assertEquals(path("standalone.frag"), project.running());
 		assertNotNull(prepare(project).plan());
+	}
+
+	// A .frag opened alone reaches nothing beside it: it has no vertex
+	// shader there and runs as any fragment shader.
+	@Test
+	public void aLoneFragmentShaderHasNoVertexShaderBesideIt() {
+		FakeDocuments documents = new FakeDocuments();
+		FakeDocuments.Node wave = documents.put("dir/wave.frag", SHADER);
+		DocumentProjectFiles store = new DocumentProjectFiles(documents,
+				wave.id, wave.name, true);
+		OpenProject project = OpenProject.open(id, store, store.getPath(),
+				null, new ProjectSessions(sessionsDir), worker, main,
+				steps.timers, budget, null);
+		Preparation preparation = prepare(project);
+		assertNotNull(preparation.diagnostics().toString(),
+				preparation.plan());
+		assertEquals(List.of(), preparation.diagnostics());
 	}
 
 	@Test
