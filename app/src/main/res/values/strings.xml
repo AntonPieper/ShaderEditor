@@ -336,6 +336,7 @@
 	<string name="nav_examples_line">Official · on this phone</string>
 	<string name="nav_community_line">Shared by people · online</string>
 	<string name="nav_community_line_offline">Shared by people</string>
+	<string name="nav_community_line_kept">Shared by people · on this phone</string>
 	<string name="nav_kept">On this phone</string>
 	<string name="nav_no_connection">No connection.</string>
 	<plurals name="nav_need_one">

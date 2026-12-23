@@ -341,6 +341,7 @@
 	<string name="nav_examples_line">Официальные · в телефоне</string>
 	<string name="nav_community_line">Поделились люди · в сети</string>
 	<string name="nav_community_line_offline">Поделились люди</string>
+	<string name="nav_community_line_kept">Поделились люди · в телефоне</string>
 	<string name="nav_kept">В телефоне</string>
 	<string name="nav_no_connection">Нет соединения.</string>
 	<plurals name="nav_need_one">

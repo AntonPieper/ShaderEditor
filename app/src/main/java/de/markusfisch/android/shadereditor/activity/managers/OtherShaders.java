@@ -780,11 +780,18 @@ final class OtherShaders implements FolderSource.Decoration,
 				: onPhone ? activity.getString(R.string.nav_kept) : below,
 				line != null
 						? line
-						: activity.getString(catalog.isOffline()
-						? R.string.nav_community_line_offline
-						: R.string.nav_community_line),
+						: activity.getString(communityLine(onPhone,
+						catalog.isOffline())),
 				listing.readOnly(), true, listing.bar(), null, sections,
 				notice);
+	}
+
+	// What stands under the path: what is true of the level shown. What
+	// is on the phone is there, whatever the connection.
+	static int communityLine(boolean onPhone, boolean offline) {
+		return onPhone ? R.string.nav_community_line_kept
+				: offline ? R.string.nav_community_line_offline
+				: R.string.nav_community_line;
 	}
 
 	// A level with nothing to list says so: without a notice the drawer

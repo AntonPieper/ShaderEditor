@@ -74,11 +74,13 @@ public class Breadcrumbs extends ScrollView {
 				LayoutParams.WRAP_CONTENT));
 	}
 
-	/** Whether the path is one line, scrolled to its end. */
+	/** Whether the path is one line, its beginning scrolled away. */
 	public void setCompact(boolean compact) {
 		if (this.compact != compact) {
 			this.compact = compact;
 			toEnd = true;
+			// The one line in sight holds all of the end that fits.
+			row.setFromEnd(compact);
 			requestLayout();
 		}
 	}

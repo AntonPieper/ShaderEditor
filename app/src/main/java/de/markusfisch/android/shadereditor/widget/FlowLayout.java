@@ -25,6 +25,7 @@ public class FlowLayout extends ViewGroup {
 	}
 
 	private int edge;
+	private boolean fromEnd;
 	private int[] lines = new int[0];
 	private int[] heights = new int[0];
 
@@ -39,6 +40,12 @@ public class FlowLayout extends ViewGroup {
 	 */
 	public void setEdge(int edge) {
 		this.edge = edge;
+		requestLayout();
+	}
+
+	/** Fills the lines from the last child back. */
+	public void setFromEnd(boolean fromEnd) {
+		this.fromEnd = fromEnd;
 		requestLayout();
 	}
 
@@ -70,7 +77,9 @@ public class FlowLayout extends ViewGroup {
 							MeasureSpec.UNSPECIFIED), 0, lp.height));
 			widths[i] = child.getMeasuredWidth() + margins;
 		}
-		lines = PathLayout.lines(widths, room);
+		lines = fromEnd
+				? PathLayout.linesFromEnd(widths, room)
+				: PathLayout.lines(widths, room);
 		int last = count == 0 ? 0 : lines[count - 1];
 		heights = new int[count == 0 ? 0 : last + 1];
 		for (int i = 0; i < count && edge > 0; ++i) {

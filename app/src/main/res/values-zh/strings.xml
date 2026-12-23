@@ -312,6 +312,7 @@
 	<string name="nav_examples_line">官方 · 已在手机上</string>
 	<string name="nav_community_line">大家分享的作品 · 在线</string>
 	<string name="nav_community_line_offline">大家分享的作品</string>
+	<string name="nav_community_line_kept">大家分享的作品 · 已在手机上</string>
 	<string name="nav_kept">已在手机上</string>
 	<string name="nav_no_connection">无网络连接。</string>
 	<plurals name="nav_need_one">

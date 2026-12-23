@@ -37,6 +37,7 @@
 			android:id="@+id/navigation_subtitle"
 			android:layout_width="wrap_content"
 			android:layout_height="wrap_content"
+			android:drawablePadding="4dp"
 			android:ellipsize="end"
 			android:maxLines="1"
 			android:textAppearance="?attr/textAppearanceBodySmall"
