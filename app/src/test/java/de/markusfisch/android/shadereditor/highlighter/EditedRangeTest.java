@@ -7,7 +7,7 @@ import androidx.annotation.NonNull;
 
 import org.junit.Test;
 
-import de.markusfisch.android.shadereditor.syntax.GlslLexer;
+import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
 import de.markusfisch.android.shadereditor.syntax.Tokens;
 
 public class EditedRangeTest {
@@ -140,9 +140,9 @@ public class EditedRangeTest {
 			@NonNull EditedRange range,
 			@NonNull String before,
 			@NonNull String after) {
-		Tokens tokens = GlslLexer.lex(after);
+		Tokens tokens = GlslSyntax.lex(after);
 		EditedRange.Restyle restyle = range.restyle(tokens,
-				TokenDiff.of(GlslLexer.lex(before), tokens));
+				TokenDiff.of(GlslSyntax.lex(before), tokens));
 		String cleared = after.substring(restyle.start, restyle.end);
 		String coloured = restyle.firstToken < restyle.endToken
 				? after.substring(tokens.start(restyle.firstToken),

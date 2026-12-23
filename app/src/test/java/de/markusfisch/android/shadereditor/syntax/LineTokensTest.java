@@ -108,8 +108,8 @@ public class LineTokensTest {
 	public void noLineBreakFollows() {
 		LineTokens tokens = new LineTokens();
 		assertEquals(Syntax.TEXT_START,
-				GlslLexer.lexLine("/* a", false, Syntax.TEXT_START, tokens));
-		GlslLexer.lexLine("x \\", true, Syntax.TEXT_START, tokens);
+				GlslSyntax.INSTANCE.lexLine("/* a", false, Syntax.TEXT_START, tokens));
+		GlslSyntax.INSTANCE.lexLine("x \\", true, Syntax.TEXT_START, tokens);
 		assertEquals(1, tokens.size());
 		LexedLine line = LexedLine.of(GlslSyntax.INSTANCE, "x \\", false,
 				Syntax.TEXT_START, tokens);
@@ -165,7 +165,7 @@ public class LineTokensTest {
 	}
 
 	private static Style styleOf(String text, String word) {
-		Tokens tokens = GlslLexer.lex(text);
+		Tokens tokens = GlslSyntax.lex(text);
 		return tokens.style(tokens.indexAt(text.indexOf(word)));
 	}
 
@@ -174,7 +174,7 @@ public class LineTokensTest {
 		LineTokens tokens = new LineTokens();
 		int state = Syntax.TEXT_START;
 		for (String line : completeLines(text)) {
-			state = GlslLexer.lexLine(line, true, state, tokens);
+			state = GlslSyntax.INSTANCE.lexLine(line, true, state, tokens);
 		}
 		return state;
 	}
@@ -200,7 +200,7 @@ public class LineTokensTest {
 
 	// The tokens of lex(text), cut at line ends.
 	private static List<Piece> wholePieces(String text) {
-		Tokens tokens = GlslLexer.lex(text);
+		Tokens tokens = GlslSyntax.lex(text);
 		int[] starts = lineStarts(text);
 		List<Piece> pieces = new ArrayList<>();
 		for (int t = 0; t < tokens.size(); ++t) {
@@ -231,7 +231,7 @@ public class LineTokensTest {
 			boolean breakFollows = l < lines.size() - 1;
 			LexedLine line = LexedLine.of(GlslSyntax.INSTANCE, lines.get(l),
 					breakFollows, state, scratch);
-			state = GlslLexer.lexLine(lines.get(l), breakFollows, state,
+			state = GlslSyntax.INSTANCE.lexLine(lines.get(l), breakFollows, state,
 					scratch);
 			int offset = starts[l];
 			for (int t = 0; t < line.size(); ++t) {

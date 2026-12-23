@@ -11,7 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Arrays;
 
-import de.markusfisch.android.shadereditor.syntax.GlslLexer;
+import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
 import de.markusfisch.android.shadereditor.syntax.Style;
 import de.markusfisch.android.shadereditor.syntax.Tokens;
 
@@ -25,7 +25,7 @@ public class LexerTokensTest {
 			String source = new String(Files.readAllBytes(shader.toPath()),
 					StandardCharsets.UTF_8);
 			int previousEnd = 0;
-			Tokens tokens = GlslLexer.lex(source);
+			Tokens tokens = GlslSyntax.lex(source);
 			for (int i = 0; i < tokens.size(); ++i) {
 				String where = shader.getName() + ": " + i;
 				assertTrue(where, tokens.start(i) >= previousEnd);
@@ -38,13 +38,13 @@ public class LexerTokensTest {
 
 	@Test
 	public void emptyTextHasNoTokens() {
-		assertEquals(0, GlslLexer.lex("").size());
+		assertEquals(0, GlslSyntax.lex("").size());
 	}
 
 	@Test
 	public void hexadecimalNumbersTakeTheUnsignedSuffix() {
 		for (String number : new String[]{"0x7fu", "0X7FU", "7u", "0u", "0x7f"}) {
-			Tokens tokens = GlslLexer.lex(number);
+			Tokens tokens = GlslSyntax.lex(number);
 			assertEquals(number, 1, tokens.size());
 			assertEquals(number, Style.NUMBER, tokens.style(0));
 			assertEquals(number, number.length(), tokens.end(0));
