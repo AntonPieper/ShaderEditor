@@ -54,6 +54,8 @@ public class Preferences {
 	public static final String HELD_FILE = "held_file";
 	public static final String OUT_OF_MEMORY_FILE = "out_of_memory_file";
 	private static final String CONTROLS_KEPT = "controls_kept";
+	private static final String FULL_SCREEN_BAR_CALLED =
+			"full_screen_bar_called";
 
 	private static final String WALLPAPER_RUNTIME = "wallpaper_runtime_";
 
@@ -277,6 +279,15 @@ public class Preferences {
 		}
 		preferences.edit().putBoolean(CONTROLS_KEPT, true).apply();
 		return true;
+	}
+
+	/** Whether Full screen's bar was ever called, so it was learned. */
+	public boolean fullScreenBarCalled() {
+		return preferences.getBoolean(FULL_SCREEN_BAR_CALLED, false);
+	}
+
+	public void setFullScreenBarCalled() {
+		preferences.edit().putBoolean(FULL_SCREEN_BAR_CALLED, true).apply();
 	}
 
 	private @NonNull Typeface loadFont(

@@ -10,13 +10,14 @@ import android.widget.FrameLayout;
 import androidx.appcompat.app.AppCompatActivity;
 
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.LineStyles;
 import de.markusfisch.android.shadereditor.editor.Text;
@@ -27,6 +28,9 @@ import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class, sdk = {23, 35})
 public class KeyboardRoomTest {
+	@Rule
+	public final Screens screens = new Screens();
+
 	private static final String LINE = "float a;\n";
 
 	private final Document document = new Document(Text.of(LINE.repeat(400)));
@@ -35,7 +39,7 @@ public class KeyboardRoomTest {
 
 	@Before
 	public void inPortrait() {
-		var controller = Robolectric.buildActivity(AppCompatActivity.class);
+		var controller = screens.build(AppCompatActivity.class);
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
 		activity = controller.setup().get();
 		show();
