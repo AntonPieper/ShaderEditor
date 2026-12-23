@@ -30,6 +30,8 @@ public class ExampleCoverageTest {
 		EXEMPT.put("inclinationMatrix", "only the rotation by inclination about "
 				+ "the east axis; Compass shows the dip from inclination, and no "
 				+ "picture drawn from the matrix can be checked by looking");
+		EXEMPT.put("level", "of a pass with levels=, which no example has yet; "
+				+ "docs/project-mode/examples/levels shows one");
 		EXEMPT.put("rotationVector", "the orientation as an axis times sin(angle / 2), "
 				+ "not turned with the screen and from the game rotation vector, "
 				+ "whose north is arbitrary; rotationMatrix already falls back to it");

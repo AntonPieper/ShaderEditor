@@ -133,6 +133,7 @@
 	<!-- UniformPresetPageFragment -->
 	<string name="uniform_format">%1$s (%2$s)</string>
 	<string name="resolution_in_pixels">Роздільна здатність поверхні в пікселях</string>
+	<string name="level_drawn">Рівень деталізації цілі, який малює прохід із levels=; 0 — уся ціль</string>
 	<string name="rendered_runtime">Час відтворення у секундах без урахування пауз</string>
 	<string name="time_in_seconds_since_load">Час у секундах з моменту завантаження</string>
 	<string name="int_seconds_since_load">Час у цілих секундах з моменту завантаження</string>

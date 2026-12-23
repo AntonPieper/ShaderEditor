@@ -365,13 +365,55 @@ public class PassGraphTest {
 		files.put("d.glsl", lines(steps, MAIN));
 		files.put("c.glsl", lines(steps, input("d.glsl", "d"), MAIN));
 		assertEquals(List.of("ERROR d.glsl:1 The passes of this build would " +
-				"run more than 256 times a frame; lower steps= here or in " +
-				"another pass"), messages(discover(files)));
+				"run more than 256 times a frame; lower steps= or levels= " +
+				"here or in another pass"), messages(discover(files)));
 		// Also one without a line of its own that says steps=.
 		files.put("d.glsl", MAIN);
 		assertEquals(List.of("ERROR d.glsl:0 The passes of this build would " +
-				"run more than 256 times a frame; lower steps= here or in " +
-				"another pass"), messages(discover(files)));
+				"run more than 256 times a frame; lower steps= or levels= " +
+				"here or in another pass"), messages(discover(files)));
+	}
+
+	@Test
+	public void everyLevelIsARun() {
+		String levels = "#pragma se target levels=8 steps=16\n";
+		MemoryProjectFiles files = new MemoryProjectFiles()
+				.put("main.frag", lines(levels, input("a.glsl", "a"), MAIN))
+				.put("a.glsl", lines("#pragma se target levels=8 steps=16",
+						MAIN));
+		assertEquals(List.of(), messages(discover(files)));
+		files.put("a.glsl", lines("#pragma se target levels=9 steps=16",
+				MAIN));
+		assertEquals(1, discover(files).diagnostics.size());
+	}
+
+	// With levels= it reads what it drew just before, no cycle; through
+	// another pass it still is one.
+	@Test
+	public void aPassOfLevelsReadsItself() {
+		String self = input("a.glsl", "self");
+		MemoryProjectFiles files = new MemoryProjectFiles()
+				.put("main.frag", lines(input("a.glsl", "a"), MAIN))
+				.put("a.glsl", lines("#pragma se target levels=2", self,
+						MAIN));
+		PassGraph graph = discover(files);
+		assertEquals(List.of(), messages(graph));
+		assertFalse(graph.nodes.get(0).history);
+		// One rule for whatever runs more than once, and for what does not.
+		for (String runs : List.of("steps=4", "levels=1 steps=4")) {
+			files.put("a.glsl", lines("#pragma se target " + runs, self,
+					MAIN));
+			assertEquals(List.of(), messages(discover(files)));
+		}
+		for (String once : List.of("levels=1", "steps=1", "scale=0.5")) {
+			files.put("a.glsl", lines("#pragma se target " + once, self,
+					MAIN));
+			assertEquals(List.of("ERROR a.glsl:2 a.glsl reads itself: add " +
+					"frame=previous"), messages(discover(files)));
+		}
+		files.put("a.glsl", lines("#pragma se target levels=4",
+				input("main.frag", "main"), MAIN));
+		assertEquals(1, discover(files).diagnostics.size());
 	}
 
 	// A name kept free for a later version: a model.

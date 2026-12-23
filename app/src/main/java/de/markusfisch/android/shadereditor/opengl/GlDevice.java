@@ -178,6 +178,20 @@ class GlDevice {
 		GLES20.glBindTexture(texture.getTarget(), texture.getId());
 	}
 
+	// Only these mip levels of texture are read from now on, by whoever
+	// reads it: GL keeps them with the texture. The first is lod 0. Bound
+	// to unit where they change.
+	void readLevels(int unit, @NonNull GlTexture2D texture, int first,
+			int last) {
+		if (texture.setLevels(first, last)) {
+			bindTexture(unit, texture);
+			GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,
+					GLES30.GL_TEXTURE_BASE_LEVEL, first);
+			GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,
+					GLES30.GL_TEXTURE_MAX_LEVEL, last);
+		}
+	}
+
 	void applySampling(@NonNull GlTexture texture,
 			@NonNull Sampling sampling) {
 		applySampling(0, texture, sampling);
@@ -255,6 +269,25 @@ class GlDevice {
 				null);
 		texture.setSize(width, height);
 		return takeError("glTexImage2D");
+	}
+
+	// OpenGL ES 3.0: with this many mip levels, which can never change:
+	// only then GL draws into one level while another alone is read
+	// (OpenGL ES 3.0.6, 4.4.4.1). Returns why it could not, or null.
+	@Nullable
+	String allocateLevels(@NonNull GlTexture2D texture, int width,
+			int height, int levels, int internalFormat) {
+		if (!texture.isValid()) {
+			return NO_NAME;
+		}
+		clearGlErrors();
+		bindTexture(0, texture);
+		GLES30.glTexStorage2D(GLES20.GL_TEXTURE_2D, levels,
+				internalFormat == GLES20.GL_RGBA
+						? GLES30.GL_RGBA8 : internalFormat, width, height);
+		texture.setSize(width, height);
+		texture.setLevels(0, levels - 1);
+		return takeError("glTexStorage2D");
 	}
 
 	// Replaces the texture's rows with width x height RGBA half floats, of
@@ -516,13 +549,13 @@ class GlDevice {
 	@Nullable
 	String attachColor(@NonNull GlFramebuffer framebuffer,
 			@NonNull GlTexture2D texture) {
-		return attachColor(framebuffer, texture, 0);
+		return attachColor(framebuffer, texture, 0, 0);
 	}
 
-	// As the attachment of an out variable at location.
+	// A mip level of it, as the attachment of an out variable at location.
 	@Nullable
 	String attachColor(@NonNull GlFramebuffer framebuffer,
-			@NonNull GlTexture2D texture, int location) {
+			@NonNull GlTexture2D texture, int location, int level) {
 		if (!framebuffer.isValid() || !texture.isValid()) {
 			return NO_NAME;
 		}
@@ -533,9 +566,9 @@ class GlDevice {
 				GLES20.GL_COLOR_ATTACHMENT0 + location,
 				GLES20.GL_TEXTURE_2D,
 				texture.getId(),
-				0);
+				level);
 		if (location == 0 || framebuffer.getColorAttachment() == null) {
-			framebuffer.setColorAttachment(texture);
+			framebuffer.setColorAttachment(texture, level);
 		}
 		return takeError("glFramebufferTexture2D");
 	}
@@ -773,18 +806,18 @@ class GlDevice {
 		return takeError("glReadPixels");
 	}
 
-	// Replaces rows from y of texture with tightly packed pixels of layout
-	// and type. Returns why it could not, or null.
+	// Replaces rows from y of a level of texture with tightly packed pixels
+	// of layout and type. Returns why it could not, or null.
 	@Nullable
-	String writeTexels(@NonNull GlTexture2D texture, int y, int width,
-			int rows, int layout, int type, @NonNull Buffer pixels) {
+	String writeTexels(@NonNull GlTexture2D texture, int level, int y,
+			int width, int rows, int layout, int type, @NonNull Buffer pixels) {
 		if (!texture.isValid()) {
 			return NO_NAME;
 		}
 		clearGlErrors();
 		bindTexture(0, texture);
 		GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT, 1);
-		GLES20.glTexSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, y, width, rows,
+		GLES20.glTexSubImage2D(GLES20.GL_TEXTURE_2D, level, 0, y, width, rows,
 				layout, type, pixels);
 		GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT, 4);
 		return takeError("glTexSubImage2D");

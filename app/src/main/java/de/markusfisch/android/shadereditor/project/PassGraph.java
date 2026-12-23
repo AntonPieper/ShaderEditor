@@ -47,6 +47,23 @@ final class PassGraph {
 			language = ShaderLanguage.of(file.toString());
 		}
 
+		// How many times it is drawn when it is, each level steps times.
+		int runs() {
+			HostDirective.Target target = target();
+			return target != null && target.steps() != null
+					? target.steps() * levels() : levels();
+		}
+
+		int levels() {
+			HostDirective.Target target = target();
+			return target != null && target.levels() != null
+					? target.levels() : 1;
+		}
+
+		private HostDirective.Target target() {
+			return source != null ? source.target() : null;
+		}
+
 		boolean hasInitial() {
 			return initialPass != null || initialImage != null;
 		}
@@ -630,8 +647,10 @@ final class PassGraph {
 				}
 			}
 			for (Edge edge : node.inputs) {
+				// A pass of several runs reads what the one before drew.
 				if (edge.producer != null &&
-						edge.input.frame() != Frame.PREVIOUS) {
+						edge.input.frame() != Frame.PREVIOUS &&
+						(edge.producer != node || node.runs() == 1)) {
 					link(current, node, edge.producer, edge.input.file(),
 							edge.input.line(), "reads");
 				}
@@ -685,14 +704,14 @@ final class PassGraph {
 				continue;
 			}
 			HostDirective.Target target = node.source.target();
-			runs += target != null && target.steps() != null
-					? target.steps() : 1;
+			runs += node.runs();
 			if (runs > HostDirective.MAX_RUNS) {
 				error(target != null ? target.file() : node.file,
 						target != null ? target.line() : 0,
 						"The passes of this build would run more than " +
 								HostDirective.MAX_RUNS + " times a frame; " +
-								"lower steps= here or in another pass");
+								"lower steps= or levels= here or in another " +
+								"pass");
 				return;
 			}
 		}
@@ -709,12 +728,9 @@ final class PassGraph {
 			if (draw == null) {
 				continue;
 			}
-			HostDirective.Target target = node.source.target();
-			int runs = !node.perFrame ? 0
-					: target != null && target.steps() != null
-					? target.steps() : 1;
 			vertices += (long) draw.vertices() * draw.copies() *
-					(runs + (initial.contains(node) ? 1 : 0));
+					((node.perFrame ? node.runs() : 0) +
+							(initial.contains(node) ? node.levels() : 0));
 			if (vertices > HostDirective.MAX_VERTICES) {
 				error(draw.file(), draw.line(), "The passes of this build " +
 						"would draw more than " + HostDirective.MAX_VERTICES +

@@ -64,6 +64,9 @@ public final class UniformTable {
 			uniform("resolution", VEC2, R.string.resolution_in_pixels,
 					(in, out) -> out.setVec2(in.width, in.height))
 					.on(Change.BUILD),
+			uniform("level", INT, R.string.level_drawn,
+					(in, out) -> out.setInt(in.level))
+					.on(Change.BUILD),
 			uniform("touch", VEC2, R.string.touch_position_in_pixels,
 					(in, out) -> out.setVec2(in.touchX, in.touchY))
 					.on(Change.TOUCH),

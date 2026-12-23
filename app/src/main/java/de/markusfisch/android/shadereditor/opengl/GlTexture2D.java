@@ -13,6 +13,9 @@ final class GlTexture2D implements GlTexture {
 	// What its parameters were set to sample with last, or null.
 	@Nullable
 	private RenderPlan.Sampling sampling;
+	// The mip levels GL reads of it, of those a pass drew.
+	private int first;
+	private int last;
 	// Whether its mipmaps are made, so a mipmap filter samples it.
 	private boolean mipmaps;
 
@@ -60,6 +63,14 @@ final class GlTexture2D implements GlTexture {
 
 	void setMipmaps(boolean mipmaps) {
 		this.mipmaps = mipmaps;
+	}
+
+	// Whether these are others than before, which GL is to be told.
+	boolean setLevels(int first, int last) {
+		boolean changed = this.first != first || this.last != last;
+		this.first = first;
+		this.last = last;
+		return changed;
 	}
 
 	void setSize(int width, int height) {

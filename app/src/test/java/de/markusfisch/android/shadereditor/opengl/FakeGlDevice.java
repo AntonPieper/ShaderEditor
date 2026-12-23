@@ -27,10 +27,13 @@ import de.markusfisch.android.shadereditor.project.SourceMap;
 class FakeGlDevice extends GlDevice {
 	// What one draw read and wrote. target is the texture drawn into, 0
 	// for the surface; framebuffer is the one bound, 0 for the surface;
-	// points how many a vertex shader drew and how, 0 for a cover.
+	// points how many a vertex shader drew and how, 0 for a cover. level is
+	// the one of target drawn into, read the first and last level of the
+	// texture on each unit, as "1-1", and viewport its size.
 	record Draw(int target, int program, Map<Integer, Integer> units,
 			Map<String, float[]> uniforms, int framebuffer,
-			@Nullable HostDirective.Draw drawn) {
+			@Nullable HostDirective.Draw drawn, int level,
+			Map<Integer, String> read, String viewport) {
 	}
 
 	static final int EMPTY = -1;
@@ -70,7 +73,9 @@ class FakeGlDevice extends GlDevice {
 	// The type each texture was allocated with, by name.
 	final Map<Integer, Integer> types = new HashMap<>();
 	// What each texture written or set holds, four numbers a pixel as
-	// floats, rows from the bottom; draws change nothing of it.
+	// floats, rows from the bottom, a level past the first at LEVEL times
+	// it more; draws change nothing of it.
+	static final int LEVEL = 1 << 20;
 	final Map<Integer, float[]> texels = new HashMap<>();
 	// The size of the texture of each framebuffer attachment.
 	private final Map<Integer, Integer> widths = new HashMap<>();
@@ -252,6 +257,33 @@ class FakeGlDevice extends GlDevice {
 		}
 	}
 
+	// The levels GL would read of each texture that has some, by its name:
+	// one setting of the texture, whatever unit it is on.
+	private final Map<Integer, String> read = new HashMap<>();
+	// The level of its texture each framebuffer has.
+	private final Map<Integer, Integer> levels = new HashMap<>();
+
+	@Override
+	void readLevels(int unit, @NonNull GlTexture2D texture, int first,
+			int last) {
+		if (texture.setLevels(first, last)) {
+			bindTexture(unit, texture);
+			read.put(texture.getId(), first + "-" + last);
+			calls.add("readLevels " + first + "-" + last);
+		}
+	}
+
+	@Nullable
+	@Override
+	String allocateLevels(@NonNull GlTexture2D texture, int width,
+			int height, int levels, int internalFormat) {
+		calls.add("allocateLevels " + levels);
+		var problem = allocate(texture, width, height);
+		texture.setLevels(0, levels - 1);
+		read.put(texture.getId(), "0-" + (levels - 1));
+		return problem;
+	}
+
 	@Override
 	void setSamplingParameters(int unit, @NonNull GlTexture texture,
 			@NonNull Sampling sampling) {
@@ -381,8 +413,14 @@ class FakeGlDevice extends GlDevice {
 		if (written != null) {
 			uniforms.putAll(written);
 		}
+		int into = framebuffer != null ? framebuffer.getId() : 0;
+		var reads = new HashMap<Integer, String>();
+		for (var unit : units.entrySet()) {
+			reads.put(unit.getKey(), read.get(unit.getValue()));
+		}
 		draws.add(new Draw(target(), program, new HashMap<>(units), uniforms,
-				framebuffer != null ? framebuffer.getId() : 0, drawn));
+				into, drawn, levels.getOrDefault(into, 0), reads,
+				viewport != null ? viewport[2] + "x" + viewport[3] : null));
 		return uniforms;
 	}
 
@@ -450,7 +488,7 @@ class FakeGlDevice extends GlDevice {
 	@Nullable
 	@Override
 	String attachColor(@NonNull GlFramebuffer framebuffer,
-			@NonNull GlTexture2D texture, int location) {
+			@NonNull GlTexture2D texture, int location, int level) {
 		if (!framebuffer.isValid() || !texture.isValid()) {
 			return "no name";
 		}
@@ -459,7 +497,8 @@ class FakeGlDevice extends GlDevice {
 		attachments.computeIfAbsent(framebuffer.getId(),
 				id -> new HashMap<>()).put(location, texture.getId());
 		if (location == 0 || framebuffer.getColorAttachment() == null) {
-			framebuffer.setColorAttachment(texture);
+			framebuffer.setColorAttachment(texture, level);
+			levels.put(framebuffer.getId(), level);
 		}
 		return fails("attachColor") ? "attach failed" : null;
 	}
@@ -471,7 +510,8 @@ class FakeGlDevice extends GlDevice {
 		if (!readsBack) {
 			return "glReadPixels failed";
 		}
-		var from = texels.get(target());
+		var from = texels.get(target() + LEVEL * (framebuffer != null
+				? levels.getOrDefault(framebuffer.getId(), 0) : 0));
 		var out = (java.nio.ByteBuffer) buffer;
 		for (int i = 0; i < width * rows * 4; ++i) {
 			float value = from == null ? 0 : from[y * width * 4 + i];
@@ -486,13 +526,14 @@ class FakeGlDevice extends GlDevice {
 
 	@Nullable
 	@Override
-	String writeTexels(@NonNull GlTexture2D texture, int y, int width,
-			int rows, int layout, int type, @NonNull Buffer pixels) {
+	String writeTexels(@NonNull GlTexture2D texture, int level, int y,
+			int width, int rows, int layout, int type, @NonNull Buffer pixels) {
 		var in = (java.nio.ByteBuffer) pixels;
 		int channels = layout == GLES20.GL_RGBA ? 4
 				: layout == GLES30.GL_RED ? 1 : 2;
-		var into = texels.computeIfAbsent(texture.getId(),
-				id -> new float[texture.getWidth() * texture.getHeight() * 4]);
+		var into = texels.computeIfAbsent(texture.getId() + LEVEL * level,
+				id -> new float[Math.max(1, texture.getWidth() >> level) *
+						Math.max(1, texture.getHeight() >> level) * 4]);
 		for (int pixel = 0; pixel < width * rows; ++pixel) {
 			for (int c = 0; c < 4; ++c) {
 				int at = pixel * channels + c;
