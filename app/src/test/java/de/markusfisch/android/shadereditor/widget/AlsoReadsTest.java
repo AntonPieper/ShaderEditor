@@ -52,12 +52,16 @@ public class AlsoReadsTest {
 						"ink.frag", "seed.frag"),
 				used("a/b/noise.png", true, FileRole.Kind.TEXTURE,
 						"passes/main.frag"),
-				new OpenProject.Used(path("x.glsl"), false)), WORDS);
+				new OpenProject.Used(path("x.glsl"), false),
+				used("Sparks/Sparks.vert", false, FileRole.Kind.VERTEX,
+						"Sparks/Sparks.frag")), WORDS);
 		assertEquals("INCLUDE ink.frag, seed.frag", files.get(0).role());
 		assertEquals(FileRole.Kind.INCLUDE, files.get(0).kind());
 		assertEquals("TEXTURE main.frag", files.get(1).role());
 		// A file without a known role is listed without a line.
 		assertNull(files.get(2).role());
+		// A pass's vertex shader is its own, not an include.
+		assertEquals("VERTEX Sparks.frag", files.get(3).role());
 	}
 
 	// Six, then Show all; never Show all for a single more file.

@@ -273,6 +273,32 @@ public class TunedBuildTest {
 		assertEquals(List.of(), free.notCompiled());
 	}
 
+	// A number of the vertex shader of a pass, or of what only it
+	// includes, is tuned there.
+	@Test
+	public void aNumberOfAVertexShader() {
+		texts.put("main.frag", lines("#version 300 es", PRECISION,
+				"out vec4 color;",
+				"void main(void) {",
+				"	color = vec4(1.0);",
+				"}"));
+		texts.put("main.vert", lines("#version 300 es",
+				"#pragma se draw points vertices=10 blend=add",
+				"#include \"size.glsl\"",
+				"void main(void) {",
+				"	gl_PointSize = 4.0 * size();",
+				"	gl_Position = vec4(0.0);",
+				"}"));
+		texts.put("size.glsl", "float size() { return 0.5; }\n");
+		for (String file : List.of("main.vert", "size.glsl")) {
+			var ready = ready(file, file.equals("size.glsl") ? "0.5" : "4.0");
+			var source = source(ready, "main.frag", 3);
+			assertTrue(source.vertex(), source.vertex().contains(
+					"uniform highp float se_tune0;"));
+			assertTrue(source.vertex(), source.vertex().contains("se_tune0"));
+		}
+	}
+
 	// A file that is not read by what runs.
 	@Test
 	public void whatCannotBeTunedFailsOnItsLine() {
