@@ -652,9 +652,12 @@ public final class Site {
 	}
 
 	// The connect timeout is for each address of a host in turn, and the
-	// site has eight: this is one limit for all of it. Whichever comes
-	// first, the limit or the connection, decides; a connection the limit
-	// beat is none, whatever connect() made of being cut off.
+	// site has eight: from Android 8 on, this is one limit for all of them
+	// together. Before, disconnect() does not end a connect(), so each
+	// address still gets its own (for 7 as far as the source tells).
+	// Whichever comes first, the limit or the connection, decides; a
+	// connection the limit beat is none, whatever connect() made of being
+	// cut off.
 	private void connect(HttpURLConnection c) throws IOException {
 		AtomicBoolean decided = new AtomicBoolean();
 		Runnable cancel = alarm.set(TIMEOUT_MS, () -> {
