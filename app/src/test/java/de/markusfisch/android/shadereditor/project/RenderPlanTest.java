@@ -80,9 +80,9 @@ public class RenderPlanTest {
 		assertEquals(new Target(0.5, 0, 0, Format.RGBA8, Filter.LINEAR, 0, 1,
 						MAIN, 7),
 				Target.of(new HostDirective.Target(MAIN, 7, 0.5, null, null,
-						null, null, Filter.LINEAR, null, null), MAIN));
+						null, null, Filter.LINEAR, null, null, null), MAIN));
 		Target fixed = Target.of(new HostDirective.Target(MAIN, 2, null, 64,
-				32, Format.RGBA16F, null, null, 25, null), MAIN);
+				32, Format.RGBA16F, null, null, 25, null, null), MAIN);
 		assertEquals(new Target(1, 64, 32, Format.RGBA16F, Filter.NEAREST,
 				25, 1, MAIN, 2), fixed);
 		assertTrue(fixed.isFixed());
@@ -150,7 +150,7 @@ public class RenderPlanTest {
 	@Test
 	public void fixedTargetIgnoresQuality() {
 		Target fixed = Target.of(new HostDirective.Target(MAIN, 1, null, 256,
-				128, null, null, null, null, null), MAIN);
+				128, null, null, null, null, null, null), MAIN);
 		assertEquals(new Size(256, 128), size(fixed, project(1080, 1920, 1)));
 		assertEquals(new Size(256, 128),
 				size(fixed, project(1080, 1920, 0.125f)));
@@ -169,7 +169,7 @@ public class RenderPlanTest {
 	@Test
 	public void rejectsFixedTargetAboveTextureLimit() {
 		Target big = Target.of(new HostDirective.Target(MAIN, 4, null, 8192,
-				16, null, null, null, null, null), MAIN);
+				16, null, null, null, null, null, null), MAIN);
 		ProjectParseResult<Size> result = big.size(new Size(100, 100), MAX);
 		assertFalse(result.isSuccess());
 		assertEquals(MAIN, result.diagnostic().file());
@@ -207,7 +207,7 @@ public class RenderPlanTest {
 
 	private static Target scaled(double scale) {
 		return Target.of(new HostDirective.Target(MAIN, 1, scale, null, null,
-				null, null, null, null, null), MAIN);
+				null, null, null, null, null, null), MAIN);
 	}
 
 	private static Size project(int width, int height, float quality) {

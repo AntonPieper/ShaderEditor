@@ -302,7 +302,6 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		showPicture(false);
 		listener.onLastPicture(false);
 		listener.onNothingReported();
-		listener.onOrientation(null);
 	}
 
 	public void setVisibility(boolean visible) {
