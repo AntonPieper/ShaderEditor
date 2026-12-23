@@ -117,7 +117,7 @@
 	<string name="preview">Preview</string>
 
 	<!-- UniformPagesFragment -->
-	<string name="add_uniform">Add uniform/texture</string>
+	<string name="add_uniform">Add to shader</string>
 	<string name="sampler_2d">Textures</string>
 	<string name="sampler_cube">Cube maps</string>
 	<string name="preset">Built-in</string>
@@ -971,4 +971,8 @@
 		<item quantity="one">%d like · opens GitHub</item>
 		<item quantity="other">%d likes · opens GitHub</item>
 	</plurals>
+	<string name="libraries">Libraries</string>
+	<string name="library_added">Added %1$s</string>
+	<string name="library_cannot_add">Cannot add %1$s: %2$s</string>
+	<string name="library_not_undone">Not undone: %1$s was changed</string>
 </resources>

@@ -117,7 +117,7 @@
 	<string name="preview">Предпросмотр</string>
 
 	<!-- UniformPagesFragment -->
-	<string name="add_uniform">Добавить переменную/текстуру</string>
+	<string name="add_uniform">Добавить в шейдер</string>
 	<string name="sampler_2d">sampler2D</string>
 	<string name="sampler_cube">samplerCube</string>
 	<string name="preset">Переменные</string>
@@ -1025,4 +1025,8 @@
 		<item quantity="many">%d отметок · откроется GitHub</item>
 		<item quantity="other">%d отметки · откроется GitHub</item>
 	</plurals>
+	<string name="libraries">Библиотеки</string>
+	<string name="library_added">Добавлено: %1$s</string>
+	<string name="library_cannot_add">Не удалось добавить %1$s: %2$s</string>
+	<string name="library_not_undone">Не отменено: %1$s изменён</string>
 </resources>

@@ -110,7 +110,7 @@
 
 	<string name="preview">预览</string>
 
-	<string name="add_uniform">添加变量/纹理</string>
+	<string name="add_uniform">添加到着色器</string>
 	<string name="sampler_2d">sampler2D</string>
 	<string name="sampler_cube">samplerCube</string>
 	<string name="preset">预置变量</string>
@@ -919,4 +919,8 @@
 	<plurals name="about_likes">
 		<item quantity="other">%d 个赞 · 打开 GitHub</item>
 	</plurals>
+	<string name="libraries">库</string>
+	<string name="library_added">已添加 %1$s</string>
+	<string name="library_cannot_add">无法添加 %1$s：%2$s</string>
+	<string name="library_not_undone">未撤销：%1$s 已更改</string>
 </resources>

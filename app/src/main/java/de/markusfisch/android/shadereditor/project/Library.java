@@ -754,7 +754,7 @@ public final class Library {
 		// and no other.
 		private final List<ProjectPath> made =
 				Collections.synchronizedList(new ArrayList<>());
-		private Copy(ProjectStore files, Map<ProjectPath, ProjectPath> places) {
+		Copy(ProjectStore files, Map<ProjectPath, ProjectPath> places) {
 			this.files = files;
 			this.places = places;
 			Journal.Move found = null;
@@ -851,6 +851,11 @@ public final class Library {
 				kept.add(path);
 			}
 			return new Done(null);
+		}
+
+		// A file written beside the copy goes with it in an undo.
+		void wrote(ProjectPath path) {
+			copied.add(path);
 		}
 
 		List<ProjectPath> copied() {

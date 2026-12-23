@@ -117,7 +117,7 @@
 	<string name="preview">Попередній перегляд</string>
 
 	<!-- UniformPagesFragment -->
-	<string name="add_uniform">Додати однорідність/фактуру</string>
+	<string name="add_uniform">Додати в шейдер</string>
 	<string name="sampler_2d">sampler2D</string>
 	<string name="sampler_cube">samplerCube</string>
 	<string name="preset">Вбудовані</string>
@@ -1030,4 +1030,8 @@
 		<item quantity="many">%d вподобань · відкриється GitHub</item>
 		<item quantity="other">%d вподобання · відкриється GitHub</item>
 	</plurals>
+	<string name="libraries">Бібліотеки</string>
+	<string name="library_added">Додано: %1$s</string>
+	<string name="library_cannot_add">Не вдалося додати %1$s: %2$s</string>
+	<string name="library_not_undone">Не скасовано: %1$s змінено</string>
 </resources>
