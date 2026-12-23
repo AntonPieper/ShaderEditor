@@ -28,7 +28,7 @@ public class ShareRulesTest {
 	private final Activity activity = activity();
 
 	// A screen with a picture of 1080 by 2400.
-	private static Activity activity() {
+	private Activity activity() {
 		var activity = screens.build(Activity.class).setup().get();
 		var picture = new View(activity);
 		picture.setId(R.id.preview);
