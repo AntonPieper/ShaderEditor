@@ -12,11 +12,10 @@ import android.view.View;
 
 import androidx.test.platform.app.InstrumentationRegistry;
 
-import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
@@ -26,14 +25,17 @@ import org.robolectric.shadows.ShadowLooper;
 
 import java.lang.reflect.Field;
 
+import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.managers.UIManager;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 
 // Whether the screen a turn makes again has the keyboard.
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = {23, 35}, shadows = KeyboardAfterTurnTest.Keyboard.class,
-		instrumentedPackages = "de.markusfisch.android.shadereditor.view")
+@Config(sdk = {23, 35}, shadows = KeyboardAfterTurnTest.Keyboard.class)
 public class KeyboardAfterTurnTest {
+	@Rule
+	public final Screens screens = new Screens();
+
 	// Robolectric has none to be open.
 	@Implements(SoftKeyboard.class)
 	public static class Keyboard {
@@ -52,14 +54,8 @@ public class KeyboardAfterTurnTest {
 		Keyboard.open = false;
 		// Used with fingers: with keys Android gives the focus by itself.
 		InstrumentationRegistry.getInstrumentation().setInTouchMode(true);
-		screen = Robolectric.buildActivity(MainActivity.class).setup();
+		screen = screens.build(MainActivity.class).setup();
 		screen.windowFocusChanged(true);
-	}
-
-	// One left alive takes the memory of the tests after it.
-	@After
-	public void end() {
-		screen.pause().stop().destroy();
 	}
 
 	private void keyboard(boolean open) {
@@ -72,7 +68,7 @@ public class KeyboardAfterTurnTest {
 		Bundle state = new Bundle();
 		screen.pause().stop().saveInstanceState(state).destroy();
 		Keyboard.open = false;
-		screen = Robolectric.buildActivity(MainActivity.class).create(state)
+		screen = screens.build(MainActivity.class).create(state)
 				.start().restoreInstanceState(state).postCreate(state)
 				.resume().visible();
 	}

@@ -13,14 +13,13 @@ import android.view.WindowInsets;
 import androidx.preference.PreferenceManager;
 
 import org.junit.After;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
-import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.annotation.Implementation;
 import org.robolectric.annotation.Implements;
 
@@ -30,6 +29,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.managers.ExtraKeysManager;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
@@ -41,10 +41,11 @@ import de.markusfisch.android.shadereditor.widget.FindBar;
 // The key strip gives the code room while an on-screen keyboard leaves it
 // too little, with the insets of a phone (1080 x 2424, 420 dpi).
 @RunWith(RobolectricTestRunner.class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = 35, shadows = KeysStepAsideTest.Keyboard.class,
-		instrumentedPackages = "de.markusfisch.android.shadereditor.view")
+@Config(sdk = 35, shadows = KeysStepAsideTest.Keyboard.class)
 public class KeysStepAsideTest {
+	@Rule
+	public final Screens screens = new Screens();
+
 	// Robolectric has none to be open.
 	@Implements(SoftKeyboard.class)
 	public static class Keyboard {
@@ -67,7 +68,6 @@ public class KeysStepAsideTest {
 	@After
 	public void end() {
 		Keyboard.open = false;
-		screen.pause().stop().destroy();
 	}
 
 	@Test
@@ -146,7 +146,7 @@ public class KeysStepAsideTest {
 		PreferenceManager.getDefaultSharedPreferences(app).edit()
 				.putBoolean(Preferences.AUTO_HIDE_EXTRA_KEYS, false).commit();
 		ShaderEditorApp.preferences.update(app);
-		screen = Robolectric.buildActivity(MainActivity.class).setup();
+		screen = screens.build(MainActivity.class).setup();
 		screen.windowFocusChanged(true);
 		code = shownCode(screen.get());
 		keyboard(0);
