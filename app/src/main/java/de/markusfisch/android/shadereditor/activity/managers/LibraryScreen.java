@@ -39,6 +39,9 @@ import de.markusfisch.android.shadereditor.editor.InsertTexture;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.fragment.ListedErrors;
+import de.markusfisch.android.shadereditor.project.FileTexts;
+import de.markusfisch.android.shadereditor.project.LibraryAdding;
+import de.markusfisch.android.shadereditor.project.AssetProjectFiles;
 import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.Library;
@@ -624,20 +627,18 @@ public final class LibraryScreen implements ShaderScreen {
 		});
 		shaderManager.setOnGoneListener(this::showLibraryFile);
 		shaderManager.setPlacing(this::addAtFile);
-		addingLibrary = new AddingLibrary(activity, holds, editorFragment,
-				key -> {
-					if (key.equals(files.key())) {
-						files.run();
-					}
-					drawer.reread(key);
-				});
+		addingLibrary = new AddingLibrary(new LibraryHost());
 		shaderManager.setLibraries((at, name) -> {
+			ProjectFile file = files.file();
 			String key = files.key();
-			if (key != null) {
-				addingLibrary.add(key, name, files::file);
+			if (file != null && key != null) {
+				addingLibrary.add(key, file.getProject(), file.getPath(),
+						new LibraryAdding.Source(AssetProjectFiles.of(
+								activity.getAssets(), LibraryAdding.BUNDLED),
+								ProjectPath.of(name), name,
+								"shadereditor/" + name + "@1"));
 			}
 		});
-		shaderManager.setBringing(this::bring);
 		// Text another app shares or opens becomes a file of the library.
 		shaderManager.setOnSharedListener(shared -> {
 			shares = true;
@@ -1306,6 +1307,60 @@ public final class LibraryScreen implements ShaderScreen {
 	}
 
 	// What the page wrote goes into the file it was opened for, once shown.
+	// The screen, as Add to shader needs it.
+	private final class LibraryHost implements AddingLibrary.Host {
+		@Override
+		public void change(@NonNull String key,
+				@NonNull Projects.Change change,
+				@NonNull FileTexts.Callback<ProjectStore.Change> done) {
+			holds.projects().change(key, change, done);
+		}
+
+		@Override
+		public void hold(@NonNull OpenProject project) {
+			holds.hold(project);
+		}
+
+		@Override
+		public void release(@NonNull OpenProject project) {
+			holds.release(project);
+		}
+
+		@Override
+		public boolean shows(@NonNull OpenProject project,
+				@NonNull ProjectPath path) {
+			ProjectFile file = files.file();
+			return file != null && file.getProject() == project &&
+					file.getPath().equals(path);
+		}
+
+		@Override
+		public void caret(int line, int column) {
+			editorFragment.navigateTo(line, column);
+			editorFragment.showKeyboard();
+		}
+
+		@Override
+		public void changed(@NonNull String key) {
+			if (key.equals(files.key())) {
+				files.run();
+			}
+			drawer.reread(key);
+		}
+
+		@Override
+		public void tell(int message, @Nullable Runnable undo,
+				@NonNull Object... args) {
+			String text = activity.getString(message, args);
+			if (undo == null) {
+				Message.show(activity, text);
+			} else {
+				Message.make(activity, text, Snackbar.LENGTH_LONG)
+						.setAction(R.string.undo, v -> undo.run()).show();
+			}
+		}
+	}
+
 	private void addAtFile(@Nullable String file, @NonNull Runnable add) {
 		if (file == null) {
 			add.run();
