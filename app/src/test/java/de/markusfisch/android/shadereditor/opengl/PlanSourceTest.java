@@ -123,6 +123,24 @@ public class PlanSourceTest {
 				"void main() {}\n")).fTimeMax(), 0f);
 	}
 
+	// A vertex shader of the pass may say it too; the fragment's counts
+	// first.
+	@Test
+	public void readsTheFTimePeriodOfTheVertexShader() {
+		String vertex = lines("#version 300 es",
+				"#pragma se draw points vertices=1 blend=add",
+				"#define FTIME_PERIOD 6.0",
+				"uniform float ftime;",
+				"void main() { gl_Position = vec4(ftime); }");
+		String fragment = lines("#version 300 es", "precision highp float;",
+				"out vec4 colour;", "void main() { colour = vec4(1.0); }");
+		assertEquals(6f, source(3, plan("main.frag", fragment,
+				"main.vert", vertex)).fTimeMax(), 0f);
+		assertEquals(2f, source(3, plan("main.frag", fragment.replace(
+				"precision", "#define FTIME_PERIOD 2.0\nprecision"),
+				"main.vert", vertex)).fTimeMax(), 0f);
+	}
+
 	@Test
 	public void fTimePeriodsKeepTheirValue() {
 		assertEquals(1.5f, fTimeMax("1.5"), 0f);

@@ -30,7 +30,7 @@ import de.markusfisch.android.shadereditor.project.Projects;
  */
 public final class CommunityHold extends ViewModel {
 	/** The top of the site, whose pages a link may name. */
-	static final URI HOME = URI.create(
+	public static final URI HOME = URI.create(
 			"https://antonpieper.github.io/shadereditor-community/");
 
 	// A request that hangs holds its thread until it times out: pictures,

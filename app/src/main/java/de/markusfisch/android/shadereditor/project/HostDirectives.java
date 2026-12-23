@@ -24,6 +24,7 @@ import de.markusfisch.android.shadereditor.project.HostDirective.TextureKind;
  *                    order of the text, each identity once
  * @param references  paths that invalid directives name: not in inputs
  *                    nor the target, and still files the build depends on
+ * @param draw        what a vertex shader draws, null when it says nothing
  * @param diagnostics assembly diagnostics followed by directive ones
  */
 public record HostDirectives(
@@ -33,6 +34,7 @@ public record HostDirectives(
 		List<Control> controls,
 		Target target,
 		List<Reference> references,
+		HostDirective.Draw draw,
 		List<ProjectDiagnostic> diagnostics) {
 	/** A path named on a 1-based line of file. */
 	public record Reference(ProjectPath path, ProjectPath file, int line) {
@@ -71,7 +73,7 @@ public record HostDirectives(
 		return new HostDirectives(parser.lines, assembly.sourceMap(),
 				parser.inputs, new ArrayList<>(parser.controls.values()),
 				parser.target,
-				parser.references, diagnostics);
+				parser.references, parser.draw, diagnostics);
 	}
 
 	public String text() {
@@ -102,6 +104,8 @@ public record HostDirectives(
 		private int found;
 		private Target target;
 		private int targetLine;
+		private HostDirective.Draw draw;
+		private int drawLine;
 
 		private Parser(SourceAssembly assembly, Builtins builtins) {
 			source = assembly.source();
@@ -228,6 +232,14 @@ public record HostDirectives(
 				}
 				targetLine = at.line();
 				target = directive.target();
+			} else if (directive.command() == HostDirective.Command.DRAW) {
+				if (drawLine > 0) {
+					error(at, "Only one #pragma se draw per file, merge it " +
+							"into the one on line " + drawLine);
+					return false;
+				}
+				drawLine = at.line();
+				draw = directive.draw();
 			}
 			diagnostics.addAll(directive.diagnostics());
 			if (directive.command() == HostDirective.Command.INPUT &&
@@ -239,7 +251,7 @@ public record HostDirectives(
 				return directive.diagnostics().isEmpty() &&
 						control(directive.control(), line, at);
 			}
-			return directive.target() != null;
+			return directive.target() != null || directive.draw() != null;
 		}
 
 		// The declaration under the pragma is read; false after an error.

@@ -123,6 +123,22 @@ final class ToolbarSpace {
 	}
 
 	/**
+	 * Return which of the chip, Adjust and Run give way, in this order, so
+	 * that the title keeps need of room, where room holds the title and
+	 * them; a width of 0 is one that is not there. While its panel is open
+	 * Adjust stays and Run is away.
+	 */
+	static boolean[] yielding(int room, int need, int chip, int adjust,
+			boolean adjusting, int run) {
+		if (adjusting) {
+			return new boolean[]{away(room - adjust, need, chip) > 0, false,
+					run > 0};
+		}
+		int away = away(room, need, chip, adjust, run);
+		return new boolean[]{away > 0, away > 1, away > 2};
+	}
+
+	/**
 	 * Return how much wider a pass's chip is with the whole name, up to
 	 * most, than with the shown part of it; a compact chip also takes
 	 * back padding.

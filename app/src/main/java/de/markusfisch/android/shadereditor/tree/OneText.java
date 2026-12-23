@@ -169,6 +169,22 @@ public final class OneText {
 	public static <P> Uses<P> uses(List<? extends Placed<P>> trees,
 			Places<P> where, List<P> places, int anchor,
 			Set<String> uniforms) {
+		return uses(trees, where, places, anchor, uniforms, List.of());
+	}
+
+	/** The name at name is one name with the declaration at declared. */
+	public record Join<P>(P name, P declared) {
+	}
+
+	/**
+	 * As above, where joined tells what no tree can: of two stages that
+	 * link, an in and the out it reads, or each of several where one text
+	 * is in several programs. A name no tree reads means the declaration,
+	 * as a word of a host directive that names it.
+	 */
+	public static <P> Uses<P> uses(List<? extends Placed<P>> trees,
+			Places<P> where, List<P> places, int anchor,
+			Set<String> uniforms, List<Join<P>> joined) {
 		Map<String, Map<P, Told<P>>> index = new HashMap<>();
 		for (P place : places) {
 			index.put(where.spelled(place), new LinkedHashMap<>());
@@ -188,6 +204,16 @@ public final class OneText {
 						told.add(placed, reference.meaning());
 					}
 				}
+			}
+		}
+		for (Join<P> join : joined) {
+			Map<P, Told<P>> word = index.get(where.spelled(join.name));
+			if (word != null && !word.containsKey(join.name)) {
+				Told<P> told = new Told<>();
+				told.any = true;
+				told.places.add(join.declared);
+				told.globals.add(join.declared);
+				word.put(join.name, told);
 			}
 		}
 		List<Definition<P>> meanings = new ArrayList<>();
@@ -219,6 +245,13 @@ public final class OneText {
 				if (!a.equals(b)) {
 					up.put(a, b);
 				}
+			}
+		}
+		for (Join<P> join : joined) {
+			P a = root(up, join.name);
+			P b = root(up, join.declared);
+			if (told.containsKey(join.name) && !a.equals(b)) {
+				up.put(a, b);
 			}
 		}
 		P root = at == null || at.places.isEmpty() ? null
