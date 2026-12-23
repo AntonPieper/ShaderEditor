@@ -75,8 +75,8 @@ public final class DocumentProjectFiles implements ProjectStore {
 	}
 
 	@Override
-	public Top top() {
-		return Top.ONE_FILE;
+	public String noProject() {
+		return OPEN_FOLDER;
 	}
 
 	// Nothing beside the document can be reached, so nothing is there.

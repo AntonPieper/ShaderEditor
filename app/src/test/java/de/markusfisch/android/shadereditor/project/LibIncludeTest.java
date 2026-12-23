@@ -190,8 +190,7 @@ public class LibIncludeTest {
 		assertNotNull(preparation.diagnostics().toString(),
 				preparation.plan());
 		assertEquals(Set.of("passes/blur.frag",
-				"passes/shader-project.json", "passes/main.frag",
-				"shader-project.json", "main.frag", "lib/n/x.glsl"),
+				"main.frag", "lib/n/x.glsl"),
 				new HashSet<>(used(preparation)));
 		// Only existence counts: the marker is not read.
 		assertFalse(preparation.files().containsKey(path("main.frag")));

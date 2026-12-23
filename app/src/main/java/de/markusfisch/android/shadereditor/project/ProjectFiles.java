@@ -24,18 +24,10 @@ public interface ProjectFiles {
 	/** Why a file was not read: it is larger than the limit asked. */
 	String TOO_LARGE = "it is too large";
 
-	/**
-	 * What the root is to the search for a file's project folder
-	 * (SPEC 1): a folder that may be one; the app's own storage, where
-	 * projects lie and which is none; or one document opened alone.
-	 */
-	enum Top {
-		PROJECT, HOLDS_PROJECTS, ONE_FILE
-	}
-
-	// Every store that wraps another hands this on.
-	default Top top() {
-		return Top.PROJECT;
+	// Why the root is no project folder whatever it holds (SPEC 1), or
+	// null. Every store that wraps another hands this on.
+	default String noProject() {
+		return null;
 	}
 
 	// null when there is no file at path.
@@ -47,8 +39,8 @@ public interface ProjectFiles {
 		return read(path, 0) != null;
 	}
 
-	// As exists, where a build depends on the answer.
-	default boolean look(ProjectPath path) {
+	// As exists, for a file that then marks a project folder of the build.
+	default boolean marks(ProjectPath path) {
 		return exists(path);
 	}
 

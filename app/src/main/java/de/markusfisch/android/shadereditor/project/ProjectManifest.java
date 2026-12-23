@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.project;
 
+import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -12,6 +13,9 @@ public record ProjectManifest(int projectVersion, ProjectPath entry) {
 	/** The file that runs when nothing else was chosen. */
 	public static final ProjectPath MAIN = ProjectPath.parse("main.frag")
 			.value();
+	/** Why a file has no project folder. */
+	static final String NONE = "This file is in no project: a " + MAIN +
+			" or " + FILE + " in a folder makes it one";
 	/** What a missing manifest means, permanently. */
 	public static final ProjectManifest DEFAULT = new ProjectManifest(
 			1, MAIN);
@@ -63,6 +67,23 @@ public record ProjectManifest(int projectVersion, ProjectPath entry) {
 			}
 		}
 		return ProjectParseResult.success(new ProjectManifest(1, entry));
+	}
+
+	/** The manifest of the folder that marker marks. */
+	static ProjectPath beside(ProjectPath marker) {
+		String folder = marker.getFolder();
+		return folder.isEmpty() ? FILE : ProjectPath.of(folder + "/" + FILE);
+	}
+
+	/**
+	 * What stands at manifest in a copy of what entry reads, so that its
+	 * folder is a project there too: the marker may be or name a file that
+	 * is not in the copy.
+	 */
+	static byte[] standIn(ProjectPath manifest, ProjectPath entry) {
+		// Only the root's entry is checked; a path holds no quote.
+		return (manifest.equals(FILE) ? "{\"entry\": \"" + entry + "\"}\n"
+				: "{}\n").getBytes(StandardCharsets.UTF_8);
 	}
 
 	private enum Type {

@@ -2,11 +2,9 @@ package de.markusfisch.android.shadereditor.project;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * Reads each file of one build once and keeps what it read, so every
@@ -19,11 +17,6 @@ final class CapturedFiles implements ProjectFiles {
 	private final Map<ProjectPath, Content> contents = new LinkedHashMap<>();
 	private final List<SourceAssembly.Dependency> dependencies =
 			new ArrayList<>();
-	// The dependencies that were only asked whether they are there, by
-	// their place in the list.
-	private final Map<ProjectPath, Integer> looked = new HashMap<>();
-	// Looked for after they were read.
-	private final Set<ProjectPath> marks = new HashSet<>();
 	private final ProjectFiles files;
 	private final int limit;
 	private int reads;
@@ -67,46 +60,25 @@ final class CapturedFiles implements ProjectFiles {
 			revision = content.revision();
 		}
 		captured.put(path, read);
-		SourceAssembly.Dependency used =
-				new SourceAssembly.Dependency(path, revision);
-		Integer before = looked.remove(path);
-		if (before == null) {
-			dependencies.add(used);
-		} else {
-			dependencies.set(before, used);
-		}
+		dependencies.add(new SourceAssembly.Dependency(path, revision));
 		return read;
 	}
 
 	@Override
-	public Top top() {
-		return files.top();
+	public String noProject() {
+		return files.noProject();
 	}
 
-	// A file of the build by its presence alone: not read or counted.
+	// A dependency by its presence alone, also where it is read as well.
 	@Override
-	public boolean look(ProjectPath path) {
-		if (captured.containsKey(path)) {
-			marks.add(path);
-			return captured.get(path) != null;
-		}
-		boolean there = files.exists(path);
-		if (!looked.containsKey(path)) {
-			looked.put(path, dependencies.size());
-			dependencies.add(new SourceAssembly.Dependency(path,
-					there ? SourceAssembly.Dependency.PRESENT : null));
+	public boolean marks(ProjectPath path) {
+		SourceAssembly.Dependency marker = new SourceAssembly.Dependency(
+				path, SourceAssembly.Dependency.MARKS);
+		boolean there = exists(path);
+		if (there && !dependencies.contains(marker)) {
+			dependencies.add(marker);
 		}
 		return there;
-	}
-
-	// Whether a search for a project folder asked for path, read before.
-	boolean marked(ProjectPath path) {
-		return marks.contains(path);
-	}
-
-	// Whether the build never read path, only looked whether it is there.
-	boolean lookedOnly(ProjectPath path) {
-		return looked.containsKey(path);
 	}
 
 	// Whether there is a file at path, readable or not, without it being a

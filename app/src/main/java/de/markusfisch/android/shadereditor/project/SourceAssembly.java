@@ -11,8 +11,13 @@ import java.util.Map;
  */
 public final class SourceAssembly {
 	public record Dependency(ProjectPath path, String revision) {
-		// The revision of a file that is there and was not read.
-		public static final String PRESENT = "present";
+		// The revision of a file that marks a project folder of the build
+		// by being there (SPEC 8), read or not.
+		static final String MARKS = "marks";
+
+		boolean marks() {
+			return MARKS.equals(revision);
+		}
 	}
 
 	// One assembled line as the scan of its own file saw it. boundary:
@@ -253,14 +258,10 @@ public final class SourceAssembly {
 			if (!below.isSuccess()) {
 				error(here, below.diagnostic().message()
 						.replace("the project folder", "lib/"));
-			} else if (files.top() == ProjectFiles.Top.ONE_FILE) {
-				error(here, written + " is looked for in lib/ of the project " +
-						"folder. " + DocumentProjectFiles.OPEN_FOLDER);
 			} else if (marker() == null) {
-				error(here, written + " is looked for in lib/ of a project, " +
-						"and this file is in no project: a " +
-						ProjectManifest.MAIN + " or " + ProjectManifest.FILE +
-						" in a folder makes it one");
+				error(here, written + " is looked for in lib/ of the project " +
+						"folder. " + (files.noProject() != null
+						? files.noProject() : ProjectManifest.NONE));
 			} else {
 				String folder = marker.getFolder();
 				return ProjectPath.of((folder.isEmpty() ? "" : folder + "/") +
@@ -275,28 +276,18 @@ public final class SourceAssembly {
 				return marker;
 			}
 			searched = true;
-			String folder = entry.getFolder();
-			while (!folder.isEmpty() ||
-					files.top() != ProjectFiles.Top.HOLDS_PROJECTS) {
-				String in = folder.isEmpty() ? "" : folder + "/";
-				ProjectPath manifest =
-						ProjectPath.of(in + ProjectManifest.FILE);
-				if (files.look(manifest)) {
-					// Read, for a copy of the files to keep it.
-					files.read(manifest);
-					marker = manifest;
+			ProjectPath at = entry;
+			while (marker == null && (!at.getFolder().isEmpty() ||
+					files.noProject() == null)) {
+				ProjectPath manifest = ProjectManifest.beside(at);
+				ProjectPath main = ProjectPath.resolve(manifest,
+						ProjectManifest.MAIN.toString()).value();
+				marker = files.marks(manifest) ? manifest
+						: files.marks(main) ? main : null;
+				if (at.getFolder().isEmpty()) {
 					break;
 				}
-				ProjectPath main = ProjectPath.of(in + ProjectManifest.MAIN);
-				if (files.look(main)) {
-					marker = main;
-					break;
-				}
-				if (folder.isEmpty()) {
-					break;
-				}
-				folder = folder.substring(0,
-						Math.max(0, folder.lastIndexOf('/')));
+				at = ProjectPath.of(at.getFolder());
 			}
 			return marker;
 		}
