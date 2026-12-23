@@ -14,9 +14,9 @@ import androidx.fragment.app.DialogFragment;
 
 import com.google.android.material.chip.ChipGroup;
 
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowLooper;
@@ -26,12 +26,16 @@ import java.util.List;
 import java.util.Map;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.opengl.RunningPasses;
 
 // The quality of one's own at the end of the sheet's quality line.
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class, qualifiers = "w360dp-h640dp")
 public class PassesSheetQualityTest {
+	@Rule
+	public final Screens screens = new Screens();
+
 	private AppCompatActivity activity;
 
 	// Answers what a test does not name with nothing.
@@ -48,7 +52,7 @@ public class PassesSheetQualityTest {
 	}
 
 	private void open() {
-		var controller = Robolectric.buildActivity(AppCompatActivity.class);
+		var controller = screens.build(AppCompatActivity.class);
 		activity = controller.get();
 		activity.setTheme(R.style.Theme_ShaderEditor);
 		controller.create();

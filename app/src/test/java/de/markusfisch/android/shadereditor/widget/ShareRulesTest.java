@@ -8,24 +8,28 @@ import android.app.Application;
 import android.view.View;
 import android.widget.FrameLayout;
 
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.project.TargetLine;
 
 // What a typed quality or size of a pass comes to.
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class)
 public class ShareRulesTest {
+	@Rule
+	public final Screens screens = new Screens();
+
 	private final Activity activity = activity();
 
 	// A screen with a picture of 1080 by 2400.
 	private static Activity activity() {
-		var activity = Robolectric.buildActivity(Activity.class).setup().get();
+		var activity = screens.build(Activity.class).setup().get();
 		var picture = new View(activity);
 		picture.setId(R.id.preview);
 		var root = new FrameLayout(activity);
