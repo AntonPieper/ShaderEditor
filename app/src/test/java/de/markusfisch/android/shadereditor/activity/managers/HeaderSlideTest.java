@@ -111,7 +111,7 @@ public class HeaderSlideTest {
 		StorageRoot storage = new StorageRoot(activity);
 		Handler handler = new Handler(Looper.getMainLooper());
 		browser = new FolderBrowser(drawer,
-				new ProjectHolds(new ProjectHolds.Shared(projects)),
+				new ProjectHolds(new ProjectHolds.Shared(projects, 0)),
 				Runnable::run, handler, storage, new LibraryRoot(activity,
 				storage, Runnable::run, handler, () -> {
 		}), null, null, new FolderBrowser.Host() {
