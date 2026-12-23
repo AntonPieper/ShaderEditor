@@ -262,7 +262,7 @@ public class OutputFormatTest {
 						"write #pragma se output initial=\"a.frag\" above " +
 						"the output"),
 				problems(lines("#pragma se target initial=\"a.frag\"",
-						"void main() { }"), ""));
+						"void main() { }"), "void main() { }"));
 	}
 
 	@Test

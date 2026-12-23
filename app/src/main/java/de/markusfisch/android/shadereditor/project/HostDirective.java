@@ -542,7 +542,9 @@ public record HostDirective(
 		}
 
 		// Its line was named after the target, and its outputs' was in it.
+		// The file it names is followed until the line is written anew.
 		private void formerPass(List<String> tokens) {
+			name(initial(tokens));
 			StringBuilder pass = new StringBuilder();
 			StringBuilder output = new StringBuilder();
 			for (String token : tokens.subList(2, tokens.size())) {

@@ -506,6 +506,10 @@ public class HostCompletionTest {
 		assertMoved("#pragma se output initial=\"../fx/seed.frag\"",
 				"#pragma se output initial=\"seed.frag\"",
 				"lib/ink.frag");
+		// A line not updated yet is updated where the file is then.
+		assertMoved("#pragma se target initial=\"../fx/seed.frag\" fps=9",
+				"#pragma se target initial=\"seed.frag\" fps=9",
+				"lib/ink.frag");
 		// Whether the file is there is not asked.
 		assertMoved("#include \"fx/gone.glsl\"", "#include \"gone.glsl\"",
 				"ink.frag");

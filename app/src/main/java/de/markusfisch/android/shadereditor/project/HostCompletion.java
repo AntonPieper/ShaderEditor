@@ -840,8 +840,7 @@ public final class HostCompletion {
 			} else if (index > 2 && quote == start &&
 					"loop".equals(word(1))) {
 				path = new Path(Kind.LOOP, quote + 1, end, close >= 0);
-			} else if (index >= 2 && "output".equals(word(1)) &&
-					line.startsWith(INITIAL, start) &&
+			} else if (index >= 2 && line.startsWith(INITIAL, start) &&
 					quote == start + INITIAL.length() - 1) {
 				path = new Path(Kind.INITIAL, quote + 1, end, close >= 0);
 			}

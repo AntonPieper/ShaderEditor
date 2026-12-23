@@ -394,14 +394,17 @@ public class HostDirectivesTest {
 				TEX,
 				"#pragma se input \"b.png\" mag=cubic",
 				"uniform sampler2D b;",
-				"#pragma se output initial=\"seed.png\" format=rgb8");
-		assertEquals(2, result.diagnostics().size());
+				"#pragma se output initial=\"seed.png\" format=rgb8",
+				"#pragma se target initial=\"old.png\"");
+		assertEquals(3, result.diagnostics().size());
 		assertEquals(path("shaders/a.png"), single(result.inputs()).source());
 		assertEquals(List.of(
 				new HostDirectives.Reference(path("shaders/b.png"),
 						path("shaders/main.frag"), 3),
 				new HostDirectives.Reference(path("shaders/seed.png"),
-						path("shaders/main.frag"), 5)),
+						path("shaders/main.frag"), 5),
+				new HostDirectives.Reference(path("shaders/old.png"),
+						path("shaders/main.frag"), 6)),
 				result.references());
 	}
 
