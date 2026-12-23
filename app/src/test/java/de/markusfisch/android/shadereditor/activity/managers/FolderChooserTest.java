@@ -34,7 +34,7 @@ public class FolderChooserTest {
 		Handler handler = new Handler(Looper.getMainLooper());
 		StorageRoot storage = new StorageRoot(activity);
 		return new FolderChooser(activity, new ProjectHolds(
-				new ProjectHolds.Shared(new Projects(activity))),
+				new ProjectHolds.Shared(new Projects(activity), 0)),
 				Runnable::run, handler, storage, new LibraryRoot(activity,
 				storage, Runnable::run, handler, () -> {
 		}), Level.TOP, null, null, null, (FolderChooser.Host)
