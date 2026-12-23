@@ -13,6 +13,7 @@ import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 import de.markusfisch.android.shadereditor.project.HostDirective;
@@ -315,8 +316,14 @@ final class PlanRuntime implements ShaderSwap.Build {
 		var passes = new ArrayList<PlanPass>();
 		boolean linked = true;
 		for (int i = 0; i < plan.passes().size(); ++i) {
-			var pass = PlanPass.link(device, plan, i, formats.glesVersion(),
-					shader.textureFix(), shader.tunings(), reasons);
+			PlanPass pass = null;
+			try {
+				pass = PlanPass.link(device, plan, i, formats.glesVersion(),
+						shader.textureFix(), shader.tunings(), reasons);
+			} catch (OutOfMemoryError e) {
+				reasons.add(ProjectDiagnostic.error(
+						"too large to run on this device"));
+			}
 			linked &= pass != null;
 			passes.add(pass);
 		}
@@ -333,6 +340,13 @@ final class PlanRuntime implements ShaderSwap.Build {
 		// Its first frame shows the numbers as the text has them.
 		runtime.applyTuning();
 		return runtime;
+	}
+
+	// Once every error and warning that needs a source line is told.
+	void forgetSources() {
+		for (var pass : passes) {
+			pass.forgetSource();
+		}
 	}
 
 	// GL thread.
@@ -623,7 +637,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 		madeSizes = sizes;
 		if (from != null && adopt(from, sizes, mipmaps)) {
-			reset = false;
+			reset = from.reset;
 			return ShaderSwap.Allocation.MADE;
 		}
 		for (int i = 0; i < targets.length; ++i) {
@@ -913,6 +927,117 @@ final class PlanRuntime implements ShaderSwap.Build {
 				}
 			}
 		}
+	}
+
+	// GL thread. The pasts of the frame drawn last, or null when there is
+	// none, or this device cannot read one back.
+	@Nullable
+	List<ShaderState.Past> capturePasts(boolean paused) {
+		if (needsFrame()) {
+			return null;
+		}
+		var pasts = new ArrayList<ShaderState.Past>();
+		for (int pass : schedule.frame) {
+			if (!schedule.keepsHistory(pass)) {
+				continue;
+			}
+			var target = targets[pass];
+			var completed = target.read(true);
+			boolean held = paused || clocks[pass] != null && clocks[pass].fps > 0;
+			var older = held && completed != null ? target.read(false) : null;
+			if (completed == null || held && older == null) {
+				return null;
+			}
+			pasts.add(new ShaderState.Past(pass, fileOf(pass), target.size(),
+					target.format(), target.read(), completed, older));
+		}
+		return pasts.isEmpty() ? null : pasts;
+	}
+
+	// The clocks as they are, by pass.
+	@NonNull
+	PassClock[] copyClocks() {
+		var copies = new PassClock[clocks.length];
+		for (int i = 0; i < clocks.length; ++i) {
+			copies[i] = clocks[i] != null ? clocks[i].copy() : null;
+		}
+		return copies;
+	}
+
+	// Whether every pass with a past is one of pasts, as large and in the
+	// same format as it was: all of them, or none goes on.
+	boolean fits(@NonNull List<ShaderState.Past> pasts) {
+		int i = 0;
+		for (int pass : schedule.frame) {
+			if (!schedule.keepsHistory(pass)) {
+				continue;
+			}
+			var target = targets[pass];
+			if (i == pasts.size() || target == null) {
+				return false;
+			}
+			var past = pasts.get(i++);
+			if (past.pass() != pass || !past.file().equals(fileOf(pass)) ||
+					!past.size().equals(target.size()) ||
+					past.format() != target.format() ||
+					past.locations() != target.read()) {
+				return false;
+			}
+		}
+		return i == pasts.size();
+	}
+
+	// GL thread, for a build that fits() the state and drew no frame since
+	// its reset. It starts as after a reset, then takes the pasts and the
+	// clocks; the next frame goes on from them. While paused no frame
+	// does, so the passes without a past are drawn here, at the time of
+	// frame, to be presented. False when a past cannot be written: it
+	// starts anew then.
+	boolean resume(
+			@NonNull ShaderRenderPipeline pipeline,
+			@NonNull ActiveBuiltins builtins,
+			@NonNull FrameInputs frame,
+			@NonNull ShaderState state,
+			boolean paused) {
+		var pasts = Objects.requireNonNull(state.pasts());
+		update(HostDirective.MICROPHONE, builtins.microphone());
+		update(HostDirective.SOUND, own);
+		initialize(pipeline, builtins, frame);
+		for (var past : pasts) {
+			var target = targets[past.pass()];
+			// As a frame leaves them before swapFrame().
+			if (!target.write(past.completed(), false, formats) ||
+					!target.write(past.older() != null ? past.older()
+							: past.completed(), true, formats)) {
+				reset = true;
+				return false;
+			}
+		}
+		for (int i = 0; i < clocks.length; ++i) {
+			var before = state.clocks[i];
+			if (clocks[i] != null && before != null &&
+					before.fps == clocks[i].fps &&
+					before.steps == clocks[i].steps) {
+				clocks[i] = before;
+				if (!schedule.keepsHistory(i)) {
+					clocks[i].dueNow();
+				}
+			}
+		}
+		reset = false;
+		drawn = true;
+		stillDrawn = false;
+		if (paused) {
+			for (int pass : schedule.frame) {
+				if (!schedule.keepsHistory(pass)) {
+					drawPass(pass, builtins, frame, false,
+							plan.passes().get(pass).target().steps() - 1);
+				}
+			}
+			stillDrawn = true;
+		}
+		swapFrame();
+		return true;
 	}
 
 	// Whether present() has nothing to show: no frame was drawn since

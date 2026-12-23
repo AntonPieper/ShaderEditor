@@ -15,6 +15,7 @@ import java.util.concurrent.Executor;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import de.markusfisch.android.shadereditor.editor.Room;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.opengl.Tuning;
 import de.markusfisch.android.shadereditor.project.Builtins;
@@ -143,7 +144,9 @@ public final class TunedPreparation {
 		project.prepare(parts, preparation -> {
 			Text text = project.text(path);
 			worker.execute(() -> {
-				Result result = result(preparation, path, text, parts, asked);
+				Result result = Room.orElse(() -> result(preparation, path,
+						text, parts, asked), failed(path, null, 0,
+						Preparation.NO_MEMORY));
 				main.execute(() -> done.done(result));
 			});
 		});

@@ -1099,9 +1099,16 @@ public class TuningBar extends LinearLayout {
 		}
 	}
 
+	// A control's number stops at the ends of its range.
+	@NonNull
+	private BigDecimal within(@NonNull BigDecimal value) {
+		return session != null ? session.within(value) : value;
+	}
+
 	private void change(@NonNull BigDecimal value, boolean moveRuler) {
 		Tuned now = tuned;
-		if (now == null || value.compareTo(now.value()) == 0) {
+		if (now == null || (value = within(value))
+				.compareTo(now.value()) == 0) {
 			return;
 		}
 		setBefore(false);
@@ -1137,14 +1144,16 @@ public class TuningBar extends LinearLayout {
 		Tuned typed = now.typed(literal);
 		typing = false;
 		leaveField();
-		if (typed.value().compareTo(now.value()) == 0) {
-			tuned = typed;
+		BigDecimal to = within(typed.value());
+		if (to.compareTo(now.value()) == 0) {
+			// Past the end it stands at, the field shows that end again.
+			tuned = to.compareTo(typed.value()) == 0 ? typed : now;
 			showValue();
 			return;
 		}
 		tuned = new Tuned(now.place(), now.start(), now.value(), now.step(), now.firstStep(),
 				typed.style());
-		change(typed.value(), true);
+		change(to, true);
 		rest();
 	}
 

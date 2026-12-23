@@ -1407,7 +1407,7 @@ public final class PassesSheet {
 				picture.getLayoutParams().height = size;
 			}
 			((FittingLinearLayout) view.findViewById(R.id.pass_column))
-					.setFit(PassesSheet::fitSize);
+					.setFits(PassesSheet::fitSize);
 			ViewCompat.setAccessibilityDelegate(
 					view.findViewById(R.id.pass_size),
 					new AccessibilityDelegateCompat() {
@@ -1537,7 +1537,8 @@ public final class PassesSheet {
 		if (line == null) {
 			row.setMinimumHeight(activity.getResources()
 					.getDimensionPixelSize(R.dimen.se_row_height));
-			var place = (LinearLayout.LayoutParams) picture.getLayoutParams();
+			var place = (LinearLayout.LayoutParams) row.findViewById(
+					R.id.navigation_tile).getLayoutParams();
 			place.gravity = Gravity.CENTER_VERTICAL;
 			place.topMargin = 0;
 		}

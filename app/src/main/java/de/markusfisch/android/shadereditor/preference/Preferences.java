@@ -52,6 +52,7 @@ public class Preferences {
 	public static final String PENDING_CRASH_SHADER = "pending_crash_shader";
 	public static final String PENDING_CRASH_FILE = "pending_crash_file";
 	public static final String HELD_FILE = "held_file";
+	public static final String OUT_OF_MEMORY_FILE = "out_of_memory_file";
 	private static final String CONTROLS_KEPT = "controls_kept";
 	private static final String FULL_SCREEN_BAR_CALLED =
 			"full_screen_bar_called";
@@ -104,6 +105,7 @@ public class Preferences {
 	private long pendingCrashShaderId = 0;
 	private String pendingCrashFile = "";
 	private String heldFile = "";
+	private String outOfMemoryFile = "";
 
 	public void init(Context context) {
 		PreferenceManager.setDefaultValues(
@@ -195,6 +197,8 @@ public class Preferences {
 				PENDING_CRASH_FILE,
 				pendingCrashFile);
 		heldFile = preferences.getString(HELD_FILE, heldFile);
+		outOfMemoryFile = preferences.getString(OUT_OF_MEMORY_FILE,
+				outOfMemoryFile);
 	}
 
 	public boolean autoHideExtraKeys() {
@@ -248,6 +252,21 @@ public class Preferences {
 		preferences.edit()
 				.putString(HELD_FILE, file)
 				.apply();
+	}
+
+	/** Return the file open when the app ended for lack of memory. */
+	@NonNull
+	public String getOutOfMemoryFile() {
+		return outOfMemoryFile;
+	}
+
+	// Written right away: the app ends.
+	@SuppressLint("ApplySharedPref")
+	public void setOutOfMemoryFile(@NonNull String file) {
+		outOfMemoryFile = file;
+		preferences.edit()
+				.putString(OUT_OF_MEMORY_FILE, file)
+				.commit();
 	}
 
 	/**

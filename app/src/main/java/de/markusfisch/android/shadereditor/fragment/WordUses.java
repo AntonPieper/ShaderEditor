@@ -26,6 +26,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.editor.Analysis;
 import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.editor.Room;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.editor.WordPlaces;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
@@ -350,7 +351,8 @@ final class WordUses {
 		Knowledge analysed = host.known();
 		int ask = ++asked;
 		OpenProject.Wanted wanted = () -> ask == asked;
-		links.folderTexts(wanted, folder -> FINDER.execute(() -> {
+		links.folderTexts(wanted, folder -> FINDER.execute(
+				orTooLarge(ask, shown, file, () -> {
 			Map<String, Text> texts = new LinkedHashMap<>();
 			Map<String, List<String>> names = new LinkedHashMap<>();
 			for (Map.Entry<ProjectPath, Text> entry :
@@ -367,13 +369,7 @@ final class WordUses {
 			texts.put(file, text);
 			String over = tooLarge(texts, word);
 			if (over != null) {
-				view.post(() -> {
-					if (ask == asked && view.isAttachedToWindow()) {
-						// The message is for over the editor.
-						shown.dismiss();
-						tell(context().getString(R.string.names_too_large_in, over));
-					}
-				});
+				tellTooLarge(ask, shown, over);
 				return;
 			}
 			// The analysis' reading of the text, or one as the analysis
@@ -429,17 +425,47 @@ final class WordUses {
 						uses, known, texts, connected);
 				shown.show(found.content());
 			}));
-		}));
+		})));
+	}
+
+	private Runnable orTooLarge(int ask, @NonNull UsesSheet shown,
+			@NonNull String file, @NonNull Runnable task) {
+		return () -> {
+			try {
+				task.run();
+			} catch (OutOfMemoryError e) {
+				tellTooLarge(ask, shown, file);
+			}
+		};
+	}
+
+	private void tellTooLarge(int ask, @NonNull UsesSheet shown,
+			@NonNull String file) {
+		view.post(() -> {
+			if (ask == asked && view.isAttachedToWindow()) {
+				// The message is for over the editor.
+				shown.dismiss();
+				tell(tooLarge(file));
+			}
+		});
+	}
+
+	private String tooLarge(@NonNull String file) {
+		return file.equals(ONE)
+				? context().getString(R.string.names_too_large)
+				: context().getString(R.string.names_too_large_in, file);
 	}
 
 	// The first file of texts that writes word and is too large for a
-	// tree, else null: its places are not looked for, so a rename changes
-	// no file.
+	// tree, or for a string of it now, else null: its places are not looked
+	// for, so a rename changes no file.
 	@Nullable
 	static String tooLarge(@NonNull Map<String, Text> texts, @NonNull String word) {
 		for (Map.Entry<String, Text> entry : texts.entrySet()) {
-			String text = entry.getValue().toString();
-			if (text.contains(word) && ShaderTree.large(text)) {
+			if (Room.orElse(() -> {
+				String text = entry.getValue().toString();
+				return text.contains(word) && ShaderTree.large(text);
+			}, true)) {
 				return entry.getKey();
 			}
 		}
@@ -460,7 +486,7 @@ final class WordUses {
 		String left = this.left;
 		Set<String> regions = this.regions;
 		Executor main = ContextCompat.getMainExecutor(context());
-		host.onAnalysisThread(() -> {
+		host.onAnalysisThread(orTooLarge(ask, shown, ONE, () -> {
 			Found one = one(text, analysis, offset, word, left, regions,
 					UNIFORMS);
 			main.execute(() -> {
@@ -474,7 +500,7 @@ final class WordUses {
 				found = one;
 				shown.show(one.content());
 			});
-		});
+		}));
 	}
 
 	// What the sheet lists of word in text, whose analysis is analysis,
@@ -507,7 +533,7 @@ final class WordUses {
 		ShaderTree tree = GlslSyntax.tree(analysis.reading());
 		BuiltTrees.Uses uses = tree == null ? null : told(text,
 				OneText.uses(tree, spelled, anchor, uniforms));
-		return found(listed, word, ONE, 0, rows, uses, known, texts, null);
+		return found(listed, word, ONE, List.of(), rows, uses, known, texts, null);
 	}
 
 	// The places of word in texts, grouped, and those of left, a word a
@@ -554,7 +580,7 @@ final class WordUses {
 	// listed in order.
 	@NonNull
 	private static Found found(@NonNull Listed listed, @NonNull String word,
-			@NonNull String file, int unread,
+			@NonNull String file, @NonNull List<String> unread,
 			@NonNull List<WordPlaces.Place> rows,
 			@Nullable BuiltTrees.Uses uses, @NonNull Knowledge known,
 			@NonNull Map<String, Text> texts,
@@ -682,26 +708,33 @@ final class WordUses {
 		String shown = now.content().shown();
 		Executor on = host.links() != null ? FINDER : host::onAnalysisThread;
 		on.execute(() -> {
-			WordPlaces.Place first = null;
-			for (WordPlaces.Function in : now.functions() != null
-					? now.functions() : Collections.<WordPlaces.Function>singletonList(null)) {
-				WordPlaces.Place one = WordPlaces.firstInScope(
-						places(now.texts(), name), shown, in, now.connected());
-				first = first != null ? first : one;
-			}
-			Context context = context();
-			String where = first == null
-					? null
-					: now.functions() != null
-					? context.getString(R.string.name_used_function, name,
-					first.line() + 1)
-					: first.file().equals(shown)
-					? context.getString(R.string.name_used_here, name,
-					first.line() + 1)
-					: context.getString(R.string.name_used_in, name,
-					first.file(), first.line() + 1);
+			String where = Room.orElse(() -> used(now, name, shown),
+					tooLarge(shown));
 			view.post(() -> warn.warn(where));
 		});
+	}
+
+	@Nullable
+	private String used(@NonNull Found now, @NonNull String name,
+			@NonNull String shown) {
+		WordPlaces.Place first = null;
+		for (WordPlaces.Function in : now.functions() != null
+				? now.functions() : Collections.<WordPlaces.Function>singletonList(null)) {
+			WordPlaces.Place one = WordPlaces.firstInScope(
+					places(now.texts(), name), shown, in, now.connected());
+			first = first != null ? first : one;
+		}
+		Context context = context();
+		return first == null
+				? null
+				: now.functions() != null
+				? context.getString(R.string.name_used_function, name,
+				first.line() + 1)
+				: first.file().equals(shown)
+				? context.getString(R.string.name_used_here, name,
+				first.line() + 1)
+				: context.getString(R.string.name_used_in, name,
+				first.file(), first.line() + 1);
 	}
 
 	// Writes to in places of from, found in what is listed; then lists

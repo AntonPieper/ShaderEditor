@@ -67,6 +67,7 @@ public final class Projects {
 	// app's own, on the disk of the library.
 	private static final String COPYING = "copying";
 	private static final String COMMUNITY = "community";
+	public static final String NO_MEMORY = "it does not fit into memory";
 	private static final long COMMUNITY_CACHE = 20L << 20;
 	// The one queue every project of the process works on storage on.
 	private static final Executor QUEUE =
@@ -356,25 +357,33 @@ public final class Projects {
 	 */
 	public void saveCopy(OpenProject.Moment moment, ProjectPath entry,
 			ProjectPath shown, Collection<ProjectPath> paths, Looks looks,
-			Callback<Library.Copied> done) {
+			Builtins builtins, Callback<Library.Copied> done) {
+		OwnNumbers.Source source = numbers(moment.project(), builtins);
 		String name = moment.project().name();
 		String root = isLibrary(moment.project().id())
 				? null : name != null ? name : entry.getFileName();
 		QUEUE.execute(() -> {
 			Library library = library();
+			// A copy without what is chosen is none that was asked for.
+			String[] why = {"the library cannot be listed"};
+			OwnNumbers numbers = guarded(() -> moment.numbers(source, entry),
+					problem -> {
+						why[0] = problem;
+						return null;
+					});
 			Map<ProjectPath, ProjectPath> places = guarded(() ->
-					library.enter() == null
-							? library.places(entry, paths, root)
+					numbers != null && library.enter() == null
+							? library.places(entry, paths, root, numbers)
 							: null, problem -> null);
 			Library.Copy copy = places != null ? library.copy(places) : null;
 			main.post(() -> {
 				if (copy == null) {
 					done.done(new Library.Copied(null, null, List.of(),
-							List.of(), "the library cannot be listed"));
+							List.of(), why[0]));
 					return;
 				}
 				// Every path: those the library has are compared, not written.
-				moment.copyTo(copy, paths, problems -> {
+				moment.copyTo(copy, paths, numbers, problems -> {
 					String failed = null;
 					for (Map.Entry<ProjectPath, String> problem :
 							problems.entrySet()) {
@@ -416,7 +425,8 @@ public final class Projects {
 	 * A shader somebody else made, or an example, as one answer: entry
 	 * runs in zip, a ZIP fetched, or else in the folder opened before with
 	 * key; name names its copy, and about says who made it, for the copy;
-	 * null for an example.
+	 * null for an example. With a zip, key finds the session it was opened
+	 * in before, if it was.
 	 */
 	public record Whole(String key, ZipProjectFiles zip, ProjectPath entry,
 			String name, String about) {
@@ -454,7 +464,9 @@ public final class Projects {
 	 */
 	public void saveWhole(OpenProject.Moment moment, ProjectPath entry,
 			ProjectPath shown, Collection<ProjectPath> paths, String about,
-			String name, Looks looks, Callback<Library.Copied> done) {
+			String name, Looks looks, Builtins builtins,
+			Callback<Library.Copied> done) {
+		OwnNumbers.Source source = numbers(moment.project(), builtins);
 		QUEUE.execute(() -> {
 			Library library = library();
 			File aside = new File(context.getFilesDir(), COPYING);
@@ -465,15 +477,21 @@ public final class Projects {
 					: files(moment.project().id()) instanceof ZipProjectFiles zip
 					? new ArrayList<>(zip.paths())
 					: null;
+			String[] why = {out == null
+					? "the library cannot be listed"
+					: "this shader is no longer on the phone"};
+			OwnNumbers numbers = guarded(() -> moment.numbers(source, entry),
+					problem -> {
+						why[0] = problem;
+						return null;
+					});
 			main.post(() -> {
-				if (out == null || copied == null) {
+				if (out == null || copied == null || numbers == null) {
 					done.done(new Library.Copied(null, null, List.of(),
-							List.of(), out == null
-									? "the library cannot be listed"
-									: "this shader is no longer on the phone"));
+							List.of(), why[0]));
 					return;
 				}
-				moment.copyTo(out, copied, problems -> QUEUE.execute(() -> {
+				moment.copyTo(out, copied, numbers, problems -> QUEUE.execute(() -> {
 					String failed = null;
 					for (Map.Entry<ProjectPath, String> problem :
 							problems.entrySet()) {
@@ -513,9 +531,11 @@ public final class Projects {
 			throws IOException {
 		Map<ProjectPath, byte[]> files = new LinkedHashMap<>();
 		if (store(whole) instanceof ZipProjectFiles zip) {
+			OwnNumbers numbers = numbers(whole, builtins)
+					.of(zip, whole.entry());
 			for (ProjectPath path : zip.paths()) {
-				files.put(path, ((ProjectFiles.Content) zip.read(path))
-						.bytes());
+				files.put(path, numbers.into(path,
+						((ProjectFiles.Content) zip.read(path)).bytes()));
 			}
 			return files;
 		}
@@ -530,9 +550,11 @@ public final class Projects {
 	/** Make whole what the wallpaper shows; done gets why not, or null. */
 	public void setWallpaper(Whole whole, Builtins builtins,
 			Callback<String> done) {
-		change(() -> wallpaper().install(Preparation.prepare(
-				store(whole), whole.entry(), ProjectLimits.DEFAULT,
-				builtins), whole.entry(), 1f, 0, null, whole.name()), done);
+		OwnNumbers.Source numbers = (files, entry) ->
+				numbers(whole, builtins).of(files, entry);
+		change(() -> install(Preparation.prepare(store(whole), whole.entry(),
+				ProjectLimits.DEFAULT, builtins), whole.entry(), 1f, 0, null,
+				whole.name(), numbers), done);
 	}
 
 	/** What is shared of whole: its entry and what it reads. */
@@ -545,6 +567,8 @@ public final class Projects {
 				sharing = read(whole, builtins);
 			} catch (IOException | RuntimeException e) {
 				problem = e.getMessage();
+			} catch (OutOfMemoryError e) {
+				problem = NO_MEMORY;
 			}
 			Sharing shared = sharing;
 			String reason = problem;
@@ -553,8 +577,33 @@ public final class Projects {
 	}
 
 	private Sharing read(Whole whole, Builtins builtins) throws IOException {
-		return Sharing.of(store(whole), whole.entry(), whole.entry(),
-				builtins);
+		ProjectStore files = store(whole);
+		return Sharing.of(files, whole.entry(), whole.entry(), builtins)
+				.with(numbers(whole, builtins).of(files, whole.entry()));
+	}
+
+	/** The numbers chosen for what leaves project; on main. */
+	public OwnNumbers.Source numbers(OpenProject project, Builtins builtins) {
+		return numbers(project.id(), project.storage().access() !=
+				OpenProject.Access.READ_ONLY, project.unsaved(), builtins);
+	}
+
+	private OwnNumbers.Source numbers(Whole whole, Builtins builtins) {
+		String id = whole.zip() == null ? whole.key()
+				: sessions.find(new Locator(Kind.COMMUNITY, whole.key()));
+		return numbers(id, false, Set.of(), builtins);
+	}
+
+	// Of the folder id, null for none; asked on the queue.
+	private OwnNumbers.Source numbers(String id, boolean writable,
+			Set<ProjectPath> unsaved, Builtins builtins) {
+		return (files, entry) -> {
+			PictureStore store = id != null ? store(id) : null;
+			return store != null
+					? OwnNumbers.of(store, files, entry, writable, unsaved,
+							builtins)
+					: OwnNumbers.NONE;
+		};
 	}
 
 	private ProjectStore store(Whole whole) {
@@ -744,9 +793,26 @@ public final class Projects {
 	// when the preference of the wallpaper shader changes.
 	public void setWallpaper(Preparation preparation, ProjectPath entry,
 			float quality, int frameRateLimit, ProjectPath origin,
-			String source, Callback<String> done) {
-		change(() -> wallpaper().install(preparation, entry, quality,
-				frameRateLimit, origin, source), done);
+			String source, OwnNumbers.Source numbers, Callback<String> done) {
+		change(() -> install(preparation, entry, quality, frameRateLimit,
+				origin, source, numbers), done);
+	}
+
+	// On the queue.
+	private String install(Preparation preparation, ProjectPath entry,
+			float quality, int frameRateLimit, ProjectPath origin,
+			String source, OwnNumbers.Source numbers) {
+		return wallpaper().install(preparation, entry, quality,
+				frameRateLimit, origin, source, preparation != null
+						? numbers.of(preparation.reading(
+								preparation.files()), entry)
+						: OwnNumbers.NONE);
+	}
+
+	/** The numbers chosen for a file of the library as it is saved. */
+	public OwnNumbers.Source savedNumbers(Builtins builtins) {
+		return (files, entry) -> OwnNumbers.of(library().store(), files,
+				entry, true, Set.of(), builtins);
 	}
 
 	// See WallpaperSnapshots.uninstall; done gets why a snapshot is still
@@ -765,7 +831,7 @@ public final class Projects {
 			return task.run();
 		} catch (RuntimeException | OutOfMemoryError e) {
 			return failure.of(e instanceof OutOfMemoryError
-					? "it does not fit into memory"
+					? NO_MEMORY
 					: e.getMessage() != null
 							? e.getMessage()
 							: e.getClass().getSimpleName());
@@ -851,14 +917,22 @@ public final class Projects {
 				});
 	}
 
+	/**
+	 * What Android gives an app that asks for no large heap: what is only
+	 * kept to be fast is measured by it, as the rest is for large texts.
+	 */
+	public static long usualMemory(Context context) {
+		ActivityManager manager = (ActivityManager)
+				context.getSystemService(Context.ACTIVITY_SERVICE);
+		return manager.getMemoryClass() * 1024L * 1024;
+	}
+
 	private LiveProjects live() {
 		synchronized (Projects.class) {
 			if (live == null) {
-				ActivityManager manager = (ActivityManager)
-						context.getSystemService(Context.ACTIVITY_SERVICE);
 				live = new LiveProjects(sessions, QUEUE, main::post,
 						main::postDelayed, OpenProject.budget(
-								manager.getMemoryClass() * 1024L * 1024));
+								usualMemory(context)));
 			}
 			return live;
 		}

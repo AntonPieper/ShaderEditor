@@ -16,6 +16,8 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -23,6 +25,7 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -32,6 +35,7 @@ import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.editor.RoomKept;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.editor.WordPlaces;
 import de.markusfisch.android.shadereditor.project.FileTexts.Callback;
@@ -122,13 +126,13 @@ public class OpenProjectTest {
 		assertEquals(List.of(path("lib/sdf.glsl"), path("main.frag")),
 				read.names().get(path("pass.frag")));
 		assertEquals(List.of(), read.names().get(path("main.frag")));
-		assertEquals(main.text().toString(),
-				read.texts().get(path("main.frag")).toString());
+		// The one in memory, not a second one.
+		assertSame(main.text(), read.texts().get(path("main.frag")));
 		// Not in memory: as stored, its lines as a document has them.
 		assertEquals("float sdf;\n",
 				read.texts().get(path("lib/sdf.glsl")).toString());
 		assertNull(project.document(path("lib/sdf.glsl")));
-		assertEquals(1, read.unread());
+		assertEquals(1, read.unread().size());
 	}
 
 	// The shaders that read a picture, the running one first, through the
@@ -164,13 +168,13 @@ public class OpenProjectTest {
 				new HostDirectives.Reference(path("textures/noise.png"),
 						path("other.frag"), 1)),
 				read.lines());
-		assertEquals(0, read.unread());
+		assertFalse(read.givenUp());
 	}
 
 	// A folder is read by what outside it names something in it; nobody
-	// reading it tells nothing, and what cannot be read is counted.
+	// reading it tells nothing; a file that is no text names nothing.
 	@Test
-	public void readersOfAFolderAreOutsideItAndWhatIsNotReadIsCounted()
+	public void readersOfAFolderAreOutsideIt()
 			throws IOException {
 		write("main.frag", SHADER);
 		write("textures/a.png", "png");
@@ -186,7 +190,7 @@ public class OpenProjectTest {
 
 		assertEquals(List.of(), none.lines());
 		assertEquals(List.of(), none.users());
-		assertEquals(1, none.unread());
+		assertFalse(none.givenUp());
 
 		// A shader of the folder goes with it: only what it includes stays.
 		write("lib/tex.glsl", "#pragma se input \"../textures/a.png\"\n");
@@ -457,12 +461,12 @@ public class OpenProjectTest {
 				() -> true, done));
 		assertEquals(Set.of(path("main.frag"), path(".defs.glsl"),
 				path(".more.glsl")), read.texts().keySet());
-		assertEquals(0, read.unread());
+		assertEquals(List.of(), read.unread());
 		write(".more.glsl", "// " + "x".repeat(
 				(int) de.markusfisch.android.shadereditor.editor.Document.MAX_BYTES)
 				+ "\n");
 		read = await(done -> open().folderTexts(() -> true, done));
-		assertEquals(1, read.unread());
+		assertEquals(1, read.unread().size());
 	}
 
 	// Each folder once, the nearest first; one that cannot be read is told
@@ -723,6 +727,7 @@ public class OpenProjectTest {
 		assertTrue(new File(root, "main.frag").delete());
 		Sharing[] shared = {null};
 		again.share(BuiltinNames.ALL, path("main.frag"),
+				(files, entry) -> OwnNumbers.NONE,
 				(sharing, problem) -> shared[0] = sharing);
 		edit(again, "main.frag", "typed later");
 		again.close();
@@ -5924,6 +5929,328 @@ public class OpenProjectTest {
 		assertEquals("stored", text(project, "a.glsl"));
 	}
 
+	// What the editor opens runs, is shared and becomes the wallpaper.
+	@Test
+	public void aFileOfTwoMebibytesRuns() throws IOException {
+		write("main.frag", SHADER + "// some words\n".repeat(160_000));
+		OpenProject project = open();
+		document(project, "main.frag").type(0, 0, Text.of(""));
+		Preparation[] made = {null};
+		project.prepare(BuiltinNames.ALL,
+				build -> made[0] = build.preparation());
+		steps.settle();
+
+		assertEquals(List.of(), made[0].diagnostics());
+		assertNotNull(made[0].plan());
+		OpenProject.Shared shared = (sharing, problem) -> {
+			assertNull(problem);
+			assertEquals(Set.of("main.frag"), sharing.files().keySet());
+			assertEquals(List.of(), sharing.missing());
+		};
+		project.share(BuiltinNames.ALL, path("main.frag"),
+				(files, entry) -> OwnNumbers.NONE, shared);
+		steps.settle();
+		assertNull(new WallpaperSnapshots(new File(root, "wallpaper"))
+				.install(made[0], path("main.frag"), 1f, 0, path("main.frag"),
+						null, OwnNumbers.NONE));
+	}
+
+	// Each answers that there is nothing, and the text stays.
+	@Test
+	public void aRenameIsNotToldWithoutTheTextsOfTheFolder()
+			throws IOException {
+		String include = "#include \"lib.glsl\"\n";
+		write("main.frag", include + "void main() {}\n");
+		write("other.frag", include + "void main() { f(); }\n");
+		write("lib.glsl", "void f() {}\n");
+		OpenProject project = open();
+		project.prepare(BuiltinNames.ALL, build -> {
+		});
+		settle();
+		OpenProject.FolderTexts whole = await(done -> project.folderTexts(
+				() -> true, done));
+		ProjectPath lib = path("lib.glsl");
+		BuiltTrees.Place declared = new BuiltTrees.Place(lib, 0, 5, 6,
+				"void f() {}");
+		BuiltTrees.Place called = new BuiltTrees.Place(path("other.frag"),
+				1, 14, 15, "void main() { f(); }");
+
+		BuiltTrees.Uses uses = await(done -> project.uses(() -> true,
+				BuiltinNames.ALL, whole, whole.texts(),
+				List.of(declared, called), 0, done));
+		assertEquals(Set.of(0, 1), uses.renamed());
+		// Another file may call it too.
+		uses = await(done -> project.uses(() -> true, BuiltinNames.ALL,
+				new OpenProject.FolderTexts(whole.texts(), whole.names(),
+						List.of("big.frag"), path("big.frag"), whole.files()),
+				whole.texts(), List.of(declared, called), 0, done));
+		assertEquals(2, uses.meanings().size());
+		assertEquals(Set.of(), uses.renamed());
+		assertEquals(path("big.frag"), uses.refused().file());
+		BuiltTrees.Uses without = await(done -> project.uses(() -> true,
+				BuiltinNames.ALL, new OpenProject.FolderTexts(Map.of(),
+						Map.of(), List.of("/"), null, whole.files()),
+				Map.of(lib, whole.texts().get(lib)), List.of(declared), 0,
+				done));
+		assertNull(without);
+	}
+
+	@Test
+	public void workTheDeviceHasNoMemoryForIsGivenUp() throws IOException {
+		write("main.frag", "#include \"big.glsl\"\n" + SHADER);
+		write("big.glsl", "float big;\n");
+		DirectoryProjectFiles files = new DirectoryProjectFiles(root);
+		boolean[] full = {false};
+		OpenProject project = open(new ProjectStore() {
+			@Override
+			public Read read(ProjectPath path) {
+				return read(path, Long.MAX_VALUE);
+			}
+
+			@Override
+			public Read read(ProjectPath path, long limit) {
+				if (full[0] && path.equals(path("big.glsl"))) {
+					throw new OutOfMemoryError();
+				}
+				return files.read(path, limit);
+			}
+
+			@Override
+			public Listing list(ProjectPath folder) {
+				return files.list(folder);
+			}
+		});
+		ProjectPath main = path("main.frag");
+		Document document = document(project, "main.frag");
+		full[0] = true;
+		List<Object> told = new ArrayList<>();
+
+		project.prepare(BuiltinNames.ALL, build -> {
+			assertNull(build.preparation().plan());
+			assertEquals(List.of(new ProjectDiagnostic(
+					ProjectDiagnostic.Severity.ERROR,
+					Preparation.NO_MEMORY, main, 0)),
+					build.preparation().diagnostics());
+			told.add("build");
+		});
+		steps.settle();
+		project.definition(BuiltinNames.ALL, main, 0, 0, definition -> {
+			assertNull(definition);
+			told.add("definition");
+		});
+		steps.settle();
+		project.scope(main, BuiltinNames.ALL).read(() -> told.add("scope"));
+		steps.settle();
+		project.offLines(BuiltinNames.ALL, main, 3, off -> {
+			assertEquals(List.of(), off);
+			told.add("off");
+		});
+		steps.settle();
+		project.folderTexts(() -> true, folder -> {
+			// What fits is told all the same, and what does not by its name.
+			assertEquals(Set.of(main), folder.texts().keySet());
+			assertEquals(List.of("big.glsl"), folder.unread());
+			assertEquals(path("big.glsl"), folder.tooLarge());
+			told.add("folder");
+		});
+		steps.settle();
+		// Others may read it than those known to.
+		project.readers(path("big.glsl"), () -> true, readers -> {
+			assertEquals(List.of(main), readers.users());
+			assertTrue(readers.givenUp());
+			told.add("readers");
+		});
+		steps.settle();
+		assertEquals(List.of("build", "definition", "scope", "off",
+				"folder", "readers"), told);
+		assertEquals(document, project.document(main));
+
+		full[0] = false;
+		Preparation[] again = {null};
+		project.prepare(BuiltinNames.ALL,
+				build -> again[0] = build.preparation());
+		steps.settle();
+		assertNotNull(again[0].plan());
+	}
+
+	// Back in the app while there is no room: nothing is in conflict, and
+	// what ran runs.
+	@Test
+	public void unsavedTextIsSavedAfterAReturnWithoutRoom()
+			throws IOException {
+		write("shader-project.json", "{\"entry\": \"b.frag\"}");
+		write("b.frag", SHADER);
+		write("a.frag", SHADER);
+		OpenProject project = open();
+		edit(project, document(project, "a.frag"), "mine");
+		ProjectPath ran = project.running();
+
+		RoomKept.none(() -> refresh(project));
+
+		assertEquals(Map.of(), project.conflicts());
+		assertEquals(ran, project.running());
+		save(project, true);
+		assertEquals("mine", read("a.frag"));
+	}
+
+	// The chosen file is there, though it cannot be read now.
+	@Test
+	public void whatRunsStaysWhereItsUnsavedTextHasNoRoom()
+			throws IOException {
+		write("main.frag", SHADER);
+		write("b.frag", SHADER);
+		OpenProject project = open();
+		edit(project, document(project, "b.frag"), "mine");
+		project.runThisFile(path("b.frag"));
+		steps.settle();
+		project.close();
+		steps.settle();
+
+		OpenProject[] again = {null};
+		RoomKept.none(() -> {
+			again[0] = open();
+			refresh(again[0]);
+		});
+
+		assertEquals(path("b.frag"), again[0].running());
+		assertEquals("mine", document(again[0], "b.frag").text()
+				.toString());
+	}
+
+	// Never a copy that lacks what its shader reads.
+	@Test
+	public void aCopyThereIsNoRoomForIsNotMade() throws IOException {
+		write("main.frag", "#include \"lib.glsl\"\n" + SHADER);
+		write("lib.glsl", "float a;\n");
+		OpenProject project = open();
+		edit(project, document(project, "lib.glsl"), "float b;\n");
+		OpenProject.Moment moment = project.moment();
+		List<Object> told = new ArrayList<>();
+
+		RoomKept.none(() -> {
+			moment.reads(BuiltinNames.ALL, path("main.frag"),
+					path("main.frag"), told::add);
+			project.close();
+			steps.settle();
+		});
+
+		assertEquals(Collections.singletonList(null), told);
+	}
+
+	@Test
+	public void aCopyNamesTheFileThereIsNoRoomFor() throws IOException {
+		write("a.glsl", "stored");
+		OpenProject before = open();
+		edit(before, document(before, "a.glsl"), "mine");
+		before.close();
+		steps.settle();
+		OpenProject project = open();
+		MemoryProjectFiles copy = new MemoryProjectFiles();
+		copy.writable = true;
+		Map<ProjectPath, String> problems = new HashMap<>();
+
+		RoomKept.none(() -> {
+			project.copyTo(copy, List.of(path("a.glsl")), problems::putAll);
+			steps.settle();
+		});
+
+		assertTrue("" + problems, problems.get(path("a.glsl")).contains(
+				"it is too large for this device"));
+		assertNull(copy.read(path("a.glsl")));
+	}
+
+	// Together small texts take as much as a large one: where they do, the
+	// rest is not even read, as each would be refused on its own.
+	@Test
+	public void smallTextsAreReadWhileAllOfThemFit() throws IOException {
+		String text = "// sixteen here\n".repeat(4 << 10);
+		for (int i = 0; i < 10; ++i) {
+			write(i + ".glsl", text);
+		}
+		DirectoryProjectFiles files = new DirectoryProjectFiles(root);
+		List<ProjectPath> read = new ArrayList<>();
+		OpenProject project = open(new ProjectStore() {
+			@Override
+			public Read read(ProjectPath path) {
+				return read(path, Long.MAX_VALUE);
+			}
+
+			@Override
+			public Read read(ProjectPath path, long limit) {
+				read.add(path);
+				return files.read(path, limit);
+			}
+
+			@Override
+			public byte[] head(ProjectPath path, int count) {
+				return files.head(path, count);
+			}
+
+			@Override
+			public Listing list(ProjectPath folder) {
+				return files.list(folder);
+			}
+		});
+		read.clear();
+		OpenProject.FolderTexts[] folder = {null};
+
+		RoomKept.small(() -> {
+			project.folderTexts(() -> true, told -> folder[0] = told);
+			steps.settle();
+		});
+
+		// Four of 64 KiB, at four bytes a character, are the first MiB.
+		assertEquals(4, read.size());
+		assertEquals(3, folder[0].texts().size());
+		assertEquals(7, folder[0].unread().size());
+		assertEquals(read.get(3), folder[0].tooLarge());
+	}
+
+	// Two large ones may not fit beside each other.
+	@Test
+	public void whatWasReadOfAShaderIsLetGoBeforeTheNextIsRead()
+			throws IOException {
+		write("a.frag", SHADER);
+		write("b.frag", "#include \"b.glsl\"\n" + SHADER);
+		write("b.glsl", "float b;\n");
+		DirectoryProjectFiles files = new DirectoryProjectFiles(root);
+		OpenProject[] project = {null};
+		List<Object> kept = new ArrayList<>();
+		project[0] = open(new ProjectStore() {
+			@Override
+			public Read read(ProjectPath path) {
+				if (path.equals(path("b.glsl"))) {
+					kept.add(project[0].trees);
+				}
+				return files.read(path);
+			}
+
+			@Override
+			public Listing list(ProjectPath folder) {
+				return files.list(folder);
+			}
+		});
+		shown(project[0], "a.frag");
+		project[0].runThisFile(path("a.frag"));
+		prepare(project[0]);
+		assertNotNull(project[0].trees);
+
+		shown(project[0], "b.frag");
+		project[0].runThisFile(path("b.frag"));
+		assertNotNull(prepare(project[0]).plan());
+
+		assertNull(kept.get(0));
+	}
+
+	@Test
+	public void aManifestThereIsNoRoomForIsNotNone() throws IOException {
+		write("shader-project.json", "{\"entry\": \"b.frag\"}");
+		OpenProject project = open();
+
+		RoomKept.none(() -> assertNotNull(
+				project.manifest().problem()));
+	}
+
 	@Test
 	public void keepsTheProjectFilesWhenOpening() throws IOException {
 		write("main.frag", SHADER);
@@ -6020,7 +6347,7 @@ public class OpenProjectTest {
 		OpenProject opened = open();
 		write("other.glsl", "void main() {}\n");
 		write("copy.glsl", "#ifdef A\nvoid main() {}\n#endif\n");
-		int[] scrolled = {0, 120};
+		int[] scrolled = {0, 120, 1};
 
 		opened.takeCopy(path("copy.glsl"), path("copy.glsl"),
 				new Document.Selection(12, 12), scrolled, () -> {
@@ -6067,7 +6394,7 @@ public class OpenProjectTest {
 		write("main.glsl", "void main() {}\n");
 		Document a = shown(project, "lib/a.glsl");
 		a.select(4, 11);
-		project.keepPlace(path("lib/a.glsl"), new int[]{3, 40});
+		project.keepPlace(path("lib/a.glsl"), new int[]{3, 40, 1});
 
 		shown(project, "main.glsl");
 		settle();
@@ -6075,7 +6402,7 @@ public class OpenProjectTest {
 		assertNull(project.document(path("lib/a.glsl")));
 		assertEquals(new Document.Selection(4, 11),
 				shown(project, "lib/a.glsl").selection());
-		assertArrayEquals(new int[]{3, 40},
+		assertArrayEquals(new int[]{3, 40, 1},
 				project.scroll(path("lib/a.glsl")));
 	}
 
@@ -6087,14 +6414,14 @@ public class OpenProjectTest {
 		write("main.glsl", "void main() {}\n");
 		ProjectPath a = path("lib/noise/a.glsl");
 		shown(project, a.toString()).select(2, 2);
-		project.keepPlace(a, new int[]{0, 7});
+		project.keepPlace(a, new int[]{0, 7, 1});
 		shown(project, "main.glsl");
 
 		assertTrue(this.<OpenProject.Moved>await(done -> project.rename(
 				path("lib"), path("include"), done)) instanceof
 				OpenProject.Renamed);
 		ProjectPath moved = path("include/noise/a.glsl");
-		assertArrayEquals(new int[]{0, 7}, project.scroll(moved));
+		assertArrayEquals(new int[]{0, 7, 1}, project.scroll(moved));
 		assertNull(project.scroll(a));
 		assertEquals(new Document.Selection(2, 2),
 				shown(project, moved.toString()).selection());
@@ -6137,7 +6464,7 @@ public class OpenProjectTest {
 		assertTrue(this.<OpenProject.Moved>await(done -> project.delete(
 				path("include/b.glsl"), Map.of(), done)) instanceof
 				OpenProject.Deleted);
-		project.keepPlace(path("include/b.glsl"), new int[]{0, 1});
+		project.keepPlace(path("include/b.glsl"), new int[]{0, 1, 1});
 		assertNull(project.scroll(path("include/b.glsl")));
 		assertEquals(List.of(path("main.glsl"), path("include/a.glsl")),
 				project.row());
@@ -6165,11 +6492,11 @@ public class OpenProjectTest {
 		write("a.glsl", "float a;\nfloat b;\n");
 		write("main.glsl", "void main() {}\n");
 		goTo(project, null, null, "a.glsl");
-		goTo(project, "a.glsl", new int[]{3, 40}, "main.glsl");
-		assertArrayEquals(new int[]{3, 40},
+		goTo(project, "a.glsl", new int[]{3, 40, 1}, "main.glsl");
+		assertArrayEquals(new int[]{3, 40, 1},
 				project.scroll(path("a.glsl")));
 		// Gone, nothing is kept of it.
-		project.keepPlace(path("gone.glsl"), new int[]{1, 1});
+		project.keepPlace(path("gone.glsl"), new int[]{1, 1, 1});
 		assertNull(project.scroll(path("gone.glsl")));
 	}
 
@@ -6183,10 +6510,10 @@ public class OpenProjectTest {
 		goTo(project, null, null, "a.glsl");
 		project.document(path("a.glsl")).select(2, 2);
 		// The app went to the background once.
-		project.keepPlace(path("a.glsl"), new int[]{0, 5});
+		project.keepPlace(path("a.glsl"), new int[]{0, 5, 1});
 		project.document(path("a.glsl")).select(12, 12);
-		goTo(project, "a.glsl", new int[]{0, 40}, "main.glsl");
-		goTo(project, "main.glsl", new int[]{0, 0}, "a.glsl");
+		goTo(project, "a.glsl", new int[]{0, 40, 1}, "main.glsl");
+		goTo(project, "main.glsl", new int[]{0, 0, 1}, "a.glsl");
 		assertEquals(new Document.Selection(12, 12),
 				project.document(path("a.glsl")).selection());
 	}
@@ -6198,7 +6525,7 @@ public class OpenProjectTest {
 		goTo(project, null, null, "a.glsl");
 		Document a = project.document(path("a.glsl"));
 		a.select(2, 2);
-		project.keepPlace(path("a.glsl"), new int[]{0, 5});
+		project.keepPlace(path("a.glsl"), new int[]{0, 5, 1});
 		settle();
 		// Typed and journaled in front, then killed.
 		a.select(9, 9);
@@ -6216,9 +6543,9 @@ public class OpenProjectTest {
 		write("main.glsl", "void main() {}\n");
 		write("a.glsl", "float a;\nfloat b;\n");
 		goTo(project, null, null, "a.glsl");
-		goTo(project, "a.glsl", new int[]{0, 40}, "main.glsl");
+		goTo(project, "a.glsl", new int[]{0, 40, 1}, "main.glsl");
 		restored(project, deleted(project, path("a.glsl")));
-		assertArrayEquals(new int[]{0, 40},
+		assertArrayEquals(new int[]{0, 40, 1},
 				project.scroll(path("a.glsl")));
 	}
 
@@ -6231,9 +6558,9 @@ public class OpenProjectTest {
 		write("b.glsl", "float b;\n");
 		project.runThisFile(path("main.glsl"));
 		goTo(project, null, null, "main.glsl");
-		goTo(project, "main.glsl", new int[]{0, 0}, "a.glsl");
+		goTo(project, "main.glsl", new int[]{0, 0, 1}, "a.glsl");
 		project.document(path("a.glsl")).select(4, 4);
-		goTo(project, "a.glsl", new int[]{0, 40}, "b.glsl");
+		goTo(project, "a.glsl", new int[]{0, 40, 1}, "b.glsl");
 		OpenProject.Undo undo = deleted(project, path("a.glsl"));
 		restored(project, undo);
 		assertEquals("caret", new Document.Selection(4, 4),
@@ -6249,7 +6576,7 @@ public class OpenProjectTest {
 		write("a.glsl", "float a;\n");
 		write("b.glsl", "float b;\n");
 		goTo(project, null, null, "a.glsl");
-		goTo(project, "a.glsl", new int[]{0, 0}, "b.glsl");
+		goTo(project, "a.glsl", new int[]{0, 0, 1}, "b.glsl");
 		assertNull(project.running());
 		assertEquals(path("a.glsl"), project.before(path("b.glsl")));
 	}
@@ -6262,15 +6589,15 @@ public class OpenProjectTest {
 		}
 		project.runThisFile(path("m.glsl"));
 		goTo(project, null, null, "m.glsl");
-		goTo(project, "m.glsl", new int[]{0, 1}, "a.glsl");
+		goTo(project, "m.glsl", new int[]{0, 1, 1}, "a.glsl");
 		project.runThisFile(path("n.glsl"));
-		goTo(project, "a.glsl", new int[]{0, 2}, "n.glsl");
-		goTo(project, "n.glsl", new int[]{0, 3}, "b.glsl");
+		goTo(project, "a.glsl", new int[]{0, 2, 1}, "n.glsl");
+		goTo(project, "n.glsl", new int[]{0, 3, 1}, "b.glsl");
 		assertEquals(List.of(path("n.glsl"), path("b.glsl")), project.row());
 		project.runThisFile(path("m.glsl"));
-		goTo(project, "b.glsl", new int[]{0, 4}, "m.glsl");
+		goTo(project, "b.glsl", new int[]{0, 4, 1}, "m.glsl");
 		assertEquals(List.of(path("m.glsl"), path("a.glsl")), project.row());
-		assertArrayEquals(new int[]{0, 1}, project.scroll(path("m.glsl")));
+		assertArrayEquals(new int[]{0, 1, 1}, project.scroll(path("m.glsl")));
 	}
 
 	@Test
@@ -6284,7 +6611,7 @@ public class OpenProjectTest {
 		settle();
 		project.look(path("main.glsl"));
 		shown(project, "lib/a.glsl").select(3, 9);
-		project.keepPlace(path("lib/a.glsl"), new int[]{5, 50});
+		project.keepPlace(path("lib/a.glsl"), new int[]{5, 50, 1});
 		project.look(path("lib/a.glsl"));
 		// Gone while a file is on its way: the one shown stays the one
 		// before, and the row is as it was.
@@ -6300,7 +6627,7 @@ public class OpenProjectTest {
 		assertEquals(List.of(path("main.glsl"), path("lib/a.glsl")),
 				next.row());
 		assertEquals(path("main.glsl"), next.before(path("lib/a.glsl")));
-		assertArrayEquals(new int[]{5, 50},
+		assertArrayEquals(new int[]{5, 50, 1},
 				next.scroll(path("lib/a.glsl")));
 		assertEquals(new Document.Selection(3, 9),
 				shown(next, "lib/a.glsl").selection());
@@ -6322,6 +6649,32 @@ public class OpenProjectTest {
 				files.row(path("main.glsl")));
 	}
 
+	// Written before a place said whether the caret was in sight.
+	@Test
+	public void placesOfAnEarlierVersionAreKept() throws IOException {
+		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+		DataOutputStream out = new DataOutputStream(bytes);
+		out.writeInt(0x53454f31);
+		out.writeInt(2);
+		out.writeUTF("main.glsl");
+		out.writeInt(0);
+		out.writeInt(-1);
+		out.writeUTF("a.glsl");
+		out.writeInt(3);
+		out.writeInt(40);
+		out.writeUTF("main.glsl");
+		out.writeInt(1);
+		out.writeUTF("a.glsl");
+
+		OpenedFiles files = OpenedFiles.read(OpenedFiles.read(
+				bytes.toByteArray()).encode());
+
+		assertNull(files.scroll(path("main.glsl")));
+		assertArrayEquals(new int[]{3, 40, 0}, files.scroll(path("a.glsl")));
+		assertEquals(List.of(path("main.glsl"), path("a.glsl")),
+				files.row(path("main.glsl")));
+	}
+
 	private File openedFile() {
 		return new File(new File(sessionsDir, id), "opened");
 	}
@@ -6331,7 +6684,7 @@ public class OpenProjectTest {
 			throws IOException {
 		write("a.glsl", "float a;\n");
 		OpenedFiles files = new OpenedFiles();
-		files.keep(path("a.glsl"), new int[]{0, 0});
+		files.keep(path("a.glsl"), new int[]{0, 0, 1});
 		byte[] bytes = files.encode();
 		// "a.glsl" becomes "/.glsl".
 		bytes[10] = '/';
@@ -6344,7 +6697,7 @@ public class OpenProjectTest {
 			throws IOException {
 		write("a.glsl", "float a;\n");
 		OpenedFiles files = new OpenedFiles();
-		files.keep(path("a.glsl"), new int[]{0, 0});
+		files.keep(path("a.glsl"), new int[]{0, 0, 1});
 		byte[] bytes = files.encode();
 		bytes[16] = (byte) 0x80;
 		Files.write(openedFile().toPath(), bytes);
@@ -6363,7 +6716,7 @@ public class OpenProjectTest {
 				ProjectPath p = path("Shaders/My shader " +
 						(count + i) + ".frag");
 				files.look(p, p);
-				files.keep(p, new int[]{0, 9});
+				files.keep(p, new int[]{0, 9, 1});
 			}
 		}
 		ProjectSessions sessions = new ProjectSessions(sessionsDir);
@@ -6374,7 +6727,7 @@ public class OpenProjectTest {
 	// As ProjectFileManager.switchTo for a file in memory, up to where the
 	// text is read again behind it.
 	private void tap(OpenProject project, String from, String to) {
-		project.keepPlace(path(from), new int[]{0, 7});
+		project.keepPlace(path(from), new int[]{0, 7, 1});
 		assertNotNull(project.show(path(to)));
 		project.look(path(to));
 		project.load(path(to), ProjectStore.UNKNOWN, problem -> {
@@ -6387,9 +6740,9 @@ public class OpenProjectTest {
 		OpenProject project = open(store);
 		project.runThisFile(path("main.glsl"));
 		goTo(project, null, null, "main.glsl");
-		goTo(project, "main.glsl", new int[]{0, 0}, "a.glsl");
+		goTo(project, "main.glsl", new int[]{0, 0, 1}, "a.glsl");
 		project.document(path("a.glsl")).select(12, 12);
-		goTo(project, "a.glsl", new int[]{0, 5}, "main.glsl");
+		goTo(project, "a.glsl", new int[]{0, 5, 1}, "main.glsl");
 		return project;
 	}
 
@@ -6459,7 +6812,7 @@ public class OpenProjectTest {
 			throws IOException {
 		OpenProject project = two(new DirectoryProjectFiles(root));
 		write("b.glsl", "float b;\n");
-		goTo(project, "main.glsl", new int[]{0, 0}, "b.glsl");
+		goTo(project, "main.glsl", new int[]{0, 0, 1}, "b.glsl");
 		// A tap on main.glsl, which cannot be read this time.
 		project.forget(path("main.glsl"));
 		project.look(path("b.glsl"));
@@ -6472,8 +6825,8 @@ public class OpenProjectTest {
 		OpenProject project = two(new DirectoryProjectFiles(root));
 		write("b.glsl", "float b;\n");
 		write("c.glsl", "float c;\n");
-		goTo(project, "main.glsl", new int[]{0, 0}, "b.glsl");
-		goTo(project, "b.glsl", new int[]{0, 0}, "c.glsl");
+		goTo(project, "main.glsl", new int[]{0, 0, 1}, "b.glsl");
+		goTo(project, "b.glsl", new int[]{0, 0, 1}, "c.glsl");
 		assertEquals(path("b.glsl"), project.before(path("c.glsl")));
 		restored(project, deleted(project, path("a.glsl")));
 		project.look(path("c.glsl"));
@@ -6484,7 +6837,7 @@ public class OpenProjectTest {
 	public void undoOfADeleteTwice() throws IOException {
 		OpenProject project = two(new DirectoryProjectFiles(root));
 		write("b.glsl", "float b;\n");
-		goTo(project, "main.glsl", new int[]{0, 0}, "b.glsl");
+		goTo(project, "main.glsl", new int[]{0, 0, 1}, "b.glsl");
 		List<ProjectPath> row = project.row();
 		for (int i = 0; i < 2; ++i) {
 			OpenProject.Undo undo = deleted(project, path("a.glsl"));
@@ -6492,7 +6845,7 @@ public class OpenProjectTest {
 					project.row());
 			restored(project, undo);
 			assertEquals(row, project.row());
-			assertArrayEquals(new int[]{0, 5},
+			assertArrayEquals(new int[]{0, 5, 1},
 					project.scroll(path("a.glsl")));
 			// The same one again is refused and changes nothing.
 			assertTrue(restored(project, undo) instanceof OpenProject.Refused);
@@ -6511,8 +6864,8 @@ public class OpenProjectTest {
 			throws IOException {
 		OpenProject project = two(new DirectoryProjectFiles(root));
 		write("lib/x.glsl", "float x;\n");
-		goTo(project, "main.glsl", new int[]{0, 0}, "lib/x.glsl");
-		goTo(project, "lib/x.glsl", new int[]{0, 3}, "main.glsl");
+		goTo(project, "main.glsl", new int[]{0, 0, 1}, "lib/x.glsl");
+		goTo(project, "lib/x.glsl", new int[]{0, 3, 1}, "main.glsl");
 		assertNull(deleted(project, path("lib")));
 		assertEquals(List.of(path("main.glsl"), path("a.glsl")),
 				project.row());
@@ -6529,7 +6882,7 @@ public class OpenProjectTest {
 		OpenProject again = open();
 		restored(again, undo);
 		assertEquals(List.of(path("main.glsl"), path("a.glsl")), again.row());
-		assertArrayEquals(new int[]{0, 5}, again.scroll(path("a.glsl")));
+		assertArrayEquals(new int[]{0, 5, 1}, again.scroll(path("a.glsl")));
 		assertEquals(new Document.Selection(12, 12),
 				document(again, "a.glsl").selection());
 	}

@@ -1529,9 +1529,8 @@ public final class LibraryScreen implements ShaderScreen {
 						files.onLibrary();
 						// The second line says the folder alone for a file of it.
 						showOpenTitle();
-						// A screen made again ran its file before the library was known: its
-						// quality is the library's.
-						if (key.equals(files.key())) {
+						// Only then: a run starts the shader anew, which a turn must not.
+						if (looks.missed(key, files.key())) {
 							files.run();
 						}
 					}
@@ -1706,6 +1705,11 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
+					public void onClosed() {
+						files.sayLoading();
+					}
+
+					@Override
 					public void onOpenLibrary() {
 						libraryStart.openAgain();
 					}
@@ -1752,9 +1756,12 @@ public final class LibraryScreen implements ShaderScreen {
 								!key.equals(files.key())) {
 							return null;
 						}
-						String text = editorFragment.getText();
+						// Asked at every listing: no copy of the text is made.
+						Document document = file.getProject().document(
+								file.getPath());
 						return InsertTexture.Target.of(file.getProject(),
-								file.getPath(), text != null ? text : "");
+								file.getPath(), document != null
+										? document.text() : Text.EMPTY);
 					}
 
 					@Override
@@ -2056,6 +2063,9 @@ public final class LibraryScreen implements ShaderScreen {
 				moment.reads(UniformTable.builtins(), entry, shown,
 						paths -> {
 					if (destroyed) {
+						return;
+					} else if (paths == null) {
+						libraryAdd.notCopied(Projects.NO_MEMORY);
 						return;
 					} else if (!holds.projects().isExamples(project.id())) {
 						libraryAdd.saveCopy(moment, entry, shown, paths,

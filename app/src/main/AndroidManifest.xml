@@ -33,8 +33,12 @@
 			<data android:mimeType="text/plain"/>
 		</intent>
 	</queries>
+	<!-- largeHeap: a shader of 16 MiB takes some 200 MB while it is built,
+		and Android gives an app 48 to 256 without it. Nothing else takes
+		more memory for it. -->
 	<application
 		tools:ignore="UnusedAttribute"
+		android:largeHeap="true"
 		android:name=".app.ShaderEditorApp"
 		android:allowBackup="true"
 		android:fullBackupContent="@xml/backup_rules"

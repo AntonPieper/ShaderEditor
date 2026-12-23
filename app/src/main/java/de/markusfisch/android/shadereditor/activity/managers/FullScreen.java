@@ -321,6 +321,7 @@ public final class FullScreen {
 				ViewCompat.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
 		bars.show(WindowInsetsCompat.Type.systemBars());
 		limitPicture.run();
+		SoftKeyboard.setReturning(activity.getWindow(), state.typing);
 		if (state.focused) {
 			// Once the code is laid out again.
 			screen().post(() -> {

@@ -6,6 +6,7 @@ import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import androidx.annotation.NonNull;
@@ -22,6 +23,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.editor.RoomKept;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.BuiltinNames;
 import de.markusfisch.android.shadereditor.project.Control;
@@ -108,7 +110,7 @@ public class ControlValuesTest {
 				"1000000000000000000000000000000.0"}, {"0.1", "0.1"},
 				{"123456.789", "123456.789"}};
 		for (String[] c : cases) {
-			String text = ControlValues.literal(drops, new double[]{
+			String text = drops.literal(new double[]{
 					Double.parseDouble(c[0])});
 			assertEquals(c[0], c[1], text);
 			assertTrue(text, text.matches("-?[0-9]+\\.[0-9]*"));
@@ -118,14 +120,12 @@ public class ControlValuesTest {
 		var colour = new Control(path("main.frag"), 1, 2, "C", "C",
 				Control.Kind.COLOUR, 0, 1, List.of(), List.of(0.0, 0.0, 0.0),
 				null, null);
-		assertEquals("vec3(0.5, 1.0, 0.00000010)", ControlValues.literal(
-				colour, new double[]{0.5, 1, 1e-7}));
+		assertEquals("vec3(0.5, 1.0, 0.00000010)", colour.literal(new double[]{0.5, 1, 1e-7}));
 		var whole = new Control(path("main.frag"), 1, 2, "N", "N",
 				Control.Kind.INT, -5, 1e6, List.of(), List.of(0.0), null,
 				null);
-		assertEquals("-3", ControlValues.literal(whole, new double[]{-3}));
-		assertEquals("1000000", ControlValues.literal(whole,
-				new double[]{1e6}));
+		assertEquals("-3", whole.literal(new double[]{-3}));
+		assertEquals("1000000", whole.literal(new double[]{1e6}));
 	}
 
 	@Test
@@ -440,6 +440,26 @@ public class ControlValuesTest {
 				StandardCharsets.UTF_8).contains("const float SIZE = 2.0;"));
 		assertTrue(built.plan().programs().get(0).vertex().lines()
 				.contains("const float BOTH = 0.25;"));
+	}
+
+	// Asked for off the main thread, where an error would end the app.
+	@Test
+	public void theAuthorsBuildStandsAndSaysSoWhereThereIsNoRoomForAnother() {
+		texts.put("main.frag", lines(
+				"#pragma se control min=0 max=1",
+				"const float K = 1.0;",
+				"void main() { gl_FragColor = vec4(K); }"));
+		var author = prepare(null);
+		RoomKept.none(() -> {
+			var made = ControlValues.prepare(author, path("main.frag"),
+					Map.of(new Control.Key(path("main.frag"), "K"),
+							new double[]{0.5}), BuiltinNames.ALL);
+
+			assertSame(author.plan(), made.plan());
+			assertTrue(made.diagnostics().get(0).message(),
+					made.diagnostics().get(0).message().contains(
+							"too large for this device"));
+		});
 	}
 
 	// The sound is part of what the build makes: its controls are uniforms
