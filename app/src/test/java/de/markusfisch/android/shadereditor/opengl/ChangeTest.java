@@ -21,7 +21,7 @@ public class ChangeTest {
 			Change.ALWAYS, Set.of("runtime",
 					"frame", "frameRate", "backbuffer",
 					"cameraBack", "cameraFront", "cameraOrientation",
-					"cameraAddent", "micAmplitude", "gravity", "linear",
+					"cameraAddent", "micAmplitude", "soundSample", "gravity", "linear",
 					"gyroscope", "magnetic", "rotationVector",
 					"rotationMatrix", "orientation", "inclinationMatrix",
 					"inclination",
@@ -39,7 +39,7 @@ public class ChangeTest {
 			Change.TOLD, Set.of("light", "pressure", "proximity",
 					"nightMode", "notificationCount", "battery",
 					"powerConnected"),
-			Change.BUILD, Set.of("resolution", "startRandom"));
+			Change.BUILD, Set.of("resolution", "soundRate", "startRandom"));
 
 	@Test
 	public void everyBuiltinSaysWhenItChanges() {

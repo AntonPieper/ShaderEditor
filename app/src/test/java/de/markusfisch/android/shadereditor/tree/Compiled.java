@@ -11,6 +11,11 @@ final class Compiled {
 	int stops;
 
 	Compiled(String text) {
+		this(text, 100);
+	}
+
+	Compiled(String text, int version) {
+		env.version = version;
 		preprocessor = new Preprocessor(new Lexer(text, 0, symbols, raw), raw,
 				tokens, env, symbols);
 		while (preprocessor.run()) {

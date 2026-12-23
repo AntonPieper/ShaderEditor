@@ -57,7 +57,8 @@ public class RunningPassesTest {
 		assertTrue(main.output());
 		assertFalse(ink.output());
 		assertEquals(List.of(new Read(1, ReadKind.THIS_FRAME)), main.reads());
-		assertEquals(List.of(path("textures/noise.png")), main.pictures());
+		assertEquals(List.of(path("Wallpapers/Ink/textures/noise.png")),
+				main.pictures());
 	}
 
 	// A chain with a fan-out: scene.frag is read by bright.frag and by
@@ -158,15 +159,16 @@ public class RunningPassesTest {
 		for (var r : ink.rows()) {
 			var size = r.sizeLine();
 			moved.add(new RunningPasses.Row(r.file(), r.kind(), r.output(),
-					r.drawn(), r.reads(), r.pictures(), r.startsFrom(),
+					r.drawn(), r.reads(), r.pictures(), r.words(), r.startsFrom(),
 					List.of(new ProjectDiagnostic(ProjectDiagnostic.Severity.WARNING,
 							"w", r.file(), 7)),
 					new RunningPasses.SizeLine(size.file(), size.line() + 1,
 							size.exists(), size.scale(), size.width(),
-							size.height()), r.fps() + 1, r.steps()));
+							size.height()), r.fps() + 1, r.steps(), r.outputs()));
 			read.add(new RunningPasses.Row(r.file(), r.kind(), r.output(),
 					r.drawn(), r.output() ? List.of() : r.reads(), r.pictures(),
-					r.startsFrom(), r.problems(), size, r.fps(), r.steps()));
+					r.words(), r.startsFrom(), r.problems(), size, r.fps(),
+					r.steps(), r.outputs()));
 		}
 
 		assertFalse(ink.equals(new RunningPasses(moved)));

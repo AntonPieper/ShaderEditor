@@ -230,6 +230,10 @@ public class ShaderView extends GLSurfaceView {
 	@Override
 	public boolean onTouchEvent(MotionEvent event) {
 		pointer(event);
+		if (event.getActionMasked() == MotionEvent.ACTION_DOWN &&
+				engine.hearsTouch()) {
+			requestUnbufferedDispatch(event);
+		}
 		return true;
 	}
 
