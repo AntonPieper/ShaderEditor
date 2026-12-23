@@ -15,12 +15,14 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.Executor;
 
+import de.markusfisch.android.shadereditor.community.CommunityShaders;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.FileTexts.Callback;
 import de.markusfisch.android.shadereditor.project.ProjectFiles.Content;
 import de.markusfisch.android.shadereditor.project.ProjectFiles.Read;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
+import de.markusfisch.android.shadereditor.syntax.ShaderStage;
 import de.markusfisch.android.shadereditor.syntax.Syntax;
 import de.markusfisch.android.shadereditor.tree.OneText;
 
@@ -275,6 +277,7 @@ public final class OpenProject {
 	private final String id;
 	private final String name;
 	private final String location;
+	private final String version;
 	private final ProjectStore store;
 	private final ProjectSessions sessions;
 	// Used on the worker only.
@@ -310,8 +313,6 @@ public final class OpenProject {
 	};
 	private volatile int readings;
 	private volatile int offAsks;
-	private Object wayBack;
-	private Object drawn;
 	private ProjectPath usedFor;
 	// The trees of what runs, the generation they were read at and the
 	// texts then: a file opened shows what storage has, which no generation
@@ -358,6 +359,10 @@ public final class OpenProject {
 		fromElsewhere = locator != null && locator.kind().fromElsewhere();
 		name = recent != null ? recent.name() : null;
 		location = recent != null ? recent.location() : null;
+		version = locator != null &&
+				locator.kind() == ProjectSessions.Kind.COMMUNITY
+				? CommunityShaders.sum(locator)
+				: null;
 		this.store = store;
 		this.sessions = sessions;
 		this.journal = journal;
@@ -503,6 +508,14 @@ public final class OpenProject {
 		return fromElsewhere && location != null && !location.isEmpty()
 				? location
 				: null;
+	}
+
+	/**
+	 * The checksum of the ZIP of the shader of somebody else this is a
+	 * version of, or null.
+	 */
+	public String version() {
+		return version;
 	}
 
 	/**
@@ -1276,43 +1289,118 @@ public final class OpenProject {
 			anyMain.execute(() -> done.done(problems));
 			return;
 		}
-		beforeReading();
-		Map<ProjectPath, Text> texts = new HashMap<>();
-		for (ProjectPath path : paths) {
-			FileRecord record = loaded(path);
-			if (record != null) {
-				texts.put(path, record.document().text());
+		moment().copyTo(destination, paths, done);
+	}
+
+	/** The texts as they are now, for a copy that is made meanwhile. */
+	public Moment moment() {
+		return new Moment();
+	}
+
+	/**
+	 * The texts of the project as they were at one moment: what a copy
+	 * takes, what it is found to read and what leaves the editor for it
+	 * are all of that moment, whatever is typed since.
+	 */
+	public final class Moment {
+		private final Map<ProjectPath, Text> texts = new HashMap<>();
+		private final Set<ProjectPath> journaled;
+		private final Set<ProjectPath> built = new LinkedHashSet<>();
+
+		private Moment() {
+			beforeReading();
+			for (FileRecord record : records.values()) {
+				if (record.document() != null) {
+					texts.put(record.path, record.document().text());
+				}
+			}
+			journaled = journaled();
+			if (running != null) {
+				for (Used use : used) {
+					built.add(use.path());
+				}
 			}
 		}
-		List<ProjectPath> copied = new ArrayList<>(paths);
-		ProjectFiles current = new Edited(Map.of(), journaled(), true,
-				store);
-		anyWorker.execute(() -> {
-			Map<ProjectPath, String> problems = new LinkedHashMap<>();
-			for (ProjectPath path : copied) {
-				Text text = texts.get(path);
-				Read read = text == null ? current.read(path) : null;
-				String unstorable = text != null
-						? FileTexts.unstorable(text)
-						: null;
-				ProjectStore.Change change;
-				if (unstorable != null) {
-					problems.put(path, unstorable);
-					continue;
-				} else if (text != null) {
-					change = destination.write(path,
-							out -> TextBytes.write(text, out), null);
-				} else if (read instanceof Content content) {
-					change = destination.write(path, content.bytes(), null);
-				} else {
-					problems.put(path, CapturedFiles.problem(path, read));
-					continue;
+
+		public OpenProject project() {
+			return OpenProject.this;
+		}
+
+		/**
+		 * Tell done the files a copy of entry takes: what it reads, run or
+		 * not, what the last build read, as a line half typed may end that
+		 * reading early, and shown.
+		 */
+		public void reads(Builtins builtins, ProjectPath entry,
+				ProjectPath shown, Callback<List<ProjectPath>> done) {
+			anyWorker.execute(() -> {
+				Set<ProjectPath> paths = new LinkedHashSet<>(built);
+				paths.add(entry);
+				paths.add(shown);
+				paths.addAll(Sharing.read(new Edited(texts, journaled), entry,
+						builtins).contents().keySet());
+				anyMain.execute(() -> done.done(new ArrayList<>(paths)));
+			});
+		}
+
+		/** See {@link OpenProject#copyTo}. */
+		public void copyTo(ProjectStore destination,
+				Collection<ProjectPath> paths,
+				Callback<Map<ProjectPath, String>> done) {
+			List<ProjectPath> copied = new ArrayList<>(paths);
+			ProjectFiles current = new Edited(Map.of(), journaled, true,
+					store);
+			anyWorker.execute(() -> {
+				Map<ProjectPath, String> problems = new LinkedHashMap<>();
+				for (ProjectPath path : copied) {
+					Text text = texts.get(path);
+					Read read = text == null ? current.read(path) : null;
+					String unstorable = text != null
+							? FileTexts.unstorable(text)
+							: null;
+					ProjectStore.Change change;
+					if (unstorable != null) {
+						problems.put(path, unstorable);
+						continue;
+					} else if (text != null) {
+						change = destination.write(path,
+								out -> TextBytes.write(text, out), null);
+					} else if (read instanceof Content content) {
+						change = destination.write(path, content.bytes(),
+								null);
+					} else {
+						problems.put(path, CapturedFiles.problem(path, read));
+						continue;
+					}
+					problems.put(path, change instanceof ProjectStore.Refused
+							refused ? refused.reason() : null);
 				}
-				problems.put(path, change instanceof ProjectStore.Refused
-						refused ? refused.reason() : null);
+				anyMain.execute(() -> done.done(problems));
+			});
+		}
+
+		/**
+		 * Read copied, whose unsaved text is in a copy, again from storage,
+		 * each unless it was edited since; done after.
+		 */
+		public void reread(Collection<ProjectPath> copied, Runnable done) {
+			int[] waits = {1};
+			Callback<String> one = problem -> {
+				if (--waits[0] == 0) {
+					done.run();
+				}
+			};
+			Set<ProjectPath> unsaved = unsaved();
+			for (ProjectPath path : copied) {
+				Document document = document(path);
+				if (unsaved.contains(path) && document != null &&
+						document.text() == texts.get(path)) {
+					++waits[0];
+					reload(path, one);
+				}
 			}
-			anyMain.execute(() -> done.done(problems));
-		});
+			one.done(null);
+		}
 	}
 
 	public interface Shared {
@@ -1830,11 +1918,19 @@ public final class OpenProject {
 			Map<ProjectPath, Text> texts, List<BuiltTrees.Place> places,
 			int anchor, Callback<BuiltTrees.Uses> done) {
 		ProjectPath entry = running;
-		ProjectFiles files = path -> {
-			Text text = texts.get(path);
-			return text == null ? folder.files().read(path)
-					: new Content(text.toString().getBytes(
-							StandardCharsets.UTF_8), "uses");
+		ProjectFiles files = new ProjectFiles() {
+			@Override
+			public Read read(ProjectPath path) {
+				Text text = texts.get(path);
+				return text == null ? folder.files().read(path)
+						: new Content(text.toString().getBytes(
+								StandardCharsets.UTF_8), "uses");
+			}
+
+			@Override
+			public boolean exists(ProjectPath path) {
+				return texts.containsKey(path) || folder.files().exists(path);
+			}
 		};
 		worker.execute(() -> {
 			RenderPlan plan = entry == null ? null : Preparation.prepare(
@@ -2175,31 +2271,6 @@ public final class OpenProject {
 		return included.declared(file);
 	}
 
-	// What the screen keeps of its way back while this project is open: the
-	// screen made again after a configuration change takes it. Nothing here
-	// reads it.
-	public Object wayBack() {
-		return wayBack;
-	}
-
-	public void setWayBack(Object way) {
-		wayBack = way;
-	}
-
-	// What the engine drew last of what runs, while no screen shows this
-	// project: the engine of the screen made again draws it when the texts
-	// as they are now do not build. That engine has it from then on, so it
-	// is forgotten here, with its files. Nothing here reads it.
-	public Object takeDrawn() {
-		Object last = drawn;
-		drawn = null;
-		return last;
-	}
-
-	public void setDrawn(Object last) {
-		drawn = last;
-	}
-
 	/**
 	 * What the file at path sees of the other files, as {@link IncludedNames}
 	 * tells. Read when the scope is asked to, from the texts as they are
@@ -2214,6 +2285,7 @@ public final class OpenProject {
 		return new Knowledge.Scope() {
 			private ProjectPath at = path;
 			private int heard = moves;
+			private Runnable asked;
 
 			// Where the file is now.
 			private ProjectPath path() {
@@ -2234,6 +2306,16 @@ public final class OpenProject {
 			@Override
 			public List<String> names() {
 				return included.names(path());
+			}
+
+			@Override
+			public ShaderStage stage() {
+				ProjectPath file = path();
+				FileRole role = null;
+				for (Used one : used) {
+					role = one.path().equals(file) ? one.role() : role;
+				}
+				return FileRole.stage(role, file);
 			}
 
 			@Override
@@ -2259,7 +2341,7 @@ public final class OpenProject {
 			@Override
 			public void read(Runnable heard) {
 				// Only GLSL names what other files declare.
-				reading = () -> {
+				reading = asked = () -> {
 					if (ShaderLanguage.of(path().toString()) ==
 							ShaderLanguage.GLSL) {
 						OpenProject.this.read(path(), builtins, heard);
@@ -2272,6 +2354,16 @@ public final class OpenProject {
 			public boolean off(int glesVersion, Knowledge.Lines heard) {
 				offLines(builtins, path(), glesVersion, heard::heard);
 				return true;
+			}
+
+			// Unless another scope has asked since, as that of the next screen.
+			@Override
+			public void close() {
+				if (reading == asked) {
+					reading = () -> {
+					};
+					++readings;
+				}
 			}
 		};
 	}
@@ -3045,6 +3137,12 @@ public final class OpenProject {
 		@Override
 		public Read read(ProjectPath path) {
 			return read(path, Document.MAX_BYTES);
+		}
+
+		@Override
+		public boolean exists(ProjectPath path) {
+			return snapshot.containsKey(path) || journaled.contains(path) ||
+					stored.exists(path);
 		}
 
 		@Override

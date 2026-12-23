@@ -93,6 +93,24 @@ public class ShaderInputsTest {
 		assertTrue(inputs.reads(path("both.frag"), MAIN));
 	}
 
+	// X.vert and X.frag are one pass: what one of them reads, both do.
+	@Test
+	public void aVertexShaderIsItsPass() {
+		ProjectPath vertex = path("sub/dots.vert");
+		ProjectPath pass = path("sub/dots.frag");
+		stored.put(pass, "void main() {}");
+		assertTrue(inputs.reads(pass, vertex));
+		assertTrue(inputs.reads(vertex, pass));
+		// Read by what the pass reads, and by a vertex shader.
+		stored.put(path("ink.frag"), "void main() {}");
+		stored.put(path("ink.vert"), input("sub/dots.frag"));
+		assertTrue(inputs.reads(path("ink.frag"), vertex));
+		assertTrue(inputs.reads(path("ink.frag"), pass));
+		// Of another folder or stem it is another pass.
+		stored.put(path("dots.frag"), "void main() {}");
+		assertFalse(inputs.reads(path("dots.frag"), vertex));
+	}
+
 	// Files that read each other, without the edited one, end it.
 	@Test
 	public void aCircleOfOthersEnds() {
@@ -117,7 +135,9 @@ public class ShaderInputsTest {
 		inputs.reads(path("a.frag"), MAIN);
 		inputs.reads(path("a.frag"), MAIN);
 		inputs.reads(path("b.frag"), MAIN);
-		assertEquals(List.of(path("a.frag"), path("b.frag")), read);
+		// A vertex shader may be beside each.
+		assertEquals(List.of(path("a.frag"), path("a.vert"), path("b.frag"),
+				path("b.vert")), read);
 	}
 
 	private static String input(String path) {

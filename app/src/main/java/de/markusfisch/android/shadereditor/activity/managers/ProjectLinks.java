@@ -14,6 +14,7 @@ import androidx.annotation.Nullable;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -29,6 +30,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.AttachInput;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
+import de.markusfisch.android.shadereditor.editor.NewVertex;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.fragment.FileLinks;
 import de.markusfisch.android.shadereditor.graphics.OldPlaceholder;
@@ -36,6 +38,7 @@ import de.markusfisch.android.shadereditor.navigation.Face;
 import de.markusfisch.android.shadereditor.navigation.Moves;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.BuiltTrees;
+import de.markusfisch.android.shadereditor.project.ChosenValues;
 import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.HostCompletion;
@@ -119,7 +122,7 @@ final class ProjectLinks implements FileLinks {
 	@NonNull
 	private final Context context;
 	@NonNull
-	private final Projects projects;
+	private final ProjectHolds holds;
 	@NonNull
 	private final Host host;
 	// In pixels.
@@ -169,10 +172,10 @@ final class ProjectLinks implements FileLinks {
 	// Counts the forgettings; a listing made before one is void.
 	private int generation;
 
-	ProjectLinks(@NonNull Context context, @NonNull Projects projects,
+	ProjectLinks(@NonNull Context context, @NonNull ProjectHolds holds,
 			@NonNull Host host) {
 		this.context = context.getApplicationContext();
-		this.projects = projects;
+		this.holds = holds;
 		this.host = host;
 		size = Math.round(64 * context.getResources()
 				.getDisplayMetrics().density);
@@ -184,8 +187,8 @@ final class ProjectLinks implements FileLinks {
 	}
 
 	// The key back shows where the last jump left from, as long as there is
-	// a way back; the project keeps it, also for the screen made again after
-	// a configuration change.
+	// a way back; the holds keep it while the project is held, also for the
+	// screen made again after a configuration change.
 	void show(@NonNull OpenProject project, @NonNull ProjectPath file) {
 		if (project == this.project) {
 			changed();
@@ -199,12 +202,7 @@ final class ProjectLinks implements FileLinks {
 		forget();
 		this.project = project;
 		this.file = file;
-		if (project.wayBack() instanceof WayBack kept) {
-			way = kept;
-		} else {
-			way = new WayBack();
-			project.setWayBack(way);
-		}
+		way = holds.wayBack(project);
 		showWay();
 	}
 
@@ -248,9 +246,7 @@ final class ProjectLinks implements FileLinks {
 	}
 
 	void destroy() {
-		if (way != null) {
-			way.release(this);
-		}
+		holds.releaseWaysBack(this);
 		hide();
 		listings.shutdownNow();
 	}
@@ -475,10 +471,10 @@ final class ProjectLinks implements FileLinks {
 		if (open == null) {
 			return;
 		}
-		projects.change(open.id(), files -> {
+		holds.projects().change(open.id(), files -> {
 			byte[] bytes;
 			try {
-				bytes = (include
+				bytes = NewVertex.or(path, files, include
 						? guard(path.getFileName())
 						: Resources.loadRawResource(context,
 						R.raw.new_shader))
@@ -604,6 +600,28 @@ final class ProjectLinks implements FileLinks {
 	}
 
 	@Override
+	public void nameChanged(@NonNull Collection<ProjectPath> files,
+			@NonNull String from, @NonNull String to) {
+		List<ProjectPath> declaring = new ArrayList<>();
+		for (ProjectPath path : files) {
+			Document document = document(path);
+			String text = document != null ? document.text().toString() : "";
+			if (ChosenValues.declares(text, to) &&
+					!ChosenValues.declares(text, from)) {
+				declaring.add(path);
+			}
+		}
+		if (project != null && !declaring.isEmpty()) {
+			holds.projects().constantRenamed(project.id(), declaring, from, to,
+					problem -> {
+						if (problem != null) {
+							host.failed(problem);
+						}
+					});
+		}
+	}
+
+	@Override
 	public boolean back() {
 		WayBack.Place place = top();
 		if (place == null) {
@@ -704,7 +722,7 @@ final class ProjectLinks implements FileLinks {
 	// As it ran last. Off the main thread.
 	@Nullable
 	private Bitmap preview(@NonNull String id, @NonNull ProjectPath path) {
-		Previews previews = projects.previews(id);
+		Previews previews = holds.projects().previews(id);
 		Previews.Picture picture = previews != null
 				? previews.get(path)
 				: null;

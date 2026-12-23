@@ -70,6 +70,11 @@ public interface Knowledge {
 		 */
 		List<String> names();
 
+		/** The stage the text is written for, as the files around say. */
+		default ShaderStage stage() {
+			return ShaderStage.BOTH;
+		}
+
 		/**
 		 * Return what word refers to outside of the text, as
 		 * {@link Knowledge#at} does inside: a function with every form,
@@ -119,6 +124,13 @@ public interface Knowledge {
 		 */
 		default boolean off(int glesVersion, Lines heard) {
 			return false;
+		}
+
+		/**
+		 * The text is not shown anymore: whoever asked to read hears
+		 * nothing more, and nothing here holds them.
+		 */
+		default void close() {
 		}
 	}
 

@@ -302,6 +302,7 @@
 	<string name="nav_role_first_frame">First frame of %1$s</string>
 	<string name="nav_role_include">Included by %1$s</string>
 	<string name="nav_role_texture">Texture of %1$s</string>
+	<string name="nav_role_vertex">Vertex shader of %1$s</string>
 	<!-- A part of the drawer's path, its place in the path: "Examples, 2 of 3" -->
 	<string name="nav_path_part">%1$s, %2$d of %3$d</string>
 	<string name="nav_read_only">Read-only</string>
@@ -450,6 +451,7 @@
 	<string name="nav_name_invalid">A name cannot contain / \\ : * ? \" &lt; &gt; |</string>
 	<string name="nav_name_hidden">A name that starts with a dot is not shown</string>
 	<string name="nav_name_taken">%s is already here</string>
+	<string name="nav_name_no_pass">A vertex shader belongs beside its pass, %s</string>
 	<string name="nav_cannot_create">%1$s cannot be created: %2$s</string>
 	<string name="nav_cannot_change_folder">Nothing can be created in this folder</string>
 	<string name="nav_run_this_file">Run this file</string>
@@ -634,6 +636,17 @@
 	<plurals name="passes_chip_count">
 		<item quantity="other">%d passes</item>
 	</plurals>
+	<plurals name="passes_points">
+		<item quantity="other">%1$s points</item>
+	</plurals>
+	<plurals name="passes_lines">
+		<item quantity="other">%1$s lines</item>
+	</plurals>
+	<plurals name="passes_triangles">
+		<item quantity="other">%1$s triangles</item>
+	</plurals>
+	<string name="passes_copies">%1$s × %2$s</string>
+	<string name="passes_point_size">%1$s, up to %2$d px</string>
 	<plurals name="passes_runs">
 		<item quantity="other">%d runs</item>
 	</plurals>
@@ -870,4 +883,38 @@
 	<string name="step_position">第 %1$d 個，共 %2$d 個</string>
 	<string name="step_state_open">已展開</string>
 	<string name="step_state_closed">已收合</string>
+	<string name="adjust">調整</string>
+	<string name="adjust_changed">調整 · 已變更</string>
+	<string name="controls_reset_all">全部重設</string>
+	<string name="controls_undo_reset">復原重設</string>
+	<string name="controls_reset">重設 %1$s</string>
+	<string name="controls_author">作者的值 %1$s</string>
+	<string name="controls_hue">顏色</string>
+	<string name="controls_strength">飽和度</string>
+	<string name="controls_brightness">亮度</string>
+	<string name="controls_kept">%1$s 在這支手機上會保持這樣。</string>
+	<string name="about_shader">關於 %s</string>
+	<string name="about_licence">%s 授權</string>
+	<string name="about_licence_other">自有授權</string>
+	<string name="about_files">顯示其檔案</string>
+	<string name="about_like">按讚或留言</string>
+	<string name="about_apart">隱藏或檢舉…</string>
+	<string name="about_report">在 GitHub 上檢舉著色器 %s</string>
+	<string name="about_hide">隱藏 %s</string>
+	<string name="about_hide_author">隱藏 %s 的所有作品</string>
+	<string name="about_back">復原方式：設定 → 在「探索」中隱藏的內容</string>
+	<string name="about_hidden">已隱藏 %s</string>
+	<string name="about_hidden_author">已隱藏 %s 的所有作品</string>
+	<string name="about_not_hidden">現在無法隱藏 %s</string>
+	<string name="about_not_hidden_author">現在無法隱藏 %s 的作品</string>
+	<string name="copy_busy">仍在儲存副本</string>
+	<string name="about_no_browser">這部裝置上沒有可以開啟網頁的應用程式</string>
+	<string name="pref_hidden">在「探索」中隱藏的內容</string>
+	<string name="pref_hidden_author">%s 的所有作品</string>
+	<string name="pref_hidden_none">沒有隱藏任何內容。</string>
+	<string name="pref_hidden_pick">要重新顯示哪些？</string>
+	<string name="pref_show_again">重新顯示</string>
+	<plurals name="about_likes">
+		<item quantity="other">%d 個讚 · 開啟 GitHub</item>
+	</plurals>
 </resources>
