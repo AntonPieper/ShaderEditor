@@ -477,7 +477,7 @@ public class NavigationDrawer implements ShaderList {
 					host.onOpening();
 					codeIsDefaultFocus(false);
 					if (others != null) {
-						others.look(false);
+						others.opening();
 						unlisted = true;
 					}
 					// The code's keyboard does not stay over the drawer,

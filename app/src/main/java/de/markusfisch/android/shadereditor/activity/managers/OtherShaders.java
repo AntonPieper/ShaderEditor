@@ -182,6 +182,12 @@ final class OtherShaders implements FolderSource.Decoration,
 								Explore.KEPT.equals(below));
 	}
 
+	/** The drawer is opened. */
+	void opening() {
+		catalog.reopen();
+		look(false);
+	}
+
 	/** Somebody looks anew, having gone into one of the levels or not. */
 	void look(boolean entered) {
 		seen = true;
@@ -382,7 +388,7 @@ final class OtherShaders implements FolderSource.Decoration,
 	private void fetch(@NonNull String id,
 			@NonNull Consumer<Projects.Shown> done,
 			@NonNull Runnable failed) {
-		Index.Shader shader = catalog.find(id);
+		Index.Shader shader = catalog.latest(id);
 		if (shader == null) {
 			failed.run();
 			return;
@@ -428,7 +434,7 @@ final class OtherShaders implements FolderSource.Decoration,
 	 */
 	void take(@NonNull String id, boolean files, @NonNull Taken done) {
 		catalog.read(() -> {
-			Index.Shader shader = catalog.find(id);
+			Index.Shader shader = catalog.latest(id);
 			String name = shader != null ? shader.name() : nameOf(id);
 			Site site = catalog.site();
 			// On the site's thread: the ZIP is read there, not on main.
@@ -485,7 +491,11 @@ final class OtherShaders implements FolderSource.Decoration,
 	@NonNull
 	Credit credit(@NonNull String id, @NonNull String version,
 			@Nullable String name) {
-		Index.Shader shader = catalog.find(id);
+		Index.Shader shader = catalog.latest(id);
+		if (shader == null || !version.equals(shader.zip().sha256())) {
+			// The one open may be the version that still stands.
+			shader = catalog.find(id);
+		}
 		String called = shader != null ? shader.name()
 				: name != null ? name : nameOf(id);
 		String folder = shader != null && !shader.folder().isEmpty()

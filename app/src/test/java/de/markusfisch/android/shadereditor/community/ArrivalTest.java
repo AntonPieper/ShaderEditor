@@ -159,6 +159,18 @@ public class ArrivalTest {
 		assertTrue(sent() > before);
 	}
 
+	// The page the link was on may show a newer version of one listed.
+	@Test
+	public void aLinkAsksThoughTheSiteAnsweredBefore()
+			throws InterruptedException {
+		arrive("ben/B");
+		clock.addAndGet(Shelf.FRESH_MS);
+		long before = lists();
+		arrive("ben/B");
+		assertEquals(1, lists() - before);
+		assertEquals(List.of("ben/B", "ben/B"), opened);
+	}
+
 	// How often the list itself was asked for.
 	private long lists() {
 		return server.opened().stream().filter(a -> a.endsWith("/all.json")).count();

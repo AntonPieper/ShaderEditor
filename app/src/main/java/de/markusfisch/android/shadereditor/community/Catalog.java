@@ -18,9 +18,9 @@ import java.util.concurrent.Executor;
 /**
  * Every shader of the site, in one list.
  *
- * What is stored stands at once. The site is asked when somebody goes in
- * and the list was never stored or is older than {@link #DAY_MS}, never
- * by looking at the first level. What comes in is listed apart from what stands until
+ * What is stored stands at once. The site is asked when somebody goes in,
+ * once per opening of the drawer (again after no answer), never by looking
+ * at the first level. What comes in is listed apart from what stands until
  * somebody looks anew, the first list too, and an answer that is no list
  * of the site costs nothing that stands.
  *
@@ -32,9 +32,6 @@ import java.util.concurrent.Executor;
  * sorted on the executor.
  */
 public final class Catalog {
-	/** How old the list may be that is not asked for again. */
-	public static final long DAY_MS = 24 * 60 * 60 * 1000L;
-
 	public enum Order {
 		LIKES, NEWEST, NAME
 	}
@@ -57,7 +54,7 @@ public final class Catalog {
 	}
 
 	// The list as it was read once; byWas: each old id, what it leads to.
-	private record All(Site site, long at,
+	private record All(Site site,
 			Map<Order, List<Index.Shader>> ordered,
 			Map<String, Index.Shader> byId, Map<String, Index.Shader> byWas,
 			Set<String> kept, String report) {
@@ -84,6 +81,8 @@ public final class Catalog {
 	private Set<String> before;
 	private List<Index.Shader> news = List.of();
 	private boolean entered;
+	// Whether the site answered since the drawer was opened.
+	private boolean answered;
 	private boolean reading;
 	private boolean asking;
 	private Site.Failure failure;
@@ -109,11 +108,15 @@ public final class Catalog {
 		this.changed = changed;
 	}
 
+	/** The drawer is opened: going in asks the site once more. */
+	public void reopen() {
+		answered = false;
+	}
+
 	/**
 	 * Somebody looks anew: all that is known stands, in order.
 	 *
 	 * @param entered whether they went in, so that the site may be asked
-	 *                for what is old or was never stored
 	 */
 	public void look(boolean entered) {
 		stands = all;
@@ -283,6 +286,15 @@ public final class Catalog {
 		return shader == null && stands != null ? stands.find(id) : shader;
 	}
 
+	/**
+	 * The newest entry known for id, also one that came in since somebody
+	 * looked: what a tap takes.
+	 */
+	public Index.Shader latest(String id) {
+		Index.Shader now = all != null ? all.find(id) : null;
+		return now != null ? now : find(id);
+	}
+
 	/** Whether what is stored is being read. */
 	public boolean isReading() {
 		return reading;
@@ -363,7 +375,7 @@ public final class Catalog {
 	private void ask() {
 		boolean wanted = entered;
 		entered = false;
-		if (asking || !wanted || !isOld(all != null ? all.at() : 0)) {
+		if (asking || !wanted || answered) {
 			return;
 		}
 		send(opened.site());
@@ -387,6 +399,7 @@ public final class Catalog {
 		int asked = since;
 		load(opened, site, (now, why) -> {
 			asking = false;
+			answered |= why == null;
 			know(why == null ? now : null);
 			if (seen == null) {
 				// The first visit, which finds nothing new in all of it.
@@ -550,12 +563,6 @@ public final class Catalog {
 		}
 	}
 
-	// Also after a clock was set back, or the list would never be.
-	private boolean isOld(long at) {
-		long age = opened.shelf().now() - at;
-		return age < 0 || age >= DAY_MS;
-	}
-
 	private List<Index.Shader> of(All all, Order order,
 			String subject, Set<String> but) {
 		List<Index.Shader> shaders = new ArrayList<>();
@@ -602,7 +609,7 @@ public final class Catalog {
 		ordered.put(Order.LIKES, likes);
 		ordered.put(Order.NEWEST, newest);
 		ordered.put(Order.NAME, name);
-		return new All(site, got.at(), ordered, byId, byWas,
+		return new All(site, ordered, byId, byWas,
 				kept(shelf, newest), report);
 	}
 }

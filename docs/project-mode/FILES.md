@@ -539,14 +539,14 @@ A shader of the Community site opens as a project of the kind `COMMUNITY`, read-
 
 | What happens | What is asked |
 | --- | --- |
-| The app starts; the drawer shows its first level, or a level of Examples; or the list is current | nothing |
-| Somebody goes into Explore or Community, or the drawer stands there (also at a first start and after a restart), and the list was never stored or is a day old | `index.json`, which says whether the site moved, then `all.json`; each with the ETag of the stored one, so a list that is still current costs two short answers |
+| The app starts; the drawer shows its first level, or a level of Examples; or the site answered since the drawer was opened | nothing |
+| Somebody goes into Explore or Community, or the drawer stands there (also at a first start and after a restart), or a link from the web is opened: once per opening of the drawer, and again as long as no answer came | `index.json`, which says whether the site moved, then `all.json`; a stored file that was current in the last 10 minutes (the site says `max-age=600`) is taken without asking, any other is asked for with its ETag, so a list that is still current costs two short answers |
 
 Whether there is a connection is asked of Android (`Catalog.Connection`, the debug build's `ACCESS_NETWORK_STATE`), never of the site.
 
 The list, `index.json` and what was seen of them, lie beside the kept ZIPs, in `no_backup/community`: the pictures share 20 MB of the cache, where the oldest go first, and never push those out.
 
-What is stored stands at once, and what comes in is kept apart from it (`standing`, `later`) until somebody looks anew, the first list too. An answer that is no list, is too large or does not come leaves what stands and what is stored.
+What is stored stands at once, and what comes in is kept apart from it (`standing`, `later`) until somebody looks anew, the first list too; a tap takes the newest entry known (`latest`). An answer that is no list, is too large or does not come leaves what stands and what is stored.
 
 ### 5.1e What somebody chose for a shader's controls
 
