@@ -462,34 +462,30 @@ final class FolderActions {
 				: folder
 				? activity.getString(R.string.nav_delete_folder)
 				: null;
-		project.undoable(path, undoable -> confirm(key, project, path, name,
-				undoable ? also : join(activity.getString(
-						R.string.nav_delete_no_undo), also)));
-	}
-
-	private void confirm(@NonNull String key, @NonNull OpenProject project,
-			@NonNull ProjectPath path, @NonNull String name,
-			@Nullable CharSequence message) {
-		// Asked once the size is known, which may be too late for a screen.
-		if (activity.isFinishing() || activity.isDestroyed()) {
-			return;
-		}
-		new MaterialAlertDialogBuilder(activity)
-				.setTitle(activity.getString(R.string.delete_shader_title,
-						name))
-				.setMessage(message)
-				.setPositiveButton(R.string.nav_delete, (d, which) ->
-						Deleting.delete(activity, holds, project, path, moved -> {
-							if (moved instanceof OpenProject.Deleted deleted &&
-									deleted.undo() != null) {
-								offer(R.string.nav_deleted, null, key,
-										deleted.undo());
-							}
-							answered(key, path, moved,
-									R.string.nav_cannot_delete);
-						}))
-				.setNegativeButton(android.R.string.cancel, null)
-				.show();
+		project.undoable(path, undoable -> {
+			// The size is known late, maybe too late for this screen.
+			if (activity.isFinishing() || activity.isDestroyed()) {
+				return;
+			}
+			new MaterialAlertDialogBuilder(activity)
+					.setTitle(activity.getString(R.string.delete_shader_title,
+							name))
+					.setMessage(undoable ? also : join(activity.getString(
+							R.string.nav_delete_no_undo), also))
+					.setPositiveButton(R.string.nav_delete, (d, which) ->
+							Deleting.delete(activity, holds, project, path,
+									moved -> {
+								if (moved instanceof OpenProject.Deleted
+										deleted && deleted.undo() != null) {
+									offer(R.string.nav_deleted, null, key,
+											deleted.undo());
+								}
+								answered(key, path, moved,
+										R.string.nav_cannot_delete);
+							}))
+					.setNegativeButton(android.R.string.cancel, null)
+					.show();
+		});
 	}
 
 	// The message alone holds the file: once it goes, so does Undo.
