@@ -109,14 +109,19 @@ final class WallpaperSnapshotLoader {
 					context.getFilesDir());
 			WallpaperSnapshots.Snapshot first = snapshots.current();
 			Preparation prepared = prepare(first);
+			String old = null;
 			if (first != null && prepared.plan() == null) {
 				// Its files may have gone while they were read, because another was
-				// installed: that one, then.
+				// installed: that one, then. Or they are older than the app,
+				// and are written as they are now, once.
 				first = snapshots.current();
+				old = first != null ? first.update(UniformTable.builtins())
+						: null;
 				prepared = prepare(first);
 			}
 			WallpaperSnapshots.Snapshot snapshot = first;
 			Preparation preparation = prepared;
+			String left = old;
 			// Without a snapshot, the shader of the database, read here as well.
 			DataRecords.Shader shader = snapshot == null
 					? host.getWallpaperShader()
@@ -130,8 +135,10 @@ final class WallpaperSnapshotLoader {
 				} else if (preparation.plan() == null) {
 					// What is shown stays; a build that failed is never what the wallpaper
 					// is set to.
-					String text = WallpaperDiagnostics.text(
-							preparation.diagnostics());
+					String text = left != null
+							? context.getString(R.string.wallpaper_old, left)
+							: WallpaperDiagnostics.text(
+									preparation.diagnostics());
 					Log.e(TAG, "snapshot: " + text);
 					if (!text.isEmpty()) {
 						Toast.makeText(context, text, Toast.LENGTH_LONG)

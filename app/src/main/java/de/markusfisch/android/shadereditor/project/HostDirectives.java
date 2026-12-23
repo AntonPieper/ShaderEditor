@@ -154,9 +154,10 @@ public record HostDirectives(
 				HostDirective parsed = HostDirective.parse(argument, at);
 				boolean control = parsed.command() ==
 						HostDirective.Command.CONTROL;
-				// Both stand at a declaration, wherever that is.
-				boolean attached = control || parsed.command() ==
+				boolean output = parsed.command() ==
 						HostDirective.Command.OUTPUT;
+				// Both stand at a declaration, wherever that is.
+				boolean attached = control || output;
 				if (here.blockComment()) {
 					error(at, "Block comments are not allowed on a line " +
 							"with a host directive, use a trailing // comment");
@@ -166,11 +167,13 @@ public record HostDirectives(
 							"), write them in the shader that includes " +
 							"this file and pass samplers as parameters");
 				} else if (directive.depth() > (attached &&
-						at.includedFrom() != null && here.guarded() ? 1 : 0)) {
+						at.includedFrom() != null && here.guarded() ? 1 : 0) &&
+						!(output && above(line) > 0)) {
 					error(at, "Host directives are not allowed inside " +
 							"#if, #ifdef or #ifndef, move it outside the " +
 							"conditional block" + (control ? " (a control " +
 							"may stand in the guard of an included file)"
+							: output ? " or right above its out variable"
 							: ""));
 				} else if (apply(parsed, line, at)) {
 					continue;
