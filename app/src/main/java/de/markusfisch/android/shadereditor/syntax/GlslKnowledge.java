@@ -477,7 +477,8 @@ public final class GlslKnowledge implements Knowledge {
 
 		@Override
 		public void included(int start, int end) {
-			int to = end > start + 1 && text.charAt(end - 1) == '"' ? end - 1 : end;
+			char close = text.charAt(start) == '<' ? '>' : '"';
+			int to = end > start + 1 && text.charAt(end - 1) == close ? end - 1 : end;
 			if (to > start + 1) {
 				links.add(new Symbol(text.substring(start + 1, to), Kind.INCLUDE,
 						"#include", null, null, start + 1, to, start, end,

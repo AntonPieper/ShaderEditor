@@ -7,6 +7,7 @@ import androidx.annotation.Nullable;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
@@ -220,10 +221,12 @@ final class FolderActions {
 			FileTexts.Callback<OpenProject.Moved> done = moved -> {
 				if (moved instanceof OpenProject.Renamed) {
 					RenameReferences.change(project, named, path, to, rename,
-							() -> host.tell(activity.getString(
-									R.string.nav_moved, file, name),
-									() -> undo(rename),
-									() -> holds.release(project)));
+							() -> project.otherLibraries(path, to, other ->
+									host.tell(activity.getString(other
+											? R.string.nav_moved_libraries
+											: R.string.nav_moved, file, name),
+											() -> undo(rename),
+											() -> holds.release(project))));
 					follow(project, running, path, to);
 					host.changed(key, to);
 				} else {
@@ -458,7 +461,12 @@ final class FolderActions {
 	// where none is known to.
 	@Nullable
 	private CharSequence readers(@NonNull OpenProject.Readers readers) {
-		List<ProjectPath> users = readers.users();
+		List<ProjectPath> users = new ArrayList<>(readers.users());
+		for (ProjectPath file : readers.needs()) {
+			if (!users.contains(file)) {
+				users.add(file);
+			}
+		}
 		if (users.isEmpty()) {
 			return null;
 		}

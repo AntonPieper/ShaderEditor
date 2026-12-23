@@ -1,0 +1,170 @@
+package de.markusfisch.android.shadereditor.activity.managers;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import java.io.IOException;
+import java.util.List;
+
+import de.markusfisch.android.shadereditor.project.HostDirectives;
+import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.ProjectOnDisk;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
+
+// Renames, moves and deletions where files name a library, UX 6.
+public class LibRenameTest {
+	private static final String END = "void main() {\n" +
+			"\tgl_FragColor = vec4(1.0);\n}\n";
+	private static final String MAIN = "#include <noise/x.glsl>\n" +
+			"#include \"near.glsl\"\n" + END;
+	private static final String X = "#include <noise/y.glsl>\n";
+
+	@Rule
+	public final TemporaryFolder temp = new TemporaryFolder();
+
+	private ProjectOnDisk disk;
+	private OpenProject project;
+	private RenameReferences.Rename rename;
+
+	@Test
+	public void renamingALibrarysFileChangesItsLinesAndUndoTakesThemBack()
+			throws IOException {
+		open();
+		rename("lib/noise/x.glsl", "lib/noise/z.glsl");
+		assertEquals(MAIN.replace("x.glsl", "z.glsl"), text("main.frag"));
+		RenameReferences.takeBack(rename, moved -> {
+		});
+		disk.settle();
+		assertEquals(MAIN, text("main.frag"));
+	}
+
+	// Also the lines of its own files, which would not stay true.
+	@Test
+	public void renamingALibraryChangesEveryLine() throws IOException {
+		open();
+		rename("lib/noise", "lib/snoise");
+		assertEquals(MAIN.replace("<noise/", "<snoise/"), text("main.frag"));
+		assertEquals(X.replace("<noise/", "<snoise/"),
+				text("lib/snoise/x.glsl"));
+	}
+
+	@Test
+	public void aFileMovedOutOfLibIsNamedWithQuotes() throws IOException {
+		open();
+		rename("lib/noise/x.glsl", "x.glsl");
+		assertEquals(MAIN.replace("<noise/x.glsl>", "\"x.glsl\""),
+				text("main.frag"));
+		// The moved file's own line names the library still.
+		assertEquals(X, disk.stored("x.glsl"));
+	}
+
+	@Test
+	public void usesFindTheShaderThatIncludesIt() throws IOException {
+		open();
+		OpenProject.Readers[] told = {null};
+		project.readers(path("lib/noise/y.glsl"), () -> true,
+				read -> told[0] = read);
+		disk.settle();
+		assertEquals(List.of(path("main.frag"), path("passes/blur.frag")),
+				told[0].users());
+	}
+
+	@Test
+	public void deletingTheMarkerSaysWhoNeedsIt() throws IOException {
+		open();
+		assertEquals(List.of(path("passes/blur.frag")),
+				needs("main.frag"));
+		assertEquals(List.of(), needs("near.glsl"));
+		// A manifest marks the folder too.
+		open("shader-project.json", "{}");
+		assertEquals(List.of(), needs("main.frag"));
+	}
+
+	@Test
+	public void renamingTheMarkerWritesAManifestAndBackTakesItAway()
+			throws IOException {
+		open();
+		rename("main.frag", "rain.frag");
+		assertEquals("{\"entry\": \"rain.frag\"}\n",
+				disk.stored("shader-project.json"));
+		RenameReferences.takeBack(rename, moved -> {
+		});
+		disk.settle();
+		assertFalse(disk.has("shader-project.json"));
+		assertTrue(disk.has("main.frag"));
+	}
+
+	@Test
+	public void renamingAMarkerOfAFolderWithoutLibrariesWritesNone()
+			throws IOException {
+		disk = new ProjectOnDisk(temp.newFolder(), "main.frag", END);
+		project = disk.project;
+		rename("main.frag", "rain.frag");
+		assertFalse(disk.has("shader-project.json"));
+	}
+
+	@Test
+	public void aFileMovedToAnotherProjectIsTold() throws IOException {
+		open("Other/main.frag", END, "plain.glsl", "float f;\n");
+		assertTrue(otherLibraries("passes/blur.frag", "Other/blur.frag"));
+		assertFalse(otherLibraries("passes/blur.frag", "blur.frag"));
+		assertFalse(otherLibraries("plain.glsl", "Other/plain.glsl"));
+	}
+
+	private boolean otherLibraries(String from, String to) {
+		rename(from, to);
+		Boolean[] told = {null};
+		project.otherLibraries(path(from), path(to), other -> told[0] = other);
+		disk.settle();
+		rename(to, from);
+		return told[0];
+	}
+
+	private List<ProjectPath> needs(String path) {
+		OpenProject.Readers[] told = {null};
+		project.readers(path(path), () -> true, read -> told[0] = read);
+		disk.settle();
+		return told[0].needs();
+	}
+
+	private void open(String... more) throws IOException {
+		List<String> files = new java.util.ArrayList<>(List.of("main.frag",
+				MAIN, "near.glsl", "float a;\n", "lib/noise/x.glsl", X,
+				"lib/noise/y.glsl", "float y;\n", "passes/blur.frag",
+				"#include <noise/y.glsl>\n" + END));
+		files.addAll(List.of(more));
+		disk = new ProjectOnDisk(temp.newFolder(),
+				files.toArray(new String[0]));
+		project = disk.project;
+		disk.build(path("main.frag"));
+	}
+
+	// As the drawer does.
+	private void rename(String at, String target) {
+		ProjectPath from = path(at);
+		ProjectPath to = path(target);
+		List<HostDirectives.Reference> named = disk.lines(from);
+		rename = new RenameReferences.Rename("key", project, from, to);
+		RenameReferences.load(project, named, rename, () ->
+				project.rename(from, to, moved ->
+						RenameReferences.change(project, named, from, to,
+								rename, () -> {
+								})));
+		disk.settle();
+	}
+
+	private String text(String path) {
+		return project.document(path(path)) != null
+				? project.document(path(path)).text().toString()
+				: "";
+	}
+
+	private static ProjectPath path(String path) {
+		return ProjectPath.parse(path).value();
+	}
+}
