@@ -10,9 +10,9 @@ import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowLooper;
@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.opengl.RunningPasses;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -31,6 +32,9 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class, qualifiers = "w360dp-h640dp")
 public class PassesSheetAlsoReadsTest {
+	@Rule
+	public final Screens screens = new Screens();
+
 	private static final RunningPasses PASSES = new RunningPasses(List.of(
 			new RunningPasses.Row(ProjectPath.of("main.frag"),
 					RunningPasses.Kind.PASS, true, true, List.of(), List.of(),
@@ -55,7 +59,7 @@ public class PassesSheetAlsoReadsTest {
 
 	// The open sheet of a shader that includes count files.
 	private ViewGroup open(int count) {
-		var controller = Robolectric.buildActivity(AppCompatActivity.class);
+		var controller = screens.build(AppCompatActivity.class);
 		activity = controller.get();
 		activity.setTheme(R.style.Theme_ShaderEditor);
 		controller.create();

@@ -13,9 +13,9 @@ import android.view.WindowInsets;
 import androidx.preference.PreferenceManager;
 
 import org.junit.After;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.android.controller.ActivityController;
@@ -30,6 +30,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.managers.ExtraKeysManager;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
@@ -45,6 +46,9 @@ import de.markusfisch.android.shadereditor.widget.FindBar;
 @Config(sdk = 35, shadows = KeysStepAsideTest.Keyboard.class,
 		instrumentedPackages = "de.markusfisch.android.shadereditor.view")
 public class KeysStepAsideTest {
+	@Rule
+	public final Screens screens = new Screens();
+
 	// Robolectric has none to be open.
 	@Implements(SoftKeyboard.class)
 	public static class Keyboard {
@@ -67,7 +71,6 @@ public class KeysStepAsideTest {
 	@After
 	public void end() {
 		Keyboard.open = false;
-		screen.pause().stop().destroy();
 	}
 
 	@Test
@@ -146,7 +149,7 @@ public class KeysStepAsideTest {
 		PreferenceManager.getDefaultSharedPreferences(app).edit()
 				.putBoolean(Preferences.AUTO_HIDE_EXTRA_KEYS, false).commit();
 		ShaderEditorApp.preferences.update(app);
-		screen = Robolectric.buildActivity(MainActivity.class).setup();
+		screen = screens.build(MainActivity.class).setup();
 		screen.windowFocusChanged(true);
 		code = shownCode();
 		keyboard(0);

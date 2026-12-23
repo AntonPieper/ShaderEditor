@@ -94,6 +94,12 @@ public class MainActivity extends AppCompatActivity {
 	// Or on its way back, as the state saves it.
 	private boolean keyboardOpen;
 
+	// The first error of the last result. While a number is tuned the code
+	// is hidden and every step is built again: the same error is not shown
+	// again then.
+	@Nullable
+	private ProjectDiagnostic lastError;
+
 	@Override
 	protected void onCreate(@Nullable Bundle state) {
 		super.onCreate(state);
@@ -189,6 +195,7 @@ public class MainActivity extends AppCompatActivity {
 		// After every callback of the screen, which Back asks first
 		// otherwise.
 		uiManager.fullScreen().registerBack();
+		uiManager.fullScreen().setOnShowError(this::showFirstError);
 		uiManager.fullScreen().restore();
 
 		editorFragment.setOnEditPausedListener(text ->
@@ -219,6 +226,14 @@ public class MainActivity extends AppCompatActivity {
 						return screen.canTune();
 					}
 				});
+	}
+
+	// From Full screen's bar: to the line of the first error in the code.
+	private void showFirstError() {
+		screen.showCode();
+		if (lastError != null) {
+			editorFragment.onErrorChosen(lastError.file(), lastError.line());
+		}
 	}
 
 	// A touch on the code closes the row of the shader's name; one on the
@@ -256,7 +271,7 @@ public class MainActivity extends AppCompatActivity {
 		return super.onKeyShortcut(keyCode, event);
 	}
 
-	// Escape ends Full screen, or closes what stands over the code: Find,
+	// Escape does in Full screen what Back does, or closes what stands over the code: Find,
 	// the drawer, the passes. Before the views get it: those of Android 16
 	// clear the focus with it and leave all of that open. The tuning bar has
 	// its own.
@@ -264,9 +279,15 @@ public class MainActivity extends AppCompatActivity {
 	public boolean dispatchKeyEvent(KeyEvent event) {
 		boolean escape = event.getKeyCode() == KeyEvent.KEYCODE_ESCAPE &&
 				event.getAction() == KeyEvent.ACTION_DOWN;
-		// The picture alone ends first, also over a tuning that has its own.
+		// A held key is one press: its repeats close nothing more, also
+		// not what was under Full screen.
+		if (escape && event.getRepeatCount() > 0) {
+			return true;
+		}
+		// The picture alone comes first, also over a tuning that has its
+		// own.
 		if (escape && uiManager.fullScreen().isActive()) {
-			uiManager.fullScreen().end();
+			uiManager.fullScreen().back(true);
 			return true;
 		}
 		// Before the code, which types a tab.
@@ -441,10 +462,6 @@ public class MainActivity extends AppCompatActivity {
 			private Snackbar warningBar;
 			// The warning it tells; the bar goes when it is not reported.
 			private ProjectDiagnostic barWarning;
-			// The first error of the last result. While a number is tuned
-			// the code is hidden and every step is built again: the same
-			// error is not shown again then.
-			private ProjectDiagnostic lastError;
 			// The bar telling it: it stays only while the report holds it.
 			private final ErrorBanner errorBanner = new ErrorBanner();
 			// A new icon is a new drawable and a layout: only on a change.
