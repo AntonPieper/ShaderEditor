@@ -52,6 +52,7 @@ public class Preferences {
 	public static final String PENDING_CRASH_SHADER = "pending_crash_shader";
 	public static final String PENDING_CRASH_FILE = "pending_crash_file";
 	public static final String HELD_FILE = "held_file";
+	private static final String CONTROLS_KEPT = "controls_kept";
 
 	private static final String WALLPAPER_RUNTIME = "wallpaper_runtime_";
 
@@ -245,6 +246,18 @@ public class Preferences {
 		preferences.edit()
 				.putString(HELD_FILE, file)
 				.apply();
+	}
+
+	/**
+	 * Return true the first time Done of a shader's controls kept a
+	 * change, so that it says what stays once, and false ever after.
+	 */
+	public boolean firstKeptControls() {
+		if (preferences.getBoolean(CONTROLS_KEPT, false)) {
+			return false;
+		}
+		preferences.edit().putBoolean(CONTROLS_KEPT, true).apply();
+		return true;
 	}
 
 	private @NonNull Typeface loadFont(

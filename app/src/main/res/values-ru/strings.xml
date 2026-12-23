@@ -977,6 +977,16 @@
 	<string name="step_position">%1$d из %2$d</string>
 	<string name="step_state_open">Ряд открыт</string>
 	<string name="step_state_closed">Ряд закрыт</string>
+	<string name="adjust">Настроить</string>
+	<string name="adjust_changed">Настроить · изменено</string>
+	<string name="controls_reset_all">Сбросить всё</string>
+	<string name="controls_undo_reset">Вернуть</string>
+	<string name="controls_reset">Сбросить %1$s</string>
+	<string name="controls_author">авторское значение %1$s</string>
+	<string name="controls_hue">Цвет</string>
+	<string name="controls_strength">Насыщенность</string>
+	<string name="controls_brightness">Яркость</string>
+	<string name="controls_kept">%1$s на этом телефоне так и останется.</string>
 	<string name="about_shader">О шейдере %s</string>
 	<string name="about_licence">лицензия %s</string>
 	<string name="about_licence_other">своя лицензия</string>

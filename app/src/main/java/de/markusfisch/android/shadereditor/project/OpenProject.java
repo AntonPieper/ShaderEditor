@@ -2285,6 +2285,7 @@ public final class OpenProject {
 		return new Knowledge.Scope() {
 			private ProjectPath at = path;
 			private int heard = moves;
+			private Runnable asked;
 
 			// Where the file is now.
 			private ProjectPath path() {
@@ -2340,7 +2341,7 @@ public final class OpenProject {
 			@Override
 			public void read(Runnable heard) {
 				// Only GLSL names what other files declare.
-				reading = () -> {
+				reading = asked = () -> {
 					if (ShaderLanguage.of(path().toString()) ==
 							ShaderLanguage.GLSL) {
 						OpenProject.this.read(path(), builtins, heard);
@@ -2353,6 +2354,16 @@ public final class OpenProject {
 			public boolean off(int glesVersion, Knowledge.Lines heard) {
 				offLines(builtins, path(), glesVersion, heard::heard);
 				return true;
+			}
+
+			// Unless another scope has asked since, as that of the next screen.
+			@Override
+			public void close() {
+				if (reading == asked) {
+					reading = () -> {
+					};
+					++readings;
+				}
 			}
 		};
 	}
