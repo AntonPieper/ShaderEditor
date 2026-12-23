@@ -53,6 +53,8 @@ android {
 	}
 
 	testOptions {
+		// Layouts are inflated and measured, see FileRowLayoutTest.
+		unitTests.isIncludeAndroidResources = true
 		unitTests.all {
 			it.systemProperty("app.locales", appLocales.joinToString(","))
 		}
@@ -87,4 +89,5 @@ dependencies {
 	debugImplementation(libs.leakcanary.android)
 
 	testImplementation(libs.junit)
+	testImplementation(libs.robolectric)
 }

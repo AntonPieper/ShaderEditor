@@ -21,7 +21,7 @@
 		style="@style/BarButton.Back"
 		android:layout_width="wrap_content"
 		android:layout_height="wrap_content"
-		android:layout_marginEnd="4dp"
+		android:layout_marginEnd="8dp"
 		android:visibility="gone"
 		app:icon="@drawable/ic_arrow_back"
 		app:iconSize="18dp" />
@@ -45,7 +45,7 @@
 		android:layout_weight="1"
 		android:scrollbars="none">
 
-		<LinearLayout
+		<de.markusfisch.android.shadereditor.widget.FileNames
 			android:id="@+id/file_row_others"
 			android:layout_width="wrap_content"
 			android:layout_height="wrap_content"

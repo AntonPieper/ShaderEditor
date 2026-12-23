@@ -82,6 +82,10 @@ final class FileRow {
 				: View.GONE);
 	}
 
+	boolean shows() {
+		return row.getVisibility() == View.VISIBLE;
+	}
+
 	// In the order of the row, the shader first.
 	void show(@NonNull List<Entry> entries,
 			@NonNull Callback<ProjectPath> open) {
