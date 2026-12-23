@@ -572,7 +572,9 @@ public final class FileTexts {
 		try {
 			return compare(path, base, mine, unsaved);
 		} catch (OutOfMemoryError e) {
-			return new Checked(Found.TOO_LARGE, null, null, false);
+			// Not that the stored file is too large, which is a conflict: it
+			// was not compared, and is again later.
+			return new Checked(Found.UNAVAILABLE, null, null, false);
 		}
 	}
 
