@@ -2,12 +2,17 @@ package de.markusfisch.android.shadereditor.project;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Random;
 
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.HostDirective.Format;
@@ -96,6 +101,73 @@ public class OldLinesTest {
 	public void aSecondOutputOnALineGetsALineOfItsOwn() {
 		assertUpdated(HEAD + NEW + A + NEW + B + END,
 				HEAD + OLD + A.trim() + " " + B + END);
+	}
+
+	@Test
+	public void aCommentThatEndsBeforeAnOutputEndsBeforeItsLine() {
+		assertUpdated(HEAD + NEW + A + "/* how\nfar */\n" + NEW + B + END,
+				HEAD + OLD + A + "/* how\nfar */ " + B + END);
+	}
+
+	@Test
+	public void aNoteBeforeAWindowsLineEndLeavesNoEmptyLine() {
+		String two = HEAD + A + B + END;
+		String now = HEAD + "// why\n" + NEW + A + NEW + B + END;
+		assertUpdated(now.replace("\n", "\r\n"), two.replace(HEAD, HEAD +
+				OLD.trim() + " // why\n").replace("\n", "\r\n"));
+	}
+
+	// Files as people may have written them: each output has the format,
+	// and the one read of the frame before the start, that the old line
+	// said, and a second time there is nothing to write.
+	@Test
+	public void anyFileDrawsIntoWhatItDid() {
+		for (int seed = 0; seed < 2000; ++seed) {
+			Random random = new Random(seed);
+			int count = 2 + random.nextInt(2);
+			int read = random.nextInt(count);
+			List<String> parts = new ArrayList<>(List.of(
+					"#pragma se target format=rgba16f initial=\"s.png\"" +
+							(random.nextBoolean() ? " scale=0.5" : "") +
+							(random.nextBoolean() ? " // why" : "") + "\n",
+					"#pragma se input \"main.frag\" frame=previous output=o" +
+							read + "\nuniform sampler2D last;\n"));
+			boolean bare = random.nextInt(4) == 0;
+			if (bare) {
+				parts.add("uniform sampler2D backbuffer;\n");
+			}
+			for (int i = 0; i < count; ++i) {
+				String out = "layout(location = " + i + ") out vec4 o" + i +
+						";";
+				parts.add(new String[]{out + "\n",
+						"float f" + i + "; " + out + " // n\n",
+						"/* a\nb */ " + out + "\n",
+						"#ifdef X\n" + out + "\n#else\n" + out + "\n#endif\n",
+						"#ifdef X\n#ifndef Y\n" + out + "\n#endif\n#endif\n",
+						"layout(location = " + (i + 4) + ") out vec4 p" + i +
+								"; " + out + "\n"}[random.nextInt(6)]);
+			}
+			Collections.shuffle(parts, random);
+			String old = (HEAD + String.join("", parts) + END).replace("\n",
+					random.nextBoolean() ? "\r\n" : "\n");
+			String now = update(old).text();
+			assertUpdated(now, old);
+			ProjectFiles files = path -> path.toString().equals("s.png")
+					? new ProjectFiles.Content(Pictures.png(), "s")
+					: files("main.frag", now).read(path);
+			Preparation made = Preparation.prepare(files,
+					ProjectPath.of("main.frag"), ProjectLimits.DEFAULT,
+					BuiltinNames.ALL);
+			assertNotNull(seed + now + made.diagnostics(), made.plan());
+			for (int i = 0; i < count; ++i) {
+				assertEquals(seed + now, Format.RGBA16F,
+						made.plan().format(0, i));
+			}
+			var starts = made.plan().passes().get(0).starts();
+			assertEquals(seed + now, 1, starts.size());
+			assertEquals(seed + now, bare ? 0 : read,
+					starts.get(0).location());
+		}
 	}
 
 	// Its line would be in a file that others include too.
