@@ -159,7 +159,8 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 
 	/**
 	 * The manifest text with the library key, from source, and all else as
-	 * it is. A text that is no JSON object stays.
+	 * it is; an entry of that name, of whatever case, is replaced. A text
+	 * that is no JSON object stays.
 	 */
 	static String add(String text, String key, String source) {
 		Value root;
@@ -175,6 +176,15 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 			member = "\"" + LIBRARIES_KEY + "\": {" + member + "}";
 		} else if (into.type != Type.OBJECT) {
 			return text;
+		}
+		if (libraries != null) {
+			for (Map.Entry<String, Member> one : into.members.entrySet()) {
+				if (nfc(one.getKey()).equalsIgnoreCase(nfc(key))) {
+					return text.substring(0, one.getValue().keyStart) +
+							member +
+							text.substring(one.getValue().value.end);
+				}
+			}
 		}
 		if (into.members.isEmpty()) {
 			return text.substring(0, into.start + 1) + member +
@@ -467,7 +477,9 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 					} while (consume(','));
 					expect(']', "Expected ',' or ']'");
 				}
-				value = new Value(Type.OBJECT, "[", line, start, pos, Map.of());
+				// Nothing this app reads is a list.
+				value = new Value(Type.LITERAL, "a list", line, start, pos,
+						null);
 			}
 			--depth;
 			return value;
