@@ -73,6 +73,24 @@ final class LabRunner implements AutoCloseable {
 		return c;
 	}
 
+	/**
+	 * Whether the reference picture still draws what it should. After a
+	 * GPU reset the context takes every call and draws nothing, so all
+	 * that follows would be timed at zero.
+	 */
+	boolean lost() {
+		try {
+			ref.draw();
+			ref.finish();
+			StringBuilder crcs = new StringBuilder();
+			long[] diff = {0};
+			ref.compare(context.getAssets(), ref.read(), crcs, diff);
+			return diff[0] != 0;
+		} catch (IOException | JSONException | RuntimeException e) {
+			return true;
+		}
+	}
+
 	double seconds() {
 		return (SystemClock.elapsedRealtime() - started) * 1e-3;
 	}
@@ -239,6 +257,9 @@ final class LabRunner implements AutoCloseable {
 			}
 			report.line(line);
 			beat.run();
+			if (lost()) {
+				break;
+			}
 		}
 		for (LabCase c : cases) {
 			c.close();

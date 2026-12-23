@@ -187,6 +187,14 @@ public class LabService extends Service {
 					report.line("error", "step", i, "name", step.name(),
 							"error", e.toString());
 				}
+				if (!engine && runner != null && runner.lost()) {
+					// This step's numbers are worth nothing; a new
+					// process has a new context.
+					report.line("lost", "step", i, "name", step.name());
+					send(RESTART, i);
+					Process.killProcess(Process.myPid());
+					return true;
+				}
 			}
 			report.line("done", "steps", steps.size());
 		} catch (IOException | JSONException e) {
