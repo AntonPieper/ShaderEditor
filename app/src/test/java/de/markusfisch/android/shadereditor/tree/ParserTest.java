@@ -1,5 +1,8 @@
 package de.markusfisch.android.shadereditor.tree;
 
+import de.markusfisch.android.shadereditor.syntax.BundledShaders;
+import de.markusfisch.android.shadereditor.project.ExamplesTest;
+import java.io.IOException;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -19,11 +22,13 @@ public class ParserTest {
 			"out vec4 color;\n";
 
 	@Test
-	public void theAppsOwnShadersHaveNoErrorOrMissingNode() {
-		for (String text : TreeTexts.own()) {
-			Whole whole = new Whole(text);
+	public void theAppsOwnShadersHaveNoErrorOrMissingNode()
+			throws IOException {
+		Map<String, Integer> versions = ExamplesTest.includedVersions();
+		BundledShaders.read().forEach((name, text) -> {
+			Whole whole = new Whole(text, versions.getOrDefault(name, 100));
 			assertEquals(text, 0, whole.piece.errors + whole.piece.missing);
-		}
+		});
 		// And in the programs the engine compiles of them, where the
 		// includes are in, every name is declared.
 		for (String text : programs()) {

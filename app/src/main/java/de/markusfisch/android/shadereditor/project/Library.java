@@ -130,7 +130,7 @@ public final class Library {
 	// As it is saved, for what shows it outside the editor. Off the main
 	// thread.
 	public Preparation prepareSaved(ProjectPath path, Builtins builtins) {
-		return Preparation.prepare(new DirectoryProjectFiles(folder()),
+		return Preparation.prepare(DirectoryProjectFiles.own(folder()),
 				path, ProjectLimits.DEFAULT, builtins);
 	}
 
@@ -231,7 +231,7 @@ public final class Library {
 	DirectoryProjectFiles files() {
 		File folder = folder();
 		folder.mkdirs();
-		return new DirectoryProjectFiles(folder);
+		return DirectoryProjectFiles.own(folder);
 	}
 
 	// hidden: files and folders with a dot name left out.
@@ -544,10 +544,13 @@ public final class Library {
 	 * the first folder of its path along. The other files keep their
 	 * paths, so that a shared lib/ or textures/ is reached as before; one
 	 * the library has already is used as it is and left out, never written
-	 * over. Null when the root cannot be listed.
+	 * over. Where the folder that paths are of is itself a project with
+	 * libraries, all of them go into one folder named root: the top of
+	 * the library is no project; null when it is none. Null when the root
+	 * cannot be listed.
 	 */
 	Map<ProjectPath, ProjectPath> places(ProjectPath entry,
-			Collection<ProjectPath> paths) {
+			Collection<ProjectPath> paths, String root) {
 		ProjectStore files = files();
 		ProjectStore.Listing listing = files.list(null);
 		if (!(listing instanceof ProjectStore.Entries entries)) {
@@ -558,6 +561,20 @@ public final class Library {
 			names.add(listed.name());
 		}
 		Naming naming = new Naming(names);
+		boolean lib = false;
+		for (ProjectPath copied : paths) {
+			lib |= copied.toString().startsWith("lib/");
+		}
+		if (root != null && (paths.contains(ProjectManifest.FILE) ||
+				lib && paths.contains(ProjectManifest.MAIN))) {
+			String in = naming.unused(Naming.stem(root, "Untitled"), "");
+			Map<ProjectPath, ProjectPath> places = new LinkedHashMap<>();
+			for (ProjectPath copied : paths) {
+				places.put(copied, ProjectPath.parse(in + "/" + copied)
+						.value());
+			}
+			return places;
+		}
 		String path = entry.toString();
 		int slash = path.indexOf('/');
 		boolean main = slash > 0 && entry.getFileName().equals(
@@ -629,7 +646,7 @@ public final class Library {
 		for (Map.Entry<ProjectPath, byte[]> file : files.entrySet()) {
 			if (out.write(file.getKey(), file.getValue(), null)
 					instanceof ProjectStore.Refused refused) {
-				empty(out);
+				clear(aside);
 				return new Created(null, file.getKey() +
 						" cannot be written: " + refused.reason());
 			}
@@ -643,14 +660,14 @@ public final class Library {
 	 * was left by a copy a process ended, and goes first. Null when the
 	 * library cannot be listed.
 	 */
-	ProjectStore aside(File aside) {
+	Copy aside(File aside) {
 		if (enter() != null) {
 			return null;
 		}
 		aside.mkdirs();
 		DirectoryProjectFiles out = new DirectoryProjectFiles(aside);
 		empty(out);
-		return out;
+		return new Copy(out, null);
 	}
 
 	/**
@@ -723,6 +740,7 @@ public final class Library {
 
 	static final class Copy implements ProjectStore {
 		private final ProjectStore files;
+		// Null: each file at its own path.
 		private final Map<ProjectPath, ProjectPath> places;
 		private final List<ProjectPath> copied =
 				Collections.synchronizedList(new ArrayList<>());
@@ -740,8 +758,9 @@ public final class Library {
 			this.files = files;
 			this.places = places;
 			Journal.Move found = null;
-			for (Map.Entry<ProjectPath, ProjectPath> place :
-					places.entrySet()) {
+			for (Map.Entry<ProjectPath, ProjectPath> place : places != null
+					? places.entrySet()
+					: Map.<ProjectPath, ProjectPath>of().entrySet()) {
 				if (!place.getKey().equals(place.getValue())) {
 					found = moved(place.getKey(), place.getValue());
 					break;
@@ -771,6 +790,9 @@ public final class Library {
 		// The lines of a copied text that name another file, so that they
 		// still do from its place, as a move of the file writes them.
 		private byte[] retargeted(ProjectPath path, byte[] bytes) {
+			if (Sharing.isManifest(path.toString())) {
+				return Sharing.sent(bytes);
+			}
 			if (move == null ||
 					FileKind.hint(path.getFileName(), null) == FileKind.PICTURE) {
 				return bytes;
@@ -806,7 +828,7 @@ public final class Library {
 		@Override
 		public Change write(ProjectPath path, byte[] bytes,
 				String expectedRevision) {
-			ProjectPath place = places.get(path);
+			ProjectPath place = places != null ? places.get(path) : path;
 			if (place != null) {
 				String at = place.toString();
 				for (int slash = at.indexOf('/'); slash > 0;

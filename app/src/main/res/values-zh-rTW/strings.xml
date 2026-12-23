@@ -310,8 +310,17 @@
 	<string name="nav_read_only">Read-only</string>
 	<string name="nav_examples_failed">Explore cannot be opened: its session cannot be kept</string>
 	<string name="nav_explore">探索</string>
+	<string name="nav_examples">範例</string>
+	<string name="nav_community">社群</string>
+	<string name="nav_examples_line">官方 · 已在手機上</string>
+	<string name="nav_community_line">大家分享的作品 · 線上</string>
+	<string name="nav_community_line_offline">大家分享的作品</string>
+	<string name="nav_kept">已在手機上</string>
+	<string name="nav_no_connection">沒有網路連線。</string>
+	<plurals name="nav_need_one">
+		<item quantity="other">還有 %d 個需要連線。</item>
+	</plurals>
 	<string name="nav_search_hint">搜尋</string>
-	<string name="nav_example">範例</string>
 	<string name="nav_explore_all">全部</string>
 	<string name="nav_explore_wallpaper">其中任何一個都可以作為你的動態桌布。</string>
 	<string name="nav_order_changed">Last changed</string>
@@ -322,9 +331,10 @@
 	<string name="nav_new_since">上次之後新增</string>
 	<string name="nav_new_count">%d 個新作品</string>
 	<string name="nav_others_loading">正在載入其他人的作品…</string>
-	<string name="nav_others_offline">沒有網路連線。這些已在手機上。</string>
+	<string name="nav_others_offline">沒有網路連線。</string>
+	<string name="nav_others_hidden">已隱藏的著色器可在「設定」的「在『探索』中隱藏的內容」中恢復。</string>
 	<string name="nav_others_grey">沒有網路連線。灰色的需要連線。</string>
-	<string name="nav_others_failed">目前無法連上網站。這些已在手機上。</string>
+	<string name="nav_others_failed">目前無法連上網站。</string>
 	<string name="nav_others_newer_app">What other people made needs a newer ShaderEditor</string>
 	<string name="nav_other_loading">正在載入 %s…</string>
 	<string name="nav_other_offline">%s is not on this phone yet and needs a connection</string>
@@ -466,6 +476,8 @@
 	<string name="nav_cannot_rename">%1$s cannot be renamed: %2$s</string>
 	<string name="nav_cannot_move">%1$s cannot be moved: %2$s</string>
 	<string name="nav_moved">%1$s moved to %2$s</string>
+	<string name="nav_moved_libraries">%1$s 已移至 %2$s。其中的 &lt;…> 行現在指向那個專案的函式庫</string>
+	<string name="nav_manifest_names">shader-project.json 現在指定執行 %1$s。</string>
 	<string name="nav_moved_back">%1$s moved back</string>
 	<string name="nav_move_not_undone">The move of %1$s is not undone: %2$s was changed since</string>
 	<string name="nav_cannot_delete">%1$s cannot be deleted: %2$s</string>
@@ -614,7 +626,6 @@
 	<string name="a11y_reference_show">Show %1$s</string>
 	<string name="a11y_reference_open">Open %1$s</string>
 	<string name="a11y_back_to">Back to %1$s</string>
-	<string name="a11y_back_to_file">Back to %1$s, line %2$d</string>
 	<string name="fix_use">Use %1$s</string>
 	<string name="fix_create">Create</string>
 	<string name="fix_insert_semicolon">Insert \';\'</string>

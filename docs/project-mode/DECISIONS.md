@@ -220,3 +220,9 @@ The owner's, kept here as they have no other place.
 ## A folder with a manifest is a project (2026-12-23)
 
 The owner's. A folder with a `shader-project.json` is a project, and the main entry written there is that folder's main entry, wherever the folder lies (SPEC 1). Asked whether such a file in a subfolder should name what starts there, the owner said the rule is not about the Run button: it is about what the folder is, and how UI and UX use it stays open. The same day: for the user a project is the frame around the open file, the nearest folder upwards with a `shader-project.json` or a `main.frag`. It replaces "a `shader-project.json` deeper in the tree is an ordinary file".
+
+## Explore is two places (2026-12-23)
+
+The owner's: "A, zwei Orte". Explore holds Examples and Community, built alike, and the path says whose a shader is, on every level. Examples and other people's shaders were one folder from 2026-12-20 until then. Drawings: `reports/explore-design` in the work folder. NAVIGATION 6.2.2 says how it behaves.
+
+Without a connection a shader that cannot be had is not listed, where it was grey before; only one that was listed when the connection was lost turns grey. A community shader on the phone says so with a mark. Whether there is a connection is Android's to say when somebody looks (`ACCESS_NETWORK_STATE`, debug only, granted without a question); guessing it from the app's own requests was tried and hid or showed shaders at the wrong time.
