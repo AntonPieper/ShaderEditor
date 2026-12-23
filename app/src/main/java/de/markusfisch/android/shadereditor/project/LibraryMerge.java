@@ -227,7 +227,7 @@ final class LibraryMerge {
 				}
 			}
 		}, null), staged.path());
-		if (staged.modified() > 0) {
+		if (staged.modified() >= 0) {
 			stamp.modified(path, staged.modified());
 		}
 	}

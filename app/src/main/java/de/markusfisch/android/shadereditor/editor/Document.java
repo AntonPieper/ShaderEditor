@@ -103,6 +103,7 @@ public final class Document {
 	private final ArrayDeque<Step> undo = new ArrayDeque<>();
 	private final ArrayDeque<Step> redo = new ArrayDeque<>();
 	private final Clock clock;
+	private final boolean readOnly;
 	private Listener[] listeners = new Listener[0];
 	private Text text;
 	private int revision;
@@ -139,9 +140,25 @@ public final class Document {
 	}
 
 	private Document(Text text, long bytes, Clock clock) {
+		this(text, bytes, clock, false);
+	}
+
+	private Document(Text text, long bytes, Clock clock, boolean readOnly) {
 		this.text = text;
 		this.bytes = bytes;
 		this.clock = clock;
+		this.readOnly = readOnly;
+	}
+
+	// To look at text, which another document may be editing: it has a
+	// selection of its own and refuses every edit, without telling the
+	// listeners. It costs the same for a text of any size.
+	public static Document readOnly(Text text) {
+		return new Document(text, 0, () -> 0, true);
+	}
+
+	public boolean isReadOnly() {
+		return readOnly;
 	}
 
 	// Lines joined by '\n'; a lone surrogate counts as two.
@@ -192,13 +209,13 @@ public final class Document {
 				selection);
 	}
 
-	// A document with a history of its own, in a batch, or whose text cannot
-	// hold the history's selection keeps its own and returns false. Whether it
-	// is modified stays as it is; listeners are not told.
+	// A document that is read-only, in a batch, has a history of its own, or
+	// whose text cannot hold the history's selection keeps its own and returns
+	// false. Whether it is modified stays as it is; listeners are not told.
 	public boolean restore(History history) {
 		Selection selected = history.selection();
 		int length = text.length();
-		if (batches > 0 || !undo.isEmpty() || !redo.isEmpty() ||
+		if (readOnly || batches > 0 || !undo.isEmpty() || !redo.isEmpty() ||
 				selected.anchor() < 0 || selected.anchor() > length ||
 				selected.head() < 0 || selected.head() > length) {
 			return false;
@@ -288,7 +305,7 @@ public final class Document {
 
 	// Replacing a range by the text it holds only moves the selection. Returns
 	// false, and tells the listeners why, when the text would grow past
-	// MAX_BYTES.
+	// MAX_BYTES; false too when the document is read-only.
 	public boolean replace(int from, int to, Text text) {
 		return replace(from, to, text, bytes(text));
 	}
@@ -463,6 +480,9 @@ public final class Document {
 
 	private boolean edit(int from, int to, Text text, long textBytes,
 			boolean typed) {
+		if (readOnly) {
+			return false;
+		}
 		Change change = new Change(from, this.text.slice(from, to), text);
 		if (same(change.removed(), text)) {
 			select(change.map(selection.anchor()),

@@ -14,17 +14,17 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.platform.app.InstrumentationRegistry;
 
-import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
-import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 
 import java.util.ArrayList;
 import java.util.List;
+
+import de.markusfisch.android.shadereditor.Screens;
 
 // Keys in use, rows of 100 px in a list of 450.
 @RunWith(RobolectricTestRunner.class)
@@ -68,7 +68,10 @@ public class KeptFocusLayoutTest {
 		}
 	}
 
-	private ActivityController<Activity> screen;
+	@Rule
+	public final Screens screens = new Screens();
+
+	private Activity screen;
 	private RecyclerView list;
 	private KeptFocusLayout layout;
 	private View path;
@@ -77,29 +80,24 @@ public class KeptFocusLayoutTest {
 	@Before
 	public void start() {
 		InstrumentationRegistry.getInstrumentation().setInTouchMode(false);
-		screen = Robolectric.buildActivity(Activity.class).setup();
+		screen = screens.build(Activity.class).setup().get();
 		make();
-	}
-
-	@After
-	public void end() {
-		screen.pause().stop().destroy();
 	}
 
 	// As a screen made again has it: another view, the same rows.
 	private void make() {
-		list = new RecyclerView(screen.get());
+		list = new RecyclerView(screen);
 		list.setItemAnimator(null);
 		layout = new KeptFocusLayout(list);
 		list.setLayoutManager(layout);
 		rows = new Rows();
 		list.setAdapter(rows);
-		FrameLayout root = new FrameLayout(screen.get());
-		path = new View(screen.get());
+		FrameLayout root = new FrameLayout(screen);
+		path = new View(screen);
 		path.setFocusable(true);
 		root.addView(path, 10, 10);
 		root.addView(list);
-		screen.get().setContentView(root);
+		screen.setContentView(root);
 		lay(450);
 	}
 
