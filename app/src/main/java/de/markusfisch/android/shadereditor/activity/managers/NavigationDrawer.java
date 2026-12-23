@@ -64,6 +64,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.git.GitFeature;
 import de.markusfisch.android.shadereditor.graphics.OldPlaceholder;
 import de.markusfisch.android.shadereditor.adapter.NavigationAdapter;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
@@ -182,6 +183,8 @@ public class NavigationDrawer implements ShaderList {
 	private final View searchButton;
 	private final View searchField;
 	private final FolderBrowser browser;
+	@Nullable
+	private final GitDrawer git;
 	private final StorageRoot storageRoot;
 	private final Projects projects;
 	private final ProjectHolds holds;
@@ -439,6 +442,8 @@ public class NavigationDrawer implements ShaderList {
 		});
 		browser.setOthers(others);
 		storageRoot.setOthers(others);
+		git = GitFeature.of(activity, projects, gitHost());
+		browser.setGit(git);
 		newButton.setOnClickListener(v -> {
 			if (browser.listing().bar() == Listing.Bar.OPEN_FOLDER) {
 				pick(true);
@@ -903,6 +908,9 @@ public class NavigationDrawer implements ShaderList {
 	public void destroy() {
 		// What this screen asked for shows nowhere from now on.
 		destroyed = true;
+		if (git != null) {
+			git.destroy();
+		}
 		if (chooser != null) {
 			chooser.dismiss();
 		}
@@ -921,6 +929,32 @@ public class NavigationDrawer implements ShaderList {
 		executor.shutdownNow();
 		listings.shutdownNow();
 		handler.removeCallbacksAndMessages(null);
+	}
+
+	@NonNull
+	private GitDrawer.Host gitHost() {
+		return new GitDrawer.Host() {
+			@Override
+			public void goTo(@NonNull Level level) {
+				browser.go(level);
+				drawerLayout.openDrawer(drawer);
+			}
+
+			@Override
+			public void relist() {
+				if (browser.listing() != null) {
+					browser.refresh();
+				}
+			}
+
+			@Override
+			public void readAgain() {
+				String key = projects.libraryKey();
+				if (key != null) {
+					reread(key);
+				}
+			}
+		};
 	}
 
 	@NonNull
@@ -1884,9 +1918,12 @@ public class NavigationDrawer implements ShaderList {
 	}
 
 	private void showLookMenu() {
-		showChoice(menu, R.string.nav_pictures, R.string.nav_list,
-				ShaderEditorApp.preferences.drawerPictures(),
-				ShaderEditorApp.preferences::setDrawerPictures);
+		showChoice(menu, new int[]{R.string.nav_pictures, R.string.nav_list},
+				ShaderEditorApp.preferences.drawerPictures() ? 0 : 1,
+				index -> ShaderEditorApp.preferences.setDrawerPictures(
+						index == 0),
+				git == null ? null : choices -> git.addPull(choices, null,
+						browser.level()));
 	}
 
 	private void showOrderMenu(@NonNull View anchor) {
@@ -1920,9 +1957,20 @@ public class NavigationDrawer implements ShaderList {
 	// One of titles, by its index.
 	private void showChoice(@NonNull View anchor, @NonNull int[] titles,
 			int current, @NonNull Consumer<Integer> chosen) {
+		showChoice(anchor, titles, current, chosen, null);
+	}
+
+	// above: adds what stands over the choice, set apart from it.
+	private void showChoice(@NonNull View anchor, @NonNull int[] titles,
+			int current, @NonNull Consumer<Integer> chosen,
+			@Nullable Consumer<Menu> above) {
 		PopupMenu popup = new PopupMenu(drawer.getContext(), anchor,
 				Gravity.END);
 		Menu choice = popup.getMenu();
+		if (above != null) {
+			above.accept(choice);
+			MenuCompat.setGroupDividerEnabled(choice, true);
+		}
 		for (int i = 0; i < titles.length; ++i) {
 			choice.add(Menu.NONE, i, Menu.NONE, titles[i])
 					.setChecked(i == current);
@@ -1946,6 +1994,9 @@ public class NavigationDrawer implements ShaderList {
 				R.string.nav_open_file_more);
 		openMenu.add(Menu.NONE, R.string.nav_import_zip, Menu.NONE,
 				R.string.nav_import_zip);
+		if (git != null) {
+			git.addClone(openMenu);
+		}
 		popup.setOnMenuItemClickListener(item -> {
 			int id = item.getItemId();
 			if (id == R.string.nav_import_zip) {
@@ -1990,9 +2041,15 @@ public class NavigationDrawer implements ShaderList {
 				case INSERT -> rowMenu.add(Menu.NONE, action.ordinal(),
 						Menu.NONE, R.string.nav_insert_texture)
 						.setIcon(R.drawable.ic_texture_add);
-				case NEW_HERE -> rowMenu.add(Menu.NONE, action.ordinal(),
-						Menu.NONE, R.string.nav_new_file_here)
-						.setIcon(R.drawable.ic_add);
+				case NEW_HERE -> {
+					rowMenu.add(Menu.NONE, action.ordinal(), Menu.NONE,
+							R.string.nav_new_file_here)
+							.setIcon(R.drawable.ic_add);
+					if (git != null && browser.folder() != null &&
+							projects.isLibrary(browser.folder().key())) {
+						git.addPull(rowMenu, row.key(), browser.level());
+					}
+				}
 				case RENAME -> rowMenu.add(Menu.NONE, action.ordinal(),
 						Menu.NONE, R.string.nav_rename).setIcon(R.drawable.ic_edit);
 				case MOVE -> rowMenu.add(Menu.NONE, action.ordinal(),

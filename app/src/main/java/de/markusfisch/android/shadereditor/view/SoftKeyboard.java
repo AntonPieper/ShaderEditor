@@ -3,7 +3,11 @@ package de.markusfisch.android.shadereditor.view;
 import android.content.Context;
 import android.view.View;
 import android.view.ViewTreeObserver;
+import android.view.Window;
+import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
+
+import de.markusfisch.android.shadereditor.R;
 
 public class SoftKeyboard {
 	public static void hide(Context context, View view) {
@@ -66,6 +70,40 @@ public class SoftKeyboard {
 				hide(view.getContext(), view);
 			}
 		}));
+	}
+
+	/**
+	 * Let a window made again get the focus without a keyboard, where it
+	 * had none before: by itself Android may show one for the focused
+	 * text field. Only that first focus; later ones are Android's again.
+	 */
+	public static void keepClosed(Window window) {
+		int usual = window.getAttributes().softInputMode;
+		window.setSoftInputMode(usual |
+				WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+		View view = window.getDecorView();
+		// Posted: the input method manager is told of the focus after the
+		// views are.
+		whenWindowFocused(view, () -> view.post(() -> {
+			// setSoftInputMode() ignores a mode of zero.
+			WindowManager.LayoutParams attributes = window.getAttributes();
+			attributes.softInputMode = usual;
+			window.setAttributes(attributes);
+		}));
+	}
+
+	/**
+	 * Say that a keyboard that was open is on its way back, as after a
+	 * turn, or that it is no more: it is up, or the user went on.
+	 */
+	public static void setReturning(Window window, boolean returning) {
+		window.getDecorView().setTag(R.id.keyboard_returning, returning);
+	}
+
+	/** Return whether the keyboard is open, or was and is on its way back. */
+	public static boolean isOpenOrReturning(View view) {
+		return isOpen(view) || Boolean.TRUE.equals(
+				view.getRootView().getTag(R.id.keyboard_returning));
 	}
 
 	/** Return whether an on-screen keyboard is open over view's window. */

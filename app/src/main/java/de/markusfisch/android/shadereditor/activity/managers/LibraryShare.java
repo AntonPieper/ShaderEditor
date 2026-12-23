@@ -62,6 +62,7 @@ final class LibraryShare {
 		float quality = file.getQuality();
 		ProjectPath running = project.running();
 		project.share(UniformTable.builtins(), file.getPath(),
+				projects.numbers(project, UniformTable.builtins()),
 				(shared, problem) -> shared(shared, problem, library ||
 						file.isSingle() ? null : project.name(), library,
 						// What another folder runs at is known of what runs.

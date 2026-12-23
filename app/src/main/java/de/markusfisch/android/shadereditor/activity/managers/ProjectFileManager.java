@@ -41,6 +41,7 @@ import de.markusfisch.android.shadereditor.opengl.Tuning;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.BuiltLines;
 import de.markusfisch.android.shadereditor.project.BuiltTrees;
+import de.markusfisch.android.shadereditor.project.ChosenValues;
 import de.markusfisch.android.shadereditor.project.Control;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.Library;
@@ -533,16 +534,17 @@ public final class ProjectFileManager {
 
 	// From the text the documents have now.
 	public void run() {
-		run(false);
+		run(false, false);
 	}
 
 	// Between states the last tuning session made, the build goes on from
 	// the picture, as the session's builds did.
 	public void runEdit() {
-		run(true);
+		run(true, false);
 	}
 
-	private void run(boolean edit) {
+	// returns: the app is in front again.
+	private void run(boolean edit, boolean returns) {
 		ProjectFile shown = file;
 		if (shown == null) {
 			return;
@@ -577,7 +579,7 @@ public final class ProjectFileManager {
 				// Another file of the project may show meanwhile.
 				if (build == prepared && file != null &&
 						file.getProject() == project) {
-					run(prepared, made, goesOn);
+					run(prepared, made, goesOn, returns);
 				}
 			});
 		});
@@ -608,21 +610,14 @@ public final class ProjectFileManager {
 			return;
 		}
 		holds.projects().chosen(project, entry,
-				preparation.plan().controls(), values -> {
-			float speed = 1f;
-			for (Map.Entry<Control.Key, double[]> value : values.entrySet()) {
-				if (value.getKey().constant().equals(Control.TIME)) {
-					speed = (float) value.getValue()[0];
-				}
-			}
-			return new Chosen(entry, preparation, ControlValues.prepare(
-					preparation, entry, values, UniformTable.builtins()),
-					speed, values);
-		}, done);
+				preparation.plan().controls(), values -> new Chosen(entry,
+				preparation, ControlValues.prepare(preparation, entry, values,
+				UniformTable.builtins()), ChosenValues.speed(values), values),
+				done);
 	}
 
 	private void run(@NonNull OpenProject.Build prepared,
-			@NonNull Chosen made, boolean goesOn) {
+			@NonNull Chosen made, boolean goesOn, boolean returns) {
 		ProjectFile now = file;
 		OpenProject project = now.getProject();
 		// Delivered only for the texts as they are now.
@@ -638,13 +633,27 @@ public final class ProjectFileManager {
 		editor.setBuilt(lines != null ? lines.off(at, gles) : null,
 				prepared.texts().get(at), gles, located);
 		run(runner, engine, made, prepared.nothingRuns(), now.getQuality(),
-				goesOn ? picture : null, () -> {
-			// The library answers later, and another build may be made then.
-			if (build == prepared && file != null &&
-					file.getProject() == project) {
-				runs(made);
+				// What did not change goes on where it was; not a file that never
+				// drew, as one held after a crash.
+				goesOn || returns && picture != null && unchanged(ran, made) &&
+						engine.drawn(picture) != null ? picture : null, () -> {
+			// The library answers later, and another build may be made then:
+			// that one is compared with this, which the engine has.
+			if (file != null && file.getProject() == project) {
+				ran = made;
+				if (build == prepared) {
+					runs(made);
+				}
 			}
 		});
+	}
+
+	// Whether now is of the files before was: what a control was set to
+	// does not count, as the picture goes on over that.
+	static boolean unchanged(@Nullable Chosen before, @NonNull Chosen now) {
+		return before != null && before.author() != null &&
+				now.author() != null && Preparation.sameFiles(
+						before.author().files(), now.author().files());
 	}
 
 	// The panel hears of a build only when the engine has its plan and
@@ -815,7 +824,7 @@ public final class ProjectFileManager {
 			if (unprotected != null) {
 				listener.onFailed(unprotected);
 			}
-			run();
+			run(false, true);
 			listener.onChanged();
 		});
 	}

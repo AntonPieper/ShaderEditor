@@ -49,6 +49,9 @@ public class ShaderViewManager implements PassesSheet.Engine,
 
 		void onInfoLog(@NonNull List<ProjectDiagnostic> infoLog);
 
+		// How what runs wants the screen held, null for any way.
+		void onOrientation(@Nullable HostDirective.Orientation orientation);
+
 		// Nothing runs, so nothing reports: what was reported is gone,
 		// and what comes next is not known.
 		void onNothingReported();
@@ -513,6 +516,12 @@ public class ShaderViewManager implements PassesSheet.Engine,
 			@Override
 			public void onDiagnostics(@NonNull List<ProjectDiagnostic> infoLog) {
 				listener.onInfoLog(infoLog);
+			}
+
+			@Override
+			public void onOrientation(
+					@Nullable HostDirective.Orientation orientation) {
+				listener.onOrientation(orientation);
 			}
 
 			@Override

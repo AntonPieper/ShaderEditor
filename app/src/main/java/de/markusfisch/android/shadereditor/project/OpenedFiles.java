@@ -6,6 +6,7 @@ import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -25,7 +26,9 @@ final class OpenedFiles {
 	// Files whose scroll is kept.
 	private static final int MOST_KEPT = 200;
 	// Of what encode writes.
-	private static final int MAGIC = 0x53454f31;
+	private static final int MAGIC = 0x53454f32;
+	// Of what it wrote before a place said whether the caret was in sight.
+	private static final int MAGIC_BEFORE = 0x53454f31;
 
 	// What a deleted file had: at its index in the rows of others, own the
 	// row it had as a shader.
@@ -33,7 +36,8 @@ final class OpenedFiles {
 			List<ProjectPath> own) {
 	}
 
-	// x and y in pixels or null, the file looked at last at the end.
+	// What CodeView.scroll() returned or null, the file looked at last at
+	// the end.
 	private final Map<ProjectPath, int[]> files = new LinkedHashMap<>();
 	private final Map<ProjectPath, List<ProjectPath>> rows = new HashMap<>();
 	private ProjectPath last;
@@ -46,7 +50,7 @@ final class OpenedFiles {
 
 	void keep(ProjectPath file, int[] scroll) {
 		int[] was = files.put(file, scroll.clone());
-		if (was == null || was[0] != scroll[0] || was[1] != scroll[1]) {
+		if (!Arrays.equals(was, scroll)) {
 			++version;
 		}
 		trim();
@@ -207,6 +211,7 @@ final class OpenedFiles {
 				out.writeUTF(file.getKey().toString());
 				out.writeInt(scroll != null ? scroll[0] : 0);
 				out.writeInt(scroll != null ? scroll[1] : -1);
+				out.writeInt(scroll != null ? scroll[2] : 0);
 			}
 			for (Map.Entry<ProjectPath, List<ProjectPath>> row :
 					rows.entrySet()) {
@@ -228,12 +233,14 @@ final class OpenedFiles {
 		try (DataInputStream in = new DataInputStream(
 				new ByteArrayInputStream(bytes != null ? bytes
 						: new byte[0]))) {
-			if (in.readInt() != MAGIC) {
+			int magic = in.readInt();
+			if (magic != MAGIC && magic != MAGIC_BEFORE) {
 				return opened;
 			}
 			for (int i = in.readInt(); i > 0; --i) {
 				ProjectPath path = ProjectPath.of(in.readUTF());
-				int[] scroll = {in.readInt(), in.readInt()};
+				int[] scroll = {in.readInt(), in.readInt(),
+						magic == MAGIC ? in.readInt() : 0};
 				opened.files.put(path, scroll[1] < 0 ? null : scroll);
 			}
 			while (in.available() > 0) {
