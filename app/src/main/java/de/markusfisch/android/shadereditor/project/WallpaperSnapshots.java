@@ -224,12 +224,21 @@ public final class WallpaperSnapshots {
 		Map<ProjectPath, ProjectFiles.Content> read = preparation.files();
 		for (SourceAssembly.Dependency used : preparation.uses()) {
 			ProjectFiles.Content content = read.get(used.path());
-			if (content != null && files.write(used.path(), content.bytes(),
-					null) instanceof ProjectStore.Refused refused &&
+			byte[] bytes = content != null ? content.bytes() : null;
+			ProjectPath path = used.path();
+			if (used.revision() != null && marker(path,
+					content == null)) {
+				path = ProjectPath.of(path.toString().substring(0,
+						path.toString().length() -
+								path.getFileName().length()) +
+						ProjectManifest.FILE);
+				bytes = manifestFor(path.getFolder(), entry);
+			}
+			if (bytes != null && files.write(path, bytes, null)
+					instanceof ProjectStore.Refused refused &&
 					refused.refusal() != ProjectStore.Refusal.CONFLICT) {
 				delete(folder);
-				return used.path() + " cannot be copied: " +
-						refused.reason();
+				return path + " cannot be copied: " + refused.reason();
 			}
 		}
 		// Published in one rename; whoever reads sees the old one or the new one
@@ -263,6 +272,26 @@ public final class WallpaperSnapshots {
 			}
 		}
 		return null;
+	}
+
+	// Whether path only marks a project folder: a manifest, or a
+	// main.frag that was not read.
+	private static boolean marker(ProjectPath path, boolean unread) {
+		return ProjectManifest.FILE.getFileName().equals(path.getFileName())
+				|| unread && ProjectManifest.MAIN.getFileName().equals(
+				path.getFileName());
+	}
+
+	// What marks folder in a copy that has not all of its files: the
+	// entry it names must be there, as the root's is checked.
+	private static byte[] manifestFor(String folder, ProjectPath entry) {
+		String in = folder.isEmpty() ? "" : folder + "/";
+		String path = entry.toString();
+		// A path holds no quote or backslash.
+		String text = path.startsWith(in)
+				? "{\"entry\": \"" + path.substring(in.length()) + "\"}\n"
+				: "{}\n";
+		return text.getBytes(StandardCharsets.UTF_8);
 	}
 
 	/**

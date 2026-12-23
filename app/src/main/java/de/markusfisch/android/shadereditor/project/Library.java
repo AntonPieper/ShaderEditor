@@ -128,7 +128,7 @@ public final class Library {
 	// As it is saved, for what shows it outside the editor. Off the main
 	// thread.
 	public Preparation prepareSaved(ProjectPath path, Builtins builtins) {
-		return Preparation.prepare(new DirectoryProjectFiles(folder()),
+		return Preparation.prepare(DirectoryProjectFiles.own(folder()),
 				path, ProjectLimits.DEFAULT, builtins);
 	}
 
@@ -228,7 +228,7 @@ public final class Library {
 	DirectoryProjectFiles files() {
 		File folder = folder();
 		folder.mkdirs();
-		return new DirectoryProjectFiles(folder);
+		return DirectoryProjectFiles.own(folder);
 	}
 
 	// hidden: files and folders with a dot name left out.

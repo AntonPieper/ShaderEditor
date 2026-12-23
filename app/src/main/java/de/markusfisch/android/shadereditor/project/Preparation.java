@@ -77,8 +77,14 @@ public record Preparation(
 		PassGraph graph = PassGraph.discover(captured, entry, limits,
 				builtins);
 		List<SourceAssembly.Dependency> read = captured.dependencies();
-		List<SourceAssembly.Dependency> uses = read.subList(before,
-				read.size());
+		List<SourceAssembly.Dependency> uses = new ArrayList<>(
+				read.subList(before, read.size()));
+		// The root's manifest, read before, was also looked for by a search
+		// for a project folder.
+		if (captured.marked(ProjectManifest.FILE)) {
+			uses.add(read.stream().filter(used -> used.path().equals(
+					ProjectManifest.FILE)).findFirst().get());
+		}
 		diagnostics.addAll(graph.diagnostics);
 		if (manifest != null && manifest.isSuccess() &&
 				!manifest.value().entry().equals(entry)) {

@@ -24,6 +24,20 @@ public interface ProjectFiles {
 	/** Why a file was not read: it is larger than the limit asked. */
 	String TOO_LARGE = "it is too large";
 
+	/**
+	 * What the root is to the search for a file's project folder
+	 * (SPEC 1): a folder that may be one; the app's own storage, where
+	 * projects lie and which is none; or one document opened alone.
+	 */
+	enum Top {
+		PROJECT, HOLDS_PROJECTS, ONE_FILE
+	}
+
+	// Every store that wraps another hands this on.
+	default Top top() {
+		return Top.PROJECT;
+	}
+
 	// null when there is no file at path.
 	Read read(ProjectPath path);
 
@@ -31,6 +45,11 @@ public interface ProjectFiles {
 	// that reads a stream reads no more than a buffer of it.
 	default boolean exists(ProjectPath path) {
 		return read(path, 0) != null;
+	}
+
+	// As exists, where a build depends on the answer.
+	default boolean look(ProjectPath path) {
+		return exists(path);
 	}
 
 	// Fails with TOO_LARGE past limit bytes; a store that reads a stream

@@ -45,19 +45,45 @@ public final class DirectoryProjectFiles implements ProjectStore {
 	// null where every look-up lists again.
 	private final Map<File, Map<String, String>> listed;
 
+	private final Top top;
+
 	public DirectoryProjectFiles(File root) {
-		this(root, null);
+		this(root, null, Top.PROJECT);
 	}
 
 	private DirectoryProjectFiles(File root,
-			Map<File, Map<String, String>> listed) {
+			Map<File, Map<String, String>> listed, Top top) {
 		this.root = root;
 		this.listed = listed;
+		this.top = top;
+	}
+
+	// The top of the app's own storage, which is no project.
+	static DirectoryProjectFiles own(File root) {
+		return new DirectoryProjectFiles(root, null, Top.HOLDS_PROJECTS);
+	}
+
+	// A folder below userFiles, the app's own storage, or that itself.
+	static DirectoryProjectFiles of(File folder, File userFiles) {
+		try {
+			return folder.getCanonicalFile().equals(
+					userFiles.getCanonicalFile())
+					? own(folder)
+					: new DirectoryProjectFiles(folder);
+		} catch (IOException e) {
+			// Its files cannot be read either.
+			return new DirectoryProjectFiles(folder);
+		}
+	}
+
+	@Override
+	public Top top() {
+		return top;
 	}
 
 	@Override
 	public ProjectStore walk() {
-		return new DirectoryProjectFiles(root, new HashMap<>());
+		return new DirectoryProjectFiles(root, new HashMap<>(), top);
 	}
 
 	@Override

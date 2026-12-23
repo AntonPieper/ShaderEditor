@@ -97,6 +97,11 @@ public final class OpenProject {
 			}
 			for (SourceAssembly.Dependency read : preparation.uses()) {
 				ProjectPath at = read.path();
+				// Its text is no part of the build, only that it is there.
+				if (SourceAssembly.Dependency.PRESENT.equals(
+						read.revision())) {
+					continue;
+				}
 				FileRecord record = project.records.get(at);
 				Document document = record != null ? record.document() : null;
 				Closed closed = project.left.get(at);
@@ -1839,6 +1844,11 @@ public final class OpenProject {
 			}
 
 			@Override
+			public Top top() {
+				return folder.files().top();
+			}
+
+			@Override
 			public boolean exists(ProjectPath path) {
 				return texts.containsKey(path) || folder.files().exists(path);
 			}
@@ -3037,6 +3047,11 @@ public final class OpenProject {
 		@Override
 		public Read read(ProjectPath path) {
 			return read(path, Document.MAX_BYTES);
+		}
+
+		@Override
+		public Top top() {
+			return stored.top();
 		}
 
 		@Override
