@@ -439,7 +439,7 @@
 	<string name="nav_kind_pass">проход шейдера</string>
 	<string name="nav_kind_image">изображение</string>
 	<string name="nav_kind_image_size">изображение, %1$d на %2$d</string>
-	<string name="nav_kind_include">включаемый файл</string>
+	<string name="nav_kind_include">подключаемый файл</string>
 	<string name="nav_kind_settings">настройки проекта</string>
 	<string name="nav_kind_json">JSON</string>
 	<string name="nav_kind_markdown">Markdown</string>
@@ -466,7 +466,7 @@
 	<string name="nav_search_stopped">Поиск остановлен</string>
 	<string name="search_none">Ничего не найдено по запросу «%1$s»</string>
 	<string name="nav_search_none">Ничего не найдено по запросу «%1$s»</string>
-	<string name="nav_search_what">Ищет среди ваших шейдеров и в Explore: названия, папки и слова, например rain, touch или sound.</string>
+	<string name="nav_search_what">Ищет среди ваших шейдеров и в «Обзоре»: названия, папки и слова, например rain, touch или sound.</string>
 	<string name="nav_search_cut">Файлов слишком много: поиск только по ближайшим</string>
 	<plurals name="nav_search_unread">
 		<item quantity="one">%d папку не удалось прочитать</item>
@@ -534,9 +534,9 @@
 		<item quantity="many">%d shaders are now files in ShaderEditor</item>
 		<item quantity="other">%d shaders are now files in ShaderEditor</item>
 	</plurals>
-	<string name="library_moving">Moving shaders into files…</string>
+	<string name="library_moving">Перенос шейдеров в файлы…</string>
 	<string name="library_not_moved">The shaders could not be moved into files: %s</string>
-	<string name="library_not_kept">This could not be kept: %s</string>
+	<string name="library_not_kept">Это не удалось сохранить: %s</string>
 	<string name="library_not_added">The shader could not be made: %s</string>
 	<string name="library_not_opened">The shaders could not be opened: %s</string>
 	<string name="file_not_run_after_crash">Shader Editor closed while %s was starting. It does not run again by itself.</string>
@@ -546,19 +546,19 @@
 	<string name="saved_wallpaper_unchanged">Saved. The wallpaper has not changed.</string>
 	<string name="set_file_as_wallpaper">Set %s as wallpaper</string>
 	<string name="update_wallpaper_from">Update wallpaper from %s</string>
-	<string name="delete_is_wallpaper">It is your wallpaper. The home screen keeps showing it.</string>
+	<string name="delete_is_wallpaper">Это ваши обои. Главный экран продолжает их показывать.</string>
 	<string name="wallpaper_of_deleted_file">Copy of a deleted file</string>
 	<string name="wallpaper_not_updated_runs">Not updated: %s runs now</string>
-	<string name="library_not_moved_section">Not moved (%d)</string>
-	<string name="library_database_section">Database (%d)</string>
+	<string name="library_not_moved_section">Не перенесено (%d)</string>
+	<string name="library_database_section">База данных (%d)</string>
 	<string name="move_database">Move database shaders into files</string>
 	<string name="move_database_summary">At the next start. Off, they stay rows after the library\'s files</string>
 	<string name="library_not_moved_line">Not moved</string>
 	<plurals name="nav_delete_unsaved">
-		<item quantity="one">%1$d файл с несохранёнными изменениями тоже будет удалён: %2$s</item>
-		<item quantity="few">%1$d файла с несохранёнными изменениями тоже будут удалены: %2$s</item>
-		<item quantity="many">%1$d файлов с несохранёнными изменениями тоже будут удалены: %2$s</item>
-		<item quantity="other">%1$d файла с несохранёнными изменениями тоже будут удалены: %2$s</item>
+		<item quantity="one">В %1$d файле есть несохранённые изменения, они тоже будут удалены: %2$s</item>
+		<item quantity="few">В %1$d файлах есть несохранённые изменения, они тоже будут удалены: %2$s</item>
+		<item quantity="many">В %1$d файлах есть несохранённые изменения, они тоже будут удалены: %2$s</item>
+		<item quantity="other">В %1$d файла есть несохранённые изменения, они тоже будут удалены: %2$s</item>
 	</plurals>
 	<string name="copy_failed">Не удалось скопировать в буфер обмена</string>
 	<string name="file_not_saved">%1$s was not saved: %2$s</string>
@@ -678,10 +678,10 @@
 	<string name="fix_insert_semicolon">Insert \';\'</string>
 	<string name="fix_convert_shadertoy">Convert from Shadertoy</string>
 	<string name="fix_add_precision">Add precision</string>
-	<string name="file_not_in_folder">Not in this folder</string>
+	<string name="file_not_in_folder">Не в этой папке</string>
 	<string name="rename_also">Also change %1$s</string>
-	<string name="rename_undone">Renamed back to %1$s</string>
-	<string name="rename_not_undone">The rename of %1$s is not undone: %2$s was changed since</string>
+	<string name="rename_undone">Прежнее имя возвращено: %1$s</string>
+	<string name="rename_not_undone">Переименование %1$s не отменено: %2$s с тех пор изменился</string>
 	<string name="rename_not_undone_code">The rename of %1$s is not undone: the code was changed since</string>
 	<string name="rename_also_line">line %1$d of %2$s</string>
 	<string name="rename_also_lines">lines %1$s of %2$s</string>
@@ -744,7 +744,7 @@
 	<string name="passes_unchanged">unchanged for %1$d s</string>
 	<string name="passes_open">Open</string>
 	<string name="passes_add_input">Add input</string>
-	<string name="passes_add_pass">Add pass</string>
+	<string name="passes_add_pass">Добавить проход</string>
 	<string name="passes_also_reads">Also reads</string>
 	<string name="passes_also_reads_all">Show all %1$d</string>
 	<string name="passes_open_line">Open at line %1$d</string>
@@ -853,7 +853,7 @@
 	<string name="find_many">9999+</string>
 	<string name="match_case">Match case</string>
 	<string name="whole_word">Whole word</string>
-	<string name="replace">Replace</string>
+	<string name="replace">Заменить</string>
 	<string name="replace_with">Replace with</string>
 	<string name="replace_all_short">All</string>
 	<string name="a11y_replace_all">Replace all</string>
@@ -954,7 +954,7 @@
 		<item quantity="many">Renamed %1$d places · the shader no longer builds</item>
 		<item quantity="other">Renamed %1$d places · the shader no longer builds</item>
 	</plurals>
-	<string name="open_as_text">Open as text</string>
+	<string name="open_as_text">Открыть как текст</string>
 	<string name="markdown_cut">Only the first 64 KB are shown.</string>
 	<string name="markdown_empty">This file is empty.</string>
 	<string name="markdown_picture">Picture</string>
@@ -1025,4 +1025,5 @@
 		<item quantity="many">%d отметок · откроется GitHub</item>
 		<item quantity="other">%d отметки · откроется GitHub</item>
 	</plurals>
+	<string name="nav_new_heading">Новое</string>
 </resources>

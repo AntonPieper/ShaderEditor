@@ -428,7 +428,7 @@
 	<string name="nav_search_stopped">已停止搜索</string>
 	<string name="search_none">没有与“%1$s”匹配的内容</string>
 	<string name="nav_search_none">未找到“%1$s”</string>
-	<string name="nav_search_what">在你的着色器和 Explore 中搜索：名称、文件夹，以及 rain、touch 或 sound 等词。</string>
+	<string name="nav_search_what">在你的着色器和“探索”中搜索：名称、文件夹，以及 rain、touch 或 sound 等词。</string>
 	<string name="nav_search_cut">文件过多：只搜索了最近的部分</string>
 	<plurals name="nav_search_unread">
 		<item quantity="other">%d 个文件夹无法读取</item>
@@ -487,9 +487,9 @@
 	<plurals name="library_moved">
 		<item quantity="other">%d shaders are now files in ShaderEditor</item>
 	</plurals>
-	<string name="library_moving">Moving shaders into files…</string>
+	<string name="library_moving">正在将着色器移入文件…</string>
 	<string name="library_not_moved">The shaders could not be moved into files: %s</string>
-	<string name="library_not_kept">This could not be kept: %s</string>
+	<string name="library_not_kept">无法保存：%s</string>
 	<string name="library_not_added">The shader could not be made: %s</string>
 	<string name="library_not_opened">The shaders could not be opened: %s</string>
 	<string name="file_not_run_after_crash">Shader Editor closed while %s was starting. It does not run again by itself.</string>
@@ -499,11 +499,11 @@
 	<string name="saved_wallpaper_unchanged">Saved. The wallpaper has not changed.</string>
 	<string name="set_file_as_wallpaper">Set %s as wallpaper</string>
 	<string name="update_wallpaper_from">Update wallpaper from %s</string>
-	<string name="delete_is_wallpaper">It is your wallpaper. The home screen keeps showing it.</string>
+	<string name="delete_is_wallpaper">这是你的壁纸。主屏幕仍会继续显示它。</string>
 	<string name="wallpaper_of_deleted_file">Copy of a deleted file</string>
 	<string name="wallpaper_not_updated_runs">Not updated: %s runs now</string>
-	<string name="library_not_moved_section">Not moved (%d)</string>
-	<string name="library_database_section">Database (%d)</string>
+	<string name="library_not_moved_section">未移入（%d）</string>
+	<string name="library_database_section">数据库（%d）</string>
 	<string name="move_database">Move database shaders into files</string>
 	<string name="move_database_summary">At the next start. Off, they stay rows after the library\'s files</string>
 	<string name="library_not_moved_line">Not moved</string>
@@ -622,10 +622,10 @@
 	<string name="fix_insert_semicolon">Insert \';\'</string>
 	<string name="fix_convert_shadertoy">Convert from Shadertoy</string>
 	<string name="fix_add_precision">Add precision</string>
-	<string name="file_not_in_folder">Not in this folder</string>
+	<string name="file_not_in_folder">不在此文件夹中</string>
 	<string name="rename_also">Also change %1$s</string>
-	<string name="rename_undone">Renamed back to %1$s</string>
-	<string name="rename_not_undone">The rename of %1$s is not undone: %2$s was changed since</string>
+	<string name="rename_undone">已改回 %1$s</string>
+	<string name="rename_not_undone">无法撤销对 %1$s 的重命名：%2$s 之后已被更改</string>
 	<string name="rename_not_undone_code">The rename of %1$s is not undone: the code was changed since</string>
 	<string name="rename_also_line">line %1$d of %2$s</string>
 	<string name="rename_also_lines">lines %1$s of %2$s</string>
@@ -673,7 +673,7 @@
 	<string name="passes_unchanged">unchanged for %1$d s</string>
 	<string name="passes_open">Open</string>
 	<string name="passes_add_input">Add input</string>
-	<string name="passes_add_pass">Add pass</string>
+	<string name="passes_add_pass">添加通道</string>
 	<string name="passes_also_reads">Also reads</string>
 	<string name="passes_also_reads_all">Show all %1$d</string>
 	<string name="passes_open_line">Open at line %1$d</string>
@@ -776,7 +776,7 @@
 	<string name="find_many">9999+</string>
 	<string name="match_case">Match case</string>
 	<string name="whole_word">Whole word</string>
-	<string name="replace">Replace</string>
+	<string name="replace">替换</string>
 	<string name="replace_with">Replace with</string>
 	<string name="replace_all_short">All</string>
 	<string name="a11y_replace_all">Replace all</string>
@@ -854,7 +854,7 @@
 	<plurals name="uses_renamed_broke">
 		<item quantity="other">Renamed %1$d places · the shader no longer builds</item>
 	</plurals>
-	<string name="open_as_text">Open as text</string>
+	<string name="open_as_text">以文本打开</string>
 	<string name="markdown_cut">Only the first 64 KB are shown.</string>
 	<string name="markdown_empty">This file is empty.</string>
 	<string name="markdown_picture">Picture</string>
@@ -919,4 +919,5 @@
 	<plurals name="about_likes">
 		<item quantity="other">%d 个赞 · 打开 GitHub</item>
 	</plurals>
+	<string name="nav_new_heading">最新</string>
 </resources>

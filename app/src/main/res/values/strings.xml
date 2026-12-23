@@ -317,6 +317,8 @@
 
 	<!-- Navigation drawer -->
 	<string name="nav_new">New</string>
+	<!-- The heading over the newest shaders, not the button -->
+	<string name="nav_new_heading">New</string>
 	<string name="nav_running">Running</string>
 	<string name="nav_all_files">All files</string>
 	<string name="nav_other_files">Other files</string>

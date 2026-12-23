@@ -444,7 +444,7 @@
 	<string name="nav_kind_pass">прохід шейдера</string>
 	<string name="nav_kind_image">зображення</string>
 	<string name="nav_kind_image_size">зображення, %1$d на %2$d</string>
-	<string name="nav_kind_include">файл для включення</string>
+	<string name="nav_kind_include">файл для підключення</string>
 	<string name="nav_kind_settings">налаштування проєкту</string>
 	<string name="nav_kind_json">JSON</string>
 	<string name="nav_kind_markdown">Markdown</string>
@@ -471,7 +471,7 @@
 	<string name="nav_search_stopped">Пошук зупинено</string>
 	<string name="search_none">Нічого не знайдено за запитом «%1$s»</string>
 	<string name="nav_search_none">Нічого не знайдено за запитом «%1$s»</string>
-	<string name="nav_search_what">Шукає серед ваших шейдерів і в Explore: назви, папки та слова, наприклад rain, touch або sound.</string>
+	<string name="nav_search_what">Шукає серед ваших шейдерів і в «Огляді»: назви, папки та слова, наприклад rain, touch або sound.</string>
 	<string name="nav_search_cut">Файлів забагато: пошук лише в найближчих</string>
 	<plurals name="nav_search_unread">
 		<item quantity="one">%d папку не вдалося прочитати</item>
@@ -539,9 +539,9 @@
 		<item quantity="many">%d shaders are now files in ShaderEditor</item>
 		<item quantity="other">%d shaders are now files in ShaderEditor</item>
 	</plurals>
-	<string name="library_moving">Moving shaders into files…</string>
+	<string name="library_moving">Перенесення шейдерів у файли…</string>
 	<string name="library_not_moved">The shaders could not be moved into files: %s</string>
-	<string name="library_not_kept">This could not be kept: %s</string>
+	<string name="library_not_kept">Не вдалося це зберегти: %s</string>
 	<string name="library_not_added">The shader could not be made: %s</string>
 	<string name="library_not_opened">The shaders could not be opened: %s</string>
 	<string name="file_not_run_after_crash">Shader Editor closed while %s was starting. It does not run again by itself.</string>
@@ -551,19 +551,19 @@
 	<string name="saved_wallpaper_unchanged">Saved. The wallpaper has not changed.</string>
 	<string name="set_file_as_wallpaper">Set %s as wallpaper</string>
 	<string name="update_wallpaper_from">Update wallpaper from %s</string>
-	<string name="delete_is_wallpaper">It is your wallpaper. The home screen keeps showing it.</string>
+	<string name="delete_is_wallpaper">Це ваші шпалери. Головний екран і далі їх показує.</string>
 	<string name="wallpaper_of_deleted_file">Copy of a deleted file</string>
 	<string name="wallpaper_not_updated_runs">Not updated: %s runs now</string>
-	<string name="library_not_moved_section">Not moved (%d)</string>
-	<string name="library_database_section">Database (%d)</string>
+	<string name="library_not_moved_section">Не перенесено (%d)</string>
+	<string name="library_database_section">База даних (%d)</string>
 	<string name="move_database">Move database shaders into files</string>
 	<string name="move_database_summary">At the next start. Off, they stay rows after the library\'s files</string>
 	<string name="library_not_moved_line">Not moved</string>
 	<plurals name="nav_delete_unsaved">
-		<item quantity="one">%1$d файл із незбереженими змінами теж буде видалено: %2$s</item>
-		<item quantity="few">%1$d файли з незбереженими змінами теж буде видалено: %2$s</item>
-		<item quantity="many">%1$d файлів із незбереженими змінами теж буде видалено: %2$s</item>
-		<item quantity="other">%1$d файла з незбереженими змінами теж буде видалено: %2$s</item>
+		<item quantity="one">У %1$d файлі є незбережені зміни, їх теж буде видалено: %2$s</item>
+		<item quantity="few">У %1$d файлах є незбережені зміни, їх теж буде видалено: %2$s</item>
+		<item quantity="many">У %1$d файлах є незбережені зміни, їх теж буде видалено: %2$s</item>
+		<item quantity="other">У %1$d файла є незбережені зміни, їх теж буде видалено: %2$s</item>
 	</plurals>
 	<string name="copy_failed">Не вдалося скопіювати в буфер обміну</string>
 	<string name="file_not_saved">%1$s was not saved: %2$s</string>
@@ -683,10 +683,10 @@
 	<string name="fix_insert_semicolon">Insert \';\'</string>
 	<string name="fix_convert_shadertoy">Convert from Shadertoy</string>
 	<string name="fix_add_precision">Add precision</string>
-	<string name="file_not_in_folder">Not in this folder</string>
+	<string name="file_not_in_folder">Не в цій папці</string>
 	<string name="rename_also">Also change %1$s</string>
-	<string name="rename_undone">Renamed back to %1$s</string>
-	<string name="rename_not_undone">The rename of %1$s is not undone: %2$s was changed since</string>
+	<string name="rename_undone">Повернуто назву %1$s</string>
+	<string name="rename_not_undone">Перейменування %1$s не скасовано: %2$s відтоді змінено</string>
 	<string name="rename_not_undone_code">The rename of %1$s is not undone: the code was changed since</string>
 	<string name="rename_also_line">line %1$d of %2$s</string>
 	<string name="rename_also_lines">lines %1$s of %2$s</string>
@@ -749,7 +749,7 @@
 	<string name="passes_unchanged">unchanged for %1$d s</string>
 	<string name="passes_open">Open</string>
 	<string name="passes_add_input">Add input</string>
-	<string name="passes_add_pass">Add pass</string>
+	<string name="passes_add_pass">Додати прохід</string>
 	<string name="passes_also_reads">Also reads</string>
 	<string name="passes_also_reads_all">Show all %1$d</string>
 	<string name="passes_open_line">Open at line %1$d</string>
@@ -846,7 +846,7 @@
 	<string name="conflict_discard">Discard</string>
 	<string name="conflict_discard_title">Discard the unsaved text of %s?</string>
 	<string name="conflict_discard_message">ShaderEditor could not read it, and it cannot be brought back once it is discarded. The file itself stays as it is.</string>
-	<string name="nav_delete_changed">Змінено поза ShaderEditor і видаляються в нинішньому вигляді, з усім, що там записано: %s</string>
+	<string name="nav_delete_changed">Змінені поза ShaderEditor і видаляються в теперішньому вигляді, з усім, що там записано: %s</string>
 	<string name="conflict_others">Changed outside ShaderEditor, with unsaved text: %s</string>
 	<string name="nav_changed_outside">змінено ззовні</string>
 	<string name="find">Find</string>
@@ -858,7 +858,7 @@
 	<string name="find_many">9999+</string>
 	<string name="match_case">Match case</string>
 	<string name="whole_word">Whole word</string>
-	<string name="replace">Replace</string>
+	<string name="replace">Замінити</string>
 	<string name="replace_with">Replace with</string>
 	<string name="replace_all_short">All</string>
 	<string name="a11y_replace_all">Replace all</string>
@@ -959,7 +959,7 @@
 		<item quantity="many">Renamed %1$d places · the shader no longer builds</item>
 		<item quantity="other">Renamed %1$d places · the shader no longer builds</item>
 	</plurals>
-	<string name="open_as_text">Open as text</string>
+	<string name="open_as_text">Відкрити як текст</string>
 	<string name="markdown_cut">Only the first 64 KB are shown.</string>
 	<string name="markdown_empty">This file is empty.</string>
 	<string name="markdown_picture">Picture</string>
@@ -1030,4 +1030,5 @@
 		<item quantity="many">%d вподобань · відкриється GitHub</item>
 		<item quantity="other">%d вподобання · відкриється GitHub</item>
 	</plurals>
+	<string name="nav_new_heading">Нове</string>
 </resources>

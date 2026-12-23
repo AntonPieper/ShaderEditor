@@ -269,7 +269,7 @@ final class OtherShaders implements FolderSource.Decoration,
 		String heading = activity.getString(R.string.nav_new_since);
 		List<Row> news = news();
 		if (news.isEmpty()) {
-			heading = activity.getString(R.string.nav_new);
+			heading = activity.getString(R.string.nav_new_heading);
 			for (Listing.Section section : listing.sections()) {
 				if (heading.equals(section.heading())) {
 					news = section.rows();
@@ -736,7 +736,7 @@ final class OtherShaders implements FolderSource.Decoration,
 						: allCount(news.size())));
 			} else if (all.size() > Explore.PICTURES) {
 				sections.add(new Listing.Section(activity.getString(
-						R.string.nav_new), community(Catalog.Order.NEWEST, null)
+						R.string.nav_new_heading), community(Catalog.Order.NEWEST, null)
 						.subList(0, Explore.PICTURES)));
 			}
 			if (seen) {
