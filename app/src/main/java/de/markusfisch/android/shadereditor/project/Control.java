@@ -89,7 +89,7 @@ public record Control(
 
 	/**
 	 * The text of a value as GLSL of both versions reads it at the place
-	 * of the author's: a float with a point and every digit it has, never
+	 * of the author's: a float with a point and the digits it needs, never
 	 * rounded to 0.0 nor written with a comma, an int whole.
 	 */
 	public String literal(double[] value) {
@@ -106,7 +106,10 @@ public record Control(
 	}
 
 	private static String real(double value) {
-		String text = BigDecimal.valueOf(value).toPlainString();
+		// As few digits as give the same float, all a shader has: a finger's
+		// 0.9539007 is 0.9539006805419922 as a double.
+		String text = new BigDecimal(Float.toString((float) value))
+				.toPlainString();
 		return text.indexOf('.') < 0 ? text + ".0" : text;
 	}
 
