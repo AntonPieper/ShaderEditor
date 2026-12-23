@@ -9,19 +9,23 @@ import android.app.Application;
 
 import androidx.preference.ListPreference;
 
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.widget.WholeNumberRule;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class)
 public class TextSizeSettingTest {
-	private final Activity activity = Robolectric.buildActivity(Activity.class)
+	@Rule
+	public final Screens screens = new Screens();
+
+	private final Activity activity = screens.build(Activity.class)
 			.setup().get();
 
 	@Test
