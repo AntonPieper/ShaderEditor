@@ -27,6 +27,7 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.PopupMenu;
 import androidx.core.graphics.Insets;
@@ -2026,9 +2027,11 @@ public class NavigationDrawer implements ShaderList {
 					switch (entry) {
 						case LIKE -> browse(shader.talk());
 						case REPORT -> browse(report);
-						case HIDE -> hide(id, name);
-						case HIDE_AUTHOR -> hide(author, activity.getString(
-								R.string.nav_by, author));
+						case HIDE -> hide(id, name, R.string.about_hidden,
+								R.string.about_not_hidden);
+						case HIDE_AUTHOR -> hide(author, author,
+								R.string.about_hidden_author,
+								R.string.about_not_hidden_author);
 						default -> {
 						}
 					}
@@ -2098,17 +2101,18 @@ public class NavigationDrawer implements ShaderList {
 
 	// Gone from every list, the search too, once the disk took it; Undo
 	// takes back only what this Hide added.
-	private void hide(@NonNull String what, @NonNull String name) {
+	private void hide(@NonNull String what, @NonNull String name,
+			@StringRes int hidden, @StringRes int notHidden) {
 		others.hide(what, true, (taken, changed) -> {
 			if (destroyed) {
 				return;
 			}
 			browser.searchAgain();
 			if (!taken) {
-				tell(activity.getString(R.string.about_not_hidden, name));
+				tell(activity.getString(notHidden, name));
 				return;
 			}
-			tell(activity.getString(R.string.about_hidden, name),
+			tell(activity.getString(hidden, name),
 					!changed ? null : () -> others.hide(what, false,
 							(back, again) -> {
 						if (!destroyed) {
