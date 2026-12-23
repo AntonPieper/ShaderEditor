@@ -114,9 +114,9 @@ public final class ProjectOnDisk {
 
 	// As the drawer does once the user agreed to lose what is unsaved.
 	public void delete(ProjectPath path) {
-		project.delete(path, java.util.Map.of(), moved -> {
+		project.delete(path, java.util.Map.of(), true, moved -> {
 			if (moved instanceof OpenProject.Unsaved unsaved) {
-				project.delete(path, unsaved.texts(), again -> {
+				project.delete(path, unsaved.texts(), true, again -> {
 				});
 			}
 		});

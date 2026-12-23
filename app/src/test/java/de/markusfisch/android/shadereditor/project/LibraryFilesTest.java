@@ -78,9 +78,9 @@ public class LibraryFilesTest {
 	public void aDeletedFileTakesWhatIsKeptOfItWithIt() throws IOException {
 		Library library = library();
 		OpenProject project = open(library);
-		project.delete(path("Alpha.frag"), Map.of(), done -> {
+		project.delete(path("Alpha.frag"), Map.of(), true, done -> {
 		});
-		project.delete(path("sub"), Map.of(), done -> {
+		project.delete(path("sub"), Map.of(), true, done -> {
 		});
 		steps.settle();
 		assertFalse(new File(library.folder(), "Alpha.frag").exists());

@@ -31,18 +31,19 @@ final class Deleting {
 	// done gets nothing when the user kept the unsaved text.
 	static void delete(@NonNull Context context, @NonNull ProjectHolds holds,
 			@NonNull OpenProject project, @NonNull ProjectPath path,
+			boolean undoable,
 			@NonNull FileTexts.Callback<OpenProject.Moved> done) {
-		delete(context, holds, project, path, Map.of(), done);
+		delete(context, holds, project, path, undoable, Map.of(), done);
 	}
 
 	private static void delete(@NonNull Context context,
 			@NonNull ProjectHolds holds, @NonNull OpenProject project,
-			@NonNull ProjectPath path,
+			@NonNull ProjectPath path, boolean undoable,
 			@NonNull Map<ProjectPath, Integer> discard,
 			@NonNull FileTexts.Callback<OpenProject.Moved> done) {
 		// The editor lets its project go with the file, before it answers.
 		holds.hold(project);
-		project.delete(path, discard, moved -> {
+		project.delete(path, discard, undoable, moved -> {
 			holds.release(project);
 			if (!(moved instanceof OpenProject.Unsaved unsaved)) {
 				done.done(moved);
@@ -76,7 +77,7 @@ final class Deleting {
 							path.getFileName()))
 					.setMessage(message)
 					.setPositiveButton(R.string.nav_delete, (d, which) ->
-							delete(context, holds, project, path,
+							delete(context, holds, project, path, undoable,
 									unsaved.texts(), done))
 					.setNegativeButton(android.R.string.cancel, null)
 					.show();

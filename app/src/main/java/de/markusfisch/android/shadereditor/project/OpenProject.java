@@ -194,23 +194,23 @@ public final class OpenProject {
 
 	// The documents of the files it held are closed, and their unsaved
 	// text, as far as its deletion was asked for, is gone with its journal
-	// and undo history. undo is null in an event, for a folder, and for a
-	// file that could not be read.
+	// and undo history, or set aside with them. undo is null in an event,
+	// and where storage can neither rename it nor have it read.
 	public record Deleted(ProjectPath path, Undo undo) implements Moved {
 	}
 
 	/**
-	 * What {@link #restore} puts back. It is in memory alone: let go, the
-	 * deletion is final. shown: the file that was shown, else null;
-	 * ran: what ran before, where the deletion may have changed that, else
-	 * null.
+	 * What {@link #restore} puts back, until {@link #letGo}: a file, stored
+	 * in memory alone, or what was set aside in storage as aside, one of
+	 * them null. shown: the file that was shown; ran: what ran before; each
+	 * null where the deletion did not concern it.
 	 */
 	public record Undo(ProjectPath path, FileTexts.Stored stored,
-			ProjectPath shown, ProjectPath ran,
+			ProjectPath aside, ProjectPath shown, ProjectPath ran,
 			Map<ProjectPath, OpenedFiles.Kept> opened) {
 	}
 
-	// The file is back as it was stored before it was deleted.
+	// It is back as it was before it was deleted.
 	public record Restored(ProjectPath path) implements Moved {
 	}
 
@@ -462,6 +462,7 @@ public final class OpenProject {
 		// A rename or deletion the process died in is finished or dropped
 		// before the journals are looked at.
 		follow(sessions, id, project.texts.recover());
+		project.texts.deleteAsides();
 		project.histories.trim();
 		project.take(project.texts.journals(Set.of()));
 		project.shown = sessions.shown(id);
@@ -1704,10 +1705,12 @@ public final class OpenProject {
 	 * stored files in the same task, and the documents are closed; one typed
 	 * in after the call stays, as unsaved text of a file that is not there.
 	 * Everyone else learns of a deletion through the listener and
-	 * {@link #events}.
+	 * {@link #events}. undoable, as the user was told: what is not a file
+	 * read whole is set aside with all that is kept of it, or, where
+	 * storage refuses that, not deleted.
 	 */
 	public void delete(ProjectPath path, Map<ProjectPath, Integer> discard,
-			Callback<Moved> done) {
+			boolean undoable, Callback<Moved> done) {
 		Journal.Move move = new Journal.Move(path, null);
 		Refused refused = refusal(move);
 		if (refused != null) {
@@ -1735,65 +1738,103 @@ public final class OpenProject {
 			for (FileRecord record : held.keySet()) {
 				record.discard(true);
 			}
-			ProjectPath shows = shown != null && move.touches(shown)
-					? shown : null;
-			ProjectPath ran = shows != null ||
-					running != null && move.touches(running) ? running : null;
-			texts.delete(move, unsaved.isEmpty(), deletion -> {
-				if (deletion.change() instanceof ProjectStore.Refused failed) {
-					for (FileRecord record : held.keySet()) {
-						record.discard(false);
-					}
-					release(held, null);
-					done.done(new Refused(failed.refusal(),
-							failed.reason()));
-				} else {
-					FileTexts.Stored stored = deletion.stored();
-					Map<ProjectPath, OpenedFiles.Kept> opened =
-							new LinkedHashMap<>();
-					if (stored != null) {
-						for (ProjectPath file : stored.files().keySet()) {
-							opened.put(file, openedFiles.kept(file));
-						}
-					}
-					deleted(move, held, stored == null ? null
-							: new Undo(path, stored, shows, ran, opened),
-							done);
-				}
-			});
+			texts.keep(path, unsaved.isEmpty(), stored -> delete(
+					stored == null && undoable ? Asides.of(path) : move,
+					stored, held, done));
 		});
 	}
 
-	// Whether a deletion of what is at path now has an Undo.
+	/** Tell done whether storage can set aside what is at path. */
 	public void undoable(ProjectPath path, FileTexts.Callback<Boolean> done) {
-		texts.fits(path, done::done);
+		worker.execute(() -> {
+			boolean can = store.offers(path).rename();
+			main.execute(() -> done.done(can));
+		});
+	}
+
+	private void delete(Journal.Move move, FileTexts.Stored stored,
+			Map<FileRecord, FileRecord.Request> held, Callback<Moved> done) {
+		Journal.Move gone = new Journal.Move(move.from(), null);
+		ProjectPath shows = shown != null && gone.touches(shown)
+				? shown : null;
+		ProjectPath ran = running != null && (shows != null ||
+				gone.touches(running)) ? running : null;
+		texts.move(move, change -> {
+			if (!(change instanceof ProjectStore.Refused failed)) {
+				deleted(gone, held, stored == null && move.to() == null ? null
+						: new Undo(move.from(), stored, move.to(), shows, ran,
+								openedFiles.kept(gone)), done);
+			} else if (failed.refusal() == ProjectStore.Refusal.ABSENT) {
+				// Gone already: what the project has of it goes.
+				delete(gone, null, held, done);
+			} else {
+				for (FileRecord record : held.keySet()) {
+					record.discard(false);
+				}
+				release(held, null);
+				done.done(new Refused(failed.refusal(), failed.reason()));
+			}
+		});
 	}
 
 	/**
-	 * Write what of undo is not there; no file is written over and nothing
-	 * removed. When not all of it can be written it is refused, and asked
-	 * again it writes the rest. Text typed in since the deletion stays, and
-	 * no save writes it over a file. What ran before runs again. It may be
-	 * asked of a project of the session opened since.
+	 * Put back what undo is of, where nothing has its name now; else it is
+	 * refused and nothing happens. Text typed in since the deletion stays,
+	 * and no save writes it over the file. What ran before runs again. It
+	 * may be asked of a project of the session opened since.
 	 */
 	public void restore(Undo undo, Callback<Moved> done) {
-		texts.putBack(undo.stored(), change -> {
-			if (change instanceof ProjectStore.Refused refused) {
-				done.done(new Refused(refused.refusal(), refused.reason()));
+		if (undo.aside() == null) {
+			texts.putBack(undo.path(), undo.stored(), change ->
+					restored(undo, undo.path(), change, done));
+			return;
+		}
+		texts.aside(undo.aside(), aside -> {
+			if (aside == null) {
+				done.done(new Refused(ProjectStore.Refusal.ABSENT,
+						"it is gone"));
 				return;
 			}
-			for (Map.Entry<ProjectPath, OpenedFiles.Kept> file :
-					undo.opened().entrySet()) {
-				openedFiles.putBack(file.getKey(), file.getValue());
+			texts.move(new Journal.Move(aside.to(), aside.from()), change ->
+					restored(undo, aside.from(), change, done));
+		});
+	}
+
+	/** Undo of undo is not asked for anymore: storage deletes it. */
+	public void letGo(Undo undo) {
+		if (undo.aside() != null) {
+			texts.aside(undo.aside(), aside -> {
+				if (aside != null) {
+					texts.move(new Journal.Move(aside.to(), null), change -> {
+					});
+				}
+			});
+		}
+	}
+
+	// at: where it is, elsewhere when the folder around it was renamed since.
+	private void restored(Undo undo, ProjectPath at,
+			ProjectStore.Change change, Callback<Moved> done) {
+		if (change instanceof ProjectStore.Refused refused) {
+			done.done(new Refused(refused.refusal(), refused.reason()));
+			return;
+		}
+		// Its unsaved text is back too.
+		texts.journals(new HashSet<>(records.keySet()), journals -> {
+			take(journals);
+			boolean there = at.equals(undo.path());
+			if (there) {
+				openedFiles.putBack(undo.opened());
 			}
 			keepSelection(false);
 			++generation;
-			event(new Restored(undo.path()));
+			event(new Restored(at));
 			updateRunning(() -> {
-				if (undo.ran() != null && !undo.ran().equals(running)) {
+				if (there && undo.ran() != null &&
+						!undo.ran().equals(running)) {
 					runThisFile(undo.ran());
 				}
-				done.done(new Restored(undo.path()));
+				done.done(new Restored(at));
 			});
 		});
 	}

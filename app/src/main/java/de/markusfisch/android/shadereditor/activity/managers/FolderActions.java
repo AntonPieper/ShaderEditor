@@ -434,22 +434,23 @@ final class FolderActions {
 				? activity.getString(R.string.nav_delete_folder)
 				: null;
 		project.undoable(path, undoable -> {
-			// The size is known late, maybe too late for this screen.
+			// Storage may answer too late for this screen.
 			if (activity.isFinishing() || activity.isDestroyed()) {
 				return;
 			}
 			new MaterialAlertDialogBuilder(activity)
 					.setTitle(activity.getString(R.string.delete_shader_title,
 							name))
-					.setMessage(undoable ? also : join(activity.getString(
+					.setMessage(undoable || !folder ? also
+							: join(activity.getString(
 							R.string.nav_delete_no_undo), also))
 					.setPositiveButton(R.string.nav_delete, (d, which) ->
 							Deleting.delete(activity, holds, project, path,
-									moved -> {
+									undoable, moved -> {
 								if (moved instanceof OpenProject.Deleted
 										deleted && deleted.undo() != null) {
 									offer(R.string.nav_deleted, null, key,
-											deleted.undo());
+											project, deleted.undo());
 								}
 								answered(key, path, moved,
 										R.string.nav_cannot_delete);
@@ -459,27 +460,40 @@ final class FolderActions {
 		});
 	}
 
-	// The message alone holds the file: once it goes, so does Undo.
+	// Once the message goes, so does Undo, and with it what it is of.
 	private void offer(int message, @Nullable String reason,
-			@NonNull String key, @NonNull OpenProject.Undo undo) {
+			@NonNull String key, @NonNull OpenProject project,
+			@NonNull OpenProject.Undo undo) {
+		boolean[] taken = {false};
+		holds.hold(project);
 		host.tell(activity.getString(message, undo.path().getFileName(),
-				reason), () -> putBack(key, undo), null);
+				reason), () -> {
+			taken[0] = true;
+			putBack(key, project, undo);
+		}, () -> {
+			if (!taken[0]) {
+				project.letGo(undo);
+			}
+			holds.release(project);
+		});
 	}
 
 	// The project may have been closed since, with the file it showed.
-	private void putBack(@NonNull String key,
+	private void putBack(@NonNull String key, @NonNull OpenProject held,
 			@NonNull OpenProject.Undo undo) {
 		holds.look(key, opened -> {
 			OpenProject project = opened.project();
 			if (project == null) {
-				offer(R.string.nav_not_put_back, opened.problem(), key, undo);
+				offer(R.string.nav_not_put_back, opened.problem(), key, held,
+						undo);
 				return;
 			}
 			project.restore(undo, moved -> {
 				if (moved instanceof OpenProject.Refused refused) {
 					offer(R.string.nav_not_put_back, refused.reason(), key,
-							undo);
-				} else if (undo.shown() != null) {
+							project, undo);
+				} else if (undo.shown() != null && moved.equals(
+						new OpenProject.Restored(undo.path()))) {
 					host.show(key, undo.shown());
 				}
 				host.changed(key, undo.path());

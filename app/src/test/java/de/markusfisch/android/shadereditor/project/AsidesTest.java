@@ -1,0 +1,375 @@
+package de.markusfisch.android.shadereditor.project;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+import org.junit.runner.RunWith;
+import org.junit.runners.Parameterized;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.stream.Collectors;
+
+import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.editor.Text;
+
+/** A deleted folder and its Undo, in the app's storage and a linked one. */
+@RunWith(Parameterized.class)
+public class AsidesTest {
+	@Parameterized.Parameters(name = "linked {0}")
+	public static List<Boolean> stores() {
+		return List.of(false, true);
+	}
+
+	@Rule
+	public final TemporaryFolder temp = new TemporaryFolder();
+	@Parameterized.Parameter
+	public boolean linked;
+	private final Steps steps = new Steps();
+	private final FakeDocuments documents = new FakeDocuments();
+	private final FaultyDisk disk = new FaultyDisk();
+	private File root;
+	private File state;
+	private OpenProject project;
+
+	@Before
+	public void setUp() throws IOException {
+		root = temp.newFolder("project");
+		state = temp.newFolder("state");
+		put("main.frag", "void main() {}\n");
+		put("lib/noise/a.glsl", "a");
+		put("lib/noise/deep/b.glsl", "b");
+		put("lib/noise/.git/config", "[core]");
+		put("lib/glow/g.glsl", "g");
+		open();
+	}
+
+	private void put(String path, String text) throws IOException {
+		if (linked) {
+			documents.put(path, text);
+			return;
+		}
+		File file = new File(root, path);
+		file.getParentFile().mkdirs();
+		Files.write(file.toPath(), text.getBytes(StandardCharsets.UTF_8));
+	}
+
+	private void open() {
+		ProjectSessions sessions = new ProjectSessions(state);
+		sessions.disk = disk;
+		project = OpenProject.open(sessions.open(new ProjectSessions.Locator(
+				ProjectSessions.Kind.TREE, "content://it")), linked
+						? new SafProjectFiles(documents, documents.root.id, true)
+						: new DirectoryProjectFiles(root), null, null, sessions,
+				steps.worker, steps.main, steps.timers,
+				OpenProject.MAX_BUDGET, null);
+		steps.settle();
+	}
+
+	private static ProjectPath path(String path) {
+		return ProjectPath.of(path);
+	}
+
+	private OpenProject.Moved delete(String path,
+			Map<ProjectPath, Integer> discard) {
+		OpenProject.Moved[] moved = {null};
+		project.delete(path(path), discard, true, done -> moved[0] = done);
+		steps.settle();
+		return moved[0];
+	}
+
+	private OpenProject.Undo deleted(String path) {
+		OpenProject.Undo undo = ((OpenProject.Deleted) delete(path,
+				Map.of())).undo();
+		assertTrue(undo.aside() != null);
+		return undo;
+	}
+
+	private OpenProject.Moved restore(OpenProject.Undo undo) {
+		OpenProject.Moved[] moved = {null};
+		project.restore(undo, done -> moved[0] = done);
+		steps.settle();
+		return moved[0];
+	}
+
+	private void letGo(OpenProject.Undo undo) {
+		project.letGo(undo);
+		steps.settle();
+	}
+
+	// All there is in storage, hidden or not, with its length.
+	private Map<String, Long> there() throws IOException {
+		Map<String, Long> all = new TreeMap<>();
+		if (linked) {
+			for (FakeDocuments.Node node : documents.nodes.values()) {
+				String path = node.name;
+				for (var at = node.parent; at != null && at.parent != null;
+						at = at.parent) {
+					path = at.name + "/" + path;
+				}
+				if (node.parent != null) {
+					all.put(path, (long) node.bytes.length);
+				}
+			}
+			return all;
+		}
+		try (var files = Files.walk(root.toPath())) {
+			for (Path file : files.collect(Collectors.toList())) {
+				all.put(root.toPath().relativize(file).toString(),
+						Files.isRegularFile(file) ? Files.size(file) : 0L);
+			}
+		}
+		return all;
+	}
+
+	private void assertNothingOf(String folder) throws IOException {
+		for (String path : there().keySet()) {
+			assertTrue(path, !path.contains(folder) &&
+					!path.contains("deleted"));
+		}
+		try (var files = Files.walk(state.toPath())) {
+			assertEquals(List.of(), files.map(file ->
+					file.getFileName().toString()).filter(name ->
+					name.endsWith(".journal") || name.equals("asides"))
+					.collect(Collectors.toList()));
+		}
+	}
+
+	private Document load(String path) {
+		String[] problem = {"not answered"};
+		project.load(path(path), ProjectStore.UNKNOWN,
+				done -> problem[0] = done);
+		steps.settle();
+		assertNull(problem[0]);
+		return project.document(path(path));
+	}
+
+	@Test
+	public void allOfItComesBackAndIsShownNowhereMeanwhile()
+			throws IOException {
+		put("lib/noise/big.bin", "x".repeat(17 << 20));
+		for (int i = 0; i < 2000; ++i) {
+			put("lib/noise/many/f" + i, "x");
+		}
+		if (!linked) {
+			new File(root, "lib/noise/a.glsl").setReadable(false, false);
+			Files.createSymbolicLink(new File(root, "lib/noise/link").toPath(),
+					temp.newFile().toPath());
+		}
+		Map<String, Long> before = there();
+
+		OpenProject.Undo undo = deleted("lib/noise");
+
+		assertEquals(List.of("glow"), names("lib"));
+		assertEquals(new OpenProject.Restored(path("lib/noise")),
+				restore(undo));
+		assertEquals(before, there());
+		assertEquals(List.of("glow", "noise"), names("lib"));
+	}
+
+	private List<String> names(String folder) {
+		List<String> names = new ArrayList<>();
+		for (OpenProject.Item item : project.list(path(folder)).items()) {
+			names.add(item.path().getFileName());
+		}
+		return names;
+	}
+
+	@Test
+	public void nothingIsLeftOnceTheMessageWent() throws IOException {
+		letGo(deleted("lib/noise"));
+
+		assertNothingOf("noise");
+	}
+
+	@Test
+	public void unsavedTextComesBackWithItsUndo() throws IOException {
+		Document document = load("lib/noise/a.glsl");
+		document.replace(0, 1, Text.of("typed"));
+		var asked = (OpenProject.Unsaved) delete("lib/noise", Map.of());
+		var gone = (OpenProject.Deleted) delete("lib/noise", asked.texts());
+		assertTrue(project.unsaved().isEmpty());
+		assertTrue(new ProjectSessions(state).unsaved(project.id())
+				.isEmpty());
+
+		restore(gone.undo());
+
+		assertEquals(Set.of(path("lib/noise/a.glsl")), project.unsaved());
+		assertTrue(project.conflicts().isEmpty());
+		Document back = load("lib/noise/a.glsl");
+		assertEquals("typed", back.text().toString());
+		back.undo();
+		assertEquals("a", back.text().toString());
+
+		back.redo();
+		asked = (OpenProject.Unsaved) delete("lib/noise", Map.of());
+		letGo(((OpenProject.Deleted) delete("lib/noise",
+				asked.texts())).undo());
+		assertNothingOf("noise");
+	}
+
+	@Test
+	public void textTypedSinceStaysAndNothingElseOfTheFileIsKept()
+			throws IOException {
+		Document document = load("lib/noise/a.glsl");
+		document.replace(0, 1, Text.of("typed"));
+		var asked = (OpenProject.Unsaved) delete("lib/noise", Map.of());
+		OpenProject.Moved[] gone = {null};
+		project.delete(path("lib/noise"), asked.texts(), true,
+				done -> gone[0] = done);
+		document.replace(0, 5, Text.of("later"));
+		steps.settle();
+		project.persist();
+		steps.settle();
+
+		restore(((OpenProject.Deleted) gone[0]).undo());
+
+		assertEquals("later", load("lib/noise/a.glsl").text().toString());
+		assertEquals(Set.of(path("lib/noise/a.glsl")), project.unsaved());
+		assertEquals(1, new Journal(new File(new File(state, project.id()),
+				"drafts")).noted(new Journal.Move(path("lib"), null))
+				.files().size());
+	}
+
+	@Test
+	public void aTakenNameIsRefusedAndCanBeAskedAgain() throws IOException {
+		OpenProject.Undo undo = deleted("lib/noise");
+		put("lib/noise/theirs.glsl", "theirs");
+
+		var refused = (OpenProject.Refused) restore(undo);
+		assertEquals("lib/noise exists", refused.reason());
+
+		OpenProject.Undo theirs = deleted("lib/noise");
+		assertTrue(restore(undo) instanceof OpenProject.Restored);
+		assertEquals("a", load("lib/noise/a.glsl").text().toString());
+		letGo(theirs);
+		assertTrue(there().containsKey("lib/noise/a.glsl"));
+	}
+
+	@Test
+	public void twoFoldersComeBackInEitherOrder() throws IOException {
+		Map<String, Long> before = there();
+		for (boolean first : new boolean[]{true, false}) {
+			OpenProject.Undo noise = deleted("lib/noise");
+			OpenProject.Undo lib = deleted("lib");
+			restore(first ? noise : lib);
+			restore(first ? lib : noise);
+			assertEquals(before, there());
+		}
+		deleted("lib/noise");
+		letGo(deleted("lib"));
+		assertNothingOf("lib");
+	}
+
+	@Test
+	public void itFollowsTheFolderAroundIt() throws IOException {
+		OpenProject.Undo undo = deleted("lib/noise");
+		project.rename(path("lib"), path("mine"), done -> {
+		});
+		steps.settle();
+
+		assertEquals(new OpenProject.Restored(path("mine/noise")),
+				restore(undo));
+		assertTrue(there().containsKey("mine/noise/a.glsl"));
+
+		undo = deleted("mine/noise");
+		project.rename(path("mine"), path("lib"), done -> {
+		});
+		letGo(undo);
+		assertNothingOf("noise");
+	}
+
+	@Test
+	public void theProjectMayBeClosedAndOpenedMeanwhile()
+			throws IOException {
+		OpenProject.Undo undo = deleted("lib/noise");
+		project.close();
+		steps.settle();
+		open();
+
+		assertTrue(restore(undo) instanceof OpenProject.Restored);
+		assertTrue(there().containsKey("lib/noise/.git/config"));
+	}
+
+	@Test
+	public void aRefusedRenameDeletesNothing() throws IOException {
+		if (linked) {
+			documents.nodes.values().forEach(node -> node.flags &=
+					~android.provider.DocumentsContract.Document
+							.FLAG_SUPPORTS_RENAME);
+		} else {
+			assertTrue(new File(root, "lib").setWritable(false));
+		}
+		Map<String, Long> before = there();
+		Boolean[] undoable = {null};
+		project.undoable(path("lib/noise"), can -> undoable[0] = can);
+		steps.settle();
+		assertEquals(false, undoable[0]);
+
+		assertTrue(delete("lib/noise", Map.of())
+				instanceof OpenProject.Refused);
+
+		assertEquals(before, there());
+		new File(root, "lib").setWritable(true);
+		open();
+		assertEquals(before, there());
+	}
+
+	// Wherever the process ends, the folder is whole or gone, and nothing
+	// of a gone one is left.
+	@Test
+	public void theProcessMayEndAtEveryStep() throws IOException {
+		int whole = 0;
+		for (int at = 1; ; ++at) {
+			Document document = load("lib/noise/a.glsl");
+			document.replace(0, document.text().length(), Text.of("typed" + at));
+			project.persist();
+			steps.settle();
+			var asked = (OpenProject.Unsaved) delete("lib/noise", Map.of());
+			disk.arm(FaultyDisk.Fault.DIE, at);
+			try {
+				OpenProject.Undo undo = ((OpenProject.Deleted) delete(
+						"lib/noise", asked.texts())).undo();
+				restore(undo);
+				Asides.letGo(undo.aside());
+			} catch (FaultyDisk.Death e) {
+				// The next start finds what it left.
+			}
+			boolean died = disk.happened();
+			disk.reset();
+			steps.worker.clear();
+			steps.main.clear();
+			Asides.forgetAll();
+			open();
+
+			if (there().containsKey("lib/noise/a.glsl")) {
+				++whole;
+				assertTrue("at " + at, there().containsKey(
+						"lib/noise/.git/config"));
+				assertEquals("at " + at, "typed" + at,
+						load("lib/noise/a.glsl").text().toString());
+				if (!died) {
+					assertTrue(at > 5 && whole > 1 && whole < at);
+					return;
+				}
+			} else {
+				assertNothingOf("noise");
+				put("lib/noise/a.glsl", "a");
+				put("lib/noise/.git/config", "[core]");
+			}
+		}
+	}
+}

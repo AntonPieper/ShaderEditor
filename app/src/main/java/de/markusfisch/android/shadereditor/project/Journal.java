@@ -186,6 +186,7 @@ final class Journal {
 	private static final String TEMP_PREFIX = ".journal-";
 	private static final String TEMP = ".tmp";
 	private static final String MOVE = "moving";
+	private static final String ASIDES = "asides";
 	// What the format before this one called a journal.
 	private static final String DRAFT = ".draft";
 	// Records are rewritten into a snapshot once they exceed the snapshot's
@@ -270,6 +271,10 @@ final class Journal {
 				abandon.run();
 			}
 		}
+	}
+
+	Asides asides() {
+		return new Asides(new File(dir, ASIDES));
 	}
 
 	private boolean owns() {
@@ -1040,6 +1045,10 @@ final class Journal {
 				header = head(file);
 			} catch (IOException e) {
 				complete = false;
+			}
+			if (header != null && Asides.holds(header.path())) {
+				// Of a file that was deleted and may come back.
+				continue;
 			}
 			if (header != null &&
 					file.getName().equals(name(header.path()))) {

@@ -1228,7 +1228,7 @@ public class LifecycleSequencesTest {
 					deleted = at();
 					project.delete(at(), document.isModified()
 							? Map.of(at(), document.revision())
-							: Map.of(), moved -> {
+							: Map.of(), true, moved -> {
 					});
 				}
 				case REOPEN -> {

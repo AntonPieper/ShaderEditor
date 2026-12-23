@@ -9,8 +9,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * The files opened in a project: where each was scrolled to, and per
@@ -133,7 +135,23 @@ final class OpenedFiles {
 		}
 	}
 
-	Kept kept(ProjectPath file) {
+	// Of all that follow takes in a deletion, in the order looked at.
+	Map<ProjectPath, Kept> kept(Journal.Move move) {
+		Set<ProjectPath> all = new LinkedHashSet<>(files.keySet());
+		all.addAll(rows.keySet());
+		for (List<ProjectPath> row : rows.values()) {
+			all.addAll(row);
+		}
+		Map<ProjectPath, Kept> kept = new LinkedHashMap<>();
+		for (ProjectPath file : all) {
+			if (move.touches(file)) {
+				kept.put(file, kept(file));
+			}
+		}
+		return kept;
+	}
+
+	private Kept kept(ProjectPath file) {
 		Map<ProjectPath, Integer> at = new HashMap<>();
 		for (Map.Entry<ProjectPath, List<ProjectPath>> row : rows.entrySet()) {
 			int index = row.getValue().indexOf(file);
@@ -146,23 +164,27 @@ final class OpenedFiles {
 				own != null ? new ArrayList<>(own) : null);
 	}
 
-	// The deleted file is there again.
-	void putBack(ProjectPath file, Kept kept) {
+	// The deleted files are there again.
+	void putBack(Map<ProjectPath, Kept> deleted) {
 		// First in the order looked at: the file before stays the one it was.
 		Map<ProjectPath, int[]> later = new LinkedHashMap<>(files);
 		files.clear();
-		if (kept.scroll() != null) {
+		deleted.forEach((file, kept) -> {
 			files.put(file, kept.scroll());
-		}
-		files.putAll(later);
-		if (kept.own() != null) {
-			rows.put(file, new ArrayList<>(kept.own()));
-		}
-		for (Map.Entry<ProjectPath, Integer> at : kept.at().entrySet()) {
-			List<ProjectPath> row = rows.get(at.getKey());
-			if (row != null && !row.contains(file) && row.size() < MOST - 1) {
-				row.add(Math.min(at.getValue(), row.size()), file);
+			if (kept.own() != null) {
+				rows.put(file, new ArrayList<>(kept.own()));
 			}
+		});
+		files.putAll(later);
+		for (int i = 0; i < MOST; ++i) {
+			int index = i;
+			deleted.forEach((file, kept) -> kept.at().forEach((shader, at) -> {
+				List<ProjectPath> row = rows.get(shader);
+				if (at == index && row != null && !row.contains(file) &&
+						row.size() < MOST - 1) {
+					row.add(Math.min(at, row.size()), file);
+				}
+			}));
 		}
 		last = null;
 		++version;

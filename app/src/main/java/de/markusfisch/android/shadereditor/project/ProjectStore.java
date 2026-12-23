@@ -18,7 +18,7 @@ public interface ProjectStore extends ProjectFiles {
 	record Unlisted(String reason) implements Listing {
 	}
 
-	// In no particular order.
+	// In no particular order, without what was set aside (Asides).
 	record Entries(List<Entry> entries) implements Listing {
 		public Entries {
 			entries = List.copyOf(entries);

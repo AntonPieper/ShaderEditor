@@ -336,7 +336,7 @@ public class LastPictureTest {
 
 	private void delete(String name) {
 		OpenProject.Moved[] said = {null};
-		project.delete(path(name), Map.of(), moved -> said[0] = moved);
+		project.delete(path(name), Map.of(), true, moved -> said[0] = moved);
 		disk.settle();
 		assertEquals(OpenProject.Deleted.class, said[0].getClass());
 	}

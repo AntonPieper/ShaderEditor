@@ -78,10 +78,15 @@ final class Following {
 				return true;
 			}
 			moves.remove(0);
-			return moves.isEmpty() && file.delete() || write(moves);
+			return set(moves);
 		} catch (IOException e) {
 			return false;
 		}
+	}
+
+	// Returns whether these are kept, by no file when there are none.
+	synchronized boolean set(List<Journal.Move> moves) {
+		return moves.isEmpty() && StateFile.remove(file) || write(moves);
 	}
 
 	/**

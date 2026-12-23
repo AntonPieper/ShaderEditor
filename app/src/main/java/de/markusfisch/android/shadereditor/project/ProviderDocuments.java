@@ -64,7 +64,7 @@ public final class ProviderDocuments {
 		for (String name : names) {
 			try {
 				File file = new File(folder, name);
-				if (!DirectoryProjectFiles.isLink(file)) {
+				if (!Asides.is(name) && !DirectoryProjectFiles.isLink(file)) {
 					children.put(child(parentId, name), file);
 				}
 			} catch (IOException e) {

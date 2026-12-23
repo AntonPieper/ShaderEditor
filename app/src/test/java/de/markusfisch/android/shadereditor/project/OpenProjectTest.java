@@ -20,7 +20,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.File;
 import java.io.IOException;
-import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -3529,7 +3528,7 @@ public class OpenProjectTest {
 		// The stored file goes, its journal cannot be removed.
 		disk.undeleted = true;
 		List<OpenProject.Moved> outcomes = new ArrayList<>();
-		project.delete(a, Map.of(a, document.revision()), outcomes::add);
+		project.delete(a, Map.of(a, document.revision()), true, outcomes::add);
 		edit(project, document, "typed after the deletion");
 		settle();
 		assertTrue(outcomes.get(0) instanceof OpenProject.Deleted);
@@ -3554,7 +3553,7 @@ public class OpenProjectTest {
 		flush(project);
 		disk.undeleted = true;
 		List<OpenProject.Moved> outcomes = new ArrayList<>();
-		project.delete(a, Map.of(a, document.revision()), outcomes::add);
+		project.delete(a, Map.of(a, document.revision()), true, outcomes::add);
 		settle();
 		assertTrue(outcomes.get(0) instanceof OpenProject.Deleted);
 		assertFalse(new File(root, "a.glsl").exists());
@@ -4910,7 +4909,7 @@ public class OpenProjectTest {
 		assertEquals(1, histories.list().length);
 
 		// Not without being asked, and not for a text shown before.
-		OpenProject.Moved first = await(done -> project.delete(a, Map.of(),
+		OpenProject.Moved first = await(done -> project.delete(a, Map.of(), true,
 				done));
 		Map<ProjectPath, Integer> texts =
 				((OpenProject.Unsaved) first).texts();
@@ -4918,7 +4917,7 @@ public class OpenProjectTest {
 		assertSame(document, project.document(a));
 		assertEquals("stored", read("a.glsl"));
 		edit(project, document, "mine, and more");
-		OpenProject.Moved stale = await(done -> project.delete(a, texts,
+		OpenProject.Moved stale = await(done -> project.delete(a, texts, true,
 				done));
 		assertTrue(stale instanceof OpenProject.Unsaved);
 		assertNotEquals(texts, ((OpenProject.Unsaved) stale).texts());
@@ -4927,7 +4926,7 @@ public class OpenProjectTest {
 		assertEquals("mine, and more", journaled("a.glsl"));
 
 		OpenProject.Moved deleted = await(done -> project.delete(a,
-				((OpenProject.Unsaved) stale).texts(), done));
+				((OpenProject.Unsaved) stale).texts(), true, done));
 
 		assertEquals(a, ((OpenProject.Deleted) deleted).path());
 		assertEquals(List.of(new OpenProject.Event(1,
@@ -4975,7 +4974,7 @@ public class OpenProjectTest {
 
 		// A file without unsaved text needs no asking.
 		OpenProject.Moved one = await(done -> project.delete(clean,
-				Map.of(), done));
+				Map.of(), true, done));
 		assertEquals(clean, ((OpenProject.Deleted) one).path());
 		assertNull(project.document(clean));
 		assertTrue(heard.contains(1));
@@ -4984,13 +4983,13 @@ public class OpenProjectTest {
 		// A folder asks for every file with unsaved text under it, in
 		// memory or not.
 		OpenProject.Moved asked = await(done -> project.delete(path("lib"),
-				Map.of(), done));
+				Map.of(), true, done));
 		Map<ProjectPath, Integer> texts =
 				((OpenProject.Unsaved) asked).texts();
 		assertEquals(Set.of(unsaved, other), texts.keySet());
 
 		// Storage deleted it; before main knows, the user types.
-		project.delete(path("lib"), texts, moved -> {
+		project.delete(path("lib"), texts, true, moved -> {
 		});
 		worker.step();
 		edit(project, unsavedDocument, "later");
@@ -5016,10 +5015,10 @@ public class OpenProjectTest {
 		refresh(project);
 		assertEquals("the file was deleted", project.conflicts().get(a));
 
-		OpenProject.Moved asked = await(done -> project.delete(a, Map.of(),
+		OpenProject.Moved asked = await(done -> project.delete(a, Map.of(), true,
 				done));
 		OpenProject.Moved deleted = await(done -> project.delete(a,
-				((OpenProject.Unsaved) asked).texts(), done));
+				((OpenProject.Unsaved) asked).texts(), true, done));
 
 		assertEquals(new OpenProject.Deleted(a, null), deleted);
 		assertTrue(project.unsaved().isEmpty());
@@ -5036,11 +5035,11 @@ public class OpenProjectTest {
 		ProjectPath a = path("a.glsl");
 		Document document = document(project, "a.glsl");
 		edit(project, document, "mine");
-		OpenProject.Moved asked = await(done -> project.delete(a, Map.of(),
+		OpenProject.Moved asked = await(done -> project.delete(a, Map.of(), true,
 				done));
 
 		OpenProject.Moved refused = await(done -> project.delete(a,
-				((OpenProject.Unsaved) asked).texts(), done));
+				((OpenProject.Unsaved) asked).texts(), true, done));
 
 		assertEquals(ProjectStore.Refusal.UNSUPPORTED,
 				((OpenProject.Refused) refused).refusal());
@@ -5124,7 +5123,7 @@ public class OpenProjectTest {
 		ProjectPath a = path("a.glsl");
 		Document document = shown(project, "a.glsl", "stored");
 		OpenProject.Moved[] moved = {null};
-		project.delete(a, Map.of(), done -> moved[0] = done);
+		project.delete(a, Map.of(), true, done -> moved[0] = done);
 		edit(project, document, "typed");
 		settle();
 
@@ -5256,10 +5255,10 @@ public class OpenProjectTest {
 		Document document = shown(project, "a.glsl", "SECRET stored");
 		edit(project, document, "SECRET discarded");
 		flush(project);
-		OpenProject.Moved asked = await(done -> project.delete(a, Map.of(),
+		OpenProject.Moved asked = await(done -> project.delete(a, Map.of(), true,
 				done));
 		OpenProject.Moved deleted = await(done -> project.delete(a,
-				((OpenProject.Unsaved) asked).texts(), done));
+				((OpenProject.Unsaved) asked).texts(), true, done));
 		OpenProject.Undo undo = ((OpenProject.Deleted) deleted).undo();
 		assertEquals(List.of(), holding("SECRET"));
 
@@ -5362,175 +5361,25 @@ public class OpenProjectTest {
 			}
 		});
 
-		assertNull(deleted(project, path("a.glsl")));
-		assertNull(deleted(project, path("lib")));
+		assertEquals(new OpenProject.Deleted(path("a.glsl"), null),
+				await((Callback<OpenProject.Moved> done) -> project.delete(path("a.glsl"), Map.of(), false,
+						done)));
+		assertEquals(new OpenProject.Deleted(path("lib"), null),
+				await((Callback<OpenProject.Moved> done) -> project.delete(path("lib"), Map.of(), false,
+						done)));
 
 		assertEquals(0, root.list().length);
 	}
 
 	private OpenProject.Undo deleted(OpenProject project, ProjectPath path) {
 		OpenProject.Moved deleted = await(done -> project.delete(path,
-				Map.of(), done));
+				Map.of(), true, done));
 		return ((OpenProject.Deleted) deleted).undo();
 	}
 
 	private OpenProject.Moved restored(OpenProject project,
 			OpenProject.Undo undo) {
 		return await(done -> project.restore(undo, done));
-	}
-
-	private void put(String name, String text) throws IOException {
-		File file = new File(root, name);
-		file.getParentFile().mkdirs();
-		Files.write(file.toPath(), text.getBytes(StandardCharsets.UTF_8));
-	}
-
-	private void putFolder() throws IOException {
-		put("lib/noise/noise.glsl", "float n;\n");
-		put("lib/noise/.notes", "mine\n");
-		put("lib/noise/deep/more.glsl", "float more;\n");
-		new File(root, "lib/noise/empty").mkdirs();
-	}
-
-	private void assertFolderThere() throws IOException {
-		assertEquals("float n;\n", read("lib/noise/noise.glsl"));
-		assertEquals("mine\n", read("lib/noise/.notes"));
-		assertEquals("float more;\n", read("lib/noise/deep/more.glsl"));
-		assertTrue(new File(root, "lib/noise/empty").isDirectory());
-	}
-
-	@Test
-	public void aDeletedFolderComesBackWithEverythingInIt() throws IOException {
-		putFolder();
-		OpenProject project = open();
-		ProjectPath noise = path("lib/noise");
-		Document document = shown(project, "lib/noise/noise.glsl");
-		document.select(2, 2);
-
-		assertTrue(await((Callback<Boolean> done) ->
-				project.undoable(noise, done)));
-		OpenProject.Undo undo = deleted(project, noise);
-		assertFalse(new File(root, "lib/noise").exists());
-		assertEquals(path("lib/noise/noise.glsl"), undo.shown());
-		assertEquals(new OpenProject.Restored(noise),
-				restored(project, undo));
-
-		assertFolderThere();
-		assertEquals(new Document.Selection(2, 2),
-				shown(project, "lib/noise/noise.glsl").selection());
-	}
-
-	// Unsaved text saved while the question stands is part of what Undo
-	// brings back.
-	@Test
-	public void whatWasSavedWhileAskedComesBack() throws IOException {
-		put("lib/noise/noise.glsl", "old");
-		OpenProject project = open();
-		Document document = shown(project, "lib/noise/noise.glsl");
-		edit(project, document, "an hour of work");
-		OpenProject.Unsaved asked = (OpenProject.Unsaved) await(
-				(Callback<OpenProject.Moved> done) -> project.delete(
-						path("lib/noise"), Map.of(), done));
-		save(project, false);
-		OpenProject.Moved deleted = await(done -> project.delete(
-				path("lib/noise"), asked.texts(), done));
-
-		restored(project, ((OpenProject.Deleted) deleted).undo());
-
-		assertEquals("an hour of work", read("lib/noise/noise.glsl"));
-	}
-
-	@Test
-	public void aHalfDeletedFolderIsWrittenBack() throws IOException {
-		putFolder();
-		OpenProject project = open();
-		File deep = new File(root, "lib/noise/deep");
-		assertTrue(deep.setWritable(false));
-		try {
-			OpenProject.Moved moved = await(done -> project.delete(
-					path("lib/noise"), Map.of(), done));
-
-			assertTrue(moved instanceof OpenProject.Refused);
-			assertFolderThere();
-		} finally {
-			deep.setWritable(true);
-		}
-	}
-
-	@Test
-	public void aPutBackThatCannotBeWrittenKeepsWhatItWroteAndWritesTheRestNextTime()
-			throws IOException {
-		putFolder();
-		ProjectStore real = new DirectoryProjectFiles(root);
-		boolean[] full = {false};
-		int[] writes = {0};
-		OpenProject project = open((ProjectStore) Proxy.newProxyInstance(
-				ProjectStore.class.getClassLoader(),
-				new Class<?>[]{ProjectStore.class},
-				(proxy, method, args) -> full[0] &&
-						method.getName().equals("write") && ++writes[0] == 2
-						? new ProjectStore.Refused(
-								ProjectStore.Refusal.FAILED, "full")
-						: method.invoke(real, args)));
-		OpenProject.Undo undo = deleted(project, path("lib/noise"));
-
-		full[0] = true;
-		assertTrue(restored(project, undo) instanceof OpenProject.Refused);
-		assertTrue(new File(root, "lib/noise").isDirectory());
-		put("lib/noise/theirs.glsl", "theirs");
-
-		full[0] = false;
-		assertTrue(restored(project, undo) instanceof OpenProject.Restored);
-		assertFolderThere();
-		assertEquals("theirs", read("lib/noise/theirs.glsl"));
-	}
-
-	@Test
-	public void noFileIsWrittenOverAndAFolderThatIsGoneIsMadeAnew()
-			throws IOException {
-		put("Sun/a.glsl", "a");
-		put("Sun/b.glsl", "b");
-		OpenProject project = open();
-		OpenProject.Undo undo = deleted(project, path("Sun"));
-		put("Sun/a.glsl", "new");
-
-		assertTrue(restored(project, undo) instanceof OpenProject.Refused);
-		assertEquals("new", read("Sun/a.glsl"));
-		assertEquals("b", read("Sun/b.glsl"));
-
-		OpenProject.Undo file = deleted(project, path("Sun/b.glsl"));
-		assertTrue(new File(root, "Sun/a.glsl").delete());
-		assertTrue(new File(root, "Sun").delete());
-		assertTrue(restored(project, file) instanceof OpenProject.Restored);
-		assertEquals("b", read("Sun/b.glsl"));
-	}
-
-	// What cannot be kept whole has no Undo, and that is known beforehand.
-	@Test
-	public void aFolderWithGitInItIsNotKept() throws IOException {
-		put("clone/a.glsl", "a");
-		put("clone/.git/HEAD", "x");
-		OpenProject project = open();
-
-		assertFalse(await((Callback<Boolean> done) ->
-				project.undoable(path("clone"), done)));
-		assertNull(deleted(project, path("clone")));
-		assertFalse(new File(root, "clone").exists());
-	}
-
-	@Test
-	public void aFolderTooLargeToKeepIsDeletedWithoutUndo() throws IOException {
-		put("big/a.glsl", "a");
-		try (var file = new java.io.RandomAccessFile(
-				new File(root, "big/b.bin"), "rw")) {
-			file.setLength(Document.MAX_BYTES);
-		}
-		OpenProject project = open();
-
-		assertFalse(await((Callback<Boolean> done) ->
-				project.undoable(path("big"), done)));
-		assertNull(deleted(project, path("big")));
-		assertFalse(new File(root, "big").exists());
 	}
 
 	@Test
@@ -6582,7 +6431,7 @@ public class OpenProjectTest {
 				shown(project, moved.toString()).selection());
 
 		assertTrue(this.<OpenProject.Moved>await(done -> project.delete(
-				path("include"), Map.of(), done)) instanceof
+				path("include"), Map.of(), true, done)) instanceof
 				OpenProject.Deleted);
 		assertNull(project.scroll(moved));
 		// A file of the same name is another one.
@@ -6617,7 +6466,7 @@ public class OpenProjectTest {
 		// Deleted while it is the one shown.
 		shown(project, "include/b.glsl");
 		assertTrue(this.<OpenProject.Moved>await(done -> project.delete(
-				path("include/b.glsl"), Map.of(), done)) instanceof
+				path("include/b.glsl"), Map.of(), true, done)) instanceof
 				OpenProject.Deleted);
 		project.keepPlace(path("include/b.glsl"), new int[]{0, 1, 1});
 		assertNull(project.scroll(path("include/b.glsl")));
@@ -7002,8 +6851,8 @@ public class OpenProjectTest {
 			assertEquals(row, project.row());
 			assertArrayEquals(new int[]{0, 5, 1},
 					project.scroll(path("a.glsl")));
-			// The same one again finds nothing missing and changes nothing.
-			assertTrue(restored(project, undo) instanceof OpenProject.Restored);
+			// The same one again is refused and changes nothing.
+			assertTrue(restored(project, undo) instanceof OpenProject.Refused);
 			assertEquals(row, project.row());
 		}
 		assertEquals(new Document.Selection(12, 12),
