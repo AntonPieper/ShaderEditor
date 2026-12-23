@@ -58,11 +58,15 @@ public final class FolderChoice {
 					item.row() != null && Explore.isLine(item.row())) {
 				continue;
 			}
+			if (item.row() == null) {
+				dropHeading(items);
+			}
 			items.add(item.row() == null || item.row().kind() == Row.Kind.MORE
 					? item
 					: choosing(item, listing.readOnly(), places, moving,
 							stays));
 		}
+		dropHeading(items);
 		if (elsewhere != null) {
 			items.add(new Item(null, new Row(ELSEWHERE, Row.Kind.FOLDER,
 					Row.Picture.of(Row.Picture.Icon.ELSEWHERE), elsewhere,
@@ -71,6 +75,14 @@ public final class FolderChoice {
 					EnumSet.noneOf(Row.Mark.class), Tap.ELSEWHERE));
 		}
 		return items;
+	}
+
+	// The heading at the end, under which nothing was left.
+	private static void dropHeading(List<Item> items) {
+		int last = items.size() - 1;
+		if (last >= 0 && items.get(last).row() == null) {
+			items.remove(last);
+		}
 	}
 
 	// readOnly: nothing of the folder listed can be changed.

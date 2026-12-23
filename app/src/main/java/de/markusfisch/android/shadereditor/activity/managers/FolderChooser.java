@@ -269,6 +269,10 @@ final class FolderChooser {
 	/** Choose a library: the button says which folder it adds. */
 	void library() {
 		dialog.setTitle(R.string.library_add_mine);
+		TextView title = view.findViewById(R.id.chooser_title);
+		title.setText(R.string.library_add_mine);
+		title.setVisibility(View.VISIBLE);
+		ViewCompat.setAccessibilityHeading(title, true);
 		library = true;
 		// Listed before it was known what for.
 		browser.refresh();

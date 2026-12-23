@@ -77,6 +77,24 @@ public class FolderChoiceTest {
 		assertEquals(1, choose(listing(false, null, top)).size());
 	}
 
+	@Test
+	public void aHeadingStandsOnlyOverWhatFollows() {
+		Listing listing = new Listing("ShaderEditor", null, false, true,
+				Listing.Bar.NEW, List.of(
+						new Listing.Section("Explore", List.of(Explore.block(
+								Explore.COMMUNITY, "Community", "Shared", null,
+								Level.root("examples"), List.of()))),
+						new Listing.Section("My folders", rows(TOP, "a/")),
+						new Listing.Section("Empty", List.of())), null);
+
+		List<Item> items = FolderChoice.items(listing, TOP,
+				FolderChoiceTest::find, "Another folder", null, null);
+		assertEquals(3, items.size());
+		assertEquals("My folders", items.get(0).heading());
+		assertEquals("a", items.get(1).row().name());
+		assertEquals(Tap.ELSEWHERE, items.get(2).tap());
+	}
+
 	// Only the row of a place can be lost, not a folder inside of it, which
 	// is listed because it was read.
 	@Test
