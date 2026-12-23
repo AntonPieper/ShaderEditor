@@ -616,7 +616,7 @@ public final class ProjectFileManager {
 		OpenProject project = left.getProject();
 		Object drawn = engine.drawn(Arrays.asList(key, project.running()));
 		if (drawn != null) {
-			project.setDrawn(drawn);
+			holds.setDrawn(project, drawn);
 		}
 		project.setEditorState(left.getPath(), editor.getDocumentState());
 		project.setListener(null, null);

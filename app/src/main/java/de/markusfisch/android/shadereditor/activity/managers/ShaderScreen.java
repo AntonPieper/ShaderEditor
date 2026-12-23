@@ -63,7 +63,7 @@ public interface ShaderScreen {
 
 	void onPause();
 
-	void onDestroy(boolean finishing);
+	void onDestroy();
 
 	void onNewIntent(@Nullable Intent intent);
 

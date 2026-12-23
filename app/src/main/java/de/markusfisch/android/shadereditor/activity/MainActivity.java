@@ -18,6 +18,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
+import androidx.lifecycle.ViewModelProvider;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -154,8 +155,10 @@ public class MainActivity extends AppCompatActivity {
 		screen = getResources().getBoolean(R.bool.project_mode)
 				? new LibraryScreen(this, editorFragment, uiManager,
 						shaderViewManager, extraKeysManager,
-						navigationManager, dataSource, shaderViewListener,
-						createScreenHost())
+						navigationManager, dataSource,
+						new ViewModelProvider(this, ScreenModel.FACTORY)
+								.get(ScreenModel.class),
+						shaderViewListener, createScreenHost())
 				: new DatabaseScreen(this, editorFragment, uiManager,
 						shaderViewManager, navigationManager, dataSource,
 						shaderViewListener, createScreenHost());
@@ -338,7 +341,7 @@ public class MainActivity extends AppCompatActivity {
 	@Override
 	protected void onDestroy() {
 		if (screen != null) {
-			screen.onDestroy(isFinishing());
+			screen.onDestroy();
 		}
 		if (extraKeysManager != null) {
 			extraKeysManager.destroy();

@@ -121,7 +121,7 @@ final class ProjectLinks implements FileLinks {
 	@NonNull
 	private final Context context;
 	@NonNull
-	private final Projects projects;
+	private final ProjectHolds holds;
 	@NonNull
 	private final Host host;
 	// In pixels.
@@ -171,10 +171,10 @@ final class ProjectLinks implements FileLinks {
 	// Counts the forgettings; a listing made before one is void.
 	private int generation;
 
-	ProjectLinks(@NonNull Context context, @NonNull Projects projects,
+	ProjectLinks(@NonNull Context context, @NonNull ProjectHolds holds,
 			@NonNull Host host) {
 		this.context = context.getApplicationContext();
-		this.projects = projects;
+		this.holds = holds;
 		this.host = host;
 		size = Math.round(64 * context.getResources()
 				.getDisplayMetrics().density);
@@ -186,8 +186,8 @@ final class ProjectLinks implements FileLinks {
 	}
 
 	// The key back shows where the last jump left from, as long as there is
-	// a way back; the project keeps it, also for the screen made again after
-	// a configuration change.
+	// a way back; the holds keep it while the project is held, also for the
+	// screen made again after a configuration change.
 	void show(@NonNull OpenProject project, @NonNull ProjectPath file) {
 		if (project == this.project) {
 			changed();
@@ -201,12 +201,7 @@ final class ProjectLinks implements FileLinks {
 		forget();
 		this.project = project;
 		this.file = file;
-		if (project.wayBack() instanceof WayBack kept) {
-			way = kept;
-		} else {
-			way = new WayBack();
-			project.setWayBack(way);
-		}
+		way = holds.wayBack(project);
 		showWay();
 	}
 
@@ -250,9 +245,7 @@ final class ProjectLinks implements FileLinks {
 	}
 
 	void destroy() {
-		if (way != null) {
-			way.release(this);
-		}
+		holds.releaseWaysBack(this);
 		hide();
 		listings.shutdownNow();
 	}
@@ -477,7 +470,7 @@ final class ProjectLinks implements FileLinks {
 		if (open == null) {
 			return;
 		}
-		projects.change(open.id(), files -> {
+		holds.projects().change(open.id(), files -> {
 			byte[] bytes;
 			try {
 				bytes = (include
@@ -618,7 +611,7 @@ final class ProjectLinks implements FileLinks {
 			}
 		}
 		if (project != null && !declaring.isEmpty()) {
-			projects.constantRenamed(project.id(), declaring, from, to,
+			holds.projects().constantRenamed(project.id(), declaring, from, to,
 					problem -> {
 						if (problem != null) {
 							host.failed(problem);
@@ -728,7 +721,7 @@ final class ProjectLinks implements FileLinks {
 	// As it ran last. Off the main thread.
 	@Nullable
 	private Bitmap preview(@NonNull String id, @NonNull ProjectPath path) {
-		Previews previews = projects.previews(id);
+		Previews previews = holds.projects().previews(id);
 		Previews.Picture picture = previews != null
 				? previews.get(path)
 				: null;
