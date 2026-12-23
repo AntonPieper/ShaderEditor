@@ -12,7 +12,7 @@ precision mediump float;
 #pragma se input "eye.frag" frame=previous
 uniform sampler2D before;
 
-#include "../../lib/pack.glsl"
+#include <pack/pack.glsl>
 
 uniform int frame; // frames drawn since load
 uniform vec2 mouse; // last touch, 0..1 of the screen

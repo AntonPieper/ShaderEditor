@@ -373,7 +373,7 @@ final class ProjectLinks implements FileLinks {
 			return;
 		}
 		ProjectPath path = named.path();
-		boolean image = named.kind() != HostCompletion.Kind.INCLUDE &&
+		boolean image = named.kind().isPicture() &&
 				FileKind.hint(path.getFileName(), null) == FileKind.PICTURE;
 		host.showReference(reference(named, image));
 		Document document = file != null ? open.document(file) : null;
@@ -393,7 +393,7 @@ final class ProjectLinks implements FileLinks {
 				});
 			});
 		}
-		if (named.kind() == HostCompletion.Kind.INCLUDE ||
+		if (!named.kind().isPicture() ||
 				pictures.get(path) != null || unpictured.contains(path)) {
 			return;
 		}
@@ -423,7 +423,7 @@ final class ProjectLinks implements FileLinks {
 			@NonNull HostCompletion.Named named, boolean image) {
 		ProjectPath path = named.path();
 		PassShow show = passShow;
-		boolean code = named.kind() == HostCompletion.Kind.INCLUDE;
+		boolean code = !named.kind().isPicture();
 		return new ExtraKeysManager.Reference(path.getFileName(),
 				pictures.get(path),
 				code

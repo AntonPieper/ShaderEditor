@@ -90,9 +90,11 @@ final class FolderInputs {
 	/**
 	 * Load the file edited and walk the rings of its folder outward to
 	 * the root; choose picks, off the main thread, which files of a
-	 * folder's listing the page lists.
+	 * folder's listing the page lists. With no choose the page lists no
+	 * file: once the file edited is known to be a shader of a folder,
+	 * the listener is told of none at all and there is no walk.
 	 */
-	void open(@NonNull Choose choose, @NonNull Listener listener) {
+	void open(@Nullable Choose choose, @NonNull Listener listener) {
 		ExecutorService walk = this.walk;
 		// The screen below has it open, and closes it.
 		projects.look(key, opened -> {
@@ -141,6 +143,10 @@ final class FolderInputs {
 				? Set.of(now)
 				: InsertTexture.inputs(text, edited, false);
 		inputs = ShaderInputs.of(project);
+		if (choose == null) {
+			listener.onFound(List.of());
+			return;
+		}
 		ProjectPath folder = ShaderInputs.folder(edited);
 		String in = folder != null
 				? folder.getFileName()
