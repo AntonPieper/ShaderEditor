@@ -8,6 +8,17 @@ plugins {
 // LocaleFiltersTest fails when one is missing.
 val appLocales = listOf("en", "ru", "uk", "zh", "zh-rTW")
 
+// The Android jars of the layout tests. Gradle fetches and caches them, so
+// that no test downloads anything. Each is resolved by itself, as two
+// versions of one module do not fit in one configuration.
+val robolectricJars = tasks.register<Sync>("robolectricJars") {
+	listOf(libs.robolectric.sdk23, libs.robolectric.sdk35).forEach {
+		from(configurations.detachedConfiguration(
+			dependencies.create(it.get())).setTransitive(false))
+	}
+	into(layout.buildDirectory.dir("robolectric"))
+}
+
 android {
 	namespace = "de.markusfisch.android.shadereditor"
 
@@ -53,8 +64,14 @@ android {
 	}
 
 	testOptions {
+		// Layouts are inflated and measured, see FileRowLayoutTest.
+		unitTests.isIncludeAndroidResources = true
 		unitTests.all {
 			it.systemProperty("app.locales", appLocales.joinToString(","))
+			it.dependsOn(robolectricJars)
+			it.systemProperty("robolectric.offline", "true")
+			it.systemProperty("robolectric.dependency.dir",
+				layout.buildDirectory.dir("robolectric").get().asFile.path)
 		}
 	}
 
@@ -87,4 +104,7 @@ dependencies {
 	debugImplementation(libs.leakcanary.android)
 
 	testImplementation(libs.junit)
+	testImplementation(libs.robolectric)
+	// The jar of Android 6 lacks the classes of javax.microedition.
+	testImplementation(libs.opengl.api)
 }

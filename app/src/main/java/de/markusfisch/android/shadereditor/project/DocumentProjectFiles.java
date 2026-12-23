@@ -74,6 +74,11 @@ public final class DocumentProjectFiles implements ProjectStore {
 		return read(path, Long.MAX_VALUE);
 	}
 
+	@Override
+	public String noProject() {
+		return OPEN_FOLDER;
+	}
+
 	// Nothing beside the document can be reached, so nothing is there.
 	@Override
 	public boolean exists(ProjectPath path) {
@@ -96,7 +101,7 @@ public final class DocumentProjectFiles implements ProjectStore {
 		} catch (IOException | RuntimeException e) {
 			return new Failed(SafProjectFiles.reason(e, LOST_FILE));
 		} catch (OutOfMemoryError e) {
-			return new Failed("it is too large");
+			return new Failed(NO_MEMORY);
 		}
 	}
 

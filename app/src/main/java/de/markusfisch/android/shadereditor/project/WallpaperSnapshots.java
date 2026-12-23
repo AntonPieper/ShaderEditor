@@ -15,9 +15,10 @@ import java.util.Map;
  */
 public final class WallpaperSnapshots {
 	// origin: the file of the library it was taken of, or null when taken
-	// elsewhere.
+	// elsewhere. speed: of the clock, the one thing chosen that no file holds.
 	public record Snapshot(File folder, ProjectPath entry, float quality,
-			ProjectPath origin, String source, int frameRateLimit) {
+			ProjectPath origin, String source, int frameRateLimit,
+			float speed) {
 		public ProjectFiles files() {
 			return new DirectoryProjectFiles(folder);
 		}
@@ -73,8 +74,18 @@ public final class WallpaperSnapshots {
 								? lines[4]
 								: null,
 						// Since the most frames a second are kept; none before.
-						lines.length > 6 ? limit(lines[5]) : 0)
+						lines.length > 6 ? limit(lines[5]) : 0,
+						lines.length > 7 ? speed(lines[6]) : 1f)
 				: null;
+	}
+
+	// 1 for no number.
+	private static float speed(String line) {
+		try {
+			return Float.parseFloat(line);
+		} catch (NumberFormatException e) {
+			return 1f;
+		}
 	}
 
 	/**
@@ -194,11 +205,12 @@ public final class WallpaperSnapshots {
 	 * install after this one. Returns why it was not installed, or null.
 	 * origin: the file of the library this is, or null. source: the name of
 	 * the folder it was taken from, to say where it is from, or null.
-	 * frameRateLimit: as fast as the screen for 0.
+	 * frameRateLimit: as fast as the screen for 0. numbers: what was chosen
+	 * for its controls, which the snapshot has from then on as its own.
 	 */
-	public String install(Preparation preparation, ProjectPath entry,
+	String install(Preparation preparation, ProjectPath entry,
 			float quality, int frameRateLimit, ProjectPath origin,
-			String source) {
+			String source, OwnNumbers numbers) {
 		if (preparation == null || preparation.plan() == null) {
 			return "the shader has errors; fix them first";
 		}
@@ -224,12 +236,16 @@ public final class WallpaperSnapshots {
 		Map<ProjectPath, ProjectFiles.Content> read = preparation.files();
 		for (SourceAssembly.Dependency used : preparation.uses()) {
 			ProjectFiles.Content content = read.get(used.path());
-			if (content != null && files.write(used.path(), content.bytes(),
-					null) instanceof ProjectStore.Refused refused &&
+			ProjectPath path = used.marks()
+					? ProjectManifest.beside(used.path()) : used.path();
+			byte[] bytes = used.marks() ? ProjectManifest.standIn(path, entry)
+					: content != null ? numbers.into(path, content.bytes())
+					: null;
+			if (bytes != null && files.write(path, bytes, null)
+					instanceof ProjectStore.Refused refused &&
 					refused.refusal() != ProjectStore.Refusal.CONFLICT) {
 				delete(folder);
-				return used.path() + " cannot be copied: " +
-						refused.reason();
+				return path + " cannot be copied: " + refused.reason();
 			}
 		}
 		// Published in one rename; whoever reads sees the old one or the new one
@@ -248,7 +264,8 @@ public final class WallpaperSnapshots {
 					(folder.getName() + "\n" + quality + "\n" + entry + "\n" +
 							(origin != null ? origin : "") + "\n" +
 							(source != null ? source.replace('\n', ' ') : "") +
-							"\n" + Math.max(0, frameRateLimit) + "\n").getBytes(
+							"\n" + Math.max(0, frameRateLimit) + "\n" +
+							numbers.speed() + "\n").getBytes(
 							StandardCharsets.UTF_8))) {
 				delete(folder);
 				return "the snapshot cannot be published";

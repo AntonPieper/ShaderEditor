@@ -114,7 +114,9 @@ public final class SafProjects {
 		}
 		File dir = new File(locator.value());
 		return dir.isDirectory()
-				? new Opened(new DirectoryProjectFiles(dir), null, null)
+				? new Opened(DirectoryProjectFiles.of(dir,
+						UserFilesProvider.getUserFilesDir(context)), null,
+						null)
 				: closed("this folder is no longer available");
 	}
 
@@ -176,10 +178,11 @@ public final class SafProjects {
 		String id = DocumentsContract.getTreeDocumentId(tree);
 		if (UserFilesProvider.AUTHORITY.equals(tree.getAuthority())) {
 			try {
-				File dir = new ProviderDocuments(
-						UserFilesProvider.getUserFilesDir(context)).file(id);
+				File own = UserFilesProvider.getUserFilesDir(context);
+				File dir = new ProviderDocuments(own).file(id);
 				return dir.isDirectory()
-						? new Opened(new DirectoryProjectFiles(dir), null, null)
+						? new Opened(DirectoryProjectFiles.of(dir, own), null,
+								null)
 						: closed("it is not a folder");
 			} catch (FileNotFoundException e) {
 				return closed("this folder is no longer available");

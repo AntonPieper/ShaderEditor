@@ -1,7 +1,6 @@
 package de.markusfisch.android.shadereditor.community;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 
 import org.junit.Test;
@@ -36,7 +35,8 @@ public class CommunityShadersTest {
 				.add("lib/x.glsl", "").add("LICENSE", "MIT").end();
 		Projects.Whole whole = CommunityShaders.whole(new Site.Fetched(
 				shader("Tide"), zip), SITE);
-		assertNull(whole.key());
+		// What the session it was opened in before is found by.
+		assertEquals("0".repeat(64) + "/mira/Tide", whole.key());
 		assertEquals(ProjectPath.parse("Tide/main.frag").value(),
 				whole.entry());
 		assertEquals(3, whole.zip().paths().size());

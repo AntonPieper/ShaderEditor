@@ -1220,7 +1220,21 @@ public final class ShaderTree {
 	}
 
 	static ShaderTree read(CharSequence text, int minimum) {
-		return read(text.toString(), new Symbols(), null, 0, 0, 0, minimum);
+		return read(text.toString(), new Symbols(), null, 0, 0, 0, minimum,
+				100);
+	}
+
+	// As read, of a text that is in GLSL ES version unless a #version of
+	// its own says otherwise, as an included file is in that of the
+	// shader that includes it.
+	public static ShaderTree readIn(CharSequence text, int version) {
+		return read(text.toString(), new Symbols(), null, 0, 0, 0, MINIMUM,
+				version);
+	}
+
+	// What the text is in up to a #version of its own.
+	public int startVersion() {
+		return pieces[0].versionBefore;
 	}
 
 	/**
@@ -1233,9 +1247,10 @@ public final class ShaderTree {
 		// A table of symbols never forgets a spelling; when it holds
 		// far more than the text, start over with a new one.
 		return large || symbols.characters() > 4 * text.length() + SYMBOLS_SLACK
-				? read(text, minimum)
+				? read(text.toString(), new Symbols(), null, 0, 0, 0,
+						minimum, startVersion())
 				: read(text.toString(), symbols, this, start, oldEnd, newEnd,
-						minimum);
+						minimum, startVersion());
 	}
 
 	// As edit(text, start, oldEnd, newEnd), with the changed range found
@@ -1255,11 +1270,13 @@ public final class ShaderTree {
 	}
 
 	private static ShaderTree read(String text, Symbols symbols,
-			ShaderTree old, int start, int oldEnd, int newEnd, int minimum) {
+			ShaderTree old, int start, int oldEnd, int newEnd, int minimum,
+			int version) {
 		int length = text.length();
 		int delta = newEnd - oldEnd;
 		List<Piece> pieces = new ArrayList<>();
 		Environment env = new Environment();
+		env.version = version;
 		// What the directives of the old tree had set up at the place
 		// in its text up to which its pieces were passed, and the names
 		// of the macros that may differ between the two: every name
@@ -1310,7 +1327,7 @@ public final class ShaderTree {
 								count += old.pieces[k].raw.size;
 								pieces.add(old.pieces[k]);
 							}
-							return count > LARGEST ? large(minimum)
+							return count > LARGEST ? large(minimum, version)
 									: new ShaderTree(text, symbols, pieces, reused +
 									old.pieces.length - passed, old.openConditionals,
 									minimum, false);
@@ -1326,7 +1343,7 @@ public final class ShaderTree {
 				piece = readPiece(text, at, symbols, env, budget, minimum,
 						old, newEnd, delta, LARGEST - count);
 				if (piece == null) {
-					return large(minimum);
+					return large(minimum, version);
 				}
 				for (Macro macro : piece.definitions) {
 					touched.add(macro.name());
@@ -1345,8 +1362,9 @@ public final class ShaderTree {
 
 	// The tree of a text too large to read: that of no text, which an
 	// edit does not read on from.
-	private static ShaderTree large(int minimum) {
-		ShaderTree none = read("", minimum);
+	private static ShaderTree large(int minimum, int version) {
+		ShaderTree none = read("", new Symbols(), null, 0, 0, 0, minimum,
+				version);
 		return new ShaderTree("", none.symbols, Arrays.asList(none.pieces), 0,
 				0, minimum, true);
 	}

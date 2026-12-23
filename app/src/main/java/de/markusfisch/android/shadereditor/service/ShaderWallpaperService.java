@@ -255,6 +255,7 @@ public class ShaderWallpaperService extends WallpaperService {
 				runtimeShaderId = ShaderEditorApp.preferences.getWallpaperShader();
 				// Only a file of the library keeps a limit.
 				view.setFrameRateLimit(0);
+				view.getEngine().setSpeed(1f);
 				view.setShader(shader.fragmentShader(), shader.quality(),
 						isPreview()
 						? 0

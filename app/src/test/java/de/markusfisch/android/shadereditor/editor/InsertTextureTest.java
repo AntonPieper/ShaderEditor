@@ -2,12 +2,61 @@ package de.markusfisch.android.shadereditor.editor;
 
 import static org.junit.Assert.assertEquals;
 
+import de.markusfisch.android.shadereditor.project.MicrophoneNotes;
+
 import org.junit.Test;
 
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 
 public class InsertTextureTest {
+	private static final String NOTES = "#pragma se input " +
+			"\"MicrophoneNotes.frag\"\nuniform sampler2D notes;";
+
+	@Test
+	public void whatAFileReadsAlreadyIsFoundWhereItIsRead() {
+		var edited = ProjectPath.parse("Mic/N1.frag").value();
+		String text = "precision mediump float;\n" +
+				"#pragma se input \"MicrophoneNotes.frag\"\n" +
+				"uniform sampler2D microphoneNotes;\n" +
+				"// #pragma se input microphone\n" +
+				"#pragma se input microphone filter=linear\n" +
+				"uniform highp sampler2D samples;\n";
+		assertEquals(2, InsertTexture.readAlready(NOTES, text, edited));
+		assertEquals(5, InsertTexture.readAlready(MicrophoneNotes.samples("microphone"),
+				text, edited));
+		// The same file by another way to it, and not another file.
+		assertEquals(2, InsertTexture.readAlready("#pragma se input " +
+				"\"../Mic/MicrophoneNotes.frag\"\nuniform sampler2D a;",
+				text, edited));
+		assertEquals(0, InsertTexture.readAlready("#pragma se input " +
+				"\"MicrophoneNotes 2.frag\"\nuniform sampler2D a;", text,
+				edited));
+		// A comment reads nothing.
+		assertEquals(0, InsertTexture.readAlready(MicrophoneNotes.samples("microphone"),
+				"// #pragma se input microphone\n", edited));
+		assertEquals(0, InsertTexture.readAlready("uniform float time;",
+				text, edited));
+	}
+
+	@Test
+	public void onlyNotesNeedsAFolderThatCanBeWritten() {
+		assertEquals(InsertTexture.Bringing.READ_ONLY,
+				InsertTexture.bringing(NOTES, true));
+		assertEquals(InsertTexture.Bringing.BRING,
+				InsertTexture.bringing(NOTES, false));
+		// Samples writes no file, so it goes in as any edit does.
+		assertEquals(InsertTexture.Bringing.PLACE,
+				InsertTexture.bringing(MicrophoneNotes.samples("microphone"), true));
+		assertEquals(InsertTexture.Bringing.PLACE,
+				InsertTexture.bringing(MicrophoneNotes.samples("sound"), true));
+		assertEquals(InsertTexture.Bringing.READ_ONLY,
+				InsertTexture.bringing(MicrophoneNotes.notes("sound"), true));
+		assertEquals(InsertTexture.Bringing.BRING, InsertTexture.bringing(
+				"#pragma se input \"noise.png\"\nuniform sampler2D a;",
+				true));
+	}
+
 	@Test
 	public void thePathIsFromTheEditedFilesFolder() {
 		assertEquals("textures/noise.png",
@@ -109,11 +158,11 @@ public class InsertTextureTest {
 	@Test
 	public void neverIntoAnInclude() {
 		assertEquals(InsertTexture.Offer.NOT_A_SHADER, InsertTexture.offer(
-				new InsertTexture.Target(path("lib/noise.glsl"), "",
+				target(path("lib/noise.glsl"), "",
 						ShaderLanguage.GLSL, true, true),
 				path("textures/paper.png")));
 		assertEquals(InsertTexture.Offer.NOT_A_SHADER, InsertTexture.offer(
-				new InsertTexture.Target(path("lib/noise.glsl"), "",
+				target(path("lib/noise.glsl"), "",
 						ShaderLanguage.GLSL, null, true),
 				path("textures/paper.png")));
 	}
@@ -125,21 +174,21 @@ public class InsertTextureTest {
 		String reads = "#pragma se input \"../textures/paper.png\"\n" +
 				"uniform sampler2D paper;\nvoid main() {}";
 		assertEquals(InsertTexture.Offer.READS_ALREADY, InsertTexture.offer(
-				new InsertTexture.Target(path("Ink/main.frag"), reads,
+				target(path("Ink/main.frag"), reads,
 						ShaderLanguage.GLSL, true, false),
 				path("textures/paper.png")));
 		assertEquals(InsertTexture.Offer.READS_ALREADY, InsertTexture.offer(
-				new InsertTexture.Target(path("Ink/main.frag"),
+				target(path("Ink/main.frag"),
 						"  #  pragma se input \"../textures/paper.png\" " +
 								"filter=nearest\nuniform sampler2D p;",
 						ShaderLanguage.GLSL, true, false),
 				path("textures/paper.png")));
 		assertEquals(InsertTexture.Offer.OFFERED, InsertTexture.offer(
-				new InsertTexture.Target(path("Ink/main.frag"), reads,
+				target(path("Ink/main.frag"), reads,
 						ShaderLanguage.GLSL, true, false),
 				path("textures/noise.png")));
 		assertEquals(InsertTexture.Offer.OFFERED, InsertTexture.offer(
-				new InsertTexture.Target(path("Ink/main.frag"),
+				target(path("Ink/main.frag"),
 						"// #pragma se input \"../textures/paper.png\"\n" +
 								"/* #pragma se input " +
 								"\"../textures/paper.png\" */",
@@ -152,7 +201,7 @@ public class InsertTextureTest {
 	@Test
 	public void commentsAreThoseOfTheBuild() {
 		assertEquals(InsertTexture.Offer.OFFERED, InsertTexture.offer(
-				new InsertTexture.Target(path("Ink/main.frag"),
+				target(path("Ink/main.frag"),
 						"// read below \\\n" +
 								"#pragma se input \"../textures/paper.png\"",
 						ShaderLanguage.GLSL, true, false),
@@ -186,10 +235,10 @@ public class InsertTextureTest {
 	// picture already; else the lines for its text now.
 	@Test
 	public void insertGoesOnlyToTheFileShownWhenPressed() {
-		InsertTexture.Target opened = new InsertTexture.Target(
+		InsertTexture.Target opened = target(
 				path("Aurora.frag"), "void main() {}", ShaderLanguage.GLSL,
 				true, false);
-		InsertTexture.Target imported = new InsertTexture.Target(
+		InsertTexture.Target imported = target(
 				path("Clouds/main.frag"), "void main() {}",
 				ShaderLanguage.GLSL, true, false);
 		ProjectPath image = path("textures/noise.png");
@@ -199,7 +248,7 @@ public class InsertTextureTest {
 				InsertTexture.atInsert(opened, imported, image));
 		assertEquals(InsertTexture.Offer.ANOTHER_FILE,
 				InsertTexture.atInsert(opened, null, image));
-		InsertTexture.Target typed = new InsertTexture.Target(
+		InsertTexture.Target typed = target(
 				path("Aurora.frag"), "#pragma se input \"textures/noise.png\"\n" +
 				"uniform sampler2D noise;\nvoid main() {}",
 				ShaderLanguage.GLSL, true, false);
@@ -209,8 +258,14 @@ public class InsertTextureTest {
 
 	private static InsertTexture.Offer offer(String name,
 			ShaderLanguage language, Boolean runs) {
-		return InsertTexture.offer(new InsertTexture.Target(path(name), "",
+		return InsertTexture.offer(target(path(name), "",
 				language, runs, false), path("noise.png"));
+	}
+
+	private static InsertTexture.Target target(ProjectPath path, String text,
+			ShaderLanguage language, Boolean runs, boolean included) {
+		return new InsertTexture.Target(path, Text.of(text), language, runs,
+				included);
 	}
 
 	private static ProjectPath path(String path) {

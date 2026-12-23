@@ -80,7 +80,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	private Syntax pendingSyntax;
 	private Knowledge.Scope pendingScope;
 	@Nullable
-	private Object pendingDocumentState;
+	private int[] pendingScroll;
 	private boolean pendingShaderToy;
 
 	/** Hears the text the update delay after the last edit. */
@@ -270,11 +270,11 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		}
 		if (pendingDocument != null) {
 			editor.showDocument(pendingDocument, pendingSyntax, pendingScope,
-					pendingDocumentState, pendingShaderToy);
+					pendingScroll, pendingShaderToy);
 			pendingDocument = null;
 			pendingSyntax = null;
 			pendingScope = null;
-			pendingDocumentState = null;
+			pendingScroll = null;
 		}
 
 		return view;
@@ -287,6 +287,14 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 			return;
 		}
 		DraftHolder holder = getDraftHolder();
+		outState.putBoolean(CODE_FOCUSED, refocusCode ||
+				editor.getView().isFocused());
+		if (editor.isLargeFile()) {
+			// Its project has the text, the place and the journal.
+			holder.key = null;
+			holder.text = null;
+			return;
+		}
 		String text = editor.getText();
 		if (holder.key == null || !text.equals(holder.text)) {
 			holder.key = UUID.randomUUID().toString();
@@ -302,8 +310,6 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		}
 		holder.retained = editor.getRetainedState();
 		outState.putString(DRAFT_KEY, holder.key);
-		outState.putBoolean(CODE_FOCUSED, refocusCode ||
-				editor.getView().isFocused());
 		editor.saveInstanceState(outState);
 	}
 
@@ -835,24 +841,24 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	/**
 	 * Show document itself, with its undo history and selection, without
 	 * telling the listeners of a change, with the syntax of its file's
-	 * language and with what its file sees of other files; state is
+	 * language and with what its file sees of other files; scroll is
 	 * what getDocumentState returned for it before, or null. shaderToy
 	 * is whether text put in that defines mainImage
 	 * and no main is converted from ShaderToy's form.
 	 */
 	public void showDocument(@NonNull Document document,
 			@NonNull Syntax syntax, @NonNull Knowledge.Scope scope,
-			@Nullable Object state, boolean shaderToy) {
+			@Nullable int[] scroll, boolean shaderToy) {
 		if (editor == null) {
 			pendingText = null;
 			pendingDocument = document;
 			pendingSyntax = syntax;
 			pendingScope = scope;
-			pendingDocumentState = state;
+			pendingScroll = scroll;
 			pendingShaderToy = shaderToy;
 			return;
 		}
-		editor.showDocument(document, syntax, scope, state, shaderToy);
+		editor.showDocument(document, syntax, scope, scroll, shaderToy);
 	}
 
 	/**
@@ -869,7 +875,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 
 	/** Return what the view keeps of the document shown, or null. */
 	@Nullable
-	public Object getDocumentState() {
+	public int[] getDocumentState() {
 		return editor != null ? editor.getDocumentState() : null;
 	}
 
@@ -913,6 +919,9 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 				: -1;
 		if (at < 0 && text != null) {
 			at = text.indexOf("uniform samplerCube " + name + ";");
+		}
+		if (at < 0 && text != null) {
+			at = text.indexOf("uniform highp sampler2D " + name + ";");
 		}
 		if (at > -1) {
 			int line = 1;

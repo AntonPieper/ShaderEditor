@@ -165,8 +165,7 @@ public final class Explore {
 	 * The sections of the root of Explore or of one subject as the
 	 * folders list them, with each example one shader called by its
 	 * folder, saying example under its name. The root gets its subjects
-	 * under folders and, after them, all: every example once, by name,
-	 * the files they share (lib, textures) at the end.
+	 * under folders and, after them, all: every example once, by name.
 	 *
 	 * @param all      the shaders read below the root, or null while
 	 *                 they are not

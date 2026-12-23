@@ -13,7 +13,7 @@ precision mediump float;
 #pragma se input "glass.frag" frame=previous
 uniform sampler2D before;
 
-#include "../../lib/noise.glsl"
+#include <noise/noise.glsl>
 
 uniform vec2 resolution; // size of this pass's picture in pixels
 uniform float time; // seconds since load

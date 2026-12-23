@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.project;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -27,6 +28,8 @@ public class ExamplesCopyTest {
 	@Rule
 	public final TemporaryFolder temp = new TemporaryFolder();
 
+	// A copy is a whole project: all of the example's folder, none of it
+	// reaching above.
 	@Test
 	public void everyExampleBuildsAfterACopyAndAfterASecond()
 			throws IOException {
@@ -40,7 +43,19 @@ public class ExamplesCopyTest {
 			assertBuilds(shader.toString(), lying);
 			for (int time = 0; time < 2; ++time) {
 				Set<String> there = files(library.folder());
-				Made copy = copy(library, examples, shader, lying);
+				Made copy = copy(library, examples, shader);
+				String example = shader.toString().substring(0,
+						shader.toString().lastIndexOf('/'));
+				assertEquals(shader.toString(), files(new File(
+						ExamplesTest.folder(), example)).size(),
+						copy.places().size());
+				for (ProjectPath place : copy.places().values()) {
+					if (!place.getFileName().endsWith(".png")) {
+						assertFalse(place + " leaves its folder",
+								text(library, place.toString())
+										.contains("\"../"));
+					}
+				}
 				ProjectPath copied = copy.places().get(shader);
 				Preparation made = prepare(new DirectoryProjectFiles(
 						library.folder()), copied);
@@ -67,24 +82,20 @@ public class ExamplesCopyTest {
 				ExamplesTest.folder());
 		Library library = library();
 		ProjectPath ink = path("Wallpapers/Ink/main.frag");
-		Preparation lying = prepare(examples, ink);
 		assertEquals(path("Ink/main.frag"),
-				copy(library, examples, ink, lying).places().get(ink));
+				copy(library, examples, ink).places().get(ink));
 		assertEquals(path("Ink 2/main.frag"),
-				copy(library, examples, ink, lying).places().get(ink));
-		// Where it lay, the lines reached lib/ and textures/ two levels up.
-		assertTrue(text(examples, "Wallpapers/Ink/ink.frag")
-				.contains("#include \"../../lib/noise.glsl\""));
-		assertTrue(text(library, "Ink 2/ink.frag")
-				.contains("#include \"../lib/noise.glsl\""));
-		assertTrue(text(library, "Ink 2/main.frag")
-				.contains("#pragma se input \"../textures/noise.png\""));
-		// Never more than the folder and what it reads.
-		assertEquals(Set.of("Ink/main.frag", "Ink/ink.frag", "Ink/seed.frag",
-						"Ink 2/main.frag", "Ink 2/ink.frag", "Ink 2/seed.frag",
-						"lib/noise.glsl", "lib/color.glsl",
-						"textures/noise.png"),
-				files(library.folder()));
+				copy(library, examples, ink).places().get(ink));
+		Set<String> expected = new HashSet<>();
+		for (String folder : List.of("Ink/", "Ink 2/")) {
+			for (String file : List.of("main.frag", "ink.frag", "seed.frag",
+					"shader-project.json", "textures/noise.png",
+					"lib/noise/noise.glsl", "lib/noise/LICENSE",
+					"lib/color/color.glsl", "lib/color/LICENSE")) {
+				expected.add(folder + file);
+			}
+		}
+		assertEquals(expected, files(library.folder()));
 	}
 
 	@Test
@@ -93,21 +104,10 @@ public class ExamplesCopyTest {
 				ExamplesTest.folder());
 		Library library = library();
 		ProjectPath horizon = path("Wallpapers/Horizon/main.frag");
-		Preparation lying = prepare(examples, horizon);
 		assertEquals(path("Horizon.frag"),
-				copy(library, examples, horizon, lying).places()
-						.get(horizon));
+				copy(library, examples, horizon).places().get(horizon));
 		assertEquals(path("Horizon 2.frag"),
-				copy(library, examples, horizon, lying).places()
-						.get(horizon));
-		ProjectPath swirl = path("Patterns/Swirl/main.frag");
-		Preparation turning = prepare(examples, swirl);
-		assertEquals(path("Swirl.frag"),
-				copy(library, examples, swirl, turning).places().get(swirl));
-		assertTrue(text(examples, "Patterns/Swirl/main.frag")
-				.contains("\"../../textures/noise.png\""));
-		assertTrue(text(library, "Swirl.frag")
-				.contains("\"textures/noise.png\""));
+				copy(library, examples, horizon).places().get(horizon));
 	}
 
 	private static void assertBuilds(String name, Preparation preparation) {
@@ -127,16 +127,15 @@ public class ExamplesCopyTest {
 			List<ProjectPath> kept) {
 	}
 
-	private static Made copy(Library library, ProjectFiles source,
-			ProjectPath shader, Preparation lying) {
+	private static Made copy(Library library, ProjectStore source,
+			ProjectPath shader) throws IOException {
 		List<ProjectPath> paths = new ArrayList<>();
-		paths.add(shader);
-		for (ProjectPath read : lying.files().keySet()) {
-			if (!paths.contains(read)) {
-				paths.add(read);
-			}
+		for (String path : Sharing.of(source, shader, shader,
+				BuiltinNames.ALL).files().keySet()) {
+			paths.add(path(path));
 		}
-		Map<ProjectPath, ProjectPath> places = library.places(shader, paths);
+		Map<ProjectPath, ProjectPath> places = library.places(shader, paths, null,
+				OwnNumbers.NONE);
 		assertNotNull(places);
 		Library.Copy copy = library.copy(places);
 		for (ProjectPath path : paths) {
@@ -151,11 +150,6 @@ public class ExamplesCopyTest {
 	private Library library() throws IOException {
 		File userFiles = temp.newFolder("user-files");
 		return new Library(userFiles, temp.newFolder("files"));
-	}
-
-	private static String text(ProjectFiles files, String path) {
-		return new String(((ProjectFiles.Content) files.read(
-				path(path))).bytes(), StandardCharsets.UTF_8);
 	}
 
 	private static String text(Library library, String path)

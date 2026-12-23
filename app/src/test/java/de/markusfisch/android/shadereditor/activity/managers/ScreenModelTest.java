@@ -40,7 +40,7 @@ public class ScreenModelTest {
 		// Without projects: asking them for one fails the test.
 		model = new ViewModelProvider(store, ViewModelProvider.Factory.from(
 				new ViewModelInitializer<>(ScreenModel.class, extras ->
-						new ScreenModel(new ProjectHolds.Shared(null)))))
+						new ScreenModel(new ProjectHolds.Shared(null, 0)))))
 				.get(ScreenModel.class);
 		holds = new ProjectHolds(model.holds());
 		disk = new ProjectOnDisk(temp.getRoot(), "main.frag",
@@ -142,7 +142,7 @@ public class ScreenModelTest {
 		OpenProject[] projects = {examples, project};
 		for (int i = 0; i < 2; ++i) {
 			WayBack way = holds.wayBack(projects[i]);
-			way.push(screen, MAIN, new Document(Text.of("x")), 0, () -> {
+			way.push(screen, MAIN, MAIN, new Document(Text.of("x")), 0, () -> {
 			});
 			places[i] = way.top(screen);
 			assertNotNull(places[i].then);

@@ -5,11 +5,14 @@ import android.os.Bundle;
 import android.view.View;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 
 import java.util.List;
 
+import de.markusfisch.android.shadereditor.activity.managers.FullScreenRules;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
+import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.widget.ShaderView;
 
@@ -110,6 +113,13 @@ public class PreviewActivity extends AppCompatActivity {
 					public void onFramesPerSecond(int fps) {
 						// Invoked from the GL thread.
 						status.fps = fps;
+					}
+
+					@Override
+					public void onOrientation(
+							@Nullable HostDirective.Orientation orientation) {
+						runOnUiThread(() -> setRequestedOrientation(
+								FullScreenRules.requested(orientation)));
 					}
 
 					@Override
