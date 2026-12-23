@@ -245,13 +245,17 @@ public final class TuningSession {
 	public BigDecimal within(@NonNull BigDecimal value) {
 		Text text = document.text();
 		int line = tuned != null ? text.lineOf(tuned.from) : -1;
+		// What stands before the number on its line: the declaration.
+		String head = line < 0 ? ""
+				: text.substring(text.lineStart(line), tuned.from);
 		for (Control control : controls) {
-			// Its line holds nothing else; speed stands on no number.
-			if (control.value() != null && control.line() == line + 1 &&
-					control.file().equals(path)) {
+			// By name: lines typed above move it before a build tells.
+			// Speed stands on no number.
+			if (control.value() != null && control.file().equals(path) &&
+					head.matches("\\s*const\\s.*\\b" + control.constant() +
+							"\\s*=.*")) {
 				// A minus apart from its number is outside what is tuned.
-				int sign = text.substring(text.lineStart(line), tuned.from)
-						.stripTrailing().endsWith("-") ? -1 : 1;
+				int sign = head.stripTrailing().endsWith("-") ? -1 : 1;
 				BigDecimal a = BigDecimal.valueOf(sign * control.min());
 				BigDecimal b = BigDecimal.valueOf(sign * control.max());
 				return value.max(a.min(b)).min(a.max(b));

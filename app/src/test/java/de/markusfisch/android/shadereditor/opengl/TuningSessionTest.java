@@ -130,6 +130,8 @@ public class TuningSessionTest {
 							c[1].indexOf(c[2])), listener());
 			assertEquals(c[1], 0, new BigDecimal(c[3]).compareTo(
 					session.within(new BigDecimal("-100"))));
+			// Also when a line typed above moved it since the build.
+			document.replace(0, 0, Text.of("// typed\n"));
 			assertEquals(c[1], 0, new BigDecimal(c[4]).compareTo(
 					session.within(new BigDecimal("100"))));
 			session.end(false);
