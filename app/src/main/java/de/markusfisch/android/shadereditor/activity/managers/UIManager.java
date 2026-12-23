@@ -874,8 +874,8 @@ public class UIManager implements PassesSheet.Line,
 				: TextUtils.TruncateAt.MIDDLE);
 	}
 
-	// One flag decides the chip's long form and the line: the rate in
-	// the chip, or "4 passes" in it, only while the title keeps its room.
+	// One flag decides the chip's form: the rate in the chip, or
+	// "4 passes" in it, only while the title keeps its room.
 	private void fitFrameRate() {
 		CharSequence frameRate = secondLine.besideQuality();
 		if (slotAway || passesNamed == 0 && frameRate == null) {

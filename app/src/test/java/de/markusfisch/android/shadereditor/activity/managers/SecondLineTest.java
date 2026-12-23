@@ -66,14 +66,16 @@ public class SecondLineTest {
 	}
 
 	@Test
-	public void aShortChipLeavesTheFolderAloneAndKeepsTheRateOutOfTheChip() {
+	public void aShortChipLeadsWithTheRateWhereBothFitWhole() {
 		SecondLine line = new SecondLine();
 		line.setFrameRate("58 fps");
 		line.setOwn("Shaders / Bloom");
 		line.setPassesNamed(true, false);
-		assertEquals("Bloom", line.shown(0, ANY));
+		assertEquals("58 fps \u00b7 Bloom",
+				line.shown(0, text -> text.length() <= 14));
+		assertEquals("Bloom", line.shown(0, text -> text.length() <= 13));
 		assertNull(line.besideQuality());
-		// Before the first rate comes, too.
+		// Before the first rate comes, the folder alone.
 		line.setFrameRate(null);
 		line.setPassesNamed(true, true);
 		assertEquals("Bloom", line.shown(0, ANY));
@@ -141,9 +143,11 @@ public class SecondLineTest {
 		assertEquals("13 fps \u00b7 Explore / Aurora", inExplore(line, 25));
 		assertEquals("13 fps \u00b7 Aurora", inExplore(line, 24));
 		assertEquals("13 fps \u00b7 Aurora", inExplore(line, 1));
-		// A chip that is short for lack of room keeps the rate out.
+		// Beside a short chip the rate leads only where the name fits
+		// behind it.
 		line.setPassesNamed(true, false);
-		assertEquals("Explore / Aurora", inExplore(line, 24));
+		assertEquals("13 fps \u00b7 Aurora", inExplore(line, 24));
+		assertEquals("Aurora", inExplore(line, 14));
 
 		// What is open next has none of it.
 		line.setOwn("Water");

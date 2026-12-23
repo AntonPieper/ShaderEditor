@@ -11,9 +11,9 @@ import java.util.List;
  * otherwise the line of what is open, otherwise the frame rate. When
  * what is open has a line of its own, the frame rate stands beside the
  * quality instead. While the chip names the passes the frame rate leads
- * the line; the folder is cut to the last one while the chip names the
- * passes or a pass is shown, and is alone when the chip is short for
- * lack of room. A line that says what is left of it where there is no
+ * the line wherever both fit whole, and also where they do not while
+ * the chip has its long form; the folder is cut to the last one while
+ * the chip names the passes or a pass is shown. A line that says what is left of it where there is no
  * room for all, as of a shader of Explore, is shown as long as it fits;
  * the frame rate never gives way to it.
  */
@@ -72,7 +72,7 @@ final class SecondLine {
 		chipAway = away;
 	}
 
-	/** Whether the frame rate leads the line. */
+	/** Whether the frame rate leads the line, with room or without. */
 	boolean rateLeads() {
 		return rateFirst || chipAway || passesNamed && longChip;
 	}
@@ -93,35 +93,43 @@ final class SecondLine {
 			return notice;
 		}
 		CharSequence rate = rate();
-		if (own != null && !shorter.isEmpty()) {
-			return longest(rateLeads() && rate != null
-					? rate + " \u00b7 "
-					: "", room);
+		if (own == null) {
+			return rate;
 		}
-		if (own != null && (rateFirst || chipAway || passesNamed)) {
-			// "Shaders / Bloom" is "Bloom"; "▶ file" stays whole.
-			int slash = own.toString().lastIndexOf(" / ");
-			CharSequence tail = slash < 0 || own.charAt(0) == '\u25b6'
-					? own
-					: own.subSequence(slash + 3, own.length());
-			return rateLeads() && rate != null ? rate + " \u00b7 " + tail : tail;
+		// With the passes named the rate leads wherever it fits whole.
+		boolean leads = rateFirst || chipAway || passesNamed;
+		List<CharSequence> lines = new ArrayList<>(shorter);
+		lines.add(0, shorter.isEmpty() && leads ? lastFolder(own) : own);
+		if (leads && rate != null) {
+			String lead = rate + " \u00b7 ";
+			CharSequence line = lead + longest(lead, lines, room).toString();
+			if (rateLeads() || room.fits(line)) {
+				return line;
+			}
 		}
-		return own != null ? own : rate;
+		return longest("", lines, room);
+	}
+
+	// "Shaders / Bloom" is "Bloom"; "\u25b6 file" stays whole.
+	@NonNull
+	private static CharSequence lastFolder(@NonNull CharSequence line) {
+		int slash = line.toString().lastIndexOf(" / ");
+		return slash < 0 || line.charAt(0) == '\u25b6'
+				? line
+				: line.subSequence(slash + 3, line.length());
 	}
 
 	// The longest that fits behind lead; the last one stands whether it
 	// fits or not, as it is all that is left.
 	@NonNull
-	private CharSequence longest(@NonNull String lead, @NonNull Room room) {
-		List<CharSequence> lines = new ArrayList<>(shorter);
-		lines.add(0, own);
-		CharSequence last = lines.remove(lines.size() - 1);
-		for (CharSequence line : lines) {
+	private static CharSequence longest(@NonNull String lead,
+			@NonNull List<CharSequence> lines, @NonNull Room room) {
+		for (CharSequence line : lines.subList(0, lines.size() - 1)) {
 			if (room.fits(lead + line)) {
-				return lead + line;
+				return line;
 			}
 		}
-		return lead + last;
+		return lines.get(lines.size() - 1);
 	}
 
 	@Nullable
