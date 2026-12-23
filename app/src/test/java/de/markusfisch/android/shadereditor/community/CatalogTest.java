@@ -260,6 +260,22 @@ public class CatalogTest {
 		assertEquals(List.of(), later());
 	}
 
+	@Test
+	public void aRenamedOneAtAReloadIsNotNew() throws Exception {
+		look(true);
+		catalog.look(false);
+		server.on(ALL, "{\"version\":1,\"fields\":[\"id\",\"name\"," +
+				"\"author\",\"zip\",\"bytes\",\"sha256\",\"likes\"," +
+				"\"was\",\"entry\"],\"shaders\":[[\"anna/Drizzle\"," +
+				"\"Drizzle\",\"anna\",\"zips/x.zip\",9,\"" + sum("anna/A") +
+				"\",1,[\"anna/A\"]],[\"ben/B\",\"B\",\"ben\"," +
+				"\"zips/y.zip\",9,\"" + sum("ben/B") + "\",5,[]]]}");
+
+		reload();
+
+		assertEquals(List.of("0 0"), came);
+	}
+
 	// Before there was a list, nothing of it is news.
 	@Test
 	public void theFirstListByAReloadSaysNothing() throws Exception {
@@ -848,6 +864,22 @@ public class CatalogTest {
 		assertTrue(catalog.isHidden("anna/Drizzle"));
 	}
 
+	// Another shader may have the same ZIP: it is looked for again.
+	@Test
+	public void afterARemovalTheShelfIsCountedAgain() throws Exception {
+		shelf.putShader(sum("ben/B"), new byte[]{1});
+		look(true);
+		catalog.look(false);
+		Index.Shader shader = catalog.find("ben/B");
+
+		catalog.left(List.of(shader));
+		Runnable counted = posted.poll(30, TimeUnit.SECONDS);
+		assertNotNull("not counted again", counted);
+		counted.run();
+
+		assertTrue(catalog.isHere(shader));
+	}
+
 	@Test
 	public void whatWasCountedBeforeARemovalIsCountedAgain()
 			throws Exception {
@@ -860,7 +892,7 @@ public class CatalogTest {
 		Index.Shader shader = catalog.find("ben/B");
 		catalog.leave(shader);
 		onPhone = Map.of("anna/A", "A");
-		catalog.left(shader);
+		catalog.left(List.of(shader));
 
 		counted.run();
 

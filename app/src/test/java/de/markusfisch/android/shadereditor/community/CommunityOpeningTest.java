@@ -87,8 +87,7 @@ public class CommunityOpeningTest {
 		App(File root) {
 			kept = new File(root, "kept");
 			shelf = new Shelf(new File(root, "cache"), kept, 20 << 20,
-					// Later than the stamps a project that is opened takes.
-					() -> now = Math.max(now + 1, System.currentTimeMillis()));
+					() -> now += 1000);
 			CommunityShaders[] community = {null};
 			projects = new AppOnDisk(new File(root, "projects"),
 					locator -> community[0].files(locator));
@@ -450,15 +449,14 @@ public class CommunityOpeningTest {
 	}
 
 	private void remove(App app, Index.Shader shader) {
-		remove(app, shader, app.shelf.now());
+		remove(app, held(app, shader));
 	}
 
-	// The message of a Remove of since goes.
-	private void remove(App app, Index.Shader shader, long since) {
+	// The message of a Remove that saw this goes.
+	private void remove(App app, List<CommunityShaders.Versions> seen) {
 		Set<String> open = app.projects.open();
 		app.projects.worker.execute(() -> new CommunityShaders(
-				app.projects.sessions, app.shelf)
-				.remove(List.of(shader), since, open));
+				app.projects.sessions, app.shelf).remove(seen, open));
 		app.projects.settle();
 	}
 
@@ -472,18 +470,43 @@ public class CommunityOpeningTest {
 		CommunityShaders shaders = new CommunityShaders(app.projects.sessions,
 				app.shelf);
 
-		long since = app.shelf.now();
+		List<CommunityShaders.Versions> seen = held(app, version(2));
 		shaders.reopen(first.id());
-		remove(app, version(2), since);
+		remove(app, seen);
 		assertNotNull(app.projects.sessions.locator(first.id()));
 
 		// As Back does, which asks Community nothing.
-		since = app.shelf.now();
+		seen = held(app, version(2));
 		OpenProject open = app.projects.open(first.id());
 		app.projects.type(open, "A.frag", "// an hour of work");
-		remove(app, version(2), since);
+		remove(app, seen);
 		assertTrue(app.projects.sessions.holdsText(first.id()));
 		assertTrue(app.shelf.hasShader(version(2).zip().sha256()));
+	}
+
+	// The phone's clock is set while the message stands, or was wrong when
+	// the shader was opened: what counts is that it was opened.
+	@Test
+	public void removeGoesByNoClock() throws Exception {
+		App app = app();
+		Shown first = app.take(version(1));
+		app.take(version(2));
+		CommunityShaders shaders = new CommunityShaders(app.projects.sessions,
+				app.shelf);
+		List<CommunityShaders.Versions> seen = held(app, version(2));
+
+		// Set back: opened now, with an earlier time than all before.
+		now = 0;
+		shaders.reopen(first.id());
+		remove(app, seen);
+		assertNotNull(app.projects.sessions.locator(first.id()));
+
+		// Opened while it was ahead, and not since: it goes.
+		now = 1L << 50;
+		shaders.reopen(first.id());
+		now = 1_000_000;
+		remove(app, version(2));
+		assertNull(app.projects.sessions.locator(first.id()));
 	}
 
 	// Rain became Drizzle and its author made another Rain.
@@ -809,6 +832,22 @@ public class CommunityOpeningTest {
 				one("A.frag", "old")));
 		assertEquals(path("lib/Rain.frag"), shown.path());
 		assertEquals("bo/lib/Rain", app.shader.id());
+		assertEquals(List.of("anna/A"), app.shader.was());
+	}
+
+	// The list's was is filtered where it is read; an entry asked from the
+	// site for a ZIP that is gone brings no id the list left out.
+	@Test
+	public void anEntryOfTheSiteBringsNoIdUsedAgain() throws Exception {
+		Index.Shader now = served("anna/Drizzle",
+				one("Drizzle.frag", MAIN), "Drizzle.frag",
+				List.of("anna/Rain"));
+		server.on("/a.test/lists/by-anna-1.json", list(1, 1, now)
+				.replace("\"entry\":", "\"was\":[\"anna/Rain\"],\"entry\":"));
+		App app = app();
+		app.take(entry("anna/Drizzle", "zips/gone.zip",
+				one("Drizzle.frag", "old")));
+		assertEquals(List.of(), app.shader.was());
 	}
 
 	@Test
@@ -1150,8 +1189,10 @@ public class CommunityOpeningTest {
 
 		assertEquals(Map.of("anna/A", "A"),
 				CommunityShaders.names(app.projects.sessions, app.shelf));
-		assertEquals(second.id(), shaders.last("anna/A").id());
-		assertNull(shaders.last("anna/B"));
+		assertEquals(second.id(), shaders.versions(
+				Index.Shader.unlisted("anna/A", "A")).older());
+		assertNull(shaders.versions(
+				Index.Shader.unlisted("anna/B", "B")).older());
 	}
 
 	// The site answers, but what it sends for the new version is none.

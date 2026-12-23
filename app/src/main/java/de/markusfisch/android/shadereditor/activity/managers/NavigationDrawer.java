@@ -2191,8 +2191,13 @@ public class NavigationDrawer implements ShaderList {
 		String author = shader != null
 				? shader.author()
 				: id.substring(0, id.indexOf('/'));
+		// Taken off the site: only the phone has it.
+		Index.Shader dropped = shader == null && example == null &&
+				others != null ? others.dropped(id) : null;
 		String name = shader != null
 				? shader.name()
+				: dropped != null
+				? dropped.name()
 				: id.substring(id.indexOf('/') + 1);
 		String report = others != null && example == null
 				? others.report(id)
@@ -2222,20 +2227,10 @@ public class NavigationDrawer implements ShaderList {
 				}
 			}
 		};
-		// What no list has is only as the phone has it.
-		AboutMenu.Entry other = shader == null || versions == null ||
-				versions.older() == null
-				? null
-				: versions.waits()
-				? AboutMenu.Entry.UPDATE
-				: AboutMenu.Entry.PREVIOUS;
 		AboutMenu.show(activity, name, author, shader, licence,
-				example != null, report != null, other,
-				versions != null && versions.olderChanged(),
-				versions != null && others.isRemovable(versions)
-						? Formatter.formatShortFileSize(activity,
-						versions.bytes())
-						: null, ofOpen || isOpen(example,
+				example != null, dropped != null, report != null, versions,
+				versions != null && others.isRemovable(versions),
+				ofOpen || isOpen(example,
 						shader)
 						? AboutMenu.ofOpen(host::onSaveCopyOfOpen, chosen)
 						: chosen);
@@ -2317,7 +2312,7 @@ public class NavigationDrawer implements ShaderList {
 	private void remove(@NonNull CommunityShaders.Versions held) {
 		String name = held.shader().name();
 		if (!held.changed()) {
-			removeShader(held.shader());
+			removeShader(held);
 			return;
 		}
 		new MaterialAlertDialogBuilder(activity)
@@ -2325,30 +2320,23 @@ public class NavigationDrawer implements ShaderList {
 						name))
 				.setMessage(R.string.nav_remove_phone_changes)
 				.setPositiveButton(R.string.nav_remove,
-						(d, which) -> removeShader(held.shader()))
+						(d, which) -> removeShader(held))
 				.setNegativeButton(android.R.string.cancel, null)
 				.show();
 	}
 
 	// The open one closes, as a deleted file does, and Undo opens it.
-	private void removeShader(@NonNull Index.Shader shader) {
-		long since = System.currentTimeMillis();
-		Runnable reopen = isOpenVersion(shader) ? host.onCloseOpen() : null;
-		List<Index.Shader> going = List.of(shader);
-		others.leaveOut(going);
-		leftOut();
-		tell(activity.getString(R.string.nav_removed_phone, shader.name()),
-				() -> {
-					others.keep(going);
-					if (reopen != null) {
-						reopen.run();
-					}
-				}, () -> others.remove(going, since));
+	private void removeShader(@NonNull CommunityShaders.Versions held) {
+		Runnable reopen = isOpenVersion(held.shader())
+				? host.onCloseOpen()
+				: null;
+		leaveOut(List.of(held), activity.getString(R.string.nav_removed_phone,
+				held.shader().name()), reopen);
 	}
 
 	// Those with something of one's own and the open one stay.
 	private void removeAll(@NonNull List<CommunityShaders.Versions> held) {
-		List<Index.Shader> going = new ArrayList<>();
+		List<CommunityShaders.Versions> going = new ArrayList<>();
 		List<String> changed = new ArrayList<>();
 		String open = null;
 		for (CommunityShaders.Versions one : held) {
@@ -2357,11 +2345,9 @@ public class NavigationDrawer implements ShaderList {
 			} else if (isOpenVersion(one.shader())) {
 				open = one.shader().name();
 			} else {
-				going.add(one.shader());
+				going.add(one);
 			}
 		}
-		others.leaveOut(going);
-		leftOut();
 		StringBuilder said = new StringBuilder(activity.getResources()
 				.getQuantityString(R.plurals.nav_removed_shaders, going.size(),
 						going.size()));
@@ -2377,9 +2363,21 @@ public class NavigationDrawer implements ShaderList {
 			said.append(' ').append(activity.getString(
 					R.string.nav_stays_open, open));
 		}
-		long since = System.currentTimeMillis();
-		tell(said.toString(), () -> others.keep(going),
-				() -> others.remove(going, since));
+		leaveOut(going, said.toString(), null);
+	}
+
+	// Listed as gone at once; the files go with the message, unless Undo,
+	// which also runs back.
+	private void leaveOut(@NonNull List<CommunityShaders.Versions> going,
+			@NonNull String said, @Nullable Runnable back) {
+		others.leaveOut(going);
+		leftOut();
+		tell(said, () -> {
+			others.keep(going);
+			if (back != null) {
+				back.run();
+			}
+		}, () -> others.remove(going));
 	}
 
 	private boolean isOpenVersion(@NonNull Index.Shader shader) {

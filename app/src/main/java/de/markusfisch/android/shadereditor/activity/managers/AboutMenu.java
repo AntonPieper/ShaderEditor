@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import android.content.Context;
+import android.text.format.Formatter;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.method.ScrollingMovementMethod;
@@ -20,9 +21,11 @@ import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.community.CommunityShaders;
 import de.markusfisch.android.shadereditor.community.Index;
 
 /**
@@ -77,12 +80,15 @@ final class AboutMenu {
 	/**
 	 * What the menu offers: what the site does not have is left out, never
 	 * shown grey, and an example of the app's own is not hidden or
-	 * reported.
+	 * reported. Of one the site dropped, gone, nothing can be asked for.
 	 */
 	@NonNull
-	static List<Entry> entries(boolean example, boolean talk) {
-		List<Entry> entries = new ArrayList<>(List.of(Entry.WALLPAPER,
-				Entry.COPY, Entry.SHARE, Entry.FILES));
+	static List<Entry> entries(boolean example, boolean gone, boolean talk) {
+		List<Entry> entries = new ArrayList<>();
+		if (!gone) {
+			Collections.addAll(entries, Entry.WALLPAPER, Entry.COPY,
+					Entry.SHARE, Entry.FILES);
+		}
 		if (talk) {
 			entries.add(Entry.LIKE);
 		}
@@ -107,16 +113,15 @@ final class AboutMenu {
 	/**
 	 * Shows the menu of the shader called name by author, with shader its
 	 * entry in the list where it has one and licence, "" where it is not
-	 * known; report says whether it can be reported. other is the entry to
-	 * go to another version, or null; changed whether that one holds
-	 * something of one's own. size is what the shader takes on the phone,
-	 * null where it is not there.
+	 * known; report says whether it can be reported. versions is what the
+	 * phone holds of it, null where that was not asked, and removable
+	 * whether that can be removed.
 	 */
 	static void show(@NonNull Context context, @NonNull String name,
 			@NonNull String author, @Nullable Index.Shader shader,
-			@NonNull String licence, boolean example, boolean report,
-			@Nullable Entry other, boolean changed, @Nullable String size,
-			@NonNull Chosen chosen) {
+			@NonNull String licence, boolean example, boolean gone,
+			boolean report, @Nullable CommunityShaders.Versions versions,
+			boolean removable, @NonNull Chosen chosen) {
 		String under = example
 				? context.getString(R.string.nav_examples)
 				: context.getString(R.string.nav_community) + " · " +
@@ -136,16 +141,19 @@ final class AboutMenu {
 			append(context, title, "\n" + line, com.google.android.material.R
 					.style.TextAppearance_Material3_BodyMedium, true);
 		}
-		List<Entry> entries = entries(example, shader != null &&
+		List<Entry> entries = entries(example, gone, shader != null &&
 				shader.talk() != null);
-		if (other != null) {
-			entries.add(0, other);
+		// What no list has is only as the phone has it.
+		if (shader != null && versions != null && versions.older() != null) {
+			entries.add(0, versions.waits() ? Entry.UPDATE : Entry.PREVIOUS);
 		}
-		if (size != null) {
+		if (removable) {
 			entries.add(entries.indexOf(Entry.APART), Entry.REMOVE);
 		}
 		show(context, title, entries, name, author, shader,
-				other == Entry.PREVIOUS && changed, size,
+				versions != null && versions.olderChanged(),
+				removable ? Formatter.formatShortFileSize(context,
+						versions.bytes()) : null,
 				(entry, answer) -> {
 			if (entry == Entry.APART) {
 				answer.answered();

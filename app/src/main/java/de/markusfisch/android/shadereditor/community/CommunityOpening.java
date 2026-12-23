@@ -11,10 +11,10 @@ import de.markusfisch.android.shadereditor.project.Projects;
  * opened last is an older one that holds something of the person's own,
  * that one, else the entry's, fetched when it is not kept, then a project
  * of its own; where that cannot be had, the version that is on the phone.
- * One for a screen, on the main thread, where it answers too; it reads nothing there. A shader asked
- * for while another is on its way takes its place. However one ends,
- * opened, failed or cancelled, whoever shows that it is on its way is
- * told.
+ * One for a screen, on the main thread, where it answers too; it reads
+ * nothing there. A shader asked for while another is on its way takes its
+ * place. However one ends, opened, failed or cancelled, whoever shows that
+ * it is on its way is told.
  */
 public final class CommunityOpening {
 	/** Where a fetched shader becomes a project; Projects::community. */

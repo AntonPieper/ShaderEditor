@@ -473,8 +473,8 @@ final class OtherShaders implements FolderSource.Decoration,
 	void versions(@NonNull String id,
 			@NonNull Consumer<CommunityShaders.Versions> done) {
 		Index.Shader shader = catalog.latest(id);
-		for (Index.Shader unlisted : catalog.unlisted()) {
-			shader = unlisted.id().equals(id) ? unlisted : shader;
+		if (shader == null) {
+			shader = unlisted(id);
 		}
 		if (shader == null) {
 			done.accept(null);
@@ -505,49 +505,47 @@ final class OtherShaders implements FolderSource.Decoration,
 	}
 
 	/**
-	 * Lists shaders as gone from the phone. Nothing is deleted before
-	 * {@link #remove} is run for them, which {@link #keep} forestalls.
+	 * Lists the shaders of going as gone from the phone. Nothing is
+	 * deleted before {@link #remove} is run for them, which {@link #keep}
+	 * forestalls.
 	 */
-	void leaveOut(@NonNull List<Index.Shader> shaders) {
-		for (Index.Shader shader : shaders) {
-			catalog.leave(shader);
+	void leaveOut(@NonNull List<CommunityShaders.Versions> going) {
+		for (CommunityShaders.Versions one : going) {
+			catalog.leave(one.shader());
 			Index.Shader loading = opening.loading();
-			if (loading != null && loading.id().equals(shader.id())) {
+			if (loading != null && loading.id().equals(one.shader().id())) {
 				opening.cancel();
 			}
 		}
 		changed.run();
 	}
 
-	void keep(@NonNull List<Index.Shader> shaders) {
-		for (Index.Shader shader : shaders) {
-			catalog.stay(shader);
+	void keep(@NonNull List<CommunityShaders.Versions> kept) {
+		for (CommunityShaders.Versions one : kept) {
+			catalog.stay(one.shader());
 		}
 		changed.run();
 	}
 
 	/**
-	 * Deletes those of shaders that were neither kept nor opened since
-	 * then.
+	 * Deletes those of going that were neither kept nor opened since they
+	 * were asked for.
 	 */
-	void remove(@NonNull List<Index.Shader> shaders, long since) {
-		List<Index.Shader> going = new ArrayList<>();
-		for (Index.Shader shader : shaders) {
-			if (catalog.isLeaving(shader)) {
-				going.add(shader);
+	void remove(@NonNull List<CommunityShaders.Versions> going) {
+		List<CommunityShaders.Versions> leaving = new ArrayList<>();
+		for (CommunityShaders.Versions one : going) {
+			if (catalog.isLeaving(one.shader())) {
+				leaving.add(one);
 			}
 		}
-		if (going.isEmpty()) {
+		if (leaving.isEmpty()) {
 			return;
 		}
-		projects.communityRemove(going, since, removed -> {
-			for (Index.Shader shader : going) {
-				if (removed.contains(shader)) {
-					catalog.left(shader);
-				} else {
-					catalog.stay(shader);
-				}
+		projects.communityRemove(leaving, removed -> {
+			for (CommunityShaders.Versions one : leaving) {
+				catalog.stay(one.shader());
 			}
+			catalog.left(removed);
 			changed.run();
 		});
 	}
@@ -564,14 +562,13 @@ final class OtherShaders implements FolderSource.Decoration,
 		Index.Shader shader = catalog.latest(id);
 		if (shader == null) {
 			// Taken off the site: what the phone has of it.
-			opening.cancel();
-			projects.communityLast(id, shown -> {
-				if (shown != null) {
-					done.accept(shown);
-				} else {
-					failed.run();
-				}
-			});
+			Index.Shader dropped = unlisted(id);
+			if (dropped == null) {
+				failed.run();
+			} else {
+				projects.communityVersions(dropped, versions ->
+						openPrevious(versions.older(), done));
+			}
 			return;
 		}
 		boolean here = catalog.isHere(shader);
@@ -587,6 +584,9 @@ final class OtherShaders implements FolderSource.Decoration,
 						catalog.setFailure(null);
 					}
 				}
+				// One that was about to be removed is wanted after all.
+				catalog.stay(shader);
+				changed.run();
 				done.accept(shown);
 				if (instead != null) {
 					// Without a connection an older one is what one expects.
@@ -718,6 +718,23 @@ final class OtherShaders implements FolderSource.Decoration,
 	}
 
 	record Credit(@NonNull String about, @NonNull String name) {
+	}
+
+	/** The one the phone has under id and the list read has not, or null. */
+	@Nullable
+	Index.Shader dropped(@NonNull String id) {
+		return catalog.isKnown() ? unlisted(id) : null;
+	}
+
+	// The one the phone has under id and no list has.
+	@Nullable
+	private Index.Shader unlisted(@NonNull String id) {
+		for (Index.Shader shader : catalog.unlisted()) {
+			if (shader.id().equals(id)) {
+				return shader;
+			}
+		}
+		return null;
 	}
 
 	/** See {@link Catalog#isHidden(String)}. */
