@@ -22,7 +22,6 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
-import org.robolectric.annotation.GraphicsMode;
 
 import java.lang.reflect.Proxy;
 import java.util.Collections;
@@ -36,7 +35,6 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 
 // The strip while the caret rests in the path of an include.
 @RunWith(RobolectricTestRunner.class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(application = Application.class, qualifiers = "w360dp-h640dp")
 public class ReferenceRowTest {
 	@Rule
@@ -126,17 +124,21 @@ public class ReferenceRowTest {
 	// row filled to the last pixel gave the names their whole width and
 	// pushed the actions out of the strip.
 	@Test
-	@Config(sdk = {23, 35})
+	@Config(sdk = {23, 35}, qualifiers = "w411dp-h640dp-xxhdpi")
 	public void openStaysWhateverTheRoom() {
 		// Long enough to be cut also where text is not measured, on 23.
 		String longName = String.join("", Collections.nCopies(40, "noise_"));
 		for (String language : new String[]{"en", "ru", "zh-rCN"}) {
 			RuntimeEnvironment.setQualifiers("+" + language);
-			for (int width : new int[]{320, 360, 411}) {
-				RuntimeEnvironment.setQualifiers("+w" + width + "dp-xxhdpi");
-				for (float font : new float[]{1, 1.3f, 2}) {
-					lay(font, null);
-					// One screen for the three: only the key back differs.
+			for (float font : new float[]{1, 1.3f, 2}) {
+				// One screen for all widths and keys back: a screen stays in
+				// memory until its test ends.
+				lay(font, null);
+				for (int width : new int[]{320, 360, 411}) {
+					root.getLayoutParams().width = Math.round(width *
+							root.getResources().getDisplayMetrics().density);
+					root.requestLayout();
+					Shadows.shadowOf(Looper.getMainLooper()).idle();
 					for (String back : new String[]{null, "a.glsl", longName}) {
 						keys.showBack(back, 0, back != null ? () -> {
 						} : null);
