@@ -84,10 +84,18 @@ public final class CommunityHold extends ViewModel {
 	// here, and the debug manifest asks for both.
 	@SuppressLint("MissingPermission")
 	private static boolean isConnected(@NonNull ConnectivityManager network) {
-		NetworkCapabilities active =
-				network.getNetworkCapabilities(network.getActiveNetwork());
-		return active != null && active.hasCapability(
-				NetworkCapabilities.NET_CAPABILITY_INTERNET);
+		try {
+			NetworkCapabilities active = network.getNetworkCapabilities(
+					network.getActiveNetwork());
+			// Up to Android 8 a VPN may carry traffic without saying
+			// INTERNET.
+			return active != null && (active.hasCapability(
+					NetworkCapabilities.NET_CAPABILITY_INTERNET) ||
+					active.hasTransport(NetworkCapabilities.TRANSPORT_VPN));
+		} catch (SecurityException e) {
+			// A bug of Android 11 throws it here now and then.
+			return true;
+		}
 	}
 
 	@Override

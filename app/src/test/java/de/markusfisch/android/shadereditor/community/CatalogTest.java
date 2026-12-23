@@ -18,6 +18,7 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -46,10 +47,12 @@ public class CatalogTest {
 	private Shelf shelf;
 	private Catalog catalog;
 	private volatile boolean connected = true;
+	private volatile Site.Opener opener;
 
 	@Before
 	public void setUp() throws IOException {
 		server = new TestServer();
+		opener = server.opener();
 		pool = Executors.newCachedThreadPool();
 		own = Executors.newSingleThreadExecutor();
 		shelf = new Shelf(new File(folder.getRoot(), "cache"),
@@ -69,7 +72,7 @@ public class CatalogTest {
 	// As the app makes it after its process died.
 	private Catalog catalog() {
 		return new Catalog(() -> new Catalog.Opened(new Site(ROOT, shelf,
-				pool, server.opener()), shelf), () -> connected, own,
+				pool, url -> opener.open(url)), shelf), () -> connected, own,
 				posted::add);
 	}
 
@@ -159,8 +162,8 @@ public class CatalogTest {
 	}
 
 	// Somebody may go in while what is stored is still being read.
-	// A link names a shader the list of this morning may not have; the
-	// site's own freshness (ten minutes) still holds.
+	// A link names a shader the list of this morning may not have: the
+	// site is asked, however new the stored files are.
 	@Test
 	public void askingNowAsksWhateverTheAgeOfTheListButWhileItIsAsked()
 			throws InterruptedException {
@@ -168,13 +171,13 @@ public class CatalogTest {
 		int before = sent();
 		catalog.askNow();
 		settle();
-		assertEquals("a list of a minute ago is current", before, sent());
+		assertEquals(before + 2, sent());
 
 		clock.addAndGet(Shelf.FRESH_MS);
 		catalog.askNow();
 		catalog.askNow();
 		settle();
-		assertEquals(before + 2, sent());
+		assertEquals(before + 4, sent());
 	}
 
 	@Test
@@ -519,18 +522,96 @@ public class CatalogTest {
 		assertFalse(catalog.isOffline());
 	}
 
-	// A link to a shader no list has, within ten minutes of the list: what
-	// is stored is no answer of the site, or the shader would be said to
-	// be gone.
+	private Site.Opener hanging(CountDownLatch arrived, CountDownLatch end) {
+		return url -> {
+			arrived.countDown();
+			try {
+				end.await();
+			} catch (InterruptedException e) {
+				throw new IOException(e);
+			}
+			throw new java.net.SocketTimeoutException("timed out");
+		};
+	}
+
+	// The list hangs, a shader was fetched meanwhile (OtherShaders.fetch
+	// says so with null): "No connection. The grey ones need one." is said
+	// and all turns grey after the site answered.
 	@Test
-	public void whatIsStoredIsNoAnswerWithoutAConnection()
+	public void anOldTimeoutDoesNotGreyAfterAShaderWasFetched()
 			throws InterruptedException {
 		look(true);
+		nextDay();
+		CountDownLatch arrived = new CountDownLatch(1);
+		CountDownLatch end = new CountDownLatch(1);
+		opener = hanging(arrived, end);
+		catalog.look(true);
+		arrived.await();
+		catalog.setFailure(null);
+		end.countDown();
+		settle();
+		assertFalse(catalog.isUnreached());
+	}
+
+	// Lost while an old question hangs, back again, looked anew.
+	@Test
+	public void aQuestionOfBeforeTheLookDoesNotGreyAfterIt()
+			throws InterruptedException {
+		look(true);
+		nextDay();
+		CountDownLatch arrived = new CountDownLatch(1);
+		CountDownLatch end = new CountDownLatch(1);
+		opener = hanging(arrived, end);
 		connected = false;
+		catalog.look(true);
+		arrived.await();
+		opener = server.opener();
+		connected = true;
+		catalog.look(true);
+		end.countDown();
+		settle();
+		assertFalse(catalog.isUnreached());
+	}
+
+	// In airplane mode, a link to a shader no list has, within ten minutes
+	// of the list.
+	@Test
+	public void aLinkOfflineIsNotSaidToBeGone() throws InterruptedException {
+		look(true);
+		connected = false;
+		server.close();
 		look(true);
 		catalog.askNow();
 		settle();
 		assertTrue(catalog.isUnreached());
+	}
+
+	// The same behind a dead access point or VPN: Android says connected,
+	// the site cannot be reached. failure null makes Arrival say that the
+	// shader "is not there any more".
+	@Test
+	public void aLinkOnADeadNetworkIsNotSaidToBeGone()
+			throws InterruptedException {
+		look(true);
+		server.close();
+		look(true);
+		catalog.askNow();
+		settle();
+		assertTrue(catalog.failure() != null);
+	}
+
+	// The site gave the new list, then the connection went: nothing
+	// failed, and the look decided what is hidden.
+	@Test
+	public void aListThatCameIsNoFailure() throws InterruptedException {
+		look(true);
+		nextDay();
+		catalog.look(true);
+		Runnable answer = posted.poll(30, TimeUnit.SECONDS);
+		connected = false;
+		answer.run();
+		settle();
+		assertFalse(catalog.isUnreached());
 	}
 
 	@Test

@@ -87,6 +87,10 @@ public final class Catalog {
 	private boolean reading;
 	private boolean asking;
 	private Site.Failure failure;
+	// Counts the looks and the answers that came: what was asked before
+	// the last of them and fails after it greys nothing.
+	private int since;
+	private boolean overtaken;
 	// Whether there was no connection when somebody looked last.
 	private boolean offline;
 	// What waits for what is stored to be read.
@@ -115,6 +119,7 @@ public final class Catalog {
 		stands = all;
 		offline = !connection.isThere();
 		failure = null;
+		++since;
 		if (!entered) {
 			before = seen;
 		}
@@ -302,7 +307,8 @@ public final class Catalog {
 
 	/** Whether the site gave no answer when it was last asked for one. */
 	public boolean isUnreached() {
-		return failure != null && failure.why() == Site.Failure.Why.OFFLINE;
+		return !overtaken && failure != null &&
+				failure.why() == Site.Failure.Why.OFFLINE;
 	}
 
 	/** Whether anybody liked any of what stands: else likes order nothing. */
@@ -313,6 +319,14 @@ public final class Catalog {
 
 	/** Takes why the site did not give something else, or null: it did. */
 	public void setFailure(Site.Failure failure) {
+		setFailure(failure, false);
+	}
+
+	private void setFailure(Site.Failure failure, boolean late) {
+		if (failure == null) {
+			++since;
+		}
+		overtaken = late;
 		this.failure = failure;
 		changed();
 	}
@@ -352,36 +366,33 @@ public final class Catalog {
 		if (asking || !wanted || !isOld(all != null ? all.at() : 0)) {
 			return;
 		}
-		send();
+		send(opened.site());
 	}
 
 	/**
 	 * Asks the site for the list now, whatever the age of what stands:
 	 * a link names a shader the list of this morning may not have yet.
-	 * (A file the site gave in the last {@link Shelf#FRESH_MS} is
-	 * current for it, as for any asking.) Nothing happens while it is
-	 * being asked, or before it was read.
+	 * No stored file answers for the site, however new: else a shader
+	 * would be said to be gone where nothing was asked. Nothing happens
+	 * while it is being asked, or before it was read.
 	 */
 	public void askNow() {
 		if (opened != null && !asking) {
-			send();
+			send(opened.site().asking());
 		}
 	}
 
-	private void send() {
+	private void send(Site site) {
 		asking = true;
-		load(opened, opened.site(), (now, why) -> {
+		int asked = since;
+		load(opened, site, (now, why) -> {
 			asking = false;
 			know(why == null ? now : null);
 			if (seen == null) {
 				// The first visit, which finds nothing new in all of it.
 				see(all);
 			}
-			// Without a connection only what is stored can have answered.
-			setFailure(why == null && !connection.isThere()
-					? new Site.Failure(Site.Failure.Why.OFFLINE,
-							"no connection", null)
-					: why);
+			setFailure(why, asked != since);
 		});
 	}
 
@@ -391,7 +402,7 @@ public final class Catalog {
 			Site.Failure down = front != null
 					? front.got().offline()
 					: problem;
-			if (site == with.site()) {
+			if (site == with.site() || site.asking) {
 				if (down != null) {
 					// The list would wait as long for the same.
 					main.execute(() -> done.loaded(null, down));

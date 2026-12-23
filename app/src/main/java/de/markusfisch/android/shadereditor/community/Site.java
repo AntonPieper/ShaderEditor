@@ -232,6 +232,8 @@ public final class Site {
 	private final Shelf shelf;
 	private final Executor executor;
 	private final Opener opener;
+	// Whether no stored file answers for the site, see asking().
+	boolean asking;
 	private final Object lock = new Object();
 	private final Map<String, Flight> flights = new HashMap<>();
 
@@ -264,7 +266,20 @@ public final class Site {
 
 	/** The site at root, loaded as this one is. */
 	Site at(URI root) {
-		return new Site(root, shelf, executor, opener);
+		Site at = new Site(root, shelf, executor, opener);
+		at.asking = asking;
+		return at;
+	}
+
+	/**
+	 * The same site, asked for every file however new the stored one is:
+	 * what is stored comes back only as what it is, with why the site gave
+	 * nothing.
+	 */
+	Site asking() {
+		Site site = at(root);
+		site.asking = true;
+		return site;
 	}
 
 	/** The same site as it is stored, however old: it asks nobody. */
@@ -340,7 +355,7 @@ public final class Site {
 		}
 		URI moved = home.moved() == null ? null : Address.root(home.moved());
 		if (mayMove && moved != null && !moved.equals(site.root)) {
-			return frontOf(new Site(moved, shelf, executor, opener), flight,
+			return frontOf(site.at(moved), flight,
 					false);
 		}
 		return new Front(site, home, got);
@@ -473,7 +488,7 @@ public final class Site {
 		}
 		String key = url.toString();
 		Shelf.Stored stored = shelf.read(key);
-		if (stored != null && !ask && (!kind.grows || shelf.isFresh(stored)) &&
+		if (stored != null && !ask && !asking && (!kind.grows || shelf.isFresh(stored)) &&
 				(kind != Kind.SEARCH || Index.saysEntry(stored.bytes()))) {
 			return new Got(stored.bytes(), stored.at(), null);
 		}
