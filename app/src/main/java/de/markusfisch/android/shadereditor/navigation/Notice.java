@@ -36,7 +36,9 @@ public record Notice(Kind kind, String reason, List<Action> actions) {
 		/** All was searched; the reason says what came of it. */
 		SEARCHED,
 		/** The site gave no list: the reason says why. */
-		UNANSWERED
+		UNANSWERED,
+		/** The site cannot be reached: the reason says what needs it. */
+		OFFLINE
 	}
 
 	public enum Action {
@@ -51,7 +53,7 @@ public record Notice(Kind kind, String reason, List<Action> actions) {
 	private static List<Action> actions(Kind kind) {
 		return switch (kind) {
 			case READING, SEARCHING -> List.of(Action.STOP);
-			case STOPPED, FAILED, SEARCH_STOPPED, UNANSWERED ->
+			case STOPPED, FAILED, SEARCH_STOPPED, UNANSWERED, OFFLINE ->
 					List.of(Action.TRY_AGAIN);
 			case LOST_FOLDER, LOST_FILE ->
 					List.of(Action.CHOOSE_AGAIN, Action.REMOVE);

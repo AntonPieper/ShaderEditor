@@ -102,6 +102,15 @@ public final class Others {
 						: EnumSet.noneOf(Row.Action.class));
 	}
 
+	/** Row, marked as one that is on the phone. */
+	public static Row kept(Row row) {
+		Set<Row.Mark> marks = EnumSet.of(Row.Mark.KEPT);
+		marks.addAll(row.marks());
+		return new Row(row.key(), row.kind(), row.picture(), row.name(),
+				row.detail(), row.changed(), row.enters(), marks,
+				row.actions());
+	}
+
 	/** Row with About in its menu, as every shader of Explore has. */
 	public static Row about(Row row) {
 		Set<Row.Action> actions = EnumSet.of(Row.Action.ABOUT);

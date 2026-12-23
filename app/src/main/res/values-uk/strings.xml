@@ -345,6 +345,15 @@
 	<string name="nav_community">Спільнота</string>
 	<string name="nav_examples_line">Офіційні · у телефоні</string>
 	<string name="nav_community_line">Поділилися люди · в мережі</string>
+	<string name="nav_community_line_offline">Поділилися люди</string>
+	<string name="nav_kept">У телефоні</string>
+	<string name="nav_no_connection">Немає з’єднання.</string>
+	<plurals name="nav_need_one">
+		<item quantity="one">Ще %d потребує з’єднання.</item>
+		<item quantity="few">Ще %d потребують з’єднання.</item>
+		<item quantity="many">Ще %d потребують з’єднання.</item>
+		<item quantity="other">Ще %d потребують з’єднання.</item>
+	</plurals>
 	<string name="nav_search_hint">Пошук</string>
 	<string name="nav_explore_all">Усі</string>
 	<string name="nav_explore_wallpaper">Будь-який із них можна зробити живими шпалерами.</string>

@@ -104,7 +104,8 @@ public class CatalogTest {
 	}
 
 	private void settle() throws InterruptedException {
-		while (catalog.isReading() || catalog.isAsking()) {
+		while (catalog.isReading() || catalog.isAsking() ||
+				catalog.isProbing()) {
 			Runnable next = posted.poll(30, TimeUnit.SECONDS);
 			assertNotNull("nothing more happens", next);
 			next.run();
@@ -112,7 +113,11 @@ public class CatalogTest {
 	}
 
 	private void look(boolean entered) throws InterruptedException {
-		catalog.look(entered);
+		if (entered) {
+			catalog.enter();
+		} else {
+			catalog.look(false);
+		}
 		settle();
 	}
 
@@ -200,12 +205,13 @@ public class CatalogTest {
 		catalog = catalog();
 		look(true);
 		assertEquals(List.of("ben/B", "anna/A"), standing());
-		assertEquals(2, sent());
+		// The list once, then only whether the site is there.
+		assertEquals(4, sent());
 
 		nextDay();
 		look(false);
 		look(true);
-		assertEquals(4, sent());
+		assertEquals(6, sent());
 	}
 
 	// Only going in asks: looking at the first level sends nothing, however
@@ -245,7 +251,8 @@ public class CatalogTest {
 		// And it counts as of today, in the next process too.
 		catalog = catalog();
 		look(true);
-		assertEquals(4, sent());
+		// And going in only asks whether the site is there.
+		assertEquals(5, sent());
 	}
 
 	// At the first visit the examples stand and the first list comes
@@ -425,8 +432,8 @@ public class CatalogTest {
 	}
 
 	// A tap that found no connection greys the list: who goes in again
-	// asks whether there is one, whatever the age of the list, and a
-	// drawer opened anew claims nothing.
+	// asks whether there is one, whatever the age of the list, and who
+	// only opens the drawer sees what worked when it was asked last.
 	@Test
 	public void itIsNotOfflineForGood() throws InterruptedException {
 		look(true);
@@ -436,12 +443,34 @@ public class CatalogTest {
 		catalog.setFailure(none);
 		look(true);
 		assertFalse(catalog.isOffline());
-		assertEquals(4, sent());
+		assertEquals(3, sent());
 
 		catalog.setFailure(none);
 		look(false);
-		assertFalse(catalog.isOffline());
-		assertEquals(4, sent());
+		assertTrue(catalog.isOffline());
+		assertEquals(3, sent());
+	}
+
+	// The oldest shaders are let go, and others come without the list
+	// being read again.
+	@Test
+	public void theNextLookSeesWhatIsOnThePhone()
+			throws IOException, InterruptedException {
+		look(true);
+		shelf.putShader(sum("ben/B"), new byte[]{1});
+		look(false);
+		Runnable told = posted.poll(30, TimeUnit.SECONDS);
+		assertNotNull("nothing more happens", told);
+		told.run();
+		assertTrue(catalog.isKept(catalog.find("ben/B")));
+
+		assertTrue(new File(folder.getRoot(), "kept/" + sum("ben/B"))
+				.delete());
+		look(false);
+		told = posted.poll(30, TimeUnit.SECONDS);
+		assertNotNull("nothing more happens", told);
+		told.run();
+		assertFalse(catalog.isKept(catalog.find("ben/B")));
 	}
 
 	@Test
@@ -452,6 +481,47 @@ public class CatalogTest {
 		look(false);
 		assertEquals(List.of("anna/A", "cy/C"), ids(catalog.newest(2,
 				shader -> !shader.id().startsWith("ben/"))));
+	}
+
+	// The list is of this morning, the phone in airplane mode since.
+	@Test
+	public void goingInFindsThatThereIsNoConnection()
+			throws InterruptedException {
+		look(true);
+		clock.addAndGet(60 * 60 * 1000);
+		catalog = catalog();
+		server.close();
+		look(true);
+		assertTrue(catalog.isStranded());
+	}
+
+	// Also within ten minutes of the last answer, after a tap that found
+	// none; what stood then stays until the next look.
+	@Test
+	public void aLostConnectionStaysLost() throws InterruptedException {
+		look(true);
+		server.close();
+		catalog.setFailure(new Site.Failure(Site.Failure.Why.OFFLINE, "",
+				null));
+		assertFalse(catalog.isStranded());
+		catalog.enter();
+		assertTrue(catalog.isStranded());
+		settle();
+		assertTrue(catalog.isStranded());
+	}
+
+	// Until the answer is there nothing is claimed, and a current list
+	// costs one short question.
+	@Test
+	public void goingInAsksWhetherTheSiteIsThere()
+			throws InterruptedException {
+		look(true);
+		int before = sent();
+		catalog.enter();
+		assertFalse(catalog.isOffline());
+		settle();
+		assertEquals(before + 1, sent());
+		assertFalse(catalog.isOffline());
 	}
 
 	@Test

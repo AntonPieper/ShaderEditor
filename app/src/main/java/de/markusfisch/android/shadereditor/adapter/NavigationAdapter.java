@@ -26,6 +26,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.content.res.AppCompatResources;
 import androidx.core.graphics.ColorUtils;
+import androidx.core.content.ContextCompat;
 import androidx.core.view.AccessibilityDelegateCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
@@ -446,13 +447,30 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			Level place = row.enters();
 			name.setText(row.name());
 			detail.setText(row.detail());
+			detail.setVisibility(row.detail() != null
+					? View.VISIBLE
+					: View.GONE);
 			String end = row.picture().under();
 			count.setText(end);
 			count.setVisibility(end != null ? View.VISIBLE : View.GONE);
-			sign.setImageResource(
-					row.picture().icon() == Row.Picture.Icon.EXAMPLES
-							? R.drawable.ic_place_examples
-							: R.drawable.ic_place_community);
+			// The line of what is on the phone is no place: it is as quiet
+			// as the mark it has for a sign.
+			boolean onPhone = row.picture().icon() == Row.Picture.Icon.KEPT;
+			sign.setImageResource(onPhone
+					? R.drawable.ic_on_phone
+					: row.picture().icon() == Row.Picture.Icon.EXAMPLES
+					? R.drawable.ic_place_examples
+					: R.drawable.ic_place_community);
+			// Its count is no link to more, so not in the colour of one.
+			count.setTextColor(onPhone
+					? ContextCompat.getColor(itemView.getContext(),
+							R.color.navigation_row_mark)
+					: MaterialColors.getColor(count,
+							androidx.appcompat.R.attr.colorPrimary));
+			ImageViewCompat.setImageTintList(sign, onPhone
+					? AppCompatResources.getColorStateList(itemView.getContext(),
+							R.color.navigation_row_mark)
+					: null);
 			List<Row> pictures = row.picture().inside().shown();
 			for (int i = 0; i < shown.length; ++i) {
 				boolean there = !large && i < pictures.size();
@@ -654,10 +672,11 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 
 		private void bind(@NonNull Notice notice) {
 			Notice.Kind kind = notice.kind();
-			// What a search looks through, and why the site gave nothing, is
-			// a plain line, high up.
+			// What a search looks through, why the site gave nothing and
+			// what needs a connection are plain lines, high up.
 			boolean plain = kind == Notice.Kind.SEARCH_WHAT ||
-					kind == Notice.Kind.UNANSWERED;
+					kind == Notice.Kind.UNANSWERED ||
+					kind == Notice.Kind.OFFLINE;
 			((LinearLayout) itemView).setGravity(plain
 					? Gravity.START
 					: Gravity.CENTER_HORIZONTAL);
@@ -684,6 +703,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				case LOST_FILE -> R.string.nav_lost_file;
 				case SEARCHING -> R.string.nav_searching;
 				case SEARCH_STOPPED -> R.string.nav_search_stopped;
+				case OFFLINE -> R.string.nav_no_connection;
 				default -> 0;
 			};
 			title.setVisibility(text != 0 ? View.VISIBLE : View.GONE);
@@ -747,6 +767,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		private final View wallpaper;
 		private final View readOnly;
 		private final View running;
+		private final View kept;
 		@Nullable
 		private final View enters;
 		private Item item;
@@ -767,6 +788,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			wallpaper = view.findViewById(R.id.navigation_wallpaper);
 			readOnly = view.findViewById(R.id.navigation_read_only_mark);
 			running = view.findViewById(R.id.navigation_running);
+			kept = view.findViewById(R.id.navigation_kept);
 			enters = view.findViewById(R.id.navigation_enters);
 			view.setOnClickListener(v -> listener.onTap(item));
 			view.setOnLongClickListener(v -> {
@@ -798,6 +820,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			wallpaper.setVisibility(visibleIf(item, Row.Mark.WALLPAPER));
 			readOnly.setVisibility(visibleIf(item, Row.Mark.READ_ONLY));
 			running.setVisibility(visibleIf(item, Row.Mark.RUNNING));
+			kept.setVisibility(visibleIf(item, Row.Mark.KEPT));
 		}
 
 		// The whole name under the picture, and a folder's line under it.
@@ -1023,6 +1046,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				case WARNING -> R.drawable.ic_warning;
 				case EXAMPLES -> R.drawable.ic_place_examples;
 				case COMMUNITY -> R.drawable.ic_place_community;
+				case KEPT -> R.drawable.ic_on_phone;
 			};
 			boolean isIcon = png == null && bitmap == null &&
 					picture.resource() == 0;
@@ -1217,6 +1241,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				case WALLPAPER -> wallpaper;
 				case READ_ONLY -> readOnly;
 				case RUNNING -> running;
+				case KEPT -> kept;
 			};
 		}
 	}

@@ -20,9 +20,11 @@ import java.util.concurrent.Executor;
  *
  * What is stored stands at once. The site is asked when somebody goes in
  * and the list was never stored or is older than {@link #DAY_MS}, never
- * by looking at the first level. What comes in is listed apart from what stands until
+ * by looking at the first level. Going into Community also asks whether
+ * the site can be reached, however new the list is. What comes in is listed apart from what stands until
  * somebody looks anew, the first list too, and an answer that is no list
- * of the site costs nothing that stands.
+ * of the site costs nothing that stands. That the site could not be
+ * reached is remembered until it is asked again.
  *
  * Call it on the main thread, where it answers too. Lists are read and
  * sorted on the executor.
@@ -76,7 +78,14 @@ public final class Catalog {
 	private boolean entered;
 	private boolean reading;
 	private boolean asking;
+	// Somebody went in, so whether the site can be reached is to be asked;
+	// and it is being asked.
+	private boolean reach;
+	private boolean probing;
 	private Site.Failure failure;
+	// Whether the site could not be reached when somebody looked, or when
+	// it was asked: not when something else failed since.
+	private boolean gone;
 	// What waits for what is stored to be read.
 	private final List<Runnable> waiting = new ArrayList<>();
 
@@ -96,18 +105,21 @@ public final class Catalog {
 	 *
 	 * @param entered whether they went in, so that the site may be asked
 	 *                for what was never stored, and whether it can be
-	 *                reached again; else that is not known until something
-	 *                is asked for
+	 *                reached again
 	 */
 	public void look(boolean entered) {
 		stands = all;
+		gone = isOffline();
 		if (!entered) {
-			failure = null;
+			if (!isOffline()) {
+				failure = null;
+			}
 			before = seen;
 		}
 		findNews();
 		this.entered |= entered;
 		if (opened != null) {
+			recount();
 			ask();
 		} else if (!reading) {
 			reading = true;
@@ -135,6 +147,47 @@ public final class Catalog {
 				});
 			});
 		}
+	}
+
+	/**
+	 * Somebody goes into Community: {@link #look} and, however new the
+	 * list is, whether the site can be reached is asked.
+	 */
+	public void enter() {
+		reach = true;
+		look(true);
+	}
+
+	// Shaders come to the phone and are let go without the list being read.
+	private void recount() {
+		All list = all;
+		if (list == null) {
+			return;
+		}
+		Set<String> had = new HashSet<>(kept);
+		threads.execute(() -> {
+			Set<String> there = kept(opened.shelf(), list.byId().values());
+			Set<String> gone = new HashSet<>(had);
+			gone.removeAll(there);
+			if (!gone.isEmpty() || !had.containsAll(there)) {
+				main.execute(() -> {
+					kept.removeAll(gone);
+					kept.addAll(there);
+					changed();
+				});
+			}
+		});
+	}
+
+	private static Set<String> kept(Shelf shelf,
+			Iterable<Index.Shader> shaders) {
+		Set<String> kept = new HashSet<>();
+		for (Index.Shader shader : shaders) {
+			if (shelf.hasShader(shader.zip().sha256())) {
+				kept.add(shader.zip().sha256());
+			}
+		}
+		return kept;
 	}
 
 	/** What stands of subject, or of all for null. */
@@ -241,6 +294,10 @@ public final class Catalog {
 		return asking;
 	}
 
+	boolean isProbing() {
+		return probing;
+	}
+
 	/** Why the site gave nothing newer when it was asked last, or null. */
 	public Site.Failure failure() {
 		return failure;
@@ -249,6 +306,15 @@ public final class Catalog {
 	/** Whether the site could not be reached when it was asked last. */
 	public boolean isOffline() {
 		return failure != null && failure.why() == Site.Failure.Why.OFFLINE;
+	}
+
+	/**
+	 * Whether only what is on the phone is to be listed: the site could
+	 * not be reached when somebody looked or asked, or there is no list.
+	 * What stands when it is lost later stays.
+	 */
+	public boolean isStranded() {
+		return isOffline() && (gone || !isKnown());
 	}
 
 	/** Whether anybody liked any of what stands: else likes order nothing. */
@@ -291,15 +357,39 @@ public final class Catalog {
 		}
 	}
 
-	// Only when somebody went in.
+	// Only when somebody went in: for the list once it is old, and for
+	// the drawer, else only whether the site can be reached.
 	private void ask() {
 		boolean wanted = entered;
+		boolean there = reach;
 		entered = false;
-		if (asking || !wanted ||
-				!isOld(all != null ? all.at() : 0) && !isOffline()) {
+		reach = false;
+		if (asking || !wanted) {
 			return;
+		} else if (isOld(all != null ? all.at() : 0)) {
+			send();
+		} else if (there && !probing) {
+			probe();
 		}
-		send();
+	}
+
+	// One short answer. Until it comes, what is known stays, a failure too.
+	private void probe() {
+		probing = true;
+		opened.site().reach((front, problem) -> {
+			Site.Failure down = front != null
+					? front.got().offline()
+					: problem;
+			main.execute(() -> {
+				probing = false;
+				answered(down);
+			});
+		});
+	}
+
+	private void answered(Site.Failure why) {
+		gone = why != null && why.why() == Site.Failure.Why.OFFLINE;
+		setFailure(why);
 	}
 
 	/**
@@ -324,7 +414,7 @@ public final class Catalog {
 				// The first visit, which finds nothing new in all of it.
 				see(all);
 			}
-			setFailure(why);
+			answered(why);
 		});
 	}
 
@@ -499,7 +589,6 @@ public final class Catalog {
 		}
 		Map<String, Index.Shader> byId = new HashMap<>();
 		Map<String, Index.Shader> byWas = new HashMap<>();
-		Set<String> kept = new HashSet<>();
 		List<Index.Shader> newest = new ArrayList<>();
 		for (Index.Shader shader : Index.all(new String(got.bytes(),
 				StandardCharsets.UTF_8), site.root())) {
@@ -509,9 +598,6 @@ public final class Catalog {
 					if (!byWas.containsKey(was)) {
 						byWas.put(was, shader);
 					}
-				}
-				if (shelf.hasShader(shader.zip().sha256())) {
-					kept.add(shader.zip().sha256());
 				}
 			}
 		}
@@ -526,7 +612,7 @@ public final class Catalog {
 		ordered.put(Order.LIKES, likes);
 		ordered.put(Order.NEWEST, newest);
 		ordered.put(Order.NAME, name);
-		return new All(site, got.at(), ordered, byId, byWas, kept,
-				report);
+		return new All(site, got.at(), ordered, byId, byWas,
+				kept(shelf, newest), report);
 	}
 }

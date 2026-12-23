@@ -324,13 +324,22 @@ public final class Site {
 	 * the rest.
 	 */
 	public Request front(FrontDone done) {
-		return share("front " + root, f -> frontOf(this, f, true),
+		return share("front " + root, f -> frontOf(this, false, f, true),
 				(front, failure) -> done.done((Front) front, failure));
 	}
 
-	private Front frontOf(Site site, Flight flight, boolean mayMove)
-			throws Failure {
-		Got got = site.fetch(site.file("index.json"), Kind.DATA, flight);
+	/**
+	 * As {@link #front}, but asks the site, however new the stored index
+	 * is: whether it can be reached. With its ETag the answer is short.
+	 */
+	public Request reach(FrontDone done) {
+		return share("reach " + root, f -> frontOf(this, true, f, true),
+				(front, failure) -> done.done((Front) front, failure));
+	}
+
+	private Front frontOf(Site site, boolean ask, Flight flight,
+			boolean mayMove) throws Failure {
+		Got got = site.fetch(site.file("index.json"), Kind.DATA, ask, flight);
 		Index.Home home;
 		try {
 			home = Index.home(new String(got.bytes(),
@@ -340,8 +349,8 @@ public final class Site {
 		}
 		URI moved = home.moved() == null ? null : Address.root(home.moved());
 		if (mayMove && moved != null && !moved.equals(site.root)) {
-			return frontOf(new Site(moved, shelf, executor, opener), flight,
-					false);
+			return frontOf(new Site(moved, shelf, executor, opener), ask,
+					flight, false);
 		}
 		return new Front(site, home, got);
 	}

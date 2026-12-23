@@ -193,6 +193,13 @@ public class OthersTest {
 				"New", news));
 	}
 
+	@Test
+	public void oneOnThePhoneSaysSo() {
+		Row row = Others.row("a/One", "One", "by a", true, false);
+		assertFalse(row.marks().contains(Row.Mark.KEPT));
+		assertTrue(Others.kept(row).marks().contains(Row.Mark.KEPT));
+	}
+
 	private static Row by(String id) {
 		return Others.row(id, id, "by", false, false);
 	}
