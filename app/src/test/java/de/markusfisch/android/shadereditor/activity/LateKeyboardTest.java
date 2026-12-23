@@ -10,25 +10,29 @@ import android.view.inputmethod.InputMethodManager;
 
 import androidx.fragment.app.Fragment;
 
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.shadows.ShadowInputMethodManager;
 import org.robolectric.shadows.ShadowLooper;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 
 // The keyboard asked for while another window has the focus, as a sheet or
 // a page that is closing.
 @RunWith(RobolectricTestRunner.class)
 public class LateKeyboardTest {
+	@Rule
+	public final Screens screens = new Screens();
+
 	@Test
 	public void itIsAskedForOnceTheWindowHasTheFocus() {
 		ActivityController<MainActivity> screen =
-				Robolectric.buildActivity(MainActivity.class).setup();
+				screens.build(MainActivity.class).setup();
 		screen.windowFocusChanged(false);
 		ShadowLooper.idleMainLooper();
 		// No shader is open here: show the code as with one.
@@ -48,8 +52,6 @@ public class LateKeyboardTest {
 		screen.windowFocusChanged(true);
 		ShadowLooper.idleMainLooper();
 		assertTrue(keyboard.isSoftInputVisible());
-		// One left alive takes the memory of the tests after it.
-		screen.pause().stop().destroy();
 	}
 
 	private static EditorFragment editor(MainActivity activity) {

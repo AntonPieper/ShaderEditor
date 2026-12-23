@@ -4,14 +4,15 @@ import static org.junit.Assert.assertEquals;
 
 import androidx.fragment.app.FragmentActivity;
 
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 
 import java.util.ArrayList;
 import java.util.List;
 
+import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.fragment.UniformLibraryPageFragment;
 import de.markusfisch.android.shadereditor.fragment.UniformMicrophonePageFragment;
 import de.markusfisch.android.shadereditor.fragment.UniformPresetPageFragment;
@@ -21,9 +22,12 @@ import de.markusfisch.android.shadereditor.fragment.UniformShaderPageFragment;
 
 @RunWith(RobolectricTestRunner.class)
 public class UniformPageAdapterTest {
+	@Rule
+	public final Screens screens = new Screens();
+
 	@Test
 	public void librariesStandSecondBesideTheSoundsPages() {
-		FragmentActivity activity = Robolectric.buildActivity(
+		FragmentActivity activity = screens.build(
 				FragmentActivity.class).setup().get();
 		UniformPageAdapter adapter = new UniformPageAdapter(
 				activity.getSupportFragmentManager(), activity.getLifecycle(),
