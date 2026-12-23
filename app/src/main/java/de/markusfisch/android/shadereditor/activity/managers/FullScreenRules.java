@@ -74,24 +74,26 @@ public final class FullScreenRules {
 		 * from there for itself (a side stroke is Back), it may still
 		 * lift it again: that one counts only once the finger is up, or
 		 * Back would find the bar gone and call it instead of leaving.
+		 *
+		 * @return whether that changed the bar
 		 */
-		void touchDown(boolean atEdge) {
+		boolean touchDown(boolean atEdge) {
 			this.atEdge = atEdge;
-			if (!atEdge) {
-				touched();
-			}
+			return !atEdge && touched();
 		}
 
-		void touchUp() {
-			if (atEdge) {
-				touched();
-			}
+		/** @return whether that changed the bar */
+		boolean touchUp() {
+			return atEdge && touched();
 		}
 
-		private void touched() {
+		private boolean touched() {
+			boolean shown = isShown();
+			boolean hinted = hint;
 			atEdge = false;
 			raised = false;
 			hint = false;
+			return shown != isShown() || hinted;
 		}
 
 		void setErrors(int errors) {

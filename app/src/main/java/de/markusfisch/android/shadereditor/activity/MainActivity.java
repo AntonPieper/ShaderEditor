@@ -91,6 +91,12 @@ public class MainActivity extends AppCompatActivity {
 			};
 	private DataSource dataSource;
 
+	// The first error of the last result. While a number is tuned the code
+	// is hidden and every step is built again: the same error is not shown
+	// again then.
+	@Nullable
+	private ProjectDiagnostic lastError;
+
 	@Override
 	protected void onCreate(@Nullable Bundle state) {
 		super.onCreate(state);
@@ -217,11 +223,8 @@ public class MainActivity extends AppCompatActivity {
 	// From Full screen's bar: to the line of the first error in the code.
 	private void showFirstError() {
 		screen.showCode();
-		for (var error : editorFragment.getListedErrors()) {
-			if (error.severity() == ProjectDiagnostic.Severity.ERROR) {
-				editorFragment.onErrorChosen(error.file(), error.line());
-				break;
-			}
+		if (lastError != null) {
+			editorFragment.onErrorChosen(lastError.file(), lastError.line());
 		}
 	}
 
@@ -268,12 +271,15 @@ public class MainActivity extends AppCompatActivity {
 	public boolean dispatchKeyEvent(KeyEvent event) {
 		boolean escape = event.getKeyCode() == KeyEvent.KEYCODE_ESCAPE &&
 				event.getAction() == KeyEvent.ACTION_DOWN;
+		// A held key is one press: its repeats close nothing more, also
+		// not what was under Full screen.
+		if (escape && event.getRepeatCount() > 0) {
+			return true;
+		}
 		// The picture alone comes first, also over a tuning that has its
-		// own. A held key is one press.
+		// own.
 		if (escape && uiManager.fullScreen().isActive()) {
-			if (event.getRepeatCount() == 0) {
-				uiManager.fullScreen().back();
-			}
+			uiManager.fullScreen().back();
 			return true;
 		}
 		// The panel of controls closes as Done closes it.
@@ -422,10 +428,6 @@ public class MainActivity extends AppCompatActivity {
 			private Snackbar warningBar;
 			// The warning it tells; the bar goes when it is not reported.
 			private ProjectDiagnostic barWarning;
-			// The first error of the last result. While a number is tuned
-			// the code is hidden and every step is built again: the same
-			// error is not shown again then.
-			private ProjectDiagnostic lastError;
 			// The bar telling it: it stays only while the report holds it.
 			private final ErrorBanner errorBanner = new ErrorBanner();
 			// A new icon is a new drawable and a layout: only on a change.

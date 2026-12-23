@@ -138,17 +138,20 @@ public final class FullScreen {
 			if (!state.active) {
 				return false;
 			}
-			boolean shown = state.bar.isShown();
-			boolean hinted = state.bar.hasHint();
 			int action = event.getActionMasked();
+			boolean changed = false;
 			if (action == MotionEvent.ACTION_DOWN) {
-				state.bar.touchDown(isAtEdge(event));
+				changed = state.bar.touchDown(isAtEdge(event));
+			} else if (action == MotionEvent.ACTION_POINTER_DOWN &&
+					!isAtEdge(event)) {
+				// Also while a first finger rests at an edge.
+				changed = state.bar.touchDown(false);
 			} else if (action == MotionEvent.ACTION_UP) {
-				state.bar.touchUp();
+				changed = state.bar.touchUp();
 			}
 			// Only for a change: Android's bars that a first stroke
 			// showed stay for the second, which is then Back.
-			if (shown != state.bar.isShown() || hinted != state.bar.hasHint()) {
+			if (changed) {
 				showBar();
 			}
 			return false;
@@ -162,9 +165,12 @@ public final class FullScreen {
 		}
 		Insets edges = insets.getInsets(
 				WindowInsetsCompat.Type.systemGestures());
-		return event.getX() < edges.left || event.getY() < edges.top ||
-				event.getX() >= picture.getWidth() - edges.right ||
-				event.getY() >= picture.getHeight() - edges.bottom;
+		int finger = event.getActionIndex();
+		float x = event.getX(finger);
+		float y = event.getY(finger);
+		return x < edges.left || y < edges.top ||
+				x >= picture.getWidth() - edges.right ||
+				y >= picture.getHeight() - edges.bottom;
 	}
 
 	// The root's insets: before Android 11 a view before this one may

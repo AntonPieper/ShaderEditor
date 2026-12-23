@@ -84,6 +84,31 @@ public class FullScreenRulesTest {
 	}
 
 	@Test
+	public void aFurtherFingerAwayFromTheEdgeCounts() {
+		var bar = entered(true);
+		bar.call();
+		// A thumb rests at the side, another finger taps the middle.
+		bar.touchDown(true);
+		assertTrue(bar.touchDown(false));
+		assertFalse(bar.isShown());
+		assertFalse(bar.touchUp());
+	}
+
+	@Test
+	public void aTouchSaysWhetherTheBarChanged() {
+		var bar = entered(true);
+		assertFalse(bar.touchDown(false));
+		bar.call();
+		assertFalse(bar.touchDown(true));
+		assertTrue(bar.touchUp());
+		// An error holds it: only the hint can still go.
+		bar = entered(false);
+		bar.setErrors(1);
+		assertTrue(bar.touchDown(false));
+		assertFalse(bar.touchDown(false));
+	}
+
+	@Test
 	public void anErrorHoldsItUntilItIsCured() {
 		var bar = entered(true);
 		bar.setErrors(1);
