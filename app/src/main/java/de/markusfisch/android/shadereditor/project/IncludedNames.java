@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
+import de.markusfisch.android.shadereditor.syntax.GlslKnowledge;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.syntax.Knowledge.Symbol;
 
@@ -196,7 +197,8 @@ public final class IncludedNames {
 				break;
 			}
 		}
-		return text.length() > 0 ? text.toString() : null;
+		return text.length() > 0 ? GlslKnowledge.whole(text.toString())
+				: null;
 	}
 
 	// A function gathers its forms from every file; of anything else the

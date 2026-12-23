@@ -37,6 +37,7 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 @Config(application = Application.class, qualifiers = "w360dp-h640dp")
 public class ReferenceRowTest {
 	private FrameLayout root;
+	private ExtraKeysManager keys;
 
 	private void lay(float font, String back) {
 		RuntimeEnvironment.setFontScale(font);
@@ -51,7 +52,7 @@ public class ReferenceRowTest {
 		activity.getLayoutInflater().inflate(R.layout.file_row, root);
 		activity.getLayoutInflater().inflate(R.layout.extra_keys, root);
 		activity.setContentView(root);
-		ExtraKeysManager keys = new ExtraKeysManager(activity, root,
+		keys = new ExtraKeysManager(activity, root,
 				(ExtraKeysManager.Editor) Proxy.newProxyInstance(
 						getClass().getClassLoader(),
 						new Class<?>[]{ExtraKeysManager.Editor.class},
@@ -91,6 +92,18 @@ public class ReferenceRowTest {
 		MaterialButton back = button(R.id.back_to_file);
 		assertTrue(back.getIcon() != null &&
 				back.getLayout().getEllipsisStart(0) > 0);
+	}
+
+	@Test
+	public void leavingTheIncludeTheKeyBackHasItsRoomAtOnce() {
+		String name = "a_rather_long_file_name.glsl";
+		lay(2, name);
+		MaterialButton back = button(R.id.back_to_file);
+		int most = root.getResources().getDimensionPixelSize(
+				R.dimen.strip_back_max_width);
+		assertTrue(back.getMaxWidth() < most);
+		keys.showReference(null);
+		assertEquals(most, back.getMaxWidth());
 	}
 
 	@Test
