@@ -291,13 +291,13 @@ public final class FileTexts {
 	void fits(ProjectPath path, Callback<Boolean> done) {
 		run(() -> {
 			Map<ProjectPath, ProjectStore.Entry> all = walk(path);
-			long size = all != null ? 0 : Long.MAX_VALUE;
+			long size = 0;
 			if (all != null) {
 				for (ProjectStore.Entry entry : all.values()) {
 					size += entry.folder() ? 0 : Math.max(0, entry.size());
 				}
 			}
-			boolean fits = size <= Document.MAX_BYTES;
+			boolean fits = all != null && size <= Document.MAX_BYTES;
 			main.execute(() -> done.done(fits));
 		});
 	}
