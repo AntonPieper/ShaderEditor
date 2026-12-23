@@ -1743,6 +1743,11 @@ public final class OpenProject {
 						record.discard(false);
 					}
 					release(held, null);
+					if (failed.refusal() == ProjectStore.Refusal.PARTIAL) {
+						// Some of the files may be gone.
+						refresh(reread -> {
+						});
+					}
 					done.done(new Refused(failed.refusal(),
 							failed.reason()));
 				} else {
