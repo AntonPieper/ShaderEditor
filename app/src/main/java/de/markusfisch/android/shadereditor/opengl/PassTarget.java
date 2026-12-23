@@ -6,6 +6,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.project.HostDirective;
@@ -43,8 +44,10 @@ final class PassTarget {
 	@NonNull
 	private final GlFramebuffer[][] framebuffers;
 	private final boolean up;
+	// By slot.
 	@NonNull
-	private final HostDirective.Format format;
+	private final HostDirective.Format[] formats;
+	private final boolean whole;
 	// The out variables with mipmaps, as bits; only what is read with
 	// them costs a call.
 	private int mipmaps;
@@ -70,10 +73,16 @@ final class PassTarget {
 			@NonNull RenderPlan.Target target,
 			int count,
 			boolean history,
-			int read) {
+			int read,
+			@NonNull HostDirective.Format[] formats) {
 		this.device = device;
 		this.size = size;
-		this.format = target.format();
+		this.formats = formats;
+		boolean whole = false;
+		for (var format : formats) {
+			whole |= format.whole;
+		}
+		this.whole = whole;
 		this.history = history;
 		this.read = read;
 		up = target.order() == HostDirective.Order.UP;
@@ -100,16 +109,17 @@ final class PassTarget {
 			boolean history,
 			int read,
 			int mipmaps,
+			@NonNull HostDirective.Format[] kinds,
 			@NonNull TargetFormats formats,
 			@NonNull List<ProjectDiagnostic> errors) {
-		var format = target.format();
 		var pass = new PassTarget(device, size, target, count, history,
-				read);
+				read, kinds);
 		int levels = pass.levels();
 		pass.mipmaps = mipmaps;
 		for (int i = 0; i < count; ++i) {
 			String message = null;
 			for (int slot = 0; slot < pass.locations.length; ++slot) {
+				var format = kinds[slot];
 				var texture = pass.textures[slot][i] = device.createTexture2D();
 				var made = levels > 1
 						? device.allocateLevels(texture, size.width(),
@@ -144,7 +154,7 @@ final class PassTarget {
 				errors.add(new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
 						"Cannot draw into a target of " + size.width() + "x" +
 								size.height() + " in format=" +
-								TargetFormats.name(format) + ", " +
+								names(kinds) + ", " +
 								(message != null
 										? message
 										: "framebuffer incomplete: 0x" +
@@ -167,7 +177,7 @@ final class PassTarget {
 						ProjectDiagnostic.Severity.WARNING,
 						"Cannot make mipmaps of a target of " + size.width() +
 								"x" + size.height() + " in format=" +
-								TargetFormats.name(format) + ", " + message +
+								names(kinds) + ", " + message +
 								"; it is read with its base filter",
 						target.file(), target.line()));
 			}
@@ -186,16 +196,32 @@ final class PassTarget {
 	}
 
 	@NonNull
-	HostDirective.Format format() {
-		return format;
+	HostDirective.Format format(int location) {
+		return formats[slot(location)];
+	}
+
+	// By out variable read.
+	@NonNull
+	List<HostDirective.Format> formats() {
+		return List.of(formats);
+	}
+
+	@NonNull
+	private static String names(@NonNull HostDirective.Format[] formats) {
+		var names = new LinkedHashSet<String>();
+		for (var format : formats) {
+			names.add(TargetFormats.name(format));
+		}
+		return String.join(", ", names);
 	}
 
 	// A pass whose out variables read are not the same is made again with
 	// all of them, so that they never belong to different runs.
 	boolean fits(@NonNull RenderPlan.Target target,
 			@NonNull RenderPlan.Size size, int count, boolean history,
-			int read, int mipmaps) {
-		return this.size.equals(size) && format == target.format() &&
+			int read, int mipmaps,
+			@NonNull HostDirective.Format[] formats) {
+		return this.size.equals(size) && Arrays.equals(this.formats, formats) &&
 				levels() == target.levels(size) &&
 				up == (target.order() == HostDirective.Order.UP) &&
 				framebuffers.length == count && this.history == history &&
@@ -233,7 +259,7 @@ final class PassTarget {
 	// the pass goes on from them at this size, in each output and level.
 	void goOnFrom(@NonNull PassTarget from,
 			@NonNull ShaderRenderPipeline pipeline,
-			@NonNull Sampling sampling) {
+			@NonNull Sampling sampling, @NonNull TargetFormats context) {
 		for (int slot = 0; slot < textures.length; ++slot) {
 			int before = from.has(locations[slot])
 					? from.slot(locations[slot]) : -1;
@@ -242,7 +268,9 @@ final class PassTarget {
 				for (int l = 0; l < levels(); ++l) {
 					int read = Math.min(l, from.levels() - 1);
 					device.readLevels(0, picture, read, read);
-					device.applySampling(picture, sampling);
+					device.applySampling(picture,
+							context.filters(formats[slot]) ? sampling
+									: Sampling.PASS);
 					stretchInto(pipeline, picture, slot, i, l);
 				}
 				if (mipmapped(slot)) {
@@ -360,7 +388,9 @@ final class PassTarget {
 	// into each level of it.
 	void seed(@NonNull ShaderRenderPipeline pipeline,
 			@NonNull GlTexture2D picture, int location) {
-		for (int l = 0; l < levels(); ++l) {
+		// Which output backbuffer reads is known after linking only.
+		boolean fits = picture.isWhole() == format(location).whole;
+		for (int l = 0; fits && l < levels(); ++l) {
 			stretchInto(pipeline, picture, slot(location), previous, l);
 		}
 	}
@@ -374,7 +404,8 @@ final class PassTarget {
 		var texels = new byte[locations.length * levels][];
 		for (int i = 0; i < texels.length; ++i) {
 			texels[i] = ShaderState.read(device, textures[i / levels]
-					[completed ? previous : current], i % levels, format);
+					[completed ? previous : current], i % levels,
+					formats[i / levels]);
 			if (texels[i] == null) {
 				return null;
 			}
@@ -384,13 +415,14 @@ final class PassTarget {
 
 	// Puts what read() gave back, mipmaps made again. False when it cannot.
 	boolean write(@NonNull byte[][] texels, boolean completed,
-			@NonNull TargetFormats formats) {
+			@NonNull TargetFormats context) {
 		int levels = levels();
 		for (int i = 0; i < texels.length; ++i) {
+			var format = formats[i / levels];
 			if (!ShaderState.write(device, textures[i / levels]
 							[completed ? previous : current], i % levels,
-					texels[i], format, formats.layout(format),
-					formats.type(format))) {
+					texels[i], format, context.layout(format),
+					context.type(format))) {
 				return false;
 			}
 		}
@@ -474,12 +506,16 @@ final class PassTarget {
 		device.bindFramebuffer(framebuffer);
 		device.setViewport(0, 0, framebuffer.getWidth(),
 				framebuffer.getHeight());
-		if (!format.whole) {
+		if (!whole) {
 			device.clear(GLES20.GL_COLOR_BUFFER_BIT);
 			return;
 		}
-		for (int location : locations) {
-			device.clearWhole(location);
+		for (int slot = 0; slot < locations.length; ++slot) {
+			if (formats[slot].whole) {
+				device.clearWhole(locations[slot]);
+			} else {
+				device.clearColor(locations[slot]);
+			}
 		}
 	}
 }

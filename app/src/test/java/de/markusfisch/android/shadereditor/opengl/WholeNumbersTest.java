@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.opengl;
 
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.lines;
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.prepare;
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -27,8 +28,7 @@ public class WholeNumbersTest {
 	private static final String HEAD = "#version 300 es\n" +
 			"precision highp float;";
 	private static final String READ = "#pragma se input \"cells.frag\"";
-	private static final String CELLS = cells("#pragma se target " +
-			"format=rgba32ui");
+	private static final String CELLS = cells("");
 
 	@Test
 	public void itIsClearedByItsOwnCallAndReadsItself() {
@@ -52,14 +52,27 @@ public class WholeNumbersTest {
 		var engine = drawn(main(READ + " output=a",
 						"uniform highp usampler2D a;", READ + " output=b",
 						"uniform highp usampler2D b;"),
-				lines(HEAD, "#pragma se target format=rg32ui",
-						"layout(location = 0) out uvec4 a;",
-						"layout(location = 1) out uvec4 b;",
-						"void main() { a = b = uvec4(1u); }"));
+				lines(HEAD, "layout(location = 0) out uvec4 a;",
+						"layout(location = 1) out uint b;",
+						"void main() { a = uvec4(b = 1u); }"));
 		int target = engine.draws("cells.frag").get(0).target();
 		assertTrue(engine.device.calls.containsAll(List.of(
 				"clearWhole " + target + " 0",
 				"clearWhole " + target + " 1")));
+	}
+
+	// Nothing else says how many numbers a pixel has.
+	@Test
+	public void theTypeOfTheOutVariableIsTheFormat() {
+		var plan = prepare("main.frag", lines(HEAD,
+				"layout(location = 0) out uint a;",
+				"layout(location = 1) out uvec2 b;",
+				"layout(location = 2) out highp uvec4 c;",
+				"layout(location = 3) out vec4 d;",
+				"void main() { }")).plan();
+		assertNotNull(plan);
+		assertArrayEquals(new Format[]{Format.R32UI, Format.RG32UI,
+				Format.RGBA32UI, Format.RGBA8}, plan.formats(0, 15));
 	}
 
 	// The running pass, on the screen and in the sheet.
@@ -84,7 +97,7 @@ public class WholeNumbersTest {
 
 	@Test
 	public void initialIsCopiedAndNotDrawn() {
-		var engine = drawn(cells("#pragma se target format=r32ui " +
+		var engine = drawn(cells("#pragma se target " +
 				"initial=\"cells.frag\""), CELLS);
 		assertEquals(List.of(), engine.stretched());
 		assertTrue(engine.device.calls.stream()
@@ -92,11 +105,11 @@ public class WholeNumbersTest {
 		// Both hold the same kind or it is an error.
 		assertEquals(List.of("main.frag:3: initial= of a target of whole " +
 						"numbers names a pass that draws whole numbers too"),
-				problems(cells("#pragma se target format=r32ui " +
+				problems(cells("#pragma se target " +
 						"initial=\"cells.frag\""), cells("", "vec4")));
-		assertEquals(List.of("main.frag:3: initial stretches cells.frag, a " +
-						"target in format=rgba32ui, over one that holds no " +
-						"whole numbers; start from a pass in format=rgba8"),
+		assertEquals(List.of("main.frag:3: initial stretches cells.frag, " +
+						"which draws whole numbers, over one that holds " +
+						"none; start from a pass that writes a vec4"),
 				problems(cells("#pragma se target initial=\"cells.frag\"",
 						"vec4"), CELLS));
 	}
@@ -125,49 +138,59 @@ public class WholeNumbersTest {
 	}
 
 	@Test
-	public void theOutVariableIsOfTheKindOfTheNumbers() {
-		assertEquals(List.of("main.frag:5: color is a vec4, but " +
-						"format=rgba32ui holds whole numbers without a sign, " +
-						"write out uvec4 color;"),
-				problems(CELLS.replace("out uvec4", "out vec4"), ""));
-		assertEquals(List.of("main.frag:5: color is an ivec4, but " +
-						"format=rgba32ui holds whole numbers without a sign, " +
-						"write out uvec4 color;"),
-				problems(CELLS.replace("out uvec4", "out ivec4"), ""));
-		assertEquals(List.of("main.frag:5: color is a uvec4: the target " +
-						"holds no whole numbers, write out vec4 color; or " +
-						"format=rgba32ui with out uvec4 color;"),
-				problems(cells("", "uvec4"), ""));
-		assertEquals(List.of("main.frag:1: format=r32ui holds whole " +
-						"numbers, which only an out variable writes: begin " +
-						"with #version 300 es and write out uvec4 color;"),
-				problems(lines("#pragma se target format=r32ui",
-						"void main() { gl_FragColor = vec4(1.0); }"), ""));
-		// Fewer numbers than the target holds are GLSL's own business.
-		assertEquals(List.of(), problems(lines(HEAD,
-				"#pragma se target format=r32ui", "out uint color;",
-				"void main() { color = 1u; }"), ""));
+	public void whatNoTargetHoldsIsAnErrorThatSaysWhatToWrite() {
+		assertEquals(List.of("main.frag:3: color is an ivec4: whole numbers " +
+						"are held without a sign, write out uvec4 color;"),
+				problems(CELLS.replace("out uvec4", "out ivec4")
+						.replace("\n\n", "\n"), ""));
+		assertEquals(List.of("main.frag:3: color is a uvec3: whole numbers " +
+						"are held as one, two or four, write out uvec4 " +
+						"color;"),
+				problems(lines(HEAD, "out uvec3 color;",
+						"void main() { color = uvec3(1u); }"), ""));
+		// Which branch runs is not known here, and a target is of one kind.
+		assertEquals(List.of("main.frag:6: color is vec4 here and color is " +
+						"uvec4 at the same location: write the same type " +
+						"in every branch"),
+				problems(lines(HEAD, "#ifdef A", "out uvec4 color;",
+						"#else", "out vec4 color;", "#endif",
+						"void main() { }"), ""));
+		assertEquals(List.of("main.frag:3: format=r32ui: the type of the " +
+						"out variable says that alone, uint, uvec2 or " +
+						"uvec4; remove it"),
+				problems(lines(HEAD, "#pragma se target format=r32ui",
+						"out uint color;", "void main() { color = 1u; }"),
+						""));
+	}
+
+	@Test
+	public void aSoundIsNotMadeOfWholeNumbers() {
+		assertEquals(List.of("main.frag:1: cells.frag draws whole numbers " +
+						"and makes no sound, write out vec4 there"),
+				problems(lines("#pragma se sound \"cells.frag\"",
+						"void main() { gl_FragColor = vec4(1.0); }"),
+						lines(HEAD, "out uint color;",
+								"void main() { color = 1u; }")));
 	}
 
 	@Test
 	public void itIsNeitherFilteredNorBlended() {
-		assertEquals(List.of("main.frag:3: cells reads cells.frag, a " +
-						"target in format=rgba32ui, with a linear filter, " +
+		assertEquals(List.of("main.frag:3: cells reads cells.frag, " +
+						"which draws whole numbers, with a linear filter, " +
 						"which whole numbers do not allow, read it with " +
 						"filter=nearest"),
 				problems(main(READ + " filter=linear",
 						"uniform highp usampler2D cells;"), CELLS));
 		assertEquals(List.of("main.frag:3: present=linear scales main.frag, " +
-						"a target in format=r32ui, which whole numbers do " +
+						"which draws whole numbers, which whole numbers do " +
 						"not allow, use present=nearest"),
-				problems(cells("#pragma se target format=r32ui " +
-						"present=linear"), ""));
+				problems(cells("#pragma se target present=linear"), ""));
 	}
 
 	@Test
 	public void openGlEs2RefusesItAndNamesNoOther() {
-		assertEquals("format=r32ui needs OpenGL ES 3.0, which this device " +
-				"does not have", TargetFormats.of(2, "").refusal(
+		assertEquals("An out variable of whole numbers needs OpenGL ES 3.0, " +
+				"which this device does not have", TargetFormats.of(2, "").refusal(
 				Format.R32UI));
 	}
 

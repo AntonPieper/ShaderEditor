@@ -163,6 +163,12 @@ class FakeGlDevice extends GlDevice {
 	}
 
 	@Override
+	void clearColor(int location) {
+		calls.add("clearColor " + target() + " " + location + " " +
+				clearAlpha);
+	}
+
+	@Override
 	void clearWhole(int location) {
 		calls.add("clearWhole " + target() + " " + location);
 	}

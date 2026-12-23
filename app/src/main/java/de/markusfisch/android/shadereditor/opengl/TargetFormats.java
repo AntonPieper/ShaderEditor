@@ -109,7 +109,7 @@ record TargetFormats(
 	// they need and could not draw, so the ones not tried are not offered.
 	private boolean siblingFailed(@NonNull Format format) {
 		for (var entry : tried.entrySet()) {
-			if (!entry.getValue() && !format.whole &&
+			if (!entry.getValue() &&
 					entry.getKey().bits == format.bits) {
 				return true;
 			}
@@ -117,13 +117,13 @@ record TargetFormats(
 		return false;
 	}
 
-	// The formats the context draws into, for the completion and for
-	// what a refusal names instead.
+	// The formats with a word that the context draws into, for the
+	// completion and for what a refusal names instead.
 	@NonNull
 	Set<Format> drawn() {
 		var drawn = EnumSet.noneOf(Format.class);
 		for (var format : Format.values()) {
-			if (draws(format) && (Boolean.TRUE.equals(tried.get(format)) ||
+			if (!format.whole && draws(format) && (Boolean.TRUE.equals(tried.get(format)) ||
 					!siblingFailed(format))) {
 				drawn.add(format);
 			}
@@ -137,11 +137,12 @@ record TargetFormats(
 			return null;
 		}
 		String kind = format.bits == 16 ? "half-float" : "32-bit float";
-		String needs = "format=" + name(format) + " needs ";
 		if (format.whole) {
 			// Nothing else holds them.
-			return needs + "OpenGL ES 3.0, which this device does not have";
+			return "An out variable of whole numbers needs OpenGL ES 3.0, " +
+					"which this device does not have";
 		}
+		String needs = "format=" + name(format) + " needs ";
 		String why;
 		if (tried.containsKey(format)) {
 			why = needs + "a device that draws into " + kind + " textures, " +

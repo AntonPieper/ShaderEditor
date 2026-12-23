@@ -27,7 +27,7 @@ final class ShaderState {
 			int pass,
 			@NonNull ProjectPath file,
 			@NonNull RenderPlan.Size size,
-			@NonNull Format format,
+			@NonNull List<Format> formats,
 			int locations,
 			@NonNull byte[][] completed,
 			@Nullable byte[][] older) {

@@ -384,20 +384,21 @@ final class PlanBindings {
 	// why[pass] says why its target has no mipmaps, null where it has them;
 	// an input that reads it with them reads its base filter instead.
 	@NonNull
-	List<ProjectDiagnostic> checkMipmaps(@NonNull String[] why) {
+	List<ProjectDiagnostic> checkMipmaps(@NonNull String[][] why) {
 		var warnings = new ArrayList<ProjectDiagnostic>();
 		for (var binding : passes) {
 			var input = binding.input();
 			var sampling = binding.sampling();
 			if (input != null && sampling.mipmap() != Mipmap.NONE &&
-					why[binding.pass()] != null) {
+					why[binding.pass()] != null &&
+					why[binding.pass()][binding.location()] != null) {
 				warnings.add(new ProjectDiagnostic(
 						ProjectDiagnostic.Severity.WARNING,
 						input.uniform() + " reads " + read(binding) +
 								" with min=" + sampling.min().name()
 								.toLowerCase(Locale.ROOT) +
 								" instead of mipmaps: " +
-								why[binding.pass()],
+								why[binding.pass()][binding.location()],
 						input.file(), input.line()));
 			}
 		}

@@ -80,9 +80,9 @@ public record HostDirective(
 		}
 	}
 	// What a target holds, GL's own names: how many numbers a pixel has,
-	// how many bits each and whether they are whole numbers, which a
-	// usampler2D reads. A one or two channel target reads as GL says,
-	// (r, 0, 0, 1) and (r, g, 0, 1).
+	// how many bits each and whether they are whole numbers, which the type
+	// of the out variable gives, no word, and a usampler2D reads. A one or
+	// two channel target reads as GL says, (r, 0, 0, 1) and (r, g, 0, 1).
 	public enum Format {
 		R8(1, 8), RG8(2, 8), RGBA8(4, 8),
 		R16F(1, 16), RG16F(2, 16), RGBA16F(4, 16),
@@ -459,7 +459,7 @@ public record HostDirective(
 			}
 			Double scale = scale(options.get("scale"));
 			int[] size = size(options.get("size"));
-			Format format = choice(options, "format", Format.values());
+			Format format = format(options);
 			String initial = options.get("initial");
 			ProjectPath initialPath = null;
 			if (initial != null) {
@@ -663,6 +663,23 @@ public record HostDirective(
 				}
 			}
 			return null;
+		}
+
+		// Whole numbers are said by the type of the out variable alone.
+		private Format format(Map<String, String> options) {
+			List<Format> floats = new ArrayList<>();
+			for (Format format : Format.values()) {
+				if (!format.whole) {
+					floats.add(format);
+				} else if (format.name().toLowerCase(Locale.ROOT)
+						.equals(options.get("format"))) {
+					error("format=" + options.get("format") + ": the type " +
+							"of the out variable says that alone, uint, " +
+							"uvec2 or uvec4; remove it");
+					return null;
+				}
+			}
+			return choice(options, "format", floats.toArray(new Format[0]));
 		}
 
 		private Double scale(String value) {

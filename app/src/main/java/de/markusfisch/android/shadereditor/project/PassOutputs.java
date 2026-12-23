@@ -3,7 +3,6 @@ package de.markusfisch.android.shadereditor.project;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -25,10 +24,12 @@ public final class PassOutputs {
 	 * location is -1 where no layout says it and there are several, or
 	 * where fault says why the number is not one; a single output, or one
 	 * in a condition, without a layout is at 0, as it always was. line,
-	 * from 1, is of the text scanned.
+	 * from 1, is of the text scanned. format is what its type gives, null
+	 * for floats, which the target's holds.
 	 */
 	public record Output(String name, int location, String type,
-			boolean array, boolean conditional, int line, String fault) {
+			boolean array, boolean conditional, int line, String fault,
+			Format format) {
 	}
 
 	/** An error of a file's outputs, at line of its text. */
@@ -133,7 +134,8 @@ public final class PassOutputs {
 					found.add(new Output(name, location, match.group(2),
 							match.group(3) != null ||
 									declarator.contains("["),
-							conditional, line, fault));
+							conditional, line, fault,
+							whole(match.group(2))));
 				}
 			}
 		}
@@ -156,30 +158,57 @@ public final class PassOutputs {
 			Output at = o.location() < 0 && o.fault() == null &&
 					(o.conditional() || own.size() < 2)
 					? new Output(o.name(), 0, o.type(), o.array(),
-					o.conditional(), o.line(), null) : o;
-			if (seen.add(at.name() + "@" + at.location())) {
+					o.conditional(), o.line(), null, o.format()) : o;
+			if (seen.add(at.name() + "@" + at.location() + at.format())) {
 				outputs.add(at);
 			}
 		}
 		return outputs;
 	}
 
+	// Whole numbers without a sign need no word: the type says how many a
+	// pixel has. Null for any other type.
+	private static Format whole(String type) {
+		return switch (type) {
+			case "uint" -> Format.R32UI;
+			case "uvec2" -> Format.RG32UI;
+			case "uvec4" -> Format.RGBA32UI;
+			default -> null;
+		};
+	}
+
+	/** The format at location; floats is the one of an output of floats. */
+	static Format format(List<Output> outputs, int location, Format floats) {
+		for (Output o : outputs) {
+			if (o.location() == location) {
+				return o.format() != null ? o.format() : floats;
+			}
+		}
+		return floats;
+	}
+
 	/**
-	 * Why the engine cannot draw them into a target of format, null for
-	 * the default; what stands in a condition is left to the driver.
+	 * Why the engine cannot draw them; what stands in a condition is left
+	 * to the driver, except that one location has one format.
 	 */
-	static List<Problem> problems(List<Output> outputs, Format format) {
+	static List<Problem> problems(List<Output> outputs) {
 		List<Problem> problems = new ArrayList<>();
 		List<Output> own = new ArrayList<>();
 		for (Output o : outputs) {
 			if (!o.conditional()) {
 				own.add(o);
 			}
+			Output first = first(outputs, o.location());
+			if (o.location() >= 0 && o.format() != first.format()) {
+				problems.add(new Problem(o.line(), o.name() + " is " +
+						o.type() + " here and " + first.name() + " is " +
+						first.type() + " at the same location: write the " +
+						"same type in every branch"));
+			}
 		}
-		boolean whole = format != null && format.whole;
-		if (own.size() == 1 && !fits(own.get(0).type(), whole)) {
+		if (own.size() == 1 && noFormat(own.get(0)) != null) {
 			problems.add(new Problem(own.get(0).line(),
-					mismatch(own.get(0), whole, format)));
+					noFormat(own.get(0))));
 		}
 		if (own.size() < 2) {
 			return problems;
@@ -196,13 +225,12 @@ public final class PassOutputs {
 			} else if (o.location() < 0) {
 				message = o.name() + " has no location: with several " +
 						"outputs each needs layout(location = n)";
-			} else if (!fits(o.type(), whole)) {
-				message = mismatch(o, whole, format);
-			} else if (!o.type().equals(whole ? "uvec4" : "vec4")) {
+			} else if (noFormat(o) != null) {
+				message = noFormat(o);
+			} else if (o.format() == null && !o.type().equals("vec4")) {
 				message = o.name() + " is a " + o.type() + ": an output " +
 						"is drawn into a texture of four numbers, write " +
-						"out " + (whole ? "uvec4 " : "vec4 ") + o.name() +
-						";";
+						"out vec4 " + o.name() + ";";
 			} else {
 				for (int j = 0; j < i && message == null; ++j) {
 					message = own.get(j).location() == o.location()
@@ -218,26 +246,27 @@ public final class PassOutputs {
 		return problems;
 	}
 
-	// What GL draws where a shader writes floats into whole numbers, or
-	// the reverse, is undefined, and it says so to nobody. A type of another name is
-	// left to the driver.
-	private static boolean fits(String type, boolean whole) {
-		return switch (type) {
-			case "float", "vec2", "vec3", "vec4" -> !whole;
-			case "uint", "uvec2", "uvec3", "uvec4" -> whole;
-			case "int", "ivec2", "ivec3", "ivec4" -> false;
-			default -> true;
-		};
+	private static Output first(List<Output> outputs, int location) {
+		for (Output o : outputs) {
+			if (o.location() == location) {
+				return o;
+			}
+		}
+		throw new IllegalArgumentException();
 	}
 
-	private static String mismatch(Output o, boolean whole, Format format) {
-		return o.name() + " is " + (o.type().startsWith("i") ? "an " : "a ") +
-				o.type() + (whole
-				? ", but format=" + format.name().toLowerCase(Locale.ROOT) +
-				" holds whole numbers without a sign, write out uvec4 " +
-				o.name() + ";"
-				: ": the target holds no whole numbers, write out vec4 " +
-				o.name() + "; or format=rgba32ui with out uvec4 " +
-				o.name() + ";");
+	// Whole numbers that no target holds: what GL draws then is undefined,
+	// and it says so to nobody. Null for what a target holds.
+	private static String noFormat(Output o) {
+		String write = switch (o.type()) {
+			case "int" -> "uint";
+			case "ivec2" -> "uvec2";
+			case "ivec3", "ivec4", "uvec3" -> "uvec4";
+			default -> null;
+		};
+		return write == null ? null : o.name() + (o.type().equals("uvec3")
+				? " is a uvec3: whole numbers are held as one, two or four"
+				: " is an " + o.type() + ": whole numbers are held without " +
+				"a sign") + ", write out " + write + " " + o.name() + ";";
 	}
 }

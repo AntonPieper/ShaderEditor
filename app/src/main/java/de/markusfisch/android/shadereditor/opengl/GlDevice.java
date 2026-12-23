@@ -41,6 +41,7 @@ class GlDevice {
 	private static final int PROBE_SIZE = 4;
 	private static final int[] ZEROS = new int[4];
 
+	private float[] clearColor = new float[4];
 	private int maxTextureUnits;
 	private int maxTextureSize;
 	private int maxCubemapSize;
@@ -129,10 +130,17 @@ class GlDevice {
 
 	void setClearColor(float red, float green, float blue, float alpha) {
 		GLES20.glClearColor(red, green, blue, alpha);
+		clearColor = new float[]{red, green, blue, alpha};
 	}
 
 	void clear(int mask) {
 		GLES20.glClear(mask);
+	}
+
+	// GLES3. The attachment at location to the clear color, beside others of
+	// whole numbers.
+	void clearColor(int location) {
+		GLES30.glClearBufferfv(GLES30.GL_COLOR, location, clearColor, 0);
 	}
 
 	// GLES3. The attachment at location, of whole numbers, to zeros: glClear

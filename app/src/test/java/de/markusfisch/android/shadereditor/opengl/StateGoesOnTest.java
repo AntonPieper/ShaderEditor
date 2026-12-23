@@ -70,7 +70,7 @@ public class StateGoesOnTest {
 	// Any 32 bits, those of a NaN too.
 	@Test
 	public void wholeNumbersGoOnInEveryBit() {
-		for (String format : new String[]{"r32ui", "rg32ui", "rgba32ui"}) {
+		for (String format : new String[]{"uint", "uvec2", "uvec4"}) {
 			engine = engine();
 			show(prepare("main.frag", lines("#version 300 es",
 							"#pragma se input \"sim.frag\"",
@@ -79,12 +79,12 @@ public class StateGoesOnTest {
 							"void main() { color = vec4(texelFetch(sim, " +
 									"ivec2(0), 0)); }"),
 					"sim.frag", lines("#version 300 es",
-							"#pragma se target format=" + format,
 							"#pragma se input \"sim.frag\" frame=previous",
 							"uniform highp usampler2D self;",
-							"out highp uvec4 color;",
-							"void main() { color = texelFetch(self, " +
-									"ivec2(0), 0); }")), 3);
+							"out highp " + format + " color;",
+							"void main() { color = " + format +
+									"(texelFetch(self, ivec2(0), 0)); }")),
+					3);
 			float[] pixels = write(format, completed());
 			pause();
 			resume();

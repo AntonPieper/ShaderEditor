@@ -88,7 +88,7 @@ public class PassesSheetStateTest {
 
 	private static PassOutputs.Output output(String name, int location) {
 		return new PassOutputs.Output(name, location, "vec4", false, false,
-				1, null);
+				1, null, null);
 	}
 
 	private static RunningPasses.Row row(String file, boolean output) {
