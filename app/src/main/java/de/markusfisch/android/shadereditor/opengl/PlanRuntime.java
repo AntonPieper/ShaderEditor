@@ -123,8 +123,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 	private int shownIndex;
 	private int shownLocation;
 	// Whether the running pass may draw into the screen itself: nothing
-	// reads its texture as a pass, the screen holds all it writes, and it
-	// is drawn anew in every frame.
+	// reads its texture as a pass, of this frame or the previous one, the
+	// screen holds all it writes, and it is drawn anew in every frame.
 	private final boolean direct;
 	// What the running pass drew its last frame with, while that frame is
 	// only on the screen; else null. See keepPicture().
@@ -168,6 +168,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 		var backbuffer = this.backbuffer = new boolean[passes.size()];
 		var mipmapped = this.mipmapped = new int[passes.size()];
+		// Whether a pass reads the running one, in whichever frame.
+		boolean outputRead = false;
 		// The running pass first: its camera opens.
 		var bindings = new ArrayList<PlanBindings>();
 		bindings.add(passes.get(plan.output()).bindings);
@@ -176,6 +178,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			var linked = passes.get(i);
 			backbuffer[i] = linked.bindings.readsBackbuffer();
 			for (var binding : linked.bindings.passes) {
+				outputRead |= binding.pass() == plan.output();
 				if (binding.sampling().mipmap() != Mipmap.NONE) {
 					mipmapped[binding.pass()] |= 1 << binding.location();
 				}
@@ -202,7 +205,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 		int output = plan.output();
 		// Location 0, the one the screen is, is always among them.
-		direct = !schedule.keepsHistory(output) &&
+		// A backbuffer is no input: only the history knows of it.
+		direct = !outputRead && !schedule.keepsHistory(output) &&
 				schedule.locations(output) == 1 &&
 				plan.passes().get(output).target().format() ==
 						HostDirective.Format.RGBA8 &&
