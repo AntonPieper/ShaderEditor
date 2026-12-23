@@ -111,6 +111,29 @@ public class TuningSessionTest {
 	}
 
 	@Test
+	public void aControlsNumberIsTunedAsText() {
+		String shader = SHADER.replace("float glow(vec2 p) {", lines(
+				"#pragma se control min=0.0 max=1.0",
+				"const float red = 0.5;",
+				"float glow(vec2 p) {"));
+		document.replace(0, document.text().length(), Text.of(shader));
+		files.put("main.frag", shader);
+		var session = tuner.begin(document, path("main.frag"),
+				TunedPlace.at(shader, shader.indexOf("0.5;")), listener());
+		assertTrue(session.isOpen());
+		assertEquals(TuningSession.Note.CONSTANT, note);
+		assertEquals(shader, runs.get(runs.size() - 1).text);
+
+		session.set("0.8");
+		rest();
+		assertEquals(shader.replace("0.5;", "0.8;"),
+				runs.get(runs.size() - 1).text);
+		session.end(true);
+		assertEquals(shader.replace("0.5;", "0.8;"), text());
+		assertFalse(heard.toString(), heard.toString().contains("failed"));
+	}
+
+	@Test
 	public void valuesShowWithoutABuildAndTheTextIsBuiltAtTheEnd() {
 		var session = begin("0.3");
 		assertEquals(1, runs.size());

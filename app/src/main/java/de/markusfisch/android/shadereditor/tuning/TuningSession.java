@@ -823,17 +823,28 @@ public final class TuningSession {
 			return;
 		}
 		if (result instanceof TunedPreparation.Failed failed) {
-			// Nothing to blame and nothing to try: asking again would fail
-			// the same way.
-			if (!known || build.trying.isEmpty()) {
+			// Without a uniform there is nothing left to try.
+			if (build.trying.isEmpty()) {
 				drop();
 				listener.onFailed(failed.errors());
+			} else if (!known) {
+				// The first build: the text itself may not take a uniform, as
+				// a control's declaration does not. Built as text, a shader
+				// that is broken anyway fails with its errors.
+				for (Number n : build.trying) {
+					n.uniform = null;
+					n.constant = true;
+				}
+				build();
 			} else {
 				refused(build);
 			}
 			return;
 		}
 		var ready = (TunedPreparation.Ready) result;
+		if (!known && tuned != null && tuned.constant) {
+			listener.onNote(Note.CONSTANT);
+		}
 		known = true;
 		boolean again = false;
 		for (Number n : numbers) {
