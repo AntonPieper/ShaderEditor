@@ -8,7 +8,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
-import java.util.function.Function;
 
 /**
  * Adds a library to the project of a file (SPEC 8.1): its files into
@@ -55,6 +54,11 @@ public final class LibraryAdding {
 		}
 	}
 
+	/** The text of a manifest that has unsaved text, else null. */
+	public interface Edited {
+		String text(ProjectPath manifest);
+	}
+
 	// Why nothing was added.
 	public static final class Refused extends Exception {
 		Refused(String message) {
@@ -66,11 +70,10 @@ public final class LibraryAdding {
 	}
 
 	/**
-	 * Add library to the project of file. edited gives the text of a
-	 * manifest that has unsaved text, else null.
+	 * Add library to the project of file.
 	 */
 	public static Added add(ProjectStore files, ProjectPath file,
-			Function<ProjectPath, String> edited, Source library)
+			Edited edited, Source library)
 			throws Refused {
 		if (ShaderLanguage.of(file.toString()) != ShaderLanguage.GLSL) {
 			throw new Refused(file.getFileName() + " is no shader");
@@ -84,7 +87,7 @@ public final class LibraryAdding {
 		ProjectPath at = ProjectManifest.beside(marker);
 		String lib = (at.getFolder().isEmpty() ? "" : at.getFolder() + "/") +
 				"lib";
-		String manifest = edited.apply(at);
+		String manifest = edited.text(at);
 		if (manifest == null) {
 			ProjectFiles.Read read = files.read(at);
 			if (read instanceof ProjectFiles.Content content) {

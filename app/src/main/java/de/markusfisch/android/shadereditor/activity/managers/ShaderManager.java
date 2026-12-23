@@ -24,7 +24,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.Objects;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.function.BiConsumer;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
@@ -99,11 +98,15 @@ public class ShaderManager implements OpenItem {
 		void place(@Nullable String file, @NonNull Runnable add);
 	}
 
-	/** Takes the library chosen for file of the folder key. */
-	private BiConsumer<String, String> libraries = (file, name) -> {
+	public interface Libraries {
+		void add(@Nullable String file, @NonNull String name);
+	}
+
+	/** Takes the library chosen for a file. */
+	private Libraries libraries = (file, name) -> {
 	};
 
-	public void setLibraries(@NonNull BiConsumer<String, String> libraries) {
+	public void setLibraries(@NonNull Libraries libraries) {
 		this.libraries = libraries;
 	}
 
@@ -173,7 +176,7 @@ public class ShaderManager implements OpenItem {
 						String library = result.getData().getStringExtra(
 								AddUniformActivity.LIBRARY);
 						if (library != null) {
-							placing.place(at, () -> libraries.accept(at, library));
+							placing.place(at, () -> libraries.add(at, library));
 							return;
 						}
 						Consumer<String> place = statement -> {
