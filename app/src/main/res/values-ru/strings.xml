@@ -513,7 +513,7 @@
 	<string name="nav_cannot_rename">%1$s cannot be renamed: %2$s</string>
 	<string name="nav_cannot_move">%1$s cannot be moved: %2$s</string>
 	<string name="nav_moved">%1$s moved to %2$s</string>
-	<string name="nav_moved_libraries">%1$s moved to %2$s. Its &lt;…> lines now mean that project\'s libraries</string>
+	<string name="nav_moved_libraries">Файл %1$s перемещён в %2$s. Его строки &lt;…> теперь указывают на библиотеки того проекта</string>
 	<string name="nav_moved_back">%1$s moved back</string>
 	<string name="nav_move_not_undone">The move of %1$s is not undone: %2$s was changed since</string>
 	<string name="nav_cannot_delete">%1$s cannot be deleted: %2$s</string>
