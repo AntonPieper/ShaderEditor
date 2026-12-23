@@ -19,7 +19,7 @@ import androidx.core.widget.NestedScrollView;
 
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
-import com.google.android.material.button.MaterialButtonToggleGroup;
+import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.textfield.TextInputLayout;
 
 import java.util.List;
@@ -59,7 +59,7 @@ public final class NewSheet {
 
 	private final Context context;
 	private final BottomSheetDialog dialog;
-	private final MaterialButtonToggleGroup kinds;
+	private final ChipGroup kinds;
 	private final TextInputLayout nameLayout;
 	private final EditText nameView;
 	private final FileNameView location;
@@ -93,12 +93,10 @@ public final class NewSheet {
 		location = view.findViewById(R.id.new_location);
 		create = view.findViewById(R.id.new_create);
 		location.setWholeOnLongPress(true);
-		kinds.addOnButtonCheckedListener((group, id, checked) -> {
-			if (checked) {
-				nameLayout.setHelperText(kind() == Kind.LIBRARY ? context
-						.getString(R.string.nav_new_library_says) : null);
-				suggest();
-			}
+		kinds.setOnCheckedStateChangeListener((group, ids) -> {
+			nameLayout.setHelperText(kind() == Kind.LIBRARY ? context
+					.getString(R.string.nav_new_library_says) : null);
+			suggest();
 		});
 		check(kind);
 		nameView.addTextChangedListener(new TextWatcher() {
@@ -276,7 +274,7 @@ public final class NewSheet {
 
 	@NonNull
 	private Kind kind() {
-		int id = kinds.getCheckedButtonId();
+		int id = kinds.getCheckedChipId();
 		return id == R.id.new_folder ? Kind.FOLDER
 				: id == R.id.new_library ? Kind.LIBRARY
 				: id == R.id.new_empty ? Kind.EMPTY : Kind.SHADER;

@@ -23,47 +23,53 @@
 			android:text="@string/nav_new"
 			android:textAppearance="?attr/textAppearanceTitleLarge" />
 
-		<com.google.android.material.button.MaterialButtonToggleGroup
+		<!-- As many lines as the words need, in any language and size. -->
+		<com.google.android.material.chip.ChipGroup
 			android:id="@+id/new_kind"
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
 			android:layout_marginHorizontal="@dimen/se_margin_sheet"
-			android:layout_marginTop="@dimen/se_margin_screen"
+			android:layout_marginTop="8dp"
+			app:chipSpacingHorizontal="8dp"
+			app:chipSpacingVertical="0dp"
 			app:selectionRequired="true"
 			app:singleSelection="true">
 
-			<Button
+			<com.google.android.material.chip.Chip
 				android:id="@+id/new_shader"
-				style="?attr/materialButtonOutlinedStyle"
-				android:layout_width="0dp"
+				style="@style/Widget.ShaderEditor.Chip.Kind"
+				android:layout_width="wrap_content"
 				android:layout_height="wrap_content"
-				android:layout_weight="1"
-				android:text="@string/nav_new_shader" />
+				android:text="@string/nav_new_shader"
+				app:chipIcon="@drawable/kind_shader" />
 
-			<Button
+
+			<com.google.android.material.chip.Chip
 				android:id="@+id/new_library"
-				style="?attr/materialButtonOutlinedStyle"
-				android:layout_width="0dp"
+				style="@style/Widget.ShaderEditor.Chip.Kind"
+				android:layout_width="wrap_content"
 				android:layout_height="wrap_content"
-				android:layout_weight="1"
-				android:text="@string/nav_new_library" />
+				android:text="@string/nav_new_library"
+				app:chipIcon="@drawable/kind_library" />
 
-			<Button
+
+			<com.google.android.material.chip.Chip
 				android:id="@+id/new_empty"
-				style="?attr/materialButtonOutlinedStyle"
-				android:layout_width="0dp"
+				style="@style/Widget.ShaderEditor.Chip.Kind"
+				android:layout_width="wrap_content"
 				android:layout_height="wrap_content"
-				android:layout_weight="1"
-				android:text="@string/nav_new_empty" />
+				android:text="@string/nav_new_empty"
+				app:chipIcon="@drawable/kind_empty" />
 
-			<Button
+
+			<com.google.android.material.chip.Chip
 				android:id="@+id/new_folder"
-				style="?attr/materialButtonOutlinedStyle"
-				android:layout_width="0dp"
+				style="@style/Widget.ShaderEditor.Chip.Kind"
+				android:layout_width="wrap_content"
 				android:layout_height="wrap_content"
-				android:layout_weight="1"
-				android:text="@string/nav_new_folder" />
-		</com.google.android.material.button.MaterialButtonToggleGroup>
+				android:text="@string/nav_new_folder"
+				app:chipIcon="@drawable/kind_folder" />
+		</com.google.android.material.chip.ChipGroup>
 
 		<com.google.android.material.textfield.TextInputLayout
 			android:id="@+id/new_name_layout"

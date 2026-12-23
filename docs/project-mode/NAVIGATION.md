@@ -370,7 +370,7 @@ Row menu: `Run this file` · `Insert as texture` · `Rename` · `Move…` · `Du
 
 Toolbar menu: `New shader` · `Save` or `Save %d files` · `Save a copy` · `Delete` · `Share` · `Set as wallpaper` or `Update wallpaper` (with the file's name, `Set Glow.frag as wallpaper`, when what runs is not the file open) · `Run this file` · `Add uniform or texture` · `Add include` · `About %s` · `Explore` · `Settings` · `FAQ` · `Show extra keys`.
 
-New sheet: `New` · `Shader` · `Empty file` · `Name` · `Location` · `Change` · `Cancel` · `Create`.
+New sheet: `New` · `Shader` · `Library` · `Empty file` · `Folder` · `Name` · `Location` · `Change` · `Cancel` · `Create`.
 
 Chooser: `Cancel` · `Use this folder` or `Move here` · `Another folder on this device…` · `Nothing can be created in this folder`.
 

@@ -21,6 +21,7 @@ import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectParseResult;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
@@ -50,10 +51,11 @@ final class NewFile {
 		void onFailed(@NonNull String message);
 	}
 
-	// What was made: a file or a folder, and whether the library has
-	// to learn of it as of a file made elsewhere.
+	// What was made: a file or a folder, whether its project has to learn
+	// of it as of a file made elsewhere, and what runs then, null for what
+	// opening the file decides.
 	private record Made(@NonNull String key, @NonNull ProjectPath path,
-			boolean folder, boolean library) {
+			boolean folder, boolean learn, @Nullable ProjectPath runs) {
 	}
 
 	/** What the library's root keeps for itself. */
@@ -231,10 +233,14 @@ final class NewFile {
 					}
 				});
 			}
-			// Of a library, its functions are what is written next.
-			made(new Made(at, kind == NewSheet.Kind.LIBRARY
-					? ProjectPath.of(path + "/" + path.getFileName() + ".glsl")
-					: path, kind == NewSheet.Kind.FOLDER, false));
+			// Of a library, its functions are what is written next, and
+			// its small shader shows what they do.
+			made(kind == NewSheet.Kind.LIBRARY
+					? new Made(at, ProjectPath.of(path + "/" +
+							path.getFileName() + ".glsl"), false, true,
+							ProjectPath.of(path + "/" + ProjectManifest.MAIN))
+					: new Made(at, path, kind == NewSheet.Kind.FOLDER, false,
+							null));
 		});
 	}
 
@@ -305,7 +311,7 @@ final class NewFile {
 							}
 						});
 			}
-			Made shader = new Made(at, made.path(), false, true);
+			Made shader = new Made(at, made.path(), false, true, null);
 			if (!waiting) {
 				made(shader);
 				return;
@@ -341,11 +347,10 @@ final class NewFile {
 		if (made.folder()) {
 			created.onFolder(made.key(), made.path());
 			return;
-		} else if (!made.library()) {
+		} else if (!made.learn()) {
 			created.onFile(made.key(), made.path());
 			return;
 		}
-		// The library learns of the file as of one made elsewhere.
 		holds.look(made.key(), opened -> {
 			OpenProject looked = opened.project();
 			if (looked == null) {
@@ -357,6 +362,9 @@ final class NewFile {
 				if (destroyed) {
 					made(made);
 				} else {
+					if (made.runs() != null) {
+						looked.runThisFile(made.runs());
+					}
 					created.onFile(made.key(), made.path());
 				}
 				holds.release(looked);
