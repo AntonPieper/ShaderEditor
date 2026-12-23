@@ -363,7 +363,7 @@ public final class LibraryScreen implements ShaderScreen {
 		});
 		files = new ProjectFileManager(activity, editorFragment, holds,
 				createProjectFileListener(),
-				(preparation, nothingRuns, quality, speed) -> {
+				(preparation, nothingRuns, quality, speed, given) -> {
 					if (preparation != null) {
 						ProjectFile file = files.file();
 						String key = files.key();
@@ -379,6 +379,7 @@ public final class LibraryScreen implements ShaderScreen {
 									}
 									if (key != null && running != null &&
 											!mayRun(key, running)) {
+										given.run();
 										return;
 									}
 									shaderViewManager.setSpeed(speed);
@@ -392,12 +393,14 @@ public final class LibraryScreen implements ShaderScreen {
 									// A sheet that came back opened before they were set.
 									passesViewChanged();
 									looks.ran(key, running, project, built);
+									given.run();
 								});
 					} else {
 						// No build reports, so only the manifest can be wrong.
 						forgetHeldMessage();
 						showNothing();
 						shaderViewListener.onInfoLog(nothingRuns);
+						given.run();
 					}
 				}, shaderViewManager);
 		tuningBar = activity.findViewById(R.id.tuning_bar);

@@ -274,7 +274,7 @@ public final class TunedPreparation {
 				(vertex != null && reads(vertex.sourceMap(), path));
 	}
 
-	private static boolean reads(@NonNull SourceMap map,
+	static boolean reads(@NonNull SourceMap map,
 			@NonNull ProjectPath path) {
 		for (SourceLocation location : map.lines()) {
 			if (location != null && path.equals(location.file())) {

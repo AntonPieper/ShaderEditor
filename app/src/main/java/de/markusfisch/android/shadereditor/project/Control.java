@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.project;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
@@ -83,6 +84,26 @@ public record Control(
 			safe[i] = Math.max(min, Math.min(max, part));
 		}
 		return safe;
+	}
+
+	/**
+	 * Return value, chosen for was, which is this control in another text,
+	 * as it is for this: a choice by its word. Null where the text says
+	 * otherwise since: another kind or author's value, or no such word.
+	 */
+	public double[] from(Control was, double[] value) {
+		double[] author = as(was, was.safe(null));
+		return author != null && Arrays.equals(author, safe(null))
+				? as(was, was.safe(value))
+				: null;
+	}
+
+	private double[] as(Control was, double[] value) {
+		if (kind != was.kind || kind != Kind.CHOICE) {
+			return kind == was.kind ? value : null;
+		}
+		int word = choices.indexOf(was.choices.get((int) value[0]));
+		return word < 0 ? null : new double[]{word};
 	}
 
 	/** GLOW_SIZE as "Glow size": lower case, "_" a space. */
