@@ -129,9 +129,11 @@ public final class FullScreen {
 		});
 	}
 
-	// The shader's view gets every touch whole; this only looks on.
+	// The shader's view gets every touch whole; this only looks on. A
+	// touch on the bar ends there, without making it something to click.
 	@SuppressLint("ClickableViewAccessibility")
 	private void watchTouches() {
+		bar.setOnTouchListener((v, event) -> true);
 		picture.setOnTouchListener((v, event) -> {
 			if (!state.active) {
 				return false;
@@ -196,6 +198,8 @@ public final class FullScreen {
 	}
 
 	/** Back or Escape: call the bar, or leave where it is there. */
+	// A screen reader is taken to the bar it asked for, only then.
+	@SuppressLint("AccessibilityFocus")
 	public void back() {
 		if (!state.active) {
 			return;
