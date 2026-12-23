@@ -273,7 +273,8 @@ public class LibAddTest {
 					path -> null, source("noise"));
 			fail("moves");
 		} catch (LibraryAdding.Refused e) {
-			assertEquals("this folder cannot be changed", e.getMessage());
+			assertEquals("this storage cannot move files: put the shader " +
+					"into a folder of its own as main.frag", e.getMessage());
 		}
 		assertEquals(List.of("Sunset.frag", "Sunset.vert", "part.glsl"),
 				all(project, ""));

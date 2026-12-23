@@ -271,7 +271,7 @@ public final class SourceAssembly {
 						? written + " is looked for in lib/ of the project " +
 						"folder. " + alone
 						: "This shader has no folder of its own yet: Add " +
-						"library makes one");
+						"library makes one where the storage can move files");
 			} else {
 				return ProjectManifest.library(marker, below.value());
 			}
