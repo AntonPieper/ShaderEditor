@@ -230,7 +230,9 @@ public final class LibraryAdding {
 			String alone = files.noProject();
 			throw new Refused(alone != null &&
 					!alone.equals(ProjectManifest.NONE)
-					? alone : "this storage cannot move files");
+					? alone : "this storage cannot move files: put the " +
+					"shader into a folder of its own as " +
+					ProjectManifest.MAIN);
 		} else if (!name.endsWith(ShaderLanguage.PASS)) {
 			throw new Refused("add " + library +
 					" to the shader that uses this file");
