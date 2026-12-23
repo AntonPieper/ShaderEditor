@@ -124,12 +124,13 @@
 	</androidx.coordinatorlayout.widget.CoordinatorLayout>
 
 	<!-- Behind Android's bars while Full screen's bar is up; takes no
-		touch. -->
+		touch. Never gone: Android 6 hands on the bars' insets after
+		measuring, and its strips would miss that pass. -->
 	<androidx.core.view.insets.ProtectionLayout
 		android:id="@+id/full_screen_bars_ground"
 		android:layout_width="match_parent"
 		android:layout_height="match_parent"
-		android:visibility="gone" />
+		android:visibility="invisible" />
 
 	<!-- Full screen's bar. Only its own touches are ours: the picture
 		beside and below it is the shader's. -->

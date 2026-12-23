@@ -313,7 +313,7 @@ public final class FullScreen {
 		holdOrientation();
 		back.setEnabled(false);
 		bar.setVisibility(View.GONE);
-		barsGround.setVisibility(View.GONE);
+		barsGround.setVisibility(View.INVISIBLE);
 		screen().setVisibility(View.VISIBLE);
 		ViewCompat.removeAccessibilityAction(picture, endAction);
 		picture.setContentDescription(null);
@@ -398,7 +398,9 @@ public final class FullScreen {
 	private void showBar() {
 		int visibility = state.bar.isShown() ? View.VISIBLE : View.GONE;
 		bar.setVisibility(visibility);
-		barsGround.setVisibility(visibility);
+		// Never gone, see its layout.
+		barsGround.setVisibility(
+				state.bar.isShown() ? View.VISIBLE : View.INVISIBLE);
 		hint.setVisibility(state.bar.hasHint() ? View.VISIBLE : View.GONE);
 		showStatus();
 		showSystemBars();
