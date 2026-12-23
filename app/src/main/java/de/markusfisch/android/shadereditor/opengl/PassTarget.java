@@ -18,7 +18,8 @@ import de.markusfisch.android.shadereditor.project.RenderPlan.Sampling;
 // read, which change roles at swap(). A pass that runs several times in a
 // frame and reads its own last run has a third: the runs take turns in
 // two, and the previous frame stays what it was, for the passes that read
-// it and to draw the frame again. When an input reads it with a mipmap
+// it and to draw the frame again. In a loop the turn before is kept in the
+// same way for as long as somebody reads it (turn()). When an input reads it with a mipmap
 // filter, its textures have mipmaps, made again after every draw. A pass
 // that writes several out variables has such textures for each one that
 // is read, drawn into together, the one at a location in the attachment
@@ -56,6 +57,10 @@ final class PassTarget {
 	// texture the runs of a frame take turns with, -1 where they do not.
 	private int previous;
 	private int spare;
+	// The turn it was drawn in last in this frame, -1 before the first, and
+	// the texture of the turn before that, or of the frame before.
+	private int turn = -1;
+	private int before;
 	// What start() was told: the level drawn into, and the texture and
 	// level of the run just before, -1 for none in this frame.
 	private int level;
@@ -322,7 +327,44 @@ final class PassTarget {
 		return framebuffers[0].length;
 	}
 
-	// Before each run of a frame: at counts the levels as they are drawn,
+	// Before the first turn of a frame.
+	void begin() {
+		turn = -1;
+	}
+
+	// Before each turn of a frame, the only one of a pass in no loop. keeps:
+	// the turn before is read in its loop; alternates: its runs read one
+	// another. A free texture is one that holds neither the frame nor the
+	// turn before; without a second one the runs take turns with that of
+	// the turn before, which the first run alone reads.
+	void turn(int turn, boolean keeps, boolean alternates) {
+		this.turn = turn;
+		before = turn > 0 ? current : previous;
+		if (keeps) {
+			current = turn > 0 ? free(-1) : current;
+			int other = alternates ? free(current) : -1;
+			spare = alternates && other < 0 ? before : other;
+		}
+	}
+
+	private int free(int but) {
+		for (int i = 0; i < framebuffers.length; ++i) {
+			if (i != previous && i != before && i != but) {
+				return i;
+			}
+		}
+		return -1;
+	}
+
+	// What the pass drew in the turn before turn, in the first turn in the
+	// frame before.
+	@NonNull
+	GlTexture2D before(int location, int turn) {
+		return textures[slot(location)][this.turn == turn ? before
+				: turn > 0 ? current : previous];
+	}
+
+	// Before each run of a turn: at counts the levels as they are drawn,
 	// run the runs of each. Runs that read one another take turns in two
 	// textures, so that every level ends in the same one: with an even
 	// number of runs its first begins in the other again.
@@ -362,9 +404,9 @@ final class PassTarget {
 	}
 
 	// What the pass itself reads between start() and finish(), one level:
-	// for the current frame what the run before drew, null before the
-	// first; else the level it draws, of its run before or, in the first,
-	// of the frame before.
+	// for the current frame what the run before drew, null before the first
+	// of a turn; else the level it draws, of its run before or, in the
+	// first, of the turn or the frame before.
 	@Nullable
 	GlTexture2D own(int unit, int location,
 			@NonNull HostDirective.Frame frame) {
@@ -373,7 +415,7 @@ final class PassTarget {
 		if (!previousFrame && ran < 0) {
 			return null;
 		}
-		var texture = textures[slot(location)][previousFrame ? previous : ran];
+		var texture = textures[slot(location)][previousFrame ? before : ran];
 		int read = previousFrame ? level : ranLevel;
 		device.readLevels(unit, texture, read, read);
 		return texture;

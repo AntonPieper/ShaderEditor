@@ -53,7 +53,7 @@ public record RenderPlan(
 			}
 			linked.add(new Pass(pass.program(), inputs, pass.target(),
 					pass.starts(), pass.history(), pass.perFrame(),
-					pass.draw()));
+					pass.draw(), pass.loop()));
 		}
 		return new RenderPlan(programs, linked, output, reset, controls,
 				orientation, sound);
@@ -193,6 +193,8 @@ public record RenderPlan(
 	 *                 source
 	 * @param draw     what its vertex shader draws, null when it covers
 	 *                 its target
+	 * @param loop     the loop it takes turns in, null for none; the passes
+	 *                 of one stand side by side
 	 */
 	public record Pass(
 			int program,
@@ -201,7 +203,8 @@ public record RenderPlan(
 			List<Start> starts,
 			boolean history,
 			boolean perFrame,
-			HostDirective.Draw draw) {
+			HostDirective.Draw draw,
+			Loop loop) {
 		public Pass {
 			inputs = List.copyOf(inputs);
 			starts = List.copyOf(starts);
@@ -209,7 +212,7 @@ public record RenderPlan(
 
 		public Pass(int program, List<Input> inputs, Target target,
 				List<Start> starts, boolean history, boolean perFrame) {
-			this(program, inputs, target, starts, history, perFrame, null);
+			this(program, inputs, target, starts, history, perFrame, null, null);
 		}
 
 		// One that covers its target reads as a plan always said.
@@ -218,8 +221,27 @@ public record RenderPlan(
 			return "Pass[program=" + program + ", inputs=" + inputs +
 					", target=" + target + ", starts=" + starts +
 					", history=" + history + ", perFrame=" + perFrame +
-					(draw != null ? ", draw=" + draw : "") + "]";
+					(draw != null ? ", draw=" + draw : "") +
+					(loop != null ? ", loop=" + loop : "") + "]";
 		}
+
+		/** Whether both take turns in one loop. */
+		public boolean takesTurnsWith(Pass other) {
+			return loop != null && loop.equals(other.loop);
+		}
+
+		public int turns() {
+			return loop != null ? loop.turns : 1;
+		}
+
+		/** How often it is drawn at a level when it is due. */
+		public int runs() {
+			return turns() * target.steps();
+		}
+	}
+
+	/** Passes drawn one after the other, turns times; line of file says so. */
+	public record Loop(ProjectPath file, int line, int turns) {
 	}
 
 	/**

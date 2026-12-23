@@ -121,6 +121,25 @@ public class HostCompletionTest {
 	}
 
 	@Test
+	public void aLoopNamesTheOtherShaders() {
+		assertEquals("#pragma se loop 8 \"|", choose("#pragma se loop |", "8"));
+		assertEquals(List.of("Blur.frag", "bright.frag", "seed.frag",
+						"textures/", "../"),
+				words("#pragma se loop 8 \"blur.frag\" \"|"));
+		assertEquals(List.of("Blur.frag"), words(
+				"#pragma se loop 8 \"blu|\" \"seed.frag\""));
+		assertEquals(List.of(), words("#pragma se loop 8 |"));
+		// A file moved is named anew wherever the line names it.
+		assertEquals("#pragma se loop 8 \"a.frag\" \"song.frag\" // seed",
+				retargeted("#pragma se loop 8 \"a.frag\" \"seed.frag\" // seed",
+						INK, path("fx/seed.frag"), path("fx/song.frag")));
+		// Both at once, as when their folder is renamed.
+		assertEquals("#pragma se loop 8 \"gx/a.frag\" \"gx/b.frag\"",
+				retargeted("#pragma se loop 8 \"fx/a.frag\" \"fx/b.frag\"",
+						path("main.frag"), path("fx"), path("gx")));
+	}
+
+	@Test
 	public void ownsTheStripOnlyWhereItCompletes() {
 		String input = "#pragma se input \"blur.frag\" filter=linear";
 		// In the path, among the options, at the command.
@@ -315,8 +334,8 @@ public class HostCompletionTest {
 
 	@Test
 	public void offersTheCommands() {
-		assertEquals(List.of("input", "pass", "output", "control",
-						"sound"),
+		assertEquals(List.of("input", "pass", "output", "loop",
+						"control", "sound"),
 				words("#pragma se |"));
 		assertEquals("#pragma se control |",
 				choose("#pragma se c|", "control"));

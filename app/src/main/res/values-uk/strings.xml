@@ -636,6 +636,8 @@
 	<string name="docs_microphone">Останні 2048 відліків мікрофона в одному рядку, найновіший справа, від -1 до 1, однаково в червоному й зеленому. Запис іде, лише якщо його читає прохід.</string>
 	<string name="docs_sound_kind">Звук шейдера</string>
 	<string name="docs_sound">Шейдер, який створює звук цього шейдера. Кожен його піксель — один відлік від -1 до 1, червоний для лівого каналу, зелений для правого: int n = soundSample + int(gl_FragCoord.x). Звуку немає, доки ви його не ввімкнете. Як вхід: 2048 останніх почутих відліків, найновіший праворуч, зі звуком і без.</string>
+	<string name="docs_previous_kind">Яку картинку читає вхід</string>
+	<string name="docs_previous">Попередня картинка в найменшому повторенні, спільному для файлу, що читає, і названого: для самого файлу — запуск, для файлу з того самого циклу — хід, для будь-якого іншого — кадр.</string>
 	<string name="a11y_rename_name">Rename %1$s</string>
 	<string name="a11y_and">%1$s and %2$s</string>
 	<string name="docs_builtin_uniform">Built-in uniform</string>

@@ -294,10 +294,10 @@ public final class InsertTexture {
 			HostDirective directive = HostDirective.parse(argument,
 					new SourceLocation(edited, pragma.line(), null));
 			if (directive.command() == HostDirective.Command.INPUT &&
-					directive.path() != null && !(sameFrame &&
+					!directive.paths().isEmpty() && !(sameFrame &&
 					directive.input() != null && directive.input().frame() ==
 					HostDirective.Frame.PREVIOUS)) {
-				inputs.add(directive.path());
+				inputs.addAll(directive.paths());
 			}
 		}
 		return inputs;

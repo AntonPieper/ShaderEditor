@@ -68,6 +68,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 	@NonNull
 	private final PlanPass.Outputs outputs;
 	private int drawing = -1;
+	// The turn of its loop it is drawn in, 0 in none.
+	private int turn;
 	private boolean initializing;
 	@Nullable
 	private final CameraSource.Binding camera;
@@ -138,6 +140,10 @@ final class PlanRuntime implements ShaderSwap.Build {
 				? null
 				: pass == drawing
 						? targets[pass].own(unit, location, frame)
+						: !initializing && frame == Frame.PREVIOUS &&
+						plan.passes().get(pass).takesTurnsWith(
+								plan.passes().get(drawing))
+						? targets[pass].before(location, turn)
 						: initializing || frame == Frame.PREVIOUS
 								? targets[pass].completed(location)
 								: targets[pass].drawn(location);
@@ -146,8 +152,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 			var target = plan.passes().get(i).target();
 			// The running pass is paced by the host, not held.
 			int fps = i != plan.output() ? target.fps() : 0;
-			if (fps > 0 || target.steps() > 1) {
-				clocks[i] = new PassClock(fps, target.steps());
+			int runs = plan.passes().get(i).runs();
+			if (fps > 0 || runs > 1) {
+				clocks[i] = new PassClock(fps, runs);
 			}
 		}
 		var mipmapped = this.mipmapped = new int[passes.size()];
@@ -256,14 +263,15 @@ final class PlanRuntime implements ShaderSwap.Build {
 			@NonNull List<ProjectDiagnostic> warnings) {
 		for (int i = 0; i < passes.size(); ++i) {
 			var target = plan.passes().get(i).target();
-			if (target.steps() < 2 || !plan.passes().get(i).perFrame()) {
+			int runs = plan.passes().get(i).runs();
+			if (runs < 2 || !plan.passes().get(i).perFrame()) {
 				continue;
 			}
 			boolean itself = false;
 			for (var binding : passes.get(i).bindings.passes) {
 				itself |= binding.pass() == i;
 			}
-			var warning = !itself
+			var warning = target.steps() > 1 && !itself
 					? new ProjectDiagnostic(ProjectDiagnostic.Severity.WARNING,
 					"steps=" + target.steps() + " runs this pass " +
 							target.steps() + " times a frame, but it reads " +
@@ -271,7 +279,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 							"the run before did; read self or remove steps=",
 					target.file(),
 					target.line())
-					: passes.get(i).frameWithoutHighp(target.steps());
+					: passes.get(i).frameWithoutHighp(runs);
 			if (warning != null) {
 				warnings.add(warning);
 			}
@@ -700,7 +708,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			var clock = from.clocks[i];
 			if (clock != null && clocks[i] != null &&
 					clock.fps == clocks[i].fps &&
-					clock.steps == clocks[i].steps) {
+					clock.runs == clocks[i].runs) {
 				clocks[i] = clock;
 			}
 		}
@@ -838,21 +846,61 @@ final class PlanRuntime implements ShaderSwap.Build {
 			initialize(pipeline, builtins, frame);
 		}
 		holds = false;
-		for (int pass : schedule.frame) {
-			if (still[pass] && stillDrawn && !again) {
-				continue;
+		var order = schedule.frame;
+		for (int from = 0, to; from < order.length; from = to) {
+			// The files of a loop are side by side; any other is alone.
+			var first = plan.passes().get(order[from]);
+			for (to = from + 1; to < order.length && first.takesTurnsWith(
+					plan.passes().get(order[to])); ) {
+				++to;
 			}
+			drawTurns(Arrays.copyOfRange(order, from, to), first.turns(),
+					builtins, frame, again, redraws);
+		}
+	}
+
+	// The passes of a loop one after the other, turns times, or one pass
+	// once: all are drawn in this frame or held.
+	private void drawTurns(
+			@NonNull int[] members,
+			int turns,
+			@NonNull ActiveBuiltins builtins,
+			@NonNull FrameInputs frame,
+			boolean again,
+			boolean redraws) {
+		boolean due = false;
+		for (int pass : members) {
 			var clock = clocks[pass];
-			if (clock == null || redraws && clock.hasDrawn() ||
-					clock.advance(frame)) {
-				drawPass(pass, builtins, frame);
-			} else {
+			due |= !stands(pass, again) && (clock == null ||
+					redraws && clock.hasDrawn() || clock.isDue(frame));
+		}
+		for (int pass : members) {
+			var clock = clocks[pass];
+			if (stands(pass, again)) {
+				continue;
+			} else if (clock != null && !(redraws && clock.hasDrawn())) {
+				clock.advance(frame, due);
+			}
+			targets[pass].begin();
+			if (!due) {
 				// Held: who reads it gets the picture it drew last, and as
 				// its previous one the picture before that.
 				targets[pass].swap();
 				holds = true;
 			}
 		}
+		for (int turn = 0; due && turn < turns; ++turn) {
+			for (int pass : members) {
+				if (!stands(pass, again)) {
+					drawPass(pass, turn, builtins, frame);
+				}
+			}
+		}
+	}
+
+	// Whether its picture is there and stays the same.
+	private boolean stands(int pass, boolean again) {
+		return still[pass] && stillDrawn && !again;
 	}
 
 	private void update(@NonNull String word,
@@ -929,7 +977,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 		var pasts = new ArrayList<ShaderState.Past>();
 		for (int pass : schedule.frame) {
-			if (!schedule.keepsHistory(pass)) {
+			if (!schedule.carries(pass)) {
 				continue;
 			}
 			var target = targets[pass];
@@ -960,7 +1008,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 	boolean fits(@NonNull List<ShaderState.Past> pasts) {
 		int i = 0;
 		for (int pass : schedule.frame) {
-			if (!schedule.keepsHistory(pass)) {
+			if (!schedule.carries(pass)) {
 				continue;
 			}
 			var target = targets[pass];
@@ -1010,9 +1058,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 			var before = state.clocks[i];
 			if (clocks[i] != null && before != null &&
 					before.fps == clocks[i].fps &&
-					before.steps == clocks[i].steps) {
+					before.runs == clocks[i].runs) {
 				clocks[i] = before;
-				if (!schedule.keepsHistory(i)) {
+				if (!schedule.carries(i)) {
 					clocks[i].dueNow();
 				}
 			}
@@ -1022,8 +1070,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 		stillDrawn = false;
 		if (paused) {
 			for (int pass : schedule.frame) {
-				if (!schedule.keepsHistory(pass)) {
-					drawPass(pass, builtins, frame);
+				if (!schedule.carries(pass)) {
+					drawPass(pass, 0, builtins, frame);
 				}
 			}
 			stillDrawn = true;
@@ -1200,7 +1248,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 					if (!drawn[source.pass()]) {
 						drawn[source.pass()] = true;
 						initializing = true;
-						drawPass(source.pass(), builtins, frame);
+						drawPass(source.pass(), 0, builtins, frame);
 						initializing = false;
 					}
 					picture = targets[source.pass()].drawn(source.output());
@@ -1227,16 +1275,20 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// any run, unless one goes on from the run before.
 	private void drawPass(
 			int pass,
+			int turn,
 			@NonNull ActiveBuiltins builtins,
 			@NonNull FrameInputs frame) {
 		var target = targets[pass];
 		int runs = initializing || still[pass] && schedule.textures(pass) == 1
 				? 1 : plan.passes().get(pass).target().steps();
 		drawing = pass;
+		this.turn = turn;
+		target.turn(turn, schedule.keepsTurn(pass),
+				schedule.alternates(pass) && !initializing);
 		for (int at = 0; at < target.levels(); ++at) {
 			for (int run = 0; run < runs; ++run) {
 				target.start(at, run, runs);
-				drawRun(pass, builtins, frame, run);
+				drawRun(pass, builtins, frame, turn * runs + run);
 			}
 		}
 		drawing = -1;

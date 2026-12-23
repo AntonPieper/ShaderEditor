@@ -230,3 +230,5 @@ Without a connection a shader that cannot be had is not listed, where it was gre
 ## The language of a pass (2026-12-23)
 
 The owner's. A pass reads its own picture as `self`; `se target` is `se pass`, since its line says how the pass is drawn (size, pace, runs, levels) and not what it is drawn into; the format and the start stand at the output, also for `gl_FragColor`, and name no variable there. No older spelling stays beside the new one: each is an error at its line that says the new one, with a button that writes the whole project anew (`OldLines`).
+
+Passes that take turns say so with `#pragma se loop 8 "magnetic.frag"`: this file and those it names. The reads give their order, as for all passes, so the line does not repeat it, and `previous` has one meaning for a run, a turn and a frame (SPEC 5).

@@ -19,7 +19,7 @@ import de.markusfisch.android.shadereditor.syntax.ShaderStage;
  */
 public final class HostCompletion {
 	public enum Kind {
-		INPUT, INCLUDE, INITIAL, SOUND;
+		INPUT, INCLUDE, INITIAL, SOUND, LOOP;
 
 		// Whether what it names is a picture, or draws one.
 		public boolean isPicture() {
@@ -105,10 +105,11 @@ public final class HostCompletion {
 	static final List<String> CONTROL_OPTIONS = List.of(
 			"min", "max", "choices");
 	private static final List<String> COMMANDS = List.of("input", "pass",
-			"output", "control", "draw", "sound");
+			"output", "loop", "control", "draw", "sound");
 	// What a pass reads of itself, in most of them.
 	private static final String BEFORE = HostDirective.SELF +
 			" frame=previous";
+	private static final List<String> TURNS = List.of("2", "4", "8", "16");
 	private static final String INITIAL = "initial=\"";
 	private static final String UP = "../";
 
@@ -140,6 +141,7 @@ public final class HostCompletion {
 			if (stage != ShaderStage.FRAGMENT) {
 				commands.remove("pass");
 				commands.remove("output");
+				commands.remove("loop");
 				commands.remove("sound");
 			}
 			if (stage != ShaderStage.VERTEX) {
@@ -243,12 +245,22 @@ public final class HostCompletion {
 				? ProjectPath.of(lib + "" + below.value()) : null;
 	}
 
-	// The path of an #include or host line, a comment behind it or not.
-	private static Path pathOf(String line) {
+	// The paths of an #include or host line, a comment behind them or not:
+	// a loop names several.
+	private static List<Path> pathsOf(String line) {
+		List<Path> paths = new ArrayList<>();
 		int quote = line.indexOf('"');
 		int angle = line.indexOf('<');
 		int open = angle >= 0 && (quote < 0 || angle < quote) ? angle : quote;
-		return open >= 0 ? pathAt(line, open + 1) : null;
+		while (open >= 0) {
+			Path path = pathAt(line, open + 1);
+			if (path == null) {
+				break;
+			}
+			paths.add(path);
+			open = line.indexOf('"', path.end + 1);
+		}
+		return paths;
 	}
 
 	// When its folder lists it as a file; null when it names none, or while
@@ -267,9 +279,9 @@ public final class HostCompletion {
 	// As named does for a caret in the path.
 	public static Named namedOn(String line, ProjectPath file,
 			Listing listing) {
-		Path path = pathOf(line);
-		return path != null
-				? named(line, path.start, file, listing) : null;
+		List<Path> paths = pathsOf(line);
+		return !paths.isEmpty()
+				? named(line, paths.get(0).start, file, listing) : null;
 	}
 
 	// near: a file of its folder to use instead, or null; use: the edit that
@@ -295,9 +307,12 @@ public final class HostCompletion {
 		String named = message.substring(CapturedFiles.NOT_FOUND.length())
 				.split(" \\((?:included from |the \\w+ is read |<\\.\\.\\.> )", 2)[0];
 		ProjectParseResult<ProjectPath> path = ProjectPath.parse(named);
-		Path at = path.isSuccess() ? pathOf(line) : null;
-		if (at == null || !path.value().equals(
-				target(line, at, file, listing))) {
+		Path at = null;
+		for (Path each : pathsOf(line)) {
+			at = at == null && path.isSuccess() && path.value().equals(
+					target(line, each, file, listing)) ? each : at;
+		}
+		if (at == null) {
 			return null;
 		}
 		List<Entry> entries = listing.list(folderOf(path.value()));
@@ -321,10 +336,20 @@ public final class HostCompletion {
 	// named: the file a <...> line meant before; null leaves such a line.
 	public static Choice retarget(String line, ProjectPath file,
 			ProjectPath from, ProjectPath to, ProjectPath named) {
-		Path at = pathOf(line);
-		if (at == null) {
-			return null;
+		Choice all = null;
+		for (Path at : pathsOf(line)) {
+			Choice next = retarget(line, at, file, from, to, named);
+			if (all != null && next != null) {
+				next = replace(all.start, next.end, all.text +
+						line.substring(all.end, next.start) + next.text);
+			}
+			all = next != null ? next : all;
 		}
+		return all;
+	}
+
+	private static Choice retarget(String line, Path at, ProjectPath file,
+			ProjectPath from, ProjectPath to, ProjectPath named) {
 		boolean library = at.library(line);
 		ProjectParseResult<ProjectPath> below = library
 				? ProjectPath.parse(at.text(line))
@@ -489,7 +514,8 @@ public final class HostCompletion {
 			}
 			ProjectParseResult<ProjectPath> named = ProjectPath.parse(
 					folder != null ? folder + "/" + n : n);
-			if (path.kind == Kind.INPUT && named.isSuccess() &&
+			if ((path.kind == Kind.INPUT || path.kind == Kind.LOOP) &&
+					named.isSuccess() &&
 					ShaderLanguage.passFile(named.value())
 							.equals(ShaderLanguage.passFile(file))) {
 				// A pass reads itself as self, its vertex shader too.
@@ -525,7 +551,7 @@ public final class HostCompletion {
 					? -1
 					: name.toLowerCase(Locale.ROOT).endsWith(
 					ShaderLanguage.INCLUDE) ? 0 : 1;
-		} else if (kind == Kind.SOUND && picture) {
+		} else if ((kind == Kind.SOUND || kind == Kind.LOOP) && picture) {
 			return -1;
 		}
 		return Naming.namesShader(name) ? 0 : picture ? 1 : -1;
@@ -535,6 +561,10 @@ public final class HostCompletion {
 			Tokens tokens) {
 		if (tokens.command.equals("sound")) {
 			return new Offer(List.of(), 0);
+		}
+		if (tokens.command.equals("loop")) {
+			return at.index > 2 ? new Offer(List.of(), 0)
+					: words(TURNS, at, line, column, "", " \"");
 		}
 		if (tokens.command.equals("draw") && at.index == 2) {
 			// What is drawn comes first.
@@ -753,7 +783,9 @@ public final class HostCompletion {
 						line.charAt(i) != '\t') {
 					if (line.charAt(i) == '"') {
 						int close = line.indexOf('"', i + 1);
-						quoted(index, start, i, close);
+						if (close < 0 || path == null || column > i) {
+							quoted(index, start, i, close);
+						}
 						if (close < 0) {
 							i = line.length();
 							break;
@@ -803,6 +835,9 @@ public final class HostCompletion {
 			} else if (index == 2 && quote == start &&
 					"sound".equals(word(1))) {
 				path = new Path(Kind.SOUND, quote + 1, end, close >= 0);
+			} else if (index > 2 && quote == start &&
+					"loop".equals(word(1))) {
+				path = new Path(Kind.LOOP, quote + 1, end, close >= 0);
 			} else if (index >= 2 && "output".equals(word(1)) &&
 					line.startsWith(INITIAL, start) &&
 					quote == start + INITIAL.length() - 1) {

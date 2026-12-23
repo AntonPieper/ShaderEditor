@@ -33,6 +33,8 @@ final class PassGraph {
 		final List<Start> starts = new ArrayList<>();
 		boolean history;
 		boolean perFrame;
+		// The loop it takes turns in, or null.
+		RenderPlan.Loop loop;
 		// Whether the source, with its includes, has an entry point, as
 		// far as the pass graph tells.
 		boolean entryPoint;
@@ -45,11 +47,22 @@ final class PassGraph {
 			language = ShaderLanguage.of(file.toString());
 		}
 
-		// How many times it is drawn when it is, each level steps times.
+		// How many times it is drawn in a turn, each level steps times.
 		int runs() {
 			HostDirective.Target target = target();
 			return target != null && target.steps() != null
 					? target.steps() * levels() : levels();
+		}
+
+		// The same in a frame.
+		int drawn() {
+			return loop != null ? loop.turns() * runs() : runs();
+		}
+
+		int fps() {
+			HostDirective.Target target = target();
+			return target != null && target.fps() != null
+					? target.fps() : 0;
 		}
 
 		int levels() {
@@ -455,6 +468,12 @@ final class PassGraph {
 					"named in its fragment shader, move this line to " +
 					node.file.getFileName());
 		}
+		HostDirective.Loop loop = vertex.loop();
+		if (loop != null) {
+			error(loop.file(), loop.line(), "The loop of a pass is said in " +
+					"its fragment shader, move this line to " +
+					node.file.getFileName());
+		}
 		addInputs(node, vertex.inputs());
 		for (HostDirectives.Reference reference : vertex.references()) {
 			source(reference.path(), reference.file(), reference.line());
@@ -529,6 +548,11 @@ final class PassGraph {
 		if (node.source.format(0).whole) {
 			error(from.file(), from.line(), file + " draws whole numbers " +
 					"and makes no sound, write out vec4 there");
+		}
+		HostDirective.Loop loop = node.source.loop();
+		if (loop != null) {
+			error(loop.file(), loop.line(), "A sound takes no turns, " +
+					"remove se loop");
 		}
 		HostDirective.Draw draw = node.source.draw();
 		if (draw != null) {
@@ -747,11 +771,22 @@ final class PassGraph {
 			}
 		}
 		markPerFrame();
+		for (Node node : nodes) {
+			if (node.perFrame && node.source != null &&
+					node.source.loop() != null) {
+				loop(node, node.source.loop());
+			}
+		}
 		checkRuns();
 		List<Node> order = order(current, "Current-frame cycle",
-				"read one of them with frame=previous");
+				"read one of them with frame=previous", false);
+		if (order != null) {
+			order = order(sideBySide(current), "Drawn between two files of " +
+					"a loop", "name it in the loop too, or read one of them " +
+					"with frame=previous", true);
+		}
 		List<Node> resetOrder = order(initial, "Initial source cycle",
-				"start one of them from an image or from black");
+				"start one of them from an image or from black", false);
 		if (resetOrder != null) {
 			for (Node node : resetOrder) {
 				if (node.hasInitial()) {
@@ -786,6 +821,78 @@ final class PassGraph {
 		}
 	}
 
+	// What it names that nothing reads is not drawn, in the loop or not:
+	// a file of the loop that runs by itself may leave one out.
+	private void loop(Node node, HostDirective.Loop said) {
+		RenderPlan.Loop loop = new RenderPlan.Loop(said.file(), said.line(),
+				said.turns());
+		List<Node> members = new ArrayList<>(List.of(node));
+		for (ProjectPath file : said.files()) {
+			Node named = byPath.get(file);
+			String problem = named == null
+					? problem(file, ShaderLanguage.of(file.toString())) : null;
+			if (problem != null) {
+				error(said.file(), said.line(), problem);
+			} else if (named != null && named.perFrame) {
+				members.add(named);
+			}
+		}
+		boolean goesOn = false;
+		for (Node member : members) {
+			if (member.loop != null) {
+				error(said.file(), said.line(), member.file + " takes turns " +
+						"in the loop on " + member.loop.file() + ":" +
+						member.loop.line() + " already; a loop is said once, " +
+						"in one of its files");
+				return;
+			} else if (member.fps() != node.fps()) {
+				error(said.file(), said.line(), "The files of a loop are " +
+						"drawn together, write the same fps= in " + node.file +
+						" and " + member.file);
+			}
+			member.loop = loop;
+			for (Edge edge : member.inputs) {
+				goesOn |= members.contains(edge.producer) &&
+						frame(edge.input) == Frame.PREVIOUS;
+			}
+		}
+		if (!goesOn) {
+			diagnostics.add(new ProjectDiagnostic(
+					ProjectDiagnostic.Severity.WARNING, "Every turn draws " +
+					"what the one before did, because no file of the loop " +
+					"reads another or itself with frame=previous",
+					said.file(), said.line()));
+		}
+	}
+
+	// What reads a file of a loop from outside is drawn after all of them,
+	// and what one of them reads there before all.
+	private Map<Node, Set<Link>> sideBySide(Map<Node, Set<Link>> links) {
+		Map<Node, Set<Link>> all = new HashMap<>();
+		for (Set<Link> out : links.values()) {
+			for (Link link : out) {
+				for (Node from : beside(link.from, link.to)) {
+					for (Node to : beside(link.to, link.from)) {
+						link(all, from, to, link.file, link.line, link.verb);
+					}
+				}
+			}
+		}
+		return all;
+	}
+
+	// The files of the loop of node, or itself where other is one too.
+	private List<Node> beside(Node node, Node other) {
+		List<Node> beside = new ArrayList<>();
+		for (Node each : nodes) {
+			if (each == node || node.loop != null && node.loop != other.loop &&
+					each.loop == node.loop) {
+				beside.add(each);
+			}
+		}
+		return beside;
+	}
+
 	// A build runs its passes at most MAX_RUNS times a frame, those with
 	// fps= counted as if they were due; the pass that passes it is told.
 	private void checkRuns() {
@@ -795,14 +902,14 @@ final class PassGraph {
 				continue;
 			}
 			HostDirective.Target target = node.source.target();
-			runs += node.runs();
+			runs += node.drawn();
 			if (runs > HostDirective.MAX_RUNS) {
 				error(target != null ? target.file() : node.file,
 						target != null ? target.line() : 0,
 						"The passes of this build would run more than " +
 								HostDirective.MAX_RUNS + " times a frame; " +
-								"lower steps= or levels= here or in another " +
-								"pass");
+								"lower steps=, levels= or the turns of a loop, " +
+								"here or in another pass");
 				return;
 			}
 		}
@@ -820,7 +927,7 @@ final class PassGraph {
 				continue;
 			}
 			vertices += (long) draw.vertices() * draw.copies() *
-					((node.perFrame ? node.runs() : 0) +
+					((node.perFrame ? node.drawn() : 0) +
 							(initial.contains(node) ? node.levels() : 0));
 			if (vertices > HostDirective.MAX_VERTICES) {
 				error(draw.file(), draw.line(), "The passes of this build " +
@@ -858,10 +965,11 @@ final class PassGraph {
 
 	/**
 	 * Report cycles, self-links included, or return the nodes with
-	 * every link target before its source, ties broken by path.
+	 * every link target before its source, ties broken by path. first:
+	 * the first cycle found says it all.
 	 */
 	private List<Node> order(Map<Node, Set<Link>> links, String cycle,
-			String hint) {
+			String hint, boolean first) {
 		List<Node> sorted = new ArrayList<>(nodes);
 		Collections.sort(sorted, BY_PATH);
 		Map<Node, Integer> state = new HashMap<>();
@@ -872,17 +980,26 @@ final class PassGraph {
 					cycle + ", " + hint + ": %s");
 		}
 		if (diagnostics.size() > errors) {
+			if (first) {
+				diagnostics.subList(errors + 1, diagnostics.size()).clear();
+			}
 			return null;
 		}
-		// Passes are few, so scan for the first ready one by path.
+		// Passes are few, so scan for the first ready one by path; a loop
+		// that was begun is finished first.
 		List<Node> order = new ArrayList<>();
+		RenderPlan.Loop begun = null;
 		while (order.size() < sorted.size()) {
+			Node next = null;
 			for (Node node : sorted) {
-				if (!order.contains(node) && ready(node, links, order)) {
-					order.add(node);
-					break;
+				if (!order.contains(node) && ready(node, links, order) &&
+						(next == null || begun != null &&
+								node.loop == begun && next.loop != begun)) {
+					next = node;
 				}
 			}
+			order.add(next);
+			begun = next.loop;
 		}
 		return order;
 	}

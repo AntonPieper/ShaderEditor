@@ -245,7 +245,7 @@ public record RunningPasses(@NonNull List<Row> rows) {
 					schedule.draws(index),
 					reads, pictures, words, startsFrom, problems,
 					sizeLine(plan.programs().get(pass.program()), pass),
-					pass.target().fps(), pass.target().steps(),
+					pass.target().fps(), pass.runs(),
 					written(plan.programs().get(pass.program()),
 							schedule.locations(index)),
 					pass.draw(), pointSize));

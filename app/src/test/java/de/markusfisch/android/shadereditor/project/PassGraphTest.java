@@ -369,13 +369,13 @@ public class PassGraphTest {
 		files.put("d.glsl", lines(steps, MAIN));
 		files.put("c.glsl", lines(steps, input("d.glsl", "d"), MAIN));
 		assertEquals(List.of("ERROR d.glsl:1 The passes of this build would " +
-				"run more than 256 times a frame; lower steps= or levels= " +
-				"here or in another pass"), messages(discover(files)));
+				"run more than 256 times a frame; lower steps=, levels= " +
+				"or the turns of a loop, here or in another pass"), messages(discover(files)));
 		// Also one without a line of its own that says steps=.
 		files.put("d.glsl", MAIN);
 		assertEquals(List.of("ERROR d.glsl:0 The passes of this build would " +
-				"run more than 256 times a frame; lower steps= or levels= " +
-				"here or in another pass"), messages(discover(files)));
+				"run more than 256 times a frame; lower steps=, levels= " +
+				"or the turns of a loop, here or in another pass"), messages(discover(files)));
 	}
 
 	@Test

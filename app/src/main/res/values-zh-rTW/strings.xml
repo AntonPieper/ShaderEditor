@@ -581,6 +581,8 @@
 	<string name="docs_microphone">麥克風最新的 2048 個取樣排成一行，最新的在右邊，範圍 -1 到 1，紅色和綠色相同。只有繪製階段讀取時才會錄音。</string>
 	<string name="docs_sound_kind">著色器的聲音</string>
 	<string name="docs_sound">為此著色器發聲的著色器。它的每個像素是一個取樣，範圍 -1 到 1，紅色為左聲道，綠色為右聲道：int n = soundSample + int(gl_FragCoord.x)。在您開啟之前保持靜音。作為輸入時：最近聽到的 2048 個取樣，最新的在最右邊，靜音時也有。</string>
+	<string name="docs_previous_kind">輸入讀取哪一幅畫面</string>
+	<string name="docs_previous">之前的畫面，以讀取方和所指檔案共有的最小重複為準：對自身檔案是上一次執行，對同一迴圈中的檔案是上一輪，對其他檔案是上一影格。</string>
 	<string name="a11y_rename_name">Rename %1$s</string>
 	<string name="a11y_and">%1$s and %2$s</string>
 	<string name="docs_builtin_uniform">Built-in uniform</string>

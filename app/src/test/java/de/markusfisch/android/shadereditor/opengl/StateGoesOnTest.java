@@ -393,6 +393,46 @@ public class StateGoesOnTest {
 		assertEquals(1, device.draws.size() - from);
 	}
 
+	// Of a loop every picture is kept: the next turn may read any of them.
+	@Test
+	public void aLoopGoesOnOverAPauseWithAllItsPictures() {
+		String other = lines("#pragma se input \"sim.frag\"",
+				"uniform sampler2D before;",
+				"void main() { gl_FragColor = texture2D(before, " +
+						"vec2(0.0)); }");
+		var plan = prepare("main.frag", lines("#pragma se input \"b.frag\"",
+						"uniform sampler2D shown;",
+						"void main() { gl_FragColor = texture2D(shown, " +
+								"vec2(0.0)); }"),
+				"b.frag", "#pragma se loop 4 \"sim.frag\"\n" + other,
+				"sim.frag", past("#pragma se input \"b.frag\" " +
+						"frame=previous\nuniform sampler2D b;\n")
+						.replace("texture2D(self, vec2(0.0))",
+								"texture2D(self, vec2(0.0)) + " +
+										"texture2D(b, vec2(0.0))"));
+		assertTrue(plan.diagnostics().toString(), plan.plan() != null);
+		show(plan, 3);
+		assertEquals(11f, last("state")[2], 0f);
+		var self = write("rgba8", completed());
+		int drawn = 0;
+		for (var draw : device.draws) {
+			drawn = unit(draw, "before") > -1 ? draw.target() : drawn;
+		}
+		var b = new float[8 * 4 * 4];
+		java.util.Arrays.fill(b, 1f);
+		device.texels.put(drawn, b);
+		pause();
+		int from = device.draws.size();
+		resume();
+		var first = device.draws.get(lastPast(4));
+		assertTexels("self", self, device.texels.get(
+				first.units().get(unit(first, "self"))));
+		assertTexels("b", b, device.texels.get(
+				first.units().get(unit(first, "b"))));
+		assertEquals(4, drawsOf("self", from));
+		assertEquals(15f, last("state")[2], 0f);
+	}
+
 	// The host sets the broken text again as it comes back.
 	@Test
 	public void homeAndBackWithAnErrorInTheTextGoesOn() {

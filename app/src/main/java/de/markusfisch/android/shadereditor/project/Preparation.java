@@ -384,7 +384,8 @@ public record Preparation(
 									: HostDirective.Format.RGBA8,
 							said != null ? said.line() : 0, node.file),
 					starts, node.history, node.perFrame,
-					node.vertex != null ? node.vertex.draw() : null));
+					node.vertex != null ? node.vertex.draw() : null,
+					node.loop));
 		}
 		List<Integer> reset = new ArrayList<>();
 		for (PassGraph.Node node : graph.reset) {

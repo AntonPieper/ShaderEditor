@@ -3,10 +3,10 @@ package de.markusfisch.android.shadereditor.opengl;
 import androidx.annotation.NonNull;
 
 // The clock of a pass with fps=, which is not drawn in every frame, or
-// with steps=, which is drawn several times in one. It counts by the
+// with steps= or in a loop, which is drawn several times in one. It counts by the
 // frames' timeDelta, so it stands while the picture is paused, and a
 // Step moves it as it moves the picture. To the pass, its own draws are
-// the frames, a run of steps= as much as a draw of fps=: timeDelta is
+// the frames, a run of steps= or of a turn as much as a draw of fps=: timeDelta is
 // the time since its last one, frame counts them, frameRate is how many
 // come a second, and a touch that began between two of them began in
 // the next, or in the first run of a draw. So a simulation may step once
@@ -14,7 +14,8 @@ import androidx.annotation.NonNull;
 // pass that is due in every frame.
 final class PassClock implements Cloneable {
 	final int fps;
-	final int steps;
+	// The runs of a draw, of all its turns.
+	final int runs;
 	private long now;
 	private long due;
 	// Since the pass was drawn last.
@@ -26,13 +27,13 @@ final class PassClock implements Cloneable {
 	private float runtime;
 	private float timeDelta;
 	// The runs before this draw, and the runs before the first of it.
-	private int runs;
+	private int before;
 	private int frame;
 	private boolean touchBegan;
 
-	PassClock(int fps, int steps) {
+	PassClock(int fps, int runs) {
 		this.fps = fps;
-		this.steps = steps;
+		this.runs = runs;
 	}
 
 	// The clock as it is: a frame may still be drawn after a state was taken.
@@ -59,36 +60,44 @@ final class PassClock implements Cloneable {
 		return drawn;
 	}
 
-	// Goes on by in, and tells whether the pass is drawn in it.
-	boolean advance(@NonNull FrameInputs in) {
-		long delta = (long) (in.timeDelta * 1e9);
+	// Whether the pass is to be drawn in the frame in.
+	boolean isDue(@NonNull FrameInputs in) {
+		long delta = delta(in);
+		return !drawn || fps == 0 || Pace.isDue(due, now + delta, delta);
+	}
+
+	private static long delta(@NonNull FrameInputs in) {
+		return (long) (in.timeDelta * 1e9);
+	}
+
+	// Goes on by in, in which the pass is drawn or not: also one that is
+	// not due, when another of its loop is.
+	void advance(@NonNull FrameInputs in, boolean draws) {
 		if (!drawn) {
 			now = due = 0;
 			waited = 0;
 			touched = false;
-			runs = 0;
+			before = 0;
 		} else {
-			now += delta;
+			now += delta(in);
 		}
 		waited += in.timeDelta;
 		touched |= in.touchBegan;
-		if (fps > 0) {
-			if (drawn && !Pace.isDue(due, now, delta)) {
-				return false;
-			}
+		if (!draws) {
+			return;
+		} else if (fps > 0) {
 			due = Pace.next(due, now, fps);
 		}
 		drawn = true;
 		time = in.time;
 		runtime = in.runtime;
 		// Each run has its share of the time since the draw before.
-		timeDelta = waited / steps;
+		timeDelta = waited / runs;
 		touchBegan = touched;
-		frame = runs;
-		runs += steps;
+		frame = before;
+		before += runs;
 		waited = 0;
 		touched = false;
-		return true;
 	}
 
 	// Writes the clock of run of the draw last into in, also to draw it
@@ -98,7 +107,7 @@ final class PassClock implements Cloneable {
 		in.runtime = runtime;
 		in.timeDelta = timeDelta;
 		in.frameRate = (fps > 0 ? Math.min(in.frameRate, fps) : in.frameRate) *
-				steps;
+				runs;
 		in.frame = frame + run;
 		in.touchBegan = run == 0 && touchBegan;
 	}

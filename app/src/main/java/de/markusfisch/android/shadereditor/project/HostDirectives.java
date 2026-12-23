@@ -25,6 +25,7 @@ import de.markusfisch.android.shadereditor.project.HostDirective.TextureKind;
  * @param sound       the shader whose pixels are the sound, or null
  * @param references  paths that invalid directives name: not in inputs
  *                    nor the target, and still files the build depends on
+ * @param loop        the files it takes turns with, or null
  * @param draw        what a vertex shader draws, null when it says nothing
  * @param diagnostics assembly diagnostics followed by directive ones
  */
@@ -37,6 +38,7 @@ public record HostDirectives(
 		List<OutputLine> outputs,
 		Reference sound,
 		List<Reference> references,
+		HostDirective.Loop loop,
 		HostDirective.Draw draw,
 		List<ProjectDiagnostic> diagnostics) {
 	/** A path named on a 1-based line of file. */
@@ -85,7 +87,7 @@ public record HostDirectives(
 		return new HostDirectives(parser.lines, assembly.sourceMap(),
 				parser.inputs, new ArrayList<>(parser.controls.values()),
 				parser.target, parser.outputs, parser.sound,
-				parser.references, parser.draw, diagnostics);
+				parser.references, parser.loop, parser.draw, diagnostics);
 	}
 
 	public String text() {
@@ -118,6 +120,7 @@ public record HostDirectives(
 		private int targetLine;
 		private final List<OutputLine> outputs = new ArrayList<>();
 		private Reference sound;
+		private HostDirective.Loop loop;
 		private HostDirective.Draw draw;
 		private int drawLine;
 
@@ -175,9 +178,8 @@ public record HostDirectives(
 				} else if (apply(parsed, line, at)) {
 					continue;
 				}
-				if (parsed.path() != null) {
-					references.add(new Reference(parsed.path(), at.file(),
-							at.line()));
+				for (ProjectPath path : parsed.paths()) {
+					references.add(new Reference(path, at.file(), at.line()));
 				}
 			}
 			checkCharacters();
@@ -264,11 +266,21 @@ public record HostDirectives(
 					error(at, "Only one #pragma se sound, remove this one " +
 							"or the one on line " + sound.line());
 				} else if (directive.diagnostics().isEmpty()) {
-					sound = new Reference(directive.path(), at.file(),
+					sound = new Reference(directive.paths().get(0), at.file(),
 							at.line());
 					return true;
 				}
 				return false;
+			}
+			if (directive.loop() != null) {
+				if (loop != null) {
+					error(at, "Only one #pragma se loop per file, a file is " +
+							"in one loop; merge it into the one on line " +
+							loop.line());
+				} else {
+					loop = directive.loop();
+				}
+				return true;
 			}
 			if (directive.command() == HostDirective.Command.INPUT &&
 					directive.input() != null) {

@@ -30,6 +30,7 @@ import de.markusfisch.android.shadereditor.project.HostDirective.Target;
  *                   mainImage as Shadertoy's form does, 0 if none
  * @param outputs    its out variables, which an input reads by name;
  *                   none of a vertex shader
+ * @param loop       the files it takes turns with, or null
  * @param draw       what a vertex shader draws, or null
  */
 record PassSource(
@@ -48,6 +49,7 @@ record PassSource(
 		boolean entryPoint,
 		int shaderToyLine,
 		List<PassOutputs.Output> outputs,
+		HostDirective.Loop loop,
 		HostDirective.Draw draw) {
 	PassSource {
 		lines = List.copyOf(lines);

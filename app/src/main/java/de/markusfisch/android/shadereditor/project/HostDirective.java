@@ -31,8 +31,9 @@ public record HostDirective(
 		ControlLine control,
 		Target target,
 		Output output,
+		Loop loop,
 		Draw draw,
-		ProjectPath path,
+		List<ProjectPath> paths,
 		List<ProjectDiagnostic> diagnostics) {
 	public static final String MICROPHONE = "microphone";
 	public static final String SOUND = "sound";
@@ -40,7 +41,7 @@ public record HostDirective(
 	/** The pass itself: what its own runs drew. */
 	public static final String SELF = "self";
 	static final List<String> WORDS = List.of(SELF, MICROPHONE, SOUND);
-	public enum Command {INPUT, PASS, OUTPUT, CONTROL, DRAW, SOUND}
+	public enum Command {INPUT, PASS, OUTPUT, LOOP, CONTROL, DRAW, SOUND}
 	public enum Frame {CURRENT, PREVIOUS}
 	public enum Filter {NEAREST, LINEAR}
 	// Which way up the screen is held while the picture is alone on it.
@@ -219,6 +220,14 @@ public record HostDirective(
 			List<String> choices) {
 	}
 
+	/** The file the line is in and files draw in turns, turns times. */
+	public record Loop(ProjectPath file, int line, int turns,
+			List<ProjectPath> files) {
+		public Loop {
+			files = List.copyOf(files);
+		}
+	}
+
 	// The option keys of each command; HostCompletion offers them.
 	static final List<String> INPUT_KEYS = List.of(
 			"frame", "filter", "min", "mag", "mipmap", "wrap", "output");
@@ -242,11 +251,11 @@ public record HostDirective(
 	/** More than the largest texture of any device has. */
 	private static final int MAX_LEVELS = 16;
 	private static final Pattern MISSPELLED = Pattern.compile(
-			"se(\\.|::|_)(input|pass|output|control|draw|sound)\\b.*", Pattern.DOTALL);
-	// se input, pass, output, control, draw or sound behind other text: the
+			"se(\\.|::|_)(input|pass|output|loop|control|draw|sound)\\b.*", Pattern.DOTALL);
+	// se input, pass, output, loop, control, draw or sound behind other text: the
 	// compiler would ignore the line.
 	private static final Pattern MISPLACED = Pattern.compile(
-			"\\bse(\\s+|\\.|::|_)(input|pass|output|control|draw|sound)\\b");
+			"\\bse(\\s+|\\.|::|_)(input|pass|output|loop|control|draw|sound)\\b");
 	private static final Pattern DECIMAL = Pattern.compile(
 			"[0-9]+(\\.[0-9]*)?|\\.[0-9]+");
 	private static final Pattern WHOLE = Pattern.compile("[0-9]+");
@@ -255,6 +264,7 @@ public record HostDirective(
 			"([0-9]+)x([0-9]+)");
 
 	public HostDirective {
+		paths = List.copyOf(paths);
 		diagnostics = List.copyOf(diagnostics);
 	}
 
@@ -313,7 +323,8 @@ public record HostDirective(
 		Reader reader = new Reader(at);
 		Command command = reader.parse(text);
 		return new HostDirective(command, reader.input, reader.control,
-				reader.target, reader.output, reader.draw, reader.named, reader.diagnostics);
+				reader.target, reader.output, reader.loop, reader.draw,
+				reader.named, reader.diagnostics);
 	}
 
 	private static ProjectDiagnostic error(SourceLocation at, String message) {
@@ -329,7 +340,8 @@ public record HostDirective(
 		private Target target;
 		private Output output;
 		private Draw draw;
-		private ProjectPath named;
+		private Loop loop;
+		private final List<ProjectPath> named = new ArrayList<>();
 
 		private Reader(SourceLocation at) {
 			this.at = at;
@@ -341,13 +353,14 @@ public record HostDirective(
 				return null;
 			} else if (tokens.size() < 2) {
 				error("#pragma se needs a command, write #pragma se " +
-						"input, pass, output, control, draw or sound");
+						"input, pass, output, loop, control, draw or sound");
 				return null;
 			}
 			Command command = switch (tokens.get(1)) {
 				case "input" -> Command.INPUT;
 				case "pass" -> Command.PASS;
 				case "output" -> Command.OUTPUT;
+				case "loop" -> Command.LOOP;
 				case "control" -> Command.CONTROL;
 				case "draw" -> Command.DRAW;
 				case "sound" -> Command.SOUND;
@@ -359,6 +372,8 @@ public record HostDirective(
 				pass(tokens);
 			} else if (command == Command.OUTPUT) {
 				output(tokens);
+			} else if (command == Command.LOOP) {
+				loop(tokens);
 			} else if (command == Command.CONTROL) {
 				control(tokens);
 			} else if (command == Command.DRAW) {
@@ -369,8 +384,8 @@ public record HostDirective(
 				formerPass(tokens);
 			} else {
 				error("Unknown command se " + tokens.get(1) + ", only " +
-						"#pragma se input, pass, output, control, draw " +
-						"and sound exist");
+						"#pragma se input, pass, output, loop, control, " +
+						"draw and sound exist");
 			}
 			return command;
 		}
@@ -411,7 +426,7 @@ public record HostDirective(
 			String word = null;
 			if (tokens.size() > 2 && tokens.get(2).startsWith("\"")) {
 				source = path(tokens.get(2));
-				named = source;
+				name(source);
 				++first;
 			} else if (tokens.size() > 2 && isName(tokens.get(2))) {
 				word = tokens.get(2);
@@ -537,7 +552,7 @@ public record HostDirective(
 		}
 
 		private void output(List<String> tokens) {
-			named = initial(tokens);
+			name(initial(tokens));
 			int errors = diagnostics.size();
 			Map<String, String> options = options(tokens, 2, OUTPUT_KEYS,
 					"output");
@@ -553,13 +568,64 @@ public record HostDirective(
 			}
 		}
 
+		private void name(ProjectPath path) {
+			if (path != null) {
+				named.add(path);
+			}
+		}
+
+		// #pragma se loop TURNS "b.frag" ["c.frag" ...]
+		private void loop(List<String> tokens) {
+			String turns = tokens.size() > 2 ? tokens.get(2) : "";
+			if (!WHOLE.matcher(turns).matches()) {
+				error("#pragma se loop needs a number of turns and the " +
+						"files that take turns with this one, for example " +
+						"#pragma se loop 8 \"magnetic.frag\"");
+				return;
+			}
+			BigDecimal number = new BigDecimal(turns);
+			if (number.compareTo(BigDecimal.valueOf(2)) < 0 ||
+					number.compareTo(BigDecimal.valueOf(MAX_STEPS)) > 0) {
+				error("A loop has at least 2 and at most " + MAX_STEPS +
+						" turns, not " + turns);
+				return;
+			} else if (tokens.size() == 3) {
+				error("A loop is of several files, name the others; to run " +
+						"this pass alone " + turns + " times write " +
+						"#pragma se pass steps=" + turns);
+				return;
+			}
+			int errors = diagnostics.size();
+			for (String token : tokens.subList(3, tokens.size())) {
+				ProjectPath path = path(token);
+				ProjectPath file = path != null
+						? ShaderLanguage.passFile(path) : null;
+				if (file == null) {
+					continue;
+				} else if (file.equals(ShaderLanguage.passFile(at.file()))) {
+					error("This file is in its loop by itself, remove " +
+							token);
+				} else if (named.contains(file)) {
+					error(file + " is named twice, but has one turn after " +
+							"the other; to run it 2 times in each write " +
+							"#pragma se pass steps=2 there");
+				} else {
+					named.add(file);
+				}
+			}
+			if (diagnostics.size() == errors) {
+				loop = new Loop(at.file(), at.line(), number.intValue(),
+						named);
+			}
+		}
+
 		private void sound(List<String> tokens) {
 			if (tokens.size() < 3) {
 				error("#pragma se sound needs the shader that makes the " +
 						"sound, for example #pragma se sound \"Song.frag\"");
 				return;
 			}
-			named = path(tokens.get(2));
+			name(path(tokens.get(2)));
 			if (tokens.size() > 3) {
 				error("#pragma se sound takes only a path, remove " +
 						tokens.get(3));

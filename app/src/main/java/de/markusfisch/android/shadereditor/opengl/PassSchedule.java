@@ -41,6 +41,15 @@ final class PassSchedule {
 	// By pass: how many textures each output of its target has.
 	@NonNull
 	private final int[] textures;
+	// By pass: whether its turn before is read in its loop, and so must
+	// stay while it draws the next.
+	@NonNull
+	private final boolean[] turns;
+	@NonNull
+	private final boolean[] looped;
+	// By pass: whether its runs of a turn read one another.
+	@NonNull
+	private final boolean[] alternates;
 	// By pass: the locations of its out variables that are read, as bits.
 	@NonNull
 	private final int[] locations;
@@ -54,6 +63,9 @@ final class PassSchedule {
 			@NonNull boolean[] drawnOnReset,
 			@NonNull boolean[] drawing,
 			@NonNull int[] textures,
+			@NonNull boolean[] turns,
+			@NonNull boolean[] looped,
+			@NonNull boolean[] alternates,
 			@NonNull int[] locations) {
 		this.frame = frame;
 		this.reset = reset;
@@ -63,6 +75,9 @@ final class PassSchedule {
 		this.drawnOnReset = drawnOnReset;
 		this.drawing = drawing;
 		this.textures = textures;
+		this.turns = turns;
+		this.looped = looped;
+		this.alternates = alternates;
 		this.locations = locations;
 	}
 
@@ -79,6 +94,9 @@ final class PassSchedule {
 		var itself = new boolean[count];
 		// Whether it reads what its run just before drew, without frame=.
 		var before = new boolean[count];
+		// Whether its loop reads its turn before, and one drawn after it.
+		var turns = new boolean[count];
+		var later = new boolean[count];
 		for (int i = 0; i < count; ++i) {
 			var pass = passes.get(i);
 			if (!pass.perFrame()) {
@@ -89,6 +107,10 @@ final class PassSchedule {
 				if (producer > -1 && input.frame() == Frame.PREVIOUS) {
 					read[producer] = true;
 					itself[i] |= producer == i;
+					if (pass.takesTurnsWith(passes.get(producer))) {
+						turns[producer] = true;
+						later[producer] |= i > producer;
+					}
 				}
 				before[i] |= producer == i && input.frame() == Frame.CURRENT;
 			}
@@ -133,6 +155,8 @@ final class PassSchedule {
 		var target = new boolean[count];
 		var history = new boolean[count];
 		var textures = new int[count];
+		var alternates = new boolean[count];
+		var looped = new boolean[count];
 		var drawing = new boolean[count];
 		var locations = new int[count];
 		for (int i = 0; i < count; ++i) {
@@ -164,10 +188,20 @@ final class PassSchedule {
 			// while another reads that.
 			history[i] = read[i] || (drawnOnReset[i] && readOnReset[i]);
 			// Runs that read one another take turns in two textures, and
-			// the frame before is not lost to them.
+			// the frame before is not lost to them. Nor is the turn before,
+			// whose texture serves the runs once the first has read it,
+			// unless a later pass of the loop still reads it, or that run
+			// a level of it beside the level just drawn: which levels are
+			// read is the texture's, not the reader's.
+			alternates[i] = (itself[i] || before[i]) &&
+					passes.get(i).target().steps() > 1;
+			looped[i] = passes.get(i).loop() != null &&
+					passes.get(i).perFrame();
 			textures[i] = (history[i] ? 2 : 1) +
-					((itself[i] || before[i]) &&
-							passes.get(i).target().steps() > 1 ? 1 : 0);
+					(alternates[i] || turns[i] ? 1 : 0) +
+					(alternates[i] && (later[i] || turns[i] && itself[i] &&
+							before[i] && passes.get(i).target()
+							.levels() > 1) ? 1 : 0);
 		}
 		locations[plan.output()] |= 1;
 		// The running file with several out variables keeps each of them:
@@ -180,7 +214,8 @@ final class PassSchedule {
 			}
 		}
 		return new PassSchedule(order(passes), reset, target, history,
-				initialized, drawnOnReset, drawing, textures, locations);
+				initialized, drawnOnReset, drawing, textures, turns,
+				looped, alternates, locations);
 	}
 
 	// Drawn as an initial shader, which reads every pass as it starts: its
@@ -207,6 +242,20 @@ final class PassSchedule {
 	// How many textures the target of the pass has.
 	int textures(int pass) {
 		return textures[pass];
+	}
+
+	// Whether its picture goes along with the state: a past, or one that a
+	// loop drew, whose turns before the last are gone.
+	boolean carries(int pass) {
+		return history[pass] || looped[pass];
+	}
+
+	boolean keepsTurn(int pass) {
+		return turns[pass];
+	}
+
+	boolean alternates(int pass) {
+		return alternates[pass];
 	}
 
 	// The locations of the out variables of the pass that are read, as bits.
