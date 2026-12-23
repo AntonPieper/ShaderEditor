@@ -56,6 +56,7 @@ import de.markusfisch.android.shadereditor.widget.TuningBar;
 public class MainActivity extends AppCompatActivity {
 	private static final String TOOLBAR_TITLE = "toolbar_title";
 	private static final String CODE_TYPING = "code_typing";
+	private static final String KEYBOARD_OPEN = "keyboard_open";
 	private static final String CRASH_RECOVERY_COMMENT = """
 			// Shader Editor disabled this shader because it caused a crash while loading.
 			// Fix the shader and remove the #if 0 wrapper to re-enable it.
@@ -89,6 +90,7 @@ public class MainActivity extends AppCompatActivity {
 				}
 			};
 	private DataSource dataSource;
+	private boolean keyboardOpen;
 
 	@Override
 	protected void onCreate(@Nullable Bundle state) {
@@ -294,7 +296,8 @@ public class MainActivity extends AppCompatActivity {
 		}
 		CodeView code = editorFragment.findableCode();
 		state.putBoolean(CODE_TYPING, code != null && code.hasFocus() &&
-				SoftKeyboard.isOpen(code));
+				keyboardOpen);
+		state.putBoolean(KEYBOARD_OPEN, keyboardOpen);
 		super.onSaveInstanceState(state);
 	}
 
@@ -325,6 +328,9 @@ public class MainActivity extends AppCompatActivity {
 
 	@Override
 	protected void onPause() {
+		// Read while the window still has it: it may be gone by the time
+		// the state is saved, once another app is in front.
+		keyboardOpen = SoftKeyboard.isOpen(getWindow().getDecorView());
 		// A dialog over the app pauses it too: tuning goes on, and the
 		// screen saves once it stops.
 		if (ShaderEditorApp.preferences.autoSave() && !screen.isTuning()) {
@@ -379,6 +385,9 @@ public class MainActivity extends AppCompatActivity {
 				screen.open().getShorterSubtitles(),
 				screen.open().isModified());
 		screen.onPostCreate();
+		if (state != null && !state.getBoolean(KEYBOARD_OPEN)) {
+			SoftKeyboard.keepClosed(getWindow());
+		}
 		if (uiManager.drawerToggle != null) {
 			uiManager.drawerToggle.syncState();
 		}

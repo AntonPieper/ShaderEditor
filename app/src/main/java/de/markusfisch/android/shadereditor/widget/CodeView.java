@@ -994,7 +994,10 @@ public class CodeView extends View {
 			showFound();
 		} else if (caretIntoViewWhenLaidOut && showWhenLaidOut) {
 			showFound();
-		} else if (caretIntoViewWhenLaidOut || (h < oldh && isFocused())) {
+		} else if (caretIntoViewWhenLaidOut ||
+				(h < oldh && isFocused() && caretWasOnScreen(oldh))) {
+			// A keyboard that comes up leaves a place scrolled to as it is,
+			// as after a rotation: only a caret that was seen stays seen.
 			bringCaretIntoView();
 		} else {
 			int scrollY = getScrollY();
@@ -1008,6 +1011,16 @@ public class CodeView extends View {
 			}
 			scrollInside(getScrollX(), scrollY);
 		}
+	}
+
+	private boolean caretWasOnScreen(int height) {
+		if (document == null) {
+			return false;
+		}
+		float top = lineTop(document.text().lineOf(
+				document.selection().head())) - getScrollY();
+		return top + appearance.lineHeight > insets.top &&
+				top < height - insets.bottom;
 	}
 
 	@Override

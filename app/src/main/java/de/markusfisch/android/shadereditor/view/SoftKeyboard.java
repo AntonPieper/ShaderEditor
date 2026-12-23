@@ -3,6 +3,8 @@ package de.markusfisch.android.shadereditor.view;
 import android.content.Context;
 import android.view.View;
 import android.view.ViewTreeObserver;
+import android.view.Window;
+import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
 
 public class SoftKeyboard {
@@ -66,6 +68,33 @@ public class SoftKeyboard {
 				hide(view.getContext(), view);
 			}
 		}));
+	}
+
+	/**
+	 * Let a window made again get the focus without a keyboard, where it
+	 * had none before: by itself Android may show one for the focused
+	 * text field. Only that first focus; later ones are Android's again.
+	 */
+	public static void keepClosed(Window window) {
+		int before = setState(window,
+				WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+		View view = window.getDecorView();
+		// Posted: the input method manager is told of the focus after the
+		// views are.
+		whenWindowFocused(view,
+				() -> view.post(() -> setState(window, before)));
+	}
+
+	// Returns the state it replaces. Window.setSoftInputMode() ignores a
+	// mode of zero, so the attributes are set.
+	private static int setState(Window window, int state) {
+		WindowManager.LayoutParams attributes = window.getAttributes();
+		int mask = WindowManager.LayoutParams.SOFT_INPUT_MASK_STATE;
+		int before = attributes.softInputMode & mask;
+		attributes.softInputMode =
+				attributes.softInputMode & ~mask | state;
+		window.setAttributes(attributes);
+		return before;
 	}
 
 	/** Return whether an on-screen keyboard is open over view's window. */
