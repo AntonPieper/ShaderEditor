@@ -457,13 +457,15 @@ final class WordUses {
 	}
 
 	// The first file of texts that writes word and is too large for a
-	// tree, else null: its places are not looked for, so a rename changes
-	// no file.
+	// tree, or for a string of it now, else null: its places are not looked
+	// for, so a rename changes no file.
 	@Nullable
 	static String tooLarge(@NonNull Map<String, Text> texts, @NonNull String word) {
 		for (Map.Entry<String, Text> entry : texts.entrySet()) {
-			String text = entry.getValue().toString();
-			if (text.contains(word) && ShaderTree.large(text)) {
+			if (Room.orElse(() -> {
+				String text = entry.getValue().toString();
+				return text.contains(word) && ShaderTree.large(text);
+			}, true)) {
 				return entry.getKey();
 			}
 		}
