@@ -10,6 +10,7 @@ import android.os.Looper;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 
+import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
@@ -19,6 +20,7 @@ import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.shadows.ShadowPausedLooper;
 
+import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
 import java.util.function.BooleanSupplier;
 
@@ -41,6 +43,17 @@ public class NewLibraryTest {
 				Shadows.shadowOf(Looper.getMainLooper());
 		for (main.idle(); !done.getAsBoolean(); main.idle()) {
 			main.poll(0);
+		}
+	}
+
+	// The process keeps its open projects and which one is the library, in
+	// the storage of whoever asked first, as a test before this one.
+	@Before
+	public void aProcessOfItsOwn() throws ReflectiveOperationException {
+		for (String name : new String[]{"live", "libraryId"}) {
+			Field field = Projects.class.getDeclaredField(name);
+			field.setAccessible(true);
+			field.set(null, null);
 		}
 	}
 
