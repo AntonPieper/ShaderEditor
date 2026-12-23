@@ -110,7 +110,7 @@ public class ControlValuesTest {
 				"1000000000000000000000000000000.0"}, {"0.1", "0.1"},
 				{"123456.789", "123456.789"}};
 		for (String[] c : cases) {
-			String text = ControlValues.literal(drops, new double[]{
+			String text = drops.literal(new double[]{
 					Double.parseDouble(c[0])});
 			assertEquals(c[0], c[1], text);
 			assertTrue(text, text.matches("-?[0-9]+\\.[0-9]*"));
@@ -120,14 +120,12 @@ public class ControlValuesTest {
 		var colour = new Control(path("main.frag"), 1, 2, "C", "C",
 				Control.Kind.COLOUR, 0, 1, List.of(), List.of(0.0, 0.0, 0.0),
 				null, null);
-		assertEquals("vec3(0.5, 1.0, 0.00000010)", ControlValues.literal(
-				colour, new double[]{0.5, 1, 1e-7}));
+		assertEquals("vec3(0.5, 1.0, 0.00000010)", colour.literal(new double[]{0.5, 1, 1e-7}));
 		var whole = new Control(path("main.frag"), 1, 2, "N", "N",
 				Control.Kind.INT, -5, 1e6, List.of(), List.of(0.0), null,
 				null);
-		assertEquals("-3", ControlValues.literal(whole, new double[]{-3}));
-		assertEquals("1000000", ControlValues.literal(whole,
-				new double[]{1e6}));
+		assertEquals("-3", whole.literal(new double[]{-3}));
+		assertEquals("1000000", whole.literal(new double[]{1e6}));
 	}
 
 	@Test

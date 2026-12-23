@@ -561,13 +561,14 @@ public final class Library {
 	 * the first folder of its path along. The other files keep their
 	 * paths, so that a shared lib/ or textures/ is reached as before; one
 	 * the library has already is used as it is and left out, never written
-	 * over. Where the folder that paths are of is itself a project with
-	 * libraries, all of them go into one folder named root: the top of
-	 * the library is no project; null when it is none. Null when the root
-	 * cannot be listed.
+	 * over, unless numbers go into it: then all go into one folder, named
+	 * root or else as entry's folder or entry. Where the folder that paths
+	 * are of is itself a project with libraries, all of them go into one
+	 * folder named root: the top of the library is no project; null when it
+	 * is none. Null when the root cannot be listed.
 	 */
 	Map<ProjectPath, ProjectPath> places(ProjectPath entry,
-			Collection<ProjectPath> paths, String root) {
+			Collection<ProjectPath> paths, String root, OwnNumbers numbers) {
 		ProjectStore files = files();
 		ProjectStore.Listing listing = files.list(null);
 		if (!(listing instanceof ProjectStore.Entries entries)) {
@@ -584,13 +585,7 @@ public final class Library {
 		}
 		if (root != null && (paths.contains(ProjectManifest.FILE) ||
 				lib && paths.contains(ProjectManifest.MAIN))) {
-			String in = naming.unused(Naming.stem(root, "Untitled"), "");
-			Map<ProjectPath, ProjectPath> places = new LinkedHashMap<>();
-			for (ProjectPath copied : paths) {
-				places.put(copied, ProjectPath.parse(in + "/" + copied)
-						.value());
-			}
-			return places;
+			return together(naming, root, paths);
 		}
 		String path = entry.toString();
 		int slash = path.indexOf('/');
@@ -625,6 +620,11 @@ public final class Library {
 				place = ProjectPath.parse(renamed + at.substring(folder.length()));
 			} else if (files.head(copied, 1) != null ||
 					files.list(copied) != null) {
+				// What the library has would not have what is chosen.
+				if (numbers.touches(copied)) {
+					return together(naming, root != null ? root
+							: own != null ? own : entry.getFileName(), paths);
+				}
 				continue;
 			} else {
 				place = ProjectParseResult.success(copied);
@@ -632,6 +632,17 @@ public final class Library {
 			if (place.isSuccess()) {
 				places.put(copied, place.value());
 			}
+		}
+		return places;
+	}
+
+	// Every path at its place in one new folder.
+	private static Map<ProjectPath, ProjectPath> together(Naming naming,
+			String name, Collection<ProjectPath> paths) {
+		String in = naming.unused(Naming.stem(name, "Untitled"), "");
+		Map<ProjectPath, ProjectPath> places = new LinkedHashMap<>();
+		for (ProjectPath copied : paths) {
+			places.put(copied, ProjectPath.parse(in + "/" + copied).value());
 		}
 		return places;
 	}
@@ -778,7 +789,9 @@ public final class Library {
 			for (Map.Entry<ProjectPath, ProjectPath> place : places != null
 					? places.entrySet()
 					: Map.<ProjectPath, ProjectPath>of().entrySet()) {
-				if (!place.getKey().equals(place.getValue())) {
+				// Where all go into one folder, each still names the others.
+				if (!place.getKey().equals(place.getValue()) && !place
+						.getValue().toString().endsWith("/" + place.getKey())) {
 					found = moved(place.getKey(), place.getValue());
 					break;
 				}

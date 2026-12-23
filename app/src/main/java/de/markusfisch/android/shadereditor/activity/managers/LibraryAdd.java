@@ -154,7 +154,7 @@ public final class LibraryAdd {
 			@NonNull List<ProjectPath> paths, @NonNull Projects.Looks looks,
 			@NonNull Document.Selection selection, @Nullable int[] state) {
 		copy(moment, selection, state, done -> projects.saveCopy(moment,
-				entry, shown, paths, looks, done));
+				entry, shown, paths, looks, UniformTable.builtins(), done));
 	}
 
 	/**
@@ -169,7 +169,8 @@ public final class LibraryAdd {
 			@NonNull String name, @NonNull Projects.Looks looks,
 			@NonNull Document.Selection selection, @Nullable int[] state) {
 		copy(moment, selection, state, done -> projects.saveWhole(moment,
-				entry, shown, paths, about, name, looks, done));
+				entry, shown, paths, about, name, looks,
+				UniformTable.builtins(), done));
 	}
 
 	void notCopied(@NonNull String problem) {

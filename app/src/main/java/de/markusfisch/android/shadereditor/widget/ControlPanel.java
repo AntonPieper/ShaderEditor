@@ -31,6 +31,8 @@ import com.google.android.material.color.MaterialColors;
 import com.google.android.material.slider.LabelFormatter;
 import com.google.android.material.slider.Slider;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.List;
@@ -285,9 +287,16 @@ public final class ControlPanel extends LinearLayout {
 				(dragging && !steps ? DETENT : NEAR)) {
 			return author;
 		}
-		return control.min() + (steps
-				? position
-				: (control.max() - control.min()) * position / RANGE);
+		if (steps) {
+			return control.min() + position;
+		}
+		double range = control.max() - control.min();
+		// To a millionth of the range, finer than a finger: a copy and a
+		// shared text show the number.
+		return new BigDecimal(control.min() + range * position / RANGE)
+				.setScale(6 - (int) Math.floor(Math.log10(range)),
+						RoundingMode.HALF_EVEN)
+				.doubleValue();
 	}
 
 	private static String said(@NonNull Control control, float position) {

@@ -1419,6 +1419,11 @@ public final class OpenProject {
 			});
 		}
 
+		/** The numbers a copy of entry writes. On the queue. */
+		OwnNumbers numbers(OwnNumbers.Source source, ProjectPath entry) {
+			return source.of(new Edited(texts, journaled), entry);
+		}
+
 		private List<ProjectPath> reads(Builtins builtins, ProjectPath entry,
 				ProjectPath shown, Map<ProjectPath, byte[]> made) {
 			Set<ProjectPath> paths = new LinkedHashSet<>(built);
@@ -1460,6 +1465,12 @@ public final class OpenProject {
 		public void copyTo(ProjectStore destination,
 				Collection<ProjectPath> paths,
 				Callback<Map<ProjectPath, String>> done) {
+			copyTo(destination, paths, OwnNumbers.NONE, done);
+		}
+
+		void copyTo(ProjectStore destination,
+				Collection<ProjectPath> paths, OwnNumbers numbers,
+				Callback<Map<ProjectPath, String>> done) {
 			List<ProjectPath> copied = new ArrayList<>(paths);
 			Edited current = new Edited(Map.of(), journaled, true,
 					store);
@@ -1467,32 +1478,43 @@ public final class OpenProject {
 			anyWorker.execute(() -> {
 				Map<ProjectPath, String> problems = new LinkedHashMap<>();
 				for (ProjectPath path : copied) {
-					byte[] manifest = made.get(path);
-					Text text = manifest == null ? texts.get(path) : null;
-					Read read = manifest != null ? new Content(manifest, "")
-							: text == null ? current.readAlone(path) : null;
-					String unstorable = text != null
-							? FileTexts.unstorable(text)
-							: null;
-					ProjectStore.Change change;
-					if (unstorable != null) {
-						problems.put(path, unstorable);
-						continue;
-					} else if (text != null) {
-						change = destination.write(path,
-								out -> TextBytes.write(text, out), null);
-					} else if (read instanceof Content content) {
-						change = destination.write(path, content.bytes(),
-								null);
-					} else {
-						problems.put(path, CapturedFiles.problem(path, read));
-						continue;
+					try {
+						problems.put(path, copy(path, made.get(path), current,
+								numbers, destination));
+					} catch (OutOfMemoryError e) {
+						problems.put(path, "it does not fit into memory");
 					}
-					problems.put(path, change instanceof ProjectStore.Refused
-							refused ? refused.reason() : null);
 				}
 				anyMain.execute(() -> done.done(problems));
 			});
+		}
+
+		// Return why path is not written to destination, or null. manifest:
+		// what a copy has in its place, null for any other file.
+		private String copy(ProjectPath path, byte[] manifest,
+				Edited current, OwnNumbers numbers,
+				ProjectStore destination) {
+			Text text = manifest == null ? texts.get(path) : null;
+			String unstorable = text != null ? FileTexts.unstorable(text) : null;
+			if (unstorable != null) {
+				return unstorable;
+			}
+			ProjectStore.Change change;
+			if (numbers.touches(path)) {
+				change = destination.write(path, numbers.into(path, null), null);
+			} else if (text != null) {
+				change = destination.write(path,
+						out -> TextBytes.write(text, out), null);
+			} else {
+				Read read = manifest != null ? new Content(manifest, "")
+						: current.readAlone(path);
+				if (!(read instanceof Content content)) {
+					return CapturedFiles.problem(path, read);
+				}
+				change = destination.write(path, content.bytes(), null);
+			}
+			return change instanceof ProjectStore.Refused refused
+					? refused.reason() : null;
 		}
 
 		/**
@@ -1526,10 +1548,12 @@ public final class OpenProject {
 
 	/**
 	 * Collect what is shared for the file at path, see {@link Sharing},
-	 * from the texts as they are now, also one storage lost since. Answered
-	 * also when the project closes meanwhile.
+	 * from the texts as they are now, also one storage lost since, with the
+	 * numbers chosen for it. Answered also when the project closes
+	 * meanwhile.
 	 */
-	public void share(Builtins builtins, ProjectPath path, Shared done) {
+	public void share(Builtins builtins, ProjectPath path,
+			OwnNumbers.Source numbers, Shared done) {
 		beforeReading();
 		Map<ProjectPath, Text> texts = snapshot();
 		FileRecord record = loaded(path);
@@ -1543,6 +1567,7 @@ public final class OpenProject {
 			String problem = null;
 			try {
 				sharing = Sharing.of(current, entry, path, builtins);
+				sharing = sharing.with(numbers.of(current, sharing.entry()));
 			} catch (IOException e) {
 				problem = e.getMessage();
 			} catch (OutOfMemoryError e) {

@@ -3,7 +3,6 @@ package de.markusfisch.android.shadereditor.tuning;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -84,31 +83,6 @@ public final class ControlValues {
 	}
 
 	/**
-	 * The text of a value as GLSL of both versions reads it at the place
-	 * of the author's: a float with a point and every digit it has, never
-	 * rounded to 0.0 nor written with a comma, an int whole.
-	 */
-	@NonNull
-	public static String literal(@NonNull Control control,
-			@NonNull double[] value) {
-		switch (control.kind()) {
-			case COLOUR:
-				return "vec3(" + real(value[0]) + ", " + real(value[1]) +
-						", " + real(value[2]) + ")";
-			case INT:
-			case CHOICE:
-				return Long.toString((long) value[0]);
-			default:
-				return real(value[0]);
-		}
-	}
-
-	private static String real(double value) {
-		String text = BigDecimal.valueOf(value).toPlainString();
-		return text.indexOf('.') < 0 ? text + ".0" : text;
-	}
-
-	/**
 	 * Return the build of the values given for the controls of the plan
 	 * that runs: each stands in the text where the author's value was,
 	 * or is the uniform that names has for it, which the constant's name
@@ -133,7 +107,7 @@ public final class ControlValues {
 			}
 			Text text = project.text(control.file());
 			TunedPreparation.Replacement part = text != null
-					? part(control, text, name, literal(control, value))
+					? part(control, text, name, control.literal(value))
 					: null;
 			if (part == null) {
 				continue;

@@ -558,6 +558,7 @@ A value chosen for a control (SPEC 3.3) is kept beside the shader, never in its 
 - **It follows its files** as a picture does (M7, M8), both the shader and the file that declares, for every shader that has a value; Undo of a deletion brings back both. Rename in Uses takes it along to the constant's new name, and its Undo back; what a constant deleted earlier left under the new name goes first.
 - **Reading has three outcomes** (5.1b). A file that cannot be read shows the author's values and is not written over. What somebody wrote into it is taken only as far as its control can take it.
 - **A build starts with it.** The author's build tells the controls; only when there are some is the file looked for, and the build is made once more from the bytes it read, with the values in the text (`ControlValues.prepare`), before the engine gets any. Nothing chosen is no file.
+- **A copy and what is shared have it in their text** (SPEC 3.3 rule 7). `OwnNumbers` reads it for the running file, or the one shared, and changes the characters of the value in the bytes that leave. The project's `Moment` and `Sharing` are the two ways out. A file the library already has is used as it is, unless a value goes into it: then the whole copy goes into a folder of its own, as `Library.places` does for a project with libraries. The numbers go into the bytes the controls were read from, so a file changed in between cannot get one at a wrong place.
 
 ### 5.2 Checked with a model
 

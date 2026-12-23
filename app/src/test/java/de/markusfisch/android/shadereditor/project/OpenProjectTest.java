@@ -725,6 +725,7 @@ public class OpenProjectTest {
 		assertTrue(new File(root, "main.frag").delete());
 		Sharing[] shared = {null};
 		again.share(BuiltinNames.ALL, path("main.frag"),
+				(files, entry) -> OwnNumbers.NONE,
 				(sharing, problem) -> shared[0] = sharing);
 		edit(again, "main.frag", "typed later");
 		again.close();
@@ -5944,7 +5945,8 @@ public class OpenProjectTest {
 			assertEquals(Set.of("main.frag"), sharing.files().keySet());
 			assertEquals(List.of(), sharing.missing());
 		};
-		project.share(BuiltinNames.ALL, path("main.frag"), shared);
+		project.share(BuiltinNames.ALL, path("main.frag"),
+				(files, entry) -> OwnNumbers.NONE, shared);
 		steps.settle();
 		assertNull(new WallpaperSnapshots(new File(root, "wallpaper"))
 				.install(made[0], path("main.frag"), 1f, 0, path("main.frag"),

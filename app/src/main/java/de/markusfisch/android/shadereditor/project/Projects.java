@@ -357,25 +357,33 @@ public final class Projects {
 	 */
 	public void saveCopy(OpenProject.Moment moment, ProjectPath entry,
 			ProjectPath shown, Collection<ProjectPath> paths, Looks looks,
-			Callback<Library.Copied> done) {
+			Builtins builtins, Callback<Library.Copied> done) {
+		OwnNumbers.Source source = numbers(moment.project(), builtins);
 		String name = moment.project().name();
 		String root = isLibrary(moment.project().id())
 				? null : name != null ? name : entry.getFileName();
 		QUEUE.execute(() -> {
 			Library library = library();
+			// A copy without what is chosen is none that was asked for.
+			String[] why = {"the library cannot be listed"};
+			OwnNumbers numbers = guarded(() -> moment.numbers(source, entry),
+					problem -> {
+						why[0] = problem;
+						return null;
+					});
 			Map<ProjectPath, ProjectPath> places = guarded(() ->
-					library.enter() == null
-							? library.places(entry, paths, root)
+					numbers != null && library.enter() == null
+							? library.places(entry, paths, root, numbers)
 							: null, problem -> null);
 			Library.Copy copy = places != null ? library.copy(places) : null;
 			main.post(() -> {
 				if (copy == null) {
 					done.done(new Library.Copied(null, null, List.of(),
-							List.of(), "the library cannot be listed"));
+							List.of(), why[0]));
 					return;
 				}
 				// Every path: those the library has are compared, not written.
-				moment.copyTo(copy, paths, problems -> {
+				moment.copyTo(copy, paths, numbers, problems -> {
 					String failed = null;
 					for (Map.Entry<ProjectPath, String> problem :
 							problems.entrySet()) {
@@ -417,7 +425,8 @@ public final class Projects {
 	 * A shader somebody else made, or an example, as one answer: entry
 	 * runs in zip, a ZIP fetched, or else in the folder opened before with
 	 * key; name names its copy, and about says who made it, for the copy;
-	 * null for an example.
+	 * null for an example. With a zip, key finds the session it was opened
+	 * in before, if it was.
 	 */
 	public record Whole(String key, ZipProjectFiles zip, ProjectPath entry,
 			String name, String about) {
@@ -455,7 +464,9 @@ public final class Projects {
 	 */
 	public void saveWhole(OpenProject.Moment moment, ProjectPath entry,
 			ProjectPath shown, Collection<ProjectPath> paths, String about,
-			String name, Looks looks, Callback<Library.Copied> done) {
+			String name, Looks looks, Builtins builtins,
+			Callback<Library.Copied> done) {
+		OwnNumbers.Source source = numbers(moment.project(), builtins);
 		QUEUE.execute(() -> {
 			Library library = library();
 			File aside = new File(context.getFilesDir(), COPYING);
@@ -466,15 +477,21 @@ public final class Projects {
 					: files(moment.project().id()) instanceof ZipProjectFiles zip
 					? new ArrayList<>(zip.paths())
 					: null;
+			String[] why = {out == null
+					? "the library cannot be listed"
+					: "this shader is no longer on the phone"};
+			OwnNumbers numbers = guarded(() -> moment.numbers(source, entry),
+					problem -> {
+						why[0] = problem;
+						return null;
+					});
 			main.post(() -> {
-				if (out == null || copied == null) {
+				if (out == null || copied == null || numbers == null) {
 					done.done(new Library.Copied(null, null, List.of(),
-							List.of(), out == null
-									? "the library cannot be listed"
-									: "this shader is no longer on the phone"));
+							List.of(), why[0]));
 					return;
 				}
-				moment.copyTo(out, copied, problems -> QUEUE.execute(() -> {
+				moment.copyTo(out, copied, numbers, problems -> QUEUE.execute(() -> {
 					String failed = null;
 					for (Map.Entry<ProjectPath, String> problem :
 							problems.entrySet()) {
@@ -514,9 +531,11 @@ public final class Projects {
 			throws IOException {
 		Map<ProjectPath, byte[]> files = new LinkedHashMap<>();
 		if (store(whole) instanceof ZipProjectFiles zip) {
+			OwnNumbers numbers = numbers(whole, builtins)
+					.of(zip, whole.entry());
 			for (ProjectPath path : zip.paths()) {
-				files.put(path, ((ProjectFiles.Content) zip.read(path))
-						.bytes());
+				files.put(path, numbers.into(path,
+						((ProjectFiles.Content) zip.read(path)).bytes()));
 			}
 			return files;
 		}
@@ -556,8 +575,33 @@ public final class Projects {
 	}
 
 	private Sharing read(Whole whole, Builtins builtins) throws IOException {
-		return Sharing.of(store(whole), whole.entry(), whole.entry(),
-				builtins);
+		ProjectStore files = store(whole);
+		return Sharing.of(files, whole.entry(), whole.entry(), builtins)
+				.with(numbers(whole, builtins).of(files, whole.entry()));
+	}
+
+	/** The numbers chosen for what leaves project; on main. */
+	public OwnNumbers.Source numbers(OpenProject project, Builtins builtins) {
+		return numbers(project.id(), project.storage().access() !=
+				OpenProject.Access.READ_ONLY, project.unsaved(), builtins);
+	}
+
+	private OwnNumbers.Source numbers(Whole whole, Builtins builtins) {
+		String id = whole.zip() == null ? whole.key()
+				: sessions.find(new Locator(Kind.COMMUNITY, whole.key()));
+		return numbers(id, false, Set.of(), builtins);
+	}
+
+	// Of the folder id, null for none; asked on the queue.
+	private OwnNumbers.Source numbers(String id, boolean writable,
+			Set<ProjectPath> unsaved, Builtins builtins) {
+		return (files, entry) -> {
+			PictureStore store = id != null ? store(id) : null;
+			return store != null
+					? OwnNumbers.of(store, files, entry, writable, unsaved,
+							builtins)
+					: OwnNumbers.NONE;
+		};
 	}
 
 	private ProjectStore store(Whole whole) {
