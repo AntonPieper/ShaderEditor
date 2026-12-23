@@ -349,6 +349,20 @@ public class MoveAndAddTest {
 		assertTrue(there("One/lib/noise/noise.glsl"));
 	}
 
+	// Undo could not reach the move's own change below what was typed.
+	@Test
+	public void typedBetweenMoveAndAddUndoKeepsAll() throws Exception {
+		tap(open("One.frag", "#include \"common.glsl\"\n" + SHADER,
+				"common.glsl", "float c;\n"));
+		disk.settle();
+		type("One/main.frag", " ");
+		run();
+		undo();
+		assertEquals("not undone [noise, One/main.frag]",
+				told.get(told.size() - 1));
+		assertTrue(there("One/lib/noise/noise.glsl"));
+	}
+
 	@Test
 	public void anOldNameTakenSinceUndoKeepsAll() throws Exception {
 		tap(open("One.frag", SHADER));

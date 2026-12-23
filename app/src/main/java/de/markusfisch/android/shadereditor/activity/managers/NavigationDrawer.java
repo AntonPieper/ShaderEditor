@@ -873,8 +873,8 @@ public class NavigationDrawer implements ShaderList {
 
 	/** Ask whether to remove the library folder at path, with Undo. */
 	void remove(@NonNull String key, @NonNull OpenProject project,
-			@NonNull ProjectPath path, @NonNull Runnable changed) {
-		folderActions.remove(key, project, path, changed);
+			@NonNull ProjectPath path) {
+		folderActions.remove(key, project, path);
 	}
 
 	/** Undo was asked of a step of link, an action of the drawer's. */

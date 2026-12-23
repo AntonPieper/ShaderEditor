@@ -20,6 +20,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -5069,7 +5070,7 @@ public class OpenProjectTest {
 
 		OpenProject.Undo undo = deleted(project, a);
 		assertFalse(new File(root, "a.glsl").exists());
-		assertTrue(undo.shown());
+		assertEquals(a, undo.shown());
 		assertEquals(new OpenProject.Restored(a),
 				restored(project, undo));
 
@@ -5376,6 +5377,141 @@ public class OpenProjectTest {
 	private OpenProject.Moved restored(OpenProject project,
 			OpenProject.Undo undo) {
 		return await(done -> project.restore(undo, done));
+	}
+
+	private void put(String name, String text) throws IOException {
+		File file = new File(root, name);
+		file.getParentFile().mkdirs();
+		Files.write(file.toPath(), text.getBytes(StandardCharsets.UTF_8));
+	}
+
+	private void putFolder() throws IOException {
+		put("lib/noise/noise.glsl", "float n;\n");
+		put("lib/noise/.notes", "mine\n");
+		put("lib/noise/deep/more.glsl", "float more;\n");
+		new File(root, "lib/noise/empty").mkdirs();
+	}
+
+	private void assertFolderThere() throws IOException {
+		assertEquals("float n;\n", read("lib/noise/noise.glsl"));
+		assertEquals("mine\n", read("lib/noise/.notes"));
+		assertEquals("float more;\n", read("lib/noise/deep/more.glsl"));
+		assertTrue(new File(root, "lib/noise/empty").isDirectory());
+	}
+
+	@Test
+	public void aDeletedFolderComesBackWithEverythingInIt() throws IOException {
+		putFolder();
+		OpenProject project = open();
+		ProjectPath noise = path("lib/noise");
+		Document document = shown(project, "lib/noise/noise.glsl");
+		document.select(2, 2);
+
+		assertTrue(await((Callback<Boolean> done) ->
+				project.undoable(noise, done)));
+		OpenProject.Undo undo = deleted(project, noise);
+		assertFalse(new File(root, "lib/noise").exists());
+		assertEquals(path("lib/noise/noise.glsl"), undo.shown());
+		assertEquals(new OpenProject.Restored(noise),
+				restored(project, undo));
+
+		assertFolderThere();
+		assertEquals(new Document.Selection(2, 2),
+				shown(project, "lib/noise/noise.glsl").selection());
+	}
+
+	// Unsaved text saved while the question stands is part of what Undo
+	// brings back.
+	@Test
+	public void whatWasSavedWhileAskedComesBack() throws IOException {
+		put("lib/noise/noise.glsl", "old");
+		OpenProject project = open();
+		Document document = shown(project, "lib/noise/noise.glsl");
+		edit(project, document, "an hour of work");
+		OpenProject.Unsaved asked = (OpenProject.Unsaved) await(
+				(Callback<OpenProject.Moved> done) -> project.delete(
+						path("lib/noise"), Map.of(), done));
+		save(project, false);
+		OpenProject.Moved deleted = await(done -> project.delete(
+				path("lib/noise"), asked.texts(), done));
+
+		restored(project, ((OpenProject.Deleted) deleted).undo());
+
+		assertEquals("an hour of work", read("lib/noise/noise.glsl"));
+	}
+
+	@Test
+	public void aHalfDeletedFolderIsWrittenBack() throws IOException {
+		putFolder();
+		OpenProject project = open();
+		File deep = new File(root, "lib/noise/deep");
+		assertTrue(deep.setWritable(false));
+		try {
+			OpenProject.Moved moved = await(done -> project.delete(
+					path("lib/noise"), Map.of(), done));
+
+			assertTrue(moved instanceof OpenProject.Refused);
+			assertFolderThere();
+		} finally {
+			deep.setWritable(true);
+		}
+	}
+
+	@Test
+	public void aPutBackThatCannotBeWrittenLeavesNothingAndCanBeAskedAgain()
+			throws IOException {
+		putFolder();
+		ProjectStore real = new DirectoryProjectFiles(root);
+		boolean[] full = {false};
+		int[] writes = {0};
+		OpenProject project = open((ProjectStore) Proxy.newProxyInstance(
+				ProjectStore.class.getClassLoader(),
+				new Class<?>[]{ProjectStore.class},
+				(proxy, method, args) -> full[0] &&
+						method.getName().equals("write") && ++writes[0] == 2
+						? new ProjectStore.Refused(
+								ProjectStore.Refusal.FAILED, "full")
+						: method.invoke(real, args)));
+		OpenProject.Undo undo = deleted(project, path("lib/noise"));
+
+		full[0] = true;
+		assertTrue(restored(project, undo) instanceof OpenProject.Refused);
+		assertFalse(new File(root, "lib/noise").exists());
+
+		full[0] = false;
+		restored(project, undo);
+		assertFolderThere();
+	}
+
+	@Test
+	public void nothingIsPutBackWhereTheNameIsTakenOrTheFolderGone()
+			throws IOException {
+		put("Sun/a.glsl", "a");
+		OpenProject project = open();
+		OpenProject.Undo undo = deleted(project, path("Sun/a.glsl"));
+		put("Sun/a.glsl", "new");
+		assertTrue(restored(project, undo) instanceof OpenProject.Refused);
+		assertEquals("new", read("Sun/a.glsl"));
+
+		assertTrue(new File(root, "Sun/a.glsl").delete());
+		assertTrue(new File(root, "Sun").delete());
+		assertTrue(restored(project, undo) instanceof OpenProject.Refused);
+		assertFalse(new File(root, "Sun").exists());
+	}
+
+	@Test
+	public void aFolderTooLargeToKeepIsDeletedWithoutUndo() throws IOException {
+		put("big/a.glsl", "a");
+		try (var file = new java.io.RandomAccessFile(
+				new File(root, "big/b.bin"), "rw")) {
+			file.setLength(Document.MAX_BYTES);
+		}
+		OpenProject project = open();
+
+		assertFalse(await((Callback<Boolean> done) ->
+				project.undoable(path("big"), done)));
+		assertNull(deleted(project, path("big")));
+		assertFalse(new File(root, "big").exists());
 	}
 
 	@Test
@@ -6860,16 +6996,23 @@ public class OpenProjectTest {
 	}
 
 	@Test
-	public void aFolderDeletedHasNoUndoAndLeavesTheRow()
+	public void aDeletedFolderLeavesTheRowAndUndoBringsItBack()
 			throws IOException {
 		OpenProject project = two(new DirectoryProjectFiles(root));
 		write("lib/x.glsl", "float x;\n");
 		goTo(project, "main.glsl", new int[]{0, 0, 1}, "lib/x.glsl");
 		goTo(project, "lib/x.glsl", new int[]{0, 3, 1}, "main.glsl");
-		assertNull(deleted(project, path("lib")));
+		List<ProjectPath> row = project.row();
+		int[] scroll = project.scroll(path("lib/x.glsl"));
+		OpenProject.Undo undo = deleted(project, path("lib"));
 		assertEquals(List.of(path("main.glsl"), path("a.glsl")),
 				project.row());
 		assertNull(project.scroll(path("lib/x.glsl")));
+
+		restored(project, undo);
+
+		assertEquals(row, project.row());
+		assertArrayEquals(scroll, project.scroll(path("lib/x.glsl")));
 	}
 
 	@Test

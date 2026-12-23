@@ -651,7 +651,7 @@ public final class LibraryScreen implements ShaderScreen {
 		shaderManager.setPlacing(this::addAtFile);
 		addingLibrary = new AddingLibrary(new LibraryHost());
 		libraryPicking = new LibraryPicking(activity, holds, drawer,
-				files::file, addingLibrary, new LibraryHost()::changed);
+				files::file, addingLibrary);
 		shaderManager.setLibraries((at, name) -> {
 			String key = files.key();
 			if (key != null) {

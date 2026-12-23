@@ -5,6 +5,8 @@ import android.provider.DocumentsContract;
 
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.util.Deque;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -284,14 +286,33 @@ public final class SafProjectFiles implements ProjectStore {
 				throw new StoreProblem(Refusal.UNSUPPORTED, "the storage cannot " +
 						(move ? "move " : "rename ") + from);
 			}
+			// The folders made for this move, the deepest first.
+			Deque<String> made = new ArrayDeque<>();
+			Document into = null;
 			String id = document.id();
-			if (move) {
-				id = resolver.move(id, parent.id(), folders(root, target,
-						target.length - 1).id());
-			}
-			if (rename) {
-				id = resolver.rename(id, name);
-				expectName(resolver.document(id), name);
+			boolean moved = false;
+			boolean renaming = false;
+			try {
+				if (move) {
+					into = folders(root, target, target.length - 1, made);
+					id = resolver.move(id, parent.id(), into.id());
+					moved = true;
+				}
+				if (rename) {
+					renaming = true;
+					id = resolver.rename(id, name);
+					expectName(resolver.document(id), name);
+				}
+			} catch (IOException | RuntimeException e) {
+				// Refused, the file is where and as it was.
+				if ((moved || renaming) && !putBack(id, document.name(),
+						moved ? into : null, parent)) {
+					throw partial(e, LOST_FOLDER);
+				}
+				for (String folder : made) {
+					deleteEmpty(folder);
+				}
+				throw e;
 			}
 			return new Done(null);
 		} catch (IOException | RuntimeException e) {
@@ -491,13 +512,46 @@ public final class SafProjectFiles implements ProjectStore {
 	}
 
 	// Creating the missing ones.
+	// Takes back a move out of "from" and a rename that did not both work.
+	private boolean putBack(String id, String name, Document movedInto,
+			Document from) {
+		try {
+			if (!resolver.document(id).name().equals(name)) {
+				id = resolver.rename(id, name);
+			}
+			if (movedInto != null) {
+				resolver.move(id, movedInto.id(), from.id());
+			}
+			return true;
+		} catch (IOException | RuntimeException e) {
+			return false;
+		}
+	}
+
+	private void deleteEmpty(String folderId) {
+		try {
+			if (resolver.children(folderId).isEmpty()) {
+				resolver.delete(folderId);
+			}
+		} catch (IOException | RuntimeException e) {
+			// An empty folder is left.
+		}
+	}
+
 	private Document folders(Document root, String[] segments, int count)
 			throws IOException {
+		return folders(root, segments, count, new ArrayDeque<>());
+	}
+
+	// "made" gets the ids of the folders it had to create, the last first.
+	private Document folders(Document root, String[] segments, int count,
+			Deque<String> made) throws IOException {
 		Document folder = root;
 		for (int i = 0; i < count; ++i) {
 			Document next = child(folder, segments[i]);
 			if (next == null) {
 				next = create(folder, segments[i], true);
+				made.addFirst(next.id());
 			} else if (!next.folder()) {
 				throw new StoreProblem(Refusal.FAILED,
 						segments[i] + " is not a folder");

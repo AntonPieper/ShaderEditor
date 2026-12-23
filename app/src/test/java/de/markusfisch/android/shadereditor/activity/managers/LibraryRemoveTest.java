@@ -164,9 +164,8 @@ public class LibraryRemoveTest {
 						undo = taken;
 					}
 				});
-		int[] changes = {0};
 		actions.remove(projects.libraryKey(), editor[0],
-				ProjectPath.of("Sun/lib/noise"), () -> ++changes[0]);
+				ProjectPath.of("Sun/lib/noise"));
 		until(() -> ShadowDialog.getLatestDialog() != null);
 		AlertDialog question = (AlertDialog) ShadowDialog.getLatestDialog();
 		TextView message = question.findViewById(android.R.id.message);
@@ -180,7 +179,7 @@ public class LibraryRemoveTest {
 		assertEquals(main, read("Sun/main.frag"));
 
 		undo.run();
-		until(() -> changes[0] == 2);
+		until(() -> read("Sun/lib/noise/deep/more.glsl") != null);
 		assertEquals("float changed;\n", read("Sun/lib/noise/noise.glsl"));
 		assertEquals("mine\n", read("Sun/lib/noise/.notes"));
 		assertEquals("float more;\n",
@@ -188,7 +187,7 @@ public class LibraryRemoveTest {
 		// Put back once: what is there again stays.
 		undo.run();
 		until(() -> told.size() > 1);
-		assertTrue(told.get(1), told.get(1).contains("there again"));
+		assertTrue(told.get(1), told.get(1).contains("lib/noise exists"));
 	}
 
 	@Test

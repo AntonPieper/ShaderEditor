@@ -128,6 +128,11 @@ final class AddingLibrary {
 			@NonNull List<RenameReferences.Rename> moves,
 			@NonNull Runnable next) {
 		project.readers(from, () -> true, told -> {
+			if (told.givenUp()) {
+				stay(key, project, moves, name, "cannot tell which files use " +
+						from.getFileName());
+				return;
+			}
 			var rename = new RenameReferences.Rename(key, project, from, to);
 			RenameReferences.load(project, told.lines(), rename, () -> {
 				ProjectPath includer = includer(project, told, from);

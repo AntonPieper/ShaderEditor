@@ -1,7 +1,9 @@
 package de.markusfisch.android.shadereditor.project;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.Executor;
@@ -101,8 +103,16 @@ public final class FileTexts {
 		}
 	}
 
-	// A file as it was before its deletion, in memory alone.
-	record Stored(byte[] bytes, byte[] history, Runnable kept) {
+	// What was at a path before its deletion, in memory alone: the folders,
+	// outer first, and the files.
+	record Stored(List<ProjectPath> folders, Map<ProjectPath, Copy> files) {
+	}
+
+	record Copy(byte[] bytes, byte[] history, Runnable kept) {
+	}
+
+	// What a deletion answers; stored: null where there is no Undo.
+	record Deletion(ProjectStore.Change change, Stored stored) {
 	}
 
 	// Set before anything is asked of this; null for none.
@@ -253,76 +263,198 @@ public final class FileTexts {
 	 */
 	void move(Journal.Move move, Callback<ProjectStore.Change> done) {
 		run(() -> {
-			ProjectStore.Change change;
-			// One move is noted at a time: not while the journals have yet to
-			// follow the one before, nor while the files it is for cannot be read.
-			Journal.Note note = unfollowed != null || noted != null
-					? null
-					: journal.noted(move);
-			if (note == null || !journal.setNote(note)) {
-				change = new ProjectStore.Refused(
-						ProjectStore.Refusal.FAILED,
-						"the journal cannot be written");
-			} else {
-				change = move.to() != null
-						? store.rename(move.from(), move.to())
-						: store.delete(move.from());
-				if (move.to() == null && change instanceof
-						ProjectStore.Refused refused && refused.refusal() ==
-						ProjectStore.Refusal.ABSENT) {
-					// Gone already: what is left to delete is the project's part.
-					change = new ProjectStore.Done(null);
-				}
-				if (change instanceof ProjectStore.Done) {
-					if (move.to() != null) {
-						noted = note;
-					} else {
-						unfollowed = follow(note);
-					}
-				} else if (((ProjectStore.Refused) change).refusal() !=
-						ProjectStore.Refusal.PARTIAL) {
-					// Nothing happened; half of it is looked at when the project opens
-					// again.
-					journal.setNote(null);
-				}
-			}
-			ProjectStore.Change made = change;
+			ProjectStore.Change made = change(move);
 			main.execute(() -> done.done(made));
 		});
 	}
 
-	// Null when it cannot be read, which holds up no deletion; history: it
-	// is of the stored text.
-	void keep(ProjectPath path, boolean history, Callback<Stored> done) {
+	/**
+	 * Delete as move does, keeping in the same task what {@link #putBack}
+	 * needs, unless that is more than {@link Document#MAX_BYTES}; what a
+	 * refused deletion took is written back. history: the undo histories are
+	 * of the stored texts.
+	 */
+	void delete(Journal.Move move, boolean history, Callback<Deletion> done) {
 		run(() -> {
-			Stored stored = null;
-			try {
-				if (store.read(path, Document.MAX_BYTES) instanceof
-						Content content) {
-					stored = new Stored(content.bytes(),
-							history ? histories.keep(path) : null,
-							kept != null ? kept.keep(path) : () -> {
-							});
-				}
-			} catch (OutOfMemoryError e) {
-				// It is deleted all the same.
+			Stored stored = keep(move.from(), history);
+			ProjectStore.Change made = change(move);
+			if (made instanceof ProjectStore.Refused && stored != null) {
+				write(stored);
 			}
-			Stored read = stored;
-			main.execute(() -> done.done(read));
+			Deletion deletion = new Deletion(made, stored);
+			main.execute(() -> done.done(deletion));
 		});
 	}
 
-	// The file first, so nothing is kept of one that is not there.
+	// Whether what is at path now can be kept for Undo.
+	void fits(ProjectPath path, Callback<Boolean> done) {
+		run(() -> {
+			Map<ProjectPath, ProjectStore.Entry> all = walk(path);
+			long size = 0;
+			if (all != null) {
+				for (ProjectStore.Entry entry : all.values()) {
+					size += entry.folder() ? 0 : Math.max(0, entry.size());
+				}
+			}
+			boolean fits = size <= Document.MAX_BYTES;
+			main.execute(() -> done.done(fits));
+		});
+	}
+
+	private ProjectStore.Change change(Journal.Move move) {
+		ProjectStore.Change change;
+		// One move is noted at a time: not while the journals have yet to
+		// follow the one before, nor while the files it is for cannot be read.
+		Journal.Note note = unfollowed != null || noted != null
+				? null
+				: journal.noted(move);
+		if (note == null || !journal.setNote(note)) {
+			change = new ProjectStore.Refused(
+					ProjectStore.Refusal.FAILED,
+					"the journal cannot be written");
+		} else {
+			change = move.to() != null
+					? store.rename(move.from(), move.to())
+					: store.delete(move.from());
+			if (move.to() == null && change instanceof
+					ProjectStore.Refused refused && refused.refusal() ==
+					ProjectStore.Refusal.ABSENT) {
+				// Gone already: what is left to delete is the project's part.
+				change = new ProjectStore.Done(null);
+			}
+			if (change instanceof ProjectStore.Done) {
+				if (move.to() != null) {
+					noted = note;
+				} else {
+					unfollowed = follow(note);
+				}
+			} else if (((ProjectStore.Refused) change).refusal() !=
+					ProjectStore.Refusal.PARTIAL) {
+				// Nothing happened; half of it is looked at when the project opens
+				// again.
+				journal.setNote(null);
+			}
+		}
+		return change;
+	}
+
+	// What is at path and under it, a folder before what it holds; null
+	// where a folder cannot be listed or a name is none of a project.
+	private Map<ProjectPath, ProjectStore.Entry> walk(ProjectPath path) {
+		Map<ProjectPath, ProjectStore.Entry> all = new LinkedHashMap<>();
+		String in = path.getFolder();
+		List<ProjectPath> folders = new ArrayList<>();
+		folders.add(in.isEmpty() ? null : ProjectPath.of(in));
+		for (int i = 0; i < folders.size(); ++i) {
+			ProjectPath folder = folders.get(i);
+			if (!(store.list(folder)
+					instanceof ProjectStore.Entries entries)) {
+				return null;
+			}
+			for (ProjectStore.Entry entry : entries.entries()) {
+				// The first listing is for path itself.
+				if (i == 0 && !entry.name().equals(path.getFileName())) {
+					continue;
+				}
+				var at = ProjectPath.parse(folder == null
+						? entry.name()
+						: folder + "/" + entry.name());
+				if (!at.isSuccess()) {
+					return null;
+				}
+				all.put(at.value(), entry);
+				if (entry.folder()) {
+					folders.add(at.value());
+				}
+			}
+		}
+		return all;
+	}
+
+	// Null when it cannot all be read or is too large, which holds up no
+	// deletion.
+	private Stored keep(ProjectPath path, boolean history) {
+		try {
+			Map<ProjectPath, ProjectStore.Entry> all = walk(path);
+			if (all == null || all.isEmpty()) {
+				return null;
+			}
+			List<ProjectPath> folders = new ArrayList<>();
+			Map<ProjectPath, Copy> files = new LinkedHashMap<>();
+			long left = Document.MAX_BYTES;
+			for (Map.Entry<ProjectPath, ProjectStore.Entry> at :
+					all.entrySet()) {
+				ProjectPath file = at.getKey();
+				if (at.getValue().folder()) {
+					folders.add(file);
+				} else if (store.read(file, left) instanceof Content content) {
+					left -= content.bytes().length;
+					files.put(file, new Copy(content.bytes(),
+							history ? histories.keep(file) : null,
+							kept != null ? kept.keep(file) : () -> {
+							}));
+				} else {
+					return null;
+				}
+			}
+			return new Stored(folders, files);
+		} catch (OutOfMemoryError e) {
+			return null;
+		}
+	}
+
+	// Write what of stored is not there, a file before what is kept of it;
+	// the first refusal, else Done.
+	private ProjectStore.Change write(Stored stored) {
+		for (ProjectPath folder : stored.folders()) {
+			ProjectStore.Change change = store.createFolder(folder);
+			if (change instanceof ProjectStore.Refused refused &&
+					refused.refusal() != ProjectStore.Refusal.EXISTS) {
+				return change;
+			}
+		}
+		for (Map.Entry<ProjectPath, Copy> file : stored.files().entrySet()) {
+			if (store.exists(file.getKey())) {
+				continue;
+			}
+			Copy copy = file.getValue();
+			ProjectStore.Change change = store.write(file.getKey(),
+					copy.bytes(), null);
+			if (change instanceof ProjectStore.Refused) {
+				return change;
+			}
+			histories.putBack(file.getKey(), copy.history());
+			copy.kept().run();
+		}
+		return new ProjectStore.Done(null);
+	}
+
+	// Where there is nothing at path now, in a folder that is there; all of
+	// it or nothing.
 	void putBack(ProjectPath path, Stored stored,
 			Callback<ProjectStore.Change> done) {
 		run(() -> {
-			ProjectStore.Change change = store.write(path, stored.bytes(),
-					null);
-			if (change instanceof ProjectStore.Done) {
-				histories.putBack(path, stored.history());
-				stored.kept().run();
+			String in = path.getFolder();
+			ProjectStore.Change change;
+			if (store.exists(path)) {
+				change = new ProjectStore.Refused(
+						ProjectStore.Refusal.EXISTS, path + " exists");
+			} else if (!in.isEmpty() && !(store.list(ProjectPath.of(in))
+					instanceof ProjectStore.Entries)) {
+				change = new ProjectStore.Refused(
+						ProjectStore.Refusal.ABSENT, "there is no " + in);
+			} else {
+				change = write(stored);
+				// What another made there meanwhile is left alone.
+				if (change instanceof ProjectStore.Refused refused &&
+						refused.refusal() != ProjectStore.Refusal.EXISTS &&
+						refused.refusal() !=
+								ProjectStore.Refusal.CONFLICT) {
+					store.delete(path);
+				}
 			}
-			main.execute(() -> done.done(change));
+			ProjectStore.Change made = change;
+			main.execute(() -> done.done(made));
 		});
 	}
 

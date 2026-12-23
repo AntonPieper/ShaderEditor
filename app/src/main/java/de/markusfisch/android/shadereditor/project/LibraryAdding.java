@@ -205,63 +205,13 @@ public final class LibraryAdding {
 				needed.add(one.name());
 			}
 		}
-		String there = into.there(library.name());
+		// Only the library itself, in its folder, is one to remove.
+		String there = taken == null ? into.there(library.name()) : null;
+		ProjectPath at = there != null
+				? ProjectPath.of(into.lib() + "/" + there) : null;
 		return new Look(comment, includes, entry, needed, taken, home,
-				there != null
-				? ProjectPath.of(into.lib() + "/" + there) : null);
-	}
-
-	/**
-	 * The files of folder, hidden ones too, so that it can be put back
-	 * after it is removed.
-	 */
-	public static Map<ProjectPath, byte[]> kept(ProjectStore files,
-			ProjectPath folder) throws Refused {
-		Map<ProjectPath, byte[]> kept = new LinkedHashMap<>();
-		keep(files, folder, kept, ZipProjectFiles.LIMITS.bytes());
-		return kept;
-	}
-
-	// Returns the bytes left.
-	private static long keep(ProjectStore files, ProjectPath folder,
-			Map<ProjectPath, byte[]> kept, long left) throws Refused {
-		if (!(files.list(folder) instanceof ProjectStore.Entries entries)) {
-			throw new Refused(folder + " cannot be read");
-		}
-		for (ProjectStore.Entry entry : entries.entries()) {
-			ProjectPath path = ProjectPath.of(folder + "/" + entry.name());
-			if (entry.folder()) {
-				left = keep(files, path, kept, left);
-				continue;
-			}
-			ProjectFiles.Read read = files.read(path, left);
-			if (!(read instanceof ProjectFiles.Content content)) {
-				throw new Refused(CapturedFiles.problem(path, read));
-			}
-			left -= content.bytes().length;
-			kept.put(path, content.bytes());
-		}
-		return left;
-	}
-
-	/**
-	 * Write the files of folder, as {@link #kept}, where there is no such
-	 * folder now.
-	 */
-	public static ProjectStore.Change putBack(ProjectStore files,
-			ProjectPath folder, Map<ProjectPath, byte[]> kept) {
-		if (files.exists(folder)) {
-			return new ProjectStore.Refused(ProjectStore.Refusal.EXISTS,
-					folder + " is there again");
-		}
-		ProjectStore.Change made = files.createFolder(folder);
-		for (Map.Entry<ProjectPath, byte[]> one : kept.entrySet()) {
-			if (made instanceof ProjectStore.Refused) {
-				break;
-			}
-			made = files.write(one.getKey(), one.getValue(), null);
-		}
-		return made;
+				at != null && files.list(at) instanceof ProjectStore.Entries
+				? at : null);
 	}
 
 	// Where file moves to take library; null where it is in a project, or
@@ -280,7 +230,7 @@ public final class LibraryAdding {
 			String alone = files.noProject();
 			throw new Refused(alone != null &&
 					!alone.equals(ProjectManifest.NONE)
-					? alone : "this folder cannot be changed");
+					? alone : "this storage cannot move files");
 		} else if (!name.endsWith(ShaderLanguage.PASS)) {
 			throw new Refused("add " + library +
 					" to the shader that uses this file");
