@@ -110,6 +110,9 @@
 		<!-- Tunes one number of the code while the picture shows -->
 		<include layout="@layout/tuning_bar" />
 
+		<!-- A shader's own controls -->
+		<include layout="@layout/control_panel" />
+
 		<!-- The strip behind the navigation bar -->
 		<View
 			android:id="@+id/navbar"
