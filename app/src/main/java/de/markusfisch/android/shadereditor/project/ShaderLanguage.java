@@ -63,6 +63,15 @@ public enum ShaderLanguage {
 				: null;
 	}
 
+	/**
+	 * The file that stands for file among the passes: for the vertex
+	 * shader X.vert X.frag, whether it is there or not; else itself.
+	 */
+	public static ProjectPath passFile(ProjectPath file) {
+		String pass = passOf(file.toString());
+		return pass != null ? ProjectPath.parse(pass).value() : file;
+	}
+
 	/** The ending code that is meant to be included is named with. */
 	public static final String INCLUDE = ".glsl";
 

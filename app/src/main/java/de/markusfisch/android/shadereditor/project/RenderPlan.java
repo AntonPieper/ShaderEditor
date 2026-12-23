@@ -94,13 +94,14 @@ public record RenderPlan(
 
 	/**
 	 * The vertex shader of a pass, as a {@link Program}'s fragment shader:
-	 * includes expanded, host directives blanked.
+	 * includes expanded, host directives blanked; lacks as there.
 	 */
 	public record Vertex(
 			ProjectPath file,
 			List<String> lines,
 			SourceMap sourceMap,
-			int head) {
+			int head,
+			ProjectPath lacks) {
 		public Vertex {
 			lines = List.copyOf(lines);
 		}

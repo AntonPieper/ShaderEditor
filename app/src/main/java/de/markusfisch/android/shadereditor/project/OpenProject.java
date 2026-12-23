@@ -21,6 +21,7 @@ import de.markusfisch.android.shadereditor.project.FileTexts.Callback;
 import de.markusfisch.android.shadereditor.project.ProjectFiles.Content;
 import de.markusfisch.android.shadereditor.project.ProjectFiles.Read;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
+import de.markusfisch.android.shadereditor.syntax.ShaderStage;
 import de.markusfisch.android.shadereditor.syntax.Syntax;
 import de.markusfisch.android.shadereditor.tree.OneText;
 
@@ -2215,6 +2216,16 @@ public final class OpenProject {
 			@Override
 			public List<String> names() {
 				return included.names(path());
+			}
+
+			@Override
+			public ShaderStage stage() {
+				ProjectPath file = path();
+				FileRole role = null;
+				for (Used one : used) {
+					role = one.path().equals(file) ? one.role() : role;
+				}
+				return FileRole.stage(role, file);
 			}
 
 			@Override

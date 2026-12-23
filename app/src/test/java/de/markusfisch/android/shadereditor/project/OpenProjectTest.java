@@ -47,6 +47,7 @@ import de.markusfisch.android.shadereditor.syntax.JsonSyntax;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.syntax.LexedLine;
 import de.markusfisch.android.shadereditor.syntax.LineTokens;
+import de.markusfisch.android.shadereditor.syntax.ShaderStage;
 import de.markusfisch.android.shadereditor.syntax.Syntax;
 import de.markusfisch.android.shadereditor.tree.OneText;
 import de.markusfisch.android.shadereditor.widget.GoToSheet;
@@ -766,6 +767,32 @@ public class OpenProjectTest {
 		read(scope);
 		assertEquals(List.of("third"), scope.names());
 		assertEquals(List.of(), project.used());
+	}
+
+	// Completion offers the words of the stage a file is written for, as
+	// its role in the last build says, before one by its name: a .vert an
+	// input reads is a pass, an include may be read by either stage.
+	@Test
+	public void aFileIsWrittenForTheStageItsRoleSays() throws IOException {
+		write("main.frag", "#version 300 es\nprecision highp float;\n" +
+				"#pragma se input \"trail.vert\"\nuniform sampler2D trail;\n" +
+				"in vec3 colour;\nout vec4 color;\n" +
+				"void main() { color = vec4(colour, 1.0); }\n");
+		write("main.vert", "#version 300 es\n" +
+				"#pragma se draw points vertices=3 blend=add\n#include \"lib.glsl\"\n" +
+				"out vec3 colour;\n" +
+				"void main() { gl_Position = vec4(f); colour = vec3(1.0); }\n");
+		write("lib.glsl", "float f = 0.5;\n");
+		write("trail.vert", SHADER);
+		OpenProject project = open();
+		assertEquals(ShaderStage.VERTEX, scope(project, "trail.vert").stage());
+		assertEquals(ShaderStage.BOTH, scope(project, "lib.glsl").stage());
+		assertEquals(List.of(), build(project).preparation().diagnostics());
+		assertEquals(ShaderStage.VERTEX, scope(project, "main.vert").stage());
+		assertEquals(ShaderStage.FRAGMENT, scope(project, "main.frag").stage());
+		assertEquals(ShaderStage.BOTH, scope(project, "lib.glsl").stage());
+		assertEquals(ShaderStage.FRAGMENT,
+				scope(project, "trail.vert").stage());
 	}
 
 	// The macros of the file that includes, as its document has them
