@@ -57,6 +57,10 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 
 		int offset();
 
+		// As GlslSyntax.field says it of word at the offset.
+		@Nullable
+		List<Knowledge.Symbol> field(@NonNull String word);
+
 		// -1 for nowhere known, as for a completion not written yet.
 		int at(@NonNull String word);
 
@@ -223,7 +227,12 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 	private List<Knowledge.Symbol> declared(@NonNull String word) {
 		List<Knowledge.Symbol> found = host.declared().at(host.offset(),
 				word);
-		return found.isEmpty() ? host.scope().find(word) : found;
+		if (!found.isEmpty()) {
+			return found;
+		}
+		// A member is a field or nothing, never a global of its name.
+		List<Knowledge.Symbol> field = host.field(word);
+		return field != null ? field : host.scope().find(word);
 	}
 
 	// Such a word is what its function declares, also when it is named
@@ -238,8 +247,8 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 	public void lookUp(@NonNull String word) {
 		at = host.at(word);
 		UniformDef uniform = UNIFORMS.get(word);
-		if (uniform != null && !isLocal(host.declared(), host.offset(),
-				word)) {
+		if (uniform != null && host.field(word) == null &&
+				!isLocal(host.declared(), host.offset(), word)) {
 			showUniform(uniform, !declared(word).isEmpty());
 		} else if (!declared(word).isEmpty()) {
 			showDeclared(declared(word));

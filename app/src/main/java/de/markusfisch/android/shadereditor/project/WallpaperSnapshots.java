@@ -224,12 +224,15 @@ public final class WallpaperSnapshots {
 		Map<ProjectPath, ProjectFiles.Content> read = preparation.files();
 		for (SourceAssembly.Dependency used : preparation.uses()) {
 			ProjectFiles.Content content = read.get(used.path());
-			if (content != null && files.write(used.path(), content.bytes(),
-					null) instanceof ProjectStore.Refused refused &&
+			ProjectPath path = used.marks()
+					? ProjectManifest.beside(used.path()) : used.path();
+			byte[] bytes = used.marks() ? ProjectManifest.standIn(path, entry)
+					: content != null ? content.bytes() : null;
+			if (bytes != null && files.write(path, bytes, null)
+					instanceof ProjectStore.Refused refused &&
 					refused.refusal() != ProjectStore.Refusal.CONFLICT) {
 				delete(folder);
-				return used.path() + " cannot be copied: " +
-						refused.reason();
+				return path + " cannot be copied: " + refused.reason();
 			}
 		}
 		// Published in one rename; whoever reads sees the old one or the new one

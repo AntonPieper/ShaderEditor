@@ -319,11 +319,11 @@ public class Preferences {
 		preferences.edit().putBoolean(DRAWER_PICTURES, pictures).apply();
 	}
 
-	/** How the shaders of Explore are ordered, also after a start. */
-	@NonNull
+	/** The order chosen in Explore, or null where none was. */
+	@Nullable
 	public Catalog.Order exploreOrder() {
-		return Catalog.Order.valueOf(preferences.getString(EXPLORE_ORDER,
-				Catalog.Order.LIKES.name()));
+		String order = preferences.getString(EXPLORE_ORDER, null);
+		return order != null ? Catalog.Order.valueOf(order) : null;
 	}
 
 	public void setExploreOrder(@NonNull Catalog.Order order) {

@@ -217,7 +217,7 @@ public class SeveralFilesTest {
 	@Test
 	public void renameOneSaveAndReloadTheOtherInConflict()
 			throws IOException {
-		assertEquals(37, dieAfterEveryStep(new Scenario() {
+		assertEquals(40, dieAfterEveryStep(new Scenario() {
 			@Override
 			public void setUp(World world) {
 				world.store.put("c.glsl", "stored c");
@@ -286,7 +286,7 @@ public class SeveralFilesTest {
 	@Test
 	public void reloadOneWhileTheOtherIsTypedInThenRenameIt()
 			throws IOException {
-		assertEquals(35, dieAfterEveryStep(new Scenario() {
+		assertEquals(38, dieAfterEveryStep(new Scenario() {
 			@Override
 			public void setUp(World world) {
 				world.store.put("c.glsl", "stored c");

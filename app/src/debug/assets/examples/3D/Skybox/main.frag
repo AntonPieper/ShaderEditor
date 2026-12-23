@@ -13,7 +13,7 @@ uniform mat3 rotationMatrix; // screen to world (x east, y north, z up); 0 witho
 // what lies that way. tools/examples/sky.py draws it: early morning on a
 // lake, the sun in the east, the moon in the west, a snowy peak in the
 // north.
-#pragma se input "../../textures/sky.png"
+#pragma se input "textures/sky.png"
 uniform samplerCube sky;
 
 // Cosine and sine of that lift.
