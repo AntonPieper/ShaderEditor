@@ -7,6 +7,8 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 import de.markusfisch.android.shadereditor.widget.DocsSheet;
+import de.markusfisch.android.shadereditor.project.IncludedNames;
+import de.markusfisch.android.shadereditor.project.IncludedNamesTest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 
 import java.util.List;
@@ -252,17 +254,17 @@ public class WordDocsTest {
 	public void anIncludeFileShowsEachFunctionWithItsFirstSentence() {
 		DocsSheet.Content content = WordDocs.file(
 				ProjectPath.of("lib/noise/noise.glsl"), "Noise.",
-				List.of(function("float hash(vec2 p)",
+				List.of(function("float top()", "Noise. And more."),
+						function("float hash(vec2 p)",
 								"A number in 0..1, e.g. for p. It repeats."),
 						symbol(Knowledge.Kind.MACRO, "#define N 4", null),
 						function("float bare(float x)", null),
-						function("float bare(float x)", null),
-						function("float top()", "Noise. And more.")));
+						function("float bare(float x)", null)));
 		assertEquals("noise.glsl", content.word());
 		assertEquals("lib/noise/noise.glsl", content.kind());
 		assertEquals("Noise.", content.text());
-		assertEquals("// A number in 0..1, e.g. for p.\n" +
-				"float hash(vec2 p)\n\nfloat bare(float x)\n\nfloat top()",
+		assertEquals("float top()\n\n// A number in 0..1, e.g. for p.\n" +
+				"float hash(vec2 p)\n\nfloat bare(float x)",
 				content.code());
 	}
 
@@ -273,6 +275,29 @@ public class WordDocsTest {
 		assertNull(WordDocs.file(path, null, List.of(
 				symbol(Knowledge.Kind.UNIFORM, "uniform float t", null))));
 		assertNull(WordDocs.file(path, "Only a comment.", List.of()).code());
+	}
+
+	@Test
+	public void aPrototypeDoesNotHideTheComment() {
+		assertEquals("// Doubles x.\nfloat f(float x)", code("float f(float x);" +
+				"\n\n// Doubles x.\nfloat f(float x) { return 2.0 * x; }\n"));
+	}
+
+	@Test
+	public void aCommentThatBeginsAsTheHeaderIsShown() {
+		assertEquals("float a()\n\n// Noise in two dimensions.\n" +
+				"float noise(vec2 p)", code("// Noise\n\n" +
+				"float a() { return 1.0; }\n\n" +
+				"// Noise in two dimensions.\n" +
+				"float noise(vec2 p) { return p.x; }\n"));
+	}
+
+	private static String code(String library) {
+		IncludedNames read = IncludedNamesTest.read("main.frag", "main.frag",
+				"#include \"a.glsl\"\nvoid main() {}\n", "a.glsl", library);
+		ProjectPath path = ProjectPath.of("a.glsl");
+		return WordDocs.file(path, read.header(path), read.declared(path))
+				.code();
 	}
 
 	@Test

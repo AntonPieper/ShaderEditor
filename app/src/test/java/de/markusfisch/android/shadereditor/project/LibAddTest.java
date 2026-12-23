@@ -122,7 +122,7 @@ public class LibAddTest {
 		LibraryAdding.Added added = add("Sunset/main.frag", "noise");
 		assertTrue(added.copied());
 		assertEquals(List.of("noise/noise.glsl"), added.includes());
-		assertNull(added.edit());
+		assertTrue(added.names().isEmpty());
 		assertEquals(List.of("Sunset", "Sunset/lib", "Sunset/lib/noise",
 				"Sunset/lib/noise/LICENSE", "Sunset/lib/noise/demo",
 				"Sunset/lib/noise/demo/try.frag",
@@ -136,32 +136,76 @@ public class LibAddTest {
 				all(project, ""));
 	}
 
-	@Test
-	public void aManifestThatIsThereGetsOneChange() throws Exception {
-		String manifest = "{\n  \"entry\": \"a.frag\",\n  \"libraries\": " +
-				"{\n    \"mine\": \"../mine\"\n  }\n}\n";
-		project("shader-project.json", manifest, "a.frag", "");
+	// What the manifest reads after the adding, checked to be one that is
+	// read and names the library.
+	private String named(String manifest) throws Exception {
+		project("shader-project.json", manifest, "main.frag", "");
 		libraries("noise/noise.glsl", "");
-		LibraryAdding.Added added = add("a.frag", "noise");
-		ProjectManifest.Edit edit = added.edit();
-		String changed = manifest.substring(0, edit.start()) + edit.text() +
-				manifest.substring(edit.end());
-		assertEquals(manifest.replace("\"../mine\"", "\"../mine\",\n    " +
-				"\"noise\": \"shadereditor/noise@1\""), changed);
+		LibraryAdding.Added added = add("main.frag", "noise");
 		// The document writes it, not the adding.
 		assertEquals(manifest, read("shader-project.json"));
+		String text = LibraryAdding.named(manifest, added.manifest(),
+				added.names());
+		ProjectManifest read = ProjectManifest.parse(text).value();
+		assertNull(text, read.problem());
+		assertEquals(text, "shadereditor/noise@1",
+				read.libraries().get("noise"));
+		return text;
 	}
 
 	@Test
-	public void theTextBeingEditedIsTheManifest() throws Exception {
-		project("shader-project.json", "{}", "main.frag", "");
+	public void aManifestThatIsThereGetsOneEntry() throws Exception {
+		String manifest = "{\n  \"entry\": \"a.frag\",\n  \"libraries\": " +
+				"{\n    \"mine\": \"../mine\"\n  }\n}\n";
+		assertEquals(manifest.replace("\"../mine\"", "\"../mine\",\n    " +
+				"\"noise\": \"shadereditor/noise@1\""), named(manifest));
+		for (String odd : new String[]{" { } ", "{\"libraries\" : { } }",
+				"{\r\n\t\"entry\":\"main.frag\"\r\n}\r\n"}) {
+			named(odd);
+		}
+	}
+
+	@Test
+	public void anEntryWhoseFolderIsGoneIsReplaced() throws Exception {
+		for (String there : new String[]{"noise", "Noise"}) {
+			assertEquals("{\"libraries\": {\"noise\": " +
+							"\"shadereditor/noise@1\"}}",
+					named("{\"libraries\": {\"" + there +
+							"\": \"anna/noise@2\"}}"));
+		}
+	}
+
+	@Test
+	public void librariesThatAreNoObjectAreRefusedWithTheirLine()
+			throws Exception {
 		libraries("noise/noise.glsl", "");
-		LibraryAdding.Added added = LibraryAdding.add(files(),
-				ProjectPath.of("main.frag"),
-				path -> "{\"entry\": \"main.frag\"}",
-				source("noise"), store(), List.of());
-		assertNotNull(added.edit());
-		assertTrue(added.edit().text().contains("noise"));
+		project("main.frag", "", "shader-project.json",
+				"{\n\"libraries\": []}");
+		String why = refusal("main.frag", "noise");
+		assertTrue(why, why.startsWith("shader-project.json line 2:"));
+	}
+
+	@Test
+	public void theTopOfTheOwnStorageIsNoProject() throws Exception {
+		project("main.frag", "");
+		libraries("noise/noise.glsl", "");
+		try {
+			LibraryAdding.add(DirectoryProjectFiles.own(project),
+					ProjectPath.of("main.frag"), path -> null,
+					source("noise"), store(), List.of());
+			fail("added");
+		} catch (LibraryAdding.Refused e) {
+			assertEquals(ProjectManifest.NONE, e.getMessage());
+		}
+	}
+
+	@Test
+	public void aLibraryWithAManifestBelowCanBeTakenBack() throws Exception {
+		project("main.frag", "");
+		libraries("noise/noise.glsl", "", "noise/demo/shader-project.json",
+				"{\"libraries\": {\"noise\": \"../noise\"}}\n");
+		assertNull(add("main.frag", "noise").takeBack(files()));
+		assertEquals(List.of("main.frag"), all(project, ""));
 	}
 
 	@Test
@@ -174,7 +218,7 @@ public class LibAddTest {
 		LibraryAdding.Added again = add("main.frag", "noise");
 		assertFalse(again.copied());
 		assertEquals(List.of("noise/noise.glsl"), again.includes());
-		assertNull(again.edit());
+		assertTrue(again.names().isEmpty());
 		assertEquals("edited\n", read("lib/noise/noise.glsl"));
 	}
 

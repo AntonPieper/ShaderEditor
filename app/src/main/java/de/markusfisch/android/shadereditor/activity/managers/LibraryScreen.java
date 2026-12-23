@@ -746,6 +746,9 @@ public final class LibraryScreen implements ShaderScreen {
 	public void onDestroy() {
 		holds.end();
 		destroyed = true;
+		if (libraryPicking != null) {
+			libraryPicking.close();
+		}
 		if (importQuestion != null) {
 			// The screen made again asks; no window is left behind.
 			importQuestion.setOnDismissListener(null);

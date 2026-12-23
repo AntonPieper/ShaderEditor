@@ -2,17 +2,17 @@ package de.markusfisch.android.shadereditor.project;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.regex.Pattern;
-import java.util.Set;
-import java.util.Locale;
-import java.util.LinkedHashSet;
-import java.util.HashMap;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.syntax.GlslKnowledge;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
@@ -67,12 +67,12 @@ public final class LibraryAdding {
 	}
 
 	/**
-	 * What was done: whether files were copied, the paths to include, and,
-	 * where the manifest was there before and has to name the library, the
-	 * change that does, else null.
+	 * What was done: whether files were copied, the paths to include, and
+	 * the entries that a manifest that was there before still has to get,
+	 * see {@link #named}.
 	 */
 	public record Added(boolean copied, List<String> includes,
-			ProjectPath manifest, ProjectManifest.Edit edit,
+			ProjectPath manifest, Map<String, String> names,
 			Library.Copy copy, Map<ProjectPath, byte[]> written) {
 		public boolean wrote(ProjectPath path) {
 			return written.containsKey(path);
@@ -182,7 +182,7 @@ public final class LibraryAdding {
 
 		Map<ProjectPath, ProjectPath> places = new LinkedHashMap<>();
 		Map<ProjectPath, byte[]> written = new LinkedHashMap<>();
-		String text = manifest != null ? manifest : "{}\n";
+		Map<String, String> entries = new LinkedHashMap<>();
 		List<String> includes = new ArrayList<>();
 		for (Found one : found(library, bundled, there)) {
 			Source source = one.source();
@@ -202,7 +202,7 @@ public final class LibraryAdding {
 					written.put(path, copy.getValue());
 				}
 				if (value != null) {
-					text = ProjectManifest.add(text, source.name(), value);
+					entries.put(source.name(), value);
 				}
 			}
 			// The added library is the first.
@@ -210,12 +210,17 @@ public final class LibraryAdding {
 				String folder = taken != null ? taken : source.name();
 				for (String include : chosen.isEmpty()
 						? List.of(entry(source.name(), own)) : chosen) {
+					if (file.toString().equals(
+							lib + "/" + folder + "/" + include)) {
+						throw new Refused(file.getFileName() +
+								" is that library's own file");
+					}
 					includes.add(folder + "/" + include);
 				}
 			}
 		}
 		if (written.isEmpty()) {
-			return new Added(false, includes, at, null,
+			return new Added(false, includes, at, Map.of(),
 					new Library.Copy(files, Map.of()), Map.of());
 		}
 		if (!files.offers(at.getFolder().isEmpty() ? null
@@ -225,21 +230,40 @@ public final class LibraryAdding {
 		Library.Copy made = new Library.Copy(files, places);
 		for (Map.Entry<ProjectPath, byte[]> one : written.entrySet()) {
 			write(made, made, one.getKey(), one.getValue());
+			// A manifest below is changed by the copy.
+			if (one.getKey().getFileName().equals(
+					ProjectManifest.FILE.toString()) &&
+					files.read(one.getKey())
+							instanceof ProjectFiles.Content content) {
+				one.setValue(content.bytes());
+			}
 		}
 		if (manifest != null) {
-			return new Added(true, includes, at, text.equals(manifest) ? null
-					: new ProjectManifest.Edit(0, manifest.length(), text),
-					made, written);
+			return new Added(true, includes, at, entries, made, written);
 		}
-		if (!text.equals("{}\n")) {
-			byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+		if (!entries.isEmpty()) {
+			byte[] bytes = named("{}\n", at, entries)
+					.getBytes(StandardCharsets.UTF_8);
 			// Not through the copy, which takes own paths out.
 			write(files, made, at, bytes);
 			places.put(at, at);
 			made.wrote(at);
 			written.put(at, bytes);
 		}
-		return new Added(true, includes, at, null, made, written);
+		return new Added(true, includes, at, Map.of(), made, written);
+	}
+
+	/**
+	 * The text of the manifest at, which is manifest now, with entries.
+	 */
+	public static String named(String manifest, ProjectPath at,
+			Map<String, String> entries) throws Refused {
+		parse(manifest, at);
+		for (Map.Entry<String, String> entry : entries.entrySet()) {
+			manifest = ProjectManifest.add(manifest, entry.getKey(),
+					entry.getValue());
+		}
+		return manifest;
 	}
 
 	// The library and those it names, itself first, each with what is

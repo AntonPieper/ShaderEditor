@@ -132,6 +132,9 @@ final class LibraryPicking {
 								now.getPath().equals(file.getPath())) {
 							adding.add(key, now.getProject(), now.getPath(),
 									source, bundled, chosen);
+						} else {
+							fail(source.name(),
+									file.getPath() + " was closed");
 						}
 					});
 		});
