@@ -8,7 +8,9 @@ import org.junit.Test;
 import java.util.ArrayList;
 import java.util.List;
 
+import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
 import de.markusfisch.android.shadereditor.syntax.Knowledge.Symbol;
+import de.markusfisch.android.shadereditor.syntax.Syntax.Names;
 
 public class IncludedNamesTest {
 	private static final String NOISE =
@@ -103,6 +105,34 @@ public class IncludedNamesTest {
 		// Written as it is, though the compiler gets spaces.
 		assertEquals("Größe in °.", main.find(path("main.frag"),
 				"size").get(0).documentation());
+	}
+
+	// Without a #version of its own, what only GLSL ES 3.00 has is no
+	// error in a file a 3.00 shader includes.
+	@Test
+	public void anIncludedFileIsReadInTheVersionOfItsShader() {
+		String pick = "float pick(int i) {\n\tswitch (i) {\n\tcase 0:\n" +
+				"\t\treturn 1.0;\n\t}\n\treturn 0.0;\n}\n";
+		MemoryProjectFiles files = new MemoryProjectFiles()
+				.put("new.frag", "#version 300 es\n#include \"lib.glsl\"\n" +
+						"void main() {}\n")
+				.put("old.frag", "#include \"lib.glsl\"\nvoid main() {}\n")
+				.put("lib.glsl", "#include \"pick.glsl\"\n")
+				.put("pick.glsl", pick);
+		IncludedNames names = read(files, "new.frag", "pick.glsl");
+		int version = names.version(path("pick.glsl"));
+		assertEquals(300, version);
+		assertEquals(null, GlslSyntax.tree(GlslSyntax.INSTANCE.names(pick,
+				Names.NONE, version)).firstError());
+		assertEquals(100, read(files, "old.frag", "pick.glsl")
+				.version(path("pick.glsl")));
+		// Nothing includes what runs, and only the file read is told of.
+		assertEquals(100, read(files, "new.frag", "new.frag")
+				.version(path("new.frag")));
+		// Known of the other files read before one of them is opened, so
+		// that it is not read as GLSL ES 1.00 first.
+		assertEquals(300, read(files, "new.frag", "new.frag")
+				.version(path("pick.glsl")));
 	}
 
 	// A library that uses what its includer declares.

@@ -423,6 +423,7 @@ final class CodeViewSourceEditor {
 	/** Show text in place of the old one, without history and errors. */
 	public void setText(@NonNull String text) {
 		show(new Document(Text.of(text)), GLSL);
+		view.setVersion(scope.version());
 		convert = true;
 		inserted.add(document.text());
 		if (listener != null) {
@@ -451,6 +452,7 @@ final class CodeViewSourceEditor {
 			@Nullable int[] scroll, boolean shaderToy) {
 		show(document, syntax);
 		this.scope = scope;
+		view.setVersion(scope.version());
 		if (uses != null) {
 			uses.shown(document);
 		}
@@ -1065,7 +1067,10 @@ final class CodeViewSourceEditor {
 		}
 		complete();
 		// What other files declare follows the text as the analysis does.
-		scope.read(this::complete);
+		scope.read(() -> {
+			view.setVersion(scope.version());
+			complete();
+		});
 		if (convert && isShaderToySource(analysis.knowledge())) {
 			String source = getText();
 			// Only if an edit put its mainImage() in (#122), and not
