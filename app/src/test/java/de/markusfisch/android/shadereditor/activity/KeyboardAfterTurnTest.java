@@ -26,8 +26,7 @@ import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 
 // Whether the screen a turn makes again has the keyboard.
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = {23, 35}, shadows = KeyboardAfterTurnTest.Keyboard.class,
-		instrumentedPackages = "de.markusfisch.android.shadereditor.view")
+@Config(sdk = {23, 35}, shadows = KeyboardAfterTurnTest.Keyboard.class)
 public class KeyboardAfterTurnTest {
 	@Rule
 	public final Screens screens = new Screens();
