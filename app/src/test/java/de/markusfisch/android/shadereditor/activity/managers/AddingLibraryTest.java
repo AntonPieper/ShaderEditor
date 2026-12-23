@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Before;
@@ -48,20 +49,29 @@ public class AddingLibraryTest {
 	private boolean shown = true;
 	// The manifest goes once the copy is made.
 	private boolean deletes;
+	// What happens while the files are copied.
+	private Runnable meanwhile = () -> {
+	};
 	private AddingLibrary adding;
 
 	@Before
 	public void open() throws IOException {
+		open(Long.MAX_VALUE);
+	}
+
+	// The documents besides the shown one may take budget bytes.
+	private void open(long budget) throws IOException {
 		File at = folder.newFolder();
-		disk = new ProjectOnDisk(at, "main.frag", SHADER,
-				"shader-project.json", "{}");
+		disk = new ProjectOnDisk(at, budget, "main.frag", SHADER,
+				"shader-project.json", "{}", "other.glsl", "float o;\n");
 		root = new File(at, "project");
 		libraries = folder.newFolder();
 		new File(libraries, "noise").mkdir();
 		Files.write(new File(libraries, "noise/noise.glsl").toPath(),
 				"float n;\n".getBytes(StandardCharsets.UTF_8));
-		disk.project.load(main, ProjectStore.UNKNOWN, problem -> {
-		});
+		// Shown at once, or the budget would drop it.
+		disk.project.load(main, ProjectStore.UNKNOWN,
+				problem -> disk.project.show(main));
 		disk.settle();
 		adding = new AddingLibrary(new AddingLibrary.Host() {
 			@Override
@@ -75,6 +85,7 @@ public class AddingLibraryTest {
 								.delete());
 						deletes = false;
 					}
+					meanwhile.run();
 					done.done(made);
 				});
 			}
@@ -178,7 +189,7 @@ public class AddingLibraryTest {
 		add();
 		shown = false;
 		run();
-		assertEquals(List.of(), told);
+		assertEquals(List.of("cannot add noise"), told);
 		assertEquals(SHADER, document(main).text().toString());
 		assertEquals("{}", document(manifest).text().toString());
 		assertFalse(copied());
@@ -193,6 +204,92 @@ public class AddingLibraryTest {
 		assertTrue(told.get(0), told.get(0).startsWith("cannot add noise"));
 		assertEquals(SHADER, document(main).text().toString());
 		assertFalse(copied());
+	}
+
+	private Document loaded(ProjectPath path) {
+		disk.project.load(path, ProjectStore.UNKNOWN, problem -> {
+		});
+		disk.settle();
+		return document(path);
+	}
+
+	@Test
+	public void textTypedInTheManifestDuringTheCopyStays() {
+		Document document = loaded(manifest);
+		meanwhile = () -> document.replace(1, 1,
+				Text.of("\"entry\": \"main.frag\""));
+		add();
+		run();
+		String text = document.text().toString();
+		assertTrue(text, text.contains("\"entry\": \"main.frag\"") &&
+				text.contains("\"noise\""));
+	}
+
+	@Test
+	public void aManifestBrokenDuringTheCopyStaysAndNothingIsAdded() {
+		Document document = loaded(manifest);
+		meanwhile = () -> {
+			document.replace(0, 2, Text.of("{\"libraries\": []}"));
+			meanwhile = () -> {
+			};
+		};
+		add();
+		run();
+		assertEquals(List.of("cannot add noise"), told);
+		assertEquals("{\"libraries\": []}", document.text().toString());
+		assertFalse(copied());
+	}
+
+	@Test
+	public void undoAfterTheProjectClosedKeepsAll() {
+		add();
+		run();
+		disk.project.close();
+		disk.settle();
+		undo.run();
+		run();
+		assertTrue(told.toString(),
+				told.get(told.size() - 1).startsWith("not undone "));
+		assertTrue(copied());
+	}
+
+	@Test
+	public void undoAfterTheManifestLeftMemoryKeepsAll() throws IOException {
+		open(1);
+		add();
+		run();
+		assertEquals(List.of("caret 1:26", "added"), told);
+		disk.project.save(true, outcomes -> {
+		});
+		disk.settle();
+		loaded(ProjectPath.of("other.glsl"));
+		assertNull("left memory", document(manifest));
+		undo.run();
+		run();
+		assertEquals("not undone shader-project.json",
+				told.get(told.size() - 1));
+		assertTrue(copied());
+		assertTrue(document(main).text().toString().contains("noise"));
+	}
+
+	@Test
+	public void aSecondUndoSaysNothing() {
+		add();
+		run();
+		undo.run();
+		undo.run();
+		run();
+		undo.run();
+		run();
+		assertEquals(List.of("caret 1:26", "added"), told);
+		assertFalse(copied());
+	}
+
+	@Test
+	public void aCommentedIncludeIsNoInclude() {
+		String line = "#include <a/a.glsl>";
+		assertEquals(-1, AddingLibrary.find(Text.of("/*\n" + line + "\n*/"),
+				line));
 	}
 
 	@Test

@@ -3,7 +3,9 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.util.AbstractList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import de.markusfisch.android.shadereditor.R;
@@ -13,6 +15,7 @@ import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.PreprocessorScan;
 import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
@@ -51,7 +54,8 @@ final class AddingLibrary {
 	/** What was added, held by the documents that Undo may be asked in. */
 	record Link(@NonNull String key, @NonNull OpenProject project,
 			@NonNull LibraryAdding.Added added, @NonNull ProjectPath file,
-			@NonNull Map<ProjectPath, Document> changed)
+			@NonNull Map<ProjectPath, Document> changed,
+			@NonNull boolean[] taking)
 			implements Document.Link {
 	}
 
@@ -94,8 +98,8 @@ final class AddingLibrary {
 				return;
 			}
 			Link link = new Link(key, project, added[0], path,
-					new HashMap<>());
-			if (added[0].edit() == null) {
+					new HashMap<>(), new boolean[1]);
+			if (added[0].names().isEmpty()) {
 				include(link, name);
 			} else {
 				name(link, name);
@@ -103,27 +107,33 @@ final class AddingLibrary {
 		});
 	}
 
-	// The manifest that was there names the library in its document.
+	// The manifest that was there names the library in its document, as
+	// that reads now.
 	private void name(@NonNull Link link, @NonNull String name) {
-		ProjectManifest.Edit edit = link.added().edit();
 		ProjectPath manifest = link.added().manifest();
 		link.project().load(manifest, ProjectStore.UNKNOWN, problem -> {
 			Document document = link.project().document(manifest);
-			// Without its line the library would stay half added.
-			if (document == null) {
-				host.tell(R.string.library_cannot_add, null, name,
-						String.valueOf(problem));
-				takeBack(link);
-				host.release(link.project());
-				return;
+			String why = String.valueOf(problem);
+			if (document != null) {
+				String there = document.text().toString();
+				try {
+					String text = LibraryAdding.named(there, manifest,
+							link.added().names());
+					document.beginBatch();
+					document.replace(0, there.length(), Text.of(text));
+					document.link(link);
+					document.endBatch();
+					link.changed().put(manifest, document);
+					include(link, name);
+					return;
+				} catch (LibraryAdding.Refused e) {
+					why = e.getMessage();
+				}
 			}
-			document.beginBatch();
-			document.replace(edit.start(), Math.min(edit.end(),
-					document.text().length()), Text.of(edit.text()));
-			document.link(link);
-			document.endBatch();
-			link.changed().put(manifest, document);
-			include(link, name);
+			// Without its line the library would stay half added.
+			host.tell(R.string.library_cannot_add, null, name, why);
+			takeBack(link);
+			host.release(link.project());
 		});
 	}
 
@@ -134,6 +144,8 @@ final class AddingLibrary {
 		project.refresh(reread -> {
 			Document document = project.document(link.file());
 			if (document == null || !host.shows(project, link.file())) {
+				host.tell(R.string.library_cannot_add, null, name,
+						link.file() + " was closed");
 				takeBack(link);
 				host.release(project);
 				return;
@@ -164,8 +176,27 @@ final class AddingLibrary {
 	// Where a line of text starts with include, or -1. Line by line: a
 	// file may be too large for one string more.
 	static int find(@NonNull Text text, @NonNull String include) {
+		List<String> lines = new AbstractList<>() {
+			@Override
+			public String get(int i) {
+				return text.line(i);
+			}
+
+			@Override
+			public int size() {
+				return text.lineCount();
+			}
+		};
+		// The lines without comments, read once one holds include.
+		List<String> code = null;
 		for (int i = 0, n = text.lineCount(); i < n; ++i) {
-			String line = text.line(i);
+			if (!text.line(i).contains(include)) {
+				continue;
+			}
+			if (code == null) {
+				code = PreprocessorScan.scan(lines, null).code();
+			}
+			String line = code.get(i);
 			int at = line.indexOf(include);
 			if (at > -1 && line.substring(0, at).trim().isEmpty()) {
 				return text.lineStart(i) + at;
@@ -176,9 +207,15 @@ final class AddingLibrary {
 
 	// All of it, or nothing and why.
 	void undo(@NonNull Link link) {
+		// Asked again while, or after, it is done.
+		if (link.taking()[0]) {
+			return;
+		}
 		for (Map.Entry<ProjectPath, Document> changed :
 				link.changed().entrySet()) {
-			if (!changed.getValue().endsWith(link)) {
+			// Also not when it left memory, as with its project.
+			if (link.project().document(changed.getKey()) !=
+					changed.getValue() || !changed.getValue().endsWith(link)) {
 				host.tell(R.string.library_not_undone, null,
 						changed.getKey().toString());
 				return;
@@ -195,6 +232,7 @@ final class AddingLibrary {
 	}
 
 	private void takeBack(@NonNull Link link) {
+		link.taking()[0] = true;
 		host.hold(link.project());
 		host.change(link.key(), store -> {
 			String changed = link.added().takeBack(store);
@@ -203,13 +241,20 @@ final class AddingLibrary {
 							changed);
 		}, change -> {
 			if (change instanceof ProjectStore.Refused refused) {
+				link.taking()[0] = false;
 				host.tell(R.string.library_not_undone, null,
 						refused.reason());
 				host.release(link.project());
 				return;
 			}
-			for (Document document : link.changed().values()) {
-				document.undoLinked(link);
+			for (Map.Entry<ProjectPath, Document> changed :
+					link.changed().entrySet()) {
+				// Typed in while the files were removed: its line stays.
+				if (!changed.getValue().endsWith(link)) {
+					host.tell(R.string.library_not_undone, null,
+							changed.getKey().toString());
+				}
+				changed.getValue().undoLinked(link);
 			}
 			link.project().refresh(reread -> {
 				host.changed(link.key());

@@ -27,12 +27,12 @@ public final class LibraryAdding {
 	}
 
 	/**
-	 * What was done: whether files were copied, the path to include, and,
-	 * where the manifest was there before and has to name the library, the
-	 * change that does, else null.
+	 * What was done: whether files were copied, the path to include, and
+	 * the entries that a manifest that was there before still has to get,
+	 * see {@link #named}.
 	 */
 	public record Added(boolean copied, String include,
-			ProjectPath manifest, ProjectManifest.Edit edit,
+			ProjectPath manifest, Map<String, String> names,
 			Library.Copy copy, Map<ProjectPath, byte[]> written) {
 		public boolean wrote(ProjectPath path) {
 			return written.containsKey(path);
@@ -97,22 +97,19 @@ public final class LibraryAdding {
 				throw new Refused(at + " cannot be read");
 			}
 		}
-		Map<String, String> named = Map.of();
-		if (manifest != null) {
-			ProjectParseResult<ProjectManifest> read =
-					ProjectManifest.parse(manifest);
-			if (!read.isSuccess()) {
-				throw new Refused(at + " line " + read.diagnostic().line() +
-						": " + read.diagnostic().message());
-			}
-			named = read.value().libraries();
-		}
+		Map<String, String> named = manifest != null
+				? libraries(manifest, at) : Map.of();
 		for (String there : names(files, lib)) {
 			if (there.equalsIgnoreCase(library.name())) {
 				// The one that is there stays as it is.
 				requireSame(library, there, named, at);
-				return new Added(false, there + "/" + entry(library.name(),
-						names(files, lib + "/" + there)), at, null,
+				String include = there + "/" + entry(library.name(),
+						names(files, lib + "/" + there));
+				if (file.toString().equals(lib + "/" + include)) {
+					throw new Refused(file.getFileName() +
+							" is that library's own file");
+				}
+				return new Added(false, include, at, Map.of(),
 						new Library.Copy(files, Map.of()), Map.of());
 			}
 		}
@@ -128,8 +125,6 @@ public final class LibraryAdding {
 			places.put(path, path);
 			written.put(path, one.getValue());
 		}
-		String text = ProjectManifest.add(manifest != null ? manifest
-				: "{}\n", library.name(), library.value());
 		if (!files.offers(at.getFolder().isEmpty() ? null
 				: ProjectPath.of(at.getFolder())).create()) {
 			throw new Refused("this folder cannot be changed");
@@ -137,18 +132,50 @@ public final class LibraryAdding {
 		Library.Copy made = new Library.Copy(files, places);
 		for (Map.Entry<ProjectPath, byte[]> one : written.entrySet()) {
 			write(made, made, one.getKey(), one.getValue());
+			// A manifest below is changed by the copy.
+			if (one.getKey().getFileName().equals(
+					ProjectManifest.FILE.toString()) &&
+					files.read(one.getKey())
+							instanceof ProjectFiles.Content content) {
+				one.setValue(content.bytes());
+			}
 		}
 		if (manifest != null) {
-			return new Added(true, include, at, new ProjectManifest.Edit(0,
-					manifest.length(), text), made, written);
+			return new Added(true, include, at,
+					Map.of(library.name(), library.value()), made, written);
 		}
-		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+		byte[] bytes = ProjectManifest.add("{}\n", library.name(),
+				library.value()).getBytes(StandardCharsets.UTF_8);
 		// Not through the copy, which takes own paths out.
 		write(files, made, at, bytes);
 		places.put(at, at);
 		made.wrote(at);
 		written.put(at, bytes);
-		return new Added(true, include, at, null, made, written);
+		return new Added(true, include, at, Map.of(), made, written);
+	}
+
+	/**
+	 * The text of the manifest at, which is manifest now, with entries.
+	 */
+	public static String named(String manifest, ProjectPath at,
+			Map<String, String> entries) throws Refused {
+		libraries(manifest, at);
+		for (Map.Entry<String, String> entry : entries.entrySet()) {
+			manifest = ProjectManifest.add(manifest, entry.getKey(),
+					entry.getValue());
+		}
+		return manifest;
+	}
+
+	private static Map<String, String> libraries(String manifest,
+			ProjectPath at) throws Refused {
+		ProjectParseResult<ProjectManifest> read =
+				ProjectManifest.parse(manifest);
+		if (!read.isSuccess()) {
+			throw new Refused(at + " line " + read.diagnostic().line() +
+					": " + read.diagnostic().message());
+		}
+		return read.value().libraries();
 	}
 
 	// A write that fails takes back what copy wrote before it.
