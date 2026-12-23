@@ -159,6 +159,34 @@ public class PassPointsTest {
 				messages(engine.diagnostics));
 	}
 
+	// The driver refuses what a stage cannot read; its words go to the
+	// declarations of what they name, else to the stage they name.
+	@Test
+	public void theDriversRefusalGoesWhereItsWordsPoint() {
+		var device = new FakeGlDevice();
+		device.maxVertexTextureUnits = 0;
+		var engine = new FakeEngine(device, prepare(
+				"main.frag", SPARKS_FRAG,
+				"main.vert", SPARKS_VERT.replace("uniform float time;",
+						"uniform float vertex;\n" +
+								"#pragma se input \"places.frag\"\n" +
+								"uniform sampler2D places;\n" +
+								"uniform float time;"),
+				"places.frag", "void main() { gl_FragColor = vec4(0.0); }"),
+				TargetFormats.of(3, ""));
+		assertNull(engine.runtime);
+		// vertex is a uniform here, and not what the words name.
+		assertEquals(List.of("ERROR main.vert:5 L0010 too many samplers in " +
+				"the vertex shader: places"), messages(engine.diagnostics));
+		device = new FakeGlDevice();
+		device.fail("link", 1);
+		device.linkLog = "Vertex shader writes too many varyings";
+		engine = new FakeEngine(device, prepare("main.frag", SPARKS_FRAG,
+				"main.vert", SPARKS_VERT), TargetFormats.of(3, ""));
+		assertEquals(List.of("ERROR main.vert:0 Vertex shader writes too " +
+				"many varyings"), messages(engine.diagnostics));
+	}
+
 	// Both stages together may use more units than a fragment shader
 	// alone.
 	@Test
