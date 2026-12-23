@@ -188,8 +188,11 @@ public final class OldLines {
 		// From the last on, as two may share a line.
 		for (int i = outputs.size() - 1; i >= 0; --i) {
 			PassOutputs.Output output = outputs.get(i);
+			// Once it is written there, the file has nothing left to say.
+			HostDirective.Output said = pass.said().get(output.location());
 			boolean starts = !initial.isEmpty() &&
-					(one || output.location() == started);
+					(one || output.location() == started) &&
+					(said == null || said.initial() == null);
 			String says = (output.format() == null ? format : "") +
 					(starts ? initial : "");
 			String problem = starts ? otherStart(output.name(), initial)

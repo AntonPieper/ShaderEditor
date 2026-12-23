@@ -105,6 +105,13 @@ public class OldLinesTest {
 						"#pragma se output format=rgba16f right above it there",
 				"main.frag", HEAD + OLD + A + "#include \"o.glsl\"\n" + END,
 				"o.glsl", B);
+		// Once it is written there, the rest is.
+		String started = "#pragma se target format=rgba16f " +
+				"initial=\"s.png\"\n";
+		assertUpdated(HEAD + NEW + B + "#include \"o.glsl\"\n" + END,
+				HEAD + started + B + "#include \"o.glsl\"\n" + END,
+				"o.glsl", "#pragma se output format=rgba16f " +
+						"initial=\"s.png\"\n" + A);
 		// The only one is the file's own wherever it is declared.
 		assertUpdated(HEAD + NEW + "#include \"o.glsl\"\n" + END,
 				HEAD + OLD + "#include \"o.glsl\"\n" + END, "o.glsl", A);
