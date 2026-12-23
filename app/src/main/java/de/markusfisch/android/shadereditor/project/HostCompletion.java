@@ -190,7 +190,9 @@ public final class HostCompletion {
 				: null;
 	}
 
-	public record Named(ProjectPath path, Kind kind) {
+	// closed: whether the path has its closing quote or angle; else it is
+	// still being typed.
+	public record Named(ProjectPath path, Kind kind, boolean closed) {
 	}
 
 	// The lib/ a <...> of file looks in, by the build's own search of the
@@ -256,7 +258,7 @@ public final class HostCompletion {
 				? target(line, path, file, listing) : null;
 		return named != null && lists(listing.list(folderOf(named)),
 				named.getFileName())
-				? new Named(named, path.kind())
+				? new Named(named, path.kind(), path.closed())
 				: null;
 	}
 

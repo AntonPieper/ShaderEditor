@@ -432,9 +432,10 @@ final class ProjectLinks implements FileLinks {
 		ProjectPath path = named.path();
 		PassShow show = passShow;
 		boolean code = !named.kind().isPicture();
-		// From what the last build read; no file is opened for it.
+		// From what the last build read; no file is opened for it. An
+		// include still being typed has none: there Add library is offered.
 		DocsSheet.Content holds = named.kind() == HostCompletion.Kind.INCLUDE
-				&& project != null
+				&& named.closed() && project != null
 				? WordDocs.file(path, project.header(path),
 				project.declared(path))
 				: null;
