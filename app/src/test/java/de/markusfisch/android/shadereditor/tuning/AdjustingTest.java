@@ -68,7 +68,8 @@ public class AdjustingTest {
 		@Override
 		public void keep(@NonNull Adjusting.Shader shader,
 				@NonNull List<Control> controls,
-				@NonNull Map<Control.Key, double[]> values) {
+				@NonNull Map<Control.Key, double[]> values,
+				@NonNull Runnable refused) {
 			keptFor.add(shader);
 			kept.add(values);
 		}
@@ -276,12 +277,20 @@ public class AdjustingTest {
 		assertEquals("DROPS=0.8 LIGHTS=2.0 time=2.0", text(kept.get(0)));
 		assertEquals("uniforms DROPS=0.8 LIGHTS=2.0 time=2.0", asked.get(1));
 		assertEquals(List.of(2f, 2f), speeds);
-		next.reset(DROPS);
-		next = next.runs(RAIN, ALL, Map.of(DROPS.key(), new double[]{0.8}));
-		assertFalse(next.isChanged(DROPS));
-		// Kept once each, by the finger and the reset, not by a build.
+		// Kept by the build, and again as the store lacks it.
 		assertEquals(2, kept.size());
-		assertEquals("LIGHTS=2.0 time=2.0", text(kept.get(1)));
+		next.reset(DROPS);
+		var read = Map.of(DROPS.key(), new double[]{0.8}, LIGHTS.key(),
+				new double[]{2}, SPEED.key(), new double[]{2});
+		next = next.runs(RAIN, ALL, read);
+		assertFalse(next.isChanged(DROPS));
+		// The reset, and again as the store was read before it.
+		assertEquals(4, kept.size());
+		assertEquals("LIGHTS=2.0 time=2.0", text(kept.get(3)));
+		// What the store has is not written again.
+		next.runs(RAIN, ALL, Map.of(LIGHTS.key(), new double[]{2},
+				SPEED.key(), new double[]{2}));
+		assertEquals(4, kept.size());
 	}
 
 	// Typed after it was chosen: the author's new number, as the store has

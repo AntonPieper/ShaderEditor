@@ -126,11 +126,14 @@ public final class ChosenValues implements PictureStore.Follower {
 
 	/**
 	 * The constant from of files is called to now: every shader that has a
-	 * value of it keeps it. Return why not, or null.
+	 * value of it keeps it, and what was left under to goes. Return why not,
+	 * or null.
 	 */
 	static String renamed(PictureStore store, Collection<ProjectPath> files,
 			String from, String to) {
 		return change(store, state -> {
+			remove(state, place -> place.constant().equals(to) &&
+					files.contains(place.file()));
 			for (Place place : new ArrayList<>(state.keySet())) {
 				if (place.constant().equals(from) &&
 						files.contains(place.file())) {

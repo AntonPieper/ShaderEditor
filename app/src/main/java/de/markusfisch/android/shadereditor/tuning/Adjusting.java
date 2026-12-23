@@ -39,9 +39,13 @@ public final class Adjusting {
 
 		void setSpeed(float speed);
 
-		/** Keep beside shader what values has for controls, the changed. */
+		/**
+		 * Keep beside shader what values has for controls, the changed;
+		 * run refused where it is not kept.
+		 */
 		void keep(@NonNull Shader shader, @NonNull List<Control> controls,
-				@NonNull Map<Control.Key, double[]> values);
+				@NonNull Map<Control.Key, double[]> values,
+				@NonNull Runnable refused);
 	}
 
 	@NonNull
@@ -55,7 +59,7 @@ public final class Adjusting {
 	// What was changed here: a build of the text may have been made before
 	// it was kept.
 	private final Set<Control.Key> changed = new HashSet<>();
-	// What moved and is not yet kept; something moved needs a build.
+	// What moved and is not yet kept, or was refused; something moved needs a build.
 	private final Set<Control> moved = new LinkedHashSet<>();
 	private boolean unbuilt;
 	// What Reset all took away, until another change.
@@ -88,8 +92,8 @@ public final class Adjusting {
 	 * A build of the text of shader runs now, with controls and with
 	 * values as the store handed them: return the panel of it, open where
 	 * this is open for the same shader. The store may have been read before
-	 * what was changed here was kept, so that is taken over, but where the
-	 * text says otherwise since. Unless it is this one, this one is over,
+	 * what was changed here was kept, so that is taken over and kept again,
+	 * but where the text says otherwise since. Unless it is this one, this one is over,
 	 * and builds and keeps nothing.
 	 */
 	@NonNull
@@ -108,7 +112,7 @@ public final class Adjusting {
 		// Of the text it was moved in, which is all that is known of a
 		// control whose line is half typed now.
 		keepMoved();
-		boolean early = false;
+		Set<Control> early = new LinkedHashSet<>();
 		for (Control now : next.controls) {
 			for (Control was : this.controls) {
 				double[] value = was.key().equals(now.key()) &&
@@ -118,14 +122,17 @@ public final class Adjusting {
 				if (value != null && !Arrays.equals(now.safe(value),
 						now.safe(values.get(now.key())))) {
 					next.show(now, now.safe(value));
-					early = true;
+					early.add(now);
 				}
 			}
 		}
+		// The store lacks these, and may have dropped them.
+		next.moved.addAll(early);
+		next.keepMoved();
 		if (goesOn) {
 			next.changedWhileOpen = changedWhileOpen;
 			next.open();
-		} else if (early) {
+		} else if (!early.isEmpty()) {
 			host.build(Map.copyOf(next.values), false);
 		}
 		return next;
@@ -142,7 +149,7 @@ public final class Adjusting {
 
 	/** One build with every control a uniform. */
 	public void open() {
-		if (open) {
+		if (open || controls.isEmpty()) {
 			return;
 		}
 		open = true;
@@ -285,8 +292,11 @@ public final class Adjusting {
 
 	private void keepMoved() {
 		if (!moved.isEmpty()) {
-			host.keep(shader, List.copyOf(moved), Map.copyOf(values));
+			List<Control> sent = List.copyOf(moved);
 			moved.clear();
+			// Refused goes along with what is kept next.
+			host.keep(shader, sent, Map.copyOf(values),
+					() -> moved.addAll(sent));
 		}
 	}
 }

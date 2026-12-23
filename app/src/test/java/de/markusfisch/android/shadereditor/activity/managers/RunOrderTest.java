@@ -58,7 +58,8 @@ public class RunOrderTest {
 		@Override
 		public void keep(@NonNull Adjusting.Shader shader,
 				@NonNull List<Control> controls,
-				@NonNull Map<Control.Key, double[]> values) {
+				@NonNull Map<Control.Key, double[]> values,
+				@NonNull Runnable refused) {
 		}
 	});
 
