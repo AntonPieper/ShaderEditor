@@ -15,7 +15,6 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 import org.junit.runner.RunWith;
-import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
@@ -23,6 +22,7 @@ import java.io.IOException;
 import java.lang.reflect.Proxy;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.preference.Preferences;
 import de.markusfisch.android.shadereditor.project.ProjectOnDisk;
@@ -33,6 +33,9 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 @Config(application = Application.class)
 public class FileKeyTest {
 	@Rule
+	public final Screens screens = new Screens();
+
+	@Rule
 	public final TemporaryFolder temp = new TemporaryFolder();
 
 	private Activity activity;
@@ -40,7 +43,7 @@ public class FileKeyTest {
 	// The key of the strip once the files of a project were opened in turn,
 	// with the keys always shown.
 	private TextView key(String... files) throws IOException {
-		var controller = Robolectric.buildActivity(AppCompatActivity.class);
+		var controller = screens.build(AppCompatActivity.class);
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
 		activity = controller.create().get();
 		PreferenceManager.getDefaultSharedPreferences(activity).edit()

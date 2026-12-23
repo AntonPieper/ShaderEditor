@@ -18,9 +18,9 @@ import androidx.fragment.app.DialogFragment;
 
 import com.google.android.material.textfield.TextInputLayout;
 
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
@@ -30,12 +30,16 @@ import java.util.ArrayList;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.opengl.Tuning;
 
 // The one field a number of one's own is typed in.
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class, qualifiers = "w360dp-h640dp")
 public class NumberDialogTest {
+	@Rule
+	public final Screens screens = new Screens();
+
 	private static final String KEY = "test";
 
 	public static class Screen extends AppCompatActivity {
@@ -54,7 +58,7 @@ public class NumberDialogTest {
 	private ActivityController<Screen> controller;
 
 	private AlertDialog ask(NumberDialog.Rule rule, String text) {
-		controller = Robolectric.buildActivity(Screen.class).setup();
+		controller = screens.build(Screen.class).setup();
 		NumberDialog.show(controller.get().getSupportFragmentManager(), KEY,
 				R.string.passes_limit_menu, R.string.passes_limit_field, text,
 				InputType.TYPE_CLASS_NUMBER, rule);

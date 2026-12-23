@@ -21,9 +21,9 @@ import androidx.fragment.app.DialogFragment;
 
 import com.google.android.material.textfield.TextInputLayout;
 
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.android.controller.ActivityController;
@@ -32,6 +32,7 @@ import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.shadows.ShadowLooper;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.opengl.Tuning;
 
 // What a keyboard in landscape leaves: 205dp from the top, the status bar
@@ -41,6 +42,9 @@ import de.markusfisch.android.shadereditor.opengl.Tuning;
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(application = Application.class, sdk = 35)
 public class NumberDialogLandscapeTest {
+	@Rule
+	public final Screens screens = new Screens();
+
 	private static final int HEIGHT = 205 - 24;
 	private static final String KEY = "test";
 
@@ -76,7 +80,7 @@ public class NumberDialogLandscapeTest {
 	}
 
 	private void fits(int title, String text, NumberDialog.Rule rule) {
-		controller = Robolectric.buildActivity(Screen.class).setup();
+		controller = screens.build(Screen.class).setup();
 		NumberDialog.show(controller.get().getSupportFragmentManager(), KEY,
 				title, title, text, InputType.TYPE_CLASS_TEXT, rule);
 		check(dialog(), text);
@@ -165,7 +169,7 @@ public class NumberDialogLandscapeTest {
 	@Test
 	@Config(qualifiers = "w360dp-h640dp-night-xhdpi")
 	public void aTurnBetweenTheTwoLayoutsKeepsTextAndReason() {
-		controller = Robolectric.buildActivity(Screen.class).setup();
+		controller = screens.build(Screen.class).setup();
 		NumberDialog.show(controller.get().getSupportFragmentManager(), KEY,
 				R.string.passes_limit_menu, R.string.passes_limit_field, "",
 				InputType.TYPE_CLASS_NUMBER,
@@ -190,7 +194,7 @@ public class NumberDialogLandscapeTest {
 	@Test
 	@Config(qualifiers = "w592dp-h360dp-land-night-xhdpi")
 	public void doneOnAWrongValueKeepsTheReasonInSight() {
-		controller = Robolectric.buildActivity(Screen.class).setup();
+		controller = screens.build(Screen.class).setup();
 		NumberDialog.show(controller.get().getSupportFragmentManager(), KEY,
 				R.string.passes_limit_menu, R.string.passes_limit_field,
 				"900", InputType.TYPE_CLASS_NUMBER,

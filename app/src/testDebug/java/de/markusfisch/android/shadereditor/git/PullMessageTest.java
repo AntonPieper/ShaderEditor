@@ -18,7 +18,6 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 import org.junit.runner.RunWith;
-import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowPausedLooper;
@@ -29,6 +28,7 @@ import java.util.concurrent.Semaphore;
 import java.util.function.BooleanSupplier;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.managers.GitDrawer;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.project.Projects;
@@ -36,6 +36,9 @@ import de.markusfisch.android.shadereditor.project.Projects;
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class, sdk = 35)
 public class PullMessageTest {
+	@Rule
+	public final Screens screens = new Screens();
+
 	@Rule
 	public final TemporaryFolder temporary = new TemporaryFolder();
 
@@ -46,7 +49,7 @@ public class PullMessageTest {
 	@Test
 	public void aCancelTooLateDoesNotKeepTheOldTextOnScreen()
 			throws Exception {
-		var controller = Robolectric.buildActivity(AppCompatActivity.class);
+		var controller = screens.build(AppCompatActivity.class);
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
 		AppCompatActivity activity = controller.setup().get();
 		Projects projects = new Projects(activity);
