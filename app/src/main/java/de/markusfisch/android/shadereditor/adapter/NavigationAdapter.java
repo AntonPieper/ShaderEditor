@@ -732,11 +732,6 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					: title.getText());
 		}
 
-		private static boolean isMain(@NonNull Notice.Action way) {
-			return way == Notice.Action.CHOOSE_AGAIN ||
-					way == Notice.Action.NEW_SHADER;
-		}
-
 		private void bind(@NonNull Notice notice) {
 			Notice.Kind kind = notice.kind();
 			// What a search looks through, why the site gave nothing and
@@ -784,13 +779,17 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			// Choosing again is the one main way out; the other is beside.
 			List<Notice.Action> actions = notice.actions();
 			// Set once: hidden in between, one would lose the focus.
-			long mains = actions.stream().filter(NoticeHolder::isMain).count();
-			main.setVisibility(mains > 0 ? View.VISIBLE : View.GONE);
-			action.setVisibility(actions.size() > mains
+			boolean hasMain = actions.contains(Notice.Action.CHOOSE_AGAIN) ||
+					actions.contains(Notice.Action.NEW_SHADER);
+			main.setVisibility(hasMain ? View.VISIBLE : View.GONE);
+			action.setVisibility(actions.size() > (hasMain ? 1 : 0)
 					? View.VISIBLE
 					: View.GONE);
 			for (Notice.Action way : actions) {
-				TextView button = isMain(way) ? main : action;
+				TextView button = way == Notice.Action.CHOOSE_AGAIN ||
+						way == Notice.Action.NEW_SHADER
+						? main
+						: action;
 				button.setText(itemView.getContext().getString(switch (way) {
 					case STOP -> R.string.nav_stop;
 					case TRY_AGAIN -> R.string.nav_try_again;
