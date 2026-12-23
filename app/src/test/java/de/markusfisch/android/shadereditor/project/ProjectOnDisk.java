@@ -111,10 +111,18 @@ public final class ProjectOnDisk {
 		return names;
 	}
 
+	// As the drawer does once the user agreed to lose what is unsaved.
 	public void delete(ProjectPath path) {
 		project.delete(path, java.util.Map.of(), moved -> {
+			if (moved instanceof OpenProject.Unsaved unsaved) {
+				project.delete(path, unsaved.texts(), again -> {
+				});
+			}
 		});
 		settle();
+		if (has(path.toString())) {
+			throw new AssertionError(path + " was not deleted");
+		}
 	}
 
 	// Every line, in every file, that names path or a file below it.
