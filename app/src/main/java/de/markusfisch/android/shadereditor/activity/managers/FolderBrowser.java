@@ -445,7 +445,8 @@ final class FolderBrowser {
 		Level from = outer(level);
 		to = shown(to);
 		restored = false;
-		if (search != null && search.close()) {
+		if (search != null && search.close() || !to.equals(from)) {
+			// The place is of the level left.
 			pendingScroll = null;
 		}
 		// The focus belongs to the level shown. Read after the search,
