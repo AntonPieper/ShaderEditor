@@ -14,6 +14,7 @@ import de.markusfisch.android.shadereditor.project.HostDirective.Frame;
 import de.markusfisch.android.shadereditor.project.HostDirective.Mipmap;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
+import de.markusfisch.android.shadereditor.tree.ShaderTree;
 
 // One pass of a plan linked in the current context; on GLES3 with a
 // sampler object per input.
@@ -52,6 +53,9 @@ final class PlanPass {
 	private int[] samplers;
 	@Nullable
 	private int[] passSamplers;
+	// Of bindings.sounds: one texture that two inputs may read with
+	// different settings.
+	private int[] soundSamplers;
 
 	private PlanPass(
 			@NonNull GlDevice device,
@@ -96,6 +100,10 @@ final class PlanPass {
 			if (binding.frame() == Frame.PREVIOUS) {
 				changes.add(Change.ALWAYS);
 			}
+		}
+		if (!bindings.sounds.isEmpty()) {
+			// The newest samples in every frame: the picture never rests.
+			changes.add(Change.ALWAYS);
 		}
 		return changes;
 	}
@@ -212,6 +220,23 @@ final class PlanPass {
 				"declare it uniform highp int frame;");
 	}
 
+	// An error at the declaration of the uniform name that is compiled,
+	// or in the pass's file where that is not to be found, as behind a
+	// #define.
+	@NonNull
+	ProjectDiagnostic error(@NonNull String name, @NonNull String message) {
+		var code = source.code();
+		var at = UniformWarnings.locate(message,
+				UniformWarnings.declarationLine(code, name,
+						ShaderTree.read(code).offLines()),
+				source.sourceMap());
+		return at.file() != null
+				? new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
+				message, at.file(), at.line())
+				: new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
+				message, pass.target().file(), 0);
+	}
+
 	// A warning at the declaration of the uniform name.
 	@NonNull
 	ProjectDiagnostic warning(@NonNull String name, @NonNull String message) {
@@ -238,6 +263,17 @@ final class PlanPass {
 		for (int i = 0; i < passSamplers.length; ++i) {
 			passSamplers[i] = device.createSampler(passes.get(i).sampling());
 		}
+		var sounds = bindings.sounds;
+		soundSamplers = new int[sounds.size()];
+		for (int i = 0; i < soundSamplers.length; ++i) {
+			soundSamplers[i] = device.createSampler(
+					sounds.get(i).input().sampling());
+		}
+		for (int sampler : soundSamplers) {
+			if (sampler == 0) {
+				return "GL gave a sampler no name";
+			}
+		}
 		for (int sampler : samplers) {
 			if (sampler == 0) {
 				return "GL gave a sampler no name";
@@ -255,6 +291,7 @@ final class PlanPass {
 	void bind(
 			@NonNull Map<PlanBindings.Texture, GlTexture> textures,
 			@Nullable CameraSource.Binding camera,
+			@NonNull Map<String, SoundTexture> sounds,
 			@NonNull Outputs outputs) {
 		device.bindEmptyTextures(bindings.samplers);
 		var images = bindings.images;
@@ -293,6 +330,21 @@ final class PlanPass {
 						: sampling);
 			}
 		}
+		var heard = bindings.sounds;
+		for (int i = 0; i < heard.size(); ++i) {
+			var binding = heard.get(i);
+			var sound = sounds.get(binding.input().source().word());
+			int unit = binding.sampler().unit();
+			if (sound == null) {
+				continue;
+			} else if (soundSamplers != null) {
+				device.bindTexture(unit, sound.texture);
+				device.bindSampler(unit, soundSamplers[i]);
+			} else {
+				device.applySampling(unit, sound.texture,
+						binding.input().sampling());
+			}
+		}
 		// Another program may read the camera with other settings.
 		var sampler = bindings.camera;
 		if (camera != null && sampler != null &&
@@ -314,6 +366,9 @@ final class PlanPass {
 		for (var binding : bindings.passes) {
 			device.bindSampler(binding.sampler().unit(), 0);
 		}
+		for (var binding : bindings.sounds) {
+			device.bindSampler(binding.sampler().unit(), 0);
+		}
 	}
 
 	void release() {
@@ -322,13 +377,18 @@ final class PlanPass {
 			device.deleteSamplers(samplers);
 			device.deleteSamplers(passSamplers);
 		}
+		if (soundSamplers != null) {
+			device.deleteSamplers(soundSamplers);
+		}
 		samplers = null;
 		passSamplers = null;
+		soundSamplers = null;
 	}
 
 	void discard() {
 		program.invalidate();
 		samplers = null;
 		passSamplers = null;
+		soundSamplers = null;
 	}
 }

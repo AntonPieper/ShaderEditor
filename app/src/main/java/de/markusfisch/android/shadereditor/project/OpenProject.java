@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.project;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
@@ -99,6 +100,10 @@ public final class OpenProject {
 			}
 			for (SourceAssembly.Dependency read : preparation.uses()) {
 				ProjectPath at = read.path();
+				// Its text is no part of the build, only that it is there.
+				if (read.marks()) {
+					continue;
+				}
 				FileRecord record = project.records.get(at);
 				Document document = record != null ? record.document() : null;
 				Closed closed = project.left.get(at);
@@ -200,7 +205,7 @@ public final class OpenProject {
 	 * before, where the deletion may have changed that, else null.
 	 */
 	public record Undo(ProjectPath path, FileTexts.Stored stored,
-			boolean shown, ProjectPath ran) {
+			boolean shown, ProjectPath ran, OpenedFiles.Kept opened) {
 	}
 
 	// The file is back as it was stored before it was deleted.
@@ -247,9 +252,10 @@ public final class OpenProject {
 	}
 
 	// What the session keeps; opened is when the project was opened as the
-	// one open last, 0 for not at all.
+	// one open last, 0 for not at all; files counts the changes to the
+	// files opened.
 	private record Selection(ProjectPath shown, ProjectPath chosen,
-			long opened) {
+			long opened, int files) {
 	}
 
 	private record State(Set<ProjectPath> unsaved,
@@ -275,6 +281,8 @@ public final class OpenProject {
 			new HashMap<>();
 	// Opened or shown most recently last.
 	private final Set<ProjectPath> recent = new LinkedHashSet<>();
+	// Where each file was left, also while its document is not in memory.
+	private OpenedFiles openedFiles = new OpenedFiles();
 	private final String id;
 	private final String name;
 	private final String location;
@@ -307,6 +315,11 @@ public final class OpenProject {
 	// The build of each file that ran and failed, as it stood then.
 	private final Map<ProjectPath, Build> failed = new HashMap<>();
 	private List<Used> used = List.of();
+	// What marks a project folder of the last build, not of used for it.
+	private List<ProjectPath> marks = List.of();
+	// What that build found wrong, also in files it is not made of, as the
+	// manifest.
+	private List<ProjectDiagnostic> found = List.of();
 	// What the file shown sees of the files around it, as last read; the
 	// last reading asked, and how many were.
 	private IncludedNames included = IncludedNames.NONE;
@@ -331,7 +344,7 @@ public final class OpenProject {
 	private long opened;
 	// What the session keeps, as the worker said; the write on its way;
 	// why the last could not keep all.
-	private Selection kept = new Selection(null, null, 0);
+	private Selection kept = new Selection(null, null, 0, 0);
 	private Selection sending;
 	private String unkept;
 	private State announced;
@@ -450,7 +463,9 @@ public final class OpenProject {
 		project.histories.trim();
 		project.take(project.texts.journals(Set.of()));
 		project.shown = sessions.shown(id);
-		project.kept = new Selection(project.shown, null, 0);
+		project.openedFiles = OpenedFiles.read(sessions.opened(id));
+		project.kept = new Selection(project.shown, null, 0,
+				project.openedFiles.version());
 		project.running = project.findRunning(Map.of(),
 				project.journaled(), null);
 		return project;
@@ -481,6 +496,10 @@ public final class OpenProject {
 		ProjectPath running = sessions.running(id);
 		if (running != null && move.touches(running)) {
 			sessions.setRunning(id, move.moved(running));
+		}
+		OpenedFiles opened = OpenedFiles.read(sessions.opened(id));
+		if (opened.follow(move)) {
+			sessions.setOpened(id, opened.encode());
 		}
 	}
 
@@ -807,33 +826,62 @@ public final class OpenProject {
 		return record != null ? record.document() : null;
 	}
 
-	// Such as where it scrolled to; it goes with the document.
-	public Object editorState(ProjectPath path) {
-		FileRecord record = loaded(path);
-		return record != null ? record.state : null;
+	// Where path was left: the scroll of the editor, x and y, or null.
+	public int[] scroll(ProjectPath path) {
+		return openedFiles.scroll(path);
 	}
 
-	public void setEditorState(ProjectPath path, Object state) {
-		FileRecord record = loaded(path);
-		if (record != null) {
-			record.state = state;
+	// The file in the editor is left or about to be: its scroll is where it
+	// is shown again. Not for a file that is not in memory, or gone.
+	public void keepPlace(ProjectPath path, int[] scroll) {
+		if (document(path) != null && scroll != null) {
+			openedFiles.keep(path, scroll);
+			keepSelection(false);
 		}
+	}
+
+	// path is in the editor, and is of the row of what runs; whether that
+	// changed anything.
+	public boolean look(ProjectPath path) {
+		boolean changed = openedFiles.look(running, path);
+		if (changed) {
+			keepSelection(false);
+		}
+		return changed;
+	}
+
+	// The files opened in the shader that runs, it first, then the others
+	// in the order opened; none while nothing runs.
+	public List<ProjectPath> row() {
+		return running != null ? openedFiles.row(running) : List.of();
+	}
+
+	// The file looked at last before path, of the row while something runs, or
+	// null.
+	public ProjectPath before(ProjectPath path) {
+		return openedFiles.before(running, path);
+	}
+
+	// path cannot be opened: it leaves every row.
+	public void forget(ProjectPath path) {
+		openedFiles.forget(path);
+		keepSelection(false);
 	}
 
 	/**
 	 * Run runs, the copy of what ran, and load shown, the copy of the file
-	 * in the editor, with the selection and the editor state that file had,
+	 * in the editor, with the selection and the scroll that file had,
 	 * as a file opened again comes back where it was; done after.
 	 */
 	public void takeCopy(ProjectPath runs, ProjectPath shown,
-			Document.Selection selection, Object state, Runnable done) {
+			Document.Selection selection, int[] scroll, Runnable done) {
 		runThisFile(runs);
 		load(shown, ProjectStore.UNKNOWN, problem -> {
 			Document document = problem == null ? document(shown) : null;
 			if (document != null && selection.end() <=
 					document.text().length()) {
 				document.select(selection.anchor(), selection.head());
-				setEditorState(shown, state);
+				keepPlace(shown, scroll);
 			}
 			done.run();
 		});
@@ -920,7 +968,8 @@ public final class OpenProject {
 		if (sending != null && !fence) {
 			return;
 		}
-		Selection sent = new Selection(shown, chosen, opened);
+		Selection sent = new Selection(shown, chosen, opened,
+				openedFiles.version());
 		Selection on = sending != null ? sending : kept;
 		boolean showing = !Objects.equals(sent.shown(), kept.shown()) ||
 				!Objects.equals(sent.shown(), on.shown());
@@ -928,15 +977,19 @@ public final class OpenProject {
 				!Objects.equals(sent.chosen(), on.chosen());
 		boolean lasting = sent.opened() != kept.opened() ||
 				sent.opened() != on.opened();
-		if (!showing && !choosing && !lasting) {
+		boolean placing = sent.files() != kept.files() ||
+				sent.files() != on.files();
+		if (!showing && !choosing && !lasting && !placing) {
 			return;
 		}
 		sending = sent;
+		byte[] files = placing ? openedFiles.encode() : null;
 		worker.execute(() -> {
 			boolean shownKept = !showing ||
 					sessions.setShown(id, sent.shown());
 			boolean chosenKept = !choosing ||
 					sessions.setRunning(id, sent.chosen());
+			boolean filesKept = !placing || sessions.setOpened(id, files);
 			// A project that is not listed has no time to keep.
 			boolean lastKept = !lasting || sessions.setLast(id) &&
 					(sessions.recent(id) == null ||
@@ -950,13 +1003,15 @@ public final class OpenProject {
 				kept = new Selection(
 						shownKept ? sent.shown() : kept.shown(),
 						chosenKept ? sent.chosen() : kept.chosen(),
-						lastKept ? sent.opened() : kept.opened());
-				unkept = shownKept && chosenKept && lastKept
+						lastKept ? sent.opened() : kept.opened(),
+						filesKept ? sent.files() : kept.files());
+				unkept = shownKept && chosenKept && lastKept && filesKept
 						? null
 						: "the session cannot be written";
 				// What changed while this was on its way is sent now, not
 				// by whichever call comes next, if one does.
-				if (!new Selection(shown, chosen, opened).equals(sent)) {
+				if (!new Selection(shown, chosen, opened,
+						openedFiles.version()).equals(sent)) {
 					keepSelection(false);
 				}
 				changed();
@@ -1341,34 +1396,63 @@ public final class OpenProject {
 			return OpenProject.this;
 		}
 
+		// The manifests a copy takes, as reads made them.
+		private final Map<ProjectPath, byte[]> manifests = new HashMap<>();
+
 		/**
 		 * Tell done the files a copy of entry takes: what it reads, run or
 		 * not, what the last build read, as a line half typed may end that
-		 * reading early, and shown. Null where this device has not the memory
-		 * to find them all: a copy would lack files.
+		 * reading early, shown, and what {@link Sharing#collect} adds. Null
+		 * where this device has not the memory to find them all: a copy would
+		 * lack files.
 		 */
 		public void reads(Builtins builtins, ProjectPath entry,
 				ProjectPath shown, Callback<List<ProjectPath>> done) {
 			anyWorker.execute(() -> {
+				Map<ProjectPath, byte[]> made = new HashMap<>();
 				List<ProjectPath> paths = Room.orElse(() ->
-						reads(builtins, entry, shown), null);
-				anyMain.execute(() -> done.done(paths));
+						reads(builtins, entry, shown, made), null);
+				anyMain.execute(() -> {
+					manifests.putAll(made);
+					done.done(paths);
+				});
 			});
 		}
 
 		private List<ProjectPath> reads(Builtins builtins, ProjectPath entry,
-				ProjectPath shown) {
+				ProjectPath shown, Map<ProjectPath, byte[]> made) {
 			Set<ProjectPath> paths = new LinkedHashSet<>(built);
 			paths.add(entry);
 			paths.add(shown);
-			CapturedFiles read = Sharing.read(new Edited(texts, journaled),
-					entry, builtins);
+			ProjectStore current = new Edited(texts, journaled);
+			CapturedFiles read = Sharing.read(current, entry, builtins);
 			for (SourceAssembly.Dependency used : read.dependencies()) {
 				if (ProjectFiles.isNoMemory(read.read(used.path()))) {
 					return null;
 				}
 			}
-			paths.addAll(read.contents().keySet());
+			// Also one that cannot be read: it fails the copy.
+			for (SourceAssembly.Dependency used : read.dependencies()) {
+				if (!used.marks() && current.exists(used.path())) {
+					paths.add(used.path());
+				}
+			}
+			Sharing all = Sharing.collect(current, read, entry, paths);
+			for (Map.Entry<String, byte[]> file : all.files().entrySet()) {
+				ProjectPath path = ProjectPath.of(file.getKey());
+				paths.add(path);
+				// One that cannot be read fails the copy.
+				if (Sharing.isManifest(file.getKey()) &&
+						file.getValue() != null &&
+						!all.missing().contains(file.getKey())) {
+					made.put(path, file.getValue());
+				}
+			}
+			for (String name : all.missing()) {
+				if (Sharing.isManifest(name)) {
+					paths.add(ProjectPath.of(name));
+				}
+			}
 			return new ArrayList<>(paths);
 		}
 
@@ -1379,11 +1463,14 @@ public final class OpenProject {
 			List<ProjectPath> copied = new ArrayList<>(paths);
 			Edited current = new Edited(Map.of(), journaled, true,
 					store);
+			Map<ProjectPath, byte[]> made = new HashMap<>(manifests);
 			anyWorker.execute(() -> {
 				Map<ProjectPath, String> problems = new LinkedHashMap<>();
 				for (ProjectPath path : copied) {
-					Text text = texts.get(path);
-					Read read = text == null ? current.readAlone(path) : null;
+					byte[] manifest = made.get(path);
+					Text text = manifest == null ? texts.get(path) : null;
+					Read read = manifest != null ? new Content(manifest, "")
+							: text == null ? current.readAlone(path) : null;
 					String unstorable = text != null
 							? FileTexts.unstorable(text)
 							: null;
@@ -1450,7 +1537,7 @@ public final class OpenProject {
 			texts.put(path, record.document().text());
 		}
 		ProjectPath entry = running;
-		ProjectFiles current = new Edited(texts, journaled(), true, store);
+		ProjectStore current = new Edited(texts, journaled(), true, store);
 		anyWorker.execute(() -> {
 			Sharing sharing = null;
 			String problem = null;
@@ -1501,10 +1588,84 @@ public final class OpenProject {
 					done.done(new Refused(failed.refusal(),
 							failed.reason()));
 				} else {
+					if (from.getFolder().equals(to.getFolder())) {
+						worker.execute(() -> keepProject(from, to));
+					}
 					renamed(move, held, done);
+					// Its document, if any, sees what keepProject wrote.
+					afterWorker(() -> {
+						FileRecord open = loaded(ProjectManifest.beside(from));
+						if (open != null) {
+							open.whenIdle(() -> check(open, new HashSet<>(),
+									this::trim));
+						}
+					});
 				}
 			});
 		});
+	}
+
+	// The manifests keepProject made. On the worker.
+	private final Set<ProjectPath> made = new HashSet<>();
+
+	// A main.frag with a lib/ beside it, renamed in its folder, still marks
+	// it through a manifest, which goes when the file is main.frag again. One
+	// that is there follows in its document (RenameReferences). On the worker.
+	private void keepProject(ProjectPath from, ProjectPath to) {
+		named = null;
+		ProjectPath manifest = ProjectManifest.beside(from);
+		ProjectFiles.Read read = store.read(manifest);
+		if (isMain(to) && made.remove(manifest)) {
+			if (read instanceof Content content && Arrays.equals(
+					content.bytes(), entry(from))) {
+				store.delete(manifest);
+			}
+		} else if (read == null && isMain(from) && (store.noProject() == null
+				|| !from.getFolder().isEmpty()) && hasLibraries(from)) {
+			if (!(store.write(manifest, entry(to), null) instanceof
+					ProjectStore.Refused)) {
+				named = to;
+				made.add(manifest);
+			}
+		}
+	}
+
+	// The file the last rename's manifest was written to name. On the worker.
+	private ProjectPath named;
+
+	/** Tell done that file once the last rename is through, or null. */
+	public void manifestNamed(Callback<ProjectPath> done) {
+		worker.execute(() -> {
+			ProjectPath file = named;
+			main.execute(() -> done.done(file));
+		});
+	}
+
+	// What a manifest says is read from its own folder.
+	private static byte[] entry(ProjectPath file) {
+		return ProjectManifest.standIn(ProjectManifest.FILE,
+				ProjectPath.of(file.getFileName()));
+	}
+
+	private static boolean isMain(ProjectPath path) {
+		return ProjectManifest.MAIN.getFileName().equals(path.getFileName());
+	}
+
+	private static boolean isManifest(ProjectPath path) {
+		return ProjectManifest.FILE.getFileName().equals(path.getFileName());
+	}
+
+	private boolean hasLibraries(ProjectPath main) {
+		ProjectStore.Listing listing = store.list(main.getFolder().isEmpty()
+				? null : ProjectPath.of(main.getFolder()));
+		if (listing instanceof ProjectStore.Entries entries) {
+			for (ProjectStore.Entry entry : entries.entries()) {
+				if (entry.folder() && entry.name().equals("lib")) {
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -1561,7 +1722,8 @@ public final class OpenProject {
 							failed.reason()));
 				} else {
 					deleted(move, held, stored[0] == null ? null
-							: new Undo(path, stored[0], shows, ran), done);
+							: new Undo(path, stored[0], shows, ran,
+									openedFiles.kept(path)), done);
 				}
 			});
 		});
@@ -1579,6 +1741,8 @@ public final class OpenProject {
 				done.done(new Refused(refused.refusal(), refused.reason()));
 				return;
 			}
+			openedFiles.putBack(undo.path(), undo.opened());
+			keepSelection(false);
 			++generation;
 			event(new Restored(undo.path()));
 			updateRunning(() -> {
@@ -1618,13 +1782,16 @@ public final class OpenProject {
 		}
 		// The session forgets them; a document that stayed is shown.
 		if (shown != null && move.touches(shown)) {
-			kept = new Selection(null, kept.chosen(), kept.opened());
+			kept = new Selection(null, kept.chosen(), kept.opened(),
+					kept.files());
 			shown = loaded(shown) != null ? shown : null;
 		}
 		if (chosen != null && move.touches(chosen)) {
-			kept = new Selection(kept.shown(), null, kept.opened());
+			kept = new Selection(kept.shown(), null, kept.opened(),
+					kept.files());
 			chosen = null;
 		}
+		openedFiles.follow(move);
 		++generation;
 		worker.execute(() -> follow(sessions, id, move));
 		Deleted deleted = new Deleted(move.from(), undo);
@@ -1733,7 +1900,7 @@ public final class OpenProject {
 		if (chosen != null) {
 			if (chosen.equals(kept.chosen())) {
 				kept = new Selection(kept.shown(), move.moved(chosen),
-						kept.opened());
+						kept.opened(), kept.files());
 			}
 			chosen = move.moved(chosen);
 		}
@@ -1761,6 +1928,7 @@ public final class OpenProject {
 		// What was built is of the old paths.
 		++generation;
 		// Behind what was written to them meanwhile.
+		openedFiles.follow(move);
 		texts.follow(move);
 		worker.execute(() -> follow(sessions, id, move));
 		Renamed renamed = new Renamed(move.from(), move.to());
@@ -1865,13 +2033,16 @@ public final class OpenProject {
 			// thread.
 			BuiltLines told = lines != null ? lines.lines() : null;
 			List<Used> read = new ArrayList<>();
+			List<ProjectPath> marking = new ArrayList<>();
 			if (preparation != null) {
 				for (SourceAssembly.Dependency dependency :
 						preparation.uses()) {
 					ProjectPath path = dependency.path();
 					ProjectFiles.Content content =
 							preparation.files().get(path);
-					if (dependency.revision() != null && content != null) {
+					if (dependency.marks()) {
+						marking.add(path);
+					} else if (content != null) {
 						// By its bytes, as the build told it.
 						boolean image = FileKind.picture(
 								content.bytes()) != null;
@@ -1890,6 +2061,9 @@ public final class OpenProject {
 					return;
 				}
 				used = Collections.unmodifiableList(read);
+				marks = marking;
+				found = preparation != null
+						? preparation.diagnostics() : List.of();
 				usedFor = entry;
 				changed();
 				done.done(new Build(preparation, nothingRuns, generation,
@@ -1956,6 +2130,11 @@ public final class OpenProject {
 				return text == null ? folder.files().read(path)
 						: new Content(TextBytes.of(text, Integer.MAX_VALUE),
 								"uses", text);
+			}
+
+			@Override
+			public String noProject() {
+				return folder.files().noProject();
 			}
 
 			@Override
@@ -2065,7 +2244,7 @@ public final class OpenProject {
 			ProjectFiles source, ProjectPath entry, ProjectLimits limits,
 			Builtins builtins) {
 		if (prepared.plan() != null) {
-			return prepared.plan().programs();
+			return prepared.plan().allPrograms();
 		}
 		for (ProjectDiagnostic diagnostic : prepared.diagnostics()) {
 			Content content = prepared.files().get(diagnostic.file());
@@ -2236,7 +2415,8 @@ public final class OpenProject {
 				if (read != null) {
 					texts.put(path, read);
 					List<ProjectPath> named = EditorLanguage.named(
-							ShaderLanguage.of(path.toString()), path, read);
+							ShaderLanguage.of(path.toString()), path, read,
+							walking);
 					names.put(path, named);
 					for (ProjectPath include : named) {
 						if (seen.add(include)) {
@@ -2272,8 +2452,9 @@ public final class OpenProject {
 	// it or from path itself, the running shader's file first, then the
 	// files it reads, then the others as the folder lists them; users: the
 	// other shaders that read it through them, the running one first, else
-	// the files that do; givenUp: this device has not the memory for every
-	// text, so who else reads it is not known.
+	// the files that do. A file whose <...> lines need path, a marker, reads
+	// it too; givenUp: this device has not the memory for every text, so who
+	// else reads it is not known.
 	public record Readers(List<HostDirectives.Reference> lines,
 			List<ProjectPath> users, boolean givenUp) {
 	}
@@ -2320,17 +2501,37 @@ public final class OpenProject {
 		}
 		first.addAll(then);
 		List<HostDirectives.Reference> lines = new ArrayList<>();
+		for (ProjectPath file : folder.texts().keySet()) {
+			// Unless its project goes with it.
+			if (!direct.contains(file) && at.touches(file) &&
+					!at.touches(ProjectPath.of(libraries(folder.files(), file,
+							null) + "/_"))) {
+				first.add(file);
+			}
+		}
 		for (ProjectPath file : first) {
 			for (EditorLanguage.Named named : EditorLanguage.namedAt(
 					ShaderLanguage.of(file.toString()), file,
-					folder.texts().get(file))) {
-				if (at.touches(named.path())) {
+					folder.texts().get(file), folder.files())) {
+				// A <...> line stays true only while its path does, also in a
+				// file that goes with it.
+				if (at.touches(named.path()) && (direct.contains(file) ||
+						named.library())) {
 					lines.add(new HostDirectives.Reference(named.path(), file,
 							named.line()));
 				}
 			}
 		}
 		direct.remove(path);
+		if (isMain(path) || isManifest(path)) {
+			for (Map.Entry<ProjectPath, Text> text :
+					folder.texts().entrySet()) {
+				if (needs(text.getKey(), text.getValue(), path,
+						folder.files())) {
+					direct.add(text.getKey());
+				}
+			}
+		}
 		// The shaders that read it, through includes too, else the files
 		// that read it.
 		Set<ProjectPath> users = new LinkedHashSet<>();
@@ -2351,6 +2552,65 @@ public final class OpenProject {
 		}
 		return new Readers(lines, told, folder.tooLarge() != null ||
 				folder.texts().isEmpty() && !folder.unread().isEmpty());
+	}
+
+	// Whether path alone makes the project of file, which has <...> lines.
+	private static boolean needs(ProjectPath file, Text text,
+			ProjectPath path, ProjectFiles files) {
+		// The text first: a file without such lines needs no folder listed.
+		return !file.equals(path) && readsLibrary(file, text, files) &&
+				!Objects.equals(libraries(files, file, null),
+						libraries(files, file, path));
+	}
+
+	private static boolean readsLibrary(ProjectPath file, byte[] bytes,
+			ProjectFiles files) {
+		String text = SourceText.decode(bytes);
+		return text != null && readsLibrary(file, Text.of(text), files);
+	}
+
+	private static boolean readsLibrary(ProjectPath file, Text text,
+			ProjectFiles files) {
+		for (EditorLanguage.Named named : EditorLanguage.namedAt(
+				ShaderLanguage.of(file.toString()), file, text, files)) {
+			if (named.library()) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	// The folder whose lib/ file uses, were without not there; null for
+	// none.
+	private static String libraries(ProjectFiles files, ProjectPath file,
+			ProjectPath without) {
+		ProjectPath marker = ProjectManifest.marker(file, files.noProject(),
+				path -> !path.equals(without) && files.exists(path));
+		return marker != null ? marker.getFolder() : null;
+	}
+
+	// Why the root is no project folder, or null.
+	public String noProject() {
+		return store.noProject();
+	}
+
+	/**
+	 * Tell done whether the file that was moved from from to to has
+	 * {@code <...>} lines that now mean another project's libraries.
+	 */
+	public void otherLibraries(ProjectPath from, ProjectPath to,
+			Callback<Boolean> done) {
+		ProjectFiles files = new Edited(snapshot(), journaled());
+		worker.execute(orElse(() -> {
+			ProjectPath marker = ProjectManifest.marker(from,
+					files.noProject(),
+					path -> path.equals(from) || files.exists(path));
+			String was = marker != null ? marker.getFolder() : null;
+			boolean other = !Objects.equals(was, libraries(files, to, null)) &&
+					files.read(to) instanceof Content content &&
+					readsLibrary(to, content.bytes(), files);
+			main.execute(() -> done.done(other));
+		}, () -> main.execute(() -> done.done(false))));
 	}
 
 	// The root for null; the folders that could not be listed go to unlisted.
@@ -2417,6 +2677,11 @@ public final class OpenProject {
 			@Override
 			public List<String> names() {
 				return included.names(path());
+			}
+
+			@Override
+			public int version() {
+				return included.version(path());
 			}
 
 			@Override
@@ -2514,18 +2779,34 @@ public final class OpenProject {
 		})));
 	}
 
-	// False while what runs changed and was not built yet, as the last
-	// build is of what ran before.
+	// Whether the last build read the file at path or has something to say
+	// about it. False while what runs changed and was not built yet, as the
+	// last build is of what ran before.
 	public boolean reads(ProjectPath path) {
 		return running != null && running.equals(usedFor) &&
-				usesWithin(path);
+				(usesWithin(path) || foundIn(path));
 	}
 
-	// Whether the last build read the file at path, or one below it.
+	private boolean foundIn(ProjectPath path) {
+		for (ProjectDiagnostic one : found) {
+			if (path.equals(one.file())) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	// Whether the last build read the file at path, or one below it, or
+	// needs it to be there.
 	public boolean usesWithin(ProjectPath path) {
 		Journal.Move at = new Journal.Move(path, null);
 		for (Used file : used) {
 			if (at.touches(file.path())) {
+				return true;
+			}
+		}
+		for (ProjectPath marker : marks) {
+			if (at.touches(marker)) {
 				return true;
 			}
 		}
@@ -2982,7 +3263,6 @@ public final class OpenProject {
 	private void drop(FileRecord record) {
 		keepHistory(record);
 		recent.remove(record.path);
-		record.state = null;
 		record.runs = Runs.UNKNOWN;
 		record.runsRevision = record.runsAsked = -1;
 		left.put(record.path, new Closed(record.document().isModified()
@@ -3271,6 +3551,11 @@ public final class OpenProject {
 		}
 
 		@Override
+		public String noProject() {
+			return stored.noProject();
+		}
+
+		@Override
 		public boolean exists(ProjectPath path) {
 			return snapshot.containsKey(path) || journaled.contains(path) ||
 					stored.exists(path);
@@ -3322,6 +3607,11 @@ public final class OpenProject {
 		@Override
 		public Listing list(ProjectPath folder) {
 			return stored.list(folder);
+		}
+
+		@Override
+		public ProjectStore walk() {
+			return new Edited(snapshot, journaled, exact, stored.walk());
 		}
 	}
 }

@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.opengl;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.nio.Buffer;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
@@ -14,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.HostDirective.Filter;
 import de.markusfisch.android.shadereditor.project.HostDirective.Frame;
 import de.markusfisch.android.shadereditor.project.HostDirective.Mipmap;
@@ -54,6 +56,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// Told with the outcome, whatever it is.
 	@NonNull
 	private final List<ProjectDiagnostic> warnings = new ArrayList<>();
+	private final List<ProjectDiagnostic> late = new ArrayList<>();
 	private final Map<PlanBindings.Texture, GlTexture> textures =
 			new HashMap<>();
 	private final TextureHandOver<DecodedImages> decoded =
@@ -66,6 +69,12 @@ final class PlanRuntime implements ShaderSwap.Build {
 	private final PlanPass.Outputs onReset;
 	@Nullable
 	private final CameraSource.Binding camera;
+	// The samples each word that a pass reads names.
+	@NonNull
+	private final Map<String, SoundTexture> sounds = new HashMap<>();
+	// What #pragma se input sound reads, the shader's own.
+	@Nullable
+	private SoundTexture.Samples own;
 	// By pass; null where the schedule needs none or before they are made.
 	@NonNull
 	private final PassTarget[] targets;
@@ -190,6 +199,19 @@ final class PlanRuntime implements ShaderSwap.Build {
 		presentSampling = sampling(
 				plan.passes().get(plan.output()).target().present());
 		checkInitial(plan, schedule, warnings);
+		// Only what is drawn hears: an initial shader nobody reads opens
+		// and starts nothing.
+		for (int i = 0; i < passes.size(); ++i) {
+			if (!schedule.draws(i)) {
+				continue;
+			}
+			for (var binding : passes.get(i).bindings.sounds) {
+				var word = binding.input().source().word();
+				if (!sounds.containsKey(word)) {
+					sounds.put(word, new SoundTexture(device, formats));
+				}
+			}
+		}
 		checkSteps(plan, passes, backbuffer, warnings);
 		var open = PlanBindings.openCamera(bindings);
 		camera = open != null
@@ -202,7 +224,6 @@ final class PlanRuntime implements ShaderSwap.Build {
 						" reads black, because only one camera can be open " +
 						"and the running shader reads " + open));
 			}
-			linked.forgetSource();
 		}
 	}
 
@@ -314,6 +335,13 @@ final class PlanRuntime implements ShaderSwap.Build {
 		return runtime;
 	}
 
+	// Once every error and warning that needs a source line is told.
+	void forgetSources() {
+		for (var pass : passes) {
+			pass.forgetSource();
+		}
+	}
+
 	// GL thread.
 	void applyTuning() {
 		if (tunings.isEmpty()) {
@@ -340,8 +368,23 @@ final class PlanRuntime implements ShaderSwap.Build {
 		return passes;
 	}
 
+	// Whether the pass is drawn at all; what one that is not reads is
+	// never read.
+	boolean draws(int pass) {
+		return schedule.draws(pass);
+	}
+
 	float quality() {
 		return quality;
+	}
+
+	// Whether a pass reads the shader's own sound.
+	boolean readsOwnSound() {
+		return sounds.containsKey(HostDirective.SOUND);
+	}
+
+	void setOwnSound(@NonNull SoundTexture.Samples own) {
+		this.own = own;
 	}
 
 	@NonNull
@@ -468,6 +511,14 @@ final class PlanRuntime implements ShaderSwap.Build {
 		if (camera != null && !camera.texture().isValid()) {
 			errors.add(ProjectDiagnostic.error("Cannot make the texture of " +
 					camera.sampler() + ": GL gave it no name"));
+		}
+		for (var sound : sounds.entrySet()) {
+			var problem = errors.isEmpty()
+					? sound.getValue().make(maxSize)
+					: null;
+			if (problem != null) {
+				errors.add(soundError(sound.getKey(), problem));
+			}
 		}
 		for (int i = 0; glesVersion >= 3 && errors.isEmpty() &&
 				i < passes.size(); ++i) {
@@ -722,10 +773,52 @@ final class PlanRuntime implements ShaderSwap.Build {
 		if (output == null) {
 			return;
 		}
+		drawPasses(pipeline, builtins, frame, again);
+		var picture = output.drawn();
+		device.applySampling(picture, presentSampling);
+		var texture = picture;
+		if ((shown != plan.output() || shownLocation != 0) &&
+				targets[shown] != null) {
+			// With its own pixels, as a pass reads another.
+			texture = targets[shown].drawn(
+					targets[shown].orFirst(shownLocation));
+			device.applySampling(texture, Sampling.PASS);
+		}
+		pipeline.present(texture, picture, frame.surfaceWidth,
+				frame.surfaceHeight);
+		drawn = true;
+		stillDrawn = true;
+		swapFrame();
+	}
+
+	// GL thread of a sound, whose plan is one pass without initial content.
+	// Draws a block, with again in place of the one drawn last, and reads
+	// its pixels. Returns why it could not, or null.
+	@Nullable
+	String drawBlock(@NonNull ActiveBuiltins builtins,
+			@NonNull FrameInputs frame, boolean again,
+			@NonNull Buffer pixels) {
+		// Also one that is always the same: its target is bound to be read.
+		stillDrawn = false;
+		drawPasses(null, builtins, frame, again);
+		drawn = true;
+		swapFrame();
+		return device.readFloats(RenderPlan.SOUND_BLOCK, 1, pixels);
+	}
+
+	private void drawPasses(
+			@Nullable ShaderRenderPipeline pipeline,
+			@NonNull ActiveBuiltins builtins,
+			@NonNull FrameInputs frame,
+			boolean again) {
 		boolean redraws = again && drawn && !reset;
 		if (redraws) {
 			swapFrame();
 		}
+		// Once for the frame, whatever passes read them, an initial shader
+		// too.
+		update(HostDirective.MICROPHONE, builtins.microphone());
+		update(HostDirective.SOUND, own);
 		if (reset) {
 			reset = false;
 			stillDrawn = false;
@@ -762,21 +855,17 @@ final class PlanRuntime implements ShaderSwap.Build {
 				holds = true;
 			}
 		}
-		var picture = output.drawn();
-		device.applySampling(picture, presentSampling);
-		var texture = picture;
-		if ((shown != plan.output() || shownLocation != 0) &&
-				targets[shown] != null) {
-			// With its own pixels, as a pass reads another.
-			texture = targets[shown].drawn(
-					targets[shown].orFirst(shownLocation));
-			device.applySampling(texture, Sampling.PASS);
+	}
+
+	private void update(@NonNull String word,
+			@Nullable SoundTexture.Samples samples) {
+		var sound = sounds.get(word);
+		if (sound != null) {
+			var problem = sound.update(samples);
+			if (problem != null) {
+				late.add(soundError(word, problem));
+			}
 		}
-		pipeline.present(texture, picture, frame.surfaceWidth,
-				frame.surfaceHeight);
-		drawn = true;
-		stillDrawn = true;
-		swapFrame();
 	}
 
 	// What each pass drew becomes its previous frame, or, again, the
@@ -837,6 +926,11 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// the targets were made, or a restart asks for its first frame.
 	boolean needsFrame() {
 		return !drawn || reset;
+	}
+
+	// Whether the frame before of the running pass is read.
+	boolean readsItself() {
+		return schedule.keepsHistory(plan.output());
 	}
 
 	// GL thread. Clears the histories and draws the first frames again
@@ -930,6 +1024,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 		if (camera != null) {
 			device.deleteTexture(camera.texture());
 		}
+		for (var sound : sounds.values()) {
+			device.deleteTexture(sound.texture);
+		}
 		releaseTargets();
 	}
 
@@ -945,6 +1042,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 		textures.clear();
 		if (camera != null) {
 			camera.texture().invalidate();
+		}
+		for (var sound : sounds.values()) {
+			sound.texture.invalidate();
 		}
 		for (int i = 0; i < targets.length; ++i) {
 			if (targets[i] != null) {
@@ -972,7 +1072,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// What a pass starts as is an image, or what a pass draws at its own
 	// size, stretched.
 	private void initialize(
-			@NonNull ShaderRenderPipeline pipeline,
+			@Nullable ShaderRenderPipeline pipeline,
 			@NonNull ActiveBuiltins builtins,
 			@NonNull FrameInputs frame) {
 		for (int pass = 0; pass < targets.length; ++pass) {
@@ -993,7 +1093,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 				picture = textures.get(new PlanBindings.Texture(
 						initial.image(), false));
 			}
-			if (picture instanceof GlTexture2D texture) {
+			if (picture instanceof GlTexture2D texture && pipeline != null) {
 				device.applySampling(texture, Sampling.IMAGE);
 				// Into the out variable the pass reads of itself, as a
 				// reader expects; the others start empty.
@@ -1042,9 +1142,10 @@ final class PlanRuntime implements ShaderSwap.Build {
 			clocks[pass].write(passFrame, run);
 		}
 		builtins.write(pass, passFrame);
-		linked.bind(textures, camera, initializing
-				? onReset
-				: run > 0 ? inRun : inFrame);
+		linked.bind(textures, camera, sounds,
+				initializing
+						? onReset
+						: run > 0 ? inRun : inFrame);
 		var draw = linked.pass.draw();
 		if (draw != null) {
 			device.drawVertices(draw);
@@ -1079,6 +1180,40 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 		}
 		return false;
+	}
+
+	// GL thread. The problems that came up while it drew, each once.
+	@NonNull
+	List<ProjectDiagnostic> takeLate() {
+		if (late.isEmpty()) {
+			// Once a frame: nothing is made for nothing.
+			return List.of();
+		}
+		var taken = new ArrayList<>(late);
+		late.clear();
+		return taken;
+	}
+
+	// A problem with the samples of word, at the first input that reads
+	// them in a pass that is drawn.
+	@NonNull
+	private ProjectDiagnostic soundError(@NonNull String word,
+			@NonNull String problem) {
+		for (int i = 0; i < passes.size(); ++i) {
+			if (!schedule.draws(i)) {
+				continue;
+			}
+			for (var binding : passes.get(i).bindings.sounds) {
+				var input = binding.input();
+				if (!word.equals(input.source().word())) {
+					continue;
+				}
+				return new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
+						input.uniform() + " " + problem, input.file(),
+						input.line());
+			}
+		}
+		return ProjectDiagnostic.error(problem);
 	}
 
 	// A problem with an image, at the first input that reads it, or else

@@ -189,7 +189,7 @@ final class FileFixes implements CodeView.RowFix {
 					: null;
 			HostCompletion.Choice use = to != null
 					? HostCompletion.retarget(text, links.file(),
-					missing.path(), to)
+					missing.path(), to, missing.path())
 					: null;
 			// The file renamed or moved is what the line meant.
 			if (use != null) {

@@ -96,6 +96,9 @@
 
 			</de.markusfisch.android.shadereditor.widget.TouchThruDrawerLayout>
 
+			<!-- The files of the shader, while the code is read -->
+			<include layout="@layout/file_row" />
+
 			<!-- Extra keys row at the bottom -->
 			<include
 				layout="@layout/extra_keys"

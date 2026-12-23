@@ -68,7 +68,7 @@ public final class LibraryAdd {
 	// editor was.
 	private record Place(@NonNull OpenProject.Moment moment,
 			@NonNull List<ProjectPath> copied, @NonNull ProjectPath runs,
-			@NonNull Document.Selection selection, @Nullable Object state) {
+			@NonNull Document.Selection selection, @Nullable int[] state) {
 	}
 
 	// How a copy is made; done gets what became of it.
@@ -148,7 +148,7 @@ public final class LibraryAdd {
 	public void saveCopy(@NonNull OpenProject.Moment moment,
 			@NonNull ProjectPath entry, @NonNull ProjectPath shown,
 			@NonNull List<ProjectPath> paths, @NonNull Projects.Looks looks,
-			@NonNull Document.Selection selection, @Nullable Object state) {
+			@NonNull Document.Selection selection, @Nullable int[] state) {
 		copy(moment, selection, state, done -> projects.saveCopy(moment,
 				entry, shown, paths, looks, done));
 	}
@@ -163,7 +163,7 @@ public final class LibraryAdd {
 			@NonNull ProjectPath entry, @NonNull ProjectPath shown,
 			@Nullable List<ProjectPath> paths, @Nullable String about,
 			@NonNull String name, @NonNull Projects.Looks looks,
-			@NonNull Document.Selection selection, @Nullable Object state) {
+			@NonNull Document.Selection selection, @Nullable int[] state) {
 		copy(moment, selection, state, done -> projects.saveWhole(moment,
 				entry, shown, paths, about, name, looks, done));
 	}
@@ -174,7 +174,7 @@ public final class LibraryAdd {
 
 	// What becomes of it is told and shown on this screen only.
 	private void copy(@NonNull OpenProject.Moment moment,
-			@NonNull Document.Selection selection, @Nullable Object state,
+			@NonNull Document.Selection selection, @Nullable int[] state,
 			@NonNull Copier start) {
 		if (copying) {
 			tell(context.getString(R.string.copy_busy));

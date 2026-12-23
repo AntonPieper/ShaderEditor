@@ -96,10 +96,16 @@ public final class GlslSyntax implements Syntax {
 	/** Reads the syntax tree of text, or edits that of previous. */
 	@Override
 	public Names names(CharSequence text, Names previous) {
+		return names(text, previous, 100);
+	}
+
+	@Override
+	public Names names(CharSequence text, Names previous, int version) {
 		String s = text.toString();
-		ShaderTree tree = previous instanceof TreeNames read
+		ShaderTree tree = previous instanceof TreeNames read &&
+				read.tree.startVersion() == version
 				? read.tree.edit(s)
-				: ShaderTree.read(s);
+				: ShaderTree.readIn(s, version);
 		return new TreeNames(tree, names(tree),
 				GlslCompletion.Scopes.of(tree), GlslKnowledge.of(tree, s));
 	}
@@ -121,6 +127,20 @@ public final class GlslSyntax implements Syntax {
 	 */
 	public static ShaderTree tree(Names reading) {
 		return reading instanceof TreeNames read ? read.tree : null;
+	}
+
+	/**
+	 * The field word names at offset of the text reading is of, where its
+	 * struct is declared outside: typed as completion behind the "." types
+	 * it. Empty where that cannot be told, null where word there is no
+	 * member of a value whose type the text does not say.
+	 */
+	public static List<Knowledge.Symbol> field(Names reading, int offset,
+			String word, Knowledge.Scope outside) {
+		return reading instanceof TreeNames read
+				? read.knowledge.field(offset, word,
+						new GlslTyper(read.scopes, outside))
+				: null;
 	}
 
 	/** What reading, which {@link #names} gave, tells completion. */
