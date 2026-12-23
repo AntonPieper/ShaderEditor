@@ -20,6 +20,7 @@ import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
@@ -77,12 +78,15 @@ final class AboutMenu {
 	/**
 	 * What the menu offers: what the site does not have is left out, never
 	 * shown grey, and an example of the app's own is not hidden or
-	 * reported.
+	 * reported. Of one the site dropped, gone, nothing can be asked for.
 	 */
 	@NonNull
-	static List<Entry> entries(boolean example, boolean talk) {
-		List<Entry> entries = new ArrayList<>(List.of(Entry.WALLPAPER,
-				Entry.COPY, Entry.SHARE, Entry.FILES));
+	static List<Entry> entries(boolean example, boolean gone, boolean talk) {
+		List<Entry> entries = new ArrayList<>();
+		if (!gone) {
+			Collections.addAll(entries, Entry.WALLPAPER, Entry.COPY,
+					Entry.SHARE, Entry.FILES);
+		}
 		if (talk) {
 			entries.add(Entry.LIKE);
 		}
@@ -113,8 +117,9 @@ final class AboutMenu {
 	 */
 	static void show(@NonNull Context context, @NonNull String name,
 			@NonNull String author, @Nullable Index.Shader shader,
-			@NonNull String licence, boolean example, boolean report,
-			@Nullable Entry other, boolean changed, @NonNull Chosen chosen) {
+			@NonNull String licence, boolean example, boolean gone,
+			boolean report, @Nullable Entry other, boolean changed,
+			@NonNull Chosen chosen) {
 		String under = example
 				? context.getString(R.string.nav_examples)
 				: context.getString(R.string.nav_community) + " · " +
@@ -134,7 +139,7 @@ final class AboutMenu {
 			append(context, title, "\n" + line, com.google.android.material.R
 					.style.TextAppearance_Material3_BodyMedium, true);
 		}
-		List<Entry> entries = entries(example, shader != null &&
+		List<Entry> entries = entries(example, gone, shader != null &&
 				shader.talk() != null);
 		if (other != null) {
 			entries.add(0, other);

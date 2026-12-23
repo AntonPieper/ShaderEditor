@@ -330,27 +330,25 @@ public final class Projects {
 	/** See {@link CommunityShaders#versions}. On main. */
 	public void communityVersions(Index.Shader shader,
 			Consumer<CommunityShaders.Versions> done) {
-		// What was typed a moment ago counts too.
-		live().persist();
-		QUEUE.execute(() -> {
-			CommunityShaders.Versions versions = community().versions(shader);
-			main.post(() -> done.accept(versions));
-		});
+		ask(community -> community.versions(shader), done);
 	}
 
 	/** See {@link CommunityShaders#reopen}. On main. */
 	public void communityReopen(String session, Consumer<Shown> done) {
-		QUEUE.execute(() -> {
-			Shown shown = community().reopen(session);
-			main.post(() -> done.accept(shown));
-		});
+		ask(community -> community.reopen(session), done);
 	}
 
-	/** See {@link CommunityShaders#last}. On main. */
-	public void communityLast(String id, Consumer<Shown> done) {
+	private interface Question<T> {
+		T ask(CommunityShaders community);
+	}
+
+	// Community on the queue, after what was typed a moment ago is written;
+	// done gets the answer on main.
+	private <T> void ask(Question<T> question, Consumer<T> done) {
+		live().persist();
 		QUEUE.execute(() -> {
-			Shown shown = community().last(id);
-			main.post(() -> done.accept(shown));
+			T answer = question.ask(community());
+			main.post(() -> done.accept(answer));
 		});
 	}
 

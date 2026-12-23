@@ -412,8 +412,15 @@ public final class Site {
 		}
 		Index.Shader now = current(shader.id(), abort);
 		if (now != null && !now.zip().equals(shader.zip())) {
+			// The site's was is not filtered as the list's is read: the
+			// one of the entry asked for is, with that entry's own id.
+			List<String> was = new ArrayList<>(shader.was());
+			if (!now.id().equals(shader.id())) {
+				was.add(shader.id());
+			}
 			try {
-				return new Fetched(now, zipWork(now.zip(), abort));
+				return new Fetched(now.withWas(was),
+						zipWork(now.zip(), abort));
 			} catch (Failure f) {
 				if (!f.isMissing()) {
 					throw f;
