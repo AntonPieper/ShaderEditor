@@ -17,6 +17,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.snackbar.Snackbar;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -55,6 +56,7 @@ import de.markusfisch.android.shadereditor.tuning.TunedPreparation;
 import de.markusfisch.android.shadereditor.tuning.Tuner;
 import de.markusfisch.android.shadereditor.tuning.TuningSession;
 import de.markusfisch.android.shadereditor.tuning.Window;
+import de.markusfisch.android.shadereditor.widget.Message;
 
 /**
  * Opens files of folders in the editor and keeps the one open: its
@@ -203,6 +205,11 @@ public final class ProjectFileManager {
 	// said as a jump's. Until the ask ends, a screen reader hears nothing of
 	// the file left.
 	private boolean landing;
+	// The file tapped until it is shown, and what says that it is read.
+	@Nullable
+	private ProjectPath coming;
+	@Nullable
+	private Snackbar loading;
 	@Nullable
 	private String key;
 	@Nullable
@@ -370,6 +377,7 @@ public final class ProjectFileManager {
 		int ask = ++asked;
 		line = 0;
 		arrived();
+		coming = tapped ? path : null;
 		if (file == null) {
 			// Of any size until it is read. Beside another file, that one is
 			// what takes the memory until this one is shown.
@@ -497,8 +505,26 @@ public final class ProjectFileManager {
 		}
 	}
 
-	// The jump ended.
+	/**
+	 * The editor is seen again: say that the file tapped is still read, as
+	 * a small one is there before the drawer has closed.
+	 */
+	public void sayLoading() {
+		if (coming != null && !Message.isHeld()) {
+			loading = Message.make(activity,
+					activity.getString(R.string.nav_other_loading,
+							coming.getFileName()), Snackbar.LENGTH_INDEFINITE);
+			loading.show();
+		}
+	}
+
+	// What was asked for last is there, or does not come.
 	private void arrived() {
+		coming = null;
+		if (loading != null) {
+			loading.dismiss();
+			loading = null;
+		}
 		if (landing) {
 			landing = false;
 			editor.arriving(false);

@@ -1699,6 +1699,11 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
+					public void onClosed() {
+						files.sayLoading();
+					}
+
+					@Override
 					public void onOpenLibrary() {
 						libraryStart.openAgain();
 					}

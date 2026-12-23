@@ -110,7 +110,7 @@ public final class Library {
 	}
 
 	private static boolean starts(File file) {
-		if (file.length() > ProjectLimits.DEFAULT.sourceBytes()) {
+		if (file.length() > Document.MAX_BYTES) {
 			return false;
 		}
 		try {
