@@ -21,6 +21,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 
 public class UniformSourcesTest {
@@ -96,6 +97,28 @@ public class UniformSourcesTest {
 		@Override
 		public LifecycleOwner cameraOwner() {
 			return null;
+		}
+
+		// A loudspeaker that cannot sound.
+		@NonNull
+		@Override
+		public SoundPlayer.Opener speaker() {
+			return new SoundPlayer.Opener() {
+				@Override
+				public int rate() {
+					return 48000;
+				}
+
+				@Override
+				public SoundPlayer.Speaker open(@NonNull Runnable lost) {
+					return null;
+				}
+			};
+		}
+
+		@Override
+		public int soundRate() {
+			return 48000;
 		}
 	};
 

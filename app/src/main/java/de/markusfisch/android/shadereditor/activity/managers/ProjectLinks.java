@@ -30,6 +30,7 @@ import de.markusfisch.android.shadereditor.editor.AttachInput;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
 import de.markusfisch.android.shadereditor.editor.NewVertex;
+import de.markusfisch.android.shadereditor.editor.Room;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.fragment.FileLinks;
 import de.markusfisch.android.shadereditor.fragment.WordDocs;
@@ -384,11 +385,13 @@ final class ProjectLinks implements FileLinks {
 		Document document = file != null ? open.document(file) : null;
 		if (named.kind() == HostCompletion.Kind.INPUT && document != null &&
 				canAttachInput()) {
-			// Off the main thread: it reads the whole text.
+			// Off the main thread: it reads the whole text. Where there is no
+			// room for that, Replace is not offered.
 			Text text = document.text();
 			int asked = generation;
 			listings.execute(() -> {
-				String sampler = AttachInput.annotated(text.toString(), line);
+				String sampler = Room.orElse(() -> AttachInput.annotated(
+						text.toString(), line), null);
 				handler.post(() -> {
 					if (sampler != null && asked == generation &&
 							named.equals(pointed) && line == pointedLine) {

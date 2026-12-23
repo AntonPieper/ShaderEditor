@@ -110,7 +110,7 @@ public final class Library {
 	}
 
 	private static boolean starts(File file) {
-		if (file.length() > ProjectLimits.DEFAULT.sourceBytes()) {
+		if (file.length() > Document.MAX_BYTES) {
 			return false;
 		}
 		try {
@@ -124,6 +124,9 @@ public final class Library {
 					ShaderLanguage.GLSL, Text.of(text));
 		} catch (IOException e) {
 			return false;
+		} catch (OutOfMemoryError e) {
+			// Its build tells more, as OpenProject.runs has it.
+			return true;
 		}
 	}
 

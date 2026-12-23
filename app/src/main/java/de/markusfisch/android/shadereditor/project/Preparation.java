@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.editor.Room;
 import de.markusfisch.android.shadereditor.project.HostDirective.Frame;
 import de.markusfisch.android.shadereditor.project.RenderPlan.Sampling;
 import de.markusfisch.android.shadereditor.project.RenderPlan.Source;
@@ -44,11 +45,19 @@ public record Preparation(
 		roles = Collections.unmodifiableMap(new LinkedHashMap<>(roles));
 	}
 
+	public static final String NO_MEMORY = "too large to run on this device";
+
 	/** A preparation of no files at all, as for a shader of the database. */
 	public Preparation(RenderPlan plan, List<ProjectDiagnostic> diagnostics,
 			List<SourceAssembly.Dependency> uses,
 			Map<ProjectPath, ProjectFiles.Content> files) {
 		this(plan, diagnostics, uses, files, Map.of(), false);
+	}
+
+	/** Whether it has no plan for lack of memory. */
+	public boolean isNoMemory() {
+		return plan == null && diagnostics.size() == 1 &&
+				NO_MEMORY.equals(diagnostics.get(0).message());
 	}
 
 	public Preparation asTemporary() {
@@ -60,13 +69,30 @@ public record Preparation(
 	 * Prepare entry, a text file of any name. Each file is read once, and
 	 * only the manifest, entry and the files it depends on are read. What
 	 * a file an input names is, a picture or a pass, is told from those
-	 * bytes; images are not decoded.
+	 * bytes; images are not decoded. Where this device has not the memory
+	 * for it, that is the error.
 	 */
 	public static Preparation prepare(
 			ProjectFiles files,
 			ProjectPath entry,
 			ProjectLimits limits,
 			Builtins builtins) {
+		try {
+			return read(files, entry, limits, builtins);
+		} catch (OutOfMemoryError e) {
+			return noMemory(entry);
+		}
+	}
+
+	/** Of a shader this device has not the memory to put together. */
+	public static Preparation noMemory(ProjectPath entry) {
+		return new Preparation(null, List.of(new ProjectDiagnostic(
+				ProjectDiagnostic.Severity.ERROR, NO_MEMORY, entry, 0)),
+				List.of(), Map.of());
+	}
+
+	private static Preparation read(ProjectFiles files, ProjectPath entry,
+			ProjectLimits limits, Builtins builtins) {
 		CapturedFiles captured = new CapturedFiles(files, limits);
 		List<ProjectDiagnostic> diagnostics = new ArrayList<>();
 		ProjectParseResult<ProjectManifest> manifest = readManifest(captured);
@@ -225,7 +251,12 @@ public record Preparation(
 
 	// For a folder in which nothing runs; none when valid or absent.
 	public static List<ProjectDiagnostic> checkManifest(ProjectFiles files) {
-		ProjectParseResult<ProjectManifest> manifest = readManifest(files);
+		ProjectParseResult<ProjectManifest> manifest = Room.orElse(
+				() -> readManifest(files), ProjectParseResult.error(
+						CapturedFiles.problem(ProjectManifest.FILE,
+								new ProjectFiles.Failed(
+										ProjectFiles.NO_MEMORY)),
+						ProjectManifest.FILE, 0));
 		return manifest != null && !manifest.isSuccess()
 				? List.of(manifest.diagnostic())
 				: List.of();
