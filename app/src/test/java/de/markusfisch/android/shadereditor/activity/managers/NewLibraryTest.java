@@ -90,7 +90,8 @@ public class NewLibraryTest {
 		// As the editor opens it next.
 		OpenProject[] editor = {null};
 		holds.open(projects.libraryKey(), it -> editor[0] = it.project());
-		until(() -> editor[0] != null);
+		// What runs is known once the folder is read.
+		until(() -> editor[0] != null && editor[0].running() != null);
 		assertEquals("glow/main.frag", editor[0].running().toString());
 	}
 
