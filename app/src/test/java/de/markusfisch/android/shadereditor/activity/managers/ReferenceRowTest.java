@@ -5,6 +5,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
+import android.os.Looper;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.TextView;
@@ -24,6 +25,7 @@ import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
 
 import java.lang.reflect.Proxy;
+import java.util.Collections;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -68,7 +70,7 @@ public class ReferenceRowTest {
 		keys.showReference(new ExtraKeysManager.Reference("noise.glsl", null,
 				ExtraKeysManager.Reference.Kind.CODE, "hash21, valueNoise",
 				null, nothing, nothing, null));
-		Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
 	}
 
 	private MaterialButton button(int id) {
@@ -117,6 +119,71 @@ public class ReferenceRowTest {
 		assertWhole(R.id.reference_look_up);
 		assertWhole(R.id.reference_open);
 		assertTrue(button(R.id.reference_open).getIcon() != null);
+	}
+
+	// Open is never lost, at any width, text size, language or name on the
+	// key back; Look up goes only where the two do not fit. On Android 6 a
+	// row filled to the last pixel gave the names their whole width and
+	// pushed the actions out of the strip.
+	@Test
+	@Config(sdk = {23, 35})
+	public void openStaysWhateverTheRoom() {
+		// Long enough to be cut also where text is not measured, on 23.
+		String longName = String.join("", Collections.nCopies(40, "noise_"));
+		for (String language : new String[]{"en", "ru", "zh-rCN"}) {
+			RuntimeEnvironment.setQualifiers("+" + language);
+			for (int width : new int[]{320, 360, 411}) {
+				RuntimeEnvironment.setQualifiers("+w" + width + "dp-xxhdpi");
+				for (float font : new float[]{1, 1.3f, 2}) {
+					lay(font, null);
+					// One screen for the three: only the key back differs.
+					for (String back : new String[]{null, "a.glsl", longName}) {
+						keys.showBack(back, 0, back != null ? () -> {
+						} : null);
+						Shadows.shadowOf(Looper.getMainLooper()).idle();
+						String at = language + " " + width + " " + font + " " +
+								(back == null ? 0 : back.length());
+						assertInStrip(at, R.id.reference_open);
+						MaterialButton lookUp = button(R.id.reference_look_up);
+						if (lookUp.getVisibility() == View.VISIBLE) {
+							assertInStrip(at, R.id.reference_look_up);
+						} else {
+							assertTrue(at, width == 320 && font == 2 &&
+									back != null);
+						}
+						if (back != null) {
+							assertInStrip(at, R.id.back_to_file);
+						}
+					}
+				}
+			}
+		}
+	}
+
+	// The row Android 6 got wrong: filled to the last pixel. Text is about
+	// a pixel a letter there, so the strip is narrower than a phone's.
+	@Test
+	@Config(sdk = 23, qualifiers = "w220dp-h640dp-xxhdpi")
+	public void onAndroid6AFullRowKeepsItsActions() {
+		lay(2, String.join("", Collections.nCopies(200, "noise_")));
+		assertInStrip("open", R.id.reference_open);
+		assertInStrip("look up", R.id.reference_look_up);
+	}
+
+	private void assertInStrip(String at, int id) {
+		View view = root.findViewById(id);
+		View strip = root.findViewById(R.id.extra_keys);
+		assertEquals(at, View.VISIBLE, view.getVisibility());
+		int right = view.getRight();
+		for (View parent = (View) view.getParent(); parent != strip;
+				parent = (View) parent.getParent()) {
+			right += parent.getLeft();
+		}
+		assertTrue(at + ": " + right, view.getWidth() > 0 &&
+				right <= strip.getWidth() - strip.getPaddingRight());
+		if (id != R.id.back_to_file) {
+			assertWhole(id);
+		}
 	}
 
 	@Test
