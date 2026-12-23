@@ -8,11 +8,14 @@ import android.view.Window;
 import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
 
+import de.markusfisch.android.shadereditor.R;
+
 public class SoftKeyboard {
 	public static void hide(Context context, View view) {
 		if (context != null && view != null) {
 			InputMethodManager imm = ((InputMethodManager) context.getSystemService(
 					Context.INPUT_METHOD_SERVICE));
+			want(view, false);
 			if (imm != null) {
 				imm.hideSoftInputFromWindow(view.getWindowToken(), 0);
 			}
@@ -22,12 +25,40 @@ public class SoftKeyboard {
 	/** Show the keyboard for view, which takes the focus. */
 	public static void show(Context context, View view) {
 		if (context != null && view != null && view.requestFocus()) {
+			want(view, true);
 			InputMethodManager imm = ((InputMethodManager) context.getSystemService(
 					Context.INPUT_METHOD_SERVICE));
 			if (imm != null) {
 				imm.showSoftInput(view, 0);
 			}
 		}
+	}
+
+	/**
+	 * Follow whether window's keyboard is wanted: as last asked for with
+	 * show() or hide(), or as last seen to come or go, whichever is newer.
+	 * So one asked for that is not up yet counts, and a window that saw
+	 * and asked for nothing keeps wanted, what it was before it.
+	 */
+	public static void follow(Window window, boolean wanted) {
+		View view = window.getDecorView();
+		want(view, wanted);
+		boolean[] up = {false};
+		view.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
+			if (up[0] != isOpen(view)) {
+				up[0] = !up[0];
+				want(view, up[0]);
+			}
+		});
+	}
+
+	public static boolean isWanted(Window window) {
+		return Boolean.TRUE.equals(
+				window.getDecorView().getTag(R.id.keyboard_wanted));
+	}
+
+	private static void want(View view, boolean wanted) {
+		view.getRootView().setTag(R.id.keyboard_wanted, wanted);
 	}
 
 	/**

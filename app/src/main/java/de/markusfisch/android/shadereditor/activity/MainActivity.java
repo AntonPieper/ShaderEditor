@@ -90,11 +90,14 @@ public class MainActivity extends AppCompatActivity {
 				}
 			};
 	private DataSource dataSource;
+	// SoftKeyboard.isWanted(), as the state saves it.
 	private boolean keyboardOpen;
 
 	@Override
 	protected void onCreate(@Nullable Bundle state) {
 		super.onCreate(state);
+		keyboardOpen = state != null && state.getBoolean(KEYBOARD_OPEN);
+		SoftKeyboard.follow(getWindow(), keyboardOpen);
 		setContentView(R.layout.activity_main);
 		SystemBarMetrics.initMainLayout(this, null, null);
 
@@ -328,9 +331,9 @@ public class MainActivity extends AppCompatActivity {
 
 	@Override
 	protected void onPause() {
-		// Read while the window still has it: it may be gone by the time
-		// the state is saved, once another app is in front.
-		keyboardOpen = SoftKeyboard.isOpen(getWindow().getDecorView());
+		// Read now: the keyboard may be gone by the time the state is
+		// saved, once another app is in front.
+		keyboardOpen = SoftKeyboard.isWanted(getWindow());
 		// A dialog over the app pauses it too: tuning goes on, and the
 		// screen saves once it stops.
 		if (ShaderEditorApp.preferences.autoSave() && !screen.isTuning()) {
@@ -385,7 +388,7 @@ public class MainActivity extends AppCompatActivity {
 				screen.open().getShorterSubtitles(),
 				screen.open().isModified());
 		screen.onPostCreate();
-		if (state != null && !state.getBoolean(KEYBOARD_OPEN)) {
+		if (state != null && !keyboardOpen) {
 			SoftKeyboard.keepClosed(getWindow());
 		}
 		if (uiManager.drawerToggle != null) {
@@ -395,7 +398,7 @@ public class MainActivity extends AppCompatActivity {
 		// file is open again.
 		if (FindBar.wasOpen(state)) {
 			editorFragment.whenFindable(code -> findBar().restore(state,
-					code, findViewById(R.id.toolbar)));
+					code, findViewById(R.id.toolbar), keyboardOpen));
 		} else if (state != null && state.getBoolean(CODE_TYPING)) {
 			// Android 6 does not bring it back itself.
 			editorFragment.whenFindable(CodeView::showKeyboardWhenFocused);

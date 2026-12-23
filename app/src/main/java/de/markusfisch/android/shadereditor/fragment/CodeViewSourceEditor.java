@@ -458,8 +458,8 @@ final class CodeViewSourceEditor {
 		// put in after is converted.
 		converting = shaderToy ? getText() : null;
 		convert = shaderToy;
-		if (state instanceof int[] scroll && scroll.length == 2) {
-			view.scrollTo(scroll[0], scroll[1]);
+		if (state instanceof int[] place) {
+			view.restorePlace(place);
 		} else {
 			view.bringCaretIntoView();
 		}
@@ -480,7 +480,7 @@ final class CodeViewSourceEditor {
 	 */
 	@Nullable
 	public Object getDocumentState() {
-		return new int[]{view.getScrollX(), view.getScrollY()};
+		return view.place();
 	}
 
 	// What is kept in memory over a rotation: the history, and the sheet

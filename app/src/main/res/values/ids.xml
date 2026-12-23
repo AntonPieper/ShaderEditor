@@ -14,4 +14,6 @@
 	<item name="row_fix_2" type="id" />
 	<!-- The permissions a screen waits for after a denial. -->
 	<item name="engine_permission_pending" type="id" />
+	<!-- On a window's decor view: SoftKeyboard.follow(). -->
+	<item name="keyboard_wanted" type="id" />
 </resources>

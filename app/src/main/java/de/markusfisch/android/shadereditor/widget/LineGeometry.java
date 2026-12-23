@@ -63,6 +63,14 @@ final class LineGeometry {
 				offset(anchor, oldLine, oldHeight);
 	}
 
+	// Whether any of line n is between visibleTop and visibleBottom from the
+	// view's top at scrollY.
+	boolean shows(int scrollY, int n, float visibleTop, float visibleBottom) {
+		float top = top(n);
+		return top + lineHeight > scrollY + visibleTop &&
+				top < scrollY + visibleBottom;
+	}
+
 	// Nearest scrollY that shows line n, with its row, between visibleTop and
 	// visibleBottom from the view's top; the line itself wins when both do not
 	// fit.

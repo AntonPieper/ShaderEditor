@@ -372,6 +372,9 @@ public class CodeView extends View {
 	// A request before the window has the focus is dropped.
 	private boolean keyboardOnFocus;
 	private boolean caretIntoViewWhenLaidOut;
+	// The place put back had the caret in sight: what next takes room, as
+	// the keyboard does after a turn, keeps it so.
+	private boolean revealAtShrink;
 	// With it, a place is shown as a jump shows it, not just in view.
 	private boolean showWhenLaidOut;
 	// The axis a drag is locked to.
@@ -975,6 +978,7 @@ public class CodeView extends View {
 	@Override
 	public void scrollTo(int x, int y) {
 		caretIntoViewWhenLaidOut = false;
+		revealAtShrink = false;
 		scrollInside(x, y);
 	}
 
@@ -994,33 +998,47 @@ public class CodeView extends View {
 			showFound();
 		} else if (caretIntoViewWhenLaidOut && showWhenLaidOut) {
 			showFound();
-		} else if (caretIntoViewWhenLaidOut ||
-				(h < oldh && isFocused() && caretWasOnScreen(oldh))) {
-			// A keyboard that comes up leaves a place scrolled to as it is,
-			// as after a rotation: only a caret that was seen stays seen.
+		} else if (caretIntoViewWhenLaidOut) {
+			bringCaretIntoView();
+		} else if (h < oldh && revealAtShrink && isFocused()) {
+			revealAtShrink = false;
 			bringCaretIntoView();
 		} else {
 			int scrollY = getScrollY();
-			// The row of the caret's line stays in view with it.
-			int caret = document != null
-					? document.text().lineOf(document.selection().head())
-					: -1;
-			if (h < oldh && caret >= 0 && caret == lines.rowLine() &&
-					anchorLine() == caret) {
-				scrollY = revealLine(scrollY, caret);
+			if (h < oldh && document != null) {
+				// A caret that was seen stays seen, and the row of its line
+				// in view with it; a place scrolled away from it stays. Up
+				// and down only: a keyboard takes no width.
+				int caret = document.text().lineOf(document.selection().head());
+				if ((isFocused() || caret == lines.rowLine()) &&
+						inSight(caret, oldh)) {
+					scrollY = revealLine(scrollY, caret);
+				}
 			}
 			scrollInside(getScrollX(), scrollY);
 		}
 	}
 
-	private boolean caretWasOnScreen(int height) {
-		if (document == null) {
-			return false;
-		}
-		float top = lineTop(document.text().lineOf(
-				document.selection().head())) - getScrollY();
-		return top + appearance.lineHeight > insets.top &&
-				top < height - insets.bottom;
+	/** Where the view is scrolled to, and whether the caret is seen there. */
+	@NonNull
+	public int[] place() {
+		boolean seen = revealAtShrink || document != null && inSight(
+				document.text().lineOf(document.selection().head()),
+				getHeight());
+		return new int[]{getScrollX(), getScrollY(), seen ? 1 : 0};
+	}
+
+	/** Scroll back to what place() returned. */
+	public void restorePlace(@NonNull int[] place) {
+		scrollTo(place[0], place[1]);
+		revealAtShrink = place[2] != 0;
+	}
+
+	// Whether any of line n is on screen in a view of this height.
+	private boolean inSight(int n, int height) {
+		float textTop = textTop();
+		return lines.shows(getScrollY(), n, insets.top - textTop,
+				height - insets.bottom - textTop);
 	}
 
 	@Override
@@ -1036,6 +1054,7 @@ public class CodeView extends View {
 			edgeBottom.onAbsorb(velocity);
 		}
 		caretIntoViewWhenLaidOut = false;
+		revealAtShrink = false;
 		scrollInside(scroller.getCurrX(), y, true);
 		postInvalidateOnAnimation();
 	}
@@ -1160,6 +1179,7 @@ public class CodeView extends View {
 				ViewConfiguration config = ViewConfiguration.get(getContext());
 				scroller.forceFinished(true);
 				caretIntoViewWhenLaidOut = false;
+				revealAtShrink = false;
 				scrollInside(getScrollX() + Math.round(h *
 								ViewConfigurationCompat
 										.getScaledHorizontalScrollFactor(config,
@@ -1842,6 +1862,7 @@ public class CodeView extends View {
 			edgeRight.onPull((x - maxX) / w, e.getY() / h);
 		}
 		caretIntoViewWhenLaidOut = false;
+		revealAtShrink = false;
 		scrollInside(Math.round(x), Math.round(y), true);
 		postInvalidateOnAnimation();
 	}
@@ -3132,9 +3153,7 @@ public class CodeView extends View {
 	// line on screen.
 	private int anchorLine() {
 		int caret = document.text().lineOf(document.selection().head());
-		float top = lineTop(caret) - getScrollY();
-		if (top + appearance.lineHeight > insets.top &&
-				top < getHeight() - insets.bottom) {
+		if (inSight(caret, getHeight())) {
 			return caret;
 		}
 		return lineAt(getScrollY() + insets.top);
