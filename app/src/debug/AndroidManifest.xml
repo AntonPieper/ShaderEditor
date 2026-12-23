@@ -62,9 +62,14 @@
 			android:theme="@style/Theme.ShaderEditor"
 			android:windowSoftInputMode="adjustResize"/>
 		<!-- Compiles the GLSL probes in assets/driver-probes with the
-			device's driver; Firebase Test Lab starts it as a game loop. -->
+			device's driver. -->
 		<activity
 			android:name=".probe.DriverProbeActivity"
+			android:exported="true"/>
+		<!-- Spike: the phone lab; Firebase Test Lab starts it as a game
+			loop, its cases run in a process of their own. -->
+		<activity
+			android:name=".probe.LabActivity"
 			android:exported="true">
 			<intent-filter>
 				<action android:name="com.google.intent.action.TEST_LOOP"/>
@@ -72,5 +77,9 @@
 				<data android:mimeType="application/javascript"/>
 			</intent-filter>
 		</activity>
+		<service
+			android:name=".probe.LabService"
+			android:exported="false"
+			android:process=":lab"/>
 	</application>
 </manifest>
