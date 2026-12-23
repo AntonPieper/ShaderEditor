@@ -174,10 +174,12 @@ public final class SoundPlayer {
 	}
 
 	// Whether the sound is the same whenever it is made: then up to a
-	// second is made at once. What was made before is made again.
+	// second is made at once, and made again when this is told.
 	public synchronized void setAhead(boolean ahead) {
+		if (this.ahead) {
+			run.next = Math.min(run.next, run.taken + lead * BLOCK);
+		}
 		this.ahead = ahead;
-		run.next = Math.min(run.next, run.taken + lead * BLOCK);
 		changed();
 	}
 
@@ -231,7 +233,11 @@ public final class SoundPlayer {
 		long before = shown;
 		if (speaker == null) {
 			shown = ring.written();
-			run.heard += frames;
+			// Only while nobody wants it: else the sound waits for what it
+			// is heard through, and is not left behind.
+			if (!audible && !read) {
+				run.heard += frames;
+			}
 		} else {
 			if (!(speaker instanceof Picture picture)) {
 				shown = Math.min(ring.written(),
