@@ -67,6 +67,7 @@ public final class Projects {
 	// app's own, on the disk of the library.
 	private static final String COPYING = "copying";
 	private static final String COMMUNITY = "community";
+	public static final String NO_MEMORY = "it does not fit into memory";
 	private static final long COMMUNITY_CACHE = 20L << 20;
 	// The one queue every project of the process works on storage on.
 	private static final Executor QUEUE =
@@ -566,6 +567,8 @@ public final class Projects {
 				sharing = read(whole, builtins);
 			} catch (IOException | RuntimeException e) {
 				problem = e.getMessage();
+			} catch (OutOfMemoryError e) {
+				problem = NO_MEMORY;
 			}
 			Sharing shared = sharing;
 			String reason = problem;
@@ -828,7 +831,7 @@ public final class Projects {
 			return task.run();
 		} catch (RuntimeException | OutOfMemoryError e) {
 			return failure.of(e instanceof OutOfMemoryError
-					? "it does not fit into memory"
+					? NO_MEMORY
 					: e.getMessage() != null
 							? e.getMessage()
 							: e.getClass().getSimpleName());
@@ -914,14 +917,22 @@ public final class Projects {
 				});
 	}
 
+	/**
+	 * What Android gives an app that asks for no large heap: what is only
+	 * kept to be fast is measured by it, as the rest is for large texts.
+	 */
+	public static long usualMemory(Context context) {
+		ActivityManager manager = (ActivityManager)
+				context.getSystemService(Context.ACTIVITY_SERVICE);
+		return manager.getMemoryClass() * 1024L * 1024;
+	}
+
 	private LiveProjects live() {
 		synchronized (Projects.class) {
 			if (live == null) {
-				ActivityManager manager = (ActivityManager)
-						context.getSystemService(Context.ACTIVITY_SERVICE);
 				live = new LiveProjects(sessions, QUEUE, main::post,
 						main::postDelayed, OpenProject.budget(
-								manager.getMemoryClass() * 1024L * 1024));
+								usualMemory(context)));
 			}
 			return live;
 		}

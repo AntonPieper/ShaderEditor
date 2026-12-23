@@ -3,17 +3,18 @@ package de.markusfisch.android.shadereditor.tuning;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import de.markusfisch.android.shadereditor.editor.Room;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.opengl.Tuning;
 import de.markusfisch.android.shadereditor.project.Builtins;
 import de.markusfisch.android.shadereditor.project.Control;
 import de.markusfisch.android.shadereditor.project.Preparation;
+import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectLimits;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -32,6 +33,9 @@ import de.markusfisch.android.shadereditor.tree.ShaderTree;
 public final class ControlValues {
 	/** What the uniform of an adjusted control is called; a number follows. */
 	private static final String PREFIX = "se_control";
+	// Of the shader that runs.
+	static final String NOT_CHOSEN = "runs with the values of its text: " +
+			"with the chosen ones it is too large for this device";
 
 	/**
 	 * replacements go into the text, the tunings of uniforms to the
@@ -177,37 +181,58 @@ public final class ControlValues {
 			@NonNull Map<Control.Key, double[]> values, boolean adjusting,
 			@NonNull Builtins builtins) {
 		Build none = new Build(List.of(), Map.of());
+		Made made = Room.orElse(() -> made(preparation, entry, values,
+				adjusting, builtins, new Made(preparation, none)), null);
+		if (made != null) {
+			return made;
+		}
+		// The author's build stands, and says so.
+		List<ProjectDiagnostic> told = new ArrayList<>(
+				preparation.diagnostics());
+		told.add(new ProjectDiagnostic(ProjectDiagnostic.Severity.WARNING,
+				NOT_CHOSEN, entry, 0));
+		return new Made(new Preparation(preparation.plan(), told,
+				preparation.uses(), preparation.files(), preparation.roles(),
+				preparation.temporary()), none);
+	}
+
+	// Null where there is no room for its build.
+	private static Made made(Preparation preparation, ProjectPath entry,
+			Map<Control.Key, double[]> values, boolean adjusting,
+			Builtins builtins, Made as) {
 		RenderPlan plan = preparation.plan();
 		if (plan == null || values.isEmpty() && !adjusting) {
-			return new Made(preparation, none);
+			return as;
 		}
 		Map<ProjectPath, ProjectFiles.Content> read = preparation.files();
 		Map<ProjectPath, Text> texts = new HashMap<>();
 		for (Control control : plan.controls()) {
 			if (!texts.containsKey(control.file())) {
-				texts.put(control.file(), Text.of(SourceText.decode(
-						read.get(control.file()).bytes())));
+				ProjectFiles.Content content = read.get(control.file());
+				texts.put(control.file(), content.text() != null
+						? content.text()
+						: Text.of(SourceText.decode(content.bytes())));
 			}
 		}
 		Build build = build(texts::get, plan.controls(), values, adjusting
 				? uniforms(plan)
 				: Map.of());
 		if (build.replacements().isEmpty()) {
-			return new Made(preparation, none);
+			return as;
 		}
 		Map<ProjectPath, ProjectFiles.Content> files = new HashMap<>(read);
 		for (Map.Entry<ProjectPath, Text> text : TunedPreparation.texts(
 				texts::get, build.replacements()).entrySet()) {
-			byte[] bytes = text.getValue().toString().getBytes(
-					StandardCharsets.UTF_8);
-			files.put(text.getKey(), new ProjectFiles.Content(bytes,
-					ProjectFiles.revision(bytes)));
+			files.put(text.getKey(), ProjectFiles.content(text.getValue()));
 		}
 		Preparation built = Preparation.prepare(
 				preparation.reading(files), entry,
 				ProjectLimits.DEFAULT, builtins);
+		if (built.isNoMemory()) {
+			return null;
+		}
 		return built.plan() == null
-				? new Made(preparation, none)
+				? as
 				: new Made(new Preparation(built.plan(),
 				preparation.diagnostics(), preparation.uses(),
 				built.files(), preparation.roles(), true), build);
@@ -224,7 +249,7 @@ public final class ControlValues {
 		// The stages of the programs, each with the files it reads.
 		List<ShaderTree> trees = new ArrayList<>();
 		List<SourceMap> stages = new ArrayList<>();
-		for (RenderPlan.Program program : plan.programs()) {
+		for (RenderPlan.Program program : plan.allPrograms()) {
 			trees.addAll(TunedPreparation.trees(program));
 			stages.add(program.sourceMap());
 			if (program.vertex() != null) {

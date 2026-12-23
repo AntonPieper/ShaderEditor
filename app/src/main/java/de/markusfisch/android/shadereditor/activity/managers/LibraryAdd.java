@@ -169,6 +169,10 @@ public final class LibraryAdd {
 				UniformTable.builtins(), done));
 	}
 
+	void notCopied(@NonNull String problem) {
+		tell(context.getString(R.string.copy_not_saved, problem));
+	}
+
 	// What becomes of it is told and shown on this screen only.
 	private void copy(@NonNull OpenProject.Moment moment,
 			@NonNull Document.Selection selection, @Nullable int[] state,
@@ -183,8 +187,7 @@ public final class LibraryAdd {
 			if (destroyed) {
 				return;
 			} else if (made.runs() == null) {
-				tell(context.getString(R.string.copy_not_saved,
-						made.problem()));
+				notCopied(made.problem());
 				return;
 			} else if (made.problem() != null) {
 				// The copy is there; its quality or limit not.
@@ -216,8 +219,7 @@ public final class LibraryAdd {
 			if (destroyed) {
 				return;
 			} else if (made.path() == null) {
-				tell(context.getString(R.string.copy_not_saved,
-						made.problem()));
+				notCopied(made.problem());
 			} else {
 				show(made.path(), null, true);
 			}

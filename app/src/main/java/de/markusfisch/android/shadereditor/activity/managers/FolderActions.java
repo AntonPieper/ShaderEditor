@@ -104,11 +104,11 @@ final class FolderActions {
 					source.namesBeside(path));
 			case RENAME -> {
 				List<String> names = source.namesBeside(path);
-				ask(project, path, told -> rename(key, project, path, names,
-						told.lines()));
+				ask(project, path, told ->
+						rename(key, project, path, names, told));
 			}
 			case MOVE -> ask(project, path, told ->
-					move(key, project, path, level, told.lines()));
+					move(key, project, path, level, told));
 			case DELETE -> delete(key, project, path, row.name(),
 					row.kind() == Row.Kind.FOLDER);
 			default -> {
@@ -153,7 +153,8 @@ final class FolderActions {
 
 	private void rename(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull List<String> names,
-			@NonNull List<HostDirectives.Reference> named) {
+			@NonNull OpenProject.Readers told) {
+		List<HostDirectives.Reference> named = told.lines();
 		// Its own name, also where a row names it by its path.
 		String old = path.getFileName();
 		names.remove(old);
@@ -164,7 +165,9 @@ final class FolderActions {
 		shown[0] = RenameDialog.show(activity, R.string.nav_rename,
 				R.string.nav_rename, old, name ->
 						NewSheet.describe(activity, naming.check(name), name),
-				also == null ? uses(project, path) : null, also, name -> {
+				told.givenUp() ? readers(told)
+						: also == null ? uses(project, path) : null,
+				also, name -> {
 					ProjectPath to = sibling(path, name);
 					if (to == null || name.equals(old)) {
 						shown[0].dismiss();
@@ -220,7 +223,8 @@ final class FolderActions {
 	// it: without them it is broken.
 	private void move(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull Level from,
-			@NonNull List<HostDirectives.Reference> named) {
+			@NonNull OpenProject.Readers told) {
+		List<HostDirectives.Reference> named = told.lines();
 		String file = path.getFileName();
 		host.chooseFolder(from, file, (chooser, level, name) -> {
 			ProjectPath to = ProjectPath.parse(level.path() != null
@@ -234,11 +238,9 @@ final class FolderActions {
 				if (moved instanceof OpenProject.Renamed) {
 					RenameReferences.change(project, named, path, to, rename,
 							() -> project.otherLibraries(path, to, other ->
-									host.tell(activity.getString(other
-											? R.string.nav_moved_libraries
-											: R.string.nav_moved, file, name),
-											() -> undo(rename),
-											() -> holds.release(project))));
+							host.tell(moved(file, name, told, other),
+									() -> undo(rename),
+									() -> holds.release(project))));
 					follow(project, running, path, to);
 					host.changed(key, to);
 				} else {
@@ -256,6 +258,14 @@ final class FolderActions {
 			RenameReferences.load(project, named, rename, () ->
 					project.rename(path, to, done));
 		});
+	}
+
+	private String moved(@NonNull String file, @NonNull String to,
+			@NonNull OpenProject.Readers told, boolean otherLibraries) {
+		String moved = activity.getString(otherLibraries
+				? R.string.nav_moved_libraries
+				: R.string.nav_moved, file, to);
+		return told.givenUp() ? moved + ". " + readers(told) : moved;
 	}
 
 	// One Undo in a file whose lines the rename changed renames the file
@@ -470,12 +480,14 @@ final class FolderActions {
 	}
 
 	// The shaders that read it, the running one first, two named; nothing
-	// where none is known to.
+	// where none does.
 	@Nullable
 	private CharSequence readers(@NonNull OpenProject.Readers readers) {
 		List<ProjectPath> users = readers.users();
 		if (users.isEmpty()) {
-			return null;
+			return readers.givenUp()
+					? activity.getString(R.string.nav_read_by_unknown)
+					: null;
 		}
 		String named = users.get(0).getFileName() + (users.size() > 1
 				? ", " + users.get(1).getFileName() : "");

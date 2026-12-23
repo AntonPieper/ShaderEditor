@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.editor;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -142,6 +143,15 @@ public class ShaderInputsTest {
 
 	private static String input(String path) {
 		return "#pragma se input \"" + path + "\"\nuniform sampler2D s;";
+	}
+
+	@Test
+	public void aFileThereIsNoRoomForIsNotKnownToReadNothing() {
+		stored.put(path("near.frag"), input("main.frag"));
+		RoomKept.none(() -> assertNull(
+				inputs.reads(path("near.frag"), MAIN)));
+		// It is asked again.
+		assertTrue(inputs.reads(path("near.frag"), MAIN));
 	}
 
 	private static ProjectPath path(String path) {

@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.concurrent.Executor;
 
 import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.editor.RoomKept;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.FileTexts.Opened;
 import de.markusfisch.android.shadereditor.project.FileTexts.Opening;
@@ -232,6 +233,22 @@ public class FileTextsTest {
 		store.put("main.frag", new byte[]{0});
 
 		assertEquals(FileTexts.Found.NOT_TEXT, reread(MAIN).found());
+	}
+
+	// That it cannot be compared now is no conflict.
+	@Test
+	public void aTextThereIsNoRoomToCompareIsNoConflict() {
+		store.put("main.frag", "one");
+		document = new Document(opened(MAIN, 3));
+		document.replace(0, 3, Text.of("mine"));
+		store.put("main.frag", "\n".repeat(1 << 16));
+		FileTexts.Checked[] checked = {null};
+
+		texts.compare(MAIN, base, document.text(), c -> checked[0] = c);
+		RoomKept.none(worker::run);
+		main.run();
+
+		assertEquals(FileTexts.Found.UNAVAILABLE, checked[0].found());
 	}
 
 	@Test

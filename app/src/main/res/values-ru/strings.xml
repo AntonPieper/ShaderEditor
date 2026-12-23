@@ -173,6 +173,8 @@
 	<string name="start_random">Random value from 0.0 to 1.0, initialized at load</string>
 	<string name="media_volume_level">Уровень громкости с 0.0 до 1.0</string>
 	<string name="microphone_amplitude">Громкость звука, входящего в микрофон с 0.0 до 1.0</string>
+	<string name="sound_sample">В звуке первый отсчёт рисуемого блока, в картинке тот, что слышен сейчас</string>
+	<string name="sound_rate">Частота дискретизации всего звука, отсчётов в секунду</string>
 
 	<!-- UniformSampler2dPageFragment -->
 	<string name="texture_preview">Предпросмотр текстуры</string>
@@ -331,6 +333,7 @@
 	<string name="nav_role_include">Included by %1$s</string>
 	<string name="nav_role_texture">Texture of %1$s</string>
 	<string name="nav_role_vertex">Vertex shader of %1$s</string>
+	<string name="nav_role_sound">Звук для %1$s</string>
 	<!-- A part of the drawer's path, its place in the path: "Examples, 2 of 3" -->
 	<string name="nav_path_part">%1$s, %2$d of %3$d</string>
 	<string name="nav_read_only">Read-only</string>
@@ -450,6 +453,7 @@
 	<string name="nav_insert_where">Open a shader of this folder to insert it as a texture.</string>
 	<string name="nav_insert_not_shader">%1$s is no shader: open a shader of this folder to insert this image as a texture.</string>
 	<string name="nav_insert_reads_already">%1$s reads this picture already.</string>
+	<string name="nav_input_reads_already">Line %1$d reads this already.</string>
 	<string name="nav_replace_picks">Replace picks another input for %1$s in %2$s.</string>
 	<string name="nav_insert_another_file">The editor shows another file now: open the picture again to insert it.</string>
 	<string name="nav_insert_not_now">Not inserted: %1$s cannot take this picture now. Open the picture again to see why.</string>
@@ -510,6 +514,7 @@
 	<string name="nav_used_by">%s, which runs, uses this file.</string>
 	<string name="nav_read_by">Used by %s</string>
 	<string name="nav_read_by_more">Used by %1$s and %2$d more</string>
+	<string name="nav_read_by_unknown">The folder is too large to look up which files use this one</string>
 	<string name="nav_cannot_rename">%1$s cannot be renamed: %2$s</string>
 	<string name="nav_cannot_move">%1$s cannot be moved: %2$s</string>
 	<string name="nav_moved">%1$s moved to %2$s</string>
@@ -541,6 +546,7 @@
 	<string name="library_not_added">The shader could not be made: %s</string>
 	<string name="library_not_opened">The shaders could not be opened: %s</string>
 	<string name="file_not_run_after_crash">Shader Editor closed while %s was starting. It does not run again by itself.</string>
+	<string name="file_not_opened_after_memory">Shader Editor closed for lack of memory while %s was open. It does not open again by itself.</string>
 	<string name="cannot_install_wallpaper">The wallpaper was not set: %s</string>
 	<string name="nothing_runs_here">nothing runs here</string>
 	<string name="wallpaper_shader_has_errors">the shader has errors</string>
@@ -568,6 +574,7 @@
 	<string name="file_cannot_open">%1$s cannot be opened: %2$s</string>
 	<string name="showing_last_picture">Showing the last picture that worked</string>
 	<string name="file_read_only">%s is read-only. Save a copy to keep your changes.</string>
+	<string name="file_read_only_add">%s: только чтение. Сохраните копию, чтобы добавить это.</string>
 	<string name="copy_not_saved">The copy was not saved: %s</string>
 	<string name="copy_saved">Copy saved</string>
 	<string name="copy_kept">These files were in your library already and are kept as they are. The copy uses them, not the example\'s own:%s</string>
@@ -619,6 +626,10 @@
 	<string name="a11y_takes_nothing">%1$s takes nothing</string>
 	<string name="a11y_uses_of">Uses of %1$s</string>
 	<string name="docs_name">Name</string>
+	<string name="docs_microphone_kind">Источник входа</string>
+	<string name="docs_microphone">Последние 2048 отсчётов микрофона в одной строке, самый новый справа, от -1 до 1, одинаково в красном и зелёном. Запись идёт, только если её читает проход.</string>
+	<string name="docs_sound_kind">Звук шейдера</string>
+	<string name="docs_sound">Шейдер, который создаёт звук этого шейдера. Каждый его пиксель — один отсчёт от -1 до 1, красный для левого канала, зелёный для правого: int n = soundSample + int(gl_FragCoord.x). Звука нет, пока вы его не включите. Как вход: 2048 последних услышанных отсчётов, самый новый справа, со звуком и без.</string>
 	<string name="a11y_rename_name">Rename %1$s</string>
 	<string name="a11y_and">%1$s and %2$s</string>
 	<string name="docs_builtin_uniform">Built-in uniform</string>
@@ -759,6 +770,12 @@
 	<string name="passes_warning">warning</string>
 	<string name="passes_starts_from">Starts from</string>
 	<string name="passes_reads">Reads</string>
+	<string name="passes_microphone">Микрофон</string>
+	<string name="passes_sound">Звук</string>
+	<string name="microphone_notes">Ноты</string>
+	<string name="microphone_notes_rationale">Громкость каждой ноты, от низких к высоким, отдельным проходом</string>
+	<string name="microphone_samples">Отсчёты</string>
+	<string name="microphone_samples_rationale">Последние 2048 отсчётов звука, как они есть</string>
 	<string name="passes_read_by">Read by</string>
 	<string name="passes_itself_last">itself, last frame</string>
 	<string name="passes_last_chip">%1$s, last frame</string>
@@ -887,12 +904,7 @@
 	<string name="uses_in_comments">In comments</string>
 	<string name="uses_other">Files not connected to this one</string>
 	<string name="uses_glued">A name that a macro glues together with ## is not listed.</string>
-	<plurals name="uses_unread">
-		<item quantity="one">%1$d file could not be read.</item>
-		<item quantity="few">%1$d files could not be read.</item>
-		<item quantity="many">%1$d files could not be read.</item>
-		<item quantity="other">%1$d files could not be read.</item>
-	</plurals>
+	<string name="uses_unread">Could not read %1$s.</string>
 	<string name="a11y_use">Line %1$d: %2$s</string>
 	<string name="a11y_use_in">%1$s, line %2$d: %3$s</string>
 	<string name="uses_declared_here">Declared here</string>
