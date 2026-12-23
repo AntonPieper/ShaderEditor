@@ -92,7 +92,8 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 	private final View referenceOpen;
 	@NonNull
 	private final View referenceReplace;
-	// What can be done with the file, and the icon of each.
+	// What can be done with the file, Add library beside it, and the icon
+	// of each.
 	@NonNull
 	private final Map<MaterialButton, Drawable> referenceActions =
 			new LinkedHashMap<>();
@@ -181,7 +182,8 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 		referenceOpen = extraKeysView.findViewById(R.id.reference_open);
 		referenceReplace = extraKeysView.findViewById(R.id.reference_replace);
 		for (View action : new View[]{referenceReplace, referenceShow,
-				referenceLookUp, referenceOpen}) {
+				referenceLookUp, referenceOpen,
+				extraKeysView.findViewById(R.id.add_library)}) {
 			MaterialButton button = (MaterialButton) action;
 			referenceActions.put(button, button.getIcon());
 		}
@@ -485,6 +487,7 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 				R.dimen.strip_back_max_width);
 		int room = extraKeysView.getWidth() - extraKeysView.getPaddingLeft() -
 				extraKeysView.getPaddingRight();
+		boolean icons = true;
 		if (reference != null && room > 0) {
 			room -= referencePicture.getVisibility() == View.VISIBLE
 					? outer(referencePicture,
@@ -492,16 +495,16 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 			int back = backView.getVisibility() == View.VISIBLE
 					? outer(backView, Math.min(most, wide(backView, true)))
 					: 0;
-			boolean icons = back + actions(true) <= room;
-			for (Map.Entry<MaterialButton, Drawable> action :
-					referenceActions.entrySet()) {
-				if (icons != (action.getKey().getIcon() != null)) {
-					action.getKey().setIcon(icons ? action.getValue() : null);
-				}
-			}
+			icons = back + actions(true) <= room;
 			most = Math.min(most, Math.max(resources.getDimensionPixelSize(
 					R.dimen.strip_back_min_width),
 					room - actions(icons) - outer(backView, 0)));
+		}
+		for (Map.Entry<MaterialButton, Drawable> action :
+				referenceActions.entrySet()) {
+			if (icons != (action.getKey().getIcon() != null)) {
+				action.getKey().setIcon(icons ? action.getValue() : null);
+			}
 		}
 		if (backView.getMaxWidth() != most) {
 			backView.setMaxWidth(most);
@@ -680,8 +683,11 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 	/** Offer to add a library, doing add; not when null. */
 	public void showAddLibrary(@Nullable Runnable add) {
 		View button = extraKeysView.findViewById(R.id.add_library);
-		button.setVisibility(getVisibility(add != null));
 		button.setOnClickListener(add != null ? v -> add.run() : null);
+		if (button.getVisibility() != getVisibility(add != null)) {
+			button.setVisibility(getVisibility(add != null));
+			fitReference();
+		}
 	}
 
 	public void updateVisibility() {

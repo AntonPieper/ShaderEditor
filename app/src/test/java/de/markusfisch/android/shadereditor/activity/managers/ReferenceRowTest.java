@@ -115,6 +115,29 @@ public class ReferenceRowTest {
 		assertTrue(button(R.id.reference_open).getIcon() != null);
 	}
 
+	// An include of a library without its closing sign shows both the
+	// file's actions and Add library.
+	@Test
+	public void addLibraryHasItsRoomInTheStrip() {
+		lay(1, "glow.glsl");
+		MaterialButton back = button(R.id.back_to_file);
+		int alone = back.getMaxWidth();
+		keys.showAddLibrary(() -> {
+		});
+		assertTrue(back.getMaxWidth() < alone);
+		Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+		assertWhole(R.id.reference_look_up);
+		assertWhole(R.id.reference_open);
+		assertWhole(R.id.add_library);
+		keys.showAddLibrary(null);
+		assertEquals(alone, back.getMaxWidth());
+		keys.showAddLibrary(() -> {
+		});
+		// Alone among the completions it has its icon again.
+		keys.showReference(null);
+		assertTrue(button(R.id.add_library).getIcon() != null);
+	}
+
 	@Test
 	public void theFunctionsComeFirstAndNoGuard() {
 		assertEquals("a, b, SIZE", names("#ifndef A_GLSL\n#define A_GLSL\n" +
