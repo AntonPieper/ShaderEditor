@@ -70,6 +70,10 @@ public class SystemBarMetrics {
 			@Nullable final View content,
 			@Nullable final Rect windowInsets) {
 		ViewCompat.setOnApplyWindowInsetsListener(mainLayout, (v, insets) -> {
+			if (SoftKeyboard.holdsRoom(v, insets)) {
+				// Nor do the views in it hear of them.
+				return WindowInsetsCompat.CONSUMED;
+			}
 			// Bars that are hidden, as in Full screen, count as well: the
 			// screen is laid out for them while it is gone, so that it
 			// comes back as it was. Insets that change as it returns

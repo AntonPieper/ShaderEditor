@@ -6,13 +6,10 @@ import android.os.Looper;
 import android.text.TextUtils;
 import android.util.Log;
 import android.view.View;
-import android.view.inputmethod.InputMethodManager;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
 
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -37,6 +34,7 @@ import de.markusfisch.android.shadereditor.syntax.GlslDocs;
 import de.markusfisch.android.shadereditor.syntax.GlslWords;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.syntax.Style;
+import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.DocsSheet;
 import de.markusfisch.android.shadereditor.widget.NameView;
@@ -434,9 +432,7 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 	private void show(@NonNull DocsSheet.Content content,
 			@Nullable String action, @Nullable Runnable onAction,
 			@Nullable String name, @Nullable String file) {
-		WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(view);
-		boolean keyboard = insets != null &&
-				insets.isVisible(WindowInsetsCompat.Type.ime());
+		boolean keyboard = SoftKeyboard.isOpen(view);
 		sheet = new DocsSheet(view.getContext(), content, action, onAction);
 		boolean[] handedOn = {false};
 		Runnable uses = null;
@@ -459,27 +455,28 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 				? view.getContext().getString(R.string.definition) : null,
 				() -> host.definition(name, from), uses, rename);
 		sheet.setOnDismiss(() -> {
-			if (!handedOn[0]) {
+			if (handedOn[0]) {
+				SoftKeyboard.releaseRoom(view);
+			} else {
 				view.post(() -> refocus(keyboard));
 			}
 		});
+		SoftKeyboard.holdRoom(view);
 		sheet.show();
 	}
 
 	void close() {
 		if (sheet != null) {
 			sheet.close();
+			SoftKeyboard.releaseRoom(view);
 		}
 	}
 
 	void refocus(boolean keyboard) {
-		if (!view.isAttachedToWindow() || !view.requestFocus() || !keyboard) {
-			return;
-		}
-		InputMethodManager imm = (InputMethodManager) view.getContext()
-				.getSystemService(Context.INPUT_METHOD_SERVICE);
-		if (imm != null) {
-			imm.showSoftInput(view, 0);
+		if (view.isAttachedToWindow() && view.requestFocus() && keyboard) {
+			SoftKeyboard.showAgain(view);
+		} else {
+			SoftKeyboard.releaseRoom(view);
 		}
 	}
 
@@ -682,7 +679,7 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 		if (!listsUses(word)) {
 			return;
 		}
-		host.uses(word, null, -1, keyboardUp(), rename);
+		host.uses(word, null, -1, SoftKeyboard.isOpen(view), rename);
 	}
 
 	// A name of the file or the files around, or declared nowhere.
@@ -694,12 +691,6 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 	boolean definable(@NonNull String word) {
 		return navigates && (GlslWords.style(word, 0, word.length()) ==
 				Style.IDENTIFIER || !declared(word).isEmpty());
-	}
-
-	private boolean keyboardUp() {
-		WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(view);
-		return insets != null &&
-				insets.isVisible(WindowInsetsCompat.Type.ime());
 	}
 
 	// A form written as one before, as a prototype and its definition, is

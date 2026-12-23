@@ -376,7 +376,7 @@ Never colour alone: every state has an icon or a shape, and a spoken text.
 | Unsaved | A dot, 4 dp, the size of a "•" in the title, in the title's own colour, 8 dp after the name in the toolbar, in a slot of its own; at the end of a row in lists. After the name, because the name must not move when the dot comes or goes. In its own slot, because a character added to the title would be cut off by the ellipsis of a long name: the slot makes the name shorten before the dot | unsaved changes (the title's spoken text) |
 | Error | `ic_error` and a count in `colorError`; in code 6.9 | N errors |
 | Warning | `ic_warning` and a count in `se_warning` | N warnings |
-| Changed outside | `ic_sync_problem` in `se_warning` | changed outside |
+| Changed outside | `ic_sync_problem` in `se_warning` | changed |
 | Read-only | `ic_lock`, 16 dp, dim; the word "Read-only" where there is a second line | read-only |
 | Disabled | Content at 38 %, nothing else | (the platform's) |
 | Pressed, focused | The library's ripple and focus ring | – |

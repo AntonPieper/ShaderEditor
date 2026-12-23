@@ -28,7 +28,11 @@ import de.markusfisch.android.shadereditor.project.LibraryArchive.Refused;
  * refuses the archive.
  */
 final class LibraryImport {
-	/** A file of the archive: where it goes, and where its bytes are. */
+	/**
+	 * A file of the archive: where it goes, and where its bytes are.
+	 * modified is -1 where the archive says no time, and 0 where the
+	 * file had none, as what a clone wrote.
+	 */
 	record Staged(ProjectPath path, File file, long modified) {
 	}
 
@@ -131,7 +135,7 @@ final class LibraryImport {
 					copy(zip, null);
 				} else {
 					++files;
-					stage(zip, path, Math.max(0, entry.getTime()));
+					stage(zip, path, entry.getTime());
 				}
 			}
 			// What follows the entries is the zip's list of them.
