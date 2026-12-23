@@ -16,6 +16,7 @@ import androidx.core.os.BundleCompat;
 import androidx.core.view.OneShotPreDrawListener;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -114,6 +115,9 @@ final class FolderBrowser {
 	private final View header;
 	private final View hairline;
 	private final View lists;
+	// What stands under the header and moves as that grows: the lists, or
+	// the frame around them that reads them again when pulled down.
+	private final View below;
 	// The images of the folder shown, read small for its rows.
 	private final ImageFaces imageFaces;
 	private final LruCache<NavigationAdapter.Decoded, Bitmap> bitmaps =
@@ -180,6 +184,9 @@ final class FolderBrowser {
 		readOnly = view.findViewById(R.id.navigation_read_only);
 		subtitle = view.findViewById(R.id.navigation_subtitle);
 		lists = view.findViewById(R.id.navigation_lists);
+		below = lists.getParent() instanceof SwipeRefreshLayout frame
+				? frame
+				: lists;
 		list = initList(R.id.navigation_list);
 		nextList = initList(R.id.navigation_list_next);
 		search = view.findViewById(R.id.navigation_search) != null
@@ -486,10 +493,10 @@ final class FolderBrowser {
 		list.animate().cancel();
 		nextList.animate().cancel();
 		// Where it shows now, also amid the last slide.
-		int stood = lists.getTop() + Math.round(lists.getTranslationY());
+		int stood = below.getTop() + Math.round(below.getTranslationY());
 		if (header != null) {
-			lists.animate().cancel();
-			lists.setTranslationY(0);
+			below.animate().cancel();
+			below.setTranslationY(0);
 			cut();
 		}
 		list.setTranslationX(0);
@@ -524,16 +531,16 @@ final class FolderBrowser {
 	// takes from it comes with the slide: what is under the header goes from
 	// where it stood, and the header is cut there.
 	private void grow(int from) {
-		OneShotPreDrawListener.add(lists, () -> {
-			lists.setTranslationY(from - lists.getTop());
-			lists.animate().translationY(0).setDuration(SLIDE_MILLIS)
+		OneShotPreDrawListener.add(below, () -> {
+			below.setTranslationY(from - below.getTop());
+			below.animate().translationY(0).setDuration(SLIDE_MILLIS)
 					.setUpdateListener(at -> cut());
 			cut();
 		});
 	}
 
 	private void cut() {
-		int by = Math.round(lists.getTranslationY());
+		int by = Math.round(below.getTranslationY());
 		hairline.setTranslationY(by);
 		header.setClipBounds(by < 0
 				? new Rect(0, 0, header.getWidth(), header.getHeight() + by)

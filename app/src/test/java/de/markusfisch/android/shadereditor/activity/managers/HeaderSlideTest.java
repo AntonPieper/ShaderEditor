@@ -50,8 +50,8 @@ public class HeaderSlideTest {
 	@Test
 	public void theHeaderGrowsWithTheSlide() {
 		open();
-		View lists = drawer.findViewById(R.id.navigation_lists);
-		int before = lists.getTop();
+		View below = drawer.findViewById(R.id.navigation_refresh);
+		int before = below.getTop();
 
 		// Frames that take their time, so that there is one in between.
 		ShadowChoreographer.setPaused(true);
@@ -62,9 +62,9 @@ public class HeaderSlideTest {
 		// Added after the browser's own, which holds a frame back by
 		// asking for another layout.
 		drawer.getViewTreeObserver().addOnPreDrawListener(() -> {
-			if (!lists.isLayoutRequested() && !drawer.isLayoutRequested()) {
-				drawn.add(lists.getTop() +
-						Math.round(lists.getTranslationY()));
+			if (!below.isLayoutRequested() && !drawer.isLayoutRequested()) {
+				drawn.add(below.getTop() +
+						Math.round(below.getTranslationY()));
 			}
 			return true;
 		});
@@ -84,7 +84,7 @@ public class HeaderSlideTest {
 	@Test
 	public void aLevelBesideAmidTheSlideEndsIt() {
 		open();
-		View lists = drawer.findViewById(R.id.navigation_lists);
+		View below = drawer.findViewById(R.id.navigation_refresh);
 		ShadowChoreographer.setPaused(true);
 		ShadowChoreographer.setFrameDelay(Duration.ofMillis(16));
 		browser.go(Level.root("sky"));
@@ -96,7 +96,7 @@ public class HeaderSlideTest {
 
 		browser.go(Level.root("other"));
 
-		assertEquals(0, lists.getTranslationY(), 0);
+		assertEquals(0, below.getTranslationY(), 0);
 		assertNull(drawer.findViewById(R.id.navigation_header)
 				.getClipBounds());
 	}
