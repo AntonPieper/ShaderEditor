@@ -19,9 +19,9 @@ import android.widget.TextView;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
@@ -40,6 +40,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.managers.ExtraKeysManager;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
@@ -55,6 +56,9 @@ import de.markusfisch.android.shadereditor.widget.CodeView;
 				RoomBehindSheetTest.Input.class},
 		instrumentedPackages = "de.markusfisch.android.shadereditor.view")
 public class RoomBehindSheetTest {
+	@Rule
+	public final Screens screens = new Screens();
+
 	// Robolectric has none to be open.
 	@Implements(SoftKeyboard.class)
 	public static class Keyboard {
@@ -94,7 +98,7 @@ public class RoomBehindSheetTest {
 	public void typing() throws Exception {
 		Input.result = InputMethodManager.RESULT_SHOWN;
 		Input.asked = 0;
-		screen = Robolectric.buildActivity(MainActivity.class).setup();
+		screen = screens.build(MainActivity.class).setup();
 		screen.windowFocusChanged(true);
 		startIsOver();
 		var editor = (EditorFragment) field("editorFragment");
@@ -121,7 +125,6 @@ public class RoomBehindSheetTest {
 	@After
 	public void end() {
 		Keyboard.open = false;
-		screen.pause().stop().destroy();
 	}
 
 	// The start looks for a file to open on a thread of its own, and covers
@@ -315,7 +318,7 @@ public class RoomBehindSheetTest {
 		Bundle state = new Bundle();
 		screen.pause().stop().saveInstanceState(state).destroy();
 		assertFalse(sheet.isShowing());
-		screen = Robolectric.buildActivity(MainActivity.class).create(state)
+		screen = screens.build(MainActivity.class).create(state)
 				.start().restoreInstanceState(state).postCreate(state)
 				.resume().visible();
 		assertFalse(SoftKeyboard.takesRoom(
