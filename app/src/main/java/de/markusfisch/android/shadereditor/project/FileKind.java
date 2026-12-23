@@ -43,7 +43,7 @@ public enum FileKind {
 	// bytes are all of the file; limits on a text's size are the caller's.
 	public static FileKind of(byte[] bytes) {
 		return picture(bytes) != null ? PICTURE
-				: SourceText.decode(bytes) != null ? TEXT : OTHER;
+				: SourceText.isText(bytes) ? TEXT : OTHER;
 	}
 
 	// type is what the storage reports, or null. Only for choosing an

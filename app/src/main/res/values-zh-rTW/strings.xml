@@ -165,6 +165,8 @@
 	<string name="start_random">載入時生成的 0.0 到 1.0 之間的隨機值</string>
 	<string name="media_volume_level">媒體音量 (0.0 到 1.0)</string>
 	<string name="microphone_amplitude">麥克風輸入振幅 (0.0 到 1.0)</string>
+	<string name="sound_sample">在聲音著色器中是所繪區塊的第一個取樣，在畫面中是此刻聽到的取樣</string>
+	<string name="sound_rate">所有聲音輸入和輸出的取樣率 (每秒取樣數)</string>
 
 	<string name="texture_preview">紋理預覽</string>
 	<string name="texture_name_noise">noise (噪聲)</string>
@@ -293,6 +295,7 @@
 
 	<!-- Navigation drawer -->
 	<string name="nav_new">新增</string>
+	<string name="nav_new_heading">最新</string>
 	<string name="nav_running">執行中</string>
 	<string name="nav_all_files">所有檔案</string>
 	<string name="nav_other_files">其他檔案</string>
@@ -302,6 +305,7 @@
 	<string name="nav_role_include">被 %1$s 引用</string>
 	<string name="nav_role_texture">%1$s 的紋理</string>
 	<string name="nav_role_vertex">%1$s 的頂點著色器</string>
+	<string name="nav_role_sound">%1$s 的聲音</string>
 	<!-- A part of the drawer's path, its place in the path: "Examples, 2 of 3" -->
 	<string name="nav_path_part">%1$s，第 %2$d 個，共 %3$d 個</string>
 	<string name="nav_read_only">唯讀</string>
@@ -413,6 +417,7 @@
 	<string name="nav_insert_where">請開啟此資料夾中的著色器，才能將其插入為紋理。</string>
 	<string name="nav_insert_not_shader">%1$s 不是著色器：請開啟此資料夾中的著色器，才能將此影像插入為紋理。</string>
 	<string name="nav_insert_reads_already">%1$s 已經在讀取這張圖片。</string>
+	<string name="nav_input_reads_already">第 %1$d 行已經讀取了它。</string>
 	<string name="nav_replace_picks">「取代」會在 %2$s 中為 %1$s 選擇另一個輸入。</string>
 	<string name="nav_insert_another_file">編輯器目前顯示另一個檔案：請重新開啟圖片後插入。</string>
 	<string name="nav_insert_not_now">未插入：%1$s 目前無法使用這張圖片。請重新開啟圖片查看原因。</string>
@@ -470,9 +475,12 @@
 	<string name="nav_used_by">執行中的 %s 使用此檔案。</string>
 	<string name="nav_read_by">被 %s 使用</string>
 	<string name="nav_read_by_more">被 %1$s 及另外 %2$d 個使用</string>
+	<string name="nav_read_by_unknown">資料夾太大，無法查找哪些檔案使用了此檔案</string>
 	<string name="nav_cannot_rename">無法重新命名 %1$s：%2$s</string>
 	<string name="nav_cannot_move">無法移動 %1$s：%2$s</string>
 	<string name="nav_moved">已將 %1$s 移到 %2$s</string>
+	<string name="nav_moved_libraries">%1$s 已移至 %2$s。其中的 &lt;…> 行現在指向那個專案的函式庫</string>
+	<string name="nav_manifest_names">shader-project.json 現在指定執行 %1$s。</string>
 	<string name="nav_moved_back">已將 %1$s 移回</string>
 	<string name="nav_move_not_undone">無法復原 %1$s 的移動：%2$s 之後已被變更</string>
 	<string name="nav_cannot_delete">無法刪除 %1$s：%2$s</string>
@@ -493,6 +501,7 @@
 	<string name="library_not_added">The shader could not be made: %s</string>
 	<string name="library_not_opened">The shaders could not be opened: %s</string>
 	<string name="file_not_run_after_crash">Shader Editor closed while %s was starting. It does not run again by itself.</string>
+	<string name="file_not_opened_after_memory">Shader Editor closed for lack of memory while %s was open. It does not open again by itself.</string>
 	<string name="cannot_install_wallpaper">The wallpaper was not set: %s</string>
 	<string name="nothing_runs_here">nothing runs here</string>
 	<string name="wallpaper_shader_has_errors">the shader has errors</string>
@@ -517,6 +526,7 @@
 	<string name="file_cannot_open">%1$s cannot be opened: %2$s</string>
 	<string name="showing_last_picture">Showing the last picture that worked</string>
 	<string name="file_read_only">%s is read-only. Save a copy to keep your changes.</string>
+	<string name="file_read_only_add">%s 為唯讀。儲存副本後即可新增。</string>
 	<string name="copy_not_saved">The copy was not saved: %s</string>
 	<string name="copy_saved">Copy saved</string>
 	<string name="copy_kept">These files were in your library already and are kept as they are. The copy uses them, not the example\'s own:%s</string>
@@ -568,6 +578,10 @@
 	<string name="a11y_takes_nothing">%1$s takes nothing</string>
 	<string name="a11y_uses_of">Uses of %1$s</string>
 	<string name="docs_name">Name</string>
+	<string name="docs_microphone_kind">輸入的來源</string>
+	<string name="docs_microphone">麥克風最新的 2048 個取樣排成一行，最新的在右邊，範圍 -1 到 1，紅色和綠色相同。只有繪製階段讀取時才會錄音。</string>
+	<string name="docs_sound_kind">著色器的聲音</string>
+	<string name="docs_sound">為此著色器發聲的著色器。它的每個像素是一個取樣，範圍 -1 到 1，紅色為左聲道，綠色為右聲道：int n = soundSample + int(gl_FragCoord.x)。在您開啟之前保持靜音。作為輸入時：最近聽到的 2048 個取樣，最新的在最右邊，靜音時也有。</string>
 	<string name="a11y_rename_name">Rename %1$s</string>
 	<string name="a11y_and">%1$s and %2$s</string>
 	<string name="docs_builtin_uniform">Built-in uniform</string>
@@ -616,7 +630,6 @@
 	<string name="a11y_reference_show">Show %1$s</string>
 	<string name="a11y_reference_open">Open %1$s</string>
 	<string name="a11y_back_to">Back to %1$s</string>
-	<string name="a11y_back_to_file">Back to %1$s, line %2$d</string>
 	<string name="fix_use">Use %1$s</string>
 	<string name="fix_create">Create</string>
 	<string name="fix_insert_semicolon">Insert \';\'</string>
@@ -688,6 +701,12 @@
 	<string name="passes_warning">warning</string>
 	<string name="passes_starts_from">Starts from</string>
 	<string name="passes_reads">Reads</string>
+	<string name="passes_microphone">麥克風</string>
+	<string name="passes_sound">聲音</string>
+	<string name="microphone_notes">音符</string>
+	<string name="microphone_notes_rationale">每個音符的響度，由低到高，由單獨的一遍計算</string>
+	<string name="microphone_samples">取樣</string>
+	<string name="microphone_samples_rationale">最新的 2048 個聲音取樣，原樣提供</string>
 	<string name="passes_read_by">Read by</string>
 	<string name="passes_itself_last">itself, last frame</string>
 	<string name="passes_last_chip">%1$s, last frame</string>
@@ -804,9 +823,7 @@
 	<string name="uses_in_comments">In comments</string>
 	<string name="uses_other">Files not connected to this one</string>
 	<string name="uses_glued">A name that a macro glues together with ## is not listed.</string>
-	<plurals name="uses_unread">
-		<item quantity="other">%1$d files could not be read.</item>
-	</plurals>
+	<string name="uses_unread">Could not read %1$s.</string>
 	<string name="a11y_use">Line %1$d: %2$s</string>
 	<string name="a11y_use_in">%1$s, line %2$d: %3$s</string>
 	<string name="uses_declared_here">Declared here</string>
@@ -894,7 +911,7 @@
 	<string name="controls_hue">顏色</string>
 	<string name="controls_strength">飽和度</string>
 	<string name="controls_brightness">亮度</string>
-	<string name="controls_kept">%1$s 在這支手機上會保持這樣。</string>
+	<string name="controls_kept">%1$s 在這支手機上會保持這樣。你分享的副本也是這樣。</string>
 	<string name="about_shader">關於 %s</string>
 	<string name="about_licence">%s 授權</string>
 	<string name="about_licence_other">自有授權</string>
@@ -919,5 +936,4 @@
 	<plurals name="about_likes">
 		<item quantity="other">%d 個讚 · 開啟 GitHub</item>
 	</plurals>
-	<string name="nav_new_heading">最新</string>
 </resources>

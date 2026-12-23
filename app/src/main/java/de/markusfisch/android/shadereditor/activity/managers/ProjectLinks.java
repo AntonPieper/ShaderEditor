@@ -31,6 +31,7 @@ import de.markusfisch.android.shadereditor.editor.AttachInput;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
 import de.markusfisch.android.shadereditor.editor.NewVertex;
+import de.markusfisch.android.shadereditor.editor.Room;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.fragment.FileLinks;
 import de.markusfisch.android.shadereditor.graphics.OldPlaceholder;
@@ -74,8 +75,8 @@ final class ProjectLinks implements FileLinks {
 		// column, from 0, or in it for -1.
 		void open(@NonNull ProjectPath path, int line, int column);
 
-		// The key back to the file named name at line, from 1, or to line of
-		// the file shown when name is null; none when back is null.
+		// The key back to the place named name, or to line of the file shown,
+		// from 1, when name is null; none when back is null.
 		void showBack(@Nullable String name, int line,
 				@Nullable Runnable back);
 
@@ -203,7 +204,7 @@ final class ProjectLinks implements FileLinks {
 		this.project = project;
 		this.file = file;
 		way = holds.wayBack(project);
-		showWay();
+		arrive();
 	}
 
 	void hide() {
@@ -312,6 +313,12 @@ final class ProjectLinks implements FileLinks {
 
 	@Nullable
 	@Override
+	public String noProject() {
+		return project != null ? project.noProject() : null;
+	}
+
+	@Nullable
+	@Override
 	public List<HostCompletion.Entry> list(@Nullable ProjectPath folder) {
 		String key = folder != null ? folder.toString() : "";
 		List<HostCompletion.Entry> entries = listed.get(key);
@@ -367,17 +374,19 @@ final class ProjectLinks implements FileLinks {
 			return;
 		}
 		ProjectPath path = named.path();
-		boolean image = named.kind() != HostCompletion.Kind.INCLUDE &&
+		boolean image = named.kind().isPicture() &&
 				FileKind.hint(path.getFileName(), null) == FileKind.PICTURE;
 		host.showReference(reference(named, image));
 		Document document = file != null ? open.document(file) : null;
 		if (named.kind() == HostCompletion.Kind.INPUT && document != null &&
 				canAttachInput()) {
-			// Off the main thread: it reads the whole text.
+			// Off the main thread: it reads the whole text. Where there is no
+			// room for that, Replace is not offered.
 			Text text = document.text();
 			int asked = generation;
 			listings.execute(() -> {
-				String sampler = AttachInput.annotated(text.toString(), line);
+				String sampler = Room.orElse(() -> AttachInput.annotated(
+						text.toString(), line), null);
 				handler.post(() -> {
 					if (sampler != null && asked == generation &&
 							named.equals(pointed) && line == pointedLine) {
@@ -387,7 +396,7 @@ final class ProjectLinks implements FileLinks {
 				});
 			});
 		}
-		if (named.kind() == HostCompletion.Kind.INCLUDE ||
+		if (!named.kind().isPicture() ||
 				pictures.get(path) != null || unpictured.contains(path)) {
 			return;
 		}
@@ -417,7 +426,7 @@ final class ProjectLinks implements FileLinks {
 			@NonNull HostCompletion.Named named, boolean image) {
 		ProjectPath path = named.path();
 		PassShow show = passShow;
-		boolean code = named.kind() == HostCompletion.Kind.INCLUDE;
+		boolean code = !named.kind().isPicture();
 		return new ExtraKeysManager.Reference(path.getFileName(),
 				pictures.get(path),
 				code
@@ -539,8 +548,16 @@ final class ProjectLinks implements FileLinks {
 		}
 	}
 
-	// "Uses" where going back shows Uses again, a line of this file, or
-	// another file at a line; none without a way back.
+	// A file left takes its places along: only the jump that led here stays.
+	private void arrive() {
+		while (top() == null && way.top(this) != null) {
+			way.pop();
+		}
+		showWay();
+	}
+
+	// "Uses" where going back shows Uses again, else a line of this file;
+	// none without a way back.
 	private void showWay() {
 		WayBack.Place place = top();
 		if (place == null) {
@@ -550,8 +567,7 @@ final class ProjectLinks implements FileLinks {
 		int line = place.document.text().lineOf(place.offset) + 1;
 		host.showBack(place.then != null
 						? context.getString(R.string.uses)
-						: place.path.equals(file) ? null
-						: place.path.getFileName(),
+						: null,
 				place.then != null ? 0 : line, this::back);
 	}
 
@@ -565,14 +581,12 @@ final class ProjectLinks implements FileLinks {
 			return context.getString(R.string.a11y_back_to,
 					context.getString(R.string.uses));
 		}
-		int line = place.document.text().lineOf(place.offset) + 1;
-		return place.path.equals(file)
-				? context.getString(R.string.a11y_back_to_line, line)
-				: context.getString(R.string.a11y_back_to_file,
-				place.path.getFileName(), line);
+		return context.getString(R.string.a11y_back_to_line,
+				place.document.text().lineOf(place.offset) + 1);
 	}
 
-	// A place whose document is no longer that of its file is dropped.
+	// The place on top if its jump went to the file shown, or null. A place
+	// whose document is no longer that of its file is dropped.
 	@Nullable
 	private WayBack.Place top() {
 		OpenProject open = project;
@@ -582,16 +596,20 @@ final class ProjectLinks implements FileLinks {
 		}
 		for (WayBack.Place place = places.top(this); place != null;
 				place = places.top(this)) {
-			ProjectPath now = renamed(place.path);
-			if (now != null) {
-				place.path = now;
-			}
+			place.path = now(place.path);
+			place.to = now(place.to);
 			if (open.document(place.path) == place.document) {
-				return place;
+				return place.to.equals(file) ? place : null;
 			}
 			places.pop();
 		}
 		return null;
+	}
+
+	@NonNull
+	private ProjectPath now(@NonNull ProjectPath path) {
+		ProjectPath renamed = renamed(path);
+		return renamed != null ? renamed : path;
 	}
 
 	@Override
@@ -631,7 +649,12 @@ final class ProjectLinks implements FileLinks {
 		Text text = place.document.text();
 		int line = text.lineOf(place.offset);
 		host.open(place.path, line + 1, place.offset - text.lineStart(line));
-		showWay();
+		// Another file is shown once it is there; then its way is.
+		if (place.path.equals(file)) {
+			showWay();
+		} else {
+			host.showBack("", 0, null);
+		}
 		if (place.then != null) {
 			place.then.run();
 		}
@@ -711,9 +734,10 @@ final class ProjectLinks implements FileLinks {
 		}
 		Text text = document.text();
 		int caret = document.selection().head();
-		if (way != null && (!path.equals(from) ||
-				line != text.lineOf(caret) + 1 || then != null)) {
-			way.push(this, from, document, caret, then);
+		// To another file, the row of files and its key lead back.
+		if (way != null && (then != null || path.equals(from) &&
+				line != text.lineOf(caret) + 1)) {
+			way.push(this, from, path, document, caret, then);
 		}
 		host.open(path, line, column);
 		showWay();

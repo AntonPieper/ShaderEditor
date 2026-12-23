@@ -31,6 +31,10 @@ final class FrameInputs {
 	float offsetX;
 	float offsetY;
 	float startRandom;
+	// How many touches had begun when it was filled.
+	int touches;
+	// Of a sound the first of the block, of a picture the one heard now.
+	int soundSample;
 
 	// Takes a frame of the project render size as a pass of this size
 	// sees it: its resolution, with pixel positions scaled to it.
@@ -64,5 +68,6 @@ final class FrameInputs {
 		offsetX = project.offsetX;
 		offsetY = project.offsetY;
 		startRandom = project.startRandom;
+		soundSample = project.soundSample;
 	}
 }

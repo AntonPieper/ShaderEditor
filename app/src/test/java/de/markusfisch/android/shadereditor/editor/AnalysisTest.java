@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.editor;
 
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
@@ -141,6 +142,35 @@ public class AnalysisTest {
 		assertEquals(2, results.size());
 	}
 
+	// A version that is news reads the text again, and an edit after it
+	// keeps it.
+	@Test
+	public void readsAgainInTheVersionToldAndKeepsIt() {
+		Document document = new Document(Text.of(
+				"void f(int i) { switch (i) { case 0: break; } }"));
+		Main main = new Main();
+		List<Analysis> results = new ArrayList<>();
+		AnalysisScheduler scheduler = new AnalysisScheduler(document, 50,
+				Runnable::run, main, results::add, () -> main.now,
+				AnalysisTest::analyse);
+		main.advance(0);
+		assertNotNull(GlslSyntax.tree(scheduler.latest().reading())
+				.firstError());
+		scheduler.setVersion(300);
+		main.advance(0);
+		assertEquals(2, results.size());
+		assertNull(GlslSyntax.tree(scheduler.latest().reading())
+				.firstError());
+		scheduler.setVersion(300);
+		main.advance(100);
+		assertEquals(2, results.size());
+		document.replace(0, 0, Text.of("float a;\n"));
+		main.advance(50);
+		assertEquals(3, results.size());
+		assertNull(GlslSyntax.tree(scheduler.latest().reading())
+				.firstError());
+	}
+
 	// How much of the text the latest analysis's text begins with,
 	// while the two differ in characters that open or close no scope or
 	// the caret is before the difference.
@@ -211,6 +241,36 @@ public class AnalysisTest {
 		main.advance(0);
 		assertEquals(1, results.size());
 		assertEquals(2, results.get(0).revision());
+	}
+
+	// The text stays editable, and is analysed again once it changed.
+	@Test
+	public void aPassWithoutTheMemoryForItIsGivenUp() {
+		Document document = new Document(Text.of("float a;"));
+		Main main = new Main();
+		List<Analysis> results = new ArrayList<>();
+		boolean[] full = {true};
+		AnalysisScheduler scheduler = new AnalysisScheduler(document, 50,
+				Runnable::run, main,
+				results::add, () -> main.now,
+				(text, revision, previous, cancel) -> {
+			if (full[0]) {
+				throw new OutOfMemoryError();
+			}
+			return Analysis.of(GLSL, text, revision, previous);
+		});
+		// In the version told, so that it is not asked for again.
+		scheduler.setVersion(300);
+		main.advance(50);
+		assertEquals(1, results.size());
+		assertTrue(results.get(0).isGivenUp());
+		assertEquals(Map.of(), results.get(0).names());
+
+		full[0] = false;
+		document.replace(0, 0, Text.of(" "));
+		main.advance(50);
+		assertEquals(2, results.size());
+		assertFalse(results.get(1).isGivenUp());
 	}
 
 	@Test

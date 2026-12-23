@@ -33,14 +33,13 @@ final class EngineInputs {
 	// Until the first touch, and the first touch down, they read 0.
 	private boolean touched;
 	private boolean started;
-	// Whether a touch began that no frame was told of yet.
-	private boolean began;
+	// How many touches began: a frame compares it with the frame before.
+	private int touches;
 	private float offsetX;
 	private float offsetY;
 	private float quality = 1f;
 	private int renderWidth;
 	private int renderHeight;
-	// GL thread only.
 	private int surfaceWidth;
 	private int surfaceHeight;
 	// The clock: time is base at baseNow and goes on at rate. The rate
@@ -51,7 +50,7 @@ final class EngineInputs {
 	private float rate = 1f;
 	private float wanted = 1f;
 	private int frame;
-	private float startRandom;
+	private volatile float startRandom;
 	// When the frame before was captured; none after a restart or a
 	// pause.
 	private long lastCapture;
@@ -79,6 +78,41 @@ final class EngineInputs {
 	// At least one pixel, as a target has.
 	static int renderSize(int surfaceSize, float quality) {
 		return Math.max(1, Math.round(surfaceSize * quality));
+	}
+
+	// Where the clock stands after the frame drawn last: what time, frame,
+	// runtime and startRandom go on from.
+	record Clock(float time, int frame, int lastFrame, float delta,
+			float speed, float runtime, float startRandom,
+			long runtimeNanos) {
+	}
+
+	// GL thread. The clock of the shader of owner.
+	@NonNull
+	Clock keep() {
+		return new Clock(lastTime, frame, lastFrame, lastDelta, lastSpeed,
+				lastRuntime, startRandom, runtimeClock.elapsed());
+	}
+
+	// GL thread, after restart(). Goes on from clock as Play does from a
+	// pause: the next frame is one frame's time after the frame kept, and
+	// what was between is in no time.
+	void goOn(@NonNull Clock clock, @NonNull Object owner, long now) {
+		startRandom = clock.startRandom;
+		frame = clock.frame;
+		lastTime = clock.time;
+		lastFrame = clock.lastFrame;
+		lastDelta = clock.delta;
+		lastSpeed = clock.speed;
+		lastRuntime = clock.runtime;
+		rate = wanted;
+		base = lastTime + lastDelta * rate;
+		baseNow = now;
+		lastCapture = now - (long) (lastDelta * NS_PER_SECOND);
+		hasLastCapture = true;
+		counting = false;
+		restarted = false;
+		runtimeClock.start(owner, clock.runtimeNanos);
 	}
 
 	// Any thread. -1 while owner is not shown.
@@ -115,7 +149,7 @@ final class EngineInputs {
 					touchStartX = touchX;
 					touchStartY = touchY;
 					started = touched;
-					began = touched;
+					touches += touched ? 1 : 0;
 					break;
 				case Touch.UP:
 				case Touch.CANCEL:
@@ -139,9 +173,9 @@ final class EngineInputs {
 	// GL thread. Returns true when the render size changed; the clock
 	// restarts only with restart().
 	boolean resize(int width, int height) {
-		surfaceWidth = width;
-		surfaceHeight = height;
 		synchronized (lock) {
+			surfaceWidth = width;
+			surfaceHeight = height;
 			return setRenderSize();
 		}
 	}
@@ -286,6 +320,11 @@ final class EngineInputs {
 	}
 
 	// GL thread.
+	float lastTime() {
+		return lastTime;
+	}
+
+	// GL thread.
 	int lastFrame() {
 		return lastFrame;
 	}
@@ -381,13 +420,19 @@ final class EngineInputs {
 		return (float) (nanos / 1000000000.0);
 	}
 
+	// Any thread. What the fingers do now, for another than the picture,
+	// which keeps in and its own clock.
+	void copyTo(@NonNull FrameInputs in) {
+		fill(in, in.fTimeMax);
+	}
+
 	@NonNull
 	private FrameInputs fill(@NonNull FrameInputs in, float fTimeMax) {
 		in.fTimeMax = fTimeMax;
 		in.startRandom = startRandom;
-		in.surfaceWidth = surfaceWidth;
-		in.surfaceHeight = surfaceHeight;
 		synchronized (lock) {
+			in.surfaceWidth = surfaceWidth;
+			in.surfaceHeight = surfaceHeight;
 			in.width = renderWidth;
 			in.height = renderHeight;
 			// From the bottom left, in render pixels, as the engine has
@@ -398,8 +443,8 @@ final class EngineInputs {
 			in.touchStartY = started
 					? renderHeight - touchStartY * quality
 					: 0;
-			in.touchBegan = began;
-			began = false;
+			in.touchBegan = in.touches != touches;
+			in.touches = touches;
 			in.mouseX = touched ? in.touchX / renderWidth : 0;
 			in.mouseY = touched ? 1 - touchY * quality / renderHeight : 0;
 			in.pointerCount = pointerCount;

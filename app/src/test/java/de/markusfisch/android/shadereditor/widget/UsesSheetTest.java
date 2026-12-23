@@ -215,12 +215,12 @@ public class UsesSheetTest {
 		UsesSheet.Content content = new UsesSheet.Content("noise", "",
 				List.of(new Group(Group.Kind.FILE, "", near),
 						new Group(Group.Kind.OTHER, "", strangers)),
-				0, false, false, meanings, Set.of(), null);
+				List.of(), false, false, meanings, Set.of(), null);
 		assertEquals(plain(declaration(1)), UsesSheet.sameDeclaration(content));
 		// Only strangers mean it: no note.
 		assertNull(UsesSheet.sameDeclaration(new UsesSheet.Content("noise", "",
 				List.of(new Group(Group.Kind.OTHER, "", strangers)),
-				0, false, false, meanings, Set.of(), null)));
+				List.of(), false, false, meanings, Set.of(), null)));
 	}
 
 	private static BuiltTrees.Place declaration(int line) {
@@ -238,7 +238,7 @@ public class UsesSheetTest {
 	private static UsesSheet.Content with(List<Place> places,
 			Map<Place, BuiltTrees.Definition> meanings) {
 		return new UsesSheet.Content("noise", "", List.of(new Group(
-				Group.Kind.FILE, "", places)), 0, false, false,
+				Group.Kind.FILE, "", places)), List.of(), false, false,
 				meanings, Set.of(), null);
 	}
 
@@ -250,7 +250,7 @@ public class UsesSheetTest {
 		}
 		groups.add(new Group(Group.Kind.FUNCTION, word, List.of(
 				new Place("a.frag", 20, 7, 6, "float " + word, false))));
-		return new UsesSheet.Content(word, "a.frag", groups, 0, false, true,
+		return new UsesSheet.Content(word, "a.frag", groups, List.of(), false, true,
 				null, Set.of(), null);
 	}
 }

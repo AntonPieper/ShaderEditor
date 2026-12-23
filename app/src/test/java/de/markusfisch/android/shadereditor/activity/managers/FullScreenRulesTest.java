@@ -4,7 +4,11 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import android.content.pm.ActivityInfo;
+
 import org.junit.Test;
+
+import de.markusfisch.android.shadereditor.project.HostDirective;
 
 public class FullScreenRulesTest {
 	private static final String ENDS = "Back ends full screen";
@@ -16,6 +20,18 @@ public class FullScreenRulesTest {
 		// A text with nothing running behind it, or a screen of its own.
 		assertFalse(FullScreenRules.offered(false, false));
 		assertFalse(FullScreenRules.offered(true, true));
+	}
+
+	@Test
+	public void portraitIsUprightAndLandscapeEitherSide() {
+		assertEquals(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,
+				FullScreenRules.requested(
+						HostDirective.Orientation.PORTRAIT));
+		assertEquals(ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE,
+				FullScreenRules.requested(
+						HostDirective.Orientation.LANDSCAPE));
+		assertEquals(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED,
+				FullScreenRules.requested(null));
 	}
 
 	@Test

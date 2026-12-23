@@ -163,6 +163,13 @@ final class CodeViewSourceEditor {
 	@Nullable
 	private Listener listener;
 	private Document document;
+	private static final int LARGE = 1_000_000;
+	// The document of a file shown last.
+	@Nullable
+	private Document shownFile;
+	// Told that no name of it is known, as this device has not the memory.
+	@Nullable
+	private Document givenUp;
 	private LineStyles styles;
 	private LineMarks marks;
 	private DimmedLines dimmed;
@@ -184,7 +191,7 @@ final class CodeViewSourceEditor {
 	private int inputType = -1;
 	// The text converted from ShaderToy's form last.
 	@Nullable
-	private String converting;
+	private Text converting;
 	// Whether ShaderToy's form is converted, which a file is only in
 	// the library's root.
 	private boolean convert = true;
@@ -269,6 +276,13 @@ final class CodeViewSourceEditor {
 			@Override
 			public int offset() {
 				return document.selection().start();
+			}
+
+			@Nullable
+			@Override
+			public List<Knowledge.Symbol> field(@NonNull String word) {
+				return GlslSyntax.field(view.getAnalysis().reading(),
+						offset(), word, scope);
 			}
 
 			@Override
@@ -420,9 +434,18 @@ final class CodeViewSourceEditor {
 		return TRAILING_WHITE_SPACE.matcher(getText()).replaceAll("");
 	}
 
+	/**
+	 * Whether it shows a file, which its project keeps, of a text too
+	 * long to be copied on the main thread.
+	 */
+	public boolean isLargeFile() {
+		return shownFile == document && document.text().length() > LARGE;
+	}
+
 	/** Show text in place of the old one, without history and errors. */
 	public void setText(@NonNull String text) {
 		show(new Document(Text.of(text)), GLSL);
+		view.setVersion(scope.version());
 		convert = true;
 		inserted.add(document.text());
 		if (listener != null) {
@@ -439,7 +462,7 @@ final class CodeViewSourceEditor {
 	 *
 	 * @param scope     what the file sees of other files: the names
 	 *                  they declare complete here
-	 * @param state     what getDocumentState returned when it was shown
+	 * @param scroll    what getDocumentState returned when it was shown
 	 *                  before, or null
 	 * @param shaderToy whether text the user puts in that defines
 	 *                  mainImage and no main is converted from
@@ -448,18 +471,20 @@ final class CodeViewSourceEditor {
 	 */
 	public void showDocument(@NonNull Document document,
 			@NonNull Syntax syntax, @NonNull Knowledge.Scope scope,
-			@Nullable Object state, boolean shaderToy) {
+			@Nullable int[] scroll, boolean shaderToy) {
 		show(document, syntax);
+		shownFile = document;
 		this.scope = scope;
+		view.setVersion(scope.version());
 		if (uses != null) {
 			uses.shown(document);
 		}
 		// The text as it is now is not the user's doing: only what is
 		// put in after is converted.
-		converting = shaderToy ? getText() : null;
+		converting = shaderToy ? document.text() : null;
 		convert = shaderToy;
-		if (state instanceof int[] scroll && scroll.length == 2) {
-			view.scrollTo(scroll[0], scroll[1]);
+		if (scroll != null) {
+			view.restoreScroll(scroll);
 		} else {
 			view.bringCaretIntoView();
 		}
@@ -469,18 +494,18 @@ final class CodeViewSourceEditor {
 	// put in from here on is converted.
 	public void setShaderToy(boolean shaderToy) {
 		if (shaderToy != convert) {
-			converting = shaderToy ? getText() : null;
+			converting = shaderToy ? document.text() : null;
 			convert = shaderToy;
 		}
 	}
 
 	/**
-	 * Return what the view keeps of the document shown besides the
-	 * document itself, such as where it scrolled to, or null.
+	 * Return where the view is in the document shown, see
+	 * CodeView.scroll(), besides what the document keeps itself.
 	 */
-	@Nullable
-	public Object getDocumentState() {
-		return new int[]{view.getScrollX(), view.getScrollY()};
+	@NonNull
+	public int[] getDocumentState() {
+		return view.scroll();
 	}
 
 	// What is kept in memory over a rotation: the history, and the sheet
@@ -1058,6 +1083,10 @@ final class CodeViewSourceEditor {
 
 	// Only of the text now.
 	private void analysed(@NonNull Analysis analysis) {
+		if (analysis.isGivenUp() && document != givenUp) {
+			givenUp = document;
+			Message.show(view, R.string.names_too_large);
+		}
 		List<WordUses.Analysed> waiting = new ArrayList<>(analysedWaits);
 		analysedWaits.clear();
 		for (WordUses.Analysed then : waiting) {
@@ -1065,16 +1094,23 @@ final class CodeViewSourceEditor {
 		}
 		complete();
 		// What other files declare follows the text as the analysis does.
-		scope.read(this::complete);
-		if (convert && isShaderToySource(analysis.knowledge())) {
+		scope.read(() -> {
+			view.setVersion(scope.version());
+			complete();
+		});
+		// Only if an edit put its mainImage() in (#122): the text is copied
+		// for it.
+		if (convert && !inserted.isEmpty() &&
+				isShaderToySource(analysis.knowledge())) {
 			String source = getText();
-			// Only if an edit put its mainImage() in (#122), and not
-			// again after the conversion was undone.
-			String converted = source.equals(converting)
+			// Not again after the conversion was undone.
+			Text now = document.text();
+			String converted = now == converting || converting != null &&
+					source.equals(converting.toString())
 					? null
 					: ShaderToySource.convert(document, source, inserted);
 			if (converted != null) {
-				converting = source;
+				converting = now;
 				view.bringCaretIntoView();
 			}
 		}
@@ -1294,8 +1330,9 @@ final class CodeViewSourceEditor {
 	// Whether the analysis found the text too large for a tree: no name of
 	// it is gone to, nor are its uses listed; says so when tell.
 	private boolean tooLarge(boolean tell) {
-		ShaderTree tree = GlslSyntax.tree(view.getAnalysis().reading());
-		boolean large = tree != null && tree.large();
+		Analysis analysis = view.getAnalysis();
+		ShaderTree tree = GlslSyntax.tree(analysis.reading());
+		boolean large = analysis.isGivenUp() || tree != null && tree.large();
 		if (large && tell) {
 			Message.show(view, R.string.names_too_large);
 		}

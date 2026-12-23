@@ -16,12 +16,15 @@ import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.DatabaseProjectFiles;
 import de.markusfisch.android.shadereditor.project.FileTexts.Callback;
+import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.Library;
 import de.markusfisch.android.shadereditor.project.LibraryMove;
 import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.PreprocessorScan;
 import de.markusfisch.android.shadereditor.project.ProjectLimits;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.SourceText;
 import de.markusfisch.android.shadereditor.project.legacy.KeptText;
 import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyJson;
 import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyProject;
@@ -29,11 +32,12 @@ import de.markusfisch.android.shadereditor.widget.ShaderToySource;
 
 /**
  * Makes a shader in the library from a text the app did not read from
- * a file of it: text another app shared, a copy of a shader that is
- * still in the database, which are converted as the move converts,
- * with their textures, a shader from ShaderToy as JSON, which becomes
- * a folder with its passes, and copies of files of a read-only folder,
- * such as an example. Call it on the main thread. What it hears after
+ * a file of it: text another app shared, stored as it came when it
+ * holds a host directive, else converted as the move converts, with its
+ * textures, as is a copy of a shader that is still in the database, a
+ * shader from ShaderToy as JSON, which becomes a folder with its
+ * passes, and copies of files of a read-only folder, such as an
+ * example. Call it on the main thread. What it hears after
  * it was destroyed goes to the one made after it, of the screen that
  * is made again: the shader asked for is shown and told there.
  */
@@ -68,7 +72,7 @@ public final class LibraryAdd {
 	// editor was.
 	private record Place(@NonNull OpenProject.Moment moment,
 			@NonNull List<ProjectPath> copied, @NonNull ProjectPath runs,
-			@NonNull Document.Selection selection, @Nullable Object state) {
+			@NonNull Document.Selection selection, @Nullable int[] state) {
 	}
 
 	// How a copy is made; done gets what became of it.
@@ -148,9 +152,9 @@ public final class LibraryAdd {
 	public void saveCopy(@NonNull OpenProject.Moment moment,
 			@NonNull ProjectPath entry, @NonNull ProjectPath shown,
 			@NonNull List<ProjectPath> paths, @NonNull Projects.Looks looks,
-			@NonNull Document.Selection selection, @Nullable Object state) {
+			@NonNull Document.Selection selection, @Nullable int[] state) {
 		copy(moment, selection, state, done -> projects.saveCopy(moment,
-				entry, shown, paths, looks, done));
+				entry, shown, paths, looks, UniformTable.builtins(), done));
 	}
 
 	/**
@@ -163,14 +167,19 @@ public final class LibraryAdd {
 			@NonNull ProjectPath entry, @NonNull ProjectPath shown,
 			@Nullable List<ProjectPath> paths, @Nullable String about,
 			@NonNull String name, @NonNull Projects.Looks looks,
-			@NonNull Document.Selection selection, @Nullable Object state) {
+			@NonNull Document.Selection selection, @Nullable int[] state) {
 		copy(moment, selection, state, done -> projects.saveWhole(moment,
-				entry, shown, paths, about, name, looks, done));
+				entry, shown, paths, about, name, looks,
+				UniformTable.builtins(), done));
+	}
+
+	void notCopied(@NonNull String problem) {
+		tell(context.getString(R.string.copy_not_saved, problem));
 	}
 
 	// What becomes of it is told and shown on this screen only.
 	private void copy(@NonNull OpenProject.Moment moment,
-			@NonNull Document.Selection selection, @Nullable Object state,
+			@NonNull Document.Selection selection, @Nullable int[] state,
 			@NonNull Copier start) {
 		if (copying) {
 			tell(context.getString(R.string.copy_busy));
@@ -182,8 +191,7 @@ public final class LibraryAdd {
 			if (destroyed) {
 				return;
 			} else if (made.runs() == null) {
-				tell(context.getString(R.string.copy_not_saved,
-						made.problem()));
+				notCopied(made.problem());
 				return;
 			} else if (made.problem() != null) {
 				// The copy is there; its quality or limit not.
@@ -215,8 +223,7 @@ public final class LibraryAdd {
 			if (destroyed) {
 				return;
 			} else if (made.path() == null) {
-				tell(context.getString(R.string.copy_not_saved,
-						made.problem()));
+				notCopied(made.problem());
 			} else {
 				show(made.path(), null, true);
 			}
@@ -227,8 +234,9 @@ public final class LibraryAdd {
 	 * Make a shader of text another app shared or opened, named after
 	 * name when there is one. A shader from ShaderToy as JSON, told by
 	 * what the text is and not by its name, becomes a folder with its
-	 * passes. ShaderToy's form of one tab is converted, as it was when
-	 * the text came into a database shader.
+	 * passes. ShaderToy's form of one tab is wrapped in a main(). A text
+	 * with a host directive is a shader of today and is stored as it is;
+	 * one without is of the database's form and converted.
 	 */
 	public void addShared(@Nullable String name, @NonNull String text) {
 		if (ShaderToyJson.recognizes(text)) {
@@ -236,7 +244,30 @@ public final class LibraryAdd {
 			return;
 		}
 		String converted = ShaderToySource.convert(text);
-		add(name, converted != null ? converted : text, 1f, null);
+		String shader = converted != null ? converted : text;
+		if (!holdsHostDirective(shader)) {
+			add(name, shader, 1f, null);
+			return;
+		}
+		++asking;
+		String untitled = context.getString(R.string.nav_untitled);
+		projects.onLibrary(
+				library -> library.addAsIs(name, untitled, shader),
+				problem -> new Library.Created(null, problem), this::made);
+	}
+
+	// One in a comment or in a macro's text is none.
+	private static boolean holdsHostDirective(String text) {
+		List<String> lines = SourceText.lines(
+				text.replace("\r\n", "\n").replace('\r', '\n'));
+		for (PreprocessorScan.Directive d :
+				PreprocessorScan.scan(lines, null).directives()) {
+			if (d.kind() == PreprocessorScan.Kind.PRAGMA &&
+					HostDirective.readsAsHost(d.argument())) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -280,19 +311,21 @@ public final class LibraryAdd {
 		++asking;
 		addShader(database, UniformTable.builtins().names(), title,
 				context.getString(R.string.nav_untitled), text, quality,
-				picture, made -> {
-					--asking;
-					if (made.path() == null) {
-						failed(made.problem());
-						return;
-					}
-					if (made.problem() != null) {
-						// The file is there; its quality or picture not.
-						tell(context.getString(
-								R.string.library_not_kept, made.problem()));
-					}
-					added(made.path());
-				});
+				picture, this::made);
+	}
+
+	private void made(@NonNull Library.Created made) {
+		--asking;
+		if (made.path() == null) {
+			failed(made.problem());
+			return;
+		}
+		if (made.problem() != null) {
+			// The file is there; its quality or picture not.
+			tell(context.getString(
+					R.string.library_not_kept, made.problem()));
+		}
+		added(made.path());
 	}
 
 	// The library learns of the file as of one made elsewhere, then
@@ -396,8 +429,9 @@ public final class LibraryAdd {
 
 	/**
 	 * Make a new shader in the library from the text of a shader as the
-	 * database held it, on the queue: an example, text another app
-	 * shared, or a copy of a shader that is still in the database. It
+	 * database held it, on the queue: a copy of a shader that is still
+	 * in the database, or text another app shared that has no host
+	 * directive. It
 	 * is converted as the move converts, with the textures it reads
 	 * from the database's textures: see {@link Library#add}. done gets
 	 * its path, or why it was not made, and what of its quality and

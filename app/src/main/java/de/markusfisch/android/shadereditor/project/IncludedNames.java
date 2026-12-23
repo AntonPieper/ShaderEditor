@@ -46,6 +46,8 @@ public final class IncludedNames {
 	private List<String> names = Collections.emptyList();
 	// A program that compiles path with another file was read.
 	private boolean told;
+	// Of each file the programs include, the highest of theirs.
+	private final Map<ProjectPath, Integer> versions = new HashMap<>();
 
 	private IncludedNames(ProjectPath path) {
 		this.path = path;
@@ -63,10 +65,15 @@ public final class IncludedNames {
 			Set<ProjectPath> files = new LinkedHashSet<>();
 			boolean included = false;
 			List<SourceLocation> lines = program.plan().sourceMap().lines();
+			int version = program.compiled().version();
 			int last = -1;
 			for (int n = 0; n < lines.size(); ++n) {
 				SourceLocation at = lines.get(n);
 				files.add(at.file());
+				if (at.includedFrom() != null &&
+						read.version(at.file()) < version) {
+					read.versions.put(at.file(), version);
+				}
 				if (path.equals(at.file()) && at.includedFrom() != null) {
 					included = true;
 					last = n;
@@ -183,6 +190,13 @@ public final class IncludedNames {
 	 */
 	public List<String> names(ProjectPath path) {
 		return path.equals(this.path) ? names : Collections.emptyList();
+	}
+
+	// The GLSL ES version path is in where it says none
+	// (Knowledge.Scope.version), of any file of the programs read.
+	public int version(ProjectPath path) {
+		Integer version = versions.get(path);
+		return version != null ? version : 100;
 	}
 
 	// By file in the order their text comes in.

@@ -7,6 +7,8 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import de.markusfisch.android.shadereditor.editor.Room;
+
 /**
  * The out variables of a pass, as its compiled text declares them: the
  * names {@code output=} reads by and the locations they are written to.
@@ -45,8 +47,8 @@ public final class PassOutputs {
 
 	/** The names of text, which is a file of its own. */
 	public static List<String> names(String text) {
-		List<String> lines = List.of(text.split("\n", -1));
-		PreprocessorScan scan = PreprocessorScan.scan(lines, null);
+		PreprocessorScan scan = PreprocessorScan.scan(
+				SourceText.lines(text), null);
 		List<String> names = new ArrayList<>();
 		for (Output output : scan(scan.code(), scan.depths())) {
 			names.add(output.name());
@@ -84,7 +86,16 @@ public final class PassOutputs {
 
 	// depths: how many conditional blocks surround each line.
 	static List<Output> scan(List<String> code, List<Integer> depths) {
-		String text = String.join("\n", code);
+		int size = 0;
+		for (String line : code) {
+			size += line.length() + 1;
+		}
+		int length = size;
+		StringBuilder text = Room.whole(2L * length,
+				() -> new StringBuilder(length));
+		for (String line : code) {
+			text.append(line).append('\n');
+		}
 		List<Output> found = new ArrayList<>();
 		Matcher match = DECLARATION.matcher(text);
 		int line = 1, at = 0;

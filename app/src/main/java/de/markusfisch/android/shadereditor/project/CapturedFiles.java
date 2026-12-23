@@ -23,6 +23,8 @@ final class CapturedFiles implements ProjectFiles {
 
 	// What the message for a file that is not there starts with.
 	static final String NOT_FOUND = "File not found: ";
+	// What follows it where an input's file has a word as its name.
+	static final String WITHOUT_QUOTES = " (the %s is read without quotes)";
 
 	CapturedFiles(ProjectFiles files, ProjectLimits limits) {
 		this.files = files;
@@ -62,6 +64,23 @@ final class CapturedFiles implements ProjectFiles {
 		captured.put(path, read);
 		dependencies.add(new SourceAssembly.Dependency(path, revision));
 		return read;
+	}
+
+	@Override
+	public String noProject() {
+		return files.noProject();
+	}
+
+	// A dependency by its presence alone, also where it is read as well.
+	@Override
+	public boolean marks(ProjectPath path) {
+		SourceAssembly.Dependency marker = new SourceAssembly.Dependency(
+				path, SourceAssembly.Dependency.MARKS);
+		boolean there = exists(path);
+		if (there && !dependencies.contains(marker)) {
+			dependencies.add(marker);
+		}
+		return there;
 	}
 
 	// Whether there is a file at path, readable or not, without it being a

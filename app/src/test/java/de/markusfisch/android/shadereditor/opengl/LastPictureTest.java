@@ -35,7 +35,8 @@ public class LastPictureTest {
 
 	@Rule
 	public final TemporaryFolder temp = new TemporaryFolder();
-	private ProjectHolds.Shared shared = new ProjectHolds.Shared(null);
+	private ProjectHolds.Shared shared = new ProjectHolds.Shared(null,
+			1 << 20);
 	private ProjectHolds holds;
 	private ShaderEngine engine;
 	private ProjectOnDisk disk;
@@ -215,6 +216,35 @@ public class LastPictureTest {
 		assertNotNull(of("b.frag").drawn());
 	}
 
+	// Each line of a shader is a string of its own, however short.
+	@Test
+	public void thePicturesCountTheLinesOfTheirShaders() throws IOException {
+		String lines = "\n".repeat(100);
+		shared = new ProjectHolds.Shared(null, 3000);
+		start("a.frag", lines + good("a"), "b.frag", lines + good("b"),
+				"d.frag", good("d"));
+		open("a.frag");
+		open("b.frag");
+		open("d.frag");
+		assertNull(of("a.frag").drawn());
+		assertNotNull(of("b.frag").drawn());
+	}
+
+	// The sound's lines are held like the picture's.
+	@Test
+	public void thePicturesCountTheLinesOfTheirSounds() throws IOException {
+		shared = new ProjectHolds.Shared(null, 3000);
+		String sounding = "#pragma se sound \"song.frag\"\n";
+		start("a.frag", sounding + good("a"), "b.frag", sounding + good("b"),
+				"d.frag", good("d"), "song.frag",
+				"\n".repeat(100) + good("s"));
+		open("a.frag");
+		open("b.frag");
+		open("d.frag");
+		assertNull(of("a.frag").drawn());
+		assertNotNull(of("b.frag").drawn());
+	}
+
 	private void start(String... files) throws IOException {
 		disk = new ProjectOnDisk(temp.getRoot(), files);
 		project = disk.project;
@@ -321,7 +351,8 @@ public class LastPictureTest {
 	private void assertShows(String text, String name) {
 		var drawn = engine.drawn(of(name));
 		assertNotNull(drawn);
-		assertEquals(good(text).length(), drawn.bytes());
+		// It has two lines.
+		assertEquals(3L * good(text).length() + 2 * 64, drawn.bytes());
 		assertFalse(engine.passes().rows().isEmpty());
 	}
 

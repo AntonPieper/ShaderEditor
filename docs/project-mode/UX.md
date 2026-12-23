@@ -58,6 +58,8 @@ A single-file open has its selected file as the running shader. A file can run w
 
 Texture insertion uses an existing project-local file in place when it is within the selected folder. An outside/library resource is copied once into `textures/` at the project folder, or at the root for a file of no project (built: always at the root), also a texture or cube map of the app chosen in Add uniform/texture or Add input: the same bytes there already are used as they are, other bytes are never written over (the copy takes the next free name, `noise 2.png`), and one Undo takes back the lines while the copied picture stays; a folder that cannot be changed does not offer them; imported unsupported image formats are converted to PNG. Suggest a collision-free name and valid unused variable, then insert:
 
+Add input has the pages **Microphone** and **Sound** for a shader of a folder, with the same two rows; on Sound the pass is `SoundNotes.frag` and the word is `sound`. **Notes** writes `MicrophoneNotes.frag`, a pass of 512x1 that turns the samples into notes (`.r` how loud each note is now, `.g` the same falling slowly), and `lib/spectrum.glsl`, which it includes, beside the file edited, and adds `#pragma se input "MicrophoneNotes.frag"` over a `sampler2D`. **Samples** writes no file and adds `#pragma se input microphone` over `uniform highp sampler2D samples;`. A file there with the same text is used as it is; another file of that name is never written over, the new one takes the next free name (`MicrophoneNotes 2.frag`, `lib/spectrum 2.glsl`, which the pass then includes). One Undo takes back the lines, the files stay, as a copied picture does. Where Add input cannot give a file input (a single file, no shader of a folder) the page says what the page Shaders says, in place of the rows.
+
 ```glsl
 #pragma se input "textures/paper.png"
 uniform sampler2D paper;
@@ -69,7 +71,7 @@ Shader inputs default to current frame; a shader that needs the edited one drawn
 
 Output inspection shows a texture from the existing frame/graph and never runs a separate simulation. Hide output selection when only the final image is relevant. Restart is a secondary preview action. Keep per-file text/undo/selection independent.
 
-**Controls of a shader** (SPEC 3.3; decided, not built yet, owner 2026-12-20): their button and the sound switch stand in the toolbar. Moving a slider on a shader of one's own changes nothing in its code until the user taps **Write**.
+**Controls of a shader** (SPEC 3.3, owner 2026-12-20): their button and the sound switch stand in the toolbar (the switch is not built yet). A copy, what is shared and the wallpaper have the values chosen (SPEC 3.3 rule 7); the panel over the wallpaper is not built yet. Moving a slider on a shader of one's own changes nothing in its code until the user taps **Write**.
 
 ## 5. Saving and outside edits without storage modes
 
@@ -101,13 +103,14 @@ Delete uses the provider capability and says which shaders read the file ("Used 
 
 - **One file** that reads nothing goes as text, with tabs or spaces as "Export tabs" says. A text of more than 100,000 characters is too large to hand to an app and goes as a ZIP.
 - **More files** go as one ZIP named after the shader (a `main.frag` after its folder). It keeps the relative paths and the bytes, holds the quality, and Import library takes it as it is (SPEC 12.2). What an import would refuse, such as two names that differ only by case, is not shared, and why is said.
+- **Libraries** (SPEC 8.1, 10): a library the folder's manifest names goes whole, its licence with it, and with it the manifest, without the entries of paths to libraries of one's own. More than 16 MiB of libraries is not shared, and why is said. In the ZIP a folder that is itself a project lies in a folder of its name. Save a copy takes the same files and fails, saying why, where one of them cannot be read.
 - **Something missing:** a file that is not there, cannot be read or is too large for a build, and a file whose name begins with a dot, are not sent. A dialog asks **Share without what is missing?**, lists the paths under "Missing, or cannot be sent:" and offers **Share anyway**. A line whose path is no path, such as one that leaves the folder, is an error in the editor and not named here.
 
 Sharing does not require successful GLSL compilation. The ZIP lies in the app's cache, the app chosen may only read it, and the next share removes those older than a day. Turning the phone or leaving the app while a share is prepared ends it.
 
 Left for later:
 
-- The manifest is not in the ZIP; with libraries it goes along (SPEC 10). If the shared entry differs from the folder's portable default, generate/adjust the entry manifest IN THE COPY. Preserve an invalid/unsupported manifest in an explicitly incomplete source export; do not silently replace it with a supported one. Until then a shader not named `main.frag` is run with Run this file where the ZIP is unpacked as a folder.
+- A manifest that is not valid JSON goes as it is, with every path in it, and no notice says so yet (SPEC 10).
 - **Include more files** lets users explicitly add unused experiments or documentation. General whole-folder copying belongs to the native file explorer; no second project-export mode is necessary.
 - A ZIP reaches the app through Open file or as a share target; today only through Import library. Do not register ShaderEditor as a default viewer for every ZIP on the device. Opening a ZIP offers a destination using the same location picker, extracts into a new folder without overwriting unrelated files, then opens that folder normally. A portable-default override exists only in the extracted manifest; there is no imported-project mode.
 

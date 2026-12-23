@@ -15,7 +15,7 @@ uniform float time; // seconds since load
 //   to none and the far rows, where many texels fall into one pixel,
 //   shimmer as the floor moves.
 // - wrap=repeat tiles the image forever; clamp would smear its edges.
-#pragma se input "../../textures/noise.png" filter=linear mipmap=linear wrap=repeat
+#pragma se input "textures/noise.png" filter=linear mipmap=linear wrap=repeat
 uniform sampler2D noise;
 
 void main(void) {
