@@ -11,9 +11,9 @@ import android.widget.TextView;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.RecyclerView;
 
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
@@ -26,6 +26,7 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 
 // Look up of a file of many functions.
@@ -33,13 +34,16 @@ import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(application = Application.class, qualifiers = "w360dp-h640dp")
 public class DocsSheetListTest {
+	@Rule
+	public final Screens screens = new Screens();
+
 	private static void idle() {
 		Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
 	}
 
 	@Test
 	public void onlyTheRowsInViewAreMadeAndTheLastIsReached() {
-		var controller = Robolectric.buildActivity(AppCompatActivity.class);
+		var controller = screens.build(AppCompatActivity.class);
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
 		AppCompatActivity activity = controller.setup().get();
 		ShaderEditorApp.preferences.init(activity);
