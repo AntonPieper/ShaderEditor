@@ -475,10 +475,11 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 		fitReference();
 	}
 
-	// An action keeps its word, which says what it does: where they do
-	// not all fit beside the key back, as at the largest text sizes, their
-	// icons go, then the file name on that key is cut. Reckoned from the
-	// words, not from what is laid out, so that it settles at once.
+	// Open is never lost, and an action keeps its word, which says what it
+	// does. Where the row is too narrow, as at the largest text sizes,
+	// these give way in turn: the names of the functions, the actions'
+	// icons, the file name on the key back, then Look up. Reckoned from
+	// the words, not from what is laid out, so that it settles at once.
 	private void fitReference() {
 		Resources resources = extraKeysView.getResources();
 		int most = resources.getDimensionPixelSize(
@@ -492,36 +493,48 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 			int back = backView.getVisibility() == View.VISIBLE
 					? outer(backView, Math.min(most, wide(backView, true)))
 					: 0;
-			boolean icons = back + actions(true) <= room;
+			boolean lookUp = reference.lookUp() != null;
+			boolean icons = back + actions(true, lookUp) <= room;
+			int leastBack = resources.getDimensionPixelSize(
+					R.dimen.strip_back_min_width);
+			if (reference.open() != null && actions(icons, lookUp) +
+					(back > 0 ? Math.min(back, outer(backView, leastBack))
+							: 0) > room) {
+				lookUp = false;
+			}
+			referenceLookUp.setVisibility(getVisibility(lookUp));
 			for (Map.Entry<MaterialButton, Drawable> action :
 					referenceActions.entrySet()) {
 				if (icons != (action.getKey().getIcon() != null)) {
 					action.getKey().setIcon(icons ? action.getValue() : null);
 				}
 			}
-			most = Math.min(most, Math.max(resources.getDimensionPixelSize(
-					R.dimen.strip_back_min_width),
-					room - actions(icons) - outer(backView, 0)));
+			most = Math.min(most, Math.max(leastBack,
+					room - actions(icons, lookUp) - outer(backView, 0)));
 		}
 		if (backView.getMaxWidth() != most) {
 			backView.setMaxWidth(most);
 		}
 	}
 
-	private int actions(boolean icons) {
+	// The width of the actions the row offers, Look up only if asked.
+	private int actions(boolean icons, boolean lookUp) {
 		int width = 0;
 		for (MaterialButton action : referenceActions.keySet()) {
-			width += action.getVisibility() == View.VISIBLE
-					? wide(action, icons) : 0;
+			boolean shown = action == referenceLookUp
+					? lookUp
+					: action.getVisibility() == View.VISIBLE;
+			width += shown ? wide(action, icons) : 0;
 		}
 		return width;
 	}
 
 	private static int wide(@NonNull MaterialButton button, boolean icon) {
-		return button.getPaddingLeft() + button.getPaddingRight() +
+		return Math.max(button.getMinWidth(), button.getPaddingLeft() +
+				button.getPaddingRight() +
 				(int) Math.ceil(button.getPaint().measureText(
 						button.getText().toString())) +
-				(icon ? button.getIconSize() + button.getIconPadding() : 0);
+				(icon ? button.getIconSize() + button.getIconPadding() : 0));
 	}
 
 	private static int outer(@NonNull View view, int width) {
