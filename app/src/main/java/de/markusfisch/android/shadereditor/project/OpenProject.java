@@ -2566,8 +2566,16 @@ public final class OpenProject {
 	// last build is of what ran before.
 	public boolean reads(ProjectPath path) {
 		return running != null && running.equals(usedFor) &&
-				(usesWithin(path) || found.stream().anyMatch(
-						one -> path.equals(one.file())));
+				(usesWithin(path) || foundIn(path));
+	}
+
+	private boolean foundIn(ProjectPath path) {
+		for (ProjectDiagnostic one : found) {
+			if (path.equals(one.file())) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	// Whether the last build read the file at path, or one below it, or
