@@ -251,8 +251,8 @@ public class StateGoesOnTest {
 						"uniform sampler2D b;",
 						"void main() { gl_FragColor = texture2D(a, vec2(0.0))" +
 								" + texture2D(b, vec2(0.0)); }"),
-				"a.frag", past("#pragma se target size=4x2", "a.frag"),
-				"b.frag", past("", "b.frag"));
+				"a.frag", past("#pragma se target size=4x2"),
+				"b.frag", past(""));
 		show(two, 3);
 		pause();
 		engine.onContextCreated(glesVersion);
@@ -343,7 +343,7 @@ public class StateGoesOnTest {
 						"uniform sampler2D slow;",
 						"void main() { gl_FragColor = texture2D(sim, vec2(0.0))" +
 								" + texture2D(slow, vec2(0.0)); }"),
-				"sim.frag", past("", "sim.frag"),
+				"sim.frag", past(""),
 				"slow.frag", lines("#pragma se target fps=1",
 						"uniform sampler2D ticks;",
 						"void main() { gl_FragColor = texture2D(ticks, vec2(0.0)); }"));
@@ -373,7 +373,7 @@ public class StateGoesOnTest {
 						"uniform sampler2D before;",
 						"void main() { gl_FragColor = texture2D(before, " +
 								"vec2(0.0)); }"),
-				"sim.frag", past("", "sim.frag"));
+				"sim.frag", past(""));
 		show(plan, 3);
 		engine.setPaused(true);
 		frame();
@@ -672,8 +672,7 @@ public class StateGoesOnTest {
 						"uniform sampler2D sim;",
 						"void main() { gl_FragColor = texture2D(sim, " +
 								"vec2(0.0)); }"),
-				"sim.frag", past("#pragma se output initial=\"seed.frag\"",
-						"sim.frag"),
+				"sim.frag", past("#pragma se output initial=\"seed.frag\""),
 				"seed.frag", lines("uniform float seed;",
 						"void main() { gl_FragColor = vec4(1.0); }"));
 		show(plan, 3);
@@ -734,12 +733,12 @@ public class StateGoesOnTest {
 						"uniform sampler2D sim;", "uniform int frame;",
 						"void main() { gl_FragColor = texture2D(sim, vec2(0.0))" +
 								" * float(frame); }"),
-				"sim.frag", past(head, "sim.frag"));
+				"sim.frag", past(head));
 	}
 
 	@NonNull
-	private static String past(@NonNull String head, @NonNull String file) {
-		return lines(head, "#pragma se input \"" + file + "\" frame=previous",
+	private static String past(@NonNull String head) {
+		return lines(head, "#pragma se input self frame=previous",
 				"uniform sampler2D self;",
 				"uniform vec3 state;",
 				"uniform float startRandom;",

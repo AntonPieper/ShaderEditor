@@ -214,7 +214,7 @@ public class ShaderEngineTest {
 		engine.setGoesOnOverResize(true);
 		var head = "#version 300 es\nprecision highp float;\n";
 		engine.setPlan(prepare("main.frag", lines(head.trim(),
-				"#pragma se input \"two.frag\"",
+				"#pragma se input \"two.frag\" output=a",
 				"uniform sampler2D a;",
 				"#pragma se input \"two.frag\" output=b",
 				"uniform sampler2D b;",
