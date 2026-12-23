@@ -440,6 +440,7 @@ public class NavigationDrawer implements ShaderList {
 		browser.setOthers(others);
 		storageRoot.setOthers(others);
 		git = GitFeature.of(activity, projects, gitHost());
+		browser.setGit(git);
 		newButton.setOnClickListener(v -> {
 			if (browser.listing().bar() == Listing.Bar.OPEN_FOLDER) {
 				pick(true);
@@ -933,6 +934,13 @@ public class NavigationDrawer implements ShaderList {
 			public void goTo(@NonNull Level level) {
 				browser.go(level);
 				drawerLayout.openDrawer(drawer);
+			}
+
+			@Override
+			public void relist() {
+				if (browser.listing() != null) {
+					browser.refresh();
+				}
 			}
 
 			@Override
@@ -1885,9 +1893,12 @@ public class NavigationDrawer implements ShaderList {
 	}
 
 	private void showLookMenu() {
-		showChoice(menu, R.string.nav_pictures, R.string.nav_list,
-				ShaderEditorApp.preferences.drawerPictures(),
-				ShaderEditorApp.preferences::setDrawerPictures);
+		showChoice(menu, new int[]{R.string.nav_pictures, R.string.nav_list},
+				ShaderEditorApp.preferences.drawerPictures() ? 0 : 1,
+				index -> ShaderEditorApp.preferences.setDrawerPictures(
+						index == 0),
+				git == null ? null : choices -> git.addPull(choices, null,
+						browser.level()));
 	}
 
 	private void showOrderMenu(@NonNull View anchor) {
@@ -1921,9 +1932,20 @@ public class NavigationDrawer implements ShaderList {
 	// One of titles, by its index.
 	private void showChoice(@NonNull View anchor, @NonNull int[] titles,
 			int current, @NonNull Consumer<Integer> chosen) {
+		showChoice(anchor, titles, current, chosen, null);
+	}
+
+	// above: adds what stands over the choice, set apart from it.
+	private void showChoice(@NonNull View anchor, @NonNull int[] titles,
+			int current, @NonNull Consumer<Integer> chosen,
+			@Nullable Consumer<Menu> above) {
 		PopupMenu popup = new PopupMenu(drawer.getContext(), anchor,
 				Gravity.END);
 		Menu choice = popup.getMenu();
+		if (above != null) {
+			above.accept(choice);
+			MenuCompat.setGroupDividerEnabled(choice, true);
+		}
 		for (int i = 0; i < titles.length; ++i) {
 			choice.add(Menu.NONE, i, Menu.NONE, titles[i])
 					.setChecked(i == current);
@@ -1994,9 +2016,15 @@ public class NavigationDrawer implements ShaderList {
 				case INSERT -> rowMenu.add(Menu.NONE, action.ordinal(),
 						Menu.NONE, R.string.nav_insert_texture)
 						.setIcon(R.drawable.ic_texture_add);
-				case NEW_HERE -> rowMenu.add(Menu.NONE, action.ordinal(),
-						Menu.NONE, R.string.nav_new_file_here)
-						.setIcon(R.drawable.ic_add);
+				case NEW_HERE -> {
+					rowMenu.add(Menu.NONE, action.ordinal(), Menu.NONE,
+							R.string.nav_new_file_here)
+							.setIcon(R.drawable.ic_add);
+					if (git != null && browser.folder() != null &&
+							projects.isLibrary(browser.folder().key())) {
+						git.addPull(rowMenu, row.key(), browser.level());
+					}
+				}
 				case RENAME -> rowMenu.add(Menu.NONE, action.ordinal(),
 						Menu.NONE, R.string.nav_rename).setIcon(R.drawable.ic_edit);
 				case MOVE -> rowMenu.add(Menu.NONE, action.ordinal(),

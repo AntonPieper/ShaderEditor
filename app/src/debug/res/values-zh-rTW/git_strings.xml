@@ -19,4 +19,19 @@
 	<string name="git_broken">連線中斷。未保留任何內容</string>
 	<string name="git_no_storage">儲存空間不足。未保留任何內容</string>
 	<string name="git_not_cloned">複製失敗：%s</string>
+	<string name="git_repository">Git 存放區</string>
+	<string name="git_repository_spoken">存放區，%s</string>
+	<string name="git_pull">提取</string>
+	<string name="git_pulling">正在提取 %s…</string>
+	<string name="git_up_to_date">已是最新</string>
+	<string name="git_not_pulled_offline">提取失敗：沒有網路連線</string>
+	<string name="git_not_pulled">提取失敗：%s</string>
+	<string name="git_storage_full">儲存空間不足</string>
+	<string name="git_changed_here">提取失敗：%s 在本機也有變更</string>
+	<plurals name="git_pulled">
+		<item quantity="other">已提取：%d 個檔案有變更</item>
+	</plurals>
+	<plurals name="git_changed_here_more">
+		<item quantity="other">提取失敗：%1$s 和另外 %2$d 個檔案在本機也有變更</item>
+	</plurals>
 </resources>

@@ -73,4 +73,22 @@ public record Address(String url, String host, String folder) {
 		// A host alone names no folder yet.
 		return cut < 0 ? "" : text.substring(cut + 1);
 	}
+
+	/** An address as the line under the path shows it. */
+	public static String shown(String url) {
+		String text = url;
+		int scheme = text.indexOf("://");
+		if (scheme >= 0) {
+			text = text.substring(scheme + 3);
+			int slash = text.indexOf('/');
+			int at = text.lastIndexOf('@', slash < 0 ? text.length() : slash);
+			text = text.substring(at + 1);
+		}
+		while (text.endsWith("/")) {
+			text = text.substring(0, text.length() - 1);
+		}
+		return text.endsWith(".git")
+				? text.substring(0, text.length() - 4)
+				: text;
+	}
 }

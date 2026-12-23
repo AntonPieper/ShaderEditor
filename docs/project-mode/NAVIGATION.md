@@ -775,6 +775,8 @@ Decided 2026-12-23. The app is an editor in which one uses Git as it is; nothing
 - **A folder is a repository when it holds `.git`.** No list, no database, no second state. Only in the app's own storage: folders opened from elsewhere keep their own client. Files are what they are elsewhere; a dot name is not listed, exported or searched.
 - **JGit as designed.** Network on threads of its own; what reads or writes the folders runs on the projects' one queue (FILES R2), then the project looks again, so open files follow section 12.
 - **Clone** (Open menu) takes a public repository over HTTPS without signing in and makes a folder at the top of the library. It is made in a hidden folder and renamed when whole: cancelled, failed or ended, nothing is left that shows.
+- **Line under the path**, on every level of a repository: where it came from (`github.com/anna/sky`), or "Git repository" without a remote. Tiles above carry no mark.
+- **Pull** (⋮ inside, long press on the folder) fast-forwards only, as `git pull --ff-only`: where a file it would change is changed here, nothing is touched and the files are named. Unsaved text is not on disk, so a pulled file that has some gets the bar of section 12.
 
 ## Decisions of 2026-11-12
 
