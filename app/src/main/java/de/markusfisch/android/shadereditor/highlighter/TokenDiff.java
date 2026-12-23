@@ -38,7 +38,7 @@ public final class TokenDiff {
 	}
 
 	private static boolean same(Tokens a, int i, Tokens b, int j) {
-		return a.style(i) == b.style(j) &&
+		return a.style(i) == b.style(j) && a.isOff(i) == b.isOff(j) &&
 				a.end(i) - a.start(i) == b.end(j) - b.start(j);
 	}
 }

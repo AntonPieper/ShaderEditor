@@ -42,6 +42,18 @@ public class LexerTokensTest {
 	}
 
 	@Test
+	public void tokensOfALineACompilerLeavesOutAreMarked() {
+		Tokens tokens = GlslSyntax.lex("#if 0\nfloat a;\n#else\nfloat b;\n" +
+				"#endif");
+		StringBuilder off = new StringBuilder();
+		for (int i = 0; i < tokens.size(); ++i) {
+			off.append(tokens.isOff(i) ? 'x' : '.');
+		}
+		assertEquals("...xxx.......", off.toString());
+		assertEquals(Style.PRIMITIVE, tokens.style(3));
+	}
+
+	@Test
 	public void hexadecimalNumbersTakeTheUnsignedSuffix() {
 		for (String number : new String[]{"0x7fu", "0X7FU", "7u", "0u", "0x7f"}) {
 			Tokens tokens = GlslSyntax.lex(number);

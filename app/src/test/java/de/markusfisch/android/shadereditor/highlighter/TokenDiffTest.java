@@ -34,6 +34,13 @@ public class TokenDiffTest {
 				5, 5, 7, "y;");
 	}
 
+	// A line that a compiler left out and now reads differs.
+	@Test
+	public void lineThatIsCompiledNow() {
+		assertDiff("#ifdef A\nfloat x;\n#endif", "#ifndef A\nfloat x;\n#endif",
+				1, 6, 6, "ifndef A\nfloat x;");
+	}
+
 	@Test
 	public void insertionAtTheStart() {
 		assertDiff("x;", "float x;",
