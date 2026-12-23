@@ -6,6 +6,7 @@ import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
@@ -177,8 +178,8 @@ public class ShaderEngineTest {
 		resize(16, 8);
 		assertEquals(0f, last("time")[0], 0f);
 		assertEquals(0f, last("frame")[0], 0f);
-		// sim.frag, main.frag and the surface, and nothing is stretched.
-		assertEquals(3, device.draws.size() - before);
+		// sim.frag, and main.frag into the surface; nothing is stretched.
+		assertEquals(2, device.draws.size() - before);
 	}
 
 	@Test
@@ -247,6 +248,108 @@ public class ShaderEngineTest {
 		}
 		assertFalse(device.live.contains(oldA));
 		assertFalse(device.live.contains(oldB));
+	}
+
+	@Test
+	public void theRunningShaderDrawsIntoTheSurface() {
+		run(TIME);
+		now += SECOND;
+		int before = device.draws.size();
+		engine.drawFrame();
+		assertEquals(1, device.draws.size() - before);
+		assertEquals(0, device.draws.get(before).framebuffer());
+	}
+
+	@Test
+	public void pausedTheFrameSeenIsInItsTexture() {
+		run(TIME);
+		now += SECOND;
+		engine.drawFrame();
+		var seen = device.draws.get(device.draws.size() - 1);
+		int before = device.draws.size();
+		engine.setPaused(true);
+		now += SECOND;
+		engine.drawFrame();
+		// Drawn again into the texture, then shown from it.
+		assertKept(seen, before);
+		// Once: the texture holds it now.
+		engine.drawFrame();
+		assertEquals(before + 3, device.draws.size());
+	}
+
+	@Test
+	public void aThumbnailIsOfTheFrameSeen() {
+		run(TIME);
+		now += SECOND;
+		engine.drawFrame();
+		var seen = device.draws.get(device.draws.size() - 1);
+		int before = device.draws.size();
+		engine.requestThumbnail(png -> {
+		});
+		// As the driver does before the GL thread pauses. The JVM has no
+		// Bitmap to encode it with: the draws before that are what count.
+		assertThrows(RuntimeException.class, engine::answerThumbnails);
+		assertKept(seen, before);
+	}
+
+	@Test
+	public void theSheetsPicturesAreOfTheFrameSeen() {
+		run(TIME);
+		now += SECOND;
+		engine.drawFrame();
+		var seen = device.draws.get(device.draws.size() - 1);
+		int before = device.draws.size();
+		engine.watchPasses(pictures -> {
+		});
+		engine.setPaused(true);
+		engine.drawFrame();
+		assertEquals(seen.uniforms().get("time")[0],
+				device.draws.get(before).uniforms().get("time")[0], 0f);
+		assertNotEquals(0, device.draws.get(before).target());
+	}
+
+	// The first of the draws since before repeats seen in a texture, which
+	// the second reads.
+	private void assertKept(@NonNull FakeGlDevice.Draw seen, int before) {
+		var kept = device.draws.get(before);
+		assertEquals(seen.program(), kept.program());
+		assertArrayEquals(seen.uniforms().get("time"),
+				kept.uniforms().get("time"), 0f);
+		assertNotEquals(0, kept.target());
+		assertTrue(device.draws.get(before + 1).units()
+				.containsValue(kept.target()));
+	}
+
+	// What makes the screen's picture another than the texture's: the
+	// running shader keeps drawing into its texture.
+	@Test
+	public void aPictureThatIsNotTheSurfacesGoesThroughItsTexture() {
+		for (var target : new String[]{
+				"#pragma se target scale=0.5",
+				"#pragma se target size=8x8",
+				"#pragma se target format=r8"}) {
+			run(lines(target, TIME));
+			assertNotEquals(target, 0, lastOf("time").target());
+		}
+		engine.limitPicture(PictureLimit.BALANCED, false);
+		run(TIME);
+		assertNotEquals(0, lastOf("time").target());
+		engine.limitPicture(255, false);
+		engine.drawFrame();
+		assertEquals(0, lastOf("time").target());
+		// Its own last frame is read.
+		runSim("", 2);
+		assertNotEquals(0, sim(1).target());
+	}
+
+	@NonNull
+	private FakeGlDevice.Draw lastOf(@NonNull String uniform) {
+		for (int i = device.draws.size() - 1; i >= 0; --i) {
+			if (device.draws.get(i).uniforms().containsKey(uniform)) {
+				return device.draws.get(i);
+			}
+		}
+		throw new AssertionError(uniform);
 	}
 
 	// The last draw of the program that reads the sampler.

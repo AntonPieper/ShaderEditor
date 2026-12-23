@@ -793,7 +793,7 @@ public final class ShaderEngine {
 		// Once for every program the frame draws.
 		sources.update(now);
 		build.draw(renderPipeline, builtins, frame, shownPass,
-				draw == Playback.Draw.AGAIN);
+				draw == Playback.Draw.AGAIN, draw == Playback.Draw.FRAME);
 		// A source that failed after it started, such as a camera that
 		// did not open.
 		// Or samples that could not be had any more: said as the build's.
@@ -967,6 +967,9 @@ public final class ShaderEngine {
 			return;
 		}
 		var build = shaders.current();
+		if (build != null) {
+			build.keepPicture();
+		}
 		byte[] output = null;
 		for (var request : requests) {
 			if (request.file() == null) {
