@@ -989,4 +989,31 @@
 	<string name="controls_strength">Strength</string>
 	<string name="controls_brightness">Brightness</string>
 	<string name="controls_kept">%1$s stays like this on this phone.</string>
+	<string name="about_shader">Про шейдер %s</string>
+	<string name="about_licence">ліцензія %s</string>
+	<string name="about_licence_other">власна ліцензія</string>
+	<string name="about_files">Показати його файли</string>
+	<string name="about_like">Вподобати чи коментувати</string>
+	<string name="about_apart">Сховати чи поскаржитися…</string>
+	<string name="about_report">Поскаржитися на шейдер %s через GitHub</string>
+	<string name="about_hide">Сховати %s</string>
+	<string name="about_hide_author">Сховати все від %s</string>
+	<string name="about_back">Повернути можна: Налаштування → Сховане в «Огляді»</string>
+	<string name="about_hidden">%s сховано</string>
+	<string name="about_hidden_author">Шейдери автора %s сховано</string>
+	<string name="about_not_hidden">%s зараз не можна сховати</string>
+	<string name="about_not_hidden_author">Шейдери автора %s зараз не можна сховати</string>
+	<string name="copy_busy">Копія ще зберігається</string>
+	<string name="about_no_browser">На пристрої немає застосунку для вебсторінок</string>
+	<string name="pref_hidden">Сховане в «Огляді»</string>
+	<string name="pref_hidden_author">Все від %s</string>
+	<string name="pref_hidden_none">Нічого не сховано.</string>
+	<string name="pref_hidden_pick">Що знову показувати?</string>
+	<string name="pref_show_again">Показати знову</string>
+	<plurals name="about_likes">
+		<item quantity="one">%d вподобання · відкриється GitHub</item>
+		<item quantity="few">%d вподобання · відкриється GitHub</item>
+		<item quantity="many">%d вподобань · відкриється GitHub</item>
+		<item quantity="other">%d вподобання · відкриється GitHub</item>
+	</plurals>
 </resources>

@@ -158,6 +158,14 @@
 			app:icon="@drawable/ic_wallpaper" />
 
 		<Button
+			android:id="@+id/about"
+			style="@style/MenuItem"
+			android:layout_width="match_parent"
+			android:layout_height="@dimen/menu_item_height"
+			android:visibility="gone"
+			app:icon="@drawable/ic_info" />
+
+		<Button
 			android:id="@+id/run_this_file"
 			style="@style/MenuItem"
 			android:layout_width="match_parent"
