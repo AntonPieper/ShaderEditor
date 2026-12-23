@@ -894,7 +894,7 @@
 	<string name="controls_hue">顏色</string>
 	<string name="controls_strength">飽和度</string>
 	<string name="controls_brightness">亮度</string>
-	<string name="controls_kept">%1$s 在這支手機上會保持這樣。</string>
+	<string name="controls_kept">%1$s 在這支手機上會保持這樣。你分享的副本也是這樣。</string>
 	<string name="about_shader">關於 %s</string>
 	<string name="about_licence">%s 授權</string>
 	<string name="about_licence_other">自有授權</string>

@@ -339,6 +339,7 @@ public class LibShareTest {
 			if (!unreadable.endsWith(".glsl")) {
 				List<String> missing = new ArrayList<>();
 				disk.project.share(BuiltinNames.ALL, path("passes/blur.frag"),
+						(files, entry) -> OwnNumbers.NONE,
 						(sharing, problem) ->
 								missing.addAll(sharing.missing()));
 				disk.settle();
@@ -393,6 +394,7 @@ public class LibShareTest {
 
 		String[] why = {null};
 		disk.project.share(BuiltinNames.ALL, path("main.frag"),
+				(files, entry) -> OwnNumbers.NONE,
 				(sharing, problem) -> {
 					assertNull(sharing);
 					why[0] = problem;

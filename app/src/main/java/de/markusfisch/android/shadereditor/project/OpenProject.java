@@ -1427,9 +1427,20 @@ public final class OpenProject {
 			});
 		}
 
+		/** The numbers a copy of entry writes. On the queue. */
+		OwnNumbers numbers(OwnNumbers.Source source, ProjectPath entry) {
+			return source.of(new Edited(texts, journaled), entry);
+		}
+
 		/** See {@link OpenProject#copyTo}. */
 		public void copyTo(ProjectStore destination,
 				Collection<ProjectPath> paths,
+				Callback<Map<ProjectPath, String>> done) {
+			copyTo(destination, paths, OwnNumbers.NONE, done);
+		}
+
+		void copyTo(ProjectStore destination,
+				Collection<ProjectPath> paths, OwnNumbers numbers,
 				Callback<Map<ProjectPath, String>> done) {
 			List<ProjectPath> copied = new ArrayList<>(paths);
 			ProjectFiles current = new Edited(Map.of(), journaled, true,
@@ -1449,6 +1460,13 @@ public final class OpenProject {
 					if (unstorable != null) {
 						problems.put(path, unstorable);
 						continue;
+					} else if (numbers.touches(path) && (text != null ||
+							read instanceof Content)) {
+						change = destination.write(path, numbers.into(path,
+								text != null
+										? text.toString().getBytes(
+												StandardCharsets.UTF_8)
+										: ((Content) read).bytes()), null);
 					} else if (text != null) {
 						change = destination.write(path,
 								out -> TextBytes.write(text, out), null);
@@ -1497,10 +1515,12 @@ public final class OpenProject {
 
 	/**
 	 * Collect what is shared for the file at path, see {@link Sharing},
-	 * from the texts as they are now, also one storage lost since. Answered
-	 * also when the project closes meanwhile.
+	 * from the texts as they are now, also one storage lost since, with the
+	 * numbers chosen for it. Answered also when the project closes
+	 * meanwhile.
 	 */
-	public void share(Builtins builtins, ProjectPath path, Shared done) {
+	public void share(Builtins builtins, ProjectPath path,
+			OwnNumbers.Source numbers, Shared done) {
 		beforeReading();
 		Map<ProjectPath, Text> texts = snapshot();
 		FileRecord record = loaded(path);
@@ -1514,6 +1534,7 @@ public final class OpenProject {
 			String problem = null;
 			try {
 				sharing = Sharing.of(current, entry, path, builtins);
+				sharing = sharing.with(numbers.of(current, sharing.entry()));
 			} catch (IOException e) {
 				problem = e.getMessage();
 			} catch (OutOfMemoryError e) {

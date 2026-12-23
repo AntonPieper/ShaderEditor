@@ -945,7 +945,7 @@
 	<string name="controls_hue">Colour</string>
 	<string name="controls_strength">Strength</string>
 	<string name="controls_brightness">Brightness</string>
-	<string name="controls_kept">%1$s stays like this on this phone.</string>
+	<string name="controls_kept">%1$s stays like this on this phone. A copy you share looks like this, too.</string>
 	<string name="about_shader">About %s</string>
 	<string name="about_licence">%s licence</string>
 	<string name="about_licence_other">its own licence</string>

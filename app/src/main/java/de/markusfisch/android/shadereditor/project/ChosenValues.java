@@ -50,6 +50,13 @@ public final class ChosenValues implements PictureStore.Follower {
 	static Map<Control.Key, double[]> take(PictureStore store,
 			ProjectPath shader, List<Control> controls, boolean writable,
 			Set<ProjectPath> unsaved) {
+		return take(store, shader, controls, writable, unsaved, true);
+	}
+
+	// Unless keep, what is kept stays as it is.
+	static Map<Control.Key, double[]> take(PictureStore store,
+			ProjectPath shader, List<Control> controls, boolean writable,
+			Set<ProjectPath> unsaved, boolean keep) {
 		Map<Control.Key, double[]> values = new HashMap<>();
 		boolean followed = store.enter() == null;
 		ChosenValues kept = new ChosenValues(store.folder());
@@ -92,11 +99,28 @@ public final class ChosenValues implements PictureStore.Follower {
 				changed = true;
 			}
 		}
-		if (changed && followed) {
+		if (changed && followed && keep) {
 			// Else the next build does the same again.
 			kept.write(state);
 		}
 		return values;
+	}
+
+	/** Whether anything is kept for a control of shader. */
+	static boolean any(PictureStore store, ProjectPath shader) {
+		store.enter();
+		ProjectPath stored = store.following().stored(shader);
+		try {
+			for (Place place : new ChosenValues(store.folder()).read()
+					.keySet()) {
+				if (place.shader().equals(stored)) {
+					return true;
+				}
+			}
+		} catch (IOException e) {
+			// As where nothing is kept.
+		}
+		return false;
 	}
 
 	/**

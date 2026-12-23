@@ -997,7 +997,7 @@
 	<string name="controls_hue">Цвет</string>
 	<string name="controls_strength">Насыщенность</string>
 	<string name="controls_brightness">Яркость</string>
-	<string name="controls_kept">%1$s на этом телефоне так и останется.</string>
+	<string name="controls_kept">%1$s на этом телефоне так и останется. Копия, которой вы поделитесь, будет выглядеть так же.</string>
 	<string name="about_shader">О шейдере %s</string>
 	<string name="about_licence">лицензия %s</string>
 	<string name="about_licence_other">своя лицензия</string>

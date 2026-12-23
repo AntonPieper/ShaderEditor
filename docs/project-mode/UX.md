@@ -69,7 +69,7 @@ Shader inputs default to current frame; a shader that needs the edited one drawn
 
 Output inspection shows a texture from the existing frame/graph and never runs a separate simulation. Hide output selection when only the final image is relevant. Restart is a secondary preview action. Keep per-file text/undo/selection independent.
 
-**Controls of a shader** (SPEC 3.3; decided, not built yet, owner 2026-12-20): their button and the sound switch stand in the toolbar. Moving a slider on a shader of one's own changes nothing in its code until the user taps **Write**.
+**Controls of a shader** (SPEC 3.3, owner 2026-12-20): their button and the sound switch stand in the toolbar (the switch is not built yet). A copy and what is shared have the values chosen (SPEC 3.3 rule 7). Moving a slider on a shader of one's own changes nothing in its code until the user taps **Write**.
 
 ## 5. Saving and outside edits without storage modes
 

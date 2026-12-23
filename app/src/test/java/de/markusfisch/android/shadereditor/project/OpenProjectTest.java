@@ -723,6 +723,7 @@ public class OpenProjectTest {
 		assertTrue(new File(root, "main.frag").delete());
 		Sharing[] shared = {null};
 		again.share(BuiltinNames.ALL, path("main.frag"),
+				(files, entry) -> OwnNumbers.NONE,
 				(sharing, problem) -> shared[0] = sharing);
 		edit(again, "main.frag", "typed later");
 		again.close();
