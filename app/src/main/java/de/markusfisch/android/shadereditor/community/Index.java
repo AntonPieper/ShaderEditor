@@ -27,6 +27,8 @@ public final class Index {
 	private static final int LINE = 140;
 	/** The most characters an id has. */
 	static final int ID = 200;
+	// The path in its ZIP of the file that runs.
+	private static final int ENTRY = 1024;
 
 	/** A file that is not usable, and whether only a newer app reads it. */
 	public static final class Unreadable extends Exception {
@@ -48,13 +50,15 @@ public final class Index {
 
 	/**
 	 * One shader. Pictures, licence text and talk are null when the
-	 * site gave none that can be used.
+	 * site gave none that can be used; was holds the old ids that lead
+	 * to it, entry the path in its ZIP of the file that runs ("" where
+	 * the site does not say).
 	 */
 	public record Shader(String id, String name, String line, String author,
 			String licence, String licenceText, List<String> groups,
 			String picture, String square, Zip zip, int likes, int comments,
 			String talk, String changed, String subject, String folder,
-			String since) {
+			String since, List<String> was, String entry) {
 	}
 
 	public record Pick(String heading, List<Shader> shaders) {
@@ -112,6 +116,20 @@ public final class Index {
 			return Json.parse(new String(bytes, StandardCharsets.UTF_8))
 					instanceof Map<?, ?> file &&
 					(!table || file.containsKey("fields"));
+		} catch (Json.Malformed e) {
+			return false;
+		}
+	}
+
+	/**
+	 * Whether a table says which file of each shader runs: one of before
+	 * the site said it is one to ask for again.
+	 */
+	static boolean saysEntry(byte[] bytes) {
+		try {
+			return Json.parse(new String(bytes, StandardCharsets.UTF_8))
+					instanceof Map<?, ?> file &&
+					list(file.get("fields")).contains("entry");
 		} catch (Json.Malformed e) {
 			return false;
 		}
@@ -292,6 +310,13 @@ public final class Index {
 				groups.add(group);
 			}
 		}
+		List<String> was = new ArrayList<>();
+		for (Object w : list(e.get("was"))) {
+			String old = clean(text(w), ID);
+			if (old.indexOf('/') > 0) {
+				was.add(old);
+			}
+		}
 		URI talk = Address.outside(address(e.get("talk")));
 		return new Shader(id, name, clean(text(e.get("line")), LINE),
 				author, clean(text(e.get("licence")), NAME),
@@ -304,7 +329,8 @@ public final class Index {
 				clean(text(e.get("changed")), NAME),
 				clean(text(e.get("subject")), NAME),
 				clean(text(e.get("folder")), NAME),
-				clean(text(e.get("since")), NAME));
+				clean(text(e.get("since")), NAME), List.copyOf(was),
+				clean(text(e.get("entry")), ENTRY));
 	}
 
 	private static String inside(URI site, String relative) {

@@ -924,4 +924,14 @@
 	<string name="step_position">%1$d of %2$d</string>
 	<string name="step_state_open">Row open</string>
 	<string name="step_state_closed">Row closed</string>
+	<string name="about_shader">About %s</string>
+	<string name="about_licence">%s licence</string>
+	<string name="about_licence_other">its own licence</string>
+	<string name="about_files">Show its files</string>
+	<string name="about_like">Like or comment</string>
+	<string name="about_no_browser">No app on this device can open web pages</string>
+	<plurals name="about_likes">
+		<item quantity="one">%d like · opens the web</item>
+		<item quantity="other">%d likes · opens the web</item>
+	</plurals>
 </resources>

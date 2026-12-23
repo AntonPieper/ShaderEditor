@@ -68,8 +68,18 @@ public final class Others {
 		return new Row(key(id), Row.Kind.SHADER, new Row.Picture(
 				Row.Picture.Icon.FILE, null, 0, pictured, true, dim,
 				Row.Picture.Spoken.SHADER, by, null), name, by, 0, null,
-				EnumSet.noneOf(Row.Mark.class),
-				EnumSet.noneOf(Row.Action.class));
+				EnumSet.noneOf(Row.Mark.class), id.indexOf('/') > 0
+						? EnumSet.of(Row.Action.ABOUT)
+						: EnumSet.noneOf(Row.Action.class));
+	}
+
+	/** Row with About in its menu, as every shader of Explore has. */
+	public static Row about(Row row) {
+		Set<Row.Action> actions = EnumSet.of(Row.Action.ABOUT);
+		actions.addAll(row.actions());
+		return new Row(row.key(), row.kind(), row.picture(), row.name(),
+				row.detail(), row.changed(), row.enters(), row.marks(),
+				actions);
 	}
 
 	/**

@@ -874,4 +874,13 @@
 	<string name="step_position">第 %1$d 個，共 %2$d 個</string>
 	<string name="step_state_open">已展開</string>
 	<string name="step_state_closed">已收合</string>
+	<string name="about_shader">關於 %s</string>
+	<string name="about_licence">%s 授權</string>
+	<string name="about_licence_other">自有授權</string>
+	<string name="about_files">顯示其檔案</string>
+	<string name="about_like">按讚或留言</string>
+	<string name="about_no_browser">這部裝置上沒有可以開啟網頁的應用程式</string>
+	<plurals name="about_likes">
+		<item quantity="other">%d 個讚 · 開啟網頁</item>
+	</plurals>
 </resources>

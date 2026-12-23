@@ -307,10 +307,33 @@ public final class Projects {
 	 * projects. {@link CommunityOpening} asks for it. On main.
 	 */
 	public void community(Site.Fetched fetched, CommunityOpening.Kept done) {
+		community(fetched, true, done);
+	}
+
+	/**
+	 * The session of a shader of Community that was fetched, to look at
+	 * its files: one there is is left as it is, the file it shows too.
+	 */
+	public void communityFiles(Site.Fetched fetched,
+			CommunityOpening.Kept done) {
+		community(fetched, false, done);
+	}
+
+	/**
+	 * Lets the shaders of Community kept beyond {@link Shelf#SHADERS} go,
+	 * once one was fetched with no session. On main.
+	 */
+	public void trimCommunity() {
+		Set<String> open = live().ids();
+		QUEUE.execute(() -> community().trim(open));
+	}
+
+	private void community(Site.Fetched fetched, boolean show,
+			CommunityOpening.Kept done) {
 		Set<String> open = live().ids();
 		QUEUE.execute(() -> {
 			try {
-				Shown shown = community().open(fetched, open);
+				Shown shown = community().open(fetched, open, show);
 				main.post(() -> done.done(shown, null));
 			} catch (Site.Failure e) {
 				main.post(() -> done.done(null, e));
@@ -380,6 +403,49 @@ public final class Projects {
 				});
 			});
 		});
+	}
+
+	/**
+	 * A shader somebody else made, or an example, as one answer: entry
+	 * runs in zip, a ZIP fetched, or else in the folder opened before with
+	 * key; name is what it is called.
+	 */
+	public record Whole(String key, ZipProjectFiles zip, ProjectPath entry,
+			String name) {
+	}
+
+	/** Make whole what the wallpaper shows; done gets why not, or null. */
+	public void setWallpaper(Whole whole, Builtins builtins,
+			Callback<String> done) {
+		change(() -> wallpaper().install(Preparation.prepare(
+				store(whole), whole.entry(), ProjectLimits.DEFAULT,
+				builtins), whole.entry(), 1f, 0, null, whole.name()), done);
+	}
+
+	/** What is shared of whole: its entry and what it reads. */
+	public void share(Whole whole, Builtins builtins,
+			OpenProject.Shared done) {
+		QUEUE.execute(() -> {
+			Sharing sharing = null;
+			String problem = null;
+			try {
+				sharing = read(whole, builtins);
+			} catch (IOException | RuntimeException e) {
+				problem = e.getMessage();
+			}
+			Sharing shared = sharing;
+			String reason = problem;
+			main.post(() -> done.done(shared, reason));
+		});
+	}
+
+	private Sharing read(Whole whole, Builtins builtins) throws IOException {
+		return Sharing.of(store(whole), whole.entry(), whole.entry(),
+				builtins);
+	}
+
+	private ProjectStore store(Whole whole) {
+		return whole.zip() != null ? whole.zip() : files(whole.key());
 	}
 
 	// The one place that knows, so that no screen keeps a copy to hold in

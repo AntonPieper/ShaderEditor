@@ -29,6 +29,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.activity.ScreenModel;
+import de.markusfisch.android.shadereditor.community.Index;
 import de.markusfisch.android.shadereditor.community.ShaderLink;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.database.DataSource;
@@ -43,6 +44,8 @@ import de.markusfisch.android.shadereditor.project.Library;
 import de.markusfisch.android.shadereditor.project.LibraryMove;
 import de.markusfisch.android.shadereditor.project.AppTextures;
 import de.markusfisch.android.shadereditor.navigation.OpenedFrom;
+import de.markusfisch.android.shadereditor.navigation.Item;
+import de.markusfisch.android.shadereditor.navigation.Others;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -1559,6 +1562,26 @@ public final class LibraryScreen implements ShaderScreen {
 						steps.othersChanged();
 					}
 
+					@Override
+					public void onWhole(@NonNull AboutMenu.Entry entry,
+							@NonNull Projects.Whole whole) {
+						switch (entry) {
+							case WALLPAPER -> looks.setWallpaper(whole,
+									problem -> {
+								if (problem != null) {
+									Message.show(activity, activity.getString(
+											R.string.cannot_install_wallpaper,
+											problem));
+								} else {
+									host.showWallpaper();
+								}
+							});
+							case SHARE -> share.share(whole);
+							default -> {
+							}
+						}
+					}
+
 					// For an image's sheet.
 					@Nullable
 					@Override
@@ -1793,6 +1816,53 @@ public final class LibraryScreen implements ShaderScreen {
 				}
 			}
 		};
+	}
+
+	@Nullable
+	@Override
+	public String aboutName() {
+		String id = aboutOpen();
+		Index.Shader shader = id != null && drawer.others() != null
+				? drawer.others().find(id)
+				: null;
+		return id == null ? null : shader != null
+				? shader.name()
+				: id.substring(id.indexOf('/') + 1);
+	}
+
+	@Override
+	public void about() {
+		drawer.about(aboutOpen(), aboutExample(),
+				open instanceof ProjectFile file
+						? file.getProject().version()
+						: null);
+	}
+
+	// What the site calls the open shader, an example as one of its own;
+	// null for one that is neither, or whose id names no author.
+	@Nullable
+	private String aboutOpen() {
+		if (!(open instanceof ProjectFile file) || files == null) {
+			return null;
+		}
+		String made = file.getProject().madeAs();
+		String example = aboutExample() != null
+				? Others.example(file.getPath().toString())
+				: null;
+		String id = made != null ? made : example != null
+				? "shadereditor/" + example
+				: null;
+		return id != null && id.indexOf('/') > 0 ? id : null;
+	}
+
+	// Where the open example is, or null when it is none.
+	@Nullable
+	private Item.Place aboutExample() {
+		return open instanceof ProjectFile file && files != null &&
+				holds.projects().isExamples(files.key()) &&
+				Others.example(file.getPath().toString()) != null
+				? Item.Place.file(files.key(), file.getPath().toString())
+				: null;
 	}
 
 	// As when another shader is chosen: what was typed is saved first.

@@ -76,6 +76,16 @@ public interface ShaderScreen {
 
 	void saveCopy();
 
+	// The name About in the menu says, for a shader of somebody else or
+	// an example; null where there is none.
+	@Nullable
+	default String aboutName() {
+		return null;
+	}
+
+	default void about() {
+	}
+
 	// The user said yes, or is asked here: OpenItem.asksToDelete().
 	void delete();
 

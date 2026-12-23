@@ -74,6 +74,12 @@ public class MainMenuManager {
 
 		/** Whether there is a text open to add a uniform to. */
 		boolean hasText();
+
+		/** The name About is offered for, or null where there is none. */
+		@Nullable
+		String aboutName();
+
+		void onAbout();
 	}
 
 	/** What gave way in the toolbar to the shader's name. */
@@ -153,6 +159,7 @@ public class MainMenuManager {
 		setClickListener(R.id.share_shader, shaderActions::onShareShader);
 		setClickListener(R.id.update_wallpaper, shaderActions::onUpdateWallpaper);
 		setClickListener(R.id.run_this_file, shaderActions::onRunThisFile);
+		setClickListener(R.id.about, shaderActions::onAbout);
 		setClickListener(R.id.add_uniform, navigationActions::onAddUniform);
 		setClickListener(R.id.load_sample, navigationActions::onLoadSample);
 		if (activity.getResources().getBoolean(R.bool.project_mode)) {
@@ -232,6 +239,13 @@ public class MainMenuManager {
 					View.GONE);
 		}
 		offer(menuView, R.id.run_this_file, OpenItem.Action.RUN_THIS_FILE);
+		String about = shaderActions.aboutName();
+		Button aboutButton = menuView.findViewById(R.id.about);
+		aboutButton.setVisibility(about != null ? View.VISIBLE : View.GONE);
+		if (about != null) {
+			aboutButton.setText(activity.getString(R.string.about_shader,
+					about));
+		}
 		// Without a text there is nothing to add a uniform to.
 		menuView.findViewById(R.id.add_uniform).setVisibility(
 				shaderActions.hasText() ? View.VISIBLE : View.GONE);
