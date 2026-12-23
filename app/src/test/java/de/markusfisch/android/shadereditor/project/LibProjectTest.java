@@ -160,6 +160,45 @@ public class LibProjectTest {
 		}
 	}
 
+	private static final String NEWER_VALUE = "{\"entry\": \"a.frag\",\n" +
+			" \"libraries\": {\"noise\": {\"id\": 1}}}";
+
+	// In the app's library, where a folder is a project of its own, and at
+	// the top of a folder; no other folder's manifest says anything.
+	@Test
+	public void theWarningOfTheRunningProjectsManifestIsTold()
+			throws IOException {
+		for (String folder : new String[]{"Lib1/", ""}) {
+			File root = temp.newFolder();
+			ProjectStore store = folder.isEmpty()
+					? new DirectoryProjectFiles(root)
+					: DirectoryProjectFiles.own(root);
+			write(store, folder + "a.frag", END,
+					folder + "shader-project.json", NEWER_VALUE);
+			if (!folder.isEmpty()) {
+				write(store, "Other/a.frag", END,
+						"Other/shader-project.json", NEWER_VALUE);
+			}
+			OpenProject project = open(store, root.getPath());
+			ProjectPath entry = path(folder + "a.frag");
+			ProjectPath manifest = path(folder + "shader-project.json");
+			project.runThisFile(entry);
+			OpenProject.Build[] built = {null};
+			project.prepare(BuiltinNames.ALL, build -> built[0] = build);
+			steps.settle();
+			List<ProjectDiagnostic> told =
+					built[0].preparation().diagnostics();
+			assertEquals(told.toString(), 1, told.size());
+			assertEquals(manifest, told.get(0).file());
+			assertEquals(2, told.get(0).line());
+			for (ProjectPath shown : new ProjectPath[]{entry, manifest}) {
+				assertTrue(shown.toString(), told.get(0).isAbout(shown,
+						project.running(), project::reads));
+			}
+			assertFalse(project.reads(path("Other/shader-project.json")));
+		}
+	}
+
 	private static ProjectPath path(String path) {
 		return ProjectPath.parse(path).value();
 	}
