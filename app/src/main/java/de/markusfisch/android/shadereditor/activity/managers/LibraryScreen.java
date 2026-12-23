@@ -121,6 +121,7 @@ public final class LibraryScreen implements ShaderScreen {
 	private LibraryLooks looks;
 	@Nullable
 	private LibraryAdd libraryAdd;
+	private AddingLibrary addingLibrary;
 	private final LibraryShare share;
 	// From the frame-rate chip.
 	private final PassesSheet passes;
@@ -271,7 +272,9 @@ public final class LibraryScreen implements ShaderScreen {
 
 					@Override
 					public void undo(@NonNull Document.Link link) {
-						if (drawer != null) {
+						if (link instanceof AddingLibrary.Link added) {
+							addingLibrary.undo(added);
+						} else if (drawer != null) {
 							drawer.undo(link);
 						}
 					}
@@ -558,6 +561,19 @@ public final class LibraryScreen implements ShaderScreen {
 		});
 		shaderManager.setOnGoneListener(this::showLibraryFile);
 		shaderManager.setPlacing(this::addAtFile);
+		addingLibrary = new AddingLibrary(activity, holds, editorFragment,
+				key -> {
+					if (key.equals(files.key())) {
+						files.run();
+					}
+					drawer.reread(key);
+				});
+		shaderManager.setLibraries((at, name) -> {
+			String key = files.key();
+			if (key != null) {
+				addingLibrary.add(key, name, files::file);
+			}
+		});
 		shaderManager.setBringing(this::bring);
 		// Text another app shares or opens becomes a file of the library.
 		shaderManager.setOnSharedListener(shared -> {

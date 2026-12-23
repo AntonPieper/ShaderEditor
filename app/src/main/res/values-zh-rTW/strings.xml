@@ -110,7 +110,7 @@
 
 	<string name="preview">預覽</string>
 
-	<string name="add_uniform">新增變數/紋理</string>
+	<string name="add_uniform">加入著色器</string>
 	<string name="sampler_2d">sampler2D</string>
 	<string name="sampler_cube">samplerCube</string>
 	<string name="preset">預設變數</string>
@@ -900,4 +900,8 @@
 	<plurals name="about_likes">
 		<item quantity="other">%d 個讚 · 開啟 GitHub</item>
 	</plurals>
+	<string name="libraries">函式庫</string>
+	<string name="library_added">已加入 %1$s</string>
+	<string name="library_cannot_add">無法加入 %1$s：%2$s</string>
+	<string name="library_not_undone">未復原：%1$s 已變更</string>
 </resources>

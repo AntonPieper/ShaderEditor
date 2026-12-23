@@ -155,19 +155,28 @@ public final class IncludedNames {
 		return compiled ? read : null;
 	}
 
-	// The comment on the first lines of file, to its first empty line, as
-	// one line without its marks; null for none.
+	// The lines of file, in their order, and the comment they start with.
 	private static String header(RenderPlan.Program program, ProjectPath file) {
 		List<SourceLocation> at = program.sourceMap().lines();
+		List<String> own = new ArrayList<>();
+		for (int n = 0; n < at.size() && n < program.lines().size(); ++n) {
+			if (file.equals(at.get(n).file()) &&
+					at.get(n).line() == own.size() + 1) {
+				own.add(program.lines().get(n));
+			}
+		}
+		return comment(own);
+	}
+
+	/**
+	 * The comment on the first of lines, to its first empty line, as one
+	 * line without its marks; null for none.
+	 */
+	public static String comment(List<String> lines) {
 		StringBuilder text = new StringBuilder();
 		boolean block = false;
-		int next = 1;
-		for (int n = 0; n < at.size() && n < program.lines().size(); ++n) {
-			if (!file.equals(at.get(n).file()) || at.get(n).line() != next) {
-				continue;
-			}
-			++next;
-			String line = program.lines().get(n).trim();
+		for (String written : lines) {
+			String line = written.trim();
 			boolean opens = !block && line.startsWith("/*");
 			if (!block && !opens && !line.startsWith("//")) {
 				if (line.isEmpty() && text.length() == 0) {

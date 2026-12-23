@@ -191,7 +191,7 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 
 	// Every file below folder that is not hidden; a folder that cannot be
 	// listed stands for itself, and fails when it is read.
-	private static void add(ProjectStore files, ProjectPath folder,
+	static void add(ProjectStore files, ProjectPath folder,
 			Map<String, byte[]> taken, List<String> missing) {
 		if (!(files.list(folder) instanceof ProjectStore.Entries entries)) {
 			taken.put(folder.toString(), null);

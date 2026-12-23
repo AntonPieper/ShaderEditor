@@ -158,6 +158,48 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 	}
 
 	/**
+	 * The manifest text with the library key, from source, and all else as
+	 * it is. A text that is no JSON object stays.
+	 */
+	static String add(String text, String key, String source) {
+		Value root;
+		try {
+			root = new Reader(text).readManifest();
+		} catch (SyntaxException e) {
+			return text;
+		}
+		Member libraries = root.members.get(LIBRARIES_KEY);
+		Value into = libraries != null ? libraries.value : root;
+		String member = quoted(key) + ": " + quoted(source);
+		if (libraries == null) {
+			member = "\"" + LIBRARIES_KEY + "\": {" + member + "}";
+		} else if (into.type != Type.OBJECT) {
+			return text;
+		}
+		if (into.members.isEmpty()) {
+			return text.substring(0, into.start + 1) + member +
+					text.substring(into.start + 1);
+		}
+		// After the last, spaced as that one is.
+		Member last = null;
+		for (Member one : into.members.values()) {
+			last = one;
+		}
+		int space = last.keyStart;
+		while (" \t\n\r".indexOf(text.charAt(space - 1)) > -1) {
+			--space;
+		}
+		return text.substring(0, last.value.end) + "," +
+				(space < last.keyStart
+						? text.substring(space, last.keyStart) : " ") +
+				member + text.substring(last.value.end);
+	}
+
+	private static String quoted(String text) {
+		return "\"" + text.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+	}
+
+	/**
 	 * The manifest text of a copy: without the paths to libraries of one's
 	 * own, all else as it is. A text that is no JSON object stays.
 	 */

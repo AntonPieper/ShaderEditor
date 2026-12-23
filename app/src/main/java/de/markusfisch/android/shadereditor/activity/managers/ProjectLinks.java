@@ -141,6 +141,8 @@ final class ProjectLinks implements FileLinks {
 	@Nullable
 	private HostCompletion.Named pointed;
 	private int pointedLine;
+	@Nullable
+	private String pointedNames;
 	// The sampler whose input Replace changes, where it is offered.
 	@Nullable
 	private String replacing;
@@ -364,9 +366,15 @@ final class ProjectLinks implements FileLinks {
 
 	@Override
 	public void point(@Nullable HostCompletion.Named named, int line) {
-		if (Objects.equals(named, pointed) && line == pointedLine) {
+		// The names of an include follow what was read since.
+		String names = named != null &&
+				named.kind() == HostCompletion.Kind.INCLUDE
+				? names(named.path()) : null;
+		if (Objects.equals(named, pointed) && line == pointedLine &&
+				Objects.equals(names, pointedNames)) {
 			return;
 		}
+		pointedNames = names;
 		pointed = named;
 		pointedLine = line;
 		replacing = null;

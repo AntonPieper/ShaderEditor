@@ -46,7 +46,11 @@ public class UniformPagesFragment extends Fragment {
 				getLifecycle(), shaders,
 				intent.hasExtra(AddUniformActivity.INPUT_FOR),
 				AbstractSamplerPropertiesFragment.SAMPLER_CUBE.equals(
-						intent.getStringExtra(AddUniformActivity.INPUT_TYPE)));
+						intent.getStringExtra(AddUniformActivity.INPUT_TYPE)),
+				intent.getBooleanExtra(AddUniformActivity.COPIES, false) &&
+						!intent.hasExtra(AddUniformActivity.INPUT_FOR) &&
+						UniformLibraryPageFragment.bundled(
+								requireContext()).length > 0);
 		viewPager.setAdapter(adapter);
 		if (intent.getBooleanExtra(AddUniformActivity.SHADERS, false) &&
 				state == null) {
