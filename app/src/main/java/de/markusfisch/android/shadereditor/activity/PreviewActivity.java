@@ -1,8 +1,6 @@
 package de.markusfisch.android.shadereditor.activity;
 
 import android.content.Intent;
-import android.content.pm.ActivityInfo;
-import android.content.res.Configuration;
 import android.os.Bundle;
 import android.view.View;
 
@@ -95,7 +93,6 @@ public class PreviewActivity extends AppCompatActivity {
 	private final Runnable finishRunnable = this::finish;
 
 	private ShaderView shaderView;
-	private int held = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
 
 	@Override
 	protected void onCreate(Bundle state) {
@@ -121,7 +118,8 @@ public class PreviewActivity extends AppCompatActivity {
 					@Override
 					public void onOrientation(
 							@Nullable HostDirective.Orientation orientation) {
-						runOnUiThread(() -> hold(orientation));
+						runOnUiThread(() -> setRequestedOrientation(
+								FullScreenRules.requested(orientation)));
 					}
 
 					@Override
@@ -185,24 +183,6 @@ public class PreviewActivity extends AppCompatActivity {
 		super.onStop();
 
 		shaderView.onPause();
-	}
-
-	// A turn starts the preview anew, but not while the shader says how it
-	// is held: the turn it asks for itself must not start it twice. The
-	// manifest leaves these changes to this.
-	@Override
-	public void onConfigurationChanged(@NonNull Configuration config) {
-		super.onConfigurationChanged(config);
-		if (held == ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED) {
-			recreate();
-		}
-	}
-
-	private void hold(@Nullable HostDirective.Orientation orientation) {
-		held = FullScreenRules.requested(orientation);
-		if (getRequestedOrientation() != held) {
-			setRequestedOrientation(held);
-		}
 	}
 
 	protected ShaderView getShaderView() {

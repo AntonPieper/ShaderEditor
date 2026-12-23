@@ -245,6 +245,8 @@
 				<data android:mimeType="text/plain"/>
 			</intent-filter>
 		</activity>
+		<!-- A turn is a new size for the engine, not a new activity: the
+			shader is built once, and a size= world goes on. -->
 		<activity
 			android:name=".activity.PreviewActivity"
 			android:label="@string/preview"
