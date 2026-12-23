@@ -270,6 +270,12 @@ public final class ProjectSessions {
 				!journals.complete();
 	}
 
+	/** Whether values were chosen for the controls of its shaders. */
+	public boolean holdsChoices(String id) {
+		File file = file(id, ChosenValues.FILE);
+		return file != null && disk.isFile(file);
+	}
+
 	public ProjectPath running(String id) {
 		return readPath(file(id, RUNNING));
 	}
@@ -412,6 +418,29 @@ public final class ProjectSessions {
 		// A project open on the session may write its journal yet.
 		Journal.ifAbandoned(disk, new File(dir, DRAFTS), () -> discard(id));
 		return true;
+	}
+
+	/**
+	 * Remove session id with its unsaved text, which somebody said to
+	 * delete: only for a project of files that are elsewhere.
+	 */
+	public synchronized boolean forget(String id) {
+		if (file(id, null) == null) {
+			return true;
+		}
+		File drafts;
+		try {
+			drafts = new File(resolved(id), DRAFTS);
+		} catch (IOException e) {
+			return false;
+		}
+		File[] held = isLink(drafts) ? null : disk.list(drafts);
+		if (held != null) {
+			for (File file : held) {
+				delete(file);
+			}
+		}
+		return remove(id);
 	}
 
 	/**

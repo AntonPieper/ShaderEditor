@@ -45,6 +45,7 @@ import de.markusfisch.android.shadereditor.syntax.Syntax;
 import de.markusfisch.android.shadereditor.tree.ShaderTree;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.view.SystemBarMetrics;
+import de.markusfisch.android.shadereditor.widget.DocsSheet;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.GoToSheet;
 import de.markusfisch.android.shadereditor.widget.Message;
@@ -689,6 +690,10 @@ final class CodeViewSourceEditor {
 		}
 	}
 
+	void lookUp(@NonNull DocsSheet.Content content) {
+		docs.show(content);
+	}
+
 	// Go to comes with Definition: in project mode, in GLSL.
 	public boolean canGoTo() {
 		return projectMode && styles.syntax() == GLSL;
@@ -1145,7 +1150,11 @@ final class CodeViewSourceEditor {
 		Document.Selection selection = document.selection();
 		if (listener == null) {
 			return;
-		} else if (!selection.isEmpty()) {
+		}
+		if (links != null) {
+			links.offerLibrary(false);
+		}
+		if (!selection.isEmpty()) {
 			signature(-1, 0);
 			point(null);
 			listener.onName(null);
@@ -1409,6 +1418,10 @@ final class CodeViewSourceEditor {
 			return false;
 		}
 		signature(-1, 0);
+		HostCompletion.Path path = HostCompletion.pathAt(text, column);
+		links.offerLibrary(path != null && !path.closed() &&
+				path.kind() == HostCompletion.Kind.INCLUDE &&
+				text.charAt(path.start() - 1) == '<');
 		HostCompletion.Named named = typing
 				? null
 				: HostCompletion.named(text, column, links.file(), links);

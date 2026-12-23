@@ -170,6 +170,7 @@ Every operation that removes, renames or overwrites, with why it may (none cuts 
 | a save's leftover in the user's folder | `DirectoryProjectFiles.removeStale`, after each write into that folder | removes this class's own temporary files, `.shadereditor-<digits>.tmp`, untouched for an hour, that a save cut short by a kill left beside its target | never a file of the folder: nothing else has such a name, and no reader takes it for a text (the editor never reads hidden names). A save takes seconds and moves the file's time with every write; one still going on in another process loses nothing: its rename fails and the save is refused, its text still unsaved |
 | the note of a move | `Journal.setNote` | written by `replace`, removed when the move was followed | it holds no text. It is written with the files it is for; when those cannot be read, the rename or deletion is refused |
 | a session removed from the list of the top | `ProjectSessions.discard` | removes the folder of the journals, **only if it is empty**, then what the session remembers | (3): it holds no unsaved text. The folder is removed by the operation that fails on a folder with a file in it, before anything else of the session: a listing that fails, or that nobody made, cannot make it look empty |
+| a shader of Community removed from the phone | `ProjectSessions.forget`, from `CommunityShaders.remove` | every version's journals, then its session | asked for: Remove, confirmed where there is unsaved text or a chosen value, and not before the message with Undo is gone; a version that is open or was opened meanwhile stays |
 
 Nothing else deletes: a replaced text or a journal that is damaged, or cannot be read, is never removed to make room or because its turn came. There is no bound by age or size on replaced texts; what bounds them is rule (4) for a file that is open, and the two cases below for one that is not. The undo histories are a cache and stay outside this rule (section 3): nothing depends on them.
 
@@ -528,25 +529,28 @@ A shader of the Community site opens as a project of the kind `COMMUNITY`, read-
 
 | What | Where | Until when |
 | --- | --- | --- |
-| The ZIP, as it came | `no_backup/community/<sha256>` | the last 30 opened; one with unsaved text, one that is open and the one shown last never go |
+| The ZIP, as it came | `no_backup/community/<sha256>` | the last 30 opened; one with unsaved text or chosen values, one that is open and the one shown last never go |
 | The session: unsaved text, what runs, pictures | a session's folder, as of any project | it goes with its ZIP, through `ProjectSessions.remove`, which never removes unsaved text |
 
 - **Nothing is unpacked to the disk.** `ZipProjectFiles` holds the files in memory, so no name of a ZIP ever becomes a name on the phone, and an open project does not need its ZIP.
 - **A session is found by the ZIP's checksum and the file that runs**, not by the shader's id. A newer version is another session, and text typed into the old one stays there. What was chosen for its controls (5.1e) is copied once, from the version with the same id opened last, when the new session is made (what its own file had goes to the file that runs now, whatever its path); a shader whose id changed starts with the author's values. A shader whose author was renamed has the same ZIP and keeps its session.
+- **On the phone is by the id** (`CommunityShaders.names`): a shader of which any version has a session and its ZIP stays marked and listed after an update, offline too. One the site dropped from its list stays under "On this phone", by the name it was opened under, and only the phone is asked about it.
+- **A tap opens the newest** (`CommunityShaders.versions`), unless the version opened last is an older one that holds unsaved text or chosen values: that one then. Where the site does not answer for the newest, the version opened last.
+- **Removing** (NAVIGATION 6.2.2) is `CommunityShaders.remove`: the sessions of every version, their unsaved text too (`ProjectSessions.forget`), and the ZIPs no other shader's session is over.
 - **What goes is decided on the projects' queue**, when a shader is opened, after everything written before.
 
 **The list.** `Catalog` holds every shader of the site in one list, read from one file, `all.json` (about 450 bytes a shader; at most 8 MiB are taken). Its orders, its subjects and what is new are worked out on the phone, so no list is ever asked for by a name.
 
 | What happens | What is asked |
 | --- | --- |
-| The app starts; the drawer shows its first level, or a level of Examples; or the list is current | nothing |
-| Somebody goes into Explore or Community, or the drawer stands there (also at a first start and after a restart), and the list was never stored or is a day old | `index.json`, which says whether the site moved, then `all.json`; each with the ETag of the stored one, so a list that is still current costs two short answers |
+| The app starts; the drawer shows its first level, or a level of Examples; or the site answered since the drawer was opened | nothing |
+| Somebody goes into Explore or Community, or the drawer stands there (also at a first start and after a restart), or a link from the web is opened: once per opening of the drawer, and again as long as no answer came | `index.json`, which says whether the site moved, then `all.json`; a stored file that was current in the last 10 minutes (the site says `max-age=600`) is taken without asking, any other is asked for with its ETag, so a list that is still current costs two short answers |
 
 Whether there is a connection is asked of Android (`Catalog.Connection`, the debug build's `ACCESS_NETWORK_STATE`), never of the site.
 
 The list, `index.json` and what was seen of them, lie beside the kept ZIPs, in `no_backup/community`: the pictures share 20 MB of the cache, where the oldest go first, and never push those out.
 
-What is stored stands at once, and what comes in is kept apart from it (`standing`, `later`) until somebody looks anew, the first list too. An answer that is no list, is too large or does not come leaves what stands and what is stored.
+What is stored stands at once, and what comes in is kept apart from it (`standing`, `later`) until somebody looks anew, the first list too; a tap takes the newest entry known (`latest`). An answer that is no list, is too large or does not come leaves what stands and what is stored.
 
 ### 5.1e What somebody chose for a shader's controls
 

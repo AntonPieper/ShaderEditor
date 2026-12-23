@@ -19,6 +19,8 @@ import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
@@ -42,11 +44,24 @@ import de.markusfisch.android.shadereditor.syntax.Syntax;
  * that is null is not shown.
  */
 public final class DocsSheet {
-	// spoken is what TalkBack says for code instead of its characters.
+	// spoken is what TalkBack says for code instead of its characters;
+	// functions are those of a file.
 	public record Content(@NonNull String word, @NonNull String kind,
 			@Nullable String text, @Nullable String code,
 			@Nullable String spoken, @Nullable String detail,
-			@Nullable String note, @Nullable String example) {
+			@Nullable String note, @Nullable String example,
+			@NonNull List<Function> functions) {
+		public Content(@NonNull String word, @NonNull String kind,
+				@Nullable String text, @Nullable String code,
+				@Nullable String spoken, @Nullable String detail,
+				@Nullable String note, @Nullable String example) {
+			this(word, kind, text, code, spoken, detail, note, example,
+					List.of());
+		}
+	}
+
+	// What it does, in words, and its declaration.
+	public record Function(@Nullable String text, @NonNull String code) {
 	}
 
 	private static final float MAX_HEIGHT = .9f;
@@ -68,8 +83,9 @@ public final class DocsSheet {
 	@SuppressLint("InflateParams")
 	public DocsSheet(@NonNull Context context, @NonNull Content content,
 			@Nullable String action, @Nullable Runnable onAction) {
-		view = LayoutInflater.from(context).inflate(R.layout.sheet_docs,
-				null);
+		View scroll = LayoutInflater.from(context).inflate(
+				R.layout.sheet_docs, null);
+		view = scroll.findViewById(R.id.docs_content);
 		TextView word = view.findViewById(R.id.docs_word);
 		word.setTypeface(ShaderEditorApp.preferences.getFont());
 		word.setText(content.word());
@@ -86,9 +102,11 @@ public final class DocsSheet {
 		setCode(view.findViewById(R.id.docs_example), content.example());
 		view.findViewById(R.id.docs_example_heading).setVisibility(
 				content.example() != null ? View.VISIBLE : View.GONE);
-		View inside = view.findViewById(R.id.docs_content);
-		int bottom = inside.getPaddingBottom();
-		ViewCompat.setOnApplyWindowInsetsListener(inside, (v, insets) -> {
+		int bottom = view.getPaddingBottom();
+		ViewGroup list = content.functions().isEmpty() ? null
+				: list((ViewGroup) scroll, content.functions());
+		ViewCompat.setOnApplyWindowInsetsListener(list != null ? list
+				: view, (v, insets) -> {
 			Insets bars = insets.getInsets(
 					WindowInsetsCompat.Type.navigationBars());
 			v.setPadding(v.getPaddingLeft(), v.getPaddingTop(),
@@ -120,7 +138,7 @@ public final class DocsSheet {
 			button.setVisibility(View.GONE);
 		}
 		dialog.setTitle(content.word());
-		dialog.setContentView(view);
+		dialog.setContentView(list != null ? list : scroll);
 		// The sheet's frame offers to be read as one, which TalkBack did,
 		// every text of the sheet backwards, before the word: its texts
 		// are read one by one instead.
@@ -135,6 +153,52 @@ public final class DocsSheet {
 				context.getResources().getDisplayMetrics().heightPixels));
 		behavior.setSkipCollapsed(true);
 		behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
+	}
+
+	// The sheet for a file of any number of functions: only those in view
+	// are made, under what stands above them.
+	@NonNull
+	private RecyclerView list(@NonNull ViewGroup scroll,
+			@NonNull List<Function> functions) {
+		scroll.removeView(view);
+		view.setPadding(0, 0, 0, 0);
+		RecyclerView list = new RecyclerView(scroll.getContext());
+		list.setClipToPadding(false);
+		list.setLayoutManager(new LinearLayoutManager(scroll.getContext()));
+		list.setAdapter(new RecyclerView.Adapter<>() {
+			@Override
+			public int getItemCount() {
+				return 1 + functions.size();
+			}
+
+			@Override
+			public int getItemViewType(int position) {
+				return Math.min(position, 1);
+			}
+
+			@NonNull
+			@Override
+			public RecyclerView.ViewHolder onCreateViewHolder(
+					@NonNull ViewGroup parent, int type) {
+				return new RecyclerView.ViewHolder(type == 0 ? view
+						: LayoutInflater.from(parent.getContext()).inflate(
+								R.layout.docs_function, parent, false)) {
+				};
+			}
+
+			@Override
+			public void onBindViewHolder(
+					@NonNull RecyclerView.ViewHolder holder, int position) {
+				if (position > 0) {
+					Function function = functions.get(position - 1);
+					setText(holder.itemView.findViewById(
+							R.id.docs_function_text), function.text());
+					setCode(holder.itemView.findViewById(
+							R.id.docs_function_code), function.code());
+				}
+			}
+		});
+		return list;
 	}
 
 	public void show() {
@@ -502,22 +566,29 @@ public final class DocsSheet {
 			return;
 		}
 		view.setTypeface(ShaderEditorApp.preferences.getFont());
-		view.setText(colour(view.getContext(), code));
 		// What is said is the code, not how it is laid out.
 		view.setContentDescription(code);
-		// Wrapped where the box is too narrow, once it is laid out.
-		view.addOnLayoutChangeListener((v, left, top, right, bottom,
-				oldLeft, oldTop, oldRight, oldBottom) -> {
-			if (right - left == oldRight - oldLeft) {
-				return;
-			}
-			String wrapped = wrap(code, view.getPaint(), right - left -
-					view.getTotalPaddingLeft() - view.getTotalPaddingRight());
-			if (!wrapped.equals(view.getText().toString())) {
-				view.post(() -> view.setText(colour(view.getContext(),
-						wrapped)));
-			}
-		});
+		if (view.getTag() == null) {
+			view.addOnLayoutChangeListener((v, left, top, right, bottom,
+					oldLeft, oldTop, oldRight, oldBottom) -> {
+				if (right - left != oldRight - oldLeft) {
+					view.post(() -> layCode(view));
+				}
+			});
+		}
+		view.setTag(code);
+		layCode(view);
+	}
+
+	// Wrapped where the box is too narrow, once it is laid out.
+	private static void layCode(@NonNull TextView view) {
+		String code = (String) view.getTag();
+		int width = view.getWidth() - view.getTotalPaddingLeft() -
+				view.getTotalPaddingRight();
+		String laid = width > 0 ? wrap(code, view.getPaint(), width) : code;
+		if (!laid.equals(view.getText().toString())) {
+			view.setText(colour(view.getContext(), laid));
+		}
 	}
 
 	// Colours code as the editor does, but for names it takes for types,

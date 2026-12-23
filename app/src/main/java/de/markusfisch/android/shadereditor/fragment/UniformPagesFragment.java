@@ -46,11 +46,17 @@ public class UniformPagesFragment extends Fragment {
 				getLifecycle(), shaders,
 				intent.hasExtra(AddUniformActivity.INPUT_FOR),
 				AbstractSamplerPropertiesFragment.SAMPLER_CUBE.equals(
-						intent.getStringExtra(AddUniformActivity.INPUT_TYPE)));
+						intent.getStringExtra(AddUniformActivity.INPUT_TYPE)),
+				intent.getBooleanExtra(AddUniformActivity.COPIES, false) &&
+						!intent.hasExtra(AddUniformActivity.INPUT_FOR));
 		viewPager.setAdapter(adapter);
 		if (intent.getBooleanExtra(AddUniformActivity.SHADERS, false) &&
 				state == null) {
 			viewPager.setCurrentItem(adapter.shadersAt(), false);
+		} else if (intent.getBooleanExtra(AddUniformActivity.LIBRARIES,
+				false) && state == null) {
+			// The second page, where there are copies to make.
+			viewPager.setCurrentItem(1, false);
 		}
 		TabLayout tabs = view.findViewById(R.id.tab_layout);
 		if (shaders) {

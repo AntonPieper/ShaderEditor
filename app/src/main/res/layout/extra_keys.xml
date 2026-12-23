@@ -14,7 +14,7 @@
 	<!-- A key keeps the focus with the code: a screen reader's click
 		would focus a key, and typing would go nowhere. -->
 
-	<Button
+	<com.google.android.material.button.MaterialButton
 		android:id="@+id/back_to_file"
 		style="@style/BarButton.Back"
 		android:layout_width="wrap_content"
@@ -59,11 +59,15 @@
 		android:paddingEnd="2dp"
 		android:visibility="gone" />
 
+	<!-- Not baseline aligned: the actions may fill the row to the last
+		pixel, and Android 6 then left the names the width of all their
+		text, which pushed the actions out. -->
 	<LinearLayout
 		android:id="@+id/reference"
 		android:layout_width="0dp"
 		android:layout_height="match_parent"
 		android:layout_weight="1"
+		android:baselineAligned="false"
 		android:gravity="center_vertical"
 		android:orientation="horizontal"
 		android:visibility="gone">
@@ -103,6 +107,14 @@
 			android:layout_height="match_parent"
 			android:text="@string/reference_show"
 			app:icon="@drawable/ic_visibility" />
+
+		<Button
+			android:id="@+id/reference_look_up"
+			style="@style/BarButton.Action"
+			android:layout_width="wrap_content"
+			android:layout_height="match_parent"
+			android:text="@string/look_up"
+			app:icon="@drawable/ic_info" />
 
 		<Button
 			android:id="@+id/reference_open"
@@ -152,6 +164,18 @@
 		android:text="@string/tune_offer"
 		android:visibility="gone"
 		app:icon="@drawable/ic_tune" />
+
+	<!-- Offered only while an include of a library is being typed. -->
+	<com.google.android.material.button.MaterialButton
+		android:id="@+id/add_library"
+		style="@style/BarButton.Action"
+		android:layout_width="wrap_content"
+		android:layout_height="match_parent"
+		android:layout_weight="0"
+		android:text="@string/add_library"
+		android:contentDescription="@string/add_library"
+		android:visibility="gone"
+		app:icon="@drawable/ic_add" />
 
 
 </LinearLayout>

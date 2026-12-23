@@ -26,6 +26,23 @@ final class PathLayout {
 	}
 
 	/**
+	 * As {@link #lines}, but filled from the last child back, so that the
+	 * last line holds as many as fit and the first what is left.
+	 */
+	static int[] linesFromEnd(int[] widths, int room) {
+		int[] back = new int[widths.length];
+		for (int i = 0; i < widths.length; ++i) {
+			back[i] = widths[widths.length - 1 - i];
+		}
+		int[] filled = lines(back, room);
+		int[] lines = new int[widths.length];
+		for (int i = 0; i < widths.length; ++i) {
+			lines[i] = filled[widths.length - 1] - filled[widths.length - 1 - i];
+		}
+		return lines;
+	}
+
+	/**
 	 * How tall a path may be: half of what there is, less where the list
 	 * under it and the bar would then keep less than reserve, and never
 	 * less than one line. Beyond it the path scrolls.

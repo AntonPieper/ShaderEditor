@@ -11,9 +11,9 @@ import java.util.List;
  * otherwise the line of what is open, otherwise the frame rate. When
  * what is open has a line of its own, the frame rate stands beside the
  * quality instead. While the chip names the passes the frame rate leads
- * the line; the folder is cut to the last one while the chip names the
- * passes or a pass is shown, and is alone when the chip is short for
- * lack of room. A line that says what is left of it where there is no
+ * the line as long as half of the name stands behind it, and the rest is
+ * cut at its end; the folder is cut to the last one while the chip names
+ * the passes or a pass is shown. A line that says what is left of it where there is no
  * room for all, as of a shader of Explore, is shown as long as it fits;
  * the frame rate never gives way to it.
  */
@@ -33,7 +33,6 @@ final class SecondLine {
 	private long noticeUntil;
 	private boolean rateFirst;
 	private boolean passesNamed;
-	private boolean longChip = true;
 	private boolean chipAway;
 	@Nullable
 	private CharSequence paused;
@@ -58,23 +57,14 @@ final class SecondLine {
 		this.rateFirst = rateFirst;
 	}
 
-	/**
-	 * Take whether the chip names the passes, and whether its long form
-	 * fits; it decides, with the pass shown, where the frame rate stands.
-	 */
-	void setPassesNamed(boolean named, boolean longFits) {
+	/** The chip names the passes, so it has no place for the rate. */
+	void setPassesNamed(boolean named) {
 		passesNamed = named;
-		longChip = longFits;
 	}
 
 	/** The chip gave way to the name, so the frame rate leads the line. */
 	void setChipAway(boolean away) {
 		chipAway = away;
-	}
-
-	/** Whether the frame rate leads the line. */
-	boolean rateLeads() {
-		return rateFirst || chipAway || passesNamed && longChip;
 	}
 
 	/** Say paused where the frame rate stands; null while it runs. */
@@ -93,40 +83,53 @@ final class SecondLine {
 			return notice;
 		}
 		CharSequence rate = rate();
-		if (own != null && !shorter.isEmpty()) {
-			return longest(rateLeads() && rate != null
-					? rate + " \u00b7 "
-					: "", room);
+		if (own == null) {
+			return rate;
 		}
-		if (own != null && (rateFirst || chipAway || passesNamed)) {
-			// "Shaders / Bloom" is "Bloom"; "▶ file" stays whole.
-			int slash = own.toString().lastIndexOf(" / ");
-			CharSequence tail = slash < 0 || own.charAt(0) == '\u25b6'
-					? own
-					: own.subSequence(slash + 3, own.length());
-			return rateLeads() && rate != null ? rate + " \u00b7 " + tail : tail;
+		// With the passes named the rate leads while half the name fits.
+		boolean leads = rateFirst || chipAway || passesNamed;
+		List<CharSequence> lines = new ArrayList<>(shorter);
+		lines.add(0, shorter.isEmpty() && leads ? lastFolder(own) : own);
+		if (leads && rate != null) {
+			String lead = rate + " \u00b7 ";
+			CharSequence line = longest(lead, lines, room);
+			// Without the chip there is no other place for the rate.
+			if (rateFirst || chipAway || room.fits(lead + line) ||
+					room.fits(lead + line.subSequence(0,
+							(line.length() + 1) / 2) + "\u2026")) {
+				return lead + line;
+			}
 		}
-		return own != null ? own : rate;
+		return longest("", lines, room);
+	}
+
+	// "Shaders / Bloom" is "Bloom"; "\u25b6 file" stays whole.
+	@NonNull
+	private static CharSequence lastFolder(@NonNull CharSequence line) {
+		int slash = line.toString().lastIndexOf(" / ");
+		return slash < 0 || line.charAt(0) == '\u25b6'
+				? line
+				: line.subSequence(slash + 3, line.length());
 	}
 
 	// The longest that fits behind lead; the last one stands whether it
 	// fits or not, as it is all that is left.
 	@NonNull
-	private CharSequence longest(@NonNull String lead, @NonNull Room room) {
-		List<CharSequence> lines = new ArrayList<>(shorter);
-		lines.add(0, own);
-		CharSequence last = lines.remove(lines.size() - 1);
-		for (CharSequence line : lines) {
+	private static CharSequence longest(@NonNull String lead,
+			@NonNull List<CharSequence> lines, @NonNull Room room) {
+		for (CharSequence line : lines.subList(0, lines.size() - 1)) {
 			if (room.fits(lead + line)) {
-				return lead + line;
+				return line;
 			}
 		}
-		return lead + last;
+		return lines.get(lines.size() - 1);
 	}
 
 	@Nullable
 	CharSequence besideQuality() {
-		return own != null && !rateLeads() && !passesNamed ? rate() : null;
+		return own != null && !rateFirst && !chipAway && !passesNamed
+				? rate()
+				: null;
 	}
 
 	// No rate without a picture that runs.

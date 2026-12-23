@@ -161,7 +161,18 @@ public final class Finding {
 		List<Match> mine = new ArrayList<>();
 		List<Match> explore = new ArrayList<>();
 		Map<String, Example> examples = new HashMap<>();
+		// The examples' folder can be read as the place shown too, before
+		// it is known to be theirs: it is theirs alone.
+		Set<String> explores = new HashSet<>();
 		for (Found entry : found) {
+			if (entry.root.explore()) {
+				explores.add(entry.root.id());
+			}
+		}
+		for (Found entry : found) {
+			if (!entry.root.explore() && explores.contains(entry.root.id())) {
+				continue;
+			}
 			if (entry.path.equals(exactly)) {
 				exact.add(entry);
 			}
@@ -405,11 +416,20 @@ public final class Finding {
 				? before.get(key)
 				: root.pictures().of(entry.item);
 		pictures.put(key, picture);
-		Row row = FolderListing.dressed(Reading.row(
+		Row listed = Reading.row(
 				Item.Place.file(root.id(), entry.path).level(),
 				new Reading.Entry(entry.item.path().getFileName(),
 						entry.item.folder(), entry.item.modified(),
-						entry.item.size())), picture,
+						entry.item.size()));
+		// A folder's main.frag is the folder as a shader, named without
+		// an ending, which says nothing of what it is.
+		// One the editor cannot open stays what it was said to be.
+		if (entry.main() && listed.kind() == Row.Kind.TEXT) {
+			listed = new Row(listed.key(), Row.Kind.SHADER, listed.picture(),
+					listed.name(), listed.detail(), listed.changed(),
+					listed.enters(), listed.marks(), listed.actions());
+		}
+		Row row = FolderListing.dressed(listed, picture,
 				root.passes().contains(entry.path),
 				entry.path.equals(root.wallpaper()), null);
 		row = FileMarks.outside(FileMarks.unsaved(List.of(row),

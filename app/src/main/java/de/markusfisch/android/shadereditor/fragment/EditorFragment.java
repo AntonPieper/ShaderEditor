@@ -37,6 +37,7 @@ import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.syntax.Syntax;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.view.SystemBarMetrics;
+import de.markusfisch.android.shadereditor.widget.DocsSheet;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.ErrorListModal;
 import de.markusfisch.android.shadereditor.widget.MarkdownView;
@@ -442,9 +443,14 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		shownEditor().goTo();
 	}
 
-	/** Give the code the focus and the keyboard. */
+	/**
+	 * Give the code the focus, and the keyboard once the window has its own:
+	 * as after a sheet or a page closed, where asking at once is dropped.
+	 */
 	public void showKeyboard() {
-		SoftKeyboard.show(getActivity(), editor.getView());
+		View view = editor.getView();
+		view.requestFocus();
+		SoftKeyboard.restore(view, true);
 	}
 
 	/** Give the code the input focus, without the keyboard. */
@@ -505,11 +511,16 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 			return;
 		}
 		placed = true;
-		DrawerLayout drawer = requireActivity().findViewById(R.id.drawer_layout);
-		if (!view.isInTouchMode() &&
-				!(drawer != null && drawer.isDrawerVisible(GravityCompat.START))) {
+		if (!view.isInTouchMode() && !isUnderDrawer()) {
 			focusCode();
 		}
+	}
+
+	// The focus is the drawer's then, which gives it to the code when it
+	// closes.
+	private boolean isUnderDrawer() {
+		DrawerLayout drawer = requireActivity().findViewById(R.id.drawer_layout);
+		return drawer != null && drawer.isDrawerVisible(GravityCompat.START);
 	}
 
 	@Override
@@ -795,6 +806,13 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		}
 	}
 
+	/** Show content in the sheet Look up explains words in. */
+	public void lookUp(@NonNull DocsSheet.Content content) {
+		if (editor != null) {
+			editor.lookUp(content);
+		}
+	}
+
 	public void navigateToLine(int lineNumber) {
 		shownEditor().navigateToLine(lineNumber);
 	}
@@ -994,7 +1012,9 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		}
 		if (!covered && refocusCode && !codeShown.hidden()) {
 			refocusCode = false;
-			focusCode();
+			if (!isUnderDrawer()) {
+				focusCode();
+			}
 		}
 	}
 

@@ -77,6 +77,24 @@ public class FolderChoiceTest {
 		assertEquals(1, choose(listing(false, null, top)).size());
 	}
 
+	@Test
+	public void aHeadingStandsOnlyOverWhatFollows() {
+		Listing listing = new Listing("ShaderEditor", null, false, true,
+				Listing.Bar.NEW, List.of(
+						new Listing.Section("Explore", List.of(Explore.block(
+								Explore.COMMUNITY, "Community", "Shared", null,
+								Level.root("examples"), List.of()))),
+						new Listing.Section("My folders", rows(TOP, "a/")),
+						new Listing.Section("Empty", List.of())), null);
+
+		List<Item> items = FolderChoice.items(listing, TOP,
+				FolderChoiceTest::find, "Another folder", null, null);
+		assertEquals(3, items.size());
+		assertEquals("My folders", items.get(0).heading());
+		assertEquals("a", items.get(1).row().name());
+		assertEquals(Tap.ELSEWHERE, items.get(2).tap());
+	}
+
 	// Only the row of a place can be lost, not a folder inside of it, which
 	// is listed because it was read.
 	@Test
@@ -120,7 +138,7 @@ public class FolderChoiceTest {
 								List.of(SKETCHES), Map.of(), "", ""))), null);
 
 		List<Item> top = FolderChoice.items(listing, TOP,
-				FolderChoiceTest::find, "Another folder", null);
+				FolderChoiceTest::find, "Another folder", null, null);
 		assertEquals(4, top.size());
 		assertEquals("Other places", top.get(1).heading());
 		assertEquals("Another folder", top.get(3).row().name());
@@ -158,11 +176,11 @@ public class FolderChoiceTest {
 
 		List<Item> items = FolderChoice.items(listing, TOP,
 				FolderChoiceTest::find, null,
-				Level.root("library0").enter("fx"));
+				Level.root("library0").enter("fx"), null);
 		assertEquals(List.of("Shaders"), names(items, Tap.ENTER));
 		assertEquals(List.of("drafts", "a.frag", "Sketches"), dimmed(items));
 		assertEquals(List.of("drafts"), names(FolderChoice.items(listing, TOP,
-				FolderChoiceTest::find, null, TOP), Tap.ENTER));
+				FolderChoiceTest::find, null, TOP, null), Tap.ENTER));
 	}
 
 	@Test
@@ -182,6 +200,18 @@ public class FolderChoiceTest {
 				FolderChoice.use(null, true, Level.TOP, lib));
 	}
 
+	// Sheet-01: what comes is shown plain, and the shader stays.
+	@Test
+	public void aLibraryChosenShowsWhatComes() {
+		List<Item> items = FolderChoice.items(listing(false, null,
+				rows(TOP, "lib/", "main.frag", "a.glsl")), TOP,
+				FolderChoiceTest::find, null, null, "Stays here");
+		assertEquals(List.of(), dimmed(items));
+		assertEquals("Stays here", items.stream()
+				.filter(item -> item.row().name().equals("main.frag"))
+				.findFirst().get().row().detail());
+	}
+
 	@Test
 	public void aNoticeOffersOnlyToReadOrChooseAgain() {
 		assertNull(FolderChoice.notice(null, null));
@@ -198,7 +228,7 @@ public class FolderChoiceTest {
 
 	private static List<Item> choose(Listing listing) {
 		return FolderChoice.items(listing, TOP, FolderChoiceTest::find, null,
-				null);
+				null, null);
 	}
 
 	private static Recent find(String key) {

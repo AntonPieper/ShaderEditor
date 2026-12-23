@@ -55,6 +55,7 @@ final class OtherShaders implements FolderSource.Decoration,
 	private final Catalog catalog;
 	private final CommunityOpening opening;
 	private final Consumer<String> tell;
+	private final Offer offer;
 	private final Projects projects;
 	private final Executor main = new Handler(Looper.getMainLooper())::post;
 	private Runnable changed;
@@ -66,27 +67,31 @@ final class OtherShaders implements FolderSource.Decoration,
 	private boolean seen;
 	// Whether the site was asked for since somebody last looked.
 	private boolean asked;
+	// What the last reload found, until somebody looks anew.
+	private String answered;
 
 	/**
 	 * Those of activity, or null where nothing may be loaded.
 	 *
 	 * @param tell    shows why a shader cannot be opened
+	 * @param offer   says what happened, with something to do about it
 	 * @param changed lists the level shown again
 	 */
 	@Nullable
 	static OtherShaders of(@NonNull AppCompatActivity activity,
 			@NonNull Projects projects, @NonNull Consumer<String> tell,
-			@NonNull Runnable changed) {
+			@NonNull Offer offer, @NonNull Runnable changed) {
 		return ContextCompat.checkSelfPermission(activity,
 				Manifest.permission.INTERNET) ==
 				PackageManager.PERMISSION_GRANTED
-				? new OtherShaders(activity, projects, tell, changed)
+				? new OtherShaders(activity, projects, tell, offer, changed)
 				: null;
 	}
 
 	private OtherShaders(@NonNull AppCompatActivity activity,
 			@NonNull Projects projects, @NonNull Consumer<String> tell,
-			@NonNull Runnable changed) {
+			@NonNull Offer offer, @NonNull Runnable changed) {
+		this.offer = offer;
 		this.activity = activity;
 		this.projects = projects;
 		this.tell = tell;
@@ -94,6 +99,19 @@ final class OtherShaders implements FolderSource.Decoration,
 		hold = new ViewModelProvider(activity).get(CommunityHold.class);
 		catalog = hold.catalog(activity.getApplicationContext(), projects);
 		opening = new CommunityOpening(projects::community,
+				new CommunityOpening.Phone() {
+					@Override
+					public void versions(Index.Shader shader,
+							Consumer<CommunityShaders.Versions> done) {
+						projects.communityVersions(shader, done);
+					}
+
+					@Override
+					public void reopen(String session,
+							Consumer<Projects.Shown> done) {
+						projects.communityReopen(session, done);
+					}
+				},
 				main,
 				() -> this.changed.run());
 		link = new Link(catalog, hold.linked, this::fetch, new Link.Out() {
@@ -182,12 +200,56 @@ final class OtherShaders implements FolderSource.Decoration,
 								Explore.KEPT.equals(below));
 	}
 
+	/** The drawer is opened. */
+	void opening() {
+		catalog.reopen();
+		look(false);
+	}
+
 	/** Somebody looks anew, having gone into one of the levels or not. */
 	void look(boolean entered) {
 		seen = true;
 		asked = entered;
+		answered = null;
 		hold.allNew &= entered;
 		catalog.look(entered);
+	}
+
+	/**
+	 * Ask the site at once, and say under the path what it brought; done
+	 * gets that once it answered or did not, null where nothing is said.
+	 */
+	void reload(@NonNull Consumer<String> done) {
+		seen = true;
+		asked = true;
+		answered = null;
+		catalog.reload((fresh, updates) -> {
+			if (fresh != null) {
+				answered = came(fresh, updates);
+				changed.run();
+			}
+			done.accept(answered);
+		});
+	}
+
+	@NonNull
+	private String came(@NonNull List<Index.Shader> fresh, int updates) {
+		List<String> parts = new ArrayList<>();
+		// An example of the app's own is not listed as new.
+		int listed = 0;
+		for (Index.Shader shader : fresh) {
+			listed += Others.comes(shader.id(), hold.names) ? 0 : 1;
+		}
+		if (listed > 0) {
+			parts.add(activity.getString(R.string.nav_new_count, listed));
+		}
+		if (updates > 0) {
+			parts.add(activity.getResources().getQuantityString(
+					R.plurals.nav_updates, updates, updates));
+		}
+		return parts.isEmpty()
+				? activity.getString(R.string.nav_nothing_new)
+				: String.join(", ", parts);
 	}
 
 	/** The drawer is open without having been opened, as after a turn. */
@@ -269,7 +331,7 @@ final class OtherShaders implements FolderSource.Decoration,
 		String heading = activity.getString(R.string.nav_new_since);
 		List<Row> news = news();
 		if (news.isEmpty()) {
-			heading = activity.getString(R.string.nav_new);
+			heading = activity.getString(R.string.nav_new_heading);
 			for (Listing.Section section : listing.sections()) {
 				if (heading.equals(section.heading())) {
 					news = section.rows();
@@ -330,6 +392,8 @@ final class OtherShaders implements FolderSource.Decoration,
 		opening.cancel();
 		link.leave();
 		catalog.setListener(null);
+		// A message that went with the screen deletes nothing.
+		catalog.stayAll();
 	}
 
 	/** The orders to choose from: likes are none until somebody liked one. */
@@ -379,23 +443,181 @@ final class OtherShaders implements FolderSource.Decoration,
 		});
 	}
 
+	/** A message with one thing to do about it. */
+	interface Offer {
+		void offer(@NonNull String message, @StringRes int action,
+				@NonNull Runnable run);
+	}
+
+	/** Open the newest version of the shader the site knows by id. */
+	void openUpdate(@NonNull String id,
+			@NonNull Consumer<Projects.Shown> done) {
+		link.replace();
+		fetch(id, true, done, () -> {
+		});
+	}
+
+	/** Open the version before it, of session. */
+	void openPrevious(@NonNull String session,
+			@NonNull Consumer<Projects.Shown> done) {
+		link.replace();
+		opening.cancel();
+		projects.communityReopen(session, shown -> {
+			if (shown != null) {
+				done.accept(shown);
+			}
+		});
+	}
+
+	/** What the phone holds of the shader the site knows by id, or null. */
+	void versions(@NonNull String id,
+			@NonNull Consumer<CommunityShaders.Versions> done) {
+		Index.Shader shader = catalog.latest(id);
+		if (shader == null) {
+			shader = unlisted(id);
+		}
+		if (shader == null) {
+			done.accept(null);
+		} else {
+			projects.communityVersions(shader, done);
+		}
+	}
+
+	/** See {@link Catalog#isRemovable}. */
+	boolean isRemovable(@NonNull CommunityShaders.Versions versions) {
+		return catalog.isRemovable(versions);
+	}
+
+	/** What "On this phone" lists, as far as it is on the phone. */
+	void onPhone(@NonNull Consumer<List<CommunityShaders.Versions>> done) {
+		List<Index.Shader> known = new ArrayList<>(catalog.standing(
+				Catalog.Order.NAME, null));
+		known.addAll(catalog.later(Catalog.Order.NAME, null));
+		List<Index.Shader> listed = new ArrayList<>();
+		for (Index.Shader shader : known) {
+			if (catalog.isKept(shader) &&
+					!Others.comes(shader.id(), hold.names)) {
+				listed.add(shader);
+			}
+		}
+		listed.addAll(catalog.unlisted());
+		projects.communityHeld(listed, done);
+	}
+
+	/**
+	 * Lists the shaders of going as gone from the phone. Nothing is
+	 * deleted before {@link #remove} is run for them, which {@link #keep}
+	 * forestalls.
+	 */
+	void leaveOut(@NonNull List<CommunityShaders.Versions> going) {
+		for (CommunityShaders.Versions one : going) {
+			catalog.leave(one.shader());
+			Index.Shader loading = opening.loading();
+			if (loading != null && loading.id().equals(one.shader().id())) {
+				opening.cancel();
+			}
+		}
+		changed.run();
+	}
+
+	void keep(@NonNull List<CommunityShaders.Versions> kept) {
+		for (CommunityShaders.Versions one : kept) {
+			catalog.stay(one.shader());
+		}
+		changed.run();
+	}
+
+	/**
+	 * Deletes those of going that were neither kept nor opened since they
+	 * were asked for.
+	 */
+	void remove(@NonNull List<CommunityShaders.Versions> going) {
+		List<CommunityShaders.Versions> leaving = new ArrayList<>();
+		for (CommunityShaders.Versions one : going) {
+			if (catalog.isLeaving(one.shader())) {
+				leaving.add(one);
+			}
+		}
+		if (leaving.isEmpty()) {
+			return;
+		}
+		projects.communityRemove(leaving, removed -> {
+			for (CommunityShaders.Versions one : leaving) {
+				catalog.stay(one.shader());
+			}
+			catalog.left(removed);
+			changed.run();
+		});
+	}
+
 	private void fetch(@NonNull String id,
 			@NonNull Consumer<Projects.Shown> done,
 			@NonNull Runnable failed) {
-		Index.Shader shader = catalog.find(id);
+		fetch(id, false, done, failed);
+	}
+
+	private void fetch(@NonNull String id, boolean newest,
+			@NonNull Consumer<Projects.Shown> done,
+			@NonNull Runnable failed) {
+		Index.Shader shader = catalog.latest(id);
 		if (shader == null) {
-			failed.run();
+			// Taken off the site: what the phone has of it.
+			Index.Shader dropped = unlisted(id);
+			if (dropped == null) {
+				failed.run();
+			} else {
+				// Its ZIP may have gone since it was listed.
+				projects.communityVersions(dropped, versions -> {
+					if (versions.older() == null) {
+						failed.run();
+						return;
+					}
+					projects.communityReopen(versions.older(), shown -> {
+						if (shown != null) {
+							done.accept(shown);
+						} else {
+							failed.run();
+						}
+					});
+				});
+			}
 			return;
 		}
-		boolean kept = catalog.isKept(shader);
-		opening.open(catalog.site(), shader, new CommunityOpening.Done() {
+		boolean here = catalog.isHere(shader);
+		CommunityOpening.Done answer = new CommunityOpening.Done() {
 			@Override
-			public void opened(Projects.Shown shown, Index.Shader now) {
-				catalog.keep(shader);
-				if (!kept) {
-					catalog.setFailure(null);
+			public void opened(Projects.Shown shown, Index.Shader now,
+					CommunityShaders.Versions versions,
+					Site.Failure instead) {
+				// Null: an older version, which asked the site nothing.
+				if (now != null) {
+					catalog.keep(shader);
+					if (!here) {
+						catalog.setFailure(null);
+					}
 				}
+				// One that was about to be removed is wanted after all.
+				catalog.stay(shader);
+				changed.run();
 				done.accept(shown);
+				if (instead != null) {
+					// Without a connection an older one is what one expects.
+					if (instead.why() != Site.Failure.Why.OFFLINE) {
+						tell.accept(activity.getString(why(instead),
+								shader.name()));
+					}
+				} else if (versions != null && versions.waits()) {
+					offer.offer(activity.getString(now == null
+									? R.string.nav_update_waits
+									: R.string.nav_updated, shader.name()),
+							now == null
+									? R.string.nav_open_update
+									: R.string.nav_previous_version,
+							now == null
+									? () -> openUpdate(id, done)
+									: () -> openPrevious(versions.older(),
+											done));
+				}
 			}
 
 			@Override
@@ -405,7 +627,12 @@ final class OtherShaders implements FolderSource.Decoration,
 				tell.accept(activity.getString(why(failure), shader.name()));
 				failed.run();
 			}
-		});
+		};
+		if (newest) {
+			opening.openEntry(catalog.site(), shader, answer);
+		} else {
+			opening.open(catalog.site(), shader, answer);
+		}
 	}
 
 	/** The entry of the shader the site knows by id, or null. */
@@ -428,7 +655,7 @@ final class OtherShaders implements FolderSource.Decoration,
 	 */
 	void take(@NonNull String id, boolean files, @NonNull Taken done) {
 		catalog.read(() -> {
-			Index.Shader shader = catalog.find(id);
+			Index.Shader shader = catalog.latest(id);
 			String name = shader != null ? shader.name() : nameOf(id);
 			Site site = catalog.site();
 			// On the site's thread: the ZIP is read there, not on main.
@@ -485,7 +712,11 @@ final class OtherShaders implements FolderSource.Decoration,
 	@NonNull
 	Credit credit(@NonNull String id, @NonNull String version,
 			@Nullable String name) {
-		Index.Shader shader = catalog.find(id);
+		Index.Shader shader = catalog.latest(id);
+		if (shader == null || !version.equals(shader.zip().sha256())) {
+			// The one open may be the version that still stands.
+			shader = catalog.find(id);
+		}
 		String called = shader != null ? shader.name()
 				: name != null ? name : nameOf(id);
 		String folder = shader != null && !shader.folder().isEmpty()
@@ -499,6 +730,23 @@ final class OtherShaders implements FolderSource.Decoration,
 	}
 
 	record Credit(@NonNull String about, @NonNull String name) {
+	}
+
+	/** The one the phone has under id and the list read has not, or null. */
+	@Nullable
+	Index.Shader dropped(@NonNull String id) {
+		return catalog.isKnown() ? unlisted(id) : null;
+	}
+
+	// The one the phone has under id and no list has.
+	@Nullable
+	private Index.Shader unlisted(@NonNull String id) {
+		for (Index.Shader shader : catalog.unlisted()) {
+			if (shader.id().equals(id)) {
+				return shader;
+			}
+		}
+		return null;
 	}
 
 	/** See {@link Catalog#isHidden(String)}. */
@@ -528,7 +776,7 @@ final class OtherShaders implements FolderSource.Decoration,
 	String loading() {
 		Index.Shader shader = opening.loading();
 		String waiting = link.waiting();
-		return shader != null && !catalog.isKept(shader)
+		return shader != null && !catalog.isHere(shader)
 				? activity.getString(R.string.nav_other_loading,
 						shader.name())
 				// A link waits for the list, which says what it is called.
@@ -709,6 +957,15 @@ final class OtherShaders implements FolderSource.Decoration,
 		List<Row> every = every(order, subject);
 		List<Row> all = had(every);
 		List<Row> kept = marked(every);
+		int need = every.size() - kept.size();
+		if (subject == null) {
+			// And what the site has no more, which only the phone lists.
+			for (Index.Shader shader : catalog.unlisted()) {
+				kept.add(Others.kept(Others.row(shader.id(), shader.name(),
+						activity.getString(R.string.nav_by, shader.author()),
+						false, false), false));
+			}
+		}
 		List<Listing.Section> sections = new ArrayList<>();
 		if (onPhone || stranded) {
 			all = Collections.emptyList();
@@ -736,7 +993,7 @@ final class OtherShaders implements FolderSource.Decoration,
 						: allCount(news.size())));
 			} else if (all.size() > Explore.PICTURES) {
 				sections.add(new Listing.Section(activity.getString(
-						R.string.nav_new), community(Catalog.Order.NEWEST, null)
+						R.string.nav_new_heading), community(Catalog.Order.NEWEST, null)
 						.subList(0, Explore.PICTURES)));
 			}
 			if (seen) {
@@ -763,7 +1020,6 @@ final class OtherShaders implements FolderSource.Decoration,
 					? activity.getString(R.string.nav_explore_all)
 					: holds(all.size()), root ? all.size() : -1, all));
 		}
-		int need = every.size() - kept.size();
 		Notice notice = stranded && !onPhone && need > 0
 				? new Notice(Notice.Kind.OFFLINE, activity.getResources()
 						.getQuantityString(R.plurals.nav_need_one, need, need))
@@ -780,11 +1036,18 @@ final class OtherShaders implements FolderSource.Decoration,
 				: onPhone ? activity.getString(R.string.nav_kept) : below,
 				line != null
 						? line
-						: activity.getString(catalog.isOffline()
-						? R.string.nav_community_line_offline
-						: R.string.nav_community_line),
+						: activity.getString(communityLine(onPhone,
+						catalog.isOffline())),
 				listing.readOnly(), true, listing.bar(), null, sections,
 				notice);
+	}
+
+	// What stands under the path: what is true of the level shown. What
+	// is on the phone is there, whatever the connection.
+	static int communityLine(boolean onPhone, boolean offline) {
+		return onPhone ? R.string.nav_community_line_kept
+				: offline ? R.string.nav_community_line_offline
+				: R.string.nav_community_line;
 	}
 
 	// A level with nothing to list says so: without a notice the drawer
@@ -903,11 +1166,15 @@ final class OtherShaders implements FolderSource.Decoration,
 		List<Row> rows = new ArrayList<>();
 		for (Index.Shader shader : shaders) {
 			boolean kept = catalog.isKept(shader);
+			boolean update = kept && !catalog.isHere(shader);
 			Row row = Others.row(shader.id(), shader.name(),
-					activity.getString(R.string.nav_by, shader.author()),
+					update
+							? activity.getString(R.string.nav_update)
+							: activity.getString(R.string.nav_by,
+							shader.author()),
 					shader.picture() != null, !kept &&
 							(catalog.isOffline() || catalog.isUnreached()));
-			rows.add(kept ? Others.kept(row) : row);
+			rows.add(kept ? Others.kept(row, update) : row);
 		}
 		return rows;
 	}
@@ -934,6 +1201,8 @@ final class OtherShaders implements FolderSource.Decoration,
 		String loading = loading();
 		if (loading != null) {
 			return loading;
+		} else if (answered != null) {
+			return answered;
 		} else if (catalog.isAsking()) {
 			// What stands is asked for anew without a word.
 			return others

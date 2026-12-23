@@ -4,6 +4,7 @@ import static androidx.core.view.accessibility.AccessibilityNodeInfoCompat.Acces
 
 import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
+import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.os.Handler;
 import android.os.Looper;
@@ -37,9 +38,12 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.material.color.MaterialColors;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
@@ -138,6 +142,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	@Nullable
 	private String order;
 	private List<Item> items = List.of();
+	private long[] ids = {};
 	private boolean empty;
 	private Notice notice;
 	private int noticeAt;
@@ -245,12 +250,41 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		this.notice = notice;
 		noticeAt = noticeAt(items);
 		this.empty = empty && items.isEmpty() && notice == null;
+		ids = ids();
 		if (stays) {
 			// A payload keeps the view.
 			notifyItemChanged(noticeAt, ended);
 		} else {
 			notifyDataSetChanged();
 		}
+	}
+
+	// What each line is, whatever stands around it. A file listed twice is
+	// one of Recent first: from the end, its own row is not told by that.
+	// Show more is another line once more are shown: the focus stays there.
+	@NonNull
+	private long[] ids() {
+		long[] ids = new long[getItemCount()];
+		Set<Long> taken = new HashSet<>();
+		for (int i = ids.length - 1; i >= 0; --i) {
+			int type = getItemViewType(i);
+			Item item = type == EMPTY || type == NOTICE ? null : item(i);
+			long id = (long) (item == null ? 0 : Objects.hashCode(
+					item.row() == null ? item.heading()
+							: item.row().kind() == Row.Kind.MORE
+							? item.row().detail() : item.row().key()))
+					<< 32 | (long) type << 24;
+			while (!taken.add(id)) {
+				++id;
+			}
+			ids[i] = id;
+		}
+		return ids;
+	}
+
+	@Override
+	public long getItemId(int position) {
+		return ids[position];
 	}
 
 	// Under the rows, over Show more: seen where the rows shown end.
@@ -521,6 +555,27 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		}
 	}
 
+	// How a heading's line takes over more height than it is given, for
+	// the tap target of its order: its margins, how far its words are
+	// shifted, and the order's paddings.
+	record HeadingPlace(int top, int bottom, int shift, int orderTop,
+			int orderBottom) {
+	}
+
+	// All of over more on each side would be taken, but nothing may reach
+	// up: Tab and TalkBack take lines that overlap for one and go through
+	// it from the left, so a heading came before the end of the line above
+	// it. So both reach down, the words are drawn over higher than the line
+	// has them, and the order's are too by its paddings, which leave it no
+	// taller than before. Where nothing is taken, all is as laid out.
+	static HeadingPlace headingPlace(int over, int orderTop,
+			int orderBottom) {
+		return over == 0
+				? new HeadingPlace(0, 0, 0, orderTop, orderBottom)
+				: new HeadingPlace(0, -2 * over, -over, 0,
+						orderBottom + 2 * over - orderTop);
+	}
+
 	private final class HeadingHolder extends RecyclerView.ViewHolder {
 		private final TextView heading;
 		private final TextView order;
@@ -529,6 +584,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		// The arrow of a menu, which only the order has.
 		private final Drawable arrow;
 		private final int endPadding;
+		private final int topPadding;
+		private final int bottomPadding;
 
 		private final ViewGroup list;
 
@@ -540,6 +597,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			order = view.findViewById(R.id.navigation_order);
 			arrow = TextViewCompat.getCompoundDrawablesRelative(order)[2];
 			endPadding = order.getPaddingEnd();
+			topPadding = order.getPaddingTop();
+			bottomPadding = order.getPaddingBottom();
 			order.setOnClickListener(tapped -> {
 				if (link) {
 					listener.onLink();
@@ -568,7 +627,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 							}
 						}
 					});
-			// Over the lines beside it, where its order reaches into them.
+			// Over the line below, where its order reaches into it.
 			view.setTranslationZ(1);
 		}
 
@@ -620,7 +679,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					: endPadding, order.getPaddingBottom());
 			order.setVisibility(chooses ? View.VISIBLE : View.GONE);
 			// The line is no higher for what is tapped in it: what that
-			// takes more lies over the free space above and below.
+			// takes more lies over the free space below.
 			boolean stacked = chooses && !fitsBeside(text(item));
 			((LinearLayout) itemView).setOrientation(stacked
 					? LinearLayout.VERTICAL
@@ -632,10 +691,15 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					? itemView.getResources().getDimensionPixelSize(
 							R.dimen.navigation_order_over)
 					: 0;
+			HeadingPlace place = headingPlace(over, topPadding,
+					bottomPadding);
 			ViewGroup.MarginLayoutParams line =
 					(ViewGroup.MarginLayoutParams) itemView.getLayoutParams();
-			line.topMargin = -over;
-			line.bottomMargin = -over;
+			line.topMargin = place.top();
+			line.bottomMargin = place.bottom();
+			heading.setTranslationY(place.shift());
+			order.setPaddingRelative(order.getPaddingStart(), place.orderTop(),
+					order.getPaddingEnd(), place.orderBottom());
 		}
 	}
 
@@ -708,14 +772,18 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			reason.setText(notice.reason());
 			// Choosing again is the one main way out; the other is beside.
 			List<Notice.Action> actions = notice.actions();
-			main.setVisibility(View.GONE);
-			action.setVisibility(View.GONE);
+			// Set once: hidden in between, one would lose the focus.
+			boolean hasMain = actions.contains(Notice.Action.CHOOSE_AGAIN) ||
+					actions.contains(Notice.Action.NEW_SHADER);
+			main.setVisibility(hasMain ? View.VISIBLE : View.GONE);
+			action.setVisibility(actions.size() > (hasMain ? 1 : 0)
+					? View.VISIBLE
+					: View.GONE);
 			for (Notice.Action way : actions) {
 				TextView button = way == Notice.Action.CHOOSE_AGAIN ||
 						way == Notice.Action.NEW_SHADER
 						? main
 						: action;
-				button.setVisibility(View.VISIBLE);
 				button.setText(itemView.getContext().getString(switch (way) {
 					case STOP -> R.string.nav_stop;
 					case TRY_AGAIN -> R.string.nav_try_again;
@@ -754,6 +822,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		private final View folderMark;
 		private final FileNameView name;
 		private final TextView detail;
+		private final Typeface quiet;
+		private final ColorStateList quietColor;
 		private final View unsaved;
 		private final View outside;
 		private final View wallpaper;
@@ -775,6 +845,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			name = view.findViewById(R.id.navigation_name);
 			name.setTwoLines(place != null);
 			detail = view.findViewById(R.id.navigation_detail);
+			quiet = detail.getTypeface();
+			quietColor = detail.getTextColors();
 			unsaved = view.findViewById(R.id.navigation_unsaved);
 			outside = view.findViewById(R.id.navigation_outside);
 			wallpaper = view.findViewById(R.id.navigation_wallpaper);
@@ -834,6 +906,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					: TextUtils.TruncateAt.END);
 			detail.setText(marked(line, row.placeAt()));
 			detail.setVisibility(line == null ? View.GONE : View.VISIBLE);
+			stress(item);
 			if (stepping) {
 				// Two lines of text under the picture in every tile, so
 				// that the row is as high for all of them: a name of two
@@ -846,6 +919,19 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					? View.GONE
 					: View.VISIBLE);
 			speak(item, row, row.detail());
+		}
+
+		// That there is an update stands out where the author stood.
+		private void stress(@NonNull Item item) {
+			boolean update = item.marks().contains(Row.Mark.UPDATE);
+			detail.setTypeface(update
+					? Typeface.create("sans-serif-medium", Typeface.NORMAL)
+					: quiet);
+			if (update) {
+				detail.setTextColor(color(item, R.color.navigation_row_text));
+			} else {
+				detail.setTextColor(quietColor);
+			}
 		}
 
 		private void bindRow(@NonNull Item item, @NonNull Row row) {
@@ -898,6 +984,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					: said instanceof Spannable ? Integer.MAX_VALUE : 2);
 			detail.setText(said);
 			detail.setVisibility(line == null ? View.GONE : View.VISIBLE);
+			stress(item);
 			enters.setVisibility(row.enters() != null
 					? View.VISIBLE
 					: View.GONE);
@@ -1188,8 +1275,9 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 						index(getBindingAdapterPosition()) + 1, items.size()));
 			}
 			for (Row.Mark mark : Row.Mark.values()) {
-				if (item.marks().contains(mark)) {
-					said.add(mark(mark).getContentDescription());
+				View icon = mark(mark);
+				if (icon != null && item.marks().contains(mark)) {
+					said.add(icon.getContentDescription());
 				}
 			}
 			itemView.setContentDescription(TextUtils.join(", ", said));
@@ -1225,7 +1313,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			});
 		}
 
-		@NonNull
+		@Nullable
 		private View mark(@NonNull Row.Mark mark) {
 			return switch (mark) {
 				case UNSAVED -> unsaved;
@@ -1234,6 +1322,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				case READ_ONLY -> readOnly;
 				case RUNNING -> running;
 				case KEPT -> kept;
+				case UPDATE -> null;
 			};
 		}
 	}

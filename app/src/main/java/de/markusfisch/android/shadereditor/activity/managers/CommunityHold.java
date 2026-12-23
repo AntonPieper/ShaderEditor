@@ -21,6 +21,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import de.markusfisch.android.shadereditor.community.Catalog;
+import de.markusfisch.android.shadereditor.community.CommunityShaders;
 import de.markusfisch.android.shadereditor.community.Link;
 import de.markusfisch.android.shadereditor.community.Site;
 import de.markusfisch.android.shadereditor.community.SiteTrust;
@@ -72,7 +73,9 @@ public final class CommunityHold extends ViewModel {
 				}
 				names = found;
 				return new Catalog.Opened(new Site(HOME, projects.shelf(),
-						threads, new SiteTrust(resources)), projects.shelf());
+						threads, new SiteTrust(resources)), projects.shelf(),
+						() -> CommunityShaders.names(projects.sessions(),
+								projects.shelf()));
 			}, () -> isConnected(network), threads,
 					new Handler(Looper.getMainLooper())::post);
 		}

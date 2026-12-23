@@ -37,8 +37,7 @@
 			android:id="@+id/navigation_subtitle"
 			android:layout_width="wrap_content"
 			android:layout_height="wrap_content"
-			android:ellipsize="end"
-			android:maxLines="1"
+			android:drawablePadding="4dp"
 			android:textAppearance="?attr/textAppearanceBodySmall"
 			android:textColor="?attr/colorOnSurfaceVariant" />
 	</LinearLayout>

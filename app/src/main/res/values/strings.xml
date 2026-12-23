@@ -118,7 +118,7 @@
 	<string name="preview">Preview</string>
 
 	<!-- UniformPagesFragment -->
-	<string name="add_uniform">Add uniform/texture</string>
+	<string name="add_uniform">Add to shader</string>
 	<string name="sampler_2d">Textures</string>
 	<string name="sampler_cube">Cube maps</string>
 	<string name="preset">Built-in</string>
@@ -321,6 +321,8 @@
 
 	<!-- Navigation drawer -->
 	<string name="nav_new">New</string>
+	<!-- The heading over the newest shaders, not the button -->
+	<string name="nav_new_heading">New</string>
 	<string name="nav_running">Running</string>
 	<string name="nav_all_files">All files</string>
 	<string name="nav_other_files">Other files</string>
@@ -341,6 +343,7 @@
 	<string name="nav_examples_line">Official · on this phone</string>
 	<string name="nav_community_line">Shared by people · online</string>
 	<string name="nav_community_line_offline">Shared by people</string>
+	<string name="nav_community_line_kept">Shared by people · on this phone</string>
 	<string name="nav_kept">On this phone</string>
 	<string name="nav_no_connection">No connection.</string>
 	<plurals name="nav_need_one">
@@ -998,5 +1001,50 @@
 	<plurals name="about_likes">
 		<item quantity="one">%d like · opens GitHub</item>
 		<item quantity="other">%d likes · opens GitHub</item>
+	</plurals>
+	<string name="add_library">Add library</string>
+	<string name="nav_new_library">Library</string>
+	<string name="nav_new_library_says">Functions for several shaders, and a small shader to try them</string>
+	<string name="libraries">Libraries</string>
+	<string name="library_added">Added %1$s</string>
+	<string name="library_cannot_add">Cannot add %1$s: %2$s</string>
+	<string name="library_not_undone">Not undone: %1$s was changed</string>
+	<string name="library_mine">A library of mine…</string>
+	<string name="library_official">Official · on this phone</string>
+	<string name="library_add_named">Add %1$s</string>
+	<string name="library_files">Files to use in %1$s</string>
+	<string name="library_needed">Added with it, because %1$s needs it</string>
+	<string name="library_add_mine">Add a library of mine</string>
+	<string name="library_was_there">%1$s was there already and stayed as it is</string>
+	<string name="library_stays">The small shader to try it. Stays here</string>
+	<string name="nav_update">Update</string>
+	<string name="nav_updated">%1$s was updated</string>
+	<string name="nav_previous_version">Previous version</string>
+	<string name="nav_update_waits">%1$s has an update. Your changes are in this version</string>
+	<string name="nav_open_update">Open update</string>
+	<string name="about_open_update">Open the update</string>
+	<string name="about_open_previous">Open the previous version</string>
+	<string name="about_has_changes">It has your changes</string>
+	<string name="nav_reload">Reload</string>
+	<string name="nav_nothing_new">Nothing new</string>
+	<plurals name="nav_updates">
+		<item quantity="one">%d update</item>
+		<item quantity="other">%d updates</item>
+	</plurals>
+	<string name="about_remove">Remove from this phone</string>
+	<string name="about_remove_size">%1$s · loads again when you open it</string>
+	<string name="nav_remove_all">Remove all · %1$s</string>
+	<string name="nav_removed_phone">%1$s removed from this phone</string>
+	<string name="nav_remove_phone_title">Remove %1$s from this phone?</string>
+	<string name="nav_remove_phone_changes">What you changed in it is deleted too.</string>
+	<string name="nav_stays_changed">%1$s stays: it has your changes.</string>
+	<string name="nav_stays_open">%1$s stays: it is open.</string>
+	<plurals name="nav_removed_shaders">
+		<item quantity="one">%d shader removed.</item>
+		<item quantity="other">%d shaders removed.</item>
+	</plurals>
+	<plurals name="nav_stay_changed">
+		<item quantity="one">%d stays: it has your changes.</item>
+		<item quantity="other">%d stay: they have your changes.</item>
 	</plurals>
 </resources>

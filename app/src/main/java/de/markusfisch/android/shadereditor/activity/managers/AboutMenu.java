@@ -1,12 +1,13 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import android.content.Context;
+import android.text.format.Formatter;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
-import android.text.method.ScrollingMovementMethod;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.TextAppearanceSpan;
 import android.util.TypedValue;
+import android.view.Window;
 import android.widget.BaseAdapter;
 import android.widget.ListView;
 import android.widget.TextView;
@@ -20,9 +21,11 @@ import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.community.CommunityShaders;
 import de.markusfisch.android.shadereditor.community.Index;
 
 /**
@@ -35,7 +38,8 @@ import de.markusfisch.android.shadereditor.community.Index;
  */
 final class AboutMenu {
 	enum Entry {
-		WALLPAPER, COPY, SHARE, FILES, LIKE, APART, REPORT, HIDE, HIDE_AUTHOR
+		UPDATE, PREVIOUS, WALLPAPER, COPY, SHARE, FILES, LIKE, REMOVE, APART,
+		REPORT, HIDE, HIDE_AUTHOR
 	}
 
 	interface Chosen {
@@ -76,12 +80,15 @@ final class AboutMenu {
 	/**
 	 * What the menu offers: what the site does not have is left out, never
 	 * shown grey, and an example of the app's own is not hidden or
-	 * reported.
+	 * reported. Of one the site dropped, gone, nothing can be asked for.
 	 */
 	@NonNull
-	static List<Entry> entries(boolean example, boolean talk) {
-		List<Entry> entries = new ArrayList<>(List.of(Entry.WALLPAPER,
-				Entry.COPY, Entry.SHARE, Entry.FILES));
+	static List<Entry> entries(boolean example, boolean gone, boolean talk) {
+		List<Entry> entries = new ArrayList<>();
+		if (!gone) {
+			Collections.addAll(entries, Entry.WALLPAPER, Entry.COPY,
+					Entry.SHARE, Entry.FILES);
+		}
 		if (talk) {
 			entries.add(Entry.LIKE);
 		}
@@ -106,12 +113,15 @@ final class AboutMenu {
 	/**
 	 * Shows the menu of the shader called name by author, with shader its
 	 * entry in the list where it has one and licence, "" where it is not
-	 * known; report says whether it can be reported.
+	 * known; report says whether it can be reported. versions is what the
+	 * phone holds of it, null where that was not asked, and removable
+	 * whether that can be removed.
 	 */
 	static void show(@NonNull Context context, @NonNull String name,
 			@NonNull String author, @Nullable Index.Shader shader,
-			@NonNull String licence, boolean example, boolean report,
-			@NonNull Chosen chosen) {
+			@NonNull String licence, boolean example, boolean gone,
+			boolean report, @Nullable CommunityShaders.Versions versions,
+			boolean removable, @NonNull Chosen chosen) {
 		String under = example
 				? context.getString(R.string.nav_examples)
 				: context.getString(R.string.nav_community) + " · " +
@@ -131,13 +141,24 @@ final class AboutMenu {
 			append(context, title, "\n" + line, com.google.android.material.R
 					.style.TextAppearance_Material3_BodyMedium, true);
 		}
-		show(context, title, entries(example, shader != null &&
-				shader.talk() != null), name, author, shader,
+		List<Entry> entries = entries(example, gone, shader != null &&
+				shader.talk() != null);
+		// What no list has is only as the phone has it.
+		if (shader != null && versions != null && versions.older() != null) {
+			entries.add(0, versions.waits() ? Entry.UPDATE : Entry.PREVIOUS);
+		}
+		if (removable) {
+			entries.add(entries.indexOf(Entry.APART), Entry.REMOVE);
+		}
+		show(context, title, entries, name, author, shader,
+				versions != null && versions.olderChanged(),
+				removable ? Formatter.formatShortFileSize(context,
+						versions.bytes()) : null,
 				(entry, answer) -> {
 			if (entry == Entry.APART) {
 				answer.answered();
 				show(context, null, apart(report), name, author, shader,
-						chosen);
+						false, null, chosen);
 			} else {
 				chosen.chosen(entry, answer);
 			}
@@ -147,45 +168,54 @@ final class AboutMenu {
 	private static void show(@NonNull Context context,
 			@Nullable CharSequence title, @NonNull List<Entry> entries,
 			@NonNull String name, @NonNull String author,
-			@Nullable Index.Shader shader, @NonNull Chosen tapped) {
+			@Nullable Index.Shader shader, boolean changed,
+			@Nullable String size, @NonNull Chosen tapped) {
 		CharSequence[] items = new CharSequence[entries.size()];
 		for (int i = 0; i < items.length; ++i) {
-			items[i] = label(context, entries.get(i), name, author, shader);
+			items[i] = label(context, entries.get(i), name, author, shader,
+					changed, size);
 		}
 		MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(
 				context).setItems(items, null);
+		TextView head = null;
 		if (title != null) {
 			// The title of a dialog is one line; this one has three.
-			TextView head = new TextView(builder.getContext());
+			head = new TextView(builder.getContext());
 			int pad = Math.round(TypedValue.applyDimension(
 					TypedValue.COMPLEX_UNIT_DIP, 24,
 					context.getResources().getDisplayMetrics()));
 			head.setPadding(pad, pad, pad, pad / 3);
 			head.setText(title);
-			// Large type on a phone held across leaves room for the
-			// entries: the header scrolls within a third of the screen.
-			head.setMaxHeight(context.getResources().getDisplayMetrics()
-					.heightPixels / 3);
-			head.setVerticalScrollBarEnabled(true);
-			head.setMovementMethod(new ScrollingMovementMethod());
-			builder.setCustomTitle(head);
 		}
 		AlertDialog dialog = builder.show();
 		ListView list = dialog.getListView();
+		BaseAdapter adapter = (BaseAdapter) list.getAdapter();
+		// The head is part of the list, not above it: at large type it
+		// takes the screen, and all of it and every entry scroll into
+		// reach together.
+		if (head != null) {
+			list.addHeaderView(head, null, false);
+			// Said as the title of a dialog is.
+			Window window = dialog.getWindow();
+			if (window != null) {
+				window.setTitle(name);
+			}
+		}
 		boolean[] waits = new boolean[1];
 		// The list is over items: an entry waiting says so in its place.
 		list.setOnItemClickListener((parent, view, which, id) -> {
-			if (waits[0]) {
+			int tappedAt = which - list.getHeaderViewsCount();
+			if (waits[0] || tappedAt < 0) {
 				return;
 			}
-			tapped.chosen(entries.get(which), new Answer() {
+			tapped.chosen(entries.get(tappedAt), new Answer() {
 				@Override
 				public void loading() {
 					waits[0] = true;
-					items[which] = context.getString(
+					items[tappedAt] = context.getString(
 							R.string.nav_other_loading, name);
-					((BaseAdapter) list.getAdapter()).notifyDataSetChanged();
-					list.announceForAccessibility(items[which]);
+					adapter.notifyDataSetChanged();
+					list.announceForAccessibility(items[tappedAt]);
 				}
 
 				@Override
@@ -201,13 +231,17 @@ final class AboutMenu {
 	@NonNull
 	private static CharSequence label(@NonNull Context context,
 			@NonNull Entry entry, @NonNull String name,
-			@NonNull String author, @Nullable Index.Shader shader) {
+			@NonNull String author, @Nullable Index.Shader shader,
+			boolean changed, @Nullable String size) {
 		SpannableStringBuilder sb = new SpannableStringBuilder(switch (entry) {
+			case UPDATE -> context.getString(R.string.about_open_update);
+			case PREVIOUS -> context.getString(R.string.about_open_previous);
 			case WALLPAPER -> context.getString(R.string.set_as_wallpaper);
 			case COPY -> context.getString(R.string.duplicate_shader);
 			case SHARE -> context.getString(R.string.share_shader);
 			case FILES -> context.getString(R.string.about_files);
 			case LIKE -> context.getString(R.string.about_like);
+			case REMOVE -> context.getString(R.string.about_remove);
 			case APART -> context.getString(R.string.about_apart);
 			case REPORT -> context.getString(R.string.about_report, name);
 			case HIDE -> context.getString(R.string.about_hide, name);
@@ -218,6 +252,10 @@ final class AboutMenu {
 			case LIKE -> context.getResources().getQuantityString(
 					R.plurals.about_likes, shader.likes(), shader.likes());
 			case HIDE, HIDE_AUTHOR -> context.getString(R.string.about_back);
+			case REMOVE -> context.getString(R.string.about_remove_size, size);
+			case PREVIOUS -> changed
+					? context.getString(R.string.about_has_changes)
+					: null;
 			default -> null;
 		};
 		if (detail != null) {

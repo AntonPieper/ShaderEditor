@@ -64,6 +64,23 @@ public class PathLayoutTest {
 		assertEquals(0, PathLayout.lines(new int[0], ROOM).length);
 	}
 
+	// While a file is searched for one line is in sight, the last: it
+	// holds as much of the end as fits, not what wrapping left over.
+	@Test
+	public void filledFromTheEndTheLastLineIsFull() {
+		// ShaderEditor / Explore / Community / Wallpapers
+		int[] widths = {130, 90, 110, 100};
+		assertArrayEquals(new int[]{0, 1, 1, 1},
+				PathLayout.linesFromEnd(widths, ROOM));
+		assertArrayEquals(new int[]{0, 0, 1, 1},
+				PathLayout.linesFromEnd(widths, 280));
+		assertArrayEquals(new int[]{0, 0},
+				PathLayout.linesFromEnd(new int[]{120, 60}, ROOM));
+		assertArrayEquals(new int[]{0, 1},
+				PathLayout.linesFromEnd(new int[]{ROOM, ROOM}, ROOM));
+		assertEquals(0, PathLayout.linesFromEnd(new int[0], ROOM).length);
+	}
+
 	@Test
 	public void aPathMayTakeHalfOfTheHeight() {
 		assertEquals(400, PathLayout.maxHeight(800, 216, 36));

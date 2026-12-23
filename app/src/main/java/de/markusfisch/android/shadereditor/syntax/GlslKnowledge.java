@@ -1,10 +1,12 @@
 package de.markusfisch.android.shadereditor.syntax;
 
+import java.text.BreakIterator;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 
@@ -98,6 +100,24 @@ public final class GlslKnowledge implements Knowledge {
 		Reader reader = new Reader(read, new int[0]);
 		tree.declarations(reader);
 		return new GlslKnowledge(tree, read, reader);
+	}
+
+	/** The words of a comment, cut where a line may break if too long. */
+	public static String whole(String text) {
+		if (text.length() <= MAX_DOCUMENTATION) {
+			return text;
+		}
+		String most = text.substring(0, MAX_DOCUMENTATION + 1);
+		BreakIterator breaks = BreakIterator.getLineInstance(Locale.ROOT);
+		breaks.setText(most);
+		int end = breaks.preceding(MAX_DOCUMENTATION);
+		if (end < MAX_DOCUMENTATION / 2) {
+			// One endless word: between two characters.
+			breaks = BreakIterator.getCharacterInstance(Locale.ROOT);
+			breaks.setText(most);
+			end = breaks.preceding(MAX_DOCUMENTATION);
+		}
+		return most.substring(0, end).trim() + "…";
 	}
 
 	// The symbols alone, of a text put together of parts that start at
@@ -608,7 +628,7 @@ public final class GlslKnowledge implements Knowledge {
 				}
 				append(sb, i, eol);
 			}
-			return sb.length() > 0 ? sb.toString() : null;
+			return sb.length() > 0 ? whole(sb.toString()) : null;
 		}
 
 		// Appends the text of the comment from from to to without its
@@ -619,9 +639,10 @@ public final class GlslKnowledge implements Knowledge {
 				// leads a line, and the "*/" or "\\" that ends it.
 				line = COMMENT_START.matcher(line.trim()).replaceFirst("");
 				line = COMMENT_END.matcher(line).replaceFirst("").trim();
-				if (!line.isEmpty() && out.length() < MAX_DOCUMENTATION) {
+				if (!line.isEmpty() && out.length() <= MAX_DOCUMENTATION) {
+					// One more says that it is too long.
 					out.append(out.length() > 0 ? " " : "").append(line, 0,
-							Math.min(line.length(), MAX_DOCUMENTATION - out.length()));
+							Math.min(line.length(), MAX_DOCUMENTATION + 1));
 				}
 			}
 		}

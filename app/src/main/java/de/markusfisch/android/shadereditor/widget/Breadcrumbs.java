@@ -74,11 +74,13 @@ public class Breadcrumbs extends ScrollView {
 				LayoutParams.WRAP_CONTENT));
 	}
 
-	/** Whether the path is one line, scrolled to its end. */
+	/** Whether the path is one line, its beginning scrolled away. */
 	public void setCompact(boolean compact) {
 		if (this.compact != compact) {
 			this.compact = compact;
 			toEnd = true;
+			// The one line in sight holds all of the end that fits.
+			row.setFromEnd(compact);
 			requestLayout();
 		}
 	}
@@ -130,10 +132,8 @@ public class Breadcrumbs extends ScrollView {
 		if (MeasureSpec.getMode(heightSpec) != MeasureSpec.UNSPECIFIED) {
 			Resources resources = getResources();
 			heightSpec = MeasureSpec.makeMeasureSpec(
-					Math.min(MeasureSpec.getSize(heightSpec), compact
-							? resources.getDimensionPixelSize(
-									R.dimen.se_tap_target)
-							: PathLayout.maxHeight(MeasureSpec.getSize(heightSpec),
+					Math.min(MeasureSpec.getSize(heightSpec),
+							PathLayout.maxHeight(MeasureSpec.getSize(heightSpec),
 									resources.getDimensionPixelSize(
 											R.dimen.navigation_path_reserve),
 									resources.getDimensionPixelSize(
@@ -141,6 +141,11 @@ public class Breadcrumbs extends ScrollView {
 					MeasureSpec.AT_MOST);
 		}
 		super.onMeasure(widthSpec, heightSpec);
+		if (compact) {
+			// The last line and nothing of the one above it.
+			setMeasuredDimension(getMeasuredWidth(),
+					Math.min(getMeasuredHeight(), row.lastLine()));
+		}
 	}
 
 	@Override

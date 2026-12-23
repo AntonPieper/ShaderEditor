@@ -1,7 +1,9 @@
 package de.markusfisch.android.shadereditor.project;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -60,6 +62,28 @@ public class IncludedNamesTest {
 		// file than the one read sees nothing.
 		assertSame(main.names(path("main.frag")), main.names(path("main.frag")));
 		assertEquals(List.of(), main.names(path("lib/shapes.glsl")));
+	}
+
+	@Test
+	public void aFileTellsTheFirstParagraphOfItsComment() {
+		MemoryProjectFiles files = project()
+				.put("lib/noise.glsl", "\n// Random numbers\n" +
+						"// and noise.\n//\n// MIT licence.\n" + NOISE)
+				.put("lib/shapes.glsl", "/*\n * Shapes.\n *\n * More.\n */\n" +
+						SHAPES);
+		IncludedNames main = read(files, "main.frag", "main.frag");
+		assertEquals("Random numbers and noise.",
+				main.header(path("lib/noise.glsl")));
+		assertEquals("Shapes.", main.header(path("lib/shapes.glsl")));
+		assertEquals("The shapes.", main.header(path("main.frag")));
+		// Code first: the comments below belong to what they stand above.
+		assertNull(read(project(), "main.frag", "main.frag")
+				.header(path("lib/shapes.glsl")));
+		assertNull(main.header(path("lib/none.glsl")));
+		files.put("lib/noise.glsl", "/* Never closed.\n" + NOISE);
+		files.put("lib/shapes.glsl", "/**/ float one() { return 1.0; }\n");
+		main = read(files, "main.frag", "main.frag");
+		assertNull(main.header(path("lib/shapes.glsl")));
 	}
 
 	@Test
@@ -374,6 +398,15 @@ public class IncludedNamesTest {
 				"float x;\nvoid main() {}\n");
 		assertEquals(List.of(), alone.names(path("main.frag")));
 		assertEquals(List.of(), alone.declared(path("main.frag")));
+	}
+
+	@Test
+	public void theCommentAFileStartsWithIsCutToo() {
+		String header = read("main.frag", "main.frag",
+				"// " + "word ".repeat(900) + "\n\n" + NOISE)
+				.header(path("main.frag"));
+		assertTrue(header, header.length() <= 1000 &&
+				header.endsWith(" word\u2026"));
 	}
 
 	/**

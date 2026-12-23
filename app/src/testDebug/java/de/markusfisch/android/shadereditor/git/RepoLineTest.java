@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.git;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
@@ -19,7 +20,6 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
-import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.shadows.ShadowPausedLooper;
 
 import java.util.List;
@@ -32,7 +32,6 @@ import de.markusfisch.android.shadereditor.navigation.Listing;
 import de.markusfisch.android.shadereditor.project.Projects;
 
 @RunWith(RobolectricTestRunner.class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(application = Application.class, sdk = 35)
 public class RepoLineTest {
 	@Rule
@@ -40,10 +39,10 @@ public class RepoLineTest {
 
 	private boolean opened;
 
-	// At large text the address does not fit: its front gives way, the
-	// repository's name stays whole.
+	// At large text the address takes more than one line: all of it shows,
+	// the repository's name at its end too.
 	@Test
-	public void theAddressKeepsTheRepositorysName() {
+	public void theAddressShowsWhole() {
 		RuntimeEnvironment.setFontScale(2);
 		var controller = screens.build(AppCompatActivity.class);
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
@@ -79,10 +78,12 @@ public class RepoLineTest {
 		drawer.layout(0, 0, width, width * 2);
 
 		Layout shown = line.getLayout();
-		int gone = shown.getEllipsisCount(0);
-		assertTrue("it fits", gone > 0);
-		assertTrue("cut at " + shown.getEllipsisStart(0) + " + " + gone,
-				shown.getEllipsisStart(0) + gone <=
-						line.getText().toString().indexOf("pocket-shaders"));
+		int last = shown.getLineCount() - 1;
+		assertTrue("it fits one line", last > 0);
+		for (int i = 0; i <= last; ++i) {
+			assertEquals("cut in line " + i, 0, shown.getEllipsisCount(i));
+		}
+		assertEquals(line.getText().length(), shown.getLineEnd(last));
+		assertTrue(line.getText().toString().endsWith("pocket-shaders"));
 	}
 }

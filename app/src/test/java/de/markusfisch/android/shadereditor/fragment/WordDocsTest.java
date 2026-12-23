@@ -6,6 +6,10 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
+import de.markusfisch.android.shadereditor.widget.DocsSheet;
+import de.markusfisch.android.shadereditor.project.IncludedNames;
+import de.markusfisch.android.shadereditor.project.IncludedNamesTest;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
 
 import java.util.List;
 import java.util.Map;
@@ -244,5 +248,93 @@ public class WordDocsTest {
 		assertEquals("float", known.at(inMain + 7, "speed").get(0).type());
 		assertFalse(WordDocs.isLocal(known, inMain, "missing"));
 		assertFalse(WordDocs.isLocal(Knowledge.NONE, 3, "time"));
+	}
+
+	@Test
+	public void anIncludeFileShowsEachFunctionWithItsFirstSentence() {
+		DocsSheet.Content content = WordDocs.file(
+				ProjectPath.of("lib/noise/noise.glsl"), "Noise.",
+				List.of(function("float top()", "Noise. And more."),
+						function("float hash(vec2 p)",
+								"A number in 0..1, e.g. for p. It repeats."),
+						symbol(Knowledge.Kind.MACRO, "#define N 4", null),
+						function("float bare(float x)", null),
+						function("float bare(float x)", null)));
+		assertEquals("noise.glsl", content.word());
+		assertEquals("lib/noise/noise.glsl", content.kind());
+		assertEquals("Noise.", content.text());
+		assertEquals(List.of(new DocsSheet.Function(null, "float top()"),
+				new DocsSheet.Function("A number in 0..1, e.g. for p.",
+						"float hash(vec2 p)"),
+				new DocsSheet.Function(null, "float bare(float x)")),
+				content.functions());
+	}
+
+	@Test
+	public void anIncludeFileWithNothingToSayHasNoSheet() {
+		ProjectPath path = ProjectPath.of("a.glsl");
+		assertNull(WordDocs.file(path, null, List.of()));
+		assertNull(WordDocs.file(path, null, List.of(
+				symbol(Knowledge.Kind.UNIFORM, "uniform float t", null))));
+		assertEquals(List.of(), WordDocs.file(path, "Only a comment.",
+				List.of()).functions());
+	}
+
+	@Test
+	public void aPrototypeDoesNotHideTheComment() {
+		assertEquals(List.of(new DocsSheet.Function("Doubles x.",
+				"float f(float x)")), functions("float f(float x);" +
+				"\n\n// Doubles x.\nfloat f(float x) { return 2.0 * x; }\n"));
+	}
+
+	@Test
+	public void aCommentThatBeginsAsTheHeaderIsShown() {
+		assertEquals(List.of(new DocsSheet.Function(null, "float a()"),
+				new DocsSheet.Function("Noise in two dimensions.",
+						"float noise(vec2 p)")), functions("// Noise\n\n" +
+				"float a() { return 1.0; }\n\n" +
+				"// Noise in two dimensions.\n" +
+				"float noise(vec2 p) { return p.x; }\n"));
+	}
+
+	@Test
+	public void aCommentOfManyLinesIsOneSentenceOfWholeWords() {
+		assertEquals(List.of(new DocsSheet.Function("A number in 0..1 for " +
+				"each p; float arithmetic only, so it works.",
+				"float a(vec2 p)")), functions("#define N\n" +
+				"/* A number in 0..1 for each p;\n * float arithmetic only,\n" +
+				" * so it works. More. */\nfloat a(vec2 p) { return p.x; }\n"));
+		String endless = functions("#define N\n// " + "word ".repeat(900) +
+				"\nfloat a() { return 1.0; }\n").get(0).text();
+		assertTrue(endless, endless.length() <= 1000 &&
+				endless.endsWith(" word\u2026"));
+	}
+
+	private static List<DocsSheet.Function> functions(String library) {
+		IncludedNames read = IncludedNamesTest.read("main.frag", "main.frag",
+				"#include \"a.glsl\"\nvoid main() {}\n", "a.glsl", library);
+		ProjectPath path = ProjectPath.of("a.glsl");
+		return WordDocs.file(path, read.header(path), read.declared(path))
+				.functions();
+	}
+
+	@Test
+	public void aSentenceEndsOnlyWhereAnotherMayStart() {
+		assertEquals("No stop", WordDocs.sentence("No stop"));
+		assertEquals("Is it? ", (WordDocs.sentence("Is it? Yes.") + " "));
+		assertEquals("\u5149\u3002", WordDocs.sentence("\u5149\u3002\u5f71"));
+		assertEquals("Version 1.5 of it, i.e. this.",
+				WordDocs.sentence("Version 1.5 of it, i.e. this. Then."));
+		assertEquals("", WordDocs.sentence(""));
+	}
+
+	private static Knowledge.Symbol function(String detail, String comment) {
+		return symbol(Knowledge.Kind.FUNCTION, detail, comment);
+	}
+
+	private static Knowledge.Symbol symbol(Knowledge.Kind kind, String detail,
+			String comment) {
+		return new Knowledge.Symbol("f", kind, detail, comment, null, 0, 0, 0,
+				0, List.of(), null);
 	}
 }

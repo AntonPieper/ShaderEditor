@@ -34,6 +34,9 @@ public final class RenameDialog {
 		/** Say why the name was not taken; the dialog stays open. */
 		void fail(@NonNull String reason);
 
+		/** Show also in the check box, hidden when null. */
+		void tells(@Nullable CharSequence also);
+
 		/** Return whether the check box of also is checked. */
 		boolean also();
 
@@ -76,10 +79,6 @@ public final class RenameDialog {
 		TextInputLayout nameLayout = view.findViewById(R.id.name_layout);
 		EditText nameView = view.findViewById(R.id.name);
 		CompoundButton alsoView = view.findViewById(R.id.also);
-		if (also != null) {
-			alsoView.setText(also);
-			alsoView.setVisibility(View.VISIBLE);
-		}
 		nameView.setText(name);
 		int dot = checker != null ? name.lastIndexOf('.') : -1;
 		nameView.setSelection(0, dot > 0 ? dot : name.length());
@@ -124,8 +123,15 @@ public final class RenameDialog {
 			}
 
 			@Override
+			public void tells(@Nullable CharSequence also) {
+				alsoView.setText(also);
+				alsoView.setVisibility(also != null ? View.VISIBLE : View.GONE);
+			}
+
+			@Override
 			public boolean also() {
-				return also != null && alsoView.isChecked();
+				return alsoView.getVisibility() == View.VISIBLE &&
+						alsoView.isChecked();
 			}
 
 			@Override
@@ -134,6 +140,7 @@ public final class RenameDialog {
 				dialog.dismiss();
 			}
 		};
+		shown.tells(also);
 		if (checker == null) {
 			return shown;
 		}
