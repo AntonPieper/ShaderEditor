@@ -549,12 +549,22 @@ public final class ControlPanel extends LinearLayout {
 				return;
 			}
 			int[] heights = new int[content.getChildCount()];
+			// An ordinary row at this font is a slider's; where there is
+			// none, the lowest.
+			int slider = 0;
+			int lowest = Integer.MAX_VALUE;
 			for (int i = 0; i < heights.length; ++i) {
-				heights[i] = content.getChildAt(i).getMeasuredHeight();
+				ViewGroup row = (ViewGroup) content.getChildAt(i);
+				heights[i] = row.getMeasuredHeight();
+				lowest = Math.min(lowest, heights[i]);
+				// Its control comes after its name.
+				if (slider == 0 && row.getChildAt(1) instanceof Slider) {
+					slider = heights[i];
+				}
 			}
 			setMeasuredDimension(getMeasuredWidth(), cut(getMeasuredHeight(),
-					content.getPaddingTop(), heights, Math.round(ROW *
-							getResources().getDisplayMetrics().density)));
+					content.getPaddingTop(), heights,
+					slider > 0 ? slider : lowest));
 		}
 
 		/**
