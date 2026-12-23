@@ -444,6 +444,10 @@ final class FolderBrowser {
 		Level from = outer(level);
 		to = shown(to);
 		restored = false;
+		// The row or the part of the path that was gone to goes, and with
+		// it a focus it holds: Android would give that to whatever it finds
+		// first, outside the drawer. It goes to the list of the level.
+		boolean focused = list.hasFocus() || path.hasFocus();
 		if (search != null && search.close()) {
 			pendingScroll = null;
 		}
@@ -478,14 +482,14 @@ final class FolderBrowser {
 		if (direction == 0 || !lists.isShown()) {
 			show();
 			list.scrollToPosition(0);
+			if (focused) {
+				list.requestFocus();
+			}
 			return;
 		}
 		RecyclerView out = list;
 		list = nextList;
 		nextList = out;
-		// The list left goes, and with it a focus it holds: Android would
-		// give it to whatever it finds first, outside the drawer.
-		boolean focused = out.hasFocus();
 		show();
 		list.scrollToPosition(0);
 		int width = lists.getWidth();
