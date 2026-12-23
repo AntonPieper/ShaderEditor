@@ -690,8 +690,9 @@ final class FolderBrowser {
 		subtitle.setText(listing.subtitle());
 		boolean hasLine = others != null && others.areIn(level);
 		showSign(hasLine ? Explore.place(level.path()) : null);
-		// Where a line can come, its room is kept, so that the list does
-		// not move when it does.
+		// Where a line can come, the room of one is kept, so that the list
+		// does not move when it does. At font 1.8 and larger the words can
+		// need a second one, and the list moves by it: better than cut.
 		((View) subtitle.getParent()).setVisibility(
 				listing.subtitle() != null
 						? View.VISIBLE
