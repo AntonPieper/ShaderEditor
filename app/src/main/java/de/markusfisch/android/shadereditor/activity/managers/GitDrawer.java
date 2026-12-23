@@ -1,0 +1,49 @@
+package de.markusfisch.android.shadereditor.activity.managers;
+
+import android.view.Menu;
+import android.view.View;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import de.markusfisch.android.shadereditor.navigation.Level;
+import de.markusfisch.android.shadereditor.navigation.Listing;
+
+/**
+ * What Git adds to the drawer. Debug builds have it from Android 8 on;
+ * elsewhere {@code GitFeature.of} gives none.
+ */
+public interface GitDrawer {
+	/** What the drawer does for it. */
+	interface Host {
+		/** Go into level and show the drawer. */
+		void goTo(@NonNull Level level);
+
+		/** The line under the path is known now: list the level again. */
+		void relist();
+
+		/** Files of the library changed: read its folders again. */
+		void readAgain();
+	}
+
+	/** The last entry of the Open menu. */
+	void addClone(@NonNull Menu menu);
+
+	/**
+	 * Pull, where the folder at path of the library is a repository
+	 * itself; with path null, where level is in one.
+	 */
+	void addPull(@NonNull Menu menu, @Nullable String path,
+			@NonNull Level level);
+
+	/**
+	 * listing of the level that shows with the address of the repository it
+	 * is in; line, which shows it, is told how TalkBack says it.
+	 */
+	@NonNull
+	Listing decorate(@NonNull Level level, @NonNull Listing listing,
+			@NonNull View line);
+
+	/** The screen goes; what runs goes on. */
+	void destroy();
+}
