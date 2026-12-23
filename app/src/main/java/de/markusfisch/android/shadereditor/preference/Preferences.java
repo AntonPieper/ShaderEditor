@@ -52,6 +52,7 @@ public class Preferences {
 	public static final String PENDING_CRASH_SHADER = "pending_crash_shader";
 	public static final String PENDING_CRASH_FILE = "pending_crash_file";
 	public static final String HELD_FILE = "held_file";
+	private static final String CONTROLS_KEPT = "controls_kept";
 
 	private static final String WALLPAPER_RUNTIME = "wallpaper_runtime_";
 
@@ -247,6 +248,18 @@ public class Preferences {
 				.apply();
 	}
 
+	/**
+	 * Return true the first time Done of a shader's controls kept a
+	 * change, so that it says what stays once, and false ever after.
+	 */
+	public boolean firstKeptControls() {
+		if (preferences.getBoolean(CONTROLS_KEPT, false)) {
+			return false;
+		}
+		preferences.edit().putBoolean(CONTROLS_KEPT, true).apply();
+		return true;
+	}
+
 	private @NonNull Typeface loadFont(
 			@NonNull Context context,
 			@Nullable String fontName) {
@@ -306,11 +319,11 @@ public class Preferences {
 		preferences.edit().putBoolean(DRAWER_PICTURES, pictures).apply();
 	}
 
-	/** How the shaders of Explore are ordered, also after a start. */
-	@NonNull
+	/** The order chosen in Explore, or null where none was. */
+	@Nullable
 	public Catalog.Order exploreOrder() {
-		return Catalog.Order.valueOf(preferences.getString(EXPLORE_ORDER,
-				Catalog.Order.LIKES.name()));
+		String order = preferences.getString(EXPLORE_ORDER, null);
+		return order != null ? Catalog.Order.valueOf(order) : null;
 	}
 
 	public void setExploreOrder(@NonNull Catalog.Order order) {

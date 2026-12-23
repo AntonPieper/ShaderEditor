@@ -83,6 +83,7 @@ public final class ProjectSessions {
 	private static final String HISTORY = "history";
 	private static final String RUNNING = "running";
 	private static final String SHOWN = "shown";
+	private static final String OPENED = "opened";
 	private static final String RECENT = "recent";
 	private static final String PREVIEWS = "previews";
 	private static final String FOLLOWING = "following";
@@ -286,6 +287,28 @@ public final class ProjectSessions {
 		return writePath(id, SHOWN, path);
 	}
 
+	// The files opened and their places, as OpenedFiles writes them, or
+	// null.
+	byte[] opened(String id) {
+		File file = file(id, OPENED);
+		if (file == null || !disk.isFile(file)) {
+			return null;
+		}
+		try (InputStream in = disk.open(file)) {
+			byte[] data = new byte[small(file)];
+			new DataInputStream(in).readFully(data);
+			return data;
+		} catch (IOException e) {
+			return null;
+		}
+	}
+
+	boolean setOpened(String id, byte[] bytes) {
+		File dir = file(id, null);
+		return dir != null && locator(id) != null &&
+				replace(dir, OPENED, bytes);
+	}
+
 	// From its journal, without reading their text.
 	public Set<ProjectPath> unsaved(String id) {
 		Journal journal = journal(id);
@@ -376,10 +399,12 @@ public final class ProjectSessions {
 		if (!disk.delete(new File(dir, RECENT))) {
 			return false;
 		}
-		// Its pictures go with it: they show it among the recent ones.
+		// Its pictures go with it: they show it among the recent ones. So
+		// does what was chosen for its controls.
 		try {
 			File resolved = resolved(id);
 			delete(new File(resolved, PREVIEWS));
+			delete(new File(resolved, ChosenValues.FILE));
 			delete(new File(resolved, FOLLOWING));
 		} catch (IOException e) {
 			// They stay; it is no longer listed all the same.

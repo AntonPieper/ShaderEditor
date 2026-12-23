@@ -307,8 +307,17 @@
 	<string name="nav_read_only">Read-only</string>
 	<string name="nav_examples_failed">Explore cannot be opened: its session cannot be kept</string>
 	<string name="nav_explore">探索</string>
+	<string name="nav_examples">範例</string>
+	<string name="nav_community">社群</string>
+	<string name="nav_examples_line">官方 · 已在手機上</string>
+	<string name="nav_community_line">大家分享的作品 · 線上</string>
+	<string name="nav_community_line_offline">大家分享的作品</string>
+	<string name="nav_kept">已在手機上</string>
+	<string name="nav_no_connection">沒有網路連線。</string>
+	<plurals name="nav_need_one">
+		<item quantity="other">還有 %d 個需要連線。</item>
+	</plurals>
 	<string name="nav_search_hint">搜尋</string>
-	<string name="nav_example">範例</string>
 	<string name="nav_explore_all">全部</string>
 	<string name="nav_explore_wallpaper">其中任何一個都可以作為你的動態桌布。</string>
 	<string name="nav_order_changed">Last changed</string>
@@ -319,9 +328,10 @@
 	<string name="nav_new_since">上次之後新增</string>
 	<string name="nav_new_count">%d 個新作品</string>
 	<string name="nav_others_loading">正在載入其他人的作品…</string>
-	<string name="nav_others_offline">沒有網路連線。這些已在手機上。</string>
+	<string name="nav_others_offline">沒有網路連線。</string>
+	<string name="nav_others_hidden">已隱藏的著色器可在「設定」的「在『探索』中隱藏的內容」中恢復。</string>
 	<string name="nav_others_grey">沒有網路連線。灰色的需要連線。</string>
-	<string name="nav_others_failed">目前無法連上網站。這些已在手機上。</string>
+	<string name="nav_others_failed">目前無法連上網站。</string>
 	<string name="nav_others_newer_app">What other people made needs a newer ShaderEditor</string>
 	<string name="nav_other_loading">正在載入 %s…</string>
 	<string name="nav_other_offline">%s is not on this phone yet and needs a connection</string>
@@ -607,7 +617,6 @@
 	<string name="a11y_reference_show">Show %1$s</string>
 	<string name="a11y_reference_open">Open %1$s</string>
 	<string name="a11y_back_to">Back to %1$s</string>
-	<string name="a11y_back_to_file">Back to %1$s, line %2$d</string>
 	<string name="fix_use">Use %1$s</string>
 	<string name="fix_create">Create</string>
 	<string name="fix_insert_semicolon">Insert \';\'</string>
@@ -876,6 +885,16 @@
 	<string name="step_position">第 %1$d 個，共 %2$d 個</string>
 	<string name="step_state_open">已展開</string>
 	<string name="step_state_closed">已收合</string>
+	<string name="adjust">調整</string>
+	<string name="adjust_changed">調整 · 已變更</string>
+	<string name="controls_reset_all">全部重設</string>
+	<string name="controls_undo_reset">復原重設</string>
+	<string name="controls_reset">重設 %1$s</string>
+	<string name="controls_author">作者的值 %1$s</string>
+	<string name="controls_hue">顏色</string>
+	<string name="controls_strength">飽和度</string>
+	<string name="controls_brightness">亮度</string>
+	<string name="controls_kept">%1$s 在這支手機上會保持這樣。</string>
 	<string name="about_shader">關於 %s</string>
 	<string name="about_licence">%s 授權</string>
 	<string name="about_licence_other">自有授權</string>

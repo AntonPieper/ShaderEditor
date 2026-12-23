@@ -79,7 +79,8 @@ public class LinkTest {
 	// As the app makes it when its process starts.
 	private void process() {
 		catalog = new Catalog(() -> new Catalog.Opened(new Site(ROOT, shelf,
-				pool, server.opener()), shelf), own, posted::add);
+				pool, server.opener()), shelf), () -> true, own,
+				posted::add);
 		screen();
 	}
 

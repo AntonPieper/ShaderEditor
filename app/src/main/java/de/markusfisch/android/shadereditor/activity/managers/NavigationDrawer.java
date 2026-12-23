@@ -540,7 +540,8 @@ public class NavigationDrawer implements ShaderList {
 			back.setEnabled(open);
 			codeIsDefaultFocus(!open);
 			if (open && others != null) {
-				others.wake();
+				others.seen();
+				browser.refresh();
 			}
 		});
 
@@ -618,7 +619,8 @@ public class NavigationDrawer implements ShaderList {
 		if (key != null) {
 			browser.warm(key);
 		}
-		if (browser.isTop()) {
+		if (browser.isTop() || key != null &&
+				key.equals(browser.level().key())) {
 			browser.refresh();
 		}
 		if ((first || openOther != null) &&
@@ -780,6 +782,11 @@ public class NavigationDrawer implements ShaderList {
 			// it is at already are made when it opens.
 			alignWithFile();
 			unlisted = true;
+			if (other != null && others != null && others.find(other) == null) {
+				// Its subject is in the list kept on the phone, not read
+				// yet, as after a start.
+				others.read(this::goToSubject);
+			}
 		} else if (browser.listing() != null) {
 			browser.refresh();
 		}
@@ -919,7 +926,6 @@ public class NavigationDrawer implements ShaderList {
 			public void onListed(@NonNull NavigationAdapter adapter,
 					@NonNull Level level, @NonNull Listing listing) {
 				showHeader(listing);
-				adapter.setSubjectsWrap(first);
 				List<Item> items = Item.of(listing, level, browser.mounts(),
 						listed(open), listed(running), used);
 				// What Go to file finds has no menu.
@@ -1239,6 +1245,23 @@ public class NavigationDrawer implements ShaderList {
 		return !activity.isFinishing() && !activity.isDestroyed();
 	}
 
+	// Where the list was not read, a shader of somebody else was put in
+	// Community itself; it says the subject now.
+	private void goToSubject() {
+		if (destroyed || examplesKey == null || openOther == null ||
+				others.find(openOther) == null || browser.wasRestored() ||
+				!browser.level().equals(Level.root(examplesKey)
+						.enter(Explore.COMMUNITY)) ||
+				home().equals(browser.level())) {
+			return;
+		}
+		goHome();
+		if (drawerLayout.isDrawerVisible(drawer)) {
+			aligned.scrolls();
+			scrollToSelected();
+		}
+	}
+
 	// Goes to where the file in the editor is, or where it was tapped on.
 	private void goHome() {
 		browser.go(home());
@@ -1256,13 +1279,21 @@ public class NavigationDrawer implements ShaderList {
 	@NonNull
 	private Level home() {
 		if (open != null) {
+			Level explore = examplesKey != null
+					? Level.root(examplesKey)
+					: null;
 			Level back = cameFrom != null ? cameFrom.comeback(
 					listed(open)) : null;
-			return back != null
-					? back
-					: openOther != null && examplesKey != null
-					? Level.root(examplesKey)
-					: open.level();
+			if (openOther != null) {
+				back = Explore.listsOthers(back, examplesKey);
+			}
+			// Explore itself holds no shader: one kept from a version
+			// where it did lies in its place now.
+			return back != null && !back.equals(explore)
+					? browser.shown(back)
+					: openOther != null && others != null && explore != null
+					? others.levelOf(explore, openOther)
+					: browser.shown(open.level());
 		}
 		return Explore.start(first, examplesKey, libraryKey != null
 				? Level.root(libraryKey)
@@ -1457,9 +1488,8 @@ public class NavigationDrawer implements ShaderList {
 		boolean explore = shown.key() != null &&
 				shown.key().equals(examplesKey);
 		if (explore && others != null) {
-			String path = shown.path();
-			return others.listOf(row, browser.listing(), path != null
-					? path.substring(path.lastIndexOf('/') + 1)
+			return others.listOf(row, browser.listing(), shown.path() != null
+					? browser.listing().title()
 					: null, shown, Item.Place.of(shown, row.key(),
 					browser.mounts()));
 		}
@@ -1862,7 +1892,7 @@ public class NavigationDrawer implements ShaderList {
 			for (int i = 0; i < titles.length; ++i) {
 				titles[i] = OtherShaders.title(orders.get(i));
 			}
-			showChoice(anchor, titles, orders.indexOf(others.order()),
+			showChoice(anchor, titles, orders.indexOf(others.order(browser.level())),
 					chosen -> {
 						ShaderEditorApp.preferences.setExploreOrder(
 								orders.get(chosen));

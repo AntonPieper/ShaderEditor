@@ -113,6 +113,7 @@ final class Words {
 	private static final byte[] CLASS_300;
 	private static final boolean[] ASSIGNS;
 	private static final byte[] PRECEDENCE;
+	private static final byte[] OFFSET;
 
 	static {
 		String types = "void float int bool vec2 vec3 vec4 ivec2 ivec3 ivec4 " +
@@ -126,7 +127,12 @@ final class Words {
 				"usampler2DArray";
 		String keywords = "precision struct if else for while do return " +
 				"break continue discard true false";
+		// Those whose third argument is the offset, whose fourth, whose fifth.
+		String[] offsets = {"textureOffset textureProjOffset",
+				"texelFetchOffset textureLodOffset textureProjLodOffset",
+				"textureGradOffset textureProjGradOffset"};
 		String all = types + types300 + " " + keywords + " switch case " +
+				String.join(" ", offsets) + " " +
 				"default const in out inout uniform attribute varying " +
 				"invariant highp mediump lowp centroid flat smooth layout " +
 				"|| ^^ && | ^ & == != < > <= >= << >> + - * / % " +
@@ -158,6 +164,12 @@ final class Words {
 				PRECEDENCE[symbol(operator)] = (byte) (i + 1);
 			}
 		}
+		OFFSET = new byte[ALL.size()];
+		for (int i = 0; i < offsets.length; ++i) {
+			for (String function : offsets[i].split(" ")) {
+				OFFSET[symbol(function)] = (byte) (i + 3);
+			}
+		}
 	}
 
 	private Words() {
@@ -177,6 +189,11 @@ final class Words {
 	static int precedence(int symbol) {
 		return symbol >= 0 && symbol < PRECEDENCE.length
 				? PRECEDENCE[symbol] : 0;
+	}
+
+	/** Which argument of a texture function is its offset, from 1; else 0. */
+	static int offset(int symbol) {
+		return symbol >= 0 && symbol < OFFSET.length ? OFFSET[symbol] : 0;
 	}
 
 	private static void mark(byte[] classes, String words, byte cls) {

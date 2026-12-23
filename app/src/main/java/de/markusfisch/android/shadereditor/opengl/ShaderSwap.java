@@ -69,9 +69,9 @@ final class ShaderSwap<S, B extends ShaderSwap.Build> {
 	private Revision<S> latest;
 	@Nullable
 	private Revision<S> taken;
-	// What drew last before the context was lost, or in the engine before
-	// this one: built again when nothing newer can draw, until something
-	// draws or its own build fails.
+	// What drew last before the context was lost, before another picture
+	// ran, or in the engine before this one: built again when nothing newer
+	// can draw, until something draws or its own build fails.
 	@Nullable
 	private Revision<S> fallback;
 	// GL thread only.
@@ -119,20 +119,27 @@ final class ShaderSwap<S, B extends ShaderSwap.Build> {
 		offer(request(), shader);
 	}
 
-	// Any thread. earlier is what drew last in another engine: it draws
-	// here when shader cannot, as after a lost context. One that drew here
-	// is newer and stays.
+	// Any thread. earlier is what drew last of the picture of shader, in
+	// this engine or another: it draws when shader cannot, as after a lost
+	// context. What draws or waits here of that picture is newer and stays.
 	synchronized void offer(@NonNull S shader, @Nullable S earlier) {
-		if (earlier != null && currentRevision == null && fallback == null) {
+		if (fallback != null &&
+				!samePicture.same(fallback.shader(), shader)) {
+			fallback = null;
+		}
+		if (earlier != null && fallback == null &&
+				(currentRevision == null || !samePicture.same(
+						currentRevision.shader(), shader))) {
 			fallback = new Revision<>(earlier, request());
 		}
 		offer(shader);
 	}
 
-	// Any thread. What draws, or drew last before the context was lost.
+	// Any thread. What draws or drew last of the picture asked for last;
+	// what waits to be built again is of it, what still draws may not be.
 	@Nullable
 	synchronized S drew() {
-		var revision = currentRevision != null ? currentRevision : fallback;
+		var revision = fallback != null ? fallback : currentRevision;
 		return revision != null ? revision.shader() : null;
 	}
 
@@ -383,7 +390,7 @@ final class ShaderSwap<S, B extends ShaderSwap.Build> {
 	// revision taken is built again, unless a newer one waits. When that
 	// cannot draw, the revision that drew last is built again.
 	synchronized void contextLost() {
-		if (currentRevision != null) {
+		if (fallback == null) {
 			fallback = currentRevision;
 		}
 		if (next != null) {

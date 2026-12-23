@@ -272,6 +272,13 @@ final class CodeViewSourceEditor {
 				return document.selection().start();
 			}
 
+			@Nullable
+			@Override
+			public List<Knowledge.Symbol> field(@NonNull String word) {
+				return GlslSyntax.field(view.getAnalysis().reading(),
+						offset(), word, scope);
+			}
+
 			@Override
 			public int at(@NonNull String word) {
 				Document.Selection selection = document.selection();
@@ -423,8 +430,8 @@ final class CodeViewSourceEditor {
 
 	/** Show text in place of the old one, without history and errors. */
 	public void setText(@NonNull String text) {
-		scope = Knowledge.Scope.NONE;
 		show(new Document(Text.of(text)), GLSL);
+		view.setVersion(scope.version());
 		convert = true;
 		inserted.add(document.text());
 		if (listener != null) {
@@ -441,7 +448,7 @@ final class CodeViewSourceEditor {
 	 *
 	 * @param scope     what the file sees of other files: the names
 	 *                  they declare complete here
-	 * @param state     what getDocumentState returned when it was shown
+	 * @param scroll    what getDocumentState returned when it was shown
 	 *                  before, or null
 	 * @param shaderToy whether text the user puts in that defines
 	 *                  mainImage and no main is converted from
@@ -450,9 +457,10 @@ final class CodeViewSourceEditor {
 	 */
 	public void showDocument(@NonNull Document document,
 			@NonNull Syntax syntax, @NonNull Knowledge.Scope scope,
-			@Nullable Object state, boolean shaderToy) {
+			@Nullable int[] scroll, boolean shaderToy) {
 		show(document, syntax);
 		this.scope = scope;
+		view.setVersion(scope.version());
 		if (uses != null) {
 			uses.shown(document);
 		}
@@ -460,8 +468,8 @@ final class CodeViewSourceEditor {
 		// put in after is converted.
 		converting = shaderToy ? getText() : null;
 		convert = shaderToy;
-		if (state instanceof int[] scroll && scroll.length == 2) {
-			view.scrollTo(scroll[0], scroll[1]);
+		if (scroll != null) {
+			view.restoreScroll(scroll[0], scroll[1]);
 		} else {
 			view.bringCaretIntoView();
 		}
@@ -477,12 +485,12 @@ final class CodeViewSourceEditor {
 	}
 
 	/**
-	 * Return what the view keeps of the document shown besides the
-	 * document itself, such as where it scrolled to, or null.
+	 * Return where the view is in the document shown, x and y, besides
+	 * what the document keeps itself.
 	 */
-	@Nullable
-	public Object getDocumentState() {
-		return new int[]{view.getScrollX(), view.getScrollY()};
+	@NonNull
+	public int[] getDocumentState() {
+		return view.scroll();
 	}
 
 	// What is kept in memory over a rotation: the history, and the sheet
@@ -970,6 +978,9 @@ final class CodeViewSourceEditor {
 	}
 
 	private void release() {
+		// An analysis may still end after this: it asks nobody.
+		scope.close();
+		scope = Knowledge.Scope.NONE;
 		document.removeListener(documentListener);
 		styles.close();
 		marks.close();
@@ -1068,7 +1079,10 @@ final class CodeViewSourceEditor {
 		}
 		complete();
 		// What other files declare follows the text as the analysis does.
-		scope.read(this::complete);
+		scope.read(() -> {
+			view.setVersion(scope.version());
+			complete();
+		});
 		if (convert && isShaderToySource(analysis.knowledge())) {
 			String source = getText();
 			// Only if an edit put its mainImage() in (#122), and not

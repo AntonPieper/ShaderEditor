@@ -357,7 +357,8 @@ public class PreferencesFragment
 							new Site(CommunityHold.HOME, shelf,
 									communityExecutor,
 									new SiteTrust(app.getResources())), shelf),
-							communityExecutor, handler::post);
+							// Only what is stored is read.
+							() -> true, communityExecutor, handler::post);
 					catalog.read(() -> showHidden(shelf, all, catalog));
 				});
 			});

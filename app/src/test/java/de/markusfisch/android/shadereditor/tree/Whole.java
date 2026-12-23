@@ -14,15 +14,20 @@ final class Whole {
 	final boolean[] orLanguage;
 
 	Whole(String text) {
+		this(text, 100);
+	}
+
+	// Of a text that is in version unless it says one itself.
+	Whole(String text, int version) {
 		this.text = text;
-		compiled = new Compiled(text);
+		compiled = new Compiled(text, version);
 		Nodes nodes = new Nodes();
 		Names names = new Names();
 		parser = new Parser(compiled.tokens, compiled.env.version, nodes, names);
 		parser.parse(compiled.tokens.size);
 		piece = new Piece(compiled.symbols, compiled.raw, compiled.tokens, nodes,
 				names, parser, compiled.preprocessor, text.length(),
-				text.length() + 1, true, 100, new byte[0], compiled.env);
+				text.length() + 1, true, version, new byte[0], compiled.env);
 		means = Meanings.of(List.of(piece)).declared[0];
 		orLanguage = new boolean[means.length];
 		for (int i = 0; i < means.length; ++i) {

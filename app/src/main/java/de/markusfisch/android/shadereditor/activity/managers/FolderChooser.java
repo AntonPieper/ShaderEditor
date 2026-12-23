@@ -37,6 +37,7 @@ import de.markusfisch.android.shadereditor.navigation.Tap;
 import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
+import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.NewSheet;
 import de.markusfisch.android.shadereditor.widget.RenameDialog;
 
@@ -288,7 +289,8 @@ final class FolderChooser {
 	}
 
 	void tell(int message) {
-		Snackbar.make(view, message, Snackbar.LENGTH_LONG).show();
+		Message.whole(Snackbar.make(view, message, Snackbar.LENGTH_LONG))
+				.show();
 	}
 
 	void dismiss() {
