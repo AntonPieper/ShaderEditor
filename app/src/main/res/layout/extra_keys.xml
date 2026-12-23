@@ -169,6 +169,7 @@
 		android:layout_height="match_parent"
 		android:layout_weight="0"
 		android:text="@string/add_library"
+		android:contentDescription="@string/add_library"
 		android:visibility="gone"
 		app:icon="@drawable/ic_add" />
 
