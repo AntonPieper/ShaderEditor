@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="font_licences">Лицензии</string>
+	<string name="git_clone_more">Клонировать репозиторий…</string>
+	<string name="git_clone_title">Клонировать репозиторий</string>
+	<string name="git_clone">Клонировать</string>
+	<string name="git_address">Адрес</string>
+	<string name="git_folder">Папка</string>
+	<string name="git_cloning">Клонирование %s</string>
+	<string name="git_connecting">Подключение к %s…</string>
+	<string name="git_receiving">Получение объектов: %1$d из %2$d</string>
+	<string name="git_resolving">Определение изменений: %1$d из %2$d</string>
+	<string name="git_checking_out">Извлечение файлов: %1$d из %2$d</string>
+	<string name="git_not_an_address">Это не адрес репозитория</string>
+	<string name="git_not_https">Введите адрес, начинающийся с https://</string>
+	<string name="git_no_repository">%s не показывает по этому адресу открытого репозитория</string>
+	<string name="git_no_connection">Нет соединения</string>
+	<string name="git_unreachable">%s недоступен</string>
+	<string name="git_broken">Соединение прервалось. Ничего не сохранено</string>
+	<string name="git_no_storage">Не хватает места. Ничего не сохранено</string>
+	<string name="git_not_cloned">Не клонировано: %s</string>
+	<string name="git_repository">Репозиторий Git</string>
+	<string name="git_repository_spoken">Репозиторий, %s</string>
+	<string name="git_pull">Pull</string>
+	<string name="git_pulling">Pull: %s…</string>
+	<string name="git_up_to_date">Изменений нет</string>
+	<string name="git_not_pulled_offline">Pull не выполнен: нет соединения</string>
+	<string name="git_not_pulled">Pull не выполнен: %s</string>
+	<string name="git_storage_full">не хватает места</string>
+	<string name="git_merge_open">слияние не завершено</string>
+	<string name="git_changed_here">Pull не выполнен: %s изменён и здесь</string>
+	<plurals name="git_pulled">
+		<item quantity="one">Получен %d изменённый файл</item>
+		<item quantity="few">Получено %d изменённых файла</item>
+		<item quantity="many">Получено %d изменённых файлов</item>
+		<item quantity="other">Получено изменённых файлов: %d</item>
+	</plurals>
+	<plurals name="git_changed_here_more">
+		<item quantity="one">Pull не выполнен: %1$s и ещё %2$d изменены и здесь</item>
+		<item quantity="few">Pull не выполнен: %1$s и ещё %2$d изменены и здесь</item>
+		<item quantity="many">Pull не выполнен: %1$s и ещё %2$d изменены и здесь</item>
+		<item quantity="other">Pull не выполнен: %1$s и ещё %2$d изменены и здесь</item>
+	</plurals>
+</resources>

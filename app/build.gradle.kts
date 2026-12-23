@@ -100,9 +100,12 @@ dependencies {
 	implementation(libs.androidx.camera.core)
 	implementation(libs.androidx.camera.camera2)
 	implementation(libs.androidx.camera.lifecycle)
+	implementation(libs.androidx.core)
 	compileOnly(libs.androidx.concurrent.futures)
 
 	debugImplementation(libs.leakcanary.android)
+	// Git, from Android 8 on, in debug builds only, as Community is.
+	debugImplementation(libs.jgit)
 
 	testImplementation(libs.junit)
 	testImplementation(libs.robolectric)
