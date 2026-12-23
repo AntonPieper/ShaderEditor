@@ -24,13 +24,16 @@ import de.markusfisch.android.shadereditor.project.HostDirective.Wrap;
  *               their history is initialized on reset
  * @param controls what the author lets others turn, in the order of the
  *               text (SPEC 3.3); they change nothing of the plan
+ * @param orientation how the running shader wants the screen held while its
+ *                 picture is alone on it (SPEC 5), null for any way
  */
 public record RenderPlan(
 		List<Program> programs,
 		List<Pass> passes,
 		int output,
 		List<Integer> reset,
-		List<Control> controls) {
+		List<Control> controls,
+		HostDirective.Orientation orientation) {
 	public RenderPlan {
 		programs = List.copyOf(programs);
 		passes = List.copyOf(passes);
@@ -40,7 +43,7 @@ public record RenderPlan(
 
 	public RenderPlan(List<Program> programs, List<Pass> passes, int output,
 			List<Integer> reset) {
-		this(programs, passes, output, reset, List.of());
+		this(programs, passes, output, reset, List.of(), null);
 	}
 
 	/**
@@ -267,9 +270,6 @@ public record RenderPlan(
 	 * @param fps     the most often the pass is drawn a second, and of the
 	 *                running shader the whole picture; 0 for every frame
 	 * @param steps   how many times it runs when it is drawn, from 1
-	 * @param orientation how the screen is held while the running shader's
-	 *                picture is alone on it, null for any way; no effect on
-	 *                other passes
 	 * @param file    the pass file when there is no target directive
 	 * @param line    of the directive, from 1, or 0
 	 */
@@ -281,21 +281,13 @@ public record RenderPlan(
 			Filter present,
 			int fps,
 			int steps,
-			HostDirective.Orientation orientation,
 			ProjectPath file,
 			int line) {
-		public Target(double scale, int width, int height, Format format,
-				Filter present, int fps, int steps, ProjectPath file,
-				int line) {
-			this(scale, width, height, format, present, fps, steps, null,
-					file, line);
-		}
-
 		// target may be null.
 		public static Target of(HostDirective.Target target, ProjectPath file) {
 			if (target == null) {
 				return new Target(1, 0, 0, Format.RGBA8, Filter.NEAREST,
-						0, 1, null, file, 0);
+						0, 1, file, 0);
 			}
 			boolean fixed = target.width() != null;
 			return new Target(
@@ -306,7 +298,6 @@ public record RenderPlan(
 					target.present() != null ? target.present() : Filter.NEAREST,
 					target.fps() != null ? target.fps() : 0,
 					target.steps() != null ? target.steps() : 1,
-					target.orientation(),
 					target.file(), target.line());
 		}
 

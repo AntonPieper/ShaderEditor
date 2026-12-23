@@ -209,7 +209,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 	/** How the running file wants the screen held, null for any way. */
 	@Nullable
 	HostDirective.Orientation orientation() {
-		return plan.passes().get(plan.output()).target().orientation();
+		return plan.orientation();
 	}
 
 	// Of a target as its filter= says.
