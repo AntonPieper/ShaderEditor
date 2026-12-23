@@ -27,8 +27,8 @@ public class KeptFocusLayout extends GridLayoutManager {
 	private final RecyclerView list;
 	// Where the row was that went with the focus, until the rows stand.
 	private int gone = RecyclerView.NO_POSITION;
-	// The row that had the focus in the place put back, until it can have
-	// it: not before the drawer is seen.
+	// The row that had the focus in the place put back, until the list has
+	// it: a place can come late, when the keys are elsewhere.
 	private long wanted = RecyclerView.NO_ID;
 	// Whether a place was put back that is not laid out yet.
 	private boolean restoring;
@@ -92,7 +92,8 @@ public class KeptFocusLayout extends GridLayoutManager {
 		super.onLayoutChildren(recycler, state);
 		// Not laid out again, or without what had the focus in it.
 		if (row != null && (row.getParent() == null || !row.hasFocus())) {
-			gone = at;
+			// A place put back knows where its row was.
+			gone = gone == RecyclerView.NO_POSITION ? at : gone;
 			hold();
 		}
 		int back = restoring
@@ -130,12 +131,21 @@ public class KeptFocusLayout extends GridLayoutManager {
 		return by;
 	}
 
+	// Who goes on from row to row is no longer on their way to that place.
+	@Override
+	public View onInterceptFocusSearch(@NonNull View focused,
+			int direction) {
+		wanted = RecyclerView.NO_ID;
+		gone = RecyclerView.NO_POSITION;
+		return super.onInterceptFocusSearch(focused, direction);
+	}
+
 	@Override
 	public void onLayoutCompleted(RecyclerView.State state) {
 		super.onLayoutCompleted(state);
 		View next = next();
 		restoring = false;
-		if (next != null) {
+		if (next != null && list.hasFocus()) {
 			next.requestFocus();
 		}
 		if (wanted == RecyclerView.NO_ID || list.hasFocus() ||
