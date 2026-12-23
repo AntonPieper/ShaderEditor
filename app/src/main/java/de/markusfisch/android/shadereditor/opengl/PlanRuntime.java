@@ -914,6 +914,11 @@ final class PlanRuntime implements ShaderSwap.Build {
 		return !drawn || reset;
 	}
 
+	// Whether the frame before of the running pass is read.
+	boolean readsItself() {
+		return schedule.keepsHistory(plan.output());
+	}
+
 	// GL thread. Clears the histories and draws the first frames again
 	// with the next frame.
 	void restart() {

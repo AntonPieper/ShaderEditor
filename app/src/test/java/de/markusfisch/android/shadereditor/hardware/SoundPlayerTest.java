@@ -39,6 +39,9 @@ public class SoundPlayerTest {
 		volatile boolean works = true;
 		volatile long played;
 		volatile Runnable lost;
+		// What happens while it opens.
+		volatile Runnable opening = () -> {
+		};
 
 		@Override
 		public int rate() {
@@ -50,6 +53,7 @@ public class SoundPlayerTest {
 		public SoundPlayer.Speaker open(@NonNull Runnable lost) {
 			opened.incrementAndGet();
 			this.lost = lost;
+			opening.run();
 			if (!free) {
 				refused.release();
 				return null;
@@ -255,12 +259,11 @@ public class SoundPlayerTest {
 		assertEquals(0, silenced.availablePermits());
 		long at = player.heard(0);
 		assertEquals(8 * BLOCK, at);
-		// A step is silent, and one frame later.
-		assertEquals(at + 800, player.heard(1 / 60.0));
+		assertEquals(at, player.heard(1 / 60.0));
 		player.setPlaying(true);
 		speaker.began.acquireUninterruptibly();
 		assertEquals(2, speaker.opened.get());
-		assertEquals((at + 800) / BLOCK * BLOCK, make());
+		assertEquals(at, make());
 	}
 
 	@Test
@@ -474,6 +477,52 @@ public class SoundPlayerTest {
 			made += BLOCK;
 		}
 		return made;
+	}
+
+	// A loudspeaker takes its time to open, and pictures are drawn then:
+	// the sound waits for it, and no block is left out.
+	@Test
+	public void nothingIsLeftOutWhenWhatWasReadIsHeard() {
+		player.setRead(true);
+		long made = feed(0, 2 * RATE / BLOCK);
+		player.heard(1 / 60.0);
+		made = feed(made, 2 * RATE / BLOCK);
+		speaker.opening = () -> player.heard(1);
+		player.setAudible(true);
+		speaker.began.acquireUninterruptibly();
+		// Those made and not written yet, until there is room.
+		for (int i = 0; i < 5; ++i) {
+			speaker.step();
+		}
+		assertEquals(made, make());
+		player.end();
+		speaker.take.release(100);
+	}
+
+	// What reads the block before is never made ahead. After gaps more of
+	// it is made before it is due; none of that is made again.
+	@Test
+	public void whatIsNotMadeAheadIsNeverMadeAgain() {
+		start();
+		for (int gap = 0; gap < 8; ++gap) {
+			make();
+			speaker.step();
+			speaker.step();
+		}
+		make(10);
+		player.setPlaying(false);
+		// It was silent after the last gap: nothing of the ten fades out.
+		speaker.take.release(3);
+		speaker.closed.acquireUninterruptibly();
+		speaker.began.drainPermits();
+		player.setPlaying(true);
+		speaker.began.acquireUninterruptibly();
+		player.setAhead(false);
+		// One of them is under way and one stays: there is room.
+		for (int i = 0; i < 8; ++i) {
+			speaker.step();
+		}
+		assertEquals(18 * BLOCK, make());
 	}
 
 	// Frames longer than the ring, as at fps=1: every block is made, the
