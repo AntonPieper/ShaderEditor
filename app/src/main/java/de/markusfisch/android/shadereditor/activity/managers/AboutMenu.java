@@ -4,10 +4,10 @@ import android.content.Context;
 import android.text.format.Formatter;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
-import android.text.method.ScrollingMovementMethod;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.TextAppearanceSpan;
 import android.util.TypedValue;
+import android.view.Window;
 import android.widget.BaseAdapter;
 import android.widget.ListView;
 import android.widget.TextView;
@@ -177,38 +177,45 @@ final class AboutMenu {
 		}
 		MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(
 				context).setItems(items, null);
+		TextView head = null;
 		if (title != null) {
 			// The title of a dialog is one line; this one has three.
-			TextView head = new TextView(builder.getContext());
+			head = new TextView(builder.getContext());
 			int pad = Math.round(TypedValue.applyDimension(
 					TypedValue.COMPLEX_UNIT_DIP, 24,
 					context.getResources().getDisplayMetrics()));
 			head.setPadding(pad, pad, pad, pad / 3);
 			head.setText(title);
-			// Large type on a phone held across leaves room for the
-			// entries: the header scrolls within a third of the screen.
-			head.setMaxHeight(context.getResources().getDisplayMetrics()
-					.heightPixels / 3);
-			head.setVerticalScrollBarEnabled(true);
-			head.setMovementMethod(new ScrollingMovementMethod());
-			builder.setCustomTitle(head);
 		}
 		AlertDialog dialog = builder.show();
 		ListView list = dialog.getListView();
+		BaseAdapter adapter = (BaseAdapter) list.getAdapter();
+		// The head is part of the list, not above it: at large type it
+		// takes the screen, and all of it and every entry scroll into
+		// reach together.
+		if (head != null) {
+			list.addHeaderView(head, null, false);
+			// Said as the title of a dialog is.
+			Window window = dialog.getWindow();
+			if (window != null) {
+				window.setTitle(name);
+			}
+		}
 		boolean[] waits = new boolean[1];
 		// The list is over items: an entry waiting says so in its place.
 		list.setOnItemClickListener((parent, view, which, id) -> {
-			if (waits[0]) {
+			int tappedAt = which - list.getHeaderViewsCount();
+			if (waits[0] || tappedAt < 0) {
 				return;
 			}
-			tapped.chosen(entries.get(which), new Answer() {
+			tapped.chosen(entries.get(tappedAt), new Answer() {
 				@Override
 				public void loading() {
 					waits[0] = true;
-					items[which] = context.getString(
+					items[tappedAt] = context.getString(
 							R.string.nav_other_loading, name);
-					((BaseAdapter) list.getAdapter()).notifyDataSetChanged();
-					list.announceForAccessibility(items[which]);
+					adapter.notifyDataSetChanged();
+					list.announceForAccessibility(items[tappedAt]);
 				}
 
 				@Override

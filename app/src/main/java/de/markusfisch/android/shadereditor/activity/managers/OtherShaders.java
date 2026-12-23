@@ -331,7 +331,7 @@ final class OtherShaders implements FolderSource.Decoration,
 		String heading = activity.getString(R.string.nav_new_since);
 		List<Row> news = news();
 		if (news.isEmpty()) {
-			heading = activity.getString(R.string.nav_new);
+			heading = activity.getString(R.string.nav_new_heading);
 			for (Listing.Section section : listing.sections()) {
 				if (heading.equals(section.heading())) {
 					news = section.rows();
@@ -993,7 +993,7 @@ final class OtherShaders implements FolderSource.Decoration,
 						: allCount(news.size())));
 			} else if (all.size() > Explore.PICTURES) {
 				sections.add(new Listing.Section(activity.getString(
-						R.string.nav_new), community(Catalog.Order.NEWEST, null)
+						R.string.nav_new_heading), community(Catalog.Order.NEWEST, null)
 						.subList(0, Explore.PICTURES)));
 			}
 			if (seen) {
@@ -1036,11 +1036,18 @@ final class OtherShaders implements FolderSource.Decoration,
 				: onPhone ? activity.getString(R.string.nav_kept) : below,
 				line != null
 						? line
-						: activity.getString(catalog.isOffline()
-						? R.string.nav_community_line_offline
-						: R.string.nav_community_line),
+						: activity.getString(communityLine(onPhone,
+						catalog.isOffline())),
 				listing.readOnly(), true, listing.bar(), null, sections,
 				notice);
+	}
+
+	// What stands under the path: what is true of the level shown. What
+	// is on the phone is there, whatever the connection.
+	static int communityLine(boolean onPhone, boolean offline) {
+		return onPhone ? R.string.nav_community_line_kept
+				: offline ? R.string.nav_community_line_offline
+				: R.string.nav_community_line;
 	}
 
 	// A level with nothing to list says so: without a notice the drawer

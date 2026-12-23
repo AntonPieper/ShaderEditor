@@ -4,6 +4,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
+import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.net.URL;
 import java.net.URLConnection;
@@ -15,6 +16,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executor;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import javax.net.ssl.HttpsURLConnection;
 import javax.net.ssl.SSLException;
@@ -59,6 +64,11 @@ public final class Site {
 	/** How a connection is opened; a test hands in its own. */
 	public interface Opener {
 		HttpURLConnection open(URL url) throws IOException;
+	}
+
+	/** Runs run once, after ms, unless what it returns is run before. */
+	interface Alarm {
+		Runnable set(long ms, Runnable run);
 	}
 
 	/**
@@ -221,6 +231,7 @@ public final class Site {
 
 	// Each connection has the system's own timeouts for nothing; ours.
 	static final int TIMEOUT_MS = 10_000;
+	private static final ScheduledThreadPoolExecutor ALARMS = alarms();
 	// A redirect inside the site, such as a folder gaining its slash.
 	private static final int REDIRECTS = 5;
 	// What the app's import takes for one shader.
@@ -232,6 +243,7 @@ public final class Site {
 	private final Shelf shelf;
 	private final Executor executor;
 	private final Opener opener;
+	private final Alarm alarm;
 	// Whether no stored file answers for the site, see asking().
 	boolean asking;
 	private final Object lock = new Object();
@@ -249,6 +261,12 @@ public final class Site {
 	}
 
 	Site(URI root, Shelf shelf, Executor executor, Opener opener) {
+		this(root, shelf, executor, opener, Site::later);
+	}
+
+	Site(URI root, Shelf shelf, Executor executor, Opener opener,
+			Alarm alarm) {
+		this.alarm = alarm;
 		this.root = root;
 		this.shelf = shelf;
 		this.executor = executor;
@@ -261,12 +279,12 @@ public final class Site {
 
 	/** The same site, asked on other threads. */
 	public Site on(Executor threads) {
-		return new Site(root, shelf, threads, opener);
+		return new Site(root, shelf, threads, opener, alarm);
 	}
 
 	/** The site at root, loaded as this one is. */
 	Site at(URI root) {
-		Site at = new Site(root, shelf, executor, opener);
+		Site at = new Site(root, shelf, executor, opener, alarm);
 		at.asking = asking;
 		return at;
 	}
@@ -286,7 +304,7 @@ public final class Site {
 	public Site stored() {
 		return new Site(root, shelf, executor, url -> {
 			throw new IOException("only what is stored");
-		});
+		}, alarm);
 	}
 
 	/** The address of a file of the site by its relative name, or null. */
@@ -602,6 +620,7 @@ public final class Site {
 				if (etag != null && !etag.isEmpty()) {
 					c.setRequestProperty("If-None-Match", etag);
 				}
+				connect(c);
 				int status = c.getResponseCode();
 				answered = true;
 				if (status >= 300 && status < 400 && status != 304) {
@@ -637,6 +656,53 @@ public final class Site {
 			}
 		}
 		throw new Failure(Failure.Why.REFUSED, "too many redirects", null);
+	}
+
+	// The connect timeout is for each address of a host in turn, and the
+	// site has eight: from Android 8 on, this is one limit for all of them
+	// together. Before, disconnect() does not end a connect(), so each
+	// address still gets its own (for 7 as far as the source tells).
+	// Whichever comes first, the limit or the connection, decides; a
+	// connection the limit beat is none, whatever connect() made of being
+	// cut off.
+	private void connect(HttpURLConnection c) throws IOException {
+		AtomicBoolean decided = new AtomicBoolean();
+		Runnable cancel = alarm.set(TIMEOUT_MS, () -> {
+			if (decided.compareAndSet(false, true)) {
+				c.disconnect();
+			}
+		});
+		try {
+			c.connect();
+		} catch (IOException | RuntimeException e) {
+			if (decided.compareAndSet(false, true)) {
+				throw e;
+			}
+		} finally {
+			cancel.run();
+		}
+		// Also where connect() failed because the limit had cut it off.
+		if (!decided.compareAndSet(false, true)) {
+			throw new SocketTimeoutException("no connection in time");
+		}
+	}
+
+	private static Runnable later(long ms, Runnable run) {
+		ScheduledFuture<?> set = ALARMS.schedule(run, ms,
+				TimeUnit.MILLISECONDS);
+		return () -> set.cancel(false);
+	}
+
+	private static ScheduledThreadPoolExecutor alarms() {
+		ScheduledThreadPoolExecutor alarms = new ScheduledThreadPoolExecutor(
+				1, run -> {
+			Thread thread = new Thread(run, "community-limit");
+			thread.setDaemon(true);
+			return thread;
+		});
+		// Nearly every one is cancelled long before its time.
+		alarms.setRemoveOnCancelPolicy(true);
+		return alarms;
 	}
 
 	private static byte[] body(HttpURLConnection c, int limit, Flight abort)

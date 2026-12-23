@@ -19,6 +19,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URI;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Arrays;
@@ -27,6 +28,7 @@ import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
@@ -234,6 +236,116 @@ public class SiteTest {
 		stored.await();
 		assertArrayEquals(new byte[]{7}, stored.got.bytes());
 		assertEquals(Site.Failure.Why.OFFLINE, stored.got.offline().why());
+	}
+
+	/** An alarm that goes off when the test says so. */
+	private static final class Alarm implements Site.Alarm {
+		final LinkedBlockingQueue<Runnable> set = new LinkedBlockingQueue<>();
+		final AtomicInteger cancelled = new AtomicInteger();
+		volatile long ms;
+
+		@Override
+		public Runnable set(long ms, Runnable run) {
+			this.ms = ms;
+			set.add(run);
+			return cancelled::incrementAndGet;
+		}
+	}
+
+	/** A network that drops everything: connect() ends only when cut off. */
+	private static class Hanging extends HttpURLConnection {
+		final CountDownLatch cut = new CountDownLatch(1);
+
+		Hanging(URL url) {
+			super(url);
+		}
+
+		@Override
+		public void connect() throws IOException {
+			try {
+				if (!cut.await(30, TimeUnit.SECONDS)) {
+					throw new AssertionError("never cut off");
+				}
+			} catch (InterruptedException e) {
+				throw new AssertionError(e);
+			}
+			throw new IOException("Socket closed");
+		}
+
+		@Override
+		public int getResponseCode() {
+			throw new AssertionError("asked for an answer");
+		}
+
+		@Override
+		public void disconnect() {
+			cut.countDown();
+		}
+
+		@Override
+		public boolean usingProxy() {
+			return false;
+		}
+	}
+
+	@Test
+	public void aConnectionThatHangsIsGivenUpAtTheLimit() throws Exception {
+		Alarm alarm = new Alarm();
+		Site hanging = new Site(ROOT, shelf, pool, Hanging::new, alarm);
+		Result r = new Result();
+		hanging.get(ROOT.resolve("x.json"), Site.Kind.DATA, r);
+		Runnable limit = alarm.set.poll(30, TimeUnit.SECONDS);
+		assertEquals(Site.TIMEOUT_MS, alarm.ms);
+
+		limit.run();
+		r.await();
+		assertEquals(Site.Failure.Why.OFFLINE, r.failure.why());
+		assertEquals(1, alarm.cancelled.get());
+	}
+
+	// The limit and a connection that just succeeded: the limit was first.
+	@Test
+	public void aConnectionMadeAsTheLimitComesIsNone() throws Exception {
+		Alarm alarm = new Alarm();
+		Site late = new Site(ROOT, shelf, pool, url -> new Hanging(url) {
+			@Override
+			public void connect() {
+				alarm.set.remove().run();
+			}
+		}, alarm);
+		Result r = new Result();
+		late.get(ROOT.resolve("x.json"), Site.Kind.DATA, r);
+		r.await();
+		assertEquals(Site.Failure.Why.OFFLINE, r.failure.why());
+	}
+
+	@Test
+	public void aConnectionInTimeIsNotCutLater() throws Exception {
+		AtomicInteger cuts = new AtomicInteger();
+		Alarm alarm = new Alarm();
+		Site quick = new Site(ROOT, shelf, pool, url -> new Hanging(url) {
+			@Override
+			public void connect() {
+			}
+
+			@Override
+			public int getResponseCode() {
+				return 404;
+			}
+
+			@Override
+			public void disconnect() {
+				cuts.incrementAndGet();
+			}
+		}, alarm);
+		Result r = new Result();
+		quick.get(ROOT.resolve("x.json"), Site.Kind.DATA, r);
+		r.await();
+		assertEquals(404, r.failure.status());
+		assertEquals(1, alarm.cancelled.get());
+		// The one close after the answer; the alarm, late, adds none.
+		alarm.set.remove().run();
+		assertEquals(1, cuts.get());
 	}
 
 	@Test

@@ -321,6 +321,8 @@
 
 	<!-- Navigation drawer -->
 	<string name="nav_new">New</string>
+	<!-- The heading over the newest shaders, not the button -->
+	<string name="nav_new_heading">New</string>
 	<string name="nav_running">Running</string>
 	<string name="nav_all_files">All files</string>
 	<string name="nav_other_files">Other files</string>
@@ -341,6 +343,7 @@
 	<string name="nav_examples_line">Official · on this phone</string>
 	<string name="nav_community_line">Shared by people · online</string>
 	<string name="nav_community_line_offline">Shared by people</string>
+	<string name="nav_community_line_kept">Shared by people · on this phone</string>
 	<string name="nav_kept">On this phone</string>
 	<string name="nav_no_connection">No connection.</string>
 	<plurals name="nav_need_one">

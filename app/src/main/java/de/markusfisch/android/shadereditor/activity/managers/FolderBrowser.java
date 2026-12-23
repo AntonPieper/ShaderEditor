@@ -49,6 +49,7 @@ import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 import de.markusfisch.android.shadereditor.service.ShaderWallpaperService;
 import de.markusfisch.android.shadereditor.widget.Breadcrumbs;
+import de.markusfisch.android.shadereditor.widget.KeptFocusLayout;
 
 /**
  * One column of levels, the path to the level shown on top: folders go
@@ -464,9 +465,13 @@ final class FolderBrowser {
 		Level from = outer(level);
 		to = shown(to);
 		restored = false;
-		if (search != null && search.close()) {
+		if (search != null && search.close() || !to.equals(from)) {
+			// The place is of the level left.
 			pendingScroll = null;
 		}
+		// The focus belongs to the level shown. Read after the search,
+		// which gives its own to the list.
+		boolean focused = list.hasFocus() || path.hasFocus();
 		finding = false;
 		tapped = null;
 		int direction = to.isBelow(from) ? 1 : from.isBelow(to) ? -1 : 0;
@@ -502,22 +507,26 @@ final class FolderBrowser {
 		list.setTranslationX(0);
 		nextList.setTranslationX(0);
 		nextList.setVisibility(View.GONE);
-		if (direction == 0 || !lists.isShown()) {
-			show();
-			list.scrollToPosition(0);
-			return;
-		}
+		boolean slides = direction != 0 && lists.isShown();
 		RecyclerView out = list;
-		list = nextList;
-		nextList = out;
-		if (header != null) {
-			grow(stood);
+		if (slides) {
+			list = nextList;
+			nextList = out;
+			list.setVisibility(View.VISIBLE);
+			if (header != null) {
+				grow(stood);
+			}
+		}
+		if (focused) {
+			((KeptFocusLayout) list.getLayoutManager()).hold();
 		}
 		show();
 		list.scrollToPosition(0);
+		if (!slides) {
+			return;
+		}
 		int width = lists.getWidth();
 		list.setTranslationX(direction * width);
-		list.setVisibility(View.VISIBLE);
 		list.animate().translationX(0).setDuration(SLIDE_MILLIS);
 		out.animate().translationX(-direction * width)
 				.setDuration(SLIDE_MILLIS)
@@ -743,8 +752,9 @@ final class FolderBrowser {
 		subtitle.setText(listing.subtitle());
 		boolean hasLine = others != null && others.areIn(level);
 		showSign(hasLine ? Explore.place(level.path()) : null);
-		// Where a line can come, its room is kept, so that the list does
-		// not move when it does.
+		// Where a line can come, the room of one is kept, so that the list
+		// does not move when it does. At font 1.8 and larger the words can
+		// need a second one, and the list moves by it: better than cut.
 		((View) subtitle.getParent()).setVisibility(
 				listing.subtitle() != null
 						? View.VISIBLE
@@ -767,7 +777,12 @@ final class FolderBrowser {
 				? Tiles.perLine(context.getResources().getConfiguration()
 						.fontScale)
 				: 1);
+		View row = list.getFocusedChild();
 		host.onListed(adapter(list), level, listing);
+		// A place put back, as after a turn, goes before it.
+		if (row != null && pendingScroll == null) {
+			((KeptFocusLayout) list.getLayoutManager()).follow(row);
+		}
 		tapWhenOpen();
 		// Back where it was before a rotation, once there is something
 		// to scroll: not on the empty list of a folder still read.
@@ -798,6 +813,9 @@ final class FolderBrowser {
 	@NonNull
 	private RecyclerView initList(int id) {
 		RecyclerView recyclerView = lists.findViewById(id);
+		// The place is saved here (save). A list would put back what the
+		// one with its id had, which may have been the one out of view.
+		recyclerView.setSaveEnabled(false);
 		NavigationAdapter adapter = new NavigationAdapter(bitmaps,
 				new NavigationAdapter.Listener() {
 					@Override
@@ -880,8 +898,11 @@ final class FolderBrowser {
 					}
 				});
 		adapter.setImages(images());
+		// A row still there is the same one, and nothing moves.
+		adapter.setHasStableIds(true);
+		recyclerView.setItemAnimator(null);
 		// A grid of one is the list.
-		GridLayoutManager layout = new GridLayoutManager(context, 1);
+		GridLayoutManager layout = new KeptFocusLayout(recyclerView);
 		GridLayoutManager.SpanSizeLookup spans =
 				new GridLayoutManager.SpanSizeLookup() {
 					@Override

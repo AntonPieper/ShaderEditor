@@ -567,6 +567,10 @@ public class NavigationDrawer implements ShaderList {
 				others.seen();
 				browser.refresh();
 			}
+			// Keys go on in it; the screen made again starts at its bar.
+			if (open && !drawer.isInTouchMode() && !drawer.hasFocus()) {
+				browser.list().requestFocus();
+			}
 		});
 
 		Bundle state = activity.getSavedStateRegistry()

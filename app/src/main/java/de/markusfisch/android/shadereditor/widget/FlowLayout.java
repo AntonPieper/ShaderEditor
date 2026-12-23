@@ -25,6 +25,7 @@ public class FlowLayout extends ViewGroup {
 	}
 
 	private int edge;
+	private boolean fromEnd;
 	private int[] lines = new int[0];
 	private int[] heights = new int[0];
 
@@ -40,6 +41,20 @@ public class FlowLayout extends ViewGroup {
 	public void setEdge(int edge) {
 		this.edge = edge;
 		requestLayout();
+	}
+
+	/**
+	 * Fills the lines from the last child back. The last line is shown by
+	 * itself then, with the edges above and below.
+	 */
+	public void setFromEnd(boolean fromEnd) {
+		this.fromEnd = fromEnd;
+		requestLayout();
+	}
+
+	/** How tall the last line was measured. */
+	int lastLine() {
+		return heights.length == 0 ? 0 : heights[heights.length - 1];
 	}
 
 	@Override
@@ -70,14 +85,18 @@ public class FlowLayout extends ViewGroup {
 							MeasureSpec.UNSPECIFIED), 0, lp.height));
 			widths[i] = child.getMeasuredWidth() + margins;
 		}
-		lines = PathLayout.lines(widths, room);
+		lines = fromEnd
+				? PathLayout.linesFromEnd(widths, room)
+				: PathLayout.lines(widths, room);
 		int last = count == 0 ? 0 : lines[count - 1];
 		heights = new int[count == 0 ? 0 : last + 1];
 		for (int i = 0; i < count && edge > 0; ++i) {
 			View child = getChildAt(i);
 			if (child instanceof Edged edged && child.getVisibility() != GONE &&
 					(lines[i] == 0 || lines[i] == last)) {
-				int[] extra = PathLayout.edges(lines[i], last, edge);
+				int[] extra = fromEnd && lines[i] == last
+						? PathLayout.edges(0, 0, edge)
+						: PathLayout.edges(lines[i], last, edge);
 				int above = extra[0];
 				int below = extra[1];
 				edged.setEdges(above, below);

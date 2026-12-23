@@ -511,11 +511,16 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 			return;
 		}
 		placed = true;
-		DrawerLayout drawer = requireActivity().findViewById(R.id.drawer_layout);
-		if (!view.isInTouchMode() &&
-				!(drawer != null && drawer.isDrawerVisible(GravityCompat.START))) {
+		if (!view.isInTouchMode() && !isUnderDrawer()) {
 			focusCode();
 		}
+	}
+
+	// The focus is the drawer's then, which gives it to the code when it
+	// closes.
+	private boolean isUnderDrawer() {
+		DrawerLayout drawer = requireActivity().findViewById(R.id.drawer_layout);
+		return drawer != null && drawer.isDrawerVisible(GravityCompat.START);
 	}
 
 	@Override
@@ -1007,7 +1012,9 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		}
 		if (!covered && refocusCode && !codeShown.hidden()) {
 			refocusCode = false;
-			focusCode();
+			if (!isUnderDrawer()) {
+				focusCode();
+			}
 		}
 	}
 

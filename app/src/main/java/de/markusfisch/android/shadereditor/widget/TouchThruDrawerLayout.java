@@ -2,10 +2,12 @@ package de.markusfisch.android.shadereditor.widget;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.graphics.Rect;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.core.util.Supplier;
 import androidx.core.view.GravityCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
@@ -48,6 +50,19 @@ public class TouchThruDrawerLayout extends DrawerLayout {
 	@Override
 	public boolean onTouchEvent(MotionEvent event) {
 		return !passesTouches() && super.onTouchEvent(event);
+	}
+
+	// Where a finger comes down while a button has the focus of the keys,
+	// Android gives it to this layout, and that to its first child: the
+	// content, which an open drawer hides.
+	@Override
+	protected boolean onRequestFocusInDescendants(int direction,
+			@Nullable Rect previouslyFocusedRect) {
+		return isInTouchMode() && isDrawerVisible(GravityCompat.START) &&
+				getChildAt(getChildCount() - 1).requestFocus(direction,
+						previouslyFocusedRect) ||
+				super.onRequestFocusInDescendants(direction,
+						previouslyFocusedRect);
 	}
 
 	private boolean passesTouches() {

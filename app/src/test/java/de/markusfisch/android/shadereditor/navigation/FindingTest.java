@@ -309,8 +309,50 @@ public class FindingTest {
 		assertFalse(found.get(0).key(), Explore.isLine(found.get(0)));
 	}
 
+	// After a turn the drawer's folder, the examples', is searched before it
+	// is known to be theirs, and then as theirs: the same files twice.
+	@Test
+	public void theExamplesSearchedAsThePlaceShownTooAreFoundOnce() {
+		Finding finding = new Finding(words());
+		finding.add(new Finding.Root("examples", "\u0000examples/", Set.of(),
+				Set.of(), Set.of(), null, item -> null, false, true),
+				items("Touch & tilt/Back camera/main.frag"));
+		finding.add(root(true, true),
+				items("Touch & tilt/Back camera/main.frag"));
+
+		Finding.Result result = finding.find("Back camera", 10);
+		assertEquals(1, result.count());
+		assertEquals("Examples", result.sections().get(0).heading());
+		assertEquals(1, result.sections().size());
+	}
+
+	// As in its folder: an example found is a tile among tiles.
+	@Test
+	public void anExampleFoundIsATile() {
+		Row example = rows(explore("Wallpapers/Night city/main.frag"),
+				"night").get(0);
+
+		assertTrue(Tiles.is(example));
+		assertTrue(Tiles.is(rows(mine("Ink/", "Ink/main.frag"), "ink")
+				.get(0)));
+	}
+
+	// A main.frag larger than the editor opens is not offered to run.
+	@Test
+	public void aMainTooLargeToOpenKeepsItsRowAndItsWords() {
+		Finding finding = new Finding(words());
+		finding.add(root(false, false), List.of(new OpenProject.Item(
+				ProjectPath.parse("Ink/main.frag").value(), false,
+				Face.LARGEST + 1, 0)));
+
+		Row found = rows(finding, "ink").get(0);
+		assertEquals(Row.Kind.OTHER, found.kind());
+		assertEquals(Tap.SAY_WHY, Tap.of(found.kind(), false));
+	}
+
 	private static Finding.Root root(boolean explore, boolean near) {
-		return new Finding.Root("abcd1234", explore ? "\u0000explore/" : KEY,
+		return new Finding.Root(explore ? "examples" : "abcd1234",
+				explore ? "\u0000explore/" : KEY,
 				Set.of(), Set.of(), Set.of(), null, item -> null, explore,
 				near);
 	}

@@ -38,9 +38,12 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.material.color.MaterialColors;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
@@ -139,6 +142,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	@Nullable
 	private String order;
 	private List<Item> items = List.of();
+	private long[] ids = {};
 	private boolean empty;
 	private Notice notice;
 	private int noticeAt;
@@ -246,12 +250,41 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		this.notice = notice;
 		noticeAt = noticeAt(items);
 		this.empty = empty && items.isEmpty() && notice == null;
+		ids = ids();
 		if (stays) {
 			// A payload keeps the view.
 			notifyItemChanged(noticeAt, ended);
 		} else {
 			notifyDataSetChanged();
 		}
+	}
+
+	// What each line is, whatever stands around it. A file listed twice is
+	// one of Recent first: from the end, its own row is not told by that.
+	// Show more is another line once more are shown: the focus stays there.
+	@NonNull
+	private long[] ids() {
+		long[] ids = new long[getItemCount()];
+		Set<Long> taken = new HashSet<>();
+		for (int i = ids.length - 1; i >= 0; --i) {
+			int type = getItemViewType(i);
+			Item item = type == EMPTY || type == NOTICE ? null : item(i);
+			long id = (long) (item == null ? 0 : Objects.hashCode(
+					item.row() == null ? item.heading()
+							: item.row().kind() == Row.Kind.MORE
+							? item.row().detail() : item.row().key()))
+					<< 32 | (long) type << 24;
+			while (!taken.add(id)) {
+				++id;
+			}
+			ids[i] = id;
+		}
+		return ids;
+	}
+
+	@Override
+	public long getItemId(int position) {
+		return ids[position];
 	}
 
 	// Under the rows, over Show more: seen where the rows shown end.
@@ -522,6 +555,27 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		}
 	}
 
+	// How a heading's line takes over more height than it is given, for
+	// the tap target of its order: its margins, how far its words are
+	// shifted, and the order's paddings.
+	record HeadingPlace(int top, int bottom, int shift, int orderTop,
+			int orderBottom) {
+	}
+
+	// All of over more on each side would be taken, but nothing may reach
+	// up: Tab and TalkBack take lines that overlap for one and go through
+	// it from the left, so a heading came before the end of the line above
+	// it. So both reach down, the words are drawn over higher than the line
+	// has them, and the order's are too by its paddings, which leave it no
+	// taller than before. Where nothing is taken, all is as laid out.
+	static HeadingPlace headingPlace(int over, int orderTop,
+			int orderBottom) {
+		return over == 0
+				? new HeadingPlace(0, 0, 0, orderTop, orderBottom)
+				: new HeadingPlace(0, -2 * over, -over, 0,
+						orderBottom + 2 * over - orderTop);
+	}
+
 	private final class HeadingHolder extends RecyclerView.ViewHolder {
 		private final TextView heading;
 		private final TextView order;
@@ -530,6 +584,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		// The arrow of a menu, which only the order has.
 		private final Drawable arrow;
 		private final int endPadding;
+		private final int topPadding;
+		private final int bottomPadding;
 
 		private final ViewGroup list;
 
@@ -541,6 +597,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			order = view.findViewById(R.id.navigation_order);
 			arrow = TextViewCompat.getCompoundDrawablesRelative(order)[2];
 			endPadding = order.getPaddingEnd();
+			topPadding = order.getPaddingTop();
+			bottomPadding = order.getPaddingBottom();
 			order.setOnClickListener(tapped -> {
 				if (link) {
 					listener.onLink();
@@ -569,7 +627,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 							}
 						}
 					});
-			// Over the lines beside it, where its order reaches into them.
+			// Over the line below, where its order reaches into it.
 			view.setTranslationZ(1);
 		}
 
@@ -621,7 +679,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					: endPadding, order.getPaddingBottom());
 			order.setVisibility(chooses ? View.VISIBLE : View.GONE);
 			// The line is no higher for what is tapped in it: what that
-			// takes more lies over the free space above and below.
+			// takes more lies over the free space below.
 			boolean stacked = chooses && !fitsBeside(text(item));
 			((LinearLayout) itemView).setOrientation(stacked
 					? LinearLayout.VERTICAL
@@ -633,10 +691,15 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					? itemView.getResources().getDimensionPixelSize(
 							R.dimen.navigation_order_over)
 					: 0;
+			HeadingPlace place = headingPlace(over, topPadding,
+					bottomPadding);
 			ViewGroup.MarginLayoutParams line =
 					(ViewGroup.MarginLayoutParams) itemView.getLayoutParams();
-			line.topMargin = -over;
-			line.bottomMargin = -over;
+			line.topMargin = place.top();
+			line.bottomMargin = place.bottom();
+			heading.setTranslationY(place.shift());
+			order.setPaddingRelative(order.getPaddingStart(), place.orderTop(),
+					order.getPaddingEnd(), place.orderBottom());
 		}
 	}
 
@@ -709,14 +772,18 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			reason.setText(notice.reason());
 			// Choosing again is the one main way out; the other is beside.
 			List<Notice.Action> actions = notice.actions();
-			main.setVisibility(View.GONE);
-			action.setVisibility(View.GONE);
+			// Set once: hidden in between, one would lose the focus.
+			boolean hasMain = actions.contains(Notice.Action.CHOOSE_AGAIN) ||
+					actions.contains(Notice.Action.NEW_SHADER);
+			main.setVisibility(hasMain ? View.VISIBLE : View.GONE);
+			action.setVisibility(actions.size() > (hasMain ? 1 : 0)
+					? View.VISIBLE
+					: View.GONE);
 			for (Notice.Action way : actions) {
 				TextView button = way == Notice.Action.CHOOSE_AGAIN ||
 						way == Notice.Action.NEW_SHADER
 						? main
 						: action;
-				button.setVisibility(View.VISIBLE);
 				button.setText(itemView.getContext().getString(switch (way) {
 					case STOP -> R.string.nav_stop;
 					case TRY_AGAIN -> R.string.nav_try_again;

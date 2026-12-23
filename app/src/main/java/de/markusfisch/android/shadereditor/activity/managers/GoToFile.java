@@ -388,7 +388,10 @@ final class GoToFile {
 				ask();
 				return;
 			}
-			walk.projects.put(id, project);
+			OpenProject before = walk.projects.put(id, project);
+			if (before != null) {
+				holds.release(before);
+			}
 			FolderSource.Looks looks = browser.looks(id);
 			Set<String> unsaved = FolderSource.paths(project.unsaved());
 			Set<String> outside = FolderSource.paths(
