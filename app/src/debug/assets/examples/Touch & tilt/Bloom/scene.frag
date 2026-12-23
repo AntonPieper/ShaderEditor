@@ -6,7 +6,7 @@ precision mediump float;
 
 // The scene without any glow: two strings of paper lanterns over a lake
 // at dusk, some lit and some not. Change first: LIT and SPACING.
-#include "../../lib/noise.glsl"
+#include <noise/noise.glsl>
 
 const vec3 LIT = vec3(1.0, 0.6, 0.24); // the paper of a lit lantern
 const float SPACING = 0.21; // from lantern to lantern; 1 = the short side

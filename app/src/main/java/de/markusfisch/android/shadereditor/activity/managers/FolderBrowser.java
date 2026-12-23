@@ -28,6 +28,7 @@ import de.markusfisch.android.shadereditor.adapter.NavigationAdapter;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.graphics.OldPlaceholder;
 import de.markusfisch.android.shadereditor.navigation.Crumb;
+import de.markusfisch.android.shadereditor.navigation.Explore;
 import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
@@ -191,6 +192,8 @@ final class FolderBrowser {
 	void setExamples(@Nullable String key) {
 		if (others != null && !others.isIn(key)) {
 			others.setExamples(key);
+			// A level kept from before the places were known.
+			level = shown(level);
 			if (folder != null && folder.key().equals(key)) {
 				folder.setDecoration(others);
 			}
@@ -325,7 +328,8 @@ final class FolderBrowser {
 	@NonNull
 	List<Row> places() {
 		List<Row> places = new ArrayList<>();
-		List<Row> explore = storageRoot.mounts();
+		// One of the places of Explore leads into the folder of both.
+		List<Row> explore = storageRoot.mounts().subList(0, 1);
 		String library = projects.libraryKey();
 		String shown = level.key();
 		if (shown != null && !shown.equals(library) &&
@@ -367,7 +371,10 @@ final class FolderBrowser {
 		foundIn = finding ? OpenedFrom.of(OpenedFrom.Kind.SEARCH,
 				search.query(), rows(), level, mounts(), at) : null;
 		if (Others.id(row.key()) != null) {
-			go(storageRoot.mounts().get(0).enters());
+			Level root = storageRoot.mounts().get(0).enters().up();
+			go(others != null
+					? others.levelOf(root, Others.id(row.key()))
+					: root);
 			host.onTap(new Item(null, row, false, row.marks(),
 					Tap.of(row.kind(), false)));
 			return;
@@ -419,7 +426,9 @@ final class FolderBrowser {
 	/** Goes to a level somebody tapped: what it lists may be asked for. */
 	void visit(@NonNull Level to) {
 		if (others != null && others.isIn(to.key())) {
-			others.look(true);
+			// The examples are on the phone: going there asks nothing.
+			others.look(!Explore.EXAMPLES.equals(Explore.place(
+					shown(to).path())));
 		}
 		go(to);
 	}
@@ -433,7 +442,7 @@ final class FolderBrowser {
 			others.cancel();
 		}
 		Level from = outer(level);
-		to = outer(to);
+		to = shown(to);
 		restored = false;
 		if (search != null && search.close()) {
 			pendingScroll = null;
@@ -492,11 +501,29 @@ final class FolderBrowser {
 	@NonNull
 	List<Crumb> path(@NonNull Level level) {
 		String key = level.key();
-		return Crumb.path(level, UserFilesProvider.TITLE,
+		List<Crumb> crumbs = Crumb.path(level, UserFilesProvider.TITLE,
 				key == null || projects.isLibrary(key)
 						? null
 						: name(key),
 				context.getString(R.string.nav_all_shaders));
+		if (others != null && others.isIn(key)) {
+			for (int i = 0; i < crumbs.size(); ++i) {
+				Crumb crumb = crumbs.get(i);
+				String path = crumb.level().path();
+				int name = Explore.EXAMPLES.equals(path)
+						? R.string.nav_examples
+						: Explore.COMMUNITY.equals(path)
+						? R.string.nav_community
+						: (Explore.COMMUNITY + "/" + Explore.KEPT).equals(path)
+						? R.string.nav_kept
+						: 0;
+				if (name != 0) {
+					crumbs.set(i, new Crumb(context.getString(name),
+							crumb.level()));
+				}
+			}
+		}
+		return crumbs;
 	}
 
 	@NonNull
@@ -524,6 +551,12 @@ final class FolderBrowser {
 			}
 			kept = make(key, Level.root(key));
 			kept.warm();
+		}
+		// A level restored before the examples were known has a source
+		// that took them for a folder.
+		if (folder != null && folder.key().equals(key) &&
+				!folder.isExamples()) {
+			closeFolder();
 		}
 	}
 
@@ -620,6 +653,14 @@ final class FolderBrowser {
 		return (NavigationAdapter) list.getAdapter();
 	}
 
+	/** Where level is shown: the examples' files in their place. */
+	@NonNull
+	Level shown(@NonNull Level level) {
+		return outer(others != null
+				? Explore.shown(level, others.examples())
+				: level);
+	}
+
 	// The root of the library is the top.
 	@NonNull
 	private Level outer(@NonNull Level level) {
@@ -648,6 +689,7 @@ final class FolderBrowser {
 				: View.GONE);
 		subtitle.setText(listing.subtitle());
 		boolean hasLine = others != null && others.areIn(level);
+		showSign(hasLine ? Explore.place(level.path()) : null);
 		// Where a line can come, its room is kept, so that the list does
 		// not move when it does.
 		((View) subtitle.getParent()).setVisibility(
@@ -662,7 +704,7 @@ final class FolderBrowser {
 		adapter(list).setOrder(chosen && listing.sortable()
 				? hasLine
 						? context.getString(OtherShaders.title(
-								others.order()))
+								others.order(level)))
 						: context.getString(ShaderEditorApp.preferences
 								.sortByLastModification()
 								? R.string.nav_order_changed
@@ -688,6 +730,16 @@ final class FolderBrowser {
 			}
 			pendingScroll = null;
 		}
+	}
+
+	// The sign of the place the line under the path is of.
+	private void showSign(@Nullable String place) {
+		subtitle.setCompoundDrawablesRelativeWithIntrinsicBounds(
+				place == null
+						? 0
+						: Explore.EXAMPLES.equals(place)
+						? R.drawable.ic_place_examples
+						: R.drawable.ic_place_community, 0, 0, 0);
 	}
 
 	@NonNull
@@ -759,6 +811,10 @@ final class FolderBrowser {
 							search.stop();
 						} else if (finding) {
 							search.again();
+						} else if (action == Notice.Action.TRY_AGAIN &&
+								others != null && others.areIn(level)) {
+							others.look(true);
+							refresh();
 						} else if (folder != null &&
 								action == Notice.Action.STOP) {
 							folder.stop(level);
@@ -854,7 +910,8 @@ final class FolderBrowser {
 			@Override
 			public void want(@NonNull Row row, @NonNull Runnable ready) {
 				if (isOther(row)) {
-					others.want(row, ready);
+					// The first level asks the network for nothing.
+					others.want(row, ready, level.equals(Level.TOP));
 					return;
 				}
 				String id = imageId(row);

@@ -442,6 +442,29 @@ public class ControlValuesTest {
 				.contains("const float BOTH = 0.25;"));
 	}
 
+	// The sound is part of what the build makes: its controls are uniforms
+	// too, but one it needs as a constant.
+	@Test
+	public void theControlsOfASound() {
+		texts.put("main.frag", lines("#pragma se sound \"song.frag\"",
+				"void main() { gl_FragColor = vec4(1.0); }"));
+		texts.put("song.frag", lines(
+				"#pragma se control min=1 max=8",
+				"const int N = 4;",
+				"#pragma se control min=0 max=1",
+				"const float LOUD = 0.5;",
+				"float a[N];",
+				"void main() { gl_FragColor = vec4(LOUD * a[0]); }"));
+		var made = adjusted(Map.of(new Control.Key(path("song.frag"), "N"),
+				new double[]{6}));
+		assertEquals(List.of(new Control.Key(path("song.frag"), "LOUD")),
+				List.copyOf(made.build().uniforms().keySet()));
+		var song = made.preparation().plan().sound().plan().programs().get(0);
+		assertTrue(song.lines().contains("const int N = 6;"));
+		assertTrue(source(song, made.build())
+				.contains("uniform highp float se_control0;"));
+	}
+
 	private ControlValues.Made adjusted(Map<Control.Key, double[]> values) {
 		return ControlValues.prepare(prepare(null), path("main.frag"), values,
 				true, BuiltinNames.ALL);

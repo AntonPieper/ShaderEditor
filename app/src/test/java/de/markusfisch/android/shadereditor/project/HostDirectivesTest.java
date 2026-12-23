@@ -123,6 +123,32 @@ public class HostDirectivesTest {
 	}
 
 	@Test
+	public void theMicrophoneIsReadAsAnyNamedSampler2d() {
+		HostDirectives result = parse(
+				"#pragma se input microphone wrap=repeat",
+				"uniform highp sampler2D whatIHear;");
+		assertTrue(result.diagnostics().isEmpty());
+		Input input = single(result.inputs());
+		assertEquals("whatIHear", input.uniform());
+		assertEquals("microphone", input.word());
+		assertEquals(TextureKind.FLAT, input.texture());
+		assertNull(input.source());
+	}
+
+	@Test
+	public void theMicrophoneIsNoCubeNoCameraAndNoBuiltinsName() {
+		assertError("read as sampler2D, not samplerCube",
+				"#pragma se input microphone",
+				"uniform samplerCube heard;");
+		assertError("read as sampler2D, not samplerExternalOES",
+				"#pragma se input microphone",
+				"uniform samplerExternalOES heard;");
+		assertError("reserved for a builtin uniform",
+				"#pragma se input microphone",
+				"uniform sampler2D time;");
+	}
+
+	@Test
 	public void acceptsCubemapImage() {
 		HostDirectives result = parse(
 				"#pragma se input \"sky.png\" mipmap=linear",
@@ -382,6 +408,31 @@ public class HostDirectivesTest {
 				"#pragma se target format=rgba8"));
 		assertEquals(2, error.line());
 		assertTrue(error.message().contains("line 1"));
+	}
+
+	@Test
+	public void namesTheShaderOfItsSound() {
+		HostDirectives result = parse("#pragma se sound \"a/Song.frag\" // x",
+				"void main() {}");
+		assertEquals(List.of(), result.diagnostics());
+		assertEquals(new HostDirectives.Reference(path("shaders/a/Song.frag"),
+				path("shaders/main.frag"), 1), result.sound());
+		assertEquals("", result.lines().get(0).trim());
+		assertNull(parse("void main() {}").sound());
+	}
+
+	@Test
+	public void rejectsASoundItCannotRead() {
+		assertError("needs the shader that makes the sound",
+				"#pragma se sound");
+		assertError("takes only a path, remove fps=30",
+				"#pragma se sound \"Song.frag\" fps=30");
+		assertError("#pragma se sound", "#pragma se.sound \"Song.frag\"");
+		ProjectDiagnostic second = singleError(parse(
+				"#pragma se sound \"Song.frag\"",
+				"#pragma se sound \"Other.frag\""));
+		assertEquals(2, second.line());
+		assertTrue(second.message(), second.message().contains("line 1"));
 	}
 
 	@Test

@@ -1,5 +1,5 @@
 // Rows of houses with windows that know what time it is. `hour` is 0..24
-// everywhere. Needs ../../lib/noise.glsl.
+// everywhere. Needs <noise/noise.glsl>.
 
 const vec3 LIT = vec3(1.0, 0.72, 0.38); // a lamp behind a window
 const float OWLS = 0.06; // share of the windows that stay lit all night

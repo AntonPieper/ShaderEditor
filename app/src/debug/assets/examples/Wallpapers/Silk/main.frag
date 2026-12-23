@@ -11,7 +11,7 @@ precision mediump float;
 #pragma se input "folds.frag" filter=linear
 uniform sampler2D folds;
 
-#include "../../lib/noise.glsl"
+#include <noise/noise.glsl>
 
 #define PALETTE 1
 

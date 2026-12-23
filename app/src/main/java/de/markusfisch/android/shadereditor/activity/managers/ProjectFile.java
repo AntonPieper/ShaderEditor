@@ -191,6 +191,9 @@ public final class ProjectFile implements OpenItem {
 		}
 		String made = project.madeAs();
 		return FileLine.inExplore(context.getString(R.string.nav_explore),
+				context.getString(made != null
+						? R.string.nav_community
+						: R.string.nav_examples),
 				path.toString(), made != null ? folder : null, made != null
 						? context.getString(R.string.nav_by,
 								made.split("/")[0])

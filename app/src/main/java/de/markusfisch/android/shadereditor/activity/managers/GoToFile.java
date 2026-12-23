@@ -180,7 +180,7 @@ final class GoToFile {
 		boolean answered = result != null && walk != null;
 		return new Listing(listing.title(), listing.subtitle(),
 				listing.readOnly(), false, listing.bar(),
-				answered ? result.sections() : List.of(),
+				answered ? placed(result.sections()) : List.of(),
 				answered ? notice(walk, result) : query.isEmpty()
 						? new Notice(Notice.Kind.SEARCH_WHAT,
 						context.getString(R.string.nav_search_what))
@@ -316,10 +316,33 @@ final class GoToFile {
 		ask();
 	}
 
+	// The results of a place stand under its sign and line.
+	@NonNull
+	private List<Listing.Section> placed(
+			@NonNull List<Listing.Section> sections) {
+		List<Listing.Section> placed = new ArrayList<>();
+		for (Listing.Section section : sections) {
+			boolean examples = context.getString(R.string.nav_examples)
+					.equals(section.heading());
+			if (examples || context.getString(R.string.nav_community)
+					.equals(section.heading())) {
+				placed.add(Listing.Section.listed(null, List.of(Explore.heading(
+						examples ? Explore.EXAMPLES : Explore.COMMUNITY,
+						section.heading(), context.getString(examples
+								? R.string.nav_examples_line
+								: R.string.nav_community_line)))));
+				section = new Listing.Section(null, section.rows());
+			}
+			placed.add(section);
+		}
+		return placed;
+	}
+
 	private void begin() {
 		walk = new Walk(new Finding(new Finding.Words(
 				context.getString(R.string.nav_my_shaders),
-				context.getString(R.string.nav_explore),
+				context.getString(R.string.nav_examples),
+				context.getString(R.string.nav_community),
 				context.getString(R.string.nav_show_more),
 				context.getString(R.string.nav_shown_of),
 				context.getString(R.string.nav_in_folder))));

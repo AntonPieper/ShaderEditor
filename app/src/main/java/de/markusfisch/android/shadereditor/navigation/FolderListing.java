@@ -79,6 +79,9 @@ public final class FolderListing {
 		/** The line of a folder: "14 shaders", those below it too. */
 		String holdsShaders(int count);
 
+		/** The heading over the places of Explore. */
+		String explore();
+
 		/** "7 files", of one shader, or where there is no shader. */
 		String holdsFiles(int count);
 
@@ -235,8 +238,9 @@ public final class FolderListing {
 			sections.add(0, recent);
 		}
 		if (!facts.mounts().isEmpty()) {
-			// Above everything, as it has no heading.
-			sections.add(0, Listing.Section.listed(null, facts.mounts()));
+			// Above everything: the places of Explore.
+			sections.add(0, Listing.Section.listed(words.explore(),
+					facts.mounts()));
 		}
 		return sections;
 	}

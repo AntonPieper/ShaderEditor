@@ -39,14 +39,12 @@ public final class Shelf {
 	/** How many opened shaders are kept. */
 	public static final int SHADERS = 30;
 
-	/** A note: when the site was asked for its list last. */
-	static final String ASKED = "asked";
 	/** A note: the ids of the shaders somebody was shown, one to a line. */
 	static final String SEEN = "seen";
 
 	// The last part of the addresses of what never goes: few, and small.
 	private static final Set<String> STAYS = Set.of("index.json",
-			"all.json", ASKED, SEEN);
+			"all.json", SEEN);
 	private static final Pattern SUM = Pattern.compile("[0-9a-f]{64}");
 	private static final String TEMP = ".tmp";
 

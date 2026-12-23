@@ -126,14 +126,17 @@ public class SharingTest {
 	public void theArchiveComesInWithItsBytesAndQuality() throws Exception {
 		Sharing sharing = share("main.frag", "main.frag");
 		File shared = temp.newFolder("share");
-		LibraryImport.Archive other = read(sharing.write(shared, "Ink", null,
+		LibraryImport.Archive other = read(sharing.write(shared, "Ink", null, null,
 				.5f, "1", TIME));
-		assertEquals(Map.of("main.frag", .5f), other.facts().qualities());
+		// A project at the top lies in a folder of the archive's name.
+		assertEquals(Map.of("Ink/main.frag", .5f),
+				other.facts().qualities());
 		assertNull(other.facts().template());
 		List<String> names = new ArrayList<>();
 		for (LibraryImport.Staged file : other.files()) {
-			names.add(file.path().toString());
-			assertArrayEquals(files.read(file.path()).bytes(),
+			names.add(file.path().toString().substring("Ink/".length()));
+			assertArrayEquals(files.read(path(names.get(names.size() - 1)))
+							.bytes(),
 					java.nio.file.Files.readAllBytes(file.file().toPath()));
 		}
 		assertEquals(names(sharing), names);
@@ -145,7 +148,7 @@ public class SharingTest {
 		assertTrue(settings.setTemplate(path("main.frag")));
 		assertTrue(settings.setQuality(path("passes/blur.frag"), .25f));
 		assertTrue(settings.setQuality(path("other.frag"), .25f));
-		LibraryImport.Archive library = read(sharing.write(shared, "Ink",
+		LibraryImport.Archive library = read(sharing.write(shared, "Ink", null,
 				settings, .5f, "1", TIME + 1));
 		assertEquals(Map.of("passes/blur.frag", .25f),
 				library.facts().qualities());
@@ -160,7 +163,7 @@ public class SharingTest {
 				.put("lib/Common.glsl", "");
 		File shared = temp.newFolder("share");
 		String told = assertThrows(IOException.class, () -> share(null,
-				"a.frag").write(shared, "a", null, 1f, "1", TIME))
+				"a.frag").write(shared, "a", null, null, 1f, "1", TIME))
 				.getMessage();
 		assertTrue(told, told.contains("differ only by case"));
 		assertEquals(0, shared.list().length);
@@ -170,12 +173,12 @@ public class SharingTest {
 	public void archivesOlderThanADayGoWithTheNext() throws Exception {
 		Sharing sharing = share("main.frag", "main.frag");
 		File shared = new File(temp.getRoot(), "share");
-		File old = sharing.write(shared, "a", null, 1f, "1", TIME);
-		File recent = sharing.write(shared, "b", null, 1f, "1", TIME + 1);
+		File old = sharing.write(shared, "a", null, null, 1f, "1", TIME);
+		File recent = sharing.write(shared, "b", null, null, 1f, "1", TIME + 1);
 		assertTrue(old.getParentFile().setLastModified(TIME - DAY));
 		assertTrue(recent.getParentFile().setLastModified(TIME));
 
-		File made = sharing.write(shared, "c", null, 1f, "1", TIME + 1000);
+		File made = sharing.write(shared, "c", null, null, 1f, "1", TIME + 1000);
 		assertFalse(old.getParentFile().exists());
 		assertTrue(recent.exists());
 		assertEquals("c.zip", made.getName());
