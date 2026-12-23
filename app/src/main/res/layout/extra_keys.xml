@@ -59,11 +59,15 @@
 		android:paddingEnd="2dp"
 		android:visibility="gone" />
 
+	<!-- Not baseline aligned: the actions may fill the row to the last
+		pixel, and Android 6 then left the names the width of all their
+		text, which pushed the actions out. -->
 	<LinearLayout
 		android:id="@+id/reference"
 		android:layout_width="0dp"
 		android:layout_height="match_parent"
 		android:layout_weight="1"
+		android:baselineAligned="false"
 		android:gravity="center_vertical"
 		android:orientation="horizontal"
 		android:visibility="gone">

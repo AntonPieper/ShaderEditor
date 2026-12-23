@@ -11,9 +11,9 @@ import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
@@ -22,6 +22,7 @@ import org.robolectric.shadows.ShadowDialog;
 import java.lang.reflect.Proxy;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.project.Projects;
@@ -29,6 +30,9 @@ import de.markusfisch.android.shadereditor.project.Projects;
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class)
 public class FolderChooserTest {
+	@Rule
+	public final Screens screens = new Screens();
+
 	static FolderChooser open(AppCompatActivity activity) {
 		ShaderEditorApp.preferences.init(activity);
 		Handler handler = new Handler(Looper.getMainLooper());
@@ -45,7 +49,7 @@ public class FolderChooserTest {
 
 	@Test
 	public void theTitleSaysThatALibraryIsAdded() {
-		var controller = Robolectric.buildActivity(AppCompatActivity.class);
+		var controller = screens.build(AppCompatActivity.class);
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
 		FolderChooser chooser = open(controller.setup().get());
 		TextView title = ShadowDialog.getLatestDialog().findViewById(
