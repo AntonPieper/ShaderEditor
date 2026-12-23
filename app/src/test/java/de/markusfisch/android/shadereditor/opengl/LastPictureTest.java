@@ -165,6 +165,42 @@ public class LastPictureTest {
 		assertShows("a", "a.frag");
 	}
 
+	// Back to a, whether it is left first, as when another file is shown, or
+	// not, as by Run this file.
+	@Test
+	public void theBoundNeverTakesThePictureThatRunsNext()
+			throws IOException {
+		shared = new ProjectHolds.Shared(null, 1);
+		start("a.frag", good("a"), "b.frag", good("b"));
+		open("a.frag");
+		open("b.frag");
+		write("a.frag", BROKEN);
+		open("a.frag");
+		assertShows("a", "a.frag");
+		write("b.frag", BROKEN);
+		leave();
+		open("b.frag");
+		assertShows("b", "b.frag");
+		leave();
+		open("a.frag");
+		assertShows("a", "a.frag");
+	}
+
+	// b alone is above the bound, a far below.
+	@Test
+	public void aSmallPictureOutlivesOneAboveTheBound() throws IOException {
+		String large = "// " + "b".repeat(5000) + "\n" + good("b");
+		shared = new ProjectHolds.Shared(null, 2000);
+		start("a.frag", good("a"), "b.frag", large);
+		open("a.frag");
+		leave();
+		open("b.frag");
+		write("a.frag", BROKEN);
+		leave();
+		open("a.frag");
+		assertShows("a", "a.frag");
+	}
+
 	// Each drew more than all may take together.
 	@Test
 	public void thePicturesAreBoundedByTheirBytesButForTheLast()
@@ -217,6 +253,7 @@ public class LastPictureTest {
 	private Preparation run(String name) {
 		project.runThisFile(path(name));
 		setPicture(of(name));
+		holds.trim(picture);
 		Preparation[] prepared = {null};
 		project.prepare(BuiltinNames.ALL,
 				build -> prepared[0] = build.preparation());

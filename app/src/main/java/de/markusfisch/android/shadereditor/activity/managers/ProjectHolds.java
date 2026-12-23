@@ -42,7 +42,7 @@ public final class ProjectHolds {
 		}
 
 		// What was drawn holds its files, images too: together at most
-		// mostBytes, but always the last.
+		// mostBytes, see trim().
 		public Shared(@NonNull Projects projects, long mostBytes) {
 			this.projects = projects;
 			this.mostBytes = mostBytes;
@@ -191,13 +191,24 @@ public final class ProjectHolds {
 		}
 		shared.pictures.add(picture);
 		picture.drawn = drawn;
-		long bytes = drawn.bytes();
-		for (int i = shared.pictures.size() - 2; i >= 0; --i) {
-			Picture older = shared.pictures.get(i);
-			if (older.drawn != null &&
-					(bytes += older.drawn.bytes()) > shared.mostBytes) {
-				older.drawn = null;
+	}
+
+	// Lets go what was drawn longest ago beyond the bound, but never the
+	// last, nor of running, which does not count: the engine has its files.
+	// Not before it is known what runs, else that is what may go.
+	public void trim(@Nullable Picture running) {
+		long bytes = 0;
+		boolean last = true;
+		for (int i = shared.pictures.size() - 1; i >= 0; --i) {
+			Picture picture = shared.pictures.get(i);
+			if (picture == running || picture.drawn == null) {
+				continue;
 			}
+			bytes += picture.drawn.bytes();
+			if (!last && bytes > shared.mostBytes) {
+				picture.drawn = null;
+			}
+			last = false;
 		}
 	}
 

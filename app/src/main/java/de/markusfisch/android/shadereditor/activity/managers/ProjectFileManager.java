@@ -400,6 +400,10 @@ public final class ProjectFileManager {
 		builtEntry = project.running();
 		setPicture(builtEntry != null
 				? holds.picture(project, builtEntry) : null);
+		// The file tapped may be what runs next.
+		if (deciding == null) {
+			holds.trim(picture);
+		}
 		project.prepare(UniformTable.builtins(), prepared -> {
 			ProjectFile now = file;
 			if (now == null || now.getProject() != project) {
