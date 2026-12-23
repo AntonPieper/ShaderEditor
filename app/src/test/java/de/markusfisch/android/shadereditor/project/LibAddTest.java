@@ -290,9 +290,9 @@ public class LibAddTest {
 		File raw = new File("src/main/res/raw");
 		LibraryAdding.create(files(), ProjectPath.of("glow"),
 				new String(Files.readAllBytes(new File(raw,
-						"new_library.glsl").toPath()), StandardCharsets.UTF_8),
+						"new_library.txt").toPath()), StandardCharsets.UTF_8),
 				new String(Files.readAllBytes(new File(raw,
-						"new_library_main.glsl").toPath()),
+						"new_library_main.txt").toPath()),
 						StandardCharsets.UTF_8));
 		assertTrue(read("glow/main.frag")
 				.contains("#include \"glow.glsl\""));
