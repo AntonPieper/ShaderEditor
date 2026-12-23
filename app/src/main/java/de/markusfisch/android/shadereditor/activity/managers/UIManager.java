@@ -896,17 +896,13 @@ public class UIManager implements PassesSheet.Line,
 	// The frame rate stands in the quality chip only while the title
 	// keeps its room; otherwise it is not shown until there is room.
 	private void showFrameRate() {
-		secondLine.setPassesNamed(passesNamed > 0, frameRateFits);
+		secondLine.setPassesNamed(passesNamed > 0);
 		shaderViewManager.setPasses(passesNamed, frameRateFits);
 		// A chip that names the passes only speaks the rate.
 		shaderViewManager.setFrameRate(passesNamed > 0
 				? secondLine.rate()
 				: frameRateFits ? secondLine.besideQuality() : null);
 		fullScreen.setRate(secondLine.rate());
-		// The rate leads the line, and must not be what is cut.
-		subtitleView.setEllipsize(secondLine.rateLeads()
-				? TextUtils.TruncateAt.END
-				: TextUtils.TruncateAt.MIDDLE);
 	}
 
 	// One flag decides the chip's form: the rate in the chip, or
@@ -941,6 +937,12 @@ public class UIManager implements PassesSheet.Line,
 	private void showSubtitle() {
 		CharSequence line = secondLine.shown(SystemClock.uptimeMillis(),
 				shown -> fitsSecondLine(shown, false));
+		// The rate leads the line, and must not be what is cut.
+		CharSequence rate = secondLine.rate();
+		subtitleView.setEllipsize(rate != null && line != null &&
+				TextUtils.indexOf(line, rate) == 0
+				? TextUtils.TruncateAt.END
+				: TextUtils.TruncateAt.MIDDLE);
 		if (!TextUtils.equals(line, subtitleView.getText())) {
 			subtitleView.setText(line);
 		}
@@ -951,7 +953,8 @@ public class UIManager implements PassesSheet.Line,
 	}
 
 	// Whether the controls leave the room for line, and for the arrow
-	// where withArrow, with every digit as a wide one. The line is chosen
+	// where withArrow, with every digit as a wide one and a rate as three,
+	// so that it keeps its form while the rate changes. The line is chosen
 	// without it: the arrow gives way, never a part of the line.
 	private boolean fitsSecondLine(@NonNull CharSequence line,
 			boolean withArrow) {
@@ -974,7 +977,9 @@ public class UIManager implements PassesSheet.Line,
 						activity.getResources().getDisplayMetrics().density
 				: 0;
 		return subtitleView.getPaint().measureText(
-				line.toString().replaceAll("\\d", "8")) + arrow <=
+				line.toString()
+				.replaceFirst("^\\d{1,2}(?= fps)", "888")
+				.replaceAll("\\d", "8")) + arrow <=
 				end - titleColumn.getLeft();
 	}
 

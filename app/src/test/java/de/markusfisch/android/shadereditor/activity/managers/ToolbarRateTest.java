@@ -1,7 +1,9 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
+import android.text.TextUtils;
 import android.view.View;
 import android.widget.TextView;
 
@@ -57,7 +59,11 @@ public class ToolbarRateTest {
 		activity.findViewById(R.id.show_errors).setVisibility(View.VISIBLE);
 		ui.setPicture(passShown, passes, false);
 		ui.setFrameRate("60 fps");
-		// Laid out, then the line chosen from what was laid out.
+		idle();
+	}
+
+	// Laid out, then the line chosen from what was laid out.
+	private static void idle() {
 		for (int i = 0; i < 4; ++i) {
 			ShadowLooper.idleMainLooper();
 		}
@@ -82,22 +88,42 @@ public class ToolbarRateTest {
 	}
 
 	@Test
-	public void besideAShortChipTheRateLeadsWhereItFits() {
+	public void besideAShortChipTheRateLeads() {
 		open(1, "Tinderbox", List.of(), false, 10);
 		assertLines("60 fps \u00b7 Tinderbox");
 	}
 
+	// The same form at every rate, cut at its end where it is too long.
+	@Test
+	@Config(qualifiers = "w384dp-h760dp-450dpi")
+	public void theNameIsCutBehindTheRateWhateverTheRate() {
+		open(1, "Tinderbox", List.of(), false, 10);
+		TextView line = activity.findViewById(R.id.toolbar_subtitle);
+		for (String rate : new String[]{"9 fps", "60 fps", "120 fps"}) {
+			ui.setFrameRate(rate);
+			idle();
+			assertEquals(rate + " \u00b7 Tinderbox", line.getText().toString());
+			assertEquals(TextUtils.TruncateAt.END, line.getEllipsize());
+		}
+		// The longest rate leaves the start of the name.
+		int cut = line.getLayout().getEllipsisStart(0);
+		assertTrue("cut at " + cut, line.getLayout().getEllipsisCount(0) > 0 &&
+				cut >= "120 fps \u00b7 Tinde".length());
+		assertEquals("main.frag", whole(R.id.toolbar_title));
+	}
+
 	@Test
 	@Config(qualifiers = "w355dp-h760dp-420dpi")
-	public void withoutRoomTheFolderStandsAlone() {
+	public void withoutRoomForHalfTheNameItStandsAlone() {
 		open(1, "Tinderbox", List.of(), false, 10);
 		assertLines("Tinderbox");
 	}
 
 	@Test
-	public void atALargeFontTheFolderStandsAlone() {
+	public void atALargeFontTheNameIsCutBehindTheRate() {
 		open(1.3f, "Tinderbox", List.of(), false, 10);
-		assertLines("Tinderbox");
+		TextView line = activity.findViewById(R.id.toolbar_subtitle);
+		assertEquals("60 fps \u00b7 Tinderbox", line.getText().toString());
 	}
 
 	@Test
@@ -116,9 +142,10 @@ public class ToolbarRateTest {
 
 	@Test
 	public void aLongFolderKeepsTheRateOut() {
-		open(1, "Tinderbox of many things", List.of(), false, 10);
+		open(1, "Tinderbox of very many different things", List.of(), false, 10);
 		TextView line = activity.findViewById(R.id.toolbar_subtitle);
-		assertEquals("Tinderbox of many things", line.getText().toString());
+		assertEquals("Tinderbox of very many different things",
+				line.getText().toString());
 	}
 
 	@Test

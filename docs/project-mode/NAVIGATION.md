@@ -621,7 +621,7 @@ Each with my recommendation first.
 - **a (recommended).** Into the quality control ("58 fps · 1/2"), which opens the passes sheet with one tap; its row of quality chips sets the quality with the second (it opened the quality list before the sheet was built). Frees the second line for what runs and the folder.
 - b. It stays in the second line, after the running file. Nothing moves; the folder has no place, and with the error button or longer names the line is cut off as in the first attempt.
 
-*Changed 2026-12:* with more than one row in the passes sheet the control names what it opens, "[layers] 4 passes", and the frame rate leads the second line ("58 fps · Bloom"), as it does while a pass is shown. Without room it is the icon and the number; the frame rate still leads the second line where "rate · line" fits there whole, and otherwise the line is the folder alone. One pass, a shader of the database or nothing running: as above.
+*Changed 2026-12:* with more than one row in the passes sheet the control names what it opens, "[layers] 4 passes", and the frame rate leads the second line ("58 fps · Bloom"), as it does while a pass is shown. Without room it is the icon and the number; the frame rate still leads the second line as long as at least half of the name stands behind it, cut at its end ("120 fps · Tinder…"), and otherwise the line is the folder alone. Room is judged with three digits, so the form does not change with the rate. One pass, a shader of the database or nothing running: as above.
 
 **D4. A faster way back to the file before.** Picture: second row.
 - **a (recommended for the first version).** None: two taps through Running. Nothing is added to the screen; decide again after using it.

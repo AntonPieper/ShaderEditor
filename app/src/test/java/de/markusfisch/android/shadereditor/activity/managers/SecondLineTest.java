@@ -57,7 +57,7 @@ public class SecondLineTest {
 		SecondLine line = new SecondLine();
 		line.setFrameRate("58 fps");
 		line.setOwn("Shaders / Bloom");
-		line.setPassesNamed(true, true);
+		line.setPassesNamed(true);
 		assertEquals("58 fps \u00b7 Bloom", line.shown(0, ANY));
 		assertNull(line.besideQuality());
 		// What runs elsewhere stays whole.
@@ -66,22 +66,23 @@ public class SecondLineTest {
 	}
 
 	@Test
-	public void aShortChipLeadsWithTheRateWhereBothFitWhole() {
+	public void theRateLeadsWhileHalfOfTheNameFitsBehindIt() {
 		SecondLine line = new SecondLine();
 		line.setFrameRate("58 fps");
 		line.setOwn("Shaders / Bloom");
-		line.setPassesNamed(true, false);
+		line.setPassesNamed(true);
+		// "58 fps \u00b7 Blo\u2026" is 13 long; the view cuts the rest.
 		assertEquals("58 fps \u00b7 Bloom",
-				line.shown(0, text -> text.length() <= 14));
-		assertEquals("Bloom", line.shown(0, text -> text.length() <= 13));
+				line.shown(0, text -> text.length() <= 13));
+		assertEquals("Bloom", line.shown(0, text -> text.length() <= 12));
 		assertNull(line.besideQuality());
 		// Before the first rate comes, the folder alone.
 		line.setFrameRate(null);
-		line.setPassesNamed(true, true);
+		line.setPassesNamed(true);
 		assertEquals("Bloom", line.shown(0, ANY));
 		// The passes named no more: the rate stands beside the quality.
 		line.setFrameRate("58 fps");
-		line.setPassesNamed(false, false);
+		line.setPassesNamed(false);
 		assertEquals("Shaders / Bloom", line.shown(0, ANY));
 		assertEquals("58 fps", line.besideQuality());
 	}
@@ -97,7 +98,7 @@ public class SecondLineTest {
 	public void aUsualPhoneWithPassesKeepsTheFrameRate() {
 		SecondLine line = new SecondLine();
 		line.setFrameRate("13 fps");
-		line.setPassesNamed(true, true);
+		line.setPassesNamed(true);
 		line.setOwn("Explore / Aurora \u00b7 by anna",
 				List.of("Explore / Aurora", "Aurora"));
 		assertEquals("13 fps \u00b7 Aurora", inExplore(line, 22));
@@ -137,18 +138,13 @@ public class SecondLineTest {
 		assertEquals("Explore / Aurora", inExplore(line, 25));
 		assertEquals("Aurora", inExplore(line, 15));
 
-		line.setPassesNamed(true, true);
+		line.setPassesNamed(true);
 		assertEquals("13 fps \u00b7 Explore / Aurora \u00b7 by anna",
 				inExplore(line, 35));
 		assertEquals("13 fps \u00b7 Explore / Aurora", inExplore(line, 25));
 		assertEquals("13 fps \u00b7 Aurora", inExplore(line, 24));
-		assertEquals("13 fps \u00b7 Aurora", inExplore(line, 1));
-		// Beside a short chip the rate leads only where the name fits
-		// behind it.
-		line.setPassesNamed(true, false);
-		assertEquals("13 fps \u00b7 Aurora", inExplore(line, 24));
-		assertEquals("Aurora", inExplore(line, 14));
-
+		assertEquals("13 fps \u00b7 Aurora", inExplore(line, 13));
+		assertEquals("Aurora", inExplore(line, 12));
 		// What is open next has none of it.
 		line.setOwn("Water");
 		assertEquals("Water", inExplore(line, 1));
