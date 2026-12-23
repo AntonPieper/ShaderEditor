@@ -363,17 +363,22 @@ public final class Projects {
 				? null : name != null ? name : entry.getFileName();
 		QUEUE.execute(() -> {
 			Library library = library();
+			// A copy without what is chosen is none that was asked for.
+			String[] why = {"the library cannot be listed"};
+			OwnNumbers numbers = guarded(() -> moment.numbers(source, entry),
+					problem -> {
+						why[0] = problem;
+						return null;
+					});
 			Map<ProjectPath, ProjectPath> places = guarded(() ->
-					library.enter() == null
-							? library.places(entry, paths, root)
+					numbers != null && library.enter() == null
+							? library.places(entry, paths, root, numbers)
 							: null, problem -> null);
 			Library.Copy copy = places != null ? library.copy(places) : null;
-			OwnNumbers numbers = guarded(() -> moment.numbers(source, entry),
-					problem -> OwnNumbers.NONE);
 			main.post(() -> {
 				if (copy == null) {
 					done.done(new Library.Copied(null, null, List.of(),
-							List.of(), "the library cannot be listed"));
+							List.of(), why[0]));
 					return;
 				}
 				// Every path: those the library has are compared, not written.
@@ -419,15 +424,11 @@ public final class Projects {
 	 * A shader somebody else made, or an example, as one answer: entry
 	 * runs in zip, a ZIP fetched, or else in the folder opened before with
 	 * key; name names its copy, and about says who made it, for the copy;
-	 * null for an example. community finds the session a shader of zip
-	 * was opened in before, if it was; null for any other.
+	 * null for an example. With a zip, key finds the session it was opened
+	 * in before, if it was.
 	 */
 	public record Whole(String key, ZipProjectFiles zip, ProjectPath entry,
-			String name, String about, String community) {
-		public Whole(String key, ZipProjectFiles zip, ProjectPath entry,
-				String name, String about) {
-			this(key, zip, entry, name, about, null);
-		}
+			String name, String about) {
 	}
 
 	/**
@@ -475,14 +476,18 @@ public final class Projects {
 					: files(moment.project().id()) instanceof ZipProjectFiles zip
 					? new ArrayList<>(zip.paths())
 					: null;
+			String[] why = {out == null
+					? "the library cannot be listed"
+					: "this shader is no longer on the phone"};
 			OwnNumbers numbers = guarded(() -> moment.numbers(source, entry),
-					problem -> OwnNumbers.NONE);
+					problem -> {
+						why[0] = problem;
+						return null;
+					});
 			main.post(() -> {
-				if (out == null || copied == null) {
+				if (out == null || copied == null || numbers == null) {
 					done.done(new Library.Copied(null, null, List.of(),
-							List.of(), out == null
-									? "the library cannot be listed"
-									: "this shader is no longer on the phone"));
+							List.of(), why[0]));
 					return;
 				}
 				moment.copyTo(out, copied, numbers, problems -> QUEUE.execute(() -> {
@@ -581,9 +586,8 @@ public final class Projects {
 	}
 
 	private OwnNumbers.Source numbers(Whole whole, Builtins builtins) {
-		String id = whole.community() == null ? whole.key()
-				: sessions.find(new Locator(Kind.COMMUNITY,
-						whole.community()));
+		String id = whole.zip() == null ? whole.key()
+				: sessions.find(new Locator(Kind.COMMUNITY, whole.key()));
 		return numbers(id, false, Set.of(), builtins);
 	}
 

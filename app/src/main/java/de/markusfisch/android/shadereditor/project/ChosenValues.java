@@ -10,6 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 
 /**
  * What somebody chose for the controls of the shaders of one folder
@@ -50,13 +51,14 @@ public final class ChosenValues implements PictureStore.Follower {
 	static Map<Control.Key, double[]> take(PictureStore store,
 			ProjectPath shader, List<Control> controls, boolean writable,
 			Set<ProjectPath> unsaved) {
-		return take(store, shader, controls, writable, unsaved, true);
+		return take(store, shader, () -> controls, writable, unsaved, true);
 	}
 
+	// The controls are asked for only where something is kept for shader.
 	// Unless keep, what is kept stays as it is.
 	static Map<Control.Key, double[]> take(PictureStore store,
-			ProjectPath shader, List<Control> controls, boolean writable,
-			Set<ProjectPath> unsaved, boolean keep) {
+			ProjectPath shader, Supplier<List<Control>> controls,
+			boolean writable, Set<ProjectPath> unsaved, boolean keep) {
 		Map<Control.Key, double[]> values = new HashMap<>();
 		boolean followed = store.enter() == null;
 		ChosenValues kept = new ChosenValues(store.folder());
@@ -66,14 +68,15 @@ public final class ChosenValues implements PictureStore.Follower {
 		} catch (IOException e) {
 			return values;
 		}
-		if (state.isEmpty()) {
-			return values;
-		}
 		// Where it is kept while a rename has not been followed.
 		Following following = store.following();
 		ProjectPath stored = following.stored(shader);
+		if (state.keySet().stream().noneMatch(
+				place -> place.shader().equals(stored))) {
+			return values;
+		}
 		boolean changed = false;
-		for (Control control : controls) {
+		for (Control control : controls.get()) {
 			Place place = new Place(stored, following.stored(control.file()),
 					control.constant());
 			Value value = state.get(place);
@@ -106,21 +109,14 @@ public final class ChosenValues implements PictureStore.Follower {
 		return values;
 	}
 
-	/** Whether anything is kept for a control of shader. */
-	static boolean any(PictureStore store, ProjectPath shader) {
-		store.enter();
-		ProjectPath stored = store.following().stored(shader);
-		try {
-			for (Place place : new ChosenValues(store.folder()).read()
-					.keySet()) {
-				if (place.shader().equals(stored)) {
-					return true;
-				}
+	/** As fast as the clock goes with values: 1 where none says. */
+	public static float speed(Map<Control.Key, double[]> values) {
+		for (Map.Entry<Control.Key, double[]> value : values.entrySet()) {
+			if (value.getKey().constant().equals(Control.TIME)) {
+				return (float) value.getValue()[0];
 			}
-		} catch (IOException e) {
-			// As where nothing is kept.
 		}
-		return false;
+		return 1f;
 	}
 
 	/**

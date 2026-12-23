@@ -133,10 +133,10 @@ public final class CommunityShaders {
 			throws Site.Failure {
 		Index.Shader shader = fetched.shader();
 		ZipProjectFiles files = files(fetched);
-		return new Projects.Whole(null, files, entry(files, shader),
+		return new Projects.Whole(shader.zip().sha256() + "/" + shader.id(),
+				files, entry(files, shader),
 				shader.folder().isEmpty() ? shader.name() : shader.folder(),
-				about(shader.name(), shader.id(), shader.licence(), site),
-				shader.zip().sha256() + "/" + shader.id());
+				about(shader.name(), shader.id(), shader.licence(), site));
 	}
 
 	/**

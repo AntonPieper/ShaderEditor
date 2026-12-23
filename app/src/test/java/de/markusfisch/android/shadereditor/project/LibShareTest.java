@@ -330,7 +330,8 @@ public class LibShareTest {
 
 			List<ProjectPath> paths = reads(disk, "main.frag");
 			Map<ProjectPath, ProjectPath> places = library.places(
-					path("main.frag"), paths, "Rain");
+					path("main.frag"), paths, "Rain",
+				OwnNumbers.NONE);
 			Library.Copy copy = library.copy(places);
 			Map<ProjectPath, String> problems = new LinkedHashMap<>();
 			disk.project.moment().copyTo(copy, paths, problems::putAll);
@@ -411,7 +412,8 @@ public class LibShareTest {
 
 		Map<ProjectPath, ProjectPath> places = library.places(
 				path("main.frag"), List.of(path("main.frag"),
-						path("lib/noise/n.glsl")), "Rain");
+						path("lib/noise/n.glsl")), "Rain",
+				OwnNumbers.NONE);
 
 		assertEquals(path("Rain/main.frag"), places.get(path("main.frag")));
 		assertEquals(path("Rain/lib/noise/n.glsl"),

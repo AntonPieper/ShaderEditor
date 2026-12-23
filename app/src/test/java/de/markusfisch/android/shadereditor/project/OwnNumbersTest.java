@@ -9,8 +9,10 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -227,6 +229,110 @@ public class OwnNumbersTest {
 		return wallpaper.install(Preparation.prepare(files, path("main.frag"),
 				ProjectLimits.DEFAULT, BuiltinNames.ALL), path("main.frag"),
 				1f, 0, null, null, numbers);
+	}
+
+	// Another app or a sync may write between the read for the controls and
+	// the read of what leaves.
+	@Test
+	public void aFileChangedInBetweenLeavesAsItWasReadForTheControls()
+			throws IOException {
+		choose("main.frag", "SIZE", 0.75);
+		for (String later : List.of("//\n", "// longer\n" + MAIN)) {
+			files.put("main.frag", MAIN);
+			Sharing sharing = Sharing.of(files, path("main.frag"),
+					path("main.frag"), BuiltinNames.ALL);
+			OwnNumbers numbers = of(files, false, Set.of());
+			files.put("main.frag", later);
+
+			assertEquals(MAIN.replace("SIZE = 0.5", "SIZE = 0.75"),
+					text(sharing.with(numbers), "main.frag"));
+		}
+	}
+
+	@Test
+	public void aCopyCutShortInBetweenHasWhatWasReadForTheControls()
+			throws IOException {
+		ProjectOnDisk disk = new ProjectOnDisk(temp.newFolder("disk"),
+				"main.frag", MAIN, "pass.frag", PASS, "controls.glsl",
+				CONTROLS, "lib/rain/drop.glsl", LIBRARY);
+		disk.build(path("main.frag"));
+		choose("main.frag", "SIZE", 0.75);
+		OpenProject.Moment moment = disk.project.moment();
+		OwnNumbers numbers = moment.numbers((read, entry) ->
+				of(read, true, Set.of()), path("main.frag"));
+		Files.writeString(new File(temp.getRoot(), "disk/project/main.frag")
+				.toPath(), "//\n");
+		MemoryProjectFiles copy = new MemoryProjectFiles();
+		copy.writable = true;
+		moment.copyTo(copy, List.of(path("main.frag")), numbers,
+				problems -> assertNull(problems.get(path("main.frag"))));
+		disk.settle();
+
+		assertEquals(MAIN.replace("SIZE = 0.5", "SIZE = 0.75"),
+				copy.text("main.frag"));
+	}
+
+	@Test
+	public void aCopyThatDoesNotFitIntoMemoryIsTold() throws IOException {
+		ProjectOnDisk disk = new ProjectOnDisk(temp.newFolder("disk"),
+				"main.frag", "void main() {}\n");
+		ProjectStore full = new MemoryProjectFiles() {
+			@Override
+			public Change write(ProjectPath path, byte[] bytes,
+					String expectedRevision) {
+				throw new OutOfMemoryError();
+			}
+		};
+		String[] problem = {null};
+		disk.project.moment().copyTo(full, List.of(path("main.frag")),
+				problems -> problem[0] = problems.get(path("main.frag")));
+		disk.settle();
+
+		assertEquals("it does not fit into memory", problem[0]);
+	}
+
+	// A file the library has would not have the number: all of the copy
+	// goes into one folder, its include lines as they were.
+	@Test
+	public void aValueInAFileTheLibraryHasGoesIntoAFolderOfTheCopy()
+			throws IOException {
+		String entry = """
+				#include "common.glsl"
+				void main() { gl_FragColor = vec4(SIZE); }
+				""";
+		File folder = temp.newFolder("disk");
+		ProjectOnDisk disk = new ProjectOnDisk(folder, "Plasma.frag", entry,
+				"common.glsl", LIBRARY);
+		File shaders = new File(folder, "project");
+		Library library = new Library(shaders, temp.newFolder("state"));
+		List<ProjectPath> paths = List.of(path("Plasma.frag"),
+				path("common.glsl"));
+		disk.build(path("Plasma.frag"));
+		ProjectFiles read = new DirectoryProjectFiles(shaders);
+		assertNull(ChosenValues.keep(store, path("Plasma.frag"),
+				PassGraph.discover(new CapturedFiles(read,
+						ProjectLimits.DEFAULT), path("Plasma.frag"),
+						ProjectLimits.DEFAULT, BuiltinNames.ALL).controls,
+				Map.of(new Control.Key(path("common.glsl"), "SIZE"),
+						new double[]{0.75})));
+		OpenProject.Moment moment = disk.project.moment();
+		OwnNumbers numbers = moment.numbers((files, shader) -> OwnNumbers.of(
+				store, files, shader, true, Set.of(), BuiltinNames.ALL),
+				path("Plasma.frag"));
+
+		Map<ProjectPath, ProjectPath> places = library.places(
+				path("Plasma.frag"), paths, null, numbers);
+		moment.copyTo(library.copy(places), paths, numbers,
+				problems -> problems.values().forEach(
+						org.junit.Assert::assertNull));
+		disk.settle();
+
+		assertEquals(path("Plasma/common.glsl"),
+				places.get(path("common.glsl")));
+		assertEquals(LIBRARY.replace("0.25", "0.75"),
+				disk.stored("Plasma/common.glsl"));
+		assertEquals(entry, disk.stored("Plasma/Plasma.frag"));
+		assertEquals(LIBRARY, disk.stored("common.glsl"));
 	}
 
 	private void choose(String file, String constant, double... value) {

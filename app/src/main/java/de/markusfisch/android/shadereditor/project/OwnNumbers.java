@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.project;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -21,15 +22,20 @@ public final class OwnNumbers {
 	}
 
 	/** Every file as it is. */
-	public static final OwnNumbers NONE = new OwnNumbers(List.of(), Map.of());
+	public static final OwnNumbers NONE = new OwnNumbers(List.of(), Map.of(),
+			Map.of());
 
 	private final List<Control> controls;
 	private final Map<Control.Key, double[]> values;
+	// As read for controls, whose places are in these bytes and no others.
+	private final Map<ProjectPath, ProjectFiles.Content> read;
 
 	private OwnNumbers(List<Control> controls,
-			Map<Control.Key, double[]> values) {
+			Map<Control.Key, double[]> values,
+			Map<ProjectPath, ProjectFiles.Content> read) {
 		this.controls = controls;
 		this.values = values;
+		this.read = read;
 	}
 
 	/**
@@ -40,63 +46,65 @@ public final class OwnNumbers {
 	static OwnNumbers of(PictureStore store, ProjectFiles files,
 			ProjectPath entry, boolean writable, Set<ProjectPath> unsaved,
 			Builtins builtins) {
-		if (!ChosenValues.any(store, entry)) {
-			return NONE;
-		}
-		List<Control> controls = PassGraph.discover(new CapturedFiles(files,
-				ProjectLimits.DEFAULT), entry, ProjectLimits.DEFAULT,
-				builtins).controls;
-		return new OwnNumbers(controls, ChosenValues.take(store, entry,
-				controls, writable, unsaved, false));
+		CapturedFiles read = new CapturedFiles(files, ProjectLimits.DEFAULT);
+		List<Control> controls = new ArrayList<>();
+		Map<Control.Key, double[]> values = ChosenValues.take(store, entry,
+				() -> {
+			controls.addAll(PassGraph.discover(read, entry,
+					ProjectLimits.DEFAULT, builtins).controls);
+			return controls;
+		}, writable, unsaved, false);
+		return new OwnNumbers(controls, values, read.contents());
 	}
 
 	/** As fast as the clock goes: 1 where nothing was chosen. */
 	float speed() {
-		for (Map.Entry<Control.Key, double[]> value : values.entrySet()) {
-			if (value.getKey().constant().equals(Control.TIME)) {
-				return (float) value.getValue()[0];
-			}
-		}
-		return 1f;
+		return ChosenValues.speed(values);
 	}
 
-	/** Whether {@link #into} may change the file at path. */
+	/** Whether {@link #into} changes the file at path. */
 	boolean touches(ProjectPath path) {
-		for (Control.Key key : values.keySet()) {
-			if (key.file().equals(path)) {
+		for (Control control : controls) {
+			if (writes(control, path)) {
 				return true;
 			}
 		}
 		return false;
 	}
 
-	/** Return bytes, the file at path, with the numbers in it. */
+	private boolean writes(Control control, ProjectPath path) {
+		double[] value = values.get(control.key());
+		return value != null && control.value() != null &&
+				control.file().equals(path) &&
+				!Arrays.equals(control.safe(value), control.safe(null));
+	}
+
+	/** Return the file at path, bytes for one without, with the numbers. */
 	byte[] into(ProjectPath path, byte[] bytes) {
 		if (!touches(path)) {
 			return bytes;
 		}
-		String text = new String(bytes, StandardCharsets.UTF_8);
+		StringBuilder text = new StringBuilder(new String(
+				read.get(path).bytes(), StandardCharsets.UTF_8));
 		for (Control control : controls) {
-			double[] value = values.get(control.key());
-			if (value == null || control.value() == null ||
-					!control.file().equals(path) ||
-					Arrays.equals(control.safe(value), control.safe(null))) {
+			if (!writes(control, path)) {
 				continue;
 			}
 			int line = lineStart(text, control.line());
-			text = text.substring(0, line + control.value().start()) +
-					control.literal(control.safe(value)) +
-					text.substring(line + control.value().end());
+			text.replace(line + control.value().start(),
+					line + control.value().end(), control.literal(
+							control.safe(values.get(control.key()))));
 		}
-		return text.getBytes(StandardCharsets.UTF_8);
+		return text.toString().getBytes(StandardCharsets.UTF_8);
 	}
 
 	// Lines end as SourceText.decode reads them: "\r\n", "\r" or "\n".
-	private static int lineStart(String text, int line) {
+	private static int lineStart(CharSequence text, int line) {
 		int at = 0;
 		for (int n = 1; n < line; ++at) {
 			char c = text.charAt(at);
-			if (c == '\n' || c == '\r' && !text.startsWith("\n", at + 1)) {
+			if (c == '\n' || c == '\r' && (at + 1 == text.length() ||
+					text.charAt(at + 1) != '\n')) {
 				++n;
 			}
 		}
