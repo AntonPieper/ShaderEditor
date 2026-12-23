@@ -21,7 +21,6 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 import de.markusfisch.android.shadereditor.hardware.MicInputListener;
-import de.markusfisch.android.shadereditor.hardware.Retry;
 import de.markusfisch.android.shadereditor.receiver.BatteryLevelReceiver;
 import de.markusfisch.android.shadereditor.service.NotificationService;
 
@@ -249,8 +248,6 @@ final class SystemSources {
 		private final float[] sample = new float[1];
 		@Nullable
 		private MicInputListener listener;
-		@Nullable
-		private Retry retry;
 		// Unregisters the callback that tries again when a recording ends.
 		@Nullable
 		private Runnable stopWaiting;
@@ -260,33 +257,30 @@ final class SystemSources {
 
 		// Without the permission, or while another app records, it tries
 		// again when the user grants it, and on Android 7 and later when
-		// a recording ends. Android 6 tells no app that a recording
-		// ended: there it tries again when the host starts again.
+		// a recording ends, also after it rested. Android 6 tells no app
+		// that a recording ended: there it tries again when the host
+		// starts again.
 		@Override
 		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
 			this.sources = sources;
 			var listener = new MicInputListener(host.context());
 			this.listener = listener;
-			var retry = new Retry(listener::register);
-			if (retry.again()) {
-				return;
-			}
-			this.retry = retry;
-			if (!host.onPermissionNeeded(
+			sources.listening(listener);
+			if (!listener.register() && !host.onPermissionNeeded(
 					android.Manifest.permission.RECORD_AUDIO,
-					retry::again,
+					listener::register,
 					() -> denied = true)) {
 				sources.warn("The microphone may not record; run this " +
 						"shader in the app once to allow it");
 			}
 			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-				waitForRecordingEnd(host.context(), retry);
+				waitForRecordingEnd(host.context(), listener);
 			}
 		}
 
 		@RequiresApi(Build.VERSION_CODES.N)
 		private void waitForRecordingEnd(@NonNull Context context,
-				@NonNull Retry retry) {
+				@NonNull MicInputListener listener) {
 			var audioManager = (AudioManager) context.getSystemService(
 					Context.AUDIO_SERVICE);
 			if (audioManager == null) {
@@ -296,9 +290,7 @@ final class SystemSources {
 				@Override
 				public void onRecordingConfigChanged(
 						List<AudioRecordingConfiguration> configs) {
-					if (retry.again()) {
-						audioManager.unregisterAudioRecordingCallback(this);
-					}
+					listener.register();
 				}
 			};
 			audioManager.registerAudioRecordingCallback(callback,
@@ -309,16 +301,12 @@ final class SystemSources {
 
 		@Override
 		public void stop() {
-			if (retry != null) {
-				retry.stop();
-				retry = null;
-			}
 			if (stopWaiting != null) {
 				stopWaiting.run();
 				stopWaiting = null;
 			}
 			if (listener != null) {
-				listener.unregister();
+				listener.end();
 				listener = null;
 			}
 			recording = false;

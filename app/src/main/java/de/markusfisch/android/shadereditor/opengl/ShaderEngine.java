@@ -222,8 +222,9 @@ public final class ShaderEngine {
 	private int pacedFps;
 	private volatile boolean stands;
 	private volatile boolean goesOnOverResize;
-	// GL thread: whether the motion sensors were told of stands.
+	// GL thread: what the sources that rest were told of stands and paused.
 	private boolean wasStands;
+	private boolean wasSourcesPaused;
 	private volatile int glesVersion;
 	@Nullable
 	private volatile Fit fit;
@@ -603,13 +604,10 @@ public final class ShaderEngine {
 		var draw = Playback.decide(paused, steps.get() > 0,
 				againAsked.getAndSet(false), inputs.restarted(),
 				build.needsFrame(), swap);
-		if (stands != wasStands) {
+		if (stands != wasStands || paused != wasSourcesPaused) {
 			wasStands = stands;
-			if (stands) {
-				sources.rest();
-			} else {
-				sources.wake();
-			}
+			wasSourcesPaused = paused;
+			sources.rest(stands, paused);
 		}
 		if (draw == Playback.Draw.STEP) {
 			takeStep();
@@ -1079,9 +1077,9 @@ public final class ShaderEngine {
 		}
 		sources.setCameraBinding(build.getCameraBinding());
 		activeBuiltins = new ActiveBuiltins(device, build.passes(), sources);
-		if (stands) {
-			sources.rest();
-		}
+		wasStands = stands;
+		wasSourcesPaused = paused;
+		sources.rest(stands, paused);
 		pace(build.changes(), build.running().fps());
 	}
 
