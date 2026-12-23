@@ -32,6 +32,7 @@ import de.markusfisch.android.shadereditor.editor.InsertTexture;
 import de.markusfisch.android.shadereditor.editor.NewVertex;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.fragment.FileLinks;
+import de.markusfisch.android.shadereditor.fragment.WordDocs;
 import de.markusfisch.android.shadereditor.graphics.OldPlaceholder;
 import de.markusfisch.android.shadereditor.navigation.Face;
 import de.markusfisch.android.shadereditor.navigation.Moves;
@@ -50,6 +51,7 @@ import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.resource.Resources;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
+import de.markusfisch.android.shadereditor.widget.DocsSheet;
 
 /**
  * The files around the file of a folder in the editor. A folder is
@@ -76,6 +78,9 @@ final class ProjectLinks implements FileLinks {
 		// the file shown when name is null; none when back is null.
 		void showBack(@Nullable String name, int line,
 				@Nullable Runnable back);
+
+		// Say what an include file holds, in the sheet of Look up.
+		void lookUp(@NonNull DocsSheet.Content content);
 
 		// A file was made: build what runs again, and list the file where the
 		// files are listed.
@@ -422,6 +427,11 @@ final class ProjectLinks implements FileLinks {
 		ProjectPath path = named.path();
 		PassShow show = passShow;
 		boolean code = named.kind() == HostCompletion.Kind.INCLUDE;
+		// From what the last build read; no file is opened for it.
+		DocsSheet.Content holds = code && project != null
+				? WordDocs.file(path, project.header(path),
+				project.declared(path))
+				: null;
 		return new ExtraKeysManager.Reference(path.getFileName(),
 				pictures.get(path),
 				code
@@ -433,6 +443,7 @@ final class ProjectLinks implements FileLinks {
 				show != null && !code && !image
 						? () -> show.show(path)
 						: null,
+				holds != null ? () -> host.lookUp(holds) : null,
 				image ? null : () -> open(path, 0),
 				replacing != null ? () -> attachInput(replacing, !image)
 						: null);

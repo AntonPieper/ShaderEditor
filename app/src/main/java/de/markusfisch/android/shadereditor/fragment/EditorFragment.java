@@ -37,6 +37,7 @@ import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.syntax.Syntax;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.view.SystemBarMetrics;
+import de.markusfisch.android.shadereditor.widget.DocsSheet;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.ErrorListModal;
 import de.markusfisch.android.shadereditor.widget.MarkdownView;
@@ -786,6 +787,13 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	public void lookUp(@NonNull String word) {
 		if (editor != null) {
 			editor.lookUp(word);
+		}
+	}
+
+	/** Show content in the sheet Look up explains words in. */
+	public void lookUp(@NonNull DocsSheet.Content content) {
+		if (editor != null) {
+			editor.lookUp(content);
 		}
 	}
 

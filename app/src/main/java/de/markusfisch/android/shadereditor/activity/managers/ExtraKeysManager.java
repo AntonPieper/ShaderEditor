@@ -54,12 +54,13 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 	 * The file the caret rests in the path of, as the strip shows it in
 	 * place of the completions: its name, its picture or null for none
 	 * yet, what it is, for code the names it declares or null where they
-	 * are not known, and what Show, Open and Replace do, each null when
-	 * it is not offered.
+	 * are not known, and what Show, Look up, Open and Replace do, each
+	 * null when it is not offered.
 	 */
 	public record Reference(@NonNull String name, @Nullable Bitmap picture,
 			@NonNull Kind kind, @Nullable String names,
-			@Nullable Runnable show, @Nullable Runnable open,
+			@Nullable Runnable show, @Nullable Runnable lookUp,
+			@Nullable Runnable open,
 			@Nullable Runnable replace) {
 		public enum Kind {PASS, IMAGE, CODE}
 	}
@@ -74,6 +75,8 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 	private final TextView referenceNames;
 	@NonNull
 	private final View referenceShow;
+	@NonNull
+	private final View referenceLookUp;
 	@NonNull
 	private final View referenceOpen;
 	@NonNull
@@ -148,6 +151,7 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 		referenceNames = extraKeysView.findViewById(R.id.reference_names);
 		referenceNames.setTypeface(ShaderEditorApp.preferences.getFont());
 		referenceShow = extraKeysView.findViewById(R.id.reference_show);
+		referenceLookUp = extraKeysView.findViewById(R.id.reference_look_up);
 		referenceOpen = extraKeysView.findViewById(R.id.reference_open);
 		referenceReplace = extraKeysView.findViewById(R.id.reference_replace);
 		nameRow = extraKeysView.findViewById(R.id.name);
@@ -423,6 +427,8 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 					case PASS -> R.string.a11y_reference_pass;
 				}, name));
 		bind(referenceShow, reference.show(), R.string.a11y_reference_show,
+				name);
+		bind(referenceLookUp, reference.lookUp(), R.string.a11y_look_up,
 				name);
 		bind(referenceOpen, reference.open(), R.string.a11y_reference_open,
 				name);
