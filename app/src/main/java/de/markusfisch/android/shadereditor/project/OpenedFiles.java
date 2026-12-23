@@ -1,5 +1,10 @@
 package de.markusfisch.android.shadereditor.project;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -12,12 +17,15 @@ import java.util.Map;
  * {@link #MOST} with the shader itself, beyond which the one not looked
  * at longest leaves. The caret is kept with the undo history, see
  * {@link Histories}. A rename takes both along, a deletion drops them.
- * Main thread only.
+ * It is written for the next start with {@link #encode}. Main thread
+ * only.
  */
 final class OpenedFiles {
 	static final int MOST = 8;
 	// Files whose scroll is kept.
 	private static final int MOST_KEPT = 200;
+	// Of what encode writes.
+	private static final int MAGIC = 0x53454f31;
 
 	// What a deleted file had: at its index in the rows of others, own the
 	// row it had as a shader.
@@ -29,9 +37,18 @@ final class OpenedFiles {
 	private final Map<ProjectPath, int[]> files = new LinkedHashMap<>();
 	private final Map<ProjectPath, List<ProjectPath>> rows = new HashMap<>();
 	private ProjectPath last;
+	// Counts the changes.
+	private int version;
+
+	int version() {
+		return version;
+	}
 
 	void keep(ProjectPath file, int[] scroll) {
-		files.put(file, scroll.clone());
+		int[] was = files.put(file, scroll.clone());
+		if (was == null || was[0] != scroll[0] || was[1] != scroll[1]) {
+			++version;
+		}
 		trim();
 	}
 
@@ -65,6 +82,7 @@ final class OpenedFiles {
 				row.remove(oldest(row));
 			}
 		}
+		++version;
 		return true;
 	}
 
@@ -141,6 +159,7 @@ final class OpenedFiles {
 			}
 		}
 		last = null;
+		++version;
 	}
 
 	// It cannot be opened: it leaves every row.
@@ -151,6 +170,7 @@ final class OpenedFiles {
 		}
 		files.remove(file);
 		last = null;
+		++version;
 	}
 
 	// Renamed or deleted; whether anything was touched.
@@ -171,8 +191,63 @@ final class OpenedFiles {
 		}
 		if (changed) {
 			last = null;
+			++version;
 		}
 		return changed;
+	}
+
+	// For the next start.
+	byte[] encode() {
+		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+		try (DataOutputStream out = new DataOutputStream(bytes)) {
+			out.writeInt(MAGIC);
+			out.writeInt(files.size());
+			for (Map.Entry<ProjectPath, int[]> file : files.entrySet()) {
+				int[] scroll = file.getValue();
+				out.writeUTF(file.getKey().toString());
+				out.writeInt(scroll != null ? scroll[0] : 0);
+				out.writeInt(scroll != null ? scroll[1] : -1);
+			}
+			for (Map.Entry<ProjectPath, List<ProjectPath>> row :
+					rows.entrySet()) {
+				out.writeUTF(row.getKey().toString());
+				out.writeInt(row.getValue().size());
+				for (ProjectPath path : row.getValue()) {
+					out.writeUTF(path.toString());
+				}
+			}
+		} catch (IOException e) {
+			throw new AssertionError(e);
+		}
+		return bytes.toByteArray();
+	}
+
+	// What encode wrote; of anything else, or null, nothing.
+	static OpenedFiles read(byte[] bytes) {
+		OpenedFiles opened = new OpenedFiles();
+		try (DataInputStream in = new DataInputStream(
+				new ByteArrayInputStream(bytes != null ? bytes
+						: new byte[0]))) {
+			if (in.readInt() != MAGIC) {
+				return opened;
+			}
+			for (int i = in.readInt(); i > 0; --i) {
+				ProjectPath path = ProjectPath.of(in.readUTF());
+				int[] scroll = {in.readInt(), in.readInt()};
+				opened.files.put(path, scroll[1] < 0 ? null : scroll);
+			}
+			while (in.available() > 0) {
+				List<ProjectPath> row = new ArrayList<>();
+				opened.rows.put(ProjectPath.of(in.readUTF()), row);
+				for (int i = in.readInt(); i > 0; --i) {
+					row.add(ProjectPath.of(in.readUTF()));
+				}
+			}
+			return opened;
+		} catch (IOException e) {
+			// Cut off: none of it can be trusted.
+			return new OpenedFiles();
+		}
 	}
 
 	// In the same order.

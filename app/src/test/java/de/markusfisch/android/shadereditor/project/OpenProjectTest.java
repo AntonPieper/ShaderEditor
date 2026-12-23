@@ -6273,6 +6273,104 @@ public class OpenProjectTest {
 		assertArrayEquals(new int[]{0, 1}, project.scroll(path("m.glsl")));
 	}
 
+	@Test
+	public void theRowAndThePlacesAreThereAfterTheProcessEnded()
+			throws IOException {
+		OpenProject project = open();
+		write("main.glsl", "void main() {}\n");
+		write("lib/a.glsl", "float a;\nfloat b;\n");
+		shown(project, "main.glsl");
+		project.runThisFile(path("main.glsl"));
+		settle();
+		project.look(path("main.glsl"));
+		shown(project, "lib/a.glsl").select(3, 9);
+		project.keepPlace(path("lib/a.glsl"), new int[]{5, 50});
+		project.look(path("lib/a.glsl"));
+		// Gone while a file is on its way: the one shown stays the one
+		// before, and the row is as it was.
+		write("late.glsl", "float l;\n");
+		project.load(path("late.glsl"), ProjectStore.UNKNOWN, problem -> {
+		});
+		await(done -> {
+			project.flush(() -> done.done(true));
+		});
+
+		OpenProject next = open();
+		assertEquals(path("lib/a.glsl"), next.shown());
+		assertEquals(List.of(path("main.glsl"), path("lib/a.glsl")),
+				next.row());
+		assertEquals(path("main.glsl"), next.before(path("lib/a.glsl")));
+		assertArrayEquals(new int[]{5, 50},
+				next.scroll(path("lib/a.glsl")));
+		assertEquals(new Document.Selection(3, 9),
+				shown(next, "lib/a.glsl").selection());
+	}
+
+	@Test
+	public void placesThatCannotBeReadAreNone() throws IOException {
+		OpenedFiles files = new OpenedFiles();
+		files.look(path("main.glsl"), path("a.glsl"));
+		byte[] whole = files.encode();
+		byte[] cut = Arrays.copyOf(whole, whole.length - 3);
+		files = OpenedFiles.read(cut);
+		assertEquals(List.of(path("main.glsl")),
+				files.row(path("main.glsl")));
+		files = OpenedFiles.read(new byte[]{1, 2});
+		files = OpenedFiles.read(null);
+		files = OpenedFiles.read(whole);
+		assertEquals(List.of(path("main.glsl"), path("a.glsl")),
+				files.row(path("main.glsl")));
+	}
+
+	private File openedFile() {
+		return new File(new File(sessionsDir, id), "opened");
+	}
+
+	@Test
+	public void aDamagedPathInTheSessionStillOpens()
+			throws IOException {
+		write("a.glsl", "float a;\n");
+		OpenedFiles files = new OpenedFiles();
+		files.keep(path("a.glsl"), new int[]{0, 0});
+		byte[] bytes = files.encode();
+		// "a.glsl" becomes "/.glsl".
+		bytes[10] = '/';
+		Files.write(openedFile().toPath(), bytes);
+		open();
+	}
+
+	@Test
+	public void aDamagedScrollInTheSessionStillOpensTheFile()
+			throws IOException {
+		write("a.glsl", "float a;\n");
+		OpenedFiles files = new OpenedFiles();
+		files.keep(path("a.glsl"), new int[]{0, 0});
+		byte[] bytes = files.encode();
+		bytes[16] = (byte) 0x80;
+		Files.write(openedFile().toPath(), bytes);
+		assertNotNull(shown(open(), "a.glsl"));
+	}
+
+	@Test
+	public void thePlacesOfALargeLibraryAreReadAgain()
+			throws IOException {
+		OpenProject project = open();
+		write("main.glsl", "void main() {}\n");
+		OpenedFiles files = new OpenedFiles();
+		int count = 0;
+		for (; count < 5000; count += 100) {
+			for (int i = 0; i < 100; ++i) {
+				ProjectPath p = path("Shaders/My shader " +
+						(count + i) + ".frag");
+				files.look(p, p);
+				files.keep(p, new int[]{0, 9});
+			}
+		}
+		ProjectSessions sessions = new ProjectSessions(sessionsDir);
+		assertTrue(sessions.setOpened(id, files.encode()));
+		assertNotNull(sessions.opened(id));
+	}
+
 	// As ProjectFileManager.switchTo for a file in memory, up to where the
 	// text is read again behind it.
 	private void tap(OpenProject project, String from, String to) {
@@ -6419,6 +6517,30 @@ public class OpenProjectTest {
 		assertEquals(List.of(path("main.glsl"), path("a.glsl")),
 				project.row());
 		assertNull(project.scroll(path("lib/x.glsl")));
+	}
+
+	@Test
+	public void undoAfterTheProjectWasOpenedAgain()
+			throws IOException {
+		OpenProject project = two(new DirectoryProjectFiles(root));
+		OpenProject.Undo undo = deleted(project, path("a.glsl"));
+		project.close();
+		settle();
+		OpenProject again = open();
+		restored(again, undo);
+		assertEquals(List.of(path("main.glsl"), path("a.glsl")), again.row());
+		assertArrayEquals(new int[]{0, 5}, again.scroll(path("a.glsl")));
+		assertEquals(new Document.Selection(12, 12),
+				document(again, "a.glsl").selection());
+	}
+
+	@Test
+	public void aFileThatCouldNotBeOpenedStaysOutOfTheRowNextTime()
+			throws IOException {
+		OpenProject project = two(new DirectoryProjectFiles(root));
+		project.forget(path("a.glsl"));
+		settle();
+		assertEquals(List.of(path("main.glsl")), open().row());
 	}
 
 	private Document document(OpenProject project, String path) {
