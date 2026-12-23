@@ -544,9 +544,11 @@ public final class Projects {
 	/** Make whole what the wallpaper shows; done gets why not, or null. */
 	public void setWallpaper(Whole whole, Builtins builtins,
 			Callback<String> done) {
-		change(() -> wallpaper().install(Preparation.prepare(
-				store(whole), whole.entry(), ProjectLimits.DEFAULT,
-				builtins), whole.entry(), 1f, 0, null, whole.name()), done);
+		OwnNumbers.Source numbers = (files, entry) ->
+				numbers(whole, builtins).of(files, entry);
+		change(() -> install(Preparation.prepare(store(whole), whole.entry(),
+				ProjectLimits.DEFAULT, builtins), whole.entry(), 1f, 0, null,
+				whole.name(), numbers), done);
 	}
 
 	/** What is shared of whole: its entry and what it reads. */
@@ -784,9 +786,25 @@ public final class Projects {
 	// when the preference of the wallpaper shader changes.
 	public void setWallpaper(Preparation preparation, ProjectPath entry,
 			float quality, int frameRateLimit, ProjectPath origin,
-			String source, Callback<String> done) {
-		change(() -> wallpaper().install(preparation, entry, quality,
-				frameRateLimit, origin, source), done);
+			String source, OwnNumbers.Source numbers, Callback<String> done) {
+		change(() -> install(preparation, entry, quality, frameRateLimit,
+				origin, source, numbers), done);
+	}
+
+	// On the queue.
+	private String install(Preparation preparation, ProjectPath entry,
+			float quality, int frameRateLimit, ProjectPath origin,
+			String source, OwnNumbers.Source numbers) {
+		return wallpaper().install(preparation, entry, quality,
+				frameRateLimit, origin, source, preparation != null
+						? numbers.of(preparation.files()::get, entry)
+						: OwnNumbers.NONE);
+	}
+
+	/** The numbers chosen for a file of the library as it is saved. */
+	public OwnNumbers.Source savedNumbers(Builtins builtins) {
+		return (files, entry) -> OwnNumbers.of(library().store(), files,
+				entry, true, Set.of(), builtins);
 	}
 
 	// See WallpaperSnapshots.uninstall; done gets why a snapshot is still

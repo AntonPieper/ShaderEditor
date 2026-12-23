@@ -19,6 +19,7 @@ import de.markusfisch.android.shadereditor.graphics.OldPlaceholder;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.OwnNumbers;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.Previews;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -275,6 +276,8 @@ public final class LibraryLooks {
 			return;
 		}
 		boolean ofLibrary = inLibrary(key);
+		OwnNumbers.Source numbers = projects.numbers(project,
+				UniformTable.builtins());
 		project.prepare(UniformTable.builtins(), build -> {
 			Preparation preparation = build != null
 					? build.preparation()
@@ -284,7 +287,7 @@ public final class LibraryLooks {
 			read(key, entry, fallback, (quality, limit) -> projects.setWallpaper(
 					preparation, entry, quality, limit,
 					ofLibrary ? entry : null,
-					ofLibrary ? null : project.name(),
+					ofLibrary ? null : project.name(), numbers,
 					problem -> {
 						if (destroyed) {
 							return;

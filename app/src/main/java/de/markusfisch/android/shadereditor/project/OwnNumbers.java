@@ -50,6 +50,16 @@ public final class OwnNumbers {
 				controls, writable, unsaved, false));
 	}
 
+	/** As fast as the clock goes: 1 where nothing was chosen. */
+	float speed() {
+		for (Map.Entry<Control.Key, double[]> value : values.entrySet()) {
+			if (value.getKey().constant().equals(Control.TIME)) {
+				return (float) value.getValue()[0];
+			}
+		}
+		return 1f;
+	}
+
 	/** Whether {@link #into} may change the file at path. */
 	boolean touches(ProjectPath path) {
 		for (Control.Key key : values.keySet()) {

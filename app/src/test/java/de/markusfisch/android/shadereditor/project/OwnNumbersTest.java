@@ -200,6 +200,35 @@ public class OwnNumbersTest {
 		assertEquals(MAIN, disk.stored("main.frag"));
 	}
 
+	// The wallpaper takes what is seen, and keeps it from then on.
+	@Test
+	public void theWallpaperHasThemAsItsOwn() throws IOException {
+		choose("controls.glsl", "DROPS", 0.85);
+		choose("main.frag", "time", 0.5);
+		WallpaperSnapshots wallpaper = new WallpaperSnapshots(
+				temp.newFolder("wallpaper"));
+		assertNull(install(wallpaper, of(files, false, Set.of())));
+		WallpaperSnapshots.Snapshot set = wallpaper.current();
+		choose("controls.glsl", "DROPS", 0.1);
+		choose("main.frag", "time", 2);
+
+		assertEquals(0.5f, set.speed(), 0f);
+		assertEquals(CONTROLS.replace("0.5; //", "0.85; //"),
+				new String(((ProjectFiles.Content) set.files().read(
+						path("controls.glsl"))).bytes(),
+						StandardCharsets.UTF_8));
+		assertEquals(0.5f, wallpaper.current().speed(), 0f);
+		// Set without any, the clock goes as ever.
+		assertNull(install(wallpaper, OwnNumbers.NONE));
+		assertEquals(1f, wallpaper.current().speed(), 0f);
+	}
+
+	private String install(WallpaperSnapshots wallpaper, OwnNumbers numbers) {
+		return wallpaper.install(Preparation.prepare(files, path("main.frag"),
+				ProjectLimits.DEFAULT, BuiltinNames.ALL), path("main.frag"),
+				1f, 0, null, null, numbers);
+	}
+
 	private void choose(String file, String constant, double... value) {
 		List<Control> controls = PassGraph.discover(new CapturedFiles(files,
 				ProjectLimits.DEFAULT), path("main.frag"),
