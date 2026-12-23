@@ -15,9 +15,9 @@ import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
@@ -26,6 +26,7 @@ import org.robolectric.annotation.GraphicsMode;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 
 // The real row at phone width.
@@ -34,6 +35,9 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(application = Application.class, qualifiers = "w360dp-h640dp")
 public class FileRowLayoutTest {
+	@Rule
+	public final Screens screens = new Screens();
+
 	private static FileRow.Entry entry(String path, boolean selected) {
 		return new FileRow.Entry(ProjectPath.of(path), path, selected, false);
 	}
@@ -43,7 +47,7 @@ public class FileRowLayoutTest {
 	// The row laid out widthDp wide, with a jump's key back where back.
 	private void lay(int widthDp, boolean back, FileRow.Entry... files) {
 		// Created, so that a Button is the Material one, as in the app.
-		var controller = Robolectric.buildActivity(AppCompatActivity.class);
+		var controller = screens.build(AppCompatActivity.class);
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
 		Context context = controller.create().get();
 		root = new FrameLayout(context);
