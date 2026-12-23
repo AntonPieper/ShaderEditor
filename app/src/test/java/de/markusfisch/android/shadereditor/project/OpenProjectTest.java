@@ -943,6 +943,50 @@ public class OpenProjectTest {
 				path("lib.glsl"))));
 	}
 
+	// The project outlives the screen that asked: nothing it does after,
+	// nor a reading on its way, may reach that screen.
+	@Test
+	public void aClosedScopeIsNotHeldByTheProject() throws IOException {
+		write("main.frag", "#include \"lib.glsl\"\n" + SHADER);
+		write("other.frag", SHADER);
+		write("lib.glsl", "float noise;\n");
+		OpenProject project = open();
+		shown(project, "main.frag");
+		Knowledge.Scope scope = scope(project, "main.frag");
+		scope.read(() -> fail("heard"));
+		scope.close();
+		settle();
+
+		write("lib.glsl", "float saved;\n");
+		refresh(project);
+		edit(project, document(project, "lib.glsl"), "float edited;\n");
+		project.runThisFile(path("other.frag"));
+		settle();
+		assertEquals(List.of(), scope.names());
+	}
+
+	// The next screen may ask before the one it replaces is gone.
+	@Test
+	public void closingAScopeLeavesTheReadingOfAnother()
+			throws IOException {
+		write("main.frag", "#include \"lib.glsl\"\n" + SHADER);
+		write("lib.glsl", "float noise;\n");
+		OpenProject project = open();
+		shown(project, "main.frag");
+		Knowledge.Scope before = scope(project, "main.frag");
+		read(before);
+		Knowledge.Scope next = scope(project, "main.frag");
+		int[] heard = {0};
+		next.read(() -> ++heard[0]);
+		before.close();
+		settle();
+		assertEquals(1, heard[0]);
+		edit(project, document(project, "lib.glsl"), "float edited;\n");
+		settle();
+		assertEquals(2, heard[0]);
+		assertEquals(List.of("edited"), next.names());
+	}
+
 	// Go to lists every declaration of a big include on its line, more
 	// than completion offers.
 	@Test
