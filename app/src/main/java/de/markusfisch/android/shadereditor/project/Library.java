@@ -545,10 +545,10 @@ public final class Library {
 	 * paths, so that a shared lib/ or textures/ is reached as before; one
 	 * the library has already is used as it is and left out, never written
 	 * over, unless numbers go into it: then all go into one folder, named
-	 * root or else as entry. Where the folder that paths are of is itself a project with
-	 * libraries, all of them go into one folder named root: the top of
-	 * the library is no project; null when it is none. Null when the root
-	 * cannot be listed.
+	 * root or else as entry. Where the folder that paths are of is itself a
+	 * project with libraries, all of them go into one folder named root:
+	 * the top of the library is no project; null when it is none. Null when
+	 * the root cannot be listed.
 	 */
 	Map<ProjectPath, ProjectPath> places(ProjectPath entry,
 			Collection<ProjectPath> paths, String root, OwnNumbers numbers) {

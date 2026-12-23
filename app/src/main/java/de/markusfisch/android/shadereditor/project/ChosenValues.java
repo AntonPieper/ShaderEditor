@@ -1,5 +1,7 @@
 package de.markusfisch.android.shadereditor.project;
 
+import androidx.core.util.Supplier;
+
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -10,7 +12,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Supplier;
 
 /**
  * What somebody chose for the controls of the shaders of one folder
@@ -71,8 +72,11 @@ public final class ChosenValues implements PictureStore.Follower {
 		// Where it is kept while a rename has not been followed.
 		Following following = store.following();
 		ProjectPath stored = following.stored(shader);
-		if (state.keySet().stream().noneMatch(
-				place -> place.shader().equals(stored))) {
+		boolean any = false;
+		for (Place place : state.keySet()) {
+			any |= place.shader().equals(stored);
+		}
+		if (!any) {
 			return values;
 		}
 		boolean changed = false;
