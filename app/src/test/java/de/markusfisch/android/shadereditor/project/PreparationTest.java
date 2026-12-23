@@ -894,8 +894,8 @@ public class PreparationTest {
 						"layout(location = 1) out vec4 unused;", MAIN));
 		var plan = prepare(files).plan();
 		assertEquals(2, plan.programs().get(0).outputs().size());
-		assertEquals(List.of(),
-				plan.sound().plan().programs().get(0).outputs());
+		assertEquals(1, plan.sound().plan().programs().get(0).outputs()
+				.size());
 		// Still told once.
 		assertEquals(plan.programs(), plan.allPrograms());
 	}
