@@ -22,6 +22,7 @@ import de.markusfisch.android.shadereditor.project.HostDirective.TextureKind;
  * @param inputs      attached to their declarations, in order
  * @param controls    the controls of the file and its includes, in the
  *                    order of the text, each identity once
+ * @param sound       the shader whose pixels are the sound, or null
  * @param references  paths that invalid directives name: not in inputs
  *                    nor the target, and still files the build depends on
  * @param draw        what a vertex shader draws, null when it says nothing
@@ -33,6 +34,7 @@ public record HostDirectives(
 		List<Input> inputs,
 		List<Control> controls,
 		Target target,
+		Reference sound,
 		List<Reference> references,
 		HostDirective.Draw draw,
 		List<ProjectDiagnostic> diagnostics) {
@@ -72,7 +74,7 @@ public record HostDirectives(
 		diagnostics.addAll(parser.diagnostics);
 		return new HostDirectives(parser.lines, assembly.sourceMap(),
 				parser.inputs, new ArrayList<>(parser.controls.values()),
-				parser.target,
+				parser.target, parser.sound,
 				parser.references, parser.draw, diagnostics);
 	}
 
@@ -104,6 +106,7 @@ public record HostDirectives(
 		private int found;
 		private Target target;
 		private int targetLine;
+		private Reference sound;
 		private HostDirective.Draw draw;
 		private int drawLine;
 
@@ -242,6 +245,17 @@ public record HostDirectives(
 				draw = directive.draw();
 			}
 			diagnostics.addAll(directive.diagnostics());
+			if (directive.command() == HostDirective.Command.SOUND) {
+				if (sound != null) {
+					error(at, "Only one #pragma se sound, remove this one " +
+							"or the one on line " + sound.line());
+				} else if (directive.diagnostics().isEmpty()) {
+					sound = new Reference(directive.path(), at.file(),
+							at.line());
+					return true;
+				}
+				return false;
+			}
 			if (directive.command() == HostDirective.Command.INPUT &&
 					directive.input() != null) {
 				return input(directive.input(),
@@ -294,6 +308,7 @@ public record HostDirectives(
 			String type = declaration.type;
 			String name = declaration.name;
 			ProjectPath source = parsed.source();
+			String word = parsed.word();
 			if (parsed.wrapS() != null && type.equals("samplerCube")) {
 				error(at, "wrap= does not apply to samplerCube, remove it");
 			}
@@ -304,9 +319,19 @@ public record HostDirectives(
 				error(at, "A file is read as sampler2D or samplerCube, " +
 						"not " + type);
 			}
+			if (word != null && !type.equals("sampler2D")) {
+				error(at, "The " + word + " is read as sampler2D, not " +
+						type + ", write: uniform highp sampler2D " + name +
+						";");
+			}
 			TextureKind texture = SAMPLER_TYPES.get(type);
 			TextureKind sampler = builtins.samplers().get(name);
-			if (source == null && sampler != null && sampler != texture) {
+			if (word != null) {
+				if (builtins.names().contains(name)) {
+					error(at, name + " is reserved for a builtin uniform, " +
+							"rename the uniform to bind the " + word);
+				}
+			} else if (source == null && sampler != null && sampler != texture) {
 				String builtin = keyword(sampler);
 				error(at, name + " is an engine sampler of type " + builtin +
 						", declare it as uniform " + builtin + " " + name);
@@ -322,7 +347,7 @@ public record HostDirectives(
 				return false;
 			}
 			inputs.add(new Input(parsed.file(), parsed.line(), name, texture,
-					source, parsed.frame(), parsed.min(), parsed.mag(),
+					source, word, parsed.frame(), parsed.min(), parsed.mag(),
 					parsed.mipmap(), parsed.wrapS(), parsed.wrapT(),
 					parsed.output()));
 			return true;

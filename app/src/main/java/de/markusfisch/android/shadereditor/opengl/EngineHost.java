@@ -6,6 +6,9 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.lifecycle.LifecycleOwner;
 
+import de.markusfisch.android.shadereditor.hardware.Loudspeaker;
+import de.markusfisch.android.shadereditor.hardware.MicInputListener;
+import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
 import de.markusfisch.android.shadereditor.hardware.SensorRegistry;
 
 public interface EngineHost {
@@ -20,6 +23,23 @@ public interface EngineHost {
 	// missing and this host cannot ask, such as a service without UI.
 	boolean onPermissionNeeded(@NonNull String permission,
 			@NonNull Runnable granted, @NonNull Runnable denied);
+
+	// The microphone a shader reads: the device's, unless a test says other.
+	@NonNull
+	default MicInputListener.Opener microphone() {
+		return MicInputListener.device(context());
+	}
+
+	// What a shader's sound is heard through, at soundRate().
+	@NonNull
+	default SoundPlayer.Opener speaker() {
+		return new Loudspeaker(context());
+	}
+
+	// The samples a second of the microphone and of a shader's sound.
+	default int soundRate() {
+		return Loudspeaker.rate(context());
+	}
 
 	// False when this host cannot ask.
 	boolean onNotificationAccessNeeded();

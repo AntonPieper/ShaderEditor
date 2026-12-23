@@ -27,6 +27,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.hardware.AbstractListener;
+import de.markusfisch.android.shadereditor.hardware.AccelerometerListener;
 import de.markusfisch.android.shadereditor.hardware.FakeSensors;
 import de.markusfisch.android.shadereditor.hardware.Sample;
 import de.markusfisch.android.shadereditor.hardware.SensorRegistry;
@@ -120,13 +121,13 @@ public class SensorSourcesTest {
 				Sensor.TYPE_GAME_ROTATION_VECTOR, Sensor.TYPE_LIGHT);
 		device.link("gravity", "linear", "magnetic", "light", "rotationMatrix",
 				"gyroscope");
-		device.sources.rest();
+		device.sources.rest(true, false);
 		assertEquals(Set.of(GRAVITY, LINEAR, MAGNETIC, ROTATION_VECTOR,
 				Sensor.TYPE_GAME_ROTATION_VECTOR), new HashSet<>(device.unregistrations));
 		assertEquals(1, device.registrationsOf(Sensor.TYPE_LIGHT));
 		// Resting again unregisters nothing twice that is unregistered.
-		device.sources.rest();
-		device.sources.wake();
+		device.sources.rest(true, false);
+		device.sources.rest(false, false);
 		assertEquals(2, device.registrationsOf(GRAVITY));
 		assertEquals(5_000, (int) device.periods.get(GRAVITY));
 		assertEquals(20_000, (int) device.periods.get(MAGNETIC));
@@ -169,11 +170,32 @@ public class SensorSourcesTest {
 	public void restingWithNoMotionSensorAndStoppedSourcesIsHarmless() {
 		var device = new Device();
 		device.link("gravity", "linear", "rotationMatrix");
-		device.sources.rest();
-		device.sources.wake();
+		device.sources.rest(true, false);
+		device.sources.rest(false, false);
 		device.sources.stop();
-		device.sources.rest();
-		device.sources.wake();
+		device.sources.rest(true, false);
+		device.sources.rest(false, false);
+	}
+
+	// A paused picture keeps the motion sensors, so a Step has fresh
+	// values; the microphone, which Android shows, rests there too.
+	@Test
+	public void aPausedPictureRestsTheListeningAndNotTheMotion() {
+		var device = new Device(GRAVITY, ACCELEROMETER);
+		device.link("gravity");
+		var microphone = new AccelerometerListener(device);
+		assertTrue(microphone.register());
+		device.sources.listening(microphone);
+		assertEquals(List.of(), device.unregistrations);
+		device.sources.rest(false, true);
+		assertEquals(List.of(ACCELEROMETER), device.unregistrations);
+		device.sources.rest(false, false);
+		assertEquals(2, device.registrationsOf(ACCELEROMETER));
+		assertEquals(1, device.registrationsOf(GRAVITY));
+		// Standing rests both, whether paused or not.
+		device.sources.rest(true, true);
+		assertEquals(List.of(ACCELEROMETER, GRAVITY, ACCELEROMETER),
+				device.unregistrations);
 	}
 
 	@Test

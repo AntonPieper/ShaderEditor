@@ -13,6 +13,7 @@ public abstract class AbstractListener implements SensorEventListener {
 	// Written by the thread that registers, read by the one that reads.
 	volatile long last = 0;
 
+	@Nullable
 	private final SensorRegistry sensors;
 
 	private boolean listening = false;
@@ -23,7 +24,7 @@ public abstract class AbstractListener implements SensorEventListener {
 	@Nullable
 	private Runnable onChange;
 
-	AbstractListener(SensorRegistry sensors, int sampleSize) {
+	AbstractListener(@Nullable SensorRegistry sensors, int sampleSize) {
 		this.sensors = sensors;
 		sample = new Sample(sampleSize);
 	}

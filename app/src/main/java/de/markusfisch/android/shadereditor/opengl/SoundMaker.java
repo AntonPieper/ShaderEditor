@@ -1,0 +1,451 @@
+package de.markusfisch.android.shadereditor.opengl;
+
+import android.opengl.GLES20;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.FloatBuffer;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
+import de.markusfisch.android.shadereditor.project.HostDirective;
+import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.project.RenderPlan;
+
+// Makes the sound of a shader, on a thread and in a GL context of its own:
+// draws a block where SoundPlayer has room, reads it back and gives it
+// away. A new build takes over at the edge of a block, which both draw, so
+// that one fades into the other.
+final class SoundMaker {
+	// What a build reads when every block of it can be made long before it
+	// is heard. Not the block before: what is thrown away for a new build
+	// would be in it.
+	private static final List<String> NOT_IN_A_SOUND = List.of(
+			"micAmplitude", "cameraBack", "cameraFront", "cameraOrientation",
+			"cameraAddent");
+	private static final Set<String> AHEAD = Set.of("soundSample",
+			"soundRate", "time", "runtime", "second", "subsecond", "ftime",
+			"frame", "timeDelta", "frameRate", "resolution", "startRandom");
+	private static final int BLOCK = SoundPlayer.BLOCK;
+
+	// shader draws the sound; sound has the line that names it.
+	record Offer(@NonNull PlanShader shader, @NonNull RenderPlan.Sound sound,
+			boolean restarts) {
+	}
+
+	final SoundPlayer player;
+	private final EngineHost host;
+	private final EngineInputs inputs;
+	private final SoundContext context;
+	private final GlDevice device;
+	private final UniformSources sources;
+	private final int rate;
+	private final Runnable told;
+	private final AtomicBoolean tuned = new AtomicBoolean();
+	// Guarded by this.
+	@Nullable
+	private Offer offered;
+	@NonNull
+	private List<ProjectDiagnostic> diagnostics = List.of();
+	private boolean fresh;
+	private boolean audible;
+	private boolean read;
+	private boolean stands;
+	private boolean sourcesPaused;
+	private boolean ready;
+	private volatile boolean readsTouch;
+	// The thread's own.
+	private final FrameInputs frame = new FrameInputs();
+	private final FloatBuffer pixels = ByteBuffer
+			.allocateDirect(BLOCK * 4 * 4)
+			.order(ByteOrder.nativeOrder())
+			.asFloatBuffer();
+	private final float[] block = new float[2 * BLOCK];
+	private final float[] other = new float[2 * BLOCK];
+	private TargetFormats formats = TargetFormats.of(2, "");
+	@Nullable
+	private String refusal;
+	@Nullable
+	private Offer asked;
+	private List<ProjectDiagnostic> built = List.of();
+	@Nullable
+	private PlanRuntime current;
+	@Nullable
+	private ActiveBuiltins builtins;
+	// Built and not heard yet.
+	@Nullable
+	private PlanRuntime next;
+	// The first sample after the block drawn last.
+	private long due;
+
+	// told is run on the sound's thread when diagnostics are new.
+	SoundMaker(@NonNull EngineHost host, @NonNull EngineInputs inputs,
+			@NonNull SoundContext context, @NonNull Runnable told,
+			@NonNull Runnable silenced) {
+		this.host = host;
+		this.inputs = inputs;
+		this.context = context;
+		this.told = told;
+		device = context.device();
+		sources = new UniformSources(host);
+		var speaker = host.speaker();
+		rate = speaker.rate();
+		player = new SoundPlayer(speaker, silenced);
+	}
+
+	void start() {
+		var thread = new Thread(this::run, "SoundMaker");
+		thread.setDaemon(true);
+		thread.start();
+	}
+
+	// Any thread. What is heard goes on until this one is built, unless it
+	// restarts: then it ends now, and this one begins at sample 0.
+	synchronized void offer(@NonNull Offer offer) {
+		offered = new Offer(offer.shader, offer.sound, offer.restarts ||
+				offered != null && offered.restarts);
+		diagnostics = List.of();
+		fresh = false;
+		player.wake();
+	}
+
+	// Any thread. Only a sound that was built opens the loudspeaker.
+	synchronized void setAudible(boolean audible) {
+		this.audible = audible;
+		player.setAudible(audible && ready);
+		player.wake();
+	}
+
+	// Any thread. As the picture's: its sources rest when those do.
+	synchronized void setRests(boolean stands, boolean paused) {
+		this.stands = stands;
+		this.sourcesPaused = paused;
+		player.wake();
+	}
+
+	// Any thread. Whether the picture reads it, heard or not.
+	synchronized void setRead(boolean read) {
+		this.read = read;
+		player.setRead(read && ready);
+		player.wake();
+	}
+
+	// Any thread. After a tuned value changed.
+	void applyTuning() {
+		tuned.set(true);
+		player.wake();
+	}
+
+	// Any thread. Whether a movement of the finger is heard.
+	boolean hearsTouch() {
+		return readsTouch;
+	}
+
+	// Any thread. What is wrong with the newest sound.
+	@NonNull
+	synchronized List<ProjectDiagnostic> diagnostics() {
+		return diagnostics;
+	}
+
+	// Any thread. Whether that changed since this was asked last.
+	synchronized boolean takeFresh() {
+		boolean result = fresh;
+		fresh = false;
+		return result;
+	}
+
+	private void run() {
+		refusal = open();
+		while (true) {
+			long first = current != null ? player.next() : player.sleep();
+			if (first == SoundPlayer.ENDED) {
+				break;
+			} else if (first == SoundPlayer.WOKEN) {
+				take();
+			} else {
+				make(first);
+			}
+		}
+		sources.stop();
+		release(next);
+		release(current);
+		context.close();
+	}
+
+	// Why there is no sound on this device, or null.
+	@Nullable
+	private String open() {
+		int version = context.open();
+		if (version == 0) {
+			return "this device gives it no OpenGL ES 3.0 context of its own";
+		}
+		device.disable(GLES20.GL_CULL_FACE);
+		device.disable(GLES20.GL_BLEND);
+		device.disable(GLES20.GL_DEPTH_TEST);
+		device.setClearColor(0f, 0f, 0f, 1f);
+		device.createContextResources(version);
+		formats = device.tried(device.targetFormats(version),
+				List.of(HostDirective.Format.RGBA16F));
+		return version < 3 ||
+				!formats.drawn().contains(HostDirective.Format.RGBA16F)
+				? "it needs OpenGL ES 3.0 and a device that draws into " +
+				"half-float textures"
+				: null;
+	}
+
+	private void take() {
+		Offer offer;
+		synchronized (this) {
+			offer = offered;
+			offered = null;
+		}
+		if (offer != null) {
+			build(offer);
+		}
+		if (next != null && !next.isComplete()) {
+			upload(next);
+		}
+		if (tuned.getAndSet(false) && current != null) {
+			current.applyTuning();
+			player.setAhead(isAhead(current));
+		}
+		rest();
+	}
+
+	private void build(@NonNull Offer offer) {
+		asked = offer;
+		release(next);
+		next = null;
+		if (offer.restarts) {
+			player.restart();
+			stop();
+		}
+		if (refusal != null) {
+			tell(List.of(atLine("No sound: " + refusal)));
+			return;
+		}
+		var errors = new ArrayList<ProjectDiagnostic>();
+		next = PlanRuntime.link(device, offer.shader, formats, errors);
+		if (next == null) {
+			tell(errors);
+			return;
+		}
+		var refused = notInASound(next);
+		if (!refused.isEmpty()) {
+			release(next);
+			next = null;
+			tell(refused);
+			return;
+		}
+		next.loadTextures(player::wake);
+	}
+
+	// Does nothing until its pictures are decoded.
+	private void upload(@NonNull PlanRuntime build) {
+		var errors = new ArrayList<ProjectDiagnostic>();
+		build.upload(errors);
+		if (!build.isComplete() && !build.hasFailed()) {
+			return;
+		}
+		if (build.hasFailed() || build.createTargets(BLOCK, 1, current,
+				errors) != ShaderSwap.Allocation.MADE) {
+			release(build);
+			next = null;
+			tell(errors);
+			return;
+		}
+		built = errors;
+		if (current == null || current.needsFrame() || lacksPast(next)) {
+			swap();
+		} else {
+			// What was made ahead of it is made again.
+			player.setAhead(false);
+			tell(errors);
+		}
+	}
+
+	private void swap() {
+		var before = current;
+		current = next;
+		next = null;
+		release(before);
+		// Where the one before drew, what both read keeps running; else its
+		// first block starts it: unheard, it holds no sensor.
+		if (builtins != null) {
+			startSources();
+		}
+		current.applyTuning();
+		readsTouch = current.changes().contains(Change.TOUCH);
+		tell(sources.withWarnings(built));
+		rest();
+		player.setAhead(isAhead(current));
+		setReady(true);
+	}
+
+	private void stop() {
+		setReady(false);
+		release(current);
+		current = null;
+		readsTouch = false;
+		stopSources();
+	}
+
+	// A sound that reads the block before begins anew at sample 0 where
+	// first does not follow the one it drew last.
+	private void make(long first) {
+		// After a time in which it was not made there is nothing to fade
+		// from: what waits takes over, and says what it needs of the past.
+		// A sample before due is one made again, which both draw.
+		if (first > due && next != null && next.isComplete()) {
+			swap();
+		}
+		if (first != 0 && (lacksPast(current) ||
+				first != due && current.readsItself())) {
+			player.restart();
+			return;
+		}
+		due = first + BLOCK;
+		if (first == 0) {
+			current.restart();
+			if (next != null) {
+				next.restart();
+			}
+		}
+		inputs.copyTo(frame);
+		frame.soundSample = (int) (first & Integer.MAX_VALUE);
+		frame.frame = (int) (first / BLOCK);
+		frame.time = frame.runtime = (float) (first / (double) rate);
+		frame.timeDelta = BLOCK / (float) rate;
+		frame.frameRate = rate / (float) BLOCK;
+		if (!draw(false, block)) {
+			return;
+		}
+		if (next != null && next.isComplete()) {
+			swap();
+			if (!draw(true, other)) {
+				return;
+			}
+			for (int i = 0; i < block.length; ++i) {
+				float t = (i / 2 + 1f) / BLOCK;
+				block[i] += (other[i] - block[i]) * t;
+			}
+		}
+		player.put(first, block);
+	}
+
+	private boolean draw(boolean again, @NonNull float[] pairs) {
+		pixels.clear();
+		if (builtins == null) {
+			startSources();
+			if (sources.takeWarned()) {
+				tell(sources.withWarnings(built));
+			}
+		}
+		sources.update(host.nanoTime());
+		var problem = current.drawBlock(builtins, frame, again, pixels);
+		if (problem != null) {
+			stop();
+			tell(List.of(atLine("The sound stopped: " + problem)));
+			return false;
+		}
+		for (int i = 0; i < BLOCK; ++i) {
+			pairs[2 * i] = pixels.get(4 * i);
+			pairs[2 * i + 1] = pixels.get(4 * i + 1);
+		}
+		return true;
+	}
+
+	private void startSources() {
+		builtins = new ActiveBuiltins(device, current, sources);
+		synchronized (this) {
+			sources.rest(stands, sourcesPaused);
+		}
+	}
+
+	private void stopSources() {
+		sources.stop();
+		builtins = null;
+	}
+
+	// Nothing draws until it is heard or read: no sensor at all, until
+	// the next block it draws. Else they rest when the picture's do.
+	private synchronized void rest() {
+		if (!audible && !read) {
+			stopSources();
+		}
+		sources.rest(stands, sourcesPaused);
+	}
+
+	private synchronized void setReady(boolean ready) {
+		this.ready = ready;
+		player.setAudible(audible && ready);
+		player.setRead(read && ready);
+	}
+
+	@NonNull
+	private ProjectDiagnostic atLine(@NonNull String message) {
+		return new ProjectDiagnostic(ProjectDiagnostic.Severity.WARNING,
+				message, asked.sound.file(), asked.sound.line());
+	}
+
+	// Unless a newer one was offered.
+	private void tell(@NonNull List<ProjectDiagnostic> problems) {
+		synchronized (this) {
+			if (offered != null || problems.equals(diagnostics)) {
+				return;
+			}
+			diagnostics = List.copyOf(problems);
+			fresh = true;
+		}
+		told.run();
+	}
+
+	// What GL says the sound reads and it cannot: the loudspeaker would
+	// feed the microphone, and a camera belongs to the picture's context.
+	@NonNull
+	private static List<ProjectDiagnostic> notInASound(
+			@NonNull PlanRuntime build) {
+		var errors = new ArrayList<ProjectDiagnostic>();
+		for (var pass : build.passes()) {
+			for (var name : NOT_IN_A_SOUND) {
+				if (pass.uniforms.containsKey(name)) {
+					errors.add(pass.error(name, name.startsWith("mic")
+							? "A sound cannot read micAmplitude: the " +
+							"microphone would hear it; read it in a pass " +
+							"of the picture"
+							: "A sound cannot read the camera, remove " +
+							name));
+				}
+			}
+		}
+		return errors;
+	}
+
+	// Whether it reads the block before and has none: its targets are new.
+	private static boolean lacksPast(@NonNull PlanRuntime build) {
+		return build.needsFrame() && build.readsItself();
+	}
+
+	private static boolean isAhead(@NonNull PlanRuntime build) {
+		var pass = build.passes().get(0);
+		for (var builtin : UniformTable.BUILTINS) {
+			if (pass.uniforms.containsKey(builtin.getName()) &&
+					!AHEAD.contains(builtin.getName())) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private static void release(@Nullable PlanRuntime build) {
+		if (build != null) {
+			build.release();
+		}
+	}
+}

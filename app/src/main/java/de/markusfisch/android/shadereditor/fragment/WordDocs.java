@@ -10,6 +10,7 @@ import android.view.inputmethod.InputMethodManager;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
@@ -31,6 +32,7 @@ import java.util.regex.Pattern;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.opengl.UniformDef;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
+import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.syntax.GlslCompletion;
 import de.markusfisch.android.shadereditor.syntax.GlslDocs;
@@ -222,6 +224,8 @@ public final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 	@Override
 	public boolean has(@NonNull String word) {
 		return UNIFORMS.containsKey(word) ||
+				HostDirective.MICROPHONE.equals(word) ||
+				HostDirective.SOUND.equals(word) ||
 				GlslWords.style(word, 0, word.length()) != Style.IDENTIFIER ||
 				!declared(word).isEmpty();
 	}
@@ -256,6 +260,17 @@ public final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 			showUniform(uniform, !declared(word).isEmpty());
 		} else if (!declared(word).isEmpty()) {
 			showDeclared(declared(word));
+		} else if (HostDirective.MICROPHONE.equals(word) &&
+				host.field(word) == null) {
+			showSource(word, R.string.docs_microphone_kind,
+					R.string.docs_microphone, "#pragma se input " +
+							"microphone\nuniform highp sampler2D samples;");
+		} else if (HostDirective.SOUND.equals(word) &&
+				host.field(word) == null) {
+			showSource(word, R.string.docs_sound_kind, R.string.docs_sound,
+					"#pragma se sound \"Song.frag\"\n" +
+							"#pragma se input sound\n" +
+							"uniform highp sampler2D samples;");
 		} else if (listsUses(word)) {
 			// Declared nowhere the editor knows: its Uses and Rename.
 			show(new DocsSheet.Content(word, view.getContext().getString(
@@ -371,6 +386,15 @@ public final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 				declared ? null : context.getString(R.string.docs_add_uniform),
 				() -> host.addUniforms(List.of(statement)),
 				declared ? name : null, null);
+	}
+
+	// A word of the #pragma se lines.
+	private void showSource(@NonNull String word, @StringRes int kind,
+			@StringRes int text, @NonNull String example) {
+		Context context = view.getContext();
+		show(new DocsSheet.Content(word, context.getString(kind),
+				context.getString(text), example,
+				null, null, null, null), null, null, null, null);
 	}
 
 	// "smoothstep takes edge0, edge1 and x", once for each list of names.
