@@ -133,7 +133,9 @@ final class PlanSupport {
 		}
 		return "initial= stretches " + describe(plan, source) +
 				", linearly" + linear(plan, source) +
-				"start from a pass in format=rgba8";
+				"start from a pass " + (plan.format(source.pass(),
+				source.output()).whole ? "that writes a vec4"
+				: "in format=rgba8");
 	}
 
 	// The formats the targets of a plan are in.

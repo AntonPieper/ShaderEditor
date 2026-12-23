@@ -110,8 +110,8 @@ public class WholeNumbersTest {
 						"initial=\"cells.frag\""), cells("", "vec4")));
 		assertEquals(List.of("main.frag:3: initial= stretches cells.frag, " +
 						"which draws whole numbers, linearly, which whole " +
-						"numbers do not allow, start from a pass in " +
-						"format=rgba8"),
+						"numbers do not allow, start from a pass that " +
+						"writes a vec4"),
 				problems(cells("#pragma se output initial=\"cells.frag\"",
 						"vec4"), CELLS));
 	}
