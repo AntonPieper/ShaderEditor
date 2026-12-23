@@ -55,7 +55,7 @@ public class StageCompletionTest {
 	public void aHostLineOffersTheCommandsOfTheStage() {
 		assertEquals(List.of("input", "control", "draw"),
 				host("#pragma se ", ShaderStage.VERTEX));
-		assertEquals(List.of("input", "target", "control"),
+		assertEquals(List.of("input", "target", "control", "sound"),
 				host("#pragma se ", ShaderStage.FRAGMENT));
 		// An included file has no other: HostDirectives refuses them.
 		assertEquals(List.of("control"),
