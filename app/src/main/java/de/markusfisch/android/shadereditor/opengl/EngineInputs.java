@@ -10,7 +10,7 @@ final class EngineInputs {
 	static final float FIRST_TIME_DELTA = 1f / 60f;
 	// The most a frame is said to have taken, so that frames that
 	// stopped coming for a while are not one long step; two frames'
-	// time where the running shader's fps= is so low that it is more.
+	// time where the frame-rate limit is so low that it is more.
 	static final float LONGEST_TIME_DELTA = .5f;
 	// The rate before frames were counted for the first time.
 	static final float FIRST_FRAME_RATE = 60f;
@@ -213,7 +213,8 @@ final class EngineInputs {
 		}
 	}
 
-	// GL thread. The running shader's fps=, 0 for none.
+	// GL thread. The frame-rate limit that holds, the user's or the running
+	// shader's fps=, 0 for none.
 	void setFps(int fps) {
 		longestDelta = fps > 0
 				? Math.max(LONGEST_TIME_DELTA, 2f / fps)
