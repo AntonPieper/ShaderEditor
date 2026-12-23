@@ -21,7 +21,6 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
-import org.robolectric.annotation.GraphicsMode;
 
 import java.util.List;
 
@@ -32,7 +31,6 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 // The real row at phone width.
 @RunWith(RobolectricTestRunner.class)
 // Names have the width they have on a phone.
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(application = Application.class, qualifiers = "w360dp-h640dp")
 public class FileRowLayoutTest {
 	@Rule
@@ -155,7 +153,6 @@ public class FileRowLayoutTest {
 	// On Android 6 a scroll view does not tell its child the width.
 	@Test
 	@Config(sdk = 23)
-	@GraphicsMode(GraphicsMode.Mode.LEGACY)
 	public void onAndroid6TheNamesAreNoWiderThanWhatShows() {
 		lay(200, false, entry("main.frag", true), entry("fbm.glsl", false));
 		assertTrue(scroll().getWidth() > 0);
