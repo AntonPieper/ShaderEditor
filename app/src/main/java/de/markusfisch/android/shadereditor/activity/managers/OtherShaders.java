@@ -455,8 +455,20 @@ final class OtherShaders implements FolderSource.Decoration,
 			if (dropped == null) {
 				failed.run();
 			} else {
-				projects.communityVersions(dropped, versions ->
-						openPrevious(versions.older(), done));
+				// Its ZIP may have gone since it was listed.
+				projects.communityVersions(dropped, versions -> {
+					if (versions.older() == null) {
+						failed.run();
+						return;
+					}
+					projects.communityReopen(versions.older(), shown -> {
+						if (shown != null) {
+							done.accept(shown);
+						} else {
+							failed.run();
+						}
+					});
+				});
 			}
 			return;
 		}
