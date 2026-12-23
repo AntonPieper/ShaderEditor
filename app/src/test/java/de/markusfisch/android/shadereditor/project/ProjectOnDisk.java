@@ -66,7 +66,30 @@ public final class ProjectOnDisk {
 	}
 
 	public void settle() {
-		steps.settle();
+		if (step == null) {
+			steps.settle();
+			return;
+		}
+		// One task at a time, so that nothing runs unseen between two.
+		while (steps.worker.step() || steps.main.step()) {
+			step.run();
+		}
+	}
+
+	private Runnable step;
+
+	// Run act after every task of the worker and of the main thread.
+	public void onStep(Runnable act) {
+		step = act;
+	}
+
+	public void write(String path, String text) {
+		try {
+			Files.write(new File(root, path).toPath(),
+					text.getBytes(StandardCharsets.UTF_8));
+		} catch (IOException e) {
+			throw new AssertionError(e);
+		}
 	}
 
 	// Run path, and read what it names.

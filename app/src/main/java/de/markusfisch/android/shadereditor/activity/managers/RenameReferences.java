@@ -75,9 +75,7 @@ final class RenameReferences {
 		Rename(@NonNull String key, @NonNull OpenProject project,
 				@NonNull ProjectPath at, @NonNull ProjectPath target,
 				@Nullable ProjectPath other) {
-			ProjectPath otherTo = other != null &&
-					(ShaderLanguage.vertexOf(at.toString()) == null) ==
-							(ShaderLanguage.vertexOf(target.toString()) == null)
+			ProjectPath otherTo = other != null && follows(at, target)
 					? ShaderLanguage.besideOf(target) : null;
 			boolean vertex = otherTo != null &&
 					ShaderLanguage.passOf(at.toString()) != null;
@@ -98,6 +96,26 @@ final class RenameReferences {
 					}
 				}
 			}
+		}
+
+		// Whether the other of X.frag and X.vert goes with at to target: it
+		// stays where the ending changes.
+		static boolean follows(@NonNull ProjectPath at,
+				@NonNull ProjectPath target) {
+			return ShaderLanguage.besideOf(target) != null &&
+					(ShaderLanguage.vertexOf(at.toString()) == null) ==
+							(ShaderLanguage.vertexOf(target.toString()) == null);
+		}
+
+		// As OpenProject.otherLibraries, of each file that moved.
+		void otherLibraries(@NonNull FileTexts.Callback<Boolean> done) {
+			project.otherLibraries(from, to, one -> {
+				if (one || beside == null) {
+					done.done(one);
+				} else {
+					project.otherLibraries(beside, besideTo, done);
+				}
+			});
 		}
 
 		void run(@NonNull FileTexts.Callback<OpenProject.Moved> done) {

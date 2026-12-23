@@ -154,7 +154,7 @@ final class FolderActions {
 	private void rename(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull List<String> names,
 			@NonNull OpenProject.Readers told) {
-		List<HostDirectives.Reference> named = told.lines();
+		List<HostDirectives.Reference> named = told.all();
 		// Its own name, also where a row names it by its path.
 		String old = path.getFileName();
 		names.remove(old);
@@ -162,9 +162,17 @@ final class FolderActions {
 		RenameDialog.Shown[] shown = {null};
 		// The lines of every file of the folder that name it change with it.
 		CharSequence also = RenameReferences.sentence(activity, named);
+		CharSequence own = RenameReferences.sentence(activity, told.lines());
 		shown[0] = RenameDialog.show(activity, R.string.nav_rename,
-				R.string.nav_rename, old, name ->
-						NewSheet.describe(activity, naming.check(name), name),
+				R.string.nav_rename, old, name -> {
+					ProjectPath to = sibling(path, name);
+					// Not yet there when the dialog opens, with the old name.
+					if (shown[0] != null && to != null) {
+						shown[0].tells(RenameReferences.Rename.follows(path, to)
+								? also : own);
+					}
+					return NewSheet.describe(activity, naming.check(name), name);
+				},
 				told.givenUp() ? readers(told)
 						: also == null ? uses(project, path) : null,
 				also, name -> {
@@ -225,7 +233,7 @@ final class FolderActions {
 	private void move(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull Level from,
 			@NonNull OpenProject.Readers told) {
-		List<HostDirectives.Reference> named = told.lines();
+		List<HostDirectives.Reference> named = told.all();
 		String file = path.getFileName();
 		host.chooseFolder(from, file, (chooser, level, name) -> {
 			ProjectPath to = ProjectPath.parse(level.path() != null
@@ -240,7 +248,7 @@ final class FolderActions {
 				if (moved instanceof OpenProject.Renamed) {
 					RenameReferences.change(project, named, rename.from,
 							rename.to, rename,
-							() -> project.otherLibraries(path, to, other ->
+							() -> rename.otherLibraries(other ->
 							host.tell(moved(file, name, told, other),
 									() -> undo(rename),
 									() -> holds.release(project))));
