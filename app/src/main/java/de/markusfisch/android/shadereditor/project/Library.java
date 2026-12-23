@@ -93,8 +93,10 @@ public final class Library {
 		} catch (IOException e) {
 			// What was found until it could not be read is the list.
 		}
-		Collections.sort(found, (a, b) -> Long.compare(b.modified(),
-				a.modified()));
+		// By name where the time is the same, as in what a clone wrote.
+		Collections.sort(found, (a, b) -> a.modified() != b.modified()
+				? Long.compare(b.modified(), a.modified())
+				: a.name().compareTo(b.name()));
 		return found;
 	}
 

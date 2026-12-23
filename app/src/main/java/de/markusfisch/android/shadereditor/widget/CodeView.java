@@ -688,6 +688,12 @@ public class CodeView extends View {
 		return document;
 	}
 
+	// As its document: read, selected and copied from, with no caret and no
+	// keyboard. The document refuses what edits it all the same.
+	boolean isReadOnly() {
+		return document != null && document.isReadOnly();
+	}
+
 	int inputType() {
 		return inputType;
 	}
@@ -1260,7 +1266,7 @@ public class CodeView extends View {
 	@Override
 	public CharSequence getAccessibilityClassName() {
 		// While a tap is heard the code takes no input: no edit box.
-		return (onTap != null ? TextView.class : EditText.class).getName();
+		return (onTap != null || isReadOnly() ? TextView.class : EditText.class).getName();
 	}
 
 	// Takes text dragged over the view, as TextView does: the caret
@@ -1273,7 +1279,8 @@ public class CodeView extends View {
 		}
 		switch (event.getAction()) {
 			case DragEvent.ACTION_DRAG_STARTED:
-				return onTap == null && event.getClipDescription() != null &&
+				return onTap == null && !isReadOnly() &&
+						event.getClipDescription() != null &&
 						event.getClipDescription().hasMimeType("text/*");
 			case DragEvent.ACTION_DRAG_ENTERED:
 				requestFocus();
@@ -1305,12 +1312,12 @@ public class CodeView extends View {
 
 	@Override
 	public boolean onCheckIsTextEditor() {
-		return true;
+		return !isReadOnly();
 	}
 
 	@Override
 	public InputConnection onCreateInputConnection(EditorInfo outAttrs) {
-		if (document == null) {
+		if (document == null || isReadOnly()) {
 			return null;
 		}
 		outAttrs.inputType = inputType;
@@ -2090,7 +2097,11 @@ public class CodeView extends View {
 				Toast.LENGTH_SHORT).show();
 	}
 
+	// Null when no result is taken: the text is read only then.
 	private ActivityResultRegistry resultRegistry() {
+		if (isReadOnly()) {
+			return null;
+		}
 		for (Context context = getContext(); context instanceof ContextWrapper;
 				context = ((ContextWrapper) context).getBaseContext()) {
 			if (context instanceof ActivityResultRegistryOwner owner) {
@@ -2127,7 +2138,7 @@ public class CodeView extends View {
 		ClipboardManager manager = clipboardManager();
 		int[] ids = TextActions.offered(selection.start(), selection.end(),
 				document.text().length(),
-				manager != null && manager.hasPrimaryClip());
+				manager != null && manager.hasPrimaryClip(), isReadOnly());
 		if (selectedWord() == null) {
 			return ids;
 		}
@@ -2199,10 +2210,7 @@ public class CodeView extends View {
 		toolbar.show();
 		if (starting && toolbar.isShown() &&
 				!document.selection().isEmpty()) {
-			InputMethodManager imm = inputMethodManager();
-			if (imm != null) {
-				imm.showSoftInput(this, 0);
-			}
+			showKeyboard();
 		}
 	}
 
@@ -2335,10 +2343,7 @@ public class CodeView extends View {
 			requestFocus();
 		}
 		performClick();
-		InputMethodManager imm = inputMethodManager();
-		if (imm != null) {
-			imm.showSoftInput(this, 0);
-		}
+		showKeyboard();
 		return true;
 	}
 
@@ -2468,6 +2473,13 @@ public class CodeView extends View {
 		}
 	}
 
+	private void showKeyboard() {
+		InputMethodManager imm = inputMethodManager();
+		if (imm != null && !isReadOnly()) {
+			imm.showSoftInput(this, 0);
+		}
+	}
+
 	private InputMethodManager inputMethodManager() {
 		return (InputMethodManager) getContext().getSystemService(
 				Context.INPUT_METHOD_SERVICE);
@@ -2515,10 +2527,7 @@ public class CodeView extends View {
 		tapEnded = heard != null;
 		showCaretHandle();
 		requestFocus();
-		InputMethodManager imm = inputMethodManager();
-		if (imm != null) {
-			imm.showSoftInput(this, 0);
-		}
+		showKeyboard();
 		performClick();
 	}
 
@@ -2572,7 +2581,7 @@ public class CodeView extends View {
 		select(offset, offset);
 		requestFocus();
 		performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-		caretHandle = true;
+		caretHandle = !isReadOnly();
 		startDrag(DRAG_WORDS, x, y);
 	}
 
@@ -2788,10 +2797,7 @@ public class CodeView extends View {
 			touch.dragChars(offset, offset);
 		}
 		select(touch.anchor(), touch.head());
-		InputMethodManager imm = inputMethodManager();
-		if (imm != null) {
-			imm.showSoftInput(this, 0);
-		}
+		showKeyboard();
 	}
 
 	// Opens the context menu at x, y, before Android 7 the toolbar, for
@@ -2963,7 +2969,7 @@ public class CodeView extends View {
 
 	private void showCaretHandle() {
 		handler.removeCallbacks(hideCaretHandle);
-		if (touched != null && touched.isEmpty()) {
+		if (touched != null && touched.isEmpty() && !isReadOnly()) {
 			caretHandle = true;
 			handler.postDelayed(hideCaretHandle, CARET_HANDLE);
 			invalidate();
@@ -3533,7 +3539,7 @@ public class CodeView extends View {
 
 	private void restartBlink() {
 		handler.removeCallbacks(blink);
-		caretOn = document != null && isAttachedToWindow() &&
+		caretOn = document != null && !isReadOnly() && isAttachedToWindow() &&
 				hasWindowFocus() && isFocused() &&
 				document.selection().isEmpty();
 		if (caretOn) {

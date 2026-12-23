@@ -8,14 +8,17 @@ final class TextActions {
 	private TextActions() {
 	}
 
-	static int[] offered(int start, int end, int length, boolean clip) {
+	static int[] offered(int start, int end, int length, boolean clip,
+			boolean readOnly) {
 		int[] ids = new int[5];
 		int n = 0;
 		if (start < end) {
-			ids[n++] = android.R.id.cut;
+			if (!readOnly) {
+				ids[n++] = android.R.id.cut;
+			}
 			ids[n++] = android.R.id.copy;
 		}
-		if (clip) {
+		if (clip && !readOnly) {
 			ids[n++] = android.R.id.paste;
 		}
 		if (start < end) {
