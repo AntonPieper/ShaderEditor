@@ -157,6 +157,76 @@ public class SafProjectFilesChangeTest {
 		assertEquals(Set.of("x.glsl", "b.glsl"), stored("include"));
 	}
 
+	// A storage that moves and then cannot give the file its name, or gives
+	// it another one, is left as it was, without the folder made for it.
+	@Test
+	public void aMoveThatCannotRenameIsTakenBack() {
+		for (String otherName : new String[]{null, "main.frag.txt"}) {
+			FakeDocuments failing = new FakeDocuments() {
+				@Override
+				public String rename(String id, String name)
+						throws java.io.IOException {
+					if (!name.equals("main.frag")) {
+						return super.rename(id, name);
+					} else if (otherName == null) {
+						throw new IllegalStateException("rename refused");
+					}
+					return super.rename(id, otherName);
+				}
+			};
+			failing.put("One.frag", "x");
+			SafProjectFiles linked = new SafProjectFiles(failing,
+					failing.root.id, true);
+			assertRefused(Refusal.FAILED, linked.rename(path("One.frag"),
+					path("One/main.frag")));
+			assertEquals(List.of("One.frag"), names(failing));
+		}
+	}
+
+	@Test
+	public void aRefusedMoveLeavesNoFolder() {
+		FakeDocuments failing = new FakeDocuments() {
+			@Override
+			public String move(String id, String from, String to) {
+				throw new IllegalStateException("move refused");
+			}
+		};
+		failing.put("One.frag", "x");
+		assertRefused(Refusal.FAILED, new SafProjectFiles(failing,
+				failing.root.id, true).rename(path("One.frag"),
+				path("a/b/main.frag")));
+		assertEquals(List.of("One.frag"), names(failing));
+	}
+
+	// Where it cannot be taken back either, the answer says so.
+	@Test
+	public void aMoveThatCannotBeTakenBackIsPartial() {
+		FakeDocuments failing = new FakeDocuments() {
+			@Override
+			public String rename(String id, String name) {
+				throw new IllegalStateException("rename refused");
+			}
+
+			@Override
+			public String move(String id, String from, String to)
+					throws java.io.IOException {
+				if (to.equals(root.id)) {
+					throw new IllegalStateException("move refused");
+				}
+				return super.move(id, from, to);
+			}
+		};
+		failing.put("One.frag", "x");
+		assertRefused(Refusal.PARTIAL, new SafProjectFiles(failing,
+				failing.root.id, true).rename(path("One.frag"),
+				path("One/main.frag")));
+	}
+
+	private static List<String> names(FakeDocuments of) {
+		return of.nodes.values().stream().filter(node -> node != of.root)
+				.map(node -> node.name).toList();
+	}
+
 	@Test
 	public void renamesOnlyWhatTheFlagsOffer() {
 		documents.put("a.glsl", "a").flags =
