@@ -16,6 +16,7 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.widget.WholeNumberRule;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class)
@@ -25,7 +26,7 @@ public class TextSizeSettingTest {
 
 	@Test
 	public void onlyAWholeNumberFrom8To40IsASize() {
-		var rule = new TextSizeSetting.Rule();
+		var rule = new WholeNumberRule(8, 40, 0, "", 0);
 		for (String wrong : new String[]{"", "0", "-9", "7", "41", "1e9",
 				"0,4", "12.5", "40 %"}) {
 			assertNull(wrong, rule.read(activity, wrong).value());

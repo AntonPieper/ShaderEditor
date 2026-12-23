@@ -7,13 +7,13 @@ import androidx.annotation.NonNull;
 import androidx.fragment.app.Fragment;
 import androidx.preference.ListPreference;
 
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.widget.NumberDialog;
+import de.markusfisch.android.shadereditor.widget.WholeNumberRule;
 
 // The text size: the listed ones, one's own, and Other… to type one.
 final class TextSizeSetting {
@@ -36,7 +36,8 @@ final class TextSizeSetting {
 			}
 			NumberDialog.show(fragments, FIELD, R.string.text_size,
 					R.string.number_text_size_label, setting.getValue(),
-					InputType.TYPE_CLASS_NUMBER, new Rule());
+					InputType.TYPE_CLASS_NUMBER, new WholeNumberRule(LEAST, MOST,
+							0, "", 0));
 			return false;
 		});
 		fragments.setFragmentResultListener(FIELD, screen, (key, result) ->
@@ -63,26 +64,5 @@ final class TextSizeSetting {
 		sizes.add(OTHER);
 		setting.setEntries(entries.toArray(new CharSequence[0]));
 		setting.setEntryValues(sizes.toArray(new CharSequence[0]));
-	}
-
-	// A whole number of sp.
-	record Rule() implements NumberDialog.Rule {
-		@NonNull
-		@Override
-		public NumberDialog.Reading read(@NonNull Context context,
-				@NonNull String text) {
-			String value = null;
-			try {
-				var size = new BigDecimal(text);
-				if (size.compareTo(BigDecimal.valueOf(LEAST)) >= 0 &&
-						size.compareTo(BigDecimal.valueOf(MOST)) <= 0) {
-					value = String.valueOf(size.intValueExact());
-				}
-			} catch (NumberFormatException | ArithmeticException e) {
-				// None.
-			}
-			return new NumberDialog.Reading(value, context.getString(
-					R.string.number_range, LEAST, MOST));
-		}
 	}
 }
