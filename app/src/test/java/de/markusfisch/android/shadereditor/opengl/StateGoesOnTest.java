@@ -360,11 +360,63 @@ public class StateGoesOnTest {
 		resume();
 		assertTexels("presented", previous,
 				device.texels.get(readBy("before")));
+		// What comes back with it draws no pass again, only the surface.
+		int from = device.draws.size();
 		engine.continuePlan(plan, 1f, "main.frag", List.of(), null);
 		frame();
-		assertEquals(2f, last("state")[2], 0f);
-		assertTexels("drawn again", previous,
-				device.texels.get(readBy("before")));
+		assertEquals(0, drawsOf("self", from) + drawsOf("before", from));
+		assertEquals(1, device.draws.size() - from);
+	}
+
+	// The host sets the broken text again as it comes back.
+	@Test
+	public void homeAndBackWithAnErrorInTheTextGoesOn() {
+		show(sim(""), 3);
+		var broken = prepare("main.frag", "#include \"gone\"\n");
+		engine.setPlan(broken, 1f, "main.frag", null);
+		frame();
+		pause();
+		engine.continuePlan(broken, 1f, "main.frag", List.of(), null);
+		resume();
+		assertEquals(4f, last("state")[2], 0f);
+	}
+
+	@Test
+	public void anEditThatHadNotDrawnStartsAnewAfterAReturn() {
+		show(sim(""), 3);
+		engine.setPlan(sim("// newer"), 1f, "main.frag", null);
+		pause();
+		engine.continuePlan(sim("// newer"), 1f, "main.frag", List.of(),
+				null);
+		resume();
+		assertEquals(0f, last("state")[2], 0f);
+	}
+
+	// A build set to go on that fails leaves the state to what drew it.
+	@Test
+	public void aBuildThatGoesOnAndFailsDoesNotTakeTheStateAway() {
+		show(sim(""), 3);
+		pause();
+		engine.continuePlan(prepare("main.frag", "#include \"gone\"\n"), 1f,
+				"main.frag", List.of(), null);
+		resume();
+		assertEquals(3f, last("state")[2], 0f);
+	}
+
+	// A panel open over the pause: its values in the text, then uniforms.
+	@Test
+	public void buildsThatGoOnFromOneAnotherKeepTheState() {
+		show(sim(""), 3);
+		engine.continuePlan(sim("// uniforms"), 1f, "main.frag", List.of(),
+				null);
+		frame();
+		pause();
+		engine.continuePlan(sim("// values"), 1f, "main.frag", List.of(),
+				null);
+		engine.continuePlan(sim("// uniforms"), 1f, "main.frag", List.of(),
+				null);
+		resume();
+		assertEquals(4f, last("state")[2], 0f);
 	}
 
 	@Test

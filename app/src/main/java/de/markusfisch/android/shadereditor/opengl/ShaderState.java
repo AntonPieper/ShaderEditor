@@ -42,9 +42,12 @@ final class ShaderState {
 
 	@NonNull
 	final Object picture;
-	// Changes where a build goes on from the one that had it.
+	// The files that drew it, and those of the last build set to go on
+	// from them, which may draw it as well.
 	@NonNull
-	private volatile Map<ProjectPath, ProjectFiles.Content> files;
+	private final Map<ProjectPath, ProjectFiles.Content> files;
+	@Nullable
+	private volatile Map<ProjectPath, ProjectFiles.Content> next;
 	@NonNull
 	final EngineInputs.Clock clock;
 	// The sample of the sound heard last.
@@ -80,16 +83,19 @@ final class ShaderState {
 		pasts = null;
 	}
 
-	// Whether it is of a build of these files of picture.
+	// Whether a build of these files of picture may take it.
 	boolean isOf(@NonNull Object picture,
 			@NonNull Map<ProjectPath, ProjectFiles.Content> files) {
+		var next = this.next;
 		return pasts != null && this.picture.equals(picture) &&
-				Preparation.sameFiles(this.files, files);
+				(Preparation.sameFiles(this.files, files) || next != null &&
+						Preparation.sameFiles(next, files));
 	}
 
-	// The build of files goes on from the one it was taken of.
+	// A build of files goes on from one that may take it. Where that build
+	// fails, the files that drew it still do.
 	void goOnIn(@NonNull Map<ProjectPath, ProjectFiles.Content> files) {
-		this.files = files;
+		next = files;
 	}
 
 	long bytes() {

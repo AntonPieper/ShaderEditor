@@ -425,13 +425,16 @@ public final class ShaderEngine {
 	public void continuePlan(@NonNull Preparation preparation, float quality,
 			@NonNull Object picture, @NonNull List<Tuning> tunings,
 			@Nullable Tuning.Listener heard) {
+		var before = shaders.latest();
 		shaders.offer(request(), new Offer(
 				new PlanShader(preparation, quality, AS_PREPARED.textureFix(),
 						tunings, heard),
 				preparation, 0, AS_PREPARED, picture, true));
-		// Also where nothing draws it before the context is gone.
+		// Also where nothing draws it before the context is gone; not where
+		// the build before is an edit that had not drawn, or did not build.
 		var state = kept;
-		if (state != null && state.picture.equals(picture)) {
+		if (state != null && before != null && state.isOf(picture,
+				before.shader().preparation().files())) {
 			state.goOnIn(preparation.files());
 		}
 	}
@@ -971,6 +974,13 @@ public final class ShaderEngine {
 						.continues() &&
 				shaders.nextIsSamePicture() &&
 				next.quality() == drawing.quality();
+		// Paused, the same text has nothing to draw again.
+		boolean same = continues &&
+				shaders.nextRevision().shader().shader().tunings().isEmpty() &&
+				shaders.currentRevision().shader().shader().tunings().isEmpty() &&
+				Preparation.sameFiles(shaders.nextRevision().shader().shader()
+						.preparation().files(), shaders.currentRevision()
+						.shader().shader().preparation().files());
 		// Its targets come before the current build goes, so a build
 		// that cannot draw leaves the current one drawing.
 		var targetErrors = new ArrayList<ProjectDiagnostic>();
@@ -1044,7 +1054,8 @@ public final class ShaderEngine {
 		if (listener != null && shaders.showsEarlier()) {
 			listener.onLastPicture(true);
 		}
-		return continues ? Playback.Swap.CONTINUED : Playback.Swap.NEW;
+		return !continues ? Playback.Swap.NEW : same
+				? Playback.Swap.NONE : Playback.Swap.CONTINUED;
 	}
 
 	// After a resize. False when no target changed its size, so they keep
