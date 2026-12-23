@@ -12,6 +12,7 @@ import android.widget.TextView;
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.os.BundleCompat;
@@ -1259,7 +1260,8 @@ public final class LibraryScreen implements ShaderScreen {
 				return;
 			}
 			case READ_ONLY -> {
-				tellReadOnly(open);
+				// Nothing was changed that a copy could keep.
+				tellReadOnly(open, R.string.file_read_only_add);
 				return;
 			}
 			default -> {
@@ -1301,8 +1303,12 @@ public final class LibraryScreen implements ShaderScreen {
 	// stays long enough to be read and reached, which a long message's
 	// 2.75 s are not.
 	private void tellReadOnly(@NonNull ProjectFile file) {
+		tellReadOnly(file, R.string.file_read_only);
+	}
+
+	private void tellReadOnly(@NonNull ProjectFile file, @StringRes int said) {
 		String name = file.getProject().name();
-		Message.make(activity, activity.getString(R.string.file_read_only,
+		Message.make(activity, activity.getString(said,
 						name != null ? name : file.getTitle()),
 				READ_ONLY_MILLIS)
 				.setAction(R.string.duplicate_shader, v -> file.saveCopy())
