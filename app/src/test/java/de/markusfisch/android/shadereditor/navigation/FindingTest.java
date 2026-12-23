@@ -337,6 +337,19 @@ public class FindingTest {
 				.get(0)));
 	}
 
+	// A main.frag larger than the editor opens is not offered to run.
+	@Test
+	public void aMainTooLargeToOpenKeepsItsRowAndItsWords() {
+		Finding finding = new Finding(words());
+		finding.add(root(false, false), List.of(new OpenProject.Item(
+				ProjectPath.parse("Ink/main.frag").value(), false,
+				Face.LARGEST + 1, 0)));
+
+		Row found = rows(finding, "ink").get(0);
+		assertEquals(Row.Kind.OTHER, found.kind());
+		assertEquals(Tap.SAY_WHY, Tap.of(found.kind(), false));
+	}
+
 	private static Finding.Root root(boolean explore, boolean near) {
 		return new Finding.Root(explore ? "examples" : "abcd1234",
 				explore ? "\u0000explore/" : KEY,

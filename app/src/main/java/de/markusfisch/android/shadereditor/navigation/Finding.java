@@ -423,7 +423,8 @@ public final class Finding {
 						entry.item.size()));
 		// A folder's main.frag is the folder as a shader, named without
 		// an ending, which says nothing of what it is.
-		if (entry.main()) {
+		// One the editor cannot open stays what it was said to be.
+		if (entry.main() && listed.kind() == Row.Kind.TEXT) {
 			listed = new Row(listed.key(), Row.Kind.SHADER, listed.picture(),
 					listed.name(), listed.detail(), listed.changed(),
 					listed.enters(), listed.marks(), listed.actions());
