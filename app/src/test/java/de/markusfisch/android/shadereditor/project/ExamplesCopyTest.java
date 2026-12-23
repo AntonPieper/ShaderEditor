@@ -136,7 +136,7 @@ public class ExamplesCopyTest {
 				paths.add(read);
 			}
 		}
-		Map<ProjectPath, ProjectPath> places = library.places(shader, paths);
+		Map<ProjectPath, ProjectPath> places = library.places(shader, paths, null);
 		assertNotNull(places);
 		Library.Copy copy = library.copy(places);
 		for (ProjectPath path : paths) {
