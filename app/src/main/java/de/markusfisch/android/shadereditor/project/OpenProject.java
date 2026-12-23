@@ -1483,6 +1483,14 @@ public final class OpenProject {
 						worker.execute(() -> keepProject(from, to));
 					}
 					renamed(move, held, done);
+					// Its document, if any, sees what keepProject wrote.
+					afterWorker(() -> {
+						FileRecord open = loaded(ProjectManifest.beside(from));
+						if (open != null) {
+							open.whenIdle(() -> check(open, new HashSet<>(),
+									this::trim));
+						}
+					});
 				}
 			});
 		});
@@ -2358,9 +2366,10 @@ public final class OpenProject {
 	// Whether path alone makes the project of file, which has <...> lines.
 	private static boolean needs(ProjectPath file, Text text,
 			ProjectPath path, ProjectFiles files) {
-		return !file.equals(path) && !Objects.equals(
-				libraries(files, file, null), libraries(files, file, path)) &&
-				readsLibrary(file, text, files);
+		// The text first: a file without such lines needs no folder listed.
+		return !file.equals(path) && readsLibrary(file, text, files) &&
+				!Objects.equals(libraries(files, file, null),
+						libraries(files, file, path));
 	}
 
 	private static boolean readsLibrary(ProjectPath file, byte[] bytes,

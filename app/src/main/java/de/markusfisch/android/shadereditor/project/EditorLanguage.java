@@ -84,7 +84,7 @@ public final class EditorLanguage {
 				ProjectParseResult<ProjectPath> below = close > 0
 						? ProjectPath.parse(argument.substring(1, close))
 						: null;
-				if (marker == null && !searched) {
+				if (!searched) {
 					searched = true;
 					marker = ProjectManifest.marker(file, files.noProject(),
 							files::exists);

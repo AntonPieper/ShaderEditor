@@ -16,6 +16,7 @@ import de.markusfisch.android.shadereditor.project.HostDirectives;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectOnDisk;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.ProjectStore;
 
 // Renames, moves and deletions where files name a library, UX 6.
 public class LibRenameTest {
@@ -62,6 +63,24 @@ public class LibRenameTest {
 				text("main.frag"));
 		// The moved file's own line names the library still.
 		assertEquals(X, disk.stored("x.glsl"));
+	}
+
+	// The manifest is in memory, as after a look at it.
+	@Test
+	public void anOpenManifestSeesWhatTheRenameAndUndoWrite()
+			throws IOException {
+		open();
+		rename("main.frag", "a.frag");
+		project.load(path("shader-project.json"), ProjectStore.UNKNOWN,
+				problem -> {
+				});
+		disk.settle();
+		rename("a.frag", "b.frag");
+		assertEquals(List.of(), disk.messages(path("b.frag")));
+		RenameReferences.takeBack(rename, moved -> {
+		});
+		disk.settle();
+		assertEquals(List.of(), disk.messages(path("a.frag")));
 	}
 
 	@Test
