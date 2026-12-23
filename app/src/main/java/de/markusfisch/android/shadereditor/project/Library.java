@@ -196,6 +196,7 @@ public final class Library {
 		return new PictureStore(state(),
 				this::enter, List.of(new LibrarySettings(
 				new File(state(), "settings"), null),
+				new ChosenValues(state()),
 				Previews.follower(state()),
 				WallpaperSnapshots.follower(
 						new File(appFiles, "wallpaper"))));

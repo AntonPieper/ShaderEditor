@@ -59,9 +59,7 @@ final class FileRecord {
 
 	// A rename gives it another path.
 	ProjectPath path;
-	// What the view keeps for the document, and the tickets of the timers
-	// that flush it.
-	Object state;
+	// The tickets of the timers that flush the document.
 	Document.Listener listener;
 	int timer;
 	int limit;

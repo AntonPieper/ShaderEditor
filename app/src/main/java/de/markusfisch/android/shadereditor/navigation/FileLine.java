@@ -42,13 +42,13 @@ public final class FileLine {
 	 *                example, which is called by its folder
 	 * @param by      who made somebody else's, as its tile says it
 	 */
-	public static List<String> inExplore(String explore, String path,
-			String name, String by) {
+	public static List<String> inExplore(String explore, String place,
+			String path, String name, String by) {
 		String called = name != null ? name : example(path);
 		if (called == null) {
-			return List.of(PathText.join(explore));
+			return List.of(PathText.join(explore, place));
 		}
-		String whole = PathText.join(explore, called);
+		String whole = PathText.join(explore, place, called);
 		return name != null
 				? List.of(whole + " \u00b7 " + by, whole,
 						PathText.join(called))

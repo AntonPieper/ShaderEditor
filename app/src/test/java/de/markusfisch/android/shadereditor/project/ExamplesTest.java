@@ -47,6 +47,31 @@ public class ExamplesTest {
 		return shaders;
 	}
 
+	// The GLSL ES version each file of an example is in where it says
+	// none, as the editor reads it, by its name in BundledShaders.
+	public static Map<String, Integer> includedVersions() {
+		Map<String, Integer> versions = new HashMap<>();
+		DirectoryProjectFiles files = new DirectoryProjectFiles(folder());
+		for (ProjectPath entry : shaders()) {
+			RenderPlan plan = Preparation.prepare(files, entry,
+					ProjectLimits.DEFAULT, BuiltinNames.ALL).plan();
+			if (plan == null) {
+				continue;
+			}
+			BuiltTrees trees = BuiltTrees.of(plan, null);
+			for (RenderPlan.Program program : plan.programs()) {
+				for (SourceLocation at : program.sourceMap().lines()) {
+					if (at.isGenerated() || at.includedFrom() == null) {
+						continue;
+					}
+					versions.merge("examples/" + at.file(), IncludedNames.of(
+							trees, at.file()).version(at.file()), Math::max);
+				}
+			}
+		}
+		return versions;
+	}
+
 	@Test
 	public void everyExamplePreparesWithoutAWarning() {
 		DirectoryProjectFiles files = new DirectoryProjectFiles(folder());

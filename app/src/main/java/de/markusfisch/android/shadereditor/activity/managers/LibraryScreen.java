@@ -16,12 +16,13 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.os.BundleCompat;
 import androidx.core.util.Consumer;
+import androidx.core.view.ViewCompat;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 import org.jetbrains.annotations.Contract;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
@@ -49,6 +50,7 @@ import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Others;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.project.Control;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
@@ -56,11 +58,13 @@ import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.TargetLine;
 import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyJson;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
+import de.markusfisch.android.shadereditor.tuning.Adjusting;
 import de.markusfisch.android.shadereditor.tuning.TunedPlace;
 import de.markusfisch.android.shadereditor.tuning.TuningSession;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.widget.DocsSheet;
 import de.markusfisch.android.shadereditor.widget.CodeView;
+import de.markusfisch.android.shadereditor.widget.ControlPanel;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.PassesSheet;
 import de.markusfisch.android.shadereditor.widget.TuningBar;
@@ -190,6 +194,52 @@ public final class LibraryScreen implements ShaderScreen {
 	private TuningSession tuning;
 	@Nullable
 	private CodeView tuningCode;
+	// What runs offers to adjust, its panel, and what showed before it
+	// opened; Back is Done.
+	private Adjusting adjusting = new Adjusting(new Adjusting.Host() {
+		@Override
+		public void build(@NonNull Map<Control.Key, double[]> values,
+				boolean open) {
+			files.adjust(values, open);
+		}
+
+		@Override
+		public boolean set(@NonNull Control.Key key,
+				@NonNull double[] value) {
+			return files.setAdjusted(key, value);
+		}
+
+		@Override
+		public void setSpeed(float speed) {
+			shaderViewManager.setSpeed(speed);
+		}
+
+		@Override
+		public void keep(@NonNull Adjusting.Shader shader,
+				@NonNull List<Control> controls,
+				@NonNull Map<Control.Key, double[]> values,
+				@NonNull Runnable refused) {
+			holds.projects().setChosen(shader.folder(), shader.path(),
+					controls, values, problem -> {
+				if (problem != null) {
+					refused.run();
+					Message.show(activity, problem);
+				}
+			});
+		}
+	});
+	private ControlPanel controlPanel;
+	private boolean codeBeforeAdjusting;
+	// What runs, named as the drawer names it.
+	@NonNull
+	private String adjustName = "";
+	private final OnBackPressedCallback backAdjusts =
+			new OnBackPressedCallback(false) {
+				@Override
+				public void handleOnBackPressed() {
+					closeAdjust();
+				}
+			};
 	private final OnBackPressedCallback backTunes =
 			new OnBackPressedCallback(false) {
 				@Override
@@ -374,7 +424,7 @@ public final class LibraryScreen implements ShaderScreen {
 		});
 		files = new ProjectFileManager(activity, editorFragment, holds,
 				createProjectFileListener(),
-				(preparation, nothingRuns, quality) -> {
+				(preparation, nothingRuns, quality, speed, given) -> {
 					if (preparation != null) {
 						ProjectFile file = files.file();
 						String key = files.key();
@@ -383,31 +433,33 @@ public final class LibraryScreen implements ShaderScreen {
 						ProjectPath running = project != null
 								? project.running() : null;
 						OpenProject.Build built = files.build();
+						ProjectHolds.Picture picture = files.picture();
 						looks.quality(files.key(), running, quality,
 								kept -> {
 									if (file != null) {
 										file.setQuality(kept);
 									}
-									if (key != null && running != null &&
+									if (picture == null || key != null &&
 											!mayRun(key, running)) {
+										given.run();
 										return;
 									}
+									shaderViewManager.setSpeed(speed);
 									// What another folder showed never stays when this fails.
 									shaderViewManager.setPlan(
-											preparation, kept,
-											Arrays.asList(key, running),
-											project != null
-													? holds.takeDrawn(project)
-													: null);
+											preparation, kept, picture,
+											picture.drawn());
 									// A sheet that came back opened before they were set.
 									passesViewChanged();
 									looks.ran(key, running, project, built);
+									given.run();
 								});
 					} else {
 						// No build reports, so only the manifest can be wrong.
 						forgetHeldMessage();
 						showNothing();
 						shaderViewListener.onInfoLog(nothingRuns);
+						given.run();
 					}
 				}, shaderViewManager);
 		tuningBar = activity.findViewById(R.id.tuning_bar);
@@ -421,6 +473,17 @@ public final class LibraryScreen implements ShaderScreen {
 		});
 		activity.getOnBackPressedDispatcher().addCallback(activity,
 				backTunes);
+		controlPanel = activity.findViewById(R.id.control_panel);
+		controlPanel.setCeiling(activity.findViewById(R.id.content_frame));
+		activity.getOnBackPressedDispatcher().addCallback(activity,
+				backAdjusts);
+		View adjust = activity.findViewById(R.id.adjust);
+		ViewCompat.setTooltipText(adjust, activity.getText(R.string.adjust));
+		adjust.setOnClickListener(v -> {
+			if (!closeAdjust()) {
+				openAdjust();
+			}
+		});
 		editorFragment.setOnErrorSelectedListener(this::goToError);
 		editorFragment.setOnShaderToyShaderListener(this::askToImport);
 		passes = new PassesSheet(activity, shaderViewManager, editorFragment,
@@ -661,6 +724,7 @@ public final class LibraryScreen implements ShaderScreen {
 		// The value is kept, as Back keeps it, and the code shows again before
 		// what shows is kept.
 		leaveTuning();
+		closeAdjust();
 		state.putString(OPEN, openState().encode());
 		state.putBoolean(STEPS_OPEN, steps.isOpen());
 		state.putParcelableArrayList(PAGE_BACK,
@@ -705,6 +769,7 @@ public final class LibraryScreen implements ShaderScreen {
 	@Override
 	public void onStop() {
 		leaveTuning();
+		closeAdjust();
 		// What was looked at is what the next start shows. A Markdown page
 		// is its file's alone, so it leaves what was kept; a process ended
 		// before this leaves what the stop before kept.
@@ -726,6 +791,18 @@ public final class LibraryScreen implements ShaderScreen {
 				open.save(false);
 			}
 		}
+	}
+
+	@Override
+	public boolean toFileBefore() {
+		ProjectFile file = files.file();
+		ProjectPath before = file != null && file == open
+				? file.getProject().before(file.getPath())
+				: null;
+		if (before != null) {
+			files.switchTo(before);
+		}
+		return before != null;
 	}
 
 	@Override
@@ -939,6 +1016,7 @@ public final class LibraryScreen implements ShaderScreen {
 		if (!(open instanceof ProjectFile file) || files.isTuning()) {
 			return;
 		}
+		closeAdjust();
 		if (!ShaderEditorApp.preferences.doesRunInBackground()) {
 			// Only a picture behind the code can show the number.
 			Message.show(activity, R.string.file_runs_behind_code);
@@ -1707,10 +1785,89 @@ public final class LibraryScreen implements ShaderScreen {
 				});
 	}
 
+	// The panel of what runs: its build has the controls as uniforms while
+	// it is open, and keeps what is chosen beside the shader.
+	private void openAdjust() {
+		files.endTuning(true);
+		steps.close();
+		passes.close();
+		// Over the code it shows the picture, as tuning does.
+		codeBeforeAdjusting = editorFragment.isCodeVisible();
+		if (codeBeforeAdjusting) {
+			uiManager.toggleCodeVisibility();
+		}
+		adjusting.open();
+		controlPanel.open(adjusting, this::closeAdjust);
+		backAdjusts.setEnabled(true);
+		uiManager.setAdjust(true, true, adjusting.anyChanged());
+	}
+
+	@Override
+	public boolean closeAdjust() {
+		if (!adjusting.isOpen()) {
+			return false;
+		}
+		boolean changed = adjusting.close();
+		hideAdjust();
+		uiManager.setAdjust(true, false, adjusting.anyChanged());
+		// Once ever it says what stays.
+		if (changed && ShaderEditorApp.preferences.firstKeptControls()) {
+			Message.show(activity, activity.getString(R.string.controls_kept,
+					adjustName));
+		}
+		return true;
+	}
+
+	private void hideAdjust() {
+		controlPanel.close();
+		backAdjusts.setEnabled(false);
+		if (codeBeforeAdjusting && !editorFragment.isCodeVisible()) {
+			uiManager.toggleCodeVisibility();
+		}
+		codeBeforeAdjusting = false;
+	}
+
+	// What runs has these controls now, and these values chosen.
+	private void controlsOf(@Nullable ProjectPath shader,
+			@NonNull List<Control> controls,
+			@NonNull Map<Control.Key, double[]> values) {
+		ProjectFile file = files.file();
+		String key = files.key();
+		boolean runs = file != null && key != null && shader != null;
+		if (runs) {
+			adjustName = LibraryShare.name(shader,
+					holds.projects().isLibrary(key) || file.isSingle()
+							? null
+							: file.getProject().name());
+		}
+		if (runs) {
+			controls = guard.offered(key, shader.toString(), controls);
+		}
+		Adjusting before = adjusting;
+		boolean open = before.isOpen();
+		adjusting = before.runs(runs ? new Adjusting.Shader(key, shader)
+				: null, controls, values);
+		if (open && !adjusting.isOpen()) {
+			hideAdjust();
+		} else if (open && adjusting != before) {
+			controlPanel.close();
+			controlPanel.open(adjusting, this::closeAdjust);
+		}
+		uiManager.setAdjust(!controls.isEmpty(), adjusting.isOpen(),
+				adjusting.anyChanged());
+	}
+
 	@NonNull
 	@Contract(" -> new")
 	private ProjectFileManager.Listener createProjectFileListener() {
 		return new ProjectFileManager.Listener() {
+			@Override
+			public void onControls(@Nullable ProjectPath shader,
+					@NonNull List<Control> controls,
+					@NonNull Map<Control.Key, double[]> values) {
+				controlsOf(shader, controls, values);
+			}
+
 			@Override
 			public void onTuningEnded(@NonNull List<ProjectDiagnostic> errors) {
 				tuningEnded(errors);
@@ -1899,7 +2056,7 @@ public final class LibraryScreen implements ShaderScreen {
 						shaderViewManager.getQuality(),
 						shaderViewManager.getFrameRateLimit());
 				Document.Selection selection = document.selection();
-				Object state = editorFragment.getDocumentState();
+				int[] state = editorFragment.getDocumentState();
 				OtherShaders others = drawer.others();
 				String made = project.madeAs();
 				if (made != null && project.version() != null &&
@@ -1996,6 +2153,10 @@ public final class LibraryScreen implements ShaderScreen {
 	}
 
 	private void showOpenTitle() {
+		ProjectFile edited = open instanceof ProjectFile shown ? shown : null;
+		extraKeysManager.showFiles(
+				edited != null ? edited.getProject() : null,
+				edited != null ? edited.getPath() : null, files::switchTo);
 		if (!open.hasText()) {
 			uiManager.setToolbarTitle(open.getTitle(),
 					open instanceof NothingOpen none &&

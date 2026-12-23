@@ -57,6 +57,15 @@
 			app:icon="@drawable/ic_play_arrow" />
 
 		<Button
+			android:id="@+id/adjust_away"
+			style="@style/MenuItem"
+			android:layout_width="match_parent"
+			android:layout_height="@dimen/menu_item_height"
+			android:text="@string/adjust"
+			android:visibility="gone"
+			app:icon="@drawable/ic_tune" />
+
+		<Button
 			android:id="@+id/chip_away"
 			style="@style/MenuItem"
 			android:layout_width="match_parent"

@@ -3,12 +3,17 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 
+import de.markusfisch.android.shadereditor.navigation.Moves;
+import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 
 /**
@@ -27,10 +32,20 @@ public final class ProjectHolds {
 		@NonNull
 		private final Projects projects;
 		private final Map<OpenProject, Held> held = new IdentityHashMap<>();
+		// The one drawn last at the end; their projects may be closed.
+		private final List<Picture> pictures = new ArrayList<>();
+		private final long mostBytes;
 		private boolean cleared;
 
 		public Shared(@NonNull Projects projects) {
+			this(projects, Runtime.getRuntime().maxMemory() / 8);
+		}
+
+		// What was drawn holds its files, images too: together at most
+		// mostBytes, see trim().
+		public Shared(@NonNull Projects projects, long mostBytes) {
 			this.projects = projects;
+			this.mostBytes = mostBytes;
 		}
 
 		/**
@@ -50,11 +65,36 @@ public final class ProjectHolds {
 		}
 	}
 
+	/**
+	 * What a file that runs shows, the same object for as long as it is
+	 * that file: a rename or move takes it along, and a file made under
+	 * the name of a deleted one has another.
+	 */
+	public static final class Picture {
+		private final String project;
+		private ProjectPath path;
+		private ShaderEngine.Drawn drawn;
+
+		private Picture(@NonNull String project, @NonNull ProjectPath path) {
+			this.project = project;
+			this.path = path;
+		}
+
+		// What the engine drew last of it before something else ran: that is
+		// drawn when it runs again, also on the screen made again, and its
+		// texts do not build.
+		@Nullable
+		public ShaderEngine.Drawn drawn() {
+			return drawn;
+		}
+	}
+
 	// What the screen keeps of a project while it is open.
 	private static final class Held {
 		private int count;
+		// The last of its events the pictures followed.
+		private int heard;
 		private final WayBack wayBack = new WayBack();
-		private Object drawn;
 	}
 
 	@NonNull
@@ -88,10 +128,13 @@ public final class ProjectHolds {
 	}
 
 	// Opened elsewhere, such as through the picker.
-	void hold(@NonNull OpenProject project) {
+	public void hold(@NonNull OpenProject project) {
 		Held held = shared.held.get(project);
 		if (held == null) {
 			held = new Held();
+			for (OpenProject.Event event : project.events(0)) {
+				held.heard = event.number();
+			}
 			shared.held.put(project, held);
 		}
 		++held.count;
@@ -99,7 +142,8 @@ public final class ProjectHolds {
 
 	// Closed when none hold it; what a screen that ended lets go stays open
 	// for the one made again, as long as one may be.
-	void release(@NonNull OpenProject project) {
+	public void release(@NonNull OpenProject project) {
+		followMoves(project);
 		Held held = shared.held.get(project);
 		if (held == null || held.count == 0 || --held.count > 0 ||
 				ended && !shared.cleared) {
@@ -123,29 +167,94 @@ public final class ProjectHolds {
 		}
 	}
 
-	// What the engine drew last of what a held project runs, while no
-	// screen shows it: the engine of the screen made again draws it when
-	// the texts as they are now do not build. Forgotten once taken.
-	void setDrawn(@NonNull OpenProject project, @Nullable Object drawn) {
-		Held held = shared.held.get(project);
-		if (held != null) {
-			held.drawn = drawn;
+	// Of the file at path in a held project.
+	@NonNull
+	public Picture picture(@NonNull OpenProject project,
+			@NonNull ProjectPath path) {
+		followMoves(project);
+		for (Picture picture : shared.pictures) {
+			if (picture.project.equals(project.id()) &&
+					picture.path.equals(path)) {
+				return picture;
+			}
+		}
+		Picture picture = new Picture(project.id(), path);
+		shared.pictures.add(picture);
+		return picture;
+	}
+
+	// Unless its file was deleted.
+	public void keepDrawn(@NonNull Picture picture,
+			@NonNull ShaderEngine.Drawn drawn) {
+		if (!shared.pictures.remove(picture)) {
+			return;
+		}
+		shared.pictures.add(picture);
+		picture.drawn = drawn;
+	}
+
+	// Lets go what was drawn longest ago beyond the bound, but never the
+	// last, nor of running, which does not count: the engine has its files.
+	// Not before it is known what runs, else that is what may go.
+	public void trim(@Nullable Picture running) {
+		long bytes = 0;
+		boolean last = true;
+		for (int i = shared.pictures.size() - 1; i >= 0; --i) {
+			Picture picture = shared.pictures.get(i);
+			if (picture == running || picture.drawn == null) {
+				continue;
+			}
+			bytes += picture.drawn.bytes();
+			if (!last && bytes > shared.mostBytes) {
+				picture.drawn = null;
+			}
+			last = false;
 		}
 	}
 
-	@Nullable
-	Object takeDrawn(@NonNull OpenProject project) {
+	// All renames and deletions the app makes are events of a project held
+	// meanwhile: they are followed before a path is looked up and before the
+	// project may close.
+	private void followMoves(@NonNull OpenProject project) {
 		Held held = shared.held.get(project);
 		if (held == null) {
-			return null;
+			return;
 		}
-		Object drawn = held.drawn;
-		held.drawn = null;
-		return drawn;
+		for (OpenProject.Event event : project.events(held.heard)) {
+			// Some were missed: whose picture is whose is not known anymore.
+			boolean missed = event.number() > held.heard + 1;
+			held.heard = event.number();
+			for (Iterator<Picture> it = shared.pictures.iterator();
+					it.hasNext(); ) {
+				Picture picture = it.next();
+				if (picture.project.equals(project.id()) &&
+						(missed || !follows(picture, event.change()))) {
+					it.remove();
+				}
+			}
+		}
+	}
+
+	// False when its file is gone.
+	private static boolean follows(@NonNull Picture picture,
+			@NonNull OpenProject.Moved change) {
+		String path = picture.path.toString();
+		if (change instanceof OpenProject.Renamed renamed) {
+			String from = renamed.from().toString();
+			String to = renamed.to().toString();
+			if (!Moves.within(path, from)) {
+				// What was there went without the app.
+				return !Moves.within(path, to);
+			}
+			picture.path = ProjectPath.parse(
+					Moves.renamed(path, from, to)).value();
+		}
+		return !(change instanceof OpenProject.Deleted deleted &&
+				Moves.within(path, deleted.path().toString()));
 	}
 
 	// The screen is destroyed, before its parts let go what they hold.
-	void end() {
+	public void end() {
 		ended = true;
 	}
 

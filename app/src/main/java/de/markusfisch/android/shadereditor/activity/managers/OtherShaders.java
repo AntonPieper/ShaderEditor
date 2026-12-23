@@ -15,6 +15,7 @@ import androidx.core.util.Consumer;
 import androidx.lifecycle.ViewModelProvider;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -35,6 +36,7 @@ import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Latest;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
+import de.markusfisch.android.shadereditor.navigation.Notice;
 import de.markusfisch.android.shadereditor.navigation.OpenedFrom;
 import de.markusfisch.android.shadereditor.navigation.Others;
 import de.markusfisch.android.shadereditor.navigation.Row;
@@ -62,6 +64,8 @@ final class OtherShaders implements FolderSource.Decoration,
 	private Runnable linkedMissing;
 	// Whether somebody sees what is listed: the drawer is open.
 	private boolean seen;
+	// Whether the site was asked for since somebody last looked.
+	private boolean asked;
 
 	/**
 	 * Those of activity, or null where nothing may be loaded.
@@ -88,8 +92,7 @@ final class OtherShaders implements FolderSource.Decoration,
 		this.tell = tell;
 		this.changed = changed;
 		hold = new ViewModelProvider(activity).get(CommunityHold.class);
-		catalog = hold.catalog(activity.getApplicationContext().getResources(),
-				projects);
+		catalog = hold.catalog(activity.getApplicationContext(), projects);
 		opening = new CommunityOpening(projects::community,
 				main,
 				() -> this.changed.run());
@@ -156,22 +159,41 @@ final class OtherShaders implements FolderSource.Decoration,
 		hold.examples = key;
 	}
 
+	/** The session of the examples, whose levels hold both places. */
+	@Nullable
+	String examples() {
+		return hold.examples;
+	}
+
 	/** Whether key is the session whose levels list them. */
 	boolean isIn(@Nullable String key) {
 		return key != null && key.equals(hold.examples);
 	}
 
-	/** Whether level lists them: Explore itself or one of its subjects. */
+	/** Whether level is Explore, one of its places or one of their subjects. */
 	boolean areIn(@NonNull Level level) {
-		return isIn(level.key()) && (level.path() == null ||
-				Others.subject(level.path()) != null);
+		if (!isIn(level.key())) {
+			return false;
+		}
+		String below = Explore.below(level.path());
+		return below.isEmpty() || Explore.place(level.path()) != null &&
+				(Others.subject(below) != null ||
+						Explore.COMMUNITY.equals(Explore.place(level.path())) &&
+								Explore.KEPT.equals(below));
 	}
 
 	/** Somebody looks anew, having gone into one of the levels or not. */
 	void look(boolean entered) {
 		seen = true;
+		asked = entered;
 		hold.allNew &= entered;
 		catalog.look(entered);
+	}
+
+	/** The drawer is open without having been opened, as after a turn. */
+	void seen() {
+		seen = true;
+		wake();
 	}
 
 	/** They are shown without the drawer having been opened. */
@@ -183,7 +205,8 @@ final class OtherShaders implements FolderSource.Decoration,
 
 	/** Whether the rows of level are still to come. */
 	boolean isReading(@NonNull Level level) {
-		return areIn(level) && catalog.isReading();
+		return areIn(level) && catalog.isReading() &&
+				!Explore.EXAMPLES.equals(Explore.place(level.path()));
 	}
 
 	/** The drawer closed: what is listed from now on nobody sees. */
@@ -197,14 +220,42 @@ final class OtherShaders implements FolderSource.Decoration,
 	}
 
 	/**
-	 * The block of Explore, which says how much is new as long as Explore
-	 * lists it: until the drawer is opened again after it was shown.
+	 * The row of Community on the first level: how much is new as long as
+	 * it lists it, until the drawer is opened again after it was shown,
+	 * and the first two pictures of what it has.
 	 */
 	@NonNull
-	Row block(@NonNull Row block) {
-		List<Row> news = news();
-		return news.isEmpty() ? block : Others.news(block, news,
-				activity.getString(R.string.nav_new_count, news.size()));
+	Row block(@Nullable Level root) {
+		Catalog.Wanted listed = shader ->
+				!Others.comes(shader.id(), hold.names) &&
+						(!catalog.isOffline() || catalog.isKept(shader));
+		int news = 0;
+		for (Index.Shader shader : catalog.news()) {
+			news += listed.is(shader) ? 1 : 0;
+		}
+		// Only what is shown is made into rows: the list is long.
+		List<Row> shown = rows(catalog.newest(2, listed));
+		return Explore.block(Explore.COMMUNITY,
+				activity.getString(R.string.nav_community),
+				activity.getString(R.string.nav_community_line),
+				news > 0
+						? activity.getString(R.string.nav_new_count, news)
+						: null,
+				root, shown);
+	}
+
+	/** Where the shader the site knows by id is listed below root. */
+	@NonNull
+	Level levelOf(@NonNull Level root, @NonNull String id) {
+		Level place = root.enter(Explore.COMMUNITY);
+		Index.Shader shader = catalog.find(id);
+		for (String subject : Explore.SUBJECTS) {
+			if (shader != null &&
+					Others.subject(subject).equals(shader.subject())) {
+				return place.enter(subject);
+			}
+		}
+		return place;
 	}
 
 	/**
@@ -217,6 +268,14 @@ final class OtherShaders implements FolderSource.Decoration,
 			@NonNull Item.Place at) {
 		String heading = activity.getString(R.string.nav_new_since);
 		List<Row> news = news();
+		if (news.isEmpty()) {
+			heading = activity.getString(R.string.nav_new);
+			for (Listing.Section section : listing.sections()) {
+				if (heading.equals(section.heading())) {
+					news = section.rows();
+				}
+			}
+		}
 		List<Row> rows = Others.listOf(row, listing, heading, news);
 		return OpenedFrom.of(OpenedFrom.Kind.EXPLORE, rows == news
 				? heading
@@ -229,8 +288,9 @@ final class OtherShaders implements FolderSource.Decoration,
 		List<Index.Shader> shaders = new ArrayList<>(catalog.standing(
 				Catalog.Order.NEWEST, null));
 		shaders.addAll(catalog.later(Catalog.Order.NEWEST, null));
-		List<Row> rows = Others.among(List.of(), rows(shaders), List.of(),
-				hold.names);
+		List<Row> rows = had(Others.among(List.of(), rows(shaders), List.of(),
+				hold.names));
+		// The examples are found where the app has them.
 		return () -> {
 			Map<String, Row> byKey = new HashMap<>();
 			for (Row row : rows) {
@@ -248,8 +308,8 @@ final class OtherShaders implements FolderSource.Decoration,
 	// An example comes with the app, whenever the site got it.
 	@NonNull
 	private List<Row> news() {
-		return Others.among(List.of(), rows(catalog.news()), List.of(),
-				hold.names);
+		return had(Others.among(List.of(), rows(catalog.news()), List.of(),
+				hold.names));
 	}
 
 	/**
@@ -283,11 +343,20 @@ final class OtherShaders implements FolderSource.Decoration,
 		return orders;
 	}
 
-	/** The one of them the list is in: the first unless another was chosen. */
+	/**
+	 * The one of them the list of level is in: the chosen one, else by
+	 * name, but newest first in a subject of Community.
+	 */
 	@NonNull
-	Catalog.Order order() {
+	Catalog.Order order(@NonNull Level level) {
+		List<Catalog.Order> orders = orders();
 		Catalog.Order chosen = ShaderEditorApp.preferences.exploreOrder();
-		return orders().contains(chosen) ? chosen : orders().get(0);
+		return chosen != null && orders.contains(chosen)
+				? chosen
+				: Explore.COMMUNITY.equals(Explore.place(level.path())) &&
+				!Explore.below(level.path()).isEmpty()
+				? orders.get(0)
+				: Catalog.Order.NAME;
 	}
 
 	@StringRes
@@ -380,6 +449,10 @@ final class OtherShaders implements FolderSource.Decoration,
 					if (!files) {
 						// Also one refused: its ZIP may be kept.
 						projects.trimCommunity();
+					}
+					if (refused == null && shader != null) {
+						catalog.keep(shader);
+						changed.run();
 					}
 					if (refused != null) {
 						done.taken(null, activity.getString(why(refused),
@@ -503,9 +576,15 @@ final class OtherShaders implements FolderSource.Decoration,
 
 	@Override
 	public void want(@NonNull Row row, @NonNull Runnable ready) {
+		want(row, ready, false);
+	}
+
+	/** The same, but where kept is set only what is stored. */
+	void want(@NonNull Row row, @NonNull Runnable ready, boolean kept) {
 		String url = url(row);
 		if (url != null) {
-			hold.pictures.want(catalog.site(), url, activity.getResources()
+			hold.pictures.want(kept ? catalog.site().stored() : catalog.site(),
+					url, activity.getResources()
 					.getDisplayMetrics().widthPixels / 4, ready);
 		}
 	}
@@ -530,6 +609,215 @@ final class OtherShaders implements FolderSource.Decoration,
 		if (!areIn(level)) {
 			return listing;
 		}
+		String place = Explore.place(level.path());
+		// The examples are on the phone. Everywhere else of Explore asks,
+		// also where nobody went in: at a first start, after a restart.
+		if (seen && !asked && !Explore.EXAMPLES.equals(place)) {
+			look(true);
+		}
+		if (place == null) {
+			return explore(level, listing);
+		} else if (Explore.EXAMPLES.equals(place)) {
+			return examples(level, listing);
+		}
+		return community(level, listing);
+	}
+
+	// Explore: the two places, each with the first three of its shaders.
+	@NonNull
+	private Listing explore(@NonNull Level root, @NonNull Listing listing) {
+		List<Row> examples = examplesIn(listing);
+		List<Row> first = new ArrayList<>();
+		for (String subject : Explore.SUBJECTS.subList(0, Explore.PICTURES)) {
+			for (Row row : examples) {
+				if (row.key().startsWith(subject + "/")) {
+					first.add(Others.about(row));
+					break;
+				}
+			}
+		}
+		List<Row> others = community(Catalog.Order.NEWEST, null);
+		List<Listing.Section> sections = new ArrayList<>();
+		sections.add(Listing.Section.listed(null, List.of(Explore.block(
+				Explore.EXAMPLES, activity.getString(R.string.nav_examples),
+				activity.getString(R.string.nav_examples_line),
+				examples.isEmpty() ? null : allCount(examples.size()),
+				root, List.of()))));
+		sections.add(new Listing.Section(null, first));
+		sections.add(Listing.Section.listed(null, List.of(Explore.block(
+				Explore.COMMUNITY, activity.getString(R.string.nav_community),
+				activity.getString(R.string.nav_community_line),
+				others.isEmpty() ? null : allCount(others.size()),
+				root, List.of()))));
+		sections.add(new Listing.Section(null, others.subList(0,
+				Math.min(Explore.PICTURES, others.size()))));
+		String line = line();
+		return new Listing(listing.title(), line != null
+				? line
+				: listing.subtitle(), listing.readOnly(), false,
+				listing.bar(), null, sections, listing.notice());
+	}
+
+	// The examples: their folders, then all of them in the chosen order.
+	@NonNull
+	private Listing examples(@NonNull Level level, @NonNull Listing listing) {
+		String subject = Explore.below(level.path());
+		List<Row> examples = examplesIn(listing);
+		Catalog.Order order = order(level);
+		List<Listing.Section> sections = new ArrayList<>();
+		for (Listing.Section section : listing.sections()) {
+			List<Row> rows = section.rows();
+			if (!examples.isEmpty() && rows.contains(examples.get(0))) {
+				List<Row> about = new ArrayList<>();
+				for (Row row : ordered(examples, order)) {
+					about.add(Others.about(row));
+				}
+				section = list(subject.isEmpty()
+						? activity.getString(R.string.nav_explore_all)
+						: holds(about.size()), subject.isEmpty()
+						? about.size()
+						: -1, about);
+			} else if (subject.isEmpty()) {
+				rows = new ArrayList<>();
+				for (Row row : section.rows()) {
+					rows.add(examplesFolder(row, examples, order));
+				}
+				section = new Listing.Section(section.heading(),
+						section.count(), section.ordered(), section.listed(),
+						rows, section.link());
+			}
+			sections.add(section);
+		}
+		return new Listing(subject.isEmpty()
+				? activity.getString(R.string.nav_examples)
+				: subject, activity.getString(R.string.nav_examples_line),
+				listing.readOnly(), listing.sortable(), listing.bar(),
+				listing.intro(), sections, listing.notice());
+	}
+
+	// What other people made: what is new, the subjects that hold some of
+	// it, and all of it.
+	@NonNull
+	private Listing community(@NonNull Level level,
+			@NonNull Listing listing) {
+		String below = Explore.below(level.path());
+		boolean root = below.isEmpty();
+		boolean onPhone = Explore.KEPT.equals(below);
+		boolean stranded = catalog.isOffline();
+		Catalog.Order order = order(level);
+		String subject = root || onPhone ? null : Others.subject(below);
+		List<Row> every = every(order, subject);
+		List<Row> all = had(every);
+		List<Row> kept = marked(every);
+		List<Listing.Section> sections = new ArrayList<>();
+		if (onPhone || stranded) {
+			all = Collections.emptyList();
+			if (!kept.isEmpty()) {
+				sections.add(list(onPhone && !stranded
+						? holds(kept.size())
+						: activity.getString(R.string.nav_kept),
+						onPhone && !stranded ? -1 : kept.size(), kept));
+			}
+		} else if (root) {
+			if (!kept.isEmpty()) {
+				sections.add(Listing.Section.listed(null, List.of(Explore.block(
+						Explore.KEPT, activity.getString(R.string.nav_kept), null,
+						String.valueOf(kept.size()), level, List.of()))));
+			}
+			List<Row> news = news();
+			if (!news.isEmpty()) {
+				boolean whole = hold.allNew || news.size() <= Explore.PICTURES;
+				sections.add(new Listing.Section(activity.getString(
+						R.string.nav_new_since), whole ? news.size() : -1,
+						false, false, whole
+						? news
+						: news.subList(0, Explore.PICTURES), whole
+						? null
+						: allCount(news.size())));
+			} else if (all.size() > Explore.PICTURES) {
+				sections.add(new Listing.Section(activity.getString(
+						R.string.nav_new), community(Catalog.Order.NEWEST, null)
+						.subList(0, Explore.PICTURES)));
+			}
+			if (seen) {
+				catalog.see();
+			}
+			List<Row> folders = new ArrayList<>();
+			for (String name : Explore.SUBJECTS) {
+				List<Row> in = community(order, Others.subject(name));
+				if (!in.isEmpty()) {
+					folders.add(Others.folder(Others.subjectFolder(level, name,
+							holds(in.size())), in));
+				}
+			}
+			if (!folders.isEmpty()) {
+				sections.add(new Listing.Section(activity.getString(
+						R.string.nav_search_folders), folders));
+			}
+		}
+		if (catalog.isReading()) {
+			all = Latest.waiting();
+		}
+		if (!all.isEmpty()) {
+			sections.add(list(root
+					? activity.getString(R.string.nav_explore_all)
+					: holds(all.size()), root ? all.size() : -1, all));
+		}
+		int need = every.size() - kept.size();
+		Notice notice = stranded && !onPhone && need > 0
+				? new Notice(Notice.Kind.OFFLINE, activity.getResources()
+						.getQuantityString(R.plurals.nav_need_one, need, need))
+				: stranded && !catalog.isKnown()
+				? new Notice(Notice.Kind.UNANSWERED,
+						activity.getString(R.string.nav_others_offline))
+				: unanswered();
+		if (notice == null && sections.isEmpty()) {
+			notice = nothing();
+		}
+		String line = line();
+		return new Listing(root
+				? activity.getString(R.string.nav_community)
+				: onPhone ? activity.getString(R.string.nav_kept) : below,
+				line != null
+						? line
+						: activity.getString(catalog.isOffline()
+						? R.string.nav_community_line_offline
+						: R.string.nav_community_line),
+				listing.readOnly(), true, listing.bar(), null, sections,
+				notice);
+	}
+
+	// A level with nothing to list says so: without a notice the drawer
+	// says that no shader was made yet. Before there is a list, nothing.
+	@NonNull
+	private Notice nothing() {
+		return !catalog.isKnown()
+				? new Notice(Notice.Kind.SEARCHED, null)
+				: new Notice(Notice.Kind.EMPTY, catalog.hidesAny()
+				? activity.getString(R.string.nav_others_hidden)
+				: null);
+	}
+
+	@NonNull
+	private static Listing.Section list(@NonNull String heading, int count,
+			@NonNull List<Row> rows) {
+		return new Listing.Section(heading, count, true, false, rows);
+	}
+
+	@NonNull
+	private String allCount(int count) {
+		return activity.getString(R.string.nav_all_link, count);
+	}
+
+	@NonNull
+	private String holds(int count) {
+		return activity.getResources().getQuantityString(
+				R.plurals.nav_holds_shaders, count, count);
+	}
+
+	// The examples among what the folders of listing list.
+	@NonNull
+	private static List<Row> examplesIn(@NonNull Listing listing) {
 		List<Row> examples = new ArrayList<>();
 		for (Listing.Section section : listing.sections()) {
 			for (Row row : section.rows()) {
@@ -538,67 +826,35 @@ final class OtherShaders implements FolderSource.Decoration,
 				}
 			}
 		}
-		List<Row> about = new ArrayList<>();
-		for (Row row : examples) {
-			about.add(Others.about(row));
+		return examples;
+	}
+
+	// By name, or as the site has them, those it does not know after.
+	@NonNull
+	private List<Row> ordered(@NonNull List<Row> examples,
+			@NonNull Catalog.Order order) {
+		if (order == Catalog.Order.NAME) {
+			List<Row> named = new ArrayList<>(examples);
+			Collections.sort(named,
+					(a, b) -> a.name().compareToIgnoreCase(b.name()));
+			return named;
 		}
-		List<Listing.Section> sections = new ArrayList<>();
-		List<Row> news = level.path() == null ? news() : List.of();
-		if (!news.isEmpty()) {
-			boolean all = hold.allNew || news.size() <= Explore.PICTURES;
-			sections.add(new Listing.Section(activity.getString(
-					R.string.nav_new_since), all ? news.size() : -1, false,
-					false, all ? news : news.subList(0, Explore.PICTURES),
-					all ? null : activity.getString(R.string.nav_all_link,
-							news.size())));
-		}
-		if (seen && level.path() == null) {
-			catalog.see();
-		}
-		for (Listing.Section section : listing.sections()) {
-			List<Row> rows = section.rows();
-			if (!examples.isEmpty() && rows.contains(examples.get(0))) {
-				section = list(about, Others.subject(level.path()));
-			} else if (!catalog.standing(Catalog.Order.NEWEST, null)
-					.isEmpty()) {
-				rows = new ArrayList<>();
-				for (Row row : section.rows()) {
-					rows.add(folder(row, examples));
-				}
-				section = new Listing.Section(section.heading(),
-						section.count(), section.ordered(), section.listed(),
-						rows, section.link());
+		List<Row> among = Others.among(examples, rows(catalog.standing(order,
+				null)), List.of(), hold.names);
+		List<Row> own = new ArrayList<>();
+		for (Row row : among) {
+			if (Others.id(row.key()) == null) {
+				own.add(row);
 			}
-			sections.add(section);
 		}
-		String line = line();
-		return new Listing(listing.title(), line != null
-				? line
-				: listing.subtitle(), listing.readOnly(),
-				listing.sortable(), listing.bar(), listing.intro(),
-				sections, listing.notice());
+		return own;
 	}
 
+	// The folder of a subject shows the first that are in it, and how many.
 	@NonNull
-	private Listing.Section list(@NonNull List<Row> examples,
-			@Nullable String subject) {
-		Catalog.Order order = order();
-		List<Row> standing = rows(catalog.standing(order, subject));
-		return new Listing.Section(activity.getString(
-				// An order is said only of what stands in it.
-				R.string.nav_explore_all), -1, !standing.isEmpty(), false,
-				// Their places, until it is known who else is among them.
-				catalog.isReading()
-						? Latest.waiting(examples.size())
-						: Others.among(examples, standing, rows(catalog.later(
-								order, subject)), hold.names));
-	}
-
-	// The folder of a subject shows the first that are in it.
-	@NonNull
-	private Row folder(@NonNull Row folder, @NonNull List<Row> examples) {
-		String subject = Others.subject(folder.key());
-		if (subject == null || examples.isEmpty()) {
+	private Row examplesFolder(@NonNull Row folder,
+			@NonNull List<Row> examples, @NonNull Catalog.Order order) {
+		if (Others.subject(folder.key()) == null) {
 			return folder;
 		}
 		List<Row> own = new ArrayList<>();
@@ -607,22 +863,67 @@ final class OtherShaders implements FolderSource.Decoration,
 				own.add(row);
 			}
 		}
-		List<Row> rows = Others.among(own, rows(catalog.standing(order(),
-				subject)),
-				List.of(), hold.names);
-		return Others.folder(folder, rows);
+		return own.isEmpty() ? folder : Others.folder(folder, holds(own.size()),
+				ordered(own, order));
+	}
+
+	// Those of the site that are not the app's own, of subject or of all,
+	// as far as they are listed.
+	@NonNull
+	private List<Row> community(@NonNull Catalog.Order order,
+			@Nullable String subject) {
+		return had(every(order, subject));
+	}
+
+	@NonNull
+	private List<Row> every(@NonNull Catalog.Order order,
+			@Nullable String subject) {
+		return Others.among(List.of(), rows(catalog.standing(order, subject)),
+				rows(catalog.later(order, subject)), hold.names);
+	}
+
+	@NonNull
+	private List<Row> had(@NonNull List<Row> rows) {
+		return catalog.isOffline() ? marked(rows) : rows;
+	}
+
+	@NonNull
+	private static List<Row> marked(@NonNull List<Row> rows) {
+		List<Row> marked = new ArrayList<>();
+		for (Row row : rows) {
+			if (row.marks().contains(Row.Mark.KEPT)) {
+				marked.add(row);
+			}
+		}
+		return marked;
 	}
 
 	@NonNull
 	private List<Row> rows(@NonNull List<Index.Shader> shaders) {
 		List<Row> rows = new ArrayList<>();
 		for (Index.Shader shader : shaders) {
-			rows.add(Others.row(shader.id(), shader.name(),
+			boolean kept = catalog.isKept(shader);
+			Row row = Others.row(shader.id(), shader.name(),
 					activity.getString(R.string.nav_by, shader.author()),
-					shader.picture() != null, catalog.isOffline() &&
-							!catalog.isKept(shader)));
+					shader.picture() != null, !kept &&
+							(catalog.isOffline() || catalog.isUnreached()));
+			rows.add(kept ? Others.kept(row) : row);
 		}
 		return rows;
+	}
+
+	// Why there is no list to show, with a way to ask again, or null.
+	@Nullable
+	private Notice unanswered() {
+		Site.Failure failure = catalog.failure();
+		if (catalog.isKnown() || failure == null || catalog.isAsking() ||
+				catalog.isReading()) {
+			return null;
+		}
+		return new Notice(Notice.Kind.UNANSWERED, activity.getString(
+				failure.needsNewerApp()
+						? R.string.nav_others_newer_app
+						: R.string.nav_others_failed));
 	}
 
 	// What goes on, as far as it matters to what is seen, or null.
@@ -638,14 +939,12 @@ final class OtherShaders implements FolderSource.Decoration,
 			return others
 					? null
 					: activity.getString(R.string.nav_others_loading);
-		} else if (failure == null || others && !catalog.isOffline()) {
+		} else if (failure == null || !others || catalog.isOffline() ||
+				!catalog.isUnreached()) {
+			// Without a list or a connection the level itself says so.
 			return null;
 		}
-		return activity.getString(catalog.isOffline()
-				? others ? R.string.nav_others_grey : R.string.nav_others_offline
-				: failure.needsNewerApp()
-				? R.string.nav_others_newer_app
-				: R.string.nav_others_failed);
+		return activity.getString(R.string.nav_others_grey);
 	}
 
 	// Why a shader, by its name, cannot be had.
