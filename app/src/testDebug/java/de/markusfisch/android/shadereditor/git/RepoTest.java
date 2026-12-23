@@ -3,11 +3,14 @@ package de.markusfisch.android.shadereditor.git;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.api.errors.GitAPIException;
+import org.eclipse.jgit.lib.StoredConfig;
 import org.eclipse.jgit.transport.URIish;
 import org.eclipse.jgit.util.FS;
 import org.junit.After;
@@ -22,8 +25,15 @@ import java.net.ServerSocket;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Random;
 
+import de.markusfisch.android.shadereditor.editor.Text;
+import de.markusfisch.android.shadereditor.project.ProjectOnDisk;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.ProjectStore;
 
 public class RepoTest {
 	@Rule
@@ -70,14 +80,16 @@ public class RepoTest {
 	}
 
 	@Test
-	public void cloneMakesAWholeFolder() throws Exception {
+	public void cloneMakesAFolderThatKnowsItsAddress() throws Exception {
 		write("Sunset drive.frag", "sun");
 		write("Небо/雨 rain.frag", "rain");
 		publish();
 		File folder = cloned("sky");
 		assertEquals("sun", read(folder, "Sunset drive.frag"));
 		assertEquals("rain", read(folder, "Небо/雨 rain.frag"));
-		assertTrue(new File(folder, ".git").isDirectory());
+		assertEquals(server.url("sky.git"), Repo.remote(folder));
+		assertEquals("sky", Repo.of(library, "sky/Небо"));
+		assertNull(Repo.of(library, "elsewhere"));
 		assertFalse(new File(library, Repo.STAGING).exists());
 	}
 
@@ -182,8 +194,388 @@ public class RepoTest {
 	}
 
 	@Test
-	public void anEmptyRepositoryIsAFolder() throws Exception {
-		assertArrayEquals(new String[]{".git"}, cloned("sky").list());
+	public void anEmptyRepositoryIsAFolderAndPullsWhatComes()
+			throws Exception {
+		File folder = cloned("sky");
+		assertArrayEquals(new String[]{".git"}, folder.list());
+		assertEquals(0, pull(folder).files());
+		write("first.frag", "1");
+		publish();
+		assertEquals(1, pull(folder).files());
+		assertEquals("1", read(folder, "first.frag"));
+		write("first.frag", "2");
+		publish();
+		assertEquals(1, pull(folder).files());
+		assertEquals("2", read(folder, "first.frag"));
+	}
+
+	@Test
+	public void pullBringsNewRenamedAndDeletedFiles() throws Exception {
+		write("keep.frag", "keep");
+		write("old name.frag", "a long enough text to be seen as renamed\n");
+		write("gone.frag", "gone");
+		publish();
+		File folder = cloned("sky");
+		assertEquals(new Repo.Pulled(0, List.of()), pull(folder));
+
+		move("old name.frag", "новое имя.frag");
+		assertTrue(new File(work, "gone.frag").delete());
+		write("lib/new.glsl", "new");
+		publish();
+		assertEquals(new Repo.Pulled(3, List.of()), pull(folder));
+		assertFalse(new File(folder, "gone.frag").exists());
+		assertFalse(new File(folder, "old name.frag").exists());
+		assertTrue(new File(folder, "новое имя.frag").exists());
+		assertEquals("new", read(folder, "lib/new.glsl"));
+	}
+
+	@Test
+	public void aFileChangedHereAndThereLeavesEverythingAsItIs()
+			throws Exception {
+		write("a.frag", "a");
+		write("b.frag", "b");
+		publish();
+		File folder = cloned("sky");
+		write("a.frag", "a there");
+		write("b.frag", "b there");
+		write("new.frag", "there");
+		publish();
+		put(folder, "a.frag", "a here");
+		put(folder, "new.frag", "here, never committed");
+		Repo.Pulled pulled = pull(folder);
+		assertEquals(Arrays.asList("a.frag", "new.frag"), pulled.changed());
+		assertEquals("a here", read(folder, "a.frag"));
+		assertEquals("b", read(folder, "b.frag"));
+		assertEquals("here, never committed", read(folder, "new.frag"));
+	}
+
+	@Test
+	public void whatIsChangedOnlyHereStays() throws Exception {
+		write("a.frag", "a");
+		write("b.frag", "b");
+		publish();
+		File folder = cloned("sky");
+		write("b.frag", "b there");
+		publish();
+		put(folder, "a.frag", "a here");
+		put(folder, "mine.frag", "mine");
+		assertEquals(1, pull(folder).files());
+		assertEquals("a here", read(folder, "a.frag"));
+		assertEquals("b there", read(folder, "b.frag"));
+		assertEquals("mine", read(folder, "mine.frag"));
+	}
+
+	@Test
+	public void deletedOnOneSideAndChangedOnTheOtherTouchesNothing()
+			throws Exception {
+		write("gone there.frag", "a");
+		write("other.frag", "c");
+		publish();
+		File folder = cloned("sky");
+		assertTrue(new File(work, "gone there.frag").delete());
+		write("other.frag", "c there");
+		publish();
+		put(folder, "gone there.frag", "a here");
+		Repo.Pulled pulled = pull(folder);
+		assertEquals(0, pulled.files());
+		assertEquals(List.of("gone there.frag"),
+				pulled.changed());
+		assertEquals("c", read(folder, "other.frag"));
+		assertEquals("a here", read(folder, "gone there.frag"));
+	}
+
+	// As Git does: a file that is not there is in nobody's way.
+	@Test
+	public void aFileDeletedHereAndChangedThereComesBack() throws Exception {
+		write("a.frag", "a");
+		publish();
+		File folder = cloned("sky");
+		write("a.frag", "a there");
+		publish();
+		assertTrue(new File(folder, "a.frag").delete());
+		assertEquals(1, pull(folder).files());
+		assertEquals("a there", read(folder, "a.frag"));
+	}
+
+	@Test
+	public void aHistoryWrittenAnewIsNotTaken() throws Exception {
+		write("a.frag", "a");
+		publish();
+		File folder = cloned("sky");
+		write("a.frag", "rewritten");
+		author.add().addFilepattern(".").call();
+		author.commit().setAmend(true).setMessage("again").setSign(false)
+				.setAuthor("a", "a@example.org")
+				.setCommitter("a", "a@example.org").call();
+		author.push().setForce(true).call();
+		assertProblem(Repo.Problem.OTHER, () -> pull(folder));
+		assertEquals("a", read(folder, "a.frag"));
+	}
+
+	@Test
+	public void locksAnEndedProcessLeftDoNotStopThePull() throws Exception {
+		write("a.frag", "a");
+		publish();
+		File folder = cloned("sky");
+		write("a.frag", "b");
+		publish();
+		for (String lock : new String[]{"index", "HEAD", "refs/heads/master",
+				"refs/remotes/origin/master"}) {
+			put(folder, ".git/" + lock + ".lock", "");
+		}
+		assertEquals(1, pull(folder).files());
+		assertEquals("b", read(folder, "a.frag"));
+	}
+
+	// Full storage, say: some files are written and the rest are not. The
+	// server moves on before the next Pull.
+	@Test
+	public void aPullThatFailedHalfWayIsFinishedByTheNext() throws Exception {
+		write("a.frag", "a");
+		write("z/b.frag", "b");
+		publish();
+		File folder = cloned("sky");
+		write("a.frag", "a there");
+		write("new.frag", "new there");
+		write("z/b.frag", "b there");
+		publish();
+		File z = new File(folder, "z");
+		assertTrue(z.setWritable(false));
+		try {
+			assertProblem(Repo.Problem.OTHER, () -> pull(folder));
+		} finally {
+			z.setWritable(true);
+		}
+		assertEquals("a there", read(folder, "a.frag"));
+		write("a.frag", "a later");
+		assertTrue(new File(work, "new.frag").delete());
+		publish();
+		assertEquals(List.of(), pull(folder).changed());
+		assertEquals("a later", read(folder, "a.frag"));
+		assertEquals("b there", read(folder, "z/b.frag"));
+		assertFalse(new File(folder, "new.frag").exists());
+	}
+
+	// In an old clone Git goes by a file's size and time, and does not look
+	// into it.
+	@Test
+	public void aFileAlreadyAsFetchedIsPulledAgainLater() throws Exception {
+		write("a.frag", "a");
+		publish();
+		File folder = aged(cloned("sky"));
+		write("a.frag", "a there");
+		publish();
+		put(folder, "a.frag", "a there");
+		assertEquals(List.of(), pull(folder).changed());
+		write("a.frag", "a later");
+		publish();
+		assertEquals(new Repo.Pulled(1, List.of()), pull(folder));
+		assertEquals("a later", read(folder, "a.frag"));
+	}
+
+	// Made executable there, and nothing else, then changed there.
+	@Test
+	public void aFileOnlyMadeExecutableIsPulledAgainLater() throws Exception {
+		write("a.frag", "a");
+		publish();
+		File folder = aged(cloned("sky"));
+		assertTrue(new File(work, "a.frag").setExecutable(true));
+		publish();
+		assertEquals(new Repo.Pulled(1, List.of()), pull(folder));
+		write("a.frag", "a later");
+		publish();
+		assertEquals(new Repo.Pulled(1, List.of()), pull(folder));
+		assertEquals("a later", read(folder, "a.frag"));
+	}
+
+	// With git add, from a PC say.
+	@Test
+	public void aFileOnlyStagedHereStays() throws Exception {
+		File empty = cloned("empty");
+		put(empty, "own.frag", "mine");
+		write("a.frag", "a");
+		publish();
+		File folder = cloned("sky");
+		put(folder, "lib/own.glsl", "mine");
+		write("lib", "a file");
+		publish();
+		for (File each : List.of(empty, folder)) {
+			try (Git git = Git.open(each)) {
+				git.add().addFilepattern(".").call();
+			}
+		}
+		assertEquals(new Repo.Pulled(2, List.of()), pull(empty));
+		assertEquals("mine", read(empty, "own.frag"));
+		assertEquals(List.of("lib/own.glsl"), pull(folder).changed());
+		assertEquals("mine", read(folder, "lib/own.glsl"));
+	}
+
+	// Begun with a PC's git: no Pull forgets that it is a merge.
+	@Test
+	public void anOpenMergeStaysOpen() throws Exception {
+		write("a.frag", "a");
+		publish();
+		File folder = cloned("sky");
+		put(folder, ".git/MERGE_HEAD",
+				author.getRepository().resolve("HEAD").name() + "\n");
+		write("a.frag", "a there");
+		publish();
+		assertProblem(Repo.Problem.MERGE_OPEN, () -> pull(folder));
+		assertTrue(new File(folder, ".git/MERGE_HEAD").exists());
+		assertEquals("a", read(folder, "a.frag"));
+	}
+
+	@Test
+	public void aDamagedIndexIsMadeAnew() throws Exception {
+		write("a.frag", "a");
+		publish();
+		File folder = cloned("sky");
+		write("a.frag", "a there");
+		publish();
+		put(folder, ".git/index", "");
+		assertEquals(new Repo.Pulled(1, List.of()), pull(folder));
+		assertEquals("a there", read(folder, "a.frag"));
+	}
+
+	// Ended after the files, before the index and the branch.
+	@Test
+	public void aFolderThatBecameAFileIsStillThereAfterACutPull()
+			throws Exception {
+		write("lib/a.glsl", "a");
+		publish();
+		File folder = cloned("sky");
+		assertTrue(new File(work, "lib/a.glsl").delete());
+		assertTrue(new File(work, "lib").delete());
+		write("lib", "a file");
+		publish();
+		assertTrue(new File(folder, "lib/a.glsl").delete());
+		assertTrue(new File(folder, "lib").delete());
+		put(folder, "lib", "a file");
+		put(folder, ".git/PULLING",
+				author.getRepository().resolve("HEAD").name());
+		assertEquals(List.of(), pull(folder).changed());
+		assertEquals("a file", read(folder, "lib"));
+	}
+
+	// The link's bytes are its target's name, so only its kind differs.
+	@Test
+	public void aLinkThatBecameAFileOfTheSameBytesIsNoLongerALink()
+			throws Exception {
+		write("b.frag", "b");
+		Files.createSymbolicLink(new File(work, "a.frag").toPath(),
+				new File("b.frag").toPath());
+		publish();
+		File folder = cloned("sky");
+		assertTrue(new File(work, "a.frag").delete());
+		write("a.frag", "b.frag");
+		publish();
+		pull(folder);
+		assertFalse(Files.isSymbolicLink(
+				new File(folder, "a.frag").toPath()));
+		assertEquals("b.frag", read(folder, "a.frag"));
+		assertEquals("b", read(folder, "b.frag"));
+	}
+
+	@Test
+	public void aPullMovesTheBranchWhereTheConfigSaysToSquash()
+			throws Exception {
+		write("a.frag", "a");
+		publish();
+		File folder = cloned("sky");
+		try (Git git = Git.open(folder)) {
+			StoredConfig config = git.getRepository().getConfig();
+			config.setString("branch", git.getRepository().getBranch(),
+					"mergeoptions", "--squash");
+			config.save();
+		}
+		write("a.frag", "a there");
+		publish();
+		pull(folder);
+		try (Git git = Git.open(folder)) {
+			assertEquals(author.getRepository().resolve("HEAD"),
+					git.getRepository().resolve("HEAD"));
+		}
+	}
+
+	// An empty folder of one's own, where a file comes, is seen by Git only.
+	@Test
+	public void aRefusedPullDoesNotStopTheNext() throws Exception {
+		write("a.frag", "a");
+		publish();
+		File folder = aged(cloned("sky"));
+		write("a.frag", "a there");
+		write("new", "a file");
+		publish();
+		put(folder, "a.frag", "a there");
+		assertTrue(new File(folder, "new").mkdir());
+		assertEquals(List.of("new"), pull(folder).changed());
+		assertTrue(new File(folder, "new").delete());
+		put(folder, "a.frag", "a");
+		write("a.frag", "a later");
+		publish();
+		assertEquals(List.of(), pull(folder).changed());
+		assertEquals("a later", read(folder, "a.frag"));
+	}
+
+	// Ended after the files and the index, before the branch moved.
+	@Test
+	public void filesAlreadyAsTheFetchedOnesAreNoConflict() throws Exception {
+		write("a.frag", "a");
+		publish();
+		File folder = cloned("sky");
+		write("a.frag", "a there");
+		write("new.frag", "new there");
+		publish();
+		put(folder, "a.frag", "a there");
+		put(folder, "new.frag", "new there");
+		assertEquals(List.of(), pull(folder).changed());
+		assertEquals(0, pull(folder).files());
+	}
+
+	// Git writes over an ignored file, and over one where a folder comes.
+	@Test
+	public void aFileGitDoesNotTrackIsNeverWrittenOver() throws Exception {
+		write(".gitignore", "notes.txt\nlib\n");
+		publish();
+		File folder = cloned("sky");
+		put(folder, "notes.txt", "mine");
+		put(folder, "lib", "mine too");
+		// The rules go there with them, and still stand here.
+		write(".gitignore", "");
+		write("notes.txt", "there");
+		write("lib/a.glsl", "there");
+		publish();
+		assertEquals(List.of("lib", "notes.txt"), pull(folder).changed());
+		assertEquals("mine", read(folder, "notes.txt"));
+		assertEquals("mine too", read(folder, "lib"));
+	}
+
+	@Test
+	public void unsavedTextOfAPulledFileStaysAsAConflict() throws Exception {
+		write("main.frag", "void main() {}\n");
+		publish();
+		File home = temporary.newFolder("app");
+		File folder = new File(home, "project");
+		Repo.clone(server.url("sky.git"), folder, QUIET);
+		ProjectOnDisk disk = new ProjectOnDisk(home);
+		ProjectPath main = ProjectPath.parse("main.frag").value();
+		disk.project.load(main, ProjectStore.UNKNOWN, problem -> {
+		});
+		disk.settle();
+		disk.project.document(main).replace(0, 0, Text.of("// typed\n"));
+		disk.settle();
+
+		write("main.frag", "void main() { }\n");
+		publish();
+		Repo.fetch(folder, QUIET);
+		assertEquals(1, Repo.merge(folder).files());
+		disk.project.refresh(read -> {
+		});
+		disk.settle();
+		assertEquals("void main() { }\n", disk.stored("main.frag"));
+		assertEquals("// typed\nvoid main() {}\n",
+				disk.project.document(main).text().toString());
+		assertNotNull(disk.project.conflict(main));
 	}
 
 	private File cloned(String name) throws Exception {
@@ -192,6 +584,22 @@ public class RepoTest {
 		File folder = new File(library, name);
 		assertTrue(Repo.place(into, folder));
 		return folder;
+	}
+
+	// As if cloned long ago: the index holds each file's size and time.
+	private static File aged(File folder) throws Exception {
+		for (File file : folder.listFiles(File::isFile)) {
+			assertTrue(file.setLastModified(1_000_000_000_000L));
+		}
+		try (Git git = Git.open(folder)) {
+			git.add().addFilepattern(".").call();
+		}
+		return folder;
+	}
+
+	private static Repo.Pulled pull(File folder) throws Repo.Failure {
+		Repo.fetch(folder, QUIET);
+		return Repo.merge(folder);
 	}
 
 	private void write(String path, String text) throws IOException {
@@ -208,6 +616,10 @@ public class RepoTest {
 	private static String read(File folder, String path) throws IOException {
 		return new String(Files.readAllBytes(new File(folder, path).toPath()),
 				StandardCharsets.UTF_8);
+	}
+
+	private void move(String from, String to) {
+		assertTrue(new File(work, from).renameTo(new File(work, to)));
 	}
 
 	// Commit all of the working folder and push it, as from a PC.

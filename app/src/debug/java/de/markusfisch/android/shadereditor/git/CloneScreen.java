@@ -174,7 +174,8 @@ final class CloneScreen {
 			case NO_STORAGE -> git.activity.getString(R.string.git_no_storage);
 			case OTHER -> git.activity.getString(R.string.git_not_cloned,
 					clone.reason);
-			case NO_REPOSITORY, CANCELLED -> null;
+			// Pull's alone.
+			case NO_REPOSITORY, CANCELLED, MERGE_OPEN -> null;
 		};
 	}
 
@@ -259,7 +260,7 @@ final class CloneScreen {
 				Repo.clone(address.url(), staged, watch(clone, cancelled));
 				File whole = staged;
 				DrawerGit.MAIN.post(
-						() -> place(clone, cancelled, whole));
+						() -> place(clone, cancelled, whole, address.url()));
 			} catch (Repo.Failure e) {
 				if (staged != null) {
 					Repo.discard(staged);
@@ -295,7 +296,8 @@ final class CloneScreen {
 		};
 	}
 
-	private void place(Cloning clone, AtomicBoolean cancelled, File staged) {
+	private void place(Cloning clone, AtomicBoolean cancelled, File staged,
+			String url) {
 		String name = clone.folder.trim();
 		File folder = new File(git.library, name);
 		git.projects.onLibrary(files -> {
@@ -329,6 +331,8 @@ final class CloneScreen {
 				clone.reason = problem;
 			} else if (cloning == clone) {
 				cloning = null;
+				// Its line is there when the drawer goes into it.
+				RepoLines.put(name, url);
 			}
 			CloneScreen on = shownBy();
 			if (on == null) {

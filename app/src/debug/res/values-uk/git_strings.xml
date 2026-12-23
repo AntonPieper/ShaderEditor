@@ -19,4 +19,26 @@
 	<string name="git_broken">З’єднання перервалося. Нічого не збережено</string>
 	<string name="git_no_storage">Бракує місця. Нічого не збережено</string>
 	<string name="git_not_cloned">Не клоновано: %s</string>
+	<string name="git_repository">Репозиторій Git</string>
+	<string name="git_repository_spoken">Репозиторій, %s</string>
+	<string name="git_pull">Pull</string>
+	<string name="git_pulling">Pull: %s…</string>
+	<string name="git_up_to_date">Змін немає</string>
+	<string name="git_not_pulled_offline">Pull не виконано: немає з’єднання</string>
+	<string name="git_not_pulled">Pull не виконано: %s</string>
+	<string name="git_storage_full">бракує місця</string>
+	<string name="git_merge_open">злиття не завершено</string>
+	<string name="git_changed_here">Pull не виконано: %s змінено й тут</string>
+	<plurals name="git_pulled">
+		<item quantity="one">Отримано %d змінений файл</item>
+		<item quantity="few">Отримано %d змінені файли</item>
+		<item quantity="many">Отримано %d змінених файлів</item>
+		<item quantity="other">Отримано змінених файлів: %d</item>
+	</plurals>
+	<plurals name="git_changed_here_more">
+		<item quantity="one">Pull не виконано: %1$s і ще %2$d змінено й тут</item>
+		<item quantity="few">Pull не виконано: %1$s і ще %2$d змінено й тут</item>
+		<item quantity="many">Pull не виконано: %1$s і ще %2$d змінено й тут</item>
+		<item quantity="other">Pull не виконано: %1$s і ще %2$d змінено й тут</item>
+	</plurals>
 </resources>

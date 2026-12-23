@@ -19,6 +19,8 @@ public class AddressTest {
 				Address.of("github.com/anna/sky/").url());
 		assertEquals("https://bücher.example/a/Небо",
 				Address.of("bücher.example/a/Небо").url());
+		assertEquals("github.com/anna/sky",
+				Address.shown("https://anna@github.com/anna/sky.git"));
 		assertEquals("", Address.folderOf("github.com"));
 		assertEquals("sky", Address.folderOf("git@github.com:anna/sky.git"));
 	}

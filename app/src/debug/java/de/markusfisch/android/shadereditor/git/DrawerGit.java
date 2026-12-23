@@ -4,8 +4,11 @@ import android.app.Activity;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Menu;
+import android.view.MenuItem;
+import android.view.View;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 
 import org.eclipse.jgit.util.FS;
@@ -14,7 +17,10 @@ import java.io.File;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 
+import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.activity.managers.GitDrawer;
+import de.markusfisch.android.shadereditor.navigation.Level;
+import de.markusfisch.android.shadereditor.navigation.Listing;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 
@@ -35,6 +41,8 @@ final class DrawerGit implements GitDrawer {
 	final Host host;
 	final File library;
 	final CloneScreen clone;
+	final PullMessage pull;
+	final RepoLines lines;
 
 	static DrawerGit attach(Activity activity, Projects projects, Host host) {
 		// Where JGit keeps what it measured of the disk, which it does
@@ -53,6 +61,8 @@ final class DrawerGit implements GitDrawer {
 		this.host = host;
 		library = UserFilesProvider.getUserFilesDir(activity);
 		clone = new CloneScreen(this);
+		pull = new PullMessage(this);
+		lines = new RepoLines(this);
 	}
 
 	@Override
@@ -61,11 +71,38 @@ final class DrawerGit implements GitDrawer {
 	}
 
 	@Override
+	public void addPull(@NonNull Menu menu, @Nullable String path,
+			@NonNull Level level) {
+		String repository = lines.repository(path, level);
+		if (repository == null) {
+			return;
+		}
+		// Above a choice, a group of its own.
+		MenuItem item = menu.add(path != null ? Menu.NONE : 2,
+				R.string.git_pull, Menu.NONE, R.string.git_pull);
+		if (path != null) {
+			item.setIcon(R.drawable.ic_git_pull);
+		}
+		item.setOnMenuItemClickListener(chosen -> {
+			pull.start(repository);
+			return true;
+		});
+	}
+
+	@NonNull
+	@Override
+	public Listing decorate(@NonNull Level level, @NonNull Listing listing,
+			@NonNull View line) {
+		return lines.decorate(level, listing, line);
+	}
+
+	@Override
 	public void destroy() {
 		if (screen == this) {
 			screen = null;
 		}
 		clone.destroy();
+		pull.destroy();
 	}
 
 	// What the screen shows of what runs.
@@ -73,12 +110,13 @@ final class DrawerGit implements GitDrawer {
 		if (screen == this && !activity.isFinishing() &&
 				!activity.isDestroyed()) {
 			clone.showClone();
+			pull.show();
 		}
 	}
 
 	// The library's project reads its files again, open ones follow as they
 	// do when changed elsewhere, then the drawer lists them.
-	void lookAgain(Runnable then) {
+	void lookAgain(@Nullable Runnable then) {
 		String key = projects.libraryKey();
 		if (key == null) {
 			return;
@@ -92,7 +130,9 @@ final class DrawerGit implements GitDrawer {
 				DrawerGit on = screen;
 				if (on != null) {
 					on.host.readAgain();
-					then.run();
+					if (then != null) {
+						then.run();
+					}
 				}
 			});
 		});
