@@ -263,31 +263,17 @@ public final class SourceAssembly {
 						"folder. " + (files.noProject() != null
 						? files.noProject() : ProjectManifest.NONE));
 			} else {
-				String folder = marker.getFolder();
-				return ProjectPath.of((folder.isEmpty() ? "" : folder + "/") +
-						"lib/" + below.value());
+				return ProjectManifest.library(marker, below.value());
 			}
 			return null;
 		}
 
 		// Upwards from the pass file; only whether a file is there counts.
 		private ProjectPath marker() {
-			if (searched) {
-				return marker;
-			}
-			searched = true;
-			ProjectPath at = entry;
-			while (marker == null && (!at.getFolder().isEmpty() ||
-					files.noProject() == null)) {
-				ProjectPath manifest = ProjectManifest.beside(at);
-				ProjectPath main = ProjectPath.resolve(manifest,
-						ProjectManifest.MAIN.toString()).value();
-				marker = files.marks(manifest) ? manifest
-						: files.marks(main) ? main : null;
-				if (at.getFolder().isEmpty()) {
-					break;
-				}
-				at = ProjectPath.of(at.getFolder());
+			if (!searched) {
+				searched = true;
+				marker = ProjectManifest.marker(entry, files.noProject(),
+						files::marks);
 			}
 			return marker;
 		}

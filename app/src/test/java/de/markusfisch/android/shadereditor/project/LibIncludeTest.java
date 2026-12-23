@@ -47,6 +47,15 @@ public class LibIncludeTest {
 		}
 	}
 
+	// As "n//x.glsl" is n/x.glsl (SPEC 2).
+	@Test
+	public void aDoubledSlashIsNoCommentBetweenTheAngles() {
+		assertEquals(List.of(), assemble(new MemoryProjectFiles()
+				.put("main.frag", "#include <n//x.glsl> // c\n" + MAIN)
+				.put("lib/n/x.glsl", "float x;\n"), "main.frag")
+				.diagnostics());
+	}
+
 	// A passes/main.frag makes passes the project, and the message says why.
 	@Test
 	public void theNearestMarkerIsTheProjectFolder() {
