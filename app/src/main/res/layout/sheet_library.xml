@@ -144,6 +144,7 @@
 
 			<Button
 				android:id="@+id/library_remove"
+				android:minWidth="64dp"
 				style="@style/Widget.Material3.Button.TextButton"
 				android:layout_width="wrap_content"
 				android:layout_height="wrap_content"
