@@ -25,7 +25,7 @@ import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
 // A jump in a file that was left scrolled sideways.
 @RunWith(RobolectricTestRunner.class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = 35, application = Application.class, qualifiers = "w360dp-h640dp")
+@Config(application = Application.class, qualifiers = "w360dp-h640dp")
 public class JumpSidewaysTest {
 	private static final String TEXT = "float fbm(vec2 p) {\n" +
 			"// " + "a long comment ".repeat(20) + "end\n";
