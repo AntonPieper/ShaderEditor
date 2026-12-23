@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.view;
 
+import android.annotation.SuppressLint;
 import android.content.Context;
 import android.view.View;
 import android.view.ViewTreeObserver;
@@ -87,6 +88,8 @@ public class SoftKeyboard {
 
 	// Returns the state it replaces. Window.setSoftInputMode() ignores a
 	// mode of zero, so the attributes are set.
+	// The state is one of the SOFT_INPUT_STATE constants or was read.
+	@SuppressLint("WrongConstant")
 	private static int setState(Window window, int state) {
 		WindowManager.LayoutParams attributes = window.getAttributes();
 		int mask = WindowManager.LayoutParams.SOFT_INPUT_MASK_STATE;
