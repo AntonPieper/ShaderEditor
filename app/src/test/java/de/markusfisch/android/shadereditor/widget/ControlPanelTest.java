@@ -97,6 +97,18 @@ public class ControlPanelTest {
 		assertFalse(Choices.beside(300, 3, 101));
 	}
 
+	@Test
+	public void rowsAreCutOnlyWhereThatGivesAwayLessThanARow() {
+		assertEquals(164, cut(200, 52, 52, 52, 52));
+		// Above a tall row, and a first row that does not fit.
+		assertEquals(300, cut(300, 52, 52, 200));
+		assertEquals(40, cut(40, 52));
+	}
+
+	private static int cut(int room, int... rows) {
+		return ControlPanel.Rows.cut(room, 8, rows, 52);
+	}
+
 	private static double value(Control control, float position,
 			boolean dragging) {
 		return ControlPanel.valueAt(control, position, dragging);

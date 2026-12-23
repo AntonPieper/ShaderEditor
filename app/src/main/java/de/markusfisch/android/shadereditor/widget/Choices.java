@@ -8,6 +8,7 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 
+import com.google.android.material.button.MaterialButton;
 import com.google.android.material.button.MaterialButtonToggleGroup;
 
 /**
@@ -15,6 +16,9 @@ import com.google.android.material.button.MaterialButtonToggleGroup;
  * where one of them would be cut so.
  */
 final class Choices extends MaterialButtonToggleGroup {
+	// A button's own room above and below, which stacked ones give up.
+	private int inset;
+
 	Choices(@NonNull Context context) {
 		super(context);
 	}
@@ -40,11 +44,22 @@ final class Choices extends MaterialButtonToggleGroup {
 				beside(MeasureSpec.getSize(widthMeasureSpec), words, widest);
 		setOrientation(beside ? HORIZONTAL : VERTICAL);
 		for (int i = 0; i < getChildCount(); ++i) {
-			LayoutParams params = (LayoutParams) getChildAt(i)
-					.getLayoutParams();
+			MaterialButton button = (MaterialButton) getChildAt(i);
+			if (inset == 0) {
+				inset = button.getInsetTop();
+			}
+			// Stacked they stand flush: the room is the group's.
+			int own = beside ? inset : 0;
+			if (button.getVisibility() != View.GONE &&
+					button.getInsetTop() != own) {
+				button.setInsetTop(own);
+				button.setInsetBottom(own);
+			}
+			LayoutParams params = (LayoutParams) button.getLayoutParams();
 			params.width = beside ? 0 : ViewGroup.LayoutParams.MATCH_PARENT;
 			params.weight = beside ? 1 : 0;
 		}
+		setPadding(0, beside ? 0 : inset, 0, beside ? 0 : inset);
 		super.onMeasure(widthMeasureSpec, heightMeasureSpec);
 	}
 

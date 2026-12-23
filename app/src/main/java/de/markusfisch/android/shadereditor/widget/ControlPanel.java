@@ -54,6 +54,8 @@ public final class ControlPanel extends LinearLayout {
 	// one that is not is back at it.
 	private static final float DETENT = 2;
 	private static final float NEAR = 1e-3f;
+	// An ordinary row's height, in dp.
+	private static final int ROW = 52;
 	// From this font scale on, names stand above their controls.
 	private static final float NAMES_ABOVE = 1.5f;
 
@@ -165,14 +167,6 @@ public final class ControlPanel extends LinearLayout {
 		// place, so the row under the finger does, too.
 		scroll.maxHeight = Math.max(0, room - getPaddingBottom() -
 				footer.getMeasuredHeight());
-		// An open colour is taller than what is left above a cut: then
-		// the rows take all the room, and it shows as far as it fits.
-		scroll.wholeRows = true;
-		for (Row row : rows) {
-			if (row.colour != null && row.colour.isOpen()) {
-				scroll.wholeRows = false;
-			}
-		}
 		super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(
 				Math.max(0, room), MeasureSpec.AT_MOST));
 	}
@@ -339,7 +333,7 @@ public final class ControlPanel extends LinearLayout {
 			view = new LinearLayout(context);
 			view.setOrientation(above ? VERTICAL : HORIZONTAL);
 			view.setGravity(above ? Gravity.NO_GRAVITY : Gravity.CENTER_VERTICAL);
-			view.setMinimumHeight(dp(52));
+			view.setMinimumHeight(dp(ROW));
 			view.setPaddingRelative(dp(8), 0, dp(8), 0);
 			name = new TextView(context);
 			name.setText(control.name());
@@ -353,13 +347,18 @@ public final class ControlPanel extends LinearLayout {
 						ViewGroup.LayoutParams.WRAP_CONTENT));
 			} else {
 				// The controls align; the arrow sits right beside the name.
+				// Beside the first line of a tall control: as high as an
+				// ordinary row, at its top.
 				FrameLayout column = new FrameLayout(context);
+				column.setMinimumHeight(dp(ROW));
 				column.addView(name, new FrameLayout.LayoutParams(
 						ViewGroup.LayoutParams.WRAP_CONTENT,
 						ViewGroup.LayoutParams.WRAP_CONTENT,
 						Gravity.CENTER_VERTICAL | Gravity.START));
-				view.addView(column, new LayoutParams(dp(96),
-						ViewGroup.LayoutParams.WRAP_CONTENT));
+				LayoutParams top = new LayoutParams(dp(96),
+						ViewGroup.LayoutParams.WRAP_CONTENT);
+				top.gravity = Gravity.TOP;
+				view.addView(column, top);
 			}
 			View value = switch (control.kind()) {
 				case CHOICE -> choices = choices();
@@ -458,6 +457,8 @@ public final class ControlPanel extends LinearLayout {
 						com.google.android.material.R.attr
 								.materialButtonOutlinedStyle);
 				button.setText(word);
+				// A word wider than the panel breaks, and is not cut.
+				button.setEllipsize(null);
 				button.setPaddingRelative(dp(4), button.getPaddingTop(),
 						dp(4), button.getPaddingBottom());
 				group.addView(button, new LayoutParams(0,
@@ -530,10 +531,9 @@ public final class ControlPanel extends LinearLayout {
 		}
 	}
 
-	/** Rows that scroll, at most as high as the whole rows that fit. */
+	/** Rows that scroll, cut between two of them where that costs little. */
 	public static final class Rows extends ScrollView {
 		int maxHeight = Integer.MAX_VALUE;
-		boolean wholeRows = true;
 
 		public Rows(Context context, @Nullable AttributeSet attrs) {
 			super(context, attrs);
@@ -544,24 +544,30 @@ public final class ControlPanel extends LinearLayout {
 			super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(
 					maxHeight, MeasureSpec.AT_MOST));
 			ViewGroup content = (ViewGroup) getChildAt(0);
-			if (!wholeRows || content == null ||
+			if (content == null ||
 					content.getMeasuredHeight() <= getMeasuredHeight()) {
 				return;
 			}
-			// Cut between rows, never through one; at least one shows.
-			int whole = 0;
-			int top = content.getPaddingTop();
-			for (int i = 0; i < content.getChildCount(); ++i) {
-				View row = content.getChildAt(i);
-				if (row.getVisibility() != GONE) {
-					top += row.getMeasuredHeight();
-					if (top > getMeasuredHeight() && whole > 0) {
-						break;
-					}
-					whole = top;
-				}
+			int[] heights = new int[content.getChildCount()];
+			for (int i = 0; i < heights.length; ++i) {
+				heights[i] = content.getChildAt(i).getMeasuredHeight();
 			}
-			setMeasuredDimension(getMeasuredWidth(), whole);
+			setMeasuredDimension(getMeasuredWidth(), cut(getMeasuredHeight(),
+					content.getPaddingTop(), heights, Math.round(ROW *
+							getResources().getDisplayMetrics().density)));
+		}
+
+		/**
+		 * How high rows, below top, show in room: up to the last that is
+		 * whole where that gives away less than give, else all of room.
+		 */
+		static int cut(int room, int top, @NonNull int[] rows, int give) {
+			int whole = top;
+			int count = 0;
+			while (count < rows.length && whole + rows[count] <= room) {
+				whole += rows[count++];
+			}
+			return count > 0 && room - whole < give ? whole : room;
 		}
 	}
 }
