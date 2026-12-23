@@ -30,6 +30,7 @@ android {
 
 		versionCode = 95
 		versionName = "2.37.0"
+		testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
 		vectorDrawables {
 			useSupportLibrary = true
@@ -110,4 +111,5 @@ dependencies {
 	testImplementation(libs.robolectric)
 	// The jar of Android 6 lacks the classes of javax.microedition.
 	testImplementation(libs.opengl.api)
+	androidTestImplementation(libs.androidx.test.runner)
 }
