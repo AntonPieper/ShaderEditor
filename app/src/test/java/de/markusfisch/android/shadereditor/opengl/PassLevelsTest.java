@@ -149,7 +149,8 @@ public class PassLevelsTest {
 		a(engine, 3);
 		int from = engine.draws("a.frag").size();
 		engine.runtime.draw(engine.pipeline, engine.builtins(), engine.frame,
-				engine.runtime.shown(null), true);
+				engine.runtime.shown(null), Playback.Draw.AGAIN,
+				false);
 		var draws = engine.draws("a.frag");
 		int old = engine.unit("a.frag", "old");
 		assertEquals(from + 6, draws.size());

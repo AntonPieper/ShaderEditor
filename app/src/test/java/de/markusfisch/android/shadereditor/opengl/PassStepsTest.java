@@ -191,7 +191,8 @@ public class PassStepsTest {
 		var sim = engine.draws("sim.frag");
 		int own = engine.unit("sim.frag", "self");
 		engine.runtime.draw(engine.pipeline, engine.builtins(), engine.frame,
-				engine.runtime.shown(null), true);
+				engine.runtime.shown(null), Playback.Draw.AGAIN,
+				false);
 		sim = engine.draws("sim.frag");
 		assertEquals(16, sim.size());
 		for (int run = 0; run < 4; ++run) {
