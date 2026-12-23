@@ -308,14 +308,28 @@ public record Preparation(
 				RenderPlan.SOUND_BLOCK, 1, HostDirective.Format.RGBA16F,
 				HostDirective.Filter.NEAREST, 0, 1, node.file, 0);
 		HostDirectives.Reference at = graph.entry.source.sound();
-		// Its first output only: no sheet shows the others.
+		// Its first output only is drawn: no sheet shows the others. The
+		// one at the highest location stays named, so that a device that
+		// cannot write it says so on its line.
 		RenderPlan.Program program = new RenderPlan.Program(node.file,
 				node.source.lines(), node.source.sourceMap(),
-				node.source.head());
+				node.source.head(), null, highest(node.source.outputs()));
 		return new RenderPlan.Sound(new RenderPlan(List.of(program),
 				List.of(new RenderPlan.Pass(0, inputs(node, 0, Map.of(),
 						diagnostics), target, null, node.history, true)), 0,
 				List.of()), at.file(), at.line());
+	}
+
+	// Of one, the schedule draws location 0 alone, whatever it names.
+	private static List<PassOutputs.Output> highest(
+			List<PassOutputs.Output> outputs) {
+		PassOutputs.Output highest = null;
+		for (PassOutputs.Output output : outputs) {
+			if (highest == null || output.location() > highest.location()) {
+				highest = output;
+			}
+		}
+		return highest != null ? List.of(highest) : List.of();
 	}
 
 	// Adds an error for an input that cannot be sampled as it says.
