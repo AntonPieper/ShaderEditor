@@ -93,45 +93,62 @@ public final class ShaderInputs {
 	 * reads edited: read by edited in the same frame it would make a
 	 * circle (SPEC 6). What is read with frame=previous makes none. A
 	 * vertex shader is its pass, which reads what either of its files does.
-	 * Reads files: off the main thread, by one thread at a time.
+	 * Null where a file does not fit into memory, so it is not known. Reads
+	 * files: off the main thread, by one thread at a time.
 	 */
-	public boolean reads(ProjectPath file, ProjectPath edited) {
+	public Boolean reads(ProjectPath file, ProjectPath edited) {
 		Set<ProjectPath> seen = new HashSet<>();
 		Deque<ProjectPath> next = new ArrayDeque<>();
 		next.add(ShaderLanguage.passFile(file));
 		ProjectPath self = ShaderLanguage.passFile(edited);
+		boolean known = true;
 		while (!next.isEmpty()) {
 			ProjectPath at = next.remove();
 			if (at.equals(self)) {
 				return true;
 			} else if (seen.add(at)) {
 				String vertex = ShaderLanguage.vertexOf(at.toString());
-				Set<ProjectPath> read = new HashSet<>(inputs(at));
-				read.addAll(vertex != null ? inputs(ProjectPath.parse(vertex)
-						.value()) : Set.of());
-				for (ProjectPath input : read) {
-					next.add(ShaderLanguage.passFile(input));
+				for (ProjectPath source : vertex != null
+						? List.of(at, ProjectPath.parse(vertex).value())
+						: List.of(at)) {
+					Set<ProjectPath> read = inputs(source);
+					known &= read != null;
+					for (ProjectPath input : read != null ? read
+							: Set.<ProjectPath>of()) {
+						next.add(ShaderLanguage.passFile(input));
+					}
 				}
 			}
 		}
-		return false;
+		return known ? false : null;
 	}
 
+	// Null where it does not fit into memory now.
 	private Set<ProjectPath> inputs(ProjectPath file) {
 		Set<ProjectPath> read = inputs.get(file);
 		if (read == null) {
-			String text = unsaved.get(file);
-			if (text == null && (Naming.namesShader(file.getFileName()) ||
-					ShaderLanguage.passOf(file.toString()) != null) &&
-					files.read(file, Document.MAX_BYTES) instanceof
-							ProjectFiles.Content content) {
-				text = SourceText.decode(content.bytes());
+			read = Room.orElse(() -> read(file), null);
+			if (read != null) {
+				inputs.put(file, read);
 			}
-			read = text != null
-					? InsertTexture.inputs(text, file, true)
-					: Set.of();
-			inputs.put(file, read);
 		}
 		return read;
+	}
+
+	private Set<ProjectPath> read(ProjectPath file) {
+		String text = unsaved.get(file);
+		if (text == null && (Naming.namesShader(file.getFileName()) ||
+				ShaderLanguage.passOf(file.toString()) != null)) {
+			ProjectFiles.Read read = files.read(file, Document.MAX_BYTES);
+			if (ProjectFiles.isNoMemory(read)) {
+				return null;
+			}
+			text = read instanceof ProjectFiles.Content content
+					? SourceText.decode(content.bytes())
+					: null;
+		}
+		return text != null
+				? InsertTexture.inputs(text, file, true)
+				: Set.of();
 	}
 }

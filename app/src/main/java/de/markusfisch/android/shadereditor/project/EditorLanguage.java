@@ -63,13 +63,17 @@ public final class EditorLanguage {
 	static List<Named> namedAt(ShaderLanguage language, ProjectPath file,
 			Text text, ProjectFiles files) {
 		List<Named> named = new ArrayList<>();
-		if (language != ShaderLanguage.GLSL ||
-				text.toString().indexOf('#') < 0) {
+		if (language != ShaderLanguage.GLSL) {
 			return named;
 		}
 		List<String> lines = new ArrayList<>();
+		boolean names = false;
 		for (int i = 0; i < text.lineCount(); ++i) {
 			lines.add(text.line(i));
+			names = names || text.line(i).indexOf('#') >= 0;
+		}
+		if (!names) {
+			return named;
 		}
 		ProjectPath marker = null;
 		boolean searched = false;
